@@ -162,6 +162,8 @@ export class TableOrderPaySummary {
   closesBill(draft: WorkingOrderStore | null): boolean {
     const { screen } = this;
     const bill = this.options.shownBill;
+    // A change saved here raises the bill's revision before the dishes are read at it.
+    if (bill && screen.paidBill?.changing(bill.workingOrderId)) return true;
     const pay = this.payAmount(draft);
     return (
       screen.paidBill !== undefined &&

@@ -229,6 +229,8 @@ interface PaidBillView {
   /** Undefined while they are read; null when the read failed. */
   options?: InvoiceDeliveryOptions | null;
   busy: boolean;
+  /** Another change to the bill is being saved, or read back. */
+  changing?: boolean;
   emailing: boolean;
   refusal?: InvoiceEmailRefusal | undefined;
 }
@@ -325,17 +327,32 @@ export class PaidBillClose {
     const view = this.#open(billId);
     if (view.busy || view.options === undefined) return;
     this.till.say(undefined);
-    this.#update(view, { busy: true });
-    const { signal, done } = limited(TABLE_REQUEST_LIMIT_MS);
-    try {
-      await change(signal).finally(done);
-    } catch (cause) {
-      if (view.session === this.till.operatorSession()) {
-        if (this.till.shows(billId)) this.till.say(refusalOf(cause));
-        if (rereads) await this.till.refused(billId, cause);
+    await this.hold(billId, async () => {
+      const { signal, done } = limited(TABLE_REQUEST_LIMIT_MS);
+      try {
+        await change(signal).finally(done);
+      } catch (cause) {
+        if (view.session === this.till.operatorSession()) {
+          if (this.till.shows(billId)) this.till.say(refusalOf(cause));
+          if (rereads) await this.till.refused(billId, cause);
+        }
       }
+    });
+  }
+
+  /** Greys the bill's buttons while `run` changes the bill and reads it again. */
+  async hold(billId: string, run: () => Promise<void>): Promise<void> {
+    const view = this.#open(billId);
+    this.#update(view, { busy: true, changing: true });
+    try {
+      await run();
+    } finally {
+      this.#update(view, { busy: false, changing: false });
     }
-    this.#update(view, { busy: false });
+  }
+
+  changing(billId: string): boolean {
+    return this.#current(billId)?.changing === true;
   }
 
   /** Closes a bill whose own buttons were not pressed: its document goes as the bill says. */
@@ -405,6 +422,9 @@ export class PaidBillClose {
 }
 
 /** What a table's order screen draws and presses. */
-export interface PaidBillButtons extends Pick<PaidBillClose, "press" | "emailStep" | "leave"> {
+export interface PaidBillButtons extends Pick<
+  PaidBillClose,
+  "press" | "emailStep" | "leave" | "changing"
+> {
   closes(billId: string, paid: PaidSoFar | null): ReturnType<PaidBillClose["closes"]>;
 }

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { TillApi } from "./api/client.js";
 import type { InvoiceDeliveryStatus } from "./api/invoice-delivery-api.js";
 import type { PartyBill } from "./api/floor-api.js";
 import type { BillBalance } from "./api/payments-api.js";
@@ -6,6 +7,7 @@ import type { TillApp } from "./till-app.js";
 import "./till-app.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
+import { codeMessage } from "./i18n/codes.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
 import {
   balanceOf,
@@ -24,6 +26,7 @@ import {
   till,
   OWED_PRINT,
 } from "../test/bill-pay-app.js";
+import { deferred } from "../test/clock-app.js";
 import { BAR_PRINTER, noPrinter, receiptPrinterEquipment } from "../test/pay-equipment-fixtures.js";
 
 const originalLocale = currentLocale();
@@ -57,6 +60,8 @@ const acme = {
   invoiceDelivery: toEmail,
 };
 
+type InvoiceChoice = Parameters<TillApi["setOrderInvoiceChoice"]>[1];
+
 /** A box whose bill 1 is open and paid in full, and closes when asked. */
 async function openPaid({
   bill = {},
@@ -87,7 +92,6 @@ async function openPaid({
     ...bill,
     status: "open",
   };
-  const ticket = { ...invoiceOf("120.00"), invoiceType: bill.invoiceType ?? ("F2" as const) };
   const api = stubApi({
     getTill: vi.fn().mockResolvedValue({
       ...till,
@@ -113,7 +117,12 @@ async function openPaid({
     }),
     closeZeroBill: vi.fn(async () => {
       box.status = "settled";
-      return ticket;
+      return { ...invoiceOf("120.00"), invoiceType: box.invoiceType ?? ("F2" as const) };
+    }),
+    setOrderInvoiceChoice: vi.fn(async (_: string, choice: InvoiceChoice) => {
+      const { invoiceType, recipient, delivery } = choice;
+      Object.assign(box, { invoiceType, recipient, invoiceDelivery: delivery });
+      return { revision: ++box.revision };
     }),
     readCurrentOrders: vi.fn().mockResolvedValue({
       revision: 3,
@@ -439,3 +448,97 @@ it("offers a receipt both ways on a till that may not take orders", async () => 
   expect(words(el)).toEqual(PAIR);
   expect(invoiceShown(el)).toBeNull();
 });
+
+const choose = (el: TillApp, choice: "change-invoice" | "receipt-instead") =>
+  invoiceLine(el)!.shadowRoot!.querySelector<HTMLElement>(`[data-${choice}]`)!.click();
+const off = (el: TillApp) => foot(el).map(({ disabled }) => disabled);
+const greyed = (el: TillApp) =>
+  [...invoiceLine(el)!.shadowRoot!.querySelectorAll("wt-button")].map((each) => each.unavailable);
+const focused = (el: TillApp) => tableOrder(el).shadowRoot!.activeElement;
+const lostAnswer = new TypeError("Failed to fetch");
+/** Presses everything in the foot, which must do nothing. */
+const pressAll = async (el: TillApp) => {
+  press(el, "print");
+  press(el, "email");
+  choose(el, "receipt-instead");
+  choose(el, "change-invoice");
+  await flush(el, 6);
+};
+
+it("saves a receipt instead, waits for the bill and its dishes, then closes it as a receipt", async () => {
+  const { el, api } = await openPaid({ bill: { ...free, revision: 7 } });
+  const save = vi.mocked(api.setOrderInvoiceChoice);
+  const [answer, dishes] = [deferred<void>(), deferred<void>()];
+  const saveNow = save.getMockImplementation()!;
+  save.mockImplementationOnce(async (...args) => {
+    await answer.promise;
+    return saveNow(...args);
+  });
+  choose(el, "receipt-instead");
+  await expect.poll(() => off(el)).toEqual([true, true]);
+  await expect.poll(() => greyed(el)).toEqual([true, true]);
+  await pressAll(el);
+  const readDishes = vi.mocked(api.getTabLines).getMockImplementation()!;
+  vi.mocked(api.getTabLines).mockImplementation(async (id) => {
+    await dishes.promise;
+    return readDishes(id);
+  });
+  const reads = vi.mocked(api.getPartyBills).mock.calls.length;
+  answer.resolve();
+  await expect.poll(() => vi.mocked(api.getPartyBills).mock.calls.length).toBeGreaterThan(reads);
+  await flush(el, 6);
+  expect([words(el), off(el)]).toEqual([PAIR, [true, true]]);
+  press(el, "print");
+  await flush(el, 6);
+  expect(api.closeZeroBill).not.toHaveBeenCalled();
+  dishes.resolve();
+  await expect.poll(() => off(el)).toEqual([false, false]);
+  expect([words(el), invoiceShown(el)]).toEqual([PAIR, null]);
+  await expect.poll(() => focused(el)?.hasAttribute("data-table-menu")).toBe(true);
+  expect(emailWindow(el)).toBeNull();
+  press(el, "print");
+  await expect.poll(() => words(el)).toEqual(["Finish table"]);
+  const expectedEdit = expect.objectContaining({ billId: "wo-4" });
+  expect(save.mock.calls.map((call) => call.slice(0, 2))).toEqual([
+    ["wo-4", { revision: 7, invoiceType: "F2", recipient: null, expectedEdit }],
+  ]);
+  expect(vi.mocked(api.closeZeroBill).mock.calls).toEqual([
+    ["wo-4", expect.objectContaining({ shownInvoice: null })],
+  ]);
+});
+
+const beta = { ...acme.recipient, legalName: "Beta SL", taxId: "B87654321" };
+it.each<[string, unknown, Partial<PartyBill>, string, string | undefined]>([
+  ["no answer, though it was saved", lostAnswer, {}, "The box did not answer.", undefined],
+  ["no answer, and not saved", lostAnswer, toPaper, "The box did not answer.", ACME],
+  [
+    "a refusal because a payment is held",
+    { code: "invoice.choice_locked", status: 409 },
+    toPaper,
+    codeMessage("invoice.choice_locked"),
+    ACME,
+  ],
+  [
+    "a refusal because another till changed the bill",
+    { code: "working_order.out_of_date", status: 409 },
+    { ...toPaper, recipient: beta, revision: 1 },
+    "Someone else changed this order.",
+    "Full invoice · Beta SL",
+  ],
+])(
+  "says why a receipt instead failed, and closes nothing: %s",
+  async (_, cause, now, said, box) => {
+    const { el, api, box: stored } = await openPaid(FREE);
+    vi.mocked(api.setOrderInvoiceChoice).mockImplementationOnce(async () => {
+      Object.assign(stored, { invoiceType: "F2", recipient: null, ...now });
+      throw cause;
+    });
+    choose(el, "receipt-instead");
+    await expect.poll(() => footBar(el)).toContain(said);
+    await expect.poll(() => off(el)).toEqual([false, false]);
+    expect(invoiceShown(el)?.[0]).toBe(box);
+    expect(words(el)).toEqual(PAIR);
+    expect(api.setOrderInvoiceChoice).toHaveBeenCalledOnce();
+    expect(api.closeZeroBill).not.toHaveBeenCalled();
+  },
+);

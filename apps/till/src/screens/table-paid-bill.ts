@@ -4,27 +4,50 @@ import {
   type PaidBillButtons,
   type PaidBillCloseTill,
 } from "../state/close-paid-bill.js";
-import { payHeldInvoice, shownInvoiceFor } from "../state/pay-invoice-choice.js";
+import {
+  payHeldInvoice,
+  saveReceiptInstead,
+  shownInvoiceFor,
+} from "../state/pay-invoice-choice.js";
 import { payFullRecipient } from "../state/pay-invoice-printer.js";
 import { counterZeroTender } from "../state/table-pay-quote.js";
 import type { TillApp } from "../till-app.js";
+import { focusIn } from "../widgets/focus-in.js";
 
 /** Closes the bill on the table order screen once nothing is left to pay on it. */
 export function tablePaidBill(app: TillApp["viewOptions"]): PaidBillButtons {
   const order = () => app.bill.renderRoot.querySelector("till-table-order-screen");
   const till = tablePaidBillTill(app);
   const close = new PaidBillClose({ requestUpdate: () => order()?.requestUpdate() }, till);
+  const row = (billId: string) => app.bill.partyBills.find((one) => one.workingOrderId === billId);
+  const receiptInstead = async (billId: string) => {
+    const session = app.bill.operatorSession;
+    const save = async (signal: AbortSignal) => {
+      const { expectedEdit } = till.request(billId);
+      const { revision } = row(billId)!;
+      await saveReceiptInstead(app.bill.api, billId, revision, expectedEdit, { signal });
+      await app.tableReads().rereadAmounts(billId, app.bill.orderVisit);
+    };
+    await close.save(billId, save, true);
+    if (till.invoice(billId) || !till.shows(billId) || session !== app.bill.operatorSession) return;
+    const screen = order();
+    if (screen) await focusIn(screen, "[data-table-menu]", { preventScroll: true });
+  };
   const change = (billId: string) => {
-    const bill = app.bill.partyBills.find((row) => row.workingOrderId === billId);
+    const bill = row(billId);
     const screen = order();
     if (bill && screen) app.invoiceRecipient().chooseBillInvoice(billId, bill.revision, screen);
   };
   return {
     closes: (billId, paid) =>
-      close.closes(billId, paid, { onChange: () => change(billId), onReceipt: () => {} }),
+      close.closes(billId, paid, {
+        onChange: () => change(billId),
+        onReceipt: () => void receiptInstead(billId),
+      }),
     press: (billId, way) => close.press(billId, way),
     emailStep: (billId) => close.emailStep(billId),
     leave: () => close.leave(),
+    changing: (billId) => close.changing(billId),
   };
 }
 
