@@ -68,7 +68,7 @@ interface Kept {
   readonly keysOf: (id: string) => number[];
   /** The lines that copied words from the row `id` of the table their source `copies`. */
   readonly copiesOf: (id: string) => Line[];
-  readonly holding: (word: string) => Line[];
+  readonly holding: (words: string) => Line[];
   readonly withFigure: (figure: string) => Line[];
   ready: boolean;
 }
@@ -83,7 +83,8 @@ function inAll(lists: readonly (readonly string[])[]): string[] {
   return [...first].filter((id) => others.every((ids) => ids.has(id)));
 }
 
-const matchFor = (word: string) => `"${[...word].length < 3 ? "  " : ""}${word}"`;
+/** For one word, or for several in a row as `lineOf` writes them. */
+const matchFor = (words: string) => `"${[...words].length < 3 ? "  " : ""}${words}"`;
 
 /** The words by which staff find a customer, in memory only and apart from the venue's database.
  * A sale only leaves the ids it changed here, after it is saved. */
@@ -159,7 +160,7 @@ export function createCustomerSearchList(deps: {
       remove,
       keysOf: (id) => (keysOf.all(id) as { key: number }[]).map(({ key }) => key),
       copiesOf: (id) => copiesOf.all(id) as unknown as Line[],
-      holding: (word) => holding.all(matchFor(word)) as unknown as Line[],
+      holding: (words) => holding.all(matchFor(words)) as unknown as Line[],
       withFigure: (figure) => withFigure.all(figure) as unknown as Line[],
       ready: false,
     };
@@ -291,7 +292,11 @@ export function createCustomerSearchList(deps: {
     const invoiceNumber = visits([], [], invoices);
     const cents = amountSearchCents(typed)?.cents;
     const card = /^\d{4}$/.test(typed) ? list.withFigure(cardFigure(typed)) : [];
-    const byWords = inAll(searchWords(typed).map((word) => visits(list.holding(word))));
+    const words = searchWords(typed);
+    // Nearly every online guest's line holds an email's last words, so it is looked for whole first.
+    const email = typed.includes("@") ? list.holding(lineOf(words)) : [];
+    const byWords =
+      email.length > 0 ? visits(email) : inAll(words.map((word) => visits(list.holding(word))));
     const others = visits([...phone, ...card], startingWith.orders, startingWith.sales);
     return {
       orderNumber,
