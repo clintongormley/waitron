@@ -24,7 +24,7 @@ Os descontos da conta enteira e dos menús pechados aparecen en **Descontos**, a
 cada prato verás **De balde** ou **Desconto**, se o ten, e o importe descontado. Se o prato
 é de balde ou ten un desconto porcentual, o desconto tamén se aplica aos extras que engadas despois.
 Se un extra é de balde ou ten desconto, veralo debaixo do extra ou debaixo do prato, co nome do
-extra a continuación. Para retirar un desconto, escolle **Retira** ao seu carón antes de cobrar ou
+extra a continuación. Para retirar un desconto, toca o **×** que ten ao lado antes de cobrar ou
 imprimir a conta. Un prato de balde ou cun desconto propio sae do menú pechado e o desconto aplícase ao
 prezo do prato. Volve ao menú pechado cando retiras o desconto. Nun pedido de Mostrador enviado antes de
 cobrar, podes retiralo ata que pague o cliente. Se ao retirar ou substituír un desconto outro fose

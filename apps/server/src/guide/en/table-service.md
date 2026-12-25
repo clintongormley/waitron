@@ -21,7 +21,7 @@ Discounts on the whole bill and set menus appear under **Discounts** at the foot
 A dish's **Free** or **Discount** shows under the dish, with what came off.
 Free or a percentage off a dish also covers extras added to it later. An extra's Free or
 discount shows under the extra, or under its dish, followed by the extra's name. To take a
-discount off, choose **Remove** beside it before the bill is paid or printed. A dish that is free or
+discount off, tap the **×** beside it before the bill is paid or printed. A dish that is free or
 has a discount of its own leaves its set menu, and the discount comes off its own price; it rejoins
 the set menu when you remove the discount. On a Counter order
 sent before payment, you can remove it until the guest pays. If removing a discount, or giving a

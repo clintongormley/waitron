@@ -170,3 +170,22 @@ it("draws a partly cancelled dish's and extra's discounts once each", async () =
     ),
   ).toEqual(["d-burger", "d-bacon"]);
 });
+
+it("ends every price and every discount's amount in one column, the foot's too, each × beside it", async () => {
+  const { el, fallback } = await fallbackWith([
+    onLine("d-bill", "", { target: { kind: "bill" }, lines: [] }),
+    onLine("d-burger", "burger-2"),
+    onLine("d-bacon", "bacon-2", { action: "comp", percentBp: null, takes: "1.50" }),
+  ]);
+  const ends = (node: Element) => Math.round(node.getBoundingClientRect().right);
+
+  const prices = [...fallback.querySelectorAll("[data-sent-fallback-price]")].map(ends);
+  expect(prices).toHaveLength(4);
+  expect(new Set(prices).size).toBe(1);
+  const rows = [...el.shadowRoot!.querySelectorAll("till-bill-discount-row")];
+  expect(rows).toHaveLength(3);
+  for (const row of rows) {
+    expect(ends(row.shadowRoot!.querySelector("[data-discount-amount]")!)).toBe(prices[0]);
+    expect(ends(row.shadowRoot!.querySelector("[data-discount-remove]")!)).toBe(prices[0]! + 44);
+  }
+});

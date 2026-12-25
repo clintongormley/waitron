@@ -152,3 +152,27 @@ it("draws a wholly cancelled but charged dish's discounts once, under its one ro
   expect(el.shadowRoot!.querySelectorAll('[data-sent-row="burger"]')).toHaveLength(1);
   expect((await rowsIn(el.shadowRoot!)).map(label)).toEqual(["Discount", "Discount · Bacon"]);
 });
+
+it.each([360, 390, 900])(
+  "at %d px, ends a discount's amount where the dishes' prices end, with its × to the row's edge",
+  async (width) => {
+    const flan = sentDish("flan", { name: "Flan", netAmount: "4.00" });
+    const pair = sentDish("pair", { name: "Beer", netAmount: "4.00", quantity: "2.000" });
+    const el = await mount(sentCurrent([burger, flan, pair]), [
+      onLine("d-burger", "burger"),
+      onLine("d-pair", "pair"),
+    ]);
+    el.parentElement!.style.width = `${width}px`;
+    const ends = (node: Element) => Math.round(node.getBoundingClientRect().right);
+
+    const rows = await rowsIn(el.shadowRoot!);
+    const prices = [...el.shadowRoot!.querySelectorAll(".row-price")].map(ends);
+    expect(prices).toHaveLength(3);
+    expect(new Set(prices).size).toBe(1);
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      expect(ends(row.shadowRoot!.querySelector("[data-discount-amount]")!)).toBe(prices[0]);
+      expect(ends(removeOf(row))).toBe(ends(row.closest("li")!));
+    }
+  },
+);

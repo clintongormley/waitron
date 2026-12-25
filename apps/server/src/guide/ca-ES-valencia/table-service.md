@@ -21,7 +21,7 @@ Els descomptes sobre tot el compte i sobre els menús tancats apareixen en **Des
 **De franc** o **Descompte** apareix davall del plat, amb l’import descomptat.
 De franc o un percentatge de descompte en un plat també cobrix els extres que s’hi afigen després. El De franc o
 el descompte d’un extra apareix davall de l’extra, o davall del seu plat, seguit del nom de l’extra. Per a llevar un
-descompte, tria **Trau** al costat abans de cobrar o imprimir el compte. Un plat de franc o
+descompte, toca la **×** del costat abans de cobrar o imprimir el compte. Un plat de franc o
 amb un descompte propi ix del seu menú tancat, i el descompte es resta del seu propi preu; torna
 al menú tancat quan traus el descompte. En una comanda del Taulell
 enviada abans de cobrar, pots llevar-lo fins que el client pague. Si en llevar un descompte, o en donar-ne

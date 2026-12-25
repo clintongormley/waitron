@@ -102,7 +102,7 @@ describe("the bill's foot", () => {
       "Remove 10%",
       "Remove Discount €10.00",
     ]);
-    expect(rows.map((row) => remove(row).textContent!.trim())).toEqual(["Remove", "Remove"]);
+    expect(rows.map((row) => remove(row).textContent!.trim())).toEqual(["×", "×"]);
   });
 
   it("names a set menu's discount by its set menu, and says Set menu once the till cannot find it", async () => {
@@ -228,6 +228,41 @@ describe("Remove", () => {
     );
     (remove(rows[0]!).shadowRoot!.querySelector("button") as HTMLButtonElement).click();
     expect(heard).not.toHaveBeenCalled();
+  });
+});
+
+describe("the × and the amounts", () => {
+  const edge = (node: Element) => node.getBoundingClientRect();
+  const amountEnds = (rows: readonly TillBillDiscountRow[]) =>
+    rows.map((row) => edge(inRow(row, "[data-discount-amount]")!).right);
+
+  it.each([360, 390, 800])(
+    "at %d px, stand in the same columns at the foot and under a dish, with nothing past the row",
+    async (width) => {
+      host.style.width = `${width}px`;
+      const bill = view([tenPercent, { ...tenEuros, holds: "cut_down" }, burgerShare]);
+      const rows = await drawn(
+        html`${discountsUnder(bill, ["burger"], true)}${discountFoot(bill)}`,
+      );
+
+      expect(rows).toHaveLength(3);
+      for (const row of rows) {
+        const x = edge(remove(row).shadowRoot!.querySelector("button")!);
+        expect([x.width, x.height]).toEqual([44, 44]);
+        expect(x.right).toBe(edge(row).right);
+        expect(edge(inRow(row, "[data-discount-amount]")!).right).toBe(x.left);
+      }
+    },
+  );
+
+  it("keeps the amounts' column while a discount is being removed, and on a surface that offers no ×", async () => {
+    const [idle] = amountEnds(await drawn(discountFoot(view([tenPercent]))));
+    expect(amountEnds(await drawn(discountFoot(view([tenPercent], { removing: "d-10" }))))).toEqual(
+      [idle],
+    );
+    const rows = await drawn(discountFoot(view([tenPercent], { readOnly: true })));
+    expect(remove(rows[0]!)).toBeNull();
+    expect(amountEnds(rows)).toEqual([idle]);
   });
 });
 
@@ -608,28 +643,25 @@ describe("the word on a discount's line", () => {
   const amount = { action: "discount_amount", percentBp: null, amount: "2.00" } as const;
 
   it.each([
-    ["en", "Discount", "−\u2060€9.50", "Remove"],
-    ["es", "Descuento", "−9,50\u00a0€", "Quitar"],
-    ["ca-ES", "Descompte", "−9,50\u00a0€", "Treu"],
-    ["ca-ES-valencia", "Descompte", "−9,50\u00a0€", "Trau"],
-    ["gl-ES", "Desconto", "−9,50\u00a0€", "Retira"],
-  ])(
-    "in %s, a dish with its whole price off reads %s, %s and %s",
-    async (locale, word, off, button) => {
-      setLocale(locale);
-      const whole = onLine({
-        ...percent,
-        percentBp: 10000,
-        lines: [{ lineId: "burger", takes: "9.50" }],
-        takes: "9.50",
-      });
-      const [row] = await drawn(discountsUnder(view([whole]), ["burger"], true));
+    ["en", "Discount", "−\u2060€9.50"],
+    ["es", "Descuento", "−9,50\u00a0€"],
+    ["ca-ES", "Descompte", "−9,50\u00a0€"],
+    ["ca-ES-valencia", "Descompte", "−9,50\u00a0€"],
+    ["gl-ES", "Desconto", "−9,50\u00a0€"],
+  ])("in %s, a dish with its whole price off reads %s, %s and ×", async (locale, word, off) => {
+    setLocale(locale);
+    const whole = onLine({
+      ...percent,
+      percentBp: 10000,
+      lines: [{ lineId: "burger", takes: "9.50" }],
+      takes: "9.50",
+    });
+    const [row] = await drawn(discountsUnder(view([whole]), ["burger"], true));
 
-      expect(text(row!, "[data-discount-label]")).toBe(word);
-      expect(text(row!, "[data-discount-amount]")).toBe(off);
-      expect(remove(row!).textContent!.trim()).toBe(button);
-    },
-  );
+    expect(text(row!, "[data-discount-label]")).toBe(word);
+    expect(text(row!, "[data-discount-amount]")).toBe(off);
+    expect(remove(row!).textContent!.trim()).toBe("×");
+  });
 
   it.each([
     ["a percentage", percent],
@@ -809,7 +841,8 @@ describe("tokens", () => {
     expect(mark.color).toBe(tokens["--wt-color-warning"]);
     expect(mark.fontSize).toBe(tokens["--wt-font-size-sm"]);
     const button = getComputedStyle(remove(marked!).shadowRoot!.querySelector("button")!);
-    expect(button.backgroundColor).toBe(tokens["--wt-color-surface"]);
+    expect(button.backgroundColor).toBe("rgba(0, 0, 0, 0)");
+    expect(button.color).toBe(tokens["--wt-color-text"]);
   });
 });
 

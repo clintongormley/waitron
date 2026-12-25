@@ -21,7 +21,7 @@ Els descomptes de tot el compte i dels menús apareixen a **Descomptes**, al peu
 Si un plat és de franc o té un descompte, a sota del plat hi veuràs **De franc** o **Descompte** i l’import descomptat.
 Si deixes un plat de franc o hi apliques un percentatge de descompte, també s’aplica als extres que hi afegeixis després. Si un extra és de franc o té un
 descompte, ho veuràs a sota de l’extra o del plat, seguit del nom de l’extra. Per treure un
-descompte, tria **Treu** al seu costat abans de cobrar o imprimir el compte. Un plat de franc o
+descompte, toca la **×** del costat abans de cobrar o imprimir el compte. Un plat de franc o
 amb descompte propi surt del menú i el descompte es resta del seu propi preu. El plat torna al
 menú quan treus el descompte. En una comanda del Taulell
 enviada abans de cobrar, pots treure el descompte fins que el client pagui. Si treure un descompte o

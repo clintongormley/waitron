@@ -807,8 +807,8 @@ export class TillBasket extends LitElement {
             onSetQuantity: (quantity) => this.store.setLineQuantity(index, quantity),
           });
         })}
+        ${this.discounts === null ? nothing : discountFoot(this.discounts)}
       </div>
-      ${this.discounts === null ? nothing : discountFoot(this.discounts)}
       ${(this.counterTicket && noteMenu !== nothing) || adjustable === null ? nothing : basketBillAdjust(this, this.#listedTotal)}
       ${afterLines}
       ${leavingSheet(

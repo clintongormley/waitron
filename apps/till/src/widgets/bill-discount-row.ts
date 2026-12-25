@@ -8,6 +8,7 @@ import type { QuotedDiscount } from "../api/drafts-api.js";
 import { fill, t } from "../i18n/t.js";
 import { discountNames, discountValueText, money } from "../state/discount-check-words.js";
 import { lineDiscountShare } from "../state/discounted-whole.js";
+import { removeX } from "./remove-x.js";
 
 export interface RemoveDiscountDetail {
   discountId: string;
@@ -224,12 +225,15 @@ export class TillBillDiscountRow extends LitElement {
   static override styles = [
     baseStyles,
     css`
+      /* The last column is the dishes' own, kept without a × too, so amounts end where the dishes'
+         prices do. A surface whose prices end elsewhere sets --till-discount-end, and one with
+         more columns places the cells itself. */
       :host {
-        display: flex;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto var(--till-discount-end, var(--wt-tap-min));
         align-items: center;
-        gap: var(--wt-space-3);
         min-height: calc(var(--wt-tap-min) + var(--wt-space-4));
-        padding: var(--wt-space-2) var(--wt-space-3) var(--wt-space-2) var(--wt-space-4);
+        padding: var(--wt-space-2) 0 var(--wt-space-2) var(--wt-space-4);
         border-bottom: 1px solid var(--wt-color-border);
         background: var(--wt-color-surface);
         color: var(--wt-color-text);
@@ -258,7 +262,7 @@ export class TillBillDiscountRow extends LitElement {
         padding-inline-start: calc(var(--till-discount-start) - var(--wt-space-2) + 2px);
       }
       .label {
-        flex: 1 1 auto;
+        grid-column: 1 / var(--till-discount-amount-column, 2);
         min-width: 0;
         display: flex;
         flex-direction: column;
@@ -276,7 +280,9 @@ export class TillBillDiscountRow extends LitElement {
         font-weight: var(--wt-font-weight-bold);
       }
       .amount {
-        flex: none;
+        grid-column: var(--till-discount-amount-column, 2);
+        justify-self: end;
+        margin-inline-start: var(--wt-space-3);
         font-size: var(--wt-font-size-md);
         font-variant-numeric: tabular-nums;
       }
@@ -285,8 +291,15 @@ export class TillBillDiscountRow extends LitElement {
       :host([quiet]) .amount {
         color: var(--wt-color-text-muted);
       }
-      wt-button {
-        flex: none;
+      .remove {
+        grid-column: var(--till-discount-x-column, 3);
+      }
+      /* The spinner takes the ×'s place, so the column stays as wide. */
+      .remove[loading] {
+        --wt-button-padding-inline: 0;
+      }
+      .remove[loading] > span {
+        display: none;
       }
     `,
   ];
@@ -356,15 +369,15 @@ export class TillBillDiscountRow extends LitElement {
       ${
         this.readOnly
           ? nothing
-          : html`<wt-button
-              variant="secondary"
-              data-discount-remove=${this.discount.id}
-              aria-label=${fill(t("bill_discount.remove_named"), { name: this.#name() })}
-              ?loading=${this.removing === this.discount.id}
-              ?disabled=${this.removing !== null}
-              @click=${() => this.#remove()}
-              >${t("action.remove")}</wt-button
-            >`
+          : removeX(
+              fill(t("bill_discount.remove_named"), { name: this.#name() }),
+              () => this.#remove(),
+              {
+                discount: this.discount.id,
+                loading: this.removing === this.discount.id,
+                disabled: this.removing !== null,
+              },
+            )
       }`;
   }
 }

@@ -262,6 +262,16 @@ it("draws a set menu's discount once, under its set menu, and the bill's and a g
   expect(foot.compareDocumentPosition(menus[1]!)).toBe(Node.DOCUMENT_POSITION_PRECEDING);
 });
 
+it("ends each discount's amount where the review's prices end", async () => {
+  const { el, rows } = await withDiscounts(2, [onMenu("d-menu", "1"), onBill]);
+  const ends = (node: Element) => Math.round(node.getBoundingClientRect().right);
+
+  const [price] = [...el.shadowRoot!.querySelectorAll(".row.heading .amount")].map(ends);
+  expect(rows.map((row) => ends(row.shadowRoot!.querySelector("[data-discount-amount]")!))).toEqual(
+    [price, price],
+  );
+});
+
 it("draws no Discounts heading when its only discount sits under its set menu", async () => {
   const { el, rows } = await withDiscounts(2, [onMenu("d-menu", "0")]);
 

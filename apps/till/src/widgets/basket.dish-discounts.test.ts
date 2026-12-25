@@ -306,6 +306,54 @@ it.each([
   },
 );
 
+/** Where a discount's amount ends and its × stands, against its dish's price and ×. */
+const columns = (row: TillBillDiscountRow, dish: ParentNode) => {
+  const box = (node: Element) => {
+    const { left, right } = node.getBoundingClientRect();
+    return [Math.round(left), Math.round(right)];
+  };
+  return {
+    amountEnds: box(row.shadowRoot!.querySelector("[data-discount-amount]")!)[1],
+    x: box(row.shadowRoot!.querySelector("[data-discount-remove]")!),
+    dish: {
+      amountEnds: box(dish.querySelector(".row-price, .line-total")!)[1],
+      x: box(dish.querySelector(".remove, .remove-gap, .draft-row-end")!),
+    },
+  };
+};
+
+it.each([
+  ["a sent row in a round", { compactRows: true, counterRound: true }, 390, stored],
+  ["an unsent row", { compactRows: true, gripBoxes: true }, 390, unsent],
+  ["a full row", {}, 390, stored],
+  ["a full row narrower than 360 px", {}, 340, stored],
+])(
+  "ends a Counter dish's and bill's discount amounts where the dish's price ends, with their × in the dish's × column, on %s",
+  async (_case, props, width, lines) => {
+    const onBill = onLine("d-bill", "", { target: { kind: "bill" }, lines: [] });
+    const { el } = await basketWith(
+      [onLine("d-burger", "burger-2"), onBill],
+      { extras: [baconPick] },
+      {
+        props: { counterTicket: true, lineDetails: true, ...props },
+        lines,
+      },
+    );
+    el.toggleAttribute("stacked", true);
+    el.parentElement!.style.width = `${width}px`;
+    await el.updateComplete;
+
+    const rows = [
+      ...el.shadowRoot!.querySelectorAll<TillBillDiscountRow>("till-bill-discount-row"),
+    ];
+    expect(rows.map((row) => row.discount.id)).toEqual(["d-burger", "d-bill"]);
+    for (const row of rows) {
+      const at = columns(row, el.shadowRoot!.querySelector(".entry")!);
+      expect({ amountEnds: at.amountEnds, x: at.x }).toEqual(at.dish);
+    }
+  },
+);
+
 it("offers no Discount… on a Counter row its own discounts make free, and still offers it on a row only part free", async () => {
   const comp = (id: string, lineId: string, takes: string) =>
     onLine(id, lineId, { action: "comp", amount: null, lines: [{ lineId, takes }], takes });

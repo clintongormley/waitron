@@ -1,0 +1,32 @@
+import { html, nothing } from "lit";
+
+/** The × at the right edge of an order's row: a dish's, an extra's and a discount's. `name` is what a
+ * screen reader says. */
+export function removeX(
+  name: string,
+  onPress: () => void,
+  given: {
+    disabled?: boolean;
+    loading?: boolean;
+    discount?: string;
+    cancelLine?: string;
+    cancelExtra?: string;
+    cancelDish?: string;
+  } = {},
+) {
+  return html`<wt-button
+    class="remove"
+    ?disabled=${given.disabled}
+    ?loading=${given.loading}
+    variant="ghost"
+    size="md"
+    data-discount-remove=${given.discount ?? nothing}
+    data-cancel-line=${given.cancelLine ?? nothing}
+    data-cancel-extra=${given.cancelExtra ?? nothing}
+    data-cancel-dish=${given.cancelDish ?? nothing}
+    aria-label=${name}
+    @click=${onPress}
+  >
+    <span aria-hidden="true">×</span>
+  </wt-button>`;
+}

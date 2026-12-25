@@ -263,6 +263,26 @@ export const basketStyles = [
     :host([line-details]) [data-remove-extra] {
       grid-column: 5;
     }
+    :host([line-details]) .order-lines > [data-bill-discounts] {
+      display: grid;
+      grid-column: 1 / -1;
+      grid-template-columns: subgrid;
+    }
+    :host([line-details]) [data-bill-discounts] > * {
+      grid-column: 1 / -1;
+    }
+    /* A full row's price and × have columns of their own. The foot follows them where every row is
+       full, else the compact rows. */
+    :host([line-details])
+      :is(
+        .entry-body,
+        .order-lines:has(.entry-body):not(:has(> .draft-row)) > [data-bill-discounts]
+      )
+      > till-bill-discount-row {
+      grid-template-columns: subgrid;
+      --till-discount-amount-column: 3;
+      --till-discount-x-column: 5;
+    }
     :host([line-details]) .option .name,
     :host([line-details]) .line:not(:has(.qty)) .name {
       grid-column: 1 / 3;
@@ -301,6 +321,14 @@ export const basketStyles = [
       }
       :host([line-details]) [data-line-detail] {
         grid-column: 2;
+      }
+      :host([line-details])
+        :is(
+          .entry-body,
+          .order-lines:has(.entry-body):not(:has(> .draft-row)) > [data-bill-discounts]
+        )
+        > till-bill-discount-row {
+        --till-discount-x-column: 3;
       }
       :host([line-details]) .remove,
       :host([line-details]) .remove-gap,
