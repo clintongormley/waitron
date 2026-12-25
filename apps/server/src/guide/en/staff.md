@@ -221,15 +221,15 @@ The ZIP holds:
 A file with nothing to hold is left out. The copy is of the person each ticked row shows: the phone,
 email or tax number under the name says who that is, or the name when there is none. Anything else a
 visit holds, such as another email or the payment of somebody who shared the bill, is left out, even
-under the same name. Two details count as one person only when the records join them: a tax number
-and the address its invoice was first emailed to, or a booking and the receipts for its own
-payments. If no ticked row names anybody, Waitron makes no copy.
+under the same name. Waitron does not join two details by itself, such as a phone and an email on one
+visit, so search for each and tick its row too. An email also brings the full invoices whose original
+was sent to it. If no ticked row names anybody, Waitron makes no copy.
 
-After the download, a line under the bar names what was left out, for example "Left out:
-marta@example.com, 612 345 678." It names the first three and counts the rest. `README.txt` tells
-the customer only that something was left out, not what. The copy also leaves out visits you did not
-tick, details typed for an invoice on the bill itself, and printer records, and the line does not
-mention those.
+After the download, a line under the bar names what was left out, for example "Left out of the ZIP:
+marta@example.com, 612 345 678." It names the first three and counts the rest. `README.txt` tells the
+customer only that something was left out, not what. The copy also leaves out visits you did not tick,
+details typed for an invoice on the bill itself, and printer records, and the line does not mention
+those.
 
 Managers do not see this action. Waitron keeps no list of these requests, so note the request and
 your answer in the venue's own records. For the one-month answer time and the venue's other duties,

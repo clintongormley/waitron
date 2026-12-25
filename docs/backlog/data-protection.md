@@ -177,10 +177,9 @@ by the answers):
   `bill_payments_no_delete` stops the row being deleted, so they stay even on a payment that failed
   or was declined and issued no invoice. The README says the
   box keeps such details and to ask the venue for them. Waits for the owner's answer below.
-  Separately, Receipt Email keeps the destination in `invoice_deliveries.recipient` for a simplified
-  receipt, and a give-back keeps the address its corrective full invoice was to go to in
-  `invoice_corrections.delivery`, never cleared, even when nothing was sent; the tax-identifier-only customer lookup cannot find that address. Include it when
-  deciding how this existing download gap is handled, without adding an email search or retention policy in A739.
+  Separately, a give-back keeps the address its corrective full invoice was to go to in
+  `invoice_corrections.delivery`, never cleared, even when nothing was sent; the
+  copy does not read that address. Include it when deciding how this existing download gap is handled.
 - **A supplier found by tax number is not in the copy of a customer's data.** A purchase invoice
   from a supplier who is a sole trader carries that person's name and tax number
   (`purchase_invoices.supplier_tax_id`, `packages/db/src/schema/purchase-invoices.ts`; design
@@ -190,8 +189,9 @@ by the answers):
 - **S3's defaults are kept as built** (by the watcher 2026-11-24, not asked: the best guess now, and a
   specialist confirms). The README is in the venue's language, not the newest invoice's (decision 10); nothing
   records who downloaded a customer's copy (decision 12); details kept outside issued sales are not in
-  it (decision 19, the point above); and every invoice carrying the customer's number is in it, with
-  someone else's name on it too, the dialog showing each row's name first (decision 20). The last is on
+  it (decision 19, the point above); and every
+  invoice on a ticked visit that carries the customer's number is in it, with someone else's name on it
+  too, the results showing each row's name before it is ticked (decision 20, changed by A2374). The last is on
   the privacy specialist's list as
   [Q63](../compliance/asesor-questions.md#q63-an-invoice-with-someone-elses-name-on-a-customers-tax-number-added-2026-11-24).
 - **S9** — erase a booking guest's details on request. Waits for the privacy specialist (A664 G3).
@@ -272,8 +272,8 @@ by the answers):
   name can name someone (the question's example: a reason "Ana's mistake" appears in the copies of
   the person who used it and the person who approved it). The free-text note stays out (S2d
   decision 8). Relayed by the watcher, `questions.md:4377` in lane B's campaign folder.
-- **A980 S3, 2026-10-26:** the invoice customer's search and download refuse on a mirror
-  (403 `node.read_only`), unlike S2c's admin download of a person (the [S3 plan](https://github.com/clintongormley/waitron/blob/cb1aeeb7b2/docs/superpowers/plans/2026-10-26-a980-s3-invoice-customer-download.md)'s
+- **A980 S3, 2026-10-26:** the copy of a customer's data, like the invoice customer's search and
+  download it replaced (A2374), refuses on a mirror (403 `node.read_only`), unlike S2c's admin download of a person (the [S3 plan](https://github.com/clintongormley/waitron/blob/cb1aeeb7b2/docs/superpowers/plans/2026-10-26-a980-s3-invoice-customer-download.md)'s
   decision 14). The owner then decided that a mirror is to serve no dashboard at all, so this
   refusal is the permanent answer, not a wait for A1111, which is withdrawn. Relayed by the
   watcher, `questions.md:4400` in lane B's campaign folder.

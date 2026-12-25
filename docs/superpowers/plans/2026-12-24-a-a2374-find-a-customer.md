@@ -38,7 +38,7 @@ Searched main with `git grep` in `apps`, `packages` and `scripts` for `waitron_s
 | **2. Who the guest is** | Order details on the Dashboard shows who booked or collects, with phone or email. Bookings' menu and windows sit in one file | – | 600–850, of which about 450 moved / 300–500 |
 | **3. Find a customer on the Dashboard** | One page for bookings, orders and invoices; change or cancel a booking there | 1, 2 | 900–1,800 / 850–1,560 |
 | **4. Bookings on the till** | Find, change and cancel a booking by the phone | 1, 2 | 900–1,300 / 850–1,250 |
-| **5. The copy of a person's data** | An administrator ticks rows and downloads one file. Find an invoice customer goes | 3 | 500–750 / 700–1,000 |
+| **5. The copy of a person's data** | An administrator ticks rows and downloads one file. Find an invoice customer goes | 3 | 500–1,050 / 700–1,300 |
 
 **Order.** 1 and 2 can be built side by side; both add a few lines to `packages/module/src/module.ts` and `boot.ts`. Start 3 and 4 when 1 and 2 are on main, and 5 when 3 is. Then none is stacked on another.
 

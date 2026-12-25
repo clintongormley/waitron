@@ -761,7 +761,6 @@
   "src/invoice-corrections.test.ts": 11.8,
   "src/invoice-customer-data.files.test.ts": 4,
   "src/invoice-customer-data.pdfs.test.ts": 8.1,
-  "src/invoice-customer-data.read.test.ts": 3,
   "src/invoice-delivery-status.test.ts": 4.7,
   "src/invoice-delivery.test.ts": 6.4,
   "src/invoice-document.divided-set-menus.test.ts": 6.1,

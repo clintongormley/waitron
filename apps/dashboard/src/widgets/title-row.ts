@@ -1,6 +1,6 @@
 import { css } from "lit";
 
-/** A page's `<h1>` on the left and its main action on the right, in a `.heading` row. */
+/** A page's `<h1>` on the left and its main action, or a ⋮, on the right, in a `.heading` row. */
 export const titleRowStyles = css`
   .heading {
     display: flex;
