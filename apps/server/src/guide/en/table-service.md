@@ -2007,8 +2007,9 @@ and **Confirm payment** for €0.00 to close it.
 Pay starts on **Part payment**. If the guest wants their own document, choose the option beside
 it. It reads **Separate invoice** when the payment has full invoice details and **Separate
 receipt** otherwise. In **An amount**, make the choice before pressing **Pay**.
-If the document cannot be printed or emailed, **Alerts** on the dashboard lists it: open it in **Find a
-bill or receipt** to print it, or to email it if the screen offers that.
+If the document cannot be printed or emailed, **Alerts** on the dashboard lists it: print it from
+**Orders** there. You can also open it in **Find a bill or receipt** to print or email it, if the
+screen offers that.
 
 To email a **Separate receipt**, choose **Email receipt** when available and enter the guest’s address before taking payment. The address applies only to that payment.
 
