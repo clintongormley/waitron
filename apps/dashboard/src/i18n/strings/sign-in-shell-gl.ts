@@ -236,10 +236,10 @@ export const galicianSignInAndShell = {
   "tax_office.download_month": "Descarga {month}",
   "tax_office.download_no_month": "Descarga o mes",
   "tax_office.notice_failed": "Non se puideron preparar as facturas de {month}.",
-  "tax_office.notice_ready": "Podes gardar as facturas de {month} ata as {time}.",
+  "tax_office.notice_ready": "Podes descargar as facturas de {month} ata as {time}.",
+  "tax_office.notice_not_downloaded": "As facturas de {month} aínda non se descargaron.",
   "tax_office.notice_restarted":
     "O servidor reiniciouse antes de que as facturas de {month} estivesen listas.",
-  "tax_office.save_file": "Garda o ficheiro",
   "theme.label": "Tema",
   "theme.light": "Claro",
   "theme.dark": "Escuro",

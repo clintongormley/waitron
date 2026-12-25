@@ -442,6 +442,24 @@ it.skipIf(process.getuid?.() === 0)(
   },
 );
 
+it("says a file is requested while any request for it is being answered, and no longer once all were dropped", async () => {
+  const t = setup();
+  await readyFor(t, ANA, "2026-01");
+  const id = idOf(t.builds, ANA);
+  const requested = () => "fileRequestedByYou" in t.builds.view(ANA);
+  expect(requested()).toBe(false);
+  t.changed.mockClear();
+  const [first, second] = [t.builds.sending(ANA, id), t.builds.sending(ANA, id)];
+  expect(t.builds.view(ANA)).toMatchObject({ status: "ready", id, fileRequestedByYou: true });
+  t.builds.sending(ANA, "another")();
+  t.builds.sending(BEA, id)();
+  first();
+  expect(requested()).toBe(true);
+  second();
+  expect(requested()).toBe(false);
+  expect(t.changed).toHaveBeenCalledTimes(4);
+});
+
 it.skipIf(process.getuid?.() === 0)(
   "forgets a sent file whose deletion fails, and logs only the system's error code",
   async () => {

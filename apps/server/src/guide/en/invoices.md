@@ -28,8 +28,9 @@ receipt's number. If the list ends with **Show more invoices**, choose it to see
 
 To hand over a whole month, choose **Download** above the list. It names the month of the first date in the
 **Issued** range. The box prepares one file with a copy of every invoice issued that month and
-a spreadsheet of those invoices. You can leave the page while it prepares the file. A notice
-tells you when to choose **Save the file**. An unsaved file stays on the box for an hour.
+a spreadsheet of those invoices. The file downloads by itself when ready. You can use other
+Dashboard pages meanwhile, but keep the Dashboard open. If the download does not start, a notice
+offers it. The file then stays on the box for an hour.
 
 ## Give an inspector their own sign-in {#inspector-sign-in}
 
@@ -44,7 +45,7 @@ An inspector can have their own sign-in when the box's email is set up
 - They sign in at the venue or, with [remote access](servers.md#remote-access) on, through
   Waitron Cloud.
 - They can choose **Download** above the list to prepare a month's invoices, each as a copy,
-  with a spreadsheet of them, then **Save the file** when the notice says it is ready.
+  with a spreadsheet of them. The file downloads by itself when ready.
 - When the visit ends, disable their account in **Users**.
 
 ## VAT return and corrections {#vat-return}

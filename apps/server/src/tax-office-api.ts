@@ -341,6 +341,9 @@ export function mountTaxOfficeApi(app: Hono, deps: TaxOfficeApiDeps, log: Logger
       // cancel it, so the file is opened only at the first read and closed on every way out.
       let handle: FileHandle | null = null;
       let closed = false;
+      // A HEAD takes nothing, and nothing would say when it ended.
+      const unsend =
+        c.req.raw.method === "HEAD" ? () => undefined : deps.builds.sending(personId, id);
       const closeHandle = (opened: FileHandle) => {
         opened.close().catch((error: unknown) => {
           log("error", "tax_office.file_close_failed", { errno: errnoOf(error) ?? null });
@@ -349,6 +352,7 @@ export function mountTaxOfficeApi(app: Hono, deps: TaxOfficeApiDeps, log: Logger
       const closeFile = () => {
         if (closed) return;
         closed = true;
+        unsend();
         connection.removeEventListener("abort", closeFile);
         if (handle !== null) closeHandle(handle);
       };

@@ -236,10 +236,12 @@ export const catalanSignInAndShell = {
   "tax_office.download_month": "Descarrega {month}",
   "tax_office.download_no_month": "Descarrega el mes",
   "tax_office.notice_failed": "No s’han pogut preparar les factures corresponents a {month}.",
-  "tax_office.notice_ready": "Pots desar les factures corresponents a {month} fins a les {time}.",
+  "tax_office.notice_ready":
+    "Pots descarregar les factures corresponents a {month} fins a les {time}.",
+  "tax_office.notice_not_downloaded":
+    "Encara no s’han descarregat les factures corresponents a {month}.",
   "tax_office.notice_restarted":
     "El servidor s’ha reiniciat abans que les factures corresponents a {month} estiguessin a punt.",
-  "tax_office.save_file": "Desa el fitxer",
   "theme.label": "Tema",
   "theme.light": "Clar",
   "theme.dark": "Fosc",
@@ -304,10 +306,8 @@ export const valencianSignInAndShell = {
   "permission_sign_in.stop": "Para",
   "permission_sign_in.unresolved": "No s’ha confirmat el compte del tauler.",
   "staff.add_passkey": "Afig una clau d’accés",
-  "tax_office.notice_ready": "Pots guardar les factures corresponents a {month} fins a les {time}.",
   "tax_office.notice_restarted":
     "El servidor s’ha reiniciat abans que les factures corresponents a {month} estigueren a punt.",
-  "tax_office.save_file": "Guarda el fitxer",
   "unsaved.heading": "Vols descartar els canvis sense guardar?",
   "unsaved.message": "Els canvis encara no s’han guardat.",
   "zone_repair.sign_in_explanation":

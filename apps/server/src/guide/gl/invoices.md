@@ -30,9 +30,10 @@ opción para ver o resto.
 
 Para entregar un mes enteiro, escolle **Descarga** enriba da lista. O botón indica o mes da
 primeira data do intervalo de **Emisión**. O servidor prepara un ficheiro cunha copia de cada
-factura emitida ese mes e unha folla de cálculo con todas elas. Podes saír da páxina mentres
-se prepara o ficheiro. Un aviso indícache cando escoller **Garda o ficheiro**. Se non o gardas,
-queda no servidor durante unha hora.
+factura emitida ese mes e unha folla de cálculo con todas elas. O ficheiro descargarase
+automaticamente cando estea listo. Mentres tanto podes usar outras páxinas do panel, pero déixao
+aberto. Se a descarga non comeza, un aviso ofrécecha. O ficheiro queda entón no servidor durante
+unha hora.
 
 ## Dálle unha conta propia a quen faga a inspección {#inspector-sign-in}
 
@@ -46,8 +47,8 @@ propia a quen faga a inspección. O primeiro contrasinal chégalle por correo el
 - Pode iniciar sesión no local ou, se activaches o [acceso remoto](servers.md#remote-access),
   a través de Waitron Cloud.
 - Pode escoller **Descarga** enriba da lista para preparar unha copia de cada factura do mes
-  e unha folla de cálculo con todas elas. Cando o aviso indique que o ficheiro está listo,
-  pode escoller **Garda o ficheiro**.
+  e unha folla de cálculo con todas elas. O ficheiro descargarase
+  automaticamente cando estea listo.
 - Cando remate a visita, desactiva a conta en **Usuarios**.
 
 ## Declaración do IVE e correccións {#vat-return}

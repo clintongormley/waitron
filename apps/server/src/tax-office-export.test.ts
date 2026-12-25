@@ -858,10 +858,14 @@ describe("asking for the month's file and saving it", () => {
     expect(partial.status).toBe(200);
     const reader = partial.body!.getReader();
     expect((await reader.read()).done).toBe(false);
+    const requested = { status: "ready", fileRequestedByYou: true };
+    expect(await (await monthStatus(app)).json()).toMatchObject(requested);
     aborted.abort();
     await reader.cancel();
     await vi.waitFor(() => expect(stillOpen()).toEqual([]));
-    expect(await (await monthStatus(app)).json()).toMatchObject({ status: "ready" });
+    const kept = await (await monthStatus(app)).json();
+    expect(kept).toMatchObject({ status: "ready" });
+    expect(kept).not.toHaveProperty("fileRequestedByYou");
     const retried = await monthFile(app);
     expect(retried.status).toBe(200);
     expect(Object.keys(await unzipped(retried))).toHaveLength(8);
@@ -881,7 +885,9 @@ describe("asking for the month's file and saving it", () => {
     // Failing case: Hono drops a HEAD's body unread and uncancelled, and an opened file is then
     // collected open, which ends the process.
     await vi.waitFor(() => expect(stillOpen()).toEqual([]));
-    expect(await (await monthStatus(app)).json()).toMatchObject({ status: "ready" });
+    const kept = await (await monthStatus(app)).json();
+    expect(kept).toMatchObject({ status: "ready" });
+    expect(kept).not.toHaveProperty("fileRequestedByYou");
     expect(Object.keys(await unzipped(await monthFile(app)))).toHaveLength(8);
   });
 

@@ -436,7 +436,15 @@ export interface TaxOfficePageDto {
 export type MonthDownloadDto =
   | { status: "none" }
   | { status: "building"; id: string; month: string }
-  | { status: "ready"; id: string; month: string; bytes: number; expiresAt: string }
+  | {
+      status: "ready";
+      id: string;
+      month: string;
+      bytes: number;
+      expiresAt: string;
+      /** The box is answering a request for the file. */
+      fileRequestedByYou?: true;
+    }
   | {
       status: "failed";
       id: string;

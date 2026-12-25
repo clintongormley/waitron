@@ -17,7 +17,15 @@ import type { TaxOfficeMonth } from "./tax-office-export.js";
 export type MonthDownloadView =
   | { status: "none" }
   | { status: "building"; id: string; month: string }
-  | { status: "ready"; id: string; month: string; bytes: number; expiresAt: string }
+  | {
+      status: "ready";
+      id: string;
+      month: string;
+      bytes: number;
+      expiresAt: string;
+      /** A request for the file is being answered; one that breaks off no longer counts. */
+      fileRequestedByYou?: true;
+    }
   | { status: "failed"; id: string; month: string; refusal: MonthDownloadRefusal | null };
 
 /** Why a build stopped, when the person can do something about it. */
@@ -41,6 +49,8 @@ export interface TaxOfficeMonthBuilds {
   release(personId: string): void;
   /** The person's ready file, only while `id` names the build that made it. */
   file(personId: string, id: string): { path: string; month: string } | null;
+  /** A request for the file is being answered, until the answer is called. */
+  sending(personId: string, id: string): () => void;
   /** The file was sent in full: deletes it and the record. A later id leaves the record alone. */
   sent(personId: string, id: string): void;
   job(): JobDefinition;
@@ -68,7 +78,7 @@ type BuildRecord =
       input: TaxOfficeMonth | null;
       started: boolean;
     }
-  | { status: "ready"; id: string; month: string; bytes: number; until: number }
+  | { status: "ready"; id: string; month: string; bytes: number; until: number; sending: number }
   | {
       status: "failed";
       id: string;
@@ -95,6 +105,7 @@ export function createTaxOfficeMonthBuilds(deps: TaxOfficeMonthBuildsDeps): TaxO
           month,
           bytes: record.bytes,
           expiresAt: new Date(record.until).toISOString(),
+          ...(record.sending > 0 ? { fileRequestedByYou: true as const } : {}),
         };
       case "failed":
         return { status: "failed", id, month, refusal: record.refusal };
@@ -183,6 +194,7 @@ export function createTaxOfficeMonthBuilds(deps: TaxOfficeMonthBuildsDeps): TaxO
         month: record.month,
         bytes: size,
         until: deps.now().getTime() + keepMs,
+        sending: 0,
       };
     } catch (error) {
       const ranOut = isAppError(error) && hasCode(error, "tax_office.space_ran_out");
@@ -287,6 +299,16 @@ export function createTaxOfficeMonthBuilds(deps: TaxOfficeMonthBuildsDeps): TaxO
       const record = live(personId);
       if (record?.status !== "ready" || record.id !== id) return null;
       return { path: pathOf(record.id), month: record.month };
+    },
+    sending(personId, id) {
+      const record = records.get(personId);
+      if (record?.status !== "ready" || record.id !== id) return () => undefined;
+      const count = (by: number) => {
+        record.sending += by;
+        deps.changed();
+      };
+      count(1);
+      return () => count(-1);
     },
     sent(personId, id) {
       const record = records.get(personId);

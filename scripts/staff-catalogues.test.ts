@@ -3482,9 +3482,9 @@ function dashboardSignInAndShell(strings: Strings): Strings {
     "tax_office.download_month",
     "tax_office.download_no_month",
     "tax_office.notice_failed",
+    "tax_office.notice_not_downloaded",
     "tax_office.notice_ready",
     "tax_office.notice_restarted",
-    "tax_office.save_file",
     "delete.deleted",
   ]);
   return Object.fromEntries(

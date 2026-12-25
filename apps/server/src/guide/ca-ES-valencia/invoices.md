@@ -30,9 +30,10 @@ per a vore la resta.
 
 Per a entregar totes les factures d’un mes, tria **Descarrega** damunt de la llista. El botó indica
 el mes de la primera data de l’interval d’**Emissió**. El servidor prepara un únic fitxer amb una
-còpia de cada factura emesa eixe mes i un full de càlcul amb totes les factures del mes. Pots
-eixir de la pàgina mentres el prepara. Un avís t’indica quan has de triar **Guarda el fitxer**.
-Si no el guardes, el fitxer es queda en el servidor durant una hora.
+còpia de cada factura emesa eixe mes i un full de càlcul amb totes les factures del mes. El
+fitxer es descarregarà automàticament quan estiga a punt. Mentrestant pots utilitzar altres
+pàgines del tauler, però deixa’l obert. Si la descàrrega no comença, un avís te l’oferix.
+Aleshores el fitxer es queda en el servidor durant una hora.
 
 ## Dona a l’inspector un compte propi {#inspector-sign-in}
 
@@ -46,8 +47,8 @@ compte propi, perquè la primera contrasenya li arriba per correu electrònic.
 - Pot iniciar la sessió al local o, si l’[accés remot](servers.md#remote-access) està activat,
   a través de Waitron Cloud.
 - Pot triar **Descarrega** damunt de la llista per a preparar una còpia de cada factura del mes
-  i un full de càlcul amb totes les factures del mes. Quan l’avís indique que el fitxer està a punt,
-  pot triar **Guarda el fitxer**.
+  i un full de càlcul amb totes les factures del mes. El fitxer es descarregarà
+  automàticament quan estiga a punt.
 - Quan acabe la visita, desactiva el seu compte en **Usuaris**.
 
 ## Declaració de l’IVA i correccions {#vat-return}

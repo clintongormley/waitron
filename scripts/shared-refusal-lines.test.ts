@@ -62,10 +62,8 @@ test("new refusal lines use the shared form message", () => {
       if (
         (path === "apps/dashboard/src/widgets/alert-toast.ts" &&
           tag.includes('data-test="alert-toast"')) ||
-        (path === "apps/dashboard/src/dashboard-app.ts" &&
-          tag.includes('data-test="tax-office-toast"')) ||
-        (path === "apps/dashboard/src/widgets/backup-download-notice.ts" &&
-          tag.includes('data-test="backup-download-toast"'))
+        (path === "apps/dashboard/src/widgets/download-notice.ts" &&
+          tag.includes("data-test=${this.toast}"))
       )
         continue;
       if (/\btone\s*=\s*(?:["']error["']|\$\{)/.test(tag))
