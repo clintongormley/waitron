@@ -1147,6 +1147,18 @@ describe("a card refund the box knows is waiting", () => {
     },
   );
 
+  it("says SumUp already refunded it, and not that the refund failed", async () => {
+    const api = waitingApi();
+    const { el } = await mount(api);
+    api.retryTenderRefund.mockResolvedValueOnce(
+      refundAnswer({ state: "failed", returned: "25.00" }),
+    );
+    api.readGiveBack.mockResolvedValueOnce(PENDING).mockResolvedValueOnce(VIEW);
+    check(el)!.click();
+    await vi.waitFor(() => expect(status(el)).toContain("SumUp shows €25.00 already refunded."));
+    expect(status(el)).not.toContain(t("tender_refund.failed"));
+  });
+
   it("names no card number when the card has none, and keeps the outcome when the receipt cannot be read after it", async () => {
     const api = waitingApi();
     api.getRefundableTenders.mockResolvedValue([{ ...WAITING_TENDER, last4: null }]);

@@ -4,7 +4,7 @@
 
 **The watcher then approved "Mark handled" in the same pull request, up to 185 added product lines.** It is [Task 3](#task-3-mark-handled-as-built).
 
-**On 25 December at 07:05 the watcher approved the till's words and the amber alert, up to 240 added product lines for the whole branch, raised to 255 at 07:43 for the two-card cash fix.** They are [Task 4](#task-4-the-till-says-the-same-and-the-alert-is-amber).
+**On 25 December at 07:05 the watcher approved the till's words and the amber alert, up to 240 added product lines for the whole branch, raised to 255 at 07:43 for the two-card cash fix and to 280 at 09:33.** They are [Task 4](#task-4-the-till-says-the-same-and-the-alert-is-amber).
 
 **Example.** Order 12, €25.00, paid online and cancelled. SumUp has already returned the €25.00, through the old box before an emergency switch or through SumUp's own app. Today this box says "€25.00 left to refund", and staff can pay the guest a second time in cash.
 
@@ -236,10 +236,11 @@ The Dashboard gives **Mark handled** only to alerts saved in `incidents`. So a c
 |---|---|---|
 | Refund window, result | Large "Nothing was refunded"; "The order is cancelled."; "You still owe the guest €25.00."; red line about the card company | Large "SumUp shows €25.00 already refunded."; "The order is cancelled.". No red line repeating it. The title "Refund failed" stays: that attempt did fail |
 | The same, when another part did go back | Large "€10.00 refunded"; the red line | The large line stays. The sentence replaces the red line and "You still owe" |
-| Refund still open, on opening it | "€25.00 left to refund" or "You still owe the guest €25.00." | The sentence, in the same place |
-| The same, after Card or Cash is refused | Red line: "The card company did not make the refund…" or "This payment cannot be refunded here." | The red line says the sentence. The body also keeps it, so it appears twice |
+| Refund still open, on opening it | "€25.00 left to refund" or "You still owe the guest €25.00." | The sentence, in the same place. The returned payment is not offered, as a card or in Cash. With no way left, the foot has Close alone, and "€0.00 refunded so far" is not shown unless money went back or is waiting |
+| The same, after Card or Cash is refused | Red line: "The card company did not make the refund…" or "This payment cannot be refunded here." | The red line says the sentence, and the body does not repeat it. The refund is read again, so the returned payment is no longer offered |
 | The same, under "Cancel this refund" | "Nothing has been refunded yet." | The existing "Keeps what is already refunded; refunds no more." |
 | Result after "Cancel this refund" | "Nothing was refunded"; "You still owe the guest €25.00." | The sentence, once; "The order is cancelled." stays |
+| Check again on the choices, or an open refund that cannot be read again after Card | "The refund failed. No money was refunded by this attempt." | The sentence |
 | Bill window, refund on an ordinary bill | "The card refund of €4.00 did not go through, so nothing was refunded." | The sentence |
 
 **Differences from lane P's report, for them to check:** in the result, the sentence is the large line, because "Nothing was refunded" was untrue too. The hint under "Cancel this refund" becomes the existing true one instead of disappearing.
@@ -305,8 +306,9 @@ pnpm run typecheck
 
 - **`give-back-result.ts`:** `refundedHeading(parts, returned?)` and `cancellationLines(left, returned?)` say the sentence when `returned` is given. `refundResult` leaves out a line equal to its large line. `correctionEnding` passes `correction.returned`.
 - **`give-back-steps.ts`:** reads the amount from the refusal, passes it to both, and leaves out a red line equal to the large line. `afterCheck` turns `returned` into that refusal.
-- **`give-back-under-way.ts`:** `#open` says the sentence instead of the amount left; `#cardDone` uses it for the red line; `#nothingEarlier` is false when `returned` is there.
-- **Do not touch** `give-back-dialog.ts` (1,000 lines) or `till-find-bill-screen.ts` (997). `give-back-under-way.ts` ends at 963 and `invoice-corrections.ts` at 988.
+- **`give-back-under-way.ts`, as built:** a payment row with `returned: true` is left out of the cards and of Cash; `tender.refunded_elsewhere` is in `REREAD_AFTER`; the "left to refund" line above the main button is not shown beside the sentence. `#open` says the sentence instead of the amount left; `#cardDone` uses it for the red line; `#nothingEarlier` is false when `returned` is there.
+- **`askedAgainText`** says the sentence, for Check again.
+- **Do not touch** `give-back-dialog.ts` (1,000 lines) or `till-find-bill-screen.ts` (997). `give-back-under-way.ts` ends at 970 and `invoice-corrections.ts` at 988.
 
 **Write these first and see each fail:**
 
@@ -317,7 +319,9 @@ pnpm run typecheck
 | the same: Check again finds the return | `afterCheck` with `failed` and `returned: "25.00"` | The refusal with 25.00, `rest: null`, no card company sentence |
 | the same: Check again, ordinary failure (existing) | `failed`, no `returned` | Unchanged |
 | `give-back-under-way.test.ts`: opened with the mark | Open refund with `returned: "6.05"` | The sentence in `data-left`; no "left to refund", no "Nothing has been refunded yet." |
-| the same: Card, then Cash, then Cancel | Card answers `failed` with `returned`; Cash is refused with the new code | The red line is the sentence each time. After Cancel: the sentence, no "Nothing was refunded" |
+| the same: a window opened before the mark, then Cash or Card | Cash is refused with the new code; Card answers `failed` with `returned` | The red line is the sentence, the body does not repeat it, and no way is left. After Cancel: the sentence, no "Nothing was refunded" |
+| the same: two cards of 15.00, one returned | 10.00 left, then 20.00 left | Only Cash and the other card, for 10.00 and 15.00 |
+| the same: this box already gave back 10.00 | `moneyBack: "10.00"`, 15.00 left and returned | The first line stays; Stop here; no main refund button |
 | the same: opened from a cancelled order | `collectionCancelled`, `returned` | "The order is cancelled." and the sentence; no "You still owe", also after Cancel |
 | `state/give-back.test.ts`: Card after a refused Cash | Cash refused with the new code, then Card | Card is sent under a new id; no "locked" |
 | `bill-pay-dialog.test.ts`: refund on the bill | `refunded` failed with `returned: "20.00"`, then without | The sentence; then today's sentence |
@@ -340,24 +344,26 @@ pnpm --filter @waitron/till typecheck && pnpm -w exec eslint apps/till/src apps/
 On a phone (390 wide), light, in Catalan, the longest; the first also dark, wide and in Spanish. None committed.
 
 1. Refund window after cancelling a paid online order that SumUp had already returned.
-2. The open refund on opening it, from a cancelled order and from an ordinary bill. It also says "€0.00 refunded so far, of €25.00.", which is true of this box: lane P judges the pair.
-3. The open refund after Card and after Cash, where the sentence shows twice.
+2. The open refund on opening it, from a cancelled order and from an ordinary bill.
+3. The open refund after Card and after Cash, on a window opened before the mark.
 4. The result after "Cancel this refund".
 5. The bill window after a refund on an ordinary bill.
-6. The alert in amber, in the bell and on the Alerts page, beside the red "left to refund" alert.
+6. The open refund with two cards, one returned, 10.00 left.
+7. The alert in amber, in the bell and on the Alerts page, beside the red "left to refund" alert.
 
 ### Lines for the pull request description
 
 DESIGN.md is not edited on this branch.
 
 ```
-Design rule change: Alerts, in the bell and on the Alerts page (after "…A2280, #7080)."): When SumUp already shows that payment refunded by a refund this box did not make, another alert takes its place: a Warning, "Order 42 was cancelled. SumUp shows €10.00 already refunded. This box has no record of that refund.", with Mark handled and the same link to the order. It stays until a person marks it handled or this box's own refunds reach the whole payment (lane P's read, not an owner decision; A1342).
-Design rule change: Cancel and refund (after "You still owe the guest €17.00."): When SumUp already shows the payment refunded, the result says "SumUp shows €17.00 already refunded." instead, as its large line, and so does the red line when staff try the card or cash again (lane P's read, not an owner decision; A1342).
+Design rule change: DESIGN.md line 1350, after "…A2280, #7080).": When SumUp already shows that payment refunded by a refund this box did not make, another alert takes its place: a Warning, "Order 42 was cancelled. SumUp shows €10.00 already refunded. This box has no record of that refund.", with Mark handled and the same link to the order. It stays until a person marks it handled or the refunds this box holds, another box's included, reach the whole payment (lane P's read, not an owner decision; A1342).
+Design rule change: DESIGN.md line 2702, after "…only for money that is not waiting for the card company.": When SumUp already shows the payment refunded, "SumUp shows €17.00 already refunded." replaces "You still owe the guest €17.00." in both places. In the result it is the large line, in place of "Nothing was refunded", and is said once (the new words allowed by the watcher, 25 Dec 2026 07:05; the large line, lane P's read; not an owner decision; A1342).
+Design rule change: DESIGN.md line 2961, after "…and the card is chosen.": On a refund you come back to, a card payment that SumUp already shows refunded is left out of the choices and of Cash's amount, and "SumUp shows €25.00 already refunded." stands in place of what is left. When no other way is left, the foot has Close alone, and "€0.00 refunded so far" is left out. Check again and Cancel this refund stay, with "Keeps what is already refunded; refunds no more." under Cancel this refund. A refund tried from the bill's own window says the same sentence in place of "The card refund of €4.00 did not go through, so nothing was refunded." (lane P's read, not an owner decision; A1342).
 ```
 
 ### Size
 
-The scratch build brought the branch from 165 to **exactly 240** added product lines (tests, documents and the guide not counted). The two-card cash fix comes on top. If the build passes 255, stop and ask; do not drop a case.
+As built, the branch adds 278 product lines (tests, documents and the guide not counted). The watcher allowed 280.
 
 **Find a bill does not fit** and goes in a second small pull request, as the watcher allowed. See "What stays open".
 
@@ -380,7 +386,8 @@ The scratch build brought the branch from 165 to **exactly 240** added product l
 - **The window for a kept tip** can still say "Nothing was refunded" (`find-tip-sheet.ts`, read). It goes in that second pull request.
 - **A receipt paid with two cards, one of them returned:** while more is left than SumUp returned, the open refund still shows the amount left (ran). Once the amount left is the returned amount or less, it shows the sentence instead, even if the money left belongs to the other card (ran). Cash and Card for the other card still work.
 - **The bill's own list of refunds** still says that attempt "Did not go through", which is true of the attempt.
-- **The screens still offer Cash when only returned payments are left.** Pressing it gives the refusal.
+- **The first refund window still offers Cash when only returned payments are left** (read). Pressing it gives the refusal. An open refund no longer offers it.
+- **An open refund that cannot be read again after Card finds the return:** the red line says the sentence, but the body can still say the money is left to refund, or "You still owe the guest" after a cancelled order, and still offers the payment. Check again corrects it once the refund can be read (read).
 - **A refund SumUp later says failed:** the mark stays, so Cash is refused for good and the guest's page still says the money went back to the card, though the guest has nothing. Card still asks SumUp afresh (ran). Not known whether SumUp ever does this.
 - **A bill closed €9.50 overpaid whose whole payment was returned in SumUp's app:** Card sends nothing, Cash is refused and Finish table refuses. The way out is **Keep as tip**, which records a €9.50 tip nobody gave (ran).
 - **The same €9.50 on cards of 25.00 and 5.00, the 25.00 returned:** Cash gives back at most the 5.00 of the other card, then refuses, and the bill stays €4.50 overpaid (ran). The box still counts the €9.50 as owed, although the 25.00 may already have covered it.
@@ -403,8 +410,8 @@ One pull request. It changes refund files, so it goes to the owner's desk, not t
 
 ```
 Land-check:
-product: 235-255
-tests: 820-960
+product: 260-280
+tests: 1320-1370
 files:
 - apps/server/src/bill-refund-alerts.ts
 - apps/server/src/bill-refunds*.ts

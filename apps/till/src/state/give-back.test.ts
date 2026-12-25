@@ -11,7 +11,11 @@ import { GiveBackSession, givenBefore } from "./give-back.js";
 type GiveBackRetry = (
   refundId: string,
   override?: { personId: string; pin: string },
-) => Promise<{ state: string; refusalReason?: "provider_balance_unavailable" }>;
+) => Promise<{
+  state: string;
+  refusalReason?: "provider_balance_unavailable";
+  returned?: string;
+}>;
 
 const scope = { deviceId: "device-1", personId: "person-1" };
 const request: GiveBackRequest = {
@@ -250,6 +254,17 @@ it("sends the card under a new id after cash was refused because SumUp already r
   expect(await session.submit("sale-1", ask)).toEqual(outcome());
   expect(sent(api, 1).request.way).toBe("card-1");
   expect(sent(api, 1).submissionIds.refund).not.toBe(sent(api, 0).submissionIds.refund);
+});
+
+it("Check again on a waiting refund says what SumUp already refunded", async () => {
+  const api = fakeApi();
+  api.giveBack.mockResolvedValueOnce(pendingWithRest);
+  const session = new GiveBackSession(scope, api);
+  await session.submit("sale-1", ask);
+  api.getTenderRefund.mockResolvedValue({ state: "pending" });
+  api.retryTenderRefund.mockResolvedValue({ state: "failed", returned: "20.00" });
+  expect(await session.checkRest("sale-1")).toEqual({ state: "failed", returned: "20.00" });
+  expect(session.read("sale-1")).toBeNull();
 });
 
 it("sends a press refused for a PIN again with the same ids once a PIN is given", async () => {

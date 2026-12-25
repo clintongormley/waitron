@@ -13,7 +13,7 @@ import type { InvoiceCorrectionView } from "../api/invoice-correction-types.js";
 import type { RefundableTender } from "../api/tender-refund-types.js";
 import { GiveBackSession } from "../state/give-back.js";
 import { InvoiceCorrectionSession } from "../state/invoice-correction.js";
-import { NO_RECEIPT_PRINTER } from "./give-back-steps.js";
+import { NO_RECEIPT_PRINTER, afterCheck } from "./give-back-steps.js";
 import "./give-back-dialog.js";
 import type { TillGiveBackDialog } from "./give-back-dialog.js";
 import {
@@ -1341,6 +1341,21 @@ describe("a refund SumUp already made", () => {
       details: [],
       error: "SumUp shows €15.00 already refunded.",
     });
+  });
+
+  it("is found by Check again, which drops the rest", () => {
+    const asked = {
+      kind: "done" as const,
+      outcome: answer([refund("2.00", "pending"), correction("3.00", "not_started")], {
+        rest: REST,
+      }),
+      way: "card-1",
+      notice: null,
+    };
+    const after = afterCheck(asked, { state: "failed", returned: "25.00" });
+    expect(after.outcome).toMatchObject({ refusal: elsewhere("25.00"), rest: null });
+    expect(after.outcome.parts[0]!.state).toBe("failed");
+    expect(after.notice).toBeNull();
   });
 });
 

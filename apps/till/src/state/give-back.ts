@@ -59,10 +59,10 @@ export function givenBefore({ sent, rest }: SavedGiveBack): string | undefined {
     return undefined;
   return sumDecimals([decimal(rest.given ?? "0.00"), decimal(rest.amount)]);
 }
-type RefundAnswer = Pick<TenderRefundView, "refusalReason"> & { state: string };
+type RefundAnswer = Pick<TenderRefundView, "refusalReason" | "returned"> & { state: string };
 export type RestCheck =
   | { state: "pending" }
-  | ({ state: "failed" } & Pick<TenderRefundView, "refusalReason">)
+  | (RefundAnswer & { state: "failed" })
   | { state: "completed"; preview: GiveBackPreview | null };
 
 type GiveBackApi = Pick<TillApi, "giveBack" | "previewGiveBack"> & {
@@ -393,13 +393,13 @@ export class GiveBackSession {
   ): Promise<RestCheck> {
     return this.#run(saleId, async () => {
       const rest = this.read(saleId)?.rest ?? fail("missing");
-      const { state, refusalReason }: RefundAnswer =
+      const { state, ...why }: RefundAnswer =
         rest.waitFor === undefined
           ? { state: "completed" }
           : await this.#askAgain(rest.waitFor, override, open);
       if (state === "pending") return { state };
       if (state === "failed" || rest.request === null) this.#settle(saleId, rest.waitFor, null);
-      if (state === "failed") return { state, refusalReason };
+      if (state === "failed") return { state, ...why };
       return {
         state: "completed",
         preview:

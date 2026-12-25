@@ -1,7 +1,7 @@
 import { terminalStep as sharedTerminalStep } from "@waitron/ui";
 import { html, nothing, type TemplateResult } from "lit";
 import { decimal, negateDecimal, subtractDecimal } from "@waitron/shared";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { currentLocale, elsewhereText, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { codeMessage, refusalForDisplay, giveBackReasonMessage } from "../i18n/codes.js";
 import { documentWent } from "../state/document-went.js";
@@ -779,6 +779,8 @@ export function afterCheck(asked: Done, check: RestCheck): Done {
       : part,
   );
   if (state === "completed") return { ...step, outcome: { ...outcome, parts } };
+  const refusal = { code: "tender.refunded_elsewhere", params: { money: check.returned } };
+  if (check.returned) return { ...step, outcome: { ...outcome, parts, rest: null, refusal } };
   return {
     ...step,
     notice: [
@@ -802,6 +804,7 @@ export function checkRefusalText(refusal: ReturnType<typeof refusalOf>): string 
 
 /** What the card company answered about a refund asked about again. */
 export function askedAgainText(refund: RefundAskedAgain): string {
+  if (refund.returned) return elsewhereText(refund.returned);
   if (refund.state === "failed")
     return [t("tender_refund.failed"), ...balanceReason(refund.refusalReason)].join(" ");
   const back = money(sumOf([refund.appliedAmount, refund.tipAmount]));
