@@ -446,6 +446,17 @@ Physical-box checks remain open on the M710q.
 
 - **Printed-key recovery.** Confirm that you can open the installed disk with the printed venue master key on an Italian keyboard after the security chip refuses to unlock it. Confirm that adding the key to the disk finishes within 50 seconds.
 - **Chip enrolment after startup (A1323 PR 8c).** Record whether the running box refuses a chip-only request to add a disk unlock. A refusal with the disk's unlocks unchanged is the expected result. Keep the installer key while this check is open and record any removal as a separate decision.
+- **Find a bill's search by guest, phone and email (A2374, #7180), before the first restaurant.** Measure on the box the memory the list takes, how long it takes to build after a start, and how long a search takes. The figures so far come from the owner's Mac in `node:26-slim`, beside other work, with an invented restaurant:
+
+  | | One year, about 115,000 orders | Five years, about 577,000 orders |
+  | --- | --- | --- |
+  | Memory the list adds | up to 84 MB | 420 MB |
+  | Building it after a start, in the background | 3.1 s | 20 to 22 s |
+  | A guest's name in two words, 95 of 100 tries | 104 ms or less | 496 ms or less |
+  | "terrace", every bill of that room | 332 ms or less | 1.8 s or less |
+  | "terrace" with the kind Receipt, on a till limited to one room | 525 ms or less | 3.2 s or less |
+
+  The aims were 200 ms for a name and 500 ms for a common word after one year, and 400 ms and 900 ms after five. The watcher accepted the 525 ms, and left the memory and the five-year times to this check (2026-12-25). If a small box cannot hold it, the list can keep the last three years only.
 
 APPROVED WITH CHANGES, owner 2026-10-26 ~12:15:
 “We don't need the configuration code. It's not a concern. The rest approved.”
