@@ -4,6 +4,8 @@
 
 **The watcher then approved "Mark handled" in the same pull request, up to 185 added product lines.** It is [Task 3](#task-3-mark-handled-as-built).
 
+**On 25 December at 07:05 the watcher approved the till's words and the amber alert, up to 240 added product lines for the whole branch.** They are [Task 4](#task-4-the-till-says-the-same-and-the-alert-is-amber).
+
 **Example.** Order 12, €25.00, paid online and cancelled. SumUp has already returned the €25.00, through the old box before an emergency switch or through SumUp's own app. Today this box says "€25.00 left to refund", and staff can pay the guest a second time in cash.
 
 "Ran" means a scratch copy of main at `0895944c4a`, with real databases, the real SumUp code and a pretend SumUp. "Read" means read in the code only.
@@ -19,7 +21,7 @@ Searches: `git grep` for `collection_refund_owed`, `collectionRefundsOwed`, `loo
 | Column `refunds.provider_status`, written only by `tender-refund-sends.ts` | Used as the mark. No database change |
 | Alert `bill.collection_refund_owed`, and the alerts' `variants` wording | Kept for a refund that failed in the ordinary way. A payment seen returned gets a saved alert, `bill.collection_refunded_elsewhere` |
 | The guest page's sentence for a card refund | Used as it is |
-| `tender.refund_unavailable`, "This payment cannot be refunded here." | Used as it is |
+| `tender.refund_unavailable`, "This payment cannot be refunded here." | Used by tasks 1 to 3. Task 4 gives this case a code of its own, because the sentence gives no reason |
 | `emergencyRefundTenders` / `tender.refunded_on_another_box` (A2235): blocks a payment once the old box's refund has arrived | Kept, not widened. Its sentence, "Another box recorded a refund of this payment", is untrue for a refund made in SumUp's app. It also blocks Card, which must stay |
 | **Refund comparison** on the Dashboard: lists a SumUp refund this box has no record of | Used as it is |
 | Lane J's branch; a manager confirming a waiting refund | Not used. Both save the refund as this box's own |
@@ -36,7 +38,7 @@ Only words and one amount change.
 - Alert row: `apps/dashboard/src/widgets/alert-row.ts`. Its "Go to Orders" button stays, and a saved alert also has "Mark handled".
 - Alert words and money: `apps/dashboard/src/i18n/alert-messages.ts`, `{amount:money}`.
 - Guest's refund line: `cancelledOrder` in `apps/customer-menu/src/collection-received.ts`, `cardReturn` in `packages/shared/src/i18n/guest-menu.ts`.
-- Refusal: the till's existing words for `tender.refund_unavailable`. No new shared piece.
+- Refusal: the till's existing red line, with Task 4's sentence. No new shared piece.
 
 ## What a person sees
 
@@ -51,8 +53,8 @@ Only words and one amount change.
 | Galician | Cancelouse o pedido {orderNumber}. En SumUp xa constan devoltos {amount:money}. Este servidor non ten rexistrada esa devolución. |
 
 - **Guest's page:** "€25.00 refunded to your card", instead of "The restaurant will return your money."
-- **Staff press Card:** the refund shows as failed, as today. Nothing is sent.
-- **Staff press Cash:** "This payment cannot be refunded here." The drawer stays shut.
+- **Staff press Card:** nothing is sent, and the till says "SumUp shows €25.00 already refunded." (Task 4).
+- **Staff press Cash:** the same sentence. The drawer stays shut.
 
 ## How it works
 
@@ -80,13 +82,15 @@ if (request.cashInstead && returnedElsewhere(tx, tenderId))
   throw new AppError("tender.refund_unavailable", { tenderId });
 ```
 
+Task 4 keeps this check in the same place and changes only the code it answers, to `tender.refunded_elsewhere`.
+
 Every way to pay a closed sale's card payment back in cash goes through this function:
 
 | Caller | Result on a marked payment |
 |---|---|
 | Cash on the guest's open request (`invoice-correction-cash.ts`) | Refused, no drawer opening, no correction (ran) |
 | Refund window (`give-back.ts`) | Refused; its new correction is undone in the same transaction (ran) |
-| Refund on the bill (`bill-refunds.ts`) | Refused (ran). This route answers 400, not 409, for this code. Main's tests expect that; leave it |
+| Refund on the bill (`bill-refunds.ts`) | Refused (ran). This route answers 400, not 409, for `tender.refund_unavailable`. Main's tests expect that; leave it. Task 4's new code answers 409 here |
 | Guest cancel, staff cancel | Never cash. Guest cancel only uses the card; staff cancel refuses `cashInstead` |
 
 - **Same request sent twice:** cash paid before the mark is answered again with its first result, and the drawer does not open again (ran). A refused request saved nothing, so its repeat is refused too.
@@ -192,7 +196,7 @@ Then two reviews, a fiscal read, and lane P's read of the words, with one pictur
 
 ## Task 3: Mark handled, as built
 
-The Dashboard gives **Mark handled** only to alerts saved in `incidents`. So a cancelled order whose payment was seen returned now gets a saved alert, `bill.collection_refunded_elsewhere`, with the sentences above, the same severity and the same "Go to Orders" link. The button and its route are the existing ones. The live alert `bill.collection_refund_owed` skips these orders.
+The Dashboard gives **Mark handled** only to alerts saved in `incidents`. So a cancelled order whose payment was seen returned now gets a saved alert, `bill.collection_refunded_elsewhere`, with the sentences above, the same severity (amber from Task 4) and the same "Go to Orders" link. The button and its route are the existing ones. The live alert `bill.collection_refund_owed` skips these orders.
 
 - **Raised** by `raiseCollectionReturned` in the transaction that records a failed refund, once per sale while open, whoever pressed.
 - **Every failed refund checks, not only one that sees the return.** A goodwill refund can see the return before the order is cancelled. If the cancellation's own refund then fails in the ordinary way, the live alert skips the order, so this alert must appear then. A test covers it.
@@ -204,10 +208,185 @@ The Dashboard gives **Mark handled** only to alerts saved in `incidents`. So a c
 
 **Limit:** the saved amount is not rewritten. If SumUp stopped listing the return and Card then sent part of the money, the open alert would keep its first amount.
 
+## Task 4: the till says the same, and the alert is amber
+
+**Why.** The Dashboard and the guest's page now say the money is back. The till still says "You still owe the guest €25.00.", "The card company did not make the refund, so that money was not refunded." and "Nothing was refunded". Someone who believes it may pay the guest by hand.
+
+**Rule.** Once this box has the mark, no refund window or bill window says that the guest is owed, that the card company did not refund, or that nothing was refunded. A failed refund with no mark keeps today's words.
+
+"Ran" below means a scratch copy of this branch. It has been deleted, so build from the failing tests.
+
+### The sentence
+
+| Language | `tender.refunded_elsewhere` |
+|---|---|
+| English | SumUp shows {amount} already refunded. |
+| Spanish | En SumUp ya constan devueltos {amount}. |
+| Catalan | A SumUp ja consten {amount} retornats. |
+| Valencian | En SumUp ja consten {amount} retornats. |
+| Galician | En SumUp xa constan devoltos {amount}. |
+
+- **Amount:** always the marked amount, as in the alert, never the amount just asked for. If this box returned 10.00 by card and SumUp's app 15.00, it says €15.00.
+- **Basque:** no new Basque words, because nobody has checked any. The till falls back to the English sentence, as it does for most refund words. The untrue Basque "You still owe" line is no longer shown (ran: "SumUp shows 17,00 € already refunded. Eskaera bertan behera geratu da.").
+
+### What a person sees
+
+| Where | Today | With the mark |
+|---|---|---|
+| Refund window, result | Large "Nothing was refunded"; "The order is cancelled."; "You still owe the guest €25.00."; red line about the card company | Large "SumUp shows €25.00 already refunded."; "The order is cancelled.". No red line repeating it. The title "Refund failed" stays: that attempt did fail |
+| The same, when another part did go back | Large "€10.00 refunded"; the red line | The large line stays. The sentence replaces the red line and "You still owe" |
+| Refund still open, on opening it | "€25.00 left to refund" or "You still owe the guest €25.00." | The sentence, in the same place |
+| The same, after Card or Cash is refused | Red line: "The card company did not make the refund…" or "This payment cannot be refunded here." | The red line says the sentence. The body also keeps it, so it appears twice |
+| The same, under "Cancel this refund" | "Nothing has been refunded yet." | The existing "Keeps what is already refunded; refunds no more." |
+| Result after "Cancel this refund" | "Nothing was refunded"; "You still owe the guest €25.00." | The sentence, once; "The order is cancelled." stays |
+| Bill window, refund on an ordinary bill | "The card refund of €4.00 did not go through, so nothing was refunded." | The sentence |
+
+**Differences from lane P's report, for them to check:** in the result, the sentence is the large line, because "Nothing was refunded" was untrue too. The hint under "Cancel this refund" becomes the existing true one instead of disappearing.
+
+### How the till knows
+
+The till never works it out. The box tells it, every time it answers:
+
+| Case | What carries it |
+|---|---|
+| Cash refused | Error `tender.refunded_elsewhere` `{ money }`, 409, from `reserveTenderRefund` |
+| Press in the refund window, and the same press sent again | `outcomeOf` puts that code in `refusal` instead of `give_back.refund_failed`, whenever the failed refund's payment is marked |
+| Page reloaded, a second till, or an open refund reopened from Find a bill | `returned` (the marked amount) on the open refund, `InvoiceCorrectionView`, read afresh each time |
+| Card pressed in an open refund, **Check again**, or a repeat after a lost answer | `returned` on a failed `TenderRefundView` |
+| Refund on the bill | `returned` on the failed refund in the answer |
+
+`returned` is absent when there is no mark, or when this box's own card refunds have reached the whole payment.
+
+**After a refused Cash, Card must work.** The refund window forgets a refused press only for the codes in `PROVES_NOTHING` (`state/give-back.ts`). `tender.refund_unavailable` is not one of them, so today the window offers only the refused Cash again (read). Add the new code there. It is safe: the refusal comes after the check for a repeat, and a cash press is one transaction, so nothing was saved.
+
+### Task 4a: the server, and amber
+
+**Files, in `apps/server/src`:** `closed-bill-money.ts`, `tender-refund-reservation.ts`, `errors.ts`, `give-back-press.ts`, `invoice-corrections.ts`, `tender-refund-api.ts`, `tender-refund-sends.ts`, `tender-refunds.ts`, `tender-refund-types.ts`, `bill-refunds.ts`, `bill-balance.ts`, `bill-refund-alerts.ts`, and one status line each in `give-back-api.ts`, `invoice-correction-api.ts` and `till-api-errors.ts`.
+
+One piece of SQL gives the marked amount to the alert, the guest and the till. It replaces `seenReturnedSql` and the `case` in `collectionRefundsOwed`:
+
+```ts
+const returnedSql = (seen: SQL) =>
+  sql`(select nullif(sum(p.amount - coalesce((select sum(r.applied_amount + r.tip_amount) from refunds r
+      where r.provider = p.provider and r.provider_payment_ref = p.payment_ref and r.state = 'completed'), 0)), 0)
+    from payments p where (p.provider, p.payment_ref) in (select seen.provider, seen.provider_payment_ref
+      from refunds seen where seen.state = 'failed' and seen.provider_status = 'completed' and ${seen}))`;
+const refundsOfTenders = (t: SQL) =>
+  sql`exists (select 1 from tenders where (${t})
+    and (seen.tender_id = tenders.id or seen.bill_payment_id = tenders.bill_payment_id))`;
+```
+
+Two exports read it: `returnedElsewhere(tx, tenders)` for Cash and for the open refund (the sale's own payments and those its refunds used), and `failedRefundReturned(tx, refund)` for a failed refund. Keep the comment that one mark lasts for good.
+
+**Amber:** `severity: "error"` becomes `"warning"` in `raiseCollectionReturned`.
+
+**Write these first and see each fail:**
+
+| File and test | Input | Expected |
+|---|---|---|
+| `collection-view.test.ts`: refuses cash once SumUp has shown the payment returned (existing) | As now | 409 `tender.refunded_elsewhere`, `{ money: "25.00" }`; still no drawer job, refund or correction |
+| the same: tells any till that opens the refund | After that refusal, GET the open refund and GET its failed refund | Both have `returned: "25.00"`; the open refund still has `left: "25.00"` |
+| the same: counts this box's own card refund apart (existing) | 10.00 by card here, 15.00 in SumUp's app, Card 15.00 | The answer has `state: "failed"`, `returned: "15.00"` |
+| the same: alerts when the order is cancelled after… (existing) | Goodwill refund of 5.00 on an ordinary receipt of 25.00 | `refusal` is the new code with `money: "25.00"`. Then send the same press again: the same refusal |
+| the same: keeps today's words for an ordinary failure | The card company declines; no return seen | `refusal` `give_back.refund_failed`; no `returned` on the refund or the open refund |
+| the same: the mark outlasts a later ordinary failure | Mark, then a Card attempt that fails in the ordinary way | The later answer still has `returned` |
+| the same: `returnedAlert` helper | As now | `severity: "warning"` |
+| `bill-payments-loop.test.ts`: the whole payment, tip included (existing) | 25.00 plus a 3.00 tip | `refusal` with `money: "28.00"` |
+| `bill-refunds.card.test.ts`: says a bill's payment is already returned | Open bill, card 20.00 all returned in SumUp, refund of 4.00 | `state: "failed"`, `returned: "20.00"`, nothing sent |
+| `tender-refund-reservation.test.ts`: the three marked-cash cases (existing) | As now | The new code with the payment's amount as `money` |
+| `tender-refunds.test.ts`: a repeat of a marked refund | The same submission twice | The second answer has `returned` too |
+
+**Prove by deletion:** the new code in `outcomeOf`; `returned` on the open refund, on the single refund's GET, on the repeat, on the sent refund and on the bill's refund, one at a time; `r.state = 'completed'` and the subtraction (the 15.00 case must fail); `seen.provider_status` (the ordinary failure must fail); `state = 'failed'` in `failedRefundReturned`; the `bill_payment_id` half (the case before the receipt must fail); `nullif` (complete the whole payment after a mark: no `returned`).
+
+**Check,** from `apps/server`, in two runs because the give-back files are slow:
+
+```
+pnpm exec vitest run src/collection-view.test.ts src/tender-refund-reservation.test.ts src/bill-payments-loop.test.ts src/bill-refunds.card.test.ts src/tender-refunds.test.ts --maxWorkers=2
+pnpm exec vitest run src/give-back.test.ts src/give-back-api.test.ts src/invoice-correction-api.test.ts src/tender-refund-api.test.ts --maxWorkers=2
+pnpm run typecheck
+```
+
+### Task 4b: the till
+
+**Files, in `apps/till/src`:** `i18n/strings.ts` (en, es), `i18n/strings/corrections.ts` (ca, Valencian), `i18n/strings/find-bill-gl.ts`, `i18n/t.ts` (`elsewhereText(amount)`), `i18n/codes.ts`; `state/give-back.ts`; `api/tender-refund-types.ts`, `api/invoice-correction-types.ts`, `api/payments-api.ts`; `widgets/give-back-result.ts`, `give-back-steps.ts`, `give-back-under-way.ts`, `payment-taken.ts`; `screens/refund-outcome.ts`.
+
+- **`give-back-result.ts`:** `refundedHeading(parts, returned?)` and `cancellationLines(left, returned?)` say the sentence when `returned` is given. `refundResult` leaves out a line equal to its large line. `correctionEnding` passes `correction.returned`.
+- **`give-back-steps.ts`:** reads the amount from the refusal, passes it to both, and leaves out a red line equal to the large line. `afterCheck` turns `returned` into that refusal.
+- **`give-back-under-way.ts`:** `#open` says the sentence instead of the amount left; `#cardDone` uses it for the red line; `#nothingEarlier` is false when `returned` is there.
+- **Do not touch** `give-back-dialog.ts` (1,000 lines) or `till-find-bill-screen.ts` (997). `give-back-under-way.ts` ends at 963 and `invoice-corrections.ts` at 985.
+
+**Write these first and see each fail:**
+
+| File and test | Input | Expected |
+|---|---|---|
+| `give-back-dialog.test.ts`: cancelled order already returned, in each language and Basque | One failed part, `left` 17.00, refusal with `money: "17.00"` | The sentence exactly once; "The order is cancelled."; no "You still owe", no "Nothing was refunded"; empty red line. Basque shows English |
+| `give-back-result.test.ts`: a part went back | One part of 10.00 completed, one failed, refusal 15.00 | Large line "€10.00 refunded…"; red line is the sentence with €15.00 |
+| the same: Check again finds the return | `afterCheck` with `failed` and `returned: "25.00"` | The refusal with 25.00, `rest: null`, no card company sentence |
+| the same: Check again, ordinary failure (existing) | `failed`, no `returned` | Unchanged |
+| `give-back-under-way.test.ts`: opened with the mark | Open refund with `returned: "6.05"` | The sentence in `data-left`; no "left to refund", no "Nothing has been refunded yet." |
+| the same: Card, then Cash, then Cancel | Card answers `failed` with `returned`; Cash is refused with the new code | The red line is the sentence each time. After Cancel: the sentence, no "Nothing was refunded" |
+| the same: opened from a cancelled order | `collectionCancelled`, `returned` | "The order is cancelled." and the sentence; no "You still owe", also after Cancel |
+| `state/give-back.test.ts`: Card after a refused Cash | Cash refused with the new code, then Card | Card is sent under a new id; no "locked" |
+| `bill-pay-dialog.test.ts`: refund on the bill | `refunded` failed with `returned: "20.00"`, then without | The sentence; then today's sentence |
+| `i18n/codes.test.ts` | The code with `money`, five languages | The exact sentences |
+
+These must pass **unchanged**: every existing case for `give_back.refund_failed`, `give_back.uw_card_failed`, `bill_refund.failed` and "You still owe the guest €17.00.".
+
+**Prove by deletion:** the code in `PROVES_NOTHING`; `returned` in `refundedHeading`, `cancellationLines`, `correctionEnding`, `#cardDone`, `#open`, `#nothingEarlier`, `afterCheck` and `refundedText`, one at a time; both "leave out the repeated line" filters.
+
+**Check:**
+
+```
+pnpm --filter @waitron/till exec vitest run src/widgets/give-back-dialog.test.ts src/widgets/give-back-result.test.ts src/widgets/give-back-under-way.test.ts src/widgets/bill-pay-dialog.test.ts src/state/give-back.test.ts src/i18n --maxWorkers=2
+pnpm -w exec vitest run scripts/product-file-size.test.ts scripts/english-only.test.ts scripts/alert-codes.test.ts --maxWorkers=2
+pnpm --filter @waitron/till typecheck && pnpm -w exec eslint apps/till/src apps/server/src && pnpm -w exec prettier --check apps/till/src apps/server/src
+```
+
+### Pictures for lane P
+
+On a phone (390 wide), light, in Catalan, the longest; the first also dark, wide and in Spanish. None committed.
+
+1. Refund window after cancelling a paid online order that SumUp had already returned.
+2. The open refund on opening it, from a cancelled order and from an ordinary bill. It also says "€0.00 refunded so far, of €25.00.", which is true of this box: lane P judges the pair.
+3. The open refund after Card and after Cash, where the sentence shows twice.
+4. The result after "Cancel this refund".
+5. The bill window after a refund on an ordinary bill.
+6. The alert in amber, in the bell and on the Alerts page, beside the red "left to refund" alert.
+
+### Lines for the pull request description
+
+DESIGN.md is not edited on this branch.
+
+```
+Design rule change: Alerts, in the bell and on the Alerts page (after "…A2280, #7080)."): When SumUp already shows that payment refunded by a refund this box did not make, another alert takes its place: a Warning, "Order 42 was cancelled. SumUp shows €10.00 already refunded. This box has no record of that refund.", with Mark handled and the same link to the order. It stays until a person marks it handled or this box's own refunds reach the whole payment (lane P's read, not an owner decision; A1342).
+Design rule change: Cancel and refund (after "You still owe the guest €17.00."): When SumUp already shows the payment refunded, the result says "SumUp shows €17.00 already refunded." instead, as its large line, and so does the red line when staff try the card or cash again (lane P's read, not an owner decision; A1342).
+```
+
+### Size
+
+The scratch build brought the branch from 165 to **exactly 240** added product lines (tests, documents and the guide not counted). There is no room left. If the build goes over, stop and ask; do not drop a case.
+
+**Find a bill does not fit** and goes in a second small pull request, as the watcher allowed. See "What stays open".
+
+**Ran on the scratch build:** both typechecks, lint, the three root checks above, and these files with the new answers: `collection-view`, `tender-refund-reservation`, `bill-payments-loop`, `bill-refunds.card` (the new case only on the final code), and the till's five refund files and `src/i18n`. **Not run:** the other server give-back and refund files, Check again, Card after a refused Cash, the cancelled order reopened as an open refund, and the pictures.
+
 ## What stays open
 
 - **Who corrects the sale if the old box never returns** is on the owner's desk (A, the accountant; B, a manager's button). It does not hold up this change.
 - **If this box had already returned 10.00 itself,** staff can still file that 10.00 alone with **Stop here** (ran through the server route `/file`, not on the screen). The other 15.00 is the owner's question.
+- **Find a bill still says the money is left to refund,** until the refund is opened. A second small pull request, which should land before guests can order for real, needs the marked amount in the list the box sends (`summaryFrom`) and these words (lane P):
+
+  | Language | Strip | End of the row |
+  |---|---|---|
+  | English | {place} · SumUp shows {amount} already refunded | Already refunded in SumUp |
+  | Spanish | {place} · en SumUp ya constan devueltos {amount} | Ya devuelto en SumUp |
+  | Catalan | {place} · a SumUp ja consten {amount} retornats | Ja retornat a SumUp |
+  | Valencian | {place} · en SumUp ja consten {amount} retornats | Ja retornat en SumUp |
+  | Galician | {place} · en SumUp xa constan devoltos {amount} | Xa devolto en SumUp |
+
+- **The window for a kept tip** can still say "Nothing was refunded" (`find-tip-sheet.ts`, read). It goes in that second pull request.
+- **A receipt paid with two cards, one of them returned:** the open refund shows the sentence instead of the amount left, so staff no longer see what is left on the other card (read).
+- **The bill's own list of refunds** still says that attempt "Did not go through", which is true of the attempt.
 - **The screens still offer Cash.** Pressing it gives the refusal.
 - **A bill still open, with no receipt:** Waitron stops the second card refund there too, but Cash is not refused. That refund does not go through `reserveTenderRefund` (`bill-refunds.ts:611`, read).
 - **Only part returned:** SumUp shows 10.00 of 25.00. The alert still says €25.00 left (ran).
@@ -216,9 +395,9 @@ The Dashboard gives **Mark handled** only to alerts saved in `incidents`. So a c
 
 ## Backlog
 
-In `docs/backlog.md`, entry **A1342**, replace the text from "After an emergency switch, a guest cancellation" to "`provider.ts:765`." with:
+Task 2 already made this edit; Task 4b adds the last point, about Find a bill. In `docs/backlog.md`, entry **A1342**, replace the text from "After an emergency switch, a guest cancellation" to "`provider.ts:765`." with:
 
-> When SumUp already shows a whole payment returned, Waitron sends nothing and refuses cash. Still open: who corrects the sale if the old box never returns (the owner's choice), a payment SumUp shows partly returned, and cash on a bill that has no receipt yet.
+> When SumUp already shows a whole payment returned, Waitron sends nothing and refuses cash. Still open: who corrects the sale if the old box never returns (the owner's choice), a payment SumUp shows partly returned, cash on a bill that has no receipt yet, and Find a bill, which still says the money is left to refund (words in the [plan](superpowers/plans/2026-12-25-a1342-refund-already-returned.md#what-stays-open)).
 
 Leave the rest of the entry.
 
@@ -228,10 +407,36 @@ One pull request. It changes refund files, so it goes to the owner's desk, not t
 
 ```
 Land-check:
-product: 155-185
-tests: 630-700
+product: 225-240
+tests: 820-960
 files:
 - apps/server/src/bill-refund-alerts.ts
+- apps/server/src/bill-refunds*.ts
+- apps/server/src/bill-balance.ts
+- apps/server/src/give-back-api.ts
+- apps/server/src/give-back-press.ts
+- apps/server/src/invoice-correction-api.ts
+- apps/server/src/invoice-corrections.ts
+- apps/server/src/till-api-errors.ts
+- apps/server/src/tender-refund-api.ts
+- apps/server/src/tender-refund-types.ts
+- apps/server/src/tender-refunds.ts
+- apps/till/src/api/invoice-correction-types.ts
+- apps/till/src/api/payments-api.ts
+- apps/till/src/api/tender-refund-types.ts
+- apps/till/src/i18n/codes*.ts
+- apps/till/src/i18n/strings.ts
+- apps/till/src/i18n/strings/corrections.ts
+- apps/till/src/i18n/strings/find-bill-gl.ts
+- apps/till/src/i18n/t.ts
+- apps/till/src/screens/refund-outcome.ts
+- apps/till/src/state/give-back*.ts
+- apps/till/src/widgets/give-back-dialog.test.ts
+- apps/till/src/widgets/give-back-result*.ts
+- apps/till/src/widgets/give-back-steps.ts
+- apps/till/src/widgets/give-back-under-way*.ts
+- apps/till/src/widgets/payment-taken.ts
+- apps/till/src/widgets/bill-pay-dialog.test.ts
 - apps/server/src/tender-refund-sends.ts
 - apps/server/src/tender-refund-recovery.ts
 - apps/server/src/tender-refund-reservation*.ts
