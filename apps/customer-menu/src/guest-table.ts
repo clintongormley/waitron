@@ -4,18 +4,12 @@ import { sendDish, type DishRequest, type DishResult, type SavedDish } from "./g
 import { awaitingChoice, clearChoice, ownName, chooseOwn, billKey } from "./guest-first-order.js";
 import { billPayBalance } from "@waitron/ui/src/bill-money/balance.js";
 import { formMessage } from "@waitron/ui-core/components/wt-form-actions";
-import { formatDecimalInput } from "@waitron/ui-core/decimal-input";
+import { amountParts, dishText } from "./customer-menu-dish.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-tabs.js";
 import "@waitron/ui/src/components/wt-lozenge.js";
 import { html, nothing, type TemplateResult } from "lit";
-import {
-  formatNameWithQuantity,
-  readableQuantity,
-  stringToCents,
-  type guestMenuWords,
-  type HardwareUnit,
-} from "@waitron/shared";
+import { stringToCents, type guestMenuWords, type HardwareUnit } from "@waitron/shared";
 
 interface BillLabel {
   billId: string;
@@ -410,17 +404,6 @@ export function billRows(
   money: (value: string) => string,
   edit?: (dish: SavedDish) => TemplateResult | undefined,
 ) {
-  const amountOf = (
-    amount: number,
-    { unit, hardwareUnit }: { unit?: string; hardwareUnit?: HardwareUnit },
-  ): [amount: string, unit?: string] => {
-    const read = readableQuantity(String(amount), hardwareUnit);
-    return [formatDecimalInput(read.quantity, language), read.unit ?? unit];
-  };
-  const dishText = (dish: Parameters<typeof amountOf>[1] & { quantity: number; name: string }) => {
-    const [amount, unit] = amountOf(dish.quantity, dish);
-    return formatNameWithQuantity(amount, dish.name, unit);
-  };
   const empty = !bill.setMenus.length && !bill.courses.some((course) => course.dishes.length);
   const sets = new Map(bill.setMenus.map((set) => [set.id, set.name]));
   const available = stringToCents(bill.owed ?? bill.total) + stringToCents(bill.discount);
@@ -433,14 +416,14 @@ export function billRows(
             (dish) =>
               html`<li class="order-line">
                 <div>
-                  <span>${dishText(dish)}</span
+                  <span>${dishText(dish, language)}</span
                   >${dish.choices.length ? html`<span class="description">${dish.choices.join(", ")}</span>` : nothing}
                   ${dish.setMenu === null ? nothing : html`<span class="description" lang=${language}>${text.inSet!.replace("{set}", () => sets.get(dish.setMenu!)!)}</span>`}
                   ${dish.canChange ? edit?.({ ...dish, currentCourse: course.courseId ?? null, minimumCents: stringToCents(dish.price) - available }) : nothing}
                 </div>
                 <div class="dish-state">
                   ${dish.setMenu === null || dish.price !== "0.00" ? html`<span>${dish.setMenu === null ? "" : "+"}${money(dish.price)}</span>` : nothing}
-                  ${dish.cancelledQuantity > 0 ? html`<wt-lozenge lang=${language} wrap tone="neutral">${dish.cancelledQuantity === dish.quantity ? text.cancelled : text.cancelledCount!.replace("{n}", amountOf(dish.cancelledQuantity, dish).filter(Boolean).join("\u00a0"))}</wt-lozenge>` : nothing}
+                  ${dish.cancelledQuantity > 0 ? html`<wt-lozenge lang=${language} wrap tone="neutral">${dish.cancelledQuantity === dish.quantity ? text.cancelled : text.cancelledCount!.replace("{n}", amountParts(dish.cancelledQuantity, dish, language).filter(Boolean).join("\u00a0"))}</wt-lozenge>` : nothing}
                   ${dish.cancelledQuantity === dish.quantity || (dish.state === "held" && course.after) ? nothing : html`<wt-lozenge lang=${language} wrap tone=${dish.state === "ready" ? "success" : dish.state === "preparing" ? "current" : "neutral"}>${text["dish." + dish.state]}</wt-lozenge>`}
                 </div>
               </li>`,

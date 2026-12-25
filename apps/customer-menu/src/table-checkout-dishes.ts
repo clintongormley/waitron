@@ -1,11 +1,10 @@
 import { supplementAmount, underSetMenus } from "@waitron/ui/src/bill-money/set-menu-rows.js";
 import { portionRow } from "@waitron/ui/src/bill-money/portion-row.js";
-import { formatDecimalInput } from "@waitron/ui-core/decimal-input";
+import { dishText } from "./customer-menu-dish.js";
 import {
   type guestMenuWords,
   decimal,
   addDecimal,
-  formatNameWithQuantity,
   formatMoney,
   centsToDecimal,
   stringToCents,
@@ -93,11 +92,7 @@ export function guestDishRow(
       displayOnly: inMenu,
       menuHeading: !inMenu && row.kind === "menu",
       name: dish.name,
-      label: formatNameWithQuantity(
-        formatDecimalInput(String(dish.quantity), language),
-        dish.name,
-        dish.unit,
-      ),
+      label: dishText(dish, language),
       amount: inMenu ? supplementAmount(dish.price, language) : formatMoney(dish.price, language),
       details: [
         ...dish.choices,
@@ -127,6 +122,7 @@ export function guestDishRow(
         name: row.menu.name,
         quantity: 1,
         unit: undefined,
+        hardwareUnit: undefined,
         price: row.menu.price,
         choices: [],
         mine: row.dishes.every((dish) => dish.mine),
@@ -138,26 +134,21 @@ export function guestDishRow(
 }
 
 export function myDishNames(rows: ReturnType<typeof dishRows>, language: string) {
-  const groups = new Map<
-    string,
-    { name: string; unit?: string; quantity: ReturnType<typeof decimal> }
-  >();
+  type Named = Pick<Dish, "name" | "unit" | "hardwareUnit"> & { quantity: number | string };
+  const groups = new Map<string, Named>();
   for (const row of rows) {
     const dishes = row.kind === "line" ? [row.group] : row.dishes;
     if (!dishes.every((d) => d.mine && d.money === "owed")) continue;
-    const { name, unit, quantity } =
-      row.kind === "line" ? row.group : { name: row.menu.name, unit: undefined, quantity: 1 };
+    const { name, unit, hardwareUnit, quantity }: Named =
+      row.kind === "line" ? row.group : { name: row.menu.name, quantity: 1 };
     const key = JSON.stringify([name, unit]);
     const previous = groups.get(key);
     groups.set(key, {
       name,
       unit,
-      quantity: addDecimal(previous?.quantity ?? decimal("0"), decimal(String(quantity))),
+      hardwareUnit,
+      quantity: addDecimal(decimal(String(previous?.quantity ?? 0)), decimal(String(quantity))),
     });
   }
-  return [...groups.values()]
-    .map(({ name, unit, quantity }) =>
-      formatNameWithQuantity(formatDecimalInput(quantity, language), name, unit),
-    )
-    .join(", ");
+  return [...groups.values()].map((dish) => dishText(dish, language)).join(", ");
 }

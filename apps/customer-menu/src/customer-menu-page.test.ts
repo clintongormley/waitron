@@ -260,6 +260,9 @@ describe("Customer menu page", () => {
     const { customer } = await openMenu({ ...published().menu, language }, "light", true);
     customer.place = "Patio";
     const dish = {
+      lineId: "dish",
+      mine: false,
+      money: "owed" as const,
       cancelledQuantity: 0,
       price: "5.00",
       choices: [],

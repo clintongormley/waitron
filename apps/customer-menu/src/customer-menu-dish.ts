@@ -6,11 +6,14 @@ import {
   disjunctionList,
   formatMoney,
   formatNameWithQuantity,
+  readableQuantity,
   type guestMenuWords,
   type GuestDeclarations,
   type GuestChoice,
   type GuestMember,
+  type HardwareUnit,
 } from "@waitron/shared";
+import { formatDecimalInput } from "@waitron/ui-core/decimal-input";
 
 type Words = ReturnType<typeof guestMenuWords>;
 
@@ -34,6 +37,22 @@ export function dishPrice(
   const minimum = formatMoney(min, language);
   return `${min === max ? minimum : `${minimum}–${formatMoney(max, language)}`}${unitRate(unit)}`;
 }
+type Unit = { unit?: string; hardwareUnit?: HardwareUnit };
+
+export function amountParts(
+  amount: number | string,
+  { unit, hardwareUnit }: Unit,
+  language: string,
+): [amount: string, unit?: string] {
+  const read = readableQuantity(String(amount), hardwareUnit);
+  return [formatDecimalInput(read.quantity, language), read.unit ?? unit];
+}
+
+export function dishText(dish: Unit & { name: string; quantity: number | string }, locale: string) {
+  const [amount, unit] = amountParts(dish.quantity, dish, locale);
+  return formatNameWithQuantity(amount, dish.name, unit);
+}
+
 export function countedName(count: number, { name }: { name: string }) {
   return formatNameWithQuantity(String(count), name);
 }

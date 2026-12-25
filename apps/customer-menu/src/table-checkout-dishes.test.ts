@@ -224,3 +224,21 @@ it("summarises repeated dishes and weights but counts a set only once", () => {
   });
   expect(myDishNames(rows, "es")).toBe("Lunch, Water\u00a0×\u00a03, Fish\u00a00,35\u00a0kg");
 });
+
+it.each([
+  [0.35, "350\u00a0g"],
+  [1.25, "1,25\u00a0kg"],
+])("reads %d kg of a weighed dish as Our order does", (quantity, amount) => {
+  const kg = { unit: "kg", hardwareUnit: "kg" as const };
+  const rows = dishRows({
+    ...bill,
+    courses: [{ dishes: [{ ...water, mine: true, quantity, ...kg }] }],
+  });
+  const host = document.createElement("div");
+  render(
+    guestDishRow(rows[0]!, 0, guestMenuWords("es", "en"), () => {}),
+    host,
+  );
+  expect(host.querySelector("wt-dish-pick-row")!.label).toBe("Water\u00a0" + amount);
+  expect(myDishNames(rows, "es")).toBe("Water\u00a0" + amount);
+});
