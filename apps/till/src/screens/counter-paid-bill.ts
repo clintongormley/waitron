@@ -8,7 +8,6 @@ import { receiptSaved, saveReceiptForNothing } from "../state/counter-nothing-to
 import { TABLE_REQUEST_LIMIT_MS } from "../state/draft-request.js";
 import {
   counterHeldInvoice,
-  payInvoiceOf,
   saveReceiptInstead,
   shownInvoiceFor,
 } from "../state/pay-invoice-choice.js";
@@ -63,6 +62,9 @@ export class CounterPaidBill {
         api: () => bill.api,
         operatorSession: () => bill.operatorSession,
         mayPrint: () => bill.mayPrintReceipt,
+        takesOrders: () => bill.capabilities.includes("take-orders"),
+        fullInvoices: () => placement.fullInvoices(),
+        receiptLimit: () => app.simplifiedInvoiceLimit(),
         equipment: () => bill.deviceEquipment,
         invoice: (billId) => counterHeldInvoice(billId, app.payInvoiceFacts()),
         printDelivery: (options) => app.payPrinter().printDelivery(null, options),
@@ -158,31 +160,22 @@ export class CounterPaidBill {
     if (!isZero(known || !sent || !balance ? due : balance.outstanding)) return undefined;
     if (balance && (!mayClose(balance, total) || (!store.dirty && overpaidOf(balance) !== null)))
       return undefined;
-    const buttons = this.#paid.buttons(store.id);
     // Free dishes not sent, outside a set menu, close with a receipt: the box takes no full invoice.
     const { hasSetMenus } = counterSetMenuPrices(screen.setMenuBill, store);
     const mayBeFull = sent || !isZero(total) || hasSetMenus;
     const held = mayBeFull ? counterHeldInvoice(store.id, app.payInvoiceFacts()) : null;
-    const takesOrders = bill.capabilities.includes("take-orders");
-    // The box saves another way for a full invoice only from a till that takes orders.
-    const only = held && !takesOrders && (held.delivery?.medium === "email" ? "email" : "print");
     const paid = balance === undefined ? null : { payments: balance?.payments ?? [], total };
-    const delivery = only === "email" && buttons.email ? held?.delivery : undefined;
-    const invoice = held && { ...held.recipient, delivery };
-    const shown = payInvoiceOf(invoice, null, paid, app.simplifiedInvoiceLimit());
+    const choices = {
+      onChange: (line?: HTMLElement) => app.invoiceRecipient().chooseCounter(line),
+      onReceipt: () => void this.#receiptInstead(store.id),
+    };
+    const closes = this.#paid.closes(store.id, paid, choices, held);
     const choice = app.placement.invoiceChoice();
     return {
-      print: buttons.print && only !== "email",
-      email: buttons.email && only !== "print",
+      ...closes,
       balance,
-      waiting: buttons.waiting || balance === undefined,
+      waiting: closes.waiting || balance === undefined,
       saves: !sent || store.dirty || (choice?.orderId === store.id && !choice.saved),
-      invoice: shown && {
-        ...shown,
-        readOnly: !takesOrders || !app.placement.fullInvoices(),
-        onChange: (line) => app.invoiceRecipient().chooseCounter(line),
-        onReceipt: () => void this.#receiptInstead(store.id),
-      },
       onPress: (way) => void this.press(store.id, way),
     };
   }
@@ -250,12 +243,8 @@ export class CounterPaidBill {
     return !balance || compareDecimal(decimal(balance.outstanding), decimal("0")) <= 0;
   }
 
-  /** A till that takes no orders cannot save another address, so it closes to the one saved. */
   press(billId: string, way: CloseWay): Promise<void> {
-    const takesOrders = this.app.bill.capabilities.includes("take-orders");
-    const delivery = counterHeldInvoice(billId, this.app.payInvoiceFacts())?.delivery;
-    const to = !takesOrders && delivery?.medium === "email" ? delivery.recipient : undefined;
-    return this.#locked(() => this.#paid.press(billId, way, to));
+    return this.#locked(() => this.#paid.press(billId, way));
   }
 
   emailStep(billId: string) {

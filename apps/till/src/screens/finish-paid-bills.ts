@@ -43,6 +43,7 @@ export function paidOpenBills(
     return (
       paidOpenBill(bill, balances.get(id), { dishes: hasDishes(app, bill), unsent: !!unsent }) &&
       !app.paymentChecks().billPaymentHeld(id) &&
+      !app.bill.renderRoot.querySelector("till-table-order-screen")?.paidBill?.changing(id) &&
       app.found.unanswered.get(id) === undefined
     );
   });

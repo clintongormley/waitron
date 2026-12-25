@@ -263,7 +263,7 @@ tria **Fes una factura completa** en **Cobra**, o en la finestra que obri **Busc
 compte, i després **Passa a factura completa**. El compte es cobra després com sempre.
 
 Has guardat una factura completa per error? Torna a obrir **Factura completa** i tria **Fes un
-tiquet**, o tria **Fes un tiquet** davall del nom del client, en **Cobra** o, en el Taulell, damunt dels [botons que tanquen el compte](table-service.md#close-paid-bill). Una vegada imprés el compte, continua sent una factura completa
+tiquet**, o tria **Fes un tiquet** davall del nom del client, en **Cobra** o damunt dels [botons que tanquen el compte](table-service.md#close-paid-bill). Una vegada imprés el compte, continua sent una factura completa
 tret que es torne a obrir amb **Reobri el compte**; un compte amb un pagament també ho continua sent, encara que un pagament
 parcial que ha tingut el seu propi tiquet o factura no hi compta.
 
@@ -2350,7 +2350,7 @@ cobres una targeta que saps que ja s’ha cobrat.
 Quan un compte obert amb plats suma 0,00 €, o els clients ja han pagat exactament el que suma,
 apareixen **Tanca i imprimix** i **Tanca i envia per correu** en lloc de **Cobra**, tant en una taula com
 en el Taulell. Tria com vol el client el tiquet o la factura completa: el compte es tanca i s’emet el
-document. **Tanca i envia per correu** demana abans l’adreça electrònica. Al Taulell, una caixa que
+document. **Tanca i envia per correu** demana abans l’adreça electrònica. Una caixa que
 no pot prendre comandes només mostra el botó de la manera d’enviar la factura completa que ja està
 guardada, i **Tanca i envia per correu** l’envia llavors a l’adreça guardada sense demanar-la.
 

@@ -24,6 +24,7 @@ import {
   readInvoiceDeliveryOptions,
   renderInvoiceDetails,
 } from "./invoice-details-view.js";
+import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 
 type InvoiceBill = (
   { partyId: string; expectedEdit: BillEditExpected } | { partyId: null; expectedEdit: null }
@@ -36,9 +37,12 @@ type InvoiceBill = (
   full: boolean;
   name: string;
   /** What opened the screen. */
-  opener?: HTMLElement;
-  screen?: HTMLElement;
+  opener?: HTMLElement | undefined;
+  screen?: TillTableOrderScreen | undefined;
 };
+
+type BillChoice =
+  InvoiceRecipientDetail | { invoiceType: "F2"; recipient: null; delivery?: undefined };
 
 interface InvoiceRecipientOptions {
   api(): TillApi;
@@ -66,6 +70,7 @@ interface InvoiceRecipientOptions {
   orderParty(): TableParty | null;
   partyBillsRead(): number;
   loadPartyBills(): Promise<ReadBills>;
+  billSaved(orderId: string, from: number, saved: Partial<PartyBill> & { revision: number }): void;
   billChoiceEdit(orderId: string): BillEditExpected | null;
   billChoiceCurrent(expected: BillEditExpected): boolean;
   billChoiceMatches(expected: BillEditExpected): boolean;
@@ -180,7 +185,7 @@ export class TillInvoiceRecipient {
         { delivery: placed.invoiceDelivery, recipient: placed.recipient ?? null },
       );
     } else if (open.surface === "counter") this.chooseCounter();
-    else if (bill !== undefined) this.#chooseBillInvoice(bill.workingOrderId, bill.revision);
+    else if (bill !== undefined) this.chooseBillInvoice(bill.workingOrderId, bill.revision);
   }
 
   chooseTable(event: Event): void {
@@ -193,21 +198,26 @@ export class TillInvoiceRecipient {
     const screen = event
       .composedPath()
       .find(
-        (node): node is HTMLElement =>
+        (node): node is TillTableOrderScreen =>
           node instanceof HTMLElement && node.localName === "till-table-order-screen",
       );
-    this.#chooseBillInvoice(workingOrderId, revision, screen);
+    this.chooseBillInvoice(workingOrderId, revision, screen);
   }
 
-  #chooseBillInvoice(workingOrderId: string, revision: number, screen?: HTMLElement): void {
+  chooseBillInvoice(
+    workingOrderId: string,
+    revision: number,
+    screen?: TillTableOrderScreen,
+    opener?: HTMLElement,
+  ): void {
     if (!this.options.fullInvoices()) return;
     const bill = this.options.partyBills().find((row) => row.workingOrderId === workingOrderId);
     const partyId = this.options.orderParty()?.id;
     if (bill?.revision !== revision || partyId === undefined) return;
     const expectedEdit = this.options.billChoiceEdit(workingOrderId);
     if (expectedEdit === null) return;
-    // The screen sends the event, not the control, so the control is taken from the screen's focus
-    // where the tap put it there; otherwise focus goes back to the ⋮ (#returnInvoiceFocus).
+    // Without `opener`, the control is taken from the screen's focus where the tap put it there;
+    // otherwise focus goes back to the ⋮ (#returnInvoiceFocus).
     const tapped = screen?.shadowRoot?.activeElement;
     const target = {
       orderId: workingOrderId,
@@ -218,7 +228,7 @@ export class TillInvoiceRecipient {
       name: billLabel(bill),
       expectedEdit,
       api: this.options.api(),
-      opener: tapped?.closest<HTMLElement>("[data-table-menu]") ?? undefined,
+      opener: opener ?? tapped?.closest<HTMLElement>("[data-table-menu]") ?? undefined,
       screen,
     };
     this.#bill = target;
@@ -340,13 +350,25 @@ export class TillInvoiceRecipient {
     }
   }
 
+  /** A table's closing buttons wait until the bill has been read as it was saved. */
   async #saveBillInvoiceChoice(
-    choice: InvoiceRecipientDetail | { invoiceType: "F2"; recipient: null },
+    choice: BillChoice,
     complete: () => boolean,
     address?: RememberedAddress,
   ): Promise<void> {
     const bill = this.#bill;
     if (bill === undefined || this.#saving || bill.api !== this.options.api()) return;
+    const save = () => this.#saveBillChoice(bill, choice, complete, address);
+    await (bill.screen?.paidBill?.hold(bill.orderId, save) ?? save());
+  }
+
+  /** Away from Pay, true when the save may have reached the box and the bill must be read again. */
+  async #saveBillChoice(
+    bill: InvoiceBill,
+    choice: BillChoice,
+    complete: () => boolean,
+    address?: RememberedAddress,
+  ): Promise<boolean> {
     const lifetime = this.#lifetime;
     let writeStarted = false;
     const current = () =>
@@ -375,15 +397,22 @@ export class TillInvoiceRecipient {
         ...choice,
         expectedEdit: bill.expectedEdit,
       });
-      if (!current()) return;
+      if (!current()) return reached;
       this.#rememberAddress(bill.orderId, address);
       const close = complete();
+      // The choice changes no dish or amount, so what was read before it still adds up to the total.
+      // Pay reads the bill again itself, and stays on what it last read when that fails.
+      const { delivery: invoiceDelivery, ...kept } = choice;
+      const now = { ...kept, invoiceDelivery, revision: saved.revision };
+      if (pay === undefined) this.options.billSaved(bill.orderId, bill.revision, now);
       bill.revision = saved.revision;
       bill.full = choice.invoiceType === "F1";
       this.#setOpen(!close);
       this.#setRefusal();
       if (close) {
         this.#bill = undefined;
+        // The invoice line that opened the screen goes with the full invoice, so focus goes to the ⋮.
+        if (!bill.full) bill.opener = undefined;
         this.#returnInvoiceFocus(bill);
       }
       if (pay !== undefined) {
@@ -391,6 +420,7 @@ export class TillInvoiceRecipient {
         await this.#readPayInvoiceAfterSave(pay, bill.orderId);
         if (close) this.options.focusPay();
       } else if (this.options.orderParty()?.id === bill.partyId) {
+        reached = false;
         const refreshed = await this.options.loadPartyBills();
         if (
           refreshed.bills === null &&
@@ -418,6 +448,7 @@ export class TillInvoiceRecipient {
       if (this.#lifetime === lifetime) this.#saving = false;
       if (reached) void this.#readPayInvoiceAfterSave(pay, bill.orderId);
     }
+    return reached;
   }
 
   async receiptInstead(open: BillPaying): Promise<void> {
@@ -569,10 +600,12 @@ export class TillInvoiceRecipient {
     });
   }
 
-  /** Opened from Pay, the screen's Receipt instead follows Pay's own. */
+  /** Opened from Pay, the screen's Receipt instead follows Pay's own; from a table's order, its
+   * invoice line's. */
   #invoiceScreenOffersReceipt(): boolean {
     if (this.#bill?.full !== true) return false;
-    return !this.#fromPay() || this.options.receiptAllowed(this.options.billPaying()!) === true;
+    if (this.#fromPay()) return this.options.receiptAllowed(this.options.billPaying()!) === true;
+    return this.#bill.screen?.paidBill?.receiptAllowed(this.#bill.orderId) ?? true;
   }
 
   /** The control that opened the screen is disabled while its delivery read runs, so the browser

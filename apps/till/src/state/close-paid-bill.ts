@@ -21,7 +21,7 @@ import { needsReceiptChoice } from "../widgets/pay-delivery.js";
 import type { CounterError } from "./counter-error.js";
 import { TABLE_REQUEST_LIMIT_MS, limited } from "./draft-request.js";
 import type { HeldInvoice } from "./held-invoice.js";
-import { payInvoiceDeliveryOf } from "./pay-invoice-choice.js";
+import { payInvoiceDeliveryOf, payInvoiceOf, type PaidSoFar } from "./pay-invoice-choice.js";
 import { counterError } from "./refusal-errors.js";
 import type { SettlementDocument } from "./till-app-types.js";
 import { withinLimit } from "./write-answer.js";
@@ -34,6 +34,10 @@ export interface PaidBillCloseTill {
   api(): TillApi;
   operatorSession(): number;
   mayPrint(): boolean;
+  takesOrders(): boolean;
+  fullInvoices(): boolean;
+  /** The most a receipt may come to; null for no limit. */
+  receiptLimit(): string | null;
   equipment(): DeviceEquipment | null;
   /** The full invoice the bill is set up as; null for a receipt. */
   invoice(billId: string): HeldInvoice | null;
@@ -225,6 +229,8 @@ interface PaidBillView {
   /** Undefined while they are read; null when the read failed. */
   options?: InvoiceDeliveryOptions | null;
   busy: boolean;
+  /** Another change to the bill is being saved, or read back. */
+  changing?: boolean;
   emailing: boolean;
   refusal?: InvoiceEmailRefusal | undefined;
 }
@@ -232,6 +238,8 @@ interface PaidBillView {
 /** The buttons that close a bill with nothing left to pay, and the email window one of them opens. */
 export class PaidBillClose {
   #view?: PaidBillView;
+  /** Every bill's view with a close or a save out, kept while staff look at another bill. */
+  readonly #busy = new Set<PaidBillView>();
 
   constructor(
     private readonly host: Pick<ReactiveControllerHost, "requestUpdate">,
@@ -239,10 +247,9 @@ export class PaidBillClose {
   ) {}
 
   #current(billId: string): PaidBillView | undefined {
-    const view = this.#view;
-    return view?.billId === billId && view.session === this.till.operatorSession()
-      ? view
-      : undefined;
+    return [this.#view, ...this.#busy].find(
+      (view) => view?.billId === billId && view.session === this.till.operatorSession(),
+    );
   }
 
   #open(billId: string): PaidBillView {
@@ -259,6 +266,7 @@ export class PaidBillClose {
 
   #update(view: PaidBillView, changes: Partial<PaidBillView>): void {
     Object.assign(view, changes);
+    this.#busy[view.busy ? "add" : "delete"](view);
     this.host.requestUpdate();
   }
 
@@ -272,10 +280,40 @@ export class PaidBillClose {
     };
   }
 
-  /** "email" only opens its window, unless it goes `to` an address; "close" is the lone Close bill. */
-  async press(billId: string, way: CloseWay, to?: string): Promise<void> {
+  /** The buttons and the full invoice the bill closes as. `paid` is null while its payments are not
+   * known; `held` is null for a bill that closes with a receipt whatever it is set up as. */
+  closes(
+    billId: string,
+    paid: PaidSoFar | null,
+    choices: { onChange(line?: HTMLElement): void; onReceipt(): void },
+    held = this.till.invoice(billId),
+  ) {
+    const buttons = this.buttons(billId);
+    const takesOrders = this.till.takesOrders();
+    // The box saves another way for a full invoice only from a till that takes orders.
+    const only = held && !takesOrders && (held.delivery?.medium === "email" ? "email" : "print");
+    const delivery = only === "email" && buttons.email ? held?.delivery : undefined;
+    const invoice = held && { ...held.recipient, delivery };
+    const shown = payInvoiceOf(invoice, null, paid, this.till.receiptLimit());
+    return {
+      print: buttons.print && only !== "email",
+      email: buttons.email && only !== "print",
+      waiting: buttons.waiting,
+      invoice: shown && {
+        ...shown,
+        ...choices,
+        readOnly: !takesOrders || !this.till.fullInvoices(),
+      },
+    };
+  }
+
+  /** "email" only opens its window, but a till that takes no orders cannot save another address, so
+   * its full invoice goes to the one saved; "close" is the lone Close bill. */
+  async press(billId: string, way: CloseWay): Promise<void> {
     const view = this.#open(billId);
     if (view.busy || view.options === undefined) return;
+    const saved = this.till.takesOrders() ? undefined : this.till.invoice(billId)?.delivery;
+    const to = saved?.medium === "email" ? saved.recipient : undefined;
     this.till.say(undefined);
     if (way === "email" && !to) this.#update(view, { emailing: true, refusal: undefined });
     else await this.#close(view, way, to);
@@ -291,17 +329,32 @@ export class PaidBillClose {
     const view = this.#open(billId);
     if (view.busy || view.options === undefined) return;
     this.till.say(undefined);
-    this.#update(view, { busy: true });
     const { signal, done } = limited(TABLE_REQUEST_LIMIT_MS);
-    try {
-      await change(signal).finally(done);
-    } catch (cause) {
+    const failed = async (cause: unknown) => {
       if (view.session === this.till.operatorSession()) {
         if (this.till.shows(billId)) this.till.say(refusalOf(cause));
         if (rereads) await this.till.refused(billId, cause);
       }
+    };
+    await this.hold(billId, () => change(signal).finally(done).catch(failed));
+  }
+
+  /** Greys the bill's buttons, if they have been drawn, while `run` changes the bill and reads it
+   * again; runs nothing while a close or another change is out. */
+  async hold(billId: string, run: () => Promise<void>): Promise<void> {
+    const view = this.#current(billId);
+    if (!view) return run();
+    if (view.busy) return;
+    this.#update(view, { busy: true, changing: true });
+    try {
+      await run();
+    } finally {
+      this.#update(view, { busy: false, changing: false });
     }
-    this.#update(view, { busy: false });
+  }
+
+  changing(billId: string): boolean {
+    return this.#current(billId)?.changing === true;
   }
 
   /** Closes a bill whose own buttons were not pressed: its document goes as the bill says. */
@@ -370,4 +423,15 @@ export class PaidBillClose {
   }
 }
 
-export type PaidBillButtons = Pick<PaidBillClose, "buttons" | "press" | "emailStep" | "leave">;
+export interface PaidBillButtons extends Pick<
+  PaidBillClose,
+  "press" | "emailStep" | "leave" | "changing"
+> {
+  closes(billId: string): ReturnType<PaidBillClose["closes"]>;
+  /** Whether the customer page may offer a receipt: with nothing left to pay, only where the invoice
+   * line above the closing buttons does. */
+  receiptAllowed(billId: string): boolean;
+  /** Runs a save, true if it may have reached the box, and greys drawn closing buttons until the bill
+   * is then read again; runs nothing while a close or another change to the bill is out. */
+  hold(billId: string, run: () => Promise<boolean>): Promise<void>;
+}

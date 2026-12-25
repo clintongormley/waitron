@@ -79,11 +79,11 @@ export function payInvoiceDeliveryOf(
   return receipt == null ? null : { by: "print", printer: receipt.name, printerId: receipt.id };
 }
 
-type PaidSoFar = Pick<BillBalance, "payments" | "total">;
+export type PaidSoFar = Pick<BillBalance, "payments" | "total">;
 
 /** The server refuses Receipt instead once a payment other than an advance is received
  * (`working-order-invoice.ts`), and the payment refuses a simplified invoice over the limit. */
-function receiptAllowed(balance: PaidSoFar | null, limit: string | null): boolean {
+export function receiptAllowed(balance: PaidSoFar | null, limit: string | null): boolean {
   if (balance === null) return false;
   if (balance.payments.some((payment) => payment.state === "received" && !payment.hasTicket))
     return false;

@@ -1,20 +1,71 @@
+import { compareDecimal, decimal } from "@waitron/shared";
 import {
   PaidBillClose,
   saveInvoiceDelivery,
+  type PaidBillButtons,
   type PaidBillCloseTill,
 } from "../state/close-paid-bill.js";
-import { payHeldInvoice, shownInvoiceFor } from "../state/pay-invoice-choice.js";
+import {
+  payHeldInvoice,
+  receiptAllowed,
+  saveReceiptInstead,
+  shownInvoiceFor,
+} from "../state/pay-invoice-choice.js";
 import { payFullRecipient } from "../state/pay-invoice-printer.js";
 import { counterZeroTender } from "../state/table-pay-quote.js";
 import type { TillApp } from "../till-app.js";
+import { focusIn } from "../widgets/focus-in.js";
 
 /** Closes the bill on the table order screen once nothing is left to pay on it. */
-export function tablePaidBill(app: TillApp["viewOptions"]): PaidBillClose {
+export function tablePaidBill(app: TillApp["viewOptions"]): PaidBillButtons {
   const order = () => app.bill.renderRoot.querySelector("till-table-order-screen");
-  return new PaidBillClose(
-    { requestUpdate: () => order()?.requestUpdate() },
-    tablePaidBillTill(app),
-  );
+  const till = tablePaidBillTill(app);
+  const close = new PaidBillClose({ requestUpdate: () => order()?.requestUpdate() }, till);
+  const row = (billId: string) => app.bill.partyBills.find((one) => one.workingOrderId === billId);
+  const reread = (billId: string) => app.tableReads().rereadAmounts(billId, app.bill.orderVisit);
+  /** Null until the bill's payments are read, or once that failed. */
+  const paidSoFar = (billId: string) => {
+    const [bill, balance] = [row(billId), app.billBalance()];
+    if (bill && !bill.hasPayments && !bill.bookingPaymentWaiting)
+      return { payments: [], total: bill.total };
+    return balance?.workingOrderId === billId ? balance : null;
+  };
+  const receiptInstead = async (billId: string) => {
+    const session = app.bill.operatorSession;
+    const save = async (signal: AbortSignal) => {
+      const { expectedEdit } = till.request(billId);
+      const { revision } = row(billId)!;
+      await saveReceiptInstead(app.bill.api, billId, revision, expectedEdit, { signal });
+      await reread(billId);
+    };
+    await close.save(billId, save, true);
+    if (till.invoice(billId) || !till.shows(billId) || session !== app.bill.operatorSession) return;
+    const screen = order();
+    if (screen) await focusIn(screen, "[data-table-menu]", { preventScroll: true });
+  };
+  return {
+    closes: (billId) =>
+      close.closes(billId, paidSoFar(billId), {
+        // The invoice line pressed is drawn from the bill's row, on the order screen.
+        onChange: (line) =>
+          app.invoiceRecipient().chooseBillInvoice(billId, row(billId)!.revision, order()!, line),
+        onReceipt: () => void receiptInstead(billId),
+      }),
+    press: (billId, way) => close.press(billId, way),
+    emailStep: (billId) => close.emailStep(billId),
+    leave: () => close.leave(),
+    changing: (billId) => close.changing(billId),
+    hold: (billId, run) =>
+      close.hold(billId, async () => {
+        if ((await run()) && close.changing(billId)) await reread(billId);
+      }),
+    receiptAllowed: (billId) => {
+      const bill = row(billId);
+      const owes = bill && compareDecimal(decimal(bill.outstanding), decimal("0")) > 0;
+      if (owes || bill?.status !== "open" || bill.reopened) return true;
+      return receiptAllowed(paidSoFar(billId), till.receiptLimit());
+    },
+  };
 }
 
 /** What closing one of the table's bills reads and changes in the till. */
@@ -31,6 +82,9 @@ export function tablePaidBillTill(app: TillApp["viewOptions"]): PaidBillCloseTil
     api: () => bill.api,
     operatorSession: () => bill.operatorSession,
     mayPrint: () => bill.mayPrintReceipt,
+    takesOrders: () => bill.capabilities.includes("take-orders"),
+    fullInvoices: () => app.placement.fullInvoices(),
+    receiptLimit: () => app.simplifiedInvoiceLimit(),
     equipment: () => bill.deviceEquipment,
     invoice: (billId) => payHeldInvoice(table(billId), app.payInvoiceFacts()),
     printDelivery: (options) => app.payPrinter().printDelivery(null, options),

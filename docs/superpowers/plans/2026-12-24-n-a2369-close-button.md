@@ -431,6 +431,9 @@ full invoice, its foot says so above **Close and print**, with **Receipt instead
 
 A table's paid bill and Finish table do not change.
 
+_25 December: true of the Counter's pull request (#7195) only. A table's paid bill shows the invoice from the next section on; Finish table
+still does not change._
+
 Design rule change: a Counter order that closes as a full invoice shows Pay's invoice box and Receipt instead above its closing buttons.
 
 Land-check:
@@ -453,6 +456,57 @@ files:
 - apps/till/src/widgets/tender-pay.ts
 - docs/backlog/fiscal.md
 - docs/compliance/2026-11-19-adviser-meeting.md
+- docs/developers/design-system.md
+- docs/developers/shared-pieces.md
+- docs/superpowers/plans/2026-12-24-n-a2369-close-button.md
+
+## The full invoice first, at a table (25 December)
+
+**The need.** The watcher's next step after the Counter's (#7195), not something the owner has asked for. A table's paid bill that will close
+as a full invoice shows the same box above **Close and print** and **Close and email**: the customer, **Change** and **Receipt instead**.
+
+1. **The box and its rules are the Counter's**, moved to where both screens use them (`PaidBillClose.closes()`, `renderOrderFoot`). No new
+   piece and no new words. The Counter does not change.
+2. **Receipt instead** follows the Counter's rule: no payment other than an advance, and not over the limit for a receipt. When the
+   payments could not be read, it is not offered.
+3. **The customer page**, opened from the box or from **⋮**, offers Receipt instead on a paid table bill only where the box does. A bill with
+   money left to pay keeps the page as it was.
+4. **Change saves at once**, as a table always has. After that save, or Receipt instead, the closing buttons stay grey until the bill has been
+   read again, and its dishes too after Receipt instead above the buttons or a save with no answer. Before, the till read only the bill, and a bill brought to 0.00 by a discount showed **Pay** at its full price.
+5. **A till that may not take orders** shows the customer only, and only the way the invoice is already saved for. Before, it offered both,
+   and the box refused the one not saved.
+6. **A discounted bill that still owes** keeps its amount on **Pay** after its customer is changed. Before, the till read the bill again but
+   not its dishes, and showed the dishes' full price until the next read (added 25 December, cleared by the watcher at 18:55). After an
+   invoice choice saved inside Pay the till now reads the dishes at once too; the full price can still show until they arrive (from the review).
+7. **While a save or a close is out**, the bill's closing buttons stay grey, also after a visit to another bill, and a second change to that
+   bill does nothing. **Finish table** does not close a bill while its invoice change is being saved (from the review).
+
+**Print the bill** does not change, nor does **Finish table** beyond point 7.
+
+Design rule change: a table's paid bill that closes as a full invoice shows the same invoice box above its closing buttons as the Counter
+does. On such a bill the customer page offers Receipt instead only where the box does.
+
+Land-check:
+product: 160-240
+tests: 280-480
+files:
+- apps/server/src/bill-payments.card.test.ts
+- apps/server/src/guide/*/table-service.md
+- apps/till/src/screens/counter-paid-bill.ts
+- apps/till/src/screens/finish-paid-bills.ts
+- apps/till/src/screens/table-order-dock.ts
+- apps/till/src/screens/table-paid-bill.ts
+- apps/till/src/screens/till-invoice-recipient.ts
+- apps/till/src/screens/till-table-order-pay-summary.ts
+- apps/till/src/screens/till-table-order-screen.order-foot.test.ts
+- apps/till/src/state/close-paid-bill.test.ts
+- apps/till/src/state/close-paid-bill.ts
+- apps/till/src/state/pay-invoice-choice.ts
+- apps/till/src/till-app-close-paid-bill.test.ts
+- apps/till/src/till-app-pay-invoice.test.ts
+- apps/till/src/till-app.ts
+- apps/till/src/widgets/order-foot.ts
+- apps/till/src/widgets/tender-pay-counter-foot.ts
 - docs/developers/design-system.md
 - docs/developers/shared-pieces.md
 - docs/superpowers/plans/2026-12-24-n-a2369-close-button.md

@@ -72,6 +72,8 @@ export class TableOrderPaySummary {
   #payStore?: TabPayStore;
   /** This person's New order, and whether it was being sent, when a quiet Pay was tapped. */
   #payQuietFor = "";
+  /** The bill on screen, while its closing buttons are drawn. */
+  #closing?: string | undefined;
 
   constructor(
     private readonly screen: TillTableOrderScreen,
@@ -158,8 +160,16 @@ export class TableOrderPaySummary {
     return this.payOffered() && this.#paysOnSheet(this.options.shownBill);
   }
 
-  /** An open bill with dishes, all sent, and nothing left to pay or give back: the foot closes it. */
   closesBill(draft: WorkingOrderStore | null): boolean {
+    const id = this.options.shownBill?.workingOrderId;
+    // Receipt instead, or a save with no answer, can show the bill's new revision before its dishes'.
+    if (id === undefined || this.#closing !== id || !this.screen.paidBill?.changing(id))
+      this.#closing = this.#nothingLeft(draft) ? id : undefined;
+    return id !== undefined && this.#closing === id;
+  }
+
+  /** An open bill with dishes, all sent, and nothing left to pay or give back: the foot closes it. */
+  #nothingLeft(draft: WorkingOrderStore | null): boolean {
     const { screen } = this;
     const bill = this.options.shownBill;
     const pay = this.payAmount(draft);

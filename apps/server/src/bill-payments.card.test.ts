@@ -21,6 +21,8 @@ import { observedBillActionBody } from "./testing/bill-action-fixture.js";
 import { Hono } from "hono";
 import { mountTillApi } from "./till-api.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
+import { holdDiscount } from "./testing/bill-discounts.js";
+import { COMP_BILL_REASON, reasonIdOf } from "./testing/cancel-line.js";
 import { observedPaymentBody } from "./testing/bill-payment-fixture.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
@@ -782,6 +784,55 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
       balance: { received: "15.00", reserved: "20.00", outstanding: "0.00" },
     });
   });
+
+  it.each([
+    ["cash", { method: "cash", tendered: "80.00" }],
+    ["a card on the reader", { method: "card", entry: "reader" }],
+    ["a hand-keyed card", { method: "card", entry: "manual" }],
+  ] as const)(
+    "refuses %s for the 80.00 of dishes on a bill a discount brings to 40.00, and writes nothing",
+    async (_, way) => {
+      const billId = await tabWithDishes("Steak", "Steak", "Red wine bottle");
+      await inTx(venue, async (tx) =>
+        holdDiscount(
+          tx,
+          {
+            staffId: venue.operatorId,
+            reasonId: { complaint: await reasonIdOf(tx, COMP_BILL_REASON) },
+          },
+          { workingOrderId: billId, percentBp: 5000 },
+        ),
+      );
+      const calls = venue.card.collectCalls.length;
+      for (const asked of [
+        { kind: "contribution", amount: "80.00" },
+        { kind: "share", shareOf: 1 },
+      ] as const) {
+        const refused = await pay(billId, { ...asked, ...way, applied: "80.00", tip: "0.00" });
+        expect(refused).toMatchObject({
+          status: 409,
+          json: { code: "bill.allocation_changed", params: { preview: { applied: "40.00" } } },
+        });
+      }
+      expect(venue.card.collectCalls).toHaveLength(calls);
+      expect(await paymentRows(venue, billId)).toEqual([]);
+      expect(fiscalRecordCount(venue, billId)).toBe(0);
+      expect((await balance(billId)).json).toMatchObject({
+        total: "40.00",
+        received: "0.00",
+        outstanding: "40.00",
+      });
+      const paid = await pay(billId, {
+        kind: "share",
+        shareOf: 1,
+        ...way,
+        applied: "40.00",
+        tip: "0.00",
+      });
+      expect(paid.json).toMatchObject({ invoice: { total: "40.00" } });
+      expect(await paymentRows(venue, billId)).toMatchObject([{ applied: 4000, tip: 0 }]);
+    },
+  );
 
   it("marks a card the network refused offline failed: no money moved", async () => {
     const billId = await tabWithDishes("Seafood rice");
