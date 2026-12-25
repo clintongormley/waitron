@@ -348,7 +348,7 @@ export class OrdersApi extends ReportingApi {
     params.set("sortDirection", query.sortDirection);
     return this.#request<OrdersPageDto>(`/management-api/orders?${params}`, "GET");
   }
-  /** Every row of the first `pages` pages. A POST only so that what was typed, a person's name or phone, is in no address. */
+  /** Every row of the first `pages` pages. A POST, so that no address holds what was typed. */
   findCustomers(text: string, pages: number): Promise<FoundVisitsDto> {
     return this.#request("/management-api/customers/find", "POST", { text, pages });
   }

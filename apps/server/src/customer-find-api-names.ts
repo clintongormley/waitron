@@ -64,8 +64,13 @@ export function chosenCustomer<P extends KnownPerson>(
   };
   const person = [...known].sort((a, b) => score(b) - score(a))[0];
   const figure = (each: string) => each.split("/").at(-1)!;
+  const phones = known.map(({ detail }) => searchPhone(detail ?? "", callingCode));
+  // The pieces of a phone somebody here has are no number of the visit.
+  const typedNumbers = question.flatMap(({ typed, phone }) =>
+    phone !== undefined && phones.some((digits) => digits.includes(phone)) ? [] : typed,
+  );
   const numberThat = (matches: (each: string, piece: string) => boolean) =>
-    numbers.find((each) => pieces.some((piece) => matches(each, piece)));
+    numbers.find((each) => typedNumbers.some((piece) => matches(each, piece)));
   const number =
     numberThat(
       (each, piece) => foldForSearch(each) === foldForSearch(piece) || figure(each) === piece,

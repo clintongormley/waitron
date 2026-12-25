@@ -328,8 +328,13 @@ it("says beside Show more that only more results failed, and Try again asks for 
 });
 
 it("says in the table that a search failed, or the rows' own reading again, and Try again asks the same", async () => {
-  const { root, request, find } = await searched([SEATED, TERRACE]);
+  const find = vi.fn().mockRejectedValueOnce({ code: "server.internal" });
+  const { root, request } = await mountFind(find.mockResolvedValue(found([SEATED, TERRACE])));
   const again = () => retryIn(table(root)!.shadowRoot!);
+  await type(root, "bo li");
+  await expect.poll(() => table(root) && again()).toBeTruthy();
+  again()!.click();
+  await expect.poll(() => rows(root).length).toBe(2);
   request.mockResolvedValue([]);
   find.mockRejectedValueOnce({ code: "server.internal" });
   menu(root, "Eva")!.querySelector<HTMLElement>("wt-button")!.click();

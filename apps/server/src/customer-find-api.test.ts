@@ -221,6 +221,12 @@ describe("one row for each visit", () => {
     },
   );
 
+  it("shows the phone that was typed, not a number that one of its pieces starts", () => {
+    const marta = { name: "Marta", detail: "612 34 56 78" };
+    const question = searchQuestion("612 34 56 78", "34");
+    expect(chosenCustomer([marta], ["3412"], question, "34").customer).toEqual(marta);
+  });
+
   it("shows where a receipt was emailed only to whoever may export invoices", async () => {
     const find = await finder();
     const reissued = await inTx(venue, async (tx) => (await seedWorkingOrder(tx)).id);
@@ -340,12 +346,13 @@ describe("who may see what", () => {
   });
 
   // A booking holds no other contact detail, and its notes are never searched. "s" starts a word of
-  // the seated table's name, which the order holds itself.
+  // the seated table's name, which the order holds itself. `seatedOn` leaves the party unnamed: real
+  // seating copies the booking's name onto it, and by that name the order is found.
   it.each([
     ["phone", ["612345678", PHONE, "345678", `s ${PHONE}`]],
     ["name", ["marta ruiz", "ruiz", "vega"]],
   ])(
-    "without the bookings permission, a booking's %s finds nothing, its order included, and the answer shows no trace",
+    "without the bookings permission, a booking's own %s finds nothing, its order included, and the answer shows no trace",
     async (_what, typed) => {
       const find = await finder();
       const id = await book({ bookingDate: venueToday() });
