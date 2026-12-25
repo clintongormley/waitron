@@ -2481,7 +2481,7 @@ Use `together` to add the portions in a folded dish row. Pass the result to `cou
 When every portion belongs to a set menu and the total is zero, mark the price with `data-in-menu`.
 The menu names wrap within the column. Keep money on one line.
 
-Sent Table rows and their More sheet also use `kitchenExtraLabel` with the per-dish quantities
+Sent Table rows and their More sheet use `sentExtraText` with the per-dish quantities
 from Current orders. The Counter basket and a parked dish's sheet use each selected
 extra's count per dish. Pass the extras and options to `rowMore` with `rowTextStyles` so a detail
 that fits the column moves to the next line whole. For a folded row, include the note after the

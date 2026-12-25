@@ -254,7 +254,7 @@ Found by reading, so the list may be short of a few. After tasks 1 and 2, run th
 
 Where a language case would lose its decimal sign, keep one with 1.375 kg.
 
-These gain a case or a field and keep their meaning: `apps/server/src/orders-list.test.ts:160` (the measured bill line now has a code; the filed invoice's test keeps a line without one), `made-here.test.ts`, `dead-ends.test.ts` and `close-without-paying-api.test.ts` beside it, `packages/venue-service/src/kitchen-notices.test.ts`, and `apps/dashboard/src/widgets/order-detail-dialog.test.ts` (three labels become four).
+These gain a case or a field and keep their meaning: `apps/server/src/orders-list.test.ts:160` (the measured bill line now has a code; the filed invoice's test keeps a line without one), `made-here.test.ts`, `dead-ends.test.ts` and `close-without-paying-api.test.ts` beside it, `packages/venue-service/src/kitchen-notices.test.ts`, and `apps/dashboard/src/widgets/order-detail-dialog.test.ts` (three labels become four). On the till: `state/portion-groups.test.ts` (the code is part of what keeps two portions apart), `widgets/dish-format.test.ts` (each amount's parts also say whether the unit is Waitron's own), `widgets/late-send-dialog.test.ts` and its `a11y` file (the unused `soldInEach` is gone, and Steak has no unit) and `widgets/cancel-sheet.test.ts` (`0.45` without a unit reads `How many: 0.45`).
 
 **4b**
 
