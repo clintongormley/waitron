@@ -1138,10 +1138,33 @@ it("shows Cloud's step again when another account could not be asked for", async
   expect(starts()).toHaveLength(1);
 });
 
+it("keeps asking for another account after a failed press, until the box no longer holds the sign-in", async () => {
+  const answers = ["cloud.busy", "cloud.binding_conflict", "cloud.unavailable"];
+  const { part, screen, starts } = await openSignedInVenue({
+    start: () =>
+      Response.json({ error: { code: answers[starts().length - 1], params: {} } }, { status: 409 }),
+  });
+  await expect.poll(() => part("cloud-account")).not.toBeNull();
+  await userEvent.click(part("other-cloud-account")!);
+  await expect.poll(() => screen("cloud-sign-in")).not.toBeNull();
+  const step = () => screen("cloud-sign-in")!.shadowRoot!;
+  for (const presses of [2, 3]) {
+    await userEvent.click(step().querySelector("[data-test=sign-in]")!);
+    await expect.poll(() => starts().length).toBe(presses);
+    await expect.poll(() => step().querySelector("[role=alert]")).toBeTruthy();
+  }
+  expect(starts().map(({ body }) => (body as { otherAccount?: true }).otherAccount)).toEqual([
+    true,
+    true,
+    undefined,
+  ]);
+});
+
 it.each([
   ["signed in", true],
   ["signed in and then pressed Skip", false],
   ["came back from Cloud without signing in", false],
+  ["came back from Cloud with an error", false],
 ])("says on the last page whether the box connected only to who %s", async (arrival, told) => {
   sessionStorage.setItem("waitron-setup-cloud-tab", tab);
   sessionStorage.setItem(
@@ -1150,7 +1173,11 @@ it.each([
   );
   sessionStorage.setItem(
     "waitron-setup-cloud-result",
-    arrival.startsWith("signed in") ? "signed-in" : "cancelled",
+    arrival.startsWith("signed in")
+      ? "signed-in"
+      : arrival.endsWith("error")
+        ? "retry"
+        : "cancelled",
   );
   const { api, requests } = wizardApi({
     intercept: (path) => {
@@ -1185,6 +1212,10 @@ it.each([
   await expect.poll(() => screen("review")).not.toBeNull();
   dispatchProvisionRequested(screen("review")!);
   await expect.poll(() => screen("done")).not.toBeNull();
+  const save = requests.find(({ path }) => path === "/setup-api/provision")!;
+  expect(save.headers.get("X-Waitron-Setup-Cloud-Tab")).toBe(tab);
+  expect(save.body).toHaveProperty("venue.admin.email", adminDisplay.email);
+  expect((save.body as { prepareCloudSignIn?: true }).prepareCloudSignIn).toBe(told || undefined);
   const line = () =>
     screen("done")!.shadowRoot!.querySelector("setup-done-cloud-line")?.shadowRoot?.textContent;
   if (told) await expect.poll(line).toContain("Connected to Waitron Cloud.");

@@ -744,6 +744,7 @@ export class SetupApp extends LitElement {
   }
 
   @state() private cloudAccountEmail?: string;
+  @state() private otherCloudAccount = false;
   #accountLoad?: Promise<string | undefined>;
 
   #loadCloudAccount(): void {
@@ -776,10 +777,10 @@ export class SetupApp extends LitElement {
     // Taken off the page before the press is sent: the box may drop the sign-in and still not answer.
     sessionStorage.removeItem("waitron-setup-cloud-signed-in");
     this.#loadCloudAccount();
-    this.requestUpdate();
+    this.otherCloudAccount = true;
     const isCurrent = () => this.isConnected && this.screen === "venue";
     try {
-      await this.#startCloudSignIn(isCurrent, true);
+      await this.#startCloudSignIn(isCurrent);
     } catch {
       if (!isCurrent()) return;
       this.#goto("cloud-sign-in");
@@ -829,7 +830,7 @@ export class SetupApp extends LitElement {
     return true;
   }
 
-  async #startCloudSignIn(isCurrent: () => boolean, otherAccount = false): Promise<void> {
+  async #startCloudSignIn(isCurrent: () => boolean): Promise<void> {
     const tab = sessionStorage.getItem("waitron-setup-cloud-tab") ?? crypto.randomUUID();
     sessionStorage.setItem("waitron-setup-cloud-tab", tab);
     const admin = this.draft.venue?.admin;
@@ -840,10 +841,11 @@ export class SetupApp extends LitElement {
         tab,
         admin,
         this.draft.mode === "demo",
-        otherAccount,
+        this.otherCloudAccount,
       ));
     } catch (error) {
       const refusal = error as ApiError | undefined;
+      if (refusal?.code === "cloud.binding_conflict") this.otherCloudAccount = false;
       if (
         isCurrent() &&
         this.#cloudAdminTab &&
@@ -2178,6 +2180,7 @@ export class SetupApp extends LitElement {
       const request = assembleBody(submitted);
       if (this.cloudStaffEmailCheck !== "available") delete request.cloudStaffEmail;
       if (request.mode === "demo" && this.#cloudSignInTab) request.demoCloudSignIn = true;
+      if (request.mode === "prepare" && this.#cloudSignInTab) request.prepareCloudSignIn = true;
       const locale = currentLocale();
       const cloudSignInTab =
         request.mode === "prepare" || request.mode === "demo"
