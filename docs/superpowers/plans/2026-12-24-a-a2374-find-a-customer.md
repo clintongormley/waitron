@@ -335,10 +335,12 @@ files:
 
 Root guards: `dashboard-table-customisation`, `live-subscriptions`, `product-file-size`, `staff-catalogues`, `shared-ui-users`, `no-hardcoded-chrome-views`, `english-only`; also `read-only-exemptions.test.ts`. **Risks:** permissions, and reads by id (3.1, 3.2).
 
+The watcher cleared up to 1,700 new product lines, moved lines not counted, and 1,550 test lines, and that a booked guest's name still finds the order without the bookings permission, because it is the party's name on Orders already (25 December 2026, 15:26 and 16:19).
+
 ```
 Land-check:
-product: 900-1250
-tests: 850-1250
+product: 900-1800
+tests: 850-1560
 files:
 - apps/server/src/customer-find-api*.ts
 - apps/server/src/customer-search-*.ts
@@ -348,6 +350,7 @@ files:
 - apps/dashboard/src/widgets/order-guest*.ts
 - apps/dashboard/src/widgets/order-detail-dialog*.ts
 - apps/server/src/boot.ts
+- apps/server/src/boot.customer-search.test.ts
 - apps/server/src/read-only-exemptions.test.ts
 - apps/server/src/guide/*/sales.md
 - apps/server/test-durations.json
@@ -357,18 +360,26 @@ files:
 - packages/module/src/booking-seats.ts
 - packages/module/src/index.ts
 - packages/bookings/src/dashboard/*.ts
+- packages/bookings/src/testing/customer-bookings.ts
 - packages/dashboard-kit/src/contract*.ts
 - packages/dashboard-kit/src/index.ts
 - packages/shared/src/date-time*.ts
+- packages/shared/src/index.ts
 - packages/db/src/english-only.ts
+- apps/dashboard/src/access-rule.ts
 - apps/dashboard/src/api/*.ts
 - apps/dashboard/src/dashboard-app*.ts
 - apps/dashboard/src/navigation*.ts
 - apps/dashboard/src/screens/find-customer-*.ts
+- apps/dashboard/src/screens/orders-screen*.ts
+- apps/dashboard/src/testing/find-customer-fixture.ts
+- apps/dashboard/src/widgets/order-printing.ts
 - apps/dashboard/src/i18n/*.ts
 - apps/dashboard/src/i18n/strings/*.ts
 - scripts/dashboard-table-customisation.test.ts
 - scripts/shared-ui-users.test.ts
+- docs/backlog/box.md
+- docs/superpowers/plans/2026-12-24-a-a2374-find-a-customer.md
 ```
 
 ## 8. Pull request 4: bookings on the till
