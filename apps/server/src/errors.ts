@@ -1216,7 +1216,6 @@ declare module "@waitron/shared" {
      * its own line, and one write of a few thousand lines fails in the store.
      */
     "tab.portions_too_many": { limit: number };
-    /** No floor-plan zone with this id. */
     "zone.not_found": { zoneId: string };
     /**
      * This set's layout of the zone was saved since the editor's copy was read. `revision` is the
@@ -1485,7 +1484,6 @@ declare module "@waitron/shared" {
     /** The configuration export found this box's own stored data or a module's table declarations
      * unusable; `field` names which part, for the log. */
     "configuration_export.source_invalid": { field: string };
-    /** The finished export is over the size setup accepts as an upload. */
     "configuration_export.too_large": Record<string, never>;
     "setup.mode_not_allowed": { environment: "production" } | { installationOrigin: "usb" };
     /**
