@@ -211,10 +211,11 @@ const sharedDrinks = (names: SharedDrinkNames): MadridSharedOffers => {
     changedOffers: [],
   };
 };
+const DELI_MENU = { en: "Deli takeaway", es: "Charcutería para llevar" };
 const SHARED_DRINKS: Record<"en" | "es", MadridSharedOffers> = {
   en: sharedDrinks({
     department: "Deli",
-    menus: { drinks: "Drinks", casa: "Casa Delgado", lunch: "Lunch menus", deli: "Deli takeaway" },
+    menus: { drinks: "Drinks", casa: "Casa Delgado", lunch: "Lunch menus", deli: DELI_MENU.en },
     categories: { soft: "Soft drinks", wineAndBeer: "Wine and beer" },
     deliSection: "Drinks",
     zone: "Deli counter",
@@ -228,7 +229,7 @@ const SHARED_DRINKS: Record<"en" | "es", MadridSharedOffers> = {
       drinks: "Bebidas",
       casa: "Casa Delgado",
       lunch: "Menús de mediodía",
-      deli: "Charcutería para llevar",
+      deli: DELI_MENU.es,
     },
     categories: { soft: "Refrescos", wineAndBeer: "Vino y cerveza" },
     deliSection: "Bebidas",
@@ -3515,6 +3516,16 @@ for (const locale of ["en", "es"] as const) {
           locale === "en" ? "Restaurant and bar" : "Restaurante y bar",
           locale === "en" ? "Deli" : "Charcutería",
         ].map((name) => `@departments:${stable([name])}`);
+        const deliMenu = `@catalogues:${stable([DELI_MENU[locale]])}`;
+        // The old names are these plus "(per kg)" and "(por kg)"; `oldEs` is there where the words differ too.
+        const weighedDishNames = JSON.parse(
+          await readFile(new URL("weighed-dish-names.json", root), "utf8"),
+        ) as [photo: string, en: string, es: string, oldEs?: string][];
+        const customerNames = weighedDishNames.map(([photo, en, es, oldEs = es]) => ({
+          filename: `${previousPhotoHashes[photo + ".png"]}.webp`,
+          from: { en: `${en} (per kg)`, es: `${oldEs} (por kg)` },
+          to: { en, es },
+        }));
         const declared: MadridSharedOffers = {
           ...shared,
           changed: [
@@ -3531,6 +3542,31 @@ for (const locale of ["en", "es"] as const) {
                 to: courseKey(course),
               })),
             ),
+            ...customerNames.flatMap(({ filename, from, to }) => [
+              {
+                table: "products",
+                row: `@products:${stable([filename])}`,
+                column: "customer_name",
+                from,
+                to,
+              },
+              {
+                table: "media_images",
+                row: `@media_images:${stable([filename])}`,
+                column: "names",
+                from,
+                to,
+              },
+            ]),
+          ],
+          changedOffers: [
+            ...shared.changedOffers,
+            ...customerNames.map(({ filename, from, to }) => ({
+              menuItem: `@menu_items:${stable([deliMenu, `@products:${stable([filename])}`])}`,
+              field: "customerName",
+              from,
+              to,
+            })),
           ],
           removed: setMenus.removed,
           setMenus: setMenus.setMenus,
