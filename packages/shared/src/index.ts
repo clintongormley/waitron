@@ -310,6 +310,7 @@ export {
   type SearchRank,
   type TextSearch,
 } from "./text-search.js";
+export { searchPhone, searchQuestion, searchWords, type SearchPart } from "./word-search.js";
 export {
   receiptLogoSource,
   resolveReceiptText,
