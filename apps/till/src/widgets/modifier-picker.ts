@@ -34,9 +34,9 @@ import {
 import { sameExtraSelections } from "../state/held-extras.js";
 import { allergensWithExtras } from "../state/party-allergy.js";
 import {
+  addSheetPrice,
   lineProductName,
   productName,
-  productTilePrice,
   productUnit,
   rowUnitPrice,
   soldByTheUnit,
@@ -706,7 +706,7 @@ export class TillModifierPicker extends LitElement {
       : (["modifier.save", "modifier.save_amount"] as const);
     const selected = this.#selectedProduct;
     const typesAmount = this.#editsQuantity && !this.#stepsPortions;
-    const price = adding ? productTilePrice(this.product) : rowUnitPrice(selected);
+    const price = adding ? addSheetPrice(this.product, selected) : rowUnitPrice(selected);
     const name = adding ? productName(this.product) : lineProductName(selected);
     return renderDishOptionsPanel({
       open: this.active,

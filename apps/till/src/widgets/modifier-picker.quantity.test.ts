@@ -631,6 +631,18 @@ describe("a size sold in another unit than the dish the sheet opened with", () =
     expect(sheet.sent).toMatchObject([{ quantity: "0.2", product: { variantId: "small" } }]);
   });
 
+  it("heads the add sheet with the chosen size's own price", async () => {
+    const adding = { lineDetails: false, withNote: false, initialSelections: undefined };
+    const variants = [size("small", kilo), size("whole", product)];
+    const sheet = await open({ ...kilo, variants }, adding);
+    const priced = () => sheet.root.querySelector("wt-top-bar")!.subtitle;
+    expect(priced()).toBe(`${money("10.00")}/kg`);
+    await sheet.pick("whole");
+    expect(priced()).toBe(money("5.00"));
+    await sheet.pick("small");
+    expect(priced()).toBe(`${money("10.00")}/kg`);
+  });
+
   it("asks no amount for a set menu's dish, which is added one at a time", async () => {
     const shown = { ...product, variants: [size("small", kilo)] };
     const sheet = await open(shown, { setMenuDish: true, initialSelections: undefined });

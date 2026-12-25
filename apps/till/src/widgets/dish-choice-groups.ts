@@ -16,6 +16,8 @@ import { choiceRule, type ChoiceRuleSource } from "../state/choice-rule.js";
 import { quantityPlaces } from "../state/order-line.js";
 import { quantityText } from "./dish-format.js";
 import { extraNutrition } from "./diet-badges.js";
+import { rowUnitPrice } from "./product-name.js";
+import type { TillProduct } from "../api/menu-api.js";
 import type { OfferedExtraItem, OfferedExtrasList, OfferedOptionsList } from "../api/client.js";
 
 /**
@@ -210,14 +212,15 @@ function renderGroup(
   </div>`;
 }
 
-export interface VariantChoice {
+export interface VariantChoice extends Pick<TillProduct, "unit" | "pricingUnit"> {
   id: string;
   name: string;
   unitPrice: string;
   available: boolean;
 }
 
-/** A size shows its full price, never "+€…": it replaces the dish's price rather than adding to it. */
+/** A size shows its full price with its own unit, never "+€…": it replaces the dish's price rather
+ * than adding to it. */
 export function renderVariantChoices(props: {
   variants: readonly VariantChoice[];
   selectedId: string;
@@ -231,7 +234,7 @@ export function renderVariantChoices(props: {
         html`<wt-choice-tile
           id="variant-${variant.id}"
           .label=${variant.name}
-          .hint=${formatMoney(variant.unitPrice, currentLocale())}
+          .hint=${rowUnitPrice(variant)}
           class=${tileClass(props.selectedId === variant.id, true)}
           label-weight="medium"
           .selected=${props.selectedId === variant.id}

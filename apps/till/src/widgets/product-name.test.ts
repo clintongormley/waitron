@@ -1,9 +1,13 @@
 import { beforeEach, afterEach, describe, expect, it } from "vitest";
 import { setLocale } from "../i18n/t.js";
 import {
+  addSheetPrice,
   customerProductName,
   lineProductName,
   productName,
+  productTilePrice,
+  productUnit,
+  rowUnitPrice,
   soldByTheUnit,
   unitName,
 } from "./product-name.js";
@@ -314,4 +318,90 @@ it("uses each field's staff fallback without changing scale decisions when unit 
   };
   expect(unitName(product({ unit: renamedWeighed }), "es")).toBe("ea");
   expect(soldByTheUnit(product({ unit: renamedWeighed }))).toBe(false);
+});
+
+describe("prices beside their units", () => {
+  const each = product();
+  const kilo = product({ pricingUnit: "weight" });
+  const gram = product({
+    unit: {
+      ...productUnit(kilo),
+      id: "gram",
+      staffAbbreviation: "g",
+      abbreviation: { en: "g", es: "g" },
+      hardwareUnit: "g",
+      precision: 0,
+    },
+  });
+  const size = (id: string, sold: TillProduct, unitPrice: string) => ({
+    pricingUnit: sold.pricingUnit,
+    unit: sold.unit,
+    category: null,
+    allergens: null,
+    id,
+    name: id,
+    unitPrice,
+    available: true,
+  });
+  const dish = (own: TillProduct, ...variants: ReturnType<typeof size>[]) => ({ ...own, variants });
+
+  it.each([
+    ["en-GB", "€48.00/kg", "€0.05/g", "€12.00"],
+    ["es-ES", "48,00\u00a0€/kg", "0,05\u00a0€/g", "12,00\u00a0€"],
+  ])("prices a size by the kilo, the gram and the piece in %s", (locale, byKilo, byGram, piece) => {
+    setLocale(locale);
+    expect(rowUnitPrice(size("whole", kilo, "48.00"))).toBe(byKilo);
+    expect(rowUnitPrice(size("cut", gram, "0.05"))).toBe(byGram);
+    expect(rowUnitPrice(size("plate", each, "12.00"))).toBe(piece);
+  });
+
+  it.each([
+    ["en-GB", "€40.00–€48.00/kg", "€12.00–€15.00", "€12.00–€48.00"],
+    [
+      "es-ES",
+      "40,00\u00a0€–48,00\u00a0€/kg",
+      "12,00\u00a0€–15,00\u00a0€",
+      "12,00\u00a0€–48,00\u00a0€",
+    ],
+  ])(
+    "names a range's unit only when every size is sold in it in %s",
+    (locale, kilos, pieces, mixed) => {
+      setLocale(locale);
+      const plate = size("plate", each, "12.00");
+      const whole = size("whole", kilo, "48.00");
+      const half = size("half", kilo, "40.00");
+      expect(productTilePrice(dish(kilo, half, whole))).toBe(kilos);
+      expect(productTilePrice(dish(each, half, whole))).toBe(kilos);
+      expect(productTilePrice(dish(kilo, plate, size("big", each, "15.00")))).toBe(pieces);
+      expect(productTilePrice(dish(kilo, plate, whole))).toBe(mixed);
+      expect(productTilePrice(dish(each, whole, plate))).toBe(mixed);
+    },
+  );
+
+  it("drops the unit between two counted units with different names, and not between two units with one name", () => {
+    setLocale("en-GB");
+    const piece = {
+      ...productUnit(each),
+      id: "pc",
+      staffAbbreviation: "pc",
+      abbreviation: { en: "pc" },
+    };
+    const pieces = size("pieces", product({ unit: piece }), "2.00");
+    const others = size("others", product({ unit: { ...piece, id: "pc-2" } }), "3.00");
+    expect(productTilePrice(dish(each, pieces, size("plate", each, "12.00")))).toBe("€2.00–€12.00");
+    expect(productTilePrice(dish(each, pieces, others))).toBe("€2.00–€3.00/pc");
+  });
+
+  it("heads the add sheet with the chosen size's price only when the sizes' units differ", () => {
+    setLocale("en-GB");
+    const plate = size("plate", each, "12.00");
+    const whole = size("whole", kilo, "48.00");
+    const mixed = dish(kilo, plate, whole);
+    expect(addSheetPrice(mixed, { ...mixed, ...whole })).toBe("€48.00/kg");
+    expect(addSheetPrice(mixed, { ...mixed, ...plate })).toBe("€12.00");
+    expect(addSheetPrice(mixed, mixed)).toBe("€12.00–€48.00");
+    const kilos = dish(kilo, size("half", kilo, "40.00"), whole);
+    expect(addSheetPrice(kilos, { ...kilos, ...whole })).toBe("€40.00–€48.00/kg");
+    expect(addSheetPrice(kilo, kilo)).toBe("€1.00/kg");
+  });
 });
