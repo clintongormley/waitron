@@ -1,6 +1,7 @@
 import { rememberDocumentPrinter } from "../document-printer-preference.js";
 import { billMoneyWords } from "@waitron/ui/src/i18n/bill-money-strings.js";
 import * as orderMoney from "./order-money.js";
+import { guestFacts, orderPlace } from "./order-guest.js";
 import { ORDER_SETTLEMENT } from "../permission-continuation.js";
 import { signInInPlace, panelReadFailure } from "@waitron/dashboard-kit";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
@@ -37,6 +38,7 @@ import {
   ChangeObserver,
   MediaQueryController,
   saveFile,
+  detailListStyles,
   baseStyles,
   currentContentLanguages,
   TickingClock,
@@ -197,6 +199,7 @@ export class OrderDetailDialog extends LitElement {
     baseStyles,
     FirstListRead.styles,
     orderMoney.moneyStyles,
+    detailListStyles,
     dashboardReadNoticeStyles,
   ];
   @property({ attribute: false }) api!: DashboardApi;
@@ -847,7 +850,7 @@ export class OrderDetailDialog extends LitElement {
         ?form-width=${!detail}
         .open=${this.orderId !== null}
         heading=${t("orders.view")}
-        .description=${detail && this.balance ? [detail.row.counter ? t("orders.counter") : detail.row.tables.join(", "), this.#bill, date(detail.row.at)].filter(Boolean).join(" · ") : ""}
+        .description=${detail && this.balance ? [...orderPlace(detail, this.#bill), date(detail.row.at)].filter(Boolean).join(" · ") : ""}
         .opener=${this.opener?.() ?? null}
       >
         <slot></slot>
@@ -855,6 +858,7 @@ export class OrderDetailDialog extends LitElement {
           notice,
           detail
             ? html`
+                ${guestFacts(detail.guest, date)}
                 ${
                   this.balance
                     ? html`<section class="payments">

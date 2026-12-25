@@ -12864,6 +12864,7 @@ it.each([
           departedAt: null,
         },
         lines: [],
+        guest: {},
         discounts: [],
         invoices: [
           {
