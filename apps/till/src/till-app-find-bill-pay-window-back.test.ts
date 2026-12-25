@@ -405,6 +405,9 @@ it("Back requests the owed receipt when the box settled cash but the reply was l
   await userEvent.click(back);
   await expect.poll(() => windowOf(el)).toBeNull();
   await expect.poll(() => pay(el)).toBeNull();
-  expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-52", { ifOwed: true });
+  expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-52", {
+    ifOwed: true,
+    signal: expect.any(AbortSignal),
+  });
   expect(sent).toHaveBeenCalledTimes(3);
 });

@@ -1059,7 +1059,10 @@ describe("till-app: Pay for items on a bill of their own", () => {
       expect(dialog(el)).toBeNull();
       expect(appRefusal(el)).toBeNull();
     } else await expect.poll(() => dialog(el)?.way).toBe(way);
-    expect(printReceipt).toHaveBeenCalledExactlyOnceWith("wo-9", { ifOwed: true });
+    expect(printReceipt).toHaveBeenCalledExactlyOnceWith("wo-9", {
+      ifOwed: true,
+      signal: expect.any(AbortSignal),
+    });
   });
 
   it("on a phone, closing the new bill's receipt shows the table's bill, not an earlier bill owing", async () => {
@@ -2625,16 +2628,22 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       expect(getFiledTicket).toHaveBeenCalledExactlyOnceWith("wo-9");
       if (view === "unreadable") {
         expect(text(inDialog(el, "[data-pay-taken]"))).toBe(t("bill_pay.taken"));
-        expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-9", { ifOwed: true });
+        expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-9", {
+          ifOwed: true,
+          signal: expect.any(AbortSignal),
+        });
         await closeBillPay(el);
       }
       await vi.advanceTimersByTimeAsync(5_000);
       if (view === "left Pay") {
         await expect
           .poll(() => vi.mocked(api.printReceipt).mock.calls)
-          .toEqual([["wo-9", { ifOwed: true }]]);
+          .toEqual([["wo-9", { ifOwed: true, signal: expect.any(AbortSignal) }]]);
       }
-      expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-9", { ifOwed: true });
+      expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-9", {
+        ifOwed: true,
+        signal: expect.any(AbortSignal),
+      });
       return;
     }
     expect(ticket).not.toBeNull();
@@ -2653,7 +2662,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     emit(ticket!, "settlement-close");
     await expect
       .poll(() => api.printReceipt)
-      .toHaveBeenCalledExactlyOnceWith("wo-9", { ifOwed: true });
+      .toHaveBeenCalledExactlyOnceWith("wo-9", { ifOwed: true, signal: expect.any(AbortSignal) });
   });
 
   it.each([
@@ -3146,7 +3155,10 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     });
 
     it.each([
-      [["print-receipt", "take-cash"], [["wo-9", { ifOwed: true }]]],
+      [
+        ["print-receipt", "take-cash"],
+        [["wo-9", { ifOwed: true, signal: expect.any(AbortSignal) }]],
+      ],
       [["take-cash"], []],
     ] as const)(
       "at the Counter the new bill's receipt prints once its invoice is issued (capabilities %j)",
@@ -3265,7 +3277,10 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
         { overpaid: "5.00" },
         expect.anything(),
       );
-      expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-1", { ifOwed: true });
+      expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-1", {
+        ifOwed: true,
+        signal: expect.any(AbortSignal),
+      });
       expect(counter(el).store.id).not.toBe("wo-1");
       expect(counter(el).shadowRoot!.querySelector("[data-overpaid]")).toBeNull();
     });
@@ -3470,7 +3485,10 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
         expect.objectContaining({ appliedAmount: "5.00", tipAmount: "0.00", overpaid: true }),
         expect.anything(),
       );
-      expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-1", { ifOwed: true });
+      expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-1", {
+        ifOwed: true,
+        signal: expect.any(AbortSignal),
+      });
       expect(counter(el).store.id).not.toBe("wo-1");
       expect(counter(el).shadowRoot!.querySelector("[data-overpaid]")).toBeNull();
       expect(appRefusal(el)).toBeNull();
@@ -4254,7 +4272,10 @@ describe("till-app: a bill paid more than it comes to", () => {
       await flush(el);
       order.shadowRoot!.querySelector<HTMLElement>("[data-keep-as-tip]")!.click();
       await flush(el, 8);
-      expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-4", { ifOwed: true });
+      expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-4", {
+        ifOwed: true,
+        signal: expect.any(AbortSignal),
+      });
       if (scenario !== "last bill") {
         expect(order.shadowRoot!.querySelector("[data-overpaid]")).toBeNull();
         expect(finishTable).not.toHaveBeenCalled();
@@ -4312,7 +4333,10 @@ describe("till-app: a bill paid more than it comes to", () => {
       row.querySelector("wt-menu-row")!.shadowRoot!.querySelector('[part="check"]'),
     ).not.toBeNull();
     expect(order.shadowRoot!.querySelector("[data-overpaid]")).toBeNull();
-    expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-4", { ifOwed: true });
+    expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-4", {
+      ifOwed: true,
+      signal: expect.any(AbortSignal),
+    });
   });
 
   it("each Keep as tip sends its own submission id", async () => {
@@ -5013,7 +5037,10 @@ describe("till-app: giving back money just taken on this bill", () => {
     inRefund(el, "[data-refund-terminal-done]")!.click();
     await flush(el);
 
-    expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-4", { ifOwed: true });
+    expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-4", {
+      ifOwed: true,
+      signal: expect.any(AbortSignal),
+    });
   });
 
   it("a hand-keyed give-back the server still wants approved asks a PIN", async () => {

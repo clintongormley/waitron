@@ -972,7 +972,11 @@ it("prints from its window a bill's first document the box could not deliver", a
   await expect.poll(() => said(el)).toBe("Printing failed.");
   printOn(el)!.click();
   await expect.poll(() => said(el)).toBe("");
-  expect(printReceipt.mock.calls).toEqual([["wo-4", { ifOwed: true }], ["wo-4"], ["wo-4"]]);
+  expect(printReceipt.mock.calls).toEqual([
+    ["wo-4", { ifOwed: true, signal: expect.any(AbortSignal) }],
+    ["wo-4"],
+    ["wo-4"],
+  ]);
 });
 
 it.each([

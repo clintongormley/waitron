@@ -387,7 +387,10 @@ it.each(["Try again", "Back"])(
       emit(tableOrder(el), "finish-table");
     }
     await expect.poll(() => log).toEqual(["print wo-4"]);
-    expect(api.printReceipt).toHaveBeenCalledWith("wo-4", { ifOwed: true });
+    expect(api.printReceipt).toHaveBeenCalledWith("wo-4", {
+      ifOwed: true,
+      signal: expect.any(AbortSignal),
+    });
     await finish(el);
     await expect.poll(() => log).toEqual(["print wo-4", "close wo-5", "print wo-5", "finish"]);
   },
@@ -467,7 +470,9 @@ it("asks for the receipt of an unanswered close, later read as closed, after ano
   await toTable(el, "t4");
   await expect.poll(() => receiptsAsked(api, "wo-4")).toHaveLength(1);
   await flush(el, 8);
-  expect(receiptsAsked(api, "wo-4")).toEqual([["wo-4", { ifOwed: true }]]);
+  expect(receiptsAsked(api, "wo-4")).toEqual([
+    ["wo-4", { ifOwed: true, signal: expect.any(AbortSignal) }],
+  ]);
 });
 
 it("asks for the receipt once when an unanswered close never reached the box and Finish closes it", async () => {
@@ -479,7 +484,9 @@ it("asks for the receipt once when an unanswered close never reached the box and
   await finish(el);
   await expect.poll(() => log).toEqual(["close wo-4", "print wo-4", "finish"]);
   await flush(el, 8);
-  expect(receiptsAsked(api, "wo-4")).toEqual([["wo-4", { ifOwed: true }]]);
+  expect(receiptsAsked(api, "wo-4")).toEqual([
+    ["wo-4", { ifOwed: true, signal: expect.any(AbortSignal) }],
+  ]);
 });
 
 it.each(["opened again", "left for the floor", "left for another table"])(
@@ -504,7 +511,9 @@ it.each(["opened again", "left for the floor", "left for another table"])(
     if (where !== "opened again") await toTable(el, "t4");
     await expect.poll(() => receiptsAsked(api, "wo-4")).toHaveLength(1);
     await flush(el, 8);
-    expect(receiptsAsked(api, "wo-4")).toEqual([["wo-4", { ifOwed: true }]]);
+    expect(receiptsAsked(api, "wo-4")).toEqual([
+      ["wo-4", { ifOwed: true, signal: expect.any(AbortSignal) }],
+    ]);
     expect(log).not.toContain("close wo-5");
   },
 );

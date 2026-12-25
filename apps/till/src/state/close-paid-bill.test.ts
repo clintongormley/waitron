@@ -187,7 +187,9 @@ describe("Close and print", () => {
     const till = setUp();
     await press(till);
     expect(till.api.closeZeroBill.mock.calls).toEqual([[BILL, till.request]]);
-    expect(till.api.printReceipt.mock.calls).toEqual([[BILL, { ifOwed: true }]]);
+    expect(till.api.printReceipt.mock.calls).toEqual([
+      [BILL, { ifOwed: true, signal: expect.any(AbortSignal) }],
+    ]);
     expect(till.till.closed.mock.calls).toEqual([[BILL, receipt, undefined]]);
   });
 
@@ -376,7 +378,9 @@ describe("a close the box refuses or does not answer", () => {
       till.leave();
       await press(till);
       expect(closeZeroBill).toHaveBeenCalledTimes(1 + prints);
-      expect(till.api.printReceipt.mock.calls).toEqual(prints ? [[BILL, { ifOwed: true }]] : []);
+      expect(till.api.printReceipt.mock.calls).toEqual(
+        prints ? [[BILL, { ifOwed: true, signal: expect.any(AbortSignal) }]] : [],
+      );
     },
   );
 

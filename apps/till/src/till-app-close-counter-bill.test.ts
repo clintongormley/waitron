@@ -579,7 +579,7 @@ it.each([
     await flush(el);
     expectNewOrder(el);
     expect(vi.mocked(api.printReceipt).mock.calls).toEqual(
-      way === "print" ? [[ID, { ifOwed: true }]] : [],
+      way === "print" ? [[ID, { ifOwed: true, signal: expect.any(AbortSignal) }]] : [],
     );
     expect(requestEmailDelivery).toHaveBeenCalledTimes(way === "email" ? 1 : 0);
   },

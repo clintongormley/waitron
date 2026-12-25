@@ -770,7 +770,10 @@ describe("A768 the till follows the venue's setup revision", () => {
       const { el, billId, askedBy } = await paidThenRestarted();
       await signIn(el, "p2", "Ben");
       expect(paidWindow(el)).toBeNull();
-      expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith(billId, { ifOwed: true });
+      expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith(billId, {
+        ifOwed: true,
+        signal: expect.any(AbortSignal),
+      });
       expect(askedBy).toEqual(["p2"]);
     });
 

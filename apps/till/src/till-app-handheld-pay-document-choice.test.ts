@@ -715,7 +715,10 @@ describe("the document choice on a handheld", () => {
       expect(tableOrder(el)).not.toBeNull();
       expect(ticketView(el)).toBeNull();
       expect(vi.mocked(api.collectOrder)).toHaveBeenCalledOnce();
-      expect(vi.mocked(api.printReceipt)).toHaveBeenCalledExactlyOnceWith("wo-4", { ifOwed: true });
+      expect(vi.mocked(api.printReceipt)).toHaveBeenCalledExactlyOnceWith("wo-4", {
+        ifOwed: true,
+        signal: expect.any(AbortSignal),
+      });
     });
     it("a simplified invoice opens the document choice with its total", async () => {
       const { el } = await payPresented(simplified());

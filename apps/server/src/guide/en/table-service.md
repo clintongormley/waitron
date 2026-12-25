@@ -210,7 +210,7 @@ has refused the address.
 
 Go back, pay the next bill or start a new sale from **Paid**. If the **Customer document**
 window opens, press **Done**. The box requests any receipt still owed when you leave. If the printer is switched off or not working, it prints by itself when it is back; if it has
-not printed by the next day, print it from the sale. If the till says **Receipt could not print.**, the box refused the print or did not answer; the bill stays closed. If the device has no receipt printer, choose one
+not printed by the next day, print it from the sale. If the till says **Receipt could not print.** after you leave **Paid**, do not take the payment again; the box tries the receipt again by itself about ten minutes after the sale. If the device has no receipt printer, choose one
 or send the email before closing; otherwise the dashboard lists the receipt as not delivered, and it prints if the device gets one within a day, unless you have printed it from **Orders** by then. You close the table separately.
 If the guest already has a receipt, print a copy only if they ask for another one.
 For a document later, open the sale in **Find a bill or receipt** and choose **Print again**.

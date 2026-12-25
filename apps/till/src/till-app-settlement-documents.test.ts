@@ -620,7 +620,10 @@ it.each(["Back to 4", "Escape"])(
     else await page.getByRole("button", { name: way }).click({ timeout: 2000 });
     await closed;
     await flush(el);
-    expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith(id, { ifOwed: true });
+    expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith(id, {
+      ifOwed: true,
+      signal: expect.any(AbortSignal),
+    });
     expect(documents(el)).toBeNull();
   },
 );
@@ -639,7 +642,10 @@ describe.each(surfaces)("closing the documents window after %s", (_surface, pay)
       const id = await pay(el, api);
       closeBy[way](el);
       await flush(el);
-      expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith(id, { ifOwed: true });
+      expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith(id, {
+        ifOwed: true,
+        signal: expect.any(AbortSignal),
+      });
       expect(documents(el)).toBeNull();
     },
   );
@@ -657,7 +663,10 @@ describe.each(surfaces)("closing the documents window after %s", (_surface, pay)
       const record = vi.spyOn(diag, "record");
       closeBy.Done(el);
       await flush(el);
-      expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith(id, { ifOwed: true });
+      expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith(id, {
+        ifOwed: true,
+        signal: expect.any(AbortSignal),
+      });
       expect(documents(el)).toBeNull();
       expect(record).toHaveBeenCalledWith("warn", "receipt.owed_request_failed", fields);
       record.mockRestore();
@@ -753,7 +762,10 @@ it("sends nothing and keeps the window when staff keep the basket, and sends onc
   question.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
   await flush(el);
   expect(documents(el)).toBeNull();
-  expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith(id, { ifOwed: true });
+  expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith(id, {
+    ifOwed: true,
+    signal: expect.any(AbortSignal),
+  });
 });
 
 const signOutBy = {
@@ -862,7 +874,10 @@ describe.each(Object.keys(signOutBy) as (keyof typeof signOutBy)[])(
       await payAtTable(el);
       await signOutBy[way](el);
       expect(lock(el)).not.toBeNull();
-      expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-4", { ifOwed: true });
+      expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-4", {
+        ifOwed: true,
+        signal: expect.any(AbortSignal),
+      });
       expect(vi.mocked(api.printReceipt).mock.invocationCallOrder[0]).toBeLessThan(
         vi.mocked(api.logout).mock.invocationCallOrder[0]!,
       );

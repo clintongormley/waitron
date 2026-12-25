@@ -6,6 +6,7 @@ import { diag } from "../diagnostics.js";
 import { setLocale } from "../i18n/t.js";
 import { SUBMIT_RETRY_PAUSE_MS } from "../state/draft-request.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { deferred } from "../../test/clock-app.js";
 import { TillDocumentDelivery } from "./till-document-delivery.js";
 
 class OwedPrintHost extends LitElement {}
@@ -45,7 +46,7 @@ async function till(over: Partial<Record<keyof TillApi, unknown>>) {
     await settle();
     return printed;
   };
-  return { api, delivery, shift, said, settle, print };
+  return { api, delivery, host, shift, said, settle, print };
 }
 
 const attempt = (over: object) => ({ medium: "email", designation: "original", ...over });
@@ -59,7 +60,9 @@ it("says a refused receipt could not print, asks once, and settles with nothing"
   const { said, print } = await till({ printReceipt });
   expect(await print()).toBeUndefined();
   expect(said()).toBe(RECEIPT);
-  expect(printReceipt.mock.calls).toEqual([["bill-1", { ifOwed: true }]]);
+  expect(printReceipt.mock.calls).toEqual([
+    ["bill-1", { ifOwed: true, signal: expect.any(AbortSignal) }],
+  ]);
   expect(record).toHaveBeenCalledExactlyOnceWith("warn", "receipt.owed_request_failed", {
     code: refused.code,
   });
@@ -74,24 +77,80 @@ it("sends the print once more after a lost answer, and says nothing once it is a
   expect(said()).toBeUndefined();
 });
 
-it("says so after two prints that each got no answer in the till's time limit", async () => {
+it("says so once the print has been sent three times without an answer, and logs each", async () => {
+  const record = vi.spyOn(diag, "record");
+  const printReceipt = vi.fn().mockRejectedValue(lost());
+  const { said, settle, print } = await till({ printReceipt });
+  const printed = print();
+  await settle();
+  await printed;
+  await vi.waitFor(() => expect(said()).toBe(RECEIPT));
+  const logged = ["warn", "receipt.owed_request_failed", { errorType: "TypeError" }];
+  expect(printReceipt).toHaveBeenCalledTimes(3);
+  expect(record.mock.calls).toEqual([logged, logged, logged]);
+});
+
+it("does not send the print again once the operator has changed", async () => {
+  const printReceipt = vi.fn().mockRejectedValue(lost());
+  const { delivery, shift, settle } = await till({ printReceipt });
+  const printed = delivery.printOwedReceipt("bill-1");
+  shift.session++;
+  await settle();
+  await settle();
+  await printed;
+  expect(printReceipt).toHaveBeenCalledTimes(1);
+});
+
+it("says so in one time limit and three seconds when the box answers nothing at all", async () => {
   const sent: string[] = [];
   const fetchStub = vi.fn((url: string, init: RequestInit) => {
     sent.push(`${init.method} ${url}`);
-    if (init.method === "GET") return Promise.resolve(new Response("null"));
     return new Promise<Response>((_, reject) =>
       init.signal?.addEventListener("abort", () => reject(init.signal!.reason)),
     );
   });
   const { delivery, said } = await till(new TillApi("", fetchStub as never));
   const printed = delivery.printOwedReceipt("bill-1");
-  await vi.advanceTimersByTimeAsync(READ_LIMIT_MS + SUBMIT_RETRY_PAUSE_MS);
-  expect([sent.length, said()]).toEqual([2, undefined]);
   await vi.advanceTimersByTimeAsync(READ_LIMIT_MS);
-  await printed;
-  await vi.waitFor(() => expect(said()).toBe(RECEIPT));
-  const print = "POST /api/sales/bill-1/receipt";
-  expect(sent).toEqual([print, print, "GET /api/sales/bill-1/deliveries"]);
+  expect(await printed).toBeUndefined();
+  await vi.advanceTimersByTimeAsync(2_999);
+  expect(said()).toBeUndefined();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(said()).toBe(RECEIPT);
+  expect(sent).toEqual(["POST /api/sales/bill-1/receipt", "GET /api/sales/bill-1/deliveries"]);
+});
+
+it("drops a bill whose later print the box accepts, and closes with the last", async () => {
+  const printReceipt = vi.fn().mockRejectedValue(refused);
+  const { delivery, host, said, print } = await till({ printReceipt });
+  for (const id of ["bill-1", "bill-2"]) await print(id);
+  expect(said()).toBe("Receipts could not print.");
+  printReceipt.mockResolvedValue(undefined);
+  await print("bill-1");
+  expect(said()).toBe(RECEIPT);
+
+  const { value } = delivery.unprinted.refusal()!;
+  const drawn = vi.spyOn(host, "requestUpdate");
+  await print("bill-3");
+  expect(drawn).not.toHaveBeenCalled();
+  expect(delivery.unprinted.refusal()!.value).toBe(value);
+
+  await print("bill-2");
+  expect(drawn).toHaveBeenCalledOnce();
+  expect(said()).toBeUndefined();
+});
+
+it("leaves out a bill printed while an earlier failure still asks about its invoice", async () => {
+  const question = deferred<null>();
+  const { said, settle, print } = await till({
+    printReceipt: vi.fn().mockRejectedValueOnce(refused).mockResolvedValue(undefined),
+    getInvoiceDeliveries: () => question.promise,
+  });
+  await print();
+  await print();
+  question.resolve(null);
+  await settle();
+  expect(said()).toBeUndefined();
 });
 
 it.each([

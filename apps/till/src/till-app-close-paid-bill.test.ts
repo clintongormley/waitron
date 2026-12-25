@@ -266,7 +266,7 @@ it.each(["print", "email"])(
       .poll(() => [vi.mocked(api.printReceipt).mock.calls, requestEmailDelivery.mock.calls])
       .toEqual(
         way === "print"
-          ? [[["wo-4", { ifOwed: true }]], []]
+          ? [[["wo-4", { ifOwed: true, signal: expect.any(AbortSignal) }]], []]
           : [[], [["wo-4", ANA, expect.any(String)]]],
       );
     await expect.poll(() => emailWindow(el)).toBeNull();

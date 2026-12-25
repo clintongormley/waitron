@@ -2,16 +2,17 @@ import { PayEmail } from "../state/pay-email.js";
 import { TickingClock } from "@waitron/ui";
 import type { LitElement } from "lit";
 import { diag } from "../diagnostics.js";
-import { isNetworkFailure, type TillApi } from "../api/client.js";
+import type { TillApi } from "../api/client.js";
 import type { DeviceEquipment, EquipmentChange, RoleEquipment } from "../api/device-session-api.js";
 import type { InvoiceDeliveryStatus, OriginalReceiptPrint } from "../api/invoice-delivery-api.js";
 import type { TillLiveConnection } from "../api/live-connection.js";
 import type { TillSaleResult } from "../api/payments-api.js";
 import type { TenderRefundAcknowledgment } from "../api/tender-refund-types.js";
+import { READ_LIMIT_MS, limited } from "../api/till-request.js";
 import { codeMessage } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
 import type { CounterError } from "../state/counter-error.js";
-import { SUBMIT_RETRY_PAUSE_MS } from "../state/draft-request.js";
+import { resendUnanswered } from "../state/draft-request.js";
 import { counterError } from "../state/refusal-errors.js";
 import { reprintErrorKey } from "../state/sale-refusals.js";
 import { UnprintedReceipts } from "../state/unprinted-receipts.js";
@@ -285,7 +286,7 @@ export class TillDocumentDelivery {
     await this.reprint(orderId, this.callbacks.result()?.locale);
   }
 
-  /** Settles, never rejects, once the request has its answer. */
+  /** Settles, never rejects, once the request is answered or given up. */
   askForOwedReceipt(): Promise<unknown> | undefined {
     const owed = this.callbacks.orderId();
     if (!this.callbacks.settlementOpen() || owed === undefined) return;
@@ -314,16 +315,17 @@ export class TillDocumentDelivery {
 
   retryOwedReceipts(): void {
     const owed = this.#betweenShifts.get(this.callbacks.api());
-    owed?.forEach((id) => void this.printOwedReceipt(id, true, false));
+    owed?.forEach((id) => void this.printOwedReceipt(id, true, { says: false }));
     owed?.clear();
   }
 
   /** The receipt of a bill whose invoice was issued with no receipt window to close. `says` is
-   * false where something else tells staff that it did not print. */
+   * false where something else tells staff that it did not print, or nobody now signed in asked for
+   * it. */
   printOwedReceipt(
     billId: string,
     signedIn = true,
-    says = true,
+    { says = true }: { says?: boolean } = {},
   ): Promise<boolean | void> | undefined {
     const email = this.payEmail.send(
       this.callbacks.api(),
@@ -342,17 +344,24 @@ export class TillDocumentDelivery {
 
   async #sendOwedPrint(billId: string, says: boolean): Promise<void> {
     const [api, session] = [this.callbacks.api(), this.callbacks.operatorSession()];
-    for (let resends = 1; ; resends--) {
+    const live = () => session === this.callbacks.operatorSession();
+    const send = async (signal: AbortSignal) => {
       try {
-        return await api.printReceipt(billId, { ifOwed: true });
+        await api.printReceipt(billId, { ifOwed: true, signal });
       } catch (error) {
         recordOwedFailure(error);
-        if (resends === 0 || !isNetworkFailure(error)) break;
-        await new Promise((resolve) => setTimeout(resolve, SUBMIT_RETRY_PAUSE_MS));
+        throw error;
       }
+    };
+    const limit = limited(READ_LIMIT_MS);
+    try {
+      await resendUnanswered(send, limit.signal, live);
+      this.unprinted.remove(billId);
+    } catch {
+      if (says) void this.unprinted.add(api, billId, live);
+    } finally {
+      limit.done();
     }
-    if (says)
-      void this.unprinted.add(api, billId, () => session === this.callbacks.operatorSession());
   }
 
   /** A copy of a filed sale's receipt: with several receipt languages the dialog asks which first. */

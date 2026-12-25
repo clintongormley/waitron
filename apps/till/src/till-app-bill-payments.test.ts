@@ -5152,7 +5152,10 @@ describe("till-app: a bill that already holds money", () => {
       await flush(el);
       await skipGuestBill(el);
 
-      expect(printReceipt).toHaveBeenCalledExactlyOnceWith("wo-4", { ifOwed: true });
+      expect(printReceipt).toHaveBeenCalledExactlyOnceWith("wo-4", {
+        ifOwed: true,
+        signal: expect.any(AbortSignal),
+      });
       if (state === "already paid") {
         expect(tableOrder(el).orderId).toBe("wo-4");
         expect(dialog(el)).toBeNull();

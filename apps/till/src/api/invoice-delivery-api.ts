@@ -1,6 +1,6 @@
 import { CustomerChangeApi } from "./customer-change-api.js";
 import type { TillSaleResult, TransactionReceipt } from "./payments-api.js";
-import { READ_LIMIT_MS, limited, type TillRequest, type ReadOptions } from "./till-request.js";
+import type { TillRequest, ReadOptions } from "./till-request.js";
 
 /** The receipt printer chosen for a full invoice, gone, and the one the invoice went to instead. */
 export type InvoiceFallback = { chosen: string; printer: string };
@@ -174,10 +174,15 @@ export class InvoiceDeliveryApi extends CustomerChangeApi {
     );
   }
   /** Null for a simplified invoice. */
-  getInvoiceDeliveries(workingOrderId: string): Promise<InvoiceDeliveryStatus | null> {
+  getInvoiceDeliveries(
+    workingOrderId: string,
+    options: ReadOptions = {},
+  ): Promise<InvoiceDeliveryStatus | null> {
     return this.#request<InvoiceDeliveryStatus | null>(
       `/api/sales/${workingOrderId}/deliveries`,
       "GET",
+      undefined,
+      options.signal,
     );
   }
   getReceiptEmailDeliveries(workingOrderId: string): Promise<InvoiceDeliveryStatus | null> {
@@ -234,14 +239,11 @@ export class InvoiceDeliveryApi extends CustomerChangeApi {
     );
   }
   /** Print the ORIGINAL receipt offered at invoice issuance. */
-  async printReceipt(workingOrderId: string, options: { ifOwed?: true } = {}): Promise<void> {
-    const limit = options.ifOwed ? limited(READ_LIMIT_MS) : undefined;
-    const path = `/api/sales/${workingOrderId}/receipt`;
-    try {
-      await this.#request<void>(path, "POST", options, limit?.signal);
-    } finally {
-      limit?.done();
-    }
+  async printReceipt(
+    workingOrderId: string,
+    { signal, ...body }: { ifOwed?: true } & ReadOptions = {},
+  ): Promise<void> {
+    await this.#request<void>(`/api/sales/${workingOrderId}/receipt`, "POST", body, signal);
   }
   getTransactionDeliveries(saleId: string): Promise<InvoiceDeliveryStatus> {
     return this.#request(`/api/transactions/${encodeURIComponent(saleId)}/deliveries`, "GET");
