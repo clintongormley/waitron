@@ -21,14 +21,7 @@ import {
   type RefundRefusalReason,
 } from "@waitron/payments";
 import { paymentRefunds } from "@waitron/payments/src/schema/payment-refunds.js";
-import {
-  AppError,
-  centsToDecimal,
-  compareDecimal,
-  isAppError,
-  jobOrigin,
-  sumDecimals,
-} from "@waitron/shared";
+import { AppError, centsToDecimal, decimalToCents, isAppError, jobOrigin } from "@waitron/shared";
 import {
   raiseCollectionReturned,
   raiseRefundOutcomeConflict,
@@ -87,14 +80,14 @@ export async function refundRefused(tx: Transaction, deps: TenderRefundDeps): Pr
   }
 }
 
-/** What is known of a card refund, from which design §6b's table decides its outcome. */
-export type RefundEvidence =
+/** What is known of a card refund, from which design §6b's table decides its outcome. `returned`:
+ * this one made nothing, and the provider lists refunds adding up to the whole payment. */
+export type RefundEvidence = { returned?: true } & (
   | { kind: "never_sent" }
-  /** The provider lists refunds adding up to the whole payment before this one was sent. */
-  | { kind: "already_returned" }
   | { kind: "answer"; answer: RefundAnswer; sendCount: number }
   | { kind: "lookup"; lookup: RefundLookup }
-  | { kind: "attested"; outcome: "completed" | "failed" };
+  | { kind: "attested"; outcome: "completed" | "failed" }
+);
 
 /**
  * Design §6b's evidence table, shared by the send, a retry, the loop and the manager, so none
@@ -106,7 +99,6 @@ export type RefundEvidence =
 export function refundOutcome(evidence: RefundEvidence): RefundOutcome {
   switch (evidence.kind) {
     case "never_sent":
-    case "already_returned":
       return "failed";
     case "attested":
       return evidence.outcome;
@@ -332,7 +324,7 @@ async function recordOutcomeIn(
       ...attestationColumns(attestation),
       ...(outcome === "pending" ? {} : { nextRetryAt: null }),
       ...(providerRef === null ? {} : { providerRefundRef: providerRef, providerStatus: outcome }),
-      ...(evidence.kind === "already_returned" ? { providerStatus: "completed" } : {}),
+      ...(evidence.returned ? { providerStatus: "completed" } : {}),
       ...(outcome === "completed" ? { completedAt: now } : {}),
       ...(outcome === "failed" ? { failedAt: now } : {}),
     })
@@ -559,7 +551,7 @@ async function lookup(
     return { kind: "unreachable" };
   }
 }
-/** Any doubt answers false, so the refund is sent. */
+/** Any doubt answers false: the refund is then sent, or one refused stays an ordinary failure. */
 async function returnedInFull(
   provider: PaymentProvider,
   payment: typeof payments.$inferSelect,
@@ -574,11 +566,10 @@ async function returnedInFull(
     return (
       found.kind === "known" &&
       found.processorRef === processorRef &&
-      compareDecimal(found.captured, centsToDecimal(payment.amount)) === 0 &&
-      compareDecimal(sumDecimals(found.refunds.map((row) => row.amount)), found.captured) === 0
+      decimalToCents(found.captured) === payment.amount &&
+      found.refunds.reduce((sum, row) => sum + decimalToCents(row.amount), 0) === payment.amount
     );
   } catch {
-    signal.throwIfAborted();
     return false;
   }
 }
@@ -602,7 +593,7 @@ async function send(
       : null;
   signal.throwIfAborted();
   if (refs?.length && (await returnedInFull(provider, payment, signal)))
-    return recordOutcome(deps, refund.id, { kind: "already_returned" }, resolution);
+    return recordOutcome(deps, refund.id, { kind: "never_sent", returned: true }, resolution);
   if (expired()) return read(deps.db, refund.id);
   // The reservation and send intent commit separately so no provider wait holds the venue writer.
   const stamped = await withTransaction(deps.db, async (tx) => {
@@ -644,8 +635,12 @@ async function send(
     answer.kind === "accepted"
       ? { kind: "lookup", lookup: await lookup(deps, provider, stamped, signal) }
       : { kind: "answer", answer, sendCount: stamped.sendCount };
-  const recorded = await recordOutcome(deps, refund.id, evidence, resolution);
+  if (refundOutcome(evidence) === "failed" && (await returnedInFull(provider, payment, signal)))
+    evidence.returned = true;
+  const answered = { ...resolution, signal: new AbortController().signal };
+  const recorded = await recordOutcome(deps, refund.id, evidence, answered);
   if (
+    !evidence.returned &&
     stamped.state === "pending" &&
     stamped.sendCount === 1 &&
     recorded.state === "failed" &&

@@ -112,8 +112,8 @@ export async function raisePendingRefundUnresolved(
   });
 }
 
-/** Raised by every failed refund, not only one that sees the return: the return may have been seen
- * before the order was cancelled. One fixed origin keeps a guest's and staff's attempts to one alert. */
+/** Checked after every failed refund, not only one that sees the return: the return may have been
+ * seen before the order was cancelled. One fixed origin keeps a guest's and staff's attempts to one alert. */
 export async function raiseCollectionReturned(
   tx: Transaction,
   refund: RefundRow,
@@ -139,8 +139,7 @@ export async function raiseCollectionReturned(
   });
 }
 
-/** Closes the alert once the completed refunds this box holds, an old box's included, reach the
- * whole payment. */
+/** Closes the alert once completed refunds, an old box's included, reach the whole payment. */
 export async function closeCollectionReturned(db: Database, now: Date): Promise<void> {
   const settled = async (tx: Transaction) =>
     (await openAlert(tx, "bill.collection_refunded_elsewhere", incidents.saleId)).filter(

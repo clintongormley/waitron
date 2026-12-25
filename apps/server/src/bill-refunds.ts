@@ -621,8 +621,7 @@ export async function refundPayment(
         if (connected || cashInstead) {
           if (provided === undefined || (connected && provider?.sendRefund === undefined))
             throw new AppError("bill.refund_unsupported", { paymentId });
-          const { provider: paidBy, paymentRef } = provided;
-          const money = cashInstead && paymentReturned(tx, paidBy, paymentRef);
+          const money = cashInstead && paymentReturned(tx, provided.provider, provided.paymentRef);
           if (money) throw new AppError("tender.refunded_elsewhere", { money });
           await assertReversible(tx, {
             provider: provided.provider,

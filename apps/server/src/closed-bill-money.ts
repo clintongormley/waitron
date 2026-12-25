@@ -234,8 +234,8 @@ export function emergencyRefundTenders(tx: Transaction, saleIds: string[]) {
   );
 }
 
-/** The marks `of` picks, each a card refund not sent because the provider already listed the whole
- * payment as returned. One lasts for good: a later failure does not say whether the provider was
+/** The marks `of` picks, each a failed card refund of a payment the provider listed as returned in
+ * full. One lasts for good: a later failure does not say whether the provider was
  * read, and allowing cash again by mistake would pay the guest twice. */
 const marksSql = (of: SQL) => sql`select seen.provider, seen.provider_payment_ref from refunds seen
     where seen.state = 'failed' and seen.provider_status = 'completed' and ${of}`;
@@ -259,9 +259,8 @@ function returnedOf(tx: Transaction, of: SQL) {
 export const returnedElsewhere = (tx: Transaction, which: SQL) => returnedOf(tx, onTenders(which));
 export const paymentReturned = (tx: Transaction, provider: string | null, ref: string | null) =>
   returnedOf(tx, sql`(seen.provider, seen.provider_payment_ref) = (${provider}, ${ref})`);
-export function failedRefundReturned(tx: Transaction, refund: RefundRow) {
-  const { state, provider, providerPaymentRef } = refund;
-  const returned = state === "failed" && paymentReturned(tx, provider, providerPaymentRef);
+export function failedRefundReturned(tx: Transaction, r: RefundRow) {
+  const returned = r.state === "failed" && paymentReturned(tx, r.provider, r.providerPaymentRef);
   return returned ? { returned } : {};
 }
 

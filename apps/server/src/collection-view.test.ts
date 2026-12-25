@@ -883,9 +883,43 @@ it("refuses cash once SumUp has shown the cancelled order's payment returned", a
   vi.spyOn(SumUpCloudProvider.prototype, "existingRefundRefs").mockRejectedValueOnce(
     new Error("unreadable"),
   );
+  vi.spyOn(SumUpCloudProvider.prototype, "lookupCompletedRefunds").mockResolvedValueOnce({
+    kind: "unknown",
+  });
   client.scriptNextSendRefund({ httpStatus: 409 });
   expect(await give("card", "25.00")).toMatchObject(failed);
   expect(client.sendRefundCalls).toHaveLength(1);
+  expect(await db.select().from(refunds).where(eq(refunds.sendCount, 1))).toMatchObject([
+    { state: "failed", providerStatus: null },
+  ]);
+});
+
+it("refuses cash when SumUp returns the payment while the guest's refund is being sent", async () => {
+  const { db } = lunch.venue;
+  const { id, client, box, outside, give } = await paidThroughSumUp();
+  const send = client.sendRefund.bind(client);
+  vi.spyOn(client, "sendRefund").mockImplementationOnce((params) => {
+    outside("25.00");
+    return send(params);
+  });
+  client.scriptNextSendRefund({ httpStatus: 409 });
+  await box().cancel();
+  expect(client.sendRefundCalls).toHaveLength(1);
+  const before = await db.select().from(refunds);
+  expect(before).toMatchObject([{ state: "failed", providerStatus: "completed", sendCount: 1 }]);
+  const jobs = await db.select().from(printJobs);
+  expect(await box().says()).toEqual({
+    alerts: [returnedAlert(id, "25.00")],
+    guest: { refunded: "25.00", refundedCash: null, refundDeclined: null },
+  });
+  expect(await give("cash", "25.00")).toEqual({
+    status: 409,
+    json: { code: "tender.refunded_elsewhere", params: { money: "25.00" } },
+  });
+  expect(await db.select().from(refunds)).toEqual(before);
+  expect(await db.select().from(drawerOpens)).toEqual([]);
+  expect(await db.select().from(printJobs)).toEqual(jobs);
+  expect(await box().corrections()).toEqual([]);
 });
 
 it("says nothing was returned after only an ordinary failure", async () => {
@@ -1003,9 +1037,13 @@ it("alerts when the order is cancelled after its payment was seen returned", asy
   ]);
   expect((await cancelling.says()).alerts).toEqual([]);
   vi.spyOn(cancelling.sumup, "existingRefundRefs").mockRejectedValueOnce(new Error("unreadable"));
+  vi.spyOn(cancelling.sumup, "lookupCompletedRefunds").mockResolvedValueOnce({ kind: "unknown" });
   client.scriptNextSendRefund({ httpStatus: 409 });
   await cancelling.cancel();
   expect(client.sendRefundCalls).toHaveLength(1);
+  expect(await venue.db.select().from(refunds).where(eq(refunds.sendCount, 1))).toMatchObject([
+    { state: "failed", providerStatus: null },
+  ]);
   expect((await cancelling.says()).alerts).toEqual([returnedAlert(id, "25.00")]);
 });
 
