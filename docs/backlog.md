@@ -508,7 +508,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 - **A1975. Calmer phone till screens (owner, 2026-12-09).** Simplify the order screens. See the remaining layout and wording checks in the
   [plan and detail](backlog/till.md#a1975-calmer-phone-till-screens).
 
-- **A2037. One look for each kind of error (owner, 2026-12-13).** [Till plan](superpowers/plans/2026-12-17-a2037-till-errors.md). [Print agent setup](superpowers/plans/2026-12-20-a2126-print-refusals.md). Part 4 still needs a placement for a refused tax-office file save. Show refusals
+- **A2037. One look for each kind of error (owner, 2026-12-13).** [Till plan](superpowers/plans/2026-12-17-a2037-till-errors.md). [Print agent setup](superpowers/plans/2026-12-20-a2126-print-refusals.md). Part 4 still needs a placement for a refused download of a month's invoices or a backup file. Show refusals
   above the buttons and reserve the floating red box for places with no buttons.
   [Detail](backlog/till.md#a2037-one-look-for-each-kind-of-error-owner-2026-12-13)
 

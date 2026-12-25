@@ -257,6 +257,38 @@ it("deletes a person's ready file when they claim again", async () => {
   expect(t.builds.view(ANA)).toMatchObject({ status: "building", month: "2025-12" });
 });
 
+it("keeps a file being sent when its person claims another month, until its last request ends", async () => {
+  const t = setup();
+  await readyFor(t, ANA, "2026-01");
+  const old = fileOf(t, ANA)!;
+  const id = idOf(t.builds, ANA);
+  const [first, second] = [t.builds.sending(ANA, id), t.builds.sending(ANA, id)];
+  await readyFor(t, ANA, "2025-12");
+  const next = `${idOf(t.builds, ANA)}.zip`;
+  first();
+  // Nothing marks a deletion that does not come, so any would have to show in this time.
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(existsSync(old.path)).toBe(true);
+  second();
+  await vi.waitFor(() => expect(t.files()).toEqual([next]));
+  expect(t.builds.view(ANA)).toMatchObject({ status: "ready", month: "2025-12" });
+});
+
+it("keeps a file sent in full until another request for it ends", async () => {
+  const t = setup();
+  await readyFor(t, ANA, "2026-01");
+  const { path } = fileOf(t, ANA)!;
+  const id = idOf(t.builds, ANA);
+  const [first, second] = [t.builds.sending(ANA, id), t.builds.sending(ANA, id)];
+  first();
+  t.builds.sent(ANA, id);
+  expect(t.builds.view(ANA)).toEqual({ status: "none" });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(existsSync(path)).toBe(true);
+  second();
+  await vi.waitFor(() => expect(existsSync(path)).toBe(false));
+});
+
 it("forgets a sent file and its record, but not a newer record than the one sent", async () => {
   const t = setup();
   await readyFor(t, ANA, "2026-01");
@@ -441,6 +473,24 @@ it.skipIf(process.getuid?.() === 0)(
     }
   },
 );
+
+it("says a file is requested while any request for it is being answered, and no longer once all were dropped", async () => {
+  const t = setup();
+  await readyFor(t, ANA, "2026-01");
+  const id = idOf(t.builds, ANA);
+  const requested = () => "fileRequestedByYou" in t.builds.view(ANA);
+  expect(requested()).toBe(false);
+  t.changed.mockClear();
+  const [first, second] = [t.builds.sending(ANA, id), t.builds.sending(ANA, id)];
+  expect(t.builds.view(ANA)).toMatchObject({ status: "ready", id, fileRequestedByYou: true });
+  t.builds.sending(ANA, "another")();
+  t.builds.sending(BEA, id)();
+  first();
+  expect(requested()).toBe(true);
+  second();
+  expect(requested()).toBe(false);
+  expect(t.changed).toHaveBeenCalledTimes(4);
+});
 
 it.skipIf(process.getuid?.() === 0)(
   "forgets a sent file whose deletion fails, and logs only the system's error code",

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi, type Mock } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LiveData } from "@waitron/dashboard-kit";
 import type { WtToast } from "@waitron/ui";
@@ -8,9 +8,11 @@ import "./dashboard-app.js";
 import type { DashboardApp } from "./dashboard-app.js";
 import type { DashboardApi } from "./api/client.js";
 import type { MonthDownloadDto } from "./api/reporting-api.js";
-import { setLocale } from "./i18n/t.js";
+import { fill, setLocale } from "./i18n/t.js";
 import { es } from "./i18n/strings.js";
+import { monthName } from "./tax-office-download.js";
 import { SUPPORTED_LOCALES } from "@waitron/shared";
+import { monthPress } from "./widgets/month-download-notice.js";
 
 const fileUrl = (id: string) => `/management-api/tax-office/month-download/${id}/file`;
 // Built from local clock parts: the toast shows the browser's local time.
@@ -22,7 +24,7 @@ const building = (id = "b1", month = "2026-03"): MonthDownloadDto => ({
   id,
   month,
 });
-const ready = (id = "b1", month = "2026-03"): MonthDownloadDto => ({
+const ready = (id = "b1", month = "2026-03"): Extract<MonthDownloadDto, { status: "ready" }> => ({
   status: "ready",
   id,
   month,
@@ -44,10 +46,11 @@ const ranOut = {
   params: { writtenBytes: 412_000_000 },
 };
 
-const READY_EN = "The invoices for March 2026 are ready to save until 19:42.";
-const READY_ES = es["tax_office.notice_ready"]
-  .replace("{month}", "marzo de 2026")
-  .replace("{time}", "19:42");
+const READY_EN = "The invoices for March 2026 have not been downloaded yet.";
+const offerWords = (month: string) =>
+  fill("tax_office.notice_not_downloaded", { month: monthName(month) });
+const READY_LINE_EN = "The invoices for March 2026 are ready until 19:42.";
+const MAKING_LINE_EN = "The file downloads by itself when ready, if the Dashboard is still open.";
 const FAILED_EN = "The invoices for March 2026 could not be prepared.";
 const RESTARTED_EN = "The box restarted before the invoices for March 2026 were ready.";
 const MISSING_EN = "This file is no longer on the box.";
@@ -103,6 +106,7 @@ function shellApi(
     getStaffRoster: vi.fn().mockResolvedValue([]),
     listAlerts: vi.fn().mockResolvedValue({ visible: false, alerts: [] }),
     getDiskStop: vi.fn().mockResolvedValue({ stopped: false, deleted: null }),
+    taxOfficeMonthFileUrl: fileUrl,
     ...overrides,
   };
   const api = {
@@ -110,7 +114,6 @@ function shellApi(
     liveData,
     background: { ...common, getTaxOfficeMonthDownload: background },
     getTaxOfficeMonthDownload: foreground,
-    taxOfficeMonthFileUrl: fileUrl,
   } as unknown as DashboardApi;
   return { api, liveData, foreground };
 }
@@ -159,7 +162,16 @@ const signIn = (el: DashboardApp) =>
     }),
   );
 
-/** Mounts the shell, then turns the person's file from building to ready so the notice opens. */
+const fakeClock = () => vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+/** Lets the ten seconds a ready file waits for its own download run out. */
+async function tenSeconds(el: DashboardApp): Promise<void> {
+  await flush(el);
+  vi.advanceTimersByTime(10_000);
+  await flush(el);
+}
+
+/** Mounts the shell, then turns the person's file from building to ready, with nothing taking it,
+ * so the notice opens. */
 async function openReadyNotice(background: Mock, overrides: Record<string, unknown> = {}) {
   const { api, liveData } = shellApi(
     background,
@@ -168,9 +180,12 @@ async function openReadyNotice(background: Mock, overrides: Record<string, unkno
     "en-GB",
     overrides,
   );
+  fakeClock();
   const mounted = await mount(api);
   await expect.poll(() => background.mock.calls.length).toBe(1);
   changed(liveData);
+  await expect.poll(() => background.mock.calls.length).toBe(2);
+  await tenSeconds(mounted.el);
   await expect.poll(() => toast(mounted.el).open).toBe(true);
   await toast(mounted.el).updateComplete;
   return { ...mounted, api, liveData };
@@ -192,62 +207,61 @@ afterEach(() => {
 });
 
 describe("the shell's notice for the tax office's month file", () => {
-  it("tells the person when the file is ready, and Save the file starts the browser's download", async () => {
+  it("offers a file nothing took, and Download starts the browser's download", async () => {
     const background = vi.fn().mockResolvedValueOnce(building()).mockResolvedValue(ready());
-    const { api, liveData } = shellApi(
-      background,
-      ["invoice.inspect"],
-      vi.fn().mockResolvedValue(ready()),
-    );
-    const { el, startDownload } = await mount(api);
-    await expect.poll(() => background.mock.calls.length).toBe(1);
-    changed(liveData);
-    await expect.poll(() => toast(el).open).toBe(true);
+    const { el, startDownload } = await openReadyNotice(background);
     expect(toast(el).message).toBe(READY_EN);
     expect(toast(el).tone).toBe("info");
     expect(toast(el).duration).toBe(0);
-    expect(saveButton(el)!.textContent!.trim()).toBe("Save the file");
+    expect(saveButton(el)!.textContent!.trim()).toBe("Download (1\u00a0kB)");
     saveButton(el)!.click();
     await expect.poll(() => startDownload.mock.calls).toEqual([[fileUrl("b1")]]);
     await expect.poll(() => toast(el).open).toBe(false);
   });
 
-  it("words the ready notice in Spanish", async () => {
+  it("starts one download when the notice's button is pressed twice", async () => {
     const background = vi.fn().mockResolvedValueOnce(building()).mockResolvedValue(ready());
-    const { api, liveData } = shellApi(background, ["invoice.inspect"], undefined, "es-ES");
-    const { el } = await mount(api);
-    await expect.poll(() => background.mock.calls.length).toBe(1);
-    changed(liveData);
-    await expect.poll(() => toast(el).open).toBe(true);
-    expect(toast(el).message).toBe(READY_ES);
-    expect(saveButton(el)!.textContent!.trim()).toBe(es["tax_office.save_file"]);
+    const { el, startDownload } = await openReadyNotice(background);
+    const press = saveButton(el)!.shadowRoot!.querySelector("button")!;
+    press.click();
+    press.click();
+    await expect.poll(() => toast(el).open).toBe(false);
+    await flush(el);
+    expect(startDownload.mock.calls).toEqual([[fileUrl("b1")]]);
   });
 
-  it.each([
-    ["ca-ES", "desar"],
-    ["ca-ES-valencia", "guardar"],
-  ])("words the April ready notice in %s", async (locale, save) => {
-    const background = vi
-      .fn()
-      .mockResolvedValueOnce(building("b1", "2026-04"))
-      .mockResolvedValue(ready("b1", "2026-04"));
-    const { api, liveData } = shellApi(background);
+  it("words the ready notice in Spanish", async () => {
+    const background = vi.fn().mockResolvedValue(ready());
+    const { api } = shellApi(background, ["invoice.inspect"], undefined, "es-ES");
     const { el } = await mount(api);
-    await expect.poll(() => background.mock.calls.length).toBe(1);
-    setLocale(locale);
-    changed(liveData);
     await expect.poll(() => toast(el).open).toBe(true);
-
     expect(toast(el).message).toBe(
-      `Pots ${save} les factures corresponents a abril del 2026 fins a les 19:42.`,
+      es["tax_office.notice_not_downloaded"].replace("{month}", "marzo de 2026"),
+    );
+    expect(saveButton(el)!.textContent!.trim()).toBe(
+      es["action.download_size"].replace("{size}", "1\u00a0kB"),
     );
   });
 
-  it("shows no notice when the sign-in's first read already finds the file ready", async () => {
+  it.each(["ca-ES", "ca-ES-valencia", "gl-ES"])(
+    "words the April ready notice in %s",
+    async (locale) => {
+      const { api } = shellApi(vi.fn().mockResolvedValue(ready("b1", "2026-04")));
+      const { el } = await mount(api);
+      await expect.poll(() => toast(el).open).toBe(true);
+      setLocale(locale);
+      await flush(el);
+      expect(toast(el).message).toBe(offerWords("2026-04"));
+    },
+  );
+
+  it("offers a file nothing took on signing in, and not again once closed", async () => {
     const background = vi.fn().mockResolvedValue(ready());
     const { api, liveData } = shellApi(background);
     const { el } = await mount(api);
-    await expect.poll(() => background.mock.calls.length).toBe(1);
+    await expect.poll(() => toast(el).open).toBe(true);
+    closeButton(el).click();
+    await expect.poll(() => toast(el).open).toBe(false);
     changed(liveData);
     await expect.poll(() => background.mock.calls.length).toBe(2);
     await flush(el);
@@ -275,11 +289,12 @@ describe("the shell's notice for the tax office's month file", () => {
     );
     vi.advanceTimersByTime(10_000);
     await expect.poll(() => background.mock.calls.length).toBe(2);
+    await tenSeconds(el);
     await expect.poll(() => toast(el).open).toBe(true);
     expect(toast(el).message).toBe(READY_EN);
   });
 
-  it("polls a confined session every 10 seconds, and shows the notice once building turns ready", async () => {
+  it("polls a confined session every 10 seconds, and offers the file 10 seconds after building turned ready", async () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     const background = vi.fn().mockResolvedValueOnce(building()).mockResolvedValue(ready());
     const { api } = shellApi(background);
@@ -289,41 +304,30 @@ describe("the shell's notice for the tax office's month file", () => {
     await flush(el);
     expect(background).toHaveBeenCalledOnce();
     vi.advanceTimersByTime(1);
+    // A poll would move the clock on by itself.
+    while (background.mock.calls.length < 2) await flush(el);
+    await flush(el);
+    vi.advanceTimersByTime(9_999);
+    await flush(el);
+    expect(toast(el).open).toBe(false);
+    vi.advanceTimersByTime(1);
     await expect.poll(() => toast(el).open).toBe(true);
     expect(toast(el).message).toBe(READY_EN);
   });
 
   it("shows the notice again for a second file of the same month", async () => {
-    const background = vi
-      .fn()
-      .mockResolvedValueOnce(building("b1"))
-      .mockResolvedValueOnce(ready("b1"))
-      .mockResolvedValue(ready("b2"));
+    fakeClock();
+    const background = vi.fn().mockResolvedValueOnce(ready("b1")).mockResolvedValue(ready("b2"));
     const { api, liveData } = shellApi(background);
     const { el } = await mount(api);
-    await expect.poll(() => background.mock.calls.length).toBe(1);
-    changed(liveData);
     await expect.poll(() => toast(el).open).toBe(true);
-    toast(el).shadowRoot!.querySelector<HTMLButtonElement>("button.close")!.click();
+    closeButton(el).click();
     await expect.poll(() => toast(el).open).toBe(false);
     changed(liveData);
+    await expect.poll(() => background.mock.calls.length).toBe(2);
+    await tenSeconds(el);
     await expect.poll(() => toast(el).open).toBe(true);
     expect(toast(el).message).toBe(READY_EN);
-  });
-
-  it("does not show the same file's notice twice", async () => {
-    const background = vi.fn().mockResolvedValueOnce(building()).mockResolvedValue(ready());
-    const { api, liveData } = shellApi(background);
-    const { el } = await mount(api);
-    await expect.poll(() => background.mock.calls.length).toBe(1);
-    changed(liveData);
-    await expect.poll(() => toast(el).open).toBe(true);
-    toast(el).shadowRoot!.querySelector<HTMLButtonElement>("button.close")!.click();
-    await expect.poll(() => toast(el).open).toBe(false);
-    changed(liveData);
-    await expect.poll(() => background.mock.calls.length).toBe(3);
-    await flush(el);
-    expect(toast(el).open).toBe(false);
   });
 
   it("tells the person when the file could not be prepared", async () => {
@@ -339,7 +343,8 @@ describe("the shell's notice for the tax office's month file", () => {
     expect(saveButton(el)).toBeNull();
   });
 
-  it("tells the person the box restarted when a build gives way to nothing, past a refused read", async () => {
+  it("tells the tab that pressed that the box restarted when a build gives way to nothing, past a refused read", async () => {
+    monthPress.remember("b1");
     const background = vi
       .fn()
       .mockResolvedValueOnce(building())
@@ -358,14 +363,10 @@ describe("the shell's notice for the tax office's month file", () => {
     expect(toast(el).tone).toBe("error");
   });
 
-  it("shows the missing-file words, and starts no download, when the file is gone by Save the file", async () => {
+  it("shows the missing-file words, and starts no download, when the file is gone by Download", async () => {
     const background = vi.fn().mockResolvedValueOnce(building()).mockResolvedValue(ready());
-    const foreground = vi.fn().mockResolvedValue(none);
-    const { api, liveData } = shellApi(background, ["invoice.inspect"], foreground);
-    const { el, startDownload } = await mount(api);
-    await expect.poll(() => background.mock.calls.length).toBe(1);
-    changed(liveData);
-    await expect.poll(() => saveButton(el)).not.toBeNull();
+    const { el, startDownload, api } = await openReadyNotice(background);
+    const foreground = (api.getTaxOfficeMonthDownload as Mock).mockResolvedValue(none);
     saveButton(el)!.click();
     await expect.poll(() => toast(el).message).toBe(MISSING_EN);
     expect(foreground).toHaveBeenCalledOnce();
@@ -395,7 +396,8 @@ describe("the shell's notice for the tax office's month file", () => {
         .fn()
         .mockResolvedValueOnce(building("b1"))
         .mockResolvedValueOnce(ready("b1"))
-        .mockResolvedValue(ready("b9"));
+        .mockResolvedValueOnce(ready("b1"))
+        .mockResolvedValue(failed("b9"));
       const { el } = await openReadyNotice(background);
       if (closeFirst) {
         closeButton(el).click();
@@ -404,7 +406,7 @@ describe("the shell's notice for the tax office's month file", () => {
       el.shadowRoot!.querySelector<HTMLElement>("[data-test=logout]")!.click();
       await expect.poll(() => login(el)).not.toBeNull();
       signIn(el);
-      await expect.poll(() => background.mock.calls.length).toBe(3);
+      await expect.poll(() => background.mock.calls.length).toBe(4);
       await flush(el);
       expect(login(el)).toBeNull();
       expect(toast(el).open).toBe(false);
@@ -418,7 +420,7 @@ describe("the shell's notice for the tax office's month file", () => {
     await expect.poll(() => toast(el).open).toBe(false);
     requested(el, building());
     changed(liveData);
-    await expect.poll(() => background.mock.calls.length).toBe(3);
+    await expect.poll(() => background.mock.calls.length).toBeGreaterThan(3);
     await flush(el);
     expect(toast(el).open).toBe(false);
   });
@@ -439,7 +441,7 @@ describe("the shell's notice for the tax office's month file", () => {
     ["the download starts", ready()],
     ["the file is gone", none],
   ])(
-    "returns keyboard focus to where it was when Save the file is pressed and %s",
+    "returns keyboard focus to where it was when Download is pressed and %s",
     async (_case, current) => {
       const background = vi.fn().mockResolvedValueOnce(building()).mockResolvedValue(ready());
       const { el } = await openReadyNotice(background, {});
@@ -458,10 +460,12 @@ describe("the shell's notice for the tax office's month file", () => {
   it.each([
     ["the file is gone", none],
     ["another file is being prepared", building("b2")],
+    ["another tab took it", { ...ready(), fileRequestedByYou: true }],
   ])("closes the ready notice when %s", async (_case, next) => {
     const background = vi
       .fn()
       .mockResolvedValueOnce(building())
+      .mockResolvedValueOnce(ready())
       .mockResolvedValueOnce(ready())
       .mockResolvedValue(next);
     const { el, liveData } = await openReadyNotice(background);
@@ -469,7 +473,7 @@ describe("the shell's notice for the tax office's month file", () => {
     await expect.poll(() => toast(el).open).toBe(false);
   });
 
-  it("closes the ready notice once the Invoices screen saved that same file", async () => {
+  it("closes the ready notice once the Invoices screen downloaded that same file", async () => {
     const background = vi.fn().mockResolvedValueOnce(building()).mockResolvedValue(ready());
     const { el } = await openReadyNotice(background);
     const saved = (id: string) =>
@@ -487,11 +491,12 @@ describe("the shell's notice for the tax office's month file", () => {
     await expect.poll(() => toast(el).open).toBe(false);
   });
 
-  it("takes the Invoices screen's ready line away once the notice's Save the file saved it", async () => {
+  it("takes the Invoices screen's ready line away once the notice's Download took it", async () => {
     history.replaceState(null, "", "/invoices");
     const background = vi.fn().mockResolvedValueOnce(building()).mockResolvedValue(ready());
     const { el } = await openReadyNotice(background);
     await expect.poll(() => screenSave(el)).not.toBeNull();
+    expect(monthLine(el)!.textContent).toContain(READY_LINE_EN);
     saveButton(el)!.click();
     await expect.poll(() => monthLine(el)).toBeNull();
   });
@@ -570,40 +575,38 @@ describe("the shell's notice for the tax office's month file", () => {
     expect(toast(el).open).toBe(false);
   });
 
-  it("keeps Save on the Invoices screen when the file turns ready before the request's own answer arrives", async () => {
+  it("downloads a file that turned ready before the request's own answer arrived", async () => {
     history.replaceState(null, "", "/invoices/from/2026-03-01/to/2026-03-31");
     let answer!: (view: MonthDownloadDto) => void;
     const requestTaxOfficeMonth = vi.fn(
       () => new Promise<MonthDownloadDto>((resolve) => (answer = resolve)),
     );
-    const background = vi.fn().mockResolvedValueOnce(none).mockResolvedValue(ready());
+    const background = vi.fn().mockResolvedValueOnce(none).mockResolvedValue(ready("early"));
     const { api, liveData } = shellApi(background, ["invoice.inspect"], undefined, "en-GB", {
       requestTaxOfficeMonth,
     });
-    const { el } = await mount(api);
+    const { el, startDownload } = await mount(api);
     await expect.poll(() => background.mock.calls.length).toBe(1);
     await expect.poll(() => monthButton(el)).not.toBeNull();
     monthButton(el)!.click();
     await expect.poll(() => requestTaxOfficeMonth.mock.calls.length).toBe(1);
     changed(liveData);
-    await expect.poll(() => screenSave(el)).not.toBeNull();
-    answer(building());
+    await expect.poll(() => background.mock.calls.length).toBe(2);
     await flush(el);
-    await screen(el)!.updateComplete;
-    expect(screenSave(el)).not.toBeNull();
-    expect(toast(el).message).toBe(READY_EN);
+    expect(monthLine(el)).toBeNull();
+    answer(building("early"));
+    await expect.poll(() => startDownload.mock.calls).toEqual([[fileUrl("early")]]);
+    expect(monthLine(el)).toBeNull();
+    expect(toast(el).open).toBe(false);
   });
 
   it("reads the month file once for the notice and the Invoices screen, and the screen shows what it read", async () => {
     history.replaceState(null, "", "/invoices");
+    monthPress.remember("b1");
     const background = vi.fn().mockResolvedValue(building());
     const { api, foreground } = shellApi(background);
     const { el } = await mount(api);
-    await expect
-      .poll(() => monthLine(el)?.textContent?.trim())
-      .toBe(
-        "Preparing the invoices for March 2026. You can leave this page: a notice appears when they are ready.",
-      );
+    await expect.poll(() => monthLine(el)?.textContent?.trim()).toBe(MAKING_LINE_EN);
     await flush(el);
     expect(background).toHaveBeenCalledOnce();
     expect(foreground).not.toHaveBeenCalled();
@@ -629,10 +632,13 @@ describe("the shell's notice for the tax office's month file", () => {
     const { el } = await mount(api);
     await expect.poll(() => background.mock.calls.length).toBe(1);
     vi.advanceTimersByTime(10_000);
+    await expect.poll(() => background.mock.calls.length).toBe(2);
+    await tenSeconds(el);
     await expect.poll(() => toast(el).open).toBe(true);
-    vi.advanceTimersByTime(40_000);
+    vi.advanceTimersByTime(30_000);
     await flush(el);
-    expect(background).toHaveBeenCalledTimes(2);
+    // The third is the look before the offer.
+    expect(background).toHaveBeenCalledTimes(3);
   });
 
   it("makes no quick reads when the first invoice-file read fails", async () => {
@@ -667,6 +673,176 @@ describe("the shell's notice for the tax office's month file", () => {
     await flush(el);
     expect(background).not.toHaveBeenCalled();
     expect(foreground).not.toHaveBeenCalled();
+  });
+});
+
+describe("the month's file downloading by itself", () => {
+  const requestedAlready = (id: string): MonthDownloadDto => ({
+    ...ready(id),
+    fileRequestedByYou: true,
+  });
+  /** The shell on Invoices, its answers changed by `shows`. */
+  async function open(first: MonthDownloadDto, making = "b1") {
+    fakeClock();
+    history.replaceState(null, "", "/invoices/from/2026-03-01/to/2026-03-31");
+    const background = vi.fn().mockResolvedValue(first);
+    const { api, liveData } = shellApi(
+      background,
+      ["venue.view", "invoice.inspect"],
+      undefined,
+      "en-GB",
+      { requestTaxOfficeMonth: vi.fn().mockResolvedValue(building(making)) },
+    );
+    const mounted = await mount(api);
+    await expect.poll(() => monthButton(mounted.el)).not.toBeNull();
+    const shows = async (view: MonthDownloadDto) => {
+      const reads = background.mock.calls.length;
+      background.mockResolvedValue(view);
+      changed(liveData);
+      while (background.mock.calls.length === reads) await flush(mounted.el);
+      await flush(mounted.el);
+      await screen(mounted.el)?.updateComplete;
+    };
+    return { ...mounted, shows };
+  }
+
+  it("downloads once, in the tab that pressed, on whatever page the person has gone to", async () => {
+    const { el, startDownload, shows } = await open(none, "once");
+    monthButton(el)!.click();
+    await expect.poll(() => monthLine(el)?.textContent?.trim()).toBe(MAKING_LINE_EN);
+    history.pushState(null, "", "/alerts");
+    dispatchEvent(new PopStateEvent("popstate"));
+    await expect.poll(() => screen(el)).toBeNull();
+    await shows(ready("once"));
+    await expect.poll(() => startDownload.mock.calls).toEqual([[fileUrl("once")]]);
+    await shows(requestedAlready("once"));
+    await tenSeconds(el);
+    await shows(none);
+    expect(startDownload).toHaveBeenCalledOnce();
+    expect(toast(el).open).toBe(false);
+  });
+
+  it("shows only the spinner button, takes nothing and tells of no restart in a tab that did not press", async () => {
+    const { el, startDownload, shows } = await open(building("other"));
+    expect(monthButton(el)!.textContent!.trim()).toBe("Preparing March 2026…");
+    expect(monthLine(el)).toBeNull();
+    await shows(ready("other"));
+    expect(monthLine(el)).toBeNull();
+    // The other tab took a small file whole before this one looked.
+    await shows(building("small"));
+    await shows(none);
+    expect(monthLine(el)).toBeNull();
+    expect(toast(el).open).toBe(false);
+    expect(startDownload).not.toHaveBeenCalled();
+  });
+
+  it("starts nothing in a copy of the tab that pressed, while the first holds the file", async () => {
+    let release!: () => void;
+    void navigator.locks.request(
+      "waitron-tax-office-download-copied",
+      () => new Promise<void>((resolve) => (release = resolve)),
+    );
+    onTestFinished(() => release());
+    monthPress.remember("copied");
+    const { startDownload, shows } = await open(building("copied"));
+    const locks = vi.spyOn(navigator.locks, "request");
+    await shows(ready("copied"));
+    await expect.poll(() => locks).toHaveBeenCalledOnce();
+    await locks.mock.results[0]!.value;
+    expect(startDownload).not.toHaveBeenCalled();
+  });
+
+  it("offers the file on the page and in the notice ten seconds after its download broke off", async () => {
+    const { el, shows } = await open(requestedAlready("b1"));
+    expect(monthLine(el)).toBeNull();
+    expect(toast(el).open).toBe(false);
+    await shows(ready());
+    vi.advanceTimersByTime(9_999);
+    await flush(el);
+    expect(monthLine(el)).toBeNull();
+    vi.advanceTimersByTime(1);
+    await expect.poll(() => toast(el).open).toBe(true);
+    expect(monthLine(el)!.textContent).toContain(READY_LINE_EN);
+    expect(screenSave(el)!.textContent!.trim()).toBe("Download (1\u00a0kB)");
+    closeButton(el).click();
+    await expect.poll(() => toast(el).open).toBe(false);
+    expect(monthLine(el)).not.toBeNull();
+  });
+
+  it("closes an open notice as soon as another file takes its file's place, and offers that one after its ten seconds", async () => {
+    const { el, shows } = await open(ready("march"));
+    await expect.poll(() => toast(el).open).toBe(true);
+    await shows(ready("april", "2026-04"));
+    expect(toast(el).open).toBe(false);
+    expect(monthLine(el)).toBeNull();
+    await tenSeconds(el);
+    await expect.poll(() => toast(el).open).toBe(true);
+    expect(toast(el).message).toBe(offerWords("2026-04"));
+  });
+
+  it("without the live stream, looks every ten seconds while the file is sent, and offers it ten seconds after seeing the download broke off", async () => {
+    fakeClock();
+    const background = vi
+      .fn()
+      .mockResolvedValueOnce(requestedAlready("b1"))
+      .mockResolvedValueOnce(requestedAlready("b1"))
+      .mockResolvedValue(ready());
+    const { el } = await mount(shellApi(background).api);
+    await expect.poll(() => background.mock.calls.length).toBe(1);
+    await tenSeconds(el);
+    expect(background).toHaveBeenCalledTimes(2);
+    await tenSeconds(el);
+    expect(background).toHaveBeenCalledTimes(3);
+    vi.advanceTimersByTime(9_999);
+    await flush(el);
+    expect(toast(el).open).toBe(false);
+    vi.advanceTimersByTime(1);
+    await expect.poll(() => toast(el).open).toBe(true);
+    expect(toast(el).message).toBe(READY_EN);
+  });
+
+  it("leaves a file being sent to the live stream while it is connected", async () => {
+    fakeClock();
+    const background = vi.fn().mockResolvedValue(requestedAlready("b1"));
+    const { api, liveData } = shellApi(background);
+    liveData.setConnected(true);
+    const { el } = await mount(api);
+    await expect.poll(() => background.mock.calls.length).toBe(1);
+    await flush(el);
+    vi.advanceTimersByTime(30_000);
+    await flush(el);
+    expect(background).toHaveBeenCalledOnce();
+  });
+
+  it("offers the file, with no unhandled error, in a browser without Web Locks", async () => {
+    const unhandled: unknown[] = [];
+    const caught = (event: PromiseRejectionEvent) => {
+      event.preventDefault();
+      unhandled.push(event.reason);
+    };
+    window.addEventListener("unhandledrejection", caught);
+    onTestFinished(() => window.removeEventListener("unhandledrejection", caught));
+    vi.spyOn(navigator, "locks", "get").mockReturnValue(undefined as unknown as LockManager);
+    monthPress.remember("lockless");
+    const { el, startDownload, shows } = await open(building("lockless"));
+    await shows(ready("lockless"));
+    await tenSeconds(el);
+    await expect.poll(() => toast(el).open).toBe(true);
+    expect(startDownload).not.toHaveBeenCalled();
+    expect(unhandled).toEqual([]);
+  });
+
+  it("gives another person who signs in on the tab neither the file nor its notice", async () => {
+    monthPress.remember("theirs");
+    const { el, startDownload, shows } = await open(building("theirs"));
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=logout]")!.click();
+    await expect.poll(() => login(el)).not.toBeNull();
+    expect(monthPress.here("theirs")).toBe(false);
+    signIn(el);
+    await expect.poll(() => login(el)).toBeNull();
+    await shows(none);
+    expect(startDownload).not.toHaveBeenCalled();
+    expect(toast(el).open).toBe(false);
   });
 });
 
@@ -713,7 +889,10 @@ describe("where the shell draws the notice", () => {
       const layout = el.shadowRoot!.querySelector<HTMLElement>(".layout")!;
       const layoutTop = layout.getBoundingClientRect().top;
       liveData.invalidate([{ type: "incidents", id: "new" }]);
+      fakeClock();
       changed(liveData);
+      await expect.poll(() => background.mock.calls.length).toBe(2);
+      await tenSeconds(el);
       await expect.poll(() => alertToast(el).open && toast(el).open).toBe(true);
       await alertToast(el).updateComplete;
       await toast(el).updateComplete;

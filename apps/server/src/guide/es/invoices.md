@@ -29,8 +29,9 @@ factura emitida a partir de un ticket muestra el número de ese ticket. Si la li
 
 Para entregar un mes entero, elige **Descargar** encima de la lista. El botón indica el mes de la primera fecha del
 intervalo de **Emisión**. El servidor prepara un archivo con una copia de cada factura emitida
-ese mes y una hoja de cálculo con esas facturas. Puedes salir de la página mientras lo prepara.
-Un aviso te indica cuándo elegir **Guardar el archivo**. Si no lo guardas, queda en el servidor
+ese mes y una hoja de cálculo con esas facturas. El archivo se descargará
+automáticamente cuando esté listo. Mientras tanto puedes usar otras páginas del panel, pero déjalo
+abierto. Si la descarga no empieza, un aviso te la ofrece. El archivo queda entonces en el servidor
 durante una hora.
 
 ## Dar a un inspector su propio acceso {#inspector-sign-in}
@@ -45,8 +46,8 @@ Un inspector puede tener su propio acceso cuando el correo del servidor está co
 - Puede entrar en el local o, con el [acceso remoto](servers.md#remote-access) activado, a través
   de Waitron Cloud.
 - Puede elegir **Descargar** encima de la lista para preparar las facturas de un mes, cada una
-  como copia, con una hoja de cálculo de ellas, y después **Guardar el archivo** cuando el aviso
-  diga que está listo.
+  como copia, con una hoja de cálculo de ellas. El archivo se descargará automáticamente
+  cuando esté listo.
 - Cuando termine la visita, deshabilita su cuenta en **Usuarios**.
 
 ## Modelo 303 y correcciones {#vat-return}

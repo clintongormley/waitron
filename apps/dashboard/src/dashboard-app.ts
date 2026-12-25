@@ -35,7 +35,6 @@ import {
   belongsToComposition,
   iconButtonStyles,
   ThemeChoiceController,
-  TickingClock,
   applyThemePick,
   THEME_SELECTED_EVENT,
   themeLabelsPerLocale,
@@ -80,7 +79,7 @@ import "@waitron/ui/src/components/wt-powered-by.js";
 import "@waitron/ui/src/components/wt-venue-logo.js";
 import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
 import { currentLocale, setLocale, t, fill } from "./i18n/t.js";
-import { codeOf, codeMessage, paramsOf } from "./i18n/codes.js";
+import { codeOf } from "./i18n/codes.js";
 import {
   applyVenueTheme,
   DialogEntryHistory,
@@ -188,7 +187,9 @@ import "./widgets/alerts-bell.js";
 import type { AlertsBell } from "./widgets/alerts-bell.js";
 import { AlertArrivals } from "./state/alert-arrivals.js";
 import { goToLabel, markAlertHandled } from "./widgets/alert-format.js";
-import { BackupDownloadNotice, noticeButton } from "./widgets/backup-download-notice.js";
+import { BackupDownloadNotice } from "./widgets/backup-download-notice.js";
+import { noticeButton } from "./widgets/download-notice.js";
+import { MonthDownloadNotice } from "./widgets/month-download-notice.js";
 import {
   alertToastStyles,
   alertToastView,
@@ -199,13 +200,7 @@ import type { DashboardApi } from "./api/client.js";
 import type { TradingAdmissionView } from "./api/venue-api.js";
 import type { AlertView, AlertsResponse, DiskStopResponse } from "./api/servers-api.js";
 import type { MonthDownloadDto } from "./api/reporting-api.js";
-import {
-  clockTime,
-  monthName,
-  saveTaxOfficeFile,
-  startBrowserDownload,
-  type StartDownload,
-} from "./tax-office-download.js";
+import { startBrowserDownload, type StartDownload } from "./tax-office-download.js";
 import {
   consumeGoogleLoginPreference,
   rememberSuccessfulLogin,
@@ -937,37 +932,15 @@ export class DashboardApp extends LitElement {
     () => this.api,
     (error) => diag.record("warn", "disk_stop.load_failed", { code: codeOf(error) }),
   );
-  @state() private taxOfficeToast:
-    | { kind: "ready"; id: string; month: string; expiresAt: string }
-    | {
-        kind: "failed";
-        month: string;
-        refusal: Extract<MonthDownloadDto, { status: "failed" }>["refusal"];
-      }
-    | { kind: "restarted"; month: string }
-    | { kind: "refused"; code: string; params?: Parameters<typeof codeMessage>[2] }
-    | null = null;
-  /** The last view of the person's month file this sign-in, which the Invoices screen shows; null
-   * until the first read answers. */
-  @state() private taxOfficeFile: MonthDownloadDto | null = null;
-  /** A file saved or found gone, whose Invoices line no longer applies. */
-  @state() private taxOfficeSettled: string | null = null;
   readonly #backupNotice = new BackupDownloadNotice(
     this,
     (toast, close) => this.#closeToast(toast, close),
     (close) => this.#spaceStep(close),
   );
-  readonly #taxOfficePoll = new TickingClock(this, 10_000, undefined, {
-    startOnConnect: false,
-    onTick: () => {
-      if (!this.api.liveData.connected)
-        this.api.liveData.invalidate([{ type: "tax_office_download" }]);
-    },
-  });
-  readonly #taxOfficeQueries = new DashboardQueries(
+  readonly #monthNotice = new MonthDownloadNotice(
     this,
-    () => this.api,
-    (error) => diag.record("warn", "tax_office_download.load_failed", { code: codeOf(error) }),
+    (toast, close) => this.#closeToast(toast, close),
+    (close) => this.#spaceStep(close),
   );
   readonly #venueThemeQueries = new DashboardQueries(
     this,
@@ -1167,17 +1140,12 @@ export class DashboardApp extends LitElement {
   constructor() {
     super();
     this.addEventListener(THEME_SELECTED_EVENT, applyThemePick);
-    // The screen's answer counts as seen: it can arrive before this sign-in's first read, which
-    // would otherwise be taken as old news, and it can be the only sight of a build a restart ends.
+    // The screen's answer counts as a read: it can be the only sight of a build a restart ends.
     this.addEventListener("tax-office-month-requested", (event) => {
-      const view = (event as CustomEvent<MonthDownloadDto>).detail;
-      const seen = this.taxOfficeFile;
-      // A read that already saw this build is newer than the answer that started it.
-      if (seen !== null && "id" in seen && "id" in view && seen.id === view.id) return;
-      this.#setTaxOfficeFile(view);
+      this.#monthNotice.requested((event as CustomEvent<MonthDownloadDto>).detail);
     });
     this.addEventListener("tax-office-month-settled", (event) => {
-      this.#settleTaxOfficeFile((event as CustomEvent<{ id: string }>).detail.id);
+      this.#monthNotice.settle((event as CustomEvent<{ id: string }>).detail.id);
     });
     // Repaint the shell on language changes; authenticated screens are recreated by their locale key.
     // Login observes the locale itself so its current attempt survives the switch.
@@ -1424,92 +1392,9 @@ export class DashboardApp extends LitElement {
     this.#loadContentLanguages();
     this.#watchAlerts();
     this.#watchDiskStop();
-    this.#watchTaxOfficeDownload();
+    this.#monthNotice.watch(this.#sessionPermissions.includes("invoice.inspect"));
     this.#backupNotice.watch(this.#sessionPermissions.includes("node.manage"));
     this.#watchVenueTheme();
-  }
-
-  #watchTaxOfficeDownload(): void {
-    if (!this.#sessionPermissions.includes("invoice.inspect")) {
-      this.#clearTaxOfficeDownload();
-      return;
-    }
-    void this.#taxOfficeQueries
-      .watch("getTaxOfficeMonthDownload", [], (view) => this.#applyTaxOfficeView(view), {
-        passive: true,
-      })
-      .catch(() => undefined);
-  }
-
-  #clearTaxOfficeDownload(): void {
-    this.#taxOfficeQueries.release("getTaxOfficeMonthDownload");
-    this.#setTaxOfficeFile(null);
-    this.taxOfficeSettled = null;
-    this.taxOfficeToast = null;
-  }
-
-  #setTaxOfficeFile(view: MonthDownloadDto | null): void {
-    this.taxOfficeFile = view;
-    // A session without the live stream would otherwise learn of the end only at the minute's read.
-    if (view?.status === "building") this.#taxOfficePoll.start();
-    else this.#taxOfficePoll.stop();
-  }
-
-  #settleTaxOfficeFile(id: string): void {
-    this.taxOfficeSettled = id;
-    if (id === this.#readyNoticeId()) this.#closeReadyNotice();
-  }
-
-  #applyTaxOfficeView(view: MonthDownloadDto): void {
-    const last = this.taxOfficeFile;
-    this.#setTaxOfficeFile(view);
-    // The sign-in's first read is not news: a reload must not repeat a notice.
-    if (last === null) return;
-    // Saved elsewhere, out of time or replaced: Save the file would only refuse.
-    if (!(view.status === "ready" && view.id === this.#readyNoticeId())) this.#closeReadyNotice();
-    if (view.status === "ready" || view.status === "failed") {
-      if (last.status === view.status && last.id === view.id) return;
-      this.taxOfficeToast =
-        view.status === "ready"
-          ? { kind: "ready", id: view.id, month: view.month, expiresAt: view.expiresAt }
-          : { kind: "failed", month: view.month, refusal: view.refusal };
-    } else if (view.status === "none" && last.status === "building") {
-      this.taxOfficeToast = { kind: "restarted", month: last.month };
-    }
-  }
-
-  async #saveTaxOfficeFile(file: { id: string; month: string }): Promise<void> {
-    const generation = this.sessionGeneration;
-    try {
-      const id = await saveTaxOfficeFile(this.api, file.month, this.startDownload);
-      if (generation !== this.sessionGeneration) return;
-      this.#replaceTaxOfficeToast(null);
-      this.taxOfficeSettled = id;
-    } catch (error) {
-      if (generation !== this.sessionGeneration) return;
-      if (codeOf(error) === "tax_office.download_missing") this.taxOfficeSettled = file.id;
-      this.#replaceTaxOfficeToast({
-        kind: "refused",
-        code: codeOf(error),
-        params: paramsOf(error),
-      });
-    }
-  }
-
-  #readyNoticeId(): string | null {
-    return this.taxOfficeToast?.kind === "ready" ? this.taxOfficeToast.id : null;
-  }
-
-  #closeReadyNotice(): void {
-    if (this.#readyNoticeId() !== null) this.#replaceTaxOfficeToast(null);
-  }
-
-  /** Save the file goes with either answer and the close button with the toast, so focus held in
-   * the toast returns to where it was rather than dropping to the page. */
-  #replaceTaxOfficeToast(next: DashboardApp["taxOfficeToast"]): void {
-    this.#closeToast(this.renderRoot.querySelector("[data-test=tax-office-toast]"), () => {
-      this.taxOfficeToast = next;
-    });
   }
 
   /** Runs `close`; focus that was inside `toast` goes back to where it was before the toast. */
@@ -1518,21 +1403,6 @@ export class DashboardApp extends LitElement {
     close();
     const previous = this.#focusBeforeToast;
     if (hadFocus && previous?.isConnected) previous.focus();
-  }
-
-  #taxOfficeMessage(): string {
-    const notice = this.taxOfficeToast;
-    if (notice === null) return "";
-    if (notice.kind === "refused") return codeMessage(notice.code, currentLocale(), notice.params);
-    if (notice.kind === "failed" && notice.refusal !== null)
-      return codeMessage(notice.refusal.code, currentLocale(), notice.refusal.params);
-    const month = monthName(notice.month);
-    if (notice.kind === "ready")
-      return fill("tax_office.notice_ready", { month, time: clockTime(notice.expiresAt) });
-    return fill(
-      notice.kind === "failed" ? "tax_office.notice_failed" : "tax_office.notice_restarted",
-      { month },
-    );
   }
 
   #watchDiskStop(): void {
@@ -1804,7 +1674,7 @@ export class DashboardApp extends LitElement {
     this.#venueThemeQueries.release("getVenueTheme");
     this.#diskStopQueries.release("getDiskStop");
     this.diskStop = null;
-    this.#clearTaxOfficeDownload();
+    this.#monthNotice.clear();
     this.#backupNotice.clear();
     this.#clearAlerts();
     this.saveRefusal = null;
@@ -2448,34 +2318,8 @@ export class DashboardApp extends LitElement {
             if (this.alertToast === notice) this.alertToast = null;
           },
         })}
-        ${this.#taxOfficeToastView()} ${this.#backupNotice.view()}
+        ${this.#monthNotice.view()} ${this.#backupNotice.view()}
       </div>`;
-  }
-
-  #taxOfficeToastView(): TemplateResult {
-    const notice = this.taxOfficeToast;
-    return html`<wt-toast
-      data-test="tax-office-toast"
-      .open=${notice !== null}
-      .message=${this.#taxOfficeMessage()}
-      .duration=${0}
-      tone=${notice === null || notice.kind === "ready" ? "info" : "error"}
-      close-label=${t("action.close")}
-      @wt-close=${(event: Event) => {
-        if (event.target === event.currentTarget) this.#replaceTaxOfficeToast(null);
-      }}
-      >${
-        notice?.kind === "ready"
-          ? noticeButton(
-              "tax-office-save",
-              t("tax_office.save_file"),
-              () => void this.#saveTaxOfficeFile(notice),
-            )
-          : notice?.kind === "failed" && notice.refusal !== null
-            ? this.#spaceStep(() => this.#replaceTaxOfficeToast(null))
-            : nothing
-      }</wt-toast
-    >`;
   }
 
   /** A refusal's way to Backups, none when already there; a session that cannot open it is offered an administrator's sign-in. */
@@ -3726,8 +3570,8 @@ export class DashboardApp extends LitElement {
         return html`<dashboard-tax-office-screen
           .api=${this.api}
           .startDownload=${this.startDownload}
-          .monthFile=${this.taxOfficeFile ?? { status: "none" }}
-          .settledFile=${this.taxOfficeSettled}
+          .monthFile=${this.#monthNotice.monthFile}
+          .settledFile=${this.#monthNotice.settled}
           .canOpenBackups=${this.#canOpenScreen("backup")}
           @admin-sign-in=${() => void this.#onLogout("backup")}
           @wt-alert-go-to=${this.#onAlertGoTo}

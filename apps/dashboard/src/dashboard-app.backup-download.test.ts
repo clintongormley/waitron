@@ -280,6 +280,14 @@ it("reads the box again before that offer, and makes none for a file requested m
   expect(notice(el)).toBeNull();
 });
 
+it("makes no quick reads once the file was requested, while the stream is down", async () => {
+  const pass = clocks();
+  const { el, getBackupDownload } = await mount(ready(true, { fileRequestedByYou: true }));
+  const reads = getBackupDownload.mock.calls.length;
+  await pass(el, 30_000);
+  expect(getBackupDownload).toHaveBeenCalledTimes(reads);
+});
+
 it("offers a file nothing took to the administrator who pressed, on signing in, until it is closed", async () => {
   const { el, shows } = await mount(ready());
   expect(notice(el)).toEqual(READY_NOTICE);

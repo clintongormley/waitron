@@ -56,9 +56,6 @@ export const galicianTax = {
     "O importe non é válido. Admítense importes como 12,10, sen ceros de máis ao principio.",
   "tax_office.refused.kind": "O tipo de factura non está na lista.",
   "tax_office.downloading_month": "Preparando {month}…",
-  "tax_office.save_file_size": "Garda o ficheiro ({size})",
-  "tax_office.month_building":
-    "Estamos a preparar as facturas de {month}. Podes saír desta páxina. Verás un aviso cando estean listas.",
 
   "vat_return.title": galicianSignInAndShell["nav.vat_return"],
   "vat_return.intro":

@@ -1,5 +1,5 @@
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import type { FileHandle } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -503,7 +503,7 @@ describe("the month's export", () => {
     });
   });
 
-  it("renders no further PDF once the build's job is stopped, and leaves nothing to save", async () => {
+  it("renders no further PDF once the build's job is stopped, and leaves nothing to download", async () => {
     const counter = countingRender();
     const stop = new AbortController();
     const app = mount({
@@ -771,7 +771,7 @@ describe("the month's export", () => {
 
 const tokenOf = (cookie: string) => cookie.slice(cookie.indexOf("=") + 1);
 
-describe("asking for the month's file and saving it", () => {
+describe("asking for the month's file and downloading it", () => {
   it("answers a request with the build's view and one activity entry, and a repeat with the same build", async () => {
     const app = mount({ render: countingRender().render });
     const inspector = await sessionHolding(db(), ["invoice.inspect"]);
@@ -858,10 +858,14 @@ describe("asking for the month's file and saving it", () => {
     expect(partial.status).toBe(200);
     const reader = partial.body!.getReader();
     expect((await reader.read()).done).toBe(false);
+    const requested = { status: "ready", fileRequestedByYou: true };
+    expect(await (await monthStatus(app)).json()).toMatchObject(requested);
     aborted.abort();
     await reader.cancel();
     await vi.waitFor(() => expect(stillOpen()).toEqual([]));
-    expect(await (await monthStatus(app)).json()).toMatchObject({ status: "ready" });
+    const kept = await (await monthStatus(app)).json();
+    expect(kept).toMatchObject({ status: "ready" });
+    expect(kept).not.toHaveProperty("fileRequestedByYou");
     const retried = await monthFile(app);
     expect(retried.status).toBe(200);
     expect(Object.keys(await unzipped(retried))).toHaveLength(8);
@@ -881,7 +885,9 @@ describe("asking for the month's file and saving it", () => {
     // Failing case: Hono drops a HEAD's body unread and uncancelled, and an opened file is then
     // collected open, which ends the process.
     await vi.waitFor(() => expect(stillOpen()).toEqual([]));
-    expect(await (await monthStatus(app)).json()).toMatchObject({ status: "ready" });
+    const kept = await (await monthStatus(app)).json();
+    expect(kept).toMatchObject({ status: "ready" });
+    expect(kept).not.toHaveProperty("fileRequestedByYou");
     expect(Object.keys(await unzipped(await monthFile(app)))).toHaveLength(8);
   });
 
@@ -1003,7 +1009,7 @@ describe("asking for the month's file and saving it", () => {
     await runBuild(app);
   });
 
-  it("serves only the month whose id the save names, once another month replaced it", async () => {
+  it("serves only the month whose id the download names, once another month replaced it", async () => {
     const app = mount({ render: countingRender().render });
     const asker = await sessionHolding(db(), ["invoice.inspect"]);
     expect((await requestMonth(app, "2026-01", { cookie: asker.cookie })).status).toBe(202);
@@ -1022,6 +1028,24 @@ describe("asking for the month's file and saving it", () => {
     );
     await june.body!.cancel();
     await vi.waitFor(() => expect(stillOpen()).toEqual([]));
+  });
+
+  it("finishes a download it accepted when the person asks for another month before it is read, then deletes its file", async () => {
+    const app = mount({ render: countingRender().render });
+    const asker = await sessionHolding(db(), ["invoice.inspect"]);
+    expect((await requestMonth(app, "2026-01", { cookie: asker.cookie })).status).toBe(202);
+    await runBuild(app);
+    const january = join(DOWNLOADS, `${await currentId(app, asker.cookie)}.zip`);
+    const accepted = await monthFile(app, { cookie: asker.cookie });
+    expect(accepted.status).toBe(200);
+    expect((await requestMonth(app, "2025-06", { cookie: asker.cookie })).status).toBe(202);
+    await runBuild(app);
+    expect(Object.keys(await unzipped(accepted))).toHaveLength(8);
+    await vi.waitFor(() => expect(existsSync(january)).toBe(false));
+    expect(await (await monthStatus(app, asker.cookie)).json()).toMatchObject({
+      status: "ready",
+      month: "2025-06",
+    });
   });
 
   it("reads free space before taking the write lock that sales wait behind", async () => {

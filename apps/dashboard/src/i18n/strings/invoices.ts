@@ -56,9 +56,6 @@ export const catalanInvoices = {
     "L’import no és vàlid. S’admeten imports com 12,10, sense zeros de més al davant.",
   "tax_office.refused.kind": "El tipus de factura no és a la llista.",
   "tax_office.downloading_month": "Preparant {month}…",
-  "tax_office.save_file_size": "Desa el fitxer ({size})",
-  "tax_office.month_building":
-    "S’estan preparant les factures corresponents a {month}. Pots sortir d’aquesta pàgina. T’avisarem quan estiguin a punt.",
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianInvoices = {
@@ -66,7 +63,4 @@ export const valencianInvoices = {
   "tax_office.open_label": "Obri la factura {number}",
   "tax_office.search": "Busca",
   "tax_office.refused.search": "La busca supera els 100 caràcters.",
-  "tax_office.save_file_size": "Guarda el fitxer ({size})",
-  "tax_office.month_building":
-    "S’estan preparant les factures corresponents a {month}. Pots eixir d’esta pàgina. T’avisarem quan estiguen a punt.",
 } satisfies Partial<Record<keyof typeof catalanInvoices, string>>;

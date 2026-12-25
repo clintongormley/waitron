@@ -255,6 +255,24 @@ it("leaves the press forgotten when Cancel ends the session", async () => {
   expect(pressedHere("f1")).toBe(false);
 });
 
+it("starts one download on a double click, and another on a later press or from the keyboard", async () => {
+  const { el, startDownload } = await mount(ready());
+  await says(el, READY);
+  const clicks: number[] = [];
+  main(el)!.addEventListener("click", (event) => clicks.push(event.detail));
+  // Long enough between the two clicks for the first's answer to arrive.
+  await userEvent.dblClick(main(el)!, { delay: 150 });
+  await says(el, READY);
+  expect(clicks).toEqual([1, 2]);
+  expect(startDownload).toHaveBeenCalledOnce();
+  await userEvent.click(main(el)!);
+  await expect.poll(() => startDownload.mock.calls.length).toBe(2);
+  await says(el, READY);
+  main(el)!.focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => startDownload.mock.calls.length).toBe(3);
+});
+
 it("starts the browser's download of a file the box still holds, and says so when it is gone", async () => {
   const { el, startDownload, holds } = await mount(ready());
   await says(el, READY);

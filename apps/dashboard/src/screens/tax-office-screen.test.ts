@@ -11,8 +11,8 @@ import type {
   TaxOfficeQuery,
 } from "../api/reporting-api.js";
 import { en, es, regionalDashboardCatalogues } from "../i18n/strings.js";
-import { currentLocale, fill, setLocale } from "../i18n/t.js";
-import { clockTime } from "../tax-office-download.js";
+import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
+import { clockTime, monthName } from "../tax-office-download.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { chooseOption, rowBlankSpot } from "@waitron/ui/src/test-helpers.js";
 import type { TaxOfficeScreen } from "./tax-office-screen.js";
@@ -71,7 +71,7 @@ const page = (rows: TaxOfficeInvoiceDto[], next: TaxOfficePageDto["next"] = null
 });
 
 /** The screen with the app shell's part played: the shell holds the month file's view, takes a
- * request's answer into it and marks a saved or missing file settled. */
+ * request's answer into it and marks a downloaded or missing file settled. */
 async function mount(api: Partial<DashboardApi>, props: Partial<TaxOfficeScreen> = {}) {
   const { el } = await mountWidget<TaxOfficeScreen>("dashboard-tax-office-screen", {
     api: {
@@ -1204,8 +1204,7 @@ const saveButton = (el: TaxOfficeScreen) =>
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=save-month-file]");
 const actionError = (el: TaxOfficeScreen) =>
   el.shadowRoot!.querySelector("[data-test=action-error]")?.textContent!.trim();
-const preparing = (month: string) =>
-  `Preparing the invoices for ${month}. You can leave this page: a notice appears when they are ready.`;
+const PREPARING = "The file downloads by itself when ready, if the Dashboard is still open.";
 
 it.each(["ca-ES", "ca-ES-valencia"])("shows preparation for April in %s", async (locale) => {
   setLocale(locale);
@@ -1215,20 +1214,22 @@ it.each(["ca-ES", "ca-ES-valencia"])("shows preparation for April in %s", async 
     { monthFile: building("2026-04") },
   );
   expect(monthButton(el).textContent!.trim()).toBe("Preparant abril del 2026…");
-  expect(lineText(el)).toContain("les factures corresponents a abril del 2026");
+  expect(lineText(el)).toBe(t("backup.download.leave", locale));
 });
 
-it.each([
-  ["ca-ES", "Desa el fitxer (154 MB)"],
-  ["ca-ES-valencia", "Guarda el fitxer (154 MB)"],
-])("labels the invoice file's Save button in %s", async (locale, label) => {
-  setLocale(locale);
-  const el = await mount(
-    { listTaxOfficeInvoices: vi.fn().mockResolvedValue(page([])) },
-    { monthFile: ready("2026-04") },
-  );
-  expect(saveButton(el)?.textContent?.trim()).toBe(label);
-});
+it.each(["ca-ES", "ca-ES-valencia", "gl-ES", "es-ES"])(
+  "words the ready line in %s",
+  async (locale) => {
+    setLocale(locale);
+    const el = await mount(
+      { listTaxOfficeInvoices: vi.fn().mockResolvedValue(page([])) },
+      { monthFile: ready("2026-04") },
+    );
+    const time = clockTime("2026-03-31T15:45:00.000Z");
+    const line = fill("tax_office.notice_ready", { month: monthName("2026-04"), time });
+    expect(lineText(el)).toBe(`${line} ${fill("action.download_size", { size: "154 MB" })}`);
+  },
+);
 
 it("Download asks the server to prepare the month, tells the app, and shows it being prepared", async () => {
   history.replaceState(null, "", "/invoices/from/2026-03-15/to/2026-04-10");
@@ -1251,7 +1252,7 @@ it("Download asks the server to prepare the month, tells the app, and shows it b
   await el.updateComplete;
   expect(monthButton(el).loading).toBe(true);
   expect(monthButton(el).textContent!.trim()).toBe("Preparing March 2026…");
-  expect(lineText(el)).toBe(preparing("March 2026"));
+  expect(lineText(el)).toBe(PREPARING);
   expect(saveButton(el)).toBeNull();
 });
 
@@ -1263,9 +1264,7 @@ it("says in Spanish that the month is being prepared", async () => {
     { monthFile: building() },
   );
 
-  await vi.waitFor(() =>
-    expect(lineText(el)).toBe(es["tax_office.month_building"].replace("{month}", "marzo de 2026")),
-  );
+  await vi.waitFor(() => expect(lineText(el)).toBe(es["backup.download.leave"]));
 });
 
 it("ignores a second press while the month is being asked for and prepared", async () => {
@@ -1285,7 +1284,7 @@ it("ignores a second press while the month is being asked for and prepared", asy
   expect(monthButton(el).textContent!.trim()).toBe("Preparing March 2026…");
   monthButton(el).click();
   answer(building());
-  await vi.waitFor(() => expect(lineText(el)).toBe(preparing("March 2026")));
+  await vi.waitFor(() => expect(lineText(el)).toBe(PREPARING));
   monthButton(el).click();
   await el.updateComplete;
 
@@ -1303,11 +1302,11 @@ it("shows the state the app holds when the person leaves the page and comes back
   const first = await mount(api);
   await vi.waitFor(() => expect(table(first).loading).toBe(false));
   await userEvent.click(monthButton(first));
-  await vi.waitFor(() => expect(lineText(first)).toBe(preparing("March 2026")));
+  await vi.waitFor(() => expect(lineText(first)).toBe(PREPARING));
   first.remove();
 
   const during = await mount(api, { monthFile: building() });
-  await vi.waitFor(() => expect(lineText(during)).toBe(preparing("March 2026")));
+  await vi.waitFor(() => expect(lineText(during)).toBe(PREPARING));
   expect(monthButton(during).loading).toBe(true);
   during.remove();
 
@@ -1330,7 +1329,7 @@ it("follows the app's record while the page is open, from preparing to ready", a
     { listTaxOfficeInvoices: vi.fn().mockResolvedValue(page([])) },
     { monthFile: building() },
   );
-  await vi.waitFor(() => expect(lineText(el)).toBe(preparing("March 2026")));
+  await vi.waitFor(() => expect(lineText(el)).toBe(PREPARING));
 
   el.monthFile = ready();
 
@@ -1338,7 +1337,7 @@ it("follows the app's record while the page is open, from preparing to ready", a
   expect(monthButton(el).loading).toBe(false);
 });
 
-it("Save the file on the ready line starts the browser's download, shows the file's size, and the line goes", async () => {
+it("Download on the ready line starts the browser's download, shows the file's size, and the line goes", async () => {
   history.replaceState(null, "", "/invoices/from/2026-03-15/to/2026-04-10");
   const startDownload = vi.fn();
   const el = await mount(
@@ -1354,7 +1353,7 @@ it("Save the file on the ready line starts the browser's download, shows the fil
     `${fill("tax_office.notice_ready", {
       month: "March 2026",
       time: clockTime("2026-03-31T15:45:00.000Z"),
-    })} Save the file (154 MB)`,
+    })} Download (154 MB)`,
   );
 
   await userEvent.click(saveButton(el)!);
@@ -1367,7 +1366,25 @@ it("Save the file on the ready line starts the browser's download, shows the fil
   expect(actionError(el)).toBeUndefined();
 });
 
-it("says the file is no longer on the box when Save finds it gone, and downloads nothing", async () => {
+it("starts one download when the ready line's button is pressed twice", async () => {
+  history.replaceState(null, "", "/invoices/from/2026-03-15/to/2026-04-10");
+  const startDownload = vi.fn();
+  const el = await mount(
+    {
+      listTaxOfficeInvoices: vi.fn().mockResolvedValue(page([])),
+      getTaxOfficeMonthDownload: vi.fn().mockResolvedValue(ready()),
+      taxOfficeMonthFileUrl: () => "/file",
+    },
+    { startDownload, monthFile: ready() },
+  );
+  await vi.waitFor(() => expect(saveButton(el)).not.toBeNull());
+  saveButton(el)!.click();
+  saveButton(el)!.click();
+  await vi.waitFor(() => expect(monthLine(el)).toBeNull());
+  expect(startDownload).toHaveBeenCalledOnce();
+});
+
+it("says the file is no longer on the box when Download finds it gone, and downloads nothing", async () => {
   history.replaceState(null, "", "/invoices/from/2026-03-15/to/2026-04-10");
   const startDownload = vi.fn();
   const el = await mount(
@@ -1387,7 +1404,7 @@ it("says the file is no longer on the box when Save finds it gone, and downloads
   expect(monthLine(el)).toBeNull();
 });
 
-it("tells the app which file was saved from the ready line", async () => {
+it("tells the app which file was downloaded from the ready line", async () => {
   history.replaceState(null, "", "/invoices/from/2026-03-15/to/2026-04-10");
   const told: unknown[] = [];
   const listen = (event: Event) => told.push((event as CustomEvent).detail);
@@ -1409,7 +1426,7 @@ it("tells the app which file was saved from the ready line", async () => {
   await vi.waitFor(() => expect(told).toEqual([{ id: "b1" }]));
 });
 
-it("keeps Save the file when the check before saving is refused for another reason", async () => {
+it("keeps Download when the check before it is refused for another reason", async () => {
   history.replaceState(null, "", "/invoices/from/2026-03-15/to/2026-04-10");
   const told: unknown[] = [];
   const listen = (event: Event) => told.push((event as CustomEvent).detail);
@@ -1622,11 +1639,11 @@ it("keeps naming the month being prepared when Issued from moves to another mont
   await vi.waitFor(() => expect(table(el).loading).toBe(false));
 
   await userEvent.click(monthButton(el));
-  await vi.waitFor(() => expect(lineText(el)).toBe(preparing("March 2026")));
+  await vi.waitFor(() => expect(lineText(el)).toBe(PREPARING));
   changeField(el, "from", "2026-04-02");
   await el.updateComplete;
   expect(monthButton(el).textContent!.trim()).toBe("Preparing March 2026…");
-  expect(lineText(el)).toBe(preparing("March 2026"));
+  expect(lineText(el)).toBe(PREPARING);
 
   el.monthFile = ready();
   await vi.waitFor(() => expect(monthButton(el).loading).toBe(false));
@@ -1682,7 +1699,7 @@ it("clears an earlier download refusal when the month is asked for again", async
   ).toBe(16);
 
   await userEvent.click(monthButton(el));
-  await vi.waitFor(() => expect(lineText(el)).toBe(preparing("March 2026")));
+  await vi.waitFor(() => expect(lineText(el)).toBe(PREPARING));
   expect(actionError(el)).toBeUndefined();
 });
 

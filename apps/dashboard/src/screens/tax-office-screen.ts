@@ -19,7 +19,6 @@ import {
 } from "@waitron/ui";
 import {
   formatAbsoluteDate,
-  formatBytes,
   formatDateRange,
   formatMoney,
   formatPercent,
@@ -57,6 +56,7 @@ import { guideHref } from "../help-guide.js";
 import { dashboardPath, invoicePreviewAddress } from "../navigation.js";
 import {
   clockTime,
+  downloadLabel,
   monthName,
   saveTaxOfficeFile,
   startBrowserDownload,
@@ -206,7 +206,7 @@ export class TaxOfficeScreen extends LitElement {
   @property({ attribute: false }) startDownload: StartDownload = startBrowserDownload;
   /** The person's own month file on the server, as the app shell last read it. */
   @property({ attribute: false }) monthFile: MonthDownloadDto = { status: "none" };
-  /** A file saved or found gone, whose line no longer applies until the server says otherwise. */
+  /** The file that has no line here, though the box prepares or holds it. */
   @property({ attribute: false }) settledFile: string | null = null;
   @property({ attribute: false }) canOpenBackups = false;
   /** The fields as the person left them, text untrimmed; a read waits until both issue dates are filled. */
@@ -227,6 +227,7 @@ export class TaxOfficeScreen extends LitElement {
   #addressFilters?: string;
   /** The `YYYY-MM` being asked for: the month pressed, which a later Issued from change does not move. */
   @state() private requestingMonth: string | null = null;
+  #saving = false;
   #read = 0;
   /** The filter of the read last sent, so the address change this screen writes does not send it twice. */
   #requested?: string;
@@ -474,15 +475,19 @@ export class TaxOfficeScreen extends LitElement {
   }
 
   async #saveMonth(file: { id: string; month: string }): Promise<void> {
+    if (this.#saving) return;
+    this.#saving = true;
     this.actionRefusal = null;
     try {
       const id = await saveTaxOfficeFile(this.api, file.month, this.startDownload);
       this.#tell("tax-office-month-settled", { id });
     } catch (error) {
       this.#refused(error);
-      // Only a file found gone is settled; any other refusal leaves Save to try again.
+      // Only a file found gone is settled; any other refusal leaves Download to try again.
       if (codeOf(error) === "tax_office.download_missing")
         this.#tell("tax-office-month-settled", { id: file.id });
+    } finally {
+      this.#saving = false;
     }
   }
 
@@ -545,12 +550,9 @@ export class TaxOfficeScreen extends LitElement {
           ${
             stopped !== null
               ? codeMessage(stopped.code, currentLocale(), stopped.params)
-              : fill(
-                  file.status === "building"
-                    ? "tax_office.month_building"
-                    : "tax_office.notice_failed",
-                  { month },
-                )
+              : file.status === "building"
+                ? t("backup.download.leave")
+                : fill("tax_office.notice_failed", { month })
           }
         </p>
         ${stopped === null ? nothing : this.#spaceNextStep()}
@@ -562,9 +564,7 @@ export class TaxOfficeScreen extends LitElement {
         variant="secondary"
         data-test="save-month-file"
         @click=${() => void this.#saveMonth(file)}
-        >${fill("tax_office.save_file_size", {
-          size: formatBytes(file.bytes, currentLocale()),
-        })}</wt-button
+        >${downloadLabel(file.bytes)}</wt-button
       >
     </div>`;
   }
