@@ -181,7 +181,18 @@ export function givenBackSql(correction: SQL): SQL<number> {
  * reversed, which the live total no longer makes while {@link keptCentsSql} still leaves that
  * advance's money out. */
 export function givenBackCentsSql(sale: SQL): SQL {
-  return sql`(select coalesce(-sum(gc.total + 2 * ${deductedBySql(sql`gc.id`)}), 0) from sales gc
+  return giveBacksSql(sale, sql`gc.total + 2 * ${deductedBySql(sql`gc.id`)}`);
+}
+
+/** What the sale `sale`'s give-backs handed back, tips aside, in cents: what each took off the sale's
+ * total and off the advances whose deduction it reversed. For showing, never for what the bill owes
+ * ({@link givenBackCentsSql}). */
+export function handedBackCentsSql(sale: SQL): SQL {
+  return giveBacksSql(sale, sql`gc.total + ${deductedBySql(sql`gc.id`)}`);
+}
+
+function giveBacksSql(sale: SQL, each: SQL): SQL {
+  return sql`(select coalesce(-sum(${each}), 0) from sales gc
       where ${correctivesOf(sql`gc`, sale)} and ${givenBackSql(sql`gc`)})`;
 }
 

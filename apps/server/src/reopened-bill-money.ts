@@ -3,7 +3,12 @@ import type { Transaction } from "@waitron/db";
 import { centsToDecimal, decimalToCents, subtractDecimal, type Decimal } from "@waitron/shared";
 import { readBillAdvances } from "./bill-advances.js";
 import { advancesTakenOff, readBillFigures } from "./bill-payment-rows.js";
-import { givenBackCentsSql, heldCentsSql, keptCentsSql } from "./closed-bill-money.js";
+import {
+  givenBackCentsSql,
+  handedBackCentsSql,
+  heldCentsSql,
+  keptCentsSql,
+} from "./closed-bill-money.js";
 
 /** A reopened bill's money, in cents: its live total less its advances and less what its give-backs
  * took off ({@link givenBackCentsSql}), which its close leaves given; what its sale has kept; and
@@ -17,6 +22,7 @@ export interface ReopenedBillMoney {
 type SaleMoney = {
   kept: number;
   givenBack: number;
+  handedBack: number;
   advanceReturned: number;
 };
 
@@ -43,6 +49,7 @@ async function readOnSale(
     sql`select s.working_order_id as bill,
         ${keptCentsSql(sql`s.id`, sql`s.working_order_id`)} + ${heldCentsSql(sql`s.working_order_id`)} as kept,
         ${givenBackCentsSql(sql`s.id`)} as "givenBack",
+        ${handedBackCentsSql(sql`s.id`)} as "handedBack",
         ${waitingAdvanceRefundSql(sql`s.working_order_id`)} as "advanceReturned"
       from sales s where s.working_order_id in (${sql.join(
         billIds.map((id) => sql`${id}`),
@@ -55,6 +62,7 @@ async function readOnSale(
       {
         kept: Number(row.kept),
         givenBack: Number(row.givenBack),
+        handedBack: Number(row.handedBack),
         advanceReturned: Number(row.advanceReturned),
       },
     ]),
@@ -91,9 +99,9 @@ export async function reopenedMoneyAt(
   tx: Transaction,
   billId: string,
   liveDue: Decimal,
-): Promise<(ReopenedBillMoney & { givenBack: number }) | undefined> {
+): Promise<(ReopenedBillMoney & { handedBack: number }) | undefined> {
   const sale = (await readOnSale(tx, [billId])).get(billId);
-  return sale && { ...moneyAt(liveDue, sale), givenBack: sale.givenBack };
+  return sale && { ...moneyAt(liveDue, sale), handedBack: sale.handedBack };
 }
 
 /** What the reopened bill `billId` owes, in cents ({@link reopenedMoneyAt}). */

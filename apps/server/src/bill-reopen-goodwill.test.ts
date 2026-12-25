@@ -79,8 +79,17 @@ useVenueDb({
 
 const venue = () => advanceVenue.venue;
 const { settledCardBill, tenderOf, discountDish, billDiscount, refund } = settledBillSteps(venue);
-const { advance, giveBack, payRest, press, pressBody, previewGiveBack, seated, seatedTakeaway } =
-  advanceBills(() => advanceVenue);
+const {
+  advance,
+  giveBack,
+  keptAndDeclared,
+  payRest,
+  press,
+  pressBody,
+  previewGiveBack,
+  seated,
+  seatedTakeaway,
+} = advanceBills(() => advanceVenue);
 
 const ok = (answer: Answer) => expect(answer.status, JSON.stringify(answer.json)).toBe(200);
 const refusal = ({ status, json }: Answer) => ({ status, code: json.code, params: json.params });
@@ -994,6 +1003,50 @@ describe("what a bill reopened after a refund owes", () => {
       expect(await correctionTotals(saleId)).toEqual([`-${money(given)}`, "-10.00"]);
       expect(await closedMoneyOf(tabId)).toEqual({ kept: 2000 - given, owed: 0 });
     });
+  });
+
+  /** A €28.90 bill, `advances` paid on account and the rest in cash, `given` of it given back as
+   * goodwill, then reopened. */
+  async function reopenedPaidOnAccount(advances: string[], rest: string, given: string) {
+    const billId = await seated("Ham croquettes", "House paella", "Bread basket");
+    for (const amount of advances) await advance(billId, amount);
+    await payRest(billId, rest);
+    await giveBack(await ownSale(billId), given);
+    ok(await reopenInPlace(venue(), billId));
+    return billId;
+  }
+
+  /** Checks the bill shows `given` as already refunded and `outstanding` to pay, and that its total
+   * less both is the money it still holds. */
+  async function expectAddsUp(billId: string, given: string, outstanding: string) {
+    const shown = await balanceOf(billId);
+    expect(shown).toMatchObject({ alreadyRefunded: given, outstanding });
+    expect((Number(shown.total) - Number(given) - Number(outstanding)).toFixed(2)).toBe(
+      (keptAndDeclared(billId).kept / 100).toFixed(2),
+    );
+  }
+
+  it.each([
+    ["the payment on account untouched", ["10.00"], "18.90", "18.90"],
+    ["part of the payment on account", ["10.00"], "18.90", "20.00"],
+    ["part of two payments on account", ["10.00", "9.00"], "9.90", "24.00"],
+  ])("shows the money that went back: %s", async (_name, advances, rest, given) => {
+    await expectAddsUp(await reopenedPaidOnAccount(advances, rest, given), given, "0.00");
+  });
+
+  it("shows the same money back once a dish is added, or more of the payment on account is refunded", async () => {
+    const billId = await reopenedPaidOnAccount(["10.00"], "18.90", "20.00");
+    ok(await discountDish(billId, "Bread basket", "0.40"));
+    const [onAccount] = (await balanceOf(billId)).payments;
+    ok(await refund(billId, onAccount!.id, "0.40", { overpaid: true }));
+    ok(await reopenInPlace(venue(), billId));
+    await expectAddsUp(billId, "20.00", "0.00");
+
+    const [{ partyId }] = venue().db.all<{ partyId: string }>(
+      sql`select party_id as partyId from working_orders where id = ${billId}`,
+    ) as [{ partyId: string }];
+    await sendFlan(partyId, billId);
+    await expectAddsUp(billId, "20.00", "6.50");
   });
 });
 
