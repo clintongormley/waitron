@@ -3,10 +3,6 @@
 > **2026-12-22, A2269:** a box now makes its own Cloud key and works out its return address.
 > `WAITRON_TEST_CLOUD_SIGN_IN_CALLBACK` is gone. See
 > [Sign in to Cloud from a Prepare box](../../developers/cloud-connection.md#sign-in-to-cloud-from-a-prepare-box).
->
-> **2026-12-24, D776 and D773:** until the venue is being saved, any browser can start setup's
-> sign-in again, and that ends the earlier one. Return and save stay bound to the browser and tab
-> that started it.
 
 The first slice connects one installed, unpaired test box from Cloud services using an existing Cloud account. Later setup offers skippable Cloud sign-in and basic services. Remote access and guest sharing require a trial or paid plan. The owner’s decisions are in Lane D questions.md on 20 November at 13:49, 13:54, 14:13 and 14:16. The watcher cleared the installed test box at 15:33 against [Lane K’s signed contract](https://github.com/waitron-io/waitron-cloud/blob/b3e15bb5d7cee08fdf5b8bcba665627e05a175a2/docs/superpowers/plans/2026-11-20-cloud-setup-pairing.md) and requested one Claude read, returned on 20 November at 15:44. The watcher cleared the prepared test key and continued v3 support at 15:51. Lane K supplied the amended field rules at 15:53.
 

@@ -1,11 +1,5 @@
 # A1188: starting the venue in the cloud when the box has died
 
-> **2026-12-24, A2380:** "What the owner is trusting Cloud with", §13 item 16 and the "Starting the
-> copy" step say Cloud holds keys that open the venue's secrets. That is no longer true. Cloud's key
-> opens the database in the daily copies; the secrets open only with the master key, and Cloud keeps
-> no spare of it.
-> [Decision](../../backlog/box.md#decisions-and-deliberate-limits).
->
 > **2026-11-07, A1418:** for a box with no other machine in its chart, the wait for a person after an
 > unplanned stop is replaced by a bounded wait of about a minute, then selling; after a deliberate
 > shutdown it still waits for a person. [A1418 design](2026-11-07-a1418-box-stop-intent-design.md) §3
@@ -209,7 +203,7 @@ back").
 ## 2. The dashboard: see, save and print the code (mock-up 5)
 
 The Cloud services screen gains one card, **Emergency start in the cloud**, shown when the venue is
-connected to Cloud (2026-12-25, D773: not shown when Cloud answers that it does not offer it):
+connected to Cloud:
 
 - what it is, in two sentences, with the daily price;
 - the emergency address, and the code hidden behind **Show code** (fetched from Cloud on press),

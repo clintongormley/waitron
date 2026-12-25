@@ -1317,8 +1317,6 @@ Only the settings in this inventory travel; it is not a copy of all application 
   on the same hardware does not retain their venue credentials.
   _2026-11-21: the export no longer carries print agents or a printer's agent id; the importing box
   enrols its own agent (branch fix/a-import-checks)._
-  _2026-12-24: USB, Bluetooth and network receipt printers now arrive switched on or off as they
-  were; office (A4), cloud and demo printers still arrive inactive (A2370)._
 - Product name keys, dining-table clearing state and short-name keys are omitted; import rebuilds
   the product/table keys through the modules' `afterImport` hooks
   (`packages/db/src/configuration-transfer.ts:74`, `:83`, `:112`,

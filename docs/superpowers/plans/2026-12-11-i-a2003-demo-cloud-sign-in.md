@@ -1,8 +1,6 @@
 # A2003 · Demo setup sign-in
 
 > **2026-12-24, D776:** during setup, Start from another tab of the same browser now also replaces an attempt whose venue is not yet recorded. Another browser is still refused while the attempt is live.
->
-> **2026-12-24, D773:** Start from another browser now replaces that attempt too.
 
 After creating the box administrator in Demo setup, you can sign up or sign in to Waitron Cloud, verify your account and return to the same tab. Provision saves the venue and the box finishes connecting after restart. A local demo has no Cloud registration. Go-live and public rollout are separate slices.
 

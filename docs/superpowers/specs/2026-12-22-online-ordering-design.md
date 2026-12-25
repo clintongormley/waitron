@@ -1,7 +1,7 @@
 # Online ordering: collection and table codes
 
 Status: approved by the owner, 22 December 2026 ("all good", with a new way to split equally, section 6).
-Collection and the first part of Table QR codes are built and hidden. For the lanes that build it and their plan readers.
+Nothing is built yet. For the lanes that build it and their plan readers.
 
 Decisions marked **owner** are quoted from the session of 22 December 2026. **My call** marks the
 session's own choices, which the owner saw before approving; section 12 lists them together. Statements about
@@ -160,9 +160,6 @@ seat.
 
 ## 6. Table codes
 
-**24 December 2026:** the Dashboard side of this section and drawing `d2` are replaced by
-[Table QR codes](2026-12-24-a2373-table-codes-design.md).
-
 `s1`–`s7`, `d2`.
 
 ### The code
@@ -288,7 +285,6 @@ by 30€, so the next person doesn't take the 20€ of tip and use it to pay the
 
 ## 7. Paying online
 
-- **24 December 2026.** If SumUp refuses the first request to create a payment page (HTTP 400, 401 or 403 with an empty body or valid JSON), you can try again once the box saves the refusal. If the reply is lost, the box keeps the amount reserved even if SumUp refuses a later request.
 - The box creates a SumUp checkout, sends the customer to its page, and treats the customer's return and SumUp's
   notification only as prompts to **ask SumUp for the result**. SumUp's own page says to verify every
   notification this way.
@@ -296,7 +292,7 @@ by 30€, so the next person doesn't take the 20€ of tip and use it to pay the
   webhook), which no screen uses yet and which stops at "paid" without recording a sale. It does not add a second one.
 - The payment is recorded **before** SumUp is asked to create the checkout (the Stripe version records it after), so a lost return, a closed phone or a box restart
   recovers it. It is followed until SumUp gives a final answer.
-- **An unfinished payment is cancelled at SumUp after 10 minutes**, or when the customer goes back. Once a payment page exists, its time, dishes or bill are released only
+- **An unfinished payment is cancelled at SumUp after 10 minutes**, or when the customer goes back. Its time, dishes or bill are released only
   once SumUp has accepted the cancellation or says the page has expired. If it ever turns out that money arrived for something already released, it is refunded
   automatically and a manager is told.
 - **Collection clarification (23 December 2026, §5 and the ordering contract).** When you press **Pay**, the box holds the time for ten minutes from the order’s confirmed opening time. If the box is waiting for its clock to be confirmed, the ten minutes start at confirmation.

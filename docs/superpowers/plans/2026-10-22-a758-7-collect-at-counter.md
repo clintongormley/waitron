@@ -1,8 +1,5 @@
 # A758-7 — "They'll collect it at the counter": implementation plan
 
-> 2026-12-24 (A2379): Finish table's counter link is removed. Move this bill now takes a paid bill to
-> the counter (`apps/server/src/move-paid-bill.ts`).
-
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Review path: FULL.** This slice moves a paid bill out of its party, which the database refuses

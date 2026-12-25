@@ -66,9 +66,6 @@ reading the code, what its settings reach:
    Voids and comps reasons each have per-language fields on their own screens, with no missing
    count and no Translate all. Those four join, as §4.7 says.
 
-   > 2026-12-24, A2364: Waitron's own five units are no longer listed; only the units a venue adds
-   > are.
-
 The owner approved the look from the frames below with "Looks right".
 
 ## 3. The frames

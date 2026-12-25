@@ -261,8 +261,6 @@ Do this before final 5/6 release qualification even though the spec's slice numb
 ### Task 8.2: validated configuration and durable handoff
 
 > 2026-11-21: print agents and a printer's agent id no longer travel in a configuration export (branch fix/a-import-checks), so the Red step's agent assertions become "no agent arrives".
->
-> 2026-12-24: USB, Bluetooth and network receipt printers arrive switched on or off as they were; only office (A4), cloud and demo printers arrive inactive (A2370).
 
 **Interfaces:** `prepareLivePreview(input:{actor:FreshAdminReceipt,target:ReviewedLiveDefaults},deps:PrepareLiveDeps):Promise<PrepareLivePreview>` in `prepare-live-api.ts`, preview includes digest/module versions/copy-reconnect list, no secrets. `writePrepareLiveHandoff(input:CheckedHandoff):Promise<PendingCutover>` in `prepare-live-store.mjs`; record fields: version, operationId, hostId, sourceVenueId, target='fresh-live', configurationDigest, moduleVersions, authorizingActor, confirmed defaults/digest and phase. Bundle encrypted under host-owned random key independent of venue ring in `/var/lib/waitron-host/prepare-live/<operationId>/` on the separately mounted `@host-state`, root-only, outside OS/venue rollback and every removal path. Missing/wrong host-state mount refuses before writing; never fall through into its underlying root directory. `readPrepareLiveHandoff(operationId:string):Promise<PendingCutover>` reopens, authenticates and validates before permission to remove.
 
