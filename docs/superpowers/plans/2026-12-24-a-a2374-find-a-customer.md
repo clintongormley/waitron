@@ -95,6 +95,8 @@ I wrote those rows by script, in the order the product writes them. The links of
 
 ## 5. Pull request 1: the list, and Find a bill on the till
 
+> 25 December 2026: built as two, cut at the till's screen, as the watcher said (24 Dec, 18:58), because the whole would pass 1,350 product lines. **1a, the box:** 1.1 to 1.7, the box's part of 1.8, and 1.10. After it, words typed with Any date chosen find a guest by name, phone or email, and quickly. **1b, the till:** its part of 1.8, 1.9 and 1.11, stacked on 1a. After it, typing looks at every date by itself, and a row names its guest.
+
 ### How the list works
 
 1. It is a small database of its own in the server's memory, apart from the restaurant's. It holds one line for each order and for each person's detail.
@@ -176,12 +178,15 @@ Root guards: `english-only`, `product-file-size`, `staff-catalogues`, `classific
 
 **Risks:** the zone limit, and memory after several years. No migration, no new permission. **It changes no file on the fiscal paths**; compared with `fiscal-paths.txt`, the block below matches none.
 
+**Pull request 1a, the box**
+
 ```
 Land-check:
-product: 1000-1350
-tests: 1000-1400
+product: 900-1050
+tests: 2000-2350
 files:
 - packages/shared/src/word-search*.ts
+- packages/shared/src/party-name*.ts
 - packages/shared/src/index.ts
 - packages/module/src/module.ts
 - packages/module/src/search-source.ts
@@ -194,19 +199,33 @@ files:
 - packages/composition/src/modules.ts
 - packages/db/src/classification.ts
 - packages/db/src/classification.test.ts
-- packages/db/src/english-only.ts
+- packages/orders-sales/src/find-bill-*.ts
 - apps/server/README.md
 - apps/server/src/customer-search-*.ts
+- apps/server/src/testing/customer-search.ts
+- apps/server/src/testing/bill-venue.ts
+- apps/server/src/modules.ts
 - apps/server/src/job-catalogue.ts
 - apps/server/src/job-catalogue.test.ts
-- apps/server/src/health.test.ts
 - apps/server/src/boot.ts
-- apps/server/src/boot.test.ts
+- apps/server/src/boot.customer-search.test.ts
 - apps/server/src/till-api-deps.ts
+- apps/server/src/till-table-routes.ts
+- apps/server/src/floor-today-seat-api.test.ts
 - apps/server/src/find-bill-*.ts
-- apps/server/src/guide/*/table-service.md
 - apps/server/test-durations.json
 - apps/dashboard/src/i18n/alert-messages.ts
+- docs/superpowers/plans/2026-12-24-a-a2374-find-a-customer.md
+- docs/superpowers/specs/2026-12-24-a2374-find-a-customer-design.md
+```
+
+**Pull request 1b, the till**
+
+```
+Land-check:
+product: 230-330
+tests: 150-260
+files:
 - apps/till/src/api/find-bill-types.ts
 - apps/till/src/api/find-bill-api.ts
 - apps/till/src/api/find-bill-client.test.ts
@@ -215,8 +234,9 @@ files:
 - apps/till/src/till-app-find-bill*.test.ts
 - apps/till/src/i18n/strings.ts
 - apps/till/src/i18n/strings/find-bill*.ts
-- docs/developers/conventions-data.md
+- apps/server/src/guide/*/table-service.md
 - docs/superpowers/plans/2026-12-24-a-a2374-find-a-customer.md
+- docs/superpowers/specs/2026-12-24-a2374-find-a-customer-design.md
 ```
 
 ## 6. Pull request 2: who the guest is
