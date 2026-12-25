@@ -22,7 +22,13 @@ import type { Decimal } from "@waitron/shared";
 import { ZERO, money } from "./bill-allocation.js";
 import { findSubmission, requireRefundableBill } from "./bill-payments.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
-import { closedBillMoney, refundsOfPayments, undecidedPayments } from "./closed-bill-money.js";
+import { readBillAdvances } from "./bill-advances.js";
+import {
+  advanceExcessCentsSql,
+  closedBillMoney,
+  refundsOfPayments,
+  undecidedPayments,
+} from "./closed-bill-money.js";
 import { excessShares, overpaidShares, readBillBalance, type BillBalance } from "./bill-balance.js";
 import { overpaidBy } from "./bill-payment-money.js";
 import {
@@ -112,6 +118,8 @@ export async function keepOverpaidAsTip(
     : undefined;
   const mealExtra = Math.max(0, -(owed ?? 0));
   const settled = undecided.length > 0 || mealExtra > 0;
+  const own = undecided.reduce((sum, move) => sum + move.cents, mealExtra);
+  await refuseAdvanceExcess(tx, workingOrderId, ask.overpaid, own);
   if (dashboard && !settled)
     throw new AppError("bill.overpaid_changed", { workingOrderId, overpaid: money(ZERO) });
   if (
@@ -129,7 +137,7 @@ export async function keepOverpaidAsTip(
     throw new AppError("submission.id_reused", { submissionId });
   const { excess: billExtra, held, advances } = await readBillExcess(tx, workingOrderId);
   const excess = settled
-    ? centsToDecimal(undecided.reduce((sum, move) => sum + move.cents, mealExtra))
+    ? centsToDecimal(own)
     : (await isReopenedIn(tx, null, workingOrderId))
       ? await reopenedOverpaid(tx, workingOrderId)
       : (issuedExtra ?? billExtra);
@@ -184,6 +192,28 @@ export async function keepOverpaidAsTip(
       moneyMoved: issuedExtra !== undefined,
     });
   return readBillBalance(tx, workingOrderId, { now: deps.clock.now().instant });
+}
+
+/** Refuses to keep more of a closed bill's extra than the `own` cents its own payments hold: the rest
+ * is on an advance's receipt, which only giving it back corrects. */
+async function refuseAdvanceExcess(
+  tx: Transaction,
+  workingOrderId: string,
+  asked: Decimal,
+  own: number,
+): Promise<void> {
+  if (decimalToCents(asked) <= own) return;
+  const row = tx.get<{ excess: number }>(sql`
+    select ${advanceExcessCentsSql(sql`s.id`, sql`wo.id`)} as excess
+    from working_orders wo left join sales s on s.working_order_id = wo.id
+    where wo.id = ${workingOrderId} and wo.status = 'settled'`);
+  if (!row?.excess) return;
+  const advances = await readBillAdvances(tx, [workingOrderId]);
+  throw new AppError("bill.below_advances", {
+    workingOrderId,
+    advances: money(advancesTakenOff(advances, workingOrderId)),
+    excess: centsToDecimal(row.excess),
+  });
 }
 
 export async function excessPayments(

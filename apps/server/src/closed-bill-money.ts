@@ -239,6 +239,23 @@ function giveBacksSql(sale: SQL, each: SQL): SQL {
       where ${correctivesOf(sql`gc`, sale)} and ${givenBackSql(sql`gc`)})`;
 }
 
+/** What the settled bill `bill`'s advances hold, in cents, over what its sale `sale` and the
+ * corrections its reopenings filed take off for them; a deduction reversed outside a reopening still
+ * counts, as in {@link owedCentsSql}. A booking's payment counts for no more than the bill took of
+ * it. */
+export function advanceExcessCentsSql(sale: SQL, bill: SQL): SQL {
+  return sql`max(0, coalesce((select sum(min(
+          av.total + coalesce((select sum(ac.total) from sales ac
+            where ${correctivesOf(sql`ac`, sql`av.id`)}), 0),
+          case when ap.method = 'booking_advance' then ap.applied else av.total end))
+        from bill_payments ap join bill_advances ba on ba.bill_payment_id = ap.id
+        join sales av on av.id = ba.advance_sale_id where ap.working_order_id = ${bill}), 0)
+      - ${deductedBySql(sale)}
+      - coalesce((select sum(${deductedBySql(sql`dc.id`)}) from sales dc
+        where ${correctivesOf(sql`dc`, sale)}
+          and exists(select 1 from bill_reopenings dr where dr.corrective_sale_id = dc.id)), 0))`;
+}
+
 /** What the bill owes on its sale, in cents: the sale's total and its correctives', excluding advance reversals
  * outside a reopening. A reopened bill already refunds those on the advance itself. Subtract {@link keptCentsSql}. */
 function beforeHeldSql(sale: SQL, bill: SQL): SQL {

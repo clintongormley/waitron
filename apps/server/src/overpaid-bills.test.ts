@@ -5,12 +5,14 @@ import { readVenueClock, taxpayer, type Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { createProduct } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { loginWithPin } from "@waitron/identity";
 import { payments } from "@waitron/payments";
-import { businessDayAt, businessDayBounds } from "@waitron/shared";
+import { businessDayAt, businessDayBounds, saleId as brandSaleId } from "@waitron/shared";
 import { liftPaymentGuard } from "@waitron/payments/src/testing/lift-payment-guard.js";
 import { readBillBalance } from "./bill-balance.js";
 import { readBillEditState } from "./bill-editing.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
+import { creditToZero } from "./cancel-credit.js";
 import { parseTransactionsQuery } from "./find-bill-query.js";
 import { readFindTransactions } from "./find-bill-transactions.js";
 import { overpaidBillAlertSource } from "./overpaid-bill-alert.js";
@@ -26,6 +28,7 @@ import {
   torteByReaderBody,
   type BillVenue,
 } from "./testing/bill-venue.js";
+import { bookedParty } from "./testing/booked-party.js";
 import { cancelItemHttp, cancelReasonId } from "./testing/cancel-line.js";
 import { newDayCloseJob } from "./testing/day-close-job.js";
 import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
@@ -676,6 +679,93 @@ it.each<[string, () => Promise<PaidBill>, string, "refund" | "keep", string?]>([
     expect(closes(billId)).toEqual({ how: [how], filed: 1 });
   },
 );
+
+/** €20.00 paid with its own receipt and €6.00 with the bill's, and the bill then cut to €12.00. */
+async function belowItsAdvance(): Promise<PaidBill> {
+  const { tabId: billId } = await seatedWith(venue, "Salad bowl", "Soup");
+  const advance = await takeContribution(venue, billId, "20.00", { ownReceipt: true });
+  const cash = await takeContribution(venue, billId, "6.00");
+  expectOk(await fixture.reopenInPlace(venue, billId));
+  expectOk(await steps.discountDish(billId, "Salad bowl", "14.00"));
+  return { billId, payments: [advance, cash] };
+}
+
+it("lists what an advance holds over its bill, with cash held beside it, and drops it once refunded", async () => {
+  await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
+  const { billId, payments } = await belowItsAdvance();
+  const [advance, cash] = payments;
+  await dayCloses();
+  expect(closes(billId)).toEqual({ how: ["day_close"], filed: 1 });
+
+  expect(await shown(billId)).toEqual({ ...everywhere("14.00"), till: "6.00" });
+
+  expectOk(await refund(billId, cash!, "6.00"));
+  expect(await shown(billId)).toEqual({ ...everywhere("8.00"), till: "0.00" });
+
+  expectOk(await fixture.reopenInPlace(venue, billId, adminPin()));
+  expectOk(await refund(billId, advance!, "8.00"));
+  expect(venue.db.all(sql`select status from working_orders where id = ${billId}`)).toEqual([
+    { status: "settled" },
+  ]);
+  expect(await shown(billId)).toEqual(nowhere());
+});
+
+it("lists an advance on a bill the day close closed with no dish left", async () => {
+  const { tabId: billId } = await seatedWith(venue, "Salad bowl", "Soup");
+  await takeContribution(venue, billId, "20.00", { ownReceipt: true });
+  const { tabId: other } = await seatedWith(venue, "Soup");
+  // The till refuses to leave a bill below its advance.
+  venue.db
+    .run(sql`update working_order_lines set working_order_id = ${other}, line_no = line_no + 100
+    where working_order_id = ${billId}`);
+  expect((await closeBillOnNextDay(venue, billId)).outcome.kind).toBe("closed_empty");
+  nextDay();
+
+  expect(await shown(billId)).toEqual(everywhere("20.00", { closedAtDayClose: true }));
+});
+
+it("never lists the advance of a bill credited whole", async () => {
+  const { tabId: billId } = await seatedWith(venue, "Salad bowl", "Soup");
+  await takeContribution(venue, billId, "20.00", { ownReceipt: true });
+  await takeContribution(venue, billId, "6.00");
+  const { id } = await fixture.invoiceOf(venue, billId);
+  await inTx(venue, async (tx) => {
+    const { deviceId, adminId: personId, backend, clock, cfg } = venue;
+    const { id: sessionId } = await loginWithPin(tx, { deviceId, personId, pin: "1234" });
+    const receipt = { id: brandSaleId(id), total: 600 };
+    const ask = { reason: "other", personId, askedAt: cfg.origin } as const;
+    await creditToZero(tx, { backend, clock }, cfg, receipt, { sessionId }, ask);
+  });
+  nextDay();
+  expect(await shown(billId)).toMatchObject({ findABill: [], alerts: 0, sales: [] });
+});
+
+it("never lists what Keep the difference left of a booking's payment", async () => {
+  const { billId, advanceSaleId } = await bookedParty(
+    { venue, offerFor: () => venue.offerFor("Soup") },
+    "Set dinner",
+    { quantity: "1" },
+  );
+  expectOk(
+    await send(venue.app, venue.cookie, "POST", `/api/working-orders/${billId}/booking-payments`, {
+      submissionId: randomUUID(),
+      advanceSaleId,
+      keepDifference: true,
+      expectedKept: "994.00",
+      override: { personId: venue.adminId, pin: "1234" },
+    }),
+  );
+  nextDay();
+  expect(await shown(billId)).toMatchObject({ findABill: [], alerts: 0, sales: [] });
+});
+
+it("never lists an advance its bill takes off whole", async () => {
+  const { tabId: billId } = await seatedWith(venue, "Salad bowl", "Soup");
+  await takeContribution(venue, billId, "20.00", { ownReceipt: true });
+  await takeContribution(venue, billId, "6.00");
+  nextDay();
+  expect(await shown(billId)).toEqual(nowhere());
+});
 
 it.each(["refund", "keep"])(
   "lists what a paid bill closed with Print was overpaid from the next business day until a %s settles it",
