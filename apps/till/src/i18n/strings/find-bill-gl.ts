@@ -124,7 +124,6 @@ export const galicianFindBill = {
   "found_booking.has_paid": "Esta reserva ten {amount} pagados.",
   "found_booking.closed": "Xa non se pode cambiar esta reserva.",
   "found_booking.load_failed": "Non se puido cargar a reserva.",
-  "found_booking.tables_failed": "Non se puideron cargar as mesas.",
   "found_booking.date_required": "Falta a data",
   "found_booking.time_required": "Falta a hora",
   "find_page.newest_first": "As máis recentes primeiro",

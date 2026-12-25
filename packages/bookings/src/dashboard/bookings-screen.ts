@@ -47,6 +47,7 @@ import { isCalendarDate } from "@waitron/shared";
 import { t, bookingStatusName, guestsText } from "./strings.js";
 import { codeMessage, currentLocale } from "@waitron/dashboard-kit";
 import { bookingHref, bookingsPath } from "./bookings-address.js";
+import { paymentLineStyles } from "@waitron/ui/src/booking-payment-line.js";
 import { bookingsScreenStyles } from "./bookings-screen-styles.js";
 import { today } from "./date-utils.js";
 import { BookingActions } from "./booking-actions.js";
@@ -65,6 +66,7 @@ export class BookingsScreen extends LitElement {
     emptyReadMessageStyles,
     firstReadNoticeStyles,
     ListRefusalActions.styles,
+    paymentLineStyles,
     bookingsScreenStyles,
     css`
       .read-kept > [data-first-read-failed] {

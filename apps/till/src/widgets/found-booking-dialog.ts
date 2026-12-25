@@ -1,4 +1,10 @@
-import { addDecimal, decimal, formatMoney, formatWeekdayDate } from "@waitron/shared";
+import {
+  addDecimal,
+  decimal,
+  formatMoney,
+  formatWeekdayDate,
+  MAX_GUEST_COUNT,
+} from "@waitron/shared";
 import {
   baseStyles,
   detailListStyles,
@@ -24,6 +30,7 @@ import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { asRefusal } from "../state/draft-sync.js";
 import { failedTillRead, type FailedReadView } from "../state/first-read.js";
+import { APPROVER_REFUSALS } from "../state/late-send.js";
 import { PHONE_WIDTH } from "./chooser-styles.js";
 import { decreaseLabel, increaseLabel } from "./count-row.js";
 import { firstReadNotice, firstReadNoticeStyles } from "./first-read-notice.js";
@@ -206,7 +213,7 @@ export class TillFoundBookingDialog extends LitElement {
       this.#scope = scope;
       scope.commit(this.draft);
     } catch {
-      this.refusal = t("found_booking.tables_failed");
+      this.refusal = t("floor.read_failed");
     } finally {
       this.busy = false;
     }
@@ -253,7 +260,7 @@ export class TillFoundBookingDialog extends LitElement {
       if (!this.isConnected) return;
       const code = asRefusal(error)?.refused ?? "server.internal";
       const unapproved = code === "authorization.not_permitted";
-      if (override && (unapproved || code === "pin.invalid" || code === "pin.throttled")) {
+      if (override && (unapproved || APPROVER_REFUSALS.has(code))) {
         this.approval = { write, error: approverRefusal(error, override.personId) };
         return;
       }
@@ -306,7 +313,7 @@ export class TillFoundBookingDialog extends LitElement {
       <wt-count-row
         name="partySize"
         .min=${1}
-        .max=${999}
+        .max=${MAX_GUEST_COUNT}
         .label=${t("seat.guest_count")}
         .decreaseLabel=${decreaseLabel}
         .increaseLabel=${increaseLabel}

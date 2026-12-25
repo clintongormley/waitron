@@ -120,6 +120,8 @@ describe("a booking's payments", () => {
     );
     expect(lines[0]).toBe(expected);
     expect(lines[1]).toContain(language === "en" ? "Receipt S/118" : "Ticket S/118");
+    const word = el.shadowRoot!.querySelector("[data-test=payment-line] span")!;
+    expect(getComputedStyle(word).whiteSpace).toBe("nowrap");
   });
 
   const KEPT = {

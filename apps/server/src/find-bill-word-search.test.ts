@@ -16,7 +16,6 @@ import { correctionReasonFor, seedWorkingOrder } from "@waitron/db/testing/seed.
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { addDay } from "@waitron/shared";
 import { payments } from "@waitron/payments";
-import { setProfileServiceAccess } from "@waitron/venue-service";
 import { salesFound } from "./find-bill-word-search.js";
 import type { TransactionRow, TransactionsPage } from "./find-bill-types.js";
 import type { Logger } from "./logger.js";
@@ -34,6 +33,7 @@ import { createTable } from "./testing/live-table.js";
 import { markDelivered } from "./testing/full-invoice-give-back.js";
 import {
   collect,
+  onlyCounter,
   placedIssuedBill,
   provisionOrderVenue,
   type OrderVenue,
@@ -145,24 +145,6 @@ async function refundOf(saleId: string, completedAt: string) {
   });
 }
 
-/** Lets the till's device see only the counter's zone. */
-const onlyCounter = () =>
-  inTx(venue, async (tx) => {
-    const [device] = await tx
-      .select({ profile: devices.deviceProfileId })
-      .from(devices)
-      .where(eq(devices.id, venue.deviceId));
-    const [zone] = await tx
-      .select({ departmentId: floorZones.departmentId })
-      .from(floorZones)
-      .where(eq(floorZones.id, venue.counterZone));
-    await setProfileServiceAccess(tx, device!.profile, {
-      departmentId: zone!.departmentId,
-      allowedZoneIds: [venue.counterZone],
-      startingZoneId: venue.counterZone,
-    });
-  });
-
 type Page = TransactionsPage & { rows: TransactionRow[] };
 
 async function ask(app: Hono, params: Record<string, string>) {
@@ -223,7 +205,7 @@ describe("with the list ready", () => {
     const typed = ["marta", "612345678", "1187", "2299", "43.21", "43.21 marta"];
     // The refund is of another amount.
     for (const q of typed) expect((await search(q)).total, q).toBe(q === "43.21" ? 2 : 3);
-    await onlyCounter();
+    await onlyCounter(venue);
     for (const q of typed) {
       const page = await search(q);
       expect(idsOf(page), q).toEqual([`sale:${seen.saleId}`]);
@@ -250,14 +232,14 @@ describe("with the list ready", () => {
       all: [hidden.saleId, seen.saleId].sort(),
       exact: [hidden.saleId],
     });
-    await onlyCounter();
+    await onlyCounter(venue);
     expect(await read()).toEqual({ all: [seen.saleId], exact: [] });
   });
 
   it("still finds, on a device limited to some zones, a sale that belongs to no order", async () => {
     const id = await sale({ invoiceNumber: 2299 });
     const { search } = await tillWithList();
-    await onlyCounter();
+    await onlyCounter(venue);
     expect(idsOf(await search("2299"))).toEqual([`sale:${id}`]);
   });
 
@@ -293,7 +275,7 @@ describe("with the list ready", () => {
     const ofBill = ["marta", "rosa", "1187", "marta harbour", "rosa 0091"];
     for (const q of [...own, ...ofBill])
       expect(idsOf(await search(q)), q).toContain(`sale:${returned}`);
-    await onlyCounter();
+    await onlyCounter(venue);
     for (const q of own)
       expect(await search(q), q).toMatchObject({
         total: 1,
@@ -307,7 +289,7 @@ describe("with the list ready", () => {
     const whole = await receipt();
     await guest(whole.orderId, "Ana", "marta.ruiz@example.org.es");
     const { search } = await tillWithList();
-    await onlyCounter();
+    await onlyCounter(venue);
     const typed = ["marta.ruiz@example.org", "marta.ruiz@example.org.uk"];
     const before = [];
     for (const q of typed) before.push(idsOf(await search(q)));
@@ -322,7 +304,7 @@ describe("with the list ready", () => {
   it("finds the same whether or not a hidden zone holds the phone typed in pieces", async () => {
     const seen = await receipt({ label: "Room 612 at 345" });
     const { search } = await tillWithList();
-    await onlyCounter();
+    await onlyCounter(venue);
     expect(idsOf(await search("612 345"))).toEqual([`sale:${seen.saleId}`]);
     await receipt({ zoneId: venue.zoneId, label: "Marta 612345" });
     expect(idsOf(await search("612 345"))).toEqual([`sale:${seen.saleId}`]);
@@ -342,7 +324,7 @@ describe("with the list ready", () => {
       await change(reopened.orderId, { reopenedFrom: old.orderId });
     });
     const { search } = await tillWithList();
-    await onlyCounter();
+    await onlyCounter(venue);
     expect(idsOf(await search("ruiz"))).toEqual([`sale:${into.saleId}`]);
     expect(idsOf(await search("vega"))).toEqual([`sale:${reopened.saleId}`]);
   });
@@ -563,7 +545,7 @@ describe("with more than a thousand matches", () => {
       expect(page, JSON.stringify(params)).not.toHaveProperty("more");
     }
 
-    await onlyCounter();
+    await onlyCounter(venue);
     // 1,002 are left, so the two hidden ones may not have taken a place among the thousand.
     const allowed = await search("terrace");
     expect(allowed).toMatchObject({ total: 1_000, more: true });
@@ -588,7 +570,7 @@ describe("with more than a thousand matches", () => {
 
   it("says nothing of more at a thousand exactly", async () => {
     const made = await terrace(1_002);
-    await onlyCounter();
+    await onlyCounter(venue);
     const { search } = await tillWithList();
     const page = await search("terrace");
     expect(made).toHaveLength(1_002);
@@ -773,7 +755,7 @@ describe("the bookings still to come", () => {
     const free = await coming({ bookingTime: "22:00:00" });
     const { search } = await tillWithList();
     expect(upcoming(await search("marta"))).toEqual(expect.arrayContaining([hidden]));
-    await onlyCounter();
+    await onlyCounter(venue);
     expect(upcoming(await search("marta"))).toEqual([near, free]);
   });
 });

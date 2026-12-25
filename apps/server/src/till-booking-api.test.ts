@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { bookings } from "@waitron/bookings";
-import { devices, floorZones, sales, workingOrders, type Transaction } from "@waitron/db";
+import { sales, workingOrders, type Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   createPinThrottle,
@@ -12,14 +12,13 @@ import {
 } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { addDay } from "@waitron/shared";
-import { setProfileServiceAccess } from "@waitron/venue-service";
 import { ALL_MODULE_PERMISSIONS } from "./modules.js";
 import * as pinCheck from "./pin-check-ahead.js";
 import { inTx, seatedWith, send } from "./testing/bill-venue.js";
 import { issueBookingPayment, venueToday } from "./testing/booked-party.js";
 import { bookingPaymentCredit } from "./testing/booking-payment-credit.js";
 import { createTable } from "./testing/live-table.js";
-import { provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
+import { onlyCounter, provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
 import { SESSION_COOKIE } from "./till-session.js";
 
 const suite = useVenueDb({
@@ -78,21 +77,6 @@ const refused = (status: number, code: string, params: object = {}) => ({
   status,
   json: { code, params },
 });
-
-/** Lets the till's profile work in the counter's zone only. */
-const onlyCounter = () =>
-  inTx(venue, async (tx) => {
-    const [device] = await tx
-      .select({ profile: devices.deviceProfileId })
-      .from(devices)
-      .where(eq(devices.id, venue.deviceId));
-    const [zone] = await tx.select().from(floorZones).where(eq(floorZones.id, venue.counterZone));
-    await setProfileServiceAccess(tx, device!.profile, {
-      departmentId: zone!.departmentId,
-      allowedZoneIds: [venue.counterZone],
-      startingZoneId: venue.counterZone,
-    });
-  });
 
 it("everybody reads name, phone and note, the payments, and who may approve a change", async () => {
   const id = await book();
@@ -185,7 +169,7 @@ it("stops taking PINs after too many wrong ones", async () => {
 it("refuses a table outside the zones, now or chosen", async () => {
   const hidden = await book();
   const free = await book({ tableId: null });
-  await onlyCounter();
+  await onlyCounter(venue);
   const outside = refused(403, "service_zone.not_allowed", { zoneId: venue.zoneId });
   expect(await read(hidden)).toEqual(outside);
   expect(await change(hidden, { partySize: 6, ...approve() })).toEqual(outside);
@@ -216,7 +200,7 @@ it.each([
   ],
 ] as const)("refuses %s while the PIN was checked", async (_what, code, meanwhile) => {
   const id = await book({ tableId: null });
-  await onlyCounter();
+  await onlyCounter(venue);
   const ahead = pinCheck.withPinCheckAhead;
   const spy = vi.spyOn(pinCheck, "withPinCheckAhead").mockImplementation(async (...args) => {
     await inTx(venue, async (tx) => {

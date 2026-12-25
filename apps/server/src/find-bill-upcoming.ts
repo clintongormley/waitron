@@ -16,13 +16,16 @@ export async function readUpcoming(
 ): Promise<UpcomingBooking[]> {
   const { timeZone } = await readVenueClock(tx);
   const coming = await seat.upcoming(tx, withoutAmount, civilDateOf(now, timeZone));
-  const tableIds = coming.flatMap(({ tableId }) => tableId ?? []);
-  const tables = await tx
-    .select({ id: diningTables.id, zoneId: diningTables.zoneId })
-    .from(diningTables)
-    .where(inArray(diningTables.id, [...new Set(tableIds)]));
-  const zones = new Map(tables.map(({ id, zoneId }) => [id, zoneId]));
   const scope = await readZoneScope(tx, profileId);
+  const tableIds = coming.flatMap(({ tableId }) => tableId ?? []);
+  const tables =
+    scope === null
+      ? []
+      : await tx
+          .select({ id: diningTables.id, zoneId: diningTables.zoneId })
+          .from(diningTables)
+          .where(inArray(diningTables.id, [...new Set(tableIds)]));
+  const zones = new Map(tables.map(({ id, zoneId }) => [id, zoneId]));
   return coming
     .filter(({ tableId }) => tableId === null || inScope(scope, zones.get(tableId)))
     .map(({ id, bookingDate, bookingTime, partySize, contactName, tableName }) => ({

@@ -13,7 +13,7 @@ export interface BookingPaymentFacts {
   usedOn: { table: string | null } | null;
 }
 
-/** For a shadow root that draws {@link paymentLines} itself. */
+/** For a shadow root that draws {@link paymentLine} or {@link paymentLines} itself. */
 export const paymentLineStyles = css`
   [part="booking-payment-line"] {
     display: block;
@@ -54,7 +54,7 @@ export function paymentLine(
     const name = /^\{(\w+)\}$/.exec(piece)?.[1];
     if (name === undefined) return piece;
     if (name === "purpose") return parts[name];
-    return html`<span class="whole" part="booking-payment-word">${parts[name]}</span>`;
+    return html`<span part="booking-payment-word">${parts[name]}</span>`;
   })}`;
 }
 

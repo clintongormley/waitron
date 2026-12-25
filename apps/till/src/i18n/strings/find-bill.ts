@@ -125,7 +125,6 @@ export const catalanFindBill = {
   "found_booking.has_paid": "Aquesta reserva té {amount} pagats.",
   "found_booking.closed": "Aquesta reserva ja no es pot canviar.",
   "found_booking.load_failed": "No s’ha pogut carregar la reserva.",
-  "found_booking.tables_failed": "No s’han pogut carregar les taules.",
   "found_booking.date_required": "Falta la data",
   "found_booking.time_required": "Falta l’hora",
   "find_page.newest_first": "Els més recents primer",

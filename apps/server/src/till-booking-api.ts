@@ -8,7 +8,7 @@ import {
   requirePeriod,
   requireUuidParam,
 } from "@waitron/server-kit";
-import { AppError } from "@waitron/shared";
+import { AppError, MAX_GUEST_COUNT } from "@waitron/shared";
 import type { Context, Hono } from "hono";
 import { invalid } from "./bill-allocation.js";
 import { bookingAdvanceServices } from "./booking-advance.js";
@@ -34,7 +34,9 @@ function parseChange(body: Body): Change {
   const change: Change = {
     ...(bookingDate !== undefined && { bookingDate: requirePeriod(bookingDate, "bookingDate") }),
     ...(time !== undefined && { bookingTime: bookingTime(time, "bookingTime") }),
-    ...(partySize !== undefined && { partySize: whole(partySize, "partySize", 1, 999) }),
+    ...(partySize !== undefined && {
+      partySize: whole(partySize, "partySize", 1, MAX_GUEST_COUNT),
+    }),
     ...(tableId !== undefined && {
       tableId: requireNullableBodyUuid(tableId, "tableId")?.toLowerCase() ?? null,
     }),

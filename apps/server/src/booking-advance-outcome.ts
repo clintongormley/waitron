@@ -54,7 +54,8 @@ export async function refuseWaitingAdvances(
   tx: Transaction,
   saleIds: readonly string[],
 ): Promise<void> {
-  await refuseUnlessConfirmed(tx, await advancesLeftWaiting(tx, saleIds), []);
+  if ((await advancesLeftWaiting(tx, saleIds)).size > 0)
+    throw new AppError("booking.payments_changed", {});
 }
 
 /**

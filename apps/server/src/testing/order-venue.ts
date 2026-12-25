@@ -4,7 +4,7 @@ import { placeOrder } from "./order-writer-fixture.js";
 import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
 import { and, eq } from "drizzle-orm";
-import { devices, invoiceSeries, saleLines, sales } from "@waitron/db";
+import { devices, floorZones, invoiceSeries, saleLines, sales } from "@waitron/db";
 import type { Database, Transaction } from "@waitron/db";
 import { recordCorrection, recordSale, recordVoid } from "@waitron/core";
 import { loginWithPin, startManagementSession } from "@waitron/identity";
@@ -15,6 +15,7 @@ import {
   type HardwareUnit,
   type SaleOrigin,
 } from "@waitron/shared";
+import { setProfileServiceAccess } from "@waitron/venue-service";
 import type { Logger } from "../logger.js";
 import { ALL_MODULES, enabledCustomerBookings } from "../modules.js";
 import { mountOrdersApi } from "../orders-api.js";
@@ -50,6 +51,21 @@ export interface OrderVenue extends BillVenue {
 }
 
 const quiet: Logger = () => {};
+
+/** Lets the first till's profile, which the second till shares, work in the counter's zone only. */
+export const onlyCounter = (venue: OrderVenue) =>
+  inTx(venue, async (tx) => {
+    const [device] = await tx
+      .select({ profile: devices.deviceProfileId })
+      .from(devices)
+      .where(eq(devices.id, venue.deviceId));
+    const [zone] = await tx.select().from(floorZones).where(eq(floorZones.id, venue.counterZone));
+    await setProfileServiceAccess(tx, device!.profile, {
+      departmentId: zone!.departmentId,
+      allowedZoneIds: [venue.counterZone],
+      startingZoneId: venue.counterZone,
+    });
+  });
 
 export async function provisionOrderVenue(
   db: Database,
