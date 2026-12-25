@@ -6,7 +6,9 @@ import { receiptLabelsFor } from "@waitron/country-packs";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { computeDailyClose, computeTopSellers } from "@waitron/reporting";
-import { businessDayAt } from "@waitron/shared";
+import { insertAttempting } from "@waitron/payments";
+import { businessDayAt, decimal, workingOrderId as brandWorkingOrderId } from "@waitron/shared";
+import { createDepartment } from "@waitron/venue-service";
 import { readBillEditState } from "./bill-editing.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { DAILY_REPORT_MAIL_SETTINGS } from "./daily-report-mail-settings.js";
@@ -36,6 +38,7 @@ import {
   finishTable,
   payInCash,
   printBill,
+  printReopened,
   reopenInPlace,
   serve,
 } from "./testing/split-after-print-fixture.js";
@@ -144,6 +147,35 @@ async function holdDish(billId: string) {
   );
 }
 
+/** Puts another table's held Small plate on the bill, in the database: the till refuses to add one to
+ * a finished table. */
+async function heldDishOnto(billId: string) {
+  const { tabId } = await seatedWith(venue(), "Small beer");
+  await holdDish(tabId);
+  venue().db.run(sql`update working_order_lines set working_order_id = ${billId}, line_no = 101
+    where id = ${await lineIdOf(venue(), tabId, 2)}`);
+}
+
+/** An unsent Small plate on the bill, written to the database: the till refuses to save one on a
+ * finished table. */
+function unsentBasket(billId: string) {
+  const { db, operatorId } = venue();
+  const draftId = randomUUID();
+  db.run(sql`insert into order_drafts (id, party_id, bill_id, owner_id, created_at, updated_at)
+    values (${draftId}, ${partyOf(billId)}, ${billId}, ${operatorId}, ${new Date().toISOString()},
+      ${new Date().toISOString()})`);
+  db.run(sql`insert into order_draft_lines (id, draft_id, added_at, position, menu_item_id, options,
+      extras, quantity)
+    values (${randomUUID()}, ${draftId}, ${new Date().toISOString()}, 1,
+      ${advanceVenue.offerFor("Small plate")}, '[]', '[]', 1000)`);
+}
+
+/** A €5.00 cash tip on the bill, its meal's money given back. */
+async function storeTip(billId: string) {
+  const id = await storeCash(venue(), billId, "5.00");
+  venue().db.run(sql`update bill_payments set applied = 0, tip = 500 where id = ${id}`);
+}
+
 /** Reopens the bill at the time the day close runs, so after the business day began. */
 async function reopenNextDay(billId: string) {
   const { clock, appAt } = venue();
@@ -160,6 +192,30 @@ async function cancelDish(billId: string, lineNo: number) {
       approver: settled.ADMIN_PIN(),
     }),
   );
+}
+
+/** A booking's bill, paid with the booking's payment, an advance and cash, then reopened with €150.00
+ * off: it comes to €1,050.00, below the €1,100.00 of the first two. */
+async function reopenedBelowBookingPayment(): Promise<string> {
+  const { billId, advanceSaleId } = await bookedParty(
+    { ...advanceVenue, offerFor: () => advanceVenue.offerFor("Tasting menu") },
+    "Set dinner",
+    { quantity: "10" },
+  );
+  ok(
+    await send(
+      venue().app,
+      venue().cookie,
+      "POST",
+      `/api/working-orders/${billId}/booking-payments`,
+      { submissionId: randomUUID(), advanceSaleId },
+    ),
+  );
+  await advances.advance(billId, "100.00");
+  await settled.pay(billId, "cash", "100.00");
+  await reopen(billId);
+  ok(await settled.billDiscount(billId, "150.00"));
+  return billId;
 }
 
 /** A card refund of €9.50 of `paymentId` whose answer has not come back. */
@@ -437,30 +493,7 @@ describe("a reopened bill the day close leaves reopened", () => {
         return billId;
       },
     ],
-    [
-      "a booking's payment and an advance",
-      async () => {
-        const { billId, advanceSaleId } = await bookedParty(
-          { ...advanceVenue, offerFor: () => advanceVenue.offerFor("Tasting menu") },
-          "Set dinner",
-          { quantity: "10" },
-        );
-        ok(
-          await send(
-            venue().app,
-            venue().cookie,
-            "POST",
-            `/api/working-orders/${billId}/booking-payments`,
-            { submissionId: randomUUID(), advanceSaleId },
-          ),
-        );
-        await advances.advance(billId, "100.00");
-        await settled.pay(billId, "cash", "100.00");
-        await reopen(billId);
-        ok(await settled.billDiscount(billId, "150.00"));
-        return billId;
-      },
-    ],
+    ["a booking's payment and an advance", reopenedBelowBookingPayment],
   ])("is one that comes to less than %s, and the daily report still goes", async (_, setUp) => {
     const queued = await dailyReportEmails();
     const billId = await setUp();
@@ -470,6 +503,18 @@ describe("a reopened bill the day close leaves reopened", () => {
     expect(isReopened(billId)).toBe(true);
     expect(await correctionsOf(billId)).toEqual([]);
     expect(await queued()).toBe(1);
+  });
+
+  it("is refused Print below a booking's payment, which the refusal names", async () => {
+    const billId = await reopenedBelowBookingPayment();
+
+    const refused = await printReopened(venue(), billId);
+
+    expect([refused.status, refused.json]).toMatchObject([
+      409,
+      { code: "advance.exceeds_bill", params: { advances: "1100.00", mealTotal: "1050.00" } },
+    ]);
+    expect(isReopened(billId)).toBe(true);
   });
 
   it("is logged once in each business day, however often the day close looks", async () => {
@@ -492,6 +537,26 @@ describe("a reopened bill the day close leaves reopened", () => {
       leftOpen(tabId, "dish_not_made"),
       leftOpen(tabId, "dish_not_made"),
     ]);
+  });
+
+  it("is logged again in the same business day when it is left open for another reason", async () => {
+    const billId = await advances.seated("Salad bowl", "Small plate");
+    await advances.advance(billId, "20.00");
+    await settled.pay(billId, "cash", "5.00");
+    await reopen(billId);
+    await onAdvance.discount(billId, "Salad bowl", "9.00");
+    await holdDish(billId);
+    // A card under way makes the day close look again each minute.
+    const other = await printedUnpaid();
+    await reopen(other.tabId);
+    await strandedPending(venue(), other.tabId, 100);
+    const job = await nextDaysJob();
+
+    expect(await job.pass()).toBeNull();
+    await cancelDish(billId, 3);
+    expect(await job.pass()).toBeNull();
+
+    expect(job.logged).toEqual([leftOpen(billId, "dish_not_made"), leftOpen(billId, "overpaid")]);
   });
 
   it("is never an ordinary bill that comes to less than its advance, which fails the pass and holds the daily report", async () => {
@@ -680,25 +745,127 @@ describe("the day close on dishes moved off a reopened bill", () => {
     },
   );
 
-  it.each([
-    [
-      "holds money, which it settles with",
-      (empty: string) => storeCash(venue(), empty, "5.00"),
-      "settled",
-    ],
-    [
-      "waits for staff to answer a restore's question",
-      (empty: string) =>
-        venue().db.run(sql`update working_orders set before_restore = 1 where id = ${empty}`),
-      "open",
-    ],
-  ])("does not end an empty bill in a finished table that %s", async (_, setUp, status) => {
-    const { empty } = await emptiedInFinishedTable((__, from) => moveToNewBill(from, 1));
-    await setUp(empty);
+  /** {@link emptiedInFinishedTable}, whose dish staff moved to a third bill and paid for there, which
+   * closed the first bill too: the day close has no other bill to close. */
+  async function emptyBillLeftAlone(
+    withEmpty: (empty: string) => unknown = () => undefined,
+  ): Promise<{ tabId: string; empty: string }> {
+    const left = await emptiedInFinishedTable(async (_, empty) => {
+      const third = await moveToNewBill(empty, 1);
+      await withEmpty(empty);
+      await settled.pay(third, "cash", "10.00");
+    });
+    expect(reopeningOf(left.tabId).how).toBe("split");
+    return left;
+  }
+
+  it("ends a bill left empty in a finished table when staff closed the others by hand", async () => {
+    const { tabId, empty } = await emptyBillLeftAlone();
+    const before = partyRow(tabId);
 
     await dayClose();
 
-    expect(await statusOf(venue(), empty)).toBe(status);
+    expect(await statusOf(venue(), empty)).toBe("abandoned");
+    expect(partyRow(tabId)).toEqual(before);
+  });
+
+  it("withdraws a request to pass the empty bill it ends to another department", async () => {
+    const { empty } = await emptyBillLeftAlone();
+    const other = await inTx(venue(), (tx) => createDepartment(tx, { name: "Events" }));
+    const requestId = randomUUID();
+    venue().db.run(sql`insert into department_transfer_requests
+        (id, tab_id, source_department_id, destination_department_id, sender_id, created_at)
+      select ${requestId}, ${empty}, department_id, ${other.id},
+        ${venue().operatorId}, ${new Date().toISOString()}
+      from working_orders where id = ${empty}`);
+
+    await dayClose();
+
+    expect(
+      venue().db.get(sql`select status from department_transfer_requests where id = ${requestId}`),
+    ).toEqual({ status: "withdrawn" });
+  });
+
+  it("ends a bill left empty in a finished table on a night that only issues another bill", async () => {
+    const { tabId, empty } = await emptiedInFinishedTable((_, from) => moveToNewBill(from, 1));
+    ok(await printReopened(venue(), tabId));
+
+    const logged = await dayClose();
+
+    expect(logged.map(({ event }) => event)).toContain("close_of_day.issued");
+    expect(logged).not.toContainEqual(reopenedClosed(tabId));
+    expect(await statusOf(venue(), empty)).toBe("abandoned");
+  });
+
+  it("does not end an empty bill opened since the business day began", async () => {
+    const { empty } = await emptyBillLeftAlone();
+
+    expect(await newJob({ at: new Date() }).pass()).toBeNull();
+
+    expect(await statusOf(venue(), empty)).toBe("open");
+  });
+
+  it.each<[string, (empty: string) => unknown]>([
+    ["holds a dish the kitchen was never asked to make", (empty) => heldDishOnto(empty)],
+    [
+      "holds a dish a guest ordered",
+      async (empty) => {
+        await heldDishOnto(empty);
+        venue().db.run(sql`update order_groups set submitted_by = null, submitted_by_customer = 1
+          where id in (select group_id from working_order_lines where working_order_id = ${empty})`);
+      },
+    ],
+    ["has an unsent basket", (empty) => unsentBasket(empty)],
+    ["still holds a tip", (empty) => storeTip(empty)],
+    ["has a card payment under way", (empty) => strandedPending(venue(), empty, 500)],
+    [
+      "has a card payment whose answer never came",
+      async (empty) => {
+        await inTx(venue(), (tx) =>
+          insertAttempting(tx, {
+            origin: venue().cfg.origin,
+            nodeId: venue().cfg.nodeId,
+            workingOrderId: brandWorkingOrderId(empty),
+            provider: "fake",
+            paymentRef: randomUUID(),
+            amount: decimal("5.00"),
+          }),
+        );
+      },
+    ],
+    [
+      "has a card refund under way",
+      async (empty) => pendingRefund(await storeCash(venue(), empty, "9.50")),
+    ],
+    [
+      "waits for a card paying for its dishes on another bill",
+      async (empty) => {
+        const { tabId: items } = await seatedWith(venue(), "Small beer");
+        venue().db.run(
+          sql`update working_orders set items_paid_from = ${empty} where id = ${items}`,
+        );
+        await strandedPending(venue(), items, 100);
+      },
+    ],
+    [
+      "waits for staff to answer a restore's question",
+      (empty) =>
+        venue().db.run(sql`update working_orders set before_restore = 1 where id = ${empty}`),
+    ],
+  ])("does not end a bill in a finished table that %s", async (_, withEmpty) => {
+    const { empty } = await emptyBillLeftAlone(withEmpty);
+
+    await dayClose();
+
+    expect(await statusOf(venue(), empty)).toBe("open");
+  });
+
+  it("settles an empty bill in a finished table that holds money", async () => {
+    const { empty } = await emptyBillLeftAlone((bill) => storeCash(venue(), bill, "5.00"));
+
+    await dayClose();
+
+    expect(await statusOf(venue(), empty)).toBe("settled");
   });
 
   it("does not end an emptied bill in a finished table that was reopened after the day began", async () => {
