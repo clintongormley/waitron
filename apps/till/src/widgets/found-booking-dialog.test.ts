@@ -299,6 +299,11 @@ it.each([
     box.down = true;
     await press(el, "cancel");
     await vi.waitFor(() => expect(refusal(el)).toBe(said));
+    const offered = code !== "booking.invalid_transition";
+    expect([button(el, "change") !== null, button(el, "cancel") !== null]).toEqual([
+      offered,
+      offered,
+    ]);
     await press(el, "results");
     expect(closed).toEqual([changed]);
   },
