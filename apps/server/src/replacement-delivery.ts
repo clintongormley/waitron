@@ -82,12 +82,12 @@ async function fullInvoiceWay(
 }
 
 /**
- * Sends the replacement `saleId` of `replacedSaleId`, filed by Fix's Send the replacement under
- * `personId` (request key `replacement:<saleId>`). A full invoice's goes by
- * {@link fullInvoiceWay}. A receipt's is emailed where {@link emailCorrectiveReceipt} finds an
- * address, unless the receipt went on paper only and the replacement can print; otherwise it prints
- * ({@link replacementPrinter}). One sent no way is recorded as undelivered, as
- * {@link sendFiledInvoice} records it.
+ * Sends the replacement `saleId` of `replacedSaleId`, filed by Fix's Send the replacement or by the
+ * box itself (`refused-correction-job.ts`) under `personId` (request key `replacement:<saleId>`). A
+ * full invoice's goes by {@link fullInvoiceWay}. A receipt's is emailed where
+ * {@link emailCorrectiveReceipt} finds an address, unless the receipt went on paper only and the
+ * replacement can print; otherwise it prints ({@link replacementPrinter}). One sent no way is
+ * recorded as undelivered, as {@link sendFiledInvoice} records it.
  */
 export async function sendFiledReplacement(
   tx: Transaction,
@@ -175,7 +175,7 @@ export async function readSentReplacement(
   return print === undefined ? null : "print";
 }
 
-/** The module route context's seats for the replacement that Fix's Send the replacement files. */
+/** The module route context's seats for sending such a replacement and saying how it went. */
 export function replacementDelivery(
   deps: Pick<InvoiceCorrectionDeps, "backend" | "invoiceEmailAvailable">,
   cfg: TradingContext,

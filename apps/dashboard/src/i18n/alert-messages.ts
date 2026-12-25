@@ -758,6 +758,14 @@ export const ALERT_MESSAGES: Readonly<
     "gl-ES":
       "A Axencia Tributaria (AEAT) rexeitou un rexistro de facturación: {mensaje} (código {codigo}). O rexistro e a resposta están en «Envío á AEAT». Waitron segue a enviar os rexistros posteriores, agás se a AEAT rexeita varios seguidos co mesmo código por un motivo distinto dunha data futura.",
   },
+  "fiscal.correction_issued_again": {
+    en: "The tax agency (AEAT) refused correction {number} because its date was in the future. Waitron issued it again as {newNumber}.",
+    es: "La AEAT rechazó la rectificación {number} por tener una fecha futura. Waitron la ha emitido de nuevo como {newNumber}.",
+    "ca-ES":
+      "L’Agència Tributària (AEAT) ha rebutjat la rectificació {number} perquè tenia una data futura. Waitron l’ha tornada a emetre com a {newNumber}.",
+    "gl-ES":
+      "A Axencia Tributaria (AEAT) rexeitou a rectificación {number} porque tiña unha data futura. Waitron volveu emitila como {newNumber}.",
+  },
   "fiscal.aceptado_con_errores": {
     en: "The tax agency (AEAT) accepted an invoice record but reported a problem: {mensaje} (code {codigo}).",
     es: "La AEAT ha aceptado un registro de facturación, pero ha indicado un problema: {mensaje} (código {codigo}).",
@@ -1880,6 +1888,13 @@ export const ALERT_WORDS: Readonly<
         es: "la emisión de los tickets de las cuentas abiertas al terminar el día de trabajo",
         "ca-ES": "emissió dels tiquets dels comptes que han quedat oberts en tancar la jornada",
         "gl-ES": "a emisión dos tíckets das contas abertas ao pechar a xornada",
+      },
+      "fiscal.refused_corrections": {
+        en: "issuing corrections again after AEAT refused them for being dated in the future",
+        es: "la nueva emisión de las rectificaciones que la AEAT rechazó por tener una fecha futura",
+        "ca-ES":
+          "nova emissió de les rectificacions que l’AEAT ha rebutjat perquè tenien una data futura",
+        "gl-ES": "a nova emisión das rectificacións que a AEAT rexeitou por teren unha data futura",
       },
       "fiscal.tamper_watch": {
         en: "checking the invoice record's protections",

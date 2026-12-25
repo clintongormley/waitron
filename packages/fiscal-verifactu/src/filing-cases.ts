@@ -330,6 +330,32 @@ function altaNumberOf(saleId: SQLWrapper) {
     ) end`;
 }
 
+/** True when a `verifactu_records` row is of a correction not issued again yet, with something left
+ * to say: a customer's fix has nothing once the bill's replacement names the customer. */
+export const REPEATABLE_CORRECTION = sql<boolean>`exists (
+    select 1 from sales corrective
+    join sales change on change.id = ${firstOfRepeatsSql(sql`corrective.id`)}
+    where corrective.id = ${verifactuRecords.saleId}
+      and corrective.corrects_sale_id is not null and corrective.replaces_original = 0
+      and not exists (select 1 from sales again where again.repeats_sale_id = corrective.id)
+      and (json_array_length(change.vat_breakdown) > 0 or not exists (
+        select 1 from sales replacement
+        where replacement.corrects_sale_id = corrective.corrects_sale_id
+          and replacement.replaces_original = 1))
+  )`.mapWith(Boolean);
+
+/** True when AEAT refused every record of a `verifactu_records` row's sale and invoice identity. */
+export const EVERY_FILING_REFUSED = sql<boolean>`not exists (
+    select 1 from verifactu_records filed indexed by verifactu_records_sale_idx
+    left join verifactu_submissions filed_envio on filed_envio.registro_id = filed.id
+    where filed.sale_id = ${verifactuRecords.saleId}
+      and filed.id_emisor_factura = ${verifactuRecords.idEmisorFactura}
+      and filed.num_serie_factura = ${verifactuRecords.numSerieFactura}
+      and filed.fecha_expedicion_factura = ${verifactuRecords.fechaExpedicionFactura}
+      and (filed_envio.estado is not 'rechazado' or filed_envio.codigo_error is null
+        or filed_envio.codigo_error is '3000')
+  )`.mapWith(Boolean);
+
 function openCaseList(tx: Transaction, limit: number | null) {
   const query = tx
     .select({
@@ -363,33 +389,14 @@ function openCaseList(tx: Transaction, limit: number | null) {
             and (version_envio.estado is not 'rechazado' or version_envio.codigo_error is null
               or version_envio.codigo_error is '3000')
         ))`.mapWith(Boolean),
-      correction: sql<boolean>`exists (
-          select 1 from sales corrective
-          join sales change on change.id = ${firstOfRepeatsSql(sql`corrective.id`)}
-          where corrective.id = ${verifactuRecords.saleId}
-            and corrective.corrects_sale_id is not null and corrective.replaces_original = 0
-            and not exists (select 1 from sales again where again.repeats_sale_id = corrective.id)
-            and (json_array_length(change.vat_breakdown) > 0 or not exists (
-              select 1 from sales replacement
-              where replacement.corrects_sale_id = corrective.corrects_sale_id
-                and replacement.replaces_original = 1))
-        )`.mapWith(Boolean),
+      correction: REPEATABLE_CORRECTION,
       receiptCredit: sql<boolean>`exists (
           select 1 from sales credit
           where credit.id = ${verifactuRecords.saleId} and credit.credits_sale_id is not null
         )`.mapWith(Boolean),
       receiptAndInvoiceHeld: sql<boolean>`case when ${creditReissue.id} is not null
           then ${bothHeld(creditReissue)} else 0 end`.mapWith(Boolean),
-      everyFilingRefused: sql<boolean>`not exists (
-          select 1 from verifactu_records filed indexed by verifactu_records_sale_idx
-          left join verifactu_submissions filed_envio on filed_envio.registro_id = filed.id
-          where filed.sale_id = ${verifactuRecords.saleId}
-            and filed.id_emisor_factura = ${verifactuRecords.idEmisorFactura}
-            and filed.num_serie_factura = ${verifactuRecords.numSerieFactura}
-            and filed.fecha_expedicion_factura = ${verifactuRecords.fechaExpedicionFactura}
-            and (filed_envio.estado is not 'rechazado' or filed_envio.codigo_error is null
-              or filed_envio.codigo_error is '3000')
-        )`.mapWith(Boolean),
+      everyFilingRefused: EVERY_FILING_REFUSED,
       creditReceipt: altaNumberOf(creditReissue.originalSaleId),
       creditInvoice: altaNumberOf(creditReissue.invoiceSaleId),
       madeFromReceipt: altaNumberOf(madeFrom.originalSaleId),

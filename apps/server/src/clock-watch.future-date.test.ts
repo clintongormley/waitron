@@ -60,6 +60,7 @@ function harness(options: { host: () => ClockServiceStatus; state?: StartClockSt
   }
 
   return {
+    watch,
     state,
     logs,
     latest,
@@ -271,5 +272,40 @@ describe("the clock watch and AEAT refusing a sale as dated in the future", () =
 
     expect(h.state.status).toBe("by_person");
     expect(h.events("clock_start.future_date_refused")).toEqual([]);
+  });
+
+  it("settles no refusal between a clock jump and the next look", async () => {
+    const settled: number[] = [];
+    const h = harness({
+      host: () => {
+        settled.push(h.watch.refusalsSettledTo());
+        return SYNCHRONISED;
+      },
+    });
+    await h.looks();
+    const refusedAt = h.record();
+    h.refuse(refusedAt);
+    await h.looks();
+    expect(h.watch.refusalsSettledTo()).toBe(refusedAt);
+    settled.length = 0;
+
+    h.jump(3 * 24 * 60 * 60_000);
+    expect(h.watch.refusalsSettledTo()).toBe(0);
+    await h.looks();
+
+    // The host was asked while the look was still judging the jump.
+    expect(settled).toEqual([0]);
+    expect(h.watch.refusalsSettledTo()).toBe(refusedAt);
+  });
+
+  it("settles a refusal once the time is confirmed after it, and none while the start waits", async () => {
+    const h = await refusedAfterAPerson();
+    expect(h.state.status).toBe("waiting");
+    expect(h.watch.refusalsSettledTo()).toBe(0);
+
+    h.state.confirm("by_person", h.heads());
+    expect(h.watch.refusalsSettledTo()).toBe(h.refusedAt);
+    h.refuse(h.record());
+    expect(h.watch.refusalsSettledTo()).toBe(h.refusedAt);
   });
 });

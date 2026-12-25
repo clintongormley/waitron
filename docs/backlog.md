@@ -948,7 +948,7 @@ The owner accepts the [quiet-box backup read limits](backlog/box.md#quiet-box-ba
 
 - **A1407. A full invoice AEAT refused for a future date is put right by a replacement R4, built 2026-11-15 and switched on 2026-12-01.** Whether the R4 "S" and R5 "S" replacements are the right documents is question 17 of the [19 November sheet](compliance/2026-11-19-adviser-meeting.md), added 2026-12-01. [Detail](backlog/fiscal.md#a1407-a-full-invoice-aeat-refused-for-a-future-date-is-put-right-by-a-replacement-r4-built-2026-11-15-and-switched-on-2026-12-01)
 
-- **A correction AEAT refused for a future date is issued again only when a person presses Send.** Left: doing it by itself (the second pull request of the same plan), and a bill's own replacement that AEAT refuses again. [Detail](backlog/fiscal.md#a-correction-aeat-refused-for-a-future-date-is-issued-again-only-when-a-person-presses-send)
+- **A bill's own replacement that AEAT refuses again for a future date has no fix.** It needs the box's clock wrong twice and a change to a database rule. [Detail](backlog/fiscal.md#a-bills-own-replacement-that-aeat-refuses-again-for-a-future-date-has-no-fix)
 
 - **Resetting a box without a terminal** — open for boxes that joined another box and for production USB erase. [Detail](backlog/box.md#resetting-a-box-without-a-terminal)
 

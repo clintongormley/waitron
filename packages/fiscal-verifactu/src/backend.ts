@@ -18,6 +18,8 @@ import type { NodeId, SaleId } from "@waitron/shared";
 import type {
   ClockStep,
   FutureDateRefusal,
+  RefusedCorrectionInput,
+  ReissuedCorrection,
   ClockStepRecorded,
   ClockStepRequest,
   CorrectionAdmission,
@@ -66,6 +68,7 @@ import { verifyChain } from "./verify.js";
 import { refuseBeforeFirstIssueDate } from "./first-issue-date.js";
 import { chainHeads, refuseUntilRecordable } from "./clock-behind.js";
 import { latestFutureDateRefusal } from "./clock-future-refusal.js";
+import { refusedCorrectionsDue, reissueRefusedCorrection } from "./refused-correction.js";
 import { confirmClockStep, latestClockStep } from "./clock-step.js";
 import { NOMBRE_RAZON_MAX } from "./venue-fields.js";
 import {
@@ -300,6 +303,22 @@ export class VerifactuBackend implements FiscalBackend {
     abovePosition: number,
   ): Promise<FutureDateRefusal | null> {
     return latestFutureDateRefusal(tx, nodeId, abovePosition);
+  }
+
+  refusedCorrectionsDue(
+    tx: Transaction,
+    nodeId: NodeId,
+    upToPosition: number,
+  ): Promise<readonly string[]> {
+    return refusedCorrectionsDue(tx, nodeId, upToPosition);
+  }
+
+  reissueRefusedCorrection(
+    tx: Transaction,
+    input: RefusedCorrectionInput,
+  ): Promise<ReissuedCorrection | null> {
+    const environment = this.deploymentEnvironment;
+    return reissueRefusedCorrection(tx, this, { ...input, environment });
   }
 
   /**

@@ -18,6 +18,7 @@ describe("job catalogue", () => {
       "fiscal.certificate_reminders",
       "fiscal.drain",
       "fiscal.reconciliation",
+      "fiscal.refused_corrections",
       "housekeeping",
       "mail.send",
       "menu.activation",
