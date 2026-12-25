@@ -1,6 +1,6 @@
 import type { KeyRing } from "@waitron/credentials";
 import { newId, withTransaction, type Database, type Transaction } from "@waitron/db";
-import { AppError, isUuid, isValidEmail } from "@waitron/shared";
+import { AppError, hasCode, isUuid, isValidEmail } from "@waitron/shared";
 import { readCollectionTimes } from "@waitron/venue-service";
 
 import { createOrderKey } from "./collection-key.js";
@@ -44,6 +44,14 @@ export async function answer<T>(work: () => Promise<T>): Promise<T | CollectionR
       status: 400,
       error: { code: "request.invalid", params: { field } },
     });
+    if (hasCode(error, "bill.reopened_away"))
+      return {
+        status: 409,
+        error: {
+          code: "bill.closed",
+          params: { billId: error.params.workingOrderId, reason: error.code },
+        },
+      };
     if (code === "submission.id_reused") return { status: 409, error: { code, params } };
     if (code === "sale.total_exceeds_simplified_limit") return badRequest("dishes");
     if (["management.request_invalid", "options.invalid", "extras.invalid"].includes(code))

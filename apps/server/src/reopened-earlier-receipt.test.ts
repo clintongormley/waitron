@@ -28,6 +28,7 @@ import {
   provisionDayCloseVenue,
 } from "./testing/day-close-reopened-steps.js";
 import { printOrderForTest } from "./testing/issue-order.js";
+import { placeOrder } from "./testing/order-writer-fixture.js";
 import {
   billRevisionOf,
   dishesOf,
@@ -46,7 +47,7 @@ let advanceVenue: AdvanceVenue;
 let counterZone: string;
 /** A dish sold as a large or a small one, as the Counter offers it. */
 let pasta: { menuItemId: string; large: string; small: string };
-/** A dish sold by the kilo, and one with an extra, each as the Counter offers it. */
+/** A dish sold by the kilo, and one with an extra the pasta offers too, each as the Counter offers it. */
 let ham: string;
 let burger: { menuItemId: string; listId: string; bacon: string };
 
@@ -97,7 +98,7 @@ useVenueDb({
         pricingUnit: "each",
         unitPrice: "9.00",
       });
-      const { id: bacon } = await createProduct(tx, {
+      const { id: baconId } = await createProduct(tx, {
         ...sold("Smoked bacon"),
         pricingUnit: "each",
         unitPrice: "1.50",
@@ -109,16 +110,17 @@ useVenueDb({
           customerName: null,
           kitchenName: null,
           minPicks: 0,
-          maxPicks: 1,
+          maxPicks: 2,
           active: true,
-          items: [{ productId: bacon, maxQuantity: 1, preselected: false, price: "1.50" }],
+          items: [{ productId: baconId, maxQuantity: 2, preselected: false, price: "1.50" }],
         },
         advanceVenue.venue.cfg.locale,
       );
-      await writeProductModifiers(tx, burgerId, [{ kind: "extras", id: listId }]);
+      for (const dish of [burgerId, id])
+        await writeProductModifiers(tx, dish, [{ kind: "extras", id: listId }]);
       const offers = await offerProducts(tx, { zone: "counter", orderStart: "counter" });
       ham = offers.offerFor(hamId);
-      burger = { menuItemId: offers.offerFor(burgerId), listId, bacon };
+      burger = { menuItemId: offers.offerFor(burgerId), listId, bacon: baconId };
       counterZone = offers.zoneId;
       pasta = { menuItemId: offers.offerFor(id), large: large!.id, small: small!.id };
     });
@@ -221,17 +223,31 @@ interface BasketLine {
   quantity: string;
   variantId?: string | null;
   note?: string | null;
+  extras?: object[];
 }
 
+/** `count` of the bacon with each of a dish, as a request names it. */
+const bacon = (count = 1) => [
+  { listId: burger.listId, picks: [{ productId: burger.bacon, quantity: count }] },
+];
+
 /** The bill's stored dishes as the Counter's basket names them. */
-const basketOf = async (billId: string): Promise<BasketLine[]> =>
-  (await dishesOf(venue(), billId)).map((line) => ({
-    workingOrderLineId: line.id,
-    menuItemId: line.menuItemId!,
-    quantity: thousandthsToDecimal(line.quantity),
-    note: line.note,
-    ...(line.menuItemId === pasta.menuItemId ? { variantId: line.productId } : {}),
-  }));
+const basketOf = async (billId: string): Promise<BasketLine[]> => {
+  const stored = await dishesOf(venue(), billId);
+  return stored
+    .filter(({ parentLineId }) => parentLineId === null)
+    .map((line) => {
+      const extra = stored.find(({ parentLineId }) => parentLineId === line.id);
+      return {
+        workingOrderLineId: line.id,
+        menuItemId: line.menuItemId!,
+        quantity: thousandthsToDecimal(line.quantity),
+        note: line.note,
+        ...(line.menuItemId === pasta.menuItemId ? { variantId: line.productId } : {}),
+        ...(extra ? { extras: bacon(extra.quantity / line.quantity) } : {}),
+      };
+    });
+};
 
 /** Saves the Counter's basket on the bill. */
 const saveBasket = async (billId: string, lines: object[], more: object = {}) =>
@@ -242,6 +258,43 @@ const saveBasket = async (billId: string, lines: object[], more: object = {}) =>
     lines,
     ...more,
   });
+
+/** Pays the bill in cash with the Counter's basket sent beside the payment. */
+const payBasket = async (billId: string, lines: object[]) =>
+  send(venue().app, venue().cookie, "POST", `/api/working-orders/${billId}/payments`, {
+    submissionId: randomUUID(),
+    kind: "share",
+    shareOf: 1,
+    method: "cash",
+    tendered: "50.00",
+    dining: "eat_in",
+    expectedEdit: await editOf(billId),
+    basket: { revision: await billRevisionOf(venue(), billId), lines },
+  });
+
+/** {@link reopenedUnsent} with `lines` added to it. */
+async function reopenedUnsentWith(...lines: object[]) {
+  const id = await reopenedUnsent();
+  ok(
+    await saveBasket(id, [...(await basketOf(id)), ...lines], {
+      customItemApproval: { override: settled.ADMIN_PIN() },
+    }),
+  );
+  return id;
+}
+
+/** An unpaid Counter order of an Octopus and `lines`, printed and reopened, after its dishes were
+ * sent to the kitchen when `sent`. */
+async function reopenedUnpaid(sent: boolean, ...lines: object[]) {
+  const id = await heldCounterOrder(venue(), counterZone, ["Octopus"]);
+  ok(await saveBasket(id, [...(await basketOf(id)), ...lines]));
+  const { db, backend, clock, cfg, operatorId } = venue();
+  const deps = { db, backend, clock, admission: testTradingAdmission() };
+  if (sent) await placeOrder(deps, cfg, id, operatorId);
+  await printOrderForTest(deps, cfg, id, operatorId);
+  await reopen(id);
+  return id;
+}
 
 const largePasta = () => ({
   menuItemId: pasta.menuItemId,
@@ -433,6 +486,23 @@ describe("a reopened bill whose receipt is from an earlier day still lets staff"
   });
 });
 
+describe("the Counter's basket saved on an ordinary order", () => {
+  it.each(["abc", "1,5", "", "01", 1, undefined])(
+    "answers quantity.invalid to a stored dish's quantity of %j",
+    async (quantity) => {
+      const id = await heldCounterOrder(venue(), counterZone, ["Octopus"]);
+      const [octopus] = await basketOf(id);
+      const before = orderWritten(id);
+
+      expect(await saveBasket(id, [{ ...octopus!, quantity }])).toMatchObject({
+        status: 400,
+        json: { code: "quantity.invalid", params: { reason: "format" } },
+      });
+      expect(orderWritten(id)).toEqual(before);
+    },
+  );
+});
+
 describe("the Counter's basket saved on a reopened order", () => {
   it("is refused a new dish when the receipt is from an earlier day", async () => {
     const id = await yesterday(async () => {
@@ -447,20 +517,9 @@ describe("the Counter's basket saved on a reopened order", () => {
 
   it("is refused a new dish sent with a payment when the receipt is from an earlier day", async () => {
     const id = await yesterday(reopenedCounter);
-    const pay = async (lines: object[]) =>
-      send(venue().app, venue().cookie, "POST", `/api/working-orders/${id}/payments`, {
-        submissionId: randomUUID(),
-        kind: "share",
-        shareOf: 1,
-        method: "cash",
-        tendered: "50.00",
-        dining: "eat_in",
-        expectedEdit: await editOf(id),
-        basket: { revision: await billRevisionOf(venue(), id), lines },
-      });
     const before = orderWritten(id);
 
-    expect(await pay([...(await basketOf(id)), largePasta()])).toMatchObject({
+    expect(await payBasket(id, [...(await basketOf(id)), largePasta()])).toMatchObject({
       status: 409,
       json: { code: "bill.reopened_away" },
     });
@@ -521,39 +580,117 @@ describe("the Counter's basket saved on a reopened order", () => {
     expect((await namesOf(id)).filter((name) => name === "Octopus")).toHaveLength(3);
   });
 
-  it("may still change a dish's note and extras, lower it and take it off when the receipt is from an earlier day", async () => {
-    const id = await yesterday(async () => {
-      const id = await reopenedUnsent();
-      ok(
-        await saveBasket(id, [
-          ...(await basketOf(id)),
-          { menuItemId: burger.menuItemId, quantity: "1" },
-          { menuItemId: ham, quantity: "0.500" },
-        ]),
-      );
-      return id;
-    });
-    const [octopus, plain, half] = await basketOf(id);
-    const extras = [{ listId: burger.listId, picks: [{ productId: burger.bacon, quantity: 1 }] }];
+  it("may still change a dish's note, take an extra off it, lower it and take it off when the receipt is from an earlier day", async () => {
+    const id = await yesterday(() =>
+      reopenedUnsentWith(
+        { menuItemId: burger.menuItemId, quantity: "1", extras: bacon() },
+        { menuItemId: ham, quantity: "0.500" },
+      ),
+    );
+    const [octopus, withBacon, half] = await basketOf(id);
 
-    await expectBasketRefused(id, [octopus!, plain!, { ...half!, quantity: "0.501" }]);
+    await expectBasketRefused(id, [octopus!, withBacon!, { ...half!, quantity: "0.501" }]);
+    ok(await saveBasket(id, [octopus!, { ...withBacon!, note: "No cheese" }, half!]));
+    expect(await namesOf(id)).toContain("Smoked bacon");
     ok(
       await saveBasket(id, [
         octopus!,
-        { ...plain!, note: "No cheese", extras },
+        { ...withBacon!, note: "No cheese", extras: [] },
         { ...half!, quantity: "0.250" },
       ]),
     );
     const changed = await dishesOf(venue(), id);
     expect(changed.map(({ name, note, quantity }) => [name, note, quantity])).toEqual([
       ["Octopus", null, 1000],
-      ["Cured ham", null, 250],
       ["Veggie burger", "No cheese", 1000],
-      ["Smoked bacon", null, 1000],
+      ["Cured ham", null, 250],
     ]);
 
     ok(await saveBasket(id, [octopus!]));
     expect(await namesOf(id)).toEqual(["Octopus"]);
+  });
+
+  it("is refused an extra a dish does not have, and more of one it has, when the receipt is from an earlier day", async () => {
+    const id = await yesterday(() =>
+      reopenedUnsentWith(
+        { menuItemId: burger.menuItemId, quantity: "1" },
+        { ...largePasta(), extras: bacon() },
+      ),
+    );
+    const [octopus, plain, withBacon] = await basketOf(id);
+
+    await expectBasketRefused(id, [octopus!, { ...plain!, extras: bacon() }, withBacon!]);
+    await expectBasketRefused(id, [octopus!, plain!, { ...withBacon!, extras: bacon(2) }]);
+    // Bacon moved from one dish to another is an extra the other did not have.
+    await expectBasketRefused(id, [
+      octopus!,
+      { ...plain!, extras: bacon() },
+      { ...withBacon!, extras: [] },
+    ]);
+  });
+
+  it("is refused an extra sent with a payment when the receipt is from an earlier day", async () => {
+    const id = await yesterday(() =>
+      reopenedUnpaid(false, { menuItemId: burger.menuItemId, quantity: "1" }),
+    );
+    const [octopus, plain] = await basketOf(id);
+    const before = orderWritten(id);
+
+    expect(await payBasket(id, [octopus!, { ...plain!, extras: bacon() }])).toMatchObject({
+      status: 409,
+      json: { code: "bill.reopened_away" },
+    });
+    expect(orderWritten(id)).toEqual(before);
+  });
+
+  it("may swap a dish for another variant with the extras it has, but not with more, when the receipt is from an earlier day", async () => {
+    const id = await yesterday(() => reopenedUnsentWith({ ...largePasta(), extras: bacon() }));
+    const [octopus, large] = await basketOf(id);
+    const swapped = { ...large!, variantId: pasta.small };
+
+    await expectBasketRefused(id, [octopus!, { ...swapped, extras: bacon(2) }]);
+    ok(await saveBasket(id, [octopus!, swapped]));
+
+    expect((await dishesOf(venue(), id)).slice(1).map(({ productId }) => productId)).toEqual([
+      pasta.small,
+      burger.bacon,
+    ]);
+  });
+
+  it("is accepted an extra when the receipt is from today", async () => {
+    const id = await reopenedUnsentWith({ menuItemId: burger.menuItemId, quantity: "1" });
+    const [octopus, plain] = await basketOf(id);
+
+    ok(await saveBasket(id, [octopus!, { ...plain!, extras: bacon() }]));
+
+    expect(await namesOf(id)).toEqual(["Octopus", "Veggie burger", "Smoked bacon"]);
+  });
+
+  it("is refused more of a custom dish, and accepted the same of it, when the receipt is from an earlier day", async () => {
+    const id = await yesterday(() =>
+      reopenedUnsentWith({
+        custom: { name: "Birthday cake", unitPriceGross: "5.00", takeawayRateBp: null },
+        quantity: "1",
+        makeAt: null,
+      }),
+    );
+    const [octopus, { workingOrderLineId }] = (await basketOf(id)) as [BasketLine, BasketLine];
+    const cake = { workingOrderLineId, custom: true, quantity: "1", makeAt: null };
+
+    await expectBasketRefused(id, [octopus, { ...cake, quantity: "2" }]);
+    ok(await saveBasket(id, [octopus, cake]));
+
+    expect(await namesOf(id)).toEqual(["Octopus", "Birthday cake"]);
+  });
+
+  it("answers quantity.invalid to a badly written quantity when the receipt is from an earlier day", async () => {
+    const id = await yesterday(reopenedUnsent);
+    const [octopus] = await basketOf(id);
+
+    expect(await saveBasket(id, [{ ...octopus!, quantity: "abc" }])).toMatchObject({
+      status: 400,
+      json: { code: "quantity.invalid", params: { reason: "format" } },
+    });
   });
 
   it.each([
@@ -582,9 +719,9 @@ describe("the Counter's basket saved on a reopened order", () => {
   );
 });
 
-describe("a dish's own change on a reopened table bill", () => {
-  const change = async (billId: string, patch: object) =>
-    send(venue().app, venue().cookie, "PUT", `/api/working-orders/${billId}/lines/1`, {
+describe("a dish's own change on a reopened bill", () => {
+  const change = async (billId: string, patch: object, lineNo = 1) =>
+    send(venue().app, venue().cookie, "PUT", `/api/working-orders/${billId}/lines/${lineNo}`, {
       portionLineNos: [],
       revision: await billRevisionOf(venue(), billId),
       expectedEdit: await editOf(billId),
@@ -612,5 +749,31 @@ describe("a dish's own change on a reopened table bill", () => {
     ok(await change(tabId, { quantity: "3" }));
 
     expect((await namesOf(tabId)).filter((name) => name === "Octopus")).toHaveLength(3);
+  });
+
+  it("is refused an extra it does not have when the receipt is from an earlier day, and may lose one", async () => {
+    const id = await yesterday(() =>
+      reopenedUnpaid(
+        true,
+        { menuItemId: burger.menuItemId, quantity: "1" },
+        { ...largePasta(), extras: bacon() },
+      ),
+    );
+    const lineNoOf = async (name: string) =>
+      (await dishesOf(venue(), id)).find((line) => line.name === name)!.lineNo;
+    const before = orderWritten(id);
+
+    for (const [dish, extras] of [
+      ["Veggie burger", bacon()],
+      ["Pasta", bacon(2)],
+    ] as const)
+      expect(await change(id, { extras }, await lineNoOf(dish))).toMatchObject({
+        status: 409,
+        json: { code: "bill.reopened_away", params: { workingOrderId: id } },
+      });
+    expect(orderWritten(id)).toEqual(before);
+
+    ok(await change(id, { extras: [] }, await lineNoOf("Pasta")));
+    expect(await namesOf(id)).not.toContain("Smoked bacon");
   });
 });
