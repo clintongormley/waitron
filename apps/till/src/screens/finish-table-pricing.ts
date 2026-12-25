@@ -91,15 +91,13 @@ export async function refundBudget(
   };
 }
 
-/** What taking `dish` off gives back, at most the `budget` left of its sale's payments. */
+/** What the box gives back for taking `dish` off, whatever this device can give back. */
 export function dishRefund(
   { refundValue, context }: CancellationRead,
   dish: UnservedDish,
-  budget: Decimal,
 ): Decimal {
   const value = refundValue!;
   if (compareDecimal(decimal(value.quantity), decimal("0")) <= 0) return decimal("0");
   const { cancelledQuantity } = context.components.find((row) => row.lineId === dish.lineId)!;
-  const gross = cancelRefundShare(value, cancelledQuantity, dish.quantity);
-  return compareDecimal(gross, budget) < 0 ? gross : budget;
+  return cancelRefundShare(value, cancelledQuantity, dish.quantity);
 }

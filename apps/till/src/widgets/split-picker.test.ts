@@ -230,6 +230,30 @@ describe("till-split-picker", () => {
     expect(q(el, '[data-split-bill="b2"] [data-split-paid]')).toBeNull();
   });
 
+  it("a reopened bill's header says what is still paid after money was given back", async () => {
+    const reopened = source("b1", 1, DISHES);
+    const { el } = await picker([
+      {
+        ...reopened,
+        groups: pickGroups(DISHES, keyFor(DISHES), {
+          ...balanceOf("b1", DISHES, { received: "19.70" }),
+          alreadyRefunded: "8.00",
+          payments: [
+            {
+              state: "received",
+              applied: "19.70",
+              tip: "0.00",
+              refunds: [{ state: "completed", appliedAmount: "8.00", tipAmount: "0.00" }],
+            } as unknown as BillBalance["payments"][number],
+          ],
+        }),
+      },
+    ]);
+    expect(text(el, '[data-split-bill="b1"] [data-split-paid]')).toBe(
+      fill(t("table.split_bill_part_paid"), { amount: money("11.70") }),
+    );
+  });
+
   it("money only reserved by a card in progress is not called paid, and still keeps its dishes on the bill", async () => {
     const { el } = await picker(
       [source("b1", 1, DISHES, { reserved: "5.00" })],

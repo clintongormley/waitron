@@ -10,7 +10,7 @@ import {
 import type { BillBalance } from "../api/payments-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import { billGross } from "./adjust-target.js";
-import { moneyPlus } from "./bill-payment.js";
+import { moneyPlus, paidOnBill } from "./bill-payment.js";
 import { heldLinesFree } from "./discounted-whole.js";
 import { portionGroups } from "./portion-groups.js";
 
@@ -65,9 +65,24 @@ interface PickGroup {
  * one grouping serves every drawing of the rows until what it is grouped from changes. */
 export interface PickGroups {
   readonly groups: readonly PickGroup[];
-  /** The bill's total, what it has received, and `kept`: that plus what a card in progress has
-   * reserved, which is the least the bill may hold. Null with no balance read. */
-  readonly floor: { total: Decimal; received: Decimal; kept: Decimal } | null;
+  /** The bill's total, and `kept`: what the box counts as received or reserved, money given back
+   * included, which is the least the bill may hold. `paid`, and `said` with what is reserved, are
+   * what a person is told. Null with no balance read. */
+  readonly floor: { total: Decimal; kept: Decimal; paid: Decimal; said: Decimal } | null;
+}
+
+function floorOf(balance: BillBalance): NonNullable<PickGroups["floor"]> {
+  // Less the tips, which no dish has to cover.
+  const paid =
+    balance.alreadyRefunded === undefined
+      ? decimal(balance.received)
+      : subtractDecimal(paidOnBill(balance), decimal(balance.tips));
+  return {
+    total: decimal(balance.total),
+    kept: moneyPlus(balance.received, balance.reserved),
+    paid,
+    said: moneyPlus(paid, balance.reserved),
+  };
 }
 
 export function pickGroups(
@@ -92,14 +107,7 @@ export function pickGroups(
   }));
   return {
     groups,
-    floor:
-      balance === null
-        ? null
-        : {
-            total: decimal(balance.total),
-            received: decimal(balance.received),
-            kept: moneyPlus(balance.received, balance.reserved),
-          },
+    floor: balance && floorOf(balance),
   };
 }
 
@@ -127,7 +135,7 @@ function rowOf(bill: PickGroups, group: PickGroup, picks: Picks, total: Decimal)
   }
   let blocked: PickRow["blocked"] = null;
   if (floor !== null && (picked > limit || (picked < members.length && picked >= limit)))
-    blocked = { reason: "floor", kept: floor.kept };
+    blocked = { reason: "floor", kept: floor.said };
   return { members, extras, counted: members.length > 1, each, limit, blocked };
 }
 
