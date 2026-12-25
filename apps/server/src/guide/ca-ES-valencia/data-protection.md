@@ -448,7 +448,7 @@ altre local.
   màxim unes quatre setmanes. Cada vegada que guarda una còpia programada en una carpeta o en emmagatzematge
   fora del servidor, Waitron hi esborra les que no siguen les 7 més recents i les de més de 30 dies,
   tret que canvies estos valors. Després d’una restauració, les còpies anteriors es conserven
-  90 dies, o fins que guardes la configuració de les còpies si ho fas abans. Si tens còpies a Waitron Cloud, les diàries s’esborren al cap d’uns
+  90 dies, o fins que guardes els ajustos de les còpies si ho fas abans. Si tens còpies a Waitron Cloud, les diàries s’esborren al cap d’uns
   30 dies i les mensuals al cap d’uns 12 mesos, però es conserva l’última còpia vàlida. Abans
   d’una còpia, quan queden menys d’uns 2 GB lliures o en arrencar amb el disc ple, el
   servidor també pot esborrar les còpies més antigues de les carpetes del disc, però mai la més
