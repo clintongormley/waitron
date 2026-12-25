@@ -15,7 +15,8 @@ import {
 } from "@waitron/shared";
 import { localTimeOccurrences, offsetMinutes } from "@waitron/venue-service";
 import { sql } from "drizzle-orm";
-import { chosenCustomer, documentsOf, type KnownPerson } from "./customer-find-api-names.js";
+import { chosenCustomer, documentsOf } from "./customer-find-api-names.js";
+import type { KnownPerson, VisitName } from "./customer-find-api-names.js";
 import type { CustomerSearchHits } from "./customer-search-list.js";
 import { visitsOf } from "./customer-search-visits.js";
 import { idSet } from "./find-bill-transactions.js";
@@ -73,7 +74,7 @@ function instantOf({ bookingDate, bookingTime }: CustomerBooking, timeZone: stri
 }
 
 /** Somebody a visit names, with the record that does: neither for an email or the name staff gave. */
-export interface VisitPerson extends KnownPerson {
+export interface VisitPerson extends VisitName {
   booking?: FoundBooking;
   saleId?: string;
 }
@@ -136,11 +137,15 @@ export async function readVisitPeople(
           booking: each,
         })),
         ...(collection ? [{ name: collection.name, detail: collection.email }] : []),
-        ...own.flatMap(({ name, tax, saleId }) =>
-          tax === null ? [] : { name, detail: tax, saleId: saleId! },
+        ...own.flatMap(({ name, tax, saleId, code, number }) =>
+          tax === null
+            ? []
+            : { name, detail: tax, saleId: saleId!, invoice: formatInvoiceNumber(code!, number) },
         ),
-        ...own.flatMap(({ email }) => (email && seesEmails ? { name: null, detail: email } : [])),
         ...(bookings && order?.partyName ? [{ name: order.partyName, detail: null }] : []),
+        ...own.flatMap(({ email, name }) =>
+          email && seesEmails ? { name: null, detail: email, buyer: name } : [],
+        ),
       ];
       const numbers = [
         order?.orderNumber?.toString() ?? [],

@@ -392,5 +392,35 @@ describe("what it leaves out, and tells the page", () => {
       expect(leftOut).toEqual({ details: [BOB.email], count: 1 });
     }
     expect((await copied(BOB.email)).leftOut).toEqual({ details: ["Ana"], count: 1 });
+
+    const diana = "diana@example.org";
+    await paidOnline(party.tabId, diana);
+    await suite.db.run(sql`update payments set card_last4 = '0091'
+      where working_order_id = ${party.tabId}`);
+    const [table] = suite.db.all<{ label: string }>(
+      sql`select label from dining_tables where id = ${party.tableId}`,
+    );
+    for (const text of ["ana", table!.label, "0091"]) {
+      expect(await rowsFor(venue, text), text).toEqual([
+        { id: party.tabId, name: "Ana", detail: null },
+      ]);
+      const { everything } = await copied(text);
+      for (const other of [diana, BOB.email]) expect(everything, text).not.toContain(other);
+    }
+  });
+
+  it("holds a booking once when its bill was reopened as another, and names a guest whose phone has no digits", async () => {
+    const tabId = await newOrder({ status: "placed" });
+    const { tableId, bookingId } = await seated(tabId);
+    await deposit(bookingId, tableId);
+    const reopened = await newOrder();
+    await suite.db.run(
+      sql`update working_orders set reopened_from = ${tabId} where id = ${reopened}`,
+    );
+    await book({ status: "seated", tabId, contactName: "Ana", contactPhone: "-" });
+    expect(await rowsFor(venue, MARTA.phone)).toHaveLength(2);
+    const { customer, leftOut } = await copied(MARTA.phone);
+    expect(customer.bookings).toMatchObject([{ name: MARTA.name, payments: [{ total: "5.00" }] }]);
+    expect(leftOut).toEqual({ details: ["Ana", MARTA.email], count: 2 });
   });
 });

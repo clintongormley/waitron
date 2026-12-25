@@ -241,6 +241,23 @@ describe("one row for each visit", () => {
       { name: "Acme SL", detail: REISSUE_CUSTOMER.taxId },
     ]);
   });
+
+  it("puts over an address or a full invoice's number only the name on a document it was sent, or on that invoice", async () => {
+    const find = await finder();
+    const id = await inTx(venue, async (tx) => (await seedWorkingOrder(tx)).id);
+    await inTx(venue, (tx) => guestOf(tx, id, "Bo Li"));
+    const { receipt, fullInvoice } = await seedReissuedReceipt(venue, id);
+    const [ap, zoe] = ["ap@acme.test", "zoe@example.org"];
+    await markDelivered(venue, fullInvoice.saleId, { medium: "email", recipient: ap });
+    await markDelivered(venue, receipt.saleId, { medium: "email", recipient: zoe });
+    const acme = { name: "Acme SL", detail: REISSUE_CUSTOMER.taxId };
+    for (const [text, customer, person] of [
+      [zoe, { name: zoe, detail: null }, { name: null, detail: zoe }],
+      [ap, { name: "Acme SL", detail: ap }, { name: null, detail: ap }],
+      [fullInvoice.number, { name: "Acme SL", detail: fullInvoice.number }, acme],
+    ] as const)
+      expect((await find(text)).rows, text).toMatchObject([{ id, customer, person }]);
+  });
 });
 
 describe("the order of the rows", () => {

@@ -36,6 +36,12 @@ export interface KnownPerson {
   detail: string | null;
 }
 
+/** With the full invoice that names them, or whom the document sent to their address names. */
+export interface VisitName extends KnownPerson {
+  invoice?: string;
+  buyer?: string | null;
+}
+
 /** Whether `value` holds every word of `piece`, as the list matches words. */
 function holds(value: string, piece: string): boolean {
   const words = searchWords(value);
@@ -45,10 +51,10 @@ function holds(value: string, piece: string): boolean {
 }
 
 /** The one of `known` a visit's row is for, whoever was typed, else the first; and what the row
- * shows: their name, else the first name there is, with the visit's number that was typed, else
- * their own detail, under it or in a missing name's place. Under a number the row is for whoever
- * has the name it shows, if anybody. */
-export function chosenCustomer<P extends KnownPerson>(
+ * shows: their name over their detail, an address having the name on the document it was sent. A
+ * typed number of the visit takes the detail's place, and the row is then for whom that full invoice
+ * names, else for whoever has a name. */
+export function chosenCustomer<P extends VisitName>(
   known: readonly P[],
   numbers: readonly string[],
   question: readonly SearchPart[],
@@ -78,9 +84,9 @@ export function chosenCustomer<P extends KnownPerson>(
       (each, piece) => foldForSearch(each) === foldForSearch(piece) || figure(each) === piece,
     ) ?? numberThat((each, piece) => /^\d{2,}$/.test(piece) && figure(each).startsWith(piece));
   const named = best?.name ? best : known.find(({ name }) => name);
-  const detail = number ?? best?.detail ?? null;
-  return {
-    person: number === undefined ? best : named,
-    customer: named ? { name: named.name, detail } : { name: detail, detail: null },
-  };
+  const person =
+    number === undefined ? best : (known.find(({ invoice }) => invoice === number) ?? named);
+  const name = person?.name ?? person?.buyer;
+  const detail = number ?? person?.detail ?? null;
+  return { person, customer: name ? { name, detail } : { name: detail, detail: null } };
 }

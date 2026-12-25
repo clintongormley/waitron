@@ -118,7 +118,8 @@ export async function readCustomerCopy(
     ...waiting.map((booking) => ({ id: booking.id, waiting: booking })),
     ...orders.map((order) => ({ id: order.id, order })),
   ]);
-  const bookings = [...visits.values()].flatMap((visit) => visit.bookings);
+  // A bill reopened as another is two visits with one booking, the same object in both.
+  const bookings = [...new Set([...visits.values()].flatMap((visit) => visit.bookings))];
   const roots = new Set([
     ...orderIds,
     ...bookings.flatMap(({ payments }) =>
@@ -152,7 +153,8 @@ export async function readCustomerCopy(
       key: bookingKey(booking),
       name: booking.contactName,
       // A search for a phone two people share does not say which of them is meant.
-      detail: (sharesPhone(booking) ? null : booking.contactPhone) ?? booking.contactName,
+      detail:
+        phoneOf(booking) && !sharesPhone(booking) ? booking.contactPhone : booking.contactName,
     })),
     ...[...visits.values()].flatMap(({ collection }) =>
       collection
