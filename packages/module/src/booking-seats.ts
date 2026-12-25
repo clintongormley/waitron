@@ -183,3 +183,41 @@ export interface BookingPayments {
     stillWaiting: (saleIds: readonly string[]) => Promise<boolean>,
   ): Promise<void>;
 }
+
+/** A booking as the Bookings page lists it. */
+export interface CustomerBooking {
+  id: string;
+  /** Venue-local `YYYY-MM-DD`. */
+  bookingDate: string;
+  /** Venue-local `HH:MM:SS`. */
+  bookingTime: string;
+  partySize: number;
+  contactName: string;
+  contactPhone: string | null;
+  notes: string | null;
+  tableId: string | null;
+  /** The table's current name, or a removed table's kept name. */
+  tableName: string | null;
+  /** The order its guests were seated on, null until then. */
+  tabId: string | null;
+  status: "booked" | "seated" | "completed" | "no_show" | "cancelled";
+}
+
+export type CustomerBookingPayment = DescribedAdvance & { purpose: "deposit" | "advance" };
+
+export interface CustomerBookings {
+  /**
+   * The bookings with these ids, or those whose guests were seated on exactly these orders, the
+   * earliest first. It checks no permission and follows no link between orders.
+   */
+  read(
+    tx: Transaction,
+    by: { bookingIds: readonly string[] } | { orderIds: readonly string[] },
+  ): Promise<CustomerBooking[]>;
+  /** By booking id, the first recorded first; a booking without a payment has no entry. */
+  payments(
+    tx: Transaction,
+    bookingIds: readonly string[],
+    core: Pick<BookingAdvanceServices, "describeAdvances">,
+  ): Promise<Map<string, CustomerBookingPayment[]>>;
+}

@@ -49,6 +49,7 @@ import {
 } from "@waitron/fiscal-verifactu";
 import {
   BOOKINGS_CLASSIFICATION,
+  BOOKINGS_CUSTOMERS,
   BOOKINGS_BACKUP_VERIFICATION,
   BOOKINGS_CHANGE_SOURCES,
   BOOKINGS_FLOOR_ANNOTATIONS,
@@ -377,6 +378,7 @@ export const ALL_MODULES: readonly WaitronModule[] = [
     permissions: BOOKINGS_PERMISSIONS,
     floorAnnotations: BOOKINGS_FLOOR_ANNOTATIONS,
     bookingPayments: BOOKINGS_PAYMENTS,
+    customerBookings: BOOKINGS_CUSTOMERS,
     tableRemoval: BOOKINGS_TABLE_REMOVAL,
     personalData: BOOKINGS_PERSONAL_DATA,
     searchSource: BOOKINGS_SEARCH_SOURCE,
