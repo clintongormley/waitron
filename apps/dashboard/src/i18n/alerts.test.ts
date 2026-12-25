@@ -2449,3 +2449,34 @@ it("names the cancelled collection and remaining refund", () => {
     alertMessage("bill.collection_refund_owed", { orderNumber: 42, amount: "20.00" }, "en"),
   ).toBe("Order 42 was cancelled. €20.00 left to refund.");
 });
+
+it.each([
+  [
+    "en",
+    "Order 42 was cancelled. SumUp shows €20.00 already refunded. This box has no record of that refund.",
+  ],
+  [
+    "es",
+    "Se canceló el pedido 42. En SumUp ya constan devueltos 20,00 €. Este servidor no tiene registrada esa devolución.",
+  ],
+  [
+    "ca-ES",
+    "S’ha cancel·lat la comanda 42. A SumUp ja consten 20,00 € retornats. Aquest servidor no té registrada aquesta devolució.",
+  ],
+  [
+    "ca-ES-valencia",
+    "S’ha cancel·lat la comanda 42. En SumUp ja consten 20,00 € retornats. Este servidor no té registrada esta devolució.",
+  ],
+  [
+    "gl-ES",
+    "Cancelouse o pedido 42. En SumUp xa constan devoltos 20,00 €. Este servidor non ten rexistrada esa devolución.",
+  ],
+])("says SumUp already refunded the cancelled collection (%s)", (locale, sentence) => {
+  expect(
+    alertMessage(
+      "bill.collection_refund_owed",
+      { orderNumber: 42, amount: "20.00", returned: true },
+      locale,
+    ).replaceAll("\u00a0", " "),
+  ).toBe(sentence);
+});

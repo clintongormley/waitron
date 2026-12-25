@@ -103,10 +103,8 @@ export async function collectionOrderView<Payment>(
         : order.expired || order.status === "abandoned"
           ? "expired"
           : "waiting_for_payment";
-  let refundDeclined = null;
-  if (order.cancelledAt && collectionRefundsOwed(tx, orderId).length) {
-    refundDeclined = await collectionContact(tx, orderId);
-  }
+  const [owing] = order.cancelledAt ? collectionRefundsOwed(tx, orderId) : [];
+  const refundDeclined = owing?.returned === null ? await collectionContact(tx, orderId) : null;
   const { doc } = await readVenueSettings(tx);
   return {
     version: 1,
@@ -141,14 +139,14 @@ export async function collectionOrderView<Payment>(
         : null,
     refundDeclined,
     ...(order.cancelledAt
-      ? await confirmedRefunds(tx, orderId)
+      ? await confirmedRefunds(tx, orderId, owing?.returned ?? null)
       : { refunded: null, refundedCash: null }),
     payment,
     venue: { name: doc.name, address: addressLines(doc).join(", ") || null },
   };
 }
 
-async function confirmedRefunds(tx: Transaction, orderId: string) {
+async function confirmedRefunds(tx: Transaction, orderId: string, returned: number | null) {
   const row = await tx.get<{ card: number | null; cash: number | null }>(sql`
     select sum(r.applied_amount + r.tip_amount) filter (where r.provider = 'sumup') as card,
       sum(r.applied_amount + r.tip_amount) filter (where r.method = 'cash') as cash
@@ -156,8 +154,9 @@ async function confirmedRefunds(tx: Transaction, orderId: string) {
     join refunds r on r.tender_id = t.id
     where s.working_order_id = ${orderId} and s.corrects_sale_id is null
       and r.state = 'completed'`);
+  const card = returned === null ? row?.card : (row?.card ?? 0) + returned;
   return {
-    refunded: row?.card == null ? null : centsToDecimal(row.card),
+    refunded: card == null ? null : centsToDecimal(card),
     refundedCash: row?.cash == null ? null : centsToDecimal(row.cash),
   };
 }

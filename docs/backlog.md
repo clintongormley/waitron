@@ -1020,16 +1020,9 @@ Not in any track until the standalone primary is done.
   expects Slice 5 to reach these venues. Left open by A1018 Slice 5 (Ruling P9).
 
 - **A1342: remaining returned-record facts and qualification.**
-  After an emergency switch, a guest cancellation can show a failed refund, and say the restaurant
-  still owes the money, even if the old box already returned it through SumUp. This lasts until the
-  old box returns its records. Before opening online ordering to restaurants, check the original
-  payment after a refusal and recognise a confirmed full refund without paying or correcting twice.
-  A trial that counted the old box's refund on the new box (24 December 2026, not landed;
-  `~/waitron-campaign-j/receipts/a1342-readback/report2`) showed two problems. Both boxes filed a correction for the one refund, and the old box could then not return
-  its records, because the database allows a SumUp refund reference once per payment
-  (`refunds_provider_event_key`). And a refusal must be saved before SumUp is asked again: if the box
-  shuts down during that second request, the refusal is lost and the refund stays pending.
-  See `apps/server/src/tender-refund-sends.ts:103,602` and `packages/payments-sumup/src/provider.ts:765`.
+  When SumUp already shows a whole payment returned, Waitron sends nothing and refuses cash.
+  Still open: who corrects the sale if the old box never returns (the owner's choice), a payment
+  SumUp shows partly returned, and cash on a bill that has no receipt yet.
   Sale lines, reprints and real-box qualification remain open, and two
   boxes' corrections of one receipt can still be refused or misnamed when the earlier box's arrives last.
   Returning sales omits the dishes, bill payments and tip history. Without the dishes the receiving

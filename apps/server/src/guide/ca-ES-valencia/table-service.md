@@ -1985,6 +1985,10 @@ Si falla la devolució a la targeta, la comanda continua cancel·lada. En **Avis
 voràs el número de comanda i quant queda per retornar. A la caixa, obri
 **Busca un compte o tiquet** i busca el tiquet pel número de comanda.
 Comprova la data del tiquet i el saldo abans de retornar-lo.
+Si SumUp ja mostra tot el pagament retornat quan Waitron intenta la devolució a la targeta, no es
+retorna res més, l’avís ho indica i Waitron rebutja **Efectiu**. Si retornes el pagament en
+l’aplicació de SumUp després que falle la devolució a la targeta, l’avís continua mostrant l’import
+pendent fins que algú torne a provar-ho amb la targeta.
 Si ja hi ha una devolució en curs, obri-la en la franja de devolucions de dalt per a acabar-la.
 
 Per a reprendre la comanda d’un company, busca-la en **Aparcades**, ací o en **Totes les zones**.

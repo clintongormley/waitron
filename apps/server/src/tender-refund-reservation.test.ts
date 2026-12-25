@@ -856,6 +856,23 @@ describe("cash for a card payment the provider already lists as returned", () =>
     ).toMatchObject({ state: "pending", method: "cash", tenderId: other.tenderId });
   });
 
+  it("refuses cash when the return was seen before the bill had its receipt", async () => {
+    const target = await paid("card", { bill: true });
+    await prior(target, {
+      ...SEEN_RETURNED,
+      saleId: null,
+      tenderId: null,
+      billPaymentId: target.billPaymentId,
+    });
+    await expect(
+      reserve(target.saleId, request(target.tenderId, { cashInstead: true })),
+    ).rejects.toMatchObject({
+      code: "tender.refund_unavailable",
+      params: { tenderId: target.tenderId },
+    });
+    expect(await rows()).toEqual([]);
+  });
+
   it("answers a repeat of cash paid before the return was seen", async () => {
     const target = await paid("card");
     const req = request(target.tenderId, { cashInstead: true });

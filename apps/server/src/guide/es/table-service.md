@@ -1942,6 +1942,10 @@ Si falla la devolución a la tarjeta, el pedido sigue cancelado. En **Avisos** d
 verás el número de pedido y cuánto queda por devolver. En la caja, abre
 **Buscar cuenta o ticket** y busca el ticket por número de pedido.
 Comprueba la fecha del ticket y el saldo antes de devolverlo.
+Si SumUp ya muestra devuelto todo el pago cuando Waitron intenta la devolución a la tarjeta, no se
+devuelve nada más, el aviso lo indica y Waitron rechaza **Efectivo**. Si devuelves el pago en la
+aplicación de SumUp después de que falle la devolución a la tarjeta, el aviso sigue mostrando el
+importe pendiente hasta que alguien vuelva a intentarlo con la tarjeta.
 Si ya hay una devolución en curso, ábrela en la franja de devoluciones de arriba para terminarla.
 
 Para retomar el pedido de un compañero, busca en **Aparcados** aquí o en **Todas las zonas**.

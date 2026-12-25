@@ -1,3 +1,7 @@
+import { openSuccessorInstallation } from "@waitron/fiscal-verifactu/test/takeover-fixture.js";
+import { SumUpCloudProvider } from "@waitron/payments-sumup";
+import { FakeSumUp } from "@waitron/payments-sumup/src/testing/fake-sumup.js";
+import { captureAlerts } from "@waitron/payments/test/capture-alerts.js";
 import { invoiceSequence } from "@waitron/fiscal-verifactu/src/testing/returned-invoice.js";
 import { personHolding, confineTo } from "./testing/session-holding.js";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
@@ -30,8 +34,10 @@ import {
   handoverActivations,
   openVenueDatabase,
   collectionSchedule,
+  drawerOpens,
   invoiceDeliveries,
   invoiceCorrections,
+  invoiceSeries,
   invoiceCorrectionRefunds,
   refunds,
   printers,
@@ -155,14 +161,19 @@ const view = (id: string, language?: string) =>
     collectionOrderView(tx, id, { now: new Date(), payment: null, language }),
   );
 
-function pay(workingOrderId: string, amount = "25.00", state: "paid" | "pending" = "paid") {
+function pay(
+  workingOrderId: string,
+  amount = "25.00",
+  state: "paid" | "pending" = "paid",
+  externalRef: string = randomUUID(),
+) {
   const { cfg, backend, clock } = lunch.venue;
   const checkoutId = randomUUID();
   const provider: PolledPaymentProvider = {
     provider: "sumup",
     initiate: async () =>
       state === "paid"
-        ? { state, checkoutId, externalRef: randomUUID() }
+        ? { state, checkoutId, externalRef }
         : { state, checkoutId, url: "https://pay.example.org", declined: false },
     lookup: async () => null,
     cancel: async () => "cancelled",
@@ -593,6 +604,228 @@ it.each(["close", "card", "cash"])("lets staff finish a declined guest refund: %
   expect(await db.select().from(refunds).where(eq(refunds.state, "completed"))).toMatchObject([
     { requestedBy: operatorId, authorizedBy: operatorId, tenderId: failed!.tenderId },
   ]);
+});
+
+/** An order paid with 25.00 through SumUp, and what this box's alert and the guest say of it. */
+async function paidThroughSumUp() {
+  const { db } = lunch.venue;
+  const client = new FakeSumUp();
+  const checkout = client.hold({
+    foreignTransactionId: randomUUID(),
+    status: "SUCCESSFUL",
+    amount: decimal("25.00"),
+  });
+  const { id: externalRef } = (await client.findTransaction({ clientTransactionId: checkout }))!;
+  const id = await place(order(await publish()));
+  await pay(id, "25.00", "paid", externalRef);
+  const key = await withTransaction(db, (tx) => createOrderKey(tx, ring, id));
+  const box = (db = lunch.venue.db, cfg = lunch.venue.cfg) => {
+    const sumup = new SumUpCloudProvider({
+      captureAlerts,
+      client,
+      db,
+      incidents: () => Promise.resolve(true),
+    });
+    const deps = {
+      ...lunch.venue,
+      db,
+      cfg,
+      admission: testTradingAdmission(),
+      invoiceEmailAvailable: async () => true,
+      refundProviderFor: async () => sumup,
+    };
+    const settled = () =>
+      vi.waitFor(async () => {
+        for (const row of await db.select().from(refunds))
+          expect(tenderRefundIsLive(db, row.id)).toBe(false);
+      });
+    const cancel = async (submissionId: string = randomUUID()) => {
+      expect(await cancelGuestCollection(deps, ring, key, submissionId)).toMatchObject({
+        order: { state: "cancelled" },
+      });
+      await settled();
+      await recoverTenderRefunds(deps);
+    };
+    const says = () =>
+      withTransaction(db, async (tx) => {
+        const { refunded, refundedCash, refundDeclined } = await collectionOrderView(tx, id, {
+          now: new Date(),
+          payment: null,
+          language: undefined,
+        });
+        const alerts = await overpaidBillAlertSource().read({ tx, now: new Date() });
+        return {
+          alerts: alerts
+            .filter((row) => row.code === "bill.collection_refund_owed")
+            .map(({ params }) => params),
+          guest: { refunded, refundedCash, refundDeclined },
+        };
+      });
+    const corrections = () =>
+      db.select({ total: sales.total }).from(sales).where(isNotNull(sales.correctsSaleId));
+    return { sumup, deps, settled, cancel, says, corrections };
+  };
+  /** A refund SumUp made that no box of the venue asked for. */
+  const outside = (amount: string) =>
+    client.addRefundEvent(externalRef, {
+      id: randomUUID(),
+      status: "REFUNDED",
+      amount: decimal(amount),
+      timestamp: new Date().toISOString(),
+    });
+  /** Staff refund part of the guest's open request on this box, by card or in cash. */
+  const give = async (way: "card" | "cash", amount: string) => {
+    const { venue } = lunch;
+    const { sumup, settled } = box();
+    using provider = vi.spyOn(venue.pool, "get").mockResolvedValue(sumup);
+    void provider;
+    const [request] = await db.select().from(invoiceCorrections);
+    const [{ tenderId } = { tenderId: null }] = await db.select().from(refunds);
+    const common = {
+      submissionId: randomUUID(),
+      tenderId,
+      override: { personId: venue.adminId, pin: "1234" },
+    };
+    const reply = await staffRequest(
+      venue.appWith({ invoiceEmailAvailable: async () => true }),
+      venue.cookie,
+      "POST",
+      way === "cash"
+        ? `/api/invoice-corrections/${request!.id}/cash`
+        : `/api/transactions/${request!.originalSaleId}/refunds`,
+      way === "cash"
+        ? { ...common, amount }
+        : {
+            ...common,
+            appliedAmount: amount,
+            tipAmount: "0.00",
+            reason: "Cancelled",
+            invoiceCorrectionId: request!.id,
+          },
+    );
+    await settled();
+    return reply;
+  };
+  return { id, key, client, box, outside, give };
+}
+
+it("says the money is back when the guest presses again on the box that took over", async () => {
+  const { venue } = lunch;
+  const { id, client, box } = await paidThroughSumUp();
+  const folder = await mkdtemp(join(tmpdir(), "guest-returned-"));
+  onTestFinished(() => rm(folder, { recursive: true }));
+  venue.db.run(sql`vacuum into ${join(folder, "venue.db")}`);
+  const old = box();
+  const press = randomUUID();
+  await old.cancel(press);
+  expect(await old.says()).toEqual({
+    alerts: [],
+    guest: { refunded: "25.00", refundedCash: null, refundDeclined: null },
+  });
+  const copy = await openVenueDatabase(folder);
+  try {
+    const { nodeId: sourceNodeId } = venue.cfg;
+    const nodeId = await withTransaction(copy.venue, async (tx) => {
+      const node = await seedNode(tx);
+      await openSuccessorInstallation(tx, sourceNodeId, node);
+      await tx.insert(invoiceSeries).values([
+        { nodeId: node, code: "NR", purpose: "corrective" },
+        { nodeId: node, code: "NF", purpose: "full_corrective" },
+      ]);
+      return node;
+    });
+    await copy.venue.insert(handoverActivations).values({
+      operationId: randomUUID(),
+      scenario: "emergency",
+      sourceNodeId,
+      destinationNodeId: nodeId,
+      personId: venue.adminId,
+      activatedAt: new Date().toISOString(),
+      evidence: {
+        purpose: "waitron.handover.declaration.v1",
+        body: {},
+        signerNodeId: nodeId,
+        signature: "signature",
+      },
+    });
+    const taken = box(copy.venue, { ...venue.cfg, nodeId });
+    expect(client.sendRefundCalls).toHaveLength(1);
+    await taken.cancel(press);
+    expect(client.sendRefundCalls).toHaveLength(1);
+    expect(await copy.venue.select().from(refunds)).toMatchObject([{ state: "failed" }]);
+    expect(await taken.corrections()).toEqual([]);
+    expect(await taken.says()).toEqual({
+      alerts: [{ orderId: id, orderNumber: expect.any(Number), amount: "25.00", returned: true }],
+      guest: { refunded: "25.00", refundedCash: null, refundDeclined: null },
+    });
+
+    const records = await withTransaction(venue.db, (tx) =>
+      readReturnedOriginals(tx, sourceNodeId),
+    );
+    for (const batch of makeReturnedBatches(records))
+      expect(
+        await withTransaction(copy.venue, (tx) =>
+          receiveReturnedOriginals(tx, sourceNodeId, batch, new Date()),
+        ),
+      ).toMatchObject({ complete: true });
+    expect(await taken.corrections()).toEqual([{ total: -2500 }]);
+    expect(await taken.says()).toEqual({
+      alerts: [],
+      guest: { refunded: "25.00", refundedCash: null, refundDeclined: null },
+    });
+  } finally {
+    await copy.close();
+  }
+});
+
+it("refuses cash once SumUp has shown the cancelled order's payment returned", async () => {
+  const { db } = lunch.venue;
+  const { box, outside, give } = await paidThroughSumUp();
+  outside("25.00");
+  await box().cancel();
+  const before = await db.select().from(refunds);
+  const jobs = await db.select().from(printJobs);
+  expect(await give("cash", "25.00")).toEqual({
+    status: 409,
+    json: { code: "tender.refund_unavailable", params: { tenderId: before[0]!.tenderId } },
+  });
+  expect(await db.select().from(refunds)).toEqual(before);
+  expect(await db.select().from(drawerOpens)).toEqual([]);
+  expect(await db.select().from(printJobs)).toEqual(jobs);
+  expect(await box().corrections()).toEqual([]);
+});
+
+it("counts this box's own card refund apart from what SumUp's app returned", async () => {
+  const { client, box, outside, give } = await paidThroughSumUp();
+  client.scriptNextSendRefund({ httpStatus: 409 });
+  await box().cancel();
+  expect(await give("card", "10.00")).toMatchObject({ status: 200 });
+  outside("15.00");
+  const declined = { refunded: "10.00", refundedCash: null, refundDeclined: { phone: null } };
+  const unseen = await box().says();
+  expect(unseen).toMatchObject({ alerts: [{ amount: "15.00" }], guest: declined });
+  expect(unseen.alerts[0]).not.toHaveProperty("returned");
+  expect(client.sendRefundCalls).toHaveLength(2);
+  expect(await give("card", "15.00")).toMatchObject({ status: 200 });
+  expect(client.sendRefundCalls).toHaveLength(2);
+  expect(await box().says()).toMatchObject({
+    alerts: [{ amount: "15.00", returned: true }],
+    guest: { refunded: "25.00", refundedCash: null, refundDeclined: null },
+  });
+});
+
+it("does not take cash paid here off what SumUp's app returned", async () => {
+  const { client, box, outside, give } = await paidThroughSumUp();
+  client.scriptNextSendRefund({ httpStatus: 409 });
+  await box().cancel();
+  expect(await give("cash", "10.00")).toMatchObject({ status: 200 });
+  outside("25.00");
+  expect(await give("card", "15.00")).toMatchObject({ status: 200 });
+  expect(client.sendRefundCalls).toHaveLength(1);
+  expect(await box().says()).toMatchObject({
+    alerts: [{ amount: "25.00", returned: true }],
+    guest: { refunded: "25.00", refundedCash: "10.00", refundDeclined: null },
+  });
 });
 
 it("reserves the original card in full with a linked customer correction before preparation", async () => {

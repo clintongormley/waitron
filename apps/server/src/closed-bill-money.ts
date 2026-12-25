@@ -233,17 +233,19 @@ export function emergencyRefundTenders(tx: Transaction, saleIds: string[]) {
   );
 }
 
-/** A card refund not sent because the provider already listed the whole payment as returned. */
-const seenReturnedSql = (refund: SQL) =>
-  sql`(${refund}.state = 'failed' and ${refund}.provider_status is 'completed')`;
+/** Whether a card refund of this tender, or of its bill payment before the receipt, was not sent
+ * because the provider already listed the whole payment as returned. One such refund marks the
+ * payment for good: a later failed attempt does not show the money is still there. */
+const seenReturnedSql = (tender: SQL) =>
+  sql`exists (select 1 from refunds seen
+    where ((seen.sale_id = ${tender}.sale_id and seen.tender_id = ${tender}.id)
+        or seen.bill_payment_id = ${tender}.bill_payment_id)
+      and seen.state = 'failed' and seen.provider_status = 'completed')`;
 
-/** One such refund marks the payment for good: a later failed attempt does not show the money is
- * still there. */
 export function returnedElsewhere(tx: Transaction, tenderId: string): boolean {
   return (
-    tx.all(sql`select 1 from tenders t
-      join refunds r on r.sale_id = t.sale_id and r.tender_id = t.id
-      where t.id = ${tenderId} and ${seenReturnedSql(sql`r`)} limit 1`).length > 0
+    tx.all(sql`select 1 from tenders t where t.id = ${tenderId} and ${seenReturnedSql(sql`t`)}`)
+      .length > 0
   );
 }
 
@@ -353,11 +355,21 @@ export function excessRefunds(tx: Transaction) {
 
 // A late payment belongs to the bill, not to the tender frozen at settlement.
 // Cancellation and its refund share one reading. The clock may move before the failure arrives.
+// `returned` is what the provider showed returned beyond this box's own card refunds, if it was seen.
 export function collectionRefundsOwed(tx: Transaction, orderId?: string) {
-  return tx.all<{ orderId: string; orderNumber: number; since: string; owed: number }>(sql`
+  return tx.all<{
+    orderId: string;
+    orderNumber: number;
+    since: string;
+    owed: number;
+    returned: number | null;
+  }>(sql`
     select o.id as orderId, o.order_number as orderNumber,
       min(r.failed_at) filter (where r.created_at = c.cancelled_at) as since,
-      t.amount - sum(case when r.state = 'completed' then r.applied_amount + r.tip_amount else 0 end) as owed
+      t.amount - sum(case when r.state = 'completed' then r.applied_amount + r.tip_amount else 0 end) as owed,
+      case when ${seenReturnedSql(sql`t`)} then t.amount
+        - sum(case when r.state = 'completed' and r.method = 'card' then r.applied_amount + r.tip_amount else 0 end)
+      end as returned
     from collection_schedule c join working_orders o on o.id = c.order_id
     join sales s on s.working_order_id = o.id join tenders t on t.sale_id = s.id
     join refunds r on r.tender_id = t.id
