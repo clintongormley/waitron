@@ -1,5 +1,5 @@
 import { defaults, evaluate, type Picks } from "./guest-modifiers.js";
-import { decimal, formatQuantityName, sumDecimals, type GuestMember } from "@waitron/shared";
+import { decimal, formatNameWithQuantity, sumDecimals, type GuestMember } from "@waitron/shared";
 
 export type GuestSet = Extract<GuestMember, { kind: "set_menu" }>;
 type Course = GuestSet["lines"][number];
@@ -116,7 +116,7 @@ export class SetSelection {
       dish: menu,
       count: 1,
       description: [...counts.values()]
-        .map(({ name, count }) => (count === 1 ? name : formatQuantityName(String(count), name)))
+        .map(({ name, count }) => formatNameWithQuantity(String(count), name))
         .join(", "),
       amount: sumDecimals(amounts),
     };

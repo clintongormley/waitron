@@ -1,6 +1,6 @@
 import { validateOptionSelections } from "@waitron/menu/src/option-contract.js";
 import { validateExtraSelections } from "@waitron/menu/src/extra-contract.js";
-import { AppError, formatQuantityName, grossOf, type GuestMember } from "@waitron/shared";
+import { AppError, formatNameWithQuantity, grossOf, type GuestMember } from "@waitron/shared";
 type Dish = Extract<GuestMember, { kind: "product" }>;
 export type Group = Dish["modifiers"][number];
 export type Picks = {
@@ -61,7 +61,7 @@ export function evaluate(groups: Group[], picks: Picks, count = 1) {
         const selected = items.flatMap((item) => {
           const quantity = picks.extras[pickKey(group, item.productId)];
           if (!quantity) return [];
-          names.push(quantity === 1 ? item.name : formatQuantityName(String(quantity), item.name));
+          names.push(formatNameWithQuantity(String(quantity), item.name));
           amounts.push(grossOf(item.price, String(quantity * count)));
           return [{ productId: item.productId, quantity }];
         });

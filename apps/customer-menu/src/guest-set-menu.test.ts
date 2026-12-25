@@ -124,7 +124,7 @@ it("requires every portion before adding the set", async () => {
   await button("Add €14.00").click();
   await button("View order (1) €14.00").click();
   expect(customer.shadowRoot!.querySelector(".order-line")?.textContent).toContain(
-    "2 × Soup, Pasta",
+    "Soup\u00a0×\u00a02, Pasta",
   );
 });
 
@@ -415,7 +415,7 @@ it("asks separately for each serving and adds each serving’s extras once", asy
   await button("View order (1) €17.75").click();
   const row = customer.shadowRoot!.querySelector(".order-line")!.textContent!;
   expect(row).toContain("Salad (Oil, Nuts)");
-  expect(row).toContain("Salad (Lemon, 2 × Nuts)");
+  expect(row).toContain("Salad (Lemon, Nuts\u00a0×\u00a02)");
 });
 
 it("keeps the first portion’s answers and starts a replacement with the defaults", async () => {
@@ -495,7 +495,7 @@ it("names each portion’s question and counts identical answers together", asyn
   await button("Add €14.00").click();
   await button("View order (1) €14.00").click();
   expect(customer.shadowRoot!.querySelector(".order-line")!.textContent).toContain(
-    "2 × Salad (Oil), Pasta",
+    "Salad (Oil)\u00a0×\u00a02, Pasta",
   );
 });
 

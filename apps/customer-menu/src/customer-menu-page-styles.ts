@@ -434,15 +434,9 @@ export const customerMenuPageStyles = [
     section.guest-order .order-summary {
       font-size: var(--wt-font-size-lg);
     }
-    .waiting-count {
-      display: grid;
-      place-items: center;
-      width: var(--wt-tap-min);
-      aspect-ratio: 1;
-      border-radius: 50%;
-      border: 1px solid var(--wt-color-border);
-    }
-    .order-line.dish-warning {
+    .order-line.dish-warning,
+    .status-title .order-line,
+    [slot="order"] .order-line {
       grid-template-columns: minmax(0, 1fr) auto;
     }
     wt-step-sheet .guest-order[slot="footer"] {

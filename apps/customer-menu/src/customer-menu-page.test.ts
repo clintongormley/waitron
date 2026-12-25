@@ -172,6 +172,7 @@ describe("Customer menu page", () => {
     for (const word of [
       "Being prepared",
       "Served",
+      "Water × 2",
       "Steak",
       "Medium",
       "Lunch special",
@@ -206,11 +207,16 @@ describe("Customer menu page", () => {
     for (const word of [...amounts, "Cancelled, charged", "1 cancelled, charged", "Sent"])
       await expect.element(page.getByText(word, { exact: true })).toBeVisible();
     expect(page.getByText("Ready", { exact: true }).query()).toBeNull();
-    Object.assign(dishes[1]!, { quantity: 0.35, cancelledQuantity: 0.1, unit: "kg" });
+    Object.assign(dishes[1]!, {
+      quantity: 0.35,
+      cancelledQuantity: 0.1,
+      unit: "kg",
+      hardwareUnit: "kg",
+    });
     customer.menu = { ...customer.menu!, language: "es-ES" };
     await customer.updateComplete;
-    await expect.element(page.getByText("0,35 kg", { exact: true })).toBeVisible();
-    await expect.element(page.getByText(/0,1 kg/)).toBeVisible();
+    await expect.element(page.getByText("Soup\u00a0350\u00a0g", { exact: true })).toBeVisible();
+    await expect.element(page.getByText(/100 g/)).toBeVisible();
     customer.menu = { ...customer.menu!, language: "en-GB" };
     customer.table = {
       ...customer.table,
@@ -223,6 +229,91 @@ describe("Customer menu page", () => {
     await expect.element(page.getByText("Roast pepper", { exact: true })).toBeVisible();
   });
 
+  it.each([
+    ["en-GB", "0.2", "1.25"],
+    ["es-ES", "0,2", "1,25"],
+    ["ca-ES", "0,2", "1,25"],
+    ["gl-ES", "0,2", "1,25"],
+  ])("writes each amount of Our order after its dish in %s", async (language, half, kilos) => {
+    const { customer } = await openMenu({ ...published().menu, language }, "light", true);
+    customer.place = "Patio";
+    const dish = {
+      cancelledQuantity: 0,
+      price: "5.00",
+      choices: [],
+      setMenu: null,
+      state: "sent" as const,
+    };
+    const kg = { unit: "kg", hardwareUnit: "kg" as const };
+    const label = { billId: "a", number: 1, name: null };
+    customer.table = {
+      table: { name: "Patio", area: "Garden" },
+      bills: [label],
+      guests: 4,
+      movedAlone: false,
+      ordering: { state: "open" },
+      bill: {
+        ...label,
+        total: "30.00",
+        discount: "0.00",
+        setMenus: [],
+        courses: [
+          {
+            name: "",
+            after: null,
+            dishes: [
+              { ...dish, name: "Soup", quantity: 1 },
+              { ...dish, name: "Water", quantity: 2 },
+              { ...dish, name: "Ham", quantity: 0.2, ...kg },
+              { ...dish, name: "Hake", quantity: 1, ...kg },
+              { ...dish, name: "Bass", quantity: 1.25, ...kg },
+              { ...dish, name: "Wine", quantity: 1, unit: "bot" },
+              { ...dish, name: "Oil", quantity: 0.2, unit: "sp" },
+            ],
+          },
+        ],
+      },
+    };
+    await customer.updateComplete;
+    await page.getByRole("tab").last().click();
+    const names = [...customer.shadowRoot!.querySelectorAll(".order-line")].map((row) =>
+      row.firstElementChild!.textContent!.trim(),
+    );
+    expect(names).toEqual([
+      "Soup",
+      "Water\u00a0×\u00a02",
+      "Ham\u00a0200\u00a0g",
+      "Hake\u00a01\u00a0kg",
+      `Bass\u00a0${kilos}\u00a0kg`,
+      "Wine\u00a01\u00a0bot",
+      `Oil\u00a0${half}\u00a0sp`,
+    ]);
+  });
+
+  it("writes the amount after each dish of a table order being sent", async () => {
+    const { customer } = await openMenu(published().menu, "light", true);
+    customer.append(
+      Object.assign(document.createElement("div"), { className: "collection-status" }),
+    );
+    const row = { price: "€5.00", description: "" };
+    customer.waitingOrder = {
+      table: { name: "Patio", area: "Garden" },
+      rows: [
+        { ...row, name: "Soup", count: 1 },
+        { ...row, name: "Water", count: 2 },
+      ],
+      total: "€10.00",
+      draftKey: "",
+    };
+    customer.requestUpdate();
+    await customer.updateComplete;
+    const rows = [...customer.shadowRoot!.querySelectorAll(".order-line")];
+    expect(rows.map((line) => line.firstElementChild!.textContent)).toEqual([
+      "Soup",
+      "Water\u00a0×\u00a02",
+    ]);
+  });
+
   it("joins the choices for a set-menu course in Galician", async () => {
     await openMenu({ ...published().menu, language: "gl-ES" });
     await page.getByRole("button", { name: "Two courses", exact: true }).click();
@@ -230,7 +321,7 @@ describe("Customer menu page", () => {
       .element(page.getByRole("heading", { name: /House vegetarian main course/ }), {
         timeout: 2000,
       })
-      .toHaveTextContent("2 × House vegetarian main course ou Classic garden salad");
+      .toHaveTextContent("House vegetarian main course ou Classic garden salad × 2");
   });
 
   it("leaves the browser history alone when the preview opens and closes a set menu", async () => {
@@ -1219,7 +1310,7 @@ describe("Customer menu page", () => {
       await expect
         .element(
           page.getByRole("heading", {
-            name: "2 × House vegetarian main course or Classic garden salad",
+            name: "House vegetarian main course or Classic garden salad\u00a0×\u00a02",
           }),
         )
         .toBeVisible();

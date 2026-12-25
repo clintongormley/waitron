@@ -27,7 +27,7 @@ import { TableParty } from "./guest-table-party.js";
 import type { GuestTable } from "./guest-table.js";
 import * as checks from "./customer-menu-page-basket.js";
 import { findSet, SetSelection, type GuestSet } from "./guest-set-menu.js";
-import { courseLabel, choiceRadio, choiceControls } from "./customer-menu-dish.js";
+import { countedName, courseLabel, choiceRadio, choiceControls } from "./customer-menu-dish.js";
 import { choiceCaution, extraCaution } from "./customer-menu-filters.js";
 import { defaults, pickKey, type Picks, type Group } from "./guest-modifiers.js";
 import {
@@ -861,7 +861,7 @@ export class GuestBasket {
                     } satisfies checks.SubmittedRow;
                   }),
                   dishes: availableLines.map(({ count, dish, description }) =>
-                    [count + " × " + dish.name, description].filter(Boolean).join(" · "),
+                    [countedName(count, dish), description].filter(Boolean).join(" · "),
                   ),
                 }),
               )
@@ -905,7 +905,7 @@ export class GuestBasket {
               <span
                 ><strong>${text.orderAgain}</strong
                 ><span class="description"
-                  >${repeat.map(({ count, dish }) => (count > 1 ? count + " × " + dish.name : dish.name)).join(", ")}</span
+                  >${repeat.map(({ count, dish }) => countedName(count, dish)).join(", ")}</span
                 ></span
               >
               <strong class="set-price"
@@ -957,8 +957,8 @@ export class GuestBasket {
             const { id, dish, description } = line;
             const missing = unavailableLines.get(id);
             return html`<div class="order-line" ?data-sold-out=${!!missing}>
-              ${this.sending ? line.count : control(dish, id, description)}<span
-                >${dish.name}${description ? html`<span class="description">${description}</span>` : nothing}
+              ${this.sending ? html`<div></div>` : control(dish, id, description)}<span
+                >${this.sending ? countedName(line.count, dish) : dish.name}${description ? html`<span class="description">${description}</span>` : nothing}
                 ${missing?.length ? html`<span class="description">${[...new Set(missing)].join(", ")}: ${text.soldOut}</span>` : nothing}</span
               >${missing ? html`<strong lang=${language}>${text.soldOut}</strong>` : html`<span>${money(price(line))}</span>`}
               ${missing && result?.key === String(i) ? html`<span class="order-announcement" role="status">${dish.name}: ${text.soldOut}</span>` : nothing}

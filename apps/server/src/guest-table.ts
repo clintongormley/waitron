@@ -402,6 +402,7 @@ async function guestCourses(
         choices: [...names.options, ...names.extras],
         quantity: shownQuantity,
         ...(line.unitName && { unit: resolveSnapshotText(line.unitName, locale, fallback) }),
+        ...(line.hardwareUnit && { hardwareUnit: line.hardwareUnit }),
         cancelledQuantity,
         price: amount,
         state,

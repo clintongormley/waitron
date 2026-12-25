@@ -1,3 +1,4 @@
+import { countedName } from "./customer-menu-dish.js";
 import { tableClosed, heading } from "./guest-table.js";
 import { formMessage } from "@waitron/ui-core/components/wt-form-actions";
 import { registerIcons } from "@waitron/ui/src/components/wt-icon.js";
@@ -194,8 +195,10 @@ export function statusPage(page: CustomerMenuPage) {
               ${order.rows.map(
                 (row) =>
                   html`<div class="order-line">
-                    <span class="waiting-count">${row.count}</span
-                    ><span>${row.name}<span class="description">${row.description}</span></span
+                    <span
+                      >${countedName(row.count, row)}<span class="description"
+                        >${row.description}</span
+                      ></span
                     ><span>${row.price}</span>
                   </div>`,
               )}

@@ -1505,6 +1505,31 @@ it("shows a later refusal instead of repeating the accepted price change", async
   expect(root.querySelector(".order-summary")?.textContent).toContain("€9.00");
 });
 
+it("says how many after the dish while Pay is sending", async () => {
+  const { read, main } = await collectionBasket(null);
+  await fillContact();
+  await page.getByRole("button", { name: "Roast pepper (1)" }).click();
+  await page.getByRole("button", { name: "Increase Roast pepper" }).click();
+  let finish!: (response: Response) => void;
+  const reply = new Promise<Response>((resolve) => {
+    finish = resolve;
+  });
+  const respond = read.getMockImplementation()!;
+  read.mockImplementation((url, init) =>
+    url === "/_order/api/orders" ? reply : respond(url, init),
+  );
+  const row = main.querySelector("customer-menu-page")!.shadowRoot!.querySelector(".order-line")!;
+  const pay = page.getByRole("button", { name: /Pay.*13/ });
+  await pay.click();
+  try {
+    await expect.poll(() => pay.query()?.getAttribute("aria-busy")).toBe("true");
+    expect(row.textContent).toContain("Roast pepper\u00a0×\u00a02");
+  } finally {
+    finish(new Response(null, { status: 400 }));
+  }
+  await expect.element(page.getByText("Request unsuccessful, please try again.")).toBeVisible();
+});
+
 it("keeps contact and the Pay total visible but locked while sending", async () => {
   const { read, main } = await collectionBasket(null);
   await fillContact();
@@ -1519,9 +1544,12 @@ it("keeps contact and the Pay total visible but locked while sending", async () 
   const pay = page.getByRole("button", { name: /Pay.*6/ });
   const row = main.querySelector("customer-menu-page")!.shadowRoot!.querySelector(".order-line")!;
   const before = row.clientHeight;
+  const name = () => row.querySelectorAll(":scope > span")[0]!;
+  const start = name().getBoundingClientRect().left;
   await pay.click();
   try {
     expect(row.clientHeight).toBe(before);
+    expect(name().getBoundingClientRect().left).toBe(start);
     expect(pay.query()?.getAttribute("aria-busy")).toBe("true");
     expect.soft(page.getByRole("button", { name: "Roast pepper (1)" }).query()).toBeNull();
     await expect.element(page.getByRole("button", { name: /^Collect / })).toBeDisabled();
@@ -1574,7 +1602,7 @@ it("opens checkout once and retries a lost payment after reload without another 
   await page.getByRole("button", { name: /Pay.*6/ }).click();
   await expect.poll(() => attempts.length, { timeout: 1000 }).toBe(1);
   await expect.element(page.getByText("Request unsuccessful, please try again.")).toBeVisible();
-  await expect.element(page.getByText("1 × Roast pepper")).toBeVisible();
+  await expect.element(page.getByText("Roast pepper", { exact: true })).toBeVisible();
   expect(document.querySelector("wt-foot-button-bar wt-button")?.textContent?.trim()).toBe(
     "Try again",
   );
@@ -1591,7 +1619,7 @@ it("opens checkout once and retries a lost payment after reload without another 
   mountCustomerMenu(document);
   await page.getByRole("button", { name: "Your order", exact: true }).click({ timeout: 1200 });
   await expect.poll(() => attempts.length).toBe(2);
-  await expect.element(page.getByText("1 × Roast pepper")).toBeVisible();
+  await expect.element(page.getByText("Roast pepper", { exact: true })).toBeVisible();
   expect(document.querySelector("wt-foot-button-bar wt-button[loading]")).not.toBeNull();
   const exit = page.getByRole("button", { name: "Menu", exact: true });
   await expect.element(exit).toBeEnabled();
@@ -2639,7 +2667,7 @@ it("keeps the basket locked until Menu gets a confirmed stop", async () => {
   window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
   document.dispatchEvent(new Event("visibilitychange"));
   await expect.element(page.getByText("The payment didn't go through")).toBeVisible();
-  await expect.element(page.getByText("1 × Roast pepper")).toBeVisible();
+  await expect.element(page.getByText("Roast pepper", { exact: true })).toBeVisible();
   await expect.element(page.getByRole("button", { name: /Pay.*6.50/ })).toBeVisible();
   await expect.element(page.getByRole("textbox", { name: /Name/ })).toHaveValue("Sam");
   const menuButton = main.querySelector<HTMLElement>("wt-button[icon=chevron-left]")!;
@@ -3145,7 +3173,7 @@ it.each([false, true])(
       expect(again.query()).toBeNull();
       return;
     }
-    await expect.element(again).toHaveTextContent(/2 × Roast pepper.*13[.,]00/);
+    await expect.element(again).toHaveTextContent(/Roast pepper × 2.*13[.,]00/);
     for (const label of again.element().querySelectorAll("strong"))
       expect(getComputedStyle(label).fontSize).toBe("16px");
     await again.click();
@@ -4699,7 +4727,7 @@ it.each(["automatic", "manual", "reused", "changed", "payment", "allergy", "warn
     mountCustomerMenu(document);
     if (mode === "manual") {
       await expect.element(page.getByText("Roast pepper", { exact: true })).toBeVisible();
-      await expect.element(page.getByText("1", { exact: true })).toBeVisible();
+      expect(page.getByText("1", { exact: true }).query()).toBeNull();
       await expect
         .element(page.getByText("Garden", { exact: true }), { timeout: 1000 })
         .toBeVisible();

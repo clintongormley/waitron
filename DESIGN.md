@@ -808,7 +808,8 @@ forms before release.
   weighed extra reads as it will once sent, its portion times its count for one dish:
   `Manchego 200 g · Cabrales 100 g`. One in a venue's own unit, counted or measured, does too:
   `Rolls 6 pk`, `Oil 1.5 sp`. An extra sold as Each keeps its count, `Bread × 2`, and so does one
-  the menu no longer offers. Until A2356 a guest's phone still shows `0,35 kg`.
+  the menu no longer offers. On a guest's phone, **Our order** reads the same way; an extra's
+  portion on the menu still shows `0,35 kg` until A2356.
 - **Owner decision:** kilograms from one kilogram up and grams below, 24 Dec 2026 13:01, "1.25 kg
   (Recommended)" (`~/waitron-campaign-shared/desk/done/20261224-1126-a-a2364-units.md`); the staff
   screens as built, 25 Dec 2026 09:43, "Looks good" (`20261225-0323-a-7161-grams-on-screens.md`,
@@ -902,6 +903,12 @@ forms before release.
     Dec 2026 09:43, "But on Aquí tiene su cuenta, i see the quantities are before the dish, unlike
     everywhere else". Each weighed dish has a row of its own, as on the receipt (not an owner
     decision)
+  - the guest's own phone: **Our order**, a table order being sent, the extras and set-menu dishes in
+    **Your order**, Order again, the collection payment page, and a set menu's course that takes
+    several, `Starter × 2`. One counted dish is its name alone. In **Your order** a dish's own
+    amount is its control, the round count or − n +, before the name; while Pay is sending, the
+    amount follows the name, which stays where it was (A2394; the place of the control and the
+    sending state are not owner decisions)
   - simplified receipts and printed bills, on the roll: `Gravy × 2`, `Pescado 350 g`,
     `Lubina 1,25 kg`, `Tortilla`. A credit keeps its sign after the name, for one dish too:
     `Tarta × -2`, `Solomillo × -1`, `Jamón -350 g`. An advance deduction is its name alone. The
@@ -3906,14 +3913,14 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   as a dish, after the price; the plus and the name both open its page. The courses are headings in
   the venue's own names, a course that takes either of two reads "Dessert or Coffee", and the dishes
   under them are the rows of a dish's own page: a radio where the course takes one dish,
-  `wt-stepper` at the row's end where it takes more ("2 × Starter"). A supplement is at the right as
+  `wt-stepper` at the row's end where it takes more ("Starter × 2"). A supplement is at the right as
   "+€4.00", on the read-only menu too. A sold-out dish stays in its place, greyed, with **Sold out**
   («Agotado») under its name, and cannot be taken. The foot is the dish page's: the button names the
   first course still to choose ("Choose Main") and moves to it, then does the same for any open
   question, then says **Add** with the set's price plus its supplements and extras, times the count.
   At the most a guest may order, the card keeps its plus and the page's button is grey, "Maximum 5".
   In **Your order** every set menu is a line of its own with a count of 1, even when two are the
-  same, its dishes in small grey under the name and a repeated dish as "2 × Soup"; its − removes it.
+  same, its dishes in small grey under the name and a repeated dish as "Soup × 2"; its − removes it.
   A set menu with a course that has nothing left to take has no plus and stays readable; when the
   cause is stock, its card is muted and says **Sold out** under its courses. The course names, the
   price, the count beside Add and the separate lines: the watcher, 23 Dec 2026 00:47; not owner
@@ -3931,7 +3938,7 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   whose required or already ticked extra has an excluded allergen is greyed with "Contains a
   selected allergen", and the set's allergen list includes its extras. In **Your order** the answers
   follow the dish in brackets, "Soup (Hot, Croutons), Steak (Medium)"; portions answered alike read
-  "2 × Soup (Hot)", and the others are listed separately. Separate answers for each portion: the
+  "Soup (Hot) × 2", and the others are listed separately. Separate answers for each portion: the
   watcher, 23 Dec 2026 00:33; the rest is lane P's read; not owner decisions (#6910).
   **Sold out, closed and a changed menu, when ordering is on:** `c1` 3 and `c2` 4; built in #6919. A
   sold-out dish, or one with nothing left to choose, stays in its place: words muted, photo faded,
@@ -4030,9 +4037,9 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   **Back to menu** at the foot once it is cancelled or refunded. Until the first answer the venue's
   page shows the grey loading shape, and it keeps asking after a failed check. **Order again**
   («Repetir pedido») is a pale-outlined card above the first section, on a phone that has paid for
-  an order before and while the basket is empty: the last dishes that can still be ordered ("2 ×
-  Roast pepper"), at today's prices. It opens **Your order** for review and never sends or pays by
-  itself; dishes left out are mentioned once, "Some dishes are no longer available." («Algunos
+  an order before and while the basket is empty: the last dishes that can still be ordered
+  ("Roast pepper × 2"), at today's prices. It opens **Your order** for review and never sends or
+  pays by itself; dishes left out are mentioned once, "Some dishes are no longer available." («Algunos
   platos ya no están disponibles.»). While staff pause online orders the place card says "No online
   orders right now" («Ahora no se aceptan pedidos en línea») and "Back at 14:30" («De nuevo a las
   14:30»), "Back tomorrow at 08:15" («De nuevo mañana a las 08:15»), or the date for a later day
@@ -4146,9 +4153,9 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   from the menu now on sale, or keeps the name saved when it was ordered if it is no longer on the
   table's menus. A set menu, and a dish ordered inside it with its choices and extras, take their
   names from the version of that set menu recorded on the bill, even after it changes or leaves the
-  menu (the watcher, 23 Dec 2026 23:30 and 23:52; not an owner decision). A row is the amount, with
-  its unit when weighed ("0.35 kg"), then the name, with the price level with the name and the
-  kitchen's word under the price as a status badge: Not started, Sent, Being prepared, Ready or
+  menu (the watcher, 23 Dec 2026 23:30 and 23:52; not an owner decision). A row is the name, then
+  the amount ("Water × 2", "Ham 350 g"; one counted dish has none), with the price level with the
+  name and the kitchen's word under the price as a status badge: Not started, Sent, Being prepared, Ready or
   Served, or Later when a dish waits and its course cannot say what it follows. A set menu's dish
   says "In Lunch special" («En Menú del día») in grey and shows no price, or a supplement as
   "+€2.00"; the set follows the dishes with its one price. A cancelled dish that is still charged

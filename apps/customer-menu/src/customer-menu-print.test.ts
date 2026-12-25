@@ -38,6 +38,25 @@ const pepper: Extract<GuestMember, { kind: "product" }> = {
   dietary: ["vegetarian"],
 };
 
+it("keeps the amount before a set-menu course on paper", async () => {
+  const doc = printDocument();
+  const choice = { name: "Soup", price: "0.00", unit: "", allergens: null, dietary: [] };
+  const lunch = {
+    kind: "set_menu" as const,
+    name: "Lunch",
+    price: "18.00",
+    lines: [{ count: 2, courses: ["Starters"], choices: [choice] }],
+  };
+  await renderPrintMenu(doc, {
+    menu: { name: "Day", language: "en", languages: ["en"], members: [lunch] },
+    menuId: "day",
+    defaults: WAITRON_DEFAULTS,
+    defaultLanguage: "en",
+    preferences: DEFAULT_CUSTOMER_MENU_PRINT,
+  });
+  expect(doc.querySelector(".set-course")?.textContent).toBe("2 × Starters");
+});
+
 it("loads an uploaded face before measuring and paginates with fallback if the face fails", async () => {
   const fontUrl = new URL("./assets/menu-noto-sans.woff2", import.meta.url).href;
   const hash = "ab".repeat(32);

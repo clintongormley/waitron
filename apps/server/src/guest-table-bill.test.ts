@@ -246,13 +246,24 @@ it("shows the guest menu language on a cancelled but charged dish", async () => 
       soldInEach: false,
       countAsPortions: false,
       unitName: { "es-ES": "kg" },
+      hardwareUnit: "kg",
     })
     .where(eq(workingOrderLines.id, lineId));
   await cancelOne(lineId, venue.operatorId);
   const read = (language: string) => readBill(billId, venue.zoneId, language);
   expect(await read("en")).toMatchObject({
     courses: [
-      { dishes: [{ name: "Grilled octopus", unit: "kg", cancelledQuantity: 1, price: "20.00" }] },
+      {
+        dishes: [
+          {
+            name: "Grilled octopus",
+            unit: "kg",
+            hardwareUnit: "kg",
+            cancelledQuantity: 1,
+            price: "20.00",
+          },
+        ],
+      },
     ],
   });
   expect(await read("fr")).toMatchObject({

@@ -533,9 +533,9 @@ it("starts from the till defaults, bounds picks and keeps distinct choices on th
   const [name, price] = lines[0]!.querySelectorAll(":scope > span");
   expect(name!.getBoundingClientRect().top).toBe(price!.getBoundingClientRect().top);
   expect(lines[0]!.textContent).toContain("Small, Hot, Herbs");
-  expect(lines[1]!.textContent).toContain("Large, Cold, 2 × Bread, Salt");
-  await button("Soup, Large, Cold, 2 × Bread, Salt (2)").click();
-  await button("Decrease Soup, Large, Cold, 2 × Bread, Salt").click();
+  expect(lines[1]!.textContent).toContain("Large, Cold, Bread\u00a0×\u00a02, Salt");
+  await button("Soup, Large, Cold, Bread\u00a0×\u00a02, Salt (2)").click();
+  await button("Decrease Soup, Large, Cold, Bread\u00a0×\u00a02, Salt").click();
   await expect
     .element(customer.shadowRoot!.querySelector<HTMLElement>(".guest-order strong")!)
     .toHaveTextContent("€12.00");

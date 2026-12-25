@@ -373,7 +373,7 @@ describe("the customer menu Online preview", () => {
       )
       .not.toBeInTheDocument();
     await expect.element(page.getByRole("img", { name: "Fish" })).toBeVisible();
-    const courseSummary = "2 × House vegetarian main course or Classic garden salad, Dessert";
+    const courseSummary = "House vegetarian main course or Classic garden salad × 2, Dessert";
     await expect.element(page.getByText(courseSummary, { exact: true })).toBeVisible();
     const setPrice = page.getByText("€18.50", { exact: true }).element();
     const summary = page.getByText(courseSummary, { exact: true }).element();
