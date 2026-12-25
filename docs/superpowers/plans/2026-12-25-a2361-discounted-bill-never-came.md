@@ -79,6 +79,8 @@ amounts (owner, 23 Dec, 11:36 and 14:03). **Pieces used:** the same window and c
 - **A dish the box leaves out stays grey until staff charge another dish or take one off,** though it could now be added. A Special with 12.00 off, a
   Daily with 15.00 off and Water, paid 14.00; both Soups and the Sirloin never sent: 1.00 back, and 7.00 once the Sirloin is taken back
   and chosen again, then a Soup. The same today. The till could ask for the amounts once more after leaving dishes out. In the backlog.
+  _25 December 2026 (A2404): the till now asks once more after the box leaves out a chosen dish while others stay
+  off. Here the window still opens at 1.00, and both Soups can be tapped at 6.00: the first one makes it 7.00._
 - **Part of a weighed dish served.** The window shows an amount and Finish refuses (`adjustment.quantity_invalid`), as today, and nothing
   is filed. The till serves a weighed dish whole, so only a request made another way meets it.
 - **A discounted menu whose sent dishes are each grey alone** (last row). Reopen bill then Cancel gives 3.50.

@@ -744,6 +744,7 @@ Para cada prato enviado á cociña, escolle **Aínda sen empezar**, **Xa iniciad
 **Xa iniciado, non se cobra**. Se na cociña xa o marcaron como iniciado, só verás as dúas últimas
 opcións. Os pratos en espera e os que aínda non enviaches retíranse da conta automaticamente se
 podes devolver o seu importe.
+Se algún segue en **Cancela e mantén o cobramento** e **Retírao da conta** non aparece en gris, aínda o podes retirar. Comproba despois o total.
 Se se mantén o cobramento, responde á pregunta sobre a preparación cando apareza.
 
 Un só **Motivo** vale para todos os pratos. Se o local conserva o motivo **Non servido**, aparece

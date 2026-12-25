@@ -692,6 +692,7 @@ Para cada plato enviado a cocina, elige **Aún no se ha empezado**, **Empezado, 
 **Empezado, no se cobra**. Si cocina ya lo ha marcado como empezado, solo verás las dos últimas
 opciones. Los platos en espera y los que aún no has enviado se quitan de la cuenta
 automáticamente si puedes devolver su importe.
+Si alguno sigue en **Cancelar, se cobra** y **Quitarlo de la cuenta** no está en gris, aún puedes quitarlo. Comprueba después el total.
 Si se mantiene el cobro, responde a la pregunta sobre la preparación cuando aparezca.
 
 Un solo **Motivo** sirve para todos los platos. Empieza en **No servido** si tu local conserva

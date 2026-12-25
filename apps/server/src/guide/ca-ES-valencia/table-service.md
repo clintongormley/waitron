@@ -674,6 +674,7 @@ Per a cada plat enviat a cuina, tria **Encara no s’ha començat**, **Ja comen�
 no es cobra**. Si a cuina ja han indicat que l’han començat, només veuràs les dues últimes opcions.
 Els plats en espera i els que encara no has enviat es lleven del compte automàticament si en
 pots retornar l’import.
+Si algun continua en **Cancel·la, es cobra** i **Trau-lo del compte** no apareix en gris, encara el pots llevar. Comprova després el total.
 Si es manté el cobrament, respon a la pregunta sobre la preparació quan aparega.
 
 Un sol **Motiu** s’aplica a tots els plats. D’entrada hi ha **No servit** si el local conserva este

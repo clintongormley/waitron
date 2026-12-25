@@ -57,6 +57,9 @@ export interface FinishTableChoice {
   expectedRefunds?: { billId: string; overpaid: string }[];
 }
 
+const tableChanged = (error: unknown) =>
+  isPartyOutOfDate(error) || (error as { code?: string } | null)?.code === "party.not_open";
+
 @customElement("till-finish-table-dialog")
 export class TillFinishTableDialog extends LitElement {
   static override styles = [
@@ -242,9 +245,13 @@ export class TillFinishTableDialog extends LitElement {
   }
   #offerKeepCharge = false;
   #unavailable = new Set<string>();
+  /** Dishes that keep their "Cancel, still charge" card, so a choice can be undone: an unsent or held
+   * dish once either card is tapped, a sent one once staff tap a card while that one is ticked. */
+  #tapped = new Set<string>();
   #reprice(reset = false, retry = false) {
     if (reset) {
       this.#unavailable.clear();
+      this.#tapped.clear();
       this.#offerKeepCharge = false;
     }
     if (!this.preview) {
@@ -286,15 +293,25 @@ export class TillFinishTableDialog extends LitElement {
               this.dishes.some((d) => d.billId === billId && this.#order.includes(d.lineId)),
             ),
           };
+          const off = this.#order;
+          if (!off.length) return;
+          // Asked once more: a dish left out may be able to come off now the others are.
+          this.preview!(off).then<void, unknown>(
+            ({ prices }) => {
+              if (this.#order !== off || off.some((id) => prices[id] !== quote.prices[id])) return;
+              this.quote = { ...this.quote!, prices };
+              this.#unavailable = new Set(Object.keys(prices).filter((id) => prices[id] === null));
+            },
+            (e) => {
+              if (this.#order !== off || this.#busy() || this.confirmationLocked) return;
+              if (tableChanged(e)) return this.changedTable?.(e);
+            },
+          );
         }
       },
       (error: unknown) => {
         if (this.#order !== order) return;
-        if (
-          isPartyOutOfDate(error) ||
-          (error as { code?: string } | null)?.code === "party.not_open"
-        )
-          return this.changedTable?.(error);
+        if (tableChanged(error)) return this.changedTable?.(error);
         const refusal = error as { code?: string; advances?: unknown; mealTotal?: unknown } | null;
         if (
           refusal?.code === "bill.overpaid" ||
@@ -456,6 +473,7 @@ export class TillFinishTableDialog extends LitElement {
       this.#priced(dish) && price === undefined && this.#priceRead.view !== "quiet"
         ? html`<wt-placeholder style="width: 6ch; height: 1em"></wt-placeholder>`
         : undefined;
+    const stillCharged = choice.preparationStarted === false && !choice.refund;
     const tile = (key: string, preparationStarted: boolean, refund: boolean, hint = "") =>
       html`<wt-choice-tile
         size="row"
@@ -465,19 +483,22 @@ export class TillFinishTableDialog extends LitElement {
         .hint=${refund ? (loading ?? hint) : hint}
         .disabled=${this.#busy() || this.confirmationLocked || (refund && this.#unavailable.has(dish.lineId))}
         .selected=${choice.preparationStarted === preparationStarted && choice.refund === refund}
-        @click=${() =>
+        @click=${() => {
+          if (!asks || stillCharged) this.#tapped.add(dish.lineId);
           this.#set({
             choices: this.draft.choices.map((row) =>
               row === choice ? { ...row, preparationStarted, refund } : row,
             ),
-          })}
+          });
+        }}
       ></wt-choice-tile>`;
     const keep =
       this.allowKeepCharge ||
       (this.#priced(dish) &&
         (this.#offerKeepCharge ||
           this.#unavailable.has(dish.lineId) ||
-          (choice.preparationStarted === false && !choice.refund)));
+          this.#tapped.has(dish.lineId) ||
+          stillCharged));
     const plain = canRefund && !asks && !started && !keep;
     return html`<section class="dish" data-dish=${dish.lineId} aria-label=${dish.name}>
       <p class="name">${dishQuantityText(dish.name, dish.quantity, dish)}</p>
