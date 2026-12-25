@@ -122,7 +122,7 @@ For administrators only, ⋮ beside the title holds one line: **Copy a customer'
 - **A booking to come names its weekday,** because a caller says "Friday": "Fri 8 Jan 21:00" («vie 8 ene 21:00»). The weekday takes the year's place; the year returns only when the booking is a year or more away: "Fri 14 Jan 2028 21:00". A booking for today reads "Today 21:00".
 - **The till's date column** reads "Sat 9 Jan", and its booking window "Sat 9 Jan 2027".
 - **Everything else** follows DESIGN.md's Day and time: "2 Dec 20:15", "Yesterday".
-- **The till's date column is 48 px, as now, while the list holds only today.** It grows to about 88 px when the list holds another day, so that "Yesterday" and a date with its year fit.
+- **The till's date column is 48 px, as now, while the list holds only today.** It grows to about 88 px when the list holds another day, so that "Yesterday" and a date with its year fit. In Catalan and Valencian the year goes on a second line.
 
 ## What is taken away, and what stays
 
@@ -139,9 +139,9 @@ For administrators only, ⋮ beside the title holds one line: **Copy a customer'
 - **Lane O's A2362 stops at listing a day.** Any date with words belongs to this design (the watcher, 24 Dec 2026 16:20).
 - **Typing looks at every date.** Without text the screen shows Today, as now. With text and no date chosen, the date chip reads Any date, and the latest come first; an order or invoice number typed in full comes before them all. A date that somebody chose stays. In the first seconds after a start, or if the index has failed, typing stays on Today, and the chip says so.
 - **A very common word,** such as Terrace: the newest 1,000 rows, and the count reads "1,000+". A date, a kind or a member of staff lists them all.
-- **A number has to be whole.** 1187 finds order 1187 and invoice S/1187; 118 does not.
-- **The line above the rows** reads "Newest first", with words typed too, as they are then in that order. It gives way to **Coming up** and **Past** only when both have rows. "Matching the amount" stays as it is.
-- **A row found by its guest names the guest,** in the grey line before the way of paying. The bold line keeps its shape: "Online · No. 1187", then "Marta Ruiz · Card ··0091". A table opened from a booking does the same: "Terrace 3", then "Marta Ruiz · Card ··0091"; otherwise nobody could see why it was found.
+- **An exact number comes first.** 1187 finds order 1187 and invoice S/1187. A whole number of two digits or more also finds the order and invoice numbers that start with it, so 118 finds 1187 too, after any order or invoice 118.
+- **The line above the rows** reads "Newest first", with words typed too, while the rows are in that order. When a number typed puts an older sale above a newer one, it reads "Best match first". It gives way to **Coming up** and **Past** only when both have rows. "Matching the amount" stays as it is.
+- **A row found by its guest names the guest,** in the grey line before the way of paying (on a full invoice, before its customer, and only when that name does not hold the guest's). The bold line keeps its shape: "Online · No. 1187", then "Marta Ruiz · Card ··0091". A table opened from a booking does the same: "Terrace 3", then "Marta Ruiz · Card ··0091"; otherwise nobody could see why it was found.
 - **Bookings still to come are in the results,** at the top: the day, the name, "Booking · 21:00 · 4 guests" and the table. They leave when somebody chooses a kind, a member of staff or a past date. A booking without a table shows on every till. The phone number is not in the row, only in the window.
 - **A booking opens a window** with name, phone, date, time, guests, table and notes, and any payment line. The payment line has no link here.
   - The buttons, wide: **Back to results** and **Cancel booking**, outlined in red, at the left; **Change booking** alone at the right. On a phone they stand in that order, each the full width.
@@ -220,8 +220,7 @@ Lane P's texts, one set for each pull request. These are true only once each par
 
 **Pull request 1 (the search itself).** No look changes, so no text.
 
-**Pull request 2 (the till's Find a bill).** In "Current drawings", line 2762, add to the end of the entry **After payment (Find a bill, receipt)**:
-> "The field finds a guest's name and phone too. With words typed and no date chosen, the date chip reads Any date. An online order reads "Online · No. 1187", with the guest in the grey line before the way of paying; a table opened from a booking shows its guest there too ([pictures]; [answer], [PR])."
+**Pull request 2 (the till's Find a bill).** Lane P's texts are in the pull request's description; they replace the one that stood here.
 
 **Pull request 3 (the Dashboard page).**
 

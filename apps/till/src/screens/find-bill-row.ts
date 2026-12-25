@@ -1,9 +1,11 @@
 import { css, html, nothing } from "lit";
 import {
   calendarDateKey,
+  foldForSearch,
   formatBusinessDate,
   formatMoney,
   formatRecentDate,
+  textSearch,
 } from "@waitron/shared";
 import type { SalePlace, TransactionRow } from "../api/find-bill-types.js";
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
@@ -35,14 +37,24 @@ export function remainingTip(row: TransactionRow) {
 const label = (key: string) => t(`find_page.${key}` as StringKey);
 
 function rowTime(issuedAt: string, timeZone: string): string {
-  const now = new Date();
   const at = new Date(issuedAt);
+  if (isVenueToday(at, timeZone)) return clockTime(at, timeZone);
   const day = calendarDateKey(at, timeZone);
-  if (day === calendarDateKey(now, timeZone)) return clockTime(at, timeZone);
-  return formatRecentDate(day, currentLocale(), { now, timeZone });
+  return formatRecentDate(day, currentLocale(), { now: new Date(), timeZone });
 }
 
-/** Where a sale was, as the list of sales names it; null when it names nowhere. */
+export const isVenueToday = (at: Date, timeZone: string) =>
+  calendarDateKey(at, timeZone) === calendarDateKey(new Date(), timeZone);
+
+/** Whether the row's date column shows a day instead of a time; a kept tip or an
+ * overpaid bill has no such column. */
+export function showsAnotherDay(row: TransactionRow, timeZone: string): boolean {
+  if (row.type === "tip" || row.type === "overpaid") return false;
+  return !isVenueToday(new Date(row.issuedAt), timeZone);
+}
+
+/** Where a sale was: its bill's name or tables, else its order number, else its customer;
+ * null when it names nowhere. */
 export function placeName(row: SalePlace): string | null {
   if (row.tableName) return row.tableName;
   if (row.orderNumber !== null)
@@ -52,7 +64,7 @@ export function placeName(row: SalePlace): string | null {
   return row.customerName;
 }
 
-/** Where, when and by whom, as the sale's row in the list names them. */
+/** The opened receipt's subtitle: where, when and by whom. */
 export function foundLine(row: TransactionRow, timeZone: string): string {
   return [placeName(row), rowTime(row.issuedAt, timeZone), row.staff?.name]
     .filter(Boolean)
@@ -91,15 +103,22 @@ function ways(row: TransactionRow): string {
   return [paid || unpaid, row.staff?.name].filter(Boolean).join(" · ");
 }
 
+/** Whether `customer` holds every word of `name`; the space after it makes the last one whole too. */
+function holdsName(customer: string, name: string): boolean {
+  return textSearch(`${name} `)?.rank(foldForSearch(customer)) !== undefined;
+}
+
 function detail(row: TransactionRow, shownPlace: string): string {
   const invoice =
     row.type === "full-invoice" ||
     row.type === "full-correction" ||
     row.type === "full-cancellation" ||
     row.type === "full-replacement";
-  return invoice && row.customerName && row.customerName !== shownPlace
-    ? row.customerName
-    : ways(row);
+  const customer = invoice && row.customerName !== shownPlace ? row.customerName : null;
+  const guest = row.guestName;
+  const said =
+    guest && (shownPlace.split(" · ").includes(guest) || (customer && holdsName(customer, guest)));
+  return [said ? null : guest, customer || ways(row)].filter(Boolean).join(" · ");
 }
 
 function receiptNumber(number: string) {
@@ -114,7 +133,7 @@ export function findBillRow(
   row: TransactionRow,
   options: { timeZone: string; disabled: boolean; open: () => void },
 ) {
-  const where = placeName(row) ?? "—";
+  const where = row.tables ?? placeName(row) ?? "—";
   const iconName = wayIcon(row);
   const icon = iconName
     ? html`<wt-icon name=${iconName} size="lg" aria-hidden="true"></wt-icon>`
@@ -179,10 +198,16 @@ export function findBillRow(
 }
 
 export const findBillRowStyles = css`
+  [data-transactions][data-other-days] {
+    --find-bill-date-size: minmax(
+      calc(var(--wt-space-6) + var(--wt-space-4)),
+      calc(2 * var(--wt-space-6) + var(--wt-space-5))
+    );
+  }
   .sale {
     display: grid;
     grid-template-columns:
-      calc(var(--wt-space-6) + var(--wt-space-4))
+      var(--find-bill-date-size, calc(var(--wt-space-6) + var(--wt-space-4)))
       minmax(calc(3 * var(--wt-space-6)), 1fr)
       auto;
     column-gap: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
@@ -221,6 +246,9 @@ export const findBillRowStyles = css`
     outline-offset: calc(-1 * var(--wt-focus-offset));
   }
   .time {
+    grid-row: 1 / span 2;
+    align-self: start;
+    padding-block-start: calc(var(--wt-space-1) / 2);
     color: var(--wt-color-text-muted);
     font-variant-numeric: tabular-nums;
   }
@@ -256,8 +284,7 @@ export const findBillRowStyles = css`
   .way {
     grid-column: 2;
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
+    align-items: flex-start;
     gap: var(--wt-space-1);
     min-inline-size: 0;
     color: var(--wt-color-text-muted);
@@ -270,6 +297,10 @@ export const findBillRowStyles = css`
   .detail {
     min-inline-size: 0;
     overflow-wrap: anywhere;
+  }
+  /* Centres the icon on the first line only. */
+  .way wt-icon + .detail {
+    padding-block-start: calc((var(--wt-font-size-lg) - 1lh) / 2);
   }
   .number {
     grid-column: 3;

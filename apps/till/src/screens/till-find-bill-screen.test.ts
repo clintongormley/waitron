@@ -360,9 +360,9 @@ it("opens on today's finished sales, newest first, under a top bar and a search 
   const field = searchField(el);
   expect(field.getAttribute("variant")).toBe("outlined");
   expect(field.shadowRoot!.querySelector("input")!.getAttribute("aria-label")).toBe(
-    "Number, table, name, card digits or amount",
+    "Name, phone, number, table or amount",
   );
-  expect(field.getAttribute("placeholder")).toBe("Number, table, name, card digits or amount");
+  expect(field.getAttribute("placeholder")).toBe("Name, phone, number, table or amount");
   expect(field.shadowRoot!.querySelector('wt-icon[name="menu-search"]')).not.toBeNull();
   expect(words(daysMenu(el).querySelector('[slot="trigger"]'))).toBe("Today");
   expect(words(el.shadowRoot!.querySelector("[data-order-label]"))).toBe("Newest first");
@@ -901,11 +901,11 @@ it("removing the screen aborts options and a late options response cannot start 
   expect(requests(fetcher)).toHaveLength(0);
 });
 it.each([
-  ["en-GB", "Number, table, name, card digits or amount"],
-  ["es-ES", "Número, mesa, nombre, tarjeta o importe"],
+  ["en-GB", "Name, phone, number, table or amount"],
+  ["es-ES", "Nombre, tel., número, mesa o importe"],
   ["ca-ES", t("find_page.transaction_search", "ca-ES")],
   ["ca-ES-valencia", t("find_page.transaction_search", "ca-ES-valencia")],
-  ["gl-ES", "Número, mesa, nome, tarxeta ou importe"],
+  ["gl-ES", "Nome, tel., número, mesa ou importe"],
 ])("shows the whole search hint at 390 px in %s", async (language, hint) => {
   const face = await loadPhoneFont();
   try {
@@ -1100,11 +1100,15 @@ function linesOf(node: Node): string[] {
   return [...lines.entries()].sort(([a], [b]) => a - b).map(([, line]) => line);
 }
 it.each([
-  [320, ["A-0CNNY/", "9007199254740993"]],
-  [390, ["A-0CNNY/9007199254740993"]],
+  [320, ["A-0CNNY/", "9007199254740993"], "2026-10-15T21:30:00.000Z"],
+  [320, ["A-0CNNY/", "9007199254740993"], "2026-10-17T21:30:00.000Z"],
+  [390, ["A-0CNNY/9007199254740993"], "2026-10-15T21:30:00.000Z"],
+  [390, ["A-0CNNY/", "9007199254740993"], "2026-10-17T21:30:00.000Z"],
 ])(
-  "at %i px in Spanish, a long receipt number breaks only after its series' slash, as %j, and never overlaps a row's place, amount, label or way paid",
-  async (width, numberLines) => {
+  "at %i px in Spanish, a long receipt number breaks only after its series' slash, as %j, and never overlaps a row's place, amount, label or way paid, on a list from 15 October read at %s",
+  async (width, numberLines, now) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(now));
     const face = await loadPhoneFont();
     try {
       await pageAt(width, 844);
@@ -1205,6 +1209,65 @@ it("keeps an ordinary receipt number and way paid on one line each at 390 px", a
     await resetPage();
   }
 });
+it.each([390, 320])(
+  "at %i px keeps the payment icon beside the first line of the words, long or short",
+  async (width) => {
+    const face = await loadPhoneFont();
+    try {
+      await pageAt(width, 844);
+      const paid = {
+        type: "sale",
+        tableName: "Terrace 3",
+        customerName: null,
+        invoiceNumber: "A/1600",
+      } as const;
+      const { el, host } = await mount(
+        answering([
+          transactionRow({
+            ...paid,
+            transactionId: "long",
+            guestName: "Marta Vidal",
+            staff: { id: "staff-1", name: "Lucia Fernandez" },
+          }),
+          transactionRow({
+            ...paid,
+            transactionId: "short",
+            methods: [{ method: "cash", last4: null }],
+            staff: null,
+          }),
+        ]),
+      );
+      host.style.setProperty("--wt-font-family", PHONE_FONT);
+      await ready(el);
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      const drawn = (id: string) => {
+        const way = row(el, id).querySelector("[data-way]")!;
+        const detail = way.querySelector(".detail")!;
+        return {
+          way: way.getBoundingClientRect(),
+          icon: way.querySelector("wt-icon")!.getBoundingClientRect(),
+          detail,
+          lines: textRects(detail).sort((a, b) => a.top - b.top),
+        };
+      };
+      const long = drawn("long");
+      expect(words(long.detail)).toBe("Marta Vidal · Card ··0091 · Lucia Fernandez");
+      expect(linesOf(long.detail).length).toBeGreaterThan(1);
+      expect(brokenWords(long.detail)).toEqual([]);
+      const short = drawn("short");
+      expect(linesOf(short.detail)).toEqual(["Cash"]);
+      expect(short.way.height).toBeCloseTo(short.icon.height, 1);
+      const middle = (rect: DOMRect) => (rect.top + rect.bottom) / 2;
+      for (const { icon, lines } of [long, short]) {
+        expect(Math.abs(middle(icon) - middle(lines[0]!))).toBeLessThan(1);
+        for (const line of lines) expect(line.left).toBeGreaterThanOrEqual(icon.right);
+      }
+    } finally {
+      document.fonts.delete(face);
+      await resetPage();
+    }
+  },
+);
 it("names a counter sale by its zone and order number, and a cash payment by its way", async () => {
   const { el } = await mount(
     answering([
@@ -1223,6 +1286,76 @@ it("names a counter sale by its zone and order number, and a cash payment by its
   expect(words(row(el).querySelector("[data-place]"))).toBe("Bar · No. 44");
   expect(row(el).querySelector("[data-way] wt-icon")!.getAttribute("name")).toBe("cash");
   expect(words(row(el).querySelector("[data-way]"))).toBe("Cash · Luis");
+});
+const foundRow = async (patch: Partial<TransactionRow>) => {
+  const { el } = await mount(
+    answering([transactionRow({ type: "sale", customerName: null, staff: null, ...patch })]),
+  );
+  await ready(el);
+  return ["place", "way"].map((part) => words(row(el).querySelector(`[data-${part}]`)));
+};
+it("Terrace 3, then Marta Ruiz · Card ··0091", async () => {
+  expect(
+    await foundRow({
+      tableName: "Marta Ruiz · Terrace 3",
+      tables: "Terrace 3",
+      guestName: "Marta Ruiz",
+    }),
+  ).toEqual(["Terrace 3", "Marta Ruiz · Card ··0091"]);
+});
+it("names an online order's guest under its order number", async () => {
+  expect(
+    await foundRow({
+      tableName: null,
+      zoneName: "Online",
+      orderNumber: 1187,
+      guestName: "Marta Ruiz",
+    }),
+  ).toEqual(["Online · No. 1187", "Marta Ruiz · Card ··0091"]);
+});
+it.each([
+  ["Marta Ruiz", "Marta Ruiz"],
+  ["Marta Ruiz · Counter", "Marta Ruiz"],
+])("says a name once when there is no table: %s", async (tableName, guestName) => {
+  expect(await foundRow({ tableName, guestName })).toEqual([tableName, "Card ··0091"]);
+});
+it("keeps a guest whose name is only part of the table's", async () => {
+  expect(await foundRow({ tableName: "Ana's corner", guestName: "Ana" })).toEqual([
+    "Ana's corner",
+    "Ana · Card ··0091",
+  ]);
+});
+it.each([
+  ["Marta Ruiz Gil", "Marta Ruiz Gil"],
+  ["MARTA RUIZ GIL", "MARTA RUIZ GIL"],
+  ["Ruiz Gil, Marta", "Ruiz Gil, Marta"],
+  ["Marta Ruiz", "Marta Ruiz"],
+  ["Talleres Vega SL", "Marta Ruiz · Talleres Vega SL"],
+  ["Marta Ruizgomez", "Marta Ruiz · Marta Ruizgomez"],
+])("names a full invoice's guest only when its customer %s does not", async (customerName, way) => {
+  expect(
+    await foundRow({
+      type: "full-invoice",
+      tableName: "Terrace 5",
+      tables: "Terrace 5",
+      guestName: "Marta Ruiz",
+      customerName,
+    }),
+  ).toEqual(["Terrace 5", way]);
+});
+it.each([
+  ["Marta Vidal", "Marta · Marta Vidal"],
+  ["Marta", "Marta · Marta"],
+])("keeps a guest whose name is part of the staff member's: %s", async (name, way) => {
+  expect(
+    await foundRow({
+      tableName: "Terrace 5",
+      guestName: "Marta",
+      methods: [],
+      amount: "0.00",
+      staff: { id: "staff-1", name },
+    }),
+  ).toEqual(["Terrace 5", way]);
 });
 it("labels a full invoice and shows its customer", async () => {
   const { el } = await mount(
@@ -1705,7 +1838,7 @@ it("sets the amount alone on a lifted background when the row matched by its amo
 });
 it.each([
   ["", [null], "Newest first"],
-  ["Ana", [null, "amount"], "Best match first"],
+  ["Ana", [null, "amount"], "Newest first"],
   ["80.52", ["amount", null], "Matching the amount"],
 ] as const)("with %j typed, heads the rows %s", async (search, matches, heading) => {
   const { el, fetcher } = await mount(
@@ -1723,6 +1856,138 @@ it.each([
   }
   expect(words(el.shadowRoot!.querySelector("[data-order-label]"))).toBe(heading);
 });
+it("says Best match first when a number typed puts an older sale above a newer one", async () => {
+  const { el, fetcher } = await mount(
+    answering([
+      transactionRow({ transactionId: "yesterday", issuedAt: "2026-10-14T20:58:00.000Z" }),
+      transactionRow({ transactionId: "today", issuedAt: "2026-10-15T07:42:00.000Z" }),
+    ]),
+  );
+  await ready(el);
+  await type(el, "1187");
+  await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(2));
+  await ready(el);
+  expect(words(el.shadowRoot!.querySelector("[data-order-label]"))).toBe("Best match first");
+});
+const dateChip = (el: Screen) => words(daysMenu(el).querySelector('[slot="trigger"]'));
+const anyDateWithWords = (more?: true) =>
+  findBillApi(async (url) =>
+    json(
+      url.pathname.endsWith("options")
+        ? billOptions
+        : url.pathname === "/api/bills"
+          ? listPage([])
+          : url.searchParams.get("preset") === "unchosen"
+            ? { ...listPage([transactionRow()], more ? 1001 : 1), dates: null, more }
+            : { ...listPage([transactionRow()], 1), dates: resolvedDates },
+    ),
+  );
+const presetsAsked = (fetcher: ReturnType<typeof findBillApi>["fetcher"]) =>
+  requests(fetcher).map((url) => url.searchParams.get("preset"));
+
+it("typing looks at any date, and clearing goes back to Today", async () => {
+  const { el, fetcher } = await mount(anyDateWithWords());
+  await ready(el);
+  expect(dateChip(el)).toBe("Today");
+  await type(el, "marta");
+  await vi.waitFor(() => expect(dateChip(el)).toBe("Any date"));
+  const checked = daysMenu(el).querySelectorAll<HTMLElement>('[data-choice][aria-checked="true"]');
+  expect([...checked].map((choice) => choice.dataset.choice)).toEqual(["any"]);
+  expect(topBar(el).subtitle).toBe("1 found");
+  await type(el, "");
+  await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(3));
+  await ready(el);
+  expect(dateChip(el)).toBe("Today");
+  expect(topBar(el).subtitle).toBe("");
+  expect(presetsAsked(fetcher)).toEqual(["today", "unchosen", "today"]);
+});
+it("the chip says Today while the box answers for Today only", async () => {
+  const { el, fetcher } = await mount(answering([transactionRow()]));
+  await ready(el);
+  await type(el, "marta");
+  await vi.waitFor(() => expect(topBar(el).subtitle).toBe("1 found"));
+  expect(presetsAsked(fetcher)).toEqual(["today", "unchosen"]);
+  expect(dateChip(el)).toBe("Today");
+});
+it.each([
+  ["yesterday", "Yesterday"],
+  ["today", "Today"],
+])("keeps a date somebody chose: %s", async (preset, chip) => {
+  const { el, fetcher } = await mount(anyDateWithWords());
+  await ready(el);
+  await choose(el, preset);
+  await ready(el);
+  await type(el, "marta");
+  await vi.waitFor(() => expect(topBar(el).subtitle).toBe("1 found"));
+  expect(presetsAsked(fetcher).at(-1)).toBe(preset);
+  expect(presetsAsked(fetcher)).not.toContain("unchosen");
+  expect(dateChip(el)).toBe(chip);
+});
+it("chooses Today over the any date that typed words brought", async () => {
+  const { el, fetcher } = await mount(anyDateWithWords());
+  await ready(el);
+  await type(el, "marta");
+  await vi.waitFor(() => expect(dateChip(el)).toBe("Any date"));
+  await choose(el, "today");
+  await vi.waitFor(() => expect(presetsAsked(fetcher)).toEqual(["today", "unchosen", "today"]));
+  expect(dateChip(el)).toBe("Today");
+});
+it.each([
+  ["en-GB", "1,000+ found"],
+  ["es-ES", "1000+ encontradas"],
+  ["ca-ES", "1.000+ resultats"],
+])("says in %s that more were found than the box counts", async (language, count) => {
+  const { el } = await mount(anyDateWithWords(true), language);
+  await ready(el);
+  await type(el, "terrace");
+  await vi.waitFor(() => expect(topBar(el).subtitle).toBe(count));
+});
+it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
+  "widens the date column only when another day is listed, in %s",
+  async (language) => {
+    const face = await loadPhoneFont();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-10-15T21:30:00.000Z"));
+    try {
+      await pageAt(390, 844);
+      const at = (transactionId: string, issuedAt: string, patch = {}) =>
+        transactionRow({ transactionId, issuedAt, ...patch });
+      const today = at("today", "2026-10-15T20:58:00.000Z");
+      const tip = at("tip", "2026-10-01T12:00:00.000Z", { type: "tip", billNumber: 7 });
+      const column = (el: Screen, id: string) =>
+        row(el, id).querySelector("[data-time]")!.getBoundingClientRect().width;
+      const first = await mount(answering([today, tip]), language);
+      await ready(first.el);
+      expect(column(first.el, "today")).toBe(48);
+      const second = await mount(
+        answering([
+          today,
+          at("yesterday", "2026-10-14T20:58:00.000Z"),
+          at("year", "2025-11-28T20:58:00.000Z"),
+        ]),
+        language,
+      );
+      second.host.style.setProperty("--wt-font-family", PHONE_FONT);
+      await ready(second.el);
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      for (const id of ["today", "yesterday", "year"]) {
+        expect(column(second.el, id)).toBe(88);
+        const time = row(second.el, id).querySelector("[data-time]")!;
+        expect(brokenWords(time), id).toEqual([]);
+        // The Catalan month is written "de nov.", so only its year goes to a second line.
+        expect(linesOf(time), id).toHaveLength(id === "year" && language.startsWith("ca") ? 2 : 1);
+        for (const text of textRects(time)) expect(text.width, id).toBeLessThanOrEqual(88);
+      }
+      if (language.startsWith("ca"))
+        expect(row(second.el, "year").getBoundingClientRect().height).toBe(
+          row(second.el, "today").getBoundingClientRect().height,
+        );
+    } finally {
+      document.fonts.delete(face);
+      await resetPage();
+    }
+  },
+);
 it("hides the refunds under way and the owed bills while a search is typed", async () => {
   const { el } = await mount(
     findBillApi(
@@ -2226,6 +2491,51 @@ const pagesAsked = (fetcher: ReturnType<typeof findBillApi>["fetcher"], from: nu
   requests(fetcher)
     .slice(from)
     .map((url) => url.searchParams.get("page"));
+/** Three pages of one sale, from every date for `any`, or for `unchosen` while `ready`. */
+function rangedPages(ready: boolean) {
+  const box = { ready };
+  const source = findBillApi(async (url) => {
+    if (url.pathname.endsWith("options")) return json(billOptions);
+    if (url.pathname === "/api/bills") return json(listPage([]));
+    const page = Number(url.searchParams.get("page"));
+    const preset = url.searchParams.get("preset");
+    const any = preset === "any" || (preset === "unchosen" && box.ready);
+    const rows = [transactionRow({ transactionId: `${any ? "any" : "today"}-${page}` })];
+    return json({ rows, total: 3, page, pageSize: 1, dates: any ? null : resolvedDates });
+  });
+  return { ...source, box };
+}
+async function searchRanged(el: Screen, fetcher: ReturnType<typeof findBillApi>["fetcher"]) {
+  await ready(el);
+  await type(el, "marta");
+  await vi.waitFor(() => expect(presetsAsked(fetcher)).toEqual(["today", "unchosen"]));
+  await ready(el);
+}
+it.each([
+  ["today", "Today", false],
+  ["any", "Any date", true],
+])("Show more keeps to the dates the first page covered: %s", async (range, chip, searchReady) => {
+  const { box, ...source } = rangedPages(searchReady);
+  const { el, fetcher } = await mount(source);
+  await searchRanged(el, fetcher);
+  box.ready = !searchReady;
+  await showMore(el, 2);
+  await showMore(el, 3);
+  expect(presetsAsked(fetcher)).toEqual(["today", "unchosen", range, range]);
+  expect(shownIds(el)).toEqual([`${range}-0`, `${range}-1`, `${range}-2`]);
+  expect(dateChip(el)).toBe(chip);
+});
+it("readAgain reads later pages over the dates its own first page covered", async () => {
+  const { box, ...source } = rangedPages(false);
+  const { el, fetcher } = await mount(source);
+  await searchRanged(el, fetcher);
+  await showMore(el, 2);
+  box.ready = true;
+  el.readAgain();
+  await vi.waitFor(() => expect(shownIds(el)).toEqual(["any-0", "any-1"]));
+  expect(presetsAsked(fetcher).slice(-2)).toEqual(["unchosen", "any"]);
+  expect(dateChip(el)).toBe("Any date");
+});
 it("readAgain while Show more is reading a page reads that page again too", async () => {
   const { box, held, ...source } = heldPages();
   const { el, fetcher } = await mount(source);
@@ -2675,7 +2985,7 @@ it.each([
     "T/0013 · 15,00 € pendientes de la tarjeta",
   ],
 ] as const)(
-  "names the place of a refund at %s in the strip as the list of sales does",
+  "names the place of a refund at %s in the strip",
   async (_, place, english, spanish) => {
     const { el } = await mount(
       findBillApi(undefined, [

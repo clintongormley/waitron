@@ -80,7 +80,7 @@ export const galicianFindBill = {
   "find_page.load_failed": "Non se puido cargar a lista.",
   "find_page.loading": "Cargando",
   "find_page.none": "Sen resultados",
-  "find_page.transaction_search": "Número, mesa, nome, tarxeta ou importe",
+  "find_page.transaction_search": "Nome, tel., número, mesa ou importe",
   "find_page.corrections": "Devolucións en curso",
   "find_page.counter_orders": "Pedidos de mostrador",
   "find_page.unpaid_and_counter_orders": "Contas sen pagar e pedidos de mostrador",

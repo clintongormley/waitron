@@ -1291,7 +1291,7 @@ describe("A737 post-invoice refund integration", () => {
       await vi.waitFor(() => expect(rows()).toEqual(["sale-0", "sale-1"]));
       await expect
         .poll(() => listTransactions.mock.calls.slice(calledBefore).map(([query]) => query))
-        .toEqual([{ ...before, page: 0 }, before]);
+        .toEqual([{ ...before, page: 0, dates: { preset: "unchosen" } }, before]);
       expect(search.value).toBe("0091 ");
       expect(basket.store.lines[0]!.quantity).toBe("2");
     });

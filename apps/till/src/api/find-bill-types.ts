@@ -3,7 +3,9 @@ import type { RecipientIdentifierType } from "@waitron/country";
 export type FindBillDates =
   | { preset: "today" | "yesterday" | "business-day" | "last-7-days" | "this-month" }
   | { preset: "custom"; from: string; to: string }
-  | { preset: "any" };
+  | { preset: "any" }
+  /** Every date when the box can search them all, otherwise today. */
+  | { preset: "unchosen" };
 export type FindBillSort = { key: string; direction: "ascending" | "descending" };
 export type FindBillQuery = { q: string; page: number; staffId?: string };
 export type BillState = "unpaid" | "held" | "part-paid" | "paid-not-handed-over";
@@ -131,6 +133,9 @@ export interface TransactionRow {
   /** A receipt or full invoice whose corrections leave nothing owing. */
   cancelled?: true;
   tableName: string | null;
+  /** The tables alone, where `tableName` may hold a guest's name. */
+  tables?: string;
+  guestName?: string;
   customerName: string | null;
   methods: { method: TenderMethod; last4: string | null }[];
   staff: { id: string; name: string | null } | null;
@@ -142,9 +147,14 @@ export interface TransactionOpen {
   row: TransactionRow;
   found?: string;
 }
-export type TransactionsPage = FindBillPage<TransactionRow> & { dates: DateWindow };
+export type TransactionsPage = FindBillPage<TransactionRow> & {
+  /** What the list covers; null is every date. */
+  dates: DateWindow;
+  /** More rows match than `total` counts. */
+  more?: true;
+};
 
-/** Where an invoice's sale was, as Find a bill's list of sales names it. */
+/** Where an invoice's sale was. */
 export type SalePlace = Pick<
   TransactionRow,
   "tableName" | "orderNumber" | "zoneName" | "customerName"
