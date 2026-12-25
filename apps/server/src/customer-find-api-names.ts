@@ -36,12 +36,6 @@ export interface KnownPerson {
   detail: string | null;
 }
 
-/** With the full invoice that names them, or whom the document sent to their address names. */
-export interface VisitName extends KnownPerson {
-  invoice?: string;
-  buyer?: string | null;
-}
-
 /** Whether `value` holds every word of `piece`, as the list matches words. */
 function holds(value: string, piece: string): boolean {
   const words = searchWords(value);
@@ -51,10 +45,9 @@ function holds(value: string, piece: string): boolean {
 }
 
 /** The one of `known` a visit's row is for, whoever was typed, else the first; and what it shows:
- * their name, an address having the one on the document it was sent, over a typed number of the visit
- * or their detail. A full invoice's number is for whom it names, unless the rest typed is another's;
- * any other is for whoever has a name. */
-export function chosenCustomer<P extends VisitName>(
+ * the name over a typed number of the visit or their detail. A full invoice's is only for whom it
+ * names (`invoice`): typed whole unless the rest is another's, its start only when typed alone. */
+export function chosenCustomer<P extends KnownPerson & { invoice?: string }>(
   known: readonly P[],
   numbers: readonly string[],
   question: readonly SearchPart[],
@@ -64,10 +57,9 @@ export function chosenCustomer<P extends VisitName>(
     const others = pieces.filter((piece) => !holds(name ?? "", piece));
     const digits = searchPhone(detail ?? "", callingCode);
     // A word the name holds says nothing about the email that repeats it.
-    const typed =
-      question.some(({ phone }) => phone !== undefined && digits.includes(phone)) ||
-      others.some((piece) => holds(`${detail ?? ""} ${digits}`, piece));
-    return pieces.length - others.length + (typed ? 1 : 0);
+    const theirPhone = question.find(({ phone }) => phone !== undefined && digits.includes(phone));
+    const typed = others.some((piece) => holds(`${detail ?? ""} ${digits}`, piece)) ? 1 : 0;
+    return pieces.length - others.length + (theirPhone?.typed.length ?? typed);
   };
   const figure = (each: string) => each.split("/").at(-1)!;
   const phones = known.map(({ detail }) => searchPhone(detail ?? "", callingCode));
@@ -77,18 +69,20 @@ export function chosenCustomer<P extends VisitName>(
   );
   const numberThat = (matches: (each: string, piece: string) => boolean) =>
     numbers.find((each) => typedNumbers.some((piece) => matches(each, piece)));
+  const whole = numberThat(
+    (each, piece) => foldForSearch(each) === foldForSearch(piece) || figure(each) === piece,
+  );
   const number =
-    numberThat(
-      (each, piece) => foldForSearch(each) === foldForSearch(piece) || figure(each) === piece,
-    ) ?? numberThat((each, piece) => /^\d{2,}$/.test(piece) && figure(each).startsWith(piece));
+    whole ?? numberThat((each, piece) => /^\d{2,}$/.test(piece) && figure(each).startsWith(piece));
   const theirs = known.find(({ invoice }) => invoice && invoice === number);
   const ofInvoice = (each: string) =>
     theirs && (foldForSearch(each) === foldForSearch(number!) || figure(number!).startsWith(each));
   const pieces = question.flatMap(({ typed }) => typed.filter((each) => !ofInvoice(each)));
-  const best = [...(theirs ? [theirs] : []), ...known].sort((a, b) => score(b) - score(a))[0];
+  const first = theirs && (whole !== undefined || pieces.length === 0) ? [theirs] : [];
+  const best = [...first, ...known].sort((a, b) => score(b) - score(a))[0];
   const person =
     theirs || number === undefined || best?.name ? best : known.find(({ name }) => name);
-  const name = person?.name ?? person?.buyer;
-  const detail = (theirs && best !== theirs ? null : number) ?? person?.detail ?? null;
+  const detail = (theirs && best?.invoice !== number ? null : number) ?? person?.detail ?? null;
+  const name = person?.name;
   return { person, customer: name ? { name, detail } : { name: detail, detail: null } };
 }

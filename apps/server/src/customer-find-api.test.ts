@@ -228,19 +228,30 @@ describe("one row for each visit", () => {
     ["F/1234", "Acme SL", "F/1234"],
     ["12", "Acme SL", "F/1234"],
     ["acme F/1234", "Acme SL", "F/1234"],
+    ["terrace 1234", "Acme SL", "F/1234"],
+    ["612 345 678 F/1234", "Marta", "612 345 678"],
+    ["612345678 F/1234", "Marta", "612 345 678"],
     ["rosa 77", "Rosa Gil", "77"],
   ])("for %s, one person's name and their own detail or invoice", (typed, name, detail) => {
     const rosa = { name: "Rosa Gil", detail: "633 333 333" };
-    // Its tax number holds "12" as well.
+    const marta = { name: "Marta", detail: "612 345 678" };
+    // Its tax number holds "12" and "345" as well.
     const acme = { name: "Acme SL", detail: REISSUE_CUSTOMER.taxId, invoice: "F/1234" };
     for (const known of [
-      [rosa, acme],
-      [acme, rosa],
+      [rosa, acme, marta],
+      [acme, marta, rosa],
     ]) {
       const found = chosenCustomer(known, ["77", "F/1234"], searchQuestion(typed, "34"), "34");
       expect(found.customer).toEqual({ name, detail });
       expect(found.person?.name).toBe(name);
     }
+  });
+
+  it("a table's number that starts an invoice's does not give the row to its customer", () => {
+    const rosa = { name: "Rosa Gil", detail: "633 333 333" };
+    const known = [rosa, { name: "Acme SL", detail: null, invoice: "F/1234" }];
+    const question = searchQuestion("terrace 12", "34");
+    expect(chosenCustomer(known, ["F/1234"], question, "34").customer).toEqual(rosa);
   });
 
   it("shows the phone that was typed, not a number that one of its pieces starts", () => {
@@ -256,15 +267,13 @@ describe("one row for each visit", () => {
     await markDelivered(venue, fullInvoice.saleId, { medium: "email", recipient: "ap@acme.test" });
     const customers = async (cookie: string) =>
       (await find("ap@acme.test", cookie)).rows.map(({ customer }) => customer);
-    expect(await customers(venue.adminDashboard)).toEqual([
-      { name: "Acme SL", detail: "ap@acme.test" },
-    ]);
+    expect(await customers(venue.adminDashboard)).toEqual([{ name: "ap@acme.test", detail: null }]);
     expect(await customers(venue.supervisorDashboard)).toEqual([
       { name: "Acme SL", detail: REISSUE_CUSTOMER.taxId },
     ]);
   });
 
-  it("puts over an address or a full invoice's number only the name on a document it was sent, or on that invoice", async () => {
+  it("shows an address alone, and a full invoice's number under the name on that invoice", async () => {
     const find = await finder();
     const id = await inTx(venue, async (tx) => (await seedWorkingOrder(tx)).id);
     await inTx(venue, (tx) => guestOf(tx, id, "Bo Li"));
@@ -275,7 +284,7 @@ describe("one row for each visit", () => {
     const acme = { name: "Acme SL", detail: REISSUE_CUSTOMER.taxId };
     for (const [text, customer, person] of [
       [zoe, { name: zoe, detail: null }, { name: null, detail: zoe }],
-      [ap, { name: "Acme SL", detail: ap }, { name: null, detail: ap }],
+      [ap, { name: ap, detail: null }, { name: null, detail: ap }],
       [fullInvoice.number, { name: "Acme SL", detail: fullInvoice.number }, acme],
     ] as const)
       expect((await find(text)).rows, text).toMatchObject([{ id, customer, person }]);
