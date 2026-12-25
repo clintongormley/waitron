@@ -107,9 +107,9 @@ cash, and Waitron corrects the payment's receipt or invoice to zero straight awa
 The corrected receipt or invoice is emailed to the address the original was emailed to. If the
 original was not emailed, it prints on the venue's receipt printer (a receipt) or invoice printer (a full invoice)
 ([Venue printers](printers.md#venue-printers)). If it cannot be emailed or printed that way, it is not
-sent: the dashboard has an alert for it, and it is in **Find a bill or receipt** on the till,
+sent: the dashboard has an alert for it, and it is in **Find a bill** on the till,
 where you can print or email it
-([Find a bill or receipt](table-service.md#find-a-bill)).
+([Find a bill](table-service.md#find-a-bill)).
 
 In **Download for accountant (XLSX)** in **Sales & takings**, the correction's own row, not the
 original's, shows the money you kept, less its VAT, under **Kept as compensation (EUR)**, that VAT

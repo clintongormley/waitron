@@ -8,7 +8,7 @@ Si Ventas pierde la conexión con el servidor, pulsa **Reintentar** una vez para
 
 **Pagado de más** se abre en **Sin resolver** y muestra todas las cuentas pendientes, independientemente de las fechas que elijas. En **Estado**, elige **Dejado de propina** para ver quién dejó el importe de más como propina y cuánto queda tras las devoluciones en las cuentas de los días seleccionados. Elige **Todos** para ver ambos grupos con totales separados.
 
-Abre una cuenta cerrada de esa lista para dejar todo el importe pagado de más como propina o devolver una parte o todo en efectivo o a una tarjeta. Haz la devolución a una tarjeta cada vez. Si usaste un datáfono independiente, haz la devolución en ese datáfono antes de confirmarla aquí. Una cuenta abierta se resuelve en **Buscar cuenta o ticket** en una caja.
+Abre una cuenta cerrada de esa lista para dejar todo el importe pagado de más como propina o devolver una parte o todo en efectivo o a una tarjeta. Haz la devolución a una tarjeta cada vez. Si usaste un datáfono independiente, haz la devolución en ese datáfono antes de confirmarla aquí. Una cuenta abierta se resuelve en **Buscar cuenta** en una caja.
 
 En **Origen del efectivo**, comprueba de qué cajón vas a sacar el dinero. El cajón elegido se abre cuando Waitron registra la devolución. Este navegador recuerda el último cajón que usaste. Si el dinero viene de otro sitio, elige **No sale de un cajón**.
 

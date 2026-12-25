@@ -5,10 +5,11 @@ import {
   formatBusinessDate,
   formatMoney,
   formatRecentDate,
+  formatUpcomingDay,
   textSearch,
 } from "@waitron/shared";
-import type { SalePlace, TransactionRow } from "../api/find-bill-types.js";
-import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
+import type { SalePlace, TransactionRow, UpcomingBooking } from "../api/find-bill-types.js";
+import { clockTime, countText, currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-lozenge.js";
@@ -194,6 +195,32 @@ export function findBillRow(
       <span class="detail">${detail(row, where)}</span>
     </span>
     <span class="number" data-number>${receiptNumber(row.invoiceNumber!)}</span>
+  </button>`;
+}
+
+export function upcomingBookingRow(
+  booking: UpcomingBooking,
+  options: { timeZone: string; disabled: boolean; open: () => void },
+) {
+  const line = [
+    t("found_booking.title"),
+    booking.bookingTime.slice(0, 5),
+    countText(booking.partySize, "floor.job_guests", "floor.job_guest"),
+  ];
+  return html`<button
+    type="button"
+    class="sale"
+    data-booking=${booking.id}
+    ?disabled=${options.disabled}
+    @click=${options.open}
+  >
+    <span class="time"
+      >${formatUpcomingDay(booking.bookingDate, currentLocale(), { timeZone: options.timeZone })}</span
+    >
+    <span class="place">${booking.contactName}</span>
+    <span class="amount"></span>
+    <span class="way"><span class="detail">${line.join(" · ")}</span></span>
+    <span class="number">${booking.tableName}</span>
   </button>`;
 }
 

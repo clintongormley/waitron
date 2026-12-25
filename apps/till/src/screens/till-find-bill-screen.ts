@@ -25,14 +25,22 @@ import type {
   FindBillOptions,
   TransactionRow,
   TransactionsPage,
+  UpcomingBooking,
 } from "../api/find-bill-types.js";
 import { countText, currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { failedTillRead, type FailedReadView } from "../state/first-read.js";
+import { findBillName } from "../state/find-bill-name.js";
 import { firstReadNoticeStyles, firstReadNotice } from "../widgets/first-read-notice.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
-import { findBillRow, findBillRowStyles, foundLine, showsAnotherDay } from "./find-bill-row.js";
+import {
+  findBillRow,
+  findBillRowStyles,
+  foundLine,
+  showsAnotherDay,
+  upcomingBookingRow,
+} from "./find-bill-row.js";
 import { FindBillOwed } from "./find-bill-owed.js";
 import {
   findBillSheetRow,
@@ -49,6 +57,7 @@ import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
+import "../widgets/found-booking-dialog.js";
 
 const presets = [
   "today",
@@ -197,6 +206,9 @@ export class TillFindBillScreen extends LitElement {
   @state() private staffId?: string;
   @state() private kind: (typeof kinds)[number] = "any";
   @state() private rows: TransactionRow[] = [];
+  @state() private upcoming: UpcomingBooking[] = [];
+  /** The booking whose window is open. */
+  @state() private booking?: string;
   @state() private found: number | null = null;
   @state() private more = false;
   @state() private uncounted = false;
@@ -228,13 +240,14 @@ export class TillFindBillScreen extends LitElement {
     { locale: currentLocale },
   );
   #tipRead?: AbortController;
-  #closeTip() {
+  #closeWindows() {
+    this.booking = undefined;
     this.#tipRead?.abort();
     this.tip = undefined;
   }
 
   async #openTip(row: TransactionRow, timeZone: string, refusal?: string, ending?: RefundEnding) {
-    this.#closeTip();
+    this.#closeWindows();
     const { signal } = (this.#tipRead = new AbortController());
     this.tip = { row, timeZone };
     try {
@@ -266,7 +279,7 @@ export class TillFindBillScreen extends LitElement {
           }
           if (!updated) {
             if (ending || refusal) this.tip = { row, timeZone, ending, refusal };
-            else this.#closeTip();
+            else this.#closeWindows();
             return;
           }
           await this.#openTip(updated, timeZone, refusal, ending);
@@ -298,15 +311,14 @@ export class TillFindBillScreen extends LitElement {
 
   protected override updated(changed: PropertyValues): void {
     if (changed.has("active") || changed.has("api")) {
-      this.#closeTip();
+      this.#closeWindows();
       this.#cancel();
       this.#optionsController?.abort();
       this.#optionsGeneration++;
       if (changed.has("api") && changed.get("api") !== undefined) {
         this.options = undefined;
-        this.rows = [];
+        this.#clearRows();
         this.#page = 0;
-        this.found = null;
         this.more = false;
         this.listError = null;
         this.optionsError = undefined;
@@ -322,7 +334,7 @@ export class TillFindBillScreen extends LitElement {
     }
   }
   override disconnectedCallback(): void {
-    this.#closeTip();
+    this.#closeWindows();
     this.#correctionsController?.abort();
     this.#owed.cancel();
     this.#cancel();
@@ -403,6 +415,11 @@ export class TillFindBillScreen extends LitElement {
       }
     </div>`;
   }
+  #clearRows(): void {
+    this.rows = [];
+    this.upcoming = [];
+    this.found = null;
+  }
   #cancel(): void {
     this.#generation++;
     this.#controller?.abort();
@@ -430,8 +447,7 @@ export class TillFindBillScreen extends LitElement {
   #schedule(debounce = false): void {
     this.#cancel();
     this.listError = null;
-    this.rows = [];
-    this.found = null;
+    this.#clearRows();
     this.#page = 0;
     this.#opened = undefined;
     if (!this.active || !this.options || this.#dateErrorField) return;
@@ -454,8 +470,7 @@ export class TillFindBillScreen extends LitElement {
     this.listError = null;
     this.listLoading = more ? "more" : "list";
     if (!more) {
-      this.rows = [];
-      this.found = null;
+      this.#clearRows();
       this.#page = 0;
       this.#opened = undefined;
     }
@@ -489,12 +504,11 @@ export class TillFindBillScreen extends LitElement {
     const generation = this.#generation;
     const controller = (this.#controller = new AbortController());
     const refresh = (this.#refresh = { through });
-    const kept = keepRows && this.rows.length > 0;
+    const kept = keepRows && this.rows.length + this.upcoming.length > 0;
     this.listError = null;
     if (!kept) {
       this.listLoading = "list";
-      this.rows = [];
-      this.found = null;
+      this.#clearRows();
     } else if (through > this.#page) this.listLoading = "more";
     const read: { result: TransactionsPage; page: number }[] = [];
     try {
@@ -521,8 +535,7 @@ export class TillFindBillScreen extends LitElement {
         this.#refresh = null;
       }
     }
-    this.rows = [];
-    this.found = null;
+    this.#clearRows();
     // A visit ended part-way leaves #page alone, so the next visit reads the same pages again.
     for (const { result, page } of read) this.#take(result, page, this.rows);
     if (!kept) void this.#showOpened();
@@ -563,7 +576,8 @@ export class TillFindBillScreen extends LitElement {
     // Paging is by offset, so a sale recorded between reads would come back a second time.
     const held = new Set(shown.map((row) => row.transactionId));
     this.rows = [...shown, ...result.rows.filter((row) => !held.has(row.transactionId))];
-    this.found = result.total;
+    if (page === 0) this.upcoming = result.upcoming ?? [];
+    this.found = result.total + this.upcoming.length;
     this.uncounted = result.more === true;
     this.answeredAnyDate = result.dates === null;
     this.#page = page;
@@ -712,7 +726,7 @@ export class TillFindBillScreen extends LitElement {
   #header() {
     return html`<div slot="header">
       <wt-top-bar
-        .heading=${t("find_bill.open")}
+        .heading=${findBillName()}
         .subtitle=${this.#subtitle()}
         .backLabel=${t("action.back")}
         @wt-back=${() => {
@@ -740,6 +754,7 @@ export class TillFindBillScreen extends LitElement {
   }
   #orderLabel(): string {
     if (this.rows[0]?.amountMatch === "amount") return label("amount_match");
+    if (this.upcoming.length > 0) return label("past");
     const newestFirst = this.rows.every(
       (row, index) => index === 0 || row.issuedAt <= this.rows[index - 1]!.issuedAt,
     );
@@ -759,18 +774,29 @@ export class TillFindBillScreen extends LitElement {
     if (error?.page === "list") return failure;
     if (this.listLoading === "list")
       return html`<p class="state" role="status" data-list-loading>${label("loading")}</p>`;
-    if (this.rows.length === 0)
+    if (this.rows.length + this.upcoming.length === 0)
       return this.#dateErrorField
         ? nothing
         : html`<p class="state" data-list-empty>${label("none")}</p>`;
     const disabled = this.busy || !this.active;
-    return html`<p class="order" data-order-label>${this.#orderLabel()}</p>
+    const heading = (text: string) => html`<p class="order" data-order-label>${text}</p>`;
+    const bills = this.rows.length > 0;
+    const coming = this.upcoming.length > 0;
+    return html`${bills ? heading(coming ? label("coming_up") : this.#orderLabel()) : nothing}
       <div class="retained-transactions">
         ${failure ?? nothing}
         <div
           data-transactions
-          ?data-other-days=${this.rows.some((row) => showsAnotherDay(row, timeZone))}
+          ?data-other-days=${coming || this.rows.some((row) => showsAnotherDay(row, timeZone))}
         >
+          ${this.upcoming.map((booking) =>
+            upcomingBookingRow(booking, {
+              timeZone,
+              disabled,
+              open: () => (this.booking = booking.id),
+            }),
+          )}
+          ${bills && coming ? heading(this.#orderLabel()) : nothing}
           ${this.rows.map((row) =>
             findBillRow(row, {
               timeZone,
@@ -821,7 +847,7 @@ export class TillFindBillScreen extends LitElement {
     ${this.#list(options.timeZone)}`;
   }
   override render() {
-    return html`<wt-full-screen-panel .bodyLabel=${t("find_bill.open")}>
+    return html`<wt-full-screen-panel .bodyLabel=${findBillName()}>
         ${this.#header()} ${this.#body()}
       </wt-full-screen-panel>
       ${localRefusals(
@@ -839,10 +865,22 @@ export class TillFindBillScreen extends LitElement {
               this.tip,
               this.#tipLoading.render(),
               this.capabilities,
-              () => this.#closeTip(),
+              () => this.#closeWindows(),
               () => void this.#openTip(this.tip!.row, this.tip!.timeZone),
             )
           : nothing
+      }
+      ${
+        this.booking === undefined
+          ? nothing
+          : html`<till-found-booking-dialog
+              .api=${this.api}
+              .bookingId=${this.booking}
+              @found-booking-close=${(event: CustomEvent<{ changed: boolean }>) => {
+                this.booking = undefined;
+                if (event.detail.changed) void this.#reread(true);
+              }}
+            ></till-found-booking-dialog>`
       }`;
   }
 }

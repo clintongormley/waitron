@@ -49,6 +49,15 @@ async function refuseUnlessConfirmed(
   return documents;
 }
 
+/** Refuses `booking.payments_changed` while any of `saleIds` is waiting. */
+export async function refuseWaitingAdvances(
+  tx: Transaction,
+  saleIds: readonly string[],
+): Promise<void> {
+  if ((await advancesLeftWaiting(tx, saleIds)).size > 0)
+    throw new AppError("booking.payments_changed", {});
+}
+
 /**
  * Credits whole, by `creditToZero`, each of `saleIds` still waiting (`advancesLeftWaiting`), in
  * their order, and records `outcome` for it with what was left; a payment not waiting is skipped.

@@ -10,7 +10,7 @@ declare module "@waitron/shared" {
     /** A lifecycle move the reservation's status does not allow. */
     "booking.invalid_transition": { bookingId: string };
     /** The waiting payments a No-show or Cancel credits, or the one Refund… gives back, are not as its
-     * confirmation named them. */
+     * confirmation named them; or a payment waits when a till cancels the booking. */
     "booking.payments_changed": Record<string, never>;
     /** Seating named no table and the booking has none assigned. */
     "booking.table_required": Record<string, never>;

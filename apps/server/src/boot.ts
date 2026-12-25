@@ -2352,6 +2352,7 @@ async function bootServer(
       cfg: tradingContext,
       floorAnnotators: enabledFloorAnnotators(enabledAtStart),
       bookingPayments: enabledBookingPayments(enabledAtStart),
+      customerBookings: enabledCustomerBookings(enabledAtStart),
       tableRemovals,
       customerSearch,
       secureCookies,

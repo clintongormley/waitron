@@ -34,6 +34,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { addProductToMenu, createMenu, createProduct } from "@waitron/menu";
 import { ADJUSTMENT_ACTIONS } from "@waitron/adjustments";
+import { bookings } from "@waitron/bookings";
 import { hashPin } from "@waitron/identity";
 import { CAPABILITY_FLAGS } from "@waitron/layouts";
 import { SimulatorPaymentProvider } from "@waitron/payments";
@@ -45,7 +46,12 @@ import {
 } from "@waitron/venue-service";
 import { offerMenuThroughZone } from "@waitron/venue-service/testing/zone-menus.js";
 import { DEVICE_COOKIE } from "./device-session.js";
-import { ALL_MODULES, enabledFloorAnnotators, VENUE_SERVICE } from "./modules.js";
+import {
+  ALL_MODULES,
+  enabledCustomerBookings,
+  enabledFloorAnnotators,
+  VENUE_SERVICE,
+} from "./modules.js";
 import type { Logger } from "./logger.js";
 
 import { placeGroups } from "./testing/group-submit-fixture.js";
@@ -174,6 +180,7 @@ import { setStationsWaitForPass } from "./testing/pass-waiting.js";
  * | GET  /api/tables/state, /api/zones                      | list, by table or zone | "lists only the profile's zones, tables and orders"  |
  * | GET  /api/tables/:id/seat-booking                       | table                  | refuses a seating booking read outside the profile's zones |
  * | GET and POST /api/tables/:id/move-booking              | source and target      | refuses to read or move a booking outside the profile's zones |
+ * | GET and PATCH /api/bookings/:id, POST /api/bookings/:id/cancel | the booking's table; body table | refuses to read, change or cancel a booking at a table outside the profile's zones; allowed, and one at no table: till-booking-api.test.ts "refuses a table outside the zones, now or chosen" |
  * | POST /api/tables/:id/seat                               | table                  | refuses POST /api/tables/:id/seat                    |
  * | POST /api/tables/:id/seat (withTableIds)                | body tables            | refuses POST /api/tables/:id/seat (other tables)     |
  * | POST /api/tables/:id/move-delivery                      | order, source, target  | refuses POST /api/tables/:id/move-delivery           |
@@ -421,6 +428,7 @@ beforeAll(async () => {
       clock: v.clock,
       cfg: v.cfg,
       floorAnnotators: enabledFloorAnnotators(ALL_MODULES),
+      customerBookings: enabledCustomerBookings(ALL_MODULES),
       secureCookies: false,
       venueLocale: v.cfg.locale,
       cardProvider: new SimulatorPaymentProvider(suite.db),
@@ -1953,6 +1961,32 @@ describe("a Restaurant profile on another department's zone", () => {
       }
     },
   );
+
+  it("refuses to read, change or cancel a booking at a table outside the profile's zones", async () => {
+    const [near, far] = await inTx(v, (tx) =>
+      tx
+        .insert(bookings)
+        .values(
+          [f.restFreeTable, f.deliTable].map((tableId) => ({
+            bookingDate: "2027-01-08",
+            bookingTime: "21:00:00",
+            partySize: 4,
+            contactName: "Marta Ruiz",
+            tableId,
+            createdBy: OPERATOR,
+          })),
+        )
+        .returning({ id: bookings.id }),
+    );
+    for (const [method, path, body] of [
+      ["GET", `/api/bookings/${far!.id}`],
+      ["PATCH", `/api/bookings/${far!.id}`, { partySize: 6 }],
+      ["PATCH", `/api/bookings/${near!.id}`, { tableId: f.deliTable }],
+      ["POST", `/api/bookings/${far!.id}/cancel`, {}],
+    ] as const)
+      expect(await send(restaurant, method, path, body)).toEqual(notAllowed(f.deliTables));
+    expect((await send(deli, "GET", `/api/bookings/${far!.id}`)).status).toBe(200);
+  });
 
   it.each(ROUTES)("refuses %s", async (_name, method, path, body, zone) => {
     const answer = await send(restaurant, method, path(f), body?.(f));

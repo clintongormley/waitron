@@ -1053,6 +1053,7 @@ it("asks a manager's PIN when moving a booking is not permitted, keeps a wrong P
   await vi.waitFor(() =>
     expect(approval()?.error).toEqual({ code: "pin.invalid", personId: "m1" }),
   );
+  expect(approval()!.reason).toBe("Move the booking");
 
   emit(approval()!, "override-confirm", { personId: "m1", pin: "1234" });
   await vi.waitFor(() => expect(approval()).toBeNull());

@@ -264,3 +264,33 @@ it("emails an orderless corrective invoice, and sends its ended email again, by 
     ["/api/transactions/sale%2Fid/deliveries/delivery%2Fid/retry", "POST", { requestKey: "key-2" }],
   ]);
 });
+
+it("reads, changes and cancels a booking, naming an approver only when there is one", async () => {
+  const fetchStub = vi
+    .fn<typeof fetch>()
+    .mockImplementation((_url, init) =>
+      Promise.resolve(
+        init?.method === "GET" ? response({ booking: {} }) : new Response(null, { status: 204 }),
+      ),
+    );
+  const api = new TillApi("", fetchStub);
+  const override = { personId: "m1", pin: "1234" };
+  expect(await api.getBooking("b 1")).toEqual({ booking: {} });
+  await api.changeBooking("b 1", { partySize: 6, tableId: null });
+  await api.changeBooking("b 1", { partySize: 6 }, override);
+  await api.cancelBooking("b 1");
+  await api.cancelBooking("b 1", override);
+  expect(
+    fetchStub.mock.calls.map(([url, init]) => [
+      init?.method,
+      url,
+      init?.body === undefined ? undefined : JSON.parse(String(init.body)),
+    ]),
+  ).toEqual([
+    ["GET", "/api/bookings/b%201", undefined],
+    ["PATCH", "/api/bookings/b%201", { partySize: 6, tableId: null }],
+    ["PATCH", "/api/bookings/b%201", { partySize: 6, override }],
+    ["POST", "/api/bookings/b%201/cancel", {}],
+    ["POST", "/api/bookings/b%201/cancel", { override }],
+  ]);
+});

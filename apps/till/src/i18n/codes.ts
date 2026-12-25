@@ -475,6 +475,26 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES-valencia": "Esta reserva ja no està disponible en esta taula.",
     "gl-ES": "Esta reserva xa non está dispoñible nesta mesa.",
   },
+  "booking.not_found": {
+    "eu-ES": "Ez da erreserba hori aurkitu.",
+    en: "That booking could not be found.",
+    es: "No se ha encontrado esa reserva.",
+    "ca-ES": "No s’ha trobat aquesta reserva.",
+    "ca-ES-valencia": "No s’ha trobat esta reserva.",
+    "gl-ES": "Non se atopou esa reserva.",
+  },
+  "booking.payments_changed": {
+    "eu-ES":
+      "Erreserba honen ordainketak aldatu egin dira erakutsi ondoren. Ezin izan da aldaketa egin.",
+    en: "This booking's payments changed after they were shown, so that change can't be made.",
+    es: "Los pagos de esta reserva han cambiado desde que se mostraron, así que no se puede hacer ese cambio.",
+    "ca-ES":
+      "Els pagaments d’aquesta reserva han canviat després de mostrar-se. No s’ha pogut fer el canvi.",
+    "ca-ES-valencia":
+      "Els pagaments d’esta reserva han canviat després de mostrar-se. No s’ha pogut fer el canvi.",
+    "gl-ES":
+      "Os pagamentos desta reserva cambiaron despois de mostrarse. Non se puido facer o cambio.",
+  },
   "table.needs_clearing": {
     "eu-ES": "Mahai hori garbitu behar da.",
     en: "That table needs clearing",
@@ -916,13 +936,11 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Só se pode enviar así unha factura completa.",
   },
   "invoice_delivery.corrective_only": {
-    en: "Find a bill or receipt cannot email this invoice.",
-    es: "Buscar cuenta o ticket no puede enviar esta factura por correo.",
-    "ca-ES": "No es pot enviar la factura per correu electrònic des de «Cerca un compte o tiquet».",
-    "ca-ES-valencia":
-      "No es pot enviar la factura per correu electrònic des de «Busca un compte o tiquet».",
-    "gl-ES":
-      "Non se pode enviar esta factura por correo electrónico desde «Busca unha conta ou tícket».",
+    en: "Find a bill cannot email this invoice.",
+    es: "Buscar cuenta no puede enviar esta factura por correo.",
+    "ca-ES": "No es pot enviar la factura per correu electrònic des de «Cerca un compte».",
+    "ca-ES-valencia": "No es pot enviar la factura per correu electrònic des de «Busca un compte».",
+    "gl-ES": "Non se pode enviar esta factura por correo electrónico desde «Busca unha conta».",
   },
   "invoice_delivery.receipt_unavailable": {
     en: "No receipt printer is assigned and switched on for this device to print the invoice on.",

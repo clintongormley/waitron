@@ -1,7 +1,13 @@
 import type { BillBalance } from "../src/api/payments-api.js";
 import { vi } from "vitest";
 import { TillApi } from "../src/api/client.js";
-import type { BillRow, TransactionRow } from "../src/api/find-bill-types.js";
+import type {
+  BillRow,
+  FoundBooking,
+  FoundBookingPayment,
+  TransactionRow,
+  UpcomingBooking,
+} from "../src/api/find-bill-types.js";
 export const billRow = (patch: Partial<BillRow> = {}): BillRow => ({
   workingOrderId: "bill-1",
   openedAt: "2026-10-15T12:00:00Z",
@@ -88,6 +94,36 @@ export const transactionRow = (patch: Partial<TransactionRow> = {}): Transaction
   staff: { id: "staff-1", name: "Alex" },
   amount: "25.10",
   amountMatch: null,
+  ...patch,
+});
+export const upcomingBooking = (patch: Partial<UpcomingBooking> = {}): UpcomingBooking => ({
+  id: "booking-1",
+  bookingDate: "2027-01-09",
+  bookingTime: "21:00:00",
+  partySize: 4,
+  contactName: "Marta Ruiz",
+  tableName: "Terrace 3",
+  ...patch,
+});
+export const foundBooking = (patch: Partial<FoundBooking> = {}): FoundBooking => ({
+  ...upcomingBooking(),
+  contactPhone: "655 010 203",
+  notes: "Birthday",
+  tableId: "table-3",
+  status: "booked",
+  payments: [],
+  ...patch,
+});
+export const waitingDeposit = (patch: Partial<FoundBookingPayment> = {}): FoundBookingPayment => ({
+  invoiceNumber: "S/4",
+  issuedOn: "2026-12-07",
+  total: "40.00",
+  kind: "ticket",
+  purpose: "deposit",
+  waiting: true,
+  left: "40.00",
+  outcome: null,
+  usedOn: null,
   ...patch,
 });
 export const billOptions = {

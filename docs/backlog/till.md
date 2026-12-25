@@ -1552,7 +1552,9 @@ finished sales only), is:
   order number and an amount, and `/api/transactions`'s `type` accepts `corrective`.) (2026-12-25,
   A2374: search also reads a guest's phone and email, and a booking's name and phone. Words typed
   with no date chosen search every date. A whole number finds the order and invoice numbers that
-  start with it, no longer any part of one. The row names the guest in its grey line.)
+  start with it, no longer any part of one. The row names the guest in its grey line.) (2026-12-25,
+  A2374: bookings still to come are listed above the bills, and one opens a window to read, change or
+  cancel it.)
 - **One search box and a Days chip, not a table** (since R2b-2 of that plan; the handheld design
   §7.12 replaced the owner's earlier "same table as everywhere else"). The chip offers Today,
   Yesterday, This business day, Last 7 days, This month, From / To and Any date. Staff and Kind
@@ -2187,7 +2189,7 @@ Department transfers now keep the queue, local copies and list refreshes togethe
 Held and Waiting orders share one loader. Table and Counter dining changes share a separate file.
 One reader refreshes the open table’s lines, groups and bills. Allergy refresh and draft Send
 recovery still fetch groups and current orders directly. The app still chooses the bill to show.
-Find a bill or receipt keeps receipt opening, Give back and the return to search together.
+Find a bill keeps receipt opening, Give back and the return to search together.
 Bill payment results now include Confirm, Stop, retries, reading the settled receipt and showing Paid.
 Bill refund approval, retries and acknowledgment now sit beside the refund window.
 Whole table payments and opening Pay from Find a bill share a file.

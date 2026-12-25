@@ -15,6 +15,7 @@ import {
 import { salesFound } from "./find-bill-word-search.js";
 import { parseBillsQuery, parseTransactionsQuery } from "./find-bill-query.js";
 import type { FindBillOptions } from "./find-bill-types.js";
+import { readUpcoming } from "./find-bill-upcoming.js";
 import type { Logger } from "./logger.js";
 import type { Run } from "./till-api-errors.js";
 import type { TillApiDeps } from "./till-api-deps.js";
@@ -107,14 +108,27 @@ export function mountFindBillApi(app: Hono, deps: TillApiDeps, log: Logger, run:
     run(c, log, async () => {
       const session = await requireSession(deps, c);
       const query = parseTransactionsQuery(new URL(c.req.url).searchParams);
+      const seat =
+        query.page === 0 && query.type === undefined && query.staffId === undefined
+          ? deps.customerBookings
+          : undefined;
       const hits =
         query.q === "" || query.type === "overpaid"
           ? undefined
-          : await deps.customerSearch?.find(query.q);
+          : await deps.customerSearch?.find(query.q, seat && "own_ids_too");
       const result = await deps.db.withReadTransaction(async (tx) => {
         const inZones = await orderZoneCondition(tx, session.device.deviceProfileId);
         const found = hits && (await salesFound(tx, hits, query.q, inZones));
-        return readFindTransactions(tx, query, inZones, found);
+        const now = deps.clock.now().instant;
+        const page = await readFindTransactions(tx, query, inZones, found, now);
+        if (
+          !seat ||
+          !hits ||
+          (page.dates !== null && Date.parse(page.dates.endAt) <= now.getTime())
+        )
+          return page;
+        const { deviceProfileId } = session.device;
+        return { ...page, upcoming: await readUpcoming(tx, seat, hits, deviceProfileId, now) };
       });
       return c.json(result);
     }),

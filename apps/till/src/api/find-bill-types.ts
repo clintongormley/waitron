@@ -1,5 +1,6 @@
 import type { HardwareUnit } from "@waitron/shared";
 import type { RecipientIdentifierType } from "@waitron/country";
+import type { BookingPaymentFacts } from "@waitron/ui/src/booking-payment-line.js";
 export type FindBillDates =
   | { preset: "today" | "yesterday" | "business-day" | "last-7-days" | "this-month" }
   | { preset: "custom"; from: string; to: string }
@@ -147,7 +148,35 @@ export interface TransactionOpen {
   row: TransactionRow;
   found?: string;
 }
+/** A booking still to come. `bookingDate` is `YYYY-MM-DD` and `bookingTime` `HH:MM:SS`, both the
+ * venue's own. */
+export interface UpcomingBooking {
+  id: string;
+  bookingDate: string;
+  bookingTime: string;
+  partySize: number;
+  contactName: string;
+  tableName: string | null;
+}
+export type FoundBookingPayment = BookingPaymentFacts & { waiting: boolean; left: string | null };
+export interface FoundBooking extends UpcomingBooking {
+  contactPhone: string | null;
+  notes: string | null;
+  tableId: string | null;
+  status: string;
+  payments: FoundBookingPayment[];
+}
+/** `bookingTime` is `HH:MM`; a field left out stays as it is. The box refuses a date or a time
+ * without the other. */
+export interface BookingChange {
+  bookingDate?: string;
+  bookingTime?: string;
+  partySize?: number;
+  tableId?: string | null;
+}
 export type TransactionsPage = FindBillPage<TransactionRow> & {
+  /** Bookings the search found, the soonest first; absent on every page but the first. */
+  upcoming?: UpcomingBooking[];
   /** What the list covers; null is every date. */
   dates: DateWindow;
   /** More rows match than `total` counts. */

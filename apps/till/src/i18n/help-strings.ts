@@ -14,7 +14,7 @@ export const helpEn = {
   "help.payment":
     "Choose an amount, an equal share, items, or the whole amount left. On a table, Split equally sets the guests with − and +; at the Counter it asks how many people are still to pay. After a part payment, go on to the next guest.",
   "help.give_money_back":
-    "Refund a guest: for a dish, as goodwill, or the extra paid on top. If you close it before it is all refunded, tap the refunds strip at the top of Find a bill or receipt and choose the receipt; if it is not there, open Refund on the receipt again on this device.",
+    "Refund a guest: for a dish, as goodwill, or the extra paid on top. If you close it before it is all refunded, tap the refunds strip at the top of Find a bill and choose the receipt; if it is not there, open Refund on the receipt again on this device.",
   "help.floor.tables_map":
     "Tap a free table to seat guests, or a table in use to go back to its order. Hold a table and let go to see its details; hold and drag to move it for today. If Take the order or Check the table appears, tap Snooze 5 min in Details to come back later. On Check the table, tap Checked once you have seen the guests.",
   "help.floor.tables_map_view":
@@ -63,7 +63,7 @@ export const helpEs: Record<HelpKey, string> = {
   "help.payment":
     "Elige una cantidad, una parte igual, artículos o todo lo que queda. En una mesa, Dividir a partes iguales fija los comensales con − y +; en Mostrador pregunta cuántas personas quedan por pagar. Tras un pago parcial, sigue con el siguiente comensal.",
   "help.give_money_back":
-    "Devuelve dinero a un cliente: por un plato, por cortesía o lo pagado de más. Si la cierras antes de que se devuelva todo el dinero, toca la franja de devoluciones de arriba en Buscar cuenta o ticket y elige el ticket; si no está, vuelve a abrir Devolución en el ticket en este dispositivo.",
+    "Devuelve dinero a un cliente: por un plato, por cortesía o lo pagado de más. Si la cierras antes de que se devuelva todo el dinero, toca la franja de devoluciones de arriba en Buscar cuenta y elige el ticket; si no está, vuelve a abrir Devolución en el ticket en este dispositivo.",
   "help.floor.tables_map":
     "Toca una mesa libre para sentar a los clientes, o una ocupada para volver a su pedido. Mantén pulsada una mesa y suéltala para ver sus detalles; mantenla y arrástrala para moverla hoy. Si aparece Tomar nota o Pasar por la mesa, toca Posponer 5 min en los detalles para volver más tarde. En Pasar por la mesa, toca Revisada cuando ya hayas visto a los clientes.",
   "help.floor.tables_map_view":
@@ -109,7 +109,7 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
     "help.deferred_close":
       "Per a clients que pagaran més tard, fora de Waitron. En confirmar, tanques el compte definitivament amb la factura i no s’hi registra cap altre pagament. Els pagaments fets es mantenen. Al tauler, «Descarrega per a la gestoria (XLSX)» de «Vendes i cobraments» inclou un full amb els comptes ajornats.",
     "help.give_money_back":
-      "Pots retornar diners per un plat, per cortesia o per un import pagat de més. Si tanques la finestra abans de completar la devolució, toca la franja de devolucions en curs a la part superior de «Cerca un compte o tiquet» i tria el tiquet. Si no hi és, torna a obrir «Devolució» al tiquet des d’aquest dispositiu.",
+      "Pots retornar diners per un plat, per cortesia o per un import pagat de més. Si tanques la finestra abans de completar la devolució, toca la franja de devolucions en curs a la part superior de «Cerca un compte» i tria el tiquet. Si no hi és, torna a obrir «Devolució» al tiquet des d’aquest dispositiu.",
     "help.payment":
       "Tria un import, una part igual, els plats o tot el que queda per pagar. En una taula, «Divideix a parts iguals» ajusta el nombre de comensals amb − i +. Al taulell, la pantalla pregunta quantes persones encara han de pagar. Després d’un pagament parcial, continua amb el comensal següent.",
     "help.menu.dishes":
@@ -153,7 +153,7 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
     "help.deferred_close":
       "Per a clients que pagaran més tard, fora de Waitron. En confirmar, tanques el compte definitivament amb la factura i no s’hi registra cap altre pagament. Els pagaments fets es mantenen. En el tauler, «Descarrega per a la gestoria (XLSX)» de «Vendes i cobraments» inclou un full amb els comptes ajornats.",
     "help.give_money_back":
-      "Pots retornar diners per un plat, per cortesia o per un import pagat de més. Si tanques la finestra abans de completar la devolució, toca la franja de devolucions en curs en la part superior de «Busca un compte o tiquet» i tria el tiquet. Si no hi està, torna a obrir «Devolució» en el tiquet des d’este dispositiu.",
+      "Pots retornar diners per un plat, per cortesia o per un import pagat de més. Si tanques la finestra abans de completar la devolució, toca la franja de devolucions en curs en la part superior de «Busca un compte» i tria el tiquet. Si no hi està, torna a obrir «Devolució» en el tiquet des d’este dispositiu.",
     "help.payment":
       "Tria un import, una part igual, els plats o tot el que queda per pagar. En una taula, «Dividix a parts iguals» ajusta el nombre de comensals amb − i +. Al taulell, la pantalla pregunta quantes persones encara han de pagar. Després d’un pagament parcial, continua amb el comensal següent.",
     "help.menu.dishes":
@@ -222,7 +222,7 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
     "help.payment":
       "Escolle un importe, unha parte igual, uns pratos ou todo o que queda por pagar. Nunha mesa, «Divide en partes iguais» axusta o número de comensais con − e +. No Mostrador, pregunta cantas persoas quedan por pagar. Despois dun pagamento parcial, pasa ao seguinte comensal.",
     "help.give_money_back":
-      "Podes devolver diñeiro por un prato, por cortesía ou por un importe pagado de máis. Se pechas a xanela antes de completar a devolución, toca a franxa de devolucións en curso na parte superior de «Busca unha conta ou tícket» e escolle o tícket. Se non aparece, volve abrir «Devolución» no tícket neste dispositivo.",
+      "Podes devolver diñeiro por un prato, por cortesía ou por un importe pagado de máis. Se pechas a xanela antes de completar a devolución, toca a franxa de devolucións en curso na parte superior de «Busca unha conta» e escolle o tícket. Se non aparece, volve abrir «Devolución» no tícket neste dispositivo.",
     "help.floor.tables_map":
       "Toca unha mesa libre para sentar os comensais ou unha ocupada para volver ao pedido. Mantén premida unha mesa e sóltaa para ver os detalles. Mantena premida e arrástraa para movela só por hoxe. Se aparece «Toma nota» ou «Pasa pola mesa», toca «Adía 5 min» nos detalles para volver máis tarde. En «Pasa pola mesa», toca «Revisada» cando xa viches os comensais.",
     "help.floor.tables_map_view":

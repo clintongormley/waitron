@@ -32,7 +32,11 @@ import { wholeCreditGoes } from "./cancel-credit.js";
 import { sendFiledInvoice } from "./corrective-delivery.js";
 import { requestEmailDelivery } from "./invoice-delivery-actions.js";
 import { selectOrderInvoice } from "./invoice-selection.js";
-import { creditBookingAdvances, giveBackBookingAdvance } from "./booking-advance-outcome.js";
+import {
+  creditBookingAdvances,
+  giveBackBookingAdvance,
+  refuseWaitingAdvances,
+} from "./booking-advance-outcome.js";
 import { pinnedAt } from "./issue-moment.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { receiptDayNumeric } from "./receipt-dates.js";
@@ -283,6 +287,7 @@ export function bookingAdvanceServices(
     issueBookingAdvance: (tx, req) => issueBookingAdvance(tx, deps, fromDashboard(), req),
     describeAdvances: (tx, saleIds) => describeAdvances(tx, deps, fromDashboard(), saleIds),
     creditBookingAdvances: (tx, req) => creditBookingAdvances(tx, deps, fromDashboard(), req),
+    refuseWaitingAdvances,
     giveBackBookingAdvance: (tx, req) => giveBackBookingAdvance(tx, deps, fromDashboard(), req),
     emailBookingAdvance: async (tx, saleId, req) => {
       const document = (await currentDocuments(tx, [saleId])).get(saleId)!;

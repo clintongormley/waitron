@@ -166,7 +166,7 @@ Para comezar o rexistro, copia e adapta o seguinte parágrafo e despois cada ent
 - Datos: nome, número fiscal, domicilio, país e enderezo de correo ao que se enviou ou se ía enviar a factura.
 - Destinatarios: a Axencia Tributaria, que recibe con cada rexistro de factura o nome e o número fiscal do cliente, sen o domicilio. Coas suxestións de enderezos activadas, Waitron Cloud envía a Google Maps o texto da rúa que busca e a suxestión que escolla o persoal. O provedor de correo tramita cada envío da factura, que leva un PDF co nome, número fiscal e domicilio do cliente. A asesoría recibe o libro de **Descarga para a asesoría (XLSX)** en **Vendas e cobramentos** se llo envías. A folla de facturas emitidas inclúe o nome, número fiscal e domicilio rexistrados. As de pagamentos aprazados e devolucións poden incluír o nome e o número fiscal. Comparte o libro só co destinatario previsto.
 - Prazo: _acórdao coa túa asesoría_. Waitron nunca cambia nin borra unha factura emitida. Conserva todos os tíckets e comandas que envía ás impresoras de tíckets ou das estacións e non borra ningún. Os datos do cliente dunha factura impresa no punto de venda tamén quedan na base de datos. A factura A4 xérase de novo cada vez que se imprime e non se garda esa copia impresa.
-- Seguridade: a común a todas as entradas. En **Busca unha conta ou tícket**, o domicilio está visible nos puntos de venda con permiso para imprimir tíckets. En **Pedidos**, veo o persoal con permiso para enviar facturas por correo. Protexe as copias impresas.
+- Seguridade: a común a todas as entradas. En **Busca unha conta**, o domicilio está visible nos puntos de venda con permiso para imprimir tíckets. En **Pedidos**, veo o persoal con permiso para enviar facturas por correo. Protexe as copias impresas.
 
 **Facturas de provedores autónomos.** Cando introduces a factura dun provedor en **Compras**, o nome e o número fiscal son datos persoais se é autónomo.
 
@@ -184,7 +184,7 @@ Para comezar o rexistro, copia e adapta o seguinte parágrafo e despois cada ent
 - Datos: nome, teléfono se o facilita, notas, data, hora, número de comensais e quen tomou a reserva. A reserva non garda ningún enderezo de correo.
 - Destinatarios: _con quen compartas os datos_.
 - Prazo: _acórdao coa túa asesoría_.
-- Seguridade: a común a todas as entradas. As notas son de texto libre. Pide ao persoal que escriba só o necesario para o servizo.
+- Seguridade: a común a todas as entradas. As notas son de texto libre. Pide ao persoal que escriba só o necesario para o servizo. No punto de venda, calquera que iniciase sesión pode ver o nome, o teléfono e as notas dunha reserva.
 
 **Nomes das mesas e notas.** No punto de venda, o persoal pode dar nome a unha mesa ou a unha das súas contas e escribir notas nun pedido ou prato para a estación de preparación.
 
@@ -208,7 +208,7 @@ Para comezar o rexistro, copia e adapta o seguinte parágrafo e despois cada ent
 
 - Finalidade: cobrar con tarxeta e acreditar os pagamentos.
 - Persoas: clientes que pagan con tarxeta.
-- Datos: tipo de tarxeta, últimos catro díxitos, forma de presentación, código de autorización e referencias do provedor de pagamentos. Cando o provedor os facilita, o tipo, os últimos catro díxitos, a forma de presentación e o código de autorización imprímense nos tíckets e facturas da venda, incluído o PDF por correo, e no xustificante da tarxeta. O punto de venda tamén os mostra ao abrir a venda en **Busca unha conta ou tícket**.
+- Datos: tipo de tarxeta, últimos catro díxitos, forma de presentación, código de autorización e referencias do provedor de pagamentos. Cando o provedor os facilita, o tipo, os últimos catro díxitos, a forma de presentación e o código de autorización imprímense nos tíckets e facturas da venda, incluído o PDF por correo, e no xustificante da tarxeta. O punto de venda tamén os mostra ao abrir a venda en **Busca unha conta**.
 - Destinatarios: o provedor de pagamentos con tarxeta que escolliches. O seu lector le a tarxeta. Waitron envíalle o importe e as súas propias referencias do pedido, sen datos do cliente. O provedor de correo por cada factura que envíes.
 - Prazo: _acórdao coa túa asesoría_.
 - Seguridade: a común a todas as entradas.
@@ -249,7 +249,7 @@ Para responder precisas saber que quedou exposto, de quen era e desde cando. Ist
 
 - En **Dispositivos**, pon o punteiro sobre a hora de **Última conexión** ou tócaa para ver a data e hora exactas da última comunicación do dispositivo co servidor. No teléfono, a hora está á dereita da fila. Anótaas antes de eliminar o dispositivo, pois a fila desaparece da lista.
 - Ningunha pantalla enumera quen iniciou sesión en cada dispositivo. A copia dos datos de cada persoa si. Un administrador descárgaa en **Usuarios**, con **Descarga os seus datos** no menú da fila. O ficheiro `sign-in.json` enumera as sesións desa persoa en cada dispositivo, desde cando e ata cando, e os inicios de sesión no panel. Consulta [Descarga os datos doutra persoa](staff.md#person-data).
-- En **Pedidos**, **Amosa os detalles** enumera as copias do tícket impresas desde **Pedidos** ou **Busca unha conta ou tícket** no punto de venda e quen imprimiu cada unha. Para unha factura completa tamén enumera cada impresión e envío por correo, quen o solicitou cando o pediu alguén e quen descargou o PDF. Con permiso para enviar facturas por correo, podes ver o enderezo de cada intento.
+- En **Pedidos**, **Amosa os detalles** enumera as copias do tícket impresas desde **Pedidos** ou **Busca unha conta** no punto de venda e quen imprimiu cada unha. Para unha factura completa tamén enumera cada impresión e envío por correo, quen o solicitou cando o pediu alguén e quen descargou o PDF. Con permiso para enviar facturas por correo, podes ver o enderezo de cada intento.
 - Ningunha pantalla mostra quen abriu o caixón. As aperturas recentes están entre os traballos da **Cola de impresión**, en **Impresoras**, pero ningunha columna indica que traballos son nin nomea a ninguén. Quen abriu o caixón ou autorizou a apertura consta no ficheiro `actions.json` da copia dos datos desa persoa.
 - **Diagnóstico** mostra as liñas recentes do rexistro do servidor. Cando Waitron anota un nome, correo ou número fiscal como dato marcado como persoal, a liña só mostra algúns caracteres. **Avisos** enumera as alertas do servidor. As liñas con datos ocultos en parte seguen a ser datos persoais. Os caracteres visibles, identificadores e outros detalles poden vinculalas a alguén. Limita quen pode velas ou recibir unha copia como farías cos demais datos persoais.
 

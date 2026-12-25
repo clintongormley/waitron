@@ -6,6 +6,7 @@ import { customElement, property } from "lit/decorators.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
+import { paymentLineStyles } from "@waitron/ui/src/booking-payment-line.js";
 import { paymentLines } from "./booking-payment-row.js";
 import { bookingStatusName, t } from "./strings.js";
 import type { Booking } from "./client.js";
@@ -16,6 +17,7 @@ export class BookingFacts extends LitElement {
   static override styles = [
     baseStyles,
     detailListStyles,
+    paymentLineStyles,
     css`
       wt-dialog::part(dialog) {
         width: min(90vw, var(--wt-form-max-width));
@@ -23,16 +25,8 @@ export class BookingFacts extends LitElement {
       dl.details {
         margin-block-end: var(--wt-space-4);
       }
-      [part="booking-payment-line"] {
-        display: block;
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-      }
       a {
         color: var(--wt-color-primary-text);
-      }
-      [part="booking-payment-word"] {
-        white-space: nowrap;
       }
     `,
   ];

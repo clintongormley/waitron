@@ -380,7 +380,7 @@ datos, y Waitron puede enviarle la factura por correo.
   borra ninguno, así que los datos del cliente de una factura impresa en la caja también quedan en
   la base de datos. Una factura A4 se genera de nuevo cada vez que se imprime, y esa copia impresa
   no se guarda.
-- Seguridad: como en todas las entradas. En **Buscar cuenta o ticket**, la dirección se ve en cajas con
+- Seguridad: como en todas las entradas. En **Buscar cuenta**, la dirección se ve en cajas con
   permiso para imprimir tickets. En **Pedidos**, puede verla el personal con permiso para enviar
   facturas por correo. Custodia las copias impresas.
 
@@ -404,7 +404,8 @@ el nombre y el NIF del proveedor son datos personales si el proveedor es autóno
 - Destinatarios: _cualquiera con quien los compartas_.
 - Plazo de conservación: _fijar con tu asesor_.
 - Seguridad: como en todas las entradas. Las notas son texto libre, así que pide al personal que
-  escriba solo lo que necesita el servicio.
+  escriba solo lo que necesita el servicio. En una caja, cualquiera que haya iniciado sesión puede
+  ver el nombre, el teléfono y las notas de una reserva.
 
 **Nombres de mesa y notas.** El personal puede dar un nombre a una mesa, o a una de sus cuentas, en
 la caja y escribir notas en un pedido o en un plato para la estación.
@@ -448,7 +449,7 @@ tiene alergias. Anota los detalles para que la estación prepare la comida con s
   tarjeta, sus cuatro últimas cifras, cómo se presentó y el código de autorización se imprimen en
   los recibos y facturas de la venta, también en el PDF que se envía por correo, y en el
   justificante de tarjeta. La caja también los muestra cuando el personal abre la venta en
-  **Buscar cuenta o ticket**.
+  **Buscar cuenta**.
 - Destinatarios: el proveedor de pago con tarjeta que elegiste. Su lector lee la propia tarjeta;
   Waitron envía al proveedor el importe y sus propias referencias del pedido, y ningún dato del
   cliente. Tu proveedor de correo, por cada factura que envías por correo.
@@ -561,7 +562,7 @@ Esto es lo que el panel puede mostrarte.
   la persona en cada dispositivo, desde cuándo hasta cuándo, y sus inicios de sesión en el panel.
   Consulta [Descargar los datos de otra persona](staff.md#person-data).
 - En **Pedidos**, **Ver detalle** muestra las copias del recibo impresas desde **Pedidos** o desde
-  **Buscar cuenta o ticket** en la caja, con quién imprimió cada una. En una factura completa
+  **Buscar cuenta** en la caja, con quién imprimió cada una. En una factura completa
   también muestra cada vez que se imprimió o se envió por correo, con quién lo pidió cuando alguien
   lo hizo, y quién descargó su PDF. Si tienes permiso para enviar facturas por correo, puedes ver
   la dirección de cada intento de envío.

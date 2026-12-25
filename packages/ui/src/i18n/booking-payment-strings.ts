@@ -1,0 +1,54 @@
+const line = "{purpose}: {kind} {number} · {amount} · {date}";
+
+const en = {
+  "payment.receipt": "Receipt",
+  "payment.full_invoice": "Full invoice",
+  "payment.line": line,
+  "payment.purpose_deposit": "Deposit",
+  "payment.purpose_advance": "Advance payment",
+  "payment.state_kept": "Kept by the restaurant",
+  "payment.state_given_back": "Refunded in cash · {date}",
+  "payment.state_on_table_bill": "Used on {table}'s bill",
+  "payment.state_on_bill": "Used on a bill",
+};
+
+export type BookingPaymentWords = typeof en;
+
+const es: BookingPaymentWords = {
+  "payment.receipt": "Ticket",
+  "payment.full_invoice": "Factura completa",
+  "payment.line": line,
+  "payment.purpose_deposit": "Señal",
+  "payment.purpose_advance": "Pago a cuenta",
+  "payment.state_kept": "Se queda en el restaurante",
+  "payment.state_given_back": "Devolución en efectivo · {date}",
+  "payment.state_on_table_bill": "Se usó en la cuenta de {table}",
+  "payment.state_on_bill": "Se usó en una cuenta",
+};
+
+const ca: BookingPaymentWords = {
+  "payment.receipt": "Tiquet",
+  "payment.full_invoice": "Factura completa",
+  "payment.line": line,
+  "payment.purpose_deposit": "Senyal",
+  "payment.purpose_advance": "Pagament a compte",
+  "payment.state_kept": "Es queda al restaurant",
+  "payment.state_given_back": "Devolució en efectiu · {date}",
+  "payment.state_on_table_bill": "Es va fer servir al compte de {table}",
+  "payment.state_on_bill": "Es va fer servir en un compte",
+};
+
+const gl: BookingPaymentWords = {
+  "payment.receipt": "Tícket",
+  "payment.full_invoice": "Factura completa",
+  "payment.line": line,
+  "payment.purpose_deposit": "Sinal",
+  "payment.purpose_advance": "Pagamento a conta",
+  "payment.state_kept": "Queda no restaurante",
+  "payment.state_given_back": "Devolución en efectivo · {date}",
+  "payment.state_on_table_bill": "Usouse na conta de {table}",
+  "payment.state_on_bill": "Usouse nunha conta",
+};
+
+/** Valencian has no forms of its own for these words, so it shares Catalan's. */
+export const bookingPaymentWords = { en, es, ca, gl };

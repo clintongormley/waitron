@@ -447,10 +447,39 @@ files:
 - apps/till/src/screens/till-floor-screen*.ts
 - apps/till/src/widgets/found-booking-*.ts
 - apps/till/src/widgets/till-shell*.ts
-- apps/till/src/widgets/customer-change-screen.test.ts
 - apps/till/src/widgets/give-back-*.test.ts
+- apps/till/src/widgets/customer-change-screen*.ts
+- apps/till/src/widgets/floor-move-booking.ts
+- apps/till/src/till-app-floor-job-list.test.ts
 - apps/till/src/till-app-find-bill*.test.ts
 - scripts/shared-ui-users.test.ts
+- apps/dashboard/src/screens/dashboard-sales-screen.test.ts
+- apps/server/src/booking-advance.ts
+- apps/server/src/boot.node-configuration.test.ts
+- apps/server/src/floor-booking-move-api.ts
+- apps/server/src/guide/*/sales.md
+- apps/server/src/testing/bill-venue.ts
+- apps/server/src/testing/signed-in-till.ts
+- apps/server/src/till-api.setup-revision.test.ts
+- apps/server/src/till-setup.ts
+- apps/till/src/api/device-session-api.ts
+- apps/till/src/state/find-bill-name.ts
+- apps/till/src/till-app-all-zones-paging.test.ts
+- apps/till/src/till-startup.ts
+- apps/till/src/widgets/find-bill-dialog.ts
+- apps/till/test/find-bill-fixtures.ts
+- docs/developers/shared-pieces.md
+- packages/bookings/src/bookings.ts
+- apps/dashboard/src/i18n/strings.ts
+- apps/dashboard/src/i18n/strings/users-and-access-roles*.ts
+- apps/server/src/booking-advance-outcome.ts
+- apps/server/src/testing/order-venue.ts
+- docs/developers/design-system.md
+- packages/bookings/src/errors.ts
+- packages/shared/src/index.ts
+- scripts/staff-catalogues.test.ts
+- docs/backlog/till.md
+- docs/superpowers/plans/2026-12-24-a-a2374-find-a-customer.md
 ```
 
 ## 9. Pull request 5: the copy of a person's data

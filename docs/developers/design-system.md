@@ -3403,6 +3403,16 @@ and is muted (`--wt-color-text-muted`); the value takes the rest and wraps anywh
 value never pushes the page sideways. The value can be text or markup. Name a stored country with
 `countryNameFor(code, locale)` from `@waitron/country-packs`.
 
+### A booking's payments
+
+Import `paymentLines(payments, locale, href?)` from `@waitron/ui/src/booking-payment-line.js`. It
+draws a line for each payment and, under it, what became of the payment once it is used, kept or
+refunded, in its own words for the locale. `href(payment)` returns the document's address and makes
+its number a link; leave it out for plain text, as the till does. Include `paymentLineStyles` in a
+shadow root that draws the lines itself; inside `wt-data-table`, style the parts
+`booking-payment-line` and `booking-payment-word`. `paymentLine` and `paymentState` give the two
+texts alone.
+
 ### Dashboard editor parent link
 
 Include `parentLinkStyles` with your screen styles and call `parentLink` with the parent page's

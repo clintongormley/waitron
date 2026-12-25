@@ -165,7 +165,7 @@ O seguimento comeza con esta función. Non se engaden as facturas que xa estaban
 
 **Contas anteriores a un traspaso ou a unha restauración** amosa cada conta que estaba aberta ou impresa na copia da que arrancou este servidor e como rematou. **Sen resposta aínda** significa que o punto de venda aínda pregunta [**Pagou esta mesa?**](table-service.md#copied-bill) para esa conta. Respóndea na súa mesa. **Dúas facturas** significa que se cobrou a conta no servidor anterior e que este tamén emitiu unha factura por ela. Se este servidor tamén cobrou, a clientela pagou dúas veces. Devolve o pagamento rexistrado neste servidor ([como facelo](table-service.md#give-money-back)). Se podes exportar informes, **Descarga a folla de cálculo** garda a mesma lista para a túa asesoría.
 
-Responde polos [pedidos en liña para recoller](table-service.md#copied-collection) en **Busca unha conta ou tícket**.
+Responde polos [pedidos en liña para recoller](table-service.md#copied-collection) en **Busca unha conta**.
 
 O aviso dos informes tamén indica se hai facturas devoltas rexistradas, independentemente das datas que selecciones. Segue o enlace **Comproba os intervalos do traspaso** do aviso. **Facturas devoltas** está debaixo dos intervalos. Comproba as datas de emisión orixinais das facturas. Usa as cifras que amosa cada informe sen engadir os importes da lista aos totais.
 

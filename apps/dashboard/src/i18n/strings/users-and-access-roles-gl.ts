@@ -63,7 +63,7 @@ export const galicianUsersAndAccessRoles = {
   "permission.adjustment.manage.help":
     "Define os motivos de cancelación e os motivos e límites dos descontos en «Cancelacións e descontos». Aplicar ou aprobar descontos require permisos distintos.",
   "permission.booking.manage.help":
-    "Crea reservas en «Reservas» e cámbiaas alí ou en «Busca un cliente». En «Pedidos», consulta quen reservou a mesa. Senta os comensais, cancela unha reserva ou marca que se completou ou que non se presentaron. Se marcar que non se presentaron, cancelala ou devolver o seu pagamento corrixe o pagamento da reserva, necesita o permiso «Emite tíckets e facturas rectificativas».",
+    "Crea reservas en «Reservas» e cámbiaas alí, en «Busca un cliente» ou en «Busca unha conta» nun punto de venda. En «Pedidos», consulta quen reservou a mesa. Senta os comensais, cancela unha reserva ou marca que se completou ou que non se presentaron. Se marcar que non se presentaron, cancelala ou devolver o seu pagamento corrixe o pagamento da reserva, necesita o permiso «Emite tíckets e facturas rectificativas».",
   "permission.system.manage.help":
     "Xestiona as copias de seguridade e a conexión á nube, descarga os ficheiros de recuperación, consulta os diagnósticos e reinicia o servidor. Instala certificados fiscais e volve probar os envíos fiscais. Para cambiar o reloxo ou o servidor de correo precisas «Xestiona servidores».",
   "permission.node.manage.help":

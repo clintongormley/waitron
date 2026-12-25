@@ -117,7 +117,4 @@ export const bookingsScreenStyles = css`
   .payment-line a {
     color: var(--wt-color-primary-text);
   }
-  .whole {
-    white-space: nowrap;
-  }
 `;

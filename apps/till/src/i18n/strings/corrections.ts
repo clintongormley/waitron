@@ -102,7 +102,7 @@ export const catalanCorrections = {
   "give_back.corrective_emailed": "Correcció de factura: s’envia per correu a {address}",
   "give_back.corrective_emailed_customer": "Correcció de factura: s’envia per correu al client",
   "give_back.corrective_not_sent":
-    "Correcció de factura: disponible a «Cerca un compte o tiquet», sense enviar",
+    "Correcció de factura: disponible a «Cerca un compte», sense enviar",
   "give_back.corrective_change": "Canvia",
   "give_back.corrective_heading": "Correcció de factura",
   "give_back.cancellation_printed_a4": "Factura d’anul·lació: s’imprimeix en A4 · {printer}",
@@ -113,7 +113,7 @@ export const catalanCorrections = {
   "give_back.cancellation_emailed": "Factura d’anul·lació: s’envia per correu a {address}",
   "give_back.cancellation_emailed_customer": "Factura d’anul·lació: s’envia per correu al client",
   "give_back.cancellation_not_sent":
-    "Factura d’anul·lació: disponible a «Cerca un compte o tiquet», sense enviar",
+    "Factura d’anul·lació: disponible a «Cerca un compte», sense enviar",
   "give_back.cancellation_heading": "Factura d’anul·lació",
   "give_back.corrective_printer_invalid": "La impressora ja no està disponible.",
   "give_back.corrective_email_unavailable": "Ara no es pot enviar per correu.",
@@ -151,9 +151,9 @@ export const catalanCorrections = {
   "give_back.waiting_amount": "Pendent de retornar: {amount}",
   "give_back.nothing_refunded": "No s’ha retornat res",
   "give_back.not_recorded": "No s’ha pogut registrar la devolució.",
-  "give_back.print_later_invoice": "Correcció de factura: disponible a «Cerca un compte o tiquet».",
+  "give_back.print_later_invoice": "Correcció de factura: disponible a «Cerca un compte».",
   "give_back.print_later_cancellation_invoice":
-    "Factura d’anul·lació: disponible a «Cerca un compte o tiquet».",
+    "Factura d’anul·lació: disponible a «Cerca un compte».",
   "give_back.printing_on_receipt_not_a4":
     "La factura de la devolució s’està imprimint en paper de tiquet en lloc de fer-ho en A4.",
   "give_back.printed_on_receipt_not_a4":
@@ -337,8 +337,7 @@ export const catalanCorrections = {
     "Factura nova: s’imprimeix a la impressora de tiquets · {printer}",
   "customer_change.invoice_emailed": "Factura nova: s’envia per correu a {address}",
   "customer_change.invoice_emailed_customer": "Factura nova: s’envia per correu al client",
-  "customer_change.invoice_not_sent":
-    "Factura nova: disponible a «Cerca un compte o tiquet», sense enviar",
+  "customer_change.invoice_not_sent": "Factura nova: disponible a «Cerca un compte», sense enviar",
   "invoice.retry_original": "Torna a provar d’imprimir l’original",
   "invoice.retry_original_on": "Torna a provar d’imprimir l’original a {printer}",
   "invoice.receipt_instead_on": "Imprimeix a {printer}",
@@ -537,14 +536,14 @@ export const valencianCorrections = {
   "give_back.corrective_printed_receipt_on":
     "Correcció de factura: s’imprimix en la impressora de tiquets · {printer}",
   "give_back.corrective_not_sent":
-    "Correcció de factura: disponible en «Busca un compte o tiquet», sense enviar",
+    "Correcció de factura: disponible en «Busca un compte», sense enviar",
   "give_back.cancellation_printed_a4": "Factura d’anul·lació: s’imprimix en A4 · {printer}",
   "give_back.cancellation_printed_receipt":
     "Factura d’anul·lació: s’imprimix en la impressora de tiquets",
   "give_back.cancellation_printed_receipt_on":
     "Factura d’anul·lació: s’imprimix en la impressora de tiquets · {printer}",
   "give_back.cancellation_not_sent":
-    "Factura d’anul·lació: disponible en «Busca un compte o tiquet», sense enviar",
+    "Factura d’anul·lació: disponible en «Busca un compte», sense enviar",
   "give_back.way_not_here": "El perfil d’este dispositiu no permet fer la devolució així.",
   "give_back.terminal_pin":
     "Després, un responsable o encarregat autoritza que es registre la devolució amb el seu PIN.",
@@ -555,10 +554,9 @@ export const valencianCorrections = {
   "give_back.uw_card_refused":
     "S’ha rebutjat una devolució a la targeta d’este tiquet. No s’ha retornat res.",
   "give_back.refunded_terminal": "Retornat en l’altre datàfon: {amount}",
-  "give_back.print_later_invoice":
-    "Correcció de factura: disponible en «Busca un compte o tiquet».",
+  "give_back.print_later_invoice": "Correcció de factura: disponible en «Busca un compte».",
   "give_back.print_later_cancellation_invoice":
-    "Factura d’anul·lació: disponible en «Busca un compte o tiquet».",
+    "Factura d’anul·lació: disponible en «Busca un compte».",
   "give_back.printed_on_receipt_not_a4":
     "La factura de la devolució s’ha imprés en paper de tiquet en lloc de fer-ho en A4.",
   "give_back.corrective_done_printed":
@@ -627,8 +625,7 @@ export const valencianCorrections = {
   "customer_change.invoice_printed_receipt": "Factura nova: s’imprimix en la impressora de tiquets",
   "customer_change.invoice_printed_receipt_on":
     "Factura nova: s’imprimix en la impressora de tiquets · {printer}",
-  "customer_change.invoice_not_sent":
-    "Factura nova: disponible en «Busca un compte o tiquet», sense enviar",
+  "customer_change.invoice_not_sent": "Factura nova: disponible en «Busca un compte», sense enviar",
   "invoice.receipt_instead_on": "Imprimix en {printer}",
   "invoice.print_original": "Imprimix l’original",
   "invoice.print_failed_check": "No s’ha pogut imprimir. Pot ser que la factura ja s’haja lliurat.",

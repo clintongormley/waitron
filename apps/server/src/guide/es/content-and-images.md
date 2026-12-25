@@ -145,7 +145,7 @@ no crean un sitio de pedidos en línea.
 
 Pedir de nuevo el ticket original conserva el trabajo de impresión existente. Para imprimir otra
 hoja cuando haya terminado, abre **Imprimir/Reimprimir**, elige una impresora para **Ticket** y pulsa **Imprimir una
-copia en {printer}**. En un ticket abierto en **Buscar cuenta o ticket**, elige **Imprimir otra vez**, luego
+copia en {printer}**. En un ticket abierto en **Buscar cuenta**, elige **Imprimir otra vez**, luego
 una impresora, y pulsa **Imprimir en {printer}**. La copia lleva el mismo número de factura y la marca de duplicado.
 
 Tu idioma principal también determina los encabezados y avisos de las comandas nuevas y

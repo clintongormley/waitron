@@ -1,0 +1,301 @@
+import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
+import { beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { bookings } from "@waitron/bookings";
+import { sales, workingOrders, type Transaction } from "@waitron/db";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import {
+  createPinThrottle,
+  loginWithPin,
+  registerModulePermissions,
+  tillSessions,
+} from "@waitron/identity";
+import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { addDay } from "@waitron/shared";
+import { ALL_MODULE_PERMISSIONS } from "./modules.js";
+import * as pinCheck from "./pin-check-ahead.js";
+import { inTx, seatedWith, send } from "./testing/bill-venue.js";
+import { issueBookingPayment, venueToday } from "./testing/booked-party.js";
+import { bookingPaymentCredit } from "./testing/booking-payment-credit.js";
+import { createTable } from "./testing/live-table.js";
+import { onlyCounter, provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
+import { SESSION_COOKIE } from "./till-session.js";
+
+const suite = useVenueDb({
+  migrations: migrationOptionsFor(manifestSets(), null),
+  timeoutMs: 60_000,
+});
+let venue: OrderVenue;
+let terrace: string;
+let day: string;
+beforeAll(() => registerModulePermissions(ALL_MODULE_PERMISSIONS));
+beforeEach(async () => {
+  venue = await provisionOrderVenue(suite.db, { printReceipts: true });
+  day = addDay(venueToday(), 1);
+  terrace = await table("Terrace 3", venue.zoneId);
+});
+
+const table = async (label: string, zoneId: string) =>
+  (await inTx(venue, (tx) => createTable(tx, { label, zoneId }))).id;
+
+const book = (values: Partial<typeof bookings.$inferInsert> = {}) =>
+  inTx(venue, async (tx) => {
+    const [booking] = await tx
+      .insert(bookings)
+      .values({
+        bookingDate: day,
+        bookingTime: "21:00:00",
+        partySize: 4,
+        contactName: "Marta Ruiz",
+        contactPhone: "612 345 678",
+        notes: "Window",
+        tableId: terrace,
+        createdBy: venue.adminId,
+        ...values,
+      })
+      .returning({ id: bookings.id });
+    return booking!.id;
+  });
+const stored = async (id: string) =>
+  (await suite.db.select().from(bookings).where(eq(bookings.id, id)))[0]!;
+
+const deposit = (bookingId: string) =>
+  issueBookingPayment(
+    { venue },
+    { bookingId, tableId: terrace, day: venueToday() },
+    { invoice: "ticket", amount: "40.00" },
+  );
+
+const approve = (pin = "1234") => ({ override: { personId: venue.adminId, pin } });
+const read = (id: string) => send(venue.app, venue.cookie, "GET", `/api/bookings/${id}`);
+const change = (id: string, body: object, cookie = venue.cookie) =>
+  send(venue.app, cookie, "PATCH", `/api/bookings/${id}`, body);
+const cancel = (id: string, body: object = approve(), cookie = venue.cookie) =>
+  send(venue.app, cookie, "POST", `/api/bookings/${id}/cancel`, body);
+
+const refused = (status: number, code: string, params: object = {}) => ({
+  status,
+  json: { code, params },
+});
+
+it("everybody reads name, phone and note, the payments, and who may approve a change", async () => {
+  const id = await book();
+  const saleId = await deposit(id);
+  const { status, json } = await read(id.toUpperCase());
+  expect(status, JSON.stringify(json)).toBe(200);
+  expect(json).toEqual({
+    booking: {
+      id,
+      bookingDate: day,
+      bookingTime: "21:00:00",
+      partySize: 4,
+      contactName: "Marta Ruiz",
+      contactPhone: "612 345 678",
+      notes: "Window",
+      tableId: terrace,
+      tableName: "Terrace 3",
+      status: "booked",
+      payments: [
+        expect.objectContaining({
+          saleId,
+          purpose: "deposit",
+          total: "40.00",
+          waiting: true,
+          left: "40.00",
+        }),
+      ],
+    },
+    authorizers: expect.arrayContaining([expect.objectContaining({ personId: venue.adminId })]),
+  });
+  expect(JSON.stringify(json.authorizers)).not.toContain(venue.operatorId);
+});
+
+it("answers not found for an id that is no booking's, a payment's sale included", async () => {
+  const saleId = await deposit(await book());
+  for (const id of [randomUUID(), saleId]) {
+    const missing = refused(404, "booking.not_found", { bookingId: id });
+    expect(await read(id)).toEqual(missing);
+    expect(await change(id, { partySize: 6, ...approve() })).toEqual(missing);
+    expect(await cancel(id)).toEqual(missing);
+  }
+  expect((await read("not-an-id")).status).toBe(400);
+});
+
+it("without the permission, nothing changes until an approver's PIN", async () => {
+  const id = await book();
+  const before = await stored(id);
+  const denied = expect.objectContaining({ status: 403 });
+  for (const act of [
+    (body: object) => change(id, { partySize: 6, ...body }),
+    (body: object) => cancel(id, body),
+  ]) {
+    const none = await act({});
+    expect(none).toEqual(denied);
+    expect(none.json.code).toBe("authorization.not_permitted");
+    expect(await act(approve("9999"))).toMatchObject(refused(401, "pin.invalid"));
+    const own = { override: { personId: venue.operatorId, pin: "5555" } };
+    expect((await act(own)).json.code).toBe("authorization.not_permitted");
+    expect(await stored(id)).toEqual(before);
+  }
+  expect((await change(id, { partySize: 6, ...approve() })).status).toBe(204);
+  expect((await cancel(id)).status).toBe(204);
+  expect(await stored(id)).toEqual({ ...before, partySize: 6, status: "cancelled" });
+});
+
+it("a manager signed in needs no PIN", async () => {
+  const id = await book();
+  const { token } = await inTx(venue, (tx) =>
+    loginWithPin(tx, { deviceId: venue.device2Id, personId: venue.adminId, pin: "1234" }),
+  );
+  const cookie = [`${SESSION_COOKIE}=${token}`, ...venue.cookie2.split("; ").slice(1)].join("; ");
+  expect((await change(id, { partySize: 6 }, cookie)).status).toBe(204);
+  expect((await cancel(id, {}, cookie)).status).toBe(204);
+  expect(await stored(id)).toMatchObject({ partySize: 6, status: "cancelled" });
+});
+
+it("stops taking PINs after too many wrong ones", async () => {
+  const id = await book();
+  const app = venue.appWith({ pinThrottle: createPinThrottle({ now: () => 0 }) });
+  const path = `/api/bookings/${id}`;
+  const wrong = () => send(app, venue.cookie, "POST", `${path}/cancel`, approve("9999"));
+  let answer = await wrong();
+  for (let tries = 0; tries < 20 && answer.status === 401; tries++) answer = await wrong();
+  expect(answer.json.code).toBe("pin.throttled");
+  const right = await send(app, venue.cookie, "PATCH", path, { partySize: 6, ...approve() });
+  expect(right.json.code).toBe("pin.throttled");
+  expect(await stored(id)).toMatchObject({ partySize: 4, status: "booked" });
+});
+
+it("refuses a table outside the zones, now or chosen", async () => {
+  const hidden = await book();
+  const free = await book({ tableId: null });
+  await onlyCounter(venue);
+  const outside = refused(403, "service_zone.not_allowed", { zoneId: venue.zoneId });
+  expect(await read(hidden)).toEqual(outside);
+  expect(await change(hidden, { partySize: 6, ...approve() })).toEqual(outside);
+  expect(await change(hidden, { tableId: null, ...approve() })).toEqual(outside);
+  expect(await cancel(hidden)).toEqual(outside);
+  expect(await change(free, { tableId: terrace, ...approve() })).toEqual(outside);
+  expect(await stored(hidden)).toMatchObject({ partySize: 4, status: "booked", tableId: terrace });
+  expect((await stored(free)).tableId).toBeNull();
+
+  const near = await table("Bar 1", venue.counterZone);
+  expect((await read(free)).status).toBe(200);
+  expect((await change(free, { tableId: near, ...approve() })).status).toBe(204);
+  expect((await cancel(free)).status).toBe(204);
+  expect(await stored(free)).toMatchObject({ tableId: near, status: "cancelled" });
+});
+
+it.each([
+  [
+    "a booking moved to a hidden table",
+    "service_zone.not_allowed",
+    (tx: Transaction, id: string) =>
+      tx.update(bookings).set({ tableId: terrace }).where(eq(bookings.id, id)),
+  ],
+  [
+    "a session that ended",
+    "session.required",
+    (tx: Transaction) => tx.update(tillSessions).set({ endedAt: new Date().toISOString() }),
+  ],
+] as const)("refuses %s while the PIN was checked", async (_what, code, meanwhile) => {
+  const id = await book({ tableId: null });
+  await onlyCounter(venue);
+  const ahead = pinCheck.withPinCheckAhead;
+  const spy = vi.spyOn(pinCheck, "withPinCheckAhead").mockImplementation(async (...args) => {
+    await inTx(venue, async (tx) => {
+      await meanwhile(tx, id);
+    });
+    return ahead(...args);
+  });
+  try {
+    expect((await cancel(id)).json.code).toBe(code);
+  } finally {
+    spy.mockRestore();
+  }
+  expect((await stored(id)).status).toBe("booked");
+});
+
+it("changes only what was sent, a date and its time together", async () => {
+  const id = await book();
+  const before = await stored(id);
+  const later = addDay(day, 7);
+  const other = await table("Terrace 4", venue.zoneId);
+  for (const [sent, written] of [
+    [{ partySize: 6 }, { partySize: 6 }],
+    [{ bookingDate: later, bookingTime: "21:00" }, { bookingDate: later }],
+    // Sent from a screen that still shows the first day.
+    [
+      { bookingDate: day, bookingTime: "19:30" },
+      { bookingDate: day, bookingTime: "19:30:00" },
+    ],
+    [{ tableId: other }, { tableId: other }],
+    [{ tableId: null }, { tableId: null }],
+  ] as const) {
+    expect(await change(id, { ...sent, ...approve() })).toMatchObject({ status: 204 });
+    expect(await stored(id)).toEqual(Object.assign(before, written));
+  }
+});
+
+it("refuses a change that holds nothing, or something no booking can be", async () => {
+  const id = await book();
+  const before = await stored(id);
+  for (const [sent, field] of [
+    [{}, "patch"],
+    [{ contactName: "Bo Li" }, "patch"],
+    [{ partySize: 0 }, "partySize"],
+    [{ partySize: 1000 }, "partySize"],
+    [{ bookingDate: "2027-02-30", bookingTime: "19:30" }, "bookingDate"],
+    [{ bookingDate: day, bookingTime: "25:00" }, "bookingTime"],
+    [{ bookingDate: addDay(day, 7), partySize: 6 }, "bookingTime"],
+    [{ bookingTime: "19:30", partySize: 6 }, "bookingDate"],
+    [{ tableId: "Terrace" }, "tableId"],
+  ] as const)
+    expect(await change(id, { ...sent, ...approve() })).toEqual(
+      refused(400, "management.request_invalid", { field }),
+    );
+  const tableId = randomUUID();
+  expect(await change(id, { tableId, ...approve() })).toEqual(
+    refused(400, "table.not_found", { tableId }),
+  );
+  expect(await stored(id)).toEqual(before);
+});
+
+it("refuses to change or cancel a booking whose guests have sat down, and leaves their bill", async () => {
+  const party = await seatedWith(venue, "Tarta");
+  const id = await book({ tableId: party.tableId, tabId: party.tabId, status: "seated" });
+  const before = await stored(id);
+  const over = refused(409, "booking.invalid_transition", { bookingId: id });
+  expect(await change(id, { partySize: 6, ...approve() })).toEqual(over);
+  expect(await cancel(id)).toEqual(over);
+  expect(await stored(id)).toEqual(before);
+  const [bill] = await suite.db
+    .select()
+    .from(workingOrders)
+    .where(eq(workingOrders.id, party.tabId));
+  expect(bill!.status).toBe("open");
+});
+
+it("refuses to cancel while a payment waits, also one paid since the read, and credits nothing", async () => {
+  const id = await book();
+  expect((await read(id)).json.booking).toMatchObject({ payments: [] });
+  await deposit(id);
+  const filed = await suite.db.select({ id: sales.id }).from(sales);
+  expect(await cancel(id)).toEqual(refused(409, "booking.payments_changed"));
+  expect((await stored(id)).status).toBe("booked");
+  expect(await suite.db.select({ id: sales.id }).from(sales)).toEqual(filed);
+});
+
+it.each(["kept", "given_back"] as const)(
+  "cancels when its only payment was %s",
+  async (outcome) => {
+    const id = await book();
+    const { credit } = bookingPaymentCredit(
+      () => venue,
+      () => venue.adminDashboard.split("=")[1]!,
+    );
+    await credit([await deposit(id)], { outcome });
+    expect((await cancel(id)).status).toBe(204);
+    expect((await stored(id)).status).toBe("cancelled");
+  },
+);

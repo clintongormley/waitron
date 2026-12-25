@@ -118,10 +118,10 @@ describe("Give money back replaces the two old buttons in the till's words", () 
 
   it("words the help bubble in Refund's terms", () => {
     expect(helpEn["help.give_money_back"]).toBe(
-      "Refund a guest: for a dish, as goodwill, or the extra paid on top. If you close it before it is all refunded, tap the refunds strip at the top of Find a bill or receipt and choose the receipt; if it is not there, open Refund on the receipt again on this device.",
+      "Refund a guest: for a dish, as goodwill, or the extra paid on top. If you close it before it is all refunded, tap the refunds strip at the top of Find a bill and choose the receipt; if it is not there, open Refund on the receipt again on this device.",
     );
     expect(helpEs["help.give_money_back"]).toBe(
-      "Devuelve dinero a un cliente: por un plato, por cortesía o lo pagado de más. Si la cierras antes de que se devuelva todo el dinero, toca la franja de devoluciones de arriba en Buscar cuenta o ticket y elige el ticket; si no está, vuelve a abrir Devolución en el ticket en este dispositivo.",
+      "Devuelve dinero a un cliente: por un plato, por cortesía o lo pagado de más. Si la cierras antes de que se devuelva todo el dinero, toca la franja de devoluciones de arriba en Buscar cuenta y elige el ticket; si no está, vuelve a abrir Devolución en el ticket en este dispositivo.",
     );
   });
 });
@@ -241,28 +241,30 @@ describe("the Refund window's titles that share a phone's bar with the back link
 });
 
 it.each([
-  ["en-GB", "Find a bill or receipt"],
-  ["es-ES", "Buscar cuenta o ticket"],
-  ["ca-ES", "Cerca un compte o tiquet"],
-  ["ca-ES-valencia", "Busca un compte o tiquet"],
-  ["gl-ES", "Busca unha conta ou tícket"],
-])(
-  "names the bill search menu entry in invoice and payment messages in %s",
-  (language, heading) => {
-    expect(t("find_bill.open", language)).toBe(heading);
-    expect(t("bill_pay.items_barred_found", language)).toContain(t("bill_pay.way_items", language));
-    const reference = language.startsWith("ca-") ? `«${heading}»` : heading;
-    expect.soft(codeMessage("invoice_delivery.corrective_only", language)).toContain(reference);
-    expect(helpText("help.give_money_back", language)).toContain(reference);
-    for (const key of [
-      "customer_change.invoice_not_sent",
-      "bill_pay.items_barred_found",
-      "give_back.corrective_not_sent",
-      "give_back.cancellation_not_sent",
-      "give_back.print_later_invoice",
-      "give_back.print_later_cancellation_invoice",
-    ] as const) {
-      expect.soft(t(key, language), key).toContain(reference);
-    }
-  },
-);
+  ["en-GB", "Find a bill", "Find a bill or receipt"],
+  ["es-ES", "Buscar cuenta", "Buscar cuenta o ticket"],
+  ["ca-ES", "Cerca un compte", "Cerca un compte o tiquet"],
+  ["ca-ES-valencia", "Busca un compte", "Busca un compte o tiquet"],
+  ["gl-ES", "Busca unha conta", "Busca unha conta ou tícket"],
+])("names the bill search in invoice and payment messages in %s", (language, heading, fullName) => {
+  expect(t("find_bill.title", language)).toBe(heading);
+  expect(t("find_bill.open", language)).toBe(fullName);
+  expect(t("bill_pay.items_barred_found", language)).toContain(t("bill_pay.way_items", language));
+  const reference = language.startsWith("ca-") ? `«${heading}»` : heading;
+  const named = (text: string, from: string) => {
+    expect.soft(text, from).toContain(reference);
+    expect.soft(text, from).not.toContain(t("find_bill.open", language));
+  };
+  named(codeMessage("invoice_delivery.corrective_only", language), "refusal");
+  named(helpText("help.give_money_back", language), "help");
+  for (const key of [
+    "customer_change.invoice_not_sent",
+    "bill_pay.items_barred_found",
+    "give_back.corrective_not_sent",
+    "give_back.cancellation_not_sent",
+    "give_back.print_later_invoice",
+    "give_back.print_later_cancellation_invoice",
+  ] as const) {
+    named(t(key, language), key);
+  }
+});

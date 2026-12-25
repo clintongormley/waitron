@@ -1,6 +1,11 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { currentLocale, type DashboardModuleContext } from "@waitron/dashboard-kit";
-import { formatAbsoluteDate, formatMoney } from "@waitron/shared";
+import { formatMoney } from "@waitron/shared";
+import {
+  paymentLine,
+  paymentLines as sharedPaymentLines,
+  paymentState,
+} from "@waitron/ui/src/booking-payment-line.js";
 import "@waitron/ui/src/components/wt-button.js";
 import { t, tf } from "./strings.js";
 import type { Booking, BookingPayment } from "./client.js";
@@ -17,74 +22,20 @@ export function emailHeading(payment: BookingPayment): string {
   return t(key).replace("{number}", () => payment.invoiceNumber);
 }
 
-const kindName = (payment: BookingPayment) =>
-  t(payment.kind === "full" ? "payment.full_invoice" : "payment.receipt");
+type InvoicePreviewHref = DashboardModuleContext["invoicePreviewHref"];
 
-const purposeName = (payment: BookingPayment) =>
-  t(payment.purpose === "advance" ? "payment.purpose_advance" : "payment.purpose_deposit");
+const hrefFrom = (invoicePreviewHref?: InvoicePreviewHref) => (payment: BookingPayment) =>
+  invoicePreviewHref?.(payment.issuedOn, payment.documentSaleId);
 
-/** Each number, amount and date is kept whole, so the line breaks only between them. */
-export function paymentLine(
-  payment: BookingPayment,
-  invoicePreviewHref?: DashboardModuleContext["invoicePreviewHref"],
-): TemplateResult {
-  const locale = currentLocale();
-  const href = invoicePreviewHref?.(payment.issuedOn, payment.documentSaleId);
-  const parts: Record<string, string | TemplateResult> = {
-    purpose: purposeName(payment),
-    kind: kindName(payment),
-    number: href
-      ? html`<a href=${href} part="table-text-link">${payment.invoiceNumber}</a>`
-      : payment.invoiceNumber,
-    amount: formatMoney(payment.total, locale),
-    date: formatAbsoluteDate(payment.issuedOn, locale),
-  };
-  const pieces = t("payment.line").split(/(\{\w+\})/);
-  return html`${pieces.map((piece) => {
-    const name = /^\{(\w+)\}$/.exec(piece)?.[1];
-    if (name === undefined) return piece;
-    if (name === "purpose") return parts[name];
-    return html`<span class="whole" part="booking-payment-word">${parts[name]}</span>`;
-  })}`;
-}
+/** The booking's payments, as {@link sharedPaymentLines} draws them. */
+export const paymentLines = (b: Booking, invoicePreviewHref?: InvoicePreviewHref) =>
+  sharedPaymentLines(b.payments, currentLocale(), hrefFrom(invoicePreviewHref));
 
-/** What became of the payment, or null while it still waits. */
-export function paymentState(payment: BookingPayment): string | null {
-  if (payment.usedOn !== null) {
-    const table = payment.usedOn.table;
-    return table === null
-      ? t("payment.state_on_bill")
-      : tf("payment.state_on_table_bill", { table });
-  }
-  const outcome = payment.outcome;
-  if (outcome === null) return null;
-  if (outcome.kind === "kept") return t("payment.state_kept");
-  return tf("payment.state_given_back", { date: formatAbsoluteDate(outcome.on, currentLocale()) });
-}
-
-/** {@link paymentState} as its own line: a part, which whoever draws it styles, or a styled line in
- * the panel. */
-export function paymentStateLine(
-  payment: BookingPayment,
-  where: "phone" | "panel",
-): TemplateResult | typeof nothing {
-  const state = paymentState(payment);
-  if (state === null) return nothing;
-  return where === "phone"
-    ? html`<span part="booking-payment-line">${state}</span>`
+function paymentStateLine(payment: BookingPayment): TemplateResult | typeof nothing {
+  const state = paymentState(payment, currentLocale());
+  return state === null
+    ? nothing
     : html`<span class="payment-line" data-test="payment-state">${state}</span>`;
-}
-
-/** The booking's payments: parts, which whoever draws them styles. */
-export function paymentLines(
-  b: Booking,
-  invoicePreviewHref?: DashboardModuleContext["invoicePreviewHref"],
-): TemplateResult[] {
-  return b.payments.map(
-    (payment) =>
-      html`<span part="booking-payment-line">${paymentLine(payment, invoicePreviewHref)}</span
-        >${paymentStateLine(payment, "phone")}`,
-  );
 }
 
 /** The ⋮'s items for each of the booking's payments: Refund… on one still waiting, then Email. */
@@ -108,7 +59,7 @@ export function paymentMenuItems(b: Booking, on: PaymentHandlers): TemplateResul
 /** The wide row's payment lines, each with its own buttons. */
 export function paymentPanel(
   b: Booking,
-  invoicePreviewHref: DashboardModuleContext["invoicePreviewHref"] | undefined,
+  invoicePreviewHref: InvoicePreviewHref | undefined,
   on: PaymentHandlers,
 ): TemplateResult | typeof nothing {
   if (b.payments.length === 0) return nothing;
@@ -118,8 +69,8 @@ export function paymentPanel(
         html`<div class="payment">
           <span class="payment-text">
             <span class="payment-line" data-test="payment-line"
-              >${paymentLine(payment, invoicePreviewHref)}</span
-            >${paymentStateLine(payment, "panel")}
+              >${paymentLine(payment, currentLocale(), hrefFrom(invoicePreviewHref)(payment))}</span
+            >${paymentStateLine(payment)}
           </span>
           <span class="payment-actions">
             ${

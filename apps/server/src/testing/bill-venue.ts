@@ -54,7 +54,12 @@ import type { DiskFullState } from "../disk-full-state.js";
 import { deploymentEnvironment } from "../config.js";
 import { DEVICE_COOKIE } from "../device-session.js";
 import type { Logger } from "../logger.js";
-import { ALL_MODULES, enabledBookingPayments, VENUE_SERVICE } from "../modules.js";
+import {
+  ALL_MODULES,
+  enabledBookingPayments,
+  enabledCustomerBookings,
+  VENUE_SERVICE,
+} from "../modules.js";
 import { createTable } from "./live-table.js";
 import { floorLabelSuffix } from "./floor-label.js";
 import type { DeviceRequestConfig } from "../trading-context.js";
@@ -357,6 +362,7 @@ export async function provisionBillVenue(
         venueLocale: LOCALE,
         pool,
         bookingPayments: enabledBookingPayments(ALL_MODULES),
+        customerBookings: enabledCustomerBookings(ALL_MODULES),
         ...(disk === undefined ? {} : { disk }),
         ...(workforceEnabled === undefined ? {} : { workforceEnabled }),
         ...(clockUnconfirmed === undefined ? {} : { clockUnconfirmed }),

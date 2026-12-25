@@ -6,6 +6,8 @@ import type {
   BillRow,
   TransactionsPage,
   FindBillOptions,
+  FoundBooking,
+  BookingChange,
 } from "./find-bill-types.js";
 import type {
   GiveBackView,
@@ -22,6 +24,7 @@ import type {
   InvoiceCorrectionFileRequest,
 } from "./invoice-correction-types.js";
 import type { PartyBill } from "./floor-api.js";
+import type { StaffMember } from "./device-session-api.js";
 import type { BillEditExpected, BillEditState } from "./order-types.js";
 import type {
   RefundableTender,
@@ -129,6 +132,23 @@ export class FindBillApi extends DrawerApi {
       undefined,
       options.signal,
     );
+  }
+  /** `authorizers` are who may approve a change by PIN. */
+  getBooking(id: string): Promise<{ booking: FoundBooking; authorizers: StaffMember[] }> {
+    return this.#request(`/api/bookings/${encodeURIComponent(id)}`, "GET");
+  }
+  async changeBooking(
+    id: string,
+    change: BookingChange,
+    override?: TenderRefundRequest["override"],
+  ): Promise<void> {
+    await this.#request(`/api/bookings/${encodeURIComponent(id)}`, "PATCH", {
+      ...change,
+      override,
+    });
+  }
+  async cancelBooking(id: string, override?: TenderRefundRequest["override"]): Promise<void> {
+    await this.#request(`/api/bookings/${encodeURIComponent(id)}/cancel`, "POST", { override });
   }
   getFindBill(
     workingOrderId: string,
