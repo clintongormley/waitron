@@ -966,14 +966,14 @@ describe("editing a row through the dish options panel", () => {
     )!;
     expect(amount).not.toBeNull();
     expect(amount.label).toBe(t("line.amount"));
-    expect(amount.getAttribute("unit")).toBe("kg");
+    expect(amount.getAttribute("unit")).toBe("g");
     const note = picker.shadowRoot!.querySelector('[data-test="line-note"]')!;
     expect(note.compareDocumentPosition(amount) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    amount.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "0.300" } }));
+    amount.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "300" } }));
     await picker.updateComplete;
     save(picker)!.click();
     await basket.updateComplete;
-    expect(store.lines[0]!.quantity).toBe("0.300");
+    expect(store.lines[0]!.quantity).toBe("0.3");
   });
 
   async function pressPickerPad(picker: TillModifierPicker, keys: Iterable<string>) {
@@ -1000,7 +1000,7 @@ describe("editing a row through the dish options panel", () => {
         expect(quantity.error).toBe("");
         await userEvent.click(save(picker)!);
       }
-      expect(quantity.error).toBe(t("line.quantity_invalid"));
+      expect(quantity.error).toBe(t("line.amount_whole"));
       expect(save(picker)!.disabled).toBe(true);
       expect(picker.shadowRoot!.querySelector("[data-error]")).toBeNull();
       save(picker)!.click();

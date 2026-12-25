@@ -19,6 +19,7 @@ import type { ProductAllergens } from "@waitron/shared";
 import { compareDecimal, decimal, formatMoney, PORTIONS_AT_ONCE } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { lineGross, offeredListsOf, productAsVariant } from "../state/order-line.js";
+import { amountRefusal, editedAmount, typedAmount } from "../state/typed-amount.js";
 import { sameExtraSelections } from "../state/held-extras.js";
 import { allergensWithExtras } from "../state/party-allergy.js";
 import {
@@ -172,8 +173,8 @@ export class TillModifierPicker extends LitElement {
   @property({ attribute: false }) setMenuRowPrice?: CoursePrice;
   #reported?: ModifierChangeDetail;
   @state() private editedQuantity = "1";
-  /** Until the first key, the keypad replaces the amount the row opened with. */
-  #quantityTyped = false;
+  /** The field's text once a key is pressed; until then the keypad replaces the opening amount. */
+  @state() private typedQuantity?: string;
   private readonly feedback = new FormFeedback(this);
 
   /** How many of each offered product is taken, keyed by {@link pickKey}. */
@@ -267,7 +268,7 @@ export class TillModifierPicker extends LitElement {
         Object.entries(a.answers).every(([key, label]) => b.answers[key] === label),
       restore: (value) => {
         this.editedQuantity = value.quantity;
-        this.#quantityTyped = false;
+        this.typedQuantity = undefined;
         this.variantId = value.variantId;
         this.picks = { ...value.picks };
         this.answers = { ...value.answers };
@@ -291,7 +292,7 @@ export class TillModifierPicker extends LitElement {
 
   #restore(selection: ModifierConfirmDetail): void {
     if (selection.quantity !== undefined) this.editedQuantity = selection.quantity;
-    this.#quantityTyped = false;
+    this.typedQuantity = undefined;
     if (this.withNote) {
       this.note = selection.note ?? "";
       this.noteExpanded = this.note !== "";
@@ -320,7 +321,7 @@ export class TillModifierPicker extends LitElement {
       this.removeDraft && !soldByTheUnit(this.product)
         ? trimQuantity(this.quantity)
         : this.quantity;
-    this.#quantityTyped = false;
+    this.typedQuantity = undefined;
     if (this.initialSelections !== undefined) {
       this.variantId = this.product.variantId ?? "";
       if (this.withNote) this.note = this.initialSelections.note ?? "";
@@ -779,12 +780,12 @@ export class TillModifierPicker extends LitElement {
         ? ""
         : this.#quantityBelowMinimum()
           ? this.minQuantityMessage
-          : t("line.quantity_invalid");
+          : amountRefusal(this.product);
     return renderPickerQuantity({
       product: this.product,
       inline: this.inline,
-      value: this.editedQuantity,
-      padValue: this.#quantityTyped ? this.editedQuantity : "",
+      value: this.typedQuantity ?? typedAmount(this.editedQuantity, this.product),
+      padValue: this.typedQuantity ?? "",
       error,
       needsMinimum: this.feedback.attempted && this.#quantityBelowMinimum(),
       counts: this.#countsQuantity,
@@ -796,8 +797,8 @@ export class TillModifierPicker extends LitElement {
   #takeQuantity(event: CustomEvent, value: string): void {
     event.stopPropagation();
     if (!this.isConnected || !this.active || this.disabled || this.readOnly) return;
-    this.editedQuantity = value;
-    this.#quantityTyped = true;
+    this.editedQuantity = editedAmount(value, this.product, this.#baseline!.quantity);
+    this.typedQuantity = value;
     this.#scope?.changed();
   }
 

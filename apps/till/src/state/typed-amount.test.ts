@@ -29,6 +29,7 @@ it("types a dish priced per kilogram in grams, and stores kilograms", () => {
   expect(storedAmount("1250", ham)).toBe("1.25");
   expect(typedAmount("1.250", ham)).toBe("1250");
   expect(storedAmount("12.5", ham)).toBeNull();
+  expect(storedAmount("1250.0", ham)).toBeNull();
 });
 
 it.each<[number, string, string | null]>([

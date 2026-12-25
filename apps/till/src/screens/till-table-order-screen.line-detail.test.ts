@@ -200,7 +200,7 @@ it("shows a trimmed weight in Options and leaves the draft untouched on Done", a
   const picker = await open(el);
   const write = vi.spyOn(store(el), "setLineDetails");
   const field = picker.shadowRoot!.querySelector("wt-price-input")!;
-  expect(field.value).toBe("0.35");
+  expect(field.value).toBe("350");
   await userEvent.click(save(picker));
   await expect.poll(() => picker.isConnected).toBe(false);
   expect(write).not.toHaveBeenCalled();

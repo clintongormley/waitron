@@ -1,4 +1,11 @@
-import { isTypedAmount, storedFromTyped, typedFromStored, typedUnit } from "@waitron/shared";
+import {
+  compareDecimal,
+  decimal,
+  isTypedAmount,
+  storedFromTyped,
+  typedFromStored,
+  typedUnit,
+} from "@waitron/shared";
 import { assertQuantityPrecision } from "@waitron/menu/src/unit-validation.js";
 import type { TillProduct } from "../api/menu-api.js";
 import { t } from "../i18n/t.js";
@@ -9,7 +16,7 @@ type Sold = Pick<TillProduct, "unit" | "pricingUnit">;
 /** The amount to store, in the price's unit; null when the text is not an amount this dish takes. */
 export function storedAmount(typed: string, product: Sold): string | null {
   const { hardwareUnit, precision } = productUnit(product);
-  // Checked before it is converted: 12.5 is refused, never read as 12.5 kg.
+  // The typed text itself is checked: converted, 1250.0 g would pass as 1.25 kg.
   if ((hardwareUnit !== null || precision === 0) && !isTypedAmount(typed)) return null;
   const stored =
     hardwareUnit === null ? typed.replace(/^(\d+)\.$/, "$1") : storedFromTyped(typed, hardwareUnit);
@@ -18,6 +25,18 @@ export function storedAmount(typed: string, product: Sold): string | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * The amount a row being edited holds for its field's text, "" when that is refused. An amount equal
+ * to the `saved` one keeps the saved text, so typing it again changes nothing. A venue's own unit
+ * holds the text as typed.
+ */
+export function editedAmount(typed: string, product: Sold, saved: string): string {
+  if (productUnit(product).hardwareUnit === null) return typed;
+  const stored = storedAmount(typed, product);
+  if (stored === null) return "";
+  return compareDecimal(decimal(stored), decimal(saved)) === 0 ? saved : stored;
 }
 
 /** What the field shows for a stored amount. */
