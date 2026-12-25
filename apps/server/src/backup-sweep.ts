@@ -179,6 +179,27 @@ async function checkStagingSpace(
     throw new AppError("backup.staging_space_low", { neededBytes, availableBytes });
 }
 
+const WRITE_BETWEEN_READINGS_BYTES = 16 * 1024 ** 2;
+
+/** Passes the packed file through, refusing once writing its next piece would leave under
+ * `floorBytes` free. Free space is read again only after {@link WRITE_BETWEEN_READINGS_BYTES}, so
+ * it can go under by about that much. */
+async function* keepingFree(
+  source: AsyncIterable<Uint8Array>,
+  deps: Pick<BackupSweepDeps, "stagingDir" | "statfs">,
+  floorBytes: number,
+): AsyncIterable<Uint8Array> {
+  let unread = Infinity;
+  for await (const chunk of source) {
+    unread += chunk.byteLength;
+    if (unread >= WRITE_BETWEEN_READINGS_BYTES) {
+      await checkStagingSpace(deps, floorBytes + chunk.byteLength);
+      unread = 0;
+    }
+    yield chunk;
+  }
+}
+
 /** The local destinations on the working folder's disk. When that disk cannot be read, every local
  * destination is counted as on it and none is offered for deletion. */
 async function localFoldersOnDisk(
@@ -233,6 +254,7 @@ type DownloadCapture = Pick<
   | "log"
   | "now"
   | "buildManifest"
+  | "spaceFloorBytes"
 > & { downloadPath: string };
 
 export async function runOnce(deps: BackupRunDeps): Promise<void> {
@@ -261,6 +283,7 @@ async function stageBackup(
 ): Promise<number | DeliverStagedBackup | undefined> {
   const downloadPath = "downloadPath" in deps ? deps.downloadPath : undefined;
   const delivery = "downloadPath" in deps ? undefined : deps;
+  const downloadFloor = "downloadPath" in deps ? (deps.spaceFloorBytes ?? 0) : 0;
   const now = deps.now ?? (() => new Date());
   const nowMs = now().getTime();
   const buildBackupManifest = deps.buildManifest ?? buildManifest;
@@ -331,7 +354,7 @@ async function stageBackup(
         makeRoom({
           nodeId: deps.nodeId,
           neededBytes,
-          floorBytes: delivery?.spaceFloorBytes ?? START_FREE_SPACE_FLOOR,
+          floorBytes: deps.spaceFloorBytes ?? START_FREE_SPACE_FLOOR,
           aimBytes: delivery?.spaceAimBytes ?? SPACE_LOW_BYTES,
           dir: deps.stagingDir,
           statfs: deps.statfs,
@@ -363,7 +386,7 @@ async function stageBackup(
       downloadPath || deps.stagingEstimateBytes || delivery?.cloud || delivery?.checkSavedArchive
         ? (await stat(staged)).size
         : 0;
-    if (deps.stagingEstimateBytes) await checkStagingSpace(deps, stagedSize);
+    if (deps.stagingEstimateBytes) await checkStagingSpace(deps, stagedSize + downloadFloor);
     const entries: ArchiveInputEntry[] = [
       { kind: "bytes", entry: metadata[0] },
       { kind: "file", name: "db.dump", path: staged },
@@ -377,8 +400,9 @@ async function stageBackup(
         encryptedDir = await mkdtemp(join(deps.stagingDir, BACKUP_ENCRYPT_DIR_PREFIX));
         ciphertext = join(encryptedDir, "artifact");
       }
+      const packed = compressArchive(packArchiveStream(entries), deps.signal);
       await encryptArtifactFileUnderBackupKey(
-        compressArchive(packArchiveStream(entries), deps.signal),
+        downloadFloor > 0 ? keepingFree(packed, deps, downloadFloor) : packed,
         ciphertext,
         backupKey,
         deps.signal,

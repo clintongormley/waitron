@@ -1920,6 +1920,12 @@ export const ALERT_WORDS: Readonly<
         "ca-ES": "còpies de seguretat programades",
         "gl-ES": "as copias de seguridade programadas",
       },
+      "backups.download": {
+        en: "preparing a backup to download",
+        es: "la preparación de una copia de seguridad para descargar",
+        "ca-ES": "preparació d'una còpia de seguretat per descarregar",
+        "gl-ES": "a preparación dunha copia de seguridade para descargar",
+      },
       "backups.sealed_state": {
         en: "saving the box's locked keys with its data",
         es: "el guardado de las claves cifradas del servidor con sus datos",
