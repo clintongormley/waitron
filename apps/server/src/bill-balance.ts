@@ -156,8 +156,7 @@ export interface BillBalance {
   cancelled?: true;
   total: Decimal;
   /** The net applied of the received payments; on a settled or reopened bill, the total less what
-   * it owes ({@link closedBillMoney}, {@link reopenedMoneyAt}), so a refund given back from a tender
-   * counts. */
+   * it owes ({@link closedBillMoney}, {@link reopenedMoneyAt}). */
   received: Decimal;
   /** Pending amounts still held against the bill, including cards counted as paid. */
   reserved: Decimal;
