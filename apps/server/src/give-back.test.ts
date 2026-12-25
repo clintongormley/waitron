@@ -2951,6 +2951,7 @@ describe("POST …/give-back on a separate terminal", () => {
       parts: [{ kind: "correction", state: "completed" }],
       underWay: null,
       rest: null,
+      replayed: true,
     });
     expect(automaticFiling.asked).toHaveLength(1);
     expect(effects()).toEqual({ ...before, sales: before.sales + 1 });
@@ -3962,6 +3963,7 @@ describe("POST …/give-back on a card reader", () => {
       underWay: { state: "open", moneyBack: "0.00", left: "6.50" },
       refusal: null,
       rest: null,
+      replayed: false,
     });
     expect(cardCallsSince(calls).refunds).toEqual(["18.50"]);
     expect(await refundRowsOf(saleId)).toMatchObject([
@@ -3975,6 +3977,38 @@ describe("POST …/give-back on a card reader", () => {
         .from(invoiceCorrectionRefunds)
         .where(eq(invoiceCorrectionRefunds.invoiceCorrectionId, correction!.id)),
     ).toEqual([]);
+  });
+
+  it("says a first press only opened the correction when that card is empty, and its resend only repeated it", async () => {
+    const b = await tab(FIVE);
+    const saleId = await pay(b, [{ reader: "18.50" }, { cash: "15.50" }], "3.00");
+    const reader = await tenderOf(saleId, "card");
+    const emptied = await give(
+      saleId,
+      await giveBody(saleId, ask("goodwill", "18.50", { way: reader })),
+    );
+    expect(emptied.json).toMatchObject({
+      parts: [{ kind: "correction", amount: "18.50", state: "completed" }],
+    });
+    const body = await giveBody(saleId, ask("goodwill", "5.00", { way: reader }));
+    const calls = cardCallsNow();
+    const before = effects();
+
+    const first = await give(saleId, body);
+
+    expect(first.status, JSON.stringify(first.json)).toBe(200);
+    expect(first.json).toMatchObject({
+      parts: [{ kind: "correction", amount: "5.00", state: "pending" }],
+      underWay: { state: "open", moneyBack: "0.00", left: "5.00" },
+      refusal: null,
+      rest: null,
+      replayed: false,
+    });
+    const after = effects();
+    expect(after).toEqual({ ...before, corrections: before.corrections + 1 });
+    expectRepeated(await give(saleId, body), first);
+    expect(effects()).toEqual(after);
+    expect(cardCallsSince(calls)).toEqual({ refunds: [], lookups: 0 });
   });
 
   it("reports a completed reader refund and an open correction when automatic filing fails", async () => {
@@ -4403,6 +4437,7 @@ describe("POST …/give-back on a card reader: fix round 1", () => {
     expect(resent.json).toMatchObject({
       parts: [{ state: "pending" }, { state: "not_started" }],
       rest: null,
+      replayed: true,
     });
     release();
     expect((await first).json).toMatchObject({
@@ -4415,6 +4450,37 @@ describe("POST …/give-back on a card reader: fix round 1", () => {
     expect((await correctionsOn(saleId)).map((row) => [row.state, row.gross])).toEqual([
       ["filed", 1000],
     ]);
+  });
+
+  it("answers a send planned before the same press started, and reached while it runs, as repeated", async () => {
+    const b = await tab(FIVE);
+    const saleId = await pay(b, [{ reader: "34.00" }]);
+    const reader = await tenderOf(saleId, "card");
+    const body = await giveBody(saleId, ask("goodwill", "10.00", { way: reader }));
+    const calls = cardCallsNow();
+    const release = venue.card.holdNextRefund();
+    let running: ReturnType<typeof give> | undefined;
+    beforeReader.run = async () => {
+      running = give(saleId, body);
+      await vi.waitFor(() => expect(venue.card.refundCalls.length).toBe(calls.refunds + 1));
+    };
+    onTestFinished(() => {
+      beforeReader.run = undefined;
+    });
+
+    const overtaken = await give(saleId, body).finally(release);
+
+    expect(overtaken.status, JSON.stringify(overtaken.json)).toBe(200);
+    expect(overtaken.json).toMatchObject({
+      parts: [{ state: "pending" }],
+      rest: null,
+      replayed: true,
+    });
+    expect((await running!).json).toMatchObject({
+      parts: [{ state: "completed" }],
+      replayed: false,
+    });
+    expect(cardCallsSince(calls).refunds).toEqual(["10.00"]);
   });
 
   it("refuses submission.id_reused when another request reuses a reader press's ids, writing nothing", async () => {

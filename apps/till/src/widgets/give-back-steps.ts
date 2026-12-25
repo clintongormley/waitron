@@ -922,6 +922,7 @@ export function resendRefused(
       refusal: rest === null ? { code, params: { ...refusal } } : null,
       underWay: null,
       rest,
+      replayed: false,
     },
   };
 }
@@ -965,6 +966,7 @@ export function savedStep(saved: SavedGiveBack | null): Step | null {
       refusal: null,
       underWay: null,
       rest: request,
+      replayed: false,
     },
   };
 }

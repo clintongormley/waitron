@@ -112,6 +112,7 @@ const answer = (parts: Part[], over: Partial<GiveBackOutcome> = {}): GiveBackOut
   refusal: null,
   underWay: null,
   rest: null,
+  replayed: false,
   ...over,
 });
 const refund = (amount: string, state: Part["state"] = "completed"): Part => ({
@@ -1034,7 +1035,7 @@ describe("the cash to hand over", () => {
       const api = fakeGiveBackApi();
       api.giveBack
         .mockRejectedValueOnce(new TypeError("Failed to fetch"))
-        .mockResolvedValueOnce(later);
+        .mockResolvedValueOnce({ ...later, replayed: true });
       const el = await press(api);
       await vi.waitFor(() => expect(find(el, "[data-send-again]")).not.toBeNull());
       find(el, "[data-send-again]")!.click();
@@ -1047,7 +1048,9 @@ describe("the cash to hand over", () => {
         refundAnswer({ id, tenderId: "cash-1", state: "completed", appliedAmount });
       const legs = [leg("refund-1", "20.00"), leg("refund-2", "4.00")];
       const el = await sentAgain(leaves([], { ...LEFT, moneyBack: "24.00", left: "1.00", legs }));
-      await vi.waitFor(() => expect(told(el)).toEqual(["Give the customer €20.00 in cash."]));
+      await vi.waitFor(() =>
+        expect(told(el)).toEqual(["Check that the customer has their €20.00 in cash."]),
+      );
     });
 
     it("is only its own when another till finished the refund before its lost answer was sent again", async () => {
@@ -1056,7 +1059,7 @@ describe("the cash to hand over", () => {
         title: "Refunded",
         mark: true,
         heading: "€28.00 refunded",
-        details: ["!Give the customer €23.00 in cash."],
+        details: ["!Check that the customer has their €23.00 in cash."],
         error: NO_PRINTER(),
         buttons: BACK,
       });
@@ -1068,7 +1071,7 @@ describe("the cash to hand over", () => {
         title: "Partly refunded",
         mark: false,
         heading: "€20.00 refunded in cash",
-        details: ["!Give the customer €20.00 in cash."],
+        details: ["!Check that the customer has their €20.00 in cash."],
         error: NO_PRINTER(),
       });
     });
@@ -1087,7 +1090,10 @@ describe("the cash to hand over", () => {
           title,
           mark: false,
           heading,
-          details: ["!Give the customer €20.00 in cash.", "!The refund could not be recorded."],
+          details: [
+            "!Check that the customer has their €20.00 in cash.",
+            "!The refund could not be recorded.",
+          ],
           error: "",
           buttons: BACK,
         });

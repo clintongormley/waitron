@@ -185,6 +185,7 @@ it.each(["failed", "pending", "completed"] as const)(
       refusal: null,
       underWay: null,
       rest: null,
+      replayed: false,
     });
     const { el } = await mount(api, undefined, "collection-7");
     await reason(el, "complaint");
@@ -216,6 +217,7 @@ it.each([
       refusal: { code: "tender.refunded_elsewhere", params: { money: "17.00" } },
       underWay: null,
       rest: null,
+      replayed: false,
     });
     const { el } = await mount(api, undefined, "collection-7");
     await reason(el, "complaint");
@@ -250,6 +252,7 @@ it.each(["failed", "pending", "completed"] as const)(
       refusal: state === "failed" ? { code: "give_back.refund_failed", params: {} } : null,
       underWay: state === "pending" ? waiting : null,
       rest: null,
+      replayed: false,
     });
     const { el } = await mount(api, undefined, "collection-7");
     el.corrections = new InvoiceCorrectionSession(SCOPE, api);
@@ -2622,6 +2625,7 @@ describe("sending", () => {
       refusal: null,
       underWay: null,
       rest: null,
+      replayed: false,
     });
     const { el } = await mount(api);
     await choose(el, "goodwill");
@@ -3636,8 +3640,21 @@ describe("sending", () => {
     expect(sent(api, 1).submissionIds).toEqual(sent(api, 0).submissionIds);
   });
 
-  it("Send again says to check the customer has cash already paid that leaves the refund under way", async () => {
+  it("Send again says to check the customer has cash already paid that leaves the refund under way, and to give the cash paid after it", async () => {
+    const underWay = {
+      ...UNDER_WAY,
+      id: "c-1",
+      gross: "11.00",
+      moneyBack: "7.00",
+      left: "4.00",
+      fileNow: null,
+    };
     const api = fakeGiveBackApi();
+    api.giveInvoiceCorrectionCash.mockResolvedValueOnce({
+      correction: { ...underWay, state: "filed", moneyBack: "11.00", left: "0.00" },
+      refunds: [],
+      replayed: false,
+    });
     api.giveBack.mockRejectedValueOnce(new TypeError("Failed to fetch")).mockResolvedValueOnce({
       parts: [
         {
@@ -3649,17 +3666,23 @@ describe("sending", () => {
         },
       ],
       refusal: null,
-      underWay: UNDER_WAY,
+      underWay,
       rest: null,
       replayed: true,
     });
     const el = await press(api);
+    el.corrections = new InvoiceCorrectionSession(SCOPE, api);
     await vi.waitFor(() => expect(root(el).querySelector("[data-send-again]")).not.toBeNull());
     root(el).querySelector<HTMLElement>("[data-send-again]")!.click();
     await vi.waitFor(() =>
       expect(text(inUnderWay(el, "[data-cash-given]"))).toBe(
         "Check that the customer has their €7.00 in cash.",
       ),
+    );
+    await vi.waitFor(() => expect(foot(el, "[data-choice=refund]")).not.toBeNull());
+    foot(el, "[data-choice=refund]")!.click();
+    await vi.waitFor(() =>
+      expect(text(inUnderWay(el, "[data-outcome]"))).toContain("Give the customer €4.00 in cash."),
     );
   });
 
@@ -4123,7 +4146,12 @@ describe("sending", () => {
     ) {
       const correction = { ...UNDER_WAY, gross, moneyBack: "0.00", left: gross, fileNow: null };
       const api = fakeGiveBackApi();
-      api.giveBack.mockResolvedValueOnce({ ...answer, underWay: correction, rest: null });
+      api.giveBack.mockResolvedValueOnce({
+        ...answer,
+        underWay: correction,
+        rest: null,
+        replayed: false,
+      });
       api.giveInvoiceCorrectionCash.mockResolvedValueOnce({
         correction: { ...correction, state: "filed", moneyBack: gross, left: "0.00" },
         refunds: [],
@@ -4224,6 +4252,7 @@ describe("sending", () => {
         refusal: null,
         underWay: correction,
         rest: null,
+        replayed: false,
       });
       api.closeInvoiceCorrection.mockResolvedValueOnce({ ...correction, state: "discarded" });
       const el = await ready(api);

@@ -98,7 +98,7 @@ export interface GiveBackOutcome {
   underWay: InvoiceCorrectionView | null;
   /** What was not sent yet; needs fresh ids. */
   rest: null | GiveBackRequest;
-  /** An earlier send of the same press wrote what this answers, so this send moved no money. */
+  /** This send repeated an earlier one of the same press, and moved no money. */
   replayed: boolean;
 }
 
@@ -345,9 +345,8 @@ function restOf(ask: GiveBackWrite, notStarted: readonly boolean[]): GiveBackReq
 }
 
 /** The answer for the press `ask` whose rows are `stored` and whose correction's refunds are `legs`,
- * the same on its first send and any resend but for `replayed`; `refusal` is what refused a part
- * after an earlier one moved money, which only the first send knows. A card refund that was not made
- * refuses by itself.
+ * as they stand now; `refusal` is what refused a part after an earlier one moved money, which only
+ * the first send knows. A card refund that was not made refuses by itself.
  * `running`: the press's first send is still giving parts back in this process. */
 export async function outcomeOf(
   tx: Transaction,
@@ -536,8 +535,8 @@ export async function readGiveBackOutcomeOf(
   return outcomeOf(tx, deps, cfg, stored, ask, legs, replayed, refusal, running);
 }
 
-/** What the press `body` wrote on `saleId` answers now, as its write answered it, `replayed` as that
- * write found it. Writes nothing. */
+/** The answer for what the press `body` wrote on `saleId`, as it stands now; `replayed` is what its
+ * write answered. Writes nothing. */
 export function readGiveBackOutcome(
   tx: Transaction,
   deps: GiveBackWriteDeps,

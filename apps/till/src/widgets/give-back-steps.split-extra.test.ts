@@ -24,6 +24,7 @@ const answer = (parts: GiveBackOutcome["parts"], refusal: GiveBackOutcome["refus
   refusal,
   underWay: null,
   rest: null,
+  replayed: false,
 });
 const said = (step: Done) => ({
   back: givenSoFar(step),

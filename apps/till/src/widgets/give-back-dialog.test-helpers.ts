@@ -220,6 +220,7 @@ export const completedFor = (body: GiveBackWrite): GiveBackOutcome => ({
   refusal: null,
   underWay: null,
   rest: null,
+  replayed: false,
 });
 
 /** An API answering every read at once, each preview with one part for its whole amount, and
