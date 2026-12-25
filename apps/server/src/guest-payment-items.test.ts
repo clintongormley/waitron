@@ -1,6 +1,9 @@
 import { setPhonePaymentForTest } from "./testing/payment-settings.js";
 import { sumupClient } from "@waitron/payments-sumup";
-import { placeGroups } from "./testing/group-submit-fixture.js";
+import type { NewPendingDiscount } from "@waitron/adjustments";
+import { guestBillBalance } from "./guest-table.js";
+import { placeGroupedRound, placeGroups } from "./testing/group-submit-fixture.js";
+import { tableSnapshot } from "./testing/table-snapshot.js";
 import { holdDiscount } from "./testing/bill-discounts.js";
 import { readFindBills } from "./find-bill-bills.js";
 import { parseBillsQuery } from "./find-bill-query.js";
@@ -13,6 +16,7 @@ import {
 } from "./testing/cancel-line.js";
 import { seatWithNoAllergies } from "./testing/party-venue.js";
 import {
+  addSpecDish,
   addSpecDishesToFullMenu,
   specGrouping,
   setupSetMenuSpecVenue,
@@ -26,13 +30,15 @@ import { lineIdOf } from "./testing/adjustment-venue.js";
 import { readBillEditState } from "./bill-editing.js";
 import { tableCodes, tableSummary } from "./guest-visit.js";
 import { randomUUID } from "node:crypto";
-import { expect, it, vi } from "vitest";
-import { eq } from "drizzle-orm";
+import { expect, it, onTestFinished, vi } from "vitest";
+import { eq, sql } from "drizzle-orm";
 import { saveCheckoutResult } from "./online-payment-result.js";
 import { claimAbandonedCapture, recordRefund } from "@waitron/payments";
 import {
   floorZones,
+  lineServiceCancellations,
   partyTables,
+  subscribeToChanges,
   billPayments,
   sales,
   workingOrderLines,
@@ -668,3 +674,141 @@ it.each(["phone", "cash"])(
     expect(await db.select().from(billPayments)).toHaveLength(1);
   },
 );
+
+type Discount = Partial<NewPendingDiscount> | null;
+type Line = { lineId: string; quantity: number };
+const percent = (percentBp: number) => ({ percentBp });
+const off = (amount: number) => ({ action: "discount_amount", percentBp: null, amount }) as const;
+const byWeight = { quantity: 350, unitPrecision: 3, soldInEach: false, countAsPortions: false };
+const cancelled = { quantity: 1000, cancelledAt: new Date().toISOString(), wasStarted: true };
+
+async function discountVenue() {
+  const spec = await setupSetMenuSpecVenue(suite.db);
+  const { venue } = spec;
+  const actorId = venue.operator.personId;
+  const { Soup, Hake } = await addSpecDishesToFullMenu(spec);
+  const plain: string[] = [];
+  for (const name of ["Beer", "Olives", "Salad", "Cheese"])
+    plain.push(await addSpecDish(spec, name, "3.00"));
+  let fixedSeed = 2277;
+  const next = (n: number) => (fixedSeed = (fixedSeed * 16807) % 2147483647) % n;
+
+  /** A guest at a table with four dishes, the last by weight, and soups with a paid extra. */
+  async function seat(bill: Discount, dish: Discount = null, round = 0) {
+    const tableId = await venue.table(randomUUID());
+    const { partyId, tabId: billId } = await seatWithNoAllergies(venue, tableId);
+    const quantities = [2 + next(5), 1 + next(6), 1 + next(6), 1];
+    const lines = [
+      ...plain.map((menuItemId, i) => ({ menuItemId, quantity: String(quantities[i]) })),
+      { menuItemId: Soup, quantity: "3", extras: [spec.bread] },
+      ...(round % 3 === 1 ? [{ menuItemId: Hake, quantity: "1" }] : []),
+    ];
+    await inTx(venue, async (tx) => {
+      const order = { lines, release: "fire" as const };
+      await placeGroupedRound(tx, venue.cfg, { partyId, tabId: billId }, order, actorId);
+      await ensureOperator(tx, actorId);
+      const complaint = await reasonIdOf(tx, COMP_BILL_REASON);
+      const giver = { staffId: actorId, reasonId: { complaint } };
+      for (const [i, count] of quantities.entries()) {
+        const unitPriceGross = 100 + (round % 2 ? 50 : 5) * (1 + next(40));
+        const lineTotal = Math.round((unitPriceGross * (i === 3 ? 35 : count * 100)) / 100);
+        const weighed = i === 3 && { ...byWeight, unitName: { "es-ES": "kg" } };
+        const [row] = await tx
+          .update(workingOrderLines)
+          .set({ unitPriceGross, lineTotal, ...weighed })
+          .where(sql`working_order_id = ${billId} and line_no = ${i + 1}`)
+          .returning({ lineId: workingOrderLines.id });
+        if (round % 3 === 2 && !i)
+          await tx.insert(lineServiceCancellations).values({ ...row!, ...cancelled, actorId });
+        if (dish && i % 2 === 0) await holdDiscount(tx, giver, { ...dish, ...row! });
+      }
+      if (bill) await holdDiscount(tx, giver, { ...bill, workingOrderId: billId });
+    });
+    const owed = async () => {
+      const bill = { billId, number: null, name: null };
+      const { instant } = venue.clock.now();
+      const { courses } = await inTx(venue, (tx) =>
+        guestBillBalance(tx, bill, instant, venue.tables.zoneId, "en"),
+      );
+      return courses.flatMap(({ dishes }) => dishes.filter(({ money }) => money === "owed"));
+    };
+    const shown = (await owed()).find(({ name }) => name === "Beer")!;
+    const one = [{ lineId: shown.lineId, quantity: 1 }];
+    const each = (Number(shown.price) / shown.quantity).toFixed(2);
+    const scan = async () => (await scanTable(suite.db, tableId)).pass;
+    return { billId, owed, one, each, discounted: shown.discounted, scan, pass: await scan() };
+  }
+
+  const log = vi.fn();
+  const page = { state: "pending", declined: false } as const;
+  const initiate = async () => ({ ...page, checkoutId: randomUUID() });
+  const write = collectionPaymentWriter(
+    { ...specDeps(spec), cfg: venue.cfg, log, invoiceEmailAvailable: async () => true },
+    { current: { version: 1, key: Buffer.alloc(32, 7) } },
+    { provider: "sumup", lookup: vi.fn(), cancel: vi.fn(), initiate },
+  );
+  /** Pays `toBill` for the dishes, or without it asks what they cost. */
+  const press = (pass: string, billId: string, lines: Line[], toBill?: string) => {
+    const receipt = { kind: "email" as const, email: "guest@example.org", language: "en" };
+    const what = { kind: "dishes" as const, lines };
+    const table = { billId, what, toBill: toBill ?? "0.00", tip: "0.00", receipt };
+    const asking = toBill === undefined && { asking: true as const };
+    return write(pass, { submissionId: randomUUID(), ...asking, table }, "https://example.org");
+  };
+  return { seat, press, log, next };
+}
+
+it("a payment takes exactly the sum the box answered, on made-up bills of every kind", async () => {
+  const { seat, press, next } = await discountVenue();
+  const answers: unknown[] = [];
+  const paid: unknown[] = [];
+  const [ten, five] = [percent(1000), off(500)];
+  for (const [i, bill] of [ten, percent(500), percent(1500), five, null, ten, five].entries())
+    for (let round = 0; round < 6; round += 1) {
+      const dish = i < 4 ? null : i === 5 ? percent(1500) : off(100);
+      const { billId, owed, scan } = await seat(bill, dish, round);
+      for (let guest = 0; guest < 2; guest += 1) {
+        const menu = next(2);
+        const dishes = (await owed()).map(({ lineId, quantity, unit, setMenu }) => {
+          const part = setMenu ? menu * quantity : unit ? next(2) * quantity : next(quantity + 1);
+          return { lineId, quantity: part };
+        });
+        const lines = dishes.filter((line) => line.quantity);
+        if (!lines.length) continue;
+        const pass = await scan();
+        const { toBill } = (await press(pass, billId, lines)) as { toBill: string };
+        const reply = await press(pass, billId, lines, toBill);
+        answers.push([bill, dish, toBill]);
+        paid.push([bill, dish, reply && "payment" in reply ? reply.payment.toBill : reply]);
+      }
+    }
+  expect(paid).toEqual(answers);
+  expect(paid.length).toBeGreaterThan(70);
+});
+
+it("a question leaves nothing behind, however it ends, and holds up nobody's payment", async () => {
+  const { seat, press, log } = await discountVenue();
+  const { pass, billId, one, discounted } = await seat(percent(1000));
+  const full = await seat(null);
+  expect([discounted, full.discounted]).toEqual([true, undefined]);
+  const change = vi.fn();
+  onTestFinished(subscribeToChanges(change));
+  const ask = () => press(pass, billId, one);
+  const refused = (code: string) => expect.objectContaining({ error: { code, params: {} } });
+  const sum = { toBill: expect.stringMatching(/^\d+\.\d\d$/) };
+  const before = await tableSnapshot(suite.db);
+  expect(await ask()).toEqual(sum);
+  expect(await press(full.pass, billId, one)).toEqual(refused("pass.invalid"));
+  expect(await press(full.pass, full.billId, full.one)).toEqual(refused("bill.no_discount"));
+  expect(await Promise.all([ask(), ask()])).toEqual([sum, { busy: true }]);
+  // Refuses the last write of moving the dishes to a bill of their own.
+  await suite.db.execute(sql`create trigger late before update of items_paid_from on working_orders
+    begin select raise(abort, 'late'); end`);
+  await expect(ask()).rejects.toThrow("late");
+  await suite.db.execute(sql`drop trigger late`);
+  expect(await tableSnapshot(suite.db)).toEqual(before);
+  expect(change).not.toHaveBeenCalled();
+  expect(log).not.toHaveBeenCalled();
+  const paying = press(full.pass, full.billId, full.one, full.each);
+  expect(await Promise.all([ask(), paying])).toEqual([sum, { payment: expect.anything() }]);
+});

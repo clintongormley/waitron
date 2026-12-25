@@ -282,6 +282,8 @@ it("takes dish discounts off each row and shows the bill discount once", async (
     .where(eq(workingOrderLines.id, burger));
   await cancelOne(burger, venue.staffId);
   await holdDiscount(db, venue, { lineId: burger, action: "comp", percentBp: null });
+  const { courses } = await readBill(billId, venue.tables.zoneId);
+  expect(courses[0]!.dishes.map((dish) => dish.discounted)).toEqual([true, undefined]);
   await holdDiscount(db, venue, {
     lineId: await lineIdOf(venue, billId, 2),
     percentBp: 5000,
@@ -325,6 +327,7 @@ it("shares a set discount with its surcharge and omits the cancelled free dish",
       percentBp: null,
     },
   );
+  expect((await read()).courses[0]!.dishes[0]!.discounted).toBe(true);
   expect.soft(await read()).toMatchObject({
     setMenus: [{ price: "0.00" }],
     courses: [{ dishes: [{ price: "0.00", money: "paid" }] }],

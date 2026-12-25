@@ -83,6 +83,7 @@ import { fingerprint } from "./parties.js";
 import { withIssuanceTransaction } from "@waitron/core";
 import { prepareIssueClock } from "@waitron/fiscal";
 import { pinnedAt } from "./issue-moment.js";
+import { withTransactionUndone } from "./undone-write.js";
 import type { BillPaymentDeps } from "./bill-payment-types.js";
 import type { TradingContext } from "./trading-context.js";
 import type { Decimal } from "@waitron/shared";
@@ -97,6 +98,26 @@ type OnlinePayment = {
   receiptEmail: string | null;
   what?: "amount" | "everything" | DishSelection;
 };
+
+/** Carries a question's sum out of the payment's own steps. */
+class DishSum extends Error {
+  constructor(readonly toBill: string) {
+    super("quoted");
+  }
+}
+
+/** What `request` would charge for its dishes, from the payment's own steps, all undone. */
+async function quoteDishes(...args: Parameters<typeof reserveOnlinePayment>) {
+  const [deps, cfg, request] = args;
+  try {
+    await reserveOnlinePayment(deps, cfg, request, true);
+  } catch (error) {
+    if (error instanceof DishSum) return { toBill: error.toBill };
+    if (error instanceof AppError) throw new GuestPaymentRefusal(409, error.code);
+    throw error;
+  }
+  throw new Error("A question about dishes reached the payment");
+}
 
 function matchingPayment(
   previous: Awaited<ReturnType<typeof findSubmission>>,
@@ -115,6 +136,7 @@ export async function reserveOnlinePayment(
   deps: BillPaymentDeps,
   cfg: TradingContext,
   request: OnlinePayment,
+  asking = false,
 ) {
   const prior = await findSubmission(deps.db, request.workingOrderId, request.submissionId);
   const emailAvailable =
@@ -124,7 +146,7 @@ export async function reserveOnlinePayment(
       ? await tableReceiptEmailAvailable(deps.db, deps)
       : request.receiptEmail !== null && (await deps.invoiceEmailAvailable?.(deps.db)) === true);
   const full = await diskFullBeforePayment(deps);
-  return withIssuanceTransaction(
+  return (asking ? withTransactionUndone : withIssuanceTransaction)(
     deps.db,
     async (tx) => {
       const { nodeId } = cfg;
@@ -216,8 +238,10 @@ export async function reserveOnlinePayment(
         const covered = addDecimal(funds.received, funds.reserved);
         const owed = money(subtractDecimal(funds.total, covered));
         amount = owed;
+        if (asking && !figures.discounts?.worked.takes)
+          throw new GuestPaymentRefusal(409, "bill.no_discount");
         if (typeof request.what === "object") {
-          if (!ownReceipt) throw new GuestPaymentRefusal(409, "payment.receipt_needed");
+          if (!ownReceipt && !asking) throw new GuestPaymentRefusal(409, "payment.receipt_needed");
           workingOrderId = await moveGuestDishes(
             tx,
             cfg,
@@ -240,7 +264,10 @@ export async function reserveOnlinePayment(
             const remaining = await billPaymentTotal(tx, request.workingOrderId, advances);
             figures = await readBillFigures(tx, workingOrderId, advances);
             amount = money(figures.meal);
-            if (compareDecimal(remaining, covered) < 0 || compareDecimal(amount, applied) !== 0)
+            if (
+              compareDecimal(remaining, covered) < 0 ||
+              (!asking && compareDecimal(amount, applied) !== 0)
+            )
               throw new GuestPaymentRefusal(409, "payment.amount_changed", {
                 owed,
                 toBill: amount,
@@ -248,6 +275,7 @@ export async function reserveOnlinePayment(
             funds = fundsOf(workingOrderId, amount, []);
           }
         }
+        if (asking) throw new DishSum(amount);
         if (
           request.what === "amount" &&
           compareDecimal(applied, ZERO) > 0 &&
@@ -743,6 +771,8 @@ export function collectionPaymentWriter(
   ring: KeyRing,
   provider: PolledPaymentProvider,
 ) {
+  // One question at a time for the whole box, because each holds the write lock.
+  let questionOpen = false;
   return async (key: string, press: PaymentPress, origin: string): Promise<PaymentReply | null> => {
     const table = "table" in press ? press.table : undefined;
     const order = table
@@ -820,6 +850,11 @@ export function collectionPaymentWriter(
           }),
           tip: decimal(table?.tip ?? "0"),
         };
+        if ("asking" in press) {
+          if (questionOpen) return { busy: true };
+          questionOpen = true;
+          return await quoteDishes(deps, deps.cfg, request).finally(() => (questionOpen = false));
+        }
         if (savedOnly) {
           const previous = await findSubmission(deps.db, workingOrderId, press.submissionId);
           if (!previous.payment && !previous.refund) {
