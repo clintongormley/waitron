@@ -121,8 +121,9 @@ export async function setAside(
 /**
  * Settles the issued, unpaid bill `billId`, closed with no till, when its payments come to what it
  * owes, nothing included, or more, which is set aside ({@link setAside}): with those payments, at
- * the end of the business day it was reopened in, or now if that is earlier. Prints nothing and sends nothing to the kitchen; an
- * original receipt still waiting at a printer is laid out again, so it asks for no money.
+ * the end of the business day `reopenedAt` falls in, or now if that is earlier. Prints nothing and
+ * sends nothing to the kitchen; an original receipt still waiting at a printer is laid out again, so
+ * it asks for no money.
  */
 export async function settleClosedWithNoTill(
   tx: Transaction,

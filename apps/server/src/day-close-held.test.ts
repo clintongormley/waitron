@@ -656,6 +656,23 @@ describe("the day close on a bill with a dish never sent to the kitchen", () => 
     });
   });
 
+  it.each(WAITS)("a printed bill with every dish sent waits too: %s", async (_wait, start) => {
+    const billId = await printed("Octopus", "Croquettes");
+    const end = await start(billId);
+    const closing = await job();
+    const leftUnpaid = () =>
+      venue().db.all(sql`select id from unpaid_departures where working_order_id = ${billId}`);
+    const before = everything();
+
+    expect(await closing.pass()).toBeNull();
+    expect(everything()).toEqual(before);
+    expect(leftUnpaid()).toEqual([]);
+
+    end();
+    expect(await closing.pass()).toBeNull();
+    expect(leftUnpaid()).toHaveLength(1);
+  });
+
   it.each<[string, () => Promise<string>]>([
     ["one dish of two on hold", () => heldCroquettes()],
     ["every dish on hold", () => onlyHeld()],

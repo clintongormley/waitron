@@ -6,7 +6,11 @@ import type { RefusedCorrectionInput, ReissuedCorrection } from "@waitron/fiscal
 import { AppError, jobOrigin, saleId, seriesId, type NodeId } from "@waitron/shared";
 import type { VerifactuBackend } from "./backend.js";
 import { FUTURE_DATE_REFUSAL } from "./drain.js";
-import { AUTOMATIC_KEY_PREFIX, EVERY_FILING_REFUSED, REPEATABLE_CORRECTION } from "./filing-cases.js";
+import {
+  AUTOMATIC_KEY_PREFIX,
+  EVERY_FILING_REFUSED,
+  REPEATABLE_CORRECTION,
+} from "./filing-cases.js";
 import { originalVersion } from "./receipt-and-invoice-held.js";
 import { applyCorrectiveInvoice, type InvoiceRemedy } from "./record-remedy-corrective.js";
 import type { Entorno } from "./registro-row.js";

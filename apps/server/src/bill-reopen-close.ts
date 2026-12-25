@@ -239,8 +239,9 @@ export async function closeSettledReopenedBill(
  * `personId` is known. When it is not emailed so, a `split` close whose `personId` is known sends it
  * by {@link deliverSplitCorrection}; any other prints it where {@link correctiveReceiptPrints} says
  * it prints, else lists it as not delivered and logs that. With no till, the email names whoever
- * reopened the bill, else {@link openedOrPaidBy}, and what is not emailed goes by {@link printOnDepartmentReceiptPrinter}. A
- * failure to choose or send never undoes the close, nor the payment or refund it is part of.
+ * reopened the bill, else {@link openedOrPaidBy}, and what is not emailed goes by
+ * {@link printOnDepartmentReceiptPrinter}. A failure to choose or send never undoes the close, nor
+ * the payment or refund it is part of.
  */
 export async function closeAndDeliverReopenedBill(
   tx: Transaction,

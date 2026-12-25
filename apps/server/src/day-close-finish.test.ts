@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { afterEach, describe, expect, it } from "vitest";
-import { listAdjustmentReasons } from "@waitron/adjustments";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { DAY_CLOSE_REASON, listAdjustmentReasons } from "@waitron/adjustments";
 import {
   collectionSchedule,
   readVenueClock,
@@ -10,6 +10,7 @@ import {
   workingOrderLines,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { AppError } from "@waitron/shared";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { outstandingBills } from "./overpaid-bills.js";
@@ -99,7 +100,7 @@ const leftUnpaid = (billId: string) =>
 const LEFT = (amount: number) => [
   {
     amount,
-    reason: "Cerrada al final del día",
+    reason: DAY_CLOSE_REASON.names.es,
     recordedBy: null,
     approvedBy: null,
     source: "business_day_close",
@@ -316,6 +317,24 @@ it("files no correction for a printed bill whose dish only waits at the pass", a
 
   expect(reopeningOf(party.tabId)).toBeUndefined();
   expect(await standing(party.tabId)).toMatchObject({ filed: [2000], left: LEFT(2000) });
+});
+
+it("writes nothing on a printed bill while the box's time is not confirmed", async () => {
+  const { tabId } = await steps.printedUnpaid();
+  const before = everything();
+  const refuse = vi
+    .spyOn(venue().backend, "refuseUntilRecordable")
+    .mockRejectedValue(new AppError("clock.unconfirmed", {}));
+  try {
+    await (await job()).pass();
+    expect(refuse).toHaveBeenCalled();
+  } finally {
+    refuse.mockRestore();
+  }
+
+  expect(everything()).toEqual(before);
+  await closeDay();
+  expect(leftUnpaid(tabId)).toEqual(LEFT(3000));
 });
 
 it("waits for an advance being given back on a printed bill, writing nothing", async () => {

@@ -219,7 +219,10 @@ it("issues again, once and naming nobody, what the day close corrected naming no
   const { saleId: refused } = await withTransaction(suite.db, (tx) =>
     recordCorrection(tx, backend, { ...input, authz: { reopeningId } }),
   );
-  await close(reopeningId);
+  await suite.db
+    .update(billReopenings)
+    .set({ closedAt: AT, closedHow: "day_close" })
+    .where(eq(billReopenings.id, reopeningId));
   const again = () =>
     withTransaction(suite.db, (tx) =>
       recordCorrection(tx, backend, {

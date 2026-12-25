@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { decimal } from "@waitron/shared";
-import { BILL_CANCELLED_REASON, DAY_CLOSE_REASON, LEFT_WITHOUT_PAYING_REASON } from "./fixed-reasons.js";
+import {
+  BILL_CANCELLED_REASON,
+  DAY_CLOSE_REASON,
+  LEFT_WITHOUT_PAYING_REASON,
+} from "./fixed-reasons.js";
+import { DAY_CLOSE_NAMES } from "./starter-content.js";
 import {
   approves,
   belowFloor,
@@ -428,11 +433,9 @@ describe("DAY_CLOSE_REASON", () => {
   it("is named in every language a venue speaks, under an id of its own", () => {
     expect(DAY_CLOSE_REASON.names).toEqual({
       en: "Closed at the end of the day",
-      es: "Cerrada al final del día",
-      ca: "Tancat al final de la jornada",
-      "ca-ES-valencia": "Tancat al final de la jornada",
-      gl: "Pechada ao final do día",
+      ...DAY_CLOSE_NAMES,
     });
+    expect(Object.keys(DAY_CLOSE_NAMES).sort()).toEqual(["ca", "ca-ES-valencia", "es", "gl"]);
     expect([LEFT_WITHOUT_PAYING_REASON.id, BILL_CANCELLED_REASON.id]).not.toContain(
       DAY_CLOSE_REASON.id,
     );

@@ -43,7 +43,11 @@ export interface InvoiceRemedy {
    * decision. */
   afterIssue?: (
     tx: Transaction,
-    facts: { saleId: string; personId: string | null; target: typeof verifactuRecords.$inferSelect },
+    facts: {
+      saleId: string;
+      personId: string | null;
+      target: typeof verifactuRecords.$inferSelect;
+    },
   ) => Promise<void>;
 }
 
