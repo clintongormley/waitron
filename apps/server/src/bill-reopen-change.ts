@@ -36,7 +36,7 @@ import {
 } from "@waitron/shared";
 import type { TradingContext } from "./trading-context.js";
 import type { AdvanceCredit } from "./advance-deduction.js";
-import { readBillAdvances, type BillAdvances } from "./bill-advances.js";
+import { advancesAtClose, noAdvances } from "./advances-within.js";
 import { reversedLines } from "./cancel-credit.js";
 import { givenBackSql } from "./closed-bill-money.js";
 import { lowerAdded, productKey, unusable } from "./added-rows.js";
@@ -153,9 +153,7 @@ export async function changeSinceLastClose(
   options: { dishesOnly?: true; asked?: boolean } = {},
 ): Promise<ReopenedBillChange> {
   const { invoiceId: correctsSaleId, ownId } = await invoiceReopened(tx, billId);
-  const advances: BillAdvances = options.dishesOnly
-    ? { credits: new Map(), payments: new Map() }
-    : await readBillAdvances(tx, [billId]);
+  const advances = options.dishesOnly ? noAdvances() : await advancesAtClose(tx, cfg, billId);
   const returned = await readReturnedCorrections(tx, billId, correctsSaleId);
   const invoice = await priceForIssuance(tx, deps.clock, deps.backend, cfg, billId, {
     asked: options.asked ?? !options.dishesOnly,

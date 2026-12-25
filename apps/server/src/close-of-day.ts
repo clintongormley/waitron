@@ -41,6 +41,7 @@ import {
   type BusinessDayClock,
   type Decimal,
 } from "@waitron/shared";
+import { advancesWithin } from "./advances-within.js";
 import { clockUnconfirmedRefusal } from "./bill-payment-failures.js";
 import {
   readBillAdvances,
@@ -99,6 +100,7 @@ import type { TillSaleDeps } from "./working-order-context.js";
 import { refusePendingItemsPayment } from "./working-order-edit-state.js";
 import { unfiredDishes } from "./working-order-serving.js";
 import { discardDayCloseDraft } from "./day-close-draft.js";
+import { isForLaterDay } from "./day-close-finish.js";
 import { readyForDayClose } from "./day-close-reopened.js";
 import "./errors.js";
 
@@ -165,7 +167,8 @@ export function closeOfDayConfig(base: TradingContext): SaleOriginConfig {
  * Issue one bill's ticket at the end of the business day, for its whole total, paid or not,
  * as Print the bill does, but sending nothing to the kitchen, its receipt going by
  * {@link deliverDayCloseReceipt}. A Counter order that still owes is left alone, as is one never
- * sent that has neither a payment still holding money nor an advance to take off.
+ * sent that has neither a payment still holding money nor an advance to take off, and one wanted on
+ * a later day. A bill below its advances is issued at 0.00, they taking off no more than it comes to.
  */
 export async function issueBillAtClose(
   tx: Transaction,
@@ -175,7 +178,7 @@ export async function issueBillAtClose(
   rule: CloseOfDayRule,
 ): Promise<CloseOfDayOutcome> {
   const bill = await readDueBill(tx, billId, rule);
-  if (bill === undefined) return { kind: "not_due" };
+  if (bill === undefined || (await isForLaterDay(tx, billId, rule))) return { kind: "not_due" };
   const reading = deps.clock.now();
   await deps.backend.refuseUntilRecordable(tx, reading);
   const settledAt = new Date(Date.parse(dayEndedAt(rule.venueClock, bill.openedAt)) - 1);
@@ -185,14 +188,16 @@ export async function issueBillAtClose(
   const unmade = await unfiredDishes(tx, [billId]);
   try {
     await refuseBillPaymentInFlight(tx, billId, bill.status);
-    const advances = await readBillAdvances(tx, [billId]);
-    const figures = await readBillFigures(tx, billId, advances);
-    const paid = await readHeld(tx, [billId], advances);
-    const owed = stillOwedOf(paid, billId, figures.due);
-    standing =
-      compareDecimal(figures.due, ZERO) < 0 ? "owes" : issuedBillStanding(figures.due, owed);
+    const paidOnAccount = await readBillAdvances(tx, [billId]);
+    const figures = await readBillFigures(tx, billId, paidOnAccount);
+    const below = compareDecimal(figures.due, ZERO) < 0;
+    const due = below ? ZERO : figures.due;
+    const advances = below ? advancesWithin(paidOnAccount, billId, figures.meal) : paidOnAccount;
+    const paid = await readHeld(tx, [billId], paidOnAccount);
+    const owed = stillOwedOf(paid, billId, due);
+    standing = issuedBillStanding(due, owed);
     // A walkout refuses such a bill until staff cancel the dish (D4); once issued it would not.
-    if (unmade.length > 0 && !paidWhole(advances, billId, figures.due, owed))
+    if (unmade.length > 0 && (below || !paidWhole(advances, billId, due, owed)))
       return { kind: "left_open", reason: "dish_not_made" };
     // The close commits after this refusal, so it comes before `priceForIssuance` writes anything.
     if (advances.credits.has(billId)) await refuseWhileAdvanceCorrectionOpen(tx, billId);
@@ -203,8 +208,9 @@ export async function issueBillAtClose(
       !bill.kitchenTicketed &&
       bill.sentLines === 0 &&
       settlingPayments(paid).length === 0 &&
-      compareDecimal(advancesTakenOff(advances, billId), ZERO) === 0;
-    if ((counterOwes || unsentHoldsNothing || bill.lines === 0) && standing !== "overpaid")
+      compareDecimal(advancesTakenOff(paidOnAccount, billId), ZERO) === 0;
+    const nothingToIssue = bill.lines === 0 && !below;
+    if ((counterOwes || unsentHoldsNothing || nothingToIssue) && standing !== "overpaid")
       return { kind: "not_due" };
     if (standing === "overpaid") {
       if (bill.partyId === null && (await billHasUnsent(tx, billId)))
@@ -215,12 +221,12 @@ export async function issueBillAtClose(
           .set({ applied: row.applied - cents, held: cents })
           .where(eq(billPayments.id, row.id));
       }
-      if (bill.lines === 0) {
-        await settleEmptyBill(tx, billId, settledAt.toISOString(), false, deps.log);
-        await discardDayCloseDraft(tx, billId);
-        await finishPaidBill(tx, cfg, billId, bill);
-        return { kind: "closed_empty" };
-      }
+    }
+    if (bill.lines === 0) {
+      await settleEmptyBill(tx, billId, settledAt.toISOString(), false, deps.log);
+      await discardDayCloseDraft(tx, billId);
+      await finishPaidBill(tx, cfg, billId, bill);
+      return { kind: "closed_empty" };
     }
 
     // `closeOfDayEnd` dates a table bill and an overpaid Counter order.
@@ -301,8 +307,8 @@ function paidWhole(advances: BillAdvances, billId: string, due: Decimal, owed: D
 /**
  * Closes the bill `billId`, reopened before the business day began, naming nobody: files what
  * changed as one correction and delivers it ({@link closeAndDeliverReopenedBill}). Its table is left
- * as it was. Refuses what {@link readyForDayClose} does, and `bill.overpaid` for a bill whose dishes
- * come to less than its advances.
+ * as it was. An online order wanted on a later day is left alone. Refuses what
+ * {@link readyForDayClose} does.
  */
 async function closeReopenedAtClose(
   tx: Transaction,
@@ -312,6 +318,7 @@ async function closeReopenedAtClose(
   rule: CloseOfDayRule,
 ): Promise<CloseOfDayOutcome> {
   if ((await dueReopenings(tx, rule, billId)).length === 0) return { kind: "not_due" };
+  if (await isForLaterDay(tx, billId, rule)) return { kind: "not_due" };
   await readyForDayClose(tx, billId, cfg.nodeId);
   await closeAndDeliverReopenedBill(tx, deps, cfg, billId, null, () => "day_close", undefined, {
     asked: false,
