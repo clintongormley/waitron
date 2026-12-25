@@ -104,6 +104,7 @@ it.each([
           environment: "preproduction",
           needs: ["venue"],
           cloudSignInAvailable: true,
+          boxName: "box-cfac",
         });
       if (path === startRoute) return Response.json({ error: {} }, { status: 503 });
     },
@@ -115,6 +116,7 @@ it.each([
   await expect.poll(() => form()?.querySelector("[data-test=sign-in]")).toBeTruthy();
   const alert = () => form()!.querySelector("[role=alert]")?.textContent?.trim();
   expect(alert()).toBe(sentence);
+  expect(form()!.querySelector("[data-test=box-name]")?.textContent).toBe("Box box-cfac");
   await userEvent.click(form()!.querySelector("[data-test=sign-in]")!);
   await expect.poll(alert).toBe("Cloud sign-in didn’t finish.");
 });
@@ -992,3 +994,36 @@ it.each([undefined, "{", "null", JSON.stringify({ mode: "live" })])(
     expect(sessionStorage.getItem("waitron-setup-cloud-result")).toBeNull();
   },
 );
+
+it("names the box when the connection check, not the first load, reads its name", async () => {
+  let checked = false;
+  const { api } = wizardApi({
+    intercept: (path) => {
+      if (path === "/setup-api/discovery") return Response.json({ caDownloadAvailable: true });
+      if (path === "/setup-api/status")
+        return Response.json({
+          provisioned: false,
+          environment: "preproduction",
+          needs: ["venue"],
+          ...(checked && { cloudSignInAvailable: true, boxName: "box-cfac" }),
+        });
+    },
+  });
+  app = new SetupApp();
+  app.api = api;
+  document.body.append(app);
+  const screen = (name: string) => app!.shadowRoot?.querySelector(`[data-test=screen-${name}]`);
+  await expect.poll(() => screen("connection")).toBeTruthy();
+  checked = true;
+  screen("connection")!.dispatchEvent(new CustomEvent("connection-continue"));
+  await expect.poll(() => screen("mode")).toBeTruthy();
+  dispatchSetupPatch(screen("mode")!, { mode: "prepare", venue });
+  dispatchSetupGoto(screen("mode")!, "cloud-sign-in");
+  await expect
+    .poll(
+      () =>
+        screen("cloud-sign-in")?.shadowRoot?.querySelector("[data-test=box-name] strong")
+          ?.textContent,
+    )
+    .toBe("box-cfac");
+});

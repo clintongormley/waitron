@@ -73,6 +73,7 @@ export const FIRST_SETUP_FILE = "flows/setup/record.json";
 export const FISCAL_READINESS_FILE = "flows/setup/readiness.json";
 export const SETUP_OPERATION_FILE = "flows/setup/operation.json";
 export const SETUP_CLOCK_STEP_FILE = "setup-clock-step.json";
+export const SETUP_BOX_NAME_FILE = "setup-box-name";
 export const IDENTITY_CHANGE_FILE = "identity-change.json";
 export const CONFIGURATION_IMPORT_FILE = "flows/setup/import/marker.json";
 export const CONFIGURATION_IMPORT_ARTIFACT = "flows/setup/import/artifact";
@@ -231,6 +232,13 @@ export const STATE_LAYOUT: readonly StateEntry[] = [
     kind: "file",
     reset: "deleted",
     why: "Clock steps made before the venue existed, alerted at its first full start that is neither a mirror nor fenced.",
+  },
+  {
+    name: SETUP_BOX_NAME_FILE,
+    backup: { exclude: "The name setup showed belongs to this box." },
+    kind: "file",
+    reset: "deleted",
+    why: "A practice venue is saved under the short name its setup page showed, across restarts.",
   },
   {
     name: IDENTITY_CHANGE_FILE,

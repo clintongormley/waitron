@@ -286,6 +286,21 @@ describe("POST /setup-api/provision — which requests the route marks for a thr
     ]);
   });
 
+  it("removes the box's setup name only once the venue is saved", async () => {
+    const { post, deps } = harness(PREPRODUCTION_BOX);
+    const clear = vi.fn(async () => {});
+    deps.boxName = {
+      read: async () => "box-cfac",
+      newNodeId: async () => venueResult().nodeId,
+      clear,
+    };
+    vi.mocked(deps.persistTrading!).mockRejectedValueOnce(new Error("no space"));
+    expect((await post(body("prepare"))).status).toBe(500);
+    expect(clear).not.toHaveBeenCalled();
+    expect((await post(body("prepare"))).status).toBe(200);
+    expect(clear).toHaveBeenCalledOnce();
+  });
+
   it.each<[string, Mode, boolean]>([
     ["Demo without supplied operations", "demo", false],
     ["Demo with supplied operations", "demo", true],

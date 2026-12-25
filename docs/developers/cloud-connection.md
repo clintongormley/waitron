@@ -207,6 +207,17 @@ Prepare's email step names that origin as a link, and Cloud services refuses to 
 links to it. To offer it in Demo setup as well,
 set `WAITRON_DEMO_CLOUD_SIGN_IN=enabled`; a box installed from USB never offers it in Demo.
 
+The page names the box by its short name, such as `box-cfac`. The box keeps those four characters in
+its state file `setup-box-name`. Saving a Prepare or Demo venue makes a node identifier that starts
+with them, then removes the file (`apps/server/src/setup-box-name.ts`). A development Live venue and
+a box that joins another get a different name. They, and a box that restores, keep the file until a
+reset. If the file cannot be written, the name lasts until the next restart. The link to Cloud
+carries the short name and the administrator's email after its `#`, as `box` and `email`.
+
+The file never holds a whole identifier. Prepare or Demo boxes set up from a disk copied before its
+venue was saved therefore get different identifiers. If the setup page had already chosen a name
+when the disk was copied, those boxes share the short name, and so the same network name.
+
 The box creates its key after Setup accepts the administrator details and saves the key with the
 first sign-in attempt. A cancelled attempt leaves the key available for a retry. The key file is
 marked `setupOnly` until Setup saves the venue with that sign-in, and an installed box ignores a
@@ -344,9 +355,9 @@ published prices take effect after the reply's own calendar day.
 When the read fails, the screen clears the values it showed and says the details are not
 available. A 404 whose body carries Cloud's own code (`{"error":"not_found"}`) means this Cloud does
 not offer the read: the box answers `null` and the screen draws no section. Any other 404 is a
-failure. [Cloud's code at db78a9556](https://github.com/waitron-io/waitron-cloud/blob/db78a9556/packages/account-http/src/installations.ts)
-answers that way for an installation route it does not have, emergency start among them; there, a Cloud
-without a billing display answers 503, a failure. The section is also absent until the first answer or
+failure. [Cloud's code at ab8da0f67](https://github.com/waitron-io/waitron-cloud/blob/ab8da0f67/packages/account-http/src/installations.ts)
+answers that way for an installation route it does not have, emergency start among them, and for this
+read when it has no billing display. The section is also absent until the first answer or
 failure, and a failure after a `null` does not bring it back. **Emergency start in Cloud** treats a
 404 and its first read the same way. When Cloud has said it offers neither, **Open Cloud account**
 stands beside **Refresh status** instead. The signing vector is `apps/server/test/billing-display-vector.json`, a copy of the
