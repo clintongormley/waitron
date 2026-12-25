@@ -1120,6 +1120,43 @@ it("leaves out only the dish that would leave money owing", async () => {
   await checkFinish(order, [soup, main, water.id], [water.id], "2.00");
 });
 
+it("tries a dish again once the ones after it are off", async () => {
+  const twoSpecials = { second: "12.00", served: [2] };
+  const order = await quoteFor(await dailyBill(dbOf.db, "12.00", 0, "18.00", { twoSpecials }));
+  const missing = order.rows.filter((row) => row.productId).map(({ id }) => id);
+  const [soup, other, , bass, water] = missing as [string, string, string, string, string];
+  missing.splice(2, 1);
+  expect.soft(await order.quote(...missing)).toEqual({
+    overpaid: "10.00",
+    prices: { [soup]: "0.00", [other]: null, [bass]: "8.00", [water]: "2.00" },
+  });
+  await checkFinish(order, missing, [soup, bass, water], "10.00");
+  expect(await filedByRate(order)).toEqual({ "10.00": 800 });
+});
+
+it("leaves out a dish that fits only in another order than the one chosen", async () => {
+  const twoSpecials = { second: "15.00", served: [2, 4], sirloin: true };
+  const order = await quoteFor(await dailyBill(dbOf.db, "12.00", 0, "14.00", { twoSpecials }));
+  const dishes = order.rows.filter((row) => row.productId).map(({ id }) => id);
+  const [soup, other, , steak] = dishes as [string, string, string, string];
+  expect.soft(await order.quote(soup, other, steak)).toEqual({
+    overpaid: "1.00",
+    prices: { [soup]: null, [other]: null, [steak]: "1.00" },
+  });
+  await checkFinish(order, [soup, other, steak], [steak], "1.00");
+  expect(await filedByRate(order)).toEqual({ "10.00": 1300 });
+});
+
+it("weighs a booking's payment against the bill once every chosen dish is off", async () => {
+  const order = await menuQuote(2500, "27.00", 0, undefined, false, undefined, 0, {
+    oneSpecial: true,
+    booking: "18.00",
+  });
+  const { soup, main, water: wine } = order;
+  await checkFinish(order, [wine.id, soup, main], [wine.id, soup], "26.00");
+  expect(await filedByRate(order)).toEqual({ "10.00": 1900 });
+});
+
 it("gives back two Specials at a quarter of their price only together", async () => {
   const twoSpecials = { second: 7500, served: [] };
   const order = await quoteFor(

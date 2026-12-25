@@ -287,7 +287,6 @@ async function finish(
         ticked.sort((a, b) => rank.get(a.lineId)! - rank.get(b.lineId)!);
       }
       for (const dish of ticked) await cancel(dish, "remove_charge");
-      await refuseBelowAdvances(tx, billId, () => storedOrderTotal(tx, billId), "adjustment");
       const { overpaid, waits } = await readFinishMoney(tx, deps, deviceCfg, billId);
       if (waits) waiting.set(billId, centsToDecimal(overpaid));
       // A discount that no longer holds is written as the preview priced it, not refused: a
@@ -333,13 +332,14 @@ function deviceReopening(cfg: OriginConfig, args: FinishPartyArgs) {
 
 /** What the reopened bill `billId` is overpaid once its dishes are off, in cents, and whether it waits
  * for that refund: worth less than its payments on account and what was already given back, it cannot
- * close first. Refuses `bill.dish_holds_goodwill` as its close would. */
+ * close first. Refuses `advance.exceeds_bill`, and `bill.dish_holds_goodwill` as its close would. */
 export async function readFinishMoney(
   tx: Transaction,
   deps: TillSaleDeps,
   cfg: TradingContext,
   billId: string,
 ): Promise<{ overpaid: number; waits: boolean }> {
+  await refuseBelowAdvances(tx, billId, () => storedOrderTotal(tx, billId), "adjustment");
   const { due } = await readBillFigures(tx, billId, await readBillAdvances(tx, [billId]));
   const money = (await reopenedMoneyAt(tx, billId, due))!;
   await refuseGoodwillGivenAway(tx, deps, cfg, billId);

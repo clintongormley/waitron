@@ -75,7 +75,7 @@ export async function previewFinish(
         undefined,
         false,
         "VOID",
-        { kitchenTold: true },
+        { allowBelowAdvances: true, kitchenTold: true },
       );
     };
     const remove = async (dish: (typeof dishes)[number]) => {
@@ -98,18 +98,20 @@ export async function previewFinish(
         prices[dish.line.id] = null;
       }
     };
-    /** Prices the chosen dishes all off together, as cancelling them before paying would; false when
-     * that would leave money owing. The cards add up to that total, none below 0.00. */
-    const priceTogether = () =>
+    /** Prices `chosen` all off together, as cancelling them before paying would; false when that
+     * would leave money owing. The cards add up to that total, none below 0.00. */
+    const priceTogether = (chosen: typeof dishes) =>
       withWriteUndone(tx, async () => {
         const backs: number[] = [];
-        for (const dish of selected) {
+        for (const dish of chosen) {
           await takeOff(dish);
           backs.push(-(await reopenedBillMoney(tx, [billId])).get(billId)!.owed);
         }
-        const all = selected.length ? (await readFinishMoney(tx, deps, cfg, billId)).overpaid : 0;
+        const all = (await readFinishMoney(tx, deps, cfg, billId)).overpaid;
         if (all < 0) return false;
-        for (const [i, dish] of selected.entries()) {
+        total = 0;
+        for (const dish of selected) prices[dish.line.id] = null;
+        for (const [i, dish] of chosen.entries()) {
           const next = Math.max(total, Math.min(backs[i]!, all));
           prices[dish.line.id] = centsToDecimal(next - total);
           total = next;
@@ -117,14 +119,31 @@ export async function previewFinish(
         for (const dish of pending.values()) await trial(dish);
         return true;
       });
-    if (!(await priceTogether()))
-      await withWriteUndone(tx, async () => {
-        for (const dish of selected) {
-          await trial(dish);
-          if (prices[dish.line.id] !== null) total = await remove(dish);
-        }
-        for (const dish of pending.values()) await trial(dish);
+    /** Takes the chosen dishes off one at a time, trying again those that would leave money owing
+     * once others are off. Answers what came off in the first round, and in all of them. */
+    const takeOffInTurn = () =>
+      withWriteUndone(tx, async () => {
+        const rounds: (typeof dishes)[] = [];
+        let left = selected;
+        let tried: number;
+        do {
+          tried = left.length;
+          const refused: typeof dishes = [];
+          for (const dish of left) {
+            await trial(dish);
+            if (prices[dish.line.id] === null) refused.push(dish);
+            else total = await remove(dish);
+          }
+          left = refused;
+          rounds.push(selected.filter((dish) => !refused.includes(dish)));
+        } while (left.length < tried);
+        return { first: rounds[0]!, all: rounds.at(-1)! };
       });
+    if (!(await priceTogether(selected))) {
+      const { first, all } = await takeOffInTurn();
+      // Finish takes them off in the order chosen, which may leave money owing where this did not.
+      if (!(await priceTogether(all))) await priceTogether(first);
+    }
     return { overpaid: centsToDecimal(total), prices };
   });
 }
