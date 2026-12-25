@@ -1,11 +1,5 @@
-import {
-  type BillSetMenuState,
-  type Decimal,
-  compareDecimal,
-  decimal,
-  shareByWeight,
-  subtractDecimal,
-} from "@waitron/shared";
+import type { BillSetMenuState, Decimal } from "@waitron/shared";
+import { decimal, shareByWeight, subtractDecimal } from "@waitron/shared";
 import { html, type TemplateResult } from "lit";
 import type { TabLine } from "../api/kitchen-api.js";
 import { cancelledFree } from "../state/sent-panel.js";
@@ -92,17 +86,22 @@ export function sentFallbackRows<T extends { members: readonly TabLine[]; each: 
   groups: readonly T[],
   display: Pick<TableSetMenuBill, "menus" | "sent"> | undefined,
   setMenus: BillSetMenuState | undefined,
-): (T & { price?: TemplateResult; unsent: boolean })[] {
+): (T & { left: Decimal; price?: TemplateResult; unsent: boolean })[] {
   const known = Boolean(display?.menus.length);
   const charges = new Set(known ? setMenus?.setMenus.map(({ lineId }) => lineId) : []);
   const inSetMenu = new Set(setMenus?.dishes.map(({ lineId }) => lineId));
-  const takenOff = ({ id, quantity, cancelledQuantity = "0" }: TabLine, charge: Decimal) =>
-    compareDecimal(decimal(cancelledQuantity), decimal(quantity)) >= 0 &&
-    cancelledFree(id, charge, inSetMenu);
+  const leftOf = ({ id, quantity, cancelledQuantity = "0" }: TabLine, charge: Decimal) =>
+    cancelledFree(id, charge, inSetMenu)
+      ? subtractDecimal(decimal(quantity), decimal(cancelledQuantity))
+      : decimal(quantity);
   return groups
-    .filter(
-      ({ members, each }) => !members.some((dish) => charges.has(dish.id) || takenOff(dish, each)),
-    )
+    .filter(({ members }) => !members.some(({ id }) => charges.has(id)))
+    .map((group) => ({
+      ...group,
+      // A set menu's dish can share its group with an identical one outside the menu.
+      members: group.members.filter((dish) => Number(leftOf(dish, group.each)) > 0),
+    }))
+    .filter(({ members }) => members.length > 0)
     .map((group) => {
       const course = known
         ? knownPrices(group.members.map(({ id }) => display!.sent.get(id)))
@@ -110,6 +109,7 @@ export function sentFallbackRows<T extends { members: readonly TabLine[]; each: 
       const view = course && coursePriceView(course);
       return {
         ...group,
+        left: leftOf(group.members[0]!, group.each),
         ...(view && { price: html`<span ?data-in-menu=${view.inMenu}>${view.price}</span>` }),
         unsent: group.members.some(
           (line) => line.groupId === null && line.sentAt === null && line.state === null,

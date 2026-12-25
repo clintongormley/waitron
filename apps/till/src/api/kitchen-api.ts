@@ -98,7 +98,7 @@ export interface CurrentOrderRow {
   /** The staff name. */
   name: string;
   quantity: string;
-  /** Part of the billed quantity cancelled without removing its charge. */
+  /** Part of `quantity` that is cancelled while its line stays stored on the bill, charged or not. */
   cancelledQuantity?: string;
   /** Decimal places the line's unit takes. */
   unitPrecision: number | null;
@@ -490,7 +490,7 @@ export interface TabLine {
    * on this wire that tells the two apart. An absent value reads as a dish. */
   parentLineNo?: number | null;
   quantity: string;
-  /** Part of the billed quantity cancelled without removing its charge. */
+  /** Part of `quantity` that is cancelled while its line stays stored on the bill, charged or not. */
   cancelledQuantity?: string;
   /** Physical amount represented by one priced portion, frozen when the line was added. */
   priceQuantity?: string;

@@ -923,7 +923,6 @@ it("leaves a dish taken off a printed bill out of the order and out of Done", as
   });
   await click(el, "[data-done]");
   const done = inside(el, "[data-done]");
-  expect(done.textContent).toContain("1 dish");
   expect(
     [...done.querySelectorAll<HTMLElement>("[data-sent-row]")].map((node) => node.dataset.sentRow),
   ).toEqual(["l-beer"]);

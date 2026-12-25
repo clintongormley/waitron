@@ -441,7 +441,7 @@ export interface TabLine {
    * tells the two apart. */
   parentLineNo: number | null;
   quantity: string;
-  /** Part of the billed quantity cancelled without removing its charge. */
+  /** Part of `quantity` that is cancelled while its line stays stored on the bill, charged or not. */
   cancelledQuantity?: string;
   /** Physical amount represented by one priced portion, frozen with the line. */
   priceQuantity: string;

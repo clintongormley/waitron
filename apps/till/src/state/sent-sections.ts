@@ -2,14 +2,8 @@ import { MONEY_SCALE, decimal, sumDecimals, toScale } from "@waitron/shared";
 import type { CurrentOrderGroup, CurrentOrderRow, CurrentOrders } from "../api/kitchen-api.js";
 import { trimQuantity } from "../widgets/dish-format.js";
 import { type SentRowPortionKey, portionGroups, sentRowId } from "./portion-groups.js";
-import {
-  type InSetMenu,
-  type SentSlice,
-  byFiringOrder,
-  sentPanel,
-  time,
-  waitsForFire,
-} from "./sent-panel.js";
+import type { InSetMenu, SentSlice } from "./sent-panel.js";
+import { byFiringOrder, sentPanel, time, waitsForFire } from "./sent-panel.js";
 
 export type SentRowState =
   "held" | "ready" | "at_the_pass" | "fired" | "served" | "cancelled_charged";
