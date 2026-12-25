@@ -236,12 +236,10 @@ export const ALERT_MESSAGES: Readonly<
     "gl-ES": "Os servidores rexistraron pagamentos distintos tras un traspaso.",
   },
   "backup.destination_overdue": {
-    en: "Backups {destination:backup_destination} are overdue, or that destination could not be checked.",
-    es: "Las copias de seguridad {destination:backup_destination} están atrasadas o no se ha podido comprobar el destino.",
-    "gl-ES":
-      "As copias de seguridade {destination:backup_destination} van con atraso ou non se puido comprobar o destino.",
-    "ca-ES":
-      "Les còpies de seguretat {destination:backup_destination} van amb retard o no s’ha pogut comprovar la destinació.",
+    en: "Backups {destination:backup_destination} are overdue.",
+    es: "Las copias de seguridad {destination:backup_destination} están atrasadas.",
+    "gl-ES": "As copias de seguridade {destination:backup_destination} van con atraso.",
+    "ca-ES": "Les còpies de seguretat {destination:backup_destination} van amb retard.",
     variants: {
       unchecked: {
         mode: "replace",

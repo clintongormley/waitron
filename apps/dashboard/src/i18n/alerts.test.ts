@@ -1073,23 +1073,23 @@ describe("a backup destination named in words", () => {
 
   const SENTENCES: Record<Locale, { overdue: string; failed: string }> = {
     en: {
-      overdue: "Backups … are overdue, or that destination could not be checked.",
+      overdue: "Backups … are overdue.",
       failed: "The last backup … failed.",
     },
     es: {
-      overdue: "Las copias de seguridad … están atrasadas o no se ha podido comprobar el destino.",
+      overdue: "Las copias de seguridad … están atrasadas.",
       failed: "La última copia de seguridad … falló.",
     },
     "gl-ES": {
-      overdue: "As copias de seguridade … van con atraso ou non se puido comprobar o destino.",
+      overdue: "As copias de seguridade … van con atraso.",
       failed: "Fallou a última copia de seguridade ….",
     },
     "ca-ES": {
-      overdue: "Les còpies de seguretat … van amb retard o no s’ha pogut comprovar la destinació.",
+      overdue: "Les còpies de seguretat … van amb retard.",
       failed: "Ha fallat l’última còpia de seguretat ….",
     },
     "ca-ES-valencia": {
-      overdue: "Les còpies de seguretat … van amb retard o no s’ha pogut comprovar la destinació.",
+      overdue: "Les còpies de seguretat … van amb retard.",
       failed: "Ha fallat l’última còpia de seguretat ….",
     },
   };
