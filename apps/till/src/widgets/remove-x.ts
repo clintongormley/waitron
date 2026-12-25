@@ -6,6 +6,13 @@ export const removeXStyles = css`
   .remove::part(button):focus-visible {
     outline-offset: calc(-1 * var(--wt-focus-offset));
   }
+  /* The spinner takes the ×'s place, so the column stays as wide. */
+  .remove[loading] {
+    --wt-button-padding-inline: 0;
+  }
+  .remove[loading] > span {
+    display: none;
+  }
 `;
 
 /** The × at the right edge of an order's row: a dish's, an extra's and a discount's. `name` is what a

@@ -315,8 +315,9 @@ _2026-12-25: on the till's order and in Pay for items, a discount's line reads "
 percentage or amount, then what it takes off ("Discount  −€2.20") (the owner, 25 December: "it should
 just read Discount", A2393). The foot changes too, a dish, extra or set menu given with Free still
 reads "Free", and the guest's bill and paper keep the percentage (the watcher, 25 December). On the
-till's order, wherever this spec says Remove beside a discount's line, the line now ends in the × a
-dish's row has, in the same column ("Replace the Remove button with an X", the owner, 25 December)._
+till's order the line ends in the × a dish's row has, in the same column, not a Remove button
+("Replace the Remove button with an X", the owner, 25 December). The check's **Remove it** stays a
+word._
 
 Everything that reads "what the bill owes" before the invoice must go through it. Known readers
 (read, not exhaustive; the builder lists the rest by following each caller): `totalBeforeEdit`

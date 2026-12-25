@@ -295,13 +295,6 @@ export class TillBillDiscountRow extends LitElement {
       .remove {
         grid-column: var(--till-discount-x-column, 3);
       }
-      /* The spinner takes the ×'s place, so the column stays as wide. */
-      .remove[loading] {
-        --wt-button-padding-inline: 0;
-      }
-      .remove[loading] > span {
-        display: none;
-      }
     `,
   ];
 

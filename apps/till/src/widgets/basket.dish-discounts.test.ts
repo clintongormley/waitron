@@ -347,10 +347,15 @@ it.each([
       ...el.shadowRoot!.querySelectorAll<TillBillDiscountRow>("till-bill-discount-row"),
     ];
     expect(rows.map((row) => row.discount.id)).toEqual(["d-burger", "d-bill"]);
-    for (const row of rows) {
-      const at = columns(row, el.shadowRoot!.querySelector(".entry")!);
-      expect({ amountEnds: at.amountEnds, x: at.x }).toEqual(at.dish);
-    }
+    const placed = () => rows.map((row) => columns(row, el.shadowRoot!.querySelector(".entry")!));
+    const idle = placed();
+    for (const { dish, ...discount } of idle) expect(discount).toEqual(dish);
+
+    el.discounts = { ...el.discounts!, removing: "d-burger" };
+    await el.updateComplete;
+    await Promise.all(rows.map((row) => row.updateComplete));
+    expect(rows[0]!.shadowRoot!.querySelector("[loading]")).not.toBeNull();
+    expect(placed()).toEqual(idle);
   },
 );
 

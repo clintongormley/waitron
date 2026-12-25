@@ -3603,6 +3603,12 @@ When both Sent and New order have dishes, the table order gives `till-sent-order
 through `--sent-panel-padding-end` and draws a divider across the order before the New order heading.
 The heading uses the same band at every width (`table-order-screen-styles.ts`).
 
+Draw the × at the right edge of a dish's, an extra's or a discount's line with `removeX`
+(`apps/till/src/widgets/remove-x.ts`). Pass the words a screen reader says, and what to do on a
+press. Include `removeXStyles` in the styles of the component that draws it: they keep the focus
+ring inside the button, which can end at the screen's edge, and put the spinner in the ×'s place
+while `loading` is set.
+
 ### A dish not yet sent (till)
 
 On the Counter, tap an unsent dish to open `draftDishSheet`. For a saved dish, `savedDishView`

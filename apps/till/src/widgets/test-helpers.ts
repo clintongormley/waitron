@@ -1740,7 +1740,8 @@ export function expectButtonsNamed(row: Element, names: readonly string[]): void
     );
 }
 
-/** Reaches a button by keyboard and checks its focus ring is drawn, no part of it past the button. */
+/** Focuses a button after a Tab press, so its keyboard ring shows, and checks no part of the ring is
+ * past the button. */
 export async function expectRingInside(button: HTMLElement): Promise<void> {
   await userEvent.tab();
   button.focus();

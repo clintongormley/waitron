@@ -121,8 +121,8 @@ set menu broke up, or an amount its prices can no longer take in full), the till
 do today.
 
 _2026-12-25: on the till's order, a discount's line now reads "Discount" ("Free" for a dish, extra or
-set menu given with Free), then what it takes off, without the percentage or amount given (A2393;
-spec §6.5's dated note)._
+set menu given with Free), then what it takes off, without the percentage or amount given, and
+ends in an ×, not a Remove button (A2393; spec §6.5's dated note)._
 
 _2026-11-29 (owner, on #4643): an amount off a dish is asked about whenever a change alters the
 dish's price, variant or extras, with Keep, Edit or Remove for the whole discount; see PR 5._
@@ -1210,8 +1210,8 @@ them in its wording, so the waiter knows which to remove. Nothing shows until 7a
 frames the owner approves (D21); needs nothing from lanes N or E.
 
 _2026-12-25: on the till's order, a discount's line now reads "Discount" ("Free" for a dish, extra or
-set menu given with Free), then what it takes off, without the percentage or amount given (A2393;
-spec §6.5's dated note)._
+set menu given with Free), then what it takes off, without the percentage or amount given, and
+ends in an ×, not a Remove button (A2393; spec §6.5's dated note)._
 
 _2026-11-29: the owner's cleared frames (desk record `desk/done/20261129-0715-B-a1621-6b-frames.md`)
 change this PR: a moved dish's share is drawn under its dish, reading "Discount", not at the foot;
@@ -1313,8 +1313,8 @@ _2026-11-29: the owner's cleared frames (desk record `desk/done/20261129-0715-B-
 dish's own discounts, with their label in place of "Discount", and does not move the share._
 
 _2026-12-25: on the till's order, a discount's line now reads "Discount" ("Free" for a dish, extra or
-set menu given with Free), then what it takes off, without the percentage or amount given (A2393;
-spec §6.5's dated note)._
+set menu given with Free), then what it takes off, without the percentage or amount given, and
+ends in an ×, not a Remove button (A2393; spec §6.5's dated note)._
 
 _2026-11-29: the question offers Keep, Edit (a lower amount) and Remove for the whole discount,
 comes also when an extras change alters the dish's price, and comes on the till's single-dish

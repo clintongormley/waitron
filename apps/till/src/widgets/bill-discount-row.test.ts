@@ -264,9 +264,13 @@ describe("the × and the amounts", () => {
 
   it("keeps the amounts' column while a discount is being removed, and on a surface that offers no ×", async () => {
     const [idle] = amountEnds(await drawn(discountFoot(view([tenPercent]))));
-    expect(amountEnds(await drawn(discountFoot(view([tenPercent], { removing: "d-10" }))))).toEqual(
-      [idle],
-    );
+    const removing = await drawn(discountFoot(view([tenPercent], { removing: "d-10" })));
+    expect(amountEnds(removing)).toEqual([idle]);
+    const x = remove(removing[0]!);
+    const inner = x.shadowRoot!.querySelector("button")!;
+    expect(inner.querySelector("wt-spinner")!.checkVisibility()).toBe(true);
+    expect(x.querySelector("span")!.checkVisibility()).toBe(false);
+    expect(edge(inner).width).toBe(44);
     const rows = await drawn(discountFoot(view([tenPercent], { readOnly: true })));
     expect(remove(rows[0]!)).toBeNull();
     expect(amountEnds(rows)).toEqual([idle]);
