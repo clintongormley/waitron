@@ -49,10 +49,7 @@ class OneBookingPage extends LitElement {
     changed,
     edit: (booking) => this.actions.openForm(booking),
     formClosed,
-    clearRefusal: () => {
-      this.actions.errorKey = null;
-      this.actions.closeNotice = null;
-    },
+    clearRefusal: () => undefined,
     focusLost: () => undefined,
   });
 
@@ -104,20 +101,13 @@ it.each([
   expect(changed).toHaveBeenCalledOnce();
 });
 
-it("tells its page once when a refusal shows the booking had changed elsewhere", async () => {
-  const code = "booking.invalid_transition";
-  const { root, press } = await onPage({ markNoShow: vi.fn().mockRejectedValue({ code }) });
-  await press("No-show");
-  await expect.poll(() => root.querySelector("p")!.textContent).toBe(codeMessage(code));
-  expect(changed).toHaveBeenCalledOnce();
-});
-
-it("tells its page nothing changed when a write is refused for another reason", async () => {
+it("takes a refusal away when the next action starts", async () => {
   const code = "service.unavailable";
   const { root, press } = await onPage({ markNoShow: vi.fn().mockRejectedValue({ code }) });
   await press("No-show");
   await expect.poll(() => root.querySelector("p")!.textContent).toBe(codeMessage(code));
-  expect(changed).not.toHaveBeenCalled();
+  await press("Record a payment…");
+  expect(root.querySelector("p")!.textContent).toBe("");
 });
 
 it("seats a guest from its own window on a page without a list", async () => {

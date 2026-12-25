@@ -3065,10 +3065,7 @@ async function bootServer(
     },
     log,
   );
-  const refundProviderFor = refundProvidersOf({
-    simulator: cardSimulator,
-    pool: cardPool,
-  });
+  const refundProviderFor = refundProvidersOf({ simulator: cardSimulator, pool: cardPool });
   mountOrdersApi(
     app,
     {

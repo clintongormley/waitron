@@ -53,8 +53,7 @@ export interface BookingActionsPage {
   edit: (booking: Booking) => void;
   /** The window of the booking `id` closed: the page puts its address back. */
   formClosed: (id: string) => void;
-  /** Another action started: the page takes away what it says of the last, `errorKey` and
-   * `closeNotice` included. */
+  /** An action started: the page takes away a refusal of its own. */
   clearRefusal: () => void;
   /** The control a window hands focus back to has gone. */
   focusLost: () => void;
@@ -67,8 +66,8 @@ function refusalOf(error: unknown): PaymentRefusal {
     : { code: codeOf(error) };
 }
 
-/** Lit's `@state` for a class that is not an element: setting the field redraws its host. */
-function state(target: { readonly host: LitElement }, name: string): void {
+/** Setting the field redraws its host, as Lit's `@state` does for an element's own. */
+function redrawsHost(target: { readonly host: LitElement }, name: string): void {
   const values = new WeakMap<object, unknown>();
   Object.defineProperty(target, name, {
     get(this: object) {
@@ -85,26 +84,26 @@ function state(target: { readonly host: LitElement }, name: string): void {
 /** A booking's ⋮ and everything it opens, for any page that lists bookings. The page draws `menu`
  * on each booking, `seatDialog` for the one `seatingId` names, and `windows` once. */
 export class BookingActions {
-  @state formOpen = false;
+  @redrawsHost formOpen = false;
   /** Null for a create. */
-  @state private editingBooking: Booking | null = null;
-  @state seatingId: string | null = null;
-  @state private seatTableId = "";
-  @state errorKey: string | null = null;
-  @state closeNotice: NotSent | null = null;
+  @redrawsHost private editingBooking: Booking | null = null;
+  @redrawsHost seatingId: string | null = null;
+  @redrawsHost private seatTableId = "";
+  @redrawsHost errorKey: string | null = null;
+  @redrawsHost private closeNotice: NotSent | null = null;
   /** A save's refusal naming the table, which the form shows under its Table field. */
-  @state private tableRefusal: TableRefusal | null = null;
-  @state private formRefusal: string | null = null;
-  @state private paymentBooking: Booking | null = null;
-  @state private closing: ClosingBooking | null = null;
-  @state private paymentOpen = false;
-  @state private paymentRefusal: PaymentRefusal | null = null;
-  @state private emailing: { bookingId: string; payment: BookingPayment } | null = null;
-  @state private emailBusy = false;
-  @state private emailRefusal?: EmailDialogRefusal;
+  @redrawsHost private tableRefusal: TableRefusal | null = null;
+  @redrawsHost private formRefusal: string | null = null;
+  @redrawsHost private paymentBooking: Booking | null = null;
+  @redrawsHost private closing: ClosingBooking | null = null;
+  @redrawsHost private paymentOpen = false;
+  @redrawsHost private paymentRefusal: PaymentRefusal | null = null;
+  @redrawsHost private emailing: { bookingId: string; payment: BookingPayment } | null = null;
+  @redrawsHost private emailBusy = false;
+  @redrawsHost private emailRefusal?: EmailDialogRefusal;
   #emailOpening = 0;
   // Single-flight, so a double-fired event makes at most one call.
-  @state private busy = false;
+  @redrawsHost private busy = false;
 
   constructor(
     readonly host: LitElement,
@@ -125,6 +124,17 @@ export class BookingActions {
       (!seating && this.errorKey ? codeMessage(this.errorKey) : null) ??
       (this.closeNotice && notSentText(this.closeNotice))
     );
+  }
+
+  /** Takes away what `refusal` says. */
+  clearRefusal(): void {
+    this.errorKey = null;
+    this.closeNotice = null;
+  }
+
+  #startAction(): void {
+    this.clearRefusal();
+    this.page.clearRefusal();
   }
 
   #showSaveRefusal(error: unknown): void {
@@ -158,8 +168,7 @@ export class BookingActions {
   }
 
   openForm(booking: Booking | null = null): void {
-    this.page.clearRefusal();
-    this.errorKey = null;
+    this.#startAction();
     this.tableRefusal = null;
     this.formRefusal = null;
     this.editingBooking = booking;
@@ -214,7 +223,7 @@ export class BookingActions {
   /** With no table assigned and none to offer, seating could only fail with
    * `booking.table_required`, so that is shown at once rather than after a round trip. */
   seat(b: Booking): void {
-    this.page.clearRefusal();
+    this.#startAction();
     if (b.tableId !== null) {
       void this.#seat(b.id);
       return;
@@ -224,7 +233,6 @@ export class BookingActions {
       this.errorKey = "booking.table_required";
       return;
     }
-    this.errorKey = null;
     this.seatingId = b.id;
     this.seatTableId = this.tables[0]!.id;
   }
@@ -264,10 +272,9 @@ export class BookingActions {
   }
 
   async #lifecycle(op: (id: string) => Promise<void>, id: string): Promise<void> {
-    this.page.clearRefusal();
+    this.#startAction();
     if (this.busy) return;
     this.busy = true;
-    this.errorKey = null;
     try {
       await op(id);
       await this.page.changed();
@@ -288,14 +295,12 @@ export class BookingActions {
       void this.#lifecycle((id) => closeBooking(this.api, action, id), b.id);
       return;
     }
-    this.page.clearRefusal();
-    this.errorKey = null;
+    this.#startAction();
     this.closing = { booking: b, action };
   }
 
   openPayment(b: Booking): void {
-    this.page.clearRefusal();
-    this.errorKey = null;
+    this.#startAction();
     this.paymentRefusal = null;
     this.paymentBooking = b;
     this.paymentOpen = true;
@@ -323,7 +328,7 @@ export class BookingActions {
   }
 
   #openEmail(bookingId: string, payment: BookingPayment): void {
-    this.page.clearRefusal();
+    this.#startAction();
     if (this.emailing !== null) return;
     this.#emailOpening += 1;
     this.emailRefusal = undefined;
@@ -480,8 +485,7 @@ export class BookingActions {
     return {
       email: (payment) => this.#openEmail(b.id, payment),
       refund: (payment) => {
-        this.page.clearRefusal();
-        this.errorKey = null;
+        this.#startAction();
         this.closing = { booking: b, action: "refund", payment };
       },
     };

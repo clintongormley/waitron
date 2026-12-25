@@ -2,7 +2,10 @@ import { formatAbsoluteDate } from "@waitron/shared";
 import { detailRow } from "@waitron/ui";
 import { html, nothing } from "lit";
 import type { OrderDetailDto, OrderGuestDto } from "../api/orders-api.js";
+import type { StringKey } from "../i18n/strings.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
+
+type Booking = NonNullable<OrderGuestDto["booking"]>;
 
 /** Where the bill was opened, and its label, for the line under the window's title. */
 export function orderPlace({ row, guest }: OrderDetailDto, bill: string): string[] {
@@ -12,13 +15,13 @@ export function orderPlace({ row, guest }: OrderDetailDto, bill: string): string
     : [t("orders.counter"), bill];
 }
 
-const BOOKING_ENDED = {
+const BOOKING_ENDED: Partial<Record<Booking["status"], StringKey>> = {
   cancelled: "orders.detail.booking_cancelled",
   no_show: "orders.detail.booking_no_show",
-} as const;
+};
 
-function bookingFacts(booking: NonNullable<OrderGuestDto["booking"]>) {
-  const { status } = booking;
+function bookingFacts(booking: Booking) {
+  const ended = BOOKING_ENDED[booking.status];
   return html`<section>
     <h3>${t("orders.detail.booking")}</h3>
     <dl class="details">
@@ -27,11 +30,7 @@ function bookingFacts(booking: NonNullable<OrderGuestDto["booking"]>) {
       ${detailRow(t("menu_publications.date_label"), formatAbsoluteDate(booking.bookingDate, currentLocale()))}
       ${detailRow(t("menu_publications.time_label"), booking.bookingTime.slice(0, 5))}
       ${detailRow(t("orders.detail.party_size"), booking.partySize)}
-      ${
-        status === "cancelled" || status === "no_show"
-          ? detailRow(t("orders.status"), t(BOOKING_ENDED[status]))
-          : nothing
-      }
+      ${ended ? detailRow(t("orders.status"), t(ended)) : nothing}
     </dl>
   </section>`;
 }

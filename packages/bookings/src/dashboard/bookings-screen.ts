@@ -105,8 +105,7 @@ export class BookingsScreen extends LitElement {
   readonly #history = new DialogEntryHistory(this.#url, "booking");
   readonly #listRefusal = new ListRefusalActions(this, ".list", () => {
     this.linkRefusal = null;
-    this.#actions.errorKey = null;
-    this.#actions.closeNotice = null;
+    this.#actions.clearRefusal();
   });
   readonly #layout = new PhoneRowLayout(this, (focused) =>
     focused.closest(".list") ? this.renderRoot.querySelector("h1") : null,
@@ -121,7 +120,9 @@ export class BookingsScreen extends LitElement {
     changed: () => this.#reload(),
     edit: (b) => void this.#onEdit(b.id),
     formClosed: (id) => this.#formClosed(id),
-    clearRefusal: () => this.#listRefusal.clear(),
+    clearRefusal: () => {
+      this.linkRefusal = null;
+    },
     focusLost: () => this.#focusHeading(),
   });
 

@@ -3,8 +3,8 @@ import type { CustomerBooking, CustomerBookings } from "@waitron/module";
 import { sql } from "drizzle-orm";
 import { ordersLeadingTo } from "./customer-search-visits.js";
 
-/** Who an order is for. A part that is missing was not found, or may not be told: the two answers
- * are the same, so that nobody learns of a booking they may not see. */
+/** Who an order is for. A part is missing when there is none or when the caller may not be told,
+ * and the answer does not say which. */
 export interface OrderGuest {
   booking?: Pick<
     CustomerBooking,
@@ -31,7 +31,10 @@ export async function readOrderGuest(
     from (${ordersLeadingTo(orderId)}) o left join collection_schedule c on c.order_id = o.id
     order by o.id = ${orderId} desc, c.wanted_at, o.id`);
   const collected = orders.find(({ wantedAt }) => wantedAt !== null);
-  const booked = await bookings?.read(tx, { orderIds: orders.map(({ id }) => id) });
+  const booked = await bookings?.read(
+    tx,
+    orders.map(({ id }) => id),
+  );
   const booking = booked?.find(({ tabId }) => tabId === orderId) ?? booked?.[0];
   return {
     ...(booking && {

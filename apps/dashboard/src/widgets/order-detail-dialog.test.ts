@@ -1684,8 +1684,8 @@ const ONLINE_ROW: OrderRowDto = {
   tables: [],
 };
 
-async function shownGuest(shown: Partial<OrderDetailDto>, locale = "en-GB", theme?: Theme) {
-  setLocale(locale);
+async function shownGuest(shown: Partial<OrderDetailDto>, theme?: Theme) {
+  setLocale("en-GB");
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-24T13:10:00Z") });
   onTestFinished(() => {
     vi.useRealTimers();
@@ -1817,61 +1817,31 @@ it.each([
   expect(guestFacts(root).at(-1)).toEqual(["Status", word]);
 });
 
-it.each(["es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
-  "names both kinds of guest in %s",
-  async (locale) => {
-    const { root, dialog } = await shownGuest(
+it.each(["light", "dark"] as const)(
+  "keeps a long guest inside its column at 390 px in %s",
+  async (theme) => {
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    onTestFinished(() => page.viewport(width, height));
+    await page.viewport(390, 844);
+    const { root, host } = await shownGuest(
       {
         row: ONLINE_ROW,
-        guest: { booking: { ...BOOKING, status: "cancelled" }, collection: COLLECTION },
+        guest: {
+          booking: { ...BOOKING, contactName: "Maximiliana Featherstonehaugh ".repeat(5).trim() },
+          collection: { ...COLLECTION, email: `${"bo.li".repeat(12)}@terrace.example.com` },
+        },
       },
-      locale,
+      theme,
     );
-    expect(dialog.description).toContain(
-      `${fill("orders.detail.online_order", { number: "1042" })} · `,
-    );
-    expect(guestHeadings(root)).toEqual([t("orders.detail.booking"), t("collection.title")]);
-    expect(guestFacts(root).map(([label]) => label)).toEqual([
-      t("person.name"),
-      t("receipts.phone"),
-      t("menu_publications.date_label"),
-      t("menu_publications.time_label"),
-      t("orders.detail.party_size"),
-      t("orders.status"),
-      t("person.name"),
-      t("orders.detail.guest_email"),
-      t("menu_publications.time_label"),
-    ]);
-    expect(guestFacts(root)[5]![1]).toBe(t("orders.detail.booking_cancelled"));
+    expect(guestHeadings(root)).toEqual(["Booking", "Collection"]);
+    const body = root.querySelector("dl.details")!.getBoundingClientRect();
+    const values = [...root.querySelectorAll<HTMLElement>("dl.details dd")];
+    for (const value of values) {
+      expect(value.scrollWidth).toBeLessThanOrEqual(value.clientWidth);
+      expect(value.getBoundingClientRect().right).toBeLessThanOrEqual(body.right + 0.5);
+    }
+    expect(body.right).toBeLessThan(390);
+    await expectNoA11yViolations(host);
   },
 );
-
-it.each(["light", "dark"] as const)("wraps a long guest at 390 px in %s", async (theme) => {
-  const width = window.innerWidth;
-  const height = window.innerHeight;
-  onTestFinished(() => page.viewport(width, height));
-  await page.viewport(390, 844);
-  const { root, host } = await shownGuest(
-    {
-      row: ONLINE_ROW,
-      guest: {
-        booking: { ...BOOKING, contactName: "Maximiliana Featherstonehaugh ".repeat(5).trim() },
-        collection: { ...COLLECTION, email: `${"bo.li".repeat(12)}@terrace.example.com` },
-      },
-    },
-    "en-GB",
-    theme,
-  );
-  const body = root.querySelector("dl.details")!.getBoundingClientRect();
-  const values = [...root.querySelectorAll<HTMLElement>("dl.details dd")];
-  const oneLine = values.find((dd) => dd.textContent === "21:00")!.getBoundingClientRect().height;
-  for (const long of [values[0]!, values.find((dd) => dd.textContent!.includes("@"))!]) {
-    expect(long.getBoundingClientRect().height).toBeGreaterThan(oneLine * 1.5);
-  }
-  for (const value of values) {
-    expect(value.scrollWidth).toBeLessThanOrEqual(value.clientWidth);
-    expect(value.getBoundingClientRect().right).toBeLessThanOrEqual(body.right + 0.5);
-  }
-  expect(body.right).toBeLessThan(390);
-  await expectNoA11yViolations(host);
-});

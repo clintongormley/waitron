@@ -21,7 +21,7 @@ it.each([
   ["ca-ES", "Cancel·lada", "No s’ha presentat"],
   ["ca-ES-valencia", "Cancel·lada", "No s’ha presentat"],
   ["gl-ES", "Cancelada", "Non se presentou"],
-])("says in %s what became of a booking as the Bookings page does", (locale, gone, absent) => {
+])("says in %s what became of a booking", (locale, gone, absent) => {
   expect(t("orders.detail.booking_cancelled", locale)).toBe(gone);
   expect(t("orders.detail.booking_no_show", locale)).toBe(absent);
 });

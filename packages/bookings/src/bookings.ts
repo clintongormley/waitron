@@ -146,22 +146,8 @@ export async function listBookings(
   core: Pick<BookingAdvanceServices, "describeAdvances">,
 ): Promise<ListedBooking[]> {
   const rows = await bookingsOnDay(tx, date);
-  const payments = await paymentsOfBookings(
-    tx,
-    rows.map((row) => row.id),
-    core,
-  );
-  return rows.map((row) => ({ ...row, payments: payments.get(row.id) ?? [] }));
-}
-
-/** By booking id, the first recorded first; a booking without a payment has no entry. */
-export async function paymentsOfBookings(
-  tx: Transaction,
-  bookingIds: readonly string[],
-  core: Pick<BookingAdvanceServices, "describeAdvances">,
-): Promise<Map<string, BookingPayment[]>> {
   const links =
-    bookingIds.length === 0
+    rows.length === 0
       ? []
       : await tx
           .select({
@@ -170,7 +156,12 @@ export async function paymentsOfBookings(
             purpose: bookingAdvances.purpose,
           })
           .from(bookingAdvances)
-          .where(inArray(bookingAdvances.bookingId, [...bookingIds]))
+          .where(
+            inArray(
+              bookingAdvances.bookingId,
+              rows.map((row) => row.id),
+            ),
+          )
           .orderBy(asc(bookingAdvances.createdAt), asc(bookingAdvances.id));
   const described =
     links.length === 0
@@ -186,7 +177,7 @@ export async function paymentsOfBookings(
       { ...described[i]!, purpose: link.purpose },
     ]);
   });
-  return payments;
+  return rows.map((row) => ({ ...row, payments: payments.get(row.id) ?? [] }));
 }
 
 export interface RecordBookingAdvanceInput {

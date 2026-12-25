@@ -2,16 +2,9 @@ import { randomUUID } from "node:crypto";
 import { beforeEach, expect, it } from "vitest";
 import { diningTables, withTransaction, type Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import {
-  seedCashSale,
-  seedPerson,
-  seedVenue,
-  seedWorkingOrder,
-  seedZone,
-} from "@waitron/db/testing/seed.js";
+import { seedPerson, seedVenue, seedWorkingOrder, seedZone } from "@waitron/db/testing/seed.js";
 import { listBookings } from "./bookings.js";
 import { BOOKINGS_CUSTOMERS } from "./customer-bookings.js";
-import { bookingAdvances } from "./schema/booking-advances.js";
 import { bookings } from "./schema/bookings.js";
 import { fakeCore } from "./testing/fake-core.js";
 import { BOOKINGS_TEST_MIGRATIONS } from "./testing/migrations.js";
@@ -63,9 +56,7 @@ it("gives the bookings of the orders named, as Bookings lists them, and of no ot
   await book({ tabId: await seatedOrder(), status: "seated" });
   await book();
 
-  const read = await inTx((tx) =>
-    BOOKINGS_CUSTOMERS.read(tx, { orderIds: [first, second, unbooked] }),
-  );
+  const read = await inTx((tx) => BOOKINGS_CUSTOMERS.read(tx, [first, second, unbooked]));
 
   expect(read).toMatchObject([
     {
@@ -99,48 +90,6 @@ it("gives the bookings of the orders named, as Bookings lists them, and of no ot
 it("gives nothing for an order without one", async () => {
   await book();
   const orderId = await seatedOrder();
-  expect(await inTx((tx) => BOOKINGS_CUSTOMERS.read(tx, { orderIds: [orderId] }))).toEqual([]);
-  expect(await inTx((tx) => BOOKINGS_CUSTOMERS.read(tx, { orderIds: [] }))).toEqual([]);
-});
-
-it("gives bookings by their own ids, whether or not their guests sat down", async () => {
-  const booked = await book();
-  await book();
-  expect(
-    await inTx((tx) => BOOKINGS_CUSTOMERS.read(tx, { bookingIds: [booked, randomUUID()] })),
-  ).toMatchObject([{ id: booked, tabId: null, status: "booked" }]);
-});
-
-it("gives each booking its own payments, the first recorded first", async () => {
-  const [paid, unpaid, other] = [await book(), await book(), await book()];
-  const pay = async (bookingId: string, purpose: "deposit" | "advance", minute: number) => {
-    const { saleId } = await seedCashSale(suite.db);
-    await suite.db.insert(bookingAdvances).values({
-      bookingId,
-      advanceSaleId: saleId,
-      recordedBy: RECORDER,
-      submissionId: randomUUID(),
-      fingerprint: "seeded",
-      purpose,
-      createdAt: `2026-12-01T10:0${minute}:00.000Z`,
-    });
-    return saleId;
-  };
-  const second = await pay(paid, "advance", 2);
-  const first = await pay(paid, "deposit", 1);
-  await pay(other, "deposit", 0);
-
-  const payments = await inTx((tx) =>
-    BOOKINGS_CUSTOMERS.payments(
-      tx,
-      [paid, unpaid],
-      fakeCore({ nodeId: randomUUID() }).bookingAdvances,
-    ),
-  );
-
-  expect([...payments.keys()]).toEqual([paid]);
-  expect(payments.get(paid)).toMatchObject([
-    { saleId: first, purpose: "deposit", waiting: true },
-    { saleId: second, purpose: "advance", waiting: true },
-  ]);
+  expect(await inTx((tx) => BOOKINGS_CUSTOMERS.read(tx, [orderId]))).toEqual([]);
+  expect(await inTx((tx) => BOOKINGS_CUSTOMERS.read(tx, []))).toEqual([]);
 });

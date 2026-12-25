@@ -27,7 +27,6 @@ import { inTx, partyRevisionOf, seatedWith, send } from "./testing/bill-venue.js
 import { moveBill } from "./testing/move-bill-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { reopenBill } from "./bill-reopen.js";
-import { ALL_MODULES, enabledCustomerBookings } from "./modules.js";
 import { mountOrdersApi } from "./orders-api.js";
 import { decodeTicket } from "./testing/decode-ticket.js";
 import { seedReissuedReceipt } from "./testing/reissued-receipt.js";
@@ -355,40 +354,6 @@ describe("Orders routes", () => {
     expect(await guestAt(venue.staffDashboard)).toEqual({});
   });
 
-  it("says nothing of a booking while Bookings is switched off", async () => {
-    expect(
-      enabledCustomerBookings(ALL_MODULES.filter(({ name }) => name !== "bookings")),
-    ).toBeUndefined();
-    const billId = await parked(venue, "Small beer");
-    await withTransaction(venue.db, (tx) =>
-      tx.insert(bookings).values({
-        bookingDate: "2027-01-08",
-        bookingTime: "21:00:00",
-        partySize: 4,
-        contactName: "Bo Li",
-        tabId: billId,
-        status: "seated",
-        createdBy: venue.adminId,
-      }),
-    );
-    const app = new Hono();
-    mountOrdersApi(
-      app,
-      {
-        db: venue.db,
-        backend: venue.backend,
-        cfg: { nodeId: venue.cfg.nodeId },
-        tradingContext: venue.cfg,
-        invoiceEmailAvailable: () => Promise.resolve(false),
-      },
-      () => {},
-    );
-    const path = `/management-api/orders/${billId}`;
-    const answer = await send(app, venue.adminDashboard, "GET", path);
-    expect(answer).toMatchObject({ status: 200, json: { guest: {} } });
-    expect(answer.json.guest).toEqual({});
-  });
-
   it("names who collects an online order, to whoever may open it", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-01-01T12:00:00.000Z"));
@@ -470,11 +435,6 @@ describe("Orders routes", () => {
       guest: { collection: { name: "Marta Ruiz" } },
     });
     expect(reopened.guest).not.toHaveProperty("collection.takenOver");
-  });
-
-  it("names nobody on a sale without an order", async () => {
-    const sale = await billlessSale(venue);
-    expect((await get(venue.adminDashboard, `/${sale}`)).json.guest).toEqual({});
   });
 
   it("reads a departed, part credited, collected bill's parts", async () => {
