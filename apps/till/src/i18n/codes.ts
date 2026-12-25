@@ -1288,11 +1288,10 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Reabriuse esta conta.",
   },
   "bill.reopened_away": {
-    en: "This bill's receipt is from an earlier day, so it can't take new dishes.",
-    es: "El ticket de esta cuenta es de un día anterior, así que no admite platos nuevos.",
-    "ca-ES": "El compte té un tiquet d’un dia anterior i no s’hi poden afegir plats nous.",
-    "gl-ES":
-      "Esta conta ten un tícket dun día anterior e xa non se lle poden engadir pratos novos.",
+    en: "This bill is from an earlier day, so no dishes or extras can be added to it.",
+    es: "Esta cuenta es de un día anterior, así que no se le pueden añadir platos ni extras.",
+    "ca-ES": "El compte és d’un dia anterior i no s’hi poden afegir plats ni extres.",
+    "gl-ES": "Esta conta é dun día anterior e non se lle poden engadir pratos nin extras.",
   },
   "bill.collection_cancelled": {
     en: en["counter.collection_cancelled"],
