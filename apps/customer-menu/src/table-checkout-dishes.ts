@@ -14,9 +14,17 @@ import type { GuestTable } from "./guest-table.js";
 type Bill = NonNullable<GuestTable["bill"]>;
 type Dish = Bill["courses"][number]["dishes"][number];
 
-type Courses = { dishes: Dish[] }[];
+type PayBill = Pick<Bill, "setMenus" | "total" | "discount" | "owed"> & {
+  courses: { dishes: Dish[] }[];
+};
+type Row = ReturnType<typeof dishRows>[number];
 
-export function dishRows(bill: Pick<Bill, "setMenus"> & { courses: Courses }) {
+const dishesOf = (row: Row) => (row.kind === "line" ? [row.group] : row.dishes);
+const allMine = (row: Row) => dishesOf(row).every((dish) => dish.mine && dish.money === "owed");
+const pickKey = (dish: Dish) => dish.setMenu ?? dish.lineId;
+const portionsOf = (dish: Dish) => (dish.setMenu || dish.unit ? 1 : dish.quantity);
+
+export function dishRows(bill: PayBill) {
   const menus = new Map(bill.setMenus.map((menu) => [menu.id, menu]));
   return underSetMenus(
     bill.courses.flatMap((course) => course.dishes).filter((dish) => dish.money !== "paid"),
@@ -25,17 +33,22 @@ export function dishRows(bill: Pick<Bill, "setMenus"> & { courses: Courses }) {
   );
 }
 
-export function myDishes(courses: Courses) {
-  const picks = new Map<string, number>();
-  const dishes = courses.flatMap((course) => course.dishes);
-  for (const dish of dishes) {
-    if (dish.mine && dish.money === "owed")
-      picks.set(dish.setMenu ?? dish.lineId, dish.setMenu || dish.unit ? 1 : dish.quantity);
+export const myDishes = (bill: PayBill) =>
+  new Map(
+    dishRows(bill)
+      .filter(allMine)
+      .map((row) => dishesOf(row)[0]!)
+      .map((dish) => [pickKey(dish), portionsOf(dish)]),
+  );
+
+/** The picks the bill can still take, each cut to the portions it still owes. */
+export function keepPicks(bill: PayBill, picks: ReadonlyMap<string, number>) {
+  const kept = new Map<string, number>();
+  for (const dish of bill.courses.flatMap((course) => course.dishes)) {
+    const count = picks.get(pickKey(dish));
+    if (count && dish.money === "owed") kept.set(pickKey(dish), Math.min(count, portionsOf(dish)));
   }
-  for (const dish of dishes) {
-    if (dish.setMenu && !dish.mine) picks.delete(dish.setMenu);
-  }
-  return picks;
+  return kept;
 }
 
 function portionCents(dish: Dish, count: number) {
@@ -43,10 +56,7 @@ function portionCents(dish: Dish, count: number) {
   return count === dish.quantity ? price : Math.round((price * count) / dish.quantity);
 }
 
-export function chosenDishes(
-  bill: Pick<Bill, "setMenus" | "total" | "discount" | "owed"> & { courses: Courses },
-  picks: ReadonlyMap<string, number> = myDishes(bill.courses),
-) {
+export function chosenDishes(bill: PayBill, picks: ReadonlyMap<string, number> = myDishes(bill)) {
   const lines: { lineId: string; quantity: number }[] = [];
   const sets = new Set<string>();
   let cents = 0;
@@ -55,7 +65,7 @@ export function chosenDishes(
     for (const dish of dishes) {
       if (dish.money !== "owed") continue;
       const { lineId, setMenu, quantity } = dish;
-      const picked = picks.get(setMenu ?? lineId);
+      const picked = picks.get(pickKey(dish));
       const count = !picked ? 0 : setMenu || dish.unit ? quantity : Math.min(quantity, picked);
       if (count < quantity) all = false;
       if (!count) continue;
@@ -77,7 +87,7 @@ export function chosenDishes(
 }
 
 export function guestDishRow(
-  row: ReturnType<typeof dishRows>[number],
+  row: Row,
   count: number,
   { text, language }: ReturnType<typeof guestMenuWords>,
   setCount: (count: number) => void,
@@ -103,9 +113,7 @@ export function guestDishRow(
       busy,
       wholeFirst: dish.mine,
       portionAmount:
-        !inMenu && remaining > 1 && units > 0 && discount === "0.00"
-          ? formatMoney(centsToDecimal(portionCents(dish, units)), language)
-          : "",
+        discount === "0.00" ? formatMoney(centsToDecimal(portionCents(dish, units)), language) : "",
       portionLabel: text.payingFor!,
       formatCount: (value, max) =>
         text.portionCount!.replace("{count}", String(value)).replace("{total}", String(max)),
@@ -133,22 +141,13 @@ export function guestDishRow(
   ];
 }
 
-export function myDishNames(rows: ReturnType<typeof dishRows>, language: string) {
-  type Named = Pick<Dish, "name" | "unit" | "hardwareUnit"> & { quantity: number | string };
-  const groups = new Map<string, Named>();
-  for (const row of rows) {
-    const dishes = row.kind === "line" ? [row.group] : row.dishes;
-    if (!dishes.every((d) => d.mine && d.money === "owed")) continue;
-    const { name, unit, hardwareUnit, quantity }: Named =
-      row.kind === "line" ? row.group : { name: row.menu.name, quantity: 1 };
-    const key = JSON.stringify([name, unit]);
-    const previous = groups.get(key);
-    groups.set(key, {
-      name,
-      unit,
-      hardwareUnit,
-      quantity: addDecimal(decimal(String(previous?.quantity ?? 0)), decimal(String(quantity))),
-    });
+export function myDishNames(rows: Row[], language: string) {
+  const totals = new Map<string, Parameters<typeof dishText>[0]>();
+  for (const row of rows.filter(allMine)) {
+    const dish = row.kind === "line" ? row.group : { name: row.menu.name, quantity: 1 };
+    const key = JSON.stringify([dish.name, "unit" in dish && dish.unit]);
+    const before = decimal(String(totals.get(key)?.quantity ?? 0));
+    totals.set(key, { ...dish, quantity: addDecimal(before, decimal(String(dish.quantity))) });
   }
-  return [...groups.values()].map((dish) => dishText(dish, language)).join(", ");
+  return [...totals.values()].map((dish) => dishText(dish, language)).join(", ");
 }
