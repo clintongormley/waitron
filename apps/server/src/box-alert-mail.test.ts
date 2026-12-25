@@ -167,6 +167,23 @@ const paidCases = [
       editorName: null,
     },
   },
+  {
+    code: "venue.bank_account_changed",
+    params: {
+      changedAt: "2026-11-09T11:30:00.000Z",
+      changedAtOffset: 60,
+      previousAccount: null,
+      newAccount: null,
+      editorName: "\u202e\n",
+    },
+    facts: {
+      changedAt: "2026-11-09T11:30:00.000Z",
+      changedAtOffset: 60,
+      previousAccount: null,
+      newAccount: null,
+      editorName: null,
+    },
+  },
 ] as const;
 const overdue = {
   failing: [
@@ -185,6 +202,16 @@ const resumed = {
 const backupsUrl = "https://waitron.local/backup";
 const cloudCases = [
   { code: "backup.downloaded", params: downloaded, facts: downloaded },
+  {
+    code: "backup.downloaded",
+    params: { ...downloaded, editorName: "\u202eBea\r\n\tdel \u2028 R\u00edo\u2069\u0085" },
+    facts: { ...downloaded, editorName: "Bea del R\u00edo" },
+  },
+  {
+    code: "backup.downloaded",
+    params: { ...downloaded, editorName: "\u202e\n\u200d" },
+    facts: { ...downloaded, editorName: "?" },
+  },
   { code: "storage.space_low", params: {}, facts: {} },
   {
     code: "backup.archives_deleted",
@@ -218,6 +245,11 @@ const cloudCases = [
     code: "clock.corrected",
     params: { ...clock, stepMs: 90_000.4, person: "Anna", device: "Till", unverified: true },
     facts: { ...clock, stepMs: 90_000, unverified: true },
+  },
+  {
+    code: "clock.corrected",
+    params: { ...clock, stepMs: 1, person: "Anna\nMar", device: "\u200f\t", unverified: false },
+    facts: { ...clock, stepMs: 1, person: "Anna Mar", unverified: false },
   },
 ] as const;
 

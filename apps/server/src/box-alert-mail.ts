@@ -64,7 +64,8 @@ function cloudFacts(
           newAccount,
           changedAt,
           changedAtOffset,
-          editorName: typeof editorName === "string" ? cloudNoticeLabel(editorName) : null,
+          editorName:
+            typeof editorName === "string" ? cloudNoticeLabel(editorName, "") || null : null,
         };
       break;
     }
@@ -116,12 +117,12 @@ function cloudFacts(
       )
         break;
       const person =
-        !unverified && typeof params.person === "string" && cloudNoticeLabel(params.person);
+        !unverified && typeof params.person === "string" && cloudNoticeLabel(params.person, "");
       const device =
         !unverified &&
         source === "staff" &&
         typeof params.device === "string" &&
-        cloudNoticeLabel(params.device);
+        cloudNoticeLabel(params.device, "");
       return {
         code,
         before,
