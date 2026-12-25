@@ -111,7 +111,7 @@ function portionSummary(line: OrderLine, index: number, labelNote: boolean) {
     const own = offeredExtraNutrition(line, extra);
     const id = `family-${index}-${i}`;
     return html`<span
-      >${orderExtraLabel(extra)}${own === undefined ? nothing : extraNutrition(own, `${id}-allergens`, `${id}-diet`)}</span
+      >${orderExtraLabel(line, extra)}${own === undefined ? nothing : extraNutrition(own, `${id}-allergens`, `${id}-diet`)}</span
     >`;
   });
   return draftPortionMore(line, extras, labelNote);

@@ -7,6 +7,7 @@ import { type AllergyConfirmDetail } from "./party-allergy-dialog.js";
 import "./party-allergy-dialog.js";
 import type { OrderLine } from "../state/working-order.js";
 import { dishQuantityText, draftDishText } from "./dish-format.js";
+import { orderExtraLabel } from "./draft-row.js";
 import { lineProductName } from "./product-name.js";
 import { optionAnswers } from "./option-snapshot.js";
 import { orderLabel } from "./order-label.js";
@@ -78,8 +79,7 @@ export function transferLocalCopy(
           html`<li data-local-line>
             ${draftDishText(lineProductName(line.product), line)}
             ${optionAnswers(line.optionSnapshots, { reads: "staff" }).map((answer) => html`<div>${answer}</div>`)}
-            ${(line.extras ?? []).map((extra) => html`<div>${dishQuantityText(extra.name, String(extra.quantity))}</div>`)}
-            ${(line.notOfferedExtras ?? []).map((extra) => html`<div>${dishQuantityText(extra.name, String(extra.quantity))}</div>`)}
+            ${[...(line.extras ?? []), ...(line.notOfferedExtras ?? [])].map((extra) => html`<div>${orderExtraLabel(line, extra)}</div>`)}
             ${line.note ? html`<div>${line.note}</div>` : nothing}
           </li>`,
       )}

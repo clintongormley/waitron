@@ -674,6 +674,7 @@ export class TillBasket extends LitElement {
               coursePrice: this.coursePrices?.get(line),
               nutrition: this.#nutrition(line),
               extraNutrition: (extra) => this.#extraOwnNutrition(line, extra),
+              savedExtraLabel: (extra) => this.#savedLines.extraLabel(this.#sentLine(line), extra),
               lastAdded: this.selectingLines === undefined && this.store.lastAdded === line,
               opened: this.openedLine === line,
               sheet:
@@ -717,6 +718,7 @@ export class TillBasket extends LitElement {
             nutrition: this.#nutrition(line),
             answers: this.#answers(line),
             extraOwnNutrition: (extra) => this.#extraOwnNutrition(line, extra),
+            savedExtraLabel: (extra) => this.#savedLines.extraLabel(this.#sentLine(line), extra),
             listExtra: (extra) => this.#listedExtra(listed, extra),
             discounts: this.discounts,
             discountIds,

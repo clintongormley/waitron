@@ -1,5 +1,4 @@
 import { html, nothing } from "lit";
-import { formatNameWithQuantity } from "@waitron/shared";
 import type { StaffMember } from "../api/device-session-api.js";
 import type { LateSend } from "../api/drafts-api.js";
 import {
@@ -16,6 +15,7 @@ import { portionGroups } from "../state/portion-groups.js";
 import { newOrderItems } from "../state/new-order-count.js";
 import type { OrderLine } from "../state/working-order.js";
 import { draftUnit } from "./dish-format.js";
+import { orderExtraLabel } from "./draft-row.js";
 import { leavingSheet } from "./leaving-sheet.js";
 import { lineProductName } from "./product-name.js";
 import type {
@@ -69,9 +69,7 @@ function lateSendDish(line: OrderLine, purpose: LateSendPurpose): LateSendDish {
     ...draftUnit(line.product),
     ...(purpose === "extras" && line.extras !== undefined
       ? {
-          extras: line.extras.map((extra) =>
-            formatNameWithQuantity(String(extra.quantity), extra.name),
-          ),
+          extras: line.extras.map((extra) => orderExtraLabel(line, extra)),
         }
       : {}),
   };

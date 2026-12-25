@@ -1,5 +1,5 @@
 import type { ProductAllergens } from "@waitron/shared";
-import { type Decimal, formatMoney } from "@waitron/shared";
+import { type Decimal, decimal, formatMoney, multiplyDecimal } from "@waitron/shared";
 import {
   DROPDOWN_ICONS,
   currentContentLanguages,
@@ -16,12 +16,13 @@ import { draftLinePrice } from "../state/draft-layout.js";
 import type { EndedPeriod } from "../state/late-send.js";
 import type { BlockReason } from "../state/menu-refresh.js";
 import type { OrderLine, SelectedExtra, WorkingOrderStore } from "../state/working-order.js";
+import type { NotOfferedExtra } from "../state/working-order-lines.js";
 import { allergenChipStyles, dietBadgeStyles, extraNutrition } from "./diet-badges.js";
 import { endedPeriodWords } from "./last-orders-line.js";
-import { dishQuantityText, draftDishText } from "./dish-format.js";
+import { dishQuantityText, draftDishText, productDishUnit, sentExtraText } from "./dish-format.js";
 import { dotPartStyles } from "@waitron/ui/src/dot-parts.js";
 import { optionNames, staffDishDetails } from "./option-snapshot.js";
-import { lineProductName } from "./product-name.js";
+import { lineProductName, soldByTheUnit } from "./product-name.js";
 import {
   GRIP_WIDTH,
   OPEN_INSET,
@@ -45,11 +46,30 @@ import { coursePriceText } from "./set-menu-presentation.js";
 
 registerIcons(DROPDOWN_ICONS);
 
-export function orderExtraLabel(extra: Pick<SelectedExtra, "name" | "quantity">) {
-  return dishQuantityText(extra.name, String(extra.quantity));
+export type PickedExtra = Pick<NotOfferedExtra, "listId" | "productId" | "name" | "quantity">;
+
+/** A pick not yet sent, as the sent row will read it: for one dish, whatever the dish's amount. */
+export function unsentExtra(line: Pick<OrderLine, "product">, extra: PickedExtra) {
+  const item = offeredExtraNutrition(line, extra);
+  const unit = item && { ...item.unit, measure: item.unit.measure || undefined };
+  const sold = { unit, pricingUnit: "each" } as const;
+  return item === undefined || soldByTheUnit(sold)
+    ? { name: extra.name, perDish: extra.quantity }
+    : {
+        name: extra.name,
+        amount: multiplyDecimal(decimal(item.portion), decimal(String(extra.quantity))),
+        ...productDishUnit(sold),
+      };
 }
 
-export function offeredExtraNutrition(line: OrderLine, extra: SelectedExtra) {
+export function orderExtraLabel(line: Pick<OrderLine, "product">, extra: PickedExtra): string {
+  return sentExtraText(unsentExtra(line, extra));
+}
+
+export function offeredExtraNutrition(
+  line: Pick<OrderLine, "product">,
+  extra: Pick<PickedExtra, "listId" | "productId">,
+) {
   const list = line.product.offeredModifiers?.find(
     (entry) => entry.kind === "extras" && entry.id === extra.listId,
   );
@@ -148,6 +168,8 @@ export interface DraftRowView {
   lastAdded: boolean;
   opened: boolean;
   sheet?: DraftDishSheetPlacement;
+  /** What a sent dish's extra was sent as: today's portion can differ. */
+  savedExtraLabel?: (extra: PickedExtra) => string | undefined;
   dragging: boolean;
   /** While selecting, the box takes the grip's column and a ticked row is lifted. */
   selecting?: boolean;
@@ -182,7 +204,9 @@ export const draftRowTap = (store: WorkingOrderStore, line: OrderLine, index: nu
 
 export function draftDishChoices(line: OrderLine): string[] {
   return staffDishDetails(
-    [...(line.extras ?? []), ...(line.notOfferedExtras ?? [])].map(orderExtraLabel),
+    [...(line.extras ?? []), ...(line.notOfferedExtras ?? [])].map((extra) =>
+      orderExtraLabel(line, extra),
+    ),
     line.optionSnapshots,
   );
 }
@@ -209,11 +233,13 @@ export function draftRow(view: DraftRowView): TemplateResult {
     view.coursePrice === undefined
       ? formatMoney(view.price, currentLocale())
       : coursePriceText(view.coursePrice);
+  const extraLabel = (extra: PickedExtra) =>
+    view.savedExtraLabel?.(extra) ?? orderExtraLabel(line, extra);
   const extras = [
     ...(line.extras ?? []).map((extra, i) => {
       const own = view.extraNutrition(extra);
       return html`<span data-draft-extra
-        >${orderExtraLabel(extra)}${
+        >${extraLabel(extra)}${
           own
             ? extraNutrition(own, `option-allergens-${index}-${i}`, `option-diet-${index}-${i}`)
             : nothing
@@ -221,7 +247,7 @@ export function draftRow(view: DraftRowView): TemplateResult {
       >`;
     }),
     ...(line.notOfferedExtras ?? []).map(
-      (extra) => html`<span data-draft-extra>${orderExtraLabel(extra)}${notOfferedMarker()}</span>`,
+      (extra) => html`<span data-draft-extra>${extraLabel(extra)}${notOfferedMarker()}</span>`,
     ),
   ];
   const more = splittable
