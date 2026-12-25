@@ -1,13 +1,22 @@
 import { hasCorrective } from "./cancel-credit.js";
-import { AppError } from "@waitron/shared";
+import { AppError, decimal, decimalToCents, type SaleId } from "@waitron/shared";
 import type { Transaction } from "@waitron/db";
 import { sql, type SQL } from "drizzle-orm";
 import { invalid } from "./bill-allocation.js";
+import { wouldCancel } from "./corrective-to-zero.js";
 import type { GiveBackRequest } from "./give-back-plan.js";
+import { readRefundableTenders } from "./tender-refund-balance.js";
+
+type Blocked = "cancelled" | "collected" | "pending";
+
+function refusal(reason: Blocked | "refunded" | "invalid" | null) {
+  if (reason === null || reason === "invalid") return invalid("cancelCollectionId");
+  return new AppError("management.request_invalid", { field: "cancelCollectionId", reason });
+}
 
 export async function checkCollectionCancellation(
   tx: Transaction,
-  saleId: string,
+  saleId: SaleId,
   orderId: string,
   request: GiveBackRequest,
   applied: number,
@@ -15,29 +24,34 @@ export async function checkCollectionCancellation(
 ) {
   if (request.purpose !== "goodwill" || request.cashInstead) throw invalid("cancelCollectionId");
 
-  const eligible = await cancellationCandidate(
+  const eligible = cancellationCandidate(
     tx,
     orderId,
     sql`and s.id = ${saleId} and t.id = ${request.way}`,
-    sql`${applied + tip}`,
-    sql`${tip}`,
   );
-  if (!eligible || eligible.reason === "invalid") throw invalid("cancelCollectionId");
-  if (eligible.reason)
-    throw new AppError("management.request_invalid", {
-      field: "cancelCollectionId",
-      reason: eligible.reason,
-    });
+  if (!eligible) throw invalid("cancelCollectionId");
+  const { reason, tenderId } = eligible;
+  if (reason !== null && reason !== "refunded") throw refusal(reason);
+  const left = (await readRefundableTenders(tx, saleId)).find((row) => row.tenderId === tenderId);
+  if (
+    !left ||
+    decimalToCents(decimal(left.appliedRemaining)) !== applied ||
+    decimalToCents(decimal(left.tipRemaining)) !== tip ||
+    // A refund made in SumUp's own app takes the money but leaves the receipt uncorrected.
+    !(await wouldCancel(tx, saleId, applied))
+  )
+    throw refusal(reason);
 }
 
 export async function guestCancellationCandidate(tx: Transaction, orderId: string, now: Date) {
-  const candidate = await cancellationCandidate(
+  const candidate = cancellationCandidate(
     tx,
     orderId,
     sql`
     and c.prepare_at > ${now.toISOString()} and c.released_at is null
     and s.source = 'customer' and s.corrects_sale_id is null
     and s.counterparty_tax_id is null and s.total > 0 and p.amount = s.total
+    and t.amount = s.total and t.tip_amount = 0
     and exists (select 1 from sale_settlements st where st.sale_id = s.id)
     and exists (select 1 from bill_payments b where b.id = t.bill_payment_id
       and b.working_order_id = o.id and b.source = 'customer' and b.method = 'card'
@@ -46,38 +60,36 @@ export async function guestCancellationCandidate(tx: Transaction, orderId: strin
     and not exists (select 1 from sales other where other.credits_sale_id = s.id)
     and not exists (select 1 from invoice_corrections i where i.original_sale_id = s.id and i.state = 'open')
   `,
-    sql`s.total`,
-    sql`0`,
   );
   if (candidate?.reason !== null || (await hasCorrective(tx, { id: candidate.saleId })))
     return null;
   return candidate;
 }
 
-function cancellationCandidate(
-  tx: Transaction,
-  orderId: string,
-  conditions: SQL,
-  amount: SQL,
-  tip: SQL,
-) {
+/** What stops any cancellation, for a query naming the schedule `c`, its order `o` and its sale `s`. */
+const blockedCases = sql`
+      when c.cancelled_at is not null then 'cancelled'
+      when o.collected_at is not null then 'collected'
+      when exists (select 1 from refunds r join tenders paid on paid.id = r.tender_id
+        where paid.sale_id = s.id and r.state = 'pending') then 'pending'
+      when exists (select 1 from invoice_corrections i
+        where i.original_sale_id = s.id and i.state = 'open') then 'pending'
+      when exists (select 1 from payments late where late.working_order_id = o.id
+        and late.reconcile_remediated_at is not null and late.state <> 'refunded'
+        and not exists (select 1 from payment_refunds f where f.payment_id = late.id and f.state = 'failed')) then 'pending'`;
+
+function cancellationCandidate(tx: Transaction, orderId: string, conditions: SQL) {
   return tx.get<{
     saleId: string;
     tenderId: string;
     total: number;
     prepareAt: string;
-    reason: "cancelled" | "collected" | "pending" | "refunded" | "invalid" | null;
+    reason: Blocked | "refunded" | "invalid" | null;
   }>(sql`
-    select s.id as saleId, t.id as tenderId, s.total, c.prepare_at as prepareAt, case
-      when c.cancelled_at is not null then 'cancelled'
-      when o.collected_at is not null then 'collected'
+    select s.id as saleId, t.id as tenderId, s.total, c.prepare_at as prepareAt, case ${blockedCases}
       when p.state in ('partially_refunded', 'refunded')
         or exists (select 1 from refunds r where r.tender_id = t.id and r.state = 'completed') then 'refunded'
-      when exists (select 1 from refunds r where r.tender_id = t.id and r.state <> 'failed') then 'pending'
-      when exists (select 1 from payments late where late.working_order_id = o.id
-        and late.reconcile_remediated_at is not null and late.state <> 'refunded'
-        and not exists (select 1 from payment_refunds f where f.payment_id = late.id and f.state = 'failed')) then 'pending'
-      when p.state <> 'captured' or t.amount <> ${amount} or t.tip_amount <> ${tip} then 'invalid'
+      when p.state <> 'captured' then 'invalid'
     end as reason
     from collection_schedule c
     join working_orders o on o.id = c.order_id
