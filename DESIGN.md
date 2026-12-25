@@ -2179,8 +2179,14 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
     till. Everything in it keeps the dish sheet's side margins, the arrow included.
   - **Top:** an icon-only Back arrow on its own line, then the dish's name over its price with the
     – n + stepper at the right, drawn by `wt-dish-facts` (the arrow's line: watcher, 15 Dec 2026
-    06:05). A weighed dish has no stepper; its amount is typed under the note. A folded group has
-    none either; its count is on the dish sheet.
+    06:05). A weighed dish has no stepper; its amount is typed under the note. A size sold in
+    another unit than the dish the sheet opened with asks for its own amount, here and in Menu Add:
+    a weighed or measured size has an empty Amount field under the note, showing its unit, and a
+    counted one has the stepper at 1; between two counted units the count stays. The heading is then
+    the name alone, and Add shows no price until there is an amount. Going back to a size in the
+    first unit shows that unit's amount again. A folded group has no stepper or amount; its count is
+    on the dish sheet, and it offers no size that would ask for an amount except the one it has.
+    (The size in another unit: the watcher, 25 Dec 2026 14:13, not an owner decision; A2389, #7204.)
   - **Back:** returns to the order, not to the dish sheet, and asks before dropping changes. It
     stays available while the order is busy (watcher, 15 Dec 2026 06:05).
   - **Choices:** equal boxes, two to a row, where frame 10 draws each only as wide as its words
