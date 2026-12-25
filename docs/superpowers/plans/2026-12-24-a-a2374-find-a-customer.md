@@ -447,8 +447,10 @@ files:
 - apps/till/src/screens/till-floor-screen*.ts
 - apps/till/src/widgets/found-booking-*.ts
 - apps/till/src/widgets/till-shell*.ts
-- apps/till/src/widgets/customer-change-screen.test.ts
 - apps/till/src/widgets/give-back-*.test.ts
+- apps/till/src/widgets/customer-change-screen*.ts
+- apps/till/src/widgets/floor-move-booking.ts
+- apps/till/src/till-app-floor-job-list.test.ts
 - apps/till/src/till-app-find-bill*.test.ts
 - scripts/shared-ui-users.test.ts
 - apps/dashboard/src/screens/dashboard-sales-screen.test.ts
