@@ -110,6 +110,10 @@ describe("partOfAlert", () => {
     expect(partOfAlert({ area: "box", code: "start.selling_unconfirmed" })).toBeNull();
   });
 
+  it.each(["email.not_sending", "job.failing"])("keeps %s off the disk row", (code) => {
+    expect(partOfAlert({ area: "box", code })).toBeNull();
+  });
+
   it("keeps a scheduled backup failure off a running continuous copy", () => {
     const warning = alert("backup.archive_settings_unusable", "backup");
     expect(partOfAlert(warning, "streaming")).toBeNull();

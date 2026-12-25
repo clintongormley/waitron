@@ -307,6 +307,11 @@ Production delivery also needs provider qualification and the processor terms.
 
 Slice 1b covers the replaced-box, unusable-clock and full-disk alerts. Add a way to resend paid mail held during a pause,
 after **Resume sending** (A1787).
+
+Nobody is told when the restaurant's own mail server refuses the login or cannot be reached and an
+email is given up (D779 review, 2026-12-25). Most kinds stop after about 17 minutes, before the alert for emails
+waiting over an hour, and **Couldn't deliver** lists failures only while paid Cloud email is on.
+Invoices have their own alert.
 [Box plan](../superpowers/plans/2026-11-29-a1679-paid-venue-email-box.md)
 
 ## A box in first setup still sends a test email through a mail server whose login the caller holds (A987 review, 2026-10-22) — OPEN

@@ -126,6 +126,9 @@ e envía outra proba antes de solicitar un novo contrasinal temporal.
 
 ## Comproba os fallos de entrega {#delivery-failures}
 
+Se un correo que xa debía ter saído leva máis dunha hora agardando, **Avisos** indícao e abre
+**Sistema → Correo electrónico**.
+
 Co permiso **Xestiona os permisos do persoal** e o correo de pago de Cloud activo,
 abre **Sistema → Correo electrónico** e consulta **Non se puido entregar**.
 Para cada fallo dos últimos 31 días verás o enderezo, a mensaxe, a data e a hora

@@ -102,6 +102,9 @@ the settings and send another test before requesting a new temporary password.
 
 ## Check delivery failures {#delivery-failures}
 
+If an email that should have gone is still waiting after an hour, **Alerts** says so and opens
+**System → Email**.
+
 With **Manage staff permissions**, open **System → Email** and look under **Couldn't deliver**
 while paid Cloud email is on. For delivery failures in the last 31 days, you'll see the address,
 message, date and time in your device's time zone, and reason.

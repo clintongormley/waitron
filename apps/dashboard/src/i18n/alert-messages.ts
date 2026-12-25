@@ -140,6 +140,13 @@ export const ALERT_MESSAGES: Readonly<
     "gl-ES":
       "Segue fallando unha tarefa do servidor: {job:job_name}. O servidor téntao de novo automaticamente.",
   },
+  "email.not_sending": {
+    en: "Some emails have not been sent. The oldest has waited over an hour.",
+    es: "Hay correos sin enviar. El más antiguo lleva más de una hora esperando.",
+    "ca-ES": "Hi ha correus sense enviar. El més antic fa més d’una hora que espera.",
+    "ca-ES-valencia": "Hi ha correus sense enviar. El més antic fa més d’una hora que espera.",
+    "gl-ES": "Hai correos sen enviar. O máis antigo leva máis dunha hora agardando.",
+  },
   "alert.source_unavailable": {
     en: "One of Waitron's checks could not run. It will try again in a minute.",
     es: "Una de las comprobaciones de Waitron no se ha podido ejecutar. Lo volverá a intentar en un minuto.",
