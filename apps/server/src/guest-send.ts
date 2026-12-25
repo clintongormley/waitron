@@ -48,7 +48,7 @@ import {
   visitPass,
   type TableOptions,
 } from "./guest-visit.js";
-import { refuseDishOnEarlierReceipt } from "./reopened-party-guard.js";
+import { refuseEarlierDaysDish } from "./reopened-party-guard.js";
 import { refuseRefundInProgress, refusePendingPartPayment } from "./working-order-edit-state.js";
 import { guestBasket, only, quoteGuestBasket, refused } from "./guest-order.js";
 import { VENUE_SERVICE } from "./modules.js";
@@ -269,7 +269,7 @@ export async function quoteTableOrder(
     knownSeated,
     billName !== null,
   );
-  if (send && target.billId) await refuseDishOnEarlierReceipt(tx, target.billId);
+  if (send && target.billId) await refuseEarlierDaysDish(tx, deps.cfg, target.billId);
   const party = partyAnswer(row.party);
   if (send && target.header.askGuests && party?.guests == null)
     refuse(409, "table.guests_needed", {});

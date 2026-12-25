@@ -999,7 +999,7 @@ declare module "@waitron/shared" {
     "bill.not_closed": { workingOrderId: string };
     /** The bill was closed, has been reopened and has not closed again. */
     "bill.reopened": { workingOrderId: string };
-    /** A new dish, or more of one or of its extras, on a reopened bill whose receipt is from an earlier trading day. */
+    /** A dish sent or added on a bill from an earlier trading day, or more of one or of its extras on a reopened one. */
     "bill.reopened_away": { workingOrderId: string };
     "bill.collection_cancelled": { workingOrderId: string };
     /** Corrections took the bill's receipt or full invoice, and its payments on account, to zero. */

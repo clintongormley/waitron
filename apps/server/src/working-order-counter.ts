@@ -2,7 +2,7 @@ import { canHandOverCounterOrder } from "@waitron/shared";
 import { carryMergeInvoice, type MergeInvoices } from "./merge-invoice.js";
 import { isUnansweredCopy } from "./copied-bill-mark.js";
 import "./errors.js";
-import { refuseReopenedBills } from "./reopened-party-guard.js";
+import { refuseEarlierDaysDish, refuseReopenedBills } from "./reopened-party-guard.js";
 import {
   collectionSchedule,
   printJobs,
@@ -104,6 +104,7 @@ export async function placeOrder(
           throw new AppError("working_order.not_open", { workingOrderId: id });
         }
         await refuseReopenedBills(tx, [id]);
+        await refuseEarlierDaysDish(tx, cfg, id);
         await requireOrderBillEditor(tx, id, { operatorId, expectedEdit });
         await refusePaymentInFlight(tx, [id]);
         await refuseBillWithPayments(tx, id);
@@ -219,6 +220,7 @@ export function sendCounterRound(
           throw new AppError("bill.pay_before_send", {});
         throw new AppError("working_order.not_placed", { workingOrderId: id });
       }
+      if (!request.saveOnly) await refuseEarlierDaysDish(tx, cfg, id);
       await refuseBillPaymentInFlight(tx, id, "placed");
       await refusePendingItemsPayment(tx, [id]);
       const savedRevision = await withSentOrderOpen(
