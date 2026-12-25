@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { TillModifierPicker } from "../widgets/modifier-picker.js";
 import type { TillBasket } from "../widgets/basket.js";
+import type { TillProduct } from "../api/menu-api.js";
 import { DraftStore } from "../state/draft-sync.js";
 import type { TillDeadEndsSection } from "../widgets/dead-ends-section.js";
 import {
@@ -192,7 +193,18 @@ it("Done closes an unchanged Options editor without writing the draft", async ()
 });
 
 it("shows a trimmed weight in Options and leaves the draft untouched on Done", async () => {
-  const product = { ...beer, pricingUnit: "weight" as const };
+  const product: TillProduct = {
+    ...beer,
+    unit: {
+      id: "tray",
+      staffName: "Tray",
+      staffAbbreviation: "tr",
+      name: { en: "Tray" },
+      abbreviation: { en: "tr" },
+      precision: 3,
+      hardwareUnit: null,
+    },
+  };
   const { el } = await mount({ products: [product] });
   store(el).addProduct(product, "0.350");
   await el.updateComplete;

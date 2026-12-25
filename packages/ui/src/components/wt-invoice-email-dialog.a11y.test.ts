@@ -1,4 +1,5 @@
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, onTestFinished } from "vitest";
+import { page } from "vitest/browser";
 import { expectNoA11yViolations, mountThemed } from "../a11y-helpers.js";
 import { cleanup, host } from "../test-helpers.js";
 import {
@@ -8,6 +9,21 @@ import {
 } from "../../test/invoice-email-form.js";
 
 afterEach(cleanup);
+
+it.each(["light", "dark"] as const)(
+  "has no violations with its buttons stacked in %s",
+  async (theme) => {
+    onTestFinished(() => page.viewport(414, 896));
+    await page.viewport(390, 844);
+    await mountThemed("<div></div>", theme);
+    const { form, field, actions } = await mountInvoiceEmailForm(host);
+    form.stackOnPhone = true;
+    await form.updateComplete;
+    await fillEmail(field!, "ana@example.com");
+    expect(actions.hasAttribute("stacked")).toBe(true);
+    await expectNoA11yViolations(host);
+  },
+);
 
 for (const theme of ["light", "dark"] as const)
   it.each(["closed", "empty", "ready", "invalid", "refused", "sending"] as const)(

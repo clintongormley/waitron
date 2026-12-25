@@ -1,10 +1,18 @@
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { Socket } from "node:net";
 import { join } from "node:path";
+import { TLSSocket } from "node:tls";
+import { Hono } from "hono";
+import { AppError } from "@waitron/shared";
 import { expect, it, vi } from "vitest";
 import { cloudFixture } from "../test/cloud-fixture.js";
 import { createCloudConnection } from "./cloud-client.js";
-import { saveSetupTrading } from "./setup-cloud-sign-in.js";
+import {
+  mountSetupCloudSignIn,
+  saveSetupTrading,
+  type SetupCloudSignIn,
+} from "./setup-cloud-sign-in.js";
 import type { TradingConfig } from "./trading-config.js";
 
 const passwordHash = "scrypt$" + "0".repeat(32) + "$" + "0".repeat(64);
@@ -102,4 +110,80 @@ it("saves a Live box when the unused key cannot be deleted", async () => {
     await starting.catch(() => {});
     await f.close();
   }
+});
+
+function signInRoutes(connection: Partial<SetupCloudSignIn["connection"]>) {
+  const origin = "https://box.test";
+  const log = vi.fn();
+  const app = new Hono();
+  mountSetupCloudSignIn(
+    app,
+    { origin, connection: connection as SetupCloudSignIn["connection"] },
+    async () => {},
+    () => admin,
+    log,
+  );
+  const cookie = `__Host-waitron-setup-cloud=${"A".repeat(43)}`;
+  const post = async (
+    action: string,
+    body: object,
+    { headers = {}, remoteStaff = false }: { headers?: object; remoteStaff?: boolean } = {},
+  ) => {
+    const socket = new TLSSocket(new Socket());
+    try {
+      return await app.request(
+        `${origin}/setup-api/cloud/sign-in/${action}`,
+        {
+          method: "POST",
+          headers: { origin, cookie, "content-type": "application/json", ...headers },
+          body: JSON.stringify(body),
+        },
+        { incoming: { socket }, ...(remoteStaff && { remoteStaff }) },
+      );
+    } finally {
+      socket.destroy();
+    }
+  };
+  return { log, post };
+}
+
+const cloudAccount = "owner@cloud.example.test";
+
+it("gives the account's address to the signed-in browser alone, and never logs it", async () => {
+  const setupStaffEmailStatus = vi.fn(async (asked: { tab: string }) => {
+    if (asked.tab !== binding.tab) throw new AppError("cloud.binding_conflict", {});
+    return { status: "available" as const, accountEmail: cloudAccount };
+  });
+  const { log, post } = signInRoutes({ setupStaffEmailStatus });
+  const answer = await post("account", { tab: binding.tab });
+  expect([answer.status, await answer.json()]).toEqual([200, { accountEmail: cloudAccount }]);
+  expect(answer.headers.get("cache-control")).toBe("no-store");
+  expect(setupStaffEmailStatus).toHaveBeenCalledWith({
+    kind: "setup",
+    tab: binding.tab,
+    session: "A".repeat(43),
+  });
+  const refused = [
+    await post("account", { tab: randomUUID() }),
+    await post("account", { tab: binding.tab }, { headers: { cookie: "" } }),
+    await post("account", { tab: binding.tab }, { headers: { origin: "https://other.test" } }),
+    await post("account", { tab: binding.tab }, { remoteStaff: true }),
+    await post("account", { tab: binding.tab, more: 1 }),
+  ];
+  expect(refused.map(({ status }) => status)).toEqual([409, 403, 403, 403, 400]);
+  for (const reply of refused) expect(await reply.text()).not.toContain(cloudAccount);
+  expect(await (await post("staff-email", { tab: binding.tab })).json()).toEqual({
+    status: "available",
+  });
+  expect(JSON.stringify(log.mock.calls)).not.toContain(cloudAccount);
+});
+
+it("asks for another account only when the press says so", async () => {
+  const startSignIn = vi.fn(async () => ({ authorizationUrl: "https://cloud.test/login" }));
+  const { post } = signInRoutes({ startSignIn });
+  const body = { tab: binding.tab, prepare: true, admin };
+  await post("start", body);
+  await post("start", { ...body, otherAccount: true });
+  expect(startSignIn.mock.calls.map((call: unknown[]) => call[3])).toEqual([false, true]);
+  expect((await post("start", { ...body, otherAccount: "yes" })).status).toBe(400);
 });

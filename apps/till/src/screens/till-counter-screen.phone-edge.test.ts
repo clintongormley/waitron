@@ -368,6 +368,34 @@ it.each([390, 700, 1024])(
   },
 );
 
+it.each([
+  { width: 390, sent: false },
+  { width: 390, sent: true },
+  { width: 1024, sent: false },
+  { width: 1024, sent: true },
+])(
+  "draws the Counter's top bar to its column's right edge at $width px (sent order: $sent)",
+  async ({ width, sent }) => {
+    const { screen, basket } = await counterAt(width);
+    const more = () => basket.shadowRoot!.querySelector("wt-top-bar .bill-menu")!;
+    const unsentMore = more().getBoundingClientRect().right;
+    if (sent) screen.roundNumber = 428;
+    await screen.updateComplete;
+    await basket.updateComplete;
+    await frame();
+    expect(basket.counterRound, "drawn as a sent order").toBe(sent);
+
+    const cell = screen.shadowRoot!.querySelector(".basket-cell")!;
+    const bar = basket
+      .shadowRoot!.querySelector("wt-top-bar")!
+      .shadowRoot!.querySelector("header")!;
+    expect(bar.getBoundingClientRect().right, "the bar's right edge").toBe(
+      cell.getBoundingClientRect().left + cell.clientLeft + cell.clientWidth,
+    );
+    expect(more().getBoundingClientRect().right, "the ⋮, as on an unsent order").toBe(unsentMore);
+  },
+);
+
 it("keeps a held order's long name to the heading's one line at 390 px, cut at its end", async () => {
   const { screen } = await counterAt(390);
   const title = () => screen.shadowRoot!.querySelector<HTMLElement>("#counter-title .order-title")!;

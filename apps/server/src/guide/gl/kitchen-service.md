@@ -24,7 +24,7 @@ Non se imprime unha comanda nin aparecen nas pantallas de cociña. Escolle **Non
 á cociña como de costume. Configura cada punto de venda por separado, aínda que compartan perfil.
 
 Nas pantallas de cociña, tamén en **Prepara agora**, os extras debaixo dun prato son por ración.
-Se baixo **2 × Croqueta** ves **2 × Lima** e **0,25 kg Queixo**, precisas catro limas e medio
+Se baixo **2 × Croqueta** ves **2 × Lima** e **250 g Queixo**, precisas catro limas e medio
 quilo de queixo en total.
 
 A vista previa do Mostrador e as comandas impresas da cociña tamén amosan os extras por ración. A cantidade vai despois do nome,

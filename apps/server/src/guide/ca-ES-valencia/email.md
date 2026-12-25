@@ -68,6 +68,7 @@ correu del personal a través de Waitron Cloud**, marca esta opció, deixa el se
 blanc i continua. Quan el servidor es reinicie i
 es connecte, Cloud podrà enviar invitacions al personal, missatges per restablir la contrasenya i
 codis per a canviar l’adreça electrònica.
+L’última pàgina de la configuració diu si el servidor s’ha connectat.
 
 Si el servidor no ha pogut comprovar el correu del personal a Cloud, tria **Torna-ho a provar**.
 Si et demana que tornes a iniciar sessió, tria **Inicia sessió a Waitron Cloud** i continua des de

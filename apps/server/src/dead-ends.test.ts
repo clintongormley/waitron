@@ -46,12 +46,14 @@ describe("findDeadEnds", () => {
         .where(eq(kitchenStations.id, kitchen!.id));
       await setStationToday(tx, bar!.id, "closed", at, await seedActivityActor(tx));
     });
+    const litres = { unitName: { en: "l" }, hardwareUnit: "l" as const };
     const answer = await inTx(v, (tx) =>
       findDeadEnds(
         tx,
         v.counter.zoneId,
         [
           { key: "lager", productId: v.productId(BEER), quantity: "2", makeAt: null },
+          { key: "keg", productId: v.productId(BEER), quantity: "0.2", ...litres, makeAt: null },
           { key: "bread", productId: v.productId("Burger"), quantity: "1", makeAt: null },
         ],
         at,
@@ -62,6 +64,15 @@ describe("findDeadEnds", () => {
         key: "lager",
         name: BEER,
         quantity: "2",
+        stationId: bar!.id,
+        stationName,
+        why: "closed",
+      },
+      {
+        key: "keg",
+        name: BEER,
+        quantity: "0.2",
+        ...litres,
         stationId: bar!.id,
         stationName,
         why: "closed",

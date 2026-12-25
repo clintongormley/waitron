@@ -320,6 +320,30 @@ it("offers a local download without a Cloud report preview on an unlinked box", 
   );
 });
 
+describe("setup's last page asking the running server about Cloud", () => {
+  it.each([
+    ["prepare", "preproduction", true],
+    ["demo", "preproduction", true],
+    ["live", "dev", false],
+  ] as const)(
+    "answers setup's last page about Cloud on a %s box on %s: %s",
+    async (intent, environment, answers) => {
+      await withServer(
+        {
+          WAITRON_ENV: environment,
+          WAITRON_ONBOARDING_INTENT: intent,
+          WAITRON_CLOUD_ORIGIN: "https://cloud.example.test",
+        },
+        async () => {
+          const response = await fetch(url("/setup-api/cloud/result"));
+          if (answers) expect(await response.json()).toEqual({ connected: "not_yet" });
+          else expect(response.status).toBe(404);
+        },
+      );
+    },
+  );
+});
+
 describe("a management change in the running server", () => {
   it("refuses a change from another port of the box's own address, for a signed-in manager", async () => {
     await withServer({}, async ({ venue, host, restart }) => {

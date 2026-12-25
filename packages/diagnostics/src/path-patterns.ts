@@ -176,6 +176,8 @@ export const PATH_PATTERNS = [
   "/setup-api/cloud-recovery/start",
   "/setup-api/cloud-recovery/start-again",
   "/setup-api/cloud-recovery/status",
+  "/setup-api/cloud/result",
+  "/setup-api/cloud/sign-in/account",
   "/setup-api/cloud/sign-in/address-lookup",
   "/setup-api/cloud/sign-in/staff-email",
   "/setup-api/cloud/sign-in/start",

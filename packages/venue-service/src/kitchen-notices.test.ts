@@ -516,6 +516,7 @@ describe("recordKitchenNotices", () => {
       expect.objectContaining({
         lineName: "Octopus",
         unitName: { en: "kg", "es-ES": "kilo" },
+        hardwareUnit: "kg",
         quantity: thousandthsToDecimal(500),
       }),
     ]);

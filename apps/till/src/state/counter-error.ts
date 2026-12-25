@@ -13,6 +13,8 @@ export type CounterError =
   | StringKey
   /** Once the order is gone, name what failed before explaining why. */
   | { unprintedReceipt: StringKey; orderGone: boolean }
+  /** Sentences said together, after `after` when something was refused too. */
+  | { undelivered: StringKey[]; after: CounterError | undefined }
   /** `tableId`: the table a refusal names, for wording that names it; `bill`: the label of the
    * bill it names when that is not the bill on screen. */
   | {

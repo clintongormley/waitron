@@ -189,6 +189,7 @@ export const galicianOrderEntry = {
   "line.note.placeholder": "p. ex., sen cebola, alerxia a froitos secos",
   "line.options.button": "Opcións",
   "line.quantity_invalid": "A cantidade debe ser maior que 0 e axustarse á unidade do prato.",
+  "line.amount_whole": "A cantidade debe ser un número enteiro maior que 0.",
   "menu.breadcrumb": "Onde estás na carta",
   "menu.clear_search": "Borra a busca",
   "menu.unpublished": "Non hai ningunha carta publicada.",
@@ -446,6 +447,10 @@ export const galicianOrderEntry = {
   "table.kept_as_tip": "{amount} de propina",
   "table.finish_overpaid": "En {bill} pagáronse {amount} de máis.",
   "table.finish_title": "Pecha {table}",
+  "table.finish_receipt_to_print": "Tícket por imprimir",
+  "table.finish_invoice_to_print": "Factura por imprimir",
+  "table.finish_receipt_to_issue": "Tícket por emitir",
+  "table.finish_invoice_to_issue": "Factura por emitir",
   "table.fire_group_body": "Envíase agora á estación: {summary}",
   "table.fire_group_title": "Queres enviar este grupo?",
   "table.flag_choices":

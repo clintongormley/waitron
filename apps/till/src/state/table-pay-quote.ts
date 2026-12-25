@@ -100,9 +100,8 @@ export function counterZeroPay(
   paid: (receipt: Awaited<ReturnType<TillApi["closeZeroBill"]>>) => Promise<void>,
   reread: () => Promise<BillBalance | undefined>,
 ): (() => Promise<void>) | undefined {
-  const eligible = ({ counterPayPanel, printed, balance }: BillPaying) =>
+  const eligible = ({ counterPayPanel, balance }: BillPaying) =>
     counterPayPanel === true &&
-    printed !== true &&
     balance?.status === "open" &&
     Number(balance.total) === 0 &&
     balance.payments.length === 0 &&

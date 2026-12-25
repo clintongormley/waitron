@@ -1,5 +1,6 @@
 import { afterEach, expect, it } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
+import { EACH_UNIT_ID } from "@waitron/menu/src/unit-validation.js";
 import type { LitElement } from "lit";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { WorkingOrderStore } from "../state/working-order.js";
@@ -149,7 +150,7 @@ for (const kind of ["counter", "table"] as const)
                     price: "1.25",
                     portion: "1",
                     unit: {
-                      id: "each",
+                      id: EACH_UNIT_ID,
                       staffName: "Staff unit",
                       staffAbbreviation: "su",
                       name: { en: "Each" },

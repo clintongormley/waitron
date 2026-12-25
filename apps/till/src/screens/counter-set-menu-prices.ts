@@ -1,6 +1,13 @@
-import { centsToDecimal, sumDecimals, type BillSetMenuState } from "@waitron/shared";
+import {
+  centsToDecimal,
+  formatMoney,
+  sumDecimals,
+  type BillSetMenuState,
+  type Decimal,
+} from "@waitron/shared";
+import { currentLocale } from "../i18n/t.js";
 import { savedOrderTotal } from "../state/bill-total.js";
-import { draftSetMenuUnitPrice } from "../state/draft-layout.js";
+import { draftLinePrice, draftSetMenuUnitPrice } from "../state/draft-layout.js";
 import { lineGross } from "../state/order-line.js";
 import { menusWithCopies, sentMenuDishes } from "../state/set-menus.js";
 import type { CoursePrice } from "../state/table-set-menu-bill.js";
@@ -52,4 +59,18 @@ export function counterSetMenuPrices(bill: BillSetMenuState | undefined, store: 
     ungroupedPrice,
     total: savedOrderTotal(sumDecimals([...menuPrices, ...linePrices]), store.boxTotal, store),
   };
+}
+
+/** What the menu's foot shows for `lines`: `total` where they are the whole order, of `count`. */
+export function menuAmountOf(
+  lines: readonly OrderLine[],
+  placedPrice: Parameters<typeof draftLinePrice>[1],
+  count: number,
+  total: Decimal,
+): string {
+  const amount =
+    lines.length === count
+      ? total
+      : sumDecimals(lines.map((line) => draftLinePrice(line, placedPrice)));
+  return formatMoney(amount, currentLocale());
 }

@@ -15,6 +15,7 @@ export const JOB_CATALOGUE = {
   },
   "menu.activation": stop,
   "receipt.owed": stop,
+  "fiscal.refused_corrections": stop,
   "bills.close_of_day": stop,
   "collection.release": stop,
   "fiscal.tamper_watch": {
@@ -60,6 +61,7 @@ export const JOB_CATALOGUE = {
   "demo.printer": stop,
   "fiscal.reconciliation": stop,
   "tax_office.month_zip": stop,
+  "customer.search": stop,
 } as const satisfies Record<
   string,
   { readonly kind: "job" | "service"; readonly stepdown: StepdownMark; readonly failsHealth?: true }

@@ -674,7 +674,7 @@ describe("a basket that spans a publish", () => {
     ]);
   });
 
-  it("shows Lemonade €3.00 each → €3.00/kg and waits when v2 sells it by the kilo at the same price", async () => {
+  it("shows Lemonade 1 kg €3.00 each → €3.00/kg and waits when v2 sells it by the kilo at the same price", async () => {
     const kg = {
       staffName: "Staff unit",
       staffAbbreviation: "su",
@@ -697,7 +697,7 @@ describe("a basket that spans a publish", () => {
     await poll(el);
 
     expect(dialog(el)).not.toBeNull();
-    expect(dialogText(el)).toContain("Lemonade €3.00 each → €3.00/kg");
+    expect(dialogText(el)).toContain("Lemonade 1 kg €3.00 each → €3.00/kg");
     expect(counter(el).store.lines[0]!.product.unit).toEqual(unit);
     expect(payButton(el).disabled).toBe(true);
 

@@ -1549,7 +1549,10 @@ finished sales only), is:
   screen: the receipt under a top bar naming its number and the row's place, time and person, with
   Print again, Make it a full invoice and Refund. (2026-11-27, R2a of the
   [Find a bill plan](../superpowers/plans/2026-11-27-o-r2-find-a-bill.md): search also reads the
-  order number and an amount, and `/api/transactions`'s `type` accepts `corrective`.)
+  order number and an amount, and `/api/transactions`'s `type` accepts `corrective`.) (2026-12-25,
+  A2374: search also reads a guest's phone and email, and a booking's name and phone. Words typed
+  with no date chosen search every date. A whole number finds the order and invoice numbers that
+  start with it, no longer any part of one. The row names the guest in its grey line.)
 - **One search box and a Days chip, not a table** (since R2b-2 of that plan; the handheld design
   §7.12 replaced the owner's earlier "same table as everywhere else"). The chip offers Today,
   Yesterday, This business day, Last 7 days, This month, From / To and Any date. Staff and Kind

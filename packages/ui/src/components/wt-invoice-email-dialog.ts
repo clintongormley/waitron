@@ -6,6 +6,7 @@ import { baseStyles } from "../base-styles.js";
 import { draftScopeFor, saveActionState } from "../leave-controller.js";
 import type { DraftScope, LeaveReason } from "@waitron/ui-core/unsaved-changes";
 import { FormFeedback } from "../form-feedback.js";
+import { MediaQueryController } from "../media-query-controller.js";
 import { submitOnEnter } from "../submit-on-enter.js";
 import "./wt-button.js";
 import "./wt-dialog.js";
@@ -51,6 +52,8 @@ export class WtInvoiceEmailDialog extends LitElement {
 
   @property({ type: Boolean }) open = false;
   @property({ type: Boolean }) busy = false;
+  /** Stacks the buttons on an upright phone, for a pair too long to stand side by side there. */
+  @property({ type: Boolean, attribute: "stack-on-phone" }) stackOnPhone = false;
   @property({ attribute: false }) labels!: InvoiceEmailLabels;
   @property({ attribute: false }) refusal?: EmailDialogRefusal;
   @property({ attribute: false }) send?: (recipient: string) => void;
@@ -59,6 +62,10 @@ export class WtInvoiceEmailDialog extends LitElement {
   @query("wt-dialog") private dialog!: WtDialog;
   @query("wt-input") private field!: WtInput | null;
   @query("[data-email-send]") private sendButton!: WtButton;
+  readonly #phone = new MediaQueryController(
+    this,
+    "(max-width: 40rem) and (orientation: portrait)",
+  );
   readonly #feedback = new FormFeedback(this);
   #scope?: DraftScope<string>;
   #beforeClose?: (reason: LeaveReason) => Promise<boolean>;
@@ -186,7 +193,11 @@ export class WtInvoiceEmailDialog extends LitElement {
             ></wt-input>`
           : nothing
       }
-      <wt-form-actions slot="footer" .error=${bottom}>
+      <wt-form-actions
+        slot="footer"
+        ?stacked=${this.stackOnPhone && this.#phone.matches}
+        .error=${bottom}
+      >
         <wt-button
           slot="cancel"
           variant="secondary"

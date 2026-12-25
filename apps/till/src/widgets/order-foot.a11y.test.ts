@@ -13,6 +13,8 @@ afterEach(() => {
   setLocale(originalLocale);
 });
 
+const CLOSES = { print: false, email: false, waiting: false, onPress: () => {} };
+
 describe.each(["light", "dark"] as const)("order foot a11y (%s theme)", (theme) => {
   it.each([
     ["with Pay and a count on Send", { payAmount: "59.00", sendCount: 5 }],
@@ -23,6 +25,8 @@ describe.each(["light", "dark"] as const)("order foot a11y (%s theme)", (theme) 
       "with Pay and Send disabled",
       { payAmount: "59.00", payDisabled: true, sendCount: 2, sendDisabled: true },
     ],
+    ["closing a paid bill", { closes: { ...CLOSES, print: true, email: true } }],
+    ["closing a bill whose receipt can go no way", { closes: CLOSES }],
   ] as const)("has no violations %s", async (_name, props: Partial<TillOrderFoot>) => {
     const { host } = await mountWidget<TillOrderFoot>("test-order-foot", props, theme);
     await expectNoA11yViolations(host);

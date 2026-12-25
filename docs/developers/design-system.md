@@ -859,6 +859,11 @@ This shows the payment breakdown without adding refund controls to the order.
 On tables and at the Counter, the last line uses the title size for both the label and the amount
 when the bill has money left to pay or an overpayment. Total and Paid stay at body size.
 
+When an open bill has nothing left to pay, pass `closes` to draw **Close and print** and **Close and
+email** in place of **Pay** and **Send**. With neither `print` nor `email`, the foot draws **Close bill**
+under a line saying the receipt cannot be printed or emailed. Set `waiting` to grey the buttons. On the
+Counter pass `CounterFoot.closes`, with `saves` when Pay's checks and save come first.
+
 For a table ready to finish, pass `onFinish`
 and set `payAmount` and `sendCount` to `null`. The footer uses the main button for **Finish table**.
 Keep the table order's action size at the `wt-foot-button-bar` default of 52 px at both widths.
@@ -1292,6 +1297,8 @@ What each element sends, and what its code does not show at a glance:
   can ask five times. Typing sends `wt-change` before asking. `wt-address-chosen` — `{ address }`.
 - `wt-invoice-email-dialog` shows `labels.note` below the email address when you supply it.
   The till uses it to explain delivery for an original ticket. Omit it for a copy.
+  Set `stackOnPhone` to stack its buttons on an upright phone, Cancel on top. The till sets it when
+  the button also closes the bill.
 - `deliveryChoice` draws the controls in your form. Pass `labels`, the current `medium`, `email`
   and `emailError`. Set `showWays` to show the Print and Email buttons. With `medium` set to
   `"email"`, the address field appears even if the buttons are hidden. Set `emailOptional` when you can take payment without an address. For any other medium,
@@ -1474,7 +1481,7 @@ keeps the action, its checked state and focus. A busy choice is `aria-disabled="
 
 `wt-dish-pick-row`: for a part of one row, supply `portion-label`, `portion-amount` and a
 `wt-stepper variant="portion"` in the `stepper` slot, with a translated `formatCount(value, max)`.
-On the till, pass the result of `dishQuantityText` as `label` and leave `quantity` empty.
+On the till, pass the result of `dishQuantityText`, called with the whole line, as `label` and leave `quantity` empty.
 This keeps the count or measure with the last word of the dish name.
 A row with a blank `quantity` drops its quantity column.
 Set `--wt-dish-pick-row-surface` on the row to change its background, except on a row ticked in full or a
@@ -1851,7 +1858,12 @@ owns it and emits `wt-sort-change`.
 
 **One search rule.** The table, `wt-combobox`, the screens with their own search and the server's
 searches all use the matcher in `@waitron/shared` (`textSearch`, `packages/shared/src/text-search.ts`;
-the venue store registers it with SQLite as `waitron_search_rank`). A table row matches when its
+the venue store registers it with SQLite as `waitron_search_rank`). The till's search of
+receipts, corrections and refunds in Find a bill is the exception: while the box's list of
+customers is ready it searches that list (`apps/server/src/customer-search-list.ts`), where one or
+two letters match only the start of a word. A number typed in full comes first, then an amount
+written as money, then the newest. Until the list is ready, after it fails, and for Overpaid, it
+uses the shared matcher. A table row matches when its
 `searchValue` columns hold every word typed, in any order, ignoring accents, capitals and
 punctuation; a `wt-combobox` option, when its text and its `trailing` text together do. Matches
 are listed closest first (`compareSearchRanks`), ahead of the table's own sort, which then orders
@@ -2411,10 +2423,10 @@ which loads no component.
 
 `formatQuantityName` from `@waitron/shared` joins a formatted quantity, an optional unit and the
 item name. Use `formatQuantityName("2", "Croquette")` for `2 × Croquette` and
-`formatQuantityName("0,35", "Fish", "kg")` for `0,35 kg Fish`. Pass the quantity with the screen’s
+`formatQuantityName("1,25", "Fish", "kg")` for `1,25 kg Fish`. Pass the quantity with the screen’s
 decimal mark and trailing zeros removed.
 
-For Dashboard Order details, Order and Counter rows, Fire, Last added, draft summaries, sent dish sheets and short till lists,
+For Dashboard Order details, Order and Counter rows, Last added, draft summaries, sent dish sheets and short till lists,
 use `formatNameWithQuantity` from
 `@waitron/shared`. Pass the formatted amount first, then the name and optional unit.
 `formatNameWithQuantity("2", "Croquette")` gives `Croquette × 2` and
@@ -2422,16 +2434,28 @@ use `formatNameWithQuantity` from
 leaves the name alone; `formatNameWithQuantity("1", "Croquette", "", true)` gives `Croquette × 1`. Non-breaking spaces keep the
 amount with the last word.
 
-On paper, and on the till's picture of a receipt, an amount in one of Waitron's own units (a line with a
+On paper and on staff screens, an amount in one of Waitron's own units (a line with a
 `hardwareUnit`) goes first through `readableQuantity` from `@waitron/shared`: `200 g` below one kilogram
-or litre, `1.25 kg` from one up. A venue's own unit keeps its amount and short name. Convert only when
-printing. Until then the amount stays in the unit the line was saved in, because a kitchen slip can
-replace it with the amount sent earlier. Only the notice that tells the kitchen screens about a cancelled
+or litre, `1.25 kg` from one up. A venue's own unit has no `hardwareUnit`, and keeps its amount and short
+name. Convert only when printing or drawing. Until then the amount stays in the unit the line was saved
+in: a kitchen slip can replace it with the amount sent earlier, and the till's `storedExtraLabel` divides
+an extra's amount by its dish's. Only the notice that tells the kitchen screens about a cancelled
 extra, "150 g HAM", is saved already converted. A price keeps the saved unit too: 200 g is priced per kg.
 On kitchen paper and the bag slip `printedAmount` in `apps/server/src/kitchen-ticket.ts` does this, and on
-receipts and invoices `quantityText` does. For a
-field that takes grams or millilitres, `typedUnit`, `storedFromTyped` and `typedFromStored` convert what
-is typed and what is saved.
+receipts and invoices `quantityText` in `packages/orders-sales/src/receipt-figures.ts` does.
+
+On the till, the helpers in `apps/till/src/widgets/dish-format.ts` do it. Pass `quantityText` or
+`dishQuantityText` the whole line, not its `unitName`: the unit's words alone also typecheck, and the
+amount then shows no unit. `dishQuantityText` uses the till's language; the guest's bill passes its own as
+the fourth input. For a dish not yet sent, `draftUnit` gives the product's unit. The server's
+Fire summary, and the till's check of it, use `groupSummaryText` from `@waitron/shared`. On the server,
+`readStaffDishUnits` in `apps/server/src/staff-unit-names.ts` gives a saved line's `unitName` and
+`hardwareUnit` together, to spread into what a staff screen receives.
+
+For a field that takes grams or millilitres, `typedUnit`, `storedFromTyped` and `typedFromStored` convert what
+is typed and what is saved. Check the text with `isTypedAmount` first: converted, `1250.0` g would pass as
+1.25 kg. `editedFromTyped` checks and converts for a field whose saved amount can be edited, and gives "" for
+text it refuses. On the till, use `apps/till/src/state/typed-amount.ts`.
 
 On kitchen paper, the bag slip, receipts, the printed bill and invoices, `quantityForDisplay` from
 `@waitron/orders-sales/receipt-lines.js` removes trailing zeros and uses the paper language’s decimal
@@ -2446,23 +2470,24 @@ words an extra.
 A full invoice’s table and an A4 page keep the amount in a column of their own. On the roll, a full
 invoice’s dish with no filed net figures prints outside that table, and `quantityLead` from
 `@waitron/shared` writes what goes before its name: `quantityLead("2")` gives `2 × `,
-`quantityLead("0,35", "kg")` gives `0,35 kg `, and an empty amount gives nothing. Use its length to
+`quantityLead("1,25", "kg")` gives `1,25 kg `, and an empty amount gives nothing. Use its length to
 indent a long name’s next lines.
 On receipts and invoices, take the quantity and its unit from `quantityText` in
 `packages/orders-sales/src/receipt-figures.ts`, which can turn a weight into a count of priced
 portions. It calls `quantityForDisplay` for every other quantity.
 
 For kitchen dishes, `dishLine` writes a counted dish as `2 × Croquette` and a measured one as
-`0.5 kg Pulpo`, with the unit in the screen language. Pass `dishLineParts` to `kitchenDishName` on
+`500 g Pulpo` or `1.25 kg Pulpo`. A venue's own unit shows its word in the screen language. Pass `dishLineParts` to `kitchenDishName` on
 Station, Pass and Pass display. It puts the quantity in its own column and starts the wrapping name
-beside it. On narrow cards, the quantity and name share a line. Give `kitchenCard` the displayed
-quantities to align the rows within the card.
+beside it. On narrow cards, the quantity and name share a line. Give `kitchenCard` the result of
+`cardQuantities` for all the card's rows, so that the rows line up.
 
 For extras under a dish, use `kitchenExtraLabel` from `apps/till/src/widgets/dish-format.ts`.
-Pass `amount` and `unitName` for an extra measured per dish, as in `0.25 kg Cheese`, or
+Pass `amount`, `unitName` and `hardwareUnit` for an extra measured per dish, as in `250 g Cheese`, or
 `perDish` for a counted extra, as in `2 × Lime`. The label leaves the count off when there is one.
-Draft order rows, the basket, selection, Last added and draft summaries use the counted label
-with `perDish`. A folded draft row shows matching portions. Pass one portion’s extras, short
+Draft order rows, the basket, selection, Last added and draft summaries use `orderExtraLabel`, from the
+same file, with the order line and the extra: its portion times its count for one dish, `Cheese 100 g`,
+or the count alone for an extra sold as Each. A folded draft row shows matching portions. Pass one portion’s extras, short
 staff answers from `optionNames` and note to `rowMore`. With `rowTextStyles`, each detail that
 fits the column moves to the next line whole. On a kitchen screen, pass the label to `kitchenExtraLine`
 to show the `+` marker. Use `kitchenExtraStyles` with
@@ -2472,9 +2497,9 @@ Use `together` to add the portions in a folded dish row. Pass the result to `cou
 When every portion belongs to a set menu and the total is zero, mark the price with `data-in-menu`.
 The menu names wrap within the column. Keep money on one line.
 
-Sent Table rows and their More sheet also use `kitchenExtraLabel` with the per-dish quantities
-from Current orders. The Counter basket and a parked dish's sheet use each selected
-extra's count per dish. Pass the extras and options to `rowMore` with `rowTextStyles` so a detail
+Sent Table rows and their More sheet use `sentExtraText` with the per-dish quantities
+from Current orders. The Counter basket shows a sent dish's extras as they were sent, with
+`storedExtraLabel`, and a new dish's with `orderExtraLabel`. A parked dish's sheet uses `unsentExtra`. Pass the extras and options to `rowMore` with `rowTextStyles` so a detail
 that fits the column moves to the next line whole. For a folded row, include the note after the
 options. For a single row or an opened portion, draw the note on its own line with `rowNote`.
 
@@ -2519,7 +2544,9 @@ on Counter orders to omit the table heading. Draw options and extras
 before the note, other-station references, Contains and the warning. Align these with the name
 and indent the extras beneath them.
 
-Use `kitchenDishName` to align the quantities and names within each card. A name can use the side
+Use `kitchenDishName` to align the quantities and names within each card, and pass every row's
+`dishLineParts` through `cardQuantities` to the card's `quantities`. An amount in one of Waitron's
+own units, `200 g`, stays on one line; a venue's own long unit name wraps. A name can use the side
 margin up to 4 px from the card's edge and breaks a word only when it cannot fit on its own line.
 Station passes the details with a finished name so Undo can move below the row when the available
 space beside the button cannot hold a whole word. The details wrap across the text column beneath
@@ -3584,7 +3611,7 @@ Move dishes draws the bill's dishes through `till-portion-picker`
 (`apps/till/src/widgets/portion-picker.ts`), and Split a table through `till-split-picker`
 (`apps/till/src/widgets/split-picker.ts`). In quantity mode, set `locked` for one fixed portion
 with its price and quantity. The picker shows extras before options for both new and sent dishes.
-Pass the recorded `unitName` on measured lines so the amount includes its unit.
+Pass the recorded `unitName` and `hardwareUnit` on measured lines so the amount includes its unit.
 For an unsent dish pass `draft` with its name (including any weight),
 `details` from `draftDishChoices`, formatted price and local portion IDs. Clear `draft` and leave
 `rows` empty if the selection changes. The picker returns the selected IDs in `portion-picks`. Resolve the selected

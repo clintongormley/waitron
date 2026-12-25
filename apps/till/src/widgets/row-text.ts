@@ -38,9 +38,10 @@ export const quantityWidth = css`
   overflow-wrap: anywhere;
 `;
 /** A row's quantity, with {@link quantityWidth} hidden beside it so its words stay out of the row's
- * name. `unit` says whether `quantity` ends in a unit, which can be any text, digits included. */
-export const rowQuantity = (quantity: string, unit: boolean): TemplateResult =>
-  html`<span class="row-qty" ?data-unit=${unit}
+ * name. `unit` says whether `quantity` ends in a unit, which can be any text, digits included; `ownUnit`,
+ * whether that unit is one of Waitron's own. */
+export const rowQuantity = (quantity: string, unit: boolean, ownUnit = false): TemplateResult =>
+  html`<span class="row-qty" ?data-unit=${unit} ?data-own-unit=${ownUnit}
     >${quantity}<span class="row-sizer" aria-hidden="true"></span
   ></span>`;
 export const quantitySizerStyles = css`

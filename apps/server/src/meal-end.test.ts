@@ -418,6 +418,28 @@ describe("Print the bill", () => {
     });
   });
 
+  it("lists a weighed dish with its unit and code, and a counted one with neither", async () => {
+    const party = await seatedWith(venue, "Red wine bottle", "Tarta");
+    const [wine, tarta] = await linesOf(party.tabId);
+    const kg = { unitName: { es: "kg" }, hardwareUnit: "kg" as const };
+    await inTx(venue, (tx) =>
+      tx
+        .update(workingOrderLines)
+        .set({ ...kg, soldInEach: false, countAsPortions: false, quantity: 200 })
+        .where(eq(workingOrderLines.id, tarta!.id)),
+    );
+
+    await refused(end(party), party.tabId, {
+      code: "meal_end.unserved_dishes",
+      params: {
+        dishes: [
+          { lineId: wine!.id, dishName: "Red wine bottle", quantity: "1.000", released: true },
+          { lineId: tarta!.id, dishName: "Tarta", quantity: "0.200", released: true, ...kg },
+        ],
+      },
+    });
+  });
+
   it("warns of an unserved dish with an extra by the dish alone", async () => {
     const party = await seatedWith(venue, "Red wine bottle");
     const [wine] = await linesOf(party.tabId);

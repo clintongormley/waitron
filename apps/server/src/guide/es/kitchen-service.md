@@ -21,7 +21,7 @@ imprime comanda y los platos no aparecen en las pantallas de cocina. Elige **No*
 enviar los platos a cocina como siempre. Configura cada caja por separado, aunque compartan perfil.
 
 En las pantallas de cocina, incluida **Preparar ahora**, lee por porción las cantidades de los
-extras que aparecen debajo de un plato. Si ves **2 × Lima** y **0,25 kg Queso** debajo de
+extras que aparecen debajo de un plato. Si ves **2 × Lima** y **250 g Queso** debajo de
 **2 × Croqueta**, necesitas cuatro limas y medio kilo de queso en total.
 
 La vista previa del mostrador y las comandas impresas de cocina también muestran los extras por porción. La cantidad va detrás del

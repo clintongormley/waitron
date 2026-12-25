@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, type TemplateResult } from "lit";
 import { page } from "vitest/browser";
+import { EACH_UNIT_ID } from "@waitron/menu/src/unit-validation.js";
 import { formatMoney, allergenName } from "@waitron/shared";
 import {
   currentContentLanguages,
@@ -12,6 +13,7 @@ import { currentLocale, setLocale } from "../i18n/t.js";
 import type { OfferedExtraItem, OfferedExtrasList, OfferedOptionsList } from "../api/client.js";
 import {
   dishChoiceGroupStyles,
+  extraChoiceName,
   renderExtraChoices,
   renderOptionChoices,
   renderVariantChoices,
@@ -69,7 +71,7 @@ const item = (
     },
     portion: "1",
     unit: {
-      id: "each",
+      id: EACH_UNIT_ID,
       staffName: "Each",
       staffAbbreviation: "ea",
       name: { en: "Each" },
@@ -297,6 +299,22 @@ describe("an extras group", () => {
     expect(shown(portion("pick-sides-ham"))).toBe(true);
     const chips = tile(host, "pick-sides-chips").shadowRoot!.querySelector("button")!;
     expect(page.getByRole("button", { name: "Chips 1 ea" }).query()).toBe(chips);
+  });
+
+  it("says a weighed extra's portion in grams, and in a venue's own unit as saved", async () => {
+    const own = {
+      ...item("x", "0.00").unit!,
+      staffAbbreviation: "tub",
+      abbreviation: {},
+      precision: 3,
+    };
+    const kilograms = { ...own, staffAbbreviation: "kg", hardwareUnit: "kg" as const };
+    expect(extraChoiceName(item("ham", "1.00", { portion: "0.050", unit: kilograms }))).toBe(
+      "Ham · 50 g",
+    );
+    expect(extraChoiceName(item("ham", "1.00", { portion: "0.050", unit: own }))).toBe(
+      "Ham · 0.050 tub",
+    );
   });
 
   it("draws no small line for an extra naming neither an amount nor allergens", async () => {

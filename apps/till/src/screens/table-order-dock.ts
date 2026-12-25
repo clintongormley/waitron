@@ -3,6 +3,7 @@ import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import type { TableOrderPaySummary } from "./till-table-order-pay-summary.js";
 import type { TableOrderDraftDishes } from "./till-table-order-draft-dishes.js";
+import { renderCloseEmailDialog } from "../widgets/invoice-email-dialog.js";
 import { paidTableFoot, tableOrderFoot } from "./table-order-foot-options.js";
 
 function dockSize(dock: HTMLElement, height: number, beside: boolean): void {
@@ -44,6 +45,7 @@ export class TableOrderDock {
   }
 
   disconnect(): void {
+    this.screen.paidBill?.leave();
     this.#dockSizing?.disconnect();
     this.#dockSizing = undefined;
     this.#sizedDock = undefined;
@@ -101,14 +103,17 @@ export class TableOrderDock {
   render(draft: WorkingOrderStore | null, finishRefusal: TemplateResult | typeof nothing) {
     const sent = this.screen.sentSelection.active;
     const paid = paidTableFoot(this.screen, draft);
+    const { paidBill, orderId } = this.screen;
+    const closes = this.options.pay().closesBill(draft);
     const balanceAtFoot = draft !== null || this.options.pay().footPays();
-    const hasFoot = balanceAtFoot || paid !== undefined;
+    const hasFoot = balanceAtFoot || paid !== undefined || closes;
     const docked = sent || hasFoot || finishRefusal !== nothing || this.screen.servedUndoPending;
     const sendHelp = draft !== null && !this.screen.tablePayFirst && draft.lineCount > 0;
     return {
       docked,
       foot: html`
         <slot name="served-undo"></slot>
+        ${renderCloseEmailDialog(this.screen, (orderId && paidBill?.emailStep(orderId)) || null)}
         ${this.options.dishes().undoBar("order")} ${finishRefusal}
         ${!sent && balanceAtFoot ? this.options.pay().stillToPay(draft) : nothing}
         ${
@@ -120,7 +125,7 @@ export class TableOrderDock {
                 ? html`<till-drag-bin data-draft-bin></till-drag-bin>`
                 : draft !== null && this.options.selecting()
                   ? this.options.dishes().selectionFoot(draft, this.screen.footRefusals)
-                  : this.#foot(draft, sendHelp, paid)
+                  : this.#foot(draft, sendHelp, paid, closes)
         }
       `,
     };
@@ -135,9 +140,16 @@ export class TableOrderDock {
     this.options.onMenu(paid);
   }
 
-  #foot(store: WorkingOrderStore | null, sendHelp: boolean, paid: PaidFoot) {
+  #foot(store: WorkingOrderStore | null, sendHelp: boolean, paid: PaidFoot, closes: boolean) {
+    const { paidBill, orderId } = this.screen;
     return tableOrderFoot(this.screen, store, {
       finish: paid !== undefined,
+      closes: closes
+        ? {
+            ...paidBill!.buttons(orderId!),
+            onPress: (way) => void paidBill!.press(orderId!, way),
+          }
+        : undefined,
       ...this.options.pay().footControls(store),
       help: sendHelp ? this.options.dishes().sendHelp() : undefined,
       selected: (line) => this.options.selected(line),

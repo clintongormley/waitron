@@ -2457,7 +2457,7 @@ describe("till-menu-browser", () => {
       await weigh.updateComplete;
       weigh
         .shadowRoot!.querySelector("till-numeric-pad")!
-        .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "0.5" } }));
+        .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "500" } }));
       await weigh.updateComplete;
       weigh.shadowRoot!.querySelector<HTMLElement>("wt-button.add")!.click();
       expect(store.lines).toEqual([{ product: almonds, quantity: "0.5" }]);
@@ -4603,7 +4603,7 @@ describe("typing a weighed dish's weight with a keyboard", () => {
 
   it("after tapping the tile, Enter adds the typed weight and does not pick the dish again", async () => {
     const { store, selected, weigh } = await weighHam();
-    await userEvent.keyboard("0.25");
+    await userEvent.keyboard("250");
     await weigh.updateComplete;
     await userEvent.keyboard("{Enter}");
     await weigh.updateComplete;
@@ -4618,7 +4618,7 @@ describe("typing a weighed dish's weight with a keyboard", () => {
     el.menu = undefined;
     await el.updateComplete;
     await blurAll();
-    await userEvent.keyboard("0.25{Enter}");
+    await userEvent.keyboard("250{Enter}");
     expect(store.lines).toEqual([]);
     expect(root(el).querySelector("till-tender-pay")).toBeNull();
   });
@@ -4646,7 +4646,7 @@ describe("typing a weighed dish's weight with a keyboard", () => {
     el.menu = undefined;
     await el.updateComplete;
     await blurAll();
-    await userEvent.keyboard("0.25{Enter}");
+    await userEvent.keyboard("250{Enter}");
     expect(store.lines).toEqual([]);
     expect(root(el).querySelector("till-tender-pay")).toBeNull();
   });
@@ -4656,7 +4656,7 @@ describe("typing a weighed dish's weight with a keyboard", () => {
     el.locked = true;
     await el.updateComplete;
     await blurAll();
-    await userEvent.keyboard("0.25");
+    await userEvent.keyboard("250");
     await weigh.updateComplete;
     expect(pad().value).toBe("");
   });

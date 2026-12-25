@@ -167,7 +167,7 @@ export class TableOrderSentView {
     const name = this.options.nameForLine(line);
     const isDish = parentQuantity === undefined;
     const label = isDish
-      ? dishQuantityText(name, times(decimal(line.quantity)), line.unitName)
+      ? dishQuantityText(name, times(decimal(line.quantity)), line)
       : storedExtraLabel({ ...line, name }, parentQuantity);
     return html`<div class="sent-fallback-row">
       <span class="sent-fallback-name"

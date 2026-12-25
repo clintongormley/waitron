@@ -21,11 +21,11 @@ import {
 } from "../state/pass-view.js";
 import { kitchenPortionKey, portionGroups } from "../state/portion-groups.js";
 import { nutritionIconStyles } from "./nutrition-icons.js";
-import { dishLineParts } from "./dish-format.js";
 import { groupName } from "./group-name.js";
 import { helpBadge, kitchenHelpStyles } from "./help-badge.js";
 import { kitchenDeviceHeader, type KitchenHeaderBoard } from "./kitchen-device-header.js";
 import {
+  cardQuantities,
   BoardWidth,
   columnHeading,
   dishAllergens,
@@ -37,6 +37,7 @@ import {
   measureBoard,
   overviewList,
 } from "./kitchen-board-parts.js";
+import { dishLineParts, type DishLineParts } from "./dish-format.js";
 import { kitchenAllergyBlock, kitchenAllergyStyles } from "./kitchen-allergy-block.js";
 import { kitchenCard, kitchenCardStyles, kitchenOrderNote } from "./kitchen-card.js";
 import { queueCrossRefs } from "./queue-crossrefs.js";
@@ -317,11 +318,7 @@ export class TillPassBoard extends LitElement {
       const row = members[0]!;
       const { item } = row;
       const parts = dishLineParts(
-        {
-          quantity: members.length === 1 ? item.qty : String(members.length),
-          unitName: item.unitName,
-          soldInEach: item.soldInEach,
-        },
+        { ...item, quantity: members.length === 1 ? item.qty : String(members.length) },
         item.name,
       );
       return { row, parts };
@@ -358,7 +355,7 @@ export class TillPassBoard extends LitElement {
           card.orders.length === 1 ? "" : ` #${order.orderNumber}`,
         ),
       ),
-      quantities: dishes.map(({ parts }) => parts.quantity),
+      quantities: cardQuantities(dishes.map(({ parts }) => parts)),
       body: html`<ul class="items">
         ${dishes.map(({ row, parts }) => this.#item(row, parts))}
       </ul>`,
@@ -376,7 +373,7 @@ export class TillPassBoard extends LitElement {
     });
   }
 
-  #item(view: ItemView, parts: ReturnType<typeof dishLineParts>): TemplateResult {
+  #item(view: ItemView, parts: DishLineParts): TemplateResult {
     const { item } = view;
     const held = item.phase === "held";
     return html`<li

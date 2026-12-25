@@ -1,8 +1,8 @@
 # Enviament fiscal
 
 A **Enviament fiscal** veuràs com s’envien els registres de facturació d’aquest servidor a l’AEAT,
-l’Agència Tributària, quins necessiten una decisió i quins tenen un avís. La pàgina no envia res
-per si sola. Un administrador pot enviar una esmena des d’un cas que ofereixi aquesta opció.
+l’Agència Tributària, quins necessiten una decisió i quins tenen un avís. Un administrador pot
+enviar una esmena des d’un cas que ofereixi aquesta opció.
 
 ## Obre la pàgina {#open}
 
@@ -65,6 +65,12 @@ a la impressora d’oficina o per correu electrònic.
 Si l’AEAT ha rebutjat una rectificació perquè tenia una data futura, el cas no demana cap dia.
 **Envia el tiquet rectificatiu** o, si corregeix una factura completa, **Envia la factura rectificativa**
 torna a emetre la rectificació, amb data d’avui.
+
+Quan l’hora del servidor és correcta i l’AEAT té la factura original, Waitron ho fa automàticament i
+ho indica a la pàgina **Avisos**. Si el compte s’ha reobert, espera que es torni a tancar. Waitron
+espera que ho facis tu si l’AEAT també rebutja la nova o si, després que s’emetés la rectificació
+rebutjada, aquest servidor s’ha restaurat des d’una còpia de seguretat o ha substituït un altre
+servidor.
 
 Si la factura simplificada rebutjada és l’abonament que es va emetre en convertir un tiquet en
 factura completa, Enviament fiscal només permet substituir l’abonament quan l’AEAT ja té el

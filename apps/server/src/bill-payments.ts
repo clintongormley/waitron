@@ -59,7 +59,7 @@ import { refuseWhileAdvanceCorrectionOpen } from "./bill-advances.js";
 import { refuseDiscountsNotHolding } from "./bill-discounts-crystallise.js";
 import { assertStillSignedIn } from "./till-session.js";
 import { refuseChangedInvoice } from "./merge-invoice.js";
-import { requireNothingToPay } from "./close-bill-access.js";
+import { requireNothingToPay, requireSeenRevision } from "./close-bill-access.js";
 import "./errors.js";
 import { CANCELLED } from "./cancelled-bill.js";
 import type { AttendanceRecorder } from "./attendance-capture.js";
@@ -389,6 +389,7 @@ async function closeZeroBillIn(
   }
 
   const payable = await requirePayableBill(tx, workingOrderId);
+  requireSeenRevision(workingOrderId, payable, req.revision);
   await requireReadyForPayment(tx, workingOrderId, payable, operator, req);
   if (diskFull) refuseForDiskStop(deps.log, workingOrderId);
   const reading = deps.clock.now();
@@ -737,7 +738,7 @@ export async function beginBillPayment(
         { ...deps, clock: pinnedAt(deps.clock, reading) },
         cfg,
         workingOrderId,
-        req,
+        { ...req, revision: payable.revision },
         operator,
         await readBillBalance(tx, workingOrderId, { total, now: reading.instant }),
         refusals.diskFull(),

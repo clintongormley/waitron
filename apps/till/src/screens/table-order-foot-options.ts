@@ -5,10 +5,10 @@ import type { CurrentOrders } from "../api/kitchen-api.js";
 import { emptyOpenBill } from "../state/bill-state.js";
 import { newOrderItems } from "../state/new-order-count.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
-import { renderOrderFoot } from "../widgets/order-foot.js";
+import { renderOrderFoot, type OrderFoot } from "../widgets/order-foot.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 
-function hasSentDishes(orders: CurrentOrders | null, billId: string | undefined): boolean {
+export function hasSentDishes(orders: CurrentOrders | null, billId: string | undefined): boolean {
   const onBill = (row: { workingOrderId: string }) => row.workingOrderId === billId;
   return (
     orders?.ungrouped.some(onBill) === true ||
@@ -73,6 +73,7 @@ export function paidTableFoot(screen: TillTableOrderScreen, draft: WorkingOrderS
 
 interface TableOrderFootControls {
   finish: boolean;
+  closes: OrderFoot["closes"];
   pays: boolean;
   help: TemplateResult | undefined;
   selected(line: OrderLine): boolean;
@@ -96,12 +97,12 @@ export function tableOrderFoot(
   store: WorkingOrderStore | null,
   controls: TableOrderFootControls,
 ): TemplateResult {
-  if (controls.finish)
+  if (controls.finish || controls.closes)
     return renderOrderFoot({
       payAmount: null,
       sendCount: null,
       onSend: controls.onSend,
-      onFinish: controls.onFinish,
+      ...(controls.finish ? { onFinish: controls.onFinish } : { closes: controls.closes }),
       busy: screen.busy || screen.newBillBusy,
       message: screen.footRefusals,
     });

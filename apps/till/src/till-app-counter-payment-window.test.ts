@@ -12,6 +12,7 @@ import { page, userEvent } from "vitest/browser";
 import { actionSheetPart, slidIn, formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import type { WtFormActions } from "@waitron/ui";
 import { deviceZonesFixture, deviceZonesFor } from "../test/device-zones.js";
+import { receiptPrinterEquipment } from "../test/pay-equipment-fixtures.js";
 import { COUNTER_PAID_PANES } from "../test/counter-paid-pane.js";
 import { TillApp } from "./till-app.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
@@ -101,17 +102,20 @@ function counterPaidScreen(el: TillApp) {
     ?.shadowRoot?.querySelector("till-paid-screen");
 }
 
-async function openSetMenuPay({
+async function openFreeSetMenu({
   method = "cash",
   smallScreen = false,
   balance = {},
+  reopened = false,
 }: {
   method?: "cash" | "manual" | "reader";
   smallScreen?: boolean;
   balance?: Parameters<typeof balanceOf>[0];
+  reopened?: boolean;
 } = {}) {
   const dish = { ...product, unitPrice: "0.00" };
   const id = "free-menu";
+  const box = { revision: 5, price: "0.00" };
   const receipt = { ...invoiceOf("0.00"), tender: { method: "unpaid" }, payments: [] };
   const closeZeroBill = vi.fn().mockResolvedValue(receipt);
   const api = stubApi({
@@ -123,34 +127,43 @@ async function openSetMenuPay({
         ...(method === "cash" ? till.capabilities : []),
         ...(method === "reader" ? [] : ["hand-keyed-card-payment"]),
         "integrated-card-payment",
+        "print-receipt",
       ],
     }),
+    getDeviceEquipment: vi.fn(async () => receiptPrinterEquipment()),
     retrieveWorkingOrder: vi.fn(async () => ({
       zoneId: null,
       id,
       orderNumber: 7,
-      revision: 0,
+      revision: box.revision,
       label: null,
       expectedEdit: null,
       dining: "takeaway",
       kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 0 },
       discounts: [],
+      invoiced: reopened,
       lines: [
         {
           workingOrderLineId: "dish-1",
           menuItemId: dish.menuItemId,
           quantity: "1.000",
-          product: dish,
+          product: { ...dish, unitPrice: box.price },
           setMenuId: "daily",
         },
       ],
     })),
-    getTabLines: vi.fn().mockResolvedValue({
-      revision: 0,
-      lines: [line({ id: "dish-1", name: dish.name, unitPriceGross: "0.00" })],
-    }),
+    getTabLines: vi.fn(async () => ({
+      revision: box.revision,
+      lines: [line({ id: "dish-1", name: dish.name, unitPriceGross: box.price })],
+    })),
     getBillBalance: vi.fn(async () =>
-      balanceOf({ workingOrderId: id, total: "0.00", outstanding: "0.00", ...balance }),
+      balanceOf({
+        workingOrderId: id,
+        revision: box.revision,
+        total: box.price,
+        outstanding: box.price,
+        ...balance,
+      }),
     ),
   });
   const { el } = await mountWidget<TillApp>("till-app", { api, smallScreen });
@@ -166,13 +179,33 @@ async function openSetMenuPay({
   emit(counter(), "retrieve-order", { id });
   await expect.poll(() => counter().store.id).toBe(id);
   await flush(el);
-  const tender = counter().shadowRoot!.querySelector("till-tender-pay")!;
-  await userEvent.click(tender.shadowRoot!.querySelector("[data-counter-pay]")!);
+  const foot = () => counter().shadowRoot!.querySelector("till-tender-pay")!.shadowRoot!;
+  const close = () =>
+    foot().querySelector<HTMLElementTagNameMap["wt-button"]>('[data-foot="close-print"]');
+  const ready = () =>
+    expect.poll(() => close() !== null && !close()!.disabled && !close()!.loading).toBe(true);
+  if (!reopened) await ready();
+  pastEarlyPress();
+  return { api, el, counter, foot, close, ready, box, id, closeZeroBill, receipt };
+}
+
+/** Pay as it opens on a free set menu whose bill was reopened, which has no closing buttons. */
+async function openSetMenuPay({
+  balance,
+  ...setup
+}: Omit<NonNullable<Parameters<typeof openFreeSetMenu>[0]>, "reopened"> = {}) {
+  const opened = await openFreeSetMenu({
+    ...setup,
+    balance: { saleId: "sale-1", ...balance },
+    reopened: true,
+  });
+  const { el, id, foot } = opened;
+  await userEvent.click(foot().querySelector("[data-counter-pay]")!);
   await expect.poll(() => dialog(el)?.balance?.workingOrderId).toBe(id);
   await flush(el);
   pastEarlyPress();
   const confirm = page.getByRole("button", { name: t("action.confirm_payment"), exact: true });
-  return { api, el, confirm, id, closeZeroBill, receipt };
+  return { ...opened, confirm };
 }
 
 it.each(["cash", "manual", "reader"] as const)(
@@ -270,6 +303,101 @@ it("asks staff to reopen Pay when the changed zero bill cannot be read again", a
     .toBe(t("bill_pay.read_failed"));
   expect((await payRefusal(el))!.checkVisibility()).toBe(true);
   expect(inDialog(el, "[data-pay-balance]")).toBeNull();
+});
+
+it.each(["cash", "manual", "reader"] as const)(
+  "closes a free Counter set menu from its button on a %s till",
+  async (method) => {
+    const { api, el, close, id, closeZeroBill } = await openFreeSetMenu({ method });
+    expect(text(close())).toBe("Close and print");
+    const button = close()!;
+    button.click();
+    button.click();
+    await expect.poll(() => vi.mocked(api.printReceipt).mock.calls.length).toBe(1);
+    expect(closeZeroBill).toHaveBeenCalledExactlyOnceWith(
+      id,
+      expect.objectContaining(
+        method === "cash" ? { method: "cash" } : { method: "card", entry: method },
+      ),
+    );
+    expect(dialog(el)).toBeNull();
+  },
+);
+
+it("offers a free Counter set menu its closing buttons in Pay's place on a phone", async () => {
+  const { counter, foot, close } = await openFreeSetMenu({ smallScreen: true });
+  expect(counter().shadowRoot!.querySelector("[data-service-zone]")).toBeNull();
+  expect(close()!.checkVisibility()).toBe(true);
+  expect(counter().shadowRoot!.querySelector("till-total")?.checkVisibility()).toBe(true);
+  expect(foot().querySelector("[data-counter-pay]")).toBeNull();
+});
+
+it("releases a finished free order from the Counter basket", async () => {
+  const { counter, close, id } = await openFreeSetMenu();
+  close()!.click();
+  await expect.poll(() => counter().store.id).not.toBe(id);
+  expect(counter().store.lines).toHaveLength(0);
+});
+
+it("still closes a free Counter set menu after a declined card", async () => {
+  const { close, closeZeroBill } = await openFreeSetMenu({
+    balance: { payments: [paymentOf({ state: "declined", receivedAt: null })] },
+  });
+  close()!.click();
+  await expect.poll(() => closeZeroBill.mock.calls.length).toBe(1);
+});
+
+it.each([
+  [
+    { code: "clock.unconfirmed" },
+    "Can't be recorded: the box is waiting for its time to be confirmed.",
+  ],
+  [new TypeError("Network request failed"), "The box did not answer."],
+] as const)("keeps the order when its close is refused with %s", async (refusal, message) => {
+  const { el, counter, close, ready, id, closeZeroBill } = await openFreeSetMenu();
+  closeZeroBill.mockRejectedValue(refusal);
+  close()!.click();
+  await expect.poll(() => text(appRefusal(el))).toBe(message);
+  expect(appRefusal(el)!.checkVisibility()).toBe(true);
+  expect(counter().store.id).toBe(id);
+  await ready();
+});
+
+it("offers Pay for the new amount when the box refuses the close because the bill changed", async () => {
+  const { close, foot, box, closeZeroBill } = await openFreeSetMenu();
+  closeZeroBill.mockImplementation(async () => {
+    Object.assign(box, { revision: 6, price: "4.00" });
+    throw { code: "management.request_invalid", field: "amount" };
+  });
+  close()!.click();
+  await expect.poll(() => text(foot().querySelector("[data-counter-pay]"))).toContain("4.00");
+  expect(close()).toBeNull();
+});
+
+it("closes a free Counter order at the revision its screen showed, and reads it again when that is out of date", async () => {
+  const { close, counter, ready, box, closeZeroBill } = await openFreeSetMenu();
+  closeZeroBill.mockImplementationOnce(async () => {
+    box.revision = 6;
+    throw { code: "working_order.out_of_date" };
+  });
+  close()!.click();
+  await expect.poll(() => counter().store.revision).toBe(6);
+  await ready();
+  pastEarlyPress();
+  close()!.click();
+  await expect.poll(() => closeZeroBill.mock.calls.length).toBe(2);
+  expect(closeZeroBill.mock.calls.map(([, bill]) => bill.revision)).toEqual([5, 6]);
+});
+
+it("says so when the changed zero bill cannot be read again", async () => {
+  const { el, api, close, counter, id, closeZeroBill } = await openFreeSetMenu();
+  vi.mocked(api.retrieveWorkingOrder).mockRejectedValue(new TypeError("Network request failed"));
+  closeZeroBill.mockRejectedValue({ code: "working_order.out_of_date" });
+  close()!.click();
+  await expect.poll(() => text(appRefusal(el))).not.toBe("");
+  expect(appRefusal(el)!.checkVisibility()).toBe(true);
+  expect(counter().store.id).toBe(id);
+  expect(closeZeroBill).toHaveBeenCalledOnce();
 });
 
 it("persists the first Counter payment before opening the window, then offers the remaining tender", async () => {

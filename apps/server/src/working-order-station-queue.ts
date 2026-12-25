@@ -47,7 +47,7 @@ import { type StationQueueMove, readStationQueueMoves } from "./station-queue-mo
 import type { WorkingOrderStatus } from "./working-order-context.js";
 import { passStationsByGroup } from "./working-order-pass-groups.js";
 import type { TicketState } from "./kitchen-ticket-state.js";
-import { readStaffUnitNames } from "./staff-unit-names.js";
+import { readStaffUnitNames, unitCode, type StaffUnit } from "./staff-unit-names.js";
 
 /** One unserved, fired line of an open tab, as `listTablesWithState`'s JSON aggregate emits it. */
 interface UnservedLine {
@@ -91,6 +91,7 @@ export interface QueueModifier {
   amount?: string;
   /** The measured extra's unit abbreviation by language, sent with `amount`. */
   unitName?: Record<string, string>;
+  hardwareUnit?: StaffUnit["hardwareUnit"];
   /** The extra's OWN allergens, shown beside the dish's own, never folded into them. */
   addAllergens?: ProductAllergens | null;
 
@@ -103,6 +104,7 @@ export interface QueueCrossRef {
   perDish?: number;
   amount?: string;
   unitName?: Record<string, string>;
+  hardwareUnit?: StaffUnit["hardwareUnit"];
   stationName: string | null;
   addAllergens?: ProductAllergens | null;
   suitableFor?: string[] | null;
@@ -138,6 +140,7 @@ export interface StationQueueItem {
   /** What is left to serve: the amount sent less the amount served. */
   quantity: string;
   unitName: Record<string, string> | null;
+  hardwareUnit?: StaffUnit["hardwareUnit"];
   unitPrecision: number | null;
   /** Counted in Each, whose unit the kitchen screen leaves out. */
   soldInEach: boolean;
@@ -174,6 +177,7 @@ export interface ElsewhereItem {
   name: string;
   quantity: string;
   unitName: Record<string, string> | null;
+  hardwareUnit?: StaffUnit["hardwareUnit"];
   unitPrecision: number | null;
   soldInEach: boolean;
   stationName: string;
@@ -217,6 +221,7 @@ export function queueExtrasQuery(tx: Transaction, lineIds: string[]) {
       ...publishedLineColumns,
       parentLineId: workingOrderLines.parentLineId,
       unitName: workingOrderLines.unitName,
+      hardwareUnit: workingOrderLines.hardwareUnit,
       name: workingOrderLines.name,
       kitchenName: workingOrderLines.kitchenName,
       variantName: workingOrderLines.variantName,
@@ -285,6 +290,7 @@ export async function readQueueSubItems(
         : {
             amount: divideDecimal(quantity, dishes, QUANTITY_SCALE),
             unitName: unitNames.get(child.id) ?? child.unitName,
+            ...unitCode(child.hardwareUnit),
           };
     if (child.ticketId !== null) {
       const refs = crossRefsByLine.get(child.parentLineId!) ?? [];
@@ -457,6 +463,7 @@ export async function listStationQueues(
       optionSnapshots: workingOrderLines.optionSnapshots,
       quantity: sql<number>`${firedQuantity} - ${workingOrderLines.servedQuantity}`,
       unitName: workingOrderLines.unitName,
+      hardwareUnit: workingOrderLines.hardwareUnit,
       unitPrecision: workingOrderLines.unitPrecision,
       lineNo: workingOrderLines.lineNo,
       courseId: ticketItems.courseId,
@@ -601,6 +608,7 @@ export async function listStationQueues(
                   name: item.name,
                   quantity: item.quantity,
                   unitName: unitNames.get(item.workingOrderLineId) ?? item.unitName,
+                  ...unitCode(item.hardwareUnit),
                   unitPrecision: item.unitPrecision,
                   soldInEach: restSoldInEach.has(item.workingOrderLineId),
                   stationName: item.stationName,
@@ -638,6 +646,7 @@ export async function listStationQueues(
       optionSnapshots: row.optionSnapshots,
       quantity: thousandthsToDecimal(row.quantity),
       unitName: unitNames.get(row.workingOrderLineId) ?? row.unitName,
+      ...unitCode(row.hardwareUnit),
       unitPrecision: row.unitPrecision,
       soldInEach: soldInEach.has(row.workingOrderLineId),
       modifiers: modifiersByParent.get(row.workingOrderLineId) ?? [],

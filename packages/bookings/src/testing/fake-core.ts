@@ -213,7 +213,7 @@ export function fakeCore(cfg: FakeCoreConfig): FakeCore {
       if (held !== undefined) throw new AppError("tab.already_open", { tableId: req.tableId });
       const [party] = await tx
         .insert(parties)
-        .values({ guestCount: req.guestCount, openedBy: req.operatorId })
+        .values({ guestCount: req.guestCount, openedBy: req.operatorId, name: req.name })
         .returning({ id: parties.id });
       const tabId = randomUUID();
       nextOrderNumber += 1;

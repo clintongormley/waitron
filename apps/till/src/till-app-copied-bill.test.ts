@@ -62,6 +62,14 @@ async function pressPay(el: TillApp): Promise<void> {
   await flush(el);
 }
 
+/** Presses the button a paid bill has in Pay's place; the box asks about the copy first. */
+async function pressClose(el: TillApp): Promise<void> {
+  const cause = { code: "copied_bill.unanswered", status: 409, workingOrderId: "wo-4" };
+  api.closeZeroBill = vi.fn().mockRejectedValue(cause);
+  tableOrder(el).shadowRoot!.querySelector<HTMLElement>("[data-foot^=close-]")!.click();
+  await flush(el);
+}
+
 async function inSheet(el: TillApp, selector: string): Promise<void> {
   await vi.waitFor(() => expect(sheet(el)).not.toBeNull());
   const open = sheet(el)!;
@@ -670,7 +678,7 @@ it("Not paid on a bill already paid in full shows its receipt as any settled bil
       ]),
     getFiledTicket,
   });
-  await pressPay(el);
+  await pressClose(el);
   // A settled bill stays on its party's bills, so the till stays on it.
   vi.mocked(api.getPartyBills).mockResolvedValue([
     billOf({ status: "settled", revision: 6, outstanding: "0.00", hasPayments: true }),
@@ -697,7 +705,7 @@ it("Not paid on a bill already paid in full shows no receipt once staff have mov
       ]),
     getFiledTicket,
   });
-  await pressPay(el);
+  await pressClose(el);
   vi.mocked(api.getBillBalance).mockImplementation(
     () => new Promise((resolve) => (release = resolve)),
   );

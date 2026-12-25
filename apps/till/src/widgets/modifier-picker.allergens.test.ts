@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
+import { EACH_UNIT_ID } from "@waitron/menu/src/unit-validation.js";
 import {
   choiceSelected,
   cleanupWidgets,
@@ -32,7 +33,7 @@ const extra = (
   },
   portion: "1",
   unit: {
-    id: "each",
+    id: EACH_UNIT_ID,
     staffName: "Each",
     staffAbbreviation: "ea",
     name: { en: "Each" },

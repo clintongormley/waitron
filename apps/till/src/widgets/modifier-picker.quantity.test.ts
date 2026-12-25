@@ -1,9 +1,15 @@
 import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { formatMoney } from "@waitron/shared";
 import type { WtInput, WtButton, WtStepper } from "@waitron/ui";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import type { TillProduct } from "../api/menu-api.js";
-import type { TillModifierPicker, ModifierConfirmDetail } from "./modifier-picker.js";
+import { productUnit } from "./product-name.js";
+import type {
+  TillModifierPicker,
+  ModifierChangeDetail,
+  ModifierConfirmDetail,
+} from "./modifier-picker.js";
 import {
   cleanupWidgets,
   mountWidget,
@@ -46,8 +52,9 @@ it("A738 a retained Save cannot confirm after the picker becomes read-only", asy
 it.each([
   ["en-GB", "each", "2", "2"],
   ["es-ES", "each", "2", "2"],
-  ["en-GB", "weight", "0.350", "0.35 kg"],
-  ["es-ES", "weight", "0.350", "0,35 kg"],
+  ["en-GB", "weight", "0.350", "350 g"],
+  ["es-ES", "weight", "0.350", "350 g"],
+  ["es-ES", "weight", "1.375", "1,375 kg"],
 ] as const)(
   "names a sent row's quantity in %s, sold by %s, with a weighed amount's unit",
   async (locale, pricingUnit, quantity, shown) => {
@@ -366,6 +373,109 @@ describe("a weighed row's amount on the till keypad", () => {
     });
     expect(el.shadowRoot!.querySelector('wt-input[name="quantity"]')).not.toBeNull();
     expect(el.shadowRoot!.querySelector("till-numeric-pad")).toBeNull();
+  });
+});
+
+describe("a dish priced per kilogram is typed in grams", () => {
+  async function open(props: Partial<TillModifierPicker> = {}) {
+    const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
+      product: { ...product, unitPrice: "10.00", pricingUnit: "weight" },
+      quantity: "1.250",
+      lineDetails: true,
+      initialSelections: {},
+      ...props,
+    });
+    const sent: ModifierConfirmDetail[] = [];
+    el.addEventListener("wt-modifier-confirm", (e) =>
+      sent.push((e as CustomEvent<ModifierConfirmDetail>).detail),
+    );
+    const field =
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-price-input"]>('[name="quantity"]')!;
+    const enter = async (value: string) => {
+      field.dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
+      await el.updateComplete;
+    };
+    return { el, sent, field, enter };
+  }
+  const save = (el: TillModifierPicker) => el.shadowRoot!.querySelector<WtButton>(".confirm")!;
+
+  it("opens in grams, prices what is typed and saves kilograms", async () => {
+    const { el, sent, field, enter } = await open();
+    expect([field.value, field.getAttribute("unit")]).toEqual(["1250", "g"]);
+    await enter("200");
+    expect(field.value).toBe("200");
+    expect(save(el).textContent).toContain(formatMoney("2.00", currentLocale()));
+    save(el).click();
+    expect(sent[0]?.quantity).toBe("0.2");
+  });
+
+  it("saves 0200 typed over 75 as 200 g, and refuses an amount too long to save", async () => {
+    const { el, sent, field } = await open();
+    const input = field.shadowRoot!.querySelector("input")!;
+    await userEvent.fill(input, "75");
+    await userEvent.fill(input, "9".repeat(20));
+    save(el).click();
+    await el.updateComplete;
+    expect(sent).toEqual([]);
+    expect(field.error).toBe(t("line.amount_whole"));
+    await userEvent.fill(input, "0200");
+    await el.updateComplete;
+    save(el).click();
+    expect(sent[0]?.quantity).toBe("0.2");
+  });
+
+  it.each([
+    ["grams", { hardwareUnit: "g" as const, precision: 0 }, "2", "2"],
+    ["a venue's own unit", { hardwareUnit: null, precision: 3 }, "2", "2"],
+  ])("shows what Save will send once the unit changes to %s", async (_name, unit, shown, saved) => {
+    const { el, sent, field, enter } = await open();
+    await enter("2000");
+    el.product = { ...el.product, unit: { ...productUnit(el.product), ...unit } };
+    await el.updateComplete;
+    expect(field.value).toBe(shown);
+    save(el).click();
+    expect(sent[0]?.quantity).toBe(saved);
+  });
+
+  it("empties a refused amount once the unit changes, and still refuses it", async () => {
+    const { el, sent, field, enter } = await open();
+    await enter("12.5");
+    const unit = { ...productUnit(el.product), hardwareUnit: "g" as const, precision: 0 };
+    el.product = { ...el.product, unit };
+    await el.updateComplete;
+    expect(field.value).toBe("");
+    save(el).click();
+    await el.updateComplete;
+    expect(sent).toEqual([]);
+    expect(field.error).toBe(t("line.amount_whole"));
+  });
+
+  it("has nothing to save once the opening amount is typed again", async () => {
+    const { el, enter } = await open();
+    await enter("200");
+    expect(save(el).disabled).toBe(false);
+    await enter("1250");
+    expect(save(el).disabled).toBe(true);
+  });
+
+  it("refuses 12.5, keeps it in the field, and never sends it as kilograms", async () => {
+    const { el, sent, field, enter } = await open({ inline: true });
+    const reported: ModifierChangeDetail[] = [];
+    el.addEventListener("wt-modifier-change", (e) =>
+      reported.push((e as CustomEvent<ModifierChangeDetail>).detail),
+    );
+    await enter("12.5");
+    expect(reported.at(-1)).toMatchObject({ changed: true, quantity: "" });
+    el.confirm();
+    await el.updateComplete;
+    expect(sent).toEqual([]);
+    expect(reported.at(-1)).toMatchObject({ savable: false, quantity: "" });
+    expect([field.value, field.error]).toEqual(["12.5", t("line.amount_whole")]);
+    await enter("12.55");
+    expect(field.value).toBe("12.55");
+    await enter("125");
+    el.confirm();
+    expect(sent[0]?.quantity).toBe("0.125");
   });
 });
 

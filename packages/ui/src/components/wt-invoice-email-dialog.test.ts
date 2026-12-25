@@ -1,5 +1,5 @@
-import { afterEach, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
 import { cleanup, formMessageOf, frames, host, mount } from "../test-helpers.js";
 import {
   emailLabels as labels,
@@ -29,6 +29,27 @@ it("sizes the address field from the form width token", async () => {
   expect(getComputedStyle(field).width).toBe("220px");
   form.style.setProperty("--wt-form-max-width", "260px");
   expect(getComputedStyle(field).width).toBe("260px");
+});
+
+it("stacks its buttons on an upright phone only when asked, and follows a turn", async () => {
+  onTestFinished(() => page.viewport(414, 896));
+  await page.viewport(390, 844);
+  const { form, dialog, send, actions } = await open();
+  const cancel = dialog.querySelector<HTMLElement>("[data-email-cancel]")!;
+  const boxes = () => [cancel, send].map((button) => button.getBoundingClientRect());
+  expect(actions.hasAttribute("stacked")).toBe(false);
+  await expect.poll(() => boxes()[1]!.top - boxes()[0]!.top).toBe(0);
+  form.stackOnPhone = true;
+  await expect.poll(() => actions.hasAttribute("stacked")).toBe(true);
+  await expect.poll(() => boxes()[1]!.top >= boxes()[0]!.bottom).toBe(true);
+  expect(boxes()[1]!.width).toBe(boxes()[0]!.width);
+  for (const [width, height] of [
+    [844, 390],
+    [1024, 768],
+  ] as const) {
+    await page.viewport(width, height);
+    await expect.poll(() => actions.hasAttribute("stacked")).toBe(false);
+  }
 });
 
 it("links the optional delivery note to the address field", async () => {

@@ -70,7 +70,7 @@ El total inclou tot el que hi afegeixis. Si has cobrat de més per una comanda, 
 un import pendent. Per retornar un excés de cobrament o quedar-te’l com a propina després d’editar la comanda,
 fes servir el botó de tornar enrere del navegador per desar els canvis i torna a obrir la comanda.
 
-Per acabar un menú de 0,00 € al Taulell, tria **Cobra** i després **Confirma el cobrament**.
+Per acabar un menú de 0,00 € al Taulell, [tanca’n el compte](table-service.md#close-paid-bill).
 
 Afegeix un article abans de cobrar o enviar una comanda.
 
@@ -329,10 +329,19 @@ Si **Local** perd la connexió amb el servidor, tria **Torna-ho a provar** per t
 ## Cerca un compte o tiquet {#find-a-bill}
 
 Obre **Cerca un compte o tiquet** des de **Més** (☰).
-**Cerca un compte o tiquet** mostra les vendes acabades, de més recents a més antigues. Fes servir el camp de cerca de dalt per trobar un
-número, una taula, un nom, els últims dígits d’una targeta o un import, com ara 80,52. La llista s’obre amb les vendes d’avui. Per trobar-ne una d’anterior, tria els dies
-amb el botó de sota de la cerca. Tria **Qualsevol data** o tria **Des de / Fins a** i introdueix totes dues
-dates. Els botons del costat mostren les vendes d’una
+**Cerca un compte o tiquet** mostra les vendes acabades, de més recents a més antigues, i s’obre amb les
+d’avui. Al camp de cerca de dalt pots escriure el nom, el telèfon o el correu d’un client, una taula, un
+número de comanda, de tiquet o de factura, els quatre últims dígits d’una targeta o un import, com ara
+80,52. També serveixen el nom i el telèfon d’una reserva.
+
+Quan escrius, se cerca en totes les dates i el botó de sota de la cerca indica **Qualsevol data**. Per
+cercar només en uns dies concrets, tria’ls amb aquest botó o tria **Des de / Fins a** i introdueix totes
+dues dates. La teva tria es manté quan escrius.
+
+Un número troba primer la comanda, el tiquet o la factura amb aquest número exacte. Si escrius dos dígits
+o més, també troba els números més llargs que comencen així: 118 troba la comanda 1187.
+
+Els altres botons de sota de la cerca mostren les vendes d’una
 persona o d’un tipus, com ara les devolucions. Damunt de les vendes, una franja compta els comptes que els clients han deixat
 sense pagar i les comandes de taulell que encara no has acabat. Toca-la i tria’n un per obrir-lo. Les devolucions encara
 pendents, incloses les de targeta que esperen la companyia de la targeta, tenen una franja pròpia a
@@ -925,8 +934,9 @@ un suc venut per mil·lilitres, toca el plat, introdueix la quantitat al camp o 
 i tria **Afegeix**. Per exemple, 250 ml van en una sola línia. Abans d’enviar el plat, toca’n la fila i tria
 **Opcions** per editar la quantitat al teclat numèric. En una taula, **Serveix** a la fila enviada serveix tota la quantitat.
 Si la quantitat és zero o té massa decimals per a la unitat, **Afegeix** o **Desa** mostra el motiu
-en vermell sota la quantitat. El botó continua gris fins que la corregeixes. Per indicar mil·lilitres sencers, introdueix
-**250**, per exemple, sense separador decimal.
+en vermell sota la quantitat. El botó continua gris fins que la corregeixes. Escriu grams si el plat té el preu per quilogram
+i mil·lilitres si el té per litre, sense separador decimal: **1250** per a 1,25 kg o **250** per a
+250 ml.
 
 En una taula o al taulell pots afegir fins a 99 racions d’un mateix plat alhora.
 
@@ -959,7 +969,7 @@ estreta, **Carta** obre els plats i **Comanda** et torna al tiquet.
 Si **Cobra** o **Envia** et demana un **Nom per a la recollida**, introdueix el nom que diràs quan la
 comanda estigui a punt. Comprova **Per menjar aquí** o **Per emportar** si apareixen totes dues opcions. Si **Cobra** o **Envia** et demana
 les al·lèrgies, tria **Cap** o **Afegeix al·lèrgies**. Introdueix el nom de cada comensal i els al·lèrgens
-que ha d’evitar, i selecciona els seus plats. Si dos plats tenen el mateix nom, comprova’n la quantitat abans de marcar-ne un. Per exemple, `Peix 0,5 kg` és mig quilo. Si la cuina ha tancat, treu els plats indicats o tria **Envia igualment** si la cuina hi està d’acord. Després toca
+que ha d’evitar, i selecciona els seus plats. Si dos plats tenen el mateix nom, comprova’n la quantitat abans de marcar-ne un. Per exemple, `Peix 500 g` és mig quilo. Si la cuina ha tancat, treu els plats indicats o tria **Envia igualment** si la cuina hi està d’acord. Després toca
 **Cobra** o **Envia** per continuar.
 
 En una comanda de taulell ja enviada, tria **⋮** → **Tanca sense cobrar**. Revisa quins plats
@@ -1016,8 +1026,9 @@ del peu et diu quants plats nous tens i quant afegeixen al compte, per exemple *
 plats nous · +36,50 €**. Toca’l per veure la comanda i enviar-la des d’allà.
 
 A **Comanda**, al peu de la pantalla hi ha **Carta**, **Cobra** amb l’import del compte i **Envia**
-amb el nombre de plats que s’enviaran, per exemple **Envia’n 5**. Un cop cobrat tot el compte de la taula, si no
-queden plats per enviar, hi veus **Carta** i **Tanca la taula**. La capçalera de cada torn damunt dels plats nous
+amb el nombre de plats que s’enviaran, per exemple **Envia’n 5**. Quan en un compte obert no queda res per pagar,
+en lloc de **Cobra** i **Envia** hi ha els [botons per tancar-lo](table-service.md#close-paid-bill). Un cop cobrats i tancats tots els comptes
+amb plats, si no queden plats per enviar, hi veus **Carta** i **Tanca la taula**. La capçalera de cada torn damunt dels plats nous
 indica quan s’enviaran a la cuina. Els plats marcats **s’envia ara** s’envien quan toques Envia. Un torn en espera queda pendent fins que
 l’enviïs. En qualsevol tanda, envia els plats per compartir i els principals alhora per començar els primers i
 deixar els segons en espera. A la demostració espanyola, Begudes s’envia directament a la seva estació i les pots servir
@@ -1224,11 +1235,12 @@ no s’han desat.**, amb **Descarta els canvis** i **Actualitza la comanda**. Un
 caixa es queda a la pantalla marcat **Pagat**. Mantén el compte obert per veure els plats que hi enviï
 una altra caixa.
 
-Quan s’hagi cobrat tota la taula i no hi hagi plats per enviar, tria **Tanca la taula** al peu de la
-comanda quan marxin els clients. Per a una altra tanda, toca **Carta** al costat en un mòbil o toca un plat en
+Quan s’hagin cobrat i tancat tots els comptes amb plats i no hi hagi plats per enviar, tria
+**Tanca la taula** al peu de la comanda quan marxin els clients. Per a una altra tanda, toca **Carta** al costat en un mòbil o toca un plat en
 una caixa de pantalla ampla. La caixa obre un compte buit per a la tanda.
 
-Si encara no s’ha cobrat tot o queden plats per enviar, al peu hi ha **Cobra** i **Envia**. **Envia** és gris si no tens res per enviar.
+Si encara no s’ha cobrat tot o queden plats per enviar, al peu hi ha **Cobra** i **Envia**, o bé els
+[botons per tancar el compte](table-service.md#close-paid-bill) si no hi queda res per pagar. **Envia** és gris si no tens res per enviar.
 **Cobra** mostra el que queda per pagar d’aquest compte,
 inclosos els plats encara pendents d’enviar i descomptant els pagaments amb targeta que encara esperen resposta. Si no tens **Cobra pagaments**, l’import apareix a **Per pagar** en lloc de
 **Cobra**. Si més d’un compte encara té un import per pagar, cerca **Pendent de pagar en aquesta taula**. Inclou
@@ -1261,6 +1273,15 @@ pantalla i l’imprimeix, o llista els plats encara pendents de servir.
 Si has cobrat de més, tria **Retorna** o **Conserva com a propina** a **Tanca la taula**.
 Quan conserves tot el que has cobrat de més com a propina, es registren el teu nom i l’hora.
 Quan hagis liquidat tots els comptes, torna a triar **Tanca la taula**.
+
+Si a la taula no queda res per pagar, però un compte amb plats encara és obert i no s’ha reobert,
+**Tanca la taula** el mostra amb **Tiquet per imprimir** o **Factura per imprimir**, o amb
+**Tiquet per emetre** o **Factura per emetre** si aquest dispositiu no té permís per imprimir-lo
+o s’envia per correu.
+Tria **Tanca la taula** en aquesta finestra per tancar aquests comptes, emetre el tiquet o la factura
+completa de cadascun i tancar la taula. Si queda algun plat per servir, la caixa t’ho pregunta quan els
+comptes ja són tancats. Si aquest dispositiu no té impressora de tiquets o no pot imprimir tiquets, els
+comptes es tanquen igualment, la caixa t’avisa i els tiquets apareixen a **Avisos** del tauler.
 
 Si un client marxa sense pagar o els clients marxen abans que se’ls serveixi res, selecciona el compte,
 obre **⋮** i tria **Tanca sense cobrar**. Els plats del compte es mostren en tres
@@ -1827,8 +1848,8 @@ Per cancel·lar una comanda de recollida ja pagada abans de lliurar-la, obre-la 
 
 Si falla la devolució a la targeta, la comanda continua cancel·lada. A **Avisos** del tauler
 veuràs el número de comanda i quant queda per retornar. A la caixa, obre
-**Cerca un compte o tiquet** i cerca el tiquet pel número de comanda. Inclou la data
-del tiquet a la cerca. Comprova el saldo abans de retornar-lo.
+**Cerca un compte o tiquet** i cerca el tiquet pel número de comanda.
+Comprova la data del tiquet i el saldo abans de retornar-lo.
 Si ja hi ha una devolució en curs, obre-la a la franja de devolucions de dalt per acabar-la.
 
 Per reprendre una comanda d’algú de l’equip, cerca-la a **Aparcades** aquí o a **Totes les zones**.
@@ -1933,7 +1954,7 @@ tria l’opció del costat. Diu **Factura separada** quan el pagament té dades 
 Per afegir una propina amb targeta a aquest pagament, tria **Indica la propina**.
 
 A **Plats**, comprova les opcions i els extres sota el nom del plat per triar els plats
-correctes. Les quantitats dels extres són per a un plat. Pots veure-hi `Olives × 2` o `Formatge 0,25 kg` encara que
+correctes. Les quantitats dels extres són per a un plat. Pots veure-hi `Olives × 2` o `Formatge 250 g` encara que
 la fila contingui diverses racions. Toca una fila per triar-ne totes les racions. Fes servir **−** i **+** a sota per canviar-ne el
 nombre. Un plat venut a pes es paga sencer. Cada menú té una fila amb el seu preu. Els plats mostren
 els suplements i extres de pagament. Tria tots els plats del menú per cobrar-los junts.
@@ -1994,7 +2015,7 @@ Si els clients han pagat 5,00 € de més i els volen deixar de propina, tria **
 Es registren els 5,00 € sencers, tant si han pagat en efectiu com amb targeta o de totes dues maneres.
 Ho pots fer encara que el local hagi desactivat les propines en cobrar.
 
-Quan vegis la confirmació de devolució d’un compte que suma 0,00 €, tria **Efectiu** o **Targeta**
+Quan vegis la confirmació de devolució d’un compte reobert que suma 0,00 €, tria **Efectiu** o **Targeta**
 i **Confirma el cobrament** de 0,00 € per tancar-lo.
 
 **Un tiquet o una factura propis.** Quan un client paga una part d’un compte que encara no té factura,
@@ -2132,6 +2153,25 @@ però no s’ha registrat el pagament, obre **Comprova els pagaments amb targeta
 del tauler, i segueix els passos de
 [Ha fallat la comprovació d’un cobrament amb targeta](table-service.md#card-check-failed). No tornis a cobrar a una targeta si saps que el
 cobrament ja s’ha fet.
+
+## Tanca un compte sense res per pagar {#close-paid-bill}
+
+Quan un compte obert amb plats suma 0,00 €, o els clients ja han pagat exactament el que suma,
+apareixen **Tanca i imprimeix** i **Tanca i envia per correu** en lloc de **Cobra**, tant en una taula
+com al Taulell. Tria com vol el client el tiquet o la factura completa: el compte es tanca i s’emet el
+document. **Tanca i envia per correu** demana abans l’adreça electrònica.
+
+Per a un tiquet, una caixa que no pot imprimir només mostra **Tanca i envia per correu**. Si el tiquet no es pot imprimir
+ni enviar per correu, la caixa mostra **Tanca el compte** i el tiquet apareix després a **Avisos** del
+tauler.
+
+Si aquest dispositiu no té cap impressora assignada per al document, **Tanca i imprimeix** tanca el compte i
+després obre **Document per al client**. Tria-hi una altra impressora, o **Envia per correu electrònic**
+quan aparegui.
+
+Aquests botons no apareixen mentre el compte té plats per enviar, excepte en un Taulell que cobra abans
+d’enviar. Tampoc no apareixen mentre hi ha un pagament amb targeta o una devolució en curs, en un compte
+reobert ni en un compte de 0,00 € que només té una propina.
 
 ## Descompta el pagament d’una reserva {#booking-payment}
 

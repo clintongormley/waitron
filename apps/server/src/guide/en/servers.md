@@ -418,7 +418,11 @@ After a box becomes the main box, open **Backups** and check that each backup fo
 Open setup at the box's own address, usually `https://waitron.local`, not at its IP address. Choose **Prepare your restaurant**
 and enter the administrator’s details. If setup then offers **Sign in to Waitron Cloud**, choose it
 and sign in or create an account. Setup resumes at the venue form in the same tab. The box connects
-the venue to Cloud after you save it and the box restarts. Check **System → Cloud services** for the connection.
+the venue to Cloud after you save it and the box restarts. Setup’s last page
+says whether the box connected; you can also check **System → Cloud services**.
+
+The venue form names the Waitron Cloud account you signed in with. If it is the wrong one, choose
+**Use another account** and sign in again. Setup keeps the administrator’s details.
 
 Until you save the venue, you can start the sign-in again if it expires or you move to another
 device. On another device, open setup at the same address and enter the administrator’s details

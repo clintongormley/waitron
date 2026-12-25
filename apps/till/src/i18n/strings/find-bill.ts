@@ -81,7 +81,7 @@ export const catalanFindBill = {
   "find_page.load_failed": "No s’ha pogut carregar la llista.",
   "find_page.loading": "S’està carregant",
   "find_page.none": "Cap resultat",
-  "find_page.transaction_search": "Número, taula, nom, targeta o import",
+  "find_page.transaction_search": "Nom, tel., número, taula o import",
   "find_page.corrections": "Devolucions en curs",
   "find_page.counter_orders": "Comandes de taulell",
   "find_page.unpaid_and_counter_orders": "Comptes sense pagar i comandes de taulell",

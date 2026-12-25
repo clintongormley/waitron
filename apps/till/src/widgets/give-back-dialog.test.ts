@@ -655,6 +655,28 @@ describe("Dishes", () => {
     expect(stepper("burger").value).toBe(1);
   });
 
+  it("names a weighed dish and its weighed extra with their amounts in grams", async () => {
+    const kg = { unitName: { en: "kg" }, hardwareUnit: "kg" as const, portionAmounts: undefined };
+    const line = { ...PORTION_LINES[0]!, ...kg, gross: "4.00", left: "4.00" };
+    const { el } = await mount(
+      withView({
+        lines: [
+          { ...line, id: "ham", descriptions: { en: "Ham" }, quantity: "0.200" },
+          {
+            ...line,
+            id: "cheese",
+            descriptions: { en: "Cheese" },
+            quantity: "0.050",
+            partOf: "ham",
+          },
+        ],
+      }),
+    );
+    await choose(el, "dishes");
+    expect(dish(el, "ham")!.label).toBe("Ham\u00a0200\u00a0g");
+    expect(text(root(el).querySelector('[data-extra-of="ham"]'))).toBe("Cheese 50 g · €4.00");
+  });
+
   it("shows the selected dish's editable amount in the Refund field and on Next", async () => {
     const drink = {
       ...PORTION_LINES[0]!,

@@ -1,4 +1,5 @@
 import type { SetMenuProblem, SetMenuTerms } from "./set-menu-types.js";
+import type { HardwareUnit } from "../hardware-unit.js";
 import type { Unit } from "./product-types.js";
 import type { MenuClash } from "./menu-combine-types.js";
 import type {
@@ -235,6 +236,13 @@ export type MenuChangeSource = "this_menu" | "shared_product" | "included_menu" 
 export type SetMenuChangeField =
   "price" | "names" | "lines" | "course_names" | "allergens" | "diet" | "dishes";
 
+/** An extra's portion; only Waitron's own units have a code. */
+interface PortionFacts {
+  portion: string;
+  abbreviation: Record<string, string>;
+  hardwareUnit?: HardwareUnit;
+}
+
 export type MenuChangeBody = {
   source: MenuChangeSource;
   includedMenu?: { id: string; name: string };
@@ -280,8 +288,8 @@ export type MenuChangeBody = {
       name: string;
       listId: string;
       listName: string;
-      from: { portion: string; abbreviation: Record<string, string> };
-      to: { portion: string; abbreviation: Record<string, string> };
+      from: PortionFacts;
+      to: PortionFacts;
     }
   | {
       kind: "extra_max_quantity_changed";

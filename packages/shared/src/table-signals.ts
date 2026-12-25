@@ -1,3 +1,5 @@
+import type { HardwareUnit } from "./hardware-unit.js";
+
 export const NO_ORDER_WARN_MINUTES = [2, 5, 10, 15] as const;
 export const QUIET_WARN_MINUTES = [10, 15, 20, 30, 45, 60] as const;
 
@@ -49,7 +51,12 @@ export interface ReadyAtStation {
   readyWarningAfterMinutes: number;
   /** Station labels and collectable batches for the Floor. */
   collection?: {
-    dishes: { name: string; quantity: string; unitName?: Record<string, string> }[];
+    dishes: {
+      name: string;
+      quantity: string;
+      unitName?: Record<string, string>;
+      hardwareUnit?: HardwareUnit;
+    }[];
     /** Every fully ready dish at the table, when this station has one. */
     items: { lineId: string; quantity: string }[] | null;
     /** Fully ready whole dishes shown on this station’s row. */

@@ -3,6 +3,19 @@ import type { StringKey } from "../strings.js";
 
 export const basqueOrderEntry = {
   "bill_pay.quiet_amount": "Ordaintzeko",
+  "close_paid.print": "Itxi eta inprimatu",
+  "close_paid.email": "Itxi eta bidali e-postaz",
+  "close_paid.closed": "Kontua itxita.",
+  "deferred_close.close": "Itxi kontua",
+  "deferred_close.unanswered": "Waitron zerbitzariak ez du erantzun.",
+  "document.no_printers_note": "Gailu honek ez du tiket-inprimagailurik erabilgarri.",
+  "document.no_receipt_printer_assigned": "Gailu honek ez du tiket-inprimagailurik esleituta.",
+  "document.no_receipt_printer_assigned_invoice":
+    "Gailu honek ez du faktura inprimatzeko tiket-inprimagailurik esleituta.",
+  "invoice.not_delivered": "Faktura osoa entregatu gabe",
+  "paid.receipt_failed": "Ezin izan da tiketa inprimatu",
+  "paid.receipts_failed": "Ezin izan dira tiketak inprimatu",
+  "payment.receipt_no_way": "Tiketa ezin da inprimatu, ezta e-postaz bidali ere.",
   "product_info.add": "Gehitu eskaerari",
   "product_info.dietary": "Dieta",
   "product_info.not_reviewed": "Alergenoak berrikusteko daude",
@@ -174,6 +187,7 @@ export const basqueOrderEntry = {
   "line.options.button": "Aukerak",
   "line.quantity_invalid":
     "Kantitateak 0 baino handiagoa izan behar du eta plater honen unitatearekin bat etorri behar du.",
+  "line.amount_whole": "Kantitateak 0 baino handiagoa den zenbaki osoa izan behar du.",
   "menu.breadcrumb": "Non zaude kartan",
   "menu.closed": "{department} itxita dago.",
   "menu.department_closed": "{department} itxita dago: ez dago aldirik martxan",
@@ -452,6 +466,10 @@ export const basqueOrderEntry = {
   "table.kept_as_tip": "{amount} eskupeko gisa utzita",
   "table.finish_overpaid": "{bill}: {amount} gehiegi ordaindu da.",
   "table.finish_title": "Itxi {table}",
+  "table.finish_receipt_to_print": "Inprimatzeko tiketa",
+  "table.finish_invoice_to_print": "Inprimatzeko faktura",
+  "table.finish_receipt_to_issue": "Igortzeko tiketa",
+  "table.finish_invoice_to_issue": "Igortzeko faktura",
   "table.fire_group_body": "Orain sukaldeko partidara bidaliko da: {summary}",
   "table.fire_group_title": "Talde hau bidali?",
   "table.flag_choices":

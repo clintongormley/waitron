@@ -336,7 +336,7 @@ describe("till-modifier-picker", () => {
             name: {},
             abbreviation: {},
             precision: 3,
-            hardwareUnit: "kg" as const,
+            hardwareUnit: null,
           },
         },
       ],
@@ -384,7 +384,7 @@ describe("till-modifier-picker", () => {
     expect(picker.shadowRoot!.querySelector(".counted-choice-name")!.textContent!.trim()).toBe(
       "Ham",
     );
-    expect(portionShown(picker)).toBe("0.050 kg");
+    expect(portionShown(picker)).toBe("50 g");
     expect(picker.shadowRoot!.querySelector(".counted-choice-hint")!.textContent!.trim()).toBe(
       `+${formatMoney("5.00", currentLocale())}`,
     );

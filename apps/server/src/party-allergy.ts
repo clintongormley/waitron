@@ -1,4 +1,9 @@
-import { draftDishUnits, pricedDishUnit, readStaffDishUnits } from "./staff-unit-names.js";
+import {
+  draftDishUnits,
+  pricedDishUnit,
+  readStaffDishUnits,
+  unitCode,
+} from "./staff-unit-names.js";
 import { and, eq, inArray } from "drizzle-orm";
 import {
   parties,
@@ -176,12 +181,12 @@ async function readAllergyState(tx: Transaction, requestedPartyId: string) {
     billId: row.workingOrderId,
     name: row.name,
     quantity: row.quantity,
-    ...(row.unitName && { unitName: row.unitName }),
+    ...(row.unitName && { unitName: row.unitName, ...unitCode(row.hardwareUnit) }),
     allergens: allergens(row.lineId),
     extras: row.extras.map((extra) => ({
       name: extra.name,
       quantity: extra.quantity,
-      ...("unitName" in extra && { unitName: extra.unitName }),
+      ...("unitName" in extra && { unitName: extra.unitName, ...unitCode(extra.hardwareUnit) }),
       allergens: allergens(extra.lineId),
     })),
     sentAt: storedById.get(row.lineId)!.sentAt,
@@ -247,7 +252,7 @@ export function counterMenuDishes(priced: Awaited<ReturnType<typeof priceOrderLi
   const offers = new Map(priced.offers.offers.map((offer) => [offer.id, offer]));
   const parents = new Map<
     string,
-    Pick<AllergyDish, "name" | "unitName" | "allergens" | "extras">
+    Pick<AllergyDish, "name" | "unitName" | "hardwareUnit" | "allergens" | "extras">
   >();
   priced.lineRows.forEach((row, index) => {
     const context = priced.lineContexts[index]!;
@@ -298,14 +303,14 @@ export async function readArrivingAllergyDishes(
       billId,
       name: staffPresentationName({ name: line.name, variantName: line.variantName }),
       quantity: thousandthsToDecimal(line.quantity - (cancellations.get(line.id) ?? 0)),
-      ...(units.has(line.id) && { unitName: units.get(line.id)! }),
+      ...units.get(line.id),
       allergens: allergens(line),
       extras: active
         .filter((extra) => extra.parentLineId === line.id)
         .map((extra) => ({
           name: staffPresentationName({ name: extra.name, variantName: extra.variantName }),
           quantity: thousandthsToDecimal(extra.quantity - (cancellations.get(extra.id) ?? 0)),
-          ...(units.has(extra.id) && { unitName: units.get(extra.id)! }),
+          ...units.get(extra.id),
           allergens: allergens(extra),
         })),
       sentAt: line.sentAt,

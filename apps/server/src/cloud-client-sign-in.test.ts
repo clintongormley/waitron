@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { expect, it, vi } from "vitest";
 import { cloudFixture as fixture } from "../test/cloud-fixture.js";
 import { createCloudConnection } from "./cloud-client.js";
+import type { PreparedSetupAdmin } from "./cloud-sign-in.js";
 
 async function installedSignInFixture(setup = false, provisional = false, freshKey = false) {
   const callback = "https://box.waitron.test/cloud/pairing/callback";
@@ -18,6 +19,7 @@ async function installedSignInFixture(setup = false, provisional = false, freshK
   let loseRedeem = false;
   let expiredRequest: unknown;
   let wrongLogin = false;
+  let accountEmail: unknown;
   const validProfile: Extract<
     import("@waitron/contract").PairingV4Claims,
     { action: "complete" }
@@ -82,6 +84,8 @@ async function installedSignInFixture(setup = false, provisional = false, freshK
       }
     }
     answer.state = attemptState;
+    if (attemptState === "account_bound" && accountEmail !== undefined)
+      answer.accountEmail = accountEmail;
     if (registered || (provisional && attemptState === "account_bound"))
       answer[registered ? "registration" : "provisionalRegistration"] = {
         venueId: f.venueId,
@@ -145,6 +149,9 @@ async function installedSignInFixture(setup = false, provisional = false, freshK
     },
     refuseComplete: () => {
       refuseComplete = true;
+    },
+    nameAccount: (value: unknown) => {
+      accountEmail = value;
     },
     wrongLogin: () => {
       wrongLogin = true;
@@ -843,6 +850,163 @@ it("keeps a setup sign-in with its own tab once the venue is recorded", async ()
     await f.close();
   }
 });
+
+it.each([
+  ["Prepare", undefined],
+  ["Demo", "demo"],
+] as const)(
+  "names the Cloud account, not the administrator, to the %s tab that signed in",
+  async (_name, setupIntent) => {
+    const f = await installedSignInFixture(true, true);
+    try {
+      f.nameAccount("owner@cloud.example.test");
+      const binding = { ...f.binding, kind: "setup", ...(setupIntent && { setupIntent }) } as const;
+      await signIn(f, f.client(), binding);
+      const restarted = f.client();
+      expect(await restarted.setupStaffEmailStatus(binding)).toMatchObject({
+        accountEmail: "owner@cloud.example.test",
+      });
+      for (const other of [
+        { ...binding, tab: randomUUID() },
+        { ...binding, session: randomUUID() },
+      ])
+        await expect(restarted.setupStaffEmailStatus(other)).rejects.toMatchObject({
+          code: "cloud.binding_conflict",
+        });
+    } finally {
+      await f.close();
+    }
+  },
+);
+
+it("names the account when Cloud's answer to the return was lost", async () => {
+  const f = await installedSignInFixture(true, true);
+  try {
+    f.nameAccount("owner@cloud.example.test");
+    f.loseRedeem();
+    const client = f.client();
+    const binding = { ...f.binding, kind: "setup" } as const;
+    await expect(signIn(f, client, binding)).rejects.toMatchObject({ code: "cloud.unavailable" });
+    expect(await client.setupStaffEmailStatus(binding)).not.toHaveProperty("accountEmail");
+    expect(await client.startSignIn(binding, f.authorize, () => setupAdmin)).toEqual({});
+    expect(await client.setupStaffEmailStatus(binding)).toMatchObject({
+      accountEmail: "owner@cloud.example.test",
+    });
+  } finally {
+    await f.close();
+  }
+});
+
+it.each([
+  undefined,
+  null,
+  7,
+  "",
+  "not an address",
+  "a@" + "b".repeat(320),
+  "ana\u0000@cloud.example.test",
+  "ana@\u202ecloud.example.test",
+])("signs in without an account name when Cloud sends %j", async (sent) => {
+  const f = await installedSignInFixture(true, true);
+  try {
+    f.nameAccount(sent);
+    const binding = { ...f.binding, kind: "setup" } as const;
+    await signIn(f, f.client(), binding);
+    expect(await f.client().setupStaffEmailStatus(binding)).toEqual({ status: "available" });
+  } finally {
+    await f.close();
+  }
+});
+
+it("drops the account's address with the administrator's details, and stays readable with a bad one", async () => {
+  const f = await installedSignInFixture(true, true);
+  try {
+    f.nameAccount("owner@cloud.example.test");
+    const path = join(f.stateDir, "cloud/connection.json");
+    const setup = f.client();
+    const binding = { ...f.binding, kind: "setup" } as const;
+    await signIn(f, setup, binding);
+    const saved = JSON.parse(await readFile(path, "utf8"));
+    expect(saved.attempt.accountEmail).toBe("owner@cloud.example.test");
+    saved.attempt.accountEmail = "not an address";
+    await writeFile(path, JSON.stringify(saved));
+    expect(await setup.setupStaffEmailStatus(binding)).toMatchObject({ status: "available" });
+    await setup.clearSetupAdmin();
+    const attempt = { ...saved.attempt };
+    delete attempt.accountEmail;
+    delete saved.setupAdmin;
+    expect(JSON.parse(await readFile(path, "utf8"))).toEqual({ ...saved, attempt });
+    await writeFile(path, JSON.stringify(saved));
+    await setup.clearSetupAdmin();
+    expect(JSON.parse(await readFile(path, "utf8"))).toEqual({ ...saved, attempt });
+  } finally {
+    await f.close();
+  }
+});
+
+it("starts again for another account with the same key and administrator, and a new request", async () => {
+  const f = await installedSignInFixture(true, true, true);
+  try {
+    f.nameAccount("first@cloud.example.test");
+    const setup = f.client();
+    const binding = { ...f.binding, kind: "setup" } as const;
+    await signIn(f, setup, binding);
+    const first = f.requests[0]!;
+    const held = vi.fn((saved: PreparedSetupAdmin | undefined) => saved!);
+    const again = await setup.startSignIn(binding, f.authorize, held, true);
+    expect(held).toHaveBeenCalledWith(setupAdmin);
+    const query = new URL(again.authorizationUrl!).searchParams;
+    const start = f.requests.at(-1)!;
+    expect(start[2]).toBe("start");
+    expect(start[4]).toBe(first[4]);
+    expect(start[3]).not.toBe(first[3]);
+    expect(await setup.setupStaffEmailStatus(binding)).toEqual({ status: "unavailable" });
+    f.nameAccount("second@cloud.example.test");
+    await setup.returnSignIn(
+      binding,
+      { requestId: query.get("request_id")!, state: query.get("state")!, code: f.code },
+      f.authorize,
+    );
+    expect(await setup.setupStaffEmailStatus(binding)).toMatchObject({
+      accountEmail: "second@cloud.example.test",
+    });
+    expect(await setup.readSetupAdmin(binding, false)).toEqual(setupAdmin);
+  } finally {
+    await f.close();
+  }
+});
+
+it.each(["another tab", "another browser", "the venue already saved"])(
+  "keeps the sign-in when another account is asked for with %s",
+  async (from) => {
+    const f = await installedSignInFixture(true, true);
+    try {
+      const path = join(f.stateDir, "cloud/connection.json");
+      const setup = f.client();
+      const binding = { ...f.binding, kind: "setup" } as const;
+      await signIn(f, setup, binding);
+      if (from === "the venue already saved") await setup.publishSetupSignIn(binding, f.nodeId);
+      const saved = await readFile(path, "utf8");
+      const sent = f.requests.length;
+      await expect(
+        setup.startSignIn(
+          {
+            ...binding,
+            ...(from === "another tab" && { tab: randomUUID() }),
+            ...(from === "another browser" && { session: randomUUID() }),
+          },
+          f.authorize,
+          () => setupAdmin,
+          true,
+        ),
+      ).rejects.toMatchObject({ code: "cloud.binding_conflict" });
+      expect(await readFile(path, "utf8")).toBe(saved);
+      expect(f.requests).toHaveLength(sent);
+    } finally {
+      await f.close();
+    }
+  },
+);
 
 it("a venue being saved cannot be interrupted by another device", async () => {
   const f = await installedSignInFixture(true, true);

@@ -615,6 +615,28 @@ describe("readGiveBack: the lines", () => {
     expect(water).not.toHaveProperty("credited");
   });
 
+  it("gives a weighed dish's unit and code, and neither for one sold in Each", async () => {
+    const b = await tab(["Paella", "Bread"]);
+    await inTx(venue, async (tx) => {
+      const set = (name: Dish, unit: Partial<typeof workingOrderLines.$inferInsert>) =>
+        tx
+          .update(workingOrderLines)
+          .set(unit)
+          .where(eq(workingOrderLines.id, b.line(name)));
+      await set("Paella", {
+        unitName: { es: "kg" },
+        hardwareUnit: "kg",
+        soldInEach: false,
+        countAsPortions: false,
+      });
+      await set("Bread", { unitName: { es: "ud" }, soldInEach: true });
+    });
+    const view = await read(await pay(b, [{ cash: "20.50" }]));
+    expect(lineOf(view, "Paella")).toMatchObject({ unitName: { es: "kg" }, hardwareUnit: "kg" });
+    expect(lineOf(view, "Bread")).not.toHaveProperty("unitName");
+    expect(lineOf(view, "Bread")).not.toHaveProperty("hardwareUnit");
+  });
+
   it("keeps the grouped count and limits a previous money-only refund to the balance", async () => {
     const b = await tab([
       ["Croquetas", "3"],

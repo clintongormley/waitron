@@ -4,7 +4,8 @@ import { effectiveDefaultLabelId } from "@waitron/menu/src/option-default.js";
 import { compareDecimal, decimal } from "@waitron/shared";
 import type { MenuUnavailable } from "../api/client.js";
 import { menuOfferToTillProduct, type TillMenuOffer, type TillProduct } from "../api/menu-api.js";
-import { lineProductName, productUnit } from "../widgets/product-name.js";
+import { draftDishText } from "../widgets/dish-format.js";
+import { lineProductName, productUnit, soldByTheUnit } from "../widgets/product-name.js";
 import { lineGross, productAsVariant, quantityPlaces, takesExtras } from "./order-line.js";
 import type { OrderLine } from "./working-order.js";
 
@@ -280,16 +281,23 @@ export function refreshBasket(
     if (adopted === undefined) return;
     outcome.adopted.set(index, adopted);
     const to = lineGross(adopted);
+    const name = dishName(line, adopted);
     if (line.earlierPriceUnknown === true) {
-      outcome.changed.push({ lineNo, name: lineProductName(product), to });
+      outcome.changed.push({ lineNo, name, to });
       return;
     }
     const from = lineGross(line);
     if (compareDecimal(from, to) !== 0 && !unitChanged(line, adopted))
-      outcome.changed.push({ lineNo, name: lineProductName(product), from, to });
+      outcome.changed.push({ lineNo, name, from, to });
     else outcome.changed.push(...partsRepriced(line, adopted, lineNo));
   });
   return outcome;
+}
+
+/** A measured dish carries its amount in the unit it now has. */
+function dishName(line: OrderLine, adopted: OrderLine): string {
+  const name = lineProductName(line.product);
+  return soldByTheUnit(adopted.product) ? name : draftDishText(name, adopted);
 }
 
 function unitChanged(line: OrderLine, adopted: OrderLine): boolean {
@@ -304,7 +312,7 @@ function partsRepriced(line: OrderLine, adopted: OrderLine, lineNo: number): Cha
   const units = { from: productUnit(line.product), to: productUnit(adopted.product) };
   const parts = [
     {
-      name: lineProductName(line.product),
+      name: dishName(line, adopted),
       from: line.product.unitPrice,
       to: adopted.product.unitPrice,
     },

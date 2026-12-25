@@ -26,8 +26,9 @@ significa "una o ninguna"); **Preseleccionado**, si empieza elegido; y **Precio*
 que cuesta cada selección. Pulsa − de 2 a 1 y después hasta dejar la casilla vacía para quitar el
 límite del elemento. El marcador ∞ indica ese valor vacío. Las **Selecciones máximas** de la lista
 siguen limitando el total de selecciones cuando fijas un valor. Si el producto tiene una unidad
-elegida, introduce también la **Porción** que añade cada selección, en esa unidad. Si el producto
-aparece como **Sin unidad**, la porción es siempre 1. Escribe un
+elegida, introduce también la **Porción** que añade cada selección, en la unidad que muestra el
+campo. Escribe gramos si el producto tiene el precio por kilogramo y mililitros si lo tiene por
+litro: 50 para 50 g. Si el producto aparece como **Sin unidad**, la porción es siempre 1. Escribe un
 precio para fijarlo para esta porción o deja el campo en blanco para usar el importe que se muestra
 según el precio del producto. Si se resalta un número al salir de su campo, corrígelo antes de
 guardar. En **Número de selecciones**, deja **Selecciones mínimas** en blanco
@@ -185,9 +186,10 @@ comensal es lo que imprime el ticket, y el de la estación es lo que imprime la 
 
 Cada extra elegido se convierte en su propia línea sangrada bajo el plato en la cesta, con su propio
 precio y sus propios alérgenos y etiquetas dietéticas, nunca sumados a los del plato. En un plato
-nuevo, verás **2 × Aceitunas** si cada ración lleva dos selecciones y **Aceitunas** si lleva una.
+nuevo, verás **Aceitunas × 2** si cada ración lleva dos selecciones y **Aceitunas** si lleva una.
+Un extra al peso muestra lo que lleva una ración: **Queso 100 g** si eliges dos veces 50 g.
 Las raciones iguales pueden agruparse en una fila. Debajo del plato se ven sus extras, opciones
-y nota, como **2 × Aceitunas · Al punto · Sin sal**. Una ración con otras elecciones tiene su propia
+y nota, como **Aceitunas × 2 · Al punto · Sin sal**. Una ración con otras elecciones tiene su propia
 fila. Una respuesta de opciones no cuesta nada y aparece como texto en la línea del plato.
 
 Un pedido guarda las respuestas que recibió. Un extra conserva el producto y la lista de la que se

@@ -49,7 +49,7 @@ export class TillDeadEndsSection extends LitElement {
     return html`${this.answer.deadEnds.map(
       (row) => html`
         <div class="row" data-dead-end=${row.key}>
-          <div class="name">${dishQuantityText(row.name, row.quantity, row.unitName)}</div>
+          <div class="name">${dishQuantityText(row.name, row.quantity, row)}</div>
           <p class="reason">
             ${t(row.why === "closed" ? "dead_end.closed" : "dead_end.disabled").replace("{station}", () => row.stationName)}
           </p>

@@ -78,7 +78,7 @@ inclúe todo o que engadas. Se o cliente pagou de máis, **Cobra** volve aparece
 pagar. Se modificaches o pedido e queres devolver o exceso ou gardalo como propina, toca a icona da
 casa ou preme **Atrás** para gardar os cambios e volve abrir o pedido.
 
-Para finalizar un menú pechado de Mostrador de 0,00 €, escolle **Cobra** e logo **Confirma o pagamento**.
+Para finalizar un menú pechado de Mostrador de 0,00 €, [pecha a súa conta](table-service.md#close-paid-bill).
 
 Engade un artigo antes de pagar ou enviar un pedido.
 
@@ -371,12 +371,20 @@ axustes afectados.
 ## Buscar unha conta ou un tícket {#find-a-bill}
 
 En **Máis** (☰), abre **Busca unha conta ou tícket**. Verás as vendas rematadas, das máis recentes
-ás máis antigas. No campo de busca da parte superior podes introducir un número, unha mesa, un nome,
-os últimos díxitos dunha tarxeta ou un importe, por exemplo 80,52.
+ás máis antigas. Ao abrir a lista ves as de hoxe.
 
-Ao abrir a lista ves as vendas de hoxe. Para buscar unha anterior, preme o botón baixo o campo de
-busca. Escolle **Calquera data** ou escolle **Desde / Ata** e introduce as dúas datas. Cos botóns
-do lado podes ver as vendas dunha persoa ou dun só tipo, por exemplo as devolucións.
+No campo de busca da parte superior podes escribir o nome, o teléfono ou o
+correo dun cliente, unha mesa, un número de pedido, de tícket ou de factura, os catro últimos díxitos dunha
+tarxeta ou un importe, por exemplo 80,52. Tamén serven o nome e o teléfono dunha reserva.
+
+Cando escribes, búscase en todas as datas e no botón baixo o campo de busca aparece **Calquera data**. Para
+buscar só nuns días concretos, escólleos con ese botón ou escolle **Desde / Ata** e introduce as dúas datas.
+A túa escolla mantense cando escribes.
+
+Un número atopa primeiro o pedido, o tícket ou a factura con ese número exacto. Se escribes dous díxitos ou
+máis, tamén atopa os números máis longos que comezan así: 118 atopa o pedido 1187.
+
+Cos outros botóns baixo o campo de busca podes ver as vendas dunha persoa ou dun só tipo, por exemplo as devolucións.
 
 Na franxa sobre as vendas ves cantas contas deixaron os clientes sen pagar e cantos pedidos de
 Mostrador quedan por rematar. Toca a franxa e escolle un para abrilo. Máis arriba, noutra franxa,
@@ -1036,8 +1044,8 @@ punto de venda e escolle **Engade**. Por exemplo, 250 ml ocupan unha liña. Ante
 pedido, toca a fila e escolle **Opcións** para cambiar a cantidade co teclado. Nunha mesa,
 **Sirve** na fila enviada serve toda a cantidade. Se a cantidade é cero ou ten demasiados decimais
 para esa unidade, ao tocar **Engade** ou **Garda** verás o motivo en vermello baixo a cantidade.
-O botón queda gris ata que a corrixas. Para indicar mililitros enteiros, escribe, por exemplo,
-**250**, sen separador decimal.
+O botón queda gris ata que a corrixas. Escribe gramos se o prato ten o prezo por quilogramo e
+mililitros se o ten por litro, sen separador decimal: **1250** para 1,25 kg ou **250** para 250 ml.
 
 Nunha mesa ou no mostrador podes engadir ata 99 racións dun prato á vez.
 
@@ -1074,7 +1082,7 @@ dirás en voz alta cando estea listo o pedido. Comproba **Para comer aquí** ou 
 aparecen as dúas opcións. Se ao tocar **Cobra** ou **Envía** se che pregunta polas alerxias, escolle
 **Ningunha** ou **Engadir alerxias**. Indica o nome de cada comensal e os alérxenos que evita e
 selecciona os seus pratos. Se dous pratos se chaman igual, comproba a cantidade antes de marcar
-un. Por exemplo, `Peixe 0,5 kg` é medio quilo. Se a cociña pechou, retira os pratos da lista ou
+un. Por exemplo, `Peixe 500 g` é medio quilo. Se a cociña pechou, retira os pratos da lista ou
 escolle **Envía igualmente** se a cociña está de acordo. Despois toca **Cobra** ou **Envía** para continuar.
 
 Nun pedido enviado de Mostrador, escolle **⋮** → **Pecha sen cobrar**. Comproba que pratos
@@ -1135,8 +1143,9 @@ O botón **Pedido** ao pé da pantalla indica cantos pratos novos tes e canto su
 exemplo **Pedido 5 novos · +36,50 €**. Tócao para ver o pedido e envialo desde alí.
 
 En **Pedido**, ao pé da pantalla tes **Carta**, **Cobra** co importe da conta e **Envía** co
-número de pratos que vas enviar, por exemplo **Envía 5**. Unha vez pagada toda a mesa e sen
-pratos por enviar, verás **Carta** e **Pecha a mesa**. A cabeceira de cada quenda de pratos novos
+número de pratos que vas enviar, por exemplo **Envía 5**. Cando nunha conta aberta non queda nada por
+pagar, en lugar de **Cobra** e **Envía** aparecen os [botóns para pechala](table-service.md#close-paid-bill). Unha vez pagadas e pechadas todas as
+contas con pratos, e sen pratos por enviar, verás **Carta** e **Pecha a mesa**. A cabeceira de cada quenda de pratos novos
 indica cando van á cociña. Os pratos coa marca **envíase agora** van cando envías o pedido.
 Unha quenda en espera agarda ata que a mandes preparar. En calquera rolda, envía xuntos os pratos
 para compartir e os principais para que empecen a preparar os de compartir e deixen os principais
@@ -1346,11 +1355,13 @@ agora. Aparecen en **Os teus cambios aínda non se gardaron.**, con **Descarta o
 o pedido**. Se cobran a conta noutro punto de venda, segues a vela coa marca **Pagada**. Deixa a
 conta aberta para ver os pratos que lle envíen desde outro punto de venda.
 
-Cando estea todo pagado e non queden pratos por enviar, escolle **Pecha a mesa** debaixo do pedido
+Cando todas as contas con pratos estean pagadas e pechadas e non queden pratos por enviar, escolle
+**Pecha a mesa** debaixo do pedido
 cando marchen os comensais. Se piden outra rolda, no móbil toca **Carta** a carón dese botón ou,
 nunha pantalla ancha, toca un prato. Ábrese unha conta baleira para a rolda.
 
-Nos demais casos, ao pé do pedido verás **Cobra** e **Envía**. **Envía** aparece en gris se non
+Nos demais casos, ao pé do pedido verás **Cobra** e **Envía**, ou os
+[botóns para pechar a conta](table-service.md#close-paid-bill) se non queda nada por pagar. **Envía** aparece en gris se non
 tes nada que enviar. **Cobra** indica canto queda por pagar nesta conta, incluídos os pratos sen
 enviar e descontando os pagamentos con tarxeta que aínda agardan resposta. Se non tes **Cobra pagamentos**, verás ese importe en **Por pagar**. Se máis dunha conta ten
 aínda un importe por pagar, mira **Queda por pagar nesta mesa**. Inclúe os pratos que aínda non
@@ -1384,6 +1395,15 @@ a conta**, ao escollela verás esa conta e imprimirase ou verás os pratos que f
 Se pagaron, por exemplo, 5,00 € de máis, escolle **Devolve 5,00 €** ou **Deixa 5,00 € de propina**
 en **Pecha a mesa**. A segunda opción garda todo o que pagaron de máis como propina e rexistra
 quen escolleu esa opción e cando. Cando todas as contas estean saldadas, escolle de novo **Pecha a mesa**.
+
+Se na mesa non queda nada por pagar, pero unha conta con pratos segue aberta e non se reabriu,
+**Pecha a mesa** móstraa con **Tícket por imprimir** ou **Factura por imprimir**, ou con
+**Tícket por emitir** ou **Factura por emitir** se este dispositivo non ten permiso para imprimilo
+ou se envía por correo. Escolle **Pecha a mesa** nesa xanela para pechar esas contas, emitir o tícket ou a factura completa
+de cada unha e pechar a mesa. Se queda algún prato sen servir, o punto de venda pregúntache por el cando as
+contas xa están pechadas. Se este dispositivo non ten impresora de tíckets ou non pode imprimir tíckets, as
+contas péchanse igualmente, o punto de venda avísate e os tíckets aparecen en **Avisos** do panel de
+control.
 
 Se un comensal marcha sen pagar ou o grupo marcha antes de que sirvas nada, escolle a súa conta,
 abre **⋮** e escolle **Pecha sen cobrar**. Verás os pratos en tres grupos cos seus totais. O grupo
@@ -1977,8 +1997,8 @@ Para cancelar un pedido de recollida xa pagado antes de entregalo, ábreo e esco
 
 Se falla a devolución á tarxeta, o pedido segue cancelado. En **Avisos** do panel
 verás o número de pedido e canto queda por devolver. Na caixa, abre
-**Busca unha conta ou tícket** e busca o tícket polo número de pedido. Inclúe a data
-do tícket na busca. Comproba o saldo antes de devolvelo.
+**Busca unha conta ou tícket** e busca o tícket polo número de pedido.
+Comproba a data do tícket e o saldo antes de devolvelo.
 Se xa hai unha devolución en curso, ábrea na franxa de devolucións da parte superior para rematala.
 
 Para retomar o pedido dun compañeiro, búscao en **Aparcados** aquí ou en **Todas as zonas**.
@@ -2105,7 +2125,7 @@ e escolle efectivo ou tarxeta. Para engadir unha propina con tarxeta a este paga
 **Introduce a propina**.
 
 En **Pratos**, comproba as opcións e os extras debaixo do nome para escoller os pratos correctos.
-As cantidades dos extras corresponden a un só prato. Podes ver `Olivas × 2` ou `Queixo 0,25 kg`
+As cantidades dos extras corresponden a un só prato. Podes ver `Olivas × 2` ou `Queixo 250 g`
 aínda que a fila inclúa varias racións. Toca unha fila para escoller todas as racións e usa **−**
 e **+** debaixo para cambiar a cantidade. Un prato vendido ao peso cóbrase enteiro. Cada menú pechado
 ten unha fila co seu prezo. Os pratos indican os suplementos e os extras de pagamento. Escolle
@@ -2175,7 +2195,7 @@ Se os comensais pagaron 5,00 € de máis e queren deixalos de propina, escolle
 Quedan de propina os 5,00 € enteiros, tanto se pagaron en efectivo como con tarxeta ou das dúas
 formas. Podes facelo mesmo se o local desactivou as propinas no momento de cobrar.
 
-Cando vexas a confirmación da devolución nunha conta que suma 0,00 €, escolle **Efectivo** ou
+Cando vexas a confirmación da devolución nunha conta reaberta que suma 0,00 €, escolle **Efectivo** ou
 **Tarxeta** e **Confirma o pagamento** de 0,00 € para pechala.
 
 **Un tícket ou unha factura propios.** Cando un cliente paga parte dunha conta que aínda non
@@ -2332,6 +2352,25 @@ pero non se rexistrou o pagamento, abre **Comproba os pagamentos con tarxeta** e
 impostos** no panel de control e segue os pasos de
 [Fallou a comprobación dun pagamento con tarxeta](table-service.md#card-check-failed).
 Non volvas facer un cargo que sabes que xa se cobrou.
+
+## Pechar unha conta sen nada por pagar {#close-paid-bill}
+
+Cando unha conta aberta con pratos suma 0,00 €, ou os comensais xa pagaron xusto o que suma, aparecen
+**Pecha e imprime** e **Pecha e envía por correo** en lugar de **Cobra**, tanto nunha mesa como en
+Mostrador. Escolle como quere o cliente o tícket ou a factura completa: a conta péchase e emítese o
+documento. **Pecha e envía por correo** pide antes o enderezo electrónico.
+
+Para un tícket, un punto de venda que non pode imprimir só mostra **Pecha e envía por correo**. Se o tícket non se pode
+imprimir nin enviar por correo, o punto de venda mostra **Pecha a conta** e o tícket aparece despois en
+**Avisos** do panel de control.
+
+Se este dispositivo non ten ningunha impresora asignada para o documento, **Pecha e imprime** pecha a conta e
+despois abre **Documento para o cliente**. Escolle aí outra impresora, ou
+**Envía por correo electrónico** cando se ofreza.
+
+Estes botóns non aparecen mentres a conta ten pratos sen enviar, agás nun mostrador que cobra antes de
+enviar. Tampouco aparecen mentres hai un pagamento con tarxeta ou unha devolución en curso, nunha conta
+reaberta nin nunha conta de 0,00 € que só ten unha propina.
 
 ## Descontar o pagamento dunha reserva {#booking-payment}
 

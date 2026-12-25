@@ -6,7 +6,7 @@ import type { AllergyPatch } from "@waitron/module";
 import { type AllergyConfirmDetail } from "./party-allergy-dialog.js";
 import "./party-allergy-dialog.js";
 import type { OrderLine } from "../state/working-order.js";
-import { dishQuantityText, draftDishText } from "./dish-format.js";
+import { dishQuantityText, draftDishText, orderExtraLabel } from "./dish-format.js";
 import { lineProductName } from "./product-name.js";
 import { optionAnswers } from "./option-snapshot.js";
 import { orderLabel } from "./order-label.js";
@@ -78,8 +78,7 @@ export function transferLocalCopy(
           html`<li data-local-line>
             ${draftDishText(lineProductName(line.product), line)}
             ${optionAnswers(line.optionSnapshots, { reads: "staff" }).map((answer) => html`<div>${answer}</div>`)}
-            ${(line.extras ?? []).map((extra) => html`<div>${dishQuantityText(extra.name, String(extra.quantity))}</div>`)}
-            ${(line.notOfferedExtras ?? []).map((extra) => html`<div>${dishQuantityText(extra.name, String(extra.quantity))}</div>`)}
+            ${[...(line.extras ?? []), ...(line.notOfferedExtras ?? [])].map((extra) => html`<div>${orderExtraLabel(line, extra)}</div>`)}
             ${line.note ? html`<div>${line.note}</div>` : nothing}
           </li>`,
       )}
@@ -725,7 +724,7 @@ export class TillDepartmentTransfers extends LitElement {
               </h3>
               <h3>${t("department_transfer.lines")}</h3>
               <ul data-current-lines>
-                ${detail.lines.map((line) => html`<li><div class="description">${dishQuantityText(staffPresentationName(line), line.quantity, line.unitName)}${line.note === null ? nothing : html`<p>${line.note}</p>`}</div></li>`)}
+                ${detail.lines.map((line) => html`<li><div class="description">${dishQuantityText(staffPresentationName(line), line.quantity, line)}${line.note === null ? nothing : html`<p>${line.note}</p>`}</div></li>`)}
               </ul>
               <h3>${t("department_transfer.work")}</h3>
               <ul data-current-work>

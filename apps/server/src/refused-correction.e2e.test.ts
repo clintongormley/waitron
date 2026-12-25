@@ -1,21 +1,27 @@
 import { randomUUID } from "node:crypto";
-import { sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
-import { expect, it, onTestFinished } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 import { recordCorrection } from "@waitron/core";
-import { readLiveSeriesIdTx, sales, taxpayer } from "@waitron/db";
+import { incidents, readLiveSeriesIdTx, sales, taxpayer } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import type { VerifactuBackend } from "@waitron/fiscal-verifactu/src/backend.js";
 import { DEFAULT_SKIP_RETRY_MS, drain } from "@waitron/fiscal-verifactu/src/drain.js";
 import { FISCAL_PERMISSIONS } from "@waitron/fiscal-verifactu/src/permissions.js";
 import { mountRecordRemedies } from "@waitron/fiscal-verifactu/src/record-remedy-routes.js";
+import { repeatRemedy } from "@waitron/fiscal-verifactu/src/refused-correction.js";
+import { verifactuRecords } from "@waitron/fiscal-verifactu/src/schema/verifactu-records.js";
+import { chainHeads } from "@waitron/fiscal-verifactu/test/drain-fixtures.js";
 import * as records from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { remedyRequestBody } from "@waitron/fiscal-verifactu/test/remedy-request.js";
 import { registerModulePermissions } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { decimal, saleId as brandSaleId, seriesId } from "@waitron/shared";
 import { createFakeAeat } from "@waitron/verifactu/testing";
-import { readBillEditState } from "./bill-editing.js";
+import { createJobRunner } from "./job-runner.js";
+import { refusedCorrectionJob } from "./refused-correction-job.js";
 import { replacementDelivery } from "./replacement-delivery.js";
+import { gateSeatOnStartClock } from "./start-clock-gate.js";
 import { inTx, seatedWith, send, tabWith } from "./testing/bill-venue.js";
 import { correctCustomer } from "./testing/customer-fix.js";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
@@ -23,6 +29,7 @@ import * as gb from "./testing/full-invoice-give-back.js";
 import { adminSessionOf, fileCorrectiveOf } from "./testing/invoice-correction.js";
 import { provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
 import * as fixture from "./testing/split-after-print-fixture.js";
+import { payForSaladAlone } from "./testing/pay-for-salad.js";
 import { alertsOf } from "./testing/undelivered-alerts.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 
@@ -63,28 +70,7 @@ const back =
   ({ id }) =>
     fileCorrectiveOf(venue, id, gross, sessionId);
 
-/** Pays for the House salad alone, on its own receipt of 12.00. */
-const payForSalad: Change = async ({ tabId, partyId }) => {
-  const salad = (await fixture.dishesOf(venue, tabId)).find(({ name }) => name === "House salad")!;
-  const paid = await send(
-    venue.app,
-    venue.cookie,
-    "POST",
-    `/api/working-orders/${tabId}/item-payments`,
-    {
-      submissionId: randomUUID(),
-      picks: [{ lineId: salad.id }],
-      method: "cash",
-      tendered: "12.00",
-      applied: "12.00",
-      tip: "0.00",
-      partyId,
-      expectedPartyRevision: fixture.revisionOf(venue, partyId),
-      expectedEdits: [await inTx(venue, (tx) => readBillEditState(tx, tabId))],
-    },
-  );
-  expect(paid.status, JSON.stringify(paid.json)).toBe(200);
-};
+const payForSalad: Change = (bill) => payForSaladAlone(venue, bill);
 
 /** Changes the bill by `lines`, each its base and total at 10 %, naming none of its dishes. */
 const change =
@@ -171,8 +157,9 @@ function standIn() {
   };
 }
 
-/** Presses Send for the refused `saleId`, on a box that can send email when `emails`. */
-async function press(saleId: string, kind = "repeat-correction", emails = false) {
+/** Presses Send for the refused `saleId`, signed in to the dashboard as `cookie`, on a box that can
+ * send email when `emails`. */
+async function askToSend(saleId: string, kind: string, emails: boolean, cookie: string) {
   const app = new Hono();
   const invoiceEmailAvailable = () => Promise.resolve(emails);
   mountRecordRemedies(
@@ -199,10 +186,15 @@ async function press(saleId: string, kind = "repeat-correction", emails = false)
   const ids = { caseRecordId: record!.id, recordId: record!.id, actionKey: randomUUID() };
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" });
   const path = "/management-api/fiscal-records/remedy";
-  const answer = await send(app, venue.adminDashboard, "POST", path, {
+  return send(app, cookie, "POST", path, {
     ...remedyRequestBody({ kind, ...ids, reason: "AEAT refused it for a future date" }),
     ...(kind === "replacement-invoice" && { operationDate: today }),
   });
+}
+
+/** Presses Send as the administrator, and it is issued. */
+async function press(saleId: string, kind = "repeat-correction", emails = false) {
+  const answer = await askToSend(saleId, kind, emails, venue.adminDashboard);
   expect(answer.status, JSON.stringify(answer.json)).toBe(200);
   return answer.json as { saleId: string; sent: "email" | "print" | null };
 }
@@ -441,5 +433,316 @@ it.each(PAPERS.flatMap((paper) => [true, false].map((emailed) => ({ paper, email
             alerts: 1,
           },
     );
+  },
+);
+
+it.each(PAPERS)(
+  "issues again by itself, in the waiter's name, what a waiter who may not press Send had filed: %s",
+  async (paper) => {
+    // Sends what earlier cases left waiting, so this stand-in holds only this bill.
+    await standIn().file();
+    const aeat = standIn();
+    await payForSalad(await printedBill(paper === "full invoice", true));
+    const first = brandSaleId(newestCorrection());
+    const documents = () => venue.db.all(sql`select id from sales`).length;
+    const before = documents();
+    await aeat.file(first);
+    expect(await aeat.holds()).toBe("49.00");
+
+    const { staffDashboard, operatorId, clock } = venue;
+    await inTx(venue, (tx) => setFreshManagementSignIn(tx, staffDashboard));
+    const refused = (permission: string) => ({
+      code: "authorization.not_permitted",
+      params: { permission },
+    });
+    const pressed = await askToSend(first, "repeat-correction", false, staffDashboard);
+    expect(pressed.json).toMatchObject(refused("fiscal.remedy"));
+    const managementSessionId = staffDashboard.split("=")[1]!;
+    const backend = venue.backend as VerifactuBackend;
+    const { nodeId } = venue.cfg;
+    const [record] = await venue.db
+      .select()
+      .from(verifactuRecords)
+      .where(eq(verifactuRecords.saleId, first));
+    const pastTheFirstCheck = inTx(venue, (tx) =>
+      repeatRemedy(backend, nodeId, { managementSessionId }).issue(tx, {
+        correctsSaleId: first,
+        target: record!,
+        clock,
+      }),
+    );
+    await expect(pastTheFirstCheck).rejects.toMatchObject(refused("sale.rectify"));
+    expect(documents()).toBe(before);
+
+    const byItself = () =>
+      inTx(venue, (tx) =>
+        backend.reissueRefusedCorrection(tx, {
+          nodeId,
+          recordId: record!.id,
+          upToPosition: Number.MAX_SAFE_INTEGER,
+          clock,
+          requireWritable: () => {},
+        }),
+      );
+    const issued = await byItself();
+    expect(issued).toMatchObject({ replacedSaleId: first, personId: operatorId });
+    const [sale] = await venue.db.select().from(sales).where(eq(sales.id, issued!.saleId));
+    expect(sale!.authorizedBy).toBe(operatorId);
+    expect(await byItself()).toBeNull();
+    expect(documents()).toBe(before + 1);
+    await aeat.file();
+    expect(await aeat.holds()).toBe("37.00");
+  },
+);
+
+/** Pays for one dish of a printed bill; AEAT refuses for its date the correction taking it off. */
+async function refusedOne(full = false) {
+  await standIn().file();
+  await payForSalad(await printedBill(full, true));
+  const first = newestCorrection();
+  await standIn().file(first);
+  return first;
+}
+
+type Job = ReturnType<typeof refusedCorrectionJob>;
+
+/** The job as boot builds it, on a box whose clock watch has settled every refusal so far. */
+function issuing({
+  applies = () => true,
+  waiting = () => false,
+  settled = () => (waiting() ? 0 : Number.MAX_SAFE_INTEGER),
+  clock = venue.clock,
+  ...delivery
+}: {
+  applies?: () => boolean;
+  waiting?: () => boolean;
+  settled?: () => number;
+  clock?: OrderVenue["clock"];
+  sendReplacement?: ReturnType<typeof replacementDelivery>["sendReplacement"];
+} = {}) {
+  const real = replacementDelivery({ backend: venue.backend }, venue.cfg);
+  const log = vi.fn();
+  const seat = gateSeatOnStartClock(venue.backend, waiting);
+  const due = vi.fn(seat.refusedCorrectionsDue!.bind(seat));
+  const reissue = vi.fn(seat.reissueRefusedCorrection!.bind(seat));
+  const job: Job = refusedCorrectionJob(
+    {
+      db: venue.db,
+      recordGeneration: {
+        nodeId: venue.cfg.nodeId,
+        environment: "preproduction",
+        clock,
+        requireClockConfirmed: () => {},
+        requireWritable: () => {},
+      },
+      replacementDelivery: { ...real, ...delivery },
+    },
+    {
+      refusedCorrectionsDue: due,
+      reissueRefusedCorrection: reissue,
+    },
+    { refusalsSettledTo: settled },
+    applies,
+    log,
+  );
+  const pass = () => job.pass({ now: new Date(), signal: new AbortController().signal });
+  return { job, log, pass, due, reissue };
+}
+
+const count = (rows: ReturnType<typeof sql>) =>
+  venue.db.all<{ n: number }>(sql`select count(*) as n from ${rows}`)[0]!.n;
+/** What issuing a correction again by itself adds, one row in each. */
+const written = () => ({
+  sales: count(sql`sales`),
+  records: count(sql`verifactu_records`),
+  queued: count(sql`verifactu_submissions`),
+  printed: count(sql`print_jobs`),
+  alerts: count(sql`incidents`),
+  resolved: count(sql`verifactu_submissions where case_resolved_at is not null`),
+  handled: count(sql`incidents where acknowledged_at is not null`),
+});
+const oneMore = (before: ReturnType<typeof written>) =>
+  Object.fromEntries(Object.entries(before).map(([name, n]) => [name, n + 1]));
+const repeatOf = (first: string) =>
+  venue.db.all<{ id: string }>(sql`select id from sales where repeats_sale_id = ${first}`)[0]?.id;
+const numberOf = (saleId: string) => records.filedInvoiceOf(venue.db, saleId).number;
+
+it("issues a refused correction again, prints it and says so once in Alerts, with both numbers", async () => {
+  const first = await refusedOne();
+  const before = written();
+  const { pass, log } = issuing();
+  await pass();
+  expect(written()).toEqual(oneMore(before));
+
+  const again = repeatOf(first)!;
+  const alerts = await venue.db.select().from(incidents).where(eq(incidents.saleId, again));
+  expect(alerts).toMatchObject([
+    {
+      code: "fiscal.correction_issued_again",
+      source: "fiscal_filing",
+      severity: "warning",
+      params: { number: numberOf(first), newNumber: numberOf(again) },
+    },
+  ]);
+  expect(numberOf(again)).not.toBe(numberOf(first));
+  await pass();
+  expect(written()).toEqual(oneMore(before));
+  expect(log).not.toHaveBeenCalled();
+});
+
+it("marks the alert about the refusal handled when it issues the correction again, and no other's", async () => {
+  await issuing().pass();
+  const [first, other] = [await refusedOne(), await refusedOne()];
+  const refusalOf = (saleId: string) =>
+    venue.db
+      .select({ at: incidents.acknowledgedAt, by: incidents.acknowledgedBy })
+      .from(incidents)
+      .where(and(eq(incidents.saleId, saleId), eq(incidents.severity, "error")));
+  const open = [{ at: null, by: null }];
+  expect([await refusalOf(first), await refusalOf(other)]).toEqual([open, open]);
+
+  const { sequence } = records.chainPlaceOf(venue.db, first);
+  const instant = venue.clock.now().instant;
+  const clock = { ...venue.clock, now: () => ({ ...venue.clock.now(), instant }) };
+  await issuing({ clock, settled: () => sequence }).pass();
+
+  expect([repeatOf(first), repeatOf(other)]).toEqual([expect.any(String), undefined]);
+  expect(await refusalOf(first)).toEqual([{ at: instant.toISOString(), by: null }]);
+  expect(await refusalOf(other)).toEqual(open);
+  await issuing().pass();
+});
+
+it("undoes the filing when sending throws, and the next pass files one and queues its print", async () => {
+  const first = await refusedOne();
+  const before = written();
+  const undone: unknown[] = [];
+  const failing = issuing({
+    sendReplacement: async (_tx, { saleId }) => {
+      undone.push([numberOf(saleId), await chainHeads(venue.db)]);
+      throw new Error("the paper could not be written");
+    },
+  });
+  await expect(failing.pass()).rejects.toThrow("the paper could not be written");
+  expect(undone).toHaveLength(1);
+  expect(written()).toEqual(before);
+
+  await issuing().pass();
+  expect(written()).toEqual(oneMore(before));
+  const again = repeatOf(first)!;
+  expect([[numberOf(again), await chainHeads(venue.db)]]).toEqual(undone);
+});
+
+it("fails the pass after trying every due correction", async () => {
+  const oldest = await refusedOne();
+  const newest = await refusedOne(true);
+  const real = replacementDelivery({ backend: venue.backend }, venue.cfg);
+  const { pass, log } = issuing({
+    sendReplacement: async (tx, input) => {
+      if (input.replacedSaleId === oldest) throw new Error("the first failed");
+      await real.sendReplacement(tx, input);
+    },
+  });
+  await expect(pass()).rejects.toThrow("the first failed");
+  expect([repeatOf(oldest), repeatOf(newest)]).toEqual([undefined, expect.any(String)]);
+  expect(log.mock.calls).toEqual([
+    [
+      "warn",
+      "fiscal.refused_correction_not_issued",
+      { recordId: expect.any(String), errorCode: "unknown" },
+    ],
+  ]);
+  await issuing().pass();
+  expect(repeatOf(oldest)).toEqual(expect.any(String));
+});
+
+it("issues one when two passes run at once", async () => {
+  await refusedOne();
+  const before = written();
+  const passes = [issuing(), issuing()];
+  await Promise.all(passes.map(({ pass }) => pass()));
+  // Both found it due, so the second was stopped by its own check.
+  for (const { reissue } of passes) expect(reissue).toHaveBeenCalledTimes(1);
+  expect(written()).toEqual(oneMore(before));
+});
+
+it.each(["before its turn to write", "while its refusals stay settled"])(
+  "holds, and issues one at the next pass, when the box's time stops being confirmed %s",
+  async (moment) => {
+    await refusedOne();
+    const before = written();
+    const looks = [Number.MAX_SAFE_INTEGER, 0];
+    const lost = issuing(
+      moment === "before its turn to write"
+        ? { settled: () => looks.shift()! }
+        : // As while a clock set is with the host.
+          { waiting: () => true, settled: () => Number.MAX_SAFE_INTEGER },
+    );
+    await lost.pass();
+    expect(lost.reissue).toHaveBeenCalledTimes(1);
+    expect(lost.log).not.toHaveBeenCalled();
+    expect(written()).toEqual(before);
+
+    await issuing().pass();
+    expect(written()).toEqual(oneMore(before));
+  },
+);
+
+it("dates it by the clock it checked, when the clock jumps right after the check", async () => {
+  const first = await refusedOne();
+  const today = venue.clock.now().instant;
+  let jumped = 0;
+  const clock = {
+    ...venue.clock,
+    now: () => ({
+      ...venue.clock.now(),
+      instant: new Date(today.getTime() + jumped * 24 * 60 * 60_000),
+    }),
+  };
+  let looks = 0;
+  const settled = () => {
+    // The first look finds it due; the second is the check made before filing it.
+    if (++looks === 2) queueMicrotask(() => (jumped = 3));
+    return Number.MAX_SAFE_INTEGER;
+  };
+  await issuing({ clock, settled }).pass();
+
+  expect(jumped).toBe(3);
+  const [day, month, year] = records.filedInvoiceOf(venue.db, repeatOf(first)!).issuedOn.split("-");
+  const madrid = today.toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" });
+  expect(`${year}-${month}-${day}`).toBe(madrid);
+});
+
+it.each(["that stepped down", "no longer the main box", "unchanged (control)"])(
+  "asks again whether it may issue once its turn to write comes: a box %s",
+  async (change) => {
+    const first = await refusedOne();
+    const before = written();
+    let main = true;
+    const { job, due, reissue } = issuing({ applies: () => main });
+    const runner = createJobRunner({ now: () => new Date(), log: () => {} });
+    let release!: () => void;
+    let holding!: () => void;
+    const held = new Promise<void>((resolve) => (holding = resolve));
+    const turn = inTx(venue, async () => {
+      holding();
+      await new Promise<void>((resolve) => (release = resolve));
+    });
+    await held;
+    const pass = vi.spyOn(job, "pass");
+    runner.add(job);
+    // The due list is read outside the turn, so only the write is left to wait for it.
+    await vi.waitFor(() => expect(due.mock.settledResults[0]?.type).toBe("fulfilled"));
+    if (change === "that stepped down") runner.signalStepdown();
+    if (change === "no longer the main box") main = false;
+    release();
+    await turn;
+    await pass.mock.results[0]!.value;
+    await runner.stopJobs();
+
+    const issues = change === "unchanged (control)";
+    expect(reissue).toHaveBeenCalledTimes(issues ? 1 : 0);
+    expect(written()).toEqual(issues ? oneMore(before) : before);
+    if (!issues) await issuing().pass();
+    expect(repeatOf(first)).toEqual(expect.any(String));
   },
 );

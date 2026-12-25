@@ -79,6 +79,20 @@ describe("CORE_CHANGE_SOURCES", () => {
       related: [],
     });
   });
+  it("names the order of a changed collection", () => {
+    expect(CORE_CHANGE_SOURCES).toContainEqual({
+      table: "collection_schedule",
+      type: "collection_schedule",
+      related: [{ type: "working_orders", column: "order_id" }],
+    });
+  });
+  it("names the party of a changed seat", () => {
+    expect(CORE_CHANGE_SOURCES).toContainEqual({
+      table: "party_tables",
+      type: "party_tables",
+      related: [{ type: "parties", column: "party_id" }],
+    });
+  });
   it("is not a change source for the table it writes into", () => {
     // `change_log` is classified like every other core table, so the completeness check above
     // passes — but a change trigger on it would insert a row for every row it writes, and that row

@@ -373,10 +373,12 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 ### Menus and the menu
 
 - **A price per kilogram, typed and read in grams (A2364).** Staff and guests will type `200` for ham
-  at €90.00/kg, and amounts will read "200 g", and "1.25 kg" from one kilo up (owner, 2026-12-24). Receipts, invoices,
-  kitchen paper and the bag slip already do. Each sale line and kitchen notice saves the code of
-  the Waitron unit it was sold in (#7087), and nobody can change those five units (#7110). Left, in this
-  order: every staff screen reads the same way; the till types grams; the guest's phone (A2356). [Design](superpowers/specs/2026-12-24-a2364-units-that-belong-design.md).
+  at €90.00/kg, and amounts will read "200 g", and "1.25 kg" from one kilo up (owner, 2026-12-24). Paper and
+  staff screens already do; people still type kilograms. Each sale line and kitchen notice saves the code of
+  the Waitron unit it was sold in (#7087), and nobody can change those five units (#7110). Left:
+  typing grams on the till and in an extra's Portion on the Dashboard; taking "(per kg)" out of 15 demo
+  dishes' customer-facing names; the guest's phone, **Our order** included (lane G, A2356).
+  [Plan](superpowers/plans/2026-12-24-a-a2364-4-screens-in-grams.md). [Design](superpowers/specs/2026-12-24-a2364-units-that-belong-design.md).
 
 - **Loose ends left by A322 (#1372, an included menu can show its sections directly).** Folder photos
   and shortcut placement remain open.
@@ -942,13 +944,15 @@ The owner accepts the [quiet-box backup read limits](backlog/box.md#quiet-box-ba
 
 - **Finish the clock work: a check at every start and every change** (1 entry, size L, waits for another entry). Holds A798. [Detail](backlog/box.md#bundle-finish-the-clock-work-a-check-at-every-start-and-every-change)
 
+- **Try the search by guest, phone and email on the spare box before the first restaurant (A2374)** (size S, needs a physical box). After five years of trade its list may take 420 MB. [Figures](backlog/box.md#b3-the-bootable-usb-installer)
+
 - **Remaining bucket-copy limits** (an outage on a physical box at a venue's rate of sales; bundle of 1, size S, needs a physical box). [Detail](backlog/box.md#bundle-remaining-bucket-copy-limits)
 
 - **Qualify clock confirmation through remote access** (bundle of 1, size M). [Detail](backlog/box.md#bundle-qualify-clock-confirmation-through-remote-access)
 
 - **A1407. A full invoice AEAT refused for a future date is put right by a replacement R4, built 2026-11-15 and switched on 2026-12-01.** Whether the R4 "S" and R5 "S" replacements are the right documents is question 17 of the [19 November sheet](compliance/2026-11-19-adviser-meeting.md), added 2026-12-01. [Detail](backlog/fiscal.md#a1407-a-full-invoice-aeat-refused-for-a-future-date-is-put-right-by-a-replacement-r4-built-2026-11-15-and-switched-on-2026-12-01)
 
-- **A correction AEAT refused for a future date is issued again only when a person presses Send.** Left: doing it by itself (the second pull request of the same plan), and a bill's own replacement that AEAT refuses again. [Detail](backlog/fiscal.md#a-correction-aeat-refused-for-a-future-date-is-issued-again-only-when-a-person-presses-send)
+- **A bill's own replacement that AEAT refuses again for a future date has no fix.** It needs the box's clock wrong twice and a change to a database rule. [Detail](backlog/fiscal.md#a-bills-own-replacement-that-aeat-refuses-again-for-a-future-date-has-no-fix)
 
 - **Resetting a box without a terminal** — open for boxes that joined another box and for production USB erase. [Detail](backlog/box.md#resetting-a-box-without-a-terminal)
 

@@ -15,7 +15,9 @@ import {
 } from "@waitron/menu";
 import {
   centsToDecimal,
+  decimal,
   formatNameWithQuantity,
+  multiplyDecimal,
   newCustomerText,
   optionAnswersKey,
   resolveSnapshotText,
@@ -30,13 +32,20 @@ import { payByOf } from "./collection-key.js";
 import { guestLineNames, readGuestLanguage } from "./guest-line-names.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { expiredOrder } from "./online-payment-result.js";
+import { pricedDishUnit, type StaffUnit } from "./staff-unit-names.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 
 type Line = typeof workingOrderLines.$inferSelect;
+interface Choice {
+  name: string;
+  quantity: string;
+  unit: Partial<StaffUnit>;
+}
 interface Dish {
   name: string;
-  choices: string[];
+  choices: Choice[];
   quantity: number;
+  unit: Partial<StaffUnit>;
   cents: number;
 }
 
@@ -113,7 +122,14 @@ export async function collectionOrderView<Payment>(
             : await kitchenProgress(tx, orderId, order.readyAt, now),
         }
       : {}),
-    dishes: await readDishes(tx, orderId, { language }),
+    dishes: (await readDishes(tx, orderId, { language })).map(
+      ({ name, choices, quantity, cents }) => ({
+        name,
+        choices: choices.map(choiceText),
+        quantity,
+        price: centsToDecimal(cents),
+      }),
+    ),
     total,
     paid: order.paidOnOldBox
       ? total
@@ -152,14 +168,29 @@ async function kitchenProgress(tx: Transaction, orderId: string, wantedAt: strin
   return started ? "preparing" : "received";
 }
 
+const choiceText = ({ name, quantity }: Choice) => formatNameWithQuantity(quantity, name);
+
 export async function collectionPreview(tx: Transaction, orderId: string) {
   const dishes = await readDishes(tx, orderId, "staff");
-  return dishes.map(({ name, quantity, choices }) => ({
-    name,
-    quantity: String(quantity),
-    note: null,
-    extras: choices.map((name) => ({ name, quantity: String(quantity) })),
-  }));
+  return dishes.map((dish) => {
+    const quantity = String(dish.quantity);
+    return {
+      name: dish.name,
+      quantity,
+      ...dish.unit,
+      note: null,
+      // The till divides an extra's amount by its dish's.
+      extras: dish.choices.map((choice) =>
+        choice.unit.unitName
+          ? {
+              name: choice.name,
+              quantity: multiplyDecimal(decimal(choice.quantity), decimal(quantity)),
+              ...choice.unit,
+            }
+          : { name: choiceText(choice), quantity },
+      ),
+    };
+  });
 }
 
 type LineNames = (
@@ -231,18 +262,21 @@ async function readDishes(
     const dish: Dish = {
       name: names.name,
       choices: [
-        ...names.options,
-        ...extras.map((e, i) =>
-          formatNameWithQuantity(String(e.quantity / 1000), names.extras[i]!),
-        ),
+        ...names.options.map((name) => ({ name, quantity: "1", unit: {} })),
+        ...extras.map((extra, i) => ({
+          name: names.extras[i]!,
+          quantity: String(extra.quantity / 1000),
+          unit: pricedDishUnit(extra),
+        })),
       ],
       quantity: quantity / 1000,
+      unit: pricedDishUnit(line),
       cents: extras.reduce((sum, extra) => sum + extra.lineTotal, line.lineTotal),
     };
     for (const part of lines) {
       if (part.setMenuLineId !== id) continue;
-      const { name, choices, cents, quantity } = read(part);
-      dish.choices.push(formatNameWithQuantity(String(quantity), name), ...choices);
+      const { name, choices, cents, quantity, unit } = read(part);
+      dish.choices.push({ name, quantity: String(quantity), unit }, ...choices);
       dish.cents += cents;
     }
     return dish;
@@ -261,15 +295,15 @@ async function readDishes(
   for (const line of lines) {
     if (line.parentLineId || line.setMenuLineId) continue;
     const dish = read(line);
-    const key = reader === "staff" ? JSON.stringify([dish.name, dish.choices]) : keyOf(line);
+    const key =
+      reader !== "staff"
+        ? keyOf(line)
+        : JSON.stringify([dish.name, dish.choices, dish.unit.unitName ? line.id : null]);
     const same = dishes.get(key);
     if (same) {
       same.quantity += dish.quantity;
       same.cents += dish.cents;
     } else dishes.set(key, dish);
   }
-  return [...dishes.values()].map(({ cents, ...dish }) => ({
-    ...dish,
-    price: centsToDecimal(cents),
-  }));
+  return [...dishes.values()];
 }

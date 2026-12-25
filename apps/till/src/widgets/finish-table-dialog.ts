@@ -9,7 +9,13 @@ import { approvalStep, approvalStepStyles, leaveApproval } from "./approval-step
 import { voidReasons } from "./reason-picker.js";
 import { firstReadNotice, fieldLoading, firstReadNoticeStyles } from "./first-read-notice.js";
 import { failedTillRead, type FailedReadView } from "../state/first-read.js";
-import { addDecimal, compareDecimal, decimal, formatMoney } from "@waitron/shared";
+import {
+  addDecimal,
+  compareDecimal,
+  decimal,
+  formatMoney,
+  thousandthsToDecimal,
+} from "@waitron/shared";
 import {
   baseStyles,
   draftScopeFor,
@@ -32,7 +38,7 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import type { AdjustmentReason } from "../api/payments-api.js";
 import type { FinishCancellation, UnservedDish } from "../api/finish-table-types.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import { dishQuantityText, quantityText } from "./dish-format.js";
+import { dishCountThousandths, dishQuantityText, quantityText } from "./dish-format.js";
 import { asksPreparation, dishAnswers } from "../state/cancel-answers.js";
 import { billLabel, billLabelInText } from "../state/bill-state.js";
 import type { PartyBill } from "../api/floor-api.js";
@@ -474,7 +480,7 @@ export class TillFinishTableDialog extends LitElement {
           (choice.preparationStarted === false && !choice.refund)));
     const plain = canRefund && !asks && !started && !keep;
     return html`<section class="dish" data-dish=${dish.lineId} aria-label=${dish.name}>
-      <p class="name">${dishQuantityText(dish.name, dish.quantity, dish.unitName)}</p>
+      <p class="name">${dishQuantityText(dish.name, dish.quantity, dish)}</p>
       ${
         plain
           ? html`<p data-removal>
@@ -592,15 +598,10 @@ export class TillFinishTableDialog extends LitElement {
   }
   override render() {
     const heading = (rows: UnservedDish[]) => {
-      const count = rows.reduce((sum, row) => addDecimal(sum, decimal(row.quantity)), decimal("0"));
-      return fill(
-        t(
-          compareDecimal(count, decimal("1")) === 0
-            ? "finish_table.unserved_one"
-            : "finish_table.unserved",
-        ),
-        { n: quantityText(count) },
-      );
+      const count = dishCountThousandths(rows);
+      return fill(t(count === 1000 ? "finish_table.unserved_one" : "finish_table.unserved"), {
+        n: quantityText(thousandthsToDecimal(count)),
+      });
     };
     const total = this.#refundTotal();
     const onField = this.refusalField === "reason" || this.refusalField === "note";

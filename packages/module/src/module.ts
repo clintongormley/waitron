@@ -37,6 +37,7 @@ import type { BillIdentity } from "./bill-identity.js";
 import type { ReplacementDelivery } from "./replacement-delivery.js";
 import type { ModuleTimeRecordExport } from "./record-export.js";
 import type { ModulePersonalData } from "./personal-data.js";
+import type { ModuleSearchSource } from "./search-source.js";
 import semver from "semver";
 import type { Hono } from "hono";
 import { AppError, type ErrorParams } from "@waitron/shared";
@@ -100,7 +101,7 @@ export interface CoreServices {
   /** Seats a party at a free table: opens its party record, its first table and its tab. */
   seatTable(
     tx: Transaction,
-    req: { tableId: string; guestCount: number | null; operatorId: string },
+    req: { tableId: string; guestCount: number | null; operatorId: string; name?: string | null },
   ): Promise<{ tabId: string; partyId: string }>;
   bookingTableOffLayout: BookingTableOffLayout;
   floorDeletion: FloorDeletion;
@@ -403,6 +404,7 @@ export type KitchenNoteSnapshot = KitchenNote & { scope: KitchenNoteScope; owner
 export interface StationNoticeDish {
   lineName: string;
   unitName: Record<string, string> | null;
+  hardwareUnit?: HardwareUnit;
   soldInEach: boolean;
   quantity: Decimal;
   note: string | null;
@@ -423,6 +425,7 @@ export interface StationNotice {
     "recalled" | "void" | "changed" | "moved" | "rerouted" | "allergy_changed" | "allergy_removed";
   lineName: string;
   unitName: Record<string, string> | null;
+  hardwareUnit?: HardwareUnit;
   soldInEach: boolean;
   quantity: Decimal;
   note: string | null;
@@ -1340,6 +1343,7 @@ export interface WaitronModule {
   readonly routes?: ModuleRoutes;
   readonly timeRecordExport?: ModuleTimeRecordExport;
   readonly personalData?: ModulePersonalData;
+  readonly searchSource?: ModuleSearchSource;
   readonly describeShifts?: (
     tx: Transaction,
     shiftIds: readonly string[],

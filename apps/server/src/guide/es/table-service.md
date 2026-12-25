@@ -74,7 +74,7 @@ Si se había pagado de más, **Cobrar** vuelve a aparecer cuando queda dinero po
 Si has cambiado el pedido y quieres devolver lo pagado de más o dejarlo de propina,
 usa el botón Atrás del navegador para guardar los cambios y vuelve a abrir el pedido.
 
-Para cerrar un menú del mostrador de 0,00 €, pulsa **Cobrar** y luego **Confirmar cobro**.
+Para terminar un menú del mostrador de 0,00 €, [cierra su cuenta](table-service.md#close-paid-bill).
 
 Añade un artículo antes de cobrar o enviar un pedido.
 
@@ -345,12 +345,20 @@ Si **Local** pierde la conexión con el servidor, pulsa **Reintentar** para volv
 ## Buscar cuenta o ticket {#find-a-bill}
 
 Abre **Buscar cuenta o ticket** desde **Más** (☰).
-**Buscar cuenta o ticket** muestra las ventas terminadas, de la más reciente a la más antigua. Usa el campo
-de búsqueda de arriba para buscar por número, mesa, nombre, últimas cifras de una tarjeta o un importe, como 80,52. Se abre con las ventas
-de hoy. Para una anterior, abre el botón debajo de la búsqueda. Elige **Cualquier fecha** o
-**Desde / Hasta** e introduce ambas fechas. Los botones de
-al lado muestran las ventas de una persona o de un tipo, como
-las devoluciones. Encima de las ventas, una franja cuenta las cuentas de clientes que se fueron sin
+**Buscar cuenta o ticket** muestra las ventas terminadas, de la más reciente a la más antigua, y se abre
+con las de hoy. En el campo de búsqueda de arriba puedes escribir el nombre, el teléfono o el correo de
+un cliente, una mesa, un número de pedido, de ticket o de factura, las cuatro últimas cifras de una
+tarjeta o un importe, como 80,52. También sirven el nombre y el teléfono de una reserva.
+
+Al escribir, se busca en todas las fechas y el botón debajo de la búsqueda indica **Cualquier fecha**.
+Para buscar solo en ciertos días, elígelos con ese botón o elige **Desde / Hasta** e introduce ambas
+fechas. Tu elección se mantiene al escribir.
+
+Un número encuentra primero el pedido, el ticket o la factura con ese número exacto. Si escribes dos
+cifras o más, también encuentra los números más largos que empiezan por ellas: 118 encuentra el pedido 1187.
+
+Los otros botones debajo de la búsqueda muestran las ventas de una persona o de un tipo, como las
+devoluciones. Encima de las ventas, una franja cuenta las cuentas de clientes que se fueron sin
 pagar y los pedidos de mostrador aún sin terminar: tócala y elige uno para abrirlo. Las devoluciones
 aún sin terminar, y las devoluciones a tarjeta que aún esperan a la compañía de la tarjeta, están en
 una franja propia encima de ella, de la más antigua a la más reciente, sean del día que sean: tócala y elige una para continuar.
@@ -967,8 +975,9 @@ y elige **Añadir**. Por ejemplo, 250 ml van en una sola línea. Antes de enviar
 elige **Opciones** para editar la cantidad en el teclado numérico. En una mesa, **Servir** en la fila del plato enviado
 sirve toda la cantidad.
 Si la cantidad es cero o tiene demasiados decimales para la unidad, **Añadir** o **Guardar** muestra
-el motivo en rojo debajo de la cantidad. El botón sigue en gris hasta que la corrijas. Para mililitros
-enteros, escribe **250**, por ejemplo, sin coma decimal.
+el motivo en rojo debajo de la cantidad. El botón sigue en gris hasta que la corrijas. Escribe
+gramos si el plato tiene el precio por kilogramo y mililitros si lo tiene por litro, sin coma
+decimal: **1250** para 1,25 kg o **250** para 250 ml.
 
 En una mesa o en el mostrador puedes añadir hasta 99 porciones de un mismo plato cada vez.
 
@@ -1003,7 +1012,7 @@ Si al pulsar **Cobrar** o **Enviar** se te pide un **Nombre para recoger**, escr
 que usarás para avisar al cliente cuando el pedido esté listo. Comprueba si es **Para tomar aquí**
 o **Para llevar** cuando aparezcan las dos opciones. Si al **Cobrar** o **Enviar** se te pregunta por
 las alergias, elige **Ninguna** o **Añadir alergias**. Indica el nombre de cada persona y los
-alérgenos que evita y marca sus platos. Si dos platos tienen el mismo nombre, comprueba la cantidad antes de marcar uno. Por ejemplo, `Pescado 0,5 kg` es medio kilo. Si la cocina ha cerrado, quita los platos indicados o pulsa **Enviar de todos modos** si la cocina acepta prepararlos. Después pulsa
+alérgenos que evita y marca sus platos. Si dos platos tienen el mismo nombre, comprueba la cantidad antes de marcar uno. Por ejemplo, `Pescado 500 g` es medio kilo. Si la cocina ha cerrado, quita los platos indicados o pulsa **Enviar de todos modos** si la cocina acepta prepararlos. Después pulsa
 **Cobrar** o **Enviar** para continuar.
 
 En un pedido de mostrador ya enviado, elige **⋮** → **Cerrar sin cobrar**. Revisa qué platos
@@ -1066,8 +1075,10 @@ En **Carta**, un número sobre un plato indica cuántos hay de él entre tus pla
 nuevos · +36,50 €**: tócalo para ver el pedido y enviarlo desde allí.
 
 En **Pedido**, la parte de abajo de la pantalla mantiene **Carta**, **Cobrar** con el importe de la
-cuenta y **Enviar** con el número de platos que enviará, como **Enviar 5**. Si la mesa está pagada
-por completo y no quedan platos por enviar, aparecen **Carta** y **Cerrar mesa**. Cada título de orden del
+cuenta y **Enviar** con el número de platos que enviará, como **Enviar 5**. Cuando en una cuenta
+abierta no queda nada por pagar, en lugar de **Cobrar** y **Enviar** aparecen los
+[botones para cerrarla](table-service.md#close-paid-bill). Si todas las cuentas con platos están pagadas
+por completo y cerradas, y no quedan platos por enviar, aparecen **Carta** y **Cerrar mesa**. Cada título de orden del
 plato indica cuándo salen los platos nuevos. Si un orden está en espera, queda pendiente hasta que
 lo marches. En cualquier ronda, envía Pica pica y Platos principales juntos para
 que salga primero el Pica pica. En la demostración española, las Bebidas van directamente a su
@@ -1285,11 +1296,12 @@ aparecen bajo **Tus cambios no se han guardado.**, con **Descartar cambios** y *
 pedido**. Una cuenta cobrada en otra caja sigue en tu pantalla, marcada como **Pagada**. Deja la
 cuenta abierta para ver los platos que envía otra caja.
 
-Si la mesa está pagada por completo y no quedan platos por enviar, elige **Cerrar mesa** al pie del
-pedido cuando se vayan los clientes. Para otra ronda, toca **Carta** junto a ese botón en el móvil o
+Si todas las cuentas con platos están pagadas por completo y cerradas, y no quedan platos por enviar,
+elige **Cerrar mesa** al pie del pedido cuando se vayan los clientes. Para otra ronda, toca **Carta** junto a ese botón en el móvil o
 toca un plato en una pantalla ancha. Se abre una cuenta vacía para la ronda.
 
-En los demás casos, el pie mantiene **Cobrar** y **Enviar**. **Enviar** aparece en gris cuando no
+En los demás casos, el pie mantiene **Cobrar** y **Enviar**, o muestra los
+[botones para cerrar la cuenta](table-service.md#close-paid-bill) si no queda nada por pagar. **Enviar** aparece en gris cuando no
 tienes nada que enviar. **Cobrar** muestra lo que aún debe esta cuenta, incluidos los platos sin enviar y descontados los pagos con tarjeta que aún esperan respuesta. Sin **Cobrar pagos**, **A pagar** muestra ese importe en
 lugar de **Cobrar**. Si más de una cuenta tiene aún un importe por pagar, consulta **Queda por pagar en la
 mesa**. Incluye los platos sin enviar de cualquiera de las cuentas de la mesa y descuenta los pagos
@@ -1322,6 +1334,14 @@ en pantalla y la imprime, o muestra los platos aún sin servir.
 Si has cobrado de más, elige **Devolver** o **Dejar de propina** en **Cerrar mesa**.
 Al dejar de propina todo lo pagado de más, quedan registrados tu nombre y la hora.
 Cuando hayas resuelto todas las cuentas, elige **Cerrar mesa** de nuevo.
+
+Si en la mesa no queda nada por pagar, pero una cuenta con platos sigue abierta y no se ha reabierto,
+**Cerrar mesa** la muestra con **Ticket por imprimir** o **Factura por imprimir**, o con
+**Ticket por emitir** o **Factura por emitir** si este dispositivo no tiene permiso para imprimirlo
+o se envía por correo. Elige **Cerrar mesa** en esa ventana para cerrar esas cuentas, emitir el ticket o la factura
+completa de cada una y cerrar la mesa. Si queda algún plato sin servir, la caja te pregunta por él cuando
+las cuentas ya están cerradas. Si este dispositivo no tiene impresora de tickets o no puede imprimir
+tickets, las cuentas se cierran igualmente, la caja te avisa y los tickets aparecen en **Avisos** del panel.
 
 Si un cliente se va sin pagar, o los clientes se van antes de que se sirva nada, selecciona su
 cuenta, abre **⋮** y elige **Cerrar sin cobrar**. Muestra los platos de la cuenta
@@ -1918,8 +1938,8 @@ Para cancelar un pedido de recogida ya pagado antes de entregarlo, ábrelo y eli
 
 Si falla la devolución a la tarjeta, el pedido sigue cancelado. En **Avisos** del panel
 verás el número de pedido y cuánto queda por devolver. En la caja, abre
-**Buscar cuenta o ticket** y busca el ticket por número de pedido. Incluye la fecha
-del ticket en la búsqueda. Comprueba el saldo antes de devolverlo.
+**Buscar cuenta o ticket** y busca el ticket por número de pedido.
+Comprueba la fecha del ticket y el saldo antes de devolverlo.
 Si ya hay una devolución en curso, ábrela en la franja de devoluciones de arriba para terminarla.
 
 Para retomar el pedido de un compañero, busca en **Aparcados** aquí o en **Todas las zonas**.
@@ -2034,7 +2054,7 @@ y elige efectivo o tarjeta. Si paga con tarjeta y quiere dejar propina, elige **
 
 En **Artículos**, fíjate en las opciones y los extras bajo el nombre del plato para elegir
 los platos correctos. La cantidad de cada extra corresponde a un plato. Puedes ver
-`Aceitunas × 2` o `Queso 0,25 kg` aunque la fila incluya varias raciones. Pulsa una fila para
+`Aceitunas × 2` o `Queso 250 g` aunque la fila incluya varias raciones. Pulsa una fila para
 elegir todas sus raciones. Usa **−** y **+** debajo para
 cambiar la cantidad. Un plato vendido al peso se cobra entero. El menú muestra su precio en una
 fila propia. Los suplementos y los extras de pago aparecen junto a sus platos. Elige todos los
@@ -2097,7 +2117,7 @@ Si los clientes han pagado 5,00 € de más y quieren dejarlos de propina, elige
 Se anotan los 5,00 € íntegros, tanto si han pagado en efectivo como con tarjeta o de ambas formas.
 Puedes hacerlo aunque el local haya desactivado las propinas al cobrar.
 
-Cuando veas la confirmación de la devolución en una cuenta de 0,00 €, elige **Efectivo** o
+Cuando veas la confirmación de la devolución en una cuenta reabierta de 0,00 €, elige **Efectivo** o
 **Tarjeta** y pulsa **Confirmar cobro** por 0,00 € para cerrarla.
 
 **Un ticket o una factura propios.** Cuando un cliente paga una parte de una cuenta que aún no tiene
@@ -2245,6 +2265,25 @@ cobró pero el pago no se registró, abre **Comprobar pagos con tarjeta** en **V
 del panel y sigue
 [Falló la comprobación de un cobro con tarjeta](table-service.md#card-check-failed). No vuelvas
 a cobrar una tarjeta que sabes que ya se ha cobrado.
+
+## Cerrar una cuenta sin nada por pagar {#close-paid-bill}
+
+Cuando una cuenta abierta con platos suma 0,00 €, o los clientes ya han pagado justo lo que suma,
+aparecen **Cerrar e imprimir** y **Cerrar y enviar por correo** en lugar de **Cobrar**, tanto en una
+mesa como en el mostrador. Elige cómo quiere el cliente el ticket o la factura completa: la cuenta se
+cierra y se emite el documento. **Cerrar y enviar por correo** pide antes la dirección de correo.
+
+Para un ticket, una caja que no puede imprimir muestra solo **Cerrar y enviar por correo**. Si el ticket no se puede
+imprimir ni enviar por correo, la caja muestra **Cerrar cuenta** y el ticket aparece después en
+**Avisos** del panel.
+
+Si este dispositivo no tiene ninguna impresora asignada para el documento, **Cerrar e imprimir** cierra la
+cuenta y después abre **Documento para el cliente**. Elige ahí otra impresora, o
+**Enviar por correo electrónico** cuando se ofrezca.
+
+Estos botones no aparecen mientras la cuenta tiene platos sin enviar, salvo en un mostrador que cobra
+antes de enviar. Tampoco aparecen mientras hay un pago con tarjeta o una devolución en curso, en una
+cuenta reabierta ni en una cuenta de 0,00 € que solo tiene una propina.
 
 ## Descontar el pago de una reserva {#booking-payment}
 

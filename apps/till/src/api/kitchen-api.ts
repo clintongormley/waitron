@@ -9,6 +9,7 @@ import type {
   TimingBand,
   Dining,
   ChangesAfterSending,
+  HardwareUnit,
 } from "@waitron/shared";
 import {
   type TillCourse,
@@ -106,6 +107,7 @@ export interface CurrentOrderRow {
   /** A measured dish's unit, for display: its saved word, then any that readStaffUnitNames
    * (apps/server/src/staff-unit-names.ts) adds. */
   unitName?: Record<string, string>;
+  hardwareUnit?: HardwareUnit;
   servedQuantity: string;
   servedAt: string | null;
   released: boolean;
@@ -121,6 +123,7 @@ export interface CurrentOrderRow {
     perDish?: number;
     amount?: string;
     unitName?: Record<string, string>;
+    hardwareUnit?: HardwareUnit;
     cancelledQuantity?: string;
   }[];
 }
@@ -245,6 +248,7 @@ export interface QueueModifier {
   amount?: string;
   /** The measured extra's unit abbreviation by language, sent with `amount`. */
   unitName?: Record<string, string>;
+  hardwareUnit?: HardwareUnit;
   /** The extra's OWN allergens, shown beside the dish's own — never folded. Absent/null when it
    *  declares none. */
   addAllergens?: ProductAllergens | null;
@@ -259,6 +263,7 @@ export interface QueueCrossRef {
   perDish?: number;
   amount?: QueueModifier["amount"];
   unitName?: QueueModifier["unitName"];
+  hardwareUnit?: HardwareUnit;
   stationName: string | null;
   addAllergens?: QueueModifier["addAllergens"];
   suitableFor?: QueueModifier["suitableFor"];
@@ -330,6 +335,7 @@ export interface ExpoItem {
   /** For display: the line's saved unit word, then any that readStaffUnitNames
    * (apps/server/src/staff-unit-names.ts) adds. */
   unitName?: Record<string, string> | null;
+  hardwareUnit?: HardwareUnit;
   unitPrecision?: number | null;
   /** Counted in Each, whose unit the expo board leaves out; absent reads as not. */
   soldInEach?: boolean;
@@ -500,6 +506,7 @@ export interface TabLine {
   countsWholePortions?: boolean;
   /** A measured dish or extra's saved unit, with translations for staff display. */
   unitName?: Record<string, string>;
+  hardwareUnit?: HardwareUnit;
   unitPriceGross: string;
   /** The unit price the line had before a comp or a discount changed it; absent on a line no
    * adjustment has touched. */

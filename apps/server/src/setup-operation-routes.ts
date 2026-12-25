@@ -267,7 +267,7 @@ export function mountSetupOperationRoutes(
       payload: Awaited<ReturnType<typeof parseProvisionPayload>>,
       rawEmail: unknown,
       rawStaffEmail: unknown,
-      demoCloudSignIn: boolean,
+      cloudSignedIn: boolean,
       operation?: ActiveSetupOperation,
     ): Promise<Response> => {
       if (deps.environment === "production" && payload.mode !== "live") {
@@ -381,14 +381,16 @@ export function mountSetupOperationRoutes(
           onboardingIntent: mode,
         };
         await persistTrading(trading);
-        if (!request.configurationImport && (mode !== "demo" || demoCloudSignIn)) {
-          const enabled = await recordSetupCloudPublication(
-            c,
-            cloudSignIn,
-            trading,
-            log,
-            staffEmail || undefined,
-          );
+        if (!request.configurationImport) {
+          const enabled = cloudSignedIn
+            ? await recordSetupCloudPublication(
+                c,
+                cloudSignIn,
+                trading,
+                log,
+                staffEmail || undefined,
+              )
+            : undefined;
           cloudStaffEmailUnavailable = staffEmail && enabled !== true;
         }
         await deps.clearConfiguration?.();
@@ -430,6 +432,7 @@ export function mountSetupOperationRoutes(
         const raw = parsed as {
           mode?: unknown;
           demoCloudSignIn?: unknown;
+          prepareCloudSignIn?: unknown;
           venue?: { admin?: { password?: unknown; pin?: unknown } };
         };
         const admin = raw?.venue?.admin;
@@ -498,7 +501,8 @@ export function mountSetupOperationRoutes(
             payload,
             rawEmail,
             cloudStaffEmail,
-            demoCloudSignIn,
+            // A Prepare save names the tab for its administrator's details, signed in or not.
+            demo ? demoCloudSignIn : payload.mode === "live" || raw.prepareCloudSignIn === true,
             operation,
           );
           await clearHeldAdmin();

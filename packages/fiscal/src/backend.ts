@@ -4,7 +4,7 @@ import type { Decimal, NodeId, SaleId, SaleOrigin, SeriesId } from "@waitron/sha
 import type { Transaction } from "@waitron/db";
 import type { RecipientIdentifierType } from "@waitron/country";
 import type { VatBreakdownLine } from "./vat-breakdown.js";
-import type { TrustedReading } from "./clock.js";
+import type { TrustedClock, TrustedReading } from "./clock.js";
 import type { ClockWitness } from "./clock-witnesses.js";
 
 export type { VatBreakdownLine };
@@ -323,6 +323,22 @@ export interface FutureDateRefusal {
   issuedOn: string;
 }
 
+export interface RefusedCorrectionInput {
+  nodeId: NodeId;
+  recordId: string;
+  upToPosition: number;
+  clock: TrustedClock;
+  /** Throws when this box may not add a record. */
+  requireWritable(): void;
+}
+
+/** The new correction, the refused one it issues again, and whoever authorised that one. */
+export interface ReissuedCorrection {
+  saleId: string;
+  replacedSaleId: string;
+  personId: string;
+}
+
 /** The release and producer an upgrade named for opening a new installation, and the producer
  * the open chain's head was filed under. */
 export interface IdentityChangeNote {
@@ -476,6 +492,23 @@ export interface FiscalBackend {
     nodeId: string,
     abovePosition: number,
   ): Promise<FutureDateRefusal | null>;
+
+  /** The corrections on `nodeId`'s current installation, up to position `upToPosition`, that the
+   * authority refused as dated in the future and that need nobody's decision to issue again: record
+   * ids, oldest first. Absent when the regime files nothing. */
+  refusedCorrectionsDue?(
+    tx: Transaction,
+    nodeId: NodeId,
+    upToPosition: number,
+  ): Promise<readonly string[]>;
+
+  /** Issues the correction of record `recordId` again, dated now, for whoever authorised it first,
+   * asking for no permission. Null, and nothing written, when {@link refusedCorrectionsDue} no
+   * longer lists it. The caller delivers the document. */
+  reissueRefusedCorrection?(
+    tx: Transaction,
+    input: RefusedCorrectionInput,
+  ): Promise<ReissuedCorrection | null>;
 
   registerNode(tx: Transaction, nodeId: NodeId): Promise<NodeRegistration>;
 

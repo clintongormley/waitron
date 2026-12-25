@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  editedFromTyped,
+  groupSummaryText,
+  isTypedAmount,
   readableQuantity,
   storedFromTyped,
   typedFromStored,
@@ -73,4 +76,51 @@ describe("typing an amount", () => {
     expect(typedFromStored("200.000", "g")).toBe("200");
     expect(storedFromTyped("200.0", "g")).toBe("200");
   });
+
+  it.each(["", "2.", "007.5", "nope"])("shows %j, which is no amount, as it is", (stored) => {
+    expect(typedFromStored(stored, "kg")).toBe(stored);
+  });
+
+  it("reads 0200 as 200", () => {
+    expect(isTypedAmount("0200")).toBe(true);
+    expect(storedFromTyped("0200", "kg")).toBe("0.2");
+    expect(storedFromTyped("0200", "g")).toBe("200");
+    expect(storedFromTyped("000", "g")).toBe("0");
+  });
+
+  it.each<[string, HardwareUnit | null, string | undefined, string]>([
+    ["0200", "kg", undefined, "0.2"],
+    ["50", "kg", "0.050", "0.050"],
+    ["75", "kg", "0.050", "0.075"],
+    ["200", "kg", "", "0.2"],
+    ["12.5", "kg", "0.050", ""],
+    ["", "kg", "0.050", ""],
+    ["1.", null, "1.000", "1."],
+  ])("holds %j typed for %s, saved as %j, as %j", (typed, unit, saved, held) => {
+    expect(editedFromTyped(typed, unit, saved)).toBe(held);
+  });
+
+  it.each([
+    ["200", true],
+    ["0", false],
+    ["000", false],
+    ["", false],
+    ["12.5", false],
+    ["1.250", false],
+    ["1,250", false],
+    ["-5", false],
+  ])("takes %j as a typed amount: %s", (typed, taken) => {
+    expect(isTypedAmount(typed)).toBe(taken);
+  });
+});
+
+it("words a group's dishes: a known unit in grams, a venue's own as saved, a count bare", () => {
+  expect(
+    groupSummaryText([
+      { name: "Fish", quantity: "0.375", unit: "kg", hardwareUnit: "kg" },
+      { name: "Fish", quantity: "0.500", unit: "kg" },
+      { name: "Hake", quantity: "1.000", unit: "" },
+      { name: "Bread", quantity: "2.000", unit: "" },
+    ]),
+  ).toBe("Fish\u00a0375\u00a0g, Fish\u00a00.5\u00a0kg, Hake, Bread\u00a0×\u00a02");
 });

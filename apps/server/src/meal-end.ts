@@ -42,6 +42,7 @@ import {
 } from "./reopened-party-guard.js";
 import { readIssuedSales } from "./sale-due.js";
 import { readSettledTicket, refuseBillPaymentInFlight, settleIssuedOrder } from "./till-sale.js";
+import { readStaffDishUnits, type StaffUnit } from "./staff-unit-names.js";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import { markOrderPlaced } from "./working-order-counter.js";
@@ -295,7 +296,7 @@ async function readFamilyBill(tx: Transaction, partyId: string, billId: string) 
 }
 
 /** A dish of one bill left to serve; `released` says whether the kitchen has it. */
-export interface UnservedBillDish {
+export interface UnservedBillDish extends Partial<StaffUnit> {
   lineId: string;
   dishName: string;
   quantity: string;
@@ -326,6 +327,10 @@ export async function unservedDishes(tx: Transaction, billId: string): Promise<U
     tx,
     lines.map(({ line }) => line.id),
   );
+  const units = await readStaffDishUnits(
+    tx,
+    lines.map(({ line }) => line),
+  );
   return lines.flatMap((row) => {
     const { remaining } = serviceQuantities(
       row.line.quantity,
@@ -338,6 +343,7 @@ export async function unservedDishes(tx: Transaction, billId: string): Promise<U
           {
             lineId: row.line.id,
             dishName: staffPresentationName(row.line),
+            ...units.get(row.line.id),
             quantity: thousandthsToDecimal(remaining),
             released: isReleased({ ...row, sentAt: row.line.sentAt }),
           },

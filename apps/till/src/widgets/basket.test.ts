@@ -207,7 +207,7 @@ describe("till-basket", () => {
     store.addProduct(ham, "0.320");
     const { el } = await mountWidget<TillBasket>("till-basket", { store, lineDetails: true });
     const button = () => el.shadowRoot!.querySelector("wt-button[data-edit-amount]");
-    expect(button()?.textContent?.trim()).toBe("0.32 kg");
+    expect(button()?.textContent?.trim()).toBe("320 g");
     store.loadFrom("bill", [{ ...store.lines[0]!, workingOrderLineId: "sent" }], undefined, 4);
     el.storedLines = {
       orderId: "bill",
@@ -227,17 +227,17 @@ describe("till-basket", () => {
     await el.updateComplete;
     expect(button()).toBeNull();
     expect(el.shadowRoot!.querySelector(".product-name")?.textContent).toBe(
-      ham.name + "\u00a00.32\u00a0kg",
+      ham.name + "\u00a0320\u00a0g",
     );
   });
 
-  it("labels a weight line's quantity in kg and prices it by weight", async () => {
+  it("labels a weight line's quantity in grams and prices it by weight", async () => {
     const store = new WorkingOrderStore();
     store.addProduct(ham, "0.320");
     const { el } = await mountWidget<TillBasket>("till-basket", { store });
     const row = el.shadowRoot!.querySelector(".line")!;
-    expect(row.textContent).toContain("0.32\u00a0kg");
-    expect(row.textContent).toContain("kg");
+    expect(row.textContent).toContain("320\u00a0g");
+    expect(row.textContent).not.toContain("kg");
     // 10.00 × 0.320 = 3.20.
     expect(row.textContent).toContain(formatMoney("3.20", currentLocale()));
   });
@@ -307,13 +307,13 @@ describe("till-basket", () => {
     expect(store.lines).toHaveLength(1);
   });
 
-  it("a weight line keeps the static kg label and shows no stepper (a measured weight has no +/-)", async () => {
+  it("a weight line keeps the static weight label and shows no stepper (a measured weight has no +/-)", async () => {
     const store = new WorkingOrderStore();
     store.addProduct(ham, "0.320");
     const { el } = await mountWidget<TillBasket>("till-basket", { store });
     const row = el.shadowRoot!.querySelector(".line")!;
-    expect(row.textContent).toContain("0.32\u00a0kg");
-    expect(row.textContent).toContain("kg");
+    expect(row.textContent).toContain("320\u00a0g");
+    expect(row.textContent).not.toContain("kg");
     expect(row.querySelector(".step-inc")).toBeNull();
     expect(row.querySelector(".step-dec")).toBeNull();
   });

@@ -10274,7 +10274,7 @@ describe("till-app: giving back a bill payment", () => {
   });
 
   it("closes after a full refund of the last payment on a zero-total bill", async () => {
-    const bill = billOf({ total: "0.00", outstanding: "0.00", hasPayments: true });
+    const bill = billOf({ total: "0.00", outstanding: "0.00", hasPayments: true, reopened: true });
     const holding = balanceOf({
       total: "0.00",
       received: "50.00",
@@ -10380,7 +10380,9 @@ describe("till-app: giving back a bill payment", () => {
         }),
         getPartyBills: vi
           .fn()
-          .mockResolvedValue([billOf({ total: "0.00", outstanding: "0.00", hasPayments: true })]),
+          .mockResolvedValue([
+            billOf({ total: "0.00", outstanding: "0.00", hasPayments: true, reopened: true }),
+          ]),
         getBillBalance: vi.fn().mockResolvedValue(balance),
         getTabLines: vi.fn().mockResolvedValue({
           lines: [line({ unitPriceGross: "0.00" })],

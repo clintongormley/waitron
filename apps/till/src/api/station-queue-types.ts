@@ -2,6 +2,7 @@ import type {
   AllergenMap,
   BumpMode,
   Dining,
+  HardwareUnit,
   OptionSnapshot,
   StationThresholds,
 } from "@waitron/shared";
@@ -40,6 +41,7 @@ export interface StationQueueItem {
   /** For display: the line's saved unit word, then any that readStaffUnitNames
    * (apps/server/src/staff-unit-names.ts) adds. */
   unitName?: Record<string, string> | null;
+  hardwareUnit?: HardwareUnit;
   unitPrecision?: number | null;
   /** Counted in Each, whose unit the kitchen screen leaves out; absent reads as not. */
   soldInEach?: boolean;
@@ -88,6 +90,7 @@ export interface ElsewhereItem {
   name: string;
   quantity: string;
   unitName: Record<string, string> | null;
+  hardwareUnit?: HardwareUnit;
   unitPrecision: number | null;
   soldInEach: boolean;
   stationName: string;
@@ -112,6 +115,7 @@ export interface KitchenNotice {
   dishes?: {
     lineName: string;
     unitName: Record<string, string> | null;
+    hardwareUnit?: HardwareUnit;
     soldInEach: boolean;
     quantity: string;
     note: string | null;
@@ -125,6 +129,7 @@ export interface KitchenNotice {
   lineName: string;
   /** The line's unit snapshot, keyed by locale; null when the line recorded none. */
   unitName: Record<string, string> | null;
+  hardwareUnit?: HardwareUnit;
   /** Counted in Each, whose unit the kitchen screen leaves out. */
   soldInEach: boolean;
   quantity: string;

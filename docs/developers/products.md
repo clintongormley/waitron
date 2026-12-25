@@ -347,7 +347,7 @@ Where each one surfaces:
 | Station ticket | dishes, split-off extras and following extras read frozen prep station names, falling back to staff names; cross-references read prep station names; options answers read prep station names, falling back to staff names | `buildTicketItems`, `apps/server/src/kitchen-ticket-items.ts` |
 | The rest of the order — "Also on this order" on a station's own ticket, on a ticket a printer shares between stations, and on the station screen's card — listing dishes at stations not on the ticket or card | the prep station names, through `kitchenPresentationName` | `readRestOfOrder`, `apps/server/src/rest-of-order.ts` |
 | Prep station display and the expediter's pass | dishes, split-off extras and following extras read frozen prep station names, falling back to staff names; cross-references read prep station names | `readQueueSubItems` and `listStationQueue` in `apps/server/src/working-order-station-queue.ts` and `readPassRows` in `apps/server/src/working-order-pass.ts`; the pass reads `readPassRows` through `readScopedPassBoard`, `apps/server/src/pass-board.ts` |
-| Make now, on the till that sent made-here items | the staff names through `staffPresentationName`, each option answer's staff wording, and each extra's frozen staff name. A repeated counted extra shows its count per dish first (`2 × Lime`). A measured extra starts with its amount per dish in the screen’s decimal mark and its unit in the screen language (`0.25 kg Cheese`; see [Unit names on future orders](#unit-names-on-future-orders)) | `readMadeHereItems`, `apps/server/src/made-here.ts`, which sends each extra as data; written by `dishLine` and `extraLine`, `apps/till/src/widgets/dish-format.ts`; shown by `apps/till/src/widgets/make-now.ts` |
+| Make now, on the till that sent made-here items | the staff names through `staffPresentationName`, each option answer's staff wording, and each extra's frozen staff name. A repeated counted extra shows its count per dish first (`2 × Lime`). A measured extra starts with its amount per dish in the screen’s decimal mark and its unit in the screen language, in grams below one kilogram (`250 g Cheese`; see [Unit names on future orders](#unit-names-on-future-orders)) | `readMadeHereItems`, `apps/server/src/made-here.ts`, which sends each extra as data; written by `dishLine` and `extraLine`, `apps/till/src/widgets/dish-format.ts`; shown by `apps/till/src/widgets/make-now.ts` |
 | Till buttons and basket | the staff names | `apps/till/src/widgets/product-name.ts` |
 | A table tab's line list | the staff names, resolved server-side; each line also carries its customer-facing name (`customerName`), which this list does not show | `readTabLines`, `apps/server/src/stored-order-lines.ts` |
 | The guest's bill on the till | customer-facing names, resolved server-side | `readTabLines`, `apps/server/src/stored-order-lines.ts`; shown by `apps/till/src/widgets/guest-bill.ts` |
@@ -419,8 +419,10 @@ the same preparation for previews. Changing a unit requires publication before n
 it. Retained lines and reprints keep their recorded maps. For a sent
 dish, `readStaffUnitNames` (`apps/server/src/staff-unit-names.ts`) adds the unit's words in the menu's
 other languages to what the box sends the table's and bill's rows, Counter previews, floor collection jobs, incoming transfers, the pass, the station queue and Make now,
-while the unit's word in the recorded language is unchanged; nothing it adds is stored or printed. When you reopen a parked order, the
-till uses the saved abbreviation and whether the line was counted in portions. The parent, added-extra, retained-pick
+while the unit's word in the recorded language is unchanged; nothing it adds is stored or printed. For one
+of Waitron's own units the box also sends its code, `hardwareUnit`, and a staff screen writes an amount's `g`, `kg`,
+`mg`, `ml` or `l` from that code. When you reopen a parked order, the till uses the saved code, or the saved
+abbreviation for a venue's own unit, and whether the line was counted in portions. The parent, added-extra, retained-pick
 cases in `apps/server/src/working-order.test.ts` and `working-order-held-write.test.ts`,
 and the complete stored-row
 comparison in `apps/server/src/till-api.receipt.test.ts`, exercise these boundaries.
@@ -826,8 +828,9 @@ only when the menu is published.
 
 Tapping a parent sold as whole portions opens the picker at once
 (`pickProduct`, `apps/till/src/widgets/product-pick.ts`). For a measure, a unit that accepts
-decimals or a unit with a code such as `kg` or `ml`, enter the amount in the product's field with its fixed
-unit, directly or with the till keypad. To change an unsent line's amount, tap the amount at the
+decimals or a unit with a code such as `kg` or `ml`, enter the amount in the product's field, directly or
+with the till keypad. The field's unit is fixed: `g` for a price per `kg`, `ml` for one per `l`, and
+otherwise the product's own. The line saves the amount in the price's unit. To change an unsent line's amount, tap the amount at the
 counter; at a table, open the line's row and choose **Options**.
 **Add** opens the same picker
 (`addWeight`, `apps/till/src/widgets/tender-pay-weighed-dish.ts`). The picker lists the variants in the one variant order,

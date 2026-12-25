@@ -16,6 +16,7 @@ import type {
 import type { AddressLookupAccess } from "./address-lookup-api.js";
 import type { AttendanceRecorder } from "./attendance-capture.js";
 import type { CardProviderPool } from "./card-provider-pool.js";
+import type { CustomerSearchList } from "./customer-search-list.js";
 import type { DiskFullState } from "./disk-full-state.js";
 import type { LiveEvents } from "./live-api.js";
 import type { TillBoxClockDeps } from "./till-box-clock-api.js";
@@ -85,4 +86,6 @@ export interface TillApiDeps {
   testPages?: Pick<import("./page-test-pages.js").PageTestPages, "holdOn">;
   workforceEnabled?: boolean;
   attendanceResponsesEnabled?: boolean;
+  /** Unset, Find a bill matches as it does while the list is being built. */
+  customerSearch?: Pick<CustomerSearchList, "find">;
 }

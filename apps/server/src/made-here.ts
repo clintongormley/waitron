@@ -24,7 +24,7 @@ import type { RequestEffects, TradingContext } from "./trading-context.js";
 import { requireLiveStation } from "./kitchen.js";
 import { VENUE_SERVICE } from "./modules.js";
 import "./errors.js";
-import { readStaffUnitNames } from "./staff-unit-names.js";
+import { readStaffUnitNames, unitCode, type StaffUnit } from "./staff-unit-names.js";
 
 declare module "hono" {
   interface ContextVariableMap {
@@ -37,6 +37,7 @@ export interface MadeHereExtra {
   quantity: string;
   amountPerDish?: string;
   unitName: Record<string, string> | null;
+  hardwareUnit?: StaffUnit["hardwareUnit"];
   soldInEach: boolean;
   perDish: number;
 }
@@ -46,6 +47,7 @@ export interface MadeHereItem {
   name: string;
   quantity: string;
   unitName: Record<string, string> | null;
+  hardwareUnit?: StaffUnit["hardwareUnit"];
   soldInEach: boolean;
   optionSnapshots: OptionSnapshot[];
   extras: MadeHereExtra[];
@@ -87,6 +89,7 @@ export async function readMadeHereItems(
       quantity: ticketItems.quantity,
       lineQuantity: workingOrderLines.quantity,
       unitName: workingOrderLines.unitName,
+      hardwareUnit: workingOrderLines.hardwareUnit,
       optionSnapshots: workingOrderLines.optionSnapshots,
       note: workingOrderLines.note,
     })
@@ -114,6 +117,7 @@ export async function readMadeHereItems(
       name: workingOrderLines.name,
       quantity: workingOrderLines.quantity,
       unitName: workingOrderLines.unitName,
+      hardwareUnit: workingOrderLines.hardwareUnit,
     })
     .from(workingOrderLines)
     .where(inArray(workingOrderLines.parentLineId, foundIds))
@@ -131,6 +135,7 @@ export async function readMadeHereItems(
     name: staffPresentationName(row),
     quantity: thousandthsToDecimal(row.quantity ?? row.lineQuantity),
     unitName: unitNames.get(row.lineId) ?? row.unitName,
+    ...unitCode(row.hardwareUnit),
     soldInEach: each.has(row.lineId),
     optionSnapshots: row.optionSnapshots,
     extras: children
@@ -144,6 +149,7 @@ export async function readMadeHereItems(
           name: child.name,
           quantity,
           unitName,
+          ...unitCode(child.hardwareUnit),
           soldInEach,
           perDish: perDishOptionQuantity(quantity, dishes),
           ...(unitName !== null && !soldInEach

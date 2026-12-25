@@ -970,6 +970,12 @@ interface Shape {
 
 type FrozenExtraItemFacts = Extract<FrozenOfferedModifier, { kind: "extras" }>["items"][number];
 
+const portionFacts = ({ portion, unit }: FrozenExtraItemFacts) => ({
+  portion,
+  abbreviation: unit?.abbreviation ?? {},
+  ...(unit?.hardwareUnit ? { hardwareUnit: unit.hardwareUnit } : {}),
+});
+
 function shapeOf(document: MenuDocument): Shape {
   const sections = new Map<string, { node: SectionNode; parents: string[][] }>();
   const copies = new Map<string, SectionNode>();
@@ -1614,8 +1620,8 @@ export function diffEntries(
         name: item.name,
         listId,
         listName,
-        from: { portion: was.portion, abbreviation: was.unit?.abbreviation ?? {} },
-        to: { portion: item.portion, abbreviation: item.unit?.abbreviation ?? {} },
+        from: portionFacts(was),
+        to: portionFacts(item),
         source: "shared_product",
       });
     if (same(was.unit, item.unit)) continue;

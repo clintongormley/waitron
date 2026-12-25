@@ -23,9 +23,13 @@ import { assertQuantityPrecision, EACH_UNIT_ID } from "@waitron/menu/src/unit-va
 import {
   createLabelComparator,
   decimal,
+  editedFromTyped,
   newRowId,
   toScale,
+  typedFromStored,
+  typedUnit,
   type ContentLanguages,
+  type HardwareUnit,
 } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -67,6 +71,9 @@ interface DraftItem {
   preselected: boolean;
   price: string;
   portion?: string;
+  /** The Portion field's text and the unit it was typed for, for one of Waitron's own units;
+   * {@link portion} is "" while it is refused. */
+  typedPortion?: { text: string; unit: HardwareUnit };
 }
 
 /**
@@ -185,7 +192,7 @@ export class ExtraListForm extends LitElement {
       td:nth-child(4) {
         width: 1%;
       }
-      td wt-input[name$="-portion"] {
+      td wt-price-input[name$="-portion"] {
         display: block;
       }
       th:nth-child(4) {
@@ -405,7 +412,7 @@ export class ExtraListForm extends LitElement {
     if (
       !this.#asksPortion(item) ||
       item.portion === undefined ||
-      item.portion !== this.value?.items.find((saved) => saved.id === item.id)?.portion
+      item.portion !== this.#savedPortion(item.id)
     )
       return false;
     try {
@@ -418,6 +425,39 @@ export class ExtraListForm extends LitElement {
     } catch {
       return true;
     }
+  }
+
+  #hardwareUnit(productId: string): HardwareUnit | null {
+    return this.#productById.get(productId)?.unit?.hardwareUnit ?? null;
+  }
+
+  #portionUnitLabel(productId: string): string {
+    const unit = this.#hardwareUnit(productId);
+    return unit === null ? this.#unitLabel(productId) : typedUnit(unit);
+  }
+
+  #savedPortion(id: string): string | undefined {
+    return this.value?.items.find((saved) => saved.id === id)?.portion;
+  }
+
+  #portionPatch(item: DraftItem, typed: string): Pick<DraftItem, "portion" | "typedPortion"> {
+    const unit = this.#hardwareUnit(item.productId);
+    return {
+      portion: editedFromTyped(typed, unit, this.#savedPortion(item.id)),
+      typedPortion: unit === null ? undefined : { text: typed, unit },
+    };
+  }
+
+  /** A read of the products can change a product's unit under the text typed for it. */
+  #typedPortion({ productId, typedPortion }: DraftItem): string | undefined {
+    return typedPortion?.unit === this.#hardwareUnit(productId) ? typedPortion.text : undefined;
+  }
+
+  #portionRefusal(productId: string): string {
+    return this.#hardwareUnit(productId) !== null ||
+      this.#productById.get(productId)?.unit?.precision === 0
+      ? t("extras.portion_whole")
+      : t("extras.portion_invalid");
   }
 
   #unitLabel(productId: string): string {
@@ -523,6 +563,8 @@ export class ExtraListForm extends LitElement {
 
   #portionValue(item: DraftItem): string {
     const value = item.portion ?? "";
+    const unit = this.#hardwareUnit(item.productId);
+    if (unit !== null) return this.#typedPortion(item) ?? typedFromStored(value, unit);
     if (item.id === this.portionEditing || !/^\d+\.\d+$/.test(value)) return value;
     return value.replace(/0+$/, "").replace(/\.$/, "");
   }
@@ -630,10 +672,10 @@ export class ExtraListForm extends LitElement {
         validation[`item-${index}-price`] = t("extras.price_invalid");
       if (this.#asksPortion(item)) {
         if (!item.portion?.trim())
-          validation[`item-${index}-portion`] = t("extras.portion_required");
-        else if (
-          item.portion !== this.value?.items.find((saved) => saved.id === item.id)?.portion
-        ) {
+          validation[`item-${index}-portion`] = this.#typedPortion(item)?.trim()
+            ? this.#portionRefusal(item.productId)
+            : t("extras.portion_required");
+        else if (item.portion !== this.#savedPortion(item.id)) {
           try {
             assertQuantityPrecision(
               item.portion,
@@ -641,7 +683,7 @@ export class ExtraListForm extends LitElement {
               { positive: true },
             );
           } catch {
-            validation[`item-${index}-portion`] = t("extras.portion_invalid");
+            validation[`item-${index}-portion`] = this.#portionRefusal(item.productId);
           }
         }
       }
@@ -865,13 +907,16 @@ export class ExtraListForm extends LitElement {
         ${
           this.#asksPortion(item)
             ? html`<span class="card-label" aria-hidden="true">${t("extras.portion")}</span
-                ><wt-input
+                ><wt-price-input
                   name=${`item-${index}-portion`}
                   decimal-locale=${currentLocale()}
                   label=${t("extras.portion")}
                   hide-label
                   required
-                  hint=${this.#unitLabel(item.productId)}
+                  fixed-unit
+                  unit=${this.#portionUnitLabel(item.productId)}
+                  align-amount-end
+                  keep-editing
                   .disabled=${this.busy}
                   .value=${this.#portionValue(item)}
                   .error=${errors[`item-${index}-portion`] ?? ""}
@@ -884,9 +929,13 @@ export class ExtraListForm extends LitElement {
                     if ((event.currentTarget as HTMLElement).matches(":focus-within"))
                       this.portionEditing = item.id;
                     this.#feedback.editNumber(`item:${item.id}:portion`);
-                    this.#editItem(item.id, { portion: event.detail.value }, "portion");
+                    this.#editItem(
+                      item.id,
+                      this.#portionPatch(item, event.detail.value),
+                      "portion",
+                    );
                   }}
-                ></wt-input>`
+                ></wt-price-input>`
             : this.#portionKind(item.productId) === "each"
               ? html`<span class="fixed-portion" data-test=${`item-${index}-portion-fixed`}
                   >1</span
@@ -909,7 +958,7 @@ export class ExtraListForm extends LitElement {
           label=${t("extras.price")}
           hide-label
           fixed-unit
-          unit=${this.#unitLabel(item.productId)}
+          unit=${this.#portionKind(item.productId) === "each" ? this.#unitLabel(item.productId) : ""}
           align-amount-end
           locale=${currentLocale()}
           .inherited=${inheritedValue(this.#inheritedPrice(item), true)}

@@ -41,6 +41,8 @@ export type {
   ClockStepRecorded,
   ClockStepRequest,
   FutureDateRefusal,
+  RefusedCorrectionInput,
+  ReissuedCorrection,
   IdentityChangeNote,
   IdentityChangeOutcome,
   IdentityChangeRefusalReason,

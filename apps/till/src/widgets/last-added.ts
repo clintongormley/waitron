@@ -11,7 +11,7 @@ import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { fill, t } from "../i18n/t.js";
 import { lineProductName, soldByTheUnit } from "./product-name.js";
-import { draftDishText, dishQuantityText } from "./dish-format.js";
+import { draftDishText, orderExtraLabel } from "./dish-format.js";
 import { optionAnswers } from "./option-snapshot.js";
 import { nutritionIcons, nutritionIconStyles } from "./nutrition-icons.js";
 import { unsentNutrition } from "./unsent-nutrition.js";
@@ -203,7 +203,7 @@ export class TillLastAdded extends LitElement {
           ${(line.extras ?? []).map(
             (extra) =>
               html`<span class="modifier-answer"
-                >${dishQuantityText(extra.name || t("basket.not_offered"), String(extra.quantity))}</span
+                >${orderExtraLabel(line, { ...extra, name: extra.name || t("basket.not_offered") })}</span
               >`,
           )}
           ${line.note === undefined ? nothing : html`<span class="line-note">${t("line.note.kitchen")}: ${line.note}</span>`}

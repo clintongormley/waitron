@@ -8,7 +8,7 @@ import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { formMessageStyles, baseStyles, visuallyHiddenStyles } from "@waitron/ui";
-import { formatDateRange } from "@waitron/shared";
+import { formatDateRange, formatDecimalNumber } from "@waitron/shared";
 import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
 import { choiceChip, choiceChipStyles } from "@waitron/ui/src/components/choice-chip.js";
 import type { RefundSubmission } from "../state/bill-payment.js";
@@ -21,10 +21,8 @@ import type { BillBalance } from "../api/payments-api.js";
 import type { TillApi } from "../api/client.js";
 import type { RefundsUnderWay } from "../api/invoice-correction-types.js";
 import type {
-  BillRow,
   FindBillDates,
   FindBillOptions,
-  FindBillPage,
   TransactionRow,
   TransactionsPage,
 } from "../api/find-bill-types.js";
@@ -34,10 +32,9 @@ import { failedTillRead, type FailedReadView } from "../state/first-read.js";
 import { firstReadNoticeStyles, firstReadNotice } from "../widgets/first-read-notice.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
-import { findBillRow, findBillRowStyles, foundLine } from "./find-bill-row.js";
+import { findBillRow, findBillRowStyles, foundLine, showsAnotherDay } from "./find-bill-row.js";
+import { FindBillOwed } from "./find-bill-owed.js";
 import {
-  billLines,
-  findBillPageRow,
   findBillSheetRow,
   findBillSheetStyles,
   findBillStrip,
@@ -192,7 +189,8 @@ export class TillFindBillScreen extends LitElement {
   @property({ type: Boolean }) busy = false;
   @state() private options?: FindBillOptions;
   @state() private optionsError?: FailedReadView;
-  @state() private dates: FindBillDates = { preset: "today" };
+  @state() private dates: FindBillDates = { preset: "unchosen" };
+  @state() private answeredAnyDate = false;
   @state() private dateFrom = "";
   @state() private dateTo = "";
   @state() private search = "";
@@ -201,6 +199,7 @@ export class TillFindBillScreen extends LitElement {
   @state() private rows: TransactionRow[] = [];
   @state() private found: number | null = null;
   @state() private more = false;
+  @state() private uncounted = false;
   @state() private listLoading: "list" | "more" | null = null;
   /** `through` is the last page the failed read was to show. */
   @state() private listError: {
@@ -290,21 +289,7 @@ export class TillFindBillScreen extends LitElement {
   @state() private underWay: RefundsUnderWay = { corrections: [], waitingRefunds: [] };
   @state() private correctionsError?: FailedReadView;
   #correctionsController?: AbortController;
-  @state() private owed: BillRow[] = [];
-  @state() private owedMore = false;
-  @state() private owedTotal = 0;
-  /** A page past those shown is being read, so Show more is busy. */
-  @state() private owedLoading = false;
-  /** `through` is the last page the failed read was to show. */
-  @state() private owedError: {
-    page: "list" | "more";
-    view: FailedReadView;
-    through: number;
-  } | null = null;
-  #owedPage = 0;
-  /** The last page of bills the read under way shows. */
-  #owedAsking: number | null = null;
-  #owedController?: AbortController;
+  readonly #owed = new FindBillOwed(this, (detail) => this.#emit("find-bill-open", detail));
   #controller?: AbortController;
   #optionsController?: AbortController;
   #generation = 0;
@@ -325,8 +310,7 @@ export class TillFindBillScreen extends LitElement {
         this.more = false;
         this.listError = null;
         this.optionsError = undefined;
-        this.owed = [];
-        this.owedMore = false;
+        this.#owed.clear();
         this.underWay = { corrections: [], waitingRefunds: [] };
       }
       if (this.active && this.api) {
@@ -334,16 +318,13 @@ export class TillFindBillScreen extends LitElement {
         else void this.#loadOptions();
       }
       void this.#loadCorrections();
-      void this.#loadOwed();
+      void this.#owed.load();
     }
   }
   override disconnectedCallback(): void {
     this.#closeTip();
     this.#correctionsController?.abort();
-    this.#owedController?.abort();
-    this.#owedController = undefined;
-    this.#owedAsking = null;
-    this.owedLoading = false;
+    this.#owed.cancel();
     this.#cancel();
     this.#optionsController?.abort();
     this.#optionsGeneration++;
@@ -355,166 +336,12 @@ export class TillFindBillScreen extends LitElement {
       if (this.options) void this.#reread();
       else void this.#loadOptions();
       void this.#loadCorrections();
-      void this.#loadOwed();
+      void this.#owed.load();
     }
   }
   readAgain(): void {
     void this.#reread(true);
-    void this.#loadOwed(false, this.#owedAsking ?? this.owedError?.through ?? this.#owedPage);
-  }
-  /** Reads from the next page of bills with `more`, otherwise from the first, through to `through`
-   * (with `more`, at least the next page), shown together once the last answers. */
-  async #loadOwed(more = false, through = 0): Promise<void> {
-    this.#owedController?.abort();
-    this.#owedController = undefined;
-    this.#owedAsking = null;
-    this.owedError = null;
-    this.owedLoading = false;
-    if (!this.active || !this.api) return;
-    const first = more ? this.#owedPage + 1 : 0;
-    const controller = (this.#owedController = new AbortController());
-    this.#owedAsking = more ? Math.max(first, through) : through;
-    this.owedLoading = this.#owedAsking > this.#owedPage;
-    const read: FindBillPage<BillRow>[] = [];
-    try {
-      for (let page = first; page <= this.#owedAsking!; page++) {
-        const result = await this.api.listBills(
-          {
-            q: "",
-            page,
-            sort: { key: "openedAt", direction: "descending" },
-            owed: true,
-            counter: true,
-          },
-          { signal: controller.signal },
-        );
-        if (controller !== this.#owedController) return;
-        read.push(result);
-        if ((page + 1) * result.pageSize >= result.total) break;
-      }
-    } catch (error) {
-      if (controller !== this.#owedController) return;
-      const nothingShown = !more && read.length === 0;
-      this.owedError = {
-        page: nothingShown ? "list" : "more",
-        view: failedTillRead(error, "find_page.load_failed"),
-        through: this.#owedAsking!,
-      };
-      if (nothingShown) {
-        this.owed = [];
-        this.owedMore = false;
-      }
-    } finally {
-      if (controller === this.#owedController) {
-        this.owedLoading = false;
-        this.#owedAsking = null;
-      }
-    }
-    const answered = read.at(-1);
-    if (answered === undefined) return;
-    const pageRowFocused = this.shadowRoot?.activeElement?.hasAttribute("data-page-row") === true;
-    const shown = new Set(more ? this.owed.map((row) => row.workingOrderId) : []);
-    const added: BillRow[] = [];
-    /** Bills on pages past those shown before, which the focus moves to. */
-    const further = new Set<string>();
-    for (const [index, result] of read.entries())
-      for (const row of result.rows) {
-        if (shown.has(row.workingOrderId)) continue;
-        shown.add(row.workingOrderId);
-        added.push(row);
-        if (first + index > this.#owedPage) further.add(row.workingOrderId);
-      }
-    this.owed = [...(more ? this.owed : []), ...added];
-    this.#owedPage = first + read.length - 1;
-    this.owedTotal = answered.total;
-    this.owedMore = (this.#owedPage + 1) * answered.pageSize < answered.total;
-    if (pageRowFocused) void this.#focusAfterPage(further);
-  }
-  /** Show more pressed while the bills shown are read again adds its page to that read. */
-  #owedShowMore(): void {
-    if (this.#owedAsking === null) {
-      void this.#loadOwed(true);
-      return;
-    }
-    this.#owedAsking++;
-    this.owedLoading = true;
-  }
-  async #focusAfterPage(added: Set<string>): Promise<void> {
-    await this.updateComplete;
-    const menu = this.renderRoot.querySelector<HTMLElement>(
-      '[data-sheet="owed-strip"] [role="menu"]',
-    );
-    if (!menu) return;
-    const bills = [...menu.querySelectorAll<HTMLButtonElement>("[data-bill]")];
-    const target =
-      bills.find((bill) => added.has(bill.dataset.bill!)) ??
-      (menu.querySelector("[data-page-row]") ? undefined : bills.at(-1));
-    if (!target) return;
-    // A busy till disables every bill, and a disabled one cannot take focus.
-    (target.disabled ? menu : target).focus();
-  }
-  #billSections(timeZone: string) {
-    const error = this.owedError;
-    if (error?.page === "list")
-      return html`<section class="strip-error" data-owed-error>
-        <h2>${label("unpaid_and_counter_orders")}</h2>
-        ${firstReadNotice(error.view, () => this.#loadOwed(), true)}
-      </section>`;
-    if (this.owed.length === 0) return nothing;
-    const owed = this.owed.filter((row) => row.partyId !== null);
-    const counter = this.owed.filter((row) => row.partyId === null);
-    const failed = error?.page === "more";
-    const pageRow = failed || this.owedMore;
-    const group = (rows: BillRow[], counterOrders: boolean, heading: string) =>
-      rows.length === 0
-        ? nothing
-        : html`<div
-            role="group"
-            aria-label=${heading}
-            ?data-owed=${!counterOrders}
-            ?data-counter-orders=${counterOrders}
-          >
-            <div data-section-heading aria-hidden="true">${heading}</div>
-            <div>
-              ${rows.map((row) =>
-                findBillSheetRow(
-                  billLines(row, timeZone),
-                  this.busy,
-                  () =>
-                    this.#emit(
-                      "find-bill-open",
-                      row.copiedCollection ? { row, timeZone } : { row },
-                    ),
-                  { bill: row.workingOrderId },
-                ),
-              )}
-            </div>
-          </div>`;
-    return findBillStrip({
-      name: "owed-strip",
-      opensBelow: true,
-      title: countText(this.owedTotal, "find_page.bills_open", "find_page.bills_open_one"),
-      detail: billLines(this.owed[0]!, timeZone).strip,
-      sheetLabel: label("unpaid_and_counter_orders"),
-      rows: html`<div role="menu" tabindex="-1" aria-label=${label("unpaid_and_counter_orders")}>
-          ${group(owed, false, t("find_bill.unpaid"))}${group(counter, true, label("counter_orders"))}
-          ${
-            pageRow
-              ? findBillPageRow({
-                  failed,
-                  loading: this.owedLoading,
-                  read: () =>
-                    failed ? void this.#loadOwed(true, error.through) : this.#owedShowMore(),
-                })
-              : nothing
-          }
-        </div>
-        ${
-          failed
-            ? html`<div class="sheet-more">${firstReadNotice(error.view, undefined, true)}</div>`
-            : nothing
-        }`,
-    });
+    this.#owed.readAgain();
   }
   async #loadCorrections(): Promise<void> {
     this.#correctionsController?.abort();
@@ -635,7 +462,7 @@ export class TillFindBillScreen extends LitElement {
     const last = Math.max(page, through);
     try {
       for (let next = page; next <= last; next++) {
-        const result = await this.#readPage(next, controller.signal);
+        const result = await this.#readPage(next, this.answeredAnyDate, controller.signal);
         if (generation !== this.#generation || !this.active || !this.isConnected) return;
         this.#take(result, next, more || next > page ? this.rows : []);
         if ((next + 1) * result.pageSize >= result.total) break;
@@ -672,7 +499,11 @@ export class TillFindBillScreen extends LitElement {
     const read: { result: TransactionsPage; page: number }[] = [];
     try {
       for (let page = 0; page <= refresh.through; page++) {
-        const result = await this.#readPage(page, controller.signal);
+        const result = await this.#readPage(
+          page,
+          read[0]?.result.dates === null,
+          controller.signal,
+        );
         if (generation !== this.#generation || !this.active || !this.isConnected) return;
         read.push({ result, page });
         if ((page + 1) * result.pageSize >= result.total) break;
@@ -709,12 +540,19 @@ export class TillFindBillScreen extends LitElement {
     button.scrollIntoView({ block: "center" });
     if (document.activeElement === document.body) button.focus({ preventScroll: true });
   }
-  #readPage(page: number, signal: AbortSignal) {
+  /** `anyDate` says what page 0 covered: the box can start or stop answering `unchosen` for every
+   * date between two pages, and a later page must stay on page 0's range. */
+  #readPage(page: number, anyDate: boolean, signal: AbortSignal) {
+    let dates = this.dates;
+    if (dates.preset === "unchosen") {
+      if (!this.#searching) dates = { preset: "today" };
+      else if (page > 0) dates = { preset: anyDate ? "any" : "today" };
+    }
     return this.api.listTransactions(
       {
         q: this.search,
         page,
-        dates: this.dates,
+        dates,
         ...(this.staffId === undefined ? {} : { staffId: this.staffId }),
         ...(this.kind === "any" ? {} : { type: this.kind }),
       },
@@ -726,6 +564,8 @@ export class TillFindBillScreen extends LitElement {
     const held = new Set(shown.map((row) => row.transactionId));
     this.rows = [...shown, ...result.rows.filter((row) => !held.has(row.transactionId))];
     this.found = result.total;
+    this.uncounted = result.more === true;
+    this.answeredAnyDate = result.dates === null;
     this.#page = page;
     this.more = (page + 1) * result.pageSize < result.total;
   }
@@ -744,7 +584,11 @@ export class TillFindBillScreen extends LitElement {
     this.search = event.detail.value;
     this.#schedule(true);
   }
-  #setDates(preset: FindBillDates["preset"]): void {
+  get #shownPreset(): (typeof presets)[number] {
+    if (this.dates.preset !== "unchosen") return this.dates.preset;
+    return this.#searching && this.answeredAnyDate ? "any" : "today";
+  }
+  #setDates(preset: (typeof presets)[number]): void {
     if (preset === this.dates.preset) return;
     this.dates =
       preset === "custom" ? { preset, from: this.dateFrom, to: this.dateTo } : { preset };
@@ -811,9 +655,16 @@ export class TillFindBillScreen extends LitElement {
     return this.search.trim() !== "";
   }
   #subtitle(): string {
-    if ((this.#searching || this.kind === "overpaid") && this.found !== null)
+    if ((this.#searching || this.kind === "overpaid") && this.found !== null) {
+      if (this.uncounted) {
+        const thousands = Math.floor(this.found / 1000) * 1000;
+        return fill(label("found"), {
+          n: `${formatDecimalNumber(thousands, currentLocale(), 0)}+`,
+        });
+      }
       return countText(this.found, "find_page.found", "find_page.found_one");
-    if (this.dates.preset === "today") return "";
+    }
+    if (this.dates.preset === "today" || this.dates.preset === "unchosen") return "";
     const period =
       this.kind === "corrective" ? "issued" : this.kind === "refund" ? "refunded" : "paid";
     if (this.dates.preset !== "custom") return label(`${period}_${this.dates.preset}`);
@@ -828,7 +679,7 @@ export class TillFindBillScreen extends LitElement {
     return html`<wt-date-range-filter
         heading=${label("dates")}
         locale=${currentLocale()}
-        chosen=${this.dates.preset}
+        chosen=${this.#shownPreset}
         bottom-sheet
         .choices=${presets.map((key) => ({ key, label: label(key) }))}
         .from=${{
@@ -845,7 +696,7 @@ export class TillFindBillScreen extends LitElement {
           required: true,
           error: errorField === "to" ? error : "",
         }}
-        @wt-date-preset=${(event: CustomEvent<{ key: FindBillDates["preset"] }>) =>
+        @wt-date-preset=${(event: CustomEvent<{ key: (typeof presets)[number] }>) =>
           this.#setDates(event.detail.key)}
         @wt-date-edit=${(event: CustomEvent<{ field: "from" | "to"; value: string }>) => {
           const { field, value } = event.detail;
@@ -889,7 +740,10 @@ export class TillFindBillScreen extends LitElement {
   }
   #orderLabel(): string {
     if (this.rows[0]?.amountMatch === "amount") return label("amount_match");
-    return this.#searching ? label("best_match") : label("newest_first");
+    const newestFirst = this.rows.every(
+      (row, index) => index === 0 || row.issuedAt <= this.rows[index - 1]!.issuedAt,
+    );
+    return label(newestFirst ? "newest_first" : "best_match");
   }
   #list(timeZone: string) {
     const error = this.listError;
@@ -913,7 +767,10 @@ export class TillFindBillScreen extends LitElement {
     return html`<p class="order" data-order-label>${this.#orderLabel()}</p>
       <div class="retained-transactions">
         ${failure ?? nothing}
-        <div data-transactions>
+        <div
+          data-transactions
+          ?data-other-days=${this.rows.some((row) => showsAnotherDay(row, timeZone))}
+        >
           ${this.rows.map((row) =>
             findBillRow(row, {
               timeZone,
@@ -958,7 +815,7 @@ export class TillFindBillScreen extends LitElement {
       this.#searching
         ? nothing
         : html`<div class="sections">
-            ${this.#correctionsList(options.timeZone)}${this.#billSections(options.timeZone)}
+            ${this.#correctionsList(options.timeZone)}${this.#owed.render(options.timeZone)}
           </div>`
     }
     ${this.#list(options.timeZone)}`;

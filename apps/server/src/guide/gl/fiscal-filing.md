@@ -1,9 +1,8 @@
 # Envío á AEAT
 
 En **Envío á AEAT** ves como avanza o envío dos rexistros de facturación deste servidor á
-Axencia Tributaria, cales precisan unha decisión e cales levan unha advertencia. A páxina
-non envía nada por si soa. Un administrador pode enviar unha corrección desde un caso que
-ofreza esa opción.
+Axencia Tributaria, cales precisan unha decisión e cales levan unha advertencia. Un
+administrador pode enviar unha corrección desde un caso que ofreza esa opción.
 
 ## Abre a páxina {#open}
 
@@ -66,6 +65,11 @@ impresora de oficina ou por correo electrónico.
 
 Se a AEAT rexeitou unha rectificación por levar unha data futura, o caso non pide ningún día:
 **Envía a substitución** volve emitir a rectificación, con data de hoxe.
+
+Cando a hora do servidor é correcta e a AEAT ten a factura orixinal, Waitron faino automaticamente e
+indícao en **Avisos**. Se a conta foi reaberta, espera a que se peche de novo. Waitron espera a que
+o fagas ti se a AEAT tamén rexeita a nova ou se, despois de emitirse a rectificación rexeitada, este
+servidor se restaurou desde unha copia de seguridade ou substituíu outro servidor.
 
 Se a factura simplificada rexeitada é o abono que se emitiu ao converter un tícket en
 factura completa, **Envío á AEAT** só ofrece substituílo cando a AEAT xa ten tanto o tícket

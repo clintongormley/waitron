@@ -4,6 +4,7 @@ import type {
   TenderMethod,
   TransactionType,
 } from "@waitron/orders-sales/find-bill-types.js";
+import type { StaffUnit } from "./staff-unit-names.js";
 
 export type {
   BillsQuery,
@@ -34,12 +35,12 @@ export interface BillRow {
     wantedAt: string;
     payBy: string | null;
     revision: number;
-    items: {
+    items: ({
       name: string;
       quantity: string;
       note: null;
-      extras: { name: string; quantity: string }[];
-    }[];
+      extras: ({ name: string; quantity: string } & Partial<StaffUnit>)[];
+    } & Partial<StaffUnit>)[];
   };
   workingOrderId: string;
   openedAt: string;
@@ -109,6 +110,12 @@ export interface TransactionRow {
   /** A receipt or full invoice whose corrections leave nothing owing. */
   cancelled?: true;
   tableName: string | null;
+  /** The bill's tables alone, where `tableName` may hold a guest's name; absent at no table, and on
+   * a kept tip or an overpaid bill. */
+  tables?: string;
+  /** The party's name, or the one typed on the bill, or the online guest's; absent when there is
+   * none, and on a kept tip or an overpaid bill. */
+  guestName?: string;
   customerName: string | null;
   methods: { method: TenderMethod; last4: string | null }[];
   staff: { id: string; name: string | null } | null;
@@ -116,7 +123,11 @@ export interface TransactionRow {
   /** How the search's amount matched: the row's own amount, or one payment of a sale. */
   amountMatch: "amount" | "payment" | null;
 }
-export type TransactionsPage = FindBillPage<TransactionRow> & { dates: DateWindow };
+export type TransactionsPage = FindBillPage<TransactionRow> & {
+  dates: DateWindow;
+  /** More rows match than `total` counts: only the newest were kept. */
+  more?: true;
+};
 
 /** Where an invoice's sale was, as Find a bill's list of sales names it. */
 export type SalePlace = Pick<

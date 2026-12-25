@@ -81,7 +81,7 @@ export function cancelSheetView(view: CancelSheetView): TemplateResult {
     .lineIds=${open.lineIds}
     .name=${open.name}
     .wholeLine=${open.wholeLine}
-    .unitName=${open.unitName}
+    .unit=${open.unit}
     .consent=${open.consent}
     .reasons=${open.reasons ?? null}
     .reasonsFailure=${open.reasonsFailure}

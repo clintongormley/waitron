@@ -313,3 +313,12 @@ describe("reads of a sale's filed alta", () => {
     ]);
   });
 });
+
+it("starts from the refused filing replies through verifactu_submissions_drenaje_idx to find the corrections due", async () => {
+  const { nodeId } = await seedNode(suite.db);
+  const plan = await planOf((tx) => backend().refusedCorrectionsDue(tx, nodeId, 1), /drenaje/);
+
+  expect(plan[0]).toBe(
+    "SEARCH verifactu_submissions USING INDEX verifactu_submissions_drenaje_idx (estado=?)",
+  );
+});

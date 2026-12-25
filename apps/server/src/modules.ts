@@ -8,6 +8,7 @@ import type {
   BookingPayments,
   FloorAnnotator,
   ModulePermission,
+  ModuleSearchSource,
   TableRemoval,
   VenueServiceContribution,
   WaitronModule,
@@ -33,6 +34,12 @@ export function enabledBookingPayments(
 
 export function enabledTableRemovals(modules: readonly WaitronModule[]): readonly TableRemoval[] {
   return modules.flatMap((m) => (m.tableRemoval ? [m.tableRemoval] : []));
+}
+
+export function enabledSearchSources(
+  modules: readonly WaitronModule[],
+): readonly ModuleSearchSource[] {
+  return modules.flatMap((m) => (m.searchSource ? [m.searchSource] : []));
 }
 
 export const ALL_MODULE_PERMISSIONS: readonly ModulePermission[] = ALL_MODULES.flatMap(

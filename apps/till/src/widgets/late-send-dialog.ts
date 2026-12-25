@@ -24,15 +24,13 @@ import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import { PHONE_WIDTH } from "./chooser-styles.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "./notice-warning-icon.js";
-import { dishQuantityText } from "./dish-format.js";
+import { dishQuantityText, type DishUnit } from "./dish-format.js";
 
 export type LateSendPurpose = "send" | "save" | "extras" | "stored";
 
-export interface LateSendDish {
+export interface LateSendDish extends DishUnit {
   quantity: string;
   name: string;
-  unitName?: Record<string, string> | null;
-  soldInEach?: boolean;
   /** The extras a change adds to the dish, by name; absent on a dish asked about itself. */
   extras?: readonly string[];
 }
@@ -249,7 +247,7 @@ export class TillLateSendDialog extends LitElement {
           ${dishes.map(
             (dish) =>
               html`<li>
-                ${dishQuantityText(dish.name, dish.quantity, dish.soldInEach ? null : dish.unitName)}${dish.extras?.length ? ` + ${dish.extras.join(", ")}` : ""}
+                ${dishQuantityText(dish.name, dish.quantity, dish)}${dish.extras?.length ? ` + ${dish.extras.join(", ")}` : ""}
               </li>`,
           )}
         </ul>`;

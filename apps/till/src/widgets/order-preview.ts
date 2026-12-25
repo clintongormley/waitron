@@ -58,9 +58,7 @@ export function orderPreview(items: readonly PreviewDish[]): TemplateResult | ty
     ${items.map(
       (item) =>
         html`<li data-preview-dish>
-          <span class="preview-quantity"
-            >${dishQuantityText(item.name, item.quantity, item.unitName)}</span
-          >
+          <span class="preview-quantity">${dishQuantityText(item.name, item.quantity, item)}</span>
           ${
             item.extras.length === 0
               ? nothing

@@ -1,5 +1,11 @@
 import type { RecipientIdentifierType } from "@waitron/country";
-import type { OptionSnapshot, ReceiptPresentation, ReceiptElement, Dining } from "@waitron/shared";
+import type {
+  HardwareUnit,
+  OptionSnapshot,
+  ReceiptPresentation,
+  ReceiptElement,
+  Dining,
+} from "@waitron/shared";
 import type { StaffMember } from "./device-session-api.js";
 import type { InvoiceIdentity } from "./floor-api.js";
 import type {
@@ -161,6 +167,7 @@ export interface TillSaleLine {
   descriptions: Record<string, string>;
   /** Unit values frozen with the filed line; null for a modifier child. */
   unitName?: Record<string, string> | null;
+  hardwareUnit?: HardwareUnit;
   unitPrecision?: number | null;
   /** Presentation marker derived from the working line's stored unit identity. */
   soldInEach?: true;

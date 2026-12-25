@@ -288,9 +288,7 @@ export class TillCloseWithoutPaying extends LitElement {
           : html`<span class="row-price">${money(priced)}</span>`;
     return html`<li class="dish" data-dish data-changed=${changed ? "" : nothing}>
       <span class="row-text"
-        ><span class="row-name"
-          >${dishQuantityText(dish.name, dish.quantity, dish.unitName)}</span
-        ></span
+        ><span class="row-name">${dishQuantityText(dish.name, dish.quantity, dish)}</span></span
       >${price}
     </li>`;
   }

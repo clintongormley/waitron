@@ -676,6 +676,9 @@ under way" becomes refunds wording too.
   invoice number under it. A full invoice and a refund carry a small label.
 - One search box: "Number, table, name, card digits or amount". **Searching by amount is new**: a
   guest who says "you charged me €80.52" is found by typing it.
+  _2026-12-25: the hint, and which dates typing covers, are replaced by
+  [Find a customer](2026-12-24-a2374-find-a-customer-design.md), "The till: Find a bill finds people
+  too"._
 - Chips for the days (Today by default; Yesterday, This business day, Last 7 days, This month, From /
   To, Any date, as today), the staff member and the kind (sale, full invoice, corrective receipt or
   invoice, refund).

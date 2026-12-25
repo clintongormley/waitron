@@ -10,11 +10,12 @@ import type { DepartmentTransfer } from "../api/department-transfers-api.js";
 import type { BillBalance } from "../api/payments-api.js";
 import { billOrderTotals, draftBillDue, retryBillBalance } from "./bill-money-notice.js";
 import { amountToPay, overpaidOf } from "../state/bill-state.js";
-import { counterSetMenuPrices } from "./counter-set-menu-prices.js";
+import type { CounterPaidBill } from "./counter-paid-bill.js";
+import { counterSetMenuPrices, menuAmountOf } from "./counter-set-menu-prices.js";
 import { LitElement, type TemplateResult, type PropertyValues, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { menuGrid } from "@waitron/ui";
-import { currentLocale, t } from "../i18n/t.js";
+import { t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { StoreChangeController } from "../state/store-controller.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
@@ -23,13 +24,7 @@ import { adjustableListing, storedListing } from "../state/adjust-target.js";
 import { DraftUndo, undoBar } from "./draft-undo.js";
 import { menuSheetFoot, tableMenuSheet } from "./table-menu-sheet.js";
 import { EMPTY_MENU_FILTERS, type MenuFilters } from "../menu-filter.js";
-import {
-  compareDecimal,
-  decimal,
-  formatMoney,
-  sumDecimals,
-  type BillSetMenuState,
-} from "@waitron/shared";
+import { compareDecimal, decimal, type BillSetMenuState } from "@waitron/shared";
 import {
   NO_ORDERING_COPIES,
   type OrderingCopy,
@@ -184,6 +179,7 @@ export class TillCounterScreen extends LitElement {
   @property({ attribute: false }) zones: FloorZone[] = [];
   @property() orderFlow: OrderFlow = "prepay";
   @property({ type: Boolean }) paidPane = false;
+  @property({ attribute: false }) paidBill?: CounterPaidBill;
   @property({ attribute: false }) roundNumber?: number;
   @property({ attribute: false }) heldOrderNumber?: number;
   @property({ attribute: false }) heldOrderName?: string | null;
@@ -418,6 +414,7 @@ export class TillCounterScreen extends LitElement {
 
   override disconnectedCallback(): void {
     this.#direct.clear();
+    this.paidBill?.leave();
     this.#paneResize.disconnect();
     this.#closeCustomItem();
     this.#closeCustomItemPin();
@@ -669,23 +666,13 @@ export class TillCounterScreen extends LitElement {
     const draftDue = draftBillDue(balance, draftTotal);
     const heldOverpaid =
       this.payRest !== null && compareDecimal(decimal(this.payRest), decimal("0")) < 0;
-    const payOffered =
+    const mayPay =
       balance == null
         ? !heldOverpaid && (balance === null || this.payRest !== null)
         : draftDue === undefined
           ? overpaidOf(balance) === null
           : compareDecimal(draftDue, decimal("0")) > 0;
     const sent = this.sentBalance;
-    const totals = billOrderTotals({
-      sentBalance: sent,
-      balance: balance ?? null,
-      draftTotal,
-      refundOutcome: this.refundOutcome,
-      takesPayment: this.keepsTips,
-      busy: this.overpaidBusy,
-      onGiveBack: (excess) => this.#emit("counter-give-back", { excess }),
-      onKeepAsTip: (overpaid) => this.#emit("counter-keep-as-tip", { overpaid }),
-    });
     const paymentWindow = this.stage === "order" || this.paymentWindow;
     const offerInvoice =
       this.fullInvoices &&
@@ -700,7 +687,6 @@ export class TillCounterScreen extends LitElement {
     const displayed = sent && due !== undefined ? amountToPay(due) : payAmount;
     const figure = this.store.lineCount && sent !== null ? displayed : null;
     const { title, heading, label } = bill.counterTitles(this, figure);
-    const hasPayWindow = opensCounterPay(hasSetMenus, paymentWindow, paymentTotal);
     const listing = storedListing(this.store, this.nutritionLines ?? this.storedLines);
     const opened = this.#openRow.line(this.store);
     const adjustable = !round
@@ -728,18 +714,32 @@ export class TillCounterScreen extends LitElement {
     const lineIndexes = counterPortionIndexes(this.store.lines, portionKeys);
     const draftItems = newOrderItems(draftLines);
     const sentUnread = round && this.store.editsHeldFor === "unread";
+    const closes = this.paidBill?.closes(this, {
+      due: draftDue ?? decimal(sent?.outstanding ?? this.payRest ?? paymentTotal),
+      total: paymentTotal,
+      unsent: draftItems > 0 || sentUnread,
+      known: sent ?? balance,
+    });
+    const hasPayWindow = !closes && opensCounterPay(hasSetMenus, paymentWindow, paymentTotal);
     const canSend = this.#editsDraft && (this.orderFlow !== "prepay" || this.payRest === null);
     const sendCount = canSend ? (sentUnread ? 0 : draftItems) : null;
+    const sendsAlone = this.paidBill?.sendsAlone(this, sendCount, displayed);
+    const payOffered = mayPay && !sendsAlone;
+    const totals = billOrderTotals({
+      sentBalance: sent,
+      balance: balance ?? closes?.balance ?? (sendsAlone && sent ? sent : null),
+      draftTotal,
+      refundOutcome: this.refundOutcome,
+      takesPayment: this.keepsTips,
+      busy: this.overpaidBusy,
+      onGiveBack: (excess) => this.#emit("counter-give-back", { excess }),
+      onKeepAsTip: (overpaid) => this.#emit("counter-keep-as-tip", { overpaid }),
+    });
     const narrow = !this.wide;
     const menuUp = narrow && this.menuOpen && this.#editsDraft;
     const menuAmount =
       menuUp && draftItems > 0
-        ? formatMoney(
-            draftLines.length === this.store.lines.length
-              ? paymentTotal
-              : sumDecimals(draftLines.map((line) => draftLinePrice(line, placedPrice))),
-            currentLocale(),
-          )
+        ? menuAmountOf(draftLines, placedPrice, this.store.lines.length, paymentTotal)
         : null;
     const showTotal =
       this.store.lineCount !== 0 &&
@@ -902,7 +902,8 @@ export class TillCounterScreen extends LitElement {
               .readOrderSheetInsets=${this.#readOrderSheetInsets}
               .counterFoot=${{
                 payOpen: this.payOpen,
-                amount: hasPayWindow || this.store.lineCount === 0 ? displayed : null,
+                closes,
+                amount: closes || hasPayWindow || this.store.lineCount === 0 ? displayed : null,
                 payAmountPending: sent === null,
                 sendCount,
                 round,

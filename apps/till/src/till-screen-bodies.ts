@@ -17,14 +17,22 @@ import { firstFloorRead } from "./widgets/first-read-notice.js";
 import { rememberedFloorPlan, rememberedFloorZone } from "./state/floor-plan-memory.js";
 import { counterZoneSummaries } from "./state/counter-zone-summaries.js";
 import { counterReadyZones } from "./state/counter-ready.js";
+import { tablePaidBill } from "./screens/table-paid-bill.js";
+import { CounterPaidBill } from "./screens/counter-paid-bill.js";
+import { renderCloseEmailDialog } from "./widgets/invoice-email-dialog.js";
 import type { TillPayViews } from "./till-pay-views.js";
 import type { TillApp } from "./till-app.js";
 const NO_PARTY_DRAFTS: readonly PartyDraft[] = Object.freeze([]);
 export class TillScreenBodies {
+  readonly #paidBill: ReturnType<typeof tablePaidBill>;
+  readonly counterPaidBill: CounterPaidBill;
   constructor(
     private readonly options: TillApp["viewOptions"],
     private readonly pay: TillPayViews,
-  ) {}
+  ) {
+    this.#paidBill = tablePaidBill(options);
+    this.counterPaidBill = new CounterPaidBill(options);
+  }
   #handOverQuestion() {
     const row = this.options.basketPaidInPart();
     const handOver = this.options.handOver;
@@ -109,6 +117,7 @@ export class TillScreenBodies {
         fresh?.cancelled && fresh.workingOrderId === this.options.placement.store.id;
       const screen = html`<till-counter-screen
         .paidPane=${counterPaid !== undefined}
+        .paidBill=${this.counterPaidBill}
         .cancellingLineId=${this.options.cancellingItem?.counter === undefined ? this.options.tillAdjustments().cancellingLineId() : this.options.cancellingItem.lineId}
         .roundNumber=${this.options.placement.canAddCounterRound() ? this.options.counterBillEdit()?.roundNumber : undefined}
         .heldOrderNumber=${this.options.shownCounterBill()?.orderNumber}
@@ -191,7 +200,8 @@ export class TillScreenBodies {
         .discounts=${this.options.counterDiscounts(this.options.placement.billDiscounts.counterFor(this.options.placement.store.id), this.options.placement.counterLines()?.lines, this.options.placement.billDiscounts.removing, true)}
         >${counterPaid === undefined ? nothing : this.pay.renderSettlementDocument(counterPaid)}</till-counter-screen
       >`;
-      return html`${screen}${this.#handOverQuestion()}`;
+      const email = this.counterPaidBill.emailStep(this.options.placement.store.id);
+      return html`${screen}${this.#handOverQuestion()}${renderCloseEmailDialog(this.options.app, email)}`;
     }
     if (tab === "floor") {
       const navigation = this.options.deviceNavigation();
@@ -357,6 +367,7 @@ export class TillScreenBodies {
       .overpaidBusy=${this.options.overpaidBusy()}
       .refundOutcome=${shownRefundOutcome(this.options.refundedOn(), this.options.billBalance())}
       .paymentConfirmation=${this.options.bill.activeTabId === undefined ? undefined : this.options.found.unanswered.get(this.options.bill.activeTabId)}
+      .paidBill=${this.#paidBill}
       .billPaymentHeld=${this.options.bill.activeTabId !== undefined && this.options.paymentChecks().billPaymentHeld(this.options.bill.activeTabId)}
       .finishRefused=${this.options.finishRefused()}
       .mealEnd=${this.options.printBill().shown()}
@@ -494,6 +505,7 @@ export class TillScreenBodies {
           .overpaidBusy=${this.options.overpaidBusy()}
           .refundOutcome=${shownRefundOutcome(this.options.refundedOn(), this.options.billBalance())}
           .paymentConfirmation=${this.options.bill.activeTabId === undefined ? undefined : this.options.found.unanswered.get(this.options.bill.activeTabId)}
+          .paidBill=${this.#paidBill}
           .billPaymentHeld=${this.options.bill.activeTabId !== undefined && this.options.paymentChecks().billPaymentHeld(this.options.bill.activeTabId)}
           .finishRefused=${this.options.finishRefused()}
           .mealEnd=${this.options.printBill().shown()}

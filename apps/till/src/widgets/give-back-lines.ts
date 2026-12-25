@@ -27,7 +27,7 @@ import type {
 } from "../api/give-back-types.js";
 import { refundsCancellationFirst, startOf } from "./give-back-draft.js";
 import { lineName } from "../screens/till-ticket-view.js";
-import { dishQuantityText, unservedDishText } from "./dish-format.js";
+import { dishQuantityText } from "./dish-format.js";
 
 const positive = (value: string) => compareDecimal(decimal(value), decimal("0")) > 0;
 
@@ -55,10 +55,11 @@ export interface DishLinesOptions {
  * shown but never ticked. */
 export function dishLines(view: GiveBackView, options: DishLinesOptions) {
   const dishText = (line: GiveBackLine) =>
-    `${unservedDishText({
-      dishName: lineName(line.descriptions, options.namesLocale),
-      quantity: line.quantity,
-    })} · ${formatMoney(line.gross, currentLocale())}`;
+    `${dishQuantityText(
+      lineName(line.descriptions, options.namesLocale),
+      line.quantity,
+      line,
+    )} · ${formatMoney(line.gross, currentLocale())}`;
   const extrasOf = (dish: GiveBackLine) =>
     view.lines
       .filter((extra) => extra.partOf === dish.id)
@@ -109,7 +110,7 @@ export function dishLines(view: GiveBackView, options: DishLinesOptions) {
             name="dish"
             data-line=${line.givenFree ? nothing : line.id}
             data-free=${line.givenFree ? line.id : nothing}
-            .label=${dishQuantityText(label, line.quantity)}
+            .label=${dishQuantityText(label, line.quantity, line)}
             .amount=${formatMoney(shown, currentLocale())}
             .description=${description}
             .displayOnly=${line.givenFree}

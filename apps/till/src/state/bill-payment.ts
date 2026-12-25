@@ -472,6 +472,7 @@ export function payLines(
         ...(description.length === 0 ? {} : { description }),
         quantity: trimQuantity(line.quantity),
         ...(line.unitName === undefined ? {} : { unitName: line.unitName }),
+        ...(line.hardwareUnit === undefined ? {} : { hardwareUnit: line.hardwareUnit }),
         total,
         ...(portionKey === null ? {} : { portionKey }),
         unitTotal:

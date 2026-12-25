@@ -1,5 +1,5 @@
 import { css, html, nothing } from "lit";
-import { dishQuantityText, quantityText } from "./dish-format.js";
+import { orderExtraLabel, quantityText } from "./dish-format.js";
 import type { LineNutrition } from "../api/kitchen-api.js";
 import type { TillProduct } from "../api/menu-api.js";
 import { nutritionDietLabels } from "../diet-labels.js";
@@ -85,7 +85,7 @@ export function renderRecordedGroups(
   savedLabel?: (extra: SelectedExtra) => string | undefined,
 ) {
   const pickText = (extra: SelectedExtra) =>
-    savedLabel?.(extra) ?? dishQuantityText(extra.name, String(extra.quantity));
+    savedLabel?.(extra) ?? orderExtraLabel({ product }, extra);
   const amount = soldByTheUnit(product)
     ? quantityText(quantity)
     : quantityLabel({ product, quantity });

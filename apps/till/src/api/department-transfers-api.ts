@@ -1,3 +1,4 @@
+import type { HardwareUnit } from "@waitron/shared";
 import type { AllergyMoveRead, AllergyPatch } from "@waitron/module";
 import type { TicketState } from "./kitchen-api.js";
 import { type OrderStateCounts, OrdersApi } from "./orders-api.js";
@@ -45,6 +46,7 @@ export interface DepartmentTransferDetail {
     variantName: string | null;
     quantity: string;
     unitName?: Record<string, string>;
+    hardwareUnit?: HardwareUnit;
     unitPriceGross: string;
     note: string | null;
     parentLineId: string | null;

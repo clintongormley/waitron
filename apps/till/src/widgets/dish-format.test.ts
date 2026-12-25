@@ -1,12 +1,23 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { es } from "../i18n/strings.js";
-import { currentLocale, setLocale } from "../i18n/t.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { setContentLanguages } from "@waitron/ui";
+import { seaBass } from "../../test/set-menu-widgets.js";
 import {
   descriptionFor,
   dishLine,
   dishLineParts,
+  dishQuantityText,
+  draftDishText,
+  extraLine,
+  kitchenExtraLabel,
+  quantityText,
   reopenUnservedText,
+  unservedDishText,
+  sentDishText,
+  sentExtraText,
+  sentQuantityText,
+  sentUnitText,
   servedOfText,
   storedExtraLabel,
   snapshotDescriptionFor,
@@ -40,6 +51,22 @@ it("names two unserved dishes in the plural even when they share one row", () =>
   );
 });
 
+it("names an unserved weighed dish with its amount in grams", () => {
+  const ham = {
+    dishName: "Ham",
+    quantity: "0.200",
+    unitName: { en: "kg" },
+    hardwareUnit: "kg" as const,
+  };
+  expect(unservedDishText(ham)).toBe("Ham\u00a0200\u00a0g");
+  expect(reopenUnservedText([ham])).toBe(
+    t("split.payment_unserved_one").replace("{dishes}", "Ham\u00a0200\u00a0g"),
+  );
+  expect(reopenUnservedText([ham, ham])).toBe(
+    t("split.payment_unserved").replace("{dishes}", "Ham\u00a0200\u00a0g and Ham\u00a0200\u00a0g"),
+  );
+});
+
 it("keeps a stored receipt name in a language the venue has since disabled", () => {
   // Live menu text reads enabled languages only; a snapshot keeps whatever it was frozen in.
   const frozen = { ca: "Bread with tomato (ca)" };
@@ -56,11 +83,12 @@ it("splits a counted or measured kitchen label without changing its words", () =
   setLocale("es-ES");
   expect(
     dishLineParts({ quantity: "2.000", unitName: { es: "pc" }, soldInEach: true }, "Croquette"),
-  ).toEqual({ quantity: "2 ×", name: "Croquette", unit: false });
+  ).toEqual({ quantity: "2 ×", name: "Croquette", unit: false, ownUnit: false });
   expect(dishLineParts({ quantity: "0.500", unitName: { es: "kg" } }, "Octopus")).toEqual({
     quantity: "0,5 kg",
     name: "Octopus",
     unit: true,
+    ownUnit: false,
   });
 });
 
@@ -145,3 +173,58 @@ it.each([
     expect(servedOfText(count("1", "3"), { countsWholePortions: true })).toBe(croquettes);
   },
 );
+
+it.each([
+  { unit: "Waitron's kilograms", hardwareUnit: "kg" as const, amount: "500 g" },
+  { unit: "a venue's own unit named kg", hardwareUnit: undefined, amount: "0.5 kg" },
+  { unit: "a venue's own unit, answered null", hardwareUnit: null, amount: "0.5 kg" },
+])("reads half of $unit as $amount everywhere", ({ hardwareUnit, amount }) => {
+  const unitName = { en: "kg" };
+  const measured = {
+    name: "Ham",
+    unitName,
+    countsWholePortions: false,
+    ...(hardwareUnit == null ? {} : { hardwareUnit }),
+  };
+  const extra = { ...measured, amount: "0.500" };
+  const unit = {
+    id: "kg",
+    staffName: "Kilogram",
+    staffAbbreviation: "kg",
+    name: unitName,
+    abbreviation: unitName,
+    precision: 3,
+    hardwareUnit: hardwareUnit ?? null,
+  };
+  const words = `Ham\u00a0${amount.replace(" ", "\u00a0")}`;
+  expect(quantityText("0.500", { unitName, hardwareUnit })).toBe(amount);
+  expect(dishQuantityText("Ham", "0.500", { unitName, hardwareUnit })).toBe(words);
+  expect(draftDishText("Ham", { quantity: "0.500", product: { ...seaBass.product, unit } })).toBe(
+    words,
+  );
+  expect(sentQuantityText(measured, "0.500")).toBe(amount);
+  expect(sentDishText(measured, "0.500")).toBe(words);
+  expect(servedOfText({ served: "0.500", quantity: "1.250" }, measured)).toBe(
+    `${amount} of 1.25 kg served`,
+  );
+  expect(dishLineParts({ quantity: "0.500", ...measured }, "Ham")).toEqual({
+    quantity: amount,
+    name: "Ham",
+    unit: true,
+    ownUnit: hardwareUnit != null,
+  });
+  expect(dishLine({ quantity: "0.500", ...measured }, "Ham")).toBe(`${amount} Ham`);
+  expect(kitchenExtraLabel(extra)).toBe(`${amount} Ham`);
+  expect(sentExtraText(extra)).toBe(words);
+  expect(extraLine({ ...extra, amountPerDish: "0.500", soldInEach: false, perDish: 1 })).toBe(
+    `${amount} Ham`,
+  );
+  expect(storedExtraLabel({ ...measured, quantity: "1.000" }, "2.000")).toBe(words);
+  expect(sentUnitText(measured)).toBe("kg");
+});
+
+it("leaves the code out for a dish counted in Each or in whole portions", () => {
+  const dish = { unitName: { en: "kg" }, hardwareUnit: "kg" as const };
+  expect(dishLine({ ...dish, quantity: "2.000", soldInEach: true }, "Ham")).toBe("2 × Ham");
+  expect(sentQuantityText({ ...dish, countsWholePortions: true }, "2.000")).toBe("2");
+});

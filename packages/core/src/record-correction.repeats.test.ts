@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -135,7 +136,7 @@ function correct(correctsSaleId: SaleId, input: Partial<RecordCorrectionInput>) 
   );
 }
 
-type Options = Pick<RecordCorrectionInput, "fullInvoice" | "reason">;
+type Options = Partial<Pick<RecordCorrectionInput, "fullInvoice" | "reason" | "authz">>;
 
 /** `gross` and its `base`, both below zero, off the bill's one row. */
 async function takeOff(billId: SaleId, gross: string, base: string, options: Options = {}) {
@@ -272,5 +273,39 @@ describe("recordCorrection — a refused correction issued again", () => {
       code: "sale.not_found",
       params: { saleId: missing },
     });
+  });
+
+  it("files for whoever authorised the refused one, with nobody signed in", async () => {
+    const billId = await bill();
+    const refused = await takeOff(billId, "-10.00", "-9.09");
+
+    const again = await repeat(refused, { authz: { asFirstAuthorised: true } });
+
+    expect(await stored(again)).toMatchObject({ repeatsSaleId: refused, authorizedBy: personId });
+  });
+
+  it("asks for a sign-in when nobody's name is on the refused one, or none is issued again", async () => {
+    const billId = await bill();
+    const named = await stored(await takeOff(billId, "-10.00", "-9.09"));
+    const unnamed = randomUUID() as SaleId;
+    await suite.db.insert(sales).values({
+      ...named,
+      id: unnamed,
+      invoiceNumber: 99,
+      restatesSaleId: named.id,
+      authorizedBy: null,
+    });
+    const before = await suite.db.select().from(sales);
+
+    const authz = { asFirstAuthorised: true } as const;
+    for (const attempt of [
+      () => repeat(unnamed, { authz }),
+      () => correct(billId, { authz, total: "-1.10", lines: [row("Tea", "-1", "-1.00", "-1.10")] }),
+    ])
+      await expect(attempt()).rejects.toMatchObject({
+        code: "authorization.not_permitted",
+        params: { permission: "sale.rectify" },
+      });
+    expect(await suite.db.select().from(sales)).toEqual(before);
   });
 });

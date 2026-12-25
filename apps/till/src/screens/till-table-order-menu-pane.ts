@@ -144,7 +144,14 @@ export class TableOrderMenuPane {
       screen.receiptEquipment !== undefined
         ? screen.receiptEquipment
         : screen.deviceEquipment?.roles.find((role) => role.role === "receipt")?.resolved;
-    return servicePeriod(screen.service, screen.departmentName, screen.zoneName, receipt, offered);
+    return servicePeriod(
+      screen.service,
+      screen.departmentName,
+      screen.zoneName,
+      receipt,
+      offered,
+      screen.canPrintReceipt,
+    );
   }
 
   #gridBody(draft: WorkingOrderStore): TemplateResult | typeof nothing {

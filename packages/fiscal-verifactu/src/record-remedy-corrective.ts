@@ -72,21 +72,19 @@ export function correctiveRemedy(
 
 export async function applyCorrectiveInvoice(
   tx: Transaction,
-  input: {
-    managementSessionId: string;
-    generation: NonNullable<ModuleRouteContext["recordGeneration"]>;
-    enabledRemedies: RemedyPolicy;
+  /** `managementSessionId`: a signed-in holder of `fiscal.remedy`. `personId`: nobody is signed in,
+   * and the remedy only repeats what this person authorised (`reissueRefusedCorrection`). */
+  input: ({ managementSessionId: string; enabledRemedies: RemedyPolicy } | { personId: string }) & {
+    generation: Omit<NonNullable<ModuleRouteContext["recordGeneration"]>, "requireClockConfirmed">;
     request: InvoiceRemedyRequest;
     remedy: InvoiceRemedy;
   },
 ): Promise<{ saleId: string; registroId: string; actionKey: string }> {
   const { request, generation, remedy } = input;
-  const personId = await admitRecordRemedy(
-    tx,
-    input.managementSessionId,
-    remedy.kind,
-    input.enabledRemedies,
-  );
+  const personId =
+    "personId" in input
+      ? input.personId
+      : await admitRecordRemedy(tx, input.managementSessionId, remedy.kind, input.enabledRemedies);
   if (
     [request.caseRegistroId, request.registroId, request.actionKey, request.reason].some(
       (value) => value.trim() === "",

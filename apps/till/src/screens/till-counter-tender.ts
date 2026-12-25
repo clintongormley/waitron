@@ -137,7 +137,7 @@ export class TillCounterTender {
   private set errorKey(value: Parameters<CounterPlacementOptions["say"]>[0]) {
     this.placement.say(value);
   }
-  #nothingToPay(): nothingToPay.CounterNothingToPay {
+  nothingToPay(): nothingToPay.CounterNothingToPay {
     const id = this.placement.store.id;
     const session = this.placement.operatorSession();
     return {
@@ -200,7 +200,7 @@ export class TillCounterTender {
       this.errorKey = "menu.last_orders_ended";
       return;
     }
-    const toF2 = nothingToPay.dropChoiceOnNothingToPay(this.#nothingToPay());
+    const toF2 = nothingToPay.dropChoiceOnNothingToPay(this.nothingToPay());
     if (this.refuseOverLimit()) return;
     const form = sourceForm ?? tenderForm(event);
     const retry = (confirmed: LateSend | undefined, zoneId = closedZoneId) =>
@@ -451,7 +451,7 @@ export class TillCounterTender {
       this.refuseUnreadBasket(this.placement.stage() === "collect" || this.#retriesUnansweredCard())
     )
       return;
-    const toF2 = nothingToPay.dropChoiceOnNothingToPay(this.#nothingToPay());
+    const toF2 = nothingToPay.dropChoiceOnNothingToPay(this.nothingToPay());
     const newOrder = !this.placement.store.persisted;
     const placed = this.placement.stage() === "collect";
     if (this.refuseOverLimit()) return;
@@ -858,7 +858,7 @@ export class TillCounterTender {
     toF2: boolean,
   ): Promise<SaleLine[] | undefined> {
     if (!(await this.placement.counterKitchenNote.flush())) return undefined;
-    if (toF2 && !(await nothingToPay.saveReceiptForNothing(this.#nothingToPay()))) return undefined;
+    if (toF2 && !(await nothingToPay.saveReceiptForNothing(this.nothingToPay()))) return undefined;
     return edited ? lines.flatMap((wire, index) => portionWireLines(rows[index]!, wire)) : lines;
   }
 

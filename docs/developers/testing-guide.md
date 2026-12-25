@@ -3964,8 +3964,8 @@ When changing a shared fixture, find its server consumers with
 `git grep -l -F -e full-invoice-fixture -e receipt-cases -- apps/server` and run their suites.
 
 The Find a bill routes and readers remain in the server. When changing the parser, also run
-the server's `find-bill-api`, `find-bill-bills`, `find-bill-transactions`
-and `bill-advances` suites to check the HTTP routes and bill and transaction data. When changing
+the server's `find-bill-api`, `find-bill-bills`, `find-bill-transactions`,
+`find-bill-word-search` and `bill-advances` suites to check the HTTP routes and bill and transaction data. When changing
 the shared search limit, also run the server's `orders-api`, `tax-office-list`,
 `report-api.returned-invoices` and `bill-payments` suites for their search-length cases.
 

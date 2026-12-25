@@ -294,6 +294,7 @@ export class TillPayViews {
           () =>
             this.options.app.api.closeZeroBill(open.billId, {
               ...counterZeroTender(this.options.takesCash(), this.options.bill.capabilities),
+              revision: this.options.placement.store.revision,
               expectedEdit: this.options.placement.counterExpectedEdit(open.billId) ?? null,
               dining: this.options.placement.store.dining,
               shownInvoice: payInvoice.shownInvoiceFor(this.options.payInvoiceFacts(), open.billId),

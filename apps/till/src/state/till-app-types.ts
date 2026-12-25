@@ -71,8 +71,14 @@ export type SettlementDocument = {
   items?: PaidItems;
   /** Set when the document is not the basket's order, so closing it leaves the basket. */
   keepsBasket?: true;
-  /** What a refund did, why the document due with it was not delivered, and what prints it. */
-  undelivered?: { refunded: string; why: string; print?: { on: string; send(): Promise<void> } };
+  /** What a refund or a close did, why the document due with it was not delivered, and what prints
+   * it: on the printer named, or for a close (`closed`) on the one picked in the window. */
+  undelivered?: {
+    refunded: string;
+    why: string;
+    print?: { on?: string; send(): Promise<void> };
+    closed?: "unassigned" | "unsent";
+  };
   /** Set when the document follows a payment from Find a bill's window. */
   found?: true;
 };

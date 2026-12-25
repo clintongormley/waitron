@@ -245,12 +245,12 @@ export class TillPortionPicker extends LitElement {
     const dish = dishQuantityText(
       this.nameOf(line),
       row.counted && !stepped ? String(row.members.length) : line.quantity,
-      line.unitName,
+      line,
     );
     const contents = this.contentsOf(line);
     const mark = contents === "" ? this.markOf(line) : "";
     const extras = row.extras.map((extra) =>
-      dishQuantityText(this.nameOf(extra), extra.quantity, extra.unitName),
+      dishQuantityText(this.nameOf(extra), extra.quantity, extra),
     );
     const details = contents === "" ? extras : [contents, ...extras];
     const name = [dish, ...extras].join(", ");
@@ -331,7 +331,7 @@ export class TillPortionPicker extends LitElement {
   #quantityRow(row: PickRow): TemplateResult {
     const line = row.members[0]!;
     const count = pickedCount(row, this.picks);
-    const name = dishQuantityText(this.nameOf(line), line.quantity, line.unitName);
+    const name = dishQuantityText(this.nameOf(line), line.quantity, line);
     const contents = this.contentsOf(line);
     const mark = contents === "" ? this.markOf(line) : "";
     const reason = this.#reason(row);
@@ -339,9 +339,7 @@ export class TillPortionPicker extends LitElement {
       contents,
       this.menuOf(line),
       ...staffDishDetails(
-        row.extras.map((extra) =>
-          dishQuantityText(this.nameOf(extra), extra.quantity, extra.unitName),
-        ),
+        row.extras.map((extra) => dishQuantityText(this.nameOf(extra), extra.quantity, extra)),
         line.optionSnapshots,
       ),
       line.sentAt === null ? "" : t("table.sent_title"),

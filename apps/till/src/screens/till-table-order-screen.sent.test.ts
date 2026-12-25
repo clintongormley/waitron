@@ -517,6 +517,38 @@ it("neither lists nor offers to Fire another bill's dish in a held group that is
   );
 });
 
+it("names only the weighed dish not yet sent, in grams, when Fire's group has another already sent", async () => {
+  const weighed = (id: string, name: string, quantity: string, released: boolean) =>
+    row(id, name, quantity, {
+      countsWholePortions: false,
+      unitName: { en: "kg" },
+      hardwareUnit: "kg",
+      released,
+    });
+  const { el } = await sent({
+    groups: [
+      {
+        ...groups[2]!,
+        lineIds: ["ham", "fish"],
+        summary: "Ham\u00a0200\u00a0g, Fish\u00a0375\u00a0g",
+      },
+    ],
+    currentOrders: current({
+      groups: [
+        currentGroup("g3", 3, "held", [
+          weighed("ham", "Ham", "0.200", false),
+          weighed("fish", "Fish", "0.375", true),
+        ]),
+      ],
+      ungrouped: [],
+    }),
+  });
+  await click(el, "[data-reminder-fire]");
+  expect(find(el, "[data-fire-summary]").textContent!.replace(/\s+/g, " ").trim()).toBe(
+    "It goes to the station now: Ham 200 g",
+  );
+});
+
 it("keeps Fire's server summary when its dishes go to the kitchen while it is open", async () => {
   const orders = (released: boolean) =>
     current({

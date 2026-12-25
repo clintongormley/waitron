@@ -16,6 +16,7 @@ import { cancelledRefundAmount, itemsPayLines } from "../state/bill-payment.js";
 import {
   amountToPay,
   canCloseRefundedZeroBill,
+  mayClosePaid,
   overpaidOf,
   owing,
   paidInPart,
@@ -155,6 +156,29 @@ export class TableOrderPaySummary {
 
   footPays(): boolean {
     return this.payOffered() && this.#paysOnSheet(this.options.shownBill);
+  }
+
+  /** An open bill with dishes, all sent, and nothing left to pay or give back: the foot closes it. */
+  closesBill(draft: WorkingOrderStore | null): boolean {
+    const { screen } = this;
+    const bill = this.options.shownBill;
+    const pay = this.payAmount(draft);
+    return (
+      screen.paidBill !== undefined &&
+      (screen.canSettle || screen.takesOrders) &&
+      bill !== undefined &&
+      mayClosePaid(bill, this.balanceShown()) &&
+      screen.billLinesState === "ready" &&
+      screen.lines.length > 0 &&
+      screen.billDraftReady &&
+      screen.retainedDraft === null &&
+      !this.billHasUnsent() &&
+      !screen.billPaymentHeld &&
+      screen.paymentConfirmation === undefined &&
+      this.#overpaidHere() === null &&
+      pay !== null &&
+      compareDecimal(decimal(pay), decimal("0")) === 0
+    );
   }
 
   billDraftLines(draft: WorkingOrderStore | null): readonly OrderLine[] {
@@ -382,6 +406,7 @@ export class TableOrderPaySummary {
 
   /** What the pay section holds besides the foot's Pay. */
   #paySection(totalsShown: boolean): TemplateResult | typeof nothing {
+    if (this.closesBill(this.options.draftStore)) return nothing;
     if (
       !this.payOffered() &&
       (this.screen.canSettle || this.screen.paymentConfirmation === undefined)

@@ -157,7 +157,12 @@ describe("each status, from the product's own write paths", () => {
     const id = await parked(venue, "Small beer", "Tarta");
     const saved = [
       { unitName: { es: "bot" }, countAsPortions: true, quantity: 1000 },
-      { unitName: { es: "kg" }, countAsPortions: false, quantity: 350 },
+      {
+        unitName: { es: "kg" },
+        hardwareUnit: "kg" as const,
+        countAsPortions: false,
+        quantity: 350,
+      },
     ];
     await inTx(venue, async (tx) => {
       for (const [index, unit] of saved.entries()) {
@@ -175,6 +180,7 @@ describe("each status, from the product's own write paths", () => {
       ["1.000", undefined],
       ["0.350", { es: "kg" }],
     ]);
+    expect(lines.map((line) => line.hardwareUnit)).toEqual([undefined, "kg"]);
   });
 
   it("shows portions with identical recorded wording together even when the option lists differ", async () => {
@@ -378,11 +384,17 @@ describe("each status, from the product's own write paths", () => {
 
   it("shows a filed unit on an invoice without a bill and omits a filed Each abbreviation", async () => {
     const measured = await billlessSale(venue, { unitName: { es: "kg" } });
+    const coded = await billlessSale(venue, { unitName: { es: "kg" }, hardwareUnit: "kg" });
     const counted = await billlessSale(venue, { unitName: { es: "ud" } });
 
     expect((await orderDetail(measured)).lines[0]).toMatchObject({
       quantity: "1.000",
       unitName: { es: "kg" },
+    });
+    expect((await orderDetail(measured)).lines[0]).not.toHaveProperty("hardwareUnit");
+    expect((await orderDetail(coded)).lines[0]).toMatchObject({
+      unitName: { es: "kg" },
+      hardwareUnit: "kg",
     });
     expect((await orderDetail(counted)).lines[0]).not.toHaveProperty("unitName");
   });

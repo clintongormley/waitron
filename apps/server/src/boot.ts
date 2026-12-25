@@ -161,12 +161,14 @@ import {
   enabledBookingPayments,
   enabledFloorAnnotators,
   enabledStaffNoticeSources,
+  enabledSearchSources,
   enabledTableRemovals,
   VENUE_SERVICE,
 } from "./modules.js";
 import { readModuleConfig, modulesForMigration } from "./module-config.js";
 import { loadConfig, resolveDutyTimings, LOG_MAX_BYTES, LOG_MAX_FILES } from "./config.js";
 import { refuseUnreleasedBuild } from "./release-check.js";
+import { refusedCorrectionJob } from "./refused-correction-job.js";
 import { replacementDelivery } from "./replacement-delivery.js";
 import { assertDeploymentMatches } from "./deployment-guard.js";
 import { createDeploymentHolders } from "./deployment-holders.js";
@@ -333,6 +335,7 @@ import { mountEmailSettingsApi } from "./email-settings-api.js";
 import { mountFiscalCertificateApi } from "./fiscal-certificate-api.js";
 import { createCertificateDiagnosisRunner } from "./fiscal-certificate-diagnosis-runner.js";
 import { createMailpitClient } from "./mailpit-client.js";
+import { mountSetupCloudResult } from "./setup-cloud-result.js";
 import { createSetupOperationStore } from "./setup-operation.js";
 import { canResetRemovedSpare, stageRemovedSpareReset } from "./reset-request.js";
 import { mountRemovedSparePage } from "./removed-spare-page.js";
@@ -420,6 +423,7 @@ import { dailyReportMail } from "./daily-report-mail.js";
 import { monthlyHoursReminderMail } from "./monthly-hours-reminder.js";
 import { collectionReadyMail } from "./collection-ready-mail.js";
 import { registerCollectionRelease } from "./collection-release-job.js";
+import { customerSearchJob, venueCustomerSearch } from "./customer-search-job.js";
 import { closeOfDayJob } from "./close-of-day.js";
 import { housekeepingJob } from "./housekeeping.js";
 import { listBoxIpv4 } from "./box-reach.js";
@@ -2328,6 +2332,12 @@ async function bootServer(
   const takenOverFrom = await readTakenOverFrom(db, tradingContext.nodeId);
   const collectionOwners = () =>
     sweepOwners(tradingContext.nodeId, readSingletonRole(), takenOverFrom);
+  const customerSearch = await venueCustomerSearch({
+    db,
+    moduleSources: enabledSearchSources(enabledAtStart),
+    runner: jobRunner,
+    log,
+  });
   mountTillApi(
     app,
     {
@@ -2342,6 +2352,7 @@ async function bootServer(
       floorAnnotators: enabledFloorAnnotators(enabledAtStart),
       bookingPayments: enabledBookingPayments(enabledAtStart),
       tableRemovals,
+      customerSearch,
       secureCookies,
       cardProvider: cardSimulator,
       collectionOwners,
@@ -3546,6 +3557,7 @@ async function bootServer(
   });
   correction.addAnchor(clockWatch);
   jobRunner.add(clockWatchJob(clockWatch, CLOCK_WATCH_MS));
+  jobRunner.add(refusedCorrectionJob(routeCtx, nodeBackend, clockWatch, filesRecords, log));
   monthCloseClockUnconfirmed = () => startClockHolds() || clockWatch.hasUncheckedJump();
   if (workforceEnabled) jobRunner.wake("attendance.end_of_day");
   const paymentsEnabled = enabledAtStart.some((module) => module.name === "payments");
@@ -3864,6 +3876,10 @@ async function bootServer(
     },
     log,
   );
+  mountSetupCloudResult(app, {
+    practice: tradingContext.practiceMode === true,
+    connection: cloudConnection,
+  });
   const suggestionRunner = mountContentSuggestionsApi(
     app,
     {
@@ -4264,6 +4280,7 @@ async function bootServer(
     }),
   );
   registerCollectionRelease(jobRunner, db, tradingContext, cloudPrimary, now, log);
+  jobRunner.add(customerSearchJob({ list: customerSearch, isPrimary: cloudPrimary }));
   jobRunner.add(
     closeOfDayJob({
       admission: tradingAdmission,

@@ -293,8 +293,9 @@ it.each(["en", "es"] as const)(
       consent: read,
       name: "Juice",
       wholeLine: true,
-      unitName: { en: "ml", es: "ml" },
+      unit: { unitName: { en: "ml", es: "ml" } },
     });
+    expect(root(el).querySelector("[data-whole-quantity]")!.textContent!.trim()).toBe("250 ml");
     await tap(el, answer("cancel.started_no_charge"));
     expect(sheet(el).backLabel).toBe(
       fill(t("cancel.answer_back"), {
@@ -311,6 +312,30 @@ it.each(["en", "es"] as const)(
     );
   },
 );
+
+it("says grams for a dish in Waitron's kilograms, and for one that comes back free with it", async () => {
+  const unit = { unitName: { en: "kg" }, hardwareUnit: "kg" as const };
+  const read = paid();
+  read.context.components[0]!.quantity = "0.200";
+  read.context.components[0]!.kitchenQuantity = "0.200";
+  read.withFree = [
+    { lineId: "cheese", name: "Cheese", quantity: "0.050", ...unit, refundAmount: "1.00" },
+  ];
+  const { el } = await mount({
+    consent: read,
+    name: "Ham",
+    wholeLine: true,
+    unit,
+    refundAvailable: true,
+  });
+  expect(root(el).querySelector("[data-whole-quantity]")!.textContent!.trim()).toBe("200 g");
+  const refund = root(el).querySelector(answer("cancel_item.refund"))!;
+  expect(refund.getAttribute("description")).toBe(
+    "Comes back with it, given free: Cheese\u00a050\u00a0g",
+  );
+  await tap(el, answer("cancel_item.refund"));
+  expect(sheet(el).backLabel).toContain("200 g");
+});
 
 it("asks for the reasons when it steps to them before they have loaded", async () => {
   const { el, events } = await mount({ reasons: null });
@@ -388,7 +413,7 @@ it("a weighed dish shows its quantity as a line, not a count, and cancels all of
   read.context.components[0]!.kitchenQuantity = "0.450";
   const { el, calls } = await mount({ consent: read, wholeLine: true });
   expect(root(el).querySelector("wt-count-row")).toBeNull();
-  expect(root(el).querySelector("[data-whole-quantity]")!.textContent).toContain("0.45");
+  expect(root(el).querySelector("[data-whole-quantity]")!.textContent).toContain("How many: 0.45");
   await tap(el, answer("table.sent_not_started"));
   expect(calls).toMatchObject([{ quantity: "0.450" }]);
 });

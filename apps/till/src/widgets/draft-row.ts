@@ -18,7 +18,12 @@ import type { BlockReason } from "../state/menu-refresh.js";
 import type { OrderLine, SelectedExtra, WorkingOrderStore } from "../state/working-order.js";
 import { allergenChipStyles, dietBadgeStyles, extraNutrition } from "./diet-badges.js";
 import { endedPeriodWords } from "./last-orders-line.js";
-import { dishQuantityText, draftDishText } from "./dish-format.js";
+import {
+  dishQuantityText,
+  draftDishText,
+  orderExtraLabel,
+  type PickedExtra,
+} from "./dish-format.js";
 import { dotPartStyles } from "@waitron/ui/src/dot-parts.js";
 import { optionNames, staffDishDetails } from "./option-snapshot.js";
 import { lineProductName } from "./product-name.js";
@@ -44,19 +49,6 @@ import { lineTotal } from "./price-was.js";
 import { coursePriceText } from "./set-menu-presentation.js";
 
 registerIcons(DROPDOWN_ICONS);
-
-export function orderExtraLabel(extra: Pick<SelectedExtra, "name" | "quantity">) {
-  return dishQuantityText(extra.name, String(extra.quantity));
-}
-
-export function offeredExtraNutrition(line: OrderLine, extra: SelectedExtra) {
-  const list = line.product.offeredModifiers?.find(
-    (entry) => entry.kind === "extras" && entry.id === extra.listId,
-  );
-  return list?.kind === "extras"
-    ? list.items.find((candidate) => candidate.productId === extra.productId)
-    : undefined;
-}
 
 export function notOfferedMarker() {
   return html` <span class="not-offered">${t("basket.not_offered")}</span>`;
@@ -148,6 +140,8 @@ export interface DraftRowView {
   lastAdded: boolean;
   opened: boolean;
   sheet?: DraftDishSheetPlacement;
+  /** Omitted where every line is unsent: a sent dish's extra reads as it was sent. */
+  extraLabel?: (extra: PickedExtra) => string;
   dragging: boolean;
   /** While selecting, the box takes the grip's column and a ticked row is lifted. */
   selecting?: boolean;
@@ -182,7 +176,9 @@ export const draftRowTap = (store: WorkingOrderStore, line: OrderLine, index: nu
 
 export function draftDishChoices(line: OrderLine): string[] {
   return staffDishDetails(
-    [...(line.extras ?? []), ...(line.notOfferedExtras ?? [])].map(orderExtraLabel),
+    [...(line.extras ?? []), ...(line.notOfferedExtras ?? [])].map((extra) =>
+      orderExtraLabel(line, extra),
+    ),
     line.optionSnapshots,
   );
 }
@@ -209,11 +205,12 @@ export function draftRow(view: DraftRowView): TemplateResult {
     view.coursePrice === undefined
       ? formatMoney(view.price, currentLocale())
       : coursePriceText(view.coursePrice);
+  const extraLabel = view.extraLabel ?? ((extra: PickedExtra) => orderExtraLabel(line, extra));
   const extras = [
     ...(line.extras ?? []).map((extra, i) => {
       const own = view.extraNutrition(extra);
       return html`<span data-draft-extra
-        >${orderExtraLabel(extra)}${
+        >${extraLabel(extra)}${
           own
             ? extraNutrition(own, `option-allergens-${index}-${i}`, `option-diet-${index}-${i}`)
             : nothing
@@ -221,7 +218,7 @@ export function draftRow(view: DraftRowView): TemplateResult {
       >`;
     }),
     ...(line.notOfferedExtras ?? []).map(
-      (extra) => html`<span data-draft-extra>${orderExtraLabel(extra)}${notOfferedMarker()}</span>`,
+      (extra) => html`<span data-draft-extra>${extraLabel(extra)}${notOfferedMarker()}</span>`,
     ),
   ];
   const more = splittable

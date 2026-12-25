@@ -1,8 +1,8 @@
 # Remisión a la AEAT
 
 **Remisión a la AEAT** muestra cómo se envían a la AEAT, la agencia tributaria, los registros de
-facturación de este servidor, cuáles necesitan una decisión y cuáles tienen una advertencia. No
-envía nada por sí sola; un administrador puede enviar una subsanación desde un caso que la ofrezca.
+facturación de este servidor, cuáles necesitan una decisión y cuáles tienen una advertencia. Un
+administrador puede enviar una subsanación desde un caso que la ofrezca.
 
 ## Abre la página {#open}
 
@@ -67,6 +67,12 @@ también puede ir a la impresora de oficina o por correo.
 Cuando la AEAT rechazó una rectificación porque su fecha era futura, el caso no pide ningún día:
 **Enviar el rectificativo** o, si corrige una factura completa, **Enviar la factura rectificativa**
 emite de nuevo la rectificación, con fecha de hoy.
+
+Cuando la hora del servidor es correcta y la AEAT tiene la factura original, Waitron lo hace por sí
+solo y lo indica en **Avisos**. Si la cuenta se ha reabierto, espera a que vuelva a cerrarse.
+Waitron espera a que lo hagas tú si la AEAT rechaza también la nueva o si, después de emitirse la
+rectificación rechazada, este servidor se ha restaurado desde una copia de seguridad o ha sustituido
+a otro servidor.
 
 Cuando la factura simplificada
 rechazada es el abono emitido al pasar un ticket a factura completa, Remisión a la AEAT solo

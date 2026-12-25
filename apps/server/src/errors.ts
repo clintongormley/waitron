@@ -121,6 +121,9 @@ declare module "@waitron/shared" {
     };
     "venue.detail_changed": { field: string };
     "fiscal.clock_drift": { seconds: number };
+    /** An alert's code, never thrown: a correction the tax agency refused for a future date, and the
+     * one the box issued again in its place. */
+    "fiscal.correction_issued_again": { number: string; newNumber: string };
     "fiscal.certificate_not_used": Record<string, never>;
     "fiscal.certificate_too_large": Record<string, never>;
     "fiscal.certificate_diagnosis_busy": Record<string, never>;
@@ -607,9 +610,9 @@ declare module "@waitron/shared" {
     "session.person_not_signed_in": { personId: string | null };
     // `working_order.not_found` is declared in @waitron/db's errors.ts.
     /**
-     * An edit was made from a copy of an OPEN order that another write has since changed: the
-     * `revision` the edit carried is not the order's. `revision` is the order's current one; the
-     * caller reloads the order and edits again.
+     * A request was made from a copy of an order that another write has since changed: the
+     * `revision` it carried, or the way of selling it showed, is not the order's. `revision` is
+     * the order's current one; the caller reloads the order and tries again.
      */
     "working_order.out_of_date": { workingOrderId: string; revision: number };
     "working_order.automatic_settlement": Record<string, never>;

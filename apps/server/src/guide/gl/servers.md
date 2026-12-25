@@ -193,7 +193,9 @@ Cando un servidor pase a ser o principal, abre **Copias de seguridade** e compro
 
 ## Conecta con Waitron Cloud durante a configuración {#setup-cloud-sign-in}
 
-Abre a configuración no enderezo propio do servidor, normalmente `https://waitron.local`, non no seu enderezo IP. Escolle **Prepara o teu restaurante** e introduce os datos de Administrador. Se aparece **Inicia sesión en Waitron Cloud**, escolle esa opción e inicia sesión ou crea unha conta. A configuración reanúdase no formulario do local na mesma pestana. O servidor conecta o local con Cloud despois de que o gardes e se reinicie. Comproba a conexión en **Sistema → Servizos na nube**.
+Abre a configuración no enderezo propio do servidor, normalmente `https://waitron.local`, non no seu enderezo IP. Escolle **Prepara o teu restaurante** e introduce os datos de Administrador. Se aparece **Inicia sesión en Waitron Cloud**, escolle esa opción e inicia sesión ou crea unha conta. A configuración reanúdase no formulario do local na mesma pestana. O servidor conecta o local con Cloud despois de que o gardes e se reinicie. A última páxina da configuración di se o servidor se conectou; tamén podes comprobalo en **Sistema → Servizos na nube**.
+
+O formulario do local mostra a conta de Waitron Cloud coa que iniciaches sesión. Se non é a correcta, escolle **Usa outra conta** e volve iniciar sesión. A configuración conserva os datos de Administrador.
 
 Ata que gardes o local, podes comezar de novo o inicio de sesión se caduca ou se cambias de dispositivo. Noutro dispositivo, abre a configuración no mesmo enderezo e introduce de novo os datos de Administrador. Ao comezar de novo, o inicio de sesión anterior deixa de funcionar.
 

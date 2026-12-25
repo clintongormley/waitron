@@ -23,6 +23,15 @@ export function closeRequest(fields: Record<string, unknown> = {}) {
   };
 }
 
+/** The revision a till names to close the bill as it now stands: a Counter order's own, and none
+ * for a bill at a table. */
+export function closeRevision(venue: Pick<BillVenue, "db">, billId: string): { revision?: number } {
+  const [order] = venue.db.all<{ revision: number }>(
+    sql`select revision from working_orders where id = ${billId} and party_id is null`,
+  );
+  return order === undefined ? {} : { revision: order.revision };
+}
+
 export function openedAt(venue: BillVenue, billId: string, at: string): void {
   venue.db.run(sql`update working_orders set trusted_opened_at = ${at} where id = ${billId}`);
 }

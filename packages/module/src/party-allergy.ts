@@ -1,5 +1,5 @@
 import type { AllergenMap } from "@waitron/db";
-import type { KitchenAllergyBlock } from "@waitron/shared";
+import type { HardwareUnit, KitchenAllergyBlock } from "@waitron/shared";
 
 export interface TicketAllergyCopy {
   originalBlock: KitchenAllergyBlock | null;
@@ -59,11 +59,13 @@ export interface AllergyDish {
   name: string;
   quantity: string;
   unitName?: Record<string, string>;
+  hardwareUnit?: HardwareUnit;
   allergens: AllergenMap | null;
   extras: {
     name: string;
     quantity: string;
     unitName?: Record<string, string>;
+    hardwareUnit?: HardwareUnit;
     allergens: AllergenMap | null;
   }[];
   sentAt: string | null;

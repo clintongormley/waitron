@@ -59,6 +59,8 @@ export const venueEn = {
   "email.test_help": "Help with the test result",
 
   "venue.heading": "Your shop",
+  "venue.cloud_account": "Signed in to Waitron Cloud as {email}.",
+  "venue.other_cloud_account": "Use another account",
   "venue.intro_demo":
     "Waitron supplies a made-up business identity and invoice settings; you can review them before setup.",
   "venue.section.business": "Business",
@@ -322,6 +324,8 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
   "email.test_help": "Ayuda con el resultado de la prueba",
 
   "venue.heading": "Tu tienda",
+  "venue.cloud_account": "Sesión iniciada en Waitron Cloud como {email}.",
+  "venue.other_cloud_account": "Usar otra cuenta",
   "venue.intro_demo":
     "Waitron aporta una identidad de negocio inventada y los ajustes de factura; puedes revisarlos antes de la configuración.",
   "venue.section.business": "Negocio",
@@ -588,6 +592,8 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
   "email.test_help": "Ajuda sobre el resultat de la prova",
 
   "venue.heading": "La teva botiga",
+  "venue.cloud_account": "Sessió iniciada a Waitron Cloud com a {email}.",
+  "venue.other_cloud_account": "Utilitza un altre compte",
   "venue.intro_demo":
     "Waitron posa unes dades fictícies del negoci i uns paràmetres de facturació. Els pots revisar abans d’acabar la configuració.",
   "venue.section.business": "Negoci",

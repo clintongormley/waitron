@@ -72,7 +72,14 @@ export function createClockWatch(deps: {
   /** The steady clock; the boot reader's elapsed time when absent, which counts a suspend, so
    * waking from one is not a jump. NaN, from a failed read, is never a jump. */
   monotonic?: () => number;
-}): ClockAnchor & { check(): Promise<void>; halt(): void; hasUncheckedJump(): boolean } {
+}): ClockAnchor & {
+  check(): Promise<void>;
+  halt(): void;
+  hasUncheckedJump(): boolean;
+  /** The highest position on this box's chain whose future-date refusal needs no more checking of
+   * the time. Zero while the start waits, or while a jump has not been checked. */
+  refusalsSettledTo(): number;
+} {
   let stopped = false;
   const inTurn = deps.correction?.inTurn ?? (<T>(fn: () => Promise<T>) => fn());
   const wall = deps.wall ?? Date.now;
@@ -220,8 +227,16 @@ export function createClockWatch(deps: {
     }
   }
 
+  const hasUncheckedJump = () => checkingJump || jumped(baseline, reading());
+
   return {
-    hasUncheckedJump: () => checkingJump || jumped(baseline, reading()),
+    hasUncheckedJump,
+    refusalsSettledTo: () => {
+      const { state, futureDateRefusal } = deps.start ?? {};
+      if (hasUncheckedJump() || !state || !futureDateRefusal || state.status === "waiting")
+        return 0;
+      return Math.max(state.mark?.[futureDateRefusal.nodeId] ?? 0, judgedSynchronised);
+    },
     // Runs inside the set's turn, so never between a look's readings and its comparison.
     reanchor: async () => {
       baseline = reading();

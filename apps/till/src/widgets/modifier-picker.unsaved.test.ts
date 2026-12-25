@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { EACH_UNIT_ID } from "@waitron/menu/src/unit-validation.js";
 import { LitElement, html } from "lit";
 import type { WtDialog, WtStepper } from "@waitron/ui";
 import { LeaveController } from "@waitron/ui";
@@ -77,7 +78,7 @@ const product: TillProduct = {
           unit: {
             staffName: "Staff unit",
             staffAbbreviation: "su",
-            id: "each",
+            id: EACH_UNIT_ID,
             name: { en: "Each", es: "Each (es)" },
             abbreviation: { en: "ea", es: "pc" },
             hardwareUnit: null,
@@ -106,7 +107,7 @@ const product: TillProduct = {
           unit: {
             staffName: "Staff unit",
             staffAbbreviation: "su",
-            id: "each",
+            id: EACH_UNIT_ID,
             name: { en: "Each", es: "Each (es)" },
             abbreviation: { en: "ea", es: "pc" },
             hardwareUnit: null,

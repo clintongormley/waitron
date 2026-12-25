@@ -150,8 +150,8 @@ it("leaves a set menu's count of one blank and keeps any other count", () => {
   expect([
     dishQuantityText("Soup", "1.000"),
     dishQuantityText("Soup", "2.000"),
-    dishQuantityText("Soup", "1.000", { en: "kg" }),
-    dishQuantityText("Soup", "0.500", { en: "kg" }),
+    dishQuantityText("Soup", "1.000", { unitName: { en: "kg" } }),
+    dishQuantityText("Soup", "0.500", { unitName: { en: "kg" } }),
   ]).toEqual(["Soup", "Soup\u00a0×\u00a02", "Soup\u00a01\u00a0kg", "Soup\u00a00.5\u00a0kg"]);
 });
 

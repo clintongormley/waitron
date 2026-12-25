@@ -124,6 +124,7 @@ export {
 } from "./floor-join.js";
 export { OLD_INVOICE_NUMBER_MAX } from "./copied-bill.js";
 export {
+  bookingPartyName,
   normalisePartyName,
   PARTY_NAME_MAX,
   partyDisplayName,
@@ -311,6 +312,7 @@ export {
   type SearchRank,
   type TextSearch,
 } from "./text-search.js";
+export { searchPhone, searchQuestion, searchWords, type SearchPart } from "./word-search.js";
 export {
   receiptLogoSource,
   resolveReceiptText,
@@ -783,6 +785,9 @@ export { GUIDE_LANGUAGES, guideLanguage } from "./guide-language.js";
 export { choiceRuleText } from "./choice-rule.js";
 export { HARDWARE_UNITS, isBuiltInUnit, type HardwareUnit } from "./hardware-unit.js";
 export {
+  editedFromTyped,
+  groupSummaryText,
+  isTypedAmount,
   readableQuantity,
   storedFromTyped,
   trimQuantityForDisplay,

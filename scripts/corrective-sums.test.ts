@@ -256,6 +256,12 @@ const ALLOWED: readonly { file: string; fragment: string; lines: number; reason:
     lines: 1,
     reason: "finds the replacement itself, to read the rows a full invoice copied from it",
   },
+  {
+    file: "apps/server/src/customer-search-visits.ts",
+    fragment: "from documents d join sales s on s.corrects_sale_id = d.id",
+    lines: 1,
+    reason: "lists the corrective invoices of the bills a customer search found; it sums nothing",
+  },
 ];
 
 function sourceFilesIn(dir: string): string[] {

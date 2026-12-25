@@ -486,9 +486,11 @@ The shared Full invoice control is visible at the counter; the
 till saves that choice on the order before the Pay window opens. Pay itself also offers **Full invoice instead**, and **Receipt instead** under a saved full invoice's line. Placing a ticket-then-pay order saves it without issuing an invoice. The retired invoice-first
 zone setting creates no separate public issuance route. A payment that carries the Counter basket
 refuses F1 whatever its total. The till offers neither **Full invoice** nor **Full invoice instead** on
-a Counter bill that comes to €0.00, keeping a full invoice already saved on Pay's line with
-**Receipt instead**; an unsent Counter basket taken to €0.00 after a full invoice was chosen is paid
-with a receipt (A1697). A saved F1 choice still permits the bill to grow above the simplified ceiling;
+a Counter bill that comes to €0.00. An unsent Counter basket of ordinary dishes taken to €0.00 after a
+full invoice was chosen is closed with a receipt (A1697). A sent order or a set menu at €0.00 is closed
+with the full invoice already saved, and since A2369 (2026-12-25) the till offers no **Receipt instead**
+while the order shows its closing buttons, which took the place of Pay. A reopened
+order still opens Pay. A saved F1 choice still permits the bill to grow above the simplified ceiling;
 the existing recipient checks and F1 series selection remain in place.
 
 **Open, for the owner (left open by A1697):** a Counter bill closed at €0.00 without its basket
@@ -1191,6 +1193,18 @@ review of #5763):
 
 ## Decisions and deliberate limits
 
+**The box issues a refused correction again by itself (owner, 2026-12-22, "By itself
+(Recommended)").** Once for each correction AEAT refused for a future date
+(`apps/server/src/refused-correction-job.ts`). A person presses Send when AEAT refuses the new one
+too, when the refused one is not on the box's current installation (a restore, a takeover or a change
+of producer since it was issued), or when no name is stored on it.
+
+**Finish table issues a paid bill's receipt before it asks about dishes not served (watcher, 2026-12-25,
+A2369).** The box refuses to finish while a bill with dishes is open, and lists dishes not served only on
+closed bills (`readFinishState`, `apps/server/src/finish-party-service.ts`). So a dish refunded in that
+window gets a receipt and then a corrected one, as on any closed bill. Asking first was considered and
+not built: it is rare, and the corrected receipt is right.
+
 **A wrong VAT rate goes on a report for the accountant (owner, D6 and D12, 2026-11-16, after the
 adviser's answers 1.12 and 1.13, [Parts B6 and B13](../compliance/2026-11-15-adviser-answers.md);
 owner, 2026-11-18).** Moved here from the A1659 backlog entry, deleted once the
@@ -1699,11 +1713,11 @@ whichever path issues it: the owner's "whichever comes first" above (the owner's
 them to close of day", same record, chose to build nothing for these bills on this branch; the
 watcher has not yet cleared this). A bill paid in full before that day ended but held open past it is
 dated by the day's end, not by its last payment as that rule would give: a stated limit. Every other invoice carries one date.
-(2026-12-24, A2369: an exactly paid Counter order closed on a later day by paying 0.00, by Counter
+(2026-12-24, A2369: an exactly paid Counter order closed on a later day by its closing button, by Counter
 Pay finding its saved order already paid, or by the day close, carries the day the last payment it
 still holds was accepted. One at 0.00 that an advance covers carries the day its business day ended
-when the 0.00 or the day close comes after that; a free one that took no payment, closed by paying
-0.00, carries the issue date alone. One at 0.00 whose money was all given back is left open by the day
+when the button or the day close comes after that; a free one that took no payment, closed by its
+button, carries the issue date alone. One at 0.00 whose money was all given back is left open by the day
 close, and carries the day its business day ended when a 0.00 closes it after that. One at 0.00 that
 holds only a tip carries the day that payment was accepted when the day close closes it. An overpaid
 one the day close closes carries the day its business day ended, whenever it was paid. The day close
@@ -2175,16 +2189,14 @@ refused records' date was still in the future, in two cases, the second with the
 
 **A1407. A full invoice AEAT refused for a future date is put right by a replacement R4, built 2026-11-15 and switched on 2026-12-01.** The writer and the case dialog's **Send the replacement** (under its **Fix** heading) file an R4 "S" naming the same customer and the day the sale really happened (`FULL_INVOICE_REPLACEMENT_ON` in `packages/fiscal-verifactu/src/put-right.ts`, switched on by the owner, 2026-12-01: "Switch on + ask adviser (Recommended)"). AEAT's test service accepted such an R4 "S" in verifactu run 46607297856 (A1715). Find a bill names it a replacement corrective invoice, and the case dialog's Spanish button reads **Enviar la factura rectificativa**. Since A1770 (owner, 2026-12-01: "Email it like a full invoice") the replacement is delivered like any corrective full invoice from Find a bill (office printer, email, delivery tracking and alerts), and since A1770 PR 2 **Send the replacement** emails it by itself when the box can send email and the refused invoice went by email — or, if a corrective invoice was filed against it, the newest one did — to that same address, and its message says whether it is being emailed (since A2011 part 3a a receipt's replacement is emailed too, to an address the receipt or a copy of it was emailed to, with its own message when it is being emailed; since A2011 part 3l the replacement of a printed receipt or full invoice prints by itself, unless the receipt was also emailed or the invoice's newest corrective went by email, and the message says it was sent to the printer; a replacement of either kind that is neither emailed nor printed is recorded as undelivered, so the alert lists it until it is printed or emailed; a receipt's replacement filed before the receipt is made a full invoice leaves the alert then, as the full invoice's credit cancels it, and one filed afterwards stays). Whether the R4 "S" and R5 "S" replacements are the right documents is question 17 of the [19 November sheet](../compliance/2026-11-19-adviser-meeting.md), added 2026-12-01. `computeVatReturn` counts a refused full invoice in its issue date's period unless it is replaced before that period ends. Since A1619 PR 2 the writer also takes the R4 of a full invoice that already holds a corrective by differences (an R1), at the invoice's whole amount, the R1 still counting. Since A1642 PR 4 a give-back that leaves a full invoice above zero files an R1 "S" instead; the date fix of an invoice holding one files the R4 "S" at the original's figures with 0.00 base and 0.00 VAT rectified, and a later give-back files an R1 "I" naming the R4, as for a receipt (the "replaces a full invoice a give-back restated" case in `packages/fiscal-verifactu/src/record-remedy-replacement.test.ts`). AEAT's test service has run that sequence for a receipt only (verifactu run 47515572009, case J). A simplified invoice refused for a future date is put right from the case dialog with a replacement R5 (Q37-FIX); the credit that cancelled a receipt made a full invoice only once AEAT holds that receipt and that full invoice (plan PR 6b). Since A1420 PR 2, refusals for a future date (`1112`) no longer hold the rest of a chain; a record refused for a future date should get its corrective at once, naming the refused invoice, which AEAT's developer FAQ §17 says resolves it (case 2.a) and AEAT's test service accepted for an R1 (verifactu run 37286368370). Clocks running behind are not listed for the owner. The invoices to correct are those AEAT refuses as dated in the future (`1112`); a wrong date AEAT accepts is not corrected (owner, 2026-11-10; A1420 D8; kept by the owner on 2026-11-18 over the date-corrective plan of question 8 of the [19 November sheet](../compliance/2026-11-19-adviser-meeting.md)). Such a corrective goes in a corrective series apart from the tickets (owner, 2026-11-18), and when it moves VAT into or out of a period that has ended, that goes on the corrections workbook of the period it is made in (the VAT return screen's **Download corrections (XLSX)**). An enabled remedy takes the start gate first (A1420 R7). AEAT's `TimestampPresentacion` is read but not stored: kept with each record, it would prove the real time of most sales, and that part needs a column, so it waits for the A1308 table hold to lift. Read, not run. [Findings](../compliance/research/2026-11-06-adviser-clock.md)
 
-## A correction AEAT refused for a future date is issued again only when a person presses Send
+## A bill's own replacement that AEAT refuses again for a future date has no fix
 
-Since 2026-12-24 an administrator can issue it again from Fiscal filing
-(`packages/fiscal-verifactu/src/refused-correction.ts`): dated today, naming the refused one and
-stating the bill as it stands now, or stating only the change where the whole bill cannot be stated.
-Until someone presses Send, AEAT holds nothing of the correction. AEAT's test service accepted these
-records in verifactu run 51319488018. Whether they are the right documents is question 17 of the [19 November sheet](../compliance/2026-11-19-adviser-meeting.md). Still open:
+When AEAT refuses a bill for a future date, its replacement can be refused for the same reason.
+Fiscal filing offers nothing for that second refusal. It takes the box's clock being wrong twice,
+and it needs a change to the database rule `sales_corrects_an_invoice`, which refuses a correction
+of a correction.
 
-- **It does not happen by itself.** The owner chose that it should (2026-12-22, "By itself
-  (Recommended)", lane L `questions.md`). It is the second pull request of the same plan.
-- **A bill's own replacement that AEAT refuses again for its date has no fix.** Fiscal filing offers
-  nothing for it. It takes the box's clock being wrong twice, and it needs a change to the database
-  rule `sales_corrects_an_invoice`, which refuses a correction of a correction.
+A refused correction, unlike a bill's replacement, is issued again by the box itself
+(`apps/server/src/refused-correction-job.ts`), or by an administrator from Fiscal filing. AEAT's
+test service accepted those records in verifactu run 51319488018. Whether they are the right
+documents is question 17 of the [19 November sheet](../compliance/2026-11-19-adviser-meeting.md).

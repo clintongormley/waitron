@@ -224,6 +224,12 @@ marked `setupOnly` until Setup saves the venue with that sign-in, and an install
 marked file. Saving a Live venue outside development, or a spare, deletes a marked file. If the
 deletion fails, the box logs it and the save continues.
 
+The key file also holds the address of the Cloud account that signed in, when Cloud names it. The
+box drops it with the held administrator details once the venue is saved, or earlier, when a
+development Live setup is claimed. A Prepare save connects that account only when the page sends
+`prepareCloudSignIn`. After the restart, `GET /setup-api/cloud/result` tells setup's last page
+whether a Demo or Prepare box connected.
+
 An installed Prepare box with no Cloud connection makes a key when someone chooses **Sign in to
 Waitron Cloud**. If its database already names a Cloud venue but its connection file is gone, it
 pairs by code, unless it was restored from Waitron Cloud, when you

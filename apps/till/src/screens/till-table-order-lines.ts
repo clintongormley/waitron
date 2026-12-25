@@ -13,7 +13,7 @@ import { nutritionIcons } from "../widgets/nutrition-icons.js";
 import { nutritionDietLabels } from "../diet-labels.js";
 import { optionAnswers } from "../widgets/option-snapshot.js";
 import { lineProductName, productName } from "../widgets/product-name.js";
-import { draftDishText, dishQuantityText, trimQuantity } from "../widgets/dish-format.js";
+import { draftDishText, orderExtraLabel, trimQuantity } from "../widgets/dish-format.js";
 import { apartInSetMenus } from "../state/portion-groups.js";
 import { type DishSources, fallbackPortionKeys, sameSources } from "./table-order-sources.js";
 
@@ -148,7 +148,7 @@ export class TableOrderLines {
       ${(line.extras ?? []).map(
         (extra) =>
           html`<span class="modifier-answer"
-            >${dishQuantityText(extra.name || t("basket.not_offered"), String(extra.quantity))}</span
+            >${orderExtraLabel(line, { ...extra, name: extra.name || t("basket.not_offered") })}</span
           >`,
       )}
       ${

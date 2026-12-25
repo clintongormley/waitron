@@ -259,19 +259,11 @@ function customerTexts(set: CountryDemoData): [string, Text][] {
 }
 
 const SAME_AS_SPANISH_OR_ENGLISH: Readonly<Record<string, readonly string[]>> = {
-  ca: [
-    "Negroni",
-    "Crema catalana",
-    "Torta del Casar (per kg)",
-    "Conserves",
-    "Postres",
-    "Refrescos",
-    "rac",
-  ],
+  ca: ["Negroni", "Crema catalana", "Torta del Casar", "Conserves", "Postres", "Refrescos", "rac"],
   "ca-ES-valencia": [
     "Negroni",
     "Crema catalana",
-    "Torta del Casar (per kg)",
+    "Torta del Casar",
     "Conserves",
     "Postres",
     "Refrescos",
@@ -280,12 +272,11 @@ const SAME_AS_SPANISH_OR_ENGLISH: Readonly<Record<string, readonly string[]>> = 
   ],
   gl: [
     "Negroni",
-    "Torta del Casar (por kg)",
-    "Cecina de León (por kg)",
+    "Torta del Casar",
+    "Cecina de León",
     "Gazpacho andaluz",
     "Paella de marisco",
-    "Salchichón (por kg)",
-    "Sobrasada (por kg)",
+    "Salchichón",
     "Pan con tomate",
     "Ensalada mixta",
     "Refresco de cola",

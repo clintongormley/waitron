@@ -50,6 +50,7 @@ import {
 } from "./till-table-order-screen.current-orders.test-helpers.js";
 import { besideRefusals, payUnsent } from "../widgets/refusal-box.test-helpers.js";
 import { pressOrder } from "../../test/order-refusal.js";
+import { storedServed } from "./till-table-order-screen.sent-fallback.test-helpers.js";
 
 usePressClock();
 beforeEach(() => setLocale("en"));
@@ -1226,5 +1227,171 @@ describe("the order screen's refusal is the red line in its foot", () => {
       keypad.querySelector(".add")!.getBoundingClientRect().top,
     );
     expect(besideRefusals().shadowRoot!.querySelector("[data-refusal-stack], .error")).toBeNull();
+  });
+});
+
+const TAKES_ORDERS_ONLY = { canSettle: false, takesPayment: false, takesOrders: true };
+const FREE_DISH = { ...storedServed, unitPriceGross: "0.00" };
+const OPEN_SERVICE = {
+  open: true,
+  zoneOpen: true,
+  periodName: null,
+  periodOccurrenceKey: null,
+  keepOpen: null,
+  closedZoneName: null,
+};
+
+describe("the foot of an open bill with nothing left to pay", () => {
+  const paidBill = () => ({
+    buttons: vi.fn(() => ({ print: true, email: true, waiting: false })),
+    press: vi.fn(async () => {}),
+    emailStep: vi.fn(() => null),
+    leave: vi.fn(),
+  });
+  const exact: PartyBill = { ...footerBill, outstanding: "0.00", hasPayments: true };
+  const settledUp = { ...footerBalance, received: "10.00", outstanding: "0.00" };
+  const feet = (el: TillTableOrderScreen) =>
+    [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-order-foot-bar] [data-foot]")].map(
+      (each) => each.dataset.foot,
+    );
+  const PAIR = ["close-print", "close-email"];
+  const mountPaid = async (over: Partial<TillTableOrderScreen> = {}) => {
+    const closing = paidBill();
+    const { el } = await mountFooter({
+      paidBill: closing,
+      bills: [exact],
+      billBalance: settledUp,
+      billLinesState: "ready",
+      ...over,
+    });
+    await resized(el);
+    return { el, closing };
+  };
+
+  it.each<[string, Partial<TillTableOrderScreen>]>([
+    ["paid in full", {}],
+    ["paid in full, on a phone", { handheld: true }],
+    ["at 0.00 with no payment", { bills: [{ ...exact, total: "0.00", hasPayments: false }] }],
+    ["whose balance has not been read", { billBalance: null }],
+    [
+      "at 0.00 for a person with no New order",
+      { bills: [{ ...exact, total: "0.00", hasPayments: false }], draftStore: null },
+    ],
+    ["on a till that takes orders for a person who takes no payment", TAKES_ORDERS_ONLY],
+  ])("closes a bill %s in place of Pay and Send", async (_, over) => {
+    const free = over.bills?.[0]?.total === "0.00";
+    const { el, closing } = await mountPaid({
+      ...over,
+      ...(free ? { billBalance: null, lines: [FREE_DISH] } : {}),
+    });
+    expect(feet(el)).toEqual(PAIR);
+    expect(el.shadowRoot!.querySelector("till-tender-pay")).toBeNull();
+    pastEarlyPress();
+    await userEvent.click(el.shadowRoot!.querySelector('[data-foot="close-print"]')!);
+    expect(closing.press.mock.calls).toEqual([["wo-4", "print"]]);
+  });
+
+  it.each([
+    [beer.unitPrice, ["pay", "send"]],
+    ["0.00", ["send"]],
+  ])("gives way to today's foot for a dish added at %s", async (unitPrice, today) => {
+    const { el } = await mountPaid();
+    el.draftStore!.addProduct({ ...beer, unitPrice }, "1");
+    await el.updateComplete;
+    expect(feet(el)).toEqual(today);
+  });
+
+  const card = (over: object) => ({ applied: "10.00", tip: "0.00", refunds: [], ...over });
+  const freeBill = { ...exact, total: "0.00" };
+  const givenBack = { appliedAmount: "10.00", tipAmount: "0.00", state: "completed" };
+  const afterRefund = (tip: string) => ({
+    lines: [FREE_DISH],
+    bills: [freeBill],
+    billBalance: {
+      ...settledUp,
+      total: "0.00",
+      received: "0.00",
+      payments: [card({ state: "received", tip, refunds: [givenBack] })] as never,
+    },
+  });
+
+  it("closes a bill at 0.00 once its payment is given back, but not while its tip is kept", async () => {
+    expect(feet((await mountPaid(afterRefund("0.00"))).el)).toEqual(PAIR);
+    const kept = feet((await mountPaid(afterRefund("2.00"))).el);
+    expect(kept.filter((foot) => PAIR.includes(foot!))).toEqual([]);
+  });
+
+  it.each<[string, Partial<TillTableOrderScreen>]>([
+    ["reopened", { bills: [{ ...exact, reopened: true }] }],
+    ["printed and waiting for payment", { bills: [{ ...exact, status: "placed" }] }],
+    ["being cancelled", { bills: [{ ...exact, cancelled: true }] }],
+    [
+      "overpaid",
+      {
+        bills: [{ ...exact, overpaid: "2.00" }],
+        billBalance: { ...settledUp, received: "12.00", overpaid: "2.00" },
+      },
+    ],
+    ["still owing", { bills: [{ ...exact, outstanding: "4.00" }], billBalance: null }],
+    [
+      "with a card waiting",
+      {
+        bills: [{ ...exact, reserved: "10.00" }],
+        billBalance: { ...settledUp, received: "0.00", reserved: "10.00" },
+      },
+    ],
+    [
+      "with a refund waiting",
+      {
+        billBalance: {
+          ...settledUp,
+          payments: [card({ state: "received", refunds: [{ state: "pending" }] })] as never,
+        },
+      },
+    ],
+    ["whose payment has no answer yet", { billPaymentHeld: true }],
+    [
+      "with a whole payment to confirm",
+      {
+        paymentConfirmation: {
+          tender: { method: "cash", amount: "0.00" },
+          outstanding: "0.00",
+        } as never,
+      },
+    ],
+    ["with a New order kept to look at", { retainedDraft: { lines: [] } as never }],
+    ["for a person who takes neither orders nor payment", { canSettle: false, takesOrders: false }],
+    ["with no dish", { lines: [] }],
+    ["whose dishes are not read", { billLinesState: "pending" }],
+    ["whose unsent dishes are not read", { billDraftReady: false }],
+  ])("draws no closing button on a bill %s", async (_, over) => {
+    const { el } = await mountPaid(over);
+    expect(feet(el).filter((foot) => PAIR.includes(foot!))).toEqual([]);
+  });
+
+  it("draws the email step over the order, and leaves it with the screen", async () => {
+    const closing = paidBill();
+    const step = { busy: false, refusal: undefined, send: vi.fn(), cancel: vi.fn() };
+    const { el } = await mountPaid({
+      paidBill: { ...closing, emailStep: (id: string) => (id === "wo-4" ? step : null) },
+    });
+    expect(el.shadowRoot!.querySelector("wt-invoice-email-dialog")).not.toBeNull();
+    expect(closing.leave).not.toHaveBeenCalled();
+    el.remove();
+    expect(closing.leave).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    [true, "No receipt printer"],
+    [false, undefined],
+  ])("names a missing receipt printer only where the till may print (%s)", async (may, line) => {
+    const { el } = await mountPaid({
+      canPrintReceipt: may,
+      receiptEquipment: null,
+      service: OPEN_SERVICE,
+    });
+    await resizeTestWindow(1024, 768);
+    await resized(el);
+    expect(el.shadowRoot!.querySelector("[data-receipt-status]")?.textContent?.trim()).toBe(line);
   });
 });

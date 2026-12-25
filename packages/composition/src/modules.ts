@@ -57,6 +57,7 @@ import {
   BOOKINGS_PERMISSIONS,
   BOOKINGS_PERSONAL_DATA,
   BOOKINGS_ROUTES,
+  BOOKINGS_SEARCH_SOURCE,
 } from "@waitron/bookings";
 import { HANDOVER_BACKUP_VERIFICATION, HANDOVER_PERSONAL_DATA } from "@waitron/handover";
 import {
@@ -378,6 +379,7 @@ export const ALL_MODULES: readonly WaitronModule[] = [
     bookingPayments: BOOKINGS_PAYMENTS,
     tableRemoval: BOOKINGS_TABLE_REMOVAL,
     personalData: BOOKINGS_PERSONAL_DATA,
+    searchSource: BOOKINGS_SEARCH_SOURCE,
     configurationTransfer: { kind: "none" },
   },
   {

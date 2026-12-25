@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { EACH_UNIT_ID } from "@waitron/menu/src/unit-validation.js";
 import { type LitElement, nothing } from "lit";
 import type { TabLine } from "../api/kitchen-api.js";
 import type { TillProduct } from "../api/menu-api.js";
@@ -64,7 +65,7 @@ const toppings: NonNullable<TillProduct["offeredModifiers"]> = [
         price: "1.00",
         portion: "1",
         unit: {
-          id: "each",
+          id: EACH_UNIT_ID,
           staffName: "Each",
           staffAbbreviation: "ea",
           name: { en: "Each" },
@@ -207,6 +208,24 @@ it("keeps a parked dish's sheet as it was while it slides away", async () => {
 it("names a parked dish's allergens in its sheet", async () => {
   const { controls: more } = await openedSheet({ gluten: { kinds: ["wheat"] } });
   expect(chips(more)).toEqual(["Cereals containing gluten (Wheat)"]);
+});
+
+it("heads a parked weighed dish's sheet with its amount in grams", async () => {
+  const store = new WorkingOrderStore();
+  const weighed = product({}, { pricingUnit: "weight" });
+  const line = { workingOrderLineId: listed.id, product: weighed, quantity: "0.200" };
+  store.loadFrom("wo-9", [line], undefined, 4);
+  const dish: TabLine = {
+    ...listed,
+    quantity: "0.200",
+    unitPrecision: 3,
+    countsWholePortions: false,
+    unitName: { en: "kg" },
+    hardwareUnit: "kg",
+  };
+  const storedLines: StoredLines = { orderId: "wo-9", revision: 4, lines: [dish] };
+  const { controls } = await openCounterDish({ store, storedLines });
+  expect(facts(controls).getAttribute("heading")).toBe("Bocadillo\u00a0200\u00a0g");
 });
 
 it("names the allergens an extra adds in the parked dish's sheet", async () => {

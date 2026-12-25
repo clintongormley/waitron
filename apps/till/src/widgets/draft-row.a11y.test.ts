@@ -9,6 +9,7 @@ import type { TillBasket } from "./basket.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
 import { LitElement, html } from "lit";
 import { userEvent } from "vitest/browser";
+import { EACH_UNIT_ID } from "@waitron/menu/src/unit-validation.js";
 import { OpenDraftRow, draftSlotStyles } from "./draft-row-open.js";
 import { draftSplitArrow } from "./draft-portions.js";
 import type { WtStepper } from "@waitron/ui";
@@ -85,7 +86,7 @@ const toast: TillProduct = {
           price: "1.00",
           portion: "1",
           unit: {
-            id: "each",
+            id: EACH_UNIT_ID,
             staffName: "Each",
             staffAbbreviation: "ea",
             name: { en: "Each" },

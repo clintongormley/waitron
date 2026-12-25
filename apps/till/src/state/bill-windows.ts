@@ -15,6 +15,7 @@ import type { RefundableTender } from "../api/tender-refund-types.js";
 import type { BuiltInScreen } from "../built-in-screens.js";
 import type { AdjustKind, AdjustmentChoice, AdjustTarget } from "./adjust-target.js";
 import type { CancelAmounts, CancelItemChoice } from "./cancel-answers.js";
+import type { DishUnit } from "../widgets/dish-format.js";
 import type { ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
 import type { ListedDiscount } from "./cancel-below-paid.js";
 import type { DraftSync } from "./draft-sync.js";
@@ -55,7 +56,7 @@ export interface CancellingItem {
   amounts?: CancelAmounts;
   name: string;
   wholeLine: boolean;
-  unitName?: Record<string, string>;
+  unit?: DishUnit;
   session: number;
   visit: number;
   api: TillApi;

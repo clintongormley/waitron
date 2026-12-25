@@ -72,3 +72,16 @@ it("refuses a credit itself, not only through the recordSale it files with", asy
   });
   expect(recordCredit).not.toHaveBeenCalled();
 });
+
+it("refuses to issue a refused correction again", async () => {
+  const reissueRefusedCorrection = vi.fn(async () => null);
+  const gated = gateSeatOnStartClock(
+    { reissueRefusedCorrection } as unknown as FiscalBackend,
+    () => true,
+  );
+
+  await expect(
+    gated.reissueRefusedCorrection!({} as Transaction, {} as never),
+  ).rejects.toMatchObject({ code: "clock.unconfirmed", params: {} });
+  expect(reissueRefusedCorrection).not.toHaveBeenCalled();
+});

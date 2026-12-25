@@ -161,14 +161,16 @@ export interface RecordCorrectionInput {
    * with nobody signed in (`authorizeReopening`). An `advanceCorrectionId` files on the
    * approval of the open correction's completed refunds of the named advance payment, whose sum is
    * exactly what it files; their authorizer needs no separate `sale.rectify` permission
-   * (`authorizeAdvanceRefund`). */
+   * (`authorizeAdvanceRefund`). `asFirstAuthorised`, only beside `repeats`, files for whoever
+   * authorised the refused correction, with nobody signed in. */
   authz:
     | AuthzInput
     | { managementSessionId: string }
     | { invoiceCorrectionId: string }
     | { advanceCorrectionId: string; billPaymentId: string }
     | { reopenedBillId: string; tillSessionId: string }
-    | { reopeningId: string };
+    | { reopeningId: string }
+    | { asFirstAuthorised: true };
   /** The correction the authority refused that this one issues again, dated now, beside its own
    * `correctsSaleId`, `reason` and `fullInvoice`, a `total` of zero and no `lines`: the refused one
    * still carries the change here. It restates the invoice as it stands, or files the change by
@@ -312,11 +314,13 @@ export async function recordCorrection(
                   managementSessionId: input.authz.managementSessionId,
                   permission: "sale.rectify",
                 })
-              : await authorize(tx, {
-                  sessionId: input.authz.sessionId,
-                  permission: "sale.rectify",
-                  override: input.authz.override,
-                });
+              : "asFirstAuthorised" in input.authz
+                ? authorizedAtFirst(repeated)
+                : await authorize(tx, {
+                    sessionId: input.authz.sessionId,
+                    permission: "sale.rectify",
+                    override: input.authz.override,
+                  });
 
   let taxpayerDomicile: string | null = null;
   if (fullInvoice) {
@@ -636,6 +640,12 @@ export async function recordCorrection(
   );
 
   return { saleId, fiscal };
+}
+
+function authorizedAtFirst(first: { authorizedBy: string | null } | undefined) {
+  if (first?.authorizedBy == null)
+    throw new AppError("authorization.not_permitted", { permission: "sale.rectify" });
+  return { authorizedBy: first.authorizedBy };
 }
 
 async function refuseRepeatedAgain(tx: Transaction, saleId: SaleId): Promise<void> {

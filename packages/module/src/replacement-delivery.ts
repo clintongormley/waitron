@@ -1,9 +1,10 @@
 import type { Transaction } from "@waitron/db";
 
-/** The host's delivery of the replacement that Fix's Send the replacement files. */
+/** The host's delivery of a replacement, or of a correction issued again, whether Fix's Send the
+ * replacement or the box by itself filed it. */
 export interface ReplacementDelivery {
-  /** Runs inside the remedy's transaction, after the replacement and its case event are written,
-   * in a savepoint: a throw undoes only what it wrote. */
+  /** Runs inside the filing's transaction, after the document and its case event are written. Send
+   * wraps it in a savepoint; the box's own job does not, so there a throw undoes the filing too. */
   sendReplacement(
     tx: Transaction,
     input: {

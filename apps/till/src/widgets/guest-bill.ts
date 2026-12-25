@@ -43,6 +43,8 @@ import {
   guestTipShown,
   type CustomGuestTip,
 } from "../state/guest-tip.js";
+import { dishQuantityText } from "./dish-format.js";
+import { rowAmount } from "./row-text.js";
 import { AmountFeedback } from "./till-amount-entry.js";
 import { PanelKeysFit, compactKeys } from "./compact-keys.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
@@ -130,7 +132,7 @@ export class TillGuestBill extends LitElement {
       .row,
       .discount {
         display: grid;
-        grid-template-columns: calc(var(--wt-space-6) - var(--wt-space-1)) minmax(0, 1fr) auto;
+        grid-template-columns: minmax(0, 1fr) auto;
         padding: calc(var(--wt-space-2) + 1px) var(--wt-space-4);
         border-bottom: 1px solid var(--wt-color-border);
         background: var(--wt-color-surface);
@@ -140,15 +142,18 @@ export class TillGuestBill extends LitElement {
       .discount > :last-child {
         padding-inline-start: var(--wt-space-2);
       }
-      .row > :nth-child(2),
-      .discount .label {
+      .row > :first-child,
+      .discount > :first-child {
         overflow-wrap: anywhere;
+      }
+      .row-qty {
+        white-space: nowrap;
+      }
+      .row[data-venue-unit] .row-qty {
+        white-space: normal;
       }
       .discount {
         color: var(--wt-color-text-muted);
-      }
-      .discount .label {
-        grid-column: 2;
       }
       .total:not([hidden]) {
         display: flex;
@@ -408,9 +413,14 @@ export class TillGuestBill extends LitElement {
         view.rows,
         (row) => row.id,
         (row) =>
-          html`<div class="row" data-guest-row>
-              <span>${row.quantity}</span
-              ><span lang=${namesLanguage} data-guest-name>${row.name}</span
+          html`<div
+              class="row"
+              data-guest-row
+              ?data-venue-unit=${row.unitName != null && row.hardwareUnit == null}
+            >
+              <span
+                ><span lang=${namesLanguage} data-guest-name>${row.name}</span
+                >${rowAmount(row.name, dishQuantityText(row.name, row.quantity, row, language))}</span
               ><span>${row.surcharge ? "+" : ""}${formatMoney(row.price, language)}</span>
             </div>
             ${row.discounts.map((discount) => this.#discount(discount, language))}`,
@@ -465,7 +475,7 @@ export class TillGuestBill extends LitElement {
   #discount(discount: GuestBillDiscount, language: string) {
     const label = adjustmentLabel(discount.adjustment, language, receiptLabelsFor(language));
     return html`<div class="discount" data-guest-discount>
-      <span class="label">${label}</span
+      <span>${label}</span
       ><span>${formatMoney(negateDecimal(decimal(discount.takes)), language)}</span>
     </div>`;
   }

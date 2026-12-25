@@ -538,6 +538,34 @@ it("names an extra's list and old and new portions with their units in both lang
   );
 });
 
+it("says a changed portion in grams for Waitron's own kilogram", async () => {
+  const side = (portion: string) => ({
+    portion,
+    abbreviation: { en: "kg", es: "kg" },
+    hardwareUnit: "kg" as const,
+  });
+  const change = {
+    targets: { before: [], after: [] },
+    kind: "extra_portion_changed" as const,
+    productId: "p-ham",
+    listId: "l-extras",
+    listName: "Extras",
+    source: "shared_product" as const,
+  };
+  setLocale("es-ES");
+  const el = await mount({
+    preview: preview([
+      { ...change, id: "ham", name: "Ham", from: side("0.050"), to: side("0.100") },
+      { ...change, id: "hake", name: "Hake", from: side("0.050"), to: side("1.250") },
+    ]),
+  });
+  const portionChange = (name: string, from: string, to: string) =>
+    fill("menu_preview.extra_portion_changed", { list: "Extras", name, from, to });
+  const shown = el.shadowRoot!.querySelector('[data-test="changes"]')!.textContent;
+  expect(shown).toContain(portionChange("Ham", "50\u00a0g", "100\u00a0g"));
+  expect(shown).toContain(portionChange("Hake", "50\u00a0g", "1,25\u00a0kg"));
+});
+
 it("names an extra's change to no quantity limit in both languages", async () => {
   const el = await mount({
     preview: preview([

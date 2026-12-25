@@ -38,6 +38,7 @@ import {
   statusOf,
   type BillVenue,
 } from "./testing/bill-venue.js";
+import { closeRevision } from "./testing/exactly-paid-fixture.js";
 import "./errors.js";
 
 // Collecting a presented bill follows its issuance history, not its zone's service mode (spec §9).
@@ -124,6 +125,7 @@ async function closeWithoutPayment(billId: string, method: "cash" | "card") {
     billId,
     {
       expectedEdit: await readBillEditState(venue.db, billId),
+      ...closeRevision(venue, billId),
       submissionId: randomUUID(),
       kind: "contribution",
       amount: "0.00",

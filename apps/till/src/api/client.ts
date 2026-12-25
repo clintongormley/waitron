@@ -145,7 +145,10 @@ export type { MenuState, MenuUnavailable } from "@waitron/shared";
 type WholeBillTender = Omit<
   BillPaymentRequest,
   "kind" | "shareOf" | "amount" | "submissionId" | "applied" | "tip"
->;
+> & {
+  /** The Counter order's revision the screen showed when 0.00 closes it. */
+  revision?: number;
+};
 
 type CounterPaymentEdit = {
   revision: number;
@@ -396,16 +399,26 @@ export class TillApi extends FindBillApi {
     return this.closeZeroBill(id, { ...bill, method: "card", entry: "reader" });
   }
 
+  /** `sent` names a sent Counter order, which the box holds as placed. */
   async closeZeroBill(
     id: string,
-    bill: Pick<
+    {
+      sent,
+      ...bill
+    }: { sent?: boolean } & Pick<
       WholeBillTender,
-      "method" | "entry" | "expectedEdit" | "dining" | "shownInvoice" | "receiptLanguage"
+      | "method"
+      | "entry"
+      | "expectedEdit"
+      | "dining"
+      | "shownInvoice"
+      | "receiptLanguage"
+      | "revision"
     >,
   ): Promise<TillSaleResult> {
     const result = await this.#payWholeBill(
       id,
-      "open",
+      sent ? "placed" : "open",
       { ...bill, ...(bill.method === "cash" ? { tendered: "0.00" } : {}) },
       "0.00",
       undefined,
@@ -799,8 +812,10 @@ export class TillApi extends FindBillApi {
       )
         throw { code: "sale.tender_shortfall", workingOrderId: id };
       const zero = options.closeZero || compareDecimal(decimal(balance.total), decimal("0")) === 0;
+      // A close names what its screen showed; Pay's 0.00 comes from the balance just read.
       request = {
         ...tender,
+        ...(zero && !options.closeZero ? { revision: balance.revision } : {}),
         ...(zero ? { kind: "contribution", amount: "0.00" } : { kind: "share", shareOf: 1 }),
         applied: manualAmount ?? balance.outstanding,
         tip: tender.addedTip ?? "0.00",

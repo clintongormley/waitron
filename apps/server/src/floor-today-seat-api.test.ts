@@ -473,13 +473,14 @@ describe("seating a table that needs moving", () => {
   });
 });
 
-describe("seating from the dashboard at a table taken off", () => {
-  const dashboardSeat = (tableId: string, now: Date) =>
+describe("seating from the dashboard", () => {
+  const dashboardSeat = (tableId: string, now: Date, name?: string) =>
     inTx(v, (tx) =>
       moduleCoreServices(v.cfg, REMOVALS, () => now).seatTable(tx, {
         tableId,
         guestCount: 2,
         operatorId: OPERATOR,
+        name,
       }),
     );
 
@@ -499,6 +500,15 @@ describe("seating from the dashboard at a table taken off", () => {
 
     await dashboardSeat(a, NOW);
     expect(await heldRows(a)).toBe(1);
+  });
+
+  it("gives the party the name it is seated under", async () => {
+    const { a } = await threeTables();
+    const { partyId } = await dashboardSeat(a, NOW, "Marta Ruiz");
+    const [party] = await inTx(v, (tx) =>
+      tx.select({ name: parties.name }).from(parties).where(eq(parties.id, partyId)),
+    );
+    expect(party).toEqual({ name: "Marta Ruiz" });
   });
 
   it("seats a table taken off on an earlier business day", async () => {

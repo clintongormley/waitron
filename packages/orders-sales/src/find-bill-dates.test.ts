@@ -40,6 +40,14 @@ describe("Find a bill dates", () => {
       "2026-09-30T22:00:00.000Z",
       "2026-10-31T23:00:00.000Z",
     ],
+    // Whoever has the list of customers' answer asks for every date instead.
+    [
+      "unchosen",
+      "2026-10-15",
+      "2026-10-15",
+      "2026-10-14T22:00:00.000Z",
+      "2026-10-15T22:00:00.000Z",
+    ],
   ] as const)("uses venue dates for %s", (preset, from, to, startAt, endAt) => {
     expect(resolveFindBillDates(clock, { preset }, now)).toEqual({ from, to, startAt, endAt });
   });
