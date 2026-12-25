@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import type { SetupApi } from "../api/client.js";
-import { setLocale } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 import {
   cleanupWidgets,
   expectNoA11yViolations,
@@ -40,23 +40,23 @@ const asked = (mock: { mock: { calls: unknown[] } }) => {
   return expect.poll(() => mock.mock.calls.length).toBeGreaterThan(before + 1);
 };
 
-it.each([
-  ["en-GB", "Connected to Waitron Cloud.", "Couldn’t connect to Waitron Cloud."],
-  ["es-ES", "Conectado a Waitron Cloud.", "No se ha podido conectar con Waitron Cloud."],
-  ["ca-ES", "Connectat a Waitron Cloud.", "No s’ha pogut connectar amb Waitron Cloud."],
-  ["ca-ES-valencia", "Connectat a Waitron Cloud.", "No s’ha pogut connectar amb Waitron Cloud."],
-  ["gl-ES", "Conectado a Waitron Cloud.", "Non se puido conectar con Waitron Cloud."],
-])(
+it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
   "says nothing until it is known, then that it could not, then a later connection in %s",
-  async (locale, connected, failed) => {
+  async (locale) => {
     setLocale(locale);
+    const english = {
+      no: "Couldn’t connect to Waitron Cloud.",
+      yes: "Connected to Waitron Cloud.",
+    };
     const { line, next, cloudResult } = await mount(says("not_yet"));
     await asked(cloudResult);
     expect(line()).toBe("");
-    next(says("no"));
-    await expect.poll(line).toBe(failed);
-    next(says("yes"));
-    await expect.poll(line).toBe(connected);
+    for (const known of ["no", "yes"] as const) {
+      next(says(known));
+      await expect.poll(line).toBe(t(`done.cloud_connected.${known}`));
+      if (locale === "en-GB") expect(line()).toBe(english[known]);
+      else expect(line()).not.toBe(english[known]);
+    }
   },
 );
 

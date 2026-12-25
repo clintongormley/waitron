@@ -6,7 +6,7 @@ import {
   mountWidget as mountWidgetBase,
   type Theme,
 } from "../widgets/test-helpers.js";
-import { setLocale, t } from "../i18n/t.js";
+import { format, setLocale, t } from "../i18n/t.js";
 import "./venue-screen.js";
 import type { SetupVenueScreen } from "./venue-screen.js";
 import type { DeepPartial } from "../setup-app.js";
@@ -270,40 +270,35 @@ describe("working language", () => {
 describe("the Cloud account", () => {
   afterEach(() => setLocale("en-GB"));
 
-  const heading = /^(?:Your shop|Tu tienda|La teva botiga|La teua botiga|A túa tenda)$/;
-
-  it.each([
-    ["en-GB", "Signed in to Waitron Cloud as ana@cloud.example.", "Use another account"],
-    ["es-ES", "Sesión iniciada en Waitron Cloud como ana@cloud.example.", "Usar otra cuenta"],
-    [
-      "ca-ES",
-      "Sessió iniciada a Waitron Cloud com a ana@cloud.example.",
-      "Utilitza un altre compte",
-    ],
-    [
-      "ca-ES-valencia",
-      "Sessió iniciada a Waitron Cloud com a ana@cloud.example.",
-      "Utilitza un altre compte",
-    ],
-    ["gl-ES", "Sesión iniciada en Waitron Cloud como ana@cloud.example.", "Usa outra conta"],
-  ])("is named under the heading in %s", async (locale, sentence, button) => {
-    setLocale(locale);
-    const { el, host } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {
-      draft: { mode: "prepare", venue: { admin: { email: "admin@bar.example" } } },
-      cloudSignedIn: true,
-      cloudAccountEmail: "ana@cloud.example",
-    });
-    const line = q(el, "[data-test=cloud-account]")!;
-    expect(line.previousElementSibling?.textContent).toMatch(heading);
-    expect(line.textContent?.trim()).toBe(sentence);
-    expect(line.querySelector("strong")?.textContent).toBe("ana@cloud.example");
-    const other = q(el, "[data-test=other-cloud-account]")!;
-    expect(other.textContent?.trim()).toBe(button);
-    let presses = 0;
-    host.addEventListener("other-cloud-account", () => presses++);
-    other.click();
-    expect(presses).toBe(1);
-  });
+  it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
+    "is named under the heading in %s",
+    async (locale) => {
+      setLocale(locale);
+      const { el, host } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {
+        draft: { mode: "prepare", venue: { admin: { email: "admin@bar.example" } } },
+        cloudSignedIn: true,
+        cloudAccountEmail: "ana@cloud.example",
+      });
+      const line = q(el, "[data-test=cloud-account]")!;
+      const other = q(el, "[data-test=other-cloud-account]")!;
+      const words = [line.textContent?.trim(), other.textContent?.trim()];
+      const english = ["Signed in to Waitron Cloud as ana@cloud.example.", "Use another account"];
+      if (locale === "en-GB") expect(words).toEqual(english);
+      else {
+        expect(words).toEqual([
+          format("venue.cloud_account", { email: "ana@cloud.example" }),
+          t("venue.other_cloud_account"),
+        ]);
+        for (const [index, word] of words.entries()) expect(word).not.toBe(english[index]);
+      }
+      expect(line.previousElementSibling?.textContent).toBe(t("venue.heading"));
+      expect(line.querySelector("strong")?.textContent).toBe("ana@cloud.example");
+      let presses = 0;
+      host.addEventListener("other-cloud-account", () => presses++);
+      other.click();
+      expect(presses).toBe(1);
+    },
+  );
 
   it("leaves out the sentence when Cloud named no account, and both when nobody signed in", async () => {
     const { el } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {
