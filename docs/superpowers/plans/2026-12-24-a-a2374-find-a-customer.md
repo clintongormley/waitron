@@ -1,4 +1,4 @@
-# A2374: Find a customer, on the Dashboard and the till. PLAN FOR APPROVAL
+# A2374: Find a customer, on the Dashboard and the till
 
 Design: [Find a customer](../specs/2026-12-24-a2374-find-a-customer-design.md) ("the design").
 **The owner approved both halves** on 24 December 2026, recorded by the watcher at 17:37. Dashboard: "Yes, build it (Recommended)", as drawn, with the weekday rule and the menu beside the title. Till: "Yes, everybody (Recommended)": everybody sees bookings to come with name, phone and note, changing or cancelling one asks for a manager's PIN, and one with money paid is cancelled on the Dashboard.
@@ -111,7 +111,7 @@ I wrote those rows by script, in the order the product writes them. The links of
 
 | Line for each | Words | Written again when this changes |
 | --- | --- | --- |
-| order | bill names, the party's name, table names, the online guest's name and email | the order, its party, its collection. A table's name, or who sits where: every order still open or placed, and every order delivered to that table, whose name is read from the table itself. Other finished orders keep their names |
+| order | bill names, the party's name, table names, the online guest's name and email | the order, its party, its collection. A table's new name, or who sits where: every order of the parties sitting there, paid ones too. A table's new name also reaches every order delivered to it. A finished party's orders keep the names they had |
 | sale with a customer | the customer's name and tax number | the sale |
 | emailed receipt or invoice | the address | the delivery |
 | guest's payment | the email left when paying online | the payment |
@@ -123,15 +123,15 @@ Beside it, a small table of numbers: sale totals, payment and refund amounts, an
 **Left out:** staff, notes, invoice details typed on a bill but not issued, print jobs. A booking's notes may hold health details, so they are shown but never searched.
 
 **Matching.** Every typed word must be found on the visit, in any order. The words are cut in JavaScript, folded, and stored after two spaces each in SQLite's full-text table of three-letter pieces. So one or two letters match only the start of a word, and three or more match anywhere. Typed words never reach SQL as text: they are cut to letters and digits, quoted and bound.
-**Phones.** Digits only, without the venue country's prefix after + or 00; the typed text is treated alike. Several number words in a row are one phone when together they have six digits or more and the list holds them; otherwise they are words of their own. The saved phone does not change.
+**Phones.** Digits only, without the venue country's prefix after + or 00; the typed text is treated alike. Several number words in a row are looked for as one phone when together they have six digits or more, and, unless they start with +, as words of their own too: what a device may see never depends on a phone in a zone it may not see. For the same reason an email is looked for whole only. The saved phone does not change.
 **Links followed:** `merged_into_bill_id`, `reopened_from`, `bookings.tab_id`, `corrects_sale_id`, `credits_sale_id`, `sale_reissues`, `returned_sale_bills`, and for a deposit `bill_advances` and `booking_advances`. The last one comes from the Bookings module.
 
-**Order of the results.** An order number typed in full first, then an invoice number typed in full, then newest first. An amount written as money ("12.50", "12 €") comes first as today; for a plain "12" the amounts come after the words.
-**Very common words.** When more than 1,000 visits match and no date, kind or member of staff is chosen, only the newest 1,000 are kept, after the zone limit, and the count reads "1,000+". An exact number is added after that cut, so it is never lost. Lane P looks at the count.
+**Order of the results.** An order number typed in full first, then an invoice number typed in full, then newest first. An amount written as money ("12.50", "12 €") comes first as today; for a plain "12" the amounts come after the words. An amount alone lists only the rows of that amount, or with a payment of it, as today.
+**Very common words.** When more than 1,000 rows match and no date, kind or member of staff is chosen, only the newest 1,000 are kept, after the zone limit, and the count reads "1,000+". An exact number is added after that cut, so it is never lost. Lane P looks at the count.
 
 **Who waits.** The search reads through `withReadTransaction`, so it never holds the place for writing. The server does one thing at a time, though, so a sale that arrives during a search still waits for that search's milliseconds.
 
-**Forgetting a person.** Blanking or deleting a value removes its words with the next search or pass, with no extra code. This is an ordinary full-text table; I claim only that the value is no longer found. When blocking a person's data is built (A1405), it blanks these columns, so it needs nothing here; one line in that backlog entry says so.
+**Forgetting a person.** Blanking or deleting a value removes its words with the next search or pass, with no extra code. This is an ordinary full-text table; I claim only that the value is no longer found. When blocking a person's data is built (A1405), it blanks these columns, so it needs nothing here.
 
 ### Who sees what
 
@@ -149,7 +149,7 @@ Command: `pnpm --filter <package> exec vitest run <file> --maxWorkers=2 --report
 - `customer-search-list.test.ts`, on the real venue database: "finds Li Bo and Bo Li either way round"; "one or two letters match only the start of a word"; "a sale saved between two batches is found"; "a sale that fails leaves no words"; "a blanked guest is no longer found"; "a deleted row's place, taken by a new row, finds only the new one". `customer-search-job.test.ts`: "a stop during the build ends it"; "a failed build throws the list away, the next sale saves, and the next pass builds it"; "builds nothing on a mirror". `classification.test.ts`: the collection names its order.
 - The line's key comes from SQLite's row number, which an in-place `VACUUM` may change. The server never runs one, only `VACUUM INTO`, which makes a copy (searched); one comment at the key says so.
 
-**1.3 Orders, parties, tables (`@waitron/server`), about 90 lines.** Through the real routes: "a table's guest and table are found together"; "a renamed guest, a moved party and a renamed table are found by the new words and not the old, a finished delivery to that table included"; "merged bills give the bill that lives on"; "a bill reopened and split gives the old receipt, its credit and the new receipts".
+**1.3 Orders, parties, tables (`@waitron/server`), about 90 lines.** Through the real routes: "a table's guest and table are found together"; "a renamed guest and a renamed table are found by the new words and not the old"; "a moved party's bills are found by the new table and still by the old"; "a finished delivery is found by its table's new name and still by the one on its receipt"; "merged bills give the bill that lives on"; "a bill reopened and split gives the old receipt, its credit and the new receipts".
 
 **1.4 Sales, payments and numbers, about 130 lines.** In a new `customer-search-visits.ts`, the links. Through the real routes: "a correction, a credit and a full invoice made from a receipt belong to its order"; "payments carried to a new bill find that bill"; "a sale returned by the other box is found by its bill's guest"; "a deposit is found by its booking and by the bill it was used on"; "an amount, a payment's part and a card's digits are found".
 - "names every column with a name, phone or email that is not searched": **weaker than its title**, because it goes by the usual column names. Lane F's pattern gains `parties.name`, `working_orders.label` and `bill_name`. Show once that it fails for a column `guest_phone`.
@@ -215,6 +215,8 @@ files:
 - apps/server/src/find-bill-*.ts
 - apps/server/test-durations.json
 - apps/dashboard/src/i18n/alert-messages.ts
+- docs/developers/design-system.md
+- docs/developers/testing-guide.md
 - docs/superpowers/plans/2026-12-24-a-a2374-find-a-customer.md
 - docs/superpowers/specs/2026-12-24-a2374-find-a-customer-design.md
 ```
@@ -462,6 +464,6 @@ files:
 
 1. **Should it exist?** The owner asked for it, twice. Today a booking cannot be searched and an online order cannot be found by name.
 2. **Its true size:** about 3,900 to 5,500 product lines in five parts, about 670 of them moved, and 3,700 to 5,400 of tests. Lane F's branch, 4,121 added lines, does not land as well.
-3. **Who approved it?** The owner, the drawings and the till's bookings, 17:37. The plan awaits the watcher.
+3. **Who approved it?** The owner, the drawings and the till's bookings, 17:37. The watcher cleared the plan, 24 December, 18:58.
 4. **Left behind?** No. The scratch folder, its containers and its volume are deleted.
 5. **Does it exist already?** Partly, and it is used: section 1.

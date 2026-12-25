@@ -1,6 +1,6 @@
 # Find a customer: their orders, bookings and invoices (A2374)
 
-Status: **approved by the owner, 24 December 2026, 17:37**, the Dashboard page as drawn ("Yes, build it (Recommended)", with the weekday rule and the menu beside the title) and the bookings on the till ("Yes, everybody (Recommended)"). Nothing is built. The build plan is [here](../plans/2026-12-24-a-a2374-find-a-customer.md), and it waits for the watcher. It replaces lane F's window of the same
+Status: **approved by the owner, 24 December 2026, 17:37**, the Dashboard page as drawn ("Yes, build it (Recommended)", with the weekday rule and the menu beside the title) and the bookings on the till ("Yes, everybody (Recommended)"). The [build plan](../plans/2026-12-24-a-a2374-find-a-customer.md) was cleared by the watcher on 24 December 2026, 18:58. It replaces lane F's window of the same
 name (A2287, drawing 7). Drawings: `~/waitron-campaign/receipts/a2374/draw/`, named
 `<app>-<language>-<theme>-<width>-<state>.png`.
 
@@ -134,11 +134,11 @@ For administrators only, ⋮ beside the title holds one line: **Copy a customer'
 
 ## The till: Find a bill finds people too
 
-- **The same index and the same words.** The field reads "Name, phone, number, table or amount" («Nombre, tel., número, mesa o importe», as the full word is 14 px too wide for a phone). Card digits work as today, though the hint no longer has room to say so.
+- **The same index and the same words.** The field reads "Name, phone, number, table or amount" («Nombre, tel., número, mesa o importe», as the full word is 14 px too wide for a phone). A card is found by all four of its last digits, though the hint no longer has room to say so.
 - **Its rows stay what they are:** receipts, corrections and refunds, each with its number. Only the finding changes.
 - **Lane O's A2362 stops at listing a day.** Any date with words belongs to this design (the watcher, 24 Dec 2026 16:20).
 - **Typing looks at every date.** Without text the screen shows Today, as now. With text and no date chosen, the date chip reads Any date, and the latest come first; an order or invoice number typed in full comes before them all. A date that somebody chose stays. In the first seconds after a start, or if the index has failed, typing stays on Today, and the chip says so.
-- **A very common word,** such as Terrace: the newest 1,000 visits, and the count reads "1,000+". A date, a kind or a member of staff lists them all.
+- **A very common word,** such as Terrace: the newest 1,000 rows, and the count reads "1,000+". A date, a kind or a member of staff lists them all.
 - **A number has to be whole.** 1187 finds order 1187 and invoice S/1187; 118 does not.
 - **The line above the rows** reads "Newest first", with words typed too, as they are then in that order. It gives way to **Coming up** and **Past** only when both have rows. "Matching the amount" stays as it is.
 - **A row found by its guest names the guest,** in the grey line before the way of paying. The bold line keeps its shape: "Online · No. 1187", then "Marta Ruiz · Card ··0091". A table opened from a booking does the same: "Terrace 3", then "Marta Ruiz · Card ··0091"; otherwise nobody could see why it was found.
@@ -180,7 +180,7 @@ One list of searchable words for the new page and the till, in the box's memory 
 
 None of them changes an invoice, the chain or filing.
 
-**The build plan cuts these differently** (24 December 2026, waiting for the watcher): 1 and 2 are one pull request, and 3 is two, with the guest in Order details first. The numbers under "Design rule change" are the ones above.
+**The build plan cuts these differently** (24 December 2026): 1 and 2 are one pull request, and 3 is two, with the guest in Order details first. The numbers under "Design rule change" are the ones above.
 
 ## Not in this
 
