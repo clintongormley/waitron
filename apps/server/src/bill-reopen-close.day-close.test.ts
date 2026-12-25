@@ -1,31 +1,23 @@
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { readVenueClock, tenders } from "@waitron/db";
+import { tenders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { businessDayAt, businessDayBounds, jobOrigin } from "@waitron/shared";
+import { jobOrigin } from "@waitron/shared";
 import { closeAndDeliverReopenedBill, closeReopenedSourcesFirst } from "./bill-reopen-close.js";
-import { closeOfDayConfig, issueBillAtClose, type CloseOfDayRule } from "./close-of-day.js";
+import { closeOfDayConfig, issueBillAtClose } from "./close-of-day.js";
 import { lineIdOf, REASONS } from "./testing/adjustment-venue.js";
-import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
-import { observedBillActionBody } from "./testing/bill-action-fixture.js";
+import type { AdvanceVenue } from "./testing/advance-bills.js";
 import { cutDownOn } from "./testing/bill-discounts.js";
-import {
-  inTx,
-  partyRevisionOf,
-  seatedHeldWith,
-  seatedWith,
-  send,
-  statusOf,
-  strandedPending,
-} from "./testing/bill-venue.js";
+import { inTx, seatedHeldWith, statusOf, strandedPending } from "./testing/bill-venue.js";
 import { reasonIdOf } from "./testing/cancel-line.js";
+import {
+  dayCloseReopenedSteps,
+  provisionDayCloseVenue,
+} from "./testing/day-close-reopened-steps.js";
 import { storeCash } from "./testing/exactly-paid-fixture.js";
 import { fullInvoice } from "./testing/full-invoice-give-back.js";
-import { reopenedAdvanceSteps } from "./testing/reopened-advance-steps.js";
-import { reopenedSettleSteps } from "./testing/reopened-settle-venue.js";
-import { settledBillSteps } from "./testing/settled-bill-fixture.js";
-import { dishesOf, payInCash, printBill, serve } from "./testing/split-after-print-fixture.js";
+import { payInCash, printBill } from "./testing/split-after-print-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { alertsOf } from "./testing/undelivered-alerts.js";
 import { drawerJobs, useDepartmentPrinters } from "./testing/venue-printing.js";
@@ -39,36 +31,15 @@ useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
   timeoutMs: 60_000,
   setup: async (db) => {
-    advanceVenue = await provisionAdvanceVenue(db);
-    db.run(sql`update device_profiles set capabilities = json_insert(capabilities, '$[#]', 'print-receipt')
-      where name = 'Counter till'`);
-    db.run(sql`update departments
-      set receipt_text = json_set(coalesce(receipt_text, '{}'), '$.email', 'receipts@example.test')`);
+    advanceVenue = await provisionDayCloseVenue(db);
   },
 });
 
 const venue = () => advanceVenue.venue;
-const settled = settledBillSteps(venue);
-const advances = advanceBills(() => advanceVenue);
-const onAdvance = reopenedAdvanceSteps(() => advanceVenue);
-const receipts = reopenedSettleSteps(() => ({
-  venue: venue(),
-  flan: advanceVenue.offerFor("Small plate"),
-  patatas: advanceVenue.offerFor("Soup bowl"),
-  printer1: "",
-  printer2: "",
-}));
-const { ok } = receipts;
-
-/** The rule and the time of a day close an hour into the business day after today's. */
-async function nextDayClose(): Promise<{ rule: CloseOfDayRule; at: Date }> {
-  const venueClock = await inTx(venue(), readVenueClock);
-  const { endAt } = businessDayBounds(venueClock, businessDayAt(venueClock, new Date()));
-  return {
-    rule: { dayStartedAt: new Date(endAt), venueClock },
-    at: new Date(Date.parse(endAt) + 3_600_000),
-  };
-}
+const steps = dayCloseReopenedSteps(() => advanceVenue);
+const { settled, advances, onAdvance, receipts, ok, nextDayClose, correctionsOf } = steps;
+const { reopeningOf, billOf, endOfDayReopened, everythingFiled, reopen, partyOf } = steps;
+const { printedUnpaid, moveToNewBill, emptied } = steps;
 
 const depsAt = (at: Date, emailing = false) => ({
   admission: testTradingAdmission(),
@@ -106,85 +77,10 @@ async function issueAtDayClose(billId: string) {
   );
 }
 
-const correctionsOf = async (billId: string) =>
-  venue().db.all<{ id: string; total: number; leaves: number | null; source: string }>(
-    sql`select id, total, restated_total as leaves, source from sales
-      where corrects_sale_id = ${await receipts.ownSale(billId)} order by rowid`,
-  );
-
 async function onlyCorrection(billId: string): Promise<string> {
   const corrections = await correctionsOf(billId);
   expect(corrections).toHaveLength(1);
   return corrections[0]!.id;
-}
-
-const reopeningOf = (billId: string) =>
-  venue().db.get<{ how: string | null; closedBy: string | null; at: string; filed: string | null }>(
-    sql`select closed_how as how, closed_by as closedBy, reopened_at as at,
-        corrective_sale_id as filed
-      from bill_reopenings where working_order_id = ${billId} order by rowid desc limit 1`,
-  )!;
-
-const billOf = (billId: string) =>
-  venue().db.get<{ status: string; settledAt: string | null }>(
-    sql`select status, settled_at as settledAt from working_orders where id = ${billId}`,
-  )!;
-
-/** The last millisecond of the business day the bill was reopened in. */
-async function endOfDayReopened(billId: string): Promise<string> {
-  const { venueClock } = (await nextDayClose()).rule;
-  const day = businessDayAt(venueClock, new Date(reopeningOf(billId).at));
-  return new Date(Date.parse(businessDayBounds(venueClock, day).endAt) - 1).toISOString();
-}
-
-const everythingFiled = () =>
-  venue().db.all(sql`select
-    (select count(*) from sales) as sales,
-    (select count(*) from verifactu_records) as records,
-    (select count(*) from bill_reopenings where closed_at is null) as reopened,
-    (select count(*) from order_drafts where state = 'open') as baskets,
-    (select count(*) from print_jobs) as jobs,
-    (select count(*) from invoice_deliveries) as deliveries`);
-
-const reopen = (billId: string) => onAdvance.reopen(billId);
-
-const partyOf = (billId: string) =>
-  venue().db.get<{ id: string }>(
-    sql`select party_id as id from working_orders where id = ${billId}`,
-  )!.id;
-
-/** A €30.00 table bill (Octopus, Croquettes), its receipt printed, not paid. */
-async function printedUnpaid() {
-  const party = await seatedWith(venue(), "Octopus", "Croquettes");
-  ok(await serve(venue(), party, party.tabId));
-  ok(await printBill(venue(), party, party.tabId));
-  return party;
-}
-
-/** Moves the bill's line `lineNo` to a new bill of the same table; the new bill's id. */
-async function moveToNewBill(billId: string, lineNo = 2): Promise<string> {
-  const path = `/api/bills/${billId}/move-dishes`;
-  const moved = await send(
-    venue().app,
-    venue().cookie,
-    "POST",
-    path,
-    await observedBillActionBody(venue().db, path, {
-      lineIds: [await lineIdOf(venue(), billId, lineNo)],
-      toBillId: null,
-      expectedPartyRevision: await partyRevisionOf(venue(), billId),
-    }),
-  );
-  ok(moved);
-  return moved.json.billId as string;
-}
-
-/** Takes every dish off the bill, onto another table's open bill. */
-async function emptied(billId: string) {
-  const other = await seatedWith(venue(), "Small beer");
-  for (const { id } of await dishesOf(venue(), billId))
-    venue().db.run(sql`update working_order_lines
-      set working_order_id = ${other.tabId}, line_no = line_no + 100 where id = ${id}`);
 }
 
 describe("a reopened bill the day close closes", () => {
