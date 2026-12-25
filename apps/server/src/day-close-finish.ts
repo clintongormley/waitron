@@ -25,7 +25,6 @@ import {
 } from "./day-close-reopened.js";
 import type { Logger } from "./logger.js";
 import { settledBillOwing } from "./settled-bill-payable.js";
-import { refuseBillPaymentInFlight } from "./till-sale.js";
 import type { SaleOriginConfig } from "./trading-context.js";
 import { insertDeparture } from "./unpaid-departure.js";
 
@@ -127,7 +126,6 @@ export async function closePrintedAtClose(
   if (await isForLaterDay(tx, billId, rule)) return { kind: "not_due" };
   const reading = deps.clock.now();
   await deps.backend.refuseUntilRecordable(tx, reading);
-  await refuseBillPaymentInFlight(tx, billId, "placed");
   await refuseMoneyMoving(tx, billId);
   await refuseWhileAdvanceCorrectionOpen(tx, billId);
   if ((await heldDishes(tx, billId)).size > 0) {
