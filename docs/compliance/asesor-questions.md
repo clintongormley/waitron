@@ -40,7 +40,7 @@ operation date. This replaces the meal-completion proposal above and A444 is clo
 sends no enquiry.
 [Decision](../backlog/fiscal.md#a444-a-full-invoice-shows-only-the-date-it-was-created-owner-2026-11-12).
 _2026-11-15, LATER-SALE-DATE:_ an invoice issued on a later day than the sale now also carries
-the sale's date.
+the sale's date. _2026-12-25:_ S4 was answered on 15 November; the pointer is under S4 below.
 
 **Owner, 2026-10-22 (what has been sent):** The [shortened list (2026-10-09)](#the-shortened-list-2026-10-09) went to the adviser about a week before this note, around 2026-10-15. That date is the owner's estimate, not a recorded one. Everything added after the shortened list, from [Q13](#q13-propinas--outside-the-vat-base-and-off-the-invoice-added-2026-07-31)(d) and [Q48](#q48-a664-retention-and-evidence-process-added-2026-10-16) onward, is the next batch. The owner will send it later. No lane sends questions.
 
@@ -376,6 +376,9 @@ copies do not carry it. Q13(d), Q49 and Q50, on tips and service charges, were a
   _2026-11-21:_ since the corrections report, the VAT return counts it there only when it was
   issued within that period; otherwise it is on the corrections workbook of the period it was
   issued in.
+  _2026-12-25: the adviser answered S4 on 15 November: a meal is one service, supplied when it ends, so a
+  dinner that runs past midnight is dated the day it ends. See
+  [the answers, B11](2026-11-15-adviser-answers.md#b11-the-date-of-the-sale-now-being-built)._
 - **S5. Short payment and cash rounding.** Is accepting less at the till as payment in full, after
   the meal but before the ticket is issued, a discount under LIVA 78.Tres.2º, given AEAT reads
   "simultáneamente" as at devengo? On rounding a cash total up to 5 cents: do the extra cents go
