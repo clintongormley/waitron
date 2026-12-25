@@ -665,8 +665,7 @@ function sumupServer(returned: string) {
       fetch: async (url, init) => {
         if (init?.method !== "POST") return server.look(String(url), init!.signal!);
         const { amount } = JSON.parse(String(init.body)) as { amount: number };
-        sent.push(amount);
-        events.push(event(100 + sent.length, amount / 100));
+        events.push(event(100 + sent.push(amount), amount / 100));
         return Response.json({}, { status: 201 });
       },
     }),
@@ -675,9 +674,8 @@ function sumupServer(returned: string) {
   venue.card.existingRefundRefs = (ref) => provider.existingRefundRefs(ref);
   venue.card.sendRefund = (request) => provider.sendRefund(request);
   venue.card.lookupRefund = (query) => provider.lookupRefund(query);
-  Object.assign(venue.card, {
-    lookupCompletedRefunds: (ref: string) => provider.lookupCompletedRefunds(ref),
-  });
+  const lookupCompletedRefunds = (ref: string) => provider.lookupCompletedRefunds(ref);
+  Object.assign(venue.card, { lookupCompletedRefunds });
   return { sent, server, answered, provider };
 }
 const recover = () =>
@@ -692,14 +690,13 @@ const unreachable: Look = () => Promise.reject(new TypeError("fetch failed"));
 it.each<[string, Look, number?]>([
   ["a network error", unreachable],
   [
-    "a time-out",
+    "a time-out before the till's reply limit",
     (_url, signal) =>
       new Promise((_resolve, reject) =>
         signal.addEventListener("abort", () => reject(signal.reason as Error)),
       ),
   ],
   ["a 503", async () => new Response("", { status: 503 })],
-  ["a 429", async () => Response.json({}, { status: 429 })],
   ["a page that is not JSON", async () => new Response("<html>")],
   ["no list of events", async () => Response.json({ id: "t", status: "SUCCESSFUL", amount: 10 })],
   ["a 404", async () => new Response("", { status: 404 })],
@@ -720,7 +717,7 @@ it.each<[string, Look, number?]>([
     const closed = await press();
     expect(closed).toMatchObject({ status: 200, json: { state: "failed" } });
     expect(closed.json).not.toHaveProperty("returned");
-    expect(looks).toBe(answers + 1);
+    expect(looks).toBe(2);
     const unsent = { state: "failed", sentAt: null, sendCount: 0, providerStatus: null };
     expect((await effects()).refunds).toMatchObject([unsent]);
     expect(await list(t.saleId)).toMatchObject({

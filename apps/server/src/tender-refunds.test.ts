@@ -968,12 +968,14 @@ describe("settled-tender connected refund orchestration", () => {
   }
   it.each([
     ["one refund", ["10.00"], 0],
+    ["one refund, after its first answer failed", ["10.00"], 0, true],
     ["two refunds", ["4.00", "6.00"], 0],
     ["a refund of the payment and one of its tip", ["10.00", "1.00"], 100],
   ] as const)(
     "sends nothing when the provider lists the whole payment returned by %s",
-    async (_name, amounts, tip) => {
+    async (_name, amounts, tip, firstFails?: true) => {
       const { t, provider, reads } = await listed(amounts, tip);
+      if (firstFails) provider.existingRefundRefs = () => Promise.reject(new Error("unavailable"));
       const ask = request(t);
       const result = await refundSettledTender(deps, cfg, t.saleId, ask, operator());
       expect(result).toMatchObject({
@@ -993,6 +995,9 @@ describe("settled-tender connected refund orchestration", () => {
         sentAt: null,
         sendCount: 0,
       });
+      const inCash = { ...request(t), cashInstead: true };
+      const cash = refundSettledTender(deps, cfg, t.saleId, inCash, operator());
+      await expect(cash).rejects.toMatchObject({ code: "tender.refunded_elsewhere" });
       expect(await store.db.select().from(paymentRefunds)).toEqual([]);
       expect(await store.db.select().from(drawerOpens)).toEqual([]);
       expect(await store.db.select().from(printJobs)).toEqual([]);

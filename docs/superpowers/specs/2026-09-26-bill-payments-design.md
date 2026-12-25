@@ -771,8 +771,9 @@ _(2026-09-27, finish-branch review, changing the lookup rules above:)_
   makes the answer ambiguous, so the refund stays pending (`lookupRefund`,
   `packages/payments-sumup/src/provider.ts`).
   _(2026-12-25, A2396: when SumUp does not say clearly, before the first send, which refunds exist or
-  how much came back, nothing is sent and the refund is recorded `failed` as never sent; `send`,
-  `apps/server/src/tender-refund-sends.ts`.)_
+  how much came back, nothing is sent and the refund is recorded `failed` as never sent. When it
+  does not say which refunds exist, the server still asks once how much came back, and a payment
+  returned whole is recorded as returned; `send`, `apps/server/src/tender-refund-sends.ts`.)_
 - **Stripe, one HTTP attempt.** The Stripe library sends a request again by itself after the
   connection drops (`ECONNRESET` or `EPIPE`), even with its retries set to zero, so a refusal may
   answer a repeat of an attempt Stripe acted on. The client counts the attempts of each send

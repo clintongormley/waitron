@@ -593,12 +593,13 @@ async function send(
       })
     : null;
   signal.throwIfAborted();
-  const returned = refs?.length ? await returnedInFull(provider, payment, signal) : false;
+  const returned =
+    asks && refs?.length !== 0 ? await returnedInFull(provider, payment, signal) : false;
+  if (returned)
+    return recordOutcome(deps, refund.id, { kind: "never_sent", returned: true }, resolution);
   // Money already returned at the provider could go out again, so no clear answer sends nothing.
   if ((asks && refs === null) || returned === null)
     return recordOutcome(deps, refund.id, { kind: "never_sent" }, resolution);
-  if (returned)
-    return recordOutcome(deps, refund.id, { kind: "never_sent", returned: true }, resolution);
   if (expired()) return read(deps.db, refund.id);
   // The reservation and send intent commit separately so no provider wait holds the venue writer.
   const stamped = await withTransaction(deps.db, async (tx) => {

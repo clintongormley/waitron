@@ -70,7 +70,7 @@ The box asks the same question again when SumUp refuses the refund, or accepts i
 
 Before sending, anything else sends as today: part returned, an unreadable answer, another payment, different amounts.
 
-_(2026-12-25, A2396: a first reading that fails or cannot be read, of the refunds or of their amounts, now sends nothing. This also replaces the `unknown` case in the test table below.)_
+_(2026-12-25, A2396: a first reading that fails or cannot be read, of the refunds or of their amounts, now sends nothing. When the reading of the refunds fails, the box still reads their amounts once: if the whole payment is back, the attempt gets the mark above; otherwise it is an ordinary failure, never sent. This also replaces the `unknown` case in the test table below.)_
 
 - **Why the pair is safe:** the database allows it (`packages/db/triggers/core.sql`, `refunds_guard_update`). No other code writes it: main always saves the two columns alike, or leaves the second empty or `pending` (read). Failed refunds are never sent to another box (`handover-return.ts`, `state <> 'failed'`).
 - **Tips:** the comparison uses the whole card payment, tip included, never the amount asked for now. Ran: a staff cancel of 25.00 plus a 3.00 tip, returned by SumUp as 25.00 + 3.00, sends nothing, and the alert says €28.00.
