@@ -46,6 +46,12 @@ export const holding = (
   },
 });
 
+/** A zone's tables as the box answers them: table 2 of Bar has the id `bar-2`. */
+export const tablesOf = (zoneId: string, labels: readonly string[] = []) => ({
+  zoneId,
+  tables: labels.map((label) => ({ id: `${zoneId}-${label}`, label })),
+});
+
 /** The page with Bar and Terrace on, Garden off and Kiosk paid first, over a box holding `codes`. */
 export async function openPaper({
   codes = { bar: ["1", "2", "3"], terrace: ["20", "21"] } as Record<string, string[]>,
@@ -79,7 +85,7 @@ export async function openPaper({
       return () => {};
     },
     save: async () => {},
-    readCodes: async (ids) => ids.map((zoneId) => ({ zoneId, tables: codes[zoneId] ?? [] })),
+    readCodes: async (ids) => ids.map((id) => tablesOf(id, codes[id])),
     print: async () => "printed",
     replace: async () => {},
     watchSettings: () => () => {},
@@ -118,6 +124,44 @@ export async function openPaper({
     };
   };
   return { el, host, root, pageButton, paper };
+}
+
+/** The zones the page shows, which `send` changes as a live update does. */
+export function live(...zones: TableCodesZone[]) {
+  let publish!: Parameters<TableCodesProvider["watch"]>[0];
+  const send = (...next: TableCodesZone[]) => publish({ address: "ready", zones: (zones = next) });
+  const watch: TableCodesProvider["watch"] = (to) => {
+    publish = to;
+    send(...zones);
+    return () => {};
+  };
+  return { watch, send };
+}
+
+/** The window that prints or replaces codes, which one its heading says. */
+export function paperWindow(opened: Awaited<ReturnType<typeof openPaper>>) {
+  const dialog = opened.paper("dashboard-table-codes-paper-dialog");
+  const zones = () => dialog.modal()!.querySelector("wt-combobox")!;
+  const pills = () => [...dialog.modal()!.querySelectorAll<HTMLElement>(".toggle-pill")];
+  return {
+    ...opened,
+    ...dialog,
+    heading: () => dialog.modal()?.heading,
+    zones,
+    chosen: () => zones().options.find(({ value }) => value === zones().value)?.label,
+    choose: async (label: string) => {
+      await userEvent.click(zones().shadowRoot!.querySelector("[role=combobox]")!);
+      const options = [...zones().shadowRoot!.querySelectorAll("[role=option]")];
+      await userEvent.click(options.find((option) => words(option) === label)!);
+    },
+    /** `*` marks a table picked by hand or All, `+` one that is on because All is. */
+    pills: () =>
+      pills().map((pill) => {
+        if (pill.getAttribute("aria-pressed") !== "true") return words(pill);
+        return words(pill) + (pill.classList.contains("derived") ? "+" : "*");
+      }),
+    pick: (label: string) => userEvent.click(pills().find((pill) => words(pill) === label)!),
+  };
 }
 
 /** A person who lost a right. Their sign-in is stopped until `let` is called; after that it succeeds,

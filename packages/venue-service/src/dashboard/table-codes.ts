@@ -111,11 +111,13 @@ export const tableCodes: NonNullable<DashboardContribution["tableCodes"]> = {
         if (sheets.some(({ origin }) => !origin)) return null;
         return sheets.map(({ tables }, index) => ({
           zoneId: zoneIds[index]!,
-          tables: tables.map(({ label }) => label).sort(compareLabels),
+          tables: tables
+            .map(({ id, label }) => ({ id, label }))
+            .sort((a, b) => compareLabels(a.label, b.label)),
         }));
       },
       print: (zones) => printTableCodes(api, zones),
-      replace: () => api.replaceTableCodes(),
+      replace: (tableIds) => api.replaceTableCodes(tableIds),
       watchSettings: (publish) =>
         watches.watch(
           "venue-service:table-codes-settings",

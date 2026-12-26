@@ -250,8 +250,8 @@ it.each([
 it.each<[string, TableCodesView, string | null, string | null]>([
   ["nothing is on", view([off]), null, null],
   ["nothing is on or connected", view([off], "disconnected"), "Connect to Cloud", null],
-  ["a zone is on", view([off, on]), "Print codes…", "Replace all codes…"],
-  ["the address is unknown", view([on], "unknown"), "Print codes…", "Replace all codes…"],
+  ["a zone is on", view([off, on]), "Print codes…", "Replace codes…"],
+  ["the address is unknown", view([on], "unknown"), "Print codes…", "Replace codes…"],
   ["a zone is on without Cloud", view([on], "disconnected"), "Connect to Cloud", null],
   ["the address is not ready", view([on], "not_ready"), "Cloud services", null],
   ["the zone that is on is paid first", view([{ ...on, paidBeforeSending: true }]), null, null],
@@ -430,7 +430,7 @@ it("drops a deleted zone from the address and says so, keeping the page and any 
   await expect.poll(note).toBeUndefined();
 });
 
-it.each(["Print codes…", "Replace all codes…"])(
+it.each(["Print codes…", "Replace codes…"])(
   "forgets the deleted zone when Print or Replace opens, by %s",
   async (label) => {
     const { el, root, pageButton } = await openPaper({ zoneId: "patio" });

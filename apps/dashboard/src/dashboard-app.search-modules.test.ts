@@ -1476,7 +1476,7 @@ async function openTableCodesSignedIn() {
   });
   const box = {
     allowed: true,
-    replacements: 0,
+    replaced: [] as unknown[],
     savedLimits: [] as unknown[],
     zonesRead: Promise.resolve(),
   };
@@ -1485,12 +1485,16 @@ async function openTableCodesSignedIn() {
     if (!zone && !path.endsWith("/table-codes/replace"))
       return request(path, method, body, options);
     if (!box.allowed) throw NOT_PERMITTED;
-    if (!zone) return void box.replacements++;
+    if (!zone) return void box.replaced.push(body);
     return {
       origin: "https://order.example.test",
       venueName: "Deli",
       language: "en",
-      tables: labels[zone]!.map((label) => ({ label, code: `code-${label}` })),
+      tables: labels[zone]!.map((label) => ({
+        id: `${zone}-${label}`,
+        label,
+        code: `code-${label}`,
+      })),
     };
   }) as DashboardRequest);
   const { el, session } = await mount({
@@ -1509,8 +1513,11 @@ async function openTableCodesSignedIn() {
   });
   const root = el.shadowRoot!;
   const codes = () => root.querySelector("dashboard-table-codes-page")?.shadowRoot;
-  const dialog = (name: string) =>
-    codes()?.querySelector(`dashboard-table-codes-${name}-dialog`)?.shadowRoot;
+  /** The window that prints or replaces, only while its heading says which. */
+  const dialog = (heading: string) => {
+    const shown = codes()?.querySelector("dashboard-table-codes-paper-dialog")?.shadowRoot;
+    return shown?.querySelector("wt-dialog")?.heading === heading ? shown : undefined;
+  };
   const buttons = (within?: ParentNode | null) => [
     ...(within?.querySelectorAll<HTMLElementTagNameMap["wt-button"]>("wt-button") ?? []),
   ];
@@ -1527,9 +1534,11 @@ async function openTableCodesSignedIn() {
     box,
     actions: (name: string) => buttons(dialog(name)).map(words),
     pills: () =>
-      [...(dialog("print")?.querySelectorAll(".toggle-pill") ?? [])].map(
-        (pill) => words(pill) + (pill.getAttribute("aria-pressed") === "true" ? "*" : ""),
-      ),
+      [
+        ...(codes()
+          ?.querySelector("dashboard-table-codes-paper-dialog")
+          ?.shadowRoot?.querySelectorAll(".toggle-pill") ?? []),
+      ].map((pill) => words(pill) + (pill.getAttribute("aria-pressed") === "true" ? "*" : "")),
     async signIn() {
       Object.assign(el.api, {
         login: vi.fn(async () => {
@@ -1555,20 +1564,24 @@ async function openTableCodesSignedIn() {
   };
 }
 
+async function pickBar2(dialog: () => ShadowRoot | null | undefined) {
+  await chooseOption(dialog()!.querySelector("wt-combobox")!, "bar");
+  const pill = () =>
+    [...dialog()!.querySelectorAll<HTMLElement>(".toggle-pill")].find((all) => words(all) === "2");
+  await expect.poll(pill).toBeTruthy();
+  await userEvent.click(pill()!);
+}
+
 /** Long enough for a print or a replacement nobody asked for to reach the page or the box. */
 const wouldHaveActed = () => new Promise((resolve) => setTimeout(resolve, 500));
 
 it("returns to Print with its tables after signing in, and prints only when pressed again", async () => {
   const { codes, dialog, press, pills, actions, printed, box, signIn } =
     await openTableCodesSignedIn();
-  const print = () => dialog("print");
+  const print = () => dialog("Print codes");
   await press(codes, "Print codes…");
-  await expect.poll(() => actions("print")).toContain("Print 5 codes");
-  await chooseOption(print()!.querySelector("wt-combobox")!, "bar");
-  const pill = () =>
-    [...print()!.querySelectorAll<HTMLElement>(".toggle-pill")].find((all) => words(all) === "2");
-  await expect.poll(pill).toBeTruthy();
-  await userEvent.click(pill()!);
+  await expect.poll(() => actions("Print codes")).toContain("Print 5 codes");
+  await pickBar2(print);
   await expect.poll(pills).toEqual(["All", "1", "2*", "3"]);
   box.allowed = false;
   await press(print, "Print 1 code");
@@ -1580,17 +1593,20 @@ it("returns to Print with its tables after signing in, and prints only when pres
   expect(print()!.querySelector("wt-combobox")!.value).toBe("bar");
   await wouldHaveActed();
   expect(printed).toEqual([]);
-  expect(actions("print")).toEqual(["Cancel", "Print 1 code"]);
+  expect(actions("Print codes")).toEqual(["Cancel", "Print 1 code"]);
   await press(print, "Print 1 code");
   await expect.poll(() => printed).toEqual([["2"]]);
 });
 
-it("returns to Replace after signing in, and replaces only when pressed again", async () => {
-  const { codes, dialog, press, printed, actions, box, signIn } = await openTableCodesSignedIn();
-  const replace = () => dialog("replace");
-  await press(codes, "Replace all codes…");
+it("returns to Replace with its tables after signing in, and replaces only when pressed again", async () => {
+  const { codes, dialog, press, pills, printed, actions, box, signIn } =
+    await openTableCodesSignedIn();
+  const replace = () => dialog("Replace codes");
+  await press(codes, "Replace codes…");
+  await expect.poll(replace).toBeTruthy();
+  await pickBar2(replace);
   box.allowed = false;
-  await press(replace, "Replace all codes");
+  await press(replace, "Replace 1 code");
   await press(replace, "Sign in for this action");
   const before = codes();
   let sendZones!: () => void;
@@ -1599,12 +1615,15 @@ it("returns to Replace after signing in, and replaces only when pressed again", 
   await expect.poll(() => codes() && codes() !== before).toBe(true);
   expect(replace()).toBeUndefined();
   sendZones();
-  await expect.poll(() => actions("replace")).toEqual(["Cancel", "Replace all codes"]);
+  await expect.poll(() => actions("Replace codes")).toEqual(["Cancel", "Replace 1 code"]);
+  expect(replace()!.querySelector("wt-combobox")!.value).toBe("bar");
+  expect(pills()).toEqual(["All", "1", "2*", "3"]);
   await wouldHaveActed();
-  expect(box.replacements).toBe(0);
-  await press(replace, "Replace all codes");
-  await expect.poll(() => box.replacements).toBe(1);
-  await expect.poll(() => actions("print")).toContain("Print 5 codes");
+  expect(box.replaced).toEqual([]);
+  await press(replace, "Replace 1 code");
+  await expect.poll(() => box.replaced).toEqual([{ tables: ["bar-2"] }]);
+  await expect.poll(() => actions("Print codes")).toEqual(["Cancel", "Print 1 code"]);
+  expect(pills()).toEqual(["All", "1", "2*", "3"]);
   expect(printed).toEqual([]);
 });
 
