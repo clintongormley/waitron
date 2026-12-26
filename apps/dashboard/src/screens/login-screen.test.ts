@@ -10,7 +10,7 @@ import { codeMessage } from "../i18n/codes.js";
 import { passkeyRefusalExpectedText } from "../i18n/passkey-refusal-expected-words.js";
 import { catalanSignInAndShell, valencianSignInAndShell } from "../i18n/strings/sign-in-shell.js";
 import { galicianSignInAndShell } from "../i18n/strings/sign-in-shell-gl.js";
-import { es } from "../i18n/strings.js";
+import { catalogues, es } from "../i18n/strings.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { DashboardApi } from "../api/client.js";
 import { SERIF_BOLD_SHEET, TEXT_130_SHEET } from "@waitron/ui/test/venue-theme-fixture.js";
@@ -1098,7 +1098,8 @@ describe("login-screen", () => {
     expect(api.getStaffRoster).not.toHaveBeenCalled();
   });
 
-  it("shows an error key when login is rejected", async () => {
+  it.each(["es-ES", "eu-ES"])("shows the login refusal in %s", async (locale) => {
+    setLocale(locale);
     const api = stubApi({ login: vi.fn().mockRejectedValue({ code: "password.invalid" }) });
     const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api });
     await el.updateComplete;
@@ -1109,7 +1110,7 @@ describe("login-screen", () => {
     await flush(el);
     expect((el as unknown as { errorKey: string | null }).errorKey).toBe("password.invalid");
     const message = await bottomOf(el);
-    expect(message).toContain(t("login.failed", "es-ES"));
+    expect(message).toContain(catalogues[locale]?.["login.failed"]);
     expect(message).not.toContain("password.invalid");
     expect(
       el.shadowRoot!.querySelector<import("@waitron/ui").WtInput>("wt-input[name=password]")!.error,

@@ -51,6 +51,7 @@ import {
   valencianProfile,
   valencianSignInAndShell,
 } from "./strings/sign-in-shell.js";
+import { basqueSignInAndShell } from "./strings/sign-in-shell-eu.js";
 import { galicianSignInAndShell } from "./strings/sign-in-shell-gl.js";
 import { galicianOrders } from "./strings/orders-gl.js";
 import { galicianOverview } from "./strings/overview-gl.js";
@@ -11203,6 +11204,7 @@ export const es: Record<StringKey, string> = {
 };
 
 export const regionalDashboardCatalogues = {
+  "eu-ES": { ...basqueSignInAndShell },
   "gl-ES": {
     ...galicianSignInAndShell,
     ...galicianOrders,

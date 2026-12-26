@@ -45,7 +45,7 @@ export function currentLocale(): string {
 export function registerCatalogue(cat: Catalogue): void {
   Object.assign(catalogues.en, cat.en);
   Object.assign(catalogues.es, cat.es);
-  for (const tag of ["ca-ES", "ca-ES-valencia", "gl-ES"] as const) {
+  for (const tag of ["ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"] as const) {
     const strings = cat[tag];
     if (strings) Object.assign((catalogues[tag] ??= {}), strings);
   }

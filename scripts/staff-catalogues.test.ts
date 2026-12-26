@@ -1753,6 +1753,11 @@ const topics: {
     overrides: valencianSignInAndShell,
   },
   {
+    name: "Basque dashboard sign-in and navigation",
+    english: dashboardSignInAndShell(dashboardEnglish),
+    base: dashboardSignInAndShell(dashboardCatalogues["eu-ES"] ?? {}),
+  },
+  {
     name: "Galician dashboard sign-in and navigation",
     english: dashboardSignInAndShell(dashboardEnglish),
     base: dashboardSignInAndShell(dashboardGalician),
