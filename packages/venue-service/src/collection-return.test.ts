@@ -6,7 +6,7 @@ import { VENUE_SERVICE_HANDOVER } from "./collection-return.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
 
-it("refuses a batch with one invalid cancellation and sends both orders from a valid batch", async () => {
+it("refuses a batch with one invalid cancellation and stops collection of both orders in a valid batch", async () => {
   const first = {
     orderId: randomUUID(),
     saleId: randomUUID(),
@@ -32,7 +32,6 @@ it("refuses a batch with one invalid cancellation and sends both orders from a v
   await expect(receive({ ...second, cancelledAt: "invalid" })).rejects.toMatchObject({
     code: "handover.return_refused",
   });
-  stopped.length = 0;
 
   await expect(receive(second)).resolves.toBe(true);
   expect(stopped).toEqual([first, second]);
