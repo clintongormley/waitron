@@ -28,6 +28,7 @@ import {
   listedCancelAmounts,
 } from "../state/adjust-target.js";
 import { isBillMoneyRefusal } from "../state/bill-payment.js";
+import { refundableMethod } from "../state/tender-refund.js";
 import type { BillDiscountsController } from "../state/bill-discounts-controller.js";
 import type { Adjusting, BillComposition, CancellingItem } from "../state/bill-windows.js";
 import { listedDiscountsOf } from "../state/cancel-below-paid.js";
@@ -176,7 +177,7 @@ export class ItemCancellation {
 
   cancellationPaymentAvailable(row: RefundableTender): boolean {
     return (
-      (row.method === "cash" || row.method === "card") &&
+      refundableMethod(row) &&
       row.pendingRefundId === null &&
       compareDecimal(decimal(row.appliedRemaining), decimal("0")) > 0
     );

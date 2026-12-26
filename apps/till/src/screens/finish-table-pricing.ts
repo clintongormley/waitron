@@ -69,7 +69,7 @@ export async function refundBudget(
       ? [
           {
             tenderId: payment.id,
-            method: payment.method === "card" ? ("card" as const) : ("cash" as const),
+            method: payment.method === "booking_advance" ? ("other" as const) : payment.method,
             manual: payment.entry === "manual",
             last4: null,
             appliedRemaining: refundableOf(payment).applied,

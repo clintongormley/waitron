@@ -2065,11 +2065,13 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         const whole = ordinaryFirst.find(({ cents }) => cents >= left);
         let still = left;
         const way = { available: true, reason: null };
-        const ways = (whole ? [whole] : ordinaryFirst).map(({ id: paymentId, cents, card }) => {
-          const amount = euros(Math.min(still, cents));
-          still -= Math.min(still, cents);
-          return { ...way, card, paymentId, amount, maximum: amount };
-        });
+        const ways = (whole ? [whole] : ordinaryFirst).map(
+          ({ id: paymentId, cents, card, booking }) => {
+            const amount = euros(Math.min(still, cents));
+            still -= Math.min(still, cents);
+            return { ...way, card, booking, paymentId, amount, maximum: amount };
+          },
+        );
         const waits = box.after === "unfiled" || (left > 0 && pays.some(({ own }) => own));
         return balanceOf({
           workingOrderId: id,
@@ -2103,6 +2105,9 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
                 overpaid: [
                   { ...way, method: "cash", shares: ways, maximum: euros(left) },
                   ...ways.flatMap((one) => (one.card ? { ...one, method: "card" as const } : [])),
+                  ...ways.flatMap((one) =>
+                    one.booking ? { ...one, method: "outside_waitron" as const } : [],
+                  ),
                 ],
                 keptTip: [],
               },
@@ -2155,12 +2160,12 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         ),
         getBillBalance: vi.fn(async (id: string) => balance(id)),
         refundBillPayment: vi.fn(
-          async (id: string, paymentId: string, ask: { appliedAmount: string }) => {
+          async (id: string, paymentId: string, ask: { appliedAmount: string; outside?: true }) => {
             const state = (["pending", "failed"] as const).find((end) => end === box.after);
-            const refund = {
+            const refund: BillRefundView = {
               ...refundOf(`${refunds.length}`, paymentId, ask.appliedAmount),
               ...(state && { state, completedAt: null }),
-              ...(paymentId === "booking" && { method: "cash" as const }),
+              ...(paymentId === "booking" && { method: ask.outside ? "outside_waitron" : "cash" }),
             };
             refunds.push(refund);
             if (!state) over.set(id, over.get(id)! - Math.round(Number(ask.appliedAmount) * 100));
@@ -2222,28 +2227,30 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
           tile.getAttribute("data-answer"),
         );
 
-      it("gives 8.00 of the 10.00 back in cash in one press once two dishes never came", async () => {
-        const { el } = await finished(oneBill([booking], 800), {
-          rights: ["payment.take", "sale.refund"],
-        });
+      it.each([
+        ['[data-way="cash"]', "in cash", ["take-cash"]],
+        ['[data-way="outside_waitron"]', "outside Waitron", []],
+      ])("starts on %s and gives 8.00 of the 10.00 back %s", async (way, said, may) => {
+        const rights = ["payment.take", "sale.refund"];
+        const { el } = await finished(oneBill([booking], 800), { rights, may });
         expect(finishDialog(el)!.refunds).toEqual({ "line-1": "8.00" });
         expect(answersOn(el)).not.toContain("cancel.paid_still_charge");
         await choose(el, true);
         await expect.poll(() => refundWindow(el)?.suggested).toBe("8.00");
         const root = refundWindow(el)!.shadowRoot!;
-        await expect.poll(() => root.querySelector("[data-way]")?.textContent).toBe("Cash");
+        await expect.poll(() => root.querySelector("[data-way]")?.matches(way)).toBe(true);
         await giveBackOverpaid(el);
         await expectClosed(el);
         expect(sent()).toEqual([["wo-4", "booking", "8.00"]]);
         expect(vi.mocked(api.refundBillPayment).mock.calls[0]![2]).not.toHaveProperty(
           "cashInstead",
         );
-        await expect.poll(() => atTheTop(el)).toBe("Refunded €8.00 in cash.");
+        await expect.poll(() => atTheTop(el)).toBe(`Refunded €8.00 ${said}.`);
       });
 
       it.each<[string, Pay, string[]]>([
         ["after Keep the difference", { ...booking, booking: "kept part" }, ["take-cash"]],
-        ["on a device that takes no cash", booking, []],
+        ["for a guest on a device that takes no cash", { ...account, cents: 1000 }, []],
       ])("keeps the dish charged %s", async (_, pay, may) => {
         const { el } = await finished(oneBill([pay], 800), { may });
         expect(finishDialog(el)!.refunds).toEqual({});
