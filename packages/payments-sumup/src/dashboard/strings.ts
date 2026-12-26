@@ -156,6 +156,44 @@ const ca = {
   "payments.sumup.pair_help": "Escriu un nom i el codi que mostra el Solo, i prem Aparella.",
 } satisfies Record<keyof typeof en, string>;
 
+const eu: Record<keyof typeof en, string> = {
+  "payments.sumup.name": "SumUp",
+  "payments.sumup.connect_heading": "Konektatu SumUp",
+  "payments.sumup.api_key": "API gakoa",
+  "payments.sumup.show_api_key": "Erakutsi API gakoa",
+  "payments.sumup.hide_api_key": "Ezkutatu API gakoa",
+  "payments.sumup.secret_shown": "API gakoa ikusgai",
+  "payments.sumup.secret_hidden": "API gakoa ezkutatuta",
+  "payments.sumup.connect": "Konektatu",
+  "payments.sumup.connected_as": "{name} gisa konektatuta",
+  "payments.sumup.merchant_prompt":
+    "Gako honek hainbat saltokitarako balio du. Aukeratu zein konektatu nahi duzun.",
+  "payments.sumup.api_key_required": "SumUp-en API gakoa falta da.",
+  "payments.sumup.merchant_required": "Ez da saltokirik aukeratu.",
+  "payments.sumup.merchant": "Saltokia",
+  "payments.sumup.combobox_search": "Bilatu",
+  "payments.sumup.combobox_no_results": "Ez dago emaitzarik",
+  "payments.sumup.connect_failed": "Ez da onartu API gako hori.",
+  "payments.sumup.add_reader_heading": "Parekatu SumUp irakurgailu berri bat",
+  "payments.sumup.reader_name": "Izena",
+  "payments.sumup.pairing_code": "Parekatze-kodea",
+  "payments.sumup.reader_name_required": "Irakurgailuak ez du izenik.",
+  "payments.sumup.pairing_code_required": "Parekatze-kodea falta da.",
+  "payments.sumup.pairing_steps":
+    "Solo gailuan, amaitu saioa eta ireki «Connections», gero «Cloud API» eta azkenik «Connect». Idatzi agertzen den kodea «Parekatze-kodea» eremuan. Parekatzean, modu autonomoa desaktibatzen da.",
+  "payments.sumup.pair": "Parekatu",
+  "payments.sumup.pairing_in_progress": "Irakurgailuak berretsi zain…",
+  "payments.sumup.pairing_time_left": "Irakurgailuak berretsi zain… {time} geratzen da",
+  "payments.sumup.pairing_expired": "Parekatze-kodea iraungi da irakurgailuak berretsi aurretik.",
+  "payments.sumup.pairing_failed": "Ezin izan da irakurgailua parekatu.",
+  "payments.sumup.try_again": "Saiatu berriro",
+  "payments.sumup.back": "Atzera",
+  "payments.sumup.help_label": "Laguntza: Parekatu SumUp irakurgailu berri bat",
+  "payments.sumup.guide_link": "Irakurri gehiago gidan",
+  "payments.sumup.pair_help":
+    "Idatzi izen bat eta Solo gailuak erakusten duen kodea, eta hautatu «Parekatu».",
+};
+
 const valencia = {
   "payments.sumup.merchant_prompt":
     "Esta clau servix per a diversos comerços. Tria quin vols connectar.",
@@ -169,7 +207,14 @@ const valencia = {
   "payments.sumup.back": "Arrere",
 } satisfies Partial<Record<keyof typeof ca, string>>;
 
-export const SUMUP_STRINGS = { en, es, "ca-ES": ca, "ca-ES-valencia": valencia, "gl-ES": gl };
+export const SUMUP_STRINGS = {
+  en,
+  es,
+  "ca-ES": ca,
+  "ca-ES-valencia": valencia,
+  "gl-ES": gl,
+  "eu-ES": eu,
+};
 
 registerCatalogue(SUMUP_STRINGS);
 

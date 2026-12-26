@@ -114,12 +114,47 @@ const ca = {
   "payments.stripe.cancel": "Cancel·la",
 } satisfies Record<keyof typeof en, string>;
 
+const eu: Record<keyof typeof en, string> = {
+  "payments.stripe.name": "Stripe",
+  "payments.stripe.connect_heading": "Konektatu Stripe",
+  "payments.stripe.secret_key": "Gako sekretua",
+  "payments.stripe.show_secret_key": "Erakutsi gako sekretua",
+  "payments.stripe.hide_secret_key": "Ezkutatu gako sekretua",
+  "payments.stripe.show_webhook_secret": "Erakutsi sinatzeko sekretua",
+  "payments.stripe.hide_webhook_secret": "Ezkutatu sinatzeko sekretua",
+  "payments.stripe.secret_shown": "Sekretua ikusgai",
+  "payments.stripe.secret_hidden": "Sekretua ezkutatuta",
+  "payments.stripe.webhook_secret": "Webhook-a sinatzeko sekretua",
+  "payments.stripe.success_url": "Arrakastaren URLa",
+  "payments.stripe.cancel_url": "Ezeztapenaren URLa",
+  "payments.stripe.connect": "Konektatu",
+  "payments.stripe.connected_as": "{name} gisa konektatuta",
+  "payments.stripe.secret_key_required": "Idatzi Stripeko gako sekretua",
+  "payments.stripe.connect_failed": "Ez da onartu gako sekretu hori.",
+  "payments.stripe.add_reader_heading": "Gehitu Stripe irakurgailu bat",
+  "payments.stripe.reader_name": "Izena",
+  "payments.stripe.reader_id": "Irakurgailuaren IDa",
+  "payments.stripe.reader_id_hint": "tmr_ aurrizkia du",
+  "payments.stripe.reader_id_unknown": "Ez da aurkitu Stripe irakurgailuaren IDa.",
+  "payments.stripe.reader_name_required": "Irakurgailuak ez du izenik.",
+  "payments.stripe.reader_id_required": "Stripe irakurgailuaren IDa falta da.",
+  "payments.stripe.save": "Gorde",
+  "payments.stripe.cancel": "Utzi",
+};
+
 const valencia = {
   "payments.stripe.add_reader_heading": "Afig un lector Stripe",
   "payments.stripe.save": "Guarda",
 } satisfies Partial<Record<keyof typeof ca, string>>;
 
-export const STRIPE_STRINGS = { en, es, "ca-ES": ca, "ca-ES-valencia": valencia, "gl-ES": gl };
+export const STRIPE_STRINGS = {
+  en,
+  es,
+  "ca-ES": ca,
+  "ca-ES-valencia": valencia,
+  "gl-ES": gl,
+  "eu-ES": eu,
+};
 
 registerCatalogue(STRIPE_STRINGS);
 

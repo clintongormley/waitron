@@ -194,7 +194,7 @@ describe("stripe-add-reader", () => {
     expect(input.placeholder).toBe(t("payments.stripe.reader_id_hint"));
   });
 
-  it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"])(
+  it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"])(
     "puts a reader id Stripe does not know under the Reader ID field, leaving Save working in %s",
     async (locale) => {
       setLocale(locale);

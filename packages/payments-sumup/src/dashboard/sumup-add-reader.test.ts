@@ -879,7 +879,7 @@ describe("sumup-add-reader", () => {
     }
   });
 
-  it.each(["ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
+  it.each(["ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"] as const)(
     "words pairing and expiry in %s",
     async (locale) => {
       setLocale(locale);

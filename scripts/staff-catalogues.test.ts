@@ -2091,6 +2091,16 @@ const topics: {
     base: { ...BOOKINGS_STRINGS["gl-ES"], ...localizedCodeText(BOOKINGS_CODE_MESSAGES, "gl-ES") },
   },
   {
+    name: "Basque Dashboard Stripe",
+    english: STRIPE_STRINGS.en,
+    base: STRIPE_STRINGS["eu-ES"],
+  },
+  {
+    name: "Basque Dashboard SumUp",
+    english: SUMUP_STRINGS.en,
+    base: SUMUP_STRINGS["eu-ES"],
+  },
+  {
     name: "Galician Dashboard Stripe",
     english: STRIPE_STRINGS.en,
     base: STRIPE_STRINGS["gl-ES"],
