@@ -544,7 +544,7 @@ it.each([
   ["cash", "settled", `Give the customer ${money("500.00")} in cash.`],
   ["outside_waitron", "open", `Refunded ${money("500.00")} outside Waitron.`],
 ] as const)(
-  "Refund the difference by %s with the bill then %s closes Pay and says so",
+  "Refund the difference by %s with the bill then %s closes Pay, says so and prints a closed bill's receipt",
   async (way, status, message) => {
     let owed = balanceOf({
       total: "500.00",
@@ -558,7 +558,9 @@ it.each([
       .fn()
       .mockRejectedValueOnce({ code: "bill.overpaid", status: 409 })
       .mockImplementationOnce(async () => (owed = nothing));
+    const printReceipt = vi.fn().mockResolvedValue(undefined);
     const api = stubApi({
+      printReceipt,
       getTill: vi.fn().mockResolvedValue(readerTill),
       getPartyBills: vi.fn().mockResolvedValue([billOf({ bookingPaymentWaiting: true })]),
       getBillBalance: vi.fn(async () => owed),
@@ -580,5 +582,6 @@ it.each([
       }),
     );
     expect(el.shadowRoot!.querySelector("till-bill-pay-dialog")).toBeNull();
+    expect(printReceipt).toHaveBeenCalledTimes(status === "settled" ? 1 : 0);
   },
 );
