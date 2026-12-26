@@ -2351,6 +2351,9 @@ cuenta como estaba. **Queda por pagar** baja en el importe del pago, y cobras el
 la cuenta por 0,00 € y la cuenta queda pagada. En los dos casos, la factura de la cuenta lista los
 platos y después descuenta el pago con su número de factura, su fecha y su importe.
 
+Si **Aplicar** o **Quedarse con la diferencia** cierra la cuenta y envía platos a cocina,
+Waitron te pregunta antes por las alergias si aún no has respondido para este grupo.
+
 Descontarlo es definitivo. El pago se queda en esta cuenta: ninguna caja puede volver a descontarlo
 y, si se reabre la cuenta impresa, sigue en la cuenta reabierta. Esa noche no mueve dinero, así que
 el arqueo del día no lo incluye.

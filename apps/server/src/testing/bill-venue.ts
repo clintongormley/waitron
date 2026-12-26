@@ -59,6 +59,7 @@ import {
   ALL_MODULES,
   enabledBookingPayments,
   enabledCustomerBookings,
+  enabledFloorAnnotators,
   VENUE_SERVICE,
 } from "../modules.js";
 import { createTable } from "./live-table.js";
@@ -367,6 +368,7 @@ export async function provisionBillVenue(
         pool,
         bookingPayments: enabledBookingPayments(ALL_MODULES),
         customerBookings: enabledCustomerBookings(ALL_MODULES),
+        floorAnnotators: enabledFloorAnnotators(ALL_MODULES),
         ...(disk === undefined ? {} : { disk }),
         ...(workforceEnabled === undefined ? {} : { workforceEnabled }),
         ...(clockUnconfirmed === undefined ? {} : { clockUnconfirmed }),

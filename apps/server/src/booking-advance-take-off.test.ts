@@ -1,8 +1,11 @@
+import { createTable } from "./testing/live-table.js";
+import { insertTabRound, priceTabRound } from "./working-order-open.js";
 import { cancelItemHttp, cancelReasonId } from "./testing/cancel-line.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  activityLog,
   deviceProfiles,
   invoiceDeliveries,
   readVenueClock,
@@ -20,11 +23,11 @@ import { computeDailyClose } from "@waitron/reporting";
 import { AppError, businessDayAt, saleId as brandSaleId } from "@waitron/shared";
 import { getBillBalance } from "./bill-balance.js";
 import { readPaymentsByBill } from "./bill-payment-rows.js";
-import { ALL_MODULES, enabledFloorAnnotators } from "./modules.js";
+import { ALL_MODULES, VENUE_SERVICE, enabledFloorAnnotators } from "./modules.js";
 import { closedBillMoney } from "./closed-bill-money.js";
 import { readReceiptPayments } from "./receipt-payments.js";
 import { advanceBills, type AdvanceVenue } from "./testing/advance-bills.js";
-import { inTx, send, type BillVenue } from "./testing/bill-venue.js";
+import { withTablePayFirst, inTx, send, type BillVenue } from "./testing/bill-venue.js";
 import { addTabRound } from "./testing/order-writer-fixture.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { reopenInPlace } from "./testing/split-after-print-fixture.js";
@@ -655,4 +658,122 @@ describe("Taking a booking's payment off a bill completes the booking", () => {
     expect(written()).toEqual(before);
     expect(await bookingStatus(bookingId)).toBe("booked");
   });
+
+  it.each(["10.00", "12.00", "5.00"])(
+    "checks allergies only when the %s advance closes a pay-first table",
+    (amount) =>
+      withTablePayFirst(venue, async () => {
+        const day = venueToday();
+        const tableId = (
+          await inTx(venue, (tx) =>
+            createTable(tx, { label: randomUUID().slice(0, 8), zoneId: venue.zoneId }),
+          )
+        ).id;
+        const bookingTime = new Intl.DateTimeFormat("en-GB", {
+          timeZone: "Europe/Madrid",
+          hour: "2-digit",
+          minute: "2-digit",
+        }).format(new Date());
+        const [booking] = await inTx(venue, (tx) =>
+          tx
+            .insert(bookings)
+            .values({
+              bookingDate: day,
+              bookingTime,
+              partySize: 2,
+              contactName: "Green",
+              tableId,
+              createdBy: venue.adminId,
+            })
+            .returning({ id: bookings.id }),
+        );
+        const bookingId = booking!.id;
+        const advance = await issueBookingPayment(
+          at,
+          { bookingId, tableId, day },
+          { amount, invoice: "ticket" },
+        );
+        const seat = await send(venue.app, venue.cookie, "POST", `/api/tables/${tableId}/seat`, {
+          bookingId,
+        });
+        expect(seat.status, JSON.stringify(seat.json)).toBe(200);
+        const id = seat.json.tabId as string;
+        await inTx(venue, async (tx) => {
+          const round = await priceTabRound(tx, venue.cfg, id, [
+            { menuItemId: venue.offerFor("Croquettes"), quantity: "1" },
+          ]);
+          await insertTabRound(tx, venue.cfg, round, round.rows);
+        });
+        const read = () =>
+          venue.db.all(
+            sql`select l.sent_at, t.id as ticket from working_order_lines l left join ticket_items t on t.working_order_line_id=l.id where l.working_order_id=${id}`,
+          );
+        expect(read()).toEqual([{ sent_at: null, ticket: null }]);
+
+        const partyId = seat.json.partyId as string;
+        const submissionId = randomUUID();
+        const keep = amount === "12.00";
+        const apply = () =>
+          send(venue.app, venue.cookie, "POST", `/api/working-orders/${id}/booking-payments`, {
+            submissionId,
+            advanceSaleId: advance,
+            ...(keep
+              ? {
+                  keepDifference: true,
+                  expectedKept: "2.00",
+                  override: { personId: venue.adminId, pin: "1234" },
+                }
+              : {}),
+          });
+        if (amount === "5.00") {
+          expect(await apply()).toMatchObject({ status: 200, json: { outstanding: "5.00" } });
+          expect(read()).toEqual([{ sent_at: null, ticket: null }]);
+          return;
+        }
+        const kept = () =>
+          inTx(venue, async (tx) =>
+            (await tx.select().from(activityLog).where(eq(activityLog.subjectId, id))).filter(
+              (row) => row.kind === "bill.booking_payment_difference_kept",
+            ),
+          );
+        const alerts = () =>
+          venue.db.all(sql`select params from incidents where code='route.dish_not_sent'`);
+        const before = written();
+        const prior = await statusOf(id);
+        const warnings = alerts();
+        expect(await apply()).toMatchObject({
+          status: 409,
+          json: { code: "allergy.unanswered", params: { partyId } },
+        });
+        expect(written()).toEqual(before);
+        expect(await statusOf(id)).toBe(prior);
+        expect(await bookingStatus(bookingId)).toBe("seated");
+        expect(await restOf(id)).toBeUndefined();
+        expect(await kept()).toHaveLength(0);
+        expect(read()).toEqual([{ sent_at: null, ticket: null }]);
+        expect(alerts()).toEqual(warnings);
+        await inTx(venue, (tx) =>
+          VENUE_SERVICE.writePartyAllergy(
+            tx,
+            partyId,
+            { answer: "none", guests: [] },
+            venue.operatorId,
+          ),
+        );
+        for (let i = 0; i < 2; i++)
+          expect(await apply()).toMatchObject({
+            status: 200,
+            json: {
+              status: "settled",
+              payments: [{ applied: "10.00" }],
+              bookingPaymentsWaiting: expect.not.arrayContaining([
+                expect.objectContaining({ saleId: advance }),
+              ]),
+            },
+          });
+        expect(await kept()).toHaveLength(keep ? 1 : 0);
+        expect(read()).toEqual([{ sent_at: expect.anything(), ticket: expect.anything() }]);
+        expect(alerts()).toEqual(warnings);
+      }),
+  );
 });

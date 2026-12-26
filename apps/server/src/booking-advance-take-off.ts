@@ -17,6 +17,7 @@ import { readBillBalance, type BillBalance } from "./bill-balance.js";
 import { advancesLeftWaiting } from "./booking-advance-left.js";
 import { waitingBookingAdvances } from "./booking-advance-waiting.js";
 import { fundsOf, readBillFigures, readHeld } from "./bill-payment-rows.js";
+import { assertPaymentAllergyAnswered } from "./bill-payment-allergy.js";
 import { issueWhenFullyPaid } from "./bill-payment-settlement.js";
 import { checkTradingFor, findSubmission } from "./bill-payments.js";
 import { pinnedAt } from "./issue-moment.js";
@@ -196,7 +197,7 @@ export async function takeOffBookingAdvance(
     cfg,
     workingOrderId,
     operator.personId,
-    {},
+    { beforeClosing: () => assertPaymentAllergyAnswered(tx, workingOrderId, order.partyId) },
   );
   return readBillBalance(tx, workingOrderId, {
     waiting: { seats: deps.bookingPayments, now: reading.instant },
