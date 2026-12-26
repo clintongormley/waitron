@@ -47,7 +47,6 @@ export const findBillSheetStyles = css`
   }
   .sheet-more {
     ${menuPanelButtonStyles}
-    --wt-button-justify: initial;
     padding: var(--wt-space-2) var(--wt-menu-row-padding-start);
   }
   .strip {
