@@ -248,6 +248,8 @@ async function openWays(...ways: ("collection" | "tables")[]) {
           save: vi.fn(),
           readCodes: vi.fn(),
           print: vi.fn(),
+          readPrinters: vi.fn(),
+          printOn: vi.fn(),
           replace: vi.fn(),
           watchSettings: vi.fn(() => () => {}),
           readSettings: vi.fn(),

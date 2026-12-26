@@ -457,7 +457,7 @@ it("prints one area's table codes and replaces only the chosen tables' codes wit
       tables: { id: string; label: string; code: string }[];
     };
     expect(body.origin).toBe("https://garden.example");
-    expect(body).toMatchObject({ venueName: "Main room", language: "gl" });
+    expect(body).toMatchObject({ venueName: "Main room" });
     return body.tables;
   };
   expect(await (await post(area(randomUUID()))).json()).toMatchObject({

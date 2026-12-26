@@ -239,7 +239,6 @@ it("lists each zone's tables in number order, or null without an online address"
   const sheet = (...labels: string[]) => ({
     origin: "https://garden.example",
     venueName: "Garden",
-    language: "en",
     tables: labels.map((label) => ({ ...table(label), code: label })),
   });
   const path = (id: string) => `/management-api/zones/${id}/table-codes`;

@@ -316,7 +316,6 @@ export function mountManagementFloorRoutes(app: Hono, deps: ManagementApiDeps, l
     const words = matchLanguage([defaultLanguage], OUTPUT_LANGUAGES) ?? "en";
     return {
       venueName: doc.name,
-      language: defaultLanguage,
       note: TABLE_LABEL_NOTE[words as OutputLanguage],
       tables: tables.map(({ id, label, zoneId }) => ({ id, label, zoneId, code: codes.get(id)! })),
     };
