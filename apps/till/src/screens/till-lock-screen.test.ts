@@ -1,3 +1,4 @@
+import { expectAtEdges } from "../../test/page-layout.js";
 import "../till-app-icons.js";
 import { modeBadge } from "../widgets/floor-clock-controls.js";
 import { PERSON_HEADER } from "@waitron/shared";
@@ -115,6 +116,121 @@ afterEach(() => {
 });
 
 describe("till-lock-screen", () => {
+  it("retries a blocked order beep on the next reminder after a tap", async () => {
+    const { el } = await mountWidget<TillLockScreen>("till-lock-screen", {
+      api: stubApi(),
+      deviceId: "till",
+    });
+    await flush(el);
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    const play = vi
+      .spyOn(HTMLMediaElement.prototype, "play")
+      .mockRejectedValueOnce(new DOMException("Blocked", "NotAllowedError"));
+    onTestFinished(() => {
+      vi.useRealTimers();
+      play.mockRestore();
+    });
+    el.waitingTables = ["Table 12"];
+    await flush(el);
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(query(el, "till-notice-strip")).toBeVisible();
+    await userEvent.click(query(el, '[data-person="p1"]')!);
+    vi.advanceTimersByTime(20_000);
+    expect(play).toHaveBeenCalledTimes(2);
+    await expect(play.mock.results[1]!.value).resolves.toBeUndefined();
+  });
+
+  it("shows the waiting order above a long staff list across the full sign-in width", async () => {
+    onTestFinished(resetPage);
+    await pageAt(390, 667);
+    const staff = Array.from({ length: 14 }, (_, i) => ({
+      personId: String(i),
+      displayName: "Staff " + (i + 1),
+    }));
+    const { el } = await mountWidget<TillLockScreen>("till-lock-screen", {
+      api: stubApi({ listStaff: async () => staff }),
+      deviceId: "till",
+    });
+    await flush(el);
+    el.waitingTables = ["Table 12"];
+    await flush(el);
+    const bar = query(el, "till-notice-strip")!;
+    expect(bar.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      query(el, ".chooser-screen")!.getBoundingClientRect().top,
+    );
+    await expectAtEdges(bar, "waiting order");
+  });
+
+  it("shows all of Review above the PIN keys on a short phone", async () => {
+    onTestFinished(resetPage);
+    await pageAt(390, 667);
+    const { el } = await mountWidget<TillLockScreen>("till-lock-screen", {
+      api: stubApi(),
+      deviceId: "till",
+    });
+    await flush(el);
+    click(el, '[data-person="p1"]');
+    await flush(el);
+    el.waitingTables = ["Table 12"];
+    await flush(el);
+    const button = query(el, "till-notice-strip")!.shadowRoot!.querySelector("wt-button")!;
+    expect(button.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      query(el, ".pin-notices")!.getBoundingClientRect().bottom,
+    );
+  });
+
+  it("keeps the keys still while typing a PIN", async () => {
+    onTestFinished(resetPage);
+    await pageAt(390, 844);
+    const { el } = await mountWidget<TillLockScreen>("till-lock-screen", {
+      api: stubApi(),
+      deviceId: "till",
+    });
+    await flush(el);
+    click(el, '[data-person="p1"]');
+    await flush(el);
+    await press(el, "1");
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    const keys = () =>
+      Array.from(query(el, "till-numeric-pad")!.shadowRoot!.querySelectorAll("[data-key]"), (key) =>
+        key.getBoundingClientRect().toJSON(),
+      );
+    const before = keys();
+    expect(before.filter((key) => key.width > 0 && key.height > 0)).toHaveLength(12);
+    const buzz = vi.spyOn(navigator, "vibrate").mockReturnValue(false);
+    onTestFinished(() => {
+      vi.useRealTimers();
+      buzz.mockRestore();
+    });
+    el.waitingTables = ["Table 12"];
+    await flush(el);
+    expect(keys()).toEqual(before);
+    expect(query(el, "till-notice-strip")).toBeNull();
+    expect(buzz.mock.calls).toEqual([[200]]);
+    vi.advanceTimersByTime(19_999);
+    el.waitingTables = ["Table 12"];
+    await flush(el);
+    expect(buzz).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(1);
+    expect(buzz.mock.calls).toEqual([[200], [200]]);
+    await press(el, "backspace");
+    await flush(el);
+    expect(query(el, "till-notice-strip")).toBeVisible();
+    buzz.mockClear();
+    el.waitingTables = ["Table 12", "Table 13"];
+    await flush(el);
+    expect(buzz.mock.calls).toEqual([[200]]);
+    el.waitingTables = [];
+    await flush(el);
+    vi.advanceTimersByTime(20_000);
+    expect(buzz).toHaveBeenCalledTimes(1);
+    el.waitingTables = ["Table 14"];
+    await flush(el);
+    el.remove();
+    vi.advanceTimersByTime(20_000);
+    expect(buzz).toHaveBeenCalledTimes(2);
+  });
+
   it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
     "shows a failed recovery email and the wait in the code prompt’s place in %s",
     async (locale) => {

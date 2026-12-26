@@ -1,4 +1,6 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { mapLook } from "./state/floor-look.js";
+import { usePressClock, pastEarlyPress } from "./widgets/early-press.test-helpers.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import type { PartyAllergyRead } from "@waitron/module";
 import type { TableSignal } from "@waitron/shared";
@@ -1118,4 +1120,148 @@ it("answers a free table call and clears seating and allergy jobs separately", a
   await expect
     .element(page.getByRole("button", { name: /^(On my way|OK) ·/ }))
     .not.toBeInTheDocument();
+});
+
+describe("phone orders", () => {
+  usePressClock();
+  const phoneOrder = () => ({
+    tableId: "t4",
+    submissionId: "phone-4",
+    room: "Garden",
+    table: "Table 4",
+    alert: false,
+    reasons: ["first"],
+    previous: { dishes: 0, cents: 0 },
+    lines: [],
+    arrivedAt: new Date(Date.now() - 125000).toISOString(),
+    cents: 1200,
+    dishes: 1,
+  });
+
+  it("marks the room and map while a free table waits for its first order", async () => {
+    const el = await phone({
+      getTablesState: async () => [table9],
+      getGuestOrders: async () => [{ ...phoneOrder(), tableId: table9.id }],
+    });
+    await expect.element(page.getByRole("button", { name: /^Review ·/ })).toBeVisible();
+    const screen = floor(el)!;
+    expect(mapLook(screen.tables, Date.now())).toMatchObject({
+      fill: "warning",
+      kinds: ["phone-order"],
+      job: { text: "Order waiting" },
+    });
+    await openAllZones(shell(el));
+    await expect.element(page.getByText("Order waiting", { exact: true })).toBeVisible();
+  });
+
+  it("allows orders from a neighbouring table at the same party", async () => {
+    const party = { tableIds: ["t4", "t7"] };
+    const answerGuestJob = vi.fn(async () => {});
+    const el = await phone({
+      getTablesState: async () => [seated({}, party), seated({ id: "t7", label: "7" }, party)],
+      getGuestOrders: async () => [
+        { tableId: "t4", submissionId: "phone-4", reason: "declined", zoneId: table7.zoneId },
+      ],
+      answerGuestJob,
+    });
+    const root = floor(el)!.shadowRoot!;
+    await userEvent.click(
+      root.querySelector(".floor-job-tables")!.shadowRoot!.querySelector("button")!,
+    );
+    root
+      .querySelector('[data-floor-table="t7"]')!
+      .dispatchEvent(
+        new MouseEvent("contextmenu", { bubbles: true, composed: true, cancelable: true }),
+      );
+    await page.getByRole("button", { name: "Allow online orders" }).click({ timeout: 1500 });
+    expect(answerGuestJob).toHaveBeenCalledWith("t4", { kind: "allow", submissionId: "phone-4" });
+  });
+
+  it("keeps Calling and Review in one table row", async () => {
+    const order = phoneOrder();
+    const el = await phone({
+      getTablesState: async () => [
+        seated({ signals: [{ kind: "calling", dueAt: order.arrivedAt }] }),
+      ],
+      getGuestOrders: async () => [order],
+    });
+    const review = page.getByRole("button", { name: /^Review · .*4$/ });
+    await expect.element(review).toBeVisible();
+    await expect.element(page.getByRole("button", { name: /^On my way · .*4$/ })).toBeVisible();
+    const rows = floor(el)!.shadowRoot!.querySelectorAll('[data-job-table="t4"]');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.textContent).toContain("Order waiting · 2 min");
+    await review.click();
+    await expect.element(page.getByRole("dialog", { name: "Table 4" })).toBeVisible();
+  });
+
+  it.each([
+    [seated({ signals: [] }), "1 table seated, nothing needed"],
+    [{ ...table9, id: "t4", label: "4", shortName: "4" }, "1 table free"],
+  ] as const)(
+    "reviews a quiet phone order and restores the count after declining (%#)",
+    async (row, heading) => {
+      const answerGuestJob = vi.fn(async () => {});
+      const order = phoneOrder();
+      const el = await phone({
+        getTablesState: async () => [row],
+        getGuestOrders: async () => [order],
+        answerGuestJob,
+      });
+      const review = page.getByRole("button", { name: /^Review · .*4$/ });
+      await expect.element(review, { timeout: 2000 }).toBeVisible();
+      expect(floor(el)!.shadowRoot!.textContent).toContain("Order waiting · 2 min");
+      expect(floor(el)!.shadowRoot!.querySelector(".floor-job-tables")).toBeNull();
+      await review.click();
+      await expect.element(page.getByRole("dialog", { name: "Table 4" })).toBeVisible();
+      expect(el.shadowRoot!.querySelector("wt-dialog")!.description).toBe("Garden");
+      pastEarlyPress();
+      pastEarlyPress();
+      await page.getByRole("button", { name: "Decline" }).click();
+      await vi.waitFor(() =>
+        expect(answerGuestJob).toHaveBeenCalledWith(
+          "t4",
+          {
+            kind: "decline",
+            submissionId: "phone-4",
+          },
+          { signal: expect.any(AbortSignal) },
+        ),
+      );
+      const root = floor(el)!.shadowRoot!;
+      const allow = page.getByRole("button", { name: "Allow online orders" });
+      await vi.waitFor(() =>
+        expect(root.querySelector(".floor-job-tables")?.getAttribute("heading")).toBe(heading),
+      );
+      expect(root.querySelector('[data-job-table="t4"]')).toBeNull();
+      await expect.element(allow).not.toBeInTheDocument();
+      await userEvent.click(
+        root.querySelector(".floor-job-tables")!.shadowRoot!.querySelector("button")!,
+      );
+      root
+        .querySelector('[data-floor-table="t4"]')!
+        .dispatchEvent(
+          new MouseEvent("contextmenu", { bubbles: true, composed: true, cancelable: true }),
+        );
+      await expect.element(allow).toBeVisible();
+      const icon = allow.element().querySelector('wt-icon[slot="leading"]');
+      if (row.party === null) expect(icon).toBeNull();
+      else {
+        expect(icon).toBeVisible();
+        expect(icon).toHaveAttribute("name", "menu-undo");
+      }
+      expect(allow.element()).toHaveAttribute("data-row-choice");
+      await allow.click();
+      await vi.waitFor(() =>
+        expect(answerGuestJob).toHaveBeenCalledWith("t4", {
+          kind: "allow",
+          submissionId: "phone-4",
+        }),
+      );
+      await expect.element(allow).not.toBeInTheDocument();
+      expect(
+        floor(el)!.shadowRoot!.querySelector(".floor-job-tables")?.getAttribute("heading"),
+      ).toBe(heading);
+    },
+  );
 });

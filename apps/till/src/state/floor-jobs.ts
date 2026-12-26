@@ -1,3 +1,4 @@
+import type { GuestOrder } from "../api/floor-api.js";
 import { compareStationNames, type ReadyAtStation } from "@waitron/shared";
 import type { FloorCueIcon } from "@waitron/ui";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
@@ -104,7 +105,11 @@ export function nextJobMinute(rows: readonly { since: number }[], now: number): 
 function listedKinds(table: TableState, kinds: readonly MapKind[]): MapKind[] {
   const collecting = signalOf(table.signals, "ready")?.byStation.length;
   return kinds.filter(
-    (kind) => kind !== "nothing-needed" && kind !== "free" && !(kind === "ready" && collecting),
+    (kind) =>
+      kind !== "phone-order" &&
+      kind !== "nothing-needed" &&
+      kind !== "free" &&
+      !(kind === "ready" && collecting),
   );
 }
 
@@ -183,7 +188,28 @@ function otherJob(
   };
 }
 
-export function floorJobs(tables: readonly TableState[], now: number) {
+export interface OrderJobs {
+  orders: GuestOrder[];
+  busy: string | undefined;
+  choose(order: GuestOrder): void;
+}
+export function floorJobs(tables: readonly TableState[], now: number, jobs?: OrderJobs) {
+  const orders =
+    jobs?.orders.flatMap((order) => {
+      if (!("alert" in order)) return [];
+      const table = tables.find((t) => t.id === order.tableId);
+      return table
+        ? [
+            {
+              table,
+              name: shownName(table),
+              order,
+              busy: jobs.busy === order.submissionId,
+              choose: () => jobs.choose(order),
+            },
+          ]
+        : [];
+    }) ?? [];
   const kinds = new Map(tables.map((table) => [table, mapKinds(table, now)]));
   const listed = new Map(tables.map((table) => [table, listedKinds(table, kinds.get(table)!)]));
   const members = new Map<string, TableState[]>();
@@ -230,15 +256,20 @@ export function floorJobs(tables: readonly TableState[], now: number) {
   const stations = floorCollectionJobs(tables).map((rows) =>
     rows.map((job) => (notSent.has(job.table) ? { ...job, notSent: true as const } : job)),
   );
-  const calm = tables.filter(
+  const idle = tables.filter((table) => !orders.some((job) => job.table === table));
+  const calm = idle.filter(
     (table) => table.party !== null && kinds.get(table)!.every((kind) => kind === "nothing-needed"),
   );
-  const free = tables.filter(
+  const free = idle.filter(
     (table) => kinds.get(table)!.includes("free") && !kinds.get(table)!.includes("moving"),
   );
   const nextChange = Math.min(
+    nextJobMinute(
+      orders.map(({ order }) => ({ since: Date.parse(order.arrivedAt) })),
+      now,
+    ),
     nextJobMinute(other, now),
     ...stations.map((rows) => nextJobMinute(rows, now)),
   );
-  return { stations, other, calm, free, nextChange };
+  return { orders, stations, other, calm, free, nextChange };
 }

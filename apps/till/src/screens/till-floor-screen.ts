@@ -147,6 +147,7 @@ export class TillFloorScreen extends LitElement {
   @property({ attribute: false }) operatorSession = 0;
   @property({ attribute: false }) personId = "";
   @property({ attribute: false }) canChangeToday = false;
+  @property({ attribute: false }) orderJobs?: import("../state/floor-jobs.js").OrderJobs;
   @property({ attribute: false }) canAnswerWarnings = false;
   @property({ attribute: false }) canCollectFloorJobs = false;
   @property({ attribute: false }) floorBillRequest?: FloorBillRequest;
@@ -654,7 +655,7 @@ export class TillFloorScreen extends LitElement {
       !this.#showAllZones &&
       firstRead === undefined &&
       empty === nothing
-        ? floorJobs(listed, this.#drawnAt)
+        ? floorJobs(listed, this.#drawnAt, this.orderJobs)
         : null;
     const jobList =
       jobs === null

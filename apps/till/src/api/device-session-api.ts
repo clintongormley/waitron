@@ -265,6 +265,7 @@ export interface StaffNotice {
 /** `GET /api/device/equipment` success. The two notice keys are optional: a read without them
  * has no notices. */
 export interface DeviceEquipmentRead extends DeviceEquipment {
+  waitingTables?: string[];
   notices?: StaffNotice[];
   /** Owners whose notice check failed on this read. */
   noticesUnavailable?: string[];

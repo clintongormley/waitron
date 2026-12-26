@@ -84,9 +84,9 @@ files:
 
 ## PR 2a · Review from the assigned till or the table’s row
 
-With several open bills after seating, explain to the waiter that the order was not sent because the guest needs to choose a bill. With one open bill, Accept uses it directly (watcher 26 Dec 02:20).
+With several open bills after seating, explain to the waiter that the order was not sent because the guest has not chosen a bill. With one open bill, Accept uses it directly (watcher 26 Dec 02:20).
 
-Estimate 700 product and 550 test lines for the till and staff guides.
+The watcher cleared up to 1,100 product lines and 1,000 test lines on 26 Dec at 03:23 for the review corrections. Leave any remaining polish for a separate change.
 
 Lane A designs the A2373 window. K supplies assignment storage and the two limits in PR 1.
 
@@ -100,37 +100,62 @@ After 90 seconds alert every open till serving the room, even without an assigne
 - [ ] In `guest-order-alert.ts` handle blocked sound and unavailable vibration. A search for `AudioContext|new Audio` in till source found no player. The 15 ms press buzz in `press-buzz.ts` serves taps. Test a freshly loaded PIN screen before any touch, then after a press. Assume silence until interaction where playback is blocked. Use device volume to quiet the beep.
 - [ ] Test a beep and longer buzz on arrival and every 20 seconds independent of button vibration. Before sign-in show only “Table 12 is waiting” («Mesa 12 está esperando»). Remember Review through name and PIN entry. Recheck permissions before opening. Sign-in alone opens nothing. Pass live updates to the PIN poll, include guest_table_orders in equipment updates and keep 15 seconds as backup. Refresh on wake and reconnect. No push to sleeping phones.
 - [ ] Test typing and payment presses in Chromium. Keep red warnings first, then oldest order, then other orders before amber and blue notices under +N. While typing a PIN freeze the bar but keep sound. Check keys at 390 px. Wait for fingers to lift before movement and use holdPressesWhileBusy with FOOT_PRESS_GUARD_MS for 400 ms on moved controls.
-- [ ] Only **Review** opens `wt-dialog`. Ignore presses underway or begun in its first 800 ms (`MOVED_PRESS_GUARD_MS`). Escape or a press outside closes it without answering. Keep the bar until answered or taken back, then clear that order everywhere. Show the next in the bar without opening it.
-- [ ] Keep the table, room, guest count, all reasons, red allergies and matching dishes, **This order** total, **Decline** and **Accept**. Show **First online order** and **48 items in this order** or **39 items sent in 10 minutes, 8 more now** (likewise for money). At full dialog height only dishes scroll, with the next row partly visible. Put failures above the buttons. After Decline offer **Allow online orders** on the table.
+- [ ] Only **Review** opens `wt-dialog`. Ignore presses underway or begun in its first 800 ms (`MOVED_PRESS_GUARD_MS`). Before answering, Escape or a press outside closes it. While waiting for the reply, Escape or Close hides Review without cancelling the request. Use the table request deadline (watcher, 26 Dec 04:04). Keep the bar until answered or taken back, then clear that order everywhere. Show the next in the bar without opening it.
+- [ ] Keep the table, room, guest count, all reasons, red allergies and matching dishes, **This order** total, **Decline** and **Accept**. Show **First online order** and **48 items in this order** or **39 items sent in 10 minutes, 8 more now** (likewise for money). At full dialog height only dishes scroll, with the next row partly visible. Show the shared button spinner during Accept. Put failures above the buttons while Review is open. If it has closed, show the table name and refusal in the floating red box (watcher, 26 Dec 04:21). After Decline offer **Allow online orders** on the table.
 - [ ] Translate screens and guides. Check EN/ES/GL at 390 and 1120 in both themes before P’s read.
 
 Land-check:
-product: 500-700
-tests: 400-550
+product: 500-1170
+tests: 400-1100
 files:
+- packages/ui/src/busy-press.ts
 - docs/developers/shared-pieces.md
 - docs/developers/design-system.md
 - apps/till/src/state/staff-notices.ts
+- apps/till/src/state/equipment-poll.ts
 - apps/till/src/guest-order-alert*.ts
+- apps/till/src/guest-order-alert.mp3
+- apps/till/src/guest-orders.ts
+- apps/till/src/state/counter-error.ts
+- apps/till/src/widgets/counter-error-message.ts
 - apps/server/src/device-api*.ts
+- docs/superpowers/plans/2026-12-24-k-a2360-table-approval.md
 - apps/server/src/device-equipment-api.test.ts
+- apps/server/src/till-api.profile-zones.test.ts
 - apps/server/src/guest-approval*.ts
 - apps/server/src/till-table-routes.ts
 - apps/till/src/till-app*.ts
 - apps/till/src/api/*-api.ts
 - apps/till/src/api/live-connection.ts
+- apps/till/src/i18n/codes.ts
+- apps/till/src/state/table-refusals.ts
+- apps/till/src/widgets/party-allergy-steps.ts
 - apps/till/src/state/floor-jobs.ts
 - apps/till/src/screens/floor-job-list.ts
+- apps/till/src/screens/till-floor-screen.ts
+- apps/till/src/till-screen-bodies.ts
 - apps/till/src/screens/till-device-equipment*.ts
 - apps/till/src/screens/till-lock-screen*.ts
 - apps/till/src/widgets/notice-strip*.ts
 - apps/till/src/widgets/guest-approval*.ts
 - apps/till/src/i18n/strings*.ts
+- apps/till/src/i18n/strings/order*.ts
+- apps/till/src/i18n/t.test.ts
 - apps/server/src/guide/*/table-service.md
 - apps/server/src/boot.ts
 - apps/server/src/table-signals.ts
 - packages/shared/src/table-signals.ts
 - apps/till/src/screens/table-party-menu.ts
+- apps/till/src/screens/till-floor-table-dialogs.ts
+- apps/till/src/widgets/floor-table-menu.ts
+- apps/till/src/widgets/table-details-sheet.ts
+- apps/till/src/widgets/table-party-actions.ts
+- apps/till/src/state/till-table-bill-navigation.ts
+- apps/till/src/widgets/floor-bar-styles.ts
+- apps/till/src/i18n/strings/floor*.ts
+- apps/till/src/state/floor-look.test.ts
+- apps/till/src/state/table-precedence.test.ts
+- apps/till/src/widgets/floor-key.test.ts
 - apps/till/src/state/floor-look.ts
 - apps/till/src/state/floor-key.ts
 - apps/till/src/widgets/floor-key.ts

@@ -172,7 +172,7 @@ function dishLabel(dish: AllergyDish) {
   return dishQuantityText(dish.name, dish.quantity, dish);
 }
 
-function containsList(allergens: ProductAllergens, codes: string[]) {
+export function containsList(allergens: ProductAllergens, codes: string[]) {
   return fill(t("allergy.contains_list"), { allergens: allergenList(allergens, codes) });
 }
 

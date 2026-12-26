@@ -37,19 +37,29 @@ export class EquipmentPoll<T = DeviceEquipment> {
     return this.#timer !== undefined;
   }
 
-  start(): void {
-    if (this.#timer === undefined)
-      this.#timer = liveGate(this.#options.live?.(), {
-        types: TILL_LIVE_TYPES.equipment!,
-        intervalMs: POLL_MS,
-        run: () => void this.#read(++this.#requested),
-        quietWhileConnected: false,
-      });
+  start(immediate = false): void {
+    if (this.#timer !== undefined) return;
+    const live = this.#options.live?.();
+    this.#timer = liveGate(live, {
+      types: TILL_LIVE_TYPES.equipment!,
+      intervalMs: POLL_MS,
+      run: () => void this.#read(++this.#requested),
+      quietWhileConnected: false,
+    });
+    if (immediate && !live?.up) this.refresh();
+  }
+
+  refresh(): void {
+    if (this.running) void this.#read(++this.#requested);
   }
 
   stop(): void {
     this.#timer?.stop();
     this.#timer = undefined;
+    this.cancelReads();
+  }
+
+  cancelReads(): void {
     for (const read of this.#reads) read.abort();
     this.#reads.clear();
   }

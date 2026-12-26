@@ -1,3 +1,4 @@
+import { formatDayLength } from "@waitron/shared";
 import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { visuallyHiddenStyles, type ZoneTab } from "@waitron/ui";
@@ -119,7 +120,9 @@ function readyRow(
   </li>`;
 }
 
-type TableRowJob = Omit<FloorOtherJob, "key" | "since">;
+type TableRowJob = Omit<FloorOtherJob, "key" | "since" | "kind"> & {
+  kind: FloorOtherJob["kind"] | "phone-order";
+};
 function jobWords({ kind, course, text, time }: TableRowJob): TemplateResult {
   if (kind === "overdue" || kind === "forgotten")
     return html`${course === undefined ? nothing : `${course} · `}<span class="floor-job-time"
@@ -136,7 +139,7 @@ export function tableRow(
   extra?: TemplateResult[],
 ): TemplateResult {
   const { table, kind, name, marks } = job;
-  const notSent = showsNotSent(job);
+  const notSent = kind !== "phone-order" && showsNotSent({ kind, marks });
   return html`<li class="floor-job" data-job=${kind} data-job-table=${table.id}>
     <button
       class="floor-job-open floor-job-table"
@@ -288,10 +291,33 @@ function guestAnswer({ kind, table, name, text }: FloorOtherJob, actions: ListAc
   );
 }
 
-function otherRows({ other }: Jobs, actions: ListActions) {
-  return other.length === 0
+function otherRows({ other, orders }: Jobs, actions: ListActions, now: number) {
+  const rows = new Map(other.map((job) => [job.key, job]));
+  const extras = new Map<FloorOtherJob, TemplateResult[]>();
+  const standalone = orders.flatMap(({ table, name, order, choose, busy }) => {
+    const job: TableRowJob = {
+      table,
+      name,
+      marks: [],
+      kind: "phone-order",
+      text: t("table.order_waiting"),
+      time: formatDayLength(elapsedMinutes(Date.parse(order.arrivedAt), now)),
+    };
+    const button = action(t("table.review_after_take_over"), name, choose, actions.offline || busy);
+    const row = rows.get(`table:${table.party?.id ?? table.id}`);
+    if (!row) return [tableRow(job, actions, button)];
+    extras.set(row, [
+      ...(extras.get(row) ?? []),
+      html`<div class="floor-job-answers floor-job-guest">
+        <span class="floor-job-words">${jobWords(job)}</span>${button}
+      </div>`,
+    ]);
+    return [];
+  });
+  return other.length === 0 && !standalone.length
     ? nothing
     : html`<ul class="floor-job-rows">
+        ${standalone}
         ${repeat(
           other,
           (job) => job.key,
@@ -309,6 +335,7 @@ function otherRows({ other }: Jobs, actions: ListActions) {
                       () => actions.moveBooking!.open(table),
                       actions.offline,
                     ),
+                extras.get(job),
               );
             }
             const warning = kind === "table-warning" ? tableWarning(table.signals) : undefined;
@@ -338,18 +365,16 @@ function otherRows({ other }: Jobs, actions: ListActions) {
                           table.movableDeliveries?.length
                         ? actionFor(t("floor.move_delivery"), () => actions.moveDelivery!(table))
                         : guestAnswer(job, actions);
-            return tableRow(
-              job,
-              actions,
-              button,
-              job.guestJobs?.map(
+            return tableRow(job, actions, button, [
+              ...(job.guestJobs?.map(
                 (extra) =>
                   html` <div class="floor-job-answers floor-job-guest">
                     <span class="floor-job-words">${jobWords(extra)}</span>
                     ${guestAnswer(extra, actions)}
                   </div>`,
-              ),
-            );
+              ) ?? []),
+              ...(extras.get(job) ?? []),
+            ]);
           },
         )}
       </ul> `;
@@ -380,9 +405,9 @@ export function floorJobList(jobs: Jobs, now: number, actions: ListActions): Tem
         : html`<h2 class="floor-job-section">${t("floor.job_to_collect")}</h2>
             ${stationRows(stations, now, actions)}`
     }
-    ${stations.length > 0 && (jobs.other.length > 0 || actions.transfers.length > 0) ? html`<h2 class="floor-job-section">${t("floor.job_other")}</h2>` : nothing}
+    ${stations.length > 0 && (jobs.orders.length > 0 || jobs.other.length > 0 || actions.transfers.length > 0) ? html`<h2 class="floor-job-section">${t("floor.job_other")}</h2>` : nothing}
     ${transferJobs(actions.transfers, now, actions.zoneId, actions.offline)}
-    ${otherRows(jobs, actions)} ${tableCount(jobs.calm, seated, actions.card)}
+    ${otherRows(jobs, actions, now)} ${tableCount(jobs.calm, seated, actions.card)}
     ${tableCount(jobs.free, free, actions.card)}
   </div>`;
 }
@@ -532,6 +557,7 @@ export const floorJobListStyles = css`
     [data-job="fire"],
     [data-job="calling"],
     [data-job="allergy"],
+    [data-job="phone-order"],
     [data-job="sat_down"],
     [data-job="overdue"],
     [data-job="unavailable"],

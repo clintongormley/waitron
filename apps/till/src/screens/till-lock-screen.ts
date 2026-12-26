@@ -1,3 +1,4 @@
+import { OrderBar } from "../guest-order-alert.js";
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -156,6 +157,9 @@ export class TillLockScreen extends LitElement {
   @property({ type: Boolean }) loggedOutByOther = false;
   @property({ type: Boolean }) clockingAvailable = true;
   @property({ attribute: false }) clockNotice?: StaffNotice;
+  readonly #bar = new OrderBar<string>(this, (table) => table);
+  @property({ attribute: false }) waitingTables: readonly string[] = [];
+  @property({ attribute: false }) reviewTable!: (table: string) => void;
   @property({ attribute: false }) notices: readonly StaffNotice[] = [];
   @property({ attribute: false }) pinFeedback?: "visit.pin_changed" | "manager_pin.saved" | "";
 
@@ -225,6 +229,7 @@ export class TillLockScreen extends LitElement {
   }
 
   override willUpdate(changed: PropertyValues): void {
+    this.#bar.update(this.waitingTables, !!this.pin);
     if (changed.has("kitchenLoading")) this.#watchKitchenRead();
     const salesResumed = changed.get("salesWait") !== undefined && this.salesWait === undefined;
     if ((salesResumed || this.#boxAnswersAgain(changed)) && this.errorKey === "login.load_failed") {
@@ -606,6 +611,7 @@ export class TillLockScreen extends LitElement {
             ? this.modeBadge
             : nothing
       }
+      ${pinScreen ? nothing : this.#waitingOrders()}
       <div
         class=${pinScreen ? "screen pin-screen" : "screen chooser-screen"}
         ?data-paired-till=${list && this.deviceId !== undefined}
@@ -641,6 +647,14 @@ export class TillLockScreen extends LitElement {
         ${this.#renderPoweredBy()}
       </div>
     `;
+  }
+
+  #waitingOrders() {
+    return this.#bar.rows.length
+      ? html`<till-notice-strip
+          .orders=${this.#bar.rows.map((table) => ({ table, review: () => this.reviewTable(table) }))}
+        ></till-notice-strip>`
+      : nothing;
   }
 
   #renderNotices() {
@@ -842,6 +856,7 @@ export class TillLockScreen extends LitElement {
         : "login.enter_pin";
     const hasNotices =
       !!this.retryBoot ||
+      this.#bar.rows.length > 0 ||
       this.notices.length > 0 ||
       this.loggedOutByOther ||
       this.clockNotice !== undefined;
@@ -859,7 +874,7 @@ export class TillLockScreen extends LitElement {
         tabindex=${hasNotices ? 0 : nothing}
       >
         ${this.retryBoot ? firstReadNotice({ failed: "boot.error" }, this.retryBoot, true) : nothing}
-        ${this.#renderNotices()}
+        ${this.#waitingOrders()} ${this.#renderNotices()}
       </div>
       <div class="pad-wrap" ?inert=${throttled}>
         <till-numeric-pad

@@ -132,6 +132,7 @@ export class TillTableDetailsSheet extends LitElement {
   /** The table's saved name, said under a heading that is a name for today; null says nothing. */
   @property({ attribute: false }) savedName: string | null = null;
   @property({ attribute: false }) now?: number;
+  @property({ attribute: false }) allowOrders?: () => void;
   @property({ type: Boolean }) actions = false;
 
   @property({ attribute: false }) tables: readonly TableState[] = [];
@@ -317,6 +318,15 @@ export class TillTableDetailsSheet extends LitElement {
         this.answeringWarnings,
       )}
       ${floorTableMenuPrimary(this.primary, () => this.#emit("details-close"))}
+      ${
+        this.allowOrders
+          ? html`<button type="button" data-row-choice @click=${this.allowOrders}>
+              <wt-menu-row label=${t("table.allow_orders")}
+                >${table.party !== null ? tableActionIcon("table.allow_orders") : nothing}</wt-menu-row
+              >
+            </button>`
+          : nothing
+      }
       ${
         this.moveDelivery && table.movableDeliveries?.length
           ? html`<button

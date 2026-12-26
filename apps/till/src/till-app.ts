@@ -1,3 +1,4 @@
+import { GuestOrders } from "./guest-orders.js";
 import { needsReceiptChoice } from "./widgets/pay-delivery.js";
 import { READ_LIMIT_MS as FLOOR_POLL_LIMIT_MS } from "./api/till-request.js";
 import { TillScreenBodies } from "./till-screen-bodies.js";
@@ -675,6 +676,7 @@ export class TillApp extends TillStartup {
   };
 
   readonly #onVisibility = (): void => {
+    if (document.visibilityState === "visible") this.#equipmentFlow.refreshOrderAlerts();
     void this.#tableDraftFlow.refresh();
     void this.#tableReads.rereadBillsOnTimer();
     void this.#tableReads.rereadOpenTableOrder();
@@ -1454,6 +1456,12 @@ export class TillApp extends TillStartup {
     ].filter((id) => id !== "");
   }
   @state() private pinClockNotice?: StaffNotice;
+  private readonly guestOrderFlow = new GuestOrders(this, {
+    api: () => this.api,
+    answered: () => this.#equipmentFlow.orderAnswered(),
+    setError: (error) => (this.errorKey = error),
+    message: (error) => errorText(error, this.tableMenus, this.tables),
+  });
   @state() private pinNotices: StaffNotice[] = [];
 
   @state() private tableSelectedMenuId = "";
@@ -1899,6 +1907,8 @@ export class TillApp extends TillStartup {
     paySheetKey: () => this.#paySheetKey(),
     fixedPayReader: () => this.#fixedPayReader(),
     paymentsStarted: () => this.#paymentsStarted,
+    takesOrders: () => this.capabilities.includes("take-orders"),
+    ...this.guestOrderFlow.callbacks,
     staffNotices: () => this.staffNotices,
     setStaffNotices: (value) => (this.staffNotices = value),
     checkTimeOffered: () => this.checkTimeOffered,
@@ -2604,6 +2614,7 @@ export class TillApp extends TillStartup {
   }
 
   override willUpdate(changed: PropertyValues): void {
+    if (changed.has("capabilities")) this.#equipmentFlow.syncOrders();
     this.#restore.decide(!this.hasUpdated);
     if (changed.has("activeTabKey") || changed.has("drill") || changed.has("api"))
       this.#kitchenEntryCounts.close();
@@ -5870,6 +5881,7 @@ export class TillApp extends TillStartup {
       openingHost: this.#openingHost,
       found: this.#foundBillPayHost,
       activeTableTitle: this.#activeTableTitle.bind(this),
+      orderJobs: () => this.guestOrderFlow.jobs(),
       canPayFromFloor: this.#canPayFromFloor.bind(this),
       cancelCredit: () => this.#cancelCredit,
       captureOwner: () => this.#captureOwner,
@@ -6045,6 +6057,7 @@ export class TillApp extends TillStartup {
         : this.staffNotices;
     return html`<till-notice-strip
         slot="notices"
+        .orders=${wordsOnly ? [] : this.guestOrderFlow.alerts()}
         .notices=${notices}
         .checkTimeOffered=${this.checkTimeOffered}
         .canOpenDrawer=${this.#mayOpenDrawer}
@@ -6132,6 +6145,8 @@ export class TillApp extends TillStartup {
         .loggedOutByOther=${this.#lockedForRefusedPerson}
         .clockNotice=${this.pinClockNotice}
         .changedOwnPinFor=${this.ownPinChangedFor}
+        .waitingTables=${this.guestOrderFlow.waitingTables}
+        .reviewTable=${this.guestOrderFlow.request}
         .notices=${this.pinNotices}
         .pinFeedback=${this.pinHandover}
         @check-again=${() => void this.router?.checkNow()}
@@ -6192,7 +6207,8 @@ export class TillApp extends TillStartup {
             )
           : nothing
       }
-      ${this.#renderPaymentsPaused()} ${this.#renderDiskStop(coveringSignIn)}
+      ${this.guestOrderFlow.render()} ${this.#renderPaymentsPaused()}
+      ${this.#renderDiskStop(coveringSignIn)}
       <div
         class="app"
         @counter-new-order=${() => {

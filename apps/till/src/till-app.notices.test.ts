@@ -1,7 +1,15 @@
-import { usePressClock } from "./widgets/early-press.test-helpers.js";
+import { deferred } from "../test/clock-app.js";
+import { TABLE_REQUEST_LIMIT_MS } from "./state/draft-request.js";
+import { TillApi } from "./api/client.js";
+import { liveReadFixture } from "../test/live-connection.js";
+import {
+  usePressClock,
+  holdPressClock,
+  pastEarlyPress,
+} from "./widgets/early-press.test-helpers.js";
 import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { commands, page, userEvent } from "vitest/browser";
 import type {
   DeviceEquipment,
   DeviceEquipmentRead,
@@ -34,6 +42,7 @@ import {
   stubApi,
   tableOrder,
   till as billPayTill,
+  orderTakingTill,
   type as typePay,
 } from "../test/bill-pay-app.js";
 import { checkBill, tabBill } from "../test/party-app-fixture.js";
@@ -104,12 +113,573 @@ async function poll(el: TillApp): Promise<void> {
   await settle(el);
 }
 
+const waiting = {
+  submissionId: "first",
+  tableId: "garden12",
+  room: "Garden",
+  table: "Table 12",
+  alert: true,
+  guests: 3,
+  allergies: ["milk"],
+  reasons: ["dishes", "cents"],
+  previous: { dishes: 39, cents: 39900 },
+  dishes: 2,
+  cents: 1250,
+  lines: [
+    {
+      name: "Soup",
+      quantity: 2,
+      variant: "Large",
+      price: "12.50",
+      options: ["Hot"],
+      extras: [
+        { name: "Cream", quantity: 1 },
+        { name: "Bread", quantity: 2 },
+      ],
+      allergens: { milk: {} },
+    },
+  ],
+};
+
 usePressClock();
 describe("the staff notices an open till keeps", () => {
   beforeEach(() => vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] }));
   afterEach(() => {
     vi.useRealTimers();
     cleanupWidgets();
+  });
+
+  it("waits for release before moving a signed-in screen and ignores a quick second tap", async () => {
+    const { el, api } = await mountAtPin(vi.fn().mockResolvedValue(withNotices([])));
+    let orders: unknown[] = [];
+    const client = new TillApi("", async () => Response.json(orders));
+    api.getGuestOrders = client.getGuestOrders.bind(client);
+    await signIn(el);
+    await settle(el);
+    holdPressClock();
+    const shell = el.shadowRoot!.querySelector("till-shell")!;
+    shell.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, composed: true }));
+    orders = [waiting];
+    await poll(el);
+    const action = () => strip(el).node?.shadowRoot?.querySelector("[data-order-strip] wt-button");
+    expect(action()).toBeNull();
+    window.dispatchEvent(new PointerEvent("pointerup"));
+    await vi.waitFor(() => expect(action()).toBeVisible());
+    await userEvent.click(action()!);
+    expect(el.shadowRoot!.querySelector("wt-dialog")).toBeNull();
+    pastEarlyPress();
+    await userEvent.click(action()!);
+    expect(el.shadowRoot!.querySelector("wt-dialog")?.heading).toBe("Table 12");
+  });
+
+  it("forgets a locked Review when the table leaves the waiting list", async () => {
+    const read = vi.fn().mockResolvedValue({ ...withNotices([]), waitingTables: ["Table 12"] });
+    const { el, api } = await mountAtPin(read);
+    await poll(el);
+    const lock = el.shadowRoot!.querySelector("till-lock-screen")!;
+    const bar = () => lock.shadowRoot!.querySelector("till-notice-strip")?.shadowRoot;
+    pastEarlyPress();
+    await userEvent.click(bar()!.querySelector("wt-button")!);
+    read.mockResolvedValue(withNotices([]));
+    await poll(el);
+    expect(bar()?.textContent ?? "").not.toContain("Table 12");
+    const client = new TillApi("", async () => Response.json([waiting]));
+    api.getGuestOrders = client.getGuestOrders.bind(client);
+    await signIn(el);
+    await settle(el);
+    expect(strip(el).node?.shadowRoot?.textContent).toContain("Garden · Table 12");
+    expect(el.shadowRoot!.querySelector("wt-dialog")).toBeNull();
+  });
+
+  it.each([true, false])(
+    "uses a locked Review only on the first authorised read (alert %s)",
+    async (alert) => {
+      const { el, api } = await mountAtPin(
+        vi.fn().mockResolvedValue({ ...withNotices([]), waitingTables: ["Table 12"] }),
+      );
+      await poll(el);
+      const lock = el.shadowRoot!.querySelector("till-lock-screen")!;
+      const bar = lock.shadowRoot!.querySelector("till-notice-strip")?.shadowRoot;
+      expect(bar?.textContent ?? "").toContain("Table 12 is waiting");
+      pastEarlyPress();
+      await userEvent.click(bar!.querySelector("wt-button")!);
+      expect(el.shadowRoot!.querySelector("wt-dialog")).toBeNull();
+      const order = {
+        ...waiting,
+        alert,
+        allergies: null,
+        reasons: ["first"],
+        previous: { dishes: 0, cents: 0 },
+      };
+      const client = new TillApi("", async () => Response.json([order]));
+      api.getGuestOrders = client.getGuestOrders.bind(client);
+      await signIn(el);
+      await settle(el);
+      const dialog = () => el.shadowRoot!.querySelector("wt-dialog");
+      if (alert) {
+        expect(dialog()?.heading).toBe("Table 12");
+        expect(dialog()?.open).toBe(true);
+        expect(dialog()?.textContent).toContain(en["table.first_online"]);
+      } else {
+        expect(dialog()).toBeNull();
+        order.alert = true;
+        await poll(el);
+        expect(strip(el).node?.shadowRoot?.textContent).toContain("Garden · Table 12");
+        expect(dialog()).toBeNull();
+      }
+    },
+  );
+
+  it.each(["backdrop", "Escape"])(
+    "leaves the waiting bar after closing Review by %s",
+    async (how) => {
+      const { el, api } = await mountAtPin(vi.fn().mockResolvedValue(withNotices([])));
+      const client = new TillApi("", async () => Response.json([waiting]));
+      api.getGuestOrders = client.getGuestOrders.bind(client);
+      await signIn(el);
+      await settle(el);
+      const review = () =>
+        strip(el).node!.shadowRoot!.querySelector("[data-order-strip] wt-button")!;
+      pastEarlyPress();
+      holdPressClock();
+      await userEvent.click(review());
+      const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
+      expect(dialog.open).toBe(true);
+      if (how === "backdrop") {
+        await userEvent.click(document.body, { force: true, position: { x: 4, y: 4 } });
+        await settle(el);
+        expect(dialog.open).toBe(true);
+        pastEarlyPress();
+        pastEarlyPress();
+      }
+      if (how === "Escape") await userEvent.keyboard("{Escape}");
+      else await userEvent.click(document.body, { force: true, position: { x: 4, y: 4 } });
+      await vi.waitFor(() => expect(dialog.isConnected).toBe(false));
+      expect(review()).toBeVisible();
+    },
+  );
+
+  it.each(["accept", "decline"] as const)(
+    "names the table when %s fails after Review closes",
+    async (kind) => {
+      const { el, api } = await mountAtPin(vi.fn().mockResolvedValue(withNotices([])));
+      const reply = deferred<Response>();
+      const client = new TillApi("", async (_, init) =>
+        init?.method === "POST" ? reply.promise : Response.json([waiting]),
+      );
+      api.getGuestOrders = client.getGuestOrders.bind(client);
+      api.answerGuestJob = client.answerGuestJob.bind(client);
+      await signIn(el);
+      await settle(el);
+      pastEarlyPress();
+      await userEvent.click(
+        strip(el).node!.shadowRoot!.querySelector("[data-order-strip] wt-button")!,
+      );
+      pastEarlyPress();
+      pastEarlyPress();
+      const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
+      await userEvent.click(dialog.querySelector(`[data-answer="${kind}"]`)!);
+      const accept = dialog.querySelector('wt-button[data-answer="accept"]')!;
+      expect.soft(accept.hasAttribute("loading")).toBe(kind === "accept");
+      expect.soft(accept.hasAttribute("disabled")).toBe(kind === "decline");
+      await userEvent.click(dialog.querySelector('wt-button[slot="cancel"]')!);
+      await vi.waitFor(() => expect(dialog.isConnected).toBe(false));
+      reply.resolve(Response.json({ error: { code: "visit.ended" } }, { status: 409 }));
+      await settle(el);
+      expect(el.shadowRoot!.querySelector('[role="alert"]')?.textContent).toContain(
+        "Table 12 · This visit has ended.",
+      );
+      api.answerGuestJob = vi.fn(async () => {});
+      api.getGuestOrders = vi.fn(async () => []);
+      pastEarlyPress();
+      await userEvent.click(
+        strip(el).node!.shadowRoot!.querySelector("[data-order-strip] wt-button")!,
+      );
+      pastEarlyPress();
+      pastEarlyPress();
+      const retry = el.shadowRoot!.querySelector("wt-dialog")!;
+      await userEvent.click(retry.querySelector(`[data-answer="${kind}"]`)!);
+      await vi.waitFor(() => expect(retry.isConnected).toBe(false));
+      expect(api.answerGuestJob).toHaveBeenCalledOnce();
+      expect(el.shadowRoot!.querySelector('[role="alert"]')?.textContent ?? "").toBe("");
+    },
+  );
+
+  it.each([
+    ["before", "unknown", en["table.error"]],
+    ["after", "unknown", en["table.error"]],
+    ["before", "visit.ended", "This visit has ended."],
+    ["after", "order.not_waiting", "This order is no longer waiting for approval."],
+    ["after", "order.changed", "The order has changed."],
+    ["after", "bill.closed", "This bill is closed."],
+    ["after", "bill.payment_in_progress", "A card payment is in progress on this bill."],
+    ["after", "bill.limit_reached", "The bill has reached its limit."],
+    ["after", "table.not_open", "This table is closed to online orders."],
+    ["after", "ordering.not_open", "Online ordering is closed."],
+    ["after", "table.seated", "Order not sent. The guest has not chosen a bill."],
+    ["after", "table.guests_needed", "The number of guests is missing."],
+    ["after", "pass.invalid", "The guest’s table link is invalid."],
+  ] as const)(
+    "keeps a failed Accept visible when the order disappears %s the reply (%s)",
+    async (when, code, message) => {
+      const { el, api } = await mountAtPin(vi.fn().mockResolvedValue(withNotices([])));
+      const reply = deferred<Response>();
+      let orders = [waiting];
+      const timeout = vi.spyOn(AbortSignal, "timeout");
+      onTestFinished(() => {
+        timeout.mockRestore();
+      });
+      let signal: AbortSignal | null | undefined;
+      const client = new TillApi("", async (_, init) => {
+        if (init?.method !== "POST") return Response.json(orders);
+        signal = init.signal;
+        return reply.promise;
+      });
+      api.getGuestOrders = client.getGuestOrders.bind(client);
+      api.answerGuestJob = client.answerGuestJob.bind(client);
+      await signIn(el);
+      await settle(el);
+      const openReview = async () => {
+        pastEarlyPress();
+        await userEvent.click(
+          strip(el).node!.shadowRoot!.querySelector("[data-order-strip] wt-button")!,
+        );
+        pastEarlyPress();
+        pastEarlyPress();
+        return el.shadowRoot!.querySelector("wt-dialog")!;
+      };
+      let dialog = await openReview();
+      await userEvent.click(dialog.querySelector('[data-answer="accept"]')!);
+      if (code === "order.changed") {
+        expect(signal).toBeInstanceOf(AbortSignal);
+        expect(timeout).toHaveBeenCalledWith(TABLE_REQUEST_LIMIT_MS);
+        await userEvent.keyboard("{Escape}");
+        await vi.waitFor(() => expect(dialog.isConnected).toBe(false));
+        dialog = await openReview();
+        const close = dialog.querySelector('wt-button[slot="cancel"]')!;
+        expect(close.textContent).toContain(en["table.submitted_close"]);
+        await userEvent.click(close);
+        await vi.waitFor(() => expect(dialog.isConnected).toBe(false));
+        dialog = await openReview();
+      }
+      orders = [];
+      if (when === "before") await poll(el);
+      reply.resolve(Response.json({ error: { code } }, { status: 409 }));
+      await settle(el);
+      if (when === "after") await poll(el);
+      expect(dialog.isConnected).toBe(true);
+      expect(dialog.shadowRoot?.textContent).toContain(message);
+      expect(dialog.querySelector("[data-answer]")).toBeNull();
+      const close = dialog.querySelector('wt-button[slot="cancel"]')!;
+      expect(close.textContent).toContain(en["table.submitted_close"]);
+      pastEarlyPress();
+      pastEarlyPress();
+      if (when === "before") emit(el.shadowRoot!.querySelector("till-shell")!, "logout");
+      else await userEvent.click(close);
+      await vi.waitFor(() => expect(dialog.isConnected).toBe(false));
+    },
+  );
+
+  it("keeps the table, allergies and total in place while scrolling a long order", async () => {
+    const { el, api } = await mountAtPin(vi.fn().mockResolvedValue(withNotices([])));
+    const order = { ...waiting, lines: Array(24).fill(waiting.lines[0]) };
+    const client = new TillApi("", async () => Response.json([order]));
+    api.getGuestOrders = client.getGuestOrders.bind(client);
+    await signIn(el);
+    await settle(el);
+    pastEarlyPress();
+    await userEvent.click(
+      strip(el).node!.shadowRoot!.querySelector("[data-order-strip] wt-button")!,
+    );
+    const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
+    await dialog.updateComplete;
+    const last = dialog.querySelectorAll(".review-line")[23]!;
+    const fixed = () =>
+      [
+        dialog.shadowRoot!.querySelector("h2")!,
+        dialog.querySelector(".review-summary")!,
+        dialog.querySelector("dl")!,
+      ].map((node) => node.getBoundingClientRect().top);
+    const area = scrollAreaOf(last);
+    const showsMore = () => {
+      const edge = area.getBoundingClientRect().bottom;
+      return [...dialog.querySelectorAll(".review-line")].some((row) => {
+        const { top, height } = row.getBoundingClientRect();
+        return edge >= top + height / 4 && edge <= top + (3 * height) / 4;
+      });
+    };
+    const { innerWidth, innerHeight } = window;
+    onTestFinished(() => page.viewport(innerWidth, innerHeight));
+    for (const height of [844, 800, 758]) {
+      await page.viewport(390, height);
+      await vi.waitFor(() => expect(showsMore()).toBe(true));
+    }
+    const before = fixed();
+    area.scrollTop = area.scrollHeight;
+    expect(area.scrollTop).toBeGreaterThan(0);
+    expect(last.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      area.getBoundingClientRect().bottom + 1,
+    );
+    expect(fixed()).toEqual(before);
+  });
+
+  it.each(["accept", "decline"])("shows the quote and guards a press before %s", async (kind) => {
+    const { el, api } = await mountAtPin(vi.fn().mockResolvedValue(withNotices([])));
+    const answers: unknown[] = [];
+    const client = new TillApi("", async (url, init) => {
+      if (init?.method !== "POST") return Response.json([waiting]);
+      answers.push([String(url), JSON.parse(String(init.body))]);
+      if (answers.length === 1) return Response.json({ error: "unknown" }, { status: 500 });
+      return new Response(null, { status: 204 });
+    });
+    api.getGuestOrders = client.getGuestOrders.bind(client);
+    api.answerGuestJob = client.answerGuestJob.bind(client);
+    await signIn(el);
+    await settle(el);
+    holdPressClock();
+    pastEarlyPress();
+    await userEvent.click(
+      strip(el).node!.shadowRoot!.querySelector("[data-order-strip] wt-button")!,
+    );
+    await settle(el);
+    const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
+    expect(dialog.heading).toBe("Table 12");
+    expect(dialog.description).toBe("Garden · 3 guests");
+    expect(dialog.descriptionSubtitle).toBe(true);
+    expect.soft(dialog.textContent).toContain("Soup (Large)");
+    expect
+      .soft(dialog.querySelector(".row-more")?.textContent?.trim())
+      .toBe("Cream · Bread\u00a0×\u00a02 · Hot");
+    const style = (selector: string) => getComputedStyle(dialog.querySelector(selector)!);
+    expect.soft(style(".review-summary strong").fontSize).toBe("16px");
+    expect.soft(style(".review-line").fontSize).toBe("16px");
+    expect.soft(Number(style(".row-qty").fontWeight)).toBeGreaterThanOrEqual(600);
+    expect.soft(style("dd").fontSize).toBe("18px");
+    for (const word of [
+      "39 items sent in 10 minutes",
+      "€399.00",
+      "Soup",
+      "Large",
+      "Hot",
+      "Cream",
+      "This order",
+      "€12.50",
+    ])
+      expect(dialog.textContent).toContain(word);
+    expect
+      .soft(dialog.querySelector(".review-summary [data-allergy]")?.textContent)
+      .toBe("Allergic to: milk");
+    expect
+      .soft(dialog.querySelector(".review-line [data-allergy]")?.textContent)
+      .toBe("Contains: milk");
+    const button = dialog.querySelector<HTMLElement>(`[data-answer="${kind}"]`)!;
+    pastEarlyPress();
+    await userEvent.click(button);
+    expect(answers).toEqual([]);
+    pastEarlyPress();
+    await userEvent.click(button);
+    await vi.waitFor(() => expect(dialog.shadowRoot?.textContent).toContain(en["table.error"]));
+    expect(answers).toEqual([
+      ["/api/tables/garden12/guest-job/answer", { kind, submissionId: "first" }],
+    ]);
+    expect(dialog.querySelector('[data-answer="accept"]')?.getAttribute("variant")).toBe("primary");
+    await userEvent.click(button);
+    await vi.waitFor(() =>
+      expect(strip(el).node?.shadowRoot?.querySelector("[data-order-strip]") ?? null).toBeNull(),
+    );
+    expect(answers).toEqual([
+      ["/api/tables/garden12/guest-job/answer", { kind, submissionId: "first" }],
+      ["/api/tables/garden12/guest-job/answer", { kind, submissionId: "first" }],
+    ]);
+    expect(el.shadowRoot!.querySelector("wt-dialog")).toBeNull();
+  });
+
+  it("follows take-orders changes during the same sign-in", async () => {
+    const { el, api } = await mountAtPin(vi.fn().mockResolvedValue(withNotices([])));
+    const client = new TillApi("", async () => Response.json([waiting]));
+    api.getGuestOrders = client.getGuestOrders.bind(client);
+    await signIn(el);
+    await settle(el);
+    const bar = () => strip(el).node?.shadowRoot?.querySelector("[data-order-strip]");
+    expect(bar()).toBeVisible();
+    const profile = el as unknown as { capabilities: CapabilityFlag[] };
+    const original = profile.capabilities;
+    profile.capabilities = original.filter((flag) => flag !== "take-orders");
+    await poll(el);
+    expect(bar()).toBeNull();
+    profile.capabilities = original;
+    await poll(el);
+    expect(bar()).toBeVisible();
+    const refused = new TillApi("", async () =>
+      Response.json({ error: { code: "device.forbidden_action" } }, { status: 403 }),
+    );
+    api.getGuestOrders = refused.getGuestOrders.bind(refused);
+    await poll(el);
+    expect(bar()).toBeNull();
+  });
+
+  it("does not revive an accepted order from a slower poll", async () => {
+    const { el, api } = await mountAtPin(vi.fn().mockResolvedValue(withNotices([])));
+    const slow = deferred<Response>();
+    const client = new TillApi("", async () => Response.json([waiting]));
+    api.getGuestOrders = client.getGuestOrders.bind(client);
+    api.answerGuestJob = vi.fn(async () => {});
+    await signIn(el);
+    await settle(el);
+    const bar = () => strip(el).node?.shadowRoot?.querySelector("[data-order-strip]");
+    pastEarlyPress();
+    await userEvent.click(bar()!.querySelector("wt-button")!);
+    const delayed = new TillApi("", async () => slow.promise);
+    api.getGuestOrders = delayed.getGuestOrders.bind(delayed);
+    await poll(el);
+    pastEarlyPress();
+    pastEarlyPress();
+    await userEvent.click(el.shadowRoot!.querySelector('[data-answer="accept"]')!);
+    await settle(el);
+    expect(bar()).toBeNull();
+    slow.resolve(Response.json([waiting]));
+    await settle(el);
+    expect(bar()).toBeNull();
+  });
+
+  it.each([
+    [1, "1 item sent in 10 minutes"],
+    [0, "1 item in this order"],
+  ] as const)("uses the singular with %i earlier dishes", async (dishes, words) => {
+    const { el, api } = await mountAtPin(vi.fn().mockResolvedValue(withNotices([])));
+    const order = { ...waiting, dishes: dishes ? 40 : 1, previous: { dishes, cents: 0 } };
+    const client = new TillApi("", async () => Response.json([order]));
+    api.getGuestOrders = client.getGuestOrders.bind(client);
+    await signIn(el);
+    await settle(el);
+    pastEarlyPress();
+    await userEvent.click(
+      strip(el).node!.shadowRoot!.querySelector("[data-order-strip] wt-button")!,
+    );
+    expect(el.shadowRoot!.querySelector(".review-summary")?.textContent).toContain(words);
+  });
+
+  it("reviews only an alerted order and closes it without opening the next one", async () => {
+    const { el, api } = await mountAtPin(vi.fn().mockResolvedValue(withNotices([])));
+    const first = waiting;
+    const next = { ...first, submissionId: "second", table: "Table 17" };
+    let orders = [{ ...first, submissionId: "quiet", table: "Table 9", alert: false }, first, next];
+    const client = new TillApi("", async () => Response.json(orders));
+    api.getGuestOrders = client.getGuestOrders.bind(client);
+    await signIn(el);
+    await settle(el);
+    const bar = () => strip(el).node?.shadowRoot?.querySelector("[data-order-strip]");
+    const review = () => el.shadowRoot!.querySelector("wt-dialog");
+    expect(bar()?.textContent).toContain("Garden · Table 12");
+    expect(review()).toBeNull();
+    pastEarlyPress();
+    await userEvent.click(bar()!.querySelector("wt-button")!);
+    await settle(el);
+    expect(review()?.heading).toBe("Table 12");
+    orders = [next];
+    await poll(el);
+    expect(review()).toBeNull();
+    expect(bar()?.textContent).toContain("Table 17");
+  });
+
+  it("keeps only table labels at PIN and drops answered orders and signed-out details", async () => {
+    const order = { submissionId: "first", table: "Garden", alert: true, cents: 1200 };
+    const { el, api } = await mountAtPin(
+      vi.fn().mockResolvedValue({ ...withNotices([]), waitingTables: ["Garden"] }),
+    );
+    let orders = [order];
+    const requests: string[] = [];
+    const client = new TillApi("", async (url, init) => {
+      requests.push(`${init?.method} ${String(url)}`);
+      return Response.json(orders);
+    });
+    api.getGuestOrders = client.getGuestOrders.bind(client);
+    await settle(el);
+    const state = (
+      el as unknown as {
+        guestOrderFlow: { waitingTables: string[]; jobs(): { orders: unknown[] } };
+      }
+    ).guestOrderFlow;
+    await poll(el);
+    expect(state.waitingTables).toEqual(["Garden"]);
+    expect(requests).toEqual([]);
+    await signIn(el);
+    await settle(el);
+    expect(state.waitingTables).toEqual([]);
+    expect(state.jobs().orders).toEqual([order]);
+    expect(requests).toEqual(["GET /api/tables/guest-orders"]);
+    orders = [];
+    await poll(el);
+    expect(state.jobs().orders).toEqual([]);
+    orders = [order];
+    await poll(el);
+    expect(state.jobs().orders).toEqual([order]);
+    emit(el.shadowRoot!.querySelector("till-shell")!, "logout");
+    await settle(el);
+    expect(state.jobs().orders).toEqual([]);
+  });
+
+  it("refreshes the locked table label on wake before the next poll", async () => {
+    const read = vi.fn().mockResolvedValue(withNotices([]));
+    const { el } = await mountAtPin(read);
+    await poll(el);
+    read.mockResolvedValue({ ...withNotices([]), waitingTables: ["Table 12"] });
+    document.dispatchEvent(new Event("visibilitychange"));
+    await settle(el);
+    const lock = el.shadowRoot!.querySelector("till-lock-screen")!;
+    expect(
+      lock.shadowRoot!.querySelector("till-notice-strip")?.shadowRoot?.textContent ?? "",
+    ).toContain("Table 12 is waiting");
+  });
+
+  it("picks up a widened alert on reconnect and clears an answered order on wake", async () => {
+    const live = liveReadFixture();
+    let orders = [{ ...waiting, alert: false }];
+    const client = new TillApi("", async () => Response.json(orders));
+    const { el } = await mountEquipmentApp({
+      getDeviceEquipment: vi.fn().mockResolvedValue(withNotices([])),
+      readLiveEvents: live.read,
+      getGuestOrders: client.getGuestOrders.bind(client),
+    });
+    await signIn(el);
+    await settle(el);
+    live.event("ready");
+    await settle(el);
+    const bar = () => strip(el).node?.shadowRoot?.textContent ?? "";
+    expect(bar()).not.toContain("Garden · Table 12");
+    const previous = live.reads.at(-1)!;
+    previous.end();
+    await vi.waitFor(() => expect(live.reads.at(-1)).not.toBe(previous), { timeout: 3000 });
+    orders = [waiting];
+    live.event("ready");
+    await settle(el);
+    expect(bar()).toContain("Garden · Table 12");
+    orders = [];
+    document.dispatchEvent(new Event("visibilitychange"));
+    await settle(el);
+    expect(bar()).not.toContain("Garden · Table 12");
+  });
+
+  it("refreshes equipment on guest orders before and after sign-in between polls", async () => {
+    const live = liveReadFixture();
+    const getDeviceEquipment = vi.fn().mockResolvedValue(withNotices([]));
+    const { el } = await mountEquipmentApp({ getDeviceEquipment, readLiveEvents: live.read });
+    await vi.waitFor(() => expect(live.reads.length).toBeGreaterThan(0));
+    live.event("ready");
+    await settle(el);
+    const checkChange = async () => {
+      getDeviceEquipment.mockClear();
+      live.event("change", JSON.stringify([{ type: "guest_table_orders" }]));
+      await settle(el);
+      expect(getDeviceEquipment).toHaveBeenCalledTimes(1);
+    };
+    await checkChange();
+    expect(live.reads.at(-1)!.types).toContain("guest_table_orders");
+    await signIn(el);
+    await settle(el);
+    await checkChange();
+    await poll(el);
+    expect(getDeviceEquipment).toHaveBeenCalledTimes(2);
   });
 
   it("keeps the notices the sign-in read brings", async () => {
@@ -1011,6 +1581,64 @@ describe("a payment started while a notice pauses payments", () => {
     };
     return { el, api, getDeviceEquipment, tender, pay };
   }
+
+  it("keeps cash digits when an order arrives over the open keypad", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    let orders: unknown[] = [];
+    const client = new TillApi("", async () => Response.json(orders));
+    const { el, tender } = await atCounter([], "collect", {
+      getTill: vi.fn().mockResolvedValue(orderTakingTill),
+      getGuestOrders: client.getGuestOrders.bind(client),
+    });
+    tender.shadowRoot!.querySelector<HTMLElement>(".pay")!.click();
+    await flushApp(el);
+    const pad = tender.shadowRoot!.querySelector("till-numeric-pad")!;
+    const press = async (digit: string) => {
+      pad.shadowRoot!.querySelector<HTMLElement>(`[data-key="${digit}"]`)!.click();
+      await flushApp(el);
+    };
+    await press("2");
+    expect(pad.value).toBe("2");
+    const before = pad.getBoundingClientRect().toJSON();
+    holdPressClock();
+    orders = [waiting];
+    await poll(el);
+    await vi.waitFor(() =>
+      expect(strip(el).node?.shadowRoot?.querySelector("[data-order-strip]")).toBeVisible(),
+    );
+    expect(pad.getBoundingClientRect().toJSON()).toEqual(before);
+    await press("0");
+    await press("0");
+    expect(pad.value).toBe("200");
+  });
+
+  it("keeps a held Pay on the counter when an order arrives", async () => {
+    const { innerWidth, innerHeight } = window;
+    onTestFinished(() => page.viewport(innerWidth, innerHeight));
+    await page.viewport(390, 844);
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    let orders: unknown[] = [];
+    const client = new TillApi("", async () => Response.json(orders));
+    const { el, api, tender } = await atCounter([], "order", {
+      getTill: vi.fn().mockResolvedValue(orderTakingTill),
+      getGuestOrders: client.getGuestOrders.bind(client),
+    });
+    const button = tender.shadowRoot!.querySelector("[data-counter-pay]")!;
+    const review = () => strip(el).node?.shadowRoot?.querySelector("[data-order-strip]");
+    await commands.mouseDownOn("[data-counter-pay]");
+    try {
+      const before = button.getBoundingClientRect();
+      orders = [waiting];
+      await poll(el);
+      expect(review()).toBeNull();
+      expect(button.getBoundingClientRect().toJSON()).toEqual(before.toJSON());
+    } finally {
+      await commands.mouseUp();
+    }
+    await vi.waitFor(() => expect(review()).toBeVisible());
+    expect(api.parkOrder).toHaveBeenCalledOnce();
+    expect(el.shadowRoot!.querySelector("wt-dialog")).toBeNull();
+  });
 
   it("opens the paused dialog, with the waiting sentence, and not the payment window, from the counter's Pay", async () => {
     const { el, api, pay } = await atCounter([UNCONFIRMED]);

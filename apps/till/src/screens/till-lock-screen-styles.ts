@@ -13,6 +13,13 @@ export const tillLockScreenStyles = css`
   ${signInHeaderStyles}
   ${tillLockPhoneStyles}
 
+  :host > till-notice-strip {
+    flex: none;
+    margin-inline: calc(-1 * var(--wt-page-padding, 0px));
+    margin-block-start: calc(-1 * var(--wt-page-padding, 0px));
+    margin-block-end: var(--wt-page-padding, 0px);
+  }
+
   .pin-screen,
   .chooser-screen {
     display: flex;
