@@ -184,6 +184,8 @@ export class ClockingController {
     } catch (error) {
       if (generation !== this.#generation || version !== this.#readVersion) return null;
       this.#readRequest = undefined;
+      // A department change cannot clock anyone in or out. The next poll can read it.
+      if (this.#pending?.action === "department") this.#pending = null;
       if (this.#snapshot.error !== "write") {
         this.#snapshot = {
           ...this.#snapshot,

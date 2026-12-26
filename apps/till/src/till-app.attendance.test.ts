@@ -25,7 +25,7 @@ import {
 import type { AttendanceCommandResult, AttendanceInbox } from "./api/client.js";
 import type { TimeEntryRecord } from "@waitron/workforce/projection";
 import type { TillClockState } from "./api/attendance-api.js";
-import { ServerRouter } from "./api/server-router.js";
+import { NO_BOX_ANSWERING, ServerRouter } from "./api/server-router.js";
 import type { TillApp } from "./till-app.js";
 import type { AttendanceQuestions } from "@waitron/workforce/attendance-questions";
 
@@ -114,6 +114,7 @@ describe("till attendance at sign-in and Clock in", () => {
     const f = await clockApp({ state });
     f.api.changeClockDepartment
       .mockRejectedValueOnce(new Error())
+      .mockRejectedValueOnce({ code: NO_BOX_ANSWERING })
       .mockResolvedValue({ ...state, currentTipDepartment: "deli" });
     await signIn(f.el);
     await working(f.el);
@@ -127,6 +128,12 @@ describe("till attendance at sign-in and Clock in", () => {
     await expect.element(page.getByText(en["first_read.failed"]), { timeout: 1500 }).toBeVisible();
     await expect.element(deli).toBeVisible();
     expect(row.value).toBe("Bar");
+    await deli.click();
+    await vi.waitFor(() =>
+      expect(menu.querySelector("till-own-account-editor")!.shadowRoot!.textContent).toContain(
+        en["server.none_answering"],
+      ),
+    );
     await deli.click();
     await vi.waitFor(() => expect(row.value).toBe("Deli"));
   });

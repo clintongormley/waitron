@@ -155,8 +155,9 @@ export class TillOwnTime {
     if (!this.clockState) await this.refreshClock();
     if (this.clockActionBusy) return "server.none_answering";
     if (await this.#clocking?.act("department", id)) return;
+    const offline = !this.clockState || this.clockSnapshot.refusal?.code === NO_BOX_ANSWERING;
     this.#clocking?.forgetFailedWrite();
-    return this.clockState ? "first_read.failed" : "server.none_answering";
+    return offline ? "server.none_answering" : "first_read.failed";
   }
 
   get clockActionBusy(): boolean {

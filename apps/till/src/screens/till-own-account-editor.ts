@@ -281,6 +281,7 @@ export class TillOwnAccountEditor extends LitElement {
                 current,
                 async (id) => {
                   if (id === current) return this.done();
+                  this.error = "";
                   this.busy = true;
                   const failure = await this.time!.changeDepartment(id);
                   this.busy = false;

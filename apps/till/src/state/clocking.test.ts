@@ -189,6 +189,21 @@ describe("ClockingController", () => {
     expect(f.api.clockIn).toHaveBeenCalledTimes(1);
   });
 
+  it("polls again after losing a department answer and the next read", async () => {
+    const f = fixture();
+    const before = clock("working", "entry");
+    const after = { ...before, currentTipDepartment: "deli" };
+    f.api.getClockState
+      .mockResolvedValueOnce(before)
+      .mockRejectedValueOnce(new TypeError())
+      .mockResolvedValueOnce(after);
+    f.api.changeClockDepartment.mockRejectedValue(new TypeError());
+    await f.controller.start("ana");
+    expect(await f.controller.act("department", "deli")).toBeNull();
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(f.snapshot().state).toEqual(after);
+  });
+
   it.each([clock("out", "unchanged"), clock("working", "before")])(
     "an unconfirmed reconciliation clears intent before an unrelated transition (%j)",
     async (unconfirmed) => {

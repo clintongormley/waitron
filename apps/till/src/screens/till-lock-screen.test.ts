@@ -1110,6 +1110,8 @@ describe("till-lock-screen", () => {
     await page.getByText("All", { exact: true }).click();
     await expect.element(page.getByText("Can't reach the box.")).toBeVisible();
     await expect.element(page.getByText("Deli", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Back" }).click();
+    await expect.element(page.getByText("Can't reach the box."), { timeout: 1500 }).toBeVisible();
   });
 
   it("starts a break from the visit", async () => {
