@@ -740,18 +740,21 @@ export const CODE_MESSAGES: Readonly<
   },
 
   "printer.probe_busy": {
+    "eu-ES": "Hainbat helbide egiaztatzen ari dira.",
     en: "Several addresses are being checked.",
     es: "Se están comprobando varias direcciones.",
     "ca-ES": "Ja s’estan comprovant diverses adreces.",
     "gl-ES": "Estanse a comprobar varios enderezos.",
   },
   "printer.bluetooth_command_busy": {
+    "eu-ES": "Bluetooth eskaera bat abian da dagoeneko.",
     en: "A Bluetooth request is already running.",
     es: "Ya hay una solicitud Bluetooth en curso.",
     "ca-ES": "Ja hi ha una sol·licitud Bluetooth en curs.",
     "gl-ES": "Xa hai unha solicitude Bluetooth en curso.",
   },
   "printer.bluetooth_not_discovered": {
+    "eu-ES": "Inprimatze-agente honek ez du Bluetooth gailu hori aurkitu azkenaldian.",
     en: "This print agent has not found that Bluetooth device recently.",
     es: "Este agente de impresión no ha encontrado ese dispositivo Bluetooth recientemente.",
     "ca-ES": "L’agent d’impressió no ha trobat aquest dispositiu Bluetooth fa poc.",
@@ -759,6 +762,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "O axente de impresión non detectou ese dispositivo Bluetooth recentemente.",
   },
   "printer.not_visible": {
+    "eu-ES": "Une honetan inprimatze-agente bakar batek ere ez du inprimagailu hau ikusten.",
     en: "No print agent currently sees this printer.",
     es: "Ningún agente de impresión ve esta impresora ahora.",
     "ca-ES": "Ara mateix cap agent d’impressió detecta aquesta impressora.",
@@ -766,36 +770,43 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Agora mesmo ningún axente de impresión detecta esta impresora.",
   },
   "print_job.could_not_connect": {
+    "eu-ES": "Ezin izan da inprimagailuarekin konektatu",
     en: "Couldn't reach the printer",
     es: "No se pudo conectar con la impresora",
     "ca-ES": "No s’ha pogut connectar amb la impressora",
     "gl-ES": "Non se puido conectar coa impresora",
   },
   "print_job.connection_refused": {
+    "eu-ES": "Inprimagailuak konexioa ukatu du",
     en: "The printer refused the connection",
     es: "La impresora rechazó la conexión",
     "ca-ES": "La impressora ha rebutjat la connexió",
     "gl-ES": "A impresora rexeitou a conexión",
   },
   "print_job.stopped_answering": {
+    "eu-ES": "Inprimagailuak erantzuteari utzi dio",
     en: "The printer stopped answering",
     es: "La impresora dejó de responder",
     "ca-ES": "La impressora ha deixat de respondre",
     "gl-ES": "A impresora deixou de responder",
   },
   "print_job.delivery_failed": {
+    "eu-ES": "Ezin izan da inprimatu",
     en: "Printing failed",
     es: "No se ha podido imprimir",
     "ca-ES": "No s’ha pogut imprimir",
     "gl-ES": "Non se puido imprimir",
   },
   "print_job.drawer_expired": {
+    "eu-ES": "Tiradera irekitzeko agindua bidali aurretik iraungi da.",
     en: "The drawer command expired before it was sent.",
     es: "La orden del cajón caducó antes de enviarse.",
     "ca-ES": "L’ordre d’obrir el calaix ha caducat abans d’enviar-se.",
     "gl-ES": "A orde de abrir o caixón caducou antes de enviarse.",
   },
   "print_job.drawer_outcome_unknown": {
+    "eu-ES":
+      "Ez da emaitzarik jaso. Baliteke tiradera ireki izana. Agindua ez da berriro bidaliko.",
     en: "No result was reported. The drawer may have opened. This command will not be retried.",
     es: "No se recibió el resultado. El cajón puede haberse abierto. Esta orden no se volverá a intentar.",
     "ca-ES":
@@ -805,18 +816,22 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Non chegou o resultado. É posible que o caixón se abrise. A orde non se repetirá.",
   },
   "printer.deleted": {
+    "eu-ES": "Inprimagailua ezabatu da. Lan hau ez da berriro bidaliko.",
     en: "The printer was deleted, so this job will not be retried.",
     es: "La impresora se eliminó, así que este trabajo no se volverá a intentar.",
     "ca-ES": "S’ha eliminat la impressora. El treball d’impressió no es tornarà a enviar.",
     "gl-ES": "Eliminouse a impresora e non se volverá tentar imprimir este traballo.",
   },
   "print_job.moved": {
+    "eu-ES": "Beste inprimagailu batean inprimatu da berriro. Lan hau ez da berriro bidaliko.",
     en: "Reprinted on another printer, so this job will not be retried.",
     es: "Se reimprimió en otra impresora, así que este trabajo no se volverá a intentar.",
     "ca-ES": "S’ha tornat a imprimir en una altra impressora. El treball no es tornarà a enviar.",
     "gl-ES": "O documento púxose en cola noutra impresora. Este traballo non se repetirá.",
   },
   "receipt.out_of_date": {
+    "eu-ES":
+      "Ezin izan zaio tiket honi geroagoko ordainketa bat gehitu. Horregatik, ez da inprimatu.",
     en: "A later payment could not be added to this receipt, so it was not printed. Reprint it to list every payment.",
     es: "No se pudo añadir un pago posterior a este recibo, así que no se imprimió. Reimprímelo para que muestre todos los pagos.",
     "ca-ES": "No s’ha pogut afegir un pagament posterior al rebut i el rebut no s’ha imprès.",
@@ -1590,6 +1605,7 @@ export const CODE_MESSAGES: Readonly<
   },
 
   "device_profile.not_found": {
+    "eu-ES": "Gailu-profil hori jada ez dago",
     en: "That device profile no longer exists",
     es: "Ese perfil de dispositivo ya no existe",
     "ca-ES": "Aquest perfil de dispositiu ja no existeix",
@@ -1597,6 +1613,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Ese perfil de dispositivo xa non existe",
   },
   "device_profile.name_taken": {
+    "eu-ES": "Badago izen hori duen gailu-profil bat",
     en: "A device profile with that name already exists",
     es: "Ya existe un perfil de dispositivo con ese nombre",
     "ca-ES": "Ja hi ha un perfil de dispositiu amb aquest nom",
@@ -1604,6 +1621,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Xa hai un perfil de dispositivo con ese nome",
   },
   "device_profile.in_use": {
+    "eu-ES": "Profil hau gailu bati esleituta dago oraindik.",
     en: "This profile is still assigned to a device.",
     es: "Este perfil todavía está asignado a un dispositivo.",
     "ca-ES": "Aquest perfil encara està assignat a un dispositiu.",
@@ -1611,6 +1629,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Este perfil aínda está asignado a un dispositivo.",
   },
   "device_profile.invalid": {
+    "eu-ES": "Gailu-profila ez da baliozkoa",
     en: "The device profile isn't valid",
     es: "El perfil de dispositivo no es válido",
     "ca-ES": "El perfil de dispositiu no és vàlid",
@@ -1876,6 +1895,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Esa quenda de pratos xa non existe.",
   },
   "device.not_found": {
+    "eu-ES": "Gailu hori jada ez dago.",
     en: "That device no longer exists.",
     es: "Ese dispositivo ya no existe.",
     "ca-ES": "Aquest dispositiu ja no existeix.",
@@ -1883,6 +1903,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Ese dispositivo xa non existe.",
   },
   "device.join_mismatch": {
+    "eu-ES": "Zenbakia ez dator bat. Horregatik, parekatze-eskaera ukatu da.",
     en: "That number did not match, so the request was refused.",
     es: "Ese número no coincide, así que se rechazó la solicitud.",
     "ca-ES": "El número no coincideix i s’ha rebutjat la sol·licitud.",
@@ -1890,6 +1911,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "O número non coincidiu e rexeitouse a solicitude.",
   },
   "join_request.not_found": {
+    "eu-ES": "Parekatze-eskaera hori ez dago jada zain.",
     en: "That request is no longer waiting.",
     es: "Esa solicitud ya no está esperando.",
     "ca-ES": "Aquesta sol·licitud ja no està pendent.",
@@ -1897,6 +1919,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Esa solicitude xa non está pendente.",
   },
   "device.pairing_hold_lapsed": {
+    "eu-ES": "Gailuek jada ezin dute leiho honetatik parekatzea eskatu.",
     en: "Devices can no longer ask to join from this dialog, and any that were waiting may have to ask again.",
     es: "Este diálogo ya no acepta dispositivos, y los que esperaban pueden tener que solicitarlo de nuevo.",
     "ca-ES":
@@ -1907,6 +1930,7 @@ export const CODE_MESSAGES: Readonly<
       "Esta xanela xa non acepta solicitudes. É posible que as solicitudes pendentes caducasen.",
   },
   "join_request.claimed": {
+    "eu-ES": "Beste arduradun bat gailu hau parekatzen ari da.",
     en: "Another manager is pairing this device.",
     es: "Otro responsable está emparejando este dispositivo.",
     "ca-ES": "Un altre responsable està aparellant aquest dispositiu.",
@@ -1915,6 +1939,7 @@ export const CODE_MESSAGES: Readonly<
   },
   // Also the answer for an id that is gone or already approved, such as a repeated submit after success.
   "join_request.unclaimed": {
+    "eu-ES": "Parekatze-eskaera hau ez dago jada zure onarpenaren zain.",
     en: "This request is no longer waiting for your approval.",
     es: "Esta solicitud ya no espera tu aprobación.",
     "ca-ES": "Aquesta sol·licitud ja no espera que l’aprovis.",
@@ -1922,6 +1947,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Esta solicitude xa non está pendente da túa aprobación.",
   },
   "kitchen_screen.not_allowed": {
+    "eu-ES": "Gailu honen profilak ez du pantaila hori eskaintzen.",
     en: "This device's profile does not offer that screen.",
     es: "El perfil de este dispositivo no ofrece esa pantalla.",
     "ca-ES": "El perfil d’aquest dispositiu no inclou aquesta pantalla.",
@@ -1929,6 +1955,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "O perfil deste dispositivo non ofrece esa pantalla.",
   },
   "kitchen_screen.zone_not_allowed": {
+    "eu-ES": "Eremu hori ez dago gailu honen profilean.",
     en: "This device's profile does not list that zone.",
     es: "El perfil de este dispositivo no incluye esa zona.",
     "ca-ES": "El perfil d’aquest dispositiu no inclou aquesta zona.",
@@ -1936,6 +1963,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "O perfil deste dispositivo non inclúe esa zona.",
   },
   "kitchen_screen.invalid": {
+    "eu-ES": "Gailu honetako partiden pantailek erabiltzen duten zerbait jada ez dago erabilgarri.",
     en: "Something this device's station screens name is no longer available.",
     es: "Algo que nombran las pantallas de estación de este dispositivo ya no está disponible.",
     "ca-ES": "Alguna opció de les pantalles d’estació d’aquest dispositiu ja no està disponible.",
@@ -1944,6 +1972,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Algunha opción destas pantallas de estación xa non está dispoñible.",
   },
   "device.name_taken": {
+    "eu-ES": "Hemengo gailu aktibo batek izen hori du dagoeneko.",
     en: "An active device here already has that name.",
     es: "Ya hay un dispositivo activo con ese nombre aquí.",
     "ca-ES": "Ja hi ha un dispositiu actiu amb aquest nom.",
@@ -1951,6 +1980,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Xa hai un dispositivo activo con ese nome.",
   },
   "device.payment_in_progress": {
+    "eu-ES": "Gailu honetan ordainketa bat abian da oraindik.",
     en: "A payment on this device is still in progress.",
     es: "Hay un pago en curso en este dispositivo.",
     "ca-ES": "Hi ha un pagament en curs en aquest dispositiu.",
@@ -1958,6 +1988,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Hai un pagamento en curso neste dispositivo.",
   },
   "device_profile.incompatible": {
+    "eu-ES": "Profil hori beste gailu mota baterako da.",
     en: "That profile is for another kind of device.",
     es: "Ese perfil es para otro tipo de dispositivo.",
     "ca-ES": "Aquest perfil és per a un altre tipus de dispositiu.",
@@ -1965,6 +1996,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Ese perfil é para outro tipo de dispositivo.",
   },
   "station.not_allowed": {
+    "eu-ES": "Partida hori ez dago gailu honen profilean.",
     en: "This device's profile does not list that station.",
     es: "El perfil de este dispositivo no incluye esa estación.",
     "ca-ES": "El perfil d’aquest dispositiu no inclou aquesta estació.",
@@ -1972,6 +2004,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "O perfil deste dispositivo non inclúe esa estación.",
   },
   "device_profile.access_invalid": {
+    "eu-ES": "Profil honek erabiltzen duen zerbait jada ez dago erabilgarri.",
     en: "Something this profile uses is no longer available.",
     es: "Algo que usa este perfil ya no está disponible.",
     "ca-ES": "Alguna opció d’aquest perfil ja no està disponible.",
@@ -1979,6 +2012,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Algunha opción que usa este perfil xa non está dispoñible.",
   },
   "device_profile.admission_invalid": {
+    "eu-ES": "Ezin izan dira profil honetan saioa hasteko aukerak gorde.",
     en: "The sign-in choices for this profile could not be saved.",
     es: "No se pudieron guardar las opciones de inicio de sesión de este perfil.",
     "ca-ES": "No s’han pogut desar les opcions d’inici de sessió d’aquest perfil.",
@@ -1986,6 +2020,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Non se puideron gardar as opcións de inicio de sesión deste perfil.",
   },
   "device.equipment_held": {
+    "eu-ES": "Beste gailu batek du orain ekipamendu hori.",
     en: "Another device has that equipment now.",
     es: "Otro dispositivo tiene ahora ese equipo.",
     "ca-ES": "Un altre dispositiu està fent servir aquest equip.",
@@ -1993,6 +2028,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Outro dispositivo ten agora ese equipamento.",
   },
   "reader.payment_in_progress": {
+    "eu-ES": "Txartel-irakurgailu horretan ordainketa bat abian da.",
     en: "A payment is in progress on that card reader.",
     es: "Hay un cobro en curso en ese lector de tarjetas.",
     "ca-ES": "Hi ha un pagament en curs en aquest lector de targetes.",
@@ -2000,6 +2036,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Hai un pagamento en curso nese lector de tarxetas.",
   },
   "reader.not_held": {
+    "eu-ES": "Gailu honek ez du txartel-irakurgailu hori.",
     en: "This device does not have that card reader.",
     es: "Este dispositivo no tiene ese lector de tarjetas.",
     "ca-ES": "Aquest dispositiu no té aquest lector de targetes.",
@@ -2007,6 +2044,8 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Este dispositivo non ten ese lector de tarxetas.",
   },
   "device.binding_invalid": {
+    "eu-ES":
+      "Profil honek ezin du inprimagailu edo txartel-irakurgailu hori erabili, edo gailua desaktibatuta dago.",
     en: "This profile cannot use that printer or card reader, or it has been switched off.",
     es: "Este perfil no puede usar esa impresora o lector de tarjetas, o se ha desactivado.",
     "ca-ES":
@@ -2023,12 +2062,14 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Ese identificador non é válido",
   },
   "printer.invalid_config": {
+    "eu-ES": "Inprimagailuaren konexio-ezarpenak ez dira baliozkoak.",
     en: "The printer's connection settings are invalid.",
     es: "Los ajustes de conexión de la impresora no son válidos.",
     "ca-ES": "La configuració de connexió de la impressora no és vàlida.",
     "gl-ES": "A configuración de conexión da impresora non é válida.",
   },
   "printer.portable_with_drawer": {
+    "eu-ES": "Inprimagailu eramangarri batek ezin du diru-tiraderarik izan.",
     en: "The printer cannot be portable and have a cash drawer.",
     es: "Una impresora portátil no puede tener un cajón portamonedas.",
     "ca-ES": "Una impressora portàtil no pot tenir un calaix portamonedes.",
@@ -2036,6 +2077,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Unha impresora portátil non pode ter caixón.",
   },
   "printer.not_found": {
+    "eu-ES": "Inprimagailu hori jada ez dago.",
     en: "That printer no longer exists.",
     es: "Esa impresora ya no existe.",
     "ca-ES": "Aquesta impressora ja no existeix.",
@@ -2070,6 +2112,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Non se atopou esa conta.",
   },
   "device.forbidden_action": {
+    "eu-ES": "Gailu honen profilak ez du hori baimentzen.",
     en: "This device's profile does not allow that.",
     es: "El perfil de este dispositivo no lo permite.",
     "ca-ES": "El perfil d’aquest dispositiu no permet aquesta acció.",
@@ -2160,6 +2203,7 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia": "Esta sol·licitud no coincidix amb la que es va enviar abans.",
   },
   "printer.already_registered": {
+    "eu-ES": "Gailu hori inprimagailu gisa erregistratuta dago dagoeneko",
     en: "That device is already registered as a printer",
     es: "Ese dispositivo ya está dado de alta como impresora",
     "ca-ES": "Aquest dispositiu ja està donat d’alta com a impressora",
@@ -2167,6 +2211,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Ese dispositivo xa está rexistrado como impresora",
   },
   "printer.office_printer": {
+    "eu-ES": "Hori bulegoko inprimagailua da, ez tiket-inprimagailua",
     en: "That is an office printer, not a receipt printer",
     es: "Es una impresora de oficina, no una impresora de tickets",
     "ca-ES": "Aquesta és una impressora d’oficina, no de tiquets",
@@ -2174,12 +2219,14 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Ese enderezo corresponde a unha impresora de oficina",
   },
   "page_printer.not_found": {
+    "eu-ES": "Ez da bulegoko inprimagailu hori aurkitu.",
     en: "That office printer wasn't found.",
     es: "No se encontró esa impresora de oficina.",
     "ca-ES": "No s’ha trobat la impressora d’oficina",
     "gl-ES": "Non se atopou esa impresora de oficina.",
   },
   "page_printer.not_printable": {
+    "eu-ES": "Inprimagailu horrek ezin ditu Waitronen fakturak inprimatu",
     en: "That printer can't print Waitron's invoices",
     es: "Esa impresora no puede imprimir las facturas de Waitron",
     "ca-ES": "Aquesta impressora no pot imprimir les factures de Waitron",
@@ -2187,6 +2234,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Esa impresora non pode imprimir as facturas de Waitron",
   },
   "page_printer.no_agent": {
+    "eu-ES": "Inprimagailu horrek ez du inprimatze-agenterik.",
     en: "That printer has no print agent.",
     es: "Esa impresora no tiene agente de impresión.",
     "ca-ES": "Aquesta impressora no té cap agent d’impressió",
@@ -2194,6 +2242,8 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Esa impresora non ten axente de impresión.",
   },
   "print_job.sale_payload_expired": {
+    "eu-ES":
+      "Gordetako inprimatze-datuak astebete igaro ondoren ezabatzen dira. Jada ezin da tiket edo faktura hau hemen berriro inprimatu.",
     en: "Saved print data is removed after a week. This receipt or invoice can no longer be reprinted here.",
     es: "Los datos de impresión guardados se eliminan al cabo de una semana. Este recibo o factura ya no se puede reimprimir desde aquí.",
     "ca-ES":
@@ -2204,6 +2254,8 @@ export const CODE_MESSAGES: Readonly<
       "Os datos de impresión bórranse ao cabo dunha semana. Este tícket ou factura xa non se pode volver imprimir desde aquí.",
   },
   "print_job.payload_expired": {
+    "eu-ES":
+      "Gordetako inprimatze-datuak astebete igaro ondoren ezabatzen dira. Jada ezin da dokumentu hau berriro inprimatu. Partidetako tiketei, itzulketa-tiketei, ordainagiriei eta txostenei ere aplikatzen zaie muga hori.",
     en: "Saved print data is removed after a week. This printout can no longer be reprinted, including station tickets, refund receipts, payment slips and reports.",
     es: "Los datos de impresión guardados se eliminan al cabo de una semana. Ya no se puede reimprimir este documento, incluidos los comandas de estación, recibos de devolución, comprobantes de pago e informes.",
     "ca-ES":
@@ -2214,6 +2266,7 @@ export const CODE_MESSAGES: Readonly<
       "Os datos de impresión bórranse ao cabo dunha semana. Este documento xa non se pode volver imprimir.",
   },
   "print_job.not_resendable": {
+    "eu-ES": "Lan hori inprimatzeko edo automatikoki berriro saiatzeko zain dago oraindik",
     en: "That job is still waiting to print or retry automatically",
     es: "Ese trabajo sigue pendiente de impresión o reintento automático",
     "ca-ES": "Aquest treball encara està pendent d’impressió o de reintent automàtic",
@@ -2221,6 +2274,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "O traballo aínda está pendente de impresión ou dun reintento automático",
   },
   "print_job.own_printer_only": {
+    "eu-ES": "Dokumentu hau jatorrizko inprimagailuan bakarrik inprima daiteke berriro.",
     en: "This printout can only be reprinted on its own printer.",
     es: "Esta impresión solo se puede reimprimir en su propia impresora.",
     "ca-ES": "Aquest document només es pot tornar a imprimir a la impressora original.",
@@ -2228,6 +2282,8 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Este documento só se pode volver imprimir na súa impresora.",
   },
   "print_job.printer_unsuitable": {
+    "eu-ES":
+      "Inprimagailu hori desaktibatuta edo ezabatuta dago, edo estuegia da dokumentu honetarako.",
     en: "That printer is disabled, deleted or narrower than this printout.",
     es: "Esa impresora está deshabilitada, eliminada o es más estrecha que esta impresión.",
     "ca-ES":
@@ -2237,6 +2293,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "A impresora está desactivada, eliminada ou é máis estreita ca o documento.",
   },
   "print_job.not_found": {
+    "eu-ES": "Inprimatze-lan hori jada ez dago",
     en: "That print job no longer exists",
     es: "Ese trabajo de impresión ya no existe",
     "ca-ES": "Aquest treball d’impressió ja no existeix",
@@ -2244,6 +2301,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Ese traballo de impresión xa non existe",
   },
   "agent.not_found": {
+    "eu-ES": "Inprimatze-agente hori jada ez dago.",
     en: "That print agent no longer exists.",
     es: "Ese agente de impresión ya no existe.",
     "ca-ES": "Aquest agent d’impressió ja no existeix.",

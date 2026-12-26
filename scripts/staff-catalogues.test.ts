@@ -2191,6 +2191,16 @@ const topics: {
     base: deviceScreenWords(dashboardCatalogues["eu-ES"] ?? {}),
   },
   {
+    name: "Basque Dashboard Device refusals",
+    english: dashboardDeviceCodeText("en"),
+    base: dashboardDeviceCodeText("eu-ES"),
+  },
+  {
+    name: "Basque Dashboard Printer refusals",
+    english: dashboardPrinterCodeText("en"),
+    base: dashboardPrinterCodeText("eu-ES"),
+  },
+  {
     name: "Basque Staffing",
     english: STAFFING_STRINGS.en,
     base: STAFFING_STRINGS["eu-ES"] ?? {},
@@ -3478,7 +3488,9 @@ function galicianEquipment(strings: Strings): Strings {
   };
 }
 
-function dashboardPrinterCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings {
+function dashboardPrinterCodeText(
+  locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES" | "eu-ES",
+): Strings {
   const sections = /^(printer|page_printer|print_job|agent)\.|^receipt\.out_of_date$/;
   return Object.fromEntries(
     Object.entries(dashboardCodes)
@@ -3524,7 +3536,9 @@ function dashboardDevices(strings: Strings): Strings {
   );
 }
 
-function dashboardDeviceCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings {
+function dashboardDeviceCodeText(
+  locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES" | "eu-ES",
+): Strings {
   const sections =
     /^(device|device_profile|join_request|kitchen_screen)\.|^station\.not_allowed$|^reader\.(payment_in_progress|not_held)$/;
   return Object.fromEntries(
