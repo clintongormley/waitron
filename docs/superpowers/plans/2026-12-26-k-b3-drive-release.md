@@ -32,3 +32,7 @@ files:
 ## Piece 7 · Release check awaiting direction
 
 Before a separate PR, settle the installer version scheme and source with the watcher. Keep the signer and verifier together for a separate installer document, outside the upgrade trust files. Check the signature, release, minimum installer version, exact length and digest of the bytes retained for copying before any target write. Exclude partition padding. Test a valid minimum, an older stick, untrusted or altered input, wrong release, truncation and extra bytes. No implementation or signing authorised by this page. Add exact paths, size and a Land-check block when the input is settled.
+
+**26 December 2026, 22:40.** The owner chose the whole list before opening. Restaurants install
+their own boxes from day one. The watcher released piece 7 for planning with a download.
+The installer version scheme remains open.

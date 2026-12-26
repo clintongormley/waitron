@@ -4,7 +4,7 @@ refuse() { printf 'install.refused:%s\n' "$1" >&2; exit 1; }
 [ "$#" = 0 ] || refuse arguments
 [ "$(cat /sys/class/dmi/id/product_name)" = Waitron-B3-dev ] || refuse machine
 check_drives() {
-  local root devices stick payload target size mounts holders serial
+  local root devices stick payload target size mounts holders
   root="$(readlink -f /run/systemd/volatile-root)" || refuse source
   [ -n "$root" ] || refuse source
   devices="$(lsblk --json --tree -o PATH,TYPE,TRAN,SERIAL,LABEL)" || refuse inventory
@@ -41,8 +41,6 @@ check_drives() {
     [ "$payload" = "$source_payload" ] || refuse payload
     [ "$target" = "$destination" ] || refuse device
     [ "$size" = "$capacity" ] || refuse size
-    serial="$(lsblk -nro SERIAL "$target")" || refuse serial
-    [ "$serial" = waitron-dev-target ] || refuse serial
   fi
   mounts="$(lsblk -nro MOUNTPOINTS "$target")" || refuse mounted
   [ -z "$mounts" ] || refuse mounted

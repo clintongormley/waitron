@@ -35,24 +35,24 @@ case "$name" in
   if [[ "$*" == *SOURCE* ]]; then echo '/dev/mapper/luks-installed-luks[/@rootfs-a]'
   elif [[ "$*" == *FSROOT* ]]; then printf '/@rootfs-a\n/@opt\n/@images\n/@volumes\n/@logs\n/@host-state\n'
   else echo "\${ROOT_UUID:-wrong-root}"; fi ;;
- readlink) [ "$*" = "-f /run/systemd/volatile-root" ] || exit 99; echo "\${SOURCE_ROOT:-/dev/vda2}" ;;
+ readlink) [ "$*" = "-f /run/systemd/volatile-root" ] || exit 99; if [ -e "$PROBED" ] && [ -n "$FINAL_ROOT" ]; then echo "$FINAL_ROOT"
+  else echo "\${SOURCE_ROOT:-/dev/vda2}"; fi ;;
  lsblk)
-  if [[ "$*" == *json* ]]; then
-   if [ -e "$SCANNED" ]; then
+  if [ "$*" = "--json --tree -o PATH,TYPE,TRAN,SERIAL,LABEL" ]; then
+   if [ -e "$PROBED" ]; then
     echo "\${FINAL_DISKS:-$DISKS}"; exit "\${FINAL_QUERY_EXIT:-0}"
    fi
    echo "$DISKS"
   elif [[ "$*" == *MOUNTPOINTS* ]]; then
-   if [ -e "$SCANNED" ]; then echo "\${FINAL_MOUNTED:-}"; exit "\${MOUNT_EXIT:-0}"; fi
+   if [ -e "$PROBED" ]; then echo "\${FINAL_MOUNTED:-}"; exit "\${MOUNT_EXIT:-0}"; fi
    echo "\${MOUNTED:-}"
   elif [[ "$*" == *PKNAME* ]]; then
    if [ "\${!#}" = /dev/vda3 ]; then
     if [[ "$*" == *-d* ]]; then echo vda; else printf 'vda\nvda3\n'; fi
    else [[ "\${!#}" == "\${SOURCE_ROOT:-/dev/vda2}" ]] || exit 99; echo "\${SOURCE_PARENT:-vda}"; fi
-  elif [[ "$*" == *SERIAL* && "$*" != *json* ]]; then echo "\${SERIAL:-waitron-dev-target}"; exit "\${SERIAL_EXIT:-0}"
-  else printf '%s\n' "$DISKS"; fi ;;
+  else exit 99; fi ;;
  ls)
-  if [ -e "$SCANNED" ]; then echo "\${FINAL_HOLDERS:-}"; exit "\${HOLDER_EXIT:-0}"; fi
+  if [ -e "$PROBED" ]; then echo "\${FINAL_HOLDERS:-}"; exit "\${HOLDER_EXIT:-0}"; fi
   echo "\${HOLDERS:-}" ;;
  blockdev)
   read -r count < "$SIZE_CALLS"
@@ -72,7 +72,6 @@ case "$name" in
   if [[ "$1" == *f* && "$code" != 200 ]]; then exit 22; fi ;;
  cmp)
   [ "$*" = "-n 12884901888 /dev/vdb /dev/zero" ] || [ "$*" = "-n 12884901888 /dev/vda /dev/zero" ] || exit 99
-  : > "$SCANNED"
   exit "\${OCCUPIED:-0}" ;;
  systemd-cryptsetup) echo chip >> "$WRITES"; exit "\${CHIP_EXIT:-0}" ;;
  tpm2_pcrextend) echo "extend:$(/bin/cat "$B3_OPEN_MARKER")" >> "$WRITES"; exit "\${EXTEND_EXIT:-0}" ;;
@@ -81,6 +80,7 @@ case "$name" in
  apparmor_parser) echo apparmor >> "$WRITES"; exit "\${APPARMOR_EXIT:-0}" ;;
  node)
   if [ "$1" = /opt/waitron-host/box/installer-hardware.mjs ]; then
+   : > "$PROBED"
    echo "\${HARDWARE-ready}"; exit "\${PROBE_EXIT:-0}"
   fi
   if [ "$1" = /opt/waitron-host/box/installer-return.mjs ]; then
@@ -181,12 +181,13 @@ const disk = (path = "/dev/vdb", serial = "waitron-dev-target") => ({
   serial,
   size: 12884901888,
 });
+const bootPartition = { path: "/dev/vda1", type: "part" };
 const rootPartition = { path: "/dev/vda2", type: "part" };
 const payloadPartition = { path: "/dev/vda3", type: "part", label: "WAITRON_PAYLOAD" };
 const source = {
   ...disk("/dev/vda", "waitron-dev-stick"),
   tran: "usb",
-  children: [rootPartition, payloadPartition],
+  children: [bootPartition, rootPartition, payloadPartition],
 };
 const inventory = (...blockdevices) => JSON.stringify({ blockdevices });
 function writer(env = {}, args = []) {
@@ -200,7 +201,7 @@ function writer(env = {}, args = []) {
       PATH: `${scratch}:${process.env.PATH}`,
       WRITES: writes,
       SIZE_CALLS: sizeCalls,
-      SCANNED: join(mkdtempSync(join(scratch, "scan-")), "done"),
+      PROBED: join(mkdtempSync(join(scratch, "scan-")), "done"),
       B3_TMP: scratch,
       LAYOUT_FILE: join(scratch, "layout"),
       DISKS: JSON.stringify({ blockdevices: [source, disk()] }),
@@ -232,8 +233,9 @@ describe("development disk writer", () => {
     ["device", { DISKS: JSON.stringify({ blockdevices: [source, disk("/dev/sdb")] }) }],
     ["size", { DISK_SIZE: "12884901887", FINAL_SIZE: "12884901887" }],
     ["size", { FINAL_SIZE: "12884901889" }],
-    ["serial", { SERIAL: "replacement-disk" }],
-    ["serial", { SERIAL_EXIT: "1" }],
+    ["serial", { FINAL_DISKS: inventory(source, disk("/dev/vdb", "replacement-disk")) }],
+    ["source", { FINAL_ROOT: "/dev/vda1" }],
+    ["source", { FINAL_DISKS: inventory({ ...source, path: "/dev/vdd" }, disk()) }],
     ["source", { FINAL_DISKS: inventory({ ...source, serial: "replacement" }, disk()) }],
     ["mounted", { MOUNTED: "/personal" }],
     ["no-tpm", { HARDWARE: "no-tpm" }],
@@ -272,7 +274,7 @@ describe("development disk writer", () => {
       "foreign payload",
       "payload",
       [
-        { ...source, children: [rootPartition] },
+        { ...source, children: [bootPartition, rootPartition] },
         { ...disk(), children: [{ ...payloadPartition, path: "/dev/vdb1" }] },
       ],
     ],
@@ -337,6 +339,7 @@ describe("development disk writer", () => {
       DISKS: JSON.stringify({
         blockdevices: [
           disk("/dev/vda"),
+          { path: "/dev/sr0", type: "rom" },
           {
             ...source,
             path: "/dev/sda",
