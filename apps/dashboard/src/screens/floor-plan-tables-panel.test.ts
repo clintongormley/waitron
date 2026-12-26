@@ -536,11 +536,14 @@ it.each([288, 390])("separates the Basque Seats and Made of headings at %ipx", a
   expect(text.getBoundingClientRect().right).toBeLessThan(parts!.getBoundingClientRect().left);
 });
 
-it("keeps a short joined table name readable in the narrow Basque panel", async () => {
+it.each([
+  [288, 3],
+  [390, 2],
+] as const)("keeps a short joined table name readable in Basque at %ipx", async (width, lines) => {
   setLocale("eu-ES");
   const el = await open({ draft: joined });
-  el.style.width = "288px";
+  el.style.width = width + "px";
   const text = document.createRange();
   text.selectNodeContents(row(el, "Counter 4").querySelector("[data-made-of]")!);
-  expect(text.getClientRects().length).toBeLessThanOrEqual(3);
+  expect(text.getClientRects().length).toBeLessThanOrEqual(lines);
 });
