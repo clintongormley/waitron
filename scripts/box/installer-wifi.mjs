@@ -38,26 +38,32 @@ export function createInstallerWifi({
     state = decision.state;
     return decision;
   }
+  async function removeProfile(profile) {
+    if (profile.loaded) {
+      await run("nmcli", ["connection", "delete", "uuid", profile.uuid]);
+      profile.loaded = false;
+    }
+    await rm(profile.file, { force: true });
+  }
   async function discard() {
-    if (!candidate) return;
-    if (candidate.loaded) await run("nmcli", ["connection", "delete", "uuid", candidate.uuid]);
-    await rm(candidate.file, { force: true });
+    if (candidate) await removeProfile(candidate);
     candidate = null;
   }
   async function check() {
     if (!state || state.phase === "online") return null;
     const route = await probe();
     const own = candidate && route === candidate.ifname;
-    if (
-      step({ kind: "link", internet: Boolean(route) && (!own || state.phase === "joined") })
-        .action !== "continue"
-    )
+    if (!route || (own && state.phase !== "joined")) {
+      step({ kind: "link", internet: false });
       return null;
+    }
     await hotspot.close();
     if (own) {
+      if (working) await removeProfile(working);
       working = candidate;
       candidate = null;
     } else await discard();
+    step({ kind: "link", internet: true });
     return { kind: "online", requestId, atMs: state.atMs };
   }
   async function advance(decision) {
@@ -73,15 +79,11 @@ export function createInstallerWifi({
     return null;
   }
   async function start({ ssidHex, psk }) {
-    if (state?.phase !== "hotspot") return null;
+    if (state?.phase !== "hotspot" || !hotspot.active()) return null;
     const choice = hotspot.networks().find((item) => item.ssidHex === ssidHex);
-    if (!choice) return null;
+    if (!choice) throw new Error("network unavailable");
     const fields = { ssidHex, keyMgmt: choice.security, psk, hidden: false };
-    try {
-      formatWifiRecord(fields);
-    } catch {
-      return null;
-    }
+    formatWifiRecord(fields);
     const { joinId } = step({ kind: "join-requested", ssidHex });
     await hotspot.close();
     const uuid = randomUUID();
@@ -108,14 +110,23 @@ export function createInstallerWifi({
         return check();
       });
     },
-    tick: () => serial(() => advance(step({ kind: "tick" }))),
+    tick: () =>
+      serial(async () => {
+        if (!state) return null;
+        if (state.phase === "joined") {
+          const result = await check();
+          if (result) return result;
+        }
+        return advance(step({ kind: "tick" }));
+      }),
     routeChanged: () => serial(check),
     rescan: () =>
       serial(async () => {
         if (state?.phase === "hotspot") await hotspot.open();
       }),
     networks: hotspot.networks,
-    networkStatus: () => networkStatus(state),
+    hotspotActive: hotspot.active,
+    networkStatus: () => (state ? networkStatus(state) : null),
     async join(fields) {
       const attempt = await serial(() => start(fields));
       if (!attempt) return null;

@@ -33,7 +33,17 @@ export function installerHotspot(run) {
   async function close() {
     choices = [];
     if (dns) {
-      await run("systemctl", ["stop", unit]);
+      try {
+        await run("systemctl", ["stop", unit]);
+      } catch (error) {
+        const load = await run("systemctl", [
+          "show",
+          "--property=LoadState",
+          "--value",
+          unit + ".service",
+        ]);
+        if (load.trim() !== "not-found") throw error;
+      }
       dns = false;
     }
     // Never lift isolation until NetworkManager has removed the access point.

@@ -665,14 +665,14 @@ boot-mount, certificate-file and listener adapters; joining Wi-Fi; the address f
 preboot rig cases; and the key-memory measurements.
 PR 3 left for later, from its plan's "Out", among them: the installer's screens, words, `LEEME`, printed card
 and progress figures; typing the recovery key on the reinstall screen to see the disk's last sale
-and unsent records, the real in-memory, stick, keyboard, clock, download, write and boot adapters,
+and unsent records. Other gaps include the real in-memory, stick, keyboard, clock, download, write and boot adapters,
 the status page and the source-history floor on reinstall, still gated on A1042.
 
 **Installer Wi-Fi (A2480, row 9).** Connect `scripts/box/installer-wifi.mjs` to the remaining B3 work.
 Row 8 supplies `createInstallerWifi({probe})` with an internet check returning the working interface
 name or null. Call `find(requestId)` for each network request, `tick()` on the timer and
 `routeChanged()` on route changes. Pass any returned `online` event to the installer, including
-one returned by the phone's `join({ssidHex, psk})`. Row 10 reads `networkStatus()` and `networks()`
+one returned by the phone's `join({ssidHex, psk})`. Row 10 checks `hotspotActive()` before inviting a phone to connect, reads `networkStatus()` and `networks()`
 and offers `rescan()`, which briefly disconnects the phone. Row 3 supplies the stick tools and
 Avahi for waitron-instalar.local. Row 27 still needs to check isolation on hardware.
 

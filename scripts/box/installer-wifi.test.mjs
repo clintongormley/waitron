@@ -18,6 +18,8 @@ async function setup() {
   const run = async (cmd, args) => {
     const line = [cmd, ...args].join(" ");
     calls.push(line);
+    if (line.startsWith("systemctl stop")) env.time += env.delay ?? 0;
+    if (line.startsWith("systemctl show")) return "not-found";
     if (cmd === "busctl") {
       const rows = (...values) => values.map((data) => JSON.stringify({ data })).join("\n");
       if (args.includes("GetDevices")) return rows([env.radio ? ["/radio"] : []]);
@@ -63,7 +65,25 @@ it("isolates before opening, binds only local services and closes before releasi
   await open();
   expect(wifi.networkStatus()).toEqual({ stage: "hotspot", failure: null });
   const rules = calls.find((line) => line.startsWith("nft "));
-  expect(rules).toContain('iifname "wlan1" drop');
+  const [forward, input] = rules.split("chain input");
+  expect(forward).toContain('iifname "wlan1" drop');
+  expect(
+    input
+      .trim()
+      .split("\n")
+      .map((line) => line.trim()),
+  ).toEqual([
+    "{",
+    "type filter hook input priority -100; policy accept;",
+    'iifname "wlan1" udp dport 67 accept',
+    'iifname "wlan1" ip daddr 224.0.0.251 udp dport 5353 accept',
+    'iifname "wlan1" ip daddr 10.42.0.1 udp dport 53 accept',
+    'iifname "wlan1" ip daddr 10.42.0.1 tcp dport 53 accept',
+    'iifname "wlan1" ip daddr 10.42.0.1 tcp dport 80 accept',
+    'iifname "wlan1" drop',
+    "}",
+    "}",
+  ]);
   expect(rules).toContain('oifname "wlan1" drop');
   expect(rules).toContain("tcp dport 80");
   const ap = calls.find((line) => line.includes("mode ap"));
@@ -118,7 +138,9 @@ it("rescans after closing and refuses open, stale and invalid choices", async ()
   const { env, wifi, open, calls } = await setup();
   await open();
   expect(wifi.networks()).toEqual([{ ssidHex: "41", signal: 90, security: "wpa-psk" }]);
-  await wifi.join({ ...fields, psk: "bad" });
+  await expect(wifi.join({ ...fields, psk: "bad" })).rejects.toMatchObject({
+    code: "wifi_record.network_invalid",
+  });
   env.flags = 0;
   await wifi.rescan();
   expect(wifi.networks()).toEqual([]);
@@ -126,7 +148,7 @@ it("rescans after closing and refuses open, stale and invalid choices", async ()
   env.flags = 1024;
   await wifi.rescan();
   expect(wifi.networks()[0]).toMatchObject({ ssidHex: "42", security: "sae" });
-  await wifi.join(fields);
+  await expect(wifi.join(fields)).rejects.toThrow("unavailable");
   expect(calls.join(" ")).not.toContain("connection load");
   expect(
     calls.filter((line) => /connection delete|wifi rescan|mode ap/.test(line)).join(" "),
@@ -193,6 +215,10 @@ it("accepts a cable while activation is pending and ignores its late success eve
   };
   const joining = wifi.join(fields);
   await started.promise;
+  env.route = "wlan1";
+  expect(await wifi.routeChanged()).toBeNull();
+  await wifi.rescan();
+  expect(wifi.networks()).toEqual([]);
   env.route = "eth0";
   expect(await wifi.routeChanged()).toMatchObject({ kind: "online", requestId: 7 });
   expect(await readdir(profilesRoot)).toEqual([]);
@@ -244,4 +270,75 @@ it("discards a timed-out activation even when its command succeeds later", async
   pending.resolve();
   expect(await result).toBeNull();
   expect(await readdir(profilesRoot)).toEqual([]);
+});
+
+it("reports cable after cleanup even if the transient DNS service has exited", async () => {
+  const { env, wifi, open, calls } = await setup();
+  await open();
+  env.route = "eth0";
+  env.delay = 300;
+  env.fail = "systemctl stop";
+  expect(await wifi.routeChanged()).toEqual({ kind: "online", requestId: 7, atMs: 60300 });
+  expect(calls.at(-1)).toContain("nft delete");
+});
+
+it("keeps isolation and retries a refused hotspot removal before reporting online", async () => {
+  const { env, wifi, open, calls } = await setup();
+  await open();
+  env.route = "eth0";
+  env.fail = "connection delete";
+  await expect(wifi.routeChanged()).rejects.toThrow();
+  expect(calls.at(-1)).toContain("connection delete");
+  env.fail = null;
+  expect(await wifi.routeChanged()).toMatchObject({ kind: "online" });
+  expect(calls.at(-1)).toContain("nft delete");
+});
+
+it("checks again before giving up when internet follows the route", async () => {
+  const { env, wifi, open } = await setup();
+  await open();
+  await wifi.join(fields);
+  env.time = 120000;
+  env.route = "wlan1";
+  expect(await wifi.tick()).toEqual({ kind: "online", requestId: 7, atMs: 120000 });
+});
+
+it("reports an unavailable hotspot and retries once the radio appears", async () => {
+  const { env, wifi, open } = await setup();
+  expect(wifi.networkStatus()).toBeNull();
+  env.radio = false;
+  await open();
+  expect(wifi.hotspotActive()).toBe(false);
+  env.radio = true;
+  env.time = 120000;
+  await wifi.tick();
+  expect(wifi.hotspotActive()).toBe(true);
+});
+
+it("refuses activation after its minute even before the next timer tick", async () => {
+  const { env, wifi, open } = await setup();
+  await open();
+  env.activate = () => {
+    env.time = 120001;
+    env.route = "wlan1";
+  };
+  expect(await wifi.join(fields)).toBeNull();
+  expect(wifi.networkStatus().failure).toBe("join-failed");
+});
+
+it("replaces the first profile when a different network works on a download retry", async () => {
+  const { env, wifi, open, profilesRoot } = await setup();
+  await open();
+  env.route = "wlan1";
+  await wifi.join(fields);
+  env.route = null;
+  env.ssid = 66;
+  await wifi.find(8);
+  env.time += 60000;
+  await wifi.tick();
+  env.route = "wlan1";
+  expect(await wifi.join({ ...fields, ssidHex: "42" })).toMatchObject({ requestId: 8 });
+  const names = await readdir(profilesRoot);
+  expect(names).toHaveLength(1);
+  expect(await readFile(join(profilesRoot, names[0]), "utf8")).toContain("ssid=66;");
 });
