@@ -186,6 +186,10 @@ export type BasketCheck = {
   lines?: { key: string; price: string }[];
 };
 
+export function unavailableDish({ what }: { what: string }) {
+  return ["sold_out", "choice", "not_on_menu", "time_closed"].includes(what);
+}
+
 export function applyQuote(
   current: BasketCheck,
   quote: Quote,
@@ -196,7 +200,7 @@ export function applyQuote(
 ) {
   for (const { key, what } of quote.differences) {
     const id = key === null ? undefined : ids[Number(key)];
-    if (id && ["sold_out", "choice", "not_on_menu", "time_closed"].includes(what)) rejected.add(id);
+    if (id && unavailableDish({ what })) rejected.add(id);
   }
   const first = quote.differences[0];
   if (!pass && first?.key === null && first.what === "time_closed")

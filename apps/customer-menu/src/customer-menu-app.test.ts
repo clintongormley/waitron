@@ -4773,8 +4773,9 @@ it.each([
   await expect.element(page.getByRole("button", { name: "Roast pepper (1)" })).toBeVisible();
 });
 
-async function payFirstBasket() {
-  const { read, release, quote } = await seatedBasket({ askGuests: false, payFirst: true });
+async function payFirstBasket(refusal?: string) {
+  const options = { askGuests: false, payFirst: true };
+  const { read, release, quote, sends } = await seatedBasket(options, refusal);
   const original = read.getMockImplementation()!;
   const key = "guest-send:" + location.pathname;
   onTestFinished(() => {
@@ -4783,7 +4784,15 @@ async function payFirstBasket() {
   });
   const show = async (needsWaiter: boolean) =>
     release(Response.json({ ...(await quote("7.00").json()), needsWaiter }));
-  return { key, read, original, show };
+  const order = { submissionId: "", state: "pay", payBy: "2026-12-26T14:05:00Z" };
+  const respond = (url: RequestInfo | URL, init?: RequestInit) => {
+    if (url === "/_order/api/orders")
+      order.submissionId = JSON.parse(String(init!.body)).submissionId;
+    if (url === "/_order/api/orders" || url === "/_order/api/orders/" + order.submissionId)
+      return Response.json(order);
+    return original(url, init);
+  };
+  return { key, read, respond, show, sends, order };
 }
 
 function reloadBasket() {
@@ -4793,22 +4802,17 @@ function reloadBasket() {
 
 for (const exit of ["Back", "Decline", "Reload"]) {
   it(exit + " from direct checkout keeps the basket", async () => {
-    const { key, read, original, show } = await payFirstBasket();
-    let submissionId = "";
+    const { key, read, respond, show, order } = await payFirstBasket();
     let declined = exit === "Decline";
-    const payBy = "2026-12-26T14:05:00Z";
     read.mockImplementation(async (url, init) => {
-      if (url === "/_order/api/orders") submissionId = JSON.parse(String(init!.body)).submissionId;
       if (url === "/_order/api/payments")
         return Response.json({ payment: { paymentId: "abc", state: "waiting", declined } });
       if (url === "/_order/api/payments/abc/stop")
         return Response.json({ payment: { paymentId: "abc", state: "stopped" } });
-      const order = "/_order/api/orders/" + submissionId;
-      if (url === "/_order/api/orders" || url === order)
-        return Response.json({ state: "pay", submissionId, payBy });
-      if (url === order + "/withdraw?payBy=" + encodeURIComponent(payBy))
-        return Response.json({ state: "withdrawn", submissionId });
-      return original(url, init);
+      const withdraw = "/_order/api/orders/" + order.submissionId + "/withdraw?payBy=";
+      if (url === withdraw + encodeURIComponent(order.payBy))
+        return Response.json({ ...order, state: "withdrawn" });
+      return respond(url, init);
     });
     await show(false);
     await page.getByRole("button", { name: "Pay €7.00" }).click();
@@ -4830,23 +4834,14 @@ for (const exit of ["Back", "Decline", "Reload"]) {
 }
 
 it.each(["sent", "paid"])("keeps the basket until the paid order result is %s", async (state) => {
-  const { key, read, original, show } = await payFirstBasket();
-  let submissionId = "";
-  let sent = false;
+  const { key, read, respond, show, order } = await payFirstBasket();
   const charges: unknown[] = [];
   read.mockImplementation(async (url, init) => {
-    if (url === "/_order/api/orders") submissionId = JSON.parse(String(init!.body)).submissionId;
-    if (url === "/_order/api/orders" || url === "/_order/api/orders/" + submissionId)
-      return Response.json(
-        sent
-          ? { state, submissionId, billId: "first" }
-          : { state: "pay", submissionId, payBy: "2026-12-26T14:05:00Z" },
-      );
     if (url === "/_order/api/payments") {
       charges.push(JSON.parse(String(init!.body)).table);
       return Response.json({ payment: { paymentId: "payment", state: "paid" } });
     }
-    return original(url, init);
+    return respond(url, init);
   });
   await show(false);
   const pay = page.getByRole("button", { name: "Pay €7.00" });
@@ -4856,7 +4851,7 @@ it.each(["sent", "paid"])("keeps the basket until the paid order result is %s", 
   await expect.element(page.getByText("Paid €7.00")).toBeVisible();
   expect(charges).toEqual([
     {
-      orderId: submissionId,
+      orderId: order.submissionId,
       what: { kind: "everything" },
       toBill: "7.00",
       tip: "0.00",
@@ -4864,7 +4859,7 @@ it.each(["sent", "paid"])("keeps the basket until the paid order result is %s", 
     },
   ]);
   expect(sessionStorage.getItem(key)).not.toBeNull();
-  sent = true;
+  Object.assign(order, { state, billId: "first" });
   document.dispatchEvent(new Event("visibilitychange"));
   await expect.poll(() => sessionStorage.getItem(key)).toBeNull();
   await expect
@@ -4877,61 +4872,60 @@ it.each(["sent", "paid"])("keeps the basket until the paid order result is %s", 
     .toBeVisible();
 });
 
-it("keeps an accepted order across reload and restores the basket when payment expires", async () => {
-  const { key, read, original, show } = await payFirstBasket();
-  let submissionId = "";
-  let state = "waiting";
-  read.mockImplementation(async (url, init) => {
-    if (url === "/_order/api/orders") {
-      submissionId = JSON.parse(String(init!.body)).submissionId;
-      return Response.json({ state, submissionId });
+for (const reason of ["expired", "sold"]) {
+  it("keeps an accepted order across reload and restores the basket: " + reason, async () => {
+    const { key, read, respond, show, order } = await payFirstBasket();
+    order.state = "waiting";
+    read.mockImplementation(async (url, init) => {
+      if (url === "/_order/api/payments") {
+        order.state = "withdrawn";
+        const params = { differences: [{ key: "0", what: "sold_out" }] };
+        return Response.json({ error: { code: "order.changed", params } }, { status: 409 });
+      }
+      return respond(url, init);
+    });
+    await show(true);
+    await page.getByRole("button", { name: "Send order" }).click();
+    await expect.element(page.getByRole("article").getByText("Then you pay.")).toBeVisible();
+    order.state = "pay";
+    document.dispatchEvent(new Event("visibilitychange"));
+    await expect
+      .element(
+        page
+          .getByRole("article")
+          .getByText("Order accepted. Pay by 23:05 to send it to the kitchen."),
+      )
+      .toBeVisible();
+    await page.getByRole("button", { name: "Pay €7.00" }).click();
+    await expect.element(page.getByRole("textbox")).toBeVisible();
+    await page.getByRole("button", { name: "Our order", exact: true }).click();
+    await expect.element(page.getByRole("button", { name: "Change order" })).toBeVisible();
+    reloadBasket();
+    await page.getByRole("button", { name: "Pay €7.00" }).click();
+    await expect.element(page.getByRole("textbox")).toBeVisible();
+    if (reason === "sold") {
+      await page.getByRole("textbox").fill("a@example.org");
+      await page.getByRole("button", { name: "Pay €7.00" }).click();
+      await expect
+        .element(page.getByText("A dish in your order is no longer available."))
+        .toBeVisible();
+    } else {
+      Object.assign(order, { state: "refused", reason: "expired" });
+      document.dispatchEvent(new Event("visibilitychange"));
+      await expect
+        .element(page.getByRole("alert"))
+        .toHaveTextContent("Order not sent: it was not paid in time.");
     }
-    if (url === "/_order/api/orders/" + submissionId)
-      return Response.json({
-        state,
-        submissionId,
-        ...(state === "pay" ? { payBy: "2026-12-26T14:05:00Z" } : { reason: "expired" }),
-      });
-    return original(url, init);
+    await expect.element(page.getByRole("button", { name: "Roast pepper (1)" })).toBeVisible();
+    expect(document.querySelector("customer-menu-page")!.checkout?.active).toBe(false);
+    expect(sessionStorage.getItem(key)).toBeNull();
   });
-  await show(true);
-  await page.getByRole("button", { name: "Send order" }).click();
-  await expect.element(page.getByRole("article").getByText("Then you pay.")).toBeVisible();
-  state = "pay";
-  document.dispatchEvent(new Event("visibilitychange"));
-  await expect
-    .element(
-      page
-        .getByRole("article")
-        .getByText("Order accepted. Pay by 23:05 to send it to the kitchen."),
-    )
-    .toBeVisible();
-  await page.getByRole("button", { name: "Pay €7.00" }).click();
-  await expect.element(page.getByRole("textbox")).toBeVisible();
-  await page.getByRole("button", { name: "Our order", exact: true }).click();
-  await expect.element(page.getByRole("button", { name: "Change order" })).toBeVisible();
-  reloadBasket();
-  await page.getByRole("button", { name: "Pay €7.00" }).click();
-  await expect.element(page.getByRole("textbox")).toBeVisible();
-  state = "refused";
-  document.dispatchEvent(new Event("visibilitychange"));
-  await expect
-    .element(page.getByRole("alert"))
-    .toHaveTextContent("Order not sent: it was not paid in time.");
-  await expect.element(page.getByRole("button", { name: "Roast pepper (1)" })).toBeVisible();
-  expect(document.querySelector("customer-menu-page")!.checkout?.active).toBe(false);
-  expect(sessionStorage.getItem(key)).toBeNull();
-});
-
+}
 it.each([true, false])(
   "keeps the pay-first retry button after reload (waiter %s)",
   async (needsWaiter) => {
-    const { release, quote, sends } = await seatedBasket(
-      { askGuests: false, payFirst: true },
-      "wait",
-    );
-    onTestFinished(() => sessionStorage.removeItem("guest-send:" + location.pathname));
-    release(Response.json({ ...(await quote("7.00").json()), needsWaiter }));
+    const { show, sends } = await payFirstBasket("wait");
+    await show(needsWaiter);
     await expect.element(page.getByText("The total has changed to €7.00.")).toBeVisible();
     const button = page.getByRole("button", { name: needsWaiter ? "Send order" : "Pay €7.00" });
     await button.click();

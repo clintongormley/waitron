@@ -27,6 +27,12 @@ export function pendingTableOrder(): Pending | null {
   return JSON.parse(collectionValue(storage()) ?? "null") as Pending | null;
 }
 
+export function forgetChangedOrder(id: string) {
+  if (pendingTableOrder()?.waiting !== id) return false;
+  sessionStorage.removeItem(storage());
+  return true;
+}
+
 let sending = false;
 export async function sendTableOrder(
   input?: { pass: string; language: string; basket: object } | "retry",

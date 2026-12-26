@@ -1,3 +1,4 @@
+import { unavailableDish } from "./customer-menu-page-basket.js";
 import { guestTipChoices } from "@waitron/ui/src/bill-money/guest-tip.js";
 import "@waitron/ui/src/components/wt-segmented-control.js";
 import { amountRemainder, moneyPlus } from "@waitron/ui/src/bill-money/balance.js";
@@ -91,6 +92,7 @@ export class TableCheckout {
     private visit: Promise<string | null>,
     private update: (resumed?: boolean) => void,
     private reload: () => void,
+    private changed: (id: string, reason: string) => void,
   ) {}
 
   private stoppedOrder?: string;
@@ -143,8 +145,16 @@ export class TableCheckout {
           if (!stop && [400, 401, 409, 410].includes(response.status)) {
             this.refusedBill = attempt.billId;
             const { error } = (await response.json()) as {
-              error: { code: string; params?: { toBill?: string } };
+              error: {
+                code: string;
+                params?: { toBill?: string; differences?: { what: string }[] };
+              };
             };
+            if (attempt.orderId && error.code === "order.changed") {
+              this.clear();
+              const missing = error.params?.differences?.some(unavailableDish);
+              return this.changed(attempt.orderId, missing ? "choiceChanged" : "orderRejected");
+            }
             const kept = keepsChoices[error.code];
             const code =
               error.code === "order.payment_in_flight"

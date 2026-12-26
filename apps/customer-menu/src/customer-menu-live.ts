@@ -1,3 +1,4 @@
+import { forgetChangedOrder } from "./guest-table-send.js";
 import { TableCheckout } from "./table-checkout.js";
 import type { MenuUnavailable } from "@waitron/shared";
 import { collectionValue, saveCollectionValue } from "./collection-send.js";
@@ -100,6 +101,9 @@ export function watchAvailability(
         page.requestUpdate();
       },
       () => void refresh(),
+      (id, reason) => {
+        if (forgetChangedOrder(id)) page.resolveOrder?.(undefined, reason);
+      },
     );
   const refresh = watchPage(page, read);
   page.onVisitEnded = table?.end;
