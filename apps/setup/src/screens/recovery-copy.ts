@@ -103,6 +103,9 @@ export class SetupRecoveryCopy extends LitElement {
   #staged?: StagedCopy;
   #transfer?: AbortController;
   #downloaded?: { downloaded: string };
+  get downloading() {
+    return this.#transfer !== undefined;
+  }
   get downloadedFile() {
     return this.preview ? this.#downloaded : undefined;
   }
@@ -317,9 +320,6 @@ export class SetupRecoveryCopy extends LitElement {
     if (!keepDownload || !this.#downloaded) {
       this.#downloaded = undefined;
       this.#discardStaged();
-    } else if (this.#staged) {
-      // The unpacked slot owns the encrypted file until the next stage takes it.
-      this.#staged.eventId = undefined;
     }
     this.#attempt += 1;
     this.preview = undefined;
@@ -331,7 +331,13 @@ export class SetupRecoveryCopy extends LitElement {
     this.#notifyRefusal();
   }
   #notifyRefusal(cause?: ApiError): void {
-    if (cause?.code === "restore.copy_changed" && this.#downloaded) {
+    if (
+      this.#downloaded &&
+      (cause?.code === "restore.copy_changed" ||
+        cause?.code === "backup.artifact_invalid" ||
+        cause?.code === "backup.archive_invalid" ||
+        fileRefusal(cause))
+    ) {
       this.#downloaded = undefined;
       this.#discardStaged();
     }
@@ -436,6 +442,7 @@ export class SetupRecoveryCopy extends LitElement {
     this.busy = true;
     this.error = undefined;
     this.preview = undefined;
+    const reused = download && this.#downloaded;
     this.fileChanged = fileChanged;
     this.#notifyPreview();
     this.#notifyRefusal();
@@ -455,6 +462,8 @@ export class SetupRecoveryCopy extends LitElement {
         if (!current()) return this.#discard(staged);
         this.#downloaded = result;
         this.#staged = staged;
+        this.#transfer = undefined;
+        this.#notifyPreview();
       }
       const preview =
         bucket !== undefined
@@ -470,6 +479,11 @@ export class SetupRecoveryCopy extends LitElement {
     } catch (cause) {
       if (current() && !this.#endIfSetupConflict(cause)) {
         const error = cause as ApiError | undefined;
+        if (reused && error?.code === "restore.copy_changed") {
+          // Expiry says nothing about the remote file. A fresh download checks the same choice.
+          this.#invalidate();
+          return this.#review({ download });
+        }
         const field = error?.params?.field;
         // The backup location page asks its old-box question for these; its red line says why.
         const oldBoxQuestion =

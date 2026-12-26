@@ -267,8 +267,7 @@ export class SetupRestoreBucketScreen extends LitElement {
     if (changed.has("invalidField")) this.feedback.newRefusal("field");
     if (changed.has("request") && this.request !== undefined) {
       const { storage } = this.request;
-      const location = storage?.bucket ?? this.request.bucket;
-      if (!sameBucket(location, this.bucket)) this.bucket = location;
+      this.bucket = storage?.bucket ?? this.request.bucket;
       this.masterKey = this.request.masterKey;
       if (
         storage &&
@@ -575,7 +574,7 @@ export class SetupRestoreBucketScreen extends LitElement {
               })}
             `
       }
-      ${this.#return.reviewing ? html`<p role="status">${this.progress ? format("restore_bucket.progress", { done: formatBytes(this.progress.done, currentLocale()), size: formatBytes(this.progress.size, currentLocale()) }) : t("restore_bucket.downloading")}</p>` : nothing}
+      ${this.#return.reviewing && (this.results?.selected?.kind !== "file" || this.#return.copy?.downloading) ? html`<p role="status">${this.progress ? format("restore_bucket.progress", { done: formatBytes(this.progress.done, currentLocale()), size: formatBytes(this.progress.size, currentLocale()) }) : t("restore_bucket.downloading")}</p>` : nothing}
       <wt-form-actions .error=${bottom}>
         <wt-button variant="ghost" slot="cancel" data-test="back" @click=${() => this.#back()}
           >${t("restore_bucket.back")}</wt-button

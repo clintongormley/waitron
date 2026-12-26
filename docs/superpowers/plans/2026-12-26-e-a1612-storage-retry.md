@@ -31,9 +31,11 @@ No visual, wording, guide, USB, Cloud, live-copy, clock or fiscal changes. No ne
 
 **Estimated additions** — 65–120 product lines and 100–180 test lines across nine files.
 
+**Watcher update, 26 December 19:33** — When the local download expires, try the chosen file once more before refreshing the list. Drop damaged files. Show download progress only during the transfer. No further picture review is needed for hiding that line on reuse. Keeping the old unpacked copy through replacement can temporarily use extra disk space. See Lane E’s `retry-run-2.md`, finding 4.
+
 Land-check:
 product: 65-120
-tests: 100-180
+tests: 100-210
 files:
 - apps/setup/src/screens/recovery-copy.ts
 - apps/setup/src/screens/recovery-copy.test.ts

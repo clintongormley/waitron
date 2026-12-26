@@ -512,7 +512,7 @@ it("Back on the check page of a location the person entered returns to that loca
   expect(warning(app).open).toBe(false);
 });
 
-it.each(["file", "live"] as const)(
+it.each(["file", "live", "expired"] as const)(
   "keeps the storage list after a refused %s restore",
   async (kind) => {
     const { app, api } = await mountApp();
@@ -527,7 +527,7 @@ it.each(["file", "live"] as const)(
       takenAt: WRITTEN,
     };
     const file = { ...live, kind: "file" as const, key: "scheduled", size: 500 };
-    const selected = kind === "file" ? file : live;
+    const selected = kind === "live" ? live : file;
     api.findStorageBackups = vi.fn(async () => ({
       backups: [live, file],
       selected,
@@ -540,6 +540,16 @@ it.each(["file", "live"] as const)(
     await typeMasterKey(form, KEY);
     await userEvent.click(inside(form, "review")!);
     const check = await locationCheck(app);
+    if (kind === "expired") {
+      api.restore.mockRejectedValueOnce({ code: "restore.copy_changed" });
+      await confirmRestore(check);
+      const page = await refusedLocation(app);
+      await userEvent.click(inside(page, "review")!);
+      await locationCheck(app);
+      expect(api.downloadStorageBackup).toHaveBeenCalledTimes(2);
+      expect(api.findStorageBackups).toHaveBeenCalledOnce();
+      return;
+    }
     (kind === "file" ? api.restore : api.restoreFromBucket).mockRejectedValueOnce(LIVE_REFUSAL);
     await confirmRestore(check);
     await expect.poll(() => locationScreen(app) !== form).toBe(true);

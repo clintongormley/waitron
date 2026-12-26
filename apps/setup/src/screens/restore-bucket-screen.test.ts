@@ -223,6 +223,40 @@ describe("the backup location's page before", () => {
     );
   });
 
+  it("downloads the chosen older file once more on expiry without searching again", async () => {
+    const { el, download, previewRestore, find } = await readyFile(true);
+    q(el, "setup-drive-backups")!.shadowRoot!.querySelectorAll("input")[1]!.click();
+    await el.updateComplete;
+    press(el);
+    await checkShown(el);
+    inCheck(el, "[data-test=back]")!.click();
+    await vi.waitFor(() => expect(q(el, "setup-drive-backups")).not.toBeNull());
+    const held = Promise.withResolvers<never>();
+    previewRestore.mockReturnValueOnce(held.promise);
+    press(el);
+    await vi.waitFor(() => expect(previewRestore).toHaveBeenCalledTimes(2));
+    await el.updateComplete;
+    expect.soft(q(el, "[role=status]")).toBeNull();
+    held.reject({ code: "restore.copy_changed" });
+    await vi.waitFor(() => expect(download).toHaveBeenCalledTimes(2));
+    await checkShown(el);
+    expect(download.mock.calls.map((call) => call[1].prefix)).toEqual([
+      "restaurant/box/other",
+      "restaurant/box/other",
+    ]);
+    expect(find).toHaveBeenCalledOnce();
+  });
+
+  it("drops a damaged file", async () => {
+    const { el, download, previewRestore } = await readyFile();
+    previewRestore.mockRejectedValueOnce({ code: "backup.archive_invalid" });
+    press(el);
+    await vi.waitFor(async () => expect(await bottomOf(el)).not.toBe(""));
+    press(el);
+    await checkShown(el);
+    expect(download).toHaveBeenCalledTimes(2);
+  });
+
   it("Back stops a download and leaves the location ready for a fresh search", async () => {
     const { el, download, discardStagedRecovery } = await readyFile();
     let done!: (value: { downloaded: string }) => void;

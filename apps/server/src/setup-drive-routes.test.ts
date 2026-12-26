@@ -397,6 +397,8 @@ it("rejects unlisted files and folders before downloading", async () => {
     for (const prefix of ["venue/" + folders[0], "venue/other/deeper"])
       await expect(download(prefix)).rejects.toMatchObject({ code: "restore.copy_changed" });
   }
+  vi.spyOn(files, "list").mockResolvedValue([{ key, size: 0, lastModified: new Date() }]);
+  await expect(download()).rejects.toMatchObject({ code: "restore.copy_changed" });
   expect(files.readStream).not.toHaveBeenCalled();
 });
 
