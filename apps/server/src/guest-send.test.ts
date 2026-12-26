@@ -44,6 +44,8 @@ import { randomUUID } from "node:crypto";
 import {
   diningTables,
   invoiceSeries,
+  invoiceDeliveries,
+  sales,
   tableMerges,
   billPayments,
   guestTableOrders,
@@ -1797,6 +1799,7 @@ it("requires review when two phones together exceed the limit before either star
 });
 
 async function approvedCheckout() {
+  await FakeFiscalBackend.install(db);
   const { deps, id, visit, table, v } = await waitingFirstOrder(true);
   await accept(deps, table.id, id);
   await db
@@ -1811,18 +1814,31 @@ async function approvedCheckout() {
     url: "https://example.org/pay",
   };
   const initiate = vi.fn(async () => page);
-  const write = collectionPaymentWriter(
-    {
-      db,
-      cfg: deps.cfg,
-      admission: testTradingAdmission(),
-      backend: new FakeFiscalBackend(db),
-      clock: clockAt(at.getTime()),
-      invoiceEmailAvailable: async () => true,
-    },
-    ring,
-    { provider: "sumup", initiate, lookup: async () => page, cancel: async () => "cancelled" },
-  );
+  const paymentDeps = {
+    db,
+    cfg: deps.cfg,
+    admission: testTradingAdmission(),
+    backend: new FakeFiscalBackend(db),
+    clock: clockAt(at.getTime()),
+    invoiceEmailAvailable: async () => true,
+  };
+  const provider = {
+    provider: "sumup" as const,
+    initiate,
+    lookup: async () => page,
+    cancel: async () => "cancelled" as const,
+  };
+  await inTx((tx) => paymentDeps.backend.registerNode(tx, deps.cfg.nodeId));
+  const write = collectionPaymentWriter(paymentDeps, ring, provider);
+  const externalRef = randomUUID();
+  const recover = () =>
+    settlePendingBillPayments({
+      ...paymentDeps,
+      onlineProvider: async () => ({
+        ...provider,
+        lookup: async () => ({ state: "paid" as const, checkoutId: page.checkoutId, externalRef }),
+      }),
+    });
   const submissionId = randomUUID();
   const pay = (pass: string) =>
     write(
@@ -1839,8 +1855,30 @@ async function approvedCheckout() {
       },
       "https://example.org",
     );
-  return { deps, id, visit, table, v, pay, initiate };
+  return { deps, id, visit, table, v, pay, initiate, recover };
 }
+
+it("recovery sends a paid phone round once and late Change order returns the paid bill", async () => {
+  const { deps, id, visit, pay, recover } = await approvedCheckout();
+  await pay(visit.pass);
+  const order = (await db.select().from(guestTableOrders).get())!;
+  const partyId = order.pending!.partyId!;
+  expect(await ticketsOf(partyId)).toEqual([]);
+  expect(await recover()).toMatchObject({ received: 1, errors: [] });
+  expect(await recover()).toMatchObject({ received: 0, errors: [] });
+  expect(await firedTicketLineIds(partyId)).toEqual([
+    (await db.select().from(workingOrderLines).get())!.id,
+  ]);
+  expect(await db.select().from(sales)).toMatchObject([{ workingOrderId: order.acceptedBillId }]);
+  expect(await db.select().from(invoiceDeliveries)).toMatchObject([
+    { medium: "email", status: "queued", recipient: "guest@example.org" },
+  ]);
+  expect(await withdrawTableOrder(deps, visit.pass, id, order.pending!.payBy)).toEqual({
+    state: "sent",
+    submissionId: id,
+    billId: order.acceptedBillId,
+  });
+});
 
 it("starts one checkout with the tip when the phone repeats Pay", async () => {
   const { visit, pay, initiate } = await approvedCheckout();
