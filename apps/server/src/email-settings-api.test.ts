@@ -1287,6 +1287,12 @@ describe("guest email settings", () => {
     }
   });
 
+  it("accepts pickup directions with ordinals and abbreviations", async () => {
+    const { manager } = await setupVenue();
+    const ready = { en: "1.er floor, EE.UU. S.Coop. Ready.Come now" };
+    expect((await put(mount(), manager, { ...words, ready })).status).toBe(200);
+  });
+
   it("rejects unsafe or invalid words without consuming the revision", async () => {
     const { manager } = await setupVenue();
     const app = mount();
@@ -1299,6 +1305,8 @@ describe("guest email settings", () => {
       "go\nnow",
       "https://example.org",
       "example.org",
+      "192.168.1.1/x",
+      "Bar\tnow",
       "a".repeat(301),
     ]) {
       expect((await put(app, manager, { ...words, ready: { en: ready } })).status, ready).toBe(400);

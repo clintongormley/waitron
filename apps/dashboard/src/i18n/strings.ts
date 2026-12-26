@@ -1981,7 +1981,8 @@ export const en = {
   "email.guest.unknown": "{name} is not recognised.",
   "email.guest.url": "Message contains a web address.",
   "email.guest.long": "Message is longer than 300 characters.",
-  "email.guest.line": "Message must fit on one line.",
+  "email.guest.control": "Message contains a control character.",
+  "email.guest.line": "Message contains a line break.",
   "email.guest.load": "Guest emails could not be loaded.",
   "email.daily_report.heading": "Daily Sales & takings email",
   "email.daily_report.hint":
@@ -7517,7 +7518,8 @@ export const es: Record<StringKey, string> = {
   "email.guest.unknown": "No se reconoce {name}.",
   "email.guest.url": "El mensaje contiene una dirección web.",
   "email.guest.long": "El mensaje supera los 300 caracteres.",
-  "email.guest.line": "El mensaje debe ocupar una sola línea.",
+  "email.guest.control": "El mensaje contiene un carácter de control.",
+  "email.guest.line": "El mensaje contiene un salto de línea.",
   "email.guest.load": "No se pudieron cargar los correos a clientes.",
   "email.daily_report.heading": "Correo diario de Ventas y recaudación",
   "email.daily_report.hint":

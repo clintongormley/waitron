@@ -264,7 +264,8 @@ export const catalanCloudAndEmail = {
   "email.guest.unknown": "No es reconeix {name}.",
   "email.guest.url": "El missatge conté una adreça web.",
   "email.guest.long": "El missatge supera els 300 caràcters.",
-  "email.guest.line": "El missatge ha d’ocupar una sola línia.",
+  "email.guest.control": "El missatge conté un caràcter de control.",
+  "email.guest.line": "El missatge conté un salt de línia.",
   "email.guest.load": "No s’han pogut carregar els correus als clients.",
   "email.daily_report.heading": "Correu diari de Vendes i cobraments",
   "email.daily_report.hint":
@@ -323,6 +324,7 @@ export const catalanCloudAndEmail = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianCloudAndEmail = {
+  "email.guest.insert": "Inserix",
   "cloud.other_business":
     "A Waitron Cloud, este local pertany a una empresa diferent de la triada.",
   "cloud.intro": "Després de restaurar una còpia, torna a connectar el local.",

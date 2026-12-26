@@ -1,5 +1,5 @@
 import { readContentLanguages } from "@waitron/menu";
-import { guestMessage, GUEST_MAIL_SETTINGS } from "./guest-mail-settings.js";
+import { guestMessage, GUEST_MAIL_SETTINGS } from "@waitron/venue-service";
 import type { Logger } from "./logger.js";
 import { renderEmail } from "@waitron/ui-core/email";
 import { readThemeLogo, mailLogo, type MailLogo } from "./mail-brand.js";
@@ -173,7 +173,7 @@ export function collectionReadyMail(log?: Logger): MailKindOwner<ReadyNotice> {
       const image = logo && (await mailLogo(logo).catch(() => undefined));
       const { html } = renderEmail(SERVER_THEME_DEFAULTS, {
         sender: displayName,
-        language: words.language,
+        language: message ? language : words.language,
         title: message ?? words.text.orderReady!,
         highlight: { label: words.text.yourNumber!, value: String(orderNumber) },
         ...(image && { logo: image.size }),

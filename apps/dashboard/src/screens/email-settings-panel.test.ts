@@ -751,3 +751,15 @@ it("edits both guest emails in their own languages and saves one revision", asyn
     .click();
   expect(order.value).toContain("{" + t("email.guest.order").toLowerCase() + "}");
 });
+
+it("offers the editor to managers with local delivery and keeps it off Cloud", async () => {
+  const local = await mount({ ...stored, editable: false });
+  expect(q(local.el, "dashboard-guest-email-form")).not.toBeNull();
+  const cloud = await mount({
+    mode: "unconfigured",
+    editable: true,
+    settings: null,
+    paidCloudEmail: true,
+  });
+  expect(q(cloud.el, "dashboard-guest-email-form")).toBeNull();
+});

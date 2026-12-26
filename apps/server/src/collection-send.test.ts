@@ -1,4 +1,4 @@
-import { GUEST_MAIL_SETTINGS } from "./guest-mail-settings.js";
+import { GUEST_MAIL_SETTINGS } from "@waitron/venue-service";
 import { createPublicMenuView } from "./customer-menu-public-view.js";
 import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -767,6 +767,10 @@ it("saves the guest's language for the receipt when the venue offers it", async 
   expect(await receiptLocale("13:00", "ca")).toBe("ca-ES");
   expect(await receiptLocale("13:15", "es")).toBe("es-ES");
   expect(await receiptLocale("13:30", "en")).toBeNull();
+  await withTransaction(suite.db, (tx) =>
+    writeContentLanguages(tx, { defaultLanguage: "ca", languages: ["es", "ca", "en", "fr"] }),
+  );
+  expect(await receiptLocale("13:45", "fr")).toBe("ca-ES");
 });
 
 it("reads only the collection time belonging to the signed order", async () => {

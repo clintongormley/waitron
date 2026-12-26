@@ -92,6 +92,7 @@ export class EmailSettingsPanel extends LitElement {
   @state() private cloudBusy = false;
   @state() private cloudMessage?: Parameters<typeof t>[0];
   @state() private modeKnown = true;
+  @property({ attribute: false }) onGuestFailure?: VenueConnectionFailure;
   @property({ attribute: false }) onReportFailure?: VenueConnectionFailure;
   @property({ attribute: false }) onConnectionFailure?: VenueConnectionFailure;
   #generation = 0;
@@ -418,10 +419,13 @@ export class EmailSettingsPanel extends LitElement {
   override render() {
     return html`${this.#mailServer()}
     ${
-      this.view?.editable && this.intent !== "demo"
+      this.intent !== "demo" && (this.view?.settings || this.view?.mode === "local_capture")
         ? html`<section class="card" aria-labelledby="guest-heading">
             <h2 id="guest-heading">${t("email.guest.heading")}</h2>
-            <dashboard-guest-email-form .api=${this.api}></dashboard-guest-email-form>
+            <dashboard-guest-email-form
+              .onConnectionFailure=${this.onGuestFailure}
+              .api=${this.api}
+            ></dashboard-guest-email-form>
           </section>`
         : nothing
     }`;

@@ -35,7 +35,7 @@ import type { OnboardingIntent, TradingConfig } from "./trading-config.js";
 import type { createCloudConnection } from "./cloud-client.js";
 import { parseEmailSettings } from "@waitron/provisioning";
 export { parseEmailSettings } from "@waitron/provisioning";
-import { GUEST_MAIL_SETTINGS } from "./guest-mail-settings.js";
+import { GUEST_MAIL_SETTINGS } from "@waitron/venue-service";
 import { DAILY_REPORT_MAIL_SETTINGS } from "./daily-report-mail-settings.js";
 import { readStaffEmailRecipients } from "./manager-email-recipients.js";
 import "./errors.js";

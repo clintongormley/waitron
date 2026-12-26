@@ -1,3 +1,4 @@
+import { GUEST_MAIL_SETTINGS } from "@waitron/venue-service";
 import { customerMenuTestFont } from "./testing/customer-menu-font.js";
 import { addShortcut } from "@waitron/menu/test/menu-home-fixture.js";
 import { fixturePasswordHash, fixturePinHash } from "./testing/known-secret-hashes.js";
@@ -619,7 +620,13 @@ describe("configuration transfer database path", () => {
         null,
       ),
     );
+    const words = { ready: { en: "Come to the bar, {number}" }, receipt: { "es-ES": "Thanks!" } };
     const chosen = await withTransaction(suite.db, async (tx) => {
+      await saveSettings(tx, GUEST_MAIL_SETTINGS, {
+        personId: null,
+        expectedRevision: 0,
+        doc: words,
+      });
       const menu = await createMenu(tx, { name: "Evening menu" });
       await setVenueDefaultMenu(tx, menu.id);
       return menu;
@@ -637,6 +644,8 @@ describe("configuration transfer database path", () => {
     );
     expect(Object.keys(exported.venue).sort()).toEqual(Object.keys(bundle.venue).sort());
     expect(exported.contentLanguages).toEqual({ defaultLanguage: "es", languages: ["es", "en"] });
+    expect(exported.settings.guest_mail).toEqual({ version: 1, doc: words });
+    expect(exported.settings).not.toHaveProperty("mail");
     expect(exported.holidayArea).toEqual(holidayArea);
     expect(exported.tables).not.toHaveProperty("content_languages");
     expect(exported.tables).not.toHaveProperty("holiday_geographies");
@@ -649,6 +658,7 @@ describe("configuration transfer database path", () => {
       .select({ id: menus.id, name: menus.name })
       .from(menus)
       .where(eq(menus.isDefault, true));
+    expect((await readSettings(targetSuite.db, GUEST_MAIL_SETTINGS)).doc).toEqual(words);
     expect(defaults).toEqual([{ id: chosen.id, name: "Evening menu" }]);
     expect((await readVenueSettings(targetSuite.db)).doc).toMatchObject({
       contentLanguages: ["es", "en"],

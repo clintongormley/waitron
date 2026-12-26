@@ -1,6 +1,6 @@
 import { ALL_MODULES } from "@waitron/composition";
 import { stopReturnedCollection } from "./collection-cancel.js";
-import { GUEST_MAIL_SETTINGS } from "./guest-mail-settings.js";
+import { GUEST_MAIL_SETTINGS } from "@waitron/venue-service";
 import * as media from "@waitron/media";
 import { samplePreparedImage } from "@waitron/media/testing/sample-image.js";
 import { putThemeInUse } from "./testing/theme-logo.js";
@@ -1662,6 +1662,7 @@ it.each([
   const message = send.mock.calls[0]![1];
   expect(message.subject).toBe(subject);
   expect(String(message.text).split("\n")[0]).toBe(subject);
+  expect(message.html).toContain('<html lang="' + language + '">');
   expect(message.html).toContain(label + " &amp; " + order!.orderNumber);
 });
 

@@ -999,6 +999,52 @@ describe("email-screen failed loads", () => {
     expect(q(el, "[data-test=message-body]")).not.toBeNull();
   });
 
+  it("lets a system manager retry guest messages from the page outside Demo", async () => {
+    const guest = vi
+      .fn()
+      .mockRejectedValueOnce(UNREACHABLE)
+      .mockResolvedValue({
+        content: { languages: ["en"], defaultLanguage: "en" },
+        receiptLocales: ["es-ES"],
+        ready: {},
+        receipt: {},
+        revision: 0,
+      });
+    const client = Object.assign(api(), {
+      getEmailSettings: async () => ({
+        mode: "smtp",
+        editable: false,
+        settings: {
+          server: "smtp.example.test",
+          port: 465,
+          encryption: "tls",
+          from: "sender@example.test",
+          hasAuthentication: true,
+        },
+      }),
+      getGuestEmailSettings: guest,
+    });
+    const { el } = await mountWidget<EmailScreen>("dashboard-email-screen", {
+      api: client,
+      canManage: true,
+      intent: "live",
+    });
+    const editor = () =>
+      q(el, "dashboard-email-settings-panel")!.shadowRoot!.querySelector(
+        "dashboard-guest-email-form",
+      );
+    await vi.waitFor(() => expect(guest).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(panelWords(el, "connection-error")).toBe("Can't reach the box."));
+    expect(editor()!.shadowRoot!.querySelector("[data-first-read-failed]")).toBeNull();
+    await pressTryAgain(el, "connection-error");
+    await vi.waitFor(() =>
+      expect(editor()!.shadowRoot!.querySelectorAll("wt-disclosure")).toHaveLength(2),
+    );
+    expect(panels(el)).toHaveLength(0);
+    el.intent = "demo";
+    await vi.waitFor(() => expect(editor()).toBeNull());
+  });
+
   it("retries the daily report and inbox together without rereading mail settings", async () => {
     const settings = vi.fn().mockResolvedValue({ mode: "smtp", editable: false });
     const report = vi.fn().mockRejectedValueOnce(UNREACHABLE).mockResolvedValue({

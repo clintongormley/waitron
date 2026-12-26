@@ -1,4 +1,4 @@
-import { GUEST_MAIL_SETTINGS } from "./guest-mail-settings.js";
+import { GUEST_MAIL_SETTINGS } from "@waitron/venue-service";
 import { readMailLogo } from "./mail-brand.js";
 import { and, eq, min, max, ne } from "drizzle-orm";
 import {

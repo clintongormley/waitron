@@ -1,4 +1,4 @@
-import { guestMessage } from "./guest-mail-settings.js";
+import { guestMessage } from "@waitron/venue-service";
 import { COUNTRY_PACKS, FALLBACK_RECEIPT_LOCALE } from "@waitron/country-packs";
 import { mailLogo, type MailLogo } from "./mail-brand.js";
 import { mailWords } from "./i18n/mail-words.js";
