@@ -42,7 +42,6 @@ import { CARRIED_REPLACE } from "./table-codes-replace-dialog.js";
 import "./table-codes-zone-dialog.js";
 
 const CLOUD_PATH = "/cloud";
-const CLOUD_PERMISSION = "system.manage";
 
 /** Venue-service names its own page and an empty list of zones; its words are registered with the provider this page needs. */
 const venueWord = makeT<"nav.departments_zones" | "venue.no_department_zones">();
@@ -197,17 +196,17 @@ export class TableCodesPage extends LitElement {
     return opensFloorPlan(zone) ? this.#open(zone.floorPlanHref) : this.zoneEntry.push(zone.id);
   }
 
-  readonly #openCloud = async (event: MouseEvent) => {
+  readonly #openPage = async (event: MouseEvent, path: string, permission: string) => {
     if (leftToBrowser(event)) return;
     event.preventDefault();
     const continuation = this.permissionContinuation;
     if (
       continuation &&
-      !continuation.snapshot().permissions.includes(CLOUD_PERMISSION) &&
-      (await signInInPlace(continuation, CLOUD_PERMISSION)) !== "signed-in"
+      !continuation.snapshot().permissions.includes(permission) &&
+      (await signInInPlace(continuation, permission)) !== "signed-in"
     )
       return;
-    await this.#open(CLOUD_PATH);
+    await this.#open(path);
   };
 
   #state(zone: TableCodesZone, phone: boolean) {
@@ -231,7 +230,11 @@ export class TableCodesPage extends LitElement {
     if (this.#needsCloud)
       return html`<div class="to-print">
         <span>${t("table_codes.to_print")}</span>
-        <wt-button variant="secondary" href=${CLOUD_PATH} data-own-click @click=${this.#openCloud}
+        <wt-button
+          variant="secondary"
+          href=${CLOUD_PATH}
+          data-own-click
+          @click=${(event: MouseEvent) => this.#openPage(event, CLOUD_PATH, "system.manage")}
           >${t(this.view?.address === "disconnected" ? "cloud.connect" : "nav.cloud")}</wt-button
         >
       </div>`;
@@ -374,6 +377,7 @@ export class TableCodesPage extends LitElement {
         this.view?.zones.some(isOn)
           ? html`<dashboard-table-codes-limits-card
               .provider=${this.provider!}
+              .openPage=${this.#openPage}
             ></dashboard-table-codes-limits-card>`
           : nothing
       }${

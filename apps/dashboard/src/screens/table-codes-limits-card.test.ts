@@ -1,16 +1,27 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import type { TableCodesProvider, TableCodesSettings } from "@waitron/dashboard-kit";
+import type {
+  TableCodesPayment,
+  TableCodesProvider,
+  TableCodesSettings,
+} from "@waitron/dashboard-kit";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import type { TableCodesLimitsCard } from "./table-codes-limits-card.js";
 import "./table-codes-limits-card.js";
 
 afterEach(cleanupWidgets);
 
-const settings = (dishes = 40, cents = 40000, revision = 3): TableCodesSettings => ({
+const settings = (
+  dishes = 40,
+  cents = 40000,
+  revision = 3,
+  payment: Partial<TableCodesPayment> = {},
+): TableCodesSettings => ({
   limits: { dishes, cents, revision },
-  payment: { phonePayment: false, card: true, email: true, revision: 0 },
+  payment: { phonePayment: false, card: true, email: true, revision: 0, ...payment },
 });
+
+const withPayment = (payment: Partial<TableCodesPayment>) => settings(40, 40000, 3, payment);
 
 type Publish = Parameters<TableCodesProvider["watchSettings"]>[0];
 
@@ -24,7 +35,16 @@ async function openCard(calls: Partial<TableCodesProvider> = {}) {
     ...limits,
     revision: limits.revision + 1,
   }));
-  const provider = { watchSettings, saveLimits, ...calls } as unknown as TableCodesProvider;
+  const savePayment = vi.fn<TableCodesProvider["savePayment"]>(
+    async ({ phonePayment, revision }) =>
+      withPayment({ phonePayment, revision: revision + 1 }).payment,
+  );
+  const provider = {
+    watchSettings,
+    saveLimits,
+    savePayment,
+    ...calls,
+  } as unknown as TableCodesProvider;
   const { el } = await mountWidget<TableCodesLimitsCard>("dashboard-table-codes-limits-card", {
     provider,
   });
@@ -34,6 +54,7 @@ async function openCard(calls: Partial<TableCodesProvider> = {}) {
   return {
     watchSettings,
     saveLimits,
+    savePayment,
     send: async (...args: Parameters<Publish>) => {
       publish?.(...args);
       await el.updateComplete;
@@ -41,6 +62,9 @@ async function openCard(calls: Partial<TableCodesProvider> = {}) {
     dishes: page.getByRole("textbox", { name: "Dishes and drinks" }),
     amount: page.getByRole("textbox", { name: "Amount" }),
     save: page.getByRole("button", { name: "Save" }),
+    phones: page.getByRole("switch", { name: "Guests can pay from their phones" }),
+    sumUp: page.getByRole("link", { name: "Connect SumUp" }),
+    email: page.getByRole("link", { name: "Set up email" }),
     error: (name: string) => error(name)?.trim(),
     refusal: () =>
       root
@@ -122,4 +146,78 @@ it("shows Try again when it cannot be read", async () => {
   await send(settings());
   await expect.element(dishes).toHaveValue("40");
   expect(text()).not.toContain("could not be loaded");
+});
+
+it("offers only what is missing in the switch's place, and shows On again when it is back", async () => {
+  const { send, text, phones, sumUp, email, save } = await openCard();
+  const on = { phonePayment: true };
+  await send(withPayment({ ...on, email: false }));
+  await expect.element(email).toBeVisible();
+  expect(text()).toContain("To let guests pay from their phones");
+  expect(sumUp.query()).toBeNull();
+  expect(phones.query()).toBeNull();
+  await send(withPayment({ ...on, card: false }));
+  await expect.element(sumUp).toBeVisible();
+  expect(email.query()).toBeNull();
+  await send(withPayment(on));
+  await expect.element(phones).toBeChecked();
+  expect(sumUp.query()).toBeNull();
+  await expect.element(save).toBeDisabled();
+});
+
+it("sends only the half that changed, and after a refusal only the half that is left", async () => {
+  const savePayment = vi
+    .fn<TableCodesProvider["savePayment"]>(async (payment) => withPayment(payment).payment)
+    .mockRejectedValueOnce({ code: "settings.out_of_date" });
+  const { send, dishes, phones, save, saveLimits, refusal } = await openCard({
+    savePayment,
+    readSettings: async () => settings(30, 40000, 4, { revision: 7 }),
+  });
+  await send(settings());
+  await dishes.fill("30");
+  await phones.click();
+  await save.click();
+  await expect.poll(refusal).toBe("These settings changed elsewhere.");
+  expect(saveLimits).toHaveBeenCalledTimes(1);
+  await expect.element(phones).toBeChecked();
+  await save.click();
+  await expect.element(save).toBeDisabled();
+  expect(savePayment).toHaveBeenLastCalledWith({ phonePayment: true, revision: 7 });
+  expect(saveLimits).toHaveBeenCalledTimes(1);
+  await dishes.fill("50");
+  await save.click();
+  await expect.element(save).toBeDisabled();
+  expect(saveLimits).toHaveBeenCalledTimes(2);
+  expect(savePayment).toHaveBeenCalledTimes(2);
+});
+
+it("puts the missing button in the switch's place when the box refuses, with the limits saved and Save grey", async () => {
+  const { send, dishes, phones, email, save, saveLimits, refusal } = await openCard({
+    savePayment: async () => Promise.reject({ code: "payment.not_offered" }),
+    readSettings: async () => settings(30, 40000, 4, { email: false }),
+  });
+  await send(settings());
+  await dishes.fill("30");
+  await phones.click();
+  await save.click();
+  await expect.poll(refusal).toBe("Phone payment is unavailable.");
+  await expect.element(email).toBeVisible();
+  expect(phones.query()).toBeNull();
+  expect(saveLimits).toHaveBeenCalledTimes(1);
+  await expect.element(dishes).toHaveValue("30");
+  await expect.element(save).toBeDisabled();
+});
+
+it("shows Set up email when email goes missing while a limit is unsaved, and keeps the limit", async () => {
+  const { send, dishes, phones, email, save, saveLimits, savePayment } = await openCard();
+  await send(settings());
+  await dishes.fill("30");
+  await phones.click();
+  await send(withPayment({ email: false }));
+  await expect.element(email).toBeVisible();
+  await expect.element(dishes).toHaveValue("30");
+  await save.click();
+  await expect.element(save).toBeDisabled();
+  expect(saveLimits).toHaveBeenCalledWith({ dishes: 30, cents: 40000, revision: 3 });
+  expect(savePayment).not.toHaveBeenCalled();
 });

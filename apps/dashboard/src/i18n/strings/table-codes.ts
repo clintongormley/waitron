@@ -37,6 +37,9 @@ export const catalanTableCodes = {
   "table_codes.opening_hours": "Horari d’obertura",
   "table_codes.at_end": "Al final",
   "table_codes.every_zone": "A totes les zones",
+  "table_codes.phone_payment": "Els clients poden pagar des del mòbil",
+  "table_codes.phone_payment_needs": "Perquè els clients paguin des del mòbil",
+  "table_codes.set_up_email": "Configura el correu",
   "table_codes.limits":
     "Si una taula supera un d’aquests límits en 10 minuts, un cambrer accepta abans la comanda",
   "table_codes.dishes": "Plats i begudes",
@@ -55,6 +58,7 @@ export const valencianTableCodes = {
   "table_codes.print_count": "Imprimix {count} codis",
   "table_codes.print_count_one": "Imprimix 1 codi",
   "table_codes.replace_confirm": "Substituïx tots els codis",
+  "table_codes.phone_payment_needs": "Perquè els clients paguen des del mòbil",
   "table_codes.limits":
     "Si una taula supera un d’estos límits en 10 minuts, un cambrer accepta abans la comanda",
 } satisfies Partial<Record<StringKey, string>>;

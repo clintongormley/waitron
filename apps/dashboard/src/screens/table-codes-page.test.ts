@@ -66,6 +66,7 @@ async function openPage(
     width = 1280,
     continuation = sessionWith(["system.manage"]).continuation,
     save = vi.fn<TableCodesProvider["save"]>(async () => {}),
+    watchSettings = vi.fn<TableCodesProvider["watchSettings"]>(() => () => {}),
   } = {},
 ) {
   await page.viewport(width, 800);
@@ -81,7 +82,7 @@ async function openPage(
     readCodes: vi.fn(),
     print: vi.fn(),
     replace: vi.fn(),
-    watchSettings: vi.fn(() => () => {}),
+    watchSettings,
     readSettings: vi.fn(),
     saveLimits: vi.fn(),
     savePayment: vi.fn(),
@@ -348,6 +349,38 @@ it.each([
   expect(signIn).toHaveBeenCalledTimes(asked);
   if (asked)
     expect(signIn).toHaveBeenCalledWith(expect.objectContaining({ permission: "system.manage" }));
+});
+
+it.each(
+  [
+    ["Connect SumUp", "hardware.manage", "/modules/view/card-providers/state/all"],
+    ["Set up email", "system.manage", "/email"],
+  ].flatMap(([label, permission, path]) => [
+    { label, permission, path, how: "opens its page", session: sessionWith([permission]) },
+    {
+      label,
+      permission,
+      path,
+      how: "opens its page after signing in",
+      session: sessionWith([], [permission]),
+    },
+    { label, permission, path: PAGE, how: "stays when stopped", session: sessionWith([]) },
+  ]),
+)("$label $how", async ({ label, permission, path, how, session }) => {
+  await openPage(view([on]), {
+    continuation: session.continuation,
+    watchSettings: vi.fn((send) => {
+      send({
+        limits: { dishes: 40, cents: 40000, revision: 0 },
+        payment: { phonePayment: false, card: false, email: false, revision: 0 },
+      });
+      return () => {};
+    }),
+  });
+  await page.getByRole("link", { name: label }).click({ timeout: 2000 });
+  await expect.poll(() => location.pathname).toBe(path);
+  if (how === "opens its page") expect(session.signIn).not.toHaveBeenCalled();
+  else expect(session.signIn).toHaveBeenCalledWith(expect.objectContaining({ permission }));
 });
 
 it("shares no word's key with venue-service, whose words would replace it at sign-in", () => {

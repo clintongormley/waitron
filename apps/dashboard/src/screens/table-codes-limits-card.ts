@@ -1,6 +1,11 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import type { TableCodesLimits, TableCodesProvider } from "@waitron/dashboard-kit";
+import {
+  makeT,
+  type TableCodesPayment,
+  type TableCodesProvider,
+  type TableCodesSettings,
+} from "@waitron/dashboard-kit";
 import { centsToDecimal, stringToCents } from "@waitron/shared";
 import {
   baseStyles,
@@ -14,6 +19,7 @@ import {
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-number-stepper.js";
+import "@waitron/ui/src/components/wt-switch.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { fill, t } from "../i18n/t.js";
 import {
@@ -23,17 +29,30 @@ import {
 import { FirstListRead } from "../widgets/first-list-read.js";
 import { priceField, wholeWithin } from "../widgets/form-fields.js";
 import { settingsCard, settingsCardStyles } from "../widgets/settings-card.js";
+import { CARD_PROVIDERS_PATH } from "./modules-screen.js";
 
 /** What the fields hold, as typed. */
 interface Draft {
   dishes: string;
   amount: string;
+  phonePayment: boolean;
 }
 
-const draftOf = ({ dishes, cents }: TableCodesLimits): Draft => ({
-  dishes: String(dishes),
-  amount: centsToDecimal(cents),
+/** The two halves, each read and saved with its own revision, in the order they are saved. */
+const HALVES = ["limits", "payment"] as const;
+type Half = (typeof HALVES)[number];
+const FIELDS: Record<Half, readonly (keyof Draft)[]> = {
+  limits: ["dishes", "amount"],
+  payment: ["phonePayment"],
+};
+
+const draftOf = ({ limits, payment }: TableCodesSettings): Draft => ({
+  dishes: String(limits.dishes),
+  amount: centsToDecimal(limits.cents),
+  phonePayment: payment.phonePayment,
 });
+
+const canOffer = ({ card, email }: TableCodesPayment) => card && email;
 
 const wholeDishes = (text: string) => wholeWithin(text, 1, Number.MAX_SAFE_INTEGER);
 
@@ -43,6 +62,15 @@ function centsAboveZero(text: string): number | null {
 }
 
 const sameAmount = (a: string, b: string) => (typedMoney(a) ?? a) === (typedMoney(b) ?? b);
+
+const changes = (from: Draft, to: Draft): Partial<Draft> => ({
+  ...(to.dishes === from.dishes ? {} : { dishes: to.dishes }),
+  ...(sameAmount(to.amount, from.amount) ? {} : { amount: to.amount }),
+  ...(to.phonePayment === from.phonePayment ? {} : { phonePayment: to.phonePayment }),
+});
+
+/** Payments-sumup names its own connection; its words are registered with its panel. */
+const sumUpWord = makeT<"payments.sumup.connect_heading">();
 
 /** What holds in every zone. It reads and saves apart from the zones, so either may fail alone. */
 @customElement("dashboard-table-codes-limits-card")
@@ -61,8 +89,13 @@ export class TableCodesLimitsCard extends LitElement {
         display: grid;
         gap: var(--wt-space-4);
       }
-      .limits {
+      .group {
         display: grid;
+        gap: var(--wt-space-3);
+      }
+      .buttons {
+        display: flex;
+        flex-wrap: wrap;
         gap: var(--wt-space-3);
       }
       .pair {
@@ -78,6 +111,12 @@ export class TableCodesLimitsCard extends LitElement {
   ];
 
   @property({ attribute: false }) provider!: TableCodesProvider;
+  /** Opens another page, after a sign-in when this person may not. */
+  @property({ attribute: false }) openPage!: (
+    event: MouseEvent,
+    path: string,
+    permission: string,
+  ) => void;
 
   @state() private draft?: Draft;
   @state() private readError?: { error: unknown };
@@ -85,10 +124,10 @@ export class TableCodesLimitsCard extends LitElement {
   @state() private error = "";
   readonly #feedback = new FormFeedback(this);
   readonly #firstRead = new FirstListRead(this, () => !this.draft && !this.readError);
-  /** The limits the draft started from. */
-  #read!: TableCodesLimits;
-  /** The newest limits, held back from the fields while something is unsaved. */
-  #latest?: TableCodesLimits;
+  /** What each half of the draft started from. */
+  #read?: TableCodesSettings;
+  /** The newest settings, held back from the fields while something is unsaved. */
+  @state() private latest?: TableCodesSettings;
   #scope?: DraftScope<Draft>;
   #stop?: () => void;
   /** Changes when the card is taken away, so that a late answer is dropped. */
@@ -108,7 +147,7 @@ export class TableCodesLimitsCard extends LitElement {
     this.#visit++;
     this.#stop?.();
     this.#scope?.dispose();
-    this.#stop = this.#scope = this.#latest = this.draft = this.readError = undefined;
+    this.#stop = this.#scope = this.#read = this.latest = this.draft = this.readError = undefined;
     this.saving = false;
     this.error = "";
     this.#feedback.reset();
@@ -119,32 +158,47 @@ export class TableCodesLimitsCard extends LitElement {
     this.readError = undefined;
     this.#stop = this.provider.watchSettings((settings, error) => {
       this.readError = settings ? undefined : { error };
-      if (settings) this.#received(settings.limits);
+      if (settings) this.#received(settings);
     });
   };
 
-  #received(limits: TableCodesLimits) {
-    // Not the same revision again: that would rewrite an amount being typed, such as 400 for 400.00.
-    if (this.#latest && limits.revision <= this.#latest.revision) return;
-    this.#latest = limits;
+  #received(settings: Partial<TableCodesSettings>) {
+    const last = this.latest;
+    const { limits, payment } = { ...last, ...settings } as TableCodesSettings;
+    this.latest = {
+      // Not the same revision again: that would rewrite an amount being typed, such as 400 for 400.00.
+      limits: last && limits.revision <= last.limits.revision ? last.limits : limits,
+      // The same revision again may carry a new `card` or `email`.
+      payment: last && payment.revision < last.payment.revision ? last.payment : payment,
+    };
+    if (!canOffer(this.latest.payment)) this.#take("payment");
     if (!this.saving && !this.#scope?.isDirty()) this.#showLatest();
   }
 
   #showLatest() {
-    this.#read = this.#latest!;
-    this.draft = draftOf(this.#read);
-    this.#feedback.reset();
+    for (const half of HALVES) if (this.#read?.[half] !== this.latest![half]) this.#take(half);
+  }
+
+  /** Puts one half's newest values in the fields, and leaves the other half as it is. */
+  #take(half: Half) {
+    this.#read = { ...(this.#read ?? this.latest!), [half]: this.latest![half] };
+    const read = draftOf(this.#read);
+    this.draft = {
+      ...(this.draft ?? read),
+      ...Object.fromEntries(FIELDS[half].map((field) => [field, read[field]])),
+    };
+    if (half === "limits") this.#feedback.reset();
     this.#scope ??= draftScopeFor<Draft>(this, {
       id: this,
       current: () => this.draft!,
       snapshot: (draft) => draft,
-      equal: (a, b) => a.dishes === b.dishes && sameAmount(a.amount, b.amount),
+      equal: (a, b) => Object.keys(changes(a, b)).length === 0,
       restore: () => {
         this.error = "";
-        this.#showLatest();
+        HALVES.forEach((each) => this.#take(each));
       },
     }).scope;
-    this.#scope.commit(this.draft);
+    this.#scope.commit(read);
   }
 
   #edit(patch: Partial<Draft>) {
@@ -152,7 +206,7 @@ export class TableCodesLimitsCard extends LitElement {
     this.draft = { ...this.draft, ...patch };
     this.error = "";
     this.#scope!.changed();
-    if (!this.#scope!.isDirty() && this.#read !== this.#latest) this.#showLatest();
+    if (!this.#scope!.isDirty()) this.#showLatest();
   }
 
   #errors({ dishes, amount }: Draft): Partial<Record<keyof Draft, string>> {
@@ -175,44 +229,98 @@ export class TableCodesLimitsCard extends LitElement {
     this.saving = true;
     this.error = "";
     const visit = this.#visit;
+    const { provider } = this;
+    const send = {
+      limits: async () => ({
+        limits: await provider.saveLimits({ dishes, cents, revision: this.#read!.limits.revision }),
+      }),
+      payment: async () => ({
+        payment: await provider.savePayment({
+          phonePayment: draft.phonePayment,
+          revision: this.#read!.payment.revision,
+        }),
+      }),
+    };
     try {
-      const { revision } = this.#read;
-      const saved = await this.provider.saveLimits({ dishes, cents, revision });
-      if (visit !== this.#visit) return;
-      this.#received(saved);
+      for (const half of HALVES) {
+        const mine = this.#mine();
+        if (!FIELDS[half].some((field) => field in mine)) continue;
+        const saved = await send[half]();
+        if (visit !== this.#visit) return;
+        this.#received(saved);
+        this.#take(half);
+      }
       this.#showLatest();
     } catch (error) {
       if (visit !== this.#visit) return;
       const code = codeOf(error);
-      if (code === "settings.out_of_date") await this.#mergeNewer(draft, visit);
+      if (code === "settings.out_of_date" || code === "payment.not_offered")
+        await this.#readAgain(code, visit);
       else this.error = codeMessage(code);
     } finally {
       if (visit === this.#visit) this.saving = false;
     }
   }
 
-  /** Keeps what this person changed, and lets the rest take the values somebody else saved. */
-  async #mergeNewer(mine: Draft, visit: number) {
+  /** What this person changed and has not saved. */
+  #mine() {
+    return changes(draftOf(this.#read!), this.draft!);
+  }
+
+  /** Keeps what this person changed, unless the box cannot offer it, and takes the rest anew. */
+  async #readAgain(code: "settings.out_of_date" | "payment.not_offered", visit: number) {
     try {
-      const { limits } = await this.provider.readSettings();
+      const settings = await this.provider.readSettings();
       if (visit !== this.#visit) return;
-      const before = draftOf(this.#read);
-      this.#received(limits);
-      this.#showLatest();
-      const theirs = this.draft!;
-      this.draft = {
-        dishes: mine.dishes === before.dishes ? theirs.dishes : mine.dishes,
-        amount: sameAmount(mine.amount, before.amount) ? theirs.amount : mine.amount,
-      };
+      this.#received(settings);
+      const mine = code === "payment.not_offered" ? {} : this.#mine();
+      HALVES.forEach((half) => this.#take(half));
+      this.draft = { ...this.draft!, ...mine };
       this.#scope!.changed();
-      this.error = t("printers.venue_stale");
+      this.error = code === "payment.not_offered" ? codeMessage(code) : t("printers.venue_stale");
     } catch (failure) {
       if (visit === this.#visit) this.error = codeMessage(codeOf(failure));
     }
   }
 
+  #missing(label: string, path: string, permission: string) {
+    return html`<wt-button
+      variant="secondary"
+      href=${path}
+      data-own-click
+      @click=${(event: MouseEvent) => this.openPage(event, path, permission)}
+      >${label}</wt-button
+    >`;
+  }
+
+  #payment(draft: Draft, payment: TableCodesPayment) {
+    if (canOffer(payment))
+      return html`<wt-switch
+        name="phonePayment"
+        label=${t("table_codes.phone_payment")}
+        .checked=${draft.phonePayment}
+        ?disabled=${this.saving}
+        @wt-change=${(event: CustomEvent<{ checked: boolean }>) =>
+          this.#edit({ phonePayment: event.detail.checked })}
+      ></wt-switch>`;
+    return html`<div class="group" role="group" aria-labelledby="payment">
+      <span id="payment">${t("table_codes.phone_payment_needs")}</span>
+      <div class="buttons">
+        ${
+          payment.card
+            ? nothing
+            : this.#missing(
+                sumUpWord("payments.sumup.connect_heading"),
+                CARD_PROVIDERS_PATH,
+                "hardware.manage",
+              )
+        }${payment.email ? nothing : this.#missing(t("table_codes.set_up_email"), "/email", "system.manage")}
+      </div>
+    </div>`;
+  }
+
   #limits(draft: Draft, errors: Partial<Record<keyof Draft, string>>) {
-    return html`<div class="limits" role="group" aria-labelledby="limits">
+    return html`<div class="group" role="group" aria-labelledby="limits">
       <span id="limits">${t("table_codes.limits")}</span>
       <div
         class="pair"
@@ -256,7 +364,7 @@ export class TableCodesLimitsCard extends LitElement {
     const errors = this.#feedback.validation(this.#errors(draft));
     const action = saveActionState(this.#scope);
     return html`<div class="body">
-      ${this.#limits(draft, errors)}
+      ${this.#payment(draft, this.latest!.payment)}${this.#limits(draft, errors)}
       <wt-form-actions .error=${this.error}>
         <wt-button
           variant=${action.variant}
