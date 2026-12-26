@@ -54,7 +54,8 @@ table-codes/payment table-codes/printers tables tax-office/invoices
 tax-office/invoices/:saleId/preview tax-office/month-download tax-office/month-download/:id/file
 theme-logo-print themes themes/:id/fonts/:file units units/:id units/:id/attached-extras-count
 units/:id/delete-impact units/:id/extra-usage units/:id/products venue-defaults venue-details
-venue-details/business-day-start/preview venue-languages venue-printers venue-privacy
+venue-details/business-day-start/preview venue-details/time-zone-repair
+venue-languages venue-printers venue-privacy
 venue-service venue-service/collection venue-service/departments-and-zones
 venue-service/departments/:departmentId/delete-impact
 venue-service/departments/:departmentId/transfers
@@ -117,6 +118,7 @@ staff/:id/invitation staff/:id/reactivate staff/:id/reset-login staff/:id/reset-
 staffing/rota/change-week staffing/rota/shifts staffing/staff-roles stations stations/:id/default
 stations/:sid/printers/:pid swaps/:swapId/decide table-codes/print table-codes/replace
 tax-office/invoices/:saleId/pdf tax-office/months/:month themes units units/:id/products/reassign
+venue-details/time-zone-repair
 venue-service/departments venue-service/departments/:departmentId/menu-periods
 venue-service/floor-plan-sets venue-service/floor-plan-sets/:setId/copy
 venue-service/floor-plan-sets/:setId/delete venue-service/floor-plan-sets/:setId/make-default
