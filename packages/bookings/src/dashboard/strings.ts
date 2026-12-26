@@ -486,7 +486,7 @@ const eu: Record<keyof typeof en, string> = {
   "booking.actions": "Erreserbaren ekintzak",
   "booking.guests": "{count} mahaikide",
   "booking.one_guest": "Mahaikide bat",
-  "booking.seat_name": "Eseri {name} mahaian",
+  "booking.seat_name": "Eseri taldea: {name}",
   "booking.add": "Gehitu erreserba",
   "booking.load_failed": "Ezin izan dira erreserbak kargatu.",
   "booking.tables_load_failed": "Ezin izan dira mahaiak kargatu.",
@@ -927,7 +927,7 @@ export const BOOKINGS_CODE_MESSAGES: Record<
     "gl-ES": "Os datos de facturación do cliente non son válidos.",
   },
   "fiscal.taxpayer_domicile_missing": {
-    "eu-ES": "Negozioaren helbide fiskala falta da. Ezin da faktura osoa jaulki edo zuzendu.",
+    "eu-ES": "Negozioaren zerga-helbidea falta da eta ezin da faktura osorik jaulki edo zuzendu.",
     en: "The business's registered address is missing, so a full invoice cannot be issued or corrected.",
     es: "Falta el domicilio fiscal del negocio, así que no se puede emitir ni rectificar una factura completa.",
     "ca-ES":

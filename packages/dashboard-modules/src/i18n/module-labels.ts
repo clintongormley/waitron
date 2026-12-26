@@ -114,7 +114,7 @@ export const MODULE_LABELS = {
     "modules.loading": "Moduluak kargatzen…",
     "modules.retry": "Saiatu berriro",
     "nav.modules": "Moduluak",
-    "modules.workforce": "Langileak",
+    "modules.workforce": "Lan-denboraren kontrola",
     "modules.workforce_es": "Espainiako lan-arauak",
     "modules.bookings": "Erreserbak",
     "modules.payments": "Txartel bidezko ordainketak",

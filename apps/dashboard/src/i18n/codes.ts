@@ -1878,7 +1878,7 @@ export const CODE_MESSAGES: Readonly<
     en: "There are pending transfers to this zone.",
     es: "Hay traslados pendientes a esta zona.",
     "gl-ES": "Hai traspasos pendentes a esta zona.",
-    "eu-ES": "Eremu honetarako lekualdaketak daude egiteke.",
+    "eu-ES": "Eremu honetarako eskualdaketak daude egiteke.",
   },
   "zone.profile_in_use": {
     "ca-ES": "Un perfil de dispositiu encara fa servir aquesta zona de servei.",
@@ -1902,7 +1902,7 @@ export const CODE_MESSAGES: Readonly<
     en: "This department has pending transfers.",
     es: "Hay traslados pendientes en este departamento.",
     "gl-ES": "Hai traspasos pendentes neste departamento.",
-    "eu-ES": "Sail honetan lekualdaketak daude egiteke.",
+    "eu-ES": "Sail honetan eskualdaketak daude egiteke.",
   },
   "department.profile_in_use": {
     "ca-ES": "No es pot eliminar aquest departament perquè un perfil de dispositiu el fa servir.",
