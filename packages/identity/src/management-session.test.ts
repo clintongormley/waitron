@@ -10,8 +10,10 @@ import {
   IDLE_TIMEOUT_MS,
   checkManagementSession,
   endManagementSession,
+  endOutsideManagementSessions,
   resolveManagementSession,
   startManagementSession,
+  withOutsideDashboard,
   withInspectorAdmitted,
   withPassiveManagementRead,
 } from "./management-session.js";
@@ -35,6 +37,40 @@ const agedTo = (at: string, token: string) =>
   sql`update dashboard_sessions set last_seen_at = ${at} where token_hash = ${hashSessionToken(token)}`;
 
 describe("management session lifecycle", () => {
+  it("refuses an outside token for local reads and sign-out", async () => {
+    const personId = await seedPerson(suite.db, "manager");
+    const { token } = await withOutsideDashboard("staff.example.org", () =>
+      run((tx) => startManagementSession(tx, { personId, method: "password" })),
+    );
+    expect(await codeOf(() => checkManagementSession(suite.db, token))).toBe(
+      "management_session.required",
+    );
+    expect(await run((tx) => endManagementSession(tx, token, "signed_out"))).toBe(false);
+  });
+
+  it("keeps local sessions when outside access ends and rejects old tokens on re-enable", async () => {
+    const personId = await seedPerson(suite.db, "manager");
+    const start = () => run((tx) => startManagementSession(tx, { personId, method: "password" }));
+    const address = "staff.example.org";
+    const local = await start();
+    const outside = await withOutsideDashboard(address, start);
+    const resolve = (token: string) => run((tx) => resolveManagementSession(tx, token));
+    await withOutsideDashboard("other.example.org", async () => {
+      expect(await codeOf(() => resolve(outside.token))).toBe("management_session.required");
+      expect(await run((tx) => endManagementSession(tx, outside.token, "signed_out"))).toBe(false);
+    });
+    await withOutsideDashboard(address, async () => {
+      expect(await codeOf(() => resolve(local.token))).toBe("management_session.required");
+      expect(await run((tx) => endManagementSession(tx, local.token, "signed_out"))).toBe(false);
+      expect((await resolve(outside.token)).personId).toBe(personId);
+    });
+    await run(endOutsideManagementSessions);
+    expect((await resolve(local.token)).personId).toBe(personId);
+    await withOutsideDashboard(address, async () => {
+      expect(await codeOf(() => resolve(outside.token))).toBe("management_session.required");
+    });
+  });
+
   it("records dashboard.signed_in with the method", async () => {
     const personId = await seedPerson(suite.db, "manager");
     await run((tx) => startManagementSession(tx, { personId, method: "passkey" }));

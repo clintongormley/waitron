@@ -12,11 +12,25 @@ import {
   roles,
 } from "@waitron/db";
 import type { Database, Transaction } from "@waitron/db";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, type SQL } from "drizzle-orm";
 import { hashSessionToken, mintSessionToken } from "./session-token.js";
 
 /** Sliding: a resolve restarts it unless the read is passive or passes `touch: false`. */
 export const IDLE_TIMEOUT_MS = 30 * 60 * 1000;
+
+const outsideAddress = new AsyncLocalStorage<string>();
+
+/** Only the outside listener supplies the assigned address, never a request header. */
+export function withOutsideDashboard<T>(address: string, route: () => T): T {
+  return outsideAddress.run(address, route);
+}
+
+function sessionAddressMatches() {
+  const address = outsideAddress.getStore();
+  return address === undefined
+    ? isNull(dashboardSessions.outsideAddress)
+    : eq(dashboardSessions.outsideAddress, address);
+}
 
 const passiveRead = new AsyncLocalStorage<boolean>();
 
@@ -53,6 +67,7 @@ export async function startManagementSession(
   const token = mintSessionToken();
   const createdAt = nowIso();
   await tx.insert(dashboardSessions).values({
+    outsideAddress: outsideAddress.getStore() ?? null,
     personId: input.personId,
     tokenHash: hashSessionToken(token),
     createdAt,
@@ -88,6 +103,7 @@ async function readManagementSession(tx: Database | Transaction, token: string) 
     .leftJoin(roles, eq(roles.id, personRoles.roleId))
     .where(
       and(
+        sessionAddressMatches(),
         eq(dashboardSessions.tokenHash, hashSessionToken(token)),
         isNull(dashboardSessions.endedAt),
       ),
@@ -153,14 +169,27 @@ export async function endManagementSession(
   reason: DashboardSignOutReason,
   actorId?: string,
 ): Promise<boolean> {
+  return deleteSessions(
+    tx,
+    and(sessionAddressMatches(), eq(dashboardSessions.tokenHash, hashSessionToken(token)))!,
+    reason,
+    actorId,
+  );
+}
+
+export async function endOutsideManagementSessions(tx: Transaction): Promise<void> {
+  await deleteSessions(tx, isNotNull(dashboardSessions.outsideAddress), "access_removed");
+}
+
+async function deleteSessions(
+  tx: Transaction,
+  filter: SQL,
+  reason: DashboardSignOutReason,
+  actorId?: string,
+) {
   const removed = await tx
     .delete(dashboardSessions)
-    .where(
-      and(
-        eq(dashboardSessions.tokenHash, hashSessionToken(token)),
-        isNull(dashboardSessions.endedAt),
-      ),
-    )
+    .where(and(filter, isNull(dashboardSessions.endedAt)))
     .returning({ personId: dashboardSessions.personId });
   for (const row of removed)
     await recordActivity(tx, {

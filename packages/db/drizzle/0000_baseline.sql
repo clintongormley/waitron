@@ -2214,6 +2214,7 @@ CREATE TABLE `account_actions` (
 CREATE INDEX `account_actions_person_idx` ON `account_actions` (`person_id`,`purpose`);--> statement-breakpoint
 CREATE TABLE `dashboard_sessions` (
 	`id` text PRIMARY KEY NOT NULL,
+	`outside_address` text,
 	`token_hash` text NOT NULL,
 	`person_id` text NOT NULL,
 	`created_at` text NOT NULL,
