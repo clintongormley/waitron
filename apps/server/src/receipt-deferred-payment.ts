@@ -8,8 +8,8 @@ import type { DeferredPayment } from "./receipt-facts.js";
 /**
  * Defined when `saleId`, or a sale it was made from, was closed as a deferred payment; carries the
  * venue's bank account as it is now, and, when that sale also holds other payments, its deferred
- * line's amount as what is still owed: `saleId`'s total less the money the bill has received, and no
- * more than was deferred. Undefined once that is nothing. It follows a sale back through replacements and
+ * line's amount as what is still owed: `saleId`'s total less the money the bill has received, no
+ * more than was deferred and no less than 0.00. It follows a sale back through replacements and
  * restatements, and from a full invoice to the receipt it was made from or the full invoice it was
  * moved from; never through corrections by differences, nor from the credit that cancelled
  * either. A version a later restatement restates answers nothing. A full invoice moved to another
@@ -31,8 +31,7 @@ export async function readDeferredPayment(
   // What the bill has kept counts the deferred payment, though it was never received. A sale an old
   // box sent back can have no bill here, and owes what was deferred.
   const kept = (await closedBillMoney(tx, [found.bill])).get(found.bill)?.kept ?? found.total;
-  const owed = Math.min(found.amount, found.total - (kept - found.amount));
-  if (owed <= 0) return undefined;
+  const owed = Math.max(0, Math.min(found.amount, found.total - (kept - found.amount)));
   return { account: await readBankAccount(tx), owed: centsToDecimal(owed) };
 }
 

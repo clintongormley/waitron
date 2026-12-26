@@ -105,7 +105,8 @@ export interface ReceiptDocumentInput {
   deferredPayment?: DeferredPayment;
 }
 
-/** `owed` is the deferred line's own amount, set only when that sale also holds other payments. */
+/** `owed` is what the deferred line still owes, set only when that sale also holds other payments;
+ * at 0.00 the receipt says nothing of a deferred payment. */
 export interface DeferredPayment {
   account: BankAccount | null;
   owed?: Decimal;
