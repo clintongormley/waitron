@@ -112,7 +112,7 @@ export class BillPayEntry {
 
   balanceLoading() {
     if (this.pay.retryBalance)
-      return failedReadPanel(t("bill_pay.read_failed"), this.pay.retryBalance);
+      return failedReadPanel(t("bill_pay.balance_unavailable"), this.pay.retryBalance);
     return this.#readingBalance()
       ? html`<div data-pay-balance>${fieldLoading(this.#balanceRead.view)}</div>`
       : nothing;

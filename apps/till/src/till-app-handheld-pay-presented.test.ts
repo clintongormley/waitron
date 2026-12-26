@@ -479,7 +479,7 @@ describe("a presented bill on a handheld", () => {
     await payFromSheet(el, { method: "card", readerId: "r2" });
     expect(dialog(el)).not.toBeNull();
     expect(inDialog(el, "[data-first-read-failed]")?.textContent).toContain(
-      t("bill_pay.read_failed"),
+      t("bill_pay.balance_unavailable"),
     );
     getBillBalance.mockResolvedValue(balance);
     inDialog(el, "[data-first-read-retry]")!.click();

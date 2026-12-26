@@ -4981,7 +4981,7 @@ describe("till-app: the bill payment dialog's own steps", () => {
     await openDialog(el, "items");
 
     expect(inDialog(el, "[data-first-read-failed]")?.textContent).toContain(
-      t("bill_pay.read_failed"),
+      t("bill_pay.balance_unavailable"),
     );
     expect(inDialog(el, "[data-pay-balance]")).toBeNull();
     expect(inDialog(el, "wt-form-actions")!.error).toBe("");

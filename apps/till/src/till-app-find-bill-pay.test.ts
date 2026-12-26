@@ -1886,7 +1886,7 @@ it("retries the part payment balance when the bill is back at its table", async 
   const el = await backAtItsTable("32.00", { unread: true });
 
   const panel = () => contribution(el)?.shadowRoot?.querySelector("[data-first-read-failed]");
-  await expect.poll(() => panel()?.textContent).toContain(t("bill_pay.read_failed"));
+  await expect.poll(() => panel()?.textContent).toContain(t("bill_pay.balance_unavailable"));
   expect(contributionLine(el)).toBe("");
   panel()!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
   await expect.poll(() => contribution(el)?.amount).toBe("32.00");
