@@ -2,14 +2,7 @@ import { and, eq, isNotNull, isNull, or } from "drizzle-orm";
 import { markIncidentHandled, recordIncidentOnce } from "@waitron/core";
 import { incidents, type Transaction } from "@waitron/db";
 import { AppError, jobOrigin, type ErrorParams } from "@waitron/shared";
-import "./errors.js";
-
-/** What one month's check left not checked; `month` is `YYYY-MM`. */
-export type NotCheckedEntry =
-  /** `numbers` is what the alert shows: the first of `invoices`, with how many more. */
-  | { month: string; numbers: string; invoices: string[] }
-  /** How many records name no invoice. */
-  | { month: string; left: "unplaced"; count: number };
+import type { NotCheckedEntry } from "./errors.js";
 
 const NOT_CHECKED = "fiscal.reconcile_not_checked";
 const ORIGIN = jobOrigin("fiscal_filing");

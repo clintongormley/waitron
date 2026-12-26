@@ -2,9 +2,15 @@
 // declare a fresh ambient module of the same name.
 import "@waitron/shared";
 import type { CreditAdmission } from "@waitron/fiscal";
-import type { NotCheckedEntry } from "./reconcile-not-checked.js";
 
 export type Operacion = "Alta" | "Anulacion";
+
+/** What one month's check left not checked; `month` is `YYYY-MM`. */
+export type NotCheckedEntry =
+  /** `numbers` is what the alert shows: the first of `invoices`, with how many more. */
+  | { month: string; numbers: string; invoices: string[] }
+  /** How many records name no invoice. */
+  | { month: string; left: "unplaced"; count: number };
 
 /** An invoice as AEAT's `IDFactura` names it; the date is `DD-MM-YYYY`. */
 export interface FacturaParams {
