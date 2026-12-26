@@ -109,6 +109,29 @@ it("keeps a row and empties the columns that named a row left behind", async () 
   );
 });
 
+it("leaves behind a row whose two-column key names a row left behind, though it clears one", async () => {
+  await scratch(
+    {
+      zz_tills: "id text, slot text, active integer, primary key (id, slot)",
+      zz_zones: `id text primary key, till_id text, slot text,
+        foreign key (till_id, slot) references zz_tills(id, slot)`,
+    },
+    async (tx) => {
+      await tx.execute(sql`insert into zz_tills values ('till', 'a', 1), ('till', 'b', 0)`);
+      await tx.execute(
+        sql`insert into zz_zones values ('here', 'till', 'a'), ('gone', 'till', 'b')`,
+      );
+      const { tables } = await exportConfigurationTables(tx, [
+        moduleWith([
+          { name: "zz_tills", leaveBehindWhenFalse: "active" },
+          { name: "zz_zones", clears: { till_id: ["till_id"] } },
+        ]),
+      ]);
+      expect(tables.zz_zones).toEqual([{ id: "here", till_id: "till", slot: "a" }]);
+    },
+  );
+});
+
 it("keeps a row that named one its own condition kept out", async () => {
   await scratch(
     {

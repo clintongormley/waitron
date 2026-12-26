@@ -442,11 +442,12 @@ async function reachedForeignKeys(
       key.to.push(row.to);
       byId.set(row.id, key);
     }
-    // A row still comes when a column it `clears` names a row left behind.
+    // A row still comes when a column it `clears` names a row left behind, unless that column is only
+    // part of the key: clearing looks at one column's value.
     const clears = Object.keys(declaration.clears ?? {});
     found.push(
       ...[...byId.values()].filter(
-        (key) => names.has(key.parent) && !key.from.some((column) => clears.includes(column)),
+        (key) => names.has(key.parent) && !(key.from.length === 1 && clears.includes(key.from[0]!)),
       ),
     );
   }
