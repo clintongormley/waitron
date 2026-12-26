@@ -1637,6 +1637,10 @@ it("refunds from the Dashboard the cash beside an advance that a closed bill is 
   const body = { appliedAmount: "8.00", tipAmount: "0.00", overpaid: true, balanceSeen: "8.00" };
   const drawer = device!.cashDrawerPrinterId!;
   const asked = { submissionId: randomUUID(), reason: REASON, drawer, ...body };
+  for (const late of [{ balanceSeen: "10.00" }, { split: true, appliedAmount: "9.00" }])
+    expect(await send(app, managerCookie, "POST", path, { ...asked, ...late })).toMatchObject({
+      json: { code: "bill.overpaid_changed", params: { overpaid: "8.00" } },
+    });
   expect(await send(app, managerCookie, "POST", path, asked)).toMatchObject({
     status: 200,
     json: { balance: { overpaid: "2.00", overpaidInAdvances: "2.00" } },

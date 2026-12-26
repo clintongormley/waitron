@@ -540,7 +540,7 @@ export async function refundPayment(
           )
             throw new AppError("bill.overpaid_changed", {
               workingOrderId,
-              overpaid: money(balance!.overpaid),
+              overpaid: money(ownOverpaid(balance!)),
             });
         }
         let heldLimit: number | undefined;
@@ -785,7 +785,7 @@ export async function refundPayment(
         )
           throw new AppError("bill.overpaid_changed", {
             workingOrderId,
-            overpaid: money(balance.overpaid),
+            overpaid: money(ownOverpaid(balance)),
           });
         let left = total;
         let first: BillRefundResult | undefined;
