@@ -1,11 +1,13 @@
 import {
   checkVenueCa,
+  checkVenueEu,
   checkVenueGl,
   checkVenueStrings,
   checkVenueValencia,
 } from "./check-venue.js";
 import {
   clockWaitCa,
+  clockWaitEu,
   clockWaitGl,
   clockWaitStrings,
   clockWaitValencia,
@@ -55,6 +57,12 @@ export const promotionWords = {
       secondClockEnds:
         "Se deixas esta páxina aberta, continuará cando o servidor axuste o reloxo por internet.",
     },
+    "eu-ES": {
+      secondClockDo:
+        "Ireki orri hau lokaleko sareko salmenta-puntuko terminal batean edo mugikor batean, hasi saioa eta sakatu «Saiatu berriro», edo utzi zerbitzariari erlojua Internet bidez doitzen.",
+      secondClockEnds:
+        "Zerbitzariak erlojua Internet bidez doitzen duenean, orriak berez jarraituko du irekita badago.",
+    },
     "ca-ES": emergencyWaitCa,
     "ca-ES-valencia": { ...emergencyWaitCa, ...emergencyWaitValencia },
   },
@@ -73,6 +81,11 @@ export const promotionWords = {
       secondClockDo:
         "Deixa que o servidor axuste o reloxo por internet ou abre esta páxina de traspaso noutro móbil ou portátil.",
       secondClockEnds: "Deixa esta páxina aberta ou continúa no outro dispositivo.",
+    },
+    "eu-ES": {
+      secondClockDo:
+        "Utzi zerbitzariari erlojua Internet bidez doitzen edo ireki eskualdatze-orri hau beste mugikor edo ordenagailu eramangarri batean.",
+      secondClockEnds: "Utzi orri hau irekita edo jarraitu beste gailuan.",
     },
     "ca-ES": controlledWaitCa,
     "ca-ES-valencia": { ...controlledWaitCa, ...controlledWaitValencia },
@@ -107,6 +120,8 @@ type EmergencyClockWords = Pick<
     staleTwice: string;
     zoneNote: (zone: string) => string;
   };
+const internetCheckEu =
+  "Oso garrantzitsua da Waitron zerbitzariaren ordua zuzena izatea, baina orain ezin da Internet bidez egiaztatu.";
 const internetCheckGl =
   "É moi importante que a hora deste servidor sexa correcta, pero agora non se pode comprobar por internet.";
 const internetCheckCa =
@@ -116,6 +131,7 @@ const internetCheckValencia =
 export const internetCheckByLocale = {
   en: internetCheck,
   es: internetCheckEs,
+  "eu-ES": internetCheckEu,
   "gl-ES": internetCheckGl,
   "ca-ES": internetCheckCa,
   "ca-ES-valencia": internetCheckValencia,
@@ -231,6 +247,38 @@ export const emergencyClockWords = {
       "Iniciar el local tardó demasiado después de comprobar la hora de este servidor, dos veces seguidas, así que el local no se ha iniciado.",
     zoneNote: (zone) =>
       `Zona horaria de tu dispositivo: ${zone}. Las dos horas se muestran en la zona horaria del local.`,
+  },
+  "eu-ES": {
+    clockHeading: "Egiaztatu ordua",
+    whyWait: "Zerbitzariaren ordua berretsi zain gaude lokala ireki aurretik.",
+    whySecondClock:
+      "Lokala hemen ireki aurretik, zerbitzariak Internet bidez egiaztatzen du ordua edo zuk berresten duzu gailu honen orduarekin.",
+    minuteTaken:
+      "Zerbitzariak pixka bat itxaron behar du lokala ireki aurretik. Atzerako kontaketa amaitzean jarraituko du.",
+    newCodeIn: "Hasteko falta den denbora",
+    whichCorrect: internetCheckEu + " Zein gailuk du ordu zuzena?",
+    confirmWhy:
+      internetCheckEu + " Egiaztatu bi orduak zuzenak direla eta sakatu «Berretsi ordua».",
+    serverTime: "Zerbitzari hau",
+    thisDevice: "Zure gailua",
+    theServer: "Zerbitzariaren ordua zuzena da",
+    deviceCorrect: "Zure gailuaren ordua zuzena da",
+    bothWrong: clockWaitEu.bothWrong,
+    correctDevice: "Zuzendu gailu honen ordua eta sakatu «Egiaztatu berriro».",
+    compareAgain: "Egiaztatu berriro",
+    deviceFailed: clockWaitEu.deviceFailed,
+    deviceSynchronised: clockWaitEu.deviceSynchronised,
+    deviceLater:
+      "Zerbitzariaren ordua ez da aldatu. Gailu honen ordua lokalean erabilitako ordu bat baino lehenagokoa da eta ziurrenik oker dago.",
+    laterAfterSet:
+      "Ezin da lokala ireki. Zerbitzariaren oraingo ordua lokalean erabilitako ordu bat baino lehenagokoa da. Ziurrenik gailu honen ordua oker dago.",
+    later:
+      "Oraindik ezin da lokala ireki. Zerbitzariaren ordua lokalean erabilitako ordu bat baino lehenagokoa da.",
+    inUse: "Waitronen akats baten ondorioz ezin da lokala ireki.",
+    staleTwice:
+      "Bi saiakeratan jarraian denbora gehiegi igaro da zerbitzariaren ordua egiaztatzetik lokala abiarazi arte. Lokala oraindik ez da ireki.",
+    zoneNote: (zone) =>
+      "Zure gailuaren ordu-eremua: " + zone + ". Bi orduak lokaleko ordu-eremuan ageri dira.",
   },
   "gl-ES": {
     clockHeading: "Comproba a hora",
@@ -377,6 +425,32 @@ export const recoveryHourStrings = {
       `abrir esta página${address ? ` en ${address}` : ""} desde un móvil o una caja de la red del local, y seguir allí`,
     clear: "Borrar",
   },
+  "eu-ES": {
+    ...clockWaitEu,
+    ...recoveryVenue(checkVenueEu),
+    ...recoveryClock(emergencyClockWords["eu-ES"]),
+    whyWait: "Zerbitzariaren ordua berretsi zain.",
+    minuteTaken:
+      "Minutu hau erabilita dago. Waitron berriro saiatuko da atzerako kontaketa amaitzean.",
+    newCodeIn: "Berriro saiatzeko falta den denbora",
+    rangeBlocked: "Data Waitronek onartzen duen tartetik kanpo dago.",
+    restoreInUse: "Waitronek ezin izan du zerbitzari hau leheneratu. Waitronen akatsa da.",
+    promotionHeading: "Ireki lokala zerbitzari honetan",
+    promotionCredentials: "Helbide elektronikoa, pasahitza edo kodea okerra da.",
+    promotionConnection:
+      "Eragiketa honek konexio zifratua behar du zerbitzariaren orritik bertatik.",
+    promotionThrottled: "Saioa hasteko saiakera gehiegi egin dira.",
+    promotionPermission: "Kontu honek ezin du lokala eskualdatu.",
+    promotionClock: "Orduaren egiaztapena iraungi da.",
+    continue: "Jarraitu",
+    secondClockLead: internetCheckEu + " Bi aukera dituzu:",
+    secondClockFix: "berrezarri Interneteko konexioa eta orri honek berez jarraituko du, edo",
+    secondClockOpen: (address?: string) =>
+      "ireki orri hau" +
+      (address ? " (" + address + ")" : "") +
+      " lokaleko sareko mugikor edo salmenta-puntuko terminal batean eta jarraitu han",
+    clear: "Garbitu",
+  },
   "gl-ES": {
     ...clockWaitGl,
     ...recoveryVenue(checkVenueGl),
@@ -429,6 +503,10 @@ export const restoreWaitWords = {
   es: restoreWait({
     whyWait: "El servidor necesita una breve espera para crear los números de factura nuevos.",
     continuesIn: "La restauración empieza sola en",
+  }),
+  "eu-ES": restoreWait({
+    whyWait: "Zerbitzariak pixka bat itxaron behar du faktura-zenbaki berriak sortzeko.",
+    continuesIn: "Leheneratzea berez hasteko falta den denbora",
   }),
   "gl-ES": restoreWait({
     whyWait: "O servidor precisa agardar un pouco para crear os novos números de factura.",

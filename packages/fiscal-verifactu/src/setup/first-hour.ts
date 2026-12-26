@@ -50,6 +50,7 @@ function setupWords(locale: FiscalSetupLocale, rangeBlocked: string) {
       "ca-ES": "Per continuar, mantén aquesta pantalla oberta i connecta el servidor a internet.",
       "ca-ES-valencia":
         "Per a continuar, mantín esta pantalla oberta i connecta el servidor a internet.",
+      "eu-ES": "Jarraitzeko, utzi pantaila hau irekita eta konektatu zerbitzaria Internetera.",
       "gl-ES": "Para continuar, mantén esta pantalla aberta e conecta o servidor a internet.",
     }[locale],
     whySecondClock: internetCheckByLocale[locale],
@@ -69,6 +70,7 @@ export const firstHourStrings = {
     "ca-ES-valencia",
     "La data queda fora de l’interval que admet Waitron.",
   ),
+  "eu-ES": setupWords("eu-ES", "Data Waitronek onartzen duen tartetik kanpo dago."),
   "gl-ES": setupWords("gl-ES", "A data está fóra do intervalo que admite Waitron."),
 };
 

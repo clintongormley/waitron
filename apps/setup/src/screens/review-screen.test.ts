@@ -708,3 +708,19 @@ describe("setup-review-screen in Spanish", () => {
     expect(text(el, "[data-test=summary-cert]")).toBe("adjunto");
   });
 });
+
+it("previews Review in Basque with the venue's chosen receipt languages", async () => {
+  setLocale("eu-ES");
+  try {
+    const draft = fullDraft();
+    draft.venue!.invoiceLocales = ["ca-ES-valencia", "es-ES"];
+    const { el } = await mountWidget<SetupReviewScreen>("setup-review-screen", { draft });
+    expect(text(el, "h1")).toBe("Berrikusi eta konfiguratu");
+    expect(text(el, "[data-test=summary-invoiceLocales]")).toBe(
+      "Valentziera (Valencià), " + t("venue.locale.es_es"),
+    );
+    expect(draft.venue!.invoiceLocales).toEqual(["ca-ES-valencia", "es-ES"]);
+  } finally {
+    setLocale("en-GB");
+  }
+});

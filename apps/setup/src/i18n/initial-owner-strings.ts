@@ -336,8 +336,81 @@ const galicianOwnerWords: typeof initialOwnerCa = {
 const valencianOwnerWords = { ...initialOwnerCa, ...initialOwnerValencia };
 
 export function initialOwnerWords(locale: string): typeof initialOwnerCa {
+  if (locale === "eu-ES") return basqueOwnerWords;
   if (locale === "gl-ES") return galicianOwnerWords;
   if (locale === "ca-ES-valencia") return valencianOwnerWords;
   if (locale === "ca-ES") return initialOwnerCa;
   return initialOwnerStrings[locale.startsWith("es") ? "es" : "en"];
 }
+
+const basqueOwnerWords: typeof initialOwnerCa = {
+  heading: "Hasierako konfigurazioa",
+  recoverBackup: "Leheneratu segurtasun-kopiatik",
+  waiting: "Konfigurazioaren ardura nork duen gordetzen…",
+  interrupted: "Hasierako konfigurazioa eten egin da",
+  missingDatabase: "Konfigurazioaren datu-basea falta da.",
+  missingAsk:
+    "Zerbitzari honek ezin du egiaztatu konfigurazio honetan AEATera ezer bidali edo salmentarik egin den. Erregistroaren arabera:",
+  reachedNotStarted: "aktibazioa ez da hasi",
+  reachedFiscalStarted: "aktibazioa hasi da, baina ez dago amaitu den berririk",
+  reachedFiscalFinished: "aktibazioa amaitu da",
+  missingBackup: "Segurtasun-kopia baduzu, leheneratu hortik.",
+  missingConfirm: "Ez da ezer bidali AEATera eta ez da ezer saldu.",
+  startAgain: "Hasi berriro",
+  setupRecordDamaged:
+    "Konfigurazioaren erregistroa hondatuta dago. Waitronek ezin du jakin datuak AEATera iritsi diren. Konfigurazioa ezabatzean, datu-basea ere ezabatuko da, karta eta langileen datuak barne. Utzi sakatuz gero, dena bere horretan geratuko da.",
+  recoveryRecordDamaged:
+    "Konfigurazioaren berreskuratze-gakoaren erregistroa hondatuta dago eta ezin da irakurri.",
+  retireConfirmed: "Ezabatu aurreko saiakera eta hasi berriro.",
+  cancel: "Utzi",
+  restarting: "Aurreko saiakera ezabatu da. Konektatu berriro jarraitzeko.",
+  stopAsk:
+    "Lehenik, konfigurazioa gelditu behar da. Ezin da atzera egin. Konfigurazioa egiten ari denari saioa amaituko zaio, baina ez da ezer ezabatuko. Berriro konektatu ondoren, «Hasi berriro» eta «Leheneratu segurtasun-kopiatik» aukerek zer ezabatuko luketen erakutsiko dute ezer ezabatu aurretik. Utzi sakatuz gero, dena bere horretan geratuko da.",
+  stopConfirm: "Gelditu konfigurazio hau",
+  stopped:
+    "Konfigurazioa gelditu da eta ez da ezer ezabatu. Konektatu berriro. «Hasi berriro» eta «Leheneratu segurtasun-kopiatik» aukerek zer ezabatuko luketen erakutsiko dute ezer ezabatu aurretik.",
+  stopNotAccepted:
+    "Zerbitzariak ez du onartu orri honetatik konfigurazioa gelditzea. Ez da ezer aldatu. Bere orritik eta konexio seguru baten bidez soilik onartzen du gelditzea. Horregatik, orri honetatik «Hasi berriro» eta «Leheneratu segurtasun-kopiatik» aukerak ere ukatzen ditu.",
+  stopUnanswered:
+    "Zerbitzariak ez dio erantzun irakurgarririk eman gelditzeko eskaerari. Ez dago argi konfigurazioa gelditu den.",
+  stopReadUnanswered:
+    "Orri honek konfigurazioa egiaztatu duenean, zerbitzariak ez du erantzun irakurgarririk eman. Ez da gelditzeko eskaerarik bidali.",
+  wipeReadUnanswered:
+    "Orri honek ezin izan du irakurri zer ezabatuko litzatekeen. Ez da ezabatzeko eskaerarik bidali.",
+  wipeUnanswered: "Zerbitzariak ez du ezabatzea berretsi. Ez dago argi konfigurazioa ezabatu den.",
+  heldLost:
+    "«Hasi berriro» aukerak erdibidean etendako konfigurazioan sartutako datuak ezabatuko ditu.",
+  noInvoiceSent: "Ez da fakturarik bidali AEATera.",
+  recoverDeletes:
+    "«Leheneratu segurtasun-kopiatik» aukerak erdibidean etendako konfigurazioan sartutako datuak ezabatuko ditu lehenik.",
+  recoverThen: "Ondoren, aukeratu segurtasun-kopia.",
+  retireRecover: "Ezabatu aurreko saiakera eta leheneratu segurtasun-kopiatik.",
+  heldChanged: "Konfigurazioa aldatu egin da orri honek irakurri duenetik.",
+  keptFault:
+    "Konfigurazioaren datu-basean Waitronek inoiz ezabatzen ez dituen erregistroak daude. Amaitu gabeko konfigurazio batean ez luke halakorik egon behar. Waitronen akatsa da. Ezin da konfigurazio hau ezabatu.",
+  wipeUnavailable:
+    "Zerbitzariak ezin du ziurtatu konfigurazio hau ezabatzea segurua denik. Ezin da ezabatu.",
+  wipeMayHaveFiled:
+    "Zerbitzariak ezin du frogatu konfigurazio honek AEATera ezer bidali ez duenik. Ezin da ezabatu.",
+  wipeUnexpected:
+    "Zerbitzariak ustekabeko fitxategiak edo datuak aurkitu ditu. Ezin da konfigurazio hau ezabatu.",
+  wipeTooLarge:
+    "Konfigurazio honek «Hasi berriro» aukerak egiazta ditzakeen baino datu gehiago ditu. Ezin da ezabatu.",
+  wipeUnreadable:
+    "Zerbitzariak ezin ditu konfigurazio honetako fitxategi batzuk irakurri. Ezin da konfigurazioa ezabatu.",
+  wipeFault: "Waitronen akats baten ondorioz ezin da konfigurazio hau ezabatu.",
+  wipeInsecure: "Konfigurazio hau ezabatzeko zerbitzariaren konexio segurua behar da.",
+  setupDatabaseUnreadable: "Aurreko konfigurazioak huts egin du.",
+  setupFinished: "Konfigurazio hau amaitu da eta ezin da ezabatu.",
+  abandon: "Utzi saiakera hau",
+  replace: "Sartu konfigurazio-datu berriak",
+  retired: "Saiakera bertan behera utzi da. Historia gorde da.",
+  complete: "Konfigurazioa amaitu da. Konektatu berriro zerbitzarira.",
+  reconnect: "Konektatu berriro",
+  secureConnection: "Konfiguratu konexio segurua",
+  statusUnreadable: "Orri honek ezin izan du konfigurazioaren egoera egiaztatu.",
+  requestUnconfirmed: "Zerbitzariak ez du konfigurazio-eskaeraren emaitza berretsi.",
+  scope: "Konfigurazio-datuak ezin dira aldatu.",
+  scopeCarryOn: "Konfigurazio-datuak ezin dira aldatu.",
+  carryOnFailed: "Orri honek ezin izan du konfigurazioaren hurrengo urratsa irakurri.",
+};

@@ -6,7 +6,7 @@ import { shellEn } from "./strings/shell.js";
 import { startEn } from "./strings/start.js";
 import { venueEn } from "./strings/venue.js";
 import { currentLocale, setLocale, t } from "./t.js";
-import { masterKeyFieldWords } from "./master-key-words.js";
+import { masterKeyFieldWords, wordsLanguage } from "./master-key-words.js";
 
 it("names the master key in the Galician preview", () => {
   const previous = currentLocale();
@@ -103,7 +103,7 @@ it.each([
   expect(t(key, "ca-ES-valencia")).toBe(valencian);
 });
 
-it.each(["ca-ES", "ca-ES-valencia"])(
+it.each(["ca-ES", "ca-ES-valencia", "eu-ES"])(
   "names the available reset and restore actions in %s",
   (locale) => {
     expect(t("shell.reset.resetting", locale)).toContain(t("provisioning.reset", locale));
@@ -135,7 +135,7 @@ it.each([
   },
 );
 
-it.each(["ca-ES", "ca-ES-valencia"])(
+it.each(["ca-ES", "ca-ES-valencia", "eu-ES"])(
   "names the action to go back when the main box answers in %s",
   (locale) => {
     expect(t("handover.emergency.main_answering_body", locale)).toContain(
@@ -157,3 +157,19 @@ it.each([
     expect(t("done.joining.lost_link", locale)).toBe("pàgina Servidors");
   },
 );
+
+it("previews the Basque key field without changing the pack or declaration language", () => {
+  const previous = currentLocale();
+  try {
+    setLocale("eu-ES");
+    const words = masterKeyFieldWords();
+    expect(words.label).toBe("Gako nagusia");
+    expect(words.wrongKey("2026-12-25")).toContain("2026-12-25");
+    expect(words.elsewhere(42)).toContain("42");
+    expect(wordsLanguage()).toBe("en");
+    setLocale("gl-ES");
+    expect(wordsLanguage()).toBe("gl-ES");
+  } finally {
+    setLocale(previous);
+  }
+});

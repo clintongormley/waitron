@@ -188,9 +188,14 @@ const claims = <T extends { path: string }>(requests: T[]) =>
   requests.filter((r) => r.path.endsWith("/claim"));
 
 it.each([
-  ["ca-ES", "No s’ha pogut completar la sol·licitud. Torna-ho a provar."],
-  ["ca-ES-valencia", "No s’ha pogut completar la sol·licitud. Torna-ho a provar."],
-])("keeps Reconnect after an unknown claim refusal in %s", async (locale, words) => {
+  ["ca-ES", "No s’ha pogut completar la sol·licitud. Torna-ho a provar.", "Torna a connectar"],
+  [
+    "ca-ES-valencia",
+    "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
+    "Torna a connectar",
+  ],
+  ["eu-ES", "Eragiketak huts egin du, saiatu berriro.", "Konektatu berriro"],
+])("keeps Reconnect after an unknown claim refusal in %s", async (locale, words, reconnect) => {
   let claimed = false;
   const { app } = await mount({
     intercept(path) {
@@ -208,9 +213,7 @@ it.each([
     await importShop(app);
     const owner = await screen(app, "first-owner");
     await expect.poll(() => ownerWords(owner)).toBe(words);
-    expect(owner.querySelector("[data-test=reconnect-first]")?.textContent?.trim()).toBe(
-      "Torna a connectar",
-    );
+    expect(owner.querySelector("[data-test=reconnect-first]")?.textContent?.trim()).toBe(reconnect);
   } finally {
     setLocale(previous);
   }

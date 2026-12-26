@@ -17,6 +17,10 @@ export const deviceInvoicesWords = {
     heading: "Facturas vistas en este dispositivo",
     hint: "Son las últimas facturas que este navegador guardó para este contribuyente y entorno. La lista puede estar incompleta.",
   },
+  "eu-ES": {
+    heading: "Gailu honetan ikusitako fakturak",
+    hint: "Nabigatzaile honek zergadun eta ingurune honetarako gordetako azken fakturak dira. Baliteke zerrenda osorik ez egotea.",
+  },
   "gl-ES": {
     heading: "Facturas vistas neste dispositivo",
     hint: "Estas son as últimas facturas que este navegador gardou para este contribuínte e contorno. Pode que a lista estea incompleta.",

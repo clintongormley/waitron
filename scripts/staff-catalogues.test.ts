@@ -130,6 +130,7 @@ import {
 } from "../packages/fiscal-verifactu/src/setup/first-hour.js";
 import {
   seriesPurposes,
+  fiscalSetupLocale,
   seriesPurposeCa,
   seriesPurposeLabel,
   fiscalSetupStrings,
@@ -1166,6 +1167,31 @@ const topics: {
   },
   { name: "Spanish setup", english: setupEnglish, base: setupSpanish },
   {
+    name: "Basque setup",
+    english: setupEnglish,
+    base: setupCatalogues["eu-ES"] ?? {},
+    sameAsEnglish: [
+      "cert_help.firefox.title",
+      "cert_help.mac.title",
+      "cert_help.windows.title",
+      "config_preview.same.copy",
+      "connect.primary_url.hint",
+      "email.server.hint",
+    ],
+  },
+  {
+    name: "Basque first owner",
+    english: initialOwnerStrings.en,
+    base: initialOwnerWords("eu-ES"),
+    sameAsEnglish: [],
+  },
+  {
+    name: "Basque fiscal prompts",
+    english: initialSetupStrings.en,
+    base: initialSetupWords("eu-ES"),
+    sameAsEnglish: [],
+  },
+  {
     name: "Galician first owner",
     sameAsEnglish: [],
     english: initialOwnerStrings.en,
@@ -1176,6 +1202,56 @@ const topics: {
     sameAsEnglish: [],
     english: initialSetupStrings.en,
     base: initialSetupWords("gl-ES"),
+  },
+  {
+    sameAsEnglish: [],
+    name: "Basque fiscal series",
+    english: Object.fromEntries(seriesPurposes.map((key) => [key, fiscalSetupStrings.en[key]])),
+    base: Object.fromEntries(
+      seriesPurposes.map((key) => [key, seriesPurposeLabel(key, fiscalSetupLocale("eu-ES"))]),
+    ),
+  },
+  {
+    sameAsEnglish: [],
+    name: "Basque first clock",
+    english: firstHourStrings.en,
+    base: firstHourStrings[fiscalSetupLocale("eu-ES")],
+  },
+  {
+    sameAsEnglish: [],
+    name: "Basque recovery",
+    english: clockText(recoveryHourStrings.en),
+    base: clockText(recoveryHourStrings[fiscalSetupLocale("eu-ES")]),
+  },
+  {
+    sameAsEnglish: [],
+    name: "Basque emergency clock",
+    english: clockText(emergencyClockWords.en),
+    base: clockText(emergencyClockWords[fiscalSetupLocale("eu-ES")]),
+  },
+  {
+    sameAsEnglish: [],
+    name: "Basque restore wait",
+    english: restoreWaitText(restoreWaitWords.en),
+    base: restoreWaitText(restoreWaitWords[fiscalSetupLocale("eu-ES")]),
+  },
+  {
+    sameAsEnglish: [],
+    name: "Basque device invoices",
+    english: deviceInvoicesWords.en,
+    base: deviceInvoicesWords[fiscalSetupLocale("eu-ES")],
+  },
+  {
+    sameAsEnglish: [],
+    name: "Basque handover wait",
+    english: promotionWords.controlled.en,
+    base: promotionWords.controlled[fiscalSetupLocale("eu-ES")],
+  },
+  {
+    sameAsEnglish: [],
+    name: "Basque emergency wait",
+    english: promotionWords.emergency.en,
+    base: promotionWords.emergency[fiscalSetupLocale("eu-ES")],
   },
   {
     sameAsEnglish: [],

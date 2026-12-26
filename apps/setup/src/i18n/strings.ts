@@ -1,3 +1,9 @@
+import { finishEu } from "./strings/finish-eu.js";
+import { handoverEu } from "./strings/handover-eu.js";
+import { restoreEu } from "./strings/restore-eu.js";
+import { shellEu } from "./strings/shell-eu.js";
+import { startEu } from "./strings/start-eu.js";
+import { venueEu } from "./strings/venue-eu.js";
 import { finishGl } from "./strings/finish-gl.js";
 import { handoverGl } from "./strings/handover-gl.js";
 import { restoreGl } from "./strings/restore-gl.js";
@@ -82,6 +88,22 @@ export const es: Record<StringKey, string> = {
 export const catalogues: Record<string, Partial<Record<StringKey, string>>> = {
   "en-GB": en,
   "es-ES": es,
+  "eu-ES": {
+    "unsaved.heading": "Gorde gabeko aldaketak baztertu nahi dituzu?",
+    "unsaved.message": "Aldaketak ez dira gorde.",
+    "unsaved.keep": "Jarraitu editatzen",
+    "unsaved.discard": "Baztertu aldaketak",
+    "file_input.drop": "Jaregin fitxategia hemen",
+    "file_input.choose": "Aukeratu fitxategia",
+    "file_input.replace": "Aukeratu beste fitxategi bat",
+    "file_input.preview": "Hautatutako fitxategiaren aurrebista",
+    ...shellEu,
+    ...startEu,
+    ...venueEu,
+    ...restoreEu,
+    ...finishEu,
+    ...handoverEu,
+  },
   "gl-ES": {
     ...commonGl,
     ...finishGl,
