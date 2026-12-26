@@ -325,21 +325,24 @@ export const tillTicketViewStyles = css`
     gap: var(--wt-space-2);
   }
 
-  .receipt-options {
+  .printer-options {
     display: grid;
     align-content: start;
     gap: var(--wt-space-2);
-    block-size: calc(4 * var(--wt-tap-min));
+    /* Leave the focus outline inside the scroll area. */
+    padding: var(--wt-space-1);
+    margin-block: calc(-1 * var(--wt-space-1));
+    block-size: calc(5 * var(--wt-tap-min) + var(--wt-space-2));
     overflow: auto;
     overflow-wrap: anywhere;
   }
 
-  .receipt-options p {
+  .printer-options p {
     margin: 0;
     padding-block: 0;
   }
 
-  .receipt-options[data-expanded] {
+  .printer-options[data-expanded] {
     block-size: calc(7 * var(--wt-tap-min) + var(--wt-space-6));
   }
 

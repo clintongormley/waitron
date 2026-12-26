@@ -273,13 +273,12 @@ export class TillTicketView extends LitElement {
                       }
                       ${deliversAsFullInvoice(this.result) ? html`<wt-button data-test="document-invoice" variant="secondary" @click=${() => this.#documentChoice("invoice")}>${t("document.invoice")}</wt-button>` : nothing}
                     `
-                  : receipt
-                    ? html`<div class="receipt-options" ?data-expanded=${this.invoicePrinterOpen}>
-                        ${this.renderInvoicePrinter()}${this.#receiptActions(designation)}
+                  : this.#showBillA4Printer
+                    ? nothing
+                    : html`<div class="printer-options" ?data-expanded=${this.invoicePrinterOpen}>
+                        ${this.renderInvoicePrinter()}
+                        ${receipt ? this.#receiptActions(designation) : this.renderInvoicePrint()}
                       </div>`
-                    : this.#showBillA4Printer
-                      ? nothing
-                      : html`${this.renderInvoicePrinter()}${this.renderInvoicePrint()}`
               }
               <wt-button
                 data-test="document-back"

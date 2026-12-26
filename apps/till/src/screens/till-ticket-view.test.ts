@@ -2793,54 +2793,68 @@ describe("A790 recorded document then printer", () => {
       el.shadowRoot!.querySelector(".new-sale")!,
     ].map((button) => button.getBoundingClientRect().top);
 
-  it.each([390, 1120])(
-    "keeps Back, Open drawer and New sale still for each printer result at %i px",
-    async (width) => {
-      const previous = [innerWidth, innerHeight] as const;
-      await page.viewport(width, 844);
-      try {
-        const { el } = await mountChoice(
-          {
-            originalReceiptPrint: done,
-            originalReceiptAvailable: false,
-            receiptEquipment: undefined,
-            invoicePrinterLoading: true,
-          },
-          "F2",
-        );
-        await press(el, "document-print-toggle");
-        await document.fonts.ready;
-        const long = { ...bar, name: "Dining room beside the entrance to the garden terrace" };
-        for (const open of [true, false]) {
-          if (!open) await press(el, "invoice-printer-toggle");
-          const before = positions(el);
-          for (const [name, printer, choices] of [
-            ["wrapped", long, [long]],
-            ["unselected", null, [bar]],
-            ["off", { ...bar, available: false }, []],
-            ["wrapped message", { ...long, available: false }, []],
-            ["missing", null, []],
-            ["failed", null, []],
-          ] as const) {
-            el.receiptEquipment =
-              name === "failed" ? undefined : roleOf("receipt", printer, [...choices]);
-            el.invoicePrinterLoading = false;
-            el.invoicePrinterReadFailed = name === "failed";
+  for (const role of ["receipt", "invoice"] as const)
+    it.each([390, 1120])(
+      `keeps Back, Open drawer and New sale still for each ${role} printer result at %i px`,
+      async (width) => {
+        const previous = [innerWidth, innerHeight] as const;
+        await page.viewport(width, 844);
+        try {
+          const field = `${role}Equipment` as const;
+          const { el } = await mountChoice(
+            {
+              originalReceiptPrint: done,
+              originalReceiptAvailable: false,
+              [field]: undefined,
+              invoicePrinterLoading: true,
+            },
+            role === "receipt" ? "F2" : "F1",
+          );
+          await press(el, "document-print-toggle");
+          if (role === "invoice") await press(el, "document-invoice");
+          const area = el.shadowRoot!.querySelector(".printer-options")!;
+          const toggle = part(el, "invoice-printer-toggle")!.getBoundingClientRect();
+          expect(toggle.top - area.getBoundingClientRect().top).toBeGreaterThanOrEqual(4);
+          expect.soft(document.documentElement.scrollWidth).toBe(width);
+          await document.fonts.ready;
+          const short = role === "receipt" ? bar : office;
+          const long = { ...short, name: "Dining room beside the entrance to the garden terrace" };
+          for (const open of [true, false]) {
+            if (!open) await press(el, "invoice-printer-toggle");
+            const before = positions(el);
+            for (const [name, printer, choices] of [
+              ["ready", short, [short]],
+              ["save failed", long, [long]],
+              ["wrapped", long, [long]],
+              ["unselected", null, [short]],
+              ["off", { ...short, available: false }, []],
+              ["wrapped message", { ...long, available: false }, []],
+              ["missing", null, []],
+              ["failed", null, []],
+            ] as const) {
+              el[field] = name === "failed" ? undefined : roleOf(role, printer, [...choices]);
+              el.invoicePrinterError = name === "save failed" ? "Could not save" : "";
+              el.invoicePrinterLoading = false;
+              el.invoicePrinterReadFailed = name === "failed";
+              await el.updateComplete;
+              expect.soft(positions(el), name).toEqual(before);
+              expect.soft(area.scrollHeight, name).toBe(area.clientHeight);
+            }
+            el[field] = undefined;
+            el.invoicePrinterLoading = true;
+            el.invoicePrinterReadFailed = false;
             await el.updateComplete;
-            expect.soft(positions(el), name).toEqual(before);
-            const area = el.shadowRoot!.querySelector(".receipt-options")!;
-            expect.soft(area.scrollHeight, name).toBe(area.clientHeight);
           }
-          el.receiptEquipment = undefined;
-          el.invoicePrinterLoading = true;
-          el.invoicePrinterReadFailed = false;
+          el[field] = roleOf(role, { ...long, name: long.name.repeat(12) }, []);
+          el.invoicePrinterLoading = false;
           await el.updateComplete;
+          area.scrollTop = area.scrollHeight;
+          expect(area.scrollTop).toBeGreaterThan(0);
+        } finally {
+          await page.viewport(...previous);
         }
-      } finally {
-        await page.viewport(...previous);
-      }
-    },
-  );
+      },
+    );
 
   it("keeps actions still while refreshing an empty receipt printer list", async () => {
     const { el } = await mountChoice(
