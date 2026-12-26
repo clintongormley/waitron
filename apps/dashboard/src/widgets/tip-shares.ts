@@ -1,3 +1,4 @@
+import { hoursDayAddress } from "../navigation.js";
 import { css, html, nothing } from "lit";
 import { centsToDecimal, formatAbsoluteDate, formatDayLength, formatMoney } from "@waitron/shared";
 import { pressLinkOnSpace, type DataTableColumn } from "@waitron/ui";
@@ -103,7 +104,9 @@ export function renderTipShares(
               n: String(report.missingTimes),
             }),
             t("sales.tip_view"),
-            access.canViewHours && "/hours",
+            access.canViewHours &&
+              !!report.firstMissing &&
+              hoursDayAddress("hours", report.firstMissing.personId, report.firstMissing.date),
           )
         : nothing
     }

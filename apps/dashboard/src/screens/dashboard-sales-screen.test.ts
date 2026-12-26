@@ -175,6 +175,7 @@ describe("dashboard-sales-screen", () => {
     setLocale("en-GB");
     const tipShares = {
       missingTimes: 1,
+      firstMissing: { personId: "ana", date: "2030-06-11" },
       multipleDepartments: multi,
       unchosen: [{ department: "Deli", from: null }],
       rows: [
@@ -202,7 +203,7 @@ describe("dashboard-sales-screen", () => {
     );
     expect(reportRoot(root, "tips").textContent).not.toContain("Hours");
     const links = () => bannerLinks(root).map((link) => link.href);
-    expect(links()).toEqual(["/hours"]);
+    expect(links()).toEqual(["/hours/person/ana/day/2030-06-11"]);
     el.canViewHours = false;
     el.canConfigureTips = true;
     await flush(el);

@@ -100,6 +100,7 @@ describe("the public surface", () => {
         "readPersonHours",
         "readManagerHours",
         "countMonthlyHoursIssues",
+        "readMissingTimes",
         "reconcileAttendanceResponses",
         "projectTimeRecord",
         "readLatestLiveEntry",

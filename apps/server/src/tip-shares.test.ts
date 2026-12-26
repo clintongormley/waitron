@@ -4,7 +4,7 @@ import { ALL_MODULES } from "./modules.js";
 import { personalDataServerParts } from "./personal-data-export-api.js";
 import { Hono } from "hono";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
-import { startManagementSession } from "@waitron/identity";
+import { registerModulePermissions, startManagementSession } from "@waitron/identity";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { mountReportApi } from "./report-api.js";
 import { attendanceEntry } from "@waitron/workforce/test/attendance-questions.js";
@@ -32,7 +32,7 @@ import {
 } from "@waitron/reporting/test/fixtures.js";
 import { computeDailyClose } from "@waitron/reporting";
 import { WORKFORCE_MIGRATIONS, saveTipChoice } from "@waitron/workforce";
-import { appendChainEntries } from "@waitron/workforce/test/fixtures.js";
+import { seedAttendanceDay, appendChainEntries } from "@waitron/workforce/test/fixtures.js";
 import * as tips from "./tip-shares.js";
 
 const suite = useVenueDb({
@@ -201,6 +201,31 @@ it("returns the payment tip and kept excess to their separate trading days' list
   });
   expect(await download(await seedPerson(db))).toEqual([]);
 
+  registerModulePermissions(workforce.WORKFORCE_PERMISSIONS);
+  const day = {
+    businessDay: first,
+    startAt: first + "T03:00:00.000Z",
+    endAt: second + "T03:00:00.000Z",
+  };
+  const missingPerson = await seedPerson(db, { displayName: "Sam" });
+  await withTransaction(db, async (tx) => {
+    await workforce.upsertAttendanceQuestion(
+      tx,
+      {
+        personId: missingPerson,
+        day,
+        shiftKey: "missing",
+        kind: "missing-times",
+        missingKinds: ["in", "out"],
+        openEntryId: null,
+        automaticEntryId: null,
+        evidenceKeys: [],
+      },
+      new Date(day.endAt),
+      await seedAttendanceDay(tx, day),
+    );
+    expect(await tips.namedTipShares(tx, firstDay, undefined)).not.toHaveProperty("firstMissing");
+  });
   const app = new Hono();
   mountReportApi(app, { db, cfg: venue, venueLocale: "es-ES", workforceEnabled: true }, () => {});
   for (const role of ["manager", "supervisor"] as const) {
@@ -224,7 +249,8 @@ it("returns the payment tip and kept excess to their separate trading days' list
       else
         expect(body).toMatchObject({
           tipShares: {
-            missingTimes: 0,
+            missingTimes: 1,
+            firstMissing: { personId: missingPerson, date: first },
             unchosen: [],
             rows: expect.arrayContaining([
               expect.objectContaining({ name: "Marc", cents, minutes, department: "Deli" }),

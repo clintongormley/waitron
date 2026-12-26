@@ -93,40 +93,50 @@ async function hoursInbox(tx: Transaction, personId: string, monthly: boolean) {
   return { inputs, entries, inbox: projectAttendanceInboxWork(personId, entries, inputs) };
 }
 
-export async function countMonthlyHoursIssues(
-  tx: Transaction,
-  period: Period,
-  scope: "all" | "missing-times" = "all",
-): Promise<number> {
+export async function countMonthlyHoursIssues(tx: Transaction, period: Period) {
+  return (await hoursIssues(tx, period, false)).count;
+}
+
+export function readMissingTimes(tx: Transaction, period: Period) {
+  return hoursIssues(tx, period, true);
+}
+
+async function hoursIssues(tx: Transaction, period: Period, tradingDays: boolean) {
+  let first: { personId: string; date: string } | undefined;
   const people = await tx.select({ id: persons.id }).from(persons);
   let count = 0;
   for (const { id } of people) {
-    const { inputs, entries, inbox } = await hoursInbox(tx, id, scope === "all");
-    const prompts = inbox.prompts.filter((prompt) => prompt.kind === "missing-times");
-    if (scope === "missing-times") {
-      // Sales follows the trading day of the question. Hours uses the calendar date of clock-in.
-      count += prompts.filter(
-        ({ businessDay }) =>
-          businessDay !== null && period.start <= businessDay && businessDay < period.end,
-      ).length;
-      continue;
-    }
-    const pending = {
+    const { inputs, entries, inbox } = await hoursInbox(tx, id, true);
+    // Sales selects by trading day. Hours opens the calendar day the shift began.
+    const prompts = inbox.prompts.filter(
+      ({ kind, businessDay }) =>
+        kind === "missing-times" &&
+        (!tradingDays ||
+          (businessDay !== null && period.start <= businessDay && businessDay < period.end)),
+    );
+    if (tradingDays && !prompts.length) continue;
+    const pending: PersonHours["pending"] = {
       prompts,
-      items: inbox.items.filter((item) => item.status === "waiting-manager"),
+      items: tradingDays ? [] : inbox.items.filter((item) => item.status === "waiting-manager"),
       automaticEntryIds: [],
     };
     monthlyIssues(
-      period,
+      tradingDays ? { ...period, end: nextDate(period.end) } : period,
       effectiveClockEntries(entries).sort(compareEvents),
       new Map(entries.map((entry) => [entry.entryId, entry])),
       inputs,
       pending,
       [],
     );
+    if (tradingDays) {
+      count += prompts.length;
+      for (const { workDate } of pending.prompts)
+        if (workDate && (!first || workDate < first.date)) first = { personId: id, date: workDate };
+      continue;
+    }
     count += pending.prompts.length + pending.items.length;
   }
-  return count;
+  return { count, first };
 }
 
 async function personInWindow(

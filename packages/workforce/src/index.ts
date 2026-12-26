@@ -198,6 +198,7 @@ export {
   readManagerHours,
   readTipMinutes,
   countMonthlyHoursIssues,
+  readMissingTimes,
 } from "./hours-reads.js";
 export { WORKFORCE_BACKUP_VERIFICATION } from "./backup-verification.js";
 

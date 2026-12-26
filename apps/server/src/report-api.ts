@@ -521,7 +521,13 @@ export function mountReportApi(app: Hono, deps: ReportApiDeps, log: Logger): voi
           businessDay,
           tipShares:
             deps.workforceEnabled && holds(authority, REPORT_EXPORT_PERMISSION)
-              ? await namedTipShares(tx, input, deps.exporter)
+              ? await namedTipShares(
+                  tx,
+                  input,
+                  deps.exporter,
+                  businessDay,
+                  holds(authority, "workforce.correct"),
+                )
               : undefined,
           vat: close.vat,
           cash,
@@ -565,7 +571,13 @@ export function mountReportApi(app: Hono, deps: ReportApiDeps, log: Logger): voi
         const topSellers = await computeTopSellers(tx, { ...common, limit: 10 });
         const tipShares =
           deps.workforceEnabled && holds(authority, REPORT_EXPORT_PERMISSION)
-            ? await namedTipShares(tx, { ...common, businessDay: from }, deps.exporter, to)
+            ? await namedTipShares(
+                tx,
+                { ...common, businessDay: from },
+                deps.exporter,
+                to,
+                holds(authority, "workforce.correct"),
+              )
             : undefined;
         return {
           from,

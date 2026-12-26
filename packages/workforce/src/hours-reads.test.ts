@@ -594,7 +594,7 @@ it("puts an overnight automatic finish, its question and a finish correction in 
   expect((await managerMonth("2026-02-01")).pending.automaticEntryIds).toEqual([]);
   const correction = await request(end, "2026-02-01T05:00:00Z");
   expect(await api.countMonthlyHoursIssues(f.suite.db, january.period)).toBe(1);
-  expect(await api.countMonthlyHoursIssues(f.suite.db, january.period, "missing-times")).toBe(0);
+  expect(await api.readMissingTimes(f.suite.db, january.period)).toMatchObject({ count: 0 });
   expect(await api.countMonthlyHoursIssues(f.suite.db, february.period)).toBe(0);
   expect((await managerMonth("2026-01-31")).pending.items.map((item) => item.id)).toEqual(
     correction.entryIds,
@@ -701,20 +701,14 @@ it("links a missing-times question to its open shift and keeps it in the start m
     ),
   );
   const january = await managerMonth("2026-01-01");
+  const missing = await api.readMissingTimes(f.suite.db, {
+    start: "2026-01-05",
+    end: "2026-01-06",
+  });
+  expect(missing).toEqual({ count: 1, first: { personId: f.personId, date: "2026-01-06" } });
   expect(
-    await api.countMonthlyHoursIssues(
-      f.suite.db,
-      { start: "2026-01-05", end: "2026-01-06" },
-      "missing-times",
-    ),
-  ).toBe(1);
-  expect(
-    await api.countMonthlyHoursIssues(
-      f.suite.db,
-      { start: "2026-01-06", end: "2026-01-07" },
-      "missing-times",
-    ),
-  ).toBe(0);
+    await api.readMissingTimes(f.suite.db, { start: "2026-01-06", end: "2026-01-07" }),
+  ).toMatchObject({ count: 0 });
   expect(january.openShifts).toMatchObject([{ start: { entryId: start }, questionId: question }]);
   expect(january.pending.prompts.map((prompt) => prompt.id)).toEqual([question]);
   const february = await managerMonth("2026-02-01");

@@ -12,7 +12,7 @@ import {
 } from "@waitron/reporting";
 import { addDays } from "@waitron/venue-service";
 import {
-  countMonthlyHoursIssues,
+  readMissingTimes,
   hasClockIn,
   isFirstTipChoice,
   readTipHistory,
@@ -191,6 +191,7 @@ export async function namedTipShares(
   input: DailyCloseInput,
   exporter: ModuleTimeRecordExport | undefined,
   to = input.businessDay,
+  canViewHours = false,
 ) {
   if (!(await hasClockIn(tx))) return undefined;
   const daily = await readDailyTips(tx, input, (await exporter?.paidBreakPolicy?.(tx)) ?? null, to);
@@ -212,12 +213,13 @@ export async function namedTipShares(
   const unchosen = new Map<string, NonNullable<DailyTips["history"]>>();
   for (const { departmentId, choice, history, day } of daily)
     if (departmentId && day && !choice && history) unchosen.set(departmentId, history);
+  const { count, first } = await readMissingTimes(tx, {
+    start: input.businessDay,
+    end: addDays(to, 1),
+  });
   return {
-    missingTimes: await countMonthlyHoursIssues(
-      tx,
-      { start: input.businessDay, end: addDays(to, 1) },
-      "missing-times",
-    ),
+    missingTimes: count,
+    ...(canViewHours && first && { firstMissing: first }),
     multipleDepartments: allDepartments.filter((d) => d.active).length > 1,
     unchosen: [...unchosen].map(([id, history]) => ({
       department: labels.get(id)!,

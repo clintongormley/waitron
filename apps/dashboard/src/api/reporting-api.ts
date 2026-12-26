@@ -297,6 +297,7 @@ export interface OverpaidReport {
 
 export interface TipShares {
   missingTimes: number;
+  firstMissing?: { personId: string; date: string };
   multipleDepartments: boolean;
   unchosen: { department: string; from: string | null; editable: boolean }[];
   rows: {
