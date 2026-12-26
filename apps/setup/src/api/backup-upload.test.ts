@@ -44,15 +44,11 @@ afterEach(() => vi.unstubAllGlobals());
 const refusal = (code: string, status: number) =>
   new Response(JSON.stringify({ error: { code, params: {} } }), { status });
 
-/** Sends `file` to a box that answers the empty one sent first with `asked`. */
-async function send(
-  file = fileOf(...WBK, 2),
-  signal = new AbortController().signal,
-  asked = refusal("restore.upload_not_backup", 422),
-) {
+/** Sends `file` to a box that answers 204 when asked whether it takes one of that size. */
+async function send(file = fileOf(...WBK, 2), signal = new AbortController().signal) {
   vi.stubGlobal("XMLHttpRequest", FakeXhr);
   const before = FakeXhr.last;
-  const fetchImpl = vi.fn<typeof fetch>(async () => asked);
+  const fetchImpl = vi.fn<typeof fetch>(async () => new Response(null, { status: 204 }));
   const amounts: number[] = [];
   const answer = new SetupApi("https://box", fetchImpl).uploadBackup(
     file,
@@ -61,7 +57,7 @@ async function send(
   );
   answer.catch(() => {});
   await vi.waitFor(() => expect(FakeXhr.last).not.toBe(before));
-  return { answer, amounts, xhr: FakeXhr.last, file, fetchImpl };
+  return { answer, amounts, xhr: FakeXhr.last, file, fetchImpl, signal };
 }
 
 describe("a backup file checked before it is sent", () => {
@@ -81,9 +77,12 @@ describe("a backup file checked before it is sent", () => {
 
 describe("sending a backup file", () => {
   it("posts the file itself with its name, says each amount, and gives the box's answer", async () => {
-    const { answer, amounts, xhr, file, fetchImpl } = await send();
+    const { answer, amounts, xhr, file, fetchImpl, signal } = await send();
     expect(fetchImpl.mock.calls).toEqual([
-      [xhr.opened![1], expect.objectContaining({ method: "POST", body: "" })],
+      [
+        "https://box/setup-api/recovery/upload?size=5",
+        { method: "POST", credentials: "include", signal },
+      ],
     ]);
     expect(xhr.opened).toEqual([
       "POST",
@@ -129,10 +128,24 @@ describe("sending a backup file", () => {
     expect(FakeXhr.last).toBe(xhr);
   });
 
-  it("sends nothing to a box that would refuse any file", async () => {
-    const box = new SetupApi("", async () => refusal("restore.upload_in_progress", 409));
+  it.each([
+    [
+      "refuses the size",
+      async () => refusal("restore.upload_no_space", 507),
+      { code: "restore.upload_no_space", params: {}, status: 507 },
+    ],
+    [
+      "does not answer",
+      () => Promise.reject(new TypeError("offline")),
+      { code: "restore.connection_interrupted" },
+    ],
+  ])("sends nothing to a box that %s", async (_, asked, error) => {
+    vi.stubGlobal("XMLHttpRequest", FakeXhr);
+    const before = FakeXhr.last;
+    const box = new SetupApi("", asked);
     const sent = box.uploadBackup(fileOf(...WBK, 2), () => {}, new AbortController().signal);
-    await expect(sent).rejects.toMatchObject({ code: "restore.upload_in_progress", status: 409 });
+    await expect(sent).rejects.toEqual(error);
+    expect(FakeXhr.last).toBe(before);
   });
 
   it("asks the box which file it holds", async () => {

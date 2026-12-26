@@ -80,7 +80,9 @@ async function fixture(limits: UploadedBackupLimits = {}, more: Partial<SetupDep
       return {
         status: response.statusCode,
         cache: response.headers["cache-control"],
-        body: JSON.parse(Buffer.concat(chunks).toString()) as unknown,
+        body: (response.statusCode === 204
+          ? null
+          : JSON.parse(Buffer.concat(chunks).toString())) as unknown,
       };
     })();
     answer.catch(() => {});
@@ -90,6 +92,11 @@ async function fixture(limits: UploadedBackupLimits = {}, more: Partial<SetupDep
   const send = async (bytes: Uint8Array, name = NAME) => {
     const { client, answer } = open(`${PATH}?name=${encodeURIComponent(name)}`);
     client.end(bytes);
+    return answer;
+  };
+  const ask = async (size: string) => {
+    const { client, answer } = open(`${PATH}?size=${size}`, "POST", {});
+    client.end();
     return answer;
   };
   const current = async () => {
@@ -109,7 +116,7 @@ async function fixture(limits: UploadedBackupLimits = {}, more: Partial<SetupDep
     return running;
   };
   const held = () => readdir(staging).catch(() => [] as string[]);
-  return { stateDir, store, open, send, current, begin, held };
+  return { stateDir, store, open, send, ask, current, begin, held };
 }
 const code = (error: string) => ({ error: { code: error, params: {} } });
 
@@ -138,6 +145,23 @@ it("keeps the file that arrived last and tells a reloaded page about it", async 
   const long = (await f.send(archive(), "a".repeat(300))).body as UploadedBackup;
   expect(long.name).toBe("a".repeat(255));
 });
+
+const badSize = { error: { code: "setup.request_invalid", params: { field: "size" } } };
+it.each([
+  ["a file at the limit", { maxBytes: 9 }, "9", 204, null],
+  ["a file over the limit", { maxBytes: 8 }, "9", 413, code("restore.upload_too_large")],
+  ["no room for it", { reserveBytes: 2 ** 60 }, "9", 507, code("restore.upload_no_space")],
+  ["no size", {}, "", 400, badSize],
+  ["an empty file", {}, "0", 400, badSize],
+  ["a size that is not a whole number", {}, "1e3", 400, badSize],
+])(
+  "says whether it would take a file, writing nothing: %s",
+  async (_, limits, size, status, body) => {
+    const f = await fixture(limits);
+    expect(await f.ask(size)).toEqual({ status, cache: "no-store", body });
+    expect(await readdir(f.stateDir)).toEqual([]);
+  },
+);
 
 it("a reader keeps the file it took when a newer one replaces it", async () => {
   const f = await fixture();
@@ -229,6 +253,7 @@ it("refuses a second upload beside a running one, and takes one once that is can
     status: 409,
     body: code("restore.upload_in_progress"),
   });
+  expect(await f.ask("9")).toMatchObject({ status: 409, body: code("restore.upload_in_progress") });
   running.client.destroy();
   await vi.waitFor(async () => expect(await f.held()).toHaveLength(1));
   expect((await f.current()).body).toEqual(kept.body);
@@ -253,6 +278,7 @@ it("is refused while a new restaurant is being set up, before the file and after
   const early = f.open(PATH);
   early.client.flushHeaders();
   expect(await early.answer).toMatchObject(refused);
+  expect(await f.ask("9")).toMatchObject(refused);
 
   refusing = false;
   const kept = await f.send(archive("kept"));

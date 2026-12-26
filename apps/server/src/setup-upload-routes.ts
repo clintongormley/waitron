@@ -24,8 +24,9 @@ const runUpload = createErrorBoundary(
   "setup.upload_failed",
 );
 
-/** `POST` takes one backup file as its raw body, named by `?name=`; `GET` answers the file the box
- * holds, or null. Neither marks setup busy, so a long upload holds no other step back. */
+/** `POST` takes one backup file as its raw body, named by `?name=`. With `?size=` it takes nothing:
+ * it answers 204, or the refusal a file of that size would meet now. `GET` answers the file the box
+ * holds, or null. None marks setup busy, so a long upload holds no other step back. */
 export function mountSetupUploadRoutes(app: Hono, deps: SetupDeps, log: Logger): void {
   const store = () => {
     if (deps.uploadedBackup === undefined) throw new AppError("setup.not_ready", {});
@@ -43,6 +44,12 @@ export function mountSetupUploadRoutes(app: Hono, deps: SetupDeps, log: Logger):
       c.header("Cache-Control", "no-store");
       assertOwnerTransport(c);
       const uploads = store();
+      const size = c.req.query("size");
+      if (size !== undefined) {
+        if (!/^[1-9]\d*$/.test(size)) invalidRequest("size");
+        await uploads.assertTakes(Number(size));
+        return c.body(null, 204);
+      }
       if (c.req.header("Content-Type") !== "application/octet-stream") invalidRequest("body");
       const { signal } = c.req.raw;
       try {

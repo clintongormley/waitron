@@ -853,31 +853,27 @@ export class SetupApi {
     onSent: (bytes: number) => void,
     signal: AbortSignal,
   ): Promise<UploadedBackup> {
-    const url = `${this.#baseUrl}${UPLOAD_PATH}?name=${encodeURIComponent(file.name)}`;
-    await this.#assertUploadWelcome(url, signal);
-    const response = await sendBackupFile(url, file, onSent, signal);
-    if (response.status === 408)
-      throw { code: "restore.connection_interrupted", status: 408 } satisfies ApiError;
-    if (!response.ok) throw await apiError(response);
-    return (await response.json()) as UploadedBackup;
-  }
-
-  /** Firefox reports a refusal that arrives while it is still sending as a dropped connection, so
-   * an empty file goes first: the box answers that it is not a backup, unless it would refuse any
-   * file. */
-  async #assertUploadWelcome(url: string, signal: AbortSignal): Promise<void> {
+    const url = this.#baseUrl + UPLOAD_PATH;
     const fetchImpl = this.#fetchImpl;
-    const answer = await fetchImpl(url, {
+    // Asked first, because Firefox hides a refusal that arrives while it is still sending.
+    const asked = await fetchImpl(`${url}?size=${String(file.size)}`, {
       method: "POST",
       credentials: "include",
-      headers: { "content-type": "application/octet-stream" },
-      body: "",
       signal,
     }).catch(() => {
       throw { code: "restore.connection_interrupted" } satisfies ApiError;
     });
-    const refusal = await apiError(answer);
-    if (refusal.code !== "restore.upload_not_backup") throw refusal;
+    if (!asked.ok) throw await apiError(asked);
+    const response = await sendBackupFile(
+      `${url}?name=${encodeURIComponent(file.name)}`,
+      file,
+      onSent,
+      signal,
+    );
+    if (response.status === 408)
+      throw { code: "restore.connection_interrupted", status: 408 } satisfies ApiError;
+    if (!response.ok) throw await apiError(response);
+    return (await response.json()) as UploadedBackup;
   }
 
   /** Checks the backup once on the box, so the clock requests that follow carry only its id. */

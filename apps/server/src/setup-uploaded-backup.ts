@@ -1,7 +1,8 @@
 import { AppError, isAppError } from "@waitron/shared";
 import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
 import { link, mkdir, mkdtemp, rm } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { parseBackupArchiveKey } from "./backup-keys.js";
 import { errnoOf } from "./errno.js";
 import "./errors.js";
@@ -34,6 +35,9 @@ export interface UploadedBackupLimits {
 export type TakenUploadedBackup = Pick<ArchiveUpload, "artifactPath" | "byteLength" | "dispose">;
 
 export interface UploadedBackupStore {
+  /** Refuses a file of `size` bytes that `receive` would refuse now, before its body. Holds and
+   * writes nothing. */
+  assertTakes(size: number): Promise<void>;
   /** Keeps the request's body as the one uploaded file. `admit` is asked once the whole file is
    * in; when it throws, the file goes and the earlier one stays. */
   receive(request: Request, name: string, admit: () => Promise<void>): Promise<UploadedBackup>;
@@ -78,22 +82,31 @@ export function createUploadedBackupStore(
   let receiving = false;
   let kept: { about: UploadedBackup; file: ArchiveUpload } | null = null;
 
-  const assertRoom = async (bytes: number) => {
-    await mkdir(stagingDir, { recursive: true, mode: 0o700 });
-    const free = await freeBytes(stagingDir);
+  const assertNotReceiving = () => {
+    if (receiving) throw new AppError("restore.upload_in_progress", {});
+  };
+  const assertFits = async (bytes: number, dir: string) => {
+    if (bytes > maxBytes) throw new AppError("restore.upload_too_large", {});
+    const free = await freeBytes(dir);
     if (free === null || free - bytes < reserveBytes)
       throw new AppError("restore.upload_no_space", {});
   };
 
   return {
+    async assertTakes(size) {
+      assertNotReceiving();
+      let dir = stagingDir;
+      while (!existsSync(dir)) dir = dirname(dir);
+      await assertFits(size, dir);
+    },
+
     async receive(request, name, admit) {
-      if (receiving) throw new AppError("restore.upload_in_progress", {});
+      assertNotReceiving();
       receiving = true;
       let file: ArchiveUpload | undefined;
       try {
-        const declared = Number(request.headers.get("content-length"));
-        if (declared > maxBytes) throw new AppError("restore.upload_too_large", {});
-        await assertRoom(declared);
+        await mkdir(stagingDir, { recursive: true, mode: 0o700 });
+        await assertFits(Number(request.headers.get("content-length")), stagingDir);
         if (request.body === null) throw new AppError("restore.upload_not_backup", {});
         const { headers, signal } = request;
         const body = checkedBody(request.body, maxBytes);
