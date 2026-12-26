@@ -1,5 +1,5 @@
 import type { ModuleTimeRecordExport } from "@waitron/module";
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { groupBy } from "./group-by.js";
 import { businessDayAt } from "@waitron/shared";
 import { keptTipShares } from "./kept-tip-shares.js";
@@ -37,8 +37,12 @@ export async function readDailyTips(
 ): Promise<DailyTips[]> {
   const movements = await tipMovements(tx, input, to);
   if (!movements.length) return [];
-  const all = await tx.select({ id: departments.id }).from(departments).limit(2);
-  const sole = all.length === 1 ? all[0]!.id : null;
+  const active = await tx
+    .select({ id: departments.id })
+    .from(departments)
+    .where(eq(departments.active, true))
+    .limit(2);
+  const sole = active.length === 1 ? active[0]!.id : null;
   const rows = [];
   const refundedOrders = movements.flatMap((m) => (m.refundId && m.orderId ? [m.orderId] : []));
   const kept = await keptTipShares(tx, [...new Set(refundedOrders)]);

@@ -39,6 +39,7 @@ it("returns the payment tip and kept excess to their separate trading days' list
     .insert(departments)
     .values({ name: "Deli", tradingName: "Main" })
     .returning();
+  await db.insert(departments).values({ name: "Old bar", tradingName: "Old", active: false });
   const first = "2026-08-04",
     second = "2026-08-05",
     returned = "2026-08-06";
