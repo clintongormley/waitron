@@ -716,13 +716,13 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
     const unfinished: string[] = [];
     const moving = new Map<string, number>();
     const waitForMoney = (billId: string) => {
+      queryAgain = true;
       unfinished.push(billId);
       for (const id of moneyUnderWay(deps.db, billId)) {
         const since = movingSince.get(id) ?? at;
         moving.set(id, since);
         if (at - since >= STUCK_AFTER_MS) stuck.push(billId);
       }
-      queryAgain = true;
     };
     for (const { billId, finish } of due) {
       let stop = stopBeforeBill(holds, signal);
