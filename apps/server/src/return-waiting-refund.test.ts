@@ -9,6 +9,7 @@ import { ALL_MODULES } from "@waitron/composition";
 import { loadKeyRing, nodeSigningPublicKey } from "@waitron/credentials";
 import { openVenueDatabase, stampDeployment, writeNodeMembership } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { formatInvoiceNumber, listOpenIncidents, markIncidentHandled } from "@waitron/core";
 import { VerifactuBackend } from "@waitron/fiscal-verifactu";
 import { endorseKey, signDocumentBody } from "@waitron/membership";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -16,6 +17,7 @@ import { readBillEditState } from "./bill-editing.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { establishNodeIdentity, readNodeIdentityKey } from "./node-identity.js";
 import { mountReturnRecordsApi } from "./return-records-api.js";
+import { returnStopAlertSource, type ReturnStops } from "./return-stop-alert.js";
 import { runReturnRecordsPass } from "./return-records.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import {
@@ -95,7 +97,12 @@ async function takeOver(from: BillVenue): Promise<BillVenue> {
   return spare;
 }
 
-async function returning(old: BillVenue, spare: BillVenue) {
+async function returning(
+  old: BillVenue,
+  spare: BillVenue,
+  returnStops: ReturnStops = new Map(),
+  now = () => new Date(),
+) {
   const [source, receiver] = [old.cfg.nodeId, spare.cfg.nodeId];
   const sourceKey = await readNodeIdentityKey(first.node, ring, source);
   await establishNodeIdentity({ ownerDb: spare.db, node: second.node, ring }, receiver);
@@ -121,8 +128,8 @@ async function returning(old: BillVenue, spare: BillVenue) {
   const shared = { ring, modules: ALL_MODULES };
   const receiving = { ...shared, db: spare.db, node: second.node, nodeId: receiver };
   const tradingContext = { nodeId: receiver, locale: "es", simplifiedInvoiceLimit: null };
-  const idle = { requireWritable: () => {}, wake: () => {}, now: () => new Date() };
-  mountReturnRecordsApi(app, { ...receiving, ...idle, tradingContext }, () => {});
+  const idle = { requireWritable: () => {}, wake: () => {}, now };
+  mountReturnRecordsApi(app, { ...receiving, ...idle, tradingContext, returnStops }, () => {});
   return () =>
     runReturnRecordsPass({
       ...shared,
@@ -262,3 +269,119 @@ it.each(["open", "closed", "reopened again"])(
     expect(correctedOn(spare)).toEqual([{ total: -1200 }]);
   },
 );
+
+const uncorrected = async (box: BillVenue) =>
+  (await inTx(box, listOpenIncidents)).filter(
+    ({ code }) => code === "bill.returned_refund_uncorrected",
+  );
+const stopped = (box: BillVenue, stops: ReturnStops) =>
+  inTx(box, (tx) => returnStopAlertSource(stops).read({ tx, now: new Date() }));
+
+/** Gives 12.00 back on a closed bill from Find a bill, and the box does not hear the answer. */
+async function goodwillUnheard(on: BillVenue, billId: string) {
+  const saleId = await sale.saleOf(on, billId);
+  const reasonId = await inTx(on, (tx) => cancel.reasonIdOf(tx, cancel.GIVE_AWAY_REASON));
+  const request = sale.ask("goodwill", "12.00", { way: sale.tenderOf(on, saleId, "card") });
+  const body = await sale.giveBackBody(on, on.cookie, saleId, request, reasonId);
+  on.card.scriptNextRefund({ made: "completed", answer: "throw" });
+  const url = `/api/transactions/${saleId}/give-back`;
+  ok(await send(on.app, on.cookie, "POST", url, { ...body, override: manager(on) }));
+}
+
+it.each(["a reopened bill", "a closed bill"])(
+  "tells staff once of a refund on %s this box never held, which nobody corrects",
+  async (which) => {
+    const old = await oldBox();
+    const spare = await takeOver(old);
+    const bill = await sell(old);
+    if (which === "a closed bill") await goodwillUnheard(old, bill.billId);
+    else {
+      await saladOff(old, bill.billId);
+      await giveBackUnheard(old, bill);
+    }
+    const stops: ReturnStops = new Map();
+    const clock = { now: new Date("2020-01-01T00:00:00.000Z") as Date | undefined };
+    const pass = await returning(old, spare, stops, () => clock.now ?? new Date());
+    await pass();
+    expect(await stopped(spare, stops)).toMatchObject([{ params: { clock: true } }]);
+    expect(await uncorrected(spare)).toEqual([]);
+    clock.now = undefined;
+    expect(await pass()).toBe("confirmed");
+    const [invoice] = old.db.all<{ code: string; number: number }>(sql`select i.code,
+      s.invoice_number as number from sales s join invoice_series i on i.id = s.series_id`);
+    const params = {
+      invoice: formatInvoiceNumber(invoice!.code, invoice!.number),
+      amount: "12.00",
+    };
+    const told = await uncorrected(spare);
+    expect(told).toMatchObject([{ severity: "warning", params }]);
+    expect(await stopped(spare, stops)).toEqual([]);
+    expect(await pass()).toBe("confirmed");
+    expect(await uncorrected(spare)).toEqual(told);
+    const handled = { id: told[0]!.id, personId: null, handledAt: new Date() };
+    await inTx(spare, (tx) => markIncidentHandled(tx, handled));
+    expect(await pass()).toBe("confirmed");
+    expect(await uncorrected(spare)).toEqual([]);
+    await check(spare);
+    expect(refundsOn(spare)).toEqual([{ state: "completed", amount: 1200 }]);
+    expect(correctedOn(spare)).toEqual([]);
+  },
+);
+
+it("says nothing of a refund on a bill this box holds, which it corrects itself", async () => {
+  const old = await oldBox();
+  const bill = await sell(old);
+  await saladOff(old, bill.billId);
+  await giveBackUnheard(old, bill);
+  const spare = await takeOver(old);
+  expect(await (await returning(old, spare))()).toBe("confirmed");
+  expect(await uncorrected(spare)).toEqual([]);
+});
+
+it("says nothing of a tip refund, which no invoice counts", async () => {
+  const old = await oldBox();
+  const spare = await takeOver(old);
+  const billId = await tabWith(old, "Steak");
+  const paid = await sale.payPart(
+    old,
+    billId,
+    { reader: "25.00" },
+    { tip: "2.00", addedTip: "2.00" },
+  );
+  old.card.scriptNextRefund({ made: "completed", answer: "throw" });
+  ok(await refundAsManager(old, billId, paid!, "0.00", { tip: "2.00" }));
+  expect(await (await returning(old, spare))()).toBe("confirmed");
+  expect(refundsOn(spare)).toEqual([{ state: "pending", amount: 200 }]);
+  expect(await uncorrected(spare)).toEqual([]);
+});
+
+it("names the bill's differing records when both boxes took money for it and later invoices wait", async () => {
+  const old = await oldBox();
+  const party = await seatedWith(old, "Steak", "House salad");
+  const billId = party.tabId;
+  await printed(old, party);
+  const spare = await takeOver(old);
+  const paid = (await sale.payPart(old, billId, { reader: "37.00" }))!;
+  await saladOff(old, billId);
+  await giveBackUnheard(old, { billId, paid });
+  for (let n = 0; n < 25; n++)
+    await sale.payPart(old, await tabWith(old, "Steak"), { cash: "25.00" });
+  const expectedEdit = await inTx(spare, (tx) => readBillEditState(tx, billId));
+  const expectedRevision = await billRevisionOf(spare, billId);
+  const answer = { answer: "normal", expectedRevision, expectedEdit };
+  const url = `/api/working-orders/${billId}/copied-bill-answer`;
+  ok(await send(spare.app, spare.cookie, "POST", url, answer));
+  await sale.payPart(spare, billId, { cash: "37.00" });
+  const stops: ReturnStops = new Map();
+  const pass = await returning(old, spare, stops);
+  for (let n = 0; n < 2; n++) {
+    expect(await pass()).toBe("clash");
+    expect(filedBy(spare, old.cfg.nodeId).length).toBeLessThan(26);
+    expect(await stopped(spare, stops)).toMatchObject([
+      { code: "handover.return_stopped", params: { clock: false, hours: false, differs: true } },
+    ]);
+    const told = (await inTx(spare, listOpenIncidents)).map(({ code }) => code);
+    expect(told).not.toContain("bill.returned_refund_uncorrected");
+    expect(told).not.toContain("handover.payment_difference");
+  }
+});

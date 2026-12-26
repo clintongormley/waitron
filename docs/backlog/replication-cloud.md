@@ -345,17 +345,20 @@ If the main box never held the bill, it is stored as settled, with no dishes. St
 26 December 2026):
 
 - If the old box reopened the bill after the main box's copy, the refund then finishes, but no
-  correction is filed and no alert is raised: 12.00 went back on a 37.00 receipt that still says
-  37.00. It is the same whether the main box held the bill open, held it closed or never held it, and
-  for a refund by **Give money back** on a bill it never held. A table bill it held open, still
-  unanswered and unchanged, closes as paid on the old box only if the old box sends again after the
-  refund finishes. The old box stops sending once its return is confirmed, so until then the bill
+  correction is filed: 12.00 went back on a 37.00 receipt that still says 37.00. It is the same whether
+  the main box held the bill open, held it closed or never held it, and for a refund by **Give money
+  back** on a bill it never held. An alert says so for a bill it never held. A table bill it held open,
+  still unanswered and unchanged, closes as paid on the old box only if the old box sends again after
+  the refund finishes. The old box stops sending once its return is confirmed, so until then the bill
   goes on asking "Has this table paid?".
 - If the bill was printed before the copy, both boxes then took money for it and the old box's refund
   still waited, the batch with that bill is stored, but the old box sends no later batch. 8 of its 26
-  invoices never arrived. With no receipt yet at the copy, all of them arrived.
+  invoices never arrived. With no receipt yet at the copy, all of them arrived. An alert says so while
+  the return is stopped, but it is only in this box's memory: after this box restarts it is not shown
+  until the old box tries again, which here takes the old box's restart.
 - A sale with too many payments to fit one batch (100 rows) stops the return before anything is
-  sent: with 101 cash payments on one bill, neither of the old box's two invoices arrived.
+  sent: with 101 cash payments on one bill, neither of the old box's two invoices arrived, and no
+  alert is raised, because this box never hears of it.
 - If staff on the main box have the same unpaid bill reopened when the old box returns a payment for
   it, the return is refused until they close it. The old box's next try then went through.
 - A refund waiting on a payment not yet on a receipt, as on a part-paid bill, does not come back.

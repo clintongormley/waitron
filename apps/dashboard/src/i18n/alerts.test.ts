@@ -306,6 +306,7 @@ const UNMARKED_SLOTS: readonly string[] = [
   "agent",
   "agreed",
   "anchorAgeSeconds",
+  "box",
   "codigo",
   "count",
   "days",
@@ -2561,4 +2562,63 @@ it("starts the Basque overdue backup sentence before the destination", () => {
   expect(alertMessage("backup.destination_overdue", { destination: "primary" }, "eu-ES")).toBe(
     "Atzeratuta daude zerbitzari honetako karpetara bidaltzeko segurtasun-kopiak.",
   );
+});
+
+it.each([
+  [
+    "en",
+    {},
+    "This box could not take in invoices that Bar box is returning. The tax agency may not have them.",
+  ],
+  [
+    "en",
+    { clock: true },
+    "This box could not take in invoices that Bar box is returning. The tax agency may not have them. They are dated later than the time on this box.",
+  ],
+  [
+    "es",
+    {},
+    "Este servidor no pudo recibir facturas que está devolviendo Bar box. Puede que la Agencia Tributaria no las tenga.",
+  ],
+  [
+    "en",
+    { differs: true },
+    "This box could not take in invoices that Bar box is returning. The tax agency may not have them. The two boxes hold different records of the same bill.",
+  ],
+  [
+    "en",
+    { hours: true },
+    "This box could not take in all the working hours and other records that Bar box is returning. It has that box's invoices.",
+  ],
+])("names the old box whose return is stopped (%s, %o)", (locale, which, sentence) => {
+  expect(alertMessage("handover.return_stopped", { box: "Bar box", ...which }, locale)).toBe(
+    sentence,
+  );
+});
+
+it.each(["ca-ES", "ca-ES-valencia", "eu-ES", "gl-ES"])(
+  "has its own words for each stopped return (%s)",
+  (locale) => {
+    for (const which of [{}, { clock: true }, { differs: true }, { hours: true }]) {
+      const said = alertMessage("handover.return_stopped", { box: "Bar box", ...which }, locale);
+      expect(said).toContain("Bar box");
+      expect(said).not.toBe(
+        alertMessage("handover.return_stopped", { box: "Bar box", ...which }, "es"),
+      );
+    }
+  },
+);
+
+it("tells of a refund on a returned invoice that nobody corrects, in each language", () => {
+  const said = (locale: string) =>
+    alertMessage("bill.returned_refund_uncorrected", { invoice: "A/2", amount: "12.00" }, locale);
+  expect(said("en")).toBe(
+    "A €12.00 refund was under way on invoice A/2 when the old box stopped. No correction has been filed for it.",
+  );
+  expect(said("es").replace(/\s/g, " ")).toBe(
+    "Había una devolución de 12,00 € en curso en la factura A/2 cuando se paró el servidor anterior. No se ha presentado ninguna corrección por ella.",
+  );
+  const others = ["ca-ES", "ca-ES-valencia", "eu-ES", "gl-ES"].map(said);
+  for (const words of others) expect(words).toContain("A/2");
+  expect(new Set([said("es"), ...others]).size).toBe(5);
 });

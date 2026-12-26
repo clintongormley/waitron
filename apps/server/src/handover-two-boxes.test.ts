@@ -503,6 +503,7 @@ function returnReceiver(store: OpenStore, nodeId: string, modules: readonly Wait
   mountReturnRecordsApi(
     receiver,
     {
+      returnStops: new Map(),
       db: store.venue,
       node: store.node,
       ring: RING,

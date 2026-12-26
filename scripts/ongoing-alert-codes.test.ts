@@ -22,6 +22,7 @@ const ONGOING_CODE_SOURCES = [
   "apps/server/src/emails-waiting-alert.ts",
   "apps/server/src/identity-change-alert.ts",
   "apps/server/src/overpaid-bill-alert.ts",
+  "apps/server/src/return-stop-alert.ts",
 ];
 
 const CODE_RE = /code: "([a-z0-9_]+\.[a-z0-9_]+)"/g;

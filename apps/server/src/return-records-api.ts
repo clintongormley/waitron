@@ -7,7 +7,7 @@ import { BEFORE_ACTIVATION } from "@waitron/handover";
 import { recordReturnBatchTx, returnCompletedFor } from "./return-completion.js";
 import { advanceHandoverTx } from "./handover-store.js";
 import { AppError, jobOrigin } from "@waitron/shared";
-import type { Hono } from "hono";
+import type { Context, Hono } from "hono";
 import {
   handoverActivations,
   readNodeMembership,
@@ -20,7 +20,8 @@ import { codeOf, createErrorBoundary, readJsonBody, type Logger } from "@waitron
 import { billsSoldOnOldBox, closeBillsSoldOnOldBox } from "./copied-bill-return.js";
 import { signAsThisBox } from "./handover-signing.js";
 import { returnDigest, type ReturnRecordsDeps } from "./return-records.js";
-import { checkedReturn, refuseReturn } from "./return-records-check.js";
+import { checkedSeat, refuseReturn } from "./return-records-check.js";
+import { watchReturn, type ReturnStops } from "./return-stop-alert.js";
 import type { TradingContext } from "./trading-context.js";
 import "./errors.js";
 
@@ -30,6 +31,7 @@ export function mountReturnRecordsApi(
     requireWritable(): void;
     wake(): void;
     tradingContext: TradingContext;
+    returnStops: ReturnStops;
   },
   log: Logger,
 ): void {
@@ -45,11 +47,12 @@ export function mountReturnRecordsApi(
     },
     "return-records.failed",
   );
+  const watched = (c: Context, receive: Parameters<typeof watchReturn<Response>>[2]) =>
+    run(c, log, async () => watchReturn(deps, await readJsonBody<unknown>(c), receive));
   app.use("/api/node/return-records", peerBodyLimit(524288));
   app.post("/api/node/return-records", (c) =>
-    run(c, log, async () => {
-      const raw = await readJsonBody<unknown>(c);
-      const { body, seat, chart, source } = await checkedReturn(deps, raw);
+    watched(c, async ({ body, chart, source }, answered) => {
+      const seat = checkedSeat(deps, body);
       const outcome = await withNodeTransaction(deps.node, async (node) => {
         const operation = await readOpenHandoverOperation(node, deps.nodeId);
         const awaitingReturn =
@@ -135,6 +138,7 @@ export function mountReturnRecordsApi(
       // A refusal must not undo facts the venue transaction has already accounted for.
       if (outcome === "before activation") refuseReturn("activating");
       if (typeof outcome !== "boolean") throw new AppError(outcome.refusal, outcome.params ?? {});
+      answered(outcome);
       const digest = returnDigest({ module: body.module!, payload: body.payload! });
       c.header("Cache-Control", "no-store");
       return c.json(

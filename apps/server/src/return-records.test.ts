@@ -138,6 +138,7 @@ function destination(
   mountReturnRecordsApi(
     app,
     {
+      returnStops: new Map(),
       db: handles.db,
       node: handles.node,
       ring,
@@ -635,6 +636,7 @@ function hoursDestination(destinationModules = hoursFirst) {
   mountReturnRecordsApi(
     app,
     {
+      returnStops: new Map(),
       db: suite.db,
       node: suite.node,
       ring,
