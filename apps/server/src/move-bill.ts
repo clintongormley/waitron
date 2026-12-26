@@ -4,6 +4,7 @@ import { needsMoving, tableInService } from "@waitron/db";
 import { and, eq, exists, isNull, sql } from "drizzle-orm";
 import {
   billDepartures,
+  billSetMenuCopies,
   diningTables,
   nowIso,
   orderGroups,
@@ -254,6 +255,11 @@ async function moveBillOnce(
   if (path.partyId === null) await refuseLeftUnpaid(tx, billId);
   const { placement } = options;
   let parked: Awaited<ReturnType<typeof readEditableOrder>>["parents"] = [];
+  // A new destination keeps the park's bill id. Its menu versions must follow the replacement dishes.
+  const replacePark = async () => {
+    await tx.delete(workingOrderLines).where(eq(workingOrderLines.workingOrderId, billId));
+    await tx.delete(billSetMenuCopies).where(eq(billSetMenuCopies.workingOrderId, billId));
+  };
   if (placement) {
     if (placement.targetBillId !== undefined) {
       await refusePendingPartPayment(tx, [billId], "any");
@@ -420,7 +426,7 @@ async function moveBillOnce(
       placement.lines,
       ticks,
     );
-    await tx.delete(workingOrderLines).where(eq(workingOrderLines.workingOrderId, billId));
+    await replacePark();
     await adoptZone(tx, cfg, billId, destination.zoneId, {
       takesOrders: true,
       zoneConfirmation: options.zoneConfirmation,
@@ -536,7 +542,7 @@ async function moveBillOnce(
       : undefined;
     if (placed) {
       // Adopting the table zone fires unsent bill lines. Only the draft should hold these dishes.
-      await tx.delete(workingOrderLines).where(eq(workingOrderLines.workingOrderId, billId));
+      await replacePark();
     }
     await takeIntoParty(tx, cfg, billId, partyId, destination.zoneId, {
       beforeSend: () => recordAllergy(partyId),

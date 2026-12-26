@@ -2,7 +2,7 @@ import { daily } from "../test/set-menu-widgets.js";
 import { asPage } from "../test/page-layout.js";
 import { TableDraftSend } from "./screens/table-draft-send.js";
 import { TillCounterPlacement } from "./screens/till-counter-placement.js";
-import { decimal } from "@waitron/shared";
+import { decimal, setMenuCopyOf } from "@waitron/shared";
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 import { allZones, chooseRoom, navigate } from "../test/floor-navigation.js";
 import { appRefusal, appRefusals } from "../test/order-refusal.js";
@@ -2985,6 +2985,7 @@ describe("a handheld's zones", () => {
   it.each([
     "cancel",
     "ok",
+    "recorded lunch",
     "price",
     "paid",
     "sent",
@@ -3009,6 +3010,9 @@ describe("a handheld's zones", () => {
         fireAnyTime: false,
         fireNowZoneIds: [],
       };
+      const recorded = kind === "recorded lunch";
+      const lunch = coffeeLunch("version", "2.00");
+      const bills = floorPartyBills(undefined, () => [billId]);
       const { el, api } = await mount(selection(["room", "shop"], "room"), {
         getTablesState: vi.fn().mockResolvedValue([table]),
         listWorkingOrders: vi.fn().mockResolvedValue([
@@ -3026,7 +3030,28 @@ describe("a handheld's zones", () => {
         saveDraft: drafts.saveDraft,
         takeOverDraft: drafts.takeOverDraft,
         submitDraft: drafts.submitDraft,
-        getPartyBills: floorPartyBills(undefined, () => [billId]),
+        ...(recorded && {
+          listZoneOffers: vi.fn(async () => ({ ...zoneOffers("room"), setMenus: [lunch] })),
+        }),
+        getPartyBills: recorded
+          ? vi.fn(async (id: string) => {
+              const rows = await bills(id);
+              Object.assign(
+                rows.find((row: { workingOrderId: string }) => row.workingOrderId === billId),
+                {
+                  setMenuCopies: [lunch],
+                  setMenus: {
+                    recorded: { lunch: "version" },
+                    copies: [setMenuCopyOf(lunch, "version")],
+                    setMenus: [],
+                    dishes: [],
+                    exact: true,
+                  },
+                },
+              );
+              return rows;
+            })
+          : bills,
         getTabLines: vi.fn().mockResolvedValue({ lines: [], revision: 0 }),
         listGroups: vi.fn().mockResolvedValue({ revision: 1, groups: [], printProblems: [] }),
         readCurrentOrders: vi.fn().mockResolvedValue({
@@ -3045,6 +3070,15 @@ describe("a handheld's zones", () => {
       const screen = counter(el)!;
       const id = screen.store.id;
       screen.store.addProduct(screen.products[0]!, "1");
+      if (recorded) {
+        screen.store.lines[0]!.setMenuId = "lunch";
+        Object.assign(api, {
+          listZoneOffers: vi.fn(async () => ({
+            ...zoneOffers("room"),
+            setMenus: [coffeeLunch("later", "3.00")],
+          })),
+        });
+      }
       if (checkCourse) Object.assign(screen.store.lines[0]!, { courseId: "main", course: main });
       if (kind === "lost") drafts.personId = "person";
       const earlier = drafts.save(partyId, {
@@ -3675,29 +3709,35 @@ describe("a handheld's zones", () => {
     expect(getSeatBooking).toHaveBeenCalledTimes(2);
   });
 
+  function coffeeLunch(version: string, price: string) {
+    return {
+      ...daily,
+      menuId: "lunch",
+      name: "Lunch",
+      newestOnSale: true,
+      orderable: true,
+      versionIds: [version],
+      offers: [
+        {
+          ...daily.offers[0]!,
+          id: "coffee-offer",
+          productId: "coffee",
+          name: "Coffee",
+          unitPrice: price,
+        },
+      ],
+    };
+  }
   it.each(["same", "changed", "missing"] as const)(
     "places Coffee from Lunch on Sam’s bill with a %s offer",
     async (kind) => {
       const listZoneOffers = vi.fn(async (zone: string) => {
         const offers = zoneOffers(zone);
         const shop = zone === "shop";
-        const lunch = {
-          ...daily,
-          menuId: "lunch",
-          name: "Lunch",
-          newestOnSale: true,
-          orderable: true,
-          versionIds: [shop ? "later" : "version"],
-          offers: [
-            {
-              ...daily.offers[0]!,
-              id: "coffee-offer",
-              productId: "coffee",
-              name: "Coffee",
-              unitPrice: shop && kind === "changed" ? "3.00" : "2.00",
-            },
-          ],
-        };
+        const lunch = coffeeLunch(
+          shop ? "later" : "version",
+          shop && kind === "changed" ? "3.00" : "2.00",
+        );
         return { ...offers, setMenus: shop && kind === "missing" ? [] : [lunch] };
       });
       const moveBill = vi.fn().mockRejectedValue({ code: "tab.not_open" });

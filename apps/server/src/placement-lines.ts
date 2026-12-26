@@ -15,11 +15,15 @@ import { and, eq, isNull, inArray } from "drizzle-orm";
 import { workingOrders, type Transaction } from "@waitron/db";
 import { readContentLanguages, readRecordedDocuments } from "@waitron/menu";
 import { readBillSetMenus } from "./set-menu-bill.js";
-import { assertSetMenuPortion, setMenuOfferLookup } from "./set-menu-offers.js";
-import { newBillVersionOf } from "@waitron/shared";
+import { setMenuOfferLookup } from "./set-menu-offers.js";
 import { placementOffer, placementSetOffer } from "@waitron/menu/src/placement-offer.js";
 import type { AllergyLineTick } from "@waitron/module";
-import { AppError, decimalToThousandths, stringToThousandths } from "@waitron/shared";
+import {
+  AppError,
+  decimalToThousandths,
+  newBillVersionOf,
+  stringToThousandths,
+} from "@waitron/shared";
 import { requireDishSelection } from "./line-recall.js";
 import { VENUE_SERVICE } from "./modules.js";
 import {
@@ -124,7 +128,6 @@ export async function placementLines(
           ? sets.offerFor({ setMenuId: set, menuVersionId: version, menuItemId: input.menuItemId })
               ?.offer
           : undefined;
-      if (selected) assertSetMenuPortion(selected, sold.variantId);
       const extras = dish.children.map((child) => ({
         listId: child.extraListId!,
         productId: child.productId!,
