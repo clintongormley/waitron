@@ -5,7 +5,7 @@ import { tableCodes } from "./table-codes.js";
 const ORDERING = "/management-api/venue-service/table-ordering";
 const SETS = "/management-api/venue-service/floor-plan-sets";
 const MONTH = "/management-api/venue-service/opening-hours/month?month=";
-const CLOUD = "/management-api/cloud/customer-menu";
+const CLOUD = "/management-api/table-codes/address";
 
 afterEach(() => vi.useRealTimers());
 
@@ -69,7 +69,7 @@ function provider(answers: Record<string, unknown> = {}) {
     [ORDERING]: areas,
     [SETS]: sets,
     [MONTH + "2026-12"]: december,
-    [CLOUD]: { status: "ready", origin: "https://garden.example" },
+    [CLOUD]: { status: "ready" },
     ...answers,
   };
   const request = vi.fn(async (path: string) => {
@@ -156,6 +156,7 @@ it("still lists the zones when the address may not be read", async () => {
 
 it.each([
   ["disconnected", "disconnected"],
+  ["not_ready", "not_ready"],
   ["remote_off", "not_ready"],
   ["unavailable", "not_ready"],
 ])("reads the online address answer %s as %s", async (status, address) => {

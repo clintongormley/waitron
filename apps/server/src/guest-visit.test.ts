@@ -96,6 +96,7 @@ it("binds a seated scan to one phone and party for twelve hours despite code rep
     partyId,
     openedAt: now,
     phoneId: first.phoneId,
+    generation: 0,
     joinCount: 1,
     departureNumber: 0,
   });

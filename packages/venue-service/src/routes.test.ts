@@ -4253,9 +4253,11 @@ describe("table ordering", () => {
     const read = async () => (await send(app, "GET", url, managerCookie)).json();
     expect((await send(app, "GET", url, staffCookie)).status).toBe(403);
     expect((await save("once_seated", staffCookie)).status).toBe(403);
-    expect((await save("on_their_own")).status).toBe(400);
+    expect((await save("unknown")).status).toBe(400);
     const area = { id: zoneId, name: "Terrace", tablePayFirst: false };
     expect(await read()).toEqual([{ ...area, mode: "off" }]);
+    expect((await save("on_their_own")).status).toBe(204);
+    expect(await read()).toEqual([{ ...area, mode: "on_their_own" }]);
     expect((await save("once_seated")).status).toBe(204);
     expect(await read()).toEqual([{ ...area, mode: "once_seated" }]);
     expect((await save("off")).status).toBe(204);

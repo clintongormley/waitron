@@ -76,6 +76,7 @@ export async function tableOrderTarget(
     if (visit.status === 400) refuse(400, visit.error, { field: visit.field });
     refuse(visit.status, visit.error, visit.status === 409 ? { billId } : {});
   }
+  if (visit.replaced) refuse(410, "visit.ended", {});
   const selection: { menu: string | null } = { menu: null };
   const header = await guestTableHeader(
     tx,

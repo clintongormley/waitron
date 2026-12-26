@@ -371,6 +371,21 @@ describe("/management-api/floor-plan-sets/:setId/zones/:zoneId/floor-plan", () =
   });
 });
 
+it("reports table address readiness without sharing the hostname or requiring menu access", async () => {
+  const read = (cookie = managerCookie) =>
+    app.request("/management-api/table-codes/address", { headers: { cookie } });
+  expect((await read(staffCookie)).status).toBe(403);
+  customerMenuStatus.mockResolvedValueOnce({ status: "disconnected" });
+  expect(await (await read()).json()).toEqual({ status: "disconnected" });
+  customerMenuStatus.mockResolvedValueOnce({ status: "remote_off" });
+  expect(await (await read()).json()).toEqual({ status: "not_ready" });
+  customerMenuStatus.mockResolvedValue({ status: "ready", origin: "https://garden.example" });
+  expect(await (await read()).json()).toEqual({ status: "ready" });
+  isPrimary.mockReturnValueOnce(true).mockReturnValueOnce(false);
+  expect(await (await read()).json()).toEqual({ status: "not_ready" });
+  customerMenuStatus.mockClear();
+});
+
 it("prints one area's table codes and replaces every area's codes with venue.configure", async () => {
   const inside = await setAndZone();
   const outside = await setAndZone();

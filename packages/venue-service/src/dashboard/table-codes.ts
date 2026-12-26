@@ -38,7 +38,7 @@ function zoneHours(day: Day | undefined, departmentId: string, zoneId: string) {
 async function readAddress(request: DashboardRequest): Promise<TableCodesAddress> {
   try {
     const { status } = await request<{ status: string }>(
-      "/management-api/cloud/customer-menu",
+      "/management-api/table-codes/address",
       "GET",
       undefined,
       { passive: true },

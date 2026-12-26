@@ -1,3 +1,4 @@
+import { payingPhone } from "./guest-payment.js";
 import { recordTableSettlement } from "./till-sale.js";
 import { defaultLayout } from "./testing/floor-sets.js";
 import { bookings } from "@waitron/bookings";
@@ -203,6 +204,38 @@ async function orderFixture() {
   const deps = { db, cfg: v.cfg, ring, now: () => at };
   return { quoteFirst, sendFirst, v, seat, visit, body, deps };
 }
+
+it("ends old scans on replacement but keeps the ordering phone's open bill payable", async () => {
+  const { v, seat, visit, body, deps } = await orderFixture();
+  const other = await scan(seat.tableId);
+  const send = (pass: string) =>
+    placeTableOrder({ ...deps, serving: () => true }, pass, {
+      ...body,
+      submissionId: randomUUID(),
+    });
+  expect(await send(visit.pass)).toHaveProperty("lineIds");
+  const expectedPartyRevision = await revisionOf(seat.partyId);
+  const { billId } = await inTx((tx) =>
+    createPartyBill(tx, v.cfg, seat.partyId, { expectedPartyRevision }),
+  );
+  expect((await resolveVisit(db, ring, visit.pass, at.getTime())).bills).toHaveLength(2);
+  await inTx((tx) => tableCodes(tx, ring, true));
+  const ended = { status: 410, error: "visit.ended" };
+  expect(await resolveVisit(db, ring, visit.pass, at.getTime(), billId)).toEqual(ended);
+  expect(await resolveVisit(db, ring, visit.pass, at.getTime())).toMatchObject({
+    bills: [{ billId: seat.tabId }],
+  });
+  expect(await resolveVisit(db, ring, other.pass, at.getTime(), seat.tabId)).toEqual(ended);
+  expect(await resolveVisit(db, ring, other.pass, at.getTime())).toEqual(ended);
+  expect(await send(visit.pass)).toMatchObject({ status: 410, error: { code: "visit.ended" } });
+  expect(await inTx((tx) => tableSummary(ring)(tx, visit.pass, at, seat.tabId))).toMatchObject({
+    table: { bill: { billId: seat.tabId }, ordering: { state: "closed" } },
+  });
+  expect(
+    await inTx((tx) => payingPhone(tx, { ring, pass: visit.pass, language: "en" }, at, seat.tabId)),
+  ).toBe(visit.phoneId);
+  expect(await send((await scan(seat.tableId)).pass)).toHaveProperty("lineIds");
+});
 
 it("quotes without a submission id, refuses a stale total on send and hides refund details", async () => {
   const { v, seat, visit, body, deps } = await orderFixture();

@@ -14,6 +14,8 @@ vi.mock("node:fs/promises", { spy: true });
 it("shows a disconnected guest menu before Cloud pairing completes", async () => {
   const f = await fixture();
   try {
+    const live = createCloudConnection({ ...f.options, environment: "production" });
+    expect(await live.customerMenuStatus("table-codes")).toEqual({ status: "disconnected" });
     const client = createCloudConnection(f.options);
     await client.start();
     expect(await client.customerMenuStatus()).toEqual({ status: "disconnected" });
@@ -70,6 +72,7 @@ it("shares the production public origin only while its assigned upstream certifi
   try {
     expect((await client.refresh()).installation?.state).toBe("active");
     expect(await client.customerMenuStatus()).toEqual({ status: "unavailable" });
+    expect(await client.customerMenuStatus("table-codes")).toEqual({ status: "remote_off" });
     await client.setRemoteAccess(true, async () => {});
     expect(await client.staffAdmitted()).toBe(false);
     expect(await client.customerMenuStatus()).toEqual({ status: "waiting" });
