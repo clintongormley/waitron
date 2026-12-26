@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { CORE_MIGRATIONS, incidents } from "@waitron/db";
 import { seedTaxpayer } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { AppError } from "@waitron/shared";
 import { CLOUD_ERROR_REPORTS_FILE, VENUE_FILE } from "@waitron/store";
 import { sql } from "drizzle-orm";
@@ -415,4 +416,25 @@ it("shows no example on a build that is not a release", () => {
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+it("credits the manager and keeps the cutoff if switching off fails", async () => {
+  const f = await fixture();
+  const sender = f.reports();
+  const [actor] = await seedPersons(suite.db, {
+    displayName: "Manager",
+    role: "manager",
+    pinHash: "hash",
+  });
+  await sender.setEnabled(true, false, actor.id);
+  expect(
+    suite.db.get(sql`select updated_by from settings where module='cloud_error_reports'`),
+  ).toEqual({ updated_by: actor.id });
+  await incident(1);
+  await suite.db.run(
+    sql`create trigger block_setting before update on settings begin select raise(abort,'boom'); end`,
+  );
+  await expect(sender.setEnabled(false)).rejects.toThrow();
+  await sender.run(signal());
+  expect(f.sendErrorReport).toHaveBeenCalledOnce();
 });

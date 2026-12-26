@@ -547,7 +547,7 @@ El envío automático de informes de errores está activado de forma predetermin
 Puedes desactivarlo en **Revisar y configurar** durante la configuración o en
 **Sistema → Servicios Cloud**. Al conectarse por primera vez a Cloud, el servidor
 también puede enviar errores anteriores. Si desactivas el envío antes de conectar,
-no envía ninguno. Al restaurar una copia de seguridad, recuperas la opción guardada.
+no envía ninguno. Al restaurar una copia de seguridad, vuelve la opción guardada en esa copia.
 Junto a la opción, ambas páginas muestran un ejemplo de informe, o indican que esta
 versión no tiene ninguno. La lista `logs` del ejemplo siempre está vacía: los
 informes automáticos de errores no llevan líneas de registro.

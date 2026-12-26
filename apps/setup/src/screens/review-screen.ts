@@ -41,6 +41,9 @@ export class SetupReviewScreen extends LitElement {
       :host {
         display: block;
       }
+      .report-group ~ wt-form-actions {
+        position: static;
+      }
       .mode {
         display: flex;
         align-items: center;
@@ -314,7 +317,7 @@ export class SetupReviewScreen extends LitElement {
       </div>
       ${
         mode === "prepare" || mode === "live"
-          ? html` <div class="group">
+          ? html` <div class="group report-group">
               <label class="report-choice" for="error-reports">
                 <input
                   id="error-reports"

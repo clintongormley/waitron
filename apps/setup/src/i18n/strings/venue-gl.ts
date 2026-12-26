@@ -152,7 +152,7 @@ export const venueGl: Record<keyof typeof venueEn, string> = {
   "venue.next": "Seguinte",
   "review.error_reports": "Envía informes automáticos de erros a Waitron Cloud",
   "review.error_reports_detail":
-    "Axuda a corrixir Waitron enviando códigos de erro, orixes, a versión de Waitron, datas e recuntos. Os informes vincúlanse ao rexistro deste servidor en Cloud. Podes cambiar esta opción en Servizos Cloud.",
+    "Axuda a corrixir Waitron enviando códigos de erro, orixes, a versión de Waitron, datas e recontos. Os informes vincúlanse ao rexistro deste servidor en Cloud. Podes cambiar esta opción en Servizos na nube.",
   "review.error_reports_example": "Exemplo de informe",
   "review.error_reports_no_example":
     "Non hai ningún exemplo de informe para esta versión de Waitron.",

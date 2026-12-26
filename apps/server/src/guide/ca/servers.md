@@ -553,7 +553,7 @@ L’enviament automàtic d’informes d’errors està activat per defecte, exce
 a **Revisa i activa el servidor** durant la configuració o a **Sistema → Serveis al núvol**.
 Quan es connecta per primera vegada a Cloud, el servidor també pot enviar errors anteriors.
 Si desactives l’enviament abans de connectar, no n’envia cap. Quan restaures una còpia
-de seguretat, recuperes l’opció desada.
+de seguretat, torna l’opció desada en aquella còpia.
 Les dues pàgines mostren un exemple al costat de l’opció o indiquen que la versió
 no en té cap. La llista `logs` de l’exemple sempre és buida. Els informes automàtics no inclouen
 línies del registre.

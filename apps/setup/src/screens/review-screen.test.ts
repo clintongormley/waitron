@@ -186,6 +186,9 @@ it.each(["prepare", "live"] as const)(
       name: "Send automatic error reports to Waitron Cloud",
     });
     await expect.element(choice).toBeChecked();
+    expect(q(el, "wt-form-actions")!.getBoundingClientRect().top).toBeGreaterThan(
+      q(el, "#error-reports-detail")!.getBoundingClientRect().bottom,
+    );
     await choice.click();
     expect(changes).toEqual([{ errorReportsEnabled: false }]);
   },
