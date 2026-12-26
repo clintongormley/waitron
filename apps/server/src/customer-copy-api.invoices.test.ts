@@ -116,7 +116,7 @@ describe("a copy of a customer's full invoices", () => {
     expect(texts["README.txt"]).toBe(
       customerCopyReadme({
         language: "gl-ES",
-        venue: "Tarjetas SL",
+        venue: "Cards SL",
         customer: "Jordi Puig Electrician",
         date: VENUE_DATE,
         privacyNoticeUrl,
