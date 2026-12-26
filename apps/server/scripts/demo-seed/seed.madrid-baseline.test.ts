@@ -1354,6 +1354,27 @@ for (const locale of ["en", "es"] as const) {
         phases[phase]!.activity_log! += 2;
       }
 
+      for (const [tableName, after, names] of [
+        ["dashboard_sessions", "id", ["outside_address"]],
+        ["webauthn_credentials", "id", ["outside_address"]],
+        ["persons", "locale", ["outside_failures", "last_login_step", "outside_passkey_offers"]],
+      ] as const) {
+        const table = expected[phase].tables[tableName]!;
+        table.columns.splice(
+          table.columns.findIndex((column) => column.name === after) + 1,
+          0,
+          ...names.map((name) => ({
+            name,
+            type: name === "last_login_step" ? "INTEGER" : "TEXT",
+            notnull: 0,
+            dflt_value: null,
+            pk: 0,
+          })),
+        );
+        for (const row of Object.values(table.rows)) {
+          for (const name of names) row[name] = null;
+        }
+      }
       for (const name of ADDED_TABLES) {
         const added = canonical[phase].tables[name];
         expect(added, `${phase}/${name}`).toBeDefined();
