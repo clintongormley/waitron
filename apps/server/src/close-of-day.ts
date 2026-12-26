@@ -295,8 +295,8 @@ function paidWhole(advances: BillAdvances, billId: string, due: Decimal, owed: D
 /**
  * Closes the bill `billId`, reopened before the business day began, naming nobody: files what
  * changed as one correction and delivers it ({@link closeAndDeliverReopenedBill}). Its table is left
- * as it was. Refuses what {@link readyForDayClose} does, and `bill.overpaid` for a bill that comes to
- * less than its advances.
+ * as it was. Refuses what {@link readyForDayClose} does, and `bill.overpaid` for a bill whose dishes
+ * come to less than its advances.
  */
 async function closeReopenedAtClose(
   tx: Transaction,

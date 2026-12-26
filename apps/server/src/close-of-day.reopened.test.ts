@@ -689,13 +689,17 @@ describe("the day close on dishes moved off a reopened bill", () => {
     const second = await moveToNewBill(bill.tabId);
     await storeCash(venue(), second, "10.00");
     const before = partyRow(bill.tabId);
+    const started = Date.now();
 
     await dayClose();
 
+    const ended = Date.now();
     expect(await correctionsOf(bill.tabId)).toMatchObject([{ total: -1000 }]);
     expect(billOf(second).status).toBe("settled");
     expect(partyRow(bill.tabId)).toEqual(before);
-    expect(Date.parse(collectedAt(second)!)).toBeGreaterThan(Date.parse(before.closedAt!));
+    const handedOver = Date.parse(collectedAt(second)!);
+    expect(handedOver).toBeGreaterThanOrEqual(started);
+    expect(handedOver).toBeLessThanOrEqual(ended);
   });
 
   it("names the reopened bill below its advance, not the one holding its dish, as the one left open", async () => {

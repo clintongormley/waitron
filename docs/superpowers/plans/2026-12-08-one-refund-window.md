@@ -1589,7 +1589,7 @@ Built in its own pull request, PR 2b-i-b below, which carries what this task lea
 - Reopened bills are read in the same transaction as the ordinary ones (`dueReopenings`, `close-of-day.ts`)
   and closed before them, so a bill's correction is filed before the receipt of a bill its dishes moved to.
 - A bill reopened after the business day began closes too when an older bill holding its dish is issued.
-- Left reopened: a bill with a held dish, one below an advance (until lane F's piece 3c), one waiting for a
+- Left reopened: a bill with a held dish, one whose dishes come to less than an advance (until lane F's piece 3c), one waiting for a
   restore's answer, one whose first receipt another installation issued (before a switch of box, a restore or a
   change of producer), and one with money under way. The unsent basket of a bill that closes is discarded.
 - A bill that now owes exactly nothing is settled at the end of the business day it was reopened in, or at

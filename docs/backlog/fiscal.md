@@ -1265,19 +1265,22 @@ payment or refund under way, which it looks at again each minute. It also leaves
 first receipt was issued before a switch to another box (planned or emergency), a restore or a change of
 producer, whatever staff answered about it: after an emergency switch the old box may have filed the same
 correction, and the same check catches the others. Such a bill does not hold back the report, even with a
-payment under way, and has no alert of its own. The other ways to close it, such as a payment
-or the server's close route, have no such check: before the old box's records are back they can file the correction a second time, and after they are back they can be
+payment under way, and has no alert of its own. The other ways to close it, such as a payment,
+a refund, a full invoice, a change of customer, **Close without paying** or the server's close route, have no such check: before the old box's records are back they can file the correction a second time, and after they are back they can be
 refused (`sale.correction_breakdown_invalid`, A2463)._
 
 - _**A ticket from the old box counts even after a full invoice from this one.** A reopened bill whose ticket the
   old box issued stays open although this box has since made it a full invoice: the check reads the ticket._
-- _**One refund corrected on both boxes, on `main` too (A2469).** Finish table leaves a bill open for a 20.00 card
-  refund, still unanswered when the old box dies. It completes on both boxes, staff answer "Has this table
-  paid?", and the old box's records come back late: the agency holds −15.00 where 5.00 is right. The alert
+- _**One refund corrected on both boxes, on `main` too (A2469).** Finish table leaves a 25.00 bill open for a 20.00
+  card refund, still unanswered at the spare's last copy. The old box then completes it, corrects the bill and
+  dies; the spare completes it too, and corrects the bill again once staff answer "Has this table paid?". When the old box's
+  records come back late the agency holds −15.00 where 5.00 is right. The alert
   `bill.corrected_twice` names the invoice and the 20.00._
-- _**To cover before PR 3-i-a of A1950 adds the button that reopens a bill in place.** Both boxes take the same 10.00 dish off a
-  reopened 30.00 bill and the old box's records come back late. Taking 20.00 in cash, or refunding 10.00, on this
-  box then leaves the agency with 10.00 instead of 20.00, and no alert says so._
+- _**One dish taken off on both boxes, on `main` too: the correction is filed twice and no alert says so.** To cover before PR 3-i-a of A1950 adds the
+  button that reopens a bill in place, but staff can meet it today: a card declined, or cancelled, in **Pay for items** leaves a printed bill
+  reopened (run on `main`, 26 December 2026). Both boxes then take the same 10.00 dish off that 30.00 bill, and the old
+  box's records come back late. Taking 20.00 in cash, or refunding 10.00, on this box leaves the agency with 10.00
+  instead of 20.00._
 - _**Which day the correction counts on.** Sales & takings counts it on the day the bill was reopened; the
   VAT return and the accountant's files count it on the day it was filed, usually the next morning. After
   the last night of a month or quarter it is therefore on the new period's list of corrections to earlier

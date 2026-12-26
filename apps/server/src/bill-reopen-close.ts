@@ -107,7 +107,7 @@ export interface SourceClosing {
  * `unchanged` refuses `bill.changed_since_last_close` when there is something to file; every other
  * `how` files what there is, or nothing. A `closing` function is asked before anything is filed.
  * A bill whose copied-bill question is unanswered is refused (`copied_bill.unanswered`), and so is
- * one that comes to less than its advances (`bill.overpaid`). A bill holding no dish files
+ * one whose dishes come to less than its advances (`bill.overpaid`). A bill holding no dish files
  * a whole credit of its invoice. Every other reopened bill {@link nextSource} finds closes first
  * ({@link closeReopenedSourcesFirst}), but those in `closingAbove`.
  *
