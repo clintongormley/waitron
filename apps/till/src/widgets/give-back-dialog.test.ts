@@ -204,7 +204,7 @@ it.each([
   ["ca-ES", "A SumUp ja consten 17,00 € retornats.", null],
   ["ca-ES-valencia", "En SumUp ja consten 17,00 € retornats.", null],
   ["gl-ES", "En SumUp xa constan devoltos 17,00 €.", null],
-  ["eu-ES", "SumUp shows 17,00 € already refunded.", null],
+  ["eu-ES", "SumUp-en arabera, 17,00 € itzuli dira dagoeneko.", null],
 ])(
   "says once in %s that SumUp already refunded a cancelled order, and no debt",
   async (locale, said, cancelled) => {

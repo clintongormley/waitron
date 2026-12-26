@@ -159,6 +159,7 @@ Keep [Formats](../../../DESIGN.md#formats) and [Patterns](../../../DESIGN.md#pat
     - apps/till/src/widgets/guest-bill.test.ts
     - apps/till/src/till-app-guest-bill.test.ts
     - apps/till/src/widgets/bill-refund-dialog.test.ts
+    - apps/till/src/widgets/give-back-dialog.test.ts
     - apps/till/src/screens/till-find-bill-screen.test.ts
     - apps/till/src/screens/till-hours-screen.test.ts
     - apps/till/src/screens/till-drawer-close.test.ts
