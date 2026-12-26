@@ -1069,7 +1069,7 @@ Mantén premut un plat nou per seleccionar-lo i toca’n d’altres per afegir-l
 la casella del plat i la barra espaiadora per marcar-la. Toca la casella a l’esquerra
 del nom d’un torn per seleccionar-ne tots els plats. Toca la casella d’un torn que tens tot marcat per desmarcar-lo.
 **Envia’n 2 ara**, amb la quantitat triada, envia només aquests plats. **Mou** els mou i la paperera
-els treu. **Cancel·la** atura la selecció. En una zona amb **Cobra abans d’enviar** activat, si marques un plat,
+els treu. **Cancel·la** atura la selecció. En una zona amb **Paga abans d’enviar** activat, si marques un plat,
 només apareix la paperera al peu. Desmarca’l per tornar a veure **Cobra i envia**.
 
 Toca el nom de la carta a dalt de la carta per veure quina franja està activa i quina vindrà després, i
@@ -1921,7 +1921,7 @@ pot comprovar el cobrament a **Comprova els pagaments amb targeta**, dins de **V
 
 ## Cobra i envia en una taula {#pay-and-send}
 
-Per a una taula en una zona amb **Cobra abans d’enviar** activat, afegeix la tanda i tria **Cobra i envia**.
+Per a una taula en una zona amb **Paga abans d’enviar** activat, afegeix la tanda i tria **Cobra i envia**.
 La tanda es queda al compte si tornes enrere des de Cobra. La cuina rep els plats quan es paga
 el compte. Si no queda res per pagar, els rep quan [tanques el compte](table-service.md#close-paid-bill).
 Si un client paga només per uns plats concrets, la cuina només rep aquells plats.

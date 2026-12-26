@@ -1120,7 +1120,7 @@ Mantín premut un plat nou per a triar-lo i després toca’n d’altres per a a
 prem Tab per a arribar a la casella del plat i Espai per a marcar-la. Toca la casella a l’esquerra
 del nom d’un torn per a triar-ne tots els plats. Toca la casella d’un torn amb tots els plats marcats
 per a desmarcar eixe torn. **Envia’n 2 ara**, amb el nombre que has triat, envia només eixos;
-**Mou** els mou i la paperera els lleva. **Cancel·la** deixa de triar. En una zona amb **Cobra
+**Mou** els mou i la paperera els lleva. **Cancel·la** deixa de triar. En una zona amb **Paga
 abans d’enviar** activat, en marcar un plat només es veu la paperera al peu; desmarca’l per a tornar
 a vore **Cobra i envia**.
 
@@ -2059,7 +2059,7 @@ Un responsable pot comprovar el cobrament en **Comprova els pagaments amb target
 
 ## Cobra i envia en una taula {#pay-and-send}
 
-Per a una taula d’una zona amb **Cobra abans d’enviar** activat, afig la ronda i tria **Cobra i
+Per a una taula d’una zona amb **Paga abans d’enviar** activat, afig la ronda i tria **Cobra i
 envia**. La ronda es queda en el compte si tornes arrere des de **Cobra**. La cuina rep els plats quan
 el compte està cobrat. Si no queda res per pagar, els rep quan [tanques el compte](table-service.md#close-paid-bill).
 Si un client paga uns plats concrets, la cuina rep només eixos plats.
