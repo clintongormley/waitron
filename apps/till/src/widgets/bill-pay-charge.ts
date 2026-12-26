@@ -41,7 +41,7 @@ import type { PayChild } from "../till-history-steps.js";
 import { payCaptureWarning } from "./bill-payments-list.js";
 import { shareTitle } from "./share-pay.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
-import { failedReadPanel, fieldLoading } from "./first-read-notice.js";
+import { firstReadNotice, fieldLoading } from "./first-read-notice.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { AllocationPreview, OutsideCardDetails } from "../api/payments-api.js";
@@ -652,10 +652,14 @@ export class BillPayCharge {
   failedQuotePanel(quote: TablePayQuote | null) {
     if (quote?.refusal?.code !== "unread" || quote.refusal !== this.opts.shownRefusal())
       return null;
-    return failedReadPanel(t("bill_pay.balance_unavailable"), () => {
-      if (this.openingQuote() !== quote || this.pay.busy) return;
-      return this.pay.retryQuote?.(quote.request);
-    });
+    return firstReadNotice(
+      quote.refusal.unreachable ? "box-unreachable" : { failed: "bill_pay.balance_unavailable" },
+      () => {
+        if (this.openingQuote() !== quote || this.pay.busy) return;
+        return this.pay.retryQuote?.(quote.request);
+      },
+      true,
+    );
   }
 
   otherCardPay(): TemplateResult {

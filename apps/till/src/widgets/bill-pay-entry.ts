@@ -49,7 +49,7 @@ import {
 } from "./bill-payments-list.js";
 import { holdsOtherPayments, shareList, shareTitle } from "./share-pay.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
-import { failedReadPanel, fieldLoading } from "./first-read-notice.js";
+import { firstReadNotice, fieldLoading } from "./first-read-notice.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { AllocationPreview, OutsideCardDetails } from "../api/payments-api.js";
 import { moneyPlus } from "../state/bill-payment.js";
@@ -112,9 +112,12 @@ export class BillPayEntry {
 
   balanceLoading(): TemplateResult | typeof nothing {
     if (this.pay.retryBalance)
-      return failedReadPanel(
-        t(this.pay.balance ? "bill_pay.read_failed" : "bill_pay.balance_unavailable"),
+      return firstReadNotice(
+        this.pay.refusal?.unreachable
+          ? "box-unreachable"
+          : { failed: this.pay.balance ? "bill_pay.read_failed" : "bill_pay.balance_unavailable" },
         this.pay.retryBalance,
+        true,
       );
     return this.#readingBalance()
       ? html`<div data-pay-balance>${fieldLoading(this.#balanceRead.view)}</div>`

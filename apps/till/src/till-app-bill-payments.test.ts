@@ -4981,7 +4981,7 @@ describe("till-app: the bill payment dialog's own steps", () => {
     await openDialog(el, "items");
 
     expect(inDialog(el, "[data-first-read-failed]")?.textContent).toContain(
-      t("bill_pay.balance_unavailable"),
+      t("server.none_answering"),
     );
     expect(inDialog(el, "[data-pay-balance]")).toBeNull();
     expect(inDialog(el, "wt-form-actions")!.error).toBe("");
@@ -8497,7 +8497,7 @@ describe("till-app: a bill payment on the card reader", () => {
     await dialog(el)!.keep!.reread();
     await expect.poll(() => dialog(el)?.refusal?.code).toBe("unread");
     expect(paidScreen(el)?.querySelector("[data-first-read-failed]")?.textContent).toContain(
-      t("bill_pay.read_failed"),
+      t("server.none_answering"),
     );
     getBillBalance.mockClear();
     inDialog(el, "[data-first-read-retry]")!.click();

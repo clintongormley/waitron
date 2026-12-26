@@ -11,6 +11,7 @@ import type { ListedDiscount } from "../state/discount-check-words.js";
 
 export interface PayRefusal {
   balanceRead?: true;
+  unreachable?: boolean;
   code: string;
   onlineSubmissionId?: string;
   recoveryUrl?: string;

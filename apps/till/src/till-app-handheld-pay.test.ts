@@ -1204,26 +1204,30 @@ describe("till-app: paying a table from a handheld", () => {
     expect(inDialog(el, "[data-pay-confirm]")).toBeNull();
   });
 
-  it("retries a failed balance refresh with the amount still showing and charge still available", async () => {
-    const getBillBalance = vi.fn().mockResolvedValue(balanceOf());
-    const { el } = await mountApp(onPhone({ getBillBalance }));
-    const order = await openPhoneTable(el);
-    await pressPaySheet(el, order);
-    await expect.poll(() => dialog(el)?.balance?.outstanding).toBe("120.00");
-    getBillBalance.mockRejectedValueOnce(new TypeError("Failed to fetch"));
-    await dialog(el)!.keep!.reread();
-    await expect.poll(() => dialog(el)?.refusal?.code).toBe("unread");
-    expect(dialog(el)?.balance?.outstanding).toBe("120.00");
-    await expect.poll(() => inDialog(el, "[data-quiet-pay-card]")?.disabled).toBe(false);
-    expect(inDialog(el, "[data-first-read-failed]")?.textContent).toContain(
-      t("bill_pay.read_failed"),
-    );
-    getBillBalance.mockClear();
-    inDialog(el, "[data-first-read-retry]")!.click();
-    await expect.poll(() => dialog(el)?.refusal).toBeNull();
-    expect(getBillBalance).toHaveBeenCalledOnce();
-    expect(sent()).toEqual([]);
-  });
+  it.each([
+    [{ code: "server.internal", status: 503 }, "bill_pay.read_failed"],
+    [new TypeError("Failed to fetch"), "server.none_answering"],
+  ] as const)(
+    "retries a failed balance refresh with the amount and Charge available (%s)",
+    async (failure, message) => {
+      const getBillBalance = vi.fn().mockResolvedValue(balanceOf());
+      const { el } = await mountApp(onPhone({ getBillBalance }));
+      const order = await openPhoneTable(el);
+      await pressPaySheet(el, order);
+      await expect.poll(() => dialog(el)?.balance?.outstanding).toBe("120.00");
+      getBillBalance.mockRejectedValueOnce(failure);
+      await dialog(el)!.keep!.reread();
+      await expect.poll(() => dialog(el)?.refusal?.code).toBe("unread");
+      expect(dialog(el)?.balance?.outstanding).toBe("120.00");
+      await expect.poll(() => inDialog(el, "[data-quiet-pay-card]")?.disabled).toBe(false);
+      expect(inDialog(el, "[data-first-read-failed]")?.textContent).toContain(t(message));
+      getBillBalance.mockClear();
+      inDialog(el, "[data-first-read-retry]")!.click();
+      await expect.poll(() => dialog(el)?.refusal).toBeNull();
+      expect(getBillBalance).toHaveBeenCalledOnce();
+      expect(sent()).toEqual([]);
+    },
+  );
 
   it("retries the checked amount without charging", async () => {
     const second = deferred<AllocationPreview>();
@@ -1248,8 +1252,11 @@ describe("till-app: paying a table from a handheld", () => {
     retry().click();
     await expect.poll(() => previewBillPayment.mock.calls.length).toBe(2);
     expect(retry()?.hasAttribute("loading")).toBe(true);
-    second.reject({ code: "server.internal", status: 503 });
+    second.reject(new TypeError("Failed to fetch"));
     await expect.poll(() => retry()?.hasAttribute("loading")).toBe(false);
+    expect(inDialog(el, "[data-first-read-failed]")?.textContent).toContain(
+      t("server.none_answering"),
+    );
     expect(dialog(el)?.shadowRoot?.activeElement).toBe(retry());
     retry().click();
     await expect.poll(() => inDialog(el, "[data-quiet-pay-card]")?.disabled).toBe(false);
