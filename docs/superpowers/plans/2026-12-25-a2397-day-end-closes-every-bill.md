@@ -276,13 +276,13 @@ files:
 ## Land-check: PR 2
 
 The watcher approved up to 910 product lines (850 on 25 December, 875 on 26 December for the alert's button, amounts and
-words, and 910 the same day for the database lines that pull requests 3a and 3b need), counting this pull request's own added lines and leaving out the generated files. The files below are the ones it
-changes. The tests stand at about 4,080 lines, about 200 of them for those database lines.
+words, 910 the same day for the database lines that pull requests 3a and 3b need, and 932 for bills whose receipt came from another box), counting this pull request's own added lines and leaving out the generated files. The files below are the ones it
+changes. The tests stand at about 4,220 lines, about 200 of them for those database lines.
 
 ```
 Land-check:
-product: 560-910
-tests: 3900-4100
+product: 560-932
+tests: 3900-4300
 files:
 - apps/server/src/by-day-close.ts
 - apps/server/src/day-close-*.ts
@@ -336,7 +336,8 @@ files:
 - apps/server/src/refused-correction.e2e.test.ts
 - apps/server/src/replacement-delivery.ts
 - apps/server/src/reports.best-sellers.test.ts
-- apps/server/src/testing/added-dish.ts
+- apps/server/src/bill-payment-customer.test.ts
+- apps/server/src/party-close.ts
 - apps/server/src/testing/day-close-reopened-steps.ts
 - apps/server/src/testing/exactly-paid-fixture.ts
 - apps/server/src/till-api.service-periods.test.ts
@@ -362,7 +363,6 @@ files:
 - packages/fiscal/src/backend.ts
 - packages/module/src/replacement-delivery.ts
 - scripts/alert-codes.test.ts
-- docs/backlog.md
 - docs/backlog/fiscal.md
 ```
 
