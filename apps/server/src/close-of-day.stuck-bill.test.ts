@@ -350,8 +350,9 @@ describe("a bill the day close cannot close", () => {
     }
   });
 
-  it("looks at a reopened bill's moving money again the next minute after reading it fails", async () => {
+  it("closes the bills after one whose moving money it fails to read, and reads that again the next minute", async () => {
     const billId = await reopenedBill("Octopus");
+    const { tabId: later } = await seatedWith(venue, "Octopus");
     await seedCashWithTip(venue.db, billId, venue.operatorId);
     await strandedPending(venue, billId, 1000);
     const box = startedBox();
@@ -370,6 +371,7 @@ describe("a bill the day close cannot close", () => {
     }) as typeof venue.db.all);
     try {
       expect(await box.look(minutesInto(1, 1))).toBe(failure);
+      expect(billOf(later).sales).toBe(1);
       expect(await box.look(minutesInto(1, 2))).toBeNull();
       expect(reads).toBe(2);
     } finally {

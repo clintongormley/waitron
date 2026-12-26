@@ -722,10 +722,24 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
     const stuck: string[] = [];
     const unfinished: string[] = [];
     const moving = new Map<string, number>();
+    const closeFailed = (billId: string, error: unknown) => {
+      const errorCode = codeOf(error);
+      deps.log("warn", "close_of_day.issue_failed", { workingOrderId: billId, errorCode });
+      unfinished.push(billId);
+      stuck.push(billId);
+      failures.push(error);
+    };
     const waitForMoney = (billId: string, moneyOn = billId) => {
+      let underWay: string[];
+      try {
+        underWay = moneyUnderWay(deps.db, moneyOn);
+      } catch (error) {
+        closeFailed(billId, error);
+        return;
+      }
       queryAgain = true;
       unfinished.push(billId);
-      for (const id of moneyUnderWay(deps.db, moneyOn)) {
+      for (const id of underWay) {
         const since = movingSince.get(id) ?? at;
         moving.set(id, since);
         if (at - since >= STUCK_AFTER_MS) stuck.push(billId);
@@ -772,11 +786,7 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
           }
           continue;
         }
-        const code = codeOf(error);
-        deps.log("warn", "close_of_day.issue_failed", { workingOrderId: billId, errorCode: code });
-        unfinished.push(billId);
-        stuck.push(billId);
-        failures.push(error);
+        closeFailed(billId, error);
       }
       if (stop === "hold") {
         endUntilRelease();
