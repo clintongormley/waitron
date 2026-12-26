@@ -40,6 +40,13 @@ it("opens with required description, bare languages and no inherited content or 
   receiptSave(el).click();
   expect(api.putDepartmentReceipt).not.toHaveBeenCalled();
 });
+it("flags an empty email domain part before saving the receipt", async () => {
+  const { el, api } = await mountReceiptEditor();
+  await editReceipt(el, "email", "guest@example..test");
+  await clickReceiptSave(el);
+  expect(receiptField(el, "email").error).toBe(t("receipts.invalid_email"));
+  expect(api.putDepartmentReceipt).not.toHaveBeenCalled();
+});
 it("keeps the old phone and hidden translations when editing a receipt email", async () => {
   const phone = "512 345 678";
   const { el, api, events } = await mountReceiptEditor(

@@ -8,7 +8,7 @@ import { isValidVenueTelephone } from "@waitron/country-packs";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { createRef, ref } from "lit/directives/ref.js";
 import { customElement, property, state } from "lit/decorators.js";
-import { untranslatedLanguages, type DepartmentReceiptWrite } from "@waitron/shared";
+import { isValidEmail, untranslatedLanguages, type DepartmentReceiptWrite } from "@waitron/shared";
 import { invalidFieldsMessage, QueryController } from "@waitron/dashboard-kit";
 import {
   baseStyles,
@@ -584,9 +584,7 @@ export class DepartmentReceiptEditor extends LitElement {
         problems[field] = t("receipts.trim_too_long").replace("{max}", String(max));
       else if (
         value &&
-        !(field === "phone"
-          ? isValidVenueTelephone(value, this.venueCountry)
-          : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))
+        !(field === "phone" ? isValidVenueTelephone(value, this.venueCountry) : isValidEmail(value))
       )
         problems[field] = t(
           field === "phone" ? "receipts.invalid_phone" : "receipts.invalid_email",

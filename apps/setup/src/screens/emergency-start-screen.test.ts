@@ -61,6 +61,18 @@ async function click(el: LitElement, action: string) {
   await el.updateComplete;
 }
 
+it("flags an empty email domain part without attempting sign-in", async () => {
+  const { el, requests } = await mount();
+  await fill(el, "email", "nora@example..test");
+  await fill(el, "password", "secret");
+  await fill(el, "code", "123456");
+  await click(el, "sign-in");
+  const field = el.shadowRoot!.querySelector<LitElement>("[name=email]")!;
+  await field.updateComplete;
+  expect(field.shadowRoot!.textContent).toContain(startEn["emergency.email_invalid"]);
+  expect(requests.some((r) => r.init?.method === "POST")).toBe(false);
+});
+
 it("requires all three factors and sends recovery codes in place of authenticator codes", async () => {
   const { el, requests } = await mount();
   expect(requests.map((r) => r.path)).toEqual(["/locked-api/context", "/locked-api/session"]);

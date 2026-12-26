@@ -84,7 +84,7 @@
     "jose": "^6.3.1",
     "multicast-dns": "^7.2.5",
     "node-forge": "^1.4.5",
-    "nodemailer": "^10.6.7",
+    "nodemailer": "^11.1.0",
     "pdfkit": "0.20.2",
     "sharp": "0.35.6",
     "stripe": "^23.4.0",
