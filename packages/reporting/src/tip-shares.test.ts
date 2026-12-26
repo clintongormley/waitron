@@ -301,3 +301,28 @@ it("counts a late card's tip, and its return, by the day its payment counts on o
     { tip: -200, movedAt: "2026-08-06T10:00:00.000Z", paidAt: askedAt },
   ]);
 });
+
+it("traces a tip given back after the box's invoice to the day its late card counts on", async () => {
+  const { db } = suite;
+  const venue = await seedVenueWithSeries(db);
+  const { orderId } = await seedOpenOrder(db, venue, 1);
+  const askedAt = "2026-08-04T20:00:00.000Z";
+  const at = "2026-08-05T10:00:00.000Z";
+  await db.update(workingOrders).set({ trustedOpenedAt: "2026-08-04T18:00:00.000Z" });
+  const card = { method: "card", applied: "10.00", tip: "5.00", at } as const;
+  const billPaymentId = await seedBillPayment(
+    db,
+    { workingOrderId: orderId, deviceId: venue.deviceId },
+    { ...card, state: "received", askedAt },
+  );
+  const closed = { ...card, invoiceNumber: 1, billPaymentId, closedOrderId: orderId };
+  const sale = await seedRefundableSale(db, venue, closed);
+  const back = "2026-08-06T10:00:00.000Z";
+  const refund = { applied: "0.00", tip: "5.00", state: "completed" } as const;
+  await seedTenderRefund(db, sale, { ...refund, createdAt: back, at: back });
+  const input = { timeZone: "Europe/Madrid", dayCutover: "05:00", cutoverChanges: [] };
+  const rows = await withTransaction(db, (tx) =>
+    tipMovements(tx, { ...input, businessDay: "2026-08-06" }),
+  );
+  expect(rows).toMatchObject([{ tip: -500, movedAt: back, paidAt: askedAt }]);
+});

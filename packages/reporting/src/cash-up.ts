@@ -104,7 +104,7 @@ function addMethod(lines: TenderMethodLine[], line: TenderMethodLine): void {
  * which counts on the day the bill was opened, when it was asked for instead; not one with its own
  * receipt, whose sale is that receipt. Reopening a bill can carry its payments to a copy, so the sale
  * is looked for on the bills this one was reopened from too; a copy's own sale counts on the day the
- * copy was opened, so it moves no payment asked for before. */
+ * copy was opened, so it moves no payment asked for before. Slow: ask only when needed. */
 const COUNTED_AT = sql`case when exists (
     with recursive bills(id) as (
       select bp.working_order_id
@@ -141,7 +141,7 @@ export function cashMovements(input: DailyCloseInput, to = input.businessDay) {
       where bp.state = 'received'
         and bp.method <> 'booking_advance'
         and (${window(sql`bp.received_at`)} or ${window(sql`bp.created_at`)})
-        and ${window(COUNTED_AT)}
+        and (${window(sql`bp.received_at`)} and ${window(sql`bp.created_at`)} or ${window(COUNTED_AT)})
         ${nodeScopeClause(input.nodeIds, sql`wo.node_id`)}
       union all
       select bp.source, bp.device_id, bp.method, 0, k.amount, null, bp.working_order_id, 0, bp.id, null, k.kept_at, bp.requested_by, k.kept_at
