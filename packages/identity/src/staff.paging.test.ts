@@ -103,21 +103,22 @@ it("pages the complete ordered roster, clamps a shrinking page, and searches bey
   expect((await read(token, { roleIds: [crypto.randomUUID()] })).total).toBe(0);
 });
 
-it.each(["ca-ES", "ca-ES-valencia", "gl-ES"])(
+it.each(["ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"] as const)(
   "orders users by displayed roles including users without access in %s",
   async (locale) => {
     const { token } = await openFreshManagementSession(suite.db, "admin");
+    const language = locale === "gl-ES" ? "gl-ES" : "ca-ES";
     const { id: customRole } = await withTransaction(suite.db, (tx) =>
       createAccessRole(tx, {
         managementSessionId: token,
-        name: PERSON_ROLE_NAMES.staff[locale === "gl-ES" ? "gl-ES" : "ca-ES"],
+        name: locale === "eu-ES" ? "Langilea" : PERSON_ROLE_NAMES.staff[language],
         permissions: [],
       }),
     );
     const { id: customManager } = await withTransaction(suite.db, (tx) =>
       createAccessRole(tx, {
         managementSessionId: token,
-        name: PERSON_ROLE_NAMES.manager["ca-ES"],
+        name: locale === "eu-ES" ? "Arduraduna" : PERSON_ROLE_NAMES.manager[language],
         permissions: [],
       }),
     );
@@ -145,11 +146,18 @@ it.each(["ca-ES", "ca-ES-valencia", "gl-ES"])(
       ]);
     });
     const result = await read(token, { locale, search: "Roster", sortKey: "role" });
-    expect(result.rows.map(({ personId, roleIds }) => [personId, roleIds])).toEqual([
+    const staffPair = [
       [custom, [customRole]],
       [worker, [staff]],
+    ];
+    const managerPair = [
       [otherLead, [customManager]],
       [lead, [manager]],
+    ];
+    const ordered =
+      locale === "eu-ES" ? [...managerPair, ...staffPair] : [...staffPair, ...managerPair];
+    expect(result.rows.map(({ personId, roleIds }) => [personId, roleIds])).toEqual([
+      ...ordered,
       [unassigned, []],
     ]);
   },

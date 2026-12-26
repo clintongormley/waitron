@@ -44,6 +44,29 @@ it("lists the roles alphabetically by the name shown in the language asked for",
   expect(rolesByName()).toEqual(["admin", "manager", "staff", "supervisor"]);
 });
 
+it("shows Basque account statuses and qualifies only same-name built-in roles", () => {
+  const locale = "eu-ES";
+  expect(t("person.no_access_role", locale)).toBe("Sarbide-rolik gabe");
+  expect(["pending", "active", "suspended"].map((key) => statusName(key, locale))).toEqual([
+    "Zain",
+    "Aktibo",
+    "Desgaituta",
+  ]);
+  expect(rolesByName(locale)).toEqual(["admin", "manager", "supervisor", "staff"]);
+  for (const [builtInKey, name] of [
+    ["staff", "Langilea"],
+    ["supervisor", "Gainbegiralea"],
+    ["manager", "Arduraduna"],
+    ["admin", "Administratzailea"],
+  ] as const) {
+    const builtIn = { builtInKey, name: null };
+    const custom = { builtInKey: null, name };
+    expect(accessRoleName(builtIn, [builtIn], locale)).toBe(name);
+    expect(accessRoleName(builtIn, [builtIn, custom], locale)).toBe(`${name} (integratua)`);
+    expect(accessRoleName(custom, [builtIn, custom], locale)).toBe(name);
+  }
+});
+
 it("shows the four built-in access-role names in Galician", () => {
   expect(["staff", "supervisor", "manager", "admin"].map((key) => roleName(key, "gl-ES"))).toEqual([
     "Persoal",

@@ -58,6 +58,7 @@ import { galicianOverview } from "./strings/overview-gl.js";
 import { galicianProfile } from "./strings/profile-gl.js";
 import { galicianHours } from "./strings/hours-gl.js";
 import { galicianSales } from "./strings/sales-gl.js";
+import { basqueUsersAndAccessRoles } from "./strings/users-and-access-roles-eu.js";
 import { galicianUsersAndAccessRoles } from "./strings/users-and-access-roles-gl.js";
 import { galicianDevices } from "./strings/devices-gl.js";
 import { galicianPrinters } from "./strings/printers-gl.js";
@@ -11204,7 +11205,7 @@ export const es: Record<StringKey, string> = {
 };
 
 export const regionalDashboardCatalogues = {
-  "eu-ES": { ...basqueSignInAndShell },
+  "eu-ES": { ...basqueSignInAndShell, ...basqueUsersAndAccessRoles },
   "gl-ES": {
     ...galicianSignInAndShell,
     ...galicianOrders,

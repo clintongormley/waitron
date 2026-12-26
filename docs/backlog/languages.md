@@ -71,7 +71,7 @@ their full text.
   For Galician recipients, local attendance, monthly hours and box alert emails still use Spanish at Spanish-language venues and English elsewhere. Cloud uses that venue fallback for those messages and daily reports in all three regional languages.
   Full invoice emails in Galician still show the data protection notice in Spanish when included.
   Check the built-in role notice in Access roles and both administrator-role refusals.
-  Add the Basque Built in qualifier with the role names in `packages/shared/src/i18n/person-list-labels.ts`.
+  Ask a Basque reader to check “Integratua” beside a same-name custom role and the distinction between “Gainbegiralea” and “Arduraduna” in the role picker.
 
 - **Basque content-language names (A419 review, 2026-10-08):** give Valencian its own Basque
   display name and check the picker before offering the Basque interface.

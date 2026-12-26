@@ -132,22 +132,28 @@ it("keeps locked and unknown roles picked when a changeable role is removed", as
     .poll(() => calls)
     .toEqual([["p1", ["admin", "cash", "legacy"], ["admin", "cash", "legacy", "manager"]]]);
 });
-it("labels the built-in role separately when editing a user and saves its ID", async () => {
-  setLocale("ca-ES");
-  const { el, field, calls } = await mount(["custom-personal"], true, false, [
-    ...roles,
-    customPersonalRole,
-  ]);
-  expect(field().options).toContainEqual({ value: "waiter", label: "Personal (integrat)" });
-  await userEvent.click(field().shadowRoot!.querySelector(".trigger")!);
-  await page.getByRole("option", { name: "Personal (integrat)", exact: true }).click();
-  await userEvent.keyboard("{Escape}");
-  await el.updateComplete;
-  el.shadowRoot!.querySelector<HTMLElement>('[data-test="save-access-roles"]')!.click();
-  await expect
-    .poll(() => calls)
-    .toEqual([["p1", ["custom-personal", "waiter"], ["custom-personal"]]]);
-});
+it.each([
+  ["ca-ES", "Personal", "Personal (integrat)"],
+  ["eu-ES", "Langilea", "Langilea (integratua)"],
+] as const)(
+  "labels the built-in role separately in %s and saves its ID",
+  async (locale, name, label) => {
+    setLocale(locale);
+    const { el, field, calls } = await mount(["custom-personal"], true, false, [
+      ...roles,
+      { ...customPersonalRole, name },
+    ]);
+    expect(field().options).toContainEqual({ value: "waiter", label });
+    await userEvent.click(field().shadowRoot!.querySelector(".trigger")!);
+    await page.getByRole("option", { name: label, exact: true }).click();
+    await userEvent.keyboard("{Escape}");
+    await el.updateComplete;
+    el.shadowRoot!.querySelector<HTMLElement>('[data-test="save-access-roles"]')!.click();
+    await expect
+      .poll(() => calls)
+      .toEqual([["p1", ["custom-personal", "waiter"], ["custom-personal"]]]);
+  },
+);
 it("uses the Dashboard language in Access roles search", async () => {
   setLocale("es-ES");
   const { field } = await mount();
