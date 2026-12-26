@@ -711,8 +711,11 @@ describe("the cash to hand over", () => {
       expect(text(find(el, "[data-left]")) || `€${total.toFixed(2)}`).toContain(left);
       expect(find(el, "[data-choice=check]")).toMatchObject({ disabled: false });
     });
-  // A deposit card stays separate when Cash returns the receipt’s own €2.
-  const depositCard = (amount: string) => ({ ...cardWith(amount), saleId: "deposit" });
+  const depositCard = (amount: string): RefundableTender => ({
+    ...cardWith(amount),
+    saleId: "deposit",
+    cashInsteadBlocked: true,
+  });
   async function afterCash(
     tenders = [cashWith("2.00"), depositCard("4.00")],
     over: Partial<InvoiceCorrectionView> = {},
