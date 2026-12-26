@@ -321,7 +321,7 @@ export async function readBillAdvances(
     )
     .leftJoin(fullInvoiceSeries, eq(fullInvoiceSeries.id, fullInvoiceSales.seriesId))
     .where(inArray(billPayments.workingOrderId, [...workingOrderIds]))
-    .orderBy(sales.issuedAt, sales.invoiceNumber);
+    .orderBy(sales.issuedAt, sales.invoiceNumber, sales.id);
   if (advances.length === 0) return { credits, payments };
   const own = await advanceOwnGroups(
     tx,

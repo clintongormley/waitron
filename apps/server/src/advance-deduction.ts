@@ -72,8 +72,8 @@ function takesOf(advances: readonly AdvanceCredit[]): Take[] {
  * The rest's invoice of a bill on which advances were taken: what is left at each rate, and one
  * line per advance and rate taking it off. At each rate the rest files the meal's base and VAT less
  * each advance's own filed figures (ruling L1), unless that leaves a base and VAT of opposite signs;
- * there what is left is worked out from its gross and the last deduction line at that rate takes
- * the difference. Each rate's line bases then sum to its filed
+ * there what is left is worked out from its gross and the largest deduction line at that rate, the
+ * earlier of two equal ones, takes the difference. Each rate's line bases then sum to its filed
  * base, and its line grosses to its base plus VAT.
  */
 export function deductAdvances(
@@ -116,8 +116,11 @@ export function deductAdvances(
           .filter((line) => sameRate(decimal(line.vatRate), rate))
           .map((l) => decimal(l.lineTotal)),
       );
-      const others = sumDecimals(at.slice(0, -1).map((take) => take.lineTotal!));
-      at.at(-1)!.lineTotal = subtractDecimal(subtractDecimal(row.base, mealLineBases), others);
+      const largest = at.reduce((most, take) =>
+        compareDecimal(take.gross, most.gross) > 0 ? take : most,
+      );
+      const others = sumDecimals(at.filter((t) => t !== largest).map((t) => t.lineTotal!));
+      largest.lineTotal = subtractDecimal(subtractDecimal(row.base, mealLineBases), others);
     }
     if (index === -1) vatBreakdown.push({ rate, ...row });
     else vatBreakdown[index] = { ...meal, ...row };

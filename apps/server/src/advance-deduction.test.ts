@@ -159,7 +159,7 @@ describe("deductAdvances — the rules", () => {
     expect(mixed.priced.total).toBe("0.00");
   });
 
-  it("two advances at one rate each take off their own base; on a fallback the last one takes the difference", () => {
+  it("two advances at one rate each take off their own base; on a fallback the largest takes the difference", () => {
     const own = deduct(meal([["50.00", "10.00"]]), [
       advance("12", "20.00"),
       advance("13", "10.00"),
@@ -178,10 +178,19 @@ describe("deductAdvances — the rules", () => {
     expect(breakdownOf(fallback.priced)).toEqual([{ rate: "10.00", base: "0.01", tax: "0.00" }]);
     expect(fallback.deductionLines.map((l) => [l.deductsSaleId, l.lineGross, l.lineTotal])).toEqual(
       [
-        ["12", "-4.00", "-3.64"],
-        ["13", "-3.34", "-3.00"],
+        ["12", "-4.00", "-3.60"],
+        ["13", "-3.34", "-3.04"],
       ],
     );
+  });
+
+  it.each([
+    ["3.67", "3.67", "-3.30", "-3.34"],
+    ["0.01", "7.33", "-0.01", "-6.63"],
+  ])("of %s and %s, the larger or else the earlier takes it", (first, second, ...bases) => {
+    const advances = [advance("12", first), advance("13", second)];
+    const { deductionLines } = deduct(meal(times(7, "1.05", "10.00")), advances);
+    expect(deductionLines.map((l) => l.lineTotal)).toEqual(bases);
   });
 
   it("a corrected advance takes off what is left of it", () => {

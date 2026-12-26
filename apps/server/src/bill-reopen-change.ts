@@ -213,7 +213,7 @@ export async function changeSinceLastClose(
   // A cent for each dish row and payment on account, as closed and as priced now.
   const most =
     slots.reduce((n, s) => n + s.receipt.length + s.added.length + s.priced.length, 0) +
-    2 * Math.max(closed.deductions.length, invoice.deductionLines.length);
+    2 * closed.deductions.length;
   let settled = settleBases(drafts, split, most);
   if (settled.tight.length > 0) {
     drafts = draftsOf(slots, new Set([...bare, ...settled.tight]), billId, onBill);
