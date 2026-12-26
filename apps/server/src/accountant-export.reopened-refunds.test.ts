@@ -7,6 +7,7 @@ import { eq, sql } from "drizzle-orm";
 import { strFromU8, unzipSync } from "fflate";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { openVenueDatabase, withTransaction, workingOrders, type Database } from "@waitron/db";
+import { seedNode } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { VERIFACTU_HANDOVER } from "@waitron/fiscal-verifactu/src/handover-summary.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -200,7 +201,7 @@ async function takeOverNow() {
     await store.close();
     await rm(folder, { recursive: true });
   });
-  return async (billId: string) => {
+  const listedThere = async (billId: string) => {
     const seat = VERIFACTU_HANDOVER.returnRecords!;
     const sender = venue().cfg.nodeId;
     // One case files its correction 40 days on, and a record dated ahead of the box is refused.
@@ -213,6 +214,39 @@ async function takeOverNow() {
       ).toBe(true);
     return listed(billId, undefined, undefined, store.venue);
   };
+  /** Gives the bill a receipt of the new box's own, copied from the old one's, paid in cash, and with
+   * `corrected` a correction of its customer's details, for 0.00. */
+  const issue = async (billId: string, corrected: boolean) => {
+    const [row] = venue().db.all<Record<string, unknown>>(
+      sql`select * from sales where working_order_id = ${billId}`,
+    );
+    const id = randomUUID();
+    const insert = (sale: Record<string, unknown>) =>
+      store.venue.run(sql`insert into sales (${sql.join(
+        Object.keys(sale).map((name) => sql.identifier(name)),
+        sql`, `,
+      )})
+        values (${sql.join(
+          Object.values(sale).map((value) => sql`${value}`),
+          sql`, `,
+        )})`);
+    const own = { ...row!, id, node_id: await seedNode(store.venue), invoice_number: 900_001 };
+    insert(own);
+    store.venue.run(sql`insert into tenders (id, sale_id, method, amount, tip_amount, settled_at)
+      values (${randomUUID()}, ${id}, 'cash', ${row!.total}, 0, ${row!.issued_at})`);
+    if (corrected)
+      insert({
+        ...own,
+        id: randomUUID(),
+        invoice_number: 900_002,
+        corrects_sale_id: id,
+        correction_reason: "other",
+        working_order_id: null,
+        total: 0,
+        vat_breakdown: "[]",
+      });
+  };
+  return Object.assign(listedThere, { issue });
 }
 
 const at10 = (amount: string, base: string, tax: string) => ({
@@ -535,6 +569,34 @@ describe("on the box that took over, once the old one hands its records back", (
 
     expect(await listedThere(table.billId)).toEqual([at10("7.80", "7.09", "0.71")]);
   });
+
+  it.each([
+    ["holds open", false, ["15.00", "5.00", "3.00"]],
+    ["holds, paid", true, ["3.00"]],
+    ["held open and gave a receipt of its own", "own", ["15.00", "5.00", "3.00"]],
+    ["held open and gave a receipt it corrected", "corrected", ["15.00", "5.00", "3.00"]],
+  ])(
+    "lists a payment on account's uncorrected refund on a bill it %s",
+    async (_, held, expected) => {
+      const billId = await bills.seated("Salad bowl", ["Small plate", "3"]);
+      const advanceId = await bills.advance(billId, "20.00");
+      const before = held === true ? undefined : await takeOverNow();
+      ok(await bills.cash(billId, "15.00"));
+      const listedThere = before ?? (await takeOverNow());
+      await bills.giveBack(await bills.restId(billId), "20.00");
+      ok(await reopenInPlace(venue(), billId));
+      ok(await steps.discountDish(billId, "Small plate", "5.00"));
+      const { payments } = await balanceOf(billId);
+      const index = payments.findIndex((payment) => payment.saleId === advanceId);
+      await refundOverpaid(billId, "3.00", { index });
+      expect(await correctionsOf(billId)).toEqual([]);
+      expect(await listed(billId)).toEqual([at10("3.00", "2.73", "0.27")]);
+
+      if (typeof held === "string") await listedThere.issue(billId, held === "corrected");
+      const amounts = (await listedThere(billId)).map(({ amount }) => amount);
+      expect(amounts).toEqual(expected);
+    },
+  );
 
   it("leaves out a refund corrected before it took over", async () => {
     const table = await paidTable();

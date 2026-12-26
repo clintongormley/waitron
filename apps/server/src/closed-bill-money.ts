@@ -169,12 +169,10 @@ export function keptCentsSql(sale: SQL, bill: SQL, advancesOf = bill): SQL {
       and not exists(select 1 from bill_advances ka where ka.bill_payment_id = kp.id)))`;
 }
 
-/**
- * Per refund: the cents corrections cover, and its sale's correctives' VAT rows, as JSON. What a
- * bill declares beyond the money it kept is uncovered, in the refunds last written. None is covered
- * when a correction names the refund (the caller leaves out open and filed ones), or when this box
- * lacks the bill or a correction's origin: another box returned them without its tips and payments.
- */
+/** Per refund: `covered`, the cents its bill no longer declares (it can exceed the refund, and
+ * counts money the guest paid again), and its sale's correctives' VAT rows, as JSON. Nothing is
+ * covered if a correction names the refund, or if this box lacks the bill or the origin of a
+ * correction not for 0.00. An advance's needs none when the same box also corrected the bill. */
 export function readRefundCoverage(tx: Transaction, refunds: readonly { id: string }[]) {
   const rows = tx.all<{ id: string; covered: number; corrected: string }>(sql`
     with asked as materialized (
@@ -192,7 +190,9 @@ export function readRefundCoverage(tx: Transaction, refunds: readonly { id: stri
         - iif(family in (select working_order_id from bill_reopenings), ${heldCentsSql(sql`family`)}, 0)
       as cents from own cross join sales s on s.id = own.sale group by family having not max(
         exists (select 1 from sales c where ${correctivesOf(sql`c`, sql`s.id`)} and c.total <> 0
-          and s.working_order_id = family and not exists (select 1 from bill_reopenings k
+          and (s.working_order_id = family or not exists (select 1 from sales o, sales b
+            where o.working_order_id = family and b.node_id = c.node_id and ${correctivesOf(sql`b`, sql`o.id`)}))
+          and not exists (select 1 from bill_reopenings k
             where k.corrective_sale_id = c.id union all select 1 from invoice_corrections k
             where k.original_sale_id = s.id and k.corrective_sale_id = c.id)))
     ), plain as materialized (
