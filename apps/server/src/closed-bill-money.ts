@@ -359,16 +359,16 @@ export function paymentMove(payment: {
 export function excessRefunds(tx: Transaction) {
   return tx.all<{
     payment: string;
+    filed: string;
     orderId: string | null;
     receipt: number;
     code: string;
     number: number;
-    since: string;
     excess: number;
   }>(sql`
-    select coalesce(p.id,t.id) as payment, i.code, s.invoice_number as number,
+    select coalesce(p.id,t.id) as payment, s.id as filed, i.code, s.invoice_number as number,
       case when ${listedWithoutOrder(sql`s`)} then s.id else s.working_order_id end as orderId,
-      s.counterparty_tax_id is null as receipt, max(r.completed_at) as since,
+      s.counterparty_tax_id is null as receipt,
       sum(r.applied_amount + r.tip_amount) - coalesce(${receivedBeforeTip(sql`p`)} + p.tip, t.amount)
         + coalesce((select sum(b.applied_amount + b.tip_amount) from refunds b
           where b.bill_payment_id = p.id and b.state = 'completed'), 0) as excess
@@ -376,7 +376,10 @@ export function excessRefunds(tx: Transaction) {
     join sales s on s.id = t.sale_id join invoice_series i on i.id = s.series_id
     left join bill_payments p on p.id = t.bill_payment_id
     where r.state = 'completed'
-    group by t.id having excess > 0`);
+    group by t.id having excess > 0 and not exists (select 1 from incidents a
+      where a.code = 'bill.excess_refund' and a.sale_id = s.id
+        and a.params ->> 'payment' = coalesce(p.id, t.id) and round(a.params ->> 'amount' * 100) >= excess)
+    order by excess desc`);
 }
 
 // A late payment belongs to the bill, not to the tender frozen at settlement.

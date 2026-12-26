@@ -11,7 +11,7 @@ import {
 import { formatInvoiceNumber, markIncidentHandled, recordIncidentOnce } from "@waitron/core";
 import { AppError, centsToDecimal, jobOrigin, readOrigin, saleId } from "@waitron/shared";
 import type { Decimal, Origin } from "@waitron/shared";
-import { collectionRefundsOwed } from "./closed-bill-money.js";
+import { collectionRefundsOwed, excessRefunds } from "./closed-bill-money.js";
 import { openAlert } from "./correction-incidents.js";
 import { correctedByBothBoxes } from "./taken-over-correction.js";
 import "./errors.js";
@@ -153,11 +153,20 @@ export async function closeCollectionReturned(db: Database, now: Date): Promise<
   });
 }
 
-export async function raiseCorrectedTwice(db: Database, now: Date): Promise<void> {
-  for (const row of correctedByBothBoxes(db)) {
-    const error = new AppError("bill.corrected_twice", {
+/** A payment refunded by still more ends its open alert, whose amount is too small by now. */
+export async function raiseDoubledRefunds(db: Database, now: Date): Promise<void> {
+  const excess = excessRefunds(db);
+  for (const { filed, payment } of excess) {
+    const [open] = await openAlert(db, "bill.excess_refund", filed);
+    if (open?.params.payment !== payment) continue;
+    const ended = { id: open.id, personId: null, handledAt: now };
+    await withTransaction(db, (tx) => markIncidentHandled(tx, ended));
+  }
+  for (const row of [...correctedByBothBoxes(db), ...excess]) {
+    const error = new AppError("payment" in row ? "bill.excess_refund" : "bill.corrected_twice", {
+      ...("payment" in row ? { payment: row.payment } : {}),
       invoice: formatInvoiceNumber(row.code, row.number),
-      amount: centsToDecimal(row.amount),
+      amount: centsToDecimal("payment" in row ? row.excess : row.amount),
       receipt: Boolean(row.receipt),
       ...(row.orderId ? { orderId: row.orderId } : {}),
     });

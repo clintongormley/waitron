@@ -4,7 +4,7 @@ import { refunds, withTransaction } from "@waitron/db";
 import { codeOf } from "@waitron/server-kit";
 import {
   closeCollectionReturned,
-  raiseCorrectedTwice,
+  raiseDoubledRefunds,
   raisePendingRefundUnresolved,
 } from "./bill-refund-alerts.js";
 import { sweepInvoiceCorrections } from "./invoice-correction-alerts.js";
@@ -38,7 +38,7 @@ export async function recoverTenderRefunds(
     const failures: unknown[] = [];
     const failed = (error: unknown) => void failures.push(error);
     await closeCollectionReturned(deps.db, now).catch(failed);
-    await raiseCorrectedTwice(deps.db, now).catch(failed);
+    await raiseDoubledRefunds(deps.db, now).catch(failed);
     await sweepInvoiceCorrections(deps, now, { fileSettled }).catch(failed);
     return failures;
   };

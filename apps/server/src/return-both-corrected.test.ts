@@ -201,7 +201,7 @@ const check = (box: BillVenue) =>
 async function alerts(box: BillVenue) {
   // Twice, so that a check that raises again is seen.
   for (let pass = 0; pass < 2; pass++) await check(box);
-  return inTx(box, (tx) => listOpenIncidents(tx));
+  return (await inTx(box, listOpenIncidents)).filter((a) => a.code !== "bill.excess_refund");
 }
 
 /** `box` sends a card refund the provider makes, and never hears so until its next check. */

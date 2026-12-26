@@ -1,9 +1,8 @@
-import { formatInvoiceNumber } from "@waitron/core";
 import { sql } from "drizzle-orm";
 import { readVenueClock } from "@waitron/db";
 import type { AlertSource, OngoingAlert } from "@waitron/module";
 import { businessDayAt, businessDayBounds, centsToDecimal } from "@waitron/shared";
-import { collectionRefundsOwed, excessRefunds } from "./closed-bill-money.js";
+import { collectionRefundsOwed } from "./closed-bill-money.js";
 import { STUCK_AFTER_MS } from "./close-of-day.js";
 import { outstandingBills, overpaidWarning } from "./overpaid-bills.js";
 
@@ -30,21 +29,6 @@ export function overpaidBillAlertSource(
           params: {
             ...overpaidWarning(bills),
             billIds: bills.map((row) => row.bill),
-          },
-        });
-      }
-      for (const row of excessRefunds(tx)) {
-        alerts.push({
-          key: `bill.excess_refund:${row.payment}`,
-          severity: "error",
-          code: "bill.excess_refund",
-          ...(row.orderId ? { screen: "orders" } : {}),
-          since: row.since,
-          params: {
-            ...(row.orderId ? { orderId: row.orderId } : {}),
-            ...(row.receipt ? { receipt: true } : {}),
-            invoice: formatInvoiceNumber(row.code, row.number),
-            amount: centsToDecimal(row.excess),
           },
         });
       }
