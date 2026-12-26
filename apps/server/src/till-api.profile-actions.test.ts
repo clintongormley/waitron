@@ -1,3 +1,4 @@
+import { insertTabRound, priceTabRound } from "./working-order-open.js";
 import { seedDeviceProfiles } from "@waitron/db/testing/seed.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -53,6 +54,7 @@ import { serveLine } from "./testing/serve-line.js";
 import { clockAt } from "./testing/deferred-close-fixture.js";
 import {
   OPERATOR,
+  departmentOf,
   counterOrder,
   order,
   placeByHand,
@@ -2391,5 +2393,49 @@ it("requires Runs the pass on both signed-in Ready routes", async () => {
   for (const path of [`/api/orders/${id}/ready`, `/api/parties/${id}/groups/${id}/ready`]) {
     const answer = await send(cookie, "POST", path, {});
     expect({ status: answer.status, error: answer.body.error }).toEqual(forbidden("run-the-pass"));
+  }
+});
+
+it("lets a payment-only device preview and answer only for a bill it would send in its zones", async () => {
+  const { partyId, tabId, revision } = await seat(v, await v.table(randomUUID().slice(0, 8)));
+  await withTransaction(suite.db, async (tx) => {
+    const round = await priceTabRound(tx, v.cfg, tabId, [
+      { menuItemId: v.item("Draught beer"), quantity: "1" },
+    ]);
+    await insertTabRound(tx, v.cfg, round, round.rows);
+  });
+  const url = `/api/parties/${partyId}/allergy`;
+  const neither = await signIn(["print-receipt"]);
+  const payer = await signIn(["take-cash"]);
+  const restricted = await profile(["take-cash"]);
+  await setProfileServiceAccess(suite.db, restricted, {
+    departmentId: await departmentOf(v, v.counter.zoneId),
+    allowedZoneIds: [v.counter.zoneId],
+    startingZoneId: v.counter.zoneId,
+  });
+  const outside = await signInOn(restricted);
+  const zone = eq(floorZones.id, v.tables.zoneId);
+  const ask = (cookie: string, method: string, orderId = tabId) =>
+    method === "POST"
+      ? send(cookie, method, url + "/send-preview", { kind: "lines", orderId, lineNos: [] })
+      : send(cookie, method, url, {
+          paymentOrderId: orderId,
+          submissionId: randomUUID(),
+          expectedPartyRevision: revision,
+          allergy: { party: { answer: "none", guests: [] }, ticks: [] },
+        });
+  for (const method of ["POST", "PUT"]) expect((await ask(payer.cookie, method)).status).toBe(403);
+  await suite.db.update(floorZones).set({ tablePayFirst: true }).where(zone);
+  try {
+    expect((await send(payer.cookie, "GET", url)).status).toBe(403);
+    for (const method of ["POST", "PUT"]) {
+      expect((await ask(neither.cookie, method)).status).toBe(403);
+      expect((await ask(payer.cookie, method, randomUUID())).status).toBe(403);
+      expect((await ask(outside.cookie, method)).body.error?.code).toBe("service_zone.not_allowed");
+      const allowed = await ask(payer.cookie, method);
+      expect(allowed.status, JSON.stringify(allowed.body)).toBe(200);
+    }
+  } finally {
+    await suite.db.update(floorZones).set({ tablePayFirst: false }).where(zone);
   }
 });

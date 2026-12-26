@@ -515,6 +515,7 @@ export class TableAllergy {
     );
     if (marked && preview && result.kind === "ready" && !this.open && current())
       result = await ask(preview, false, result);
+    if (payment && result.kind === "unread") throw new Error("Allergy preview failed");
     if (result.kind === "unread") this.callbacks.reportError("table.error");
     return result.kind === "ready" && preview !== undefined
       ? { ...result, revision: preview.snapshot.revision, key, current, api, read: () => preview }

@@ -21,15 +21,19 @@ usePressClock();
 beforeEach(() => resetBillPayDrafts());
 afterEach(cleanupWidgets);
 
-it.each(["table", "found", "lost reply", "save refused"])(
+it.each(["table", "found", "other party", "lost reply", "save refused"])(
   "asks before resuming the same cash payment from %s",
   async (source) => {
     const target = { kind: "lines" as const, orderId: "wo-4", lineNos: [] };
-    const previewPartyAllergy = vi.fn().mockResolvedValue(allergyView(null, target));
-    const savePartyAllergy = vi.fn().mockResolvedValue(allergyView("none"));
+    const partyId = source === "other party" ? "v2" : "v1";
+    const view = allergyView(null, target);
+    view.partyId = partyId;
+    if (source === "other party") view.snapshot.revision = 1;
+    const previewPartyAllergy = vi.fn().mockResolvedValue(view);
+    const savePartyAllergy = vi.fn().mockResolvedValue({ ...allergyView("none"), partyId });
     const takeBillPayment = vi
       .fn()
-      .mockRejectedValueOnce({ code: "allergy.unanswered", partyId: "v1" })
+      .mockRejectedValueOnce({ code: "allergy.unanswered", partyId })
       .mockResolvedValue(receivedCash("120.00"));
     if (source === "lost reply")
       takeBillPayment.mockRejectedValueOnce(new TypeError("Failed to fetch"));
@@ -43,7 +47,8 @@ it.each(["table", "found", "lost reply", "save refused"])(
     });
     const { el } = await mountWidget<TillApp>("till-app", { api, smallScreen: source === "found" });
     await openTable(el);
-    if (source === "found") await payFoundTableBill(el, api);
+    if (source === "found" || source === "other party")
+      await payFoundTableBill(el, api, { partyId });
     else {
       await openDialog(el, "rest");
       await takeCash(el, { tendered: "120" });
@@ -51,7 +56,7 @@ it.each(["table", "found", "lost reply", "save refused"])(
     expect(takeBillPayment).toHaveBeenCalledOnce();
     const question = () => el.shadowRoot!.querySelector("till-party-allergy-dialog");
     await expect.poll(question).not.toBeNull();
-    expect(previewPartyAllergy.mock.calls[0]!.slice(0, 2)).toEqual(["v1", target]);
+    expect(previewPartyAllergy.mock.calls[0]!.slice(0, 2)).toEqual([partyId, target]);
     await userEvent.click(question()!.shadowRoot!.querySelector<HTMLElement>("[data-none]")!);
     if (source === "save refused") {
       await expect.poll(() => question()?.refusal).toBeTruthy();
@@ -65,6 +70,7 @@ it.each(["table", "found", "lost reply", "save refused"])(
       .toBe(source === "lost reply" ? 3 : 2);
     if (source === "lost reply")
       expect(takeBillPayment.mock.calls[2]![1]).toEqual(takeBillPayment.mock.calls[1]![1]);
+    expect(savePartyAllergy.mock.calls[0]![1].paymentOrderId).toBe("wo-4");
     expect(savePartyAllergy.mock.calls[0]![1].allergy.party.answer).toBe("none");
     expect(takeBillPayment.mock.calls[1]![1]).toEqual(takeBillPayment.mock.calls[0]![1]);
     expect(question()).toBeNull();
@@ -107,4 +113,18 @@ it("keeps the picks after Cancel and resumes with the saved party revision", asy
   });
   await expect.poll(() => dialog(el)?.busy).toBe(false);
   expect(question()).toBeNull();
+});
+
+it("shows a failed allergy preview inside Pay in Find a bill", async () => {
+  const takeBillPayment = vi.fn().mockRejectedValue({ code: "allergy.unanswered", partyId: "v1" });
+  const api = stubApi({
+    takeBillPayment,
+    previewPartyAllergy: vi.fn().mockRejectedValue(new Error("preview failed")),
+    previewBillPayment: vi.fn().mockResolvedValue(cash("120.00", "0.00")),
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api, smallScreen: true });
+  await openTable(el);
+  await payFoundTableBill(el, api);
+  await expect.poll(() => dialog(el)?.refusal?.code).toBe("server.internal");
+  expect(takeBillPayment).toHaveBeenCalledOnce();
 });

@@ -18,6 +18,7 @@ import { TORTE } from "./testing/venue-dessert.js";
 import { observedMoveBillBody } from "./testing/move-bill-fixture.js";
 import {
   inTx,
+  partyRevisionOf,
   paymentRows,
   provisionBillVenue,
   seatedWith,
@@ -273,4 +274,48 @@ it("leaves held dishes and the set menu heading out of the payment send", () =>
       expect(await unsentDishLines(tx, tabId)).toHaveLength(3);
       expect(await unsentDishLines(tx, tabId, "payment")).toEqual([]);
     });
+    expect(await post(`/api/working-orders/${tabId}/payments`, cash("42.00"))).toMatchObject({
+      status: 200,
+      json: { balance: { status: "settled" } },
+    });
   }));
+
+it("takes payment without asking when payment does not send the round", async () => {
+  const { tabId } = await unanswered();
+  await addRound(tabId);
+  expect(await post(`/api/working-orders/${tabId}/payments`, cash())).toMatchObject({
+    status: 200,
+    json: { balance: { status: "settled" } },
+  });
+});
+
+it.each(["answered", "unanswered"])(
+  "collects an %s debt after departure without asking or sending the round",
+  (answer) =>
+    withTablePayFirst(venue, async () => {
+      const { partyId, tabId, revision } =
+        answer === "answered" ? await seatedWith(venue) : await unanswered();
+      await addRound(tabId);
+      const printed = await post(`/api/parties/${partyId}/end-meal`, {
+        billId: tabId,
+        expectedPartyRevision: revision,
+        expectedEdits: [await inTx(venue, (tx) => readBillEditState(tx, tabId))],
+        printAnyway: true,
+        submissionId: randomUUID(),
+      });
+      expect(printed.status).toBe(200);
+      const gone = await post(`/api/parties/${partyId}/unpaid-departure`, {
+        billId: tabId,
+        expectedPartyRevision: await partyRevisionOf(venue, tabId),
+        reason: "Guests left",
+        override: { personId: venue.adminId, pin: "1234" },
+      });
+      expect(gone.status, JSON.stringify(gone.json)).toBe(200);
+      const before = dishes(tabId);
+      expect(await post(`/api/working-orders/${tabId}/payments`, cash())).toMatchObject({
+        status: 200,
+        json: { balance: { status: "settled" } },
+      });
+      expect(dishes(tabId)).toEqual(before);
+    }),
+);

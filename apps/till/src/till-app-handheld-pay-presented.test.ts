@@ -621,28 +621,35 @@ describe("a presented bill on a handheld", () => {
     expect(documentChoice(el)).not.toBeNull();
   });
 
-  it("resumes the same presented reader payment after an allergy answer", async () => {
-    const { allergyView } = await import("../test/allergy-app-fixture.js");
-    const pay = vi
-      .fn()
-      .mockRejectedValueOnce({ code: "allergy.unanswered", partyId: "v1" })
-      .mockResolvedValue({ outcome: "captured", ticket: ticket() });
-    const { el } = await openPresented({
-      pay,
-      previewPartyAllergy: vi
+  it.each(["reader", "cash"])(
+    "resumes the same presented %s payment after an allergy answer",
+    async (method) => {
+      const { allergyView } = await import("../test/allergy-app-fixture.js");
+      const pay = vi
         .fn()
-        .mockResolvedValue(allergyView(null, { kind: "lines", orderId: "wo-4", lineNos: [] })),
-      savePartyAllergy: vi.fn().mockResolvedValue(allergyView("none")),
-    });
-    await userEvent.click(inPresented(el, "[data-quiet-pay-card]")!);
-    const question = () => el.shadowRoot!.querySelector("till-party-allergy-dialog");
-    await expect.poll(question).not.toBeNull();
-    expect(pay).toHaveBeenCalledOnce();
-    await userEvent.click(question()!.shadowRoot!.querySelector<HTMLElement>("[data-none]")!);
-    await expect.poll(() => pay.mock.calls.length).toBe(2);
-    expect(pay.mock.calls[1]![0]).toEqual(pay.mock.calls[0]![0]);
-    expect(pay.mock.calls[1]![0].readerId).toBe("r2");
-  });
+        .mockRejectedValueOnce({ code: "allergy.unanswered", partyId: "v1" })
+        .mockResolvedValue(
+          method === "reader" ? { outcome: "captured", ticket: ticket() } : ticket(),
+        );
+      const { el } = await openPresented({
+        [method === "reader" ? "pay" : "collectOrder"]: pay,
+        previewPartyAllergy: vi
+          .fn()
+          .mockResolvedValue(allergyView(null, { kind: "lines", orderId: "wo-4", lineNos: [] })),
+        savePartyAllergy: vi.fn().mockResolvedValue(allergyView("none")),
+      });
+      if (method === "cash") await payFromSheet(el, { method: "cash", tendered: "150.00" });
+      else await userEvent.click(inPresented(el, "[data-quiet-pay-card]")!);
+      const question = () => el.shadowRoot!.querySelector("till-party-allergy-dialog");
+      await expect.poll(question).not.toBeNull();
+      expect(pay).toHaveBeenCalledOnce();
+      await userEvent.click(question()!.shadowRoot!.querySelector<HTMLElement>("[data-none]")!);
+      await expect.poll(() => pay.mock.calls.length).toBe(2);
+      expect(pay.mock.calls[1]![0]).toEqual(pay.mock.calls[0]![0]);
+      if (method === "cash") expect(pay.mock.calls[1]).toEqual(pay.mock.calls[0]);
+      else expect(pay.mock.calls[1]![0].readerId).toBe("r2");
+    },
+  );
 
   it("Charge sends the whole presented bill to the chosen reader, then shows the document choice", async () => {
     const { el } = await openPresented({

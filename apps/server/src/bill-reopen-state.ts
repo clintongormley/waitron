@@ -36,7 +36,7 @@ export async function billReopenRefusal(
 
 /** Whether the bill `workingOrderId` was left unpaid and its party `partyId` has since closed: the
  * one bill Reopen bill takes onto a table or the counter the request names. */
-async function leftUnpaidPartyClosed(
+export async function leftUnpaidPartyClosed(
   tx: Transaction,
   workingOrderId: string,
   partyId: string,

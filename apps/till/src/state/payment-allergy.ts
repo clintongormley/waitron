@@ -57,9 +57,10 @@ async function saveAnswer(
   if (!prepared || !prepared.current()) return null;
   let revision = prepared.revision;
   if (prepared.patch) {
-    const saved = await allergy.write(prepared, (command, signal) =>
-      prepared.api.savePartyAllergy(partyId, command, { signal }),
-    );
+    const saved = await allergy.write(prepared, (command, signal) => {
+      const answer = { ...command, paymentOrderId: billId };
+      return prepared.api.savePartyAllergy(partyId, answer, { signal });
+    });
     if (!saved || !prepared.current()) return null;
     revision = saved.value.snapshot.revision;
   } else if (prepared.read()?.snapshot.answer === null) throw refusal;
