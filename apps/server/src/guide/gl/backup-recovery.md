@@ -118,9 +118,11 @@ Se este navegador gardou observacións de facturas do contribuínte e do contorn
 
 Mantén aberta «Preparando a restauración». O servidor comproba o seu reloxo e a restauración comeza soa ao rematar a conta atrás. **Cancela** lévate de volta a «Restaurar esta copia de seguridade?» coas caixas marcadas. Se volves escoller **Restaura a copia**, comeza outra espera.
 
-Se o servidor non pode comprobar a súa hora por internet, compara as dúas horas da páxina. Escolle **Confirma a hora** só se ambas son correctas.
+Se o servidor non pode comprobar a hora por internet, ábrese **Comproba a hora**. Compara os dous reloxos. Escolle **Si** só se os dous marcan a hora correcta. Se coinciden pero a hora é incorrecta, escolle **Non**.
 
-O servidor comproba o historial e o reloxo aínda que a chave abra a copia. Se a comprobación do reloxo impide continuar, resolve a causa e escolle **Volve comparar os reloxos**. Se o servidor non pode comprobar a súa hora por internet e os reloxos non coinciden, a páxina amosa a hora do servidor e a deste dispositivo e pregunta cal é correcta. **Este dispositivo** pon o servidor en hora co dispositivo que estás a usar e a páxina continúa soa. Se escolles **O servidor** ou **Ningunha das dúas horas é correcta**, corrixe a hora deste dispositivo, volve conectar co servidor e escolle **Volve comparar os reloxos**.
+Se non coinciden, escolle **Este dispositivo** para poñer o servidor en hora con este dispositivo. A páxina continúa soa. Se escolles **O servidor**, **Ningunha das dúas horas é correcta** ou **Non**, corrixe a hora deste dispositivo, volve conectar co servidor e escolle **Volve comprobar a hora**.
+
+O servidor comproba o historial e a hora aínda que a chave abra a copia. Se a comprobación da hora impide a restauración, resolve a causa e escolle **Volve comprobar** a carón de **Cancela**.
 
 Se, despois de premer o botón de restaurar, o servidor precisa que volvas confirmar a súa hora, a páxina onde premiches amosa a hora do servidor e a deste dispositivo. Se as dúas son correctas, escolle **Confirma a hora**. Se a do servidor está mal, escolle **Este dispositivo**. Se pechaches esa páxina, abre calquera páxina do servidor nun móbil, ordenador ou punto de venda da rede do local. **Comproba a hora** amosa os dous reloxos. Escolle **Si** se coinciden e son correctos, ou **Este dispositivo** se só ese reloxo está ben. Cando se abra **Chave mestra**, introduce a chave da copia seleccionada e escolle **Continúa**. A restauración continúa soa. Se o servidor non pode rematar de arrancar e ofrece outro intento, escolle **Volve tentar un arranque normal**. Se a páxina ofrece **Descarta esta restauración**, podes escollela e volver restaurar.
 

@@ -22,7 +22,13 @@ export interface SetupContribution {
   create(context: { locale: string; request: unknown; api: InitialSetupActions }): HTMLElement;
 }
 
+export interface ModuleRecoveryRetry {
+  error: string;
+  action?: { label: string; busy: boolean; press(): void };
+}
+
 export type ModuleRecoveryContext = {
+  showRetry?(retry: ModuleRecoveryRetry | undefined): void;
   locale: string;
   selection: RecoveryKeySelection & {
     sourceId: string;

@@ -250,15 +250,15 @@ Keep "Getting ready to restore" open. The box checks its clock. The restore star
 when the countdown ends. **Cancel** takes you back to "Restore this backup?" with your ticks
 kept. Choosing **Restore backup** again starts a new wait.
 
-If the box cannot check its time over the internet, compare the two times on the page.
-Choose **Confirm the time** only if both are right.
+If the box cannot check its time over the internet, **Check the time** opens. Compare the
+two clocks. Choose **Yes** only if both are right. If they agree but are wrong, choose **No**.
 
-A key that opens the backup does not bypass the history and clock checks. If the clock check
-refuses, resolve its cause and choose **Compare the clocks again**. If the box cannot check its time over the internet and the
-clocks differ, the page shows the box's time and this device's and asks which is correct: **The
-box**, **This device** or **Both times are wrong**. **This device** sets the box's time from
-the device you are using, and the page carries on by itself. After either of the other two, correct
-this device's time, reconnect to the box, then choose **Compare the clocks again**.
+If they differ, choose **This device** to set the box’s clock from this device. The page
+continues by itself. If you choose **The box**, **Both times are wrong** or **No**, correct
+this device’s time, reconnect to the box and choose **Check again**.
+
+The box checks the history and the time even when the key opens the backup. If a clock check
+stops the restore, resolve the cause and choose **Check again** beside **Cancel**.
 
 If, after you choose the restore button, the box needs its time confirmed again, the page where
 you chose it shows the box's time and this device's: check that both are right, then choose

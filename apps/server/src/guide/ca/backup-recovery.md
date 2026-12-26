@@ -285,16 +285,17 @@ La restauració comença automàticament
 quan s’acaba el compte enrere. **Cancel·la** et torna a «Vols restaurar aquesta còpia de seguretat?» i conserva
 les caselles marcades. Si tornes a triar **Restaura la còpia**, el compte enrere torna a començar.
 
-Si el servidor no pot comprovar l’hora per internet, compara les dues hores que veus a la pàgina.
-Tria **Confirma l’hora** només si totes dues són correctes.
+Si el servidor no pot comprovar l’hora per internet, s’obre **Comprova l’hora**.
+Compara els dos rellotges. Tria **Sí** només si tots dos marquen l’hora correcta.
+Si coincideixen però l’hora és incorrecta, tria **No**.
 
-Encara que la clau obri la còpia, cal passar les comprovacions de l’historial i de l’hora. Si falla la comprovació de
-l’hora, resol el problema i tria **Torna a comparar els rellotges**. Si el servidor no pot comprovar l’hora per
-internet i els rellotges no coincideixen, veuràs les dues hores i hauràs de triar quina és correcta.
+Si no coincideixen, tria **Aquest dispositiu** per ajustar el rellotge del servidor a l’hora
+d’aquest dispositiu. La pàgina continua sola. Si tries **El servidor**, **Cap de les dues hores
+és correcta** o **No**, corregeix l’hora del dispositiu, torna’t a connectar al servidor i
+tria **Torna a comprovar l’hora**.
 
-**Aquest dispositiu** ajusta el rellotge del servidor a l’hora del dispositiu que fas servir. La pàgina continua sola.
-Si tries **El servidor** o **Cap de les dues hores és correcta**, corregeix l’hora del dispositiu, torna’t a connectar
-al servidor i tria **Torna a comparar els rellotges**.
+El servidor comprova l’historial i l’hora encara que la clau obri la còpia. Si la comprovació
+de l’hora impedeix la restauració, resol el problema i tria **Torna-ho a comprovar** al costat de **Cancel·la**.
 
 Si després de prémer el botó de restauració cal tornar a confirmar l’hora, la mateixa pàgina mostra l’hora del
 servidor i la del dispositiu. Si totes dues són correctes, tria **Confirma l’hora**. Si la del servidor és incorrecta

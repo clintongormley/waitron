@@ -120,31 +120,40 @@ for (const theme of ["light", "dark"] as const)
                   ).error,
                 ).not.toBe(""),
               );
+            const dialog = () => el.shadowRoot!.querySelector("wt-box-time-dialog")?.shadowRoot;
             if (["waiting", "later", "in-use", "in-use-no-time"].includes(state)) {
               const confirm = () =>
-                el.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm-time]")!;
+                dialog()?.querySelector<HTMLElement>("[data-box-time=yes]") ?? null;
               await vi.waitFor(() => expect(confirm()).not.toBeNull());
-              await userEvent.click(confirm());
+              await userEvent.click(confirm()!);
             }
             if (state !== "refusal") {
               const shown: string = {
-                confirm: "[data-test=clock-confirm]",
-                disagreement: "[data-test=clock-refused]",
-                answered: "[data-test=server-correct]",
+                confirm: "[data-box-time=yes]",
+                disagreement: "[data-box-time=both-wrong]",
+                answered: "[data-box-time=server]",
                 "second-clock": "[data-test=clock-wait]",
                 waiting: "[data-test=remaining]",
                 later: "[data-test=minute-not-later]",
                 "in-use": "[data-test=minute-taken]",
                 "in-use-no-time": "[data-test=minute-in-use]",
               }[state]!;
-              await vi.waitFor(() => expect(el.shadowRoot!.querySelector(shown)).not.toBeNull());
+              await vi.waitFor(() =>
+                expect(
+                  (shown.startsWith("[data-box") ? dialog() : el.shadowRoot)?.querySelector(
+                    shown,
+                  ) ?? null,
+                ).not.toBeNull(),
+              );
             }
             if (state === "answered") {
               await userEvent.click(
-                el.shadowRoot!.querySelector<HTMLElement>("[data-test=server-correct]")!,
+                dialog()!.querySelector<HTMLElement>("[data-box-time=server]")!,
               );
               await vi.waitFor(() =>
-                expect(el.shadowRoot!.querySelector("[data-test=correct-device]")).not.toBeNull(),
+                expect(
+                  dialog()?.querySelector("[data-box-time=check-again]") ?? null,
+                ).not.toBeNull(),
               );
             }
             await el.updateComplete;

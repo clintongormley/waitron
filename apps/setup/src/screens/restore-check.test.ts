@@ -808,6 +808,138 @@ it("checks the old box when Restore is pressed, before the countdown", async () 
   );
 });
 
+it.each([
+  ["Try again", new Error("offline"), "Request unsuccessful, please try again."],
+  [
+    "Check again",
+    { code: "sif.allocation_invalid", params: { reason: "minute_not_later" } },
+    "The venue cannot start yet: this box's time is earlier than a time this venue has already used.",
+  ],
+] as const)("puts %s beside Cancel and retries the same restore", async (label, cause, failure) => {
+  fakeClock();
+  const prepare = fakeBox([92_000]).mockRejectedValueOnce(cause);
+  const { el } = await mount({ prepare });
+  await tickAll(el);
+  await press(el, "restore");
+  await vi.waitFor(() => expect(buttons(el)).toEqual(["Cancel", label]));
+  expect(q(el, "[data-test=retry]")!.parentElement).toBe(
+    q(el, "[data-test=cancel]")!.parentElement,
+  );
+  expect(entryOf(el)!.shadowRoot!.querySelector("wt-button")).toBeNull();
+  expect(await bottomOf(el)).toBe(failure);
+  expect(text(el.shadowRoot)).not.toContain("Keep this page open.");
+  q(el, "[data-test=retry]")!.focus();
+  await press(el, "retry");
+  await vi.waitFor(async () => expect(await timerOf(el)).toBe("1:32"));
+  expect(new Set(eventIdsOf(prepare)).size).toBe(1);
+  expect(buttons(el)).toEqual(["Cancel"]);
+  await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(q(el, "h1")));
+  expect(await bottomOf(el)).toBe("");
+  expect(text(el.shadowRoot)).toContain("Keep this page open.");
+});
+
+it("shows a final refusal above Cancel without asking to keep the page open", async () => {
+  const prepare = fakeBox().mockRejectedValueOnce({
+    code: "sif.allocation_invalid",
+    params: { reason: "minute_in_use" },
+  });
+  const { el } = await mount({ prepare });
+  await tickAll(el);
+  await press(el, "restore");
+  await vi.waitFor(async () =>
+    expect(await bottomOf(el)).toBe(
+      "Waitron could not restore this box. This is a fault in Waitron.",
+    ),
+  );
+  expect(buttons(el)).toEqual(["Cancel"]);
+  expect(text(el.shadowRoot)).not.toContain("Keep this page open.");
+  expect(text(entryOf(el)!.shadowRoot)).not.toContain("fault in Waitron");
+  await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=cancel]")));
+});
+
+it("shows a blocked clock once above Cancel and Check again", async () => {
+  const prepare = fakeBox()
+    .mockResolvedValueOnce({ id: "challenge" })
+    .mockResolvedValueOnce({
+      id: "comparison",
+      clock: { usable: [], unavailable: [], releaseBlocked: true },
+    });
+  const { el } = await mount({ prepare });
+  await tickAll(el);
+  await press(el, "restore");
+  await vi.waitFor(() => expect(buttons(el)).toEqual(["Cancel", "Check again"]));
+  const reason = "The box's time is earlier than this Waitron release.";
+  expect(await bottomOf(el)).toBe(reason);
+  expect(text(entryOf(el)!.shadowRoot)).not.toContain(reason);
+});
+
+it("focuses Try again when Yes loses the connection", async () => {
+  const prepare = fakeBox()
+    .mockResolvedValueOnce({ id: "challenge" })
+    .mockResolvedValueOnce({
+      id: "comparison",
+      clock: {
+        usable: ["box", "browser"].map((source) => ({
+          source,
+          lowerMs: Date.parse(CREATED),
+          upperMs: Date.parse(CREATED),
+        })),
+        unavailable: [],
+        secondClock: true,
+        disagreement: false,
+      },
+    })
+    .mockRejectedValueOnce(new Error("offline"));
+  const { el } = await mount({ prepare });
+  await tickAll(el);
+  await press(el, "restore");
+  const yes = () =>
+    entryOf(el)
+      ?.shadowRoot?.querySelector("wt-box-time-dialog")
+      ?.shadowRoot?.querySelector<HTMLElement>("[data-box-time=yes]");
+  await vi.waitFor(() => expect(yes()).toBeTruthy());
+  yes()!.focus();
+  yes()!.click();
+  await vi.waitFor(() => expect(buttons(el)).toEqual(["Cancel", "Try again"]));
+  await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=retry]")));
+});
+
+it("returns focus to Try again after another failed attempt", async () => {
+  const prepare = fakeBox().mockRejectedValue(new Error("offline"));
+  const { el } = await mount({ prepare });
+  await tickAll(el);
+  await press(el, "restore");
+  await vi.waitFor(() => expect(buttons(el)).toEqual(["Cancel", "Try again"]));
+  q(el, "[data-test=retry]")!.focus();
+  await press(el, "retry");
+  await vi.waitFor(() => expect(prepare).toHaveBeenCalledTimes(2));
+  await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=retry]")));
+});
+
+it("Close keeps answers and cancels this attempt while waiting for a second clock", async () => {
+  fakeClock();
+  const prepare = fakeBox().mockRejectedValueOnce({
+    code: "sif.allocation_invalid",
+    params: { reason: "second_clock_missing" },
+  });
+  const { el } = await mount({ prepare });
+  const confirmed = confirmations(el);
+  await tickAll(el);
+  await press(el, "restore");
+  const dialog = () => entryOf(el)?.shadowRoot!.querySelector("wt-box-time-dialog");
+  await vi.waitFor(() => expect(dialog()?.open).toBe(true));
+  expect(dialog()!.querySelectorAll("[data-test=clock-wait] li")).toHaveLength(2);
+  const list = getComputedStyle(dialog()!.querySelector("ul")!);
+  expect(list.paddingInlineStart).toBe("16px");
+  expect(list.marginBlockStart).toBe("0px");
+  dialog()!.shadowRoot!.querySelector<HTMLElement>("[data-box-time=close]")!.click();
+  await vi.waitFor(() => expect(text(q(el, "h1"))).toBe("Restore this backup?"));
+  expect(TICKS.map((id) => tick(el, id).checked)).toEqual([true, true, true]);
+  await vi.advanceTimersByTimeAsync(30_000);
+  expect(prepare).toHaveBeenCalledOnce();
+  expect(confirmed).toEqual([]);
+});
+
 it("Cancel goes back with the ticks kept and nothing sent", async () => {
   fakeClock();
   const prepare = fakeBox([92_000, "selected"]);

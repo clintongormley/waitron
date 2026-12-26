@@ -1,5 +1,6 @@
 import type {
   ModuleRecoveryEntry,
+  ModuleRecoveryRetry,
   ModuleRecoveryPreparationRequest,
 } from "@waitron/module/src/setup-contract.js";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
@@ -166,6 +167,7 @@ export class SetupRestoreCheck extends LitElement {
   @state() private draft = empty();
   /** The module's entry counting down this press's wait; the waiting page shows while it is set. */
   @state() private entry?: ModuleRecoveryEntry;
+  @state() private retry?: ModuleRecoveryRetry;
   /** The old-box check's refusal, in the shell's words. */
   @state() private checkRefusal?: Message;
   @state() private checking = false;
@@ -203,6 +205,7 @@ export class SetupRestoreCheck extends LitElement {
     // The entry stopped its run on leaving the page; put back, the page asks for a new press.
     this.#press += 1;
     this.entry = undefined;
+    this.retry = undefined;
     this.checking = false;
     this.#scope?.dispose();
     this.#scope = undefined;
@@ -366,6 +369,19 @@ export class SetupRestoreCheck extends LitElement {
     }
     const otherKey = this.#askingKey ? this.draft.otherKey : "";
     const entry = createRecoveryEntry(preview, {
+      showRetry: (retry) => {
+        if (!current()) return;
+        const active = this.shadowRoot?.activeElement;
+        if (retry?.action?.busy && active?.matches("[data-test=retry]"))
+          this.#focusAfterUpdate = "h1";
+        else if (
+          retry &&
+          !retry.action?.busy &&
+          (document.activeElement === document.body || active?.matches("h1"))
+        )
+          this.#focusAfterUpdate = retry.action ? "[data-test=retry]" : "[data-test=cancel]";
+        this.retry = retry;
+      },
       binding,
       prepare: (request) => this.prepare!(request, current),
       masterKey: otherKey !== "" ? otherKey : this.masterKey,
@@ -376,6 +392,9 @@ export class SetupRestoreCheck extends LitElement {
       },
     });
     let confirmed = false;
+    entry.addEventListener("recovery-cancel", () => {
+      if (current() && this.entry === entry) this.#leaveWaiting("[data-test=restore]");
+    });
     entry.addEventListener("recovery-ready", () => {
       const credentials = entry.readCredentials();
       if (confirmed || !current() || this.entry !== entry || credentials === null) return;
@@ -412,6 +431,7 @@ export class SetupRestoreCheck extends LitElement {
   #leaveWaiting(focus: string): void {
     this.#press += 1;
     this.entry = undefined;
+    this.retry = undefined;
     this.checking = false;
     this.#focusAfterUpdate = focus;
   }
@@ -529,10 +549,9 @@ export class SetupRestoreCheck extends LitElement {
 
   #waiting(preview: RecoveryBackupPreview, entry: ModuleRecoveryEntry): TemplateResult {
     return html`<h1 tabindex="-1">${t("restore.wait.heading")}</h1>
-      ${entry}
-      <p>${t("provisioning.keep_open")}</p>
+      ${entry} ${this.retry ? nothing : html`<p>${t("provisioning.keep_open")}</p>`}
       ${this.#facts(preview, false)}
-      <wt-form-actions>
+      <wt-form-actions .error=${this.retry?.error ?? ""}>
         <wt-button
           variant="ghost"
           slot="cancel"
@@ -540,6 +559,18 @@ export class SetupRestoreCheck extends LitElement {
           @click=${() => this.#leaveWaiting("[data-test=restore]")}
           >${t("restore.wait.cancel")}</wt-button
         >
+        ${
+          this.retry?.action
+            ? html`<wt-button
+                variant="primary"
+                data-test="retry"
+                ?loading=${this.retry.action.busy}
+                ?disabled=${this.retry.action.busy}
+                @click=${this.retry.action.press}
+                >${this.retry.action.label}</wt-button
+              >`
+            : nothing
+        }
       </wt-form-actions>`;
   }
 

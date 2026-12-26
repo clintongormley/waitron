@@ -5,6 +5,32 @@ import "@waitron/ui/src/components/wt-button.js";
 import { createWaitCountdown, formatRemaining, type WaitCountdown } from "./wait-countdown.js";
 import { detailRow } from "./check-venue.js";
 import type { FiscalSetupLocale } from "./strings.js";
+import type { BoxTimeAction, BoxTimeView } from "@waitron/ui/src/components/wt-box-time-dialog.js";
+import "@waitron/ui/src/components/wt-box-time-dialog.js";
+import "@waitron/ui/src/components/wt-language-chooser.js";
+
+export function clockWindow(
+  locale: FiscalSetupLocale,
+  timeZone: string,
+  view: BoxTimeView,
+  onAction: (event: CustomEvent<{ action: BoxTimeAction }>) => void,
+  message: unknown,
+  firstSetup?: { required: boolean },
+) {
+  const language = locale === "en" ? "en-GB" : locale === "es" ? "es-ES" : locale;
+  return html`<wt-box-time-dialog
+    ?required=${firstSetup?.required}
+    seconds
+    .locale=${language}
+    .timeZone=${timeZone}
+    open
+    .view=${view}
+    @wt-box-time-action=${onAction}
+  >
+    ${firstSetup ? html`<wt-language-chooser slot="help" .active=${language} below-only></wt-language-chooser>` : nothing}
+    ${message}
+  </wt-box-time-dialog>`;
+}
 
 /** What a page explains instead of a name: design §6.5, "Every wait explains itself". */
 export type ClockProblem =
@@ -510,9 +536,34 @@ export class ClockWait<Selected extends { status: "selected" }> {
     return renderWait(words, this.#countdown, this.#minuteTaken);
   }
 
+  comparisonView(
+    clock: HourClockDecision | undefined,
+    words: ClockWords,
+  ): Extract<BoxTimeView, { kind: "ask" }> | undefined {
+    const problem = this.problem?.kind;
+    if (problem !== "confirm" && problem !== "disagreement") return;
+    const readings = clock?.usable;
+    const box = readings?.find((reading) => reading.source === "box");
+    const device = readings?.find((reading) => reading.source === "browser");
+    if (!box || (!device && problem === "disagreement")) return;
+    return {
+      kind: "ask",
+      boxAt: middle(box),
+      deviceAt: device && middle(device),
+      differs: problem === "disagreement",
+      correcting: this.answered,
+      checkAgain: true,
+      error: this.deviceError(words),
+    };
+  }
+
   showDeviceCorrection(): void {
     this.#answered = true;
     this.#host.requestUpdate();
+  }
+
+  laterMessage(words: ClockWords): string {
+    return this.#setHere ? words.laterAfterSet : words.later;
   }
 
   deviceError(words: ClockWords): string | undefined {
@@ -532,7 +583,7 @@ export class ClockWait<Selected extends { status: "selected" }> {
     const device = this.#device;
     const problem = renderClockProblem(
       shown.comparisonInDialog ? undefined : this.#problem,
-      this.#setHere ? { ...words, later: words.laterAfterSet } : words,
+      { ...words, later: this.laterMessage(words) },
       clock,
       {
         answered: this.#answered,

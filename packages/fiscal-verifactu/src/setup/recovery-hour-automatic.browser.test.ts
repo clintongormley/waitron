@@ -117,7 +117,10 @@ function confirmThen(afterConfirm: "later" | "second-clock", again: unknown = cl
 /** Focuses the clock question's own Confirm the time button and presses Enter on it. */
 async function pressConfirm(el: Entry) {
   const confirm = await vi.waitFor(() => {
-    const found = el.shadowRoot!.querySelector<LitElement>("[data-test=confirm-time]");
+    const found =
+      el
+        .shadowRoot!.querySelector("wt-box-time-dialog")
+        ?.shadowRoot?.querySelector<LitElement>("[data-box-time=yes]") ?? null;
     expect(found).not.toBeNull();
     return found!;
   });
@@ -279,13 +282,33 @@ describe("automatic restore", () => {
     }
   });
 
-  it("shows the clock question unchanged when the box cannot check its time", async () => {
+  it("asks once and continues once after Yes, even when the person first corrects the device", async () => {
     const prepare = box([selected], noInternet);
     const el = await mount(prepare);
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[data-test=clock-confirm]")).not.toBeNull(),
-    );
+    const ready = events(el, "recovery-ready");
+    const dialog = () => el.shadowRoot!.querySelector("wt-box-time-dialog");
+    const choice = (name: string) =>
+      dialog()?.shadowRoot?.querySelector<HTMLElement>(`[data-box-time=${name}]`);
+    await vi.waitFor(() => expect(choice("no")).toBeTruthy());
+    expect(dialog()!.hasAttribute("seconds")).toBe(true);
+    expect(choice("close")).toBeTruthy();
+    expect(dialog()!.querySelector("wt-language-chooser")).toBeNull();
+    await userEvent.click(choice("no")!);
+    await vi.waitFor(() => expect(choice("check-again")).toBeTruthy());
     expect(actions(prepare)).toEqual(["clock-challenge", "compare-clocks"]);
+    await userEvent.click(choice("check-again")!);
+    await pressConfirm(el);
+    await vi.waitFor(() => expect(ready).toHaveLength(1));
+    expect(dialog()).toBeNull();
+    expect(actions(prepare)).toEqual([
+      "clock-challenge",
+      "compare-clocks",
+      "clock-challenge",
+      "compare-clocks",
+      "clock-challenge",
+      "compare-clocks",
+      "select",
+    ]);
   });
 
   it("a refused authority key is handed to the page", async () => {
@@ -460,7 +483,7 @@ describe("automatic restore", () => {
 
   it.each([
     ["a countdown", clock, "[data-test=hour-wait] [role=status]"],
-    ["the clock question again", noInternet, "[data-test=clock-confirm] [role=status]"],
+    ["the clock question again", noInternet, "wt-box-time-dialog"],
   ] as const)(
     "Check again pressed from the keyboard hands focus to %s that replaces it",
     async (_answer, again, selector) => {
@@ -482,38 +505,59 @@ describe("automatic restore", () => {
     await pressConfirm(el);
     const status = "[data-test=clock-wait] [role=status]";
     await vi.waitFor(() => expect(el.shadowRoot!.querySelector(status)).not.toBeNull());
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector(status)),
-    );
+    const dialog = el.shadowRoot!.querySelector("wt-box-time-dialog")!;
+    expect(dialog.querySelector(status)).not.toBeNull();
+    await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(dialog));
+    expect(dialog.shadowRoot!.activeElement).toBe(dialog.shadowRoot!.querySelector("[autofocus]"));
   });
 
   it("answering which time is correct hands focus to the Check again left", async () => {
     const el = await mount(box([selected], { ...clock, disagreement: true }));
-    const choice = await vi.waitFor(() => {
-      const found = el.shadowRoot!.querySelector<HTMLElement>("[data-test=server-correct]");
-      expect(found).not.toBeNull();
-      return found!;
+    const root = () => el.shadowRoot!.querySelector("wt-box-time-dialog")?.shadowRoot;
+    await vi.waitFor(() => expect(root()?.querySelector("[data-box-time=server]")).toBeTruthy());
+    await userEvent.click(root()!.querySelector<HTMLElement>("[data-box-time=server]")!);
+    await vi.waitFor(() => {
+      const check = root()?.querySelector("[data-box-time=check-again]");
+      expect(check).toBeTruthy();
+      expect(root()?.activeElement).toBe(check);
     });
-    await userEvent.click(choice);
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[data-test=correct-device]")).not.toBeNull(),
-    );
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.activeElement).toBe(
-        el.shadowRoot!.querySelector("[data-test=compare]"),
-      ),
-    );
   });
 
-  it("focus moved elsewhere while Confirm the time is answered stays there", async () => {
+  it("keeps Close available while Yes awaits a reply", async () => {
+    let release!: () => void;
+    const prepare = refusedAfterConfirm(new Promise<void>((resolve) => (release = resolve)));
+    const el = await mount(prepare);
+    el.addEventListener("recovery-cancel", () => el.remove());
+    const cancelled = events(el, "recovery-cancel");
+    try {
+      await pressConfirm(el);
+      const dialog = el.shadowRoot!.querySelector("wt-box-time-dialog")!;
+      expect(dialog.view.kind).toBe("loading");
+      await userEvent.click(
+        dialog.shadowRoot!.querySelector<HTMLElement>("[data-box-time=close]")!,
+      );
+      expect(cancelled).toHaveLength(1);
+    } finally {
+      release();
+    }
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(actions(prepare)).toEqual([
+      "clock-challenge",
+      "compare-clocks",
+      "clock-challenge",
+      "compare-clocks",
+    ]);
+  });
+
+  it("focus moved to another dialog while Yes is answered stays there", async () => {
     let release!: () => void;
     const hold = new Promise<void>((resolve) => (release = resolve));
     const el = await mount(refusedAfterConfirm(hold));
-    const elsewhere = document.createElement("input");
+    const elsewhere = document.createElement("dialog");
     document.body.append(elsewhere);
     hosts.push(elsewhere);
     await pressConfirm(el);
-    elsewhere.focus();
+    elsewhere.showModal();
     release();
     await vi.waitFor(() =>
       expect(el.shadowRoot!.querySelector("[data-test=compare]")).not.toBeNull(),

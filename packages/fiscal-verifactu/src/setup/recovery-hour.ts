@@ -4,6 +4,7 @@ import { baseStyles, draftScopeFor, type DraftScope } from "@waitron/ui";
 import { browserTimeZone, classifySavedTimeZone, formatZoneName } from "@waitron/shared";
 import type {
   ModuleRecoveryCredentials,
+  ModuleRecoveryRetry,
   ModulePromotionEntry,
   SetupContribution,
 } from "@waitron/module/src/setup-contract.js";
@@ -11,7 +12,14 @@ import { refusedKeyName } from "@waitron/recovery-pack/src/i18n/master-key-field
 import { isMinuteIdentity } from "../hour-identity.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import { ClockWait, readClocks, record, validWait, type ClockComparison } from "./clock-wait.js";
+import {
+  clockWindow,
+  ClockWait,
+  readClocks,
+  record,
+  validWait,
+  type ClockComparison,
+} from "./clock-wait.js";
 import { checkVenueStyles, detailRow, focusNewScreen } from "./check-venue.js";
 import {
   emergencyClockWords,
@@ -86,6 +94,13 @@ export class RecoveryHourEntry extends LitElement {
         accent-color: var(--wt-color-primary);
         flex-shrink: 0;
       }
+      :host([restore-countdown]) [data-test="clock-wait"] ul {
+        margin: 0;
+        padding-inline-start: var(--wt-space-4);
+      }
+      :host([restore-countdown]) [data-test="clock-wait"] p {
+        margin-block: 0 var(--wt-space-2);
+      }
       :host([restore-countdown]) [data-test="remaining"] {
         display: block;
         font-size: var(--wt-font-size-xl);
@@ -105,6 +120,8 @@ export class RecoveryHourEntry extends LitElement {
   @state() private comparison?: ClockComparison;
   @state() private error = false;
   #failure: unknown;
+  #pendingQuestion?: { kind: "loading" };
+  #retry?: ModuleRecoveryRetry;
   @state() private keyError = false;
   #generation = 0;
   #scope?: DraftScope<Draft>;
@@ -152,6 +169,7 @@ export class RecoveryHourEntry extends LitElement {
     }
   }
   override updated(): void {
+    if (!isPromotion(this.context)) this.context.showRetry?.(this.#retry);
     const shown = this.#wait.result?.status === "selected" && !isAutomatic(this.context);
     const root = this.shadowRoot!;
     if (shown && !this.#selectionShown) focusNewScreen(root, root.querySelector("h3"));
@@ -162,7 +180,17 @@ export class RecoveryHourEntry extends LitElement {
     const clockShown = `${this.#wait.problem?.kind}:${answered}`;
     const fallen = focusFallen();
     const removed = this.#focused !== undefined && !this.#focused.isConnected;
-    if (heading && !this.#clockAsked) focusNewAsk(this, root, heading);
+    const dialog = root.querySelector("wt-box-time-dialog");
+    if (dialog && clockShown !== this.#clockShown) {
+      void dialog.updateComplete.then(() => {
+        if (focusFallen())
+          dialog.shadowRoot
+            ?.querySelector<HTMLElement>(
+              "[autofocus], [data-box-time=check-again], [data-box-time=yes], [data-box-time=server]",
+            )
+            ?.focus();
+      });
+    } else if (heading && !this.#clockAsked) focusNewAsk(this, root, heading);
     else if (answered && !this.#clockAnswered) focusNewScreen(root, compare);
     // A change that removed what had focus in the step hands focus to what the step now offers.
     else if (
@@ -231,6 +259,7 @@ export class RecoveryHourEntry extends LitElement {
     this.#timeConfirmedBy = undefined;
     this.busy = false;
     this.sending = undefined;
+    this.#pendingQuestion = undefined;
     this.comparison = undefined;
     this.error = false;
     this.keyError = false;
@@ -371,7 +400,13 @@ export class RecoveryHourEntry extends LitElement {
       this.comparison = comparison;
       const { clock } = comparison;
       if (clock.releaseBlocked || clock.rangeBlocked) return this.#wait.show();
-      if (!clock.secondClock) return this.#wait.waitForSecondClock();
+      if (
+        !clock.secondClock ||
+        (!isPromotion(context) &&
+          clock.disagreement &&
+          !clock.usable.some((reading) => reading.source === "browser"))
+      )
+        return this.#wait.waitForSecondClock();
       const select = this.#wait.toSelect(comparison);
       if (!select) return;
       const selected = await call({ action: "select", ...select });
@@ -407,6 +442,7 @@ export class RecoveryHourEntry extends LitElement {
     } finally {
       if (current()) {
         this.busy = false;
+        this.#pendingQuestion = undefined;
         this.sending = undefined;
         if (ready)
           this.dispatchEvent(new CustomEvent("recovery-ready", { bubbles: true, composed: true }));
@@ -427,6 +463,7 @@ export class RecoveryHourEntry extends LitElement {
       if (current()) this.busy = false;
     }
     if (again && current()) await this.#run(true);
+    else if (current()) this.#pendingQuestion = undefined;
   }
   override render() {
     const locale = fiscalSetupLocale(this.locale);
@@ -477,6 +514,39 @@ export class RecoveryHourEntry extends LitElement {
                 : "proceed");
     const action = !ticked(context) ? undefined : quiet && step === "proceed" ? "tryAgain" : step;
     const enabled = !sending && (action !== "proceed" || this.draft.detailsCorrect);
+    const press = () => {
+      if (this.busy) return;
+      if (action === "proceed" || action === "tryAgain") this.#confirmed = true;
+      void this.#run();
+      this.sending = this.busy ? action : undefined;
+    };
+    const error = this.error ? (promote ? this.#refusal(this.#failure) : words.failed) : "";
+    const ask =
+      this.busy && this.#pendingQuestion
+        ? this.#pendingQuestion
+        : !promote
+          ? this.#wait.comparisonView(clock, words)
+          : undefined;
+    const blocked = clock?.rangeBlocked
+      ? words.rangeBlocked
+      : clock?.releaseBlocked
+        ? words.blocked
+        : "";
+    this.#retry = undefined;
+    if (!ask && !promote && context.showRetry && !this.keyError) {
+      if (problem === "in-use") this.#retry = { error: words.inUse };
+      else if (action)
+        this.#retry = {
+          error: error || (problem === "later" ? this.#wait.laterMessage(words) : blocked),
+          action: {
+            label:
+              action === "compareAgain" ? emergencyClockWords[locale].compareAgain : words[action],
+            busy: Boolean(sending),
+            press,
+          },
+        };
+    }
+    if (this.#retry && problem !== "disagreement") return nothing;
     const selectedHour = result?.status === "selected" ? result : undefined;
     const editable = !selectedHour && !this.#confirmed && !sending;
     const clockHeading =
@@ -493,10 +563,53 @@ export class RecoveryHourEntry extends LitElement {
     }
     // An automatic restore leaves a refused key to its page, which asked for it.
     if (
-      (quiet && (selectedHour || (this.busy && !sending && !problem && !this.#wait.counting))) ||
+      (quiet &&
+        (selectedHour || (this.busy && !sending && !ask && !problem && !this.#wait.counting))) ||
       (!isPromotion(context) && this.keyError)
     )
       return nothing;
+    const clockProblem = this.#wait.renderProblem(
+      words,
+      clock,
+      locale,
+      displayZone,
+      () => void this.#setClock(),
+      { press: () => void this.#run(false, true), busy: this.busy },
+      emergencyWords
+        ? {
+            named: (abbreviation, instant) => {
+              const name = timeZoneLabel(locale, displayZone, instant);
+              return name === abbreviation ? name : `${name} (${abbreviation})`;
+            },
+            note: zoneNote,
+          }
+        : undefined,
+    );
+    if (!promote && (ask || problem === "second-clock"))
+      return clockWindow(
+        locale,
+        displayZone,
+        ask ?? { kind: "waiting" },
+        (event) => {
+          event.stopPropagation();
+          const choice = event.detail.action;
+          if (choice === "close") {
+            this.dispatchEvent(new Event("recovery-cancel"));
+            return;
+          }
+          if (this.busy || !ask) return;
+          if (choice === "correct") {
+            this.#wait.showDeviceCorrection();
+            return;
+          }
+          if (choice === "device" || choice === "yes" || choice === "check-again") {
+            this.#pendingQuestion = { kind: "loading" };
+            if (choice === "device") void this.#setClock();
+            else void this.#run(false, choice === "yes");
+          }
+        },
+        ask ? nothing : clockProblem,
+      );
     const title = words.promotionHeading;
     return html`${quiet ? nothing : selectedHour ? html`<div role="status"><h3 tabindex="-1">${title}</h3></div>` : html`<h3>${title}</h3>`}
       <div data-test="check-venue" ?hidden=${selectedHour !== undefined}>
@@ -512,11 +625,7 @@ export class RecoveryHourEntry extends LitElement {
                   ${detailRow(words.zone, displayZone === "UTC" ? "UTC" : timeZoneLabel(locale, displayZone, Date.now()))}
                 </dl>`
         }
-        ${
-          clock
-            ? html`${clock.releaseBlocked || clock.rangeBlocked ? html`<p role="status">${clock.rangeBlocked ? words.rangeBlocked : words.blocked}</p>` : nothing}`
-            : nothing
-        }
+        ${blocked ? html`<p role="status">${blocked}</p>` : nothing}
         ${
           quiet
             ? nothing
@@ -531,41 +640,17 @@ export class RecoveryHourEntry extends LitElement {
               >`
         }
         ${clockHeading ? html`<h2 data-test="clock-heading" tabindex="-1">${clockHeading}</h2>` : nothing}
-        ${this.#wait.renderProblem(
-          words,
-          clock,
-          locale,
-          displayZone,
-          () => void this.#setClock(),
-          { press: () => void this.#run(false, true), busy: this.busy },
-          emergencyWords
-            ? {
-                named: (abbreviation, instant) => {
-                  const name = timeZoneLabel(locale, displayZone, instant);
-                  return name === abbreviation ? name : `${name} (${abbreviation})`;
-                },
-                note: zoneNote,
-              }
-            : undefined,
-        )}
-        ${this.#wait.counting ? this.#wait.renderWait(words) : nothing}
+        ${clockProblem} ${this.#wait.counting ? this.#wait.renderWait(words) : nothing}
       </div>
-      <wt-form-actions
-        .error=${this.error ? (promote ? this.#refusal(this.#failure) : words.failed) : ""}
-      >
+      <wt-form-actions .error=${this.#retry ? "" : error}>
         ${
-          action
+          action && !this.#retry
             ? html`<wt-button
                 data-test="compare"
                 variant=${enabled || sending ? "primary" : "secondary"}
                 ?disabled=${!enabled}
                 ?loading=${Boolean(sending)}
-                @click=${() => {
-                  if (this.busy) return;
-                  if (action === "proceed" || action === "tryAgain") this.#confirmed = true;
-                  void this.#run();
-                  this.sending = this.busy ? action : undefined;
-                }}
+                @click=${press}
                 >${words[action]}</wt-button
               >`
             : nothing

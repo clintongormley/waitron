@@ -167,9 +167,11 @@ master key changes (the same file's "a file that could not be read because its s
 on the page before, until %s").
 
 "Getting ready to restore" then compares the clocks by itself, counts down the box's wait and starts
-the restore automatically. When the box cannot check its time over the internet, check both times before
-choosing **Confirm the time** (`packages/fiscal-verifactu/src/setup/recovery-hour-automatic.browser.test.ts`,
-"shows the clock question unchanged when the box cannot check its time"). **Cancel** goes back to "Restore this
+the restore automatically. If **Check the time** opens, compare both clocks before choosing
+**Yes**. If both agree but are wrong, choose **No**, correct this device and choose **Check again**
+(`packages/fiscal-verifactu/src/setup/recovery-hour-automatic.browser.test.ts`,
+"asks once and continues once after Yes, even when the person first corrects the device").
+**Close** in the window or **Cancel** on the page goes back to "Restore this
 backup?" with the ticks kept and nothing restored (`restore-check.test.ts`, "Cancel goes back with the
 ticks kept and nothing sent").
 
@@ -231,23 +233,21 @@ new restore event with its own countdown"). Keep the page open. At zero the page
 the box again by itself.
 
 - **No second clock** (the box's time service is not synchronised, and the page is on the box
-  itself): the page says the box's time must be correct and it cannot check it over the
+  itself). The same wait applies when the box and internet disagree and the browser has no
+  reading. The page says the box's time must be correct and it cannot check it over the
   internet, then lists two choices: fix the internet connection, or open the page at the address it
   names (the box's first network address, or `waitron.local` when it has none) on a phone or till on the venue's network and carry
   on there. It checks again about every 15 seconds and carries on by itself (`recovery-hour.browser.test.ts`,
-  "with no second clock it explains itself and carries on when the internet arrives", and "with no
-  second clock it lists the two ways on, naming the box's address, then says the box's screen does
-  not count (%s)").
+  "%s it explains itself and carries on when the clocks agree", and "with no
+  second clock it lists the two ways on, naming the box's address, then says the box's screen cannot
+  confirm the time (%s)").
 - **The clocks differ by more than 30 seconds** (the box's time service is not synchronised): the
-  page shows the box's time and this device's, and asks which is correct; **The box** and
-  **Both times are wrong** say to correct this device's time and reconnect to the box, and **This
-  device** sets the box's clock. It does not
-  retry by itself; press **Compare the clocks again**, which
-  carries on once the clocks agree, except that when the box cannot check its
-  time over the internet it shows both times and waits for **Confirm the time** (`recovery-hour.browser.test.ts`, "a clock
-  refusal shows each clock's reading and no countdown, and waits for Compare the clocks again", and
-  "Compare the clocks again with no internet time, once the clocks agree, offers Confirm the time and
-  sends no select until it is pressed").
+  **Check the time** window asks which clock is correct. Choose **This device** to set the
+  box's clock from this device. If you choose **The box** or **Both times are wrong**, correct
+  this device's time, reconnect to the box and choose **Check again**. If the clocks agree
+  and internet time is still unavailable, check both times before choosing **Yes**
+  (`recovery-hour.browser.test.ts`, "asks again if the clocks differed after Yes and the device
+  was corrected").
 - **The minute this box would use is already taken**. The page counts down to the next free
   minute (`packages/fiscal-verifactu/src/setup/recovery-hour-words.ts`, `restoreWaitWords`).
   If one of those
@@ -261,7 +261,7 @@ the box again by itself.
   (`minute_in_use`, with no time; `packages/fiscal-verifactu/src/hour-selection.test.ts`, "a pick is
   refused when a record naming its own minute appears after it").
 - **The box’s clock is earlier than a time it has already used**. The clock has gone back behind the minute this attempt chose. Once the box’s clock reaches that time,
-  press **Compare the clocks again**
+  press **Check again** beside **Cancel**
   (`packages/fiscal-verifactu/src/hour-selection.test.ts`, "a backward clock refuses existing
   material and retains its spent hour"; `recovery-hour.browser.test.ts`, "a later minute in use is
   explained and does not count down", and the "a later minute is already in use" row of "while %s

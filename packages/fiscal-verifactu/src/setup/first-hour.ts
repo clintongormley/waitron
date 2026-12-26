@@ -1,17 +1,15 @@
-import { LitElement, html, nothing, type PropertyValues } from "lit";
+import { LitElement, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { InitialSetupActions } from "@waitron/module/src/setup-contract.js";
 import { isMinuteIdentity } from "../hour-identity.js";
 import type { BoxTimeAction, BoxTimeView } from "@waitron/ui/src/components/wt-box-time-dialog.js";
-import "@waitron/ui/src/components/wt-box-time-dialog.js";
-import "@waitron/ui/src/components/wt-language-chooser.js";
 import {
+  clockWindow,
   ClockWait,
   browserOnBox,
   clockProblem,
   clockRowStrings,
   clockWaitValencia,
-  middle,
   readClocks,
   record,
   validWait,
@@ -243,21 +241,7 @@ export class FirstSetupHour extends LitElement {
       (sending === "yes" || sending === "device" || sending === "check-again")
     )
       return { ...this.#clockInFlight, sending, error: undefined };
-    const problem = this.#wait.problem?.kind;
-    if (problem !== "confirm" && problem !== "disagreement") return;
-    const readings = this.comparison?.clock.usable;
-    const box = readings?.find((reading) => reading.source === "box");
-    const device = readings?.find((reading) => reading.source === "browser");
-    if (!box || (!device && problem === "disagreement")) return;
-    return {
-      kind: "ask",
-      boxAt: middle(box),
-      deviceAt: device && middle(device),
-      differs: problem === "disagreement",
-      correcting: this.#wait.answered,
-      checkAgain: true,
-      error: this.#wait.deviceError(words),
-    };
+    return this.#wait.comparisonView(this.comparison?.clock, words);
   }
   #clockAction(event: CustomEvent<{ action: BoxTimeAction }>, view: ClockView): void {
     event.stopPropagation();
@@ -295,23 +279,26 @@ export class FirstSetupHour extends LitElement {
     if (this.testing || result?.status === "selected") return nothing;
     const problem = this.#wait.problem?.kind;
     const clockView = this.#clockView(t);
-    const locale = this.locale === "en" ? "en-GB" : this.locale === "es" ? "es-ES" : this.locale;
     if (!clockView && problem !== "second-clock") return nothing;
-    return html`<wt-box-time-dialog
-      ?required=${!!clockView}
-      seconds
-      .locale=${locale}
-      .timeZone=${venue.timeZone}
-      open
-      .view=${clockView ?? { kind: "waiting" }}
-      @wt-box-time-action=${(event: CustomEvent<{ action: BoxTimeAction }>) => {
+    return clockWindow(
+      this.locale,
+      venue.timeZone,
+      clockView ?? { kind: "waiting" },
+      (event) => {
         if (clockView) this.#clockAction(event, clockView);
         else if (event.detail.action === "close") this.api.cancelSelection?.();
-      }}
-    >
-      <wt-language-chooser slot="help" .active=${locale} below-only></wt-language-chooser>
-      ${problem === "second-clock" ? this.#wait.renderProblem(t, clock, this.locale, venue.timeZone, () => void this.#setClock()) : nothing}
-    </wt-box-time-dialog>`;
+      },
+      problem === "second-clock"
+        ? this.#wait.renderProblem(
+            t,
+            clock,
+            this.locale,
+            venue.timeZone,
+            () => void this.#setClock(),
+          )
+        : nothing,
+      { required: !!clockView },
+    );
   }
 }
 declare global {
