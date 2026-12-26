@@ -666,7 +666,13 @@ it("serves dashboard pages and assets directly, never arbitrary main-app root ha
     const local = new Hono();
     local.all("*", (c) => c.text("main handler must not run"));
     const staff = createStaffApp(local, async () => "https://staff.example.test", { root });
-    for (const path of ["/", "/account?token=example", "/private-server-handler"]) {
+    for (const path of [
+      "/",
+      "/account?token=example",
+      "/orders/view/open",
+      "/rota",
+      "/fiscal-filing/case/123",
+    ]) {
       const response = await staff.request(`https://staff.example.test${path}`, {
         headers: { Accept: "text/html" },
       });
@@ -681,6 +687,13 @@ it("serves dashboard pages and assets directly, never arbitrary main-app root ha
         })
       ).status,
     ).toBe(200);
+    for (const path of ["/private-server-handler", "/recovery/fiscal-conflict", "/orders-other"]) {
+      const response = await staff.request(`https://staff.example.test${path}`, {
+        headers: { Accept: "text/html" },
+      });
+      expect(await response.text()).not.toContain("main handler must not run");
+      expect.soft(response.status, path).toBe(404);
+    }
     const asset = await staff.request("https://staff.example.test/assets/app-hash.js");
     expect(await asset.text()).toBe("dashboard asset");
     expect(asset.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");

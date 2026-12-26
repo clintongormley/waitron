@@ -150,6 +150,75 @@ export async function installStaffCertificate(
   await writeFileDurable(join(stateDir, CLOUD_STAFF_CERT_FILE), chain, 0o600);
 }
 
+// Only named Dashboard screens may use the outside SPA fallback. Child paths
+// belong to the screen, and public recovery pages stay on the box.
+const outsideScreens = new Set([
+  "access-roles",
+  "account",
+  "adjustment-reasons",
+  "adjustment-report",
+  "alerts",
+  "appearance",
+  "approvals",
+  "backup",
+  "bookings",
+  "box-status",
+  "check-card-payments",
+  "cloud",
+  "courses",
+  "demo-printer",
+  "device-profiles",
+  "devices",
+  "diagnostics",
+  "email",
+  "extras",
+  "find",
+  "fiscal-filing",
+  "floor-plan",
+  "floor-plans",
+  "handover-intervals",
+  "hours",
+  "images",
+  "invoices",
+  "login",
+  "menus",
+  "modules",
+  "my-hours",
+  "my-schedule",
+  "opening-hours",
+  "options",
+  "orders",
+  "overview",
+  "payments",
+  "periods",
+  "planned-actual",
+  "prep-stations",
+  "printers",
+  "products",
+  "purchases",
+  "rota",
+  "sales",
+  "servers",
+  "set-menus",
+  "staff",
+  "staff-roles",
+  "time-corrections",
+  "translations",
+  "units",
+  "vat-return",
+  "venue-operations",
+  "venue-settings",
+  "ways-to-order",
+]);
+
+function outsidePage(path: string): boolean {
+  return (
+    path === "/" ||
+    path === "/settings/servers" ||
+    (isDashboardPath(path) && outsideScreens.has(path.split("/")[1]!))
+  );
+}
+
 const outsideGuides = new Set(
   GUIDE_LANGUAGES.flatMap((language) => GUIDE_PAGES.map((page) => `/help/${language}/${page}`)),
 );
@@ -213,7 +282,7 @@ export function createStaffApp(
     for (const gate of pages.gates ?? []) dashboard.use("*", gate);
     mountSpa(
       dashboard,
-      { root: pages.root, basePath: "", navigationPath: isDashboardPath, frameSelfOnly: true },
+      { root: pages.root, basePath: "", navigationPath: outsidePage, frameSelfOnly: true },
       log,
     );
   }
@@ -240,7 +309,7 @@ export function createStaffApp(
     const path = url.pathname;
     if (/%2f|%5c|%00/i.test(path)) return c.notFound();
     const read = c.req.method === "GET" || c.req.method === "HEAD";
-    if (read && (isDashboardPath(path) || isDashboardAssetPath(path)))
+    if (read && (outsidePage(path) || isDashboardAssetPath(path)))
       return dashboard.fetch(c.req.raw, c.env);
     const allowed =
       outsideManagement(c.req.method, path) ||
