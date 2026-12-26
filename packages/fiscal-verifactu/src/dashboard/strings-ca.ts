@@ -226,11 +226,6 @@ export const ca: Record<AeatCertificateKey, string> = {
   "fiscal_filing.warnings.record.flagged_unknown":
     "Una factura conté un detall que l’AEAT accepta però pot assenyalar. Registrat ({time}).",
   "fiscal_filing.warnings.record.fields": "Camps i codis de comprovació",
-  "fiscal_filing.warnings.not_checked": "Mesos sense comprovar del tot amb la llista de l’AEAT",
-  "fiscal_filing.warnings.not_checked.named":
-    "{month}: la llista de l’AEAT té registres que Waitron no ha pogut comparar, de manera que aquestes factures estan sense comprovar: {numbers}.",
-  "fiscal_filing.warnings.not_checked.unplaced":
-    "{month}: la llista de l’AEAT té registres que Waitron no ha pogut comparar ({count}) i no pot saber de quines factures són.",
   "fiscal_filing.history": "Possibles buits a l’historial",
   "fiscal_filing.history.not_issued": "Factures que té l’AEAT i que aquest servidor no ha emès",
   "fiscal_filing.history.not_issued.line":
@@ -516,8 +511,6 @@ export const valencia: Partial<Record<AeatCertificateKey, string>> = {
     "L’AEAT té la factura {number}, però este servidor no l’ha emesa.",
   "fiscal_filing.conflict.no_evidence":
     "No s’ha guardat la resposta de l’AEAT per a la factura {number}.",
-  "fiscal_filing.warnings.not_checked.named":
-    "{month}: la llista de l’AEAT té registres que Waitron no ha pogut comparar, de manera que estes factures estan sense comprovar: {numbers}.",
   "fiscal_filing.warnings.bounded":
     "Es mostren els {shown} avisos més recents d’un total de {total}. Exporta’ls per a vore’ls tots.",
   "fiscal_filing.warnings.reply": "Respostes de l’AEAT que no coincidixen amb l’enviament",

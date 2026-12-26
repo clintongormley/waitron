@@ -1,6 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { markIncidentHandled, recordIncident, recordIncidentOnce } from "@waitron/core";
+import { markIncidentHandled, recordIncident } from "@waitron/core";
 import { incidents, withTransaction, type Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { AppError, jobOrigin } from "@waitron/shared";
@@ -12,7 +12,6 @@ import { staticResolver } from "../test/write-path-fixtures.js";
 import { appendToChain, type PendingRegistro } from "./chain.js";
 import { DEFAULT_SKIP_RETRY_MS, drain } from "./drain.js";
 import { readFilingWarnings } from "./filing-warnings.js";
-import type { NotCheckedEntry } from "./filing-overview-types.js";
 import { verifactuRecords } from "./schema/verifactu-records.js";
 import { altaFor, anulacionFor, seedNode, seedSale, type SeededNode } from "./testing/seed.js";
 
@@ -304,27 +303,6 @@ describe("readFilingWarnings", () => {
       AT_TWO.toISOString(),
       AT_ONE.toISOString(),
     ]);
-  });
-
-  it("lists every month of the open alert for months not fully checked, whatever the limit", async () => {
-    const periods: NotCheckedEntry[] = [
-      { month: "2026-07", numbers: "S1/1" },
-      { month: "2026-08", unplaced: true, count: 2 },
-    ];
-    await inTx((tx) =>
-      recordIncidentOnce(tx, {
-        origin: jobOrigin("fiscal_filing"),
-        error: new AppError("fiscal.reconcile_not_checked", { periods }),
-        severity: "warning",
-        detectedAt: AT_ONE,
-      }),
-    );
-    expect(await inTx((tx) => readFilingWarnings(tx, { limit: 1 }))).toEqual({
-      replyMismatches: [],
-      recordWarnings: [],
-      notChecked: periods,
-      total: 2,
-    });
   });
 
   it("names only the listed fields, at every level, and carries no AEAT reference or issuer tax number", async () => {

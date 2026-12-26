@@ -144,14 +144,26 @@ describe("a record AEAT returned that could not be read", () => {
 });
 
 describe("the alert for a month not fully checked", () => {
-  const august: VerifactuClient = {
+  const naming = (...numbers: string[]): VerifactuClient => ({
     submit: () => Promise.reject(new Error("a check sends nothing")),
     consultar: async () => ({
       ResultadoConsulta: "ConDatos",
       IndicadorPaginacion: "N",
       registros: [],
-      registrosNoLeidos: [{ motivo: "unreadable", NumSerieFactura: "S1/3" }],
+      registrosNoLeidos: numbers.map((number) => ({
+        motivo: "unreadable",
+        NumSerieFactura: number,
+      })),
     }),
+  });
+  const handle = async () => {
+    const [{ id } = { id: "" }] = await alerts();
+    await withTransaction(suite.db, async (tx) => {
+      await tx
+        .insert(persons)
+        .values(withFoldedPersonKeys([{ id: "p-1", displayName: "Manager" }]));
+      await markIncidentHandled(tx, { id, personId: "p-1", handledAt: NOW });
+    });
   };
 
   it("stays one alert while nothing changes, and goes when the month is checked in full", async () => {
@@ -172,8 +184,8 @@ describe("the alert for a month not fully checked", () => {
     expect(await periods()).toEqual([[JULY]]);
   });
 
-  it("names at most 20 invoices and says how many more there are", async () => {
-    const many = Array.from({ length: 22 }, (_, i) => `X/${10 + i}`);
+  it("names the first five invoices and says how many more there are", async () => {
+    const many = Array.from({ length: 7 }, (_, i) => `X/${i + 1}`);
     await run(
       answering((record) =>
         record.includes(">S1/1<")
@@ -185,12 +197,13 @@ describe("the alert for a month not fully checked", () => {
           : record,
       ),
     );
-    const numbers = `${many.slice(0, 20).join(", ")} +2`;
-    expect(await periods()).toEqual([[{ month: "2026-07", numbers }]]);
+    expect(await periods()).toMatchObject([
+      [{ month: "2026-07", numbers: "X/1, X/2, X/3, X/4, X/5 +2" }],
+    ]);
   });
 
   it("adds a second month to the first, and keeps the one still not checked", async () => {
-    await run(august, "08");
+    await run(naming("S1/3"), "08");
     await run(unread("S1/1"));
     const AUGUST = { month: "2026-08", numbers: "S1/3" };
     expect(await periods()).toEqual([[JULY, AUGUST]]);
@@ -200,16 +213,20 @@ describe("the alert for a month not fully checked", () => {
 
   it("does not come back for the same invoices once a person marked it handled", async () => {
     await run(unread("S1/1"));
-    const [{ id } = { id: "" }] = await alerts();
-    await withTransaction(suite.db, async (tx) => {
-      await tx
-        .insert(persons)
-        .values(withFoldedPersonKeys([{ id: "p-1", displayName: "Manager" }]));
-      await markIncidentHandled(tx, { id, personId: "p-1", handledAt: NOW });
-    });
+    await handle();
     await run(unread("S1/1"));
     expect(await alerts()).toEqual([]);
     await run(unread("S2/1"));
     expect(await periods()).toEqual([[{ month: "2026-07", numbers: "S2/1" }]]);
+  });
+
+  it("comes back when only an invoice it does not name changed", async () => {
+    const first = ["X/1", "X/2", "X/3", "X/4", "X/5"];
+    await run(naming(...first, "X/6"));
+    await handle();
+    await run(naming(...first, "X/6"));
+    expect(await alerts()).toEqual([]);
+    await run(naming(...first, "X/7"));
+    expect(await alerts()).toHaveLength(1);
   });
 });

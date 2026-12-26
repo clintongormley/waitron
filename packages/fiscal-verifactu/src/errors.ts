@@ -2,7 +2,7 @@
 // declare a fresh ambient module of the same name.
 import "@waitron/shared";
 import type { CreditAdmission } from "@waitron/fiscal";
-import type { NotCheckedEntry } from "./filing-overview-types.js";
+import type { NotCheckedEntry } from "./reconcile-not-checked.js";
 
 export type Operacion = "Alta" | "Anulacion";
 

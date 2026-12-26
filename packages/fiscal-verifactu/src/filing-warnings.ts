@@ -1,5 +1,5 @@
 import "./errors.js";
-import { and, asc, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, count, desc, inArray, isNull, sql } from "drizzle-orm";
 import { incidents, type Transaction } from "@waitron/db";
 import type { ErrorParams } from "@waitron/shared";
 import type {
@@ -8,7 +8,6 @@ import type {
   ReplyMismatchView,
   WarnedRecordView,
 } from "./filing-overview-types.js";
-import { NOT_CHECKED, notCheckedEntries } from "./reconcile-not-checked.js";
 import { verifactuSubmissions } from "./schema/verifactu-submissions.js";
 import { verifactuRecords } from "./schema/verifactu-records.js";
 
@@ -21,8 +20,7 @@ const open = and(inArray(incidents.code, CODES), isNull(incidents.acknowledgedAt
 
 /**
  * The open alerts of the three codes, newest first, at most `limit` (null: every one), with the
- * records each names, and every line of the open alert for months not fully checked, by four
- * queries in the caller's transaction whatever the number listed.
+ * records each names, by three queries in the caller's transaction whatever the number listed.
  */
 export async function readFilingWarnings(
   tx: Transaction,
@@ -119,17 +117,7 @@ export async function readFilingWarnings(
       });
     }
   }
-  const [alert] = await tx
-    .select({ params: incidents.params })
-    .from(incidents)
-    .where(and(eq(incidents.code, NOT_CHECKED), isNull(incidents.acknowledgedAt)));
-  const notChecked = notCheckedEntries(alert?.params);
-  return {
-    replyMismatches,
-    recordWarnings,
-    ...(notChecked.length === 0 ? {} : { notChecked }),
-    total: counted!.n + notChecked.length,
-  };
+  return { replyMismatches, recordWarnings, total: counted!.n };
 }
 
 /** A stored alert's params are not checked when read back; a list that is missing or is not a

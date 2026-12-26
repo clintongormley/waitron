@@ -1,15 +1,22 @@
+import { createHash } from "node:crypto";
 import { and, eq, isNotNull } from "drizzle-orm";
 import { currentIncidentsOf, markIncidentHandled, recordIncidentOnce } from "@waitron/core";
 import { incidents, type Transaction } from "@waitron/db";
 import { AppError, jobOrigin, type ErrorParams } from "@waitron/shared";
 import "./errors.js";
-import type { NotCheckedEntry } from "./filing-overview-types.js";
 
-export const NOT_CHECKED = "fiscal.reconcile_not_checked";
+/** What one month's check left not checked; `month` is `YYYY-MM`. */
+export type NotCheckedEntry =
+  /** The first invoices, with how many more; `rest` tells two lists of those apart. */
+  | { month: string; numbers: string; rest?: string }
+  /** How many records name no invoice. */
+  | { month: string; unplaced: true; count: number };
+
+const NOT_CHECKED = "fiscal.reconcile_not_checked";
 const ORIGIN = jobOrigin("fiscal_filing");
-const NAMED = 20;
+const NAMED = 5;
 
-export function notCheckedEntries(params: unknown): NotCheckedEntry[] {
+function notCheckedEntries(params: unknown): NotCheckedEntry[] {
   const periods = (params as Partial<ErrorParams[typeof NOT_CHECKED]> | undefined)?.periods;
   return Array.isArray(periods) ? periods : [];
 }
@@ -28,12 +35,13 @@ export async function refreshNotCheckedAlert(
   const { open } = await currentIncidentsOf(tx, { origin: ORIGIN, code: NOT_CHECKED });
   const before = open === null ? [] : notCheckedEntries(open.params);
   const invoices = [...new Set(notChecked)].sort();
-  const more = invoices.length - NAMED;
+  const rest = invoices.slice(NAMED);
   const found: NotCheckedEntry[] = [];
   if (invoices.length > 0)
     found.push({
       month,
-      numbers: invoices.slice(0, NAMED).join(", ") + (more > 0 ? ` +${more}` : ""),
+      numbers: invoices.slice(0, NAMED).join(", ") + (rest.length > 0 ? ` +${rest.length}` : ""),
+      ...(rest.length > 0 && { rest: createHash("sha256").update(rest.join()).digest("hex") }),
     });
   if (unplaced > 0) found.push({ month, unplaced: true, count: unplaced });
   if (open === null && found.length === 0) return;
@@ -43,9 +51,7 @@ export async function refreshNotCheckedAlert(
     .from(incidents)
     .where(and(eq(incidents.code, NOT_CHECKED), isNotNull(incidents.acknowledgedBy)));
   const seen = new Set(
-    handled
-      .flatMap(({ params }) => notCheckedEntries(params))
-      .map((entry) => JSON.stringify(entry)),
+    handled.flatMap(({ params }) => notCheckedEntries(params).map((e) => JSON.stringify(e))),
   );
   const periods = [
     ...before.filter((entry) => entry.month !== month),

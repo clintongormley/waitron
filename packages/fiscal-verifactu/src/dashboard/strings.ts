@@ -224,11 +224,6 @@ const en = {
   "fiscal_filing.warnings.record.flagged_unknown":
     "An invoice has something AEAT accepts but may point out. Recorded: {time}.",
   "fiscal_filing.warnings.record.fields": "Fields and check codes",
-  "fiscal_filing.warnings.not_checked": "Months not fully checked against AEAT's list",
-  "fiscal_filing.warnings.not_checked.named":
-    "{month}: AEAT's list has records Waitron could not compare, so these invoices are not checked: {numbers}.",
-  "fiscal_filing.warnings.not_checked.unplaced":
-    "{month}: AEAT's list has records Waitron could not compare ({count}), and it cannot tell which invoices they are.",
   "fiscal_filing.history": "Possibly missing history",
   "fiscal_filing.history.not_issued": "Invoices AEAT holds that this box did not issue",
   "fiscal_filing.history.not_issued.line":
@@ -659,11 +654,6 @@ const es: Record<AeatCertificateKey, string> = {
   "fiscal_filing.warnings.record.flagged_unknown":
     "Una factura tiene algo que la AEAT acepta pero puede señalar. Registro: {time}.",
   "fiscal_filing.warnings.record.fields": "Campos y códigos de la comprobación",
-  "fiscal_filing.warnings.not_checked": "Meses sin comprobar del todo con la lista de la AEAT",
-  "fiscal_filing.warnings.not_checked.named":
-    "{month}: la lista de la AEAT tiene registros que Waitron no ha podido comparar, así que estas facturas están sin comprobar: {numbers}.",
-  "fiscal_filing.warnings.not_checked.unplaced":
-    "{month}: la lista de la AEAT tiene registros que Waitron no ha podido comparar ({count}) y no puede saber de qué facturas son.",
   "fiscal_filing.history": "Historial que puede faltar",
   "fiscal_filing.history.not_issued": "Facturas que la AEAT tiene y este servidor no emitió",
   "fiscal_filing.history.not_issued.line":
