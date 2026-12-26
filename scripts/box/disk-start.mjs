@@ -60,22 +60,22 @@ export function diskStartupAction(state) {
   )
     return "enroll";
   const masterSlots = state.masterSlots ?? 0;
-  if (state.tpmSlots === 1) {
-    if (
-      state.openedBy === "chip" &&
-      state.keySlots === 3 &&
-      state.emptyPassword === true &&
-      masterSlots === 0
-    )
-      return "remove-empty";
-    if (
-      state.emptyPassword === false &&
-      masterSlots <= 3 &&
-      state.keySlots === 2 + masterSlots &&
-      (state.openedBy === "chip" || (state.openedBy === "master" && masterSlots > 0))
-    )
-      return "ready";
-  }
+  if (
+    state.tpmSlots === 1 &&
+    state.openedBy === "chip" &&
+    state.keySlots === 3 &&
+    state.emptyPassword === true &&
+    masterSlots === 0
+  )
+    return "remove-empty";
+  if (
+    (state.tpmSlots === 1 || state.tpmSlots === 2) &&
+    state.emptyPassword === false &&
+    masterSlots <= 3 &&
+    state.keySlots === 1 + state.tpmSlots + masterSlots &&
+    (state.openedBy === "chip" || (state.openedBy === "master" && masterSlots > 0))
+  )
+    return "ready";
   throw Object.assign(new Error("disk_start.refused"), { code: "disk_start.refused" });
 }
 
@@ -118,7 +118,7 @@ export async function inspectEncryptedHostState({
     host.target !== hostRoot ||
     root.fstype !== "btrfs" ||
     host.fstype !== "btrfs" ||
-    root.fsroot !== "/@rootfs" ||
+    !["/@rootfs-a", "/@rootfs-b"].includes(root.fsroot) ||
     host.fsroot !== "/@host-state" ||
     !expectedRoot ||
     root.uuid !== expectedRoot ||
@@ -324,12 +324,15 @@ export async function changeDiskMasterSlot(
   const slots = masterSlotTokens(metadata);
   const occupied = (slot) => Object.hasOwn(metadata.keyslots, slot);
   const chips = Object.values(metadata.tokens).filter((token) => token.type === "systemd-tpm2");
+  const chipSlots = chips.flatMap((token) => token.keyslots);
   const installerSlots = Object.keys(metadata.keyslots).filter(
-    (slot) => !chips[0]?.keyslots.includes(slot) && !slots.some((master) => master.slot === slot),
+    (slot) => !chipSlots.includes(slot) && !slots.some((master) => master.slot === slot),
   );
   if (
-    chips.length !== 1 ||
-    chips[0].keyslots.length !== 1 ||
+    chips.length < 1 ||
+    chips.length > 2 ||
+    chips.some((token) => token.keyslots.length !== 1) ||
+    new Set(chipSlots).size !== chips.length ||
     installerSlots.length !== 1 ||
     slots.length !==
       Object.values(metadata.tokens).filter((token) => token.type === MASTER_TOKEN).length ||
