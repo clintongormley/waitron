@@ -328,6 +328,39 @@ it.each(["a reopened bill", "a closed bill"])(
   },
 );
 
+it.each(["open", "closed"])(
+  "tells staff of a refund on a bill reopened after the copy that held it %s",
+  async (there) => {
+    const old = await oldBox();
+    const { tabId: billId } = await seatedWith(old, "Steak", "House salad");
+    const pay = async () => (await sale.payPart(old, billId, { reader: "37.00" }))!;
+    const before = there === "closed" ? await pay() : undefined;
+    const spare = await takeOver(old);
+    const paid = before ?? (await pay());
+    await saladOff(old, billId);
+    await giveBackUnheard(old, { billId, paid });
+    const pass = await returning(old, spare);
+    expect(await pass()).toBe("confirmed");
+    const told = await uncorrected(spare);
+    expect(told).toMatchObject([{ params: { amount: "12.00" } }]);
+    await check(spare);
+    expect(correctedOn(spare)).toEqual([]);
+    expect(await pass()).toBe("confirmed");
+    expect(await uncorrected(spare)).toEqual(told);
+  },
+);
+
+it("says nothing of a give-back this box holds and corrects when it finishes", async () => {
+  const old = await oldBox();
+  const { billId } = await sell(old);
+  await goodwillUnheard(old, billId);
+  const spare = await takeOver(old);
+  expect(await (await returning(old, spare))()).toBe("confirmed");
+  expect(await uncorrected(spare)).toEqual([]);
+  await check(spare);
+  expect(correctedOn(spare)).toEqual([{ total: -1200 }]);
+});
+
 it("says nothing of a refund on a bill this box holds, which it corrects itself", async () => {
   const old = await oldBox();
   const bill = await sell(old);

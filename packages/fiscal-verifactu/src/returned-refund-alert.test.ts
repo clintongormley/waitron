@@ -11,7 +11,7 @@ import { seedNode, seedSale } from "./testing/seed.js";
 const suite = useVenueDb({ migrations: TEST_MIGRATIONS });
 const now = new Date("2026-07-20T17:22:00.000Z");
 
-it("raises one alert for a waiting refund on a bill that came without its dishes, and none once handled", async () => {
+it("raises one alert for a waiting refund this box has no correction for, and none once handled", async () => {
   const { db } = suite;
   const source = await seedNode(db, "Source");
   const saleId = await seedSale(db, source, 1);
