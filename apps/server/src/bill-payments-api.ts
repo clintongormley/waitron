@@ -23,6 +23,7 @@ import {
   parseDiscountApprover,
 } from "./changed-dish-approver.js";
 import { requireDining } from "./order-dining.js";
+import { OUTSIDE_WAITRON } from "./give-back-read.js";
 import { invalid, ZERO } from "./bill-allocation.js";
 import {
   closeZeroBill,
@@ -861,19 +862,27 @@ export function mountBillPaymentsApi(
       if (body.keepDifference !== undefined && typeof body.keepDifference !== "boolean")
         throw invalid("keepDifference");
       const keepDifference = body.keepDifference === true;
-      const expectedKept = keepDifference
-        ? moneyField(body.expectedKept, "expectedKept")
-        : undefined;
+      const { refundDifference } = body;
+      if (
+        refundDifference !== undefined &&
+        (keepDifference || (refundDifference !== "cash" && refundDifference !== OUTSIDE_WAITRON))
+      )
+        throw invalid("refundDifference");
+      if (refundDifference === "cash") assertTakesTender(session.device, "cash");
+      const permission = keepDifference
+        ? "sale.rectify"
+        : refundDifference === undefined
+          ? undefined
+          : "sale.refund";
+      const expectedKept =
+        permission === undefined ? undefined : moneyField(body.expectedKept, "expectedKept");
       const override = parseOverrideField(body.override);
       const saleCfg = sendingCfg(requestCfg(deps.cfg, session), c, session.device);
       const attempts = overridePinAttempts(pinThrottle, session.deviceId);
-      const toCheck = keepDifference
-        ? await overrideToCheck(
-            deps.db,
-            { sessionId: session.sessionId, permission: "sale.rectify" },
-            override,
-          )
-        : undefined;
+      const toCheck =
+        permission === undefined
+          ? undefined
+          : await overrideToCheck(deps.db, { sessionId: session.sessionId, permission }, override);
       return c.json(
         await withPinCheckAhead(deps.db, toCheck, attempts, (checked) =>
           withIssuanceTransaction(
@@ -888,6 +897,7 @@ export function mountBillPaymentsApi(
                   advanceSaleId,
                   submissionId,
                   keepDifference,
+                  ...(refundDifference === undefined ? {} : { refundDifference }),
                   ...(expectedKept === undefined ? {} : { expectedKept: decimal(expectedKept) }),
                   override: withCheck(override, checked),
                 },

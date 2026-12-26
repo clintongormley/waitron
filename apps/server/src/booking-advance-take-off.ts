@@ -1,5 +1,6 @@
 import "./errors.js";
 import { and, eq, inArray, ne } from "drizzle-orm";
+import { correctionTargetFor } from "@waitron/core";
 import { billPayments, recordActivity, workingOrders, type Transaction } from "@waitron/db";
 import { authorize, type Override, type PinAttempts } from "@waitron/identity";
 import type { BookingPayments } from "@waitron/module";
@@ -8,6 +9,7 @@ import {
   addDecimal,
   compareDecimal,
   decimalToCents,
+  saleId,
   subtractDecimal,
   type Decimal,
 } from "@waitron/shared";
@@ -20,7 +22,12 @@ import { fundsOf, readBillFigures, readHeld } from "./bill-payment-rows.js";
 import { assertPaymentAllergyAnswered } from "./bill-payment-allergy.js";
 import { issueWhenFullyPaid } from "./bill-payment-settlement.js";
 import { checkTradingFor, findSubmission } from "./bill-payments.js";
+import { OUTSIDE_WAITRON } from "./give-back-read.js";
+import { OVERPAID_REFUND_REASON } from "./i18n/bill-refund.js";
+import { giveCorrectionCash } from "./invoice-correction-cash.js";
+import { refuseWhileCorrectionOpen } from "./invoice-correction-legs.js";
 import { pinnedAt } from "./issue-moment.js";
+import { openReopenedAdvanceCorrection } from "./reopened-advance-correction.js";
 import { assertStillSignedIn } from "./till-session.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
@@ -35,7 +42,10 @@ export interface TakeOffBookingAdvanceRequest {
   /** When the payment is more than the bill still owes: take off only that, under `sale.rectify`,
    * and leave the rest declared on the payment's own invoice. */
   keepDifference?: boolean;
-  /** With `keepDifference`: what the till showed staying on the payment's document. */
+  /** Or give that difference back this way, under `sale.refund`: the whole payment is taken off and
+   * its own document corrected to what the bill still owed, in the same step. */
+  refundDifference?: "cash" | typeof OUTSIDE_WAITRON;
+  /** With either: the difference the till showed. */
   expectedKept?: Decimal;
   override?: Override;
 }
@@ -74,18 +84,20 @@ async function refuseOtherOpenBill(
 }
 
 function fingerprintOf(req: TakeOffBookingAdvanceRequest): string {
-  return req.keepDifference === true
-    ? `booking_advance:${req.advanceSaleId}:keep:${money(req.expectedKept ?? ZERO)}`
-    : `booking_advance:${req.advanceSaleId}:take`;
+  const settling = req.keepDifference === true ? "keep" : req.refundDifference;
+  return settling === undefined
+    ? `booking_advance:${req.advanceSaleId}:take`
+    : `booking_advance:${req.advanceSaleId}:${settling}:${money(req.expectedKept ?? ZERO)}`;
 }
 
 /**
  * Take what is left of a waiting booking payment off the open bill, for good (under
- * `keepDifference`, only what the meal still owes): a received `booking_advance` bill payment of
+ * `keepDifference`, only what the meal still owes; under `refundDifference`, all of it, giving back
+ * what is over): a received `booking_advance` bill payment of
  * that amount, linked to the advance in `bill_advances`, then the bill's invoice when that leaves
  * it paid. Through each `bookingPayments` seat it also completes a booked or seated booking none of
- * whose other payments still waits. The payment moves no money; its money came on the advance's
- * own invoice. A retry of `submissionId` answers the bill as it stands.
+ * whose other payments still waits. Taking the payment off moves no money; its money came on the
+ * advance's own invoice. A retry of `submissionId` answers the bill as it stands.
  */
 export async function takeOffBookingAdvance(
   tx: Transaction,
@@ -126,35 +138,44 @@ export async function takeOffBookingAdvance(
   const { held, advances } = await readHeld(tx, [workingOrderId]);
   const { meal } = await readBillFigures(tx, workingOrderId, advances);
   const { received } = fundsOf(workingOrderId, meal, held);
-  let applied = left;
-  let approvedBy: string | undefined;
+  const settling = req.keepDifference === true || req.refundDifference !== undefined;
+  let difference = ZERO;
   if (compareDecimal(addDecimal(received, left), meal) > 0) {
-    if (req.keepDifference !== true) {
+    if (!settling) {
       if (compareDecimal(received, ZERO) > 0)
         throw new AppError("bill.overpaid", { workingOrderId });
       throw new AppError("advance.exceeds_bill", { mealTotal: money(meal), advances: money(left) });
     }
-    applied = subtractDecimal(meal, received);
-    if (compareDecimal(applied, ZERO) <= 0)
+    const owed = subtractDecimal(meal, received);
+    if (compareDecimal(owed, ZERO) <= 0)
       throw new AppError("bill.nothing_outstanding", { workingOrderId });
+    difference = subtractDecimal(left, owed);
   }
-  if (req.keepDifference === true) {
-    const kept = subtractDecimal(left, applied);
-    // A Keep that keeps nothing would be a plain Take off shown to staff as closing the bill.
-    if (compareDecimal(kept, ZERO) <= 0 || compareDecimal(kept, req.expectedKept ?? ZERO) !== 0)
-      throw new AppError("advance.keep_changed", { workingOrderId, kept: money(kept) });
-  }
+  // With no difference this would be a plain Take off shown to staff as closing the bill.
+  if (
+    settling &&
+    (compareDecimal(difference, ZERO) <= 0 ||
+      compareDecimal(difference, req.expectedKept ?? ZERO) !== 0)
+  )
+    throw new AppError("advance.keep_changed", { workingOrderId, kept: money(difference) });
+  const applied = req.keepDifference === true ? subtractDecimal(left, difference) : left;
   await assertPaymentAllergyAnswered(tx, workingOrderId, order.partyId);
-  if (compareDecimal(applied, left) < 0) {
-    await refuseOtherOpenBill(tx, workingOrderId, order.partyId);
-    approvedBy = (
-      await authorize(
+  if (req.keepDifference === true) await refuseOtherOpenBill(tx, workingOrderId, order.partyId);
+  if (req.refundDifference !== undefined) {
+    await refuseWhileCorrectionOpen(tx, advanceSaleId);
+    await refuseWhileCorrectionOpen(tx, await correctionTargetFor(tx, saleId(advanceSaleId)));
+  }
+  const approval = settling
+    ? await authorize(
         tx,
-        { sessionId: operator.sessionId, permission: "sale.rectify", override: req.override },
+        {
+          sessionId: operator.sessionId,
+          permission: req.keepDifference === true ? "sale.rectify" : "sale.refund",
+          override: req.override,
+        },
         operator.attempts,
       )
-    ).authorizedBy;
-  }
+    : undefined;
 
   await requireEconomicWrite(tx, cfg, deps.admission);
   const [payment] = await tx
@@ -180,7 +201,7 @@ export async function takeOffBookingAdvance(
     await seat.usedOnBill(tx, advanceSaleId, (ids) =>
       advancesLeftWaiting(tx, ids).then((left) => left.size > 0),
     );
-  if (approvedBy !== undefined)
+  if (approval !== undefined && req.keepDifference === true)
     await recordActivity(tx, {
       kind: "bill.booking_payment_difference_kept",
       subjectId: workingOrderId,
@@ -188,18 +209,42 @@ export async function takeOffBookingAdvance(
       deviceId: cfg.origin.deviceId,
       data: {
         billPaymentId: payment!.id,
-        kept: money(subtractDecimal(left, applied)),
-        authorizedBy: approvedBy,
+        kept: money(difference),
+        authorizedBy: approval.authorizedBy,
       },
     });
-  await issueWhenFullyPaid(
-    tx,
-    { ...deps, clock: pinnedAt(deps.clock, reading) },
-    cfg,
-    workingOrderId,
-    operator.personId,
-    {},
-  );
+  const pinned = { ...deps, clock: pinnedAt(deps.clock, reading) };
+  if (approval !== undefined && req.refundDifference !== undefined) {
+    const { correction } = await openReopenedAdvanceCorrection(
+      tx,
+      pinned,
+      cfg,
+      saleId(advanceSaleId),
+      {
+        submissionId,
+        gross: difference,
+        reason: OVERPAID_REFUND_REASON[cfg.locale.startsWith("es") ? "es" : "en"],
+      },
+      { personId: operator.personId, authorization: approval },
+    );
+    await giveCorrectionCash(
+      tx,
+      pinned,
+      cfg,
+      correction.id,
+      {
+        submissionId,
+        amount: difference,
+        ...(req.refundDifference === OUTSIDE_WAITRON ? { outside: true as const } : {}),
+      },
+      {
+        personId: operator.personId,
+        authz: { advanceCorrectionId: correction.id, billPaymentId: payment!.id },
+        authorization: approval,
+      },
+    );
+  }
+  await issueWhenFullyPaid(tx, pinned, cfg, workingOrderId, operator.personId, {});
   return readBillBalance(tx, workingOrderId, {
     waiting: { seats: deps.bookingPayments, now: reading.instant },
     now: reading.instant,

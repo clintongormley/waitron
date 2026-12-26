@@ -20,6 +20,7 @@ export function parseRefund(body: Record<string, unknown>): BillRefundRequest {
   if (body.cashInstead !== undefined && typeof body.cashInstead !== "boolean")
     throw invalid("cashInstead");
   if (body.outside !== undefined && body.outside !== true) throw invalid("outside");
+  if (body.split !== undefined && body.split !== true) throw invalid("split");
   if (body.keptTip !== undefined && body.keptTip !== true) throw invalid("keptTip");
   if (body.overpaid !== undefined && body.overpaid !== true) throw invalid("overpaid");
   return parseRefundSource(body, {
