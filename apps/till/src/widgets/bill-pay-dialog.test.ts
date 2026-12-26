@@ -5980,3 +5980,21 @@ it.each([
     expect(menuOpen(sheet.shadowRoot!.querySelector("wt-row-actions")!)).toBe(fresh);
   },
 );
+
+it.each(["cash", "manual", "window"])(
+  "%s warns when the displayed balance failed to refresh",
+  async (step) => {
+    const el = await mount({
+      quiet: step !== "window",
+      way: "whole",
+      handheld: true,
+      takesManualCard: true,
+    });
+    if (step === "manual") await showCardQuote(el, "120.00");
+    if (step !== "window") await click(el, `[data-quiet-pay-${step}]`);
+    el.refusal = { code: "unread", balanceRead: true };
+    el.retryBalance = async () => {};
+    await el.updateComplete;
+    expect(actions(el).error).toBe(t("bill_pay.read_failed"));
+  },
+);

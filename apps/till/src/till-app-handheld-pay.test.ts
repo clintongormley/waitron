@@ -1221,8 +1221,13 @@ describe("till-app: paying a table from a handheld", () => {
       expect(dialog(el)?.balance?.outstanding).toBe("120.00");
       await expect.poll(() => inDialog(el, "[data-quiet-pay-card]")?.disabled).toBe(false);
       expect(inDialog(el, "[data-first-read-failed]")?.textContent).toContain(t(message));
-      getBillBalance.mockClear();
+      const refresh = deferred<ReturnType<typeof balanceOf>>();
+      getBillBalance.mockClear().mockReturnValueOnce(refresh.promise);
       inDialog(el, "[data-first-read-retry]")!.click();
+      await dialog(el)!.updateComplete;
+      await el.updateComplete;
+      expect(inDialog(el, "[data-first-read-retry]")?.hasAttribute("loading")).toBe(true);
+      refresh.resolve(balanceOf());
       await expect.poll(() => dialog(el)?.refusal).toBeNull();
       expect(getBillBalance).toHaveBeenCalledOnce();
       expect(sent()).toEqual([]);

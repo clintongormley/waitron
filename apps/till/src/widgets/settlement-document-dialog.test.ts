@@ -3092,3 +3092,40 @@ describe("after a close whose document has not gone out", () => {
     expect(parts(el)).toEqual(["Refunded.", why, "Print on Terrace", "Send by email", "Done"]);
   });
 });
+
+it("Counter has one retry after losing both reads", async () => {
+  const pending = deferred<void>();
+  const retry = vi.fn(() => pending.promise);
+  const { el } = await mountWidget<TillSettlementDocumentDialog>(
+    "till-settlement-document-dialog",
+    {
+      result: invoiceOf("12.00"),
+      paid: { amount: "12.00", method: "card", change: null, tip: "0.00" },
+      originalReceiptReadFailed: true,
+      deliveryOffline: true,
+      counterPaid: {
+        number: 12,
+        sourceNumber: 11,
+        collected: false,
+        waitingForHandOver: true,
+        retry,
+        items: {
+          amount: "12.00",
+          dishes: [{ name: "Lunch", quantity: "1", lineNo: 1 }],
+          tip: "0.00",
+        },
+        remaining: null,
+      },
+    },
+  );
+  expect(el.shadowRoot!.querySelectorAll("[data-first-read-retry]")).toHaveLength(1);
+  const read = vi.fn();
+  el.addEventListener("refresh-receipt", read);
+  const button = el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!;
+  button.click();
+  expect(read).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ detail: "read-only" }));
+  expect(retry).toHaveBeenCalledOnce();
+  await expect.poll(() => button.hasAttribute("loading")).toBe(true);
+  pending.resolve();
+  await expect.poll(() => button.hasAttribute("loading")).toBe(false);
+});

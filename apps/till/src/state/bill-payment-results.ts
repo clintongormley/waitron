@@ -167,7 +167,8 @@ export class BillPaymentResults {
       const now = this.app.billPayingNow(id);
       const unreachable = isBoxUnreachable(error);
       const refusal: PayRefusal = { code: "unread", balanceRead: true, unreachable };
-      if (now !== null && now.refusal === null) this.app.billPaying = { ...now, refusal };
+      if (now && (!now.refusal || now.refusal.balanceRead))
+        this.app.billPaying = { ...now, refusal };
       return undefined;
     }
     if (current?.() === false) return undefined;

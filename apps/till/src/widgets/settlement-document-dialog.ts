@@ -632,7 +632,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       counter === undefined ? retry : counter.remaining === null ? counter.retry : undefined;
     const combined =
       this.deliveryOffline &&
-      this.paidTable?.offline &&
+      (counter?.remaining === null || this.paidTable?.offline) &&
       this.#paidReceiptStatus().state === "unread";
     const billsUnconfirmed = loading || retryRead !== undefined;
     const restored = this.result.restoredCard;

@@ -736,8 +736,10 @@ export class BillPaymentChecks {
   async retryBalance(open: BillPaying): Promise<void> {
     const now = this.actions.billPayingNow(open.id);
     if (!now || now.busy || now.refusal !== open.refusal) return;
-    this.billPaying = { ...now, refusal: null };
     const balance = await this.host.payResults.rereadBillPaying(now.id, now.billId, now);
+    const current = this.actions.billPayingNow(now.id);
+    if (balance && current && current.refusal === now.refusal)
+      this.billPaying = { ...current, refusal: null };
     if (!now.balance && now.found && now.startAtAmount)
       this.#startAtAmount(now, balance, "contribution");
   }

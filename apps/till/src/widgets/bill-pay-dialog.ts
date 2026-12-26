@@ -227,7 +227,13 @@ export class TillBillPayDialog extends LitElement {
   @state() private outside: OutsideCardDetails = {};
   readonly #feedback = new PayFeedback(this);
   readonly #messages = new PayMessages(() => ({
-    refusal: this.retryBalance ? null : this.#shownRefusal,
+    refusal:
+      this.retryBalance &&
+      !this.#cashScreen &&
+      !this.#beforeManual &&
+      (this.quiet || !this.balance || this.#opening)
+        ? null
+        : this.#shownRefusal,
     method: this.method,
     cardSent: this.asked?.pay.method === "card",
     way: this.chosenWay,
