@@ -822,6 +822,7 @@ export class GuestBasket {
                   table: table?.table,
                   rows,
                   total: expectedTotal,
+                  needsWaiter: table?.payFirst ? result?.needsWaiter !== false : undefined,
                   draftKey: this.storageKey,
                 }),
               )

@@ -769,13 +769,20 @@ function showMenu(
           dishes?: string[];
           total?: string;
         };
+        const retryLabel = !pending
+          ? text.tryAgain
+          : pending.summary?.needsWaiter === undefined
+            ? text.sendKitchen
+            : pending.summary.needsWaiter
+              ? text.sendOrder
+              : text.payTotal!.replace("{price}", formatMoney(pending.summary.total, language));
         const show = (sending: boolean) =>
           render(
             html`${pending ? "" : orderSummary(saved, saved.total)}
               <wt-foot-button-bar>
                 ${sending ? "" : formMessage(text.checkFailed!, "message")}
                 <wt-button variant="primary" ?loading=${sending} @click=${() => retry(true)}
-                  >${pending ? text.sendKitchen : text.tryAgain}</wt-button
+                  >${retryLabel}</wt-button
                 >
               </wt-foot-button-bar>`,
             panel,

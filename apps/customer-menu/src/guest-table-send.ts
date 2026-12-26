@@ -9,6 +9,7 @@ export type Pending = {
     table: { name: string; area: string };
     rows: { count: number; price: string; name: string; description: string }[];
     total: string;
+    needsWaiter?: boolean;
     draftKey: string;
   };
   pass: string;

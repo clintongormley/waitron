@@ -4772,6 +4772,31 @@ it.each([
   await expect.element(page.getByRole("button", { name: "Roast pepper (1)" })).toBeVisible();
 });
 
+it.each([true, false])(
+  "keeps the pay-first retry button after reload (waiter %s)",
+  async (needsWaiter) => {
+    const { release, quote, sends } = await seatedBasket(
+      { askGuests: false, payFirst: true },
+      "wait",
+    );
+    onTestFinished(() => sessionStorage.removeItem("guest-send:" + location.pathname));
+    release(Response.json({ ...(await quote("7.00").json()), needsWaiter }));
+    await expect.element(page.getByText("The total has changed to €7.00.")).toBeVisible();
+    const button = page.getByRole("button", { name: needsWaiter ? "Send order" : "Pay €7.00" });
+    await button.click();
+    await expect.element(page.getByRole("alert")).toBeVisible();
+    expect(button.query()).toBeVisible();
+    document
+      .querySelector("#customer-menu")!
+      .replaceWith(Object.assign(document.createElement("main"), { id: "customer-menu" }));
+    mountCustomerMenu(document);
+    await expect.element(page.getByRole("alert")).toBeVisible();
+    await button.click();
+    await expect.poll(() => sends.length).toBe(2);
+    expect(sends[1]!.body).toBe(sends[0]!.body);
+  },
+);
+
 it.each(["automatic", "manual", "reused", "changed", "payment", "allergy", "warned payment"])(
   "recovers before reading the table, retry %s",
   async (mode) => {
