@@ -3,13 +3,13 @@ import type { StringKey } from "../strings.js";
 
 export const basqueSignInAndShell = {
   "delete.deleted": "ezabatua",
-  "zone_repair.ready": "Zerbitzua prest dago. Kargatu berriro kontrol-panela.",
+  "zone_repair.ready": "Salmentak prest daude. Kargatu berriro kontrol-panela.",
   "zone_repair.conversion_failed": "Ezin izan da ordu-eremu honetako tokiko ordua kalkulatu.",
   "zone_repair.invalid_zone": "Ordu-eremu hori ez da baliozkoa lokal honetarako.",
   "zone_repair.not_needed": "Lokalak badu baliozko ordu-eremu bat.",
   "zone_repair.heading": "Berretsi lokalaren ordu-eremua",
   "zone_repair.explanation":
-    "Ez dago ordu-eremurik gordeta edo gordetakoa ez da baliozkoa. Zerbitzua geldirik dago ordu-eremua berretsi arte.",
+    "Ez dago ordu-eremurik gordeta edo gordetakoa ez da baliozkoa. Salmentak geldirik daude ordu-eremua berretsi arte.",
   "zone_repair.zone": "Ordu-eremua",
   "zone_repair.confirm": "Berretsi ordu-eremua",
   "zone_repair.local_time": "Tokiko data eta ordua",
@@ -115,8 +115,8 @@ export const basqueSignInAndShell = {
   "nav.account_menu_person": "Kontuaren menua: {name}",
   "nav.appearance": "Itxura",
   "nav.approvals": "Onarpenak",
-  "nav.backup": "Babeskopiak",
-  "nav.box_status": "Zerbitzariaren egoera",
+  "nav.backup": "Segurtasun-kopiak",
+  "nav.box_status": "Waitron zerbitzariaren egoera",
   "nav.check_card_payments": "Egiaztatu txartel bidezko ordainketak",
   "nav.cloud": "Hodeiko zerbitzuak",
   "nav.courses": "Plateren ordena",
@@ -172,7 +172,7 @@ export const basqueSignInAndShell = {
   "nav.sales": "Salmentak eta kobrantzak",
   "nav.search": "Bilatu orriak",
   "nav.sections": "Atalak",
-  "nav.servers": "Zerbitzariak",
+  "nav.servers": "Waitron zerbitzariak",
   "nav.set_menus": "Menu itxiak",
   "nav.setting_choose": "Aukeratu non ireki",
   "nav.setting_empty": "Ez dago ezarpen hori duen leihorik erabilgarri.",
@@ -190,7 +190,7 @@ export const basqueSignInAndShell = {
   "about.build": "Probako bertsioa: {build}",
   "about.licence": "Elastic License 2.0 lizentzia, baimen gehigarriekin",
   "about.declaration_note":
-    "Espainiako fakturazio-programen araudia betetzeari buruzko Waitronen adierazpena.",
+    "Espainiako fakturazio-programen araudia betetzeari buruzko Waitronen adierazpena, gaztelaniaz, legeak eskatzen duen bezala.",
   "about.close": "Itxi",
   "about.foot": "Waitron {version} · Erantzukizunpeko adierazpena",
   "alerts.bell": "Abisuak",
@@ -206,7 +206,7 @@ export const basqueSignInAndShell = {
   "demo_printer.title": "Demoko inprimagailua",
   "disk_stop.description": "Waitronek ezin du funtzionatu.",
   "disk_stop.heading": "Diskoa beteta dago",
-  "disk_stop.open_box_status": "Ireki Zerbitzariaren egoera",
+  "disk_stop.open_box_status": "Ireki Waitron zerbitzariaren egoera",
   "disk_stop.sign_in_as_manager": "Hasi saioa arduradun gisa",
   "extras.title": "Gehigarriak",
   "help.label": "Laguntza",
@@ -216,7 +216,7 @@ export const basqueSignInAndShell = {
   "hours.mine": "Nire orduak",
   "menus.schedule_not_saved": "Ez da programazio-aldaketa berretsi: {name}.",
   "menus.tab_preview": "Aurrebista",
-  "mode.demo": "Erakustaldia",
+  "mode.demo": "Demoa",
   "mode.prepare": "Prestaketa",
   "mode.live": "Zerbitzuan",
   "options.title": "Aukerak",
@@ -239,7 +239,7 @@ export const basqueSignInAndShell = {
   "tax_office.notice_ready": "Hilabeteko fakturak deskarga ditzakezu ({month}). Epea: {time}.",
   "tax_office.notice_not_downloaded": "Hilabeteko fakturak ez dira oraindik deskargatu: {month}.",
   "tax_office.notice_restarted":
-    "Zerbitzaria berrabiarazi egin da hilabeteko fakturak prest egon aurretik: {month}.",
+    "Waitron zerbitzaria berrabiarazi egin da hilabeteko fakturak prest egon aurretik: {month}.",
   "theme.label": "Gaia",
   "theme.light": "Argia",
   "theme.dark": "Iluna",
@@ -253,5 +253,5 @@ export const basqueSignInAndShell = {
   "update.reload": "Kargatu berriro",
   "zone_repair.sign_in": "Hasi saioa arduradun gisa",
   "zone_repair.sign_in_explanation":
-    "Ordu-eremua berresteko, hasi saioa lokala konfiguratzeko baimena duen kontu batekin.",
+    "Ordu-eremua berresteko, hasi saioa lokala konfiguratzeko baimena duen kontu batekin. Uneko saioa amaituko da eta saioa hasteko pantaila irekiko da.",
 } satisfies Partial<Record<StringKey, string>>;

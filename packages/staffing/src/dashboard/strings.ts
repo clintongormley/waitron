@@ -659,9 +659,9 @@ const eu: Record<keyof typeof en, string> = {
   "staffing.rota.still_published": "Langileek argitaratutako astea ikusten dute oraindik",
   "staffing.rota.publish_changes": "Argitaratu aldaketak",
   "staffing.rota.partly_count": "{count} zati batean bete gabe",
-  "staffing.rota.partly_one": "Bat zati batean bete gabe",
+  "staffing.rota.partly_one": "1 zati batean bete gabe",
   "staffing.rota.over_count": "{count} soberan",
-  "staffing.rota.over_one": "Bat soberan",
+  "staffing.rota.over_one": "1 soberan",
   "staffing.rota.all_filled": "Lanpostu guztiak beteta",
   "staffing.rota.nothing_to_fill": "Ez dago ezer betetzeko",
   "staffing.rota.no_shifts": "Oraindik ez dago txandarik",
@@ -794,7 +794,7 @@ const eu: Record<keyof typeof en, string> = {
   "staffing.grid.people_other": "{count} pertsona",
   "staffing.painter.crosses_start": "Bloke honek negozio-egunaren hasiera zeharkatzen du ({time}).",
   "staffing.painter.fix_blocks":
-    "Langile-beharren blokeek lanegunaren hasiera zeharkatzen dute eremu hauetan: {areas}.",
+    "Langile-beharren blokeek negozio-egunaren hasiera zeharkatzen dute eremu hauetan: {areas}.",
   "staffing.painter.start_changes":
     "{date} egunetik aurrera, negozio-egunaren hasiera {time} izango da.",
   "staffing.painter.week_heading": "Aste eredua",

@@ -186,6 +186,7 @@ Keep [Formats](../../../DESIGN.md#formats) and [Patterns](../../../DESIGN.md#pat
     - apps/dashboard/src/screens/access-roles-screen.test.ts
     - apps/dashboard/src/screens/staff-screen.test.ts
     - apps/dashboard/src/widgets/person-edit.access-roles.test.ts
+    - apps/dashboard/src/widgets/order-detail-dialog.test.ts
     - apps/till/src/i18n/help-strings.ts
     - apps/till/src/i18n/strings/shifts-eu.ts
     - packages/dashboard-kit/src/i18n*.ts

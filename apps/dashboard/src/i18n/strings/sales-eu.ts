@@ -77,7 +77,7 @@ export const basqueSales = {
   "sales.export_accountant": "Deskargatu kontabilitaterako (XLSX)",
   "sales.export_daily_report": "Deskargatu eguneko txostena",
   "sales.accountant_dates":
-    "Tarteak bi datak barne hartzen ditu. Ordainketa geroratuak kontua itxi zen negozio-egunean zenbatzen dira. Gainerako orriek egutegiko datak erabiltzen dituzte. Geroago egindako fakturak salmentaren datan agertzen dira.",
+    "Tarteak bi datak barne hartzen ditu. Ordainketa geroratuak kontua itxi zen negozio-egunean zenbatzen dira. Gainerako orriek egutegiko datak erabiltzen dituzte. Geroago jaulkitako fakturak salmentaren datan agertzen dira.",
   "sales.drawer_history": "Tiradera-itxieren historia",
   "sales.day_load_failed": "Ezin izan da negozio-eguna kargatu.",
   "sales.load_failed": basqueOverview["overview.sales_failed"],
@@ -110,11 +110,11 @@ export const basqueSales = {
   "source.operator_script": "Operadorearen scripta",
   "source.business_day_close": "Negozio-egunaren itxiera",
   "handover_warning.unconfirmed":
-    "Larrialdiko zerbitzari-aldaketa bat erregistratu da. Egiaztatu aldaketaren datak datu hauek erabili aurretik.",
+    "Waitron zerbitzarien larrialdiko aldaketa bat erregistratu da. Egiaztatu eskualdatzearen datak datu hauek erabili aurretik.",
   "handover_warning.returned":
-    "Beste zerbitzari nagusi batetik itzulitako fakturak daude. Abisu hau ez dago hemen hautatutako daten mende. Ez gehitu zerrendako zenbatekoak txostenetako guztizkoei.",
+    "Beste Waitron zerbitzari nagusi batetik itzulitako fakturak daude. Abisu hau ez dago hemen hautatutako daten mende. Ez gehitu zerrendako zenbatekoak txostenetako guztizkoei.",
   "handover_warning.unavailable":
-    "Ezin izan da zerbitzari-aldaketaren egoera egiaztatu. Baliteke beste zerbitzari bateko salmentak falta izatea.",
+    "Ezin izan da eskualdatzearen egoera egiaztatu. Baliteke beste Waitron zerbitzari bateko salmentak falta izatea.",
   "handover_warning.check": "Egiaztatu eskualdatze-tarteak",
-  "handover_warning.refresh": "Eguneratu zerbitzari-aldaketaren egoera",
+  "handover_warning.refresh": "Freskatu eskualdatzearen egoera",
 } satisfies Partial<Record<StringKey, string>>;

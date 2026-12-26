@@ -31,7 +31,7 @@ export const basqueProfile = {
   "profile.password_set": "Ezarrita",
   "profile.saved": "Zure aldaketak gorde dira.",
   "profile.load_failed": "Ezin izan da zure profila kargatu.",
-  "profile.google_load_failed": "Ezin izan da Googleren konfigurazioa kargatu.",
+  "profile.google_load_failed": "Ezin izan da Google-ren konfigurazioa kargatu.",
   "profile.email_sent": "Berrespen-mezua bidali da. Idatzi helbide berrian jasotako kodea.",
   "profile.email_captured":
     "Berrespen-mezua Waitron zerbitzariko sarrerako ontzira doa. Arduradunek eta administratzaileek irakur dezakete.",
@@ -62,10 +62,10 @@ export const basqueProfile = {
   "profile.recovery_codes": "Berreskuratze-kodeak",
   "profile.recovery_codes_once":
     "Gorde kode hauek orain. Kode bakoitza behin bakarrik erabil daiteke eta ez dira berriro erakutsiko.",
-  "profile.google_login": "Saio-hasiera Googlerekin",
+  "profile.google_login": "Saio-hasiera Google-rekin",
   "profile.google_linked": "Zure Google kontua lotuta dago.",
   "profile.google_hint": "Lotu zure Google kontua saioa hasteko beste modu bat izateko.",
-  "profile.setup_google": "Konfiguratu saio-hasiera Googlerekin",
+  "profile.setup_google": "Konfiguratu saio-hasiera Google-rekin",
   "profile.passkeys": "Sarbide-gakoak",
   "profile.no_passkeys": "Oraindik ez duzu sarbide-gakorik gehitu.",
   "profile.remove_passkey": "{name} kendu nahi duzu?",
@@ -86,5 +86,5 @@ export const basqueProfile = {
   "profile.data_copy_help_guide": "Zure datuei buruzko informazio gehiago",
   "profile.disable_authenticator": "Desaktibatu autentifikazio-aplikazioa",
   "profile.disable_authenticator_button": "Desaktibatu",
-  "profile.unlink_google": "Kendu Googlerekin saioa hasteko aukera",
+  "profile.unlink_google": "Kendu Google-rekin saioa hasteko aukera",
 } satisfies Partial<Record<StringKey, string>>;

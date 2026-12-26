@@ -165,7 +165,7 @@ describe("the adjustment report", () => {
     const el = await mount(fakeApi());
     expect(text(part(el, "heading"))).toBe("Doikuntzen txostena");
     expect(breakdown(el, "by-action").map(([label]) => label)).toEqual([
-      "Baliogabetzeak",
+      "Bertan behera uzteak",
       "Deskontuak",
     ]);
     expect(breakdown(el, "by-stage").map(([label]) => label)).toEqual([

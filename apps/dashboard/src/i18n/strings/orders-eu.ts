@@ -1,3 +1,5 @@
+import { dietName } from "@waitron/shared";
+import { basqueProfile } from "./profile-eu.js";
 import { basqueSignInAndShell } from "./sign-in-shell-eu.js";
 import { basqueOverview } from "./overview-eu.js";
 import type { StringKey } from "../strings.js";
@@ -7,6 +9,23 @@ const receiptPrinter = "Tiketen inprimagailua";
 const deferredPayment = basqueOverview["overview.deferred_payments"];
 
 export const basqueOrders = {
+  "customer_menu.online": "Linean",
+  "payments.check_again": basqueSignInAndShell["permission_sign_in.read_again"],
+  "payments.bill.refund_reason": "Arrazoia",
+  "receipts.phone": basqueProfile["person.telephone"],
+  "menu_publications.date_label": "Data",
+  "menu_publications.time_label": "Ordua",
+  "tax_office.open_label": "Ireki {number} faktura",
+  "editor.allergens_unreviewed": "Oraindik berrikusi gabe",
+  "editor.nutrition.contains_none": "Ez dauka 14 alergenoetatik bat ere",
+  "product.allergens": "Alergenoak",
+  "product.dietary_info": "Dietari buruzko informazioa",
+  "editor.diet.vegan": dietName("vegan", "eu-ES"),
+  "editor.diet.vegetarian": dietName("vegetarian", "eu-ES"),
+  "editor.diet.halal": dietName("halal", "eu-ES"),
+  "editor.diet.kosher": dietName("kosher", "eu-ES"),
+  "editor.diet.no_meat": dietName("no_meat", "eu-ES"),
+  "editor.diet.no_fish": dietName("no_fish", "eu-ES"),
   "orders.detail.cash_from": "Eskudiruaren jatorria",
   "orders.detail.drawer": "{printer} inprimagailuaren tiradera",
   "orders.detail.no_drawer": "Tiraderatik kanpokoa",
@@ -43,7 +62,7 @@ export const basqueOrders = {
     "Faktura berriro egin da datuak zuzenduta: {invoice} {customer} · abonua {credit}",
   "orders.detail.details_corrected_credit_replaced":
     "Faktura berriro egin da datuak zuzenduta: {invoice} {customer} · aurreko abonua {credit}, ordezkoa {replacement}",
-  "orders.detail.rung_by": "Kobratu duena: {name}",
+  "orders.detail.rung_by": "Salmenta erregistratu duena: {name}",
   "orders.detail.closed_by_box": "Waitron zerbitzaria, negozio-eguna ixtean",
   "orders.detail.payments": "Ordainketak",
   "orders.detail.cash": basqueOverview["reports.cash"],
@@ -166,7 +185,7 @@ export const basqueOrders = {
   "orders.opened_from": "Noiztik irekita",
   "orders.opened_to": "Noiz arte irekita",
   "orders.any_date": "Edozein data",
-  "orders.credited_only": "Abonudunak bakarrik",
+  "orders.credited_only": "Abonatutakoak bakarrik",
   "orders.staff": "Langileak",
   "orders.staff_anyone": "Edonor",
   "orders.staff_unknown": "Pertsona ezezaguna",
@@ -196,7 +215,7 @@ export const basqueOrders = {
   "orders.staff_load_failed": "Ezin izan da langileen zerrenda kargatu.",
   "orders.refused.status": "Egoera ez dago zerrendan.",
   "orders.refused.any_date": "«Edozein data» eta data-tarte bat batera hautatu dira.",
-  "orders.refused.credited": "«Abonudunak bakarrik» aukeraren balioa ez da baliozkoa.",
+  "orders.refused.credited": "«Abonatutakoak bakarrik» aukeraren balioa ez da baliozkoa.",
   "orders.refused.staff": "Pertsona ez dago zerrendan.",
   "orders.refused.table": "Mahaiaren izenak 100 karaktere baino gehiago ditu.",
   "orders.refused.search": "Bilaketak 100 karaktere baino gehiago ditu.",
@@ -230,11 +249,11 @@ export const basqueOrders = {
   "invoice_customer.col.total": "Guztira",
   "invoice_customer.preparing": "Bezeroaren datuen kopia prestatzen…",
   "invoice_customer.not_permitted":
-    "Kontu honek jada ezin ditu bezeroaren datuak bilatu edo deskargatu.",
+    "Kontu honek jada ezin ditu bezeroaren datuak bilatu edo deskargatu. Administratzaile gisa saioa hastean, uneko saioa amaituko da lehenik.",
   "invoice_customer.vanished":
     "Waitron zerbitzariak faktura hauek erakutsi ditu duela gutxi eta orain ez du bat ere aurkitzen. Waitronen errorea da.",
   "invoice_customer.read_only":
-    "Zerbitzariaren irakurtzeko soilik den kopia honetan ezin dira bezeroak IFZaren bidez bilatu.",
+    "Waitron zerbitzariaren irakurtzeko soilik den kopia honetan ezin dira bezeroak IFZaren bidez bilatu.",
   "hours.back": basqueSignInAndShell["action.back"],
   "receipts.invalid_email": "Sartu helbide elektroniko bat, adibidez izena@example.com.",
   "reports.custom_dates": "Noiztik / Noiz arte",

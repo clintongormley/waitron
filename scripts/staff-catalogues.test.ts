@@ -198,7 +198,7 @@ it.each([
   [actionChoice, "comp", "Doan (% 100)"],
   [actionChoice, "discount_percent", "Ehunekoa"],
   [actionChoice, "discount_amount", "Zenbatekoa"],
-  [kindName, "void", "Baliogabetzea"],
+  [kindName, "void", "Bertan behera uztea"],
   [kindName, "comp", "Deskontua"],
 ] as const)("names the Basque adjustment editor choice %s %s", (read, key, expected) => {
   expect(read(key, "eu-ES")).toBe(expected);
@@ -2991,11 +2991,26 @@ function dashboardOrdersAndTable(strings: Strings): Strings {
     "table.next_page",
     "table.page_range",
     "table.previous_page",
+    "customer_menu.online",
+    "payments.check_again",
+    "payments.bill.refund_reason",
+    "receipts.phone",
+    "menu_publications.date_label",
+    "menu_publications.time_label",
+    "tax_office.open_label",
+    "editor.allergens_unreviewed",
+    "editor.nutrition.contains_none",
+    "product.allergens",
+    "product.dietary_info",
     "tax_office.refused.date",
   ]);
   return {
     ...dashboardOrders(strings),
-    ...Object.fromEntries(Object.entries(strings).filter(([key]) => key.startsWith("find."))),
+    ...Object.fromEntries(
+      Object.entries(strings).filter(
+        ([key]) => key.startsWith("find.") || key.startsWith("editor.diet."),
+      ),
+    ),
     ...Object.fromEntries(Object.entries(strings).filter(([key]) => tableKeys.has(key))),
   };
 }
@@ -4520,4 +4535,21 @@ it("names the same set menus, handover intervals and kitchen stations across Bas
   expect(STAFFING_STRINGS["eu-ES"]["staffing.role.place_station"]).toContain(
     words["overview.overdue_col_station"].toLowerCase(),
   );
+});
+
+it("links Basque discount permissions to the page that sets cancellation reasons", () => {
+  expect(dashboardText("permission.adjustment.manage.help", "eu-ES")).toContain(
+    adjustmentsText("adjustments.title", "eu-ES"),
+  );
+});
+it("names the staff roles that failed to load in the Basque user editor", () => {
+  expect(dashboardText("device_profiles.roles_load_failed", "eu-ES")).toContain("lan-rolak");
+});
+
+it.each([
+  "zone_repair.sign_in_explanation",
+  "invoice_customer.not_permitted",
+  "staff.email_missing_needs_admin",
+] as const)("warns that changing accounts ends the session in Basque for %s", (key) => {
+  expect(dashboardText(key, "eu-ES").toLowerCase()).toContain("uneko saioa amaituko da");
 });

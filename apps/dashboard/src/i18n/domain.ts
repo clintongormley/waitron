@@ -330,7 +330,9 @@ export function allergenStateName(value: string, locale: string = currentLocale(
 }
 
 function usesRegionalAllergens(locale: string): boolean {
-  return locale === "ca-ES" || locale === "ca-ES-valencia" || locale === "gl-ES";
+  return (
+    locale === "ca-ES" || locale === "ca-ES-valencia" || locale === "gl-ES" || locale === "eu-ES"
+  );
 }
 
 export function allergenName(code: string, locale: string = currentLocale()): string {

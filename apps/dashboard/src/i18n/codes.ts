@@ -147,7 +147,7 @@ export const CODE_MESSAGES: Readonly<
   },
   "person.job_roles_changed": {
     "eu-ES":
-      "Norbaitek pertsona honen lan-rolak aldatu ditu editatzen ari zinela. Zure aldaketak gorde egingo dira berriro kargatu arte.",
+      "Norbaitek pertsona honen lan-rolak aldatu ditu editatzen ari zinela. Zure aldaketak mantenduko dira berriro kargatu arte.",
     en: "Someone changed this person's staff roles while you were editing. Your changes are kept until you reload.",
     es: "Alguien cambió los roles de personal de esta persona mientras editabas. Tus cambios se conservan hasta que recargues.",
     "ca-ES":
@@ -513,7 +513,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "O horario de apertura non encaixa co novo inicio da xornada comercial.",
   },
   "connection.failed": {
-    "eu-ES": "Arakatzaile hau ezin izan da Waitronera konektatu.",
+    "eu-ES": "Nabigatzaile hau ezin izan da Waitronera konektatu.",
     en: "This browser could not connect to Waitron.",
     es: "Este navegador no pudo conectar con Waitron.",
     "ca-ES": "El navegador no s’ha pogut connectar a Waitron.",
@@ -1249,7 +1249,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Non tes permiso para facer iso.",
   },
   "authorization.inspection_only": {
-    "eu-ES": "Saio honetan zerga-administraziorako fakturak soilik ikus daitezke.",
+    "eu-ES": "Saio honetan Zerga Agentziarentzako fakturak soilik ikus daitezke.",
     en: "This sign-in can only see Invoices for the tax office.",
     es: "Esta sesión solo puede ver Facturas para Hacienda.",
     "ca-ES": "Amb aquesta sessió només pots veure Factures per a Hisenda.",
@@ -1382,7 +1382,7 @@ export const CODE_MESSAGES: Readonly<
   },
   "person.roles_changed": {
     "eu-ES":
-      "Norbaitek pertsona honen sarbide-rolak aldatu ditu editatzen ari zinela. Zure aldaketak gorde egingo dira berriro kargatu arte.",
+      "Norbaitek pertsona honen sarbide-rolak aldatu ditu editatzen ari zinela. Zure aldaketak mantenduko dira berriro kargatu arte.",
     en: "Someone changed this person's access roles while you were editing. Your changes are kept until you reload.",
     es: "Alguien cambió los roles de acceso de esta persona mientras editabas. Tus cambios se conservan hasta que recargues.",
     "ca-ES":

@@ -12,7 +12,7 @@ export const basqueOverview = {
   "reports.inactive": "Inaktibo",
   "reports.departments_empty": "Egun honetan ez da ezer kobratu.",
   "reports.department_note":
-    "Kontu bakoitza fakturan erregistratutako sailari esleitzen zaio. Fakturarik gabeko ordainketak «Esleitu gabe» agertzen dira faktura egin arte. Itxi gabeko aurreko txostenak ere eguneratzen dira. Eskudirutan eta txartelarekin kobratutako zenbatekoek eskupekoak barne hartzen dituzte.",
+    "Kontu bakoitza fakturan erregistratutako sailari esleitzen zaio. Fakturarik gabeko ordainketak «Esleitu gabe» agertzen dira faktura jaulki arte. Itxi gabeko aurreko txostenak ere eguneratzen dira. Eskudirutan eta txartelarekin kobratutako zenbatekoek eskupekoak barne hartzen dituzte.",
   "overview.title": "Gaurkoa begirada batean",
   "overview.sales_failed": "Ezin izan dira salmentak kargatu.",
   "overview.overdue_failed": "Ezin izan dira kargatu gehiegi luzatzen ari diren eskaerak.",

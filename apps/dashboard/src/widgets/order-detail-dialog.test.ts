@@ -264,7 +264,7 @@ it("reads a vegan dish's saved labels and a vegan extra's the same", async () =>
   ).toEqual([`${t("product.dietary_info")}: ${labels}`, `${t("product.dietary_info")}: ${labels}`]);
 });
 
-it.each(["en-GB", "es-ES"])(
+it.each(["en-GB", "es-ES", "eu-ES"])(
   "shows saved declarations and their review state in %s",
   async (locale) => {
     setLocale(locale);
@@ -297,6 +297,10 @@ it.each(["en-GB", "es-ES"])(
       (node) => node.textContent!,
     );
     expect(nutrition).toHaveLength(4);
+    if (locale === "eu-ES") {
+      expect(nutrition[0]).toContain("Glutena duten zerealak (Garia)");
+      expect(nutrition[0]).toContain("Begetarianoa");
+    }
     expect(nutrition[0]).toContain(t("orders.detail.recorded_when_sent"));
     expect(nutrition[0]).toContain(allergenLabel("gluten", { kinds: ["wheat"] }));
     expect(nutrition[0]).toContain(allergenLabel("milk", {}));

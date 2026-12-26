@@ -392,8 +392,8 @@ const es: Record<keyof typeof en, string> = {
 };
 
 const basqueAdjustments = {
-  "nav.adjustment_reasons": "Baliogabetzeak eta deskontuak",
-  "adjustments.title": "Baliogabetzeak eta deskontuak",
+  "nav.adjustment_reasons": "Bertan behera uzteak eta deskontuak",
+  "adjustments.title": "Bertan behera uzteak eta deskontuak",
   "adjustments.link_unavailable": "Arrazoi hau jada ez dago erabilgarri.",
   "adjustments.close_notice": "Itxi",
   "adjustments.empty": "Oraindik ez dago arrazoirik.",
@@ -442,13 +442,13 @@ const basqueAdjustments = {
   "adjustments.delete_dialog": "Ezabatu…",
   "adjustments.delete_heading": "«{name}» ezabatu?",
   "adjustments.delete_refusals": "Oraindik ezin da ezabatu",
-  "adjustments.delete_only_void": "Lokaleko baliogabetze-arrazoi bakarra da.",
+  "adjustments.delete_only_void": "Lokalean bertan behera uzteko dagoen arrazoi bakarra da.",
   "adjustments.delete_only_void_note":
-    "Oharra eskatzen duen lokaleko baliogabetze-arrazoi bakarra da.",
+    "Lokalean bertan behera uzteko dagoen eta oharra eskatzen duen arrazoi bakarra da.",
   "adjustments.delete_ends": "Amaituko den lana",
   "adjustments.delete_removes": "Ezabatuko diren ezarpenak",
   "adjustments.delete_kept":
-    "Aurretik egindako baliogabetzeek eta deskontuek arrazoiaren izena gordeko dute.",
+    "Aurretik egindako bertan behera uzteek eta deskontuek arrazoiaren izena gordeko dute.",
   "adjustments.delete_irreversible": "Ezin da ekintza hau desegin.",
   "adjustments.delete_retry": "Saiatu berriro",
   "adjustments.delete_loading": "Zer aldatuko den egiaztatzen…",
@@ -463,13 +463,13 @@ const basqueAdjustments = {
     "Sartu 0 baino handiagoa eta 100 edo txikiagoa den ehuneko bat, gehienez bi hamartarrekin.",
   "adjustments.error.maxAmount":
     "Sartu 0 baino handiagoa den zenbateko bat, gehienez bi hamartarrekin, adibidez 30,00.",
-  "adjustments.error.kind": "Aukeratu «Baliogabetzea» edo «Deskontua».",
+  "adjustments.error.kind": "Aukeratu «Bertan behera uztea» edo «Deskontua».",
   "adjustments.error.free_over_limit": "«Doan» aukerak % 100eko deskontua dakar.",
   "adjustments.error.noteRequired": "Aukeratu langileek ohar bat idatzi behar duten.",
-  "adjustments.error.void_required": "Lokalak gutxienez baliogabetze-arrazoi bat behar du.",
+  "adjustments.error.void_required": "Lokalak bertan behera uzteko arrazoi bat behar du gutxienez.",
   "adjustments.error.void_required_note":
-    "Lokalak oharra eskatzen duen baliogabetze-arrazoi bat behar du gutxienez.",
-  "adjustments.load_error": "Ezin izan dira baliogabetzeak eta deskontuak kargatu.",
+    "Lokalak bertan behera uzteko eta oharra eskatzen duen arrazoi bat behar du gutxienez.",
+  "adjustments.load_error": "Ezin izan dira bertan behera uzteak eta deskontuak kargatu.",
   "adjustments.no_matches": "Ez dago bilaketarekin bat datorren emaitzarik.",
   "adjustments.no_results": "Emaitzarik ez",
   "adjustments.reorder_error": "Ezin izan da ordena berria gorde.",
@@ -483,12 +483,12 @@ const basqueAdjustments = {
   "adjustments.limit.load_error": "Ezin izan da kontuko deskontuen muga kargatu.",
   "adjustments.limit.invalid":
     "Sartu 0 edo handiagoa den zenbateko bat, gehienez bi hamartarrekin, adibidez 40,00.",
-  "adjustments.list.void": "Baliogabetzeko arrazoiak",
+  "adjustments.list.void": "Bertan behera uzteko arrazoiak",
   "adjustments.list.comp": "Deskontua egiteko arrazoiak",
-  "adjustments.add.void": "Gehitu baliogabetzeko arrazoia",
+  "adjustments.add.void": "Gehitu bertan behera uzteko arrazoia",
   "adjustments.add.comp": "Gehitu deskontua egiteko arrazoia",
   "adjustments.add_short": "Gehitu",
-  "adjustments.edit.void": "Editatu baliogabetzeko arrazoia",
+  "adjustments.edit.void": "Editatu bertan behera uzteko arrazoia",
   "adjustments.edit.comp": "Editatu deskontua egiteko arrazoia",
   "adjustments.column.approval": "Noiz behar den oniritzia",
   "adjustments.method.comp": "doan",
@@ -526,7 +526,7 @@ const basqueAdjustments = {
   "adjustment_report.figure.reduction": "Kontuetatik kendutakoa",
   "adjustment_report.figure.sales": "Salmentak doikuntzak egin aurretik",
   "adjustment_report.figure.rate": "Ehunekoa",
-  "adjustment_report.figure.cancelled": "Baliogabetutako plateren balioa kartako prezioetan",
+  "adjustment_report.figure.cancelled": "Bertan behera utzitako plateren balioa kartako prezioetan",
   "adjustment_report.people": "Pertsonaren arabera",
   "adjustment_report.guests": "Bezeroak",
   "adjustment_report.unknown_person": "Pertsona ezezaguna",
@@ -538,7 +538,7 @@ const basqueAdjustments = {
   "adjustment_report.column.reduction": "Kendutakoa",
   "adjustment_report.column.sales": "Esleitutako salmentak",
   "adjustment_report.column.rate": "Ehunekoa",
-  "adjustment_report.column.cancelled": "Baliogabetutakoa kartako prezioetan",
+  "adjustment_report.column.cancelled": "Utzitakoen kartako balioa",
   "adjustment_report.column.approved_by": "Nork onartu du",
   "adjustment_report.column.approvals_given": "Emandako onarpenak",
   "adjustment_report.by_action": "Ekintzaren arabera",
@@ -569,8 +569,8 @@ const basqueAdjustments = {
   "adjustment_report.entries.quantity": "Kopurua",
   "adjustment_report.entries.list_value": "Balioa kartako prezioan",
   "adjustment_report.entries.requested_by": "Nork eskatu du",
-  "adjustment_report.entries.void": "Baliogabetuta",
-  "adjustment_report.entries.void_charged": "Baliogabetuta eta kobratuta",
+  "adjustment_report.entries.void": "Bertan behera utzita",
+  "adjustment_report.entries.void_charged": "Bertan behera utzita, kobratuta",
   "adjustment_report.entries.preparation": "Prestatzen hasita",
   "adjustment_report.entries.yes": "Bai",
   "adjustment_report.entries.no": "Ez",
@@ -1086,7 +1086,7 @@ const ACTION_CHOICES: NameTable = {
 const KIND_NAMES: NameTable = {
   void: {
     en: "Cancel",
-    "eu-ES": "Baliogabetzea",
+    "eu-ES": "Bertan behera uztea",
     es: "Cancelación",
     "ca-ES": "Cancel·lació",
     "gl-ES": "Cancelación",
@@ -1104,7 +1104,7 @@ const KIND_NAMES: NameTable = {
 const KIND_TOTALS: NameTable = {
   void: {
     en: "Cancellations",
-    "eu-ES": "Baliogabetzeak",
+    "eu-ES": "Bertan behera uzteak",
     es: "Cancelaciones",
     "ca-ES": "Cancel·lacions",
     "gl-ES": "Cancelacións",
