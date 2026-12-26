@@ -73,7 +73,11 @@ const { printedUnpaid, moveToNewBill, moveDish, dishMovedBetweenPaidBills, empti
 // The day close passes over a bill a restore marked, so no test's bill reaches the next test's pass.
 afterEach(() => inTx(venue(), (tx) => leaveOpenBillsForStaffTx(tx, "restore")));
 
-const newJob = (options: { at: Date; emailing?: boolean }) =>
+const newJob = (options: {
+  at: Date;
+  emailing?: boolean;
+  stuckBills?: { current: readonly string[] };
+}) =>
   newDayCloseJob(venue(), { ...options, holding: () => holding });
 
 /** The day close of the business day after today's, by a job that has not run before. */
@@ -944,6 +948,36 @@ describe("the day close on dishes moved off a reopened bill", () => {
     expect(everythingFiled()).toEqual(before);
     expect(await statusOf(venue(), tabId)).toBe("open");
     expect(await statusOf(venue(), second)).toBe("open");
+  });
+
+  it("names a new bill that cannot close for a dish on hold on the reopened one, holds the report an hour for it, and issues it once staff cancel that dish", async () => {
+    await dailyReportEmails();
+    const reports = async () =>
+      (
+        await venue().db.select().from(outgoingMail).where(eq(outgoingMail.kind, "daily_report"))
+      ).map(({ params }) => params.stuckBills);
+    const { tabId } = await printedUnpaid();
+    await reopen(tabId);
+    const second = await moveToNewBill(tabId);
+    await holdDish(tabId);
+    const anHourIn = (await nextDayClose()).at;
+    const stuckBills: { current: readonly string[] } = { current: [] };
+    const job = newJob({ at: new Date(anHourIn.getTime() - 60_000), stuckBills });
+
+    expect(await job.pass()).toBeNull();
+    expect(stuckBills.current).toEqual([second]);
+    expect(await reports()).toEqual([]);
+
+    expect(await job.pass(anHourIn)).toBeNull();
+    expect(stuckBills.current).toEqual([second]);
+    expect(await reports()).toEqual([second]);
+    expect(job.logged).toEqual([leftOpen(tabId, "dish_not_made")]);
+
+    await cancelDish(tabId, 2);
+    expect(await job.pass(new Date(anHourIn.getTime() + 60_000))).toBeNull();
+    expect(ownReceipts(second)).toEqual([{ total: 1000, source: "business_day_close" }]);
+    expect(stuckBills.current).toEqual([]);
+    expect(await reports()).toEqual([second]);
   });
 });
 

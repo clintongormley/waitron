@@ -634,8 +634,9 @@ function moneyUnderWay(db: Database, billId: string): string[] {
 export const STUCK_AFTER_MS = 3_600_000;
 
 export interface CloseOfDayJobDeps extends CloseOfDayDeps {
-  /** Set by each look that tries every bill: the ids of those whose close failed, or where one
-   * payment, refund or correction has been under way for `STUCK_AFTER_MS` of looks. */
+  /** Set by each look that tries every bill: the ids of those whose close failed, that wait on
+   * another bill left open, or where one payment, refund or correction has been under way for
+   * `STUCK_AFTER_MS` of looks. */
   stuckBills: { current: readonly string[] };
   cfg: TradingContext;
   log: Logger;
@@ -757,6 +758,11 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
         const left = leftOpenBy(error);
         if (left !== undefined) {
           logLeftOpen(left, rule);
+          if (left.workingOrderId !== billId) {
+            unfinished.push(billId);
+            stuck.push(billId);
+            queryAgain = true;
+          }
           continue;
         }
         deps.log("warn", "close_of_day.issue_failed", { workingOrderId: billId, errorCode: code });
