@@ -94,9 +94,16 @@ it("saves an equal split with offers off and starts the next edit today", async 
   await page.getByRole("combobox").click();
   await page.getByRole("option", { name: "Ana" }).click();
   await page.getByRole("heading", { name: "Payments" }).click();
-  const date = el.shadowRoot!.querySelector("wt-input")!;
-  expect(date.value).toBe("2026-12-26");
-  date.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "2026-12-01" } }));
+  const date = () => el.shadowRoot!.querySelector("wt-input")!;
+  expect(date().value).toBe("2026-12-26");
+  date().dispatchEvent(new CustomEvent("wt-change", { detail: { value: "" } }));
+  await save.click();
+  await el.updateComplete;
+  expect(date().error).toBe("The date is not valid.");
+  date().dispatchEvent(new CustomEvent("wt-change", { detail: { value: "2026-12-27" } }));
+  await save.click();
+  await expect.element(page.getByText("The date cannot be after today.")).toBeVisible();
+  date().dispatchEvent(new CustomEvent("wt-change", { detail: { value: "2026-12-01" } }));
   await save.click();
   expect(saveTipSharing).toHaveBeenCalledWith({
     departmentId: "d",
@@ -107,9 +114,9 @@ it("saves an equal split with offers off and starts the next edit today", async 
   });
   await expect.element(save).toBeDisabled();
   await page.getByRole("radio", { name: "Each waiter keeps their own" }).click();
-  expect(date.value).toBe("2026-12-26");
+  expect(date().value).toBe("2026-12-26");
   expect(el.shadowRoot!.querySelector("wt-segmented-control")).toBeNull();
-  date.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "2026-11-30" } }));
+  date().dispatchEvent(new CustomEvent("wt-change", { detail: { value: "2026-11-30" } }));
   await save.click();
   await page.getByRole("radio", { name: "Shared" }).click();
   await save.click();
@@ -375,8 +382,11 @@ it("keeps an open edit on Deli when Bar appears and reloads a refused list", asy
       ...view,
       departments: [{ ...deli, choice: { ...original, method: "equal" } }],
     });
-  const saveTipSharing = vi.fn().mockRejectedValue({ code: "settings.out_of_date" });
-  await mountWidget<VenuePaymentsPanel>("dashboard-venue-payments-panel", {
+  const saveTipSharing = vi
+    .fn()
+    .mockRejectedValueOnce({ code: "management.request_invalid", params: { field: "personIds" } })
+    .mockRejectedValue({ code: "settings.out_of_date" });
+  const { el } = await mountWidget<VenuePaymentsPanel>("dashboard-venue-payments-panel", {
     canConfigure: true,
     api: {
       liveData,
@@ -385,6 +395,16 @@ it("keeps an open edit on Deli when Bar appears and reloads a refused list", asy
       saveTipSharing,
     } as unknown as DashboardApi,
   });
+  await expect
+    .element(page.getByRole("radio", { name: "Each waiter keeps their own" }))
+    .toBeChecked();
+  const date = () => el.shadowRoot!.querySelector('[name="from"]');
+  expect(date()).toBeNull();
+  await page.getByRole("radio", { name: "Shared" }).click();
+  expect(date()).not.toBeNull();
+  await page.getByRole("radio", { name: "Each waiter keeps their own" }).click();
+  expect(date()).toBeNull();
+  await expect.element(page.getByRole("button", { name: "Save" })).toBeDisabled();
   await page.getByRole("radio", { name: "Shared" }).click();
   await page.getByRole("combobox").click();
   await expect.element(page.getByRole("option", { name: "Ana" })).toBeVisible();
@@ -393,6 +413,11 @@ it("keeps an open edit on Deli when Bar appears and reloads a refused list", asy
   liveData.invalidate([{ type: "settings.payments" }]);
   await expect.poll(() => tipSharing.mock.calls.length).toBe(2);
   const save = page.getByRole("button", { name: "Save" });
+  await save.click();
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("wt-combobox")!.error).toBe(
+    "The request contains invalid information.",
+  );
   await save.click();
   expect(saveTipSharing).toHaveBeenCalledWith({
     departmentId: "d",

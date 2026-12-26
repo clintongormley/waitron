@@ -16,7 +16,7 @@ La cerca i l’ordenació per columnes abasten totes les persones que coincidixe
 
 Quan afiges algú, activa **Participa en les propines** només si entra hui a la llista.
 Si hi ha diversos departaments, tria en quins participa. Necessites permís per a canviar
-els ajustos del local i només apareixen els departaments que ja tenen una regla de repartiment.
+els ajustos del local i només apareixen els departaments on ja s’ha triat **Qui rep les propines**.
 
 Com a responsable, selecciona la fila d’una persona, o tria **Edita…** al seu menú, per a canviar-ne els noms i el telèfon.
 Per a no perdre el lloc a la llista, obri la fila o el seu enllaç **Edita…** en una pestanya nova amb

@@ -15,7 +15,7 @@ Search and column sorting cover everyone who matches your filters. Use **Previou
 
 When you add someone, leave **Takes part in the tips** off unless they join the list today.
 With several departments, choose the ones they join. You need permission to change venue
-settings, and only departments with a tip rule appear.
+settings, and only departments where you have chosen **Who gets the tips** appear.
 
 As a manager, select a person's row, or choose **Edit…** in its menu, to change their names and telephone.
 To keep your place in the list, open the row or its **Edit…** link in a new tab with Ctrl-click

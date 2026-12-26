@@ -126,6 +126,8 @@ export const galicianVenueSettings = {
   "venue_settings.tip_nobody": "Ninguén aínda",
   "venue_settings.tip_from": "Aplícase desde",
   "venue_settings.tip_empty": "Non se elixiu a ninguén.",
+  "venue_settings.tip_invalid_date": "A data non é válida.",
+  "venue_settings.tip_future": "A data non pode ser posterior a hoxe.",
   "venue_settings.tip_unset": "Sen elixir",
   "venue_settings.tip_department": "Quen recibe as propinas: {department}",
   "venue_settings.tip_one": "1 persoa",

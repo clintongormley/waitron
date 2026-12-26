@@ -48,7 +48,6 @@ function sameChoice(a: TipChoice | null, b: TipChoice | null) {
     (a !== null &&
       b !== null &&
       a.method === b.method &&
-      a.from === b.from &&
       a.personIds.length === b.personIds.length &&
       a.personIds.every((id) => b.personIds.includes(id)))
   );
@@ -297,6 +296,7 @@ export class VenuePaymentsPanel extends LitElement {
       if (generation !== this.#generation) return;
       const code = codeOf(error);
       const field = fieldOf(error);
+      if (changeChoice && this.#choiceRefusal(error)) return;
       if (draft.tipsEnabled && rateSlots.some((i) => fieldName(i) === field)) {
         this.#refuseField(field, code);
         return;
@@ -343,7 +343,9 @@ export class VenuePaymentsPanel extends LitElement {
   }
 
   private renderRates(draft: TipsDraft) {
-    const error = this.fieldError;
+    const error = rateSlots.some((i) => fieldName(i) === this.fieldError?.field)
+      ? this.fieldError
+      : undefined;
     return html`<div
       class="suggested-tips"
       role="group"
@@ -392,10 +394,17 @@ export class VenuePaymentsPanel extends LitElement {
     </div>`;
   }
 
+  #choiceRefusal(error: unknown) {
+    const field = fieldOf(error);
+    if (field !== "personIds" && field !== "from") return false;
+    this.#refuseField(field, codeOf(error));
+    return true;
+  }
+
   #validChoice(choice: TipChoice) {
     if (!choice.personIds.length) this.#refuseField("personIds", "venue_settings.tip_empty");
     else if (!choice.from || choice.from > this.sharing!.today)
-      this.#refuseField("from", "attendance_export.invalid_date");
+      this.#refuseField("from", "venue_settings.tip_invalid_date");
     else return true;
     return false;
   }
@@ -467,6 +476,7 @@ export class VenuePaymentsPanel extends LitElement {
       this.renderRoot.querySelector("wt-modal")?.closeAfter("saved");
     } catch (error) {
       if (this.editor !== editor) return;
+      if (this.#choiceRefusal(error)) return;
       if (codeOf(error) === "settings.out_of_date") return await this.#refreshSharing();
       this.editor = { ...editor, error: codeMessage(codeOf(error)) };
     } finally {
@@ -537,7 +547,8 @@ export class VenuePaymentsPanel extends LitElement {
     change: (next: TipChoice) => void,
   ) {
     const original = this.editor ? this.editor.department.choice : this.#initialChoice;
-    const from = choice === original ? sharing.today : (choice?.from ?? sharing.today);
+    const changed = choice && !sameChoice(choice, original);
+    const from = changed ? choice.from : sharing.today;
     const disabled = this.saving;
     return html`<div class="tip-fields">
       <div role="radiogroup" aria-label=${t("venue_settings.tip_sharing")}>
@@ -589,19 +600,23 @@ export class VenuePaymentsPanel extends LitElement {
                 noResultsLabel=${t("categories.combobox_no_results")}
                 .options=${sharing.people.filter((p) => !p.pending || original?.personIds.includes(p.id)).map((p) => ({ value: p.id, label: p.displayName }))}
                 .values=${choice.personIds}
-                .error=${this.fieldError?.field === "personIds" ? t("venue_settings.tip_empty") : ""}
+                .error=${this.fieldError?.field === "personIds" ? (choice.personIds.length ? codeMessage(this.fieldError.code) : t("venue_settings.tip_empty")) : ""}
                 @wt-change=${(e: CustomEvent<{ values: string[] }>) => change({ ...choice, from, personIds: e.detail.values })}
               ></wt-combobox>
-              <wt-input
-                name="from"
-                type="date"
-                required
-                ?disabled=${disabled}
-                label=${t("venue_settings.tip_from")}
-                .value=${choice.from}
-                .error=${this.fieldError?.field === "from" ? t("attendance_export.invalid_date") : ""}
-                @wt-change=${(e: CustomEvent<{ value: string }>) => change({ ...choice, from: e.detail.value })}
-              ></wt-input>
+              ${
+                changed
+                  ? html`<wt-input
+                      name="from"
+                      type="date"
+                      required
+                      ?disabled=${disabled}
+                      label=${t("venue_settings.tip_from")}
+                      .value=${choice.from}
+                      .error=${this.fieldError?.field === "from" ? t(choice.from > sharing.today ? "venue_settings.tip_future" : "venue_settings.tip_invalid_date") : ""}
+                      @wt-change=${(e: CustomEvent<{ value: string }>) => change({ ...choice, from: e.detail.value })}
+                    ></wt-input>`
+                  : nothing
+              }
             `
           : nothing
       }

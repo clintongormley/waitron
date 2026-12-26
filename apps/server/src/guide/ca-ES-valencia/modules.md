@@ -27,7 +27,7 @@ Els clients també poden triar **Un altre import**. Si desactives les propines, 
 Després del primer fitxatge, tria **Qui rep les propines** encara que no n’oferisques a la caixa.
 Si tens diversos departaments, obre’ls un per un. Tria **Cada cambrer, les seues** o **Es repartixen**.
 Per repartir-les, tria **Per hores** o **A parts iguals**. En tots dos casos, selecciona **Qui hi
-participa**. **S’aplica des del** mostra el dia de negoci actual. Pots triar un dia anterior.
+participa**. Quan canvies la llista o el repartiment, **S’aplica des del** mostra el dia de negoci actual. Pots triar un dia anterior.
 Prem **Guarda**.
 
 ## Desconnecta un proveïdor de targetes {#disconnect-provider}
