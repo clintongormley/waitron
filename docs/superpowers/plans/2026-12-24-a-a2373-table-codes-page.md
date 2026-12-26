@@ -243,6 +243,9 @@ Commands and test-first rules as in section 7. One after another: each builds on
 - Correct the status line of the A2373 design and line 4 of the online ordering design. For the pull request text: `Design rule change:` the **Table QR codes** entry no longer says that the card is not built.
 
 **Task 12. The label's line. Last, and in its own commit.** The owner has been asked whether the label should always say "Order from your phone", and has not answered. **A yes removes this commit and nothing else.** So everything that depends on the longer line is here:
+
+_26 December 2026: taken out. The owner answered at 11:18, "Yes, Order from your phone (Recommended)": the label always says that and never mentions paying._
+
 - `TableCodeSheet` in `client.ts` gains `phonePayment`, and `tableLabels` (`table-codes-print.ts:10`) uses the new `table_codes.order_pay` in `strings.ts` when it is true. It follows the codes reply, never the switch.
 - Under the switch, while Off is chosen but not saved: "Codes already printed say “Order and pay from your phone”."
 - `table-codes.test.ts`: "says Order and pay only when guests can pay from their phones". Fails: the short line. Its two typed samples (45 and 97) gain `phonePayment: false`, for the type check; their checks stay.

@@ -39,7 +39,6 @@ export const catalanTableCodes = {
   "table_codes.at_end": "Al final",
   "table_codes.every_zone": "A totes les zones",
   "table_codes.phone_payment": "Els clients poden pagar des del mòbil",
-  "table_codes.printed_say_pay": "Els codis ja impresos diuen «Demana i paga des del mòbil».",
   "table_codes.phone_payment_needs": "Perquè els clients paguin des del mòbil",
   "table_codes.set_up_email": "Configura el correu",
   "table_codes.limits":

@@ -6,11 +6,8 @@ import { t } from "./strings.js";
 
 export async function tableLabels(sheet: TableCodeSheet): Promise<EquipmentLabelContent[]> {
   if (!sheet.origin) return [];
-  const { origin, tables, venueName, language, phonePayment } = sheet;
-  const note = t(
-    phonePayment ? "table_codes.order_pay" : "table_codes.order",
-    matchLanguage([language], OUTPUT_LANGUAGES) ?? "en",
-  );
+  const { origin, tables, venueName, language } = sheet;
+  const note = t("table_codes.order", matchLanguage([language], OUTPUT_LANGUAGES) ?? "en");
   return Promise.all(
     [...tables]
       .sort((a, b) => compareLabels(a.label, b.label))

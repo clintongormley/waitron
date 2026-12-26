@@ -1,7 +1,7 @@
 # Online ordering: collection and table codes
 
 Status: approved by the owner, 22 December 2026 ("all good", with a new way to split equally, section 6).
-Collection is built and hidden, and so is Table QR codes. For the lanes that build it and their plan readers.
+Collection is built and hidden, and so is Table QR codes. A table's printed code always says **Order from your phone** and never mentions paying (owner, 26 Dec 2026 11:18). For the lanes that build it and their plan readers.
 
 Decisions marked **owner** are quoted from the session of 22 December 2026. **My call** marks the
 session's own choices, which the owner saw before approving; section 12 lists them together. Statements about
@@ -261,9 +261,8 @@ payment is available. Otherwise it says **Ask for the bill**. **Call waiter** st
 Once the box reserves a payment, you can finish it even if the restaurant switches phone payment off.
 The box refuses new phone payments from then on.
 
-The same table code prints with **Order and pay from your phone** when payment is available
-and **Order from your phone** otherwise, in the menu language. Reprinting changes the words
-and keeps the link.
+The table code always prints with **Order from your phone**, in the menu language, and never mentions paying
+(owner, 26 Dec 2026 11:18). Turning phone payment on or off needs no reprinting, and reprinting keeps the link.
 
 - **The same choices as at the till** (`s3`): **Everything**, **What I ordered** (only on a phone that ordered something), **Choose dishes**,
   **Split equally** and **Another amount**. What I ordered is Choose dishes with the guest's own already ticked. Ticking every
@@ -385,7 +384,8 @@ when SumUp is connected and enabled and the box can email receipts. While either
 While email is unavailable, the box refuses even a new part payment without a receipt
 (watcher, 26 December, 03:11).
 
-[Table QR codes](2026-12-24-a2373-table-codes-design.md) uses the saved choice and current availability for printing, ignoring unsaved edits.
+[Table QR codes](2026-12-24-a2373-table-codes-design.md) always prints **Order from your phone** and never mentions paying
+(owner, 26 Dec 2026 11:18), whatever the choice here.
 A zone set to **Pay before sending** needs phone payment. If you switch it off, the zone keeps
 its setting and shows **Needs phone payment**. Guests can still see the menu. Taking orders
 in those zones waits for A2375. The Dashboard controls belong to A2373.

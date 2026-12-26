@@ -99,9 +99,6 @@ export class TableCodesLimitsCard extends LitElement {
         display: grid;
         gap: var(--wt-space-3);
       }
-      .printed {
-        margin-block-end: var(--wt-space-3);
-      }
       .buttons {
         display: flex;
         flex-wrap: wrap;
@@ -369,19 +366,13 @@ export class TableCodesLimitsCard extends LitElement {
 
   #payment(draft: Draft, payment: TableCodesPayment, context: FieldContext) {
     if (canOffer(payment))
-      return html`<div class="group">
-        ${switchField(
-          context,
-          "phonePayment",
-          t("table_codes.phone_payment"),
-          draft.phonePayment,
-          (phonePayment) => this.#edit({ phonePayment }),
-        )}${
-          this.#read!.payment.phonePayment && !draft.phonePayment
-            ? html`<span class="printed">${t("table_codes.printed_say_pay")}</span>`
-            : nothing
-        }
-      </div>`;
+      return switchField(
+        context,
+        "phonePayment",
+        t("table_codes.phone_payment"),
+        draft.phonePayment,
+        (phonePayment) => this.#edit({ phonePayment }),
+      );
     return html`<div class="group" role="group" aria-labelledby="payment">
       <span id="payment">${t("table_codes.phone_payment_needs")}</span>
       <div class="buttons">

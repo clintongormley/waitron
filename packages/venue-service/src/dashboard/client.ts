@@ -147,7 +147,6 @@ export type TableCodeSheet =
       origin: string;
       venueName: string;
       language: string;
-      phonePayment: boolean;
       tables: { label: string; code: string }[];
     };
 
