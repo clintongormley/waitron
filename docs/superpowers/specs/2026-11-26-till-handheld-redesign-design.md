@@ -1602,7 +1602,8 @@ How to read it:
   the order screen a `chevron-down` follows the table's name.
 - **Selecting or joining header** (`af` 3, `x` 1): takes the top bar's place, dark, with the title
   at the left, 18 bold ("3 selected", "Join Table 4 with…"), and **Cancel** at the right as a button
-  outlined in the header's text colour, 40 tall, not a link.
+  outlined in the header's text colour, 40 tall, not a link. _26 December 2026 (D780):_ in
+  `wt-selecting-header`, Cancel is now at the left, before the count (owner, 25 December 2026, 22:43).
 - **A sheet rising from the bottom** (`aj`, `i`, `j`, `v`, `r`): white, its top corners rounded 16,
   a grab handle centred at its top (40 by 5, `--wt-color-surface-sunken`), a shadow above it; the
   screen behind it dimmed (black at 40%). Its sections start with small capitals.

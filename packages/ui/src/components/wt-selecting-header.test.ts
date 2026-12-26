@@ -764,4 +764,168 @@ describe("the tick box for all", () => {
     expect(drawn.outlineColor).toBe(getComputedStyle(el).color);
     expect(drawn.borderTopColor).toBe(getComputedStyle(el).color);
   });
+
+  it("draws no keyboard ring where the pointer switch turns rings off", async () => {
+    const { el } = await withBox(1, 3);
+    el.focusCancel();
+    await userEvent.tab();
+    const drawn = el.shadowRoot!.querySelector(".tick-box")!;
+    expect(getComputedStyle(drawn).outlineStyle).toBe("solid");
+    el.style.setProperty("--pointer-focus-ring", "none");
+    expect(getComputedStyle(drawn).outlineStyle).toBe("none");
+  });
+
+  it("fades by the shared amount while it cannot be pressed", async () => {
+    const { el } = await withBox(0, 0);
+    el.style.setProperty("--wt-opacity-disabled", "0.23");
+    expect(getComputedStyle(el.shadowRoot!.querySelector(".all")!).opacity).toBe("0.23");
+  });
+});
+
+describe("crossing between one row and two", () => {
+  const openAt = async (width: number, selectAllLabel: string) => {
+    const el = await dashboardBar();
+    el.parentElement!.style.inlineSize = `${width}px`;
+    el.actions = [
+      { id: "move", label: "Move to…" },
+      { id: "available", label: "Mark available" },
+      { id: "unavailable", label: "Mark unavailable" },
+      { id: "delete", label: "Delete", destructive: true },
+    ];
+    Object.assign(el, { open: true, selectAllLabel, selectedCount: 1, selectableCount: 3 });
+    await el.updateComplete;
+    return el;
+  };
+  const cross = async (el: WtSelectingHeader, width: number) => {
+    const compact = width === 350;
+    expect(el.hasAttribute("data-compact")).toBe(!compact);
+    el.parentElement!.style.inlineSize = `${width}px`;
+    await vi.waitFor(() => expect(el.hasAttribute("data-compact")).toBe(compact));
+    await frames(2);
+  };
+  const part = (el: Element, selector: string) =>
+    el.shadowRoot!.querySelector<HTMLElement>(selector)!;
+  const more = "wt-row-actions";
+  const action = (id: string) => `wt-button[data-test="${id}"]`;
+
+  const kept: [name: string, selector: string, selectAllLabel: string][] = [
+    ["Cancel", '[part="cancel"]', ""],
+    ["the first action", action("move"), ""],
+    ["Delete", action("delete"), ""],
+    ["Cancel, beside a tick box", '[part="cancel"]', "Select all"],
+    ["the first action, beside a tick box", action("move"), "Select all"],
+    ["Delete, beside a tick box", action("delete"), "Select all"],
+    ["the tick box", '[name="select-all"]', "Select all"],
+  ];
+  it.each(
+    kept.flatMap(([name, selector, all]) => [
+      [name, "narrowing", 900, 350, selector, all] as const,
+      [name, "widening", 350, 900, selector, all] as const,
+    ]),
+  )("keeps focus on %s when %s", async (_name, _way, from, to, selector, all) => {
+    const el = await openAt(from, all);
+    const held = part(el, selector);
+    held.focus();
+    expect(el.shadowRoot!.activeElement).toBe(held);
+    await cross(el, to);
+    expect(el.shadowRoot!.activeElement).toBe(held);
+  });
+
+  it.each([
+    ["More when an action folds into it", {}, more],
+    ["Cancel when More cannot be pressed", { disabled: true }, '[part="cancel"]'],
+  ])("hands focus to %s", async (_name, state, target) => {
+    const el = await openAt(900, "Select all");
+    part(el, action("available")).focus();
+    el.actions = el.actions.map((each) =>
+      each.id.endsWith("available") ? { ...each, ...state } : each,
+    );
+    // In the same turn as the crossing, before the disabled action could lose focus by itself.
+    (el as unknown as { compact: boolean }).compact = true;
+    el.parentElement!.style.inlineSize = "350px";
+    await vi.waitFor(() => expect(part(el, more)).not.toBeNull());
+    await frames(2);
+    expect(el.shadowRoot!.activeElement).toBe(part(el, target));
+  });
+
+  it.each([
+    ["the first action out of the menu", [], action("available")],
+    ["the next one when that is disabled", ["available"], action("unavailable")],
+  ])("hands focus from More to %s when widening", async (_name, disabled: string[], target) => {
+    const el = await openAt(350, "Select all");
+    el.actions = el.actions.map((each) => ({ ...each, disabled: disabled.includes(each.id) }));
+    await el.updateComplete;
+    part(el, more).focus();
+    expect(el.shadowRoot!.activeElement).toBe(part(el, more));
+    await cross(el, 900);
+    expect(el.shadowRoot!.activeElement).toBe(part(el, target));
+  });
+
+  it("hands focus from More to Cancel when every action out of the menu is disabled", async () => {
+    const el = await openAt(350, "");
+    part(el, more).focus();
+    el.actions = el.actions.map((each) => ({
+      ...each,
+      disabled: each.id.endsWith("available"),
+    }));
+    (el as unknown as { compact: boolean }).compact = false;
+    el.parentElement!.style.inlineSize = "900px";
+    await vi.waitFor(() => expect(part(el, more)).toBeNull());
+    await frames(2);
+    expect(el.shadowRoot!.activeElement).toBe(part(el, '[part="cancel"]'));
+  });
+
+  it("hands focus from an open menu's choice to the same action when widening", async () => {
+    const el = await openAt(350, "Select all");
+    await page.getByRole("button", { name: "More actions" }).click();
+    const choice = page.getByRole("menuitem", { name: "Mark unavailable" }).element();
+    (choice as HTMLElement).focus();
+    expect(el.shadowRoot!.activeElement).toBe(choice);
+    await cross(el, 900);
+    expect(el.shadowRoot!.activeElement).toBe(part(el, action("unavailable")));
+  });
+
+  it.each([
+    [900, 350],
+    [350, 900],
+  ])("leaves focus outside the bar where it is from %i to %i px", async (from, to) => {
+    const el = await openAt(from, "Select all");
+    const outside = document.createElement("button");
+    el.parentElement!.append(outside);
+    outside.focus();
+    await cross(el, to);
+    expect(document.activeElement).toBe(outside);
+    outside.blur();
+    await cross(el, from);
+    expect(document.activeElement).toBe(document.body);
+  });
+});
+
+it.each([
+  ["wide, with no tick box", 900, ""],
+  ["wide", 900, "Select all"],
+  ["on a phone", 350, "Select all"],
+])("keeps Cancel level with the first line of actions that wrap, %s", async (_, width, all) => {
+  const el = await dashboardBar();
+  el.parentElement!.style.inlineSize = `${width}px`;
+  el.actions = [
+    { id: "move", label: "Move to another category…" },
+    { id: "available", label: "Mark as available for sale everywhere" },
+    { id: "unavailable", label: "Mark as not available for sale anywhere" },
+    { id: "delete", label: "Delete for good and all", destructive: true },
+  ];
+  Object.assign(el, {
+    open: true,
+    label: "1234 products selected",
+    selectAllLabel: all,
+    selectableCount: 2000,
+  });
+  await el.updateComplete;
+  const exit = place(el, '[part="cancel"]');
+  expect(place(el, '[data-test="move"]').top).toBe(exit.top);
+  expect(place(el, '[data-test="delete"]').top).toBeGreaterThanOrEqual(exit.bottom);
+  if (width === 900) {
+    const count = place(el, '[part="count"]');
+    expect((count.top + count.bottom) / 2).toBeCloseTo((exit.top + exit.bottom) / 2);
+  }
 });
