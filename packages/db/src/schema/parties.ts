@@ -152,6 +152,7 @@ export const serviceCommands = table(
 );
 
 export interface GuestTableVisit {
+  generation: number;
   tableId: string;
   partyId: string | null;
   phoneId: string;
