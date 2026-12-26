@@ -39,6 +39,7 @@ export const galicianTableCodes = {
   "table_codes.at_end": "Ao final",
   "table_codes.every_zone": "En todas as zonas",
   "table_codes.phone_payment": "Os clientes poden pagar desde o móbil",
+  "table_codes.printed_say_pay": "Os códigos xa impresos din «Pide e paga desde o móbil».",
   "table_codes.phone_payment_needs": "Para que os clientes paguen desde o móbil",
   "table_codes.set_up_email": "Configura o correo",
   "table_codes.limits":

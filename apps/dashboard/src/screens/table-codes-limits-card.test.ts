@@ -170,6 +170,21 @@ it("offers only what is missing in the switch's place, and shows On again when i
   await expect.element(save).toBeDisabled();
 });
 
+it("says what printed codes promise while turning phone payment off", async () => {
+  const { send, text, phones, save } = await openCard();
+  const promise = "Codes already printed say “Order and pay from your phone”.";
+  await send(settings({ phonePayment: true }));
+  expect(text()).not.toContain(promise);
+  await phones.click();
+  await expect.poll(text).toContain(promise);
+  await save.click();
+  await expect.element(save).toBeDisabled();
+  expect(text()).not.toContain(promise);
+  await phones.click();
+  await expect.element(save).toBeEnabled();
+  expect(text()).not.toContain(promise);
+});
+
 it("sends only the half that changed, and after a refusal only the half that is left", async () => {
   const savePayment = vi
     .fn<TableCodesProvider["savePayment"]>(async (payment) => settings(payment).payment)

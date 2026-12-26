@@ -1851,6 +1851,7 @@ export const en = {
   "table_codes.at_end": "At the end",
   "table_codes.every_zone": "In every zone",
   "table_codes.phone_payment": "Guests can pay from their phones",
+  "table_codes.printed_say_pay": "Codes already printed say “Order and pay from your phone”.",
   "table_codes.phone_payment_needs": "To let guests pay from their phones",
   "table_codes.set_up_email": "Set up email",
   "table_codes.limits":
@@ -7385,6 +7386,7 @@ export const es: Record<StringKey, string> = {
   "table_codes.at_end": "Al final",
   "table_codes.every_zone": "En todas las zonas",
   "table_codes.phone_payment": "Los clientes pueden pagar desde el móvil",
+  "table_codes.printed_say_pay": "Los códigos ya impresos dicen «Pide y paga desde tu móvil».",
   "table_codes.phone_payment_needs": "Para que los clientes paguen desde el móvil",
   "table_codes.set_up_email": "Configurar el correo",
   "table_codes.limits":

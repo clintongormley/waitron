@@ -12,7 +12,7 @@ never chosen for the person" under "Each state" and "never the starting choice" 
 text below. On their own still asks. A sheet of codes is A4, with a thin line inside each label's
 edge to cut along.
 
-Status: the owner approved the drawings on 24 December 2026, 16:11. The page is built and hidden except the label's payment line; the plan lists what waits. It replaces drawing d2 of the
+Status: the owner approved the drawings on 24 December 2026, 16:11. The page is built and hidden; the plan lists what waits. It replaces drawing d2 of the
 [online ordering design](2026-12-22-online-ordering-design.md) and lane K's window in A2359.
 Drawings: `~/waitron-campaign/receipts/a2373/draw/`, named `<language>-<theme>-<width>-<state>.png`.
 

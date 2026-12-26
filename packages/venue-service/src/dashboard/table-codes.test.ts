@@ -46,6 +46,7 @@ it("pairs each table with its own public order link and leaves a missing address
     venueName: "Garden",
     language: "gl",
     origin: "https://garden.example",
+    phonePayment: false,
     tables,
   });
   expect(labels).toEqual([
@@ -98,6 +99,7 @@ const sheetOf = (...tables: { label: string; code: string }[]) => ({
   venueName: "Garden",
   language: "en",
   origin: "https://garden.example",
+  phonePayment: false,
   tables,
 });
 
@@ -113,6 +115,13 @@ function sheetsApi(sheets: Record<string, TableCodeSheet | Error>) {
 
 const twoZones = [{ zoneId: "room" }, { zoneId: "deck" }];
 const roomSheet = sheetOf({ label: "Table 10", code: "A7" }, { label: "Table 2", code: "D3" });
+
+it("says Order and pay only when guests can pay from their phones", async () => {
+  const note = async (phonePayment: boolean) =>
+    (await tableLabels({ ...roomSheet, phonePayment }))[0]!.note;
+  expect(await note(true)).toBe("Order and pay from your phone");
+  expect(await note(false)).toBe("Order from your phone");
+});
 
 it("prints two zones as one sheet, in number order", async () => {
   setLocale("en");
