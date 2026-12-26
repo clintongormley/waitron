@@ -513,14 +513,14 @@ export class SetupHandoverScreen extends LitElement {
     if (this.#autofillWaiting) cancelPasskeyAuthentication();
     this.#autofillWaiting = false;
   }
-  #restartPolling(): void {
+  #restartPolling(): Promise<void> | undefined {
     this.#controller?.abort();
     this.#pollRetry.stop();
     this.#copyRetry.stop();
     clearTimeout(this.#heldTimer);
     const controller = new AbortController();
     this.#controller = controller;
-    if (this.operationId) void this.#poll(controller);
+    if (this.operationId) return this.#poll(controller);
     else if (this.backupRestarting || this.followRestarting) void this.#waitForPlaced(controller);
   }
   override disconnectedCallback(): void {
@@ -2114,9 +2114,7 @@ export class SetupHandoverScreen extends LitElement {
       ${status?.waitingReason === "handover.copy_check_failed" ? html`<p><a href=${guidePageHref({ page: "servers", section: "emergency" }, currentLocale())}>${t("handover.check_help")}</a></p>` : nothing}
       ${
         this.readFailed && !this.restarting
-          ? failedRead(t("handover.read_failed"), () => {
-              this.#restartPolling();
-            })
+          ? failedRead(t("handover.read_failed"), () => this.#restartPolling())
           : nothing
       }
     </main>`;

@@ -520,7 +520,12 @@ it("retry cancels an outstanding automatic poll", async () => {
   });
   try {
     await vi.waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2), { timeout: 4000 });
-    el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    const retry = el.shadowRoot!.querySelector<HTMLElement & { loading: boolean }>(
+      "[data-first-read-retry]",
+    )!;
+    retry.focus();
+    retry.click();
+    expect(retry.loading).toBe(true);
     await vi.waitFor(() =>
       expect(el.shadowRoot!.textContent).toContain("This box has taken over the venue"),
     );

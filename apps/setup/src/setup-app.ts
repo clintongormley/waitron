@@ -529,6 +529,7 @@ function describeConfigurationRefusal(error: unknown): Message {
 
 /** Held as one value because the message and whether to offer a retry answer the same check. */
 interface ConnectionFailure {
+  unreachable?: boolean;
   message: Message;
   /** False when retrying is pointless, so the screen drops its Continue action entirely. */
   canRetry: boolean;
@@ -545,7 +546,7 @@ function describeConnectionFailure(error: unknown): ConnectionFailure {
     return { message: say("shell.connection.setup_unavailable"), canRetry: false };
   if (status !== undefined)
     return { message: say("shell.connection.server_problem"), canRetry: true };
-  return { message: say("shell.connection.unreachable"), canRetry: true };
+  return { message: say("shell.connection.unreachable"), canRetry: true, unreachable: true };
 }
 
 registerIcons(DROPDOWN_ICONS);
@@ -3235,6 +3236,7 @@ export class SetupApp extends LitElement {
         return html`<setup-connection-screen
           data-test="screen-connection"
           .retryRead=${this.connectionFailure?.canRetry && this.connectionFailure === this.#bootFailure ? () => this.#boot() : undefined}
+          .unreachable=${this.connectionFailure?.unreachable === true}
           .errorMessage=${this.connectionFailure?.message()}
           .checking=${this.connectionChecking}
           .setupUnavailable=${this.connectionFailure?.canRetry === false}

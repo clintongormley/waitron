@@ -543,6 +543,7 @@ describe("setup-app", () => {
       .mockReturnValue(new Promise(() => {}));
     const el = await mountSetupApp(stubApi({ getDiscovery }));
     const root = (await screenHost(el, "connection")).shadowRoot!;
+    expect(root.querySelector("[data-stage=unreachable]")).not.toBeNull();
     root.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
     await flush(el);
     expect(

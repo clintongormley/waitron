@@ -36,6 +36,7 @@ export class SetupConnectionScreen extends LitElement {
       }
     `,
   ];
+  @property({ type: Boolean }) unreachable = false;
   @property() errorMessage?: string;
   @property({ attribute: false }) retryRead?: () => Promise<void>;
   @property({ type: Boolean }) checking = false;
@@ -61,7 +62,7 @@ export class SetupConnectionScreen extends LitElement {
           ? nothing
           : html`<p class="intro" data-test="join-hint">${t("connection.join_hint")}</p>`
       }
-      ${this.retryRead && this.errorMessage ? failedRead(this.errorMessage, this.retryRead, this.errorMessage === t("shell.connection.unreachable")) : nothing}
+      ${this.retryRead && this.errorMessage ? failedRead(this.errorMessage, this.retryRead, this.unreachable) : nothing}
       <wt-form-actions .error=${this.retryRead ? "" : (this.errorMessage ?? "")}>
         <wt-button
           slot="start"
