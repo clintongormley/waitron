@@ -549,7 +549,7 @@ Si durant cinc minuts el servidor detecta que potser els clients no poden obrir 
 
 ## Envia informes d’errors automàticament {#error-reports}
 
-L’enviament automàtic d’informes d’errors està activat per defecte. Pots desactivar-lo
+L’enviament automàtic d’informes d’errors està activat per defecte, excepte a la demostració. Pots desactivar-lo
 a **Revisa i activa el servidor** durant la configuració o a **Sistema → Serveis al núvol**.
 Quan es connecta per primera vegada a Cloud, el servidor també pot enviar errors anteriors.
 Si desactives l’enviament abans de connectar, no n’envia cap. Quan restaures una còpia

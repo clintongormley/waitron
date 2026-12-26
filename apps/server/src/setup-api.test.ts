@@ -730,28 +730,25 @@ const CERT = {
   passphrase: CERTIFICATE.passphrase,
 } as const;
 
-it.each([true, false, undefined, null])(
-  "handles the Prepare error-report choice %s",
-  async (choice) => {
-    const initialiseErrorReports = vi.fn(async () => {});
-    const { deps, provision } = makeDeps({ devMode: true, initialiseErrorReports });
-    const app = new Hono();
-    mountSetup(app, deps, noopLog);
-    const response = await postProvision(app, { ...prepareBody(), errorReportsEnabled: choice });
-    if (choice === null) {
-      expect(response.status).toBe(400);
-      expect(await response.json()).toEqual({
-        error: { code: "setup.request_invalid", params: { field: "errorReportsEnabled" } },
-      });
-      expect(provision).not.toHaveBeenCalled();
-    } else {
-      expect(response.status).toBe(200);
-    }
-    expect(initialiseErrorReports.mock.calls).toEqual(
-      choice === null ? [] : [["preproduction", choice ?? true]],
-    );
-  },
-);
+it.each([true, false, undefined, null])("saves Prepare reporting %s", async (choice) => {
+  const initialiseErrorReports = vi.fn(async () => {});
+  const { deps, provision } = makeDeps({ devMode: true, initialiseErrorReports });
+  const app = new Hono();
+  mountSetup(app, deps, noopLog);
+  const response = await postProvision(app, { ...prepareBody(), errorReportsEnabled: choice });
+  if (choice === null) {
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      error: { code: "setup.request_invalid", params: { field: "errorReportsEnabled" } },
+    });
+    expect(provision).not.toHaveBeenCalled();
+  } else {
+    expect(response.status).toBe(200);
+  }
+  expect(initialiseErrorReports.mock.calls).toEqual(
+    choice === null ? [] : [["preproduction", choice ?? true]],
+  );
+});
 
 it("refuses an unusable certificate before calling any legacy provision step", async () => {
   const { deps, calls } = makeDeps();
@@ -911,7 +908,8 @@ describe("POST /setup-api/provision — orchestration, onboarding intent, cert g
       const tab = randomUUID();
       const session = randomBytes(32).toString("base64url");
       const publishSetupSignIn = vi.fn(async () => undefined);
-      const { deps, provisionRequests } = makeDeps();
+      const initialiseErrorReports = vi.fn(async () => {});
+      const { deps, provisionRequests } = makeDeps({ initialiseErrorReports });
       const body = demoBody();
       const venue = asRec(body.venue);
       const admin = asRec(venue.admin);
@@ -959,6 +957,7 @@ describe("POST /setup-api/provision — orchestration, onboarding intent, cert g
           })
         ).status,
       ).toBe(200);
+      expect(initialiseErrorReports).toHaveBeenCalledWith("preproduction", false);
       const binding = { kind: "setup", setupIntent: "demo", tab, session };
       expect(readSetupAdmin).toHaveBeenCalledExactlyOnceWith(
         binding,

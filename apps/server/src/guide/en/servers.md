@@ -490,7 +490,7 @@ If the box finds for five minutes that customers may be unable to open your onli
 
 ## Send automatic error reports {#error-reports}
 
-Automatic error reports are on by default. You can turn them off on **Review and
+Automatic error reports are on by default, except in Demo. You can turn them off on **Review and
 provision** during setup or in **System → Cloud services**. When you first connect
 to Cloud, the box can send earlier errors too. If you turn reporting off before
 connecting, it sends none. Restoring a backup restores the choice you saved.

@@ -30,7 +30,7 @@ interface Options {
   connection?: Pick<CloudConnection, "errorReportRegistration" | "sendErrorReport">;
 }
 
-const reporting = defineSettingsDocument<{ enabled: boolean }>({
+export const CLOUD_ERROR_REPORTS = defineSettingsDocument<{ enabled: boolean }>({
   module: "cloud_error_reports",
   version: 1,
   transfers: false,
@@ -47,7 +47,6 @@ type Cursor = { row: string; id: string };
 type Occurrence = Cursor & { code: string; source: string; version: string; time: string };
 type Pending = { end: Cursor; operationId: string; body: string };
 type State = CloudReportBinding & {
-  enabled: boolean;
   cursor: Cursor | null;
   pending?: Pending;
 };
@@ -117,19 +116,13 @@ export function createCloudErrorReports({
     }
     if (!value || typeof value !== "object") return null;
     const state = value as State;
-    if (typeof state.enabled !== "boolean") return null;
+    if (!("cursor" in state)) return null;
     return state.venue === binding.venue() ? state : undefined;
-  }
-  async function choice(state: State | undefined | null) {
-    const { doc, revision } = await readSettings(db, reporting);
-    // A missing queue is normal on a replacement box. An unreadable one must not start a send.
-    const enabled = state !== null && (revision ? doc.enabled : (state?.enabled ?? doc.enabled));
-    return { enabled, revision };
   }
   async function start(enabled: boolean, cursor: Cursor | null): Promise<State> {
     const current = await binding.current(enabled);
     if (!current.venue) throw new AppError("cloud.not_configured", {});
-    return { ...current, venue: current.venue, enabled, cursor };
+    return { ...current, venue: current.venue, cursor };
   }
   async function save(state: State): Promise<void> {
     await mkdirDurable(dirname(file), 0o700);
@@ -153,9 +146,11 @@ export function createCloudErrorReports({
   async function prepare(): Promise<{ pending: Pending; registration: string } | undefined> {
     if (!connection) return undefined;
     let state = await read();
-    if (!(await choice(state)).enabled) return undefined;
-    if (!state?.enabled) {
-      state = await start(true, null);
+    const saved = await readSettings(db, CLOUD_ERROR_REPORTS);
+    if (!saved.doc.enabled || state === null) return undefined;
+    if (!state) {
+      // A replacement has the choice but no position separating earlier opt-outs.
+      state = await start(true, saved.revision ? latest() : null);
       await save(state);
     }
     const current = await binding.current();
@@ -214,24 +209,27 @@ export function createCloudErrorReports({
     return { pending: state.pending, registration };
   }
   return {
-    enabled: async () => (await choice(await read())).enabled,
-    setEnabled: (enabled: boolean, initialiseOnly = false) =>
+    enabled: async () =>
+      (await read()) !== null && (await readSettings(db, CLOUD_ERROR_REPORTS)).doc.enabled,
+    setEnabled: (enabled: boolean, initialiseOnly = false, personId: string | null = null) =>
       turn(async () => {
-        const current = await read();
-        const saved = await choice(current);
-        if (initialiseOnly && (saved.revision || current !== undefined)) return saved.enabled;
-        if (saved.revision && saved.enabled === enabled && current?.enabled === enabled)
-          return enabled;
-        const state = await start(enabled, enabled ? latest() : null);
-        await save(state);
+        const { doc, revision } = await readSettings(db, CLOUD_ERROR_REPORTS);
+        if (revision && (initialiseOnly || (doc.enabled === enabled && (await read()) !== null)))
+          return doc.enabled;
+        const state = await start(enabled, latest());
+        // Establish the cutoff before allowing sends. A failed opt-out must not reset the queue.
+        if (enabled) await save(state);
         await withTransaction(db, (tx) =>
-          saveSettings(tx, reporting, {
+          saveSettings(tx, CLOUD_ERROR_REPORTS, {
             doc: { enabled },
-            expectedRevision: saved.revision,
-            personId: null,
+            expectedRevision: revision,
+            personId,
           }),
         );
-        if (!enabled) active?.abort();
+        if (!enabled) {
+          active?.abort();
+          await save(state);
+        }
         return enabled;
       }),
     async run(signal: AbortSignal): Promise<boolean> {

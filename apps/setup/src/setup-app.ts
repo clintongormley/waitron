@@ -752,7 +752,7 @@ export class SetupApp extends LitElement {
       this.#localeChosen = true;
       setLocale(locale);
     }
-    this.draft = draft;
+    this.draft = { ...draft, ...reportDraft.read() };
     if (heldAdmin && tab) this.#cloudAdminTab = tab;
     if (outcome === "signed-in") {
       if (tab) sessionStorage.setItem("waitron-setup-cloud-signed-in", tab);

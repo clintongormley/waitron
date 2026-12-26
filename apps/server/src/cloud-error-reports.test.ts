@@ -99,19 +99,6 @@ it("groups only eligible incidents after reporting is turned back on", async () 
   ]);
 });
 
-it("sends earlier errors on first connection by default", async () => {
-  const f = await fixture();
-  f.registration(undefined);
-  const sender = f.reports();
-  expect(await sender.enabled()).toBe(true);
-  await incident(1);
-  await sender.run(signal());
-  expect(f.sendErrorReport).not.toHaveBeenCalled();
-  f.registration("first");
-  expect(await sender.run(signal())).toBe(true);
-  expect(f.sendErrorReport).toHaveBeenCalledOnce();
-});
-
 it("keeps off before connection, after reconnect and on a replacement box", async () => {
   const f = await fixture();
   f.registration(undefined);
@@ -130,6 +117,38 @@ it("keeps off before connection, after reconnect and on a replacement box", asyn
   await incident(3);
   await restored.run(signal());
   expect(replacement.sendErrorReport).not.toHaveBeenCalled();
+});
+
+it("does not resend errors from an off period when restored with reporting on", async () => {
+  const sender = (await fixture()).reports();
+  await sender.setEnabled(false);
+  await incident(1);
+  await sender.setEnabled(true);
+  const replacement = await fixture();
+  await replacement.reports().run(signal());
+  expect(replacement.sendErrorReport).not.toHaveBeenCalled();
+  await incident(2);
+  await replacement.reports().run(signal());
+  expect(replacement.sendErrorReport).toHaveBeenCalledOnce();
+});
+
+it("uses the restored choice and keeps only the queue on the box", async () => {
+  const box = await fixture();
+  await box.reports().setEnabled(true);
+  const local = JSON.parse(await readFile(join(box.dir, CLOUD_ERROR_REPORTS_FILE), "utf8"));
+  expect(local).not.toHaveProperty("enabled");
+  const other = (await fixture()).reports();
+  await other.setEnabled(false);
+  await box.replaceDatabaseFile();
+  expect(await box.reports().enabled()).toBe(false);
+  await incident(1);
+  await box.reports().run(signal());
+  expect(box.sendErrorReport).not.toHaveBeenCalled();
+  await other.setEnabled(true);
+  await box.replaceDatabaseFile();
+  expect(await box.reports().enabled()).toBe(true);
+  await box.reports().run(signal());
+  expect(box.sendErrorReport).not.toHaveBeenCalled();
 });
 
 it("carries excess occurrences into the next report", async () => {
@@ -231,11 +250,11 @@ it("turning reporting off cancels a send in progress", async () => {
   expect(request.aborted).toBe(true);
 });
 
-it("holds opted-in incidents collected before the first registration", async () => {
+it("holds incidents before the first registration by default", async () => {
   const f = await fixture();
   f.registration(undefined);
   const sender = f.reports();
-  await sender.setEnabled(true);
+  expect(await sender.enabled()).toBe(true);
   await incident(1);
   await sender.run(signal());
   expect(f.sendErrorReport).not.toHaveBeenCalled();

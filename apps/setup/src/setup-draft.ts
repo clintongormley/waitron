@@ -62,7 +62,6 @@ export function switchMode(
   delete switched.registeredAddress;
   delete switched.configurationImport;
   delete switched.newTaxpayer;
-  delete switched.errorReportsEnabled;
   return switched;
 }
 

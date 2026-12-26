@@ -543,7 +543,7 @@ Si durante cinco minutos el servidor detecta que es posible que los clientes no 
 
 ## Enviar informes automáticos de errores {#error-reports}
 
-El envío automático de informes de errores está activado de forma predeterminada.
+El envío automático de informes de errores está activado de forma predeterminada, salvo en la demo.
 Puedes desactivarlo en **Revisar y configurar** durante la configuración o en
 **Sistema → Servicios Cloud**. Al conectarse por primera vez a Cloud, el servidor
 también puede enviar errores anteriores. Si desactivas el envío antes de conectar,

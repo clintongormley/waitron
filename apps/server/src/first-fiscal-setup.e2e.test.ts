@@ -599,7 +599,8 @@ it.each([
         const localChoice = JSON.parse(
           await readFile(join(stateDir, CLOUD_ERROR_REPORTS_FILE), "utf8"),
         );
-        expect(localChoice).toMatchObject({ enabled: true, cursor: null });
+        expect(localChoice).toMatchObject({ cursor: null });
+        expect(localChoice).not.toHaveProperty("enabled");
         const { attempt } = JSON.parse(
           await readFile(join(stateDir, "flows/setup/record.json"), "utf8"),
         ) as { attempt: FirstSetupState };

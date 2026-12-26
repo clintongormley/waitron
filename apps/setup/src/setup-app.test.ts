@@ -725,7 +725,22 @@ describe("setup-app", () => {
     const first = await review();
     expect(first.box.checked).toBe(true);
     first.box.click();
+    patch(first.el, { mode: "demo" });
+    expect(assembleBody(readDraft(first.el))).not.toHaveProperty("errorReportsEnabled");
+    patch(first.el, { mode: "prepare" });
+    expect(readDraft(first.el).errorReportsEnabled).toBe(false);
     first.el.remove();
+    const reloaded = await review();
+    expect(reloaded.box.checked).toBe(false);
+    reloaded.el.remove();
+    vi.mocked(api.getStatus).mockResolvedValueOnce({
+      environment: "preproduction",
+      provisioned: false,
+      needs: ["venue"],
+      cloudSignInAvailable: true,
+    });
+    sessionStorage.setItem("waitron-setup-cloud-return", JSON.stringify({ mode: "prepare" }));
+    sessionStorage.setItem("waitron-setup-cloud-result", "cancelled");
     const next = await review();
     expect(next.box.checked).toBe(false);
     provisionRequest(next.el);
