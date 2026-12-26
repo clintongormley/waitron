@@ -440,9 +440,7 @@ also qualifies the historical operation-description references in this section.
   samples use Main room and Drinks where present.
   Other display samples in those files remain.
   The shared `setupVenue` uses Administrator, Drinks, Coffee and Water.
-  BillVenue still needs English names for Tarta and for the customer and kitchen names of
-  Steak, House salad, Croquettes and Octopus. Red wine bottle still needs an English customer
-  name. Its other Spanish venue labels still need triage.
+  BillVenue still needs English names for Tarta. Its other Spanish venue labels still need triage.
   PartyVenue uses Red wine bottle and Water as
   staff keys, retaining customer Rioja crianza / Agua mineral and the
   independent recorded Vino.
