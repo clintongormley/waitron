@@ -1118,6 +1118,7 @@ describe("reconcile — malformed consulta paging", () => {
           IndicadorPaginacion: "S",
           ClavePaginacion: undefined,
           registros: [],
+          registrosNoLeidos: [],
         }),
     };
 

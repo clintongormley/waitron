@@ -150,7 +150,7 @@ export async function reconcile(
       : await withTransaction(deps.db, (tx) => liveLookupHeader(tx, deps.scope!));
   deps.signal?.throwIfAborted();
   const client = await deps.resolveClient();
-  const { authority, conflicts, unknown, observed, notChecked } = await fetchAuthority(
+  const { authority, conflicts, unknown, observed, ...unchecked } = await fetchAuthority(
     client,
     cabecera,
     normalizedPeriod,
@@ -159,7 +159,7 @@ export async function reconcile(
     deps.signal,
   );
 
-  if (notChecked.length > 0) result.notChecked = notChecked;
+  if (unchecked.notChecked.length > 0 || unchecked.unplaced > 0) Object.assign(result, unchecked);
 
   const detectedAt = deps.clock.now().instant;
   await withTransaction(deps.db, async (tx) => {
@@ -370,6 +370,8 @@ async function fetchAuthority(
   unknown: Set<string>;
   observed: RegistroConsultado[];
   notChecked: string[];
+  unplaced: number;
+  unreadReasons: string[];
 }> {
   const expected = new Map(rows.map((row) => [row.id, row]));
   const authority = new Map<string, Reported>();
@@ -377,6 +379,8 @@ async function fetchAuthority(
   const observed: RegistroConsultado[] = [];
   const unknown = new Set<string>();
   const notChecked: string[] = [];
+  const unreadReasons: string[] = [];
+  let unplaced = 0;
   const records = new Map<string, RegistroConsultado[]>();
   let clave: ConsultaFiltro["ClavePaginacion"];
   do {
@@ -422,6 +426,12 @@ async function fetchAuthority(
           mensaje: r.DescripcionErrorRegistro ?? null,
         });
       }
+    }
+    for (const r of resp.registrosNoLeidos) {
+      const number = r.NumSerieFactura ?? expected.get(r.RefExterna ?? "")?.num_serie_factura;
+      if (number === undefined) unplaced += 1;
+      else notChecked.push(number);
+      unreadReasons.push(r.motivo);
     }
     if (resp.IndicadorPaginacion === "S") {
       if (resp.ClavePaginacion === undefined) {
@@ -500,7 +510,7 @@ async function fetchAuthority(
       }
     }
   }
-  return { authority, conflicts, unknown, observed, notChecked };
+  return { authority, conflicts, unknown, observed, notChecked, unplaced, unreadReasons };
 }
 
 function mismatchOf(row: PeriodRow, reported: EstadoRegistroConsulta | null): ReconcileMismatch {

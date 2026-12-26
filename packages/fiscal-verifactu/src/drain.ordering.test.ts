@@ -361,6 +361,38 @@ describe("drain chain ordering", () => {
     expect(state.rows[0]?.estado).toBe("pendiente");
   });
 
+  it("treats a duplicate whose lookup returned an unread record as a failed lookup", async () => {
+    await seedPendingEnvios(suite.db, { count: 1 });
+    const real = createFakeAeat({ serverNow: new Date("2026-07-21T00:00:00Z") }).client();
+    const deps = {
+      db: suite.db,
+      resolveClient: staticResolver(real),
+      skipRetryMs: DEFAULT_SKIP_RETRY_MS,
+      environment: "production" as const,
+    };
+    await drain(deps, NOW);
+    await suite.db.execute(sql`
+      update verifactu_submissions set estado = 'pendiente', proximo_intento_en = ${NOW.toISOString()}
+    `);
+    const unread: VerifactuClient = {
+      submit: (...args) => real.submit(...args),
+      consultar: async (...args) => ({
+        ...(await real.consultar(...args)),
+        registros: [],
+        registrosNoLeidos: [{ motivo: "unreadable" }],
+      }),
+    };
+    await drain(
+      { ...deps, resolveClient: staticResolver(unread) },
+      new Date("2026-07-21T00:02:00Z"),
+    );
+    const state = await suite.db.execute(sql`
+      select estado, json_extract(params, '$.lookupFailed') as failed
+      from verifactu_submissions, incidents where code = 'fiscal.estado_desconocido'
+    `);
+    expect(state.rows).toEqual([{ estado: "pendiente", failed: 1 }]);
+  });
+
   it("bounds a lookup whose pagination key changes forever", async () => {
     const seeded = await seedPendingEnvios(suite.db, { count: 1 });
     const aeat = createFakeAeat({ serverNow: new Date("2026-07-21T00:00:00Z") });
