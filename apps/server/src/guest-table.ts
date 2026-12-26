@@ -442,6 +442,12 @@ async function guestCourses(
         ...unitCode(line.hardwareUnit),
         cancelledQuantity,
         price: amount,
+        ...(canChange &&
+          line.unitName &&
+          !children.length && {
+            unitPriceGross: line.unitPriceGross,
+            priceQuantity: line.priceQuantity,
+          }),
         state,
         mine: line.mine === true,
         canChange,

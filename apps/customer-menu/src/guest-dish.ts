@@ -1,7 +1,13 @@
 import "@waitron/ui/src/components/wt-banner.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { formMessage } from "@waitron/ui-core/components/wt-form-actions";
-import { type guestMenuWords, centsToDecimal, stringToCents } from "@waitron/shared";
+import {
+  type guestMenuWords,
+  centsToDecimal,
+  grossOf,
+  decimalToCents,
+  stringToCents,
+} from "@waitron/shared";
 
 import { TableParty } from "./guest-table-party.js";
 import type { GuestTable } from "./guest-table.js";
@@ -21,7 +27,9 @@ export function editPrice(
   const quote = edit.result;
   if (typeof quote === "object" && quote.selection === selectionKey(selection))
     return { amount: centsToDecimal(stringToCents(quote.price)), revised: !quote.warnings };
-  const saved = Math.round((stringToCents(edit.price) * count) / edit.quantity);
+  const saved = edit.unitPriceGross
+    ? decimalToCents(grossOf(edit.unitPriceGross, String(count), edit.priceQuantity))
+    : Math.round((stringToCents(edit.price) * count) / edit.quantity);
   return { amount: centsToDecimal(Math.max(0, saved + difference)), revised: false };
 }
 
@@ -63,6 +71,8 @@ export interface SavedDish {
   currentCourse?: string | null;
   moveTo?: { courseId: string; name: string }[];
   price: string;
+  unitPriceGross?: string;
+  priceQuantity?: string;
   minimumCents?: number;
   lineId: string;
   menuItemId: string;

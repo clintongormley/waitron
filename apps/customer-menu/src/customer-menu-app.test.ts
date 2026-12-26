@@ -3801,7 +3801,8 @@ it("keeps the unpaid refund on the menu when the newer order expires", async () 
 });
 
 const sharedEdits = [
-  ["1.60", "weight"],
+  ["1.60", ""],
+  ["3.74", ""],
   ["13.00", "", "main"],
   ["13.00", "", "none"],
   ["13.00", "", "last"],
@@ -3822,7 +3823,8 @@ const sharedEdits = [
   ["13.00", "option"],
 ] as const;
 it.each(sharedEdits)("edits a shared dish %s %s %s", async (owed, sold, initial = undefined) => {
-  const weighed = sold === "weight";
+  const rounded = owed === "3.74";
+  const weighed = rounded || owed === "1.60";
   const single = weighed || owed.startsWith("7.");
   const extras =
     sold === "egg" ? [{ listId: "side", picks: [{ productId: "egg", quantity: 1 }] }] : [];
@@ -3896,7 +3898,8 @@ it.each(sharedEdits)("edits a shared dish %s %s %s", async (owed, sold, initial 
     options: [{ listId: "heat", labelId: "b" }],
     extras,
     choices: ["Hot"],
-    quantity: weighed ? 0.2 : single ? 1 : 2,
+    quantity: rounded ? 0.15 : weighed ? 0.2 : single ? 1 : 2,
+    ...(weighed && { unitPriceGross: rounded ? "24.95" : "8.00" }),
     cancelledQuantity: 0,
     state: initial && initial !== "sent" ? "held" : "not_started",
     price: single ? owed : extras.length ? "15.00" : "13.00",
@@ -3915,10 +3918,7 @@ it.each(sharedEdits)("edits a shared dish %s %s %s", async (owed, sold, initial 
       return Response.json({
         menuVersionId: "lunch",
         ordering,
-        soldOut: {
-          products: sold && !weighed ? [sold] : [],
-          optionLabels: sold && !weighed ? ["b"] : [],
-        },
+        soldOut: { products: sold ? [sold] : [], optionLabels: sold ? ["b"] : [] },
       });
     if (url === "/_order/api/dishes/line") {
       writes.push(JSON.parse(String(init?.body)));
@@ -4012,17 +4012,23 @@ it.each(sharedEdits)("edits a shared dish %s %s %s", async (owed, sold, initial 
   await button("Change Roast pepper").click();
   if (weighed) {
     const input = page.getByRole("textbox", { name: /Weight/ });
-    expect(input.element()).toHaveValue("200");
+    const maximum = rounded ? "150" : "200";
+    expect(input.element()).toHaveValue(maximum);
+    const root = document.querySelector("customer-menu-page")!.shadowRoot!;
     expect(button("Cancel dish").query()).toBeTruthy();
-    await input.fill("201");
-    await expect.element(button("Save")).toBeDisabled();
-    await input.fill("150");
-    await button("Save €1.20").click();
-    await expect
-      .poll(() => writes[0])
-      .toMatchObject({
-        change: { quantity: 0.15, expectedPrice: "1.20", saved: { quantity: 0.2 } },
-      });
+    for (const raw of ["", "201", "5001"]) {
+      await input.fill(raw);
+      expect(root.querySelector(".detail")!.textContent).not.toContain("€");
+      if (!raw) continue;
+      expect(page.getByText("Maximum weight is " + maximum + " g").query()).toBeTruthy();
+      await expect.element(button("Save")).toBeDisabled();
+    }
+    const expectedPrice = rounded ? "2.50" : "1.20";
+    await input.fill(rounded ? "100" : "150");
+    await button("Save €" + expectedPrice).click({ timeout: 1500 });
+    const quantity = rounded ? 0.1 : 0.15;
+    const change = { quantity, expectedPrice, saved: { quantity: line.quantity } };
+    await expect.poll(() => writes[0]).toMatchObject({ change });
     return;
   }
   if (initial) {

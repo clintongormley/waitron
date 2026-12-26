@@ -967,24 +967,14 @@ const hamMenu = {
   ordering: { edition: "lunch", maxQuantity: 50 },
 };
 
+const cut = { offer: "ham", count: 0.2, unitId: "mass", picks: { answers: {}, extras: {} } };
+
 it.each([false, true])(
   "restores separate cuts only in the same selling unit (repeat %s)",
   (repeat) => {
-    const cut = { offer: "ham", count: 0.2, unitId: "mass", picks: { answers: {}, extras: {} } };
     const counts = new Map<string, DishEntry>();
-    restoreBasket(
-      hamMenu,
-      [
-        cut,
-        cut,
-        { ...cut, count: 0.0001 },
-        { ...cut, count: 5.001 },
-        { ...cut, count: 1, unitId: "grams" },
-        { ...cut, count: 5 },
-      ],
-      counts,
-      repeat,
-    );
+    const cuts = [0.2, 0.2, 0.0001, 5.001, 5].map((count) => ({ ...cut, count }));
+    restoreBasket(hamMenu, [...cuts, { ...cut, count: 1, unitId: "grams" }], counts, repeat);
     expect(
       [...counts.values()].map(({ picks, count }) => {
         const line = lineFor(kilogramHam, picks, count);
@@ -1005,7 +995,7 @@ it("prices a cut sold in grams before adding and counts each cut once", async ()
     measure: { id: "grams", precision: 0, hardwareUnit: "g" as const },
     price: { min: "0.09", max: "0.09" },
   };
-  customer.menu = { ...menu, members: [ham], ordering: { edition: "lunch", maxQuantity: 50 } };
+  customer.menu = { ...hamMenu, members: [ham] };
   customer.place = "Garden";
   document.body.append(customer);
   await customer.updateComplete;
@@ -1056,7 +1046,7 @@ it("prices grams at the kilogram rate and reopens a kilo and a quarter in grams"
   await expect.element(input).toHaveValue("1250");
 });
 
-const mass = { id: "mass", precision: 3, hardwareUnit: "kg" as const };
+const mass = kilogramHam.measure;
 const weighedSizes = {
   ...soup,
   counted: false,
@@ -1104,12 +1094,7 @@ it("shows each weight when repeating a collection and paying for it", async () =
     sessionStorage.removeItem("collection-contact");
     history.replaceState(state, "", original);
   });
-  const entries = [0.2, 1.25].map((count) => ({
-    offer: "ham",
-    count,
-    unitId: "mass",
-    picks: { answers: {}, extras: {} },
-  }));
+  const entries = [cut, { ...cut, count: 1.25 }];
   localStorage.setItem(
     "collection-last",
     JSON.stringify({ name: "Sam", email: "sam@example.org", entries }),

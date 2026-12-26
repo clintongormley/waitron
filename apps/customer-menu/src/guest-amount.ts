@@ -45,16 +45,16 @@ export function amountField(
       : undefined
     : parseDecimalInput(raw);
   const value = parsed && validAmount(Number(parsed), measure) ? Number(parsed) : undefined;
-  const error =
-    saved !== undefined && value && value > saved
-      ? text.maximumDish!.replace("{count}", original + " " + (code ? typedUnit(code) : item.unit))
-      : !raw || value
-        ? ""
-        : Number(parsed) > limit
-          ? text.maximumWeight
-          : code || !measure.precision
-            ? text.wholeDishAmount
-            : text.invalidDishAmount;
+  const maximum = Math.min(saved ?? Infinity, limit);
+  let error;
+  if (Number(parsed) > maximum) {
+    const amount = amountLabel(String(maximum), item, language).amount;
+    error = weight
+      ? text.maximumWeight!.replace("{amount}", amount)
+      : text.maximumDish!.replace("{count}", amount);
+  } else if (raw && !value) {
+    error = code || !measure.precision ? text.wholeDishAmount : text.invalidDishAmount;
+  }
   return {
     unitId: measure.id,
     value,
@@ -89,8 +89,16 @@ export function amountField(
 
 export function cutLabel(dish: DishDraft["dish"], entry: DishEntry, language: string) {
   const item = dish.variants.find((v) => v.variantId === entry.picks.variant) ?? dish;
+  const label = amountLabel(String(entry.count), item, language);
+  return { ...label, name: formatNameWithQuantity(label.value, dish.name, label.unit) };
+}
+
+function amountLabel(
+  stored: string,
+  item: Pick<DishDraft["dish"], "measure" | "unit">,
+  language: string,
+) {
   const code = item.measure?.hardwareUnit;
-  const stored = String(entry.count);
   const read = readableQuantity(stored, code);
   const value = formatDecimalInput(read.quantity, language);
   const unit = read.unit ?? item.unit;
@@ -98,7 +106,8 @@ export function cutLabel(dish: DishDraft["dish"], entry: DishEntry, language: st
     code,
     stored,
     amount: value + " " + unit,
-    name: formatNameWithQuantity(value, dish.name, unit),
+    value,
+    unit,
   };
 }
 
