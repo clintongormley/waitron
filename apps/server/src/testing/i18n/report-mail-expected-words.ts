@@ -47,3 +47,5 @@ export function regionalNotice(valencian: boolean, record: boolean, contacts: st
     "Drets i més informació: " + contacts,
   ].join("\n");
 }
+
+export const valencianWarning = "Pot ser que estos totals no incloguen";
