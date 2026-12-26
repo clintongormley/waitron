@@ -60,7 +60,7 @@ Searched main with `git grep` in `apps`, `packages`, `scripts`, `docs` for `tabl
 **Pieces used:** `wt-data-table` with its phone row and no column choice (the approved drawings show none), `rowLinkColumn`, `wt-dialog`, `wt-modal`, `wt-form-actions`, `wt-segmented-control`, `wt-combobox`, `togglePill` (pale `derived` look), `wt-button`, `FirstListRead`, `emptyReadMessage`; in the second, `wt-switch`, `wt-number-stepper`, `priceField`. **New shared pieces:** none.
 
 ## 5. What the page assumes from A2359, A2360 and A2376 (second pull request)
-1. `GET …/table-ordering`: each zone has `mode`, `deviceId` (or null) and `devices: { id, name, profile }[]`. **`profile`, the device profile's name, is missing from K60. Please add it.**
+1. `GET …/table-ordering`: each zone has `mode`, `deviceId` (or null) and `devices: { id, name, profile }[]`. `profile` is the device profile's name. Main does this.
 2. `PUT …/table-ordering/:zoneId`: `{ mode, deviceId? }`, answers 204. No `deviceId` keeps the saved one, null means Any till, and an unsuitable one is refused with `management.request_invalid`, field `deviceId`. Main does this. A2376 lets `mode` be `on_their_own`.
 3. `GET`, `PUT …/table-codes/approval`: `{ dishes, cents, revision }`. Main does this.
 4. `GET`, `PUT …/table-codes/payment`: `{ phonePayment, revision, card, email }`, refusing `payment.not_offered`. Main does this. Whether there is an online address has its own read (section 2), not this one.
@@ -192,7 +192,7 @@ It starts when 2a (#7295) is on main, and is written against it. The two routes 
 | --- | --- |
 | `settingsCard` with its own Save (`venue-payments-panel.ts`: reading 103-168, Save 307-321) | Yes: the frame, the first read, Try again, and a newer value shown only while nothing is unsaved |
 | `ways-to-order-dialog.ts`, `#invalid` and `#submit` | Yes: the number field, errors beside fields, and somebody else saving first. Not its own whole-number check: `wholeWithin` does that |
-| `#openCloud` (`table-codes-page.ts:195-206`): sign in if needed, then open the page | Yes: given a path and a right, it serves Cloud, SumUp and Email |
+| `#openCloud` (`table-codes-page.ts:195-206`): sign in if needed, then open the page | Yes: given a path and the rights it needs, it serves Cloud, SumUp and Email |
 | The zone window's choice carried through a sign-in (`table-codes-zone-dialog.ts`, `#takeCarried`, `#signIn`) | Yes, the same way |
 | `CARD_PROVIDERS_PATH` (`modules-screen.ts:53`) and `/email` | Yes, as the two places the buttons lead |
 | `typedMoney` (`packages/ui/src/bill-money/amount-field.ts`), `stringToCents`, `centsToDecimal` (`packages/shared/src/cents.ts`) | Yes. `typedMoney` accepts 0, so refuse it here |
@@ -229,7 +229,7 @@ Commands and test-first rules as in section 7. One after another: each builds on
 - `table-codes-page.unsaved.test.ts`: "asks before opening a zone while the limits are unsaved". Fails: the zone opens at once. Its sample provider gains `watchSettings`, and its zone starts on for this case.
 - `dashboard-app.search-modules.test.ts`, `withZonesOn` (1323): it must now answer the two new reads, because its zones are on and so the card appears.
 
-**Task 15b. Phone payment.** Points 2, 3, 4, 6 and 8. `#openCloud` takes a path and a right, and the page hands it to the card. `payment.not_offered` goes in `i18n/codes.ts`, in the guest page's words (`packages/shared/src/i18n/guest-menu.ts:50`); today it would show only the general failure.
+**Task 15b. Phone payment.** Points 2, 3, 4, 6 and 8. `#openCloud` takes a path and the rights it needs, and the page hands it to the card. `payment.not_offered` goes in `i18n/codes.ts`, in the guest page's words (`packages/shared/src/i18n/guest-menu.ts:50`); today it would show only the general failure.
 - `table-codes-limits-card.test.ts`: "offers only what is missing in the switch's place, and shows On again when it is back"; "sends only the half that changed, and after a refusal only the half that is left"; "puts the missing button in the switch's place when the box refuses, with the limits saved and Save grey". All fail: no switch.
 - `table-codes-page.test.ts`: the existing "Connect to Cloud %s" cases (324-341) gain **Connect SumUp** and **Set up email**, each with its right and its page. Fail: no such button. The Cloud cases stay as they are.
 
@@ -251,7 +251,8 @@ Commands and test-first rules as in section 7. One after another: each builds on
 "Terrace will stop taking orders from phones." in that drawing is A2375's, not built here.
 
 #### Known, and left as it is
-- If somebody else turns the last zone off, the card stays while it holds unsaved changes. If saving them then needs a sign-in, the page is drawn again without the card and they are lost. Read, not run.
+- If somebody else turns the last zone off, the card stays while it holds unsaved changes. If saving them then needs a sign-in, the page is drawn again without the card. The changes come back if a zone is turned on again before the person leaves the page; otherwise they are lost. The card also goes, with the keyboard's place, as soon as what is typed equals the saved values.
+- Signing in for **Set up email** as somebody who lacks a right asks again for the next one, then opens their first page. **Connect to Cloud** also opens the first page for somebody without its right.
 - `hardware.manage` lets a person connect SumUp, but switching a provider back on needs `payments.providers.manage`. Without it the list shows no switch, as it does today.
 - If two zones are printed while phone payment changes, the sheet follows the first zone's reply, as its venue name already does.
 - With the Payments module off, that list shows neither the module nor a switch for SumUp until the person picks **All categories**. Left as it is.

@@ -450,7 +450,8 @@ export class TableCodesLimitsCard extends LitElement {
 
   override render() {
     const { draft, readError } = this;
-    const shownByPage = this.connectionShown && isUnreachableReadError(readError?.error);
+    const shownByPage =
+      this.connectionShown && (!readError || isUnreachableReadError(readError.error));
     if (shownByPage && !draft) return nothing;
     return settingsCard({
       id: "every-zone",

@@ -306,9 +306,15 @@ it("shows one panel when neither the zones nor the card can reach the box, and o
   await send(null, offline);
   await expect.poll(() => card.shadowRoot!.textContent!.trim()).toBe("");
   expect(panels.elements()).toHaveLength(1);
-  await page.getByRole("button", { name: "Try again" }).click();
+  const again = page.getByRole("button", { name: "Try again" });
+  await again.click();
   expect(watch).toHaveBeenCalledTimes(2);
   expect(watchSettings).toHaveBeenCalledTimes(2);
+  expect(card.shadowRoot!.textContent!.trim()).toBe("");
+  await send(null, offline);
+  // Long enough for a button that did not wait for the card to stop being busy.
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  await expect.element(again).toHaveAttribute("aria-busy", "true");
   await send(view([on]));
   expect(panels.elements()).toHaveLength(0);
   publish(settings());
@@ -317,6 +323,12 @@ it("shows one panel when neither the zones nor the card can reach the box, and o
   publish(null, { code: "server.internal" });
   await send(null, offline);
   await expect.poll(() => card.shadowRoot!.textContent).toContain("could not be loaded");
+  publish(null, offline);
+  await expect.poll(() => card.shadowRoot!.textContent).not.toContain("could not be loaded");
+  expect(panels.elements()).toHaveLength(1);
+  await expect.element(page.getByRole("textbox", { name: "Amount" })).toBeVisible();
+  await send(null, { code: "server.internal" });
+  await expect.poll(() => card.shadowRoot!.textContent).toContain("Can't reach the box.");
 });
 
 it("waits for the zones, names a failed read, and Try again reads them", async () => {
