@@ -430,8 +430,8 @@ export class BackupFrontPage extends LitElement {
 
   override render(): TemplateResult {
     // Drawn here alone, so that it keeps the focus when the page has loaded.
-    const title = html`<h1 tabindex="-1">${t("backup.title")}</h1>`;
-    return html`<div class="page">${title}${this.#body()}</div>`;
+    return html`<h1 tabindex="-1">${t("backup.title")}</h1>
+      <div class="page">${this.#body()}</div>`;
   }
 }
 

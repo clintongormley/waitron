@@ -11,6 +11,9 @@ export const backupFrontStyles = css`
   .page {
     display: grid;
     gap: var(--wt-space-5);
+  }
+  h1,
+  .page {
     max-inline-size: calc(var(--wt-form-max-width) * 11 / 9);
   }
   .page > * {
@@ -24,6 +27,7 @@ export const backupFrontStyles = css`
     display: flex;
     align-items: center;
     min-block-size: var(--wt-tap-min);
+    margin-block-end: var(--wt-space-5);
   }
   .card {
     ${cardFrameStyles}
