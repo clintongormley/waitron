@@ -816,8 +816,9 @@ forms before release.
   unsent dish's weighed extra reads as it will once sent, its portion times its count for one dish:
   `Manchego 200 g · Cabrales 100 g`. One in a venue's own unit, counted or measured, does too:
   `Rolls 6 pk`, `Oil 1.5 sp`. An extra sold as Each keeps its count, `Bread × 2`, and so does one
-  the menu no longer offers. On a guest's phone a weighed dish in **Our order** reads `350 g`; until
-  A2356 an extra's portion on the menu still shows `0,35 kg`.
+  the menu no longer offers. On a guest's phone a weighed dish in **Our order**, **Choose dishes**
+  and under **What I ordered** reads `350 g`; until A2356 an extra's portion on the menu still shows
+  `0,35 kg`.
 - **Owner decision:** kilograms from one kilogram up and grams below, 24 Dec 2026 13:01, "1.25 kg
   (Recommended)" (`~/waitron-campaign-shared/desk/done/20261224-1126-a-a2364-units.md`); the staff
   screens as built, 25 Dec 2026 09:43, "Looks good" (`20261225-0323-a-7161-grams-on-screens.md`,
@@ -924,15 +925,16 @@ forms before release.
     discount's line. It is left out on a corrected receipt, and when that price times the amount,
     rounded to the cent, is not the amount printed. The price per kilogram: owner, 24 Dec 2026
     13:01; when it is left out: not an owner decision
-  - the guest's own phone: **Our order**, its extras included, a table order being sent, the extras
-    and set-menu dishes in **Your order**, Order again, the collection payment page, and a set
-    menu's course that takes several, `Starter × 2`, on the printed menu too. An extra's count is
-    for one dish. A course that takes several from a choice of two is in brackets,
-    `(Dessert or Coffee) × 2`. In **Your order** a dish's own amount is its round count, between the
-    name and the price; while the order is sent it is words after the name. The amount after the
-    dish: the owner, 25 Dec 2026 09:43, as above, and for paper 24 Dec 2026 21:25, "i think the
-    quantity should be after the dish". Carrying it to the guest's phone and the printed menu, the
-    brackets and the count's place: not owner decisions (A2394, #7208)
+  - the guest's own phone: **Our order**, its extras included, **Choose dishes** and the names under
+    **What I ordered** (#7213), a table order being sent, the extras and set-menu dishes in **Your
+    order**, Order again, the collection payment page, and a set menu's course that takes several,
+    `Starter × 2`, on the printed menu too. An extra's count is for one dish. A course that takes
+    several from a choice of two is in brackets, `(Dessert or Coffee) × 2`. In **Your order** a
+    dish's own amount is its round count, between the name and the price; while the order is sent it
+    is words after the name. The amount after the dish: the owner, 25 Dec 2026 09:43, as above, and
+    for paper 24 Dec 2026 21:25, "i think the quantity should be after the dish". Carrying it to the
+    guest's phone and the printed menu, the brackets and the count's place: not owner decisions
+    (A2394, #7208)
   - kitchen paper, every station ticket and kitchen slip, and the bag slip: `Paella × 2`,
     `Jamón ibérico 200 g`, `Lubina 1,25 kg`, and `Tortilla × 1`, so that a cook never wonders. Each
     extra is on its own line under its dish, with its amount for one dish: `+ Queso × 2`,
@@ -2278,13 +2280,15 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   17:31, 18:14 and 18:50, not owner decisions (#6696). Each set menu is read in Pay's Items list,
   Items review and Paid's list of dishes still owed as `sm-ab` 3's lines without the course word
   under each dish: the menu's name in bold with no count of one, its dishes one step in on the
-  page's grey under it, and a supplement as `+€1.50`. The Items list and Paid draw them with
-  `wt-dish-pick-row` through `apps/till/src/widgets/set-menu-pay-rows.ts`. The review draws them
-  with `till-set-menu-bill-view`, which adds `sm-ac` 1's grey "still to order" row and draws the
-  menu's price bold and a dish's price regular, as `sm-ab` 3 does (watcher, 14 and 15 Dec 2026,
-  A1913, #6091; Paid, A2065, #6132). Order shows no count of them (watcher, 14 Dec 2026, A1984,
-  #5990). Spec: `2026-11-24-set-menus-automatic-grouping-design.md` §2a. Approved 27 Nov. Set aside:
-  `sm-ab` 1; the switch in `sm-ab` 2–3 and its Bill view in `sm-ab` 3 and `sm-ac`; `sm-ad`.
+  page's grey under it, and a supplement as `+€1.50`. The Items list, Paid and the guest's **Choose
+  dishes** draw them with `wt-dish-pick-row` and the shared
+  `packages/ui/src/bill-money/set-menu-rows.ts`, on the till through
+  `apps/till/src/widgets/set-menu-pay-rows.ts`. The review draws them with
+  `till-set-menu-bill-view`, which adds `sm-ac` 1's grey "still to order" row and draws the menu's
+  price bold and a dish's price regular, as `sm-ab` 3 does (watcher, 14 and 15 Dec 2026, A1913,
+  #6091; Paid, A2065, #6132). Order shows no count of them (watcher, 14 Dec 2026, A1984, #5990).
+  Spec: `2026-11-24-set-menus-automatic-grouping-design.md` §2a. Approved 27 Nov. Set aside: `sm-ab`
+  1; the switch in `sm-ab` 2–3 and its Bill view in `sm-ab` 3 and `sm-ac`; `sm-ad`.
 - **A dish's sheet, new or sent (a tap on any dish row; nothing opens inside the list):**
   `mockups/2026-12-09-order-screen-quieter/b4` frames 7–9. Spec:
   `2026-12-09-phone-order-screen-quieter-design.md` §4. Approved 9 Dec. Set aside:
@@ -4810,55 +4814,97 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   bill at its right; picking another bill changes the dishes and the amount together. **Call
   waiter** stays under the table card. **Pay** opens a page with "‹ Our order" at the top left, the
   title in the menu's heading face with "€53.30 to pay" beside it, and a row each for
-  **Everything**, with its price, and **Another amount**. The venue's name, the table card and the
-  bill chooser are not on the paying pages. The next page has "‹ Pay", the sum as its title (for an
-  amount, "Another amount", then the field and "Still to pay after this"), **Add a tip?** and **Your
-  receipt**, and one button at the foot, **Pay** with the total. The fields take the menu's own
-  field colour, sand on a cream menu. The tip is one wrapping row of pills, No, the venue's
-  percentages and Other, the chosen one filled in the text colour, with no sums; it is left out when
-  the venue takes no tips. For Everything, and for an amount that is all that is owed, **Your
-  receipt** is one required field, "Email, for your receipt" («Correo electrónico para el recibo»),
-  with its star and no choice above it. For a smaller amount it is the full-width bar "No receipt |
-  By email" («Sin recibo | Por correo»), starting on No receipt; By email opens the same required
-  field (the question the owner answered 24 Dec 2026 12:55). When a typed amount becomes all that is
-  owed, the bar gives way to the field, and the amount, tip and any email already typed stay. A
-  missing amount says "Amount is required.", a missing email "Email is required."; these, and one
-  that is not valid or an amount above what is owed, are said under the field after a press, and Pay
-  is greyed until it is put right. An amount that becomes too much because the bill fell says so at
-  once. When the bill changes, an amount, tip, way of receipt and email already chosen stay, also
-  when the box refuses the press for that reason. "The amount due has changed." then shows above
-  Pay, for Everything with the new sum, and for an amount only after such a refusal. If the bill is
-  closed, moved, printed or has nothing left to pay, or a waiter starts a card reader payment on it,
-  **Our order** shows again. While one guest pays, the others are offered what is still owed after
-  that. When nothing is left, "Another payment is in progress." takes Pay's place in the bar at the
-  foot of **Our order**; once staff have printed the bill, "The bill has been printed." does.
-  Neither shows on the Menu tab. While a waiter's card reader payment is in progress on the bill,
-  Pay is not offered (the watcher, 25 Dec 2026 00:20; not an owner decision); the totals show Card
-  payment in progress, and "Another payment is in progress." takes Pay's place. After a refused card
-  the waiting page's title is "The payment didn't go through", with Pay below. When the box refuses
-  the press for another reason it knows, **Our order** shows again with that reason as the red line
-  above Pay, and the amount, tip and email are emptied: "The restaurant’s clock hasn’t been
-  confirmed.", "The restaurant’s clock is wrong.", "A payment on this bill is being corrected.",
-  "This bill exceeds the limit for a simplified invoice." or "A discount on this bill no longer
-  applies." Whether guests can pay by phone is one choice for the whole restaurant. It starts off,
-  and needs SumUp connected and enabled and a box that can email receipts (the watcher, 24 Dec 2026
-  10:55 and 26 Dec 2026 03:11; not an owner decision). When it stops being available, a guest who
-  has not started a payment goes back to **Our order**, which says "Phone payment is unavailable."
-  («El pago por móvil no está disponible.») in red above **Ask for the bill**, and the amount, tip
-  and email are emptied. When the box cannot send email and the guest presses Pay with an address
-  typed, that line is "We can’t email the receipt." («No podemos enviar el recibo por correo
-  electrónico.») A payment already started can still be finished (built in #7255, A2359). Any other
-  reason it knows, such as a full disk or a reopened bill, says "Request unsuccessful, please try
-  again." A payment that was cancelled or ran out of time says "Payment cancelled" there, and one
-  that was returned says "Payment refunded", collection's words. When the box cannot tell what
-  became of a payment, the waiting page stays (the watcher, 25 Dec 2026 00:20; not an owner
-  decision). **Paid** shows the menu's own name or logo in the heading face, "Paid €25.50", where an
-  emailed receipt went, nothing about a receipt when none was asked for, "Still to pay at Table 7"
-  while money is owed, and **Back to our order** in the bar at the foot, outlined and worded in the
-  main colour. Not shown to the owner, and not owner decisions: the errors, the refusals, phone
-  payment that becomes unavailable, the cancelled and refunded lines, the greyed Pay, the changed
-  sum, the two lines in place of Pay, Pay left out during a card reader payment, the waiting page
-  and its refused card, the rows on **Our order** after a part payment, and the wide layout.
+  **Everything**, with its price, and **Another amount**, with the rows for chosen dishes between
+  them (below). The venue's name, the table card and the bill chooser are not on the paying pages.
+  The next page has "‹ Pay", the sum as its title (for an amount, "Another amount", then the field
+  and "Still to pay after this"), **Add a tip?** and **Your receipt**, and one button at the foot,
+  **Pay** with the total. The fields take the menu's own field colour, sand on a cream menu. The tip
+  is one wrapping row of pills, No, the venue's percentages and Other, the chosen one filled in the
+  text colour, with no sums; it is left out when the venue takes no tips. For Everything, for chosen
+  dishes, and for an amount that is all that is owed, **Your receipt** is one required field,
+  "Email, for your receipt" («Correo electrónico para el recibo»), with its star and no choice above
+  it. For a smaller amount it is the full-width bar "No receipt | By email" («Sin recibo | Por
+  correo»), starting on No receipt; By email opens the same required field (the question the owner
+  answered 24 Dec 2026 12:55). When a typed amount becomes all that is owed, the bar gives way to
+  the field, and the amount, tip and any email already typed stay. A missing amount says "Amount is
+  required.", a missing email "Email is required."; these, and one that is not valid or an amount
+  above what is owed, are said under the field after a press, and Pay is greyed until it is put
+  right. An amount that becomes too much because the bill fell says so at once. When the bill
+  changes, an amount, tip, way of receipt and email already chosen stay, also when the box refuses
+  the press for that reason. "The amount due has changed." then shows above Pay, for Everything with
+  the new sum, and for an amount only after such a refusal. If the bill is closed, moved, printed or
+  has nothing left to pay, or a waiter starts a card reader payment on it, **Our order** shows
+  again. While one guest pays, the others are offered what is still owed after that. When nothing is
+  left, "Another payment is in progress." takes Pay's place in the bar at the foot of **Our order**;
+  once staff have printed the bill, "The bill has been printed." does. Neither shows on the Menu
+  tab. While a waiter's card reader payment is in progress on the bill, Pay is not offered (the
+  watcher, 25 Dec 2026 00:20; not an owner decision); the totals show Card payment in progress, and
+  "Another payment is in progress." takes Pay's place. After a refused card the waiting page's title
+  is "The payment didn't go through", with Pay below. When the box refuses the press as not valid,
+  because this phone already has a payment under way, or, for chosen dishes, because another payment
+  is in progress on the bill, the guest stays on these pages with their choices, and the red line
+  says "Request unsuccessful, please try again." or "Another payment is in progress." For another
+  reason it knows, **Our order** shows again with that reason as the red line above Pay, and the
+  amount, tip and email are emptied: "The restaurant’s clock hasn’t been confirmed.", "The
+  restaurant’s clock is wrong.", "A payment on this bill is being corrected.", "This bill exceeds
+  the limit for a simplified invoice." or "A discount on this bill no longer applies." Whether
+  guests can pay by phone is one choice for the whole restaurant. It starts off, and needs SumUp
+  connected and enabled and a box that can email receipts (the watcher, 24 Dec 2026 10:55 and 26 Dec
+  2026 03:11; not an owner decision). When it stops being available, a guest who has not started a
+  payment goes back to **Our order**, which says "Phone payment is unavailable." («El pago por móvil
+  no está disponible.») in red above **Ask for the bill**, and the amount, tip and email are
+  emptied. When the box cannot send email and the guest presses Pay with an address typed, that line
+  is "We can’t email the receipt." («No podemos enviar el recibo por correo electrónico.») A payment
+  already started can still be finished (built in #7255, A2359). Any other reason it knows, such as
+  a full disk or a reopened bill, says "Request unsuccessful, please try again." A payment that was
+  cancelled or ran out of time says "Payment cancelled" there, and one that was returned says
+  "Payment refunded", collection's words. When the box cannot tell what became of a payment, the
+  waiting page stays (the watcher, 25 Dec 2026 00:20; not an owner decision). **Paid** shows the
+  menu's own name or logo in the heading face, "Paid €25.50", where an emailed receipt went, nothing
+  about a receipt when none was asked for, "Still to pay at Table 7" while money is owed, and **Back
+  to our order** in the bar at the foot, outlined and worded in the main colour. Not shown to the
+  owner, and not owner decisions: the errors, the refusals, phone payment that becomes unavailable,
+  the cancelled and refunded lines, the greyed Pay, the changed sum, the two lines in place of Pay,
+  Pay left out during a card reader payment, the waiting page and its refused card, the rows on
+  **Our order** after a part payment, and the wide layout.
+  **Paying for chosen dishes by phone:** `mockups/2026-12-22-online-ordering/` `s3` 1 and 2. Spec:
+  `2026-12-22-online-ordering-design.md` §6. Design approved by the owner 22 Dec 2026; the built
+  pages 24 Dec 2026 16:50, "Yes, land in its turn (Recommended)", and four changes to them 26 Dec
+  2026 12:21, "Yes, land it (Recommended)" (#7213): the guest stays on the list after somebody else
+  pays for a dish; the box works out the sum on a bill with a discount; a changed bill says so;
+  weights read in grams. No guest can use it yet. **Pay** also has a row for **What I ordered** («Lo
+  que he pedido»), with its price and the dishes under it, "Small beer × 2, Sirloin", only on a
+  phone that ordered something still to pay; and one for **Choose dishes** («Elegir platos»). When a
+  discount lowers a dish still to pay, What I ordered shows no price, unless its dishes are all that
+  is owed. Both open **Choose dishes**, with "€53.30 to pay" beside the title: What I ordered with
+  this phone's dishes ticked, Choose dishes with none. Each row is a tick box in line with the
+  title, the name with its amount after it ("Beer × 6", "Hake 350 g"), and the price at the right,
+  ending at the page's edge, with a line under each row, no space between rows and no colour behind
+  a ticked one. In grey under the name are the dish's choices, then "You ordered this" («Lo has
+  pedido tú») or "Being paid" («En proceso de pago»). A dish being paid for is pale and cannot be
+  ticked, a set menu's dishes with it; only "Being paid" keeps the ordinary grey. A paid dish is not
+  listed. A row of several opens "Paying for" («Pagas»), "1 of 6" and that part's price when ticked,
+  starting under the dish's name as on the till; the part's price is left out when a discount lowers
+  the dish's price. The first tick takes all of a row this phone ordered, and one of any other. A
+  weighed dish is paid whole. A set menu has one tick, on its name in bold with its price; its
+  dishes are one step in under it, with a supplement as "+€1.50". **Continue**, with the sum at its
+  right, is greyed while nothing is ticked or the sum is more than is owed, when "That is more than
+  is still to pay." shows above it. When a discount lowers a dish still to pay, the box works out
+  the sum, half a second after the last tick; until it answers **Continue** is greyed with no sum,
+  and nothing moves. If the box is busy or has not answered after three seconds, the phone's own sum
+  shows, which can be a cent or more out. Ticking every dish left is the same as Everything. The
+  next page is the one for Everything, with the dishes' sum as its title and "‹ Choose dishes" at
+  the top. When a chosen dish can no longer be paid for, before or after pressing Pay, the guest is
+  back on the list with it unticked, their other dishes still ticked, their tip and email kept, and
+  "You can no longer pay for a dish you chose." («Ya no puedes pagar un plato que has elegido.»)
+  above **Continue**. When the bill has changed and the same dishes come to another sum, or the box
+  refuses the sum sent, the line is "The amount due has changed." («El importe pendiente ha
+  cambiado.»), **Continue** shows the new sum, and nothing is paid until the guest presses Pay
+  again. A line goes when the guest changes a tick, presses **Continue** or goes back. A change that
+  leaves their dishes and price alone moves nothing. Not drawn, and not owner decisions: "to pay" on
+  this page, a row of several and its first tick, a set menu, a weighed dish paid whole, "‹ Choose
+  dishes", the part's price left out under a discount, the phone's own sum when the box does not
+  answer, and the wide layout.
 - **The box's plain pages (waiting, recovery, trust, connection, print agent setup):**
   `mockups/2026-12-02-built-twice/pB-recovery-1280.png`, `pB-recovery-390.png`. Spec: one-of-each
   round 13. Approved 2 Dec. The restore waiting page's clock check and first setup's comparison of
