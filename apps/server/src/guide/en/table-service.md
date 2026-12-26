@@ -2237,8 +2237,9 @@ usual. When the payment covers the whole bill, Waitron issues the bill's invoice
 taken off by its invoice number, date and amount.
 
 If dishes are waiting for payment before they go to the kitchen, Waitron asks about allergies
-before **Take off** or **Keep the difference**, even for a part payment. If you’ve already
-answered for this party, you won’t be asked again.
+before **Take off** or **Keep the difference**, even when the payment covers only part of the
+bill. The dishes go to the kitchen once the bill is paid. If you’ve already answered for this
+party, you won’t be asked again.
 
 Take off is final. The payment stays on this bill: no till can take it off again, and reopening the
 printed bill keeps it on the reopened bill. It moves no money on the night, so the day's cash-up

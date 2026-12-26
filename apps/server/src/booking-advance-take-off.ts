@@ -144,6 +144,7 @@ export async function takeOffBookingAdvance(
     if (compareDecimal(kept, ZERO) <= 0 || compareDecimal(kept, req.expectedKept ?? ZERO) !== 0)
       throw new AppError("advance.keep_changed", { workingOrderId, kept: money(kept) });
   }
+  await assertPaymentAllergyAnswered(tx, workingOrderId, order.partyId);
   if (compareDecimal(applied, left) < 0) {
     await refuseOtherOpenBill(tx, workingOrderId, order.partyId);
     approvedBy = (
@@ -155,7 +156,6 @@ export async function takeOffBookingAdvance(
     ).authorizedBy;
   }
 
-  await assertPaymentAllergyAnswered(tx, workingOrderId, order.partyId);
   await requireEconomicWrite(tx, cfg, deps.admission);
   const [payment] = await tx
     .insert(billPayments)

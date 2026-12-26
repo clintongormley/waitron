@@ -738,7 +738,7 @@ describe("Taking a booking's payment off a bill completes the booking", () => {
             : null;
         const submissionId = randomUUID();
         const keep = amount === "12.00";
-        const apply = () =>
+        const apply = (approved = true) =>
           send(venue.app, venue.cookie, "POST", `/api/working-orders/${id}/booking-payments`, {
             submissionId,
             advanceSaleId: advance,
@@ -746,7 +746,7 @@ describe("Taking a booking's payment off a bill completes the booking", () => {
               ? {
                   keepDifference: true,
                   expectedKept: "2.00",
-                  override: { personId: venue.adminId, pin: "1234" },
+                  ...(approved ? { override: { personId: venue.adminId, pin: "1234" } } : {}),
                 }
               : {}),
           });
@@ -761,7 +761,7 @@ describe("Taking a booking's payment off a bill completes the booking", () => {
         const before = written();
         const prior = await statusOf(id);
         const warnings = alerts();
-        expect(await apply()).toMatchObject({
+        expect(await apply(false)).toMatchObject({
           status: 409,
           json: { code: "allergy.unanswered", params: { partyId } },
         });
@@ -780,6 +780,15 @@ describe("Taking a booking's payment off a bill completes the booking", () => {
             venue.operatorId,
           ),
         );
+        if (keep) {
+          expect(await apply(false)).toMatchObject({
+            status: 403,
+            json: { code: "authorization.not_permitted" },
+          });
+          expect(written()).toEqual(before);
+          expect(await kept()).toHaveLength(0);
+          expect(read()).toEqual([{ sent_at: null, ticket: null, quantity: null }]);
+        }
         if (amount === "5.00") {
           expect(await apply()).toMatchObject({ status: 200, json: { outstanding: "5.00" } });
           expect(read()).toEqual([{ sent_at: null, ticket: null, quantity: null }]);

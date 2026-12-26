@@ -2439,8 +2439,9 @@ factura da conta por 0,00 € e a conta queda pagada. En ambos os casos, a fact
 enumera os pratos e logo o pagamento descontado co seu número de factura, data e importe.
 
 Se hai pratos que agardan polo pagamento para ir á cociña, Waitron pregúntache polas alerxias
-antes de **Desconta** ou **Conserva a diferenza**, aínda que o pagamento sexa parcial.
-Se xa respondiches para este grupo, non cho volve preguntar.
+antes de **Desconta** ou **Conserva a diferenza**, aínda que o pagamento só cubra unha parte da
+conta. Os pratos van á cociña cando a conta queda pagada. Se xa respondiches para este grupo,
+non cho volve preguntar.
 
 O desconto é definitivo. O pagamento queda nesta conta. Ningún punto de venda pode volver descontalo
 e, se reabres a conta impresa, o pagamento segue na conta reaberta. Como ese día non se move diñeiro

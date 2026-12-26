@@ -401,20 +401,22 @@ it.each([
   let owed = balanceOf({ total, outstanding: total, bookingPaymentsWaiting: [acme] });
   const takeOffBookingPayment = vi.fn();
   if (keep)
-    takeOffBookingPayment
-      .mockRejectedValueOnce({
-        code: "advance.exceeds_bill",
-        status: 409,
-        advances: "1000.00",
-        mealTotal: total,
-      })
-      .mockRejectedValueOnce({ code: "authorization.not_permitted", status: 403 });
-  takeOffBookingPayment
-    .mockRejectedValueOnce({ code: "allergy.unanswered", partyId: "v1" })
-    .mockImplementationOnce(
-      async () =>
-        (owed = balanceOf({ total, received: total, status: "settled", outstanding: "0.00" })),
-    );
+    takeOffBookingPayment.mockRejectedValueOnce({
+      code: "advance.exceeds_bill",
+      status: 409,
+      advances: "1000.00",
+      mealTotal: total,
+    });
+  takeOffBookingPayment.mockRejectedValueOnce({ code: "allergy.unanswered", partyId: "v1" });
+  if (keep)
+    takeOffBookingPayment.mockRejectedValueOnce({
+      code: "authorization.not_permitted",
+      status: 403,
+    });
+  takeOffBookingPayment.mockImplementationOnce(
+    async () =>
+      (owed = balanceOf({ total, received: total, status: "settled", outstanding: "0.00" })),
+  );
   const savePartyAllergy = vi.fn().mockResolvedValue(allergyView("none"));
   if (mode === "save refused") savePartyAllergy.mockRejectedValueOnce({ code: "allergy.invalid" });
   const api = stubApi({
@@ -443,18 +445,15 @@ it.each([
   if (keep) {
     await click("[data-take-off-keep]");
     await click("[data-take-off-keep]");
-    await vi.waitFor(() => expect(inDialog(el, "till-supervisor-override-dialog")).not.toBeNull());
-    inDialog(el, "till-supervisor-override-dialog")!.dispatchEvent(
-      new CustomEvent("override-confirm", { detail: override }),
-    );
   }
   const question = () => el.shadowRoot!.querySelector("till-party-allergy-dialog");
   await expect.poll(question).not.toBeNull();
   const root = question()!.shadowRoot!;
   await expect.poll(() => el.shadowRoot!.activeElement).toBe(question());
-  expect(inDialog(el, keep ? "till-supervisor-override-dialog" : "[data-take-off]")).not.toBeNull();
+  expect(inDialog(el, "till-supervisor-override-dialog")).toBeNull();
+  expect(inDialog(el, "[data-take-off]")).not.toBeNull();
   const answer = (key: string) => userEvent.click(root.querySelector<HTMLElement>(key)!);
-  const first = keep ? 2 : 0;
+  const first = keep ? 1 : 0;
   if (mode === "Pay closed" || mode === "staff changed") {
     if (mode === "staff changed") {
       emit(shell(el), "logout");
@@ -485,11 +484,19 @@ it.each([
     "wo-4",
     expect.any(String),
     acme.saleId,
-    keep ? { override, expectedKept: "200.00" } : undefined,
+    keep ? { expectedKept: "200.00" } : undefined,
   ]);
   expect(takeOffBookingPayment.mock.calls[first + 1]).toEqual(
     takeOffBookingPayment.mock.calls[first],
   );
+  if (keep) {
+    await vi.waitFor(() => expect(inDialog(el, "till-supervisor-override-dialog")).not.toBeNull());
+    inDialog(el, "till-supervisor-override-dialog")!.dispatchEvent(
+      new CustomEvent("override-confirm", { detail: override }),
+    );
+    await vi.waitFor(() => expect(takeOffBookingPayment).toHaveBeenCalledTimes(4));
+    expect(takeOffBookingPayment.mock.calls[3]![3]).toEqual({ override, expectedKept: "200.00" });
+  }
   await expect.poll(() => dialog(el)?.balance?.outstanding).toBe("0.00");
 });
 
