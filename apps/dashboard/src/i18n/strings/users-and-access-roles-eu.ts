@@ -74,7 +74,7 @@ export const basqueUsersAndAccessRoles = {
   "permission.fiscal.remedy.help":
     "Baimendu AEATri bidaltzeko orriak eskaintzen dituen zuzenketak. Orria irekitzeko, «Esportatu txostenak» baimena ere behar duzu. Babestutako zuzenketetarako, saio-hasiera berresteko eskatuko zaizu. Onartu Waitron zerbitzarien arteko eskualdatzean itzulitako zerga-erregistroak ere.",
   "permission.personal_data.export.help":
-    "Deskargatu beste langile baten datu pertsonalen kopia «Erabiltzaileak» ataletik edo bezeroen datuak «Eskaerak» ataletik. Berretsi saio-hasiera langile baten datuak deskargatu aurretik.",
+    "Deskargatu beste langile baten datu pertsonalen kopia «Erabiltzaileak» ataletik edo bezero baten datuak «Bilatu bezero bat» ataletik. Berretsi saio-hasiera langile baten datuak deskargatu aurretik.",
   "permission.person.manage.help":
     "Editatu izenak eta harremanetarako datuak «Erabiltzaileak» atalean. Beste pertsona baten PINa, saio-hasierak, gonbidapenak eta kontuaren egoera kudeatzeko, «Kudeatu langileen baimenak» eta pertsona horren baimen guztiak ere behar dituzu. Haren helbide elektronikoa aldatzeko, «Aldatu besteen helbide elektronikoak» baimena ere behar duzu.",
   "permission.person.admin.help":
