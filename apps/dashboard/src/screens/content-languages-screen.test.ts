@@ -1153,6 +1153,20 @@ it("keeps an address until a fresh language list can resolve it", async () => {
   expect(translations(el).language).toBe("fr");
 });
 
+it("separates failed suggestions from failed missing names", async () => {
+  const liveData = new LiveData();
+  const client = api({ liveData });
+  const el = await mount(client);
+  vi.mocked(client.getContentSuggestions).mockRejectedValue(new Error("suggestions"));
+  vi.mocked(client.getContentTranslationGaps).mockRejectedValue(new Error("gaps"));
+  liveData.refresh();
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelectorAll("[data-first-read-failed]")).toHaveLength(2),
+  );
+  const [first, second] = el.shadowRoot!.querySelectorAll("[data-first-read-failed]");
+  expect(second!.getBoundingClientRect().top - first!.getBoundingClientRect().bottom).toBe(12);
+});
+
 it("retries settings, counts and suggestions from the one visible connection panel", async () => {
   setLocale("en-GB");
   const liveData = new LiveData();

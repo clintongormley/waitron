@@ -3134,6 +3134,29 @@ it.each([
     await vi.waitFor(() => expect(dialog(el)).toBeNull());
   },
 );
+it("cancels a folder preview and ignores its answer while a second preview loads", async () => {
+  const el = await mountBrowser();
+  type Reply = Awaited<ReturnType<DashboardApi["summariseFolders"]>>;
+  let first!: (value: Reply) => void;
+  let second!: (value: Reply) => void;
+  vi.mocked(el.api.summariseFolders)
+    .mockReturnValueOnce(new Promise((resolve) => (first = resolve)))
+    .mockReturnValueOnce(new Promise((resolve) => (second = resolve)));
+  await selectKeys(el, ["folder:f"]);
+  await press(el, "delete");
+  const cancel = operationCancel(el) as HTMLElementTagNameMap["wt-button"];
+  expect(cancel.disabled).toBe(false);
+  await userEvent.click(cancel);
+  await vi.waitFor(() => expect(dialog(el)).toBeNull());
+  await press(el, "delete");
+  expect(el.api.summariseFolders).toHaveBeenCalledTimes(2);
+  first([]);
+  await el.updateComplete;
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  expect(deleteRoot(el)!.host).toHaveProperty("loading", true);
+  second([{ id: "f", folders: 0, products: 0, activeProducts: 0, routes: 0, ownRoutes: 0 }]);
+  await vi.waitFor(() => expect(operationConfirm(el)?.disabled).toBe(false));
+});
 it("draws Delete quiet while its summary loads, then red", async () => {
   const el = await mountBrowser();
   let resolve!: (
@@ -3153,7 +3176,7 @@ it("draws Delete quiet while its summary loads, then red", async () => {
   const confirm = operationConfirm(el)!;
   expect(confirm.getAttribute("disabled")).not.toBeNull();
   expect(confirm.variant).toBe("secondary");
-  expect(el.shadowRoot!.querySelector("wt-delete-dialog")?.dismissible).toBe(false);
+  expect(el.shadowRoot!.querySelector("wt-delete-dialog")?.dismissible).toBe(true);
   resolve([{ id: "d", folders: 1, products: 2, activeProducts: 2, routes: 1, ownRoutes: 1 }]);
   await vi.waitFor(() => expect(confirm.getAttribute("disabled")).toBeNull());
   expect(confirm.variant).toBe("danger");

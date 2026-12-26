@@ -85,6 +85,9 @@ export class ContentLanguagesScreen extends LitElement {
       .settings a {
         color: var(--wt-color-primary-text);
       }
+      [data-first-read-failed] + [data-test="gaps-error"] {
+        margin-block-start: var(--wt-space-3);
+      }
       wt-data-table {
         margin-block: var(--wt-space-4);
       }
