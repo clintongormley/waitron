@@ -3945,6 +3945,22 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   "%" at its end, and the box at fault is also outlined in red (watcher, 14 Dec 02:18).
   Spec: `2026-11-29-venue-settings-tabs-design.md`. Approved 29 Nov; Tips 4 Dec; suggested tips
   13 Dec.
+  **Who gets the tips** («Quién recibe las propinas») is the last part of the Payments card, under a
+  thin line, for people who may configure the venue. Two round choices: "Each waiter keeps their
+  own" («Cada camarero, las suyas») and "Shared" («Se reparten»), which shows "By hours" or "Equal"
+  («Por horas», «A partes iguales») under it. Then "Who takes part" («Quién participa»), a list to
+  tick, and "Applies from" («Se aplica desde»), a date, which shows only once the method or the
+  people changed. With one department the choice stands in the card and uses the card's Save. With
+  several, each department is a row under Save, with its choice and the number of people ("By hours
+  · 4 people", or "Not chosen"), and opens a compact window with the same fields and its own Save.
+  Until somebody has clocked in, "Nobody has clocked in yet." («Nadie ha fichado todavía.») stands
+  in place of the choices.
+  Once a choice is saved, Add user asks "Takes part in the tips" («Participa en las propinas») with
+  a switch, off at first; with several departments, "Takes part in the tips of" is a list of those
+  with a choice. Drawings: lane P's `~/waitron-campaign-p/designs/a793/round-2/` `one`, `one-open`,
+  `own`, `first`, `many`, `many-window`, `many-own`, `many-unset`, `noclock`, `add-one` and
+  `add-many`. Owner, 26 Dec 2026, 13:42, "yes build it" (A793, #7360); when Applies from shows: the
+  watcher, 26 Dec 2026, 15:43, not an owner decision.
 - **Languages card and Translations:** `mockups/2026-11-28-languages-split/` `2`–`9`. Spec:
   `2026-11-28-languages-and-translations-design.md` §4. Approved 28 Nov.
 - **Appearance:** `mockups/2026-11-29-appearance/` `f1`–`f10`; colour fields
