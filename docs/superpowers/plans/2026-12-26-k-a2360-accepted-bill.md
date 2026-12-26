@@ -2,7 +2,7 @@
 
 ## Reuse search
 
-- Searched #7279 (`813d2b9c3f`) for `guestTableOrders`, `visitOrder`, `tableDecision` and `billKey`. In `apps/server/src/guest-send.ts:435–437,553–588`, Accept clears `pending` without saving the bill. Keep `service_commands.result` for replaying the original waiting answer. A phone’s dishes can span bills.
+- Searched #7279 (`813d2b9c3f`) for `guestTableOrders`, `visitOrder`, `tableDecision` and `billKey`. In `apps/server/src/guest-send.ts:435–437,553–588`, Accept clears `pending` without saving the bill. Keep `service_commands.result` for replaying the original waiting answer. A phone can start a second bill. The visit identifies a scan, and the lines carry its phone ID without the submission ID (`packages/db/src/schema/parties.ts:153–194`, `orders.ts:309–376`). Both bills can therefore match. Placement gets the bill and phone, and Accept saves neither the returned line IDs nor the bill (`guest-send.ts:435–437,499–512`). Keep the reason for the wait. Store the accepted bill once, without a foreign key, after #7235 and #7258 land (watcher 06:57).
 - Reuse direct Send’s selection in `apps/customer-menu/src/guest-table-send.ts:65–69`. The phone already saves the visit pass and submission under `guest-send:<pathname>` in session storage. No new key, route or lookup by table.
 
 ## Current design
@@ -19,11 +19,11 @@
 See each failure before its fix. Run `pnpm --filter @waitron/<app> exec vitest run src/<file> --maxWorkers=2 -t '<case>'`, then each file without `-t`.
 
 - [ ] **guest-send.test.ts · Only the sending visit gets the accepted bill.** With `guestApp`, accept an over-limit order opening a second, named bill. GET status and late POST withdrawal lack its ID. Require exactly `sent`, `submissionId` and the placed `billId` on both. Another scan at the same table using that submission ID gets 401 on both. Keep expiry, refusal and replay checks. Check the sole bill opened by staff too.
-- [ ] Add nullable `acceptedBillId` to `guest_table_orders` in `parties.ts`. Rebuild with `pnpm --filter @waitron/server migration-baseline rebuild --set core` (venue reset required). In Accept save the bill chosen by `sendQuoted` with `sentAt` and clear `pending` atomically. In `visitOrder`, return it only on accepted orders after `resolveVisit` and matching `submissionId` and `phoneId`. Keep both routes through `customer-menu-public-view.ts` and `customer-menu-public.ts`. Check forwarding with Cloud lane B before opening.
+- [ ] Add nullable `acceptedBillId` to `guest_table_orders` in `parties.ts`. Rebuild with `pnpm --filter @waitron/server migration-baseline rebuild --set core` (venue reset required). In Accept save `sendQuoted`’s `result.table.bill?.billId` with `sentAt` and clear `pending` atomically. In `visitOrder`, return it only on accepted orders after `resolveVisit` and matching `submissionId` and `phoneId`. Keep both routes through `customer-menu-public-view.ts` and `customer-menu-public.ts`. Before 8b, lane B must document and forward `billId` on accepted `sent` replies for both routes in Cloud’s `docs/waitron-integration-contract.md` and implementation.
 - [ ] **guest-table-send.test.ts · Remember the accepted bill on either answer.** The saved selection is missing. In `tableDecision`, only for a still-matching sent answer, reuse direct Send’s `clearChoice` and save `pending.pass:billId` under `billKey()` from `guest-first-order.ts`. Ignore stale replies.
-- [ ] **customer-menu-app.test.ts · Reload while waiting with two bills.** Release an older table response after acceptance. Assert the saved choice survives before answering `/_order/api/table/<accepted id>`, then check the ticked name and one send. If the older read erases the choice, discard it in `followTable`. Preserve #7279’s typed payment. Show lane P only the changed state.
+- [ ] **customer-menu-app.test.ts · Reload while waiting with two bills.** Release an older table response after acceptance. Assert the saved choice survives before answering `/_order/api/table/<accepted id>`, then check the ticked name and one send. If the older read erases the choice, discard it in `followTable`. Preserve #7279’s typed payment. Check that a vanished bill (400) falls back to the list via the existing unselected read. Lane P reviews only a visible change. The file list allows `guest-table.ts` if needed.
 
-Estimate 20–50 product and 65–130 test additions, plus four generated files (about 15 lines). The second plan records the 8b prerequisite.
+Estimate 20–65 product additions (including about 15 lines in four generated files) and 65–130 test additions. The second plan records the 8b prerequisite.
 
 Land-check:
 product: 20-65
