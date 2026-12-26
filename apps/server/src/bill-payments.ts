@@ -579,10 +579,10 @@ export async function checkCoveringPayment(
 /** Refuses `advance.correction_open` for a payment that would pay off a printed bill. Asked by the
  * till's check before any payment, cash included, and before a card reader is started. Money
  * already taken is refused by the bill's settling, or recorded. */
-async function checkPayingOffPrintedBill(
+export async function checkPayingOffPrintedBill(
   tx: Transaction,
   workingOrderId: string,
-  payable: PayableBill,
+  payable: Pick<PayableBill, "status" | "invoiced">,
   funds: BillFunds,
   applied: Decimal,
 ): Promise<void> {

@@ -1,3 +1,4 @@
+import { canPayPrintedBill, hasOriginalPrint } from "./guest-payment.js";
 import { approvalTables } from "./guest-approval.js";
 import { readGroups } from "./order-group-reads.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
@@ -183,7 +184,7 @@ export async function guestBillBalance(
   db?: Database,
   canChangeDishes = true,
 ) {
-  const { total, received, reserved, outstanding, payments, status, saleId } =
+  const { total, received, reserved, outstanding, payments, status, saleId, cancelled } =
     await readBillBalance(tx, billId, {
       now,
     });
@@ -221,15 +222,21 @@ export async function guestBillBalance(
       }
     }
   }
+  const printed = status === "placed" && !!saleId && (await hasOriginalPrint(tx, saleId));
+  const tillOnly =
+    (status === "placed" && !printed) ||
+    (status === "open" && !!saleId && (await isReopenedIn(tx, null, billId)));
   return {
     billId,
     number,
     name,
     ...details,
     total,
-    printed:
-      status === "placed" ||
-      (status === "open" && !!saleId && (await isReopenedIn(tx, null, billId))),
+    printed,
+    ...(tillOnly && { tillOnly: true }),
+    ...(printed &&
+      !cancelled &&
+      (await canPayPrintedBill(tx, billId)) && { payPrinted: true as const }),
     paid: received,
     waiting: reserved,
     ...(payments.some((p) => p.state === "pending" && p.entry !== "online") && {

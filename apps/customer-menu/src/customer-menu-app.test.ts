@@ -6192,7 +6192,9 @@ it("reload resumes the same payment and Back stops only this table checkout", as
 
 const returns = ["paid", "waiting", "part", "last amount", "refunded", "stopped", "my dishes"];
 const long = { timeout: 60_000 };
-it.each([...returns, "box figure"])("returns from the card page once (%s)", long, async (state) => {
+const printing = ["print during picks", "print during email"];
+const cases = [...returns, "box figure", ...printing];
+it.each(cases)("returns from the card page once (%s)", long, async (state) => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   onTestFinished(() => {
     vi.useRealTimers();
@@ -6213,6 +6215,8 @@ it.each([...returns, "box figure"])("returns from the card page once (%s)", long
       sessionStorage.removeItem(key);
   });
   let scans = 0;
+  const print = printing.includes(state);
+  const paper = { tillOnly: false, printed: false, payPrinted: false, readerPending: false };
   const dishes = state === "my dishes" || state === "box figure";
   let taken = state === "my dishes";
   let boxToBill = "";
@@ -6224,7 +6228,12 @@ it.each([...returns, "box figure"])("returns from the card page once (%s)", long
   let phonePayment = true;
   let ordering = "open";
   const part = dishes || state === "part";
-  const single = { quantity: 1, cancelledQuantity: 0, choices: [], setMenu: null as string | null };
+  const single = {
+    quantity: 1,
+    cancelledQuantity: 0,
+    choices: [],
+    setMenu: null as string | null,
+  };
   const dish = { ...single, state: "served", money: "owed" };
   const soup = { ...dish, lineId: "soup", name: "Soup", price: "2.50", mine: true };
   const water = { ...soup, lineId: "water", name: "Water", price: "3.50", mine: false };
@@ -6232,7 +6241,7 @@ it.each([...returns, "box figure"])("returns from the card page once (%s)", long
   let meanwhile: () => unknown = () => {};
   let release = () => {};
   let held: Promise<void> | undefined;
-  const result = part || state === "last amount" ? "paid" : state;
+  const result = print || part || state === "last amount" ? "paid" : state;
   let tips = true;
   let owed = "6.00";
   const charges: unknown[] = [];
@@ -6294,9 +6303,11 @@ it.each([...returns, "box figure"])("returns from the card page once (%s)", long
         ...label,
         ...emptyBill,
         discount,
-        courses: dishes
-          ? [{ name: "Lunch", after: null, dishes: charges.length ? [water] : all }]
-          : [],
+        ...paper,
+        courses:
+          print || dishes
+            ? [{ name: "Lunch", after: null, dishes: charges.length ? [water] : all }]
+            : [],
         tips: tips ? { percents: [10] } : null,
         payments: charges.length ? [{ paymentId, state: result }] : [],
         paid: "0.00",
@@ -6334,7 +6345,72 @@ it.each([...returns, "box figure"])("returns from the card page once (%s)", long
   const changed = page.getByText("The amount due has changed.");
   const over = page.getByText("That is more than is still to pay.");
   const what = { kind: "dishes", lines: [{ lineId: "soup", quantity: 1 }] };
-  if (state === "box figure") {
+  if (print) {
+    const pay = button("Pay €6.00");
+    if (state === "print during picks") {
+      await button("Choose dishes").click();
+      await soupTick.click();
+      await expect.element(soupTick).toBeChecked();
+      paper.printed = paper.payPrinted = true;
+      await vi.advanceTimersByTimeAsync(10000);
+      await expect.element(pay, { timeout: 1500 }).toBeVisible();
+      expect(soupTick.query()).toBeNull();
+      paper.readerPending = true;
+      await vi.advanceTimersByTimeAsync(10000);
+      await expect.poll(() => guest.table?.bill?.readerPending).toBe(true);
+      expect(pay.query()).toBeNull();
+      paper.readerPending = false;
+      await vi.advanceTimersByTimeAsync(10000);
+    } else {
+      await button("Everything €6.00").click();
+      await email.fill("a@example.org");
+      paper.printed = paper.payPrinted = true;
+      refused = "bill.closed";
+      await pay.click();
+      await expect.poll(() => guest.table?.bill?.printed).toBe(true);
+      refused = "";
+    }
+    await expect.element(pay, { timeout: 1500 }).toBeVisible();
+    await pay.click();
+    await expect.element(button("No"), { timeout: 1200 }).toBeVisible();
+    expect(button("Everything €6.00").query()).toBeNull();
+    if (state === "print during picks") {
+      await button("Our order").click({ timeout: 1200 });
+      await pay.click();
+      phonePayment = false;
+      await vi.advanceTimersByTimeAsync(10000);
+      await expect.element(page.getByText("Phone payment is unavailable.")).toBeVisible();
+      await expect.element(page.getByText("The bill has been printed.")).toBeVisible();
+      phonePayment = true;
+      await vi.advanceTimersByTimeAsync(10000);
+      await pay.click();
+    } else {
+      paper.printed = paper.payPrinted = false;
+      paper.tillOnly = true;
+      await vi.advanceTimersByTimeAsync(10000);
+      await expect.element(page.getByRole("tab", { name: "Our order" })).toBeVisible();
+      expect(page.getByText("The bill has been printed.").query()).toBeNull();
+      expect(pay.query()).toBeNull();
+      paper.tillOnly = false;
+      paper.printed = paper.payPrinted = true;
+      await vi.advanceTimersByTimeAsync(10000);
+      await pay.click();
+    }
+    await expect.element(button("No")).toBeVisible();
+    expect(
+      page
+        .getByRole("button", { name: /Everything|What I ordered|Choose dishes|Another amount/ })
+        .query(),
+    ).toBeNull();
+    await vi.advanceTimersByTimeAsync(10000);
+    await expect.element(pay).toBeEnabled();
+    expect(email.query()).toBeNull();
+    expect(page.getByRole("heading", { name: "Your receipt" }).query()).toBeNull();
+    await pay.click();
+    await expect
+      .poll(() => charges)
+      .toMatchObject([{ what: { kind: "everything" }, toBill: "6.00", receipt: { kind: "none" } }]);
+  } else if (state === "box figure") {
     Object.assign(soup, { discounted: true });
     await due("2.50", "2.50", "paid");
     await expect.element(button("What I ordered Soup €2.50")).toBeVisible();
@@ -6726,7 +6802,11 @@ it.each([...returns, "box figure"])("returns from the card page once (%s)", long
     await expect
       .element(
         page.getByRole("heading", {
-          name: part ? "Paid €2.50" : state === "last amount" ? "Paid €6.00" : "Paid €8.00",
+          name: part
+            ? "Paid €2.50"
+            : print || state === "last amount"
+              ? "Paid €6.00"
+              : "Paid €8.00",
         }),
       )
       .toBeVisible();

@@ -149,13 +149,8 @@ export async function issueAdvanceIfOwed(
   if (await isCancelled(tx, workingOrderId)) return;
   await issueAdvance(tx, deps, { ...cfg, printers }, payment);
 }
-/**
- * A test of whether a received payment of `payment`'s bill was received before `payment`'s row was
- * written. A row's `rowid` is the order the database wrote it in: `bill_payments` rows are never
- * deleted. A payment received as its row was written was received by then when its `rowid` is
- * lower; a reader card, received later in {@link completeBillPayment}, when the highest `rowid` at
- * its receipt, its `received_after_row`, is lower.
- */
+// A reader payment can arrive after its row was written. Compare the highest rowid
+// at receipt in that case, and the payment's own rowid for immediate payments.
 async function receivedBefore(
   tx: Transaction,
   payment: PaymentRow,
@@ -393,7 +388,15 @@ async function issueOrSettleWhenFullyPaid(
     return { invoice: null, figures };
   }
   if (issued !== undefined) {
-    requireTillSettlement(workingOrderId, cfg);
+    if (
+      "customerPayment" in cfg &&
+      (!phone ||
+        order.status !== "placed" ||
+        cfg.customerPayment?.receiptEmail !== null ||
+        cfg.customerPayment.ownReceipt ||
+        (await wasReopened(tx, workingOrderId)))
+    )
+      requireTillSettlement(workingOrderId, cfg);
     const context = await VENUE_SERVICE.findOrderContext(tx, workingOrderId);
     if (context?.tablePayFirst === true) {
       const notSent = await releasePaidTableRound(tx, cfg, workingOrderId);
@@ -426,6 +429,10 @@ async function issueOrSettleWhenFullyPaid(
     const ticket = await readSettledTicket(deps.backend, tx, cfg, workingOrderId, {
       justSettled: true,
     });
+    if ("customerPayment" in cfg) {
+      await refreshWaitingOriginals(deps.backend, tx, cfg, workingOrderId, { justSettled: true });
+      return { invoice: ticket, figures };
+    }
     if (!zero)
       await enqueueSaleReceipt(
         tx,

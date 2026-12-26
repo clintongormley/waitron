@@ -1,5 +1,9 @@
+import { MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
+import { receiptOriginalJobs } from "./invoice-delivery.js";
+import { VENUE_SERVICE } from "./modules.js";
+import { wasReopened } from "./receipt-version.js";
 import type { KeyRing } from "@waitron/credentials";
-import { billPayments, type Transaction } from "@waitron/db";
+import { billPayments, sales, type Transaction } from "@waitron/db";
 import { payments } from "@waitron/payments";
 import { and, eq } from "drizzle-orm";
 import { resolveVisit } from "./guest-visit.js";
@@ -34,4 +38,24 @@ export async function refusePendingPhonePayment(tx: Transaction, phoneId: string
     .where(and(eq(billPayments.phoneId, phoneId), eq(billPayments.state, "pending")))
     .limit(1);
   if (saved) throw new GuestPaymentRefusal(409, "payment.in_progress", saved);
+}
+
+export async function hasOriginalPrint(tx: Transaction, saleId: string) {
+  const jobs = await receiptOriginalJobs(tx, saleId);
+  return jobs.some((job) => job.status !== "failed" || job.attempts < MAX_DELIVERY_ATTEMPTS);
+}
+
+export async function canPayPrintedBill(tx: Transaction, billId: string) {
+  const context = await VENUE_SERVICE.findOrderContext(tx, billId);
+  return context?.tablePayFirst === false && !(await wasReopened(tx, billId));
+}
+
+export async function printedBillForPayment(tx: Transaction, billId: string) {
+  if (!(await canPayPrintedBill(tx, billId))) return false;
+  const [sale] = await tx
+    .select({ id: sales.id })
+    .from(sales)
+    .where(eq(sales.workingOrderId, billId))
+    .limit(1);
+  return !!sale && hasOriginalPrint(tx, sale.id);
 }

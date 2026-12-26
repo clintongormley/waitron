@@ -148,7 +148,11 @@ export class TableCheckout {
               this.reload();
             } else this.clear();
             this.failure = "pay." + code;
-            if (code === "payment.not_offered" || code === "invoice_delivery.email_unavailable")
+            if (
+              code === "bill.closed" ||
+              code === "payment.not_offered" ||
+              code === "invoice_delivery.email_unavailable"
+            )
               this.reload();
             return;
           }
@@ -272,9 +276,11 @@ export class TableCheckout {
       if (
         !bill ||
         bill.readerPending ||
-        bill.printed ||
+        bill.tillOnly ||
+        !!bill.payPrinted !== !!previous.payPrinted ||
+        (bill.printed && !bill.payPrinted) ||
         bill.billId !== previous.billId ||
-        !Number(bill.owed)
+        !(Number(bill.owed) > 0)
       ) {
         this.clear();
       } else if (!offered) {
@@ -308,6 +314,7 @@ export class TableCheckout {
     }
     if (this.active) return;
     if (
+      (bill?.payPrinted && this.failure === "pay.bill.closed") ||
       (offered && this.failure === "pay.payment.not_offered") ||
       bill?.billId !== this.refusedBill ||
       !Number(bill?.owed) ||
@@ -327,7 +334,7 @@ export class TableCheckout {
       !this.key ||
       !bill ||
       bill.readerPending ||
-      !Number(bill.owed) ||
+      !(Number(bill.owed) > 0) ||
       this.bill ||
       this.attempt ||
       bill.payments?.some((p) => ["starting", "waiting"].includes(p.state))
@@ -337,6 +344,7 @@ export class TableCheckout {
       variant="primary"
       @click=${() => {
         this.bill = bill;
+        if (bill.payPrinted) this.kind = "everything";
         this.failure = "";
         this.update();
       }}
@@ -394,7 +402,7 @@ export class TableCheckout {
     const remainder = amount && bill ? subtractDecimal(decimal(bill.owed!), decimal(amount)) : null;
     const valid = Number(amount) > 0 && Number(remainder) >= 0;
     const part = this.kind === "amount" && (!valid || Number(remainder) > 0);
-    const medium = part ? this.medium : "email";
+    const medium = bill?.payPrinted ? "none" : part ? this.medium : "email";
     const rate = this.rate === "other" ? null : this.rate;
     const tip =
       this.rate === "other" ? typedMoney(this.custom) : (guestTipAmount(amount, rate) ?? "0.00");
@@ -458,6 +466,7 @@ export class TableCheckout {
       this.update();
       void this.refresh(new AbortController().signal);
     };
+    const backToPay = !attempt && this.kind && !bill?.payPrinted;
     const backToDishes = !attempt && picks && !this.picking;
     const title = (name: string) =>
       html`<div class="title-row">
@@ -471,7 +480,7 @@ export class TableCheckout {
         this.update();
         return;
       }
-      if (!attempt && this.kind) {
+      if (backToPay) {
         const choice = this.kind;
         this.clear();
         this.bill = bill;
@@ -496,10 +505,10 @@ export class TableCheckout {
                     class="back"
                     variant="ghost"
                     icon="chevron-left"
-                    aria-label=${backToDishes ? text.chooseDishes : !attempt && this.kind ? text.backToPay : text.ourOrder}
+                    aria-label=${backToDishes ? text.chooseDishes : backToPay ? text.backToPay : text.ourOrder}
                     ?disabled=${!!attempt && (!payment || this.busy || !!attempt.stop)}
                     @click=${back}
-                    >${backToDishes ? text.chooseDishes : !attempt && this.kind ? text.pay : text.ourOrder}</wt-button
+                    >${backToDishes ? text.chooseDishes : backToPay ? text.pay : text.ourOrder}</wt-button
                   >`
             }
             ${
@@ -607,7 +616,7 @@ export class TableCheckout {
                               }`
                           : nothing
                       }
-                      <h2 class="subheading">${text.receipt}</h2>
+                      ${bill!.payPrinted ? nothing : html`<h2 class="subheading">${text.receipt}</h2>`}
                       ${
                         part
                           ? html`<wt-segmented-control

@@ -1,3 +1,5 @@
+import { MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
+import { decodeTicket } from "./testing/decode-ticket.js";
 import { closeBillOnNextDay } from "./testing/later-sale-date-fixture.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { setOrderInvoiceChoice } from "./testing/order-writer-fixture.js";
@@ -56,7 +58,7 @@ import { testTradingAdmission } from "./testing/trading-admission.js";
 import { payments } from "@waitron/payments";
 import { collectionPaymentReader, startOnlinePayment } from "./online-payment.js";
 import { readBillEditState } from "./bill-editing.js";
-import { revisionOf } from "./testing/split-after-print-fixture.js";
+import { printed, revisionOf } from "./testing/split-after-print-fixture.js";
 import "./errors.js";
 
 const suite = useVenueDb({
@@ -70,15 +72,17 @@ async function checkout({
   ownReceipt = false,
   extra = [],
   noReceipt = false,
+  printReceipts = false,
 }: {
   cash?: boolean;
   fire?: boolean;
   ownReceipt?: boolean;
   extra?: string[];
   noReceipt?: boolean;
+  printReceipts?: boolean;
 } = {}) {
   const db = suite.db;
-  const venue = await provisionBillVenue(db);
+  const venue = await provisionBillVenue(db, { printReceipts });
   const {
     tableId,
     partyId,
@@ -922,4 +926,93 @@ it("prints the original bill's receipt at the venue when only the dish payer gav
     .from(invoiceDeliveries)
     .where(eq(invoiceDeliveries.medium, "email"));
   expect(emails).toMatchObject([{ saleId: dessert.id, recipient: "dessert@example.org" }]);
+});
+
+it("settles the printed sale once by phone after cash without another receipt", async () => {
+  const { db, venue, workingOrderId, partyId, openings, request, pay } = await checkout({
+    printReceipts: true,
+  });
+  await printed(venue, { partyId, tabId: workingOrderId });
+  const [sale] = await db.select().from(sales);
+  const jobs = () =>
+    db
+      .select({ id: printJobs.id, saleId: printJobs.saleId, payload: printJobs.payload })
+      .from(printJobs);
+  const original = await jobs();
+  const records = fiscalRecordCount(venue);
+  const body = { ...request, receiptEmail: null, tip: decimal("1.00") };
+  expect(await pay(undefined, body)).toEqual({ state: "paid" });
+  expect(await pay(undefined, body)).toEqual({ state: "paid" });
+  expect(await saysEmailQueued(request.submissionId)).toBe(false);
+  expect(await db.select().from(sales)).toMatchObject([{ id: sale!.id, locale: sale!.locale }]);
+  expect(fiscalRecordCount(venue)).toBe(records);
+  const [card] = await db.select().from(payments);
+  expect(card).toMatchObject({ saleId: sale!.id });
+  expect(
+    (await tendersOfBill(venue, workingOrderId)).sort((a, b) => a.amount - b.amount),
+  ).toMatchObject([
+    { method: "cash", amount: 350 },
+    { method: "card", amount: 1750, tip: 100, billPaymentId: card!.billPaymentId },
+  ]);
+  expect(await db.select().from(invoiceDeliveries)).toEqual([]);
+  const updated = await jobs();
+  expect(updated.map((j) => j.id)).toEqual(original.map((j) => j.id));
+  expect(decodeTicket(original.find((j) => j.saleId === sale!.id)!.payload)).not.toContain("17,50");
+  expect(decodeTicket(updated.find((j) => j.saleId === sale!.id)!.payload)).toContain("17,50");
+  expect(await db.select().from(drawerOpens)).toEqual(openings);
+});
+
+it.each(["no printer at day close", "failed original"])(
+  "withholds printed checkout and refuses the €16.50 charge for %s",
+  async (problem) => {
+    const { db, venue, workingOrderId, partyId, request, pay } = await checkout({
+      printReceipts: problem === "failed original",
+    });
+    const read = tableSummary(request.visit.ring, undefined, db);
+    await db.update(floorZones).set({ tableOrdering: "once_seated" });
+    const balance = () =>
+      inTx(venue, (tx) => read(tx, request.visit.pass, venue.clock.now().instant, workingOrderId));
+    if (problem === "failed original") {
+      await printed(venue, { partyId, tabId: workingOrderId });
+      expect(await balance()).toMatchObject({ table: { bill: { payPrinted: true } } });
+      const [sale] = await db.select().from(sales);
+      const failed = await db
+        .update(printJobs)
+        .set({ status: "failed", attempts: MAX_DELIVERY_ATTEMPTS })
+        .where(eq(printJobs.saleId, sale!.id))
+        .returning({ id: printJobs.id });
+      expect(failed).toHaveLength(1);
+    } else {
+      expect((await closeBillOnNextDay(venue, workingOrderId)).outcome.kind).toBe("issued");
+      expect(await db.select().from(invoiceDeliveries)).toMatchObject([{ status: "failed" }]);
+    }
+    const result = await balance();
+    expect(result).toMatchObject({ table: { bill: { owed: "16.50" } } });
+    expect(result).toMatchObject({ table: { bill: { printed: false, tillOnly: true } } });
+    expect(result).not.toHaveProperty("table.bill.payPrinted");
+    await expect(pay(undefined, { ...request, receiptEmail: null })).rejects.toMatchObject({
+      code: "working_order.not_open",
+    });
+    expect(await db.select().from(payments)).toEqual([]);
+  },
+);
+
+it("keeps Pay and settles while the printer still has an automatic retry", async () => {
+  const { db, venue, partyId, workingOrderId, request, pay } = await checkout({
+    printReceipts: true,
+  });
+  await printed(venue, { partyId, tabId: workingOrderId });
+  const [sale] = await db.select().from(sales);
+  await db
+    .update(printJobs)
+    .set({ status: "failed", attempts: MAX_DELIVERY_ATTEMPTS - 1 })
+    .where(eq(printJobs.saleId, sale!.id));
+  await db.update(floorZones).set({ tableOrdering: "once_seated" });
+  const read = tableSummary(request.visit.ring, undefined, db);
+  expect(
+    await inTx(venue, (tx) =>
+      read(tx, request.visit.pass, venue.clock.now().instant, workingOrderId),
+    ),
+  ).toMatchObject({ table: { bill: { payPrinted: true } } });
+  expect(await pay(undefined, { ...request, receiptEmail: null })).toEqual({ state: "paid" });
 });

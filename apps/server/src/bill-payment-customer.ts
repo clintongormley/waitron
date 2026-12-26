@@ -71,7 +71,6 @@ export async function deliverCustomerReceipt(
       .where(eq(billPayments.id, payment.id));
 }
 
-// A customer capture stays pending until the same write can issue a new receipt.
 export function requireTillSettlement(
   billId: string,
   cfg: DeviceRequestConfig | CustomerPaymentConfig,

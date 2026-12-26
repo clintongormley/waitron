@@ -2,7 +2,8 @@ import { tablePaymentOffered, tableReceiptEmailAvailable } from "./table-payment
 import { readOfferedReceiptLanguages } from "./venue-locale.js";
 import { earlierItemsBill } from "./pay-for-items.js";
 import { reopenedColumn } from "./reopened-party-guard.js";
-import { refusePaymentInFlight } from "./working-order-edit-state.js";
+import { CANCELLED } from "./cancelled-bill.js";
+import { refusePendingPartPayment, refusePaymentInFlight } from "./working-order-edit-state.js";
 import { storeSentReceiptLanguage } from "./till-sale.js";
 import type { KeyRing } from "@waitron/credentials";
 import { verifyVisit } from "./guest-visit.js";
@@ -63,10 +64,12 @@ import {
   checkCoveringPayment,
   findSubmission,
   requireOpenBill,
+  checkPayingOffPrintedBill,
 } from "./bill-payments.js";
 import {
   GuestPaymentRefusal,
   payingPhone,
+  printedBillForPayment,
   refusePendingPhonePayment,
   type PaymentVisit,
 } from "./guest-payment.js";
@@ -211,6 +214,8 @@ export async function reserveOnlinePayment(
             .select({
               source: workingOrders.source,
               reopened: reopenedColumn,
+              status: workingOrders.status,
+              cancelled: CANCELLED,
               revision: workingOrders.revision,
               receiptLocale: workingOrders.receiptLocale,
             })
@@ -220,7 +225,16 @@ export async function reserveOnlinePayment(
       let order = await readOrder(workingOrderId);
       if (!visit && order?.source !== "customer")
         throw new AppError("working_order.not_found", { workingOrderId });
-      await requireOpenBill(tx, workingOrderId);
+      const printed =
+        !!visit &&
+        order?.status === "placed" &&
+        !order.cancelled &&
+        !ownReceipt &&
+        !asking &&
+        (request.what ?? "everything") === "everything" &&
+        (await printedBillForPayment(tx, workingOrderId));
+      if (!printed) await requireOpenBill(tx, workingOrderId);
+      const payable = printed ? ({ invoiced: true, status: "placed" } as const) : {};
       if (visit && order?.reopened)
         throw new GuestPaymentRefusal(409, "bill.closed", { billId: workingOrderId });
       await refuseUnansweredCopiedBill(tx, [workingOrderId]);
@@ -291,11 +305,21 @@ export async function reserveOnlinePayment(
             owed: amount,
             toBill: amount,
           });
-        else if (!ownReceipt) throw new GuestPaymentRefusal(409, "payment.receipt_needed");
+        else if (!ownReceipt && !printed)
+          throw new GuestPaymentRefusal(409, "payment.receipt_needed");
       }
       if (visit) {
         await refusePaymentInFlight(tx, [workingOrderId], "fixed-online-allowed");
-        if (visit.language)
+        if (printed) {
+          await refusePendingPartPayment(tx, [workingOrderId], "any", "fixed-online-allowed");
+          await checkPayingOffPrintedBill(
+            tx,
+            workingOrderId,
+            { status: "placed", invoiced: true },
+            funds,
+            applied,
+          );
+        } else if (visit.language)
           await storeSentReceiptLanguage(
             tx,
             workingOrderId,
@@ -308,7 +332,7 @@ export async function reserveOnlinePayment(
         deps,
         cfg,
         workingOrderId,
-        { payable: {}, total: figures.meal, reading },
+        { payable, total: figures.meal, reading },
         {
           diskFull: () => full || (deps.disk?.noted() ?? false),
           ...(deps.log && { log: deps.log }),
@@ -322,7 +346,7 @@ export async function reserveOnlinePayment(
       );
       const origin = { source: "customer", deviceId: null } as const;
       await checkCoveringPayment(tx, deps, { ...cfg, origin }, workingOrderId, {
-        payable: {},
+        payable,
         advances,
         figures,
       });

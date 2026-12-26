@@ -36,7 +36,7 @@ never printed, is not listed and has no failed email still prints as a copy from
 the dashboard's Orders. A full invoice's correction whose email has an unknown outcome prints as an original, so a guest whose email did
 arrive can hold two. The end-of-day close, and an unpaid departure or a Close without paying recorded on a
 device that cannot print, list their bill as not delivered when neither its department nor the venue has a receipt
-printer (`printOnDepartmentReceiptPrinter`, `apps/server/src/venue-print.ts`).
+printer (`printOnDepartmentReceiptPrinter`, `apps/server/src/venue-print.ts`). At day close the guest can still owe money on that unprinted receipt.
 A full invoice made by **Change customer** cannot be printed on a till with no printer for full invoices
 (`invoicePrinterOffer`, `apps/server/src/reissue-credit-delivery.ts`). A guest's own receipt listed because its
 print failed or waits at a switched-off printer cannot be emailed from Find a bill (`isUndeliveredAdvance`,
