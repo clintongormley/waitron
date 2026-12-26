@@ -4,7 +4,12 @@ import { galicianServers } from "../apps/dashboard/src/i18n/strings/servers-gl.j
 import { searchWords } from "../packages/ui/src/i18n/search.js";
 import { tableWords } from "../packages/ui/src/i18n/table-strings.js";
 import { pickStaffText, staffCatalogueText } from "../packages/shared/src/staff-catalogue.js";
-import { custodyStrings } from "../packages/fiscal-verifactu/src/custodian/strings.js";
+import { fileInputCopy } from "../packages/fiscal-verifactu/src/file-input-copy.js";
+import {
+  custodyStateLabel,
+  custodyValueLabel,
+  custodyStrings,
+} from "../packages/fiscal-verifactu/src/custodian/strings.js";
 import {
   AEAT_CERTIFICATE_STRINGS,
   AEAT_CERTIFICATE_CODE_MESSAGES,
@@ -1594,6 +1599,16 @@ const topics: {
         words["ca-ES-valencia"] === undefined ? [] : [[code, words["ca-ES-valencia"]]],
       ),
     ),
+  },
+  {
+    name: "Basque outside custody",
+    english: custodyStrings("en"),
+    base: custodyStrings("eu-ES"),
+  },
+  {
+    name: "Basque invoice identity recovery",
+    english: CONFLICT_RECOVERY_STRINGS.en,
+    base: CONFLICT_RECOVERY_STRINGS["eu-ES"],
   },
   {
     name: "Basque till discounts",
@@ -4800,3 +4815,9 @@ it.each(["time_zone.unreadable", "management.request_invalid"])(
     expect(words).not.toBe(dashboardCodes[code].en);
   },
 );
+
+it("shows the Basque custody file choice, handover pause and invoice purpose", () => {
+  expect(fileInputCopy["eu-ES"].choose).toBe("Aukeratu fitxategia");
+  expect(custodyStateLabel("handover", "eu-ES")).toBe("Esleipenak etenda, zaintza eskualdatzeko");
+  expect(custodyValueLabel("full_corrective", "eu-ES")).toBe("Faktura zuzentzaileak");
+});
