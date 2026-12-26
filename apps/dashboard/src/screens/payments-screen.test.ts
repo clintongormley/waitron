@@ -3672,7 +3672,7 @@ describe("the card readers on a phone", () => {
     expect(words(part(el, "old", "detail"))).toBe("sin usar");
   });
 
-  it.each(["ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
+  it.each(["ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"] as const)(
     "uses the reader list language for the phone row’s last-seen time (%s)",
     async (locale) => {
       setLocale(locale);
@@ -3681,7 +3681,7 @@ describe("the card readers on a phone", () => {
         expect(row(el, "bar").querySelector("wt-relative-time")).not.toBeNull(),
       );
       const yesterday =
-        locale === "gl-ES"
+        locale === "gl-ES" || locale === "eu-ES"
           ? formatRelativeTime(-1, "day", locale, "auto")
           : new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(-1, "day");
       const catalogue: Readonly<Record<string, string>> = {

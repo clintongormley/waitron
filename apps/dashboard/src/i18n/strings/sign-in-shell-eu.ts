@@ -129,7 +129,7 @@ export const basqueSignInAndShell = {
   "nav.email": "Posta elektronikoa",
   "nav.email_inbox": "Sarrerako ontzia",
   "nav.group.configuration": "Sistema",
-  "nav.group.hardware": "Ekipamendua",
+  "nav.group.hardware": "Hardwarea",
   "nav.group.online": "Lineako eskaerak",
   "nav.ways": "Eskatzeko moduak",
   "collection.title": "Bilketa",

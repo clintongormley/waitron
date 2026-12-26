@@ -145,6 +145,7 @@ function phoneSummary(context: ReaderListContext, reader: ReaderRow): TablePhone
       "ca-ES": "ca-ES",
       "ca-ES-valencia": "ca-ES-valencia",
       "gl-ES": "gl-ES",
+      "eu-ES": "eu-ES",
     },
     wordsLocale("payments.reader_seen"),
   );

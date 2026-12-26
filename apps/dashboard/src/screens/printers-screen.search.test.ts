@@ -1,9 +1,11 @@
+import { deep } from "../testing/department-receipt-app-fixture.js";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { navigationGuardFor, type WtInput } from "@waitron/ui";
 import type { PrintJobRow } from "../api/printing-api.js";
 import { fill, setLocale, t } from "../i18n/t.js";
+import { basquePrinters } from "../i18n/strings/printers-eu.js";
 import { galicianPrinters } from "../i18n/strings/printers-gl.js";
 import { cleanupWidgets, readPanels } from "../widgets/test-helpers.js";
 import {
@@ -41,23 +43,29 @@ const queuedJob: PrintJobRow = {
 const path = (id: string, editor = "edit", step?: string) =>
   `/printers/view/printers/printer/${id}/editor/${editor}${step ? `/step/${step}` : ""}`;
 
-it("names the print queue in Galician", async () => {
+it.each([
+  ["gl-ES", galicianPrinters["printers.jobs_title"]],
+  ["eu-ES", basquePrinters["printers.jobs_title"]],
+] as const)("names the print queue in %s", async (locale, title) => {
   await mountPrinterApp({ path: "/printers/view/queue" });
-  setLocale("gl-ES");
+  setLocale(locale);
   const queue = page.getByRole("tab", {
-    name: galicianPrinters["printers.jobs_title"],
+    name: title,
     exact: true,
   });
   await expect.element(queue).toHaveAttribute("aria-selected", "true");
 });
 
-it("explains the first printer calibration step in Galician", async () => {
+it.each([
+  ["gl-ES", galicianPrinters],
+  ["eu-ES", basquePrinters],
+] as const)("explains the first printer calibration step in %s", async (locale, words) => {
   const { app } = await mountPrinterApp({ path: path("p1", "calibrate", "1") });
-  setLocale("gl-ES");
-  const heading = galicianPrinters["printers.calibrate_named"].replace("{name}", "Kitchen");
-  const description = galicianPrinters["printers.calibration_progress"]
+  setLocale(locale);
+  const heading = words["printers.calibrate_named"].replace("{name}", "Kitchen");
+  const description = words["printers.calibration_progress"]
     .replace("{step}", "1")
-    .replace("{name}", galicianPrinters["printers.calibration_layout"]);
+    .replace("{name}", words["printers.calibration_layout"]);
   await expect.element(page.getByRole("dialog", { name: heading, exact: true })).toBeVisible();
   expect(
     printerScreen(app)
@@ -65,6 +73,17 @@ it("explains the first printer calibration step in Galician", async () => {
       ?.getAttribute("description"),
   ).toBe(description);
 });
+
+it("names the printer editor in the Basque preview", async () => {
+  await mountPrinterApp({ path: path("p1") });
+  setLocale("eu-ES");
+  await expect
+    .element(
+      page.getByRole("dialog", { name: basquePrinters["printers.edit_printer"], exact: true }),
+    )
+    .toBeVisible();
+});
+
 it.each(["en-GB", "es-ES"])(
   "declarations equal mounted controls and labels in %s",
   async (locale) => {
@@ -256,6 +275,22 @@ it.each([[[]], [[{ ...kitchenAgent, active: false }]]])(
     await expect.poll(refusal).toBeNull();
   },
 );
+
+it("warns about queued jobs before adding a saved print agent again in Basque", async () => {
+  const { app } = await mountPrinterApp({
+    path: "/printers/view/agents",
+    respond: (url) =>
+      url === "/management-api/print-agents"
+        ? Promise.resolve(Response.json([{ ...kitchenAgent, active: false }]))
+        : undefined,
+  });
+  setLocale("eu-ES");
+  const root = printerScreen(app).shadowRoot!;
+  await userEvent.click(root.querySelector<HTMLElement>('[data-test="open-add-agent"]')!);
+  const warning = () => deep(document.body, "[data-test=retained-agents] p");
+  await expect.poll(warning).not.toBeNull();
+  expect(warning()!.textContent).toBe(basquePrinters["printers.add_agent_retained_hint"]);
+});
 
 it("keeps the agent address for Retry when its list read fails", async () => {
   let unavailable = true;

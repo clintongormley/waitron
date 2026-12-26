@@ -260,9 +260,42 @@ it("names the same drawer in Galician device profiles and printer settings", () 
   );
 });
 
-it("names the Galician calibration job in its print button", () => {
-  const job = dashboardText("printers.job_sample_receipt", "gl-ES");
-  expect(dashboardText("printers.sample_receipt", "gl-ES")).toContain(job.toLowerCase());
+it.each(["gl-ES", "eu-ES"] as const)(
+  "names the %s calibration job in its print button",
+  (locale) => {
+    const job = dashboardText("printers.job_sample_receipt", locale);
+    expect(dashboardText("printers.sample_receipt", locale)).toContain(job.toLowerCase());
+  },
+);
+
+it("names the Basque Fire button in the pass display setting", () => {
+  expect(dashboardText("device_profiles.till.kitchen_hint.pass_monitor", "eu-ES")).toContain(
+    tillCatalogues["eu-ES"]["pass.fire"],
+  );
+});
+
+it.each([
+  [
+    "pair",
+    1,
+    "Parekatzen ari da oraindik. Eskaera segundo bat barru iraungiko da, gutxi gorabehera.",
+  ],
+  [
+    "forget",
+    17,
+    "Parekatzea desegiten ari da oraindik. Eskaera 17 segundo barru iraungiko da, gutxi gorabehera.",
+  ],
+] as const)("explains the pending Basque Bluetooth %s command", (kind, seconds, message) => {
+  expect(dashboardCodeMessage("printer.bluetooth_command_busy", "eu-ES", { kind, seconds })).toBe(
+    message,
+  );
+});
+
+it("names the disabled equipment and the pending requests in Basque", () => {
+  expect
+    .soft(dashboardCodeMessage("device.binding_invalid", "eu-ES"))
+    .toContain("inprimagailua edo irakurgailua desaktibatuta");
+  expect.soft(dashboardCodeMessage("device.pairing_hold_lapsed", "eu-ES")).toContain("zain zeuden");
 });
 
 it.each([
@@ -275,15 +308,18 @@ it.each([
   );
 });
 
-it("names the Galician Dashboard controls in the till’s pairing instructions", () => {
-  const till = tillCatalogues["gl-ES"];
-  expect(till["device.join_approval_link"]).toBe(
-    `${dashboardText("nav.group.hardware", "gl-ES")} → ${dashboardText("nav.devices", "gl-ES")}`,
-  );
-  expect(till["device.join_dashboard_add"]).toBe(dashboardText("devices.add", "gl-ES"));
-  expect(till["device.join_waiting_pair"]).toBe(dashboardText("devices.pair", "gl-ES"));
-  expect(dashboardText("devices.add_hint", "gl-ES")).toContain(`«${till["device.join_submit"]}»`);
-});
+it.each(["gl-ES", "eu-ES"] as const)(
+  "names the Dashboard controls in the till’s pairing instructions in %s",
+  (locale) => {
+    const till = tillCatalogues[locale];
+    expect(till["device.join_approval_link"]).toBe(
+      `${dashboardText("nav.group.hardware", locale)} → ${dashboardText("nav.devices", locale)}`,
+    );
+    expect(till["device.join_dashboard_add"]).toBe(dashboardText("devices.add", locale));
+    expect(till["device.join_waiting_pair"]).toBe(dashboardText("devices.pair", locale));
+    expect(dashboardText("devices.add_hint", locale)).toContain(`«${till["device.join_submit"]}»`);
+  },
+);
 
 it.each([
   ["pair", "O emparellamento segue en curso."],
@@ -2091,6 +2127,16 @@ const topics: {
     base: { ...BOOKINGS_STRINGS["gl-ES"], ...localizedCodeText(BOOKINGS_CODE_MESSAGES, "gl-ES") },
   },
   {
+    name: "Basque Dashboard Stripe",
+    english: STRIPE_STRINGS.en,
+    base: STRIPE_STRINGS["eu-ES"],
+  },
+  {
+    name: "Basque Dashboard SumUp",
+    english: SUMUP_STRINGS.en,
+    base: SUMUP_STRINGS["eu-ES"],
+  },
+  {
     name: "Galician Dashboard Stripe",
     english: STRIPE_STRINGS.en,
     base: STRIPE_STRINGS["gl-ES"],
@@ -2171,6 +2217,31 @@ const topics: {
     sameAsEnglish: [],
     english: localizedCodeText(MEDIA_CODE_MESSAGES, "en"),
     base: localizedCodeText(MEDIA_CODE_MESSAGES, "gl-ES"),
+  },
+  {
+    name: "Basque Dashboard devices, profiles, printers and card readers",
+    english: hardwareWords(dashboardEnglish),
+    base: hardwareWords(dashboardCatalogues["eu-ES"] ?? {}),
+  },
+  {
+    name: "Basque Dashboard payment check refusals",
+    english: dashboardPaymentCheckCodeText("en"),
+    base: dashboardPaymentCheckCodeText("eu-ES"),
+  },
+  {
+    name: "Basque Dashboard card reader refusals",
+    english: dashboardCardReaderCodeText("en"),
+    base: dashboardCardReaderCodeText("eu-ES"),
+  },
+  {
+    name: "Basque Dashboard Device refusals",
+    english: dashboardDeviceCodeText("en"),
+    base: dashboardDeviceCodeText("eu-ES"),
+  },
+  {
+    name: "Basque Dashboard Printer refusals",
+    english: dashboardPrinterCodeText("en"),
+    base: dashboardPrinterCodeText("eu-ES"),
   },
   {
     name: "Basque Staffing",
@@ -3048,7 +3119,7 @@ function dashboardSalesAndTax(strings: Strings): Strings {
 
 function dashboardCardReaders(strings: Strings): Strings {
   const section =
-    /^other_card_machines\.|^payments\.(readers?_|disconnect(_confirm)?$|delete[._]|deleted$|discovery_|connect_provider|settings_|filter_(status|provider)_all|add_reader|choose_provider|check_again|already_added|change_in_device_profiles|remove_refused|details|edit_named|name_required|connection|software|last_seen|model|serial|pair_hint|pair_new|prints_own_slip|simulator_banner)/;
+    /^other_card_machines\.|^payments\.(readers?_|providers_load_failed$|disconnect(_confirm)?$|delete[._]|deleted$|discovery_|connect_provider|settings_|filter_(status|provider)_all|add_reader|choose_provider|check_again|already_added|change_in_device_profiles|remove_refused|details|edit_named|name_required|connection|software|last_seen|model|serial|pair_hint|pair_new|prints_own_slip|simulator_banner)/;
   const sharedKeys =
     /^(nav\.payments|help\.(badge_label|guide_link)|action\.(add|cancel|close|delete|delete_dialog|edit|edit_dialog|remove|save)|categories\.combobox_(search|no_results))$/;
   return Object.fromEntries(
@@ -3137,11 +3208,13 @@ function dashboardAlertTopic(codes: RegExp, baseLocale: "ca-ES" | "gl-ES" = "ca-
   };
 }
 
-function dashboardCardReaderCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings {
+function dashboardCardReaderCodeText(
+  locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES" | "eu-ES",
+): Strings {
   return localizedCodeText(
     Object.fromEntries(
       Object.entries(dashboardCodes).filter(([code]) =>
-        /^reader\.|^payment\.(pairing_(expired|refused)|provider_(disabled|unknown))$|^module\.disabled$/.test(
+        /^reader\.|^payment\.(pairing_(expired|refused)|provider_(disabled|unknown|duplicate|in_use)|credential_environment_mismatch)$|^module\.disabled$/.test(
           code,
         ),
       ),
@@ -3258,7 +3331,7 @@ function dashboardInvoiceCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): St
 }
 
 function dashboardPaymentCheckCodeText(
-  locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES",
+  locale: "eu-ES" | "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES",
 ): Strings {
   const codes =
     /^(payment\.(not_stuck|resolve_unsupported|outcome_unknown|hold_not_found|hold_already_recorded|not_refundable|refund_exceeds_capture)|bill\.(payment_(not_found|not_stuck|outcome_unconfirmed)|refund_(not_found|not_stuck|outcome_unconfirmed)|attestation_contradicted)|tender\.(refund_(not_found|not_stuck|outcome_unconfirmed)|attestation_contradicted)|pin\.(invalid|throttled))$/;
@@ -3460,13 +3533,26 @@ function galicianEquipment(strings: Strings): Strings {
   };
 }
 
-function dashboardPrinterCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings {
+function dashboardPrinterCodeText(
+  locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES" | "eu-ES",
+): Strings {
   const sections = /^(printer|page_printer|print_job|agent)\.|^receipt\.out_of_date$/;
   return Object.fromEntries(
     Object.entries(dashboardCodes)
       .filter(([code, words]) => sections.test(code) && words[locale] !== undefined)
       .map(([code, words]) => [code, words[locale]!]),
   );
+}
+
+function hardwareWords(strings: Strings): Strings {
+  return {
+    ...dashboardDevices(strings),
+    ...dashboardPrinters(strings),
+    ...dashboardCardReaders(strings),
+    ...Object.fromEntries(
+      Object.entries(dashboardSalesAndTax(strings)).filter(([key]) => key.startsWith("payments.")),
+    ),
+  };
 }
 
 function dashboardDevices(strings: Strings): Strings {
@@ -3497,7 +3583,9 @@ function dashboardDevices(strings: Strings): Strings {
   );
 }
 
-function dashboardDeviceCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings {
+function dashboardDeviceCodeText(
+  locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES" | "eu-ES",
+): Strings {
   const sections =
     /^(device|device_profile|join_request|kitchen_screen)\.|^station\.not_allowed$|^reader\.(payment_in_progress|not_held)$/;
   return Object.fromEntries(
@@ -4558,4 +4646,23 @@ it("explains who can download customer data in the Basque refusal", () => {
   expect(dashboardText("invoice_customer.not_permitted", "eu-ES")).toContain(
     "Administratzaileek bakarrik",
   );
+});
+
+it("distinguishes the missing record and warns before refunding in the Basque SumUp comparison", () => {
+  const words = dashboardCatalogues["eu-ES"]!;
+  expect.soft(words["payments.backup.recorded_unmatched"]).toContain("SumUpen");
+  expect.soft(words["payments.backup.unmatched"]).toContain("Waitronen");
+  expect.soft(words["payments.abandoned.unconfirmed"]).toContain("itzuli aurretik");
+});
+
+it("names each Basque bill outcome as a completed fact in both the choice and its confirmation", () => {
+  const words = dashboardCatalogues["eu-ES"]!;
+  for (const [choice, result] of [
+    ["received_option", "received"],
+    ["completed_option", "completed"],
+    ["failed_payment_option", "not_charged"],
+    ["failed_refund_option", "failed"],
+  ]) {
+    expect(words[`payments.bill.${choice}`]).toBe(words[`payments.bill.${result}`]?.split(".")[0]);
+  }
 });
