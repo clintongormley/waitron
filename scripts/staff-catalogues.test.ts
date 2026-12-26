@@ -176,6 +176,11 @@ const dashboardOrdersCodes = Object.fromEntries(
     /^(bill|tab|working_order|order|sale_classification)\./.test(code),
   ),
 );
+const dashboardInvoiceCodes = Object.fromEntries(
+  Object.entries(dashboardCodes).filter(([code]) =>
+    /^(invoice_customer|invoice_delivery)\./.test(code),
+  ),
+);
 const dashboardAccountCodes = {
   "profile.invalid": dashboardCodes["profile.invalid"]!,
   "person.telephone_invalid": dashboardCodes["person.telephone_invalid"]!,
@@ -1805,9 +1810,29 @@ const topics: {
     base: dashboardSignInCodeText("gl-ES"),
   },
   {
+    name: "Basque shared table and search controls",
+    english: { ...tableWords.en, ...searchWords.en, ...TABLE_CUSTOMISATION_STRINGS.en },
+    base: { ...tableWords.eu, ...searchWords.eu, ...TABLE_CUSTOMISATION_STRINGS["eu-ES"] },
+  },
+  {
+    name: "Basque dashboard Orders",
+    english: dashboardOrdersAndTable(dashboardEnglish),
+    base: dashboardOrdersAndTable(dashboardCatalogues["eu-ES"] ?? {}),
+  },
+  {
+    name: "Basque dashboard invoice delivery and customer refusals",
+    english: localizedCodeText(dashboardInvoiceCodes, "en"),
+    base: localizedCodeText(dashboardInvoiceCodes, "eu-ES"),
+  },
+  {
+    name: "Basque dashboard Orders refusals",
+    english: localizedCodeText(dashboardOrdersCodes, "en"),
+    base: localizedCodeText(dashboardOrdersCodes, "eu-ES"),
+  },
+  {
     name: "Galician dashboard Orders",
-    english: galicianOrdersAndTable(dashboardEnglish),
-    base: galicianOrdersAndTable(dashboardGalician),
+    english: dashboardOrdersAndTable(dashboardEnglish),
+    base: dashboardOrdersAndTable(dashboardGalician),
   },
   {
     name: "Galician dashboard Orders refusals",
@@ -2887,7 +2912,7 @@ function dashboardOverview(strings: Strings): Strings {
   );
 }
 
-function galicianOrdersAndTable(strings: Strings): Strings {
+function dashboardOrdersAndTable(strings: Strings): Strings {
   const tableKeys = new Set([
     "search.clear",
     "table.next_page",
@@ -2897,6 +2922,7 @@ function galicianOrdersAndTable(strings: Strings): Strings {
   ]);
   return {
     ...dashboardOrders(strings),
+    ...Object.fromEntries(Object.entries(strings).filter(([key]) => key.startsWith("find."))),
     ...Object.fromEntries(Object.entries(strings).filter(([key]) => tableKeys.has(key))),
   };
 }

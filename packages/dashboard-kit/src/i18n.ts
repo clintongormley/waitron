@@ -17,6 +17,7 @@ const catalogues: Record<string, Strings> = {
   en: { ...TABLE_CUSTOMISATION_STRINGS.en },
   es: { ...TABLE_CUSTOMISATION_STRINGS.es },
   "ca-ES": { ...TABLE_CUSTOMISATION_STRINGS["ca-ES"] },
+  "eu-ES": { ...TABLE_CUSTOMISATION_STRINGS["eu-ES"] },
   "gl-ES": { ...TABLE_CUSTOMISATION_STRINGS["gl-ES"] },
 };
 

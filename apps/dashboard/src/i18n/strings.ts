@@ -54,6 +54,7 @@ import {
 import { basqueSignInAndShell } from "./strings/sign-in-shell-eu.js";
 import { galicianSignInAndShell } from "./strings/sign-in-shell-gl.js";
 import { galicianOrders } from "./strings/orders-gl.js";
+import { basqueOrders } from "./strings/orders-eu.js";
 import { basqueOverview } from "./strings/overview-eu.js";
 import { galicianOverview } from "./strings/overview-gl.js";
 import { basqueProfile } from "./strings/profile-eu.js";
@@ -11212,6 +11213,7 @@ export const regionalDashboardCatalogues = {
     ...basqueProfile,
     ...basqueUsersAndAccessRoles,
     ...basqueOverview,
+    ...basqueOrders,
   },
   "gl-ES": {
     ...galicianSignInAndShell,

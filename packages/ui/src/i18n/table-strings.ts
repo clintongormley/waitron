@@ -24,6 +24,13 @@ export const tableWords: Readonly<Record<string, typeof tableEnglish>> = {
   en: tableEnglish,
   es: tableSpanish,
   ca: tableCatalan,
+  eu: {
+    loading: "Kargatzen",
+    expand: "Zabaldu",
+    collapse: "Tolestu",
+    selectRow: "Hautatu errenkada",
+    selectAll: "Hautatu dena",
+  },
   gl: {
     loading: "Cargando",
     expand: "Expande",

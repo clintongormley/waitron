@@ -237,6 +237,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Este ficheiro xa non está no servidor.",
   },
   "invoice_customer.not_found": {
+    "eu-ES": "Ez dago IFZ hori duen faktura osorik.",
     en: "No full invoice names that tax number.",
     es: "Ninguna factura completa lleva ese NIF.",
     "ca-ES": "Cap factura completa no porta aquest NIF.",
@@ -722,6 +723,8 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Non se pode ler o fuso horario do local ou a hora de inicio da xornada comercial.",
   },
   "sale_classification.invalid": {
+    "eu-ES":
+      "Ezin izan dira uneko kategoriak irakurri, produktu baten kategorien konfigurazioa ez baita koherentea.",
     en: "Current categories could not be read: a product's category setup is inconsistent.",
     es: "No se pudieron leer las categorías actuales: la configuración de categorías de un producto no es coherente.",
     "ca-ES":
@@ -1810,6 +1813,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "O plano de sala contén datos de mesas que non son válidos.",
   },
   "tab.already_open": {
+    "eu-ES": "Beste talde bat dago jada mahai honetan eserita.",
     "ca-ES": "Ja hi ha un altre grup assegut en aquesta taula.",
     "ca-ES-valencia": "Ja hi ha un altre grup assegut en esta taula.",
     en: "Another party is already seated at this table.",
@@ -2051,6 +2055,7 @@ export const CODE_MESSAGES: Readonly<
   },
   ...billSettlementMessages,
   "working_order.not_found": {
+    "eu-ES": "Ez da kontu hori aurkitu",
     en: "That bill was not found",
     es: "No se encontró esa cuenta",
     "ca-ES": "No s’ha trobat aquest compte.",
@@ -2065,6 +2070,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "O perfil deste dispositivo non permite esta acción.",
   },
   "invoice_delivery.active": {
+    "eu-ES": "Faktura hau entregatzeko zain dago dagoeneko.",
     en: "This invoice is already waiting for delivery.",
     es: "Esta factura ya está pendiente de entrega.",
     "ca-ES": "Aquesta factura ja està pendent de lliurament.",
@@ -2072,6 +2078,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Esta factura xa está pendente de entrega.",
   },
   "invoice_delivery.printer_invalid": {
+    "eu-ES": "Inprimagailu hori ez dago erabilgarri.",
     en: "That printer is unavailable.",
     es: "Esa impresora no está disponible.",
     "ca-ES": "Aquesta impressora no està disponible.",
@@ -2079,6 +2086,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "A impresora non está dispoñible.",
   },
   "invoice_delivery.email_unavailable": {
+    "eu-ES": "Fakturak posta elektronikoz bidaltzeko zerbitzua ez dago erabilgarri.",
     en: "Invoice email is unavailable.",
     es: "No se puede enviar la factura por correo.",
     "ca-ES": "No es pot enviar la factura per correu electrònic.",
@@ -2106,6 +2114,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Non se poden ler as correccións anteriores deste tícket ou factura.",
   },
   "invoice_delivery.full_invoice_required": {
+    "eu-ES": "Faktura osoak bakarrik bidal daitezke horrela.",
     en: "Only a full invoice can be sent this way.",
     es: "Solo una factura completa se puede enviar así.",
     "ca-ES": "Només es pot enviar una factura completa d’aquesta manera.",
@@ -2113,6 +2122,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Só se pode enviar así unha factura completa.",
   },
   "invoice_delivery.not_found": {
+    "eu-ES": "Ez da faktura hori aurkitu.",
     en: "That invoice was not found.",
     es: "No se encontró esa factura.",
     "ca-ES": "No s’ha trobat aquesta factura.",
@@ -3022,12 +3032,15 @@ export const CODE_MESSAGES: Readonly<
       "O provedor de pagamentos con tarxeta non puido aclarar que pasou con este pagamento. O pedido segue bloqueado.",
   },
   "bill.allocation_changed": {
+    "eu-ES": "Zenbatekoak aldatu dira.",
     "ca-ES": "Els imports han canviat.",
     en: "The amounts changed.",
     es: "Los importes han cambiado.",
     "gl-ES": "Cambiaron os importes.",
   },
   "bill.tip_not_allowed": {
+    "eu-ES":
+      "Ezin izan da aparteko zenbatekoa eskupeko gisa gorde, eskupekoak desaktibatuta daudelako.",
     "ca-ES":
       "No s’ha pogut desar l’import addicional com a propina perquè les propines estan desactivades.",
     "ca-ES-valencia":
@@ -3038,6 +3051,7 @@ export const CODE_MESSAGES: Readonly<
       "Non se puido gardar o importe sobrante como propina porque as propinas están desactivadas.",
   },
   "bill.nothing_outstanding": {
+    "eu-ES": "Kontu honetan ez dago ezer ordaintzeko.",
     "ca-ES": "No queda res per pagar en aquest compte.",
     "ca-ES-valencia": "No queda res per pagar en este compte.",
     en: "This bill has nothing left to pay.",
@@ -3045,18 +3059,21 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Esta conta non ten nada pendente de pagamento.",
   },
   "order.payment_in_flight": {
+    "eu-ES": "Beste txartel bidezko ordainketa bat ebatzi gabe dago oraindik.",
     "ca-ES": "Encara hi ha un altre pagament amb targeta pendent de resoldre.",
     en: "Another card payment is still unresolved.",
     es: "Otro pago con tarjeta sigue sin resolverse.",
     "gl-ES": "Aínda queda outro pagamento con tarxeta por resolver.",
   },
   "bill.refund_in_progress": {
+    "eu-ES": "Itzulketa bat ebatzi gabe dago oraindik.",
     "ca-ES": "Encara hi ha una devolució pendent de resoldre.",
     en: "A refund is still unresolved.",
     es: "Una devolución sigue sin resolverse.",
     "gl-ES": "Aínda queda unha devolución por resolver.",
   },
   "bill.payment_not_found": {
+    "eu-ES": "Kontuko ordainketa hori jada ez dago.",
     en: "That bill payment no longer exists.",
     es: "Ese pago de la cuenta ya no existe.",
     "ca-ES": "Aquest pagament del compte ja no existeix.",
@@ -3064,6 +3081,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Ese pagamento da conta xa non existe.",
   },
   "bill.payment_not_stuck": {
+    "eu-ES": "Txartel bidezko ordainketa hau jada ez dago zain edo oraintxe ari dira kudeatzen.",
     en: "This card payment is no longer waiting, or it is being handled right now.",
     es: "Este pago con tarjeta ya no está pendiente, o se está gestionando ahora mismo.",
     "ca-ES": "Aquest pagament amb targeta ja no està pendent o s’està gestionant ara mateix.",
@@ -3072,6 +3090,8 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Este pagamento con tarxeta xa non está pendente ou está a tramitarse agora.",
   },
   "bill.payment_outcome_unconfirmed": {
+    "eu-ES":
+      "Waitronek ezin izan du baieztatu zer gertatu den txartel bidezko ordainketa honekin. Ez da ezer erregistratu eta kontuak blokeatuta jarraitzen du.",
     en: "Waitron could not confirm what happened to this card payment, so nothing was recorded and the bill stays locked.",
     es: "Waitron no ha podido confirmar qué pasó con este pago con tarjeta, así que no se ha registrado nada y la cuenta sigue bloqueada.",
     "ca-ES":
@@ -3080,6 +3100,7 @@ export const CODE_MESSAGES: Readonly<
       "Waitron non puido confirmar o resultado do pagamento con tarxeta. Non se rexistrou ningún resultado e a conta segue bloqueada.",
   },
   "bill.refund_not_found": {
+    "eu-ES": "Itzulketa hori jada ez dago.",
     en: "That refund no longer exists.",
     es: "Esa devolución ya no existe.",
     "ca-ES": "Aquesta devolució ja no existeix.",
@@ -3116,6 +3137,7 @@ export const CODE_MESSAGES: Readonly<
       "Segundo os rexistros de Waitron, esta devolución nunca se enviou. Non se pode rexistrar como completada.",
   },
   "bill.refund_not_stuck": {
+    "eu-ES": "Itzulketa hau jada ez dago zain edo oraintxe ari dira egiaztatzen.",
     en: "This refund is no longer waiting, or it is being checked right now.",
     es: "Esta devolución ya no está pendiente, o se está comprobando ahora mismo.",
     "ca-ES": "Aquesta devolució ja no està pendent o s’està comprovant ara mateix.",
@@ -3123,6 +3145,8 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Esta devolución xa non está pendente ou estase a comprobar agora.",
   },
   "bill.refund_outcome_unconfirmed": {
+    "eu-ES":
+      "Ordainketa-hornitzaileak ez du erakusten zer gertatu den itzulketa honekin. Ez da ezer erregistratu eta kontuak blokeatuta jarraitzen du.",
     en: "The card provider does not show what happened to this refund, so nothing was recorded and the bill stays locked.",
     es: "El proveedor de pagos no muestra qué pasó con esta devolución, así que no se ha registrado nada y la cuenta sigue bloqueada.",
     "ca-ES":
@@ -3145,6 +3169,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "O importe supera o que queda por devolver neste pagamento con tarxeta.",
   },
   "bill.attestation_contradicted": {
+    "eu-ES": "Emaitza hori ez dator bat Waitronen erregistroekin eta ez da erregistratu.",
     en: "Waitron's own records contradict that outcome, so it was not recorded.",
     es: "Los registros de Waitron contradicen ese resultado, así que no se ha registrado.",
     "ca-ES": "El resultat contradiu el registre de Waitron i no s’ha registrat.",

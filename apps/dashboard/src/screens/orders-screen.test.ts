@@ -835,7 +835,7 @@ describe("dashboard Orders", () => {
     await vi.waitFor(() => expect(dateFilterField(el, "to").error).toBe(""));
   });
 
-  it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia"])(
+  it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "eu-ES"])(
     "keeps the full search hint visible on a phone in %s",
     async (locale) => {
       const viewport = [innerWidth, innerHeight] as const;
@@ -1513,6 +1513,8 @@ describe("dashboard Orders", () => {
   );
 
   it.each([
+    ["eu-ES", "menu", "A/12 faktura inprimatzeko ilaran dago (Office printer)."],
+    ["eu-ES", "linked", "A/12 fakturaren kopia inprimatzeko ilaran dago (Office printer)."],
     ["en-GB", "menu", "Invoice A/12 queued for Office printer."],
     ["en-GB", "linked", "Copy of invoice A/12 queued for Office printer."],
     [
