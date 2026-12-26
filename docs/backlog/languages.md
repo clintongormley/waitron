@@ -73,6 +73,7 @@ their full text.
   Check the built-in role notice in Access roles and both administrator-role refusals.
   Ask a Basque reader to check “Integratua” beside a same-name custom role and the distinction between “Gainbegiralea” and “Arduraduna” in the role picker.
 
+- **Basque Dashboard modules preview (A2236).** Check bookings, floor plans, Calendar, holidays, seasons, opening hours, service periods, departments, kitchen stations and routes locally. Ask a Basque reader to check how to seat a named guest, the wording for one diner, joined tables and the last orders time.
 - **Basque setup preview (A2236).** Check Setup, restore, reset and the emergency switch locally. Ask a Basque reader to check “Lekua hartu duen Waitron zerbitzaria” for the replacement and “ordezko” for the spare, “Egin bat” for joining and the weekday in opening hours errors. Settle the emergency declaration language before release. The Basque preview sends English for the declaration.
 - **Basque venue settings preview (A2236).** Check Venue settings, Languages, Translations, the receipt editor and Appearance locally. The regional legal explanations still appear in English. Ask a Basque reader to check “Izkinak” for corners, “Plater-taldea” for a course, “Serifaduna” and “Gailuarena” for typefaces, “legezko izena”, “zerga-helbidea”, “negozio-eguna”, “noiztik” and the page count. Compare “Salmentak” with the till’s “Zerbitzua” in the time zone message and “Posta elektronikoa” with “Helbide elektronikoa” on address fields.
 
