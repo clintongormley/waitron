@@ -1501,6 +1501,7 @@ export const ALERT_MESSAGES: Readonly<
     },
   },
   "bill.day_close_stuck": {
+    "eu-ES": "Waitron zerbitzariak ezin izan du {orderNumber}. eskaera itxi egunaren amaieran.",
     en: "The box could not close order {orderNumber} at the end of the day.",
     es: "El servidor no pudo cerrar el pedido {orderNumber} al final del día.",
     "ca-ES": "El servidor no ha pogut tancar la comanda {orderNumber} al final de la jornada.",
