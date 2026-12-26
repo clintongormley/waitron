@@ -14,7 +14,10 @@ import { checkMergeInvoice } from "./merge-invoice.js";
 import { and, eq, isNull, inArray } from "drizzle-orm";
 import { workingOrders, type Transaction } from "@waitron/db";
 import { readContentLanguages, readRecordedDocuments } from "@waitron/menu";
-import { placementOffer } from "@waitron/menu/src/placement-offer.js";
+import { readBillSetMenus } from "./set-menu-bill.js";
+import { assertSetMenuPortion, setMenuOfferLookup } from "./set-menu-offers.js";
+import { newBillVersionOf } from "@waitron/shared";
+import { placementOffer, placementSetOffer } from "@waitron/menu/src/placement-offer.js";
 import type { AllergyLineTick } from "@waitron/module";
 import { AppError, decimalToThousandths, stringToThousandths } from "@waitron/shared";
 import { requireDishSelection } from "./line-recall.js";
@@ -49,20 +52,46 @@ export async function placementLines(
   parked: EditableParent[],
   lines: unknown,
   ticks: AllergyLineTick[],
+  target: string | null = null,
   requirePreview = false,
 ) {
-  const { menus, offers } = await VENUE_SERVICE.listZoneOffers(tx, zoneId);
+  const { menus, offers, setMenus } = await VENUE_SERVICE.listZoneOffers(tx, zoneId);
   const versions = new Map(menus.map((menu) => [menu.id, menu.versionId]));
   const mainMenuId = menus.find((menu) => menu.isDefault && menu.audience === "customer")?.id;
   const orderable = new Set(menus.filter((menu) => menu.orderable).map((menu) => menu.id));
+  const setVersions = new Map<string, string>();
+  if (parked.some((dish) => dish.setMenuId)) {
+    if (target) {
+      const { recorded } = await readBillSetMenus(tx, target);
+      for (const [id, version] of Object.entries(recorded)) setVersions.set(id, version);
+    }
+    const selling = new Set(menus.filter((menu) => menu.orderable).map((menu) => menu.versionId));
+    for (const copy of setMenus) {
+      if (!copy.newestOnSale || setVersions.has(copy.menuId)) continue;
+      const version = newBillVersionOf(copy.versionIds, selling);
+      if (version) setVersions.set(copy.menuId, version);
+    }
+  }
+  const sets = await setMenuOfferLookup(
+    tx,
+    target,
+    parked.flatMap(({ setMenuId, menuItemId }) =>
+      setMenuId && menuItemId
+        ? [{ setMenuId, menuItemId, menuVersionId: setVersions.get(setMenuId) ?? null }]
+        : [],
+    ),
+    menus,
+  );
   const sources = new Map<string, Set<string>>();
   const documents = await readRecordedDocuments(
     tx,
     parked.flatMap((dish) => dish.menuVersionId ?? []),
   );
   const choices = new Map<string, ReturnType<typeof offerModifiers>["options"]>();
-  if (parked.some((dish) => dish.optionSnapshots.length)) {
-    const languages = await readContentLanguages(tx, locale);
+  const languages = parked.some((dish) => dish.optionSnapshots.length)
+    ? await readContentLanguages(tx, locale)
+    : undefined;
+  if (languages) {
     for (const offer of offers) choices.set(offer.id, offerModifiers(offer, languages).options);
   }
   const draftLines: DraftLineInput[] = [];
@@ -84,22 +113,41 @@ export async function placementLines(
       )
         throw mismatch();
       const sold = soldProduct({ ...dish, productParentId: dish.parentProductId });
-      const source = dish.menuVersionId
-        ? documents.get(dish.menuVersionId)?.offers[input.menuItemId]
-        : undefined;
+      const document = dish.menuVersionId ? documents.get(dish.menuVersionId) : undefined;
+      const set = dish.setMenuId;
+      const source = set
+        ? document?.setMenus?.[set]?.offers[input.menuItemId]
+        : document?.offers[input.menuItemId];
+      const version = set ? setVersions.get(set) : undefined;
+      const selected =
+        set && version
+          ? sets.offerFor({ setMenuId: set, menuVersionId: version, menuItemId: input.menuItemId })
+              ?.offer
+          : undefined;
+      if (selected) assertSetMenuPortion(selected, sold.variantId);
       const extras = dish.children.map((child) => ({
         listId: child.extraListId!,
         productId: child.productId!,
       }));
       const match =
-        source && source.productId === sold.productId && !dish.setMenuId
-          ? placementOffer(source, sold.variantId, extras, offers, versions, orderable, mainMenuId)
+        source && source.productId === sold.productId
+          ? set
+            ? placementSetOffer(source, sold.variantId, extras, selected, version)
+            : placementOffer(
+                source,
+                sold.variantId,
+                extras,
+                offers,
+                versions,
+                orderable,
+                mainMenuId,
+              )
           : "missing";
       if (typeof match === "string")
         throw new AppError("service_zone.offer_not_allowed", {
           zoneId,
           menuItemId: input.menuItemId,
-          reason: dish.setMenuId ? "set_menu" : match,
+          reason: set && match === "missing" ? "set_menu" : match,
         });
       if ("missingExtra" in match)
         throw new AppError("service_zone.offer_not_allowed", {
@@ -111,14 +159,21 @@ export async function placementLines(
       // A named round sends immediately. Its preview names the destination version,
       // while the item id still identifies the parked dish on the source menu.
       if (requirePreview && input.menuVersionId !== match.menuVersionId) {
-        const menuId = offers.find((offer) => offer.id === match.menuItemId)!.menuId;
+        const menuId =
+          selected?.menuId ?? offers.find((offer) => offer.id === match.menuItemId)!.menuId;
         throw new AppError("menu.version_changed", {
           menus: [{ menuId, liveVersionId: match.menuVersionId }],
         });
       }
       const entries = sources.get(match.menuItemId) ?? new Set<string>();
       sources.set(match.menuItemId, entries.add(input.menuItemId));
-      requireDishSelection(dish, input, choices.get(match.menuItemId) ?? []);
+      requireDishSelection(
+        dish,
+        input,
+        selected && languages
+          ? offerModifiers(selected, languages).options
+          : (choices.get(match.menuItemId) ?? []),
+      );
       remaining -= decimalToThousandths(dish.quantity);
       if (remaining < 0) throw mismatch();
       const guestId = guests.get(dish.id);
@@ -280,6 +335,7 @@ export async function appendParkToCounter(
     parked,
     placement.lines,
     source.ticks,
+    target,
     true,
   );
   const lines = draftLines.map((line, index) =>

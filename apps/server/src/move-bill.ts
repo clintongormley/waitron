@@ -380,7 +380,15 @@ async function moveBillOnce(
     await refusePaymentInFlight(tx, [billId, target]);
     await VENUE_SERVICE.assertZoneTakesNewOrders(tx, zoneId, new Date(), options.zoneConfirmation);
     const { ticks } = await VENUE_SERVICE.readPartyAllergy(tx, { orderId: billId });
-    const placed = await placementLines(tx, cfg.locale, zoneId, parked, placement.lines, ticks);
+    const placed = await placementLines(
+      tx,
+      cfg.locale,
+      zoneId,
+      parked,
+      placement.lines,
+      ticks,
+      target,
+    );
     await inheritKitchenNote(tx, cfg, noteScope, { partyId }, "combine", [billId]);
     await moveAllergies(partyId);
     await tx.delete(workingOrderLines).where(eq(workingOrderLines.workingOrderId, billId));

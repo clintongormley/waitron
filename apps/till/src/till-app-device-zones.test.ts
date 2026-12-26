@@ -1,3 +1,4 @@
+import { daily } from "../test/set-menu-widgets.js";
 import { asPage } from "../test/page-layout.js";
 import { TableDraftSend } from "./screens/table-draft-send.js";
 import { TillCounterPlacement } from "./screens/till-counter-placement.js";
@@ -3673,6 +3674,61 @@ describe("a handheld's zones", () => {
     await expect.element(confirm).toBeEnabled();
     expect(getSeatBooking).toHaveBeenCalledTimes(2);
   });
+
+  it.each(["same", "changed", "missing"] as const)(
+    "places Coffee from Lunch on Sam’s bill with a %s offer",
+    async (kind) => {
+      const listZoneOffers = vi.fn(async (zone: string) => {
+        const offers = zoneOffers(zone);
+        const shop = zone === "shop";
+        const lunch = {
+          ...daily,
+          menuId: "lunch",
+          name: "Lunch",
+          newestOnSale: true,
+          orderable: true,
+          versionIds: [shop ? "later" : "version"],
+          offers: [
+            {
+              ...daily.offers[0]!,
+              id: "coffee-offer",
+              productId: "coffee",
+              name: "Coffee",
+              unitPrice: shop && kind === "changed" ? "3.00" : "2.00",
+            },
+          ],
+        };
+        return { ...offers, setMenus: shop && kind === "missing" ? [] : [lunch] };
+      });
+      const moveBill = vi.fn().mockRejectedValue({ code: "tab.not_open" });
+      const { screen, sheet, pick } = await readyForOpenBill("Sam", { listZoneOffers, moveBill });
+      screen.store.lines[0]!.setMenuId = "lunch";
+      await pick();
+      if (kind === "missing") {
+        await vi.waitFor(() =>
+          expect(
+            sheet.getByText("Lunch · Coffee is not on this counter’s menu.").query(),
+          ).toBeTruthy(),
+        );
+        expect(moveBill).not.toHaveBeenCalled();
+        expect(screen.store.lines[0]?.setMenuId).toBe("lunch");
+        return;
+      }
+      if (kind === "changed") {
+        await vi.waitFor(() => expect(sheet.getByText(/€3\.00/).query()).toBeTruthy());
+        expect(sheet.getByText("€2.00", { exact: true }).query()).toBeTruthy();
+        expect(moveBill).not.toHaveBeenCalled();
+        await sheet.getByRole("button", { name: "Send 1" }).click();
+      }
+      await vi.waitFor(() => expect(moveBill).toHaveBeenCalledOnce());
+      expect(moveBill.mock.calls[0]![3]).toMatchObject({
+        placement: {
+          targetBillId: "sam",
+          lines: [{ setMenuId: "lunch", menuItemId: "coffee-offer", menuVersionId: "later" }],
+        },
+      });
+    },
+  );
 
   const offline = () => vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
   it.each([

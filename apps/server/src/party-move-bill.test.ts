@@ -1472,12 +1472,13 @@ describe("move a counter order into a party", () => {
     expect(await snapshot([], [id], [])).toEqual(before);
   });
 
-  it("explains why a dish stays parked even when the table offers the same set menu", async () => {
-    const tableId = await v.table("Daily lunch");
+  async function parkLunch(zoneId: string) {
+    const item = await temporaryPrice(zoneId, "Paella", "20.00");
     const id = randomUUID();
-    const zoneId = v.tables.zoneId;
+    const { offers } = await inTx(v, (tx) => VENUE_SERVICE.listZoneOffers(tx, zoneId));
+    const fullMenu = offers.find((offer) => offer.id === item)!.menuId;
     const { menuItemId, menuId, versionId } = await inTx(v, (tx) =>
-      setMenuOnFullMenu(tx, v.tables.menuId, v.productId("Paella")),
+      setMenuOnFullMenu(tx, fullMenu, v.productId("Paella"), `Daily lunch ${id}`),
     );
     const lines = [{ menuItemId, menuVersionId: versionId, setMenuId: menuId, quantity: "1" }];
     await parkOrder({ db: v.db }, v.cfg, {
@@ -1487,15 +1488,66 @@ describe("move a counter order into a party", () => {
       zoneId,
       lines: parseSetMenuWireLines(lines),
     });
+    const placement = { revision: (await billRow(v, id)).revision, guestCount: null, lines };
+    return { id, placement, menuId, menuItemId, versionId };
+  }
+
+  it("places Daily lunch into a collection without copying the price row twice", async () => {
+    const zoneId = v.counter.zoneId;
+    const { id, placement, menuId, menuItemId } = await parkLunch(zoneId);
+    await move(id, { counter: { zoneId } }, { partyId: null, otherPartyId: null, placement });
+    const rows = await lineRows(id);
+    expect(rows.filter((row) => row.setMenuRole === "set_menu")).toMatchObject([
+      { setMenuId: menuId, unitPriceGross: 1400 },
+    ]);
+    expect(rows.filter((row) => row.menuItemId === menuItemId)).toHaveLength(1);
+    expect(await ticketsOf(id)).toEqual([]);
+  });
+
+  it("places Daily lunch after an open bill’s earlier draft", async () => {
+    const tableId = await v.table("Lunch already open");
+    const { partyId, tabId } = await seat(v, tableId);
+    const { id, placement, menuItemId, menuId } = await parkLunch(v.tables.zoneId);
+    await inTx(v, (tx) =>
+      saveDraftForTest(tx, partyId, OPERATOR, {
+        billId: tabId,
+        draftId: null,
+        revision: 0,
+        lines: [{ menuItemId: v.item("Water"), quantity: "1" }],
+      }),
+    );
+    const [earlier] = await inTx(v, (tx) => readDrafts(tx, partyId));
+    await move(
+      id,
+      { tableId },
+      { partyId: null, placement: { ...placement, targetBillId: tabId } },
+    );
+    expect(await inTx(v, (tx) => readDrafts(tx, partyId))).toMatchObject([
+      { billId: tabId, lines: [earlier!.lines[0]!, { menuItemId, setMenuId: menuId }] },
+    ]);
+    expect(await ticketsOf(tabId)).toEqual([]);
+  });
+
+  it("places Daily lunch only where the same set menu is offered", async () => {
+    const tableId = await v.table("Daily lunch");
+    const { id, placement, menuId, menuItemId, versionId } = await parkLunch(v.tables.zoneId);
     const before = await snapshot([], [id], []);
-    const placement = { revision: (await billRow(v, id)).revision, guestCount: 2, lines };
     await expect(
-      move(id, { tableId }, { partyId: null, otherPartyId: null, placement }),
+      move(
+        id,
+        { counter: { zoneId: v.counter.zoneId } },
+        { partyId: null, otherPartyId: null, placement },
+      ),
     ).rejects.toMatchObject({
       code: "service_zone.offer_not_allowed",
-      params: { zoneId, menuItemId, reason: "set_menu" },
+      params: { zoneId: v.counter.zoneId, menuItemId, reason: "set_menu" },
     });
     expect(await snapshot([], [id], [])).toEqual(before);
+    const result = await move(id, { tableId }, { partyId: null, otherPartyId: null, placement });
+    expect(await inTx(v, (tx) => readDrafts(tx, result.partyId!))).toMatchObject([
+      { billId: id, lines: [{ menuItemId, menuVersionId: versionId, setMenuId: menuId }] },
+    ]);
+    expect(await ticketsOf(id)).toEqual([]);
   });
 
   it("seats the original entry after a correction to its published allergens", async () => {

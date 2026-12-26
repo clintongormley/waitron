@@ -69,6 +69,38 @@ export function placementOffer(
   if (candidates.length > 1) return "ambiguous";
   const match = candidates[0];
   if (!match) return "missing";
+  return checkedOffer(source, variantId, extras, match, versions.get(match.menuId)!);
+}
+
+export function placementSetOffer(
+  source: Offer | FrozenOffer,
+  variantId: string | null,
+  extras: readonly Extra[],
+  match: Offer | undefined,
+  versionId: string | undefined,
+) {
+  if (
+    !match?.available ||
+    !versionId ||
+    match.id !== source.id ||
+    match.productId !== source.productId ||
+    (variantId === null
+      ? match.variants.length !== 0
+      : !match.variants.some((entry) => entry.id === variantId && entry.available))
+  )
+    return "missing";
+  return checkedOffer(source, variantId, extras, match, versionId);
+}
+
+function checkedOffer(
+  source: Offer | FrozenOffer,
+  variantId: string | null,
+  extras: readonly Extra[],
+  match: Offer,
+  menuVersionId: string,
+) {
+  const variant = (offer: Offer | FrozenOffer) =>
+    offer.variants.find((entry) => entry.id === variantId);
   for (const extra of extras) {
     if (extraAllergens(match, extra) === undefined) return { missingExtra: extra.productId };
   }
@@ -78,7 +110,7 @@ export function placementOffer(
     extras.some((extra) => extraAllergens(source, extra) !== extraAllergens(match, extra))
   )
     return "allergens";
-  return { menuItemId: match.id, menuVersionId: versions.get(match.menuId)! };
+  return { menuItemId: match.id, menuVersionId };
 }
 
 export const offeredKey = (productId: string, variantId: string | null): string =>
