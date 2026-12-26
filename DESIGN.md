@@ -312,13 +312,17 @@ Waitron's own weights are 400 (normal), 500 (medium) and 600 (bold), and the siz
 own. A venue's Appearance can set each of the four sizes and each of the three weights (from 400
 to 800) itself, and its text-size setting scales all of it.
 
-On the thermal roll (receipts, bills, kitchen tickets, order and bag slips, and equipment labels)
-text is Iosevka Term Bold. A normal character is a 12 × 30 dot cell drawn at 24 px. A double-size
-line is 60 dots tall, so an accented capital keeps its accent's top (owner, merging #6513, 20 Dec
-2026; A2130). Large text has smooth edges: every double-size character, and every digit of the
-collection number (up to 8 times the normal size), is drawn from the font at its own size, never
-enlarged from the small letter (`packages/printing/src/glyphs.ts`, `raster-text.ts`; owner, 24 Dec
-2026 13:01, "Yes, land it (Recommended)"; A2363, #7068).
+On the thermal roll (receipts, bills, kitchen tickets, order and bag slips, and the QR labels of
+printers and card readers) text is Iosevka Term Bold. A normal character is a 12 × 30 dot cell drawn
+at 24 px. A double-size line is 60 dots tall, so an accented capital keeps its accent's top (owner,
+merging #6513, 20 Dec 2026; A2130). Large text has smooth edges: every double-size character, and
+every digit of the collection number (up to 8 times the normal size), is drawn from the font at its
+own size, never enlarged from the small letter (`packages/printing/src/glyphs.ts`, `raster-text.ts`;
+owner, 24 Dec 2026 13:01, "Yes, land it (Recommended)"; A2363, #7068). A table's QR label is the
+exception: its words are drawn from Noto Sans Bold at the printer's own dots, never enlarged
+(`apps/server/src/table-label.ts`; owner, 26 Dec 2026 13:44, "yes build it, but smooth out the font,
+it looks quite pixelated"; the choice of font, the watcher, 13:44, not an owner decision; A2452,
+#7372).
 
 ### Named Rules
 
@@ -4141,24 +4145,41 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   same choice; All zones prints only the zones that are on, and Print does not open for a zone that
   is off. (No frame for the empty window, All zones, the refusal or the sign-in; lane A's, accepted
   in lane P's read, not owner decisions.) After something has printed, the Print window's way out
-  says **Close** instead of Cancel. An A4 sheet prints the tables on the floor or linked to a plan,
-  never deleted ones, two labels to a row in number order with 4 mm of space inside each label's
-  edge. A thin grey line just inside each edge shows where to cut, and labels in a row are equally
-  tall (`labels-cut` in `~/waitron-campaign-p/designs/a2373/`, which draws the line outside the
-  edge). (Close, A4 and the line: lane P's design pass, passed on by the watcher, 25 Dec 2026 23:22;
-  the line inside the edge and the equal heights: lane A, lane P's read; not owner decisions.) Each
-  has the venue's name, the code, the table's name at twice the venue name's size, and always "Order
-  from your phone", never anything about paying (owner, 26 Dec 2026 11:18, "Yes, Order from your
-  phone (Recommended)"). That line is in the restaurant's main menu language, never the language of
-  whoever prints (the watcher, 23 Dec 2026 11:17; not an owner decision), and in English where
-  Waitron has no words in that language, as on the guest's menu. Printing again gives the same
-  codes. While guests can order in a zone, turning on Pay before sending in the zone's window is
-  refused in red under that switch: "Guests can order from their phones in this zone." Switching a
-  zone to counter service sets its ordering to Off (the watcher, 23 Dec 2026 17:09; not an owner
-  decision). The page stays hidden until guests can order (the watcher, 23 Dec 2026 10:13, of the
-  window it replaces; not an owner decision). (The label built in #6977; the page's first part in
-  #7114; On their own, the device and the cutting lines in #7295; the "In every zone" card in #7307;
-  choosing the tables to replace, and the two headings, in #7331.)
+  says **Close** instead of Cancel. When the venue has a receipt printer, the window's button is
+  **Print 12 codes ▾** and opens a list: every receipt printer that is switched on, kitchen ones
+  included, each with its paper in muted text ("Bar 80 mm"), a line, then **A4 sheet…**. Office
+  printers are not listed. With no receipt printer, the button prints the A4 sheet at once. After a
+  receipt printer is chosen, "12 codes queued for printing." stands under the tables until the zone
+  or the tables change or another print starts. If the printers cannot be read, the failed-load
+  panel says "The printers could not be loaded." and **A4 sheet…** can still be chosen. A refused
+  print is the red line above the buttons; without the right to print, the button is a plain **Sign
+  in for this action**, with no list (`~/waitron-campaign-p/designs/a2452/`; owner, 26 Dec 2026
+  13:44, "yes build it"; A2452, #7372). An A4 sheet prints the tables on the floor or linked to a
+  plan, never deleted ones, two labels to a row in number order with 4 mm of space inside each
+  label's edge. A thin grey line just inside each edge shows where to cut, and labels in a row are
+  equally tall (`labels-cut` in `~/waitron-campaign-p/designs/a2373/`, which draws the line outside
+  the edge). (Close, A4 and the line: lane P's design pass, passed on by the watcher, 25 Dec 2026
+  23:22; the line inside the edge and the equal heights: lane A, lane P's read; not owner
+  decisions.) Each has the venue's name, the code, the table's name at twice the venue name's size,
+  and always "Order from your phone", never anything about paying (owner, 26 Dec 2026 11:18, "Yes,
+  Order from your phone (Recommended)"). That line is in the restaurant's main menu language, never
+  the language of whoever prints (the watcher, 23 Dec 2026 11:17; not an owner decision), and in
+  English where Waitron has no words in that language, as on the guest's menu. Printing again gives
+  the same codes. On a receipt printer the labels come out one after another in table order, cut
+  after each (owner, 26 Dec 2026 11:12, "if it's a receipt printer, then we should print one after
+  the other."). Each has the restaurant's name, the code, the table and "Order from your phone",
+  centred. Capitals are 18 dots tall in the name and the last line, 35 in a table's name, and 71
+  where the table is a whole number without a leading zero; "01" prints at the size of a name. Long
+  lines break between words. A character Noto Sans Bold lacks prints as a receipt prints it, "?" at
+  worst. The code is 39.4 mm wide on 80 mm paper and 33.8 mm on 58 mm paper at 203 dpi, and 38.1 mm
+  at 180 dpi, always in whole dots, with four white squares around it. While guests can order in a
+  zone, turning on Pay before sending in the zone's window is refused in red under that switch:
+  "Guests can order from their phones in this zone." Switching a zone to counter service sets its
+  ordering to Off (the watcher, 23 Dec 2026 17:09; not an owner decision). The page stays hidden
+  until guests can order (the watcher, 23 Dec 2026 10:13, of the window it replaces; not an owner
+  decision). (The label built in #6977; the page's first part in #7114; On their own, the device and
+  the cutting lines in #7295; the "In every zone" card in #7307; choosing the tables to replace, and
+  the two headings, in #7331.)
 - **Staff roles:** `mockups/2026-12-01-staff-roles-works-in/` `list-desktop`,
   `dialog-no-places`. Spec: `2026-12-01-staff-roles-works-in.md`. Approved 1 Dec. Set aside:
   `list-390`; on a phone, Staff roles, Access roles and the Stations tab of Prep stations follow
