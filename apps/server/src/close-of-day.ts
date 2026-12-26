@@ -179,6 +179,7 @@ export async function issueBillAtClose(
   const settledAt = new Date(Date.parse(dayEndedAt(rule.venueClock, bill.openedAt)) - 1);
   let invoice: PricedInvoice;
   let standing: ReturnType<typeof issuedBillStanding>;
+  let mealEndedAt: string | undefined;
   const unmade = await unfiredDishes(tx, [billId]);
   try {
     await refuseBillPaymentInFlight(tx, billId, bill.status);
@@ -218,7 +219,7 @@ export async function issueBillAtClose(
     }
 
     // `closeOfDayEnd` dates a table bill and an overpaid Counter order.
-    const mealEndedAt =
+    mealEndedAt =
       bill.partyId === null && standing !== "overpaid"
         ? ((await latestAcceptance(
             tx,
@@ -258,7 +259,7 @@ export async function issueBillAtClose(
       tx,
       { workingOrderId: billId, saleId, paid: true, paidInFull: true },
       tenders,
-      atLastPayment ? tenders.at(-1)!.settledAt! : settledAt,
+      atLastPayment ? new Date(mealEndedAt!) : settledAt,
       deps.log,
     );
     await finishPaidBill(tx, cfg, billId, bill);

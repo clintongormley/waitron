@@ -56,6 +56,7 @@ import {
   tenderedPayments,
   undecidedPayments,
 } from "./closed-bill-money.js";
+import { cardSaleMoment, type CardTiming } from "./sale-day.js";
 import { refundNeedsOf, type RefundNeeds } from "./refund-permission.js";
 import { billStaffNames, readKeeps } from "./kept-tip-shares.js";
 import { reopenedMoneyAt } from "./reopened-bill-money.js";
@@ -126,6 +127,7 @@ export interface BillPaymentView extends OutsideCardDetails {
   change: Decimal | null;
   state: "pending" | "received" | "failed" | "declined";
   createdAt: string;
+  /** When the money moved; the row's own `received_at` is when it was confirmed, if its day was over. */
   receivedAt: string | null;
   /** What a refund of it to its card and one in cash need; absent for a booking advance. */
   refundNeeds?: RefundNeeds;
@@ -362,14 +364,15 @@ function toView(
   payment: PaymentRow,
   refunds: readonly PaymentRefund[],
   card:
-    | (Parameters<typeof outsideCardDetails>[0] & {
-        provider: string;
-        state: string;
-        cancelRequestedAt: string | null;
-        readerDispatchedAt: string | null;
-        externalRef: string | null;
-        cardLast4: string | null;
-      })
+    | (CardTiming &
+        Parameters<typeof outsideCardDetails>[0] & {
+          provider: string;
+          state: string;
+          cancelRequestedAt: string | null;
+          readerDispatchedAt: string | null;
+          externalRef: string | null;
+          cardLast4: string | null;
+        })
     | undefined,
   advance:
     | (PaymentMoney &
@@ -442,7 +445,7 @@ function toView(
         : cashChange(payment.tendered, receivedBeforeTip(payment), payment.tip),
     state: payment.state,
     createdAt: payment.createdAt,
-    receivedAt: payment.receivedAt,
+    receivedAt: payment.receivedAt && ((card && cardSaleMoment(card)) ?? payment.receivedAt),
     ...((payment.method === "card" || payment.method === "cash") &&
     receivedOnEarlierDay !== undefined
       ? {

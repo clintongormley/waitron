@@ -248,7 +248,7 @@ export function settlingPayments({ held, advances }: HeldMoney): PaymentMoney[] 
 }
 
 /** The tenders a bill's invoice is settled with from its part payments ({@link settlingPayments}),
- * oldest first, each with its tip. */
+ * first reported first, each with its tip. */
 export function partPaymentTenders(paid: HeldMoney): SettleSaleTender[] {
   return settlingPayments(paid)
     .sort((a, b) => a.row.receivedAt!.localeCompare(b.row.receivedAt!))

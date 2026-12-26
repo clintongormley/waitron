@@ -156,7 +156,7 @@ export async function refundsListedAgain(
 }
 
 /** The payments of the sales `saleIds`, whose tenders were taken as bill payments, in the order
- * they were taken. The tip is the payment's: one kept after the sale settled is not on its tender.
+ * they were reported. The tip is the payment's: one kept after the sale settled is not on its tender.
  * Each `givenBack` refund is listed on its tender's payment, and taken off its amount; a payment
  * they give back whole is left off, as settling leaves off a bill payment given back whole
  * (`receivedHoldsMoney`). On a receipt the bill has closed again since, `due` is the meal money, in
@@ -241,7 +241,7 @@ export async function readBillTenderLines(
   });
 }
 
-/** The bill's received payments, oldest first, net of completed refunds (one given back whole is
+/** The bill's received payments, first reported first, net of completed refunds (one given back whole is
  * left off), and what each received payment has kept of its applied money; with `untendered`, only
  * those no tender names, which a settled sale's tenders do not hold. A payment that paid an
  * advance is left out: its money is on its own ticket, and the amount due has it taken off. */

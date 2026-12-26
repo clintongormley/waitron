@@ -158,9 +158,9 @@ For an ordinary Counter payment, enter the machine name by hand. Use **Card take
 which account received the payment when the venue has SumUp connected.
 
 You can check these details in **Sales & takings** when you select a single day. **Other card
-machines** shows the current payment state and successful refunds, even if they changed later.
-**Download for accountant (XLSX)** includes a separate sheet of these payments, selected by
-calendar date rather than business-day cutover.
+machines** shows each payment's state and successful refunds as they were at the end of that day.
+**Download for accountant (XLSX)** includes a separate sheet of these payments as they are now,
+selected by calendar date rather than business-day cutover.
 
 In **Check card payments** under **Sales and tax**, select the **SumUp comparison** heading to check a calendar day in the venue’s
 time zone. A match links one same-account entry to one SumUp charge with the same amount,

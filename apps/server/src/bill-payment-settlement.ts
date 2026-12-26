@@ -82,7 +82,7 @@ import {
 } from "./receipt-print.js";
 import { recordUndeliveredUnlessPrintable } from "./receipt-undelivered.js";
 import { paymentStaffId, storedDeviceOrigin } from "./request-config.js";
-import { latestAcceptance, earlier } from "./sale-day.js";
+import { latestAcceptance, earlier, reportedAt } from "./sale-day.js";
 import { readSaleOperationDescription } from "./sale-operation-description.js";
 import { hasInvoice, withSentOrderOpen } from "./sent-order-open.js";
 import {
@@ -711,14 +711,14 @@ export async function recordBillDrawerPayment(
     billPaymentId: payment.id,
   });
 }
-/** Receive a pending card payment at its settlement time, then issue when fully paid.
+/** Receive a pending card payment, dated by `reportedAt`, then issue when fully paid.
  * A partial refund requires explicit net amounts: the gross provider charge includes returned money. */
 export async function completeBillPayment(
   tx: Transaction,
   deps: BillPaymentDeps,
   cfg: TradingContext,
   billPaymentId: string,
-  receivedAt: Date,
+  movedAt: Date,
   options: {
     waitForReceipt?: boolean;
     attestation?: Attestation;
@@ -794,7 +794,7 @@ export async function completeBillPayment(
       applied,
       tip: actual === undefined ? undefined : actual - applied!,
       state: "received",
-      receivedAt: receivedAt.toISOString(),
+      receivedAt: await reportedAt(tx, movedAt, deps.clock.now().instant),
       receivedAfterRow: sql<number>`(select max(rowid) from ${billPayments})`,
       ...attestationColumns(attestation),
     })

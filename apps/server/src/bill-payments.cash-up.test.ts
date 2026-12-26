@@ -27,7 +27,7 @@ import { insertCapturedPayment, recordRefund } from "@waitron/payments";
 import { systemClock } from "./till-backend.js";
 import "./errors.js";
 
-// Bill payments design §8 tests 24–27: the cash-up counts money on the day and device it moves,
+// Bill payments design §8 tests 24–27: the cash-up counts money on the day it is reported and the device it moves on,
 // driven through the till's routes on a clock set to each day. Each case uses days of its own, so a
 // day's cash-up is that case's alone.
 let venue: BillVenue;
@@ -112,8 +112,8 @@ function dailyClose(businessDay: string) {
   return withTransaction(venue.db, (tx) => computeDailyClose(tx, { ...input, nodeIds: [nodeId] }));
 }
 
-describe("the cash-up counts money on the day and device it moves (bill payments design §9a)", () => {
-  it("counts a late smaller charge on its capture day and leaves the difference owed", async () => {
+describe("the cash-up counts money on the day it is reported and the device it moves on (bill payments design §9a)", () => {
+  it("counts a smaller charge confirmed the next day on that day and leaves the difference owed", async () => {
     const billId = await tabWith(venue, "Seafood rice");
     const id = await strandedPending(venue, billId, 3500, 200);
     await venue.db
@@ -148,7 +148,8 @@ describe("the cash-up counts money on the day and device it moves (bill payments
       outstanding: "5.00",
       reserved: "0.00",
     });
-    expect((await dailyClose("2026-03-23")).cash.byOrigin).toEqual([
+    expect((await dailyClose("2026-03-23")).cash.byOrigin).toEqual([]);
+    expect((await dailyClose("2026-03-24")).cash.byOrigin).toEqual([
       {
         source: "device",
         deviceId: venue.device2Id,
@@ -156,10 +157,9 @@ describe("the cash-up counts money on the day and device it moves (bill payments
         byMethod: [{ method: "card", amount: "30.00", tip: "0.00" }],
       },
     ]);
-    expect((await dailyClose("2026-03-24")).cash.byOrigin).toEqual([]);
   });
 
-  it("dates retained net money to capture day, leaving the outside refund out of bill returns", async () => {
+  it("counts retained net money on its received day, leaving the outside refund out of bill returns", async () => {
     const billId = await tabWith(venue, "Seafood rice", "Seafood rice");
     await withTransaction(venue.db, async (tx) => {
       const [bill] = await tx

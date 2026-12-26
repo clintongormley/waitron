@@ -8,7 +8,7 @@ import {
   type DailyClose,
   type DailyCloseInput,
 } from "@waitron/reporting";
-import { addDecimal, decimal, type NodeId } from "@waitron/shared";
+import { addDecimal, businessDayBounds, decimal, type NodeId } from "@waitron/shared";
 import { listOutsidePayments } from "./outside-payments-report.js";
 
 export async function readDailySalesFigures(
@@ -19,7 +19,13 @@ export async function readDailySalesFigures(
   const range = { ...input, fromBusinessDay: input.businessDay, toBusinessDay: input.businessDay };
   const topSellers = await computeTopSellers(tx, { ...range, limit: 10 });
   const cash = await namedCashUp(tx, close.cash);
-  const outsidePayments = await listOutsidePayments(tx, validatedRangeWindow(range), input.nodeIds);
+  const { endAt } = businessDayBounds(input, input.businessDay);
+  const outsidePayments = await listOutsidePayments(
+    tx,
+    validatedRangeWindow(range),
+    input.nodeIds,
+    endAt,
+  );
   return { close, cash, topSellers, closureSummary: summariseClosures(close), outsidePayments };
 }
 

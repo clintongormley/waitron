@@ -1634,7 +1634,9 @@ its invoice is issued. On the server:
   (design §4.3);
 - the daily cash-up counts each payment and refund on the day the money moves, separately from
   invoiced sales, and does not count it again when the invoice is issued (owner decision 2026-09-26,
-  design §9a).
+  design §9a). (2026-12-26, A2458: a card payment confirmed after its business day ended counts on
+  the day it is confirmed. If the day close then issues its bill's invoice, which the daily report
+  counts on the day the bill was opened, it counts on the day the card was asked for.)
 
 What waits for this answer: printing the invoice before anyone pays, and correcting it if the table
 then splits (design §10).

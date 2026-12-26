@@ -87,7 +87,8 @@ barcode scanner only if the deli sells barcoded goods; nothing in the till reads
 The first backup-machine entry slice lets a counter use Other card machine while its normal reader
 is configured. It records optional same-SumUp-account/other source, machine and operation number,
 keeping those details on saved payment displays. The day report and accountant detail sheet carry
-source, machine and operation number, current payment state and successful refunds.
+source, machine and operation number, payment state and successful refunds: the day report as of the
+day's end, the sheet as they are now.
 
 The 20 November audit listed the manually recorded €1.40 payment as unmatched, as expected for
 a charge on the owner's other SumUp account. It also listed both sides of the same-account €1.50
@@ -130,7 +131,7 @@ The original transaction can stay
 `SUCCESSFUL` while identified `REFUND` events in `events` and `transaction_events` show money
 returned; its status alone cannot establish what remains collected.
 
-— other-provider and cash-only qualification. The November results now include cross-account affiliate acceptance, pending/paid references, REFUNDED events and unpaid cancellation. The first recovery slice supplies Waitron's partner key and records identified refunds. Backup payment entry now records optional source, machine and operation details, including Other card machine on a counter with a configured reader. The day report and accountant workbook carry those details, current payment state and successful-refund totals.
+— other-provider and cash-only qualification. The November results now include cross-account affiliate acceptance, pending/paid references, REFUNDED events and unpaid cancellation. The first recovery slice supplies Waitron's partner key and records identified refunds. Backup payment entry now records optional source, machine and operation details, including Other card machine on a counter with a configured reader. The day report and accountant workbook carry those details, payment state and successful-refund totals, the day report as of the day's end.
 
 ## What M7b2 left open (a manager clearing a stuck card payment, #702)
 

@@ -428,6 +428,8 @@ const BILL_PAYMENT_COLUMNS = {
   externalMachine: payments.externalMachine,
   resolutionOutcome: payments.resolutionOutcome,
   resolvedBy: payments.resolvedBy,
+  createdAt: payments.createdAt,
+  providerCheckoutStartedAt: payments.providerCheckoutStartedAt,
 };
 type BillPaymentProviderRow = PaymentRow &
   Key &
@@ -439,6 +441,8 @@ type BillPaymentProviderRow = PaymentRow &
     | "resolvedBy"
     | "readerDispatchedAt"
     | "cancelRequestedAt"
+    | "createdAt"
+    | "providerCheckoutStartedAt"
   >;
 
 /** The provider's row for one bill payment, in whatever state it is; at most one exists

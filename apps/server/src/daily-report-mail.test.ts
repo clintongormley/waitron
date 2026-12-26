@@ -291,7 +291,7 @@ it("reports a department's takings and the amount refunded on an outside payment
       })
       .returning();
     await tx.insert(paymentRefunds).values([
-      { paymentId: payment!.id, amount: 303, state: "succeeded" },
+      { paymentId: payment!.id, amount: 303, state: "succeeded", createdAt: at },
       { paymentId: payment!.id, amount: 400, state: "failed" },
     ]);
     const [manager] = await seedPersons(tx, [

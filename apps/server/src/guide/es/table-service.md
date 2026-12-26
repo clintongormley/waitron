@@ -164,8 +164,8 @@ En un cobro directo en el mostrador, escribe el nombre del datáfono. Si el
 local tiene SumUp conectado, indica en **Tarjeta cobrada en** en qué cuenta recibiste el pago.
 
 Puedes consultar estos datos en **Ventas y recaudación** al seleccionar un solo día. **Otros terminales**
-muestra el estado actual del pago y los reembolsos completados, aunque hayan cambiado después.
-**Descargar para tu gestor (XLSX)** incluye una hoja separada de estos pagos, seleccionados por
+muestra el estado de cada pago y los reembolsos completados tal como estaban al final de ese día.
+**Descargar para tu gestor (XLSX)** incluye una hoja separada de estos pagos tal como están ahora, seleccionados por
 fecha del calendario y no por el cambio de día de negocio.
 
 En **Comprobar pagos con tarjeta**, en **Ventas e impuestos**, selecciona el encabezado **Comparación de SumUp** para consultar un día natural

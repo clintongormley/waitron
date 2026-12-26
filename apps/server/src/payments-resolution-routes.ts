@@ -351,8 +351,8 @@ export function mountPaymentsResolutionRoutes(
           return allocation;
         }
         const attestation = { attestedBy: personId, note: "Retained confirmed remaining money" };
-        const receivedAt = new Date(payment.settledAt!);
-        await completeBillPayment(tx, fiscal, deps.cfg, bill.id, receivedAt, {
+        const movedAt = new Date(payment.settledAt!);
+        await completeBillPayment(tx, fiscal, deps.cfg, bill.id, movedAt, {
           attestation,
           confirmedNet: { applied: allocation.applied, tip: allocation.tip },
           datedByLatestAcceptance: true,
@@ -617,10 +617,9 @@ export async function attestBillPayment(
     await failBillPayment(tx, fiscal, fiscal.cfg, id, now, attestation);
     return { outcome: "not_charged" as const };
   }
-  // Dated when the provider settled it, as the work loop does.
-  const receivedAt =
+  const movedAt =
     provided === undefined || provided.settledAt === null ? now : new Date(provided.settledAt);
-  const done = await completeBillPayment(tx, fiscal, fiscal.cfg, id, receivedAt, {
+  const done = await completeBillPayment(tx, fiscal, fiscal.cfg, id, movedAt, {
     attestation,
     datedByLatestAcceptance: true,
   });

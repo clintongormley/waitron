@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   billAdvances,
   billPayments,
@@ -23,7 +23,7 @@ import {
   send,
   type BillVenue,
 } from "./testing/bill-venue.js";
-import { clockAtIso } from "./testing/later-sale-date-fixture.js";
+import { capturedPending, clockAtIso, recordDates } from "./testing/later-sale-date-fixture.js";
 import {
   order as orderOnParty,
   seatWithNoAllergies,
@@ -231,6 +231,35 @@ describe("an advance files at the dine-in rate of the day it was paid", () => {
 
     expect(await advanceRatesOn(billId, "2026-12-31T11:00:00.000Z")).toEqual([1000]);
     expect(await advanceRatesOn(billId, "2027-01-01T11:00:00.000Z")).toEqual([400]);
+  });
+
+  it("10% for a card of 31 December the box confirms on 1 January", async () => {
+    vi.setSystemTime("2026-12-30T11:00:00.000Z");
+    onTestFinished(() => void vi.useRealTimers());
+    advanceVenue = await provisionAdvanceVenue(suite.db);
+    const { venue } = advanceVenue;
+    const billId = await seated("Tasting menu");
+    const card = "2026-12-31T21:00:00.000Z";
+    await capturedPending(venue, billId, 1000, { bill: card, card, ownReceipt: true });
+    const done = await settlePendingBillPayments({
+      admission: testTradingAdmission(),
+      db: venue.db,
+      backend: venue.backend,
+      clock: clockAtIso("2027-01-01T11:00:00.000Z"),
+      cfg: venue.cfg,
+    });
+    expect(done).toMatchObject({ errors: [], received: 1 });
+    const [advance] = venue.db.all<{ saleId: string; rate: number; receivedAt: string }>(
+      sql`select a.advance_sale_id as saleId, l.vat_rate as rate, bp.received_at as receivedAt
+        from bill_advances a
+        join sale_lines l on l.sale_id = a.advance_sale_id
+        join bill_payments bp on bp.id = a.bill_payment_id`,
+    );
+    expect(advance).toMatchObject({ rate: 1000, receivedAt: "2027-01-01T11:00:00.000Z" });
+    expect(recordDates(venue, advance!.saleId)).toEqual({
+      operationDate: null,
+      issueDate: "2027-01-01",
+    });
   });
 });
 

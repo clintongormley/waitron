@@ -10,8 +10,11 @@ import type { DailyClose, DailyCloseInput, DepartmentTakings } from "./types.js"
  * The daily close for a list of boxes — or the whole venue when `input.nodeIds` is omitted (the
  * venue-wide dashboard overview) — over one business day. The sales figures use the opening day
  * for automatic close bills and the issue day for other sales. Voids and cash-up use their event
- * days. Department closed-bill totals use the settlement day, or the opening day for zero-total
- * day-close receipts with no completed refund after issuance. Aggregates scope by box when a list is given.
+ * days, but a payment whose bill the close of day then issued counts on the day it was asked for
+ * (see `cashMovements`).
+ * Department closed-bill totals use the settlement day (for a bill open again, the one it had
+ * before), or the opening day for zero-total day-close receipts with no completed refund after
+ * issuance. Aggregates scope by box when a list is given.
  */
 export async function computeDailyClose(
   tx: Transaction,

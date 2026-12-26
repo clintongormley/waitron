@@ -158,8 +158,8 @@ En un cobrament normal del Taulell, escriu a mà el nom del datàfon. Usa **On s
 quin compte ha rebut el pagament quan el local té SumUp connectat.
 
 Pots consultar estes dades en **Vendes i cobraments** quan selecciones un sol dia. **Altres terminals
-de pagament** mostra l’estat actual del pagament i les devolucions completades, encara que hagen canviat després.
-**Descarrega per a la gestoria (XLSX)** inclou un full separat amb estos pagaments, seleccionats per
+de pagament** mostra l’estat de cada pagament i les devolucions completades tal com eren al final d’aquell dia.
+**Descarrega per a la gestoria (XLSX)** inclou un full separat amb estos pagaments tal com són ara, seleccionats per
 data del calendari i no pel canvi de jornada.
 
 En **Comprova els pagaments amb targeta**, dins de **Vendes i impostos**, selecciona la capçalera **Comparació de SumUp** per a consultar un dia natural en la

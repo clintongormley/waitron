@@ -526,6 +526,8 @@ export async function seedBillPayment(
     tendered?: string;
     state: "pending" | "received" | "failed" | "declined";
     at?: string;
+    /** When it was asked for; now by default. */
+    askedAt?: string;
   },
 ): Promise<string> {
   const tip = opts.tip ?? "0.00";
@@ -546,6 +548,7 @@ export async function seedBillPayment(
       requestedBy: await seedPerson(db, { id: PERSON, displayName: "Bill payment operator" }),
       source: "device",
       deviceId: ref.deviceId,
+      createdAt: opts.askedAt,
       receivedAt: moved ? opts.at! : null,
       failedAt: opts.state === "failed" ? opts.at! : null,
     })

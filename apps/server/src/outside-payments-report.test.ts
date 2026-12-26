@@ -73,7 +73,7 @@ async function payment(
   return row!;
 }
 
-it("lists each manual payment once on its box's business day, with current state and only successful refunds", async () => {
+it("lists each manual payment once on its box's business day, with its state and successful refunds as of the end of that day", async () => {
   const saleId = await seedSale(suite.db, venue, {
     invoiceNumber: 1,
     issuedAt: "2026-11-03T12:00:00.000Z",
@@ -90,13 +90,21 @@ it("lists each manual payment once on its box's business day, with current state
       paymentId: included.id,
       amount: 101,
       state: "succeeded",
+      createdAt: "2026-11-04T03:59:59.999Z",
     },
     {
       paymentId: included.id,
       amount: 202,
       state: "succeeded",
+      createdAt: "2026-11-04T03:59:59.999Z",
     },
     { paymentId: included.id, amount: 400, state: "failed" },
+    {
+      paymentId: included.id,
+      amount: 50,
+      state: "succeeded",
+      createdAt: "2026-11-04T04:00:00.000Z",
+    },
   ]);
   const older = await payment(
     "2026-11-03T04:00:00.000Z",
