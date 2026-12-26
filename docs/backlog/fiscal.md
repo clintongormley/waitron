@@ -1352,7 +1352,8 @@ refused (`sale.correction_breakdown_invalid`)._
   and corrections come to 0.00, the advances taking off no more than the meal
   ([A2397](../superpowers/plans/2026-12-25-a2397-day-end-closes-every-bill.md)). The advance's own receipt
   stays as it is until money goes back. The rest is on the Overpaid bills list, where **Keep as tip** is
-  refused for it and **Refund** needs the bill reopened first. An advance cut to nothing can be taken
+  refused for it and **Refund** needs the bill reopened first, until A2397's pull request 3a offers both
+  for the whole extra (owner, 26 December 2026, 13:18). An advance cut to nothing can be taken
   off again: whole at any close, and in part only by the day close, where the bill then comes to exactly
   0.00._
 
@@ -1886,10 +1887,9 @@ or whose money was all given back: since 2026-12-26 the day close gives it its r
 2026-12-25, for a free one: "Yes, same as a table"). A free one never sent is left open. One at 0.00 that
 holds only a tip carries the day that payment was accepted when the day close closes it. An overpaid
 one the day close closes carries the day its business day ended, whenever it was paid. The day close
-saves an exactly paid one as settled when it was last paid, so Bills closed counts it that day, an
-overpaid one, like a table bill, as settled at the end of the business day it was opened in, and one
-at 0.00 as settled when the day close ran,
-though Bills closed counts it on the day it was opened. A dish never sent to the kitchen
+saves an exactly paid one as settled when it was last paid, so Bills closed counts it that day, and,
+like a table bill, an overpaid one and one at 0.00 as settled at the end of the business day it was
+opened in. A dish never sent to the kitchen
 changes none of these dates. For a table bill that is the owner's choice, 24 December: "Same rule as other tables
 (Recommended)". For a Counter order it is not: the owner was asked about tables only, and the order is
 dated as the same order sent already is.) A card

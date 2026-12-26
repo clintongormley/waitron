@@ -124,6 +124,8 @@ They are in `close-of-day.test.ts`, "a dish the kitchen was never given".
 
 ## 6. Overpaid bills, for an advance's extra (finding 10)
 
+_26 December 2026, 13:18: the owner wants Refund and Keep as tip for the whole extra; pull request 3a builds it._
+
 The row shows the whole extra (17.00). Until lane F's part and A1950 3-i-a's Reopen button land:
 - **Refund** answers `advance.taken_off_final_invoice`, or `bill.refund_of_advance` for an advance the bill's receipt never took off. Reopening the bill first makes it work, but **no screen offers that yet**.
 - **An advance the day close stopped taking off keeps its money on its own receipt.** Refunding it on the reopened bill corrects that receipt, and no correction or payment list of the bill counts it.
@@ -322,7 +324,7 @@ files:
 
 | Finding | Answer |
 |---|---|
-| 1. Later-day online order | Taken, in PR 1, on every path. *Ran:* 28.00 paid, reopened, 5.00 off, wanted in three days: nothing filed. Once its day has passed, it closes, with its unsent dishes off (that needs PR 2) |
+| 1. Later-day online order | Taken, in PR 1, except when another bill due that night holds one of its dishes. *Ran:* 28.00 paid, reopened, 5.00 off, wanted in three days: nothing filed. Once its day has passed, it closes, with its unsent dishes off (that needs PR 2) |
 | 2. Printed bill ending overpaid | Taken. *Ran:* 5.00, 20.00 and 25.00 paid of the printed 30.00 all close |
 | 3. The advance check | Taken as written; the wrong amounts are tests |
 | 4. PR order | Taken: advances first. Each step *ran* (section 2) |
