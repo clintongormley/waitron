@@ -2,11 +2,10 @@ import { returnedCollection } from "./testing/returned-collection.js";
 import { billRefundFields } from "./testing/bill-payment-fixture.js";
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vitest";
-import { eq, isNotNull } from "drizzle-orm";
+import { eq, isNotNull, sql } from "drizzle-orm";
 import {
   CORE_MIGRATIONS,
   handoverActivations,
-  collectionSchedule,
   handoverPaymentDifferences,
   refunds,
   billPayments,
@@ -912,16 +911,8 @@ it.each(["balance", "difference", "returned"])(
       cfg.nodeId,
       ACTOR.authorizedBy,
     );
-    await db.insert(collectionSchedule).values({
-      orderId,
-      prepareAt: AT,
-      wantedAt: AT,
-      countedAt: AT,
-      cancelledAt: AT,
-      name: "Guest",
-      language: "en",
-      email: "guest@example.org",
-    });
+    db.run(sql`insert into collection_schedule(order_id,prepare_at,wanted_at,counted_at,cancelled_at,name,language,email)
+      values(${orderId},${AT},${AT},${AT},${AT},'Guest','en','guest@example.org')`);
     await prior(target, { nodeId: sourceNodeId, appliedAmount: 200, providerStatus: "completed" });
     const pending = await prior(target, {
       nodeId: sourceNodeId,

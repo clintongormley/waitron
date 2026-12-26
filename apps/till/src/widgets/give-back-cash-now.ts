@@ -13,6 +13,7 @@ export function cashNow(tenders: readonly RefundableTender[], includeCards: bool
     for (const row of rows.filter((row) => row.method === "cash"))
       amounts.push(decimal(row.appliedRemaining));
     for (const row of rows.filter((row) => row.method === "card")) {
+      if (row.cardOnly) break sales;
       if (row.returned) continue;
       if (row.pendingRefundId !== null || (!includeCards && positive(row.appliedRemaining))) {
         const later = tenders.filter(
