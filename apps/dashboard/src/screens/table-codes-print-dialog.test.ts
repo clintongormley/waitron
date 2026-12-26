@@ -212,7 +212,7 @@ it.each([
     permissionContinuation: {
       ...lostRight(false).continuation,
       takeHandOver: (key) =>
-        key === "table-codes.paper" ? { use: "print", zoneId, tables: ["9"] } : undefined,
+        key === "table-codes.paper" ? { use: "print", zoneId, tables: ["bar-9"] } : undefined,
     },
   });
   const { modal, pills, button } = paperWindow(opened);

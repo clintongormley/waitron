@@ -7,7 +7,8 @@ import {
   type TableCodesTable,
   type TableCodesZone,
 } from "@waitron/dashboard-kit";
-import { baseStyles } from "@waitron/ui";
+import { baseStyles, fieldFeedbackStyles } from "@waitron/ui";
+import { requiredMarker } from "@waitron/ui-core/field-styles";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-dialog.js";
@@ -33,7 +34,7 @@ export interface CarriedPaper {
   use: PaperUse;
   /** Null means All zones. Absent, Replace opens on the only zone, or on none. */
   zoneId?: string | null;
-  /** Absent means All. */
+  /** Table ids; absent means All. */
   tables?: readonly string[];
 }
 
@@ -45,6 +46,7 @@ const ALL_ZONES = "all";
 export class TableCodesPaperDialog extends LitElement {
   static override styles = [
     baseStyles,
+    fieldFeedbackStyles,
     togglePillStyles,
     dashboardReadNoticeStyles,
     FirstListRead.styles,
@@ -72,7 +74,7 @@ export class TableCodesPaperDialog extends LitElement {
   /** The zone to open on. Print turns one that is not offered into the only zone or All zones;
    *  Replace shows none, and turns only an absent one into the only zone. */
   @property({ attribute: false }) zoneId?: string | null;
-  /** The tables of that zone to open with picked; absent means All. */
+  /** The ids of that zone's tables to open with picked; absent means All. */
   @property({ attribute: false }) tables?: readonly string[];
   @property({ attribute: false }) provider!: TableCodesProvider;
   @property({ attribute: false }) permissionContinuation?: DashboardPermissionContinuation;
@@ -81,7 +83,7 @@ export class TableCodesPaperDialog extends LitElement {
   @state() private codes?: ReadonlyMap<string, readonly TableCodesTable[]>;
   @state() private reading = true;
   @state() private failure?: { error: unknown };
-  /** The tables picked by hand; undefined means All, and empty means none. */
+  /** The ids of the tables picked by hand; undefined means All, and empty means none. */
   @state() private picked?: ReadonlySet<string>;
   @state() private busy = false;
   @state() private printed = false;
@@ -119,8 +121,7 @@ export class TableCodesPaperDialog extends LitElement {
 
   get #chosen(): readonly TableCodesTable[] {
     if (this.#noZone) return [];
-    if (this.#zone)
-      return this.#tables.filter(({ label }) => !this.picked || this.picked.has(label));
+    if (this.#zone) return this.#tables.filter(({ id }) => !this.picked || this.picked.has(id));
     return this.zones.flatMap(({ id }) => this.codes?.get(id) ?? []);
   }
 
@@ -140,7 +141,7 @@ export class TableCodesPaperDialog extends LitElement {
     const read = await this.provider.readCodes(this.zones.map(({ id }) => id));
     if (!read) return false;
     this.codes = new Map(read.map(({ zoneId, tables }) => [zoneId, tables]));
-    this.picked = this.picked && new Set(this.#chosen.map(({ label }) => label));
+    this.picked = this.picked && new Set(this.#chosen.map(({ id }) => id));
     return true;
   }
 
@@ -161,9 +162,9 @@ export class TableCodesPaperDialog extends LitElement {
     if (this.codes) this.#clearRefusal();
   }
 
-  #pick(label: string) {
+  #pick(id: string) {
     const picked = new Set(this.picked);
-    if (!picked.delete(label)) picked.add(label);
+    if (!picked.delete(id)) picked.add(id);
     this.picked = picked.size || this.#replacing ? picked : undefined;
     this.#clearRefusal();
   }
@@ -171,7 +172,7 @@ export class TableCodesPaperDialog extends LitElement {
   async #print() {
     const zone = this.#zone;
     const chosen = zone ? [zone] : this.zones;
-    const tables = zone && this.picked ? { tables: [...this.picked] } : {};
+    const tables = zone && this.picked ? { tables: this.#chosen.map(({ label }) => label) } : {};
     this.busy = true;
     this.#clearRefusal();
     try {
@@ -257,7 +258,7 @@ export class TableCodesPaperDialog extends LitElement {
   #pills() {
     const all = !this.picked;
     return html`<div class="tables" role="group" aria-labelledby="tables">
-      <span id="tables">${t("floor_plan_editor.tables")}</span>
+      <span id="tables">${t("floor_plan_editor.tables")}${requiredMarker(this.#replacing)}</span>
       <div class="toggle-pills">
         ${togglePill({
           label: t("table_codes.all"),
@@ -267,13 +268,13 @@ export class TableCodesPaperDialog extends LitElement {
             this.picked = undefined;
             this.#clearRefusal();
           },
-        })}${this.#tables.map(({ label }) =>
+        })}${this.#tables.map(({ id, label }) =>
           togglePill({
             label,
-            pressed: all || !!this.picked?.has(label),
+            pressed: all || !!this.picked?.has(id),
             derived: all,
             disabled: this.busy,
-            onClick: () => this.#pick(label),
+            onClick: () => this.#pick(id),
           }),
         )}
       </div>
@@ -306,6 +307,7 @@ export class TableCodesPaperDialog extends LitElement {
           search="never"
           preserve-order
           label=${t("table_codes.zone")}
+          ?required=${this.#replacing}
           .value=${this.#noZone ? "" : (this.zoneId ?? ALL_ZONES)}
           .options=${[
             { value: ALL_ZONES, label: t("device_profiles.all_zones") },

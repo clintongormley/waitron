@@ -8,6 +8,7 @@ import {
   NOT_PERMITTED,
   openPaper,
   paperWindow,
+  tablesOf,
   words,
   zone,
 } from "./table-codes-page.test-helpers.js";
@@ -52,6 +53,21 @@ it("opens with no zone and no table chosen, and on the only zone when there is o
   const only = await openReplace(live(zone("Bar")));
   await expect.poll(only.pills).toEqual(["All", "1", "2", "3"]);
   expect(only.button("Replace codes")!.disabled).toBe(true);
+});
+
+it("marks Zone and Tables as required, which Print does not", async () => {
+  const opened = await openReplace({ lastSavedZoneId: "bar" });
+  const { modal, zones, choose, pills, press, pageButton } = opened;
+  const stars = () =>
+    [zones().shadowRoot!, modal()!].map((root) => root.querySelectorAll("[data-required]").length);
+  await choose("Bar");
+  await expect.poll(pills).toHaveLength(4);
+  expect(stars()).toEqual([1, 1]);
+  await press("Cancel");
+  await expect.poll(modal).toBeFalsy();
+  await userEvent.click(pageButton("Print codes…"));
+  await expect.poll(pills).toHaveLength(4);
+  expect(stars()).toEqual([0, 0]);
 });
 
 it("letting go of the last table leaves none picked, and so does another zone", async () => {
@@ -148,16 +164,19 @@ it("stays open with a red line and its choices when it fails, and can be pressed
   expect(replace.mock.calls).toEqual([[["bar-2", "bar-3"]], [["bar-2", "bar-3"]]]);
 });
 
-it("names a table that is gone and keeps the other picks", async () => {
-  const codes = { bar: ["1", "2", "3"] };
+it("names a table that is gone and keeps the other picks, not a table that took its name", async () => {
+  let { tables } = tablesOf("bar", ["1", "2", "3"]);
   const replace = vi.fn<Replace>(async () => {});
   replace.mockImplementationOnce(async () => {
-    codes.bar = ["1", "3"];
+    tables = tables.map((table) => (table.label === "2" ? { id: "new-table", label: "2" } : table));
     throw { code: "table.not_found", params: { tableId: "bar-2" } };
   });
-  const { heading, pills, press, refusal } = await openPicked({ replace, codes });
+  const { heading, pills, press, refusal } = await openPicked({
+    replace,
+    readCodes: async () => [{ zoneId: "bar", tables }],
+  });
   await press("Replace 2 codes");
-  await expect.poll(pills).toEqual(["All", "1", "3*"]);
+  await expect.poll(pills).toEqual(["All", "1", "2", "3*"]);
   expect(refusal()).toBe("That table no longer exists");
   await press("Replace 1 code");
   await expect.poll(heading).toBe("Print codes");
@@ -189,15 +208,16 @@ it("offers the sign-in when the right to replace is lost, and replaces only when
 });
 
 it.each([
-  ["comes back on a zone that is off with its tables", "garden", ["All", "30*", "31"]],
-  ["opens nothing when the zone was deleted", "patio", undefined],
-])("after a sign-in, Replace %s", async (_, zoneId, shown) => {
+  ["comes back on a zone that is off with its tables", "garden", "garden-30", ["All", "30*", "31"]],
+  ["never picks a table by its name", "garden", "30", ["All", "30", "31"]],
+  ["opens nothing when the zone was deleted", "patio", "garden-30", undefined],
+])("after a sign-in, Replace %s", async (_, zoneId, table, shown) => {
   const opened = await openPaper({
     codes: { garden: ["30", "31"] },
     permissionContinuation: {
       ...lostRight(false).continuation,
       takeHandOver: (key) =>
-        key === "table-codes.paper" ? { use: "replace", zoneId, tables: ["30"] } : undefined,
+        key === "table-codes.paper" ? { use: "replace", zoneId, tables: [table] } : undefined,
     },
   });
   const { modal, heading, pills } = paperWindow(opened);
