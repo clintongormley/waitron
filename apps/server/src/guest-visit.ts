@@ -4,7 +4,7 @@ import { compareDecimal } from "@waitron/shared";
 import { billPaymentTotal, fundsOf, readHeld, receivedHoldsMoney } from "./bill-payment-rows.js";
 import { setBillRequest } from "./bill-request.js";
 import type { FloorAnnotator } from "@waitron/module";
-import { guestBillBalance, guestTableHeader } from "./guest-table.js";
+import { guestTips, guestBillBalance, guestTableHeader } from "./guest-table.js";
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { and, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import {
@@ -19,6 +19,7 @@ import {
   guestTableOrders,
   parties,
   partyTables,
+  readVenueClock,
   readDeploymentEnvironment,
   workingOrders,
   type Database,
@@ -473,6 +474,10 @@ export function tableSummary(
         version: 1,
         at: at.toISOString(),
         ...header,
+        ...(header.payFirst && {
+          timeZone: (await readVenueClock(tx)).timeZone,
+          tips: await guestTips(tx),
+        }),
         bills: menuOnly && !chosen ? [] : visit.bills,
         movedAlone: visit.movedAlone,
         phonePayment: await phonePaymentAvailable(tx, payment),

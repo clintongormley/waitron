@@ -19,6 +19,7 @@ export function applyRefusal(
 }
 
 function recheckMessage(code: string, text: Record<string, string | undefined>) {
+  if (code === "expired") return "orderUnpaid";
   if (code === "bill.closed") return "pay.bill.closed";
   if (code === "table.not_open" || code === "ordering.not_open") return "ordersClosed";
   if (text[code]) return code;

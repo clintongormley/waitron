@@ -1778,6 +1778,9 @@ it("offers direct Pay once for a seated round and holds its dishes out of the ki
     submissionId: body.submissionId,
     payBy: new Date(at.getTime() + 600000).toISOString(),
   };
+  expect(await inTx((tx) => tableSummary(ring)(tx, visit.pass, at))).toMatchObject({
+    table: { timeZone: "Europe/Madrid", tips: null },
+  });
   expect(await submit()).toEqual(pay);
   expect(await submit()).toEqual(pay);
   expect(await tableOrderStatus(ready, visit.pass, body.submissionId)).toEqual(pay);

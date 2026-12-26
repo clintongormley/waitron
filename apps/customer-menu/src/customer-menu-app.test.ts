@@ -4331,6 +4331,7 @@ async function seatedBasket(
       payFirst: false,
       call: "none",
       ...questions,
+      timeZone: "Asia/Tokyo",
       bills: free
         ? []
         : [
@@ -4360,7 +4361,7 @@ async function seatedBasket(
     },
     undefined,
     undefined,
-    { order: { ...order, visit: true } },
+    { order: { ...order, visit: true, tablePay: questions.payFirst } },
   );
   await page.getByRole("button", { name: "Add Roast pepper" }).click();
   for (const name of extras) await page.getByRole("button", { name: "Add " + name }).click();
@@ -4770,6 +4771,104 @@ it.each([
   document.dispatchEvent(new Event("visibilitychange"));
   await expect.element(page.getByRole("heading", { name: "Your order" })).toBeVisible();
   await expect.element(page.getByRole("button", { name: "Roast pepper (1)" })).toBeVisible();
+});
+
+it("opens direct checkout for the submitted order and waits for Sent before clearing the basket", async () => {
+  const { read, release, quote } = await seatedBasket({ askGuests: false, payFirst: true });
+  const original = read.getMockImplementation()!;
+  const key = "guest-send:" + location.pathname;
+  onTestFinished(() => {
+    sessionStorage.removeItem(key);
+    sessionStorage.removeItem("guest-pay:signed");
+  });
+  let submissionId = "";
+  let sent = false;
+  const charges: unknown[] = [];
+  read.mockImplementation(async (url, init) => {
+    if (url === "/_order/api/orders") submissionId = JSON.parse(String(init!.body)).submissionId;
+    if (url === "/_order/api/orders" || url === "/_order/api/orders/" + submissionId)
+      return Response.json(
+        sent
+          ? { state: "sent", submissionId, billId: "first" }
+          : { state: "pay", submissionId, payBy: "2026-12-26T14:05:00Z" },
+      );
+    if (url === "/_order/api/payments") {
+      charges.push(JSON.parse(String(init!.body)).table);
+      return Response.json({ payment: { paymentId: "payment", state: "paid" } });
+    }
+    return original(url, init);
+  });
+  release(Response.json({ ...(await quote("7.00").json()), needsWaiter: false }));
+  const pay = page.getByRole("button", { name: "Pay €7.00" });
+  await pay.click();
+  await page.getByRole("textbox", { name: "Email, for your receipt" }).fill("a@example.org");
+  await pay.click();
+  await expect.element(page.getByText("Paid €7.00")).toBeVisible();
+  expect(charges).toEqual([
+    {
+      orderId: submissionId,
+      what: { kind: "everything" },
+      toBill: "7.00",
+      tip: "0.00",
+      receipt: { kind: "email", email: "a@example.org", language: "en" },
+    },
+  ]);
+  expect(sessionStorage.getItem(key)).not.toBeNull();
+  sent = true;
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect.poll(() => sessionStorage.getItem(key)).toBeNull();
+});
+
+it("keeps an accepted order across reload and restores the basket when payment expires", async () => {
+  const { read, release, quote } = await seatedBasket({ askGuests: false, payFirst: true });
+  const original = read.getMockImplementation()!;
+  const key = "guest-send:" + location.pathname;
+  onTestFinished(() => sessionStorage.removeItem(key));
+  let submissionId = "";
+  let state = "waiting";
+  read.mockImplementation(async (url, init) => {
+    if (url === "/_order/api/orders") {
+      submissionId = JSON.parse(String(init!.body)).submissionId;
+      return Response.json({ state, submissionId });
+    }
+    if (url === "/_order/api/orders/" + submissionId)
+      return Response.json({
+        state,
+        submissionId,
+        ...(state === "pay" ? { payBy: "2026-12-26T14:05:00Z" } : { reason: "expired" }),
+      });
+    return original(url, init);
+  });
+  release(Response.json({ ...(await quote("7.00").json()), needsWaiter: true }));
+  await page.getByRole("button", { name: "Send order" }).click();
+  await expect.element(page.getByRole("article").getByText("Then you pay.")).toBeVisible();
+  state = "pay";
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect
+    .element(
+      page
+        .getByRole("article")
+        .getByText("Order accepted. Pay by 23:05 to send it to the kitchen."),
+    )
+    .toBeVisible();
+  await page.getByRole("button", { name: "Pay €7.00" }).click();
+  await expect.element(page.getByRole("textbox")).toBeVisible();
+  await page.getByRole("button", { name: "Our order", exact: true }).click();
+  await expect.element(page.getByRole("button", { name: "Change order" })).toBeVisible();
+  document
+    .querySelector("#customer-menu")!
+    .replaceWith(Object.assign(document.createElement("main"), { id: "customer-menu" }));
+  mountCustomerMenu(document);
+  await page.getByRole("button", { name: "Pay €7.00" }).click();
+  await expect.element(page.getByRole("textbox")).toBeVisible();
+  state = "refused";
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect
+    .element(page.getByRole("alert"))
+    .toHaveTextContent("Order not sent: it was not paid in time.");
+  await expect.element(page.getByRole("button", { name: "Roast pepper (1)" })).toBeVisible();
+  expect(document.querySelector("customer-menu-page")!.checkout?.active).toBe(false);
+  expect(sessionStorage.getItem(key)).toBeNull();
 });
 
 it.each([true, false])(

@@ -191,6 +191,10 @@ partyCount|How many are you?|¿Cuántos sois?|Quants sou?|Cantos sodes?
 anyAllergies|Any allergies?|¿Alguna alergia?|Alguna al·lèrgia?|Algunha alerxia?
 partyNo|No|No|No|Non
 partyYes|Yes|Sí|Sí|Si
+orderAcceptedPay|Order accepted. Pay by {time} to send it to the kitchen.|Pedido aceptado. Paga antes de las {time} para enviarlo a cocina.|Comanda acceptada. Paga abans de les {time} per enviar-la a la cuina.|Pedido aceptado. Paga antes das {time} para envialo á cociña.
+orderAcceptedOne|Order accepted. Pay by {time} to send it to the kitchen.|Pedido aceptado. Paga antes de la {time} para enviarlo a cocina.|Comanda acceptada. Paga abans de la {time} per enviar-la a la cuina.|Pedido aceptado. Paga antes da {time} para envialo á cociña.
+orderWaitingPay|Waiting for a waiter to accept your order. Then you pay.|Esperando a que un camarero acepte tu pedido. Después, pagas.|Esperant que un cambrer accepti la teva comanda. Després, pagues.|Agardando a que un camareiro acepte o teu pedido. Despois, pagas.
+orderUnpaid|Order not sent: it was not paid in time.|Pedido no enviado: no se ha pagado a tiempo.|Comanda no enviada: no s’ha pagat a temps.|Pedido non enviado: non se pagou a tempo.
 orderWaiting|Waiting for a waiter to accept your order|Esperando a que un camarero acepte tu pedido|Esperant que un cambrer accepti la teva comanda|Agardando a que un camareiro acepte o teu pedido
 changeOrder|Change order|Cambiar el pedido|Canvia la comanda|Cambiar o pedido
 table.waiting|Another order at this table is waiting for a waiter to accept it.|Otro pedido de esta mesa está esperando a que un camarero lo acepte.|Una altra comanda d’aquesta taula està esperant que un cambrer l’accepti.|Outro pedido desta mesa está agardando a que un camareiro o acepte.

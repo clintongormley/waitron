@@ -274,3 +274,35 @@ it.each([true, false])("clears the choice after acceptance (switched: %s)", asyn
   expect(awaitingChoice(input.pass)).toBeUndefined();
   expect(sessionStorage.getItem(billKey())).toBe(switchBill ? "original:other" : "original:placed");
 });
+
+it.each(["pay", "waiting"])(
+  "keeps the same order through %s until the guest withdraws it",
+  async (state) => {
+    vi.useFakeTimers();
+    const submissionId = crypto.randomUUID();
+    vi.spyOn(crypto, "randomUUID").mockReturnValue(submissionId);
+    const payBy = "2026-12-26T14:00:00.000Z";
+    const pay = { state: "pay", submissionId, payBy };
+    const request = vi
+      .spyOn(window, "fetch")
+      .mockResolvedValueOnce(Response.json(state === "pay" ? pay : { state, submissionId }))
+      .mockResolvedValueOnce(Response.json(pay))
+      .mockResolvedValueOnce(Response.json({ state: "withdrawn", submissionId }));
+    const first = orders.sendTableOrder(input);
+    await vi.advanceTimersByTimeAsync(31000);
+    expect(await first).toBeNull();
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(orders.pendingTableOrder()?.waiting).toBe(submissionId);
+    expect(await orders.tableDecision("withdraw")).toEqual(pay);
+    expect(request.mock.calls[1]![0]).toBe("/_order/api/orders/" + submissionId + "/withdraw");
+    expect(orders.pendingTableOrder()?.waiting).toBe(submissionId);
+    expect(await orders.tableDecision("withdraw", payBy)).toEqual({
+      state: "withdrawn",
+      submissionId,
+    });
+    expect(request.mock.calls[2]![0]).toBe(
+      "/_order/api/orders/" + submissionId + "/withdraw?payBy=" + encodeURIComponent(payBy),
+    );
+    expect(orders.pendingTableOrder()).toBeNull();
+  },
+);

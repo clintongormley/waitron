@@ -92,8 +92,21 @@ export class TableCheckout {
     private reload: () => void,
   ) {}
 
+  private order?: { id: string; total: string };
+
+  closeOrderForm() {
+    if (this.order && !this.attempt) this.clear();
+  }
+
+  payOrder(id: string, total: string) {
+    if (this.active) return;
+    this.order = { id, total };
+    this.kind = "everything";
+    this.update();
+  }
+
   get active() {
-    return !!(this.bill || this.attempt);
+    return !!(this.bill || this.attempt || this.order);
   }
 
   async refresh(signal: AbortSignal) {
@@ -203,6 +216,7 @@ export class TableCheckout {
       if (!this.active) root?.querySelector<HTMLElement>("header .menu-title")?.focus();
     });
     this.attempt = this.bill = undefined;
+    this.order = undefined;
     this.kind = undefined;
     this.picks = this.box = undefined;
     this.picking = false;
@@ -385,6 +399,7 @@ export class TableCheckout {
     };
     const money = (value: string) => formatMoney(value, language);
     const latest = this.latest?.bill;
+    const tips = this.order ? this.latest?.tips : bill?.tips;
     const receipt = attempt
       ? (JSON.parse(attempt.body) as { table: { receipt: { kind: string; email?: string } } }).table
           .receipt
@@ -398,7 +413,7 @@ export class TableCheckout {
       ? (waiting ? !this.picking && this.box!.was : this.toBill(bill!, selection)) || null
       : this.kind === "amount"
         ? typedMoney(this.input)
-        : (bill?.owed ?? null);
+        : (this.order?.total ?? bill?.owed ?? null);
     const remainder = amount && bill ? subtractDecimal(decimal(bill.owed!), decimal(amount)) : null;
     const valid = Number(amount) > 0 && Number(remainder) >= 0;
     const part = this.kind === "amount" && (!valid || Number(remainder) > 0);
@@ -449,7 +464,7 @@ export class TableCheckout {
         return;
       }
       const table = {
-        billId: bill!.billId,
+        ...(this.order ? { orderId: this.order.id } : { billId: bill!.billId }),
         what: selection?.what ?? { kind: this.kind },
         toBill: amount,
         tip,
@@ -459,14 +474,14 @@ export class TableCheckout {
       this.opening = true;
       this.attempt = {
         language,
-        billId: table.billId,
+        billId: this.order?.id ?? bill!.billId,
         amount: total!,
         body: JSON.stringify({ submissionId: crypto.randomUUID(), table }),
       };
       this.update();
       void this.refresh(new AbortController().signal);
     };
-    const backToPay = !attempt && this.kind && !bill?.payPrinted;
+    const backToPay = !attempt && this.kind && !this.order && !bill?.payPrinted;
     const backToDishes = !attempt && picks && !this.picking;
     const title = (name: string) =>
       html`<div class="title-row">
@@ -493,7 +508,7 @@ export class TableCheckout {
       void this.refresh(new AbortController().signal);
     };
     return html`${
-      bill || attempt
+      bill || this.order || attempt
         ? html`<div ${ref(this.form)} class="detail guest-order" lang=${language}>
             ${
               paid
@@ -593,10 +608,10 @@ export class TableCheckout {
                           : nothing
                       }
                       ${
-                        bill!.tips
+                        tips
                           ? html`<h2 class="subheading">${text.addTip}</h2>
                               <div class="tips" role="group" aria-label=${text.addTip}>
-                                ${guestTipChoices({ customAmount: text.otherTip! }, amount, bill!.tips.percents.map(String), rate, language, choose, () => choose("other"), this.rate === "other" ? { amount: tip } : null, { label: text.noTip!, choose: () => choose(null) })}
+                                ${guestTipChoices({ customAmount: text.otherTip! }, amount, tips.percents.map(String), rate, language, choose, () => choose("other"), this.rate === "other" ? { amount: tip } : null, { label: text.noTip!, choose: () => choose(null) })}
                               </div>
                               ${
                                 this.rate === "other"

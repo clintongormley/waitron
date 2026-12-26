@@ -31,7 +31,12 @@ import type { CollectionAvailability } from "./customer-menu-place.js";
 import { formatMoney, contentLanguageDisplayName, guestMenuWords } from "@waitron/shared";
 import { basketKey } from "./customer-menu-basket.js";
 import { tableRefusal } from "./customer-menu-page-basket.js";
-import { pendingTableOrder, sendTableOrder, tableDecision } from "./guest-table-send.js";
+import {
+  waitingMessage,
+  pendingTableOrder,
+  sendTableOrder,
+  tableDecision,
+} from "./guest-table-send.js";
 import { applySnapshot, watchAvailability, watchPage } from "./customer-menu-live.js";
 import { guestVisit } from "./guest-visit.js";
 import { dropOtherEnvironment } from "./saved-environment.js";
@@ -840,10 +845,12 @@ function showMenu(
                 ?loading=${withdrawing}
                 @click=${() => decide("withdraw")}
                 >${text.changeOrder}</wt-button
-              >`;
+              >${page.payBy && pending.summary ? html`<wt-button variant="primary" @click=${() => page.checkout?.payOrder(pending.waiting!, pending.summary!.total)}>${text.payTotal!.replace("{price}", formatMoney(pending.summary.total, language))}</wt-button>` : ""}`;
           };
           page.resolveOrder = (message, reason) => {
             ended = true;
+            page.checkout?.closeOrderForm();
+            page.payBy = undefined;
             page.waitingOrder = undefined;
             page.withdrawAction = undefined;
             page.waitingRefusal = reason;
@@ -875,8 +882,15 @@ function showMenu(
               display();
             }
             try {
-              const decision = await tableDecision(action);
+              const decision = await tableDecision(action, page.payBy);
               if (decision.state === "waiting") return;
+              if (decision.state === "pay") {
+                if (!page.payBy && pending.summary?.needsWaiter === false)
+                  page.checkout?.payOrder(pending.waiting!, pending.summary.total);
+                page.payBy = decision.payBy;
+                display();
+                return;
+              }
               const edition = current()?.menu?.ordering?.edition;
               const key = edition && basketKey(edition);
               if (decision.state !== "sent" && key && saved.draftKey !== key) {
@@ -970,11 +984,12 @@ function showMenu(
     } else main.querySelector("customer-menu-page")!.replaceWith(page);
     page.orderAnnouncement = line;
     line.lang = language;
-    const message = pending && pending.waiting ? "orderWaiting" : outcome;
     line.textContent =
-      message === "orderWaiting" || message === "dish.sent" || message === "orderNotSent"
-        ? text[message]!
-        : "";
+      pending && pending.waiting
+        ? text[waitingMessage(pending.summary)]!
+        : outcome === "dish.sent" || outcome === "orderNotSent"
+          ? text[outcome]!
+          : "";
   } else main.replaceChildren(page);
   if (outcome === "orderNotSent" || outcome === "table.declined")
     void page.updateComplete.then(() => {

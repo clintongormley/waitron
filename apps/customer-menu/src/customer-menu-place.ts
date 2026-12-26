@@ -1,3 +1,4 @@
+import { waitingMessage } from "./guest-table-send.js";
 import { countedName } from "./customer-menu-dish.js";
 import { tableClosed, heading, tableTabs, billRows } from "./guest-table.js";
 import { formMessage } from "@waitron/ui-core/components/wt-form-actions";
@@ -232,10 +233,20 @@ export function tableOrders(
   change: Parameters<typeof billRows>[3],
 ) {
   const waiting = page.withdrawAction && page.waitingOrder;
+  const deadline =
+    page.payBy &&
+    page.table?.timeZone &&
+    formatClockTime(page.payBy, page.table.timeZone, words.language);
+  const message = deadline
+    ? words.text[deadline.startsWith("01:") ? "orderAcceptedOne" : "orderAcceptedPay"]!.replace(
+        "{time}",
+        deadline,
+      )
+    : words.text[waitingMessage(waiting)];
   const bill = page.table?.bill;
   const contents = html`${
     waiting
-      ? html`<div class="order-waiting" lang=${words.language}>${words.text.orderWaiting}</div>
+      ? html`<div class="order-waiting" aria-live="polite" lang=${words.language}>${message}</div>
           ${orderRows(waiting, words.text, page.menu!.language)}
           ${bill ? html`<h2 class="subheading order-summary" lang=${words.language}>${bill.name ?? words.text.billNumber!.replace("{n}", String(bill.number))}</h2>` : nothing}`
       : nothing
