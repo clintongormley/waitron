@@ -1233,3 +1233,34 @@ it.each(["taken off", "inactive", "moving", "new layout"])(
     expect(await db.select().from(partyTables).where(eq(partyTables.tableId, id))).toEqual([]);
   },
 );
+
+it("keeps the first sent bill through Off without dispatching another dish", async () => {
+  const { v, sendFirst, deps } = await orderFixture();
+  await db.update(floorZones).set({ tableOrdering: "on_their_own" });
+  const free = await inTx((tx) => createTable(tx, { label: "Free", zoneId: v.zoneId }));
+  const { pass } = await scan(free.id);
+  const send = (request = sendFirst) =>
+    placeTableOrder({ ...deps, serving: () => true }, pass, request);
+  const first = await send();
+  if (!("lineIds" in first)) throw new Error("Order refused");
+  const billId = first.table.bill!.billId;
+  const fresh = await scan(free.id);
+  await db.update(floorZones).set({ tableOrdering: "off" });
+  expect(await send()).toEqual(first);
+  expect(await inTx((tx) => tableSummary(ring)(tx, pass, at, billId))).toMatchObject({
+    table: {
+      bill: { billId, owed: "22.00", courses: first.table.bill!.courses },
+      ordering: { state: "menu_only" },
+      bills: [{ billId }],
+    },
+  });
+  const newcomer = await scan(free.id);
+  expect(await inTx((tx) => tableSummary(ring)(tx, newcomer.pass, at))).toMatchObject({
+    table: { bills: [], call: "not_offered" },
+  });
+  const next = { ...sendFirst, submissionId: randomUUID() };
+  const closed = { status: 409, error: { code: "table.not_open" } };
+  expect(await checkTableOrder(deps, pass, next)).toMatchObject(closed);
+  expect(await send(next)).toMatchObject(closed);
+  expect(await firedTicketLineIds(fresh.partyId!)).toEqual(first.lineIds);
+});

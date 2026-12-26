@@ -63,6 +63,7 @@ export async function guestTableHeader(
     tableId: string;
     partyId: string | null;
     bills: readonly unknown[];
+    billId?: string;
     previousParty?: { id: string; ready: boolean; scannedAt: string } | undefined;
   },
   at: Date,
@@ -92,7 +93,8 @@ export async function guestTableHeader(
     .where(eq(diningTables.id, visit.tableId));
   if (!row) throw new AppError("table.not_found", { tableId: visit.tableId });
   const { tablePayFirst } = await VENUE_SERVICE.resolveZoneContext(tx, row.place);
-  const service = row.mode === "off" ? "menu_only" : await hours(row.place);
+  const menuOnly = row.mode === "off" && visit.billId === undefined;
+  const service = menuOnly ? "menu_only" : await hours(row.place);
   const staffed =
     service === "open" ||
     (service === "outside_hours" &&
@@ -105,8 +107,8 @@ export async function guestTableHeader(
     table: { name: row.group ?? row.today ?? row.label, area: row.area },
     payFirst: tablePayFirst,
     guests: row.guestCount,
-    askGuests: visit.bills.length === 0 || row.mode === "off" || row.allergyAnswer === null,
-    billRequested: row.mode !== "off" && row.billRequestedAt !== null,
+    askGuests: visit.bills.length === 0 || menuOnly || row.allergyAnswer === null,
+    billRequested: !menuOnly && row.billRequestedAt !== null,
     call: !staffed
       ? "not_offered"
       : sinceScan(row.callingAt)
@@ -118,6 +120,7 @@ export async function guestTableHeader(
           : "none",
     ordering: { state, bookedFor },
   });
+  if (row.mode === "off") return header("menu_only");
   if (service !== "open") return header(service);
   if (visit.previousParty && !visit.previousParty.ready)
     return header(row.mode === "once_seated" ? "not_seated" : "to_clear");
