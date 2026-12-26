@@ -62,7 +62,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 function requireTableIds(ids: unknown): string[] {
-  if (!Array.isArray(ids) || !ids.length || !ids.every((id) => typeof id === "string"))
+  const listed = Array.isArray(ids) && ids.length && ids.every((id) => typeof id === "string");
+  if (!listed || new Set(ids).size !== ids.length)
     throw new AppError("management.request_invalid", { field: "tables" });
   return ids;
 }
@@ -304,8 +305,8 @@ export function mountManagementFloorRoutes(app: Hono, deps: ManagementApiDeps, l
     }),
   );
 
-  /** Every table that can have a printed code, and the words printed with each. */
-  async function codeSheet(tx: Transaction) {
+  /** Every table that can have a printed code, or that zone's, and the words printed with each. */
+  async function codeSheet(tx: Transaction, zone?: string) {
     const codes = await tableCodes(tx, deps.credentialKeyRing, false);
     const tables = await listTables(tx, new Date(), { includeDisabled: "planned" });
     const { doc } = await readVenueSettings(tx);
@@ -317,7 +318,9 @@ export function mountManagementFloorRoutes(app: Hono, deps: ManagementApiDeps, l
     return {
       venueName: doc.name,
       note: TABLE_LABEL_NOTE[words as OutputLanguage],
-      tables: tables.map(({ id, label, zoneId }) => ({ id, label, zoneId, code: codes.get(id)! })),
+      tables: tables
+        .filter(({ zoneId }) => zone === undefined || zoneId === zone)
+        .map(({ id, label }) => ({ id, label, code: codes.get(id)! })),
     };
   }
 
@@ -327,13 +330,7 @@ export function mountManagementFloorRoutes(app: Hono, deps: ManagementApiDeps, l
       const id = requireZoneId(c.req.param("id"));
       const sheet = await withVenueAuth(deps, sessionId, async (tx) => {
         await requireLiveZone(tx, id);
-        const { tables, ...words } = await codeSheet(tx);
-        return {
-          ...words,
-          tables: tables
-            .filter((table) => table.zoneId === id)
-            .map(({ id, label, code }) => ({ id, label, code })),
-        };
+        return codeSheet(tx, id);
       });
       c.header("Cache-Control", "no-store");
       const menu = await tableMenu();
@@ -361,44 +358,32 @@ export function mountManagementFloorRoutes(app: Hono, deps: ManagementApiDeps, l
     }),
   );
 
-  // Answers `queued: 0` only when the venue has no online address to print.
+  // Answers queued: 0 when the table codes' address is not ready.
   app.post("/management-api/table-codes/print", (c) =>
     runTableLabels(c, log, async () => {
       const sessionId = requireManagementSession(c);
       const body = await readJsonBody<{ printerId?: unknown; tables?: unknown }>(c);
-      const { printerId, printer, sheet, tables } = await withVenueAuth(
-        deps,
-        sessionId,
-        async (tx) => {
-          const printerId = requireBodyUuid(body.printerId, "printerId");
-          const ids = requireTableIds(body.tables);
-          if (new Set(ids).size !== ids.length)
-            throw new AppError("management.request_invalid", { field: "tables" });
-          const [printer] = await tx
-            .select(receiptRollColumns)
-            .from(printers)
-            .where(and(isReceiptPrinter(), eq(printers.id, printerId), eq(printers.active, true)));
-          if (printer === undefined) throw new AppError("printer.not_found", { id: printerId });
-          const sheet = await codeSheet(tx);
-          const byId = new Map(sheet.tables.map((table) => [table.id, table]));
-          const tables = ids.map((tableId) => {
-            const table = byId.get(tableId);
-            if (table === undefined) throw new AppError("table.not_found", { tableId });
-            return table;
-          });
-          return { printerId, printer, sheet, tables };
-        },
-      );
+      const printerId = requireBodyUuid(body.printerId, "printerId");
+      const ids = requireTableIds(body.tables);
+      const { printer, sheet } = await withVenueAuth(deps, sessionId, async (tx) => {
+        const [printer] = await tx
+          .select(receiptRollColumns)
+          .from(printers)
+          .where(and(isReceiptPrinter(), eq(printers.id, printerId), eq(printers.active, true)));
+        if (printer === undefined) throw new AppError("printer.not_found", { id: printerId });
+        const sheet = await codeSheet(tx);
+        const byId = new Map(sheet.tables.map((table) => [table.id, table]));
+        const tables = ids.map((tableId) => {
+          const table = byId.get(tableId);
+          if (table === undefined) throw new AppError("table.not_found", { tableId });
+          return table;
+        });
+        return { printer, sheet: { ...sheet, tables } };
+      });
       const menu = await tableMenu();
       if (menu?.status !== "ready") return c.json({ queued: 0 });
-      const labels = await drawTableLabels(printer, {
-        heading: sheet.venueName,
-        note: sheet.note,
-        tables: tables.map(({ label, code }) => ({
-          label,
-          url: `${menu.origin}/_order/t/${code}`,
-        })),
-      });
+      const labels = await drawTableLabels(printer, sheet, menu.origin);
+      // Its own transaction: drawing the labels must not hold the write lock.
       await withVenueAuth(deps, sessionId, async (tx) => {
         for (const label of labels) await enqueuePrintJob(tx, printerId, label, "equipment_label");
       });

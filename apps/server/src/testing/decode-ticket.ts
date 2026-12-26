@@ -1,3 +1,4 @@
+import jsQR from "jsqr";
 import { expect } from "vitest";
 import { readRasterText } from "@waitron/printing";
 import { escPosCommands } from "@waitron/printing/src/testing/escpos-commands.js";
@@ -72,4 +73,12 @@ export function printedCommands(payload: Uint8Array | null): PrintedCommand[] {
     const text = readRasterText(widthDots, heightDots, bytes.subarray(8));
     return text === undefined ? image : { ...image, text };
   });
+}
+
+/** What an image's QR code reads as. */
+export function readQr({ bytes, widthDots, heightDots }: PrintedCommand): string | undefined {
+  const rgba = new Uint8ClampedArray(widthDots! * heightDots! * 4).fill(255);
+  for (let i = 0; i < widthDots! * heightDots!; i++)
+    if (bytes[8 + (i >> 3)]! & (0x80 >> (i & 7))) rgba.fill(0, i * 4, i * 4 + 3);
+  return jsQR(rgba, widthDots!, heightDots!)?.data;
 }

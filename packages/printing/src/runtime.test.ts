@@ -11,7 +11,6 @@ import {
   PRINT_JOB_LEASE_MS,
   reportPrintJob,
   runAgentOnce,
-  type JobOutcome,
 } from "./runtime.js";
 import { createPrinter } from "./printers.js";
 import { enqueuePrintJob } from "./outbox.js";
@@ -401,47 +400,28 @@ describe("runAgentOnce (pull → push → report)", () => {
   });
 });
 
-describe("claimPrintJobs (labels go last)", () => {
-  async function labelRun() {
-    await setup();
-    const agentId = await seedAgent();
-    const printerId = await withTransaction(suite.db, seedPrinter);
-    return {
-      queue: (kind: "equipment_label" | null) =>
-        withTransaction(
-          suite.db,
-          async (tx) => (await enqueuePrintJob(tx, printerId, new Uint8Array([1]), kind)).jobId,
-        ),
-      claim: () =>
-        withTransaction(suite.db, async (tx) =>
-          (await claimPrintJobs(tx, agentId, { visibleKeys: [] })).map((job) => job.id),
-        ),
-      report: (jobId: string, outcome: JobOutcome) =>
-        withTransaction(suite.db, (tx) => reportPrintJob(tx, { agentId, jobId, outcome })),
-    };
-  }
-
-  it("hands out a kitchen ticket and a receipt queued during a run of labels before the next label, and keeps the labels in order", async () => {
-    const { queue, claim, report } = await labelRun();
-    const labels = [];
-    for (let i = 0; i < 3; i += 1) labels.push(await queue("equipment_label"));
-    expect(await claim()).toEqual([labels[0]]);
-    await report(labels[0]!, { status: "done" });
+it("hands labels out last and in order, and one waiting for its retry holds back only labels", async () => {
+  await setup();
+  const agentId = await seedAgent();
+  await withTransaction(suite.db, async (tx) => {
+    const printer = await seedPrinter(tx);
+    const queue = async (kind: "equipment_label" | null) =>
+      (await enqueuePrintJob(tx, printer, new Uint8Array([1]), kind)).jobId;
+    const claim = async () =>
+      (await claimPrintJobs(tx, agentId, { visibleKeys: [] })).map((job) => job.id);
+    const first = await queue("equipment_label");
+    const second = await queue("equipment_label");
+    await queue("equipment_label");
+    expect(await claim()).toEqual([first]);
     const ticket = await queue(null);
     const receipt = await queue(null);
-    const handedOut = [];
-    for (let i = 0; i < 4; i += 1) handedOut.push(...(await claim()));
-    expect(handedOut).toEqual([ticket, receipt, labels[1], labels[2]]);
-  });
-
-  it("a label waiting for its retry does not hold back a receipt", async () => {
-    const { queue, claim, report } = await labelRun();
-    const label = await queue("equipment_label");
-    await queue("equipment_label");
-    expect(await claim()).toEqual([label]);
-    await report(label, { status: "failed", error: "offline" });
-    const receipt = await queue(null);
+    expect(await claim()).toEqual([ticket]);
     expect(await claim()).toEqual([receipt]);
+    expect(await claim()).toEqual([second]);
+    const outcome = { status: "failed", error: "offline" } as const;
+    await reportPrintJob(tx, { agentId, jobId: second, outcome });
+    const late = await queue(null);
+    expect(await claim()).toEqual([late]);
     expect(await claim()).toEqual([]);
   });
 });
