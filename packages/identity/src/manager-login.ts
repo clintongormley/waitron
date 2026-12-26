@@ -233,16 +233,45 @@ export async function loginOutsideManager(
     input.password,
     person?.passwordHash ?? DUMMY,
   );
+  if (!(await outsideProof(tx, person, input, matches === true, true)) || !person) return null;
+  return startManagementSession(tx, { method: "password", personId: person.id });
+}
+
+type OutsideProof = { totpKeyRing: KeyRing; totp?: string; recoveryCode?: string };
+
+export async function outsideResetProof(
+  tx: Transaction,
+  input: OutsideProof & { email: string },
+  matchedId: string | undefined,
+  consume: boolean,
+) {
+  const person = await findPersonLogin(tx, { email: input.email });
+  return outsideProof(
+    tx,
+    person,
+    input,
+    matchedId !== undefined && person?.id === matchedId,
+    consume,
+  );
+}
+
+async function outsideProof(
+  tx: Transaction,
+  person: PersonLoginRow | undefined,
+  input: OutsideProof,
+  matches: boolean,
+  consume: boolean,
+) {
   const secret = person?.totpSecret ? openText(input.totpKeyRing, "totp", person.totpSecret) : null;
   const token = input.totp ?? "";
   const shaped = /^[0-9]{6}$/.test(token);
   const step = totpStep(shaped ? token : "000000", secret?.value ?? DUMMY_SECRET);
   const recovery = await matchesRecoveryCode(tx, person?.id ?? "", input.recoveryCode ?? "");
   if (!matches || person?.status !== "active" || !person.totpSecret || dashboardAddress() === null)
-    return null;
+    return false;
   const now = Date.now();
   const failures = person.outsideFailures ?? [];
-  if (!Array.isArray(failures) && failures.until > now) return null;
+  if (!Array.isArray(failures) && failures.until > now) return false;
   if (
     !input.recoveryCode &&
     secret &&
@@ -250,19 +279,19 @@ export async function loginOutsideManager(
     step !== null &&
     step > (person.lastLoginStep ?? -1)
   ) {
-    await recordStep(tx, person.id, step);
+    if (consume) await recordStep(tx, person.id, step);
   } else if (
     token !== "" ||
     !recovery ||
     !input.recoveryCode ||
-    !(await consumeRecoveryCode(tx, person.id, input.recoveryCode))
+    (consume && !(await consumeRecoveryCode(tx, person.id, input.recoveryCode)))
   ) {
     const recent = Array.isArray(failures) ? failures.filter((time) => time > now - WINDOW_MS) : [];
     await tx
       .update(persons)
       .set({ outsideFailures: recent.length >= 4 ? { until: now + WINDOW_MS } : [...recent, now] })
       .where(eq(persons.id, person.id));
-    return null;
+    return false;
   }
-  return startManagementSession(tx, { method: "password", personId: person.id });
+  return true;
 }

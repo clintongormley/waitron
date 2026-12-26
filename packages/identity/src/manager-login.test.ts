@@ -1,3 +1,9 @@
+import {
+  checkTemporaryPassword,
+  completePasswordResetByCode,
+  completeInvitationByCode,
+  issueAccountAction,
+} from "./account-action.js";
 import { replaceRecoveryCodes } from "./mfa.js";
 import { withOutsideDashboard } from "./management-session.js";
 import { sealText } from "@waitron/credentials";
@@ -736,4 +742,77 @@ it("does not allow two outside guesses in one attempt or spend either code on re
     ),
   ]);
   expect(attempts.filter(Boolean)).toHaveLength(1);
+});
+
+async function temporary(email: string) {
+  const personId = await seedManager(suite.db, { email });
+  const secret = await withAuthenticator(personId);
+  const [recoveryCode] = await run((tx) => replaceRecoveryCodes(tx, personId));
+  const keyRing = TOTP_KEY_RING;
+  const { code } = await run((tx) =>
+    issueAccountAction(tx, { personId, keyRing, purpose: "password_reset" }),
+  );
+  const input = { email, code, keyRing };
+  const save = (proof: { totp?: string; recoveryCode?: string }) =>
+    withOutsideDashboard("staff.example", () =>
+      run((tx) =>
+        completePasswordResetByCode(tx, { ...input, ...proof, password: "replacement password" }),
+      ),
+    );
+  return { personId, secret, recoveryCode, input, save };
+}
+
+it.each(["totp", "recovery"])("checks without spending %s and rechecks at Save", async (kind) => {
+  const { personId, secret, recoveryCode, input, save } = await temporary(kind + "-reset@x.com");
+  const proof = kind === "totp" ? { totp: generateSync({ secret }) } : { recoveryCode };
+  const check = () =>
+    withOutsideDashboard("staff.example", () =>
+      checkTemporaryPassword(suite.db, { ...input, ...proof }),
+    );
+  expect(await check()).toBe("password_reset");
+  expect(await save({})).toBeNull();
+  expect(await check()).toBe("password_reset");
+  expect((await save(proof))?.personId).toBe(personId);
+  expect(
+    await outside({ email: input.email, password: "replacement password", ...proof }),
+  ).toBeNull();
+});
+
+it("shares the outside limit across checks, saves and login without blocking local reset", async () => {
+  const { recoveryCode, input, save } = await temporary("shared-limit@x.com");
+  const check = (code: string, recovery?: string) =>
+    withOutsideDashboard("staff.example", () =>
+      checkTemporaryPassword(suite.db, { ...input, code, recoveryCode: recovery }),
+    );
+  for (let i = 0; i < 5; i++)
+    expect(await check(input.code === "000000" ? "111111" : "000000")).toBeNull();
+  expect(await check(input.code, recoveryCode)).toBe("password_reset");
+  for (let i = 0; i < 3; i++) expect(await check(input.code)).toBeNull();
+  expect(await save({})).toBeNull();
+  const login = { email: input.email, password: "correct horse" };
+  expect(await outside(login)).toBeNull();
+  expect(await outside({ ...login, recoveryCode })).toBeNull();
+  expect(await check(input.code, recoveryCode)).toBeNull();
+  expect(await save({ recoveryCode })).toBeNull();
+  expect(await checkTemporaryPassword(suite.db, input)).toBe("password_reset");
+});
+
+it("leaves invitations for local use", async () => {
+  const email = "invite-only@x.com";
+  const personId = await seedManager(suite.db, { email });
+  const keyRing = TOTP_KEY_RING;
+  await run((tx) => tx.update(persons).set({ status: "pending" }).where(eq(persons.id, personId)));
+  const { code } = await run((tx) =>
+    issueAccountAction(tx, { personId, keyRing, purpose: "invitation" }),
+  );
+  const input = { email, code, keyRing };
+  await withOutsideDashboard("staff.example", async () => {
+    expect(await checkTemporaryPassword(suite.db, input)).toBeNull();
+    expect(
+      await run((tx) =>
+        completeInvitationByCode(tx, { ...input, password: "replacement password", pin: "1234" }),
+      ),
+    ).toBeNull();
+  });
+  expect(await checkTemporaryPassword(suite.db, input)).toBe("invitation");
 });

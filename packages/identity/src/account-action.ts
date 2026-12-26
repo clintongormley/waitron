@@ -1,5 +1,5 @@
 import { purposeKeys, type KeyRing } from "@waitron/credentials";
-import { checkManagerPassword } from "./manager-login.js";
+import { checkManagerPassword, outsideResetProof } from "./manager-login.js";
 import { queueSecurityChangeMail } from "./security-change-mail.js";
 import "./errors.js";
 import { createHash, createHmac, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
@@ -281,8 +281,9 @@ async function finishClaimedAction(
   input: CompletionInput,
   personId: string,
   nowIso: string,
+  preparedHash?: string,
 ): Promise<AccountActionCompletion> {
-  const passwordHash = await hashPasswordAsync(input.password);
+  const passwordHash = preparedHash ?? (await hashPasswordAsync(input.password));
   const updated = await tx
     .update(persons)
     .set(
@@ -406,16 +407,20 @@ async function findRecoveryCode(
   const nowIso = (input.now ?? new Date()).toISOString();
   const attemptPurpose = purpose ?? "password_reset";
   const emailDigest = recoveryEmailDigest(email, attemptPurpose);
-  const attempts = await readAvailableResetAttempts(tx, emailDigest, nowIso, includeRetryAfter);
+  const outside = purpose === "password_reset" && dashboardAddress() !== null;
+  const attempts = outside
+    ? undefined
+    : await readAvailableResetAttempts(tx, emailDigest, nowIso, includeRetryAfter);
   const expiresAt = latestLiveExpiry(nowIso, "password_reset");
-  await tx
-    .delete(passwordResetAttempts)
-    .where(
-      or(
-        lte(passwordResetAttempts.expiresAt, nowIso),
-        gt(passwordResetAttempts.expiresAt, expiresAt),
-      ),
-    );
+  if (!outside)
+    await tx
+      .delete(passwordResetAttempts)
+      .where(
+        or(
+          lte(passwordResetAttempts.expiresAt, nowIso),
+          gt(passwordResetAttempts.expiresAt, expiresAt),
+        ),
+      );
   const [action] = await tx
     .select({
       id: accountActions.id,
@@ -454,6 +459,7 @@ async function findRecoveryCode(
     action?.codeHash ?? MISSING_RESET_CODE_HASH,
   );
   if (action === undefined || !valid) {
+    if (outside) return null;
     // Count a refused code even when there is no usable proof.
     const count = (attempts?.count ?? 0) + 1;
     // A resend near the old deadline must not give a live code a fresh count.
@@ -488,15 +494,35 @@ async function consumeRecoveryCode(
 
 async function completeCredentialActionByCode(
   tx: Transaction,
-  input: RecoveryCode & CompletionInput,
+  input: ResetInput & CompletionInput,
 ): Promise<AccountActionCompletion | null> {
-  if (!isValidEmail(normalizeEmail(input.email)) || !/^[0-9]{6}$/.test(input.code)) return null;
+  const outside = dashboardAddress() !== null;
+  if (outside && input.purpose === "invitation") return null;
+  if (!outside && (!isValidEmail(normalizeEmail(input.email)) || !/^[0-9]{6}$/.test(input.code)))
+    return null;
   assertPasswordLength(input.password);
   if (input.purpose === "invitation") assertPinLength(input.pin ?? "");
-  const proof = await findRecoveryCode(tx, input, input.purpose);
+  const hash = outside ? await hashPasswordAsync(input.password) : undefined;
+  const proof = outside
+    ? await outsideTemporaryPassword(tx, input, true)
+    : await findRecoveryCode(tx, input, input.purpose);
   if (proof === null) return null;
   await consumeRecoveryCode(tx, proof);
-  return finishClaimedAction(tx, input, proof.action.personId, proof.nowIso);
+  return finishClaimedAction(tx, input, proof.action.personId, proof.nowIso, hash);
+}
+
+type ResetInput = RecoveryCode & { totp?: string; recoveryCode?: string };
+
+async function outsideTemporaryPassword(tx: Transaction, input: ResetInput, consume: boolean) {
+  const proof = await findRecoveryCode(tx, input, "password_reset");
+  return (await outsideResetProof(
+    tx,
+    { ...input, totpKeyRing: input.keyRing },
+    proof?.action.personId,
+    consume,
+  ))
+    ? proof
+    : null;
 }
 
 export function completeInvitationByCode(
@@ -508,18 +534,22 @@ export function completeInvitationByCode(
 
 export function completePasswordResetByCode(
   tx: Transaction,
-  input: RecoveryCode & { password: string },
+  input: ResetInput & { password: string },
 ): Promise<AccountActionCompletion | null> {
   return completeCredentialActionByCode(tx, { ...input, purpose: "password_reset" });
 }
 
 export async function checkTemporaryPassword(
   db: Database,
-  input: RecoveryCode,
+  input: ResetInput,
 ): Promise<CredentialActionPurpose | null> {
   await checkManagerPassword(db, { email: input.email }, input.code);
   try {
-    const proof = await withTransaction(db, (tx) => findRecoveryCode(tx, input));
+    const proof = await withTransaction(db, (tx) =>
+      dashboardAddress() === null
+        ? findRecoveryCode(tx, input)
+        : outsideTemporaryPassword(tx, input, false),
+    );
     return proof?.dashboardPurpose ?? null;
   } catch (error) {
     if (isAppError(error) && error.code === "account_action.rate_limited") return null;
