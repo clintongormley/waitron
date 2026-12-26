@@ -224,23 +224,42 @@ Land-check:
 product: 390-500
 tests: 1520-1880
 files:
-- apps/server/src/advance-extra-after-day-close.test.ts
-- apps/server/src/advance-final.test.ts
-- apps/server/src/advance-taken-off*.ts
-- apps/server/src/bill-refunds*.ts
-- apps/server/src/correction-payments*.ts
-- apps/server/src/sale-payments*.ts
+- apps/dashboard/src/widgets/order-detail-dialog*.ts
+- apps/dashboard/src/widgets/order-money.ts
+- apps/server/src/advance-*.ts
 - apps/server/src/advances-within*.ts
-- apps/server/src/day-close-finish*.ts
-- apps/server/src/close-of-day*.ts
-- apps/server/src/bill-reopen-change*.ts
-- apps/server/src/closed-bill-money*.ts
-- apps/server/src/overpaid-bills*.ts
+- apps/server/src/bill-advances.ts
+- apps/server/src/bill-balance.ts
 - apps/server/src/bill-overpaid*.ts
+- apps/server/src/bill-refunds*.ts
+- apps/server/src/bill-reopen-change*.ts
+- apps/server/src/close-of-day*.ts
+- apps/server/src/closed-bill-money.ts
+- apps/server/src/correction-payments.ts
+- apps/server/src/day-close-finish.ts
+- apps/server/src/give-back-read.ts
+- apps/server/src/overpaid-bills*.ts
+- apps/server/src/party-bill-reopen.ts
+- apps/server/src/sale-payments.ts
+- apps/server/src/till-party-bills.ts
+- apps/till/src/api/floor-api.ts
+- apps/till/src/api/payments-api.ts
+- apps/till/src/screens/bill-money-notice*.ts
+- apps/till/src/screens/find-tip-sheet.ts
+- apps/till/src/screens/finish-table.ts
+- apps/till/src/screens/table-bill-controls.ts
+- apps/till/src/screens/till-find-bill-screen.test.ts
+- apps/till/src/screens/till-table-order-screen*.ts
+- apps/till/src/state/bill-state.ts
+- apps/till/src/till-app-finish-paid-bills.test.ts
+- apps/till/src/widgets/finish-overpaid-sheet.ts
+- packages/core/src/partial-correction-breakdown.ts
 - packages/core/src/record-correction*.ts
-- packages/core/src/partial-correction-breakdown*.ts
+- packages/ui/src/bill-money/balance*.ts
 - docs/backlog/fiscal.md
+- docs/superpowers/plans/2026-11-19-adviser-advances.md
 - docs/superpowers/plans/2026-12-08-f-overpaid-advance-correction.md
+- docs/superpowers/plans/2026-12-25-a2397-day-end-closes-every-bill.md
 ```
 
 ## Land-check: PR 2
