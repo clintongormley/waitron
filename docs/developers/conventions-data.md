@@ -2299,7 +2299,7 @@ department deletion refuses a live profile in `service-delete.ts`, and `checkedS
 behind. The synthetic round-trip and refusal cases are in
 `packages/provisioning/src/configuration-transfer.json-lists.test.ts`; each later list owner adds
 its own declaration, deletion call and round-trip case. Enrolled devices do not travel in
-configuration bundles. Their `devices.made_here_station_ids` list holds at most one station, and
+configuration files. Their `devices.made_here_station_ids` list holds at most one station, and
 `deleteStation` clears that id in the same transaction. Configuration format 49 carries
 `device_profiles.order_zone_ids`. A null list allows every zone
 of the profile's department and an empty list allows none. Removing a zone removes its id from
@@ -2332,7 +2332,8 @@ until nothing more is left behind (`exportConfigurationTables`,
 `packages/provisioning/src/configuration-transfer.ts`). It reads the keys from `pragma_foreign_key_list`,
 never the `references` lists, and follows only those between transferred tables that lead from a
 table declaring any of these selectors to its children, and on to theirs. A key's parent table is
-matched ignoring the case of ASCII letters, as SQLite matches table names; a key that names no
+matched ignoring the case of ASCII letters, as SQLite matches table names. A row whose one-column
+key is in its table's `clears` still comes, with the listed columns emptied. A key that names no
 parent columns points at the parent's primary key. SQLite itself decides which rows a key names,
 by joining the two tables, so the parent column's collation and type rules apply, and a key with a
 null in it names nothing. Among the tables it follows, the export refuses with
@@ -7764,6 +7765,40 @@ refused as altered (`setup.request_invalid`) instead of outdated. Nothing guards
 
 The export looks only for rows it read and left out. It does not notice a document naming a row
 deleted before the export, which the practice box's own till has to live with too.
+
+### A copy inside one box carries more than a file (2026-12-26, A2370)
+
+The same-box copier (`apps/server/src/go-live-copy.ts`) copies a practice venue into the live one on
+the same box. It brings the tables and settings a file brings, and what each module adds in
+`boxTransfer`: sign-ins, paired tills, sealed logins and the rota from today on. A settings field
+only this copy brings is listed as `box` in `scripts/transferred-fields.ts`.
+
+- A file made from a box holding people's sign-ins, paired devices and every kind of saved login
+  contains none of their secrets, and turning the copy into a file is refused. Tests: "a file from
+  a box holding one of every secret contains none of them" in
+  `apps/server/src/go-live-copy.test.ts` and "refuses to turn a box copy into a file" in
+  `packages/provisioning/src/configuration-transfer.box.test.ts`.
+- The guard refuses a table outside `BOX_TABLES` whatever its class. Its cases are a made-up table,
+  `sales`, `verifactu_records`, `nodes` and `settings`.
+- The guard compares names, and runs the row conditions of four tables: logins, card readers, account
+  actions and dashboard sessions. The rota's conditions run in
+  `apps/server/src/go-live-rota.test.ts`. It does not notice a left-out column that ought to come.
+- `clears` empties a column naming a row that stays, so the row holding it still comes. Columns a
+  check ties together are emptied together, as a shift's place is.
+- A module switched off in practice brings its settings and none of its tables, which may not exist.
+  Tests: "copies a practice venue that never installed a module it has switched off" and "brings a
+  switched-off module's settings, none of its rows and no id naming one" in
+  `apps/server/src/go-live-copy.test.ts`.
+- Live's continuous copy gets a folder of its own under practice's, named by its stream id, because
+  one folder holds one venue's copy: practice's folder refused a copy under live's stream id
+  (`folder_in_use`).
+- A shift comes only with its week. A shift of Sunday's week that starts after midnight stays when
+  the copy is made on the Monday, because that week has ended.
+- The box's print agent is given live's node id. With practice's id left on it, the agent still
+  printed in the test below, but asking to be enrolled again gave it a second row, and practice's
+  printers name the first. Test:
+  "prints an invoice after going live, with the print agent practice paired" in
+  `apps/server/src/page-print-agent-e2e.test.ts`.
 
 ## Archive keys and certificate opening
 

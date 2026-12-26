@@ -297,7 +297,7 @@ function asciiLower(name: string): string {
 
 /** Read the explicitly declared configuration tables (one taxpayer per database), only the rows
  * `onlyWhere` admits, less the rows a leave-behind selector excludes and every row whose foreign key
- * names one of them. */
+ * names one of them, unless the key is one column and the row `clears` it. */
 export async function exportConfigurationTables(
   db: Database | Transaction,
   modules: readonly WaitronModule[],
@@ -377,6 +377,11 @@ export async function exportConfigurationTables(
     tables[declaration.name] = rows.map((row) => {
       const copy = { ...row };
       if (tracked.has(declaration.name)) delete copy[ROWID];
+      for (const [key, columns] of Object.entries(declaration.clears ?? {})) {
+        const id = row[key];
+        if (typeof id === "string" && !exportedIds.has(id))
+          for (const column of columns) copy[column] = null;
+      }
       for (const field of declaration.omit ?? []) delete copy[field];
       rewriteJsonReferences(copy, declaration, (id) => (exportedIds.has(id) ? id : undefined));
       for (const [field, value] of Object.entries(copy)) {
@@ -437,7 +442,14 @@ async function reachedForeignKeys(
       key.to.push(row.to);
       byId.set(row.id, key);
     }
-    found.push(...[...byId.values()].filter((key) => names.has(key.parent)));
+    // A row still comes when a column it `clears` names a row left behind, unless that column is only
+    // part of the key: clearing looks at one column's value.
+    const clears = Object.keys(declaration.clears ?? {});
+    found.push(
+      ...[...byId.values()].filter(
+        (key) => names.has(key.parent) && !(key.from.length === 1 && clears.includes(key.from[0]!)),
+      ),
+    );
   }
   const reached = new Set<(typeof found)[number]>();
   let grew = true;
@@ -478,9 +490,8 @@ async function refuseWithoutRowid(db: Database | Transaction, tables: Set<string
 }
 
 /**
- * Adds to `leftBehind` every row whose foreign key names a left-behind row, repeating until nothing
- * more is added, so no exported row's foreign key names a row left behind. The `references` lists
- * are not read.
+ * Adds to `leftBehind` every row that one of `keys` ties to a left-behind row, repeating until
+ * nothing more is added. The `references` lists are not read.
  *
  * The engine pairs the rows: `parent = +child` takes the parent column's collation (the left
  * column wins) and its affinity (the `+` strips the child's), as a foreign key compares, and a null
@@ -547,8 +558,17 @@ function leaveBehindNaming(
   return added;
 }
 
-export function encodeConfigurationBundle(bundle: ConfigurationBundle, passphrase: string): Buffer {
+/** What a copy inside one box carries: PIN hashes, pairing secrets and saved logins. */
+export type BoxBundle = ConfigurationBundle & { readonly neverAFile: true };
+type FileBundle = ConfigurationBundle & { readonly neverAFile?: never };
+
+function assertMayBeFile(bundle: FileBundle, passphrase: string): void {
+  if ("neverAFile" in bundle) throw new AppError("setup.request_invalid", { field: "neverAFile" });
   if (passphrase.length < 12) throw new AppError("setup.request_invalid", { field: "passphrase" });
+}
+
+export function encodeConfigurationBundle(bundle: FileBundle, passphrase: string): Buffer {
+  assertMayBeFile(bundle, passphrase);
   return encryptArtifact(
     packArchive([{ name: ENTRY, bytes: Buffer.from(JSON.stringify(bundle), "utf8") }]),
     passphrase,
@@ -556,10 +576,10 @@ export function encodeConfigurationBundle(bundle: ConfigurationBundle, passphras
 }
 
 export async function encodeConfigurationBundleAsync(
-  bundle: ConfigurationBundle,
+  bundle: FileBundle,
   passphrase: string,
 ): Promise<Buffer> {
-  if (passphrase.length < 12) throw new AppError("setup.request_invalid", { field: "passphrase" });
+  assertMayBeFile(bundle, passphrase);
   return encryptArtifactAsync(
     packArchive([{ name: ENTRY, bytes: Buffer.from(JSON.stringify(bundle), "utf8") }]),
     passphrase,
@@ -794,13 +814,16 @@ async function savePreparation(tx: Transaction, source: PreparationSource, nodeI
   await saveVenueFields(tx, { preparation: { ...source, nodeId, menus: imported } }, null);
 }
 
-/** Apply the validated allowlist inside the caller's venue transaction. */
+/** Apply the validated allowlist inside the caller's venue transaction. With `box`, the bundle comes
+ * from this same box: it replaces every person, setup's administrator included, and people and
+ * printers stay as they were. */
 export async function importConfigurationTables(
   tx: Transaction,
   bundle: ConfigurationBundle,
   modules: readonly WaitronModule[],
   targetVersions: Readonly<Record<string, number>>,
   productionNodeId?: string,
+  { box = false }: { readonly box?: boolean } = {},
 ): Promise<void> {
   validateConfigurationBundle(bundle, modules, targetVersions);
   for (const module of modules) {
@@ -816,7 +839,7 @@ export async function importConfigurationTables(
         holidayArea: bundle.holidayArea,
       });
   }
-  const administrators = await listAdminHolders(tx);
+  const administrators = box ? [] : await listAdminHolders(tx);
   const [starterRole] = await tx
     .select({ name: staffRoles.name })
     .from(staffRoles)
@@ -969,7 +992,7 @@ export async function importConfigurationTables(
         await importAccessRoleMembership(tx, String(row.person_id), String(row.role_id));
         continue;
       }
-      if (declaration.name === "persons") {
+      if (declaration.name === "persons" && !box) {
         row.pin_hash = `disabled-import:${randomUUID()}`;
         row.password_hash = null;
         row.totp_secret = null;
@@ -978,7 +1001,8 @@ export async function importConfigurationTables(
         row.pending_email = null;
         row.status = "suspended";
       }
-      if (declaration.name === "printers" && !printerWorksAfterImport(row)) row.active = false;
+      if (declaration.name === "printers" && !box && !printerWorksAfterImport(row))
+        row.active = false;
       // Every key was checked against `pragma_table_info` above, so `sql.identifier` names a real
       // column of a real table; the values bind.
       const fields = Object.keys(row);

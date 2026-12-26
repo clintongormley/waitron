@@ -149,8 +149,8 @@ are relative to this file.
 - **`@waitron/db`'s `exports` map is enumerated, not a wildcard**, so `apps/server` cannot deep-import
   its `errors.ts`.
 - **Never build SQL by string concatenation — except where the engine takes no bound value**: an
-  identifier, and the body of a generated trigger. For those, either escape
-  (`quoteIdent`/`quoteLiteral`) or validate and throw. Neither is not acceptable.
+  identifier, and the body of a generated trigger; and a transfer table's `onlyWhere`, which is
+  text. For those, either escape (`quoteIdent`/`quoteLiteral`) or validate and throw. Neither is not acceptable.
 - **A `sql` scalar subquery correlated to the OUTER query's table breaks silently when that table is
   the `.from()` base rather than a join** — no error, a wrong answer. Check base-vs-join and READ the
   emitted SQL with `.toSQL()`.
@@ -359,6 +359,11 @@ are relative to this file.
   whether the file carries it; a settings document that transfers and names rows declares
   `clearMissing`.** Guard: `scripts/transferred-fields.test.ts`, weaker than its name.
   [Limits](../../docs/developers/conventions-data.md#same-ids-and-configuration-format-73-2026-12-24-a2370).
+- **Going live copies practice's setup inside one box and carries more than a file: a module lists
+  the extra tables and columns in `boxTransfer`, never in `configurationTransfer`.** Guard:
+  `scripts/transferred-fields.test.ts`, which refuses any table or column `BOX_TABLES` and
+  `BOX_COLUMNS` do not name; weaker than its name: it does not notice one that ought to come.
+  [Limits](../../docs/developers/conventions-data.md#a-copy-inside-one-box-carries-more-than-a-file-2026-12-26-a2370).
 - **A module that can be switched off or swapped keeps a migration set of its own; any other adds
   its tables to core's set, and the commit says which.** Stated exceptions: workforce and staffing, permanent
   since A1002, with staffing's remaining tables in workforce's set, and `node`, whose set is applied

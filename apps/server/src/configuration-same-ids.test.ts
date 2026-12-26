@@ -11,24 +11,19 @@ import {
   persons,
   printers,
   roles,
-  type Database,
 } from "@waitron/db";
 import { attachStationPrinterForTest } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { ConfigurationBundle } from "@waitron/provisioning";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
+import { missingIds, rowsIn } from "./testing/missing-ids.js";
 import { practiceVenue, setUpImporting } from "./testing/practice-export.js";
 import { useTestProducer } from "./testing/test-producer.js";
 
 useTestProducer();
 const source = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 const target = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
-const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
-
-type Row = Record<string, unknown>;
-const rowsIn = (db: Database, table: string) =>
-  db.all<Row>(sql`select * from ${sql.identifier(table)}`);
 
 async function prepared() {
   const { administrator, exported, importInto } = await practiceVenue(source);
@@ -83,22 +78,8 @@ async function prepared() {
   };
 }
 
-/** Every value of an imported row, linked or not, holding the id of an exported row the target
- * lacks. It finds an id by its shape, in any column. */
-function missingIds(bundle: ConfigurationBundle): string[] {
-  const names = Object.keys(bundle.tables);
-  const idsIn = (db: Database) =>
-    new Map(names.flatMap((name) => rowsIn(db, name).map((row) => [row.id, name] as const)));
-  const from = idsIn(source.db);
-  const held = idsIn(target.db);
-  const found = new Set<string>();
-  for (const name of names)
-    for (const row of rowsIn(target.db, name))
-      for (const [column, value] of Object.entries(row))
-        for (const id of typeof value === "string" ? (value.match(UUID) ?? []) : [])
-          if (from.has(id) && !held.has(id)) found.add(`${name}.${column} -> ${from.get(id)}`);
-  return [...found].sort();
-}
+const missing = ({ tables }: ConfigurationBundle) =>
+  missingIds(Object.keys(tables), source.db, target.db);
 
 it("gives every imported row the id it had, and leaves no value naming a row that did not come", async () => {
   const { bundle, importVenue, administrator, manager, kept } = await prepared();
@@ -145,9 +126,9 @@ it("gives every imported row the id it had, and leaves no value naming a row tha
   ).toEqual([{ id: kept.roles }]);
 
   expect(target.db.all(sql`pragma foreign_key_check`)).toEqual([]);
-  expect(missingIds(bundle)).toEqual([]);
+  expect(missing(bundle)).toEqual([]);
   await target.db.delete(printers).where(eq(printers.id, kept.printers));
-  expect(missingIds(bundle)).toEqual(["kitchen_stations.printer_ids -> printers"]);
+  expect(missing(bundle)).toEqual(["kitchen_stations.printer_ids -> printers"]);
 });
 
 it("leaves no venue after an import cut off half way, and then imports the same file", async () => {

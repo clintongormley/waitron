@@ -1245,7 +1245,37 @@ export interface ConfigurationTransferTable {
   /** A fixed SQL condition: an export reads only the rows that meet it. No other table's rows follow
    * the ones it passes over, so a table with a foreign key to this one states its own. */
   readonly onlyWhere?: string;
+  /** By key column: when it names a row that stays behind, this row still comes, with the listed
+   * columns emptied. A foreign key of more than one column is not covered: its row stays behind. */
+  readonly clears?: Readonly<Record<string, readonly string[]>>;
   readonly reconnect?: boolean;
+}
+
+export interface BoxTransferContext {
+  /** yyyy-mm-dd, in the venue's time zone. */
+  readonly today: string;
+  /** The dashboard session of the person going live. */
+  readonly sessionId: string;
+  readonly sameTaxpayer: boolean;
+}
+
+interface BoxTransferTable extends Omit<ConfigurationTransferTable, "onlyWhere"> {
+  readonly onlyWhere?: string | ((context: BoxTransferContext) => string);
+}
+
+interface BoxTransferColumns {
+  /** Each is in the table's `omit`. */
+  readonly columns: readonly string[];
+  readonly jsonReferences?: readonly JsonReference[];
+  readonly clears?: Readonly<Record<string, readonly string[]>>;
+}
+
+/** What going live copies inside one box beyond what a file carries. It names secrets, so nothing
+ * that writes a file may read it. */
+export interface BoxTransfer {
+  readonly tables?: readonly BoxTransferTable[];
+  /** By table, columns the module's `configurationTransfer` leaves out. */
+  readonly columns?: Readonly<Record<string, BoxTransferColumns>>;
 }
 
 interface ConfigurationTransferContext {
@@ -1361,6 +1391,7 @@ export interface WaitronModule {
   readonly staffNotices?: readonly StaffNoticeSource[];
   readonly backup?: ModuleBackupContribution;
   readonly configurationTransfer?: ModuleConfigurationTransfer;
+  readonly boxTransfer?: BoxTransfer;
   readonly contentTranslations?: ContentTranslationContribution;
 }
 

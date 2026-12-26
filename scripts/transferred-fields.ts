@@ -1,4 +1,5 @@
-/** What a configuration file holds, field by field. `transferred-fields.test.ts` reads it. */
+/** What a configuration file holds, field by field, and what going live copies inside one box beyond
+ * it. `transferred-fields.test.ts` reads it. */
 
 const columns = (names: string): readonly string[] => names.trim().split(/\s+/);
 
@@ -115,7 +116,7 @@ export const MOVING_COLUMNS: Readonly<Record<string, readonly string[]>> = {
     measure`),
 };
 
-/** The tables that stay behind, by reason. One a module classifies `ledger` or `local` stays too,
+/** The tables a file leaves behind, by reason. One a module classifies `ledger` or `local` stays too,
  * and is not listed. */
 export const TABLES_THAT_STAY: Readonly<Record<string, readonly string[]>> = {
   "a record of what happened, which a new venue starts without": columns(`
@@ -146,8 +147,53 @@ export const TABLES_THAT_STAY: Readonly<Record<string, readonly string[]>> = {
   "its documents are listed one by one in SETTINGS": columns(`settings`),
 };
 
-/** `emptied` moves too, but a choice naming a row that stays behind arrives empty. */
-export type FieldFate = readonly ["moves" | "stays" | "emptied", reason: string];
+/** The only tables a same-box copy may bring beyond the file's, with the columns that come. The
+ * others are in the table's `omit`. A table added here can reach a live restaurant: never a sale, a
+ * fiscal record, the box's identity or `settings` whole. */
+export const BOX_TABLES: Readonly<Record<string, readonly string[]>> = {
+  absences: columns(`
+    id person_id absence_kind starts_on ends_on status note decided_by_person_id decided_at
+    created_at`),
+  account_actions: columns(`
+    id person_id purpose code_hash code_expires_at code_attempts created_at expires_at used_at`),
+  card_readers: columns(`
+    id provider provider_ref name held_by_device_id prints_own_slip_automatically created_at
+    disabled_at unpaired_at deleted_at`),
+  dashboard_sessions: columns(`
+    id token_hash person_id created_at last_seen_at ended_at proved_at proof_method`),
+  device_approved_profiles: columns(`device_id device_profile_id starting_zone_id zone_ids`),
+  devices: columns(`
+    id device_profile_id receipt_printer_id payment_slip_printer_id cash_drawer_printer_id
+    invoice_printer_id card_reader_id label token_hash active deleted_at enrolled_at
+    made_here_station_ids invoice_revision`),
+  print_agents: columns(`id name host setup_url setup_port node_id token_hash active enrolled_at`),
+  recovery_codes: columns(`id person_id code_hash created_at used_at`),
+  roster_versions: columns(`
+    id period_start period_end published_at published_by_person_id status created_at`),
+  shift_swaps: columns(`
+    id requested_by_person_id from_shift_id to_person_id to_shift_id status decided_by_person_id
+    decided_at created_at`),
+  shifts: columns(`
+    id person_id starts_at starts_offset_minutes ends_at ends_offset_minutes roster_version_id
+    staff_role_id department_id station_id created_at`),
+  venue_credentials: columns(`purpose ciphertext iv auth_tag key_version updated_at`),
+  webauthn_credentials: columns(`
+    id person_id credential_id public_key counter transports aaguid created_at last_used_at`),
+};
+
+/** The columns a same-box copy brings of those the file leaves out of a table it carries. */
+export const BOX_COLUMNS: Readonly<Record<string, readonly string[]>> = {
+  device_profiles: columns(`card_readers`),
+  dining_tables: columns(`order_code_generation order_code_hash`),
+  floor_zones: columns(`order_device_id`),
+  persons: columns(`
+    pin_hash password_hash totp_secret email_verified_at google_subject passkey_offered_at`),
+  printers: columns(`poll_token_hash agent_id held_by_device_id held_at`),
+};
+
+/** `emptied` moves too, but a choice naming a row that stays behind arrives empty. `box` stays out of
+ * the file, and only a same-box copy brings it. */
+export type FieldFate = readonly ["moves" | "stays" | "emptied" | "box", reason: string];
 
 const all = (fate: FieldFate[0], reason: string, names: string): Record<string, FieldFate> =>
   Object.fromEntries(columns(names).map((name) => [name, [fate, reason]]));
@@ -173,7 +219,7 @@ export const SETTINGS: Readonly<Record<string, Readonly<Record<string, FieldFate
     skippedMenus: ["stays", "the menus one box's connection to Cloud left unpublished"],
     cloudVenueId: ["stays", "the connection to Cloud belongs to one box"],
     streamId: ["stays", "the continuous copy's name belongs to one box"],
-    staffLanguage: ["stays", "the language the new venue's starter names were written in"],
+    staffLanguage: ["box", "the language the venue's starter names were written in"],
   },
   business_day: { timeZone: ["moves", SETUP] },
   venue_printers: all("emptied", "printers keep their ids", "receiptPrinterId invoicePrinterId"),
@@ -194,17 +240,17 @@ export const SETTINGS: Readonly<Record<string, Readonly<Record<string, FieldFate
   adjustments: { maxBillComp: ["moves", "a choice"] },
   workforce: { closeGraceDays: ["moves", "a choice"] },
   payments: {
-    providers: ["stays", "card providers are connected again on the new box"],
-    ...all("moves", "a choice", "tipsEnabled tipRates"),
+    providers: ["box", "card providers are connected again on a new box"],
+    ...all("moves", "a choice", "phonePayment tipsEnabled tipRates"),
     otherCardMachines: ["moves", "standalone machines need no connection"],
   },
-  mail: { from: ["stays", "the mail server is set up again on the new box"] },
-  backup: all("stays", "a box's own copies, and where they go", "archive stream"),
+  mail: { from: ["box", "the mail server is set up again on a new box"] },
+  backup: all("box", "a box's own copies, and where they go", "archive stream"),
   backup_watch: all("stays", "the box it watches, and when its copies last worked", "box places"),
   guest_mail: all("moves", "the venue’s collection messages", "ready receipt"),
   daily_report_mail: all(
-    "stays",
-    "the new box has no mail server until one is set up",
+    "box",
+    "a new box has no mail server until one is set up",
     "enabled recipientIds",
   ),
   recovery_pack: all(
@@ -212,7 +258,7 @@ export const SETTINGS: Readonly<Record<string, Readonly<Record<string, FieldFate
     "a pack describes the venue that printed it",
     "number madeAt madeBy cloudQr masterKeyPack copiesDigest pending",
   ),
-  modules: { modules: ["stays", "setup switches modules on for the new venue"] },
+  modules: { modules: ["box", "setup switches modules on for the new venue"] },
 };
 
 /** Documents that do not transfer, whose moving fields the file holds elsewhere. */

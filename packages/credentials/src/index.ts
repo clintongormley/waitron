@@ -3,6 +3,7 @@ export { venueCredentials } from "@waitron/db";
 
 export { PURPOSES, isPurpose, validatePayload } from "./purposes.js";
 export type { Purpose } from "./purposes.js";
+export { CREDENTIALS_BOX_TRANSFER } from "./go-live-transfer.js";
 
 export {
   KEY_RING_VARIABLES,

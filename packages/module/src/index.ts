@@ -59,6 +59,8 @@ export type {
   DescribedAdvance,
   InvoiceRecipientInput,
   IssueBookingAdvanceRequest,
+  BoxTransfer,
+  BoxTransferContext,
   ConfigurationTransferTable,
   JsonReference,
   ModuleConfigurationTransfer,

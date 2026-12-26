@@ -7,7 +7,7 @@ export function printerIsOn({ active }: PrinterRow): boolean {
   return active === undefined || Number(active) === 1;
 }
 
-/** Office printers lose their print agent in the transfer, and cloud printers their token. */
+/** Office printers lose their print agent in a file, and cloud printers their token. */
 export function printerWorksAfterImport({
   kind = "receipt",
   transport,
