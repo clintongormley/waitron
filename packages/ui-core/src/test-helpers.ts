@@ -1,5 +1,7 @@
 import { expect } from "vitest";
 import { commands, page } from "vitest/browser";
+import type { WtDialog } from "./components/wt-dialog.js";
+import type { WtFormActions } from "./components/wt-form-actions.js";
 import { applyTokens } from "./tokens/index.js";
 
 /** The wrapper element of the most recent mount. Live binding — reassigned by mount(). */
@@ -104,4 +106,43 @@ export async function elementPixels(el: Element): Promise<(x: number, y: number)
       .getImageData(Math.floor((x - box.left) * k), Math.floor((y - box.top) * k), 1, 1)
       .data.slice(0, 3),
   ];
+}
+
+/**
+ * The one message shown for a form's action row: in the row itself, or — when the row sits in a
+ * dialog's footer — above the buttons, where the dialog shows it instead.
+ */
+export async function formMessageOf(actions: WtFormActions): Promise<Element | null> {
+  await actions.updateComplete;
+  const dialog = actions.slot === "footer" ? actions.parentElement : null;
+  const inDialog = dialog?.localName === "wt-dialog" || dialog?.localName === "wt-modal";
+  if (inDialog) await (dialog as WtDialog).updateComplete;
+  const root = inDialog ? dialog!.shadowRoot! : actions.shadowRoot!;
+  return root.querySelector(inDialog ? ".footer > [data-error]" : "[data-error]");
+}
+
+/** Settles once the browser has delivered `native`'s own `close` event, which it sends in a later
+ * task than the close. */
+export const nativeCloseOf = (native: HTMLDialogElement) =>
+  new Promise((resolve) => native.addEventListener("close", resolve, { once: true }));
+
+/**
+ * Resolves once every `<dialog>` close already queued has been delivered. The browser reports a
+ * close in a later task, which a zero-delay timer can run ahead of, so this closes a throwaway
+ * dialog and waits for ITS report, queued behind the rest.
+ */
+export async function closeReportsDelivered(): Promise<void> {
+  const probe = document.createElement("dialog");
+  document.body.append(probe);
+  probe.show();
+  const reported = nativeCloseOf(probe);
+  probe.close();
+  await reported;
+  probe.remove();
+}
+
+/** Resolves after `count` frames have been drawn. */
+export async function frames(count: number): Promise<void> {
+  for (let drawn = 0; drawn < count; drawn += 1)
+    await new Promise((resolve) => requestAnimationFrame(resolve));
 }

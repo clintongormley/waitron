@@ -1,30 +1,11 @@
 import { css } from "lit";
-import { baseStyles as sharedBaseStyles } from "@waitron/ui-core/base-styles";
 export {
   disabledStyles,
   pageTitleStyles,
+  popoverVisibilityStyles,
+  popoverBaseStyles as baseStyles,
   visuallyHiddenStyles,
 } from "@waitron/ui-core/base-styles";
-
-// Lit replaces adopted sheets when it creates the render root, so the polyfill's
-// injected hiding rule does not survive. Keep it in the component styles themselves.
-export const popoverVisibilityStyles = css`
-  [popover].\\:popover-open {
-    z-index: 100;
-  }
-  [popover]:not(:is(:popover-open, .\\:popover-open)) {
-    display: none;
-  }
-`;
-
-export const baseStyles = css`
-  ${sharedBaseStyles}${popoverVisibilityStyles}
-
-  /* A heading takes focus only to place a keyboard user, never as a control to act on. */
-  :is(h1, h2, h3)[tabindex="-1"]:focus-visible {
-    outline: none;
-  }
-`;
 
 export const popupSurfaceStyles = css`
   border: 1px solid var(--wt-color-border);

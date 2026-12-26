@@ -1,3 +1,7 @@
+import {
+  WtDeleteDialog,
+  type DeleteDialogCopy,
+} from "@waitron/ui-core/components/wt-delete-dialog";
 import { WtLozenge } from "@waitron/ui-core/components/wt-lozenge";
 import { WtBanner } from "@waitron/ui-core/components/wt-banner";
 import { WtIconButton } from "@waitron/ui-core/components/wt-icon-button";
@@ -31,6 +35,52 @@ if (chevron.shadowRoot!.querySelector("path")?.getAttribute("d") !== core.CHEVRO
   throw new Error("Missing disclosure arrow");
 }
 disclosure.remove();
+
+if (
+  WtDeleteDialog !== core.WtDeleteDialog ||
+  customElements.get("wt-delete-dialog") !== WtDeleteDialog
+) {
+  throw new Error("Confirm window entry points disagree");
+}
+const words: DeleteDialogCopy = {
+  heading: "Delete 2 backups?",
+  refusals: "Why they can't be deleted",
+  ends: "What will end",
+  removes: "What will be removed",
+  irreversible: "This can't be undone.",
+  cancel: "Cancel",
+  confirm: "Delete",
+  retry: "Try again",
+  loading: "Checking",
+  item: (item) => item.targets.map((target) => target.name).join(", "),
+  refusal: (refusal) => refusal.code,
+};
+const impact: core.DeleteImpact = {
+  target: { id: "backups", name: "2 backups" },
+  refusals: [],
+  ends: [],
+  removes: [{ key: "backup", count: 1, targets: [{ id: "a", name: "Monday" }] }],
+};
+const confirmWindow = document.createElement("wt-delete-dialog");
+confirmWindow.copy = words;
+confirmWindow.impact = impact;
+let confirmed = "";
+confirmWindow.addEventListener("wt-delete-confirm", (event) => {
+  confirmed = (event as CustomEvent<{ id: string }>).detail.id;
+});
+document.body.append(confirmWindow);
+confirmWindow.open = true;
+await confirmWindow.updateComplete;
+const modal = confirmWindow.shadowRoot!.querySelector("wt-modal")!;
+await modal.updateComplete;
+if (!modal.shadowRoot!.querySelector("dialog")!.matches(":modal")) {
+  throw new Error("The confirm window did not open");
+}
+confirmWindow.shadowRoot!.querySelector<core.WtButton>('[data-test="delete-confirm"]')!.click();
+document.body.dataset.confirmed = confirmed;
+confirmWindow.open = false;
+await confirmWindow.updateComplete;
+confirmWindow.remove();
 
 if (createLeaveCoordinator !== core.createLeaveCoordinator) {
   throw new Error("Entry points have distinct leave coordinators");

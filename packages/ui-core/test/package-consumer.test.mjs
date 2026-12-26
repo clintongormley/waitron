@@ -266,6 +266,7 @@ export async function verifyPackage(
     );
     assert.equal(await page.getAttribute("body", "data-theme-primary"), "#007392");
     assert.equal(await page.getAttribute("body", "data-leave-outcomes"), "kept/proceeded/1");
+    assert.equal(await page.getAttribute("body", "data-confirmed"), "backups");
     const email = page.locator("#email input");
     const password = page.locator("#password input");
     assert.equal(await email.getAttribute("name"), "email");

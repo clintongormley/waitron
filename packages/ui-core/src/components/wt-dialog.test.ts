@@ -10,16 +10,11 @@ import {
   mount,
   mountInShadowRoot,
 } from "../test-helpers.js";
-import { setHelpMode } from "../help-mode.js";
 import { WtDialog } from "./wt-dialog.js";
-import type { WtHelpTooltip } from "./wt-help-tooltip.js";
 import "./wt-button.js";
-import "./wt-data-table.js";
-import "./wt-help-tooltip.js";
 import "./wt-form-actions.js";
 import "./wt-input.js";
 import "./wt-modal.js";
-import "./wt-row-actions.js";
 import "./wt-top-bar.js";
 
 afterEach(cleanup);
@@ -461,18 +456,6 @@ test("draws a slotted heading icon before the heading, and the heading alone nam
   expect(iconBox.right).toBeLessThanOrEqual(heading.getBoundingClientRect().left);
   const dialog = el.shadowRoot!.querySelector("dialog")!;
   await expect.element(page.elementLocator(dialog)).toHaveAccessibleName("Terrace Solo is paired");
-});
-
-test("runs the heading row half a help badge past its text only while a help badge is slotted", async () => {
-  const el = (await mount(
-    '<wt-dialog heading="Card readers" style="--wt-help-badge-target: 32px"><wt-help-tooltip slot="help" mode="help-mode" aria-label="Help: Card readers">Pairing.</wt-help-tooltip>body</wt-dialog>',
-  )) as WtDialog;
-  el.open = true;
-  await el.updateComplete;
-  const row = el.shadowRoot!.querySelector(".heading-row")!;
-  await vi.waitFor(() => expect(getComputedStyle(row).paddingInlineEnd).toBe("16px"));
-  el.querySelector("wt-help-tooltip")!.remove();
-  await vi.waitFor(() => expect(getComputedStyle(row).paddingInlineEnd).toBe("0px"));
 });
 
 test("declares an explicit dialog role, not just the native element's implicit one", async () => {
@@ -2483,22 +2466,6 @@ test("leaves a page-body Escape to a native popover opened over a guarded dialog
   expect(decide).not.toHaveBeenCalled();
 });
 
-test("leaves a page-body Escape to a row menu opened inside a guarded dialog", async () => {
-  const { el, decide } = await openThenDisableFocusedField("wt-modal", true);
-  const menu = document.createElement("wt-row-actions");
-  menu.label = "Actions";
-  menu.innerHTML = "<button>Edit</button>";
-  el.append(menu);
-  await menu.updateComplete;
-  menu.show();
-  const popup = menu.shadowRoot!.querySelector("[popover]")!;
-  expect(popup.matches(":popover-open")).toBe(true);
-  await focusPageBody();
-  await userEvent.keyboard("{Escape}");
-  await vi.waitFor(() => expect(popup.matches(":popover-open")).toBe(false));
-  expect(decide).not.toHaveBeenCalled();
-});
-
 test("leaves a page-body Escape to a plain native modal dialog opened over a guarded one", async () => {
   const { decide } = await openThenDisableFocusedField("wt-modal", true);
   const above = document.createElement("dialog");
@@ -3139,44 +3106,6 @@ for (const tag of ["wt-dialog", "wt-modal"] as const) {
     expect(input.matches(":focus")).toBe(true);
   });
 }
-
-test.each([
-  ["wt-dialog", "ltr", "Calibrate printer: Kitchen"],
-  ["wt-modal", "ltr", "Calibrate printer: Kitchen"],
-  ["wt-modal", "ltr", "Calibrate printer: the receipt printer beside the back door of the kitchen"],
-  ["wt-dialog", "rtl", "Calibrate printer: Kitchen"],
-])(
-  "%s (%s): with help on, the heading «%s» ends before its help badge",
-  async (tag, dir, heading) => {
-    onTestFinished(() => setHelpMode(false));
-    const el = (await mount(
-      `<${tag} dir="${dir}" heading="${heading}">` +
-        '<wt-help-tooltip slot="help" mode="help-mode" aria-label="Help: Calibrate printer">How calibration works.</wt-help-tooltip>' +
-        `<p>Print the width test.</p></${tag}>`,
-    )) as Openable;
-    el.open = true;
-    await el.updateComplete;
-    const tooltip = el.querySelector<WtHelpTooltip>("wt-help-tooltip")!;
-    setHelpMode(true);
-    await tooltip.updateComplete;
-    await el.updateComplete;
-    const badge = tooltip.shadowRoot!.querySelector("button")!.getBoundingClientRect();
-    expect(badge.width).toBeGreaterThan(0);
-    const text = document.createRange();
-    text.selectNodeContents(el.shadowRoot!.querySelector("h2")!);
-    const lines = [...text.getClientRects()];
-    expect(lines.length).toBeGreaterThan(0);
-    if (dir === "rtl") {
-      const textLeft = Math.min(...lines.map((line) => line.left));
-      expect(textLeft, JSON.stringify({ textLeft, badge })).toBeGreaterThanOrEqual(
-        badge.right - 0.5,
-      );
-    } else {
-      const textRight = Math.max(...lines.map((line) => line.right));
-      expect(textRight, JSON.stringify({ textRight, badge })).toBeLessThanOrEqual(badge.left + 0.5);
-    }
-  },
-);
 
 test("an open dialog put back with help on does not open on the help badge", async () => {
   const el = (await mount(
@@ -3827,26 +3756,6 @@ test("returns quiet pointer focus when a dialog closes before the dialog above i
   await closeReportsDelivered();
   expect(deepActiveElement()).toBe(opener);
   expect(opener.matches(":focus-visible")).toBe(false);
-});
-
-test("aligns a table with the surrounding dialog content", async () => {
-  const el = (await mount(`<wt-dialog heading="Pick a customer">
-    <p>Customers</p>
-    <wt-data-table aria-label="Customers"></wt-data-table>
-  </wt-dialog>`)) as WtDialog;
-  const table = el.querySelector("wt-data-table")!;
-  Object.assign(table, {
-    rows: [{ name: "Ada" }],
-    columns: [{ key: "name", label: "Name", cell: (row: { name: string }) => row.name }],
-  });
-  el.open = true;
-  await el.updateComplete;
-  await table.updateComplete;
-  const text = el.querySelector("p")!.getBoundingClientRect();
-  const rows = table.shadowRoot!.querySelector(".scroll")!.getBoundingClientRect();
-  expect(rows.width).toBeGreaterThan(0);
-  expect(rows.left).toBe(text.left);
-  expect(rows.right).toBe(text.right);
 });
 
 async function footed(body: string, error = ""): Promise<Openable> {

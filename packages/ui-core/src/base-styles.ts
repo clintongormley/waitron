@@ -43,6 +43,27 @@ export const baseStyles = css`
   }
 `;
 
+// Lit replaces adopted sheets when it creates the render root, so the polyfill's
+// injected hiding rule does not survive. Keep it in the component styles themselves.
+export const popoverVisibilityStyles = css`
+  [popover].\\:popover-open {
+    z-index: 100;
+  }
+  [popover]:not(:is(:popover-open, .\\:popover-open)) {
+    display: none;
+  }
+`;
+
+/** `baseStyles` for a component that can hold a popover or a focused heading. */
+export const popoverBaseStyles = css`
+  ${baseStyles}${popoverVisibilityStyles}
+
+  /* A heading takes focus only to place a keyboard user, never as a control to act on. */
+  :is(h1, h2, h3)[tabindex="-1"]:focus-visible {
+    outline: none;
+  }
+`;
+
 /**
  * The disabled-state treatment shared by every primitive that dims its own interactive element
  * on `:disabled`/`[disabled]`. Interpolate it into the selector body, e.g.

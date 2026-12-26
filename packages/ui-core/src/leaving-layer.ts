@@ -1,4 +1,4 @@
-import { belongsToComposition } from "@waitron/ui-core/submit-on-enter";
+import { belongsToComposition } from "./submit-on-enter.js";
 
 interface Leaving {
   sheet: HTMLElement;

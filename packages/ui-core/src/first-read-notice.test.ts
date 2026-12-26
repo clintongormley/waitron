@@ -3,7 +3,7 @@ import { keyed } from "lit/directives/keyed.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { mountThemed } from "./a11y-helpers.js";
-import { baseStyles } from "./base-styles.js";
+import { popoverBaseStyles as baseStyles } from "./base-styles.js";
 import "./components/wt-modal.js";
 import "./components/wt-top-bar.js";
 import { dangerIcon } from "./danger-panel.js";

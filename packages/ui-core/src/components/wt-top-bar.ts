@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { baseStyles } from "../base-styles.js";
+import { popoverBaseStyles as baseStyles } from "../base-styles.js";
 import { focusAsHeading } from "../heading-focus.js";
 import "./wt-button.js";
 import "./wt-icon.js";

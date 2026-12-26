@@ -1,7 +1,7 @@
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, query } from "lit/decorators.js";
-import type { DeleteImpact, DeleteImpactItem, DeleteImpactRefusal } from "@waitron/shared";
-import { baseStyles } from "../base-styles.js";
+import type { DeleteImpact, DeleteImpactItem, DeleteImpactRefusal } from "../delete-impact.js";
+import { popoverBaseStyles as baseStyles } from "../base-styles.js";
 import { firstReadNotice, firstReadNoticeStyles } from "../first-read-notice.js";
 import type { WtModal } from "./wt-modal.js";
 import type { WtButton } from "./wt-button.js";

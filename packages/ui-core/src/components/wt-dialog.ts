@@ -1,7 +1,7 @@
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
-import { baseStyles } from "../base-styles.js";
+import { popoverBaseStyles as baseStyles } from "../base-styles.js";
 import { focusAsHeading } from "../heading-focus.js";
 import { uniqueId } from "../interactive.js";
 import { windowOpening } from "../leaving-layer.js";
@@ -20,10 +20,10 @@ import {
   tabbables,
   takesFocus,
 } from "../tabbable.js";
-import { belongsToComposition } from "@waitron/ui-core/submit-on-enter";
+import { belongsToComposition } from "../submit-on-enter.js";
 import { answerCancel, answerKeydown, EscapeMark } from "./escape-mark.js";
 import { endDialogSlide, slideDialogAway, slideStyles } from "./dialog-slide-away.js";
-import type { LeaveReason } from "@waitron/ui-core/unsaved-changes";
+import type { LeaveReason } from "../unsaved-changes.js";
 import {
   errorLines,
   formErrorChanged,
