@@ -367,13 +367,19 @@ async function readRestoredCopy(args: {
   }
 }
 
-const DISCOVERY_LIMIT = 24;
-const LIST_LIMIT = 2 * DISCOVERY_LIMIT + 1;
+export const DISCOVERY_LIMIT = 24;
+export const LIST_LIMIT = 2 * DISCOVERY_LIMIT + 1;
 
-function checkedRestoreBucket(bucket: BucketConfig): BucketConfig {
+export function checkedRestoreBucket(bucket: BucketConfig): BucketConfig {
   return readBucketConfig(bucket, (field) => {
     throw new AppError("setup.request_invalid", { field });
   });
+}
+
+export function restoreFolders(listed: string[]) {
+  return listed.filter(
+    (folder) => `${folder}/` !== PROBE_PREFIX && parseGenerationName(folder) === null,
+  );
 }
 
 async function locateBucketCopy(
@@ -387,9 +393,7 @@ async function locateBucketCopy(
   if (exact !== null) return { bucket, store, pointer: exact.pointer };
 
   const listed = (await store.listFolders?.("", { signal, limit: LIST_LIMIT })) ?? [];
-  const folders = listed.filter(
-    (folder) => `${folder}/` !== PROBE_PREFIX && parseGenerationName(folder) === null,
-  );
+  const folders = restoreFolders(listed);
   // A truncated listing cannot establish that a copy is the only one.
   if (listed.length >= LIST_LIMIT || folders.length > DISCOVERY_LIMIT) {
     throw new AppError("restore.stream_folder_required", { folders: [] });
