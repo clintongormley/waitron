@@ -2,7 +2,7 @@ import { PayEmail } from "../state/pay-email.js";
 import { TickingClock } from "@waitron/ui";
 import type { LitElement } from "lit";
 import { diag } from "../diagnostics.js";
-import { isNetworkFailure, type TillApi } from "../api/client.js";
+import { isBoxUnreachable, type TillApi } from "../api/client.js";
 import type { DeviceEquipment, EquipmentChange, RoleEquipment } from "../api/device-session-api.js";
 import type { InvoiceDeliveryStatus, OriginalReceiptPrint } from "../api/invoice-delivery-api.js";
 import type { TillLiveConnection } from "../api/live-connection.js";
@@ -598,7 +598,7 @@ export class TillDocumentDelivery {
       this.#update({ originalReceiptPrint: status, originalReceiptReadFailed: false });
     } catch (error) {
       if (!this.#ticketIsCurrent(target, session, visit)) return;
-      this.#update({ originalReceiptReadFailed: true, printOffline: isNetworkFailure(error) });
+      this.#update({ originalReceiptReadFailed: true, printOffline: isBoxUnreachable(error) });
       if (deliversAsFullInvoice(this.callbacks.result()))
         this.#scheduleDeliveryReread(target, session, visit);
     }
@@ -630,7 +630,7 @@ export class TillDocumentDelivery {
     } catch (error) {
       if (!this.#ticketIsCurrent(target, session, visit) || read !== this.#invoiceDeliveryReads)
         return;
-      this.#update({ invoiceDeliveriesReadFailed: true, emailOffline: isNetworkFailure(error) });
+      this.#update({ invoiceDeliveriesReadFailed: true, emailOffline: isBoxUnreachable(error) });
       if (this.#view.invoicePrinterBlocked && this.#invoicePrinterSaved)
         this.#update({ invoicePrinterError: t("invoice.delivery_read_failed") });
     }

@@ -1,5 +1,10 @@
 import { paidReadStyles } from "../screens/till-ticket-view-styles.js";
-import { paidLoading, printerReadFailure, retryStatus } from "../screens/receipt-printer-note.js";
+import {
+  paidLoading,
+  paidReadFailure,
+  billsReadFailure,
+  retryStatus,
+} from "../screens/receipt-printer-note.js";
 import { renderOpenInvoiceEmailDialog } from "./invoice-email-dialog.js";
 import { css, html, nothing, unsafeCSS, type TemplateResult, type PropertyValues } from "lit";
 import { repeat } from "lit/directives/repeat.js";
@@ -506,18 +511,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       class="paid-receipt"
       ?data-delivery-failed=${state === "failed"}
     >
-      ${
-        state === "unread"
-          ? printerReadFailure(
-              t(this.deliveryOffline ? "server.none_answering" : "paid.receipt_read_failed"),
-              this.originalReceiptBusy,
-              () => {
-                retryBills?.();
-                return retryStatus(this);
-              },
-            )
-          : nothing
-      }
+      ${state === "unread" ? paidReadFailure(this, retryBills) : nothing}
       ${
         state !== "done" &&
         state !== "pending" &&
@@ -772,16 +766,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
           : combined || retryRead === undefined
             ? nothing
             : html`<div slot="message" class="bill-check">
-                ${failedReadPanel(
-                  this.paidTable?.offline
-                    ? t("server.none_answering")
-                    : counter === undefined
-                      ? fill(t("paid.bills_read_failed"), {
-                          table: table.replace(/ (?=\S+$)/, "\u00a0"),
-                        })
-                      : fill(t("paid.counter_read_failed"), { order }),
-                  retryRead,
-                )}
+                ${billsReadFailure(this.paidTable?.offline, counter === undefined ? table : undefined, order, retryRead)}
               </div>`
       }
     </till-paid-screen>`;
@@ -901,10 +886,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
         unread
           ? failedReadPanel(
               t(full ? "invoice.delivery_read_failed" : "paid.receipt_read_failed"),
-              () =>
-                void this.dispatchEvent(
-                  new CustomEvent("refresh-receipt", { bubbles: true, composed: true }),
-                ),
+              () => retryStatus(this),
             )
           : emailed || this.printed
             ? html`<p role="status" ?data-emailed-to=${emailed}>

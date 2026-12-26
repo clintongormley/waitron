@@ -1,5 +1,5 @@
 import { invoiceFallbackNote } from "../widgets/invoice-fallback-note.js";
-import { fieldLoading } from "../widgets/first-read-notice.js";
+import { fieldLoading, failedReadPanel } from "../widgets/first-read-notice.js";
 import type { FirstReadView } from "@waitron/ui/src/first-read.js";
 import type { TillTicketView } from "./till-ticket-view.js";
 import { html, nothing } from "lit";
@@ -9,7 +9,7 @@ import type { RoleEquipment } from "../api/device-session-api.js";
 import type { CorrectionReceiptPrint } from "../api/give-back-types.js";
 import type { TransactionReceipt } from "../api/payments-api.js";
 import type { StringKey } from "../i18n/strings.js";
-import { currentLocale, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import { deliversAsFullInvoice } from "./ticket-delivery.js";
 
 export interface ReceiptPrinterNoteState {
@@ -39,6 +39,33 @@ export function retryStatus(host: HTMLElement) {
   });
   host.dispatchEvent(event);
   return event.read;
+}
+
+export function billsReadFailure(
+  offline: boolean | undefined,
+  table: string | undefined,
+  order: string,
+  retry: () => void,
+) {
+  const failed =
+    table === undefined
+      ? fill(t("paid.counter_read_failed"), { order })
+      : fill(t("paid.bills_read_failed"), { table: table.replace(/ (?=\S+$)/, "\u00a0") });
+  if (offline) return firstReadNotice("unreachable", readStateCopy(currentLocale()), retry, true);
+  return failedReadPanel(failed, retry);
+}
+
+export function paidReadFailure(
+  host: TillTicketView & { deliveryOffline?: boolean },
+  retryBills?: () => void,
+) {
+  return firstReadNotice(
+    host.deliveryOffline ? "unreachable" : { failed: t("paid.receipt_read_failed") },
+    readStateCopy(currentLocale()),
+    () => Promise.all([retryStatus(host), retryBills?.()]),
+    true,
+    host.originalReceiptBusy,
+  );
 }
 
 export function deliveryReadFailure(host: TillTicketView, automatic: boolean, busy: boolean) {

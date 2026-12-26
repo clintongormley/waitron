@@ -299,74 +299,81 @@ describe("the document choice on a handheld", () => {
     expect(inChoice(el, '[data-test="reprint"]')).toBeNull();
   });
 
-  it("shows one outage when Paid loses the box after the third share", async () => {
-    const offline = new TypeError("Failed to fetch");
-    const invoice = simplified();
-    const { el } = await threeShares(invoice, {
-      takeBillPayment: vi
+  it.each([new TypeError("Failed to fetch"), { code: "server.waiting_sales", status: 503 }])(
+    "shows one outage when Paid loses the box after the third share (%#)",
+    async (offline) => {
+      const invoice = simplified();
+      const { el } = await threeShares(invoice, {
+        takeBillPayment: vi
+          .fn()
+          .mockResolvedValueOnce(shareOf("80.00"))
+          .mockResolvedValueOnce(shareOf("40.00"))
+          .mockImplementationOnce(async () => {
+            vi.mocked(api.getPartyBills).mockRejectedValue(offline);
+            return shareOf("0.00", invoice);
+          }),
+        getReceiptPrintStatus: vi.fn().mockRejectedValueOnce(offline).mockResolvedValue(printed),
+        requestEmailDelivery: vi.fn(),
+        retryEmailDelivery: vi.fn(),
+        getReceiptEmailDeliveries: vi.fn().mockResolvedValue(null),
+      });
+      await expect.poll(() => documentChoice(el)?.originalReceiptReadFailed).toBe(true);
+      await expect.poll(() => documentChoice(el)?.paidTable?.retry).toBeDefined();
+      const panels = documentChoice(el)!.shadowRoot!.querySelectorAll("[data-first-read-failed]");
+      expect(Array.from(panels, (panel) => panel.textContent?.trim())).toHaveLength(1);
+      expect(panels[0]?.getAttribute("data-stage")).toBe("unreachable");
+      expect(panels[0]?.textContent).toContain(t("server.none_answering"));
+      vi.mocked(api.getPartyBills).mockResolvedValue([billOf({ status: "placed" })]);
+      inChoice(el, "[data-first-read-retry]")!.click();
+      await expect.poll(() => documentChoice(el)?.originalReceiptPrint).toEqual(printed);
+      await expect
+        .poll(() => documentChoice(el)?.paidTable)
+        .toMatchObject({ checking: false, retry: undefined });
+      expect(inChoice(el, "[data-first-read-failed]")).toBeNull();
+      expect(api.takeBillPayment).toHaveBeenCalledTimes(3);
+      expect(api.printReceipt).not.toHaveBeenCalled();
+      expect(api.retryReceipt).not.toHaveBeenCalled();
+      expect(api.requestEmailDelivery).not.toHaveBeenCalled();
+      expect(api.retryEmailDelivery).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    [new TypeError("Failed to fetch"), "server.none_answering"],
+    [new DOMException("Timed out", "AbortError"), "paid.receipt_read_failed"],
+  ] as const)(
+    "a failed ticket read is checked again from the document choice (%#)",
+    async (failure, key) => {
+      const getReceiptPrintStatus = vi
         .fn()
-        .mockResolvedValueOnce(shareOf("80.00"))
-        .mockResolvedValueOnce(shareOf("40.00"))
-        .mockImplementationOnce(async () => {
-          vi.mocked(api.getPartyBills).mockRejectedValue(offline);
-          return shareOf("0.00", invoice);
-        }),
-      getReceiptPrintStatus: vi.fn().mockRejectedValueOnce(offline).mockResolvedValue(printed),
-      requestEmailDelivery: vi.fn(),
-      retryEmailDelivery: vi.fn(),
-      getReceiptEmailDeliveries: vi.fn().mockResolvedValue(null),
-    });
-    await expect.poll(() => documentChoice(el)?.originalReceiptReadFailed).toBe(true);
-    await expect.poll(() => documentChoice(el)?.paidTable?.retry).toBeDefined();
-    const panels = documentChoice(el)!.shadowRoot!.querySelectorAll("[data-first-read-failed]");
-    expect(Array.from(panels, (panel) => panel.textContent?.trim())).toHaveLength(1);
-    expect(panels[0]?.textContent).toContain(t("server.none_answering"));
-    vi.mocked(api.getPartyBills).mockResolvedValue([billOf({ status: "placed" })]);
-    inChoice(el, "[data-first-read-retry]")!.click();
-    await expect.poll(() => documentChoice(el)?.originalReceiptPrint).toEqual(printed);
-    await expect
-      .poll(() => documentChoice(el)?.paidTable)
-      .toMatchObject({ checking: false, retry: undefined });
-    expect(inChoice(el, "[data-first-read-failed]")).toBeNull();
-    expect(api.takeBillPayment).toHaveBeenCalledTimes(3);
-    expect(api.printReceipt).not.toHaveBeenCalled();
-    expect(api.retryReceipt).not.toHaveBeenCalled();
-    expect(api.requestEmailDelivery).not.toHaveBeenCalled();
-    expect(api.retryEmailDelivery).not.toHaveBeenCalled();
-  });
+        .mockRejectedValueOnce(failure)
+        .mockResolvedValue(printed);
+      const { el } = await threeShares(simplified(), {
+        getReceiptPrintStatus,
+        getReceiptEmailDeliveries: vi.fn().mockResolvedValue(null),
+      });
+      await vi.waitFor(() => expect(documentChoice(el)?.originalReceiptReadFailed).toBe(true));
+      expect(text(inChoice(el, "[data-paid-delivery]"))).toBe(t("paid.open_delivery"));
+      expect(text(inChoice(el, '.paid-receipt [role="alert"]'))).toContain(t(key));
+      await openDelivery(el);
+      expect(text(inChoice(el, '[data-test="original-delivery"]'))).toContain(
+        t("invoice.print_status_failed"),
+      );
 
-  it("a failed ticket read is checked again from the document choice", async () => {
-    const getReceiptPrintStatus = vi
-      .fn()
-      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
-      .mockResolvedValue(printed);
-    const { el } = await threeShares(simplified(), {
-      getReceiptPrintStatus,
-      getReceiptEmailDeliveries: vi.fn().mockResolvedValue(null),
-    });
-    await vi.waitFor(() => expect(documentChoice(el)?.originalReceiptReadFailed).toBe(true));
-    expect(text(inChoice(el, "[data-paid-delivery]"))).toBe(t("paid.open_delivery"));
-    expect(text(inChoice(el, '.paid-receipt [role="alert"]'))).toContain(
-      "Could not check the receipt’s delivery.",
-    );
-    await openDelivery(el);
-    expect(text(inChoice(el, '[data-test="original-delivery"]'))).toContain(
-      t("invoice.print_status_failed"),
-    );
+      const retry = inChoice(el, '[data-test="original-delivery"] [data-first-read-retry]')!;
+      retry.focus();
+      expect(retry.matches(":focus-within")).toBe(true);
+      retry.click();
+      await flush(el);
+      await expect.poll(() => inChoice(el, "wt-top-bar")?.matches(":focus-within")).toBe(true);
 
-    const retry = inChoice(el, '[data-test="original-delivery"] [data-first-read-retry]')!;
-    retry.focus();
-    expect(retry.matches(":focus-within")).toBe(true);
-    retry.click();
-    await flush(el);
-    await expect.poll(() => inChoice(el, "wt-top-bar")?.matches(":focus-within")).toBe(true);
-
-    expect(getReceiptPrintStatus).toHaveBeenCalledTimes(2);
-    expect(documentChoice(el)!.originalReceiptReadFailed).toBe(false);
-    expect(text(inChoice(el, '[data-test="original-delivery"]'))).toContain(
-      t("invoice.print_done"),
-    );
-  });
+      expect(getReceiptPrintStatus).toHaveBeenCalledTimes(2);
+      expect(documentChoice(el)!.originalReceiptReadFailed).toBe(false);
+      expect(text(inChoice(el, '[data-test="original-delivery"]'))).toContain(
+        t("invoice.print_done"),
+      );
+    },
+  );
 
   it("on a handheld, the printed receipt is plain on Paid and Find a bill prints its copy", async () => {
     const receipt = simplified();

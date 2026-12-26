@@ -2918,6 +2918,15 @@ describe("after a close whose document has not gone out", () => {
   const printOn = (el: TillSettlementDocumentDialog) =>
     el.shadowRoot!.querySelector<HTMLElement>("[data-print-undelivered]")!;
 
+  it("reads only after closing a bill when delivery status failed", async () => {
+    const { el, send } = await closedWindow({ deliveriesReadFailed: true });
+    const read = vi.fn();
+    el.addEventListener("refresh-receipt", read);
+    el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    expect(read).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ detail: "read-only" }));
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it("says the bill closed and why nothing printed, and offers a printer, email and Done alone", async () => {
     const { el } = await closedWindow();
     expect(el.shadowRoot!.querySelector("wt-dialog")!.heading).toBe("Customer document");

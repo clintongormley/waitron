@@ -254,7 +254,7 @@ export function settlementFlow(host: LitElement, actions: SettlementActions) {
         offline: table && billsStatus === "offline",
         retry:
           table && (billsStatus === "offline" || billsStatus === "failed" || remaining === null)
-            ? () => void readBills()
+            ? readBills
             : undefined,
         ...(items === undefined
           ? {}
