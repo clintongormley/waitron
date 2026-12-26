@@ -13,7 +13,14 @@ import { outstandingBills } from "./overpaid-bills.js";
 import { addDish } from "./testing/added-dish.js";
 import { REASONS } from "./testing/adjustment-venue.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
-import { inTx, seatedHeldWith, seatedWith, send, takeContribution } from "./testing/bill-venue.js";
+import {
+  customerNameOf,
+  inTx,
+  seatedHeldWith,
+  seatedWith,
+  send,
+  takeContribution,
+} from "./testing/bill-venue.js";
 import { reasonIdOf } from "./testing/cancel-line.js";
 import { newDayCloseJob } from "./testing/day-close-job.js";
 import {
@@ -415,6 +422,46 @@ describe("a dish never sent, on a table's bill a till was paid in full for", () 
     expect(tableOf(party.partyId)).toBe("closed");
   });
 
+  it.each([
+    ["fails", sql`state = 'failed', failed_at = created_at`, 1000],
+    ["goes through", sql`state = 'completed', completed_at = created_at`, 0],
+  ])(
+    "stays on both bills of a table while the second's refund is under way, and comes off each once it %s",
+    async (_, ends, over) => {
+      const party = await held();
+      await addDish(venue(), party, venue().offerFor("Croquettes"), "hold");
+      const second = await steps.moveToNewBill(party.tabId, 3);
+      await cash(party.tabId, "30.00");
+      const paymentId = await card(second, "10.00");
+      const { cfg, operatorId, adminId } = venue();
+      const refundId = randomUUID();
+      venue().db.run(sql`insert into refunds (id, submission_id, bill_payment_id, node_id,
+          fingerprint, applied_amount, tip_amount, reason, authorized_by, requested_by, source,
+          device_id, method, state, created_at, provider, provider_payment_ref)
+        select ${refundId}, ${randomUUID()}, id, ${cfg.nodeId}, 'under way', 1000, 0, 'x',
+          ${adminId}, ${operatorId}, source, device_id, method, 'pending', created_at,
+          'fake', ${randomUUID()}
+        from bill_payments where id = ${paymentId}`);
+      const looks = await job();
+      const before = everything();
+
+      expect(await looks.pass()).toBeNull();
+      expect(everything()).toEqual(before);
+      expect(tableOf(party.partyId)).toBe("open");
+
+      venue().db.run(sql`update refunds set ${ends} where id = ${refundId}`);
+      for (let look = 0; look < 2; look++) {
+        expect(await looks.pass()).toBeNull();
+        expect([filed(party.tabId), filed(second)]).toEqual([
+          [3000, -1000],
+          [1000, -1000],
+        ]);
+      }
+      expect([await listed(party.tabId), await listed(second)]).toEqual([1000, over]);
+      expect(tableOf(party.partyId)).toBe("closed");
+    },
+  );
+
   /** Staff start giving 5.00 of the receipt back, and do not finish. */
   async function startCorrection(saleId: string) {
     const [reason] = await inTx(venue(), (tx) => listAdjustmentReasons(tx));
@@ -429,14 +476,43 @@ describe("a dish never sent, on a table's bill a till was paid in full for", () 
     await openedCorrection(venue(), saleId, request, venue().cookie);
   }
 
-  it.each<[string, (saleId: string) => Promise<unknown>, object[]]>([
+  /** Staff give `amount` of the bill's dish `name` back in cash, naming that dish. */
+  async function giveBackOff({ tabId }: Bill, name: string, amount: string) {
+    const saleId = await receipts.ownSale(tabId);
+    const { lines } = await advances.viewOf(saleId);
+    const line = lines.find(({ descriptions }) =>
+      Object.values(descriptions).includes(customerNameOf(name)),
+    );
+    const ask = { purpose: "dishes", lineIds: [line!.id] };
+    ok(await advances.press(saleId, await advances.pressBody(saleId, amount, "cash", ask)));
+  }
+
+  it("comes off when staff gave 3.00 back for the dish that was sent", async () => {
+    const bill = await paid();
+    await giveBackOff(bill, "Octopus", "3.00");
+    expect(filed(bill.tabId)).toEqual([3000, -300]);
+
+    await closeDay();
+
+    expect(filed(bill.tabId)).toEqual([3000, -300, -1000]);
+    expect(await listed(bill.tabId)).toBe(1000);
+    expect(alertsOn(bill.tabId)).toEqual([OFF]);
+    expect(tableOf(bill.partyId)).toBe("closed");
+  });
+
+  it.each<[string, (saleId: string, bill: Bill) => Promise<unknown>, object[]]>([
+    [
+      "some of that dish's own price back",
+      (_, bill) => giveBackOff(bill, "Croquettes", "3.00"),
+      [KEPT],
+    ],
     ["some of its money back", (saleId) => advances.giveBack(saleId, "3.00"), [KEPT]],
     ["what the dish cost back", (saleId) => advances.giveBack(saleId, "10.00"), [KEPT]],
     ["all of its money back, with no alert", (saleId) => advances.giveBack(saleId, "30.00"), []],
     ["money back, not finished yet", startCorrection, [KEPT]],
   ])("stays on when staff gave %s, and no other dish is named", async (_, act, alerts) => {
     const { tabId, partyId } = await paid();
-    await act(await receipts.ownSale(tabId));
+    await act(await receipts.ownSale(tabId), { tabId, partyId });
     const before = filed(tabId);
 
     await closeDay();
