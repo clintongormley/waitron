@@ -729,7 +729,7 @@ describe("a payment after the ticket was issued", () => {
     ],
   ] as const)(
     "queues one original on request after a %s part payment",
-    async (_method, tender, line) => {
+    async (method, tender, line) => {
       const id = await tabWith(venue, "Red wine bottle");
       const before = await jobCount();
       const paid = await billPayment(id, { ...tender, tip: "0.00" });
@@ -757,7 +757,7 @@ describe("a payment after the ticket was issued", () => {
       expect(slips).toHaveLength(1);
       expect(slips[0]!.id).toBe(payment!.id);
       expectPaymentSlip(slips[0]!, "10,00", "A/");
-      expect(decodeTicket(slips[0]!.payload)).toContain(line);
+      expect(methodLine(slips[0]!, line)).toBe(method !== "reader");
     },
   );
 
