@@ -492,7 +492,7 @@ export const ALERT_MESSAGES: Readonly<
     en: "Your backup location is not being tidied: its marker could not be found, so old copies are being kept. Waitron tries again daily while the copy is running normally.",
     es: "No se está limpiando la ubicación de la copia de seguridad: no se ha encontrado su marcador, así que se conservan las copias antiguas. Waitron lo intenta de nuevo cada día mientras la copia funciona con normalidad.",
     "eu-ES":
-      "Ez da segurtasun-kopien kokalekuko markatzailea aurkitu. Horregatik, kopia zaharrak ez dira ezabatzen. Kopiak normal funtzionatzen duen bitartean, Waitron egunero saiatzen da berriro.",
+      "Ez da segurtasun-kopien kokapeneko markatzailea aurkitu. Horregatik, kopia zaharrak ez dira ezabatzen. Kopiak normal funtzionatzen duen bitartean, Waitron egunero saiatzen da berriro.",
     "gl-ES":
       "Consérvanse as copias antigas na localización das copias de seguridade porque non se atopou o marcador. Waitron volve tentalo cada día mentres funcione a copia continua.",
     "ca-ES":
@@ -515,7 +515,7 @@ export const ALERT_MESSAGES: Readonly<
     en: "The continuous copy is paused: your backup location could not be reached for so long that the box stopped copying to protect its disk. Sales continue.",
     es: "La copia continua está en pausa: no se ha podido contactar con la ubicación de la copia de seguridad durante tanto tiempo que el servidor ha dejado de copiar para proteger su disco. Las ventas continúan.",
     "eu-ES":
-      "Etengabeko kopia eten da. Zerbitzariak denbora gehiegi eman du segurtasun-kopien kokalekura konektatu ezinik eta kopia eten du diskoa babesteko. Salmentek aurrera jarraitzen dute.",
+      "Etengabeko kopia eten da. Zerbitzariak denbora gehiegi eman du segurtasun-kopien kokapenera konektatu ezinik eta kopia eten du diskoa babesteko. Salmentek aurrera jarraitzen dute.",
     "gl-ES":
       "A copia continua está en pausa. O servidor leva tanto tempo sen poder acceder á localización das copias de seguridade que deixou de copiar para protexer o seu disco. As vendas continúan.",
     "ca-ES":
@@ -584,7 +584,7 @@ export const ALERT_MESSAGES: Readonly<
     en: "Your backup location is refusing this box: its access key may no longer work, or it may no longer support the check Waitron uses to stop two boxes overwriting each other's copy.",
     es: "Tu ubicación de la copia de seguridad está rechazando este servidor: puede que su clave de acceso ya no funcione, o que ya no admita la comprobación que usa Waitron para evitar que dos servidores sobrescriban la copia del otro.",
     "eu-ES":
-      "Segurtasun-kopien kokalekuak zerbitzari honi sarbidea ukatzen dio. Baliteke sarbide-gakoak jada ez funtzionatzea edo kokalekuak bi zerbitzarik elkarren kopiak gainidaztea eragozteko Waitronek egiten duen egiaztapena jada ez onartzea.",
+      "Segurtasun-kopien kokapenak zerbitzari honi sarbidea ukatzen dio. Baliteke sarbide-gakoak jada ez funtzionatzea edo kokapenak bi zerbitzarik elkarren kopiak gainidaztea eragozteko Waitronek egiten duen egiaztapena jada ez onartzea.",
     "gl-ES":
       "A localización das copias de seguridade está a rexeitar este servidor. Pode que a súa chave de acceso xa non funcione ou que a localización xa non admita a comprobación coa que Waitron impide que dous servidores sobrescriban as súas copias.",
     "ca-ES":
@@ -644,7 +644,7 @@ export const ALERT_MESSAGES: Readonly<
     en: "The box could not update the locked copy of its own keys and settings that it keeps with your data. A box rebuilt from your backup location might come back with out-of-date keys and settings, or without them if none were ever saved. {errorCode:sealed_state}",
     es: "El servidor no ha podido actualizar la copia cifrada de sus propias claves y ajustes que guarda junto con tus datos. Un servidor reconstruido desde tu ubicación de la copia de seguridad podría volver con claves y ajustes desactualizados, o sin ellos si nunca se llegaron a guardar. {errorCode:sealed_state}",
     "eu-ES":
-      "Zerbitzariak ezin izan du zure datuekin batera gordetzen duen gakoen eta ezarpenen kopia babestua eguneratu. Segurtasun-kopien kokalekutik berreskuratuz gero, baliteke zerbitzariak gako eta ezarpen zaharrak izatea edo, inoiz gorde ez badira, halakorik ez izatea. {errorCode:sealed_state}",
+      "Zerbitzariak ezin izan du zure datuekin batera gordetzen duen gakoen eta ezarpenen kopia babestua eguneratu. Segurtasun-kopien kokapenetik berreskuratuz gero, baliteke zerbitzariak gako eta ezarpen zaharrak izatea edo, inoiz gorde ez badira, halakorik ez izatea. {errorCode:sealed_state}",
     "gl-ES":
       "O servidor non puido actualizar a copia cifrada das súas chaves e dos seus axustes que garda cos teus datos. Un servidor reconstruído desde a localización das copias de seguridade podería quedar con chaves e axustes antigos ou sen eles, se nunca se gardaron. {errorCode:sealed_state}",
     "ca-ES":
@@ -685,7 +685,7 @@ export const ALERT_MESSAGES: Readonly<
     en: "This box could not finish setting itself up after the restore. Sales continue, but it will not copy to your backup location until it does. Each start tries again.",
     es: "Este servidor no ha podido terminar de configurarse después de la restauración. Las ventas continúan, pero no copiará a la ubicación de la copia de seguridad hasta que lo consiga. Cada arranque lo vuelve a intentar.",
     "eu-ES":
-      "Zerbitzariak ezin izan du konfigurazioa amaitu datuak berreskuratu ondoren. Salmentek aurrera jarraitzen dute, baina konfigurazioa amaitu arte ez da kopiarik bidaliko segurtasun-kopien kokalekura. Abiatzen den bakoitzean saiatuko da berriro.",
+      "Zerbitzariak ezin izan du konfigurazioa amaitu datuak berreskuratu ondoren. Salmentek aurrera jarraitzen dute, baina konfigurazioa amaitu arte ez da kopiarik bidaliko segurtasun-kopien kokapenera. Abiatzen den bakoitzean saiatuko da berriro.",
     "gl-ES":
       "Este servidor non puido acabar de se configurar despois da restauración. As vendas continúan, pero non se copiará nada á localización das copias de seguridade ata que remate. O servidor volve tentalo cada vez que arranca.",
     "ca-ES":
@@ -1401,7 +1401,7 @@ export const ALERT_MESSAGES: Readonly<
     es: `Hace más de una hora se devolvieron {moneyBack:money} a un cliente, pero esa devolución no está terminada, así que no se ha emitido el documento de esa devolución. En una caja, abre Buscar cuenta, toca la franja de devoluciones de arriba y elígela: devuelve el resto, o pulsa Parar aquí o Terminar. Si no se puede pulsar ninguna de estas opciones, sigue lo que indica y pulsa allí Comprobar de nuevo.${MORE_ES}`,
     "ca-ES": `Fa més d’una hora que s’han retornat {moneyBack:money} a un client, però la devolució encara no s’ha acabat i no se n’ha emès cap document. En una caixa, obre «Cerca un compte», toca la franja de devolucions en curs de la part superior i tria la devolució. Retorna la resta o prem «Atura’t aquí» o «Acaba». Si no pots prémer cap d’aquestes opcions, segueix les indicacions i prem «Comprova-ho de nou» allà.${MORE_CA}`,
     "ca-ES-valencia": `Fa més d’una hora que s’han retornat {moneyBack:money} a un client, però la devolució encara no s’ha acabat i no se n’ha emés cap document. En una caixa, obri «Busca un compte», toca la franja de devolucions en curs de la part superior i tria la devolució. Retorna la resta o prem «Para ací» o «Acaba». Si no pots prémer cap d’estes opcions, seguix les indicacions i prem «Comprova-ho de nou» allí.${MORE_CA}`,
-    "eu-ES": `Duela ordubete baino gehiago {moneyBack:money} itzuli zaizkio bezero bati. Itzulketa amaitu gabe dago eta ez da agiririk jaulki. Terminal batean, ireki «Bilatu kontu bat», sakatu goiko itzulketen zerrenda eta hautatu itzulketa. Itzuli gainerakoa edo sakatu «Gelditu hemen» edo «Amaitu». Ezin bada, jarraitu argibideei eta sakatu «Egiaztatu berriro».${MORE_EU}`,
+    "eu-ES": `Duela ordubete baino gehiago {moneyBack:money} itzuli zaizkio bezero bati. Itzulketa amaitu gabe dago eta ez da agiririk jaulki. Terminal batean, ireki «Bilatu kontu edo tiket bat», sakatu goiko itzulketen zerrenda eta hautatu itzulketa. Itzuli gainerakoa edo sakatu «Gelditu hemen» edo «Amaitu». Ezin bada, jarraitu argibideei eta sakatu «Egiaztatu berriro».${MORE_EU}`,
     "gl-ES": `Hai máis dunha hora que se lle devolveron {moneyBack:money} a un cliente, pero a devolución segue sen rematar e aínda non se emitiu o seu documento. Nun punto de venda, abre «Busca unha conta», toca a franxa de devolucións e escolle a devolución. Devolve o resto, ou preme «Para aquí» ou «Remata». Se ningunha destas opcións está dispoñible, segue o que se indica e preme alí «Comproba de novo».${MORE_GL}`,
   },
   "invoice_correction.filing_refused": {
@@ -1409,7 +1409,7 @@ export const ALERT_MESSAGES: Readonly<
     es: `Se devolvieron {moneyBack:money} a un cliente, pero no se ha podido emitir el documento de esa devolución. No vuelvas a devolver el dinero. En una caja, abre Buscar cuenta, toca la franja de devoluciones de arriba y elígela. Si ofrece Terminar, púlsalo. Si no, sigue lo que indica y pulsa allí Comprobar de nuevo.${MORE_ES}`,
     "ca-ES": `S’han retornat {moneyBack:money} a un client, però no se n’ha pogut emetre el document. No tornis a retornar els diners. En una caixa, obre «Cerca un compte», toca la franja de devolucions en curs de la part superior i tria la devolució. Si apareix «Acaba», prem-lo. Si no, segueix les indicacions i prem «Comprova-ho de nou» allà.${MORE_CA}`,
     "ca-ES-valencia": `S’han retornat {moneyBack:money} a un client, però no se n’ha pogut emetre el document. No tornes a retornar els diners. En una caixa, obri «Busca un compte», toca la franja de devolucions en curs de la part superior i tria la devolució. Si apareix «Acaba», prem-lo. Si no, seguix les indicacions i prem «Comprova-ho de nou» allí.${MORE_CA}`,
-    "eu-ES": `Bezero bati {moneyBack:money} itzuli zaizkio, baina ezin izan da agiria jaulki. Ez itzuli dirua berriz. Terminal batean, ireki «Bilatu kontu bat», sakatu goiko itzulketen zerrenda eta hautatu itzulketa. «Amaitu» agertzen bada, sakatu. Bestela, jarraitu argibideei eta sakatu «Egiaztatu berriro».${MORE_EU}`,
+    "eu-ES": `Bezero bati {moneyBack:money} itzuli zaizkio, baina ezin izan da agiria jaulki. Ez itzuli dirua berriz. Terminal batean, ireki «Bilatu kontu edo tiket bat», sakatu goiko itzulketen zerrenda eta hautatu itzulketa. «Amaitu» agertzen bada, sakatu. Bestela, jarraitu argibideei eta sakatu «Egiaztatu berriro».${MORE_EU}`,
     "gl-ES": `Devolvéronse {moneyBack:money} a un cliente, pero non se puido emitir o documento. Non volvas devolver os cartos. Nun punto de venda, abre «Busca unha conta», toca a franxa de devolucións e escolle a devolución. Se aparece «Remata», prémeo. Se non, segue o que se indica e preme alí «Comproba de novo».${MORE_GL}`,
   },
   "route.dish_not_sent": {
@@ -1882,7 +1882,7 @@ export const ALERT_MESSAGES: Readonly<
         "ca-ES-valencia":
           "La correcció de factura {invoice} espera a la impressora d’oficina «{printer}», que té un treball anterior retingut. {hold:printer_hold} La factura s’imprimirà després d’aquell treball. Per a donar al client la factura impresa a la impressora de tiquets, obri-la en «Busca un compte» en una caixa.",
         "eu-ES":
-          "Fakturaren zuzenketa ({invoice}): «{printer}» bulegoko inprimagailuaren zain dago, aurreko lan bat atxikita duelako. {hold:printer_hold} Faktura haren ondoren inprimatuko da. Bezeroari faktura tiketen inprimagailuan emateko, ireki terminal bateko «Bilatu kontu bat» atalean.",
+          "Fakturaren zuzenketa ({invoice}): «{printer}» bulegoko inprimagailuaren zain dago, aurreko lan bat atxikita duelako. {hold:printer_hold} Faktura haren ondoren inprimatuko da. Bezeroari faktura tiketen inprimagailuan emateko, ireki terminal bateko «Bilatu kontu edo tiket bat» atalean.",
         "gl-ES":
           "A factura rectificativa {invoice} está pendente da impresora de oficina «{printer}», que ten un traballo anterior en espera. {hold:printer_hold} A factura imprimirase despois dese traballo. Para entregarlle ao cliente a factura pola impresora de tíckets, ábrea en «Busca unha conta» nun punto de venda.",
       },
@@ -1895,7 +1895,7 @@ export const ALERT_MESSAGES: Readonly<
         "ca-ES-valencia":
           "La correcció de factura per substitució {invoice} espera a la impressora d’oficina «{printer}», que té un treball anterior retingut. {hold:printer_hold} La factura s’imprimirà després d’aquell treball. Per a donar al client la factura impresa a la impressora de tiquets, obri-la en «Busca un compte» en una caixa.",
         "eu-ES":
-          "Fakturaren zuzenketa ordezkapen bidez ({invoice}): «{printer}» bulegoko inprimagailuaren zain dago, aurreko lan bat atxikita duelako. {hold:printer_hold} Faktura haren ondoren inprimatuko da. Bezeroari faktura tiketen inprimagailuan emateko, ireki terminal bateko «Bilatu kontu bat» atalean.",
+          "Fakturaren zuzenketa ordezkapen bidez ({invoice}): «{printer}» bulegoko inprimagailuaren zain dago, aurreko lan bat atxikita duelako. {hold:printer_hold} Faktura haren ondoren inprimatuko da. Bezeroari faktura tiketen inprimagailuan emateko, ireki terminal bateko «Bilatu kontu edo tiket bat» atalean.",
         "gl-ES":
           "A factura rectificativa por substitución {invoice} está pendente da impresora de oficina «{printer}», que ten un traballo anterior en espera. {hold:printer_hold} A factura imprimirase despois dese traballo. Para entregarlle ao cliente a factura pola impresora de tíckets, ábrea en «Busca unha conta» nun punto de venda.",
       },
@@ -1908,7 +1908,7 @@ export const ALERT_MESSAGES: Readonly<
         "ca-ES-valencia":
           "La factura d’anul·lació {invoice} espera a la impressora d’oficina «{printer}», que té un treball anterior retingut. {hold:printer_hold} La factura s’imprimirà després d’aquell treball. Per a donar al client la factura impresa a la impressora de tiquets, obri-la en «Busca un compte» en una caixa.",
         "eu-ES":
-          "Baliogabetze-faktura ({invoice}): «{printer}» bulegoko inprimagailuaren zain dago, aurreko lan bat atxikita duelako. {hold:printer_hold} Faktura haren ondoren inprimatuko da. Bezeroari faktura tiketen inprimagailuan emateko, ireki terminal bateko «Bilatu kontu bat» atalean.",
+          "Baliogabetze-faktura ({invoice}): «{printer}» bulegoko inprimagailuaren zain dago, aurreko lan bat atxikita duelako. {hold:printer_hold} Faktura haren ondoren inprimatuko da. Bezeroari faktura tiketen inprimagailuan emateko, ireki terminal bateko «Bilatu kontu edo tiket bat» atalean.",
         "gl-ES":
           "A factura de anulación {invoice} está pendente da impresora de oficina «{printer}», que ten un traballo anterior en espera. {hold:printer_hold} A factura imprimirase despois dese traballo. Para entregarlle ao cliente a factura pola impresora de tíckets, ábrea en «Busca unha conta» nun punto de venda.",
       },
@@ -2070,7 +2070,7 @@ export const ALERT_WORDS: Readonly<
         en: "Another box may be writing this venue's copy to the same backup location. Use “Change backup location” in Backups only if you know this box is serving the venue.",
         es: "Puede que otro servidor esté guardando la copia de este local en la misma ubicación de la copia de seguridad. Usa «Cambiar la ubicación de la copia de seguridad» en Copias de seguridad solo si sabes que este servidor atiende al local.",
         "eu-ES":
-          "Baliteke beste zerbitzari bat lokal honetako kopia segurtasun-kopien kokaleku berean idazten aritzea. Erabili «Aldatu segurtasun-kopien kokalekua» Segurtasun-kopiak atalean soilik ziur bazaude lokalak zerbitzari hau erabiltzen duela.",
+          "Baliteke beste zerbitzari bat lokal honetako kopia segurtasun-kopien kokapen berean idazten aritzea. Erabili «Aldatu segurtasun-kopien kokapena» Segurtasun-kopiak atalean soilik ziur bazaude lokalak zerbitzari hau erabiltzen duela.",
         "gl-ES":
           "Pode que outro servidor estea a gardar a copia deste local na mesma localización das copias de seguridade. Usa «Cambia a localización das copias de seguridade», en «Copias de seguridade», só se sabes que este servidor é o que atende o local.",
         "ca-ES":
@@ -2106,7 +2106,7 @@ export const ALERT_WORDS: Readonly<
         en: "The continuous copy has not started because this folder in your backup location holds a copy Waitron cannot use.",
         es: "La copia continua no se ha iniciado porque esta carpeta de la ubicación de la copia de seguridad contiene una copia que Waitron no puede usar.",
         "eu-ES":
-          "Etengabeko kopia ez da hasi. Segurtasun-kopien kokalekuko karpeta honetan Waitronek erabili ezin duen kopia bat dago.",
+          "Etengabeko kopia ez da hasi. Segurtasun-kopien kokapeneko karpeta honetan Waitronek erabili ezin duen kopia bat dago.",
         "gl-ES":
           "A copia continua non se iniciou porque este cartafol da localización das copias de seguridade contén unha copia que Waitron non pode usar.",
         "ca-ES":
@@ -2781,7 +2781,7 @@ export const ALERT_WORDS: Readonly<
     otherwise: {
       en: "moved",
       es: "cambiado",
-      "eu-ES": "aldaketa",
+      "eu-ES": "noranzko ezezaguna",
       "gl-ES": "axustado",
       "ca-ES": "ajustat",
     },
@@ -2811,7 +2811,7 @@ export const SETTLE_OVERPAID = {
   es: "Resuélvelas en Buscar cuenta en una caja.",
   "ca-ES": "Resol-los a «Cerca un compte» en una caixa.",
   "ca-ES-valencia": "Resol-los a «Busca un compte» en una caixa.",
-  "eu-ES": "Kitatu terminal bateko «Bilatu kontu bat» atalean.",
+  "eu-ES": "Kitatu terminal bateko «Bilatu kontu edo tiket bat» atalean.",
   "gl-ES": "Resólveas en «Busca unha conta» nun punto de venda.",
   one: {
     param: "count",
@@ -2819,7 +2819,7 @@ export const SETTLE_OVERPAID = {
     es: "Resuélvela en Buscar cuenta en una caja.",
     "ca-ES": "Resol-lo a «Cerca un compte» en una caixa.",
     "ca-ES-valencia": "Resol-lo a «Busca un compte» en una caixa.",
-    "eu-ES": "Kitatu terminal bateko «Bilatu kontu bat» atalean.",
+    "eu-ES": "Kitatu terminal bateko «Bilatu kontu edo tiket bat» atalean.",
     "gl-ES": "Resólvea en «Busca unha conta» nun punto de venda.",
   },
 };

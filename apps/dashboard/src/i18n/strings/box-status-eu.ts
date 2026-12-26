@@ -41,7 +41,7 @@ export const basqueBoxStatus = {
   "box_status.network.copy_io": "Ezin izan da abiorako kopia idatzi.",
   "box_status.network.copy_unverified": "Ezin izan da idatzitako abiorako kopia egiaztatu.",
   "box_status.network.copy_unsafe":
-    "Ezin izan da egiaztatu abioko unitatean edo kopiaren kokalekuan idatz daitekeen.",
+    "Ezin izan da egiaztatu abioko unitatean edo kopiaren kokapenean idatz daitekeen.",
   "box_status.network.scan_failed": "Ezin izan dira wifi-sareak kargatu.",
   "box_status.network.scan": "Bilatu wifi-sareak",
   "box_status.network.scan_again": "Bilatu berriro",
@@ -237,7 +237,7 @@ export const basqueBoxStatus = {
   "box_status.shutdown.checking_pair":
     "Waitron lana amaitzeko zain dago azken segurtasun-kopia eta ordezko zerbitzariaren kopia egiaztatzeko. Utzi bi zerbitzariak piztuta.",
   "box_status.shutdown.bucket_check":
-    "Waitronek egiaztatuko du segurtasun-kopiaren kokalekuan azken eguneratzea dagoela, zerbitzaria itzaltzeko esan aurretik.",
+    "Waitronek egiaztatuko du segurtasun-kopien kokapenean azken eguneratzea dagoela, zerbitzaria itzaltzeko esan aurretik.",
   "box_status.shutdown.checking_bucket":
     "Waitron etengabeko kopia egiaztatzen ari da azken segurtasun-kopiaren ondoren. Utzi zerbitzaria piztuta.",
   "box_status.shutdown.retry_check": basqueServers["servers.join_check_again"],

@@ -2931,7 +2931,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "A copia continua non pode usar un destes axustes tal como está.",
   },
   "backup.stream_test_failed": {
-    "eu-ES": "Segurtasun-kopiaren kokalekuak ez du proba gainditu.",
+    "eu-ES": "Segurtasun-kopien kokapenak ez du proba gainditu.",
     en: "Your backup location failed the test.",
     es: "La ubicación de la copia de seguridad no ha superado la prueba.",
     "ca-ES": "La ubicació de la còpia de seguretat no ha superat la prova.",
@@ -3144,7 +3144,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Non se pode ler a configuración gardada da copia continua.",
   },
   "backup.stream_request_failed": {
-    "eu-ES": "Segurtasun-kopiaren kokalekura egindako eskaerak huts egin du.",
+    "eu-ES": "Segurtasun-kopien kokapenera egindako eskaerak huts egin du.",
     en: "The request to your backup location failed.",
     es: "Ha fallado la solicitud a la ubicación de la copia de seguridad.",
     "ca-ES": "Ha fallat la sol·licitud a la ubicació de la còpia de seguretat.",
@@ -3524,7 +3524,7 @@ export const CODE_MESSAGES: Readonly<
   },
   "membership.reset_statement_required": {
     "eu-ES":
-      "Zerbitzari hau lehen nagusia zen eta ez ditu fakturen erregistroak eta lanorduak itzuli. Ez da kendu. Ez dago baieztatuta datuak ezabatu diren edo betiko itzalita geratuko den. Datuekin piztuz gero, zerbitzari nagusiarekin batera sal lezake.",
+      "Zerbitzari hau lehen nagusia zen eta ez ditu fakturazio-erregistroak eta lanorduak itzuli. Ez da kendu. Ez dago baieztatuta datuak ezabatu diren edo betiko itzalita geratuko den. Datuekin piztuz gero, zerbitzari nagusiarekin batera sal lezake.",
     en: "This box was the main box before and has not returned its invoice records and working hours, so it was not removed. There is no confirmation that it has been wiped or will stay off permanently. If switched on with its data, it could sell beside the main box.",
     es: "Este servidor fue el servidor principal y no ha devuelto sus registros de facturación y horas trabajadas, así que no se ha retirado. No se ha confirmado que se haya borrado o que vaya a permanecer apagado. Si se enciende con sus datos, podría vender a la vez que el servidor principal.",
     "ca-ES":
@@ -3669,7 +3669,7 @@ export const CODE_MESSAGES: Readonly<
   },
   "mirror.bucket_stream_active": {
     "eu-ES":
-      "Ezin da ordezko zerbitzaririk gehitu segurtasun-kopiaren kokalekurako etengabeko kopia aktibo dagoen bitartean.",
+      "Ezin da ordezko zerbitzaririk gehitu segurtasun-kopien kokapenerako etengabeko kopia aktibo dagoen bitartean.",
     en: "A spare cannot be added while continuous copy to your backup location is on.",
     es: "No se puede añadir un servidor de reserva mientras la copia continua a la ubicación de la copia de seguridad esté activada.",
     "ca-ES":
@@ -3790,7 +3790,7 @@ export const CODE_MESSAGES: Readonly<
   },
   "handover.return_outstanding": {
     "eu-ES":
-      "Azken eskualdatzea aurreko zerbitzari nagusiak fakturen erregistroak eta lanorduak itzultzeko zain dago oraindik. Zerbitzari nagusi hau abiarazteko erabilitako kopiaren ondoren jasotako fakturen erregistroak eta lanorduak aurreko zerbitzarian soilik egongo dira itzuli arte.",
+      "Azken eskualdatzea aurreko zerbitzari nagusiak fakturazio-erregistroak eta lanorduak itzultzeko zain dago oraindik. Zerbitzari nagusi hau abiarazteko erabilitako kopiaren ondoren jasotako fakturazio-erregistroak eta lanorduak aurreko zerbitzarian soilik egongo dira itzuli arte.",
     en: "The last handover is still waiting for the old main box to return its invoice records and working hours. Invoice records and working hours recorded after the copy used to start this main box stay only on the old box until returned.",
     es: "El último traspaso sigue esperando a que el servidor principal anterior devuelva sus registros de facturación y horas trabajadas. Los registros y las horas posteriores a la copia con la que empezó este servidor principal solo están en el servidor anterior hasta que se devuelvan.",
     "ca-ES":
@@ -3802,7 +3802,7 @@ export const CODE_MESSAGES: Readonly<
   },
   "handover.reset_loss_unaccepted": {
     "eu-ES":
-      "Aurreko zerbitzari nagusiak ez ditu fakturen erregistro eta lanordu guztiak itzuli. Ez zaio bere datuak ezabatzeko eskatu.",
+      "Aurreko zerbitzari nagusiak ez ditu fakturazio-erregistro eta lanordu guztiak itzuli. Ez zaio bere datuak ezabatzeko eskatu.",
     en: "The old main box has not returned all its invoice records and working hours, so it was not asked to wipe itself.",
     es: "El servidor principal anterior no ha devuelto todos sus registros de facturación y horas trabajadas, así que no se le ha pedido que se borre.",
     "ca-ES":
@@ -3910,7 +3910,7 @@ export const CODE_MESSAGES: Readonly<
   },
   "handover.return_not_outstanding": {
     "eu-ES":
-      "Hemen ez dago zerbitzari horrek fakturen erregistroak eta lanorduak itzultzeko zain dagoen eskualdatzerik. Ez da ezer aldatu.",
+      "Hemen ez dago zerbitzari horrek fakturazio-erregistroak eta lanorduak itzultzeko zain dagoen eskualdatzerik. Ez da ezer aldatu.",
     en: "No handover here is waiting for that box to return its invoice records and working hours, so nothing was changed.",
     es: "Ningún traspaso de este servidor está esperando a que ese servidor devuelva sus registros de facturación y horas trabajadas, así que no se ha cambiado nada.",
     "ca-ES":
@@ -3962,7 +3962,7 @@ export const CODE_MESSAGES: Readonly<
   },
   "box.shutdown_bucket_unchecked": {
     "eu-ES":
-      "Waitron-ek ezin izan du baieztatu segurtasun-kopiaren kokalekuak azken eguneratzea jaso duen.",
+      "Waitron-ek ezin izan du baieztatu segurtasun-kopien kokapenak azken eguneratzea jaso duen.",
     en: "Waitron could not confirm that your backup location received the final update.",
     es: "Waitron no pudo confirmar que la ubicación de la copia de seguridad recibió la última actualización.",
     "ca-ES":
