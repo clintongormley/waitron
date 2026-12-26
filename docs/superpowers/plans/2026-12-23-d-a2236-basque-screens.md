@@ -342,6 +342,7 @@ with one second left and the last-seen time on a phone.
     - packages/venue-service/src/dashboard/paint-grid-add-hours.ts
     - packages/venue-service/src/dashboard/paint-grid.keyboard.test.ts
     - packages/venue-service/src/dashboard/periods-list.test.ts
+    - packages/venue-service/src/dashboard/station-delete-copy.test.ts
     - packages/venue-service/src/holiday-naming*.ts
     - packages/country-es/src/data/holiday-names-eu.ts
     - packages/country-es/src/holidays.test.ts
