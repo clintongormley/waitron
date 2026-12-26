@@ -51,7 +51,7 @@ export const restoreEn = {
   "restore.backup_file": "Backup file",
   "restore.backup_file_help_label": "Help with backup file",
   "restore.backup_file_help":
-    "The list shows the backup files on USB sticks or drives plugged into this box, and the file you upload. Choose the backup from the box you are recovering. If the backup is in off-box storage, download the file first. A file over 4\u00a0GB needs a USB stick.",
+    "The list shows the backup files on USB sticks or drives plugged into this box, and the file you upload. Choose the backup from the box you are recovering. A file over 4\u00a0GB needs a USB stick.",
   "restore.backup_file_missing": "Choose a backup file.",
   "restore.backup": "Backup",
   "restore.show_more": "Show more",
@@ -214,7 +214,7 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore.backup_file": "Archivo de copia de seguridad",
   "restore.backup_file_help_label": "Ayuda sobre el archivo de copia de seguridad",
   "restore.backup_file_help":
-    "La lista muestra los archivos de copia de seguridad de las memorias USB o discos conectados a este servidor, y el archivo que subas. Elige la copia del servidor que estás recuperando. Si la copia está en el almacenamiento fuera del servidor, descarga antes el archivo. Un archivo de más de 4\u00a0GB necesita una memoria USB.",
+    "La lista muestra los archivos de copia de seguridad de las memorias USB o discos conectados a este servidor, y el archivo que subas. Elige la copia del servidor que estás recuperando. Un archivo de más de 4\u00a0GB necesita una memoria USB.",
   "restore.backup_file_missing": "Elige un archivo de copia de seguridad.",
   "restore.backup": "Copia de seguridad",
   "restore.show_more": "Mostrar más",
@@ -380,7 +380,7 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore.backup_file": "Fitxer de còpia de seguretat",
   "restore.backup_file_help_label": "Ajuda sobre el fitxer de còpia de seguretat",
   "restore.backup_file_help":
-    "La llista mostra les còpies de les memòries USB o les unitats connectades a aquest servidor, i el fitxer que pugis. Tria la còpia del servidor que vols recuperar. Si la còpia és a l’emmagatzematge fora del servidor, baixa abans el fitxer. Un fitxer de més de 4\u00a0GB necessita una memòria USB.",
+    "La llista mostra les còpies de les memòries USB o les unitats connectades a aquest servidor, i el fitxer que pugis. Tria la còpia del servidor que vols recuperar. Un fitxer de més de 4\u00a0GB necessita una memòria USB.",
   "restore.backup_file_missing": "Tria un fitxer de còpia de seguretat.",
   "restore.backup": "Còpia de seguretat",
   "restore.show_more": "Mostra’n més",
@@ -503,7 +503,7 @@ export const restoreValencia = {
   "restore.preview_no_master_key": "Esta còpia no conté cap clau mestra.",
   "restore.replace_warning": "La restauració substituïx la base de dades que ja hi ha al servidor.",
   "restore.backup_file_help":
-    "La llista mostra les còpies de les memòries USB o les unitats connectades a este servidor, i el fitxer que puges. Tria la còpia del servidor que vols recuperar. Si la còpia és a l’emmagatzematge fora del servidor, baixa abans el fitxer. Un fitxer de més de 4\u00a0GB necessita una memòria USB.",
+    "La llista mostra les còpies de les memòries USB o les unitats connectades a este servidor, i el fitxer que puges. Tria la còpia del servidor que vols recuperar. Un fitxer de més de 4\u00a0GB necessita una memòria USB.",
   "restore.drive.none_found":
     "No s’ha trobat cap fitxer de còpia de seguretat a les memòries USB o les unitats connectades a este servidor.",
   "restore.drive.none_found_spare":

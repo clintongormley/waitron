@@ -22,7 +22,7 @@ afterEach(() => {
 });
 
 describe("setup-role-screen", () => {
-  it("offers the continuous copy first, then a backup file, then a mirror", async () => {
+  it("offers backups in your own storage first, then a backup file, then a mirror", async () => {
     const { el } = await mountWidget<SetupRoleScreen>("setup-role-screen", {});
     expect(
       [...el.shadowRoot!.querySelectorAll<HTMLElement>("wt-choice-row")].map(
@@ -38,7 +38,7 @@ describe("setup-role-screen", () => {
     expect(
       [...el.shadowRoot!.querySelectorAll("wt-choice-row")].map((row) => row.textContent!.trim()),
     ).toEqual([
-      "The continuous copy in your own storage.",
+      "The backups in your own storage.",
       "A backup file, or a copy in Waitron Cloud.",
       "For a restaurant whose main box is still working.",
     ]);
@@ -99,7 +99,7 @@ describe("setup-role-screen in Spanish", () => {
     });
     expect(row(el, "choose-restore-bucket")).toEqual({
       heading: "Restaurar desde mi ubicación de la copia de seguridad",
-      copy: "La copia continua de tu propio almacenamiento.",
+      copy: "Las copias de seguridad de tu propio almacenamiento.",
     });
     expect(text(q(el, "[data-test=back]")!)).toBe("Volver");
   });

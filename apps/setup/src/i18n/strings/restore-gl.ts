@@ -53,7 +53,7 @@ export const restoreGl: Record<keyof typeof restoreEn, string> = {
   "restore.backup_file": "Ficheiro de copia de seguridade",
   "restore.backup_file_help_label": "Axuda sobre o ficheiro de copia de seguridade",
   "restore.backup_file_help":
-    "A lista amosa os ficheiros de copia de seguridade das memorias USB ou discos conectados a este servidor, e o ficheiro que subas. Escolle a copia do servidor que estás recuperando. Se a copia está no almacenamento fóra do servidor, descarga antes o ficheiro. Un ficheiro de máis de 4\u00a0GB necesita unha memoria USB.",
+    "A lista amosa os ficheiros de copia de seguridade das memorias USB ou discos conectados a este servidor, e o ficheiro que subas. Escolle a copia do servidor que estás recuperando. Un ficheiro de máis de 4\u00a0GB necesita unha memoria USB.",
   "restore.backup_file_missing": "Escolle un ficheiro de copia de seguridade.",
   "restore.backup": "Copia de seguridade",
   "restore.show_more": "Amosa máis",
