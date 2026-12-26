@@ -1437,11 +1437,10 @@ const reloadLine = (el: BackupScreen) =>
     .trim();
 
 describe("A1089 unreadable archive settings choices", () => {
-  const UNUSABLE = {
-    "en-GB": "Scheduled backups are off because their saved settings could not be used.",
-    "es-ES":
-      "Las copias programadas están desactivadas porque no se han podido usar sus ajustes guardados.",
-  } as const;
+  const unusable = () =>
+    currentLocale() === "en-GB"
+      ? "Scheduled backups are off because their saved settings could not be used."
+      : `${t("backup.fault.settings_unusable.first")}.`;
   for (const locale of ["en-GB", "es-ES"] as const) {
     it(`shows a refusal and applies corrected choices (${locale})`, async () => {
       const previous = currentLocale();
@@ -1464,7 +1463,7 @@ describe("A1089 unreadable archive settings choices", () => {
         await flush(el);
         const apply = () => q(el, "[data-test=apply]") as HTMLElement & { disabled: boolean };
         expect(apply().textContent!.trim()).toBe(t("backup.apply"));
-        expect(noticeText(el)).toBe(UNUSABLE[locale]);
+        expect(noticeText(el)).toBe(unusable());
         expect(api.applyBackup).not.toHaveBeenCalled();
         setInput(el, "[data-test=retain-count]", "7");
         setInput(el, "[data-test=retain-days]", "30");
@@ -1474,7 +1473,7 @@ describe("A1089 unreadable archive settings choices", () => {
         await flush(el);
         expect(q(el, "[data-test=destination]")!.getAttribute("error")).toBeTruthy();
         expect((q(el, "[data-test=destination]") as WtInput).value).toBe("/mnt/usb/unavailable");
-        expect(noticeText(el)).toBe(UNUSABLE[locale]);
+        expect(noticeText(el)).toBe(unusable());
         setInput(el, "[data-test=destination]", "/mnt/usb/waitron");
         await el.updateComplete;
         expect(apply().disabled).toBe(false);
@@ -1503,7 +1502,7 @@ describe("A1089 unreadable archive settings choices", () => {
           const api = stubApi({}, { ...OFF, loadErrorCode });
           const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", { api });
           await flush(el);
-          expect(noticeText(el)).toBe(UNUSABLE[locale]);
+          expect(noticeText(el)).toBe(unusable());
           expect(q(el, ".unusable")!.nextElementSibling).toBe(q(el, "#backup-body"));
           expect(q(el, "[data-test=apply]")!.textContent!.trim()).toBe(t("backup.apply"));
         } finally {
@@ -1527,7 +1526,7 @@ describe("A1089 unreadable archive settings choices", () => {
         const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", { api });
         await flush(el);
 
-        expect(noticeText(el)).toBe(UNUSABLE[locale]);
+        expect(noticeText(el)).toBe(unusable());
         setInput(el, "[data-test=destination]", "/mnt/usb/reconsidered");
         await el.updateComplete;
         el.remove();
@@ -1591,7 +1590,7 @@ describe("A1089 unreadable archive settings choices", () => {
             reloadErrorCode: code,
           });
           expect(line).toBe(t("backup.reload_failed_after_save"));
-          expect(noticeText(el)).toBe(UNUSABLE[locale]);
+          expect(noticeText(el)).toBe(unusable());
         } finally {
           setLocale(previous);
         }

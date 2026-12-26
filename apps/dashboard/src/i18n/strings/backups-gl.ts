@@ -60,7 +60,6 @@ export const galicianBackups = {
     "En {menu}, {dish} custa {draft} no borrador e {live} na carta publicada.",
   "backup.configuration.request_error": "Non se puido crear a exportación da configuración.",
   "backup.configuration.too_large": "A exportación da configuración ocupa máis de 64 MB.",
-  "backup.status.state": galicianSignInAndShell["nav.backup"],
   "backup.run_now": "Fai unha copia agora",
   "backup.download.preparing": "Preparando o ficheiro…",
   "backup.download.leave":
