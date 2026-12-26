@@ -1,3 +1,5 @@
+import { mergeCheckedBills } from "./bill-actions.js";
+import { readBillEditState } from "./bill-editing.js";
 import { payingPhone } from "./guest-payment.js";
 import { recordTableSettlement } from "./till-sale.js";
 import { defaultLayout } from "./testing/floor-sets.js";
@@ -221,7 +223,7 @@ it("ends old scans on replacement but keeps the ordering phone's open bill payab
   expect((await resolveVisit(db, ring, visit.pass, at.getTime())).bills).toHaveLength(2);
   await inTx((tx) => tableCodes(tx, ring, true));
   const ended = { status: 410, error: "visit.ended" };
-  expect.soft(await resolveVisit(db, ring, visit.pass, at.getTime(), billId)).toEqual({
+  expect(await resolveVisit(db, ring, visit.pass, at.getTime(), billId)).toEqual({
     status: 400,
     error: "request.invalid",
     field: "billId",
@@ -238,28 +240,32 @@ it("ends old scans on replacement but keeps the ordering phone's open bill payab
   expect(
     await inTx((tx) => payingPhone(tx, { ring, pass: visit.pass, language: "en" }, at, seat.tabId)),
   ).toBe(visit.phoneId);
+  await expect(
+    inTx((tx) => payingPhone(tx, { ring, pass: visit.pass, language: "en" }, at, billId)),
+  ).rejects.toMatchObject({ status: 401, code: "pass.invalid" });
   const call = (what: "waiter" | "bill") =>
     inTx((tx) => tableSummary(ring)(tx, visit.pass, at, seat.tabId, "en", what));
-  expect.soft(await call("waiter")).toMatchObject({ table: { call: "calling" } });
-  expect.soft(await call("bill")).toMatchObject({ table: { billRequested: true } });
+  expect(await call("waiter")).toMatchObject({ table: { call: "calling" } });
+  expect(await call("bill")).toMatchObject({ table: { billRequested: true } });
   expect(await send((await scan(seat.tableId)).pass)).toHaveProperty("lineIds");
-  await db
-    .update(workingOrders)
-    .set({ status: "abandoned", mergedIntoBillId: seat.tabId })
-    .where(eq(workingOrders.id, billId));
-  expect
-    .soft(await resolveVisit(db, ring, visit.pass, at.getTime(), billId))
-    .toMatchObject({ billId: seat.tabId });
-  await db.update(workingOrders).set({ status: "placed" }).where(eq(workingOrders.id, seat.tabId));
-  expect
-    .soft(await resolveVisit(db, ring, visit.pass, at.getTime(), seat.tabId))
-    .toMatchObject({ billId: seat.tabId });
+  await inTx(async (tx) =>
+    mergeCheckedBills(tx, v.cfg, billId, seat.tabId, {
+      operatorId: ALEX,
+      expectedEdits: [await readBillEditState(tx, seat.tabId), await readBillEditState(tx, billId)],
+      invoiceChoice: undefined,
+    }),
+  );
+  expect(await resolveVisit(db, ring, visit.pass, at.getTime(), seat.tabId)).toMatchObject({
+    billId,
+  });
+  await db.update(workingOrders).set({ status: "placed" }).where(eq(workingOrders.id, billId));
+  expect(await resolveVisit(db, ring, visit.pass, at.getTime(), billId)).toMatchObject({ billId });
   await db
     .update(workingOrders)
     .set({ status: "settled", settledAt: at.toISOString() })
-    .where(eq(workingOrders.id, seat.tabId));
+    .where(eq(workingOrders.id, billId));
   expect(await resolveVisit(db, ring, visit.pass, at.getTime())).toMatchObject({
-    bills: [{ billId: seat.tabId, paid: true }],
+    bills: [{ billId, paid: true }],
   });
   expect(await resolveVisit(db, ring, other.pass, at.getTime())).toEqual(ended);
   await db

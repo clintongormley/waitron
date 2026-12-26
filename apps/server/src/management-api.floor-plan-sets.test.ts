@@ -375,7 +375,11 @@ describe("/management-api/floor-plan-sets/:setId/zones/:zoneId/floor-plan", () =
 it("reports table address readiness without sharing the hostname or requiring menu access", async () => {
   const read = (cookie = managerCookie) =>
     app.request("/management-api/table-codes/address", { headers: { cookie } });
-  expect((await read(staffCookie)).status).toBe(403);
+  const denied = await read(staffCookie);
+  expect(denied.status).toBe(403);
+  expect(await denied.json()).toMatchObject({
+    error: { code: "authorization.not_permitted", params: { permission: "venue.configure" } },
+  });
   customerMenuStatus.mockResolvedValueOnce({ status: "disconnected" });
   expect(await (await read()).json()).toEqual({ status: "disconnected" });
   customerMenuStatus.mockResolvedValueOnce({ status: "remote_off" });

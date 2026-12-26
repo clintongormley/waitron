@@ -159,6 +159,7 @@ Root guards: `staff-catalogues`, `english-only`, `product-file-size`, `live-subs
 ## 9. Tasks: second pull request
 
 **26 December, A2376:** Check that a saved `on_their_own` zone shows **On their own** in the row and selects it in the window. The hidden first part shows **Once a waiter seats them** in the row and selects neither option.
+
 It starts only when section 5 is on main. Read those routes again first.
 **Task 10. Device and On their own.** The field starts on the device the other zones use, if they all use one and it is offered here; otherwise on the only device there is; otherwise empty and required. Off keeps the saved device by not sending it. The box cannot tell "never chosen" from "Any till" in a zone that is off, so that zone starts by the same rule.
 - Zone window tests: each starting choice, `null` for Any till, the empty field's error, and a deleted device shown as Any till. Each fails: no field.
