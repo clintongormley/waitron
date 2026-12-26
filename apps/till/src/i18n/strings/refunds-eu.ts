@@ -50,8 +50,6 @@ export const basqueRefunds = {
   "give_back.next": "Hurrengoa",
   "give_back.next_amount": "Hurrengoa · {amount}",
   "give_back.back_to": "Itzuli beharreko ordainketa",
-  "give_back.way_cash": "Diru-tiraderatik",
-  "give_back.way_reader": "Txartel-irakurgailuaren bidez",
   "give_back.method_cash": "Eskudirua",
   "give_back.method_card": "Txartela",
   "give_back.method_terminal": "Beste datafono bat",
@@ -370,6 +368,8 @@ export const basqueRefunds = {
   "refund_payout.no_drawer": "Gailu honek ez du diru-tiraderarik esleituta.",
   "refund_payout.pin": "Sartu «Egin itzulketak eskudirutan» baimena duen pertsona baten PINa",
   "bill_refund.done_cash": "Eskudirutan {amount} itzuli da.",
+  "bill_refund.done_outside": "Waitronetik kanpo {amount} itzuli da.",
+  "bill_refund.record_outside": "Erregistratu itzulitako {amount}",
   "bill_refund.done_card": "Txartelera {amount} itzuli da.",
   "bill_refund.done_terminal":
     "Datafonoan egindako {amount} zenbatekoko itzulketa erregistratu da.",

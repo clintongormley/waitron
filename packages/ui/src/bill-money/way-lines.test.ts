@@ -2,7 +2,7 @@ import { expect, it, vi } from "vitest";
 import { render } from "lit";
 import { refundChoices, wayLines } from "./way-lines.js";
 
-const cash = { id: "cash", name: "Cash", detail: "Drawer", most: "12.00", choose: vi.fn() };
+const cash = { id: "cash", name: "Cash", most: "12.00", choose: vi.fn() };
 const card = { id: "card", name: "Card", detail: "Terminal", most: "7.50", choose: vi.fn() };
 
 it("shows a single available method as text without a choice", () => {
@@ -26,6 +26,7 @@ it("names the group and shows the selected method and each limit", () => {
     selected: false,
     disabled: false,
   });
+  expect(tiles[0]!.querySelector("[slot=detail]")).toBeNull();
   expect(tiles[1]).toMatchObject({ label: "Card", hint: "up to €7.50", selected: true });
   expect(tiles[1]!.querySelector("[slot=detail]")?.textContent).toBe("Terminal");
   tiles[0]!.click();

@@ -279,7 +279,7 @@ describe("what is back and what is left", () => {
     expect(root(el).querySelector("[data-left]")).toBeNull();
     expect(refundLabel(el)).toBe("Refund €6.05");
     expect(offered(el, "card")).toBe("Card ending 0042 up to €6.05");
-    expect(hint(el, "card")).toBe(t("give_back.way_reader"));
+    expect(hint(el, "card")).toBe("");
     expect(api.giveInvoiceCorrectionCash).not.toHaveBeenCalled();
     expect(api.refundTransaction).not.toHaveBeenCalled();
   });
@@ -879,7 +879,6 @@ describe("cash", () => {
     } as never);
     const { el } = await mount(OPEN, api);
 
-    expect(hint(el, "cash")).toBe(t("give_back.way_cash"));
     press(el, "cash");
     await vi.waitFor(() =>
       expect(text(root(el).querySelector("[data-cash-given]"))).toBe(
@@ -1464,7 +1463,6 @@ describe("a card", () => {
       refused("authorization.not_permitted", { permission: "sale.refund" }),
     );
     const { el } = await mount(OPEN, api);
-    expect(hint(el, "card")).toBe(t("give_back.way_terminal"));
 
     press(el, "card");
     await vi.waitFor(() => expect(root(el).querySelector("[data-terminal]")).not.toBeNull());
@@ -1507,7 +1505,6 @@ describe("a card", () => {
     const { el } = await mount(OPEN, api, EVERY_METHOD, undefined, {
       permissions: ["payment.take", "sale.refund"],
     });
-    expect(hint(el, "card")).toBe(t("give_back.way_terminal"));
 
     press(el, "card");
     await vi.waitFor(() => expect(root(el).querySelector("[data-terminal]")).not.toBeNull());
@@ -1522,7 +1519,6 @@ describe("a card", () => {
     const { el } = await mount(OPEN, api, EVERY_METHOD, undefined, {
       permissions: ["payment.take"],
     });
-    expect(hint(el, "card")).toBe(t("give_back.way_terminal"));
 
     press(el, "card");
     await vi.waitFor(() => expect(root(el).querySelector("[data-terminal]")).not.toBeNull());

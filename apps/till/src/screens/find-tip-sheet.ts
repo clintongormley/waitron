@@ -477,14 +477,13 @@ export function tipSheet(
     refund?.ending?.title === "give_back.result_waiting";
   const destinations = balance?.refundDestinations?.[undecided ? "overpaid" : "keptTip"];
   const offers =
-    destinations?.filter((o) =>
-      refundMethodAllowed(
-        {
-          method: o.method,
-          manual: payments.find((p) => p.id === o.paymentId)?.entry === "manual",
-        },
-        capabilities,
-      ),
+    destinations?.filter(
+      ({ method, paymentId }) =>
+        method !== "outside_waitron" &&
+        refundMethodAllowed(
+          { method, manual: payments.find((p) => p.id === paymentId)?.entry === "manual" },
+          capabilities,
+        ),
     ) ?? [];
   const total = undecided ? balance?.overpaid : remainingTip(row);
   const selected = refund?.choice;

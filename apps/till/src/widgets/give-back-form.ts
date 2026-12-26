@@ -393,16 +393,6 @@ export function refundWays(
   const rows = ways.map((payment) => ({
     id: payment.way,
     name: refundMethodName(payment.way === "cash", payment.last4),
-    detail:
-      payment.way === "cash" && options.drawer
-        ? ""
-        : t(
-            payment.way === "cash"
-              ? "give_back.way_cash"
-              : payment.manual
-                ? "give_back.way_terminal"
-                : "give_back.way_reader",
-          ),
     most:
       options.purpose === "extra"
         ? refundMaximum(payment.extraLeft, options.requested)

@@ -26,6 +26,7 @@ import {
   FormFeedback,
   PAYMENT_METHODS,
   submitOnEnter,
+  wayLinesStyles,
   leaveCoordinatorFor,
   type DraftScope,
   type LeaveCoordinator,
@@ -91,7 +92,7 @@ type RefundDraft = {
   amount: string;
   reasonId: string;
   note: string;
-  cashInstead: boolean;
+  way: RefundDestination["method"];
   receipt: RefundDeliveryDraft;
 };
 
@@ -102,6 +103,7 @@ export class TillBillRefundDialog extends LitElement {
     baseStyles,
     paymentTakenStyles,
     choiceStackStyles,
+    wayLinesStyles,
     firstReadNoticeStyles,
     billRefundSheetTitleStyles,
     payNoticeStyles,
@@ -340,7 +342,7 @@ export class TillBillRefundDialog extends LitElement {
       amount: this.typedAmountValue,
       reasonId: this.reasonId,
       note: this.note,
-      cashInstead: this.#ways.cashInstead,
+      way: this.#ways.way,
       receipt: this.#delivery.draft,
     };
   }
@@ -357,7 +359,7 @@ export class TillBillRefundDialog extends LitElement {
         : null,
       reasonId: value.reasonId,
       note: value.note.trim(),
-      cashInstead: value.cashInstead,
+      way: value.way,
       receipt: this.#delivery.recipient(value.receipt),
     });
   }
@@ -454,7 +456,7 @@ export class TillBillRefundDialog extends LitElement {
         this.#amountTyped = false;
         this.reasonId = value.reasonId;
         this.note = value.note;
-        this.#ways.cashInstead = value.cashInstead;
+        this.#ways.way = value.way;
         this.#delivery.draft = value.receipt;
         this.requestUpdate();
       },
@@ -529,14 +531,19 @@ export class TillBillRefundDialog extends LitElement {
       appliedAmount: this.#part() ? this.#ways.partAmount()! : left.applied,
       tipAmount: this.#part() ? "0.00" : left.tip,
       reason: fixedReason ? "Overpaid" : reason,
-      ...(this.#ways.cash() && this.#drawer.request),
+      ...(this.#cash() && this.#drawer.request),
       ...(fixedReason && { overpaid: true }),
-      ...(this.#ways.cashPayout() && { cashInstead: true }),
+      ...this.#ways.ask(),
     };
   }
 
+  /** Whether the money leaves in cash, so the window asks where it comes from. */
+  #cash(): boolean {
+    return this.#ways.way === "cash";
+  }
+
   #approval(): boolean {
-    const cash = this.#ways.cash();
+    const cash = this.payment.method !== "card" || this.#ways.cashPayout();
     if (cash && !this.#part() && compareDecimal(decimal(this.#left().tip), decimal("0")) > 0)
       return this.needsApproval.tipInCash ?? this.needsApproval.cash;
     return this.needsApproval[cash ? "cash" : "card"];
@@ -611,7 +618,7 @@ export class TillBillRefundDialog extends LitElement {
   #bottomMessage(): string {
     if (this.shownRefusal !== null && this.#refusalField() === null)
       return this.#refusalText(this.shownRefusal);
-    return this.#ways.cash() ? this.#drawer.error : "";
+    return this.#cash() ? this.#drawer.error : "";
   }
 
   #changed(...fields: Field[]): void {
@@ -632,7 +639,7 @@ export class TillBillRefundDialog extends LitElement {
       await this.#feedback.focus(this.shadowRoot!);
       return;
     }
-    if (this.#ways.cash() && !this.#drawer.valid(this.drawerApi)) return;
+    if (this.#cash() && !this.#drawer.valid(this.drawerApi)) return;
     if (!this.#delivery.valid()) return;
     const receipt = this.#delivery.choice;
     this.#emit("bill-refund-continue", {
@@ -815,7 +822,8 @@ export class TillBillRefundDialog extends LitElement {
     const drawer = this.#drawer.field(this.busy || this.drawerLocked, this.#feedback.attempted);
     const fields = html`${this.#howMuch()} ${this.overpaid ? amount?.field : nothing} ${reason}
     ${
-      this.overpaid?.destinations || (this.takesCash && this.payment.method !== "cash")
+      this.overpaid?.destinations ||
+      (this.payment.method !== "cash" && (this.takesCash || this.#ways.way === "outside_waitron"))
         ? this.#ways.render(giving ?? left.applied, drawer)
         : drawer
     }
@@ -842,14 +850,18 @@ export class TillBillRefundDialog extends LitElement {
         variant=${fixedReason || (this.#reason() && !this.reasonsLoading) ? "primary" : "secondary"}
         data-refund-continue
         ${ignoreEarlyPress()}
-        .loading=${this.busy || (this.#ways.cash() && this.#drawer.loading)}
-        .disabled=${(this.#ways.cash() && this.#drawer.blocked(this.#feedback.attempted)) || noCash || this.busy || own.size > 0 || this.#delivery.blocked}
+        .loading=${this.busy || (this.#cash() && this.#drawer.loading)}
+        .disabled=${(this.#cash() && this.#drawer.blocked(this.#feedback.attempted)) || noCash || this.busy || own.size > 0 || this.#delivery.blocked}
         @click=${() => void this.#continue()}
       >
         ${
           giving === null
             ? t("bill_pay.refund")
-            : t("bill_refund.continue").replace("{amount}", () => this.#money(giving))
+            : t(
+                this.#ways.way === "outside_waitron"
+                  ? "bill_refund.record_outside"
+                  : "bill_refund.continue",
+              ).replace("{amount}", () => this.#money(giving))
         }
       </wt-button>
     </wt-form-actions>`;

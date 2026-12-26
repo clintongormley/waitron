@@ -20,6 +20,8 @@ export const galicianCorrections = {
   "bill_refund.counter_order": "o pedido",
   "bill_refund.done_card": "Devoltos {amount} á tarxeta.",
   "bill_refund.done_cash": "Devoltos {amount} en efectivo.",
+  "bill_refund.done_outside": "Devoltos {amount} fóra de Waitron.",
+  "bill_refund.record_outside": "Rexistra {amount} devoltos",
   "bill_refund.done_terminal": "Rexistrouse a devolución de {amount} feita no datáfono.",
   "bill_refund.correction_emailing": "A corrección envíase por correo a {address}.",
   "bill_refund.tip_on_advance":
@@ -332,10 +334,8 @@ export const galicianCorrections = {
     "O servidor non respondeu e non se sabe se se completou a solicitude. Unha mesma solicitude só pode devolver o importe unha vez.",
   "give_back.uw_unknown_end": "O servidor non respondeu e non se sabe se se pechou a devolución.",
   "give_back.waiting_amount": "{amount} por devolver",
-  "give_back.way_cash": "Do caixón",
   "give_back.way_not_here":
     "O perfil deste dispositivo non permite facer a devolución deste xeito.",
-  "give_back.way_reader": "Co lector de tarxetas",
   "give_back.what_for": "Que se devolve?",
   "give_back.which": "Que pratos?",
   "give_back.why": "Motivo",

@@ -667,7 +667,6 @@ export class TillGiveBackUnderWay extends LitElement {
         id: "cash",
         name: refundMethodName(true),
         most: amount ?? least(left, held!.amount),
-        detail: drawer || saved?.drawer ? "" : t("give_back.way_cash"),
         reason:
           amount === null
             ? (cashPayoutRefusal(held!.reason.code) ??
@@ -698,7 +697,6 @@ export class TillGiveBackUnderWay extends LitElement {
           id: row.tenderId,
           name: refundMethodName(false, row.last4),
           most: least(left, row.appliedRemaining),
-          detail: t(row.manual ? "give_back.way_terminal" : "give_back.way_reader"),
           reason: row.waiting
             ? codeMessage(row.waiting.code, currentLocale(), row.waiting.params)
             : undefined,

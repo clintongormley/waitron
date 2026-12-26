@@ -16,7 +16,7 @@ export interface RefundNotice {
   state: "completed" | "pending" | "failed";
   amount: string;
   returned?: string;
-  method: "cash" | "card";
+  method: "cash" | "card" | "outside_waitron";
   terminal: boolean;
   /** Where the box emailed the corrected receipt, when staff did not see that address. */
   emailedTo?: string;
@@ -229,11 +229,13 @@ export function refundedText(refunded: RefundNotice): string {
       ? "bill_refund.failed"
       : refunded.state === "pending"
         ? "bill_refund.pending"
-        : refunded.method === "cash"
-          ? "bill_refund.done_cash"
-          : refunded.terminal
-            ? "bill_refund.done_terminal"
-            : "bill_refund.done_card";
+        : refunded.method === "outside_waitron"
+          ? "bill_refund.done_outside"
+          : refunded.method === "cash"
+            ? "bill_refund.done_cash"
+            : refunded.terminal
+              ? "bill_refund.done_terminal"
+              : "bill_refund.done_card";
   const message = t(key).replace("{amount}", () => formatMoney(refunded.amount, currentLocale()));
   if (refunded.emailedTo !== undefined)
     return `${message} ${fill(t("bill_refund.correction_emailing"), {

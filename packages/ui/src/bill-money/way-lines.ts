@@ -6,7 +6,7 @@ import { billMoneyWords, fill } from "../i18n/bill-money-strings.js";
 export interface RefundWayRow {
   id: string;
   name: string;
-  detail: string;
+  detail?: string;
   most: string;
   reason?: string;
   choose: () => void;
@@ -49,7 +49,7 @@ export function refundChoices<
     requested?: string | null;
     busy?: boolean;
     choose: (offer: T) => void;
-    detail: (offer: T, payment: P | undefined) => string;
+    detail?: (offer: T, payment: P | undefined) => string;
     reason: (code: string) => string;
   },
 ) {
@@ -58,7 +58,7 @@ export function refundChoices<
     return {
       id: offer.method === "card" ? offer.paymentId! : offer.method,
       name: refundMethodName(options.locale, offer.method, payment?.cardLast4),
-      detail: options.detail(offer, payment),
+      detail: options.detail?.(offer, payment),
       most: refundMaximum(offer.maximum, options.requested),
       reason: offer.available ? undefined : options.reason(offer.reason?.code ?? ""),
       choose: () => options.choose(offer),
@@ -93,7 +93,7 @@ export function wayLines(
             @click=${() => {
               if (!busy && !row.reason) row.choose();
             }}
-            ><span slot="detail">${row.detail}</span></wt-choice-tile
+            >${row.detail ? html`<span slot="detail">${row.detail}</span>` : nothing}</wt-choice-tile
           >
           ${row.id === "cash" ? afterCash : nothing}
           ${row.reason ? html`<p class="reason" data-way-reason=${row.id}>${row.reason}</p>` : nothing}`,

@@ -1455,7 +1455,7 @@ describe("Refund method", () => {
     expect(root(el).querySelector("[data-how]")!.getAttribute("aria-label")).toBe(
       "Payment to refund",
     );
-    expect(text(way(el, "cash"))).toBe("From the drawer");
+    expect(text(way(el, "cash"))).toBe("");
     expect(text(submit(el))).toBe("Refund €12.50");
     expect(api.giveBack).not.toHaveBeenCalled();
 
@@ -5697,7 +5697,6 @@ describe("a give-back still under way", () => {
         "Enter a PIN with Give cash refunds permission",
       ),
     );
-    expect(text(under.querySelector('[data-way="cash"]'))).toContain("From the drawer");
     expect(api.giveInvoiceCorrectionCash).toHaveBeenCalledOnce();
     under.querySelector("till-supervisor-override-dialog")!.dispatchEvent(
       new CustomEvent("override-confirm", {

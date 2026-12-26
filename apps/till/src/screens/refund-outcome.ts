@@ -235,13 +235,19 @@ export async function readRefundAuthorizers(
 export function refundParts(open: BillRefunding, purpose: "approval" | "send") {
   const request = open.asked!;
   const offers = open.live?.balance.refundDestinations?.overpaid;
-  if (!offers?.length || (open.payment.method === "card" && !request.cashInstead))
+  if (request.outside) {
+    const offer = offers?.find(({ method }) => method === "outside_waitron");
+    const id = offer?.paymentId ?? offer?.shares?.[0]?.paymentId;
+    const payment = open.live?.balance.payments.find((p) => p.id === id) ?? open.payment;
+    return [{ paymentId: payment.id, payment, request }];
+  }
+  const cash = offers?.find(({ method }) => method === "cash");
+  if (!cash || (open.payment.method === "card" && !request.cashInstead))
     return [{ paymentId: open.payment.id, payment: open.payment, request }];
-  const offer = offers[0]!;
-  const split = request.drawer && offer.shares;
+  const split = request.drawer && cash.shares;
   const parts = payoutParts(
     open.live!.balance.payments,
-    offer,
+    cash,
     request.appliedAmount,
     split ? "as-offered" : "cash-first",
   );

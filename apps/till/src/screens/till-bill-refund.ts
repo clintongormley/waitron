@@ -738,7 +738,8 @@ export class BillRefunds {
     const open = this.app.billRefunding;
     if (open === null || open.busy || open.live?.current() === false) return;
     const receipt = asked.manualConfirmed ? open.receipt : chosen;
-    if (open.payment.entry === "manual" && !asked.cashInstead && asked.manualConfirmed !== true) {
+    const toCard = !asked.cashInstead && !asked.outside;
+    if (open.payment.entry === "manual" && toCard && asked.manualConfirmed !== true) {
       this.app.billRefunding = { ...open, asked, receipt, terminal: true, refusal: null };
       return;
     }

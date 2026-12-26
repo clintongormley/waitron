@@ -263,15 +263,5 @@ export function refundChoices(
     requested,
     afterCash: chosen === "cash" ? afterCash : undefined,
     reason: codeMessage,
-    detail: (offer, payment) =>
-      offer.method === "cash" && afterCash
-        ? ""
-        : t(
-            offer.method === "cash"
-              ? "give_back.way_cash"
-              : payment?.entry === "manual"
-                ? "give_back.way_terminal"
-                : "give_back.way_reader",
-          ),
   });
 }
