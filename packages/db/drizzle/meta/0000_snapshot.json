@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "88564279-7d8f-4a6c-83dd-bacc37831b6b",
+  "id": "5f84c655-d826-4b8c-b365-09cc498ac085",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -14851,6 +14851,13 @@
           "notNull": false,
           "autoincrement": false
         },
+        "outside_passkey_offers": {
+          "name": "outside_passkey_offers",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "passkey_offered_at": {
           "name": "passkey_offered_at",
           "type": "text",
@@ -15176,6 +15183,13 @@
           "notNull": true,
           "autoincrement": false
         },
+        "outside_address": {
+          "name": "outside_address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "person_id": {
           "name": "person_id",
           "type": "text",
@@ -15490,6 +15504,13 @@
           "type": "text",
           "primaryKey": true,
           "notNull": true,
+          "autoincrement": false
+        },
+        "outside_address": {
+          "name": "outside_address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
           "autoincrement": false
         },
         "person_id": {

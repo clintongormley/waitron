@@ -27,6 +27,8 @@ import { and, eq, sql } from "drizzle-orm";
 
 import { requireEnrolledCode } from "./profile.js";
 import {
+  dashboardAddress,
+  dashboardAddressMatches,
   resolveManagementSession,
   startManagementSession,
   type ManagementSession,
@@ -97,6 +99,7 @@ async function consumeChallenge(
     .delete(signInChallenges)
     .where(
       and(
+        dashboardAddressMatches(signInChallenges.outsideAddress),
         eq(signInChallenges.id, challengeHandle),
         eq(signInChallenges.kind, `passkey_${expected.purpose}`),
         expected.personId === undefined
@@ -139,7 +142,12 @@ export async function readPasskeySignals(
   const rows = await tx
     .select({ credentialId: webauthnCredentials.credentialId })
     .from(webauthnCredentials)
-    .where(eq(webauthnCredentials.personId, personId));
+    .where(
+      and(
+        dashboardAddressMatches(webauthnCredentials.outsideAddress),
+        eq(webauthnCredentials.personId, personId),
+      ),
+    );
   return {
     userId: b64url(textToBytes(personId)),
     credentialIds: rows.map((r) => r.credentialId),
@@ -161,7 +169,12 @@ export async function beginPasskeyRegistration(
       transports: webauthnCredentials.transports,
     })
     .from(webauthnCredentials)
-    .where(eq(webauthnCredentials.personId, personId));
+    .where(
+      and(
+        dashboardAddressMatches(webauthnCredentials.outsideAddress),
+        eq(webauthnCredentials.personId, personId),
+      ),
+    );
   const options = await generateRegistrationOptions({
     rpID: input.rpId,
     rpName: input.rpName,
@@ -183,6 +196,7 @@ export async function beginPasskeyRegistration(
     kind: "passkey_registration",
     personId: personId,
     challenge: options.challenge,
+    outsideAddress: dashboardAddress(),
     lifetimeMs: CHALLENGE_TTL_MS,
   });
   return { challengeHandle, options };
@@ -226,6 +240,7 @@ export async function finishPasskeyRegistration(
   try {
     await tx.insert(webauthnCredentials).values({
       personId,
+      outsideAddress: dashboardAddress(),
       credentialId: cred.id,
       aaguid,
       publicKey: b64url(cred.publicKey),
@@ -259,6 +274,7 @@ export async function beginPasskeyAuthentication(
     kind: "passkey_login",
     personId: null,
     challenge: options.challenge,
+    outsideAddress: dashboardAddress(),
     lifetimeMs: CHALLENGE_TTL_MS,
   });
   return { challengeHandle, options };
@@ -293,7 +309,12 @@ async function verifyAssertion(
     })
     .from(webauthnCredentials)
     .innerJoin(persons, eq(persons.id, webauthnCredentials.personId))
-    .where(eq(webauthnCredentials.credentialId, input.response.id));
+    .where(
+      and(
+        dashboardAddressMatches(webauthnCredentials.outsideAddress),
+        eq(webauthnCredentials.credentialId, input.response.id),
+      ),
+    );
   if (cred === undefined) throw new AppError("passkey.not_registered", {});
   // This public endpoint must not reveal that the returned credential belongs to a suspended or
   // pending account. No session is minted for any non-active owner.
@@ -382,7 +403,12 @@ export async function beginOwnPasskeyCheck(
       transports: webauthnCredentials.transports,
     })
     .from(webauthnCredentials)
-    .where(eq(webauthnCredentials.personId, personId));
+    .where(
+      and(
+        dashboardAddressMatches(webauthnCredentials.outsideAddress),
+        eq(webauthnCredentials.personId, personId),
+      ),
+    );
   if (owned.length === 0) throw new AppError("passkey.not_registered", {});
   const options = await generateAuthenticationOptions({
     rpID: input.rpId,
@@ -396,6 +422,7 @@ export async function beginOwnPasskeyCheck(
     kind: "passkey_check",
     personId: personId,
     challenge: options.challenge,
+    outsideAddress: dashboardAddress(),
     lifetimeMs: CHALLENGE_TTL_MS,
   });
   return { challengeHandle, options };
@@ -435,6 +462,7 @@ export async function verifyOwnPasskey(
     .from(webauthnCredentials)
     .where(
       and(
+        dashboardAddressMatches(webauthnCredentials.outsideAddress),
         eq(webauthnCredentials.credentialId, input.response.id),
         eq(webauthnCredentials.personId, personId),
       ),

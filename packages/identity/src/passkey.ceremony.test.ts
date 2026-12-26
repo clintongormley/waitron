@@ -1,3 +1,4 @@
+import { startManagementSession, withOutsideDashboard } from "./management-session.js";
 /**
  * Each passkey ceremony accepts only a challenge its own begin issued, checked with the real
  * WebAuthn verifier: the responses here are built and signed with `node:crypto`, not mocked.
@@ -13,6 +14,7 @@ import {
 import type { Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
+  readPasskeySignals,
   beginOwnPasskeyCheck,
   beginPasskeyAuthentication,
   beginPasskeyRegistration,
@@ -353,5 +355,59 @@ describe("an assertion checked against a given challenge, writing nothing", () =
     expect(await codeOf(() => verifyAt(stranger.assert(CHALLENGE, VENUE)))).toBe(
       "passkey.not_registered",
     );
+  });
+});
+
+describe("Dashboard passkey addresses", () => {
+  const outside = <T>(fn: () => T) => withOutsideDashboard("staff.example.org", fn);
+  const begin = () => run((tx) => beginPasskeyAuthentication(tx, { rpId: RP_ID }));
+
+  it("only finishes a login challenge where it began", async () => {
+    const sign = await seedSigningPasskey(await seedPerson(suite.db, "admin"));
+    const finish = ({ challengeHandle, options }: Awaited<ReturnType<typeof begin>>) =>
+      run((tx) =>
+        finishPasskeyAuthentication(tx, {
+          challengeHandle,
+          rpId: RP_ID,
+          origin: ORIGIN,
+          response: sign(options.challenge),
+        }),
+      );
+    const local = await begin();
+    const remote = await outside(begin);
+    expect(await codeOf(() => outside(() => finish(local)))).toBe("passkey.verification_failed");
+    expect(await codeOf(() => finish(remote))).toBe("passkey.verification_failed");
+    expect(
+      await codeOf(() => withOutsideDashboard("other.example.org", () => finish(remote))),
+    ).toBe("passkey.verification_failed");
+    expect(await codeOf(() => outside(() => finish(remote)))).toBe("passkey.not_registered");
+    await finish(local);
+  });
+
+  it("only lists credentials enrolled at the current address", async () => {
+    const { personId, token } = await openManagementSession(suite.db, "admin");
+    await seedSigningPasskey(personId);
+    const signals = (managementSessionId: string) =>
+      run((tx) => readPasskeySignals(tx, { managementSessionId }));
+    await outside(async () => {
+      const session = await run((tx) =>
+        startManagementSession(tx, { personId, method: "password" }),
+      );
+      const begun = await run((tx) =>
+        beginPasskeyRegistration(tx, {
+          managementSessionId: session.token,
+          rpId: RP_ID,
+          rpName: "Waitron",
+        }),
+      );
+      expect(begun.options.excludeCredentials).toEqual([]);
+      const { credentialId } = await enrol(
+        session.token,
+        begun.challengeHandle,
+        begun.options.challenge,
+      ).finish();
+      expect((await signals(session.token)).credentialIds).toEqual([credentialId]);
+    });
+    expect((await signals(token)).credentialIds).toHaveLength(1);
   });
 });

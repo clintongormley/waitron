@@ -18,6 +18,7 @@ export const IDENTITY_BOX_TRANSFER = {
         "email_verified_at",
         "google_subject",
         "passkey_offered_at",
+        "outside_passkey_offers",
       ],
     },
   },

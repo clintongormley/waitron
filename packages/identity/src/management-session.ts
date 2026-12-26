@@ -12,7 +12,7 @@ import {
   roles,
 } from "@waitron/db";
 import type { Database, Transaction } from "@waitron/db";
-import { and, eq, isNotNull, isNull, type SQL } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, type Column, type SQL } from "drizzle-orm";
 import { hashSessionToken, mintSessionToken } from "./session-token.js";
 
 /** Sliding: a resolve restarts it unless the read is passive or passes `touch: false`. */
@@ -25,11 +25,13 @@ export function withOutsideDashboard<T>(address: string, route: () => T): T {
   return outsideAddress.run(address, route);
 }
 
-function sessionAddressMatches() {
+export function dashboardAddress() {
+  return outsideAddress.getStore() ?? null;
+}
+
+export function dashboardAddressMatches(column: Column) {
   const address = outsideAddress.getStore();
-  return address === undefined
-    ? isNull(dashboardSessions.outsideAddress)
-    : eq(dashboardSessions.outsideAddress, address);
+  return address === undefined ? isNull(column) : eq(column, address);
 }
 
 const passiveRead = new AsyncLocalStorage<boolean>();
@@ -67,7 +69,7 @@ export async function startManagementSession(
   const token = mintSessionToken();
   const createdAt = nowIso();
   await tx.insert(dashboardSessions).values({
-    outsideAddress: outsideAddress.getStore() ?? null,
+    outsideAddress: dashboardAddress(),
     personId: input.personId,
     tokenHash: hashSessionToken(token),
     createdAt,
@@ -103,7 +105,7 @@ async function readManagementSession(tx: Database | Transaction, token: string) 
     .leftJoin(roles, eq(roles.id, personRoles.roleId))
     .where(
       and(
-        sessionAddressMatches(),
+        dashboardAddressMatches(dashboardSessions.outsideAddress),
         eq(dashboardSessions.tokenHash, hashSessionToken(token)),
         isNull(dashboardSessions.endedAt),
       ),
@@ -171,7 +173,10 @@ export async function endManagementSession(
 ): Promise<boolean> {
   return deleteSessions(
     tx,
-    and(sessionAddressMatches(), eq(dashboardSessions.tokenHash, hashSessionToken(token)))!,
+    and(
+      dashboardAddressMatches(dashboardSessions.outsideAddress),
+      eq(dashboardSessions.tokenHash, hashSessionToken(token)),
+    )!,
     reason,
     actorId,
   );

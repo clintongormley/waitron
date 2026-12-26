@@ -1,3 +1,4 @@
+import { withOutsideDashboard } from "./management-session.js";
 import { CORE_MIGRATIONS, withTransaction, webauthnCredentials } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -56,4 +57,21 @@ describe("the passkey offer", () => {
       true,
     );
   });
+});
+
+it("settles the offer independently at each outside address and locally", async () => {
+  const personId = await seedPerson(suite.db);
+  const offer = () => run((tx) => shouldOfferPasskey(tx, { personId }));
+  const settle = () => run((tx) => markPasskeyOffered(tx, { personId }));
+  for (const address of ["a.example.org", "b.example.org"]) {
+    await withOutsideDashboard(address, async () => {
+      expect(await offer()).toBe(true);
+      await settle();
+      expect(await offer()).toBe(false);
+    });
+  }
+  expect(await offer()).toBe(true);
+  await settle();
+  expect(await withOutsideDashboard("a.example.org", offer)).toBe(false);
+  expect(await withOutsideDashboard("c.example.org", offer)).toBe(true);
 });
