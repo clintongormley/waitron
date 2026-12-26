@@ -347,10 +347,11 @@ If the main box never held the bill, it is stored as settled, with no dishes. St
 - If the old box reopened the bill after the main box's copy, the refund then finishes, but no
   correction is filed: 12.00 went back on a 37.00 receipt that still says 37.00. It is the same whether
   the main box held the bill open, held it closed or never held it, and for a refund by **Give money
-  back** on a bill it never held. An alert says so for a bill it never held. A table bill it held open,
-  still unanswered and unchanged, closes as paid on the old box only if the old box sends again after
-  the refund finishes. The old box stops sending once its return is confirmed, so until then the bill
-  goes on asking "Has this table paid?".
+  back** on a bill it never held. An alert says so. It stays until a person marks it handled, even if
+  the refund fails or staff correct the bill later. A table bill it held open, still unanswered and
+  unchanged, closes as paid on the old box only if the old box sends again after the refund finishes.
+  The old box stops sending once its return is confirmed, so until then the bill goes on asking "Has
+  this table paid?".
 - If the bill was printed before the copy, both boxes then took money for it and the old box's refund
   still waited, the batch with that bill is stored, but the old box sends no later batch. 8 of its 26
   invoices never arrived. With no receipt yet at the copy, all of them arrived. An alert says so while
