@@ -556,6 +556,29 @@ async function placeQuoted(
   );
 }
 
+export function payGuestOrder(
+  deps: TableDeps,
+  tableId: string,
+  submissionId: string,
+  checkRoom: (tx: Transaction) => Promise<void>,
+) {
+  return tableAnswer(() =>
+    withTransaction(deps.db, async (tx) => {
+      await checkRoom(tx);
+      const key = and(
+        eq(guestTableOrders.tableId, tableId),
+        eq(guestTableOrders.submissionId, submissionId),
+      );
+      const row = await tx.select().from(guestTableOrders).where(key).get();
+      if (!row?.pending?.approved) refuse(409, "order.not_waiting", {});
+      const pass = await visitPass(tx, deps.ring, row.pending.visit);
+      const billId = await reserveApprovedOrder(tx, deps, pass, submissionId);
+      await tx.update(guestTableOrders).set({ reason: "staff" }).where(key);
+      return { billId };
+    }),
+  );
+}
+
 export async function reserveApprovedOrder(
   tx: Transaction,
   deps: TableDeps,
@@ -565,10 +588,10 @@ export async function reserveApprovedOrder(
   const at = deps.now();
   const { visit, key, row } = await senderOrder(tx, deps, pass, submissionId, at);
   if (!row.pending?.approved) refuse(409, "order.not_waiting", {});
-  if (row.acceptedBillId) return row.acceptedBillId;
   const { partyId, body } = row.pending;
   if (!partyId || visit.partyId !== partyId || visit.tableId !== row.tableId)
     refuse(410, "visit.ended", {});
+  if (row.acceptedBillId) return row.acceptedBillId;
   const seat = await tx
     .select({ id: workingOrders.id })
     .from(workingOrders)

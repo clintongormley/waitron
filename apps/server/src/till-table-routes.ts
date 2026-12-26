@@ -1,6 +1,6 @@
 import { bodyId } from "./menu-request-fields.js";
 import { allowTableOrders, tableGuestOrders } from "./guest-approval.js";
-import { acceptTableOrder, declineTableOrder } from "./guest-send.js";
+import { acceptTableOrder, declineTableOrder, payGuestOrder } from "./guest-send.js";
 import { previewFinish } from "./finish-party-pricing.js";
 import { bookingsInWindow } from "./floor-booking-warnings.js";
 import { seatBookingWindow } from "@waitron/venue-service";
@@ -33,7 +33,7 @@ import { asObject } from "./bill-payments-api.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { requestBill } from "./bill-request.js";
 import { readTillPartyBills } from "./till-party-bills.js";
-import { assertDeviceStillProven, assertProfileAction } from "./device-session.js";
+import { assertDeviceStillProven, assertProfileAction, takesPayments } from "./device-session.js";
 import { parseFinishCancellations } from "./finish-party-input.js";
 import { finishPartyService } from "./finish-party-service.js";
 import { mountFloorBookingMoveApi } from "./floor-booking-move-api.js";
@@ -570,6 +570,35 @@ export function mountTillTableRoutes(
           ),
         );
       });
+    }),
+  );
+
+  app.post("/api/tables/:id/guest-job/pay", (c) =>
+    run(c, log, async () => {
+      const session = await requireSession(deps, c, { permission: "payment.take" });
+      await assertRequestDevice(deps, c, session);
+      if (session.device !== null && !takesPayments(session.device))
+        throw new AppError("device.forbidden_action", { action: "pay" });
+      const tableId = requireTargetTable(c.req.param("id"), "tableId");
+      const body = asObject(await readRawJsonBody<unknown>(c));
+      const ring = deps.guestRing;
+      if (!ring) throw invalid("submissionId");
+      const result = await payGuestOrder(
+        {
+          db: deps.db,
+          cfg: deps.cfg,
+          ring,
+          now: () => deps.clock.now().instant,
+          booking: bookingSeating?.read,
+          removals: deps.tableRemovals,
+          payFirstAvailable: async () => true,
+        },
+        tableId,
+        bodyId(body.submissionId, "submissionId"),
+        (tx) => checkZones(tx, session, [{ tableId }]),
+      );
+      if ("error" in result) return c.json({ error: result.error }, result.status);
+      return c.json(result);
     }),
   );
 

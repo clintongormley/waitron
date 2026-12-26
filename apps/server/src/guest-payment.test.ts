@@ -1,3 +1,4 @@
+import { requestCheckoutCancellation } from "./online-payment-result.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { placeTableOrder, tableOrderStatus } from "./guest-send.js";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
@@ -66,7 +67,7 @@ const suite = useVenueDb({
   timeoutMs: 60_000,
 });
 
-it("staff cash after stopping checkout finishes the phone order only on full payment", async () => {
+async function readyToPay() {
   const db = suite.db;
   const venue = await provisionBillVenue(db, { printReceipts: true });
   await db.update(floorZones).set({ tableOrdering: "once_seated", tablePayFirst: true });
@@ -113,6 +114,41 @@ it("staff cash after stopping checkout finishes the phone order only on full pay
     "20.00",
     "1.00",
   );
+  return { db, venue, deps, orderId, billId, pass, tableId, write, provider, origin, press };
+}
+
+it.each(["till", "phone"])(
+  "keeps one dish on the same bill when %s starts Pay first",
+  async (first) => {
+    const { db, venue, deps, orderId, billId, pass, tableId, write, origin, press, provider } =
+      await readyToPay();
+    const app = venue.appWith({ guestRing: deps.ring });
+    const till = () =>
+      send(app, venue.cookie, "POST", `/api/tables/${tableId}/guest-job/pay`, {
+        submissionId: orderId,
+      });
+    const expected = { status: 200, json: { billId } };
+    if (first === "till") expect(await till()).toEqual(expected);
+    await write(pass, press, origin);
+    expect(await till()).toEqual(expected);
+    expect(await till()).toEqual(expected);
+    expect(await db.select().from(workingOrderLines)).toMatchObject([{ workingOrderId: billId }]);
+    expect(await db.select().from(billPayments)).toMatchObject([{ state: "pending" }]);
+    const [payment] = await db.select().from(payments);
+    await requestCheckoutCancellation(db, payment!.id, venue.clock.now().instant);
+    expect(
+      await settlePendingBillPayments({ ...deps, onlineProvider: async () => provider }),
+    ).toMatchObject({ failed: 1, errors: [] });
+    expect(await db.select().from(workingOrderLines)).toMatchObject([{ workingOrderId: billId }]);
+    expect(await db.select().from(ticketItems)).toEqual([]);
+    expect(await cashPayment(venue, venue.cookie, billId, "20.00")).toMatchObject({ status: 200 });
+    expect(await db.select().from(ticketItems)).toHaveLength(1);
+  },
+);
+
+it("staff cash after stopping checkout finishes the phone order only on full payment", async () => {
+  const { db, venue, deps, orderId, billId, pass, write, provider, origin, press } =
+    await readyToPay();
   const { submissionId } = press;
   await write(pass, press, origin);
   const stop = await venue.app.request(

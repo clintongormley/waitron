@@ -121,6 +121,7 @@ export interface BillVenue {
   appAt(clock: TrustedClock): Hono;
   /** The same routes, tips on, with these deps. */
   appWith(opts: {
+    guestRing?: import("../till-api-deps.js").TillApiDeps["guestRing"];
     isPrimary?: () => boolean;
     clock?: TrustedClock;
     disk?: DiskFullState;
@@ -333,6 +334,7 @@ export async function provisionBillVenue(
   };
   await setTipsForTest(db, true);
   const mount = ({
+    guestRing,
     isPrimary = () => true,
     clock: at = clock,
     disk,
@@ -354,6 +356,7 @@ export async function provisionBillVenue(
       {
         admission,
         isPrimary,
+        ...(guestRing && { guestRing }),
         db: box.db,
         backend: seat,
         clock: at,

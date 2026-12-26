@@ -192,6 +192,7 @@ import { setStationsWaitForPass } from "./testing/pass-waiting.js";
  * | POST /api/tables/:id/move-delivery                      | order, source, target  | refuses POST /api/tables/:id/move-delivery           |
  * | POST /api/tables/:id/warnings/:kind/snooze | table | refuses POST /api/tables/:id/warnings/:kind/snooze |
  * | POST /api/tables/:id/warnings/quiet_table/checked | table | refuses POST /api/tables/:id/warnings/quiet_table/checked |
+ * | POST /api/tables/:id/guest-job/pay | table | refuses POST /api/tables/:id/guest-job/pay |
  * | POST /api/tables/:id/guest-job/answer | table | refuses POST /api/tables/:id/guest-job/answer |
  * | POST /api/tables/:id/cleared                            | table                  | refuses POST /api/tables/:id/cleared                 |
  * | POST /api/tables/:id/today/move                         | table                  | refuses POST /api/tables/:id/today/move              |
@@ -913,6 +914,13 @@ const ROUTES: readonly Row[] = [
     "POST",
     (x) => `/api/tables/${x.restFreeTable}/move-delivery`,
     (x) => ({ orderId: id, targetId: x.deliTable }),
+    deliTableZone,
+  ],
+  [
+    "POST /api/tables/:id/guest-job/pay",
+    "POST",
+    (x) => `/api/tables/${x.deliTable}/guest-job/pay`,
+    () => ({ submissionId: id }),
     deliTableZone,
   ],
   [
