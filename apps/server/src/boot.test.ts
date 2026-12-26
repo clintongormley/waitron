@@ -4064,6 +4064,7 @@ describe("startServer — what a trading boot wires behind its management routes
           en: "Spain",
           es: "España",
           "gl-ES": "España",
+          "eu-ES": "Espainia",
           "ca-ES": "Espanya",
           "ca-ES-valencia": "Espanya",
         },
