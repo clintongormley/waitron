@@ -1,6 +1,7 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
+  isUnreachableReadError,
   makeT,
   signInInPlace,
   type DashboardPermissionContinuation,
@@ -116,12 +117,14 @@ export class TableCodesLimitsCard extends LitElement {
   ];
 
   @property({ attribute: false }) provider!: TableCodesProvider;
-  /** Opens another page, after a sign-in when this person may not. */
+  /** Opens another page, after a sign-in for each of its permissions this person lacks. */
   @property({ attribute: false }) openPage!: (
     event: MouseEvent,
     path: string,
-    permission: string,
+    ...permissions: string[]
   ) => void;
+  /** The page already says the box cannot be reached, and its Try again calls `retryConnectionRead`. */
+  @property({ attribute: false }) connectionShown = false;
   @property({ attribute: false }) permissionContinuation?: DashboardPermissionContinuation;
 
   @state() private draft?: Draft;
@@ -138,11 +141,19 @@ export class TableCodesLimitsCard extends LitElement {
   @state() private latest?: TableCodesSettings;
   #scope?: DraftScope<Draft>;
   #stop?: () => void;
+  #unsaved = false;
 
   override willUpdate(changed: PropertyValues) {
     if (changed.has("provider")) this.#forget();
     // Forgetting on removal asks for one more update, which must not start reading again.
-    if (!this.#stop && this.isConnected) this.#watch();
+    if (!this.#stop && this.isConnected) void this.#watch();
+  }
+
+  override updated() {
+    const unsaved = this.#scope?.isDirty() ?? false;
+    if (unsaved === this.#unsaved) return;
+    this.#unsaved = unsaved;
+    this.dispatchEvent(new CustomEvent("unsaved-change", { detail: unsaved }));
   }
 
   override disconnectedCallback() {
@@ -169,14 +180,28 @@ export class TableCodesLimitsCard extends LitElement {
     this.refused = this.permissionContinuation && refusedPermission(error);
   }
 
-  readonly #watch = () => {
+  /** Settles at the watch's first answer, or when it stops without one. */
+  readonly #watch = (): Promise<void> => {
     this.#stop?.();
-    this.readError = undefined;
-    this.#stop = this.provider.watchSettings((settings, error) => {
-      this.readError = settings ? undefined : { error };
-      if (settings) this.#received(settings);
+    return new Promise((settle) => {
+      const stop = this.provider.watchSettings((settings, error) => {
+        this.readError = settings ? undefined : { error };
+        if (settings) this.#received(settings);
+        settle();
+      });
+      this.#stop = () => {
+        stop();
+        settle();
+      };
     });
   };
+
+  retryConnectionRead(): Promise<void> | undefined {
+    if (!isUnreachableReadError(this.readError?.error)) return undefined;
+    // Else this card would draw its own panel if the page's read answered first.
+    this.readError = undefined;
+    return this.#watch();
+  }
 
   #received(settings: Partial<TableCodesSettings>) {
     const last = this.latest;
@@ -273,7 +298,9 @@ export class TableCodesLimitsCard extends LitElement {
             ? { limits: await provider.saveLimits({ dishes, cents, revision }) }
             : { payment: await provider.savePayment({ phonePayment, revision }) };
         if (scope !== this.#scope) return;
-        this.#received(saved);
+        // A read may have brought a newer `card` or `email` while the save was out.
+        const { card, email } = this.latest!.payment;
+        this.#received(saved.payment ? { payment: { ...saved.payment, card, email } } : saved);
         this.#take(half);
       }
       this.#showLatest();
@@ -327,12 +354,12 @@ export class TableCodesLimitsCard extends LitElement {
     }
   }
 
-  #missing(label: string, path: string, permission: string) {
+  #missing(label: string, path: string, ...permissions: string[]) {
     return html`<wt-button
       variant="secondary"
       href=${path}
       data-own-click
-      @click=${(event: MouseEvent) => this.openPage(event, path, permission)}
+      @click=${(event: MouseEvent) => this.openPage(event, path, ...permissions)}
       >${label}</wt-button
     >`;
   }
@@ -357,7 +384,7 @@ export class TableCodesLimitsCard extends LitElement {
                 CARD_PROVIDERS_PATH,
                 "hardware.manage",
               )
-        }${payment.email ? nothing : this.#missing(t("table_codes.set_up_email"), "/email", "system.manage")}
+        }${payment.email ? nothing : this.#missing(t("table_codes.set_up_email"), "/email", "person.manage", "system.manage")}
       </div>
     </div>`;
   }
@@ -423,13 +450,15 @@ export class TableCodesLimitsCard extends LitElement {
 
   override render() {
     const { draft, readError } = this;
+    const shownByPage = this.connectionShown && isUnreachableReadError(readError?.error);
+    if (shownByPage && !draft) return nothing;
     return settingsCard({
       id: "every-zone",
       heading: t("table_codes.every_zone"),
       action: nothing,
       editing: this.#scope?.isDirty() ?? false,
       body: html`${
-        readError
+        readError && !shownByPage
           ? dashboardReadNotice(readError.error, this.#watch, t("table_codes.load_failed"))
           : nothing
       }${draft ? this.#form(draft) : readError ? nothing : this.#firstRead.render()}`,

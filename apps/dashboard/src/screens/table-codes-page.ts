@@ -120,6 +120,7 @@ export class TableCodesPage extends LitElement {
 
   @state() private view: TableCodesView | null = null;
   @state() private readError?: TableReadError;
+  @state() private limitsUnsaved = false;
   /** The Print window, and what it opens on: null for All zones, without tables for All. */
   @state() private printing?: CarriedPrint;
   @state() private replacing = false;
@@ -136,24 +137,39 @@ export class TableCodesPage extends LitElement {
     super.disconnectedCallback();
   }
 
-  readonly #watch = () => {
+  /** Settles at the watch's first answer, or when it stops without one. */
+  #watch(): Promise<void> {
     this.#stop?.();
-    this.readError = undefined;
-    this.#stop = this.provider?.watch((view, error) => {
-      if (view) {
-        const first = !this.view;
-        this.view = view;
-        if (first) this.#reopen();
-      }
-      this.readError = view
-        ? undefined
-        : { ...dashboardReadError(error, t("table_codes.load_failed")), retry: this.#watch };
+    return new Promise((settle) => {
+      const stop = this.provider?.watch((view, error) => {
+        if (view) {
+          const first = !this.view;
+          this.view = view;
+          if (first) this.#reopen();
+        }
+        this.readError = view
+          ? undefined
+          : { ...dashboardReadError(error, t("table_codes.load_failed")), retry: this.#retry };
+        settle();
+      });
+      this.#stop = () => {
+        stop?.();
+        settle();
+      };
     });
+  }
+
+  readonly #retry = () => {
+    const card = this.renderRoot.querySelector("dashboard-table-codes-limits-card");
+    return Promise.all([this.readError?.unreachable && card?.retryConnectionRead(), this.#watch()]);
   };
 
   override willUpdate(changed: PropertyValues) {
-    if (changed.has("provider")) this.view = null;
-    if (changed.has("provider") || !this.#stop) this.#watch();
+    if (changed.has("provider")) {
+      this.view = null;
+      this.readError = undefined;
+    }
+    if (changed.has("provider") || !this.#stop) void this.#watch();
   }
 
   override updated(changed: PropertyValues) {
@@ -196,16 +212,17 @@ export class TableCodesPage extends LitElement {
     return opensFloorPlan(zone) ? this.#open(zone.floorPlanHref) : this.zoneEntry.push(zone.id);
   }
 
-  readonly #openPage = async (event: MouseEvent, path: string, permission: string) => {
+  readonly #openPage = async (event: MouseEvent, path: string, ...permissions: string[]) => {
     if (leftToBrowser(event)) return;
     event.preventDefault();
     const continuation = this.permissionContinuation;
-    if (
-      continuation &&
-      !continuation.snapshot().permissions.includes(permission) &&
-      (await signInInPlace(continuation, permission)) !== "signed-in"
-    )
-      return;
+    for (const permission of permissions)
+      if (
+        continuation &&
+        !continuation.snapshot().permissions.includes(permission) &&
+        (await signInInPlace(continuation, permission)) !== "signed-in"
+      )
+        return;
     await this.#open(path);
   };
 
@@ -374,10 +391,14 @@ export class TableCodesPage extends LitElement {
       </div>
       <h2>${t("table_codes.from_phones")}</h2>
       ${this.#zones()}${
-        this.view?.zones.some(isOn)
+        this.view?.zones.some(isOn) || this.limitsUnsaved
           ? html`<dashboard-table-codes-limits-card
               .provider=${this.provider!}
               .openPage=${this.#openPage}
+              .connectionShown=${this.readError?.unreachable ?? false}
+              @unsaved-change=${(event: CustomEvent<boolean>) => {
+                this.limitsUnsaved = event.detail;
+              }}
               .permissionContinuation=${this.permissionContinuation}
             ></dashboard-table-codes-limits-card>`
           : nothing

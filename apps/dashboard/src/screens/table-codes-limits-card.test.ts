@@ -1,6 +1,10 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import type { DashboardPermissionContinuation, TableCodesProvider } from "@waitron/dashboard-kit";
+import type {
+  DashboardPermissionContinuation,
+  TableCodesPayment,
+  TableCodesProvider,
+} from "@waitron/dashboard-kit";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import type { TableCodesLimitsCard } from "./table-codes-limits-card.js";
 import "./table-codes-limits-card.js";
@@ -81,7 +85,7 @@ it("saves €400.50 as 40050 cents with the revision, and a second Save sends th
   expect(saveLimits).toHaveBeenLastCalledWith({ dishes: 30, cents: 40050, revision: 1 });
 });
 
-it("refuses 0 and 1.5 dishes and an amount of 0 beside their fields, and sends nothing", async () => {
+it("refuses 0 and 1.5 dishes and an amount of 0 or too long beside their fields, and sends nothing", async () => {
   const { send, dishes, amount, save, saveLimits, error } = await openCard();
   await send(settings());
   for (const wrong of ["0", "1.5"]) {
@@ -92,10 +96,16 @@ it("refuses 0 and 1.5 dishes and an amount of 0 beside their fields, and sends n
     await dishes.fill("40");
     await expect.poll(() => error("dishes")).toBeUndefined();
   }
-  await amount.fill("0");
-  await userEvent.keyboard("{Enter}");
-  await expect.poll(() => error("amount")).toBe("Enter an amount above 0 with up to two decimals.");
-  await expect.element(save).toBeDisabled();
+  for (const wrong of ["0", "1234567890123", "9".repeat(40)]) {
+    await amount.fill(wrong);
+    await userEvent.keyboard("{Enter}");
+    await expect
+      .poll(() => error("amount"))
+      .toBe("Enter an amount above 0 with up to two decimals.");
+    await expect.element(save).toBeDisabled();
+    await amount.fill("400");
+    await expect.poll(() => error("amount")).toBeUndefined();
+  }
   expect(saveLimits).not.toHaveBeenCalled();
 });
 
@@ -128,12 +138,15 @@ it("takes a newer value when nothing is unsaved", async () => {
   await expect.element(save).toBeEnabled();
 });
 
-it("shows Try again when it cannot be read", async () => {
+it("shows Try again when it cannot be read, and keeps the keyboard on it", async () => {
   const { send, text, dishes, watchSettings } = await openCard();
   await send(null, { code: "server.internal" });
   expect(text()).toContain("Table QR codes could not be loaded.");
-  await page.getByRole("button", { name: "Try again" }).click();
+  const again = page.getByRole("button", { name: "Try again" });
+  await again.click();
   expect(watchSettings).toHaveBeenCalledTimes(2);
+  await send(null, { code: "server.internal" });
+  await expect.poll(() => again.query()?.matches(":focus")).toBe(true);
   await send(settings());
   await expect.element(dishes).toHaveValue("40");
   expect(text()).not.toContain("could not be loaded");
@@ -159,6 +172,7 @@ it("offers only what is missing in the switch's place, and shows On again when i
 it("sends only the half that changed, and after a refusal only the half that is left", async () => {
   const savePayment = vi
     .fn<TableCodesProvider["savePayment"]>(async (payment) => settings(payment).payment)
+    .mockRejectedValueOnce({ code: "server.internal" })
     .mockRejectedValueOnce({ code: "settings.out_of_date" });
   const { send, dishes, phones, save, saveLimits, refusal } = await openCard({
     savePayment,
@@ -167,6 +181,8 @@ it("sends only the half that changed, and after a refusal only the half that is 
   await send(settings());
   await dishes.fill("30");
   await phones.click();
+  await save.click();
+  await expect.poll(refusal).toBe("Request unsuccessful, please try again.");
   await save.click();
   await expect.poll(refusal).toBe("These settings changed elsewhere.");
   expect(saveLimits).toHaveBeenCalledTimes(1);
@@ -179,7 +195,7 @@ it("sends only the half that changed, and after a refusal only the half that is 
   await save.click();
   await expect.element(save).toBeDisabled();
   expect(saveLimits).toHaveBeenCalledTimes(2);
-  expect(savePayment).toHaveBeenCalledTimes(2);
+  expect(savePayment).toHaveBeenCalledTimes(3);
 });
 
 it("puts the missing button in the switch's place when the box refuses, with the limits saved and Save grey", async () => {
@@ -211,6 +227,20 @@ it("shows Set up email when email goes missing while a limit is unsaved, and kee
   await expect.element(save).toBeDisabled();
   expect(saveLimits).toHaveBeenCalledWith({ dishes: 30, cents: 40000, revision: 0 });
   expect(savePayment).not.toHaveBeenCalled();
+});
+
+it("keeps Set up email when email goes missing while the switch is being saved", async () => {
+  let answer!: (payment: TableCodesPayment) => void;
+  const { send, phones, email, amount, save } = await openCard({
+    savePayment: () => new Promise((resolve) => (answer = resolve)),
+  });
+  await send(settings());
+  await phones.click();
+  await save.click();
+  await send(settings({ email: false }));
+  answer(settings({ phonePayment: true, revision: 1 }).payment);
+  await expect.element(amount).toBeEnabled();
+  await expect.element(email).toBeVisible();
 });
 
 it.each([

@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi, type Mock } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type {
   DashboardPermissionContinuation,
@@ -20,6 +20,7 @@ import {
   lostRight,
   NOT_PERMITTED,
   openPaper,
+  settings,
   words,
   zone,
 } from "./table-codes-page.test-helpers.js";
@@ -46,7 +47,7 @@ type Publish = Parameters<TableCodesProvider["watch"]>[0];
 
 function sessionWith(permissions: string[], signedIn: string[] | null = null) {
   let held = permissions;
-  const signIn = vi.fn(async () => {
+  const signIn = vi.fn<DashboardPermissionContinuation["signIn"]>(async () => {
     if (!signedIn) return "stopped" as const;
     held = signedIn;
     return "signed-in" as const;
@@ -67,7 +68,12 @@ async function openPage(
     width = 1280,
     continuation = sessionWith(["system.manage"]).continuation,
     save = vi.fn<TableCodesProvider["save"]>(async () => {}),
-    watchSettings = (() => () => {}) as TableCodesProvider["watchSettings"],
+    ...calls
+  }: Partial<Omit<TableCodesProvider, "save">> & {
+    save?: Mock<TableCodesProvider["save"]>;
+    path?: string;
+    width?: number;
+    continuation?: DashboardPermissionContinuation;
   } = {},
 ) {
   await page.viewport(width, 800);
@@ -83,10 +89,11 @@ async function openPage(
     readCodes: vi.fn(),
     print: vi.fn(),
     replace: vi.fn(),
-    watchSettings,
+    watchSettings: () => () => {},
     readSettings: vi.fn(),
     saveLimits: vi.fn(),
     savePayment: vi.fn(),
+    ...calls,
   };
   const { el } = await mountWidget<TableCodesPage>("dashboard-table-codes-page", {
     provider,
@@ -266,6 +273,52 @@ it("shows the card only when a zone is on, also without Cloud", async () => {
   expect(card()).toBeTruthy();
 });
 
+it("keeps the card while a limit is unsaved when no zone is left on, until it is saved", async () => {
+  const { root, send } = await openPage(view([on]), {
+    ...holding(),
+    saveLimits: async (limits) => limits,
+  });
+  const card = () => root.querySelector("dashboard-table-codes-limits-card");
+  const dishes = page.getByRole("textbox", { name: "Dishes and drinks" });
+  await dishes.fill("30");
+  await send(view([off]));
+  await expect.element(dishes).toHaveValue("30");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect.poll(card).toBeNull();
+  await send(view([on]));
+  expect(card()).toBeTruthy();
+  await send(view([off]));
+  expect(card()).toBeNull();
+});
+
+it("shows one panel when neither the zones nor the card can reach the box, and one press reads both", async () => {
+  const offline = { code: "connection.failed" };
+  let publish!: Parameters<TableCodesProvider["watchSettings"]>[0];
+  const watchSettings = vi.fn<TableCodesProvider["watchSettings"]>((send) => {
+    publish = send;
+    return () => {};
+  });
+  const { root, watch, send } = await openPage(view([on]), { watchSettings });
+  const panels = page.getByText("Can't reach the box.");
+  const card = root.querySelector("dashboard-table-codes-limits-card")!;
+  publish(null, offline);
+  await expect.poll(() => panels.elements().length).toBe(1);
+  await send(null, offline);
+  await expect.poll(() => card.shadowRoot!.textContent!.trim()).toBe("");
+  expect(panels.elements()).toHaveLength(1);
+  await page.getByRole("button", { name: "Try again" }).click();
+  expect(watch).toHaveBeenCalledTimes(2);
+  expect(watchSettings).toHaveBeenCalledTimes(2);
+  await send(view([on]));
+  expect(panels.elements()).toHaveLength(0);
+  publish(settings());
+  await expect.element(page.getByRole("textbox", { name: "Amount" })).toBeVisible();
+  await expect.poll(() => root.querySelector("h1")!.matches(":focus")).toBe(true);
+  publish(null, { code: "server.internal" });
+  await send(null, offline);
+  await expect.poll(() => card.shadowRoot!.textContent).toContain("could not be loaded");
+});
+
 it("waits for the zones, names a failed read, and Try again reads them", async () => {
   const { table, root, watch, send, rows } = await openPage(null);
   expect(table.loading).toBe(true);
@@ -353,14 +406,27 @@ it.each([
 });
 
 it.each([
-  ["Connect SumUp", "hardware.manage", "/modules/view/card-providers/state/all"],
-  ["Set up email", "system.manage", "/email"],
-])("%s opens its page after signing in for its own right", async (label, permission, path) => {
-  const { continuation, signIn } = sessionWith([], [permission]);
+  [
+    "Connect SumUp",
+    [],
+    ["hardware.manage"],
+    ["hardware.manage"],
+    "/modules/view/card-providers/state/all",
+  ],
+  [
+    "Set up email",
+    ["system.manage"],
+    ["person.manage", "system.manage"],
+    ["person.manage"],
+    "/email",
+  ],
+  ["Set up email", [], ["person.manage"], ["person.manage", "system.manage"], "/email"],
+])("%s with %j signs in for each missing right", async (label, held, signedIn, asked, path) => {
+  const { continuation, signIn } = sessionWith(held, signedIn);
   await openPage(view([on]), { continuation, ...holding({ card: false, email: false }) });
   await page.getByRole("link", { name: label }).click({ timeout: 2000 });
   await expect.poll(() => location.pathname).toBe(path);
-  expect(signIn).toHaveBeenCalledWith(expect.objectContaining({ permission }));
+  expect(signIn.mock.calls.map(([{ permission }]) => permission)).toEqual(asked);
 });
 
 it("shares no word's key with venue-service, whose words would replace it at sign-in", () => {
