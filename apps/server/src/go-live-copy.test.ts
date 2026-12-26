@@ -118,8 +118,9 @@ it("live's saved settings have Stripe off and a backup schedule without Cloud", 
 });
 
 it.each([
-  ["", ""],
-  ["/copies/bar/", "copies/bar/"],
+  ["", "/"],
+  ["/copies/bar/", "/copies/bar/"],
+  ["/ bar/", "/ bar/"],
 ])("live's continuous copy has a folder of its own inside practice's: %j", async (prefix, root) => {
   const { administrator } = await practiceVenue(source);
   const bucket = { region: "eu-west-1", bucket: "copies", prefix, accessKeyId: "AKIAX" };

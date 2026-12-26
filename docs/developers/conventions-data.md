@@ -2332,7 +2332,8 @@ until nothing more is left behind (`exportConfigurationTables`,
 `packages/provisioning/src/configuration-transfer.ts`). It reads the keys from `pragma_foreign_key_list`,
 never the `references` lists, and follows only those between transferred tables that lead from a
 table declaring any of these selectors to its children, and on to theirs. A key's parent table is
-matched ignoring the case of ASCII letters, as SQLite matches table names; a key that names no
+matched ignoring the case of ASCII letters, as SQLite matches table names. A row whose one-column
+key is in its table's `clears` still comes, with the listed columns emptied. A key that names no
 parent columns points at the parent's primary key. SQLite itself decides which rows a key names,
 by joining the two tables, so the parent column's collation and type rules apply, and a key with a
 null in it names nothing. Among the tables it follows, the export refuses with
@@ -7750,7 +7751,8 @@ the same box. It brings the tables and settings a file brings, and what each mod
 only this copy brings is listed as `box` in `scripts/transferred-fields.ts`.
 
 - A file made from a box holding people's sign-ins, paired devices and every kind of saved login
-  contains none of their secrets, and turning the copy into a file is refused. Tests: "a file from a box holding one of every secret contains none of them" in
+  contains none of their secrets, and turning the copy into a file is refused. Tests: "a file from
+  a box holding one of every secret contains none of them" in
   `apps/server/src/go-live-copy.test.ts` and "refuses to turn a box copy into a file" in
   `packages/provisioning/src/configuration-transfer.box.test.ts`.
 - The guard refuses a table outside `BOX_TABLES` whatever its class. Its cases are a made-up table,
@@ -7765,8 +7767,8 @@ only this copy brings is listed as `box` in `scripts/transferred-fields.ts`.
   switched-off module's settings, none of its rows and no id naming one" in
   `apps/server/src/go-live-copy.test.ts`.
 - Live's continuous copy gets a folder of its own under practice's, named by its stream id, because
-  one folder holds one venue's copy. Practice's folder refused a copy under live's stream id
-  (`folder_in_use`), and the new one opened.
+  one folder holds one venue's copy: practice's folder refused a copy under live's stream id
+  (`folder_in_use`).
 - A shift comes only with its week. A shift of Sunday's week that starts after midnight stays when
   the copy is made on the Monday, because that week has ended.
 - The box's print agent is given live's node id. With practice's id left on it, the agent still

@@ -297,7 +297,7 @@ function asciiLower(name: string): string {
 
 /** Read the explicitly declared configuration tables (one taxpayer per database), only the rows
  * `onlyWhere` admits, less the rows a leave-behind selector excludes and every row whose foreign key
- * names one of them, unless the row `clears` that key's column. */
+ * names one of them, unless the key is one column and the row `clears` it. */
 export async function exportConfigurationTables(
   db: Database | Transaction,
   modules: readonly WaitronModule[],
@@ -491,8 +491,7 @@ async function refuseWithoutRowid(db: Database | Transaction, tables: Set<string
 
 /**
  * Adds to `leftBehind` every row that one of `keys` ties to a left-behind row, repeating until
- * nothing more is added. The `references` lists
- * are not read.
+ * nothing more is added. The `references` lists are not read.
  *
  * The engine pairs the rows: `parent = +child` takes the parent column's collation (the left
  * column wins) and its affinity (the `+` strips the child's), as a foreign key compares, and a null

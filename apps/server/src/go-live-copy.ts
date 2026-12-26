@@ -30,8 +30,9 @@ export async function copyVenueForGoLive(
   });
   const { doc, revision } = await readSettings(target, BACKUP_SETTINGS);
   if (doc.stream === null) return;
-  // One folder holds one venue's continuous copy, and practice's is in the folder it brings.
-  const prefix = `${normalisePrefix(doc.stream.prefix)}${await ensureStreamId(target)}`;
+  // One folder holds one venue's continuous copy, and practice's is in the folder it brings. Saving a
+  // folder in the Dashboard refuses a leading space, so the slash stays.
+  const prefix = `/${normalisePrefix(doc.stream.prefix)}${await ensureStreamId(target)}`;
   await saveSettings(target, BACKUP_SETTINGS, {
     doc: { ...doc, stream: { ...doc.stream, prefix } },
     expectedRevision: revision,

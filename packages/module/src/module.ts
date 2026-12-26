@@ -1246,7 +1246,7 @@ export interface ConfigurationTransferTable {
    * the ones it passes over, so a table with a foreign key to this one states its own. */
   readonly onlyWhere?: string;
   /** By key column: when it names a row that stays behind, this row still comes, with the listed
-   * columns emptied. */
+   * columns emptied. A foreign key of more than one column is not covered: its row stays behind. */
   readonly clears?: Readonly<Record<string, readonly string[]>>;
   readonly reconnect?: boolean;
 }
