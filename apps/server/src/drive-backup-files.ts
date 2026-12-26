@@ -318,7 +318,6 @@ export interface DriveArchiveDeps {
   limitBytes: number;
   root?: string;
   freeBytes?: (dir: string) => Promise<number | null>;
-  /** Unset, a body naming an uploaded file is refused. */
   downloads?: { takeDownload(id: string): Promise<ArchiveUpload> };
   uploads?: Pick<UploadedBackupStore, "take">;
 }
