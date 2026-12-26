@@ -8,7 +8,7 @@ afterEach(() => {
   for (const el of mounted.splice(0)) el.remove();
 });
 
-test("the setup app registers the icons a dropdown draws: its chevron and the chosen row's tick", async () => {
+test("a dropdown in the setup app draws its chevron and the chosen row's tick", async () => {
   const el = document.createElement("wt-combobox") as WtCombobox;
   el.label = "Course";
   el.options = [

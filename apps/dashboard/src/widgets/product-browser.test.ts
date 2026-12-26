@@ -3083,6 +3083,66 @@ it("requires a move destination, excludes selected folders and descendants, and 
   await vi.waitFor(() => expect(dialog(el)).toBeNull());
   expect(count(el)).toBe("0 selected");
 });
+it.each(["move", "delete"])(
+  "puts the keyboard on the bar's Cancel after a %s that leaves nothing selected",
+  async (operation) => {
+    const el = await mountBrowser();
+    await selectKeys(el, ["folder:d", "bread"]);
+    const opener = selectionControl(el, operation)!;
+    opener.focus();
+    expect(focusChain()).toContain(opener);
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() => expect(operationConfirm(el)).not.toBeNull());
+    if (operation === "move") await destination(el, "f");
+    await vi.waitFor(() => expect(operationConfirm(el)!.disabled).toBe(false));
+    operationConfirm(el)!.focus();
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() => expect(dialog(el)).toBeNull());
+    expect(count(el)).toBe("0 selected");
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(focusChain()).toContain(selectionControl(el, "cancel-selection"));
+  },
+);
+it("puts the keyboard on the bar's Cancel after a dropped product has moved", async () => {
+  const el = await mountBrowser();
+  await selectKeys(el, ["folder:f"]);
+  drag(await nameCell(el, "bread"), await nameCell(el, "folder:f"));
+  await confirmDrop(el);
+  await vi.waitFor(() => expect(dialog(el)).toBeNull());
+  await vi.waitFor(() => expect(focusChain()).toContain(selectionControl(el, "cancel-selection")));
+});
+it("focuses Select after a category's own Move without scrolling back up to it", async () => {
+  const el = await mountBrowser();
+  const host = el.parentElement!;
+  host.style.cssText += ";block-size:120px;overflow:auto";
+  (await tableOf(el)).shadowRoot!.querySelector<HTMLElement>('[data-test="move-d"]')!.click();
+  await el.updateComplete;
+  await destination(el, "f");
+  host.scrollTop = 150;
+  expect(host.scrollTop).toBe(150);
+  await press(el, "confirm");
+  await vi.waitFor(() => expect(dialog(el)).toBeNull());
+  await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(selectHost(el)));
+  expect(host.scrollTop).toBe(150);
+});
+it("leaves the keyboard where the person put it while a Move closes", async () => {
+  const el = await mountBrowser();
+  await selectKeys(el, ["bread"]);
+  await press(el, "move");
+  await destination(el, "f");
+  const elsewhere = document.createElement("button");
+  el.parentElement!.append(elsewhere);
+  const closed = new MutationObserver(() => {
+    if (dialog(el)) return;
+    closed.disconnect();
+    elsewhere.focus();
+  });
+  closed.observe(el.shadowRoot!, { childList: true, subtree: true });
+  await press(el, "confirm");
+  await vi.waitFor(() => expect(count(el)).toBe("0 selected"));
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(document.activeElement).toBe(elsewhere);
+});
 it.each(["light", "dark"])(
   "draws Move quiet like Cancel while it waits for a destination, then blue (%s theme)",
   async (theme) => {

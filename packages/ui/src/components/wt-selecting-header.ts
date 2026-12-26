@@ -5,8 +5,9 @@ import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
 import { baseStyles, visuallyHiddenStyles } from "../base-styles.js";
 import { tickBox, tickBoxStyles } from "../tick-box.js";
+import type { WtButton } from "./wt-button.js";
 import "./wt-button.js";
-import { actionChoiceStyles } from "./wt-row-actions.js";
+import { actionChoiceStyles, type WtRowActions } from "./wt-row-actions.js";
 import "./wt-spinner.js";
 
 export interface SelectingAction {
@@ -86,6 +87,7 @@ export class WtSelectingHeader extends LitElement {
         /* Stay above the table's sticky headings and pinned action cells when the pane scrolls. */
         z-index: 4;
         flex-wrap: wrap;
+        align-items: start;
         block-size: auto;
         margin-block-end: var(--wt-space-3);
         padding: var(--wt-space-2) var(--wt-space-3);
@@ -94,6 +96,11 @@ export class WtSelectingHeader extends LitElement {
 
       :host([layout="dashboard"][open]:not([data-compact])) .actions {
         margin-inline-start: var(--wt-space-2);
+      }
+
+      /* Centres the count on Cancel, and on the first line of actions when they wrap. */
+      :host([layout="dashboard"][open]) .chosen {
+        min-block-size: var(--wt-tap-min);
       }
 
       :host([layout="dashboard"]) .title {
@@ -161,17 +168,17 @@ export class WtSelectingHeader extends LitElement {
 
       .all:has(input:disabled) {
         cursor: not-allowed;
-        opacity: 0.5;
+        opacity: var(--wt-opacity-disabled);
       }
 
-      /* The bar's own ink: the tick box's usual edge does not show on the bar. */
+      /* The bar's own ink: the tick box's usual edge is under 3 to 1 on the bar. */
       .all .tick-box {
         border-color: currentColor;
         pointer-events: none;
       }
 
       .all input:focus-visible + .tick-box {
-        outline: var(--wt-field-line-width-active) solid currentColor;
+        outline: var(--pointer-focus-ring, var(--wt-field-line-width-active) solid currentColor);
         outline-offset: var(--wt-focus-offset);
       }
 
@@ -253,6 +260,7 @@ export class WtSelectingHeader extends LitElement {
   @property({ type: Number, attribute: "selectable-count" }) selectableCount = 0;
   @state() private compact = false;
 
+  #focusBeforeCrossing: HTMLElement | null = null;
   #widthFrame = 0;
   readonly #width = new ResizeObserver(() => {
     cancelAnimationFrame(this.#widthFrame);
@@ -281,12 +289,39 @@ export class WtSelectingHeader extends LitElement {
       this.toggleAttribute("open", true);
       this.compact = this.#fitsCompact();
     }
+    if ((changed as PropertyValues).has("compact"))
+      this.#focusBeforeCrossing = this.shadowRoot!.activeElement as HTMLElement | null;
   }
 
   override updated(): void {
     if (this.layout === "dashboard" && this.open) this.#width.observe(this);
     else this.#width.unobserve(this);
     this.toggleAttribute("data-compact", this.layout === "dashboard" && this.compact);
+    const held = this.#focusBeforeCrossing;
+    this.#focusBeforeCrossing = null;
+    if (held) void this.#keepFocus(held);
+  }
+
+  /** Moving a part, or folding an action into More or out of it, drops the focus it held. */
+  async #keepFocus(held: HTMLElement): Promise<void> {
+    const target = held.isConnected ? held : this.#standInFor(held);
+    // A control drawn in this update cannot take focus until it has drawn itself.
+    if (target instanceof LitElement) await target.updateComplete;
+    if (document.activeElement === document.body) target?.focus({ preventScroll: true });
+  }
+
+  #standInFor(gone: HTMLElement): HTMLElement | undefined {
+    const unfolded = this.actions.filter((action) => !action.destructive).slice(1);
+    const ids = this.compact ? [] : [gone.dataset.test ?? "", ...unfolded.map(({ id }) => id)];
+    return (
+      [
+        ...ids.map((id) => `wt-button[data-test="${CSS.escape(id)}"]`),
+        "wt-row-actions",
+        '[part="cancel"]',
+      ]
+        .map((selector) => this.renderRoot.querySelector<WtButton | WtRowActions>(selector))
+        .find((control) => control && !control.disabled) ?? undefined
+    );
   }
 
   override disconnectedCallback(): void {

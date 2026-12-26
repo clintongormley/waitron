@@ -1,4 +1,4 @@
-import { CHECK_ICON_PATH, registerIcons } from "@waitron/ui-core/components/wt-icon";
+import { registerIcons } from "@waitron/ui-core/components/wt-icon";
 
 export * from "@waitron/ui-core/components/wt-icon";
 
@@ -117,7 +117,6 @@ export const MENU_ICONS: Record<string, string> = {
 // Two calls, so that each call's object lies whole inside one of scripts/mutation-shard.mjs's ranges.
 registerIcons({
   ...MENU_ICONS,
-  check: CHECK_ICON_PATH,
   "menu-guests":
     "M8.73 5.33a2.73 2.73 0 1 1-5.46 0 2.73 2.73 0 1 1 5.46 0ZM7.53 5.33a1.53 1.53 0 1 0-3.06 0 1.53 1.53 0 1 0 3.06 0Z" +
     "M13.67 6a2.33 2.33 0 1 1-4.66 0 2.33 2.33 0 1 1 4.66 0ZM12.47 6a1.13 1.13 0 1 0-2.26 0 1.13 1.13 0 1 0 2.26 0Z" +

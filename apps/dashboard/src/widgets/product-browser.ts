@@ -654,6 +654,7 @@ export class ProductBrowser extends LitElement {
       this.#releaseOperation();
       this.operation = null;
       this.selected = drop ? this.selected.filter((key) => !drop.keys.includes(key)) : [];
+      void this.updateComplete.then(() => requestAnimationFrame(this.#keepFocus));
     } catch (error) {
       const code = codeOf(error);
       this.operation = operation;
@@ -1007,10 +1008,14 @@ export class ProductBrowser extends LitElement {
     await this.updateComplete;
     this.renderRoot.querySelector<HTMLElement>('[data-test="select"]')?.focus();
   }
-  #focusSelectionExit(): void {
+  #focusSelectionExit(options?: FocusOptions): void {
     if (!this.selecting || !this.renderRoot.querySelector("wt-selecting-header")?.focusCancel())
-      this.renderRoot.querySelector<HTMLElement>('[data-test="select"]')?.focus();
+      this.renderRoot.querySelector<HTMLElement>('[data-test="select"]')?.focus(options);
   }
+  // Select can be scrolled out of sight above the row the person acted on.
+  readonly #keepFocus = (): void => {
+    if (document.activeElement === document.body) this.#focusSelectionExit({ preventScroll: true });
+  };
   readonly #dismissBatchNotice = (event: Event): void => {
     event.stopPropagation();
     if ((event.currentTarget as HTMLElement).matches(":focus-within")) this.#focusSelectionExit();
