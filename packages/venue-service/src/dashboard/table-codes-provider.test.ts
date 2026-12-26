@@ -130,7 +130,10 @@ it("joins each zone with its tables, today's hours and default floor plan", asyn
         ],
         devices: [bar, hall],
         deviceId: "hall-phone",
-        settingsHref: "/venue-operations/department/restaurant/view/zones/zone/terrace",
+        settingsHref:
+          "/venue-operations/department/restaurant/view/zones/zone/terrace" +
+          back +
+          "%2Fzone%2Fterrace",
         floorPlanHref: "/floor-plan/set/standard/zone/terrace" + back,
       },
       {
@@ -142,7 +145,10 @@ it("joins each zone with its tables, today's hours and default floor plan", asyn
         hours: [],
         devices: [],
         deviceId: null,
-        settingsHref: "/venue-operations/department/deli/view/zones/zone/deli-room",
+        settingsHref:
+          "/venue-operations/department/deli/view/zones/zone/deli-room" +
+          back +
+          "%2Fzone%2Fdeli-room",
         floorPlanHref: "/floor-plans",
       },
       {
@@ -157,7 +163,8 @@ it("joins each zone with its tables, today's hours and default floor plan", asyn
         ],
         devices: [bar],
         deviceId: null,
-        settingsHref: "/venue-operations/department/restaurant/view/zones/zone/room",
+        settingsHref:
+          "/venue-operations/department/restaurant/view/zones/zone/room" + back + "%2Fzone%2Froom",
         floorPlanHref: "/floor-plan/set/standard/zone/room" + back,
       },
     ],
@@ -263,4 +270,12 @@ it("replaces every code with one request", async () => {
   const { codes, request } = provider();
   await codes.replace();
   expect(request.mock.calls).toEqual([["/management-api/table-codes/replace", "POST"]]);
+});
+
+it("the zone's settings link names the way back", async () => {
+  pinToday();
+  const { view } = await firstView();
+  const link = new URL(view!.zones[0]!.settingsHref, location.origin);
+  expect(link.pathname).toBe("/venue-operations/department/restaurant/view/zones/zone/terrace");
+  expect(link.searchParams.get("back")).toBe("/ways-to-order/way/tables/zone/terrace");
 });
