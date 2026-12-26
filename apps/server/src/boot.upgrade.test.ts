@@ -424,9 +424,6 @@ describe("contained upgrade data checks", () => {
       expect(await ask("1.10.0")).toBe(false);
       const db = new DatabaseSync(join(root, "venue/venue.db"));
       db.exec("pragma journal_mode=wal");
-      db.prepare(
-        "UPDATE settings SET doc=json_set(doc,'$.cloudVenueId',?) WHERE module='venue'",
-      ).run(cloud.venueId);
       db.close();
       await mkdir(join(root, "cloud"));
       const file = join(root, "cloud/connection.json");
@@ -435,11 +432,9 @@ describe("contained upgrade data checks", () => {
       expect(await ask("1.10.0", cloud.options.origin)).toBe(false);
       const credentials = JSON.stringify({ ...JSON.parse(original), origin });
       reply = { version: "1.10.0", held: true };
-      for (const mismatch of [
-        { origin: "https://other.invalid" },
-        { environment: "production" },
-        { venueId: cloud.installationId },
-      ]) {
+      await writeFile(file, credentials);
+      expect(await ask("1.10.0", "https://127.0.0.1:1")).toBe(false);
+      for (const mismatch of [{ environment: "production" }, { venueId: cloud.installationId }]) {
         await writeFile(file, JSON.stringify({ ...JSON.parse(credentials), ...mismatch }));
         expect(await ask("1.10.0")).toBe(false);
       }
