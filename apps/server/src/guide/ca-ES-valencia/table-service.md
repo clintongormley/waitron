@@ -1463,7 +1463,8 @@ que no es pot tancar per un error, o per un cobrament o una devolució encara en
 Un compte que este servidor va trobar obert després d’un canvi d’emergència o d’una
 restauració continua obert fins que [respongues **La taula ja ha pagat?**](table-service.md#copied-bill)
 per a eixe compte. Després d’un canvi d’emergència, també es pot tancar sol quan torne el servidor
-anterior.
+anterior. Si el tiquet es va emetre abans del canvi o de la restauració, el compte i la taula continuen
+oberts encara que respongues, fins que tanques el compte.
 
 Si el servidor emet un tiquet al tancament de la jornada sense el nom de ningú del personal, **Mostra els detalls**, en **Comandes**, mostra **El servidor, al tancament de la jornada** al costat del tiquet.
 

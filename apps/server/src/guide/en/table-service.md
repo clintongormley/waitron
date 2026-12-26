@@ -1391,7 +1391,8 @@ About an hour after the day ends, **Alerts** names a bill
 that cannot close because of an error, or a payment or refund still under way.
 A bill this box found open after an emergency switch or a restore
 stays open until you [answer **Has this table paid?**](table-service.md#copied-bill) for it. After an
-emergency switch, it can also close by itself when the old box returns.
+emergency switch, it can also close by itself when the old box returns. If its receipt was issued before the
+switch or restore, the bill and its table stay open even after you answer, until you close the bill.
 
 If the box issues a receipt at day end without a staff name, **View details** in **Orders** shows **The box, at the day close** beside it.
 

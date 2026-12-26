@@ -1394,7 +1394,8 @@ Més o menys una hora després del final de la jornada, **Avisos** indica el com
 que no es pot tancar per un error, o per un cobrament o una devolució encara en curs.
 Un compte que aquest servidor ha trobat obert després d’un canvi d’emergència o d’una restauració
 continua obert fins que hi [responguis **La taula ja ha pagat?**](table-service.md#copied-bill). Després d’un
-canvi d’emergència, també es pot tancar tot sol quan torna l’antic servidor.
+canvi d’emergència, també es pot tancar tot sol quan torna l’antic servidor. Si el tiquet es va emetre abans del
+canvi o de la restauració, el compte i la taula continuen oberts encara que hi responguis, fins que tanquis el compte.
 
 Si el servidor emet un tiquet al tancament de la jornada sense el nom de ningú del personal, **Mostra els detalls**, a **Comandes**, mostra **El servidor, al tancament de la jornada** al costat del tiquet.
 

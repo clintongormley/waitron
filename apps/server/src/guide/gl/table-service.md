@@ -1513,7 +1513,8 @@ que non se pode pechar por un erro, ou por un cobro ou unha devolución aínda e
 Se o servidor atopou a
 conta aberta tras un cambio de emerxencia ou unha restauración, seguirá aberta ata que
 [respondas a **Pagou esta mesa?**](table-service.md#copied-bill). Tras un cambio de emerxencia,
-tamén pode pecharse soa cando volva o servidor anterior.
+tamén pode pecharse soa cando volva o servidor anterior. Se o seu tícket se emitiu antes do cambio ou da
+restauración, a conta e a mesa seguen abertas aínda que respondas, ata que peches a conta.
 
 Se o servidor emite un tícket ao peche da xornada sen o nome de ninguén do persoal, **Amosa os detalles**, en **Pedidos**, mostra **O servidor, ao peche da xornada** a carón do tícket.
 

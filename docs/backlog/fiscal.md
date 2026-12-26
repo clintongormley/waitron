@@ -1330,7 +1330,7 @@ That is a bill with a payment, a refund or an advance's correction under way, or
   minute after the report, or an hour after the box starts again. The wait is there because a box that starts the next day
   can find a guest in the middle of an ordinary card payment.
 - Bills left open on purpose are not named and do not hold back the report (A2397): an online order wanted today or later,
-  a bill waiting for **Has this table paid?**, and a reopened one whose receipt another installation issued (below).
+  a bill waiting for **Has this table paid?**, and one printed or reopened whose receipt another installation issued (below).
 - A bill that waits for one of these because a dish on it came from there is named under Alerts and holds back the
   report like a refused one, whether it has no receipt yet or is itself reopened; one that waits for money under way
   on a reopened one is named like a bill with money under way. The email names it only if it has no receipt.
@@ -1340,8 +1340,8 @@ bill left reopened since before the business day began, at a table or the Counte
 basket, files what changed as one correction, naming nobody as the closer, and emails or prints the
 corrected receipt, or lists it as not delivered. An unchanged bill closes and files nothing. It leaves
 open one a restore marked and staff have not answered for, and one with a card payment or refund under
-way, which it looks at again each minute. A held dish comes off (A2397, above). It also leaves open a reopened bill whose
-first receipt was issued before a switch to another box (planned or emergency), a restore or a change of
+way, which it looks at again each minute. A held dish comes off (A2397, above). It also leaves open a bill, reopened or
+printed and not paid, whose first receipt was issued before a switch to another box (planned or emergency), a restore or a change of
 producer, whatever staff answered about it: after an emergency switch the old box may have filed the same
 correction, and the same check catches the others. Such a bill does not hold back the report, even with a
 payment under way, and has no alert of its own. The other ways to close it, such as a payment,

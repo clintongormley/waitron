@@ -1454,7 +1454,8 @@ que no se puede cerrar por un error, o por un cobro o una devolución aún en cu
 Una cuenta que este servidor
 encontró abierta tras un traspaso de emergencia o una restauración sigue abierta hasta que
 [respondas **¿Ha pagado esta mesa?**](table-service.md#copied-bill) para ella. Tras un traspaso de
-emergencia, también puede cerrarse sola al volver el servidor anterior.
+emergencia, también puede cerrarse sola al volver el servidor anterior. Si su ticket se emitió antes del
+traspaso o de la restauración, la cuenta y su mesa siguen abiertas aunque respondas, hasta que cierres la cuenta.
 
 Si el servidor emite un ticket al cierre del día sin el nombre de nadie del personal, **Ver detalle**, en **Pedidos**, muestra **El servidor, al cierre del día** junto al ticket.
 

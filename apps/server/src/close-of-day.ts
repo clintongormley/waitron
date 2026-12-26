@@ -681,7 +681,10 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
    * bill is due: closing it can leave another it closed first printed and owing. */
   async function* dueWork(rule: CloseOfDayRule) {
     const printed = async (tx: Transaction) =>
-      (await dueUnpaid(tx, rule)).map((billId) => ({ billId, finish: closePrintedAtClose }));
+      (await dueUnpaid(tx, rule, cfg.nodeId)).map((billId) => ({
+        billId,
+        finish: closePrintedAtClose,
+      }));
     try {
       const { reopened, work } = await withTransaction(deps.db, async (tx) => {
         const reopened = await dueReopenings(tx, rule);

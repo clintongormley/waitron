@@ -4,11 +4,12 @@ import { invoiceSeries, outgoingMail, saveSettings } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { DAILY_REPORT_MAIL_SETTINGS } from "./daily-report-mail-settings.js";
-import { addDish } from "./testing/added-dish.js";
+import { addDish, seatedWithOneHeld } from "./testing/added-dish.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, seatedWith, statusOf } from "./testing/bill-venue.js";
 import { newDayCloseJob } from "./testing/day-close-job.js";
 import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
+import { printBill } from "./testing/split-after-print-fixture.js";
 import {
   answerNotPaid,
   comesBack,
@@ -133,6 +134,76 @@ it.each([
     expect(agency.holds(now)).toBe((Number(agencyHolds) + 20).toFixed(2));
   },
 );
+
+/** A table's 30.00 bill printed and not paid, its Croquettes on hold when `held`. */
+async function printedNotPaid(box: AdvanceVenue, held: boolean) {
+  if (!held) return on(box).printedUnpaid();
+  const party = await seatedWithOneHeld(box.venue, ["Octopus"], "Croquettes");
+  expect((await printBill(box.venue, party, party.tabId, true)).status).toBe(200);
+  return party;
+}
+
+it.each([
+  ["with a dish on hold", "nothing", "before", true, [3000], "30.00"],
+  ["with a dish on hold", "a dish off", "before", true, [3000, -1000], "20.00"],
+  ["with a dish on hold", "a dish off", "after", true, [3000, -1000], "20.00"],
+  ["all sent", "nothing", "before", false, [3000], "30.00"],
+  ["all sent", "a dish off", "before", false, [3000, -1000], "20.00"],
+  ["all sent", "a dish off", "after", false, [3000, -1000], "20.00"],
+] as const)(
+  "leaves an unpaid bill printed on the box it took over from, %s, with %s after the last copy, its records back %s the close",
+  async (_, taken, returned, held, filed, agencyHolds) => {
+    const old = await provisionOldBox(main.db);
+    const { tabId: billId, partyId } = await printedNotPaid(old, held);
+    const saleId = await on(old).receipts.ownSale(billId);
+    const { tabId: another } = await seatedWith(old.venue, "Octopus");
+    const now = await takeOverOnCopy(old);
+    if (taken !== "nothing") {
+      await on(old).reopen(billId);
+      await takeOffCroquettes(old, billId);
+    }
+    for (const id of [billId, another]) await answerNotPaid(now, id);
+    if (returned === "before") await comesBack(old, now);
+    const reports = await dailyReports(now);
+    const job = await closeDay(now);
+
+    expect(await job.pass()).toBeNull();
+    expect(job.stuckBills.current).toEqual([]);
+    expect(await reports()).toBe(1);
+    expect(await statusOf(now.venue, another)).toBe("placed");
+    if (returned === "after") await comesBack(old, now);
+    expect(await job.nextMinute()).toBeNull();
+    expect(await statusOf(now.venue, billId)).toBe("placed");
+    expect(
+      now.venue.db.get(sql`select state,
+        (select count(*) from unpaid_departures where working_order_id = ${billId}) as leftUnpaid
+        from parties where id = ${partyId}`),
+    ).toEqual({ state: "open", leftUnpaid: 0 });
+
+    expect(filedFor(now, saleId)).toEqual(filed);
+    const agency = standInAgency();
+    await agency.file(now);
+    // The other bill's 20.00 is this box's own.
+    expect(agency.holds(now)).toBe((Number(agencyHolds) + 20).toFixed(2));
+  },
+);
+
+it("still closes an unpaid bill this box printed after taking over", async () => {
+  const old = await provisionOldBox(main.db);
+  const now = await takeOverOnCopy(old);
+  const { tabId: billId, partyId } = await printedNotPaid(now, true);
+  const saleId = await on(now).receipts.ownSale(billId);
+  const job = await closeDay(now);
+
+  expect(await job.pass()).toBeNull();
+
+  expect(filedFor(now, saleId)).toEqual([3000, -1000]);
+  expect(
+    now.venue.db.get(sql`select state,
+      (select amount from unpaid_departures where working_order_id = ${billId}) as leftUnpaid
+      from parties where id = ${partyId}`),
+  ).toEqual({ state: "closed", leftUnpaid: 2000 });
+});
 
 it("leaves open a new bill whose dish came off such a bill, files nothing, and names the new bill", async () => {
   const old = await provisionOldBox(main.db);

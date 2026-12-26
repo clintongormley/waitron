@@ -25,6 +25,7 @@ import {
   refuseMoneyMoving,
   settleClosedWithNoTill,
 } from "./day-close-reopened.js";
+import { thisInstallation } from "./owed-receipts.js";
 import { partyFamily, partyRevision } from "./parties.js";
 import { finishTable, readFamilyBills } from "./party-close.js";
 import { settledBillOwing } from "./settled-bill-payable.js";
@@ -98,10 +99,12 @@ async function leaveKitchen(tx: Transaction, billId: string): Promise<void> {
 }
 
 /** The printed bills still waiting for their money, opened before the business day began, or only
- * `billId`; never one left unpaid, or one staff must still say was paid on the old box or not. */
+ * `billId`; never one left unpaid, one staff must still say was paid on the old box or not, or one
+ * whose receipt another installation issued ({@link thisInstallation}). */
 export async function dueUnpaid(
   tx: Transaction,
   rule: CloseOfDayRule,
+  nodeId: string,
   billId?: string,
 ): Promise<string[]> {
   const rows = await tx
@@ -114,6 +117,7 @@ export async function dueUnpaid(
         eq(workingOrders.beforeRestore, false),
         lt(workingOrders.trustedOpenedAt, rule.dayStartedAt.toISOString()),
         not(LEFT_UNPAID(tx)),
+        thisInstallation(nodeId),
         billId === undefined ? undefined : eq(workingOrders.id, billId),
       ),
     );
@@ -134,7 +138,7 @@ export async function closePrintedAtClose(
   billId: string,
   rule: CloseOfDayRule,
 ): Promise<CloseOfDayOutcome> {
-  if ((await dueUnpaid(tx, rule, billId)).length === 0) return { kind: "not_due" };
+  if ((await dueUnpaid(tx, rule, cfg.nodeId, billId)).length === 0) return { kind: "not_due" };
   if (await isForLaterDay(tx, billId, rule)) return { kind: "not_due" };
   const reading = deps.clock.now();
   await deps.backend.refuseUntilRecordable(tx, reading);
