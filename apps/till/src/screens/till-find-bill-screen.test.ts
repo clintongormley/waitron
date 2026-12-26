@@ -2352,6 +2352,9 @@ it("keeps a search's count while Show more waits and after Show more fails", asy
   expect(topBar(el).subtitle).toBe("51 found");
   release(json({ error: { code: "server.internal" } }, 500));
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-list-error]")).not.toBeNull());
+  expect(words(el.shadowRoot!.querySelector("[data-list-error] [role='alert']"))).toBe(
+    "More results could not be loaded.",
+  );
   expect(shown(el)).toHaveLength(50);
   expect(topBar(el).subtitle).toBe("51 found");
 });
@@ -2419,16 +2422,25 @@ it("readAgain keeps the rows, count, search and place in the list until every pa
 });
 it.each([
   { failedPage: 0, pageName: "the first page", retained: [], subtitle: "" },
+  {
+    failedPage: 1,
+    rejected: true,
+    pageName: "a rejected page",
+    retained: ["sale-1", "sale-2"],
+    subtitle: "6 found",
+  },
   { failedPage: 1, pageName: "a later page", retained: ["sale-1", "sale-2"], subtitle: "6 found" },
 ])(
   "readAgain failing on $pageName shows only what it read, with Try again",
-  async ({ failedPage, retained, subtitle }) => {
+  async ({ failedPage, retained, subtitle, rejected = false }) => {
     let again = false;
     const { el } = await mount(
       findBillApi(async (url) => {
         if (url.pathname.endsWith("options")) return json(billOptions);
         if (url.pathname === "/api/bills") return json(listPage([]));
         const page = Number(url.searchParams.get("page"));
+        if (again && page === failedPage && rejected)
+          return json({ error: { code: "server.internal" } }, 500);
         if (again && page === failedPage) throw new TypeError("Failed to fetch");
         return json(pagedAnswer(page));
       }),
@@ -2445,6 +2457,10 @@ it.each([
         el.shadowRoot!.querySelector("[data-list-error] [data-first-read-retry]"),
       ).not.toBeNull(),
     );
+    if (rejected)
+      expect(words(el.shadowRoot!.querySelector("[data-list-error] [role='alert']"))).toBe(
+        "More results could not be loaded.",
+      );
     expect(shown(el).map((button) => button.dataset.transaction)).toEqual(retained);
     expect(topBar(el).subtitle).toBe(subtitle);
   },
@@ -3806,6 +3822,11 @@ it("reaches Show more and Retry from the keyboard, keeping the sheet open and fo
   expect(words(el.shadowRoot!.querySelector('[role="alert"]'))).toBe(
     "More results could not be loaded.",
   );
+  const failed = focused()!.closest("[data-first-read-failed]")!;
+  expect(
+    actionSheetPart(strip.shadowRoot!, "sheet").getBoundingClientRect().bottom -
+      failed.getBoundingClientRect().bottom,
+  ).toBeGreaterThanOrEqual(8);
   await userEvent.keyboard("{Home}");
   expect(focused()?.dataset.bill).toBe("counter-1");
   await userEvent.keyboard("{End}");

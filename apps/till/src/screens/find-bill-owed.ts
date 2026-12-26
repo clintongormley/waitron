@@ -140,6 +140,7 @@ export class FindBillOwed {
     retry.role = "menuitem";
     retry.dataset.owedRetry = "";
     if (focused) retry.focus();
+    retry.closest(".sheet-more")?.scrollIntoView({ block: "nearest" });
   }
   async #focusAfterPage(added: Set<string>): Promise<void> {
     await this.host.updateComplete;

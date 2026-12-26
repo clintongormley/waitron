@@ -488,9 +488,10 @@ export class TillFindBillScreen extends LitElement {
       }
     } catch (error) {
       if (generation !== this.#generation || !this.active || !this.isConnected) return;
+      const later = more || this.rows.length > 0;
       this.listError = {
-        page: more || this.rows.length > 0 ? "more" : "list",
-        view: failedTillRead(error, "find_page.load_failed"),
+        page: later ? "more" : "list",
+        view: failedTillRead(error, later ? "find_page.more_failed" : "find_page.load_failed"),
         through: last,
       };
     } finally {
@@ -528,9 +529,10 @@ export class TillFindBillScreen extends LitElement {
       }
     } catch (error) {
       if (generation !== this.#generation || !this.active || !this.isConnected) return;
+      const later = read.length > 0;
       this.listError = {
-        page: read.length === 0 ? "list" : "more",
-        view: failedTillRead(error, "find_page.load_failed"),
+        page: later ? "more" : "list",
+        view: failedTillRead(error, later ? "find_page.more_failed" : "find_page.load_failed"),
         through: refresh.through,
       };
     } finally {
