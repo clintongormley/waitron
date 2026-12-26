@@ -122,6 +122,7 @@ function inspect(fd, path, row, run, compare, disk) {
   disk.table = PTTYPE === "dos" ? "mbr" : "gpt";
   let end = sector;
   let linux = false;
+  let other = false;
   for (const part of table.partitions.sort((a, b) => a.start - b.start)) {
     const start = part.start * sector;
     const length = part.size * sector;
@@ -138,14 +139,16 @@ function inspect(fd, path, row, run, compare, disk) {
     const typeGuid = disk.table === "gpt" ? part.type.toLowerCase() : null;
     const sig = signature(fd, start, length, tags.TYPE);
     if (sig.content === "other") {
-      requireKnown(linuxTypes.includes(typeGuid) && ["ext2", "ext3", "ext4"].includes(tags.TYPE));
-      linux = true;
+      if (linuxTypes.includes(typeGuid) && ["ext2", "ext3", "ext4"].includes(tags.TYPE))
+        linux = true;
+      else other = true;
     }
     disk.partitions.push({ ...sig, typeGuid, name: part.name ?? "" });
   }
-  return linux && disk.partitions.every((p) => ["other", "vfat"].includes(p.content));
+  return linux && !other && disk.partitions.every((p) => ["other", "vfat"].includes(p.content));
 }
 
+/** Run in a separate process from the download and controls. A full blank check can take minutes. */
 export function readInstallerDrive({ path, diskId, attachment }, run, byId = "/dev/disk/by-id") {
   const unknown = {
     diskId,
@@ -171,9 +174,11 @@ export function readInstallerDrive({ path, diskId, attachment }, run, byId = "/d
   } catch {
     return unclear();
   }
+  if (!Array.isArray(rows) || !rows[0]) return unclear();
   const [row] = rows;
   requireKnown(rows.length === 1 && row.path === path && row.type === "disk");
   maker = row.vendor?.trim() || null;
+  if (maker === "ATA") maker = null;
   model = row.model?.trim() || null;
   sizeBytes = row.size;
   const observation = { ...unknown, partitions: [] };

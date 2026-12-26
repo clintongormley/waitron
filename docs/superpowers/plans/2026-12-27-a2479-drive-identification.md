@@ -34,7 +34,7 @@ Stub Linux queries and read regular files under `mktemp -d` only. Run
   bytes and closure even on failure.
 - **Zero start, used disk.** For an unrecognised whole disk compare its full positive length
   with /dev/zero using cmp outside the probe timeout. A blank 512 GB disk can take many
-  minutes. Row 14 runs this beside the download.
+  minutes. Row 14 runs this in a separate process beside the download.
   Test both size mismatches, lost tables with late data, short reads, failed queries and invalid
   partition bounds. Keep uncertain drives in the survey as unknown.
 - **Windows and BitLocker at partition offsets.** Use blkid -p for NTFS, BitLocker, FAT and ext using

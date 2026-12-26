@@ -1,3 +1,4 @@
+import { openSync, closeSync, unlinkSync } from "node:fs";
 import { Buffer } from "node:buffer";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -11,7 +12,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, it, onTestFinished } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 import { MICROSOFT_RESERVED_TYPE, WAITRON_LAYOUTS, classifyDisk } from "./disk-state.mjs";
 import { readInstallerDrive } from "./installer-drive.mjs";
 
@@ -22,7 +23,7 @@ const efi = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b";
 const sector = 4096;
 const span = 32 * sector;
 
-function drive(parts = [], label = "gpt") {
+function drive(parts = [], label = "gpt", missing = false) {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "drive-")));
   onTestFinished(() => rmSync(dir, { recursive: true }));
   const path = join(dir, "disk");
@@ -47,7 +48,7 @@ function drive(parts = [], label = "gpt") {
   const calls = [];
   function run(cmd, args) {
     calls.push(cmd);
-    if (cmd === "lsblk") return JSON.stringify({ blockdevices: [row] });
+    if (cmd === "lsblk") return JSON.stringify({ blockdevices: missing ? [] : [row] });
     if (cmd === "sfdisk") return JSON.stringify({ partitiontable: table });
     if (cmd === "blkid") {
       const offset = Number(args[args.indexOf("-O") + 1]);
@@ -66,7 +67,7 @@ function drive(parts = [], label = "gpt") {
     expect(readFileSync(path).equals(bytes)).toBe(true);
     return result;
   }
-  return { read, bytes, row, table, calls };
+  return { read, bytes, row, table, calls, dir };
 }
 
 it("reports the named disk and only calls an exact, all-zero disk blank", () => {
@@ -121,6 +122,16 @@ it.each([
     ],
   ],
   ["unknown", [[linux, "xfs"]]],
+  ["unknown", [[basic, "ext4"]]],
+  [
+    "unknown",
+    [
+      [basic, "ntfs"],
+      [MICROSOFT_RESERVED_TYPE, "error"],
+    ],
+  ],
+  ["damaged-waitron", [[layout.typeGuid, "ext4", layout.partitionName]]],
+  ["damaged-waitron", [[layout.typeGuid, "btrfs", layout.partitionName]]],
   ["unknown", [[basic, null, "Windows"]]],
   [
     "unknown",
@@ -157,18 +168,21 @@ it("accepts either sound header, refusing conflicting identities or two broken c
     [layout.typeGuid.toUpperCase(), "crypto_LUKS", layout.partitionName],
   ]);
   function header(offset, first = "a") {
-    const b = bytes.subarray(span + offset, span + offset + 16384);
+    const b = bytes.subarray(span + offset, span + offset + (offset || 16384));
     b.fill(0);
     b.write(offset ? "SKUL" : "LUKS");
     b.writeUInt16BE(0xbabe, 4);
     b.writeUInt16BE(2, 6);
-    b.writeBigUInt64BE(16384n, 8);
+    b.writeBigUInt64BE(BigInt(offset || 16384), 8);
     b.write("sha256", 72);
     b.write(first + "b0e8c1a-5b7d-4e3f-9a6c-1d2b3c4d5e6f", 168);
     b.write(layout.subsystem, 208);
     b.writeBigUInt64BE(BigInt(offset), 256);
     createHash("sha256").update(b).digest().copy(b, 448);
   }
+  header(32768);
+  expect(read().contents).toBe("waitron");
+  bytes.fill(0);
   header(0);
   header(16384);
   expect(read().contents).toBe("waitron");
@@ -180,4 +194,35 @@ it("accepts either sound header, refusing conflicting identities or two broken c
   expect(read().contents).toBe("damaged-waitron");
   header(0);
   expect(read().contents).toBe("waitron");
+});
+
+it("keeps the model when the vendor is only the bus name", () => {
+  const { read, row } = drive();
+  row.vendor = "ATA ";
+  expect(read()).toMatchObject({ maker: null, model: "SSD" });
+});
+
+it("rejects a by-id link pointing elsewhere", () => {
+  const { read, dir } = drive();
+  unlinkSync(join(dir, "ata-example"));
+  symlinkSync(dir, join(dir, "ata-example"));
+  expect(read).toThrow("Unclear drive");
+});
+
+vi.mock("node:fs", async (importOriginal) => {
+  const fs = await importOriginal();
+  return { ...fs, openSync: vi.fn(fs.openSync), closeSync: vi.fn(fs.closeSync) };
+});
+
+it("opens read-only and closes even when probing fails", () => {
+  const { read, row } = drive([[basic, "error"]]);
+  openSync.mockClear();
+  closeSync.mockClear();
+  expect(read().contents).toBe("unknown");
+  expect(openSync).toHaveBeenCalledWith(row.path, "r");
+  expect(closeSync).toHaveBeenCalledWith(openSync.mock.results[0].value);
+});
+
+it("retains a drive that disappears from lsblk as unknown", () => {
+  expect(drive([], "gpt", true).read().contents).toBe("unknown");
 });
