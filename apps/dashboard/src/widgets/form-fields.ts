@@ -193,6 +193,7 @@ export function optionalTextFields(
   placeholder: string | ((locale: string) => string) = "",
   defaultLanguage?: string,
   options: {
+    languageName?: (locale: string) => string;
     locked?: (locale: string) => string;
     textarea?: { readValue: () => Record<string, string> };
   } = {},
@@ -201,7 +202,7 @@ export function optionalTextFields(
     const lockedHint = options.locked?.(locale) ?? "";
     const fieldContext = { ...context, busy: context.busy || !!lockedHint, wrapLabel: true };
     const name = `${key}-${locale}`;
-    const fieldLabel = `${label} · ${formLanguageName(locale)}`;
+    const fieldLabel = `${label} · ${(options.languageName ?? formLanguageName)(locale)}`;
     const text = languageText(value, locale);
     const fallback = lockedHint
       ? ""

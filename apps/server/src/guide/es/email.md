@@ -46,6 +46,16 @@ y envía una prueba.
 Si Google no ofrece contraseñas de aplicación, revisa la política de inicio de sesión de tu
 organización. Por ejemplo, una política que solo permite llaves de seguridad puede bloquearlas.
 
+## Escribe los correos de recogida {#guest-emails}
+
+Si usas tu propio servidor de correo, abre **Sistema → Correo → Correos a clientes**.
+En **Pedido listo**, indica dónde recoger el pedido. Coloca el cursor donde quieras
+que aparezca el número y elige **Número de pedido**. Waitron lo rellena en cada pedido.
+
+En **Recibo de recogida**, puedes añadir un mensaje encima del enlace al pedido.
+Deja un idioma en blanco para usar el aviso habitual o enviar el recibo sin mensaje
+adicional. Guarda los dos correos a la vez.
+
 ## Envía el informe diario de ventas por correo {#daily-report}
 
 En **Sistema → Correo**, activa **Enviar el informe diario por correo**, elige los destinatarios

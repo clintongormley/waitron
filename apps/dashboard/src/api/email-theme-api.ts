@@ -1,3 +1,4 @@
+import type { ContentLanguages } from "@waitron/shared";
 import type { DashboardRequest } from "@waitron/dashboard-kit";
 import type { ThemeChoices, ThemeWarning } from "@waitron/ui-core/theme";
 import { TranslationsApi } from "./translations-api.js";
@@ -67,6 +68,16 @@ export interface EmailSettingsDraft {
   user: string;
   password: string;
   from: string;
+}
+
+export interface GuestEmailDraft {
+  ready: Record<string, string>;
+  receipt: Record<string, string>;
+  revision: number;
+}
+export interface GuestEmailView extends GuestEmailDraft {
+  content: ContentLanguages;
+  receiptLocales: string[];
 }
 
 export interface DailyReportSettingsDraft {
@@ -169,6 +180,12 @@ export class EmailThemeApi extends TranslationsApi {
   }
   checkStaffEmail(): Promise<{ status: "on" | "off" | "none" }> {
     return this.#request("/management-api/email/settings/cloud/check", "POST");
+  }
+  getGuestEmailSettings(): Promise<GuestEmailView> {
+    return this.#request("/management-api/email/settings/guest", "GET");
+  }
+  saveGuestEmailSettings(body: GuestEmailDraft): Promise<GuestEmailDraft> {
+    return this.#request("/management-api/email/settings/guest", "PUT", body);
   }
   getDailyReportSettings(): Promise<DailyReportSettingsView> {
     return this.#request("/management-api/email/settings/daily-report", "GET");

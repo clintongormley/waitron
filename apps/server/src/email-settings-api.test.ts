@@ -1246,10 +1246,20 @@ describe("guest email settings", () => {
     const app = mount();
     const read = () => app.request(guest, { headers: { cookie: manager } });
     expect((await read()).status).toBe(200);
-    expect(await (await read()).json()).toEqual({ ready: {}, receipt: {}, revision: 0 });
+    const languages = {
+      content: { languages: ["es", "en"], defaultLanguage: "es" },
+      receiptLocales: ["es-ES"],
+    };
+    expect(await (await read()).json()).toEqual({
+      ...languages,
+      ready: {},
+      receipt: {},
+      revision: 0,
+    });
     expect((await put(app, manager, words)).status).toBe(200);
     expect((await put(app, manager, words)).status).toBe(409);
     expect(await (await read()).json()).toEqual({
+      ...languages,
       ready: words.ready,
       receipt: { en: words.receipt.en },
       revision: 1,
@@ -1259,6 +1269,7 @@ describe("guest email settings", () => {
         .status,
     ).toBe(200);
     expect(await (await read()).json()).toEqual({
+      ...languages,
       ready: { fr: words.ready.fr },
       receipt: { en: words.receipt.en },
       revision: 2,

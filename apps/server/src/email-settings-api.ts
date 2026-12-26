@@ -1,3 +1,5 @@
+import { readContentLanguages } from "@waitron/menu";
+import { readOfferedReceiptLanguages } from "./venue-locale.js";
 import type { Context, Hono } from "hono";
 import { eq } from "drizzle-orm";
 import {
@@ -117,7 +119,9 @@ export function mountEmailSettingsApi(app: Hono, deps: EmailSettingsApiDeps, log
       withTransaction(deps.db, async (tx) => {
         await guestAccess(tx, c);
         const { doc, revision } = await readSettings(tx, GUEST_MAIL_SETTINGS);
-        return c.json({ ...doc, revision });
+        const receiptLocales = await readOfferedReceiptLanguages(tx);
+        const content = await readContentLanguages(tx, receiptLocales[0]);
+        return c.json({ ...doc, revision, content, receiptLocales });
       }),
     ),
   );
