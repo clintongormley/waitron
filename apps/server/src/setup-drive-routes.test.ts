@@ -352,14 +352,50 @@ async function downloadFixture() {
   return { open, files, dir, controller, progress, download };
 }
 
+it("downloads a root file without discovering children", async () => {
+  const { open, files, download } = await downloadFixture();
+  files.readStream.mockResolvedValue(Readable.from([Buffer.alloc(301)]));
+  const file = await download();
+  await file.dispose();
+  expect(open).not.toHaveBeenCalled();
+});
+
+it("checks one selected child among 24 without reading siblings or live copies", async () => {
+  const { open, files, download } = await downloadFixture();
+  const store = createMemoryObjectStore();
+  const read = vi.spyOn(stream, "readPointer");
+  const listFolders = vi.fn(async () => Array.from({ length: 24 }, (_, i) => String(i)));
+  open.mockReturnValue({ ...store, listFolders });
+  const list = vi.spyOn(files, "list");
+  files.readStream.mockResolvedValue(Readable.from([Buffer.alloc(301)]));
+  const file = await download("venue/17");
+  await file.dispose();
+  expect(listFolders).toHaveBeenCalledOnce();
+  expect(list).toHaveBeenCalledOnce();
+  expect(read).not.toHaveBeenCalled();
+  expect(vi.mocked(stream.createS3FileStore).mock.calls.map(([b]) => b.prefix)).toEqual([
+    "venue/17",
+    "venue/17",
+  ]);
+});
+
 it("rejects unlisted files and folders before downloading", async () => {
-  const { files, download } = await downloadFixture();
+  const { files, open, download } = await downloadFixture();
   for (const [prefix, name] of [
     ["venue", "nested/" + key],
     ["venue/other", key],
     ["venue", backupArchiveKey(new Date(0), { nodeId: BACKUP_NODE_ID })],
   ] as const) {
     await expect(download(prefix, name)).rejects.toMatchObject({ code: "restore.copy_changed" });
+  }
+  for (const folders of [
+    ["waitron-probe", "other"],
+    Array.from({ length: 25 }, (_, i) => String(i)),
+    ["0", ...Array<string>(48).fill("waitron-probe")],
+  ]) {
+    open.mockReturnValue({ ...createMemoryObjectStore(), listFolders: async () => folders });
+    for (const prefix of ["venue/" + folders[0], "venue/other/deeper"])
+      await expect(download(prefix)).rejects.toMatchObject({ code: "restore.copy_changed" });
   }
   expect(files.readStream).not.toHaveBeenCalled();
 });

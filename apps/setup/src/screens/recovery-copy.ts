@@ -13,6 +13,7 @@ import { LocaleChangeController } from "../i18n/locale-controller.js";
 import { t } from "../i18n/t.js";
 import { refusedKeyName } from "../i18n/master-key-words.js";
 import { fileRefusal, sameBackupFile } from "../api/client.js";
+import type { StorageSelection } from "../events.js";
 import "./restore-check.js";
 
 interface StorageDownload {
@@ -47,6 +48,9 @@ export class SetupRecoveryCopy extends LitElement {
       }
     `,
   ];
+  @property({ attribute: false }) storageLocation?: RecoveryBucket;
+  @property({ attribute: false }) retained?: StorageSelection["retained"];
+  handedOff?: StorageSelection["retained"];
   @property() errorMessage?: string;
   @property({ attribute: false }) api: SetupApi = new SetupApi();
   @property({ attribute: false }) boxAddress?: string;
@@ -196,7 +200,7 @@ export class SetupRecoveryCopy extends LitElement {
   /**
    * The check page has no file field: a file refused there goes back to the page before, which
    * draws the refusal under its list. A copy that changed is no longer the one on the check page: a
-   * file is reviewed again, and any other copy, which Review downloads whole, goes back.
+   * local file is reviewed again, and any other copy goes back.
    */
   #leavesCheckPage(cause: unknown): boolean {
     if ((cause as ApiError | undefined)?.code === "restore.copy_changed") {
@@ -285,15 +289,18 @@ export class SetupRecoveryCopy extends LitElement {
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
-    if (
-      (["api", "file", "masterKey", "bucket", "cloudPointId", "selectionId"] as const).some((key) =>
-        changed.has(key),
-      )
-    ) {
+    const changedSource = (
+      ["api", "file", "bucket", "cloudPointId", "selectionId", "storageLocation"] as const
+    ).some((key) => changed.has(key));
+    if (changedSource || changed.has("masterKey") || changed.has("retained")) {
       // With its stick pulled out, a file refused on the check page is dropped by the list the page
       // before draws; the refusal still says why.
       const refused = changed.has("file") && this.file === undefined ? this.error : undefined;
-      this.#invalidate();
+      this.#invalidate(!changedSource && !changed.has("retained"));
+      if (changed.has("retained") && this.retained) {
+        this.#downloaded = { downloaded: this.retained.downloaded };
+        this.#staged = { api: this.api, id: this.retained.stagedId };
+      }
       if (refused === "file" || refused === "unreadable") {
         this.error = refused;
         this.#notifyRefusal();
@@ -304,11 +311,16 @@ export class SetupRecoveryCopy extends LitElement {
     this.#invalidate();
     super.disconnectedCallback();
   }
-  #invalidate(): void {
+  #invalidate(keepDownload = false): void {
     this.#transfer?.abort();
     this.#transfer = undefined;
-    this.#downloaded = undefined;
-    this.#discardStaged();
+    if (!keepDownload || !this.#downloaded) {
+      this.#downloaded = undefined;
+      this.#discardStaged();
+    } else if (this.#staged) {
+      // The unpacked slot owns the encrypted file until the next stage takes it.
+      this.#staged.eventId = undefined;
+    }
     this.#attempt += 1;
     this.preview = undefined;
     this.#previewCurrent = undefined;
@@ -319,6 +331,10 @@ export class SetupRecoveryCopy extends LitElement {
     this.#notifyRefusal();
   }
   #notifyRefusal(cause?: ApiError): void {
+    if (cause?.code === "restore.copy_changed" && this.#downloaded) {
+      this.#downloaded = undefined;
+      this.#discardStaged();
+    }
     const field =
       this.error === "key" || this.error === "namedKey"
         ? "masterKey"
@@ -372,7 +388,7 @@ export class SetupRecoveryCopy extends LitElement {
 
   /** Leaves the check page for the page before, which still holds its entries. */
   back(): void {
-    this.#invalidate();
+    this.#invalidate(true);
   }
 
   get #refusedBackup(): boolean {
@@ -424,9 +440,7 @@ export class SetupRecoveryCopy extends LitElement {
     this.#notifyPreview();
     this.#notifyRefusal();
     try {
-      if (download) {
-        this.#discardStaged();
-        this.#downloaded = undefined;
+      if (download && !this.#downloaded) {
         const transfer = new AbortController();
         this.#transfer = transfer;
         const result = await api.downloadStorageBackup(
@@ -568,6 +582,8 @@ export class SetupRecoveryCopy extends LitElement {
           .liveUnknown=${this.#asksOldBox && this.liveUnknown}
           @restore-check-confirmed=${() => {
             // The final restore still needs the encrypted file when this page disconnects.
+            if (this.#downloaded && this.#staged)
+              this.handedOff = { ...this.#downloaded, stagedId: this.#staged.id };
             if (this.#chosenFile && "downloaded" in this.#chosenFile) this.#staged = undefined;
           }}
           @restore-check-back=${() => this.back()}

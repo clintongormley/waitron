@@ -547,7 +547,7 @@ it.each(["file", "live"] as const)(
     let returned = await locationCheck(app);
     expect(inside(returned, "old-box-heading")).not.toBeNull();
     if (kind === "file") {
-      expect(api.discardStagedRecovery).toHaveBeenCalledWith("chosen");
+      expect(api.discardStagedRecovery).not.toHaveBeenCalled();
       const before = locationScreen(app);
       api.restore.mockRejectedValueOnce({
         code: "setup.request_invalid",
@@ -567,7 +567,22 @@ it.each(["file", "live"] as const)(
       kind === "file",
     ]);
     expect(keyShown(page)).toBe(KEY);
+    if (kind === "file") {
+      const corrected = encodeMasterKeyCode(new Uint8Array(16).fill(7));
+      await typeMasterKey(page, corrected);
+      await userEvent.click(inside(page, "review")!);
+      await locationCheck(app);
+      expect(api.previewRestore).toHaveBeenLastCalledWith({ downloaded: "chosen" }, corrected);
+      expect(api.downloadStorageBackup).toHaveBeenCalledOnce();
+      expect(api.discardStagedRecovery).not.toHaveBeenCalled();
+      await userEvent.click(inside(await locationCheck(app), "back")!);
+      await expect.poll(() => inside(page, "review")).not.toBeNull();
+    }
     await userEvent.click(inside(page, "back")!);
+    if (kind === "file") {
+      const staged = await api.stageRecovery.mock.results.at(-1)!.value;
+      await expect.poll(() => api.discardStagedRecovery.mock.calls).toEqual([[staged.stagedId]]);
+    }
     expect(inside<HTMLInputElement>(page, "prefix")!.value).toBe(BUCKET.prefix);
   },
 );

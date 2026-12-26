@@ -267,7 +267,8 @@ export class SetupRestoreBucketScreen extends LitElement {
     if (changed.has("invalidField")) this.feedback.newRefusal("field");
     if (changed.has("request") && this.request !== undefined) {
       const { storage } = this.request;
-      this.bucket = storage?.bucket ?? this.request.bucket;
+      const location = storage?.bucket ?? this.request.bucket;
+      if (!sameBucket(location, this.bucket)) this.bucket = location;
       this.masterKey = this.request.masterKey;
       if (
         storage &&
@@ -322,7 +323,6 @@ export class SetupRestoreBucketScreen extends LitElement {
     return field === "masterKey" || (!this.results && bucketFields.some((name) => name === field));
   }
 
-  /** Every other refused send stays on this page: a Review downloads the whole copy again. */
   get #reviewsAgain(): boolean {
     return (
       this.request?.selectedSourceId === undefined ||
@@ -450,7 +450,7 @@ export class SetupRestoreBucketScreen extends LitElement {
           selectedSourceId: preview.sourceId,
           oldBoxGone,
         },
-        storage,
+        storage && { ...storage, retained: this.#return.copy?.handedOff },
       );
     if (!this.reviewBucket) return;
     const answered = this.#answeredOldBox;
@@ -615,7 +615,9 @@ export class SetupRestoreBucketScreen extends LitElement {
         .api=${this.api}
         .boxAddress=${this.boxAddress}
         .bucket=${this.reviewBucket}
-        .selectionId=${this.results?.selected?.kind === "file" ? this.results.selected.key : undefined}
+        .storageLocation=${this.results?.selected?.kind === "file" ? this.bucket : undefined}
+        .retained=${this.request?.storage?.retained}
+        .selectionId=${this.results?.selected?.kind === "file" ? JSON.stringify([this.results.selected.prefix, this.results.selected.key]) : undefined}
         .masterKey=${this.masterKey}
         .oldBoxGone=${this.#answeredOldBox}
         .answeredLastWriteAt=${this.asked?.liveSince}

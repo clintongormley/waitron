@@ -2474,7 +2474,7 @@ export class SetupApp extends LitElement {
       const { storage } = event.detail;
       if (storage && "downloaded" in request.file) {
         this.bucketRequest = {
-          storage,
+          storage: code === "restore.copy_changed" ? { ...storage, retained: undefined } : storage,
           bucket: storage.bucket,
           masterKey: request.masterKey,
           selectedSourceId: request.selectedSourceId,
@@ -2488,7 +2488,6 @@ export class SetupApp extends LitElement {
         this.bucketLiveUnknown = this.restoreLiveUnknown;
         this.bucketAnswered = undefined;
         this.restoreRequest = undefined;
-        void this.api.discardStagedRecovery(request.file.downloaded).catch(() => {});
         this.screen = "restore-bucket";
       } else this.screen = "restore";
     }

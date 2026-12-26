@@ -123,7 +123,7 @@ function controlOf(el: SetupRestoreBucketScreen, field: "bucket"): HTMLElement {
 
 describe("the backup location's page before", () => {
   const keyOf = (el: SetupRestoreBucketScreen) => q<KeyField>(el, "wt-master-key-input")?.value;
-  async function readyFile() {
+  async function readyFile(secondFolder = false) {
     const mounted = await mount();
     const { el, api } = mounted;
     const selected = {
@@ -134,9 +134,13 @@ describe("the backup location's page before", () => {
       takenAt: LAST_WRITE,
       size: 500,
     };
-    const find = vi
-      .spyOn(api, "findStorageBackups")
-      .mockResolvedValue({ backups: [selected], selected, incomplete: false });
+    const find = vi.spyOn(api, "findStorageBackups").mockResolvedValue({
+      backups: secondFolder
+        ? [selected, { ...selected, prefix: "restaurant/box/other" }]
+        : [selected],
+      selected,
+      incomplete: false,
+    });
     const download = vi
       .spyOn(api, "downloadStorageBackup")
       .mockResolvedValue({ downloaded: "chosen" });
@@ -150,6 +154,74 @@ describe("the backup location's page before", () => {
     await el.updateComplete;
     return { ...mounted, download, find, selected };
   }
+
+  it("Back keeps the selected download until leaving the list", async () => {
+    const { el, download, discardStagedRecovery } = await readyFile();
+    for (let i = 0; i < 2; i++) {
+      press(el);
+      await checkShown(el);
+      inCheck(el, "[data-test=back]")!.click();
+      await vi.waitFor(() => expect(q(el, "setup-drive-backups")).not.toBeNull());
+    }
+    expect(download).toHaveBeenCalledOnce();
+    expect(discardStagedRecovery).not.toHaveBeenCalled();
+    q(el, "[data-test=back]")!.click();
+    await vi.waitFor(() => expect(discardStagedRecovery).toHaveBeenCalledExactlyOnceWith("chosen"));
+  });
+
+  it("downloads the same filename separately in another folder", async () => {
+    const { el, download, discardStagedRecovery } = await readyFile(true);
+    press(el);
+    await checkShown(el);
+    inCheck(el, "[data-test=back]")!.click();
+    await vi.waitFor(() => expect(q(el, "setup-drive-backups")).not.toBeNull());
+    expect(discardStagedRecovery).not.toHaveBeenCalled();
+    q(el, "setup-drive-backups")!.shadowRoot!.querySelectorAll("input")[1]!.click();
+    await vi.waitFor(() => expect(discardStagedRecovery).toHaveBeenCalledWith("chosen"));
+    press(el);
+    await checkShown(el);
+    expect(download.mock.calls.map((call) => call[1].prefix)).toEqual([
+      "restaurant/box/archive",
+      "restaurant/box/other",
+    ]);
+  });
+
+  it("releases a matching filename and folder when the storage location changes", async () => {
+    const { el, selected, download, discardStagedRecovery } = await readyFile();
+    press(el);
+    await checkShown(el);
+    inCheck(el, "[data-test=back]")!.click();
+    await vi.waitFor(() => expect(q(el, "setup-drive-backups")).not.toBeNull());
+    const bucket = { ...REVIEWED_BUCKET.bucket, bucket: "another-location" };
+    el.request = {
+      ...REVIEWED_BUCKET,
+      bucket,
+      selectedSourceId: RESTORABLE_PREVIEW.sourceId,
+      storage: { bucket, results: { selected, backups: [selected], incomplete: false } },
+      oldBoxGone: false,
+      venueConfirmed: null,
+    };
+    await el.updateComplete;
+    press(el);
+    await checkShown(el);
+    expect(download).toHaveBeenCalledTimes(2);
+    expect(discardStagedRecovery).toHaveBeenCalledExactlyOnceWith("chosen");
+  });
+
+  it("refreshes an expired download and downloads once on the next Review", async () => {
+    const { el, download, find, previewRestore } = await readyFile();
+    previewRestore.mockRejectedValueOnce({ code: "restore.copy_changed" });
+    press(el);
+    await vi.waitFor(() => expect(find).toHaveBeenCalledTimes(2));
+    download.mockResolvedValueOnce({ downloaded: "replacement" });
+    press(el);
+    await checkShown(el);
+    expect(download).toHaveBeenCalledTimes(2);
+    expect(previewRestore).toHaveBeenLastCalledWith(
+      { downloaded: "replacement" },
+      REVIEWED_BUCKET.masterKey,
+    );
+  });
 
   it("Back stops a download and leaves the location ready for a fresh search", async () => {
     const { el, download, discardStagedRecovery } = await readyFile();
