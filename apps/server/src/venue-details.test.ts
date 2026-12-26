@@ -256,7 +256,7 @@ describe("venue detail edits", () => {
     const model = await read();
     expect(model.details).toEqual({
       name: "Main room",
-      addressLine1: "Calle Mayor 1",
+      addressLine1: "1 High Street",
       addressLine2: null,
       postalCode: "28013",
       city: "Madrid",

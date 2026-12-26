@@ -110,7 +110,7 @@ describe("readReceiptAddress", () => {
     await setupVenue(suite.db);
     expect(
       await withTransaction(suite.db, (tx) => venueAddress.readVenueAddress(tx, undefined)),
-    ).toEqual(["Calle Mayor 1", "28013 Madrid"]);
+    ).toEqual(["1 High Street", "28013 Madrid"]);
   });
 
   it.each(["venue", "receipt on", "receipt off"])(
@@ -130,8 +130,8 @@ describe("readReceiptAddress", () => {
     await setupVenue(suite.db);
     const read = (receipt: { printAddress?: boolean }) =>
       withTransaction(suite.db, (tx) => readReceiptAddress(tx, receipt, undefined));
-    expect(await read({})).toEqual(["Calle Mayor 1", "28013 Madrid"]);
-    expect(await read({ printAddress: true })).toEqual(["Calle Mayor 1", "28013 Madrid"]);
+    expect(await read({})).toEqual(["1 High Street", "28013 Madrid"]);
+    expect(await read({ printAddress: true })).toEqual(["1 High Street", "28013 Madrid"]);
     expect(await read({ printAddress: false })).toEqual([]);
     await seedVenueSettings(suite.db, {
       addressLine1: null,

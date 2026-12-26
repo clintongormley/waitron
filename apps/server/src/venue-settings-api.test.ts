@@ -213,7 +213,7 @@ describe("department invoice settings", () => {
       receiptLanguage: "es-ES",
       languages: ["es-ES"],
       warningLanguages: [],
-      venueAddress: ["Calle Mayor 1", "28013 Madrid"],
+      venueAddress: ["1 High Street", "28013 Madrid"],
       receiptPrinter: { id: null, choices: [], venue: null },
     });
     try {
@@ -230,7 +230,7 @@ describe("department invoice settings", () => {
         receiptLanguage: "es-ES",
         languages: ["es-ES"],
         warningLanguages: [],
-        venueAddress: ["Calle Mayor 1", "28013 Madrid"],
+        venueAddress: ["1 High Street", "28013 Madrid"],
         receiptPrinter: { id: null, choices: [], venue: null },
       });
     } finally {

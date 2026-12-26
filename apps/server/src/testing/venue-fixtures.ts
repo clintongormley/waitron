@@ -72,7 +72,7 @@ export async function setupVenue(
         fiscalTerritory: "ES-common",
         invoiceLocales: [LOCALE],
         ...(staffLanguage === undefined ? {} : { staffLanguage }),
-        addressLine1: "Calle Mayor 1",
+        addressLine1: "1 High Street",
         addressLine2: null,
         postalCode: "28013",
         city: "Madrid",
