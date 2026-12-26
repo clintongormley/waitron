@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
+import { GO_LIVE_DOCUMENTS } from "../apps/server/src/go-live-settings.js";
 import { ALL_MODULES } from "../packages/composition/src/index.js";
 import type { SettingsDocument } from "../packages/db/src/settings.js";
 import { applyMigrations } from "../packages/migrations/src/apply.js";
@@ -26,7 +27,8 @@ import {
  * Fails when a table, a column of a carried table or a field of a settings document does not say
  * whether a configuration file carries it, or says otherwise than the code. `transferred-fields.ts`
  * says it, except for a table a module classifies `ledger` or `local`, which stays. It fails too when
- * a module lets a same-box copy bring a table or column `BOX_TABLES` and `BOX_COLUMNS` do not name.
+ * a module lets a same-box copy bring a table or column `BOX_TABLES` and `BOX_COLUMNS` do not name, or
+ * `GO_LIVE_DOCUMENTS` a settings field that is not listed `box`.
  *
  * Weaker than its name. It finds settings documents by reading the source text for
  * `defineSettingsDocument`, and only the top-level fields of a document's defaults: an optional
@@ -49,6 +51,7 @@ function settingsProblems(
   definitions: readonly Definition[],
   list: Fates,
   registered: ReadonlySet<string>,
+  boxDocuments = GO_LIVE_DOCUMENTS,
 ): string[] {
   const problems: string[] = [];
   const known = new Set(definitions.map(({ module }) => module));
@@ -56,6 +59,7 @@ function settingsProblems(
     if (!known.has(module)) problems.push(`${module}: no such document`);
   for (const { module, transfers, defaults, clearMissing } of definitions) {
     const fates = list[module] ?? {};
+    const box = boxDocuments.find(({ definition }) => definition.module === module)?.fields ?? [];
     for (const field of new Set([...Object.keys(defaults()), ...Object.keys(fates)])) {
       const name = `${module}.${field}`;
       const fate = fates[field]?.[0];
@@ -66,9 +70,12 @@ function settingsProblems(
       const moves =
         registered.has(module) &&
         (typeof transfers === "boolean" ? transfers : transfers.includes(field));
+      const copies = !moves && (box === true || box.includes(field));
+      const code = moves ? "moves" : copies ? "copies" : "keeps";
+      const listed = fate === "stays" ? "keeps" : fate === "box" ? "copies" : "moves";
       if (fate !== "stays" && NEVER_MOVE.includes(name)) problems.push(`${name}: must never move`);
-      else if (moves !== (fate !== "stays") && !(CARRIED_APART.includes(module) && !moves))
-        problems.push(`${name}: listed as "${fate}", but the code ${moves ? "moves" : "keeps"} it`);
+      else if (code !== listed && !(CARRIED_APART.includes(module) && code === "keeps"))
+        problems.push(`${name}: listed as "${fate}", but the code ${code} it`);
     }
     const emptied = Object.values(fates).some(([fate]) => fate === "emptied");
     if (emptied !== (clearMissing !== undefined))
@@ -318,6 +325,21 @@ describe("the guard itself", () => {
   it("reports a moving field of a document no module registers", () => {
     expect(settingsProblems([document()], { zz: { a: ["moves", ""] } }, new Set())).toEqual([
       'zz.a: listed as "moves", but the code keeps it',
+    ]);
+  });
+
+  it("reports a field only a same-box copy brings that is not listed so, and the reverse", () => {
+    const definition = {
+      ...document({ transfers: false, defaults: () => ({ a: 1, b: 2 }) }),
+      version: 1,
+      parse: (doc: unknown) => ({ ok: true as const, doc: doc as object }),
+    };
+    const fates: Fates = { zz: { a: ["stays", ""], b: ["box", ""] } };
+    expect(
+      settingsProblems([definition], fates, new Set(), [{ definition, fields: ["a"] }]),
+    ).toEqual([
+      'zz.a: listed as "stays", but the code copies it',
+      'zz.b: listed as "box", but the code keeps it',
     ]);
   });
 

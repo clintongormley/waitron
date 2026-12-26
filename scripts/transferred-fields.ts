@@ -191,8 +191,9 @@ export const BOX_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   printers: columns(`poll_token_hash agent_id held_by_device_id held_at`),
 };
 
-/** `emptied` moves too, but a choice naming a row that stays behind arrives empty. */
-export type FieldFate = readonly ["moves" | "stays" | "emptied", reason: string];
+/** `emptied` moves too, but a choice naming a row that stays behind arrives empty. `box` stays out of
+ * the file, and only a same-box copy brings it. */
+export type FieldFate = readonly ["moves" | "stays" | "emptied" | "box", reason: string];
 
 const all = (fate: FieldFate[0], reason: string, names: string): Record<string, FieldFate> =>
   Object.fromEntries(columns(names).map((name) => [name, [fate, reason]]));
@@ -218,7 +219,7 @@ export const SETTINGS: Readonly<Record<string, Readonly<Record<string, FieldFate
     skippedMenus: ["stays", "the menus one box's connection to Cloud left unpublished"],
     cloudVenueId: ["stays", "the connection to Cloud belongs to one box"],
     streamId: ["stays", "the continuous copy's name belongs to one box"],
-    staffLanguage: ["stays", "the language the new venue's starter names were written in"],
+    staffLanguage: ["box", "the language the venue's starter names were written in"],
   },
   business_day: { timeZone: ["moves", SETUP] },
   venue_printers: all("emptied", "printers keep their ids", "receiptPrinterId invoicePrinterId"),
@@ -239,17 +240,17 @@ export const SETTINGS: Readonly<Record<string, Readonly<Record<string, FieldFate
   adjustments: { maxBillComp: ["moves", "a choice"] },
   workforce: { closeGraceDays: ["moves", "a choice"] },
   payments: {
-    providers: ["stays", "card providers are connected again on the new box"],
-    ...all("moves", "a choice", "tipsEnabled tipRates"),
+    providers: ["box", "card providers are connected again on a new box"],
+    ...all("moves", "a choice", "phonePayment tipsEnabled tipRates"),
     otherCardMachines: ["moves", "standalone machines need no connection"],
   },
-  mail: { from: ["stays", "the mail server is set up again on the new box"] },
-  backup: all("stays", "a box's own copies, and where they go", "archive stream"),
+  mail: { from: ["box", "the mail server is set up again on a new box"] },
+  backup: all("box", "a box's own copies, and where they go", "archive stream"),
   backup_watch: all("stays", "the box it watches, and when its copies last worked", "box places"),
   guest_mail: all("moves", "the venue’s collection messages", "ready receipt"),
   daily_report_mail: all(
-    "stays",
-    "the new box has no mail server until one is set up",
+    "box",
+    "a new box has no mail server until one is set up",
     "enabled recipientIds",
   ),
   recovery_pack: all(
@@ -257,7 +258,7 @@ export const SETTINGS: Readonly<Record<string, Readonly<Record<string, FieldFate
     "a pack describes the venue that printed it",
     "number madeAt madeBy cloudQr masterKeyPack copiesDigest pending",
   ),
-  modules: { modules: ["stays", "setup switches modules on for the new venue"] },
+  modules: { modules: ["box", "setup switches modules on for the new venue"] },
 };
 
 /** Documents that do not transfer, whose moving fields the file holds elsewhere. */
