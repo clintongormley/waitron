@@ -77,8 +77,7 @@ const newJob = (options: {
   at: Date;
   emailing?: boolean;
   stuckBills?: { current: readonly string[] };
-}) =>
-  newDayCloseJob(venue(), { ...options, holding: () => holding });
+}) => newDayCloseJob(venue(), { ...options, holding: () => holding });
 
 /** The day close of the business day after today's, by a job that has not run before. */
 const nextDaysJob = async (emailing?: boolean) =>
