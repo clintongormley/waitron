@@ -2633,3 +2633,36 @@ it("keeps the same waiting page while completed Setup still answers", async () =
   await expect.poll(() => !done.isConnected || checks >= before + 2).toBe(true);
   expect(done.isConnected).toBe(true);
 });
+
+const dated = { date: "2030-12-20" };
+const weekly = { seasonName: "Summer", weekday: 1 };
+it.each([
+  ...["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"].map(
+    (locale) => [locale, dated, "2030"] as const,
+  ),
+  ["en-GB", { ...dated, repeats: true }, "20 Dec don’t fit the new business day cutover"],
+  ["ca-ES", { date: "2030-01-01", repeats: true }, "de l’1 de gen."],
+  ["ca-ES-valencia", { date: "2030-09-11", repeats: true }, "de l’11 de set."],
+  ["ca-ES", { ...dated, repeats: true }, "del 20 de des."],
+  ["es-ES", weekly, "lunes (Summer)"],
+  ["ca-ES", weekly, "dilluns (Summer)"],
+] as const)("keeps the venue and names the refused day in %s", async (locale, params, expected) => {
+  const { app, requests } = await mount({
+    intercept(path) {
+      if (path.endsWith("/claim"))
+        return Response.json({ error: { code: "setup.import_hours", params } }, { status: 400 });
+    },
+  });
+  await screen(app, "mode");
+  setLocale(locale);
+  try {
+    await importShop(app);
+    await expect.poll(() => claims(requests)).toHaveLength(1);
+    const form = await screen(app, "venue");
+    await expect.poll(() => actionRefusal(form)?.textContent).toContain(expected);
+    const cutover = form.shadowRoot!.querySelector("[data-test=dayCutover]");
+    expect(cutover).toHaveProperty("value", venue.dayCutover);
+  } finally {
+    setLocale("en-GB");
+  }
+});

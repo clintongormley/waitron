@@ -33,17 +33,6 @@ which reads years 0–99 as 1900–1999, so it refuses every date in those years
 and `weekdayOf`). Changing it would change which dates the server accepts from outside (menu
 publication dates, imports), so it needs a decision.
 
-## Imported opening hours depend on the day start they were saved under (found in A2301)
-
-A day painted from one business-day start to the next is stored as equal times, such as
-`04:00–04:00`. A venue file holding one, imported into a venue whose day starts at another time,
-reads as closed that day, with no message. Moving the venue's own day start is refused until the day
-is repainted.
-
-Any imported range that crosses the new day start is affected too, because import checks the hours
-against the old start. That includes a new venue's 10:00–24:00 when Live setup is given a start after
-10:00 and before midnight.
-
 ## Loose ends left by A720.
 
 - Try the Calendar's long press on a real phone. The long press that opens the special-day

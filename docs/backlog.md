@@ -424,10 +424,6 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 - **`isLocalDate` reads years 0 to 99 as 1900 to 1999**
   [Detail](backlog/service-periods.md#islocaldate-reads-years-0-to-99-as-1900-to-1999)
 
-- **Imported opening hours depend on the day start they were saved under** — a whole day, or a range
-  that crosses the new venue's day start, can read as closed, with no message (found in A2301).
-  [Detail](backlog/service-periods.md#imported-opening-hours-depend-on-the-day-start-they-were-saved-under-found-in-a2301)
-
 - **Split an order's recorded service mode into two facts (owner, 2026-10-09) — future work.**
   [Detail](backlog/service-periods.md#split-an-orders-recorded-service-mode-into-two-facts)
 

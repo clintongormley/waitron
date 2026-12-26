@@ -1,4 +1,5 @@
 export { GUEST_MAIL_SETTINGS, guestMessage } from "./guest-mail-settings.js";
+export { importHours } from "./import-hours.js";
 import "./errors.js";
 
 export {

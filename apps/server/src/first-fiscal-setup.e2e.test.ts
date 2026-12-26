@@ -6,7 +6,14 @@ import { DatabaseSync } from "node:sqlite";
 import { Agent } from "undici";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { readSettings, VENUE_SETTINGS, withTransaction, type Transaction } from "@waitron/db";
+import { readBusinessDayScheduleRevision, saveSpecialDay } from "@waitron/venue-service";
+import {
+  departments,
+  readSettings,
+  VENUE_SETTINGS,
+  withTransaction,
+  type Transaction,
+} from "@waitron/db";
 import { ALL_MODULES } from "@waitron/composition";
 import { emptyDrainResult } from "@waitron/fiscal";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -199,7 +206,21 @@ it.each([
     staffLanguage,
     provisionAfterMs,
   }) => {
-    const artifact = await configurationArtifact();
+    const date = "2030-12-20";
+    const artifact = await configurationArtifact(async (tx) => {
+      if (staffLanguage !== "en") return;
+      const [department] = await tx.select().from(departments);
+      const departmentId = department!.id;
+      const ranges = [{ periodId: null, startsAt: "10:00", endsAt: "11:00" }];
+      const closure = {
+        name: "Morning closure",
+        repeatsYearly: false,
+        dates: [{ date, closedAllDay: false }],
+        paint: [{ date, departmentId, ranges }],
+      };
+      const revision = await readBusinessDayScheduleRevision(tx);
+      await saveSpecialDay(tx, null, closure, new Date("2026-10-15T12:00Z"), revision);
+    });
     const root = await mkdtemp(join(tmpdir(), "first-fiscal-joint-"));
     dirs.push(root);
     const stateDir = join(root, "state"),
@@ -324,6 +345,17 @@ it.each([
             code: "ENOENT",
           });
         }
+      }
+      if (staffLanguage === "en") {
+        const refused = await post("/setup-api/first-setup/claim", {
+          venue: { ...venue, dayCutover: "12:00" },
+          configurationImport: true,
+          newTaxpayer,
+        });
+        expect(refused).toMatchObject({
+          status: 400,
+          body: { error: { code: "setup.import_hours", params: { date } } },
+        });
       }
       const claim = await post("/setup-api/first-setup/claim", {
         venue: { ...venue, ...(staffLanguage === undefined ? {} : { staffLanguage }) },

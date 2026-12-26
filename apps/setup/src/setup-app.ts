@@ -108,7 +108,7 @@ import type { BucketField } from "./screens/restore-bucket-screen.js";
 import type { RestoreField } from "./screens/restore-screen.js";
 import type { ResetScreenOutcome } from "./screens/reset-screen.js";
 import { DEFAULT_SERIES_CODES } from "./default-series-codes.js";
-import { VENUE_SERVER_FIELDS } from "./server-fields.js";
+import { venueRefusal } from "./server-fields.js";
 import { LocaleChangeController } from "./i18n/locale-controller.js";
 import { matchBrowserLocale } from "./i18n/match-browser-locale.js";
 import type { StringKey } from "./i18n/strings.js";
@@ -262,40 +262,10 @@ const restoreOrResetRefusalWords = (
 ): Message | undefined =>
   firstSetupHeldWords(code, held) ??
   (code === "setup.attempt_conflict" ? say("shell.setup_conflict") : undefined);
-const VENUE_ERROR_MESSAGES: Record<string, StringKey> = {
-  "provisioning.territory_country_mismatch": "shell.venue_error.territory_country_mismatch",
-  "provisioning.invalid_locales": "shell.venue_error.invalid_locales",
-  "fiscal.regime_not_implemented": "shell.venue_error.regime_not_implemented",
-};
-
 /** This tab's join handle: only the tab holding it is shown the code and may finish the join. */
 export const JOIN_HANDLE_KEY = "waitron-setup-join-handle";
 /** The main box this tab's join asked, for the done and reset screens' link to its Servers page. */
 export const JOIN_PRIMARY_KEY = "waitron-setup-join-primary";
-
-/**
- * A refusal of the venue details, as the venue form shows it: under a field the form shows when the
- * refusal names one, otherwise above Next. Undefined for a refusal that is not about those details.
- */
-function venueRefusal(error: unknown): { field: string } | { message: Message } | undefined {
-  const { code, params } = (error ?? {}) as { code?: unknown; params?: { field?: unknown } };
-  if (typeof code !== "string") return undefined;
-  const field = typeof params?.field === "string" ? params.field : undefined;
-  if (field !== undefined && Object.hasOwn(DEFAULT_SERIES_CODES, field))
-    return { message: say("shell.review.request_invalid") };
-  const venueData = code.startsWith("provisioning.") || code.startsWith("fiscal.");
-  // The same list the venue form marks and explains from, so a path can never route back to a form
-  // that has nothing to say about it.
-  if (
-    (venueData || code === "setup.request_invalid" || code === "venue.detail_invalid") &&
-    field !== undefined &&
-    Object.hasOwn(VENUE_SERVER_FIELDS, field)
-  )
-    return { field };
-  if (!venueData) return undefined;
-  const key = VENUE_ERROR_MESSAGES[code];
-  return { message: key === undefined ? sayWith("shell.venue_error.other", { code }) : say(key) };
-}
 
 const ADOPT_ERROR_MESSAGES: Record<string, StringKey> = {
   ...FIRST_SETUP_ERROR_MESSAGES,

@@ -1,5 +1,12 @@
 // setup-app.ts's own text: the page title and every refusal and outcome the shell hands a screen.
 
+import { catalanPrefix } from "@waitron/shared";
+
+export function importHoursDay(day: string, locale: string): string {
+  if (locale !== "ca-ES" && locale !== "ca-ES-valencia") return day;
+  return catalanPrefix("el", day) === "l’" ? `de l’${day}` : `del ${day}`;
+}
+
 export const shellEn = {
   "shell.problem_report.title": "Report a problem",
   "shell.problem_report.cancel": "Cancel",
@@ -65,6 +72,10 @@ export const shellEn = {
   "shell.venue_error.territory_country_mismatch": "The country must match the fiscal territory.",
   "shell.venue_error.invalid_locales": "Choose the default receipt language.",
   "shell.venue_error.regime_not_implemented": "That fiscal territory isn't supported yet.",
+  "shell.venue_error.import_hours":
+    "Opening hours for {day} don’t fit the new business day cutover.",
+  "shell.venue_error.import_week":
+    "Opening hours for {weekday} ({season}) don’t fit the new business day cutover.",
   "shell.venue_error.other": "The venue details were rejected. ({code})",
 
   "shell.review.request_invalid": "The box rejected the details.",
@@ -262,6 +273,10 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
     "El país debe coincidir con el territorio fiscal.",
   "shell.venue_error.invalid_locales": "Elige el idioma predeterminado del recibo.",
   "shell.venue_error.regime_not_implemented": "Ese territorio fiscal aún no está disponible.",
+  "shell.venue_error.import_hours":
+    "El horario de apertura del {day} no encaja con la nueva hora de cambio de día comercial.",
+  "shell.venue_error.import_week":
+    "El horario de apertura del {weekday} ({season}) no encaja con la nueva hora de cambio de día comercial.",
   "shell.venue_error.other": "Se han rechazado los datos del local. ({code})",
 
   "shell.review.request_invalid": "El servidor ha rechazado los datos.",
@@ -470,6 +485,10 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
   "shell.venue_error.invalid_locales": "Tria la llengua predeterminada dels tiquets.",
   "shell.venue_error.regime_not_implemented":
     "El territori fiscal indicat encara no és compatible.",
+  "shell.venue_error.import_hours":
+    "L’horari d’obertura {day} no encaixa amb la nova hora de canvi de dia comercial.",
+  "shell.venue_error.import_week":
+    "L’horari d’obertura de {weekday} ({season}) no encaixa amb la nova hora de canvi de dia comercial.",
   "shell.venue_error.other": "S’han rebutjat les dades del local. ({code})",
 
   "shell.review.request_invalid": "El servidor ha rebutjat les dades.",
