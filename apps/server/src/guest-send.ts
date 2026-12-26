@@ -265,7 +265,7 @@ export async function quoteTableOrder(
   const allergies = canonicalAllergens([...saved.guests.map((g) => g.allergens), party?.allergens]);
   const result =
     menu === null
-      ? { quote: refused("time_closed"), requested: [], staffLines: [], courses: [] }
+      ? { quote: refused("time_closed"), requested: [], staffLines: [], dishCount: 0, courses: [] }
       : await quoteGuestBasket(
           tx,
           deps.cfg,
@@ -527,9 +527,8 @@ export async function tableApproval(
 }
 
 function orderAmounts(order: Awaited<ReturnType<typeof quoteTableOrder>>) {
-  const dishes = order.requested.reduce((sum, line) => sum + Number(line.quantity), 0);
   const cents = decimalToCents(decimal(order.quote.total));
-  return { dishes, cents };
+  return { dishes: order.dishCount, cents };
 }
 
 export function declineTableOrder(tx: Transaction, tableId: string, submissionId: string) {

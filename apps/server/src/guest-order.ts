@@ -129,6 +129,7 @@ export async function quoteGuestBasket(
   const collection = order === true;
   const { menuVersionId, expectedTotal, lines } = input;
   const courses: { courseId: string | null }[] = [];
+  let dishCount = 0;
   const staffLines: {
     name: string;
     variant: string | null;
@@ -140,7 +141,13 @@ export async function quoteGuestBasket(
   }[] = [];
   const basketLines: TabRoundLine[] = [];
   if (!offers.menus.some((m) => m.id === menuId && m.versionId === menuVersionId))
-    return { quote: refused("not_on_menu"), requested: [], staffLines: [], courses: [] };
+    return {
+      quote: refused("not_on_menu"),
+      requested: [],
+      staffLines: [],
+      dishCount: 0,
+      courses: [],
+    };
 
   async function price(lines: typeof input.lines, requested: TabRoundLine[] = [], group = false) {
     const amounts = lines.map(() => 0);
@@ -195,7 +202,8 @@ export async function quoteGuestBasket(
             if (extra?.available === false) return refused("sold_out", key);
           }
         }
-        if (requested === basketLines && order && !collection)
+        if (requested === basketLines && order && !collection) {
+          dishCount += takesExtras(unit) ? quantity : 1;
           staffLines.push({
             name: offer.name,
             variant: variant?.name ?? null,
@@ -210,6 +218,7 @@ export async function quoteGuestBasket(
             quantity,
             allergens: canonicalAllergens(declarations.slice(start)),
           });
+        }
         dishes.push({
           id: String(dishes.length),
           productId: offer.productId,
@@ -347,7 +356,7 @@ export async function quoteGuestBasket(
 
   const quote = await price(lines, basketLines, order !== undefined);
   if (!order || !quote.differences.some((d) => d.what !== "price"))
-    return { quote, requested: basketLines, staffLines, courses };
+    return { quote, requested: basketLines, staffLines, dishCount, courses };
 
   const differences: ReturnType<typeof refused>["differences"] = [];
   let remaining = lines;
@@ -368,5 +377,11 @@ export async function quoteGuestBasket(
     if (remaining.length < 1 || keys.has(null)) break;
     result = await price(remaining, [], true);
   }
-  return { quote: { ...result, differences }, requested: [], staffLines: [], courses: [] };
+  return {
+    quote: { ...result, differences },
+    requested: [],
+    staffLines: [],
+    dishCount: 0,
+    courses: [],
+  };
 }
