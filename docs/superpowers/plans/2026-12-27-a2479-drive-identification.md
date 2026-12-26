@@ -32,13 +32,13 @@ Stub Linux queries and read regular files under `mktemp -d` only. Run
 - **Named drive, unchanged bytes.** `readInstallerDrive({path, diskId, attachment}, run)` returns
   maker (trimmed VENDOR or null), model, sizeBytes, contents and the exact DiskObservation
   with nameTag null. Require the resolved by-id link (scratch link in tests), path and one
-  lsblk disk row to agree. Reject mismatches. Use lsblk, sfdisk --json, blkid -p and cmp. Check read-only opens,
+  lsblk disk row to agree. Reject mismatches. Row 2 handles vanished by-id links. Use lsblk, sfdisk --json, blkid -p and cmp. Check read-only opens,
   bytes and closure even on failure.
 - **Zero start, used disk.** For an unrecognised whole disk compare its full positive length
   with /dev/zero using cmp outside the probe timeout. A blank 512 GB disk can take many
   minutes. Row 14 runs this in a separate process beside the download.
   Test both size mismatches, lost tables with late data, short reads, failed queries and invalid
-  partition bounds. Keep uncertain drives in the survey as unknown.
+  partition bounds. Invalid bounds invalidate the table. Report unknown.
 - **Windows and BitLocker at partition offsets.** Use blkid -p for NTFS, BitLocker, FAT and ext using
   table sector size. Cover GPT with EFI, Microsoft reserved and NTFS or BitLocker, and MBR
   with NTFS. Keep misleading labels, mixed layouts and foreign encryption unknown.

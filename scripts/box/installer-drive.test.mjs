@@ -99,29 +99,14 @@ it("reports the named disk and only calls an exact, all-zero disk blank", () => 
   expect(() => read()).toThrow();
 });
 
+const fat = [efi, "vfat"];
+const ext = [linux, "ext4"];
+
 it.each([
-  [
-    "windows",
-    [
-      [efi, "vfat"],
-      [MICROSOFT_RESERVED_TYPE, null],
-      [basic, "ntfs"],
-    ],
-  ],
-  [
-    "bitlocker",
-    [
-      [efi, "vfat"],
-      [basic, "BitLocker"],
-    ],
-  ],
-  [
-    "other-system",
-    [
-      [efi, "vfat"],
-      [linux, "ext4"],
-    ],
-  ],
+  ["windows", [fat, [MICROSOFT_RESERVED_TYPE, null], [basic, "ntfs"]]],
+  ["bitlocker", [fat, [basic, "BitLocker"]]],
+  ["other-system", [fat, ext]],
+  ["unknown", [ext, [basic, "xfs"]]],
   ["unknown", [[linux, "xfs"]]],
   ["unknown", [[basic, "ext4"]]],
   [
@@ -216,7 +201,8 @@ vi.mock("node:fs", async (importOriginal) => {
 });
 
 it("opens read-only and closes even when probing fails", () => {
-  const { read, row } = drive([[basic, "error"]]);
+  const { read, row, table } = drive([[basic, "error"]]);
+  table.partitions[0].size++;
   openSync.mockClear();
   closeSync.mockClear();
   expect(read().contents).toBe("unknown");
@@ -242,12 +228,7 @@ it("keeps a Waitron marker after an unclear boot probe", () => {
 });
 
 it("requires the erase word when the Waitron partition entry is lost", () => {
-  const { read, table, bytes } = drive([
-    [efi, "vfat"],
-    [linux, "ext4"],
-    [layout.typeGuid, "crypto_LUKS", layout.partitionName],
-  ]);
-  bytes.write("LUKS", 3 * span);
+  const { read, table } = drive([fat, ext, [layout.typeGuid, "crypto_LUKS", layout.partitionName]]);
   table.partitions.pop();
   const result = read();
   expect(result.contents).toBe("other-system");
@@ -257,7 +238,9 @@ it("requires the erase word when the Waitron partition entry is lost", () => {
     eraseWord: "ERASE-CONFIRM",
   });
   const observation = { tpm: "enabled", secureBoot: "user-mode", disks: [result.observation] };
-  expect(
-    nextInstallerStep(state, { kind: "observed", atMs: 1000, observation, venueTag: null }).action,
-  ).toBe("confirm-erase");
+  const event = { kind: "observed", atMs: 1000, observation, venueTag: null };
+  expect(nextInstallerStep(state, event)).toMatchObject({
+    action: "confirm-erase",
+    state: { phase: "awaiting-erase-word" },
+  });
 });

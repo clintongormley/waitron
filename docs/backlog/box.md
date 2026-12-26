@@ -447,7 +447,8 @@ A2479 adds `scripts/box/installer-drive.mjs` to identify one supplied drive. Lis
 drives, reading their name tags and connecting the reader to the installer remain open.
 For row 13, keep unattended erase limited to blank drives and Windows (including BitLocker).
 The other-system label still requires the erase word, even if a lost partition entry leaves
-only Linux partitions visible (watcher, 27 December 2026 at 00:35, A2479).
+FAT and Linux partitions visible (watcher, 27 December 2026 at 00:35, A2479).
+Row 14 must run the full blank check in a separate process alongside the download and controls.
 
 - Live updates of existing installations keep the practice inbox profile, through both `waitron.sh`’s checked manual-upgrade path and the USB recipe’s updater: `scripts/box/upgrades/host.mjs` restarts it without the production selector (env5 limit; watcher, 2026-11-13 06:07).
 
