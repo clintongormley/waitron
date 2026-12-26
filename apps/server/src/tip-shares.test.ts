@@ -33,6 +33,7 @@ it("returns the payment tip and kept excess to their separate trading days' list
   const { orderId } = await seedOpenOrder(db, venue, 1);
   const ana = await seedPerson(db, { displayName: "Ana" });
   const marc = await seedPerson(db, { displayName: "Marc" });
+  const sofia = await seedPerson(db, { displayName: "Sofia" });
   const [dept] = await db
     .insert(departments)
     .values({ name: "Deli", tradingName: "Main" })
@@ -40,13 +41,9 @@ it("returns the payment tip and kept excess to their separate trading days' list
   const first = "2026-08-04",
     second = "2026-08-05",
     returned = "2026-08-06";
-  for (const [personId, day, until] of [
-    [ana, first, "12"],
-    [marc, first, "11"],
-    [marc, second, "13"],
-  ] as const) {
+  async function shift(personId: string, day: string, until: string) {
     for (const [entryKind, hour] of [
-      ["in", "10"],
+      ["in", "10:00"],
       ["out", until],
     ] as const)
       await appendChainEntries(db, venue.nodeId, [
@@ -57,10 +54,13 @@ it("returns the payment tip and kept excess to their separate trading days' list
           extension: { ...attendanceEntry().extension!, authorKind: "worker" },
           personId,
           entryKind,
-          eventAt: day + "T" + hour + ":00:00.000Z",
+          eventAt: day + "T" + hour + ":00.000Z",
         },
       ]);
   }
+  await shift(ana, first, "12:00");
+  await shift(marc, first, "11:00");
+  await shift(marc, second, "13:00");
   const billPaymentId = await seedBillPayment(
     db,
     { workingOrderId: orderId, deviceId: venue.deviceId },
@@ -107,7 +107,7 @@ it("returns the payment tip and kept excess to their separate trading days' list
     await saveTipChoice(tx, dept!.id, first, {
       method: "hours",
       from: first,
-      personIds: [ana, marc],
+      personIds: [ana, marc, sofia],
     });
     await saveTipChoice(tx, dept!.id, second, { method: "equal", from: second, personIds: [marc] });
     const read = (businessDay: string, to = businessDay) =>
@@ -227,5 +227,28 @@ it("returns the payment tip and kept excess to their separate trading days' list
         });
     }
     expect(await report("daily-close?businessDay=2026-08-03")).not.toHaveProperty("tipShares");
+    if (role === "manager") {
+      const daily = "daily-close?businessDay=" + first;
+      const written = async () => {
+        const res = await app.request("/management-api/reports/" + daily + "&download=true", {
+          headers: { cookie: MANAGEMENT_COOKIE + "=" + session.token, "Accept-Language": "en" },
+        });
+        expect(res.status).toBe(200);
+        return res.text();
+      };
+      const original = await written();
+      expect(original).toContain("Tips  €6.00");
+      await shift(sofia, first, "11:30");
+      expect(await report(daily)).toMatchObject({
+        tipShares: {
+          rows: expect.arrayContaining([expect.objectContaining({ name: "Sofia", cents: 200 })]),
+        },
+      });
+      expect(await written()).toBe(original);
+      expect(JSON.parse(String((await download(sofia))[0]!.content)).shares).toEqual([
+        { department: "Deli", businessDay: first, cents: 200 },
+        { department: "Deli", businessDay: returned, cents: -200 },
+      ]);
+    }
   }
 });
