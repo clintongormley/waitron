@@ -220,7 +220,9 @@ it("ends old scans on replacement but keeps the ordering phone's open bill payab
   const { billId } = await inTx((tx) =>
     createPartyBill(tx, v.cfg, seat.partyId, { expectedPartyRevision }),
   );
-  expect((await resolveVisit(db, ring, visit.pass, at.getTime())).bills).toHaveLength(2);
+  expect(await resolveVisit(db, ring, visit.pass, at.getTime())).toMatchObject({
+    bills: [{ billId: seat.tabId }, { billId }],
+  });
   await inTx((tx) => tableCodes(tx, ring, true));
   const ended = { status: 410, error: "visit.ended" };
   expect(await resolveVisit(db, ring, visit.pass, at.getTime(), billId)).toEqual({
