@@ -2018,7 +2018,7 @@ describe("A803 waiting copy: kitchen paper", () => {
         "BURG × 1",
         words.hold,
         `${words.group} 2 · DESSERTS`,
-        "TARTA × 1",
+        "SLICE × 1",
       ]),
     ]);
     expect((await printed(t.pastry.printer)).slice(marks.pastry)).toEqual([]);
@@ -2026,7 +2026,7 @@ describe("A803 waiting copy: kitchen paper", () => {
       (await movedNotices([t.bill1, t.bill2])).filter((notice) => !noticesBefore.has(notice.id)),
     ).toEqual([
       { id: expect.any(String), lineName: "BURG", stationId: t.grill.id },
-      { id: expect.any(String), lineName: "TARTA", stationId: t.grill.id },
+      { id: expect.any(String), lineName: "SLICE", stationId: t.grill.id },
     ]);
   });
 
@@ -2060,7 +2060,7 @@ describe("A803 waiting copy: kitchen paper", () => {
     await fire(partyId, copyId);
 
     expect((await printed(t.grill.printer)).slice(before.grill)).toEqual([
-      fireTicket(t.grill.name, table8, await orderNumberOf(t.bill2), 2, "TARTA × 1"),
+      fireTicket(t.grill.name, table8, await orderNumberOf(t.bill2), 2, "SLICE × 1"),
     ]);
     expect((await printed(t.pastry.printer)).slice(before.pastry)).toEqual([]);
 
@@ -2112,7 +2112,7 @@ describe("A803 waiting copy: kitchen paper", () => {
     await fire(partyId, copyId);
 
     const atFire = (await printed(t.grill.printer)).slice(before);
-    expect(atFire).toEqual([expect.arrayContaining(["TARTA × 1"])]);
+    expect(atFire).toEqual([expect.arrayContaining(["SLICE × 1"])]);
     expect(atFire[0]![0]).not.toMatch(/\*\*\*/);
   });
 
@@ -2141,7 +2141,7 @@ describe("A803 waiting copy: kitchen paper", () => {
       "BURG × 1",
       words.hold,
       `${words.group} 2 · DESSERTS`,
-      "TARTA × 1",
+      "SLICE × 1",
       "",
     ]);
   });
@@ -2185,7 +2185,7 @@ describe("A803 waiting copy: kitchen paper", () => {
         `${words.order} ${fromNumber} -> ${toNumber}`,
         `Table 5 (${t.n}), Table 8 (${t.n})`,
         table8,
-        ["BURG × 1", words.hold, `${words.group} 2 · DESSERTS`, "TARTA × 1"],
+        ["BURG × 1", words.hold, `${words.group} 2 · DESSERTS`, "SLICE × 1"],
       ),
     ]);
     expect((await printed(t.pastry.printer)).slice(marks.pastry)).toEqual([]);
@@ -2196,7 +2196,7 @@ describe("A803 waiting copy: kitchen paper", () => {
     await fire(partyId, copyId);
 
     expect((await printed(t.grill.printer)).slice(beforeFire)).toEqual([
-      fireTicket(t.grill.name, table8, toNumber, 2, "TARTA × 1"),
+      fireTicket(t.grill.name, table8, toNumber, 2, "SLICE × 1"),
     ]);
   });
 
@@ -2221,7 +2221,7 @@ describe("A803 waiting copy: kitchen paper", () => {
         "BURG × 1",
         words.hold,
         `${words.group} 3 · DESSERTS`,
-        "TARTA × 1",
+        "SLICE × 1",
       ]),
     ]);
     expect((await printed(t.pastry.printer)).slice(second.marks.pastry)).toEqual([]);
@@ -2317,12 +2317,12 @@ describe("A803 waiting copy: kitchen paper", () => {
           "BURG × 1",
           words.hold,
           `${words.group} 2 · DESSERTS`,
-          "TARTA × 1",
+          "SLICE × 1",
         ]),
       ]);
       await answerNoAllergies(partyId);
       expect(await releaseCake(t)).toEqual([
-        fireTicket(t.grill.name, table8, await orderNumberOf(t.bill2), 2, "TARTA × 1"),
+        fireTicket(t.grill.name, table8, await orderNumberOf(t.bill2), 2, "SLICE × 1"),
       ]);
     });
 
@@ -2339,11 +2339,11 @@ describe("A803 waiting copy: kitchen paper", () => {
           "BURG × 1",
           words.hold,
           `${words.group} 3 · DESSERTS`,
-          "TARTA × 1",
+          "SLICE × 1",
         ]),
       ]);
       expect(await releaseCake(t)).toEqual([
-        fireTicket(t.grill.name, label, await orderNumberOf(t.bill2), 3, "TARTA × 1"),
+        fireTicket(t.grill.name, label, await orderNumberOf(t.bill2), 3, "SLICE × 1"),
       ]);
     });
 
@@ -2359,7 +2359,7 @@ describe("A803 waiting copy: kitchen paper", () => {
       ]);
       await answerNoAllergies(partyId);
       const released = await releaseCake(t);
-      expect(released).toEqual([expect.arrayContaining(["TARTA × 1"])]);
+      expect(released).toEqual([expect.arrayContaining(["SLICE × 1"])]);
       expect(released[0]![0]).not.toMatch(/\*\*\*/);
     });
 
@@ -2376,7 +2376,7 @@ describe("A803 waiting copy: kitchen paper", () => {
       ]);
       await answerNoAllergies(partyId);
       const released = await releaseCake(t);
-      expect(released).toEqual([expect.arrayContaining(["TARTA × 1"])]);
+      expect(released).toEqual([expect.arrayContaining(["SLICE × 1"])]);
       expect(released[0]![0]).not.toMatch(/\*\*\*/);
     });
 
@@ -2393,7 +2393,7 @@ describe("A803 waiting copy: kitchen paper", () => {
           "BURG × 1",
           words.hold,
           `${words.group} 2 · DESSERTS`,
-          "TARTA × 1",
+          "SLICE × 1",
         ]),
       ]);
     });
@@ -2415,12 +2415,12 @@ describe("A803 waiting copy: kitchen paper", () => {
           "BURG × 1",
           words.hold,
           `${words.group} 2 · DESSERTS`,
-          "TARTA × 1",
+          "SLICE × 1",
         ]),
       ]);
       await answerNoAllergies(second.partyId);
       expect(await releaseCake(t)).toEqual([
-        fireTicket(t.grill.name, table9, await orderNumberOf(t.bill2), 2, "TARTA × 1"),
+        fireTicket(t.grill.name, table9, await orderNumberOf(t.bill2), 2, "SLICE × 1"),
       ]);
     });
 
@@ -2461,7 +2461,7 @@ describe("A803 waiting copy: kitchen paper", () => {
       ).toEqual([]);
 
       expect(await releaseCake(t)).toEqual([
-        fireTicket(t.grill.name, table8, await orderNumberOf(t.bill2), 2, "TARTA × 1"),
+        fireTicket(t.grill.name, table8, await orderNumberOf(t.bill2), 2, "SLICE × 1"),
       ]);
 
       const beforeBurger = (await printed(t.grill.printer)).length;
@@ -2514,7 +2514,7 @@ describe("A803 waiting copy: kitchen paper", () => {
       const hold = paper.indexOf(`*** ${words.hold} ***`);
       expect(hold).toBeGreaterThan(0);
       expect(paper.slice(0, hold).filter((line) => line === "BURG × 1")).toHaveLength(1);
-      expect(paper.slice(hold)).toContain("TARTA × 1");
+      expect(paper.slice(hold)).toContain("SLICE × 1");
       expect(paper.slice(hold)).not.toContain("BURG × 1");
     });
 
@@ -2534,7 +2534,7 @@ describe("A803 waiting copy: kitchen paper", () => {
         });
 
         const slips = (await printed(t.grill.printer)).slice(mark);
-        expect(slips).toEqual([expect.arrayContaining([`*** ${heading} ***`, "TARTA × 1"])]);
+        expect(slips).toEqual([expect.arrayContaining([`*** ${heading} ***`, "SLICE × 1"])]);
         expect(slips.flat().join("\n")).not.toContain("undefined");
       },
     );
@@ -2571,12 +2571,12 @@ describe("A803 waiting copy: kitchen paper", () => {
         );
 
         const removals = (await printed(t.grill.printer)).slice(oldMark);
-        expect(removals).toEqual([expect.arrayContaining([`*** ${heading} ***`, "TARTA × 1"])]);
+        expect(removals).toEqual([expect.arrayContaining([`*** ${heading} ***`, "SLICE × 1"])]);
         expect(removals.flat().join("\n")).not.toContain("undefined");
         expect(removals.flat()).not.toContain("BURG × 1");
         const arrivals = (await printed(t.pastry.printer)).slice(newMark);
         expect(arrivals).toEqual(
-          waits && !printsHold ? [] : [expect.arrayContaining(["TARTA × 1"])],
+          waits && !printsHold ? [] : [expect.arrayContaining(["SLICE × 1"])],
         );
         expect(arrivals.flat()).not.toContain("BURG × 1");
         if (waits && printsHold) expect(arrivals[0]).toContain("*** HOLD ***");
@@ -2618,7 +2618,7 @@ describe("A803 waiting copy: kitchen paper", () => {
       await editCounterDish(t, { quantity: "2" });
 
       expect((await printed(t.grill.printer)).slice(mark)).toEqual([
-        expect.arrayContaining([`*** ${words.holdChanged} ***`, `${words.add} TARTA × 1`]),
+        expect.arrayContaining([`*** ${words.holdChanged} ***`, `${words.add} SLICE × 1`]),
       ]);
       const tartas = (await linesOf(t.bill2)).filter(({ name }) => name === "Tarta");
       expect(tartas).toHaveLength(2);
@@ -2652,7 +2652,7 @@ describe("A803 waiting copy: kitchen paper", () => {
       });
 
       expect((await printed(t.grill.printer)).slice(mark)).toEqual([
-        expect.arrayContaining([`*** ${words.holdCancelled} ***`, "TARTA × 2"]),
+        expect.arrayContaining([`*** ${words.holdCancelled} ***`, "SLICE × 2"]),
       ]);
       expect((await linesOf(t.bill2)).map(({ name }) => name)).toEqual(["Burger"]);
     });
@@ -2684,7 +2684,7 @@ describe("A803 waiting copy: kitchen paper", () => {
       await editCounterDish(t, { quantity: "2" });
 
       expect((await printed(t.grill.printer)).slice(mark)).toEqual([
-        expect.arrayContaining([`*** ${words.holdChanged} ***`, `${words.add} TARTA × 1`]),
+        expect.arrayContaining([`*** ${words.holdChanged} ***`, `${words.add} SLICE × 1`]),
       ]);
       const tartas = (await linesOf(t.bill2)).filter(({ name }) => name === "Tarta");
       expect(tartas).toHaveLength(2);
@@ -2801,7 +2801,7 @@ describe("A803 waiting copy: kitchen paper", () => {
         });
 
         expect((await printed(t.grill.printer)).slice(mark)).toEqual(
-          hadPaper ? [expect.arrayContaining([`*** ${words.holdCancelled} ***`, "TARTA × 1"])] : [],
+          hadPaper ? [expect.arrayContaining([`*** ${words.holdCancelled} ***`, "SLICE × 1"])] : [],
         );
       },
     );
@@ -2839,10 +2839,10 @@ describe("A803 waiting copy: kitchen paper", () => {
           ]),
         ],
         edit: [
-          expect.arrayContaining([`*** ${words.holdChanged} ***`, `${words.cancel} TARTA × 1`]),
+          expect.arrayContaining([`*** ${words.holdChanged} ***`, `${words.cancel} SLICE × 1`]),
           expect.arrayContaining([
             `*** ${words.holdChanged} ***`,
-            `${words.add} TARTA × 1`,
+            `${words.add} SLICE × 1`,
             expect.stringContaining("CREAM"),
           ]),
         ],
@@ -2886,7 +2886,7 @@ describe("A803 waiting copy: kitchen paper", () => {
 
       const slips = await releaseCake(t);
 
-      expect(slips).toEqual([expect.arrayContaining(["TARTA × 1"])]);
+      expect(slips).toEqual([expect.arrayContaining(["SLICE × 1"])]);
       expect(slips[0]).not.toContain(`*** ${words.fire} ***`);
     });
 
@@ -2915,8 +2915,8 @@ describe("A803 waiting copy: kitchen paper", () => {
       const onHoldPaper = slip!.slice(fire + 1);
       expect(fire).toBeGreaterThan(0);
       expect(ordinary).toContain("BURG × 1");
-      expect(ordinary).not.toContain("TARTA × 1");
-      expect(onHoldPaper).toContain("TARTA × 1");
+      expect(ordinary).not.toContain("SLICE × 1");
+      expect(onHoldPaper).toContain("SLICE × 1");
       expect(onHoldPaper).not.toContain("BURG × 1");
     });
 
@@ -2930,14 +2930,14 @@ describe("A803 waiting copy: kitchen paper", () => {
       expect((await printed(t.grill.printer)).slice(mark)).toEqual([
         movedSlip(t.grill.name, await orderLineOf(t.bill2), t.label, words.counter, [
           "BURG × 1",
-          "TARTA × 1",
+          "SLICE × 1",
         ]),
       ]);
       expect(
         (await movedNotices([t.bill2])).filter((notice) => !noticesBefore.has(notice.id)),
       ).toEqual([
         { id: expect.any(String), lineName: "BURG", stationId: t.grill.id },
-        { id: expect.any(String), lineName: "TARTA", stationId: t.grill.id },
+        { id: expect.any(String), lineName: "SLICE", stationId: t.grill.id },
       ]);
       expect(await releaseCake(t)).toEqual([
         [
@@ -2946,7 +2946,7 @@ describe("A803 waiting copy: kitchen paper", () => {
           "",
           await orderLineOf(t.bill2),
           expect.stringMatching(/^\d\d:\d\d$/),
-          "TARTA × 1",
+          "SLICE × 1",
           "",
         ],
       ]);
@@ -2972,14 +2972,14 @@ describe("A803 waiting copy: kitchen paper", () => {
       expect((await printed(t.grill.printer)).slice(mark)).toEqual([
         movedSlip(t.grill.name, await orderLineOf(t.bill2), t.label, words.counter, [
           "BURG × 1",
-          "TARTA × 1",
+          "SLICE × 1",
         ]),
       ]);
       expect(
         (await movedNotices([t.bill2])).filter((notice) => !noticesBefore.has(notice.id)),
       ).toEqual([
         { id: expect.any(String), lineName: "BURG", stationId: t.grill.id },
-        { id: expect.any(String), lineName: "TARTA", stationId: t.grill.id },
+        { id: expect.any(String), lineName: "SLICE", stationId: t.grill.id },
       ]);
       expect(await releaseCake(t)).toEqual([
         [
@@ -2988,7 +2988,7 @@ describe("A803 waiting copy: kitchen paper", () => {
           "",
           await orderLineOf(t.bill2),
           expect.stringMatching(/^\d\d:\d\d$/),
-          "TARTA × 1",
+          "SLICE × 1",
           "",
         ],
       ]);
@@ -3011,7 +3011,7 @@ describe("A803 waiting copy: kitchen paper", () => {
           await moveWholeBill(t.bill2, t.partyId, { counter: { zoneId: null } });
 
           const slips = (await printed(t.grill.printer)).slice(mark);
-          expect(slips).toEqual([expect.arrayContaining([heading, "TARTA × 1"])]);
+          expect(slips).toEqual([expect.arrayContaining([heading, "SLICE × 1"])]);
           expect(slips.flat().join("\n")).not.toContain("undefined");
         } finally {
           await inTx(v, (tx) => writeContentLanguages(tx, previous));
@@ -3053,7 +3053,7 @@ describe("A803 waiting copy: kitchen paper", () => {
           "BURG × 1",
           words.hold,
           `${words.group} 2 · DESSERTS`,
-          "TARTA × 1",
+          "SLICE × 1",
         ]),
       ]);
       expect((await printed(t.pastry.printer)).slice(marks.pastry)).toEqual([]);
@@ -3061,7 +3061,7 @@ describe("A803 waiting copy: kitchen paper", () => {
         (await movedNotices([t.bill2])).filter((notice) => !noticesBefore.has(notice.id)),
       ).toEqual([
         { id: expect.any(String), lineName: "BURG", stationId: t.grill.id },
-        { id: expect.any(String), lineName: "TARTA", stationId: t.grill.id },
+        { id: expect.any(String), lineName: "SLICE", stationId: t.grill.id },
       ]);
       await answerNoAllergies(partyId);
 
@@ -3076,7 +3076,7 @@ describe("A803 waiting copy: kitchen paper", () => {
       expect((await printed(t.pastry.printer)).slice(beforeVoid.pastry)).toEqual([]);
 
       expect(await releaseCake(t)).toEqual([
-        fireTicket(t.grill.name, table8, await orderNumberOf(t.bill2), 2, "TARTA × 1"),
+        fireTicket(t.grill.name, table8, await orderNumberOf(t.bill2), 2, "SLICE × 1"),
       ]);
     });
 
@@ -3091,7 +3091,7 @@ describe("A803 waiting copy: kitchen paper", () => {
       await release(null, (await lineOf(t.bill2, "Flan")).id);
 
       expect((await printed(t.grill.printer)).slice(mark.grill)).toEqual([
-        fireTicket(t.grill.name, table8, await orderNumberOf(t.bill2), 2, "TARTA × 1"),
+        fireTicket(t.grill.name, table8, await orderNumberOf(t.bill2), 2, "SLICE × 1"),
       ]);
       expect((await printed(t.pastry.printer)).slice(mark.pastry)).toEqual([
         [
@@ -3154,16 +3154,16 @@ describe("A803 waiting copy: kitchen paper", () => {
         "BURG × 1",
         words.hold,
         `${words.group} 2 · DESSERTS`,
-        "TARTA × 1",
+        "SLICE × 1",
         "",
       ]);
       expect(await newNotices([t.bill1, t.bill2], noticesBefore)).toEqual([
         { id: expect.any(String), lineName: "BURG", stationId: t.grill.id },
-        { id: expect.any(String), lineName: "TARTA", stationId: t.grill.id },
+        { id: expect.any(String), lineName: "SLICE", stationId: t.grill.id },
       ]);
       await answerNoAllergies(partyId);
       expect(await releaseCake(t)).toEqual([
-        fireTicket(t.grill.name, table8, await orderNumberOf(t.bill2), 2, "TARTA × 1"),
+        fireTicket(t.grill.name, table8, await orderNumberOf(t.bill2), 2, "SLICE × 1"),
       ]);
     });
 
@@ -3190,17 +3190,17 @@ describe("A803 waiting copy: kitchen paper", () => {
           `${words.order} ${fromNumber} -> ${toNumber}`,
           `Table 5 (${t.n}), Table 8 (${t.n})`,
           table8,
-          [words.hold, `${words.group} 1 · DESSERTS`, "TARTA × 1"],
+          [words.hold, `${words.group} 1 · DESSERTS`, "SLICE × 1"],
         ),
       ]);
       expect(await newNotices([t.bill2, newBill], noticesBefore)).toEqual([
-        { id: expect.any(String), lineName: "TARTA", stationId: t.grill.id },
+        { id: expect.any(String), lineName: "SLICE", stationId: t.grill.id },
       ]);
       await answerNoAllergies(partyId);
       const releaseMark = (await printed(t.grill.printer)).length;
       await release(t.grill.id, (await lineOf(newBill, "Tarta")).id);
       expect((await printed(t.grill.printer)).slice(releaseMark)).toEqual([
-        fireTicket(t.grill.name, table8, toNumber, 1, "TARTA × 1"),
+        fireTicket(t.grill.name, table8, toNumber, 1, "SLICE × 1"),
       ]);
     });
 
@@ -3217,7 +3217,7 @@ describe("A803 waiting copy: kitchen paper", () => {
       expect(slips[0]!.slice(6)).toEqual(["BURG × 1", ""]);
       await answerNoAllergies(partyId);
       const released = await releaseCake(t);
-      expect(released).toEqual([expect.arrayContaining(["TARTA × 1"])]);
+      expect(released).toEqual([expect.arrayContaining(["SLICE × 1"])]);
       expect(released[0]![0]).not.toMatch(/\*\*\*/);
     });
 
@@ -3259,13 +3259,13 @@ describe("A803 waiting copy: kitchen paper", () => {
             ...(action === "Merge bills" ? ["BURG × 1"] : []),
             words.hold,
             `${words.group} 3 · DESSERTS`,
-            "TARTA × 1",
+            "SLICE × 1",
           ]),
         ]);
         const releaseMark = (await printed(t.grill.printer)).length;
         await release(t.grill.id, (await lineOf(to, "Tarta")).id);
         expect((await printed(t.grill.printer)).slice(releaseMark)).toEqual([
-          fireTicket(t.grill.name, t.label, toNumber, 3, "TARTA × 1"),
+          fireTicket(t.grill.name, t.label, toNumber, 3, "SLICE × 1"),
         ]);
       },
     );
@@ -3293,11 +3293,11 @@ describe("A803 waiting copy: kitchen paper", () => {
           "BURG × 1",
           words.hold,
           `${words.group} 3 · DESSERTS`,
-          "TARTA × 1",
+          "SLICE × 1",
         ]),
       ]);
       expect(await releaseCake(t)).toEqual([
-        fireTicket(t.grill.name, label, fromNumber, 3, "TARTA × 1"),
+        fireTicket(t.grill.name, label, fromNumber, 3, "SLICE × 1"),
       ]);
     });
   });
@@ -3451,14 +3451,14 @@ describe("A803 waiting copy: races", () => {
       (await movedNoticesOf([t.bill1, t.bill2], noticesBefore)).map((n) => [n.lineName, n.movedTo]),
     ).toEqual([
       ["BURG", labels[side]],
-      ["TARTA", labels[side]],
+      ["SLICE", labels[side]],
     ]);
     expect((await printed(t.grill.printer)).slice(marks.grill)).toEqual([
       movedSlip(t.grill.name, await orderLineOf(t.bill2), t.label, labels[side], [
         "BURG × 1",
         words.hold,
         `${words.group} 2 · DESSERTS`,
-        "TARTA × 1",
+        "SLICE × 1",
       ]),
     ]);
     expect((await printed(t.pastry.printer)).slice(marks.pastry)).toEqual([]);

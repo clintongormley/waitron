@@ -100,7 +100,7 @@ export async function seedFiscalParents(
       .values({ id: 1, country: "ES", taxId, legalName: "Waitron SL" })
       .onConflictDoNothing({ target: taxpayer.id });
     await seedVenue(db, {
-      name: "Local principal",
+      name: "Main room",
       invoiceLocales: ["es"],
     });
     await seedDevice(db);

@@ -64,12 +64,12 @@ export const BEER = "Draught beer";
 
 // Each product's staff, customer-facing and kitchen names differ (docs/developers/products.md).
 const MENU: { name: string; customer: string; kitchen: string; price: string }[] = [
-  { name: "Burger", customer: "Hamburguesa de la casa", kitchen: "BURG", price: "12.00" },
-  { name: "Red wine bottle", customer: "Rioja crianza", kitchen: "RED BTL", price: "30.00" },
-  { name: "Water", customer: "Agua mineral", kitchen: "STILL WATER", price: "2.00" },
-  { name: "Flan", customer: "Flan de huevo", kitchen: "FLAN", price: "5.00" },
-  { name: "Paella", customer: "Paella valenciana", kitchen: "PAELLA", price: "20.00" },
-  { name: "Tarta", customer: "Tarta de queso", kitchen: "TARTA", price: "15.00" },
+  { name: "Burger", customer: "House burger", kitchen: "BURG", price: "12.00" },
+  { name: "Red wine bottle", customer: "Aged Rioja", kitchen: "RED BTL", price: "30.00" },
+  { name: "Water", customer: "Mineral water", kitchen: "STILL WATER", price: "2.00" },
+  { name: "Flan", customer: "Egg custard", kitchen: "FLAN", price: "5.00" },
+  { name: "Paella", customer: "Valencian paella", kitchen: "PAELLA", price: "20.00" },
+  { name: "Tarta", customer: "Cheesecake", kitchen: "SLICE", price: "15.00" },
   { name: BEER, customer: "Small draught beer", kitchen: "BEER", price: "3.00" },
 ];
 
@@ -146,7 +146,7 @@ export async function setupPartyVenue(db: Database): Promise<PartyVenue> {
   };
   const { tables, counter, productIds } = await withTransaction(db, async (tx) => {
     await tx.execute(
-      sql`update departments set operation_description = ${"Restaurante"} where is_default = 1`,
+      sql`update departments set operation_description = ${"Restaurant"} where is_default = 1`,
     );
     const [admin] = await tx
       .select({ id: persons.id })

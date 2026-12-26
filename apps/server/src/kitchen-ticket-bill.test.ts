@@ -81,8 +81,8 @@ it("a moved dish shows under its new bill on every kitchen read", async () => {
     );
   });
   for (const [id, wanted, absent] of [
-    [party.tabId, "RICE PAN", "TARTA"],
-    [newBill, "TARTA", "RICE PAN"],
+    [party.tabId, "RICE PAN", "SLICE"],
+    [newBill, "SLICE", "RICE PAN"],
   ] as const) {
     const before = new Set(
       (await v.db.select({ id: printJobs.id }).from(printJobs)).map((job) => job.id),

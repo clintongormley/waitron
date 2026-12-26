@@ -95,7 +95,7 @@ const suite = useVenueDb({
       const drinksCategory = await createCategory(tx, { name: "Drinks" });
       const p = await createProduct(tx, {
         categoryId: drinksCategory.id,
-        name: "Agua mineral",
+        name: "Mineral water",
         pricingUnit: "each",
         unitPrice: "1.50",
       });
@@ -995,7 +995,7 @@ describe("the lines read as the guest's bill shows it", () => {
     await withTransaction(suite.db, (tx) => tx.delete(dayCutoverChanges));
     try {
       expect((await readLines(tabId)).lines.map((line) => line.customerName)).toEqual([
-        "Agua mineral",
+        "Mineral water",
       ]);
       const sources = await request(`/api/parties/${partyId}/split-sources`);
       expect(sources.status).toBe(200);
@@ -1003,7 +1003,7 @@ describe("the lines read as the guest's bill shows it", () => {
         bills: { billId: string; lines: { customerName: string }[] }[];
       };
       expect(bills.map((bill) => bill.lines.map((line) => line.customerName))).toEqual([
-        ["Agua mineral"],
+        ["Mineral water"],
       ]);
     } finally {
       await withTransaction(suite.db, (tx) => tx.insert(dayCutoverChanges).values(history));

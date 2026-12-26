@@ -1196,7 +1196,7 @@ describe("A reopened bill, closed", () => {
     expect(more).toEqual([]);
     expect(receipt!.saleId).toBe(receiptId);
     expect(receipt!.lines).toEqual(
-      expect.arrayContaining(["DUPLICADO", "Tarta de queso 18,00", "TOTAL 18,00 €"]),
+      expect.arrayContaining(["DUPLICADO", "Cheesecake 18,00", "TOTAL 18,00 €"]),
     );
     expect(voided!.saleId).toBe(correction!.id);
     expect(voided!.lines).toEqual(expect.arrayContaining(["DUPLICADO", "TOTAL -18,00 €"]));
@@ -1252,7 +1252,7 @@ describe("A reopened bill, closed", () => {
     expect(more).toEqual([]);
     expect(receipt!.saleId).toBe(bill.receiptId);
     expect(receipt!.lines).toEqual(
-      expect.arrayContaining(["DUPLICADO", "Tarta de queso 18,00", "TOTAL 18,00 €"]),
+      expect.arrayContaining(["DUPLICADO", "Cheesecake 18,00", "TOTAL 18,00 €"]),
     );
     expect(charged!.saleId).toBe(bill.chargedId);
     expect(charged!.lines).toEqual(expect.arrayContaining(["DUPLICADO", "TOTAL 18,00 €"]));
@@ -1260,7 +1260,7 @@ describe("A reopened bill, closed", () => {
     expect(added!.lines).toEqual(
       expect.arrayContaining([
         "DUPLICADO",
-        "Tarta de queso × -1 -18,00",
+        "Cheesecake × -1 -18,00",
         "Galician octopus 20,00",
         "TOTAL 2,00 €",
       ]),

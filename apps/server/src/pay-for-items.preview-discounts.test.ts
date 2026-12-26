@@ -1187,7 +1187,7 @@ describe("Pay for items' preview moves a share of a bill as the regrouping moves
           ...(row.adjustments ?? []).map(({ kind, amount }) => `${kind} ${amount}`),
         ]),
       ).toEqual([
-        ["Agua mineral", "2.00"],
+        ["Mineral water", "2.00"],
         ["Soup", "0.00", "comp 6.00"],
         ["Lemonade", "1.10", "discount 2.40"],
       ]);
@@ -1228,7 +1228,7 @@ describe("Pay for items' preview moves a share of a bill as the regrouping moves
         ...(row.adjustments ?? []).map(({ kind, amount }) => `${kind} ${amount}`),
       ]),
     ).toEqual([
-      ["Agua mineral", "0.54", "0.49", "1.82", "discount 1.46"],
+      ["Mineral water", "0.54", "0.49", "1.82", "discount 1.46"],
       ["Soup", "1.62", "1.47", "0.00", "discount 4.38"],
       ["Lemonade", "0.94", "0.78", "0.91", "discount 2.56"],
     ]);
