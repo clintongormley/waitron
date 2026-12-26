@@ -116,7 +116,7 @@ declare module "@waitron/shared" {
      */
     "fiscal.return_invalid": { reason: string };
     "fiscal.return_record_clash": Record<string, never>;
-    "bill.returned_refund_uncorrected": { invoice: string; amount: string };
+    "bill.returned_refund_uncorrected": { invoice: string; amount: string; receipt: boolean };
     "fiscal.return_clock_ahead": { recordAt: string; clockAt: string };
     "fiscal.record_invalid": { fields: string[]; codes: string[] };
     "fiscal.record_already_corrected": { registroId: string };

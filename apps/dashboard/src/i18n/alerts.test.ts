@@ -2609,16 +2609,26 @@ it.each(["ca-ES", "ca-ES-valencia", "eu-ES", "gl-ES"])(
   },
 );
 
-it("tells of a refund on a returned invoice that nobody corrects, in each language", () => {
-  const said = (locale: string) =>
-    alertMessage("bill.returned_refund_uncorrected", { invoice: "A/2", amount: "12.00" }, locale);
-  expect(said("en")).toBe(
-    "A €12.00 refund was under way on invoice A/2 when the old box stopped. No correction has been filed for it.",
+it("tells of a refund on a returned receipt or invoice that nobody corrects, in each language", () => {
+  const said = (locale: string, receipt: boolean) =>
+    alertMessage(
+      "bill.returned_refund_uncorrected",
+      { invoice: "A/2", amount: "12.00", receipt },
+      locale,
+    ).replace(/\s/g, " ");
+  const english = "A/2 when the old box stopped. No correction has been filed for it.";
+  expect(said("en", false)).toBe(`A €12.00 refund was under way on invoice ${english}`);
+  expect(said("en", true)).toBe(`A €12.00 refund was under way on receipt ${english}`);
+  const spanish =
+    "A/2 cuando se detuvo el servidor anterior. No se ha presentado ninguna corrección por esa devolución.";
+  expect(said("es", false)).toBe(
+    `Había una devolución de 12,00 € en curso en la factura ${spanish}`,
   );
-  expect(said("es").replace(/\s/g, " ")).toBe(
-    "Había una devolución de 12,00 € en curso en la factura A/2 cuando se paró el servidor anterior. No se ha presentado ninguna corrección por ella.",
-  );
-  const others = ["ca-ES", "ca-ES-valencia", "eu-ES", "gl-ES"].map(said);
-  for (const words of others) expect(words).toContain("A/2");
-  expect(new Set([said("es"), ...others]).size).toBe(5);
+  expect(said("es", true)).toBe(`Había una devolución de 12,00 € en curso en el ticket ${spanish}`);
+  const all = ["es", "ca-ES", "ca-ES-valencia", "eu-ES", "gl-ES"].flatMap((locale) => [
+    said(locale, false),
+    said(locale, true),
+  ]);
+  for (const words of all) expect(words).toContain("A/2");
+  expect(new Set(all).size).toBe(10);
 });

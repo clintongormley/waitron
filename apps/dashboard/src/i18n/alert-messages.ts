@@ -286,7 +286,7 @@ export const ALERT_MESSAGES: Readonly<
     "ca-ES":
       "Aquest servidor no ha pogut rebre factures que està retornant {box}. Pot ser que l’Agència Tributària no les tingui.",
     "ca-ES-valencia":
-      "Aquest servidor no ha pogut rebre factures que està tornant {box}. Pot ser que l’Agència Tributària no les tinga.",
+      "Este servidor no ha pogut rebre factures que està retornant {box}. Pot ser que l’Agència Tributària no les tinga.",
     "eu-ES":
       "Waitron zerbitzari honek ezin izan ditu jaso {box} itzultzen ari den fakturak. Baliteke Zerga Agentziak ez izatea.",
     "gl-ES":
@@ -297,6 +297,7 @@ export const ALERT_MESSAGES: Readonly<
         en: "They are dated later than the time on this box.",
         es: "Tienen una fecha posterior a la hora de este servidor.",
         "ca-ES": "Tenen una data posterior a l’hora d’aquest servidor.",
+        "ca-ES-valencia": "Tenen una data posterior a l’hora d’este servidor.",
         "eu-ES": "Zerbitzari honen ordua baino geroagoko data dute.",
         "gl-ES": "Teñen unha data posterior á hora deste servidor.",
       },
@@ -315,9 +316,9 @@ export const ALERT_MESSAGES: Readonly<
         "ca-ES":
           "Aquest servidor no ha pogut rebre totes les hores treballades i altres registres que està retornant {box}. Sí que en té les factures.",
         "ca-ES-valencia":
-          "Aquest servidor no ha pogut rebre totes les hores treballades i altres registres que està tornant {box}. Sí que en té les factures.",
+          "Este servidor no ha pogut rebre totes les hores treballades i altres registres que està retornant {box}. Sí que en té les factures.",
         "eu-ES":
-          "Waitron zerbitzari honek ezin izan ditu jaso {box} itzultzen ari den lanordu eta erregistro guztiak. Haren fakturak baditu.",
+          "Waitron zerbitzari honek ezin izan ditu jaso {box} itzultzen ari den lanordu eta bestelako erregistro guztiak. Haren fakturak baditu.",
         "gl-ES":
           "Este servidor non puido recibir todas as horas traballadas e outros rexistros que está a devolver {box}. Si ten as súas facturas.",
       },
@@ -1596,15 +1597,30 @@ export const ALERT_MESSAGES: Readonly<
   },
   "bill.returned_refund_uncorrected": {
     en: "A {amount:money} refund was under way on invoice {invoice} when the old box stopped. No correction has been filed for it.",
-    es: "Había una devolución de {amount:money} en curso en la factura {invoice} cuando se paró el servidor anterior. No se ha presentado ninguna corrección por ella.",
+    es: "Había una devolución de {amount:money} en curso en la factura {invoice} cuando se detuvo el servidor anterior. No se ha presentado ninguna corrección por esa devolución.",
     "ca-ES":
       "Hi havia una devolució de {amount:money} en curs a la factura {invoice} quan es va aturar el servidor anterior. No se n’ha presentat cap correcció.",
     "ca-ES-valencia":
       "Hi havia una devolució de {amount:money} en curs en la factura {invoice} quan es va parar el servidor anterior. No se n’ha presentat cap correcció.",
     "eu-ES":
-      "{amount:money} itzultzen ari ziren {invoice} fakturan aurreko Waitron zerbitzaria gelditu zenean. Ez da horren zuzenketarik aurkeztu.",
+      "{invoice} fakturaren itzulketa bat ({amount:money}) martxan zegoen aurreko Waitron zerbitzaria gelditu zenean. Ez da itzulketa horregatik zuzenketarik aurkeztu.",
     "gl-ES":
-      "Había unha devolución de {amount:money} en curso na factura {invoice} cando parou o servidor anterior. Non se presentou ningunha corrección por ela.",
+      "Había unha devolución de {amount:money} en curso na factura {invoice} cando se detivo o servidor anterior. Non se presentou ningunha corrección por esa devolución.",
+    variants: {
+      receipt: {
+        mode: "replace",
+        en: "A {amount:money} refund was under way on receipt {invoice} when the old box stopped. No correction has been filed for it.",
+        es: "Había una devolución de {amount:money} en curso en el ticket {invoice} cuando se detuvo el servidor anterior. No se ha presentado ninguna corrección por esa devolución.",
+        "ca-ES":
+          "Hi havia una devolució de {amount:money} en curs al tiquet {invoice} quan es va aturar el servidor anterior. No se n’ha presentat cap correcció.",
+        "ca-ES-valencia":
+          "Hi havia una devolució de {amount:money} en curs en el tiquet {invoice} quan es va parar el servidor anterior. No se n’ha presentat cap correcció.",
+        "eu-ES":
+          "{invoice} tiketaren itzulketa bat ({amount:money}) martxan zegoen aurreko Waitron zerbitzaria gelditu zenean. Ez da itzulketa horregatik zuzenketarik aurkeztu.",
+        "gl-ES":
+          "Había unha devolución de {amount:money} en curso no tícket {invoice} cando se detivo o servidor anterior. Non se presentou ningunha corrección por esa devolución.",
+      },
+    },
   },
   "bill.corrected_twice": {
     en: "Invoice {invoice} was corrected twice for the same {amount:money} refund. Two boxes recorded that refund.",

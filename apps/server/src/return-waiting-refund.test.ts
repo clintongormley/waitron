@@ -318,6 +318,7 @@ it.each(["a reopened bill", "a closed bill"])(
     const params = {
       invoice: formatInvoiceNumber(invoice!.code, invoice!.number),
       amount: "12.00",
+      receipt: true,
     };
     const told = await uncorrected(spare);
     expect(told).toMatchObject([{ severity: "warning", params }]);

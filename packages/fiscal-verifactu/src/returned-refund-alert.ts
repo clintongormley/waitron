@@ -13,8 +13,10 @@ export async function raiseRefundsLeftUncorrected(
   now: Date,
 ): Promise<void> {
   const ids = JSON.stringify(returned.map((row) => row.id));
-  const rows = tx.all<{ id: string; code: string; number: number; amount: number }>(sql`
-    select s.id, i.code, s.invoice_number as number, sum(r.applied_amount) as amount
+  type Row = { id: string; code: string; number: number; receipt: number; amount: number };
+  const rows = tx.all<Row>(sql`
+    select s.id, i.code, s.invoice_number as number, s.counterparty_tax_id is null as receipt,
+      sum(r.applied_amount) as amount
     from refunds r join sales s on s.id = r.sale_id join invoice_series i on i.id = s.series_id
     where r.id in (select value from json_each(${ids})) and r.state = 'pending' and r.applied_amount > 0
       and not exists (select 1 from invoice_correction_refunds l where l.tender_refund_id = r.id)
@@ -23,8 +25,9 @@ export async function raiseRefundsLeftUncorrected(
       and not exists (select 1 from incidents a
         where a.code = 'bill.returned_refund_uncorrected' and a.sale_id = s.id)
     group by s.id`);
-  for (const { id, code, number, amount } of rows) {
-    const params = { invoice: formatInvoiceNumber(code, number), amount: centsToDecimal(amount) };
+  for (const { id, code, number, receipt, amount } of rows) {
+    const invoice = formatInvoiceNumber(code, number);
+    const params = { invoice, amount: centsToDecimal(amount), receipt: Boolean(receipt) };
     const error = new AppError("bill.returned_refund_uncorrected", params);
     const alert = { origin: jobOrigin("handover_return"), saleId: saleId(id), error };
     await recordIncidentOnce(tx, { ...alert, severity: "warning", detectedAt: now });

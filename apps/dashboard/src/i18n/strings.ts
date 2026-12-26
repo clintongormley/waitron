@@ -7454,7 +7454,7 @@ export const es: Record<StringKey, string> = {
   "source.readiness_test": "Prueba de preparación",
   "source.operator_script": "Script del operador",
   "source.business_day_close": "Fin del día de trabajo",
-  "source.handover_return": "Devolución del servidor anterior",
+  "source.handover_return": "Vuelta del servidor anterior",
   "source.backup": "Copias de seguridad",
   "alerts.no_handled": "No se ha resuelto nada en los últimos 30 días.",
   "alerts.no_access": "No tienes acceso a ningún aviso.",
