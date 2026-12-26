@@ -25,7 +25,8 @@ export function recentTableOrders(tx: Transaction, tableId: string, at: Date) {
     select coalesce(sum(dishes), 0) as dishes, coalesce(sum(cents), 0) as cents
     from guest_table_orders
     where ((sent_at > ${cutoff} and sent_at <= ${at.toISOString()})
-           or (sent_at is null and accepted_bill_id is not null and pending is not null))
+           or (sent_at is null and pending is not null
+               and (accepted_bill_id is not null or pending ->> '$.payBy' > ${at.toISOString()})))
       and table_id in ${approvalTables(tableId)}`)!;
 }
 

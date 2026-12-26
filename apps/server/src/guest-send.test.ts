@@ -1759,6 +1759,43 @@ it("withdraws an approved order only when the sender changes it from the current
   ).toMatchObject([{ status: "abandoned" }]);
 });
 
+it("offers direct Pay once for a seated round and holds its dishes out of the kitchen", async () => {
+  const { deps, body, visit, seat } = await orderFixture();
+  await db.update(floorZones).set({ tablePayFirst: true });
+  const ready = { ...deps, payFirstAvailable: async () => true, serving: () => true };
+  const submit = () => placeTableOrder(ready, visit.pass, body);
+  const pay = {
+    state: "pay",
+    submissionId: body.submissionId,
+    payBy: new Date(at.getTime() + 600000).toISOString(),
+  };
+  expect(await submit()).toEqual(pay);
+  expect(await submit()).toEqual(pay);
+  expect(await tableOrderStatus(ready, visit.pass, body.submissionId)).toEqual(pay);
+  expect(await db.select().from(workingOrderLines)).toEqual([]);
+  await inTx((tx) => reserveApprovedOrder(tx, ready, visit.pass, body.submissionId));
+  expect(await db.select().from(workingOrderLines)).toHaveLength(1);
+  expect(await firedTicketLineIds(seat.partyId)).toEqual([]);
+});
+
+it("requires review when two phones together exceed the limit before either starts checkout", async () => {
+  const { deps, body, visit, seat } = await orderFixture();
+  await db.update(floorZones).set({ tablePayFirst: true });
+  await inTx((tx) =>
+    saveSettings(tx, TABLE_APPROVAL_SETTINGS, {
+      doc: { dishes: 40, cents: 4399 },
+      expectedRevision: 0,
+      personId: ALEX,
+    }),
+  );
+  const ready = { ...deps, payFirstAvailable: async () => true, serving: () => true };
+  const other = await scan(seat.tableId);
+  expect(await placeTableOrder(ready, visit.pass, body)).toHaveProperty("state", "pay");
+  expect(
+    await placeTableOrder(ready, other.pass, { ...body, submissionId: randomUUID() }),
+  ).toHaveProperty("state", "waiting");
+});
+
 it("reserves payment and approved dishes together and replays the same checkout", async () => {
   const { deps, id, visit, table } = await waitingFirstOrder(true);
   await accept(deps, table.id, id);

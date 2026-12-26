@@ -375,7 +375,7 @@ export function placeTableOrder(
         const previous = recentTableOrders(tx, tableId, at);
         const { reasons, ...amounts } = await tableApproval(tx, order, previous);
         const row = { submissionId, tableId, phoneId, ...amounts };
-        if (amounts.reason) {
+        if (amounts.reason || order.header.payFirst) {
           const visit = await verifyVisit(tx, deps.ring, pass, at.getTime());
           if ("error" in visit) refuse(visit.status, visit.error, {});
           const details = {
@@ -386,13 +386,18 @@ export function placeTableOrder(
             allergies: order.allergyCodes,
             lines: order.staffLines,
           };
-          await tx
-            .insert(guestTableOrders)
-            .values({ ...row, pending: { visit, body, partyId, details } });
+          const pending = { visit, body, partyId, details };
+          if (!amounts.reason) {
+            const prepared = await preparePayment(tx, deps, order, at);
+            await tx.insert(guestTableOrders).values({
+              ...row,
+              pending: { ...pending, ...prepared },
+            });
+            return { state: "pay", submissionId, payBy: prepared.payBy } as const;
+          }
+          await tx.insert(guestTableOrders).values({ ...row, pending });
           return { state: "waiting", submissionId } as const;
         }
-        if (order.header.payFirst)
-          refuse(409, "ordering.not_open", { state: "off", opensAt: null });
         const result = await sendQuoted(tx, deps, order, pass, at, language);
         await tx.insert(guestTableOrders).values({ ...row, sentAt: at.toISOString() });
         return result;
@@ -453,8 +458,7 @@ export function acceptTableOrder(
         return checked;
       }
       if (checked.header.payFirst) {
-        const { partyId } = await prepareParty(tx, deps, checked, at);
-        const payBy = new Date(at.getTime() + ONLINE_PAYMENT_HOLD_MS).toISOString();
+        const { partyId, payBy } = await preparePayment(tx, deps, checked, at);
         await tx
           .update(guestTableOrders)
           .set({ pending: { ...row.pending, partyId, payBy } })
@@ -469,6 +473,16 @@ export function acceptTableOrder(
       return result;
     }),
   );
+}
+
+async function preparePayment(
+  tx: Transaction,
+  deps: TableDeps,
+  order: Awaited<ReturnType<typeof quoteTableOrder>>,
+  at: Date,
+) {
+  const { partyId } = await prepareParty(tx, deps, order, at);
+  return { partyId, payBy: new Date(at.getTime() + ONLINE_PAYMENT_HOLD_MS).toISOString() };
 }
 
 async function prepareParty(
