@@ -3241,7 +3241,7 @@ describe("A803 waiting copy: kitchen paper", () => {
     };
 
     it.each(Object.keys(BETWEEN_BILLS) as (keyof typeof BETWEEN_BILLS)[])(
-      "A1327: %s taking the waiting torte to another bill of the party lists it under HOLD and its release prints FIRE",
+      "A1327: %s taking the waiting tarta to another bill of the party lists it under HOLD and its release prints FIRE",
       async (action) => {
         const t = await waitingTable();
         const fromNumber = await orderNumberOf(t.bill2);

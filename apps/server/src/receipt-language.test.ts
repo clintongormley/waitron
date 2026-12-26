@@ -1963,8 +1963,8 @@ describe("a sale files in the receipt language saved on its order", () => {
   });
 
   describe("the language the counter sends with the sale", () => {
-    const SPANISH_TARTA = { ...SPANISH, lines: [{ "ca-ES": "ES Torte" }] };
-    const CATALAN_TARTA = { ...CATALAN, lines: [{ "ca-ES": "ES Torte" }] };
+    const SPANISH_TORTE = { ...SPANISH, lines: [{ "ca-ES": "ES Torte" }] };
+    const CATALAN_TORTE = { ...CATALAN, lines: [{ "ca-ES": "ES Torte" }] };
     const CASH = { method: "cash", tendered: "20.00" };
     const READER = { method: "card", entry: "reader" };
     const TENDERS = [CASH, READER] as const;
@@ -2105,7 +2105,7 @@ describe("a sale files in the receipt language saved on its order", () => {
           expect(answer).toEqual(refused(id));
           expect(result).toMatchObject({ status: 200, json: { invoice: { locale: "es-ES" } } });
           expect(saleCount(venue, id)).toBe(1);
-          expect(await filed(venue, id)).toEqual(SPANISH_TARTA);
+          expect(await filed(venue, id)).toEqual(SPANISH_TORTE);
           expect(
             venue.db.all(
               sql`select counterparty_tax_id as taxId from sales where working_order_id = ${id}`,
@@ -2131,7 +2131,7 @@ describe("a sale files in the receipt language saved on its order", () => {
           const paid = await pay;
           expect(answer).toEqual(refused(id));
           expect(paid).toMatchObject({ status: 200, json: { invoice: { locale: "es-ES" } } });
-          expect(await filed(venue, id)).toEqual(SPANISH_TARTA);
+          expect(await filed(venue, id)).toEqual(SPANISH_TORTE);
           expect(venue.card.collectCalls).toHaveLength(1);
           expect(saleCount(venue, id)).toBe(1);
         },
@@ -2200,7 +2200,7 @@ describe("a sale files in the receipt language saved on its order", () => {
 
         expect(paid).toMatchObject({ status: 200, json: { invoice: { locale: "es-ES" } } });
         expect((await orderRow(venue, id))?.receiptLocale).toBe("es-ES");
-        expect(await filed(venue, id)).toEqual(SPANISH_TARTA);
+        expect(await filed(venue, id)).toEqual(SPANISH_TORTE);
       },
     );
 
@@ -2222,7 +2222,7 @@ describe("a sale files in the receipt language saved on its order", () => {
           revision: before!.revision + 1,
           receiptLocale: "es-ES",
         });
-        expect(await filed(venue, id)).toEqual(SPANISH_TARTA);
+        expect(await filed(venue, id)).toEqual(SPANISH_TORTE);
       },
     );
 
@@ -2253,8 +2253,8 @@ describe("a sale files in the receipt language saved on its order", () => {
           revision: savedBefore!.revision,
           receiptLocale: "es-ES",
         });
-        expect(await filed(venue, bare)).toEqual(CATALAN_TARTA);
-        expect(await filed(venue, saved)).toEqual(SPANISH_TARTA);
+        expect(await filed(venue, bare)).toEqual(CATALAN_TORTE);
+        expect(await filed(venue, saved)).toEqual(SPANISH_TORTE);
       },
     );
 
@@ -2315,7 +2315,7 @@ describe("a sale files in the receipt language saved on its order", () => {
         await pending;
       }
 
-      expect(await filed(venue, id)).toEqual(SPANISH_TARTA);
+      expect(await filed(venue, id)).toEqual(SPANISH_TORTE);
     });
 
     it("stores and files the language sent with a cash payment on a placed order", async () => {
@@ -2327,7 +2327,7 @@ describe("a sale files in the receipt language saved on its order", () => {
       expect(paid.status).toBe(200);
       expect(paid.json.invoice).toMatchObject({ locale: "es-ES", namesLocale: "ca-ES" });
       expect((await orderRow(venue, id))?.receiptLocale).toBe("es-ES");
-      expect(await filed(venue, id)).toEqual(SPANISH_TARTA);
+      expect(await filed(venue, id)).toEqual(SPANISH_TORTE);
     });
 
     it.each(TENDERS)(
@@ -2354,7 +2354,7 @@ describe("a sale files in the receipt language saved on its order", () => {
           revision: before!.revision,
           receiptLocale: null,
         });
-        expect(await filed(venue, id)).toEqual(CATALAN_TARTA);
+        expect(await filed(venue, id)).toEqual(CATALAN_TORTE);
       },
     );
 
@@ -2435,7 +2435,7 @@ describe("a sale files in the receipt language saved on its order", () => {
 
       expect(resolved.status).toBe(200);
       expect(resolved.json.outcome).toBe("received");
-      expect(await filed(venue, id)).toEqual(SPANISH_TARTA);
+      expect(await filed(venue, id)).toEqual(SPANISH_TORTE);
     });
 
     describe.each([7, {}, ["es-ES"], null])("refuses receiptLanguage %j", (language) => {
@@ -2507,7 +2507,7 @@ describe("a sale files in the receipt language saved on its order", () => {
       expect(paid.status).toBe(200);
       expect(paid.json.invoice).toMatchObject({ locale: "ca-ES" });
       expect((await orderRow(venue, id))?.receiptLocale).toBe("fr-FR");
-      expect(await filed(venue, id)).toEqual(CATALAN_TARTA);
+      expect(await filed(venue, id)).toEqual(CATALAN_TORTE);
     });
 
     it.each(TENDERS)(
@@ -2542,7 +2542,7 @@ describe("a sale files in the receipt language saved on its order", () => {
         expect(await orderRow(venue, id)).toEqual(settled);
         expect(settled?.receiptLocale).toBe("es-ES");
         expect(saleCount(venue, id)).toBe(1);
-        expect(await filed(venue, id)).toEqual(SPANISH_TARTA);
+        expect(await filed(venue, id)).toEqual(SPANISH_TORTE);
       },
     );
   });
