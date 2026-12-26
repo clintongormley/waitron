@@ -1,9 +1,15 @@
+import { serviceMomentAt } from "@waitron/venue-service";
 import type { PaidBreakPolicy } from "./ruleset.js";
 import { attendanceDays, attendanceQuestions } from "./schema/attendance.js";
 import { and, eq, gte, lt, asc } from "drizzle-orm";
 import { type Transaction } from "@waitron/db";
 import { persons } from "@waitron/identity";
-import { AppError, businessDayAt, type BusinessDayClock } from "@waitron/shared";
+import {
+  AppError,
+  businessDayAt,
+  timeZoneOffsetMinutes,
+  type BusinessDayClock,
+} from "@waitron/shared";
 import type { HoursDay, HoursSelection, ManagerHours, PersonHours } from "./attendance-contract.js";
 import { projectAttendanceInboxWork, readAttendanceInboxInputs } from "./attendance-reads.js";
 import { dayApprovalsForPerson } from "./day-approvals.js";
@@ -281,23 +287,83 @@ export async function readManagerHours(
   };
 }
 
+interface TipDepartment {
+  departmentId: string;
+  assignments: ReadonlyMap<string, readonly { at: number; departments: string[] }[]>;
+  openings: ReadonlyMap<string, readonly { start: number; end: number }[]>;
+}
+
 export async function readTipMinutes(
   tx: Transaction,
   period: Period,
   clock: BusinessDayClock,
   policy: PaidBreakPolicy | null,
+  now = new Date(),
+  department?: TipDepartment,
 ) {
   // Hours selects by calendar date. A shift before cutover belongs to the previous trading day.
   const window = { start: period.start, end: nextDate(period.end) };
   const entries = await readPeriodEntries(tx, { period: window });
-  const sessions = projectWorkSessions(entries, policy);
+  const today = businessDayAt(clock, now);
   const days = new Map<string, Map<string, number>>();
-  for (const { startedAt, personId, workedMinutes } of sessions) {
-    const day = businessDayAt(clock, new Date(startedAt));
-    if (day < period.start || day >= period.end) continue;
-    const people = days.get(day) ?? new Map<string, number>();
-    people.set(personId, (people.get(personId) ?? 0) + workedMinutes);
-    days.set(day, people);
-  }
+  const moments = new Map<number, ReturnType<typeof serviceMomentAt>>();
+  projectWorkSessions(
+    entries,
+    policy,
+    (start) =>
+      Date.parse(start) < now.getTime() && businessDayAt(clock, new Date(start)) === today
+        ? { eventAt: now.toISOString(), offsetMinutes: timeZoneOffsetMinutes(clock.timeZone, now) }
+        : undefined,
+    ({ startedAt, endedAt, personId, workedMinutes }, entryId, pauses, credit) => {
+      const day = businessDayAt(clock, new Date(startedAt));
+      if (day < period.start || day >= period.end) return;
+      const changes = department?.assignments.get(entryId);
+      if (department && changes?.length) {
+        const { departmentId } = department;
+        const ranges = department.openings.get(day);
+        let index = 0;
+        let total = 0;
+        const count = (from: number, to: number, paidBreak = false) => {
+          while (from < to) {
+            while (index + 1 < changes.length && changes[index + 1]!.at <= from) index++;
+            const change = changes[index]!;
+            const end = paidBreak ? to : Math.min(to, changes[index + 1]?.at ?? to);
+            if (change.departments.includes(departmentId)) {
+              if (change.departments.length === 1 || !ranges) total += end - from;
+              else
+                while (from < end) {
+                  const minute = Math.floor(from / 60000);
+                  const next = Math.min(end, (minute + 1) * 60000);
+                  if (!moments.has(minute))
+                    moments.set(minute, serviceMomentAt(new Date(from), clock));
+                  const moment = moments.get(minute);
+                  if (
+                    moment?.businessDay === day &&
+                    ranges.some((r) => r.start <= moment.minute && moment.minute < r.end)
+                  )
+                    total += next - from;
+                  from = next;
+                }
+            }
+            from = end;
+          }
+        };
+        let cursor = Date.parse(startedAt);
+        for (const { start, end } of pauses) {
+          count(cursor, start);
+          const paid = Math.min(end - start, credit);
+          count(start, start + paid, true);
+          credit -= paid;
+          cursor = end;
+        }
+        count(cursor, Date.parse(endedAt));
+        workedMinutes = Math.round(total / 60000);
+        if (!workedMinutes) return;
+      }
+      const people = days.get(day) ?? new Map<string, number>();
+      people.set(personId, (people.get(personId) ?? 0) + workedMinutes);
+      days.set(day, people);
+    },
+  );
   return days;
 }
