@@ -5,6 +5,8 @@ export type BucketChoice = "none" | "custom-s3";
 
 type HeldBucket = Extract<BackupDestinationView, { kind: "s3" }>;
 
+export const SUGGESTED_FOLDER = "/var/lib/waitron/backups";
+
 /** The fields of another bucket, as typed; `secretAccessKey` is write-only and never prefilled. */
 export interface CustomBucket {
   endpoint: string;
@@ -35,11 +37,6 @@ export function hasUnusableFolder(prefix: string): boolean {
   );
 }
 
-/** Where the server's `archiveNamespace` puts archives in a bucket. */
-export function streamLocation(place: { bucket: string; prefix: string }): string {
-  return `${place.bucket}/${normalisePrefix(place.prefix)}`;
-}
-
 export function heldBucket(status: BackupStatusView | undefined): HeldBucket | null {
   return status?.destinations.find((d): d is HeldBucket => d.kind === "s3") ?? null;
 }
@@ -52,29 +49,14 @@ export interface BucketPlace {
   accessKeyId: string;
 }
 
-function samePlace(a: BucketPlace, b: BucketPlace): boolean {
-  return (
-    a.endpoint === b.endpoint &&
-    a.region === b.region &&
-    a.bucket === b.bucket &&
-    normalisePrefix(a.prefix) === normalisePrefix(b.prefix) &&
-    a.accessKeyId === b.accessKeyId
-  );
-}
-
 export function keepsHeldSecret(custom: CustomBucket, held: BucketPlace | null): boolean {
   return (
     held !== null &&
-    samePlace(
-      { ...held, endpoint: held.endpoint ?? "" },
-      {
-        endpoint: custom.endpoint.trim(),
-        region: custom.region.trim(),
-        bucket: custom.bucket.trim(),
-        prefix: custom.prefix.trim(),
-        accessKeyId: custom.accessKeyId.trim(),
-      },
-    )
+    (["region", "bucket", "accessKeyId"] as const).every(
+      (field) => custom[field].trim() === held[field].trim(),
+    ) &&
+    custom.endpoint.trim() === (held.endpoint ?? "").trim() &&
+    normalisePrefix(custom.prefix.trim()) === normalisePrefix(held.prefix.trim())
   );
 }
 
@@ -86,8 +68,9 @@ export function openingDestinations(status: BackupStatusView): {
 } {
   const stored = status.destinations.find((d) => d.kind === "local-fs");
   const held = heldBucket(status);
-  const folderOn = stored !== undefined || held === null;
-  const folder = stored?.dir ?? "";
+  const nowhere = stored === undefined && held === null && !status.cloud;
+  const folderOn = stored !== undefined || nowhere;
+  const folder = stored?.dir ?? (nowhere && !status.enabled ? SUGGESTED_FOLDER : "");
   if (held === null) return { folderOn, folder, bucket: "none", custom: { ...EMPTY_CUSTOM } };
   return {
     folderOn,

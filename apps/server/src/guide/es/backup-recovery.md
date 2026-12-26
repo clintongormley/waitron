@@ -211,10 +211,11 @@ no puede diagnosticar el conflicto de configuración ni confirmar qué clave abr
 no sustituyas ninguno de los dos registros de claves basándote en este mensaje.
 
 Si las copias programadas están desactivadas porque no se pueden usar sus ajustes guardados, abre
-**Copia programada** en **Copias de seguridad** y lee el error junto al estado de las copias. Elige de nuevo los destinos
-y el horario. **Activar las copias** sustituye los ajustes guardados; sal sin aplicarlos
-para conservarlos. Elige una carpeta de copias fuera de la carpeta scratch del servidor; los arranques vacían scratch para quitar las copias temporales. Si se rechaza una carpeta, corrígela antes de volver a aplicar. Aunque se guarden
-los ajustes, puede fallar su carga: comprueba el estado antes de confiar en una copia nueva.
+**Copia programada** en **Copias de seguridad**. Elige de nuevo los destinos
+y el horario, e indica cuántas copias guardar y qué antigüedad pueden tener: la página deja vacíos los dos
+límites porque el servidor no puede leer los que guardaste. **Activar las copias** sustituye los ajustes guardados; sal sin aplicarlos
+para conservarlos. Elige una carpeta de copias fuera de la carpeta scratch del servidor; los arranques vacían scratch para quitar las copias temporales. Si se rechaza una carpeta, corrígela antes de volver a aplicar. Los ajustes pueden
+guardarse aunque el servidor no pueda cargarlos: lee el aviso que hay encima de los botones antes de confiar en una copia nueva.
 
 Si **Copias de seguridad** indica que no se pueden usar los ajustes guardados, abre **Copia programada** y elige **Lo que ha
 registrado el servidor**. El panel enumera las veces que el servidor no ha podido usar sus ajustes de

@@ -9,36 +9,39 @@ import { invalidFieldsMessage, QueryController, hasCodeMessage } from "@waitron/
 import { LitElement, type PropertyValues, type TemplateResult, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
-import { subscribeLocalDay, formatRecentMinute, isPlainWebAddress } from "@waitron/shared";
+import { subscribeLocalDay, isPlainWebAddress } from "@waitron/shared";
 import {
   ChangeObserver,
   baseStyles,
   fieldFeedbackStyles,
   pageTitleStyles,
   draftScopeFor,
+  leaveCoordinatorFor,
   FormFeedback,
   formMessage,
   formMessageStyles,
   bottomMessage,
-  leaveCoordinatorFor,
   saveActionState,
   submitOnEnter,
   type DraftScope,
-  type LeaveCoordinator,
   UrlStateController,
+  type WtButton,
 } from "@waitron/ui";
 import { dashboardPath } from "../navigation.js";
 import { parentLink, parentLinkStyles } from "../widgets/parent-link.js";
 import { backupScreenStyles } from "./backup-screen-styles.js";
+import { copyFault, copyRowStyles, copyValue, faultLine, placeName } from "./backup-copy-rows.js";
+import { notMade, placeRows, whyNotLoaded } from "./backup-faults.js";
 import { BACKUP_PAGE_TITLES, backupPage, type BackupPage } from "./backup-pages.js";
 import { sameValue } from "../widgets/product-editor-model.js";
+import "@waitron/ui/src/components/wt-banner.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-number-stepper.js";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import type { BackupOpen } from "./backup-front.js";
 import "./backup-front.js";
@@ -49,20 +52,18 @@ import "../widgets/backup-settings-evidence.js";
 import type { DashboardApi } from "../api/client.js";
 import type {
   BackupApplyBody,
-  BackupDestinationStatus,
-  BackupDestinationView,
   BackupSchedule,
   BackupStatusView,
   BackupWriteAnswer,
 } from "../api/backup-api.js";
 import {
   EMPTY_CUSTOM,
+  SUGGESTED_FOLDER,
   destinationsBody,
   hasUnusableFolder,
   heldBucket,
   keepsHeldSecret,
   openingDestinations,
-  streamLocation,
   type BucketChoice,
   type BucketPlace,
   type CustomBucket,
@@ -74,7 +75,6 @@ import {
 } from "../widgets/dashboard-read-notice.js";
 
 interface ArchiveDraft {
-  mode: "configure" | "settings";
   cloudOn: boolean;
   folderOn: boolean;
   bucket: BucketChoice;
@@ -87,7 +87,16 @@ interface ArchiveDraft {
   retainCount: string;
   retainDays: string;
 }
-type FormFields = Omit<ArchiveDraft, "mode">;
+
+/** What the form shows where the status names no schedule or limits of its own. */
+const DEFAULT_POLICY = {
+  daysMode: "daily",
+  weekdays: [1, 2, 3, 4, 5],
+  timeMode: "auto",
+  atTime: "03:00",
+  retainCount: "7",
+  retainDays: "30",
+} as const;
 
 function archivePayload(value: ArchiveDraft): unknown {
   return {
@@ -98,6 +107,50 @@ function archivePayload(value: ArchiveDraft): unknown {
     count: parseRetention(value.retainCount) ?? value.retainCount,
     daysRetained: parseRetention(value.retainDays) ?? value.retainDays,
   };
+}
+
+/** What a person changes as one: a status fills in each of these whole, or leaves it as it is. */
+const DRAFT_UNITS: readonly (readonly (keyof ArchiveDraft)[])[] = [
+  ["cloudOn"],
+  ["folderOn", "folder"],
+  ["bucket", "custom"],
+  ["daysMode", "weekdays"],
+  ["timeMode", "atTime"],
+  ["retainCount"],
+  ["retainDays"],
+];
+type DraftUnit = (typeof DRAFT_UNITS)[number];
+
+const LIMITS = ["retainCount", "retainDays"] as const;
+type Limit = (typeof LIMITS)[number];
+
+const withUnits = (
+  draft: ArchiveDraft,
+  from: ArchiveDraft,
+  units: readonly DraftUnit[],
+): ArchiveDraft => ({
+  ...draft,
+  ...Object.fromEntries(units.flat().map((name) => [name, from[name]])),
+});
+
+/** A secret is never a baseline: a saved one is held by the box, and Discard never restores one. */
+const withoutSecret = (draft: ArchiveDraft): ArchiveDraft => ({
+  ...draft,
+  custom: { ...draft.custom, secretAccessKey: "" },
+});
+
+const sameUnit = (unit: DraftUnit, a: ArchiveDraft, b: ArchiveDraft): boolean =>
+  sameValue(archivePayload(withUnits(b, a, [unit])), archivePayload(b));
+
+/** A box never set up names none; nor does one whose saved settings are still to be loaded. */
+function namesSettings(s: BackupStatusView): boolean {
+  return (
+    s.enabled ||
+    s.storedDisabled ||
+    s.loadErrorCode !== null ||
+    s.cloud === true ||
+    s.destinations.length > 0
+  );
 }
 
 function parseRetention(text: string): number | null {
@@ -120,7 +173,7 @@ const isCustomField = (value: unknown): value is CustomField =>
 
 /** Only a probe reason with a sentence of its own is shown, never the param's own text. */
 const TEST_REASON_KEYS: Readonly<Record<string, Parameters<typeof t>[0]>> = {
-  timed_out: "backup.archive_test.timed_out",
+  timed_out: "backup.fault.timed_out.reason",
   read_mismatch: "backup.archive_test.read_mismatch",
   not_listed: "backup.archive_test.not_listed",
 };
@@ -154,6 +207,7 @@ export class BackupScreen extends LitElement {
     dashboardReadNoticeStyles,
     pageTitleStyles,
     parentLinkStyles,
+    copyRowStyles,
     backupScreenStyles,
   ];
 
@@ -181,7 +235,7 @@ export class BackupScreen extends LitElement {
   #titleTakesFocus = false;
 
   @state() private status?: BackupStatusView;
-  @state() private actionFailure: { code: string; action: "off" } | null = null;
+  @state() private actionFailure: { code: string } | null = null;
   /** Kept apart from `actionFailure` so a later good read clears its own failure and never an action's. */
   @state() private refreshError: { code: string; error: unknown } | null = null;
   readonly #statusRead = new FirstListRead(
@@ -202,23 +256,26 @@ export class BackupScreen extends LitElement {
   @state() private customRefused: CustomField | null = null;
   @state() private secretSentRefused = false;
   @state() private secretDemanded = false;
-  /** A refusal naming no field the form shows, for the bottom message until the next submission;
-   * `sentence` replaces the code's own message. */
+  /** A refusal naming no field the form shows, for the bottom message until the next submission. */
   @state() private formRefusal: {
     code: string;
     reason: string | null;
-    sentence?: Parameters<typeof t>[0];
   } | null = null;
   @state() private reloadErrorCode: string | null = null;
-  #savedBucket: BucketPlace | null = null;
+  /** What the last save sent, when the box could not load it: the status then names older settings. */
+  #unloaded: ArchiveDraft | null = null;
+  /** The revision the last write's answer named: a read naming another has loaded something newer. */
+  #answeredRevision: string | null = null;
+  /** A box that names no settings of its own is offered the form as it stands, ready to be sent. */
+  #suggesting = false;
   @state() private evidenceOpen = false;
 
-  @state() private daysMode: "daily" | "weekdays" = "daily";
-  @state() private weekdays: number[] = [1, 2, 3, 4, 5];
-  @state() private timeMode: "auto" | "fixed" = "auto";
-  @state() private atTime = "03:00";
-  @state() private retainCount = "7";
-  @state() private retainDays = "30";
+  @state() private daysMode: ArchiveDraft["daysMode"] = DEFAULT_POLICY.daysMode;
+  @state() private weekdays: number[] = [...DEFAULT_POLICY.weekdays];
+  @state() private timeMode: ArchiveDraft["timeMode"] = DEFAULT_POLICY.timeMode;
+  @state() private atTime: string = DEFAULT_POLICY.atTime;
+  @state() private retainCount: string = DEFAULT_POLICY.retainCount;
+  @state() private retainDays: string = DEFAULT_POLICY.retainDays;
   readonly #feedback = new FormFeedback(this);
   @state() private retentionRefused = false;
 
@@ -228,29 +285,16 @@ export class BackupScreen extends LitElement {
   @state() private streamPermissionRefused = false;
   @state() private turnOffArmed = false;
 
-  @state() private editSettings = false;
-  /** A Turn off takes the next number, so an editor opening begun before it never opens. */
-  #editOpenings = 0;
-  @state() private configureAfterApply = false;
-  /** The stored policy is one the form cannot write, so the editor shows defaults in its place and
-   * saving it as shown changes the box. */
-  #policyReplaced = false;
-  #leave?: LeaveCoordinator;
   #archiveScope?: DraftScope<ArchiveDraft>;
-  #archiveMode?: ArchiveDraft["mode"];
+  /** What the draft scope measures the form against, and what Cancel puts back. */
+  #baseline?: ArchiveDraft;
+  /** A status read that arrived while a write was out, for when the write is refused. */
+  #heldRead?: () => void;
   #generation = 0;
 
   #archiveValue(): ArchiveDraft {
-    return { mode: this.editSettings ? "settings" : "configure", ...this.#fields() };
-  }
-
-  get #formShown(): boolean {
-    return this.editSettings || this.configureAfterApply || !this.status?.enabled;
-  }
-
-  #fields(): FormFields {
     return {
-      cloudOn: this.cloudOn && (this.#cloudAvailable || this.status?.cloud === true),
+      cloudOn: this.cloudOn,
       folderOn: this.folderOn,
       bucket: this.bucket,
       folder: this.folder,
@@ -266,39 +310,23 @@ export class BackupScreen extends LitElement {
 
   #trackArchive(): void {
     if (!this.isConnected) return;
-    const mode = this.#archiveValue().mode;
-    if (!this.status?.isPrimary || !this.#formShown) {
+    if (!this.status?.isPrimary) {
       this.#archiveScope?.dispose();
       this.#archiveScope = undefined;
-      this.#archiveMode = undefined;
+      this.#baseline = undefined;
       return;
     }
-    if (this.#archiveMode === mode) return;
-    this.#archiveScope?.dispose();
-    this.#archiveMode = mode;
+    if (this.#archiveScope !== undefined) return;
+    this.#baseline = withoutSecret(this.#archiveValue());
+    // A Cloud choice the form does not show is no unsaved change.
+    const compared = (draft: ArchiveDraft) =>
+      archivePayload({ ...draft, cloudOn: draft.cloudOn && this.#cloudOffered });
     this.#archiveScope = draftScopeFor<ArchiveDraft>(this, {
       id: this,
       current: () => this.#archiveValue(),
-      // A secret is never a baseline: a saved one is held by the box, and Discard never restores one.
-      snapshot: (value) => ({
-        ...value,
-        custom: { ...value.custom, secretAccessKey: "" },
-        weekdays: [...value.weekdays],
-      }),
-      equal: (a, b) => sameValue(archivePayload(a), archivePayload(b)),
-      restore: (value) => {
-        this.cloudOn = value.cloudOn;
-        this.folderOn = value.folderOn;
-        this.bucket = value.bucket;
-        this.folder = value.folder;
-        this.custom = { ...value.custom };
-        this.daysMode = value.daysMode;
-        this.weekdays = [...value.weekdays];
-        this.timeMode = value.timeMode;
-        this.atTime = value.atTime;
-        this.retainCount = value.retainCount;
-        this.retainDays = value.retainDays;
-      },
+      snapshot: withoutSecret,
+      equal: (a, b) => sameValue(compared(a), compared(b)),
+      restore: (value) => this.#fill(value),
     }).scope;
   }
 
@@ -330,22 +358,7 @@ export class BackupScreen extends LitElement {
     this.#trackArchive();
     if (this.#titleTakesFocus) this.renderRoot.querySelector("h1")!.focus();
     this.#titleTakesFocus = false;
-    if (
-      [
-        "cloudOn",
-        "folderOn",
-        "bucket",
-        "folder",
-        "custom",
-        "daysMode",
-        "weekdays",
-        "timeMode",
-        "atTime",
-        "retainCount",
-        "retainDays",
-      ].some((name) => changed.has(name))
-    )
-      this.#archiveScope?.changed();
+    if (DRAFT_UNITS.flat().some((name) => changed.has(name))) this.#archiveScope?.changed();
   }
 
   override connectedCallback(): void {
@@ -355,7 +368,6 @@ export class BackupScreen extends LitElement {
   }
 
   #start(): void {
-    this.#leave = leaveCoordinatorFor(this);
     this.#trackArchive();
     this.actionFailure = null;
     if (this.#page !== null) void this.#load();
@@ -371,20 +383,19 @@ export class BackupScreen extends LitElement {
     this.#generation++;
     this.#archiveScope?.dispose();
     this.#archiveScope = undefined;
-    this.#archiveMode = undefined;
-    this.#leave = undefined;
+    this.#heldRead = undefined;
     this.turnOffArmed = false;
     this.secretDemanded = false;
     this.evidenceOpen = false;
     this.#feedback.reset();
     this.#clearRefusals();
+    this.submitting = false;
+    this.reloadErrorCode = null;
+    // The line that says why such settings are not in force goes, so they can be sent again.
+    this.#suggesting ||= this.#unloaded !== null;
+    this.#unloaded = null;
     this.custom = { ...this.custom, secretAccessKey: "" };
     this.#maskArchiveSecret();
-    this.editSettings = false;
-    this.submitting = false;
-    this.configureAfterApply = false;
-    this.reloadErrorCode = null;
-    this.#savedBucket = null;
     this.streamPermissionRefused = false;
   }
 
@@ -412,16 +423,20 @@ export class BackupScreen extends LitElement {
         },
         async ({ writeAnswers, value }) => {
           this.refreshError = null;
-          if (writeAnswers !== this.#writeAnswers) return;
-          if (this.#archiveMode === "configure" && this.#archiveScope?.isDirty() && value.enabled)
-            this.configureAfterApply = true;
-          if (this.#canRetryReload && value.enabled) {
-            this.reloadErrorCode = null;
-            this.#savedBucket = null;
-          }
-          this.status = value;
-          if (!value.enabled) this.turnOffArmed = false;
-          await this.#openStoredOff(false);
+          // Filling in would close an open "unsaved changes" question; the next read comes in seconds.
+          if (leaveCoordinatorFor(this)?.isAsking()) return;
+          const take = () => {
+            if (writeAnswers !== this.#writeAnswers) return;
+            // Null while the box has loaded nothing.
+            if (value.revision !== null && value.revision !== this.#answeredRevision) {
+              this.reloadErrorCode = null;
+              this.#unloaded = null;
+            }
+            this.#follow(value);
+            if (!value.enabled) this.turnOffArmed = false;
+          };
+          if (this.submitting) this.#heldRead = take;
+          else take();
         },
       );
     } catch (error) {
@@ -438,7 +453,10 @@ export class BackupScreen extends LitElement {
   }
 
   get #policyHeld(): boolean {
-    return this.#feedback.attempted && (this.#retentionInvalid || this.#timeMissing);
+    return (
+      this.#feedback.attempted &&
+      (this.#timeMissing || LIMITS.some((limit) => this.#limitInvalid(limit)))
+    );
   }
 
   get #folderMissing(): boolean {
@@ -446,7 +464,8 @@ export class BackupScreen extends LitElement {
   }
 
   get #heldBucket(): BucketPlace | null {
-    return heldBucket(this.status) ?? (this.#canRetryReload ? this.#savedBucket : null);
+    const unloaded = this.#canRetryReload ? this.#unloaded : null;
+    return heldBucket(this.status) ?? (unloaded?.bucket === "custom-s3" ? unloaded.custom : null);
   }
 
   get #secretRequired(): boolean {
@@ -470,6 +489,11 @@ export class BackupScreen extends LitElement {
     return this.status?.cloudBackups === "available";
   }
 
+  /** The form shows a Cloud choice: the box offers it, or it is saved and can be removed. */
+  get #cloudOffered(): boolean {
+    return this.#cloudAvailable || this.status?.cloud === true;
+  }
+
   get #nothingChosen(): boolean {
     return !(this.#cloudAvailable && this.cloudOn) && !this.folderOn && this.bucket === "none";
   }
@@ -488,11 +512,12 @@ export class BackupScreen extends LitElement {
   }
 
   get #saveDisabled(): boolean {
-    return this.submitting || this.#destinationHeld || this.#policyHeld;
+    return this.submitting || this.turnOffArmed || this.#destinationHeld || this.#policyHeld;
   }
 
   #checkForm(): boolean {
     this.#feedback.press();
+    this.#feedback.newRefusal(...LIMITS);
     this.#clearRefusals();
     if (!this.#retentionInvalid && !this.#timeMissing && !this.#destinationInvalid) return true;
     this.#focusFirstInvalidBox();
@@ -502,7 +527,9 @@ export class BackupScreen extends LitElement {
   #focusFirstInvalidBox(): void {
     void this.updateComplete.then(() => {
       const form = this.shadowRoot!.querySelector<HTMLElement>("#backup-body");
-      if (form) void this.#feedback.focus(form);
+      if (this.cloudRefused === "cloud")
+        form?.querySelector<HTMLElement>("[data-test=archive-cloud]")?.focus();
+      else if (form) void this.#feedback.focus(form);
     });
   }
 
@@ -516,31 +543,24 @@ export class BackupScreen extends LitElement {
     const field = (error as { params?: { field?: unknown } } | null)?.params?.field;
     if (code === "backup.cloud_needs_daily" && field === "schedule") {
       this.cloudRefused = "schedule";
-      this.#focusFirstInvalidBox();
     } else if (code === "backup.cloud_unavailable" && field === "cloud" && this.#cloudAvailable) {
       this.cloudRefused = "cloud";
-      void this.updateComplete.then(() =>
-        this.renderRoot.querySelector<HTMLElement>("[data-test=archive-cloud]")?.focus(),
-      );
     } else if (code === "backup.request_invalid") {
       // A refusal naming the folder or a custom-bucket field not shown when it answers goes to
       // the bottom message.
       if (field === "retention") {
         this.retentionRefused = true;
-        this.#focusFirstInvalidBox();
       } else if (custom !== undefined && this.bucket === "custom-s3" && isCustomField(field)) {
         this.customRefused = field;
         if (field === "secretAccessKey") {
           this.secretSentRefused = custom.secretAccessKey !== undefined;
           if (!this.secretSentRefused) this.secretDemanded = true;
         }
-        this.#focusFirstInvalidBox();
       } else if (field === "dir" && this.folderOn) {
         this.folderRefused = true;
         const params = (error as { params?: { reason?: unknown; scratchRoot?: unknown } }).params;
         this.folderRefusalReason = typeof params?.reason === "string" ? params.reason : "";
         this.folderScratchRoot = typeof params?.scratchRoot === "string" ? params.scratchRoot : "";
-        this.#focusFirstInvalidBox();
       } else this.formRefusal = { code, reason: null };
     } else if (FORM_REFUSALS.has(code)) {
       const reason = (error as { params?: { reason?: unknown } }).params?.reason;
@@ -561,9 +581,11 @@ export class BackupScreen extends LitElement {
   }
 
   #applyBody(): BackupApplyBody {
+    // The box may already hold what was last sent, though its status still names older settings.
+    const held = [this.status?.cloud ?? false, this.#unloaded?.cloudOn ?? this.cloudOn];
     return {
       destinations: destinationsBody(this.folderOn, this.folder, this.bucket, this.custom),
-      ...((this.#cloudAvailable || !this.cloudOn) && this.cloudOn !== (this.status?.cloud ?? false)
+      ...((this.#cloudAvailable || !this.cloudOn) && held.includes(!this.cloudOn)
         ? { cloud: this.cloudOn }
         : {}),
       schedule: this.#buildSchedule(),
@@ -579,50 +601,81 @@ export class BackupScreen extends LitElement {
       ?.maskPassword();
   }
 
-  #afterApply(status: BackupWriteAnswer, sent: BackupApplyBody): void {
+  #forgetSentSecret(sent: string): void {
+    this.secretDemanded = false;
+    if (this.custom.secretAccessKey !== sent) return;
     this.custom = { ...this.custom, secretAccessKey: "" };
     this.#maskArchiveSecret();
-    this.secretDemanded = false;
-    this.reloadErrorCode = status.reloadErrorCode ?? null;
-    const bucket = sent.destinations.find((d) => d.kind === "custom-s3");
-    // The supervisor can report no destinations when the write stood but its reload failed.
-    if (
-      this.reloadErrorCode !== null &&
-      !status.enabled &&
-      status.loadErrorCode === null &&
-      bucket
-    ) {
-      const { endpoint = "", region, bucket: name, prefix = "", accessKeyId } = bucket;
-      this.#savedBucket = { endpoint, region, bucket: name, prefix, accessKeyId };
-    } else {
-      this.#savedBucket = null;
-    }
   }
 
-  async #apply(): Promise<void> {
-    if (this.#applyAction().unchanged) return;
+  #noteReload(answer: BackupWriteAnswer, submitted = this.#unloaded): void {
+    this.reloadErrorCode = answer.reloadErrorCode ?? null;
+    this.#answeredRevision = answer.revision;
+    this.#unloaded = this.reloadErrorCode === null ? null : submitted;
+  }
+
+  async #save(): Promise<void> {
+    if (this.#saveAction().unchanged) return;
     if (this.#saveDisabled) return;
     if (!this.#checkForm()) return;
     this.actionFailure = null;
     this.refreshError = null;
     this.submitting = true;
     const body = this.#applyBody();
-    const submitted = this.#archiveValue();
+    const sent = this.#archiveValue();
+    const submitted = withoutSecret({ ...sent, cloudOn: sent.cloudOn && this.#cloudOffered });
     const generation = this.#generation;
     const scope = this.#archiveScope;
+    const pressed = this.#button("save-settings") ?? this.#button("apply");
+    let marked = false;
     try {
       const status = await this.api.applyBackup(body);
       if (generation !== this.#generation) return;
-      this.#afterApply(status, body);
-      scope?.commit(submitted);
-      this.configureAfterApply = scope?.isDirty() ?? false;
+      this.#forgetSentSecret(sent.custom.secretAccessKey);
+      this.#noteReload(status, submitted);
+      this.#suggesting = false;
+      this.#rebase(submitted);
       this.#takeWriteAnswer(status);
-      if (!this.configureAfterApply) this.#feedback.reset();
+      if (!scope?.isDirty()) this.#feedback.reset();
     } catch (error) {
-      if (generation === this.#generation) this.#onApplyRefused(error, body.destinations);
+      if (generation !== this.#generation) return;
+      this.#onApplyRefused(error, body.destinations);
+      marked = this.formRefusal === null;
     } finally {
-      if (generation === this.#generation) this.submitting = false;
+      if (generation === this.#generation) this.#answered(pressed, marked);
     }
+  }
+
+  #answered(pressed: WtButton | null, marked = false): void {
+    this.submitting = false;
+    const read = this.#heldRead;
+    this.#heldRead = undefined;
+    read?.();
+    if (pressed) void this.#keepPlace(pressed, marked);
+  }
+
+  #button(test: string): WtButton | null {
+    return this.renderRoot.querySelector(`[data-test=${test}]`);
+  }
+
+  #focusFirstField(): void {
+    this.renderRoot
+      .querySelector<HTMLElement>("[data-test=archive-destination]")
+      ?.focus({ preventScroll: true });
+  }
+
+  /** A button that was disabled while sending, or is gone, has lost the keyboard: it goes to the
+   * field a refusal marked, else back to the button, or to the first field where that can no longer
+   * be pressed. */
+  async #keepPlace(pressed: WtButton, marked: boolean): Promise<void> {
+    await this.updateComplete;
+    await pressed.updateComplete;
+    const lost =
+      document.activeElement === document.body || this.shadowRoot!.activeElement === pressed;
+    if (!lost) return;
+    if (marked) this.#focusFirstInvalidBox();
+    else if (pressed.isConnected && !pressed.disabled) pressed.focus({ preventScroll: true });
+    else this.#focusFirstField();
   }
 
   async #turnOff(): Promise<void> {
@@ -634,159 +687,113 @@ export class BackupScreen extends LitElement {
     this.actionFailure = null;
     this.refreshError = null;
     this.submitting = true;
-    this.#editOpenings++;
     const generation = this.#generation;
+    const pressed = this.#button("turn-off");
     try {
       const status = await this.api.disableBackup();
       if (generation !== this.#generation) return;
-      this.reloadErrorCode = status.reloadErrorCode ?? null;
+      this.#noteReload(status);
       this.#takeWriteAnswer(status);
       this.api.liveData.invalidate([{ type: "backup_status" }]);
       this.turnOffArmed = false;
-      this.editSettings = false;
-      await this.#openStoredOff(true);
     } catch (error) {
       if (generation !== this.#generation) return;
-      this.actionFailure = { code: codeOf(error), action: "off" };
+      this.actionFailure = { code: codeOf(error) };
       this.turnOffArmed = false;
     } finally {
-      if (generation === this.#generation) this.submitting = false;
+      if (generation === this.#generation) this.#answered(pressed);
     }
   }
 
-  async #openStoredOff(afterTurnOff: boolean): Promise<void> {
-    const generation = this.#generation;
-    const s = this.status;
-    if (generation !== this.#generation || s === undefined) return;
-    if (!s.storedDisabled || s.enabled || !s.isPrimary) return;
-    // A scope tracked for another form, or none yet, says nothing about a Turn on draft: another
-    // form's baseline can read as changed though nothing was typed.
-    const freshForm = afterTurnOff || this.#archiveMode !== this.#archiveValue().mode;
-    if (!freshForm) {
-      if (this.#archiveScope?.isDirty()) return;
-      const current = this.#archiveValue();
-      if (
-        sameValue(archivePayload({ ...current, ...this.#fieldsFrom(s) }), archivePayload(current))
-      )
-        return;
-    }
-    this.#prefillAndCommit(s, !freshForm);
+  /** Takes a new status. One that names settings fills in each part of the form nobody has changed. */
+  #follow(s: BackupStatusView): void {
+    const before = this.status;
+    const turned = before?.enabled !== s.enabled;
+    const shown = this.#archiveValue();
+    const baseline = this.#baseline;
+    this.status = s;
+    if (before !== undefined && !namesSettings(s)) return;
+    const next = this.#unloaded ?? this.#fieldsFrom(s);
+    const followed = DRAFT_UNITS.filter(
+      (unit) =>
+        (turned || !sameUnit(unit, shown, next)) && (!baseline || sameUnit(unit, shown, baseline)),
+    );
+    if (
+      followed.length === 0 &&
+      baseline &&
+      sameValue(archivePayload(next), archivePayload(baseline))
+    )
+      return;
+    const demanded = this.secretDemanded;
+    this.#open(withUnits(shown, next, followed), next);
+    this.secretDemanded = demanded;
+    this.#dropRefusalsOf(followed.flat());
   }
 
-  /** A refill of the Turn on form already showing keeps a switched-off folder's text when the
-   * refilled folder is off too: that text never makes the draft differ, so the unchanged-draft
-   * check before a refill cannot protect it. */
-  #prefillAndCommit(s: BackupStatusView, keepHiddenFolder: boolean): void {
-    const hidden = this.folderOn ? null : this.folder;
-    this.#prefillFromStatus(s);
-    this.#archiveScope?.commit(this.#archiveValue());
-    if (keepHiddenFolder && hidden !== null && !this.folderOn) this.folder = hidden;
+  /** Which refusal belongs to which part of the form. */
+  #dropRefusalsOf(names: readonly (keyof ArchiveDraft)[]): void {
+    if (names.includes("folder")) this.folderRefused = false;
+    if (names.includes("custom")) {
+      this.customRefused = null;
+      this.secretDemanded = false;
+    }
+    if (names.includes("cloudOn")) this.cloudRefused = null;
+    if (names.includes("weekdays") && this.cloudRefused === "schedule") this.cloudRefused = null;
+    this.#feedback.dismiss(...LIMITS.filter((limit) => names.includes(limit)));
+  }
+
+  #open(fields: ArchiveDraft, saved = fields): void {
+    this.#fill(fields);
+    this.#suggesting = !namesSettings(this.status!) && this.#unloaded === null;
+    this.#rebase(saved);
+  }
+
+  #rebase(saved: ArchiveDraft): void {
+    this.#baseline = withoutSecret(saved);
+    this.#archiveScope?.commit(this.#baseline);
   }
 
   #takeWriteAnswer(status: BackupStatusView): void {
     this.#writeAnswers++;
-    this.status = status;
+    this.#follow(status);
   }
 
-  #disarmTurnOff(): void {
-    if (!this.submitting) this.turnOffArmed = false;
-  }
-
-  async #startEdit(): Promise<void> {
-    if (this.submitting) return;
-    this.#disarmTurnOff();
-    const generation = this.#generation;
-    const openings = this.#editOpenings;
-    if (
-      this.#leave &&
-      (await this.#leave.request({ scopes: [this], reason: "navigation", proceed() {} })) !==
-        "proceeded"
-    )
-      return;
-    if (generation === this.#generation && openings === this.#editOpenings) this.#openSettings();
-  }
-
-  #openSettings(): void {
+  #cancel(): void {
     this.actionFailure = null;
     this.#feedback.reset();
     this.#clearRefusals();
-    if (this.status) this.#prefillFromStatus(this.status);
-    this.editSettings = true;
+    this.#open(this.#baseline!);
+    this.#maskArchiveSecret();
+    // Cancel goes with the change, so the keyboard would be left nowhere.
+    this.#focusFirstField();
   }
 
-  async #saveSettings(): Promise<void> {
-    if (this.#settingsAction().unchanged) return;
-    if (this.#saveDisabled) return;
-    if (!this.#checkForm()) return;
-    this.actionFailure = null;
-    this.refreshError = null;
-    this.submitting = true;
-    const body = this.#applyBody();
-    const submitted = this.#archiveValue();
-    const generation = this.#generation;
-    const scope = this.#archiveScope;
-    try {
-      const status = await this.api.applyBackup(body);
-      if (generation !== this.#generation) return;
-      this.#afterApply(status, body);
-      this.#takeWriteAnswer(status);
-      scope?.commit(submitted);
-      this.#policyReplaced = false;
-      if (!scope?.isDirty()) {
-        this.editSettings = false;
-      }
-    } catch (error) {
-      if (generation === this.#generation) this.#onApplyRefused(error, body.destinations);
-    } finally {
-      if (generation === this.#generation) this.submitting = false;
-    }
-  }
-
-  async #leaveSettings(reason: "cancel" | "navigation"): Promise<void> {
-    const proceed = () => {
-      this.editSettings = false;
-      this.actionFailure = null;
-      this.formRefusal = null;
-    };
-    if (this.#leave) await this.#leave.request({ scopes: [this], reason, proceed });
-    else proceed();
-  }
-
-  #prefillFromStatus(s: BackupStatusView): void {
-    this.#policyReplaced = s.schedule?.kind !== "wall-clock" || !s.retention;
+  #fill(f: ArchiveDraft): void {
     this.secretDemanded = false;
-    const f = this.#fieldsFrom(s);
     this.cloudOn = f.cloudOn;
     this.folderOn = f.folderOn;
     this.bucket = f.bucket;
     this.folder = f.folder;
-    this.custom = f.custom;
+    this.custom = { ...f.custom };
     this.daysMode = f.daysMode;
-    this.weekdays = f.weekdays;
+    this.weekdays = [...f.weekdays];
     this.timeMode = f.timeMode;
     this.atTime = f.atTime;
     this.retainCount = f.retainCount;
     this.retainDays = f.retainDays;
   }
 
-  /** What the form holds once filled from `s`. A non-`wall-clock` running schedule (the box-image
-   * `interval` form the UI cannot author) leaves the schedule controls as they are. */
-  #fieldsFrom(s: BackupStatusView): FormFields {
-    const opened = openingDestinations(s);
-    const fields: FormFields = {
-      ...this.#fields(),
+  #fieldsFrom(s: BackupStatusView): ArchiveDraft {
+    const fields: ArchiveDraft = {
+      ...DEFAULT_POLICY,
+      weekdays: [...DEFAULT_POLICY.weekdays],
       cloudOn: s.cloud ?? false,
-      folderOn: opened.folderOn,
-      bucket: opened.bucket,
-      folder: opened.folder,
-      custom: opened.custom,
+      ...openingDestinations(s),
     };
     if (s.schedule?.kind === "wall-clock") {
       fields.daysMode = s.schedule.days === "daily" ? "daily" : "weekdays";
       if (Array.isArray(s.schedule.days)) fields.weekdays = [...s.schedule.days];
-      if (s.schedule.at === "auto") {
-        fields.timeMode = "auto";
-      } else {
+      if (s.schedule.at !== "auto") {
         fields.timeMode = "fixed";
         const pad = (n: number) => String(n).padStart(2, "0");
         fields.atTime = `${pad(s.schedule.at.hour)}:${pad(s.schedule.at.minute)}`;
@@ -795,6 +802,10 @@ export class BackupScreen extends LitElement {
     if (s.retention) {
       fields.retainCount = String(s.retention.count);
       fields.retainDays = String(s.retention.days);
+    } else if (s.loadErrorCode !== null) {
+      // Limits nobody can read are typed again: a guess would delete backups the venue kept.
+      fields.retainCount = "";
+      fields.retainDays = "";
     }
     return fields;
   }
@@ -861,7 +872,7 @@ export class BackupScreen extends LitElement {
     const readFailed = refresh !== null && refresh.code !== "authorization.not_permitted";
     const alertKey = this.actionFailure?.code ?? (readFailed ? null : refresh?.code);
     const notice = readFailed
-      ? html`<div class="card read-failed">
+      ? html`<div>
           ${dashboardReadNotice(refresh.error, () => this.#load(), t("backup.status_load_error"))}
         </div>`
       : nothing;
@@ -873,8 +884,10 @@ export class BackupScreen extends LitElement {
         `
       : nothing;
     return html`
-      ${notice}
-      ${s ? this.#renderBody(s, feedback) : refresh === null ? this.#statusRead.render() : feedback}
+      <div class="page">
+        ${notice}
+        ${s ? this.#renderBody(s, feedback) : refresh === null ? this.#statusRead.render() : feedback}
+      </div>
       <dashboard-backup-settings-evidence
         .api=${this.api}
         .open=${this.evidenceOpen}
@@ -928,187 +941,68 @@ export class BackupScreen extends LitElement {
   }
 
   #renderBody(s: BackupStatusView, feedback: TemplateResult | typeof nothing): TemplateResult {
-    const writable = s.isPrimary;
-    const showActions = writable && s.enabled && !this.editSettings && !this.configureAfterApply;
-    const atTurnOff = showActions && this.actionFailure?.action === "off";
+    if (!s.isPrimary)
+      return html`<section class="box" id="backup-body">
+        ${feedback}
+        <p data-test="not-primary">${t("backup.status.not_primary")}</p>
+      </section>`;
+    const atTurnOff = s.enabled && this.actionFailure !== null;
     return html`
-      <div class="card" id="backup-body">
-        ${this.#renderStatus(s)}
-        ${
-          this.reloadErrorCode === null
-            ? nothing
-            : html`<div data-test="reload-failed">
-                ${formMessage(bottomMessage(t("backup.reload_failed_after_save"), this.#reloadFailedDetail(s, this.reloadErrorCode)))}
-              </div>`
-        }
-        ${atTurnOff ? nothing : feedback}
-        ${
-          !s.isPrimary
-            ? html`<p class="hint" data-test="not-primary">${t("backup.status.not_primary")}</p>`
-            : nothing
-        }
-        ${writable && (!s.enabled || this.configureAfterApply) ? this.#renderConfigure() : nothing}
-        ${writable && s.enabled && this.editSettings ? this.#renderEditSettings() : nothing}
-        ${
-          showActions
-            ? html`<wt-button
-                  variant="secondary"
-                  data-test="edit-settings"
-                  ?disabled=${this.submitting}
-                  @click=${() => void this.#startEdit()}
-                  >${t("backup.edit.button")}</wt-button
-                >
-                ${atTurnOff ? feedback : nothing} ${this.#renderTurnOff()}`
-            : nothing
-        }
+      ${this.#renderPlaces(s)} ${s.loadErrorCode === null ? nothing : this.#renderUnusable(s)}
+      <section class="box" id="backup-body">
+        ${atTurnOff ? nothing : feedback} ${this.#renderForm(s)}
+        ${s.enabled ? html`${atTurnOff ? feedback : nothing} ${this.#renderTurnOff()}` : nothing}
+      </section>
+    `;
+  }
+
+  #renderPlaces(s: BackupStatusView): TemplateResult | typeof nothing {
+    const places = placeRows(s);
+    if (places.length === 0) return nothing;
+    const stopped = notMade(s);
+    return html`<section class="box places">
+      <div class="rows">
+        ${stopped ? html`<div class="entry stopped">${copyFault(stopped)}</div>` : nothing}
+        ${places.map((place) => {
+          const faults = [copyFault(place), faultLine(null, place.oldBackups)].filter(
+            (fault) => fault !== nothing,
+          );
+          return html`<div class="entry">
+            <wt-menu-row
+              class=${place.time === null ? "quiet" : ""}
+              data-test="place-${place.id}"
+              .label=${placeName(place.id)}
+              .value=${copyValue(place)}
+              >${
+                faults.length === 0
+                  ? nothing
+                  : html`<div slot="below" class="under">${faults}</div>`
+              }</wt-menu-row
+            >
+          </div>`;
+        })}
       </div>
-    `;
+    </section>`;
   }
 
-  #reloadFailedDetail(s: BackupStatusView, code: string): string {
-    if (code === s.loadErrorCode) return "";
-    if (hasCodeMessage(code)) return codeMessage(code);
-    return t("backup.reload_failed_retry");
-  }
-
-  #renderStatus(s: BackupStatusView): TemplateResult {
-    const cloud = s.backupStatus.configured
-      ? s.backupStatus.destinations.find((d) => d.id === "cloud")
-      : undefined;
-    return html`
-      <dl class="status" data-test="status">
-        <div>
-          <dt>${t("backup.status.state")}</dt>
-          <dd>
-            ${
-              s.enabled
-                ? html`<span class="on">${t("backup.status.on")}</span>`
-                : html`<span class="off"
-                    >${s.storedDisabled ? t("backup.status.stored_off") : t("backup.status.off")}</span
-                  >`
-            }
-            ${
-              s.loadErrorCode
-                ? html`<span class="line stale" data-test="load-failed"
-                      >${
-                        hasCodeMessage(s.loadErrorCode)
-                          ? `${t("backup.status.load_failed")} ${codeMessage(s.loadErrorCode)}`
-                          : codeMessage("backup.archive_settings_unusable")
-                      }</span
-                    ><wt-button
-                      class="evidence-open"
-                      data-test="evidence-open"
-                      variant="secondary"
-                      @click=${() => (this.evidenceOpen = true)}
-                      >${t("backup_evidence.heading")}</wt-button
-                    >`
-                : nothing
-            }
-          </dd>
-        </div>
-        ${
-          s.destinations.length === 0 && !s.cloud
-            ? html`<div>
-                <dt>${t("backup.status.last")}</dt>
-                <dd>${t("backup.status.never")}</dd>
-              </div>`
-            : s.destinations.map((d) => this.#renderDestinationRow(s, d))
-        }
-        ${
-          cloud
-            ? html`<div data-test="destination-row" data-destination="cloud" data-place="off-box">
-                <dt>${t("backup.destination.choice_cloud")}</dt>
-                <dd>${this.#renderOutcome(cloud)}</dd>
-              </div>`
-            : nothing
-        }
-        ${
-          s.keyFingerprint
-            ? html`<div>
-                <dt>${t("backup.status.fingerprint")}</dt>
-                <dd>${s.keyFingerprint}</dd>
-              </div>`
-            : nothing
-        }
-        ${
-          s.keyRotatedAt
-            ? html`<div>
-                <dt>${t("backup.status.rotated")}</dt>
-                <dd data-test="key-rotated">
-                  ${formatRecentMinute(s.keyRotatedAt, currentLocale())}
-                </dd>
-              </div>`
-            : nothing
-        }
-        ${
-          s.enabled && !s.cloud
-            ? html`<div>
-                <dt>${t("backup.status.archive_current")}</dt>
-                <dd data-test="archive-current">
-                  ${
-                    s.archiveUnderCurrentKey
-                      ? t("backup.status.archive_yes")
-                      : t("backup.status.archive_no")
-                  }
-                </dd>
-              </div>`
-            : nothing
-        }
-      </dl>
-    `;
-  }
-
-  #renderDestinationRow(s: BackupStatusView, d: BackupDestinationView): TemplateResult {
-    const local = d.kind === "local-fs";
-    const outcome = s.backupStatus.configured
-      ? s.backupStatus.destinations.find((r) => r.id === d.id)
-      : undefined;
-    return html`
-      <div
-        class="destination"
-        data-test="destination-row"
-        data-destination=${d.id}
-        data-place=${local ? "local" : "off-box"}
+  #renderUnusable(s: BackupStatusView): TemplateResult {
+    return html`<div class="unusable">
+      <wt-banner tone="warning"><span slot="message">${whyNotLoaded(s)}</span></wt-banner>
+      <wt-button
+        data-test="evidence-open"
+        variant="secondary"
+        @click=${() => (this.evidenceOpen = true)}
+        >${t("backup_evidence.heading")}</wt-button
       >
-        <dt>${local ? t("backup.destination.local") : t("backup.destination.off_box")}</dt>
-        <dd>
-          <span class="line">${local ? d.dir : `${d.bucket}/${d.namespace}`}</span>
-          ${s.backupStatus.configured ? this.#renderOutcome(outcome) : nothing}
-        </dd>
-      </div>
-    `;
+    </div>`;
   }
 
-  #renderOutcome(r: BackupDestinationStatus | undefined): TemplateResult {
-    if (r?.readErrorCode)
-      return html`<span class="line stale"
-        >${t("backup.destination.unreadable")} ${codeMessage(r.readErrorCode)}</span
-      >`;
-    const cause = r?.keyRefused
-      ? t("backup.fault.key_refused.reason")
-      : r?.uploadErrorCode && codeMessage(r.uploadErrorCode);
-    const result = cause
-      ? html`<span class="line stale">${t("backup.destination.failed")} ${cause}</span>`
-      : r?.storedUnderCurrentKey
-        ? html`<span class="line">${t("backup.destination.stored")}</span>`
-        : nothing;
-    const prune = r?.pruneErrorCode
-      ? html`<span class="line stale"
-          >${t("backup.destination.prune_failed")} ${codeMessage(r.pruneErrorCode)}</span
-        >`
-      : nothing;
-    return html`${result}<span class="line"
-        >${t("backup.status.last")}: ${this.#renderFreshness(r)}</span
-      >${prune}`;
-  }
-
-  #renderFreshness(r: BackupDestinationStatus | undefined): TemplateResult {
-    if (r === undefined || r.lastBackupAt === null) return html`${t("backup.status.never")}`;
-    const when = formatRecentMinute(r.lastBackupAt, currentLocale());
-    if (r.uploadErrorCode) return html`${when}`;
-    return r.stale
-      ? html`${when} — <span class="stale">${t("backup.status.stale")}</span>`
-      : html`${when} — ${t("backup.status.fresh")}`;
+  #reloadFailedLine(s: BackupStatusView, code: string): string {
+    const retried = code === s.loadErrorCode ? "" : t("backup.reload_failed_retry");
+    return bottomMessage(
+      t("backup.reload_failed_after_save"),
+      hasCodeMessage(code) ? codeMessage(code) : retried,
+    );
   }
 
   #renderDestinationField(): TemplateResult {
@@ -1127,36 +1021,6 @@ export class BackupScreen extends LitElement {
         : "";
     return html`
       <h2>${t("backup.destination.title")}</h2>
-      <wt-switch
-        data-test="archive-folder-on"
-        name="archive-folder"
-        label=${t("backup.destination.choice_local")}
-        .checked=${this.folderOn}
-        @wt-change=${(e: CustomEvent<{ checked: boolean }>) => {
-          e.stopPropagation();
-          this.folderOn = e.detail.checked;
-          this.folderRefused = false;
-        }}
-      ></wt-switch>
-      ${
-        this.folderOn
-          ? html`<wt-input
-                data-test="destination"
-                name="backup-folder"
-                autocapitalize="none"
-                autocorrect="off"
-                spellcheck="false"
-                required
-                label=${t("backup.destination.label")}
-                hint="/var/lib/waitron/backups"
-                error=${folderMessage}
-                .value=${this.folder}
-                @keydown=${(e: KeyboardEvent) => this.#submitOnEnter(e)}
-                @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onDestination(e)}
-              ></wt-input>
-              <p class="hint">${t("backup.destination.folder_help")}</p>`
-          : nothing
-      }
       <wt-combobox
         data-test="archive-destination"
         name="archive-destination"
@@ -1174,7 +1038,7 @@ export class BackupScreen extends LitElement {
           this.customRefused = null;
         }}
       ></wt-combobox>
-      ${this.bucket === "custom-s3" ? this.#renderCustomChoice() : nothing}
+      ${this.bucket === "custom-s3" ? BUCKET_FIELDS.map((f) => this.#renderCustomField(f)) : nothing}
       ${
         this.#cloudAvailable
           ? html`<div>
@@ -1206,6 +1070,35 @@ export class BackupScreen extends LitElement {
                 >${t("backup.destination.remove_cloud")}</wt-button
               >`
             : nothing
+      }
+      <wt-switch
+        data-test="archive-folder-on"
+        name="archive-folder"
+        label=${t("backup.destination.choice_local")}
+        .checked=${this.folderOn}
+        @wt-change=${(e: CustomEvent<{ checked: boolean }>) => {
+          e.stopPropagation();
+          this.folderOn = e.detail.checked;
+          this.folderRefused = false;
+        }}
+      ></wt-switch>
+      ${
+        this.folderOn
+          ? html`<wt-input
+              data-test="destination"
+              name="backup-folder"
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
+              required
+              label=${t("backup.destination.label")}
+              hint=${SUGGESTED_FOLDER}
+              error=${folderMessage}
+              .value=${this.folder}
+              @keydown=${(e: KeyboardEvent) => this.#submitOnEnter(e)}
+              @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onDestination(e)}
+            ></wt-input>`
+          : nothing
       }
     `;
   }
@@ -1258,9 +1151,7 @@ export class BackupScreen extends LitElement {
       hint:
         f.field === "secretAccessKey" && !required && this.customRefused !== "secretAccessKey"
           ? t("backup.destination.secret_keep")
-          : f.field === "prefix"
-            ? t("backup.destination.prefix_hint")
-            : "",
+          : "",
       change: (value) => {
         this.custom = { ...this.custom, [f.field]: value };
         if (this.customRefused === f.field) this.customRefused = null;
@@ -1273,23 +1164,6 @@ export class BackupScreen extends LitElement {
     });
   }
 
-  #renderCustomChoice(): TemplateResult {
-    const bucket = this.custom.bucket.trim();
-    return html`
-      ${BUCKET_FIELDS.map((f) => this.#renderCustomField(f))}
-      ${
-        bucket === "" || this.status === undefined
-          ? nothing
-          : html`<p data-test="custom-location">
-              <span class="field-label">${t("backup.destination.stream_location")}</span>
-              <span class="location"
-                >${streamLocation({ bucket, prefix: this.custom.prefix.trim() })}</span
-              >
-            </p>`
-      }
-    `;
-  }
-
   get #canRetryReload(): boolean {
     return (
       this.status?.enabled === false &&
@@ -1298,60 +1172,51 @@ export class BackupScreen extends LitElement {
     );
   }
 
-  #applyAction() {
-    const s = this.status;
+  #saveAction() {
+    const s = this.status!;
     return saveActionState(this.#archiveScope, {
-      savableAtOpen: (s?.storedDisabled === true && !s.enabled) || this.#canRetryReload,
+      savableAtOpen: s.enabled
+        ? this.#policyReplaced(s)
+        : this.#canRetryReload || this.#suggesting || (namesSettings(s) && this.#unloaded === null),
     });
   }
 
-  #renderConfigure(): TemplateResult {
-    const s = this.#applyAction();
+  /** The stored policy is one the form cannot write, so it shows defaults in its place and saving
+   * it as shown changes the box. */
+  #policyReplaced(s: BackupStatusView): boolean {
+    return s.schedule?.kind !== "wall-clock" || !s.retention;
+  }
+
+  #renderForm(s: BackupStatusView): TemplateResult {
+    const action = this.#saveAction();
     return html`<div class="form">
       ${this.#renderDestinationField()}
 
       <h2>${t("backup.schedule.title")}</h2>
       ${this.#renderPolicy()}
-      <wt-form-actions data-test="apply-actions" .error=${this.#policyBottom()}>
+      <wt-form-actions
+        data-test=${s.enabled ? "settings-actions" : "apply-actions"}
+        .error=${this.reloadErrorCode === null ? this.#policyBottom() : [this.#policyBottom(), this.#reloadFailedLine(s, this.reloadErrorCode)]}
+      >
         ${this.#formNeedsAdmin ? this.#adminAction() : nothing}
+        ${
+          this.#archiveScope?.isDirty() && !this.turnOffArmed
+            ? html`<wt-button
+                slot="cancel"
+                variant="ghost"
+                data-test="cancel-edit"
+                ?disabled=${this.submitting}
+                @click=${() => this.#cancel()}
+                >${t("backup.edit.cancel")}</wt-button
+              >`
+            : nothing
+        }
         <wt-button
-          variant=${s.variant}
-          data-test="apply"
-          ?disabled=${s.unchanged || this.#saveDisabled}
-          @click=${() => void this.#apply()}
-          >${t("backup.apply")}</wt-button
-        >
-      </wt-form-actions>
-    </div>`;
-  }
-
-  #settingsAction() {
-    return saveActionState(this.#archiveScope, { savableAtOpen: this.#policyReplaced });
-  }
-
-  #renderEditSettings(): TemplateResult {
-    const s = this.#settingsAction();
-    return html`<div class="form">
-      <h2 data-test="edit-title">${t("backup.edit.title")}</h2>
-      ${this.#renderDestinationField()}
-
-      <h2>${t("backup.schedule.title")}</h2>
-      ${this.#renderPolicy()}
-      <wt-form-actions data-test="settings-actions" .error=${this.#policyBottom()}>
-        ${this.#formNeedsAdmin ? this.#adminAction() : nothing}
-        <wt-button
-          slot="cancel"
-          variant="ghost"
-          data-test="cancel-edit"
-          @click=${() => this.#leaveSettings("cancel")}
-          >${t("backup.edit.cancel")}</wt-button
-        >
-        <wt-button
-          variant=${s.variant}
-          data-test="save-settings"
-          ?disabled=${s.unchanged || this.#saveDisabled}
-          @click=${() => void this.#saveSettings()}
-          >${t("backup.edit.save")}</wt-button
+          variant=${action.variant}
+          data-test=${s.enabled ? "save-settings" : "apply"}
+          ?disabled=${action.unchanged || this.#saveDisabled}
+          @click=${() => void this.#save()}
+          >${t(s.enabled ? "backup.edit.save" : "backup.apply")}</wt-button
         >
       </wt-form-actions>
     </div>`;
@@ -1438,9 +1303,17 @@ export class BackupScreen extends LitElement {
     `;
   }
 
-  #retentionMessage(text: string): string | null {
-    const invalid = this.#feedback.attempted && parseRetention(text) === null;
-    return invalid || this.retentionRefused ? t("backup.retention_invalid") : null;
+  #limitInvalid(limit: Limit): boolean {
+    return (
+      this.#feedback.attempted &&
+      this.#feedback.shows(limit) &&
+      parseRetention(this[limit]) === null
+    );
+  }
+
+  #retentionMessage(limit: Limit): string | null {
+    const refused = this.retentionRefused && this.#feedback.shows(limit);
+    return refused || this.#limitInvalid(limit) ? t("backup.retention_invalid") : null;
   }
 
   #policyBottom(): string {
@@ -1449,8 +1322,7 @@ export class BackupScreen extends LitElement {
     const marked = [
       this.cloudRefused === "schedule",
       cloudChoiceRefused && this.#cloudAvailable,
-      this.#retentionMessage(this.retainCount) !== null,
-      this.#retentionMessage(this.retainDays) !== null,
+      ...LIMITS.map((limit) => this.#retentionMessage(limit) !== null),
       attempted && this.#timeMissing,
       attempted && this.#nothingChosen,
       this.folderOn && (this.folderRefused || (attempted && this.#folderMissing)),
@@ -1461,9 +1333,7 @@ export class BackupScreen extends LitElement {
     const refusal = this.formRefusal;
     const reasonKey = refusal?.reason == null ? undefined : TEST_REASON_KEYS[refusal.reason];
     return [
-      ...(refusal === null
-        ? []
-        : [refusal.sentence === undefined ? codeMessage(refusal.code) : t(refusal.sentence)]),
+      ...(refusal === null ? [] : [codeMessage(refusal.code)]),
       ...(reasonKey === undefined ? [] : [t(reasonKey)]),
       ...(cloudChoiceRefused && !this.#cloudAvailable
         ? [codeMessage("backup.cloud_unavailable")]
@@ -1475,8 +1345,7 @@ export class BackupScreen extends LitElement {
   }
 
   #renderRetentionBox(box: "count" | "days"): TemplateResult {
-    const text = box === "count" ? this.retainCount : this.retainDays;
-    const message = this.#retentionMessage(text);
+    const limit = box === "count" ? "retainCount" : "retainDays";
     return html`
       <wt-number-stepper
         name="retention-${box}"
@@ -1486,12 +1355,12 @@ export class BackupScreen extends LitElement {
         .min=${1}
         .decreaseLabel=${decreaseLabel}
         .increaseLabel=${increaseLabel}
-        .value=${text}
-        .error=${message ?? ""}
+        .value=${this[limit]}
+        .error=${this.#retentionMessage(limit) ?? ""}
         @keydown=${(event: KeyboardEvent) => this.#submitOnEnter(event)}
         @wt-change=${(e: CustomEvent<{ value: string }>) => {
-          if (box === "count") this.retainCount = e.detail.value;
-          else this.retainDays = e.detail.value;
+          this[limit] = e.detail.value;
+          this.#feedback.newRefusal(limit);
           this.retentionRefused = false;
         }}
       ></wt-number-stepper>
@@ -1503,12 +1372,24 @@ export class BackupScreen extends LitElement {
     return html`
       ${
         armed
-          ? html`<p class="hint" role="note" data-test="turn-off-explain">
-              ${t("backup.turn_off.explain")}
-            </p>`
+          ? html`<p role="note" data-test="turn-off-explain">${t("backup.turn_off.explain")}</p>`
           : nothing
       }
       <div class="turn-off-actions">
+        ${
+          armed
+            ? html`<wt-button
+                variant="ghost"
+                data-test="turn-off-cancel"
+                ?disabled=${this.submitting}
+                @click=${() => {
+                  this.turnOffArmed = false;
+                  this.#button("turn-off")!.focus({ preventScroll: true });
+                }}
+                >${t("backup.turn_off.cancel")}</wt-button
+              >`
+            : nothing
+        }
         <wt-button
           variant=${armed ? "danger" : "ghost"}
           data-armed=${armed ? "true" : nothing}
@@ -1517,17 +1398,6 @@ export class BackupScreen extends LitElement {
           @click=${() => void this.#turnOff()}
           >${t(armed ? "backup.turn_off.confirm" : "backup.turn_off.button")}</wt-button
         >
-        ${
-          armed
-            ? html`<wt-button
-                variant="ghost"
-                data-test="turn-off-cancel"
-                ?disabled=${this.submitting}
-                @click=${() => (this.turnOffArmed = false)}
-                >${t("backup.turn_off.cancel")}</wt-button
-              >`
-            : nothing
-        }
       </div>
     `;
   }

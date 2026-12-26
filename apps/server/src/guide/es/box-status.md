@@ -218,7 +218,7 @@ copias, ni siquiera lo que dejó en ella una copia interrumpida, y la página di
 no se cuentan.
 
 Los tamaños bajo **Espacio en disco** muestran qué está llenando el disco. En **Copias de
-seguridad**, puedes elegir cuántas copias conservar. Sal sin cambiar los ajustes para parar.
+seguridad**, abre **Copia programada** para elegir cuántas copias conservar. Sal sin cambiar los ajustes para parar.
 Conserva la base de datos, la clave de cifrado de copias y las copias guardadas.
 
 Antes de cada copia de seguridad, si falta espacio en el disco, el servidor puede borrar sus copias

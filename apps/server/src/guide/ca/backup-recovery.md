@@ -222,12 +222,13 @@ pàgina sense tornar a enviar res. La pàgina no pot diagnosticar conflictes ent
 quina clau obre una còpia concreta. No substitueixis cap de les dues claus guardades basant-te en aquest avís.
 
 Si les còpies programades estan desactivades perquè no es poden fer servir els ajustos desats, obre **Còpia programada** a **Còpies de
-seguretat** i llegeix l’error al costat de l’estat de les còpies. Torna a triar les destinacions i la programació.
+seguretat**. Torna a triar les destinacions i la programació, i indica quantes còpies vols conservar i quina antiguitat
+màxima poden tenir: la pàgina deixa buits els dos límits perquè el servidor no pot llegir els que vas desar.
 **Activa les còpies** substitueix els ajustos desats. Per conservar-los, surt sense aplicar els canvis.
 
 Tria una carpeta fora de la carpeta temporal del servidor, que es buida en arrencar. Si el servidor rebutja una
-carpeta, corregeix-la abans de tornar a aplicar els canvis. Encara que els canvis s’hagin desat, pot aparèixer un
-error de càrrega. Comprova l’estat abans de confiar en la còpia nova.
+carpeta, corregeix-la abans de tornar a aplicar els canvis. Els ajustos es poden desar encara que el
+servidor no els pugui carregar: llegeix el missatge de sobre dels botons abans de confiar en la còpia nova.
 
 Si **Còpies de seguretat** indica que no es poden fer servir els ajustos desats, obre **Còpia programada** i tria **Què ha registrat el
 servidor**. El tauler mostra fins a cinc errors des de l’última arrencada, del més recent al més antic. Per a cadascun

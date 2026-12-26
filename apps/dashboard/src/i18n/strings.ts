@@ -3077,7 +3077,6 @@ export const en = {
     "On {menu}, {dish} costs {draft} in the draft and {live} on the live menu.",
   "backup.configuration.request_error": "The configuration export could not be created.",
   "backup.configuration.too_large": "The configuration export is larger than 64 MB.",
-  "backup.status.state": "Backups",
   "backup.run_now": "Back up now",
   "backup.download.preparing": "Preparing the file…",
   "backup.download.leave":
@@ -3099,20 +3098,7 @@ export const en = {
   "backup.download.refused.settings_changed":
     "The file was not prepared because the backup settings changed.",
   "backup.download.refused.box_restarted": "The box restarted before the backup file was ready.",
-  "backup.status.on": "On",
-  "backup.status.off": "Off",
-  "backup.status.last": "Last backup",
-  "backup.status.never": "No backup has run yet",
-  "backup.status.stale": "out of date",
-  "backup.status.fresh": "up to date",
-  "backup.status.fingerprint": "Backup key fingerprint",
-  "backup.status.rotated": "Key last changed",
-  "backup.status.archive_current": "Backup under the current key",
-  "backup.status.archive_yes": "yes",
-  "backup.status.archive_no": "not yet",
   "backup.status.not_primary": "Backup settings can only be changed on the main box.",
-  "backup.status.stored_off": "Switched off — the saved destination is kept",
-  "backup.status.load_failed": "Backups are off because the saved settings can't be used.",
   "backup_evidence.heading": "What the box recorded",
   "backup_evidence.happened": "What happened",
   "backup_evidence.no_failures":
@@ -3197,15 +3183,9 @@ export const en = {
   "backup.reload_failed_retry":
     "The box tries again the next time it starts, and each time scheduled backups are turned on, changed or turned off.",
   "backup.destination.local": "On this box",
-  "backup.destination.off_box": "Off the box",
-  "backup.destination.stored": "Stored a backup under the current key",
-  "backup.destination.failed": "The last backup here failed",
-  "backup.destination.unreadable": "Could not check this destination",
   "backup.destination.prune_failed": "Old backups here could not be removed",
-  "backup.destination.title": "Where to save backups",
+  "backup.destination.title": "Where",
   "backup.destination.label": "Backup folder",
-  "backup.destination.folder_help":
-    "Enter a full path. Copies saved on this box’s disk are lost if that disk fails.",
   "backup.destination.bucket": "Off-box storage",
   "backup.destination.bucket_none": "None",
   "backup.destination.nothing_chosen": "Choose a backup destination.",
@@ -3213,13 +3193,11 @@ export const en = {
   "backup.destination.remove_cloud": "Remove Waitron Cloud",
   "backup.destination.choice_cloud": "Waitron Cloud",
   "backup.destination.choice_custom": "S3-compatible storage",
-  "backup.destination.prefix_hint": "After a restore, choose a new folder to keep old backups.",
-  "backup.destination.secret_keep": "Leave empty to keep the saved secret.",
+  "backup.destination.secret_keep": "Leave empty to keep it.",
   "backup.destination.secret_needed":
     "The storage or access key changed, so enter the secret access key.",
   "backup.destination.secret_characters":
     "Use only unaccented letters, digits, spaces and basic keyboard symbols, with no space at the start or end. A single quote (') cannot be used.",
-  "backup.destination.stream_location": "Backups will be stored in",
   "backup.destination.folder_required": "Enter the folder to save backups in.",
   "backup.destination.folder_scratch_refused":
     "This folder is inside {folder}, which the box empties at startup.",
@@ -3227,7 +3205,6 @@ export const en = {
   "backup.destination.folder_relative": "This folder is not a full path starting with /.",
   "backup.destination.folder_refused":
     "The folder path cannot contain tabs, line breaks or other control characters.",
-  "backup.archive_test.timed_out": "The storage took too long to answer.",
   "backup.archive_test.read_mismatch": "The test file read back was not the one written.",
   "backup.archive_test.not_listed": "The test file was written but the storage did not list it.",
   "backup.front.copy_on_spare": "Copy on the spare box",
@@ -3317,13 +3294,13 @@ export const en = {
   "backup.fault.old_copies_kept_spare.first": "Old copies on the spare box are not being tidied",
   "backup.fault.first_start_failed.first":
     "This box could not finish setting itself up after the restore",
-  "backup.schedule.title": "When to back up",
+  "backup.schedule.title": "When",
   "backup.schedule.days": "Days",
   "backup.schedule.days_daily": "Every day",
   "backup.schedule.use_daily": "Back up every day",
   "backup.schedule.days_pick": "Pick days",
   "backup.schedule.time": "Time",
-  "backup.schedule.time_auto": "Let the box choose (after close and the day's reports)",
+  "backup.schedule.time_auto": "After closing",
   "backup.schedule.time_fixed": "At a set time",
   "backup.schedule.at": "Time of day",
   "backup.schedule.at_required": "Enter a time of day.",
@@ -3331,11 +3308,9 @@ export const en = {
   "backup.retention.days": "Delete anything older than (days)",
   "backup.retention_invalid": "Enter a whole number of at least 1.",
   "backup.apply": "Turn on backups",
-  "backup.edit.button": "Change destination or schedule",
-  "backup.edit.title": "Change backup settings",
   "backup.edit.save": "Save changes",
   "backup.edit.cancel": "Cancel",
-  "backup.turn_off.button": "Turn off scheduled backups",
+  "backup.turn_off.button": "Turn off",
   "backup.turn_off.confirm": "Turn off scheduled backups?",
   "backup.turn_off.explain":
     "Scheduled backups stop. The saved destination and backup encryption key are kept, and nothing already stored is deleted.",
@@ -8716,7 +8691,6 @@ export const es: Record<StringKey, string> = {
     "En {menu}, {dish} cuesta {draft} en el borrador y {live} en la carta publicada.",
   "backup.configuration.request_error": "No se pudo crear la exportación de configuración.",
   "backup.configuration.too_large": "La exportación de la configuración ocupa más de 64 MB.",
-  "backup.status.state": "Copias de seguridad",
   "backup.run_now": "Hacer copia ahora",
   "backup.download.preparing": "Preparando el archivo…",
   "backup.download.leave":
@@ -8740,22 +8714,8 @@ export const es: Record<StringKey, string> = {
     "El archivo no se ha preparado porque han cambiado los ajustes de las copias.",
   "backup.download.refused.box_restarted":
     "El servidor se reinició antes de que el archivo de la copia de seguridad estuviera listo.",
-  "backup.status.on": "Activadas",
-  "backup.status.off": "Desactivadas",
-  "backup.status.last": "Última copia",
-  "backup.status.never": "Aún no se ha hecho ninguna copia",
-  "backup.status.stale": "desactualizada",
-  "backup.status.fresh": "al día",
-  "backup.status.fingerprint": "Huella de la clave de las copias",
-  "backup.status.rotated": "Última vez que cambió la clave",
-  "backup.status.archive_current": "Copia con la clave actual",
-  "backup.status.archive_yes": "sí",
-  "backup.status.archive_no": "todavía no",
   "backup.status.not_primary":
     "Los ajustes de las copias solo se pueden cambiar en el servidor principal.",
-  "backup.status.stored_off": "Desactivadas; el destino guardado se conserva",
-  "backup.status.load_failed":
-    "Las copias están desactivadas porque no se pueden usar los ajustes guardados.",
   "backup_evidence.heading": "Lo que ha registrado el servidor",
   "backup_evidence.happened": "Qué ha pasado",
   "backup_evidence.no_failures":
@@ -8842,15 +8802,9 @@ export const es: Record<StringKey, string> = {
   "backup.reload_failed_retry":
     "El servidor lo vuelve a intentar la próxima vez que se inicie y cada vez que se activen, cambien o desactiven las copias programadas.",
   "backup.destination.local": "En este servidor",
-  "backup.destination.off_box": "Fuera del servidor",
-  "backup.destination.stored": "Ha guardado una copia con la clave actual",
-  "backup.destination.failed": "La última copia aquí ha fallado",
-  "backup.destination.unreadable": "No se ha podido comprobar este destino",
   "backup.destination.prune_failed": "No se han podido borrar las copias antiguas de aquí",
-  "backup.destination.title": "Dónde guardar las copias",
+  "backup.destination.title": "Dónde",
   "backup.destination.label": "Carpeta de copias",
-  "backup.destination.folder_help":
-    "Escribe una ruta completa. Si falla el disco del servidor, perderás las copias guardadas en ese disco.",
   "backup.destination.bucket": "Almacenamiento fuera del servidor",
   "backup.destination.bucket_none": "Ninguno",
   "backup.destination.nothing_chosen": "Elige un destino para las copias.",
@@ -8858,14 +8812,11 @@ export const es: Record<StringKey, string> = {
   "backup.destination.remove_cloud": "Quitar Waitron Cloud",
   "backup.destination.choice_cloud": "Waitron Cloud",
   "backup.destination.choice_custom": "Almacenamiento compatible con S3",
-  "backup.destination.prefix_hint":
-    "Tras restaurar, elige otra carpeta para conservar las copias anteriores.",
-  "backup.destination.secret_keep": "Déjala vacía para conservar la clave guardada.",
+  "backup.destination.secret_keep": "Déjala vacía para no cambiarla.",
   "backup.destination.secret_needed":
     "El almacenamiento o la clave de acceso han cambiado: escribe la clave de acceso secreta.",
   "backup.destination.secret_characters":
     "Usa solo letras sin tilde, cifras, espacios y símbolos básicos del teclado, sin espacios al principio ni al final. No se puede usar la comilla simple (').",
-  "backup.destination.stream_location": "Las copias se guardarán en",
   "backup.destination.folder_required": "Escribe la carpeta donde guardar las copias.",
   "backup.destination.folder_scratch_refused":
     "Esta carpeta está dentro de {folder}, que el servidor vacía al arrancar.",
@@ -8873,7 +8824,6 @@ export const es: Record<StringKey, string> = {
   "backup.destination.folder_relative": "Esta carpeta no es una ruta completa que empiece por /.",
   "backup.destination.folder_refused":
     "La ruta de la carpeta no puede contener tabuladores, saltos de línea ni otros caracteres de control.",
-  "backup.archive_test.timed_out": "El almacenamiento ha tardado demasiado en responder.",
   "backup.archive_test.read_mismatch": "El archivo de prueba leído no era el que se escribió.",
   "backup.archive_test.not_listed":
     "El archivo de prueba se escribió, pero el almacenamiento no lo ha listado.",
@@ -8974,13 +8924,13 @@ export const es: Record<StringKey, string> = {
     "No se están limpiando las copias antiguas del servidor de reserva",
   "backup.fault.first_start_failed.first":
     "Este servidor no ha podido terminar de configurarse después de la restauración",
-  "backup.schedule.title": "Cuándo hacer copias",
+  "backup.schedule.title": "Cuándo",
   "backup.schedule.days": "Días",
   "backup.schedule.days_daily": "Todos los días",
   "backup.schedule.use_daily": "Hacer copia cada día",
   "backup.schedule.days_pick": "Elegir días",
   "backup.schedule.time": "Hora",
-  "backup.schedule.time_auto": "Que lo decida el servidor (tras el cierre y los informes del día)",
+  "backup.schedule.time_auto": "Tras el cierre",
   "backup.schedule.time_fixed": "A una hora fija",
   "backup.schedule.at": "Hora del día",
   "backup.schedule.at_required": "Introduce una hora del día.",
@@ -8988,11 +8938,9 @@ export const es: Record<StringKey, string> = {
   "backup.retention.days": "Borrar todo lo anterior a (días)",
   "backup.retention_invalid": "Introduce un número entero de al menos 1.",
   "backup.apply": "Activar las copias",
-  "backup.edit.button": "Cambiar el destino o la programación",
-  "backup.edit.title": "Cambiar los ajustes de copia",
   "backup.edit.save": "Guardar cambios",
   "backup.edit.cancel": "Cancelar",
-  "backup.turn_off.button": "Desactivar las copias programadas",
+  "backup.turn_off.button": "Desactivar",
   "backup.turn_off.confirm": "¿Desactivar las copias programadas?",
   "backup.turn_off.explain":
     "Las copias programadas se detienen. Se conservan el destino guardado y la clave de cifrado de copias, y no se borra nada de lo ya guardado.",

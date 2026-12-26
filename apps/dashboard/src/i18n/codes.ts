@@ -3084,18 +3084,6 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia": "Els ajustos guardats de les còpies programades no són vàlids.",
     "gl-ES": "A configuración gardada das copias programadas non é válida.",
   },
-  "backup.archive_settings_unusable": {
-    "eu-ES":
-      "Programatutako segurtasun-kopiak desaktibatuta daude gordetako ezarpenak ezin izan direlako erabili. Salmentek jarraitzen dute.",
-    en: "Scheduled backups are off because their saved settings could not be used. Sales continue.",
-    es: "Las copias programadas están desactivadas porque no se han podido usar sus ajustes guardados. Las ventas continúan.",
-    "ca-ES":
-      "Les còpies programades estan desactivades perquè no s’han pogut fer servir els ajustos desats. Les vendes continuen.",
-    "ca-ES-valencia":
-      "Les còpies programades estan desactivades perquè no s’han pogut fer servir els ajustos guardats. Les vendes continuen.",
-    "gl-ES":
-      "As copias programadas están desactivadas porque non se puido usar a súa configuración gardada. As vendas continúan.",
-  },
   "backup.archive_settings_unreadable": {
     "eu-ES": "Ezin dira irakurri programatutako segurtasun-kopien ezarpen gordeak.",
     en: "The saved settings for scheduled backups can't be read.",

@@ -197,10 +197,10 @@ diagnose conflicting backup-key settings or confirm which key opens a particular
 replace either key record on the strength of this message.
 
 If scheduled backups are off because their saved settings cannot be used, open
-**Scheduled backup** in **Backups** and read the error beside the backup status. Choose the destinations and schedule again.
+**Scheduled backup** in **Backups**. Choose the destinations and schedule again, and enter how many backups to keep and how old they may be: the page leaves both empty because the box cannot read the ones you saved.
 **Turn on backups** replaces the saved settings; leave without applying to keep them.
-Choose a backup folder outside the box's scratch folder; starts empty scratch to remove temporary copies. If a folder is refused, correct it before applying again. A successful save can still report a
-loading error, so check the resulting status before relying on a new backup.
+Choose a backup folder outside the box's scratch folder; starts empty scratch to remove temporary copies. If a folder is refused, correct it before applying again. The settings can be saved
+even if the box cannot load them: read the message above the buttons before relying on a new backup.
 
 When **Backups** says the saved settings can't be used, open **Scheduled backup** and choose **What the box recorded**. The panel
 lists the times the box could not use its saved backup settings since it last started, newest first
