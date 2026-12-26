@@ -214,9 +214,9 @@ describe("a reduction after contributions (design §8 test 11)", () => {
     await printSaleReceipt({ db: venue.db, backend: venue.backend }, venue.cfg, billId, "original");
     const printed = await newTicket(jobsBefore);
     // The comped line prints at its price, with the comp on its own line beneath it.
-    const pulpo = printed.findIndex((line) => line === "Pulpo a la gallega 20,00");
-    expect(pulpo).toBeGreaterThanOrEqual(0);
-    expect(printed[pulpo + 1]).toBe("Descuento 100 % -20,00");
+    const octopusRow = printed.findIndex((line) => line === "Galician octopus 20,00");
+    expect(octopusRow).toBeGreaterThanOrEqual(0);
+    expect(printed[octopusRow + 1]).toBe("Descuento 100 % -20,00");
     const start = printed.findIndex((line) => line.startsWith("TOTAL"));
     expect(printed[start]).toBe("TOTAL 40,00 €");
     expect(withoutRules(printed.slice(start + 1)).slice(0, 4)).toEqual([

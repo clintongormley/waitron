@@ -112,10 +112,6 @@ export const SERVER_FIXTURE_KEEPS = {
     reason: "Spanish translation of the void reason for the Spanish venue",
     findings: 2,
   },
-  "apps/server/src/testing/bill-venue.ts": {
-    reason: "Until A976, Spanish customer-facing dish names",
-    findings: 2,
-  },
   "apps/server/src/testing/deferred-close-fixture.ts": {
     reason: VERIFACTU_NAMES,
     findings: 10,

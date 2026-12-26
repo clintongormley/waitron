@@ -60,7 +60,7 @@ useVenueDb({
       const [category] = await tx
         .select({ id: categories.id })
         .from(categories)
-        .where(eq(categories.name, "Platos"));
+        .where(eq(categories.name, "Dishes"));
       const water = await createProduct(tx, {
         categoryId: category!.id,
         name: "Water",

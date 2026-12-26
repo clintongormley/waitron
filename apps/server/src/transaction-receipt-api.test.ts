@@ -142,9 +142,9 @@ it("reads the filed invoice before collection without settling or enqueuing anyt
     locale: sale.locale,
     namesLocale: sale.invoiceLocales[0],
     issuedAt: new Date(sale.issuedAt).toISOString(),
-    lines: [{ descriptions: { "es-ES": "Croquetas de jamón" }, gross: "10.00" }],
+    lines: [{ descriptions: { "es-ES": "Ham croquettes" }, gross: "10.00" }],
   });
-  expect(JSON.stringify(result.receiptPreview)).toContain("Croquetas de jamón");
+  expect(JSON.stringify(result.receiptPreview)).toContain("Ham croquettes");
   expect(JSON.stringify(result.receiptPreview)).not.toContain("Train at 14:30");
   expect(result.qr).not.toBe("");
   expect(result.issuer).toMatchObject({ venueName: "Cards SL", nif: "61000002T" });

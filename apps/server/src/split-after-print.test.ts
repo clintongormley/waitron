@@ -365,7 +365,7 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
         .where(eq(printJobs.id, reprint.json.jobId as string)),
     );
     const text = decodeTicket(job!.payload);
-    expect(text).toContain("Rioja crianza");
+    expect(text).toContain("Aged Rioja");
     expect(text).toContain("Tarta de queso");
     expect(text).toContain("48,00");
   });
@@ -1402,7 +1402,7 @@ describe("Reopen bill stopping the dishes that never came", () => {
     const credits = await creditsOf(original.id);
     expect(credits.map((credit) => credit.total)).toEqual([-original.total]);
     expect(kitchenNotices(party.tabId).slice(before.length)).toEqual([
-      { kind: "void", lineName: "CHULETA", quantity: 1000 },
+      { kind: "void", lineName: "RIBEYE", quantity: 1000 },
     ]);
     expect(await onKitchenScreens(party.tabId)).toEqual([]);
     const newBill = answer.json.billId as string;
@@ -1444,7 +1444,7 @@ describe("Reopen bill stopping the dishes that never came", () => {
       ["Croquettes", 1000, 1000],
     ]);
     expect(kitchenNotices(party.tabId)).toEqual([
-      { kind: "void", lineName: "CHULETA", quantity: 1000 },
+      { kind: "void", lineName: "RIBEYE", quantity: 1000 },
       { kind: "void", lineName: "BEER SMALL", quantity: 1000 },
     ]);
   });
@@ -1538,7 +1538,7 @@ describe("Reopen bill stopping the dishes that never came", () => {
     const copies = await dishesOf(answer.json.billId as string);
     expect(copies.map((line) => line.name)).toEqual(["Small beer"]);
     expect(kitchenNotices(party.tabId)).toEqual([
-      { kind: "void", lineName: "CHULETA", quantity: 1000 },
+      { kind: "void", lineName: "RIBEYE", quantity: 1000 },
     ]);
     expect(await groupedLines(party)).toEqual([copies[0]!.id]);
   });
@@ -1559,7 +1559,7 @@ describe("Reopen bill stopping the dishes that never came", () => {
 
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     expect(notices().slice(before.length)).toEqual([
-      { lineName: "CHULETA", quantity: 1000, wasStarted: 1 },
+      { lineName: "RIBEYE", quantity: 1000, wasStarted: 1 },
       { lineName: "TARTA", quantity: 1000, wasStarted: 0 },
     ]);
     const newBill = answer.json.billId as string;
@@ -1679,7 +1679,7 @@ describe("Reopen bill stopping the dishes that never came", () => {
       expect(answer.status, JSON.stringify(answer.json)).toBe(200);
       expect(kitchenNotices(party.tabId).slice(before)).toEqual([
         { kind: "void", lineName: "CROQ", quantity: 1000 },
-        { kind: "void", lineName: "CHULETA", quantity: 1000 },
+        { kind: "void", lineName: "RIBEYE", quantity: 1000 },
       ]);
       expect(await slips()).toEqual([`*** ${words.hold} ***`, `*** ${words.holdCancelled} ***`]);
       const copies = await dishesOf(answer.json.billId as string);
@@ -1702,7 +1702,7 @@ describe("Reopen bill stopping the dishes that never came", () => {
       expect(answer.status, JSON.stringify(answer.json)).toBe(200);
       expect(kitchenNotices(party.tabId).slice(before)).toEqual([
         { kind: "void", lineName: "CROQ", quantity: 1000 },
-        { kind: "void", lineName: "CHULETA", quantity: 1000 },
+        { kind: "void", lineName: "RIBEYE", quantity: 1000 },
       ]);
       expect(await slips()).toEqual([`*** ${words.hold} ***`, `*** ${words.holdCancelled} ***`]);
       const newBill = answer.json.billId as string;
@@ -1736,7 +1736,7 @@ describe("Reopen bill stopping the dishes that never came", () => {
 
         expect(answer.status, JSON.stringify(answer.json)).toBe(200);
         expect(notices().slice(before)).toEqual([
-          { lineName: "CHULETA", quantity: 1000, wasStarted: 1 },
+          { lineName: "RIBEYE", quantity: 1000, wasStarted: 1 },
           { lineName: "CROQ", quantity: 1000, wasStarted: 0 },
         ]);
         const newBill = answer.json.billId as string;
@@ -1835,7 +1835,7 @@ describe("Reopen bill stopping the dishes that never came", () => {
     expect(answer.json).not.toHaveProperty("invoice");
     const newBill = answer.json.billId as string;
     expect(kitchenNotices(party.tabId)).toEqual([
-      { kind: "void", lineName: "CHULETA", quantity: 1000 },
+      { kind: "void", lineName: "RIBEYE", quantity: 1000 },
     ]);
     expect((await dishesOf(newBill)).map((line) => [line.name, line.quantity])).toEqual([
       ["Small beer", 1000],

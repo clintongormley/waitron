@@ -601,7 +601,6 @@ describe("kept files", () => {
       "apps/server/src/test-page.test.ts",
       "apps/server/src/testing-fixtures.test.ts",
       "apps/server/src/testing/adjustment-venue.ts",
-      "apps/server/src/testing/bill-venue.ts",
       "apps/server/src/testing/deferred-close-fixture.ts",
       "apps/server/src/testing/dormant-contract.ts",
       "apps/server/src/testing/fiscal-fixtures.ts",

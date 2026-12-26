@@ -1055,7 +1055,7 @@ describe("the print queue's resend to another printer", () => {
   });
 
   it.each([
-    ["ticket", "PULPO × 1", "kitchen_ticket"],
+    ["ticket", "OCTO × 1", "kitchen_ticket"],
     ["void", "*** CANCELADO ***", "kitchen_notice"],
   ] as const)(
     "offers and lays out a kitchen %s for a narrower printer",
