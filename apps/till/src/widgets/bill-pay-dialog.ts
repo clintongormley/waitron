@@ -107,9 +107,7 @@ import type { Field, Method } from "./bill-pay-refusal-field.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { BillPayCharge } from "./bill-pay-charge.js";
 import { BillPayEntry, type EntryOptions, type ReplacePending } from "./bill-pay-entry.js";
-
 type SeparatePayHistory = Pick<PayHistory, "enterPayChild" | "backFromPayChild" | "retirePayChild">;
-
 export type { PayRefusal } from "./pay-refusal.js";
 export type { PayLine } from "./items-pay.js";
 export type { PayTaken, RefundNotice } from "./payment-taken.js";
@@ -132,6 +130,7 @@ export class TillBillPayDialog extends LitElement {
   @property() amount = "";
   @property({ attribute: false }) asked: PayRequest | null = null;
   @property({ attribute: false }) preview: AllocationPreview | null = null;
+  @property({ attribute: false }) retryQuote?: (request: TablePayQuote["request"]) => Promise<void>;
   @property() quoteContext = "";
   @property({ attribute: false }) checkedQuote: TablePayQuote | null = null;
   @property({ attribute: false }) failedCardWarning?: string | null;

@@ -240,6 +240,7 @@ export class TillPayViews {
         .asked=${open.asked}
         .preview=${open.preview}
         .quoteContext=${quiet ? this.options.paymentChecks().billPayQuoteContext(open) : ""}
+        .retryQuote=${(request: TablePayQuoteRequest) => this.options.paymentChecks().onBillPayQuote(request)}
         .checkedQuote=${open.quote ?? null}
         .refusal=${open.refusal}
         .failedCardWarning=${open.surface === "counter" && !open.found && open.billId === this.options.placement.store.id ? counterFailedCard(this.options.placement.store, open.balance) : failedCard(open.found?.invoice?.failedCountedCard, open.balance?.outstanding)}

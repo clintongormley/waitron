@@ -557,9 +557,10 @@ it("rechecks an unread Other card amount without recording a payment", async () 
   expect(root(el).querySelector("[data-first-read-retry]")).not.toBeNull();
   expect(button(el, "[data-pay-continue]").disabled).toBe(true);
   expect(button(el, "[data-other-card-declined]").disabled).toBe(false);
+  el.retryQuote = vi.fn(async () => {});
   await click(el, "[data-first-read-retry]");
-  await expect.poll(() => reads.length).toBe(2);
-  expect(reads[1]).toEqual(request);
+  expect(el.retryQuote).toHaveBeenCalledExactlyOnceWith(request);
+  expect(reads).toEqual([request]);
   expect(button(el, "[data-pay-continue]").disabled).toBe(true);
   expect(confirmed).toEqual([]);
 });

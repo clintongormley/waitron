@@ -652,10 +652,9 @@ export class BillPayCharge {
   failedQuotePanel(quote: TablePayQuote | null) {
     if (quote?.refusal?.code !== "unread" || quote.refusal !== this.opts.shownRefusal())
       return null;
-    return failedReadPanel(t("bill_pay.read_failed"), () => {
+    return failedReadPanel(t("bill_pay.balance_unavailable"), () => {
       if (this.openingQuote() !== quote || this.pay.busy) return;
-      this.stopQuotes();
-      this.pay.requestUpdate();
+      return this.pay.retryQuote?.(quote.request);
     });
   }
 

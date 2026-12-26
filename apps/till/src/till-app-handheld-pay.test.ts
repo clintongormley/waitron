@@ -1205,9 +1205,11 @@ describe("till-app: paying a table from a handheld", () => {
   });
 
   it("retries the checked amount without charging", async () => {
+    const second = deferred<AllocationPreview>();
     const previewBillPayment = vi
       .fn()
       .mockRejectedValueOnce({ code: "server.internal", status: 503 })
+      .mockReturnValueOnce(second.promise)
       .mockResolvedValue(wholeCard);
     const { el } = await mountApp(onPhone({ previewBillPayment }));
     const order = await openPhoneTable(el);
@@ -1215,14 +1217,23 @@ describe("till-app: paying a table from a handheld", () => {
 
     await expect
       .poll(() => inDialog(el, "[data-first-read-failed]")?.textContent)
-      .toContain(t("bill_pay.read_failed"));
+      .toContain(t("bill_pay.balance_unavailable"));
     expect(inDialog(el, "[data-quiet-pay-card]")?.disabled).toBe(true);
     expect(inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(true);
     expect(sent()).toEqual([]);
 
-    inDialog(el, "[data-first-read-retry]")!.click();
+    const retry = () => inDialog(el, "[data-first-read-retry]")!;
+    retry().focus();
+    retry().click();
+    await expect.poll(() => previewBillPayment.mock.calls.length).toBe(2);
+    expect(retry()?.hasAttribute("loading")).toBe(true);
+    second.reject({ code: "server.internal", status: 503 });
+    await expect.poll(() => retry()?.hasAttribute("loading")).toBe(false);
+    expect(dialog(el)?.shadowRoot?.activeElement).toBe(retry());
+    retry().click();
     await expect.poll(() => inDialog(el, "[data-quiet-pay-card]")?.disabled).toBe(false);
-    expect(previewBillPayment).toHaveBeenCalledTimes(2);
+    await expect.poll(() => dialog(el)?.shadowRoot?.activeElement?.localName).toBe("wt-top-bar");
+    expect(previewBillPayment).toHaveBeenCalledTimes(3);
     expect(sent()).toEqual([]);
   });
 
