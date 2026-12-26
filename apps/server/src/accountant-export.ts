@@ -1,5 +1,5 @@
 import { listOutsidePayments, type OutsidePayment } from "./outside-payments-report.js";
-import { stampDate, validatedRangeWindow } from "@waitron/reporting";
+import { stampDate, sumByRate, validatedRangeWindow } from "@waitron/reporting";
 import { earliestOfRepeats, readVenueClock } from "@waitron/db";
 import {
   and,
@@ -33,6 +33,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import { SQL_VARIABLE_LIMIT } from "@waitron/store";
+import { readUncorrected } from "./refund-coverage.js";
 import { advancesTakenOff, type TakenOffBy } from "./advance-taken-off.js";
 import { formatInvoiceNumber } from "@waitron/core";
 import { listPurchaseInvoices } from "@waitron/purchasing";
@@ -103,7 +104,7 @@ export interface AdvanceCell {
   takenOffBy: string | null;
 }
 
-/** A completed refund of a ticket's payment that no corrective covers. */
+/** What no corrective covers of a completed refund of a ticket's payment. */
 export interface RefundWithoutCorrective {
   id: string;
   refundedAt: string;
@@ -800,8 +801,8 @@ export function refundsWithoutCorrectiveQuery(tx: Transaction, window: (column: 
 /**
  * Refunds of a ticket's payment completed within `window`, by calendar date, that no corrective
  * covers: a plain refund, or one of a correction closed with no corrective. One of a correction
- * still open or filed is not listed. A bill refund is never listed: what it gives back is owed on
- * the bill again.
+ * still open or filed is not listed, nor what {@link readUncorrected} finds covered. A bill refund
+ * is never listed: what it gives back is owed on the bill again.
  */
 async function listRefundsWithoutCorrective(
   tx: Transaction,
@@ -809,9 +810,15 @@ async function listRefundsWithoutCorrective(
 ): Promise<RefundWithoutCorrective[]> {
   const rows = await refundsWithoutCorrectiveQuery(tx, window);
   const takenOff = await advancesTakenOff(tx, [...new Set(rows.map((row) => row.saleId))]);
-  return rows.map(
+  const uncorrected = readUncorrected(tx, rows);
+  return rows.flatMap(
     ({ applied, tip, code, number, customerName, customerTaxId, vatBreakdown, ...row }) => {
-      const amount = centsToDecimal(applied);
+      const { cents, corrected } = uncorrected.get(row.id)!;
+      if (applied > 0 && cents === 0) return [];
+      const amount = centsToDecimal(cents);
+      const taken = JSON.parse(corrected) as typeof vatBreakdown;
+      const left = taken.length > 0 ? sumByRate([...vatBreakdown, ...taken]).byRate : [];
+      const vat = refundVatShares(amount, left);
       return {
         ...row,
         amount,
@@ -820,7 +827,7 @@ async function listRefundsWithoutCorrective(
         ...(customerName === null || customerName === "" ? {} : { customerName }),
         ...(customerTaxId === null || customerTaxId === "" ? {} : { customerTaxId }),
         takenOffBy: takenOff.get(row.saleId)?.invoiceNumber ?? null,
-        vat: refundVatShares(amount, vatBreakdown),
+        vat: vat.length > 0 ? vat : refundVatShares(amount, vatBreakdown),
       };
     },
   );

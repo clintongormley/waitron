@@ -127,8 +127,9 @@ export function deductedBySql(sale: SQL): SQL {
  * refunds. A refund made for a correction that has not filed is still counted as kept, as the
  * sale's total still holds it. An advance's money sits on the advance's own sale, which the sale's
  * total has already taken off; a booking's payment is the one an advance's tender does not name.
+ * A caller that reads the advances' sales too passes a null `advancesOf`, to leave out their refunds.
  */
-export function keptCentsSql(sale: SQL, bill: SQL): SQL {
+export function keptCentsSql(sale: SQL, bill: SQL, advancesOf = bill): SQL {
   // A correction opens only on a settled sale (`invoice_correction.not_settled`), and Give money
   // back on a full invoice opens it on the receipt it was made from (`correctionSaleOf`), so
   // `original_sale_id` is the bill's own sale. The unary `+`
@@ -153,7 +154,7 @@ export function keptCentsSql(sale: SQL, bill: SQL): SQL {
     - (select coalesce(sum(ar.applied_amount), 0) from bill_payments ab
       join bill_advances aa on aa.bill_payment_id = ab.id
       join refunds ar on ar.sale_id = aa.advance_sale_id
-      where ab.working_order_id = ${bill} and +ar.state = 'completed'
+      where ab.working_order_id = ${advancesOf} and +ar.state = 'completed'
         and exists(select 1 from invoice_corrections ac
           join invoice_correction_refunds af on af.invoice_correction_id = ac.id
           join refunds prior on prior.id = af.tender_refund_id
