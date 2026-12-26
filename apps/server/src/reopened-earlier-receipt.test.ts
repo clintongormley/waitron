@@ -39,6 +39,7 @@ import {
 } from "./testing/split-after-print-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { offerProducts } from "./testing/zone-offers.js";
+import { serveSent } from "./testing/serve-line.js";
 import "./errors.js";
 
 const DAY = 86_400_000;
@@ -437,6 +438,7 @@ describe("a new dish on a reopened bill whose receipt is from an earlier day", (
 
   it("is refused when the day close issued the receipt today, of a bill opened yesterday", async () => {
     const bill = await yesterday(() => seatedWith(venue(), "Octopus", "Croquettes"));
+    serveSent(venue(), bill.tabId);
     expect(await newDayCloseJob(venue(), { at: new Date() }).pass()).toBeNull();
     expect(
       venue().db.get(sql`select source from sales where working_order_id = ${bill.tabId}`),

@@ -30,6 +30,7 @@ import {
   type BillVenue,
 } from "./testing/bill-venue.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
+import { serveSent } from "./testing/serve-line.js";
 import "./errors.js";
 
 let venue: BillVenue;
@@ -47,6 +48,7 @@ const DAY = 24 * 60 * MINUTE;
 async function billOpenedAt(openedAt: number) {
   const seating = venue.appWith({ clockUnconfirmed: () => seatHolds });
   const party = await seatedWith({ ...venue, app: seating }, "Red wine bottle");
+  serveSent(venue, party.tabId);
   const stored = new Date(openedAt).toISOString();
   venue.db.run(sql`
     update working_orders

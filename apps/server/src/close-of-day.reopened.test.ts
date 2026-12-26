@@ -59,6 +59,7 @@ import {
 } from "./testing/split-after-print-fixture.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { TORTE } from "./testing/venue-dessert.js";
+import { serveSent } from "./testing/serve-line.js";
 import "./errors.js";
 
 let advanceVenue: AdvanceVenue;
@@ -384,6 +385,7 @@ describe("the day close on a bill left reopened", () => {
     const failing = await paidThenChanged();
     const next = await paidThenChanged();
     const ordinary = await seatedWith(venue(), "Octopus");
+    serveSent(venue(), ordinary.tabId);
     const { db } = venue();
     db.run(
       sql.raw(`create trigger day_close_test before update on bill_reopenings
@@ -869,6 +871,7 @@ describe("the day close on dishes moved off a reopened bill", () => {
     await reopen(first);
     const second = await moveToNewBill(first, 3);
     await onAdvance.discount(first, "Salad bowl", "9.00");
+    serveSent(venue(), second);
 
     expect(await dayClose()).toEqual([
       reopenedClosed(first),

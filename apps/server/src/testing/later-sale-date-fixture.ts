@@ -28,6 +28,7 @@ import { mountPaymentsApi } from "../payments-api.js";
 import { readTransactionReceipt } from "../transaction-receipt.js";
 import { send, type BillVenue } from "./bill-venue.js";
 import { clockAt } from "./deferred-close-fixture.js";
+import { serveSent } from "./serve-line.js";
 import { testTradingAdmission } from "./trading-admission.js";
 
 /** A clock whose every reading is the instant `iso`. */
@@ -47,12 +48,14 @@ export async function clockDayAfter(
   return clockAt(Date.parse(receipt!.issuedAt) + 30 * 3600_000);
 }
 
-/** The day close of the day after the bill's, run a minute into that day, or `at` when given. */
+/** The day close of the day after the bill's, its sent dishes marked served, run a minute into that
+ * day, or `at` when given. */
 export function closeBillOnNextDay(
   venue: Pick<BillVenue, "db" | "backend" | "cfg">,
   billId: string,
   at?: Date,
 ) {
+  serveSent(venue, billId);
   return withTransaction(venue.db, async (tx) => {
     const [{ openedAt }] = await tx
       .select({ openedAt: workingOrders.trustedOpenedAt })

@@ -17,6 +17,7 @@ import {
   standInAgency,
   takeOverOnCopy,
 } from "./testing/taken-over-box.js";
+import { serveSent } from "./testing/serve-line.js";
 import "./errors.js";
 
 const main = useVenueDb({
@@ -62,6 +63,7 @@ async function dailyReports({ venue }: AdvanceVenue) {
 
 /** A day close within the hour that a bill it failed on would hold back the report for. */
 async function closeDay(box: AdvanceVenue) {
+  serveSent(box.venue);
   const stuckBills: { current: readonly string[] } = { current: [] };
   const at = new Date((await on(box).nextDayClose()).at.getTime() - 1_800_000);
   const job = newDayCloseJob(box.venue, { at, stuckBills });

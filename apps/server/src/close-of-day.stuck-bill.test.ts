@@ -41,6 +41,7 @@ import {
 } from "./testing/split-after-print-fixture.js";
 import { takeOver } from "./testing/taken-over.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
+import { serveSent } from "./testing/serve-line.js";
 import "./errors.js";
 
 const refused = vi.hoisted(() => new Map<string, Error>());
@@ -127,6 +128,7 @@ function startedBox() {
   /** One pass at `at`; the failure it ends with, or null. */
   const look = async (at: Date) => {
     instant = at;
+    serveSent(venue);
     const pass = job.pass({ now: at, signal: new AbortController().signal });
     return await pass.then(
       () => null,

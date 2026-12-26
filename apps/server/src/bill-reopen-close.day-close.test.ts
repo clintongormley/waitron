@@ -30,6 +30,7 @@ import { payInCash, printBill, reopenInPlace, serve } from "./testing/split-afte
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { alertsOf } from "./testing/undelivered-alerts.js";
 import { drawerJobs, useDepartmentPrinters } from "./testing/venue-printing.js";
+import { serveSent } from "./testing/serve-line.js";
 import "./errors.js";
 
 // The end of the day closing reopened bills, with no till and nobody there to ask.
@@ -80,6 +81,7 @@ async function dayClose(billId: string, { at, emailing }: { at?: Date; emailing?
 
 /** Issues the bill's own receipt at the day close. */
 async function issueAtDayClose(billId: string) {
+  serveSent(venue(), billId);
   const { rule, at } = await nextDayClose();
   return inTx(venue(), (tx) =>
     issueBillAtClose(tx, depsAt(at), closeOfDayConfig(venue().cfg), billId, rule),
@@ -379,7 +381,8 @@ describe("a bill issued at the day close with dishes of a reopened one", () => {
     const moved = await lineIdOf(venue(), second, 1);
     venue().db.run(sql`update ticket_items set fired_at = ${new Date().toISOString()}
       where working_order_line_id = ${moved}`);
-    venue().db.run(sql`update working_order_lines set group_id = null where id = ${moved}`);
+    venue().db.run(sql`update working_order_lines set group_id = null, served_quantity = quantity
+      where id = ${moved}`);
     return { tabId: party.tabId, second };
   }
 

@@ -30,6 +30,7 @@ import { placeOrder } from "./testing/order-writer-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { parkOrder } from "./working-order-open.js";
+import { serveSent } from "./testing/serve-line.js";
 import "./errors.js";
 
 // A placed order with no sale keeps its discounts held until its invoice, which opens it briefly
@@ -192,6 +193,7 @@ function departUnpaid(partyId: string, billId: string) {
 }
 
 function closeDay(billId: string) {
+  serveSent(venue, billId);
   return withTransaction(venue.db, (tx) =>
     issueBillAtClose(
       tx,

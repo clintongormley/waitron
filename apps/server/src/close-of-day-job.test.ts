@@ -55,6 +55,7 @@ import { filedOf, sentCounterOrder } from "./testing/exactly-paid-fixture.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { parkOrder } from "./working-order-open.js";
+import { serveSent } from "./testing/serve-line.js";
 import "./errors.js";
 
 const refused = vi.hoisted(() => new Map<string, Error>());
@@ -203,6 +204,7 @@ function look(definition: ReturnType<typeof job>) {
  * too, unless it was seated while the time was unconfirmed. */
 async function billOpenedAt(openedAt: number) {
   const party = await seatedWith({ ...venue, app: seatingApp }, "Red wine bottle");
+  serveSent(venue, party.tabId);
   const stored = new Date(openedAt).toISOString();
   venue.db.run(sql`
     update working_orders

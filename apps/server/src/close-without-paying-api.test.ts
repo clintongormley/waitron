@@ -104,6 +104,7 @@ import { testTradingAdmission } from "./testing/trading-admission.js";
 import { mountTillApi } from "./till-api.js";
 import { SESSION_COOKIE } from "./till-session.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
+import { serveSent } from "./testing/serve-line.js";
 
 let at: CloseVenue;
 let spec: SpecVenue;
@@ -2558,6 +2559,7 @@ describe("closing it", () => {
     });
 
     async function issuedByCloseOfDay(bill: CloseBill) {
+      serveSent(venue, bill.tabId);
       const venueClock = await inTx(venue, (tx) => resolveVenueClock(tx, venue.cfg.nodeId));
       expect(
         await inTx(venue, (tx) =>

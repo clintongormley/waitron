@@ -1,8 +1,8 @@
 import { ensureOperator } from "./cancel-line.js";
 import { randomUUID } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { partyTables, parties, workingOrderLines, workingOrders } from "@waitron/db";
-import type { Transaction } from "@waitron/db";
+import type { Database, Transaction } from "@waitron/db";
 import { thousandthsToDecimal } from "@waitron/shared";
 import { writePartyAllergy } from "@waitron/venue-service";
 import { splitBill } from "./bill-action-fixture.js";
@@ -55,6 +55,18 @@ export async function splitPartyBill(
     expectedPartyRevision: party!.revision,
     operatorId: OPERATOR,
   });
+}
+
+/** Marks served, straight in the rows, every dish sent from the table's bill `billId`, or from every
+ * one, where no receipt is issued and no money taken: the day close charges only those. */
+export function serveSent({ db }: { db: Database }, billId?: string): void {
+  db.run(sql`update working_order_lines set served_quantity = quantity where sent_at is not null
+    and working_order_id in (select id from working_orders w where party_id is not null
+      and status in ('open', 'placed') and id = coalesce(${billId ?? null}, id)
+      and not exists (select 1 from sales where working_order_id = w.id)
+      and not exists (select 1 from bill_payments
+        where working_order_id = w.id and state = 'received'))
+    and not exists (select 1 from order_groups g where g.id = group_id and g.state = 'held')`);
 }
 
 /** Fire every line of the bill, as `tables.test.ts` fires `openTab`'s lines: only work the waiter

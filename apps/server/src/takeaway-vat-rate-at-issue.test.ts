@@ -67,6 +67,7 @@ import { offerProducts, type ZoneOffers } from "./testing/zone-offers.js";
 import { priceForIssuance } from "./working-order-invoice.js";
 import { parkOrder } from "./working-order-open.js";
 import { priceStoredOrderForIssuance } from "./stored-order-lines.js";
+import { serveSent } from "./testing/serve-line.js";
 import "./errors.js";
 
 // Passes every call through, counting the reads of the products' takeaway rates and of recorded
@@ -328,6 +329,7 @@ describe("a takeaway meal ended on the eve of a dated rate, ticketed on a later 
     venue.db.run(
       sql`update working_orders set trusted_opened_at = ${MON_2200} where id = ${tabId}`,
     );
+    serveSent(venue, tabId);
 
     const outcome = await withTransaction(venue.db, async (tx) =>
       issueBillAtClose(
@@ -419,6 +421,7 @@ describe("a takeaway rate changed in the product editor after a meal, before its
   }
 
   async function closeThursday(venue: BillVenue, tabId: string) {
+    serveSent(venue, tabId);
     return withTransaction(venue.db, async (tx) =>
       issueBillAtClose(
         tx,
@@ -529,6 +532,7 @@ describe("a takeaway rate changed in the product editor after a meal, before its
 
   it("while the start waits for its time, the close holds Monday's tab and a change is refused; after, the tab files Monday's rate", async () => {
     const { venue, croquettes, tabId } = await mondayTab();
+    serveSent(venue, tabId);
     let waiting = true;
     const close = closeOfDayJob({
       admission: testTradingAdmission(),

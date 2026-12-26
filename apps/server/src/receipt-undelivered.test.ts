@@ -74,6 +74,7 @@ import { testTradingAdmission } from "./testing/trading-admission.js";
 import { closeBillOnNextDay } from "./testing/later-sale-date-fixture.js";
 import { drawerJobs, useDepartmentPrinters } from "./testing/venue-printing.js";
 import { alertsOf } from "./testing/undelivered-alerts.js";
+import { serveSent } from "./testing/serve-line.js";
 import "./errors.js";
 
 vi.mock("./owed-receipts.js", async (importOriginal) => {
@@ -1344,6 +1345,7 @@ describe("a bill the day's close issued", () => {
 
   it("prints its receipt when it is paid, though a copy has printed", async () => {
     const { tabId } = await seatedWith(venue, "House salad");
+    serveSent(venue, tabId);
     const clock = await inTx(venue, (tx) => readVenueClock(tx));
     const dayEnd = new Date(businessDayBounds(clock, businessDayAt(clock, new Date())).endAt);
     await inTx(venue, (tx) =>
