@@ -710,9 +710,9 @@ describe("Taking a booking's payment off a bill completes the booking", () => {
         });
         const read = () =>
           venue.db.all(
-            sql`select l.sent_at, t.id as ticket from working_order_lines l left join ticket_items t on t.working_order_line_id=l.id where l.working_order_id=${id}`,
+            sql`select l.sent_at, t.id as ticket, t.quantity from working_order_lines l left join ticket_items t on t.working_order_line_id=l.id where l.working_order_id=${id}`,
           );
-        expect(read()).toEqual([{ sent_at: null, ticket: null }]);
+        expect(read()).toEqual([{ sent_at: null, ticket: null, quantity: null }]);
 
         const partyId = seat.json.partyId as string;
         const draft =
@@ -770,7 +770,7 @@ describe("Taking a booking's payment off a bill completes the booking", () => {
         expect(await bookingStatus(bookingId)).toBe("seated");
         expect(await restOf(id)).toBeUndefined();
         expect(await kept()).toHaveLength(0);
-        expect(read()).toEqual([{ sent_at: null, ticket: null }]);
+        expect(read()).toEqual([{ sent_at: null, ticket: null, quantity: null }]);
         expect(alerts()).toEqual(warnings);
         await inTx(venue, (tx) =>
           VENUE_SERVICE.writePartyAllergy(
@@ -782,7 +782,7 @@ describe("Taking a booking's payment off a bill completes the booking", () => {
         );
         if (amount === "5.00") {
           expect(await apply()).toMatchObject({ status: 200, json: { outstanding: "5.00" } });
-          expect(read()).toEqual([{ sent_at: null, ticket: null }]);
+          expect(read()).toEqual([{ sent_at: null, ticket: null, quantity: null }]);
           return;
         }
         if (draft || mode === "cancel") {
@@ -790,7 +790,7 @@ describe("Taking a booking's payment off a bill completes the booking", () => {
             status: 200,
             json: { status: "open", outstanding: draft ? "0.00" : "10.00" },
           });
-          expect(read()).toEqual([{ sent_at: null, ticket: null }]);
+          expect(read()).toEqual([{ sent_at: null, ticket: null, quantity: null }]);
           const closed = draft
             ? await send(
                 venue.app,
@@ -824,7 +824,9 @@ describe("Taking a booking's payment off a bill completes the booking", () => {
               },
             });
         expect(await kept()).toHaveLength(keep ? 1 : 0);
-        expect(read()).toEqual([{ sent_at: expect.anything(), ticket: expect.anything() }]);
+        expect(read()).toEqual([
+          { sent_at: expect.anything(), ticket: expect.anything(), quantity: 1000 },
+        ]);
         expect(alerts()).toEqual(warnings);
       }),
   );
