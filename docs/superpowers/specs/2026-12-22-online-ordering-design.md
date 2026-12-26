@@ -378,10 +378,10 @@ by 30€, so the next person doesn't take the 20€ of tip and use it to pay the
 `b6` top, `d1`, `d2`, `d3`. **Online ordering** in the sidebar, with **Ways to order**: one row per way, its menu, times, when it is paid and
 whether it is on. Only built ways are listed, here, in the sidebar and on the customer's page. The permission is the one for venue settings (**my call**).
 
-**26 December 2026 · A2359.** The switch planned for A2373’s second part under **Ways to order → Table QR codes**
+**26 December 2026 · A2359.** The switch under **Ways to order → Table QR codes**
 applies to the whole restaurant. It starts Off (watcher, 26 December, 03:11). You can turn it on
-when SumUp is connected and enabled and the box can email receipts. If either becomes unavailable,
-the switch shows Off and says what is missing. The saved choice takes effect again when both are ready.
+when SumUp is connected and enabled and the box can email receipts. While either is missing,
+**Connect SumUp**, **Set up email** or both stand where the switch would be. The saved choice comes back when both are ready.
 While email is unavailable, the box refuses even a new part payment without a receipt
 (watcher, 26 December, 03:11).
 
