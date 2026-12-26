@@ -1,12 +1,12 @@
-import { ref } from "lit/directives/ref.js";
-import { isUnreachableReadError } from "@waitron/dashboard-kit";
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import type {
-  CustomerBookingsHost,
-  CustomerBookingsView,
-  DashboardModuleContext,
-  DashboardPermissionContinuation,
+import { ref } from "lit/directives/ref.js";
+import {
+  isUnreachableReadError,
+  type CustomerBookingsHost,
+  type CustomerBookingsView,
+  type DashboardModuleContext,
+  type DashboardPermissionContinuation,
 } from "@waitron/dashboard-kit";
 import { DASHBOARD_MODULES } from "@waitron/dashboard-modules";
 import {
@@ -472,7 +472,16 @@ export class FindCustomerScreen extends LitElement {
       : tables;
     const outage = [booking?.error, tables?.error, error].find(isUnreachableReadError);
     const refusal = this.refusal ?? this.#bookings?.refusal() ?? null;
-    const results = this.#search.asks && !tooLong;
+    const search = this.#search.failure;
+    const subjects = [
+      booking && failure?.subject,
+      tables?.subject,
+      search && !tooLong && t(search.more ? "find.more_failed" : "find.load_failed"),
+    ]
+      .filter(Boolean)
+      .join(" ");
+    const results =
+      this.#search.asks && !tooLong && !(failure && search && !this.#search.rows?.length);
     return html`<div class="heading">
         <h1 tabindex="-1">${t("find.title")}</h1>
         ${this.canExportPersonalData ? this.#copy.menu() : nothing}
@@ -494,7 +503,7 @@ export class FindCustomerScreen extends LitElement {
         }}
       ></wt-input>
       ${this.#copy.bar()}
-      ${failure ? html`<div class="booking-read" ${ref(this.#revealFailure)}>${dashboardReadNotice(outage ?? failure.error, this.#retry.start, failure.subject, this.#retry.out)}</div>` : nothing}
+      ${failure ? html`<div class="booking-read" ${ref(this.#revealFailure)}>${dashboardReadNotice(outage ?? failure.error, this.#retry.start, subjects, this.#retry.out)}</div>` : nothing}
       ${results ? this.#results(refusal, !!failure) : this.#refusals.render(refusal, t("action.close"))}
       ${this.#orderWindows()} ${this.#bookings?.windows() ?? nothing}`;
   }

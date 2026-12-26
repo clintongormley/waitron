@@ -1,4 +1,3 @@
-import { FirstListRead } from "./first-list-read.js";
 import type { CalendarColour } from "@waitron/shared";
 import type { ProductItemsChange } from "@waitron/menu";
 import { LitElement, html, nothing, type PropertyValues } from "lit";
@@ -158,7 +157,6 @@ export class ProductBrowser extends LitElement {
   @state() private destination = "";
   @state() private contents: FolderContents = "move_up";
   @state() private summaries: FolderSummary[] = [];
-  readonly #folderRead = new FirstListRead(this, () => this.summaryLoading && !this.operation);
   @state() private summaryLoading = false;
   @state() private summaryFailed: false | "failed" | "unreachable" = false;
   @state() private liveMenuBlockedChoice: FolderContents | null = null;
@@ -541,7 +539,7 @@ export class ProductBrowser extends LitElement {
     this.summaryFailed = false;
     this.liveMenuBlockedChoice = null;
     this.operationError = "";
-    if (selection.productIds.length) this.operation = "delete";
+    this.operation = "delete";
     if (!selection.categoryIds.length) return;
     this.summaryLoading = true;
     try {
@@ -553,11 +551,9 @@ export class ProductBrowser extends LitElement {
       this.summaries = current.categoryIds.map((id) =>
         summaries.find((summary) => summary.id === id)!,
       );
-      this.operation = "delete";
     } catch (error) {
       if (!this.operationSelection.productIds.length && !this.operationSelection.categoryIds.length)
         return;
-      this.operation = "delete";
       this.summaryFailed = isUnreachableReadError(error) ? "unreachable" : "failed";
     } finally {
       this.summaryLoading = false;
@@ -1155,8 +1151,6 @@ export class ProductBrowser extends LitElement {
         ${productSelectionBar({
           selecting: this.selecting,
           busy: this.summaryLoading || this.operationBusy,
-          slowFolders: this.#folderRead.view === "waiting",
-          readingFolders: this.summaryLoading && !this.operation,
           count: this.selected.length,
           hidden: this.hiddenSelected,
           deleteWaiting: this.#deleteWaiting,

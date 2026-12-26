@@ -411,6 +411,11 @@ export class ContentLanguagesScreen extends LitElement {
             </div>`
           : nothing
       }
+      ${
+        this.#gapRead.view === "waiting"
+          ? firstReadNotice("waiting", readStateCopy(currentLocale()), undefined, true)
+          : nothing
+      }
       <wt-data-table
         data-test="languages"
         wrap-to-fit
@@ -435,11 +440,6 @@ export class ContentLanguagesScreen extends LitElement {
           "row-refusal",
         )}</wt-data-table
       >
-      ${
-        this.#gapRead.view === "waiting"
-          ? firstReadNotice("waiting", readStateCopy(currentLocale()), undefined, true)
-          : nothing
-      }
       <p class="settings">
         ${t("content_languages.settings_hint")}
         ${

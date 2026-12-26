@@ -723,6 +723,9 @@ it("opens the chosen language's target read while completeness is still loading"
   ).toBeGreaterThan(0);
   await vi.advanceTimersByTimeAsync(4700);
   expect(q(el, "[data-stage=waiting]")?.textContent).toContain(readStateCopy("es-ES").waiting);
+  expect(q(el, "[data-stage=waiting]")!.getBoundingClientRect().bottom).toBeLessThan(
+    q(el, "wt-data-table")!.getBoundingClientRect().top,
+  );
   vi.useRealTimers();
   rowLink(el, "de").click();
   await flush(el);

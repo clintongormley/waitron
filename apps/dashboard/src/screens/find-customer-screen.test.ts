@@ -265,6 +265,22 @@ it("opens the failed link from the matching row without another booking read", a
   expect(request.mock.calls.filter(([url]) => url.endsWith("/bookings/b3"))).toHaveLength(1);
 });
 
+it("opens a matching row when a search answers after the link fails", async () => {
+  const result = Promise.withResolvers<ReturnType<typeof found>>();
+  const find = vi.fn(() => result.promise);
+  const { root, request } = await mountFind(find);
+  await type(root, "bo li");
+  await expect.poll(() => find.mock.calls.length).toBe(1);
+  request.mockRejectedValueOnce({ code: "connection.failed" });
+  visitBooking("/find/booking/b3");
+  await expect.poll(() => retryIn(root)).not.toBeNull();
+  result.resolve(found(ROWS));
+  await expect.poll(() => rows(root).length).toBe(8);
+  link(root, "Cancelled").click();
+  await expect.poll(() => facts(root)?.open).toBe(true);
+  expect(retryIn(root)).toBeNull();
+});
+
 it("drops a failed booking panel when leaving the address", async () => {
   const { root, request } = await mountFind(vi.fn());
   request.mockRejectedValueOnce({ code: "connection.failed" });
@@ -289,10 +305,28 @@ it("retries both failed reads from one panel during an outage", async () => {
       Array.from(at?.querySelectorAll<HTMLElement>("[data-first-read-retry]") ?? []),
     );
   expect(buttons()).toHaveLength(1);
+  expect(table(root)).toBeNull();
   buttons()[0]!.click();
   await expect.poll(() => facts(root)?.open).toBe(true);
   expect(find).toHaveBeenCalledTimes(2);
   expect(buttons()).toHaveLength(0);
+});
+
+it("names both failed reads when a search and linked booking fail on the server", async () => {
+  const failure = { code: "server.internal" };
+  const { root, request } = await mountFind(vi.fn().mockRejectedValue(failure));
+  await type(root, "bo li");
+  await expect
+    .poll(() => table(root)?.shadowRoot?.querySelector("[data-first-read-retry]"))
+    .toBeTruthy();
+  request.mockRejectedValueOnce(failure);
+  visitBooking("/find/booking/b3");
+  await expect
+    .poll(() => root.querySelector("[role=alert]")?.textContent)
+    .toContain("Search results could not be loaded.");
+  expect(root.querySelector("[role=alert]")?.textContent).toContain(
+    "Bookings could not be loaded.",
+  );
 });
 
 it("retries the table list without seating anyone or losing the search", async () => {

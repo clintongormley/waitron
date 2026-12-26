@@ -2910,22 +2910,14 @@ it("keeps the phone action bar in place while Delete reads a category", async ()
   const bar = el.shadowRoot!.querySelector('[data-test="selection-bar"]')!;
   const before = bar.getBoundingClientRect().height;
   await userEvent.click(selectionControl(el, "delete")!);
-  await vi.waitFor(() =>
-    expect(
-      el.shadowRoot!.querySelector('[data-folder-loading][slot="toolbar-bottom"]'),
-    ).not.toBeNull(),
-  );
-  const loading = el.shadowRoot!.querySelector('[data-folder-loading][slot="toolbar-bottom"]')!;
-  expect(loading.querySelector("[role=status]")?.textContent).toContain(
-    t("folders.summary_loading"),
-  );
-  expect(loading.querySelector("wt-placeholder")).toBeNull();
+  await expect
+    .poll(() => deleteRoot(el)?.querySelector(".status")?.textContent)
+    .toContain(t("folders.summary_loading"));
+  expect(el.shadowRoot!.querySelector('wt-spinner[slot="toolbar-bottom"]')).toBeNull();
   expect(selectionControl(el, "delete")!.hasAttribute("disabled")).toBe(true);
   expect(bar.getBoundingClientRect().height).toBeCloseTo(before, 0);
   summary.resolve();
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector('[data-folder-loading][slot="toolbar-bottom"]')).toBeNull(),
-  );
+  await expect.poll(() => operationConfirm(el)?.disabled).toBe(false);
 });
 
 export const dialog = (el: ProductBrowser) =>
@@ -3718,7 +3710,7 @@ it.each([
       ),
     );
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[data-folder-loading]")).toBeNull(),
+      expect(el.shadowRoot!.querySelector("wt-delete-dialog")?.loading).toBe(false),
     );
     expect(el.shadowRoot!.querySelector("fieldset")).toBeNull();
     expect(el.shadowRoot!.querySelector("input[name=contents]")).toBeNull();
@@ -3852,7 +3844,9 @@ it("asks before deleting a category holding only a disabled product, asking noth
   await selectKeys(el, ["folder:f"]);
   await press(el, "delete");
   await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
-  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-folder-loading]")).toBeNull());
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("wt-delete-dialog")?.loading).toBe(false),
+  );
   expect(el.shadowRoot!.querySelector("fieldset")).toBeNull();
   expect(dialog(el)!.textContent).not.toMatch(/disabl/i);
   expect(el.api.deleteProductItems).not.toHaveBeenCalled();
@@ -3884,7 +3878,7 @@ it.each([
     await press(el, "delete");
     await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[data-folder-loading]")).toBeNull(),
+      expect(el.shadowRoot!.querySelector("wt-delete-dialog")?.loading).toBe(false),
     );
     if (sentence === null) expect(el.shadowRoot!.querySelector("fieldset")).toBeNull();
     else expect(contentsLabels(el)[1]).toBe(sentence);
@@ -4718,7 +4712,7 @@ it("counts overlapping selected folders once in the delete consent", async () =>
     ),
   );
 });
-it("shows the slow notice and blocks confirmation while summaries are pending", async () => {
+it("opens Delete and blocks confirmation while summaries are pending", async () => {
   const el = await mountBrowser();
   let resolve!: (
     value: {
@@ -4737,23 +4731,14 @@ it("shows the slow notice and blocks confirmation while summaries are pending", 
       }),
   );
   await selectKeys(el, ["folder:d"]);
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-  try {
-    await press(el, "delete");
-    const notice = () => el.shadowRoot!.querySelector("[data-folder-loading] [data-stage=waiting]");
-    vi.advanceTimersByTime(4999);
-    await el.updateComplete;
-    expect(notice()).toBeNull();
-    vi.advanceTimersByTime(1);
-    await el.updateComplete;
-    expect(notice()).not.toBeNull();
-  } finally {
-    vi.useRealTimers();
-  }
-  expect(dialog(el)).toBeNull();
+  await press(el, "delete");
+  expect(dialog(el)?.open).toBe(true);
+  expect(operationConfirm(el)?.disabled).toBe(true);
   expect(el.api.deleteProductItems).not.toHaveBeenCalled();
   resolve([{ id: "d", folders: 1, products: 2, activeProducts: 2, routes: 0, ownRoutes: 0 }]);
-  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-folder-loading]")).toBeNull());
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("wt-delete-dialog")?.loading).toBe(false),
+  );
   expect(operationConfirm(el)!.getAttribute("disabled")).toBeNull();
 });
 
@@ -4845,7 +4830,8 @@ it("blocks duplicate reads and keeps a confirmed empty category open until its d
   );
   await selectKeys(el, ["folder:f"]);
   await press(el, "delete");
-  expect(dialog(el)).toBeNull();
+  expect(dialog(el)?.open).toBe(true);
+  expect(operationConfirm(el)?.disabled).toBe(true);
   await press(el, "delete");
   expect(el.api.summariseFolders).toHaveBeenCalledOnce();
   const summary = { id: "f", folders: 0, products: 0, activeProducts: 0, routes: 0, ownRoutes: 0 };
