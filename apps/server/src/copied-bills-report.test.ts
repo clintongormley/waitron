@@ -18,7 +18,7 @@ import {
   provisionBillVenue,
   send,
   tabWith,
-  tartaByReaderBody,
+  torteByReaderBody,
   type BillVenue,
 } from "./testing/bill-venue.js";
 import { printOrderForTest } from "./testing/issue-order.js";
@@ -312,7 +312,7 @@ it("a printed bill paid in part through Pay for items lists the reopened and spl
   const receipt = saleOf(billId).invoice;
   await mark();
   await answer(billId, { answer: "normal" });
-  const body = { ...(await tartaByReaderBody(venue, billId)), entry: undefined, method: "cash" };
+  const body = { ...(await torteByReaderBody(venue, billId)), entry: undefined, method: "cash" };
   const path = `/api/working-orders/${billId}/item-payments`;
   const paid = await send(venue.app, venue.cookie, "POST", path, { ...body, tendered: "18.00" });
   expect(paid.status, JSON.stringify(paid.json)).toBe(200);

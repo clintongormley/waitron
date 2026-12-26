@@ -48,7 +48,7 @@ import {
   seatedWith,
   send,
   tabWith,
-  tartaByReaderBody,
+  torteByReaderBody,
   type Answer,
 } from "./testing/bill-venue.js";
 import { cancelItemHttp, seedGivenAwayLine } from "./testing/cancel-line.js";
@@ -304,7 +304,7 @@ const closings: Record<string, Closing> = {
       ok(
         await post(
           `/api/working-orders/${tabId}/item-payments`,
-          await tartaByReaderBody(venue, tabId),
+          await torteByReaderBody(venue, tabId),
         ),
       ),
   },

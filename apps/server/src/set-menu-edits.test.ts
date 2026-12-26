@@ -80,7 +80,7 @@ useVenueDb({
       ]);
       // Below Flan's 5.00, so a send groups Flan alone into a Daily.
       daily = await setMenuOnFullMenu(tx, venue.tables.menuId, flan, "Daily menu", "4.00");
-      const tarta = venue.productId(TORTE);
+      const torte = venue.productId(TORTE);
       const unit = await createUnit(
         tx,
         {
@@ -92,8 +92,8 @@ useVenueDb({
         },
         venue.cfg.locale,
       );
-      await tx.update(products).set({ unitId: unit.id }).where(eq(products.id, tarta));
-      decimalUnitMenu = await setMenuOnFullMenu(tx, venue.tables.menuId, tarta, "Cake menu");
+      await tx.update(products).set({ unitId: unit.id }).where(eq(products.id, torte));
+      decimalUnitMenu = await setMenuOnFullMenu(tx, venue.tables.menuId, torte, "Cake menu");
       daily.versionId = decimalUnitMenu.versionId;
     });
   },

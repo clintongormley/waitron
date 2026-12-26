@@ -23,7 +23,7 @@ import {
   provisionBillVenue,
   seatedWith,
   send,
-  tartaByReaderBody,
+  torteByReaderBody,
   withTablePayFirst,
   type BillVenue,
 } from "./testing/bill-venue.js";
@@ -116,7 +116,7 @@ it.each(["cash", "reader", "manual", "split", "items", "moved"])(
       const url = `/api/working-orders/${id}`;
       const result =
         mode === "items"
-          ? await post(url + "/item-payments", await tartaByReaderBody(venue, id))
+          ? await post(url + "/item-payments", await torteByReaderBody(venue, id))
           : await post(
               url + "/payments",
               mode === "reader" || mode === "manual"

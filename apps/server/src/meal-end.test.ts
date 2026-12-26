@@ -401,7 +401,7 @@ describe("Print the bill", () => {
 
   it("warns of a dish not marked served, listing it as one the kitchen has, and issues nothing", async () => {
     const party = await seatedWith(venue, "Red wine bottle", TORTE);
-    const [wine, tarta] = await linesOf(party.tabId);
+    const [wine, torte] = await linesOf(party.tabId);
     await inTx(venue, (tx) =>
       markServed(tx, venue.cfg, party.partyId, [{ lineId: wine!.id, quantity: "1" }], {
         operatorId: venue.operatorId,
@@ -414,20 +414,20 @@ describe("Print the bill", () => {
       code: "meal_end.unserved_dishes",
       params: {
         workingOrderId: party.tabId,
-        dishes: [{ lineId: tarta!.id, dishName: TORTE, quantity: "1.000", released: true }],
+        dishes: [{ lineId: torte!.id, dishName: TORTE, quantity: "1.000", released: true }],
       },
     });
   });
 
   it("lists a weighed dish with its unit and code, and a counted one with neither", async () => {
     const party = await seatedWith(venue, "Red wine bottle", TORTE);
-    const [wine, tarta] = await linesOf(party.tabId);
+    const [wine, torte] = await linesOf(party.tabId);
     const kg = { unitName: { es: "kg" }, hardwareUnit: "kg" as const };
     await inTx(venue, (tx) =>
       tx
         .update(workingOrderLines)
         .set({ ...kg, soldInEach: false, countAsPortions: false, quantity: 200 })
-        .where(eq(workingOrderLines.id, tarta!.id)),
+        .where(eq(workingOrderLines.id, torte!.id)),
     );
 
     await refused(end(party), party.tabId, {
@@ -435,7 +435,7 @@ describe("Print the bill", () => {
       params: {
         dishes: [
           { lineId: wine!.id, dishName: "Red wine bottle", quantity: "1.000", released: true },
-          { lineId: tarta!.id, dishName: TORTE, quantity: "0.200", released: true, ...kg },
+          { lineId: torte!.id, dishName: TORTE, quantity: "0.200", released: true, ...kg },
         ],
       },
     });
@@ -461,13 +461,13 @@ describe("Print the bill", () => {
 
   it("lists a dish on hold as one the kitchen does not have", async () => {
     const party = await seatedHeldWith(venue, TORTE);
-    const [tarta] = await linesOf(party.tabId);
+    const [torte] = await linesOf(party.tabId);
 
     await refused(end(party), party.tabId, {
       code: "meal_end.unserved_dishes",
       params: {
         workingOrderId: party.tabId,
-        dishes: [{ lineId: tarta!.id, dishName: TORTE, quantity: "1.000", released: false }],
+        dishes: [{ lineId: torte!.id, dishName: TORTE, quantity: "1.000", released: false }],
       },
     });
   });
@@ -505,7 +505,7 @@ describe("Print the bill", () => {
     expect(answer).toMatchObject({ total: "30.00" });
   });
 
-  async function unsentTarta(billId: string, partyId: string, ownerId: string) {
+  async function unsentTorte(billId: string, partyId: string, ownerId: string) {
     await inTx(venue, (tx) =>
       saveDraft(tx, partyId, ownerId, {
         billId,
@@ -529,7 +529,7 @@ describe("Print the bill", () => {
   it("refuses a bill someone else is editing", async () => {
     const party = await seatedWith(venue, "Red wine bottle");
     await serveAll(party);
-    await unsentTarta(party.tabId, party.partyId, venue.adminId);
+    await unsentTorte(party.tabId, party.partyId, venue.adminId);
 
     await refused(end(party), party.tabId, {
       code: "draft.taken_over",
@@ -540,7 +540,7 @@ describe("Print the bill", () => {
   it("refuses the operator's own dishes not yet sent", async () => {
     const party = await seatedWith(venue, "Red wine bottle");
     await serveAll(party);
-    await unsentTarta(party.tabId, party.partyId, venue.operatorId);
+    await unsentTorte(party.tabId, party.partyId, venue.operatorId);
 
     await refused(end(party), party.tabId, {
       code: "bill.unsent_dishes",

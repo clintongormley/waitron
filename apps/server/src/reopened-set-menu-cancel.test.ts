@@ -46,12 +46,12 @@ useVenueDb({
     db.run(sql`update device_profiles set capabilities = json_insert(capabilities, '$[#]', 'print-receipt')
       where name = 'Counter till'`);
     await inTx(venue, async (tx) => {
-      const [tarta] = await tx
+      const [torte] = await tx
         .select({ menuId: menuItems.menuId, productId: menuItems.productId })
         .from(menuItems)
         .where(eq(menuItems.id, venue.offerFor(TORTE)));
-      const copy = await setMenuOnFullMenu(tx, tarta!.menuId, tarta!.productId!);
-      await priceSetMenuDish(tx, { ...copy, fullMenuId: tarta!.menuId }, { aLaCarte: 2000 });
+      const copy = await setMenuOnFullMenu(tx, torte!.menuId, torte!.productId!);
+      await priceSetMenuDish(tx, { ...copy, fullMenuId: torte!.menuId }, { aLaCarte: 2000 });
     });
   },
 });
@@ -194,25 +194,25 @@ it("lets a reopened bill holding a set menu take an order after a free dish is w
 
 it("keeps a set-menu dish whose service was wholly cancelled, its charge kept, in the basket", async () => {
   const { tabId } = await reopenedServed(TORTE, "Octopus");
-  const tarta = await line(tabId, TORTE);
-  expect(tarta).toMatchObject({ setMenuRole: "dish", lineTotal: 0 });
+  const torte = await line(tabId, TORTE);
+  expect(torte).toMatchObject({ setMenuRole: "dish", lineTotal: 0 });
 
   ok(
-    await cancelItemHttp(venue.db, venue.app, venue.supervisorTill, tabId, tarta.lineNo, "1", {
+    await cancelItemHttp(venue.db, venue.app, venue.supervisorTill, tabId, torte.lineNo, "1", {
       reasonId: await inTx(venue, (tx) => reasonIdOf(tx, CANCEL_REASON)),
       outcome: "keep_charge",
       preparationStarted: true,
     }),
   );
 
-  expect(await inTx(venue, (tx) => readLineCancellations(tx, [tarta.id]))).toEqual(
-    new Map([[tarta.id, tarta.quantity]]),
+  expect(await inTx(venue, (tx) => readLineCancellations(tx, [torte.id]))).toEqual(
+    new Map([[torte.id, torte.quantity]]),
   );
   const [links] = venue.db.all<{ count: number }>(
-    sql`select count(*) as count from sale_line_dishes where dish_line_id = ${tarta.id}`,
+    sql`select count(*) as count from sale_line_dishes where dish_line_id = ${torte.id}`,
   );
   expect(links!.count).toBe(1);
-  expect(await basketLineIds(tabId)).toContain(tarta.id);
+  expect(await basketLineIds(tabId)).toContain(torte.id);
 });
 
 it("groups a dish ordered after a kept dish into a new set menu, leaving the kept dish as it is", async () => {
@@ -280,8 +280,8 @@ it("takes a set menu's only course wholly off a reopened bill, the menu's charge
     return sale!.id;
   });
   ok(await reopenInPlace(venue, party.tabId));
-  const tarta = await line(party.tabId, TORTE);
-  expect(tarta).toMatchObject({ setMenuRole: "dish" });
+  const torte = await line(party.tabId, TORTE);
+  expect(torte).toMatchObject({ setMenuRole: "dish" });
 
   ok(
     await cancelItemHttp(
@@ -289,7 +289,7 @@ it("takes a set menu's only course wholly off a reopened bill, the menu's charge
       venue.app,
       venue.supervisorTill,
       party.tabId,
-      tarta.lineNo,
+      torte.lineNo,
       "1",
       {
         reasonId: await inTx(venue, (tx) => reasonIdOf(tx, CANCEL_REASON)),
@@ -303,7 +303,7 @@ it("takes a set menu's only course wholly off a reopened bill, the menu's charge
     "House salad",
   ]);
   expect(await line(party.tabId, TORTE)).toMatchObject({
-    id: tarta.id,
+    id: torte.id,
     lineTotal: 0,
     setMenuRole: null,
   });

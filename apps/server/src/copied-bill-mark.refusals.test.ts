@@ -31,7 +31,7 @@ import {
   seatedWith,
   statusOf,
   strandedPending,
-  tartaByReaderBody,
+  torteByReaderBody,
   type BillVenue,
 } from "./testing/bill-venue.js";
 import {
@@ -194,7 +194,7 @@ function paymentPreview(billId: string) {
 
 async function itemsBody(billId: string) {
   return {
-    ...(await tartaByReaderBody(venue, billId)),
+    ...(await torteByReaderBody(venue, billId)),
     entry: undefined,
     method: "cash",
     tendered: "18.00",
@@ -501,7 +501,7 @@ describe("a marked bill's dishes stay on it until it is answered", () => {
     return id;
   }
 
-  async function tarta(billId: string): Promise<string[]> {
+  async function torte(billId: string): Promise<string[]> {
     return [await lineIdOf(venue, billId, 2)];
   }
 
@@ -549,7 +549,7 @@ describe("a marked bill's dishes stay on it until it is answered", () => {
           run: async () =>
             post(`/api/bills/${marked}/move-dishes`, {
               toBillId: null,
-              lineIds: await tarta(marked),
+              lineIds: await torte(marked),
               expectedPartyRevision: partyRevision(partyId),
             }),
         };
@@ -566,7 +566,7 @@ describe("a marked bill's dishes stay on it until it is answered", () => {
           run: async () =>
             post(`/api/bills/${marked}/move-dishes`, {
               toBillId: into,
-              lineIds: await tarta(marked),
+              lineIds: await torte(marked),
               expectedPartyRevision: partyRevision(partyId),
             }),
         };
@@ -580,7 +580,7 @@ describe("a marked bill's dishes stay on it until it is answered", () => {
         const from = await freshBill(partyId);
         const moved = await post(`/api/bills/${marked}/move-dishes`, {
           toBillId: from,
-          lineIds: await tarta(marked),
+          lineIds: await torte(marked),
           expectedPartyRevision: partyRevision(partyId),
         });
         expect(moved.status, JSON.stringify(moved.json)).toBe(200);
@@ -607,7 +607,7 @@ describe("a marked bill's dishes stay on it until it is answered", () => {
           run: async () =>
             post(`/api/bills/${marked}/move-dishes`, {
               toTableId: tableId,
-              lineIds: await tarta(marked),
+              lineIds: await torte(marked),
               expectedPartyRevision: partyRevision(partyId),
             }),
         };
@@ -631,7 +631,7 @@ describe("a marked bill's dishes stay on it until it is answered", () => {
               tableId,
               selection: {
                 wholeBillIds: [],
-                loose: [{ billId: marked, lineIds: await tarta(marked) }],
+                loose: [{ billId: marked, lineIds: await torte(marked) }],
               },
               expectedPartyRevision: partyRevision(partyId),
             }),

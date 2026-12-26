@@ -23,7 +23,7 @@ import {
   seatedWith,
   send,
   takeContribution,
-  tartaByReaderBody,
+  torteByReaderBody,
   type BillVenue,
 } from "./testing/bill-venue.js";
 import { cancelItemHttp, cancelReasonId } from "./testing/cancel-line.js";
@@ -99,7 +99,7 @@ const keepAsTip = (billId: string, overpaid: string) =>
 /** Pays for the bill's second dish on a bill of its own. */
 async function paySecondDishApart(billId: string, price: string) {
   const path = `/api/working-orders/${billId}/item-payments`;
-  const body = await tartaByReaderBody(venue, billId, price);
+  const body = await torteByReaderBody(venue, billId, price);
   expectOk(await send(venue.app, venue.cookie, "POST", path, body));
 }
 

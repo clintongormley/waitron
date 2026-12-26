@@ -36,7 +36,7 @@ import {
   seatedWith,
   send,
   statusOf,
-  tartaByReaderBody,
+  torteByReaderBody,
   type Answer,
   type BillVenue,
 } from "./testing/bill-venue.js";
@@ -401,7 +401,7 @@ describe("a bill with no receipt cancelled while its guests' money is held", () 
     const bill = await nothingServed();
     venue.card.stallNextCollect();
     const itemsPath = `/api/working-orders/${bill.tabId}/item-payments`;
-    const items = await tartaByReaderBody(venue, bill.tabId, "10.00");
+    const items = await torteByReaderBody(venue, bill.tabId, "10.00");
     expect((await send(venue.app, venue.cookie, "POST", itemsPath, items)).json).toMatchObject({
       payment: { outcome: "timeout" },
     });
@@ -450,7 +450,7 @@ describe("a cancelled bill waiting for its refunds takes nothing new", () => {
     expect(recordCount()).toBe(before);
   });
 
-  const tarta = () => [{ menuItemId: venue.offerFor(TORTE), quantity: "1" }];
+  const torte = () => [{ menuItemId: venue.offerFor(TORTE), quantity: "1" }];
   const editOf = (bill: Bill) => inTx(venue, (tx) => readBillEditState(tx, bill.tabId));
   const saves = {
     basket: async (bill: Bill) => {
@@ -461,7 +461,7 @@ describe("a cancelled bill waiting for its refunds takes nothing new", () => {
       return send(venue.app, venue.cookie, "PUT", `/api/working-orders/${bill.tabId}`, {
         ...held,
         expectedEdit: await editOf(bill),
-        lines: tarta(),
+        lines: torte(),
       });
     },
     draft: async (bill: Bill) =>
@@ -470,7 +470,7 @@ describe("a cancelled bill waiting for its refunds takes nothing new", () => {
         draftId: null,
         revision: 0,
         expectedEdit: await editOf(bill),
-        lines: tarta(),
+        lines: torte(),
       }),
   };
 

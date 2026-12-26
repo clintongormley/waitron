@@ -331,10 +331,10 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
 
     const third = await moveToNewBill(party, newBill, TORTE);
     const wine = await printBill(party, newBill);
-    const tarta = await printBill(party, third);
+    const torte = await printBill(party, third);
 
-    expect([wine.status, tarta.status]).toEqual([200, 200]);
-    expect([wine.json.total, tarta.json.total]).toEqual(["30.00", "18.00"]);
+    expect([wine.status, torte.status]).toEqual([200, 200]);
+    expect([wine.json.total, torte.json.total]).toEqual(["30.00", "18.00"]);
   });
 
   it("the credited ticket still reprints its dishes", async () => {
@@ -375,7 +375,7 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
     const party = await seat("Red wine bottle", TORTE);
     expect((await serve(party, party.tabId, "Red wine bottle")).status).toBe(200);
     expect((await printBill(party, party.tabId, true)).status).toBe(200);
-    const tarta = (await dishesOf(party.tabId)).find((line) => line.name === TORTE)!;
+    const torte = (await dishesOf(party.tabId)).find((line) => line.name === TORTE)!;
 
     const refused = await expectRefused(party.tabId, () => split(party.tabId), {
       status: 409,
@@ -384,7 +384,7 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
 
     expect(refused.json.params).toEqual({
       workingOrderId: party.tabId,
-      dishes: [{ lineId: tarta.id, dishName: "Torte", quantity: "1.000", released: true }],
+      dishes: [{ lineId: torte.id, dishName: "Torte", quantity: "1.000", released: true }],
       canStop: true,
     });
     expect((await serve(party, party.tabId, TORTE)).status).toBe(200);
@@ -1052,13 +1052,13 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
 
     expect(answer.status).toBe(200);
     const newBill = answer.json.billId as string;
-    const tarta = (await dishesOf(newBill)).find((line) => line.name === TORTE)!;
+    const torte = (await dishesOf(newBill)).find((line) => line.name === TORTE)!;
     expect(
       await inTx(venue, (tx) =>
         tx
           .select({ quantity: lineServiceCancellations.quantity })
           .from(lineServiceCancellations)
-          .where(eq(lineServiceCancellations.lineId, tarta.id)),
+          .where(eq(lineServiceCancellations.lineId, torte.id)),
       ),
     ).toEqual([{ quantity: 1000 }]);
     const reprinted = await printBill(party, newBill);
@@ -2016,7 +2016,7 @@ describe("Reopen bill on a bill its party left unpaid", () => {
   }
 
   /** Torte goes to a station of its own with a printer, for this test only. */
-  async function tartaAtPrintingStation() {
+  async function torteAtPrintingStation() {
     const cell = await inTx(venue, async (tx) => {
       const stationId = (await createStation(tx, { name: `Pastry ${randomUUID()}` })).id;
       const printer = await createPrinter(tx, {
@@ -2025,8 +2025,8 @@ describe("Reopen bill on a bill its party left unpaid", () => {
         pollId: randomUUID(),
       });
       await attachPrinterToStation(tx, { stationId, printerId: printer.id });
-      const tarta = tx.all<{ id: string }>(sql`select id from products where name = ${TORTE}`)[0]!;
-      const cell = { row: { kind: "product" as const, productId: tarta.id }, zoneId: null };
+      const torte = tx.all<{ id: string }>(sql`select id from products where name = ${TORTE}`)[0]!;
+      const cell = { row: { kind: "product" as const, productId: torte.id }, zoneId: null };
       await setRoutingCell(tx, cell, { kind: "station", stationId });
       return cell;
     });
@@ -2070,7 +2070,7 @@ describe("Reopen bill on a bill its party left unpaid", () => {
   });
 
   it("reopens a departed bill whose party closed onto a free table, as a new party, crediting its receipt, with no kitchen job and no moved slip printed", async () => {
-    await tartaAtPrintingStation();
+    await torteAtPrintingStation();
     const unsent = kitchenSent();
     const party = await departed(venue, TORTE);
     expect(partyOfBill(party.tabId).state).toBe("closed");
@@ -2192,7 +2192,7 @@ describe("Reopen bill on a bill its party left unpaid", () => {
   });
 
   it("reopens a departed bill whose party closed onto the counter, crediting its receipt, named for its table in the counter's zone, with nothing sent to the kitchen", async () => {
-    await tartaAtPrintingStation();
+    await torteAtPrintingStation();
     const party = await departed(venue, TORTE);
     const receipt = await invoiceOf(party.tabId);
     const [table] = venue.db.all<{ label: string }>(
@@ -2291,7 +2291,7 @@ describe("Reopen bill on a bill its party left unpaid", () => {
   });
 
   it("leaves the departed party's kitchen note behind when its bill is reopened onto a seated table, telling the kitchen nothing", async () => {
-    await tartaAtPrintingStation();
+    await torteAtPrintingStation();
     const party = await departed(venue, TORTE);
     const receipt = await invoiceOf(party.tabId);
     await inTx(venue, (tx) => writeKitchenNote(tx, { partyId: party.partyId }, 0, "No salt"));
@@ -2345,13 +2345,13 @@ describe("Reopen bill on a bill its party left unpaid", () => {
 describe("servedOrCharged", () => {
   it("leaves out the rows an unpaid departure wrote for the dishes it stopped", async () => {
     const party = await departed(venue, TORTE);
-    const [tarta] = await dishesOf(party.tabId);
+    const [torte] = await dishesOf(party.tabId);
     expect(
       await inTx(venue, (tx) =>
         tx
           .select({ quantity: lineServiceCancellations.quantity })
           .from(lineServiceCancellations)
-          .where(eq(lineServiceCancellations.lineId, tarta!.id)),
+          .where(eq(lineServiceCancellations.lineId, torte!.id)),
       ),
     ).toEqual([{ quantity: 1000 }]);
 
@@ -2360,10 +2360,10 @@ describe("servedOrCharged", () => {
 
   it("leaves out a departure's row written at its very time, and counts one kept before it", async () => {
     const party = await departed(venue, TORTE);
-    const [tarta] = await dishesOf(party.tabId);
+    const [torte] = await dishesOf(party.tabId);
     const keptAt = (at: SQL) =>
       venue.db.run(
-        sql`update line_service_cancellations set cancelled_at = ${at} where line_id = ${tarta!.id}`,
+        sql`update line_service_cancellations set cancelled_at = ${at} where line_id = ${torte!.id}`,
       );
 
     keptAt(
@@ -2372,7 +2372,7 @@ describe("servedOrCharged", () => {
     expect(await inTx(venue, (tx) => servedOrCharged(tx, party.tabId))).toEqual([]);
     keptAt(sql`${"2000-01-01T00:00:00.000Z"}`);
     expect(await inTx(venue, (tx) => servedOrCharged(tx, party.tabId))).toEqual([
-      { lineId: tarta!.id, dishName: "Torte", quantity: "1.000" },
+      { lineId: torte!.id, dishName: "Torte", quantity: "1.000" },
     ]);
   });
 
@@ -2393,10 +2393,10 @@ describe("servedOrCharged", () => {
     );
     expect(cancelled.status, JSON.stringify(cancelled.json)).toBe(200);
     await serve(party, party.tabId, "Small beer");
-    const [tarta, beer] = await dishesOf(party.tabId);
+    const [torte, beer] = await dishesOf(party.tabId);
 
     expect(await inTx(venue, (tx) => servedOrCharged(tx, party.tabId))).toEqual([
-      { lineId: tarta!.id, dishName: "Torte", quantity: "1.000" },
+      { lineId: torte!.id, dishName: "Torte", quantity: "1.000" },
       { lineId: beer!.id, dishName: "Small beer", quantity: "1.000" },
     ]);
   });

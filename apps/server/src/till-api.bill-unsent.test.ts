@@ -199,14 +199,14 @@ it("still answers when a bill's saved dish can no longer be sold, leaving that b
   const { partyId, first, second } = await table(true);
   await saveDraft(partyId, first, [TORTE]);
   await saveDraft(partyId, second!, ["Small beer"]);
-  const tarta = await venue.db
+  const torte = await venue.db
     .select({ id: products.id })
     .from(products)
     .where(eq(products.name, TORTE));
   const logged: Parameters<Logger>[] = [];
   const app: Hono = venue.appWith({ log: (...line) => void logged.push(line) });
   try {
-    await inTx(venue, (tx) => updateProduct(tx, tarta[0]!.id, { available: false }));
+    await inTx(venue, (tx) => updateProduct(tx, torte[0]!.id, { available: false }));
     const bills = await billList(partyId, app);
     expect(unsentOf(bills, first)).toBeUndefined();
     expect(unsentOf(bills, second!)).toBe("3.00");
@@ -214,7 +214,7 @@ it("still answers when a bill's saved dish can no longer be sold, leaving that b
       ["warn", "bill.unsent_unpriced", { billId: first, errorCode: "product.unavailable" }],
     ]);
   } finally {
-    await inTx(venue, (tx) => updateProduct(tx, tarta[0]!.id, { available: true }));
+    await inTx(venue, (tx) => updateProduct(tx, torte[0]!.id, { available: true }));
   }
 });
 

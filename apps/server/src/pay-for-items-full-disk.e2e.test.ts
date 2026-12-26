@@ -101,7 +101,7 @@ function lineNamed(billId: string, name: string): string {
 }
 
 /** Pay for items of one Torte in cash, as the till sends it now. */
-async function tartaInCash(party: { partyId: string; tabId: string }) {
+async function torteInCash(party: { partyId: string; tabId: string }) {
   return {
     submissionId: randomUUID(),
     picks: [{ lineId: lineNamed(party.tabId, TORTE) }],
@@ -141,7 +141,7 @@ it("on a full disk, a large bill's Pay for items preview answers its figure and 
     TORTE,
     ...Array.from({ length: 300 }, (_, i) => (i % 2 === 0 ? "Croquettes" : "Small beer")),
   );
-  const body = await tartaInCash(party);
+  const body = await torteInCash(party);
   const { app, stop } = wiredForFullDisk();
   fillFromAnEmptyLog(small);
 
@@ -157,7 +157,7 @@ it("on a full disk, a printed bill's Pay for items preview answers its figure no
     venue,
     await seatedWith(venue, TORTE, ...Array.from({ length: 300 }, () => "Small beer")),
   );
-  const body = await tartaInCash(party);
+  const body = await torteInCash(party);
   const { app, stop } = wiredForFullDisk();
   fillFromAnEmptyLog(small);
 
