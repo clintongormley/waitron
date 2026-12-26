@@ -60,21 +60,21 @@ describe("finding a guest", () => {
   });
 
   it("looks for a typed email whole, never for its words apart", async () => {
-    const whole = await saveGuest(suite.db, "Ana", "marta.ruiz12@mail.example.com");
+    const whole = await saveGuest(suite.db, "Amy", "marcy.reed12@mail.example.com");
     // Every word typed, but not in a row.
     const spread = await withTransaction(suite.db, async (tx) => {
-      const { id } = await seedWorkingOrder(tx, { label: "Marta Ruiz12" });
+      const { id } = await seedWorkingOrder(tx, { label: "Marcy Reed12" });
       await guestOf(tx, id, "Bruno", "bruno@mail.example.com");
       return id;
     });
-    const mixed = await saveGuest(suite.db, "Ruiz12 Marta", "hello@mail.example.com");
+    const mixed = await saveGuest(suite.db, "Reed12 Marcy", "hello@mail.example.com");
     const { list } = await readyList();
-    const typed = ["marta.ruiz12@mail.example.com", "Marta.Ruiz12@mail.exa", "ruiz12@mail"];
+    const typed = ["marcy.reed12@mail.example.com", "Marcy.Reed12@mail.exa", "reed12@mail"];
     for (const text of typed) expect(await list.find(text), text).toEqual([whole]);
-    expect(await list.find("marta.ruiz12@mail.example.com ana")).toEqual([whole]);
-    expect(await list.find("uiz12@mail.example.com")).toEqual([]);
+    expect(await list.find("marcy.reed12@mail.example.com amy")).toEqual([whole]);
+    expect(await list.find("eed12@mail.example.com")).toEqual([]);
     const all = [whole, spread, mixed].sort();
-    for (const text of ["marta.ruiz12", "marta ruiz12 mail example com", "@mail.example.com"])
+    for (const text of ["marcy.reed12", "marcy reed12 mail example com", "@mail.example.com"])
       expect((await list.find(text))?.sort(), text).toEqual(all);
     await deleteGuest(whole);
     for (const text of typed) expect(await list.find(text), text).toEqual([]);
@@ -84,24 +84,24 @@ describe("finding a guest", () => {
     const together = await saveGuest(suite.db, "Guest 612345678");
     const apart = await saveGuest(suite.db, "Room 612 at 345");
     const { list } = await readyList();
-    const spaced = await saveGuest(suite.db, "Lucia +34 700 111 222");
+    const spaced = await saveGuest(suite.db, "Alice +34 700 111 222");
     // "345" starts with "34", so the second stands for every piece typed.
     for (const typed of ["+34 612 345", "612 345"])
       expect((await list.find(typed))?.sort(), typed).toEqual([together, apart].sort());
     await deleteGuest(together);
     expect(await list.find("612 345")).toEqual([apart]);
-    expect(await list.find("lucia +34 700 111 222")).toEqual([spaced]);
+    expect(await list.find("alice +34 700 111 222")).toEqual([spaced]);
   });
 
   it("takes typed quotes, stars and search commands as text", async () => {
-    const marta = await saveGuest(suite.db, "Marta Ruiz", "marta@example.com");
+    const marcy = await saveGuest(suite.db, "Marcy Reed", "marcy@example.com");
     const { list, failures } = await readyList();
-    expect(await list.find(`"mar*" 'ruiz' ; --`)).toEqual([marta]);
+    expect(await list.find(`"mar*" 'reed' ; --`)).toEqual([marcy]);
     for (const typed of [
-      `marta" OR "ruiz`,
-      "marta OR ruiz",
-      "line:marta",
-      "NEAR(marta ruiz)",
+      `marcy" OR "reed`,
+      "marcy OR reed",
+      "line:marcy",
+      "NEAR(marcy reed)",
       "^x",
     ])
       expect(await list.find(typed)).toEqual([]);
@@ -118,20 +118,20 @@ describe("following what is saved", () => {
     const held = openList({
       pause: async () => {
         if (++pauses !== 2) return;
-        await changeGuest(suite.db, ids[0]!, { name: "Marta Early" });
+        await changeGuest(suite.db, ids[0]!, { name: "Marcy Early" });
         await deleteGuest(ids[1]!);
-        late = await saveGuest(suite.db, "Marta Late");
+        late = await saveGuest(suite.db, "Marcy Late");
       },
     });
     const build = held.list.refresh(running());
     expect(held.list.state()).toBe("preparing");
-    expect(await held.list.find("marta")).toBeUndefined();
+    expect(await held.list.find("marcy")).toBeUndefined();
     await build;
     expect(pauses).toBeGreaterThan(2);
     // Before any search, which would write the changes itself.
-    const built = held.lines().filter(({ line }) => String(line).includes("marta"));
+    const built = held.lines().filter(({ line }) => String(line).includes("marcy"));
     expect(built.map(({ id }) => id).sort()).toEqual([ids[0], late].sort());
-    expect((await held.list.find("marta"))?.sort()).toEqual([ids[0], late].sort());
+    expect((await held.list.find("marcy"))?.sort()).toEqual([ids[0], late].sort());
     expect(await held.list.find("regular")).toHaveLength(298);
     await expectSameWhenBuiltAgain(held);
   });
@@ -152,8 +152,8 @@ describe("following what is saved", () => {
     const [moved, taken] = [ids[0]!, ids[299]!];
     await deleteGuest(moved);
     await withTransaction(suite.db, (tx) => tx.update(collectionSchedule).set({ email: "" }));
-    await changeGuest(suite.db, taken, { orderId: moved, name: "Marta" });
-    expect(await held.list.find("marta")).toEqual([moved]);
+    await changeGuest(suite.db, taken, { orderId: moved, name: "Marcy" });
+    expect(await held.list.find("marcy")).toEqual([moved]);
     expect(held.failures).toEqual([]);
     await expectSameWhenBuiltAgain(held);
   });
@@ -163,12 +163,12 @@ describe("following what is saved", () => {
 
     it("a sale that fails leaves no words", async () => {
       const held = await readyList();
-      const id = await saveGuest(suite.db, "Ana");
+      const id = await saveGuest(suite.db, "Amy");
       const written = moment();
       const refuse = moment();
       const sale = withTransaction(suite.db, async (tx) => {
-        await tx.update(collectionSchedule).set({ name: "Marta" });
-        await addGuest(tx, "Marta");
+        await tx.update(collectionSchedule).set({ name: "Marcy" });
+        await addGuest(tx, "Marcy");
         written.come();
         await refuse.reached;
         throw new Error("the sale fails");
@@ -176,32 +176,32 @@ describe("following what is saved", () => {
       const failed = expect(sale).rejects.toThrow("the sale fails");
       await written.reached;
       try {
-        expect(await held.list.find("marta")).toEqual([]);
-        expect(await held.list.find("ana")).toEqual([id]);
+        expect(await held.list.find("marcy")).toEqual([]);
+        expect(await held.list.find("amy")).toEqual([id]);
       } finally {
         refuse.come();
         await failed;
       }
-      expect(await held.list.find("marta")).toEqual([]);
-      expect(await held.list.find("ana")).toEqual([id]);
+      expect(await held.list.find("marcy")).toEqual([]);
+      expect(await held.list.find("amy")).toEqual([id]);
       await expectSameWhenBuiltAgain(held);
     });
 
     it("a blanked guest is no longer found", async () => {
-      const id = await saveGuest(suite.db, "Marta Ruiz", "marta@example.org");
+      const id = await saveGuest(suite.db, "Marcy Reed", "marcy@example.org");
       const held = await readyList();
       await changeGuest(suite.db, id, { name: "" });
-      expect(await held.list.find("ruiz")).toEqual([]);
-      expect(await held.list.find("marta")).toEqual([id]);
+      expect(await held.list.find("reed")).toEqual([]);
+      expect(await held.list.find("marcy")).toEqual([id]);
       await changeGuest(suite.db, id, { email: "" });
-      expect(await held.list.find("marta")).toEqual([]);
+      expect(await held.list.find("marcy")).toEqual([]);
       expect(held.lines()).toEqual([]);
       await expectSameWhenBuiltAgain(held);
     });
 
     it("a deleted row's place, taken by a new row, finds only the new one", async () => {
-      await saveGuest(suite.db, "Ana");
-      const old = await saveGuest(suite.db, "Marta");
+      await saveGuest(suite.db, "Amy");
+      const old = await saveGuest(suite.db, "Marcy");
       const held = await readyList();
       const place = () =>
         suite.db.get<{ n: number }>(sql`select max(rowid) as n from working_orders`)!.n;
@@ -215,7 +215,7 @@ describe("following what is saved", () => {
       await deleteOrder(old);
       const taker = await saveGuest(suite.db, "Bruno");
       expect(place()).toBe(before);
-      expect(await held.list.find("marta")).toEqual([]);
+      expect(await held.list.find("marcy")).toEqual([]);
       expect(await held.list.find("bruno")).toEqual([taker]);
       await deleteOrder(taker);
       expect(await held.list.find("bruno")).toEqual([]);
@@ -230,22 +230,22 @@ describe("when the list fails", () => {
   it("the sale is saved, the search has no answer, and the next pass builds the list", async () => {
     const held = await readyList();
     held.opened[0]!.close();
-    const id = await saveGuest(suite.db, "Marta");
+    const id = await saveGuest(suite.db, "Marcy");
     expect(held.list.state()).toBe("ready");
-    expect(await held.list.find("marta")).toBeUndefined();
+    expect(await held.list.find("marcy")).toBeUndefined();
     expect(held.failures).toHaveLength(1);
     expect(held.list.state()).toBe("failed");
-    expect(await held.list.find("marta")).toBeUndefined();
+    expect(await held.list.find("marcy")).toBeUndefined();
     await held.list.refresh(running());
     expect(held.list.state()).toBe("ready");
-    expect(await held.list.find("marta")).toEqual([id]);
+    expect(await held.list.find("marcy")).toEqual([id]);
     expect(held.failures).toHaveLength(1);
   });
 
   it("a pass that cannot write what changed throws the list away", async () => {
     const held = await readyList();
     held.opened[0]!.close();
-    await saveGuest(suite.db, "Marta");
+    await saveGuest(suite.db, "Marcy");
     await expect(held.list.refresh(running())).rejects.toThrow("database is not open");
     expect(held.list.state()).toBe("failed");
   });

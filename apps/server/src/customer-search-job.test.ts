@@ -67,7 +67,7 @@ it("a stop during the build ends it", async () => {
   expect(opened[0]!.isOpen).toBe(false);
   expect(list.state()).toBe("preparing");
   expect(await list.find("regular")).toBeUndefined();
-  await changeGuest(suite.db, ids[0]!, { name: "Marta" });
+  await changeGuest(suite.db, ids[0]!, { name: "Marcy" });
 });
 
 it("a stop closes a finished list", async () => {
@@ -94,23 +94,23 @@ it("a failed build throws the list away, the next sale saves, and the next pass 
   );
   expect(list.state()).toBe("failed");
   expect(await list.find("regular")).toBeUndefined();
-  await changeGuest(suite.db, ids[0]!, { name: "Marta" });
+  await changeGuest(suite.db, ids[0]!, { name: "Marcy" });
   expect(waits[0]!.ms).toBe(5_000);
   waits[0]!.end();
   await vi.waitFor(() => expect(list.state()).toBe("ready"));
-  expect(await list.find("marta")).toEqual([ids[0]]);
+  expect(await list.find("marcy")).toEqual([ids[0]]);
   expect(await list.find("regular")).toHaveLength(299);
 });
 
 it("a change to a table it copies wakes it", async () => {
   const { waits, lines } = startJob();
   await vi.waitFor(() => expect(waits).toHaveLength(1));
-  await changeGuest(suite.db, ids[0]!, { name: "Marta" });
+  await changeGuest(suite.db, ids[0]!, { name: "Marcy" });
   // The runner's shortest wait between two passes.
   await vi.waitFor(() => expect(waits).toHaveLength(2));
   waits[1]!.end();
   await vi.waitFor(() =>
-    expect(lines()[0]).toMatchObject({ line: expect.stringContaining("marta") }),
+    expect(lines()[0]).toMatchObject({ line: expect.stringContaining("marcy") }),
   );
 });
 

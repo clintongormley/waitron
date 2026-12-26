@@ -81,7 +81,7 @@ const book = (values: Partial<typeof bookings.$inferInsert> = {}) =>
         bookingDate: addDay(venueToday(), 1),
         bookingTime: "21:00:00",
         partySize: 4,
-        contactName: "Marta Ruiz",
+        contactName: "Marcy Reed",
         contactPhone: PHONE,
         createdBy: venue.adminId,
         ...values,
@@ -153,13 +153,13 @@ describe("one row for each visit", () => {
     const { tableId } = await seatedWith(venue, TORTE);
     const id = await book({ tableId, notes: "Window" });
     const saleId = await deposit(id, tableId);
-    const { rows } = await find("marta 612345678");
+    const { rows } = await find("marcy 612345678");
     expect(rows).toMatchObject([
       {
         id,
         part: "coming",
         coming: true,
-        customer: { name: "Marta Ruiz", detail: PHONE },
+        customer: { name: "Marcy Reed", detail: PHONE },
         order: null,
         booking: {
           bookingTime: "21:00:00",
@@ -186,7 +186,7 @@ describe("one row for each visit", () => {
       {
         id: tabId,
         part: "past",
-        customer: { name: "Marta Ruiz", detail: PHONE },
+        customer: { name: "Marcy Reed", detail: PHONE },
         order: { status: "open", online: false },
         booking: { id, status: "seated", payments: [{ saleId }] },
       },
@@ -203,7 +203,7 @@ describe("one row for each visit", () => {
     const { tabId } = await seatedOn(id);
     await inTx(venue, (tx) => guestOf(tx, tabId, "Bo Li", "bo.li@example.org"));
     const customer = async (text: string) => (await find(text)).rows[0]!.customer;
-    expect(await customer("ruiz")).toEqual({ name: "Marta Ruiz", detail: null });
+    expect(await customer("reed")).toEqual({ name: "Marcy Reed", detail: null });
     const bo = { name: "Bo Li", detail: "bo.li@example.org" };
     for (const text of ["li bo", "bo.li@example.org"]) expect(await customer(text)).toEqual(bo);
     await numberOrder(tabId, 1187);
@@ -223,24 +223,24 @@ describe("one row for each visit", () => {
   );
 
   it.each([
-    ["rosa 12", "Rosa Gil", "633 333 333"],
-    ["633333333 F/1234", "Rosa Gil", "633 333 333"],
-    ["633 333 333 F/1234", "Rosa Gil", "633 333 333"],
+    ["rose 12", "Rose Fox", "633 333 333"],
+    ["633333333 F/1234", "Rose Fox", "633 333 333"],
+    ["633 333 333 F/1234", "Rose Fox", "633 333 333"],
     ["F/1234", "Acme SL", "F/1234"],
     ["12", "Acme SL", "F/1234"],
     ["acme F/1234", "Acme SL", "F/1234"],
     ["terrace 1234", "Acme SL", "F/1234"],
-    ["612 345 678 F/1234", "Marta", "612 345 678"],
-    ["612345678 F/1234", "Marta", "612 345 678"],
-    ["rosa 77", "Rosa Gil", "77"],
+    ["612 345 678 F/1234", "Marcy", "612 345 678"],
+    ["612345678 F/1234", "Marcy", "612 345 678"],
+    ["rose 77", "Rose Fox", "77"],
   ])("for %s, one person's name and their own detail or invoice", (typed, name, detail) => {
-    const rosa = { name: "Rosa Gil", detail: "633 333 333" };
-    const marta = { name: "Marta", detail: "612 345 678" };
+    const rose = { name: "Rose Fox", detail: "633 333 333" };
+    const marcy = { name: "Marcy", detail: "612 345 678" };
     // Its tax number holds "12" and "345" as well.
     const acme = { name: "Acme SL", detail: REISSUE_CUSTOMER.taxId, invoice: "F/1234" };
     for (const known of [
-      [rosa, acme, marta],
-      [acme, marta, rosa],
+      [rose, acme, marcy],
+      [acme, marcy, rose],
     ]) {
       const found = chosenCustomer(known, ["77", "F/1234"], searchQuestion(typed, "34"), "34");
       expect(found.customer).toEqual({ name, detail });
@@ -249,16 +249,16 @@ describe("one row for each visit", () => {
   });
 
   it("a table's number that starts an invoice's does not give the row to its customer", () => {
-    const rosa = { name: "Rosa Gil", detail: "633 333 333" };
-    const known = [rosa, { name: "Acme SL", detail: null, invoice: "F/1234" }];
+    const rose = { name: "Rose Fox", detail: "633 333 333" };
+    const known = [rose, { name: "Acme SL", detail: null, invoice: "F/1234" }];
     const question = searchQuestion("terrace 12", "34");
-    expect(chosenCustomer(known, ["F/1234"], question, "34").customer).toEqual(rosa);
+    expect(chosenCustomer(known, ["F/1234"], question, "34").customer).toEqual(rose);
   });
 
   it("shows the phone that was typed, not a number that one of its pieces starts", () => {
-    const marta = { name: "Marta", detail: "612 34 56 78" };
+    const marcy = { name: "Marcy", detail: "612 34 56 78" };
     const question = searchQuestion("612 34 56 78", "34");
-    expect(chosenCustomer([marta], ["3412"], question, "34").customer).toEqual(marta);
+    expect(chosenCustomer([marcy], ["3412"], question, "34").customer).toEqual(marcy);
   });
 
   it("shows where a receipt was emailed only to whoever may export invoices", async () => {
@@ -296,7 +296,7 @@ describe("the order of the rows", () => {
   it("coming up soonest first, past latest first, the exact number before both", async () => {
     const find = await finder();
     const today = venueToday();
-    const contactName = "Marta 1187";
+    const contactName = "Marcy 1187";
     const booked = (days: number, values = {}) =>
       book({ bookingDate: addDay(today, days), contactName, ...values });
     const later = await booked(9);
@@ -343,18 +343,18 @@ describe("the order of the rows", () => {
   ])("places a booking on the day the clocks change: %s", async (_what, day, time, at) => {
     const find = await finder();
     await book({ bookingDate: day, bookingTime: time });
-    expect((await find("marta")).rows).toMatchObject([{ at }]);
+    expect((await find("marcy")).rows).toMatchObject([{ at }]);
   });
 
   it("answers every row from the first to the last page asked, and whether there are more", async () => {
     const find = await finder();
     const ids: string[] = [];
     for (let i = 0; i < 51; i++) ids.push(await book({ bookingDate: addDay(venueToday(), i) }));
-    const first = await find("marta");
+    const first = await find("marcy");
     expect([idsOf(first), first.more]).toEqual([ids.slice(0, 50), true]);
-    const both = await find("marta", undefined, 2);
+    const both = await find("marcy", undefined, 2);
     expect([idsOf(both), both.more]).toEqual([ids, false]);
-    expect(await find("marta", venue.supervisorDashboard)).toMatchObject({ rows: [], more: false });
+    expect(await find("marcy", venue.supervisorDashboard)).toMatchObject({ rows: [], more: false });
   });
 
   it("answers no more than a hundred pages, and offers none after them", async () => {
@@ -363,13 +363,13 @@ describe("the order of the rows", () => {
       bookingDate: addDay(venueToday(), 1),
       bookingTime: "21:00:00",
       partySize: 4,
-      contactName: "Marta Ruiz",
+      contactName: "Marcy Reed",
       createdBy: venue.adminId,
     };
     await inTx(venue, async (tx) => {
       for (let i = 0; i < 6; i++) await tx.insert(bookings).values(Array(850).fill(row));
     });
-    const last = await find("marta", undefined, 100);
+    const last = await find("marcy", undefined, 100);
     expect([new Set(idsOf(last)).size, last.more]).toEqual([5_000, false]);
   });
 });
@@ -394,7 +394,7 @@ describe("who may see what", () => {
     expect(await find(ACME.taxId, venue.staffDashboard)).toMatchObject({ rows: [], more: false });
     await suite.db.run(sql`update roles set permissions = '["booking.manage"]'
       where id = (select role_id from person_roles where person_id = ${venue.operatorId})`);
-    expect((await find("marta", venue.staffDashboard)).rows).toHaveLength(1);
+    expect((await find("marcy", venue.staffDashboard)).rows).toHaveLength(1);
     const company = JSON.stringify(await find(ACME.taxId, venue.staffDashboard));
     for (const its of [ACME.legalName, ACME.taxId]) expect(company).not.toContain(its);
   });
@@ -404,7 +404,7 @@ describe("who may see what", () => {
   // seating copies the booking's name onto it, and by that name the order is found.
   it.each([
     ["phone", ["612345678", PHONE, "345678", `s ${PHONE}`]],
-    ["name", ["marta ruiz", "ruiz", "vega"]],
+    ["name", ["marcy reed", "reed", "vale"]],
   ])(
     "without the bookings permission, a booking's own %s finds nothing, its order included, and the answer shows no trace",
     async (_what, typed) => {
@@ -412,7 +412,7 @@ describe("who may see what", () => {
       const id = await book({ bookingDate: venueToday() });
       const { tableId } = await seatedOn(id);
       await deposit(id, tableId);
-      await book({ contactName: "Ana Vega" });
+      await book({ contactName: "Amy Vale" });
       const nothing = { ...(await find("nobody")), rows: [], more: false };
       for (const text of typed) {
         expect((await find(text)).rows.length, text).toBeGreaterThan(0);
@@ -436,7 +436,7 @@ describe("who may see what", () => {
       },
     ]);
     const visible = answer.rows.map((row) => ({ ...row, id: undefined, at: undefined }));
-    expect(JSON.stringify({ ...answer, rows: visible })).not.toMatch(/marta|612 ?345/i);
+    expect(JSON.stringify({ ...answer, rows: visible })).not.toMatch(/marcy|612 ?345/i);
   });
 
   it("refuses an unknown session, and says nothing typed in the log or the refusal", async () => {
@@ -447,11 +447,11 @@ describe("who may see what", () => {
     const ask = (body: object, cookie = venue.adminDashboard) =>
       send(app, cookie, "POST", PATH, body);
     const refusals = [
-      await ask({ text: "marta" }, ""),
-      await ask({ text: "marta" }, unknown),
-      ...(await Promise.all(["marta", 0, 1.5, 101].map((pages) => ask({ text: "marta", pages })))),
-      await ask({ text: ["marta"] }),
-      await ask({ text: "marta ".repeat(100) }),
+      await ask({ text: "marcy" }, ""),
+      await ask({ text: "marcy" }, unknown),
+      ...(await Promise.all(["marcy", 0, 1.5, 101].map((pages) => ask({ text: "marcy", pages })))),
+      await ask({ text: ["marcy"] }),
+      await ask({ text: "marcy ".repeat(100) }),
       await ask({ text: " " }),
     ];
     expect(refusals.map(({ status, json }) => [status, json.params])).toMatchObject([
@@ -461,9 +461,9 @@ describe("who may see what", () => {
       ...Array.from({ length: 3 }, () => [400, { field: "text" }]),
     ]);
     held.opened.at(-1)!.close();
-    const failed = await ask({ text: "marta" });
+    const failed = await ask({ text: "marcy" });
     expect(failed).toEqual({ status: 200, json: { state: "failed" } });
-    expect(JSON.stringify([refusals, log.mock.calls])).not.toMatch(/marta/i);
+    expect(JSON.stringify([refusals, log.mock.calls])).not.toMatch(/marcy/i);
   });
 });
 
@@ -475,7 +475,7 @@ it("a search the list is not ready for does not keep the session alive", async (
   const earlier = new Date(Date.now() - 10 * 60 * 1000).toISOString();
   await suite.db.execute(sql`update dashboard_sessions set last_seen_at = ${earlier}`);
   const before = await lastSeen();
-  const ask = () => send(app, venue.adminDashboard, "POST", PATH, { text: "marta" });
+  const ask = () => send(app, venue.adminDashboard, "POST", PATH, { text: "marcy" });
   expect((await ask()).json).toEqual({ state: "preparing" });
   expect(await lastSeen()).toEqual(before);
   await held.list.refresh(running());
@@ -493,7 +493,7 @@ it("a sale is saved while a search is open", async () => {
     await goOn.reached;
     return read(...args);
   });
-  const searching = find("marta");
+  const searching = find("marcy");
   await open.reached;
   let late: NodeJS.Timeout | undefined;
   try {
