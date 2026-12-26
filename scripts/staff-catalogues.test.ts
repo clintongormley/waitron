@@ -3544,7 +3544,7 @@ function dashboardPeriodsAndCalendar(strings: Strings): Strings {
   return Object.fromEntries(
     Object.entries(strings).filter(
       ([key]) =>
-        /^(period|calendar|hours|special|season|year|month|week|day)\./.test(key) ||
+        /^(period|calendar|hours|holidays|paint|special|season|year|month|week|day)\./.test(key) ||
         key === "opening.staff_menus",
     ),
   );
