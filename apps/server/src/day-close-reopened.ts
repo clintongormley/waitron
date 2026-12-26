@@ -34,14 +34,12 @@ export async function refuseMoneyMoving(tx: Transaction, billId: string): Promis
   await refusePendingItemsPayment(tx, [billId]);
 }
 
-/**
- * Makes the reopened bill `billId` ready for the day close to close: refuses `bill.reopened` when
+/** Makes the reopened bill `billId` ready for the day close to close: refuses `bill.reopened` when
  * another installation issued its receipt ({@link thisInstallation}), and what
  * {@link refuseMoneyMoving} does; then takes its dishes never sent off ({@link cancelHeldDishes}) and
  * discards its unsent basket. After an emergency switch the old box may have filed the same
- * correction. A planned handover, a restore and a change of producer are refused too, though not all
- * of them carry that risk. Answers the names of the dishes it took off.
- */
+ * correction; a planned handover, a restore and a change of producer are refused too, though not all
+ * carry that risk. Answers the names of the dishes it took off. */
 export async function readyForDayClose(
   tx: Transaction,
   cfg: SaleOriginConfig,

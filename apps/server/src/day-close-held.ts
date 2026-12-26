@@ -17,10 +17,8 @@ export async function heldDishes(tx: Transaction, billId: string): Promise<Set<s
   );
 }
 
-/**
- * Takes the bill's {@link heldDishes} off it, naming nobody and telling the kitchen nothing, and
- * answers their {@link dishesWithAmounts}. The bill may be left below its advances.
- */
+/** Takes the bill's {@link heldDishes} off it, naming nobody and telling the kitchen nothing, and
+ * answers their {@link dishesWithAmounts}. The bill may be left below its advances. */
 export async function cancelHeldDishes(
   tx: Transaction,
   cfg: SaleOriginConfig,
