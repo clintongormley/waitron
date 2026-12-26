@@ -11,11 +11,11 @@ export const basqueBackups = {
   "recovery_pack.keep":
     "Gorde {name} gako nagusia duen paketea eta aurreko guztiak, gako horietakoren bat behar izan dezaketen segurtasun-kopiak dituzun bitartean.",
   "recovery_pack.out_of_date_cloud":
-    "{number}. berreskuratze-paketea zaharkituta dago (sortze-data: {date}). Ez du Waitron Cloud-en QR kodea.",
+    "{number}. berreskuratze-paketea zaharkituta dago (sortze-data: {date}). Ez du Waitron Clouden QR kodea.",
   "recovery_pack.out_of_date_copies":
     "{number}. berreskuratze-paketea zaharkituta dago (sortze-data: {date}). Ez du adierazten non dauden orain kopiak.",
   "recovery_pack.out_of_date_cloud_copies":
-    "{number}. berreskuratze-paketea zaharkituta dago (sortze-data: {date}). Ez du Waitron Cloud-en QR kodea, ezta kopien uneko kokapena ere.",
+    "{number}. berreskuratze-paketea zaharkituta dago (sortze-data: {date}). Ez du Waitron Clouden QR kodea, ezta kopien uneko kokapena ere.",
   "recovery_pack.copies_unreadable":
     "{number}. berreskuratze-paketea (sortze-data: {date}). Zerbitzariak ezin du kopien uneko kokapena irakurri.",
   "recovery_pack.make_new": "Inprimatu berreskuratze-paketea.",
@@ -89,7 +89,7 @@ export const basqueBackups = {
   "backup.status.manual_running": "Eskuzko kopia abian (hasiera: {time})",
   "backup.status.scheduled_running": "Programatutako kopia abian (hasiera: {time})",
   "backup.status.stopped_space_low":
-    "Azken segurtasun-kopia gelditu egin da zerbitzariaren diskoan lekurik ez zegoelako.",
+    "Azken segurtasun-kopia gelditu egin da zerbitzariaren diskoan leku gutxi zegoelako.",
   "backup.status.stopped_settings_changed":
     "Azken segurtasun-kopia gelditu egin da kopia egin bitartean ezarpenak aldatu direlako.",
   "backup.status.on": "Aktibatuta",
@@ -105,7 +105,7 @@ export const basqueBackups = {
   "backup.status.archive_no": "oraindik ez",
   "backup.status.not_primary":
     "Segurtasun-kopien ezarpenak zerbitzari nagusian soilik alda daitezke.",
-  "backup.status.stored_off": "Desaktibatuta · Gordetako helburua mantenduko da",
+  "backup.status.stored_off": "Desaktibatuta · Gordetako helmuga mantenduko da",
   "backup.status.load_failed":
     "Segurtasun-kopiak desaktibatuta daude, ezin direlako gordetako ezarpenak erabili.",
   "backup.reload_failed_after_save":
@@ -116,15 +116,15 @@ export const basqueBackups = {
   "backup.destination.off_box": "Zerbitzaritik kanpo",
   "backup.destination.stored": "Uneko gakoarekin gorde da kopia bat",
   "backup.destination.failed": "Helburu honetako azken kopiak huts egin du",
-  "backup.destination.unreadable": "Ezin izan da helburu hau egiaztatu",
-  "backup.destination.prune_failed": "Ezin izan dira helburu honetako kopia zaharrak ezabatu",
+  "backup.destination.unreadable": "Ezin izan da helmuga hau egiaztatu",
+  "backup.destination.prune_failed": "Ezin izan dira helmuga honetako kopia zaharrak ezabatu",
   "backup.destination.title": "Non gorde segurtasun-kopiak",
   "backup.destination.label": "Segurtasun-kopien karpeta",
   "backup.destination.folder_help":
     "Idatzi bide-izen osoa. Zerbitzari honen diskoan gordetako kopiak galdu egingo dira diskoak huts egiten badu.",
   "backup.destination.bucket": "Zerbitzaritik kanpoko biltegiratzea",
   "backup.destination.bucket_none": "Bat ere ez",
-  "backup.destination.nothing_chosen": "Aukeratu segurtasun-kopien helburua.",
+  "backup.destination.nothing_chosen": "Aukeratu segurtasun-kopien helmuga.",
   "backup.destination.choice_local": "Zerbitzari honetako karpeta bat",
   "backup.destination.remove_cloud": "Kendu Waitron Cloud",
   "backup.destination.choice_cloud": "Waitron Cloud",
@@ -164,14 +164,14 @@ export const basqueBackups = {
   "backup.retention.days": "Ezabatu adin hau gainditzen duten kopiak (egunetan)",
   "backup.retention_invalid": "Idatzi 1 edo handiagoa den zenbaki oso bat.",
   "backup.apply": "Aktibatu segurtasun-kopiak",
-  "backup.edit.button": "Aldatu helburua edo ordutegia",
+  "backup.edit.button": "Aldatu helmuga edo ordutegia",
   "backup.edit.title": "Aldatu kopien ezarpenak",
   "backup.edit.save": "Gorde aldaketak",
   "backup.edit.cancel": "Utzi",
   "backup.turn_off.button": "Desaktibatu programatutako kopiak",
   "backup.turn_off.confirm": "Programatutako kopiak desaktibatu nahi dituzu?",
   "backup.turn_off.explain":
-    "Programatutako kopiak eten egingo dira. Gordetako helburua, zifratze-gakoa eta gordetako kopia guztiak mantenduko dira.",
+    "Programatutako kopiak eten egingo dira. Gordetako helmuga, zifratze-gakoa eta gordetako kopia guztiak mantenduko dira.",
   "backup.turn_off.cancel": "Utzi",
   "backup.weekday.mon": "Al.",
   "backup.weekday.tue": "Ar.",

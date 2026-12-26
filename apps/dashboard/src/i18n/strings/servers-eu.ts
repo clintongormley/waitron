@@ -29,7 +29,7 @@ export const basqueServers = {
   "servers.joins_heading": "Bat egiteko eskaerak",
   "servers.join_asking": "{address} helbideko zerbitzari batek bat egin nahi du",
   "servers.join_started_again":
-    "Zerbitzari hau berrabiarazi egin da. Alderatu orain erakusten duen kodea soilik.",
+    "Zerbitzari hau berriro hasi da. Alderatu orain erakusten duen kodea soilik.",
   "servers.join_check": "Egiaztatu",
   "servers.join_check_again": "Egiaztatu berriro",
   "servers.join_dismiss": "Baztertu",

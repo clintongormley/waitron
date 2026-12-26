@@ -363,14 +363,14 @@ export const CODE_MESSAGES: Readonly<
       "Para cargar ou resolver unha solicitude de recuperación, cómpre iniciar sesión como administrador do servidor.",
   },
   "cloud.owner_recovery_not_available": {
-    "eu-ES": "Jabearen kontua berreskuratzeko aukera ez dago oraindik erabilgarri Cloud-en.",
+    "eu-ES": "Jabearen kontua berreskuratzeko aukera ez dago oraindik erabilgarri Clouden.",
     "ca-ES": "La recuperació del compte del titular encara no està disponible a Cloud.",
     en: "Owner recovery is not available in Cloud yet.",
     es: "La recuperación de propietarios aún no está disponible en Cloud.",
     "gl-ES": "A recuperación da conta da persoa propietaria aínda non está dispoñible en Cloud.",
   },
   "cloud.unavailable": {
-    "eu-ES": "Waitron-ek ezin izan du Cloud-ekin harremanetan jarri edo haren erantzuna egiaztatu.",
+    "eu-ES": "Waitronek ezin izan du Cloudekin harremanetan jarri edo haren erantzuna egiaztatu.",
     "ca-ES": "Waitron no ha pogut contactar amb Cloud o verificar-ne la resposta.",
     en: "Waitron could not reach Cloud or verify its reply.",
     es: "Waitron no pudo conectar con Cloud o verificar su respuesta.",
@@ -386,7 +386,7 @@ export const CODE_MESSAGES: Readonly<
   },
   "cloud.tunnel_conflict": {
     "eu-ES":
-      "Tunelaren konfigurazioak gatazka du Cloud-en gordetako konexio batekin. Saiakera automatikoak eten dira. Tokiko salmentek jarraitzen dute.",
+      "Tunelaren konfigurazioak gatazka du Clouden gordetako konexio batekin. Saiakera automatikoak eten dira. Tokiko salmentek jarraitzen dute.",
     "ca-ES":
       "La configuració del túnel entra en conflicte amb una connexió desada a Cloud. S’han aturat els intents automàtics. Les vendes locals continuen.",
     "ca-ES-valencia":
@@ -397,7 +397,7 @@ export const CODE_MESSAGES: Readonly<
       "Esta configuración de acceso remoto entra en conflito cunha conexión xa gardada en Cloud. Detivéronse os intentos automáticos. O local segue funcionando.",
   },
   "cloud.tunnel_plan_required": {
-    "eu-ES": "Urruneko sarbidea barne hartzen duen Cloud-eko plan bat behar da.",
+    "eu-ES": "Urruneko sarbidea barne hartzen duen Cloudeko plan bat behar da.",
     "ca-ES": "L’accés remot requereix un pla de Cloud que l’inclogui.",
     "ca-ES-valencia": "L’accés remot requerix un pla de Cloud que l’incloga.",
     en: "Remote access needs a Cloud plan that includes it.",
@@ -405,7 +405,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "O acceso remoto require un plan de Cloud que o inclúa.",
   },
   "cloud.tunnel_refused": {
-    "eu-ES": "Waitron Cloud-ek zerbitzari honen urruneko sarbidea ukatu du.",
+    "eu-ES": "Waitron Cloudek zerbitzari honen urruneko sarbidea ukatu du.",
     "ca-ES": "Waitron Cloud ha rebutjat l’accés remot d’aquest servidor.",
     "ca-ES-valencia": "Waitron Cloud ha rebutjat l’accés remot d’este servidor.",
     en: "Waitron Cloud refused remote access for this box.",
@@ -444,7 +444,7 @@ export const CODE_MESSAGES: Readonly<
   },
   "cloud.registration_conflict": {
     "eu-ES":
-      "Waitron Cloud-en arabera, beste zerbitzari bat dago oraindik lokal honetarako konektatuta.",
+      "Waitron Clouden arabera, beste zerbitzari bat dago oraindik lokal honetarako konektatuta.",
     "ca-ES": "Waitron Cloud indica que un altre servidor continua connectat per a aquest local.",
     "ca-ES-valencia":
       "Waitron Cloud indica que un altre servidor continua connectat per a este local.",
@@ -469,7 +469,7 @@ export const CODE_MESSAGES: Readonly<
   },
   "cloud.wrong_address": {
     "eu-ES":
-      "Ezin da helbide honetan erabili {address} helbideko zerbitzariaren Cloud-eko saio-hasiera.",
+      "Ezin da helbide honetan erabili {address} helbideko zerbitzariaren Cloudeko saio-hasiera.",
     en: "Cloud sign-in for the box at {address} cannot be used at this address.",
     es: "El inicio de sesión en Cloud del servidor en {address} no se puede usar en esta dirección.",
     "ca-ES":
@@ -488,14 +488,14 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": galicianCloudServices["cloud.not_configured"],
   },
   "cloud.request_invalid": {
-    "eu-ES": "Cloud-eko eskaera ez zen baliozkoa.",
+    "eu-ES": "Cloudeko eskaera ez zen baliozkoa.",
     "ca-ES": "La sol·licitud de Cloud no era vàlida.",
     en: "The Cloud request was not valid.",
     es: "La solicitud a Cloud no era válida.",
     "gl-ES": "A solicitude a Cloud non era válida.",
   },
   "cloud.request_not_found": {
-    "eu-ES": "Zerbitzari honek ez du Cloud-era konektatzeko eskaerarik amaitzeko zain.",
+    "eu-ES": "Zerbitzari honek ez du Cloudera konektatzeko eskaerarik amaitzeko zain.",
     "ca-ES": "Aquest servidor no té cap sol·licitud de connexió a Cloud pendent.",
     "ca-ES-valencia": "Este servidor no té cap sol·licitud de connexió a Cloud pendent.",
     en: "This box has no Cloud connection request waiting to finish.",
@@ -505,7 +505,7 @@ export const CODE_MESSAGES: Readonly<
   },
   "cloud.replacement_not_restored": {
     "eu-ES":
-      "Zerbitzari honek oraindik ez du amaitu Cloud-eko segurtasun-kopia onartua leheneratzen eta horren berri ematen.",
+      "Zerbitzari honek oraindik ez du amaitu Cloudeko segurtasun-kopia onartua leheneratzen eta horren berri ematen.",
     "ca-ES":
       "Aquest servidor no ha acabat de restaurar la còpia aprovada de Cloud i comunicar-ne el resultat.",
     "ca-ES-valencia":
@@ -516,8 +516,7 @@ export const CODE_MESSAGES: Readonly<
       "Este servidor aínda non acabou de restaurar a copia de Cloud aprobada e de informar da restauración.",
   },
   "cloud.replacement_state_invalid": {
-    "eu-ES":
-      "Ezin da irakurri zerbitzari honetan gordetako Cloud-era berriro konektatzeko eskaera.",
+    "eu-ES": "Ezin da irakurri zerbitzari honetan gordetako Cloudera berriro konektatzeko eskaera.",
     "ca-ES": "No s’ha pogut llegir la sol·licitud de reconnexió a Cloud desada en aquest servidor.",
     "ca-ES-valencia":
       "No s’ha pogut llegir la sol·licitud de reconnexió a Cloud guardada en este servidor.",
@@ -526,7 +525,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Non se pode ler a solicitude de reconexión con Cloud gardada neste servidor.",
   },
   "cloud.replacement_refused": {
-    "eu-ES": "Cloud-ek ordezkapen-eskaera baztertu du.",
+    "eu-ES": "Cloudek ordezkapen-eskaera baztertu du.",
     "ca-ES": "Cloud ha rebutjat la sol·licitud de substitució.",
     en: "Cloud refused the replacement request.",
     es: "Cloud rechazó la solicitud de sustitución.",
@@ -1617,7 +1616,7 @@ export const CODE_MESSAGES: Readonly<
   },
   "email.test_certificate_untrusted": {
     "eu-ES":
-      "Posta-zerbitzariaren ziurtagiria ez da fidagarria. Waitron-ek ez dio zure pasahitza bidaliko.",
+      "Posta-zerbitzariaren ziurtagiria ez da fidagarria. Waitronek ez dio zure pasahitza bidaliko.",
     "ca-ES":
       "El certificat d’aquest servidor de correu no és de confiança. Waitron no hi enviarà la teva contrasenya.",
     "ca-ES-valencia":
@@ -2840,15 +2839,14 @@ export const CODE_MESSAGES: Readonly<
   },
   "backup.cloud_needs_daily": {
     "eu-ES":
-      "Waitron Cloud-ek egunean kopia bat gordetzen du. Egunero behar du segurtasun-kopia bat.",
+      "Waitron Cloudek egunean kopia bat gordetzen du. Egunero behar du segurtasun-kopia bat.",
     en: "Waitron Cloud keeps one copy a day, so it needs a backup every day.",
     es: "Waitron Cloud guarda una copia al día, así que necesita una copia de seguridad cada día.",
     "ca-ES": "Waitron Cloud conserva una còpia al dia i necessita una còpia de seguretat cada dia.",
     "gl-ES": "Waitron Cloud garda unha copia ao día e precisa copias de seguridade diarias.",
   },
   "backup.cloud_unavailable": {
-    "eu-ES":
-      "Waitron Cloud-eko segurtasun-kopiak oraindik ez daude erabilgarri zerbitzari honetan.",
+    "eu-ES": "Waitron Cloudeko segurtasun-kopiak oraindik ez daude erabilgarri zerbitzari honetan.",
     en: "Waitron Cloud backups are not available on this box yet.",
     es: "Las copias en Waitron Cloud aún no están disponibles en este servidor.",
     "ca-ES":
@@ -2973,7 +2971,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "O almacenamento non superou a proba. Non se gardou nada.",
   },
   "backup.archive_invalid": {
-    "eu-ES": "Waitron-ek ezin izan du gordetako segurtasun-kopia egiaztatu.",
+    "eu-ES": "Waitronek ezin izan du gordetako segurtasun-kopia egiaztatu.",
     en: "Waitron could not verify the saved backup.",
     es: "Waitron no pudo verificar la copia de seguridad guardada.",
     "ca-ES": "Waitron no ha pogut verificar la còpia de seguretat desada.",
@@ -3000,7 +2998,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "O servidor non ten espazo libre suficiente no disco para a copia de seguridade.",
   },
   "backup.cloud_disconnected": {
-    "eu-ES": "Zerbitzari hau jada ez dago Waitron Cloud-era konektatuta.",
+    "eu-ES": "Zerbitzari hau jada ez dago Waitron Cloudera konektatuta.",
     en: "This box is no longer connected to Waitron Cloud.",
     es: "Este servidor ya no está conectado a Waitron Cloud.",
     "ca-ES": "Aquest servidor ja no està connectat a Waitron Cloud.",
@@ -3108,7 +3106,7 @@ export const CODE_MESSAGES: Readonly<
   // the received route's answer.
   "recovery.pack_invalid": {
     "eu-ES":
-      "Zerbitzariak ezin izan du berreskuratze-paketearen eskaera irakurri. Waitron-en akatsa da.",
+      "Zerbitzariak ezin izan du berreskuratze-paketearen eskaera irakurri. Waitronen akatsa da.",
     en: "The box could not read the request for a recovery pack. This is a fault in Waitron.",
     es: "El servidor no pudo leer la solicitud de un paquete de recuperación. Es un fallo de Waitron.",
     "ca-ES":
@@ -3505,7 +3503,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Ese servidor non figura na lista de servidores do local.",
   },
   "membership.not_primary": {
-    "eu-ES": "Zerbitzari nagusiak soilik kendu dezake zerbitzari bat edo zerrendatik ezabatu.",
+    "eu-ES": "Zerbitzari nagusiak soilik kendu dezake zerbitzari bat lokaletik edo zerrendatik.",
     en: "Only the main box can remove a box or clear it from the list.",
     es: "Solo el servidor principal puede retirar un servidor o quitarlo de la lista.",
     "ca-ES":
@@ -3515,7 +3513,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Só o servidor principal pode retirar un servidor ou quitalo da lista.",
   },
   "membership.node_is_primary": {
-    "eu-ES": "Ezin da zerbitzari nagusia kendu edo zerrendatik ezabatu.",
+    "eu-ES": "Ezin da zerbitzari nagusia lokaletik edo zerrendatik kendu.",
     en: "The main box cannot be removed or cleared from the list.",
     es: "El servidor principal no se puede retirar ni quitar de la lista.",
     "ca-ES": "No es pot treure el servidor principal del local ni de la llista.",
@@ -3547,7 +3545,7 @@ export const CODE_MESSAGES: Readonly<
       "Non se retirou o servidor de reserva. Falta confirmar que estea apagado e que non haxa unha restauración ou un cambio de servidor en curso.",
   },
   "membership.node_not_removed": {
-    "eu-ES": "Zerbitzari hau ez da kendu. Ezin da zerrendatik ezabatu.",
+    "eu-ES": "Zerbitzari hau ez da lokaletik kendu. Ezin da zerrendatik kendu.",
     en: "This box has not been removed, so it cannot be cleared from the list.",
     es: "Este servidor no está retirado, así que no se puede quitar de la lista.",
     "ca-ES":
@@ -3568,7 +3566,7 @@ export const CODE_MESSAGES: Readonly<
   },
   "membership.cleared_list_full": {
     "eu-ES":
-      "Zerrendatik ezabatutako zerbitzarien kopurua mugara iritsi da. Ezin da zerbitzari hau ezabatu.",
+      "Zerrendatik kendutako zerbitzarien kopurua mugara iritsi da. Ezin da zerbitzari hau zerrendatik kendu.",
     en: "The list of cleared boxes has reached its size limit, so this box cannot be cleared.",
     es: "La lista de servidores que se han quitado ha llegado a su tamaño máximo, así que este servidor no se puede quitar.",
     "ca-ES":
@@ -3730,7 +3728,7 @@ export const CODE_MESSAGES: Readonly<
   // development demo seed (`apps/server/scripts/dev-setup.ts`) does not.
   "mirror.not_provisioned": {
     "eu-ES":
-      "Zerbitzari honek ez du jasota lokala prestaketakoa ala benetakoa den. Ezin da ordezko zerbitzarira kopiatu. Ez da ezer aldatu. Waitron-en akatsa da.",
+      "Zerbitzari honek ez du jasota lokala prestaketakoa ala benetakoa den. Ezin da ordezko zerbitzarira kopiatu. Ez da ezer aldatu. Waitronen akatsa da.",
     en: "This box does not record whether this venue is a preparation venue or the real one, so it cannot be copied to a spare. Nothing was changed. This is a fault in Waitron.",
     es: "Este servidor no tiene registrado si este local es de preparación o el real, así que no se puede copiar a un servidor de reserva. No se ha cambiado nada. Es un fallo de Waitron.",
     "ca-ES":
@@ -3924,7 +3922,7 @@ export const CODE_MESSAGES: Readonly<
   // rewrites one.
   "handover.restriction_conflict": {
     "eu-ES":
-      "Zerbitzari honek dagoeneko erregistratu du lana eskualdatu duela, beste datu batzuekin. Erregistroa ez da aldatu. Waitron-en akatsa da.",
+      "Zerbitzari honek dagoeneko erregistratu du lana eskualdatu duela, beste datu batzuekin. Erregistroa ez da aldatu. Waitronen akatsa da.",
     en: "This box has already recorded that it handed over its work, with different details, so the record was not changed. This is a fault in Waitron.",
     es: "Este servidor ya registró que pasó su trabajo a otro, con otros datos, así que el registro no se ha cambiado. Es un fallo de Waitron.",
     "ca-ES":
@@ -3950,7 +3948,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Este servidor está en pausa para apagarse.",
   },
   "box.shutdown_spare_unchecked": {
-    "eu-ES": "Waitron-ek ezin izan du baieztatu ordezko zerbitzariak azken eguneratzea jaso duen.",
+    "eu-ES": "Waitronek ezin izan du baieztatu ordezko zerbitzariak azken eguneratzea jaso duen.",
     en: "Waitron could not confirm that the spare box received the final update.",
     es: "Waitron no pudo confirmar que el servidor de reserva recibió la última actualización.",
     "ca-ES":
@@ -3962,7 +3960,7 @@ export const CODE_MESSAGES: Readonly<
   },
   "box.shutdown_bucket_unchecked": {
     "eu-ES":
-      "Waitron-ek ezin izan du baieztatu segurtasun-kopien kokapenak azken eguneratzea jaso duen.",
+      "Waitronek ezin izan du baieztatu segurtasun-kopien kokapenak azken eguneratzea jaso duen.",
     en: "Waitron could not confirm that your backup location received the final update.",
     es: "Waitron no pudo confirmar que la ubicación de la copia de seguridad recibió la última actualización.",
     "ca-ES":
@@ -3974,7 +3972,7 @@ export const CODE_MESSAGES: Readonly<
   },
   "box.shutdown_unavailable": {
     "eu-ES":
-      "Egiaztapen bidezko itzaltzea ez dago erabilgarri. Zerbitzari nagusia behar da eta ez du segurtasun-kopiarik bidali behar Waitron Cloud-era. Gordetako segurtasun-kopiek aktibo egon behar dute gutxienez helmuga batekin edo, gordetako ezarpenik ez badago, segurtasun-kopien gako zenbakiduna behar da. Lokalak beste zerbitzari bakarra izan dezake, eta nagusiarekin bat egindako ordezko bat izan behar du, nagusiaren eskura. Ezin dira batera egiaztatu ordezko zerbitzaria eta zuzeneko etengabeko kopia.",
+      "Egiaztapen bidezko itzaltzea ez dago erabilgarri. Zerbitzari nagusia behar da eta ez du segurtasun-kopiarik bidali behar Waitron Cloudera. Gordetako segurtasun-kopiek aktibo egon behar dute gutxienez helmuga batekin edo, gordetako ezarpenik ez badago, segurtasun-kopien gako zenbakiduna behar da. Lokalak beste zerbitzari bakarra izan dezake, eta nagusiarekin bat egindako ordezko bat izan behar du, nagusiaren eskura. Ezin dira batera egiaztatu ordezko zerbitzaria eta zuzeneko etengabeko kopia.",
     en: "Checked shutdown is unavailable. It requires the main box, and that box must not send backups to Waitron Cloud. It needs saved backups switched on with at least one destination, or a numbered backup key when there are no saved backup settings. If the venue has other boxes, there can only be one, and it must be a joined spare this box can reach. Checked shutdown cannot check a spare and a direct continuous copy together.",
     es: "El apagado con comprobación no está disponible. Requiere el servidor principal, y que este no envíe copias a Waitron Cloud. Necesita que las copias guardadas estén activadas y tengan al menos un destino, o una clave de copia numerada si no hay ajustes de copia guardados. Si el local tiene otros servidores, solo puede haber uno y tiene que ser un servidor de reserva vinculado y accesible desde este servidor. El apagado con comprobación no puede verificar a la vez un servidor de reserva y una copia continua directa.",
     "ca-ES":
@@ -4239,7 +4237,7 @@ export const CODE_MESSAGES: Readonly<
   },
   "handover.copy_mismatch": {
     "eu-ES":
-      "Kopia hau ez da eskualdatze honetarako berretsi. Eskualdatze kontrolatuak berriro eskuratuko du. Larrialdiko berrabiarazte baten ondoren, aldaketa-orriak kopia berriro egiaztatzen du. Aldatutako kopiak ezin du gordetako aldaketa hasi.",
+      "Kopia hau ez da eskualdatze honetarako berretsi. Eskualdatze kontrolatuak berriro eskuratuko du. Larrialdiko berrabiarazte baten ondoren, larrialdiko eskualdatze-orriak kopia berriro egiaztatzen du. Aldatutako kopiak ezin du gordetako eskualdatzea hasi.",
     en: "This copy has not been confirmed for this handover. A controlled handover fetches it again. After an emergency restart, the switch page checks the copy again; a changed copy cannot start a saved switch.",
     es: "Esta copia no está confirmada para este traspaso. Un traspaso controlado vuelve a pedirla. Tras reiniciar durante una emergencia, la página de cambio vuelve a comprobar la copia; una copia que haya cambiado no puede iniciar un cambio guardado.",
     "ca-ES":
@@ -4275,7 +4273,7 @@ export const CODE_MESSAGES: Readonly<
   },
   "handover.preparation_state_too_large": {
     "eu-ES":
-      "Gordetako modulu-prestaketek ez dute behar adina leku uzten eskualdatzea onartzeko. Waitron-en akatsa da. Kopia berarekin berriz saiatzeak ez du fitxategia txikituko.",
+      "Gordetako modulu-prestaketek ez dute behar adina leku uzten eskualdatzea onartzeko. Waitronen akatsa da. Kopia berarekin berriz saiatzeak ez du fitxategia txikituko.",
     en: "The saved module preparations leave too little room to accept this handover. This is a fault in Waitron; retrying the same copy will not make that file smaller.",
     es: "Los preparativos de módulos guardados dejan demasiado poco espacio para aceptar este traspaso. Es un fallo de Waitron; reintentar con la misma copia no reduce ese archivo.",
     "ca-ES":
@@ -4328,7 +4326,7 @@ export const CODE_MESSAGES: Readonly<
   },
   "handover.preparation_state_unusable": {
     "eu-ES":
-      "Zerbitzari honek ezin du moduluak prestatzeko fitxategia irakurri edo bertan daturik gehitu. Ez du onartutako kopia bere lekuan jarri. Waitron-en edo diskoaren akatsa da.",
+      "Zerbitzari honek ezin du moduluak prestatzeko fitxategia irakurri edo bertan daturik gehitu. Ez du onartutako kopia bere lekuan jarri. Waitronen edo diskoaren akatsa da.",
     en: "This box cannot read or add to its module preparation file, so it has not placed the accepted copy. This is a fault in Waitron or this box’s disk.",
     es: "Este servidor no puede leer o ampliar su archivo de preparación de módulos, así que no ha colocado la copia aceptada. Es un fallo de Waitron o del disco de este servidor.",
     "ca-ES":
@@ -4388,7 +4386,7 @@ export const CODE_MESSAGES: Readonly<
   },
   "handover.accepted_copy_missing": {
     "eu-ES":
-      "Onartutako kopia jada ez dago zerbitzari honen diskoan. Waitron-en edo diskoaren akatsa da.",
+      "Onartutako kopia jada ez dago zerbitzari honen diskoan. Waitronen edo diskoaren akatsa da.",
     en: "The accepted copy is no longer on this box’s disk. This is a fault in Waitron or this box’s disk.",
     es: "La copia aceptada ya no está en el disco de este servidor. Es un fallo de Waitron o del disco de este servidor.",
     "ca-ES":
@@ -4476,7 +4474,7 @@ export const CODE_MESSAGES: Readonly<
   },
   "handover.controlled_unresolved": {
     "eu-ES":
-      "Zerbitzari honetan eskualdatze bat amaitu gabe dago. Larrialdiko aldaketak ezin du ordezkatu.",
+      "Zerbitzari honetan eskualdatze bat amaitu gabe dago. Larrialdiko eskualdatzeak ezin du ordeztu.",
     en: "This box has an unfinished handover that an emergency switch cannot replace.",
     es: "Este servidor tiene un traspaso sin terminar que un cambio de emergencia no puede sustituir.",
     "ca-ES": "Aquest servidor té un traspàs pendent que un canvi d’emergència no pot substituir.",

@@ -32,9 +32,9 @@ export const basqueBackupRecovery = {
   "backup_check.wrong_key": "Gako nagusi honek ez du segurtasun-kopia ireki.",
   "backup_check.last": "Gako nagusiarekin egindako azken egiaztapena",
   "backup_key_dialog.text":
-    "Segurtasun-kopia berriek {number}. gakoa erabiliko dute, Waitron Cloud-en izan ezik. Kendu dituzun zerbitzariek ezin izango dituzte irakurri. Kopia zaharrak zure gako nagusiarekin irekiko dira aurrerantzean ere.",
+    "Segurtasun-kopia berriek {number}. gakoa erabiliko dute, Waitron Clouden izan ezik. Kendu dituzun zerbitzariek ezin izango dituzte irakurri. Kopia zaharrak zure gako nagusiarekin irekiko dira aurrerantzean ere.",
   "backup_key_dialog.done":
-    "Segurtasun-kopia berriek dagoeneko {number}. gakoa erabiltzen dute, Waitron Cloud-en izan ezik.",
+    "Segurtasun-kopia berriek dagoeneko {number}. gakoa erabiltzen dute, Waitron Clouden izan ezik.",
   "master_key_refusal.no_master_key": "Lokal honek oraindik ez du gako nagusirik.",
   "backup_key_dialog.saved_not_loaded":
     "Ezarpenak gorde dira, baina zerbitzariak ezin izan ditu kargatu.",

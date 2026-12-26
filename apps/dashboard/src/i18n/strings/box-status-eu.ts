@@ -164,7 +164,7 @@ export const basqueBoxStatus = {
   "box_status.clock.waiting_future_date":
     "Zerga Agentziak salmenta bat ukatu du etorkizuneko data zuelako. Kobrantzak etenda daude ordua egiaztatu arte. Zerbitzariaren ordua: {boxAt}.",
   "box_status.clock.waiting_identity_change":
-    "Programaren ekoizle berriak zerga-instalazio berri bat behar du. Zerbitzariaren ordua berrestean irekiko da. Ordura arte kobrantzak etenda daude. Zerbitzariaren ordua: {boxAt}.",
+    "Software-ekoizle berriak zerga-instalazio berri bat behar du. Zerbitzariaren ordua berrestean irekiko da. Ordura arte kobrantzak etenda daude. Zerbitzariaren ordua: {boxAt}.",
   "box_status.clock.waiting_host_silent":
     "Zerbitzariak ezin du Interneteko ordua kontsultatu, ordua irakurtzen duen osagaiak ez duelako erantzuten. Horregatik geratzen da zain abiatzen den bakoitzean.",
   "box_status.clock.waiting_host_silent_jumped":
@@ -302,7 +302,7 @@ export const basqueBoxStatus = {
   "box_status.checks_unavailable":
     "Ezin izan dira egiaztapen batzuk egin. Baliteke orri honek arazo guztiak ez erakustea.",
   "box_status.other_alerts": "Beste {count} abisu",
-  "box_status.other_alerts_one": "Beste abisu 1",
+  "box_status.other_alerts_one": "Beste abisu bat",
   "box_status.read_error": "Ezin izan da zerbitzariaren egoera kargatu.",
   "box_status.alerts_unavailable": "Ezin izan dira abisuak kargatu.",
 } satisfies Partial<Record<StringKey, string>>;

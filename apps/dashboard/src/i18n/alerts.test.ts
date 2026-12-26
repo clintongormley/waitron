@@ -1514,6 +1514,13 @@ describe("the box's clock was stepped", () => {
     }
   });
 
+  it("distinguishes both directions of the Basque clock adjustment", () => {
+    expect(alertMessage("clock.corrected", base, "eu-ES")).toContain("Aldaketa: aurrera");
+    expect(alertMessage("clock.corrected", { ...base, direction: "back" }, "eu-ES")).toContain(
+      "Aldaketa: atzera",
+    );
+  });
+
   it("words a direction it does not know neutrally", () => {
     expect(ALERT_WORDS["clock_step_direction"]!.otherwise).toEqual({
       en: "moved",
@@ -2543,4 +2550,14 @@ it("names the Basque backup location control in the refusal", () => {
   const message = alertMessage("backup.stream_refused", { reason: "pointer_changed" }, "eu-ES");
   expect(message).toContain(t("stream.change", "eu-ES"));
   expect(message).toContain(t("nav.backup", "eu-ES"));
+});
+
+it("names the same missing tax address as the Basque till", () => {
+  expect(alertMessage("fiscal.taxpayer_domicile_missing", {}, "eu-ES")).toContain("zerga-helbidea");
+});
+
+it("starts the Basque overdue backup sentence before the destination", () => {
+  expect(alertMessage("backup.destination_overdue", { destination: "primary" }, "eu-ES")).toBe(
+    "Atzeratuta daude zerbitzari honetako karpetara bidaltzeko segurtasun-kopiak.",
+  );
 });

@@ -4882,3 +4882,13 @@ it("distinguishes the Waitron box from a waiter on first mention in Basque filin
     }
   }
 });
+
+it("quotes the Basque till controls in Dashboard alerts", () => {
+  const words = tillCatalogues["eu-ES"];
+  expect(ALERT_MESSAGES["drawer.close_overdue"]!["eu-ES"]).toContain(
+    "«" + words["floor.close_drawer"] + "»",
+  );
+  expect(ALERT_MESSAGES["invoice_correction.unfinished"]!["eu-ES"]).toContain(
+    "«" + words["find_bill.open"] + "»",
+  );
+});

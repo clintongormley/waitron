@@ -190,8 +190,7 @@ export const ALERT_MESSAGES: Readonly<
     es: "No se ha podido emitir una factura completa porque falta el domicilio fiscal del negocio.",
     "ca-ES":
       "No s’ha pogut emetre una factura completa perquè falta el domicili fiscal del negoci.",
-    "eu-ES":
-      "Ezin izan da faktura osoa jaulki, enpresaren egoitza sozialaren helbidea falta delako.",
+    "eu-ES": "Ezin izan da faktura osoa jaulki, enpresaren zerga-helbidea falta delako.",
     "gl-ES":
       "Non se puido emitir unha factura completa porque falta o domicilio fiscal do negocio.",
   },
@@ -284,7 +283,7 @@ export const ALERT_MESSAGES: Readonly<
   "backup.destination_overdue": {
     en: "Backups {destination:backup_destination} are overdue.",
     es: "Las copias de seguridad {destination:backup_destination} están atrasadas.",
-    "eu-ES": "{destination:backup_destination} bidaltzeko segurtasun-kopiak atzeratuta daude.",
+    "eu-ES": "Atzeratuta daude {destination:backup_destination} bidaltzeko segurtasun-kopiak.",
     "gl-ES": "As copias de seguridade {destination:backup_destination} van con atraso.",
     "ca-ES": "Les còpies de seguretat {destination:backup_destination} van amb retard.",
     variants: {
@@ -644,7 +643,7 @@ export const ALERT_MESSAGES: Readonly<
     en: "The box could not update the locked copy of its own keys and settings that it keeps with your data. A box rebuilt from your backup location might come back with out-of-date keys and settings, or without them if none were ever saved. {errorCode:sealed_state}",
     es: "El servidor no ha podido actualizar la copia cifrada de sus propias claves y ajustes que guarda junto con tus datos. Un servidor reconstruido desde tu ubicación de la copia de seguridad podría volver con claves y ajustes desactualizados, o sin ellos si nunca se llegaron a guardar. {errorCode:sealed_state}",
     "eu-ES":
-      "Zerbitzariak ezin izan du zure datuekin batera gordetzen duen gakoen eta ezarpenen kopia babestua eguneratu. Segurtasun-kopien kokapenetik berreskuratuz gero, baliteke zerbitzariak gako eta ezarpen zaharrak izatea edo, inoiz gorde ez badira, halakorik ez izatea. {errorCode:sealed_state}",
+      "Zerbitzariak ezin izan du zure datuekin batera gordetzen duen gakoen eta ezarpenen kopia babestua eguneratu. Segurtasun-kopien kokapenetik leheneratuz gero, baliteke zerbitzariak gako eta ezarpen zaharrak izatea edo, inoiz gorde ez badira, halakorik ez izatea. {errorCode:sealed_state}",
     "gl-ES":
       "O servidor non puido actualizar a copia cifrada das súas chaves e dos seus axustes que garda cos teus datos. Un servidor reconstruído desde a localización das copias de seguridade podería quedar con chaves e axustes antigos ou sen eles, se nunca se gardaron. {errorCode:sealed_state}",
     "ca-ES":
@@ -656,7 +655,7 @@ export const ALERT_MESSAGES: Readonly<
     en: "The box has {freeBytes:bytes} of disk space left. Everything still works, but if it fills up nothing can be saved. See what is using it on the Box status page.",
     es: "Al servidor le quedan {freeBytes:bytes} de espacio en disco. Todo sigue funcionando, pero si se llena no se podrá guardar nada. Mira qué ocupa espacio en Estado del servidor.",
     "eu-ES":
-      "Zerbitzariak {freeBytes:bytes} ditu libre diskoan. Dena dabil oraindik, baina diskoa betez gero ezin izango da ezer gorde. Zerbitzariaren egoeraren orrian ikus dezakezu zerk hartzen duen lekua.",
+      "Zerbitzariak {freeBytes:bytes} ditu libre diskoan. Dena dabil oraindik, baina diskoa betez gero ezin izango da ezer gorde. «Waitron zerbitzariaren egoera» orrian ikus dezakezu zerk hartzen duen lekua.",
     "gl-ES":
       "Ao servidor quédanlle {freeBytes:bytes} libres no disco. Todo segue funcionando. Se o disco se enche, non se poderá gardar nada. «Estado do servidor» amosa que ocupa o espazo.",
     "ca-ES":
@@ -685,7 +684,7 @@ export const ALERT_MESSAGES: Readonly<
     en: "This box could not finish setting itself up after the restore. Sales continue, but it will not copy to your backup location until it does. Each start tries again.",
     es: "Este servidor no ha podido terminar de configurarse después de la restauración. Las ventas continúan, pero no copiará a la ubicación de la copia de seguridad hasta que lo consiga. Cada arranque lo vuelve a intentar.",
     "eu-ES":
-      "Zerbitzariak ezin izan du konfigurazioa amaitu datuak berreskuratu ondoren. Salmentek aurrera jarraitzen dute, baina konfigurazioa amaitu arte ez da kopiarik bidaliko segurtasun-kopien kokapenera. Abiatzen den bakoitzean saiatuko da berriro.",
+      "Zerbitzariak ezin izan du konfigurazioa amaitu datuak leheneratu ondoren. Salmentek aurrera jarraitzen dute, baina konfigurazioa amaitu arte ez da kopiarik bidaliko segurtasun-kopien kokapenera. Abiatzen den bakoitzean saiatuko da berriro.",
     "gl-ES":
       "Este servidor non puido acabar de se configurar despois da restauración. As vendas continúan, pero non se copiará nada á localización das copias de seguridade ata que remate. O servidor volve tentalo cada vez que arranca.",
     "ca-ES":
@@ -699,7 +698,7 @@ export const ALERT_MESSAGES: Readonly<
     "ca-ES":
       "En escriure un registre de facturació, la comprovació de Waitron ha detectat un problema en el registre anterior. El registre nou s’ha escrit igualment. Les vendes i els enviaments a l’AEAT continuen. Deixa el servidor en funcionament i anota quan ha aparegut l’avís.",
     "eu-ES":
-      "Faktura-erregistro bat idaztean, Waitronek arazo bat aurkitu du aurreko erregistroa egiaztatzean. Erregistro berria idatzi da hala ere. Salmentek eta Zerga Agentziarako (AEAT) bidalketek aurrera jarraitzen dute. Utzi zerbitzaria martxan eta jaso noiz agertu den abisua.",
+      "Fakturazio-erregistro bat idaztean, Waitronek arazo bat aurkitu du aurreko erregistroa egiaztatzean. Erregistro berria idatzi da hala ere. Salmentek eta Zerga Agentziarako (AEAT) bidalketek aurrera jarraitzen dute. Utzi zerbitzaria martxan eta jaso noiz agertu den abisua.",
     "gl-ES":
       "Ao escribir un rexistro de facturación, Waitron detectou un problema no rexistro anterior. Gardouse o novo rexistro e continúan as vendas e os envíos á Axencia Tributaria (AEAT). Mantén o servidor acendido e anota cando apareceu este aviso.",
   },
@@ -711,7 +710,7 @@ export const ALERT_MESSAGES: Readonly<
     "ca-ES-valencia":
       "El servidor principal anterior té registres de facturació o hores treballades que no coincidixen amb els d’este servidor. Se li ha indicat que, quan s’esborre, aparte les seues bases de dades en lloc d’eliminar-les. Conserva aquell servidor. Després de l’esborrament ja no podràs descarregar les dades des de la seua pàgina.",
     "eu-ES":
-      "Lehengo zerbitzari nagusiko faktura-erregistro edo lanordu batzuk ez datoz bat hemengoekin. Horregatik, hasierako egoerara itzultzean datu-baseak ezabatu gabe aparte gordetzeko agindu zaio. Gorde zerbitzari hura. Garbiketa egin ondoren ezin izango dira haren datuak haren orritik deskargatu.",
+      "Lehengo zerbitzari nagusiko fakturazio-erregistro edo lanordu batzuk ez datoz bat hemengoekin. Horregatik, hasierako egoerara itzultzean datu-baseak ezabatu gabe aparte gordetzeko agindu zaio. Gorde zerbitzari hura. Garbiketa egin ondoren ezin izango dira haren datuak haren orritik deskargatu.",
     "gl-ES":
       "O servidor principal anterior ten rexistros de facturación ou horas de traballo que non coinciden cos deste servidor. En lugar de eliminar as súas bases de datos ao borrarse, gardaraas por separado. Conserva ese servidor. Tras o borrado xa non poderás descargar os seus datos desde a súa páxina.",
     variants: {
@@ -724,7 +723,7 @@ export const ALERT_MESSAGES: Readonly<
         "ca-ES-valencia":
           "El servidor principal anterior té registres de facturació o hores treballades que este servidor no té. Se li ha indicat que, quan s’esborre, aparte les seues bases de dades en lloc d’eliminar-les. Es queden en aquell servidor, però es deixen de fer servir i se n’eliminen les còpies de seguretat locals. Conserva aquell servidor. Després de l’esborrament ja no podràs descarregar les dades des de la seua pàgina.",
         "eu-ES":
-          "Lehengo zerbitzari nagusiak hemen ez dauden faktura-erregistroak edo lanorduak ditu. Horregatik, hasierako egoerara itzultzean datu-baseak ezabatu gabe aparte gordetzeko agindu zaio. Han geratuko dira, baina ez dira erabiliko. Tokiko segurtasun-kopiak ezabatuko dira. Gorde zerbitzari hura. Garbiketa egin ondoren ezin izango dira haren datuak haren orritik deskargatu.",
+          "Lehengo zerbitzari nagusiak hemen ez dauden fakturazio-erregistroak edo lanorduak ditu. Horregatik, hasierako egoerara itzultzean datu-baseak ezabatu gabe aparte gordetzeko agindu zaio. Han geratuko dira, baina ez dira erabiliko. Tokiko segurtasun-kopiak ezabatuko dira. Gorde zerbitzari hura. Garbiketa egin ondoren ezin izango dira haren datuak haren orritik deskargatu.",
         "gl-ES":
           "O servidor principal anterior ten rexistros de facturación ou horas de traballo que faltan neste servidor. En lugar de eliminar as súas bases de datos ao borrarse, gardaraas por separado. Seguirán nese servidor, pero deixarán de usarse, e eliminaranse as súas copias de seguridade locais. Conserva ese servidor. Tras o borrado xa non poderás descargar os seus datos desde a súa páxina.",
       },
@@ -781,7 +780,7 @@ export const ALERT_MESSAGES: Readonly<
         en: "The box's clock was set from the device showing the setup or restore page, by {person}: {direction:clock_step_direction} {stepMs:duration} (before: {before:minute}, after: {after:minute}).",
         es: "El reloj del servidor se puso en hora con el dispositivo que mostraba la página de configuración o restauración, por {person}: {direction:clock_step_direction} {stepMs:duration} (antes: {before:minute}, después: {after:minute}).",
         "eu-ES":
-          "Zerbitzariaren erlojua konfigurazio- edo berreskuratze-orria erakusten duen gailutik doitu da. Nork: {person}. Aldaketa: {direction:clock_step_direction} {stepMs:duration} (lehen: {before:minute}, orain: {after:minute}).",
+          "Zerbitzariaren erlojua konfigurazio- edo leheneratze-orria erakusten duen gailutik doitu da. Nork: {person}. Aldaketa: {direction:clock_step_direction} {stepMs:duration} (lehen: {before:minute}, orain: {after:minute}).",
         "gl-ES":
           "{person} puxo en hora o reloxo do servidor coa do dispositivo que amosaba a páxina de configuración ou de restauración: {direction:clock_step_direction} {stepMs:duration} (antes: {before:minute}, despois: {after:minute}).",
         "ca-ES":
@@ -792,7 +791,7 @@ export const ALERT_MESSAGES: Readonly<
         en: "The box's clock was set from the device showing the setup or restore page: {direction:clock_step_direction} {stepMs:duration} (before: {before:minute}, after: {after:minute}).",
         es: "El reloj del servidor se puso en hora con el dispositivo que mostraba la página de configuración o restauración: {direction:clock_step_direction} {stepMs:duration} (antes: {before:minute}, después: {after:minute}).",
         "eu-ES":
-          "Zerbitzariaren erlojua konfigurazio- edo berreskuratze-orria erakusten duen gailutik doitu da. Aldaketa: {direction:clock_step_direction} {stepMs:duration} (lehen: {before:minute}, orain: {after:minute}).",
+          "Zerbitzariaren erlojua konfigurazio- edo leheneratze-orria erakusten duen gailutik doitu da. Aldaketa: {direction:clock_step_direction} {stepMs:duration} (lehen: {before:minute}, orain: {after:minute}).",
         "gl-ES":
           "O reloxo do servidor púxose en hora coa do dispositivo que amosaba a páxina de configuración ou de restauración: {direction:clock_step_direction} {stepMs:duration} (antes: {before:minute}, despois: {after:minute}).",
         "ca-ES":
@@ -897,8 +896,7 @@ export const ALERT_MESSAGES: Readonly<
   "customer_menu.cloud_ended": {
     en: "Cloud access for this box has ended. It was stopped here or in Waitron Cloud.",
     es: "El acceso a Cloud de este servidor ha terminado. Se detuvo aquí o en Waitron Cloud.",
-    "eu-ES":
-      "Zerbitzari honek jada ez du Clouderako sarbiderik. Hemen edo Waitron Clouden eten da.",
+    "eu-ES": "Zerbitzari honen Clouderako sarbidea amaitu da. Hemen edo Waitron Clouden eten da.",
     "gl-ES": "Rematou o acceso deste servidor a Cloud. Detívose aquí ou en Waitron Cloud.",
     "ca-ES": "S’ha acabat l’accés a Cloud d’aquest servidor. S’ha aturat aquí o a Waitron Cloud.",
     "ca-ES-valencia":
@@ -933,7 +931,7 @@ export const ALERT_MESSAGES: Readonly<
     "ca-ES-valencia":
       "L’Agència Tributària (AEAT) ha rebutjat un registre de facturació: {mensaje} (codi {codigo}). El registre i la resposta de l’AEAT estan en «Enviament fiscal». Waitron continua enviant els registres posteriors, tret que l’AEAT en rebutge uns quants de seguits amb el mateix codi per un motiu diferent d’una data futura.",
     "eu-ES":
-      "Zerga Agentziak (AEAT) faktura-erregistro bat baztertu du: {mensaje} ({codigo} kodea). Erregistroa eta AEATren erantzuna zerga-bidalketen orrian daude. Waitronek hurrengo erregistroak bidaltzen jarraituko du, salbu eta AEATk hainbat jarraian kode berarekin baztertzen baditu. Etorkizuneko daten kasuan bidalketak ez dira eteten.",
+      "Zerga Agentziak (AEAT) fakturazio-erregistro bat baztertu du: {mensaje} ({codigo} kodea). Erregistroa eta AEATren erantzuna «AEATri bidaltzea» orrian daude. Waitronek hurrengo erregistroak bidaltzen jarraituko du, salbu eta AEATk hainbat jarraian kode berarekin baztertzen baditu. Etorkizuneko daten kasuan bidalketak ez dira eteten.",
     "gl-ES":
       "A Axencia Tributaria (AEAT) rexeitou un rexistro de facturación: {mensaje} (código {codigo}). O rexistro e a resposta están en «Envío á AEAT». Waitron segue a enviar os rexistros posteriores, agás se a AEAT rexeita varios seguidos co mesmo código por un motivo distinto dunha data futura.",
   },
@@ -953,7 +951,7 @@ export const ALERT_MESSAGES: Readonly<
     "ca-ES":
       "L’Agència Tributària (AEAT) ha acceptat un registre de facturació, però ha indicat un problema: {mensaje} (codi {codigo}).",
     "eu-ES":
-      "Zerga Agentziak (AEAT) faktura-erregistro bat onartu du, baina arazo baten berri eman du: {mensaje} ({codigo} kodea).",
+      "Zerga Agentziak (AEAT) fakturazio-erregistro bat onartu du, baina arazo baten berri eman du: {mensaje} ({codigo} kodea).",
     "gl-ES":
       "A Axencia Tributaria (AEAT) aceptou un rexistro de facturación, pero sinalou un problema: {mensaje} (código {codigo}).",
   },
@@ -965,7 +963,7 @@ export const ALERT_MESSAGES: Readonly<
     "ca-ES-valencia":
       "No se sap si l’Agència Tributària (AEAT) ha guardat el registre de facturació. L’AEAT ha respost amb un estat que Waitron no reconeix, ha indicat que ja té un registre per a la factura sense que Waitron haja pogut confirmar que és el mateix, o no ha donat cap resposta que es puga atribuir amb certesa al registre. Waitron el tornarà a enviar si no hi ha cap registre anterior de la cadena retingut. Missatge de l’AEAT, si n’hi ha: {mensaje} (codi {codigo}).",
     "eu-ES":
-      "Ez dakigu Zerga Agentziak (AEAT) faktura-erregistroa gorde duen. Baliteke Waitronek erantzuneko egoera ez ezagutzea, AEATk lehendik duen erregistroa hau dela baieztatu ezin izatea edo erantzuna erregistro honi dagokiola ziurtatu ezin izatea. Waitronek berriro bidaliko du, kateko aurreko erregistroren bat atxikita ez badago. AEATren mezua, halakorik bada: {mensaje} ({codigo} kodea).",
+      "Ez dakigu Zerga Agentziak (AEAT) fakturazio-erregistroa gorde duen. Baliteke Waitronek erantzuneko egoera ez ezagutzea, AEATk lehendik duen erregistroa hau dela baieztatu ezin izatea edo erantzuna erregistro honi dagokiola ziurtatu ezin izatea. Waitronek berriro bidaliko du, kateko aurreko erregistroren bat atxikita ez badago. AEATren mezua, halakorik bada: {mensaje} ({codigo} kodea).",
     "gl-ES":
       "Non se sabe se a Axencia Tributaria (AEAT) gardou o rexistro de facturación. Pode que respondese cun estado que Waitron non recoñece, que indicase que xa ten un rexistro para esta factura que Waitron non puido confirmar como este mesmo, ou que non dese unha resposta que Waitron poida asociar con certeza a este rexistro. Waitron volverá envialo, agás se hai un rexistro anterior da cadea retido. Mensaxe da AEAT, se a hai: {mensaje} (código {codigo}).",
   },
@@ -977,7 +975,7 @@ export const ALERT_MESSAGES: Readonly<
     "ca-ES-valencia":
       "El nombre de línies de la resposta de l’Agència Tributària (AEAT) no coincidix amb el de registres de facturació enviats. No s’ha aplicat cap resposta. Els registres tornen a estar pendents d’enviament, excepte els que ja estaven retinguts, que continuen retinguts. Els registres enviats i les línies de la resposta estan en «Enviament fiscal».",
     "eu-ES":
-      "Zerga Agentziaren (AEAT) erantzuneko lerro kopurua ez dator bat bidalitako faktura-erregistroen kopuruarekin. Waitronek ez du lerro bakar bat ere aplikatu eta erregistroak berriz bidaltzeko ilaran jarri ditu. Atxikitakoek atxikita jarraitzen dute. Bidalitako erregistroak eta AEATren lerroak zerga-bidalketen orrian daude.",
+      "Zerga Agentziaren (AEAT) erantzuneko lerro kopurua ez dator bat bidalitako fakturazio-erregistroen kopuruarekin. Waitronek ez du lerro bakar bat ere aplikatu eta erregistroak berriz bidaltzeko ilaran jarri ditu. Atxikitakoek atxikita jarraitzen dute. Bidalitako erregistroak eta AEATren lerroak «AEATri bidaltzea» orrian daude.",
     "gl-ES":
       "A Axencia Tributaria (AEAT) respondeu cun número de liñas distinto do de rexistros de facturación que Waitron enviou. Waitron non aplicou ningunha das respostas e deixou os rexistros pendentes de enviar de novo, agás os que xa estaban retidos. Os rexistros enviados e as liñas da resposta están en «Envío á AEAT».",
   },
@@ -989,7 +987,7 @@ export const ALERT_MESSAGES: Readonly<
     "ca-ES-valencia":
       "L’Agència Tributària (AEAT) ja té este registre de facturació com a anul·lat. El registre i la resposta de l’AEAT estan en «Enviament fiscal».",
     "eu-ES":
-      "Zerga Agentziak (AEAT) baliogabetuta dauka dagoeneko faktura-erregistro hau. Erregistroa eta AEATren erantzuna zerga-bidalketen orrian daude.",
+      "Zerga Agentziak (AEAT) baliogabetuta dauka dagoeneko fakturazio-erregistro hau. Erregistroa eta AEATren erantzuna «AEATri bidaltzea» orrian daude.",
     "gl-ES":
       "A Axencia Tributaria (AEAT) xa ten este rexistro de facturación como anulado. O rexistro e a resposta están en «Envío á AEAT».",
   },
@@ -1001,7 +999,7 @@ export const ALERT_MESSAGES: Readonly<
     "ca-ES-valencia":
       "No s’ha enviat una anul·lació perquè l’Agència Tributària (AEAT) va rebutjar la factura original. L’anul·lació està en «Enviament fiscal». Waitron continua enviant els registres posteriors.",
     "eu-ES":
-      "Ez da baliogabetzea bidali, Zerga Agentziak (AEAT) jatorrizko faktura baztertu duelako. Baliogabetzea zerga-bidalketen orrian dago eta Waitronek hurrengo erregistroak bidaltzen jarraitzen du.",
+      "Ez da baliogabetzea bidali, Zerga Agentziak (AEAT) jatorrizko faktura baztertu duelako. Baliogabetzea «AEATri bidaltzea» orrian dago eta Waitronek hurrengo erregistroak bidaltzen jarraitzen du.",
     "gl-ES":
       "Non se enviou unha anulación porque a Axencia Tributaria (AEAT) rexeitou a factura orixinal. A anulación está en «Envío á AEAT». Waitron segue a enviar os rexistros posteriores.",
   },
@@ -1013,7 +1011,7 @@ export const ALERT_MESSAGES: Readonly<
     "ca-ES-valencia":
       "L’empremta d’un registre de facturació no coincidix amb la de la còpia que té l’Agència Tributària (AEAT). El registre i la resposta de l’AEAT estan en «Enviament fiscal».",
     "eu-ES":
-      "Faktura-erregistro baten hatz-marka ez dator bat Zerga Agentziak (AEAT) duen kopiarekin. Erregistroa eta AEATren erantzuna zerga-bidalketen orrian daude.",
+      "Fakturazio-erregistro baten hatz-marka ez dator bat Zerga Agentziak (AEAT) duen kopiarekin. Erregistroa eta AEATren erantzuna «AEATri bidaltzea» orrian daude.",
     "gl-ES":
       "A pegada dun rexistro de facturación non coincide coa da copia que ten a Axencia Tributaria (AEAT). O rexistro e a resposta están en «Envío á AEAT».",
   },
@@ -1023,7 +1021,7 @@ export const ALERT_MESSAGES: Readonly<
     "ca-ES":
       "S’ha creat un registre de facturació per al servei de {recordEnvironment:filing_service} de l’AEAT, però el servidor envia els registres al de {hostEnvironment:filing_service}. El servidor conserva el registre i els posteriors de la mateixa cadena sense enviar-los. Les vendes continuen. Deixa el servidor en funcionament i anota quan ha aparegut l’avís.",
     "eu-ES":
-      "Faktura-erregistro bat Zerga Agentziaren zerbitzu honetarako sortu da: {recordEnvironment:filing_service}. Zerbitzari honen helmuga, ordea, hau da: {hostEnvironment:filing_service}. Erregistro hori eta kateko hurrengoak hemen gordetzen dira bidali gabe. Salmentek aurrera jarraitzen dute. Utzi zerbitzaria martxan eta jaso noiz agertu den abisua.",
+      "Fakturazio-erregistro bat Zerga Agentziaren zerbitzu honetarako sortu da: {recordEnvironment:filing_service}. Zerbitzari honen helmuga, ordea, hau da: {hostEnvironment:filing_service}. Erregistro hori eta kateko hurrengoak hemen gordetzen dira bidali gabe. Salmentek aurrera jarraitzen dute. Utzi zerbitzaria martxan eta jaso noiz agertu den abisua.",
     "gl-ES":
       "Creouse un rexistro de facturación para o servizo de {recordEnvironment:filing_service} da Axencia Tributaria, pero este servidor envía a {hostEnvironment:filing_service}. O servidor garda ese rexistro e os posteriores da súa cadea sen envialos. As vendas continúan. Mantén o servidor acendido e anota cando apareceu este aviso.",
   },
@@ -1033,7 +1031,7 @@ export const ALERT_MESSAGES: Readonly<
     "ca-ES":
       "Un registre de facturació no indica per a quin servei de l’AEAT es va crear. El servidor conserva el registre i els posteriors de la mateixa cadena sense enviar-los. Les vendes continuen. Deixa el servidor en funcionament i anota quan ha aparegut l’avís.",
     "eu-ES":
-      "Faktura-erregistro batek ez du adierazten Zerga Agentziaren zer zerbitzutarako sortu den. Erregistro hori eta kateko hurrengoak hemen gordetzen dira bidali gabe. Salmentek aurrera jarraitzen dute. Utzi zerbitzaria martxan eta jaso noiz agertu den abisua.",
+      "Fakturazio-erregistro batek ez du adierazten Zerga Agentziaren zer zerbitzutarako sortu den. Erregistro hori eta kateko hurrengoak hemen gordetzen dira bidali gabe. Salmentek aurrera jarraitzen dute. Utzi zerbitzaria martxan eta jaso noiz agertu den abisua.",
     "gl-ES":
       "Un rexistro de facturación non indica para que servizo da Axencia Tributaria se creou. O servidor garda ese rexistro e os posteriores da súa cadea sen envialos. As vendas continúan. Mantén o servidor acendido e anota cando apareceu este aviso.",
   },
@@ -1045,7 +1043,7 @@ export const ALERT_MESSAGES: Readonly<
     "ca-ES-valencia":
       "Els totals d’una factura no coincidixen amb les línies d’impostos. L’AEAT l’accepta, però revisa els preus de la venda. La factura està en «Enviament fiscal».",
     "eu-ES":
-      "Faktura baten guztizkoak ez datoz bat zerga-lerroekin. Zerga Agentziak onartzen du, baina egiaztatu salmentaren prezioak. Faktura zerga-bidalketen orrian dago.",
+      "Faktura baten guztizkoak ez datoz bat zerga-lerroekin. Zerga Agentziak onartzen du, baina egiaztatu salmentaren prezioak. Faktura «AEATri bidaltzea» orrian dago.",
     "gl-ES":
       "Os totais dunha factura non coinciden coas súas liñas de impostos. A Axencia Tributaria acéptaa, pero convén comprobar os prezos desa venda. A factura está en «Envío á AEAT».",
   },
@@ -1062,7 +1060,7 @@ export const ALERT_MESSAGES: Readonly<
     es: "Este registro de facturación ya tiene una subsanación.",
     "ca-ES": "Aquest registre de facturació ja té una correcció.",
     "ca-ES-valencia": "Este registre de facturació ja té una correcció.",
-    "eu-ES": "Faktura-erregistro honek badu zuzenketa bat.",
+    "eu-ES": "Fakturazio-erregistro honek badu zuzenketa bat.",
     "gl-ES": "Este rexistro de facturación xa ten unha corrección.",
   },
   "fiscal.remedy_invalid": {
@@ -1083,7 +1081,7 @@ export const ALERT_MESSAGES: Readonly<
     "ca-ES-valencia":
       "Un registre de facturació conté dades que l’Agència Tributària (AEAT) accepta, tot i que pot assenyalar-les. S’envia a l’AEAT com qualsevol altre registre. La factura i els camps afectats estan en «Enviament fiscal».",
     "eu-ES":
-      "Faktura-erregistro batek Zerga Agentziak (AEAT) onartzen duen zerbait du, nahiz eta balitekeen Agentziak ohartarazpena egitea. Beste edozein erregistro bezala bidaltzen zaio AEATri. Faktura eta dagozkion eremuak zerga-bidalketen orrian daude.",
+      "Fakturazio-erregistro batek Zerga Agentziak (AEAT) onartzen duen zerbait du, nahiz eta balitekeen Agentziak ohartarazpena egitea. Beste edozein erregistro bezala bidaltzen zaio AEATri. Faktura eta dagozkion eremuak «AEATri bidaltzea» orrian daude.",
     "gl-ES":
       "Un rexistro de facturación contén datos que a Axencia Tributaria (AEAT) admite, aínda que pode sinalalos. Waitron envíao coma calquera outro rexistro. A factura e os campos afectados están en «Envío á AEAT».",
   },
@@ -1149,7 +1147,7 @@ export const ALERT_MESSAGES: Readonly<
     en: "{count} fiscal records need someone to decide what to do. They are on Fiscal filing, with any answer from AEAT.",
     es: "{count} registros fiscales necesitan que alguien decida qué hacer. Están en Remisión a la AEAT, con la respuesta de la AEAT si la hay.",
     "eu-ES":
-      "{count} zerga-erregistrorekin zer egin erabaki behar da. Zerga-bidalketen orrian daude, AEATren erantzunekin batera, halakorik bada.",
+      "{count} zerga-erregistrorekin zer egin erabaki behar da. «AEATri bidaltzea» orrian daude, AEATren erantzunekin batera, halakorik bada.",
     "gl-ES":
       "Hai {count} rexistros fiscais que precisan unha decisión. Están en «Envío á AEAT», coa resposta da AEAT se a hai.",
     "ca-ES":
@@ -1161,7 +1159,7 @@ export const ALERT_MESSAGES: Readonly<
       en: "1 fiscal record needs someone to decide what to do. It is on Fiscal filing, with any answer from AEAT.",
       es: "1 registro fiscal necesita que alguien decida qué hacer. Está en Remisión a la AEAT, con la respuesta de la AEAT si la hay.",
       "eu-ES":
-        "Zerga-erregistro batekin zer egin erabaki behar da. Zerga-bidalketen orrian dago, AEATren erantzunarekin batera, halakorik bada.",
+        "Zerga-erregistro batekin zer egin erabaki behar da. «AEATri bidaltzea» orrian dago, AEATren erantzunarekin batera, halakorik bada.",
       "gl-ES":
         "Hai 1 rexistro fiscal que precisa unha decisión. Está en «Envío á AEAT», coa resposta da AEAT se a hai.",
       "ca-ES":
@@ -1178,7 +1176,7 @@ export const ALERT_MESSAGES: Readonly<
     "ca-ES-valencia":
       "L’AEAT ha rebutjat {count} registres fiscals seguits amb el codi {codigo}. Waitron torna a intentar enviar cada hora el primer registre retingut que es pot enviar. Una acceptació o un rebuig diferent pot reprendre l’enviament. Els registres i les respostes de l’AEAT estan en «Enviament fiscal».",
     "eu-ES":
-      "AEATk {count} zerga-erregistro baztertu ditu jarraian {codigo} kodearekin. Waitron orduro saiatzen da berriz bidal daitekeen lehen erregistro geldia bidaltzen. Onarpen batek edo bestelako uko batek bidalketa berrabiaraz dezake. Erregistroak eta AEATren erantzunak zerga-bidalketen orrian daude.",
+      "AEATk {count} zerga-erregistro baztertu ditu jarraian {codigo} kodearekin. Waitron orduro saiatzen da berriz bidal daitekeen lehen erregistro geldia bidaltzen. Onarpen batek edo bestelako uko batek bidalketa berrabiaraz dezake. Erregistroak eta AEATren erantzunak «AEATri bidaltzea» orrian daude.",
     "gl-ES":
       "A AEAT rexeitou {count} rexistros fiscais seguidos co código {codigo}. Waitron tenta enviar cada hora o primeiro rexistro retido que se pode enviar. Unha aceptación ou un rexeitamento distinto pode retomar o envío. Os rexistros e as respostas están en «Envío á AEAT».",
   },
@@ -1208,7 +1206,7 @@ export const ALERT_MESSAGES: Readonly<
       en: "The AEAT certificate expires on {date:date}, in {days} day. Install the new one in Venue settings before then, or fiscal records will wait.",
       es: "El certificado de la AEAT caduca el {date:date}, dentro de {days} día. Instala el nuevo en Ajustes del local antes de esa fecha o los registros fiscales quedarán en espera.",
       "eu-ES":
-        "AEATren ziurtagiria {days} egun barru iraungiko da ({date:date}). Instalatu berria ordurako «Lokalaren ezarpenak» atalean. Bestela, zerga-erregistroak zain geratuko dira.",
+        "Egun {days} falta da AEATren ziurtagiria iraungitzeko ({date:date}). Instalatu berria ordurako «Lokalaren ezarpenak» atalean. Bestela, zerga-erregistroak zain geratuko dira.",
       "gl-ES":
         "O certificado da AEAT caduca o {date:date} (días que quedan: {days}). Se non instalas o novo en «Axustes do local» antes desa data, os rexistros fiscais quedarán en espera.",
       "ca-ES":
@@ -2300,7 +2298,7 @@ export const ALERT_WORDS: Readonly<
         en: "checking the invoice record's protections",
         es: "la comprobación de las protecciones del registro de facturas",
         "ca-ES": "comprovació de les proteccions del registre de facturació",
-        "eu-ES": "faktura-erregistroaren babesak egiaztatzea",
+        "eu-ES": "fakturazio-erregistroaren babesak egiaztatzea",
         "gl-ES": "a comprobación das proteccións dos rexistros de facturación",
       },
       "clock.watch": {
