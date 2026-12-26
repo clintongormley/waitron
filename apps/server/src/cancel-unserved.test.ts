@@ -280,10 +280,10 @@ describe("Nothing was served refuses a cancellation", () => {
     const party = await seatedWith(venue, TORTE, "Steak");
     expect((await fixture.serve(venue, party, party.tabId, TORTE)).status).toBe(200);
     await printAnyway(party);
-    const [torte] = await fixture.dishesOf(venue, party.tabId);
+    const [tarta] = await fixture.dishesOf(venue, party.tabId);
 
     expect(await servedInstead(party.tabId)).toEqual([
-      { lineId: torte!.id, name: "Torte", quantity: "1.000" },
+      { lineId: tarta!.id, name: "Torte", quantity: "1.000" },
     ]);
   });
 
