@@ -4720,7 +4720,7 @@ const eu = {
   "venue.quiet_warn_hint":
     "Markatu mahaia tarte horretan ezer bidali, zerbitzatu, eskatu edo ordaindu ez bada. Kontua ordaintzean amaitzen da abisua.",
   "venue.after_party_leaves": "Taldea joandakoan",
-  "venue.warning_after": "Zenbat denbora igarota",
+  "venue.warning_after": "Denbora",
   "venue.warning_off": "Desaktibatuta",
   "venue.warning_minutes": "{n} minutu",
   "venue.needs_clearing": "Garbitu behar da",
