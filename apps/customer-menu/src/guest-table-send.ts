@@ -63,9 +63,7 @@ export async function sendTableOrder(
         } | null;
         if (reply.status === 200 && result?.table && Array.isArray(result.lineIds)) {
           sessionStorage.removeItem(storage());
-          clearChoice();
-          if (result.table.bill)
-            sessionStorage.setItem(billKey(), pending.pass + ":" + result.table.bill.billId);
+          rememberBill(pending.pass, result.table.bill?.billId);
           return result;
         }
         if (
@@ -110,6 +108,11 @@ export async function sendTableOrder(
   }
 }
 
+function rememberBill(pass: string, billId?: string) {
+  clearChoice();
+  if (billId) sessionStorage.setItem(billKey(), pass + ":" + billId);
+}
+
 export async function tableDecision(action?: "withdraw") {
   const pending = pendingTableOrder();
   if (!pending?.waiting) throw new Error();
@@ -136,6 +139,7 @@ export async function tableDecision(action?: "withdraw") {
     submissionId: string;
     state: "waiting" | "sent" | "withdrawn" | "declined" | "refused";
     reason?: string;
+    billId?: string;
   };
   if (
     decision.submissionId !== pending.waiting ||
@@ -145,7 +149,7 @@ export async function tableDecision(action?: "withdraw") {
     throw new Error();
   if (decision.state !== "waiting") {
     sessionStorage.removeItem(storage());
-    if (decision.state === "sent") clearChoice();
+    if (decision.state === "sent") rememberBill(pending.pass, decision.billId);
     if (decision.state === "refused" && decision.reason === "table.seated") {
       sessionStorage.removeItem(billKey());
       rememberChoice(pending.pass, pending.body);

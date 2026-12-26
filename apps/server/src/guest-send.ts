@@ -439,7 +439,10 @@ export function acceptTableOrder(
         return checked;
       }
       const result = await sendQuoted(tx, deps, checked, pass, at);
-      await tx.update(guestTableOrders).set({ sentAt: at.toISOString(), pending: null }).where(key);
+      await tx
+        .update(guestTableOrders)
+        .set({ sentAt: at.toISOString(), pending: null, acceptedBillId: result.table.bill?.billId })
+        .where(key);
       return result;
     }),
   );
@@ -575,7 +578,12 @@ async function visitOrder(
     return { state: "withdrawn", submissionId } as const;
   }
   if (row.pending) return { state: "waiting", submissionId } as const;
-  if (row.sentAt) return { state: "sent", submissionId } as const;
+  if (row.sentAt)
+    return {
+      state: "sent",
+      submissionId,
+      ...(row.acceptedBillId ? { billId: row.acceptedBillId } : {}),
+    } as const;
   if (row.reason === "withdrawn") return { state: "withdrawn", submissionId } as const;
   if (row.reason === "declined" || row.reason === "declined_reopened")
     return { state: "declined", submissionId } as const;

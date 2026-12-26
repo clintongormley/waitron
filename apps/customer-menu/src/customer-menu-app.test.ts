@@ -5833,6 +5833,82 @@ it("checks an unnamed new order after all bills are paid", async () => {
   });
 });
 
+it("keeps the accepted bill across a late table read on reload until the bill disappears", async () => {
+  const { billKey } = await import("./guest-first-order.js");
+  const { read, sends } = await seatedBasket({ askGuests: false });
+  await page.getByRole("button", { name: "Back to menu" }).click();
+  await page.getByRole("button", { name: /Garden/ }).click();
+  await page.getByRole("button", { name: "Start my own bill" }).click();
+  await page.getByRole("textbox", { name: "Your name" }).fill("Sam");
+  await page.getByRole("button", { name: "Start bill" }).click();
+  await page.getByRole("button", { name: /View order/ }).click();
+  const original = read.getMockImplementation()!;
+  const second = { billId: "second", number: 2, name: "Sam", paid: false };
+  const bills = [{ billId: "first", number: 1, name: null, paid: false }, second];
+  let submissionId = "";
+  let reload = false;
+  let gone = false;
+  let older: (() => void) | undefined;
+  let selected: (() => void) | undefined;
+  read.mockImplementation(async (url, init) => {
+    if (url === "/_order/api/orders") {
+      sends.push(init!);
+      submissionId = JSON.parse(String(init!.body)).submissionId;
+      return Response.json({ state: "waiting", submissionId });
+    }
+    if (url === "/_order/api/orders/" + submissionId)
+      return Response.json(
+        reload
+          ? { state: "sent", submissionId, billId: "second" }
+          : { state: "waiting", submissionId },
+      );
+    if (reload && (url === "/_order/api/table" || url === "/_order/api/table/second")) {
+      const view = await (await original(url, init)).json();
+      if (url === "/_order/api/table/second") {
+        if (gone) return new Response(null, { status: 400 });
+        await new Promise<void>((done) => {
+          selected = done;
+        });
+        return Response.json({ ...view, bills, bill: { ...view.bill, ...second } });
+      }
+      if (!gone)
+        await new Promise<void>((done) => {
+          older = done;
+        });
+      return Response.json({
+        ...view,
+        bills: gone ? [bills[0], { ...second, billId: "third", name: "Jo" }] : bills,
+      });
+    }
+    return original(url, init);
+  });
+  await page.getByRole("button", { name: "Send to the kitchen" }).click();
+  await expect
+    .element(page.getByRole("article").getByText("Waiting for a waiter to accept your order"))
+    .toBeVisible();
+  expect(JSON.parse(String(sends[0]!.body)).table.bill.newBill.name).toBe("Sam");
+  reload = true;
+  document
+    .querySelector("#customer-menu")!
+    .replaceWith(Object.assign(document.createElement("main"), { id: "customer-menu" }));
+  mountCustomerMenu(document);
+  await expect.poll(() => !!older && !!selected, { timeout: 1500 }).toBe(true);
+  older!();
+  await new Promise(requestAnimationFrame);
+  expect(sessionStorage.getItem(billKey())).toBe("signed:second");
+  selected!();
+  await page.getByRole("button", { name: /Garden.*Sam/ }).click();
+  await expect
+    .element(page.getByRole("button", { name: /Bill 2.*Sam/ }))
+    .toHaveAttribute("aria-pressed", "true");
+  expect(sends).toHaveLength(1);
+  gone = true;
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect.element(page.getByText("Jo", { exact: true }), { timeout: 1500 }).toBeVisible();
+  await expect.element(page.getByRole("heading", { name: "Which bill is yours?" })).toBeVisible();
+  expect(sessionStorage.getItem(billKey())).toBeNull();
+});
+
 it("keeps the bill opened by Send selected for the next order", async () => {
   const { sendTableOrder } = await import("./guest-table-send.js");
   const { billKey, chooseOwn, ownName } = await import("./guest-first-order.js");

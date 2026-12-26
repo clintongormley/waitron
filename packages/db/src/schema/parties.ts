@@ -169,6 +169,7 @@ export const guestTableOrders = table(
     dishes: count("dishes").notNull(),
     cents: money("cents").notNull(),
     sentAt: tsString("sent_at"),
+    acceptedBillId: id("accepted_bill_id"),
     phoneId: label("phone_id").notNull(),
     reason: label("reason"),
     pending: json<{
