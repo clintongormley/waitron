@@ -430,7 +430,7 @@ const eu: typeof en = {
   recovery:
     "Leheneratu gako bera. Jarraitu papereko jatorrizko agiri indarreko bera erabiltzen. Berreskuratutako gakoak edo kopiak ez du adierazten zein sarrera dauden libre.",
   exhaustion:
-    "Ez berrerabili agortutako sarrerarik, ezta huts egindako edo bertan behera utzitako saiakeretan ere. Gelditu sarrerak amaitzean eta lortu bereiz erreserbatutako bloke bat.",
+    "Ez berrerabili erabilitako sarrerarik, saiakerak huts egin badu edo bertan behera utzi bada ere. Gelditu sarrerak amaitzean eta lortu bereiz erreserbatutako bloke bat.",
   handoverCare:
     "Eten esleipenak zaintza eskualdatzean. Izendatu ondorengoa eta eman jatorrizko agiri hau, historiala, fitxategia, pasahitzerako sarbidea eta paper sekretua. Egiaztatu berriro berreskuratzeko bi bideak eta orain arteko erabilera. Kontrolatu aurreko zaintzailearen kopia sekretuak. Sarbidea ez da berez desagertzen.",
   loss: "Gelditu jatorrizko agiria edo sinatzeko kopia guztiak galdu badira, agiria indarrean dagoen zalantzan badago edo zaintza auzitan badago. Gorde historiala gorabehera kanpoan argitzeko. Ez sortu beste jatorrizko agiririk eta ez asmatu zein izen dauden libre.",

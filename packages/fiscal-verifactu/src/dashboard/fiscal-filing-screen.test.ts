@@ -120,6 +120,13 @@ function expectInlineRetry(screen: FiscalFilingScreen): void {
 }
 
 describe("vf-fiscal-filing-screen", () => {
+  it("renders the Basque preview in the dashboard", async () => {
+    setLocale("eu-ES");
+    const { screen } = await mount(vi.fn(async () => overview()));
+    expect(text(screen, "h1")).toBe("AEATra bidaltzea");
+    expect(text(screen, "[data-test=read-at]")).toContain("Azken irakurketa");
+  });
+
   it("shows loading shapes only while the first filing overview is pending", async () => {
     let answer!: (value: FilingOverviewAnswer) => void;
     const mounted = mount(vi.fn(() => new Promise((resolve) => (answer = resolve))));

@@ -1601,6 +1601,21 @@ const topics: {
     ),
   },
   {
+    name: "Basque fiscal filing and certificates",
+    english: AEAT_CERTIFICATE_STRINGS.en,
+    base: AEAT_CERTIFICATE_STRINGS["eu-ES"],
+  },
+  {
+    name: "Basque certificate export guides",
+    english: localizedCodeText(EXPORT_GUIDE_STRINGS, "en"),
+    base: localizedCodeText(EXPORT_GUIDE_STRINGS, "eu-ES"),
+  },
+  {
+    name: "Basque certificate refusals",
+    english: localizedCodeText(AEAT_CERTIFICATE_CODE_MESSAGES, "en"),
+    base: localizedCodeText(AEAT_CERTIFICATE_CODE_MESSAGES, "eu-ES"),
+  },
+  {
     name: "Basque outside custody",
     english: custodyStrings("en"),
     base: custodyStrings("eu-ES"),
