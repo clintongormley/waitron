@@ -348,14 +348,8 @@ export function mountTillDraftRoutes(
                     null,
                   )
                 : partyId;
-              const invoice = await closeReopenedAfterChange(
-                tx,
-                fiscal,
-                saleCfg,
-                billId,
-                session.personId,
-              );
-              return { destinationPartyId, invoice };
+              await closeReopenedAfterChange(tx, fiscal, saleCfg, billId, session.personId);
+              return { destinationPartyId };
             },
           );
         },

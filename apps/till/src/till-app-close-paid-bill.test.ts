@@ -1108,6 +1108,7 @@ it.each<[string, Setup, string]>([
     await flush(el, 20);
     const payment = () => el.shadowRoot!.querySelector("till-bill-pay-dialog");
     expect(payment()).toBeNull();
+    expect((el as unknown as { errorKey: unknown }).errorKey).toBe("table.reread_failed");
     pastEarlyPress();
     foot(el)
       .find((button) => button.dataset.foot === "pay" && !button.disabled)!

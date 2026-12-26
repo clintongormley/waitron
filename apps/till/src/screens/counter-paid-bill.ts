@@ -43,7 +43,7 @@ export class CounterPaidBill {
   readonly #paid: PaidBillClose;
   readonly #balance: CounterBillBalanceRead;
   #row?: { id: string; visit: number; revision: number };
-  full = false;
+  mayBeFull = false;
 
   constructor(private readonly app: TillApp["viewOptions"]) {
     const { bill, placement } = app;
@@ -162,13 +162,14 @@ export class CounterPaidBill {
     if (balance && (!mayClose(balance, total) || (!store.dirty && overpaidOf(balance) !== null)))
       return undefined;
     const { hasSetMenus } = counterSetMenuPrices(screen.setMenuBill, store);
-    this.full = !unsent || !isZero(total) || hasSetMenus;
+    this.mayBeFull = !unsent || !isZero(total) || hasSetMenus;
+    const held = this.mayBeFull ? counterHeldInvoice(store.id, app.payInvoiceFacts()) : null;
     const paid = balance === undefined ? null : { payments: balance?.payments ?? [], total };
     const choices = {
       onChange: (line?: HTMLElement) => app.invoiceRecipient().chooseCounter(line),
       onReceipt: () => void this.#receiptInstead(store.id),
     };
-    const closes = this.#paid.closes(store.id, paid, unsent, choices, this.full ? undefined : null);
+    const closes = this.#paid.closes(store.id, paid, unsent, choices, held);
     const choice = app.placement.invoiceChoice();
     return {
       ...closes,

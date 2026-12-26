@@ -328,7 +328,7 @@ export class TableOrderPaySummary {
       : compareDecimal(draftDue, decimal("0")) > 0;
   }
 
-  /** Also when new dishes leave a paid bill paid; a reopened one closes without sending them. */
+  /** Also when new dishes leave a paid bill paid, unless reopened: that closes without sending them. */
   payAndSendOffered(): boolean {
     if (this.payOffered()) return true;
     const due = this.#draftBillDue(this.options.draftStore);

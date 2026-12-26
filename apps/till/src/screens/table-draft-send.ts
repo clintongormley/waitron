@@ -423,8 +423,9 @@ export class TableDraftSend {
     if (followUp === "find-tab" || this.host.activeTableId !== tableId) return;
     if (intent === "pay-and-send") {
       const bill = read?.bills?.find((row) => row.workingOrderId === tabId);
-      if (!bill || paidOpenBill(bill, undefined, { dishes: true, unsent: false })) return;
-      if (!this.host.hasLeftOrder(tabId, visit))
+      if (this.host.hasLeftOrder(tabId, visit)) return;
+      if (!bill) this.host.errorKey ??= "table.reread_failed";
+      else if (!paidOpenBill(bill, undefined, { dishes: true, unsent: false }))
         await this.host.openBillPaying("whole", this.host.payLinesOnScreen());
       return;
     }
