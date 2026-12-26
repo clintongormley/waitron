@@ -274,7 +274,7 @@ export function mayClosePaid(bill: PartyBill, balance: BillBalance | null): bool
   );
 }
 
-/** {@link mayClosePaid}, with dishes, all sent, and nothing to pay, give back or wait for: Finish
+/** {@link mayClosePaid}, with dishes, none in a basket, and nothing to pay, give back or wait for: Finish
  * table closes it. `balance` is undefined until read, or when that failed. */
 export function paidOpenBill(
   bill: PartyBill,

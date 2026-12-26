@@ -2186,8 +2186,6 @@ Choose how the guest wants the receipt or full invoice: the bill closes and the 
 only the button for the way a full invoice is already set to go, and **Close and email** then sends it
 to the saved address without asking.
 
-Changing a bill that has no receipt yet never closes it, even if nothing is left to pay.
-
 For a receipt, a till that may not print shows only **Close and email**. If the receipt can be neither printed nor
 emailed, the till shows **Close bill** instead, and the receipt is then listed under **Alerts** on the
 dashboard.

@@ -1,11 +1,8 @@
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
 
-/**
- * What a change by staff does to its bill once it is made. A bill that never had its receipt stays
- * open even when exactly paid, for staff to close. A reopened one closes again as
- * {@link issueIfFullyPaid} closes it, which answers no invoice.
- */
+/** A change by staff leaves a bill that never had its receipt open, even when exactly paid. A
+ * reopened one closes again as {@link issueIfFullyPaid} closes it, which answers no invoice. */
 export async function closeReopenedAfterChange(
   ...change: Parameters<typeof issueIfFullyPaid>
 ): Promise<null> {

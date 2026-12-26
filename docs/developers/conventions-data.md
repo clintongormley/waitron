@@ -7911,7 +7911,7 @@ change together; nothing guards that.
 For a sent Counter dish, `cancelItem` checks the kitchen state and bill revision while the order
 is still `placed`. It refuses an outstanding payment on the order or an Items split before reopening.
 It uses `withSentOrderOpen` to remove the charge or, when you keep the charge, advance the revision.
-The order is back at `placed` when the cancel ends, and stays open even if nothing is left to pay. The cancellation preview
+The order is back at `placed` when the cancel ends, and gets no receipt even if nothing is left to pay. The cancellation preview
 in `adjustments-api.ts` reopens the order inside a transaction that rolls back.
 
 Sending another round on a sent Counter order (`sendCounterRound`) uses the same switch.

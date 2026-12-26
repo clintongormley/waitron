@@ -191,7 +191,7 @@ refusal words are not shown for this refusal: the sheet moves to the stop instea
 
 **2026-12-26 (A2369):** a Cancel no longer closes a bill that has no receipt yet, so this stop now
 appears only on a reopened bill. A discount or a cancelled extra no longer closes one either, but the
-Discount sheet still stops for its preview.
+Discount sheet and an extra's Cancel sheet can still stop for their preview.
 
 ### 3. Discount (owner approved phones 3 and 4)
 

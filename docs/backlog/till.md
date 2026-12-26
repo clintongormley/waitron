@@ -2034,7 +2034,7 @@ also available from **Pay**. Counter and wide Table orders show receipt-printer 
 unknown, unconfigured or unavailable.
 Demo bar seats have their own table zone and the dashboard offers floor plans for table zones.
 In a table zone set to pay first, **Pay and send** saves the round and sends it to the kitchen
-when it is paid. **+ New bill** starts another round at the same seat.
+when it is paid or, with nothing left to pay, when staff close the bill. **+ New bill** starts another round at the same seat.
 On a narrow Tables screen, List groups the room's collection jobs by station, names dishes and offers
 Collected for all fully ready dishes at the table, with Undo. Choose a station for collection across rooms.
 A narrow till with Counter can open a queue from its ready count.

@@ -168,7 +168,7 @@ export class TableOrderPaySummary {
     return id !== undefined && this.#closing === id;
   }
 
-  /** An open bill with dishes, all sent, and nothing left to pay or give back: the foot closes it. */
+  /** An open bill with dishes, none in the basket, and nothing left to pay or give back: the foot closes it. */
   #nothingLeft(draft: WorkingOrderStore | null): boolean {
     const { screen } = this;
     const bill = this.options.shownBill;
@@ -328,8 +328,7 @@ export class TableOrderPaySummary {
       : compareDecimal(draftDue, decimal("0")) > 0;
   }
 
-  /** Also for new dishes that leave a paid bill paid, except on a reopened one: the box closes that
-   * as it takes them, without sending them to the kitchen. */
+  /** Also when new dishes leave a paid bill paid; a reopened one closes without sending them. */
   payAndSendOffered(): boolean {
     if (this.payOffered()) return true;
     const due = this.#draftBillDue(this.options.draftStore);

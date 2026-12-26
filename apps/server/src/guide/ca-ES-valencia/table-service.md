@@ -2355,8 +2355,6 @@ document. **Tanca i envia per correu** demana abans l’adreça electrònica. Un
 no pot prendre comandes només mostra el botó de la manera d’enviar la factura completa que ja està
 guardada, i **Tanca i envia per correu** l’envia llavors a l’adreça guardada sense demanar-la.
 
-Canviar un compte que encara no té tiquet no el tanca mai, encara que no quede res per pagar.
-
 Per a un tiquet, una caixa que no pot imprimir només mostra **Tanca i envia per correu**. Si el tiquet no es pot imprimir
 ni enviar per correu, la caixa mostra **Tanca el compte** i el tiquet apareix després en **Avisos** del
 tauler.

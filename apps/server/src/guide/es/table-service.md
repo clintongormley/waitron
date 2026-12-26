@@ -2301,8 +2301,6 @@ caja que no puede tomar pedidos muestra solo el botón de la forma de envío que
 tiene guardada la factura completa, y **Cerrar y enviar por correo** la envía entonces a la
 dirección guardada sin preguntar.
 
-Cambiar una cuenta que todavía no tiene ticket nunca la cierra, aunque no quede nada por pagar.
-
 Para un ticket, una caja que no puede imprimir muestra solo **Cerrar y enviar por correo**. Si el ticket no se puede
 imprimir ni enviar por correo, la caja muestra **Cerrar cuenta** y el ticket aparece después en
 **Avisos** del panel.

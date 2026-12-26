@@ -2382,8 +2382,6 @@ documento. **Pecha e envía por correo** pide antes o enderezo electrónico. Un 
 venda que non pode tomar pedidos só mostra o botón da forma de envío que xa ten gardada a factura
 completa, e **Pecha e envía por correo** envíaa entón ao enderezo gardado sen preguntar.
 
-Cambiar unha conta que aínda non ten tícket nunca a pecha, aínda que non quede nada por pagar.
-
 Para un tícket, un punto de venda que non pode imprimir só mostra **Pecha e envía por correo**. Se o tícket non se pode
 imprimir nin enviar por correo, o punto de venda mostra **Pecha a conta** e o tícket aparece despois en
 **Avisos** do panel de control.
