@@ -17,7 +17,7 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-price-input.js";
 import type { DashboardApi } from "../api/client.js";
-import type { PaymentSettingsView } from "../api/payments-api.js";
+import type { PaymentSettingsView, TipSharing } from "../api/payments-api.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { codeMessage, codeOf, fieldOf } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -75,6 +75,14 @@ export class VenuePaymentsPanel extends LitElement {
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
       }
+      .sharing {
+        border-block-start: 1px solid var(--wt-color-border);
+        padding-block-start: var(--wt-space-3);
+      }
+      .sharing p {
+        color: var(--wt-color-text-muted);
+        margin: var(--wt-space-2) 0 0;
+      }
       .body {
         display: grid;
         gap: var(--wt-space-3);
@@ -84,6 +92,7 @@ export class VenuePaymentsPanel extends LitElement {
   @property({ attribute: false }) api!: DashboardApi;
   @property({ attribute: false }) onConnectionFailure?: VenueConnectionFailure;
   @state() private draft?: TipsDraft;
+  @state() private sharing?: TipSharing | null;
   @state() private latest?: PaymentSettingsView;
   @state() private saving = false;
   @state() private readError: { error: unknown } | null = null;
@@ -111,7 +120,15 @@ export class VenuePaymentsPanel extends LitElement {
 
   #watch(): Promise<void> {
     return this.#queries
-      .watch("getPaymentSettings", [], (view) => this.#received(view))
+      .watchSent(
+        "getPaymentSettings",
+        [],
+        (read) => Promise.all([read(), this.api.tipSharing()]),
+        ([view, sharing]) => {
+          this.sharing = sharing;
+          this.#received(view);
+        },
+      )
       .catch(() => {});
   }
 
@@ -341,6 +358,14 @@ export class VenuePaymentsPanel extends LitElement {
                 @wt-change=${(event: CustomEvent<{ checked: boolean }>) => this.#change({ ...this.draft!, tipsEnabled: event.detail.checked })}
               ></wt-switch>
               ${this.draft.tipsEnabled ? this.renderRates(this.draft) : nothing}
+              ${
+                this.sharing === null
+                  ? html`<div class="sharing">
+                      <strong>${t("venue_settings.tip_sharing")}</strong>
+                      <p>${t("venue_settings.no_clock_in")}</p>
+                    </div>`
+                  : nothing
+              }
               ${this.renderActions()}
             </div>`,
           })

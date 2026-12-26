@@ -133,6 +133,8 @@ export const catalanVenueSettings = {
   "venue_settings.card.defaults": "Productes nous",
   "venue_settings.card.privacy": "Privacitat",
   "venue_settings.card.payments": "Pagaments",
+  "venue_settings.tip_sharing": "Qui rep les propines",
+  "venue_settings.no_clock_in": "Encara no ha fitxat ningú.",
   "venue_settings.tips_label": "Oferir propina a la caixa",
   "venue_settings.tip_rates_label": "Propines suggerides",
   "venue_settings.tip_rate": "Propina suggerida {number}",

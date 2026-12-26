@@ -19,6 +19,7 @@ it.each(cases)("Payments box: $locale / $theme", async ({ theme, locale }) => {
   setLocale(locale);
   for (const state of ["view", "changed", "saving", "save-refused", "read-error"] as const) {
     const api = {
+      tipSharing: async () => null,
       getPaymentSettings: async () => {
         if (state === "read-error") throw { code: "server.unavailable" };
         return {

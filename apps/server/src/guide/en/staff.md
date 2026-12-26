@@ -13,6 +13,10 @@ Search and column sorting cover everyone who matches your filters. Use **Previou
 
 ## Names and contact details {#staff-details}
 
+When you add someone, leave **Takes part in the tips** off unless they join the list today.
+With several departments, choose the ones they join. You need permission to change venue
+settings, and only departments with a tip rule appear.
+
 As a manager, select a person's row, or choose **Edit…** in its menu, to change their names and telephone.
 To keep your place in the list, open the row or its **Edit…** link in a new tab with Ctrl-click
 (Cmd-click on a Mac). The tab opens **Users** with that person's editor. Close it to see the list,

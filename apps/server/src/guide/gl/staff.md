@@ -12,6 +12,10 @@ A busca e a ordenación por columnas abranguen todas as persoas que cumpren os f
 
 ## Nomes e datos de contacto {#staff-details}
 
+Ao engadir unha persoa, activa **Participa nas propinas** só se entra hoxe na lista.
+Se hai varios departamentos, escolle en cales participa. Precisas permiso para cambiar
+os axustes do local e só aparecen os departamentos que xa teñen unha regra de repartición.
+
 Como responsable, selecciona a fila dunha persoa ou escolle **Edita…** no seu menú para cambiar os nomes e o teléfono. Para conservar a posición na lista, abre a fila ou a ligazón **Edita…** nunha lapela nova con Ctrl e un clic (Cmd e un clic nun Mac). A lapela abre **Usuarios** co editor desa persoa. Pecha a lapela para ver a lista. Se abriches o editor desde a lista na mesma lapela, péchao co botón de retroceso do navegador.
 
 O enderezo de correo serve para iniciar sesión. Para cambiar o doutra persoa necesitas un permiso adicional que, de partida, só ten o rol de Administrador.

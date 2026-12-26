@@ -21,7 +21,11 @@ async function mount(
 ) {
   setLocale("en");
   const { el } = await mountWidget<VenuePaymentsPanel>("dashboard-venue-payments-panel", {
-    api: { getPaymentSettings, savePaymentSettings } as unknown as DashboardApi,
+    api: {
+      tipSharing: async () => null,
+      getPaymentSettings,
+      savePaymentSettings,
+    } as unknown as DashboardApi,
   });
   await expect.element(page.getByRole("switch", { name: "Offer tips at the till" })).toBeVisible();
   return { el, savePaymentSettings };
@@ -30,6 +34,28 @@ async function mount(
 afterEach(() => {
   cleanupWidgets();
   setLocale("en");
+});
+
+it("explains why sharing is unavailable before the first clock-in even with offers off", async () => {
+  await mount();
+  await expect.element(page.getByText("Nobody has clocked in yet.")).toBeVisible();
+  await expect.element(page.getByRole("switch")).not.toBeChecked();
+});
+
+it("omits the clock-in notice once someone has clocked in", async () => {
+  setLocale("en");
+  const { el } = await mountWidget<VenuePaymentsPanel>("dashboard-venue-payments-panel", {
+    api: {
+      getPaymentSettings: async () => initial,
+      tipSharing: async () => ({
+        today: "2026-12-26",
+        people: [],
+        departments: [{ id: "d", name: "Deli", choice: null }],
+      }),
+    } as unknown as DashboardApi,
+  });
+  await expect.element(page.getByRole("switch", { name: "Offer tips at the till" })).toBeVisible();
+  expect(el.shadowRoot!.textContent).not.toContain("Nobody has clocked in yet.");
 });
 
 it("draws the Payments box with the tips switch alone and keeps Save quiet until it changes", async () => {
@@ -209,7 +235,7 @@ it("shows a read failure with Retry and no switch, and Retry recovers", async ()
     .mockRejectedValueOnce({ code: "server.unavailable" })
     .mockResolvedValue(initial);
   const { el } = await mountWidget<VenuePaymentsPanel>("dashboard-venue-payments-panel", {
-    api: { getPaymentSettings } as unknown as DashboardApi,
+    api: { tipSharing: async () => null, getPaymentSettings } as unknown as DashboardApi,
   });
   const root = el.shadowRoot!;
   await expect.poll(() => root.querySelector("[data-test=read-error]")).toBeTruthy();
@@ -233,6 +259,7 @@ it("says a conflicting save was refused in Catalan for a Catalan session", async
     .mockRejectedValue({ code: "settings.out_of_date", params: { revision: 4 } });
   const { el } = await mountWidget<VenuePaymentsPanel>("dashboard-venue-payments-panel", {
     api: {
+      tipSharing: async () => null,
       getPaymentSettings: async () => initial,
       savePaymentSettings,
     } as unknown as DashboardApi,
@@ -252,7 +279,10 @@ it("says a conflicting save was refused in Catalan for a Catalan session", async
 it("uses the Spanish catalogue's words", async () => {
   setLocale("es-ES");
   await mountWidget<VenuePaymentsPanel>("dashboard-venue-payments-panel", {
-    api: { getPaymentSettings: async () => initial } as unknown as DashboardApi,
+    api: {
+      tipSharing: async () => null,
+      getPaymentSettings: async () => initial,
+    } as unknown as DashboardApi,
   });
   for (const key of ["venue_settings.card.payments", "venue_settings.tips_label"] as const)
     expect(t(key)).not.toBe(english[key]);

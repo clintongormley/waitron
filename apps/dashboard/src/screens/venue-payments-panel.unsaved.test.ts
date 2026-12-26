@@ -27,6 +27,7 @@ afterEach(cleanupWidgets);
 it("keeps an unsaved switch when the manager chooses to stay on the page", async () => {
   const { el } = await mountWidget<VenuePaymentsLeaveApp>("venue-payments-leave-test", {
     api: {
+      tipSharing: async () => null,
       getPaymentSettings: async () => ({
         tipsEnabled: false,
         tipRates: ["5", "10", "15"],
@@ -52,6 +53,7 @@ it("keeps an unsaved switch when the manager chooses to stay on the page", async
 it("leaves without asking once the change is saved", async () => {
   const { el } = await mountWidget<VenuePaymentsLeaveApp>("venue-payments-leave-test", {
     api: {
+      tipSharing: async () => null,
       getPaymentSettings: async () => ({
         tipsEnabled: false,
         tipRates: ["5", "10", "15"],

@@ -117,6 +117,8 @@ export const galicianVenueSettings = {
   "venue_details.business_guide": "Datos do negocio nas facturas",
   "venue_settings.card.privacy": "Privacidade",
   "venue_settings.card.payments": "Pagamentos",
+  "venue_settings.tip_sharing": "Quen recibe as propinas",
+  "venue_settings.no_clock_in": "Aínda non fichou ninguén.",
   "venue_settings.tips_label": "Ofrece propinas no punto de venda",
   "venue_settings.tip_rates_label": "Propinas suxeridas",
   "venue_settings.tip_rate": "Propina suxerida {number}",

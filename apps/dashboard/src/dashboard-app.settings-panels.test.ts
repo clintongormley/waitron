@@ -121,6 +121,7 @@ function stubApi(role = "manager", permissions = ["test.use", "venue.view"]): Da
       vatRates: ["0.00", "4.00", "10.00", "21.00"],
     }),
     getVenuePrivacy: vi.fn().mockResolvedValue({ privacyNoticeUrl: null, privacyEmail: null }),
+    tipSharing: async () => null,
     getPaymentSettings: vi.fn().mockResolvedValue({
       tipsEnabled: true,
       tipRates: ["5", "10", "15"],
