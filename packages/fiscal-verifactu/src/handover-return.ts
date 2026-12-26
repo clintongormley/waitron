@@ -20,6 +20,7 @@ import { openFilingCase, openAcceptedWithErrorsCase } from "./filing-cases.js";
 import { AppError } from "@waitron/shared";
 import { CLOCK_BEHIND_MARGIN_MS } from "./clock-behind.js";
 import "./errors.js";
+import { storePaper, withPapers } from "./returned-papers.js";
 import { canonicalize, type CanonicalValue } from "@waitron/membership";
 
 export type ReturnRow = Record<string, string | number | null>;
@@ -213,7 +214,7 @@ export async function readReturnedOriginals(
     where invoice_sale_id in ${saleIds} order by id`);
   return {
     records,
-    sales,
+    sales: withPapers(tx, sales),
     devices,
     staff,
     departments,
@@ -471,7 +472,9 @@ export async function receiveReturnedOriginals(
           created_at: createdAt,
         });
       }
-      await insertRow(tx, "sales", { ...sale, working_order_id: null });
+      const { paper, ...stored } = sale;
+      await insertRow(tx, "sales", { ...stored, working_order_id: null });
+      if (paper) await storePaper(tx, { ...JSON.parse(String(paper)), saleId: sale.id });
       const billId = kept(tx, "working_orders", sale.working_order_id);
       if (billId !== null)
         await tx
@@ -832,7 +835,7 @@ function normalized(table: string, row: ReturnRow, pendingRefund = false): Retur
   }
   if (table === "refunds" && row.state === "completed")
     return { ...row, completed_at: null, last_lookup_at: null };
-  if (table === "sales") return { ...row, working_order_id: null };
+  if (table === "sales") return { ...row, working_order_id: null, paper: null };
   if (table === "tenders") return { ...row, bill_payment_id: null };
   if (table === "payments")
     return {

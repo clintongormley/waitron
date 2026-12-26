@@ -1032,9 +1032,9 @@ Not in any track until the standalone primary is done.
   Still open there: a return still fails (A2420), and keeps back everything the old box sold afterwards, when
   both boxes made the same receipt a full invoice, both replaced it or both issued again a correction
   AEAT had refused (`sales.repeats_sale_id`); an alert when an old box's records have been refused for an hour
-  ([plan](superpowers/plans/2026-12-25-a2409-accept-old-box.md)); and a returned full-invoice
-  correction arrives without what the old box recorded about paper or email, so printing it from Find
-  a bill gives a second original.
+  ([plan](superpowers/plans/2026-12-25-a2409-accept-old-box.md)). A document the old box
+  made before the new box's copy but printed after it stays waiting to print in that copy (run,
+  26 December 2026), so the new box can print a second original.
   Returning sales omits the dishes, bill payments and tip history. Without the dishes the receiving
   box cannot correct the receipt or give a plain meal refund.
   [Detail](backlog/replication-cloud.md#a1342-return-a-stopped-boxs-records-before-reset)
