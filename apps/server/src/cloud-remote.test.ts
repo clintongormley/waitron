@@ -252,6 +252,30 @@ it("the staff entrance forwards dashboard requests and marks their source remote
       .status,
   ).toBe(404);
 });
+it("keeps local network controls and unlisted box and backup operations off the staff entrance", async () => {
+  const app = new Hono();
+  app.all("*", (c) => c.text("forwarded"));
+  const origin = "https://staff.example.test";
+  const staff = createStaffApp(app, async () => origin);
+  for (const [method, path] of [
+    ["GET", "box/network"],
+    ["POST", "box/network/scan"],
+    ["POST", "box/network/join"],
+    ["POST", "box/network/forget"],
+    ["POST", "box/retire"],
+    ["GET", "box/status"],
+    ["POST", "box/health"],
+    ["POST", "backup/upload"],
+    ["POST", "backup/restore"],
+    ["PUT", "backup/download"],
+    ["DELETE", "backup/download/one/file"],
+    ["GET", "backup/download/one/file/extra"],
+  ] as const) {
+    const reply = await staff.request(origin + "/api/" + path, { method });
+    expect.soft(reply.status, method + " " + path).toBe(404);
+  }
+});
+
 it("the staff entrance answers public availability and no other /public/ path", async () => {
   const app = new Hono();
   let serving = true;

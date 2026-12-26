@@ -148,6 +148,42 @@ export async function installStaffCertificate(
   await writeFileDurable(join(stateDir, CLOUD_STAFF_CERT_FILE), chain, 0o600);
 }
 
+function outsideBoxOrBackup(method: string, path: string): boolean {
+  const operation = path.slice("/api/".length);
+  if (!path.startsWith("/api/")) return false;
+  switch (method) {
+    case "GET":
+    case "HEAD":
+      return (
+        /^box\/(health|upgrade-settings|shutdown)$/.test(operation) ||
+        /^backup\/(status|settings-evidence|stream|recovery-pack|download)$/.test(operation) ||
+        /^backup\/download\/[a-f0-9-]+\/file$/.test(operation)
+      );
+    case "POST":
+      return (
+        /^box\/(clock-challenge|clock-set|clock-confirm|free-space|restart|upgrade-settings|shutdown)$/.test(
+          operation,
+        ) ||
+        /^backup\/(apply|run-now|disable|rotate|check|download|recovery-pack)$/.test(operation) ||
+        /^backup\/stream\/(test|restart)$/.test(operation) ||
+        /^backup\/recovery-pack\/(pending|used|[0-9]+\/received)$/.test(operation) ||
+        /^backup\/download\/[a-f0-9-]+\/cancel$/.test(operation)
+      );
+    case "PUT":
+      return operation === "backup/stream";
+    case "PATCH":
+      return operation === "box/shutdown";
+    case "DELETE":
+      return (
+        operation === "box/shutdown" ||
+        operation === "backup/stream" ||
+        /^backup\/download\/[a-f0-9-]+$/.test(operation)
+      );
+    default:
+      return false;
+  }
+}
+
 /** The remote listener forwards an allowlisted set of paths; a header cannot grant a local source. */
 export function createStaffApp(
   app: Hono,
@@ -204,8 +240,7 @@ export function createStaffApp(
       return dashboard.fetch(c.req.raw, c.env);
     const allowed =
       path.startsWith("/management-api/") ||
-      path.startsWith("/api/box/") ||
-      path.startsWith("/api/backup/") ||
+      outsideBoxOrBackup(c.req.method, path) ||
       (read &&
         (path === "/api/theme" ||
           path === "/api/content-languages" ||
