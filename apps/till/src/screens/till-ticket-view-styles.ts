@@ -313,6 +313,7 @@ export const tillTicketViewStyles = css`
 
   section.invoice-printer,
   .receipt-actions[data-beside-print] {
+    padding-inline: var(--wt-space-1);
     max-width: var(--wt-modal-compact-width);
     margin: 0 auto var(--wt-space-3);
   }
@@ -325,8 +326,25 @@ export const tillTicketViewStyles = css`
     gap: var(--wt-space-2);
   }
 
-  .receipt-print-space {
-    min-block-size: var(--wt-tap-min);
+  .printer-options {
+    display: grid;
+    align-content: start;
+    gap: var(--wt-space-2);
+    /* Leave the focus outline inside the scroll area. */
+    padding: var(--wt-space-1);
+    margin: calc(-1 * var(--wt-space-1));
+    block-size: calc(5 * var(--wt-tap-min) + var(--wt-space-4));
+    overflow: auto;
+    overflow-wrap: anywhere;
+  }
+
+  .printer-options p {
+    margin: 0;
+    padding-block: 0;
+  }
+
+  .printer-options[data-expanded] {
+    block-size: calc(8 * var(--wt-tap-min));
   }
 
   .receipt-actions wt-button {

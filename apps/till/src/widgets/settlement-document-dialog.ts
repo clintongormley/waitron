@@ -226,13 +226,29 @@ export class TillSettlementDocumentDialog extends TillTicketView {
         margin-block-end: var(--wt-space-2);
       }
 
+      .document-actions:has(> .open-drawer) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: start;
+        gap: var(--wt-space-2);
+      }
+
+      .document-actions:has(> .open-drawer) > .delivery {
+        min-block-size: calc(8 * var(--wt-tap-min));
+        overflow-wrap: anywhere;
+        padding: var(--wt-space-1);
+        margin: calc(-1 * var(--wt-space-1));
+      }
+
       .payment-slip {
+        grid-column: 1 / -1;
         margin-block: var(--wt-space-2);
       }
 
       :is(
         [data-settlement-choice],
         [data-print-undelivered],
+        .document-actions > .delivery > :is(.invoice-printer, wt-button),
         wt-dialog[form-width] > .invoice-printer,
         wt-dialog[form-width] > .invoice-printer + [data-test="print-invoice"]
       ) {
@@ -357,6 +373,14 @@ export class TillSettlementDocumentDialog extends TillTicketView {
   /** Until a choice is tapped, the choice follows the result's document. */
   override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
+    if (changed.has("receiptEquipment") || this.choice !== "receipt") {
+      const dialog = this.renderRoot.querySelector<WtDialog>(
+        "wt-dialog:has(> .document-actions > .open-drawer)",
+      );
+      if (dialog)
+        dialog.blockStart =
+          this.choice === "receipt" ? (dialog.blockStart ?? dialog.openBlockStart) : undefined;
+    }
     if (changed.get("undelivered"))
       [this.printed, this.deliveryBusy, this.actionError] = [false, false, ""];
     if (this.shadowRoot?.activeElement?.hasAttribute("data-check-pending"))
@@ -934,16 +958,15 @@ export class TillSettlementDocumentDialog extends TillTicketView {
             </p>`
           : nothing
       }
-      <div>
-        ${this.#deliveryControls()}
+      <div class=${this.choice === "receipt" ? "document-actions" : nothing}>
+        <div class="delivery">${this.#deliveryControls()} ${this.#closingLine()}</div>
+        ${this.renderDrawer("md")}
         ${
           this.paymentSlip === undefined
             ? nothing
             : html`<div class="payment-slip">${paymentSlipButton(this.paymentSlip)}</div>`
         }
-        ${this.renderDrawer("md")}
       </div>
-      ${this.#closingLine()}
       ${
         this.captureMessage
           ? html`<div class="settlement-footer" slot="footer">
