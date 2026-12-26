@@ -171,12 +171,7 @@ export class SetupRestoreBucketScreen extends LitElement {
       this.#choose(result.selected);
       if (!refresh && this.masterKey) {
         await this.updateComplete;
-        this.shadowRoot!.querySelector<WtMasterKeyInput>("wt-master-key-input")?.fill(
-          this.masterKey,
-          {
-            openedWith: this.masterKey === this.#baseline?.masterKey,
-          },
-        );
+        this.#return.fillKey();
       }
     } catch (error) {
       if (search.signal.aborted) return;

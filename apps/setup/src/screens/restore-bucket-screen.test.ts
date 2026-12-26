@@ -122,6 +122,7 @@ function controlOf(el: SetupRestoreBucketScreen, field: "bucket"): HTMLElement {
 }
 
 describe("the backup location's page before", () => {
+  const keyOf = (el: SetupRestoreBucketScreen) => q<KeyField>(el, "wt-master-key-input")?.value;
   async function readyFile() {
     const mounted = await mount();
     const { el, api } = mounted;
@@ -166,39 +167,37 @@ describe("the backup location's page before", () => {
     q(el, "[data-test=back]")!.click();
     await el.updateComplete;
     expect(download.mock.calls[0]![2].aborted).toBe(true);
-    expect(q<HTMLInputElement>(el, "[data-test=prefix]")!.value).toBe(
-      REVIEWED_BUCKET.bucket.prefix,
-    );
+    const prefix = q<HTMLInputElement>(el, "[data-test=prefix]")!;
+    expect(prefix.value).toBe(REVIEWED_BUCKET.bucket.prefix);
     done({ downloaded: "late" });
     await vi.waitFor(() => expect(discardStagedRecovery).toHaveBeenCalledWith("late"));
     press(el);
-    await vi.waitFor(() =>
-      expect(q<KeyField>(el, "wt-master-key-input")?.value).toBe(REVIEWED_BUCKET.masterKey),
-    );
+    await vi.waitFor(() => expect(keyOf(el)).toBe(REVIEWED_BUCKET.masterKey));
   });
 
-  it("explains a refused scheduled file on the storage list", async () => {
-    const { el, previewRestore } = await readyFile();
-    previewRestore.mockRejectedValueOnce({ code: "backup.archive_invalid" });
-    press(el);
-    await vi.waitFor(async () =>
-      expect(await bottomOf(el)).toBe("The backup file was not accepted."),
-    );
+  it.each(["review", "countdown"])("explains a refused file during %s", async (step) => {
+    const { el, previewRestore, prepareRecovery } = await readyFile();
+    const refusal = { code: "backup.archive_invalid", params: { field: "file" } };
+    if (step === "review") {
+      previewRestore.mockRejectedValueOnce(refusal);
+      press(el);
+    } else {
+      prepareRecovery.mockRejectedValueOnce(refusal);
+      await confirmCheckPage(el);
+    }
+    const message = "The backup file was not accepted.";
+    await vi.waitFor(async () => expect(await bottomOf(el)).toBe(message));
   });
 
-  it("keeps the warning about missing backups after a choice", async () => {
-    const { el, find, selected } = await readyFile();
-    q(el, "[data-test=back]")!.click();
-    await el.updateComplete;
-    find.mockResolvedValueOnce({ backups: [selected], incomplete: true, selected: undefined });
+  it("keeps the key after correcting refused storage details", async () => {
+    const { el, download } = await readyFile();
+    download.mockRejectedValueOnce({ params: { field: "bucket" } });
     press(el);
-    await vi.waitFor(() => expect(q(el, "setup-drive-backups")).not.toBeNull());
-    const list = q(el, "setup-drive-backups")!.shadowRoot!;
-    list.querySelector("input")!.click();
+    await vi.waitFor(() => expect(q(el, "[data-test=bucket]")).not.toBeNull());
+    enterLocation(el, { ...REVIEWED_BUCKET.bucket, bucket: "corrected" });
     await el.updateComplete;
-    expect(text(list.querySelector("[data-test=notice]"))).toBe(
-      "Newer backups may be missing from this list.",
-    );
+    press(el);
+    await vi.waitFor(() => expect(keyOf(el)).toBe(REVIEWED_BUCKET.masterKey));
   });
 
   it("refreshes the list when a scheduled file disappears", async () => {
@@ -419,7 +418,7 @@ describe("the backup location's page before", () => {
     );
   });
 
-  it("reviews the exact live folder chosen from several backups", async () => {
+  it.each([true, false])("reviews the chosen folder (incomplete %s)", async (incomplete) => {
     const { el, api, previewBucketRestore } = await mount();
     const backups = ["restaurant/old", "restaurant/new"].map((prefix) => ({
       kind: "live" as const,
@@ -429,7 +428,7 @@ describe("the backup location's page before", () => {
     }));
     vi.spyOn(api, "findStorageBackups").mockResolvedValue({
       backups,
-      incomplete: false,
+      incomplete,
       selected: undefined,
     });
     enterLocation(el);
@@ -447,6 +446,8 @@ describe("the backup location's page before", () => {
     list.shadowRoot!.querySelectorAll<HTMLInputElement>("input")[1]!.click();
     await el.updateComplete;
     expect(button.disabled).toBe(false);
+    const notice = list.shadowRoot!.querySelector("[data-test=notice]");
+    expect(text(notice)).toBe(incomplete ? "Newer backups may be missing from this list." : "");
     press(el);
     await checkShown(el);
     expect(previewBucketRestore.mock.calls[0]![0].bucket.prefix).toBe("restaurant/new");
