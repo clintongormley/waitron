@@ -1296,6 +1296,10 @@ it("previews the Basque recovery key and clock comparison", async () => {
   expect(keyInput(screen)).toMatchObject({ label: "Gako nagusia" });
   await inspect(screen);
   const root = screen.shadowRoot!;
+  expect.soft(root.textContent).toContain("aurreko Waitron zerbitzariak");
+  expect(root.querySelector("[name=oldMachineOffline]")).toMatchObject({
+    label: "Aurreko Waitron zerbitzaria edo kopia deskonektatu dut *",
+  });
   expect(root.querySelector("[data-action=stop]")?.textContent?.trim()).toBe("Gelditu");
   await compare(screen);
   await vi.waitFor(() =>
