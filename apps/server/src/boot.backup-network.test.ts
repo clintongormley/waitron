@@ -342,15 +342,16 @@ it("starts, completes a decryptable backup with venue data, sells and answers he
 
 describe("trading with an archive destination the box cannot use", () => {
   it("serves the till menu and takes cash while the Cloud destination is waiting", async () => {
-    const waiting = Promise.withResolvers<void>();
+    let release!: () => void;
+    const waiting = new Promise<void>((resolve) => (release = resolve));
     let pending = false;
     const target = vi.spyOn(cloudArchive, "createCloudArchiveTarget").mockReturnValue({
       id: "cloud",
       roomNeeded: async () => 0,
       async store({ signal }) {
         pending = true;
-        signal.addEventListener("abort", () => waiting.resolve(), { once: true });
-        await waiting.promise;
+        signal.addEventListener("abort", () => release(), { once: true });
+        await waiting;
         pending = false;
         return { stored: true, errorCode: null };
       },
@@ -370,12 +371,12 @@ describe("trading with an archive destination the box cannot use", () => {
           expect(menu.status, await menu.text()).toBe(200);
           return async () => {
             expect(pending).toBe(true);
-            waiting.resolve();
+            release();
           };
         },
       );
     } finally {
-      waiting.resolve();
+      release();
       target.mockRestore();
     }
   }, 60_000);

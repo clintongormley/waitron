@@ -755,8 +755,8 @@ describe("runOnce (fan-out)", () => {
     const start = Date.parse(FIXED_MANIFEST.createdAt);
     let elapsed = day - 60_000;
     const now = () => new Date(start + elapsed);
-    const entered = Promise.withResolvers<void>();
-    const release = Promise.withResolvers<void>();
+    let release!: () => void;
+    const waiting = new Promise<void>((resolve) => (release = resolve));
     const copies: string[] = [];
     const schedule = createBackupSchedule({
       ...deps([]),
@@ -773,8 +773,7 @@ describe("runOnce (fan-out)", () => {
           readCaptureState: async () => ({ storedAt: start, pending: false }),
           async store(input) {
             copies.push(input.at.toISOString());
-            entered.resolve();
-            await release.promise;
+            await waiting;
             return { stored: true, errorCode: null };
           },
         },
@@ -785,11 +784,11 @@ describe("runOnce (fan-out)", () => {
     expect((await pass()).nextDueAt).toEqual(new Date(start + day));
     const manual = schedule.start("manual", signal);
     try {
-      await entered.promise;
+      await vi.waitFor(() => expect(copies).toHaveLength(1), { timeout: 10_000 });
       elapsed = day;
       expect((await pass()).nextDueAt).toEqual(new Date(start + day + 60_000));
     } finally {
-      release.resolve();
+      release();
       await manual;
     }
     elapsed += 60_000;
