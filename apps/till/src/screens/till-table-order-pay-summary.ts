@@ -123,7 +123,7 @@ export class TableOrderPaySummary {
   footControls(store: WorkingOrderStore | null) {
     return {
       pays: this.footPays(),
-      payOffered: () => this.payOffered(),
+      payOffered: () => this.payAndSendOffered(),
       payAmount: () => this.#draftBillDue(store) ?? this.#payEstimate(store),
       payAmountPending: () => this.payQuoteOut(store) || this.#cardsTakeAll(store),
       payPrimary: () => !this.billHasUnsent(),
@@ -326,6 +326,15 @@ export class TableOrderPaySummary {
     return draftDue === undefined
       ? this.#overpaidHere() === null
       : compareDecimal(draftDue, decimal("0")) > 0;
+  }
+
+  /** Also for new dishes that leave a paid bill paid, except on a reopened one: the box closes that
+   * as it takes them, without sending them to the kitchen. */
+  payAndSendOffered(): boolean {
+    if (this.payOffered()) return true;
+    const due = this.#draftBillDue(this.options.draftStore);
+    const paid = due !== undefined && compareDecimal(due, decimal("0")) === 0;
+    return paid && this.screen.canSettle && this.chargeable() && !this.options.shownBill?.reopened;
   }
 
   #overpaidHere(): string | null {

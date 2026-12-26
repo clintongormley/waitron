@@ -977,9 +977,12 @@ it("offers the ways to close, and opens no window, once a dish not sent is taken
   await expectOneCloseLeft(el, api);
 });
 
+const paysFirst = () => vi.fn().mockResolvedValue([{ ...zone, tablePayFirst: true }]);
+
 it.each<[string, Setup]>([
   ["free", FREE],
-  ["exactly paid", UNREAD],
+  ["exactly paid, its payments not read", UNREAD],
+  ["exactly paid, its payments read", { balance: ordinary }],
 ])(
   "shows the ways to close, and no payment window, once a free dish is sent on a bill that is %s at a table that pays first",
   async (_, setup) => {
@@ -988,12 +991,9 @@ it.each<[string, Setup]>([
     );
     const { el, api } = await openPaid({
       ...setup,
-      api: {
-        ...setup.api,
-        submitDraft,
-        listZones: vi.fn().mockResolvedValue([{ ...zone, tablePayFirst: true }]),
-      },
+      api: { ...setup.api, submitDraft, listZones: paysFirst() },
     });
+    if (setup.balance) await expect.poll(() => tableOrder(el).billBalance).not.toBeNull();
     const orders = await api.readCurrentOrders("v1");
     Object.assign(api, answeredPartyAllergy(el), {
       readCurrentOrders: vi.fn().mockResolvedValue({ ...orders, revision: 9 }),
@@ -1009,3 +1009,14 @@ it.each<[string, Setup]>([
     await expectOneCloseLeft(el, api);
   },
 );
+
+// The box closes such a bill as it takes the dish, and the kitchen is never told of it.
+it("offers no Pay and send for a free dish on a reopened paid bill at a table that pays first", async () => {
+  const { el } = await openPaid({ api: { listZones: paysFirst() }, balance: ordinary });
+  await expect.poll(() => tableOrder(el).billBalance).not.toBeNull();
+  tableOrder(el).draftStore!.addProduct({ ...tea, unitPrice: "0.00" }, "1");
+  await expect.poll(() => words(el)).toEqual(["Pay and send €0.00"]);
+  tableOrder(el).bills = tableOrder(el).bills.map((bill) => ({ ...bill, reopened: true }));
+  await tableOrder(el).updateComplete;
+  expect(words(el)).toEqual([]);
+});
