@@ -511,14 +511,14 @@ describe("a reopened bill the day close leaves reopened", () => {
     expect(await queued()).toBe(1);
   });
 
-  it("is refused Print below a booking's payment, which the refusal names", async () => {
+  it("is refused Print below a booking's payment as an overpaid bill", async () => {
     const billId = await reopenedBelowBookingPayment();
 
     const refused = await printReopened(venue(), billId);
 
     expect([refused.status, refused.json]).toMatchObject([
       409,
-      { code: "advance.exceeds_bill", params: { advances: "1100.00", mealTotal: "1050.00" } },
+      { code: "bill.overpaid", params: { workingOrderId: billId } },
     ]);
     expect(isReopened(billId)).toBe(true);
   });
@@ -681,7 +681,7 @@ describe("the day close on dishes moved off a reopened bill", () => {
     expect(ownReceipts(second)).toMatchObject([{ total: 1000 }]);
   });
 
-  it("closes both in a table already finished, whose details stay as they were", async () => {
+  it("closes both in a table already finished, whose details stay as they were, handing the new bill over then", async () => {
     const bill = await settled.settledCardBill();
     ok(await serve(venue(), bill, bill.tabId));
     await finishTable(venue(), bill);
@@ -695,7 +695,7 @@ describe("the day close on dishes moved off a reopened bill", () => {
     expect(await correctionsOf(bill.tabId)).toMatchObject([{ total: -1000 }]);
     expect(billOf(second).status).toBe("settled");
     expect(partyRow(bill.tabId)).toEqual(before);
-    expect(collectedAt(second)).toBe(before.closedAt);
+    expect(Date.parse(collectedAt(second)!)).toBeGreaterThan(Date.parse(before.closedAt!));
   });
 
   it("names the reopened bill below its advance, not the one holding its dish, as the one left open", async () => {

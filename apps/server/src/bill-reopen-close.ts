@@ -106,8 +106,8 @@ export interface SourceClosing {
  * was reopened, `settled_at` as it was. A bill that was `placed` and now owes nothing settles.
  * `unchanged` refuses `bill.changed_since_last_close` when there is something to file; every other
  * `how` files what there is, or nothing. A `closing` function is asked before anything is filed.
- * A bill whose copied-bill question is unanswered is refused (`copied_bill.unanswered`), and so, with
- * no till, is one that comes to less than its advances (`bill.overpaid`). A bill holding no dish files
+ * A bill whose copied-bill question is unanswered is refused (`copied_bill.unanswered`), and so is
+ * one that comes to less than its advances (`bill.overpaid`). A bill holding no dish files
  * a whole credit of its invoice. Every other reopened bill {@link nextSource} finds closes first
  * ({@link closeReopenedSourcesFirst}), but those in `closingAbove`.
  *
@@ -149,14 +149,7 @@ export async function closeReopenedBill(
     );
   // Pricing a bill with no dish for issue is refused (`sale.empty_basket`).
   const change = (await holdsADish(tx, billId))
-    ? await changeSinceLastClose(tx, deps, cfg, billId, { asked: sources.asked }).catch(
-        (error: unknown) => {
-          // The day close leaves a reopened bill open for this, but fails on an ordinary one.
-          if (isDeviceConfig(cfg) || !isAppError(error) || error.code !== "advance.exceeds_bill")
-            throw error;
-          throw new AppError("bill.overpaid", { workingOrderId: billId });
-        },
-      )
+    ? await changeSinceLastClose(tx, deps, cfg, billId, { asked: sources.asked })
     : null;
   const changed = change === null || change.changed;
   const how = typeof closing === "function" ? await closing(changed) : closing;
