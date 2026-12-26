@@ -22,7 +22,7 @@ export class GuestOrders {
     private options: {
       api(): Pick<TillApi, "answerGuestJob">;
       answered(): void;
-      failed(error: CounterError): void;
+      setError(error: CounterError | undefined): void;
       message(error: CounterError): string | TemplateResult;
     },
   ) {
@@ -110,6 +110,7 @@ export class GuestOrders {
     const id = order.submissionId;
     if (this.#busy?.id === id) return;
     this.#busy = { id, kind };
+    this.options.setError(undefined);
     this.host.requestUpdate();
     this.#failure = undefined;
     try {
@@ -138,9 +139,9 @@ export class GuestOrders {
       if (this.#review?.submissionId === id) this.#review = undefined;
     } catch (error) {
       const refusal = tableWarningError(error);
-      if (!("alert" in order)) this.options.failed(refusal);
+      if (!("alert" in order)) this.options.setError(refusal);
       else if (this.#review?.submissionId === id) this.#failure = { id, error: refusal };
-      else this.options.failed({ guestTable: order.table, refusal });
+      else this.options.setError({ guestTable: order.table, refusal });
     } finally {
       if (this.#busy?.id === id) this.#busy = undefined;
       this.host.requestUpdate();

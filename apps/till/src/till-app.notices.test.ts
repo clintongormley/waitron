@@ -289,6 +289,19 @@ describe("the staff notices an open till keeps", () => {
       expect(el.shadowRoot!.querySelector('[role="alert"]')?.textContent).toContain(
         "Table 12 · This visit has ended.",
       );
+      api.answerGuestJob = vi.fn(async () => {});
+      api.getGuestOrders = vi.fn(async () => []);
+      pastEarlyPress();
+      await userEvent.click(
+        strip(el).node!.shadowRoot!.querySelector("[data-order-strip] wt-button")!,
+      );
+      pastEarlyPress();
+      pastEarlyPress();
+      const retry = el.shadowRoot!.querySelector("wt-dialog")!;
+      await userEvent.click(retry.querySelector(`[data-answer="${kind}"]`)!);
+      await vi.waitFor(() => expect(retry.isConnected).toBe(false));
+      expect(api.answerGuestJob).toHaveBeenCalledOnce();
+      expect(el.shadowRoot!.querySelector('[role="alert"]')?.textContent ?? "").toBe("");
     },
   );
 
