@@ -23,9 +23,9 @@ export const galicianLanguageSettings = {
   "receipts.trim_too_long": "Usa como máximo {max} caracteres.",
   "receipts.language_invalid": "Escolle un dos idiomas dispoñibles.",
   "receipts.language_orders_open":
-    "Aínda hai {count} pedidos abertos neste local no idioma actual dos tíckets.",
+    "Aínda hai {count} pedidos abertos neste local no idioma actual dos tíckets. Aínda non se pode cambiar o idioma.",
   "receipts.language_orders_open_one":
-    "Aínda hai 1 pedido aberto neste local no idioma actual dos tíckets.",
+    "Aínda hai 1 pedido aberto neste local no idioma actual dos tíckets. Aínda non se pode cambiar o idioma.",
   "receipts.language_stored": "Os tíckets imprímense en {stored} ata que cambies a {fixed}.",
   "receipt_language.warning":
     "Os tíckets imprímense en {receipt}, un idioma que non tes activado. Os nomes dos produtos imprímense en {default}, o idioma principal.",

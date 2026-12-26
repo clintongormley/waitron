@@ -1,3 +1,4 @@
+import { basqueSignInAndShell } from "./strings/sign-in-shell-eu.js";
 import { billSettlementMessages } from "@waitron/ui";
 import {
   codeMessage as registeredCodeMessage,
@@ -280,6 +281,7 @@ export const CODE_MESSAGES: Readonly<
     es: `Waitron no tiene tipos de IVA para el país y el territorio fiscal de este local, que quedaron fijados al configurar el servidor, así que reintentarlo no servirá. Es un fallo de Waitron; elige ${es["problem_report.title"]} en la parte superior de la página para comunicarlo.`,
   },
   "venue.time_zone_invalid": {
+    "eu-ES": basqueSignInAndShell["zone_repair.invalid_zone"],
     "ca-ES": catalanSignInAndShell["zone_repair.invalid_zone"],
     "ca-ES-valencia": valencianSignInAndShell["zone_repair.invalid_zone"],
     en: en["zone_repair.invalid_zone"],
@@ -287,6 +289,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": galicianSignInAndShell["zone_repair.invalid_zone"],
   },
   "venue.time_zone_conversion_failed": {
+    "eu-ES": basqueSignInAndShell["zone_repair.conversion_failed"],
     "ca-ES": catalanSignInAndShell["zone_repair.conversion_failed"],
     "ca-ES-valencia": valencianSignInAndShell["zone_repair.conversion_failed"],
     en: en["zone_repair.conversion_failed"],
@@ -294,6 +297,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": galicianSignInAndShell["zone_repair.conversion_failed"],
   },
   "venue.time_zone_repair_not_needed": {
+    "eu-ES": basqueSignInAndShell["zone_repair.not_needed"],
     "ca-ES": catalanSignInAndShell["zone_repair.not_needed"],
     en: en["zone_repair.not_needed"],
     es: es["zone_repair.not_needed"],
@@ -535,30 +539,35 @@ export const CODE_MESSAGES: Readonly<
   },
 
   "business_day.clock_invalid": {
+    "eu-ES": "Ezin izan da lokaleko negozio-egunaren erlojua irakurri.",
     en: "The venue’s business-day clock cannot be read.",
     es: "No se puede leer el reloj del día del local.",
     "ca-ES": "No s’ha pogut llegir el rellotge que marca l’inici de la jornada.",
     "gl-ES": "Non se pode ler o reloxo que marca o inicio da xornada comercial.",
   },
   "venue.business_day_invalid": {
+    "eu-ES": "Hasierako ordua ez da baliozkoa.",
     en: "The start time is not valid.",
     es: "La hora de inicio no es válida.",
     "ca-ES": "L’hora d’inici no és vàlida.",
     "gl-ES": "A hora de inicio non é válida.",
   },
   "venue.business_day_changed": {
+    "eu-ES": "Negozio-egunaren hasiera aldatu da.",
     en: "The business-day start has changed.",
     es: "El inicio del día de trabajo ha cambiado.",
     "ca-ES": "L’hora d’inici de la jornada ha canviat.",
     "gl-ES": "Cambiou o inicio da xornada comercial.",
   },
   "venue.business_day_locked": {
+    "eu-ES": "Aldaketa hau blokeatuta dago.",
     en: "This change is locked.",
     es: "Este cambio está bloqueado.",
     "ca-ES": "L’inici de la jornada està bloquejat.",
     "gl-ES": "O inicio da xornada comercial está bloqueado.",
   },
   "venue.business_day_hours_conflict": {
+    "eu-ES": "Irekiera-ordutegia ez da bateragarria negozio-egunaren hasiera berriarekin.",
     en: "The opening hours do not fit the new business-day start.",
     es: "Los horarios de apertura no son compatibles con el nuevo inicio del día de trabajo.",
     "ca-ES": "Els horaris d’obertura no són compatibles amb el nou inici de jornada.",
@@ -926,18 +935,22 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Non se puido engadir un pagamento posterior ao tícket e o tícket non se imprimiu.",
   },
   "content.language_invalid": {
+    "eu-ES": "Hizkuntza ezezaguna da.",
     en: "Choose a recognised language.",
     es: "Elige un idioma reconocido.",
     "ca-ES": "No es reconeix l’idioma indicat.",
     "gl-ES": "Non se recoñece o idioma escollido.",
   },
   "content.languages_invalid": {
+    "eu-ES":
+      "Hizkuntza nagusia ez dago aukeratutakoen artean edo hizkuntzaren bat errepikatuta dago.",
     en: "Choose a main language from your languages and remove any duplicates.",
     es: "Elige un idioma principal entre tus idiomas y elimina los duplicados.",
     "ca-ES": "La selecció d’idiomes no és vàlida.",
     "gl-ES": "A selección de idiomas non é válida.",
   },
   "content.suggestion_job_running": {
+    "eu-ES": "«Itzuli dena» martxan dago dagoeneko.",
     en: "Translate all is already running.",
     es: "Traducir todo ya está en marcha.",
     "ca-ES": "«Tradueix-ho tot» ja està en marxa.",
@@ -945,6 +958,8 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "«Traduce todo» xa está en marcha.",
   },
   "content.suggestion_consent_required": {
+    "eu-ES":
+      "Waitron Cloud kontuak ez du oraindik baimenik eman kartako izenak itzulpen-hornitzaileei bidaltzeko.",
     en: "Your Waitron Cloud account must first agree to menu names going to its translation providers.",
     es: "Tu cuenta de Waitron Cloud debe aceptar primero que los nombres de la carta se envíen a sus proveedores de traducción.",
     "ca-ES":
@@ -953,6 +968,7 @@ export const CODE_MESSAGES: Readonly<
       "A conta de Waitron Cloud aínda non autorizou o envío dos nomes da carta aos seus provedores de tradución.",
   },
   "content.suggestion_languages_limit": {
+    "eu-ES": "«Itzuli dena» aukerak gehienez 20 hizkuntza onartzen ditu.",
     en: "Translate all supports up to 20 languages.",
     es: "Traducir todo admite hasta 20 idiomas.",
     "ca-ES": "«Tradueix-ho tot» admet com a màxim 20 idiomes.",
@@ -960,6 +976,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "«Traduce todo» admite como máximo 20 idiomas.",
   },
   "content.suggestion_limit_reached": {
+    "eu-ES": "Hilabete honetako itzulpen-mugara iritsi da.",
     en: "This month's translation limit is reached.",
     es: "Se ha alcanzado el límite de traducción de este mes.",
     "ca-ES": "S’ha arribat al límit de traduccions d’aquest mes.",
@@ -967,12 +984,14 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Chegouse ao límite de traducións deste mes.",
   },
   "content.suggestion_service_unavailable": {
+    "eu-ES": "Itzulpen-zerbitzuak huts egin du.",
     en: "The translation service failed.",
     es: "El servicio de traducción ha fallado.",
     "ca-ES": "El servei de traducció ha fallat.",
     "gl-ES": "Fallou o servizo de tradución.",
   },
   "content.suggestion_expired": {
+    "eu-ES": "Emaitzak ezabatu dira Waitronek jaso baino lehen.",
     en: "The results were deleted before Waitron collected them.",
     es: "Los resultados se borraron antes de que Waitron los recogiera.",
     "ca-ES": "Els resultats es van esborrar abans que Waitron els recollís.",
@@ -980,12 +999,14 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Os resultados borráronse antes de que Waitron os recollese.",
   },
   "content.suggestion_not_found": {
+    "eu-ES": "Iradokizun hori jada ez dago erabilgarri.",
     en: "That suggestion is no longer there.",
     es: "Esa sugerencia ya no existe.",
     "ca-ES": "El suggeriment ja no està disponible.",
     "gl-ES": "Esa suxestión xa non está dispoñible.",
   },
   "content.translation_stale": {
+    "eu-ES": "Izen hauek edo haien hizkuntza-ezarpenak aldatu dira.",
     en: "These names or their language settings changed. Review the latest values before saving again.",
     es: "Estos nombres o su configuración de idiomas han cambiado. Revisa los valores actuales antes de volver a guardar.",
     "ca-ES": "Aquests noms o els ajustos dels idiomes han canviat.",
@@ -993,6 +1014,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Cambiaron estes nomes ou os seus axustes de idioma.",
   },
   "content.translation_unavailable": {
+    "eu-ES": "Editatutako elementu bat jada ez dago hemen erabilgarri.",
     en: "An edited item is no longer available here. Review the latest items before saving again.",
     es: "Un elemento editado ya no está disponible aquí. Revisa los elementos actuales antes de volver a guardar.",
     "ca-ES": "Un dels elements editats ja no està disponible aquí.",
@@ -1000,6 +1022,8 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Un dos elementos editados xa non está dispoñible aquí.",
   },
   "content.translation_batch_invalid": {
+    "eu-ES":
+      "Itzulpen-aldaketen formatua ez da baliozkoa edo tamaina-muga gainditu da. Aldi bakoitzean gehienez 100 elementu eta 256 KiB bidal daitezke, eta izen bakoitzak gehienez 4 KiB izan ditzake.",
     en: "The translation changes did not use a valid format or exceeded the size limit. Each request can contain up to 100 items and 256 KiB, and each name can use up to 4 KiB.",
     es: "Los cambios de traducción tenían un formato no válido o superaban el límite de tamaño. Cada solicitud admite hasta 100 elementos y 256 KiB, y cada nombre puede ocupar hasta 4 KiB.",
     "ca-ES": "El conjunt de canvis té un format o una mida no vàlids.",
@@ -1007,6 +1031,7 @@ export const CODE_MESSAGES: Readonly<
       "Os cambios teñen un formato incorrecto ou superan o límite. Cada solicitude admite ata 100 elementos e 256 KiB. Cada nome admite ata 4 KiB.",
   },
   "content.translation_refused": {
+    "eu-ES": "Ezin izan da itzulpena gorde.",
     en: "The translation could not be saved.",
     es: "No se pudo guardar la traducción.",
     "ca-ES": "No s’ha pogut desar la traducció.",
@@ -1014,18 +1039,22 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Non se puido gardar a tradución.",
   },
   "content.translation_invalid": {
+    "eu-ES": "Itzulpenen batean testua falta da.",
     en: "Enter text for each translation.",
     es: "Introduce texto para cada traducción.",
     "ca-ES": "Hi ha una traducció no vàlida.",
     "gl-ES": "Hai unha tradución que non é válida.",
   },
   "content.translation_required": {
+    "eu-ES": "Nahitaezko testua falta da hizkuntza nagusian.",
     en: "Enter the required text in the main language.",
     es: "Introduce el texto obligatorio en el idioma principal.",
     "ca-ES": "Falta el text en l’idioma principal.",
     "gl-ES": "Falta o texto obrigatorio no idioma principal.",
   },
   "content.language_required": {
+    "eu-ES":
+      "Waitronek hizkuntza hau gaituta mantentzen du eskualde honetako lokaletan. Ezin da kendu.",
     en: "Waitron keeps this language enabled for venues in this region, so it cannot be removed.",
     es: "Waitron mantiene este idioma activado en los locales de esta región, así que no se puede quitar.",
     "ca-ES":
@@ -1766,18 +1795,22 @@ export const CODE_MESSAGES: Readonly<
   // server's codes through the same `codeMessage` call.
 
   "receipt.invalid": {
+    "eu-ES": "Tiketaren ezarpenak ez dira baliozkoak.",
     "ca-ES": "La configuració dels tiquets no és vàlida.",
     en: "The receipt settings aren't valid",
     es: "Los ajustes del recibo no son válidos",
     "gl-ES": "Os axustes dos tíckets non son válidos.",
   },
   "receipt.language_fixed": {
+    "eu-ES": "Lokalaren eskualdeak finkatzen du tiketaren hizkuntza. Ezin da beste bat aukeratu.",
     en: "This venue's region fixes the receipt language, so another one cannot be chosen.",
     es: "La región del local fija el idioma del recibo, así que no se puede elegir otro.",
     "ca-ES": "La llengua triada no és la que el territori fixa per als tiquets.",
     "gl-ES": "O idioma escollido non é o que fixa a rexión do local para os tíckets.",
   },
   "receipt.language_orders_open": {
+    "eu-ES":
+      "Lokal honetan eskaera batzuk irekita daude oraindik tiketaren uneko hizkuntzan. Oraingoz ezin da hizkuntza aldatu.",
     en: "Some orders at this venue are still in progress in the current receipt language, so it cannot be changed yet.",
     es: "Algunos pedidos de este local siguen en curso en el idioma actual del tique, así que todavía no se puede cambiar.",
     "ca-ES": "No es pot canviar la llengua dels tiquets mentre hi ha comandes obertes.",
@@ -4574,6 +4607,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": galicianBoxStatus["box_status.clock.admin.set.failed.refused"],
   },
   "theme.name_taken": {
+    "eu-ES": "Izen hori duen gai bat badago dagoeneko.",
     en: "A theme with this name already exists.",
     es: "Ya existe un tema con este nombre.",
     "ca-ES": "Ja hi ha un tema amb aquest nom.",
@@ -4581,6 +4615,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Xa hai un tema con ese nome.",
   },
   "theme.not_found": {
+    "eu-ES": "Gai hau jada ez dago erabilgarri.",
     en: "This theme no longer exists.",
     es: "Este tema ya no existe.",
     "ca-ES": "Aquest tema ja no existeix.",

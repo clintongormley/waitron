@@ -1,3 +1,4 @@
+import { capitaliseFirst } from "@waitron/shared";
 import { LiveData } from "@waitron/dashboard-kit";
 import {
   installedContentLanguagePresentation,
@@ -136,6 +137,25 @@ it("names the point of sale in Galician when a receipt copy is available", async
       receiptLanguageName("ca-ES", false),
     ),
   );
+});
+
+it("distinguishes Catalan and Valencian in the Basque language picker", async () => {
+  setLocale("eu-ES");
+  const { el } = await mount(false, true, undefined, {
+    ...saved,
+    content: { defaultLanguage: "es", languages: ["es"] },
+    contentRules: { ...saved.contentRules, official: ["es", "ca", "ca-ES-valencia", "gl", "eu"] },
+  });
+  find(el, "[data-test=edit]").click();
+  await el.updateComplete;
+  find(el, "[data-test=add-language]").click();
+  await el.updateComplete;
+  const picker = find<WtCombobox>(el, 'wt-combobox[name="language"]');
+  const label = (code: string) => picker.options.find(({ value }) => value === code)?.label;
+  const { names } = installedContentLanguagePresentation();
+  for (const code of ["ca", "ca-ES-valencia", "de"]) {
+    expect.soft(label(code)).toBe(capitaliseFirst(names[code]!.eu!, "eu-ES"));
+  }
 });
 
 it("offers new customer languages by their Galician names", async () => {

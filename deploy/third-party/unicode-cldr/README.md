@@ -34,3 +34,9 @@ The Basque screen preview uses Unicode CLDR 49 data from Node’s ICU through
 The fallback keeps the month and weekday names, date and interval patterns, long time zone
 names for Madrid and the Canary Islands, relative times, duration units, list joiners and number
 symbols. See the [Unicode CLDR Basque data](https://github.com/unicode-org/cldr/blob/release-49/common/main/eu.xml).
+
+## Basque language names
+
+The Spain pack uses [Basque language names from CLDR 49](https://github.com/unicode-org/cldr/blob/release-49/common/main/eu.xml)
+through Node’s `Intl.DisplayNames` for two- and three-letter codes in the picker, including
+“katalana” for Catalan. The pack supplies the short name “valentziera” for Valencian.

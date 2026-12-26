@@ -269,6 +269,11 @@ with one second left and the last-seen time on a phone.
     product: 620-930
     tests: 35-90
     files:
+    - apps/dashboard/src/i18n/strings/language-settings-gl.ts
+    - apps/server/src/receipt-ticket.test.ts
+    - packages/country-es/src/receipt-labels.ts
+    - docs/developers/products.md
+    - docs/superpowers/plans/2026-12-23-d-a2236-basque-screens.md
     - scripts/staff-catalogues.test.ts
     - apps/dashboard/src/i18n/strings.ts
     - apps/dashboard/src/i18n/strings/*-eu.ts

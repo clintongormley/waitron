@@ -49,7 +49,7 @@ export const basqueOrders = {
   "orders.detail.cancellation_invoice": "Baliogabetze-faktura",
   "orders.detail.cancellation_receipt": "Baliogabetze-tiketa",
   "orders.detail.customer": "Bezeroa",
-  "orders.detail.issuer_address": "Jaulkitzailearen helbide fiskala",
+  "orders.detail.issuer_address": "Jaulkitzailearen zerga-helbidea",
   "orders.detail.replacement_receipt": "Tiketaren zuzenketa ordezkapen bidez",
   "orders.detail.replacement_invoice": "Fakturaren zuzenketa ordezkapen bidez",
   "orders.detail.reissued": "Faktura osoa egin da: {invoice} {customer} · abonua {credit}",
