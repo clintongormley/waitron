@@ -952,22 +952,28 @@ it("takes the guest back to variants when their size sells out", async () => {
   expect(customer.shadowRoot!.activeElement?.getAttribute("aria-label")).toBe("Variants");
 });
 
+const kilogramHam = {
+  ...soup,
+  name: "Ham",
+  menuItemId: "ham",
+  counted: false,
+  unit: "kg",
+  price: { min: "90.00", max: "90.00" },
+  measure: { id: "mass", precision: 3, hardwareUnit: "kg" as const },
+};
+const hamMenu = {
+  ...menu,
+  members: [kilogramHam],
+  ordering: { edition: "lunch", maxQuantity: 50 },
+};
+
 it.each([false, true])(
   "restores separate cuts only in the same selling unit (repeat %s)",
   (repeat) => {
-    const ham = {
-      ...soup,
-      name: "Ham",
-      menuItemId: "ham",
-      counted: false,
-      unit: "kg",
-      price: { min: "90.00", max: "90.00" },
-      measure: { id: "mass", precision: 3, hardwareUnit: "kg" as const },
-    };
     const cut = { offer: "ham", count: 0.2, unitId: "mass", picks: { answers: {}, extras: {} } };
     const counts = new Map<string, DishEntry>();
     restoreBasket(
-      { ...menu, members: [ham], ordering: { edition: "lunch", maxQuantity: 50 } },
+      hamMenu,
       [
         cut,
         cut,
@@ -981,7 +987,7 @@ it.each([false, true])(
     );
     expect(
       [...counts.values()].map(({ picks, count }) => {
-        const line = lineFor(ham, picks, count);
+        const line = lineFor(kilogramHam, picks, count);
         return [line.selection.quantity, Number(line.amount)];
       }),
     ).toEqual([
@@ -994,10 +1000,7 @@ it.each([false, true])(
 
 it("prices a cut sold in grams before adding and counts each cut once", async () => {
   const ham = {
-    ...soup,
-    name: "Ham",
-    menuItemId: "ham",
-    counted: false,
+    ...kilogramHam,
     unit: "g",
     measure: { id: "grams", precision: 0, hardwareUnit: "g" as const },
     price: { min: "0.09", max: "0.09" },
@@ -1036,16 +1039,7 @@ it("prices a cut sold in grams before adding and counts each cut once", async ()
 });
 
 it("prices grams at the kilogram rate and reopens a kilo and a quarter in grams", async () => {
-  const ham = {
-    ...soup,
-    name: "Ham",
-    menuItemId: "ham",
-    counted: false,
-    unit: "kg",
-    measure: { id: "mass", precision: 3, hardwareUnit: "kg" as const },
-    price: { min: "90.00", max: "90.00" },
-  };
-  customer.menu = { ...menu, members: [ham], ordering: { edition: "lunch", maxQuantity: 50 } };
+  customer.menu = hamMenu;
   customer.place = "Garden";
   document.body.append(customer);
   await customer.updateComplete;
@@ -1098,4 +1092,44 @@ it("keeps the price above the keyboard while entering grams", async () => {
   await expect
     .poll(() => input.element().getBoundingClientRect().bottom)
     .toBeLessThan(button("Add €0.80").element().getBoundingClientRect().top);
+});
+
+it("shows each weight when repeating a collection and paying for it", async () => {
+  const original = location.href;
+  const state = history.state;
+  history.replaceState(null, "", "/_order/collect");
+  onTestFinished(() => {
+    localStorage.removeItem("collection-last");
+    sessionStorage.removeItem(JSON.stringify(["guest-basket", "/_order/collect", "lunch"]));
+    sessionStorage.removeItem("collection-contact");
+    history.replaceState(state, "", original);
+  });
+  const entries = [0.2, 1.25].map((count) => ({
+    offer: "ham",
+    count,
+    unitId: "mass",
+    picks: { answers: {}, extras: {} },
+  }));
+  localStorage.setItem(
+    "collection-last",
+    JSON.stringify({ name: "Sam", email: "sam@example.org", entries }),
+  );
+  customer.menu = hamMenu;
+  customer.standalone = true;
+  customer.place = "Collection";
+  customer.chooseTime = () => {};
+  customer.collectionAt = null;
+  document.body.append(customer);
+  await customer.updateComplete;
+  const again = page.getByRole("button", { name: /Order again/ });
+  expect(again.element()).toMatchTextContent(/Ham\s200\sg, Ham\s1\.25\skg/);
+  await again.click();
+  vi.spyOn(window, "fetch").mockResolvedValue(new Response(null, { status: 400 }));
+  onTestFinished(() => sessionStorage.removeItem("collection-pending"));
+  await button("Pay €130.50").click();
+  expect(
+    JSON.parse(sessionStorage.getItem("collection-contact")!).dishes.map((s: string) =>
+      s.replaceAll("\u00a0", " "),
+    ),
+  ).toEqual(["Ham 200 g", "Ham 1.25 kg"]);
 });

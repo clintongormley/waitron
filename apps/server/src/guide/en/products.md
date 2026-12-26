@@ -101,6 +101,9 @@ millilitres below one kilogram or litre, such as 250 ml, and kilograms or litres
 the price per unit, such as €90.00 / kg. A product entered by
 amount does not take extras.
 
+For collection and table orders, prepare each cut separately. At €90/kg, a guest types 200
+for 200 g and sees €18 before adding it. Two such cuts appear as two lines.
+
 When you rename one of your own units used by an extra, the menu preview shows its old and new names even
 when the abbreviation stays the same. If the displayed unit label and decimal places are
 unchanged, the preview reports that the unit details changed. Publish the menu to use the new

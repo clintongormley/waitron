@@ -8,10 +8,20 @@ import {
   type GuestMember,
   type PublicGuestMenu,
 } from "@waitron/shared";
-import { findSet, SetSelection } from "./guest-set-menu.js";
+import { findSet, SetSelection, type GuestSet } from "./guest-set-menu.js";
 import { evaluate, type Picks } from "./guest-modifiers.js";
 
 type Dish = Extract<GuestMember, { kind: "product" }>;
+
+export type BasketLine = {
+  id: string;
+  cut?: string;
+  selection: object;
+  dish: Dish | GuestSet;
+  count: number;
+  description: string;
+  amount: ReturnType<typeof sumDecimals>;
+};
 
 export function lineFor(dish: Dish, picks: Picks, count: number) {
   const variant = dish.variants.find((v) => v.variantId === picks.variant);

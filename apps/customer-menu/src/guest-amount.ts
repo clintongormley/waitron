@@ -4,6 +4,7 @@ import {
   typedUnit,
   typedFromStored,
   readableQuantity,
+  formatNameWithQuantity,
   guestQuantityLimit,
   type GuestMember,
 } from "@waitron/shared";
@@ -26,14 +27,18 @@ export function amountField(
   language: string,
   text: Record<string, string>,
   refresh: () => void,
+  saved?: number,
+  locked = false,
 ) {
   const item = draft.dish.variants.find((v) => v.variantId === draft.picks.variant) ?? draft.dish;
   const { measure } = item;
   if (!measure) return;
   const limit = guestQuantityLimit(measure.hardwareUnit);
   const weight = Number.isFinite(limit);
-  const raw = draft.raw ?? "";
   const code = measure.hardwareUnit;
+  const original =
+    saved === undefined ? "" : code ? typedFromStored(String(saved), code) : String(saved);
+  const raw = draft.raw ?? original;
   const parsed = code
     ? isTypedAmount(raw)
       ? storedFromTyped(raw, code)
@@ -41,19 +46,21 @@ export function amountField(
     : parseDecimalInput(raw);
   const value = parsed && validAmount(Number(parsed), measure) ? Number(parsed) : undefined;
   const error =
-    !raw || value
-      ? ""
-      : Number(parsed) > limit
-        ? text.maximumWeight
-        : code || !measure.precision
-          ? text.wholeDishAmount
-          : text.invalidDishAmount;
+    saved !== undefined && value && value > saved
+      ? text.maximumDish!.replace("{count}", original + " " + (code ? typedUnit(code) : item.unit))
+      : !raw || value
+        ? ""
+        : Number(parsed) > limit
+          ? text.maximumWeight
+          : code || !measure.precision
+            ? text.wholeDishAmount
+            : text.invalidDishAmount;
   return {
     unitId: measure.id,
     value,
     invalid: !!error,
     prompt: error
-      ? draft.id
+      ? draft.id || saved !== undefined
         ? text.save
         : text.add
       : raw
@@ -63,6 +70,7 @@ export function amountField(
           : text.enterAmount,
     field: html`<wt-price-input
       fixed-unit
+      ?disabled=${locked}
       required
       lang=${language}
       decimal-locale=${language}
@@ -79,6 +87,21 @@ export function amountField(
   };
 }
 
+export function cutLabel(dish: DishDraft["dish"], entry: DishEntry, language: string) {
+  const item = dish.variants.find((v) => v.variantId === entry.picks.variant) ?? dish;
+  const code = item.measure?.hardwareUnit;
+  const stored = String(entry.count);
+  const read = readableQuantity(stored, code);
+  const value = formatDecimalInput(read.quantity, language);
+  const unit = read.unit ?? item.unit;
+  return {
+    code,
+    stored,
+    amount: value + " " + unit,
+    name: formatNameWithQuantity(value, dish.name, unit),
+  };
+}
+
 export function cutButton(
   dish: DishDraft["dish"],
   entry: DishEntry,
@@ -88,11 +111,7 @@ export function cutButton(
   edit: (event: MouseEvent, draft: DishDraft) => void,
   cancel: () => void,
 ) {
-  const item = dish.variants.find((v) => v.variantId === entry.picks.variant) ?? dish;
-  const code = item.measure?.hardwareUnit;
-  const stored = String(entry.count);
-  const read = readableQuantity(stored, code);
-  const amount = formatDecimalInput(read.quantity, language) + " " + (read.unit ?? item.unit);
+  const { code, stored, amount } = cutLabel(dish, entry, language);
   return html`<wt-button
     class="add-dish"
     variant="secondary"

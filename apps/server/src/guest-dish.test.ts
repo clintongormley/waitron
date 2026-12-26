@@ -463,3 +463,34 @@ it("refuses a cancellation that would invoice a dish still on a reopened bill", 
   expect(fiscalRecordCount(venue)).toBe(before);
   expect(await rows()).toHaveLength(2);
 });
+
+it("reduces a held cut only at its saved precision", async () => {
+  const { send, lineId, body } = await cancellation();
+  await suite.db
+    .update(workingOrderLines)
+    .set({ quantity: 200, unitPrecision: 2, lineTotal: 400 })
+    .where(eq(workingOrderLines.id, lineId));
+  const reduce = (quantity: number) =>
+    send(lineId, {
+      ...body,
+      submissionId: randomUUID(),
+      change: {
+        kind: "edit",
+        saved: { quantity: 0.2, options: [], extras: [] },
+        quantity,
+        options: [],
+        extras: [],
+        expectedPrice: "3.00",
+        courseId: null,
+      },
+    });
+  for (const amount of [0.21, 0.151]) {
+    expect(await reduce(amount)).toMatchObject({
+      status: 400,
+      error: { code: "request.invalid", params: { field: "quantity" } },
+    });
+  }
+  expect(await reduce(0.15)).toMatchObject({
+    table: { bill: { total: "3.00", courses: [{ dishes: [{ quantity: 0.15 }] }] } },
+  });
+});

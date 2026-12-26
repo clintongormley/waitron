@@ -214,7 +214,7 @@ export async function sendDish(
 export function editControls(
   edit: DishEdit,
   text: ReturnType<typeof guestMenuWords>["text"],
-  count: TemplateResult,
+  count: TemplateResult | undefined,
   total: string,
   revised: boolean,
   cancel: () => void,
@@ -234,7 +234,7 @@ export function editControls(
       ?loading=${progress?.busy && progress.request.change.kind === "cancel"}
       ?disabled=${editLocked(edit) || (edit.minimumCents ?? 0) > 0}
       @click=${cancel}
-      >${quantity === 1 ? text.cancelDish : text.cancelDishes!.replace("{n}", String(quantity))}</wt-button
+      >${!count || quantity === 1 ? text.cancelDish : text.cancelDishes!.replace("{n}", String(quantity))}</wt-button
     >`;
 }
 

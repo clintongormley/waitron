@@ -3801,6 +3801,7 @@ it("keeps the unpaid refund on the menu when the newer order expires", async () 
 });
 
 const sharedEdits = [
+  ["1.60", "weight"],
   ["13.00", "", "main"],
   ["13.00", "", "none"],
   ["13.00", "", "last"],
@@ -3821,7 +3822,8 @@ const sharedEdits = [
   ["13.00", "option"],
 ] as const;
 it.each(sharedEdits)("edits a shared dish %s %s %s", async (owed, sold, initial = undefined) => {
-  const single = owed.startsWith("7.");
+  const weighed = sold === "weight";
+  const single = weighed || owed.startsWith("7.");
   const extras =
     sold === "egg" ? [{ listId: "side", picks: [{ productId: "egg", quantity: 1 }] }] : [];
   const code = crypto.randomUUID();
@@ -3834,7 +3836,11 @@ it.each(sharedEdits)("edits a shared dish %s %s %s", async (owed, sold, initial 
   });
   const dish = {
     ...shareableDish,
-    counted: true,
+    counted: !weighed,
+    ...(weighed && {
+      unit: "kg",
+      measure: { id: "mass", precision: 3, hardwareUnit: "kg" as const },
+    }),
     price: { min: "8.00", max: "8.00" },
     productId: "pepper",
     menuItemId: "roast",
@@ -3890,7 +3896,7 @@ it.each(sharedEdits)("edits a shared dish %s %s %s", async (owed, sold, initial 
     options: [{ listId: "heat", labelId: "b" }],
     extras,
     choices: ["Hot"],
-    quantity: single ? 1 : 2,
+    quantity: weighed ? 0.2 : single ? 1 : 2,
     cancelledQuantity: 0,
     state: initial && initial !== "sent" ? "held" : "not_started",
     price: single ? owed : extras.length ? "15.00" : "13.00",
@@ -3909,7 +3915,10 @@ it.each(sharedEdits)("edits a shared dish %s %s %s", async (owed, sold, initial 
       return Response.json({
         menuVersionId: "lunch",
         ordering,
-        soldOut: { products: sold ? [sold] : [], optionLabels: sold ? ["b"] : [] },
+        soldOut: {
+          products: sold && !weighed ? [sold] : [],
+          optionLabels: sold && !weighed ? ["b"] : [],
+        },
       });
     if (url === "/_order/api/dishes/line") {
       writes.push(JSON.parse(String(init?.body)));
@@ -4001,6 +4010,21 @@ it.each(sharedEdits)("edits a shared dish %s %s %s", async (owed, sold, initial 
   await expect.element(button("Change Roast pepper"), { timeout: 1500 }).toBeVisible();
   const push = vi.spyOn(history, "pushState");
   await button("Change Roast pepper").click();
+  if (weighed) {
+    const input = page.getByRole("textbox", { name: /Weight/ });
+    expect(input.element()).toHaveValue("200");
+    expect(button("Cancel dish").query()).toBeTruthy();
+    await input.fill("201");
+    await expect.element(button("Save")).toBeDisabled();
+    await input.fill("150");
+    await button("Save €1.20").click();
+    await expect
+      .poll(() => writes[0])
+      .toMatchObject({
+        change: { quantity: 0.15, expectedPrice: "1.20", saved: { quantity: 0.2 } },
+      });
+    return;
+  }
   if (initial) {
     const dessert = page.getByRole("radio", { name: "Dessert" });
     const main = page.getByRole("radio", { name: "Main" });

@@ -100,6 +100,9 @@ imprimeix grams o mil·lilitres per sota d’un quilogram o un litre, per exempl
 litres a partir d’un, per exemple 1,25 kg. Sota un plat que es ven
 en una de les unitats integrades de Waitron imprimeix el preu per unitat, per exemple 90,00 € / kg. Un producte que es ven per quantitat no admet extres.
 
+En les comandes per recollir i a taula, prepara cada tall per separat. A 90 €/kg, el client
+escriu 200 per demanar 200 g i veu 18 € abans d’afegir-los. Dos talls iguals apareixen en dues línies.
+
 Quan canvies el nom d’una de les teves pròpies unitats que fa servir un extra, la previsualització de la carta mostra el nom anterior i el nou
 encara que l’abreviatura sigui la mateixa. Si l’etiqueta de la unitat i els decimals que es mostren
 no canvien, la previsualització indica que els detalls de la unitat han canviat. Publica la carta perquè les comandes

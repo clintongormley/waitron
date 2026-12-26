@@ -107,6 +107,9 @@ de un plato que se vende en una de las unidades integradas de Waitron imprime el
 ejemplo 90,00 € / kg. Un producto que se vende por
 medida no admite extras.
 
+En los pedidos para recoger y en mesa, prepara cada corte por separado. A 90 €/kg, el cliente
+escribe 200 para pedir 200 g y ve 18 € antes de añadirlos. Dos cortes iguales aparecen en dos líneas.
+
 Cuando cambias el nombre de una de tus propias unidades que usa un extra, la vista previa de la carta muestra
 el nombre anterior y el nuevo aunque la abreviatura siga igual. Si la etiqueta de la unidad y
 los decimales que se muestran no cambian, indica que han cambiado los detalles de la unidad.
