@@ -39,6 +39,7 @@ import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import * as fixture from "./testing/split-after-print-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { offerProducts } from "./testing/zone-offers.js";
+import { readTillPartyBills } from "./till-party-bills.js";
 import { placeOrder } from "./working-order-counter.js";
 import { parkOrder } from "./working-order-open.js";
 
@@ -241,9 +242,15 @@ function shown(billId: string, day = OPENED) {
       ({ code }) => code === "bill.overpaid",
     );
     const alerted = (alert?.params.billIds ?? []) as string[];
-    const [{ orderNumber }] = venue.db.all<{ orderNumber: number }>(
-      sql`select order_number as orderNumber from working_orders where id = ${billId}`,
+    const [{ orderNumber, partyId }] = venue.db.all<{ orderNumber: number; partyId: string }>(
+      sql`select order_number as orderNumber, party_id as partyId from working_orders where id = ${billId}`,
     );
+    const { overpaid } = await readBillBalance(tx, billId, { now });
+    if (partyId !== null) {
+      const bills = await readTillPartyBills(tx, venue, venue.cfg, () => {}, partyId);
+      const row = bills.find((bill) => bill.workingOrderId === billId);
+      expect(row?.wholeOverpaid ?? row?.overpaid ?? "0.00").toBe(overpaid);
+    }
     const report = await overpaidReport(tx, await readVenueClock(tx), day);
     const listed = report.rows.filter((row) => row.orderNumber === orderNumber);
     return {
@@ -256,7 +263,7 @@ function shown(billId: string, day = OPENED) {
       alerts: alerted.filter((id) => id === billId).length,
       sales: listed.flatMap((row) => (row.keptBy === undefined ? [row.amount] : [])),
       keptAsTip: listed.flatMap((row) => (row.keptBy === undefined ? [] : [row.amount])),
-      till: (await readBillBalance(tx, billId, { now })).overpaid,
+      till: overpaid,
     };
   });
 }

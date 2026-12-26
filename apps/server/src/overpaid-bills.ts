@@ -10,7 +10,7 @@ import { reopenedBillMoney } from "./reopened-bill-money.js";
 import {
   advanceExcessCentsSql,
   keptOverInvoicedSql,
-  undecidedCentsSql,
+  wholeOverpaidSql,
 } from "./closed-bill-money.js";
 import { sql } from "drizzle-orm";
 import type { Transaction } from "@waitron/db";
@@ -53,8 +53,7 @@ export function overpaidRelation(open: string) {
   return sql`
     select wo.id as bill, coalesce(wo.settled_at, case when exists(select 1 from bill_payments
         where working_order_id = wo.id and held > 0) then br.settled_at_before end, wo.trusted_opened_at) as closed, s.source,
-      case when wo.status = 'settled' then ${undecidedCentsSql(sql`s.id`, sql`wo.id`)}
-          + ${advanceExcessCentsSql(sql`s.id`, sql`wo.id`)}
+      case when wo.status = 'settled' then ${wholeOverpaidSql(sql`s.id`, sql`wo.id`)}
         else (select value ->> 'cents' from json_each(${open}) where value ->> 'id' = wo.id) end as cents
     from (select working_order_id from bill_payments where held > 0 and state = 'received'
       union select value ->> 'id' from json_each(${open})

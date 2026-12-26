@@ -24,7 +24,7 @@ export async function readTillPartyBills(
   cfg: TradingContext,
   log: Logger,
   partyId: string,
-): Promise<(PartyBill & PartyBillReopen)[]> {
+): Promise<(PartyBill & PartyBillReopen & { wholeOverpaid?: string })[]> {
   const read = await readPartyBills(tx, partyId, log);
   const offered = (bill: { status: string }) => bill.status === "open" || bill.status === "placed";
   const waits =

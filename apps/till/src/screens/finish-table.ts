@@ -456,6 +456,7 @@ export class FinishTable {
           label: billNumberLabel(bill),
           total: bill.total,
           kept: bill.keptTip,
+          overpaid: bill.wholeOverpaid,
         })),
       blocks,
       busy,

@@ -16,10 +16,10 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import {
   billLabel,
   billNumberLabel,
-  overpaidOf,
   owing,
   payOf,
   shownBills,
+  wholeOverpaidOf,
 } from "../state/bill-state.js";
 import { dropdownBoxChevron } from "../widgets/dropdown-box-styles.js";
 import { unsentDescription } from "../state/unsent-description.js";
@@ -39,7 +39,7 @@ function owes(
   if (amount === null) return undefined;
   const full = cancelledRefundAmount(balance);
   if (bill.cancelled && full === undefined) return undefined;
-  const overpaid = full ?? bill.overpaid;
+  const overpaid = full ?? bill.wholeOverpaid ?? bill.overpaid;
   if (overpaid === undefined && zeroWords && isZeroDecimal(decimal(amount))) return zeroWords;
   return overpaid === undefined
     ? formatMoney(decimal(amount), currentLocale())
@@ -57,7 +57,7 @@ function paidInFull(bill: PartyBill | undefined): boolean {
   return (
     isPaid(bill) &&
     bill !== undefined &&
-    overpaidOf(bill) === null &&
+    wholeOverpaidOf(bill) === null &&
     compareDecimal(decimal(bill.outstanding), decimal("0")) <= 0
   );
 }

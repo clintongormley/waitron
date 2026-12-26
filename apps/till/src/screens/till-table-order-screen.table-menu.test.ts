@@ -36,6 +36,7 @@ import {
   resized,
   shownView,
 } from "./till-table-order-screen.test-helpers.js";
+import { current, row } from "./till-table-order-screen.current-orders.test-helpers.js";
 import { DraftStore } from "../state/draft-sync.js";
 
 const line: TabLine = {
@@ -1371,16 +1372,19 @@ describe("Table and bill actions", () => {
 
   it.each([
     { outstanding: "0.00", overpaid: "5.00", shown: "€5.00 overpaid" },
+    { outstanding: "0.00", overpaid: "5.00", whole: "9.00", shown: "€9.00 overpaid" },
+    { outstanding: "0.00", overpaid: undefined, whole: "17.00", shown: "€17.00 overpaid" },
     { outstanding: "3.00", overpaid: undefined, shown: "€3.00" },
   ])(
     "a closed bill paid over its total, or one a refund left owing ($shown), offers Full invoice but is not shown as Paid",
-    async ({ outstanding, overpaid, shown }) => {
+    async ({ outstanding, overpaid, whole, shown }) => {
       const paid = partyBill("wo-2", 2, outstanding, {
         status: "settled",
         total: "54.00",
         receiptAvailable: true,
         hasPayments: true,
         ...(overpaid === undefined ? {} : { overpaid }),
+        ...(whole === undefined ? {} : { wholeOverpaid: whole }),
       });
       const el = await mountScreen({ bills: [partyBill("wo-1", 1, "10.00"), paid] });
 
@@ -1855,6 +1859,18 @@ describe("Table and bill actions", () => {
         "New bill",
         "Name this bill",
       ]);
+    });
+
+    it.each([
+      ["paid bill with food to come offers", {}, true],
+      ["bill overpaid only by its advance never offers", { wholeOverpaid: "17.00" }, false],
+    ])("a %s Move this bill", async (_, over, offered) => {
+      const el = await mountScreen({ bills: [{ ...paid, ...over }] });
+      const ungrouped = [row("line-1", "Beer", "1.000", { workingOrderId: "wo-2" })];
+      el.currentOrders = current({ groups: [], ungrouped });
+      await el.updateComplete;
+
+      expect(billActionsOf(el).items.includes("Move this bill")).toBe(offered);
     });
 
     it("a presented bill keeps Name this bill, Move this bill, Receipt copy, Reopen bill and Close without paying", async () => {

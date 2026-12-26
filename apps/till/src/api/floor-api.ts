@@ -147,6 +147,8 @@ export interface PartyBill {
   total: string;
   outstanding: string;
   overpaid?: string;
+  /** All its balance says is overpaid, where more; only to show, as the box may refuse the rest. */
+  wholeOverpaid?: string;
   /** What cards still waiting hold of it, not taken off `outstanding` or `stillOwed`; absent when
    * none are waiting. */
   reserved?: string;

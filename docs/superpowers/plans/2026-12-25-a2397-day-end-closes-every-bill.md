@@ -221,8 +221,8 @@ Searched `apps/server/src`, `packages/core`, `packages/db`, `packages/adjustment
 
 ```
 Land-check:
-product: 390-440
-tests: 1520-1660
+product: 390-500
+tests: 1520-1880
 files:
 - apps/server/src/advance-extra-after-day-close.test.ts
 - apps/server/src/advance-final.test.ts

@@ -777,6 +777,54 @@ it("settles an overpaid bill as before, and closes the paid one beside it on Fin
   await expect.poll(() => log).toEqual(["print wo-5", "close wo-4", "print wo-4", "finish"]);
 });
 
+it("names all a bill is overpaid, offers only the part its advance does not hold, and ticks neither", async () => {
+  const over: Row = { ...already, total: "16.00", overpaid: "5.00", wholeOverpaid: "9.00" };
+  const inAdvance: Row = { ...second, status: "settled", total: "3.00", wholeOverpaid: "17.00" };
+  let kept = false;
+  const { el, api, box, log } = await openBox([over, inAdvance], {
+    api: {
+      getBillBalance: vi.fn(async (id: string) =>
+        balanceOf({
+          workingOrderId: id,
+          status: "settled",
+          total: "16.00",
+          received: "25.00",
+          outstanding: "0.00",
+          overpaid: kept ? "4.00" : "9.00",
+          overpaidInAdvances: "4.00",
+          payments: [cardPaymentOf({ applied: "25.00" })],
+        }),
+      ),
+    },
+  });
+  vi.mocked(api.keepOverpaidAsTip).mockImplementation(async (id: string) => {
+    kept = true;
+    const left = { overpaid: undefined, wholeOverpaid: "4.00", keptTip: "5.00" };
+    Object.assign(box.billFor(id), left);
+    return api.getBillBalance(id);
+  });
+  const keep = () =>
+    sheet(el)?.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-keep-as-tip]");
+  await expect.poll(() => keep()?.disabled).toBe(false);
+  const block = sheet(el)!.querySelector("[data-overpaid-bill]")!;
+  expect(text(block.querySelector("p"))).toBe("Bill 3 is overpaid by €9.00.");
+  expect([...block.querySelectorAll("wt-button")].map(text)).toEqual([
+    "Refund €5.00",
+    "Keep €5.00 as tip",
+  ]);
+  expect(rowsOf(el)).toEqual([["Bill 2 · €3.00", "€17.00 overpaid", false]]);
+
+  keep()!.click();
+  await expect
+    .poll(() => rowsOf(el))
+    .toEqual([
+      ["Bill 2 · €3.00", "€17.00 overpaid", false],
+      ["Bill 3 · €16.00", "€4.00 overpaid", false],
+    ]);
+  await finish(el);
+  await expect.poll(() => log).toEqual(["print wo-9", "finish"]);
+});
+
 it.each(["signed out", "left the table"])(
   "closes no more bills once the person has %s",
   async (how) => {

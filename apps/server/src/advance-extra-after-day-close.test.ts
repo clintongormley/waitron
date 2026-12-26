@@ -528,7 +528,17 @@ it("opens a closed bill at all it is overpaid, offering only what its advance do
       overpaid,
     });
 
+  const [{ party }] = venue().db.all<{ party: string }>(
+    sql`select party_id as party from working_orders where id = ${bill}`,
+  );
+  const inTableList = async () => {
+    const { json } = await send(app, cookie, "GET", `/api/parties/${party}/bills`);
+    const [row] = json as unknown as { overpaid?: string; wholeOverpaid?: string }[];
+    return [row!.overpaid, row!.wholeOverpaid];
+  };
+
   expect(await listed(bill)).toEqual([1200]);
+  expect(await inTableList()).toEqual(["5.00", "12.00"]);
   expect(await onAdvance.balance(bill)).toMatchObject({
     total: "16.00",
     overpaid: "12.00",
@@ -543,4 +553,5 @@ it("opens a closed bill at all it is overpaid, offering only what its advance do
   const opened = await onAdvance.balance(bill);
   expect(opened).toMatchObject({ outstanding: "0.00", overpaid: "4.00" });
   expect(opened.refundDestinations?.overpaid ?? []).toEqual([]);
+  expect(await inTableList()).toEqual([undefined, "4.00"]);
 });

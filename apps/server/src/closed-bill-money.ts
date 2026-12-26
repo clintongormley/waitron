@@ -274,6 +274,10 @@ export function advanceExcessCents(tx: Transaction, billId: string): number {
   return row?.excess ?? 0;
 }
 
+/** All the settled bill `bill` is overpaid, in cents: its own payments' part and its advances'. */
+export const wholeOverpaidSql = (sale: SQL, bill: SQL) =>
+  sql`${undecidedCentsSql(sale, bill)} + ${advanceExcessCentsSql(sale, bill)}`;
+
 /** What the bill owes on its sale, in cents: the sale's total and its correctives', excluding advance reversals
  * outside a reopening. A reopened bill already refunds those on the advance itself. Subtract {@link keptCentsSql}. */
 function beforeHeldSql(sale: SQL, bill: SQL): SQL {
