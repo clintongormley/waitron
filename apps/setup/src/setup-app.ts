@@ -2723,7 +2723,7 @@ export class SetupApp extends LitElement {
           if (reading && field === undefined)
             this.#retryCloudRead = () => this.#onCloudRestoreAction(event, reading);
           this.cloudRecoveryError =
-            reading && error instanceof TypeError
+            event.detail.action !== "restore" && error instanceof TypeError
               ? unreachableWords
               : (keyRefusalMessage(
                   code,

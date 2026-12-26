@@ -59,6 +59,9 @@ export class SetupEmailScreen extends LitElement {
       :host {
         display: block;
       }
+      .email-check {
+        margin-block-end: var(--wt-space-2);
+      }
       .email-check,
       .email-check wt-placeholder {
         block-size: var(--wt-tap-min);

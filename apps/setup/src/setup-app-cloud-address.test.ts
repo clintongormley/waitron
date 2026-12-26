@@ -1,5 +1,5 @@
 import { afterEach, expect, it } from "vitest";
-import type { WtAddressLookup } from "@waitron/ui";
+import { applyTokens, type WtAddressLookup } from "@waitron/ui";
 import { userEvent } from "vitest/browser";
 import { venue, wizardApi } from "../test/first-setup-browser.js";
 import { es } from "./i18n/strings.js";
@@ -451,6 +451,10 @@ it("shows a pending Cloud email check and retries a failed answer independently 
   const root = screen("email")!.shadowRoot!;
   await expect.poll(() => root.querySelector("#cloud-email-status wt-placeholder")).not.toBeNull();
   expect(root.querySelectorAll("#cloud-email-status wt-placeholder")).toHaveLength(1);
+  applyTokens(app!);
+  const shape = root.querySelector("#cloud-email-status wt-placeholder")!;
+  const sentence = root.querySelector("#cloud-email-status .cloud-detail")!;
+  expect(sentence.getBoundingClientRect().top - shape.getBoundingClientRect().bottom).toBe(8);
   expect(status()).toContain(
     "Checking Cloud staff email… If you continue now, setup uses your mail server.",
   );

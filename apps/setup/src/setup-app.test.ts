@@ -1452,6 +1452,17 @@ describe("setup-app", () => {
     expect(el.shadowRoot!.querySelector("[data-test=screen-done]")).not.toBeNull();
   });
 
+  it("names the unreachable box when Cloud recovery cannot start", async () => {
+    const el = await mountSetupApp(
+      stubApi({ startCloudRecovery: vi.fn().mockRejectedValue(new TypeError()) }),
+    );
+    goto(el, "cloud-restore");
+    await flush(el);
+    cloudRecoveryAction(el, "start");
+    await flush(el);
+    expect(await bottomOf(await screenHost(el, "cloud-restore"))).toBe("Can't reach the box.");
+  });
+
   it("keeps the Cloud recovery screen available after a lost start reply", async () => {
     const startCloudRecovery = vi
       .fn()
