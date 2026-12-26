@@ -16,8 +16,8 @@
     {
       "name": "workforce",
       "tag": "0000_baseline",
-      "when": 1797161813118,
-      "sha256": "ce2ea93e2f1f970cd0589ce90972dc90bae13b9b1bfa7b502eb8d2d0d4ba8557"
+      "when": 1798295317709,
+      "sha256": "d1e7d5b95304265aa63fa22318a53e57569110222e567dd37e21f86530f8b7e8"
     },
     {
       "name": "workforce-es",

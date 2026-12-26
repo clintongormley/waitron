@@ -331,6 +331,26 @@ CREATE INDEX `time_entries_person_event_idx` ON `time_entries` (`person_id`,`eve
 CREATE INDEX `time_entries_person_chain_idx` ON `time_entries` (`person_id`,`node_id`,`sequence_no`);--> statement-breakpoint
 CREATE INDEX `time_entries_corrects_entry_idx` ON `time_entries` (`corrects_entry_id`);--> statement-breakpoint
 CREATE UNIQUE INDEX `time_entries_chain_position_uq` ON `time_entries` (`node_id`,`sequence_no`);--> statement-breakpoint
+CREATE TABLE `tip_members` (
+	`department_id` text NOT NULL,
+	`person_id` text NOT NULL,
+	`starts_on` text NOT NULL,
+	`ends_before` text,
+	PRIMARY KEY(`department_id`, `person_id`, `starts_on`),
+	FOREIGN KEY (`department_id`) REFERENCES `departments`(`id`) ON UPDATE no action ON DELETE restrict,
+	FOREIGN KEY (`person_id`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
+	CONSTRAINT "tip_members_range_ck" CHECK("tip_members"."ends_before" is null or "tip_members"."ends_before" > "tip_members"."starts_on")
+);
+--> statement-breakpoint
+CREATE TABLE `tip_rules` (
+	`department_id` text NOT NULL,
+	`starts_on` text NOT NULL,
+	`method` text NOT NULL,
+	PRIMARY KEY(`department_id`, `starts_on`),
+	FOREIGN KEY (`department_id`) REFERENCES `departments`(`id`) ON UPDATE no action ON DELETE restrict,
+	CONSTRAINT "tip_rules_method_ck" CHECK("tip_rules"."method" in ('hours', 'equal', 'own'))
+);
+--> statement-breakpoint
 CREATE TABLE `staffing_blocks` (
 	`id` text PRIMARY KEY NOT NULL,
 	`day_id` text NOT NULL,
