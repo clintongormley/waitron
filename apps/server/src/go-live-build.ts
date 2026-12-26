@@ -21,7 +21,8 @@ import {
 } from "./first-fiscal-activation.js";
 import { errnoOf } from "./errno.js";
 import { createFiscalReadinessChecks } from "./fiscal-readiness-checks.js";
-import { copyVenueForGoLive } from "./go-live-copy.js";
+import { carriedSettings } from "./go-live-carried.js";
+import { assertHoursMove, copyVenueForGoLive } from "./go-live-copy.js";
 import { refuseGoLive } from "./go-live-refused.js";
 import type { Logger } from "./logger.js";
 import { seedTermZeroMembership } from "./membership-seed.js";
@@ -118,12 +119,18 @@ async function administrator(practice: Database, personId: string): Promise<Venu
   return { displayName, email, firstNames, lastNames, locale, pinHash, passwordHash };
 }
 
+function copyOf(deps: LiveBuildDeps, liveNodeId: string, sessionId: string, timeZone: string) {
+  const now = deps.now();
+  const today = calendarDateKey(now, timeZone);
+  return { practiceNodeId: deps.practiceNodeId, liveNodeId, sessionId, today, now };
+}
+
 function setupDeps(
   deps: LiveBuildDeps,
   live: { folder: string; store: VenueDatabase; host: LiveHost; moduleConfig: ModuleConfig },
   sessionId: string,
 ) {
-  const { ring, config, practice, practiceNodeId, writeDiskMasterKey } = deps;
+  const { ring, config, practice, writeDiskMasterKey } = deps;
   const { folder, store, host, moduleConfig } = live;
   const { venue: db, node } = store;
   return {
@@ -141,12 +148,8 @@ function setupDeps(
           database: join(folder, "venue"),
           stateDir: folder,
           beforeTransaction,
-          beforeCommit: (tx, { nodeId }) => {
-            const now = deps.now();
-            const today = calendarDateKey(now, req.venue.timeZone);
-            const copy = { practiceNodeId, liveNodeId: nodeId!, sessionId, today, now };
-            return copyVenueForGoLive(practice, tx, copy);
-          },
+          beforeCommit: (tx, { nodeId }) =>
+            copyVenueForGoLive(practice, tx, copyOf(deps, nodeId!, sessionId, req.venue.timeZone)),
         },
         req,
         host.modules,
@@ -246,15 +249,20 @@ export async function prepareLive(
     );
     const { attemptId, revision, ownerGeneration } = claim;
     const claimed = { attemptId, revision, ownerGeneration, capability };
-    const body = { mode: "live", aeatCert: request.aeatCert, email: request.email };
     const state = await host.owner.authorize(claimed);
-    const { contribution, aeatCert } = await firstFiscalPayload(host, state, body);
-    const test = await setup.runFiscalTest({
-      request: firstFiscalProvisionRequest(state),
-      contribution,
-      secret: aeatCert,
-    });
-    if (test.status !== "accepted") {
+    const provision = firstFiscalProvisionRequest(state);
+    // The claim has tidied the tax ID as setup tidied practice's.
+    const asked = { ...request, venue: provision.venue };
+    const carried = await practice.venue.withReadTransaction((tx) =>
+      carriedSettings(tx, deps.ring, asked),
+    );
+    const body = { mode: "live", ...carried };
+    const { contribution, aeatCert, email } = await firstFiscalPayload(host, state, body);
+    if (email === undefined) throw new AppError("setup.email_required", { field: "email" });
+    const copy = copyOf(deps, nodeId, request.sessionId, provision.venue.timeZone);
+    await assertHoursMove(practice, copy, provision.venue.dayCutover);
+    const test = await setup.runFiscalTest({ request: provision, contribution, secret: aeatCert });
+    if (test.status !== "accepted" && test.status !== "not-applicable") {
       const rejected = "rejections" in test ? (test.rejections ?? []) : [];
       const rejectionCodes = rejected.map(({ code }) => code);
       const { status } = test;

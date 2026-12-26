@@ -19,7 +19,11 @@ export function freezeImportedHours(
   return { digest: createHash("sha256").update(staged.artifact).digest("hex"), newTaxpayer };
 }
 
-function withImportedHours(bundle: ConfigurationBundle, cutover: string): ConfigurationBundle {
+/** Moves the opening hours to a day that starts at `cutover`. */
+export function withImportedHours<Bundle extends ConfigurationBundle>(
+  bundle: Bundle,
+  cutover: string,
+): Bundle {
   const from = bundle.venue.dayCutover.slice(0, 5);
   const to = cutover.slice(0, 5);
   if (from === to || !bundle.tables.opening_hours?.length) return bundle;

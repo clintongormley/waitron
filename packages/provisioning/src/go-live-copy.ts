@@ -30,6 +30,8 @@ export interface GoLiveParts {
   readonly modules: readonly WaitronModule[];
   readonly documents: readonly GoLiveDocument[];
   readonly versions: Record<string, number>;
+  /** Moves the opening hours to live's start of day. */
+  readonly moveHours?: (bundle: BoxBundle) => BoxBundle;
 }
 
 const scopeOf = (copy: GoLiveCopy, sameTaxpayer: boolean, parts: GoLiveParts) =>
@@ -68,7 +70,7 @@ export async function boxBundle(
     copy.now,
     parts.versions,
   );
-  return {
+  const box: BoxBundle = {
     ...bundle,
     settings: changedSettings(bundle.settings, copy, sameTaxpayer, parts.documents),
     tables: {
@@ -84,6 +86,7 @@ export async function boxBundle(
     },
     neverAFile: true,
   };
+  return parts.moveHours?.(box) ?? box;
 }
 
 /** Copies practice's setup, sign-ins and pairings into live, inside the transaction that makes live. */

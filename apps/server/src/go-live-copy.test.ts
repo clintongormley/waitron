@@ -60,7 +60,7 @@ import {
   TILLS,
   TYPED,
 } from "./testing/full-practice.js";
-import { goLive as copyPractice } from "./testing/go-live.js";
+import { goLive as copyPractice, nightHours } from "./testing/go-live.js";
 import { missingIds, rowsIn } from "./testing/missing-ids.js";
 import { practiceVenue } from "./testing/practice-export.js";
 import { useTestProducer } from "./testing/test-producer.js";
@@ -133,6 +133,19 @@ it.each([
   const live = await readStreamSettings(target.db, ring);
   expect(live!.streamId).not.toBe(practice!.streamId);
   expect(live!.bucket).toEqual({ ...practice!.bucket, prefix: `${root}${live!.streamId}` });
+});
+
+it.each([
+  ["another start of day converts the opening hours", "03:00", ["5 20:00 03:00", "6 03:00 05:00"]],
+  ["the same start of day leaves them as they are", "06:00", ["5 20:00 05:00"]],
+])("%s", async (_name, dayCutover, expected) => {
+  const { administrator } = await practiceVenue(source);
+  await nightHours(source.db);
+  await copyPractice(source, target, administrator, { ...today, dayCutover });
+  const nights = rowsIn(target.db, "opening_hours").filter(({ kind }) => kind === "closed");
+  const time = (value: unknown) => String(value).slice(0, 5);
+  const read = nights.map((n) => `${n.weekday} ${time(n.starts_at)} ${time(n.ends_at)}`);
+  expect([...new Set(read)].sort()).toEqual(expected);
 });
 
 const switchedOff = { overrides: new Map(OFF.map((name) => [name, false])) };

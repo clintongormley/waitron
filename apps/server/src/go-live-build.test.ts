@@ -17,7 +17,7 @@ import { dirname, join } from "node:path";
 import { eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { recordSale } from "@waitron/core";
-import { loadKeyRing } from "@waitron/credentials";
+import { loadKeyRing, putCredential, tryGetCredential } from "@waitron/credentials";
 import {
   nodes,
   openVenueDatabase,
@@ -28,6 +28,7 @@ import {
   readStandardSeriesId,
   sales,
   tenders,
+  venueCredentials,
   withTransaction,
   type Database,
 } from "@waitron/db";
@@ -35,6 +36,7 @@ import { seedCompletedCashRefund } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { emptyDrainResult } from "@waitron/fiscal";
 import { VerifactuBackend } from "@waitron/fiscal-verifactu";
+import { makeAuthority } from "@waitron/fiscal-verifactu/test/certificate-fixtures.js";
 import {
   recordStarts,
   saleInput,
@@ -42,20 +44,23 @@ import {
 } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
 import { createProduct } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { createNameWait, type VenueRequest } from "@waitron/provisioning";
+import { createNameWait, parseEmailSettings, type VenueRequest } from "@waitron/provisioning";
 import { nodeId as brandNodeId, seriesId as brandSeriesId } from "@waitron/shared";
 import { request as setupPage } from "../test/first-fiscal.js";
 import { startServer, type StartedServer } from "./boot.js";
 import { loadBoxEnv } from "./box-env.js";
+import { readSavedSmtp } from "./email-delivery.js";
 import {
   prepareLive,
   type BuiltLive,
   type GoLiveRequest,
   type LiveBuildDeps,
 } from "./go-live-build.js";
+import { saveSmtpSettings } from "./mail-settings.js";
 import { copyMigrationsRoot, httpsVia } from "./testing/boot-harness.js";
 import { freePorts } from "./testing/free-ports.js";
 import { fullPractice, ring, SESSIONS, TILLS } from "./testing/full-practice.js";
+import { nightHours } from "./testing/go-live.js";
 import { createHourTestClock, type HourTestClock } from "./testing/hour-test-clock.js";
 import { rowsIn } from "./testing/missing-ids.js";
 import { practiceRequest } from "./testing/practice-export.js";
@@ -81,7 +86,10 @@ vi.mock("@waitron/composition", async (original) => {
               raw.passphrase === "synthetic"
                 ? { ...raw, certKind: "sello" }
                 : secret.validate(raw, subject),
-            seal: async () => {},
+            seal: async (...[held, raw]: Parameters<typeof secret.seal>) => {
+              if ((raw as { passphrase: string }).passphrase !== "synthetic")
+                await secret.seal(held, raw);
+            },
           },
           drain: async () => ({
             ...emptyDrainResult(),
@@ -421,4 +429,103 @@ it("a person who is not there is refused", async () => {
   await expect(practice.prepare({ personId: randomUUID() })).rejects.toMatchObject(
     refused("person_not_allowed"),
   );
+});
+
+const UNTYPED = { aeatCert: undefined, email: undefined };
+const ofVenue = (over: Partial<GoLiveRequest["venue"]>) => ({
+  venue: { ...pageVenue(practiceRequest()), ...over },
+});
+
+/** `practiceInUse` with a real certificate for its tax ID and a mail login. */
+async function practiceWithLogins(notAfter?: Date) {
+  const practice = await practiceInUse();
+  const issued = { organizationIdentifier: "VATES-B12345674", notAfter };
+  const { pfx, passphrase, fingerprint } = makeAuthority().issue(issued);
+  const value = { pfxBase64: pfx.toString("base64"), passphrase, certKind: "representante" };
+  const mail = parseEmailSettings({ ...EMAIL, password: "s@ved:\u00f1" });
+  await withTransaction(source.db, async (tx) => {
+    await putCredential(tx, ring, { purpose: "fiscal.aeat", value, personId: null });
+    await saveSmtpSettings(tx, ring, mail, null);
+  });
+  return { ...practice, value, fingerprint, mail };
+}
+
+it("with the same tax ID nothing is asked again: live opens practice's certificate and records its installation", async () => {
+  const practice = await practiceWithLogins();
+  const prepared = await practice.prepare({ ...UNTYPED, ...ofVenue({ taxId: " b12345674 " }) });
+  const live = await prepared.finish();
+  await inLive(live, async (db) => {
+    const purpose = "fiscal.aeat";
+    const held = await withTransaction(db, (tx) => tryGetCredential(tx, ring, { purpose }));
+    const mail = await withTransaction(db, (tx) => readSavedSmtp(tx, ring));
+    expect(held!.pfxBase64 === practice.value.pfxBase64).toBe(true);
+    expect(mail!.url === practice.mail.url && mail!.from === practice.mail.from).toBe(true);
+    const installed = rowsIn(db, "verifactu_certificates");
+    expect(installed.map((row) => [row.node_id, row.source, row.fingerprint])).toEqual([
+      [live.nodeId, "setup", practice.fingerprint],
+    ]);
+  });
+});
+
+it("with another tax ID practice's certificate is never opened", async () => {
+  const practice = await practiceWithLogins();
+  await source.db
+    .update(venueCredentials)
+    .set({ ciphertext: new Uint8Array(32) })
+    .where(eq(venueCredentials.purpose, "fiscal.aeat"));
+  await expect(practice.prepare(UNTYPED)).rejects.toMatchObject({
+    code: "credentials.decrypt_failed",
+  });
+  const other = { ...UNTYPED, ...ofVenue({ taxId: "89890001K" }) };
+  await expect(practice.prepare(other)).rejects.toMatchObject({
+    code: "setup.provisioning_secret_required",
+  });
+});
+
+it("an expired certificate in practice is refused as setup refuses it", async () => {
+  const practice = await practiceWithLogins(new Date("2026-10-16T12:00:00Z"));
+  await expect(practice.prepare(UNTYPED)).rejects.toMatchObject({
+    code: "setup.certificate_refused",
+    params: { reason: "expired" },
+  });
+  expect(waits).toEqual([]);
+});
+
+it.each([
+  ["fiscal.aeat", "setup.provisioning_secret_required"],
+  ["email.smtp", "setup.email_required"],
+])("with no %s saved or typed, it is refused before any wait", async (purpose, code) => {
+  const practice = await practiceWithLogins();
+  await source.db.delete(venueCredentials).where(eq(venueCredentials.purpose, purpose));
+  await expect(practice.prepare(UNTYPED)).rejects.toMatchObject({ code });
+  expect(waits).toEqual([]);
+});
+
+it("a tax agency test that does not apply does not end the run", async () => {
+  const practice = await practiceInUse();
+  const london = { country: "GB", fiscalTerritory: "GB-vat", timeZone: "Europe/London" };
+  const prepared = await practice.prepare({ ...ofVenue(london), aeatCert: undefined });
+  await prepared.close();
+  expect(prepared.nodeId).toMatch(/^[0-9a-f-]{36}$/);
+});
+
+const unconvertible = { code: "setup.import_hours", params: { date: "2035-12-31" } };
+
+it("hours that cannot be converted are refused before any wait", async () => {
+  const practice = await practiceInUse();
+  await nightHours(source.db, "2035-12-31");
+  const request = ofVenue({ dayCutover: "03:00" });
+  await expect(practice.prepare(request)).rejects.toMatchObject(unconvertible);
+  expect(waits).toEqual([]);
+});
+
+it("hours changed during the wait so that they cannot be converted are refused in the copy", async () => {
+  const wait = async (ms: number) => {
+    clock.advance(ms);
+    await nightHours(source.db, "2035-12-31");
+  };
+  const practice = await practiceInUse({ wait });
+  const prepared = await practice.prepare(ofVenue({ dayCutover: "03:00" }));
+  await expect(prepared.finish()).rejects.toMatchObject(unconvertible);
+  await prepared.close();
 });
