@@ -76,6 +76,13 @@ En **Mostrar categorías**, elige **En el momento de la venta** para ver las cat
 entonces, o **Actuales** para ver las de hoy. Con el teclado, usa las flechas para moverte entre
 las opciones y pulsa Intro o la barra espaciadora para actualizar el informe.
 
+## Consulta las propinas por persona {#tips-by-person}
+
+Si puedes descargar informes para la asesoría, elige un día o un intervalo en **Ventas y
+recaudación**. En **Propinas por persona**, consulta **Sin repartir** para ver las propinas que
+nadie recibió. Si corriges fichajes, el reparto puede cambiar con el informe abierto.
+Las propinas se reparten cuando termina el día de negocio.
+
 ## Consulta y reimprime un cierre de caja {#drawer-close-history}
 
 En el panel, abre **Ventas y recaudación**. **Días de negocio** muestra **Este día de negocio**

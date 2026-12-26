@@ -1,5 +1,6 @@
 import type { PaidBreakPolicy } from "./ruleset.js";
-import { asc } from "drizzle-orm";
+import { attendanceDays, attendanceQuestions } from "./schema/attendance.js";
+import { and, eq, gte, lt, asc } from "drizzle-orm";
 import { type Transaction } from "@waitron/db";
 import { persons } from "@waitron/identity";
 import { AppError, businessDayAt, type BusinessDayClock } from "@waitron/shared";
@@ -14,12 +15,12 @@ import {
 } from "./pay-period-reads.js";
 import type { PayPeriodClosure } from "./record-types.js";
 import { readPayPeriodSettings, resolvePayPeriod } from "./pay-periods.js";
-import type { Period } from "./projection.js";
+import { projectWorkSessions, type Period } from "./projection.js";
 import { isRecordDate, nextDate } from "./record-dates.js";
 import { entriesFromOpenShift, openShiftsFor } from "./open-shift-context.js";
 import { monthlyIssues } from "./hours-monthly-issues.js";
 import { projectTimeRecord, recordRoot } from "./record-projection.js";
-import { readOutstandingHoursEntries, readTimeRecord } from "./record-reads.js";
+import { readPeriodEntries, readOutstandingHoursEntries, readTimeRecord } from "./record-reads.js";
 import "./errors.js";
 
 interface HoursInput {
@@ -88,27 +89,62 @@ async function hoursInbox(tx: Transaction, personId: string, monthly: boolean) {
   return { inputs, entries, inbox: projectAttendanceInboxWork(personId, entries, inputs) };
 }
 
-export async function countMonthlyHoursIssues(tx: Transaction, period: Period): Promise<number> {
-  const people = await tx.select({ id: persons.id }).from(persons);
+export async function countMonthlyHoursIssues(tx: Transaction, period: Period) {
+  return (await hoursIssues(tx, period, false)).count;
+}
+
+export function readMissingTimes(tx: Transaction, period: Period) {
+  return hoursIssues(tx, period, true);
+}
+
+async function hoursIssues(tx: Transaction, period: Period, tradingDays: boolean) {
+  let first: { personId: string; date: string } | undefined;
+  const people = tradingDays
+    ? await tx
+        .selectDistinct({ id: attendanceQuestions.personId })
+        .from(attendanceQuestions)
+        .innerJoin(attendanceDays, eq(attendanceDays.id, attendanceQuestions.attendanceDayId))
+        .where(
+          and(
+            eq(attendanceQuestions.kind, "missing-times"),
+            gte(attendanceDays.businessDay, period.start),
+            lt(attendanceDays.businessDay, period.end),
+          ),
+        )
+    : await tx.select({ id: persons.id }).from(persons);
   let count = 0;
   for (const { id } of people) {
     const { inputs, entries, inbox } = await hoursInbox(tx, id, true);
-    const pending = {
-      prompts: inbox.prompts.filter((prompt) => prompt.kind === "missing-times"),
-      items: inbox.items.filter((item) => item.status === "waiting-manager"),
+    // Sales selects by trading day. Hours opens the calendar day the shift began.
+    const prompts = inbox.prompts.filter(
+      ({ kind, businessDay }) =>
+        kind === "missing-times" &&
+        (!tradingDays ||
+          (businessDay !== null && period.start <= businessDay && businessDay < period.end)),
+    );
+    if (tradingDays && !prompts.length) continue;
+    const pending: PersonHours["pending"] = {
+      prompts,
+      items: tradingDays ? [] : inbox.items.filter((item) => item.status === "waiting-manager"),
       automaticEntryIds: [],
     };
     monthlyIssues(
-      period,
+      tradingDays ? { ...period, end: nextDate(period.end) } : period,
       effectiveClockEntries(entries).sort(compareEvents),
       new Map(entries.map((entry) => [entry.entryId, entry])),
       inputs,
       pending,
       [],
     );
+    if (tradingDays) {
+      count += prompts.length;
+      for (const { workDate } of pending.prompts)
+        if (workDate && (!first || workDate < first.date)) first = { personId: id, date: workDate };
+      continue;
+    }
     count += pending.prompts.length + pending.items.length;
   }
-  return count;
+  return { count, first };
 }
 
 async function personInWindow(
@@ -243,4 +279,25 @@ export async function readManagerHours(
     asOf: input.now.toISOString(),
     people,
   };
+}
+
+export async function readTipMinutes(
+  tx: Transaction,
+  period: Period,
+  clock: BusinessDayClock,
+  policy: PaidBreakPolicy | null,
+) {
+  // Hours selects by calendar date. A shift before cutover belongs to the previous trading day.
+  const window = { start: period.start, end: nextDate(period.end) };
+  const entries = await readPeriodEntries(tx, { period: window });
+  const sessions = projectWorkSessions(entries, policy);
+  const days = new Map<string, Map<string, number>>();
+  for (const { startedAt, personId, workedMinutes } of sessions) {
+    const day = businessDayAt(clock, new Date(startedAt));
+    if (day < period.start || day >= period.end) continue;
+    const people = days.get(day) ?? new Map<string, number>();
+    people.set(personId, (people.get(personId) ?? 0) + workedMinutes);
+    days.set(day, people);
+  }
+  return days;
 }

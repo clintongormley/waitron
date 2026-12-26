@@ -1,3 +1,5 @@
+import type { ModuleTimeRecordExport } from "@waitron/module";
+import { namedTipShares } from "./tip-shares.js";
 import { readPaymentDifferences } from "./return-payment-differences.js";
 import { optionalSearch } from "./orders-list.js";
 import { receiptRollColumns, tableInService } from "@waitron/db";
@@ -45,7 +47,7 @@ import {
 } from "@waitron/reporting";
 import { currentClassifications } from "@waitron/menu";
 import { enqueuePrintJob } from "@waitron/printing";
-import { authorizeManager, type Permission } from "@waitron/identity";
+import { authorizeManager, holds, type PersonAuthority, type Permission } from "@waitron/identity";
 import { createErrorBoundary } from "@waitron/server-kit";
 import { readJsonBody, requireBodyUuid, requireEnum } from "@waitron/server-kit";
 import { requireManagementSession } from "@waitron/server-kit";
@@ -76,6 +78,8 @@ import type { Logger } from "./logger.js";
  * mirror's own id. Per-node reports use it; venue-wide reports read every node.
  */
 export interface ReportApiDeps {
+  workforceEnabled?: boolean;
+  exporter?: ModuleTimeRecordExport;
   hasReturnedInvoices?: FiscalBackend["hasReturnedInvoices"];
   returnedInvoices?: FiscalBackend["returnedInvoices"];
   db: Database;
@@ -193,11 +197,14 @@ export function mountReportApi(app: Hono, deps: ReportApiDeps, log: Logger): voi
   const gated = <T>(
     sessionId: string,
     permission: Permission,
-    fn: (tx: Transaction) => Promise<T>,
+    fn: (tx: Transaction, authority: PersonAuthority) => Promise<T>,
   ): Promise<T> =>
     withTransaction(deps.db, async (tx) => {
-      await authorizeManager(tx, { managementSessionId: sessionId, permission });
-      return fn(tx);
+      const { authority } = await authorizeManager(tx, {
+        managementSessionId: sessionId,
+        permission,
+      });
+      return fn(tx, authority);
     });
 
   // Every per-node route derives its boxes and venue clock here, so they cannot drift. The boxes
@@ -489,7 +496,7 @@ export function mountReportApi(app: Hono, deps: ReportApiDeps, log: Logger): voi
       const sessionId = requireManagementSession(c);
       const businessDay = requirePeriod(c.req.query("businessDay"), "businessDay");
       const download = queryFlag(c.req.query("download"), "download");
-      const result = await gated(sessionId, REPORT_VIEW_PERMISSION, async (tx) => {
+      const result = await gated(sessionId, REPORT_VIEW_PERMISSION, async (tx, authority) => {
         const { nodeIds, clock } = await buildReportContext(tx);
         const input = {
           nodeIds,
@@ -512,6 +519,16 @@ export function mountReportApi(app: Hono, deps: ReportApiDeps, log: Logger): voi
         const { close, cash, topSellers, closureSummary, outsidePayments } = figures;
         return {
           businessDay,
+          tipShares:
+            deps.workforceEnabled && holds(authority, REPORT_EXPORT_PERMISSION)
+              ? await namedTipShares(
+                  tx,
+                  input,
+                  deps.exporter,
+                  businessDay,
+                  holds(authority, "workforce.correct"),
+                )
+              : undefined,
           vat: close.vat,
           cash,
           outsidePayments,
@@ -539,7 +556,7 @@ export function mountReportApi(app: Hono, deps: ReportApiDeps, log: Logger): voi
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
       const { from, to } = requireRange(c.req.query("from"), c.req.query("to"));
-      const result = await gated(sessionId, REPORT_VIEW_PERMISSION, async (tx) => {
+      const result = await gated(sessionId, REPORT_VIEW_PERMISSION, async (tx, authority) => {
         const { nodeIds, clock } = await buildReportContext(tx);
         const common = {
           nodeIds,
@@ -552,7 +569,24 @@ export function mountReportApi(app: Hono, deps: ReportApiDeps, log: Logger): voi
         // Sequential, not Promise.all: both reads share ONE transaction (see the overview route).
         const vat = await computeVatSummaryForPeriod(tx, common);
         const topSellers = await computeTopSellers(tx, { ...common, limit: 10 });
-        return { from, to, vat, topSellers, overpaid: await overpaidReport(tx, clock, from, to) };
+        const tipShares =
+          deps.workforceEnabled && holds(authority, REPORT_EXPORT_PERMISSION)
+            ? await namedTipShares(
+                tx,
+                { ...common, businessDay: from },
+                deps.exporter,
+                to,
+                holds(authority, "workforce.correct"),
+              )
+            : undefined;
+        return {
+          from,
+          to,
+          vat,
+          topSellers,
+          tipShares,
+          overpaid: await overpaidReport(tx, clock, from, to),
+        };
       });
       return c.json(result);
     }),

@@ -28,7 +28,8 @@ quedan gardadas para a próxima vez.
 Tras a primeira fichaxe, escolle **Quen recibe as propinas** aínda que non as ofrezas na caixa.
 Se tes varios departamentos, ábreos un por un. Escolle **Cada camareiro, as súas** ou **Repártense**.
 Para repartilas, escolle **Por horas** ou **A partes iguais**. En ambos os casos, selecciona
-**Quen participa**. Cando cambias a lista ou a repartición, **Aplícase desde** amosa o día de negocio actual. Podes escoller un día
+**Quen participa**. Mentres non cambies a lista nin a repartición, podes corrixir só a data de inicio.
+Cando cambias a lista ou a repartición, **Aplícase desde** amosa o día de negocio actual. Podes escoller un día
 anterior. Só os cambios se aplican desde ese día. Preme **Garda**.
 
 ## Desconecta un provedor de pagamentos con tarxeta {#disconnect-provider}

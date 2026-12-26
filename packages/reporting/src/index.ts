@@ -1,3 +1,4 @@
+export { dailyTipShares, tipServiceWeights, servedValues, tipMovements } from "./tip-shares.js";
 export {
   businessDayStart,
   civilDateOf,

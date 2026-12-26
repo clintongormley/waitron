@@ -26,6 +26,16 @@ const MENU_PUBLICATION_READS = [
   "units",
 ] as const;
 
+const TIP_SHARE_READS = [
+  "time_entries",
+  "attendance_questions",
+  "attendance_answers",
+  "tip_rules",
+  "tip_members",
+  "departments",
+  "settings.workforce",
+] as const;
+
 const OVERPAID_READS = [
   "bill_payments",
   "refunds",
@@ -219,6 +229,7 @@ export const QUERY_DEPENDENCIES = {
     "table_merges",
   ],
   getDailyClose: [
+    ...TIP_SHARE_READS,
     "persons",
     "sale_reissues",
     "sale_lines",
@@ -233,6 +244,7 @@ export const QUERY_DEPENDENCIES = {
     "day_cutover_changes",
   ],
   getSalesPeriod: [
+    ...TIP_SHARE_READS,
     "persons",
     ...OVERPAID_READS,
     "sale_reissues",

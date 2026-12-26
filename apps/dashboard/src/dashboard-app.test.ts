@@ -7667,6 +7667,24 @@ describe("dashboard URL navigation", () => {
     expect(location.pathname).toBe(path);
   });
 
+  it.each([
+    [["venue.configure"], false],
+    [["hardware.manage"], false],
+    [["venue.configure", "hardware.manage"], true],
+  ] as const)(
+    "offers the tip choice from Sales only with editable Payments (%j)",
+    async (rights, allowed) => {
+      history.replaceState(null, "", "/sales");
+      const getMe = vi.fn().mockResolvedValue({
+        ...meResponse,
+        permissions: ["venue.view", "report.view", "report.export", ...rights],
+      });
+      const { el } = await mountWidget<DashboardApp>("dashboard-app", { api: stubApi({ getMe }) });
+      await flush(el);
+      expect(sales(el)?.canConfigureTips).toBe(allowed);
+    },
+  );
+
   it("opens ordinary Sales from an emailed report and restores the report on Back", async () => {
     const path = "/sales/daily-report/2026-10-12";
     history.replaceState(null, "", path);

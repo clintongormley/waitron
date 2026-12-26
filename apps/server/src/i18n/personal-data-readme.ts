@@ -146,6 +146,11 @@ const catalanReadme: ReadmeWords = {
       use: "Serveix per justificar les accions del personal del local.",
       kept: ["El servidor esborra les entrades del registre d’activitat al cap de 30 dies."],
     },
+    "tips.json": {
+      holds:
+        "els períodes en què vas participar en el repartiment de propines de cada departament i la teva part diària en cèntims.",
+      use: "El local fa servir aquestes dates per calcular la teva part de les propines.",
+    },
     "workforce-decisions.json": {
       holds:
         "les decisions que vas prendre sobre absències, canvis de torn i assistència d’altres persones, amb les referències dels registres, els resultats i les dates i hores de les decisions. També recull els períodes dels horaris que vas publicar i quan ho vas fer.",
@@ -333,6 +338,11 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
           "the bills, drafts and lines that currently name you as editor, owner or the person credited, plus the alerts you acknowledged, your recorded activity by kind and time, the receipts you handed over and the settings that name you as the last person to save them. For recorded emails about you or requested by you, it gives the kind, status, time queued and your role. This includes manual retries of attendance reminders. You’ll find the original reminders in attendance.json. You also see when you created a master key.",
         use: "Used to account for staff actions at the venue.",
         kept: ["The box prunes the activity log after 30 days."],
+      },
+      "tips.json": {
+        holds:
+          "when you took part in tip sharing in each department and your daily shares in cents.",
+        use: "The venue uses these dates to calculate your share of tips.",
       },
       "workforce-decisions.json": {
         holds:
@@ -523,6 +533,11 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
         use: "Sirve para dar cuenta de las acciones del personal del local.",
         kept: ["El servidor borra las entradas del registro de actividad al cabo de 30 días."],
       },
+      "tips.json": {
+        holds:
+          "los períodos en que participaste en el reparto de propinas de cada departamento y tu parte diaria en céntimos.",
+        use: "El local usa estas fechas para calcular tu parte de las propinas.",
+      },
       "workforce-decisions.json": {
         holds:
           "las decisiones que tomaste sobre ausencias, cambios de turno y asistencia de otras personas, con las referencias de los registros, los resultados y las fechas y horas de las decisiones. También recoge los períodos de los cuadrantes que publicaste y cuándo lo hiciste.",
@@ -699,6 +714,11 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
         holds:
           "els comptes, els esborranys i les línies en què figures com a responsable de l’edició, titular de l’esborrany o persona a qui s’atribuïx la línia. També inclou les alertes que vas atendre, el tipus i l’hora de la teua activitat registrada, els tiquets que vas entregar i els ajustos que vas guardar per última vegada. Dels correus registrats sobre tu o que vas demanar, indica el tipus, l’estat, quan es van posar a la cua i quin paper hi vas tindre. Això inclou els reintents manuals d’enviament de recordatoris d’assistència. Trobaràs els recordatoris originals en attendance.json. També veuràs quan vas crear una clau mestra.",
         use: "Servix per a justificar les accions del personal del local.",
+      },
+      "tips.json": {
+        holds:
+          "els períodes en què vas participar en el repartiment de propines de cada departament i la teua part diària en cèntims.",
+        use: "El local usa estes dates per a calcular la teua part de les propines.",
       },
       "workforce-decisions.json": {
         ...ca["workforce-decisions.json"]!,

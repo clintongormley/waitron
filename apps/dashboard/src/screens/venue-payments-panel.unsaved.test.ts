@@ -101,7 +101,7 @@ it("keeps the department edit on Escape and saves only that department", async (
       }),
       saveTipSharing: async (edit: unknown) => {
         saved.push(edit);
-        return { method: "hours", from: "2026-12-26", personIds: ["p"] };
+        return { first: false, choice: { method: "hours", from: "2026-12-26", personIds: ["p"] } };
       },
     } as unknown as DashboardApi,
   });

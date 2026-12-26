@@ -143,9 +143,11 @@ it("refuses a selection that includes someone no longer active", () => {
   );
 });
 
-it("backdates the method without moving the first day of existing participants", () => {
+it("moves the entire first choice when backdating a method or list edit", () => {
   const later = changeTipChoice({ rules: [], members: [] }, today, { ...own, from: tenth });
   const edited = changeTipChoice(later, today, { ...own, method: "equal" });
-  expect(tipChoiceOn(edited, first)).toEqual({ from: first, method: "equal", personIds: [] });
+  expect(tipChoiceOn(edited, first)).toEqual({ ...own, method: "equal" });
+  const added = changeTipChoice(later, today, withTaylor(first));
+  expect(tipChoiceOn(added, first)).toEqual(withTaylor(first));
   expect(tipChoiceOn(edited, tenth)?.personIds).toEqual(own.personIds);
 });

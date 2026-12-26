@@ -15,6 +15,7 @@ import {
 import { FirstListRead } from "../widgets/first-list-read.js";
 import { handoverOutage } from "../widgets/handover-report-warning.js";
 import "../widgets/drawer-close-history.js";
+import { renderTipShares, tipShareStyles } from "../widgets/tip-shares.js";
 import { renderDepartmentTakings } from "../widgets/department-takings-table.js";
 import { renderOutsidePayments } from "../widgets/outside-payments-table.js";
 import { ChangeObserver, ContentLanguageController } from "@waitron/ui";
@@ -88,6 +89,7 @@ export class SalesScreen extends LitElement {
     pageTitleStyles,
     metricStyles,
     topSellersStyles,
+    tipShareStyles,
     FirstListRead.styles,
     dashboardReadNoticeStyles,
     categorySalesStyles,
@@ -239,6 +241,8 @@ export class SalesScreen extends LitElement {
   @property({ attribute: false })
   permissionContinuation?: import("@waitron/dashboard-kit").DashboardPermissionContinuation;
   @property({ attribute: false }) canInspectInvoices = false;
+  @property({ attribute: false }) canViewHours = false;
+  @property({ attribute: false }) canConfigureTips = false;
   @property({ attribute: false }) canExport = false;
   @property({ attribute: false }) canManagePrinters = false;
   readonly #queries = new DashboardQueries(
@@ -826,6 +830,7 @@ export class SalesScreen extends LitElement {
       <div data-test="daily-close">
         ${renderDepartmentTakings(close.departmentTakings, "waitron.sales.departments")}
         ${this.#renderTender(close.cash, close.closureSummary)}
+        ${this.canExport ? renderTipShares(close.tipShares, this) : nothing}
         ${renderCashRefunds(close.cash.cashGivenBackForCardPayments)}
         ${renderOutsidePayments(close.outsidePayments, close.timeZone)}
         ${this.#renderVat(close.vat)}
@@ -849,6 +854,7 @@ export class SalesScreen extends LitElement {
   #renderPeriod(period: SalesPeriodDto): TemplateResult {
     return html`
       <div data-test="period">
+        ${this.canExport ? renderTipShares(period.tipShares, this) : nothing}
         ${this.#renderVat(period.vat)}
         <h2>${t("sales.top_sellers_title")}</h2>
         ${renderTopSellers(period.topSellers, this.#topSellerLabels())}

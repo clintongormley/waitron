@@ -1,5 +1,6 @@
-export { tipChoiceOn } from "./tip-periods.js";
+export { isFirstTipChoice, tipChoiceOn } from "./tip-periods.js";
 export {
+  hasClockIn,
   joinTipLists,
   leaveTipLists,
   tipOptions,
@@ -192,7 +193,13 @@ export type {
   AttendanceLookups,
 } from "./attendance-contract.js";
 export { WORKFORCE_PERMISSIONS } from "./permissions.js";
-export { readPersonHours, readManagerHours, countMonthlyHoursIssues } from "./hours-reads.js";
+export {
+  readPersonHours,
+  readManagerHours,
+  readTipMinutes,
+  countMonthlyHoursIssues,
+  readMissingTimes,
+} from "./hours-reads.js";
 export { WORKFORCE_BACKUP_VERIFICATION } from "./backup-verification.js";
 
 export { approveAttendanceDay } from "./day-approvals.js";

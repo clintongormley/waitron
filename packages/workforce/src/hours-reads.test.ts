@@ -594,6 +594,7 @@ it("puts an overnight automatic finish, its question and a finish correction in 
   expect((await managerMonth("2026-02-01")).pending.automaticEntryIds).toEqual([]);
   const correction = await request(end, "2026-02-01T05:00:00Z");
   expect(await api.countMonthlyHoursIssues(f.suite.db, january.period)).toBe(1);
+  expect(await api.readMissingTimes(f.suite.db, january.period)).toMatchObject({ count: 0 });
   expect(await api.countMonthlyHoursIssues(f.suite.db, february.period)).toBe(0);
   expect((await managerMonth("2026-01-31")).pending.items.map((item) => item.id)).toEqual(
     correction.entryIds,
@@ -681,7 +682,7 @@ it("keeps a requested missing finish with its overnight shift's start month", as
 });
 
 it("links a missing-times question to its open shift and keeps it in the start month", async () => {
-  const start = await f.open();
+  const start = await f.open("2026-01-06T01:00:00Z");
   const question = await f.run((tx) =>
     api.upsertAttendanceQuestion(
       tx,
@@ -700,6 +701,16 @@ it("links a missing-times question to its open shift and keeps it in the start m
     ),
   );
   const january = await managerMonth("2026-01-01");
+  const missing = await api.readMissingTimes(f.suite.db, {
+    start: "2026-01-05",
+    end: "2026-01-06",
+  });
+  expect(missing).toEqual({ count: 1, first: { personId: f.personId, date: "2026-01-06" } });
+  using reads = vi.spyOn(recordReads, "readOutstandingHoursEntries");
+  expect(
+    await api.readMissingTimes(f.suite.db, { start: "2026-01-06", end: "2026-01-07" }),
+  ).toMatchObject({ count: 0 });
+  expect(reads).not.toHaveBeenCalled();
   expect(january.openShifts).toMatchObject([{ start: { entryId: start }, questionId: question }]);
   expect(january.pending.prompts.map((prompt) => prompt.id)).toEqual([question]);
   const february = await managerMonth("2026-02-01");
@@ -1097,4 +1108,42 @@ it("uses the paid policy for worker and manager hours while retaining raw pauses
   expect(team.people.find((person) => person.personId === f.personId)!.hours.workedMinutes).toBe(
     400,
   );
+});
+
+it("counts tip minutes on the trading day of clock-in and updates only after approval", async () => {
+  await shift();
+  await event("clockIn", "2026-01-06T01:00:00Z");
+  await event("breakStart", "2026-01-06T02:00:00Z");
+  await event("breakEnd", "2026-01-06T02:30:00Z");
+  const end = await event("clockOut", "2026-01-06T05:00:00Z");
+  await shift("2026-01-06");
+  const minutes = () =>
+    f.run((tx) =>
+      api.readTipMinutes(tx, { start: "2026-01-05", end: "2026-01-06" }, clock, {
+        thresholdMinutes: 180,
+        allowanceMinutes: 15,
+        splitGapMinutes: 60,
+      }),
+    );
+  const correction = await request(end, "2026-01-06T06:00:00Z");
+  expect(await minutes()).toEqual(new Map([["2026-01-05", new Map([[f.personId, 705]])]]));
+  await send({ action: "approve", itemId: correction.entryIds[0]! }, f.manager);
+  expect(await minutes()).toEqual(new Map([["2026-01-05", new Map([[f.personId, 765]])]]));
+});
+
+it("never projects an unfinished shift into tip minutes", async () => {
+  await event("clockIn", "2026-01-06T01:00:00Z");
+  await event("breakStart", "2026-01-06T01:30:00Z");
+  await event("breakEnd", "2026-01-06T01:40:00Z");
+  await event("breakStart", "2026-01-06T03:00:00Z");
+  vi.setSystemTime(new Date("2026-01-06T03:30:00Z"));
+  try {
+    expect(
+      await f.run((tx) =>
+        api.readTipMinutes(tx, { start: "2026-01-05", end: "2026-01-07" }, clock, null),
+      ),
+    ).toEqual(new Map());
+  } finally {
+    vi.useRealTimers();
+  }
 });

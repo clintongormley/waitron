@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { receivedBeforeTip, type Transaction } from "@waitron/db";
 import { addDecimal, decimal, rawCentsToDecimal, readOrigin } from "@waitron/shared";
-import { businessDayWindow, nodeScopeClause } from "./business-day.js";
+import { businessDayRangeWindow, nodeScopeClause } from "./business-day.js";
 import type {
   DailyCloseInput,
   DepartmentTakings,
@@ -100,12 +100,16 @@ function addMethod(lines: TenderMethodLine[], line: TenderMethodLine): void {
   }
 }
 
-function cashMovements(input: DailyCloseInput) {
-  const window = businessDayWindow(input);
+export function cashMovements(input: DailyCloseInput, to = input.businessDay) {
+  const window = businessDayRangeWindow({
+    ...input,
+    fromBusinessDay: input.businessDay,
+    toBusinessDay: to,
+  });
   return sql`
       select s.source as source, s.device_id as device_id, t.method as method,
         t.amount as amount, t.tip_amount as tip, s.id as sale_id, null as working_order_id,
-        0 as cash_for_card
+        0 as cash_for_card, t.id as payment_id, null as refund_id, t.settled_at as paid_at, s.operator_id as taker, t.settled_at as moved_at
       from tenders t
       join sales s on s.id = t.sale_id
       where t.bill_payment_id is null
@@ -114,7 +118,7 @@ function cashMovements(input: DailyCloseInput) {
       union all
       select bp.source, bp.device_id, bp.method, ${receivedBeforeTip(sql`bp`)} + bp.tip,
         bp.tip - (select coalesce(sum(k.amount), 0) from bill_kept_tips k where k.bill_payment_id = bp.id),
-        null, bp.working_order_id, 0
+        null, bp.working_order_id, 0, bp.id, null, bp.received_at, bp.requested_by, bp.received_at
       from bill_payments bp
       join working_orders wo on wo.id = bp.working_order_id
       where bp.state = 'received'
@@ -122,7 +126,7 @@ function cashMovements(input: DailyCloseInput) {
         and ${window(sql`bp.received_at`)}
         ${nodeScopeClause(input.nodeIds, sql`wo.node_id`)}
       union all
-      select bp.source, bp.device_id, bp.method, 0, k.amount, null, bp.working_order_id, 0
+      select bp.source, bp.device_id, bp.method, 0, k.amount, null, bp.working_order_id, 0, bp.id, null, k.kept_at, bp.requested_by, k.kept_at
       from bill_kept_tips k
       join bill_payments bp on bp.id = k.bill_payment_id
       join working_orders wo on wo.id = bp.working_order_id
@@ -131,7 +135,7 @@ function cashMovements(input: DailyCloseInput) {
         ${nodeScopeClause(input.nodeIds, sql`wo.node_id`)}
       union all
       select r.source, r.device_id, r.method, -(r.applied_amount + r.tip_amount), -r.tip_amount, null, bp.working_order_id,
-        case when r.method = 'cash' and bp.method = 'card' then r.applied_amount + r.tip_amount else 0 end
+        case when r.method = 'cash' and bp.method = 'card' then r.applied_amount + r.tip_amount else 0 end, bp.id, r.id, bp.received_at, bp.requested_by, r.completed_at
       from refunds r
       join bill_payments bp on bp.id = r.bill_payment_id
       join working_orders wo on wo.id = bp.working_order_id
@@ -139,10 +143,13 @@ function cashMovements(input: DailyCloseInput) {
         and ${window(sql`r.completed_at`)}
         ${nodeScopeClause(input.nodeIds, sql`wo.node_id`)}
       union all
-      select r.source, r.device_id, r.method, -(r.applied_amount + r.tip_amount), -r.tip_amount, r.sale_id, null,
-        case when r.method = 'cash' and t.method = 'card' then r.applied_amount + r.tip_amount else 0 end
+      select r.source, r.device_id, r.method, -(r.applied_amount + r.tip_amount), -r.tip_amount, r.sale_id, bp.working_order_id,
+        case when r.method = 'cash' and t.method = 'card' then r.applied_amount + r.tip_amount else 0 end,
+        coalesce(bp.id, t.id), r.id, coalesce(bp.received_at, t.settled_at), coalesce(bp.requested_by, original.operator_id), r.completed_at
       from refunds r
       left join tenders t on t.id = r.tender_id
+      left join bill_payments bp on bp.id = t.bill_payment_id
+      left join sales original on original.id = r.sale_id
       where r.sale_id is not null and r.state = 'completed'
         and ${window(sql`r.completed_at`)}
         ${nodeScopeClause(input.nodeIds, sql`r.node_id`)}

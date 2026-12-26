@@ -1,3 +1,4 @@
+import { tipsPersonalData } from "./personal-data-tips.js";
 import "./errors.js";
 import { admitsInspector } from "./inspector-admission.js";
 import type { Context, Hono } from "hono";
@@ -51,6 +52,7 @@ export function personalDataServerParts(
     ...orderActionsPersonalData(modules, db),
     ...staffActionsPersonalData(db),
     ...workforceDecisionsPersonalData(modules, db),
+    ...tipsPersonalData(modules, db),
   ];
 }
 

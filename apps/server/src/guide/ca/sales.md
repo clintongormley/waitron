@@ -81,6 +81,13 @@ A **Mostra les categories**, tria **En el moment de la venda** per veure les cat
 registrar aleshores o **Actuals** per veure les d’avui. Amb el teclat, mou-te entre les opcions
 amb les fletxes i prem Retorn o la barra espaiadora per actualitzar l’informe.
 
+## Consulta les propines per persona {#tips-by-person}
+
+Si pots descarregar informes per a la gestoria, tria un dia o un interval a **Vendes i cobraments**.
+A **Propines per persona**, consulta **Sense repartir** per veure les propines que no ha rebut
+ningú. Si corregeixes fitxatges, el repartiment pot canviar amb l’informe obert.
+Les propines es reparteixen quan acaba la jornada.
+
 ## Busca un tancament de calaix i torna’l a imprimir {#drawer-close-history}
 
 Al tauler, obre **Vendes i cobraments**. D’entrada, el filtre de dates mostra **Aquesta jornada**.

@@ -140,7 +140,7 @@ async function setDate(el: SalesScreen, field: "from" | "to", value: string): Pr
 }
 function reportRoot(
   root: ShadowRoot,
-  report: "overpaid" | "tender" | "vat" | "department" | "top-sellers",
+  report: "tips" | "overpaid" | "tender" | "vat" | "department" | "top-sellers",
 ): ShadowRoot {
   return root.querySelector(`wt-data-table[data-test=${report}-table]`)!.shadowRoot!;
 }
@@ -148,6 +148,7 @@ afterEach(() => {
   cleanupWidgets();
   for (const key of [
     "waitron.sales.tender",
+    "waitron.sales.tips",
     "waitron.sales.overpaid",
     "waitron.sales.vat",
     "waitron.sales.outside-payments",
@@ -159,7 +160,153 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+function bannerLinks(root: ShadowRoot) {
+  return [...root.querySelectorAll("wt-banner")].flatMap((banner) =>
+    [...banner.shadowRoot!.querySelectorAll('[part="action"]')].flatMap((action) =>
+      [...action.shadowRoot!.querySelectorAll("a[href]")].map((link) => ({
+        href: link.getAttribute("href"),
+        label: action.textContent,
+      })),
+    ),
+  );
+}
+
 describe("dashboard-sales-screen", () => {
+  it("explains tips on the running day without a table or warning", async () => {
+    setLocale("en-GB");
+    const api = stubApi({
+      getDailyClose: vi.fn().mockResolvedValue({ ...close, tipShares: "running" }),
+    });
+    const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", {
+      api,
+      canExport: true,
+    });
+    await flush(el);
+    const root = el.shadowRoot!;
+    expect(root.textContent).toContain("This business day has not ended.");
+    expect(root.querySelector('[data-test="tips-table"], wt-banner')).toBeNull();
+  });
+
+  it.each([true, false])("tip warning links (several departments: %s)", async (multi) => {
+    setLocale("en-GB");
+    const tipShares = {
+      missingTimes: 1,
+      firstMissing: { personId: "ana", date: "2030-06-11" },
+      multipleDepartments: multi,
+      unchosen: [{ department: "Deli", from: null }],
+      rows: [
+        {
+          departmentId: "d",
+          department: "Deli",
+          personId: null,
+          name: null,
+          minutes: null,
+          cents: 800,
+        },
+      ],
+    };
+    const api = stubApi({ getDailyClose: vi.fn().mockResolvedValue({ ...close, tipShares }) });
+    const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", {
+      api,
+      canExport: true,
+      canViewHours: true,
+    });
+    await flush(el);
+    const root = el.shadowRoot!;
+    expect(root.textContent).toContain("Clock times are missing for 1 shift.");
+    expect(root.textContent).toContain(
+      multi ? "Who gets the tips in Deli is not chosen." : "Who gets the tips is not chosen.",
+    );
+    expect(reportRoot(root, "tips").textContent).not.toContain("Hours");
+    expect(reportRoot(root, "tips").textContent!.includes("Deli")).toBe(multi);
+    const links = () => bannerLinks(root).map((link) => link.href);
+    expect(links()).toEqual(["/hours/person/ana/day/2030-06-11"]);
+    el.canViewHours = false;
+    el.canConfigureTips = true;
+    await flush(el);
+    expect(links()).toEqual(["/venue-settings/view/venue"]);
+    expect(bannerLinks(root)[0]?.label).toContain("Choose");
+    await setDate(el, "to", "2030-06-15");
+    await flush(el);
+    expect(root.textContent).not.toContain("Tips by person");
+    expect(links()).toEqual([]);
+  });
+
+  it("shows counted hours for a day and totals each person's tips across departments for a range", async () => {
+    setLocale("en-GB");
+    const deli = {
+      departmentId: "d",
+      department: "Deli",
+      personId: "a",
+      name: "Ana",
+      minutes: 270,
+      cents: 800,
+    };
+    const tipShares = {
+      rows: [deli],
+      missingTimes: 0,
+      unchosen: [{ department: "Deli", from: "2030-06-05", editable: true }],
+      multipleDepartments: false,
+    };
+    const api = stubApi({
+      getDailyClose: vi.fn().mockResolvedValue({ ...close, tipShares }),
+      getSalesPeriod: vi.fn().mockResolvedValue({
+        ...period,
+        tipShares: {
+          ...tipShares,
+          counted: { from: "2030-06-01", to: "2030-06-14" },
+          unchosen: [{ department: "Deli", from: "2030-06-05", editable: false }],
+          multipleDepartments: true,
+          rows: [
+            deli,
+            { ...deli, departmentId: "r", department: "Restaurant", minutes: 0, cents: -125 },
+            { ...deli, personId: null, name: null, minutes: null, cents: 200 },
+          ],
+        },
+      }),
+    });
+    const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", {
+      api,
+      canConfigureTips: true,
+      canExport: true,
+    });
+    await flush(el);
+    const root = el.shadowRoot!;
+    expect(root.textContent).toContain("Tips by person");
+    expect(root.textContent).toContain("Tips before 5 Jun 2030 are not shared out.");
+    expect(bannerLinks(root)[0]?.label).toContain("Change");
+    const figures = () => reportRoot(root, "tips").textContent!.replace(/\s+/g, " ");
+    expect(figures()).toMatch(/Person.*Hours.*Tips.*Ana.*4 h 30 min.*8[.]00/);
+    expect(reportRoot(root, "tips").querySelector(".columns-trigger")).not.toBeNull();
+    await setDate(el, "to", "2030-06-15");
+    await flush(el);
+    const title = "Tips by person · 1 – 14 Jun 2030";
+    expect(
+      root
+        .querySelector('[data-test="tips-table"]')
+        ?.getAttribute("aria-label")
+        ?.replace(/\s/g, " "),
+    ).toBe(title);
+    expect(root.textContent?.replace(/\s/g, " ")).toContain(title);
+    expect(root.textContent).toContain("Tips in Deli before 5 Jun 2030 are not shared out.");
+    expect(bannerLinks(root)).toHaveLength(0);
+    expect(figures()).toMatch(
+      /Person.*Tips.*Deli.*Restaurant.*Ana.*6[.]75.*8[.]00.*4 h 30 min.*1[.]25.*Not shared out.*2[.]00.*Total.*8[.]75.*10[.]00/,
+    );
+    expect(reportRoot(root, "tips").querySelectorAll('[part="tip-hours"]')).toHaveLength(1);
+    const table = reportRoot(root, "tips");
+    await userEvent.click(page.elementLocator(table.querySelector(".columns-trigger")!));
+    await userEvent.click(
+      page.elementLocator(table.querySelector('[data-column-row="department-d"] .eye-toggle')!),
+    );
+    expect(localStorage.getItem("waitron.sales.tips:columns")).toContain("department-d");
+    expect(table.querySelector('[part="tip-hours"]')).toBeNull();
+    expect(figures()).toMatch(/Total.*8[.]75/);
+    el.canExport = false;
+    await el.updateComplete;
+    expect(root.querySelector("[data-test=tips-table]")).toBeNull();
+  });
+
   it("shows the Galician report and accountant download names", async () => {
     setLocale("gl-ES");
     const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", {

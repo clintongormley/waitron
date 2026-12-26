@@ -99,6 +99,8 @@ export class WtBanner extends LitElement {
   /** Drawn only by the panel variant. */
   @property({ attribute: "danger-icon" }) dangerIcon: DangerIcon | "" = "";
   @property() message = "";
+  @property({ attribute: "action-href" }) actionHref?: string;
+
   @property({ attribute: "action-label" }) actionLabel = "";
   @property({ attribute: "close-label" }) closeLabel = "";
   @property({ attribute: "action-variant" }) actionVariant: "primary" | "secondary" | "link" =
@@ -144,7 +146,11 @@ export class WtBanner extends LitElement {
   #action() {
     return this.actionLabel === ""
       ? nothing
-      : html`<wt-button part="action" .variant=${this.actionVariant} @click=${this.#onAction}
+      : html`<wt-button
+          part="action"
+          .variant=${this.actionVariant}
+          .href=${this.actionHref}
+          @click=${this.actionHref == null ? this.#onAction : nothing}
           >${this.actionLabel}</wt-button
         >`;
   }
