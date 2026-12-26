@@ -126,3 +126,23 @@ export function attendanceHourArticle(text: string, at: string, offset: number):
     .replace("{plural}", singular ? "" : "s")
     .replace("{hourArticle}", singular ? "la" : "les");
 }
+
+export function selectOffset(zone: string, row: TimeDraft, previous?: TimeDraft): void {
+  const choices = offsetChoices(row, zone);
+  const originalWall = wallTime(row.original);
+  if (
+    originalWall &&
+    row.date === originalWall.slice(0, 10) &&
+    row.time === originalWall.slice(11, 16)
+  ) {
+    row.offset = String(row.original.offsetMinutes);
+  } else if (choices.length === 1) {
+    row.offset = String(choices[0]!.offset);
+  } else if (
+    !previous ||
+    !choices.some((choice) => String(choice.offset) === previous.offset) ||
+    offsetChoices(previous, zone).length < 2
+  ) {
+    row.offset = "";
+  }
+}

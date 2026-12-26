@@ -656,9 +656,7 @@ export class TillOwnTime {
         : {
             action: "request",
             questionId: editor.questionId,
-            changes: event.detail.changes,
-            reason: event.detail.reason,
-            ...(event.detail.date && { date: event.detail.date }),
+            ...event.detail,
           };
     void this.#sendAttendance(payload, editor.revision);
   }

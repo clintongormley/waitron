@@ -1,3 +1,4 @@
+import { departmentChoice } from "./department-choice.js";
 import { css, html, nothing, unsafeCSS } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import { live } from "lit/directives/live.js";
@@ -11,6 +12,9 @@ type EditKey = "time" | "offset" | "reason";
 export interface FixFieldsContext {
   rows: FixRow[];
   workDate: string;
+  departments?: { id: string; name: string }[];
+  selected?: string | null;
+  choose: (id: string | null) => void;
   locale: string;
   errors: { time: string; offset: string }[];
   attempted: boolean;
@@ -140,7 +144,19 @@ export function fixMyHoursFields(context: FixFieldsContext) {
     return times;
   };
   const times = context.only ? context.only.map(field) : wholeDayTimes();
-  return html`${times}
+  const { departments, selected, choose } = context;
+  return html`${
+      departments
+        ? html`<div
+            class="departments"
+            role="group"
+            aria-label=${hoursText(locale, "hours.department")}
+          >
+            ${hoursText(locale, "hours.department")}
+            ${departmentChoice(departments, hoursText(locale, departments.length === 2 ? "hours.both" : "hours.all"), selected, choose, disabled)}
+          </div>`
+        : nothing
+    }${times}
     ${context.worked ? html`<p class="preview" role="status">${context.worked}</p>` : nothing}
     <wt-textarea
       name="attendanceReason"
@@ -155,6 +171,12 @@ export function fixMyHoursFields(context: FixFieldsContext) {
 }
 
 export const fixMyHoursStyles = css`
+  .departments {
+    display: grid;
+    gap: var(--wt-space-2);
+    font-size: var(--wt-font-size-sm);
+    color: var(--wt-color-text-muted);
+  }
   .fix-time wt-input::part(help-text) {
     padding-inline-start: var(--wt-space-3);
     font-size: var(--wt-font-size-md);

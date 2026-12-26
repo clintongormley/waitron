@@ -502,3 +502,40 @@ describe("Fix my hours window", () => {
     });
   });
 });
+
+it("requires a department for a forgotten shift only outside the rota", async () => {
+  const workerDay = fixDay([]);
+  workerDay.tipChoices = [
+    {
+      start: Date.parse("2026-11-26T09:00Z"),
+      end: Date.parse("2026-11-26T14:00Z"),
+      departments: [
+        { id: "bar", name: "Bar" },
+        { id: "deli", name: "Deli" },
+      ],
+    },
+  ];
+  const el = await mount({ workerDay });
+  const seen = watch(el);
+  expect(root(el).querySelectorAll("wt-choice-tile")).toHaveLength(3);
+  await fill(el, "attendanceTime0", "10:00");
+  await fill(el, "attendanceTime1", "18:00");
+  await fill(el, "attendanceReason", "Missed my shift.");
+  expect(send(el).disabled).toBe(true);
+  const choices = () => [...root(el).querySelectorAll("wt-choice-tile")];
+  expect(choices().map((c) => [c.label, c.selected])).toEqual([
+    ["Bar", false],
+    ["Deli", false],
+    ["Both", false],
+  ]);
+  await userEvent.click(choices()[1]!);
+  await userEvent.click(send(el));
+  expect(seen[0]!.detail.tipDepartment).toBe("deli");
+  await userEvent.click(choices()[2]!);
+  await userEvent.click(send(el));
+  expect(seen[1]!.detail.tipDepartment).toBeNull();
+  await fill(el, "attendanceTime0", "15:00");
+  expect(choices()).toHaveLength(0);
+  await userEvent.click(send(el));
+  expect(seen[2]!.detail).not.toHaveProperty("tipDepartment");
+});

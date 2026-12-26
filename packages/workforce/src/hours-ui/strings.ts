@@ -3,6 +3,9 @@ import type { CorrectionItem } from "../attendance-contract.js";
 
 export const hoursViewEnglish = {
   "hours.worked_would_be": "Worked would be {time}.",
+  "hours.department": "Department",
+  "hours.both": "Both",
+  "hours.all": "All",
   "hours.why": "Why",
   "hours.time_date_range": "This time isn't on the work date or the day after.",
   "hours.shift_overlap": "This shift overlaps another shift.",
@@ -176,6 +179,9 @@ export const hoursViewEnglish = {
 
 export const hoursViewSpanish: Record<keyof typeof hoursViewEnglish, string> = {
   "hours.worked_would_be": "El tiempo trabajado sería de {time}.",
+  "hours.department": "Departamento",
+  "hours.both": "Ambos",
+  "hours.all": "Todos",
   "hours.why": "Motivo",
   "hours.time_date_range": "Esta hora no es de la fecha de la jornada ni del día siguiente.",
   "hours.shift_overlap": "Este turno se solapa con otro.",
@@ -351,6 +357,9 @@ export const hoursViewSpanish: Record<keyof typeof hoursViewEnglish, string> = {
 
 export const hoursViewCatalan: Record<keyof typeof hoursViewEnglish, string> = {
   "hours.worked_would_be": "El temps treballat seria de {time}.",
+  "hours.department": "Departament",
+  "hours.both": "Tots dos",
+  "hours.all": "Tots",
   "hours.why": "Motiu",
   "hours.time_date_range": "Aquesta hora no és de la data de la jornada ni de l’endemà.",
   "hours.shift_overlap": "Aquest torn se solapa amb un altre.",
@@ -581,6 +590,9 @@ export const hoursViewValencian: Partial<Record<keyof typeof hoursViewEnglish, s
 
 export const hoursViewGalician: Record<keyof typeof hoursViewEnglish, string> = {
   "hours.worked_would_be": "O tempo traballado sería de {time}.",
+  "hours.department": "Departamento",
+  "hours.both": "Ambos",
+  "hours.all": "Todos",
   "hours.why": "Motivo",
   "hours.time_date_range": "Esta hora non é da data da xornada nin do día seguinte.",
   "hours.shift_overlap": "Esta quenda solápase con outra.",
@@ -789,6 +801,9 @@ export const basqueScheduleWords = {
 
 export const hoursViewBasque: Record<keyof typeof hoursViewEnglish, string> = {
   "hours.worked_would_be": "Lan egindako denbora {time} izango litzateke.",
+  "hours.department": "Saila",
+  "hours.both": "Biak",
+  "hours.all": "Guztiak",
   "hours.why": "Zergatik",
   "hours.time_date_range": "Ordu hori ez dagokio lanegunari, ezta biharamunari ere.",
   "hours.shift_overlap": "Txanda hau beste txanda batekin gainjartzen da.",
