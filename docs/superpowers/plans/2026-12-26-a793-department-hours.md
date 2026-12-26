@@ -1,0 +1,102 @@
+# A793 · Part 3 · Count tip hours by department
+
+## Reuse search
+
+Searched for `shiftFor`, `listShiftsForPerson`, `readTipMinutes`, `resolveDepartmentsDays`, `workerDay` and `managerDay` at #7377 (`3d43ba6865`).
+
+- Share `shiftFor` from `apps/till/src/screens/till-clock-in-screen.ts` through a browser-safe workforce export. Extend `packages/workforce/src/schedule-reads.ts` to return the published shift’s department or prep station.
+- Extend workforce’s `hours-reads.ts` and `projection.ts`. Reuse `tipChoiceOn`, `businessDayAt` and `packages/venue-service/src/day-resolver.ts` for dated lists, trading days and opening hours. Keep `packages/reporting/src/tip-shares.ts` for dividing the money.
+- Extend `packages/workforce/src/hours-ui/attendance-correction-dialog.ts` and `attendance-response-commands.ts` for both till and Dashboard. Keep department changes outside the working-time record.
+
+## Current design
+
+Lane P’s `~/waitron-campaign-p/designs/a793/round-2/{design,builder-notes}.md` §§2–5, owner 26 December 2026, 13:42, “yes build it” and “While it's open”. Frames `clock-rota`, `clock-ask`, `you`, `you-change`, `hours-own`, `hours`, `hours-change`. These replace round 1 and October’s proposal. This replaces PR 3 in [the original plan](2026-12-26-a793-tip-shares.md). The watcher moved this ahead of PR 4 at 19:45.
+
+## Pieces used
+
+- `packages/ui/src/components/wt-*.ts` — `choice-tile` rows, `menu-row`, `full-screen-panel`, `top-bar`, `foot-button-bar`, `dialog`, `combobox` with multiple selection, `input`, `button` and `form-actions` with its refusal line.
+- Keep the existing Hours fields, `apps/dashboard/src/widgets/tip-shares.ts` table and shared `date-time.ts` and `duration-format.ts` formats. Follow [DESIGN.md](../../../DESIGN.md).
+
+## PR 3a · Clocking and counting
+
+**Staff can choose where they work. Sales uses hours by department to share tips.**
+
+- All three Clock in buttons use the same choice. Take the current published shift or the next today. Prep means every list. With no assigned area or an unreadable rota, one list needs no question, several need one department, Both or All. Remember the last valid answer. Initially require a choice. One-department venues see nothing new.
+- In You, including kitchen devices and breaks, a change counts from that minute until another change or another published shift starts. Staying late keeps the department.
+- Record who chose which departments for whom and when in separate workforce rows as they choose. At normal and automatic clock-out save rota assignments and counted minutes. Preserve explicit choices and rota assignments against later timetable edits. Older shifts use the rota, otherwise dated lists. Leave unassigned hours available for backdated membership.
+- **Owner’s example** a cook working 12 hours across both counts **4 hours in the deli and 12 in the restaurant**. Intersect simultaneous work with each department’s opening ranges, including special days. Gaps and closed days count zero, even under Equal. Unset hours or a single assignment count every worked minute. Include paid breaks where taken. Keep the clock-in trading day across midnight.
+- Keep #7377’s venue clock-in requirement, listed recipients and Own rules. Today’s unfinished shifts count to now less breaks under the watcher’s 18:28 decision, pending the owner’s answer. Feed the same minutes to Sales, refunds and personal export. PR 4 will use the same read.
+
+**Focused tests first.** `till-clock-in-screen.test.ts`, `till-app.attendance.test.ts` and `till-clock-api.test.ts` cover all entrances and changes. `hours-reads.test.ts` and `automatic-entries.test.ts` cover the counting limits and saved minutes. `tip-shares.test.ts` and `dashboard-sales-screen.test.ts` check §3’s €84, including Lucía’s 8 h/€24 and 4 h/€6.
+
+<details><summary>Files and size</summary>
+
+```text
+Land-check:
+product: 550-700
+tests: 600-800
+files:
+- docs/superpowers/plans/2026-12-26-a793-department-hours.md
+- packages/workforce/package.json
+- packages/workforce/src/*
+- packages/workforce/src/schema/*
+- packages/workforce/drizzle/*
+- packages/workforce/drizzle/meta/*
+- scripts/migration-baseline-epoch.json
+- scripts/transferred-fields.ts
+- apps/server/src/till-clock*
+- apps/server/src/till-api.profile-*
+- apps/server/src/tip-*
+- apps/server/src/personal-data-*
+- apps/server/src/backup-verification-target.test.ts
+- apps/server/src/guide/*/staff.md
+- apps/server/src/guide/*/sales.md
+- apps/till/src/api/*
+- apps/till/src/state/clock*
+- apps/till/src/screens/till-*
+- apps/till/src/widgets/till-shell-menus*
+- apps/till/src/till-app*
+- apps/till/src/i18n/*
+- apps/dashboard/src/screens/dashboard-sales-screen*.test.ts
+```
+</details>
+
+## PR 3b · Corrections
+
+**Staff can supply a forgotten shift’s department, and managers can correct a whole shift or split it without changing clocked times.**
+
+- In Fix my hours, require an initially blank choice for a forgotten shift with several lists and no rota assignment. Carry the answer alongside the request and show it in Hours approval. A manager-added shift starts with the rota assignment, otherwise every applicable list.
+- With `workforce.correct`, allow several departments and any number of changes, strictly ordered inside the shift. Department alone means Save, no Why or worker agreement. Save departments immediately alongside ordinary time corrections, retaining the existing approval rules for times.
+- Recount corrected work using current opening hours. Keep the first assignment attached to a corrected start. Fresh reports and downloads reflect the new split. Written daily totals and sent files stay unchanged (A2458). No change to hashes, day approvals, month closing, payroll or fiscal records.
+
+**Focused tests first.** `attendance-correction-dialog.test.ts` covers both editors and invalid changes. `attendance-response-commands.test.ts`, `management-attendance-api.test.ts` and `till-attendance-api.test.ts` check permissions, approval and unchanged time entries. `hours-reads.test.ts` and `tip-shares.test.ts` check the recount and Sofía’s late €2.
+
+<details><summary>Files and size</summary>
+
+```text
+Land-check:
+product: 450-700
+tests: 500-700
+files:
+- packages/workforce/src/*
+- packages/workforce/src/hours-ui/*
+- apps/server/src/attendance-request*
+- apps/server/src/hours-request*
+- apps/server/src/management-attendance-api*
+- apps/server/src/till-attendance-api*
+- apps/server/src/tip-shares.test.ts
+- apps/server/src/guide/*/staff.md
+- apps/till/src/api/attendance-api*
+- apps/till/src/screens/till-own-time*
+- apps/till/src/screens/till-hours-approval-screen*
+- apps/till/src/widgets/attendance-correction-dialog*
+- apps/dashboard/src/api/*attendance*
+- apps/dashboard/src/state/manager-day-editor*
+- apps/dashboard/src/widgets/my-hours-panel*
+- apps/dashboard/src/screens/attendance-corrections-screen*
+- docs/backlog.md
+- docs/backlog/payments.md
+```
+</details>
+
+Both PRs have a **700-product-line ceiling**, excluding generated files counted separately. Rebuild workforce’s starting migration last in 3a and obtain the watcher’s reset turn. Update guides in five languages, cut anything outside the drawings or review findings before each final read, and obtain lane P’s picture pass before requesting landing.
