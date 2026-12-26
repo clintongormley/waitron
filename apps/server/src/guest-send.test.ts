@@ -1844,6 +1844,8 @@ it("requires review when two phones together exceed the limit before either star
 });
 
 async function approvedCheckout(expired = false) {
+  vi.useFakeTimers({ toFake: ["Date"], now: at });
+  onTestFinished(() => void vi.useRealTimers());
   await FakeFiscalBackend.install(db);
   const { deps, id, visit, table, v } = await waitingFirstOrder(true);
   await accept(deps, table.id, id);
@@ -2012,8 +2014,7 @@ it("releases the order when SumUp refuses checkout creation", async () => {
   const { deps, id, visit, pay, initiate } = await approvedCheckout();
   initiate.mockRejectedValueOnce(new CheckoutCreationRefused(400));
   await pay(visit.pass);
-  const result = await withdrawTableOrder(deps, visit.pass, id, true);
-  expect(result).toHaveProperty("state", "withdrawn");
+  expect(await withdrawTableOrder(deps, visit.pass, id, true)).toHaveProperty("state", "withdrawn");
 });
 
 it("starts one checkout with the tip when the phone repeats Pay", async () => {
