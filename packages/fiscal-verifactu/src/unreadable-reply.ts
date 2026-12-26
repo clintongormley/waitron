@@ -130,7 +130,7 @@ const quietly = (work: () => unknown) => void (async () => work())().catch(() =>
 
 type Report = NonNullable<FiscalDutyDeps["reportUnreadableReply"]>;
 /** `createClient`, telling `report` once of each reason a reply cannot be read. The reply or the
- * failure is handed on as it came, and nothing waits for `report`. */
+ * failure is handed on as it came, and a promise `report` returns is not awaited. */
 export function watchedClient(options: ClientOptions, report: Report): VerifactuClient {
   async function read<T>(
     request: "submit" | "list",
@@ -148,8 +148,8 @@ export function watchedClient(options: ClientOptions, report: Report): Verifactu
     const tell = (reasons: string[], text = body) => {
       if (text === undefined || reasons.length === 0) return;
       // A page or a cut-off reply is told apart, so an outage cannot hide a changed form.
-      if (/<html[\s>]/i.test(text)) reasons = ["HTML page"];
-      else if (!/Envelope\s*>\s*$/.test(text)) reasons = ["Cut off"];
+      if (!/<\/(?:[^\s<>:]+:)?Envelope\s*>/.test(text))
+        reasons = [/<html[\s>]/i.test(text) ? "HTML page" : "Cut off"];
       for (const reason of new Set(reasons)) quietly(() => report(reportOf(request, reason, text)));
     };
     try {

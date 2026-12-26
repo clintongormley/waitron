@@ -10,7 +10,7 @@ import { createTurns } from "./backup-turns.js";
 import type { Logger } from "./logger.js";
 import { BOX_DEVICE, type createProblemReportStore } from "./problem-report-store.js";
 
-/** Reports each kind of unreadable answer once per Waitron version. Nothing waits for it. */
+/** Reports each kind of unreadable answer once per Waitron version. Nothing waits for the saving. */
 export function replyReporter(
   stateDir: string,
   release: BuiltRelease,
@@ -27,7 +27,8 @@ export function replyReporter(
   } catch {
     // No usable file: each kind is reported once more.
   }
-  const [seen, rows, turn] = [new Set(kept), new Set<string>(), createTurns()];
+  const [seen, turn] = [new Set(kept), createTurns()];
+  const [rows, queued] = [new Set<string>(), new Set<string>()];
   const textOf = async (lines: UnreadableReply["lines"]) =>
     [`Waitron version: ${version}`, ...lines()].join("\n");
   // The kind goes last: a stop before it costs a repeated report, never a lost one.
@@ -35,7 +36,8 @@ export function replyReporter(
     const report = { reportId: randomUUID(), deviceName: "", description: "", text };
     if (!rows.has(code)) await save(BOX_DEVICE, report);
     rows.add(code);
-    await queue(code);
+    if (!queued.has(code)) await queue(code);
+    queued.add(code);
     await writeFileDurable(file, JSON.stringify({ version, kinds: [...kept, code] }), 0o600);
     kept.push(code);
   }

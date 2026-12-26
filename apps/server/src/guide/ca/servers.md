@@ -563,8 +563,7 @@ línies del registre.
 
 Quan el servidor està connectat a Waitron Cloud, envia els codis d’error, l’origen, la versió
 de Waitron, les hores i el nombre d’incidències amb el registre de Cloud del servidor.
-Si una incidència oberta es repeteix, només compta una vegada. El codi d’error d’una resposta
-de l’AEAT que el servidor no pot llegir s’envia una vegada per cada versió de Waitron. El servidor conserva els informes
+Si una incidència oberta es repeteix, només compta una vegada. El servidor conserva els informes
 mentre no pot contactar amb Cloud. Si desactives els informes d’errors, es descarten els pendents.
 
 ## Aprova la recuperació del compte del propietari a Cloud {#cloud-owner-recovery}

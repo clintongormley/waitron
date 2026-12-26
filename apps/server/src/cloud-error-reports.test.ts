@@ -489,3 +489,24 @@ it.each(["opt-out", "database", "registration", "not a release"])(
     ]);
   },
 );
+
+it.each([[["registration-one"]], [["registration-one", undefined]]])(
+  "never sends the next registration a code queued under %j, though nothing ran in between",
+  async (earlier) => {
+    const f = await fixture();
+    build("1.12.0");
+    f.registration(undefined);
+    const sender = f.reports();
+    await sender.setEnabled(true);
+    for (const registration of earlier) {
+      f.registration(registration);
+      await sender.queue(code);
+    }
+    f.registration("registration-two");
+    await sender.queue("fiscal.unreadable_reply.list.html_page");
+    while (await sender.run(signal()));
+    expect(f.sendErrorReport.mock.calls.map(([to, , body]) => [to, JSON.parse(body).code])).toEqual(
+      [["registration-two", "fiscal.unreadable_reply.list.html_page"]],
+    );
+  },
+);

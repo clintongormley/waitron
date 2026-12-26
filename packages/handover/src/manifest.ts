@@ -394,7 +394,7 @@ export const NODE_LOCAL_MANIFEST: readonly NodeLocalManifestRow[] = [
     item: "problem-reports/",
     where: "state",
     class: "source-only",
-    treatment: "Staff reports stay on the box that received them",
+    treatment: "Reports stay on the box that saved them",
   },
   {
     item: "logs/",

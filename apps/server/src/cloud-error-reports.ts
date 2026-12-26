@@ -248,9 +248,10 @@ export function createCloudErrorReports({
       }),
     queue: (code: string) =>
       turn(async () => {
-        const state = (await bound())?.state;
+        const { state, registration } = (await bound()) ?? {};
         const version = incidentRelease();
         if (!state || version === null) return;
+        if (registration) state.registration = registration;
         (state.unreadableReplies ??= []).push({ code, version, time: Date.now() });
         await save(state);
       }),

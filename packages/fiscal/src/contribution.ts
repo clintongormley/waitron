@@ -46,7 +46,8 @@ export interface FiscalDutyDeps {
     sentAt: Date;
     receivedAt: Date;
   }) => void;
-  /** Told each reason an answer could not be read. Nothing waits for it: it logs its own failures. */
+  /** Told each reason an answer could not be read, before the answer is handed on. A promise it
+   * returns is not awaited, and its failures are swallowed: it logs its own. */
   readonly reportUnreadableReply?: (reply: UnreadableReply) => void | Promise<void>;
   /** Once aborted, a running drain claims no further batch. */
   readonly signal?: AbortSignal;

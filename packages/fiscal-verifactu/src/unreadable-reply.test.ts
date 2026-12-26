@@ -130,6 +130,24 @@ it.each([
   expect(got).toEqual([[`Reason: ${reason}`, bare.has(reason) ? 2 : 3]]);
 });
 
+it.each([
+  ["refused whole", filled(LIST, "ResultadoConsulta", SECRET), "Unexpected consulta result"],
+  [
+    "refused in part",
+    filled(LIST, "IDFactura", "x"),
+    "IDFactura must contain one invoice identity",
+  ],
+  ["with no fingerprint", without(LIST, "Huella"), "Huella is required"],
+])("a comment in a whole answer does not hide the reason: %s", async (_, xml, reason) => {
+  const inside = xml.replace("</e:Body>", "</e:Body><!-- <html> -->");
+  for (const answer of [
+    `${xml}<!-- end -->`,
+    inside,
+    xml.replace("</e:Envelope>", "</e:Envelope >"),
+  ])
+    expect((await told(answer)).map(({ lines }) => lines[1])).toEqual([`Reason: ${reason}`]);
+});
+
 it("tells both parts when each record lacks another one, as no record can be compared", async () => {
   const xml = LIST.replace(
     RECORD,
@@ -191,3 +209,15 @@ it("draws 400 KB of unclosed tags soon", async () => {
   await ask(xml, ({ lines }) => void (draw = lines));
   expect(await timed(async () => draw())).toBeLessThan(2_000);
 });
+
+it.each(["<", "</", "</e:", "</Envelope "])(
+  "tells 4 MB of unclosed %j cut off soon",
+  async (tag) => {
+    const xml = LIST.slice(0, LIST.indexOf("<Fecha")) + tag.repeat(4_000_000 / tag.length);
+    const plain = await timed(() => ask(xml));
+    const reasons: string[] = [];
+    const watched = await timed(() => ask(xml, ({ code }) => void reasons.push(code)));
+    expect(reasons).toEqual(["fiscal.unreadable_reply.list.cut_off"]);
+    expect(watched - plain).toBeLessThan(2_000);
+  },
+);

@@ -375,7 +375,7 @@ export const STATE_LAYOUT: readonly StateEntry[] = [
   },
   {
     name: PROBLEM_REPORTS_DIR,
-    backup: { exclude: "Staff reports stay on the box that received them." },
+    backup: { exclude: "Reports stay on the box that saved them." },
     kind: "folder",
     reset: "deleted",
     why: "Local reports for manager review.",

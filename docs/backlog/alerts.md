@@ -25,9 +25,11 @@ separate follow-ups.
 for Slice 2. Keep the preview in a file on the box for manager review, outside backups. The plan
 replaces the October proposal for a table and server log collection. The owner approved the revised drawings on 22 December 2026.
 Signed-in staff can save the till or Dashboard preview on the box. Managers can open, download
-and delete it in Diagnostics. The box adds a report of its own for each kind of answer from AEAT it
-cannot read (A2475). Setup stays download-only. Cloud descriptions still have their
+and delete it in Diagnostics. Setup stays download-only. Cloud descriptions still have their
 own administrator review. Combining the lists waits for a drawing (watcher, 22 December 21:09).
+
+**2026-12-26 update:** the box adds a report of its own for each kind of answer from AEAT it cannot
+read (A2475).
 
 - **Slice 3 — triage and forwarding.** Automate GitHub issue creation through Waitron Cloud.
 - **Owner decisions 2026-09-24 — crash and freeze reports, and where reports go.** These extend

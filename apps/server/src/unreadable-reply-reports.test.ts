@@ -94,10 +94,13 @@ it("after any failure logs one line and tries again, without a second row", asyn
   expect(b.queue).not.toHaveBeenCalled();
   b.queue.mockRejectedValueOnce(new Error("disk"));
   await failsWith("unknown");
+  expect(b.queue).toHaveBeenCalledTimes(1);
   mkdirSync(b.file);
   await failsWith("unknown");
+  expect(b.queue).toHaveBeenCalledTimes(2);
   rmdirSync(b.file);
   report(reply(state));
   await b.kept([state]);
+  expect(b.queue.mock.calls).toEqual([[state], [state]]);
   expect(await b.store.list()).toHaveLength(1);
 });
