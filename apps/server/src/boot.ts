@@ -4181,31 +4181,23 @@ async function bootServer(
     await staffListener?.close();
   });
 
+  const guestSale = {
+    db,
+    backend: nodeBackend,
+    admission: tradingAdmission,
+    clock: tillClock,
+    cfg: tradingContext,
+    clockUnconfirmed: startClockHolds,
+    invoiceEmailAvailable: paidMail.invoiceEmailAvailableIn,
+    log,
+  };
   const paymentDeps = {
+    ...guestSale,
     paymentsEnabled,
     counterReceipts,
     onlineProvider: async () => (await sumupClientForVenue({ db, ring })).hosted,
-    db,
-    backend: nodeBackend,
-    admission: tradingAdmission,
-    clock: tillClock,
-    cfg: tradingContext,
-    clockUnconfirmed: startClockHolds,
-    invoiceEmailAvailable: paidMail.invoiceEmailAvailableIn,
-    log,
   };
-  const refundDeps = {
-    db,
-    backend: nodeBackend,
-    admission: tradingAdmission,
-    cfg: tradingContext,
-    clock: tillClock,
-    refundProviderFor,
-    attendance: attendanceRecorder,
-    clockUnconfirmed: startClockHolds,
-    invoiceEmailAvailable: paidMail.invoiceEmailAvailableIn,
-    log,
-  };
+  const refundDeps = { ...guestSale, refundProviderFor, attendance: attendanceRecorder };
   const collection = seams.guestOrder?.collection;
   const cancelOrder = collection && cancelGuestCollection.bind(null, refundDeps, collection.ring);
   const customerConfig = !isMirror && cloudConnection ? config.customerMenu : undefined;

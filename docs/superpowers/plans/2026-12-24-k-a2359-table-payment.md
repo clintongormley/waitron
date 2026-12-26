@@ -10,10 +10,10 @@
 
 The watcher narrowed this PR to the box and guest changes (Lane J questions, 02:48).
 [A2373](../specs/2026-12-24-a2373-table-codes-design.md) supersedes the dialog and label
-work from the original plan. Print the saved choice. A zone that needs payment before sending shows
+work from the original plan. The planned label follows the saved choice and current availability. A zone that needs payment before sending shows
 **Needs phone payment** when the restaurant turns it off. A2376 owns the address route.
 The live guest read now lives in customer-menu-live.ts. Test chosen dishes with phone
-payment enabled as well. Keep the existing email requirement for the last payment.
+payment enabled as well. The watcher confirmed at 03:11 on 26 December that the choice starts Off and every new payment needs working email, even a part payment without a receipt.
 
 ## Current design
 
@@ -26,10 +26,10 @@ payment enabled as well. Keep the existing email requirement for the last paymen
 ## One PR · Proposed layout and checks
 
 - [ ] **Our order.** Keep **Call waiter** below the table card. Reuse lane I’s Pay button with the amount on the right (70f331b8c3). Show dishes and total in both modes. Below a payable balance show one large button, **Pay €12.80** when On (s1, formatting `bill.owed` with the existing `money` formatter) or **Ask for the bill** when Off. Asking sets **Bill requested** on the till. Preserve printed, pending and paid states. Never substitute Ask while Pay loads. On switch-off or a stale Pay refusal, return unsent forms including tips to the bill with “Phone payment is unavailable.” Preserve submitted attempts through reload.
-- [ ] Cloud forwards `TableView.phonePayment` separately from `payFirst` and passes through `409 payment.not_offered`. Confirm with lane B. Update sections 6 and 9 of the design.
+- [ ] Ask lane B to confirm Cloud forwards `TableView.phonePayment` separately from `payFirst` and passes through `409 payment.not_offered`. Update sections 6 and 9 of the design.
 - [ ] **Box.** In `management-floor-routes.ts` use `withVenueAuth` for GET/PUT `/management-api/table-codes/payment`. Add optional `phonePayment` to `PAYMENTS_SETTINGS`, preserving other fields and checking the revision. In `table-payment.ts` share one check for saved On and `sumUpConnectedIn`. Also require `invoiceEmailAvailable` to offer payment in the management, table code and guest replies. Pass availability through `boot.ts` and `management-api-deps.ts`. Return the same choice through `tableSummary` on first load (`customer-menu-public-view.ts`), after sending (`guest-send.ts`) and after a dish change (`guest-dish.ts`).
-- [ ] **Run each check failing then passing.** In `guest-payment.test.ts` race Off against Everything and Another amount. For table bills only, run the shared check inside the transaction in `reserveOnlinePayment` after matching retries and validating the visit. If Off wins or SumUp has disconnected, refuse before reserving money or calling SumUp. If already reserved, allow identical retry, status, Stop and completion once. PR 2 offers only these two kinds (table-checkout.ts:37). Later dish and split payments must check before moving dishes. Keep changed retries refused, collection and staff payments unchanged.
-- [ ] `customer-menu-public.test.ts` checks live changes, the flag after sending and editing, direct refusal and the saved request. `customer-menu-app.test.ts` checks both modes, the remaining amount on Pay after part payment, totals, calls, stale Pay and return. Floor routes cover permission, initial Off, prerequisites for enabling, stale saves and Off surviving reconnection. With card payments ready but email unavailable, check Ask and the order-only label. Keep the existing email refusal at reservation and its coverage in `online-payment.test.ts:734,2068` (6f984b6d15). Check the saved choice survives a settings transfer. Show lane P both phone states in English, Spanish and Galician at 390 and 1024 in both themes.
+- [ ] **Run each check failing then passing.** In `guest-payment.test.ts` switch Off before and after reserving Everything and Another amount. For table bills only, run the shared check inside the transaction in `reserveOnlinePayment` after matching retries and validating the visit. If Off wins or SumUp has disconnected, refuse before reserving money or calling SumUp. If already reserved, allow identical retry, status, Stop and completion once. PR 2 offers only these two kinds (table-checkout.ts:37). Later dish and split payments must check before moving dishes. Keep changed retries refused, collection and staff payments unchanged.
+- [ ] `customer-menu-public.test.ts` checks live changes, the flag after sending and editing, direct refusal and the saved request. `customer-menu-app.test.ts` checks both modes, the remaining amount on Pay after part payment, totals, calls, stale Pay and return. Floor routes cover permission, initial Off, prerequisites for enabling, stale saves and Off surviving reconnection. With card payments ready but email unavailable, check the table and code replies both say payment is unavailable. Keep the existing email refusal at reservation and its coverage in `online-payment.test.ts:734,2068` (6f984b6d15). Check the saved choice survives a settings transfer. Show lane P both phone states in English, Spanish and Galician at 390 and 1024 in both themes.
 
 Land-check:
 product: 135-160
@@ -41,6 +41,7 @@ files:
 - packages/payments/src/settings.test.ts
 - packages/provisioning/src/settings-transfer.test.ts
 - apps/server/src/boot.ts
+- apps/server/src/boot.staff-name-switch.test.ts
 - apps/server/src/management-api-deps.ts
 - apps/server/src/guest-dish.test.ts
 - apps/server/src/guest-send.test.ts

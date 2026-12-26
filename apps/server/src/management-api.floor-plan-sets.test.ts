@@ -579,6 +579,8 @@ it("requires venue configuration, a connected card account and receipt email to 
   invoiceEmailAvailable.mockResolvedValue(false);
   expect(await sheet()).toMatchObject({ phonePayment: false });
   expect(await (await get()).json()).toMatchObject({ phonePayment: true, email: false });
+  invoiceEmailAvailable.mockRejectedValue(new Error("Missing mail key"));
+  expect(await (await get()).json()).toMatchObject({ phonePayment: true, email: false });
   expect((await put(false, revision + 1)).status).toBe(200);
   invoiceEmailAvailable.mockResolvedValue(true);
   expect(await (await get()).json()).toMatchObject({ phonePayment: false, email: true });

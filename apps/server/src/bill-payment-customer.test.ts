@@ -109,7 +109,7 @@ async function checkout({
         backend: venue.backend,
         clock: venue.clock,
         admission: testTradingAdmission(),
-        invoiceEmailAvailable: async () => !noReceipt,
+        invoiceEmailAvailable: async () => true,
       },
       venue.cfg,
       body,

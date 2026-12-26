@@ -5905,7 +5905,7 @@ it("reload resumes the same payment and Back stops only this table checkout", as
       await button("Pay €6.75").click();
     }
     await expect.element(page.getByText("Phone payment is unavailable.")).toBeVisible();
-    await expect.element(button("Ask for the bill")).toBeVisible();
+    await expect.element(button("Ask for the bill"), { timeout: 1500 }).toBeVisible();
     expect(sessionStorage.getItem("guest-pay:" + pass)).toBeNull();
   }
   phonePayment = true;

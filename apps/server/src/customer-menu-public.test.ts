@@ -1755,13 +1755,13 @@ it("exchanges a code and refreshes only the current party summary without taking
   await db.insert(diningTables).values({ id: tableId, zoneId: zone.id, label: "Window" });
   const ring = { current: { version: 1, key: Buffer.alloc(32, 7) } };
   const tableCode = (await withTransaction(db, (tx) => tableCodes(tx, ring, false))).get(tableId);
-  let emailReady = false;
+  const emailReady = vi.fn(async () => false);
   let at = new Date("2026-12-23T12:00:00Z");
   const view = createPublicMenuView(db, "en", {
     zoneId: zone.id,
     now: () => at,
     tables: { ring, annotators: [] },
-    payment: { invoiceEmailAvailable: async () => emailReady },
+    payment: { invoiceEmailAvailable: emailReady },
   });
   onTestFinished(() => view.close());
   const origin = "https://guest.example";
@@ -1854,7 +1854,9 @@ it("exchanges a code and refreshes only the current party summary without taking
   lock.mockClear();
   const offered = async () => (await (await choose(billId)).json()).phonePayment;
   expect(await offered()).toBe(false);
-  emailReady = true;
+  emailReady.mockRejectedValueOnce(new Error("Missing mail key"));
+  expect(await offered()).toBe(false);
+  emailReady.mockResolvedValue(true);
   expect(await offered()).toBe(true);
   expect(lock).not.toHaveBeenCalled();
   await setPhonePaymentForTest(db, false);

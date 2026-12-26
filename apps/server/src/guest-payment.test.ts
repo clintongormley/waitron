@@ -149,6 +149,7 @@ async function checkout(toBill = "20.00", tip = "0.00", ...extra: string[]) {
     url: "https://example.org/pay",
   };
   const initiate = vi.fn(async () => page);
+  const emailReady = vi.fn(async () => true);
   const write = collectionPaymentWriter(
     {
       db,
@@ -156,7 +157,7 @@ async function checkout(toBill = "20.00", tip = "0.00", ...extra: string[]) {
       backend: venue.backend,
       clock: venue.clock,
       admission: testTradingAdmission(),
-      invoiceEmailAvailable: async () => true,
+      invoiceEmailAvailable: emailReady,
     },
     payer.ring,
     {
@@ -177,7 +178,20 @@ async function checkout(toBill = "20.00", tip = "0.00", ...extra: string[]) {
       receipt: { kind: "email", email: "first@example.org", language: "en" },
     },
   } as const;
-  return { db, venue, tableId, billId, partyId, payer, write, origin, press, page, initiate };
+  return {
+    db,
+    venue,
+    tableId,
+    billId,
+    partyId,
+    payer,
+    write,
+    origin,
+    press,
+    page,
+    initiate,
+    emailReady,
+  };
 }
 
 it.each([
@@ -199,6 +213,23 @@ it.each([
   expect(reply).toEqual({ status: 409, error: { code: error.code, params: {} } });
   expect(initiate).not.toHaveBeenCalled();
   expect(await db.select().from(billPayments)).toEqual([]);
+});
+
+it("refuses a new part payment without a receipt when email stops working", async () => {
+  const { db, payer, press, write, origin, initiate, emailReady } = await checkout();
+  emailReady.mockResolvedValue(false);
+  const table = {
+    ...press.table,
+    what: { kind: "amount" },
+    toBill: "5.00",
+    receipt: { kind: "none" },
+  } as const;
+  expect(await write(payer.pass, { ...press, table }, origin)).toMatchObject({
+    status: 409,
+    error: { code: "payment.not_offered" },
+  });
+  expect(await db.select().from(billPayments)).toEqual([]);
+  expect(initiate).not.toHaveBeenCalled();
 });
 
 it.each(["everything", "amount"] as const)(

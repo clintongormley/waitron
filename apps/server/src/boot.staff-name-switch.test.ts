@@ -1,3 +1,4 @@
+import * as management from "./management-api.js";
 import * as menuView from "./customer-menu-public-view.js";
 import { guestOrderHost } from "../scripts/a1751/guest-order-host.js";
 import { installationFixture } from "../test/cloud-installation-fixture.js";
@@ -174,6 +175,7 @@ async function expectGuestBoot(
   const control = await mkdtemp("/tmp/wt-menu-");
   const guest = join(control, "customer-menu.sock");
   const staff = join(control, "staff.sock");
+  const dashboard = vi.spyOn(management, "mountManagementApi");
   const view = vi.spyOn(menuView, "createPublicMenuView");
   const origin = vi.spyOn(cloudClient, "loadCloudOrigin").mockReturnValue(f.options.origin);
   let worker: Parameters<typeof jobs.cloudConnectionJob>[0] | undefined;
@@ -332,6 +334,12 @@ async function expectGuestBoot(
     expect(table.status).toBe(ordering ? 200 : 404);
     if (ordering) {
       expect(table.body).toContain('"label":"Garden"');
+      const payment = {
+        paymentsEnabled: expect.any(Boolean),
+        invoiceEmailAvailable: expect.any(Function),
+      };
+      expect(view.mock.calls[0]?.[2]?.payment).toMatchObject(payment);
+      expect(dashboard.mock.calls[0]?.[1]).toMatchObject(payment);
       expect(view.mock.calls[0]?.[4]).toMatchObject({
         backend: expect.anything(),
         clock: expect.anything(),
@@ -443,6 +451,7 @@ async function expectGuestBoot(
   } finally {
     await running?.close();
     job.mockRestore();
+    dashboard.mockRestore();
     view.mockRestore();
     origin.mockRestore();
     await f.close();

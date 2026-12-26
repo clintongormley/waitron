@@ -78,6 +78,7 @@ async function cancellation(held = true, ...more: string[]) {
   const send = (id = dish!.id, value: unknown = body) =>
     changeGuestDish(
       {
+        payment: { invoiceEmailAvailable: async () => true },
         sale: { db, backend: venue.backend, clock: venue.clock, admission: testTradingAdmission() },
         db,
         ring,
@@ -232,10 +233,12 @@ it("keeps the fiscal alert after rolling back a guest cancellation and permits r
 });
 
 it("allows cancellation down to the amount already paid", async () => {
-  const { venue, billId, send } = await cancellation(true, "Octopus");
+  const { venue, billId, send, ring } = await cancellation(true, "Octopus");
+  await setPhonePaymentForTest(suite.db, true, ring);
   await takeCashContribution(venue, billId, "20.00");
   expect(await send()).toMatchObject({
     table: {
+      phonePayment: true,
       bills: [{ billId, paid: true }],
       bill: { total: "20.00", paid: "20.00", owed: "0.00" },
     },

@@ -261,7 +261,7 @@ payment is available. Otherwise it says **Ask for the bill**. **Call waiter** st
 Once the box reserves a payment, you can finish it even if the restaurant switches phone payment off.
 The box refuses new phone payments from then on.
 
-The same table code prints with **Order and pay from your phone** when payment is available
+With A2373’s second part, the same table code will print with **Order and pay from your phone** when payment is available
 and **Order from your phone** otherwise, in the menu language. Reprinting changes the words
 and keeps the link.
 
@@ -378,12 +378,14 @@ by 30€, so the next person doesn't take the 20€ of tip and use it to pay the
 `b6` top, `d1`, `d2`, `d3`. **Online ordering** in the sidebar, with **Ways to order**: one row per way, its menu, times, when it is paid and
 whether it is on. Only built ways are listed, here, in the sidebar and on the customer's page. The permission is the one for venue settings (**my call**).
 
-**26 December 2026 · A2359.** Under **Ways to order → Table QR codes**, **Guests can pay from their phones**
+**26 December 2026 · A2359.** The switch planned for A2373’s second part under **Ways to order → Table QR codes**
 applies to the whole restaurant. It starts Off (watcher, 24 December, 10:55). You can turn it on
 when SumUp is connected and enabled and the box can email receipts. If either becomes unavailable,
 the switch shows Off and says what is missing. The saved choice takes effect again when both are ready.
+While email is unavailable, the box refuses even a new part payment without a receipt
+(watcher, 26 December, 03:11).
 
-[Table QR codes](2026-12-24-a2373-table-codes-design.md) uses the saved choice for printing.
+[Table QR codes](2026-12-24-a2373-table-codes-design.md) will use the saved choice and current availability for printing, ignoring unsaved edits.
 A zone set to **Pay before sending** needs phone payment. If you switch it off, the zone keeps
 its setting and shows **Needs phone payment**. Guests can still see the menu. Taking orders
 in those zones waits for A2375. The Dashboard controls belong to A2373.

@@ -7,7 +7,7 @@ import {
 } from "@waitron/db";
 import { PAYMENTS_SETTINGS, readPaymentsSettings } from "@waitron/payments";
 import { sumUpConnectedIn } from "./outside-card.js";
-import { phonePaymentAvailable } from "./table-payment.js";
+import { phonePaymentAvailable, tableReceiptEmailAvailable } from "./table-payment.js";
 import { type Logger, requireManagementSession, readJsonBody } from "@waitron/server-kit";
 import { contentLanguagesOr, savedContentLanguagesIn } from "@waitron/menu";
 import { isUuid, AppError, FALLBACK_LOCALE } from "@waitron/shared";
@@ -237,9 +237,10 @@ export function mountManagementFloorRoutes(app: Hono, deps: ManagementApiDeps, l
   );
 
   const paymentPath = "/management-api/table-codes/payment";
+  const payment = { ...deps, log };
   const availability = async (tx: Transaction, providers: Record<string, boolean>) => ({
     card: await sumUpConnectedIn(tx, providers, deps.paymentsEnabled),
-    email: (await deps.invoiceEmailAvailable?.(tx)) === true,
+    email: await tableReceiptEmailAvailable(tx, payment),
   });
   app.get(paymentPath, (c) =>
     run(c, log, async () => {
@@ -294,7 +295,7 @@ export function mountManagementFloorRoutes(app: Hono, deps: ManagementApiDeps, l
           deps.venueLocale ?? FALLBACK_LOCALE,
         );
         return {
-          phonePayment: await phonePaymentAvailable(tx, deps),
+          phonePayment: await phonePaymentAvailable(tx, payment),
           venueName: doc.name,
           language: defaultLanguage,
           tables: tables
