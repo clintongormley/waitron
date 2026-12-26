@@ -81,6 +81,28 @@ export interface RestoreRequestDetail extends RecoveryRestoreCredentials {
  */
 export type KeptRestoreRequest = Kept<RestoreRequestDetail>;
 
+export function withoutRecoveryCredentials<T extends RecoveryRestoreCredentials>(
+  request: T,
+): Omit<T, keyof RecoveryRestoreCredentials> {
+  const kept: Partial<T> = { ...request };
+  delete kept.nodeRecoverySecret;
+  delete kept.recoveryOperation;
+  delete kept.recoveryContext;
+  return kept as Omit<T, keyof RecoveryRestoreCredentials>;
+}
+
+export function recoveryCredentials({
+  recoveryOperation,
+  nodeRecoverySecret,
+  recoveryContext,
+}: RecoveryRestoreCredentials): RecoveryRestoreCredentials {
+  return {
+    recoveryOperation,
+    nodeRecoverySecret,
+    ...(recoveryContext === undefined ? {} : { recoveryContext }),
+  };
+}
+
 type Kept<T extends RecoveryRestoreCredentials & { selectedSourceId: string }> = Omit<
   T,
   keyof RecoveryRestoreCredentials | "selectedSourceId"
