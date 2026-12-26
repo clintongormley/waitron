@@ -1,3 +1,5 @@
+import { returnedCollection } from "./testing/returned-collection.js";
+import { seedNode } from "@waitron/db/testing/seed.js";
 import { ALL_MODULES } from "@waitron/composition";
 import { stopReturnedCollection } from "./collection-cancel.js";
 import { GUEST_MAIL_SETTINGS } from "@waitron/venue-service";
@@ -3689,6 +3691,47 @@ it.each([
     vi.useRealTimers();
   }
 });
+
+it.each([true, false])(
+  "repays the returned collection once (already returned %s)",
+  async (already) => {
+    const order = await refundableCollection({ tip: 300, due: later() });
+    order.sumup.scriptNextRefund({ made: "failed", answer: "made" });
+    expect(await order.cancel("25.00", "3.00")).toMatchObject({
+      json: { parts: [{ state: "failed" }, { state: "failed" }] },
+    });
+    const batches = await inTx(venue, (tx) => collectionReturn!.read(tx, venue.cfg.nodeId));
+    const rows = batches.flatMap((batch) => (Array.isArray(batch) ? batch : []));
+    expect(rows.find((row) => row.orderId === order.id)).toMatchObject({
+      refunds: [{ appliedAmount: 2500, tipAmount: 300, state: "failed" }],
+    });
+    const destinationNodeId = await seedNode(venue.db);
+    const { finish } = await returnedCollection(
+      venue.db,
+      venue.cfg.nodeId,
+      destinationNodeId,
+      venue.adminId,
+    );
+    await finish();
+    Object.assign(order.sumup, {
+      existingRefundRefs: async () => (already ? ["paid"] : []),
+      lookupCompletedRefunds: async (processorRef: string) => ({
+        kind: "known",
+        processorRef,
+        captured: decimal("28.00"),
+        refunds: [{ providerRefundRef: "paid", amount: decimal("28.00") }],
+      }),
+    });
+    await recoverRefunds(order.sumup);
+    expect(order.sent()).toEqual(["28.00"]);
+    await order.giveBack("25.00", { extra: "3.00" });
+    expect(order.sent()).toEqual(already ? ["28.00"] : ["28.00", "3.00", "25.00"]);
+    const alerts = await inTx(venue, (tx) =>
+      overpaidBillAlertSource().read({ tx, now: new Date() }),
+    );
+    expect(alerts.filter((a) => a.params?.orderId === order.id)).toEqual([]);
+  },
+);
 
 it("routes the dish and extra by pickup period but stamps both at release", async () => {
   const id = randomUUID();

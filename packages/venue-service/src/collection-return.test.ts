@@ -33,6 +33,9 @@ it("refuses a batch with one invalid cancellation and stops collection of both o
     code: "handover.return_refused",
   });
 
+  const mismatch = { ...second, refunds: [{ nodeId: "another box" }] };
+  await expect(receive(mismatch)).resolves.toBe(true);
+  expect(stopped.splice(0)).toEqual([first, mismatch]);
   await expect(receive(second)).resolves.toBe(true);
   expect(stopped).toEqual([first, second]);
 });
