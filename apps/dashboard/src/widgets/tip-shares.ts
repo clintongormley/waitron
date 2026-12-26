@@ -1,0 +1,123 @@
+import { css, html, nothing } from "lit";
+import { centsToDecimal, formatDayLength, formatMoney } from "@waitron/shared";
+import type { DataTableColumn } from "@waitron/ui";
+import type { TipShares } from "../api/reporting-api.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
+
+export const tipShareStyles = css`
+  .tip-warning {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--wt-space-2);
+  }
+  wt-data-table::part(tip-hours) {
+    color: var(--wt-color-text-muted);
+  }
+`;
+
+type Share = TipShares["rows"][number];
+
+function warning(message: string, label: string, href: string | false) {
+  return html`<wt-banner tone="warning"
+    ><span class="tip-warning" slot="message"
+      >${message}
+      ${href ? html`<wt-button variant="primary" href=${href}>${label}</wt-button>` : nothing}
+    </span></wt-banner
+  >`;
+}
+
+export function renderTipShares(
+  report: TipShares | undefined,
+  access: { canViewHours: boolean; canConfigureTips: boolean },
+) {
+  if (!report?.rows.length) return nothing;
+  const locale = currentLocale();
+  const money = (rows: Share[]) =>
+    formatMoney(centsToDecimal(rows.reduce((sum, row) => sum + row.cents, 0)), locale);
+  const people = new Map<string | null, Share[]>();
+  const departments = new Map<string | null, string>();
+  for (const row of report.rows) {
+    const shares = people.get(row.personId) ?? [];
+    shares.push(row);
+    people.set(row.personId, shares);
+    departments.set(row.departmentId, row.department ?? t("reports.unallocated"));
+  }
+  const name = ([row]: Share[]) => row!.name ?? t("sales.unshared");
+  const rows = [...people.values()].sort(
+    (a, b) =>
+      Number(a[0]!.personId === null) - Number(b[0]!.personId === null) ||
+      name(a).localeCompare(name(b), locale),
+  );
+  const columns: DataTableColumn<Share[]>[] = [
+    {
+      key: "person",
+      label: t("attendance_export.person"),
+      rowHeader: true,
+      pinned: "start",
+      cell: (shares) => html`<span part="pinned-label">${name(shares)}</span>`,
+    },
+  ];
+  if (departments.size === 1)
+    columns.push({
+      key: "hours",
+      label: t("hours.tab"),
+      numeric: true,
+      cell: ([row]) => (row!.minutes === null ? "" : formatDayLength(row!.minutes)),
+    });
+  columns.push({ key: "tips", label: t("sales.tip"), numeric: true, cell: money });
+  const cells: Record<string, string> = { tips: money(report.rows) };
+  if (departments.size > 1) {
+    for (const [id, label] of [...departments].sort((a, b) => a[1].localeCompare(b[1], locale))) {
+      const key = `department-${id}`;
+      cells[key] = money(report.rows.filter((row) => row.departmentId === id));
+      columns.push({
+        key,
+        label,
+        numeric: true,
+        cell: (shares) => {
+          const row = shares.find((share) => share.departmentId === id);
+          if (!row) return nothing;
+          return html`${money([row])}${
+            row.minutes === null
+              ? nothing
+              : html`<br /><small part="tip-hours">${formatDayLength(row.minutes)}</small>`
+          }`;
+        },
+      });
+    }
+  }
+  const title = t("sales.tips_by_person");
+  return html`<h2>${title}</h2>
+    ${
+      report.missingTimes
+        ? warning(
+            fill(report.missingTimes === 1 ? "sales.tip_shift" : "sales.tip_shifts", {
+              n: String(report.missingTimes),
+            }),
+            t("sales.tip_view"),
+            access.canViewHours && "/hours",
+          )
+        : nothing
+    }
+    ${
+      report.unchosen.length
+        ? warning(
+            report.unchosen.length === 1
+              ? fill("sales.tip_department", { department: report.unchosen[0]! })
+              : t("sales.tip_unset"),
+            t("sales.tip_choose"),
+            access.canConfigureTips && "/venue-settings/view/venue",
+          )
+        : nothing
+    }
+    <wt-data-table
+      report
+      data-test="tips-table"
+      aria-label=${title}
+      .rows=${rows}
+      .columns=${columns}
+      .rowKey=${([row]: Share[]) => row!.personId ?? "unshared"}
+      .totalsRows=${[{ label: t("sales.total"), cells }]}
+    ></wt-data-table>`;
+}

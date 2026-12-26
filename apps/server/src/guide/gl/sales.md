@@ -73,6 +73,12 @@ En **Amosa categorías**, escolle **Categorías no momento da venda** para ver a
 daquela ou **Categorías actuais** para usar as de hoxe. Co teclado, usa as frechas para pasar dunha
 opción a outra e preme Intro ou a barra de espazo para actualizar o informe.
 
+## Consulta as propinas por persoa {#tips-by-person}
+
+Se podes descargar informes para a asesoría, escolle un día ou un intervalo en **Vendas e
+cobramentos**. En **Propinas por persoa**, consulta **Sen repartir** para ver as propinas que non
+recibiu ninguén. Se corrixes fichaxes, a repartición pode cambiar cando volvas abrir o informe.
+
 ## Busca e volve imprimir un peche de caixón {#drawer-close-history}
 
 No panel, abre **Vendas e cobramentos**. O filtro de datas comeza en **Esta xornada**.

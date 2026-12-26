@@ -295,7 +295,21 @@ export interface OverpaidReport {
   }[];
 }
 
+export interface TipShares {
+  missingTimes: number;
+  unchosen: string[];
+  rows: {
+    personId: string | null;
+    name: string | null;
+    departmentId: string | null;
+    department: string | null;
+    cents: number;
+    minutes: number | null;
+  }[];
+}
+
 export interface DailyCloseDto {
+  tipShares?: TipShares;
   overpaid: OverpaidReport;
   timeZone: string;
   outsidePayments: OutsidePaymentDto[];
@@ -309,6 +323,7 @@ export interface DailyCloseDto {
 }
 
 export interface SalesPeriodDto {
+  tipShares?: TipShares;
   overpaid: OverpaidReport;
   from: string;
   to: string;

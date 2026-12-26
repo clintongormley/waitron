@@ -73,6 +73,12 @@ Under **Show categories**, choose **At time of sale** to see the categories reco
 **Current** to use today’s categories. With a keyboard, move between choices with the arrow keys
 and press Enter or Space to refresh the report.
 
+## Check tips by person {#tips-by-person}
+
+If you can download reports for the accountant, choose a day or date range in **Sales & takings**.
+Under **Tips by person**, check **Not shared out** for tips nobody received. Correcting clock times
+can change the shares you see when you reopen the report.
+
 ## Find and reprint a drawer close {#drawer-close-history}
 
 On the dashboard, open **Sales & takings**. The date filter starts on **This business day**.

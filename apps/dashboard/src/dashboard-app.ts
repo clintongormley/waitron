@@ -3551,6 +3551,8 @@ export class DashboardApp extends LitElement {
           html`<dashboard-sales-screen
             .api=${this.api}
             .reportDay=${this.salesReportDay}
+            .canViewHours=${this.#canOpenScreen("hours")}
+            .canConfigureTips=${this.#canOpenScreen("venue-settings") && this.#sessionPermissions.includes("venue.configure")}
             .permissionContinuation=${this.#permissionContinuation}
             .canInspectInvoices=${this.#canOpenScreen("invoices")}
             .canViewReport=${this.#sessionPermissions.includes("report.view")}

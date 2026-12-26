@@ -140,7 +140,7 @@ async function setDate(el: SalesScreen, field: "from" | "to", value: string): Pr
 }
 function reportRoot(
   root: ShadowRoot,
-  report: "overpaid" | "tender" | "vat" | "department" | "top-sellers",
+  report: "tips" | "overpaid" | "tender" | "vat" | "department" | "top-sellers",
 ): ShadowRoot {
   return root.querySelector(`wt-data-table[data-test=${report}-table]`)!.shadowRoot!;
 }
@@ -160,6 +160,91 @@ afterEach(() => {
 });
 
 describe("dashboard-sales-screen", () => {
+  it("keeps tip warnings visible and offers each destination only with its own permission", async () => {
+    setLocale("en-GB");
+    const tipShares = {
+      missingTimes: 1,
+      unchosen: ["Deli"],
+      rows: [
+        {
+          departmentId: "d",
+          department: "Deli",
+          personId: null,
+          name: null,
+          minutes: null,
+          cents: 800,
+        },
+      ],
+    };
+    const api = stubApi({ getDailyClose: vi.fn().mockResolvedValue({ ...close, tipShares }) });
+    const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", {
+      api,
+      canExport: true,
+      canViewHours: true,
+    });
+    await flush(el);
+    const root = el.shadowRoot!;
+    expect(root.textContent).toContain("Clock times are missing for 1 shift.");
+    expect(root.textContent).toContain("Who gets the tips in Deli is not chosen.");
+    const links = () =>
+      [...root.querySelectorAll("wt-banner wt-button[href]")].map((link) =>
+        link.getAttribute("href"),
+      );
+    expect(links()).toEqual(["/hours"]);
+    el.canViewHours = false;
+    el.canConfigureTips = true;
+    await el.updateComplete;
+    expect(links()).toEqual(["/venue-settings/view/venue"]);
+    await setDate(el, "to", "2030-06-15");
+    await flush(el);
+    expect(root.textContent).not.toContain("Tips by person");
+    expect(links()).toEqual([]);
+  });
+
+  it("shows counted hours for a day and totals each person's tips across departments for a range", async () => {
+    setLocale("en-GB");
+    const deli = {
+      departmentId: "d",
+      department: "Deli",
+      personId: "a",
+      name: "Ana",
+      minutes: 270,
+      cents: 800,
+    };
+    const tipShares = { rows: [deli], missingTimes: 0, unchosen: [] };
+    const api = stubApi({
+      getDailyClose: vi.fn().mockResolvedValue({ ...close, tipShares }),
+      getSalesPeriod: vi.fn().mockResolvedValue({
+        ...period,
+        tipShares: {
+          ...tipShares,
+          rows: [
+            deli,
+            { ...deli, departmentId: "r", department: "Restaurant", minutes: null, cents: -125 },
+            { ...deli, personId: null, name: null, minutes: null, cents: 200 },
+          ],
+        },
+      }),
+    });
+    const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", {
+      api,
+      canExport: true,
+    });
+    await flush(el);
+    const root = el.shadowRoot!;
+    expect(root.textContent).toContain("Tips by person");
+    const figures = () => reportRoot(root, "tips").textContent!.replace(/\s+/g, " ");
+    expect(figures()).toMatch(/Person.*Hours.*Tips.*Ana.*4 h 30 min.*8[.]00/);
+    await setDate(el, "to", "2030-06-15");
+    await flush(el);
+    expect(figures()).toMatch(
+      /Person.*Tips.*Deli.*Restaurant.*Ana.*6[.]75.*8[.]00.*4 h 30 min.*1[.]25.*Not shared out.*2[.]00.*Total.*8[.]75.*10[.]00/,
+    );
+    el.canExport = false;
+    await el.updateComplete;
+    expect(root.querySelector("[data-test=tips-table]")).toBeNull();
+  });
+
   it("shows the Galician report and accountant download names", async () => {
     setLocale("gl-ES");
     const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", {
