@@ -248,10 +248,10 @@ async function refuseUnlessClosed(tx: Transaction, billId: string): Promise<Clos
   return { ...rest, status, sale };
 }
 
-async function refuseClosedAtZero(
+export async function refuseClosedAtZero(
   tx: Transaction,
   billId: string,
-  sale: ClosedBill["sale"],
+  sale: Pick<ClosedBill["sale"], "id" | "total">,
 ): Promise<void> {
   const corrections = await earlierCorrectionTotalsOf(tx, brandSaleId(sale.id));
   if (corrections.length === 0) return;

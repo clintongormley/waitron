@@ -1,12 +1,12 @@
 import { and, eq, isNull, lt, sql } from "drizzle-orm";
 import { DAY_CLOSE_REASON } from "@waitron/adjustments";
-import { nowIso, sales, workingOrders, type Transaction } from "@waitron/db";
-import { centsToDecimal, saleId as brandSaleId } from "@waitron/shared";
+import { nowIso, sales, withRecoverableWrite, workingOrders, type Transaction } from "@waitron/db";
+import { centsToDecimal, isAppError, saleId as brandSaleId } from "@waitron/shared";
 import { reasonNameIn } from "./adjustments-apply.js";
 import { readBillEditState } from "./bill-editing.js";
 import { refuseWhileAdvanceCorrectionOpen } from "./bill-advances.js";
 import { closeAndDeliverReopenedBill } from "./bill-reopen-close.js";
-import { reopenForAdvance } from "./bill-reopen.js";
+import { refuseClosedAtZero, reopenForAdvance } from "./bill-reopen.js";
 import { clearBillRequestIfPaid } from "./bill-request.js";
 import { BY_DAY_CLOSE } from "./by-day-close.js";
 import type { CloseOfDayDeps, CloseOfDayOutcome, CloseOfDayRule } from "./close-of-day.js";
@@ -93,6 +93,66 @@ export async function dueUnpaid(
 }
 
 /**
+ * Takes the dishes never sent off the closed bill `billId`, by the correction a reopened bill's close
+ * files, naming nobody. Answers them, or undefined, writing nothing, when it has none.
+ */
+async function correctHeldDishes(
+  tx: Transaction,
+  deps: CloseOfDayDeps,
+  cfg: SaleOriginConfig,
+  billId: string,
+): Promise<TakenOffDish[] | undefined> {
+  if ((await heldDishes(tx, billId)).size === 0) return undefined;
+  await reopenForAdvance(tx, deps, billId, BY_DAY_CLOSE);
+  await holdReceiptDiscountsAgain(tx, billId);
+  const takenOff = await cancelHeldDishes(tx, cfg, billId);
+  await closeAndDeliverReopenedBill(tx, deps, cfg, billId, null, () => "day_close", undefined, {
+    asked: false,
+  });
+  return takenOff;
+}
+
+const KEEPS_ITS_DISHES: ReadonlySet<string> = new Set([
+  "bill.dish_holds_goodwill",
+  "invoice_correction.already_open",
+]);
+
+/**
+ * {@link correctHeldDishes} for a paid bill, answering no dish when they stay on it: staff gave back
+ * some of a held dish's price or are correcting the receipt, or another installation issued it
+ * ({@link thisInstallation}), for the reason {@link readyForDayClose} gives. Answers undefined for one
+ * given back in full, which is left as it is.
+ */
+async function correctPaidBill(
+  tx: Transaction,
+  deps: CloseOfDayDeps,
+  cfg: SaleOriginConfig,
+  billId: string,
+): Promise<TakenOffDish[] | undefined> {
+  if ((await heldDishes(tx, billId)).size === 0) return undefined;
+  const [sale] = await tx
+    .select({ id: sales.id, total: sales.total })
+    .from(sales)
+    .where(eq(sales.workingOrderId, billId));
+  const issuedHere = await tx.$count(
+    sales,
+    and(eq(sales.id, sale!.id), thisInstallation(cfg.nodeId)),
+  );
+  return withRecoverableWrite(
+    tx,
+    async () => {
+      await refuseClosedAtZero(tx, billId, sale!);
+      return issuedHere === 1 ? correctHeldDishes(tx, deps, cfg, billId) : [];
+    },
+    (error) => {
+      if (isAppError(error) && error.code === "bill.closed_at_zero") return undefined;
+      if (isAppError(error) && KEEPS_ITS_DISHES.has(error.code)) return [];
+      throw error;
+    },
+  );
+}
+
+/**
  * Closes the printed bill `billId` nobody finished paying: a dish never sent comes off its receipt
  * by the correction a reopened bill's close files, naming nobody; then it settles if it is paid, or
  * is left unpaid ({@link leaveOwing}). A cancelled one, its receipt already corrected to nothing,
@@ -112,16 +172,9 @@ export async function closePrintedAtClose(
   await refuseMoneyMoving(tx, billId);
   await refuseWhileAdvanceCorrectionOpen(tx, billId);
   const basket = await discardDayCloseDraft(tx, billId);
-  let takenOff: TakenOffDish[] = [];
-  if ((await heldDishes(tx, billId)).size > 0) {
-    await reopenForAdvance(tx, deps, billId, BY_DAY_CLOSE);
-    await holdReceiptDiscountsAgain(tx, billId);
-    takenOff = await cancelHeldDishes(tx, cfg, billId);
-    await closeAndDeliverReopenedBill(tx, deps, cfg, billId, null, () => "day_close", undefined, {
-      asked: false,
-    });
-  } else await settleClosedWithNoTill(tx, deps, cfg, billId, due.openedAt);
-  await leaveOwing(tx, deps, cfg, billId, [...takenOff, ...basket]);
+  const takenOff = await correctHeldDishes(tx, deps, cfg, billId);
+  if (takenOff === undefined) await settleClosedWithNoTill(tx, deps, cfg, billId, due.openedAt);
+  await leaveOwing(tx, deps, cfg, billId, [...(takenOff ?? []), ...basket]);
   await leaveKitchen(tx, billId);
   deps.log?.("info", "close_of_day.printed_closed", { workingOrderId: billId });
   return { kind: "printed_closed" };
@@ -145,10 +198,11 @@ export function dueTables(tx: Transaction, rule: CloseOfDayRule, partyId?: strin
   return rows.map(({ id }) => id);
 }
 
-/** Frees the table of `partyId` ({@link dueTables}) as Finish table does, naming nobody; a paid bill
- * a refund left owing is left unpaid ({@link leaveOwing}). That bill counts as closed by the box, and so
- * does an open one with only an unsent basket, which this cancels; a bill closed before does not, even
- * when its basket is dropped. Refuses while money is moving on a bill not left unpaid. */
+/** Frees the table of `partyId` ({@link dueTables}) as Finish table does, naming nobody; a dish never
+ * sent comes off a paid bill first ({@link correctPaidBill}), and a paid bill a refund left owing is
+ * left unpaid ({@link leaveOwing}). Both count as closed by the box, and so do a paid bill whose dish
+ * had to stay on, and an open one with only an unsent basket, which this cancels; any other bill closed
+ * before does not, even when its basket is dropped. Refuses while money is moving on a bill not left unpaid. */
 export async function freeTableAtClose(
   tx: Transaction,
   deps: CloseOfDayDeps,
@@ -165,8 +219,11 @@ export async function freeTableAtClose(
     const toFinish = status !== "abandoned" && !leftUnpaid;
     if (toFinish) await refuseMoneyMoving(tx, id);
     const basket = await discardDayCloseDraft(tx, id);
-    const cancels = status === "open" && basket.length > 0;
-    if (toFinish) await leaveOwing(tx, deps, cfg, id, basket, cancels);
+    if (toFinish) {
+      const corrected = status === "settled" ? await correctPaidBill(tx, deps, cfg, id) : undefined;
+      const counts = corrected !== undefined || (status === "open" && basket.length > 0);
+      await leaveOwing(tx, deps, cfg, id, [...(corrected ?? []), ...basket], counts);
+    }
     expectedEdits.push(await readBillEditState(tx, id));
   }
   const expectedPartyRevision = await partyRevision(tx, partyId);
