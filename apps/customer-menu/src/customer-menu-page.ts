@@ -13,7 +13,8 @@ import type { TableCheckout } from "./table-checkout.js";
 import * as guest from "./guest-table.js";
 import * as placeCard from "./customer-menu-place.js";
 import "@waitron/ui/src/components/wt-notice.js";
-import { basketRefresh, recheckMessage } from "./customer-menu-page-basket.js";
+import { applyRefusal } from "./customer-menu-refusal.js";
+import { basketRefresh } from "./customer-menu-page-basket.js";
 import { GuestBasket } from "./guest-basket.js";
 import { scrollSource, jumpToMenuHeading } from "@waitron/ui/src/menu-jump.js";
 export { addMenuFont } from "./customer-menu-appearance.js";
@@ -306,15 +307,7 @@ export class CustomerMenuPage extends LitElement {
   showRefusal(response: Response | string) {
     if (!this.#basket || this.orderState !== "open") return;
     const { text } = guestMenuWords(this.menu!.language, this.defaultLanguage);
-    if (response === "table.seated") this.seatingRefused = true;
-    else if (typeof response === "string") {
-      this.orderRefusal =
-        response === "visit.ended" && this.table?.bill
-          ? "orderNotSent"
-          : recheckMessage(response, text);
-      this.#basket.focusSend();
-    } else if (!this.seatingRefused)
-      this.#basket.resumeRefusal(response, this.recoveredBody, this.orderRefusal);
+    applyRefusal(this, this.#basket, response, text);
     void this.#showDetail({ kind: "basket", name: text.yourOrder! });
   }
 

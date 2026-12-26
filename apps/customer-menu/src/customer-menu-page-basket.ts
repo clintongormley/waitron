@@ -84,13 +84,6 @@ export async function changedOrder(error: unknown): Promise<Quote | Pause> {
   return params;
 }
 
-export function recheckMessage(code: string, text: Record<string, string | undefined>) {
-  if (code === "bill.closed") return "pay.bill.closed";
-  if (code === "table.not_open" || code === "ordering.not_open") return "ordersClosed";
-  if (text[code]) return code;
-  return text["pay." + code] ? "pay." + code : "orderRejected";
-}
-
 export function basketMessage(
   result: BasketCheck | undefined,
   sameBasket: boolean,

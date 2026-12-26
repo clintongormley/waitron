@@ -16,6 +16,8 @@ Design: [Table QR codes](../specs/2026-12-24-a2373-table-codes-design.md), "The 
 **Not in either:** a zone paid before the order is sent (A2375, lane I). Until then its row says **Paid before sending**, and its window has one sentence and **Change how Terrace is paid**, as design item 3 says. The drawings `needs-pay-zone` and `missing-zone`, and "Terrace will stop taking orders", come with A2375.
 **Opening it to restaurants** is a later change (8b, with the guides). It also needs A2376 to end old phones' visits, and the alert and guest pages of A2359 and A2360.
 
+**26 December, 06:05, watcher.** Before 8b enables phone ordering, land the separate A2360 change that tells the phone which bill received its accepted order. Only the phone holding that order’s key gets the bill identifier in the status reply.
+
 ## 2. What exists today
 | The page needs | Main | K59 and K60 | Nowhere |
 | --- | --- | --- | --- |

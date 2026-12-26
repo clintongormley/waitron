@@ -142,9 +142,10 @@ files:
 
 ## PR 2b · Waiting orders on the guest’s phone
 
-The watcher cleared up to 485 product and 480 test lines on 26 Dec at 05:10. This needs PR 1 and the Cloud contract, independently of A2373.
+The watcher cleared up to 620 product and 650 test lines on 26 Dec at 06:05. This needs PR 1 and the Cloud contract, independently of A2373.
 
 - [ ] In `guest-table.test.ts` check that a decline closes ordering across joined tables until staff allow orders again (watcher, 26 Dec 02:03). Use the same tables as Send. Keep the existing refusal on Send.
+- [ ] In `customer-menu-app.test.ts`, check a language change during a status read, a decline followed by reopening, an answer during payment and a refusal after ordering closes. Keep the same page, payment amount, filter, search and tab when the waiter answers. Keep a decline until the guest next acts. If ordering closed, show both the closure and “Order not sent.” (watcher, 26 Dec 06:05).
 - [ ] Keep the menu and bill available while the order waits. Show quantities after the dish as in A2394. **Change order** returns the dishes to the basket (owner, 25 Dec 11:20). Keep the basket across a menu change and let the guest choose a bill when staff have opened several.
 - [ ] In `guest-table-send.test.ts` and `customer-menu-app.test.ts` reload the waiting order without resending. Use ordinary text for waiting and outline **Change order**. After a decline, give the table card a pale outline and show the shared red warning line below it on both tabs. Keep one divider above **This order**. Show **Sent** only on placement. Keep unsent baskets. Check the guest’s messages below.
 
@@ -157,12 +158,13 @@ The watcher cleared up to 485 product and 480 test lines on 26 Dec at 05:10. Thi
   | Refused by a waiter | Order declined: phone ordering is closed for this table. |
   | After a successful **Change order** | Order not sent. |
 
-- [ ] Translate screens and guides. Check EN/ES/GL at 390 and 1120 in both themes before P’s read.
+- [ ] Translate the guest screen. The staff guides go with 2a and the settings guides with A2373 8b. Check EN/ES/GL at 390 and 1120 in both themes before P’s read.
 
 Land-check:
-product: 210-485
-tests: 180-480
+product: 210-620
+tests: 180-650
 files:
+- docs/superpowers/plans/2026-12-24-a-a2373-table-codes-page.md
 - docs/superpowers/plans/2026-12-24-k-a2360-table-approval.md
 - apps/server/src/guest-send.ts
 - apps/server/src/guest-table.ts
