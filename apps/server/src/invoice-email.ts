@@ -98,7 +98,7 @@ export async function composeInvoiceEmail({
 }): Promise<MailMessage> {
   const image = logo && (await mailLogo(logo).catch(() => undefined));
   const pdf = await renderInvoicePdf(document);
-  const { labels, letterhead, locale, total } = receiptFacts(document);
+  const { labels, letterhead, locale, practice, total } = receiptFacts(document);
   const { invoiceNumber, invoiceType } = document.result;
   const simplified = !printsAsFullInvoice(invoiceType);
   const title =
@@ -120,7 +120,10 @@ export async function composeInvoiceEmail({
     invoiceNumber.slice(0, divider),
     Number(invoiceNumber.slice(divider + 1)),
   );
-  const badge = document.duplicate === true ? labels.duplicate : undefined;
+  const badge = [
+    ...(practice ? [labels.practice] : []),
+    ...(document.duplicate === true ? [labels.duplicate] : []),
+  ].join(" · ");
   return {
     subject: badge ? caption + " · " + badge : caption,
     ...renderEmail(SERVER_THEME_DEFAULTS, {
