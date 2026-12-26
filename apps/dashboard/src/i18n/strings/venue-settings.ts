@@ -133,6 +133,19 @@ export const catalanVenueSettings = {
   "venue_settings.card.defaults": "Productes nous",
   "venue_settings.card.privacy": "Privacitat",
   "venue_settings.card.payments": "Pagaments",
+  "venue_settings.tip_own": "Cada cambrer, les seves",
+  "venue_settings.tip_shared": "Es reparteixen",
+  "venue_settings.tip_shares": "Repartiment",
+  "venue_settings.tip_hours": "Per hores",
+  "venue_settings.tip_equal": "A parts iguals",
+  "venue_settings.tip_people": "Qui hi participa",
+  "venue_settings.tip_nobody": "Ningú encara",
+  "venue_settings.tip_from": "S’aplica des del",
+  "venue_settings.tip_empty": "No s’ha triat ningú.",
+  "venue_settings.tip_unset": "Sense triar",
+  "venue_settings.tip_department": "Qui rep les propines: {department}",
+  "venue_settings.tip_one": "1 persona",
+  "venue_settings.tip_count": "{n} persones",
   "venue_settings.tip_sharing": "Qui rep les propines",
   "venue_settings.no_clock_in": "Encara no ha fitxat ningú.",
   "venue_settings.tips_label": "Oferir propina a la caixa",
@@ -152,6 +165,8 @@ export const catalanVenueSettings = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianVenueSettings = {
+  "venue_settings.tip_own": "Cada cambrer, les seues",
+  "venue_settings.tip_shared": "Es repartixen",
   "venue.time_zone_confirm":
     "Les vendes estan aturades fins que es confirme la zona horària del local.",
   "venue.time_zone_restart":

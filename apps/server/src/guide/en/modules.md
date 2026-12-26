@@ -22,6 +22,12 @@ and choose **Save**. When tips are on, enter up to three percentages under **Sug
 The starting rates are 5%, 10% and 15%. Leave boxes empty to offer fewer, and enter at least one.
 Guests can also choose **Other amount**. Switching tips off keeps your saved rates for next time.
 
+After the first clock-in, choose **Who gets the tips** even if you have switched off tip offers.
+If you have several departments, open each one separately. Choose **Each waiter keeps their own**
+or **Shared**. For shared tips, choose **By hours** or **Equal**. Select **Who takes part** in
+either case. **Applies from** starts on today's trading day. Choose an earlier day if needed,
+then choose **Save**.
+
 ## Disconnect a card provider {#disconnect-provider}
 
 To remove a provider's saved credentials, choose **Disconnect** in its Modules row menu,

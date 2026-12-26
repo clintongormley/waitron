@@ -178,13 +178,14 @@ export type BillRecoveryOutcome =
 /** Above SumUp's two sequential 20-second status calls. */
 const CARD_PROVIDER_READ_LIMIT_MS = 50_000;
 
+export type TipChoice = { method: "hours" | "equal" | "own"; from: string; personIds: string[] };
 export type TipSharing = {
   today: string;
   people: { id: string; displayName: string }[];
   departments: {
     id: string;
     name: string;
-    choice: { method: "hours" | "equal" | "own"; from: string; personIds: string[] } | null;
+    choice: TipChoice | null;
   }[];
 };
 
@@ -196,6 +197,9 @@ export class PaymentsApi extends ServersApi {
   }
   tipSharing(): Promise<TipSharing | null> {
     return this.#request("/management-api/payments/tip-sharing", "GET");
+  }
+  saveTipSharing(edit: TipChoice & { departmentId: string }): Promise<{ ok: true }> {
+    return this.#request("/management-api/payments/tip-sharing", "PUT", edit);
   }
   getPaymentSettings(): Promise<PaymentSettingsView> {
     return this.#request("/management-api/payments/settings", "GET");

@@ -58,6 +58,49 @@ it("omits the clock-in notice once someone has clocked in", async () => {
   expect(el.shadowRoot!.textContent).not.toContain("Nobody has clocked in yet.");
 });
 
+it("saves an equal split with offers off and starts the next edit today", async () => {
+  const saveTipSharing = vi.fn();
+  const { el } = await mountWidget<VenuePaymentsPanel>("dashboard-venue-payments-panel", {
+    api: {
+      getPaymentSettings: async () => initial,
+      tipSharing: async () => ({
+        today: "2026-12-26",
+        people: [{ id: "p", displayName: "Ana" }],
+        departments: [{ id: "d", name: "Deli", choice: null }],
+      }),
+      saveTipSharing,
+    } as unknown as DashboardApi,
+  });
+  const save = page.getByRole("button", { name: "Save" });
+  await page.getByRole("radio", { name: "Shared" }).click();
+  await expect.element(page.getByRole("radio", { name: "By hours" })).toBeChecked();
+  const segmented = el.shadowRoot!.querySelector("wt-segmented-control")!;
+  expect(
+    (el.shadowRoot!.textContent! + segmented.shadowRoot!.textContent!).match(/Shares/g),
+  ).toHaveLength(1);
+  await save.click();
+  await expect.element(page.getByText("Nobody is chosen.")).toBeVisible();
+  expect(saveTipSharing).not.toHaveBeenCalled();
+  await page.getByRole("radio", { name: "Equal" }).click();
+  await page.getByRole("combobox").click();
+  await page.getByRole("option", { name: "Ana" }).click();
+  await page.getByRole("heading", { name: "Payments" }).click();
+  const date = el.shadowRoot!.querySelector("wt-input")!;
+  expect(date.value).toBe("2026-12-26");
+  date.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "2026-12-01" } }));
+  await save.click();
+  expect(saveTipSharing).toHaveBeenCalledWith({
+    departmentId: "d",
+    method: "equal",
+    from: "2026-12-01",
+    personIds: ["p"],
+  });
+  await expect.element(save).toBeDisabled();
+  await page.getByRole("radio", { name: "Each waiter keeps their own" }).click();
+  expect(date.value).toBe("2026-12-26");
+  expect(el.shadowRoot!.querySelector("wt-segmented-control")).toBeNull();
+});
+
 it("draws the Payments box with the tips switch alone and keeps Save quiet until it changes", async () => {
   const { el, savePaymentSettings } = await mount();
   await expect.element(page.getByRole("heading", { name: "Payments" })).toBeVisible();

@@ -25,6 +25,12 @@ Para ofrecer menos, deixa campos baleiros, pero indica polo menos unha porcentax
 O cliente tamén pode escoller **Outro importe**. Se desactivas as propinas, as porcentaxes
 quedan gardadas para a próxima vez.
 
+Tras a primeira fichaxe, escolle **Quen recibe as propinas** aínda que non as ofrezas na caixa.
+Se tes varios departamentos, ábreos un por un. Escolle **Cada camareiro, as súas** ou **Repártense**.
+Para repartilas, escolle **Por horas** ou **A partes iguais**. En ambos os casos, selecciona
+**Quen participa**. **Aplícase desde** amosa o día de negocio actual. Podes escoller un día
+anterior. Preme **Garda**.
+
 ## Desconecta un provedor de pagamentos con tarxeta {#disconnect-provider}
 
 Para borrar as credenciais gardadas, escolle **Desconecta** no menú da fila do provedor

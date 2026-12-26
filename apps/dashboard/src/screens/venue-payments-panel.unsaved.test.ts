@@ -1,6 +1,6 @@
 import { html, LitElement } from "lit";
 import { afterEach, expect, it } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { LeaveController } from "@waitron/ui";
 import type { DashboardApi } from "../api/client.js";
 import { t } from "../i18n/t.js";
@@ -77,4 +77,44 @@ it("leaves without asking once the change is saved", async () => {
   });
   expect(await leaving).toBe("proceeded");
   expect(dialog.open).toBe(false);
+});
+
+it("keeps the department edit on Escape and saves only that department", async () => {
+  const saved: unknown[] = [];
+  const { el } = await mountWidget<VenuePaymentsLeaveApp>("venue-payments-leave-test", {
+    api: {
+      getPaymentSettings: async () => ({ tipsEnabled: false, tipRates: [], revision: 1 }),
+      tipSharing: async () => ({
+        today: "2026-12-26",
+        people: [{ id: "p", displayName: "Ana" }],
+        departments: [
+          { id: "c", name: "Cafe", choice: null },
+          {
+            id: "d",
+            name: "Deli",
+            choice: { method: "own", personIds: ["p"], from: "2026-12-01" },
+          },
+        ],
+      }),
+      saveTipSharing: async (edit: unknown) => saved.push(edit),
+    } as unknown as DashboardApi,
+  });
+  await page.getByRole("switch").click();
+  await page.getByRole("button", { name: /Deli/ }).click();
+  await expect.element(page.getByRole("dialog", { name: "Who gets the tips: Deli" })).toBeVisible();
+  await page.getByRole("radio", { name: "Shared" }).click();
+  await userEvent.keyboard("{Escape}");
+  const dialog = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
+  await expect.poll(() => dialog.open).toBe(true);
+  await dialog.updateComplete;
+  dialog.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
+  await page.getByRole("button", { name: "Save" }).last().click();
+  await expect
+    .element(page.getByRole("button", { name: /Deli.*By hours · 1 person/ }))
+    .toBeVisible();
+  expect(saved).toEqual([
+    { departmentId: "d", method: "hours", from: "2026-12-26", personIds: ["p"] },
+  ]);
+  await expect.element(page.getByRole("button", { name: /Cafe.*Not chosen/ })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Save" })).toBeEnabled();
 });
