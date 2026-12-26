@@ -483,7 +483,6 @@ it("requires a listed department or all at an unscheduled clock-in and counts th
       await readVenueClock(tx),
       null,
       options.map(({ id }) => ({ departmentId: id, assignments: new Map(), openings: new Map() })),
-      instant,
     ),
   );
   expect(totals.get("bar")?.get("2026-01-06")?.get(venue.personId)).toBe(90);

@@ -8,12 +8,7 @@ import { attendanceDays, attendanceQuestions } from "./schema/attendance.js";
 import { inArray, and, eq, gte, lt, asc, or, gt, isNull } from "drizzle-orm";
 import { type Transaction } from "@waitron/db";
 import { persons } from "@waitron/identity";
-import {
-  AppError,
-  businessDayAt,
-  timeZoneOffsetMinutes,
-  type BusinessDayClock,
-} from "@waitron/shared";
+import { AppError, businessDayAt, type BusinessDayClock } from "@waitron/shared";
 import type { HoursDay, HoursSelection, ManagerHours, PersonHours } from "./attendance-contract.js";
 import { projectAttendanceInboxWork, readAttendanceInboxInputs } from "./attendance-reads.js";
 import { dayApprovalsForPerson } from "./day-approvals.js";
@@ -303,12 +298,10 @@ export async function readTipMinutes(
   clock: BusinessDayClock,
   policy: PaidBreakPolicy | null,
   departments: readonly TipDepartment[],
-  now = new Date(),
 ) {
   // Hours selects by calendar date. A shift before cutover belongs to the previous trading day.
   const window = { start: period.start, end: nextDate(period.end) };
   const entries = await readPeriodEntries(tx, { period: window });
-  const today = businessDayAt(clock, now);
   const members = await tx
     .select()
     .from(tipMembers)
@@ -349,10 +342,6 @@ export async function readTipMinutes(
   projectWorkSessions(
     entries,
     policy,
-    (start) =>
-      Date.parse(start) < now.getTime() && businessDayAt(clock, new Date(start)) === today
-        ? { eventAt: now.toISOString(), offsetMinutes: timeZoneOffsetMinutes(clock.timeZone, now) }
-        : undefined,
     ({ startedAt, endedAt, personId }, entryId, pauses, credit) => {
       const day = businessDayAt(clock, new Date(startedAt));
       if (day < period.start || day >= period.end) return;

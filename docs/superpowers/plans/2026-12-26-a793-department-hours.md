@@ -31,6 +31,8 @@ Lane P’s `~/waitron-campaign-p/designs/a793/round-2/{design,builder-notes}.md`
 - Project worked intervals, cutting out unpaid breaks. Apply Hours’ existing paid allowance to breaks in time order, in the department at break start. Use venue time (`serviceMomentAt`) over clock changes. Keep the clock-in trading day across midnight.
 - Keep #7377’s venue clock-in requirement, listed recipients and Own rules. Only `readTipMinutes` decides how unfinished shifts count. Today’s unfinished shifts count to now less breaks under the watcher’s 18:28 decision, pending the owner’s answer. Feed the same minutes to Sales, refunds and personal export. Use that read for the accountant’s sheet too.
 
+**Update, 26 December 2026, 21:38 and 21:46.** The owner chose completed trading days only. As in #7377, omit unfinished shifts. Count a return once its own trading day ends, using the original split. The watcher cleared up to 850 product lines for 3a, excluding generated files.
+
 **Focused tests first.** `till-clock-in-screen.test.ts`, `till-app.attendance.test.ts` and `till-clock-api.test.ts` cover all entrances and changes. `hours-reads.test.ts` and `automatic-entries.test.ts` check the limits above, clock changes, corrected starts, later rota edits and both clock-out paths. `close-of-day-job.test.ts` checks email off and a second close after timetable edits. Check corrected hours against the original ranges and the missing-row fallback. Test that Continue anyway leaves closures intact and hours outside service still count as work. `tip-shares.test.ts` and `dashboard-sales-screen.test.ts` check §3’s €84, including Lucía’s 8 h/€24 and 4 h/€6.
 
 <details><summary>Files and size</summary>

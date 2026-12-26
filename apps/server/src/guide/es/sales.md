@@ -81,7 +81,7 @@ las opciones y pulsa Intro o la barra espaciadora para actualizar el informe.
 Si puedes descargar informes para la asesoría, elige un día o un intervalo en **Ventas y
 recaudación**. En **Propinas por persona**, consulta **Sin repartir** para ver las propinas que
 nadie recibió. Si corriges fichajes, el reparto puede cambiar con el informe abierto.
-Las propinas se reparten cuando termina el día de negocio.
+El día de negocio en curso se cuenta cuando termina.
 
 Elige **Desde / Hasta** e introduce el primer y el último día del mes. Pulsa
 **Descargar para tu gestor (XLSX)**.

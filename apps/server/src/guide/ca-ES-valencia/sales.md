@@ -86,7 +86,7 @@ amb les fletxes i prem Retorn o la barra espaiadora per a actualitzar l’inform
 Si pots descarregar informes per a la gestoria, tria un dia o un interval en **Vendes i
 cobraments**. En **Propines per persona**, consulta **Sense repartir** per a vore les propines que
 no ha rebut ningú. Si corregixes fitxatges, el repartiment pot canviar amb l’informe obert.
-Les propines es repartixen quan acaba la jornada.
+La jornada en curs es compta quan acaba.
 
 Tria **Des de / Fins a** i introduïx el primer i l’últim dia del mes. Prem
 **Descarrega per a la gestoria (XLSX)**.
