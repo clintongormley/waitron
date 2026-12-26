@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, expectNoA11yViolations } from "../widgets/test-helpers.js";
 import {
+  holding,
   lostRight,
   NOT_PERMITTED,
   openPaper,
@@ -56,15 +57,6 @@ const devices = (opened: Opened) =>
 const open = (label: string) => (opened: Opened) => userEvent.click(opened.pageButton(label));
 const print = open("Print codes…");
 const replace = open("Replace all codes…");
-const holding = (offered: boolean): Options => ({
-  watchSettings(publish) {
-    publish({
-      limits: { dishes: 40, cents: 40000, revision: 0 },
-      payment: { phonePayment: offered, card: offered, email: offered, revision: 0 },
-    });
-    return () => {};
-  },
-});
 const field = (name: string) => page.getByRole("textbox", { name });
 const type = (name: string, value: string) => () => field(name).fill(value);
 const reads = (text: string) => () => expect.element(page.getByText(text)).toBeVisible();
@@ -197,10 +189,17 @@ const states: Record<string, [Options, ...((opened: Opened) => unknown)[]]> = {
     press(REPLACE, "Replace all codes"),
     (opened) => expect.poll(() => opened.paper(REPLACE).refusal()).toBeTruthy(),
   ],
-  "with the card for every zone": [holding(true), reads("Guests can pay from their phones")],
-  "with SumUp and email missing": [holding(false), reads("Connect SumUp"), reads("Set up email")],
+  "with the card for every zone": [
+    holding({ phonePayment: true }),
+    reads("Guests can pay from their phones"),
+  ],
+  "with SumUp and email missing": [
+    holding({ card: false, email: false }),
+    reads("Connect SumUp"),
+    reads("Set up email"),
+  ],
   "with both limits refused": [
-    holding(true),
+    holding(),
     type("Dishes and drinks", "0"),
     type("Amount", "0"),
     () => userEvent.tab(),
@@ -208,7 +207,7 @@ const states: Record<string, [Options, ...((opened: Opened) => unknown)[]]> = {
     reads("Enter an amount above 0 with up to two decimals."),
   ],
   "with the limits not saved": [
-    { ...holding(true), saveLimits: refuse },
+    { ...holding(), saveLimits: refuse },
     type("Dishes and drinks", "30"),
     () => userEvent.keyboard("{Enter}"),
     reads("Request unsuccessful, please try again."),

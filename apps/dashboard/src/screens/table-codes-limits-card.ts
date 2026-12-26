@@ -21,7 +21,6 @@ import {
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-number-stepper.js";
-import "@waitron/ui/src/components/wt-switch.js";
 import { codeMessage, codeOf, refusedPermission } from "../i18n/codes.js";
 import { fill, t } from "../i18n/t.js";
 import {
@@ -29,7 +28,7 @@ import {
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
-import { priceField, wholeWithin } from "../widgets/form-fields.js";
+import { priceField, switchField, wholeWithin, type FieldContext } from "../widgets/form-fields.js";
 import { settingsCard, settingsCardStyles } from "../widgets/settings-card.js";
 import { CARD_PROVIDERS_PATH } from "./modules-screen.js";
 
@@ -139,8 +138,6 @@ export class TableCodesLimitsCard extends LitElement {
   @state() private latest?: TableCodesSettings;
   #scope?: DraftScope<Draft>;
   #stop?: () => void;
-  /** Changes when the card is taken away, so that a late answer is dropped. */
-  #visit = 0;
 
   override willUpdate(changed: PropertyValues) {
     if (changed.has("provider")) this.#forget();
@@ -154,7 +151,6 @@ export class TableCodesLimitsCard extends LitElement {
   }
 
   #forget() {
-    this.#visit++;
     this.#stop?.();
     this.#scope?.dispose();
     this.#stop = this.#scope = this.#read = this.latest = this.draft = this.readError = undefined;
@@ -264,46 +260,40 @@ export class TableCodesLimitsCard extends LitElement {
     }
     this.saving = true;
     this.#clearRefusal();
-    const visit = this.#visit;
     const { provider } = this;
-    const send = {
-      limits: async () => ({
-        limits: await provider.saveLimits({ dishes, cents, revision: this.#read!.limits.revision }),
-      }),
-      payment: async () => ({
-        payment: await provider.savePayment({
-          phonePayment: draft.phonePayment,
-          revision: this.#read!.payment.revision,
-        }),
-      }),
-    };
+    const { phonePayment } = draft;
+    const scope = this.#scope;
     try {
       for (const half of HALVES) {
         const mine = this.#mine();
         if (!FIELDS[half].some((field) => field in mine)) continue;
-        const saved = await send[half]();
-        if (visit !== this.#visit) return;
+        const { revision } = this.#read![half];
+        const saved =
+          half === "limits"
+            ? { limits: await provider.saveLimits({ dishes, cents, revision }) }
+            : { payment: await provider.savePayment({ phonePayment, revision }) };
+        if (scope !== this.#scope) return;
         this.#received(saved);
         this.#take(half);
       }
       this.#showLatest();
     } catch (error) {
-      if (visit !== this.#visit) return;
+      if (scope !== this.#scope) return;
       const code = codeOf(error);
       if (code === "settings.out_of_date" || code === "payment.not_offered")
-        await this.#readAgain(code, visit);
+        await this.#readAgain(code);
       else this.#refuse(error);
     } finally {
-      if (visit === this.#visit) this.saving = false;
+      if (scope === this.#scope) this.saving = false;
     }
   }
 
   async #signIn(continuation: DashboardPermissionContinuation, permission: string) {
     this.saving = true;
-    const visit = this.#visit;
+    const scope = this.#scope;
     const handOver = { key: CARRIED_CHANGES, value: this.#mine(), draft: this };
     await signInInPlace(continuation, permission, handOver);
-    if (visit !== this.#visit) return;
+    if (scope !== this.#scope) return;
     this.saving = false;
     this.#takeCarried();
     if (!this.#scope!.isDirty()) this.#showLatest();
@@ -322,17 +312,18 @@ export class TableCodesLimitsCard extends LitElement {
   }
 
   /** Keeps what this person changed, unless the box cannot offer it, and takes the rest anew. */
-  async #readAgain(code: "settings.out_of_date" | "payment.not_offered", visit: number) {
+  async #readAgain(code: "settings.out_of_date" | "payment.not_offered") {
+    const scope = this.#scope;
     try {
       const settings = await this.provider.readSettings();
-      if (visit !== this.#visit) return;
+      if (scope !== this.#scope) return;
       this.#received(settings);
       const mine = code === "payment.not_offered" ? {} : this.#mine();
       HALVES.forEach((half) => this.#take(half));
       this.#keep(mine);
       this.error = code === "payment.not_offered" ? codeMessage(code) : t("printers.venue_stale");
     } catch (failure) {
-      if (visit === this.#visit) this.#refuse(failure);
+      if (scope === this.#scope) this.#refuse(failure);
     }
   }
 
@@ -346,16 +337,15 @@ export class TableCodesLimitsCard extends LitElement {
     >`;
   }
 
-  #payment(draft: Draft, payment: TableCodesPayment) {
+  #payment(draft: Draft, payment: TableCodesPayment, context: FieldContext) {
     if (canOffer(payment))
-      return html`<wt-switch
-        name="phonePayment"
-        label=${t("table_codes.phone_payment")}
-        .checked=${draft.phonePayment}
-        ?disabled=${this.saving}
-        @wt-change=${(event: CustomEvent<{ checked: boolean }>) =>
-          this.#edit({ phonePayment: event.detail.checked })}
-      ></wt-switch>`;
+      return switchField(
+        context,
+        "phonePayment",
+        t("table_codes.phone_payment"),
+        draft.phonePayment,
+        (phonePayment) => this.#edit({ phonePayment }),
+      );
     return html`<div class="group" role="group" aria-labelledby="payment">
       <span id="payment">${t("table_codes.phone_payment_needs")}</span>
       <div class="buttons">
@@ -372,7 +362,7 @@ export class TableCodesLimitsCard extends LitElement {
     </div>`;
   }
 
-  #limits(draft: Draft, errors: Partial<Record<keyof Draft, string>>) {
+  #limits(draft: Draft, context: FieldContext) {
     return html`<div class="group" role="group" aria-labelledby="limits">
       <span id="limits">${t("table_codes.limits")}</span>
       <div
@@ -388,7 +378,7 @@ export class TableCodesLimitsCard extends LitElement {
           .min=${1}
           .decreaseLabel=${(label: string) => fill("action.decrease", { label })}
           .increaseLabel=${(label: string) => fill("action.increase", { label })}
-          .error=${errors.dishes ?? ""}
+          .error=${context.error("dishes")}
           ?disabled=${this.saving}
           @focusout=${() => this.#feedback.leaveNumber("dishes")}
           @wt-change=${(event: CustomEvent<{ value: string }>) => {
@@ -397,12 +387,7 @@ export class TableCodesLimitsCard extends LitElement {
           }}
         ></wt-number-stepper>
         ${priceField(
-          {
-            busy: this.saving,
-            locales: [],
-            numberFeedback: this.#feedback,
-            error: () => errors.amount ?? "",
-          },
+          context,
           "amount",
           t("table_codes.amount"),
           draft.amount,
@@ -416,8 +401,14 @@ export class TableCodesLimitsCard extends LitElement {
   #form(draft: Draft) {
     const errors = this.#feedback.validation(this.#errors(draft));
     const action = saveActionState(this.#scope);
+    const context: FieldContext = {
+      busy: this.saving,
+      locales: [],
+      numberFeedback: this.#feedback,
+      error: (key) => errors[key as keyof Draft] ?? "",
+    };
     return html`<div class="body">
-      ${this.#payment(draft, this.latest!.payment)}${this.#limits(draft, errors)}
+      ${this.#payment(draft, this.latest!.payment, context)}${this.#limits(draft, context)}
       <wt-form-actions .error=${this.error}>
         <wt-button
           variant=${action.variant}

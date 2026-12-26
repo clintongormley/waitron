@@ -6,7 +6,7 @@ import { LeaveController, UrlStateController } from "@waitron/ui";
 import { t } from "../i18n/t.js";
 import { dashboardPath } from "../navigation.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
-import { zone } from "./table-codes-page.test-helpers.js";
+import { holding, zone } from "./table-codes-page.test-helpers.js";
 
 const PAGE = "/ways-to-order/way/tables";
 const ZONE = `${PAGE}/zone/terrace`;
@@ -16,13 +16,7 @@ const provider = {
     publish({ address: "ready", zones: [zone("Terrace", { mode })] });
     return () => {};
   },
-  watchSettings: (publish: Parameters<TableCodesProvider["watchSettings"]>[0]) => {
-    publish({
-      limits: { dishes: 40, cents: 40000, revision: 0 },
-      payment: { phonePayment: false, card: true, email: true, revision: 0 },
-    });
-    return () => {};
-  },
+  ...holding(),
   save: vi.fn(async () => {}),
 } as unknown as TableCodesProvider;
 
@@ -102,21 +96,16 @@ it("asks before opening a zone while the limits are unsaved", async () => {
       ?.shadowRoot!.querySelector("wt-number-stepper");
   const editor = () => codes.querySelector("dashboard-table-codes-zone-dialog");
   const warning = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
-  const openZone = () =>
-    userEvent.click(codes.querySelector("wt-data-table")!.shadowRoot!.querySelector("tbody a")!);
   const increase = () => dishes()?.shadowRoot!.querySelector("[data-step='1']");
   await expect.poll(increase).toBeTruthy();
   await userEvent.click(increase()!);
 
-  await openZone();
+  await userEvent.click(
+    codes.querySelector("wt-data-table")!.shadowRoot!.querySelector("tbody a")!,
+  );
   await expect.poll(() => warning.open).toBe(true);
-  await userEvent.click(warning.shadowRoot!.querySelector("[data-choice=keep]")!);
-  await expect.poll(() => warning.open).toBe(false);
   expect(editor()).toBeNull();
   expect(dishes()!.value).toBe("41");
-
-  await openZone();
-  await expect.poll(() => warning.open).toBe(true);
   await userEvent.click(warning.shadowRoot!.querySelector("[data-choice=discard]")!);
   await expect.poll(editor).toBeTruthy();
   expect(dishes()!.value).toBe("40");

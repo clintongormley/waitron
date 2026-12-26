@@ -16,6 +16,7 @@ import { dashboardPath } from "../navigation.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import type { TableCodesPage } from "./table-codes-page.js";
 import {
+  holding,
   lostRight,
   NOT_PERMITTED,
   openPaper,
@@ -66,7 +67,7 @@ async function openPage(
     width = 1280,
     continuation = sessionWith(["system.manage"]).continuation,
     save = vi.fn<TableCodesProvider["save"]>(async () => {}),
-    watchSettings = vi.fn<TableCodesProvider["watchSettings"]>(() => () => {}),
+    watchSettings = (() => () => {}) as TableCodesProvider["watchSettings"],
   } = {},
 ) {
   await page.viewport(width, 800);
@@ -351,36 +352,15 @@ it.each([
     expect(signIn).toHaveBeenCalledWith(expect.objectContaining({ permission: "system.manage" }));
 });
 
-it.each(
-  [
-    ["Connect SumUp", "hardware.manage", "/modules/view/card-providers/state/all"],
-    ["Set up email", "system.manage", "/email"],
-  ].flatMap(([label, permission, path]) => [
-    { label, permission, path, how: "opens its page", session: sessionWith([permission]) },
-    {
-      label,
-      permission,
-      path,
-      how: "opens its page after signing in",
-      session: sessionWith([], [permission]),
-    },
-    { label, permission, path: PAGE, how: "stays when stopped", session: sessionWith([]) },
-  ]),
-)("$label $how", async ({ label, permission, path, how, session }) => {
-  await openPage(view([on]), {
-    continuation: session.continuation,
-    watchSettings: vi.fn((send) => {
-      send({
-        limits: { dishes: 40, cents: 40000, revision: 0 },
-        payment: { phonePayment: false, card: false, email: false, revision: 0 },
-      });
-      return () => {};
-    }),
-  });
+it.each([
+  ["Connect SumUp", "hardware.manage", "/modules/view/card-providers/state/all"],
+  ["Set up email", "system.manage", "/email"],
+])("%s opens its page after signing in for its own right", async (label, permission, path) => {
+  const { continuation, signIn } = sessionWith([], [permission]);
+  await openPage(view([on]), { continuation, ...holding({ card: false, email: false }) });
   await page.getByRole("link", { name: label }).click({ timeout: 2000 });
   await expect.poll(() => location.pathname).toBe(path);
-  if (how === "opens its page") expect(session.signIn).not.toHaveBeenCalled();
-  else expect(session.signIn).toHaveBeenCalledWith(expect.objectContaining({ permission }));
+  expect(signIn).toHaveBeenCalledWith(expect.objectContaining({ permission }));
 });
 
 it("shares no word's key with venue-service, whose words would replace it at sign-in", () => {

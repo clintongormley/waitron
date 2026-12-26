@@ -3,7 +3,10 @@ import { userEvent } from "vitest/browser";
 import type {
   DashboardHandOver,
   DashboardPermissionContinuation,
+  TableCodesLimits,
+  TableCodesPayment,
   TableCodesProvider,
+  TableCodesSettings,
   TableCodesZone,
 } from "@waitron/dashboard-kit";
 import { cleanupWidgets, mountWidget, type Theme } from "../widgets/test-helpers.js";
@@ -24,6 +27,23 @@ export const zone = (name: string, more: Partial<TableCodesZone> = {}): TableCod
   settingsHref: "/venue-operations",
   floorPlanHref: "/floor-plans",
   ...more,
+});
+
+export const settings = (
+  payment: Partial<TableCodesPayment> = {},
+  limits: Partial<TableCodesLimits> = {},
+): TableCodesSettings => ({
+  limits: { dishes: 40, cents: 40000, revision: 0, ...limits },
+  payment: { phonePayment: false, card: true, email: true, revision: 0, ...payment },
+});
+
+export const holding = (
+  payment?: Partial<TableCodesPayment>,
+): Pick<TableCodesProvider, "watchSettings"> => ({
+  watchSettings(publish) {
+    publish(settings(payment));
+    return () => {};
+  },
 });
 
 /** The page with Bar and Terrace on, Garden off and Kiosk paid first, over a box holding `codes`. */
@@ -63,10 +83,7 @@ export async function openPaper({
     print: async () => "printed",
     replace: async () => {},
     watchSettings: () => () => {},
-    readSettings: async () => ({
-      limits: { dishes: 40, cents: 40000, revision: 0 },
-      payment: { phonePayment: false, card: true, email: true, revision: 0 },
-    }),
+    readSettings: async () => settings(),
     saveLimits: async (limits) => limits,
     savePayment: async (payment) => ({ card: true, email: true, ...payment }),
     ...calls,
