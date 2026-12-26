@@ -43,7 +43,7 @@ describe("station queue rest of the order", () => {
     const nodeId = await seedNode(db);
     const [{ id: stationId }] = await db
       .insert(kitchenStations)
-      .values({ name: "Cocina", isDefault: true })
+      .values({ name: "Kitchen", isDefault: true })
       .returning({ id: kitchenStations.id });
     const orderId = randomUUID();
     await seedWorkingOrder(db, { id: orderId, nodeId, orderNumber: 1, status: "open" });
@@ -64,7 +64,7 @@ describe("station queue rest of the order", () => {
       .values({ workingOrderLineId: ownLineId, stationId, state: "ready", firedAt: nowIso() });
     const otherStations = await db
       .insert(kitchenStations)
-      .values([{ name: "A Freidora" }, { name: "Z Parrilla" }])
+      .values([{ name: "A Fryer" }, { name: "Z Grill" }])
       .returning({ id: kitchenStations.id, name: kitchenStations.name });
     const station = (name: string) => otherStations.find((row) => row.name === name)!.id;
     const cases = [
@@ -72,7 +72,7 @@ describe("station queue rest of the order", () => {
         no: 2,
         staff: "Staff steak",
         kitchen: "Kitchen steak",
-        station: "Z Parrilla",
+        station: "Z Grill",
         state: "ready",
         held: false,
       },
@@ -80,7 +80,7 @@ describe("station queue rest of the order", () => {
         no: 3,
         staff: "Staff chips",
         kitchen: "Z Kitchen chips",
-        station: "A Freidora",
+        station: "A Fryer",
         state: "queued",
         held: true,
       },
@@ -88,7 +88,7 @@ describe("station queue rest of the order", () => {
         no: 4,
         staff: "Staff sauce",
         kitchen: "A Kitchen sauce",
-        station: "A Freidora",
+        station: "A Fryer",
         state: "preparing",
         held: false,
       },
@@ -96,7 +96,7 @@ describe("station queue rest of the order", () => {
         no: 5,
         staff: "Staff served",
         kitchen: "Kitchen served",
-        station: "A Freidora",
+        station: "A Fryer",
         state: "ready",
         held: false,
         served: true,
@@ -105,7 +105,7 @@ describe("station queue rest of the order", () => {
         no: 6,
         staff: "Staff away",
         kitchen: "Kitchen away",
-        station: "A Freidora",
+        station: "A Fryer",
         state: "ready",
         held: false,
       },
@@ -113,7 +113,7 @@ describe("station queue rest of the order", () => {
         no: 7,
         staff: "Staff made",
         kitchen: "Kitchen made",
-        station: "A Freidora",
+        station: "A Fryer",
         state: "ready",
         held: false,
         madeHere: true,
@@ -184,7 +184,7 @@ describe("station queue rest of the order", () => {
         unitName: null,
         unitPrecision: null,
         soldInEach: false,
-        stationName: "A Freidora",
+        stationName: "A Fryer",
         state: "queued",
         held: true,
       },
@@ -195,7 +195,7 @@ describe("station queue rest of the order", () => {
         unitName: null,
         unitPrecision: null,
         soldInEach: false,
-        stationName: "A Freidora",
+        stationName: "A Fryer",
         state: "preparing",
         held: false,
       },
@@ -217,7 +217,7 @@ describe("station queue rest of the order", () => {
         unitName: null,
         unitPrecision: null,
         soldInEach: false,
-        stationName: "Z Parrilla",
+        stationName: "Z Grill",
         state: "ready",
         held: false,
       },

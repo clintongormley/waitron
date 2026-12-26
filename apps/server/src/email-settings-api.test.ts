@@ -51,7 +51,7 @@ async function setupVenue(): Promise<{ admin: string; manager: string; staff: st
         country: "ES",
         taxId: `${nif}K`,
         legalName: "Inbox Test SL",
-        name: "Sala",
+        name: "Main room",
         fiscalTerritory: "ES-common",
         invoiceLocales: ["es-ES"],
         addressLine1: "Calle Uno 1",
@@ -380,7 +380,7 @@ describe("SMTP settings", () => {
       mode: "smtp",
       smtp: {
         url: "smtp://smtp-user:p%40ss%3Aword@smtp.example.test:587?requireTLS=true",
-        from: { name: "Sala", address: "venue@example.test" },
+        from: { name: "Main room", address: "venue@example.test" },
       },
     });
     const rows = await suite.db.select().from(venueCredentials);
@@ -425,7 +425,7 @@ describe("SMTP settings", () => {
       mode: "smtp",
       smtp: {
         url: "smtps://next.example.test:465",
-        from: { name: "Sala", address: "next@example.test" },
+        from: { name: "Main room", address: "next@example.test" },
       },
     });
     expect(await (await request(app, venue.admin)).json()).toEqual({
@@ -579,7 +579,7 @@ describe("SMTP settings test request", () => {
       expect(rig.messages).toHaveLength(1);
       expect(rig.messages[0]).toContain(`Subject: ${SMTP_TEST["gl-ES"].subject}`);
       expect(rig.messages[0]).toContain("To: manager@example.test");
-      expect(rig.messages[0]).toContain("From: Sala <venue@example.test>");
+      expect(rig.messages[0]).toContain("From: Main room <venue@example.test>");
       expect(rig.messages[0]).not.toContain("attacker@example.test");
       expect(await suite.db.select().from(venueCredentials)).toHaveLength(0);
       expect(JSON.stringify(logs)).not.toContain("manager@example.test");
@@ -725,7 +725,10 @@ describe("SMTP settings boundary cases", () => {
       }),
     ).toEqual({
       mode: "smtp",
-      smtp: { url: "smtps://[::1]:465", from: { name: "Sala", address: "venue@example.test" } },
+      smtp: {
+        url: "smtps://[::1]:465",
+        from: { name: "Main room", address: "venue@example.test" },
+      },
     });
   });
   it("refuses a test when the authenticated person has no email address", async () => {
@@ -972,7 +975,7 @@ it("lets a Prepare admin save, read and remove a sealed relay while managers onl
     expect(await tested.json()).toEqual({ accepted: true });
     expect(rig.messages).toHaveLength(1);
     expect(rig.messages[0]).toContain("To: manager@example.test");
-    expect(rig.messages[0]).toContain("From: Sala <proposed@example.test>");
+    expect(rig.messages[0]).toContain("From: Main room <proposed@example.test>");
     expect(rig.messages[0]).not.toContain("attacker@example.test");
     expect(await suite.db.select().from(venueCredentials)).toEqual(before);
     const removed = await app.request(path, { method: "DELETE", headers: { cookie: venue.admin } });

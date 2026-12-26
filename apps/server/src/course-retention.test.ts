@@ -69,7 +69,7 @@ async function setup() {
   await seedTaxpayer(db);
   await seedLegacySellingUnits(db);
   await seedVenue(db, {
-    name: "Sala",
+    name: "Main room",
     invoiceLocales: ["es-ES"],
   });
 

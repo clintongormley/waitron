@@ -40,7 +40,7 @@ useVenueDb({
         .from(kitchenStations)
         .where(eq(kitchenStations.isDefault, true));
       ({ id: printerId } = await createPrinter(tx, {
-        name: "Cocina",
+        name: "Kitchen",
         transport: "cloud_poll",
         pollId: `poll-${randomUUID()}`,
       }));

@@ -169,7 +169,7 @@ async function setupVenue(): Promise<{
         country: "ES",
         taxId: nextNif(),
         legalName: "Mirror Bundle API SL",
-        name: "Sala principal",
+        name: "Main room",
         fiscalTerritory: "ES-common",
         invoiceLocales: [LOCALE],
         addressLine1: "Calle Mayor 1",
@@ -445,7 +445,7 @@ describe("issueMirrorBundle, through the box-join routes", () => {
       boxHostname: string;
     };
     expect(bundle.taxpayer.taxId).toMatch(/^\d{8}K$/);
-    expect(bundle.primaryNode.name).toBe("Sala principal");
+    expect(bundle.primaryNode.name).toBe("Main room");
     expect(bundle.boxHostname).toBe("waitron.local");
     for (const line of lines) {
       expect(line).not.toContain(ADMIN_PASSWORD);

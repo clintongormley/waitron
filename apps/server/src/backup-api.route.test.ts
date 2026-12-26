@@ -331,7 +331,7 @@ async function setupVenue(): Promise<void> {
         country: "ES",
         taxId: nextNif(),
         legalName: "Deli Test SL",
-        name: "Sala principal",
+        name: "Main room",
         fiscalTerritory: "ES-common",
         invoiceLocales: [LOCALE],
         addressLine1: "Calle Mayor 1",
@@ -594,7 +594,7 @@ describe("backup admin routes", () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.stream).toEqual(stream);
-    expect(body.venueName).toBe("Sala principal");
+    expect(body.venueName).toBe("Main room");
     const without = buildApp(sup, sc.stateDir);
     const plain = await without.request("/api/backup/status", { headers: { cookie } });
     expect((await plain.json()).stream).toEqual({ state: "off" });

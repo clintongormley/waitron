@@ -20,7 +20,7 @@ beforeAll(() => {
 
 async function seedVenueWithNode(): Promise<NodeId> {
   await seedVenue(db, {
-    name: "Sala",
+    name: "Main room",
     invoiceLocales: ["es-ES"],
     timeZone: "Europe/Madrid",
     dayCutover: "06:00:00",

@@ -224,7 +224,7 @@ beforeEach(async () => {
         country: "ES",
         taxId: `${String(82_000_000 + nifCounter).padStart(8, "0")}K`,
         legalName: "Box Join SL",
-        name: "Sala principal",
+        name: "Main room",
         fiscalTerritory: "ES-common",
         invoiceLocales: ["es-ES"],
         addressLine1: "Calle Mayor 1",

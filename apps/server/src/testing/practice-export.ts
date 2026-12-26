@@ -34,7 +34,7 @@ export const practiceRequest = (): VenueRequest => ({
   fullSeriesCode: "FF",
   correctiveSeriesCode: "R",
   admin: {
-    displayName: "Ana",
+    displayName: "Alice",
     email: "owner@example.test",
     pinHash: fixturePinHash("1234"),
     passwordHash: fixturePasswordHash("a secure password"),
@@ -50,7 +50,7 @@ export async function practiceVenue(source: Suite) {
   const [administrator] = await source.db
     .select({ id: persons.id })
     .from(persons)
-    .where(eq(persons.displayName, "Ana"));
+    .where(eq(persons.displayName, "Alice"));
   const versions = await schemaVersionsByModule(
     { venue: source.db, node: source.node },
     ALL_MODULES,

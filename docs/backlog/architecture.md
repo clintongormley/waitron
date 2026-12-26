@@ -421,8 +421,8 @@ also qualifies the historical operation-description references in this section.
   Logger personal-name samples use English names, except the deliberate accented `Àngel` cases
   and short-email `ana@bo.es` sample;
   made-here and till-table supervisor display samples use English names.
-  Remaining local venue seeds, including email and sale suites, should use `Main room`, as
-  `setupVenue` does.
+  Use `Main room` for remaining local venue seeds. The email inbox and
+  settings, backup route, mirror bundle and course retention samples use Main room.
   Current-order, order-group, order-draft, served, certificate, backup-settings and backup-room
   fixture names use `Main room`; recovery-pack cover names stay unchanged.
   The local published-menu, menu-patch, current-order, integrated-sale, delivery,
@@ -444,7 +444,7 @@ also qualifies the historical operation-description references in this section.
   `order-portions.filing.test.ts`,
   `till-api.move-bill.test.ts` and `till-api.groups.test.ts`;
   other shared-helper samples and their consumers' dish selectors also remain. Keep those selectors
-  with their fixture text. Triage menu, seasonal venue and zone, printer, counter, station,
+  with their fixture text. Triage remaining menu, printer, counter, station,
   kitchen-ticket grouping, payment and queue widget, variant media, and device and printer deletion
   samples. Keep the accented search cases.
   Triage private record bindings and projections in the recipient builder, boot and restart reset tests. Fiscal-sale tests keep the Spanish operation description and accented dish names on the printed receipt.

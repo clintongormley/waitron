@@ -240,7 +240,7 @@ async function seedNodeAgent(nodeId: string): Promise<string> {
 describe("Print API — the agent lifecycle end to end", () => {
   it("enrol → claim (the status written inside the request) → report done", async () => {
     const app = mountApp();
-    const { agentId, token } = await joinAndAccept(app, "Cocina");
+    const { agentId, token } = await joinAndAccept(app, "Kitchen");
     const printerId = await createPrinter(app, agentId, "Cocina real");
     const jobId = await enqueue(printerId, new Uint8Array([0x41, 0x42]));
 
