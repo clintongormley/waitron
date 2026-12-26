@@ -778,6 +778,7 @@ export class DashboardApp extends LitElement {
    * session. */
   @state() private screen: ScreenId = "login";
   @state() private guideUrl = "";
+  @state() private localLogin = false;
   @state() private aboutOpen = false;
   @state() private about: LegalAbout | null = null;
 
@@ -1566,7 +1567,7 @@ export class DashboardApp extends LitElement {
 
   override willUpdate(changed: PropertyValues): void {
     if (changed.has("screen") || changed.has("calendarNavView")) this.#openGroupOf(this.screen);
-    if (changed.has("screen") && this.screen === "login") void this.#readAbout();
+    if (changed.has("screen")) this.localLogin = false;
     if (this.stripPanel !== null && (changed.has("screen") || !this.#folded()))
       this.stripPanel = null;
   }
@@ -2125,9 +2126,13 @@ export class DashboardApp extends LitElement {
                 this.sessionEpoch.advance();
                 this.#permissionContinuation.notify();
               }}
+              @local-login=${() => {
+                this.localLogin = true;
+                void this.#readAbout();
+              }}
               @logged-in=${(event: Event) => void this.#onLoggedIn(event)}
             ></dashboard-login-screen>
-            ${this.#poweredBy()} ${this.#aboutFoot()}
+            ${this.#poweredBy()} ${this.localLogin ? this.#aboutFoot() : nothing}
           </div>
         </div>
       `;

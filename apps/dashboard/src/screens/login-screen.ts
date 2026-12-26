@@ -390,6 +390,7 @@ export class LoginScreen extends LitElement {
           return;
         }
         this.outside = outside === true;
+        if (!this.outside) this.dispatchEvent(new Event("local-login"));
         this.googleConfigured = configured;
         if (!configured && this.step === "google") this.#showPasswordStep();
         this.privacyNoticeUrl = privacyNoticeUrl ?? "";
