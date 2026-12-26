@@ -266,7 +266,7 @@ export class TableCodesPage extends LitElement {
   #paper() {
     if (this.#needsCloud)
       return html`<div class="to-print">
-        <span>${t("table_codes.to_print")}</span>
+        <span>${t("table_codes.to_order")}</span>
         <wt-button
           variant="secondary"
           href=${CLOUD_PATH}
@@ -320,7 +320,17 @@ export class TableCodesPage extends LitElement {
         end: this.#state(zone, true),
         detail: isOn(zone)
           ? phoneRowJoined(
-              [choiceWord(zone), phoneRowLabelled(t("table_codes.accept"), acceptedOn(zone))],
+              [
+                choiceWord(zone),
+                phoneRowLabelled(
+                  t(
+                    zone.mode === "on_their_own"
+                      ? "table_codes.first_orders"
+                      : "table_codes.large_orders",
+                  ),
+                  acceptedOn(zone),
+                ),
+              ],
               " · ",
             )
           : nothing,

@@ -182,7 +182,9 @@ it.each([
 it("a phone's row ends in On, Off or what is missing, with the choice beneath", async () => {
   const devices = [{ id: "counter", name: "Counter till", profile: "Counter tills" }];
   const chosen = zone("Hall", { devices, deviceId: "counter" });
-  const { rows } = await openPage(view([on, chosen, off, paidFirst, noTables]), { width: 390 });
+  const alone = zone("Patio", { mode: "on_their_own", devices, deviceId: "counter" });
+  const zones = [on, chosen, alone, off, paidFirst, noTables];
+  const { rows } = await openPage(view(zones), { width: 390 });
   const parts = (part: string) =>
     rows().map((row) => {
       const found = row.querySelector(`[part=phone-row-${part}]`);
@@ -190,10 +192,11 @@ it("a phone's row ends in On, Off or what is missing, with the choice beneath", 
     });
   await expect
     .poll(() => parts("end"))
-    .toEqual(["On", "On", "Off", "Paid before sending", "No tables"]);
+    .toEqual(["On", "On", "On", "Off", "Paid before sending", "No tables"]);
   expect(parts("detail")).toEqual([
-    "Once a waiter seats them · Orders to accept: Any till, alert after 90 seconds",
-    "Once a waiter seats them · Orders to accept: Counter till",
+    "Once a waiter seats them · Very large orders: Any till, alert after 90 seconds",
+    "Once a waiter seats them · Very large orders: Counter till",
+    "On their own · First orders: Counter till",
     null,
     null,
     null,
@@ -259,7 +262,7 @@ it.each<[string, TableCodesView, string | null, string | null]>([
   expect(root.querySelector(".heading wt-button")?.getAttribute("variant") ?? null).toBe(
     title && (title === "Print codes…" ? "primary" : "secondary"),
   );
-  const toPrint = root.querySelector(".heading")!.textContent!.includes("To print the codes");
+  const toPrint = root.querySelector(".heading")!.textContent!.includes("To let guests order");
   expect(toPrint).toBe(title === "Connect to Cloud" || title === "Cloud services");
 });
 
