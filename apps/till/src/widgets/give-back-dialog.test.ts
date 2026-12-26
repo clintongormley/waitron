@@ -49,7 +49,7 @@ import {
 } from "./give-back-dialog.test-helpers.js";
 import { holdPressClock, pastEarlyPress, usePressClock } from "./early-press.test-helpers.js";
 import "./give-back-dialog.js";
-import type { TillGiveBackDialog } from "./give-back-dialog.js";
+import type { GiveBackApi, TillGiveBackDialog } from "./give-back-dialog.js";
 
 usePressClock();
 
@@ -3419,7 +3419,7 @@ describe("sending", () => {
 
   it("shows the separate terminal's step only once the preview answered, and records it with a PIN", async () => {
     const api = fakeGiveBackApi({ ...VIEW, ways: [CASH, { ...CARD, manual: true }] });
-    const terminalRefund = vi.fn(async (_id: string, _amount: string | null | undefined) => ({
+    const terminalRefund = vi.fn<GiveBackApi["terminalRefund"]>(async () => ({
       notice: { name: "Ana", amount: "5.00" },
     }));
     Object.assign(api, { terminalRefund });
