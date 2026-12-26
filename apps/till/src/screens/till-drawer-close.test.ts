@@ -641,6 +641,19 @@ it("reports a refusal when the reload after a refused finish shows another count
   expect(action(el, "finish")).toBeNull();
 });
 
+it("says the drawer could not be read when the reload after a refused finish fails", async () => {
+  const requests = api();
+  requests.readDrawerClose.mockResolvedValueOnce(pending).mockRejectedValue(new TypeError("lost"));
+  requests.finishDrawerClose.mockRejectedValue({ code: "drawer.close_changed" });
+  const { el } = await mountWidget<TillDrawerClose>("till-drawer-close", {
+    api: requests,
+    printerId: "bar",
+  });
+  await press(el, "finish");
+  await vi.waitFor(() => expect(footerError(el)).toBe(t("drawer_close.read_failed")));
+  expect(action(el, "finish")).toBeNull();
+});
+
 it.each(["drawer.close_changed", "drawer.no_printer"])(
   "reports a drawer or count refusal when the first count is refused with %s",
   async (code) => {
