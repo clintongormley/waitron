@@ -1326,7 +1326,10 @@ describe("the foot of an open bill with nothing left to pay", () => {
 
   it.each<[string, Partial<TillTableOrderScreen>]>([
     ["reopened", { bills: [{ ...exact, reopened: true }] }],
-    ["printed and waiting for payment", { bills: [{ ...exact, status: "placed" }] }],
+    [
+      "printed and waiting for payment",
+      { bills: [{ ...exact, status: "placed", invoiceNumber: "A/1" }] },
+    ],
     ["being cancelled", { bills: [{ ...exact, cancelled: true }] }],
     [
       "overpaid",

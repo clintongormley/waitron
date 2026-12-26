@@ -21,6 +21,7 @@ import {
   invoiceOf,
   lock,
   openTable,
+  paymentOf,
   resetBillPayDrafts,
   shell,
   stubApi,
@@ -57,6 +58,10 @@ const invoice: Row = {
   recipient: { legalName: "Acme SL", taxId: "B12345678", address: "Calle 1", countryCode: "ES" },
 };
 const onA4: Row = { ...invoice, invoiceDelivery: { medium: "a4", pagePrinterId: "a4-1" } };
+const givenBack = paymentOf({
+  applied: "40.50",
+  refunds: [{ state: "completed", appliedAmount: "40.50", tipAmount: "0.00" }] as never,
+});
 const unserved = {
   billId: "wo-4",
   billRevision: 0,
@@ -157,7 +162,9 @@ async function openBox(
     printReceipt: vi.fn(async (id: string) => void log.push(`print ${id}`)),
     finishTable: vi.fn(async () => {
       if (
-        bills.some((bill) => (bill.status === "open" && !bill.empty) || Number(bill.overpaid) > 0)
+        bills.some(
+          (bill) => (bill.status !== "settled" && !bill.empty) || Number(bill.overpaid) > 0,
+        )
       )
         throw { code: "party.bill_outstanding", status: 409 };
       if (box.dish) throw { code: "party.unserved_dishes", partyId: "v1", dishes: [unserved] };
@@ -231,6 +238,35 @@ it("closes and prints each paid bill in turn, then finishes the table", async ()
   await flush(el);
   expect(appRefusal(el)).toBeNull();
 });
+
+it.each<[string, Row, Partial<BillBalance>]>([
+  ["free", { total: "0.00", hasPayments: false }, { payments: [] }],
+  ["paid", {}, {}],
+  ["whose money was all given back", { total: "0.00" }, { payments: [givenBack] }],
+])(
+  "closes an order %s, sent from a Counter and moved to the table, once and finishes",
+  async (_, over, balance) => {
+    const { el, api, log } = await openBox([{ ...first, ...over, status: "placed" }], {
+      api: {
+        getBillBalance: vi.fn(async () =>
+          balanceOf({
+            total: over.total ?? first.total!,
+            outstanding: "0.00",
+            status: "placed",
+            payments: [cardPaymentOf({ applied: first.total! })],
+            ...balance,
+          }),
+        ),
+      },
+    });
+    await expect.poll(() => rowsOf(el)).toHaveLength(1);
+    await finish(el);
+    await expect.poll(() => log).toEqual(["close wo-4", "print wo-4", "finish"]);
+    expect(vi.mocked(api.closeZeroBill).mock.calls).toEqual([
+      ["wo-4", expect.objectContaining({ sent: true })],
+    ]);
+  },
+);
 
 it("with no printer, closes every bill, finishes the table and says so once", async () => {
   const { el, api, log } = await openBox([first, second], { equipment: noPrinter });
@@ -558,6 +594,7 @@ describe("still refuses", () => {
     ["a paid bill beside one that owes", [first, { ...second, outstanding: "4.00" }]],
     ["a bill waiting for a card", [{ ...first, reserved: "5.00" }]],
     ["a reopened bill", [{ ...first, reopened: true }]],
+    ["a placed bill that has its receipt", [{ ...first, status: "placed", invoiceNumber: "A/1" }]],
   ])("%s", async (_, rows) => {
     const { el, log } = await openBox(rows);
     await expect.poll(() => finishRefusal(el)).toContain(STILL_UNPAID);

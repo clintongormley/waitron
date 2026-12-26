@@ -15,6 +15,7 @@ import type { MenuStateAnswer } from "../api/menu-api.js";
 import type { TillSaleResult } from "../api/payments-api.js";
 import { newOrderItems } from "../state/new-order-count.js";
 import { t } from "../i18n/t.js";
+import { paidOpenBill } from "../state/bill-state.js";
 import type { BillDiscountsController } from "../state/bill-discounts-controller.js";
 import type { CounterError } from "../state/counter-error.js";
 import {
@@ -51,7 +52,7 @@ import { BILL_LEFT_REFUSALS } from "../state/table-refusals.js";
 import type { SettlementDocument } from "../state/till-app-types.js";
 import type { TillMenuOffers } from "../state/till-menu-offers.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
-import { dishesKey } from "../till-app-helpers.js";
+import { dishesKey, type ReadBills } from "../till-app-helpers.js";
 import type { PayLine } from "../widgets/bill-pay-dialog.js";
 import type { LateSendPurpose } from "../widgets/late-send-dialog.js";
 import {
@@ -117,7 +118,7 @@ export interface TableDraftSendHost {
   reloadTables(): Promise<void>;
   retakePartyFromFloor(): Promise<boolean>;
   loadTabLines(): Promise<boolean>;
-  loadPartyBills(): Promise<unknown>;
+  loadPartyBills(): Promise<Pick<ReadBills, "bills">>;
   openBillPaying(way: "whole", lines: PayLine[]): Promise<BillPaying | null>;
   payLinesOnScreen(): PayLine[];
   returnToFloor(): void;
@@ -417,11 +418,13 @@ export class TableDraftSend {
       this.#followDraft(tabId, followUp.landedOn);
     }
     await this.host.loadTabLines();
-    if (this.host.orderParty !== null) await this.host.loadPartyBills();
+    const read = this.host.orderParty === null ? null : await this.host.loadPartyBills();
     if (!live() || store.lineCount > 0 || draft === undefined) return;
     if (followUp === "find-tab" || this.host.activeTableId !== tableId) return;
     if (intent === "pay-and-send") {
-      if (!this.host.hasLeftOrder(tabId, visit))
+      const bill = read?.bills?.find((row) => row.workingOrderId === tabId);
+      const paid = bill && paidOpenBill(bill, undefined, { dishes: true, unsent: false });
+      if (!paid && !this.host.hasLeftOrder(tabId, visit))
         await this.host.openBillPaying("whole", this.host.payLinesOnScreen());
       return;
     }

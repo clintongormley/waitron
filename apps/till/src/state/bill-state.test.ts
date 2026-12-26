@@ -9,8 +9,10 @@ import {
   billLabelInText,
   billName,
   billToShow,
+  canCloseRefundedZeroBill,
   finishBlocker,
   leftToPay,
+  mayClosePaid,
   paidOpenBill,
   paymentsHoldMoney,
   printBillOffered,
@@ -202,7 +204,12 @@ describe("stillToPay", () => {
       false,
     ],
     ["a placed bill", { status: "placed", outstanding: "10.00" }, true],
-    ["a placed bill answering zero", { status: "placed", outstanding: "0.00" }, true],
+    [
+      "a placed bill answering zero that has its receipt",
+      { status: "placed", outstanding: "0.00", invoiceNumber: "A/1" },
+      true,
+    ],
+    ["a placed bill at zero with no receipt", { status: "placed", outstanding: "0.00" }, false],
     ["a settled bill", { status: "settled", outstanding: "0.00" }, false],
     ["an abandoned bill", { status: "abandoned", outstanding: "10.00" }, false],
   ] as const)("%s: %#", (_, over, expected) => {
@@ -518,6 +525,13 @@ describe("finishBlocker", () => {
     const waiting = { ...covered, reserved: "10.00" };
     expect(finishBlocker([waiting, over], undefined)).toBe(waiting);
   });
+
+  it("names an exactly paid order sent from a Counter after one paid over its total, until it has its receipt", () => {
+    const sent = bill({ workingOrderId: "wo-sent", status: "placed", outstanding: "0.00" });
+    expect(finishBlocker([sent, over], undefined)).toBe(over);
+    const printed = { ...sent, invoiceNumber: "A/1" };
+    expect(finishBlocker([printed, over], undefined)).toBe(printed);
+  });
 });
 
 describe("paidOpenBill", () => {
@@ -537,6 +551,8 @@ describe("paidOpenBill", () => {
     const free = bill({ total: "0.00", outstanding: "0.00" });
     expect(paidOpenBill(free, undefined, sent)).toBe(true);
     expect(paidOpenBill(free, undefined, { ...sent, dishes: false })).toBe(false);
+    expect(paidOpenBill({ ...paid, status: "placed" }, undefined, sent)).toBe(true);
+    expect(paidOpenBill({ ...free, status: "placed" }, undefined, sent)).toBe(true);
   });
 
   it.each<[string, Partial<PartyBill>]>([
@@ -545,7 +561,8 @@ describe("paidOpenBill", () => {
     ["is overpaid", { overpaid: "1.00" }],
     ["was reopened", { reopened: true }],
     ["is closed", { status: "settled" }],
-    ["is printed", { status: "placed" }],
+    ["is printed", { status: "placed", invoiceNumber: "A/1" }],
+    ["was sent from a Counter and owes", { status: "placed", outstanding: "1.00" }],
     ["is cancelled", { cancelled: true }],
     ["holds money with nothing on it to pay for", { total: "0.00", holdsMoney: true }],
   ])("is not a bill that %s", (_, over) => {
@@ -563,6 +580,44 @@ describe("paidOpenBill", () => {
     expect(paidOpenBill(paid, refund("pending"), sent)).toBe(false);
     const card = balanceOf({ workingOrderId: "wo-1", outstanding: "0.00", reserved: "10.00" });
     expect(paidOpenBill(paid, card, sent)).toBe(false);
+  });
+});
+
+describe("a bill of 0.00 whose money was all given back", () => {
+  const given = bill({ total: "0.00", outstanding: "0.00", hasPayments: true });
+  const refunded = paymentOf({
+    applied: "10.00",
+    refunds: [{ state: "completed", appliedAmount: "10.00", tipAmount: "0.00" } as BillRefundView],
+  });
+  const balance = (over: Parameters<typeof balanceOf>[0]) =>
+    balanceOf({
+      workingOrderId: "wo-1",
+      total: "0.00",
+      outstanding: "0.00",
+      payments: [refunded],
+      ...over,
+    });
+
+  it.each(["open", "placed"] as const)("may close while %s with no receipt", (status) => {
+    const row = { ...given, status };
+    for (const read of [null, balance({ status })]) {
+      expect(canCloseRefundedZeroBill(row, read)).toBe(true);
+      expect(mayClosePaid(row, read)).toBe(true);
+    }
+  });
+
+  it("may not close once placed with its receipt, as either read says", () => {
+    const row = { ...given, status: "placed" as const };
+    const issued = { ...row, invoiceNumber: "A/1" };
+    const read = balance({ status: "placed", saleId: "sale-1" });
+    for (const [one, other] of [
+      [issued, null],
+      [issued, balance({ status: "placed" })],
+      [row, read],
+    ] as const) {
+      expect(canCloseRefundedZeroBill(one, other)).toBe(false);
+      expect(mayClosePaid(one, other)).toBe(false);
+    }
   });
 });
 

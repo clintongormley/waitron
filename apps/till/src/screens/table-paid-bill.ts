@@ -96,6 +96,9 @@ export function tablePaidBillTill(app: TillApp["viewOptions"]): PaidBillCloseTil
     },
     request: (billId) => ({
       ...counterZeroTender(app.takesCash(), bill.capabilities),
+      ...(bill.partyBills.find((row) => row.workingOrderId === billId)?.status === "placed"
+        ? { sent: true }
+        : {}),
       expectedEdit: editOf(billId),
       dining: app.dining().tableBillDining(billId),
       shownInvoice: shownInvoiceFor(app.payInvoiceFacts(), billId),

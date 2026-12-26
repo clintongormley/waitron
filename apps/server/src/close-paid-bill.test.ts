@@ -25,6 +25,7 @@ import { billRefundFields } from "./testing/bill-payment-fixture.js";
 import {
   fiscalRecordCount,
   inTx,
+  moveCounterBillTo,
   provisionBillVenue,
   refundCashAsManager,
   seatedWith,
@@ -73,6 +74,7 @@ import {
   reopeningsOf,
   revisionOf,
   salesSince,
+  serve,
 } from "./testing/split-after-print-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { offerProducts } from "./testing/zone-offers.js";
@@ -1048,6 +1050,70 @@ describe("a change by staff that leaves a Counter order with nothing to pay", ()
   );
 });
 
+async function closeTheDay(id: string) {
+  const venueClock = await inTx(venue, (tx) => readVenueClock(tx));
+  const { endAt } = businessDayBounds(venueClock, businessDayAt(venueClock, new Date()));
+  const deps = {
+    admission: testTradingAdmission(),
+    db: venue.db,
+    backend: venue.backend,
+    clock: clockAt(new Date(Date.parse(endAt) + 60_000).toISOString()),
+  };
+  const rule = { dayStartedAt: new Date(endAt), venueClock };
+  return withTransaction(venue.db, (tx) =>
+    issueBillAtClose(tx, deps, closeOfDayConfig(venue.cfg), id, rule),
+  );
+}
+
+describe("a sent Counter order that owes nothing, moved to a table", () => {
+  const nothingOwed = [["free"], ["exactly paid"]] as const;
+
+  async function movedToTable(owing: "free" | "exactly paid") {
+    const id = await sentCounterOrder(venue, sendFirst, ["Tarta"], {
+      givenAway: owing === "free" ? [1] : [],
+    });
+    if (owing === "exactly paid") await storeCash(venue, id, "18.00");
+    const party = await seatedWith(venue);
+    await moveCounterBillTo(venue, id, party);
+    expect(await statusOf(venue, id)).toBe("placed");
+    expect(filedOf(venue, id)).toEqual([]);
+    return { ...party, id };
+  }
+
+  it.each(nothingOwed)(
+    "%s, is closed once by the button and lets its table finish",
+    async (owing) => {
+      const { id, partyId } = await movedToTable(owing);
+      const finish = () =>
+        send(venue.app, venue.cookie, "POST", `/api/parties/${partyId}/finish`, {
+          expectedPartyRevision: revisionOf(venue, partyId),
+        });
+      const before = fiscalRecordCount(venue);
+      expect((await serve(venue, { partyId }, id)).status).toBe(200);
+      expect(await finish()).toMatchObject({
+        status: 409,
+        json: { code: "party.bill_outstanding" },
+      });
+
+      expect(await press(id)).toMatchObject({ status: 200, json: { outcome: "settled" } });
+      expect((await press(id)).status).toBe(200);
+      expect(fiscalRecordCount(venue)).toBe(before + 1);
+      expect(await statusOf(venue, id)).toBe("settled");
+      expect((await finish()).status).toBe(200);
+      expect(fiscalRecordCount(venue)).toBe(before + 1);
+    },
+  );
+
+  it.each(nothingOwed)("%s, is closed once by the day close", async (owing) => {
+    const { id } = await movedToTable(owing);
+    const before = fiscalRecordCount(venue);
+    expect(await closeTheDay(id)).toMatchObject({ kind: "issued" });
+    expect(await closeTheDay(id)).toEqual({ kind: "not_due" });
+    expect(fiscalRecordCount(venue)).toBe(before + 1);
+    expect(await statusOf(venue, id)).toBe("settled");
+  });
+});
+
 describe("a bill Pay for items reopened and left open, its card declined", () => {
   /** An 18.00 and a 10.00 dish printed, `held` stored, then the card for the first declined. */
   async function reopenedByPayForItems(held?: string) {
@@ -1076,21 +1142,6 @@ describe("a bill Pay for items reopened and left open, its card declined", () =>
     expect(paid.json).toMatchObject({ payment: { outcome: "declined" } });
     expect(reopeningsOf(venue, id)).toEqual([null]);
     return id;
-  }
-
-  async function closeTheDay(id: string) {
-    const venueClock = await inTx(venue, (tx) => readVenueClock(tx));
-    const { endAt } = businessDayBounds(venueClock, businessDayAt(venueClock, new Date()));
-    const deps = {
-      admission: testTradingAdmission(),
-      db: venue.db,
-      backend: venue.backend,
-      clock: clockAt(new Date(Date.parse(endAt) + 60_000).toISOString()),
-    };
-    const rule = { dayStartedAt: new Date(endAt), venueClock };
-    return withTransaction(venue.db, (tx) =>
-      issueBillAtClose(tx, deps, closeOfDayConfig(venue.cfg), id, rule),
-    );
   }
 
   it.each([

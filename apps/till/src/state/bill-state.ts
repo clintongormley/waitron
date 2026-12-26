@@ -56,9 +56,14 @@ export function owing(bill: Pick<PartyBill, "status">): boolean {
   return bill.status === "open" || bill.status === "placed";
 }
 
+/** Open, or sent from a Counter with no receipt yet: `issued` names the receipt it has. */
+export function awaitsReceipt(status: PartyBill["status"], issued: string | undefined): boolean {
+  return status === "open" || (status === "placed" && issued === undefined);
+}
+
 /** The bill Finish table's refusal names: an open or placed one owing money, waiting for a card, or
  * reopened with payments on it first, then one paid over its total, closed or not, then an open bill
- * with nothing left to pay, which may hold no dish, and Finish does not wait for a bill with no dish
+ * (or {@link awaitsReceipt}) with nothing left to pay: Finish does not wait for one with no dish
  * (`billOwes`, apps/server/src/party-close.ts); within each, a bill other than `shownId` first, as
  * the bill on screen is charged below. */
 export function finishBlocker(
@@ -69,7 +74,7 @@ export function finishBlocker(
     (bill) => !bill.leftUnpaid && (owing(bill) || overpaidOf(bill) !== null),
   );
   const nothingToPay = (bill: PartyBill) =>
-    bill.status === "open" &&
+    awaitsReceipt(bill.status, bill.invoiceNumber) &&
     isZeroDecimal(decimal(bill.outstanding)) &&
     reservedOf(bill) === null &&
     !(bill.reopened && bill.hasPayments);
@@ -135,12 +140,12 @@ export function printBillOffered(
  * refusal of Finish table handles it.
  */
 export function stillToPay(
-  bill: Pick<PartyBill, "status" | "outstanding" | "leftUnpaid" | "overpaid">,
+  bill: Pick<PartyBill, "status" | "outstanding" | "leftUnpaid" | "overpaid" | "invoiceNumber">,
 ): boolean {
   return (
     !bill.leftUnpaid &&
-    (bill.status === "placed" ||
-      (bill.status === "open" &&
+    ((bill.status === "placed" && bill.invoiceNumber !== undefined) ||
+      (awaitsReceipt(bill.status, bill.invoiceNumber) &&
         (compareDecimal(decimal(bill.outstanding), decimal("0")) !== 0 ||
           overpaidOf(bill) !== null)))
   );
@@ -238,7 +243,7 @@ export function paymentsHoldMoney(
 /** The zero-total close can reuse the bill's history once all its money has gone back. */
 export function canCloseRefundedZeroBill(bill: PartyBill, balance: BillBalance | null): boolean {
   if (
-    bill.status !== "open" ||
+    !awaitsReceipt(bill.status, bill.invoiceNumber) ||
     !bill.hasPayments ||
     !isZeroDecimal(decimal(bill.total)) ||
     !isZeroDecimal(decimal(bill.outstanding))
@@ -246,7 +251,7 @@ export function canCloseRefundedZeroBill(bill: PartyBill, balance: BillBalance |
     return false;
   if (balance?.workingOrderId !== bill.workingOrderId) return bill.holdsMoney !== true;
   return (
-    balance.status === "open" &&
+    awaitsReceipt(balance.status, balance.saleId) &&
     isZeroDecimal(decimal(balance.total)) &&
     isZeroDecimal(decimal(balance.outstanding)) &&
     !paymentsHoldMoney(balance.payments) &&
@@ -256,10 +261,10 @@ export function canCloseRefundedZeroBill(bill: PartyBill, balance: BillBalance |
   );
 }
 
-/** An open bill, not reopened, that no refund under way or money still held keeps from closing. */
+/** A bill {@link awaitsReceipt} names, not reopened, that no refund or money still held keeps open. */
 export function mayClosePaid(bill: PartyBill, balance: BillBalance | null): boolean {
   return (
-    bill.status === "open" &&
+    awaitsReceipt(bill.status, bill.invoiceNumber) &&
     !bill.reopened &&
     !bill.cancelled &&
     (!bill.hasPayments ||
