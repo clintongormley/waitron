@@ -53,6 +53,7 @@ describe("the public surface", () => {
         "leaveTipLists",
         "readTipHistory",
         "readTipMinutes",
+        "readPersonalTipAssignments",
         "saveTipChoice",
         "tipChoiceOn",
         "tipOptions",

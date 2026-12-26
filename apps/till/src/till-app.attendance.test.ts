@@ -112,9 +112,10 @@ describe("till attendance at sign-in and Clock in", () => {
   it("keeps the assigned department visible after refusal and lets staff retry", async () => {
     const state = { ...clockState("working", "in"), tipDepartments, currentTipDepartment: "bar" };
     const f = await clockApp({ state });
+    const retry = deferred<TillClockState>();
     f.api.changeClockDepartment
       .mockRejectedValueOnce(new Error())
-      .mockRejectedValueOnce({ code: NO_BOX_ANSWERING })
+      .mockReturnValueOnce(retry.promise)
       .mockResolvedValue({ ...state, currentTipDepartment: "deli" });
     await signIn(f.el);
     await working(f.el);
@@ -129,6 +130,8 @@ describe("till attendance at sign-in and Clock in", () => {
     await expect.element(deli).toBeVisible();
     expect(row.value).toBe("Bar");
     await deli.click();
+    await expect.element(page.getByText(en["first_read.failed"])).not.toBeInTheDocument();
+    retry.reject({ code: NO_BOX_ANSWERING });
     await vi.waitFor(() =>
       expect(menu.querySelector("till-own-account-editor")!.shadowRoot!.textContent).toContain(
         en["server.none_answering"],

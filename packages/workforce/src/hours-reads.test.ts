@@ -1,3 +1,4 @@
+import * as venueService from "@waitron/venue-service";
 import * as scheduleReads from "./schedule-reads.js";
 import { setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
 import { sql } from "drizzle-orm";
@@ -1224,7 +1225,9 @@ it("counts a shared cook only during each service, but a single assignment for t
       );
       return days.get("2026-01-05")?.get(f.personId);
     });
+  using moments = vi.spyOn(venueService, "serviceMomentAt");
   expect(await count("deli")).toBe(240);
+  expect(moments.mock.calls.length).toBeLessThan(10);
   expect(await count("restaurant")).toBe(720);
   expect(await count("deli", ["deli"])).toBe(720);
   expect(await count("restaurant", ["deli"])).toBeUndefined();
@@ -1349,14 +1352,12 @@ it.each(["legacy", "published", "later"])("prep and late work, rota: %s", async 
       await f.backend.clockIn(tx, { ...f.event("2026-01-05T22:00:00Z"), clock });
       await tx.delete(shifts).where(eq(shifts.rosterVersionId, rosterVersionId));
       await f.backend.clockOut(tx, f.event("2026-01-06T03:00:00Z"));
-      await tx
-        .insert(shifts)
-        .values({
-          ...common,
-          departmentId: "bar",
-          startsAt: "2026-01-06T08:00:00Z",
-          endsAt: "2026-01-06T09:00:00Z",
-        });
+      await tx.insert(shifts).values({
+        ...common,
+        departmentId: "bar",
+        startsAt: "2026-01-06T08:00:00Z",
+        endsAt: "2026-01-06T09:00:00Z",
+      });
       const next = await api.clockTipOptions(
         tx,
         f.personId,

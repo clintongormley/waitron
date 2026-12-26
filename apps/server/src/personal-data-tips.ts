@@ -6,8 +6,7 @@ import {
   type WaitronModule,
 } from "@waitron/module";
 import { businessDayAt } from "@waitron/shared";
-import { eq } from "drizzle-orm";
-import { readTipHistory, timeEntries, tipAssignments } from "@waitron/workforce";
+import { readTipHistory, readPersonalTipAssignments } from "@waitron/workforce";
 import { groupBy } from "./group-by.js";
 import { readDailyTips, tipTotals } from "./tip-shares.js";
 
@@ -37,26 +36,13 @@ export function tipsPersonalData(
                 if (member.personId === personId)
                   memberships.push({ department, from: member.from, endsBefore: member.until });
             }
-            const records = await db
-              .select({ start: timeEntries.eventAt, changes: tipAssignments.changes })
-              .from(tipAssignments)
-              .innerJoin(timeEntries, eq(timeEntries.id, tipAssignments.entryId))
-              .where(eq(timeEntries.personId, personId))
-              .orderBy(timeEntries.eventAt);
             const clock = await readVenueClock(db);
-            const assignments = records.flatMap(({ start, changes }) => {
-              const day = businessDayAt(clock, new Date(start));
-              const listed = memberships
-                .filter((m) => m.from <= day && (!m.endsBefore || day < m.endsBefore))
-                .map((m) => m.department);
-              const rows = changes.map((change) => ({
-                from: change.at ? new Date(change.at).toISOString() : start,
-                departments: change.departments?.map((id) => labels.get(id)) ?? listed,
-              }));
-              if (changes[0]?.at !== 0 && listed.length)
-                rows.unshift({ from: start, departments: listed });
-              return rows;
-            });
+            const assignments = (await readPersonalTipAssignments(db, clock, personId)).map(
+              ({ from, departments }) => ({
+                from,
+                departments: departments.map((id) => labels.get(id)),
+              }),
+            );
             const file = (shares: unknown[]) => [
               jsonFile("tips.json", { memberships, assignments, shares }),
             ];

@@ -244,6 +244,9 @@ it("returns the payment tip and kept excess to their separate trading days' list
     );
     return build();
   };
+  expect(JSON.parse(String((await download(ana))[0]!.content)).assignments).toEqual([
+    { from: first + "T10:00:00.000Z", departments: ["Deli"] },
+  ]);
   for (const entry of await db.select().from(workforce.timeEntries)) {
     if (entry.entryKind !== "in") continue;
     await db.insert(workforce.tipAssignments).values({
@@ -418,6 +421,232 @@ async function shift(nodeId: string, personId: string, day: string, until: strin
       },
     ]);
 }
+
+it.each(["weekly", "special", "archived"])(
+  "limits shared work to deli service even when the other department took no tips: %s",
+  async (mode) => {
+    const { db } = suite;
+    const venue = await seedVenueWithSeries(db);
+    const cook = await seedPerson(db, { displayName: "Cook" });
+    const clerk = await seedPerson(db, { displayName: "Clerk" });
+    const day = "2026-08-04";
+    const at = day + "T11:00:00.000Z";
+    const [deli, restaurant] = await db
+      .insert(departments)
+      .values(["Deli", "Restaurant"].map((name) => ({ name, tradingName: name })))
+      .returning();
+    const departmentId = deli!.id;
+    const [menu] = await db.insert(menus).values({ name: "Lunch" }).returning();
+    const [period] = await db
+      .insert(menuPeriods)
+      .values({ name: "Lunch", departmentId, menuId: menu!.id })
+      .returning();
+    const [season] = await db
+      .insert(seasons)
+      .values({ name: "Year", startsOn: "01-01" })
+      .returning();
+    await db.insert(openingHours).values({
+      departmentId,
+      seasonId: season!.id,
+      weekday: 2,
+      kind: "period",
+      periodId: period!.id,
+      startsAt: "12:00",
+      endsAt: "16:00",
+    });
+    for (const person of [cook, clerk]) await shift(venue.nodeId, person, day, "18:00");
+    const { orderId } = await seedOpenOrder(db, venue, 1);
+    await seedSale(db, venue, {
+      invoiceNumber: 1,
+      issuedAt: at,
+      workingOrderId: orderId,
+      receipt: {
+        receiptDepartmentId: departmentId,
+        receiptTradingName: "Deli",
+        receiptPrintsTradingName: false,
+      },
+      total: "10.00",
+      lines: [{ vatRate: "10.00", lineTotal: "10.00" }],
+    });
+    await seedBillPayment(
+      db,
+      { workingOrderId: orderId, deviceId: venue.deviceId },
+      { method: "card", applied: "10.00", tip: "18.00", state: "received", at },
+    );
+    await withTransaction(db, async (tx) => {
+      await saveTipChoice(tx, departmentId, day, {
+        method: "hours",
+        from: day,
+        personIds: [cook, clerk],
+      });
+      const clock = {
+        businessDay: day,
+        timeZone: "Europe/Madrid",
+        dayCutover: "05:00",
+        cutoverChanges: [],
+      };
+      const read = async () => tips.tipTotals(await tips.readDailyTips(tx, clock, null));
+      expect((await read()).find((row) => row.personId === cook)?.minutes).toBe(480);
+      await saveTipChoice(tx, restaurant!.id, day, {
+        method: "hours",
+        from: day,
+        personIds: [cook],
+      });
+      if (mode === "special") {
+        await tx.delete(openingHours);
+        const [holiday] = await tx
+          .insert(specialDays)
+          .values({ name: "Holiday", repeatsYearly: true })
+          .returning();
+        const [date] = await tx
+          .insert(specialDayDates)
+          .values({ specialDayId: holiday!.id, date: "2026-12-25" })
+          .returning();
+        await tx.insert(openingHours).values({
+          departmentId,
+          specialDayDateId: date!.id,
+          kind: "closed",
+          startsAt: "12:00",
+          endsAt: "16:00",
+        });
+        expect((await read()).find((r) => r.personId === cook)?.minutes).toBe(480);
+        await tx.update(specialDayDates).set({ date: "2025-08-04" });
+        expect((await read()).find((r) => r.personId === cook)).toBeUndefined();
+        await tx.update(specialDayDates).set({ date: "2026-12-25" });
+        await tips.saveTipOpenings(tx, clock, day);
+        await tx.insert(openingHours).values({
+          departmentId,
+          seasonId: season!.id,
+          weekday: 2,
+          kind: "period",
+          periodId: period!.id,
+          startsAt: "12:00",
+          endsAt: "16:00",
+        });
+        expect((await read()).find((r) => r.personId === cook)?.minutes).toBe(480);
+        return;
+      }
+      if (mode === "archived") {
+        await tx
+          .update(departments)
+          .set({ active: false })
+          .where(eq(departments.id, restaurant!.id));
+        await tips.saveTipOpenings(tx, clock, day);
+        expect((await read()).find((r) => r.personId === cook)?.minutes).toBe(480);
+        const entry = (await tx.select().from(workforce.timeEntries)).find(
+          (e) => e.personId === cook && e.entryKind === "in",
+        )!;
+        await tx.insert(workforce.tipAssignments).values({
+          entryId: entry.id,
+          changes: [
+            { at: 0, departments: [departmentId, restaurant!.id], by: cook, recordedAt: at },
+          ],
+        });
+        expect((await read()).find((r) => r.personId === cook)?.minutes).toBe(480);
+        return;
+      }
+      expect(await read()).toEqual(
+        expect.arrayContaining([
+          { departmentId, personId: cook, minutes: 240, cents: 600 },
+          { departmentId, personId: clerk, minutes: 480, cents: 1200 },
+        ]),
+      );
+      await tips.saveTipOpenings(tx, clock, day);
+      await tx.update(departments).set({ active: false }).where(eq(departments.id, restaurant!.id));
+      await tx.delete(openingHours).where(eq(openingHours.departmentId, departmentId));
+      await tips.saveTipOpenings(tx, clock, day);
+      expect((await read()).find((row) => row.personId === cook)).toMatchObject({
+        minutes: 240,
+        cents: 600,
+      });
+    });
+  },
+);
+
+it("shares the restaurant's 60 and deli's 24 using the cook's eight and four hours", async () => {
+  const { db } = suite;
+  const venue = await seedVenueWithSeries(db);
+  const day = "2026-08-04",
+    at = day + "T11:00:00.000Z";
+  const ana = await seedPerson(db, { displayName: "Ana" }),
+    cook = await seedPerson(db, { displayName: "Lucia" }),
+    marc = await seedPerson(db, { displayName: "Marc" }),
+    sofia = await seedPerson(db, { displayName: "Sofia" });
+  await shift(venue.nodeId, ana, day, "18:00");
+  await shift(venue.nodeId, cook, day, "20:00", "12:00");
+  await shift(venue.nodeId, marc, day, "12:00", "08:00");
+  await shift(venue.nodeId, marc, day, "20:00", "16:00");
+  await shift(venue.nodeId, sofia, day, "16:00", "08:00");
+  const [season] = await db.insert(seasons).values({ name: "Year", startsOn: "01-01" }).returning();
+  const [menu] = await db.insert(menus).values({ name: "Lunch" }).returning();
+  for (const entry of await db
+    .select()
+    .from(workforce.timeEntries)
+    .where(eq(workforce.timeEntries.personId, marc))) {
+    if (entry.entryKind !== "in") continue;
+    await db.insert(workforce.tipAssignments).values({
+      entryId: entry.id,
+      changes: [
+        {
+          at: 0,
+          departments: [entry.eventAt.includes("T08:") ? "deli" : "restaurant"],
+          recordedAt: entry.eventAt,
+          by: marc,
+        },
+      ],
+    });
+  }
+  for (const [id, n, tip, startsAt, endsAt, person] of [
+    ["restaurant", 1, "60.00", "12:00", "00:00", ana],
+    ["deli", 2, "24.00", "10:00", "18:00", sofia],
+  ] as const) {
+    await db.insert(departments).values({ id, name: id, tradingName: id });
+    const [period] = await db
+      .insert(menuPeriods)
+      .values({ departmentId: id, menuId: menu!.id, name: id })
+      .returning();
+    await db.insert(openingHours).values({
+      departmentId: id,
+      seasonId: season!.id,
+      weekday: 2,
+      kind: "period",
+      periodId: period!.id,
+      startsAt,
+      endsAt,
+    });
+    const { orderId } = await seedOpenOrder(db, venue, n);
+    await seedSale(db, venue, {
+      invoiceNumber: n,
+      issuedAt: at,
+      workingOrderId: orderId,
+      receipt: { receiptDepartmentId: id, receiptTradingName: id, receiptPrintsTradingName: false },
+      total: "10.00",
+      lines: [{ vatRate: "10.00", lineTotal: "10.00" }],
+    });
+    await seedBillPayment(
+      db,
+      { workingOrderId: orderId, deviceId: venue.deviceId },
+      { method: "card", applied: "10.00", tip, state: "received", at },
+    );
+    await withTransaction(db, (tx) =>
+      saveTipChoice(tx, id, day, { method: "hours", from: day, personIds: [cook, marc, person] }),
+    );
+  }
+  const totals = tips.tipTotals(
+    await tips.readDailyTips(
+      db,
+      { businessDay: day, timeZone: "Europe/Madrid", dayCutover: "05:00", cutoverChanges: [] },
+      null,
+    ),
+  );
+  expect(totals.reduce((sum, row) => sum + row.cents, 0)).toBe(8400);
+  expect(totals).toEqual(
+    expect.arrayContaining([
+      { personId: cook, departmentId: "restaurant", minutes: 480, cents: 2400 },
+      { personId: cook, departmentId: "deli", minutes: 240, cents: 600 },
+    ]),
+  );
+});
 
 it.each([false, true])("only service here counts (bar: %s)", async (multiple) => {
   const { db } = suite;
@@ -719,218 +948,4 @@ it("keeps the departments and their hours distinct after one closes", async () =
     [day, day, "Ana", "Deli", "By hours", { number: "2.00" }, { number: "3.00" }],
     [day, day, "Ana", "Restaurant", "By hours", { number: "2.00" }, { number: "5.00" }],
   ]);
-});
-
-it.each(["weekly", "special", "archived"])(
-  "limits shared work to deli service even when the other department took no tips: %s",
-  async (mode) => {
-    const { db } = suite;
-    const venue = await seedVenueWithSeries(db);
-    const cook = await seedPerson(db, { displayName: "Cook" });
-    const clerk = await seedPerson(db, { displayName: "Clerk" });
-    const day = "2026-08-04";
-    const at = day + "T11:00:00.000Z";
-    const [deli, restaurant] = await db
-      .insert(departments)
-      .values(["Deli", "Restaurant"].map((name) => ({ name, tradingName: name })))
-      .returning();
-    const departmentId = deli!.id;
-    const [menu] = await db.insert(menus).values({ name: "Lunch" }).returning();
-    const [period] = await db
-      .insert(menuPeriods)
-      .values({ name: "Lunch", departmentId, menuId: menu!.id })
-      .returning();
-    const [season] = await db
-      .insert(seasons)
-      .values({ name: "Year", startsOn: "01-01" })
-      .returning();
-    await db.insert(openingHours).values({
-      departmentId,
-      seasonId: season!.id,
-      weekday: 2,
-      kind: "period",
-      periodId: period!.id,
-      startsAt: "12:00",
-      endsAt: "16:00",
-    });
-    for (const person of [cook, clerk]) await shift(venue.nodeId, person, day, "18:00");
-    const { orderId } = await seedOpenOrder(db, venue, 1);
-    await seedSale(db, venue, {
-      invoiceNumber: 1,
-      issuedAt: at,
-      workingOrderId: orderId,
-      receipt: {
-        receiptDepartmentId: departmentId,
-        receiptTradingName: "Deli",
-        receiptPrintsTradingName: false,
-      },
-      total: "10.00",
-      lines: [{ vatRate: "10.00", lineTotal: "10.00" }],
-    });
-    await seedBillPayment(
-      db,
-      { workingOrderId: orderId, deviceId: venue.deviceId },
-      { method: "card", applied: "10.00", tip: "18.00", state: "received", at },
-    );
-    await withTransaction(db, async (tx) => {
-      await saveTipChoice(tx, departmentId, day, {
-        method: "hours",
-        from: day,
-        personIds: [cook, clerk],
-      });
-      const clock = {
-        businessDay: day,
-        timeZone: "Europe/Madrid",
-        dayCutover: "05:00",
-        cutoverChanges: [],
-      };
-      const read = async () => tips.tipTotals(await tips.readDailyTips(tx, clock, null));
-      expect((await read()).find((row) => row.personId === cook)?.minutes).toBe(480);
-      await saveTipChoice(tx, restaurant!.id, day, {
-        method: "hours",
-        from: day,
-        personIds: [cook],
-      });
-      if (mode === "special") {
-        await tx.delete(openingHours);
-        const [holiday] = await tx.insert(specialDays).values({ name: "Holiday" }).returning();
-        const [date] = await tx
-          .insert(specialDayDates)
-          .values({ specialDayId: holiday!.id, date: "2026-12-25" })
-          .returning();
-        await tx.insert(openingHours).values({
-          departmentId,
-          specialDayDateId: date!.id,
-          kind: "closed",
-          startsAt: "12:00",
-          endsAt: "16:00",
-        });
-        expect((await read()).find((r) => r.personId === cook)?.minutes).toBe(480);
-        await tips.saveTipOpenings(tx, clock, day);
-        await tx.insert(openingHours).values({
-          departmentId,
-          seasonId: season!.id,
-          weekday: 2,
-          kind: "period",
-          periodId: period!.id,
-          startsAt: "12:00",
-          endsAt: "16:00",
-        });
-        expect((await read()).find((r) => r.personId === cook)?.minutes).toBe(480);
-        return;
-      }
-      if (mode === "archived") {
-        await tx
-          .update(departments)
-          .set({ active: false })
-          .where(eq(departments.id, restaurant!.id));
-        await tips.saveTipOpenings(tx, clock, day);
-        expect((await read()).find((r) => r.personId === cook)?.minutes).toBe(480);
-        return;
-      }
-      expect(await read()).toEqual(
-        expect.arrayContaining([
-          { departmentId, personId: cook, minutes: 240, cents: 600 },
-          { departmentId, personId: clerk, minutes: 480, cents: 1200 },
-        ]),
-      );
-      await tips.saveTipOpenings(tx, clock, day);
-      await tx.update(departments).set({ active: false }).where(eq(departments.id, restaurant!.id));
-      await tx.delete(openingHours).where(eq(openingHours.departmentId, departmentId));
-      await tips.saveTipOpenings(tx, clock, day);
-      expect((await read()).find((row) => row.personId === cook)).toMatchObject({
-        minutes: 240,
-        cents: 600,
-      });
-    });
-  },
-);
-
-it("shares the restaurant's 60 and deli's 24 using the cook's eight and four hours", async () => {
-  const { db } = suite;
-  const venue = await seedVenueWithSeries(db);
-  const day = "2026-08-04",
-    at = day + "T11:00:00.000Z";
-  const ana = await seedPerson(db, { displayName: "Ana" }),
-    cook = await seedPerson(db, { displayName: "Lucia" }),
-    marc = await seedPerson(db, { displayName: "Marc" }),
-    sofia = await seedPerson(db, { displayName: "Sofia" });
-  await shift(venue.nodeId, ana, day, "18:00");
-  await shift(venue.nodeId, cook, day, "20:00", "12:00");
-  await shift(venue.nodeId, marc, day, "12:00", "08:00");
-  await shift(venue.nodeId, marc, day, "20:00", "16:00");
-  await shift(venue.nodeId, sofia, day, "16:00", "08:00");
-  const [season] = await db.insert(seasons).values({ name: "Year", startsOn: "01-01" }).returning();
-  const [menu] = await db.insert(menus).values({ name: "Lunch" }).returning();
-  for (const entry of await db
-    .select()
-    .from(workforce.timeEntries)
-    .where(eq(workforce.timeEntries.personId, marc))) {
-    if (entry.entryKind !== "in") continue;
-    await db
-      .insert(workforce.tipAssignments)
-      .values({
-        entryId: entry.id,
-        changes: [
-          {
-            at: 0,
-            departments: [entry.eventAt.includes("T08:") ? "deli" : "restaurant"],
-            recordedAt: entry.eventAt,
-            by: marc,
-          },
-        ],
-      });
-  }
-  for (const [id, n, tip, startsAt, endsAt, person] of [
-    ["restaurant", 1, "60.00", "12:00", "00:00", ana],
-    ["deli", 2, "24.00", "10:00", "18:00", sofia],
-  ] as const) {
-    await db.insert(departments).values({ id, name: id, tradingName: id });
-    const [period] = await db
-      .insert(menuPeriods)
-      .values({ departmentId: id, menuId: menu!.id, name: id })
-      .returning();
-    await db
-      .insert(openingHours)
-      .values({
-        departmentId: id,
-        seasonId: season!.id,
-        weekday: 2,
-        kind: "period",
-        periodId: period!.id,
-        startsAt,
-        endsAt,
-      });
-    const { orderId } = await seedOpenOrder(db, venue, n);
-    await seedSale(db, venue, {
-      invoiceNumber: n,
-      issuedAt: at,
-      workingOrderId: orderId,
-      receipt: { receiptDepartmentId: id, receiptTradingName: id, receiptPrintsTradingName: false },
-      total: "10.00",
-      lines: [{ vatRate: "10.00", lineTotal: "10.00" }],
-    });
-    await seedBillPayment(
-      db,
-      { workingOrderId: orderId, deviceId: venue.deviceId },
-      { method: "card", applied: "10.00", tip, state: "received", at },
-    );
-    await withTransaction(db, (tx) =>
-      saveTipChoice(tx, id, day, { method: "hours", from: day, personIds: [cook, marc, person] }),
-    );
-  }
-  const totals = tips.tipTotals(
-    await tips.readDailyTips(
-      db,
-      { businessDay: day, timeZone: "Europe/Madrid", dayCutover: "05:00", cutoverChanges: [] },
-      null,
-    ),
-  );
-  expect(totals.reduce((sum, row) => sum + row.cents, 0)).toBe(8400);
-  expect(totals).toEqual(
-    expect.arrayContaining([
-      { personId: cook, departmentId: "restaurant", minutes: 480, cents: 2400 },
-      { personId: cook, departmentId: "deli", minutes: 240, cents: 600 },
-    ]),
-  );
 });

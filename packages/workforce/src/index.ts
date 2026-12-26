@@ -198,6 +198,7 @@ export {
   readPersonHours,
   readManagerHours,
   readTipMinutes,
+  readPersonalTipAssignments,
   countMonthlyHoursIssues,
   readMissingTimes,
 } from "./hours-reads.js";

@@ -12,7 +12,12 @@ import { AppError, businessDayAt, type BusinessDayClock } from "@waitron/shared"
 import type { HoursDay, HoursSelection, ManagerHours, PersonHours } from "./attendance-contract.js";
 import { projectAttendanceInboxWork, readAttendanceInboxInputs } from "./attendance-reads.js";
 import { dayApprovalsForPerson } from "./day-approvals.js";
-import { compareEvents, compareRecording, effectiveClockEntries } from "./effective-entries.js";
+import {
+  originalEntry,
+  compareEvents,
+  compareRecording,
+  effectiveClockEntries,
+} from "./effective-entries.js";
 import {
   readClosedPeriodContaining,
   readClosures,
@@ -20,12 +25,17 @@ import {
 } from "./pay-period-reads.js";
 import type { PayPeriodClosure } from "./record-types.js";
 import { readPayPeriodSettings, resolvePayPeriod } from "./pay-periods.js";
-import { projectWorkSessions, type Period } from "./projection.js";
+import { projectWorkSessions, type TimeEntryRecord, type Period } from "./projection.js";
 import { isRecordDate, nextDate } from "./record-dates.js";
 import { entriesFromOpenShift, openShiftsFor } from "./open-shift-context.js";
 import { monthlyIssues } from "./hours-monthly-issues.js";
 import { projectTimeRecord, recordRoot } from "./record-projection.js";
-import { readPeriodEntries, readOutstandingHoursEntries, readTimeRecord } from "./record-reads.js";
+import {
+  readRecordedEntries,
+  readPeriodEntries,
+  readOutstandingHoursEntries,
+  readTimeRecord,
+} from "./record-reads.js";
 import "./errors.js";
 
 interface HoursInput {
@@ -291,23 +301,20 @@ interface TipDepartment {
   openings: ReadonlyMap<string, readonly { start: number; end: number }[]>;
 }
 
-export async function readTipMinutes(
+async function tipResolver(
   tx: Transaction,
   period: Period,
   clock: BusinessDayClock,
-  policy: PaidBreakPolicy | null,
-  departments: readonly TipDepartment[],
+  entries: TimeEntryRecord[],
+  person: string | null,
 ) {
-  // Hours selects by calendar date. A shift before cutover belongs to the previous trading day.
-  const window = { start: period.start, end: nextDate(period.end) };
-  const entries = await readPeriodEntries(tx, { period: window });
-  const active = new Set(
+  const archived = new Set(
     (
       await tx
         .select({ id: venueDepartments.id })
         .from(venueDepartments)
-        .where(eq(venueDepartments.active, true))
-    ).map((row) => row.id),
+        .where(eq(venueDepartments.active, false))
+    ).map((d) => d.id),
   );
   const savedDays = new Map<string, Set<string>>();
   for (const { businessDay, departmentId } of await tx
@@ -325,6 +332,7 @@ export async function readTipMinutes(
     .from(tipMembers)
     .where(
       and(
+        person === null ? undefined : eq(tipMembers.personId, person),
         lt(tipMembers.from, period.end),
         or(isNull(tipMembers.until), gt(tipMembers.until, period.start)),
       ),
@@ -344,16 +352,77 @@ export async function readTipMinutes(
   for (const { personId, shift } of await publishedShifts(
     tx,
     {
-      from: window.start,
-      to: window.end,
+      from: period.start,
+      to: nextDate(period.end),
     },
-    null,
+    person,
   )) {
     const key = businessDayAt(clock, new Date(shift.startsAt)) + personId;
     const dayShifts = rota.get(key) ?? [];
     dayShifts.push(shift);
     rota.set(key, dayShifts);
   }
+
+  return (personId: string, startedAt: string, entryId: string, day: string) => {
+    // With neither a saved day nor a clock-in assignment, today's archive status cannot date the closure.
+    const available = (id: string) =>
+      savedDays.get(day)?.has(id) ?? (!saved.has(entryId) || !archived.has(id));
+    const listed = members
+      .filter((m) => available(m.departmentId))
+      .filter((m) => m.personId === personId && m.from <= day && (!m.until || day < m.until))
+      .map((m) => m.departmentId);
+    const changes = (
+      saved.get(entryId) ?? rotaAssignments(rota.get(day + personId) ?? [], Date.parse(startedAt))
+    ).map(({ at, departments }) => ({
+      at,
+      departments: departments ? departments.filter(available) : listed,
+    }));
+    if (changes[0]?.at !== 0) changes.unshift({ at: 0, departments: listed });
+
+    return changes;
+  };
+}
+
+export async function readPersonalTipAssignments(
+  tx: Transaction,
+  clock: BusinessDayClock,
+  personId: string,
+) {
+  const entries = await readRecordedEntries(tx, { personId });
+  const starts = effectiveClockEntries(entries)
+    .filter((e) => e.entryKind === "in")
+    .sort(compareEvents);
+  if (!starts.length) return [];
+  const byId = new Map(entries.map((e) => [e.entryId, e]));
+  const day = (e: TimeEntryRecord) => businessDayAt(clock, new Date(e.eventAt));
+  const resolve = await tipResolver(
+    tx,
+    { start: day(starts[0]!), end: nextDate(day(starts.at(-1)!)) },
+    clock,
+    entries,
+    personId,
+  );
+  return starts.flatMap((e) =>
+    resolve(personId, e.eventAt, originalEntry(e, byId).entryId, day(e))
+      .filter((change) => change.departments.length)
+      .map((change) => ({
+        from: change.at ? new Date(change.at).toISOString() : e.eventAt,
+        departments: change.departments,
+      })),
+  );
+}
+
+export async function readTipMinutes(
+  tx: Transaction,
+  period: Period,
+  clock: BusinessDayClock,
+  policy: PaidBreakPolicy | null,
+  departments: readonly TipDepartment[],
+) {
+  // Hours selects by calendar date. A shift before cutover belongs to the previous trading day.
+  const window = { start: period.start, end: nextDate(period.end) };
+  const entries = await readPeriodEntries(tx, { period: window });
+  const resolve = await tipResolver(tx, period, clock, entries, null);
   const totals = new Map<string, Map<string, Map<string, number>>>();
   for (const department of departments) totals.set(department.departmentId, new Map());
   function openTime(
@@ -387,14 +456,7 @@ export async function readTipMinutes(
     ({ startedAt, endedAt, personId }, entryId, pauses, credit) => {
       const day = businessDayAt(clock, new Date(startedAt));
       if (day < period.start || day >= period.end) return;
-      const listed = members
-        .filter((m) => (savedDays.get(day) ?? active).has(m.departmentId))
-        .filter((m) => m.personId === personId && m.from <= day && (!m.until || day < m.until))
-        .map((m) => m.departmentId);
-      const changes = (
-        saved.get(entryId) ?? rotaAssignments(rota.get(day + personId) ?? [], Date.parse(startedAt))
-      ).map(({ at, departments }) => ({ at, departments: departments ?? listed }));
-      if (changes[0]?.at !== 0) changes.unshift({ at: 0, departments: listed });
+      const changes = resolve(personId, startedAt, entryId, day);
       for (const department of departments) {
         const { departmentId } = department;
         const days = totals.get(departmentId)!;

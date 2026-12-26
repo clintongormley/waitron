@@ -3,7 +3,7 @@ import { and, eq, inArray, max } from "drizzle-orm";
 import { groupBy } from "./group-by.js";
 import { type BusinessDayClock, businessDayAt, cutoverForBusinessDay } from "@waitron/shared";
 import { keptTipShares } from "./kept-tip-shares.js";
-import { persons, departments, openingHours, specialDayDates, type Transaction } from "@waitron/db";
+import { persons, departments, openingHours, type Transaction } from "@waitron/db";
 import {
   dailyTipShares,
   tipServiceWeights,
@@ -11,7 +11,7 @@ import {
   tipMovements,
   type DailyCloseInput,
 } from "@waitron/reporting";
-import { addDays, rangeSpan, resolveDepartmentsDays } from "@waitron/venue-service";
+import { addDays, rangeSpan, readDayPlan, resolveDepartmentsDays } from "@waitron/venue-service";
 import {
   tipOpenings,
   readMissingTimes,
@@ -84,22 +84,27 @@ async function currentOpenings(
   dates: string[],
 ) {
   const configured = await tx
-    .selectDistinct({ id: openingHours.departmentId, date: specialDayDates.date })
+    .selectDistinct({ id: openingHours.departmentId, special: openingHours.specialDayDateId })
     .from(openingHours)
-    .leftJoin(specialDayDates, eq(openingHours.specialDayDateId, specialDayDates.id))
     .where(inArray(openingHours.departmentId, ids));
+  const plan = await readDayPlan(tx, dates);
   const service = await resolveDepartmentsDays(
     tx,
     [...new Set(configured.map((r) => r.id!))],
     dates,
     input,
+    plan,
   );
   return ids.map((departmentId) => ({
     departmentId,
     openings: new Map(
       [...(service.get(departmentId) ?? [])]
         .filter(([day]) =>
-          configured.some((row) => row.id === departmentId && (!row.date || row.date === day)),
+          configured.some(
+            (row) =>
+              row.id === departmentId &&
+              (!row.special || row.special === plan.special.get(day)?.dateId),
+          ),
         )
         .map(([day, { ranges }]) => [
           day,
