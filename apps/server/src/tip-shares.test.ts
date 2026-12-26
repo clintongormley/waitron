@@ -9,7 +9,8 @@ import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { mountReportApi } from "./report-api.js";
 import { attendanceEntry } from "@waitron/workforce/test/attendance-questions.js";
 import { jobOrigin } from "@waitron/shared";
-import { expect, it } from "vitest";
+import * as workforce from "@waitron/workforce";
+import { expect, it, vi } from "vitest";
 import { billKeptTips, CORE_MIGRATIONS, departments, refunds, withTransaction } from "@waitron/db";
 import { seedPerson } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -124,7 +125,9 @@ it("returns the payment tip and kept excess to their separate trading days' list
     expect((await read(second)).map((r) => Object.fromEntries(r.shares))).toEqual([
       { [marc]: 300 },
     ]);
+    using hours = vi.spyOn(workforce, "readTipMinutes");
     const period = await read(first, returned);
+    expect(hours).toHaveBeenCalledTimes(1);
     expect(period.map((row) => row.businessDay).sort()).toEqual([
       first,
       second,

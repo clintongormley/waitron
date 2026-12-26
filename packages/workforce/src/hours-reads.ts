@@ -2,7 +2,12 @@ import type { PaidBreakPolicy } from "./ruleset.js";
 import { asc } from "drizzle-orm";
 import { type Transaction } from "@waitron/db";
 import { persons } from "@waitron/identity";
-import { AppError, businessDayAt, type BusinessDayClock } from "@waitron/shared";
+import {
+  AppError,
+  businessDayAt,
+  timeZoneOffsetMinutes,
+  type BusinessDayClock,
+} from "@waitron/shared";
 import type { HoursDay, HoursSelection, ManagerHours, PersonHours } from "./attendance-contract.js";
 import { projectAttendanceInboxWork, readAttendanceInboxInputs } from "./attendance-reads.js";
 import { dayApprovalsForPerson } from "./day-approvals.js";
@@ -14,12 +19,12 @@ import {
 } from "./pay-period-reads.js";
 import type { PayPeriodClosure } from "./record-types.js";
 import { readPayPeriodSettings, resolvePayPeriod } from "./pay-periods.js";
-import type { Period } from "./projection.js";
+import { projectWorkSessions, type Period } from "./projection.js";
 import { isRecordDate, nextDate } from "./record-dates.js";
 import { entriesFromOpenShift, openShiftsFor } from "./open-shift-context.js";
 import { monthlyIssues } from "./hours-monthly-issues.js";
 import { projectTimeRecord, recordRoot } from "./record-projection.js";
-import { readOutstandingHoursEntries, readTimeRecord } from "./record-reads.js";
+import { readPeriodEntries, readOutstandingHoursEntries, readTimeRecord } from "./record-reads.js";
 import "./errors.js";
 
 interface HoursInput {
@@ -263,10 +268,17 @@ export async function readTipMinutes(
   period: Period,
   clock: BusinessDayClock,
   policy: PaidBreakPolicy | null,
+  now = new Date(),
 ) {
   // Hours selects by calendar date. A shift before cutover belongs to the previous trading day.
   const window = { start: period.start, end: nextDate(period.end) };
-  const { sessions } = await readTimeRecord(tx, { period: window }, policy);
+  const entries = await readPeriodEntries(tx, { period: window });
+  const today = businessDayAt(clock, now);
+  const sessions = projectWorkSessions(entries, policy, (start) =>
+    Date.parse(start) < now.getTime() && businessDayAt(clock, new Date(start)) === today
+      ? { eventAt: now.toISOString(), offsetMinutes: timeZoneOffsetMinutes(clock.timeZone, now) }
+      : undefined,
+  );
   const days = new Map<string, Map<string, number>>();
   for (const { startedAt, personId, workedMinutes } of sessions) {
     const day = businessDayAt(clock, new Date(startedAt));

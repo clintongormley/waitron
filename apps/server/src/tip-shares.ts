@@ -42,34 +42,35 @@ export async function readDailyTips(
   const rows = [];
   const refundedOrders = movements.flatMap((m) => (m.refundId && m.orderId ? [m.orderId] : []));
   const kept = await keptTipShares(tx, [...new Set(refundedOrders)]);
-  for (const [businessDay, daily] of groupBy(movements, (m) =>
+  const dated = movements.flatMap((m) => {
+    const businessDay = businessDayAt(input, new Date(m.movedAt));
+    if (!m.refundId) return [{ ...m, day: businessDay }];
+    let remaining = m.tip;
+    const parts = [];
+    for (const share of kept)
+      for (const { refund, amount } of share.reversals) {
+        if (refund.id !== m.refundId) continue;
+        parts.push({ ...m, tip: -amount, day: businessDayAt(input, new Date(share.keptAt)) });
+        remaining += amount;
+      }
+    if (remaining)
+      parts.push({
+        ...m,
+        tip: remaining,
+        day: m.paidAt ? businessDayAt(input, new Date(m.paidAt)) : null,
+      });
+    return parts;
+  });
+  // The return belongs to the report range, but its weights come from the original day.
+  let start = input.businessDay;
+  for (const { day } of dated) if (day && day < start) start = day;
+  const hours = await readTipMinutes(tx, { start, end: addDays(to, 1) }, input, policy);
+  for (const [businessDay, daily] of groupBy(dated, (m) =>
     businessDayAt(input, new Date(m.movedAt)),
   )) {
-    const dated = daily.flatMap((m) => {
-      if (!m.refundId) return [{ ...m, day: businessDay }];
-      let remaining = m.tip;
-      const parts = [];
-      for (const share of kept)
-        for (const { refund, amount } of share.reversals) {
-          if (refund.id !== m.refundId) continue;
-          parts.push({ ...m, tip: -amount, day: businessDayAt(input, new Date(share.keptAt)) });
-          remaining += amount;
-        }
-      if (remaining)
-        parts.push({
-          ...m,
-          tip: remaining,
-          day: m.paidAt ? businessDayAt(input, new Date(m.paidAt)) : null,
-        });
-      return parts;
-    });
-    for (const [day, group] of groupBy(dated, (m) => m.day)) {
+    for (const [day, group] of groupBy(daily, (m) => m.day)) {
       const original = { ...input, businessDay: day ?? businessDay };
-      const minutes = day
-        ? ((await readTipMinutes(tx, { start: day, end: addDays(day, 1) }, input, policy)).get(
-            day,
-          ) ?? new Map<string, number>())
-        : new Map<string, number>();
+      const minutes = (day && hours.get(day)) || new Map<string, number>();
       for (const [departmentId, bills] of groupBy(group, (m) => m.departmentId ?? sole)) {
         const choice =
           departmentId && day ? tipChoiceOn(await readTipHistory(tx, departmentId), day) : null;
