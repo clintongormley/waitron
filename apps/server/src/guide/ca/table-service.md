@@ -719,8 +719,9 @@ rectificatiu per correu; si no, l’imprimeix. Si no pot sortir de cap de les du
 A **Devolució**, tria un compte amb diners de més per tornar la diferència.
 Si només n’hi ha un, la finestra de devolució s’obre directament.
 Si part de la diferència és en un pagament amb el seu propi tiquet o factura, només la pots retornar.
-La taula continua oberta fins que ho fas; si hi ha diversos comptes, la llista surt a **Tanca la
-taula**. Si no es tanca sola després de la devolució, torna a triar
+La taula continua oberta fins que ho fas; si hi ha diversos comptes, la llista surt a **Tanca la taula**.
+Si el pagament d’una reserva ha cobert part del compte, la taula també continua oberta
+fins que retornes la diferència o la conserves com a propina. Si no es tanca sola després de la devolució, torna a triar
 **Tanca la taula**.
 
 Si els clients s’esperaran i recolliran el menjar al taulell, tria **⋮ → Mou aquest compte → El
@@ -2318,6 +2319,14 @@ anirà en un compte nou. Si en un compte hi ha plats encara pendents d’enviar 
 demanin més tard s’hi afegeix. La diferència es queda a la factura de l’empresa i Waitron no la
 retorna. Es rebutja Conserva la diferència mentre un altre compte del mateix grup sigui obert o estigui imprès, o
 quan els diners que ja has cobrat del compte cobreixen l’àpat.
+
+**Retornar la diferència.** Tria **Retornar la diferència** si prefereixes retornar el que el compte
+no necessita. Tria **Fora de Waitron** si envies tu els diners, o **Efectiu**. Et cal **Fes
+devolucions en efectiu**; si no tens el permís, tria algú que el tingui i demana-li que introdueixi
+el seu PIN. Waitron corregeix el rebut o la factura del pagament, emet la factura del compte i tanca
+el compte. Un compte que encara té plats pendents d’enviar a la cuina continua obert. Si retornes en
+efectiu, dona els diners quan s’obri el calaix. El que han pagat els mateixos comensals no es
+retorna. Ho pots fer encara que un altre compte del mateix grup sigui obert.
 
 ## Ajorna el pagament {#deferred-payment}
 

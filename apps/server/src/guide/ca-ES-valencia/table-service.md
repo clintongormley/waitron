@@ -729,8 +729,9 @@ rectificatiu per correu; si no, l’imprimix. Si no pot eixir de cap de les dos 
 A **Devolució**, tria un compte amb diners de més per a tornar la diferència.
 Si només n’hi ha un, la finestra de devolució s’obri directament.
 Si part de la diferència està en un pagament amb el seu propi tiquet o factura, només la pots tornar.
-La taula continua oberta fins que ho fas; si hi ha diversos comptes, la llista apareix en **Tanca la
-taula**. Si no es tanca sola després de la devolució, torna a triar
+La taula continua oberta fins que ho fas; si hi ha diversos comptes, la llista apareix en **Tanca la taula**.
+Si el pagament d’una reserva ha cobert part del compte, la taula també continua oberta
+fins que tornes la diferència o la conserves com a propina. Si no es tanca sola després de la devolució, torna a triar
 **Tanca la taula**.
 
 Quan els clients esperaran i arreplegaran el menjar en el taulell, tria **⋮ → Mou este compte → El
@@ -2482,6 +2483,14 @@ després va a un compte nou. Un compte que encara té plats que no s’han envia
 obert, i el que es demane després hi va. La diferència es queda en la factura pròpia de l’empresa, i
 Waitron no la retorna. No es pot conservar la diferència mentre hi ha un altre compte del mateix grup
 obert o imprés, ni quan els diners que el compte ja ha rebut cobrixen l’àpat.
+
+**Retornar la diferència.** Tria **Retornar la diferència** si preferixes tornar el que el compte no
+necessita. Tria **Fora de Waitron** si envies tu els diners, o **Efectiu**. Necessites **Fes
+devolucions en efectiu**; si no el tens, tria algú que el tinga i demana-li que introduïsca el seu
+PIN. Waitron corregix el rebut o la factura del pagament, emet la factura del compte i tanca el
+compte. Un compte que encara té plats que no s’han enviat a la cuina continua obert. Si tornes en
+efectiu, dona els diners quan s’òbriga el calaix. El que han pagat els mateixos comensals no es
+torna. Ho pots fer encara que hi haja un altre compte del mateix grup obert.
 
 ## Ajorna el pagament {#deferred-payment}
 

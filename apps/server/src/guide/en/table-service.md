@@ -720,8 +720,9 @@ email; otherwise it prints. If it can go neither way, **Alerts** on the dashboar
 printed or emailed from the **Refund** or **Customer document** window, or from **Find a bill**. A **Refund** window lists
 each bill now paid over; choose one to refund the difference. When there is only one, it opens
 straight away. If part of the difference is in a payment with its own receipt or invoice, you can
-only refund it. The table stays open until you do; if there are several bills, the list is in
-**Finish table**. If it does not close by itself after the refund,
+only refund it. The table stays open until you do; if there are several bills, the list is in **Finish table**.
+If a booking's payment paid part of the bill, the table also stays open until you refund the
+difference or keep it as a tip. If it does not close by itself after the refund,
 choose **Finish table** again.
 
 When the guests will wait and take their food from the counter, choose **⋮ → Move this bill → The
@@ -2308,6 +2309,14 @@ goes on a new bill. A bill that still holds dishes not yet sent to the kitchen s
 is ordered afterwards goes on it. The difference stays on the company's own invoice, and Waitron does not refund
 it. Keep the difference is refused while another bill of the same party is open or printed, and
 when the money the bill has already received covers the meal.
+
+**Refund the difference.** Choose **Refund the difference** instead to give back what the bill does
+not need. Choose **Outside Waitron** if you send the money yourself, or **Cash**. You need **Give
+cash refunds**; if you do not have it, choose someone who does and ask them to enter their PIN.
+Waitron corrects the payment's own receipt or invoice, issues the bill's invoice and closes the
+bill. A bill that still holds dishes not yet sent to the kitchen stays open. If you refund in cash,
+hand the money over when the drawer opens. What the guests paid themselves is not refunded. You can
+do this while another bill of the same party is open.
 
 ## Defer payment {#deferred-payment}
 
