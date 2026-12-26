@@ -1848,4 +1848,12 @@ it("keeps two 200 g cuts separate when the same collection order is sent again",
     price: "5.00",
   };
   expect(await view(orderId)).toMatchObject({ dishes: [cut, cut], total: "10.00" });
+  await withTransaction(suite.db, (tx) =>
+    writeContentLanguages(tx, { defaultLanguage: "ca", languages: ["es", "ca", "en"] }),
+  );
+  await suite.db
+    .update(workingOrderLines)
+    .set({ unitName: { es: "First", en: "Second" } })
+    .where(eq(workingOrderLines.workingOrderId, orderId));
+  expect((await view(orderId, "en")).dishes[0]?.unit).toBe("Second");
 });

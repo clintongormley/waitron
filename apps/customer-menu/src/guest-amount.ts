@@ -34,8 +34,8 @@ export function amountField(
   const { measure } = item;
   if (!measure) return;
   const limit = guestQuantityLimit(measure.hardwareUnit);
-  const weight = Number.isFinite(limit);
   const code = measure.hardwareUnit;
+  const weight = code === "kg" || code === "g" || code === "mg";
   const original =
     saved === undefined ? "" : code ? typedFromStored(String(saved), code) : String(saved);
   const raw = draft.raw ?? original;

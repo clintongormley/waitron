@@ -37,6 +37,7 @@ export function lineFor(dish: Dish, picks: Picks, count: number) {
       ? JSON.stringify([dish.menuItemId, picks.variant, options, extras])
       : dish.menuItemId!;
   return {
+    unitId: (variant ?? dish).measure?.id,
     selection: {
       kind: "dish",
       quantity: count,
@@ -67,6 +68,14 @@ export function orderable(dish: Dish) {
 
 export type DishEntry = { offer: string; count: number; unitId?: string; picks: Picks };
 export type SavedEntry = DishEntry | { set: string; picks: SetSelection["picks"] };
+
+export function currentLine(dish: Dish, entry: DishEntry, id: string) {
+  if (!orderable(dish)) return;
+  const line = lineFor(dish, entry.picks, entry.count);
+  if (line.missing || line.unitId !== entry.unitId || (!entry.unitId && line.id !== id)) return;
+  line.id = id;
+  return line;
+}
 
 export function validAmount(count: number, measure: NonNullable<Dish["measure"]>) {
   if (typeof count !== "number" || count > guestQuantityLimit(measure.hardwareUnit)) return false;

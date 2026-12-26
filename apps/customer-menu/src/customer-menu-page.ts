@@ -441,6 +441,13 @@ export class CustomerMenuPage extends LitElement {
       }
       history.replaceState(null, "", this.publicMenuPath);
       void this.#closeDetail();
+    } else if (
+      history.state?.customerMenuBasket &&
+      this.menu &&
+      this.detail?.member.kind === "product"
+    ) {
+      const { text } = guestMenuWords(this.menu.language, this.defaultLanguage);
+      void this.#showDetail({ kind: "basket", name: text.yourOrder! });
     } else if (this.detail) void this.#closeDetail(this.detail);
   };
 

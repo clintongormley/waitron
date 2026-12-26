@@ -407,6 +407,16 @@ it("prices separate cuts in selling units and reports a changed price", async ()
       await expect(quote(0.2, amount)).resolves.toMatchObject({
         quote: { lines: [], differences: [{ key: "1", what: "choice" }] },
       });
+    for (const [hardwareUnit, max] of [
+      ["l", 5],
+      ["ml", 5000],
+      [null, 50],
+    ] as const) {
+      offer.unit = { ...offer.unit, hardwareUnit };
+      await expect(quote(max + 1)).resolves.toMatchObject({
+        quote: { differences: [{ key: "0", what: "choice" }] },
+      });
+    }
     offer.unit = { ...offer.unit, hardwareUnit: "g", precision: 0 };
     await expect(quote(200)).resolves.toMatchObject({ quote: { total: "1998.00" } });
   });

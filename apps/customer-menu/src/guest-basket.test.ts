@@ -1118,3 +1118,56 @@ it("shows each weight when repeating a collection and paying for it", async () =
     ),
   ).toEqual(["Ham 200 g", "Ham 1.25 kg"]);
 });
+
+it("limits a dish priced per litre to five litres", async () => {
+  await showDish({
+    ...soup,
+    counted: false,
+    unit: "l",
+    measure: { id: "volume", hardwareUnit: "l", precision: 3 },
+  });
+  const input = page.getByRole("textbox", { name: /Amount/ });
+  await input.fill("5000");
+  await expect.element(button("Add €20.75")).toBeEnabled();
+  await input.fill("5001");
+  await expect.element(page.getByText("Maximum 5 l", { exact: true })).toBeVisible();
+  await expect.element(button("Add")).toBeDisabled();
+});
+
+it("keeps a saved cut unavailable when a live menu changes its unit", async () => {
+  await showDish({
+    ...soup,
+    counted: false,
+    unit: "g",
+    measure: { id: "grams", hardwareUnit: "g", precision: 0 },
+  });
+  await page.getByRole("textbox", { name: /Weight/ }).fill("3");
+  await button("Add €12.45").click();
+  await button("View order (1) €12.45").click();
+  customer.menuChanged = true;
+  customer.menu = {
+    ...menu,
+    ordering: { edition: "dinner", maxQuantity: 5 },
+    members: [{ ...soup, counted: false, unit: "kg", measure: mass }],
+  };
+  await customer.updateComplete;
+  expect(customer.shadowRoot!.querySelector(".order-line")?.textContent).toContain("Sold out");
+});
+
+it("returns to the order on Back from a cut with a dish address", async () => {
+  const original = location.href;
+  const state = history.state;
+  onTestFinished(() => history.replaceState(state, "", original));
+  customer.publicMenuPath = "/table/en";
+  history.replaceState(null, "", customer.publicMenuPath);
+  await showDish({ ...soup, counted: false, dishId: "soup", unit: "kg", measure: mass });
+  await page.getByRole("textbox", { name: /Weight/ }).fill("200");
+  await button("Add €0.83").click();
+  await button("View order (1) €0.83").click();
+  await button("Soup (200 g)").click();
+  await expect.element(page.getByRole("textbox", { name: /Weight/ })).toBeVisible();
+  history.back();
+  await expect
+    .element(page.getByRole("heading", { name: "Your order" }), { timeout: 1500 })
+    .toBeVisible();
+});

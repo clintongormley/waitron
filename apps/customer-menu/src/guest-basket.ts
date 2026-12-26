@@ -2,6 +2,7 @@ import { cutLabel, cutButton, removeCut, amountField, type DishDraft } from "./g
 import {
   basketKey,
   lineFor,
+  currentLine,
   dishPrompt,
   savedPicks,
   orderable,
@@ -321,9 +322,8 @@ export class GuestBasket {
         }
       } else {
         const dish = findGuestDish(menu.members, (d) => d.menuItemId === entry.offer);
-        const current = dish && orderable(dish) && lineFor(dish, entry.picks, entry.count);
-        if (dish && current && !current.missing && (entry.unitId || current.id === id)) {
-          current.id = id;
+        const current = dish && currentLine(dish, entry, id);
+        if (dish && current) {
           const names = unavailable(dish.modifiers, entry.picks);
           const variant = dish.variants.find((v) => v.variantId === entry.picks.variant);
           if (variant && soldOut(variant)) names.push(variant.name);
