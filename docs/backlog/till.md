@@ -108,6 +108,10 @@ redesign of the table screens.
 
 ## Before guests can order at a table or for collection (A508 and A509)
 
+Keep online ordering closed until both A2416 changes are on main. After an emergency switch,
+the spare must stop cancelled orders when the old box returns its records and show staff what
+the guest is still owed if the refund failed. The kitchen change alone leaves that debt out.
+
 On the test menu, guests seated by staff can review the total and send dishes to the kitchen.
 Before the first table or collection order (A2276 and A2280), verify the visit pass, limit checks
 per visitor, bound the time spent reading a slow request and retry automatically when the box is busy

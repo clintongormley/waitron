@@ -6,7 +6,7 @@ import { invalid } from "./bill-allocation.js";
 import { wouldCancel } from "./corrective-to-zero.js";
 import type { GiveBackRequest } from "./give-back-plan.js";
 import { readRefundableTenders } from "./tender-refund-balance.js";
-import type { DeviceRequestConfig } from "./trading-context.js";
+import type { DeviceRequestConfig, TradingContext } from "./trading-context.js";
 import { stopDepartureKitchen } from "./unpaid-departure.js";
 
 type Blocked = "cancelled" | "collected" | "pending";
@@ -161,4 +161,19 @@ function cancellationCandidate(tx: Transaction, orderId: string, conditions: SQL
       and p.provider = 'sumup' and p.source = 'customer'
       and not exists (select 1 from tenders other where other.sale_id = s.id and other.id <> t.id)
   `);
+}
+
+export async function stopReturnedCollection(
+  tx: Transaction,
+  cfg: TradingContext,
+  { orderId, saleId, cancelledAt }: { orderId: string; saleId: string; cancelledAt: string },
+) {
+  const stopped = tx.get(sql`update collection_schedule set cancelled_at=${cancelledAt}
+    where order_id=${orderId} and cancelled_at is null and exists (
+    select 1 from working_orders o join sales s on s.working_order_id=o.id
+    join sale_settlements st on st.sale_id=s.id
+    where o.id=${orderId} and o.status in ('settled','open') and o.collected_at is null
+    and s.id=${saleId} and s.corrects_sale_id is null
+    ) returning order_id`);
+  if (stopped) await stopDepartureKitchen(tx, cfg, [orderId], undefined, true);
 }

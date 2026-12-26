@@ -1,3 +1,4 @@
+import { collectionReleaseJob } from "./collection-release-job.js";
 import { markIncidentHandled } from "@waitron/core";
 import { mountReportApi } from "./report-api.js";
 import { unzipSync } from "fflate";
@@ -25,6 +26,7 @@ import { expect, it, vi } from "vitest";
 import {
   type Database,
   type Transaction,
+  collectionSchedule,
   handoverActivations,
   handoverPaymentDifferences,
   withNodeTransaction,
@@ -81,6 +83,7 @@ import { decimal, jobOrigin, saleId as brandSaleId, type SaleId } from "@waitron
 import { appendChainEntries } from "@waitron/workforce/test/fixtures.js";
 import { readRefundableTenders } from "./tender-refund-balance.js";
 import {
+  readReturnInventory,
   formerMainForReturn,
   returnDigest,
   returnVenue,
@@ -459,8 +462,10 @@ it("returns a real fiscal tail between isolated boxes and files it through the r
  * `seedOldBox` runs after the base copy and before `old` holds the chart.
  */
 async function activatedTakeover(options: {
+  scenario?: "emergency" | "controlled";
   operationId: string;
   modules: WaitronModule[];
+  beforeCopy?: (source: SeededNode) => Promise<string[]>;
   seedOldBox?: (source: SeededNode) => Promise<void>;
 }) {
   const { operationId } = options;
@@ -468,7 +473,7 @@ async function activatedTakeover(options: {
   const receiverId = await bareNode(old.db);
   await stampDeployment(old.db, "preproduction");
   await establishNodeIdentity({ ownerDb: old.db, node: old.node, ring }, source.nodeId);
-  await copyBase();
+  await copyBase(await options.beforeCopy?.(source));
   await establishNodeIdentity({ ownerDb: current.db, node: current.node, ring }, receiverId);
   const sourceKey = await readNodeIdentityKey(old.node, ring, source.nodeId);
   const receiverKey = await readNodeIdentityKey(current.node, ring, receiverId);
@@ -503,7 +508,7 @@ async function activatedTakeover(options: {
       nodeId: receiverId,
       operationId,
       role: "destination",
-      scenario: "emergency",
+      scenario: options.scenario ?? "emergency",
       sourceNodeId: source.nodeId,
       destinationNodeId: receiverId,
       binding: {},
@@ -514,7 +519,7 @@ async function activatedTakeover(options: {
   );
   await current.db.insert(handoverActivations).values({
     operationId,
-    scenario: "emergency",
+    scenario: options.scenario ?? "emergency",
     sourceNodeId: source.nodeId,
     destinationNodeId: receiverId,
     evidence: {
@@ -1454,5 +1459,106 @@ it.each([
     await expect(reserve("10.00", "0.00")).rejects.toMatchObject({
       code: "tender.refund_needs_correction",
     });
+  },
+);
+
+async function seedPaidCollection(source: SeededNode, orderId: string, invoice: number) {
+  const paidAt = "2026-07-20T23:45:00.000Z";
+  await seedWorkingOrder(old.db, {
+    id: orderId,
+    nodeId: source.nodeId,
+    status: "settled",
+    settledAt: paidAt,
+    source: "customer",
+  });
+  const saleId = await seedSale(old.db, source, invoice, {
+    workingOrderId: orderId,
+    source: "customer",
+    deviceId: null,
+  });
+  await old.db.insert(saleSettlements).values({ saleId, settledAt: paidAt });
+  await old.db.insert(collectionSchedule).values({
+    orderId,
+    prepareAt: now.toISOString(),
+    countedAt: paidAt,
+    wantedAt: now.toISOString(),
+    name: "Guest",
+    language: "en",
+    email: "guest@example.org",
+  });
+}
+
+it("splits collection batches at 100 and omits collected orders", async () => {
+  const source = await seedNode(old.db, "Source");
+  const ids = Array.from({ length: 102 }, () => randomUUID()).sort();
+  for (const [index, id] of ids.entries()) await seedPaidCollection(source, id, index + 1);
+  old.db.run(sql`update working_orders set collected_at=${now.toISOString()} where id=${ids[0]}`);
+  old.db.run(sql`update collection_schedule set cancelled_at=${now.toISOString()}`);
+  const { batches } = await readReturnInventory({
+    db: old.db,
+    nodeId: source.nodeId,
+    modules: ALL_MODULES.filter((m) => m.name === "venue-service"),
+  });
+  const expected = ids.slice(1).map((orderId) => expect.objectContaining({ orderId }));
+  expect(batches.map((b) => b.payload)).toEqual([expected.slice(0, 100), expected.slice(100)]);
+});
+
+it.each(["controlled", "emergency"] as const)(
+  "returns a cancellation after handover (%s) with an earlier paid copy",
+  async (scenario) => {
+    const enabled = ALL_MODULES.filter(
+      (m) => m.name === "workforce" || m.name === "venue-service" || m.name === "fiscal-verifactu",
+    );
+    const orderId = randomUUID();
+    const cancelledAt = "2026-07-20T23:50:00.000Z";
+    const { source, receiverId, app } = await activatedTakeover({
+      scenario,
+      modules: enabled,
+      operationId: randomUUID(),
+      beforeCopy: async (source) => {
+        const personId = await seedPerson(old.db, { displayName: "Ana" });
+        await appendChainEntries(old.db, source.nodeId, [
+          {
+            personId,
+            entryKind: "in",
+            eventAt: "2026-07-20T09:00:00.000Z",
+            eventOffsetMinutes: 0,
+            recordedByPersonId: personId,
+            origin: jobOrigin("dashboard"),
+          },
+        ]);
+        await seedPaidCollection(source, orderId, 1);
+        return ["persons", "working_orders", "sales", "sale_settlements", "collection_schedule"];
+      },
+    });
+    const deps = {
+      db: old.db,
+      node: old.node,
+      ring,
+      nodeId: source.nodeId,
+      modules: enabled,
+      stopped: () => false,
+      fetch: async (...[url, init]: Parameters<typeof fetch>) => app.request(String(url), init),
+    };
+    expect(await runReturnRecordsPass(deps)).toBe("confirmed");
+    old.db.run(sql`update collection_schedule set cancelled_at=${cancelledAt}`);
+    expect(await runReturnRecordsPass(deps)).toBe("confirmed");
+    const cfg = { nodeId: receiverId, locale: "es", simplifiedInvoiceLimit: null };
+    await collectionReleaseJob({ db: current.db, cfg, isPrimary: () => true, now: () => now }).pass(
+      {
+        now,
+        signal: new AbortController().signal,
+      },
+    );
+    expect(await current.db.select().from(collectionSchedule)).toMatchObject([
+      scenario === "emergency"
+        ? { cancelledAt, releasedAt: null }
+        : { cancelledAt: null, releasedAt: now.toISOString() },
+    ]);
+    expect((await readReturnInventory(deps)).batches.map((b) => b.module)).toEqual([
+      "fiscal-verifactu",
+      "workforce",
+      "venue-service",
+    ]);
   },
 );

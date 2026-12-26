@@ -30,6 +30,11 @@ export interface UnreturnedChain {
 export type ReturnedRecordsOwner =
   | {
       readonly own: {
+        readonly stopCollection?: (row: {
+          orderId: string;
+          saleId: string;
+          cancelledAt: string;
+        }) => Promise<void>;
         readonly recordDifference?: (
           row: Omit<typeof handoverPaymentDifferences.$inferInsert, "operationId">,
         ) => Promise<void>;

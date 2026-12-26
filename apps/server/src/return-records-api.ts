@@ -1,3 +1,4 @@
+import { stopReturnedCollection } from "./collection-cancel.js";
 import { savePaymentDifference } from "./return-payment-differences.js";
 import { peerBodyLimit } from "./peer-route-limits.js";
 import { and, desc, eq } from "drizzle-orm";
@@ -83,6 +84,7 @@ export function mountReturnRecordsApi(
             own:
               activation?.scenario === "emergency"
                 ? {
+                    stopCollection: (row) => stopReturnedCollection(tx, deps.tradingContext, row),
                     recordDifference: (row) =>
                       savePaymentDifference(tx, activation.operationId, row, now),
                   }

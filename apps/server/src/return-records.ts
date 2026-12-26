@@ -174,9 +174,11 @@ export async function readReturnInventory(
 ): Promise<{ batches: Batch[]; inventory: string }> {
   const batches: Batch[] = [];
   // Invoice records go first, so a refusal of any other module's batch never holds them back.
+  const other = deps.modules.filter((module) => module.fiscal === undefined);
   const ordered = [
     ...deps.modules.filter((module) => module.fiscal !== undefined),
-    ...deps.modules.filter((module) => module.fiscal === undefined),
+    ...other.filter((module) => module.name !== "venue-service"),
+    ...other.filter((module) => module.name === "venue-service"),
   ];
   // The restricted box reads without draining change_log or running a venue write turn.
   for (const module of ordered) {
