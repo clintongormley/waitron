@@ -9,7 +9,12 @@ import {
   workingOrders,
   type Transaction,
 } from "@waitron/db";
-import { firstOfRepeats, formatInvoiceNumber, latestVersionOf, standsAtCents } from "@waitron/core";
+import {
+  firstOfRepeats,
+  formatInvoiceNumber,
+  standsAtCents,
+  versionNamedBySql,
+} from "@waitron/core";
 import { centsToDecimal, localCalendarDate, saleId as brandSaleId } from "@waitron/shared";
 import { storedInvoiceRecipient, type InvoiceRecipient } from "./invoice-selection.js";
 
@@ -60,7 +65,7 @@ export interface InvoiceTyping {
   /**
    * On a corrective invoice (R1, R4, R5), the version of the invoice it corrects: a restatement
    * names the version it replaces, a Q37 replacement the invoice, a correction by differences the
-   * latest version. `inFull` when it replaces that version whole, with `rectificationAmount` its
+   * version it was filed against. `inFull` when it replaces that version whole, with `rectificationAmount` its
    * change ("0.00" on a replacement, which is the only one marked `replacement`), parted in
    * `backsOut` only when all the deductions it reversed were removed in full.
    */
@@ -99,7 +104,7 @@ function saleDayOf(sale: TypedSale): Pick<InvoiceTyping, "saleDay"> {
     : {};
 }
 
-async function namedInvoice(tx: Transaction, saleId: string): Promise<DatedInvoice> {
+async function namedInvoice(tx: Transaction, saleId: string | SQL<string>): Promise<DatedInvoice> {
   const [named] = await tx
     .select({
       code: invoiceSeries.code,
@@ -281,7 +286,7 @@ async function correctedVersion(
   return {
     ...(await namedInvoice(
       tx,
-      repeatsSaleId ?? (await latestVersionOf(tx, brandSaleId(correctsSaleId))),
+      repeatsSaleId ?? versionNamedBySql(sql`${sale.id}`, sql`${correctsSaleId}`),
     )),
     ...((await takesToZero(tx, sale, correctsSaleId)) ? await oneLineFor(tx, correctsSaleId) : {}),
   };
@@ -314,8 +319,8 @@ async function backsOutIn(tx: Transaction, sale: TypedSale): Promise<{ backsOut?
  * An ordinary sale is F1 when it names a customer and F2 otherwise. A corrective naming a customer
  * corrects a full invoice: R1 when its reason is article 80, R4 otherwise (a replacement's is
  * always "other"); one naming nobody is R5. A restatement names the version it replaces, in full; a
- * replacement the invoice it replaces, in full; and a correction by differences the latest version
- * of the invoice it corrects.
+ * replacement the invoice it replaces, in full; and a correction by differences the version it
+ * was filed against (`versionNamedBySql`).
  */
 export async function readInvoiceTyping(tx: Transaction, sale: TypedSale): Promise<InvoiceTyping> {
   const recipient = storedRecipient(sale);

@@ -8,6 +8,7 @@ import {
 import type { NodeId } from "@waitron/shared";
 import type { BillVenue } from "./bill-venue.js";
 
+// Invoice numbers are unique across the taxpayer's boxes, so each new box numbers its own series.
 let takeovers = 0;
 
 /**
@@ -20,11 +21,9 @@ let takeovers = 0;
  */
 export async function takeOver(
   venue: BillVenue,
-  { standard = false }: { standard?: boolean } = {},
+  { standard = false, series = `T${++takeovers}` }: { standard?: boolean; series?: string } = {},
 ): Promise<NodeId> {
   const was = venue.cfg.nodeId;
-  // Invoice numbers are unique across the taxpayer's boxes, so each new box numbers its own series.
-  const series = `T${++takeovers}`;
   const nodeId = await withTransaction(venue.db, async (tx) => {
     const node = await seedNode(tx);
     await openSuccessorInstallation(tx, was, node);

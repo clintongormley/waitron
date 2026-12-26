@@ -4,6 +4,7 @@ import {
   correctionTargetsFor,
   earlierCorrectionTotalsOf,
   latestVersionOf,
+  newestVersionFirst,
 } from "@waitron/core";
 import {
   billReopenings,
@@ -67,7 +68,7 @@ export async function wasReopened(tx: Transaction, workingOrderId: string): Prom
 /**
  * The documents a copy or email of `saleId`, bill `workingOrderId`'s own sale, gives the guest:
  * once the bill has been reopened, its latest version ({@link receiptVersionOf}) followed by each
- * correction by differences filed after that version, in the order this box filed them; otherwise
+ * correction newer than that version ({@link newestVersionFirst}), oldest first; otherwise
  * `saleId` alone. With `requestKey`, a reopened bill's document that already has a delivery under
  * that key answers alone, the first such, so a request sent again replays its first attempt rather
  * than delivering what has been filed since.
@@ -126,18 +127,15 @@ async function reopenedDocumentsOf(
       : await firstDeliveredUnder(tx, [brandSaleId(saleId), target, ...corrections], requestKey);
   if (delivered !== undefined) return { documents: [delivered], owedEarlier: [] };
   const version = await latestVersionOf(tx, target);
-  return {
-    documents: [version, ...(await filedAfter(tx, corrections, version))],
-    owedEarlier: readOwed ? await owedEarlierOf(tx, [target, ...corrections], version) : [],
-  };
+  const documents = [version, ...(await newerThan(tx, corrections, version))];
+  const earlier = [target, ...corrections].filter((id) => !documents.includes(id));
+  return { documents, owedEarlier: readOwed ? await owedEarlierOf(tx, earlier, version) : [] };
 }
 
 /**
  * For each of `saleIds`, the invoice its corrections are filed against and the newest document filed
- * for it: the last of that invoice's latest version and each correction filed after that version,
- * in the order this box filed them, as {@link receiptDocumentsOf} lists them. Every version is
- * itself a correction of that invoice, so the last is the one of the invoice and its corrections
- * this box wrote last (`rowid`), never chosen by `issued_at`, which a clock stepped back reorders.
+ * for it, the last {@link receiptDocumentsOf} lists: the first of the invoice and its corrections by
+ * {@link newestVersionFirst}, never chosen by `issued_at`, which a clock stepped back reorders.
  * Three statements whatever the number of sales.
  */
 export async function newestDocumentsOf(
@@ -153,8 +151,7 @@ export async function newestDocumentsOf(
   );
 }
 
-/** The statement {@link newestDocumentsOf} reads: each of `targetIds` and the id of the one of it and
- * its corrections this box wrote last. */
+/** The statement {@link newestDocumentsOf} reads: each of `targetIds` and its newest document. */
 export function newestOfTargetsQuery(tx: Transaction, targetIds: readonly string[]) {
   // A replacement's corrections are read through the invoice it replaced, as core reads them.
   const read = sql`case when t.replaces_original = 1 and t.corrects_sale_id is not null
@@ -162,8 +159,9 @@ export function newestOfTargetsQuery(tx: Transaction, targetIds: readonly string
   return tx
     .select({
       target: sql<string>`t.id`,
-      newest: sql<string>`(select s.id from ${sales} s where s.rowid = max(t.rowid,
-        coalesce((select max(c.rowid) from ${sales} c where ${correctivesOf(sql`c`, read)}), 0)))`,
+      newest: sql<string>`(select version.id from ${sales} version where version.id in
+        (select t.id union all select c.id from ${sales} c where ${correctivesOf(sql`c`, read)})
+        order by ${newestVersionFirst} limit 1)`,
     })
     .from(sql`${sales} t`)
     .where(inArray(sql`t.id`, [...targetIds]));
@@ -189,24 +187,17 @@ async function firstDeliveredUnder(
   return first === undefined ? undefined : brandSaleId(first.saleId);
 }
 
-/** Of `corrections`, those filed after `version`, in the order this box filed them. */
-async function filedAfter(
+/** Of `corrections`, those {@link newestVersionFirst} puts before `version`, oldest first: never one
+ * a box taken over filed and returned once its successor had filed that version. */
+async function newerThan(
   tx: Transaction,
   corrections: readonly SaleId[],
   version: SaleId,
 ): Promise<SaleId[]> {
-  if (corrections.length === 0) return [];
-  const later = await tx
-    .select({ id: sales.id })
-    .from(sales)
-    .where(
-      and(
-        inArray(sales.id, [...corrections]),
-        sql`${sales}.rowid > (select v.rowid from ${sales} v where v.id = ${version})`,
-      ),
-    )
-    .orderBy(sql`${sales}.rowid`);
-  return later.map(({ id }) => brandSaleId(id));
+  const { rows } = await tx.execute<{ id: string }>(sql`select version.id from ${sales} version
+    where version.id in ${[version, ...corrections]} order by ${newestVersionFirst}`);
+  const newestFirst = rows.map(({ id }) => brandSaleId(id));
+  return newestFirst.slice(0, newestFirst.indexOf(version)).reverse();
 }
 
 /** A document a copy of a bill prints, and how its ticket is read. */

@@ -23,6 +23,7 @@ import {
 import { useVenueDb } from "../testing/venue-db.js";
 import {
   CORRECTS_A_RESTATEMENT_REFUSAL,
+  RESTATED_TWICE_REFUSAL,
   RESTATEMENT_AFTER_DIFFERENCES_REFUSAL,
   RESTATEMENT_TARGET_REFUSAL,
   CORRECTS_A_CORRECTION_REFUSAL,
@@ -1325,9 +1326,8 @@ describe("sales — a restatement", () => {
     const first = await restate(targetId);
     await restate(first);
     const error = await captureError(() => restate(first));
-    expect(
-      refusalOn(error, UNIQUE_VIOLATION, { table: "sales", columns: ["restates_sale_id"] }),
-    ).toBe(true);
+    const columns = ["restates_sale_id", "node_id"];
+    expect(refusalOn(error, UNIQUE_VIOLATION, { table: "sales", columns })).toBe(true);
     const [index] = suite.db.all<{ name: string; unique: number; partial: number }>(
       sql`select name, "unique", partial from pragma_index_list('sales')
             where name = 'sales_one_restatement_uq'`,
@@ -1338,6 +1338,42 @@ describe("sales — a restatement", () => {
   it("refuses a restatement of a sale that does not exist", async () => {
     const error = await captureError(() => restate("99999999-9999-4999-8999-999999999999"));
     expect(triggerRaised(error, RESTATEMENT_TARGET_REFUSAL)).toBe(true);
+  });
+
+  describe("beside another box's", () => {
+    let otherNode = "";
+    beforeEach(async () => void (otherNode = await seedNode(suite.db)));
+    const byOther = () => ({ nodeId: otherNode, invoiceNumber: 100 + nextNumber });
+    const takeOver = async (source: string, destination: string) =>
+      suite.db.run(sql`insert into handover_activations values ('takeover', 'emergency', ${source},
+        ${destination}, '{}', ${await seedPerson(suite.db, { displayName: "Operator" })}, ${AT})`);
+
+    it("stores what a taken-over box restated beside its successor's corrections, once", async () => {
+      await takeOver(otherNode, nodeA);
+      await restate(targetId);
+      const old = await restate(targetId, byOther());
+      await insert({ total: -20, correctsSaleId: targetId });
+      await restate(old, byOther());
+      const error = await captureError(() => restate(old, byOther()));
+      expect(isRefusal(error, UNIQUE_VIOLATION)).toBe(true);
+    });
+
+    it("refuses a taken-over box's restatement after its own correction by differences", async () => {
+      await takeOver(otherNode, nodeA);
+      await insert({ total: -20, correctsSaleId: targetId, ...byOther() });
+      const error = await captureError(() => restate(targetId, byOther()));
+      expect(triggerRaised(error, RESTATEMENT_AFTER_DIFFERENCES_REFUSAL)).toBe(true);
+    });
+
+    it.each(["no takeover", "it took over"])("refuses a second box's when: %s", async (when) => {
+      if (when !== "no takeover") await takeOver(nodeA, otherNode);
+      await restate(targetId);
+      const twice = await captureError(() => restate(targetId, byOther()));
+      expect(triggerRaised(twice, RESTATED_TWICE_REFUSAL)).toBe(true);
+      await insert({ total: -20, correctsSaleId: targetId });
+      const late = await captureError(() => restate(targetId, byOther()));
+      expect(triggerRaised(late, RESTATEMENT_AFTER_DIFFERENCES_REFUSAL)).toBe(true);
+    });
   });
 
   describe("in one statement of several rows", () => {

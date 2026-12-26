@@ -1837,7 +1837,7 @@ CREATE INDEX `sales_supply_day_idx` ON `sales` (`supply_day`) WHERE "sales"."sup
 CREATE INDEX `sales_corrects_idx` ON `sales` (`corrects_sale_id`);--> statement-breakpoint
 CREATE UNIQUE INDEX `sales_one_replacement_uq` ON `sales` (`corrects_sale_id`) WHERE "sales"."replaces_original" = 1;--> statement-breakpoint
 CREATE UNIQUE INDEX `sales_one_credit_uq` ON `sales` (`credits_sale_id`);--> statement-breakpoint
-CREATE UNIQUE INDEX `sales_one_restatement_uq` ON `sales` (`restates_sale_id`) WHERE "sales"."restates_sale_id" is not null;--> statement-breakpoint
+CREATE UNIQUE INDEX `sales_one_restatement_uq` ON `sales` (`restates_sale_id`,`node_id`) WHERE "sales"."restates_sale_id" is not null;--> statement-breakpoint
 CREATE UNIQUE INDEX `sales_one_repeat_uq` ON `sales` (`repeats_sale_id`) WHERE "sales"."repeats_sale_id" is not null;--> statement-breakpoint
 CREATE UNIQUE INDEX `sales_series_invoice_number_key` ON `sales` (`series_id`,`invoice_number`);--> statement-breakpoint
 CREATE UNIQUE INDEX `sales_working_order_id_key` ON `sales` (`working_order_id`);--> statement-breakpoint
@@ -4281,7 +4281,8 @@ END;
 -- statement, so a row later in the same INSERT would escape the checks here and in
 -- sales_corrects_an_invoice. The corrected sale is then stored too: it is the restated sale itself,
 -- or the invoice that restatement corrects. A restatement correcting no sale is left to sales_restatement_ck, and one
--- naming itself to sales_restates_other_ck.
+-- naming itself to sales_restates_other_ck. A box another box took over from may have corrected the
+-- same invoice after its last copy; both corrections are filed, so its own is stored as it filed it.
 CREATE TRIGGER sales_restatement_names_latest
 BEFORE INSERT ON sales
 FOR EACH ROW
@@ -4301,7 +4302,14 @@ BEGIN
     WHERE corrects_sale_id = new.corrects_sale_id
       AND replaces_original = 0
       AND restates_sale_id IS NULL
+      AND (node_id = new.node_id
+        OR NOT exists (SELECT 1 FROM handover_activations WHERE source_node_id = new.node_id))
   );
+  SELECT raise(abort, 'a version of an invoice is restated once')
+  WHERE exists (
+    SELECT 1 FROM sales WHERE restates_sale_id = new.restates_sale_id AND node_id <> new.node_id
+  )
+  AND NOT exists (SELECT 1 FROM handover_activations WHERE source_node_id = new.node_id);
 END;
 --> statement-breakpoint
 CREATE TRIGGER sales_repeats_a_correction
@@ -5111,8 +5119,8 @@ BEGIN
 END;
 --> statement-breakpoint
 -- A reopening row is never corrected, so it is checked when written, before the bill goes to open,
--- and is never written already closed. It names the one document that stands for the bill: the newest
--- version (`latestVersionOf`) of the invoice a correction of the bill's receipt is filed against
+-- and is never written already closed. It names a version, restated by nothing, of the invoice a
+-- correction of the bill's receipt is filed against
 -- (`correctionTargetFor`, in packages/core/src/correction-target.ts).
 CREATE TRIGGER bill_reopenings_check_insert
 BEFORE INSERT ON bill_reopenings

@@ -246,9 +246,17 @@ export async function rowsAddedByCorrections(
 }
 
 /**
+ * Puts first the version `version` filed by the box in charge, then by the one last taken over, and
+ * of one box's the version stored last: a box taken over returns its own after its successors'.
+ */
+export const newestVersionFirst = sql`(select max(taken.rowid) from handover_activations taken
+  where taken.source_node_id = version.node_id) desc nulls first, version.rowid desc`;
+
+/**
  * The latest version of the invoice `targetId`: the sale at the end of its line of restatements,
  * the one no sale restates, or `targetId` itself when nothing does. A version is restated at most
- * once (`sales_one_restatement_uq`), so the line never branches.
+ * once by each box (`sales_one_restatement_uq`), so the line branches only where a box that was taken
+ * over returned its own restatement; {@link newestVersionFirst} then picks the end.
  */
 export async function latestVersionOf(tx: Transaction, targetId: SaleId): Promise<SaleId> {
   // UNION, not UNION ALL: a row already in the line is not added again, so a cycle ends the walk.
@@ -259,14 +267,38 @@ export async function latestVersionOf(tx: Transaction, targetId: SaleId): Promis
       select restatement.id from ${sales} restatement
         join line on restatement.restates_sale_id = line.id
     )
-    select line.id from line
+    select line.id from line join ${sales} version on version.id = line.id
     where not exists (select 1 from ${sales} later where later.restates_sale_id = line.id)
+    order by ${newestVersionFirst} limit 1
   `);
   const [latest] = rows;
   if (latest === undefined) {
     throw new Error(`sales: the restatements of ${targetId} never reach one nothing restates`);
   }
   return brandSaleId(latest.id);
+}
+
+/**
+ * The version of the invoice `targetId` that the correction by differences `correctionId` named
+ * when filed: the newest its own box held, or the invoice. A box that took over, itself or through
+ * others, can hold its own restatement before the earlier box's corrections arrive, and those never
+ * name it. Another box's restatement that arrived by a return, so without its lines, is left out too,
+ * except one of the customer's details: that never has lines, so nothing here tells it was returned.
+ */
+export function versionNamedBySql(correctionId: SQL, targetId: SQL): SQL<string> {
+  return sql<string>`coalesce((select version.id from sales version
+    join sales correction on correction.id = ${correctionId}
+    where version.corrects_sale_id = ${targetId} and version.restates_sale_id is not null
+      and version.rowid < correction.rowid
+      and (version.node_id = correction.node_id or version.total = 0
+        or exists (select 1 from sale_lines line where line.sale_id = version.id))
+      and version.node_id not in (with recursive later(id) as (
+          select destination_node_id from handover_activations
+            where source_node_id = correction.node_id
+          union select taken.destination_node_id from handover_activations taken
+            join later on later.id = taken.source_node_id)
+        select id from later)
+    order by ${newestVersionFirst} limit 1), ${targetId})`;
 }
 
 export async function deductionLinesOf(

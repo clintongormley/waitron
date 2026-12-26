@@ -1309,6 +1309,29 @@ export const ALERT_MESSAGES: Readonly<
       },
     },
   },
+  "bill.corrected_twice": {
+    en: "Invoice {invoice} was corrected twice for the same {amount:money} refund. Two boxes recorded that refund.",
+    es: "La factura {invoice} se corrigió dos veces por la misma devolución de {amount:money}. Dos servidores registraron esa devolución.",
+    "ca-ES":
+      "La factura {invoice} s’ha corregit dues vegades per la mateixa devolució de {amount:money}. Dos servidors han registrat aquesta devolució.",
+    "ca-ES-valencia":
+      "La factura {invoice} s’ha corregit dos vegades per la mateixa devolució de {amount:money}. Dos servidors han registrat esta devolució.",
+    "gl-ES":
+      "A factura {invoice} corrixiuse dúas veces pola mesma devolución de {amount:money}. Dous servidores rexistraron esa devolución.",
+    variants: {
+      receipt: {
+        mode: "replace",
+        en: "Receipt {invoice} was corrected twice for the same {amount:money} refund. Two boxes recorded that refund.",
+        es: "El ticket {invoice} se corrigió dos veces por la misma devolución de {amount:money}. Dos servidores registraron esa devolución.",
+        "ca-ES":
+          "El tiquet {invoice} s’ha corregit dues vegades per la mateixa devolució de {amount:money}. Dos servidors han registrat aquesta devolució.",
+        "ca-ES-valencia":
+          "El tiquet {invoice} s’ha corregit dos vegades per la mateixa devolució de {amount:money}. Dos servidors han registrat esta devolució.",
+        "gl-ES":
+          "O tícket {invoice} corrixiuse dúas veces pola mesma devolución de {amount:money}. Dous servidores rexistraron esa devolución.",
+      },
+    },
+  },
   "drawer.close_overdue": {
     en: "The drawer “{drawer}” needs a close. Choose Close drawer on its till.",
     es: "Falta cerrar el cajón «{drawer}». Elige Cerrar cajón en su TPV.",

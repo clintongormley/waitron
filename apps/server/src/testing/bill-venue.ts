@@ -136,6 +136,8 @@ export interface BillVenue {
     /** In place of the box's own language. */
     locale?: string;
     customerSearch?: Pick<CustomerSearchList, "find">;
+    /** Another box, on its own copy of the venue. */
+    box?: { db: Database; cfg: DeviceRequestConfig };
   }): Hono;
   /** The first till's session and device. */
   cookie: string;
@@ -342,6 +344,7 @@ export async function provisionBillVenue(
     admission = testTradingAdmission(),
     locale = cfg.locale,
     customerSearch,
+    box = { db, cfg },
   }: Parameters<BillVenue["appWith"]>[0] = {}): Hono => {
     const app = new Hono();
     mountTillApi(
@@ -349,11 +352,11 @@ export async function provisionBillVenue(
       {
         admission,
         isPrimary,
-        db,
+        db: box.db,
         backend: seat,
         clock: at,
         cfg: {
-          ...cfg,
+          ...box.cfg,
           locale,
           practiceMode,
           ...(clockUnconfirmed === undefined ? {} : { clockUnconfirmed }),
@@ -372,7 +375,7 @@ export async function provisionBillVenue(
       },
       log,
     );
-    appDatabases.set(app, db);
+    appDatabases.set(app, box.db);
     return app;
   };
   // The operator's shift on `device`, as signing in there opens it.

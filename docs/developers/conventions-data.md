@@ -7891,8 +7891,8 @@ receipt goes back to `open` through `reopenBill` or, for the refund of an advanc
 `reopenForAdvance` (`apps/server/src/bill-reopen.ts`), which first
 writes a `bill_reopenings` row. The transition trigger allows the status-only update while that row is
 open. `bill_reopenings_check_insert` refuses a row whose status or settled time is not the bill's, or
-whose sale is not the document that stands for the bill: `latestVersionOf` of `correctionTargetFor`
-of its own sale; it also refuses a row written already closed. `bill_reopenings_guard_update` lets a
+whose sale is not a version, restated by nothing, of the invoice `correctionTargetFor` names for its
+own sale (after an old box's return there can be two, and `latestVersionOf` picks one); it also refuses a row written already closed. `bill_reopenings_guard_update` lets a
 close name no sale but a correction of the reopened version's invoice, by differences or restating
 that version; it does not see whether that correction was filed before the reopening.
 `working_orders_reopened_bill_held` then refuses any other status while the row is open, and once it

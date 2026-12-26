@@ -141,9 +141,14 @@ export const INVOICE_SERIES_CHANGE_REFUSAL = "invoice_series: only retired_at ma
  */
 export const RESTATEMENT_TARGET_REFUSAL = "a restatement names its invoice or a restatement of it";
 
-/** `sales_restatement_names_latest`: the invoice was already corrected by differences. */
+/** `sales_restatement_names_latest`: the invoice was already corrected by differences, by this box,
+ * or by any box when this one was never taken over. */
 export const RESTATEMENT_AFTER_DIFFERENCES_REFUSAL =
   "an invoice corrected by differences is not restated";
+
+/** `sales_restatement_names_latest`: another box already restated that version, and the box filing
+ * this one was never taken over. */
+export const RESTATED_TWICE_REFUSAL = "a version of an invoice is restated once";
 
 /**
  * `sales_corrects_an_invoice`: the corrected sale is a restatement, or a sale earlier in the same

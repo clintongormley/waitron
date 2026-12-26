@@ -356,9 +356,39 @@ correction goes in second when a later box's correction of the same receipt is a
 the main box made that later correction itself or already held it in the copy it took over on, or
 when the old box's own records went in before the earlier boxes' were sent or accepted.
 `apps/server/src/return-records.ts` sends the old box's own records either way, including on a pass
-before the main box's summary is first heard. Where the late one is a restatement, the main box
-refuses it at every retry if the stored one is by differences or restates the same version, and the
-earlier boxes' batches after it are not sent. The old box's own restatement of an earlier box's
+before the main box's summary is first heard. A late restatement is stored when the main box records
+a takeover from the box that filed it ([A2409](../superpowers/plans/2026-12-25-a2409-accept-old-box.md)).
+The tax office list and a reprint name the invoice each correction was filed against, with one gap
+(run, 25 December 2026): the first of three boxes corrects a full invoice's customer details after the
+second took over, the second corrects the same invoice by differences, and both reach the third. The
+second box's correction is then shown as correcting the first box's, on the list and on paper; its
+filed record is right. A returned correction is known by its missing lines, so a change that returns
+lines must also change `versionNamedBySql` and `correctedByBothBoxes`.
+After the return the main box goes on from its own version of the invoice, or else from that of the
+box taken over last (`newestVersionFirst`), not from the version stored last. Two limits of that:
+
+- When the old box gave back 5.00 on a full invoice and the main box changed its customer, any
+  further customer change or refund of that invoice there is refused with
+  `sale.correction_history_unusable` (run, 26 December 2026). A full invoice on which both boxes gave
+  money back refuses both too, and a receipt both boxes corrected refuses a further refund, and would
+  still do so if its dishes came back. When only the old box gave money back, every further refund on
+  the main box is refused, as before A2409 (run, 26 December 2026).
+- A box that takes charge back under its own id would still count as taken over: it could restate a
+  version another box already restated, and the lists could name the wrong invoice for its own
+  corrections. No route to that was found (run, 26 December 2026, after a controlled and after an
+  emergency takeover, once the old box's records were back): the main box's handover to the old box is
+  refused `handover.destination_not_spare`, an offer signed by the main box and put to the old box
+  itself `handover.not_a_spare`, and an emergency switch on the old box `node.read_only`. Reset and
+  joined again, it has a new id (`handover-two-boxes.test.ts`). Whoever builds a route adds the
+  "and has not taken over again since" test of `sales_customer_correction_insert` to
+  `sales_restatement_names_latest`, `versionNamedBySql` and `newestVersionFirst`.
+
+**A2420: a return still fails when both boxes made the same receipt a full invoice**
+(`sales.credits_sale_id`)**, both replaced a receipt AEAT had refused** (`sales.corrects_sale_id`)
+**or both issued again a correction AEAT had refused** (`sales.repeats_sale_id`),
+and then nothing the old box sold afterwards arrives either (run, 26 December 2026; the same before A2409).
+From any other box a late restatement is refused at every retry if the stored one is by differences or restates the
+same version, and the earlier boxes' batches after it are not sent. The old box's own restatement of an earlier box's
 correction is refused until the main box has accepted the earlier boxes' records. Where the late
 one is by differences, whichever kind the stored one is, Find a bill, the dashboard and the printed
 document judge a correction by differences by what the receipt stood at in storage order, so the

@@ -29,6 +29,8 @@ export {
   earlierCorrectionsOf,
   firstOfRepeats,
   latestVersionOf,
+  newestVersionFirst,
+  versionNamedBySql,
   replacementOrSelf,
   rowsAddedByCorrections,
   standsAtCents,
