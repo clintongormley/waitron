@@ -410,41 +410,37 @@ describe.each(["receipt", "invoice"] as const)("what the old box did with a %s's
     return [...kinds, paper!.copy ? "copy" : "original"];
   }
 
+  const GUEST = "guest@example.test";
   const deliver = (box: BillVenue, id: string, medium: string, status: string, by = box.adminId) =>
     box.db.run(sql`insert into invoice_deliveries (id, sale_id, request_key, medium, designation,
         status, generation, recipient, person_id, created_at)
       values (${randomUUID()}, ${id}, 'old', ${medium}, 'original', ${status}, 9,
-        ${medium === "email" ? "guest@example.test" : null}, ${by}, ${new Date().toISOString()})`);
+        ${medium === "email" ? GUEST : null}, ${by}, ${new Date().toISOString()})`);
 
   describe.each(["sale", "correction"] as const)("%s", (what) => {
-    it.each(["printed", "email", "a4", "email by new staff"])(
-      "%s there prints as a copy",
-      async (way) => {
-        const box = await filed(what);
-        box.venue.db.run(sql`delete from invoice_deliveries where sale_id = ${box.id}`);
-        if (way === "printed") {
-          box.venue.db.run(sql`delete from print_jobs where sale_id = ${box.id}`);
-          box.venue.db
-            .run(sql`insert into print_jobs (id, printer_id, payload, receipt_copy, sale_id, status, created_at)
+    it.each([
+      ["printed", "receipt", null],
+      ["email", "email", "active"],
+      ["a4", "a4", "active"],
+      ["email by new staff", "email", "suspended"],
+    ])("%s there prints as a copy", async (way, medium, person) => {
+      const box = await filed(what);
+      box.venue.db.run(sql`delete from invoice_deliveries where sale_id = ${box.id}`);
+      if (way === "printed") {
+        box.venue.db.run(sql`delete from print_jobs where sale_id = ${box.id}`);
+        box.venue.db
+          .run(sql`insert into print_jobs (id, printer_id, payload, receipt_copy, sale_id, status, created_at)
           select ${randomUUID()}, id, x'00', ${Number(kind === "receipt" && what === "sale")}, ${box.id}, 'done', ${new Date().toISOString()} from printers limit 1`);
-        } else if (way === "email by new staff")
-          deliver(
-            box.venue,
-            box.id,
-            "email",
-            "sent",
-            await inTx(box.venue, (tx) => seedPerson(tx)),
-          );
-        else deliver(box.venue, box.id, way, "sent");
-        expect(await after(box)).toEqual(["copy"]);
-        const medium = way.length > 5 ? "receipt" : way;
-        expect(
-          box.spare.db
-            .all(sql`select medium, status from invoice_deliveries where sale_id = ${box.id}
-          and generation = 1`),
-        ).toEqual([{ medium, status: "sent" }]);
-      },
-    );
+      } else if (way === "email by new staff")
+        deliver(box.venue, box.id, "email", "sent", await inTx(box.venue, (tx) => seedPerson(tx)));
+      else deliver(box.venue, box.id, way, "sent");
+      expect(await after(box)).toEqual(["copy"]);
+      expect(
+        box.spare.db.all(sql`select d.medium, d.status, d.recipient, p.status as person
+            from invoice_deliveries d left join persons p on p.id = d.person_id
+            where d.sale_id = ${box.id} and d.generation = 1`),
+      ).toEqual([{ medium, status: "sent", recipient: medium === "email" ? GUEST : null, person }]);
+    });
 
     it("never delivered there is listed as undelivered and prints as an original", async () => {
       expect(await after(await filed(what))).toEqual(["failed", "original"]);

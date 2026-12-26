@@ -2,13 +2,14 @@ import { invoiceDeliveries, type Transaction } from "@waitron/db";
 import { sql } from "drizzle-orm";
 import type { ReturnRow } from "./handover-return.js";
 
-/** Adds to each sale how its paper or email went: `sent`, `unknown` when it may have arrived, or
- * `failed`. One nobody tried to send has it only when `missedReceipts` (apps/server) lists it. */
+/** Adds how each sale's paper or email went. `failed` includes a job still waiting and, whatever its
+ * age, a sale nobody tried to send that a device made for a bill or an advance (as `missedReceipts` in
+ * apps/server). `max(went)` makes SQLite take the other columns from the row that went furthest. */
 export function withPapers(tx: Transaction, sales: ReturnRow[]): ReturnRow[] {
   const ids = sql`(select value from json_each(${JSON.stringify(sales.map((sale) => sale.id))}))`;
   const rows = tx.all<ReturnRow>(sql`select id, max(went), json_object('medium', medium,
       'createdAt', at, 'recipient', recipient, 'personId', iif(went, person_id, null),
-      'requestKey', iif(went, 'returned:', 'undelivered:') || id, 'status', iif(went = 2, 'sent', iif(went, 'unknown', 'failed'))) as paper
+      'status', iif(went = 2, 'sent', iif(went, 'unknown', 'failed'))) as paper
     from (select sale_id as id, medium, recipient, person_id, coalesce(completed_at, expired_at,
         reported_at, created_at) as at, iif(status = 'sent', 2, status in ('sending', 'unknown')) as went
       from invoice_deliveries where sale_id in ${ids} and designation = 'original'
@@ -22,12 +23,14 @@ export function withPapers(tx: Transaction, sales: ReturnRow[]): ReturnRow[] {
   return sales.map((sale) => ({ ...sale, paper: papers.get(sale.id) ?? null }));
 }
 
-/** `undelivered:` is the key apps/server lists a sale as not delivered by (`UNDELIVERED_KEY`). An
- * email or office print is stored as one only with a person this box holds, which its row needs. */
+export const paperPerson = ({ paper }: ReturnRow) =>
+  paper ? (JSON.parse(String(paper)) as { personId: string | null }).personId : null;
+
+/** `undelivered:` is apps/server's `UNDELIVERED_KEY`. An email with no person becomes a receipt. */
 export async function storePaper(tx: Transaction, paper: typeof invoiceDeliveries.$inferInsert) {
-  const { saleId, status, createdAt, requestKey, medium, recipient, personId } = paper;
-  const held = tx.all(sql`select 1 from persons where id = ${personId}`).length;
-  const way = held ? { medium, recipient, personId } : { medium: "receipt" as const };
+  const { saleId, status, createdAt, medium, recipient, personId } = paper;
+  const requestKey = `${status === "failed" ? "undelivered" : "returned"}:${saleId}`;
+  const way = personId ? { medium, recipient, personId } : { medium: "receipt" as const };
   const times = { createdAt, [status === "sent" ? "completedAt" : "reportedAt"]: createdAt };
   const row = { saleId, requestKey, status, ...times, designation: "original" } as const;
   await tx.insert(invoiceDeliveries).values({ ...row, ...way, generation: 1 });
