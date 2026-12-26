@@ -34,7 +34,7 @@ export interface GuestTable {
     tips?: { percents: number[] } | null;
     printed?: boolean;
     payPrinted?: boolean;
-    reopened?: boolean;
+    tillOnly?: boolean;
     readerPending?: boolean;
     owed?: string;
     paid?: string;
@@ -243,7 +243,7 @@ export function callStatus(
     table.billRequested &&
     table.bill &&
     !table.bill.printed &&
-    !table.bill.reopened &&
+    !table.bill.tillOnly &&
     Number(table.bill.owed) > 0
       ? text.requestedBill
       : "";
@@ -278,11 +278,10 @@ export function callBar(
         >${withdraw}</wt-foot-button-bar
       >`
     : nothing;
-  if (!table || table.bill?.reopened || (withdraw && !table.bill)) return alone;
+  if (!table || table.bill?.tillOnly || (withdraw && !table.bill)) return alone;
   const bill = table.bill;
   const offered = checkout && table.phonePayment;
   const pay = offered ? checkout.button(bill, text, language) : undefined;
-
   const canAsk = !(bill && offered) && table.call && table.call !== "not_offered";
   if (!pay && !refusal && !canAsk) return alone;
   if (bill ? !(Number(bill.owed) > 0) : !waiting(table) || table.call !== "none") return alone;

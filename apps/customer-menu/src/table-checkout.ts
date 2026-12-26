@@ -276,7 +276,7 @@ export class TableCheckout {
       if (
         !bill ||
         bill.readerPending ||
-        bill.reopened ||
+        bill.tillOnly ||
         !!bill.payPrinted !== !!previous.payPrinted ||
         (bill.printed && !bill.payPrinted) ||
         bill.billId !== previous.billId ||

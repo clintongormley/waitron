@@ -39,18 +39,22 @@ export async function refusePendingPhonePayment(tx: Transaction, phoneId: string
   if (saved) throw new GuestPaymentRefusal(409, "payment.in_progress", saved);
 }
 
-export async function canPayPrintedBill(tx: Transaction, billId: string, saleId?: string) {
-  if (!saleId) {
-    const [sale] = await tx
-      .select({ id: sales.id })
-      .from(sales)
-      .where(eq(sales.workingOrderId, billId))
-      .limit(1);
-    if (!sale) return false;
-    saleId = sale.id;
-  }
+export async function hasOriginalPrint(tx: Transaction, saleId: string) {
   const print = await readOriginalReceiptPrint(tx, saleId);
-  if (print.status === "not_queued" || print.status === "failed") return false;
+  return print.status !== "not_queued" && print.status !== "failed";
+}
+
+export async function canPayPrintedBill(tx: Transaction, billId: string) {
   const context = await VENUE_SERVICE.findOrderContext(tx, billId);
   return context?.tablePayFirst === false && !(await wasReopened(tx, billId));
+}
+
+export async function printedBillForPayment(tx: Transaction, billId: string) {
+  if (!(await canPayPrintedBill(tx, billId))) return false;
+  const [sale] = await tx
+    .select({ id: sales.id })
+    .from(sales)
+    .where(eq(sales.workingOrderId, billId))
+    .limit(1);
+  return !!sale && hasOriginalPrint(tx, sale.id);
 }

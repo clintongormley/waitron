@@ -986,7 +986,8 @@ it.each(["no printer at day close", "failed original"])(
     }
     const result = await balance();
     expect(result).toMatchObject({ table: { bill: { owed: "16.50" } } });
-    expect.soft(result).not.toHaveProperty("table.bill.payPrinted");
+    expect(result).toMatchObject({ table: { bill: { printed: false, tillOnly: true } } });
+    expect(result).not.toHaveProperty("table.bill.payPrinted");
     await expect(pay(undefined, { ...request, receiptEmail: null })).rejects.toMatchObject({
       code: "working_order.not_open",
     });

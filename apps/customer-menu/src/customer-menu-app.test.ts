@@ -6216,7 +6216,7 @@ it.each(cases)("returns from the card page once (%s)", long, async (state) => {
   });
   let scans = 0;
   const print = printing.includes(state);
-  const paper = { reopened: false, printed: false, payPrinted: false, readerPending: false };
+  const paper = { tillOnly: false, printed: false, payPrinted: false, readerPending: false };
   const dishes = state === "my dishes" || state === "box figure";
   let taken = state === "my dishes";
   let boxToBill = "";
@@ -6351,12 +6351,11 @@ it.each(cases)("returns from the card page once (%s)", long, async (state) => {
       await button("Choose dishes").click();
       await soupTick.click();
       await expect.element(soupTick).toBeChecked();
-      paper.printed = true;
+      paper.printed = paper.payPrinted = true;
       await vi.advanceTimersByTimeAsync(10000);
-      await expect.element(page.getByText("The bill has been printed.")).toBeVisible();
+      await expect.element(pay, { timeout: 1500 }).toBeVisible();
       expect(soupTick.query()).toBeNull();
-      expect(pay.query()).toBeNull();
-      paper.payPrinted = paper.readerPending = true;
+      paper.readerPending = true;
       await vi.advanceTimersByTimeAsync(10000);
       await expect.poll(() => guest.table?.bill?.readerPending).toBe(true);
       expect(pay.query()).toBeNull();
@@ -6387,12 +6386,12 @@ it.each(cases)("returns from the card page once (%s)", long, async (state) => {
       await pay.click();
     } else {
       paper.printed = paper.payPrinted = false;
-      paper.reopened = true;
+      paper.tillOnly = true;
       await vi.advanceTimersByTimeAsync(10000);
       await expect.element(page.getByRole("tab", { name: "Our order" })).toBeVisible();
       expect(page.getByText("The bill has been printed.").query()).toBeNull();
       expect(pay.query()).toBeNull();
-      paper.reopened = false;
+      paper.tillOnly = false;
       paper.printed = paper.payPrinted = true;
       await vi.advanceTimersByTimeAsync(10000);
       await pay.click();

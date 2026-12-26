@@ -69,7 +69,7 @@ import {
 import {
   GuestPaymentRefusal,
   payingPhone,
-  canPayPrintedBill,
+  printedBillForPayment,
   refusePendingPhonePayment,
   type PaymentVisit,
 } from "./guest-payment.js";
@@ -232,7 +232,7 @@ export async function reserveOnlinePayment(
         !ownReceipt &&
         !asking &&
         (request.what ?? "everything") === "everything" &&
-        (await canPayPrintedBill(tx, workingOrderId));
+        (await printedBillForPayment(tx, workingOrderId));
       if (!printed) await requireOpenBill(tx, workingOrderId);
       const payable = printed ? ({ invoiced: true, status: "placed" } as const) : {};
       if (visit && order?.reopened)

@@ -450,7 +450,7 @@ it.each([
       ),
     );
     expect(bill.printed).toBe(kind === "printed");
-    if (kind === "reopened") expect(bill.reopened).toBe(true);
+    if (kind === "reopened") expect(bill.tillOnly).toBe(true);
   },
 );
 
