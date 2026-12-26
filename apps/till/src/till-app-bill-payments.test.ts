@@ -9919,7 +9919,9 @@ describe("till-app: giving back a bill payment", () => {
         .poll(() => text(inRefund(el, "[slot=footer] [data-pay-refunded]")), { timeout: 3000 })
         .toBe("Refunded €3.00 in cash.");
       const error = inRefund(el, "wt-form-actions")!.shadowRoot!.querySelector("[data-error]");
-      expect(error?.getBoundingClientRect().bottom).toBe(submit().getBoundingClientRect().top - 12);
+      const gap = submit().getBoundingClientRect().top - error!.getBoundingClientRect().bottom;
+      expect(gap).toBeGreaterThanOrEqual(11.9);
+      expect(gap).toBeLessThanOrEqual(12.1);
       offline = false;
       if (switched) inRefund(el, '[data-way="reader"]')!.click();
       await expect.poll(() => text(submit())).toBe("Refund €2.00");

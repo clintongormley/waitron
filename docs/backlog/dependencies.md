@@ -59,17 +59,6 @@ packages are deprecated. Left behind by the esbuild upgrade (#439, 2026-09-19).
 
 ## Decisions and deliberate limits
 
-### Playwright stays on 1.66.0, 26 December 2026
-
-On #7228, `pnpm --filter @waitron/ui-core exec vitest run src/components/wt-input.test.ts`
-passed all 137 tests with Chromium 160. With Chromium 161 from Playwright 1.66.1, the
-returning “Other action” button failed the visibility check in “gives the caller's end action
-precedence and masks the password when it returns”. On both main (11127aef37) and the weekly
-branch that test passed on 160 and failed on 161. Only 1.66.1 is ignored because a later release
-may include a browser fix.
-Check that action in the till and Dashboard on 161 and fix the field if needed. Once the action works and the
-unchanged test passes, remove the 1.66.1 ignore and update the workspace pins together.
-
 ### fontkit stays on 2.0.4, 15 November 2026
 
 Dependabot's fontkit 3.0.0 bump (#3357) was closed. fontkit 3's unicode-properties 2.0.2 reads

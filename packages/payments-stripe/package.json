@@ -34,7 +34,7 @@
     "@vitest/browser-playwright": "^5.1.2",
     "@vitest/coverage-v8": "^5.1.2",
     "@waitron/fiscal": "workspace:*",
-    "playwright": "1.66.0",
+    "playwright": "1.66.1",
     "typescript": "^7.0.0",
     "vite": "^8.4.5",
     "vitest": "^5.1.2"

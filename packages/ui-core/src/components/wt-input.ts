@@ -444,7 +444,7 @@ export class WtInput extends LitElement {
     const end = html`
       <slot class=${decoration?.endClass ?? "end"} name="end" @slotchange=${this.onEndSlotChange}>
         ${
-          passwordVisibility
+          passwordVisibility && !this.hasEnd
             ? html`<wt-button
                 variant="ghost"
                 shape="round"
