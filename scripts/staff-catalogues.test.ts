@@ -2186,9 +2186,14 @@ const topics: {
     base: localizedCodeText(MEDIA_CODE_MESSAGES, "gl-ES"),
   },
   {
-    name: "Basque Dashboard devices, profiles and printers",
-    english: deviceScreenWords(dashboardEnglish),
-    base: deviceScreenWords(dashboardCatalogues["eu-ES"] ?? {}),
+    name: "Basque Dashboard devices, profiles, printers and card readers",
+    english: hardwareWords(dashboardEnglish),
+    base: hardwareWords(dashboardCatalogues["eu-ES"] ?? {}),
+  },
+  {
+    name: "Basque Dashboard card reader refusals",
+    english: dashboardCardReaderCodeText("en"),
+    base: dashboardCardReaderCodeText("eu-ES"),
   },
   {
     name: "Basque Dashboard Device refusals",
@@ -3076,7 +3081,7 @@ function dashboardSalesAndTax(strings: Strings): Strings {
 
 function dashboardCardReaders(strings: Strings): Strings {
   const section =
-    /^other_card_machines\.|^payments\.(readers?_|disconnect(_confirm)?$|delete[._]|deleted$|discovery_|connect_provider|settings_|filter_(status|provider)_all|add_reader|choose_provider|check_again|already_added|change_in_device_profiles|remove_refused|details|edit_named|name_required|connection|software|last_seen|model|serial|pair_hint|pair_new|prints_own_slip|simulator_banner)/;
+    /^other_card_machines\.|^payments\.(readers?_|providers_load_failed$|disconnect(_confirm)?$|delete[._]|deleted$|discovery_|connect_provider|settings_|filter_(status|provider)_all|add_reader|choose_provider|check_again|already_added|change_in_device_profiles|remove_refused|details|edit_named|name_required|connection|software|last_seen|model|serial|pair_hint|pair_new|prints_own_slip|simulator_banner)/;
   const sharedKeys =
     /^(nav\.payments|help\.(badge_label|guide_link)|action\.(add|cancel|close|delete|delete_dialog|edit|edit_dialog|remove|save)|categories\.combobox_(search|no_results))$/;
   return Object.fromEntries(
@@ -3165,7 +3170,9 @@ function dashboardAlertTopic(codes: RegExp, baseLocale: "ca-ES" | "gl-ES" = "ca-
   };
 }
 
-function dashboardCardReaderCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings {
+function dashboardCardReaderCodeText(
+  locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES" | "eu-ES",
+): Strings {
   return localizedCodeText(
     Object.fromEntries(
       Object.entries(dashboardCodes).filter(([code]) =>
@@ -3499,10 +3506,11 @@ function dashboardPrinterCodeText(
   );
 }
 
-function deviceScreenWords(strings: Strings): Strings {
+function hardwareWords(strings: Strings): Strings {
   return {
     ...dashboardDevices(strings),
     ...dashboardPrinters(strings),
+    ...dashboardCardReaders(strings),
   };
 }
 

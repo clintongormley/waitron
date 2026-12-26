@@ -131,6 +131,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Non se poden desactivar os pagamentos con tarxeta mentres haxa un provedor activo.",
   },
   "module.disabled": {
+    "eu-ES": "Ordainketak modulua desaktibatuta dago edo berrabiarazteko zain dago.",
     en: "Payments is off or waiting for restart.",
     es: "Pagos está desactivado o pendiente de reinicio.",
     "ca-ES": "Pagaments està desactivat o pendent de reinici.",
@@ -2946,6 +2947,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Fallou a solicitude á túa localización das copias de seguridade.",
   },
   "reader.not_listed": {
+    "eu-ES": "Irakurgailu hau ez dago jada ordainketa-hornitzailearen zerrendan.",
     en: "This reader is no longer listed by the payment provider.",
     es: "Este lector ya no aparece en la lista del proveedor de pagos.",
     "ca-ES": "El proveïdor de pagaments ja no té aquest lector a la llista.",
@@ -2953,6 +2955,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Este lector xa non aparece na lista do provedor de pagamentos.",
   },
   "reader.not_found": {
+    "eu-ES": "Txartel-irakurgailu hori ez da jada existitzen.",
     en: "That card reader no longer exists",
     es: "Ese lector de tarjetas ya no existe",
     "ca-ES": "Aquest lector de targetes ja no existeix",
@@ -2960,6 +2963,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Ese lector de tarxetas xa non existe",
   },
   "reader.reference_unknown": {
+    "eu-ES": "Ordainketa-hornitzaileak ez du ID hori duen irakurgailurik.",
     en: "The payment provider has no reader with this ID",
     es: "El proveedor de pagos no tiene ningún lector con este ID",
     "ca-ES": "El proveïdor de pagaments no té cap lector amb aquest ID",
@@ -2967,6 +2971,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "O provedor de pagamentos non ten ningún lector con este ID",
   },
   "reader.provider_disconnected": {
+    "eu-ES": "Ordainketa-hornitzaile hau ez dago konektatuta.",
     en: "This payment provider isn't connected.",
     es: "Este proveedor de pagos no está conectado.",
     "ca-ES": "Aquest proveïdor de pagaments no està connectat.",
@@ -2974,6 +2979,8 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Este provedor de pagamentos non está conectado.",
   },
   "reader.unpair_failed": {
+    "eu-ES":
+      "Hornitzaileak ez du ezabaketa baieztatu, eta txartel-irakurgailua desaktibatuta dago.",
     en: "The card provider didn't confirm the removal, so the card reader is switched off.",
     es: "El proveedor de pagos no confirmó la eliminación, así que el lector de tarjetas está desactivado.",
     "ca-ES":
@@ -2982,6 +2989,7 @@ export const CODE_MESSAGES: Readonly<
       "O provedor de pagamentos non confirmou a eliminación e o lector de tarxetas quedou desactivado.",
   },
   "reader.unpair_in_progress": {
+    "eu-ES": "Txartel-irakurgailu hori ezabatzen ari dira dagoeneko.",
     en: "That card reader is already being removed.",
     es: "Ese lector de tarjetas ya se está eliminando.",
     "ca-ES": "Aquest lector de targetes ja s’està retirant.",
@@ -2989,6 +2997,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Xa se está a eliminar ese lector de tarxetas.",
   },
   "reader.removed_while_adding": {
+    "eu-ES": "Txartel-irakurgailu hori ezabatzen ari ziren gehitu nahian zebiltzanean.",
     en: "That card reader was being removed while it was being added.",
     es: "Ese lector de tarjetas se estaba eliminando mientras se añadía.",
     "ca-ES": "Aquest lector de targetes s’estava retirant mentre s’afegia.",
@@ -2996,6 +3005,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Ese lector de tarxetas estábase a eliminar mentres se engadía.",
   },
   "payment.provider_disabled": {
+    "eu-ES": "Ordainketa-hornitzaile hau desaktibatuta dago.",
     en: "This payment provider is switched off.",
     es: "Este proveedor de pagos está desactivado.",
     "ca-ES": "Aquest proveïdor de pagaments està desactivat.",
@@ -3045,6 +3055,7 @@ export const CODE_MESSAGES: Readonly<
     es: "Esa clave cubre más de un comercio.",
   },
   "payment.provider_unknown": {
+    "eu-ES": "Ordainketa-hornitzaile hori ez dago erabilgarri.",
     en: "That payment provider is not available",
     es: "Ese proveedor de pagos no está disponible",
     "ca-ES": "Aquest proveïdor de pagaments no està disponible",
@@ -3058,12 +3069,14 @@ export const CODE_MESSAGES: Readonly<
     es: "Hay un problema con la configuración del proveedor de pagos",
   },
   "payment.pairing_expired": {
+    "eu-ES": "Irakurgailua ez da garaiz parekatu.",
     en: "The reader did not pair in time.",
     es: "El lector no se emparejó a tiempo.",
     "ca-ES": "El lector no s’ha aparellat a temps.",
     "gl-ES": "O lector non se emparellou a tempo.",
   },
   "payment.pairing_refused": {
+    "eu-ES": "Irakurgailuak parekatzea ukatu du.",
     en: "The reader refused to pair.",
     es: "El lector rechazó el emparejamiento.",
     "ca-ES": "El lector ha rebutjat l’aparellament.",
