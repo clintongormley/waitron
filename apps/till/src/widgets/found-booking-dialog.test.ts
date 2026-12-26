@@ -194,16 +194,34 @@ it("holds Save while the date is missing, says so at the field, and sends a new 
   expect(box.writes[0]!.body).toEqual({ bookingDate: "2027-01-16", bookingTime: "21:00" });
 });
 
-it("says the tables could not be read when Change booking fails, and opens it on the next press", async () => {
-  const { el, box } = await opened();
-  box.down = true;
-  await press(el, "change");
-  await expect.poll(() => refusal(el)).toBe(t("floor.read_failed"));
-  expect(heading(el)).not.toBe("Change booking");
-  box.down = false;
-  await changing(el);
-  expect(refusal(el)).toBe("");
-});
+it.each(["retry", "change", "cancel"])(
+  "keeps a failed table read separate from booking actions — %s",
+  async (action) => {
+    const { el, box } = await opened({}, [() => refuse("authorization.not_permitted", 403)]);
+    box.down = true;
+    await press(el, "change");
+    const retry = () => el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
+    await vi.waitFor(() =>
+      expect(words(el.shadowRoot!.querySelector(".body"))).toContain(t("floor.read_failed")),
+    );
+    expect(words(retry())).toBe("Try again");
+    expect(refusal(el)).toBe("");
+    expect(heading(el)).not.toBe("Change booking");
+    box.down = false;
+    if (action === "cancel") {
+      await press(el, "cancel");
+      await vi.waitFor(() => expect(pinWindow(el)).not.toBeNull());
+      expect(retry()).toBeNull();
+      return;
+    }
+    if (action === "retry") retry()!.click();
+    else await changing(el);
+    await vi.waitFor(() => expect(heading(el)).toBe("Change booking"));
+    expect(box.writes).toEqual([]);
+    expect(retry()).toBeNull();
+    expect(refusal(el)).toBe("");
+  },
+);
 
 it("goes back from Change booking to the facts, sending nothing", async () => {
   const { el, box, closed } = await opened();

@@ -117,7 +117,8 @@ export class TillFoundBookingDialog extends LitElement {
       dl.details {
         margin-block: 0;
       }
-      dl.details + [part="booking-payment-line"] {
+      dl.details + [part="booking-payment-line"],
+      .body > .first-read-notice.inline {
         margin-block-start: var(--wt-space-3);
       }
       [data-booking-cancel] {
@@ -135,6 +136,7 @@ export class TillFoundBookingDialog extends LitElement {
 
   @state() private found?: Awaited<ReturnType<TillApi["getBooking"]>>;
   @state() private readError?: FailedReadView;
+  @state() private tableError?: FailedReadView;
   @state() private tables: { value: string; label: string }[] = [];
   /** Set while Change booking is shown. */
   @state() private draft?: Draft;
@@ -194,6 +196,7 @@ export class TillFoundBookingDialog extends LitElement {
     if (this.busy) return;
     this.busy = true;
     this.refusal = "";
+    this.tableError = undefined;
     try {
       const tables = (await this.api.getTablesState()).map(({ id, label }) => ({
         value: id,
@@ -215,8 +218,8 @@ export class TillFoundBookingDialog extends LitElement {
       this.#leave = coordinator;
       this.#scope = scope;
       scope.commit(this.draft);
-    } catch {
-      this.refusal = t("floor.read_failed");
+    } catch (error) {
+      this.tableError = failedTillRead(error, "floor.read_failed");
     } finally {
       this.busy = false;
     }
@@ -399,6 +402,7 @@ export class TillFoundBookingDialog extends LitElement {
                 ?disabled=${this.busy}
                 ${ignoreEarlyPress()}
                 @click=${() => {
+                  this.tableError = undefined;
                   if (waiting !== "") this.refusal = waiting;
                   else
                     void this.#send(t("found_booking.cancel"), (override) =>
@@ -437,7 +441,12 @@ export class TillFoundBookingDialog extends LitElement {
             changing
               ? this.#fields(draft)
               : booking !== undefined
-                ? this.#facts(booking)
+                ? html`${this.#facts(booking)}
+                  ${
+                    this.tableError
+                      ? firstReadNotice(this.tableError, () => this.#startChange(booking), true)
+                      : nothing
+                  }`
                 : this.readError
                   ? html`<div class="first-content-read">
                       ${firstReadNotice(this.readError, () => this.#read(), true)}
