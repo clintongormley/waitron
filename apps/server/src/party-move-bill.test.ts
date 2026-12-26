@@ -3,11 +3,12 @@ import { guestBillBalance } from "./guest-table.js";
 import { settleEmptyBill } from "./settle-empty-bill.js";
 import { scanTable } from "./testing/guest-scan.js";
 import { parseSetMenuWireLines } from "./set-menu-wire-lines.js";
-import { setMenuOnFullMenu } from "./testing/set-menu-bill-fixture.js";
+import { recordBillSetMenuVersions } from "./set-menu-bill.js";
+import { priceSetMenuDish, setMenuOnFullMenu } from "./testing/set-menu-bill-fixture.js";
 import { addExtraList } from "./testing/working-order.test-support.js";
 import { publishWorkingMenu } from "./testing/publish-menu.js";
 import { seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
-import { updateProduct } from "@waitron/menu";
+import { addMember, requireMenuRoot, updateProduct } from "@waitron/menu";
 import { createAdjustmentReason } from "@waitron/adjustments";
 import { REASONS } from "./testing/adjustment-venue.js";
 import { discountsHeldOn, holdDiscount } from "./testing/bill-discounts.js";
@@ -1472,12 +1473,13 @@ describe("move a counter order into a party", () => {
     expect(await snapshot([], [id], [])).toEqual(before);
   });
 
-  it("explains why a dish stays parked even when the table offers the same set menu", async () => {
-    const tableId = await v.table("Daily lunch");
+  async function parkLunch(zoneId: string) {
+    const item = await temporaryPrice(zoneId, "Paella", "20.00");
     const id = randomUUID();
-    const zoneId = v.tables.zoneId;
+    const { offers } = await inTx(v, (tx) => VENUE_SERVICE.listZoneOffers(tx, zoneId));
+    const fullMenu = offers.find((offer) => offer.id === item)!.menuId;
     const { menuItemId, menuId, versionId } = await inTx(v, (tx) =>
-      setMenuOnFullMenu(tx, v.tables.menuId, v.productId("Paella")),
+      setMenuOnFullMenu(tx, fullMenu, v.productId("Paella"), `Daily lunch ${id}`),
     );
     const lines = [{ menuItemId, menuVersionId: versionId, setMenuId: menuId, quantity: "1" }];
     await parkOrder({ db: v.db }, v.cfg, {
@@ -1487,15 +1489,120 @@ describe("move a counter order into a party", () => {
       zoneId,
       lines: parseSetMenuWireLines(lines),
     });
+    const placement = { revision: (await billRow(v, id)).revision, guestCount: null, lines };
+    return {
+      id,
+      placement,
+      menuId,
+      menuItemId,
+      versionId,
+      fullMenuId: fullMenu,
+      productId: v.productId("Paella"),
+    };
+  }
+
+  it.each(["table", "collection"] as const)(
+    "places Daily lunch from another menu at a %s",
+    async (destination) => {
+      const table = destination === "table";
+      const source = await parkLunch(table ? v.counter.zoneId : v.tables.zoneId);
+      const zoneId = table ? v.tables.zoneId : v.counter.zoneId;
+      const item = await temporaryPrice(zoneId, "Paella", "22.00");
+      const version = await inTx(v, async (tx) => {
+        const { offers } = await VENUE_SERVICE.listZoneOffers(tx, zoneId);
+        const full = offers.find((offer) => offer.id === item)!.menuId;
+        await addMember(tx, await requireMenuRoot(tx, full), {
+          kind: "set_menu",
+          menuId: source.menuId,
+        });
+        return publishWorkingMenu(tx, full);
+      });
+      expect(version).not.toBe(source.versionId);
+      const result = await move(
+        source.id,
+        table ? { tableId: await v.table("Across rooms") } : { counter: { zoneId } },
+        { partyId: null, otherPartyId: null, placement: source.placement },
+      );
+      const rows = table
+        ? (await inTx(v, (tx) => readDrafts(tx, result.partyId!)))[0]!.lines
+        : await lineRows(source.id);
+      expect(rows.filter((row) => row.menuItemId === source.menuItemId)).toMatchObject([
+        { setMenuId: source.menuId, menuVersionId: version },
+      ]);
+    },
+  );
+
+  it("places Daily lunch into a collection without copying the price row twice", async () => {
+    const zoneId = v.counter.zoneId;
+    const copy = await parkLunch(zoneId);
+    const { id, placement, menuId, menuItemId } = copy;
+    const version = await inTx(v, (tx) =>
+      priceSetMenuDish(tx, copy, { aLaCarte: 2000, supplementCents: 100 }),
+    );
+    await move(id, { counter: { zoneId } }, { partyId: null, otherPartyId: null, placement });
+    const rows = await lineRows(id);
+    expect(rows.filter((row) => row.setMenuRole === "set_menu")).toMatchObject([
+      { setMenuId: menuId, unitPriceGross: 1400 },
+    ]);
+    expect(rows.filter((row) => row.menuItemId === menuItemId)).toMatchObject([
+      { menuVersionId: version, unitPriceGross: 100 },
+    ]);
+    expect(await ticketsOf(id)).toEqual([]);
+  });
+
+  it("places Daily lunch after an open bill’s earlier draft", async () => {
+    const tableId = await v.table("Lunch already open");
+    const { partyId, tabId } = await seat(v, tableId);
+    const copy = await parkLunch(v.tables.zoneId);
+    const { id, placement, menuItemId, menuId, versionId } = copy;
+    await inTx(v, (tx) => recordBillSetMenuVersions(tx, tabId, [{ menuId, versionId }]));
+    const newer = await inTx(v, (tx) =>
+      priceSetMenuDish(tx, copy, { aLaCarte: 2000, supplementCents: 100 }),
+    );
+    expect(newer).not.toBe(versionId);
+    await inTx(v, (tx) =>
+      saveDraftForTest(tx, partyId, OPERATOR, {
+        billId: tabId,
+        draftId: null,
+        revision: 0,
+        lines: [{ menuItemId: v.item("Water"), quantity: "1" }],
+      }),
+    );
+    const [earlier] = await inTx(v, (tx) => readDrafts(tx, partyId));
+    await move(
+      id,
+      { tableId },
+      { partyId: null, placement: { ...placement, targetBillId: tabId } },
+    );
+    expect(await inTx(v, (tx) => readDrafts(tx, partyId))).toMatchObject([
+      {
+        billId: tabId,
+        lines: [earlier!.lines[0]!, { menuItemId, setMenuId: menuId, menuVersionId: versionId }],
+      },
+    ]);
+    expect(await ticketsOf(tabId)).toEqual([]);
+  });
+
+  it("places Daily lunch only where the same set menu is offered", async () => {
+    const tableId = await v.table("Daily lunch");
+    const { id, placement, menuId, menuItemId, versionId } = await parkLunch(v.tables.zoneId);
     const before = await snapshot([], [id], []);
-    const placement = { revision: (await billRow(v, id)).revision, guestCount: 2, lines };
     await expect(
-      move(id, { tableId }, { partyId: null, otherPartyId: null, placement }),
+      move(
+        id,
+        { counter: { zoneId: v.counter.zoneId } },
+        { partyId: null, otherPartyId: null, placement },
+      ),
     ).rejects.toMatchObject({
       code: "service_zone.offer_not_allowed",
-      params: { zoneId, menuItemId, reason: "set_menu" },
+      params: { zoneId: v.counter.zoneId, menuItemId, reason: "set_menu" },
     });
     expect(await snapshot([], [id], [])).toEqual(before);
+    const result = await move(id, { tableId }, { partyId: null, otherPartyId: null, placement });
+    expect(await inTx(v, (tx) => readDrafts(tx, result.partyId!))).toMatchObject([
+      { billId: id, lines: [{ menuItemId, menuVersionId: versionId, setMenuId: menuId }] },
+    ]);
+    expect(await ticketsOf(id)).toEqual([]);
   });
 
   it("seats the original entry after a correction to its published allergens", async () => {

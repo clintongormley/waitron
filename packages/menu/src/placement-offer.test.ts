@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { mainMenuOffers, placementOffer } from "./placement-offer.js";
+import { mainMenuOffers, placementOffer, placementSetOffer } from "./placement-offer.js";
 
 const versions = new Map([["lunch", "v2"]]);
 const source = {
@@ -136,4 +136,29 @@ it("keeps a staff dish when the main menu lists it only as an extra", () => {
     menuItemId: staff.id,
     menuVersionId: "staff-v1",
   });
+});
+
+it("keeps a set-only dish with its own item, variant, extras and declarations", () => {
+  const dish = { ...source, ordering: "not_sold_separately" };
+  const place = (offer: Parameters<typeof placementSetOffer>[3]) =>
+    placementSetOffer(dish, null, [], offer, "v2");
+  expect(place(dish)).toEqual({ menuItemId: "original", menuVersionId: "v2" });
+  expect(place(undefined)).toBe("missing");
+  expect(place(other)).toBe("missing");
+  expect(place({ ...dish, productId: "bread" })).toBe("missing");
+  expect(place({ ...dish, available: false })).toBe("unavailable");
+  expect(
+    placementSetOffer(
+      dish,
+      "large",
+      [],
+      { ...dish, variants: [{ ...large, available: false }] },
+      "v2",
+    ),
+  ).toBe("unavailable");
+  expect(place({ ...dish, allergens: null })).toBe("allergens");
+  expect(placementSetOffer(dish, "large", [], dish, "v2")).toBe("missing");
+  expect(
+    placementSetOffer(dish, null, [{ listId: "side", productId: "bread" }], dish, "v2"),
+  ).toEqual({ missingExtra: "bread" });
 });

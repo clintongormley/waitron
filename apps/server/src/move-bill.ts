@@ -4,6 +4,7 @@ import { needsMoving, tableInService } from "@waitron/db";
 import { and, eq, exists, isNull, sql } from "drizzle-orm";
 import {
   billDepartures,
+  billSetMenuCopies,
   diningTables,
   nowIso,
   orderGroups,
@@ -254,6 +255,11 @@ async function moveBillOnce(
   if (path.partyId === null) await refuseLeftUnpaid(tx, billId);
   const { placement } = options;
   let parked: Awaited<ReturnType<typeof readEditableOrder>>["parents"] = [];
+  // A new destination keeps the park's bill id. Its menu versions must follow the replacement dishes.
+  const replacePark = async () => {
+    await tx.delete(workingOrderLines).where(eq(workingOrderLines.workingOrderId, billId));
+    await tx.delete(billSetMenuCopies).where(eq(billSetMenuCopies.workingOrderId, billId));
+  };
   if (placement) {
     if (placement.targetBillId !== undefined) {
       await refusePendingPartPayment(tx, [billId], "any");
@@ -374,13 +380,13 @@ async function moveBillOnce(
   };
   if (destination.kind === "party" && placement?.targetBillId !== undefined) {
     const { partyId } = destination;
-    const target = placement.targetBillId;
+    const { targetBillId: target, lines } = placement;
     if (zoneId === null) throw new AppError("management.request_invalid", { field: "placement" });
     await refuseReopenedBills(tx, [target]);
     await refusePaymentInFlight(tx, [billId, target]);
     await VENUE_SERVICE.assertZoneTakesNewOrders(tx, zoneId, new Date(), options.zoneConfirmation);
     const { ticks } = await VENUE_SERVICE.readPartyAllergy(tx, { orderId: billId });
-    const placed = await placementLines(tx, cfg.locale, zoneId, parked, placement.lines, ticks);
+    const placed = await placementLines(tx, cfg.locale, zoneId, parked, lines, ticks, target);
     await inheritKitchenNote(tx, cfg, noteScope, { partyId }, "combine", [billId]);
     await moveAllergies(partyId);
     await tx.delete(workingOrderLines).where(eq(workingOrderLines.workingOrderId, billId));
@@ -412,7 +418,7 @@ async function moveBillOnce(
       placement.lines,
       ticks,
     );
-    await tx.delete(workingOrderLines).where(eq(workingOrderLines.workingOrderId, billId));
+    await replacePark();
     await adoptZone(tx, cfg, billId, destination.zoneId, {
       takesOrders: true,
       zoneConfirmation: options.zoneConfirmation,
@@ -526,10 +532,8 @@ async function moveBillOnce(
           (await VENUE_SERVICE.readPartyAllergy(tx, partyId)).ticks,
         )
       : undefined;
-    if (placed) {
-      // Adopting the table zone fires unsent bill lines. Only the draft should hold these dishes.
-      await tx.delete(workingOrderLines).where(eq(workingOrderLines.workingOrderId, billId));
-    }
+    // Adopting the table zone fires unsent bill lines. Only the draft should hold these dishes.
+    if (placed) await replacePark();
     await takeIntoParty(tx, cfg, billId, partyId, destination.zoneId, {
       beforeSend: () => recordAllergy(partyId),
       zoneConfirmation: options.zoneConfirmation,

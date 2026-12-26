@@ -1081,6 +1081,7 @@ llista i quan es van llegir. Les accions de les taules esperen una lectura nova.
 ## Pren una comanda abans de triar taula {#order-first}
 
 Si comences en **Carta** sense haver triat taula, toca **Envia** quan sàpies on va la comanda.
+Un plat triat d’un menú tancat només pot anar a una taula, un compte o un taulell que el tinga en el mateix menú tancat.
 
 - Tria **Una taula** i toca una taula lliure. Introduïx el nombre de comensals i toca **Envia**
   o **Fes-los seure**, segons el botó que aparega. Toca **Sense comensals** per a no indicar el nombre.

@@ -1035,6 +1035,7 @@ read. Table actions wait for a fresh read.
 ## Take an order before choosing a table {#order-first}
 
 If you start in **Menu** without a table, tap **Send** when you know where the order goes.
+A dish picked from a set menu can only go to a table, bill or counter that has it in the same set menu.
 
 - Choose **A table** and tap a free table. Enter the number of guests and tap **Send** or
   **Seat**, whichever appears. Tap **No guests** to skip the count. At a pay-later table,

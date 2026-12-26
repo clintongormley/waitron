@@ -1075,6 +1075,7 @@ lista y la hora de lectura. Las acciones vuelven a estar disponibles cuando se a
 ## Tomar un pedido antes de elegir mesa {#order-first}
 
 Si empiezas en **Carta** sin mesa, toca **Enviar** cuando sepas adónde va el pedido.
+Un plato elegido de un menú solo puede ir a una mesa, una cuenta o un mostrador que lo tenga en ese mismo menú.
 
 - Elige **Una mesa** y toca una mesa libre. Indica el número de comensales y toca **Enviar**
   o **Sentar**, según el botón que aparezca. Para omitir el número, toca **Sin comensales**.

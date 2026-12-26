@@ -1,7 +1,8 @@
+import { bill as lunchBill, daily } from "../test/set-menu-widgets.js";
 import { asPage } from "../test/page-layout.js";
 import { TableDraftSend } from "./screens/table-draft-send.js";
 import { TillCounterPlacement } from "./screens/till-counter-placement.js";
-import { decimal } from "@waitron/shared";
+import { decimal, setMenuCopyOf } from "@waitron/shared";
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 import { allZones, chooseRoom, navigate } from "../test/floor-navigation.js";
 import { appRefusal, appRefusals } from "../test/order-refusal.js";
@@ -115,6 +116,26 @@ const floorZones: FloorZone[] = zones.map((zone) => ({
   layoutSetName: null,
   layoutDue: null,
 }));
+function coffeeLunch(version: string, price: string) {
+  return {
+    ...daily,
+    menuId: "lunch",
+    name: "Lunch",
+    newestOnSale: true,
+    orderable: true,
+    versionIds: [version],
+    offers: [
+      {
+        ...daily.offers[0]!,
+        id: "coffee-offer",
+        productId: "coffee",
+        name: "Coffee",
+        unitPrice: price,
+      },
+    ],
+  };
+}
+
 function otherMenu(zone: string, price: string, versionId = "v2") {
   const offers = zoneOffers(zone);
   offers.menus = servedMenus(
@@ -1770,6 +1791,7 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
   );
 
   const collectionCases = [
+    "set",
     "room",
     "garden",
     "missing",
@@ -1784,6 +1806,7 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
   it.each(collectionCases)(
     "starts Menu in a room with multiple counters (start %s)",
     async (scenario) => {
+      const set = scenario === "set";
       const pair = scenario === "pair";
       const double = scenario === "double" || scenario === "equal";
       const send = pair || double ? "Send 2" : "Send 1";
@@ -1791,7 +1814,7 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
       const placeOrder = vi.fn().mockResolvedValue(undefined);
       const refused = scenario === "unplaced" || scenario === "elsewhere";
       const start =
-        scenario === "lost" || refused || pair || double
+        scenario === "lost" || refused || pair || double || set
           ? null
           : scenario === "missing"
             ? "garden"
@@ -1806,6 +1829,11 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
         {},
         ["payment.take"],
       );
+      if (set) {
+        const source = { ...zoneOffers("room"), setMenus: [coffeeLunch("version", "2.00")] };
+        api.listZoneOffers.mockResolvedValue(source);
+        api.listDefaultZoneOffers.mockResolvedValue(source);
+      }
       if (pair) {
         const room = zoneOffers("room");
         room.offers.push({
@@ -1834,6 +1862,7 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
         expect(foot.querySelector('[data-foot="pay"]')?.getAttribute("variant")).toBe("secondary");
         expect(foot.querySelector('[data-foot="send"]')?.getAttribute("variant")).toBe("primary");
       });
+      if (set) screen.store.lines[0]!.setMenuId = "lunch";
       emit(screen, "place-order", {});
       await destinationSlidIn(el);
       await page.getByText("A name", { exact: true }).click({ timeout: 1500 });
@@ -1902,6 +1931,14 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
             : [coffee];
           const shop = otherMenu("shop", price);
           shop.service.periodOccurrenceKey = "shop-lunch";
+          if (set) {
+            Object.assign(moved.lines[0]!, {
+              menuItemId: "coffee-offer",
+              menuVersionId: "v2",
+              setMenuId: "lunch",
+            });
+            shop.setMenus = [coffeeLunch("v2", "3.00")];
+          }
           api.listZoneOffers.mockResolvedValue(shop);
         }
         await page.getByRole("textbox", { name: /Name for collection/ }).fill("Sam");
@@ -1926,6 +1963,12 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
         } else if (!start) {
           const warning = page.getByText("Placed at Shop. Check before sending.");
           await expect.element(warning).toBeVisible();
+          if (set) {
+            expect(page.getByText("+€2.00", { exact: true }).query()).toBeTruthy();
+            expect(page.getByText(/\+€3\.00/).query()).toBeTruthy();
+            expect(placeOrder).not.toHaveBeenCalled();
+            return;
+          }
           if (scenario === "lost") {
             expect(screen.store.lines[0]?.placementReview?.before).toBeUndefined();
           } else {
@@ -2984,6 +3027,8 @@ describe("a handheld's zones", () => {
   it.each([
     "cancel",
     "ok",
+    "recorded lunch",
+    "repriced lunch",
     "price",
     "paid",
     "sent",
@@ -3008,6 +3053,11 @@ describe("a handheld's zones", () => {
         fireAnyTime: false,
         fireNowZoneIds: [],
       };
+      const repricedLunch = kind === "repriced lunch";
+      const recorded = kind === "recorded lunch" || repricedLunch;
+      const lunch = coffeeLunch("version", repricedLunch ? "3.00" : "2.00");
+      if (repricedLunch) lunch.terms = { ...lunch.terms, price: "19.00" };
+      const bills = floorPartyBills(undefined, () => [billId]);
       const { el, api } = await mount(selection(["room", "shop"], "room"), {
         getTablesState: vi.fn().mockResolvedValue([table]),
         listWorkingOrders: vi.fn().mockResolvedValue([
@@ -3025,7 +3075,31 @@ describe("a handheld's zones", () => {
         saveDraft: drafts.saveDraft,
         takeOverDraft: drafts.takeOverDraft,
         submitDraft: drafts.submitDraft,
-        getPartyBills: floorPartyBills(undefined, () => [billId]),
+        ...(recorded && {
+          listZoneOffers: vi.fn(async () => ({
+            ...zoneOffers("room"),
+            setMenus: [coffeeLunch("version", "2.00")],
+          })),
+        }),
+        getPartyBills: recorded
+          ? vi.fn(async (id: string) => {
+              const rows = await bills(id);
+              Object.assign(
+                rows.find((row: { workingOrderId: string }) => row.workingOrderId === billId),
+                {
+                  setMenuCopies: [lunch],
+                  setMenus: {
+                    recorded: { lunch: "version" },
+                    copies: [setMenuCopyOf(lunch, "version")],
+                    setMenus: [],
+                    dishes: [],
+                    exact: true,
+                  },
+                },
+              );
+              return rows;
+            })
+          : bills,
         getTabLines: vi.fn().mockResolvedValue({ lines: [], revision: 0 }),
         listGroups: vi.fn().mockResolvedValue({ revision: 1, groups: [], printProblems: [] }),
         readCurrentOrders: vi.fn().mockResolvedValue({
@@ -3044,6 +3118,15 @@ describe("a handheld's zones", () => {
       const screen = counter(el)!;
       const id = screen.store.id;
       screen.store.addProduct(screen.products[0]!, "1");
+      if (recorded) {
+        screen.store.lines[0]!.setMenuId = "lunch";
+        Object.assign(api, {
+          listZoneOffers: vi.fn(async () => ({
+            ...zoneOffers("room"),
+            setMenus: [coffeeLunch("later", "3.00")],
+          })),
+        });
+      }
       if (checkCourse) Object.assign(screen.store.lines[0]!, { courseId: "main", course: main });
       if (kind === "lost") drafts.personId = "person";
       const earlier = drafts.save(partyId, {
@@ -3174,6 +3257,16 @@ describe("a handheld's zones", () => {
         await vi.waitFor(() =>
           expect(page.getByText("Placed at T1. Check before sending.").query()).toBeTruthy(),
         );
+        expect(drafts.submitDraft).not.toHaveBeenCalled();
+        return;
+      }
+      if (repricedLunch) {
+        await vi.waitFor(() =>
+          expect(page.getByText("+€2.00", { exact: true }).query()).toBeTruthy(),
+        );
+        expect(page.getByText(/\+€3\.00/).query()).toBeTruthy();
+        expect(page.getByText("€14.00", { exact: true }).query()).toBeTruthy();
+        expect(page.getByText(/€19\.00/).query()).toBeTruthy();
         expect(drafts.submitDraft).not.toHaveBeenCalled();
         return;
       }
@@ -3674,13 +3767,97 @@ describe("a handheld's zones", () => {
     expect(getSeatBooking).toHaveBeenCalledTimes(2);
   });
 
+  it("counts the saved set and its supplement when choosing a place", async () => {
+    const { el, screen } = await readyForOpenBill("A name");
+    Object.assign(screen.store.lines[0]!, {
+      setMenuId: "daily",
+      workingOrderLineId: "sent-sirloin",
+    });
+    const panel = destination(el);
+    vi.spyOn(panel.options.menuOffers, "currentCounterSetMenuBill", "get").mockReturnValue({
+      id: screen.store.id,
+      setMenus: { ...lunchBill, setMenus: lunchBill.setMenus.slice(0, 1) },
+    });
+    panel.requestUpdate();
+    await panel.updateComplete;
+    expect(panel.shadowRoot!.querySelector("p")!.textContent).toMatch(/1 dish\s*·\s*€19\.00/);
+  });
+
+  it.each(["same", "changed", "whole", "both", "missing", "sold out", "withdrawn"] as const)(
+    "places Coffee from Lunch on Sam’s bill with a %s offer",
+    async (kind) => {
+      const listZoneOffers = vi.fn(async (zone: string) => {
+        const offers = zoneOffers(zone);
+        const shop = zone === "shop";
+        const lunch = coffeeLunch(
+          shop ? "later" : "version",
+          shop && (kind === "changed" || kind === "both") ? "3.00" : "2.00",
+        );
+        if (!shop && kind === "withdrawn") lunch.offers = [];
+        if (shop && kind === "whole") lunch.terms = { ...lunch.terms, price: "19.00" };
+        if (shop && kind === "both")
+          lunch.offers[0]!.aLaCartePrices = { later: { coffee: "9.00" } };
+        if (shop && kind === "sold out") lunch.offers[0]!.available = false;
+        return { ...offers, setMenus: shop && kind === "missing" ? [] : [lunch] };
+      });
+      const moveBill = vi.fn().mockRejectedValue({ code: "tab.not_open" });
+      const { screen, sheet, pick } = await readyForOpenBill("Sam", { listZoneOffers, moveBill });
+      screen.store.lines[0]!.setMenuId = "lunch";
+      if (kind === "both") screen.store.lines[0]!.product.productPrices = { coffee: "7.00" };
+      await pick();
+      if (kind === "withdrawn") {
+        await vi.waitFor(() =>
+          expect(
+            sheet.getByText("The set menu with Coffee is no longer on the menu.").query(),
+          ).toBeTruthy(),
+        );
+        expect(moveBill).not.toHaveBeenCalled();
+        return;
+      }
+      if (kind === "missing" || kind === "sold out") {
+        await vi.waitFor(() =>
+          expect(
+            sheet
+              .getByText(
+                kind === "missing"
+                  ? "Lunch with Coffee is not on this counter’s menu."
+                  : "Coffee is not available",
+              )
+              .query(),
+          ).toBeTruthy(),
+        );
+        expect(moveBill).not.toHaveBeenCalled();
+        expect(screen.store.lines[0]?.setMenuId).toBe("lunch");
+        return;
+      }
+      if (kind !== "same") {
+        const whole = kind === "whole";
+        await vi.waitFor(() =>
+          expect(sheet.getByText(whole ? /€19\.00/ : /\+€3\.00/).query()).toBeTruthy(),
+        );
+        if (whole) expect(sheet.getByText("+€2.00", { exact: true }).query()).toBeTruthy();
+        expect(sheet.getByText(whole ? "€14.00" : "+€2.00", { exact: true }).query()).toBeTruthy();
+        expect(sheet.getByText("Shop price").query()).toBeTruthy();
+        expect(moveBill).not.toHaveBeenCalled();
+        await sheet.getByRole("button", { name: "Send 1" }).click();
+      }
+      await vi.waitFor(() => expect(moveBill).toHaveBeenCalledOnce());
+      expect(moveBill.mock.calls[0]![3]).toMatchObject({
+        placement: {
+          targetBillId: "sam",
+          lines: [{ setMenuId: "lunch", menuItemId: "coffee-offer", menuVersionId: "later" }],
+        },
+      });
+    },
+  );
+
   const offline = () => vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
   it.each([
     [
       "Sam",
       "a set menu's dish",
       {},
-      "Coffee is part of a set menu and can't be moved.",
+      "The set menu with Coffee is no longer on the menu.",
       (store: TillCounterScreen["store"]) => (store.lines[0]!.setMenuId = "lunch"),
     ],
     [
@@ -4308,11 +4485,16 @@ describe("a handheld's zones", () => {
       expect(screen.store.lines).toHaveLength(held || pair ? 2 : 1);
       expect(screen.store.unplaced).toBe(true);
       if (kind === "till") {
+        moveBill.mockRejectedValueOnce({ code, menuItemId: "coffee-offer", reason: "unavailable" });
+        await page.getByRole("button", { name: "No guests", exact: true }).click();
+        await vi.waitFor(() =>
+          expect(page.getByText("Coffee is not available").query()).toBeTruthy(),
+        );
         moveBill.mockRejectedValueOnce({ code, menuItemId: "coffee-offer", reason: "set_menu" });
         await page.getByRole("button", { name: "No guests", exact: true }).click();
         await vi.waitFor(() =>
           expect(
-            page.getByText("Coffee is part of a set menu and can't be moved.").query(),
+            page.getByText("The set menu with Coffee is no longer on the menu.").query(),
           ).toBeTruthy(),
         );
         screen.store.lines[0]!.extras = [

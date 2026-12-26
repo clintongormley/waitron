@@ -52,7 +52,12 @@ export interface LineSelection {
 }
 
 export interface OrderLine {
-  placementReview?: { place: string; zone: string; before?: OrderLine };
+  placementReview?: {
+    place: string;
+    zone: string;
+    setPrice?: { name: string; now: string; before?: string };
+    before?: OrderLine;
+  };
   counterAddition?: true;
   setMenuId?: string;
   place?: Place;

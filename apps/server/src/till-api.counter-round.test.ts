@@ -1,3 +1,5 @@
+import { parseSetMenuWireLines } from "./set-menu-wire-lines.js";
+import { priceSetMenuDish, setMenuOnFullMenu } from "./testing/set-menu-bill-fixture.js";
 import { approverToCheck } from "./adjustments-api.js";
 import { getBillBalance } from "./bill-balance.js";
 import { createAdjustmentReason } from "@waitron/adjustments";
@@ -867,3 +869,72 @@ it.each(["12.00", "13.00"])(
     }
   },
 );
+
+it("adds lunch to Sam once and keeps the bill’s copy for another round", async () => {
+  const { venue, id } = await sentOrder();
+  const [target] = await venue.db.select().from(workingOrders).where(eq(workingOrders.id, id));
+  const zoneId = target!.zoneId!;
+  const copy = await withTransaction(venue.db, async (tx) => {
+    const { offers } = await VENUE_SERVICE.listZoneOffers(tx, zoneId);
+    const dish = offers.find((offer) => offer.id === venue.offerFor("Croquettes"))!;
+    return setMenuOnFullMenu(tx, dish.menuId, dish.productId, "Lunch", "4.00");
+  });
+  const lines = [
+    {
+      menuItemId: copy.menuItemId,
+      menuVersionId: copy.versionId,
+      setMenuId: copy.menuId,
+      quantity: "1",
+    },
+  ];
+  const park = randomUUID();
+  await parkOrder(deps(venue), venue.cfg, {
+    id: park,
+    operatorId: venue.operatorId,
+    zoneId,
+    unplaced: true,
+    lines: parseSetMenuWireLines(lines),
+  });
+  const first = await postRound(venue, id, { ...(await roundRequest(venue, id)), lines });
+  expect(first.status).toBe(200);
+  const targetRevision = (await roundRequest(venue, id)).revision;
+  const newer = await withTransaction(venue.db, (tx) =>
+    priceSetMenuDish(tx, copy, { aLaCarte: 1100, supplementCents: 100 }),
+  );
+  expect(newer).not.toBe(copy.versionId);
+  const [source] = await venue.db.select().from(workingOrders).where(eq(workingOrders.id, park));
+  const edits = await withTransaction(venue.db, async (tx) => [
+    await readBillEditState(tx, park),
+    await readBillEditState(tx, id),
+  ]);
+  const move = (menuVersionId: string) =>
+    send(venue.app, venue.cookie, "POST", `/api/bills/${park}/move`, {
+      partyId: null,
+      to: { counter: { zoneId } },
+      expectedEdits: edits.sort((a, b) => a.billId.localeCompare(b.billId)),
+      placement: {
+        revision: source!.revision,
+        targetBillId: id,
+        targetRevision,
+        guestCount: null,
+        lines: [{ ...lines[0], menuVersionId }],
+      },
+    });
+  const before = await orderLines(venue, id);
+  const parked = await orderLines(venue, park);
+  expect(await move(newer)).toMatchObject({ status: 409, json: { code: "menu.version_changed" } });
+  expect(await orderLines(venue, id)).toEqual(before);
+  expect(await orderLines(venue, park)).toEqual(parked);
+  expect(await move(copy.versionId)).toMatchObject({ status: 200, json: { billId: id } });
+  const added = await orderLines(venue, id);
+  expect(added.filter((row) => row.setMenuRole === "set_menu")).toHaveLength(2);
+  expect(
+    added.filter((row) => row.setMenuId === copy.menuId && row.setMenuRole !== "set_menu"),
+  ).toHaveLength(2);
+  expect(await orderLines(venue, park)).toEqual([]);
+  const tickets = await venue.db.select().from(ticketItems);
+  expect(tickets).toHaveLength(4);
+  await move(copy.versionId);
+  expect(await orderLines(venue, id)).toEqual(added);
+  expect(await venue.db.select().from(ticketItems)).toEqual(tickets);
+});
