@@ -5,7 +5,6 @@ import { generateSync } from "otplib";
 import { expect, it } from "vitest";
 import { tryGetCredential } from "@waitron/credentials";
 import {
-  nodes,
   readSettings,
   readStreamId,
   readVenueSettings,
@@ -22,8 +21,7 @@ import {
 } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { PAYMENTS_SETTINGS } from "@waitron/payments";
-import { boxBundle, planVenue } from "@waitron/provisioning";
-import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
+import { boxBundle } from "@waitron/provisioning";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { nodeId as brandNodeId } from "@waitron/shared";
 import { schemaVersionsByModule } from "./backup-manifest.js";
@@ -32,7 +30,6 @@ import { mountConfigurationExportApi } from "./configuration-export-api.js";
 import { decodeConfigurationBundle } from "./configuration-transfer.js";
 import { readDeviceEquipment } from "./device-equipment.js";
 import { DEVICE_COOKIE, tryReadDevice } from "./device-session.js";
-import { copyVenueForGoLive } from "./go-live-copy.js";
 import { GO_LIVE_DOCUMENTS } from "./go-live-settings.js";
 import { openVisit, tableCodes } from "./guest-visit.js";
 import {
@@ -57,8 +54,9 @@ import {
   TILLS,
   TYPED,
 } from "./testing/full-practice.js";
+import { goLive as copyPractice } from "./testing/go-live.js";
 import { missingIds, rowsIn } from "./testing/missing-ids.js";
-import { practiceRequest, practiceVenue } from "./testing/practice-export.js";
+import { practiceVenue } from "./testing/practice-export.js";
 import { useTestProducer } from "./testing/test-producer.js";
 
 useTestProducer();
@@ -66,22 +64,8 @@ const source = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null
 const target = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 const today = { today: "2026-12-26", now: new Date("2026-12-26T12:00:00Z") };
 
-async function goLive(initialAdministratorId: string, sessionId = randomUUID(), taxId?: string) {
-  const [practice] = await source.db.select({ id: nodes.id }).from(nodes);
-  const request = practiceRequest();
-  return applyVenue(planVenue({ ...request, taxId: taxId ?? request.taxId }, ALL_MODULES), {
-    db: target.db,
-    modules: ALL_MODULES,
-    initialAdministratorId,
-    beforeCommit: (tx, { nodeId }) =>
-      copyVenueForGoLive({ venue: source.db, node: source.node }, tx, {
-        practiceNodeId: practice!.id,
-        liveNodeId: nodeId!,
-        sessionId,
-        ...today,
-      }),
-  });
-}
+const goLive = (administrator: string, sessionId?: string, taxId?: string) =>
+  copyPractice(source, target, administrator, { ...today, sessionId, taxId });
 
 async function wentLive(taxId?: string) {
   const practice = await fullPractice(source);
