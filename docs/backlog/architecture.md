@@ -384,6 +384,7 @@ while retaining the dish-name, sale-count, record-count and open-status checks.
 also qualifies the historical operation-description references in this section.
 
 - **A976. Finish the server's English test-venue defaults.**
+  Keep "Ajustes SL" in the adjustment venue because changing it changes the XML digest checked in `full-comp.fiscal-identity.test.ts:325`.
   When you translate `addressLine1` in `apps/server/src/testing/venue-fixtures.ts`, update the matching
   negative address check in `apps/server/src/receipt-preview-drafts.test.ts` in the same change.
   The issue-rate, line-transfer and move/merge filing suites use Administrator for their staff sample; the line-transfer and move/merge location and dish samples remain.
