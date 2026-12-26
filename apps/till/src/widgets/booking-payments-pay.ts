@@ -87,6 +87,9 @@ interface TakeOffView {
   keep?: KeepContext;
 }
 
+/** Another till took the payment off or closed the bill: nothing is left to keep or refund. */
+const ALREADY_DONE = new Set(["advance.not_waiting", "working_order.not_open"]);
+
 /** Pay's Booking payments and the Take off step one of them opens. */
 export class BookingTakeOff {
   #shown: WaitingBookingPayment | null = null;
@@ -182,6 +185,7 @@ export class BookingTakeOff {
       } else {
         this.#approvers = null;
         this.#refusal = refusal;
+        if (ALREADY_DONE.has(refusal.code)) this.#settling = null;
       }
     } finally {
       this.#sending = false;
@@ -308,18 +312,18 @@ export class BookingTakeOff {
     // money; either way the payment is more than the bill still owes, and Keep takes off only that.
     const overOwed = code === "bill.overpaid";
     const exceeds = code === "advance.exceeds_bill" || overOwed;
-    const settled = code === "advance.not_waiting" || exceeds;
+    const done = code !== undefined && ALREADY_DONE.has(code);
+    const settled = done || exceeds;
     const outstanding = view.balance?.outstanding ?? "0.00";
     const after = subtractDecimal(decimal(outstanding), decimal(payment.left));
     const left = compareDecimal(after, decimal("0")) > 0 ? after : "0.00";
-    const second =
-      code === "advance.not_waiting"
-        ? nothing
-        : code === "advance.exceeds_bill"
-          ? fact(t("bill_pay.take_off_bill"), this.#refusal?.mealTotal ?? view.balance?.total ?? "")
-          : overOwed
-            ? fact(t("bill_pay.outstanding"), outstanding)
-            : fact(t("bill_pay.take_off_left"), left);
+    const second = done
+      ? nothing
+      : code === "advance.exceeds_bill"
+        ? fact(t("bill_pay.take_off_bill"), this.#refusal?.mealTotal ?? view.balance?.total ?? "")
+        : overOwed
+          ? fact(t("bill_pay.outstanding"), outstanding)
+          : fact(t("bill_pay.take_off_left"), left);
     const refusal =
       this.#refusal === null
         ? ""

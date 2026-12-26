@@ -128,4 +128,20 @@ describe("Refund the difference", () => {
       ["sale-f3", { ...asked, override }],
     ]);
   });
+
+  it.each(["working_order.not_open", "advance.not_waiting"])(
+    "leaves only Stop on the slower of two tills, refused %s",
+    async (code) => {
+      const { el, takeOff, find, said, press } = await openStep();
+      takeOff.mockReset().mockImplementation(async () => {
+        el.balance = billAt("0.00");
+        throw { code, status: 409 };
+      });
+      await press("[data-take-off-refund]");
+      await vi.waitFor(() => expect(find("[data-take-off-refund]")).toBeNull());
+      expect(find("[data-take-off-confirm]")).toBeNull();
+      expect(said("[data-take-off-facts]")).toBe("Full invoice F/3 · Acme SL €10.00");
+      expect(said("[data-take-off-refusal]")).toMatch(/no longer (open|waiting)/);
+    },
+  );
 });
