@@ -424,7 +424,7 @@ also qualifies the historical operation-description references in this section.
   Use `Main room` for remaining local venue seeds. The email inbox and
   settings, backup route, mirror bundle and course retention samples use Main room.
   Current-order, order-group, order-draft, served, certificate, backup-settings and backup-room
-  fixture names use `Main room`; recovery-pack cover names stay unchanged.
+  fixture names use `Main room`; the recovery pack keeps `Sala` in `testing/recovery-pack-make.ts` and its cover checks.
   The local published-menu, menu-patch, current-order, integrated-sale, delivery,
   pay-and-dispatch and stuck-payment fixtures use Administrator; their location and category
   samples use Main room and Drinks where present.
@@ -432,7 +432,7 @@ also qualifies the historical operation-description references in this section.
   The shared `setupVenue` uses Administrator, Drinks, Coffee and Water.
   Other Spanish venue labels in BillVenue still need triage.
   Server tests still use Spanish names for helpers and variables such as `tartaByReaderBody` and `tarta`.
-  Local draft, party-seating, zone-refusal, tab, split-bill and move/merge fixtures use Daily menu
+  Local draft, party-seating, zone-refusal, tab, split-bill and `move-merge.test.ts` fixtures use Daily menu
   for menus and Drinks or Dishes for renamed categories; the tab suite's category stays ES drinks.
   Other display samples in those files remain.
   The published-menu sale fixture uses Dishes for its staff category and Desserts/House desserts
