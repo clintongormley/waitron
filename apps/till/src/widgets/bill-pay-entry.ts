@@ -110,7 +110,7 @@ export class BillPayEntry {
     this.pay.refusal?.code !== "unread" &&
     this.opts.shownRefusal()?.code !== "zero_close.unread";
 
-  balanceLoading() {
+  balanceLoading(): TemplateResult | typeof nothing {
     if (this.pay.retryBalance)
       return failedReadPanel(t("bill_pay.balance_unavailable"), this.pay.retryBalance);
     return this.#readingBalance()
@@ -382,6 +382,13 @@ export class BillPayEntry {
     const choice = ownReceipt
       ? this.charge.ownReceiptChoice(receipt.applied, this.pay.receiptLanguage)
       : nothing;
+    const loadingAmount =
+      reading !== nothing &&
+      !amount &&
+      !failedQuote &&
+      this.#readingBalance() &&
+      !reviewItems &&
+      !emptyItems;
     const besideGuests = sharePay && ownReceipt && this.opts.landscape().matches;
     const beside =
       this.opts.landscape().matches && this.pay.delivery.visible && !this.pay.delivery.separate();
@@ -422,10 +429,12 @@ export class BillPayEntry {
             ? this.opts.money("0.00")
             : reviewItems
               ? amount || undefined
-              : amount,
+              : loadingAmount
+                ? reading
+                : amount,
       amountMuted: emptyItems || previous !== null,
       breakdown: quietTipBreakdown({
-        showTip: !waiting && this.charge.tipsOnCard && (base !== null || items),
+        showTip: !waiting && this.charge.tipsOnCard && (base !== null || items || loadingAmount),
         amount: base === null ? "" : this.opts.money(base),
         wording: partItems
           ? "bill_pay.items_breakdown"
@@ -433,7 +442,7 @@ export class BillPayEntry {
             ? "bill_pay.quiet_breakdown_share"
             : "bill_pay.quiet_breakdown",
         tip: tip === null || base === null ? undefined : this.opts.money(tip),
-        busy: this.pay.busy || itemsUnpriced || own.has("cardTip"),
+        busy: loadingAmount || this.pay.busy || itemsUnpriced || own.has("cardTip"),
         expanded: this.opts.quietTip(),
         edit: () => {
           if (!removeTip) {
@@ -455,7 +464,8 @@ export class BillPayEntry {
             : this.#quietTipEditor(errors)
           : nothing
       }
-      ${reading} ${pendingFirst ? this.payments(waiting?.submissionId) : nothing}
+      ${loadingAmount ? nothing : reading}
+      ${pendingFirst ? this.payments(waiting?.submissionId) : nothing}
       ${
         waiting || sharePay || reviewItems || reviewingAmount
           ? nothing

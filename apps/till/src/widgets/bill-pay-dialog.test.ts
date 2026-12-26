@@ -1365,12 +1365,25 @@ describe("till-bill-pay-dialog: the bill's balance", () => {
         expect(shape()).toBeNull();
         await vi.advanceTimersByTimeAsync(300);
         expect(shape()).not.toBeNull();
+        const bar = shape()!.getBoundingClientRect();
+        const wholeTop = () =>
+          root(el).querySelector('[data-quiet-pay-way="whole"]')!.getBoundingClientRect().top;
+        const before = quiet ? wholeTop() : null;
         await vi.advanceTimersByTimeAsync(4700);
         expect(root(el).querySelector('[data-pay-balance] [data-stage="waiting"]')).not.toBeNull();
         el.balance = balanceOf();
         await el.updateComplete;
         expect(shape()).toBeNull();
         expect(root(el).querySelector('[data-stage="waiting"]')).toBeNull();
+        if (quiet) {
+          const amount = root(el)
+            .querySelector("wt-amount-block")!
+            .shadowRoot!.querySelector('[part="amount"]')!
+            .getBoundingClientRect();
+          expect.soft(bar.top).toBe(amount.top);
+          expect.soft(bar.height).toBe(amount.height);
+          expect(wholeTop()).toBe(before);
+        }
       } finally {
         vi.useRealTimers();
       }

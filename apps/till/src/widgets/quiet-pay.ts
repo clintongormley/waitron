@@ -58,6 +58,16 @@ const quietPanelStyles = css`
     color: var(--wt-color-text-muted);
   }
 
+  wt-amount-block [data-pay-balance] .field-loading,
+  wt-amount-block [data-pay-balance] wt-placeholder {
+    min-block-size: 1lh;
+    block-size: 1lh;
+  }
+
+  wt-amount-block:has([data-pay-balance]) [data-quiet-pay-breakdown] {
+    visibility: hidden;
+  }
+
   .quiet-pay-ways-label {
     ${visuallyHiddenStyles}
   }
@@ -319,7 +329,7 @@ export function quietPay(panel: {
   close: () => void;
   /** Passing the fit controller's state makes this panel eligible for the spacing fit. */
   crowded?: boolean;
-  amount?: string;
+  amount?: string | TemplateResult;
   amountLabel?: string;
   amountMuted?: boolean;
   /** Drawn above the amount. */
@@ -350,7 +360,7 @@ export function quietPay(panel: {
       ${panel.above ?? nothing}
       <wt-amount-block ?hidden=${panel.amount === undefined}>
         <span slot="label">${panel.amountLabel ?? t("bill_pay.quiet_amount")}</span>
-        <span data-quiet-pay-amount ?data-muted=${panel.amountMuted}>${panel.amount}</span>
+        ${typeof panel.amount === "string" ? html`<span data-quiet-pay-amount ?data-muted=${panel.amountMuted}>${panel.amount}</span>` : panel.amount}
         ${panel.breakdown ?? nothing}
       </wt-amount-block>
       ${panel.belowAmount && panel.belowAmount !== nothing ? html`<div class="beside-receipt">${panel.belowAmount}</div>` : nothing}
