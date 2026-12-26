@@ -85,7 +85,7 @@ async function installedStateDirectory(boxDirectory, run) {
 
 export async function releaseHeld(box, version, run) {
   const name = "waitron-release-" + randomUUID();
-  const signal = AbortSignal.timeout(15_000);
+  const signal = globalThis.AbortSignal.timeout(15_000);
   const docker = (args) => run("docker", args, undefined, { signal });
   try {
     const config = await composeConfig(box, (_file, args) => docker(args));

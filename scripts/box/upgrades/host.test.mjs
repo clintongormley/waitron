@@ -651,7 +651,7 @@ async function imageFixture({
 }
 
 it("refuses a manual release paused after the trial before stopping writers", async () => {
-  const deadline = vi.spyOn(AbortSignal, "timeout");
+  const deadline = vi.spyOn(globalThis.AbortSignal, "timeout");
   onTestFinished(() => deadline.mockRestore());
   const { runUpgradeCli } = await import("./cli.mjs");
   const box = await imageFixture({ prepare: false, onlineTrial: "passed", writers: true });
