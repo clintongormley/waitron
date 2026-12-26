@@ -4784,7 +4784,7 @@ async function payFirstBasket(refusal?: string) {
   });
   const show = async (needsWaiter: boolean) =>
     release(Response.json({ ...(await quote("7.00").json()), needsWaiter }));
-  const order = { submissionId: "", state: "pay", payBy: "2026-12-26T14:05:00Z" };
+  const order = { submissionId: "", state: "pay" };
   const respond = (url: RequestInfo | URL, init?: RequestInit) => {
     if (url === "/_order/api/orders")
       order.submissionId = JSON.parse(String(init!.body)).submissionId;
@@ -4809,9 +4809,8 @@ for (const exit of ["Back", "Decline", "Reload"]) {
         return Response.json({ payment: { paymentId: "abc", state: "waiting", declined } });
       if (url === "/_order/api/payments/abc/stop")
         return Response.json({ payment: { paymentId: "abc", state: "stopped" } });
-      const withdraw = "/_order/api/orders/" + order.submissionId + "/withdraw?payBy=";
-      if (url === withdraw + encodeURIComponent(order.payBy))
-        return Response.json({ ...order, state: "withdrawn" });
+      const withdraw = "/_order/api/orders/" + order.submissionId + "/withdraw?approved=true";
+      if (url === withdraw) return Response.json({ ...order, state: "withdrawn" });
       return respond(url, init);
     });
     await show(false);
@@ -4872,16 +4871,22 @@ it.each(["sent", "paid"])("keeps the basket until the paid order result is %s", 
     .toBeVisible();
 });
 
-for (const reason of ["expired", "sold", "refused"]) {
+for (const reason of ["sold", "period", "refused", "gone"]) {
   it("keeps an accepted order across reload and restores the basket: " + reason, async () => {
     const { key, read, respond, show, order } = await payFirstBasket();
     order.state = "waiting";
     read.mockImplementation(async (url, init) => {
       if (url === "/_order/api/payments") {
+        if (reason === "gone") {
+          order.state = "withdrawn";
+          return Response.json({ error: { code: "order.not_waiting" } }, { status: 409 });
+        }
         if (reason === "refused")
           return Response.json({ error: { code: "payment.not_offered" } }, { status: 409 });
         order.state = "withdrawn";
-        const params = { differences: [{ key: "0", what: "sold_out" }] };
+        const params = {
+          differences: [{ key: "0", what: reason === "period" ? "time_closed" : "sold_out" }],
+        };
         return Response.json({ error: { code: "order.changed", params } }, { status: 409 });
       }
       return respond(url, init);
@@ -4893,9 +4898,7 @@ for (const reason of ["expired", "sold", "refused"]) {
     document.dispatchEvent(new Event("visibilitychange"));
     await expect
       .element(
-        page
-          .getByRole("article")
-          .getByText("Order accepted. Pay by 23:05 to send it to the kitchen."),
+        page.getByRole("article").getByText("Order accepted. Pay to send it to the kitchen."),
       )
       .toBeVisible();
     await page.getByRole("button", { name: "Pay €7.00" }).click();
@@ -4905,23 +4908,19 @@ for (const reason of ["expired", "sold", "refused"]) {
     reloadBasket();
     await page.getByRole("button", { name: "Pay €7.00" }).click();
     await expect.element(page.getByRole("textbox")).toBeVisible();
-    if (reason !== "expired") {
-      await page.getByRole("textbox").fill("a@example.org");
-      await page.getByRole("button", { name: "Pay €7.00" }).click();
-      if (reason === "refused") {
-        await expect.element(page.getByText("Phone payment is unavailable.")).toBeVisible();
-        return;
-      }
+
+    await page.getByRole("textbox").fill("a@example.org");
+    await page.getByRole("button", { name: "Pay €7.00" }).click();
+    if (reason === "refused") {
+      await expect.element(page.getByText("Phone payment is unavailable.")).toBeVisible();
+      return;
+    }
+    if (reason === "gone")
+      await expect.element(page.getByRole("article").getByText("Order not sent.")).toBeVisible();
+    else
       await expect
         .element(page.getByText("A dish in your order is no longer available."))
         .toBeVisible();
-    } else {
-      Object.assign(order, { state: "refused", reason: "expired" });
-      document.dispatchEvent(new Event("visibilitychange"));
-      await expect
-        .element(page.getByRole("alert"))
-        .toHaveTextContent("Order not sent: it was not paid in time.");
-    }
     await expect.element(page.getByRole("button", { name: "Roast pepper (1)" })).toBeVisible();
     expect(document.querySelector("customer-menu-page")!.checkout?.active).toBe(false);
     expect(sessionStorage.getItem(key)).toBeNull();

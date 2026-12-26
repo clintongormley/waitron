@@ -265,7 +265,7 @@ export class CustomerMenuPage extends LitElement {
   onVisitEnded?: () => void;
   onTableChange?: (showOrder: boolean, startOwn?: boolean) => void;
   waitingOrder?: import("./guest-table-send.js").Pending["summary"];
-  payBy?: string;
+  awaitingPayment = false;
   waitingRefusal?: string;
   resolveOrder?: (message?: string, refusal?: string) => void;
   @state() withdrawAction?: TemplateResult;

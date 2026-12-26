@@ -19,7 +19,6 @@ import {
   guestTableOrders,
   parties,
   partyTables,
-  readVenueClock,
   readDeploymentEnvironment,
   workingOrders,
   type Database,
@@ -475,7 +474,6 @@ export function tableSummary(
         at: at.toISOString(),
         ...header,
         ...(header.payFirst && {
-          timeZone: (await readVenueClock(tx)).timeZone,
           tips: await guestTips(tx),
         }),
         bills: menuOnly && !chosen ? [] : visit.bills,

@@ -22,7 +22,6 @@ export interface GuestTable {
   askGuests?: boolean;
   guests: number | null;
   payFirst?: boolean;
-  timeZone?: string;
   tips?: { percents: number[] } | null;
   phonePayment?: boolean;
   movedAlone: boolean;

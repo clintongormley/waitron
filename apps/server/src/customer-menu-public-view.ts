@@ -476,12 +476,12 @@ export function createPublicMenuView(
             )),
         visitOrder:
           area.tables && cfg
-            ? (pass: string, id: string, withdraw: boolean, payBy?: string) =>
+            ? (pass: string, id: string, withdraw: boolean, approved?: boolean) =>
                 (withdraw ? withdrawTableOrder : tableOrderStatus)(
                   { db, cfg, now: area.now, ring: area.tables!.ring, booking },
                   pass,
                   id,
-                  payBy,
+                  approved,
                 )
             : undefined,
         tableOrder:

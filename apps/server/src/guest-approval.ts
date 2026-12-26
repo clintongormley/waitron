@@ -16,7 +16,7 @@ import { type SQL, isNull, notExists, sql, inArray, and, eq, or, isNotNull } fro
 
 export function awaitingReview() {
   const { pending } = guestTableOrders;
-  return and(isNotNull(pending), sql`${pending} ->> '$.payBy' is null`);
+  return and(isNotNull(pending), sql`${pending} ->> '$.approved' is null`);
 }
 
 export function recentTableOrders(tx: Transaction, tableId: string, at: Date) {
@@ -26,7 +26,7 @@ export function recentTableOrders(tx: Transaction, tableId: string, at: Date) {
     from guest_table_orders
     where ((sent_at > ${cutoff} and sent_at <= ${at.toISOString()})
            or (sent_at is null and pending is not null
-               and (accepted_bill_id is not null or pending ->> '$.payBy' > ${at.toISOString()})))
+               and pending ->> '$.approved' = 1))
       and table_id in ${approvalTables(tableId)}`)!;
 }
 
@@ -98,7 +98,7 @@ export async function endGuestOrders(tx: Transaction, scope: SQL | undefined, ch
       .update(orders)
       .set({ pending: null, reason: "visit.ended" })
       .where(eq(orders.submissionId, id));
-    if (pending.payBy) await abandonUnusedSeat(tx, pending);
+    if (pending.approved) await abandonUnusedSeat(tx, pending);
   }
 }
 
@@ -172,23 +172,15 @@ export async function tableGuestOrders(tx: Transaction, at: Date, deviceId?: str
   );
 }
 
-export async function expireGuestApprovals(
-  tx: Transaction,
-  trigger: Date | "copy",
-  cancelledBill?: string,
-) {
+export async function releaseGuestReservations(tx: Transaction, cancelledBill?: string) {
   const { pending, acceptedBillId } = guestTableOrders;
   const due = await tx
     .select()
     .from(guestTableOrders)
     .where(
       and(
-        isNotNull(pending),
-        cancelledBill
-          ? eq(acceptedBillId, cancelledBill)
-          : trigger === "copy"
-            ? sql`${pending} ->> '$.payBy' is not null`
-            : sql`${pending} ->> '$.payBy' <= ${trigger.toISOString()}`,
+        sql`${pending} ->> '$.approved' = 1`,
+        cancelledBill ? eq(acceptedBillId, cancelledBill) : undefined,
       ),
     );
   for (const row of due) {
@@ -211,7 +203,7 @@ export async function expireGuestApprovals(
                     eq(billPayments.workingOrderId, bill.id),
                     or(
                       isNull(billPayments.phoneId),
-                      trigger === "copy"
+                      !cancelledBill
                         ? eq(billPayments.state, "received")
                         : inArray(billPayments.state, ["received", "pending"]),
                     ),
@@ -228,12 +220,11 @@ export async function expireGuestApprovals(
         .update(guestTableOrders)
         .set({ acceptedBillId: null })
         .where(eq(guestTableOrders.submissionId, row.submissionId));
-      if (trigger !== "copy" && row.pending?.payBy && row.pending.payBy > trigger.toISOString())
-        continue;
+      if (cancelledBill) continue;
     }
     await tx
       .update(guestTableOrders)
-      .set({ pending: null, reason: trigger === "copy" ? "withdrawn" : "expired" })
+      .set({ pending: null, reason: "withdrawn" })
       .where(eq(guestTableOrders.submissionId, row.submissionId));
     await abandonUnusedSeat(tx, row.pending);
   }
@@ -260,6 +251,7 @@ export function unusedSeat(tx: Transaction, partyId: string) {
   return and(
     eq(bill.partyId, partyId),
     eq(bill.billNumber, 1),
+    isNull(bill.billName),
     notExists(
       tx
         .select()

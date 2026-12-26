@@ -233,15 +233,8 @@ export function tableOrders(
   change: Parameters<typeof billRows>[3],
 ) {
   const waiting = page.withdrawAction && page.waitingOrder;
-  const deadline =
-    page.payBy &&
-    page.table?.timeZone &&
-    formatClockTime(page.payBy, page.table.timeZone, words.language);
-  const message = deadline
-    ? words.text[deadline.startsWith("01:") ? "orderAcceptedOne" : "orderAcceptedPay"]!.replace(
-        "{time}",
-        deadline,
-      )
+  const message = page.awaitingPayment
+    ? words.text.orderAcceptedPay
     : words.text[waitingMessage(waiting)];
   const bill = page.table?.bill;
   const contents = html`${

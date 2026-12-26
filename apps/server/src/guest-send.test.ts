@@ -23,12 +23,7 @@ import { recordTableSettlement } from "./till-sale.js";
 import { defaultLayout } from "./testing/floor-sets.js";
 import { finishTable } from "./testing/party-close-fixture.js";
 import { closePartyTables } from "./party-close.js";
-import {
-  expireGuestApprovals,
-  recentTableOrders,
-  allowTableOrders,
-  tableGuestOrders,
-} from "./guest-approval.js";
+import { recentTableOrders, allowTableOrders, tableGuestOrders } from "./guest-approval.js";
 import {
   COLLECTION_PAUSE,
   COLLECTION_SETTINGS,
@@ -1673,7 +1668,7 @@ async function waitingFirstOrder(payFirst = false, fixture = orderFixture()) {
   return { deps, id, visit, send, table, v, body };
 }
 
-it("expires an unattended approval and its unused seating bill without a provider", async () => {
+it("keeps an unattended approval until the visit ends without a provider", async () => {
   const { deps, table, id, v, visit } = await waitingFirstOrder(true);
   expect(await accept(deps, table.id, id)).toHaveProperty("state", "pay");
   const order = () =>
@@ -1681,17 +1676,6 @@ it("expires an unattended approval and its unused seating bill without a provide
   const approval = (await order())!;
   const partyId = approval.pending!.partyId!;
   const bill = () => seatFor(partyId);
-  const pass = (elapsed: number) =>
-    settlePendingBillPayments(
-      {
-        ...deps,
-        admission: testTradingAdmission(),
-        backend: new FakeFiscalBackend(db),
-        clock: clockAt(at.getTime() + elapsed),
-      },
-      undefined,
-      "local",
-    );
   for (const payment of ["pending", "received"]) {
     const billId = await inTx((tx) =>
       insertPartyBill(tx, { ...v.cfg, origin: { source: "customer", deviceId: null } }, partyId),
@@ -1711,21 +1695,19 @@ it("expires an unattended approval and its unused seating bill without a provide
     await db.insert(guestTableOrders).values({ ...approval, submissionId, acceptedBillId: billId });
     if (payment === "pending") await seedPendingCardPayment(db, billId);
     else await seedCashWithTip(db, billId, ALEX);
-    await withdrawTableOrder(deps, visit.pass, submissionId, approval.pending!.payBy);
+    await withdrawTableOrder(deps, visit.pass, submissionId, true);
   }
   expect(await firedTicketLineIds(partyId)).toEqual([]);
   const before = await revisionOf(partyId);
-  await pass(599999);
+  await inTx((tx) => tableGuestOrders(tx, new Date(at.getTime() + 660000)));
+  expect(await order()).toMatchObject({ pending: approval.pending, sentAt: null });
   expect(await bill()).toMatchObject({ status: "open" });
-  await pass(600000);
-  expect(await order()).toMatchObject({ pending: null, reason: "expired", sentAt: null });
-  expect(await bill()).toMatchObject({ status: "abandoned" });
-  expect(await revisionOf(partyId)).toBe(before + 1);
+  expect(await revisionOf(partyId)).toBe(before);
   const rows = await db.select().from(guestTableOrders);
   expect(rows.filter((row) => row.pending && row.acceptedBillId)).toHaveLength(2);
   expect(
     await inTx(async (tx) => recentTableOrders(tx, table.id, new Date(at.getTime() + 600000))),
-  ).toEqual({ dishes: 2, cents: 4400 });
+  ).toEqual({ dishes: 3, cents: 6600 });
   await inTx((tx) => tableGuestOrders(tx, new Date(visit.endsAt)));
   await inTx((tx) => tableCodes(tx, ring, new Set([table.id])));
   expect(await inTx(async (tx) => recentTableOrders(tx, table.id, new Date(visit.endsAt)))).toEqual(
@@ -1745,24 +1727,22 @@ it("retires the unused seating bill when a new table code ends an approval befor
   ).toMatchObject([{ status: "abandoned" }]);
 });
 
-const payBy = "2026-12-23T12:10:00.000Z";
-
 it("withdraws an approved order only when the sender changes it from the current Pay page", async () => {
   const fixture = guestApp();
   const { deps, table, id, visit, send } = await waitingFirstOrder(true, fixture);
   const { app, headers } = await fixture;
   const pay = await accept(deps, table.id, id);
-  expect(pay).toMatchObject({ state: "pay", payBy });
-  const change = (pass: string, deadline: string) =>
-    app.request("/_order/api/orders/" + id + "/withdraw?payBy=" + deadline, {
+  expect(pay).toMatchObject({ state: "pay" });
+  const change = (pass: string, approved = false) =>
+    app.request("/_order/api/orders/" + id + "/withdraw" + (approved ? "?approved=true" : ""), {
       method: "POST",
       headers: headers(pass),
     });
   const other = await scan(table.id);
-  expect((await change(other.pass, payBy)).status).toBe(401);
-  expect(await (await change(visit.pass, "2026-12-23T12:09:00.000Z")).json()).toEqual(pay);
+  expect((await change(other.pass, true)).status).toBe(401);
+  expect(await (await change(visit.pass)).json()).toEqual(pay);
   const withdrawn = { state: "withdrawn", submissionId: id };
-  expect(await (await change(visit.pass, payBy)).json()).toEqual(withdrawn);
+  expect(await (await change(visit.pass, true)).json()).toEqual(withdrawn);
   expect(await tableOrderStatus(deps, visit.pass, id)).toEqual(withdrawn);
   expect(
     await db.select().from(workingOrders).where(eq(workingOrders.partyId, other.partyId!)),
@@ -1796,7 +1776,7 @@ it("keeps the seating bill for another phone awaiting approval", async () => {
   await limitToOneSteak();
   const ready = { ...deps, serving: () => true };
   expect(await placeTableOrder(ready, other.pass, body)).toHaveProperty("state", "waiting");
-  await withdrawTableOrder(deps, visit.pass, id, payBy);
+  await withdrawTableOrder(deps, visit.pass, id, true);
   expect(await accept(deps, table.id, body.submissionId)).toHaveProperty("state", "pay");
 });
 
@@ -1811,7 +1791,7 @@ it("refuses a free pay-first basket", async () => {
   body.expectedTotal = "0.00";
   const ready = { ...deps, payFirstAvailable: async () => true };
   const check = await checkTableOrder(ready, visit.pass, body);
-  expect(check).toHaveProperty("error.params.field", "dishes");
+  expect(check).toMatchObject({ error: { code: "request.invalid", params: { field: "dishes" } } });
 });
 
 it("offers direct Pay once for a seated round and holds its dishes out of the kitchen", async () => {
@@ -1819,9 +1799,9 @@ it("offers direct Pay once for a seated round and holds its dishes out of the ki
   await db.update(floorZones).set({ tablePayFirst: true });
   const ready = { ...deps, payFirstAvailable: async () => true, serving: () => true };
   const submit = () => placeTableOrder(ready, visit.pass, body);
-  const pay = { state: "pay", submissionId: body.submissionId, payBy };
+  const pay = { state: "pay", submissionId: body.submissionId };
   expect(await inTx((tx) => tableSummary(ring)(tx, visit.pass, at))).toMatchObject({
-    table: { timeZone: "Europe/Madrid", tips: null },
+    table: { tips: null },
   });
   expect(await submit()).toEqual(pay);
   expect(await submit()).toEqual(pay);
@@ -1832,6 +1812,19 @@ it("offers direct Pay once for a seated round and holds its dishes out of the ki
   );
   expect(await db.select().from(workingOrderLines)).toHaveLength(1);
   expect(await firedTicketLineIds(seat.partyId)).toEqual([]);
+});
+
+it("keeps a named staff bill open during phone checkout", async () => {
+  const { deps, body, visit, seat } = await orderFixture();
+  await db.update(floorZones).set({ tablePayFirst: true });
+  await inTx((tx) => VENUE_SERVICE.setBillName(tx, seat.tabId, "Sam"));
+  const ready = { ...deps, payFirstAvailable: async () => true, serving: () => true };
+  expect(await placeTableOrder(ready, visit.pass, body)).toHaveProperty("state", "pay");
+  const reserved = await inTx((tx) =>
+    reserveApprovedOrder(tx, ready, visit.pass, body.submissionId),
+  );
+  expect(reserved).not.toBe(seat.tabId);
+  expect(await seatFor(seat.partyId)).toMatchObject({ status: "open", billName: "Sam" });
 });
 
 it("requires review when two phones together exceed the limit before either starts checkout", async () => {
@@ -1981,7 +1974,7 @@ it.each(["Back", "timeout", "provider expiry"])(
     expect(await order()).toMatchObject({
       acceptedBillId: null,
       sentAt: null,
-      ...(early ? { pending: { partyId } } : { pending: null, reason: "expired" }),
+      pending: { partyId },
     });
     expect(await ticketsOf(partyId)).toEqual([]);
     expect(await db.select().from(sales)).toEqual([]);
@@ -2006,7 +1999,7 @@ it.each([true, false])(
     expect(await db.select().from(invoiceDeliveries)).toMatchObject([
       { medium: "email", status: "queued", recipient: "guest@example.org" },
     ]);
-    expect(await withdrawTableOrder(deps, visit.pass, id, order.pending!.payBy)).toEqual({
+    expect(await withdrawTableOrder(deps, visit.pass, id, true)).toEqual({
       state: open ? "sent" : "paid",
       submissionId: id,
       billId: order.acceptedBillId,
@@ -2018,7 +2011,7 @@ it("releases the order when SumUp refuses checkout creation", async () => {
   const { deps, id, visit, pay, initiate } = await approvedCheckout();
   initiate.mockRejectedValueOnce(new CheckoutCreationRefused(400));
   await pay(visit.pass);
-  const result = await withdrawTableOrder(deps, visit.pass, id, payBy);
+  const result = await withdrawTableOrder(deps, visit.pass, id, true);
   expect(result).toHaveProperty("state", "withdrawn");
 });
 
@@ -2118,10 +2111,8 @@ it("reserves the approved dishes once on the seating bill for the sending phone 
   const partyId = other.partyId!;
   const seat = await seatFor(partyId);
   expect(await reserve(other.pass)).toMatchObject({ error: { code: "pass.invalid" } });
-  expect(await reserve(visit.pass, () => new Date(at.getTime() + 600000))).toMatchObject({
-    error: { code: "order.not_waiting" },
-  });
   expect(await db.select().from(workingOrderLines)).toEqual([]);
+  expect(await reserve(visit.pass, () => new Date(at.getTime() + 660000))).toBe(seat!.id);
   expect(await reserve(visit.pass)).toBe(seat!.id);
   expect(await reserve(visit.pass)).toBe(seat!.id);
   expect(await db.select().from(workingOrderLines)).toMatchObject([{ workingOrderId: seat!.id }]);
@@ -2173,20 +2164,23 @@ it("reserves the approved dishes once on the seating bill for the sending phone 
 it("seats a pay-first party on Accept and returns Pay only to the sender without sending dishes", async () => {
   const { deps, id, visit, table, v, send } = await waitingFirstOrder(true);
   const later = { ...deps, now: () => new Date("2026-12-23T12:02:00Z") };
-  const expected = { state: "pay", submissionId: id, payBy: "2026-12-23T12:12:00.000Z" };
+  const expected = { state: "pay", submissionId: id };
   expect(await accept(later, table.id, id)).toEqual(expected);
   const other = await scan(table.id, later.now());
   expect(other.partyId).not.toBeNull();
   expect(await tableOrderStatus(later, other.pass, id)).toMatchObject({ status: 401 });
   expect(await withdrawTableOrder(later, visit.pass, id)).toEqual(expected);
   expect(await tableOrderStatus(later, visit.pass, id)).toEqual(expected);
-  const expired = { ...deps, now: () => new Date(expected.payBy) };
-  expect(await tableOrderStatus(expired, visit.pass, id)).toMatchObject({ state: "refused" });
+  const after = { ...deps, now: () => new Date("2026-12-23T12:20:00Z") };
+  expect(await tableOrderStatus(after, visit.pass, id)).toEqual(expected);
   expect(await inTx((tx) => tableGuestOrders(tx, later.now()))).toEqual([]);
   expect(await db.select().from(workingOrderLines)).toEqual([]);
   expect(await printed(v)).toEqual([]);
-  await inTx((tx) => expireGuestApprovals(tx, expired.now()));
-  expect(await send(visit.pass, randomUUID(), expired.now)).toHaveProperty("state", "pay");
+  expect(await withdrawTableOrder(after, visit.pass, id, true)).toHaveProperty(
+    "state",
+    "withdrawn",
+  );
+  expect(await send(visit.pass, randomUUID(), after.now)).toHaveProperty("state", "pay");
 });
 
 it.each(["withdrawn", "declined"] as const)(
@@ -2575,7 +2569,7 @@ it.each([true, false])(
 it("keeps an accepted order awaiting payment out of Review and lets another phone order", async () => {
   const { seat, id, deps, send } = await heldAtSeat();
   const [order] = await db.select().from(guestTableOrders);
-  const pending = { ...order!.pending!, payBy: "2026-12-23T12:10:00.000Z" };
+  const pending = { ...order!.pending!, approved: true as const };
   await db.update(guestTableOrders).set({ pending }).where(eq(guestTableOrders.submissionId, id));
 
   expect(await inTx((tx) => tableGuestOrders(tx, at))).toEqual([]);

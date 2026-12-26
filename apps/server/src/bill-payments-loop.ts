@@ -1,4 +1,4 @@
-import { expireGuestApprovals } from "./guest-approval.js";
+import { releaseGuestReservations } from "./guest-approval.js";
 import { clockUnusableAt } from "./clock-unusable.js";
 import { IssuanceRefusal, withIssuanceTransaction } from "@waitron/core";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
@@ -111,7 +111,7 @@ export async function settleFromProviderRow(
     provided.resolvedBy === null
   ) {
     const result = await failed();
-    if (payment.phoneId) await expireGuestApprovals(tx, now, payment.workingOrderId);
+    if (payment.phoneId) await releaseGuestReservations(tx, payment.workingOrderId);
     return result;
   }
   // An unaudited failure can be an uncertain charge (SumUp's not-found checkout).
@@ -137,11 +137,14 @@ export async function settlePendingBillPayments(
 ): Promise<BillPaymentsPass> {
   deps.admission.require();
   const pending = await withTransaction(deps.db, async (tx) => {
-    if (passKind !== "online" && !deps.clockUnconfirmed?.() && !stopSignal?.aborted) {
+    if (
+      passKind !== "online" &&
+      deps.onlineProvider &&
+      !stopSignal?.aborted &&
+      !deps.clockUnconfirmed?.()
+    ) {
       await requireEconomicWrite(tx, deps.cfg, deps.admission);
-      const now = deps.clock.now().instant;
-      await expireGuestApprovals(tx, now);
-      if (deps.onlineProvider) await abandonExpiredOrders(tx, now);
+      await abandonExpiredOrders(tx, deps.clock.now().instant);
     }
     return tx
       .select({ id: billPayments.id, source: billPayments.source })

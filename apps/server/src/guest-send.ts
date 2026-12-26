@@ -1,4 +1,3 @@
-import { ONLINE_PAYMENT_HOLD_MS } from "./online-payment-result.js";
 import { ensureToday } from "./floor-today-store.js";
 import {
   unusedSeat,
@@ -401,12 +400,12 @@ export function placeTableOrder(
           };
           const pending = { visit, body, partyId, details };
           if (!amounts.reason) {
-            const prepared = await preparePayment(tx, deps, order, at);
+            const prepared = await prepareParty(tx, deps, order, at);
             await tx.insert(guestTableOrders).values({
               ...row,
-              pending: { ...pending, ...prepared },
+              pending: { ...pending, partyId: prepared.partyId, approved: true },
             });
-            return { state: "pay", submissionId, payBy: prepared.payBy } as const;
+            return { state: "pay", submissionId } as const;
           }
           await tx.insert(guestTableOrders).values({ ...row, pending });
           return { state: "waiting", submissionId } as const;
@@ -433,7 +432,7 @@ export function acceptTableOrder(
         eq(guestTableOrders.tableId, tableId),
       );
       const row = await tx.select().from(guestTableOrders).where(key).get();
-      if (!row?.pending || row.pending.payBy !== undefined) refuse(409, "order.not_waiting", {});
+      if (!row?.pending || row.pending.approved) refuse(409, "order.not_waiting", {});
       const { visit, body, partyId } = row.pending;
       const pass = await visitPass(tx, deps.ring, visit);
       const at = deps.now();
@@ -471,12 +470,12 @@ export function acceptTableOrder(
         return checked;
       }
       if (checked.header.payFirst) {
-        const { partyId, payBy } = await preparePayment(tx, deps, checked, at);
+        const { partyId } = await prepareParty(tx, deps, checked, at);
         await tx
           .update(guestTableOrders)
-          .set({ pending: { ...row.pending, partyId, payBy } })
+          .set({ pending: { ...row.pending, partyId, approved: true } })
           .where(key);
-        return { state: "pay", submissionId, payBy } as const;
+        return { state: "pay", submissionId } as const;
       }
       const result = await sendQuoted(tx, deps, checked, pass, at);
       await tx
@@ -486,16 +485,6 @@ export function acceptTableOrder(
       return result;
     }),
   );
-}
-
-async function preparePayment(
-  tx: Transaction,
-  deps: TableDeps,
-  order: Awaited<ReturnType<typeof quoteTableOrder>>,
-  at: Date,
-) {
-  const { partyId } = await prepareParty(tx, deps, order, at);
-  return { partyId, payBy: new Date(at.getTime() + ONLINE_PAYMENT_HOLD_MS).toISOString() };
 }
 
 async function prepareParty(
@@ -578,9 +567,8 @@ export async function reserveApprovedOrder(
 ) {
   const at = deps.now();
   const { visit, key, row } = await senderOrder(tx, deps, pass, submissionId, at);
-  if (!row.pending?.payBy) refuse(409, "order.not_waiting", {});
+  if (!row.pending?.approved) refuse(409, "order.not_waiting", {});
   if (row.acceptedBillId) return row.acceptedBillId;
-  if (row.pending.payBy <= at.toISOString()) refuse(409, "order.not_waiting", {});
   const { partyId, body } = row.pending;
   if (!partyId || visit.partyId !== partyId || visit.tableId !== row.tableId)
     refuse(410, "visit.ended", {});
@@ -696,15 +684,13 @@ async function visitOrder(
   pass: string,
   submissionId: string,
   withdraw: boolean,
-  payBy?: string,
+  approved = false,
 ) {
   const now = deps.now();
   const { key, row } = await senderOrder(tx, deps, pass, submissionId, now);
-  if (row.pending?.payBy) {
-    if (row.pending.payBy <= now.toISOString() && !row.acceptedBillId)
-      return { state: "refused", submissionId, reason: "expired" } as const;
-    if (!withdraw || payBy !== row.pending.payBy || row.acceptedBillId)
-      return { state: "pay", submissionId, payBy: row.pending.payBy } as const;
+  if (row.pending?.approved) {
+    if (!withdraw || !approved || row.acceptedBillId)
+      return { state: "pay", submissionId } as const;
     await abandonUnusedSeat(tx, row.pending);
   }
   if (row.pending && withdraw) {
@@ -728,7 +714,7 @@ export function withdrawChangedOrder(deps: TableDeps, pass: string, id: string) 
   return tableAnswer(() =>
     withTransaction(deps.db, async (tx) => {
       const { row, key } = await senderOrder(tx, deps, pass, id, deps.now());
-      if (!row.pending?.payBy || row.acceptedBillId) return;
+      if (!row.pending?.approved || row.acceptedBillId) return;
       await abandonUnusedSeat(tx, row.pending);
       await tx.update(guestTableOrders).set({ pending: null, reason: "withdrawn" }).where(key);
     }),
@@ -745,9 +731,9 @@ export function withdrawTableOrder(
   deps: TableDeps,
   pass: string,
   submissionId: string,
-  payBy?: string,
+  approved = false,
 ) {
   return tableAnswer(() =>
-    withTransaction(deps.db, (tx) => visitOrder(tx, deps, pass, submissionId, true, payBy)),
+    withTransaction(deps.db, (tx) => visitOrder(tx, deps, pass, submissionId, true, approved)),
   );
 }

@@ -845,12 +845,12 @@ function showMenu(
             page.withdrawAction = html`${failed ? formMessage(text.checkFailed!, "message") : ""}
               <wt-button variant="secondary" ?loading=${withdrawing} @click=${withdraw}
                 >${text.changeOrder}</wt-button
-              >${page.payBy && summary ? html`<wt-button variant="primary" @click=${pay}>${text.payTotal!.replace("{price}", formatMoney(summary.total, language))}</wt-button>` : ""}`;
+              >${page.awaitingPayment && summary ? html`<wt-button variant="primary" @click=${pay}>${text.payTotal!.replace("{price}", formatMoney(summary.total, language))}</wt-button>` : ""}`;
           };
           page.resolveOrder = (message, reason) => {
             ended = true;
             page.checkout?.closeOrderForm();
-            page.payBy = undefined;
+            page.awaitingPayment = false;
             page.waitingOrder = undefined;
             page.withdrawAction = undefined;
             page.waitingRefusal = reason;
@@ -882,11 +882,11 @@ function showMenu(
               display();
             }
             try {
-              const decision = await tableDecision(action, page.payBy);
+              const decision = await tableDecision(action, page.awaitingPayment);
               if (decision.state === "waiting") return;
               if (decision.state === "pay") {
-                if (!page.payBy && summary?.needsWaiter === false) pay();
-                page.payBy = decision.payBy;
+                if (!page.awaitingPayment && summary?.needsWaiter === false) pay();
+                page.awaitingPayment = true;
                 display();
                 return;
               }

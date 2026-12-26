@@ -126,13 +126,13 @@ function rememberBill(pass: string, billId?: string) {
   if (billId) sessionStorage.setItem(billKey(), pass + ":" + billId);
 }
 
-export async function tableDecision(action?: "withdraw", payBy?: string) {
+export async function tableDecision(action?: "withdraw", approved = false) {
   const pending = pendingTableOrder();
   if (!pending?.waiting) throw new Error();
   const url = "/_order/api/orders/" + encodeURIComponent(pending.waiting);
   const reply = action
     ? await postCollection(
-        url + "/withdraw" + (payBy ? "?payBy=" + encodeURIComponent(payBy) : ""),
+        url + "/withdraw" + (approved ? "?approved=true" : ""),
         "{}",
         pending.pass,
         {
@@ -155,7 +155,6 @@ export async function tableDecision(action?: "withdraw", payBy?: string) {
   }
   const decision = (await reply.json()) as {
     submissionId: string;
-    payBy?: string;
     state: "waiting" | "pay" | "paid" | "sent" | "withdrawn" | "declined" | "refused";
     reason?: string;
     billId?: string;

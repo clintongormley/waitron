@@ -174,7 +174,7 @@ export const guestTableOrders = table(
     phoneId: label("phone_id").notNull(),
     reason: label("reason"),
     pending: json<{
-      payBy?: string;
+      approved?: true;
       details: {
         arrivedAt: string;
         reasons: string[];

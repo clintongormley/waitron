@@ -700,7 +700,9 @@ export function createCustomerMenuApp(
             return reply(JSON.stringify(result.order), "application/json", "no-store");
           }
           if (order)
-            return answered(await visitOrder(pass, order[1]!, withdraw, c.req.query("payBy")));
+            return answered(
+              await visitOrder(pass, order[1]!, withdraw, c.req.query("approved") === "true"),
+            );
           const language = c.req.header("Accept-Language");
           let result;
           if (call) {
