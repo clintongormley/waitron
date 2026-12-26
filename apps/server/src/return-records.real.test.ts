@@ -1667,15 +1667,13 @@ it.each(["decline", "clash", "missing", "submission"])(
     if (kind === "clash" || !recorded) await db.insert(refunds).values(completed);
     if (kind === "clash" || kind === "submission") {
       const actor = await seedPerson(current.db, { displayName: "Cashier" });
-      await current.db
-        .insert(refunds)
-        .values({
-          ...completed,
-          requestedBy: actor,
-          authorizedBy: actor,
-          nodeId: receiverId,
-          submissionId: kind === "clash" ? completed.submissionId : decline.submissionId,
-        });
+      await current.db.insert(refunds).values({
+        ...completed,
+        requestedBy: actor,
+        authorizedBy: actor,
+        nodeId: receiverId,
+        submissionId: kind === "clash" ? completed.submissionId : decline.submissionId,
+      });
     }
     const counts = () =>
       current.db.get(sql`select (select count(*) from sales) as sales,
