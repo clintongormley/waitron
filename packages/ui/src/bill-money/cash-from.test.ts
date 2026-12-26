@@ -66,7 +66,16 @@ it("requires a choice and offers cash outside a drawer last", async () => {
   expect(field.options).toEqual([
     { value: "bar", label: "Bar drawer" },
     { value: "side", label: "Side drawer" },
-    { value: "none", label: "Not from a drawer" },
+    { value: "none", label: "Not from a drawer", fixed: true },
+  ]);
+  await field.updateComplete;
+  field.shadowRoot!.querySelector<HTMLElement>(".trigger")!.click();
+  await field.updateComplete;
+  const rows = field.shadowRoot!.querySelectorAll('[role="option"]');
+  expect([...rows].map((row) => row.textContent!.trim())).toEqual([
+    "Bar drawer",
+    "Side drawer",
+    "Not from a drawer",
   ]);
   draw("", true);
   expect(field.error).toBe("That drawer is unavailable.");

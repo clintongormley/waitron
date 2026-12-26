@@ -1,5 +1,6 @@
 import { html } from "lit";
 import "../components/wt-combobox.js";
+import type { ComboboxOption } from "../components/wt-combobox.js";
 import { billMoneyWords, fill } from "../i18n/bill-money-strings.js";
 
 const key = "waitron-dashboard-document-printer:drawer";
@@ -45,11 +46,11 @@ export function cashFrom({
   choose: (id: string) => void;
 }) {
   const words = billMoneyWords(locale);
-  const options = drawers.map(({ id, name }) => ({
+  const options: ComboboxOption[] = drawers.map(({ id, name }) => ({
     value: id,
     label: fill(words["give_back.drawer"], { printer: name }),
   }));
-  options.push({ value: "none", label: words["give_back.no_drawer"] });
+  options.push({ value: "none", label: words["give_back.no_drawer"], fixed: true });
   return html`<wt-combobox
     name="drawer"
     search="auto"
