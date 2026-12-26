@@ -494,6 +494,9 @@ export const catalanCorrections = {
 export const valencianCorrections = {
   "give_back.reopened_bill": "El compte continua obert. No s’ha emés el document de devolució.",
   "bill_pay.balance": billMoneyWords("ca-ES-valencia")["bill_pay.balance"],
+  "give_back.no_drawer": billMoneyWords("ca-ES-valencia")["give_back.no_drawer"],
+  "give_back.choose_drawer": billMoneyWords("ca-ES-valencia")["give_back.choose_drawer"],
+  "give_back.drawer_unavailable": billMoneyWords("ca-ES-valencia")["give_back.drawer_unavailable"],
   "give_back.terminal_heading": billMoneyWords("ca-ES-valencia")["give_back.terminal_heading"],
   "give_back.terminal_explain": billMoneyWords("ca-ES-valencia")["give_back.terminal_explain"],
   "give_back.terminal_done": billMoneyWords("ca-ES-valencia")["give_back.terminal_done"],

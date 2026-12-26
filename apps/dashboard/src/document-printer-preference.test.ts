@@ -1,28 +1,25 @@
+import { readRefundDrawer, rememberRefundDrawer } from "@waitron/ui";
 import { expect, it, onTestFinished } from "vitest";
-import {
-  readRefundDrawer,
-  readDocumentPrinter,
-  rememberDocumentPrinter,
-} from "./document-printer-preference.js";
+import { readDocumentPrinter, rememberDocumentPrinter } from "./document-printer-preference.js";
 
 it("keeps the last refund drawer separate from receipts when cash comes from no drawer", () => {
   onTestFinished(() => {
-    rememberDocumentPrinter("drawer", "");
+    rememberRefundDrawer("");
     rememberDocumentPrinter("receipt", "");
   });
   rememberDocumentPrinter("receipt", "office");
-  rememberDocumentPrinter("drawer", "bar");
-  rememberDocumentPrinter("drawer", "none");
-  expect(readDocumentPrinter("drawer")).toBe("bar");
+  rememberRefundDrawer("bar");
+  rememberRefundDrawer("none");
+  expect(readRefundDrawer([{ id: "bar", name: "Bar" }])).toBe("bar");
   expect(readDocumentPrinter("receipt")).toBe("office");
 });
 
 it("only preselects a remembered drawer that the box still offers", () => {
-  onTestFinished(() => rememberDocumentPrinter("drawer", ""));
+  onTestFinished(() => rememberRefundDrawer(""));
   const bar = { id: "bar", name: "Bar" };
-  rememberDocumentPrinter("drawer", "");
+  rememberRefundDrawer("");
   expect(readRefundDrawer([bar])).toBeNull();
-  rememberDocumentPrinter("drawer", "bar");
+  rememberRefundDrawer("bar");
   expect(readRefundDrawer([{ id: "side", name: "Side" }])).toBeNull();
   expect(readRefundDrawer([bar])).toBe("bar");
 });

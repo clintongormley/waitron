@@ -1,0 +1,78 @@
+import { afterEach, expect, it, vi } from "vitest";
+import * as ui from "../index.js";
+import { render } from "lit";
+import { cleanup, mount } from "../test-helpers.js";
+
+const key = "waitron-dashboard-document-printer:drawer";
+const drawers = [
+  { id: "bar", name: "Bar" },
+  { id: "side", name: "Side" },
+];
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  ui.rememberRefundDrawer("");
+  localStorage.removeItem(key);
+});
+
+it("starts with the last eligible Dashboard drawer and keeps it for cash outside a drawer", () => {
+  localStorage.setItem(key, "bar");
+  expect(ui.readRefundDrawer(drawers)).toBe("bar");
+  ui.rememberRefundDrawer("side");
+  ui.rememberRefundDrawer("none");
+  expect(localStorage.getItem(key)).toBe("side");
+  expect(ui.readRefundDrawer(drawers.slice(0, 1))).toBeNull();
+  expect(ui.readRefundDrawer(drawers)).toBe("side");
+});
+
+it("keeps the most recent drawer in this session when storage refuses a write", () => {
+  localStorage.setItem(key, "bar");
+  vi.spyOn(Storage.prototype, "setItem").mockImplementationOnce(() => {
+    throw new Error("full");
+  });
+  ui.rememberRefundDrawer("side");
+  expect(ui.readRefundDrawer(drawers)).toBe("side");
+  ui.rememberRefundDrawer("bar");
+  expect(ui.readRefundDrawer(drawers)).toBe("bar");
+  vi.spyOn(Storage.prototype, "getItem").mockImplementationOnce(() => {
+    throw new Error("blocked");
+  });
+  expect(ui.readRefundDrawer(drawers)).toBeNull();
+});
+
+afterEach(cleanup);
+
+it("requires a choice and offers cash outside a drawer last", async () => {
+  const root = await mount("<section></section>");
+  const choose = vi.fn();
+  const draw = (value: string, unavailable = false) =>
+    render(
+      ui.cashFrom({
+        locale: "en-GB",
+        drawers,
+        value,
+        attempted: true,
+        unavailable,
+        busy: false,
+        choose,
+      }),
+      root,
+    );
+  draw("");
+  const field = root.querySelector("wt-combobox")!;
+  expect(field?.label).toBe("Cash from");
+  expect(field.required).toBe(true);
+  expect(field.error).toBe("Choose where the cash comes from.");
+  expect(field.options).toEqual([
+    { value: "bar", label: "Bar drawer" },
+    { value: "side", label: "Side drawer" },
+    { value: "none", label: "Not from a drawer" },
+  ]);
+  draw("", true);
+  expect(field.error).toBe("That drawer is unavailable.");
+  field.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "none" } }));
+  expect(choose).toHaveBeenCalledWith("none");
+  draw("none");
+  expect(field.error).toBe("");
+  expect(field.value).toBe("none");
+});
