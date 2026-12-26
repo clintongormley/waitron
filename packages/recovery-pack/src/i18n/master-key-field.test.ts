@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MASTER_KEY_FIELD_WORDS, refusedKeyName } from "./master-key-field.js";
+import { MASTER_KEY_FIELD_WORDS, masterKeyFieldWords, refusedKeyName } from "./master-key-field.js";
 
 describe("the master-key field's words", () => {
   it("names the key, the pack button and each refusal in English", () => {
@@ -131,4 +131,14 @@ it.each([
   ["ca-ES-valencia", "La clau mestra és incorrecta."],
 ] as const)("gives the short refusal in %s", (locale, sentence) => {
   expect(MASTER_KEY_FIELD_WORDS[locale].wrongKey(null)).toBe(sentence);
+});
+
+it("identifies the expected key and recovery pack in the Basque preview", () => {
+  const words = masterKeyFieldWords("eu-ES");
+  expect(words.label).toBe("Gako nagusia");
+  expect(words).toBe(MASTER_KEY_FIELD_WORDS["eu-ES"]);
+  expect(words.wrongKey(null)).toBe("Gako nagusia okerra da.");
+  expect(words.wrongKey("2026-11-23 · QZJV")).toContain("2026-11-23 · QZJV");
+  expect(words.elsewhere(42)).toContain("42. berreskuratze-paketean");
+  expect(words.elsewhere(null)).toBe("Berreskuratze-pakete honek ez du gako nagusia.");
 });
