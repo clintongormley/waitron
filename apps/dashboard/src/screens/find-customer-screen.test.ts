@@ -266,15 +266,20 @@ it("opens the failed link from the matching row without another booking read", a
 });
 
 it("opens a matching row when a search answers after the link fails", async () => {
-  const result = Promise.withResolvers<ReturnType<typeof found>>();
-  const find = vi.fn(() => result.promise);
+  let answer!: (rows: ReturnType<typeof found>) => void;
+  const find = vi.fn(
+    () =>
+      new Promise<ReturnType<typeof found>>((resolve) => {
+        answer = resolve;
+      }),
+  );
   const { root, request } = await mountFind(find);
   await type(root, "bo li");
   await expect.poll(() => find.mock.calls.length).toBe(1);
   request.mockRejectedValueOnce({ code: "connection.failed" });
   visitBooking("/find/booking/b3");
   await expect.poll(() => retryIn(root)).not.toBeNull();
-  result.resolve(found(ROWS));
+  answer(found(ROWS));
   await expect.poll(() => rows(root).length).toBe(8);
   link(root, "Cancelled").click();
   await expect.poll(() => facts(root)?.open).toBe(true);
