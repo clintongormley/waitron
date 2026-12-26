@@ -290,6 +290,7 @@ files:
 - apps/server/src/close-without-paying*.test.ts
 - apps/server/src/bill-reopen*.ts
 - apps/server/src/bill-overpaid*.test.ts
+- apps/server/src/overpaid-bill-alert.ts
 - apps/server/src/overpaid-bills*.test.ts
 - apps/server/src/reopened-earlier-receipt*.test.ts
 - apps/server/src/reopened-party-guard*.ts
@@ -362,7 +363,6 @@ files:
 - scripts/alert-codes.test.ts
 - docs/backlog.md
 - docs/backlog/fiscal.md
-- DESIGN.md
 ```
 
 ## Land-check: PR 3
