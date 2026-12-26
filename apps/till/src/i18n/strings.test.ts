@@ -5,6 +5,10 @@ import { CODE_TABLES, codeMessage } from "./codes.js";
 import { helpEn, helpEs, helpText, type HelpKey } from "./help-strings.js";
 import { catalogues, en, es, type StringKey } from "./strings.js";
 
+it("agrees with the Galician bill name on the paid dishes card", () => {
+  expect(t("paid.items_paid_bill", "gl-ES")).toBe("{bill} · pagada");
+});
+
 it.each([
   ["ca-ES", "En aquest compte hi ha un pagament"],
   ["ca-ES-valencia", "En este compte hi ha un pagament"],

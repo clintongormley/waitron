@@ -391,7 +391,7 @@ export const galicianPay = {
   "paid.invoice_printed_unnamed": "Factura impresa",
   "paid.items_left": "{bill} · quedan {amount}",
   "paid.items_next_guest": "Seguinte comensal: escolle os pratos",
-  "paid.items_paid_bill": "{bill} · pagado",
+  "paid.items_paid_bill": "{bill} · pagada",
   "paid.items_still_on": "Segue en {bill} · {amount}",
   "paid.items_tip": "propina {amount}",
   "paid.not_handed_over": "Sen entregar",
