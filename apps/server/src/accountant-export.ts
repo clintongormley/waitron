@@ -33,8 +33,9 @@ import {
   type Transaction,
 } from "@waitron/db";
 import { SQL_VARIABLE_LIMIT } from "@waitron/store";
+import { readRefundCoverage } from "./closed-bill-money.js";
 import { advancesTakenOff, type TakenOffBy } from "./advance-taken-off.js";
-import { formatInvoiceNumber } from "@waitron/core";
+import { formatInvoiceNumber, restate, storedFigures } from "@waitron/core";
 import { listPurchaseInvoices } from "@waitron/purchasing";
 import { addDays } from "@waitron/venue-service";
 import { setImmediate as nextTurn } from "node:timers/promises";
@@ -103,7 +104,7 @@ export interface AdvanceCell {
   takenOffBy: string | null;
 }
 
-/** A completed refund of a ticket's payment that no corrective covers. */
+/** A completed refund of a ticket: `amount` is what no corrective covers, `tip` its whole tip. */
 export interface RefundWithoutCorrective {
   id: string;
   refundedAt: string;
@@ -122,7 +123,7 @@ export interface RefundWithoutCorrective {
   /** On a part payment's ticket, the number of the table's ticket that took it off, or of the full
    * invoice that ticket was since made. */
   takenOffBy: string | null;
-  /** The refund's share of each VAT rate of the ticket, as {@link refundVatShares} divides it. */
+  /** `amount` over the VAT rates the correctives left, as {@link refundVatShares} divides it. */
   vat: { rate: string; base: Decimal; tax: Decimal }[];
 }
 
@@ -809,9 +810,15 @@ async function listRefundsWithoutCorrective(
 ): Promise<RefundWithoutCorrective[]> {
   const rows = await refundsWithoutCorrectiveQuery(tx, window);
   const takenOff = await advancesTakenOff(tx, [...new Set(rows.map((row) => row.saleId))]);
-  return rows.map(
+  const coverage = readRefundCoverage(tx, rows);
+  return rows.flatMap(
     ({ applied, tip, code, number, customerName, customerTaxId, vatBreakdown, ...row }) => {
-      const amount = centsToDecimal(applied);
+      const { covered, corrected } = coverage.get(row.id)!;
+      if (applied > 0 && covered >= applied) return [];
+      const amount = centsToDecimal(Math.max(0, applied - covered));
+      const sold = storedFigures({ total: 0, vatBreakdown });
+      const taken = storedFigures({ total: 0, vatBreakdown: JSON.parse(corrected) });
+      const vat = refundVatShares(amount, restate(sold, taken).vatBreakdown);
       return {
         ...row,
         amount,
@@ -820,7 +827,7 @@ async function listRefundsWithoutCorrective(
         ...(customerName === null || customerName === "" ? {} : { customerName }),
         ...(customerTaxId === null || customerTaxId === "" ? {} : { customerTaxId }),
         takenOffBy: takenOff.get(row.saleId)?.invoiceNumber ?? null,
-        vat: refundVatShares(amount, vatBreakdown),
+        vat: vat.length > 0 ? vat : refundVatShares(amount, vatBreakdown),
       };
     },
   );

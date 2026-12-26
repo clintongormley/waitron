@@ -127,8 +127,9 @@ export function deductedBySql(sale: SQL): SQL {
  * refunds. A refund made for a correction that has not filed is still counted as kept, as the
  * sale's total still holds it. An advance's money sits on the advance's own sale, which the sale's
  * total has already taken off; a booking's payment is the one an advance's tender does not name.
+ * A null `advancesOf` counts no plain refund of an advance: the caller reads the advances' sales.
  */
-export function keptCentsSql(sale: SQL, bill: SQL): SQL {
+export function keptCentsSql(sale: SQL, bill: SQL, advancesOf = bill): SQL {
   // A correction opens only on a settled sale (`invoice_correction.not_settled`), and Give money
   // back on a full invoice opens it on the receipt it was made from (`correctionSaleOf`), so
   // `original_sale_id` is the bill's own sale. The unary `+`
@@ -153,7 +154,7 @@ export function keptCentsSql(sale: SQL, bill: SQL): SQL {
     - (select coalesce(sum(ar.applied_amount), 0) from bill_payments ab
       join bill_advances aa on aa.bill_payment_id = ab.id
       join refunds ar on ar.sale_id = aa.advance_sale_id
-      where ab.working_order_id = ${bill} and +ar.state = 'completed'
+      where ab.working_order_id = ${advancesOf} and +ar.state = 'completed'
         and exists(select 1 from invoice_corrections ac
           join invoice_correction_refunds af on af.invoice_correction_id = ac.id
           join refunds prior on prior.id = af.tender_refund_id
@@ -166,6 +167,45 @@ export function keptCentsSql(sale: SQL, bill: SQL): SQL {
     from bill_payments kp where kp.working_order_id = ${bill} and kp.state = 'received' and kp.held = 0
       and not exists(select 1 from tenders kn where kn.bill_payment_id = kp.id)
       and not exists(select 1 from bill_advances ka where ka.bill_payment_id = kp.id)))`;
+}
+
+/** Per refund: `covered`, the cents its bill no longer declares (it can exceed the refund, and
+ * counts money the guest paid again), and its sale's correctives' VAT rows, as JSON. Nothing is
+ * covered if a correction names the refund, or if this box lacks the bill or the origin of a
+ * correction not for 0.00. An advance's needs none when the same box also corrected the bill. */
+export function readRefundCoverage(tx: Transaction, refunds: readonly { id: string }[]) {
+  const rows = tx.all<{ id: string; covered: number; corrected: string }>(sql`
+    with asked as materialized (
+      select r.id, s.id as sale, coalesce(p.working_order_id, s.working_order_id) as family
+      from json_each(${JSON.stringify(refunds.map(({ id }) => id))}) j
+      join refunds r on r.id = j.value join sales s on s.id = r.sale_id left join bill_advances a
+        on a.advance_sale_id = s.id left join bill_payments p on p.id = a.bill_payment_id
+    ), own as materialized (
+      select distinct family, s.id as sale from asked join sales s on s.working_order_id = family
+        or s.id in (select a.advance_sale_id from bill_payments p
+          join bill_advances a on a.bill_payment_id = p.id where p.working_order_id = family)
+    ), beyond as materialized (
+      select family, sum(s.total - ${keptCentsSql(sql`s.id`, sql`s.working_order_id`, sql`null`)}
+          + coalesce((select sum(c.total) from sales c where ${correctivesOf(sql`c`, sql`s.id`)}), 0))
+        - iif(family in (select working_order_id from bill_reopenings), ${heldCentsSql(sql`family`)}, 0)
+      as cents from own cross join sales s on s.id = own.sale group by family having not max(
+        exists (select 1 from sales c where ${correctivesOf(sql`c`, sql`s.id`)} and c.total <> 0
+          and (s.working_order_id = family or not exists (select 1 from sales o, sales b
+            where o.working_order_id = family and b.node_id = c.node_id and ${correctivesOf(sql`b`, sql`o.id`)}))
+          and not exists (select 1 from bill_reopenings k
+            where k.corrective_sale_id = c.id union all select 1 from invoice_corrections k
+            where k.original_sale_id = s.id and k.corrective_sale_id = c.id)))
+    ), plain as materialized (
+      select r.id, sum(r.applied_amount) over (partition by family order by r.rowid desc) as since
+      from own cross join refunds r indexed by refunds_sale_submission_key on r.sale_id = own.sale
+      where +r.state = 'completed' and not exists (
+        select 1 from invoice_correction_refunds l where l.tender_refund_id = r.id)
+    )
+    select a.id, coalesce(max(0, p.since - b.cents), 0) as covered,
+      (select json_group_array(json(v.value)) from sales c, json_each(c.vat_breakdown) v
+        where ${correctivesOf(sql`c`, sql`a.sale`)}) as corrected
+    from asked a left join beyond b on b.family = a.family left join plain p on p.id = a.id`);
+  return new Map(rows.map((row) => [row.id, row]));
 }
 
 /** Whether the correction `correction` is a give-back's. The one test for the corrections a
