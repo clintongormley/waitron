@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { lockVenueDatabase } from "@waitron/db";
-import { STATE_LAYOUT } from "@waitron/store";
+import { ENVIRONMENT_RECOVERY_MOVE_FILE, STATE_LAYOUT } from "@waitron/store";
 import { FIRST_SETUP_HOST_FILES } from "./first-setup-state.js";
 import {
   beginEnvironmentMove,
@@ -163,4 +163,20 @@ it("resumes a cut Move and refuses to overwrite a destination", async () => {
     code: "setup.environment_move_unfinished",
   });
   expect(await fs.readFile(join(result!.folders.venue, "venue.db"), "utf8")).toBe("database");
+});
+
+it("refuses to move an unrelated venue file named in a damaged recovery record", async () => {
+  const roots = await fixture();
+  const notes = join(roots.venueDir, "notes.txt");
+  await put(notes, "Keep these notes");
+  const { setAside } = await beginEnvironmentMove(roots);
+  await put(
+    join(roots.stateDir, ENVIRONMENT_RECOVERY_MOVE_FILE),
+    JSON.stringify({ version: 1, roots, setAside, pieces: [{ root: "venue", path: "notes.txt" }] }),
+  );
+
+  await expect(resumeEnvironmentMove(roots)).rejects.toMatchObject({
+    code: "setup.environment_move_unfinished",
+  });
+  expect(await fs.readFile(notes, "utf8")).toBe("Keep these notes");
 });

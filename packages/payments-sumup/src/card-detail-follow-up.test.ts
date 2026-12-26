@@ -185,3 +185,14 @@ it("allows an independent write during a GET and stops a queued card write at sh
   }
   expect((await row()).cardLast4).toBeNull();
 });
+
+it("leaves card details blank after the retry window even while the payment is recent", async () => {
+  const { fake, outcome, pass, row } = await captured();
+  vi.spyOn(fake, "findTransaction").mockResolvedValueOnce(null).mockResolvedValue(transaction);
+  await pass(0);
+  expect(await pass(61)).toBeNull();
+  expect((await row()).cardLast4).toBeNull();
+  expect(outcome.mock.calls).toEqual([
+    [{ paymentRef: "captured", outcome: "exhausted", attempts: 1, ageSeconds: 61 }],
+  ]);
+});
