@@ -722,14 +722,16 @@ Upload uses a conditional PUT. If a retry finds an existing object, publication 
 actual bytes. Publication starts pending
 verification. A trusted Cloud worker checks the restored archive separately.
 
-Keep the same UUID, archive bytes and metadata until publication succeeds. When you enable Cloud
+Retry a pending capture with the same UUID, archive bytes and metadata. When you enable Cloud
 as a destination, it follows the venue's archive schedule, which must be at least daily. The
 backup run uses the same staged database copy for all destinations and encrypts the Cloud archive
 with the key from the upload grant. The Cloud archive alone also holds `restore-key.json`
 ([what it is](conventions-data.md#local-backup-and-restore-pass-database-files)). Cloud must pass
 every other entry on unchanged and in order, `backup-mark.json` included, or a restore
 [refuses the backup](conventions-data.md#a-restore-refuses-a-backup-changed-after-it-was-made). The box keeps
-the encrypted archive on disk until publication succeeds. The next scheduled run first finishes a pending capture, then stores its fresh copy.
+the encrypted archive on disk for retries during the first day. If storage refuses the upload
+as too large (HTTP 413), the box discards that capture and ends the attempt. The next scheduled
+run can start a fresh copy. Otherwise the run tries to finish any pending capture first.
 The first capture of each month in the venue's time zone is labelled monthly. An active production
 or preparation installation with retained storage configured can enable Cloud backups. Demo leaves
 them off.
@@ -739,7 +741,9 @@ is unavailable or the schedule fails to start, the switch still succeeds. A late
 can start backups. A restart reloads the schedule even if storage is still unavailable.
 For a new venue, turn on Cloud backups in **Backups**. On startup, a
 recent successful Cloud capture lets the shared schedule recover the venue's next due time.
-Local and Cloud destinations share that time. An interrupted capture still uses the recovery
+Local and Cloud destinations share that time. An hourly interval starts when the run finishes,
+so a long upload also delays the next local backup. The sweep checks space for Cloud separately
+after local writes. If that check fails, only the Cloud destination reports a space failure. An interrupted capture still uses the recovery
 path. Saving settings or rotating the local recovery key starts a backup immediately. Backup
 status reads the saved Cloud capture time.
 
@@ -751,8 +755,9 @@ The fixture is not an operator command for a real venue.
 
 The byte-array uploader accepts at most 512 MiB and has a 30-second request deadline.
 Scheduled captures use `uploadCloudCaptureFile`, which streams the saved archive with a
-deadline capped at fourteen minutes and by the grant's expiry. Each upload call
-makes one attempt. The next scheduled run retries from the saved file. The upload follows the
+fresh permission check before the request. Streamed uploads and recovery downloads allow
+80 minutes per request and stop after two minutes without file progress. Each upload call
+makes one attempt. A retry requests a new grant. The upload follows the
 backup job's stop signal so shutdown does not record an upload failure.
 
 ### Local Prepare to Live check

@@ -8,7 +8,7 @@ import { AppError } from "@waitron/shared";
 import {
   CLOUD_GRANT_MARGIN_MS,
   MAX_CLOUD_ARCHIVE_BYTES,
-  MAX_CLOUD_TRANSFER_MS,
+  watchCloudTransfer,
 } from "./cloud-backup-limits.js";
 import { signedUploadAddress, type CloudCaptureGrant } from "./cloud-backup.js";
 import "./errors.js";
@@ -36,6 +36,7 @@ function putSigned(
         const status = response.statusCode ?? 0;
         // Cloud publication checks the digest and size of an existing object.
         if ((status >= 200 && status < 300) || status === 412) resolve();
+        else if (status === 413) reject(tooLarge());
         else reject(Error());
         // The status is the whole reply. A refusal can arrive while the file is still streaming.
         response.destroy();
@@ -51,14 +52,24 @@ function putSigned(
   });
 }
 
+function tooLarge() {
+  return new AppError("cloud.unavailable", {}, { reason: "archive_too_large" });
+}
+
+function uploadFailure(error: unknown) {
+  return error instanceof AppError && error.reason === "archive_too_large"
+    ? error
+    : new AppError("cloud.unavailable", {});
+}
+
 async function upload(
   grant: CloudCaptureGrant,
   body: Uint8Array | Readable,
   size: number,
   options: { ca?: string; signal?: AbortSignal },
-  timeoutMs: number,
 ): Promise<void> {
   let client: S3Client | undefined;
+  const transfer = body instanceof Uint8Array ? undefined : watchCloudTransfer(options.signal);
   try {
     const url = new URL(grant.location.endpoint);
     if (
@@ -75,8 +86,13 @@ async function upload(
       size > (body instanceof Uint8Array ? MAX_BUFFERED_ARCHIVE_BYTES : MAX_CLOUD_ARCHIVE_BYTES)
     )
       throw Error();
-    const timeout = AbortSignal.timeout(timeoutMs);
-    const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
+    if (!(body instanceof Uint8Array)) {
+      // Attaching a data listener before the HTTP client pipes the file must not start it flowing.
+      body.pause().on("data", transfer!.progress);
+    }
+    const timeout = transfer?.signal ?? AbortSignal.timeout(30_000);
+    const signal =
+      !transfer && options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
     if (grant.uploadUrl !== undefined) {
       const address = signedUploadAddress(
         grant.uploadUrl,
@@ -109,18 +125,18 @@ async function upload(
         { abortSignal: signal },
       );
     } catch (error) {
+      const httpStatus =
+        error && typeof error === "object" && "$metadata" in error
+          ? (error.$metadata as { httpStatusCode?: number } | undefined)?.httpStatusCode
+          : undefined;
+      if (httpStatus === 413) throw tooLarge();
       // Upload authority cannot read. Cloud publication compares the existing object's digest and size.
-      if (
-        !error ||
-        typeof error !== "object" ||
-        !("$metadata" in error) ||
-        (error.$metadata as { httpStatusCode?: number }).httpStatusCode !== 412
-      )
-        throw error;
+      if (httpStatus !== 412) throw error;
     }
-  } catch {
-    throw new AppError("cloud.unavailable", {});
+  } catch (error) {
+    throw uploadFailure(error);
   } finally {
+    transfer?.close();
     client?.destroy();
   }
 }
@@ -130,7 +146,7 @@ export async function uploadCloudCapture(
   bytes: Uint8Array,
   options: { ca?: string; signal?: AbortSignal } = {},
 ): Promise<{ digest: string; size: number }> {
-  await upload(grant, bytes, bytes.length, options, 30000);
+  await upload(grant, bytes, bytes.length, options);
   return { digest: createHash("sha256").update(bytes).digest("hex"), size: bytes.length };
 }
 export async function uploadCloudCaptureFile(
@@ -175,13 +191,13 @@ export async function uploadCloudCaptureFile(
     const source = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
     const body = source.createReadStream();
     try {
-      await upload(grant, body, receipt.size, options, MAX_CLOUD_TRANSFER_MS);
+      await upload(grant, body, receipt.size, options);
     } finally {
       body.destroy();
       await source.close();
     }
     return receipt;
-  } catch {
-    throw new AppError("cloud.unavailable", {});
+  } catch (error) {
+    throw uploadFailure(error);
   }
 }

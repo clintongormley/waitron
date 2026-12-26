@@ -556,6 +556,12 @@ describe("Cloud recovery target", () => {
       expect(requests).toBe(1);
       expect(stage).not.toHaveBeenCalled();
       expect(timeout).toHaveBeenCalledWith(80 * 60_000);
+      const closed = new AbortController();
+      closed.abort();
+      await expect(
+        createCloudRecoveryClient(options).preview(stage, point.id, closed.signal),
+      ).rejects.toMatchObject(cloudUnavailable);
+      expect(requests).toBe(1);
       stall = false;
       await createCloudRecoveryClient(options).restore(stage, point.id);
       expect(requests).toBe(2);

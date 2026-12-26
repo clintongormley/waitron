@@ -429,6 +429,42 @@ function rising(base: number, sizes: Map<string, number>) {
 
 const left = async (dir: string) => (await readdir(dir)).sort();
 
+it.each([
+  [3.3, 10, 0],
+  [5, 18, 6],
+])(
+  "keeps local backups with a %f GiB estimate and %i GiB free when Cloud has no room",
+  async (size, free, count) => {
+    const gib = 1024 ** 3;
+    const estimate = Math.floor(size * gib);
+    const f = await fixture();
+    const s = await seeded(
+      f,
+      Array.from({ length: count }, (_, i) => [days(i + 1), gib]),
+    );
+    const backend = new Watched("a", s.dir);
+    const outcomes: BackupOutcomeHolder = { failed: new Map() };
+    const available = rising(free * gib, s.sizes);
+    await runOnce({
+      ...deps(f, [backend]),
+      retain: 10,
+      stagingEstimateBytes: async () => estimate,
+      spaceFloorBytes: 0,
+      spaceAimBytes: 0,
+      statfs: async () => (backend.puts ? { bavail: estimate - 1, frsize: 1 } : available()),
+      installationStartedAt: async () => days(10),
+      outcomes,
+      cloud: {
+        readClock: async () => ({ timeZone: "UTC", dayCutover: "00:00", cutoverChanges: [] }),
+        target: { id: "cloud", roomNeeded: async () => estimate, store: vi.fn() },
+      },
+    });
+    expect(backend.puts).toBe(1);
+    expect(await left(s.dir)).toEqual(expect.arrayContaining(s.keys));
+    expect([...outcomes.failed.keys()]).toEqual(["cloud"]);
+  },
+);
+
 it("deletes the oldest backup before copying when that makes the room, then stores and prunes as today", async () => {
   const f = await fixture();
   const s = await seeded(f, [

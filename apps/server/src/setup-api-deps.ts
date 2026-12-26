@@ -131,7 +131,11 @@ export interface SetupDeps {
     input: BucketRestorePreviewInput,
     signal?: AbortSignal,
   ) => Promise<RecoveryBackupPreview>;
-  previewCloudRestore?: (pointId: string, masterKey: string) => Promise<RecoveryBackupPreview>;
+  previewCloudRestore?: (
+    pointId: string,
+    masterKey: string,
+    signal: AbortSignal,
+  ) => Promise<RecoveryBackupPreview>;
   /** Checks the owner's bucket and stages a rebuild from it for the entrypoint to write after
    * restart. Rejects with the refusal, having staged nothing. */
   stageBucketRestore?: (input: BucketRestoreInput, signal?: AbortSignal) => Promise<void>;

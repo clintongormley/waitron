@@ -470,28 +470,37 @@ describe("runOnce (fan-out)", () => {
     });
   });
 
-  it("makes room for a new Cloud ciphertext plus the waiting one before copying", async () => {
+  it("checks space for new and waiting Cloud files after storing locally", async () => {
     const archive = archiveSpy();
     const roomNeeded = vi.fn(async (estimate: number) => estimate + 49 + 200);
     const outcomes: BackupOutcomeHolder = { failed: new Map() };
-    await expect(
-      runOnce({
-        ...deps([new FakeBackend("local")]),
-        archive,
-        outcomes,
-        stagingEstimateBytes: async () => 100,
-        spaceFloorBytes: 0,
-        spaceAimBytes: 0,
-        statfs: async () => ({ bavail: 548, frsize: 1 }),
-        cloud: {
-          target: { id: "cloud", roomNeeded, store: vi.fn() },
-          readClock: async () => cloudClock,
-        },
+    const local = new FakeBackend("local");
+    const onDestinationResult = vi.fn();
+    await runOnce({
+      ...deps([local]),
+      onDestinationResult,
+      archive,
+      outcomes,
+      stagingEstimateBytes: async () => 100,
+      spaceFloorBytes: 0,
+      spaceAimBytes: 0,
+      statfs: async () => ({ bavail: 548, frsize: 1 }),
+      cloud: {
+        target: { id: "cloud", roomNeeded, store: vi.fn() },
+        readClock: async () => cloudClock,
+      },
+    });
+    expect(roomNeeded).toHaveBeenCalledOnce();
+    expect(archive).toHaveBeenCalledOnce();
+    expect(local.objects.size).toBe(1);
+    expect(outcomes.runStopped).toBeUndefined();
+    expect(onDestinationResult).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: "cloud",
+        stored: false,
+        uploadErrorCode: "backup.staging_space_low",
       }),
-    ).rejects.toMatchObject({ code: "backup.staging_space_low" });
-    expect(roomNeeded).toHaveBeenCalledWith(100);
-    expect(archive).not.toHaveBeenCalled();
-    expect(outcomes.runStopped?.sizes).toEqual({ neededBytes: 549, availableBytes: 548 });
+    );
   });
 
   it("waits for the node copy when the backup manifest fails", async () => {

@@ -103,6 +103,12 @@ it("sends a signed conditional PUT for bytes and reopens the full file after an 
       Array.from({ length: 5 }, () => ["PUT", target, host, String(bytes.length), "*", undefined]),
     );
 
+    status = 413;
+    await expect(uploadCloudCaptureFile(grant, file, receipt, options)).rejects.toMatchObject({
+      code: "cloud.unavailable",
+      reason: "archive_too_large",
+    });
+    status = 200;
     stall = true;
     const controller = new AbortController();
     const upload = uploadCloudCaptureFile(grant, file, receipt, {
@@ -193,6 +199,11 @@ it("uploads with capture credentials and a conditional PUT; retries need no read
     status = 412;
     expect(await uploadCloudCapture(g, bytes, { ca: tls.caCertPem })).toEqual(result);
     expect(seen.map((v) => v.method)).toEqual(["PUT", "PUT"]);
+    status = 413;
+    await expect(uploadCloudCapture(g, bytes, { ca: tls.caCertPem })).rejects.toMatchObject({
+      code: "cloud.unavailable",
+      reason: "archive_too_large",
+    });
     status = 403;
     await expect(uploadCloudCapture(g, bytes, { ca: tls.caCertPem })).rejects.toMatchObject({
       code: "cloud.unavailable",
@@ -462,3 +473,20 @@ it("allows a throttled upload acknowledgement beyond the old thirty-second deadl
     await rm(root, { recursive: true, force: true });
   }
 }, 45000);
+
+it("gives a moving transfer two minutes after its last progress", async () => {
+  const { watchCloudTransfer } = await import("./cloud-backup-limits.js");
+  vi.useFakeTimers();
+  try {
+    const transfer = watchCloudTransfer();
+    vi.advanceTimersByTime(119_999);
+    transfer.progress();
+    vi.advanceTimersByTime(119_999);
+    expect(transfer.signal.aborted).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect(transfer.signal.aborted).toBe(true);
+    transfer.close();
+  } finally {
+    vi.useRealTimers();
+  }
+});
