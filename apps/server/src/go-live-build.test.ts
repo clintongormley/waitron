@@ -35,7 +35,11 @@ import { seedCompletedCashRefund } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { emptyDrainResult } from "@waitron/fiscal";
 import { VerifactuBackend } from "@waitron/fiscal-verifactu";
-import { saleInput, steadyClock } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
+import {
+  recordStarts,
+  saleInput,
+  steadyClock,
+} from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
 import { createProduct } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { createNameWait, type VenueRequest } from "@waitron/provisioning";
@@ -233,10 +237,7 @@ it("a practice box in use builds a live restaurant beside itself, and after a ha
       expect(await count(after.venue, "sales")).toBe(0);
       expect(await count(after.venue, "verifactu_records")).toBe(0);
       await sell(after.venue, "production");
-      const { rows } = await after.venue.execute(
-        sql`select node_id, primer_registro from verifactu_records`,
-      );
-      expect(rows).toEqual([{ node_id: live.nodeId, primer_registro: 1 }]);
+      expect(await recordStarts(after.venue)).toEqual([{ nodeId: live.nodeId, first: true }]);
     } finally {
       await after.close();
     }
