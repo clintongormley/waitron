@@ -19,6 +19,7 @@ export type AttendanceCommandPayload =
   | { action: "not-working"; questionId: string }
   | {
       action: "request";
+      tipDepartment?: string | null;
       questionId: string | null;
       changes: AttendanceChange[];
       reason: string;
@@ -56,6 +57,7 @@ export interface AttendanceResponseReceipt {
   createdAt: string;
 }
 export interface CorrectionItem {
+  tipDepartment?: string | null;
   id: string;
   requestEntryIds: string[];
   personId: string;

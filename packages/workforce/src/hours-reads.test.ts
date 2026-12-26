@@ -1424,3 +1424,99 @@ it("a manager splits departments without changing clock records or asking the wo
   );
   expect(minutes.get("2026-01-05")?.get(f.personId)).toBe(300);
 });
+
+it("requires a forgotten shift's department and counts the chosen list after approval", async () => {
+  await shift("2026-01-04");
+  await listWorker();
+  await f.run(async (tx) => {
+    await tx.insert(departments).values({ id: "bar", name: "Bar", tradingName: "Bar" });
+    await api.saveTipChoice(tx, "bar", "2026-01-05", {
+      method: "hours",
+      from: "2026-01-05",
+      personIds: [f.personId],
+    });
+  });
+  const forgotten = {
+    action: "request" as const,
+    date: "2026-01-05",
+    questionId: null,
+    changes: [
+      { target: { missingKind: "in" as const }, at: "2026-01-05T09:00:00Z", offsetMinutes: 0 },
+      { target: { missingKind: "out" as const }, at: "2026-01-05T17:00:00Z", offsetMinutes: 0 },
+    ],
+    reason: "I forgot both clocks",
+  };
+  await expect(send(forgotten)).rejects.toMatchObject({ code: "attendance.state_changed" });
+  await expect(send({ ...forgotten, tipDepartment: "other" })).rejects.toMatchObject({
+    code: "attendance.state_changed",
+  });
+  const sent = await send({ ...forgotten, tipDepartment: "bar" });
+  expect((await read()).pending.items).toMatchObject([
+    { id: sent.commandId, tipDepartment: "bar" },
+  ]);
+  await send({ action: "approve", itemId: sent.commandId }, f.manager);
+  const count = async (departmentId: string) =>
+    (
+      await f.run((tx) =>
+        minutesForDepartment(tx, { start: "2026-01-05", end: "2026-01-06" }, clock, null, {
+          departmentId,
+          openings: new Map(),
+        }),
+      )
+    )
+      .get("2026-01-05")
+      ?.get(f.personId) ?? 0;
+  expect(await count("bar")).toBe(480);
+  expect(await count("deli")).toBe(0);
+});
+
+it("saves departments immediately, waits for time approval and preserves later edits on retry", async () => {
+  const { start, end } = await shift();
+  await listWorker();
+  await f.run((tx) =>
+    tx.insert(departments).values({ id: "bar", name: "Bar", tradingName: "Bar" }),
+  );
+  const proposal = (id: string) => ({
+    action: "propose" as const,
+    date: "2026-01-05",
+    personId: f.personId,
+    tipEdits: [{ entryId: start, changes: [{ at: 0, departments: [id] }] }],
+  });
+  const expectedRevision = await f.run((tx) => readAttendanceRevision(tx, f.personId));
+  const commandId = newId();
+  const submit = (id: string) =>
+    f.run((tx) =>
+      api.executeAttendanceCommand(tx, {
+        nodeId: f.nodeId,
+        requestedByPersonId: f.manager,
+        authorizedByPersonId: f.manager,
+        origin: f.event("").origin,
+        now,
+        command: {
+          ...proposal(id),
+          expectedRevision,
+          commandId,
+          reason: "Stayed late",
+          changes: [{ target: { entryId: end }, at: "2026-01-05T18:00:00Z", offsetMinutes: 0 }],
+        },
+      }),
+    );
+  const minutes = async () =>
+    (
+      await f.run((tx) =>
+        minutesForDepartment(tx, { start: "2026-01-05", end: "2026-01-06" }, clock, null),
+      )
+    )
+      .get("2026-01-05")
+      ?.get(f.personId) ?? 0;
+  expect(await minutes()).toBe(480);
+  const sent = await submit("bar");
+  expect(await minutes()).toBe(0);
+  expect((await read()).workedMinutes).toBe(480);
+  await send({ ...proposal("deli"), changes: [], reason: "" }, f.manager);
+  await expect(submit("deli")).rejects.toMatchObject({ params: { reason: "command_reused" } });
+  expect(await submit("bar")).toEqual({ ...sent, replayed: true });
+  expect(await minutes()).toBe(480);
+  await send({ action: "accept", itemId: sent.commandId });
+  expect(await minutes()).toBe(540);
+});

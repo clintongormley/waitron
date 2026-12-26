@@ -71,6 +71,7 @@ export async function saveTipAssignments(
   entryId: string,
   input: ClockEventInput & { tipDepartment?: string | null },
   clock: BusinessDayClock,
+  correctionTime?: Date,
 ) {
   const { assignments, tipDepartments } = await clockTipOptions(
     tx,
@@ -79,7 +80,7 @@ export async function saveTipAssignments(
     clock,
   );
   const choice = input.tipDepartment;
-  if (tipDepartments) {
+  if (tipDepartments && (!correctionTime || input.recordedByPersonId === input.personId)) {
     if (choice === undefined || (choice !== null && !tipDepartments.some((d) => d.id === choice)))
       throw new AppError("attendance.state_changed", {});
     assignments.unshift({
@@ -92,9 +93,9 @@ export async function saveTipAssignments(
     entryId,
     changes: assignments.map((a) => ({
       ...a,
-      ...(a.at === 0 && tipDepartments ? { chosen: true } : {}),
+      ...(!correctionTime && a.at === 0 && tipDepartments ? { chosen: true } : {}),
       by: input.recordedByPersonId ?? input.personId,
-      recordedAt: input.at,
+      recordedAt: correctionTime?.toISOString() ?? input.at,
     })),
   });
 }

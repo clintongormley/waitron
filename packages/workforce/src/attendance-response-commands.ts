@@ -33,7 +33,8 @@ import {
 } from "./attendance-day-edit.js";
 import { openShiftEntriesAfterDay } from "./open-shift-context.js";
 import { tipAssignments } from "./schema/tip-sharing.js";
-import { departments } from "@waitron/db";
+import { departments, readVenueClock } from "@waitron/db";
+import { saveTipAssignments } from "./tip-assignments.js";
 import { projectWorkSessions, type TimeEntryRecord } from "./projection.js";
 import { entryDate, recordInPeriod } from "./record-period.js";
 import { projectTimeRecord } from "./record-projection.js";
@@ -125,6 +126,7 @@ async function normalize(
     return command.action === "request"
       ? {
           action: "request",
+          ...(command.tipDepartment !== undefined && { tipDepartment: command.tipDepartment }),
           questionId:
             command.questionId === null
               ? null
@@ -461,6 +463,26 @@ export async function executeAttendanceCommand(
       date !== undefined,
       pendingTime,
     );
+    if (date) {
+      for (const [index, change] of payload.changes.entries()) {
+        if (!("missingKind" in change.target) || change.target.missingKind !== "in") continue;
+        await saveTipAssignments(
+          tx,
+          entryIds[index]!,
+          {
+            ...change,
+            nodeId: input.nodeId,
+            personId,
+            origin: input.origin,
+            recordedByPersonId: authorizer,
+            ...(payload.action === "request" &&
+              payload.tipDepartment !== undefined && { tipDepartment: payload.tipDepartment }),
+          },
+          await readVenueClock(tx),
+          input.now,
+        );
+      }
+    }
   } else {
     const takingWorkerTime = payload.action === "approve" && item!.direction === "manager_proposal";
     const workerVersion = takingWorkerTime ? item!.workerVersion : undefined;
@@ -487,6 +509,17 @@ export async function executeAttendanceCommand(
               commandDate(previousFound.command.input) !== undefined
           : date !== undefined,
       );
+    if (!keepRecorded && (payload.action === "approve" || payload.action === "accept")) {
+      // A missing clock-in starts its own correction chain at approval.
+      const source = previous ?? item!;
+      for (const [index, { target }] of source.changes.entries()) {
+        if ("missingKind" in target && target.missingKind === "in")
+          await tx
+            .update(tipAssignments)
+            .set({ entryId: entryIds[index]! })
+            .where(eq(tipAssignments.entryId, source.requestEntryIds[index]!));
+      }
+    }
     const reviewedProposal =
       payload.action === "accept" &&
       proposal &&

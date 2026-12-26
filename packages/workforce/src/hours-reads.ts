@@ -340,7 +340,9 @@ async function tipResolver(
   const saved = new Map<string, (typeof tipAssignments.$inferSelect)["changes"]>();
   for (const ids of statementChunks(
     tipAssignments,
-    entries.filter((e) => e.entryKind === "in").map((e) => e.entryId),
+    entries
+      .filter((e) => e.entryKind === "in" || e.extension?.missingEntryKind === "in")
+      .map((e) => e.entryId),
   )) {
     for (const row of await tx
       .select()

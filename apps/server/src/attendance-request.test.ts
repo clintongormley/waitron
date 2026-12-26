@@ -461,3 +461,13 @@ it("only a manager changing departments alone can omit the reason for a proposal
   ])
     invalid({ ...proposal, tipEdits }, "manager");
 });
+
+it("keeps a forgotten shift's single department or explicit all", () => {
+  const body = { ...workerRequest, date: "2026-01-05" };
+  for (const tipDepartment of ["bar", null]) {
+    const value = { ...body, tipDepartment };
+    expect(parse(value)).toEqual(value);
+  }
+  for (const tipDepartment of ["", ["bar"], 1]) invalid({ ...body, tipDepartment });
+  invalid({ ...workerRequest, changes: [change], tipDepartment: "bar" });
+});

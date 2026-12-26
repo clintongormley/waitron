@@ -126,6 +126,9 @@ export function parseAttendanceCommand(
     const fullDay = action === "propose" || Object.hasOwn(body, "date");
     const edits =
       action === "propose" && Object.hasOwn(body, "tipEdits") ? tipEdits(body.tipEdits) : undefined;
+    const choice = action === "request" && fullDay && Object.hasOwn(body, "tipDepartment");
+    const id = body.tipDepartment;
+    if (choice && id !== null && (typeof id !== "string" || !id)) invalid("tipDepartment");
     const onlyDepartments = edits && Array.isArray(body.changes) && !body.changes.length;
     const replaces = action === "propose" && Object.hasOwn(body, "replaces");
     keys(
@@ -138,6 +141,7 @@ export function parseAttendanceCommand(
         "changes",
         "reason",
         ...(fullDay ? ["date"] : []),
+        ...(choice ? ["tipDepartment"] : []),
         ...(edits ? ["tipEdits"] : []),
         ...(replaces ? ["replaces"] : []),
       ],
@@ -149,10 +153,16 @@ export function parseAttendanceCommand(
       reason: onlyDepartments && body.reason === "" ? "" : reason(body.reason),
       ...(fullDay && { date: requirePeriod(body.date, "date") }),
     };
+    if (
+      choice &&
+      !common.changes.some((c) => "missingKind" in c.target && c.target.missingKind === "in")
+    )
+      invalid("tipDepartment");
     return action === "request"
       ? {
           ...common,
           action,
+          ...(choice && { tipDepartment: id as string | null }),
           questionId: body.questionId === null ? null : uuid(body.questionId, "questionId"),
         }
       : {
