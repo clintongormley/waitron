@@ -911,6 +911,7 @@ export function collectionPaymentWriter(
           const begin = () => startCheckout(deps, deps.cfg, request, provider, origin);
           const result = request.approvedOrder ? await answer(begin) : await begin();
           if (result && "error" in result) {
+            // Checkout rolled back. Withdraw separately unless another Pay has reserved the order.
             if (request.approvedOrder && result.error.code === "order.changed")
               await withdrawChangedOrder(request.approvedOrder.deps, key, request.approvedOrder.id);
             return result;

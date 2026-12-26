@@ -160,7 +160,10 @@ export class TableCheckout {
               error.code === "order.payment_in_flight"
                 ? "payment.in_progress"
                 : (kept ?? error.code);
-            if (kept && this.bill) {
+            if (attempt.orderId && this.order) {
+              sessionStorage.removeItem(this.key);
+              this.attempt = undefined;
+            } else if (kept && this.bill) {
               sessionStorage.removeItem(this.key);
               this.attempt = undefined;
               this.picking = !!this.picks;

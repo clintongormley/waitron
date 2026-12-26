@@ -128,7 +128,10 @@ export async function tableOrderTarget(
     if (
       send &&
       visit.partyId &&
-      ((!knownSeated && "scannedFree" in visit && visit.scannedFree) ||
+      ((!knownSeated &&
+        "scannedFree" in visit &&
+        visit.scannedFree &&
+        (!header.payFirst || visit.bills.length > 0)) ||
         (!named && visit.bills.some((bill) => !bill.paid)))
     ) {
       const current = await tableSummary(ring, options)(tx, pass, at);
@@ -294,6 +297,12 @@ export async function quoteTableOrder(
           routingOnce(tx, at),
           allergies,
         );
+  if (
+    target.header.payFirst &&
+    result.quote.total === "0.00" &&
+    result.quote.differences.every((d) => d.what === "price")
+  )
+    invalid("dishes");
   if (!target.billId && result.quote.lines.length)
     refuseOverSimplifiedLimit(deps.cfg.simplifiedInvoiceLimit, decimal(result.quote.total));
   if (target.billId && result.quote.lines.length) {

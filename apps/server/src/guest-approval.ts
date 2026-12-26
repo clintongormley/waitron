@@ -249,7 +249,7 @@ export async function abandonUnusedSeat(
   const abandoned = await tx
     .update(bill)
     .set({ status: "abandoned" })
-    .where(unusedSeat(tx, partyId))
+    .where(and(eq(bill.source, "customer"), unusedSeat(tx, partyId)))
     .returning({ id: bill.id })
     .get();
   if (abandoned) await bumpPartyRevision(tx, partyId);
@@ -260,7 +260,17 @@ export function unusedSeat(tx: Transaction, partyId: string) {
   return and(
     eq(bill.partyId, partyId),
     eq(bill.billNumber, 1),
-    eq(bill.source, "customer"),
+    notExists(
+      tx
+        .select()
+        .from(guestTableOrders)
+        .where(
+          and(
+            awaitingReview(),
+            sql`${guestTableOrders.pending} ->> '$.body.table.bill.billId' = ${bill.id}`,
+          ),
+        ),
+    ),
     eq(bill.status, "open"),
     notExists(
       tx.select().from(workingOrderLines).where(eq(workingOrderLines.workingOrderId, bill.id)),

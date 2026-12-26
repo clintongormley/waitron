@@ -1,5 +1,6 @@
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
-import { payments } from "@waitron/payments";
+import { menuItems } from "@waitron/menu";
+import { CheckoutCreationRefused, payments } from "@waitron/payments";
 import {
   refreshOnlinePayment,
   collectionPaymentWriter,
@@ -22,7 +23,12 @@ import { recordTableSettlement } from "./till-sale.js";
 import { defaultLayout } from "./testing/floor-sets.js";
 import { finishTable } from "./testing/party-close-fixture.js";
 import { closePartyTables } from "./party-close.js";
-import { recentTableOrders, allowTableOrders, tableGuestOrders } from "./guest-approval.js";
+import {
+  expireGuestApprovals,
+  recentTableOrders,
+  allowTableOrders,
+  tableGuestOrders,
+} from "./guest-approval.js";
 import {
   COLLECTION_PAUSE,
   COLLECTION_SETTINGS,
@@ -1674,13 +1680,7 @@ it("expires an unattended approval and its unused seating bill without a provide
     db.select().from(guestTableOrders).where(eq(guestTableOrders.submissionId, id)).get();
   const approval = (await order())!;
   const partyId = approval.pending!.partyId!;
-  const bill = () =>
-    db
-      .select()
-      .from(workingOrders)
-      .where(eq(workingOrders.partyId, partyId))
-      .orderBy(workingOrders.billNumber)
-      .get();
+  const bill = () => seatFor(partyId);
   const pass = (elapsed: number) =>
     settlePendingBillPayments(
       {
@@ -1745,12 +1745,13 @@ it("retires the unused seating bill when a new table code ends an approval befor
   ).toMatchObject([{ status: "abandoned" }]);
 });
 
+const payBy = "2026-12-23T12:10:00.000Z";
+
 it("withdraws an approved order only when the sender changes it from the current Pay page", async () => {
   const fixture = guestApp();
-  const { deps, table, id, visit } = await waitingFirstOrder(true, fixture);
+  const { deps, table, id, visit, send } = await waitingFirstOrder(true, fixture);
   const { app, headers } = await fixture;
   const pay = await accept(deps, table.id, id);
-  const payBy = "2026-12-23T12:10:00.000Z";
   expect(pay).toMatchObject({ state: "pay", payBy });
   const change = (pass: string, deadline: string) =>
     app.request("/_order/api/orders/" + id + "/withdraw?payBy=" + deadline, {
@@ -1766,6 +1767,51 @@ it("withdraws an approved order only when the sender changes it from the current
   expect(
     await db.select().from(workingOrders).where(eq(workingOrders.partyId, other.partyId!)),
   ).toMatchObject([{ status: "abandoned" }]);
+  expect(await send(visit.pass, randomUUID())).toHaveProperty("state", "pay");
+});
+
+const limitToOneSteak = () =>
+  inTx((tx) =>
+    saveSettings(tx, TABLE_APPROVAL_SETTINGS, {
+      doc: { dishes: 40, cents: 4399 },
+      expectedRevision: 0,
+      personId: ALEX,
+    }),
+  );
+
+const seatFor = (partyId: string) =>
+  db
+    .select()
+    .from(workingOrders)
+    .where(eq(workingOrders.partyId, partyId))
+    .orderBy(workingOrders.billNumber)
+    .get();
+
+it("keeps the seating bill for another phone awaiting approval", async () => {
+  const { deps, table, id, visit, body } = await waitingFirstOrder(true);
+  await accept(deps, table.id, id);
+  const other = await scan(table.id);
+  body.table.bill.billId = (await seatFor(other.partyId!))!.id;
+  body.submissionId = randomUUID();
+  await limitToOneSteak();
+  const ready = { ...deps, serving: () => true };
+  expect(await placeTableOrder(ready, other.pass, body)).toHaveProperty("state", "waiting");
+  await withdrawTableOrder(deps, visit.pass, id, payBy);
+  expect(await accept(deps, table.id, body.submissionId)).toHaveProperty("state", "pay");
+});
+
+it("refuses a free pay-first basket", async () => {
+  const { v, body, deps, visit } = await orderFixture();
+  await db.update(floorZones).set({ tablePayFirst: true });
+  const steak = eq(menuItems.id, v.offer("steak"));
+  await db.update(menuItems).set({ grossPrice: 0 }).where(steak);
+  body.menuVersionId = await inTx(async (tx) =>
+    publishWorkingMenu(tx, (await VENUE_SERVICE.resolveZoneMainMenu(tx, v.zoneId, at))!),
+  );
+  body.expectedTotal = "0.00";
+  const ready = { ...deps, payFirstAvailable: async () => true };
+  const check = await checkTableOrder(ready, visit.pass, body);
+  expect(check).toHaveProperty("error.params.field", "dishes");
 });
 
 it("offers direct Pay once for a seated round and holds its dishes out of the kitchen", async () => {
@@ -1773,11 +1819,7 @@ it("offers direct Pay once for a seated round and holds its dishes out of the ki
   await db.update(floorZones).set({ tablePayFirst: true });
   const ready = { ...deps, payFirstAvailable: async () => true, serving: () => true };
   const submit = () => placeTableOrder(ready, visit.pass, body);
-  const pay = {
-    state: "pay",
-    submissionId: body.submissionId,
-    payBy: new Date(at.getTime() + 600000).toISOString(),
-  };
+  const pay = { state: "pay", submissionId: body.submissionId, payBy };
   expect(await inTx((tx) => tableSummary(ring)(tx, visit.pass, at))).toMatchObject({
     table: { timeZone: "Europe/Madrid", tips: null },
   });
@@ -1785,7 +1827,9 @@ it("offers direct Pay once for a seated round and holds its dishes out of the ki
   expect(await submit()).toEqual(pay);
   expect(await tableOrderStatus(ready, visit.pass, body.submissionId)).toEqual(pay);
   expect(await db.select().from(workingOrderLines)).toEqual([]);
-  await inTx((tx) => reserveApprovedOrder(tx, ready, visit.pass, body.submissionId));
+  expect(await inTx((tx) => reserveApprovedOrder(tx, ready, visit.pass, body.submissionId))).toBe(
+    seat.tabId,
+  );
   expect(await db.select().from(workingOrderLines)).toHaveLength(1);
   expect(await firedTicketLineIds(seat.partyId)).toEqual([]);
 });
@@ -1793,13 +1837,7 @@ it("offers direct Pay once for a seated round and holds its dishes out of the ki
 it("requires review when two phones together exceed the limit before either starts checkout", async () => {
   const { deps, body, visit, seat } = await orderFixture();
   await db.update(floorZones).set({ tablePayFirst: true });
-  await inTx((tx) =>
-    saveSettings(tx, TABLE_APPROVAL_SETTINGS, {
-      doc: { dishes: 40, cents: 4399 },
-      expectedRevision: 0,
-      personId: ALEX,
-    }),
-  );
+  await limitToOneSteak();
   const ready = { ...deps, payFirstAvailable: async () => true, serving: () => true };
   const other = await scan(seat.tableId);
   const check = () => checkTableOrder(ready, other.pass, body);
@@ -1976,6 +2014,14 @@ it.each([true, false])(
   },
 );
 
+it("releases the order when SumUp refuses checkout creation", async () => {
+  const { deps, id, visit, pay, initiate } = await approvedCheckout();
+  initiate.mockRejectedValueOnce(new CheckoutCreationRefused(400));
+  await pay(visit.pass);
+  const result = await withdrawTableOrder(deps, visit.pass, id, payBy);
+  expect(result).toHaveProperty("state", "withdrawn");
+});
+
 it("starts one checkout with the tip when the phone repeats Pay", async () => {
   const { visit, pay, initiate } = await approvedCheckout();
   const first = await pay(visit.pass);
@@ -2070,11 +2116,7 @@ it("reserves the approved dishes once on the seating bill for the sending phone 
   expect(await accept(deps, table.id, id)).toHaveProperty("state", "pay");
   const other = await scan(table.id);
   const partyId = other.partyId!;
-  const seat = await db
-    .select()
-    .from(workingOrders)
-    .where(eq(workingOrders.partyId, partyId))
-    .get();
+  const seat = await seatFor(partyId);
   expect(await reserve(other.pass)).toMatchObject({ error: { code: "pass.invalid" } });
   expect(await reserve(visit.pass, () => new Date(at.getTime() + 600000))).toMatchObject({
     error: { code: "order.not_waiting" },
@@ -2091,13 +2133,7 @@ it("reserves the approved dishes once on the seating bill for the sending phone 
     cents: 2200,
   });
 
-  await inTx((tx) =>
-    saveSettings(tx, TABLE_APPROVAL_SETTINGS, {
-      doc: { dishes: 40, cents: 4399 },
-      expectedRevision: 0,
-      personId: ALEX,
-    }),
-  );
+  await limitToOneSteak();
   const second = randomUUID();
   expect(
     await placeTableOrder({ ...deps, serving: () => true }, other.pass, {
@@ -2135,7 +2171,7 @@ it("reserves the approved dishes once on the seating bill for the sending phone 
 });
 
 it("seats a pay-first party on Accept and returns Pay only to the sender without sending dishes", async () => {
-  const { deps, id, visit, table, v } = await waitingFirstOrder(true);
+  const { deps, id, visit, table, v, send } = await waitingFirstOrder(true);
   const later = { ...deps, now: () => new Date("2026-12-23T12:02:00Z") };
   const expected = { state: "pay", submissionId: id, payBy: "2026-12-23T12:12:00.000Z" };
   expect(await accept(later, table.id, id)).toEqual(expected);
@@ -2149,6 +2185,8 @@ it("seats a pay-first party on Accept and returns Pay only to the sender without
   expect(await inTx((tx) => tableGuestOrders(tx, later.now()))).toEqual([]);
   expect(await db.select().from(workingOrderLines)).toEqual([]);
   expect(await printed(v)).toEqual([]);
+  await inTx((tx) => expireGuestApprovals(tx, expired.now()));
+  expect(await send(visit.pass, randomUUID(), expired.now)).toHaveProperty("state", "pay");
 });
 
 it.each(["withdrawn", "declined"] as const)(

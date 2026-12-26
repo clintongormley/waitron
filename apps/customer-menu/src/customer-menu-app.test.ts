@@ -4872,12 +4872,14 @@ it.each(["sent", "paid"])("keeps the basket until the paid order result is %s", 
     .toBeVisible();
 });
 
-for (const reason of ["expired", "sold"]) {
+for (const reason of ["expired", "sold", "refused"]) {
   it("keeps an accepted order across reload and restores the basket: " + reason, async () => {
     const { key, read, respond, show, order } = await payFirstBasket();
     order.state = "waiting";
     read.mockImplementation(async (url, init) => {
       if (url === "/_order/api/payments") {
+        if (reason === "refused")
+          return Response.json({ error: { code: "payment.not_offered" } }, { status: 409 });
         order.state = "withdrawn";
         const params = { differences: [{ key: "0", what: "sold_out" }] };
         return Response.json({ error: { code: "order.changed", params } }, { status: 409 });
@@ -4903,9 +4905,13 @@ for (const reason of ["expired", "sold"]) {
     reloadBasket();
     await page.getByRole("button", { name: "Pay €7.00" }).click();
     await expect.element(page.getByRole("textbox")).toBeVisible();
-    if (reason === "sold") {
+    if (reason !== "expired") {
       await page.getByRole("textbox").fill("a@example.org");
       await page.getByRole("button", { name: "Pay €7.00" }).click();
+      if (reason === "refused") {
+        await expect.element(page.getByText("Phone payment is unavailable.")).toBeVisible();
+        return;
+      }
       await expect
         .element(page.getByText("A dish in your order is no longer available."))
         .toBeVisible();
