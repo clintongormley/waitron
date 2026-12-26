@@ -1,10 +1,11 @@
-import { shiftFor } from "./shift-for.js";
+import { rotaAssignments } from "./tip-assignments.js";
+import { statementChunks } from "@waitron/db";
 import { publishedShifts, type PersonShiftRow } from "./schedule-reads.js";
-import { tipMembers } from "./schema/tip-sharing.js";
+import { tipMembers, tipAssignments } from "./schema/tip-sharing.js";
 import { serviceMomentAt } from "@waitron/venue-service";
 import type { PaidBreakPolicy } from "./ruleset.js";
 import { attendanceDays, attendanceQuestions } from "./schema/attendance.js";
-import { and, eq, gte, lt, asc, or, gt, isNull } from "drizzle-orm";
+import { inArray, and, eq, gte, lt, asc, or, gt, isNull } from "drizzle-orm";
 import { type Transaction } from "@waitron/db";
 import { persons } from "@waitron/identity";
 import {
@@ -290,25 +291,6 @@ export async function readManagerHours(
   };
 }
 
-export function rotaAssignments(
-  shifts: readonly PersonShiftRow[],
-  start: number,
-  listed: string[],
-) {
-  const current = shiftFor(shifts, start);
-  if (!current) return [];
-  return shifts.slice(shifts.indexOf(current)).flatMap((shift) => {
-    const departments = shift.departmentId
-      ? [shift.departmentId]
-      : shift.stationId
-        ? listed
-        : undefined;
-    return departments
-      ? [{ at: shift === current ? 0 : Date.parse(shift.startsAt), departments }]
-      : [];
-  });
-}
-
 interface TipDepartment {
   departmentId: string;
   assignments: ReadonlyMap<string, readonly { at: number; departments: string[] }[]>;
@@ -336,6 +318,17 @@ export async function readTipMinutes(
         or(isNull(tipMembers.until), gt(tipMembers.until, period.start)),
       ),
     );
+  const saved = new Map<string, (typeof tipAssignments.$inferSelect)["changes"]>();
+  for (const ids of statementChunks(
+    tipAssignments,
+    entries.filter((e) => e.entryKind === "in").map((e) => e.entryId),
+  )) {
+    for (const row of await tx
+      .select()
+      .from(tipAssignments)
+      .where(inArray(tipAssignments.entryId, ids)))
+      saved.set(row.entryId, row.changes);
+  }
   const rota = new Map<string, PersonShiftRow[]>();
   for (const { personId, shift } of await publishedShifts(
     tx,
@@ -366,11 +359,9 @@ export async function readTipMinutes(
       const listed = members
         .filter((m) => m.personId === personId && m.from <= day && (!m.until || day < m.until))
         .map((m) => m.departmentId);
-      const fallback = rotaAssignments(
-        rota.get(day + personId) ?? [],
-        Date.parse(startedAt),
-        listed,
-      );
+      const fallback = (
+        saved.get(entryId) ?? rotaAssignments(rota.get(day + personId) ?? [], Date.parse(startedAt))
+      ).map(({ at, departments }) => ({ at, departments: departments ?? listed }));
       if (fallback[0]?.at !== 0) fallback.unshift({ at: 0, departments: listed });
       for (const department of departments) {
         const { departmentId } = department;

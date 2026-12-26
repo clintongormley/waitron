@@ -1280,9 +1280,12 @@ it("counts both occurrences of an open half hour after midnight on the clock-in 
   expect((await minutes(new Map())).get(day)?.get(f.personId)).toBe(300);
 });
 
-it("uses the published rota for an unsaved shift, including prep after midnight and staying late", async () => {
-  const start = await event("clockIn", "2026-01-05T22:00:00Z");
-  await event("clockOut", "2026-01-06T03:00:00Z");
+it.each([false, true])("prep and late work, saved rota: %s", async (saved) => {
+  if (saved) await shift("2026-01-04");
+  if (!saved) {
+    await event("clockIn", "2026-01-05T22:00:00Z");
+    await event("clockOut", "2026-01-06T03:00:00Z");
+  }
   await listWorker();
   await f.run(async (tx) => {
     await tx.insert(departments).values({ id: "bar", name: "Bar", tradingName: "Bar" });
@@ -1324,6 +1327,14 @@ it("uses the published rota for an unsaved shift, including prep after midnight 
         endsAt: "2026-01-06T02:30:00Z",
       },
     ]);
+    if (saved) {
+      await f.backend.clockIn(tx, { ...f.event("2026-01-05T22:00:00Z"), clock });
+      await tx.delete(shifts).where(eq(shifts.rosterVersionId, rosterVersionId));
+      await f.backend.clockOut(tx, f.event("2026-01-06T03:00:00Z"));
+    }
+    const start = (await tx.select().from(api.timeEntries)).find(
+      (e) => e.entryKind === "in" && e.eventAt.startsWith("2026-01-05"),
+    )!.id;
     const count = async (
       departmentId: string,
       assignments = new Map<string, { at: number; departments: string[] }[]>(),

@@ -1,3 +1,4 @@
+import { timeEntries } from "./time-entries.js";
 import { day, departments, enumCheck, enumType, id, json, table } from "@waitron/db";
 import { persons } from "@waitron/identity";
 import { sql } from "drizzle-orm";
@@ -50,3 +51,13 @@ export const tipOpenings = table(
   },
   (t) => [primaryKey({ columns: [t.businessDay, t.departmentId], name: "tip_openings_pk" })],
 );
+
+export const tipAssignments = table("tip_assignments", {
+  entryId: id("entry_id")
+    .primaryKey()
+    .references(() => timeEntries.id, { onDelete: "restrict" }),
+  changes:
+    json<{ at: number; departments: string[] | null; by: string; recordedAt: string }[]>(
+      "changes",
+    ).notNull(),
+});

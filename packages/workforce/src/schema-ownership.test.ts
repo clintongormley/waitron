@@ -12,6 +12,7 @@ const OWNED = [
   "pay_period_settings",
   "pay_period_closures",
   "time_entries",
+  "tip_assignments",
   "tip_members",
   "tip_openings",
   "tip_rules",

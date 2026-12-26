@@ -150,7 +150,7 @@ async function writeClock(
     offsetMinutes: offsetMinutes(at.getTime(), clock.timeZone),
     origin: deviceOrigin(session.deviceId),
   };
-  if (action === "in") await backend.clockIn(tx, input);
+  if (action === "in") await backend.clockIn(tx, { ...input, clock });
   else if (action === "break-start") await backend.breakStart(tx, input);
   else if (action === "break-end") await backend.breakEnd(tx, input);
   else {
