@@ -169,7 +169,8 @@ gates. External outages do not block successful local closure or ordinary sales.
 
 App updates remain separate from B3 host/TPM updates. Before freezing sales, A950 uses the signed
 manifest and A1049’s [version check](../../deploy/README.md#checking-the-signed-upgrade-offer).
-Drop the separate Cloud hold check by digest. Cloud stays off the sale path. Non-B3 disks need a separately qualified
+This replaces the separate hold by digest in `scripts/box/upgrades/discovery.mjs`
+(`deps.hold.check`). Cloud stays off the sale path. Non-B3 disks need a separately qualified
 whole-state copy adapter. Failure reporting stays local with existing authorised
 notifications; A9/Cloud reporting and A1016 backup/support choices remain separate.
 

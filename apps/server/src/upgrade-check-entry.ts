@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
-import { CLOUD_CONNECTION_FILE, VENUE_FILE } from "@waitron/store";
+import { CLOUD_CONNECTION_FILE } from "@waitron/store";
 import { loadCloudOrigin, readPrivateCloudState } from "./cloud-client.js";
 import type { SavedCloudState } from "./cloud-client-types.js";
 import { serviceExchange } from "./cloud-translation.js";
@@ -35,19 +34,6 @@ async function releaseHeld(
       state.venueId !== state.view?.registration?.venueId
     )
       return false;
-    const db = new DatabaseSync(join(config.venueDir, VENUE_FILE), { readOnly: true });
-    try {
-      if (
-        db
-          .prepare(
-            "select json_extract(doc,'$.cloudVenueId') as id from settings where module='venue' and version=1",
-          )
-          .get()?.id !== state.venueId
-      )
-        return false;
-    } finally {
-      db.close();
-    }
     const answer = await serviceExchange(
       state,
       "release-held",

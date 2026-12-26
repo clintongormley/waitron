@@ -6,7 +6,7 @@ import * as childProcess from "node:child_process";
 import { installationFixture } from "../test/cloud-installation-fixture.js";
 import { createPublicKey, verify } from "node:crypto";
 import { createServer, get as httpsGet } from "node:https";
-import { mkdtemp, mkdir, readFile, writeFile, rm, readdir, symlink } from "node:fs/promises";
+import { chmod, mkdtemp, mkdir, readFile, writeFile, rm, readdir, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { promisify } from "node:util";
 import { pathToFileURL } from "node:url";
@@ -423,6 +423,7 @@ describe("contained upgrade data checks", () => {
       };
       expect(await ask("1.10.0")).toBe(false);
       const db = new DatabaseSync(join(root, "venue/venue.db"));
+      db.exec("pragma journal_mode=wal");
       db.prepare(
         "UPDATE settings SET doc=json_set(doc,'$.cloudVenueId',?) WHERE module='venue'",
       ).run(cloud.venueId);
@@ -433,9 +434,25 @@ describe("contained upgrade data checks", () => {
       await writeFile(file, original, { mode: 0o600 });
       expect(await ask("1.10.0", cloud.options.origin)).toBe(false);
       const credentials = JSON.stringify({ ...JSON.parse(original), origin });
-      await writeFile(file, credentials);
       reply = { version: "1.10.0", held: true };
-      expect(await ask("1.10.0")).toBe(true);
+      for (const mismatch of [
+        { origin: "https://other.invalid" },
+        { environment: "production" },
+        { venueId: cloud.installationId },
+      ]) {
+        await writeFile(file, JSON.stringify({ ...JSON.parse(credentials), ...mismatch }));
+        expect(await ask("1.10.0")).toBe(false);
+      }
+      expect(requests).toEqual([]);
+      await writeFile(file, credentials);
+      const folder = join(root, "venue");
+      expect(await readdir(folder)).not.toContain("venue.db-shm");
+      await chmod(folder, 0o500);
+      try {
+        expect(await ask("1.10.0")).toBe(true);
+      } finally {
+        await chmod(folder, 0o700);
+      }
       expect(await ask("1.11.0")).toBe(false);
       expect(requests).toEqual(['{"version":"1.10.0"}', '{"version":"1.11.0"}']);
       for (const held of [false, "true", 1]) {

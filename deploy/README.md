@@ -611,8 +611,9 @@ release gives you `{"status":"none"}` when you check offers. An offered install 
 The box checks each new offer, so a later fix can appear as usual.
 
 If Cloud is unavailable or you have no connection configured, the usual local checks still apply.
-The box gives each Cloud request three seconds within a five-second check. A pause leaves your
+The box allows up to three seconds for Cloud and 15 seconds overall. A pause leaves your
 running version alone. Reinstalling that same version, Keep and Restore skip the Cloud check.
+First installs and reset installs (`--reset install`) also skip it.
 
 The box remembers the newest verified offer, including a pause, in
 `/opt/waitron.upgrade-offer.json`. Keep this file on the host so the box can reject older offers.

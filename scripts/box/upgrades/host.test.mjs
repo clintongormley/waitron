@@ -651,6 +651,8 @@ async function imageFixture({
 }
 
 it("refuses a manual release paused after the trial before stopping writers", async () => {
+  const deadline = vi.spyOn(AbortSignal, "timeout");
+  onTestFinished(() => deadline.mockRestore());
   const { runUpgradeCli } = await import("./cli.mjs");
   const box = await imageFixture({ prepare: false, onlineTrial: "passed", writers: true });
   box.config.services.app.restart = "unless-stopped";
@@ -670,6 +672,7 @@ it("refuses a manual release paused after the trial before stopping writers", as
     runUpgradeCli(["apply", box.root, "--release", "1.2.3", "prepare"], { run }),
   ).rejects.toThrow("Waitron Cloud has paused this release.");
   expect(sequence).toEqual(["trial", "1.2.3"]);
+  expect(deadline).toHaveBeenCalledWith(15_000);
   expect(box.calls.some((call) => call.includes("--restart=no") || call.includes("stop"))).toBe(
     false,
   );
