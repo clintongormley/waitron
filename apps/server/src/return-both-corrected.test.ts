@@ -235,6 +235,24 @@ it.each([
   expect(await raised(second, third)).toEqual(how === "once" ? [`${invoice} ${amount}`] : []);
 });
 
+it.each([
+  ["bill.corrected_twice", "bill.excess_refund"],
+  ["bill.excess_refund", "bill.corrected_twice"],
+])("a refused %s alert still lets %s be raised", async (refused, other) => {
+  const { venue, saleId } = await sold("receipt", { reader: "25.00" });
+  await sendUnheard(venue, saleId, "5.00");
+  const spare = await takeOver(venue, "N");
+  for (const box of [venue, spare]) await check(box);
+  // Each also gives back 15.00 the other knows nothing of: 35.00 of the 25.00 paid.
+  const card = sale.tenderOf(venue, saleId, "card");
+  for (const box of [venue, spare]) await refund(box, saleId, "15.00", card);
+  await comesBack(venue, spare);
+  spare.db.run(sql`create trigger refuse before insert on incidents
+    when new.code = ${sql.raw(`'${refused}'`)} begin select raise(abort, 'refused'); end`);
+  await expect(check(spare)).rejects.toThrow("Card refund recovery failed");
+  expect(await inTx(spare, listOpenIncidents)).toMatchObject([{ code: other }]);
+});
+
 it("alerts on a deposit's money given back once, not on an equal refund of it", async () => {
   const { venue, offerFor } = await provisionAdvanceVenue(first.db);
   await stampDeployment(first.db, "preproduction");

@@ -28,7 +28,7 @@ import { clockAtIso, closeBillOnNextDay, filedFor } from "./testing/later-sale-d
 import { printOrderForTest } from "./testing/issue-order.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { listOpenIncidents, markIncidentHandled } from "@waitron/core";
-import { raiseDoubledRefunds } from "./bill-refund-alerts.js";
+import { raiseExcessRefunds } from "./bill-refund-alerts.js";
 import { excessRefunds } from "./closed-bill-money.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { parseTransactionsQuery } from "./find-bill-query.js";
@@ -697,7 +697,7 @@ describe("A1515 a bill left owing less than it was paid", () => {
         expect(answer.status, JSON.stringify(answer.json)).toBe(200);
       }
       const after = await inTx(venue, async (tx) => excessRefunds(tx));
-      expect(after.some((alert) => alert.payment === paymentId)).toBe(false);
+      expect(after.some((alert) => alert.paymentId === paymentId)).toBe(false);
       if (!partial)
         expect(await balanceOf(billId)).toMatchObject({
           received: separate ? "40.00" : "0.00",
@@ -1572,7 +1572,7 @@ describe("A1515 a bill left owing less than it was paid", () => {
         { amount: 1000, direct: null, meal: paymentId },
       ]);
       const alerts = await inTx(venue, async (tx) => excessRefunds(tx));
-      expect(alerts.some((alert) => alert.payment === paymentId)).toBe(false);
+      expect(alerts.some((alert) => alert.paymentId === paymentId)).toBe(false);
       expect(fiscalRecordCount(venue, billId)).toBe(1);
     },
   );
@@ -2792,9 +2792,11 @@ it("alerts once for only the excess across refunds before and after settlement",
   });
   const second = await take(tabId, "cash", "15.00");
   const source = await seedNode(venue.db);
+  const shown = async () =>
+    (await inTx(venue, listOpenIncidents)).filter((a) => a.params.orderId === tabId);
   const alerts = async () => {
-    for (const at of [new Date(), new Date()]) await raiseDoubledRefunds(venue.db, at);
-    return (await inTx(venue, listOpenIncidents)).filter((a) => a.params.orderId === tabId);
+    for (const at of [new Date(), new Date()]) await raiseExcessRefunds(venue.db, at);
+    return shown();
   };
   const handle = async (amount: string) => {
     const open = await alerts();
@@ -2816,6 +2818,10 @@ it("alerts once for only the excess across refunds before and after settlement",
   await returnedRefund(payment, source, 200);
   expect(await alerts()).toHaveLength(1);
   await returnedRefund(payment, source, 300);
+  venue.db.run(sql`create trigger refuse before insert on incidents
+    when new.code = 'bill.excess_refund' begin select raise(abort, 'refused'); end`);
+  await expect(alerts().finally(() => venue.db.run(sql`drop trigger refuse`))).rejects.toThrow();
+  expect((await shown()).map((a) => a.params.amount)).toEqual(["12.00"]);
   await returnedRefund(second, source, 1600);
   await handle("15.00");
   await handle("1.00");

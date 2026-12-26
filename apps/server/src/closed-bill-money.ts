@@ -356,9 +356,10 @@ export function paymentMove(payment: {
 
 // The tender already excludes pre-settlement refunds. Only add them back
 // when comparing against the bill payment's original gross.
+// Leaves out a payment whose alert, open or handled, already names at least this much.
 export function excessRefunds(tx: Transaction) {
   return tx.all<{
-    payment: string;
+    paymentId: string;
     filed: string;
     orderId: string | null;
     receipt: number;
@@ -366,7 +367,7 @@ export function excessRefunds(tx: Transaction) {
     number: number;
     excess: number;
   }>(sql`
-    select coalesce(p.id,t.id) as payment, s.id as filed, i.code, s.invoice_number as number,
+    select coalesce(p.id,t.id) as paymentId, s.id as filed, i.code, s.invoice_number as number,
       case when ${listedWithoutOrder(sql`s`)} then s.id else s.working_order_id end as orderId,
       s.counterparty_tax_id is null as receipt,
       sum(r.applied_amount + r.tip_amount) - coalesce(${receivedBeforeTip(sql`p`)} + p.tip, t.amount)
@@ -378,7 +379,7 @@ export function excessRefunds(tx: Transaction) {
     where r.state = 'completed'
     group by t.id having excess > 0 and not exists (select 1 from incidents a
       where a.code = 'bill.excess_refund' and a.sale_id = s.id
-        and a.params ->> 'payment' = coalesce(p.id, t.id) and round(a.params ->> 'amount' * 100) >= excess)
+        and a.params ->> 'paymentId' = coalesce(p.id, t.id) and round(a.params ->> 'amount' * 100) >= excess)
     order by excess desc`);
 }
 
