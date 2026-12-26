@@ -23,8 +23,7 @@ export interface BackupAnswers {
 }
 
 export type BackupTone = "success" | "warning" | "danger" | "muted";
-export type BackupBadge =
-  "failed" | "overdue" | "stopped" | "paused" | "behind" | "unchecked" | "not_connected";
+export type BackupBadge = "failed" | "overdue" | "unchecked" | "not_connected";
 export type BackupWord = "not_configured" | "off" | "not_yet" | "starting";
 export type BackupAction =
   | "turn_on"
@@ -32,6 +31,7 @@ export type BackupAction =
   | "change_destination"
   | "change_location"
   | "restart_copy"
+  | "set_up_copy"
   | "connect_cloud"
   | "print_pack"
   | "make_master_key"
@@ -71,10 +71,17 @@ export interface PackRow {
   keepBefore: string | null;
 }
 
-export interface BackupFront {
+/** A block's first line, and the one button that mends what it names. */
+export interface BlockSays {
   line: string;
   tone: BackupTone;
   button: BackupButton | null;
+}
+/** The line, tone and button here are the backups' block's. At most one button is filled. */
+export interface BackupFront extends BlockSays {
+  /** The continuous copy's block, left out in Demo, and on a box that is not the main one. */
+  copy?: BlockSays;
+  packButton: BackupButton | null;
   /** Left out in Demo, and on a box that is not the main one. */
   continuous?: ContinuousRow;
   scheduled?: ScheduledRow;
@@ -87,10 +94,13 @@ interface Fault {
   tone: "warning" | "danger";
   line: string;
   action: BackupAction | null;
+  /** Said in the continuous copy's block, where there is one. */
+  ofCopy?: true;
 }
 
 const red = (line: string, action: Fault["action"]): Fault => ({ tone: "danger", line, action });
 const amber = (line: string, action: Fault["action"]): Fault => ({ tone: "warning", line, action });
+const ofCopy = (fault: Fault): Fault => ({ ...fault, ofCopy: true });
 
 type Named<Part extends "first" | "reason"> = {
   [Key in StringKey]: Key extends `backup.fault.${infer Name}.${Part}` ? Name : never;
@@ -131,16 +141,17 @@ function causeOf(code: string): string | null {
   return hasCodeMessage(code) ? codeMessage(code) : null;
 }
 
+type StreamTrouble = "stopped" | "failed" | "paused" | "behind";
 interface StreamFault extends Omit<Fault, "tone"> {
-  badge: BackupBadge;
+  trouble: StreamTrouble;
   reason: string | null;
 }
 const copy = (
-  badge: BackupBadge,
+  trouble: StreamTrouble,
   line: string,
   reason: string | null,
   action: BackupAction | null = null,
-): StreamFault => ({ badge, line, reason, action });
+): StreamFault => ({ trouble, line, reason, action });
 
 /** What each continuous-copy alert says, in the order the first line prefers them. */
 const STREAM_FAULTS: Readonly<
@@ -198,11 +209,12 @@ function noContinuousCopy({ status }: StreamSettingsView): boolean {
   return status.state === "off" && (!("reason" in status) || status.reason === null);
 }
 
+/** With no badge: the block's first line has already said it. */
 function continuousRow(stream: StreamSettingsView, fault: StreamFault | undefined): ContinuousRow {
   const { status } = stream;
   const time = "lastConfirmedUploadAt" in status ? (status.lastConfirmedUploadAt ?? null) : null;
   const row = { ...NOTHING, toSpare: status.toSpare === true, time };
-  if (fault) return { ...row, badge: fault.badge, reason: fault.reason };
+  if (fault) return { ...row, reason: fault.reason };
   if (status.state === "opening" || waitsForFirstStart(stream) || storesNothingYet(stream))
     return { ...row, time: null, word: "starting" };
   if (noContinuousCopy(stream))
@@ -380,29 +392,21 @@ const loadedNoKey = ({ loadErrorCode }: BackupStatusView) =>
 export const whyNotLoaded = (status: BackupStatusView): string =>
   `${loadedNoKey(status) ? noKeyLine(status) : first("settings_unusable")}.`;
 
-/** Whether a copy has stopped for want of a backup key, which a restart brings about. */
-function stoppedWithoutKey(
-  scheduled: BackupStatusView,
-  { status }: StreamSettingsView,
-  { backupKey }: RecoveryPackStatus,
-): boolean {
-  const reason = "reason" in status ? status.reason : null;
-  // The box then holds a key, but one with no number.
-  if (backupKey !== null || reason === "numbered_key_required") return false;
-  return reason === "reseal_required" || loadedNoKey(scheduled);
+/** What the recovery pack's block asks for. */
+function packAction({ masterKey, latest }: RecoveryPackStatus, row: PackRow): Fault["action"] {
+  if (masterKey === null) return "make_master_key";
+  return latest === null || row.badge ? "print_pack" : null;
 }
 
-function packFaults(pack: RecoveryPackStatus, row: PackRow, noKey: string): Fault[] {
+/** `noKey` is null where another block's fault has said it. */
+function keyFaults(pack: RecoveryPackStatus, noKey: string | null): Fault[] {
   return [
-    ...when(pack.masterKey === null, amber(first("no_master_key"), "make_master_key")),
-    ...when(pack.backupKey === null, amber(noKey, "open_keys")),
+    ...(noKey !== null && pack.backupKey === null ? [amber(noKey, "open_keys")] : []),
     ...when(pack.backupsUseOlderKey, amber(first("older_key"), "open_keys")),
     ...when(
       onOldMasterKey(pack),
       amber(withoutStop(t("recovery_pack.backup_key_old_master_key")), "open_keys"),
     ),
-    ...when(pack.latest === null, amber(first("pack_none"), "print_pack")),
-    ...when(row.badge, amber(first("pack_old"), "print_pack")),
   ];
 }
 
@@ -410,18 +414,19 @@ const OTHER_ALERTS: Partial<Record<string, "sealed_state" | "first_start_failed"
   "backup.sealed_state_failed": "sealed_state",
   "restore.first_start_failed": "first_start_failed",
 };
-/** An alert no row on this page is about. */
+/** An alert no row on this page is about. Those with words here are the continuous copy's. */
 function otherAlert({ code, params, severity }: Told): Fault {
   const name =
     code === "backup.stream_retention_blocked"
       ? (`old_copies_kept${spareOf(params)}` as const)
       : OTHER_ALERTS[code];
   const line = name ? first(name) : withoutStop(alertMessage(code, params, currentLocale()));
-  return (severity === "error" ? red : amber)(line, "open_alerts");
+  const fault = (severity === "error" ? red : amber)(line, "open_alerts");
+  return name ? ofCopy(fault) : fault;
 }
 
 /**
- * The front of the Backups page: one fault with the one button that mends it, and every row.
+ * The front of the Backups page: each block's worst fault with the button that mends it, and every row.
  * Nothing until all four reads have answered, so that green never rests on an unread one.
  */
 export function backupFaults(answers: BackupAnswers): BackupFront | undefined {
@@ -434,29 +439,35 @@ export function backupFaults(answers: BackupAnswers): BackupFront | undefined {
       line: first("not_main_box"),
       tone: "muted",
       button: null,
+      packButton: null,
       pack: packed,
       canDownload: false,
     };
 
-  // The bell's first: only they hold the sizes.
-  const ongoing: Told[] = [
-    ...alerts.alerts.filter(
-      ({ kind, area, code }) =>
-        kind === "ongoing" && area === "backup" && !TOLD_BY_STATUS.has(code),
-    ),
-    ...ownFaults(status, stream),
-  ];
+  const own = ownFaults(status, stream);
+  const bell: Told[] = alerts.alerts.filter(
+    ({ kind, area, code }) => kind === "ongoing" && area === "backup" && !TOLD_BY_STATUS.has(code),
+  );
+  const ongoing = [...own, ...bell];
+  const isOfStream = ({ code }: Told) => Object.hasOwn(STREAM_FAULTS, code);
+  // The bell's answer can be older, so it tells of the copy only where the page's own does not.
+  const ofStream = own.some(isOfStream) ? own : bell;
   const canRetry = canRetryStream(stream.status);
   const streamFaults = Object.entries(STREAM_FAULTS).flatMap(([code, says]) =>
-    ongoing
+    ofStream
       .filter((alert) => alert.code === code)
       .map((alert) => says(alert.params, spareOf(alert.params), canRetry)),
   );
-  const stoppedAlert = ongoing.find(({ code }) => code === "backup.run_stopped");
+  const isStop = ({ code }: Told) => code === "backup.run_stopped";
+  const ownStopped = own.find(isStop);
+  const bellStopped = bell.find(isStop);
+  // Of one cause the bell's comes first: only it holds the sizes.
+  const stoppedAlert =
+    ownStopped && ownStopped.params["errorCode"] !== bellStopped?.params["errorCode"]
+      ? ownStopped
+      : bellStopped;
   const stopped = stoppedAlert && runStopped(stoppedAlert);
-  const others = ongoing
-    .filter(({ code }) => code !== "backup.run_stopped" && !Object.hasOwn(STREAM_FAULTS, code))
-    .map(otherAlert);
+  const others = ongoing.filter((alert) => !isStop(alert) && !isOfStream(alert)).map(otherAlert);
 
   const places = placesOf(status);
   const waiting = waitsForFirstStart(stream);
@@ -491,14 +502,24 @@ export function backupFaults(answers: BackupAnswers): BackupFront | undefined {
     );
 
   const cloud = places.find(cloudEnded);
-  const fromStream = (...badges: BackupBadge[]): Fault[] =>
+  const fromStream = (...troubles: StreamTrouble[]): Fault[] =>
     streamFaults
-      .filter(({ badge }) => badges.includes(badge))
-      .map(({ line, action }) => red(line, action));
+      .filter(({ trouble }) => troubles.includes(trouble))
+      .map(({ line, action }) => ofCopy(red(line, action)));
 
-  // Red comes before amber; within each, this order is the page's.
+  const continuous = continuousRow(stream, streamFaults[0]);
+  const noKey = noKeyLine(status);
+  const stopReason = "reason" in stream.status ? stream.status.reason : null;
+  // The box then holds a key, but one with no number.
+  const unnumbered = stopReason === "numbered_key_required";
+  const resealing = pack.backupKey === null && stopReason === "reseal_required";
+  const copyNamesKey = !demo && (resealing || unnumbered);
+
+  // Red comes before amber; within each, this order is each block's.
   const faults: Fault[] = [
-    ...when(stoppedWithoutKey(status, stream, pack), red(noKeyLine(status), "open_keys")),
+    ...when(resealing, ofCopy(red(noKey, "open_keys"))),
+    ...when(copyNamesKey && loadedNoKey(status), red(first("off"), null)),
+    ...when(pack.backupKey === null && !unnumbered && loadedNoKey(status), red(noKey, "open_keys")),
     ...fromStream("stopped", "failed"),
     ...when(
       cloud,
@@ -515,20 +536,39 @@ export function backupFaults(answers: BackupAnswers): BackupFront | undefined {
     ...fromStream("behind"),
     ...atPlace((place) => unread(place) && !cloudEnded(place), "danger", "not_checked"),
     ...others.filter(({ tone }) => tone === "danger"),
-    ...noCopies(status, stream, places, noContinuous, waiting),
+    ...when(places.length === 0 && noContinuous, noCopies(status, stream, waiting)),
     ...none("warning", awaitingFirst),
     ...atPlace(failed, "warning", "failed"),
     ...when(onlyOnBox, amber(first("only_on_box"), null)),
-    ...packFaults(pack, packed, noKeyLine(status)),
+    ...keyFaults(pack, copyNamesKey || pack.masterKey === null ? null : noKey),
     ...others.filter(({ tone }) => tone === "warning"),
+    // Last, so that it hides no alert.
+    ...when(
+      places.length === 0 && continuous.word === "starting",
+      ofCopy(amber(first(`stream_starting${spareOf(stream.status)}`), null)),
+    ),
   ];
-  const worst = faults[0];
+  const inCopy = (fault: Fault) =>
+    fault.ofCopy === true && !demo && continuous.word !== "not_configured";
+  const copyFault = faults.find(inCopy);
+  const backupFault = faults.find((fault) => !inCopy(fault));
+  const packFault = { tone: "warning", action: packAction(pack, packed) } as const;
+
+  const worst = [copyFault, backupFault, packFault].filter((fault) => fault !== undefined);
+  const anyRed = worst.some(({ tone }) => tone === "danger");
+  const toFill = worst.find(
+    ({ tone, action }) =>
+      (tone === "danger") === anyRed && action !== null && !OUTLINED.has(action),
+  );
+  const buttonOf = (fault: Pick<Fault, "action">): BackupButton | null =>
+    fault.action && { action: fault.action, filled: fault === toFill };
+  const says = (fault: Fault | undefined, quiet: BlockSays): BlockSays =>
+    fault ? { line: fault.line, tone: fault.tone, button: buttonOf(fault) } : quiet;
 
   return {
-    line: worst?.line ?? first("up_to_date"),
-    tone: worst?.tone ?? "success",
-    button: worst?.action ? { action: worst.action, filled: !OUTLINED.has(worst.action) } : null,
-    ...(demo ? {} : { continuous: continuousRow(stream, streamFaults[0]) }),
+    ...says(backupFault, quietBackups(places.length === 0)),
+    ...(demo ? {} : { copy: says(copyFault, quietCopy(stream, continuous)), continuous }),
+    packButton: buttonOf(packFault),
     scheduled: scheduledRow(status, places, onlyOnBox, stopped),
     pack: packed,
     canDownload:
@@ -538,21 +578,28 @@ export function backupFaults(answers: BackupAnswers): BackupFront | undefined {
   };
 }
 
-/** With scheduled backups off: never set up, switched off, or a continuous copy still starting. */
-function noCopies(
-  status: BackupStatusView,
-  stream: StreamSettingsView,
-  places: BackupDestinationStatus[],
-  noContinuous: boolean,
-  waiting: boolean,
-): Fault[] {
-  if (places.length > 0) return [];
-  if (!noContinuous) {
-    const line = first(`stream_starting${spareOf(stream.status)}`);
-    return when(storesNothingYet(stream), amber(line, null));
-  }
+const quietBackups = (off: boolean): BlockSays =>
+  off
+    ? { line: first("off"), tone: "muted", button: { action: "turn_on", filled: false } }
+    : { line: first("up_to_date"), tone: "success", button: null };
+
+function quietCopy({ status }: StreamSettingsView, { word }: ContinuousRow): BlockSays {
+  const spare = spareOf(status);
+  if (word === "starting")
+    return { line: first(`stream_starting${spare}`), tone: "muted", button: null };
+  if (word === "not_configured")
+    return {
+      line: first("copy_not_configured"),
+      tone: "muted",
+      button: { action: "set_up_copy", filled: false },
+    };
+  return status.state === "streaming"
+    ? { line: first(`copy_up_to_date${spare}`), tone: "success", button: null }
+    : { line: first("copy_off"), tone: "muted", button: null };
+}
+
+/** With no copy of any kind: never set up, or switched off. */
+function noCopies(status: BackupStatusView, stream: StreamSettingsView, waiting: boolean): Fault {
   const neverSetUp = !status.storedDisabled && !stream.configured && !waiting;
-  return [
-    amber(t(neverSetUp ? "backup.fault.none_yet.first" : "backup.fault.off.first"), "turn_on"),
-  ];
+  return amber(first(neverSetUp ? "none_yet" : "off"), "turn_on");
 }

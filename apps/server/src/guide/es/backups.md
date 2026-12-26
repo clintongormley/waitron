@@ -34,7 +34,7 @@ Para abrir el restaurante de verdad con la configuración con la que has practic
 
 ## Copias programadas {#archives}
 
-En **Copias de seguridad**, abre **Copia programada** para elegir dónde y cuándo se hacen las copias. En un servidor nuevo, la página propone **Una carpeta de este servidor** con `/var/lib/waitron/backups`, la carpeta de copias del propio servidor. Para usar otra carpeta, escribe su ruta completa. Si falla el disco del servidor, perderás la copia guardada allí. Elige almacenamiento fuera del servidor o Waitron Cloud para guardar una copia fuera del servidor.
+En **Copias de seguridad**, abre la página **Copia programada** para elegir dónde y cuándo se hacen las copias. En un servidor nuevo, la página propone **Una carpeta de este servidor** con `/var/lib/waitron/backups`, la carpeta de copias del propio servidor. Para usar otra carpeta, escribe su ruta completa. Si falla el disco del servidor, perderás la copia guardada allí. Elige almacenamiento fuera del servidor o Waitron Cloud para guardar una copia fuera del servidor.
 
 Para usar **Almacenamiento compatible con S3**, introduce el nombre del bucket, la región, el ID de la clave de acceso y la clave de acceso secreta de tu proveedor. Indica un **Punto de enlace** o una **Carpeta (opcional)** si hace falta. Puedes elegir solo el almacenamiento o guardar copias tanto en la carpeta como en el almacenamiento.
 
@@ -44,9 +44,9 @@ Si el aviso que hay encima de los botones indica que el servidor no ha podido ca
 
 Si puedes elegir **Waitron Cloud**, usa la conexión del servidor con Cloud. Waitron Cloud puede leer las ventas, los datos del personal y de los clientes, las reservas y las notas de alergias de estas copias, porque guarda la clave de su base de datos. Selecciona **Todos los días** para que Cloud reciba las copias según la programación de tu local. Waitron Cloud decide cuándo caducan sus copias antiguas.
 
-Con las copias activadas, cambia lo que necesites en la página **Copia programada** y elige **Guardar cambios**, o elige **Cancelar** para volver a los ajustes guardados. La parte superior de la página muestra cuándo se guardó la última copia en cada destino y, debajo, cualquier fallo y su motivo. En **Copias de seguridad**, revisa la primera línea y la hora de cada fila, y atiende los fallos que se muestren.
+Con las copias activadas, cambia lo que necesites en la página **Copia programada** y elige **Guardar cambios**, o elige **Cancelar** para volver a los ajustes guardados. La parte superior de la página muestra cuándo se guardó la última copia en cada destino y, debajo, cualquier fallo y su motivo. En **Copias de seguridad**, revisa la primera línea de cada parte y la hora de cada fila, y atiende los fallos que se muestren.
 
-Si Cloud deja de estar disponible, abre **Copia programada** y elige **Quitar Waitron Cloud**. Mantén una carpeta o almacenamiento fuera del servidor seleccionado y guarda los cambios.
+Si Cloud deja de estar disponible, abre la página **Copia programada** en **Copias de seguridad** y elige **Quitar Waitron Cloud**. Mantén una carpeta o almacenamiento fuera del servidor seleccionado y guarda los cambios.
 
 ## Descargar una copia de seguridad {#download}
 
@@ -70,10 +70,10 @@ Conserva las claves y los paquetes antiguos de las copias que aún guardes. Cons
 
 Demostración no ofrece esta copia.
 
-En **Copias de seguridad**, abre **Copia continua** e introduce los datos de conexión de la ubicación de la copia de seguridad. Elige **Probar** y después **Guardar y activar**. Revisa **Última copia confirmada** y **Cambios que aún no están en la ubicación de la copia de seguridad** para saber cómo de reciente es tu copia.
+En **Copias de seguridad**, elige **Configurar** bajo **Copia continua sin configurar** e introduce los datos de conexión de la ubicación de la copia de seguridad. Elige **Probar** y después **Guardar y activar**. Revisa **Última copia confirmada** y **Cambios que aún no están en la ubicación de la copia de seguridad** para saber cómo de reciente es tu copia.
 
 Usa **Cambiar la ubicación de la copia de seguridad** para actualizar la conexión. Si necesitas restaurar la copia en otro servidor, sigue [Elige tu copia](backup-recovery.md#source).
 
-Si la copia se detiene, lee el motivo junto a **Copia continua**. Si aparece **Volver a iniciar la copia**, vuelve a intentarlo con los ajustes guardados. Si la carpeta contiene una copia que Waitron no puede usar, elige una carpeta sin usar en **Cambiar la ubicación de la copia de seguridad**.
+Si la copia se detiene, lee el motivo en la primera parte de **Copias de seguridad**. Si aparece **Volver a iniciar la copia**, vuelve a intentarlo con los ajustes guardados. Si la carpeta contiene una copia que Waitron no puede usar, elige una carpeta sin usar en **Cambiar la ubicación de la copia de seguridad**.
 
 Si la ubicación de la copia de seguridad indica que otro servidor puede estar guardando la copia, usa **Cambiar la ubicación de la copia de seguridad** solo si sabes que este servidor atiende al local. Si la ubicación de la copia de seguridad indica que otro servidor puede haber tomado el relevo, la copia seguirá detenida aunque reinicies el servidor. Elige una carpeta nueva solo si sabes que este servidor atiende al local. Si otro servidor sustituyó a este, apaga este servidor.

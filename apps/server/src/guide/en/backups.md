@@ -34,7 +34,7 @@ To open the real restaurant with the setup you practised with, follow [Going liv
 
 ## Scheduled backups {#archives}
 
-In **Backups**, open **Scheduled backup** to choose where and when to back up. For a new box, the page fills in **A folder on this box** with `/var/lib/waitron/backups`, the box's own backup folder. To use another folder, enter its full path. If the box's disk fails, a copy there goes with it. Choose off-box storage or Waitron Cloud to keep a copy off the box.
+In **Backups**, open the **Scheduled backup** page to choose where and when to back up. For a new box, the page fills in **A folder on this box** with `/var/lib/waitron/backups`, the box's own backup folder. To use another folder, enter its full path. If the box's disk fails, a copy there goes with it. Choose off-box storage or Waitron Cloud to keep a copy off the box.
 
 For **S3-compatible storage**, enter the bucket name, region, access key ID and secret access key from your storage provider. Enter an **Endpoint** or a **Folder (optional)** if needed. You can choose the storage on its own or keep the folder and the storage together.
 
@@ -44,9 +44,9 @@ If the message above the buttons says the box could not load the new settings an
 
 If you can choose **Waitron Cloud**, it uses the box’s Cloud connection. Waitron Cloud can read the sales, staff and customer details, bookings and allergy notes in these copies, because it keeps the key to their database. Select **Every day** so Cloud can receive backups on your venue's schedule. Waitron Cloud decides when its old copies expire.
 
-Once backups are on, change what you need on the **Scheduled backup** page and choose **Save changes**, or choose **Cancel** to go back to the saved settings. The top of the page shows when each place last received a backup, with any failure and its reason underneath. On **Backups**, check the first line and the time in each row, and act on any failure shown there.
+Once backups are on, change what you need on the **Scheduled backup** page and choose **Save changes**, or choose **Cancel** to go back to the saved settings. The top of the page shows when each place last received a backup, with any failure and its reason underneath. On **Backups**, check the first line of each part and the time in each row, and act on any failure shown there.
 
-If Cloud becomes unavailable, open **Scheduled backup**, then choose **Remove Waitron Cloud**. Keep a folder or off-box storage selected and save your changes.
+If Cloud becomes unavailable, open the **Scheduled backup** page in **Backups**, then choose **Remove Waitron Cloud**. Keep a folder or off-box storage selected and save your changes.
 
 ## Download a backup {#download}
 
@@ -70,10 +70,10 @@ Keep older keys and packs for the backups you still hold. See [Prove access to t
 
 Demo does not offer this copy.
 
-In **Backups**, open **Continuous copy** and enter your backup location's connection details. Choose **Test**, then **Save and turn on**. Check **Last confirmed copy** and **Changes not yet in your backup location** to see how recent your copy is.
+In **Backups**, choose **Set up** under **Continuous copy not configured** and enter your backup location's connection details. Choose **Test**, then **Save and turn on**. Check **Last confirmed copy** and **Changes not yet in your backup location** to see how recent your copy is.
 
 Use **Change backup location** to update the connection. If you need to restore the copy on another box, follow [Choose your copy](backup-recovery.md#source).
 
-If the copy stops, read the reason beside **Continuous copy**. When **Start the copy again** is offered, it retries with the saved settings. If the folder holds a copy Waitron cannot use, choose an unused folder under **Change backup location**.
+If the copy stops, read the reason in the first part of **Backups**. When **Start the copy again** is offered, it retries with the saved settings. If the folder holds a copy Waitron cannot use, choose an unused folder under **Change backup location**.
 
 If your backup location suggests another box may be writing the copy, use **Change backup location** only if you know this box is serving the venue. If your backup location shows that another box may have taken over the copy, restarting this box will not resume it. Choose a new folder only if you know this box is serving the venue. If another box replaced this one, switch this box off.

@@ -32,6 +32,10 @@ describe.each(["light", "dark"] as const)("the front of Backups, %s", (theme) =>
     "%s",
     (state) => scan(STATES[state]),
   );
+  it.each(["stopped-and-overdue", "never-set-up", "no-master-key", "spare-paired"] as const)(
+    "the copy's block, the backups' and the pack's: %s",
+    (state) => scan(STATES[state]),
+  );
   it("a failed load", () =>
     scan({}, { getBackupStatus: () => Promise.reject({ code: "server.internal" }) }));
 });
