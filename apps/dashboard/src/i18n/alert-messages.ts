@@ -1621,6 +1621,7 @@ export const ALERT_MESSAGES: Readonly<
     es: "El pedido {orderNumber} se cerró al final del día.",
     "ca-ES": "La comanda {orderNumber} s’ha tancat al final de la jornada.",
     "gl-ES": "O pedido {orderNumber} pechouse ao final do día.",
+    "eu-ES": "{orderNumber}. eskaera eguna amaitzean itxi da.",
     variants: {
       dishesTakenOff: {
         mode: "append",
@@ -1628,6 +1629,7 @@ export const ALERT_MESSAGES: Readonly<
         es: "Se quitó de la cuenta lo que no se envió a la cocina: {takenOff}.",
         "ca-ES": "S’ha tret del compte el que no s’havia enviat a la cuina: {takenOff}.",
         "gl-ES": "Retirouse da conta o que non se enviara á cociña: {takenOff}.",
+        "eu-ES": "Sukaldera bidali ez zena kontutik kendu da: {takenOff}.",
       },
       dishesNotServed: {
         mode: "append",
@@ -1636,6 +1638,7 @@ export const ALERT_MESSAGES: Readonly<
         "ca-ES": "El que no s’ha marcat com a servit continua al compte: {notServed}.",
         "ca-ES-valencia": "El que no s’ha marcat com a servit continua en el compte: {notServed}.",
         "gl-ES": "O que non se marcou como servido segue na conta: {notServed}.",
+        "eu-ES": "Zerbitzatu gisa markatu ez zenak kontuan jarraitzen du: {notServed}.",
       },
       leftUnpaid: {
         mode: "append",
@@ -1643,6 +1646,7 @@ export const ALERT_MESSAGES: Readonly<
         es: "Sin pagar: {owed:money}.",
         "ca-ES": "Sense pagar: {owed:money}.",
         "gl-ES": "Sen pagar: {owed:money}.",
+        "eu-ES": "Ordaindu gabe: {owed:money}.",
       },
     },
   },
