@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { listOpenIncidents } from "@waitron/core";
-import { withTransaction } from "@waitron/db";
+import { listOpenIncidents, markIncidentHandled } from "@waitron/core";
+import { persons, withFoldedPersonKeys, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { createClient, type VerifactuClient } from "@waitron/verifactu";
 import { createFakeAeat } from "@waitron/verifactu/testing";
@@ -15,7 +15,7 @@ const suite = useVenueDb({ migrations: TEST_MIGRATIONS });
 const NOW = new Date("2026-07-21T00:01:00Z");
 const INVOICES = ["S1/1", "S2/1", "S3/1"];
 const RECORD = /<(\S*:RegistroRespuestaConsulta\w*)>.*?<\/\1>/gs;
-const UNCHECKED = [{ month: "2026-07", left: "unplaced", count: 1 }];
+const UNCHECKED = [{ month: "2026-07", left: "unplaced", count: 1, pages: 1 }];
 
 let seeded: Awaited<ReturnType<typeof seedPendingEnvios>>;
 let authority: ReturnType<typeof createFakeAeat>;
@@ -55,10 +55,23 @@ const renamedRecords = renamed("RegistroRespuestaConsultaFactuSistemaFacturacion
 const without = (invoice: string) => (reply: string) =>
   reply.replace(RECORD, (record) => (record.includes(`>${invoice}<`) ? "" : record));
 
-async function check(client: VerifactuClient) {
+const duplicated = (name: string) => (reply: string) =>
+  reply.replaceAll(new RegExp(`<([^<>/]*:)${name}>.*?</\\1${name}>`, "gs"), "$&$&");
+/** S1/1 with a state the library cannot read, naming no invoice. */
+const nameless = (reply: string) =>
+  reply.replace(RECORD, (record) =>
+    record.includes(">S1/1<")
+      ? record
+          .replace(/>Correct[ao]</, ">Raro<")
+          .replaceAll(/<[^<>/]*:(NumSerieFactura|RefExterna)>[^<]*<[^<>]*>/g, "")
+      : record,
+  );
+const later = (hours: number) => new Date(NOW.getTime() + hours * 3_600_000);
+
+async function check(client: VerifactuClient, at = NOW) {
   const sweep = createReconciliationSweep({
     db: suite.db,
-    clock: { ...seeded.clock, now: () => ({ ...seeded.clock.now(), instant: NOW }) },
+    clock: { ...seeded.clock, now: () => ({ ...seeded.clock.now(), instant: at }) },
     resolveClient: staticResolver(client),
     retryMs: 300_000,
     scope: {
@@ -68,7 +81,7 @@ async function check(client: VerifactuClient) {
       environment: "production",
     },
   });
-  const [july, ...others] = (await sweep(NOW)).periods;
+  const [july, ...others] = (await sweep(at)).periods;
   expect(others).toEqual([]);
   return july!;
 }
@@ -88,6 +101,18 @@ const unchecked = async () =>
     code,
     periods: params.periods,
   }));
+/** A person marks the open alert handled. */
+const handle = (at: Date) =>
+  withTransaction(suite.db, async (tx) => {
+    const [alert] = await listOpenIncidents(tx);
+    await tx
+      .insert(persons)
+      .values(withFoldedPersonKeys([{ id: "p-1", displayName: "Manager" }]))
+      .onConflictDoNothing();
+    expect(await markIncidentHandled(tx, { id: alert!.id, personId: "p-1", handledAt: at })).toBe(
+      true,
+    );
+  });
 const alertOf = (periods: object[]) => [{ code: "fiscal.reconcile_not_checked", periods }];
 
 describe("an answer that says it holds data and gives no record", () => {
@@ -121,6 +146,41 @@ describe("an answer that says it holds data and gives no record", () => {
       seeded.registroIds[bad % 3],
     ]);
     expect(await unchecked()).toContainEqual(alertOf(UNCHECKED)[0]);
+  });
+
+  it("is reported though a record naming no invoice was handled, and once handled is not again", async () => {
+    await accepted();
+    await check(answering(nameless));
+    expect(await unchecked()).toEqual(alertOf([{ month: "2026-07", left: "unplaced", count: 1 }]));
+    await handle(NOW);
+    await check(answering(renamedRecords), later(24));
+    expect(await unchecked()).toEqual(alertOf(UNCHECKED));
+    await handle(later(24));
+    await check(answering(renamedRecords), later(48));
+    expect(await unchecked()).toEqual([]);
+  });
+
+  it("does not hide a record naming no invoice once it was handled", async () => {
+    await accepted();
+    await check(answering(renamedRecords));
+    await handle(NOW);
+    await check(answering(nameless), later(24));
+    expect(await unchecked()).toEqual(alertOf([{ month: "2026-07", left: "unplaced", count: 1 }]));
+  });
+
+  it("holds an invoice absent from the pages that could be read, though none can be compared", async () => {
+    await accepted(1);
+    const july = await check(
+      answering((reply, page) => (page === 2 ? renamedRecords : renamed("Huella"))(reply)),
+    );
+    expect(july.result).toMatchObject({ notChecked: ["S1/1", "S3/1"], noTrace: [] });
+    expect(await queued()).toEqual([]);
+    expect(await unchecked()).toEqual(
+      alertOf([
+        { month: "2026-07", numbers: "S1/1, S3/1", invoices: ["S1/1", "S3/1"] },
+        ...UNCHECKED,
+      ]),
+    );
   });
 });
 
@@ -164,25 +224,40 @@ describe("an answer that can be taken at its word", () => {
   });
 });
 
-describe.each(["Huella", "SistemaInformatico"])("a list without %s", (field) => {
-  it("leaves the month not checked, naming the invoices, when no record has it", async () => {
+describe.each([
+  ["no Huella", renamed("Huella")],
+  ["no SistemaInformatico", renamed("SistemaInformatico")],
+  ["an empty Huella", (reply: string) => reply.replaceAll(/(:Huella>)[^<]+/g, "$1")],
+  ["two Huella", duplicated("Huella")],
+  ["two SistemaInformatico", duplicated("SistemaInformatico")],
+  ["no NumeroInstalacion", renamed("NumeroInstalacion")],
+])("a list whose records hold %s", (_, spoil) => {
+  it("names the invoices not compared, and still sends again the one it does not hold", async () => {
     await accepted();
-    expect(await check(answering(renamed(field)))).toMatchObject({
+    expect(await check(answering((reply) => spoil(without("S2/1")(reply))))).toMatchObject({
       outcome: "unknown",
-      result: { notChecked: INVOICES, unplaced: 0, deferred: seeded.registroIds },
+      result: {
+        notChecked: ["S1/1", "S3/1"],
+        unplaced: 0,
+        unreadReasons: ["no record holds what the comparison needs"],
+        deferred: [seeded.registroIds[0], seeded.registroIds[2]],
+      },
     });
-    expect(await queued()).toEqual([]);
+    expect(await queued()).toEqual(["S2/1"]);
     expect(await unchecked()).toEqual(
-      alertOf([{ month: "2026-07", numbers: INVOICES.join(", "), invoices: INVOICES }]),
+      alertOf([{ month: "2026-07", numbers: "S1/1, S3/1", invoices: ["S1/1", "S3/1"] }]),
     );
   });
 
-  it("changes nothing when one record still has it, on another page or not", async () => {
-    await accepted(2);
+  it.each([
+    ["the same page", 10],
+    ["another page", 2],
+  ])("changes nothing when one record on %s can be compared", async (_where, pageSize) => {
+    await accepted(pageSize);
     const july = await check(
       answering((reply) =>
         without("S2/1")(reply).replace(RECORD, (record) =>
-          record.includes(">S3/1<") ? record : renamed(field)(record),
+          record.includes(">S3/1<") ? record : spoil(record),
         ),
       ),
     );
