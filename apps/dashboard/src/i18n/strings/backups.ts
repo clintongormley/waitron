@@ -2,13 +2,14 @@ import type { StringKey } from "../strings.js";
 
 export const catalanBackups = {
   "backup.title": "Còpies de seguretat",
+  "backup.page.scheduled": "Còpia programada",
+  "backup.page.keys": "Claus i comprovació",
   "backup.guide": "Guia de còpies de seguretat",
   "backup.status_load_error": "No s’ha pogut carregar l’estat de les còpies de seguretat.",
   "backup.configuration.title": "Exportació de la configuració",
-  "backup.configuration.explanation":
-    "Descarrega una còpia xifrada de les cartes, els plànols, els perfils del personal i els ajustos per configurar un local nou. Les vendes, els registres de facturació i les credencials no es copien.",
-  "backup.configuration.passphrase": "Contrasenya d’exportació (obligatòria)",
-  "backup.configuration.confirm": "Confirma la contrasenya d’exportació (obligatòria)",
+  "backup.configuration.explanation": "Les vendes no s’inclouen.",
+  "backup.configuration.passphrase": "Contrasenya d’exportació",
+  "backup.configuration.confirm": "Confirma la contrasenya",
   "backup.configuration.download": "Descarrega la configuració",
   "backup.configuration.passphrase_error": "Fes servir almenys 12 caràcters.",
   "backup.configuration.match_error": "Les contrasenyes han de coincidir.",
@@ -41,13 +42,6 @@ export const catalanBackups = {
     "El fitxer no s’ha preparat perquè han canviat els ajustos de les còpies.",
   "backup.download.refused.box_restarted":
     "El servidor s’ha reiniciat abans que el fitxer de la còpia de seguretat estigués a punt.",
-  "backup.requested": "Còpia de seguretat sol·licitada",
-  "backup.status.manual_running": "Còpia manual en curs (inici: {time})",
-  "backup.status.scheduled_running": "Còpia programada en curs (inici: {time})",
-  "backup.status.stopped_space_low":
-    "L’última còpia s’ha aturat perquè queda poc espai al disc del servidor.",
-  "backup.status.stopped_settings_changed":
-    "L’última còpia s’ha aturat perquè els ajustos han canviat mentre es feia.",
   "backup.status.on": "Activades",
   "backup.status.off": "Desactivades",
   "backup.status.last": "Última còpia",
@@ -107,6 +101,100 @@ export const catalanBackups = {
     "El fitxer de prova que s’ha llegit no és el que s’ha escrit.",
   "backup.archive_test.not_listed":
     "S’ha escrit el fitxer de prova, però l’emmagatzematge no l’ha inclòs a la llista.",
+  "backup.front.copy_on_spare": "Còpia al servidor de reserva",
+  "backup.front.not_configured": "Sense configurar",
+  "backup.front.not_yet": "Encara no",
+  "backup.front.off": "Desactivada",
+  "backup.front.failed": "Ha fallat",
+  "backup.front.overdue": "Amb retard",
+  "backup.front.stopped": "Aturada",
+  "backup.front.paused": "En pausa",
+  "backup.front.behind": "Amb retard",
+  "backup.front.unchecked": "Sense comprovar",
+  "backup.front.not_connected": "Sense connexió",
+  "backup.front.change_destination": "Canvia la destinació",
+  "backup.front.change_location": "Canvia la ubicació",
+  "backup.front.running": "S’està fent la còpia…",
+  "backup.front.started": "Inici: {time}",
+  "backup.front.print": "Imprimeix",
+  "backup.front.pack_made": "Fet el {date}",
+  "backup.front.pack_not_made": "Encara no n’hi ha",
+  "backup.front.pack_out_of_date": "No està al dia",
+  "backup.front.pack_keep":
+    "Les còpies més antigues només s’obren amb els paquets anteriors al {date}.",
+  "backup.front.more": "Més",
+  "backup.fault.up_to_date.first": "Còpies al dia",
+  "backup.fault.only_on_box.first": "Còpies només en aquest servidor",
+  "backup.fault.none_yet.first": "Encara no hi ha còpies",
+  "backup.fault.off.first": "Còpies desactivades",
+  "backup.fault.not_main_box.first": "Les còpies les fa el servidor principal",
+  "backup.fault.failed.first": "Ha fallat l’última còpia de seguretat {place}",
+  "backup.fault.overdue.first": "Les còpies de seguretat {place} van amb retard",
+  "backup.fault.not_checked.first": "No s’han pogut comprovar les còpies de seguretat {place}",
+  "backup.fault.none_yet_place.first": "Encara no hi ha còpies de seguretat {place}",
+  "backup.fault.cloud_disconnected.first": "Aquest servidor ja no està connectat a Waitron Cloud",
+  "backup.fault.settings_unusable.first":
+    "Les còpies programades estan desactivades perquè no s’han pogut fer servir els ajustos desats",
+  "backup.fault.timed_out.reason": "L’emmagatzematge no ha respost a temps.",
+  "backup.fault.key_refused.reason": "L’emmagatzematge ha rebutjat la clau d’accés.",
+  "backup.fault.disk_low.first": "Còpia no feta",
+  "backup.fault.disk_low.reason": "Calen {needed} lliures i el disc en té {available}.",
+  "backup.fault.run_stopped.first":
+    "L’última còpia de seguretat es va aturar abans d’arribar a cap destinació",
+  "backup.fault.run_stopped.reason": "No s’ha desat cap còpia nova. {cause}",
+  "backup.fault.stream_starting.first": "La còpia contínua s’està iniciant",
+  "backup.fault.stream_starting_spare.first": "La còpia al servidor de reserva s’està iniciant",
+  "backup.fault.stream_stopped.first": "La còpia contínua està aturada",
+  "backup.fault.stream_stopped.reason": "Els canvis nous no hi arriben.{cause}",
+  "backup.fault.stream_stopped_spare.first": "La còpia al servidor de reserva no funciona",
+  "backup.fault.stream_stopped_spare.reason": "Els canvis nous no hi arriben.{cause}",
+  "backup.fault.stream_new_key.first": "La còpia contínua necessita una clau nova de les còpies",
+  "backup.fault.stream_refused.first": "S’ha rebutjat la còpia contínua",
+  "backup.fault.stream_refused.reason":
+    "Un altre servidor pot estar desant la còpia d’aquest local a la mateixa ubicació de la còpia de seguretat.",
+  "backup.fault.stream_refused_spare.first": "S’ha rebutjat la còpia al servidor de reserva",
+  "backup.fault.stream_settings.first": "La còpia contínua no s’ha iniciat",
+  "backup.fault.stream_settings.reason":
+    "No s’han pogut fer servir els seus ajustos amb seguretat.",
+  "backup.fault.stream_settings_folder.reason":
+    "La carpeta de la ubicació de la còpia de seguretat conté una còpia que Waitron no pot fer servir.",
+  "backup.fault.stream_settings_spare.first": "La còpia al servidor de reserva no s’ha iniciat",
+  "backup.fault.stream_settings_spare.reason":
+    "No s’ha pogut fer servir amb seguretat la configuració d’aquest servidor. És una fallada de Waitron o de la instal·lació d’aquest servidor. Reiniciar-lo no ho resol.",
+  "backup.fault.location_refused.first":
+    "La ubicació de la còpia de seguretat rebutja aquest servidor",
+  "backup.fault.location_refused.reason":
+    "Pot ser que la clau d’accés ja no funcioni o que la ubicació ja no admeti la comprovació amb què Waitron evita que dos servidors sobreescriguin la còpia de l’altre.",
+  "backup.fault.location_refused_spare.first":
+    "El servidor de reserva no rep les dades del restaurant",
+  "backup.fault.location_refused_spare.reason":
+    "Aquest servidor no hi pot contactar o el servidor de reserva el rebutja.",
+  "backup.fault.stream_paused.first": "La còpia contínua està en pausa",
+  "backup.fault.stream_paused.reason":
+    "Ha passat tant de temps sense poder accedir a la ubicació de la còpia de seguretat que el servidor ha deixat de copiar per protegir el disc.",
+  "backup.fault.stream_paused_spare.first": "La còpia al servidor de reserva està en pausa",
+  "backup.fault.stream_paused_spare.reason":
+    "Ha passat tant de temps sense que aquest servidor hi pogués contactar que ha deixat de copiar per protegir el disc.",
+  "backup.fault.stream_behind.first": "La còpia contínua porta {minutes} minuts de retard",
+  "backup.fault.stream_behind.reason": "Encara no inclou les vendes més recents.",
+  "backup.fault.stream_behind_spare.first":
+    "La còpia al servidor de reserva porta {seconds} segons de retard",
+  "backup.fault.older_key.first":
+    "Les còpies del servidor encara fan servir la clau de les còpies anterior a l’últim canvi",
+  "backup.fault.no_master_key.first": "No hi ha clau mestra",
+  "backup.fault.pack_none.first": "Falta el paquet de recuperació",
+  "backup.fault.pack_old.first": "El paquet de recuperació no està al dia",
+  "backup.fault.pack_copies.reason": "No diu on són ara les teves còpies.",
+  "backup.fault.pack_cloud.reason": "No té el codi QR de Waitron Cloud.",
+  "backup.fault.pack_unreadable.reason": "El servidor no pot llegir on són ara les teves còpies.",
+  "backup.fault.sealed_state.first":
+    "El servidor no ha pogut actualitzar la còpia xifrada de les seves claus i ajustos que desa amb les teves dades",
+  "backup.fault.old_copies_kept.first":
+    "No s’esborren les còpies antigues de la ubicació de la còpia de seguretat",
+  "backup.fault.old_copies_kept_spare.first":
+    "No s’esborren les còpies antigues del servidor de reserva",
+  "backup.fault.first_start_failed.first":
+    "Aquest servidor no s’ha pogut acabar de configurar després de la restauració",
   "backup.schedule.title": "Quan fer còpies de seguretat",
   "backup.schedule.days": "Dies",
   "backup.schedule.days_daily": "Cada dia",
@@ -138,15 +226,12 @@ export const catalanBackups = {
   "backup.weekday.fri": "dv.",
   "backup.weekday.sat": "ds.",
   "backup.weekday.sun": "dg.",
-  "stream.title": "Còpia contínua a la teva ubicació de la còpia de seguretat",
   "stream.settings_load_error":
     "No s’ha pogut carregar la configuració de la ubicació de la còpia de seguretat.",
   "stream.explanation":
     "En qüestió de segons, el servidor envia cada canvi a la teva ubicació de la còpia de seguretat, un emmagatzematge teu compatible amb S3. Si perds el servidor, pots fer servir aquesta còpia i el paquet de recuperació per reconstruir-ne un de nou.",
   "stream.not_primary":
     "Només el servidor principal envia la còpia a la teva ubicació de la còpia de seguretat.",
-  "stream.demo":
-    "Un local en mode Demostració no ofereix la còpia a la teva ubicació de la còpia de seguretat.",
   "stream.settings_incomplete":
     "Els ajustos desats de la ubicació de la còpia de seguretat són incomplets.",
   "stream.status.state": "Còpia contínua",
@@ -275,10 +360,6 @@ export const valencianBackups = {
     "El servidor no té prou espai lliure per a preparar el fitxer de la còpia: necessita {needed} i en té {free} lliures.",
   "backup.download.refused.box_restarted":
     "El servidor s’ha reiniciat abans que el fitxer de la còpia de seguretat estiguera a punt.",
-  "backup.configuration.explanation":
-    "Descarrega una còpia xifrada de les cartes, els plànols, els perfils del personal i els ajustos per a configurar un local nou. Les vendes, els registres de facturació i les credencials no es copien.",
-  "backup.status.stopped_space_low":
-    "L’última còpia s’ha parat perquè queda poc d’espai en el disc del servidor.",
   "backup.status.not_primary":
     "Els ajustos de les còpies de seguretat només es poden canviar des del servidor principal.",
   "backup.status.stored_off": "Desactivades. Es conserva la destinació guardada.",
@@ -311,19 +392,44 @@ export const valencianBackups = {
   "backup.destination.folder_refused":
     "La ruta de la carpeta no pot contindre tabuladors, salts de línia ni altres caràcters de control.",
   "backup.archive_test.timed_out": "L’emmagatzematge ha tardat massa a respondre.",
+  "backup.front.stopped": "Parada",
+  "backup.front.print": "Imprimix",
+  "backup.fault.only_on_box.first": "Còpies només en este servidor",
+  "backup.fault.cloud_disconnected.first": "Este servidor ja no està connectat a Waitron Cloud",
+  "backup.fault.settings_unusable.first":
+    "Les còpies programades estan desactivades perquè no s’han pogut fer servir els ajustos guardats",
+  "backup.fault.run_stopped.first":
+    "L’última còpia de seguretat es va parar abans d’arribar a cap destinació",
+  "backup.fault.run_stopped.reason": "No s’ha guardat cap còpia nova. {cause}",
+  "backup.fault.stream_stopped.first": "La còpia contínua està parada",
+  "backup.fault.stream_refused.reason":
+    "Un altre servidor pot estar guardant la còpia d’este local a la mateixa ubicació de la còpia de seguretat.",
+  "backup.fault.stream_settings_spare.reason":
+    "No s’ha pogut fer servir amb seguretat la configuració d’este servidor. És una fallada de Waitron o de la instal·lació d’este servidor. Reiniciar-lo no ho resol.",
+  "backup.fault.location_refused.first":
+    "La ubicació de la còpia de seguretat rebutja este servidor",
+  "backup.fault.location_refused.reason":
+    "Pot ser que la clau d’accés ja no funcione o que la ubicació ja no admeta la comprovació amb què Waitron evita que dos servidors sobreescriguen la còpia de l’altre.",
+  "backup.fault.location_refused_spare.reason":
+    "Este servidor no hi pot contactar o el servidor de reserva el rebutja.",
+  "backup.fault.stream_paused_spare.reason":
+    "Ha passat tant de temps sense que este servidor hi poguera contactar que ha deixat de copiar per protegir el disc.",
+  "backup.fault.pack_copies.reason": "No diu on estan ara les teues còpies.",
+  "backup.fault.pack_unreadable.reason": "El servidor no pot llegir on estan ara les teues còpies.",
+  "backup.fault.sealed_state.first":
+    "El servidor no ha pogut actualitzar la còpia xifrada de les seues claus i ajustos que guarda amb les teues dades",
+  "backup.fault.first_start_failed.first":
+    "Este servidor no s’ha pogut acabar de configurar després de la restauració",
   "backup.schedule.time_auto":
     "Deixa que ho decidisca el servidor (després del tancament i dels informes del dia)",
   "backup.retention.count": "Guarda com a màxim (còpies)",
   "backup.edit.save": "Guarda els canvis",
   "backup.turn_off.explain":
     "Les còpies programades es paren. Es conserven la destinació guardada i la clau de xifratge de les còpies, i no s’esborra res del que ja s’havia guardat.",
-  "stream.title": "Còpia contínua a la teua ubicació de la còpia de seguretat",
   "stream.explanation":
     "En qüestió de segons, el servidor envia cada canvi a la teua ubicació de la còpia de seguretat, un emmagatzematge teu compatible amb S3. Si perds el servidor, pots fer servir esta còpia i el paquet de recuperació per a reconstruir-ne un de nou.",
   "stream.not_primary":
     "Només el servidor principal envia la còpia a la teua ubicació de la còpia de seguretat.",
-  "stream.demo":
-    "Un local en mode Demostració no oferix la còpia a la teua ubicació de la còpia de seguretat.",
   "stream.settings_incomplete":
     "Els ajustos guardats de la ubicació de la còpia de seguretat són incomplets.",
   "stream.status.lag": "Canvis que encara no estan en la ubicació de la còpia de seguretat",

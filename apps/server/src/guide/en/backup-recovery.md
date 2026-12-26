@@ -196,13 +196,13 @@ refusal. Stop changing keys and leave the page without another submission. This 
 diagnose conflicting backup-key settings or confirm which key opens a particular backup; do not
 replace either key record on the strength of this message.
 
-If scheduled backups are off because their saved settings cannot be used, open **Backups** and
-read the error beside the backup status. Choose the destinations and schedule again.
+If scheduled backups are off because their saved settings cannot be used, open
+**Scheduled backup** in **Backups** and read the error beside the backup status. Choose the destinations and schedule again.
 **Turn on backups** replaces the saved settings; leave without applying to keep them.
 Choose a backup folder outside the box's scratch folder; starts empty scratch to remove temporary copies. If a folder is refused, correct it before applying again. A successful save can still report a
 loading error, so check the resulting status before relying on a new backup.
 
-When **Backups** says the saved settings can't be used, choose **What the box recorded**. The panel
+When **Backups** says the saved settings can't be used, open **Scheduled backup** and choose **What the box recorded**. The panel
 lists the times the box could not use its saved backup settings since it last started, newest first
 and at most five, each with what went wrong: for example, the key number the settings were locked
 with and the key numbers this box holds. It then describes the saved record as it is now: when it
@@ -213,8 +213,8 @@ reads the facts again and does not turn backups on, and **Stop** closes the pane
 nothing either; to replace the saved settings, choose the destinations again and apply them. Keep
 your backup encryption keys and existing backup files.
 
-If the continuous copy says its settings could not be used safely, choose **Change backup location** in
-**Backups**. Correct the fields it marks. **Test** checks access, safe writes and encryption without changing settings.
+If the continuous copy says its settings could not be used safely, open **Continuous copy** in
+**Backups** and choose **Change backup location**. Correct the fields it marks. **Test** checks access, safe writes and encryption without changing settings.
 It reads a test file with the right key and checks that a wrong key or no key fails.
 If the provider lets you read the file without the right key, choose another provider.
 **Test** also tells you if your provider’s settings block customer-supplied encryption keys.

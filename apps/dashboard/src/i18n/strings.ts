@@ -3019,13 +3019,14 @@ export const en = {
   "servers.clear_explanation":
     "Clearing frees the place it takes on the list of boxes. If it tries to come back under its old identity, this main box refuses it. To use that box again, reset it and add it as a new spare.",
   "backup.title": "Backups",
+  "backup.page.scheduled": "Scheduled backup",
+  "backup.page.keys": "Keys and backup check",
   "backup.guide": "Backups guide",
   "backup.status_load_error": "The backup status could not be loaded.",
   "backup.configuration.title": "Configuration export",
-  "backup.configuration.explanation":
-    "Download an encrypted copy of menus, layouts, staff profiles and settings to set up a new venue. Sales, fiscal records and credentials stay behind.",
-  "backup.configuration.passphrase": "Export passphrase (required)",
-  "backup.configuration.confirm": "Confirm export passphrase (required)",
+  "backup.configuration.explanation": "Sales are not included.",
+  "backup.configuration.passphrase": "Export passphrase",
+  "backup.configuration.confirm": "Confirm export passphrase",
   "backup.configuration.download": "Download configuration export",
   "backup.configuration.passphrase_error": "Use at least 12 characters.",
   "backup.configuration.match_error": "The passphrases must match.",
@@ -3056,13 +3057,6 @@ export const en = {
   "backup.download.refused.settings_changed":
     "The file was not prepared because the backup settings changed.",
   "backup.download.refused.box_restarted": "The box restarted before the backup file was ready.",
-  "backup.requested": "Backup requested",
-  "backup.status.manual_running": "Manual backup in progress (started {time})",
-  "backup.status.scheduled_running": "Scheduled backup in progress (started {time})",
-  "backup.status.stopped_space_low":
-    "The last backup stopped because the box is low on disk space.",
-  "backup.status.stopped_settings_changed":
-    "The last backup stopped because its settings changed while it was running.",
   "backup.status.on": "On",
   "backup.status.off": "Off",
   "backup.status.last": "Last backup",
@@ -3194,6 +3188,93 @@ export const en = {
   "backup.archive_test.timed_out": "The storage took too long to answer.",
   "backup.archive_test.read_mismatch": "The test file read back was not the one written.",
   "backup.archive_test.not_listed": "The test file was written but the storage did not list it.",
+  "backup.front.copy_on_spare": "Copy on the spare box",
+  "backup.front.not_configured": "Not configured",
+  "backup.front.not_yet": "Not yet",
+  "backup.front.off": "Off",
+  "backup.front.failed": "Failed",
+  "backup.front.overdue": "Overdue",
+  "backup.front.stopped": "Stopped",
+  "backup.front.paused": "Paused",
+  "backup.front.behind": "Behind",
+  "backup.front.unchecked": "Not checked",
+  "backup.front.not_connected": "Not connected",
+  "backup.front.change_destination": "Change destination",
+  "backup.front.change_location": "Change location",
+  "backup.front.running": "Backing up…",
+  "backup.front.started": "Started: {time}",
+  "backup.front.print": "Print",
+  "backup.front.pack_made": "Made {date}",
+  "backup.front.pack_not_made": "Not made yet",
+  "backup.front.pack_out_of_date": "Out of date",
+  "backup.front.pack_keep": "Older backups open only with the packs from before {date}.",
+  "backup.front.more": "More",
+  "backup.fault.up_to_date.first": "Backups up to date",
+  "backup.fault.only_on_box.first": "Backups only on this box",
+  "backup.fault.none_yet.first": "No backup yet",
+  "backup.fault.off.first": "Backups off",
+  "backup.fault.not_main_box.first": "The main box makes the backups",
+  "backup.fault.failed.first": "The last backup {place} failed",
+  "backup.fault.overdue.first": "Backups {place} are overdue",
+  "backup.fault.not_checked.first": "Backups {place} could not be checked",
+  "backup.fault.none_yet_place.first": "No backup {place} yet",
+  "backup.fault.cloud_disconnected.first": "This box is no longer connected to Waitron Cloud",
+  "backup.fault.settings_unusable.first":
+    "Scheduled backups are off because their saved settings could not be used",
+  "backup.fault.timed_out.reason": "The storage did not answer in time.",
+  "backup.fault.key_refused.reason": "The storage refused the access key.",
+  "backup.fault.disk_low.first": "Backup not made",
+  "backup.fault.disk_low.reason": "It needs {needed} free and the disk has {available}.",
+  "backup.fault.run_stopped.first": "The last backup stopped before reaching any destination",
+  "backup.fault.run_stopped.reason": "No new copy was saved. {cause}",
+  "backup.fault.stream_starting.first": "The continuous copy is starting",
+  "backup.fault.stream_starting_spare.first": "The copy to the spare box is starting",
+  "backup.fault.stream_stopped.first": "The continuous copy is stopped",
+  "backup.fault.stream_stopped.reason": "New changes are not reaching it.{cause}",
+  "backup.fault.stream_stopped_spare.first": "The copy to the spare box is not running",
+  "backup.fault.stream_stopped_spare.reason": "New changes are not reaching the spare box.{cause}",
+  "backup.fault.stream_new_key.first": "The continuous copy needs a new backup key",
+  "backup.fault.stream_refused.first": "The continuous copy was refused",
+  "backup.fault.stream_refused.reason":
+    "Another box may be writing this venue's copy to the same backup location.",
+  "backup.fault.stream_refused_spare.first": "The copy to the spare box was refused",
+  "backup.fault.stream_settings.first": "The continuous copy has not started",
+  "backup.fault.stream_settings.reason": "Its settings could not be used safely.",
+  "backup.fault.stream_settings_folder.reason":
+    "The folder in your backup location holds a copy Waitron cannot use.",
+  "backup.fault.stream_settings_spare.first": "The copy to the spare box has not started",
+  "backup.fault.stream_settings_spare.reason":
+    "This box's own configuration could not be used safely. This is a fault in Waitron or this box's installation, and restarting the box does not change it.",
+  "backup.fault.location_refused.first": "Your backup location is refusing this box",
+  "backup.fault.location_refused.reason":
+    "Its access key may no longer work, or it may no longer support the check Waitron uses to stop two boxes overwriting each other's copy.",
+  "backup.fault.location_refused_spare.first":
+    "The spare box is not receiving the restaurant's data",
+  "backup.fault.location_refused_spare.reason":
+    "This box cannot reach it, or the spare is refusing this box.",
+  "backup.fault.stream_paused.first": "The continuous copy is paused",
+  "backup.fault.stream_paused.reason":
+    "Your backup location could not be reached for so long that the box stopped copying to protect its disk.",
+  "backup.fault.stream_paused_spare.first": "The copy to the spare box is paused",
+  "backup.fault.stream_paused_spare.reason":
+    "This box could not reach the spare for so long that it stopped copying to protect its disk.",
+  "backup.fault.stream_behind.first": "The continuous copy is {minutes} minutes behind",
+  "backup.fault.stream_behind.reason": "Your most recent sales are not in it yet.",
+  "backup.fault.stream_behind_spare.first": "The copy on the spare box is {seconds} seconds behind",
+  "backup.fault.older_key.first":
+    "The box's backups still use the backup key from before the last change",
+  "backup.fault.no_master_key.first": "No master key",
+  "backup.fault.pack_none.first": "Recovery pack not made yet",
+  "backup.fault.pack_old.first": "Recovery pack out of date",
+  "backup.fault.pack_copies.reason": "It does not say where your copies are now.",
+  "backup.fault.pack_cloud.reason": "It has no Waitron Cloud QR code.",
+  "backup.fault.pack_unreadable.reason": "The box cannot read where your copies are now.",
+  "backup.fault.sealed_state.first":
+    "The box could not update the locked copy of its own keys and settings that it keeps with your data",
+  "backup.fault.old_copies_kept.first": "Your backup location is not being tidied",
+  "backup.fault.old_copies_kept_spare.first": "Old copies on the spare box are not being tidied",
+  "backup.fault.first_start_failed.first":
+    "This box could not finish setting itself up after the restore",
   "backup.schedule.title": "When to back up",
   "backup.schedule.days": "Days",
   "backup.schedule.days_daily": "Every day",
@@ -3224,12 +3305,10 @@ export const en = {
   "backup.weekday.fri": "Fri",
   "backup.weekday.sat": "Sat",
   "backup.weekday.sun": "Sun",
-  "stream.title": "Continuous copy to your backup location",
   "stream.settings_load_error": "The backup location settings could not be loaded.",
   "stream.explanation":
     "The box sends every change to your backup location, S3-compatible storage you own, within seconds. If the box is lost, a new one can be rebuilt from it with the recovery pack.",
   "stream.not_primary": "Only the main box sends the copy to your backup location.",
-  "stream.demo": "A Demo venue does not offer a copy to your backup location.",
   "stream.settings_incomplete": "The saved backup location settings are incomplete.",
   "stream.status.state": "Continuous copy",
   "stream.state.opening": "Starting",
@@ -8578,13 +8657,14 @@ export const es: Record<StringKey, string> = {
   "servers.clear_explanation":
     "Quitarlo libera el sitio que ocupa en la lista de servidores. Si intenta volver con su identidad anterior, este servidor principal lo rechaza. Para volver a usar ese servidor, restablécelo y añádelo como un nuevo servidor de reserva.",
   "backup.title": "Copias de seguridad",
+  "backup.page.scheduled": "Copia programada",
+  "backup.page.keys": "Claves y comprobación",
   "backup.guide": "Guía de copias de seguridad",
   "backup.status_load_error": "No se ha podido cargar el estado de las copias de seguridad.",
   "backup.configuration.title": "Exportar la configuración",
-  "backup.configuration.explanation":
-    "Descarga una copia cifrada de cartas, planos, perfiles del personal y ajustes para crear un local nuevo. Las ventas, los registros fiscales y las credenciales no se copian.",
-  "backup.configuration.passphrase": "Contraseña de exportación (obligatoria)",
-  "backup.configuration.confirm": "Confirma la contraseña de exportación (obligatoria)",
+  "backup.configuration.explanation": "Las ventas no se incluyen.",
+  "backup.configuration.passphrase": "Contraseña de exportación",
+  "backup.configuration.confirm": "Confirma la contraseña",
   "backup.configuration.download": "Descargar configuración",
   "backup.configuration.passphrase_error": "Usa al menos 12 caracteres.",
   "backup.configuration.match_error": "Las contraseñas deben coincidir.",
@@ -8617,13 +8697,6 @@ export const es: Record<StringKey, string> = {
     "El archivo no se ha preparado porque han cambiado los ajustes de las copias.",
   "backup.download.refused.box_restarted":
     "El servidor se reinició antes de que el archivo de la copia de seguridad estuviera listo.",
-  "backup.requested": "Copia de seguridad solicitada",
-  "backup.status.manual_running": "Copia manual en curso (inicio: {time})",
-  "backup.status.scheduled_running": "Copia programada en curso (inicio: {time})",
-  "backup.status.stopped_space_low":
-    "La última copia se detuvo porque queda poco espacio en el disco.",
-  "backup.status.stopped_settings_changed":
-    "La última copia se detuvo porque sus ajustes cambiaron mientras se hacía.",
   "backup.status.on": "Activadas",
   "backup.status.off": "Desactivadas",
   "backup.status.last": "Última copia",
@@ -8761,6 +8834,103 @@ export const es: Record<StringKey, string> = {
   "backup.archive_test.read_mismatch": "El archivo de prueba leído no era el que se escribió.",
   "backup.archive_test.not_listed":
     "El archivo de prueba se escribió, pero el almacenamiento no lo ha listado.",
+  "backup.front.copy_on_spare": "Copia en el servidor de reserva",
+  "backup.front.not_configured": "Sin configurar",
+  "backup.front.not_yet": "Todavía no",
+  "backup.front.off": "Desactivada",
+  "backup.front.failed": "Fallida",
+  "backup.front.overdue": "Atrasada",
+  "backup.front.stopped": "Detenida",
+  "backup.front.paused": "En pausa",
+  "backup.front.behind": "Con retraso",
+  "backup.front.unchecked": "Sin comprobar",
+  "backup.front.not_connected": "Sin conexión",
+  "backup.front.change_destination": "Cambiar el destino",
+  "backup.front.change_location": "Cambiar la ubicación",
+  "backup.front.running": "Haciendo la copia…",
+  "backup.front.started": "Inicio: {time}",
+  "backup.front.print": "Imprimir",
+  "backup.front.pack_made": "Hecho el {date}",
+  "backup.front.pack_not_made": "Todavía no hay",
+  "backup.front.pack_out_of_date": "No está al día",
+  "backup.front.pack_keep":
+    "Las copias más antiguas solo se abren con los paquetes anteriores al {date}.",
+  "backup.front.more": "Más",
+  "backup.fault.up_to_date.first": "Copias al día",
+  "backup.fault.only_on_box.first": "Copias solo en este servidor",
+  "backup.fault.none_yet.first": "Todavía no hay copias",
+  "backup.fault.off.first": "Copias desactivadas",
+  "backup.fault.not_main_box.first": "Las copias las hace el servidor principal",
+  "backup.fault.failed.first": "La última copia de seguridad {place} falló",
+  "backup.fault.overdue.first": "Las copias de seguridad {place} están atrasadas",
+  "backup.fault.not_checked.first": "No se han podido comprobar las copias de seguridad {place}",
+  "backup.fault.none_yet_place.first": "Todavía no hay copias de seguridad {place}",
+  "backup.fault.cloud_disconnected.first": "Este servidor ya no está conectado a Waitron Cloud",
+  "backup.fault.settings_unusable.first":
+    "Las copias programadas están desactivadas porque no se han podido usar sus ajustes guardados",
+  "backup.fault.timed_out.reason": "El almacenamiento no ha respondido a tiempo.",
+  "backup.fault.key_refused.reason": "El almacenamiento ha rechazado la clave de acceso.",
+  "backup.fault.disk_low.first": "Copia no hecha",
+  "backup.fault.disk_low.reason": "Necesita {needed} libres y el disco tiene {available}.",
+  "backup.fault.run_stopped.first":
+    "La última copia de seguridad se detuvo antes de llegar a ningún destino",
+  "backup.fault.run_stopped.reason": "No se ha guardado ninguna copia nueva. {cause}",
+  "backup.fault.stream_starting.first": "La copia continua se está iniciando",
+  "backup.fault.stream_starting_spare.first":
+    "La copia en el servidor de reserva se está iniciando",
+  "backup.fault.stream_stopped.first": "La copia continua está detenida",
+  "backup.fault.stream_stopped.reason":
+    "Los cambios nuevos no llegan a la ubicación de la copia de seguridad.{cause}",
+  "backup.fault.stream_stopped_spare.first": "La copia en el servidor de reserva no está en marcha",
+  "backup.fault.stream_stopped_spare.reason":
+    "Los cambios nuevos no llegan al servidor de reserva.{cause}",
+  "backup.fault.stream_new_key.first": "La copia continua necesita una nueva clave de las copias",
+  "backup.fault.stream_refused.first": "Se ha rechazado la copia continua",
+  "backup.fault.stream_refused.reason":
+    "Puede que otro servidor esté guardando la copia de este local en la misma ubicación de la copia de seguridad.",
+  "backup.fault.stream_refused_spare.first": "Se ha rechazado la copia en el servidor de reserva",
+  "backup.fault.stream_settings.first": "La copia continua no se ha iniciado",
+  "backup.fault.stream_settings.reason": "No se han podido usar sus ajustes de forma segura.",
+  "backup.fault.stream_settings_folder.reason":
+    "La carpeta de la ubicación de la copia de seguridad contiene una copia que Waitron no puede usar.",
+  "backup.fault.stream_settings_spare.first":
+    "La copia en el servidor de reserva no se ha iniciado",
+  "backup.fault.stream_settings_spare.reason":
+    "No se ha podido usar de forma segura la configuración de este servidor. Es un fallo de Waitron o de la instalación de este servidor, y reiniciar el servidor no lo cambia.",
+  "backup.fault.location_refused.first":
+    "Tu ubicación de la copia de seguridad está rechazando este servidor",
+  "backup.fault.location_refused.reason":
+    "Puede que su clave de acceso ya no funcione, o que ya no admita la comprobación que usa Waitron para evitar que dos servidores sobrescriban la copia del otro.",
+  "backup.fault.location_refused_spare.first":
+    "El servidor de reserva no está recibiendo los datos del restaurante",
+  "backup.fault.location_refused_spare.reason":
+    "Este servidor no consigue contactar con él, o el servidor de reserva está rechazando este servidor.",
+  "backup.fault.stream_paused.first": "La copia continua está en pausa",
+  "backup.fault.stream_paused.reason":
+    "No se ha podido contactar con la ubicación de la copia de seguridad durante tanto tiempo que el servidor ha dejado de copiar para proteger su disco.",
+  "backup.fault.stream_paused_spare.first": "La copia en el servidor de reserva está en pausa",
+  "backup.fault.stream_paused_spare.reason":
+    "Este servidor no ha podido contactar con él durante tanto tiempo que ha dejado de copiar para proteger su disco.",
+  "backup.fault.stream_behind.first": "La copia continua lleva {minutes} minutos de retraso",
+  "backup.fault.stream_behind.reason": "Tus ventas más recientes aún no están en ella.",
+  "backup.fault.stream_behind_spare.first":
+    "La copia en el servidor de reserva lleva {seconds} segundos de retraso",
+  "backup.fault.older_key.first":
+    "Las copias del servidor siguen usando la clave de las copias anterior al último cambio",
+  "backup.fault.no_master_key.first": "No hay clave maestra",
+  "backup.fault.pack_none.first": "Falta el paquete de recuperación",
+  "backup.fault.pack_old.first": "El paquete de recuperación no está al día",
+  "backup.fault.pack_copies.reason": "No dice dónde están ahora tus copias.",
+  "backup.fault.pack_cloud.reason": "Le falta el código QR de Waitron Cloud.",
+  "backup.fault.pack_unreadable.reason": "El servidor no puede leer dónde están ahora tus copias.",
+  "backup.fault.sealed_state.first":
+    "El servidor no ha podido actualizar la copia cifrada de sus propias claves y ajustes que guarda junto con tus datos",
+  "backup.fault.old_copies_kept.first":
+    "No se está limpiando la ubicación de la copia de seguridad",
+  "backup.fault.old_copies_kept_spare.first":
+    "No se están limpiando las copias antiguas del servidor de reserva",
+  "backup.fault.first_start_failed.first":
+    "Este servidor no ha podido terminar de configurarse después de la restauración",
   "backup.schedule.title": "Cuándo hacer copias",
   "backup.schedule.days": "Días",
   "backup.schedule.days_daily": "Todos los días",
@@ -8791,15 +8961,12 @@ export const es: Record<StringKey, string> = {
   "backup.weekday.fri": "Vie",
   "backup.weekday.sat": "Sáb",
   "backup.weekday.sun": "Dom",
-  "stream.title": "Copia continua en tu ubicación de la copia de seguridad",
   "stream.settings_load_error":
     "No se ha podido cargar la configuración de la ubicación de la copia de seguridad.",
   "stream.explanation":
     "El servidor envía cada cambio a tu ubicación de la copia de seguridad, un almacenamiento compatible con S3 que es tuyo, en segundos. Si el servidor se pierde, se puede reconstruir otro desde ella con el paquete de recuperación.",
   "stream.not_primary":
     "Solo el servidor principal envía la copia a tu ubicación de la copia de seguridad.",
-  "stream.demo":
-    "Un local en Demostración no ofrece copia en tu ubicación de la copia de seguridad.",
   "stream.settings_incomplete":
     "Los ajustes guardados de la ubicación de la copia de seguridad están incompletos.",
   "stream.status.state": "Copia continua",

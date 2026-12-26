@@ -514,6 +514,7 @@ export const QUERY_DEPENDENCIES = {
   listAlerts: [
     ...OVERPAID_READS,
     "incidents",
+    "backup_status",
     "content_suggestion_jobs",
     "content_suggestions",
     ...TRANSLATION_READS,

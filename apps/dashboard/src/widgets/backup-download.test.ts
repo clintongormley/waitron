@@ -371,3 +371,11 @@ it.each([
   await vi.waitFor(() => expect(said(el).line ?? said(el).error).toBeTruthy());
   await expectNoA11yViolations(el);
 });
+
+it("draws what is placed below between its buttons and its own line", async () => {
+  const { el } = await mount(ready());
+  render(html`<p slot="below">Started: today 13:29</p>`, el);
+  const below = el.querySelector("p")!.getBoundingClientRect();
+  expect(below.top).toBeGreaterThanOrEqual(main(el)!.getBoundingClientRect().bottom);
+  expect(below.bottom).toBeLessThanOrEqual(status(el).getBoundingClientRect().top);
+});

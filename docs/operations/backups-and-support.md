@@ -2,16 +2,16 @@
 
 ## Keep the recovery pack
 
-In **Backups**, choose **A folder on this box**, **S3-compatible storage** under **Off-box storage**, or both, then save. Bucket
+In **Backups**, open **Scheduled backup** and choose **A folder on this box**, **S3-compatible storage** under **Off-box storage**, or both, then save. Bucket
 archives copy the current bucket settings when you save. Later edits to the continuous
 bucket copy do not move those archives. The recovery pack says where the archives
 and the continuous copy were kept when it was printed, or that those places could not be read or
 printed, but never how to sign in to their bucket, so
 keep your own way to sign in to that bucket away from the box.
 
-The **Recovery pack** card at the top of **Backups** prints one PDF holding the master key: see
+**Recovery pack** in **Backups** prints one PDF holding the master key: see
 [Print a new recovery pack](recovery-document.md). Keep the pack secret and off the box, outside the
-bucket. Keep earlier packs while you keep any backup that might need their keys. When the card says
+bucket. Keep earlier packs while you keep any backup that might need their keys. When it says
 the pack is out of date, print a new one: the pack from first setup names no copies, and an older
 pack does not follow a copy to a new place.
 

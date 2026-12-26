@@ -862,8 +862,8 @@ on a fresh database. Its menus, layouts, staff and settings can come from the ol
 
 1. Install the same Waitron release on the new box as on the old one. The import refuses an export
    whose modules are at different versions, and one whose list of modules differs from the new box's.
-2. After the old venue's last sale, open its dashboard, go to Backups, and use Configuration export.
-   Note the passphrase.
+2. After the old venue's last sale, open its dashboard, go to Backups, open More, and use
+   Configuration export. Note the passphrase.
 3. Leave the old box and its backups as they are, and do not reset it (see
    [Resetting a box](#resetting-a-box)). Keep it switched on and online so it can send its last sales
    to AEAT; its dashboard raises an alert once a sale has waited four hours to be sent.

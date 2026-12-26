@@ -23,6 +23,9 @@ export class WtMenuRow extends LitElement {
       :host([divider]) {
         --menu-row-divider: var(--wt-field-line-width);
       }
+      :host([data-has-below]) {
+        flex-wrap: wrap;
+      }
 
       .row {
         display: flex;
@@ -47,17 +50,23 @@ export class WtMenuRow extends LitElement {
         font-size: var(--wt-menu-row-label-size);
         font-weight: var(--wt-font-weight-normal);
         text-align: start;
+        text-decoration: none;
+      }
+      /* From no width of its own, so a long label wraps inside the row, not the help badge under it. */
+      :host([data-has-below]) .row {
+        flex-basis: 0;
       }
       button.row:not(:disabled) {
         cursor: pointer;
       }
-      button.row:not(:disabled):is(:hover, :active) {
+      :is(button.row:not(:disabled), a.row[href]):is(:hover, :active) {
         background: var(--wt-color-field-fill);
       }
-      button.row:disabled {
+      button.row:disabled,
+      a.row:not([href]) {
         ${disabledStyles}
       }
-      button.row:focus-visible {
+      :is(button, a).row:focus-visible {
         outline-offset: calc(-1 * var(--wt-focus-offset));
       }
       .label {
@@ -101,6 +110,13 @@ export class WtMenuRow extends LitElement {
         min-width: 0;
       }
 
+      ::slotted([slot="below"]) {
+        flex: 0 0 100%;
+        padding-block-end: var(--wt-space-3);
+        padding-inline: var(--wt-menu-row-padding-start)
+          var(--wt-menu-row-padding-end, var(--wt-space-4));
+      }
+
       wt-help-tooltip {
         --wt-help-badge-target: var(--wt-tap-min);
       }
@@ -116,13 +132,16 @@ export class WtMenuRow extends LitElement {
   @property({ attribute: "guide-label" }) guideLabel = "";
 
   @property({ type: Boolean, reflect: true }) action = false;
+  /** Draws the row as a link to this address, in place of an `action` row's button. */
+  @property() href?: string;
   @property() label = "";
   @property({ type: Boolean }) required = false;
   @property() description = "";
   @property() value: string | number = "";
   @property({ type: Boolean }) chevron = false;
   @property({ type: Boolean }) check = false;
-  /** Draws a spinner in place of the chevron and check; an `action` row's button is `aria-busy`. */
+  /** Draws a spinner in place of the chevron and check; an `action` row's button, or the link, is
+   * `aria-busy`. */
   @property({ type: Boolean }) busy = false;
   @property({ type: Boolean }) disabled = false;
   @property({ type: Boolean, reflect: true }) divider = false;
@@ -132,14 +151,28 @@ export class WtMenuRow extends LitElement {
     this.addEventListener(
       "click",
       (event) => {
-        if (this.action && event.composedPath()[0] === this) event.stopImmediatePropagation();
+        if (this.pressable && event.composedPath()[0] === this) event.stopImmediatePropagation();
       },
       { capture: true },
     );
   }
 
-  private stopHelpClick(event: MouseEvent): void {
+  private get pressable(): boolean {
+    return this.action || this.href != null;
+  }
+
+  /** A click beside the row's own control must not reach a listener that opens the row. */
+  private stopClick(event: MouseEvent): void {
     event.stopPropagation();
+  }
+
+  private ignoreClick(event: MouseEvent): void {
+    event.stopImmediatePropagation();
+  }
+
+  private syncBelow(event: Event): void {
+    const slot = event.target as HTMLSlotElement;
+    this.toggleAttribute("data-has-below", slot.assignedElements().length > 0);
   }
 
   private renderRow() {
@@ -157,6 +190,16 @@ export class WtMenuRow extends LitElement {
             ${this.value === "" ? nothing : html`<span class="value">${this.value}</span>`} ${marks}
           </span>`
         : nothing;
+    if (this.href != null)
+      return html`<a
+        class="row"
+        href=${this.disabled ? nothing : this.href}
+        role=${this.disabled ? "link" : nothing}
+        aria-disabled=${this.disabled ? "true" : nothing}
+        aria-busy=${this.busy ? "true" : nothing}
+        @click=${this.disabled ? this.ignoreClick : nothing}
+        >${leading}${label}${trailing}</a
+      >`;
     if (this.action)
       return html`<button
         type="button"
@@ -173,19 +216,23 @@ export class WtMenuRow extends LitElement {
 
   override render() {
     return html`${this.renderRow()}${
-      this.help
-        ? html`<wt-help-tooltip
-            mode="help-mode"
-            placement="inline"
-            data-keep-open
-            aria-label=${this.helpLabel}
-            guide-href=${this.guideHref}
-            guide-label=${this.guideLabel}
-            @click=${this.action ? this.stopHelpClick : nothing}
-            >${this.help}</wt-help-tooltip
-          >`
-        : nothing
-    }`;
+        this.help
+          ? html`<wt-help-tooltip
+              mode="help-mode"
+              placement="inline"
+              data-keep-open
+              aria-label=${this.helpLabel}
+              guide-href=${this.guideHref}
+              guide-label=${this.guideLabel}
+              @click=${this.pressable ? this.stopClick : nothing}
+              >${this.help}</wt-help-tooltip
+            >`
+          : nothing
+      }<slot
+        name="below"
+        @slotchange=${this.syncBelow}
+        @click=${this.pressable ? this.stopClick : nothing}
+      ></slot>`;
   }
 }
 

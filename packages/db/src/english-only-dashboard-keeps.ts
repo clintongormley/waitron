@@ -3,7 +3,7 @@ export const DASHBOARD_WORDING = "checks localized dashboard wording against lit
 export const DASHBOARD_KEEPS = {
   "apps/dashboard/src/screens/backup-screen.test.ts": {
     reason: DASHBOARD_WORDING,
-    findings: 25,
+    findings: 19,
   },
   "apps/dashboard/src/screens/dashboard-sales-screen.categories.test.ts": {
     reason: DASHBOARD_WORDING,

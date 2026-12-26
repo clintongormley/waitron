@@ -1,5 +1,3 @@
-import { exportFileName, exportFieldError, exportRefusal } from "./configuration-export.js";
-import { guideHref } from "../help-guide.js";
 import {
   BUCKET_FIELDS,
   missingBucketField,
@@ -8,12 +6,12 @@ import {
 } from "./backup-bucket-fields.js";
 import { dashboardQuery } from "../api/live-queries.js";
 import { invalidFieldsMessage, QueryController, hasCodeMessage } from "@waitron/dashboard-kit";
-import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
+import { LitElement, type PropertyValues, type TemplateResult, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { keyed } from "lit/directives/keyed.js";
 import { subscribeLocalDay, formatRecentMinute, isPlainWebAddress } from "@waitron/shared";
 import {
   ChangeObserver,
-  saveFile,
   baseStyles,
   fieldFeedbackStyles,
   pageTitleStyles,
@@ -27,23 +25,27 @@ import {
   submitOnEnter,
   type DraftScope,
   type LeaveCoordinator,
+  UrlStateController,
 } from "@waitron/ui";
+import { dashboardPath } from "../navigation.js";
+import { parentLink, parentLinkStyles } from "../widgets/parent-link.js";
+import { backupScreenStyles } from "./backup-screen-styles.js";
+import { BACKUP_PAGE_TITLES, backupPage, type BackupPage } from "./backup-pages.js";
 import { sameValue } from "../widgets/product-editor-model.js";
 import "@waitron/ui/src/components/wt-button.js";
-import { pageToast, pageToastStyles, syncPageToast } from "../widgets/page-toast.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-number-stepper.js";
-import { passwordVisibility, currentLocale, fill, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
-import { alertMessage } from "../i18n/alerts.js";
-import { BackupReadGroup } from "./backup-read-group.js";
+import type { BackupOpen } from "./backup-front.js";
+import "./backup-front.js";
 import "./stream-settings-panel.js";
 import "./recovery-pack-card.js";
+import "./backup-configuration-export.js";
 import "../widgets/backup-settings-evidence.js";
-import "../widgets/backup-download.js";
 import type { DashboardApi } from "../api/client.js";
 import type {
   BackupApplyBody,
@@ -86,10 +88,6 @@ interface ArchiveDraft {
   retainDays: string;
 }
 type FormFields = Omit<ArchiveDraft, "mode">;
-interface ExportDraft {
-  passphrase: string;
-  confirm: string;
-}
 
 function archivePayload(value: ArchiveDraft): unknown {
   return {
@@ -154,114 +152,9 @@ export class BackupScreen extends LitElement {
     formMessageStyles,
     FirstListRead.styles,
     dashboardReadNoticeStyles,
-    pageToastStyles,
     pageTitleStyles,
-    css`
-      :host {
-        display: block;
-      }
-      .title {
-        margin: 0 0 var(--wt-space-4);
-        color: var(--wt-color-text);
-      }
-      h2 {
-        margin: var(--wt-space-6) 0 var(--wt-space-2);
-        font-size: var(--wt-font-size-md);
-        color: var(--wt-color-text);
-      }
-      .card,
-      .form {
-        display: flex;
-        flex-direction: column;
-        gap: var(--wt-space-3);
-      }
-      .card {
-        max-width: var(--wt-form-max-width);
-      }
-      .read-failed {
-        margin-block: var(--wt-space-4);
-      }
-      .recovery-pack {
-        /* The desktop row needs room for the full Spanish action labels. */
-        max-width: calc(var(--wt-form-max-width) * 1.6);
-      }
-      .status {
-        padding: var(--wt-space-3);
-        background: var(--wt-color-surface);
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-md);
-        display: grid;
-        gap: var(--wt-space-1);
-      }
-      .status:has(+ .form-message, + [data-test="reload-failed"]) {
-        margin-block-end: 0;
-      }
-      .card > .form-message,
-      [data-test="reload-failed"] > .form-message {
-        --wt-form-message-margin: var(--wt-space-1) 0 0;
-      }
-      .status dt {
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-      }
-      .status dd {
-        margin: 0 0 var(--wt-space-2);
-        color: var(--wt-color-text);
-      }
-      .on {
-        color: var(--wt-color-primary-text);
-        font-weight: var(--wt-font-weight-bold);
-      }
-      .off,
-      .stale {
-        color: var(--wt-color-danger);
-      }
-      .status > div {
-        display: contents;
-      }
-      .line {
-        display: block;
-      }
-      .evidence-open {
-        display: inline-block;
-        margin-top: var(--wt-space-2);
-      }
-      .field-label {
-        display: block;
-        margin-bottom: var(--wt-space-1);
-        font-size: var(--wt-font-size-sm);
-        color: var(--wt-color-text-muted);
-      }
-      .hint {
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-      }
-      .location {
-        display: block;
-        color: var(--wt-color-text);
-        overflow-wrap: anywhere;
-      }
-      .weekdays {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--wt-space-3);
-      }
-      .checkbox {
-        display: flex;
-        align-items: center;
-        gap: var(--wt-space-2);
-        color: var(--wt-color-text);
-      }
-      .turn-off-actions {
-        display: flex;
-        gap: var(--wt-space-2);
-        align-items: center;
-        flex-wrap: wrap;
-      }
-      .guide {
-        color: var(--wt-color-primary-text);
-      }
-    `,
+    parentLinkStyles,
+    backupScreenStyles,
   ];
 
   @property({ attribute: false }) api!: DashboardApi;
@@ -278,19 +171,23 @@ export class BackupScreen extends LitElement {
   /** Counts write answers taken, so a status read that began before one cannot replace it. */
   #writeAnswers = 0;
 
+  readonly #url = new UrlStateController(this, () => this.#followAddress(), dashboardPath);
+  @state() private view: string | null = null;
+  #page: BackupPage | null = null;
+  /** The page the front asked to open with its window or form, until another page is shown. */
+  #asked: BackupPage | null = null;
+  /** The page a press or the browser's Back has just left for the front. */
+  #left: BackupPage | null = null;
+  #titleTakesFocus = false;
+
   @state() private status?: BackupStatusView;
-  @state() private actionFailure: { code: string; action: "run" | "off" } | null = null;
+  @state() private actionFailure: { code: string; action: "off" } | null = null;
   /** Kept apart from `actionFailure` so a later good read clears its own failure and never an action's. */
   @state() private refreshError: { code: string; error: unknown } | null = null;
   readonly #statusRead = new FirstListRead(
     this,
     () => this.status === undefined && this.refreshError === null,
   );
-  readonly #reads = new BackupReadGroup(this, () => this.refreshError?.error, {
-    status: () => this.#load(),
-    pack: () => this.renderRoot.querySelector("dashboard-recovery-pack-card")?.retryRead(),
-    stream: () => this.renderRoot.querySelector("dashboard-stream-settings")?.retryRead(),
-  });
 
   @state() private cloudOn = false;
   @state() private cloudRefused: "cloud" | "schedule" | null = null;
@@ -325,14 +222,8 @@ export class BackupScreen extends LitElement {
   readonly #feedback = new FormFeedback(this);
   @state() private retentionRefused = false;
 
-  @state() private backupRequested = false;
   @state() private submitting = false;
-  @state() private configurationPassphrase = "";
-  @state() private configurationConfirm = "";
-  readonly #configurationFeedback = new FormFeedback(this);
   @property({ type: Boolean }) canManageMenus = false;
-  @state() private configurationFailure: { error: unknown } | null = null;
-  @state() private exportingConfiguration = false;
 
   @state() private streamPermissionRefused = false;
   @state() private turnOffArmed = false;
@@ -347,8 +238,6 @@ export class BackupScreen extends LitElement {
   #leave?: LeaveCoordinator;
   #archiveScope?: DraftScope<ArchiveDraft>;
   #archiveMode?: ArchiveDraft["mode"];
-  #exportScope?: DraftScope<ExportDraft>;
-  readonly #exportOwner = {};
   #generation = 0;
 
   #archiveValue(): ArchiveDraft {
@@ -373,10 +262,6 @@ export class BackupScreen extends LitElement {
       retainCount: this.retainCount,
       retainDays: this.retainDays,
     };
-  }
-
-  #exportValue(): ExportDraft {
-    return { passphrase: this.configurationPassphrase, confirm: this.configurationConfirm };
   }
 
   #trackArchive(): void {
@@ -417,9 +302,34 @@ export class BackupScreen extends LitElement {
     }).scope;
   }
 
+  /** Another screen's address, seen on the way out of Backups, changes no page here. */
+  #followAddress(): void {
+    if (this.#url.read("dashboard") === "backup") this.view = this.#url.read("view");
+  }
+
+  protected override willUpdate(changed: PropertyValues): void {
+    const linkedPrint = new URL(location.href).searchParams.get("recovery-pack") === "make";
+    if (linkedPrint && this.view === null && this.canManage) {
+      // Before the card reads and drops the link's query, or the page would turn back into the front.
+      this.view = "pack";
+      void this.#url.write({ view: "pack" }, true);
+    }
+    const page = backupPage(this.view, this);
+    if (page === this.#page) return;
+    const moved = this.hasUpdated && changed.has("view");
+    this.#titleTakesFocus = moved && page !== null;
+    this.#left = moved ? this.#page : null;
+    this.#page = page;
+    if (page !== this.#asked) this.#asked = null;
+    if (!this.isConnected) return;
+    if (this.hasUpdated) this.#clear();
+    this.#start();
+  }
+
   protected override updated(changed: PropertyValues): void {
-    syncPageToast(this.renderRoot.querySelector("wt-toast.page-toast"));
     this.#trackArchive();
+    if (this.#titleTakesFocus) this.renderRoot.querySelector("h1")!.focus();
+    this.#titleTakesFocus = false;
     if (
       [
         "cloudOn",
@@ -436,49 +346,54 @@ export class BackupScreen extends LitElement {
       ].some((name) => changed.has(name))
     )
       this.#archiveScope?.changed();
-    if (changed.has("configurationPassphrase") || changed.has("configurationConfirm"))
-      this.#exportScope?.changed();
   }
 
   override connectedCallback(): void {
     super.connectedCallback();
+    this.#page = backupPage(this.view, this);
+    this.#start();
+  }
+
+  #start(): void {
     this.#leave = leaveCoordinatorFor(this);
-    this.#exportScope = this.#leave?.register<ExportDraft>({
-      id: this.#exportOwner,
-      current: () => this.#exportValue(),
-      snapshot: (value) => ({ ...value }),
-      equal: sameValue,
-      restore: (value) => {
-        this.configurationPassphrase = value.passphrase;
-        this.configurationConfirm = value.confirm;
-      },
-    });
     this.#trackArchive();
     this.actionFailure = null;
-    void this.#load();
+    if (this.#page !== null) void this.#load();
   }
 
   override disconnectedCallback(): void {
+    this.#clear();
+    super.disconnectedCallback();
+  }
+
+  /** Forgets what was typed, refused or begun, on leaving Backups or one of its pages. */
+  #clear(): void {
     this.#generation++;
-    this.backupRequested = false;
     this.#archiveScope?.dispose();
     this.#archiveScope = undefined;
     this.#archiveMode = undefined;
-    this.#exportScope?.dispose();
-    this.#exportScope = undefined;
     this.#leave = undefined;
-    this.configurationPassphrase = "";
-    this.configurationConfirm = "";
+    this.turnOffArmed = false;
+    this.secretDemanded = false;
+    this.evidenceOpen = false;
+    this.#feedback.reset();
+    this.#clearRefusals();
     this.custom = { ...this.custom, secretAccessKey: "" };
     this.#maskArchiveSecret();
     this.editSettings = false;
     this.submitting = false;
-    this.exportingConfiguration = false;
     this.configureAfterApply = false;
     this.reloadErrorCode = null;
     this.#savedBucket = null;
     this.streamPermissionRefused = false;
-    super.disconnectedCallback();
+  }
+
+  #clearRefusals(): void {
+    this.retentionRefused = false;
+    this.folderRefused = false;
+    this.cloudRefused = null;
+    this.customRefused = null;
+    this.formRefusal = null;
   }
 
   async #load(): Promise<void> {
@@ -578,11 +493,7 @@ export class BackupScreen extends LitElement {
 
   #checkForm(): boolean {
     this.#feedback.press();
-    this.retentionRefused = false;
-    this.folderRefused = false;
-    this.cloudRefused = null;
-    this.customRefused = null;
-    this.formRefusal = null;
+    this.#clearRefusals();
     if (!this.#retentionInvalid && !this.#timeMissing && !this.#destinationInvalid) return true;
     this.#focusFirstInvalidBox();
     return false;
@@ -714,30 +625,6 @@ export class BackupScreen extends LitElement {
     }
   }
 
-  async #runNow(): Promise<void> {
-    const status = this.status;
-    if (!this.canManage || !status?.enabled || !status.isPrimary) return;
-    if (status.activeRun || this.submitting) return;
-    this.backupRequested = false;
-    this.#disarmTurnOff();
-    this.actionFailure = null;
-    this.refreshError = null;
-    this.submitting = true;
-    const generation = this.#generation;
-    try {
-      await this.api.runBackupNow();
-      if (generation === this.#generation) this.backupRequested = true;
-    } catch (error) {
-      if (generation === this.#generation)
-        this.actionFailure = { code: codeOf(error), action: "run" };
-    } finally {
-      if (generation === this.#generation) {
-        this.submitting = false;
-        this.api.liveData.invalidate([{ type: "backup_status" }]);
-      }
-    }
-  }
-
   async #turnOff(): Promise<void> {
     if (this.submitting) return;
     if (!this.turnOffArmed) {
@@ -798,13 +685,7 @@ export class BackupScreen extends LitElement {
 
   #takeWriteAnswer(status: BackupStatusView): void {
     this.#writeAnswers++;
-    this.#packSettingsChanged();
     this.status = status;
-  }
-
-  /** A write here can put the recovery pack out of date, so its card reads its status again. */
-  #packSettingsChanged(): void {
-    this.renderRoot.querySelector("dashboard-recovery-pack-card")?.reload();
   }
 
   #disarmTurnOff(): void {
@@ -828,11 +709,7 @@ export class BackupScreen extends LitElement {
   #openSettings(): void {
     this.actionFailure = null;
     this.#feedback.reset();
-    this.retentionRefused = false;
-    this.folderRefused = false;
-    this.cloudRefused = null;
-    this.customRefused = null;
-    this.formRefusal = null;
+    this.#clearRefusals();
     if (this.status) this.#prefillFromStatus(this.status);
     this.editSettings = true;
   }
@@ -935,38 +812,6 @@ export class BackupScreen extends LitElement {
     this.folderRefused = false;
   }
 
-  #configurationFieldError(): string | null {
-    return exportFieldError(this.configurationPassphrase, this.configurationConfirm);
-  }
-
-  async #exportConfiguration(): Promise<void> {
-    if (this.exportingConfiguration) return;
-    this.#disarmTurnOff();
-    this.configurationFailure = null;
-    this.#configurationFeedback.press();
-    if (this.#configurationFieldError() !== null) {
-      void this.#configurationFeedback.focus(this.shadowRoot!);
-      return;
-    }
-    this.exportingConfiguration = true;
-    const submitted = this.#exportValue();
-    const generation = this.#generation;
-    const scope = this.#exportScope;
-    try {
-      const artifact = await this.api.exportConfiguration(submitted.passphrase);
-      if (generation !== this.#generation) return;
-      saveFile(artifact, exportFileName(this.status?.venueName ?? ""));
-      if (this.configurationPassphrase === submitted.passphrase) this.configurationPassphrase = "";
-      if (this.configurationConfirm === submitted.confirm) this.configurationConfirm = "";
-      scope?.commit({ passphrase: "", confirm: "" });
-      this.#configurationFeedback.reset();
-    } catch (error) {
-      if (generation === this.#generation) this.configurationFailure = { error };
-    } finally {
-      if (generation === this.#generation) this.exportingConfiguration = false;
-    }
-  }
-
   #setDaysMode(mode: "daily" | "weekdays"): void {
     this.daysMode = mode;
     if (this.cloudRefused === "schedule") this.cloudRefused = null;
@@ -980,57 +825,84 @@ export class BackupScreen extends LitElement {
   }
 
   override render(): TemplateResult {
+    const page = this.#page;
+    if (page === null)
+      return html`<dashboard-backup-front
+        .api=${this.api}
+        .canManage=${this.canManage}
+        .canDownload=${this.canDownload}
+        .onboardingIntent=${this.onboardingIntent}
+        .returnedFrom=${this.#left}
+        @backup-open=${({ detail }: CustomEvent<BackupOpen>) => {
+          this.#asked = detail.ask ? detail.page : null;
+          void this.#url.write({ view: detail.page });
+        }}
+      ></dashboard-backup-front>`;
+    const card = {
+      scheduled: () => this.#renderScheduled(),
+      continuous: () => this.#renderStream(),
+      pack: () => this.#renderPack("pack"),
+      keys: () => this.#renderPack("keys"),
+      export: () => this.#renderConfigurationExport(),
+    }[page]();
+    return html`${parentLink({
+        href: "/backup",
+        label: `${t("backup.title")} ›`,
+        landmark: t("backup.title"),
+        back: () => void this.#url.write({ view: null }),
+      })}
+      <h1 class="title" tabindex="-1">${t(BACKUP_PAGE_TITLES[page])}</h1>
+      ${keyed(page, card)}`;
+  }
+
+  #renderScheduled(): TemplateResult {
     const s = this.status;
     const refresh = this.refreshError;
     const readFailed = refresh !== null && refresh.code !== "authorization.not_permitted";
     const alertKey = this.actionFailure?.code ?? (readFailed ? null : refresh?.code);
-    const notice =
-      readFailed && !this.#reads.hides("status")
-        ? html`<div class="card read-failed">
-            ${dashboardReadNotice(refresh.error, () => this.#load(), t("backup.status_load_error"))}
-          </div>`
-        : nothing;
+    const notice = readFailed
+      ? html`<div class="card read-failed">
+          ${dashboardReadNotice(refresh.error, () => this.#load(), t("backup.status_load_error"))}
+        </div>`
+      : nothing;
     const denied = alertKey === "authorization.not_permitted";
-    const sharedDenial = !this.actionFailure && denied && this.streamPermissionRefused;
-    const feedback =
-      alertKey && !sharedDenial
-        ? html`
-            ${formMessage(codeMessage(alertKey))}
-            ${denied && !this.streamPermissionRefused && !this.#formNeedsAdmin ? this.#adminAction() : nothing}
-          `
-        : nothing;
+    const feedback = alertKey
+      ? html`
+          ${formMessage(codeMessage(alertKey))}
+          ${denied && !this.#formNeedsAdmin ? this.#adminAction() : nothing}
+        `
+      : nothing;
     return html`
-      <h1 class="title">${t("backup.title")}</h1>
-      <p><a class="guide" href=${guideHref("backups.overview")}>${t("backup.guide")}</a></p>
-      ${pageToast(this.backupRequested, t("backup.requested"), () => (this.backupRequested = false))}
-      ${this.#reads.notice()} ${s ? notice : nothing}
-      ${this.canManage ? html`<div class="card recovery-pack"><dashboard-recovery-pack-card .hideReadFailure=${this.#reads.hides("pack")} @backup-read-failure=${this.#reads.listen.pack} .openRequested=${new URL(location.href).searchParams.get("recovery-pack") === "make"} .api=${this.api} .canManage=${this.canManage} @recovery-pack-make=${() => this.#disarmTurnOff()}></dashboard-recovery-pack-card></div>` : nothing}
-      ${this.onboardingIntent === "prepare" || this.onboardingIntent === "live" ? this.#renderConfigurationExport() : nothing}
-      ${s ? this.#renderBody(s, feedback) : refresh === null ? this.#statusRead.render() : nothing}
-      ${!s ? notice : nothing} ${!s ? feedback : nothing}
+      ${notice}
+      ${s ? this.#renderBody(s, feedback) : refresh === null ? this.#statusRead.render() : feedback}
       <dashboard-backup-settings-evidence
         .api=${this.api}
         .open=${this.evidenceOpen}
         @evidence-close=${() => (this.evidenceOpen = false)}
       ></dashboard-backup-settings-evidence>
-      <div class="card">
-        ${
-          this.onboardingIntent === "demo"
-            ? html`<section aria-labelledby="stream-demo-title">
-                <h2 id="stream-demo-title">${t("stream.title")}</h2>
-                <p class="hint" data-test="stream-demo">${t("stream.demo")}</p>
-              </section>`
-            : html`<dashboard-stream-settings
-                  .api=${this.api}
-                  ?first-section=${!s && !this.canManage && sharedDenial}
-                  .hideReadFailure=${this.#reads.hides("stream")}
-                  @backup-read-failure=${this.#reads.listen.stream}
-                  @stream-permission-refused=${(event: CustomEvent<{ refused: boolean }>) => (this.streamPermissionRefused = event.detail.refused)}
-                ></dashboard-stream-settings>
-                ${this.streamPermissionRefused && !this.#formNeedsAdmin ? this.#adminAction() : nothing}`
-        }
-      </div>
     `;
+  }
+
+  #renderPack(section: "pack" | "keys"): TemplateResult {
+    return html`<div class="card recovery-pack">
+      <dashboard-recovery-pack-card
+        .section=${section}
+        .openRequested=${section === "pack" && (this.#asked === "pack" || new URL(location.href).searchParams.get("recovery-pack") === "make")}
+        .api=${this.api}
+        .canManage=${this.canManage}
+      ></dashboard-recovery-pack-card>
+    </div>`;
+  }
+
+  #renderStream(): TemplateResult {
+    return html`<div class="card">
+      <dashboard-stream-settings
+        .api=${this.api}
+        .openRequested=${this.#asked === "continuous"}
+        @stream-permission-refused=${(event: CustomEvent<{ refused: boolean }>) => (this.streamPermissionRefused = event.detail.refused)}
+      ></dashboard-stream-settings>
+      ${this.streamPermissionRefused ? this.#adminAction() : nothing}
+    </div>`;
   }
 
   get #formNeedsAdmin(): boolean {
@@ -1048,73 +920,16 @@ export class BackupScreen extends LitElement {
   }
 
   #renderConfigurationExport(): TemplateResult {
-    const fieldMessage = this.#configurationFeedback.attempted
-      ? this.#configurationFieldError()
-      : null;
-    const refusal = this.configurationFailure && exportRefusal(this.configurationFailure.error);
-    return html`
-      <section class="card" aria-labelledby="configuration-export-title">
-        <h2 id="configuration-export-title">${t("backup.configuration.title")}</h2>
-        <p class="hint">${t("backup.configuration.explanation")}</p>
-        <wt-input
-          data-test="configuration-passphrase"
-          name="configuration-passphrase"
-          type="password"
-          .passwordVisibility=${passwordVisibility()}
-          autocomplete="new-password"
-          required
-          error=${fieldMessage ?? ""}
-          label=${t("backup.configuration.passphrase")}
-          .value=${this.configurationPassphrase}
-          @wt-change=${(event: CustomEvent<{ value: string }>) => {
-            event.stopPropagation();
-            this.configurationPassphrase = event.detail.value;
-          }}
-        >
-        </wt-input>
-        <wt-input
-          data-test="configuration-confirm"
-          name="configuration-passphrase-confirmation"
-          type="password"
-          .passwordVisibility=${{ ...passwordVisibility(), show: t("account.show_password_confirmation"), hide: t("account.hide_password_confirmation") }}
-          autocomplete="new-password"
-          required
-          error=${fieldMessage ?? ""}
-          label=${t("backup.configuration.confirm")}
-          .value=${this.configurationConfirm}
-          @wt-change=${(event: CustomEvent<{ value: string }>) => {
-            event.stopPropagation();
-            this.configurationConfirm = event.detail.value;
-          }}
-        >
-        </wt-input>
-        <wt-form-actions data-test="configuration-actions" .error=${refusal?.message ?? ""}>
-          ${refusal?.review ? (this.canManageMenus ? html`<wt-button variant="secondary" slot="secondary" href=${refusal.review}>${t("menus.review_publish")}</wt-button>` : this.#adminAction()) : nothing}
-          <wt-button
-            variant="primary"
-            data-test="configuration-export"
-            ?disabled=${this.exportingConfiguration || fieldMessage !== null}
-            @click=${() => void this.#exportConfiguration()}
-            >${t("backup.configuration.download")}</wt-button
-          >
-        </wt-form-actions>
-      </section>
-    `;
+    return html`<dashboard-backup-configuration-export
+      .api=${this.api}
+      .venueName=${this.status?.venueName ?? ""}
+      .canManageMenus=${this.canManageMenus}
+    ></dashboard-backup-configuration-export>`;
   }
 
   #renderBody(s: BackupStatusView, feedback: TemplateResult | typeof nothing): TemplateResult {
     const writable = s.isPrimary;
     const showActions = writable && s.enabled && !this.editSettings && !this.configureAfterApply;
-    const runNow =
-      showActions && this.canManage
-        ? html`<wt-button
-            variant="secondary"
-            data-test="run-now"
-            ?disabled=${this.submitting || s.activeRun !== undefined}
-            @click=${() => void this.#runNow()}
-            >${t("backup.run_now")}</wt-button
-          >`
-        : nothing;
     const atTurnOff = showActions && this.actionFailure?.action === "off";
     return html`
       <div class="card" id="backup-body">
@@ -1132,7 +947,6 @@ export class BackupScreen extends LitElement {
             ? html`<p class="hint" data-test="not-primary">${t("backup.status.not_primary")}</p>`
             : nothing
         }
-        ${this.canDownload && writable ? html`<dashboard-backup-download .api=${this.api}>${runNow}</dashboard-backup-download>` : runNow}
         ${writable && (!s.enabled || this.configureAfterApply) ? this.#renderConfigure() : nothing}
         ${writable && s.enabled && this.editSettings ? this.#renderEditSettings() : nothing}
         ${
@@ -1173,30 +987,6 @@ export class BackupScreen extends LitElement {
                     >${s.storedDisabled ? t("backup.status.stored_off") : t("backup.status.off")}</span
                   >`
             }
-            <span role="status" data-test="backup-run-status">
-              ${
-                s.activeRun
-                  ? html`<span class="line"
-                      >${fill(
-                        s.activeRun.kind === "manual"
-                          ? "backup.status.manual_running"
-                          : "backup.status.scheduled_running",
-                        { time: formatRecentMinute(s.activeRun.startedAt, currentLocale()) },
-                      )}</span
-                    >`
-                  : s.runStoppedCode
-                    ? html`<span class="line stale"
-                        >${
-                          s.runStoppedCode === "backup.staging_space_low"
-                            ? t("backup.status.stopped_space_low")
-                            : s.runStoppedCode === "backup.settings_changed"
-                              ? t("backup.status.stopped_settings_changed")
-                              : alertMessage("backup.run_stopped", { errorCode: s.runStoppedCode })
-                        }</span
-                      >`
-                    : nothing
-              }
-            </span>
             ${
               s.loadErrorCode
                 ? html`<span class="line stale" data-test="load-failed"
@@ -1294,10 +1084,11 @@ export class BackupScreen extends LitElement {
       return html`<span class="line stale"
         >${t("backup.destination.unreadable")} ${codeMessage(r.readErrorCode)}</span
       >`;
-    const result = r?.uploadErrorCode
-      ? html`<span class="line stale"
-          >${t("backup.destination.failed")} ${codeMessage(r.uploadErrorCode)}</span
-        >`
+    const cause = r?.keyRefused
+      ? t("backup.fault.key_refused.reason")
+      : r?.uploadErrorCode && codeMessage(r.uploadErrorCode);
+    const result = cause
+      ? html`<span class="line stale">${t("backup.destination.failed")} ${cause}</span>`
       : r?.storedUnderCurrentKey
         ? html`<span class="line">${t("backup.destination.stored")}</span>`
         : nothing;

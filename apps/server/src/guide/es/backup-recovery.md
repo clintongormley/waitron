@@ -211,12 +211,12 @@ no puede diagnosticar el conflicto de configuración ni confirmar qué clave abr
 no sustituyas ninguno de los dos registros de claves basándote en este mensaje.
 
 Si las copias programadas están desactivadas porque no se pueden usar sus ajustes guardados, abre
-**Copias de seguridad** y lee el error junto al estado de las copias. Elige de nuevo los destinos
+**Copia programada** en **Copias de seguridad** y lee el error junto al estado de las copias. Elige de nuevo los destinos
 y el horario. **Activar las copias** sustituye los ajustes guardados; sal sin aplicarlos
 para conservarlos. Elige una carpeta de copias fuera de la carpeta scratch del servidor; los arranques vacían scratch para quitar las copias temporales. Si se rechaza una carpeta, corrígela antes de volver a aplicar. Aunque se guarden
 los ajustes, puede fallar su carga: comprueba el estado antes de confiar en una copia nueva.
 
-Si **Copias de seguridad** indica que no se pueden usar los ajustes guardados, elige **Lo que ha
+Si **Copias de seguridad** indica que no se pueden usar los ajustes guardados, abre **Copia programada** y elige **Lo que ha
 registrado el servidor**. El panel enumera las veces que el servidor no ha podido usar sus ajustes de
 copias guardados desde que se inició, de la más reciente a la más antigua y como máximo cinco, cada
 una con lo que falló: por ejemplo, el número de clave con que se cerraron los ajustes y los números
@@ -235,8 +235,8 @@ marcador nuevo antes, un encargado o administrador puede
 usar **Estado del servidor**, **Reiniciar el servidor** cuando no estéis atendiendo. Esto inicia una
 copia completa con un marcador nuevo; las cajas dejan de vender durante el reinicio.
 
-Si la copia continua indica que no se han podido usar sus ajustes de forma segura, elige
-**Cambiar la ubicación de la copia de seguridad** en **Copias de seguridad**. Corrige los campos señalados. **Probar** comprueba el acceso, la escritura segura y el cifrado sin cambiar los ajustes.
+Si la copia continua indica que no se han podido usar sus ajustes de forma segura, abre
+**Copia continua** en **Copias de seguridad** y elige **Cambiar la ubicación de la copia de seguridad**. Corrige los campos señalados. **Probar** comprueba el acceso, la escritura segura y el cifrado sin cambiar los ajustes.
 Lee un archivo de prueba con la clave correcta y comprueba que no se pueda leer con una clave incorrecta ni sin clave.
 Si el proveedor permite leer el archivo sin la clave correcta, elige otro proveedor.
 **Probar** también indica si los ajustes del proveedor bloquean las claves de cifrado proporcionadas por el cliente.

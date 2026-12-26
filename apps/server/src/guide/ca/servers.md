@@ -27,8 +27,8 @@ o [retiri el de reserva](servers.md#remove-a-spare).
 
 Abans de començar, comprova dues coses al servidor principal.
 
-- Cal una clau de còpia de seguretat per al servidor de reserva. Si no en tens, tria **Canvia la clau de les còpies** a la targeta **Paquet de recuperació** de **Còpies de seguretat**.
-- Desactiva **Còpia contínua a la teva ubicació de la còpia de seguretat**. El local només envia els canvis a una destinació alhora i el servidor de reserva ocuparà aquest lloc. Si vols afegir-lo, tria **Desactiva** sota aquest títol. La ubicació de la còpia de seguretat deixarà de rebre els canvis. En aquesta versió no els podrà tornar a rebre mentre hi hagi el servidor de reserva.
+- Cal una clau de còpia de seguretat per al servidor de reserva. Si no en tens, obre **Més** a **Còpies de seguretat**, entra a **Claus i comprovació** i tria **Canvia la clau de les còpies**.
+- Desactiva **Còpia contínua** a **Còpies de seguretat**. El local només envia els canvis a una destinació alhora i el servidor de reserva ocuparà aquest lloc. Si vols afegir-lo, tria **Desactiva** a la seva pàgina. La ubicació de la còpia de seguretat deixarà de rebre els canvis. En aquesta versió no els podrà tornar a rebre mentre hi hagi el servidor de reserva.
 
 També et cal un dispositiu amb la sessió iniciada al servidor principal amb un compte que pugui
 obrir **Sistema → Servidors**.
@@ -446,7 +446,7 @@ Mantén el servidor encès amb les dades mentre retorna els registres. Encara po
 des d’un terminal, però això esborra les dades del local encara que el retorn s’hagi aturat
 o no hagi acabat.
 
-Quan un servidor passi a ser el principal, obre **Còpies de seguretat** i comprova que totes
+Quan un servidor passi a ser el principal, obre **Còpia programada** a **Còpies de seguretat** i comprova que totes
 les carpetes de còpies siguin en aquest servidor.
 
 ## Connecta’t a Waitron Cloud durant la configuració {#setup-cloud-sign-in}

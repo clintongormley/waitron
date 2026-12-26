@@ -137,7 +137,7 @@ export class ResetThisBoxDialog extends LitElement {
               beforeInput: this.canExportConfiguration
                 ? html`<p>
                     ${t("servers.self_reset_export")}
-                    <a href="/backup">${t("nav.backup")}</a>.
+                    <a href="/backup/view/export">${t("nav.backup")}</a>.
                   </p>`
                 : nothing,
             })

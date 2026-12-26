@@ -206,6 +206,7 @@ it.each([
   ["getDailyClose", ["2026-09-11"], "devices"],
   ["getPlannedVsActual", ["2026-09-01", "2026-09-11"], "roster_versions"],
   ["listAlerts", [], "incidents"],
+  ["listAlerts", [], "backup_status"],
   ["listAlerts", [], "content_suggestion_jobs"],
   ["listAlerts", [], "content_suggestions"],
   ["listAlerts", [], "products"],
@@ -343,6 +344,7 @@ it("refreshes the open alerts passively and when incidents change", async () => 
     { type: "bill_kept_tips" },
     { type: "bill_reopenings" },
     { type: "incidents" },
+    { type: "backup_status" },
     { type: "content_suggestion_jobs" },
     { type: "content_suggestions" },
     ...[

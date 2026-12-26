@@ -1,5 +1,5 @@
 import { LiveData } from "@waitron/dashboard-kit";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
@@ -9,6 +9,10 @@ import "./backup-screen.js";
 import type { BackupScreen } from "./backup-screen.js";
 
 afterEach(cleanupWidgets);
+
+const testAddress = location.href;
+beforeEach(() => history.replaceState(null, "", "/backup/view/scheduled"));
+afterEach(() => history.replaceState(null, "", testAddress));
 
 const OFF_WITH_KEY: BackupStatusView = {
   enabled: false,

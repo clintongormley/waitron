@@ -1,5 +1,5 @@
 import { SUPPORTED_LOCALES } from "@waitron/shared";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, onTestFinished } from "vitest";
 import { userEvent } from "vitest/browser";
 import { LiveData } from "@waitron/dashboard-kit";
 import type { RecoveryPackStatus } from "./api/backup-api.js";
@@ -7,6 +7,8 @@ import type { DashboardApi } from "./api/client.js";
 import { DashboardApp } from "./dashboard-app.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 import { setLocale } from "./i18n/t.js";
+import { STATES, frontReads } from "./testing/backup-answers-fixture.js";
+import { deferred } from "./testing/backup-settings-evidence-fixture.js";
 
 afterEach(() => {
   cleanupWidgets();
@@ -50,7 +52,7 @@ async function mount(
       getVenueTheme: async () => ({ hash: "waitron", css: "", logo: null }),
       getLegalAbout: async () => ({ release: null, build: "test" }),
       getContentLanguages: async () => ({ defaultLanguage: "en", languages: ["en"] }),
-      listAlerts: async () => ({ visible: false, alerts: [] }),
+      listAlerts: async () => ({ visible: true, alerts: [] }),
       getDiskStop: async () => ({ stopped: false, deleted: null }),
       passkeySignals: async () => ({
         rpId: "localhost",
@@ -78,6 +80,7 @@ async function mount(
         recoveryKeySet: true,
         keyFingerprint: null,
       }),
+      getRecoveryPackStatus: async () => packStatus,
       logout: async () => {
         logouts++;
       },
@@ -90,21 +93,29 @@ async function mount(
   await expect.poll(() => app.shadowRoot!.querySelector("[data-test=account-menu]")).not.toBeNull();
   if (permissions.includes("system.manage"))
     expect(app.shadowRoot!.querySelector("[data-test=nav-backup]")).not.toBeNull();
-  if (path.endsWith("backup") && permissions.includes("system.manage"))
-    await expect
-      .poll(() => backup(app)?.shadowRoot?.querySelector("[data-test=destination]"))
-      .not.toBeNull();
   return { app, logouts: () => logouts, locales };
 }
 function backup(app: DashboardApp) {
   return app.shadowRoot!.querySelector("dashboard-backup-screen")!;
 }
 
+function front(app: DashboardApp) {
+  return backup(app)?.shadowRoot?.querySelector("dashboard-backup-front")?.shadowRoot;
+}
+async function openRow(app: DashboardApp, name: string) {
+  const row = () => front(app)?.querySelector(`[data-test=row-${name}]`);
+  await expect.poll(row).toBeTruthy();
+  const link = row()!.shadowRoot!.querySelector("a")!;
+  expect(link.getAttribute("href")).toBe(`/backup/view/${name}`);
+  link.click();
+  await expect.poll(() => location.pathname).toBe(`/backup/view/${name}`);
+}
+
 it.each([false, true])(
   "opens Backups and its recovery pack card only with system.manage=%s",
   async (allowed) => {
     const { app } = await mount(
-      "/backup",
+      "/backup/view/pack",
       allowed ? ["venue.view", "system.manage"] : ["venue.view"],
     );
     const screen = backup(app);
@@ -119,9 +130,12 @@ it.each([false, true])(
   },
 );
 function field(app: DashboardApp, name: string) {
-  return backup(app).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
-    `[data-test=${name}]`,
-  )!;
+  const screen = backup(app).shadowRoot!;
+  const inside = screen.querySelector("dashboard-backup-configuration-export")?.shadowRoot;
+  const selector = `[data-test=${name}]`;
+  return (screen.querySelector(selector) ??
+    inside?.querySelector(selector) ??
+    null) as HTMLElementTagNameMap["wt-input"];
 }
 async function enter(app: DashboardApp, name: string, value: string) {
   const input = field(app, name);
@@ -142,42 +156,54 @@ async function choose(app: DashboardApp, decision: "keep" | "discard") {
   await expect.poll(() => warning.open).toBe(false);
 }
 
-it("the actual dashboard sidebar keeps archive and export inputs until Discard", async () => {
-  const { app } = await mount();
-  const screen = backup(app);
-  const destination = await enter(app, "destination", "/mnt/edited");
-  const secret = await enter(app, "configuration-passphrase", "synthetic secret");
-  app.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-overview]")!.click();
-  await choose(app, "keep");
-  expect(location.pathname).toBe("/backup");
-  expect(destination.value).toBe("/mnt/edited");
-  expect(secret.value).toBe("synthetic secret");
-  app.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-overview]")!.click();
-  await choose(app, "discard");
-  await expect.poll(() => location.pathname).toBe("/overview");
-  expect(screen.isConnected).toBe(false);
-  await screen.updateComplete;
-  expect(secret.value).toBe("");
-});
+it.each([
+  ["scheduled", "destination", "/mnt/edited"],
+  ["export", "configuration-passphrase", "synthetic secret"],
+])(
+  "the actual dashboard sidebar and the link to Backups keep what was typed on %s until Discard",
+  async (view, name, typed) => {
+    const { app } = await mount(`/backup/view/${view}`);
+    await expect.poll(() => field(app, name)).not.toBeNull();
+    const screen = backup(app);
+    const input = await enter(app, name, typed);
+    app.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-overview]")!.click();
+    await choose(app, "keep");
+    expect(location.pathname).toBe(`/backup/view/${view}`);
+    expect(input.value).toBe(typed);
+    screen.shadowRoot!.querySelector<HTMLElement>("nav.parent-link a")!.click();
+    await choose(app, "keep");
+    expect(location.pathname).toBe(`/backup/view/${view}`);
+    expect(input.value).toBe(typed);
+    app.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-overview]")!.click();
+    await choose(app, "discard");
+    await expect.poll(() => location.pathname).toBe("/overview");
+    expect(screen.isConnected).toBe(false);
+    await screen.updateComplete;
+    expect(input.value).not.toBe(typed);
+  },
+);
 it("real Back keeps an export draft and accepted Back/Forward returns with empty credentials", async () => {
   const { app } = await mount("/overview");
   app.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-backup]")!.click();
+  await openRow(app, "export");
   await expect.poll(() => field(app, "configuration-passphrase")).not.toBeNull();
   const secret = await enter(app, "configuration-passphrase", "synthetic secret");
   history.back();
   await choose(app, "keep");
-  expect(location.pathname).toBe("/backup");
+  expect(location.pathname).toBe("/backup/view/export");
   expect(secret.value).toBe("synthetic secret");
   history.back();
   await choose(app, "discard");
-  await expect.poll(() => location.pathname).toBe("/overview");
-  history.forward();
   await expect.poll(() => location.pathname).toBe("/backup");
+  await expect.poll(() => focused(app)).toBe("row-export");
+  history.forward();
+  await expect.poll(() => location.pathname).toBe("/backup/view/export");
   await expect.poll(() => field(app, "configuration-passphrase")?.value).toBe("");
   expect(app.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
 });
 it("export drafts protect voluntary sign-out and language replacement before their requests", async () => {
-  const { app, logouts, locales } = await mount();
+  const { app, logouts, locales } = await mount("/backup/view/export");
+  await expect.poll(() => field(app, "configuration-passphrase")).not.toBeNull();
   const secret = await enter(app, "configuration-passphrase", "synthetic secret");
   app.shadowRoot!.querySelector<HTMLElement>("[data-test=logout]")!.click();
   await choose(app, "keep");
@@ -198,7 +224,8 @@ it("export drafts protect voluntary sign-out and language replacement before the
   await expect.poll(() => location.pathname).toBe("/");
 });
 it("forced expiry clears export credentials and cancels an unanswered leave decision", async () => {
-  const { app, logouts } = await mount();
+  const { app, logouts } = await mount("/backup/view/export");
+  await expect.poll(() => field(app, "configuration-passphrase")).not.toBeNull();
   const screen = backup(app);
   const secret = await enter(app, "configuration-passphrase", "synthetic secret");
   app.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-overview]")!.click();
@@ -219,6 +246,78 @@ it("forced expiry clears export credentials and cancels an unanswered leave deci
   window.dispatchEvent(event);
   expect(event.defaultPrevented).toBe(false);
 });
+
+/** What holds the focus on Backups: a row by its test name, else a title by its words. */
+function focused(app: DashboardApp) {
+  const at = backup(app).shadowRoot!.activeElement;
+  const inner = at?.localName === "dashboard-backup-front" ? at.shadowRoot!.activeElement : at;
+  return inner?.getAttribute("data-test") ?? inner?.textContent?.trim();
+}
+const linkBack = (app: DashboardApp) =>
+  backup(app).shadowRoot!.querySelector<HTMLElement>("nav.parent-link a");
+
+it.each([
+  ["scheduled", "Scheduled backup"],
+  ["continuous", "Continuous copy"],
+  ["pack", "Recovery pack"],
+  ["keys", "Keys and backup check"],
+  ["export", "Configuration export"],
+])("a press puts the focus on the title of %s, and returning on its row", async (name, title) => {
+  const { app } = await mount("/backup", undefined, frontReads({}));
+  for (const back of [() => linkBack(app)!.click(), () => history.back()]) {
+    await openRow(app, name);
+    await expect.poll(() => focused(app)).toBe(title);
+    back();
+    await expect.poll(() => focused(app)).toBe(`row-${name}`);
+    expect(front(app)!.querySelector(`[data-test=row-${name}]`)!.checkVisibility()).toBe(true);
+  }
+});
+it.each(["/backup", "/backup/view/keys"])(
+  "opening %s by its address moves no focus",
+  async (at) => {
+    const { app } = await mount(at, undefined, frontReads({}));
+    await expect.poll(() => front(app)?.querySelector(".card") ?? packCard(app)).toBeTruthy();
+    await backup(app).updateComplete;
+    expect(document.activeElement).toBe(document.body);
+  },
+);
+it("returning focuses the Backups title when the page has no row there", async () => {
+  const listAlerts = async () => ({ visible: false, alerts: [] });
+  const reads = { ...frontReads({}), listAlerts };
+  const { app } = await mount("/backup/view/scheduled", undefined, reads);
+  linkBack(app)!.click();
+  await expect.poll(() => front(app)?.querySelector(".form-message")).toBeTruthy();
+  expect(focused(app)).toBe("Backups");
+});
+it.each([
+  ["reaches the row once it is drawn", false],
+  ["stays where the person has moved it", true],
+])("while Backups loads, its title holds the focus, which then %s", async (_what, moves) => {
+  const elsewhere = document.body.appendChild(document.createElement("button"));
+  onTestFinished(() => elsewhere.remove());
+  const pack = deferred<RecoveryPackStatus>();
+  const reads = { ...frontReads({}), getRecoveryPackStatus: () => pack.promise };
+  const { app } = await mount("/backup/view/scheduled", undefined, reads);
+  linkBack(app)!.click();
+  await expect.poll(() => focused(app)).toBe("Backups");
+  if (moves) elsewhere.focus();
+  pack.resolve(packStatus);
+  await expect.poll(() => front(app)!.querySelector("[data-test=row-scheduled]")).toBeTruthy();
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  expect(focused(app)).toBe(moves ? undefined : "row-scheduled");
+  expect(document.activeElement === elsewhere).toBe(moves);
+});
+it("Print puts the focus in its window, and closing that on the page's title", async () => {
+  const { app } = await mount("/backup", undefined, frontReads(STATES["pack-old"]));
+  await expect.poll(() => front(app)?.querySelector("[data-test=mend]")).toBeTruthy();
+  front(app)!.querySelector("[data-test=mend]")!.shadowRoot!.querySelector("a")!.click();
+  const dialog = packMaker(app);
+  await expect.poll(() => dialog()?.open).toBe(true);
+  await expect.poll(() => focused(app)).not.toBe("Recovery pack");
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => dialog()?.open).toBe(false);
+  await expect.poll(() => focused(app)).toBe("Recovery pack");
+});
 const packStatus: RecoveryPackStatus = {
   latest: null,
   cloudMissing: false,
@@ -230,14 +329,11 @@ const packStatus: RecoveryPackStatus = {
   backupKey: null,
 };
 async function openPackLink() {
-  const { app } = await mount("/backup?recovery-pack=make", undefined, {
-    getRecoveryPackStatus: async () => packStatus,
-  });
+  const { app } = await mount("/backup?recovery-pack=make");
   const dialog = packMaker(app);
   await expect.poll(() => dialog()?.open).toBe(true);
   await userEvent.keyboard("{Escape}");
   await expect.poll(() => dialog()?.open).toBe(false);
-  await expect.poll(() => field(app, "configuration-passphrase")).not.toBeNull();
   return app;
 }
 function packCard(app: DashboardApp) {
@@ -252,6 +348,9 @@ function packMaker(app: DashboardApp) {
 }
 it("after the Recovery Pack link, leaving Backups with an unsaved export passphrase still asks", async () => {
   const app = await openPackLink();
+  backup(app).shadowRoot!.querySelector<HTMLElement>("nav.parent-link a")!.click();
+  await openRow(app, "export");
+  await expect.poll(() => field(app, "configuration-passphrase")).not.toBeNull();
   await enter(app, "configuration-passphrase", "synthetic secret");
   app.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-overview]")!.click();
   await choose(app, "discard");
@@ -263,64 +362,18 @@ it("after the Recovery Pack link, Overview drops the link's query and Backups do
   await expect.poll(() => location.pathname).toBe("/overview");
   expect(location.search).toBe("");
   app.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-backup]")!.click();
+  await openRow(app, "pack");
   await expect
     .poll(() => packCard(app)?.shadowRoot?.querySelector("[data-test=pack-status]"))
     .not.toBeNull();
   expect(packMaker(app)()?.open).toBe(false);
-});
-async function openPackLinkWithStatusHeld() {
-  let arrive!: (status: RecoveryPackStatus) => void;
-  const held = new Promise<RecoveryPackStatus>((resolve) => {
-    arrive = resolve;
-  });
-  const { app } = await mount("/backup?recovery-pack=make", undefined, {
-    getRecoveryPackStatus: () => held,
-  });
-  await expect.poll(() => field(app, "configuration-passphrase")).not.toBeNull();
-  return { app, arrive };
-}
-it("a Recovery Pack status that arrives while the leave question is open neither opens the pack maker nor keeps the link's query", async () => {
-  const { app, arrive } = await openPackLinkWithStatusHeld();
-  await enter(app, "configuration-passphrase", "synthetic secret");
-  app.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-overview]")!.click();
-  const warning = app.shadowRoot!.querySelector("wt-unsaved-changes")!;
-  await expect.poll(() => warning.open).toBe(true);
-  arrive(packStatus);
-  await expect
-    .poll(() => packCard(app)?.shadowRoot?.querySelector("[data-test=pack-status]"))
-    .not.toBeNull();
-  const card = packCard(app)!;
-  await card.updateComplete;
-  await card.shadowRoot!.querySelector("dashboard-recovery-pack-dialog")!.updateComplete;
-  expect.soft(packMaker(app)()?.open).toBe(false);
-  expect.soft(location.search).toBe("");
-  await choose(app, "keep");
-  expect(location.pathname).toBe("/backup");
-  expect(location.search).toBe("");
-  expect(packMaker(app)()?.open).toBe(false);
-  expect(card.shadowRoot!.querySelector("[data-test=make-recovery-pack]")).not.toBeNull();
 });
 it("leaving Backups before the Recovery Pack status loads does not carry the link's query", async () => {
-  const { app, arrive } = await openPackLinkWithStatusHeld();
+  const { app } = await mount("/backup?recovery-pack=make", undefined, {
+    getRecoveryPackStatus: () => new Promise(() => undefined),
+  });
+  await expect.poll(() => packCard(app)).toBeTruthy();
   app.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-overview]")!.click();
   await expect.poll(() => location.pathname).toBe("/overview");
   expect(location.search).toBe("");
-  arrive(packStatus);
-});
-it("a Recovery Pack status that arrives while Log out's unsaved-changes question is open does not open the pack maker", async () => {
-  const { app, arrive } = await openPackLinkWithStatusHeld();
-  await enter(app, "configuration-passphrase", "synthetic secret");
-  app.shadowRoot!.querySelector<HTMLElement>("[data-test=logout]")!.click();
-  const warning = app.shadowRoot!.querySelector("wt-unsaved-changes")!;
-  await expect.poll(() => warning.open).toBe(true);
-  arrive(packStatus);
-  await expect
-    .poll(() => packCard(app)?.shadowRoot?.querySelector("[data-test=pack-status]"))
-    .not.toBeNull();
-  const card = packCard(app)!;
-  await card.updateComplete;
-  await card.shadowRoot!.querySelector("dashboard-recovery-pack-dialog")!.updateComplete;
-  expect(packMaker(app)()?.open).toBe(false);
-  await choose(app, "keep");
-  expect(packMaker(app)()?.open).toBe(false);
 });

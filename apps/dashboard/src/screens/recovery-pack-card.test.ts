@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page } from "vitest/browser";
 import { encodeMasterKeyCode } from "@waitron/shared";
-import type { WtDialog, WtMasterKeyInput } from "@waitron/ui";
+import { LeaveController, type WtDialog, type WtMasterKeyInput } from "@waitron/ui";
 import { DashboardApi } from "../api/client.js";
 import type { OwnProfile } from "../api/account-api.js";
 import type { MadeRecoveryPack, RecoveryPackStatus } from "../api/backup-api.js";
@@ -10,6 +10,7 @@ import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { en, es } from "../i18n/strings.js";
 import { packReadyExpectedText } from "../i18n/backup-expected-words.js";
+import { deferred } from "../testing/backup-settings-evidence-fixture.js";
 import { cleanupWidgets, dialogClosed, mountWidget } from "../widgets/test-helpers.js";
 import type { RecoveryPackDialog } from "../widgets/recovery-pack-dialog.js";
 import type { RecoveryPackCard } from "./recovery-pack-card.js";
@@ -288,16 +289,6 @@ async function typeKey(
   await dialog.updateComplete;
 }
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (reason: unknown) => void;
-  const promise = new Promise<T>((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
-}
-
 const DAYS = {
   "en-GB": {
     made: "12 Oct",
@@ -507,61 +498,6 @@ describe("reading the status", () => {
     const panel = el.shadowRoot!.querySelector("[data-first-read-failed]")!.getBoundingClientRect();
     const action = el.shadowRoot!.querySelector(".pack-actions wt-button")!.getBoundingClientRect();
     expect(action.top - panel.bottom).toBeGreaterThanOrEqual(16);
-  });
-
-  it("draws no failed-load panel while another panel on the Backups screen stands for its read", async () => {
-    const api = stubApi(STATES["up to date"]);
-    api.getRecoveryPackStatus.mockRejectedValueOnce({ code: "server.internal" });
-    const { el } = await mountWidget<RecoveryPackCard>("dashboard-recovery-pack-card", {
-      api: api as unknown as DashboardApi,
-      canManage: true,
-      hideReadFailure: true,
-    });
-    await settle(el);
-    expect(el.shadowRoot!.querySelector("[data-test=pack-load-failed]")).toBeNull();
-    await el.retryRead();
-    await settle(el);
-    expect(api.getRecoveryPackStatus).toHaveBeenCalledTimes(2);
-    expect(line(el)).toContain(
-      fill("recovery_pack.up_to_date", { number: "3", date: "12 Oct", name: "Marta Puig" }),
-    );
-  });
-
-  it("tells the Backups screen, once each, when its read fails because the box cannot be reached and when it loads again", async () => {
-    const api = stubApi(STATES["up to date"]);
-    const first = deferred<RecoveryPackStatus>();
-    api.getRecoveryPackStatus
-      .mockReturnValueOnce(first.promise)
-      .mockRejectedValueOnce({ code: "connection.failed" });
-    const el = await mount(api);
-    const reports: unknown[] = [];
-    el.parentElement!.addEventListener("backup-read-failure", (event) =>
-      reports.push((event as CustomEvent).detail),
-    );
-    first.reject({ code: "connection.failed" });
-    await settle(el);
-    expect(reports).toEqual([{ unreachable: true }]);
-    await el.retryRead();
-    await settle(el);
-    expect(reports).toEqual([{ unreachable: true }]);
-    await el.retryRead();
-    await settle(el);
-    expect(reports).toEqual([{ unreachable: true }, { unreachable: false }]);
-  });
-
-  it("tells the Backups screen its read no longer fails once the card is taken away", async () => {
-    const api = stubApi(STATES["up to date"]);
-    api.getRecoveryPackStatus.mockRejectedValueOnce({ code: "connection.failed" });
-    const el = await mount(api);
-    const reports: unknown[] = [];
-    el.addEventListener("backup-read-failure", (event) =>
-      reports.push((event as CustomEvent).detail),
-    );
-    el.hideReadFailure = true;
-    await settle(el);
-    el.remove();
-    await el.updateComplete;
-    expect(reports).toEqual([{ unreachable: false }]);
   });
 
   it("hides the last answer's rows after a read fails, and Make then hands the dialog no status", async () => {
@@ -1105,14 +1041,6 @@ describe("making a pack", () => {
     expect(api.markRecoveryPackReceived).not.toHaveBeenCalled();
   });
 
-  it("tells the screen when Make is pressed", async () => {
-    const el = await mount(stubApi(STATES.none));
-    const pressed = vi.fn();
-    el.addEventListener("recovery-pack-make", pressed);
-    el.shadowRoot!.querySelector<HTMLElement>("wt-button[data-test=make-recovery-pack]")!.click();
-    expect(pressed).toHaveBeenCalledOnce();
-  });
-
   it("keeps the made pack's links when the status cannot be read afterwards, saying so as a read failure", async () => {
     const api = stubApi(STATES.none);
     const el = await mount(api);
@@ -1208,8 +1136,6 @@ it.each([
 it("Change the backup key opens the dialog on the next key, and a change reads the card again", async () => {
   const api = stubApi(status());
   const el = await mount(api);
-  const disarm = vi.fn();
-  el.addEventListener("recovery-pack-make", disarm);
   el.shadowRoot!.querySelector<HTMLElement>("wt-button[data-test=change-backup-key]")!.click();
   await settle(el);
   const dialog = el.shadowRoot!.querySelector("dashboard-backup-key-dialog")!;
@@ -1217,7 +1143,6 @@ it("Change the backup key opens the dialog on the next key, and a change reads t
   expect(words(dialog.shadowRoot!.querySelector("[data-test=intro]"))).toBe(
     fill("backup_key_dialog.text", { number: "4" }),
   );
-  expect(disarm).toHaveBeenCalledTimes(1);
   const reads = api.getRecoveryPackStatus.mock.calls.length;
   dialog.dispatchEvent(new CustomEvent("backup-key-changed", { bubbles: true, composed: true }));
   await expect.poll(() => api.getRecoveryPackStatus.mock.calls.length).toBe(reads + 1);
@@ -1430,6 +1355,20 @@ it("waits for the status before opening the linked maker", async () => {
   expect(dialog.isOpen).toBe(false);
 });
 
+it("does not open the linked maker when the status arrives during a leave question", async () => {
+  const [api, read] = [stubApi(), deferred<RecoveryPackStatus>()];
+  api.getRecoveryPackStatus.mockReturnValue(read.promise);
+  const el = await mount(api);
+  el.openRequested = true;
+  const { coordinator } = new LeaveController(el);
+  const draft = { id: {}, current: () => 0, snapshot: () => 0, restore() {}, equal: () => false };
+  coordinator.register(draft);
+  void coordinator.request({ scopes: "all", reason: "signout", proceed() {} });
+  read.resolve(status());
+  await expect.poll(() => line(el)).not.toBe("");
+  expect(dialogOf(el).isOpen).toBe(false);
+});
+
 it("opens the linked maker after the initial status read fails", async () => {
   const api = stubApi(STATES.none);
   api.getRecoveryPackStatus.mockRejectedValue({ code: "connection.failed" });
@@ -1516,4 +1455,56 @@ it("names the older key and shows the date only after a successful archive check
   await expect
     .poll(() => words(root.querySelector("[data-test=row-last-check] dd")))
     .toBe("1 Dec 2026 · 2026-10-02 · RW7M");
+});
+
+describe("one section on its own page", () => {
+  async function show(section: "pack" | "keys", overrides: Partial<RecoveryPackStatus> = {}) {
+    const el = await mount(
+      stubApi(
+        status({
+          latest: { number: 1, madeAt: MADE_AT, madeByName: "Mary Price" },
+          canCheckBackup: true,
+          lastBackupCheck: { at: MADE_AT, keyName: "2026-09-02 · QZJV" },
+          ...overrides,
+        }),
+      ),
+    );
+    el.section = section;
+    await settle(el);
+    const root = el.shadowRoot!;
+    return {
+      root,
+      rows: [...root.querySelectorAll<HTMLElement>("[data-test^=row-]")].map(
+        (row) => row.dataset.test,
+      ),
+      buttons: [...root.querySelectorAll<HTMLElement>(".pack-actions wt-button")].map(
+        (button) => button.dataset.test,
+      ),
+      line: words(root.querySelector("[data-test=pack-status]")),
+    };
+  }
+
+  const KEY_ROWS = ["row-master-key", "row-backup-key", "row-last-check"];
+  const KEY_BUTTONS = ["check-backup", "change-backup-key", "make-master-key"];
+  it.each([
+    ["the pack has its row and Print alone", "pack", {}, ["row-last"], ["make-recovery-pack"]],
+    ["the pack with no master key", "pack", { masterKey: null }, ["row-last"], ["make-master-key"]],
+    ["the keys have the check and both keys", "keys", {}, KEY_ROWS, KEY_BUTTONS],
+  ] as const)("%s, with no second heading", async (_name, section, overrides, rows, buttons) => {
+    const shown = await show(section, overrides);
+    expect(shown).toMatchObject({ rows, buttons });
+    expect(shown.root.querySelector("h2")).toBeNull();
+    if (section === "keys") expect(shown.line).toBe("");
+  });
+
+  it("the keys say which backups still use the older key, and the pack leaves that out", async () => {
+    const older = {
+      backupsUseOlderKey: true,
+      backupKey: { ...BACKUP_KEY, fromCurrentMasterKey: false },
+    };
+    const sentences = [t("recovery_pack.older_key"), t("recovery_pack.backup_key_old_master_key")];
+    expect((await show("keys", older)).line).toBe(sentences.join(""));
+    const { line } = await show("pack", older);
+    for (const sentence of sentences) expect(line).not.toContain(sentence);
+  });
 });

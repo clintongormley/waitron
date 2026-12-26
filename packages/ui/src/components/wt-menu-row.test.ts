@@ -7,6 +7,7 @@ import type { WtHelpTooltip } from "./wt-help-tooltip.js";
 import type { WtMenuRow } from "./wt-menu-row.js";
 import type { WtRowActions } from "./wt-row-actions.js";
 import "./wt-button.js";
+import "./wt-lozenge.js";
 import "./wt-menu-row.js";
 import "./wt-row-actions.js";
 
@@ -463,3 +464,104 @@ test("draws a busy label alone with its spinner, and marks a busy action's butto
   expect(button.hasAttribute("aria-busy")).toBe(false);
   expect(button.querySelector('[part~="trailing"]')).toBeNull();
 });
+
+test("with an address is a real link", async () => {
+  const row = (await mount(
+    '<wt-menu-row href="/backup/view/pack" label="Recovery pack" value="Made 20 Dec" chevron></wt-menu-row>',
+  )) as WtMenuRow;
+  const link = page.getByRole("link", { name: "Recovery pack Made 20 Dec", exact: true });
+  await expect.element(link).toHaveAttribute("href", "/backup/view/pack");
+  expect(row.shadowRoot!.querySelector("button")).toBeNull();
+  const style = getComputedStyle(link.element());
+  expect(style.textDecorationLine).toBe("none");
+  expect(style.color).toBe(getComputedStyle(row).color);
+  expect(link.element().getBoundingClientRect().width).toBe(row.getBoundingClientRect().width);
+});
+
+test("a link row is drawn the size of an action row", async () => {
+  const link = (await mount(
+    '<wt-menu-row href="/a" label="Guests" value="3" chevron></wt-menu-row>',
+  )) as WtMenuRow;
+  const action = (await mount(
+    '<wt-menu-row action label="Guests" value="3" chevron></wt-menu-row>',
+  )) as WtMenuRow;
+  const box = (row: WtMenuRow) => row.shadowRoot!.querySelector(".row")!.getBoundingClientRect();
+  expect(box(link).height).toBe(box(action).height);
+  expect(box(link).width).toBe(box(action).width);
+});
+
+test("a plain click on a link row reaches the screen's own handler, which can keep it in place", async () => {
+  const row = await mount('<wt-menu-row href="/elsewhere" label="Pack"></wt-menu-row>');
+  const clicked = vi.fn((event: Event) => event.preventDefault());
+  row.addEventListener("click", clicked);
+  await userEvent.click(page.getByRole("link", { name: "Pack" }));
+  expect(clicked).toHaveBeenCalledOnce();
+});
+
+test("a disabled link row has no address and ignores a click", async () => {
+  const row = await mount('<wt-menu-row href="/elsewhere" label="Pack" disabled></wt-menu-row>');
+  const clicked = vi.fn();
+  row.addEventListener("click", clicked);
+  const link = row.shadowRoot!.querySelector("a")!;
+  expect(link.hasAttribute("href")).toBe(false);
+  expect(link.getAttribute("aria-disabled")).toBe("true");
+  expect(getComputedStyle(link).cursor).toBe("not-allowed");
+  link.click();
+  expect(clicked).not.toHaveBeenCalled();
+});
+
+test("what is below is not part of the link's name", async () => {
+  await mount(
+    '<wt-menu-row href="/a" label="Off-box storage" value="Yesterday 02:52"><div slot="below"><wt-lozenge tone="danger">Failed</wt-lozenge> The storage did not answer in time.</div></wt-menu-row>',
+  );
+  const link = page.getByRole("link", { name: "Off-box storage Yesterday 02:52", exact: true });
+  await expect.element(link).toBeVisible();
+  await expect.element(page.getByText("The storage did not answer in time.")).toBeVisible();
+});
+
+test("draws what is below on its own full line, in line with the label, above the divider", async () => {
+  setHelpMode(true);
+  const row = (await mount(
+    '<wt-menu-row href="/a" label="A label long enough to wrap in a narrow row" chevron divider help="Help." help-label="Help: A"><div slot="below">Failed</div></wt-menu-row>',
+  )) as WtMenuRow;
+  host.style.width = "220px";
+  const below = row.querySelector("div")!;
+  await vi.waitFor(() => {
+    const link = row.shadowRoot!.querySelector("a")!.getBoundingClientRect();
+    const help = row.shadowRoot!.querySelector("wt-help-tooltip")!.getBoundingClientRect();
+    const words = textRects(below)[0]!;
+    expect(help.top).toBeLessThan(link.bottom);
+    expect(help.right).toBe(row.getBoundingClientRect().right);
+    expect(words.top).toBeGreaterThanOrEqual(link.bottom);
+    expect(words.left).toBe(row.shadowRoot!.querySelector(".label")!.getBoundingClientRect().left);
+    expect(row.getBoundingClientRect().bottom).toBeGreaterThan(words.bottom);
+  });
+});
+
+test("a row whose last thing below is taken away goes back to one line", async () => {
+  const row = await mount('<wt-menu-row href="/a" label="Pack"></wt-menu-row>');
+  const height = row.getBoundingClientRect().height;
+  const below = document.createElement("div");
+  below.slot = "below";
+  below.textContent = "Out of date";
+  row.append(below);
+  await vi.waitFor(() => expect(row.getBoundingClientRect().height).toBeGreaterThan(height));
+  below.remove();
+  await vi.waitFor(() => expect(row.getBoundingClientRect().height).toBe(height));
+});
+
+test.each(['action label="Pack"', 'href="/a" label="Pack"'])(
+  "a click on what is below a row with %s does not open it",
+  async (attributes) => {
+    const row = await mount(
+      `<wt-menu-row ${attributes}><button slot="below">Why?</button></wt-menu-row>`,
+    );
+    const opened = vi.fn();
+    const asked = vi.fn();
+    row.addEventListener("click", opened);
+    row.querySelector("button")!.addEventListener("click", asked);
+    await userEvent.click(page.getByRole("button", { name: "Why?" }));
+    expect(asked).toHaveBeenCalledOnce();
+    expect(opened).not.toHaveBeenCalled();
+  },
+);
