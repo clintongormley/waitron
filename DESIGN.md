@@ -1223,14 +1223,14 @@ file alone is in `docs/superpowers/specs/`.
   Approvals, a list that panel speaks for keeps its heading, with nothing under it when it has no
   rows. On Check card payments that panel also speaks for the open SumUp comparison, even when only the comparison could not reach the box, and its Try again repeats the comparison for the chosen day with the failed lists. The comparison's results stay greyed under it; its explanation, day field and Refresh comparison stay usable. A comparison that fails for another reason keeps its own panel above the comparison (A2147, #6568; plan cleared by the watcher, 20 Dec 2026 13:57; not an owner decision). On Approvals that panel also speaks for the staff names' failed read, whatever the reason. On Orders, a failed read of the Staff filter's names alone shows its panel under the page heading, 12 px above the filters, with the Orders rows under it usable; when the orders also fail, one panel in the table speaks for both and its Try again repeats both (the watcher, 20 Dec 2026 03:52 and 04:05, lane D's questions; A1799, #6504; not an owner decision). While an order's View details window is open, the window holds the Orders page's one panel, under its title and above the order or its grey shapes, for the order's own read and any failed orders or staff list. It says "Can't reach the box." when any of those reads cannot reach it, otherwise it names the order's failure first ("Order details could not be loaded.", «No se pudieron cargar los detalles del pedido.»), and its Try again repeats every failed read. The order details stay at full strength under it. While the order has not been read, the window is form width with grey shapes. A missing order shows "That bill was not found" as a plain line, with no Try again. Closing the window puts any list failure still open back on the page (A2147, #6568; the watcher, 20 Dec 2026 15:09; not an owner decision). Overview shows one panel for its two reads (the day's sales and the orders taking too long), under its heading and the day's date line, 12 px above the figures. It says "Can't reach the box." when either read could not reach it; otherwise it names the first that failed, sales first ("Sales could not be loaded." «No se pudieron cargar las ventas.»; "Orders taking too long could not be loaded." «No se pudieron cargar los pedidos que tardan demasiado.»). Its Try again repeats only the failed reads. What has loaded stays at full strength, and when one read recovers the panel names the one still failing. Orders taking too long is not drawn while its read has failed. Units shows one panel for the units list, the content languages and a Products window's list of products, whatever the reason. When the list's own read failed it is the table's panel; otherwise it sits under the page description, 12 px above the search, and the rows under it stay ungreyed and usable. It says "Can't reach the box." when any of those reads could not reach it, otherwise it names the first that failed, in that order ("Units could not be loaded.", "Languages could not be loaded.", "Products could not be loaded."). Its Try again repeats only the failed reads; after a Products window failed to open, it opens that window with focus on Close and adds no Back step. Save, Delete and Move keep their own messages. In a special day's hours editor, a failed read of the season's hours ("The season's hours could not be loaded." «No se ha podido cargar el horario de la temporada.») shows the panel at the top of the hours column, above the Paint row. Painting carries on while it shows, and Try again brings the season back behind the painted hours without saving them (A2147, #6576; cleared by the watcher 20 Dec 2026 13:57 and 15:09; not an owner decision). On
   Email, every read that cannot reach the box (the mail server settings, the daily report settings,
-  the inbox, the failed deliveries and the open message) shares one "Can't reach the box." panel directly under the page
+  the guest emails, the inbox, the failed deliveries and the open message) shares one "Can't reach the box." panel directly under the page
   heading, above the guide link, and its Try again repeats only those reads; a read that fails for
   another reason keeps its own panel where its content would be. While that panel speaks for them,
   the Mail server card is not drawn unless it already shows settings or its editor is open, the
   inbox is not drawn, and Couldn't deliver is not drawn when it has no rows, unless it holds the
   result of Resume sending, because its heading would read as a second failure (the watcher, 20 Dec
   2026 04:25, A2129, #6511; not an owner decision). The daily report keeps its heading and
-  introduction while that panel speaks for it. When the mail server settings fail for another
+  introduction while that panel speaks for it, and the Guest emails card its heading alone. When the mail server settings fail for another
   reason, their card says "The mail server settings could not be loaded." (the sentence, lane P's
   read 1, agreed by the watcher, 22 Dec 2026 10:08; A2225, #6797; not an owner decision). On Cloud
   services, every read that cannot reach the box (the status, the recovery requests, the plan, the
@@ -1691,7 +1691,7 @@ file alone is in `docs/superpowers/specs/`.
 
 This covers what goes through the venue's own mail server: a guest's receipts, invoices, corrections and copies, the email that says a collection order is ready ("Ready"), staff's emails that carry a code (invitation, new password, new PIN, change of email address), the box's warnings and AEAT certificate reminders to managers, the test email, the daily report, the monthly hours reminder, the missing clock times reminder, and the notices that someone's account, sign-in address or roles changed. Of the emails Waitron Cloud sends for a venue, it covers receipts, invoices, corrections and copies, Ready and the daily report. Cloud's other emails do not follow it yet. Drawn by `renderEmail` (`packages/ui-core/src/email.ts`).
 
-- **One layout:** the logo, the sender's name, what the email is, its main figure, its rows of details, then at most one button, and the privacy notice last. An email with a code greets the person in place of saying what it is ("Hola, Mar"); an invitation has their roles under the greeting, and the daily report has its day under the title. A warning, a reminder, a notice of a change and the test email have no main figure: the heading says what the email is about, starting with a capital and without the venue's name in front, then comes the text, then the button where there is one. No red and no warning sign. White ground, ordinary text colour, the device's font, 16 px side margins, one column up to 560 px wide.
+- **One layout:** the logo, the sender's name, what the email is, its main figure, the venue's own message on a collection receipt, its rows of details, then at most one button, and the privacy notice last. An email with a code greets the person in place of saying what it is ("Hola, Mar"); an invitation has their roles under the greeting, and the daily report has its day under the title. A warning, a reminder, a notice of a change and the test email have no main figure: the heading says what the email is about, starting with a capital and without the venue's name in front, then comes the text, then the button where there is one. No red and no warning sign. White ground, ordinary text colour, the device's font, 16 px side margins, one column up to 560 px wide.
 - **Rows of details** (the daily report's figures, the bank account before and now): the label on the left in ordinary weight, the value on the right in bold (600) with even-width digits, a thin line in the border colour above each row, 10 px above and below the words. A label never breaks inside a word; a long value wraps. The daily report's rows are Bills closed, Payments received, Tips, Deferred payments. Tips has its own row, not indented as drawn, because a tip can be kept today from money taken earlier (the watcher, 24 Dec 2026 18:39; not an owner decision). The bank account's rows: the watcher, 24 Dec 2026 19:50.
 - **A bill missing from the daily report:** when the box could not close a bill of that day, one paragraph stands between the main figure and the rows: "The box could not close order 42 at the end of the day. These totals may leave out some or all of it." («El servidor no pudo cerrar el pedido 42 al final del día. Puede que estos totales no incluyan una parte del pedido o el pedido entero.») It is ordinary text, 16 px, normal weight, in the email's text colour, 22 px under the main figure and 16 px above the rows, with no red, icon or box. Several bills share one paragraph: up to four order numbers, lowest first, then "and 3 more" («y 3 más»). It names only bills of the report's own day, which is the day a bill was opened or, if it is reopened, the day it was reopened. A bill closed or marked left unpaid before the email is prepared is not named: money staff take the next day counts on that day. An order placed for a later day follows the same rule, so only Alerts names it on the day it is wanted. With no bill to name there is no paragraph and no gap. The subject does not change. The plain text has the same paragraph in the same place. The daily report Waitron Cloud sends does not have it yet. (Its words, place and rule are lane P's, not owner decisions; A2425, #7309.)
 - **The sender:** the name is always written as text, once, bold, 20 px. With no logo, or with images blocked, the name stands alone and leaves no gap. The venue's own colours and fonts are not used.
@@ -1702,11 +1702,11 @@ This covers what goes through the venue's own mail server: a guest's receipts, i
 - **The privacy notice,** where a full invoice or correction carries one, comes last, whole, in ordinary text at the ordinary size, with its address and link drawn as links. It names the company that issued the invoice, as printed on it, not the trading name. Through Waitron Cloud it names the sender where the box has not sent the company. Staff's emails with a code end with a "Privacy notice" link where the venue has a privacy page.
 - **The button** is the primary button (Buttons), as wide as the text column, and says what it opens: "View order" («Ver pedido»), "Open Account settings" («Abre Configuración de la cuenta»), "Open Backups" («Abre Copias de seguridad»), "View full report" («Ver informe completo»), "Open Hours" («Abre Horas»). With nothing to open there is no button and no gap. The Dashboard's address in an invitation or new password email is a link shown as the address itself, not a button.
 - **An attached PDF** is shown by the mail app, in its own place. The email draws no box or button for it.
-- **Money and minus signs** follow Formats. The subject says what the email is, with its number where it has one. The daily report's is the name of its Dashboard page and the day: "Sales & takings · 23 Dec 2026".
+- **Money and minus signs** follow Formats. The subject says what the email is, with its number where it has one; on Ready, the venue's own words replace it. The daily report's is the name of its Dashboard page and the day: "Sales & takings · 23 Dec 2026".
 - **Dates and times:** a day alone, as in the daily report and the missing clock times reminder, is a Single day (Formats): "23 Dec 2026". When hours close, and when an account, sign-in address or role changed, is the full date, the time and the time zone: "24 Dec 2026 10:00 CET" (`mailTime`, `apps/server/src/mail-time.ts`; the watcher, 24 Dec 2026 21:09; not an owner decision). Times in the box's warnings, the bank account change among them, are still "24/12/2026 10:00".
 - **Dark:** the email carries the dark theme's colours, and stays readable where the mail app inverts colours or blocks images.
 - **Language:** the email states the language it is written in, for screen readers. A privacy notice in another language states its own. Waitron Cloud writes documents and the daily report in Spanish or English only, and Ready in English, Spanish, Catalan or Galician. A Catalan, Valencian, Galician or Basque invoice goes with a Spanish email.
-- **Plain text** goes with every email, with the same facts in the same order. Ready's keeps its approved two lines: the sentence with the number, then the venue's name. A certificate reminder's and the test email's is the sender's name, then the text. A warning's, a reminder's or a change notice's is the text alone. The heading of all of these is in the subject only. A backup warning's and the hours reminder's plain text writes out the address its button opens.
+- **Plain text** goes with every email, with the same facts in the same order. Ready's keeps its approved two lines: the sentence with the number, or the venue's own words in its place, then the venue's name. A certificate reminder's and the test email's is the sender's name, then the text. A warning's, a reminder's or a change notice's is the text alone. The heading of all of these is in the subject only. A backup warning's and the hours reminder's plain text writes out the address its button opens.
 - No small grey explaining sentences.
 - **Owner decision:** the drawings, 24 Dec 2026 13:02, "Yes, build it (Recommended)"; the built emails, 24 Dec 2026 16:34, "Yes, land it (Recommended)" (A2357, #7096); Ready in this look, with the venue's own name and logo even where a department has its own on receipts, 24 Dec 2026 17:39, "Yes, land it (Recommended)" (#7102); staff's emails with a code, from the invitation drawing of 13:02, 24 Dec 2026 18:36, "Yes, land it (Recommended)" (#7108); the box's warnings, certificate reminders and the test email in this look, 24 Dec 2026 21:21, "Yes, land it (Recommended)" (#7125); the daily report, the bank rows and staff's other notices, 24 Dec 2026 21:26, "Yes, land it (Recommended)" (#7131). The 4 px edge and the same logo as the PDF: the watcher, 24 Dec 2026 16:20 and 16:25. Waitron Cloud's documents, Ready and daily report in this look (waitron-cloud#1775): the drawings' decision covers emails from the box and from Cloud. The logo and the company's name on Cloud's documents (D786, #7277): the watcher, 26 Dec 2026 03:58; not an owner decision.
 
@@ -4107,6 +4107,33 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   want to search for their orders or bookings or other stuff like that". The look: owner, 24 Dec
   2026 17:37, "Yes, build it (Recommended)" (desk
   `done/20261224-1716-a-a2374-1-find-a-customer.md`). Built in #7216.
+- **System > Email, "Guest emails":** `~/waitron-campaign-h/receipts/a2358/drawings-4/` `ready-3`,
+  `ready-blank`, `ready-error`, `ready-long`, `ready-es`, `scroll`; the emails are `ready-guest`,
+  `ready-default-guest` and `receipt-guest`. Owner, 25 Dec 2026 11:13, "Yes, but make each email
+  collapsible." (desk `done/20261224-2302-h-a2358-email-words.md`); as built, 26 Dec 2026 10:35
+  (#7247). A card of its own straight after the Mail server card, as wide as it. It shows when the
+  venue has its own mail server saved, or on a development box, and never in Demo. It stays hidden
+  where email goes through Waitron Cloud, until Cloud carries the words; words already saved are
+  kept. Anyone who may manage the system can write them, and they come across at go-live (the
+  watcher, 26 Dec 2026 02:01 and 02:04; not owner decisions). Under the heading "Guest emails"
+  («Correos a clientes», not the drawing's «Correos para clientes»), "Order ready" («Pedido listo»)
+  and "Collection receipt" («Recibo de recogida») are each a `wt-disclosure` with a thin line above
+  it, closed at first, with no summary line; headings and boxes run the card's full content width. A
+  section with an error is open and cannot be closed. Each holds one box for each of its languages,
+  labelled "Message · Spanish": the menu's languages for Order ready, the receipt's for Collection
+  receipt. Each box is the ordinary tinted field, starts at two lines and grows with the text; the
+  label stays small at the top. Under each box, nearer to it than to the next, a row starts with a
+  small muted "Insert", then underlined links 16 px apart: Order number and Venue name for Order
+  ready; Receipt number, Total and Venue name for the receipt. A link puts its own name in braces at
+  the cursor, in the Dashboard's language, such as {order number}, and is faded while that part is in
+  the box. A blank Order ready box shows Waitron's words in muted text after the ↳ arrow; a blank
+  receipt box shows only its label. A message may not be longer than 300 characters or hold a web
+  address, and one for Order ready may not hold a line break. An error is a red label, a red bottom
+  line and a small red sentence under the box, above the Insert row, with "1 field is not valid." in
+  red above Save. One Save at the right for the whole card, grey until a word changes and while a box
+  has an error, otherwise teal; on a phone it stays at the bottom of the screen while the card
+  scrolls. No Cancel, no preview and no explaining sentence. Set aside: the always-open sections, and
+  the larger logo in the Order ready emails.
 
 ### Guest, box and form pages
 
@@ -4421,16 +4448,24 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   the owner, 24 Dec 2026 09:54 (#7092); the second in its look, 24 Dec 2026 17:39 (#7102). No guest
   can use it yet. The receipt email is the one in Patterns, "Emails", with **View order** («Ver
   pedido») as its button to the order's page, in the receipt's language, Basque included («Ikusi
-  eskaera»). The formatted version shows no address; the plain-text version writes it on its own
+  eskaera»). The venue's own message, where it has written one in that language, stands between the
+  total and the button, on the receipt only and not on a full invoice or a correction, and is left
+  out when the receipt goes to an address other than the order's or the order's link no longer
+  works. With none, there is no message and no gap. The formatted version shows no address; the plain-text version writes it on its own
   line under the label. The receipt goes without the link when the box has no public address or the
   order's link no longer works, when it is sent to an address other than the order's, and through
   Waitron Cloud until Cloud says it accepts these emails. The second email also follows Patterns,
   "Emails", from the venue's own mail server or from Waitron Cloud. It has no link and no
-  PDF, and is in the language the guest's page was showing: English, Spanish, Catalan or Galician.
+  PDF, and is in the language of the menu the guest ordered from. Where neither the venue nor
+  Waitron has words in it, it is in the venue's default language, or in English where Waitron lacks
+  that too.
   Its subject is "Your order 42 is ready" («Tu pedido 42 está listo»). The formatted version shows
   the venue's logo (not from Waitron Cloud) and name, "Your order is ready" («Tu pedido está listo»), then "Your number" («Tu
   número») above a large 42. The plain-text version is the subject's sentence, with the venue's name
-  on its own line. The number has no "No.", as on the guest's page. It goes about 30 seconds after
+  on its own line. Where the venue has written its own words in that language, they replace the
+  subject, the heading and the plain-text sentence. They need not include the number; the formatted
+  version shows the large 42 either way. Waitron Cloud does not carry the venue's words yet. The
+  number has no "No.", as on the guest's page. It goes about 30 seconds after
   the whole order is ready to hand over, or after the promised time when there is nothing to cook,
   once, and never after hand-over or cancelling; Cloud sends it under the same condition as the
   link. **System → Email** lists one that could not be delivered as "Order ready" («Pedido listo»).
