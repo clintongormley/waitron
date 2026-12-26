@@ -257,7 +257,7 @@ export interface RefundPayment {
 
 /**
  * How the payment goes back, for the profile check a refund makes before its transaction: in cash,
- * a booking's payment too, to a card keyed on a separate terminal (a `manual` provider row), or to a
+ * a booking's payment too unless it goes outside Waitron, which skips the check, to a card keyed on a separate terminal (a `manual` provider row), or to a
  * card on a connected reader. `undefined` when the bill has no such payment, which the refund itself
  * then refuses. No update in the tree sets a payment's `method` or its provider
  * row's `provider`.

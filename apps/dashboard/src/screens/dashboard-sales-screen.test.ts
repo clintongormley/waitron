@@ -1352,7 +1352,7 @@ describe("dashboard-sales-screen", () => {
     expect(root.querySelector('[aria-sort="ascending"]')?.getAttribute("part")).toBe("column-rate");
   });
 
-  it.each(["en-GB", "es-ES", "ca-ES", "gl-ES"])(
+  it.each(["en-GB", "es-ES", "ca-ES", "gl-ES", "eu-ES"])(
     "names a booking's payment and its refund by tender in %s",
     async (locale) => {
       const byMethod = [

@@ -58,6 +58,7 @@ export const basqueHandoverIntervals = {
   "copied_bills.diff.refund": "Itzulketa",
   "copied_bills.diff.voucher": "Bonoa",
   "copied_bills.diff.other": "Bestelakoa",
+  "copied_bills.diff.outside_waitron": "Waitronetik kanpo",
   "copied_bills.diff.deferred": "Geroratua",
   "copied_bills.diff.view": "Ikusi ordainketa-aldeak",
   "copied_bills.title": "Aldaketa edo leheneratze baten aurreko kontuak",
