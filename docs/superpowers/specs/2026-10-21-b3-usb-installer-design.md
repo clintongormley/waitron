@@ -336,6 +336,10 @@ is left exactly as it was.
 
 ### 5.4 The release it installs
 
+> 2026-12-27. The [installer release check](../plans/2026-12-26-k-b3-release-check.md)
+> reads the disk and minimum installer version from a second signed document,
+> `waitron-installer.json`. This keeps the existing container list format for installed boxes.
+
 The installer reads the **release list** attached to the newest GitHub Release, checks its
 signature against the keys on the stick (§14), and downloads the ready-made disk that list names,
 checking its checksum. **The clock's time instant comes first; the venue's time zone is separate

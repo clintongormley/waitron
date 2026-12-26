@@ -253,3 +253,27 @@ it("refuses a non-byte stream without releasing the buffer", async () => {
     answer: { outcome: "unavailable", releaseVersion: null },
   });
 });
+
+it("reports an old stick even if the signed release adds another image", () => {
+  const { current, keys, document } = fixture();
+  const future = { ...release, images: { ...release.images, extra: "sha256:" + "d".repeat(64) } };
+  const list = signed(future, current.privateKey);
+  const check = (bytes) =>
+    checkInstallerRelease("v1.2.3", bytes, document({ minimumInstaller: 2 }), keys);
+  expect(check(list)).toEqual({ outcome: "installer-too-old", releaseVersion: "1.2.3" });
+  expect(check(signed({ ...future, kind: "offer" }, current.privateKey))).toEqual(refusal);
+  expect(check(signed(future, pair().privateKey))).toEqual(refusal);
+  expect(checkInstallerRelease("v1.2.3", list, document(), keys)).toEqual(refusal);
+});
+
+it("refuses a list for a different version even if the disk matches the tag", () => {
+  const { current, keys, document } = fixture();
+  const list = signReleaseList({ ...release, version: "1.2.4" }, current.privateKey);
+  expect(checkInstallerRelease("v1.2.3", list, document(), keys)).toEqual(refusal);
+});
+
+it("stops counting at 2 GiB before hashing the excess", async () => {
+  await expect(buildInstallerRelease(release, [{ byteLength: 2 ** 31 }], 1)).rejects.toThrow(
+    "Installer disk too large",
+  );
+});

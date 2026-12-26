@@ -73,15 +73,15 @@ export async function buildInstallerRelease(release, disk, minimumInstaller) {
   });
 }
 
-function readInstaller(bytes, keys) {
+function readDocument(bytes, keys) {
   if (!Array.isArray(keys) || keys.length !== 2 || !keys[0] || !keys[1])
     throw new Error("Expected both installer keys");
-  if (bytes.byteLength > MAX_SIGNED_RELEASE_BYTES) throw new Error("Installer file exceeds 16 KiB");
+  if (bytes.byteLength > MAX_SIGNED_RELEASE_BYTES) throw new Error("Signed file exceeds 16 KiB");
   return readSignedPayload(bytes, keys);
 }
 
 export function verifyInstallerRelease(bytes, keys) {
-  return checkedFields(readInstaller(bytes, keys));
+  return checkedFields(readDocument(bytes, keys));
 }
 
 function answer(outcome, releaseVersion = null) {
@@ -91,10 +91,13 @@ function answer(outcome, releaseVersion = null) {
 export function checkInstallerRelease(tag, list, document, keys) {
   try {
     const version = versionFromTag(tag);
-    const value = readInstaller(document, keys);
-    const release = verifyReleaseList(list, keys);
+    const value = readDocument(document, keys);
     checkIdentity(value);
+    // Future releases can add fields to either document. Check both identities first.
+    const tooOld = value.minimumInstaller > INSTALLER_VERSION;
+    const release = tooOld ? readDocument(list, keys) : verifyReleaseList(list, keys);
     if (
+      release.kind !== "release" ||
       version !== release.version ||
       value.version !== version ||
       value.sourceSha !== release.sourceSha ||
@@ -102,8 +105,7 @@ export function checkInstallerRelease(tag, list, document, keys) {
     )
       return answer("signature");
 
-    // A newer stick may understand disk fields this one must refuse.
-    if (value.minimumInstaller > INSTALLER_VERSION) return answer("installer-too-old", version);
+    if (tooOld) return answer("installer-too-old", version);
     const { asset, size, sha256 } = checkedFields(value);
     return { asset, checkDisk: once((chunks) => checkDisk(chunks, size, sha256)) };
   } catch {
@@ -120,18 +122,19 @@ function once(action) {
 }
 
 async function checkDisk(chunks, size, sha256) {
+  const bytes = Buffer.alloc(size);
+  const hash = createHash("sha256");
   try {
-    const bytes = Buffer.alloc(size);
     let offset = 0;
     for await (const chunk of chunks) {
       if (!(chunk instanceof Uint8Array)) return { answer: answer("unavailable") };
       if (chunk.byteLength > size - offset) return { answer: answer("too-large") };
       bytes.set(chunk, offset);
+      hash.update(bytes.subarray(offset, offset + chunk.byteLength));
       offset += chunk.byteLength;
     }
     if (offset !== size) return { answer: answer("truncated") };
-    if (createHash("sha256").update(bytes).digest("hex") !== sha256)
-      return { answer: answer("checksum") };
+    if (hash.digest("hex") !== sha256) return { answer: answer("checksum") };
     return { answer: answer("verified"), read: once(() => bytes) };
   } catch {
     return { answer: answer("unavailable") };
