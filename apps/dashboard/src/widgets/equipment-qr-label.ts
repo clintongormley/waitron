@@ -6,7 +6,6 @@ import { printEquipmentLabel, type EquipmentLabelContent } from "@waitron/ui/src
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-modal.js";
-import "@waitron/ui/src/components/wt-row-actions.js";
 import { formatEquipmentCode, type EquipmentKind } from "@waitron/shared";
 import type { DashboardApi } from "../api/client.js";
 import type { Printer } from "../api/printing-api.js";
@@ -19,23 +18,15 @@ import { FirstListRead } from "./first-list-read.js";
 import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
+import { menuButtonStyles, printerMenu } from "./printer-menu.js";
 
 @customElement("dashboard-equipment-qr-label")
 export class EquipmentQrLabel extends LitElement {
   static override styles = [
     baseStyles,
     dashboardReadNoticeStyles,
+    menuButtonStyles,
     css`
-      .print-control {
-        position: relative;
-      }
-      .print-control.pending wt-button {
-        visibility: hidden;
-      }
-      .print-control wt-placeholder {
-        position: absolute;
-        inset: 0;
-      }
       figure {
         margin: 0;
         display: grid;
@@ -69,17 +60,6 @@ export class EquipmentQrLabel extends LitElement {
       }
       .message.printed {
         margin-block-start: var(--wt-space-3);
-      }
-      /* The trigger looks like the wt-button it stands in for. */
-      wt-row-actions::part(trigger) {
-        padding: var(--wt-space-2) var(--wt-space-4);
-        border: 1px solid transparent;
-        background: var(--wt-color-primary);
-        color: var(--wt-color-on-primary);
-        font-weight: var(--wt-font-weight-bold);
-      }
-      wt-row-actions::part(trigger):hover {
-        background: var(--wt-color-primary-hover);
       }
     `,
   ];
@@ -272,25 +252,13 @@ export class EquipmentQrLabel extends LitElement {
           >${t("equipment.print")}</wt-button
         >
       </div>`;
-    return html`<wt-row-actions data-test="print-equipment-label" label=${t("equipment.print")}>
-      <span slot="trigger">${t("equipment.print")} ▾</span>
-      ${this.printers.map(
-        (printer) =>
-          html`<wt-button
-            icon="menu-print"
-            data-test=${`print-label-on-${printer.id}`}
-            @click=${() => void this.#send(printer)}
-            >${printer.name}</wt-button
-          >`,
-      )}
-      ${this.printers.length === 0 ? nothing : html`<hr part="menu-divider" />`}
-      <wt-button
-        icon="menu-print"
-        data-test="print-label-on-this-computer"
-        @click=${() => this.#printHere()}
-        >${t("equipment.print_here")}</wt-button
-      >
-    </wt-row-actions>`;
+    return printerMenu(
+      t("equipment.print"),
+      "print-equipment-label",
+      this.printers,
+      t("equipment.print_here"),
+      (printer) => (printer ? void this.#send(printer) : this.#printHere()),
+    );
   }
 
   override render(): TemplateResult {

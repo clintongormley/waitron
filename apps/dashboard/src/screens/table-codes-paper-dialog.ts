@@ -3,16 +3,19 @@ import { customElement, property, state } from "lit/decorators.js";
 import {
   signInInPlace,
   type DashboardPermissionContinuation,
+  type TableCodesPrinter,
   type TableCodesProvider,
   type TableCodesTable,
   type TableCodesZone,
 } from "@waitron/dashboard-kit";
-import { baseStyles, fieldFeedbackStyles } from "@waitron/ui";
+import { compareLabels } from "@waitron/shared";
+import { baseStyles, fieldFeedbackStyles, type WtButton, type WtRowActions } from "@waitron/ui";
 import { requiredMarker } from "@waitron/ui-core/field-styles";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
+import "@waitron/ui/src/components/wt-placeholder.js";
 import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { togglePill, togglePillStyles } from "@waitron/ui/src/toggle-pill.js";
@@ -24,6 +27,7 @@ import {
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
+import { menuButtonStyles, printerMenu } from "../widgets/printer-menu.js";
 
 /** A signed-in account change can redraw the page, so what was picked crosses it as a hand-over. */
 export const CARRIED_PAPER = "table-codes.paper";
@@ -50,6 +54,7 @@ export class TableCodesPaperDialog extends LitElement {
     togglePillStyles,
     dashboardReadNoticeStyles,
     FirstListRead.styles,
+    menuButtonStyles,
     css`
       .fields {
         display: grid;
@@ -83,6 +88,11 @@ export class TableCodesPaperDialog extends LitElement {
   @state() private codes?: ReadonlyMap<string, readonly TableCodesTable[]>;
   @state() private reading = true;
   @state() private failure?: { error: unknown };
+  @state() private printers: readonly TableCodesPrinter[] = [];
+  @state() private readingPrinters = false;
+  @state() private printersFailure?: { error: unknown };
+  /** How many labels the last print queued on a receipt printer. */
+  @state() private queued = 0;
   /** The ids of the tables picked by hand; undefined means All, and empty means none. */
   @state() private picked?: ReadonlySet<string>;
   @state() private busy = false;
@@ -91,7 +101,9 @@ export class TableCodesPaperDialog extends LitElement {
   /** The permission a refusal named, which the next press signs in for. */
   @state() private refused?: string;
   #replaced?: CarriedPaper;
+  #reads = 0;
   readonly #firstRead = new FirstListRead(this, () => this.reading);
+  readonly #printerRead = new FirstListRead(this, () => this.readingPrinters);
 
   override connectedCallback() {
     super.connectedCallback();
@@ -100,6 +112,7 @@ export class TableCodesPaperDialog extends LitElement {
     if (!this.#replacing && !this.#zone) this.zoneId = null;
     this.picked = this.tables && new Set(this.tables);
     void this.#firstCodes();
+    if (!this.#replacing) void this.#firstPrinters();
   }
 
   get #replacing() {
@@ -137,9 +150,27 @@ export class TableCodesPaperDialog extends LitElement {
     }
   };
 
-  async #readCodes(): Promise<boolean> {
+  async #firstPrinters() {
+    this.readingPrinters = true;
+    this.printersFailure = undefined;
+    try {
+      this.printers = await this.provider.readPrinters();
+    } catch (error) {
+      this.printersFailure = { error };
+    } finally {
+      this.readingPrinters = false;
+    }
+  }
+
+  /** The pressed button is gone while the printers are read, so focus moves to Cancel. */
+  #retryPrinters() {
+    this.renderRoot.querySelector<WtButton>("[slot=cancel]")?.focus();
+    void this.#firstPrinters();
+  }
+
+  async #readCodes(turn = ++this.#reads): Promise<boolean> {
     const read = await this.provider.readCodes(this.zones.map(({ id }) => id));
-    if (!read) return false;
+    if (!read || turn !== this.#reads) return !!read;
     this.codes = new Map(read.map(({ zoneId, tables }) => [zoneId, tables]));
     this.picked = this.picked && new Set(this.#chosen.map(({ id }) => id));
     return true;
@@ -150,7 +181,8 @@ export class TableCodesPaperDialog extends LitElement {
     this.refused = this.permissionContinuation && refusedPermission(error);
   }
 
-  #clearRefusal() {
+  #clearOutcome() {
+    this.queued = 0;
     this.error = "";
     this.refused = undefined;
   }
@@ -159,46 +191,74 @@ export class TableCodesPaperDialog extends LitElement {
     this.zoneId = value === ALL_ZONES ? null : value;
     this.picked = this.#replacing && this.zoneId !== null ? new Set() : undefined;
     // A missing address is every zone's, so its sentence stays.
-    if (this.codes) this.#clearRefusal();
+    if (this.codes) this.#clearOutcome();
   }
 
   #pick(id: string) {
     const picked = new Set(this.picked);
     if (!picked.delete(id)) picked.add(id);
     this.picked = picked.size || this.#replacing ? picked : undefined;
-    this.#clearRefusal();
+    this.#clearOutcome();
   }
 
-  async #print() {
-    const zone = this.#zone;
-    const chosen = zone ? [zone] : this.zones;
-    const tables = zone && this.picked ? { tables: this.#chosen.map(({ label }) => label) } : {};
+  /** Prints the A4 sheet, or a label for each table on the receipt printer given. */
+  async #print(printer?: TableCodesPrinter) {
+    if (this.busy) return;
     this.busy = true;
-    this.#clearRefusal();
+    this.#clearOutcome();
     try {
-      const result = await this.provider.print(chosen.map(({ id }) => ({ zoneId: id, ...tables })));
+      const result = await (printer ? this.#queueOn(printer) : this.#printSheet());
       if (result === "printed") this.printed = true;
       else this.error = t(`table_codes.${result}`);
-      // A list that cannot be read again stays as it was.
-      if (result !== "no_address") await this.#readCodes().catch(() => {});
+      if (result !== "no_address") void this.#readCodes().catch(() => {});
     } catch (error) {
       this.#refuse(error);
+      this.#readAgainAfter(error);
     } finally {
       this.busy = false;
     }
+    await this.#refocusPrint();
+  }
+
+  async #queueOn(printer: TableCodesPrinter) {
+    const tables = [...this.#chosen].sort((a, b) => compareLabels(a.label, b.label));
+    const ids = tables.map(({ id }) => id);
+    this.queued = await this.provider.printOn(printer.id, ids);
+    return this.queued ? "printed" : "no_address";
+  }
+
+  #printSheet() {
+    const zone = this.#zone;
+    const chosen = zone ? [zone] : this.zones;
+    const tables = zone && this.picked ? { tables: this.#chosen.map(({ label }) => label) } : {};
+    return this.provider.print(chosen.map(({ id }) => ({ zoneId: id, ...tables })));
+  }
+
+  /** Print changes between a button and a menu, taking the one focus was on away with it. */
+  async #refocusPrint() {
+    await this.updateComplete;
+    const control = this.renderRoot.querySelector<WtButton | WtRowActions>("[data-test=print]");
+    await control?.updateComplete;
+    if (this.shadowRoot!.activeElement === null) control?.focus();
+  }
+
+  /** Reads again the list that named what is gone, without holding the window. */
+  #readAgainAfter(error: unknown) {
+    const code = codeOf(error);
+    if (code === "table.not_found") void this.#readCodes().catch(() => {});
+    if (code === "printer.not_found") void this.#firstPrinters().then(() => this.#refocusPrint());
   }
 
   async #replace() {
     this.busy = true;
-    this.#clearRefusal();
+    this.#clearOutcome();
     try {
       await this.provider.replace(this.#chosen.map(({ id }) => id));
       this.#replaced = this.#choice;
       this.renderRoot.querySelector("wt-dialog")?.closeAfter("saved");
     } catch (error) {
       this.#refuse(error);
-      // A list that cannot be read again stays as it was.
-      if (codeOf(error) === "table.not_found") await this.#readCodes().catch(() => {});
+      this.#readAgainAfter(error);
     } finally {
       this.busy = false;
     }
@@ -214,7 +274,7 @@ export class TableCodesPaperDialog extends LitElement {
       key: CARRIED_PAPER,
       value: this.#choice,
     });
-    if (outcome === "signed-in") this.#clearRefusal();
+    if (outcome === "signed-in") this.#clearOutcome();
     this.busy = false;
     if (this.isConnected) continuation.takeHandOver(CARRIED_PAPER);
   }
@@ -226,20 +286,22 @@ export class TableCodesPaperDialog extends LitElement {
     else if (this.#chosen.length) void (this.#replacing ? this.#replace() : this.#print());
   }
 
-  /** All zones lists no tables, so its read draws no shapes. */
-  #waiting() {
-    if (this.#zone) return this.#firstRead.render();
-    return this.#firstRead.view === "waiting"
-      ? firstReadNotice("waiting", readStateCopy(currentLocale()), undefined, true)
-      : nothing;
+  #stillWaiting({ view }: FirstListRead) {
+    if (view !== "waiting") return nothing;
+    return firstReadNotice(view, readStateCopy(currentLocale()), undefined, true);
   }
 
   #choices() {
-    if (this.reading) return this.#waiting();
+    // All zones lists no tables, so its read draws no shapes.
+    if (this.reading)
+      return this.#zone ? this.#firstRead.render() : this.#stillWaiting(this.#firstRead);
     if (this.failure)
       return dashboardReadNotice(
         this.failure.error,
-        this.#firstCodes,
+        () => {
+          void this.#firstCodes();
+          if (this.printersFailure) void this.#firstPrinters();
+        },
         t("table_codes.load_failed"),
       );
     if (!this.codes || this.#noZone) return nothing;
@@ -266,7 +328,7 @@ export class TableCodesPaperDialog extends LitElement {
           disabled: this.busy,
           onClick: () => {
             this.picked = undefined;
-            this.#clearRefusal();
+            this.#clearOutcome();
           },
         })}${this.#tables.map(({ id, label }) =>
           togglePill({
@@ -281,16 +343,53 @@ export class TableCodesPaperDialog extends LitElement {
     </div>`;
   }
 
+  /** The codes' own notice comes first: without them there is nothing to print. */
+  #printerNotice() {
+    if (this.codes && this.readingPrinters) return this.#stillWaiting(this.#printerRead);
+    if (!this.codes || !this.printersFailure) return nothing;
+    return dashboardReadNotice(
+      this.printersFailure.error,
+      () => this.#retryPrinters(),
+      t("equipment.printers_load_failed"),
+    );
+  }
+
   #action(count: number) {
     if (this.refused) return t("permission_sign_in.heading");
     if (count === 0) return t(`table_codes.${this.use}_title`);
     return countOf(`table_codes.${this.use}_count`, count);
   }
 
-  override render() {
+  #main() {
     const count = this.#chosen.length;
     // Signing in neither prints nor replaces, so it needs no count.
     const ready = !!count || !!this.refused;
+    const waiting = !!count && !this.refused && this.readingPrinters;
+    const button = html`<wt-button
+      data-test="print"
+      variant=${!ready ? "secondary" : this.#replacing && !this.refused ? "danger" : "primary"}
+      ?loading=${this.busy || waiting}
+      ?disabled=${this.busy || !ready}
+      @click=${() => this.#press()}
+      >${this.#action(count)}</wt-button
+    >`;
+    if (waiting)
+      return html`<div class="print-control pending">
+        ${this.#printerRead.view === "quiet" ? nothing : html`<wt-placeholder></wt-placeholder>`}
+        ${button}
+      </div>`;
+    const choice = this.printers.length > 0 || !!this.printersFailure;
+    if (!choice || !count || this.refused || this.busy) return button;
+    return printerMenu(
+      this.#action(count),
+      "print",
+      this.printers,
+      t("table_codes.a4_sheet"),
+      (printer) => void this.#print(printer),
+    );
+  }
+
+  override render() {
     return html`<wt-dialog
       open
       form-width
@@ -317,7 +416,12 @@ export class TableCodesPaperDialog extends LitElement {
           @wt-change=${(event: CustomEvent<{ value: string }>) =>
             this.#chooseZone(event.detail.value)}
         ></wt-combobox>
-        ${this.#choices()}
+        ${this.#choices()}${this.#printerNotice()}
+        ${
+          this.queued
+            ? html`<p role="status">${countOf("table_codes.queued_count", this.queued)}</p>`
+            : nothing
+        }
       </div>
       <wt-form-actions slot="footer" .error=${this.error}>
         <wt-button
@@ -327,13 +431,7 @@ export class TableCodesPaperDialog extends LitElement {
           @click=${() => void this.renderRoot.querySelector("wt-dialog")?.requestClose("cancel")}
           >${t(this.printed ? "action.close" : "action.cancel")}</wt-button
         >
-        <wt-button
-          variant=${!ready ? "secondary" : this.#replacing && !this.refused ? "danger" : "primary"}
-          ?loading=${this.busy}
-          ?disabled=${this.busy || !ready}
-          @click=${() => this.#press()}
-          >${this.#action(count)}</wt-button
-        >
+        ${this.#main()}
       </wt-form-actions>
     </wt-dialog>`;
   }

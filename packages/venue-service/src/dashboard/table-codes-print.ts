@@ -1,13 +1,11 @@
-import { compareLabels, matchLanguage, OUTPUT_LANGUAGES } from "@waitron/shared";
+import { compareLabels } from "@waitron/shared";
 import { qrPngDataUrl } from "@waitron/shared/src/qr.js";
 import { printEquipmentLabel, type EquipmentLabelContent } from "@waitron/ui/src/print-label.js";
 import type { TableCodeSheet, VenueServiceApi } from "./client.js";
-import { t } from "./strings.js";
 
 export async function tableLabels(sheet: TableCodeSheet): Promise<EquipmentLabelContent[]> {
   if (!sheet.origin) return [];
-  const { origin, tables, venueName, language } = sheet;
-  const note = t("table_codes.order", matchLanguage([language], OUTPUT_LANGUAGES) ?? "en");
+  const { origin, tables, venueName, note } = sheet;
   return Promise.all(
     [...tables]
       .sort((a, b) => compareLabels(a.label, b.label))

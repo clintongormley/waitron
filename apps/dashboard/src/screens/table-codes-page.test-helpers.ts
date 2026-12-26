@@ -52,6 +52,11 @@ export const tablesOf = (zoneId: string, labels: readonly string[] = []) => ({
   tables: labels.map((label) => ({ id: `${zoneId}-${label}`, label })),
 });
 
+export const readPrinters: TableCodesProvider["readPrinters"] = async () => [
+  { id: "p-bar", name: "Bar", paperWidth: "80mm" },
+  { id: "p-counter", name: "Counter", paperWidth: "58mm" },
+];
+
 /** The page with Bar and Terrace on, Garden off and Kiosk paid first, over a box holding `codes`. */
 export async function openPaper({
   codes = { bar: ["1", "2", "3"], terrace: ["20", "21"] } as Record<string, string[]>,
@@ -87,6 +92,8 @@ export async function openPaper({
     save: async () => {},
     readCodes: async (ids) => ids.map((id) => tablesOf(id, codes[id])),
     print: async () => "printed",
+    readPrinters: async () => [],
+    printOn: async (_, tables) => tables.length,
     replace: async () => {},
     watchSettings: () => () => {},
     readSettings: async () => settings(),
@@ -120,6 +127,11 @@ export async function openPaper({
           HTMLElementTagNameMap["wt-button"] | undefined,
       press: (label: string) =>
         userEvent.click(buttons().find((button) => words(button) === label)!),
+      /** The words on the button that opens the list of printers. */
+      menu: () => {
+        const words = modal()?.querySelector("wt-row-actions [slot=trigger]")?.textContent;
+        return words?.trim();
+      },
       refusal: () => modal()?.shadowRoot!.querySelector("[data-error]")?.textContent?.trim(),
     };
   };

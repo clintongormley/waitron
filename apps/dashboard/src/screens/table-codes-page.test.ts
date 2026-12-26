@@ -88,6 +88,8 @@ async function openPage(
     save,
     readCodes: vi.fn(),
     print: vi.fn(),
+    readPrinters: vi.fn(),
+    printOn: vi.fn(),
     replace: vi.fn(),
     watchSettings: () => () => {},
     readSettings: vi.fn(),

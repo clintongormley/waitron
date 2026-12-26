@@ -16,6 +16,9 @@ import { kitchenJobsNotWaiting } from "./kitchen-ticket-problems.js";
 /** A document job older than this that has not printed counts as in trouble. */
 export const JOBS_WAITING_MS = 2 * 60 * 1000;
 
+/** {@link JOBS_WAITING_MS} for a QR label, which waits for all other jobs and for the labels before it. */
+const LABELS_WAITING_MS = 10 * 60 * 1000;
+
 /** The statuses of a job that has not printed. */
 export const UNPRINTED_STATUSES = ["queued", "printing", "failed"] as const;
 
@@ -41,8 +44,9 @@ export function printedOrResent(job: typeof printJobs | typeof reprintJob): SQL 
 }
 
 /**
- * A document job not printed after {@link JOBS_WAITING_MS}, or given up on (failed with no delivery
- * attempts left) however recent, until a later job standing in for it has printed: a resend of
+ * A document job not printed after {@link JOBS_WAITING_MS} ({@link LABELS_WAITING_MS} for a QR
+ * label), or given up on (failed with no delivery attempts left) however recent,
+ * until a later job standing in for it has printed: a resend of
  * the same job; for a linked kitchen printout, a Reprint on the same printer for every bill and station it
  * is linked to, printed itself or through a resend ({@link printedOrResent}); for a receipt, another
  * receipt of the same sale on the same printer. A drawer pulse never counts. The printer's alert
@@ -53,7 +57,9 @@ export function printedOrResent(job: typeof printJobs | typeof reprintJob): SQL 
  * deleted first to leave gaps, when measured (node:sqlite, Node v26.7.0, 2026-10-01).
  */
 export function printJobInTrouble(now: Date): SQL {
-  const stuckBefore = new Date(now.getTime() - JOBS_WAITING_MS).toISOString();
+  const before = (ms: number) => new Date(now.getTime() - ms).toISOString();
+  const stuckBefore = sql`case when ${printJobs.printoutKind} is 'equipment_label'
+    then ${before(LABELS_WAITING_MS)} else ${before(JOBS_WAITING_MS)} end`;
   return and(
     eq(printJobs.kind, "document"),
     or(

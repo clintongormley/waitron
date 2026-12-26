@@ -286,6 +286,13 @@ export interface TableCodesTable {
   label: string;
 }
 
+/** A printer that prints on receipt paper. */
+export interface TableCodesPrinter {
+  id: string;
+  name: string;
+  paperWidth: "58mm" | "80mm";
+}
+
 export interface TableCodesProvider {
   /** Publishes null on a failed read. The returned function stops the watch and its deliveries. */
   watch(publish: (view: TableCodesView | null, error?: unknown) => void): () => void;
@@ -300,6 +307,10 @@ export interface TableCodesProvider {
   print(
     zones: readonly { zoneId: string; tables?: readonly string[] }[],
   ): Promise<"printed" | "no_address" | "no_tables">;
+  /** Every receipt printer that is switched on. */
+  readPrinters(): Promise<readonly TableCodesPrinter[]>;
+  /** Queues a label per table, in the order given, and answers how many: 0 with no online address. */
+  printOn(printerId: string, tableIds: readonly string[]): Promise<number>;
   /** Ends the printed codes of the tables with these ids. */
   replace(tableIds: readonly string[]): Promise<void>;
   /** Publishes null on a failed read. The returned function stops the watch and its deliveries. */

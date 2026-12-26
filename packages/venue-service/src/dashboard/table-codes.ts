@@ -117,6 +117,8 @@ export const tableCodes: NonNullable<DashboardContribution["tableCodes"]> = {
         }));
       },
       print: (zones) => printTableCodes(api, zones),
+      readPrinters: () => api.tableCodePrinters(),
+      printOn: async (id, tableIds) => (await api.printTableCodesOn(id, tableIds)).queued,
       replace: (tableIds) => api.replaceTableCodes(tableIds),
       watchSettings: (publish) =>
         watches.watch(

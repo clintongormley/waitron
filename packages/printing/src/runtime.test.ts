@@ -9,6 +9,7 @@ import {
   claimPrintJobs,
   MAX_DELIVERY_ATTEMPTS,
   PRINT_JOB_LEASE_MS,
+  reportPrintJob,
   runAgentOnce,
 } from "./runtime.js";
 import { createPrinter } from "./printers.js";
@@ -396,5 +397,31 @@ describe("runAgentOnce (pull → push → report)", () => {
       });
       expect(sink.written).toEqual([]);
     });
+  });
+});
+
+it("hands labels out last and in order, and one waiting for its retry holds back only labels", async () => {
+  await setup();
+  const agentId = await seedAgent();
+  await withTransaction(suite.db, async (tx) => {
+    const printer = await seedPrinter(tx);
+    const queue = async (kind: "equipment_label" | null) =>
+      (await enqueuePrintJob(tx, printer, new Uint8Array([1]), kind)).jobId;
+    const claim = async () =>
+      (await claimPrintJobs(tx, agentId, { visibleKeys: [] })).map((job) => job.id);
+    const first = await queue("equipment_label");
+    const second = await queue("equipment_label");
+    await queue("equipment_label");
+    expect(await claim()).toEqual([first]);
+    const ticket = await queue(null);
+    const receipt = await queue(null);
+    expect(await claim()).toEqual([ticket]);
+    expect(await claim()).toEqual([receipt]);
+    expect(await claim()).toEqual([second]);
+    const outcome = { status: "failed", error: "offline" } as const;
+    await reportPrintJob(tx, { agentId, jobId: second, outcome });
+    const late = await queue(null);
+    expect(await claim()).toEqual([late]);
+    expect(await claim()).toEqual([]);
   });
 });

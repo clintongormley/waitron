@@ -15,9 +15,9 @@ const OTHER = "7d2c9a10-5b3e-4f61-8a2d-1c0e9b8a7f65";
 const q = <T extends Element = Element>(el: EquipmentQrLabel, test: string) =>
   el.shadowRoot!.querySelector<T>(`[data-test=${test}]`)!;
 const active = [
-  { id: OTHER, name: "Counter", active: true },
-  { id: ID, name: "Portable", active: true },
-  { id: "disabled", name: "Off", active: false },
+  { id: OTHER, name: "Counter", active: true, paperWidth: "80mm" },
+  { id: ID, name: "Portable", active: true, paperWidth: "58mm" },
+  { id: "disabled", name: "Off", active: false, paperWidth: "80mm" },
 ];
 beforeEach(() => setLocale("en"));
 afterEach(async () => {
@@ -48,6 +48,8 @@ async function mount(
 }
 const trigger = (el: EquipmentQrLabel) => q<WtRowActions>(el, "print-equipment-label");
 const items = (el: EquipmentQrLabel) => [...trigger(el).querySelectorAll<WtButton>("wt-button")];
+const rows = (el: EquipmentQrLabel) =>
+  items(el).map((each) => each.textContent!.trim().replace(/\s+/g, " "));
 const popup = (el: EquipmentQrLabel) =>
   trigger(el).shadowRoot!.querySelector<HTMLElement>("[popover]")!;
 const readPanel = (el: EquipmentQrLabel) =>
@@ -67,11 +69,7 @@ async function mountListed(kind: "printer" | "reader" = "printer") {
 
 it("Print opens a list of the active printers, a printer's own label first, then this computer's", async () => {
   const { el, api } = await mountListed();
-  expect(items(el).map((each) => each.textContent!.trim())).toEqual([
-    "Portable",
-    "Counter",
-    "This computer’s printer",
-  ]);
+  expect(rows(el)).toEqual(["Portable 58 mm", "Counter 80 mm", "This computer’s printer"]);
   expect(popup(el).matches(":popover-open")).toBe(false);
   await userEvent.click(page.elementLocator(trigger(el).shadowRoot!.querySelector("button")!));
   expect(popup(el).matches(":popover-open")).toBe(true);
@@ -92,11 +90,7 @@ it("Print opens a list of the active printers, a printer's own label first, then
 });
 it("a card reader's label keeps the printers in the order they were read", async () => {
   const { el } = await mountListed("reader");
-  expect(items(el).map((each) => each.textContent!.trim())).toEqual([
-    "Counter",
-    "Portable",
-    "This computer’s printer",
-  ]);
+  expect(rows(el)).toEqual(["Counter 80 mm", "Portable 58 mm", "This computer’s printer"]);
 });
 it("This computer's printer prints the label from this page", async () => {
   const { el, api } = await mountListed();
@@ -258,7 +252,7 @@ it.each([
     expect(readPanel(el)?.querySelector("[data-danger-icon]")).toBeTruthy();
     expect(readPanel(el)?.querySelector('[role="alert"]')?.textContent?.trim()).toBe(text);
     expect(error(el)).toBe("");
-    expect(items(el).map((each) => each.textContent!.trim())).toEqual(["This computer’s printer"]);
+    expect(rows(el)).toEqual(["This computer’s printer"]);
     api.listPrinters.mockResolvedValue(active);
     retryPrinters(el)!.click();
     await vi.waitFor(() => expect(items(el)).toHaveLength(3));
@@ -350,11 +344,7 @@ it.each(["list", "refusal", "list after the new one"] as const)(
     if (answer === "list after the new one") reads[0]!.resolve([]);
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     await el.updateComplete;
-    expect(items(el).map((each) => each.textContent!.trim())).toEqual([
-      "Counter",
-      "Portable",
-      "This computer’s printer",
-    ]);
+    expect(rows(el)).toEqual(["Counter 80 mm", "Portable 58 mm", "This computer’s printer"]);
   },
 );
 it("sends once while pending and ignores its late result after switching equipment", async () => {

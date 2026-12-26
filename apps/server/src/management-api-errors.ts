@@ -100,3 +100,5 @@ export const runBodyPrinters = runBodyIds("printer.not_found");
 export const runProductCourse = runBodyIds("course.not_found");
 // A floor-plan save and a replacement of table codes name their tables only in the body.
 export const runBodyTables = runBodyIds("table.not_found");
+// Printing table codes names its printer and tables only in the body.
+export const runTableLabels = runBodyIds("table.not_found", "printer.not_found");

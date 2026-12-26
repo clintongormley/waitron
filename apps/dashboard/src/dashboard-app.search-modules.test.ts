@@ -1323,6 +1323,7 @@ const TABLE_CODES = "/ways-to-order/way/tables";
 const withZonesOn = (names: string[], other = request) =>
   (async (path, method, body, options) => {
     if (path.endsWith("/table-codes/address")) return { status: "ready" };
+    if (path.endsWith("/table-codes/printers")) return [];
     if (path.endsWith("/table-codes/approval")) return { dishes: 40, cents: 40000, revision: 0 };
     if (path.endsWith("/table-codes/payment"))
       return { phonePayment: false, card: true, email: true, revision: 0 };
@@ -1489,7 +1490,7 @@ async function openTableCodesSignedIn() {
     return {
       origin: "https://order.example.test",
       venueName: "Deli",
-      language: "en",
+      note: "Order from your phone",
       tables: labels[zone]!.map((label) => ({ id: `${zone}-${label}`, label, code: label })),
     };
   }) as DashboardRequest);

@@ -8,6 +8,7 @@ import {
   NOT_PERMITTED,
   openPaper,
   paperWindow,
+  readPrinters,
   tablesOf,
   words,
   zone,
@@ -15,6 +16,8 @@ import {
 
 type Print = TableCodesProvider["print"];
 type ReadCodes = TableCodesProvider["readCodes"];
+type ReadPrinters = TableCodesProvider["readPrinters"];
+type PrintOn = TableCodesProvider["printOn"];
 
 afterEach(cleanupWidgets);
 
@@ -292,4 +295,171 @@ it("Cancel prints nothing and returns the keyboard to Print codes…", async () 
   await expect.poll(modal).toBeFalsy();
   await expect.poll(() => root.activeElement).toBe(pageButton("Print codes…"));
   expect(print).not.toHaveBeenCalled();
+});
+
+/** Opens the list of printers and presses the row that reads `row`. */
+async function printFrom(printing: Awaited<ReturnType<typeof openPrint>>, row: string) {
+  await expect.poll(printing.menu).toBeTruthy();
+  await userEvent.click(printing.modal()!.querySelector("wt-row-actions")!);
+  await printing.press(row);
+}
+const status = ({ modal }: Awaited<ReturnType<typeof openPrint>>) =>
+  modal()!.querySelector("[role=status]")?.textContent?.trim();
+
+it("offers each receipt printer and the A4 sheet", async () => {
+  const print = vi.fn<Print>(async () => "printed");
+  const printOn = vi.fn<PrintOn>();
+  const printing = await openPrint({ readPrinters, print, printOn });
+  await expect.poll(printing.menu).toBe("Print 5 codes ▾");
+  expect(printing.buttons()).toEqual(["Cancel", "Bar 80 mm", "Counter 58 mm", "A4 sheet…"]);
+  await printFrom(printing, "A4 sheet…");
+  await expect.poll(printing.buttons).toContain("Close");
+  expect(print.mock.calls).toEqual([[[{ zoneId: "bar" }, { zoneId: "terrace" }]]]);
+  expect(printOn).not.toHaveBeenCalled();
+  expect(status(printing)).toBeUndefined();
+});
+
+it("sends the shown tables, sorted by name across zones, to the printer picked and says how many are queued", async () => {
+  const printOn = vi.fn<PrintOn>(async (_, tables) => tables.length);
+  const codes = { bar: ["2", "10"], terrace: ["1", "3"] };
+  const printing = await openPrint({ readPrinters, printOn, codes });
+  await printFrom(printing, "Counter 58 mm");
+  await expect.poll(() => status(printing)).toBe("4 codes queued for printing.");
+  expect(printOn.mock.calls).toEqual([
+    ["p-counter", ["terrace-1", "bar-2", "terrace-3", "bar-10"]],
+  ]);
+  expect(printing.buttons()[0]).toBe("Close");
+  const trigger = printing.modal()!.querySelector("wt-row-actions");
+  await expect
+    .poll(() => trigger!.getRootNode() as ShadowRoot)
+    .toHaveProperty("activeElement", trigger);
+  await printing.choose("Bar");
+  expect(status(printing)).toBeUndefined();
+  await printing.pick("2");
+  await printFrom(printing, "Bar 80 mm");
+  await expect.poll(() => status(printing)).toBe("1 code queued for printing.");
+  await printing.pick("10");
+  expect(status(printing)).toBeUndefined();
+});
+
+it("sends once when pressed twice", async () => {
+  let answer!: (queued: number) => void;
+  const printOn = vi.fn<PrintOn>(() => new Promise((resolve) => (answer = resolve)));
+  const printing = await openPrint({ readPrinters, printOn });
+  await expect.poll(printing.menu).toBeTruthy();
+  const row = printing.button("Bar 80 mm")!;
+  row.click();
+  row.click();
+  await expect.poll(() => printing.button("Print 5 codes")?.loading).toBe(true);
+  answer(5);
+  await expect.poll(() => status(printing)).toBe("5 codes queued for printing.");
+  expect(printOn).toHaveBeenCalledOnce();
+});
+
+it("can be closed once the print is answered, while the codes are still being read again", async () => {
+  const readCodes = vi
+    .fn<ReadCodes>(() => new Promise(() => {}))
+    .mockResolvedValueOnce([tablesOf("bar", ["1", "2"])]);
+  const printing = await openPrint({ readPrinters, readCodes });
+  await printFrom(printing, "Bar 80 mm");
+  await expect.poll(() => status(printing)).toBe("2 codes queued for printing.");
+  expect(readCodes).toHaveBeenCalledTimes(2);
+  await printing.press("Close");
+  await expect.poll(printing.modal).toBeFalsy();
+});
+
+it("keeps the newest codes and the pick made on them when an older read answers last", async () => {
+  const answers: ((codes: Awaited<ReturnType<ReadCodes>>) => void)[] = [];
+  const readCodes = vi
+    .fn<ReadCodes>(() => new Promise((resolve) => answers.push(resolve)))
+    .mockResolvedValueOnce([tablesOf("bar", ["1", "2"])]);
+  const { pills, pick, press, buttons, button } = await openPrint({
+    readCodes,
+    print: async () => "printed",
+    lastSavedZoneId: "bar",
+  });
+  for (const open of [1, 2]) {
+    await expect.poll(() => button("Print 2 codes")?.disabled).toBe(false);
+    await press("Print 2 codes");
+    await expect.poll(() => answers.length).toBe(open);
+  }
+  answers[1]!([tablesOf("bar", ["1", "2", "3"])]);
+  await expect.poll(pills).toEqual(["All*", "1+", "2+", "3+"]);
+  await pick("3");
+  await expect.poll(pills).toEqual(["All", "1", "2", "3*"]);
+  answers[0]!([tablesOf("bar", ["1", "2"])]);
+  await new Promise(requestAnimationFrame);
+  expect(pills()).toEqual(["All", "1", "2", "3*"]);
+  expect(buttons()).toContain("Print 1 code");
+});
+
+it("keeps the refusal and the keyboard's place while a gone printer's list is read again", async () => {
+  let answer!: (printers: Awaited<ReturnType<typeof readPrinters>>) => void;
+  const both = await readPrinters();
+  const read = vi
+    .fn<ReadPrinters>(() => new Promise((resolve) => (answer = resolve)))
+    .mockResolvedValueOnce(both);
+  const printOn = () => Promise.reject({ code: "printer.not_found" });
+  const printing = await openPrint({ readPrinters: read, printOn });
+  await printFrom(printing, "Bar 80 mm");
+  await expect.poll(() => read.mock.calls.length).toBe(2);
+  await expect.poll(() => printing.button("Cancel")?.disabled).toBe(false);
+  answer(both.slice(1));
+  await expect.poll(printing.buttons).toEqual(["Cancel", "Counter 58 mm", "A4 sheet…"]);
+  expect(printing.refusal()).toBe("That printer no longer exists.");
+  const trigger = printing.modal()!.querySelector("wt-row-actions")!;
+  await expect
+    .poll(() => trigger.getRootNode() as ShadowRoot)
+    .toHaveProperty("activeElement", trigger);
+});
+
+it.each<[string, PrintOn, string, string[]]>([
+  [
+    "the printer is gone, and lists the printers again",
+    () => Promise.reject({ code: "printer.not_found" }),
+    "That printer no longer exists.",
+    ["Cancel", "Counter 58 mm", "A4 sheet…"],
+  ],
+  [
+    "there is no address",
+    async () => 0,
+    "The public address is not ready.",
+    ["Cancel", "Bar 80 mm", "Counter 58 mm", "A4 sheet…"],
+  ],
+])("keeps the choices after a refusal: %s", async (_, printOn, sentence, rows) => {
+  const both = await readPrinters();
+  const read = vi.fn<ReadPrinters>(async () => both.slice(1)).mockResolvedValueOnce(both);
+  const printing = await openPrint({ readPrinters: read, printOn, lastSavedZoneId: "bar" });
+  await expect.poll(printing.pills).toHaveLength(4);
+  await printing.pick("2");
+  await printFrom(printing, "Bar 80 mm");
+  await expect.poll(printing.refusal).toBe(sentence);
+  await expect.poll(printing.buttons).toEqual(rows);
+  expect(printing.pills()).toEqual(["All", "1", "2*", "3"]);
+  expect(status(printing)).toBeUndefined();
+});
+
+it("offers a plain sign-in, without the printers, when the right to print is lost", async () => {
+  const printing = await openPrint({
+    readPrinters,
+    printOn: () => Promise.reject(NOT_PERMITTED),
+    permissionContinuation: lostRight(false).continuation,
+  });
+  await printFrom(printing, "Bar 80 mm");
+  await expect.poll(printing.buttons).toEqual(["Cancel", "Sign in for this action"]);
+  expect(printing.menu()).toBeUndefined();
+});
+
+it("still prints the A4 sheet when the printers cannot be read", async () => {
+  const print = vi.fn<Print>(async () => "printed");
+  const read = vi.fn(readPrinters).mockRejectedValueOnce({ code: "server.internal" });
+  const printing = await openPrint({ readPrinters: read, print });
+  const failure = () => printing.modal()!.querySelector("[data-first-read-failed]");
+  await expect.poll(() => failure()?.textContent).toContain("The printers could not be loaded.");
+  await printFrom(printing, "A4 sheet…");
+  await expect.poll(printing.buttons).toEqual(["Close", "A4 sheet…"]);
+  expect(print).toHaveBeenCalledOnce();
+  await userEvent.click(failure()!.querySelector("wt-button")!);
+  await expect.poll(printing.buttons).toContain("Bar 80 mm");
+  expect(failure()).toBeNull();
 });

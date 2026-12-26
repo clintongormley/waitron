@@ -8,6 +8,7 @@ import {
   NOT_PERMITTED,
   openPaper,
   paperWindow,
+  readPrinters,
   words,
   zone,
 } from "./table-codes-page.test-helpers.js";
@@ -62,6 +63,10 @@ const pickBar2 = async (opened: Opened) => {
   await choose("Bar");
   await expect.poll(pills).toContain("2");
   await pick("2");
+};
+const printers = async (opened: Opened) => {
+  await expect.poll(opened.paper(PAPER).menu).toBeTruthy();
+  await userEvent.click(opened.paper(PAPER).modal()!.querySelector("wt-row-actions")!);
 };
 const field = (name: string) => page.getByRole("textbox", { name });
 const type = (name: string, value: string) => () => field(name).fill(value);
@@ -187,6 +192,19 @@ const states: Record<string, [Options, ...((opened: Opened) => unknown)[]]> = {
     print,
     press(PAPER, "Print 5 codes"),
     shows(PAPER, "The public address is not ready."),
+  ],
+  "with the list of printers open": [{ readPrinters }, print, printers],
+  "with codes queued on a printer": [
+    { readPrinters },
+    print,
+    printers,
+    press(PAPER, "Bar 80 mm"),
+    shows(PAPER, "5 codes queued for printing."),
+  ],
+  "when the printers could not be read": [
+    { readPrinters: refuse },
+    print,
+    shows(PAPER, "The printers could not be loaded."),
   ],
   "replacing with nothing chosen": [{}, replace, shows(PAPER, "Replace codes")],
   "replacing one table": [{}, replace, pickBar2, shows(PAPER, "Replace 1 code")],

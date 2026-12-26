@@ -170,7 +170,7 @@ and **Resume collection orders**. Guests at tables can still order from their ph
 
 ### The code
 
-- Each table has a fixed code, printed from the dashboard as a sheet for a seating area. **Replace codes…** gives
+- Each table has a fixed code, printed from the dashboard as an A4 sheet or, one by one, on a receipt printer. **Replace codes…** gives
   the chosen tables new codes and stops their old ones (owner, 26 December 2026).
 - Each seating area is **Off**, **On their own** or **Once seated** (**owner**: "The seating without a waiter should be
   configurable"). **Once seated** means the code opens the menu but only orders after a waiter has seated the table.

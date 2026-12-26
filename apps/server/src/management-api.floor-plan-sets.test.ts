@@ -3,12 +3,20 @@ import { readPaymentsSettings } from "@waitron/payments";
 import { fixturePasswordHash, fixturePinHash } from "./testing/known-secret-hashes.js";
 import { removeBuiltInPermissionForTest, seedPersons } from "@waitron/identity/test/person-rows.js";
 import { randomUUID } from "node:crypto";
-import { asc, eq, inArray } from "drizzle-orm";
+import { asc, eq, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { bookings } from "@waitron/bookings";
 import { resetZone } from "./floor-today-store.js";
-import { diningTables, parties, partyTables, withTransaction } from "@waitron/db";
+import {
+  diningTables,
+  parties,
+  partyTables,
+  printers,
+  printJobs,
+  withTransaction,
+} from "@waitron/db";
+import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { seedPerson, seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -20,6 +28,8 @@ import { createDepartment, createServiceZone, addFloorPlanSet } from "@waitron/v
 import type { SavedLayout, ZonePlanSave } from "./floor-plan.js";
 import type { Logger } from "./logger.js";
 import { mountManagementApi } from "./management-api.js";
+import { TABLE_LABEL_NOTE } from "./i18n/table-label.js";
+import { drawTableLabels } from "./table-label.js";
 import { ALL_MODULES, enabledTableRemovals } from "./modules.js";
 import { TOTP_KEY_RING } from "./testing/authenticator.js";
 import { setsDepartment } from "./testing/floor-today-venue.js";
@@ -86,7 +96,8 @@ async function provisionVenue(): Promise<TradingContext> {
         role,
       });
     }
-    await removeBuiltInPermissionForTest(tx, "manager", "menu.manage");
+    for (const right of ["menu.manage", "hardware.manage"])
+      await removeBuiltInPermissionForTest(tx, "manager", right);
   });
   return {
     nodeId: nodeId(venue.nodeId),
@@ -443,7 +454,7 @@ it("prints one area's table codes and replaces only the chosen tables' codes wit
       tables: { id: string; label: string; code: string }[];
     };
     expect(body.origin).toBe("https://garden.example");
-    expect(body).toMatchObject({ venueName: "Main room", language: "gl" });
+    expect(body).toMatchObject({ venueName: "Main room", note: TABLE_LABEL_NOTE["gl-ES"] });
     return body.tables;
   };
   expect(await (await post(area(randomUUID()))).json()).toMatchObject({
@@ -591,4 +602,119 @@ it("requires venue configuration, a connected card account and receipt email to 
   expect((await put(false, revision + 1)).status).toBe(200);
   invoiceEmailAvailable.mockResolvedValue(true);
   expect(await (await get()).json()).toMatchObject({ phonePayment: false, email: true });
+});
+
+describe("/management-api/table-codes, on receipt printers", () => {
+  const ROLL = { paperWidth: "58mm", resolution: "203dpi" } as const;
+  const [bar, kitchen, off, office] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+  let zoneId: string;
+  let sheet: { note: string; tables: { id: string; label: string; code: string }[] };
+
+  const send = (path: string, body?: unknown, cookie = managerCookie) =>
+    app.request("/management-api/" + path, {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie },
+      body: JSON.stringify(body),
+    });
+  const readSheet = async () =>
+    (await (await send(`zones/${zoneId}/table-codes`)).json()) as typeof sheet;
+  const print = async (body: unknown, cookie?: string) => {
+    const response = await send("table-codes/print", body, cookie);
+    return [response.status, await response.json()];
+  };
+  const jobs = () =>
+    suite.db
+      .select()
+      .from(printJobs)
+      .orderBy(sql`rowid`);
+
+  beforeAll(async () => {
+    customerMenuStatus.mockResolvedValue({ status: "ready", origin: "https://garden.example" });
+    ({ zoneId } = await setAndZone());
+    await withTransaction(suite.db, async (tx) => {
+      await seedVenueSettings(tx, { contentLanguages: ["es", "gl"], defaultContentLanguage: "gl" });
+      await tx
+        .insert(diningTables)
+        .values(["Nook", "Arch", "Hall"].map((label) => ({ label, zoneId, onFloor: true })));
+      const usb = { transport: "usb", ...ROLL } as const;
+      await tx.insert(printers).values([
+        { ...usb, id: kitchen, name: "Kitchen", localKey: kitchen, paperWidth: "80mm" },
+        { ...usb, id: bar, name: "Bar", localKey: bar, hasCashDrawer: true },
+        { ...usb, id: off, name: "Cellar", localKey: off, active: false },
+      ]);
+      await insertA4Printer(tx, { id: office, name: "Office", host: office });
+    });
+    sheet = await readSheet();
+  });
+
+  it("queues one label per table, in the order asked, and no drawer job", async () => {
+    onTestFinished(async () => {
+      await suite.db.delete(printJobs);
+    });
+    const [arch, hall, nook] = sheet.tables;
+    const asked = [nook!, arch!, hall!];
+    expect(await print({ printerId: bar, tables: asked.map(({ id }) => id) })).toEqual([
+      202,
+      { queued: 3 },
+    ]);
+    const words = { venueName: "Main room", note: sheet.note, tables: asked };
+    const drawn = await drawTableLabels(ROLL, words, "https://garden.example");
+    const hex = (bytes: Uint8Array | null) => Buffer.from(bytes!).toString("hex");
+    expect((await jobs()).map((job) => ({ ...job, payload: hex(job.payload) }))).toMatchObject(
+      drawn.map((bytes) => ({
+        printerId: bar,
+        kind: "document",
+        printoutKind: "equipment_label",
+        payload: hex(bytes),
+      })),
+    );
+  });
+
+  it("gives the A4 sheet English words when the menu's main language is one Waitron lacks", async () => {
+    await withTransaction(suite.db, (tx) =>
+      seedVenueSettings(tx, { contentLanguages: ["fr"], defaultContentLanguage: "fr" }),
+    );
+    expect((await readSheet()).note).toBe("Order from your phone");
+  });
+
+  it("queues nothing for an unknown table, a switched-off or office printer, or no address", async () => {
+    const [one, two] = sheet.tables.map(({ id }) => id);
+    const ghost = randomUUID();
+    const refused = (code: string, params: object) => [400, { error: { code, params } }];
+    expect(await print({ printerId: bar, tables: [one, ghost] })).toEqual(
+      refused("table.not_found", { tableId: ghost }),
+    );
+    for (const id of [off, office])
+      expect(await print({ printerId: id, tables: [one] })).toEqual(
+        refused("printer.not_found", { id }),
+      );
+    for (const bad of [undefined, "Nook", [], [one, 7], [one, two, one]])
+      expect(await print({ printerId: bar, tables: bad }), JSON.stringify(bad)).toEqual(
+        refused("management.request_invalid", { field: "tables" }),
+      );
+    customerMenuStatus.mockResolvedValueOnce({ status: "waiting" });
+    expect(await print({ printerId: bar, tables: [one] })).toEqual([200, { queued: 0 }]);
+    customerMenuStatus.mockImplementationOnce(async () => {
+      await suite.db.update(printers).set({ active: false }).where(eq(printers.id, kitchen));
+      return { status: "ready", origin: "https://garden.example" };
+    });
+    expect(await print({ printerId: kitchen, tables: [one, two] })).toEqual(
+      refused("printer.not_found", { id: kitchen }),
+    );
+    await suite.db.update(printers).set({ active: true }).where(eq(printers.id, kitchen));
+    expect(await jobs()).toEqual([]);
+  });
+
+  it("lists active receipt printers to a venue manager without printer rights, and refuses staff", async () => {
+    const list = (cookie: string) =>
+      app.request("/management-api/table-codes/printers", { headers: { cookie } });
+    expect(await (await list(managerCookie)).json()).toEqual([
+      { id: bar, name: "Bar", paperWidth: "58mm" },
+      { id: kitchen, name: "Kitchen", paperWidth: "80mm" },
+    ]);
+    expect((await list(staffCookie)).status).toBe(403);
+    const body = { printerId: bar, tables: [sheet.tables[0]!.id] };
+    expect((await print(body, staffCookie))[0]).toBe(403);
+    expect(await jobs()).toEqual([]);
+  });
 });
