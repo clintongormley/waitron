@@ -255,7 +255,7 @@ describe("till-ticket-view", () => {
     expect(el.shadowRoot!.querySelector("[data-test=reprint]")).not.toBeNull();
   });
   it.each([
-    [undefined, "Checking the original print status…", null],
+    [undefined, null, null],
     [{ status: "not_queued" }, "The original has not been sent to a printer.", "print-receipt"],
     [
       { status: "queued", jobId: "original", canRetry: false },
@@ -282,7 +282,12 @@ describe("till-ticket-view", () => {
     });
     const warning = el.shadowRoot!.querySelector("[data-test=original-delivery]");
     expect(warning?.textContent).toContain("Full invoice not delivered");
-    expect(warning?.textContent).toContain(message);
+    if (message === null) {
+      await vi.waitFor(() => expect(warning?.querySelector("wt-placeholder")).toBeTruthy());
+      const shape = warning!.querySelector("wt-placeholder")!.getBoundingClientRect();
+      expect(shape.width).toBeGreaterThan(0);
+      expect(shape.height).toBeGreaterThan(0);
+    } else expect(warning?.textContent).toContain(message);
     for (const name of ["print-receipt", "retry-receipt", "reprint"]) {
       expect(el.shadowRoot!.querySelector(`[data-test=${name}]`) !== null).toBe(name === action);
     }
@@ -2677,11 +2682,13 @@ describe("A790 recorded document then printer", () => {
       },
       "F2",
     );
-    expect(part(el, "refresh-receipt")).not.toBeNull();
+    expect(part(el, "refresh-receipt")).toBeNull();
     const checked = vi.fn();
     el.addEventListener("refresh-receipt", checked);
-    part(el, "refresh-receipt")!.click();
-    expect(checked).toHaveBeenCalledOnce();
+    part(el, "original-delivery")!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    expect(checked).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ detail: "read-only" }),
+    );
   });
 
   it("keeps copies for a past F2 receipt with no order status", async () => {

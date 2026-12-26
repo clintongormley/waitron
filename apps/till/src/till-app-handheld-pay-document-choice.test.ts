@@ -314,7 +314,7 @@ describe("the document choice on a handheld", () => {
       t("invoice.print_status_failed"),
     );
 
-    inChoice(el, '[data-test="refresh-receipt"]')!.click();
+    inChoice(el, '[data-test="original-delivery"] [data-first-read-retry]')!.click();
     await flush(el);
 
     expect(getReceiptPrintStatus).toHaveBeenCalledTimes(2);

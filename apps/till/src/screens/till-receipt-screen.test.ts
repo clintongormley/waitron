@@ -367,14 +367,16 @@ describe("the receipt's print status", () => {
     },
   );
 
-  it("shows a print status it could not read, and Check print status, from the start", async () => {
+  it("shows a print status it could not read, and Try again, from the start", async () => {
     const { el } = await mountFound({
       historicalDelivery: true,
       originalReceiptPrint: done,
       originalReceiptReadFailed: true,
     });
-    expect(status(el)?.textContent).toContain(t("invoice.print_status_failed"));
-    expect(el.shadowRoot!.querySelector("[data-test=refresh-receipt]")).not.toBeNull();
+    expect(status(el)?.querySelector("[role=alert]")?.textContent).toContain(
+      t("invoice.print_status_failed"),
+    );
+    expect(status(el)?.querySelector("[data-first-read-retry]")).toBeTruthy();
   });
 
   it("hides the next receipt's routine status after Print again, and keeps it through a re-read", async () => {

@@ -302,6 +302,7 @@ export const tillTicketViewStyles = css`
     border-color: var(--wt-color-warning);
   }
 
+  .original-delivery > .field-loading,
   .original-delivery p {
     flex-basis: 100%;
     margin: 0;
