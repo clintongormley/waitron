@@ -150,6 +150,13 @@ that bundle's heading in the area's file: take a bundle as one pull request.
   left open by A2371): in the minute after that box is set up, restored, promoted, switched or given a
   new producer's installation, over two with clocks wrong. The tax agency then refuses one restaurant's invoices. Only the guide warns.
   Asked of the owner, 2026-12-25: may new restaurants' codes get their own first letter? It would not cover two setups.
+- **A2369. A change by staff never closes a bill; a button does** (fiscal, the owner lands each). Done
+  for bills with no receipt yet. Left: Pay can briefly show the undiscounted price after a change,
+  until the till reads the bill again (small); reopened bills, which still close by themselves after a
+  change; then a reopened bill's customer, whose change still files at once.
+  With the reopened bills: an exactly paid bill split off one still reopened stops the day close from
+  finishing, so the daily report email is not sent.
+  [Plan](superpowers/plans/2026-12-24-n-a2369-close-button.md)
 - **A2361. Finish table can still give back the wrong amount on some discounted set menus** (fiscal,
   the owner lands it). With 75% off a menu of a €6.00 Soup and a €10.00 main, both sent to the
   kitchen, neither can be refunded at Finish table, because taking either off alone would leave money
@@ -248,7 +255,7 @@ _Formerly A1 (with A1a–A1e, A231, A231d, A275 and W41s), and the old Track C's
   [Detail](backlog/fiscal.md#reporting--the-fiscal-remainder-parked)
 
 - **A231/A948. Full invoices at the till** — table bill payments, per-bill unpaid departures and, since #2725, Counter bills paid through the shared Pay window issue F1. A payment that carries the Counter basket still refuses it; since A1972 a Counter bill closed as a deferred payment issues its F1.
-  **Open, for the owner:** a Counter bill closed at €0.00 without its basket issues a saved F1, and so does the day close for one an advance covers or that holds only a tip, although A555's note says zero-total counter bills refuse it.
+  **Open, for the owner:** a Counter bill closed at €0.00 without its basket issues a saved F1, and so does the day close for one an advance covers and for any sent one, although A555's note says zero-total counter bills refuse it.
   [Issuance and remaining limits](backlog/fiscal.md#a231-full-invoices-at-the-till)
 
 - **W41s. Fiscal prevention and offline recovery.** Qualify live AEAT
