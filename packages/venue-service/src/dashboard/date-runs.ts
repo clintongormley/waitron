@@ -1,3 +1,5 @@
+import { currentLocale } from "@waitron/dashboard-kit";
+import { formatDateRange } from "@waitron/shared";
 import type { LocalDate } from "../hours-types.js";
 import { addDays } from "../hours-rules.js";
 import { formatShortDate } from "./hours-view.js";
@@ -13,6 +15,13 @@ export function runsOf(dates: readonly LocalDate[]): [LocalDate, LocalDate][] {
   return runs;
 }
 
+export function sameMonthRange(first: string, last: string, years: boolean, joiner = ""): string {
+  const locale = currentLocale();
+  if (locale === "eu-ES")
+    return formatDateRange(first, last, locale, years).replace("–", "–" + joiner);
+  return `${Number(first.slice(8))}–${joiner}${formatShortDate(last, years)}`;
+}
+
 /** The dates as runs, "14–⁠15 Dec, 25 Dec", in the dashboard's language; "" for none. A run inside
  *  one month joins its day numbers with an en dash and a word joiner so a line never breaks after the dash. */
 export function formatDateRuns(dates: readonly LocalDate[]): string {
@@ -22,7 +31,7 @@ export function formatDateRuns(dates: readonly LocalDate[]): string {
     .map(([first, last]) => {
       if (first === last) return formatShortDate(first, years);
       if (first.slice(0, 7) === last.slice(0, 7))
-        return `${Number(first.slice(8))}–⁠${formatShortDate(last, years)}`;
+        return sameMonthRange(first, last, years, "\u2060");
       return `${formatShortDate(first, years)} – ${formatShortDate(last, years)}`;
     })
     .join(", ");

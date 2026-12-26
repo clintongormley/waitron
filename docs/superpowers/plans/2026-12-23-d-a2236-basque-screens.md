@@ -318,6 +318,14 @@ with one second left and the last-seen time on a phone.
     - apps/dashboard/src/i18n/strings/floor-plan-editor-eu.ts
     - apps/dashboard/src/i18n/codes.ts
     - apps/dashboard/src/public-module-page.test.ts
+    - apps/dashboard/src/screens/floor-plan-tables-panel.ts
+    - apps/dashboard/src/screens/floor-plan-tables-panel.test.ts
+    - packages/shared/src/date-time.ts
+    - packages/shared/src/date-time.test.ts
+    - packages/venue-service/src/dashboard/date-runs.ts
+    - packages/venue-service/src/dashboard/date-runs.test.ts
+    - packages/venue-service/src/dashboard/seasons-window.ts
+    - packages/venue-service/src/dashboard/seasons-window.test.ts
     - apps/dashboard/src/screens/modules-screen.test.ts
     - packages/dashboard-kit/src/contract.ts
     - packages/dashboard-kit/src/i18n/calendar-colour-names*.ts

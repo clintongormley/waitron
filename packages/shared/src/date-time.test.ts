@@ -346,3 +346,8 @@ describe("a visit to come", () => {
     expect(formatWeekdayDate("2027-01-09", "en-GB")).toBe("Sat 9 Jan 2027");
   });
 });
+
+it("can leave out the year for one or more days", () => {
+  expect.soft(formatDateRange("2026-12-07", "2026-12-07", "en", false)).toBe(kept("7_Dec"));
+  expect(formatDateRange("2026-12-07", "2026-12-13", "eu-ES", false)).toBe(kept("abe._7–13"));
+});

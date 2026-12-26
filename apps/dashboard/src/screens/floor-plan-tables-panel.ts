@@ -30,16 +30,20 @@ export class FloorPlanTablesPanel extends LitElement {
         gap: var(--wt-space-2);
         container-type: inline-size;
         --column-gap: var(--wt-space-2);
-        --columns: var(--wt-tap-min) minmax(0, 2.5fr) calc(var(--wt-space-6) + var(--wt-space-2))
-          minmax(0, 1fr);
+        --seat-width: calc(var(--wt-space-6) + var(--wt-space-2));
       }
       @container (width >= 320px) {
         .heads,
         li {
           --column-gap: var(--wt-space-1);
-          --columns: var(--wt-tap-min) minmax(0, 1fr) calc(var(--wt-tap-min) + var(--wt-space-1))
-            minmax(0, 1.4fr);
+          --seat-width: calc(var(--wt-tap-min) + var(--wt-space-1));
+          --name-share: 1fr;
+          --parts-share: 1.4fr;
         }
+      }
+      .heads:lang(eu),
+      li:lang(eu) {
+        --seat-width: 4.5rem;
       }
       .title {
         display: flex;
@@ -71,7 +75,9 @@ export class FloorPlanTablesPanel extends LitElement {
       .columns,
       .row {
         display: grid;
-        grid-template-columns: var(--columns);
+        grid-template-columns: var(--wt-tap-min) minmax(0, var(--name-share, 2.5fr)) var(
+            --seat-width
+          ) minmax(0, var(--parts-share, 1fr));
         align-items: center;
         column-gap: var(--column-gap);
       }
@@ -295,7 +301,7 @@ export class FloorPlanTablesPanel extends LitElement {
       <div class="title">
         ${this.inSheet ? nothing : html`<h2>${t("floor_plan_editor.tables")}</h2>`}
       </div>
-      <div class="heads" aria-hidden="true">
+      <div class="heads" lang=${currentLocale()} aria-hidden="true">
         <span class="columns"
           ><span data-head>${t("floor_plan_editor.name")}</span
           ><span data-head>${t("floor_plan_editor.seats")}</span
@@ -303,7 +309,7 @@ export class FloorPlanTablesPanel extends LitElement {
         >
         <wt-button variant="ghost"><wt-icon name="bin"></wt-icon></wt-button>
       </div>
-      <ul>
+      <ul lang=${currentLocale()}>
         ${tables.map((table, index) => this.#row(table, index))}
       </ul>
     `;

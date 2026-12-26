@@ -525,3 +525,13 @@ it.each(["Arial", "Verdana"])(
     expect(text.getClientRects()).toHaveLength(1);
   },
 );
+
+it.each([288, 390])("separates the Basque Seats and Made of headings at %ipx", async (width) => {
+  setLocale("eu-ES");
+  const el = await open();
+  el.style.width = width + "px";
+  const [, seats, parts] = el.shadowRoot!.querySelectorAll("[data-head]");
+  const text = document.createRange();
+  text.selectNodeContents(seats!);
+  expect(text.getBoundingClientRect().right).toBeLessThan(parts!.getBoundingClientRect().left);
+});

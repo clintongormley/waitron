@@ -381,3 +381,10 @@ it("keeps a newer snapshot over the Save answer", async () => {
   await expect.poll(() => save(el).loading).toBe(false);
   expect(field(el, "name").value).toBe("Newer summer");
 });
+
+it("puts the month before the changed days in a Basque season preview", async () => {
+  setLocale("eu-ES");
+  const el = await mount();
+  await change(el, "day", "15");
+  expect(root(el).querySelector("[data-test=season-preview]")!.textContent).toMatch(/eka\.\s1–14/);
+});
