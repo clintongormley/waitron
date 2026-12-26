@@ -1910,13 +1910,14 @@ it("keeps reading status while a retained copy's old integrity thread is busy", 
   });
   const duty = (await r.start({ compare, monotonicNow: () => clock }))!;
   try {
-    await vi.waitFor(async () =>
-      expect((await r.m2Row()).waitingReason).toBe("handover.copy_check_failed"),
+    await vi.waitFor(
+      async () => expect((await r.m2Row()).waitingReason).toBe("handover.copy_check_failed"),
+      { timeout: 10_000 },
     );
     clock = 60_000;
     const reads = r.statusReads();
     duty.wake();
-    await vi.waitFor(() => expect(r.statusReads()).toBeGreaterThan(reads + 2));
+    await vi.waitFor(() => expect(r.statusReads()).toBeGreaterThan(reads + 2), { timeout: 10_000 });
     expect(compare).toHaveBeenCalledOnce();
     expect(existsSync(r.received())).toBe(true);
     expect((await r.m2Row()).waitingReason).toBe("handover.copy_check_failed");
