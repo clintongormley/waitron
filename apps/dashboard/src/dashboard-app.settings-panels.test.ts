@@ -121,7 +121,7 @@ function stubApi(role = "manager", permissions = ["test.use", "venue.view"]): Da
       vatRates: ["0.00", "4.00", "10.00", "21.00"],
     }),
     getVenuePrivacy: vi.fn().mockResolvedValue({ privacyNoticeUrl: null, privacyEmail: null }),
-    tipSharing: async () => null,
+    tipSharing: vi.fn().mockResolvedValue(null),
     getPaymentSettings: vi.fn().mockResolvedValue({
       tipsEnabled: true,
       tipRates: ["5", "10", "15"],
@@ -198,6 +198,12 @@ it.each([
       "DASHBOARD-VENUE-PAYMENTS-PANEL": "payments",
       "DASHBOARD-VENUE-PRIVACY-PANEL": "privacy",
     };
+    const payments = tab.querySelector("dashboard-venue-payments-panel");
+    if (permissions.includes("hardware.manage")) {
+      await expect.poll(() => payments?.shadowRoot?.querySelector("wt-switch")).toBeTruthy();
+      expect(payments!.api.tipSharing).not.toHaveBeenCalled();
+      expect(payments!.shadowRoot!.querySelector(".sharing")).toBeNull();
+    }
     expect([...tab.children].flatMap((child) => names[child.tagName] ?? [])).toEqual(boxes);
   },
 );

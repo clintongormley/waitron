@@ -1,3 +1,4 @@
+import { deferred } from "../testing/department-receipt-editor-fixture.js";
 import { withStaffPages } from "../testing/staff-page-fixture.js";
 import { accessRoleChoices } from "../testing/access-role-fixture.js";
 import { useLocale } from "../testing/locale-setup.js";
@@ -647,6 +648,24 @@ describe("staff-screen", () => {
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=add]")!.click();
     await el.updateComplete;
     expect(form(el).open).toBe(true);
+  });
+
+  it("keeps Add user available while tip lists load and if they fail", async () => {
+    const read = deferred<null>();
+    const api = stubApi({ tipSharing: vi.fn().mockReturnValue(read.promise) });
+    const { el } = await mountWidget<StaffScreen>("dashboard-staff-screen", {
+      canAdminister: true,
+      viewerPermissions: ["venue.configure"],
+      api,
+    });
+    await flush(el);
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=add]")!.click();
+    await flush(el);
+    expect(form(el).open).toBe(true);
+    read.reject({ code: "server.unavailable" });
+    await flush(el);
+    expect(form(el).open).toBe(true);
+    expect(form(el).tips).toBeNull();
   });
 
   it.each([1, 3])(

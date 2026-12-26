@@ -35,7 +35,7 @@ it.each(cases)("Payments box: $locale / $theme", async ({ theme, locale }) => {
     } as unknown as DashboardApi;
     const { el, host } = await mountWidget<VenuePaymentsPanel>(
       "dashboard-venue-payments-panel",
-      { api },
+      { api, canConfigure: true },
       theme,
     );
     const root = el.shadowRoot!;

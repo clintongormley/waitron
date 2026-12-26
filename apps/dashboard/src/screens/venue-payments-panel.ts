@@ -128,6 +128,7 @@ export class VenuePaymentsPanel extends LitElement {
   ];
   @property({ attribute: false }) api!: DashboardApi;
   @property({ attribute: false }) onConnectionFailure?: VenueConnectionFailure;
+  @property({ attribute: false }) canConfigure = false;
   @state() private draft?: TipsDraft;
   @state() private sharing?: TipSharing | null;
   @state() private latest?: PaymentSettingsView;
@@ -164,7 +165,7 @@ export class VenuePaymentsPanel extends LitElement {
       .watchSent(
         "getPaymentSettings",
         [],
-        (read) => Promise.all([read(), this.api.tipSharing()]),
+        (read) => Promise.all([read(), this.canConfigure ? this.api.tipSharing() : undefined]),
         ([view, sharing]) => {
           if (!this.saving && !this.editor && !this.#scope?.isDirty()) this.sharing = sharing;
           this.#received(view);

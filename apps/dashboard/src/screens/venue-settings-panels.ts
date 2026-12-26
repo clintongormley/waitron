@@ -51,8 +51,9 @@ export const CORE_SETTINGS_PANELS: readonly CoreSettingsPanel[] = [
     key: "payments",
     tab: "venue",
     requiresPermission: "hardware.manage",
-    render: (api, _canConfigure, _lateRefusalFor, _canTranslate, onConnectionFailure) =>
+    render: (api, canConfigure, _lateRefusalFor, _canTranslate, onConnectionFailure) =>
       html`<dashboard-venue-payments-panel
+        .canConfigure=${canConfigure}
         .api=${api}
         .onConnectionFailure=${onConnectionFailure}
       ></dashboard-venue-payments-panel>`,

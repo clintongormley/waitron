@@ -12,7 +12,10 @@ class VenuePaymentsLeaveApp extends LitElement {
   api!: DashboardApi;
 
   override render() {
-    return html`<dashboard-venue-payments-panel .api=${this.api}></dashboard-venue-payments-panel>
+    return html`<dashboard-venue-payments-panel
+        .canConfigure=${true}
+        .api=${this.api}
+      ></dashboard-venue-payments-panel>
       ${this.leave.render({
         heading: t("unsaved.heading"),
         message: t("unsaved.message"),

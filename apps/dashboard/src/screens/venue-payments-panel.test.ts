@@ -22,6 +22,7 @@ async function mount(
 ) {
   setLocale("en");
   const { el } = await mountWidget<VenuePaymentsPanel>("dashboard-venue-payments-panel", {
+    canConfigure: true,
     api: {
       tipSharing: async () => null,
       getPaymentSettings,
@@ -46,6 +47,7 @@ it("explains why sharing is unavailable before the first clock-in even with offe
 it("omits the clock-in notice once someone has clocked in", async () => {
   setLocale("en");
   const { el } = await mountWidget<VenuePaymentsPanel>("dashboard-venue-payments-panel", {
+    canConfigure: true,
     api: {
       getPaymentSettings: async () => initial,
       tipSharing: async () => ({
@@ -67,6 +69,7 @@ it("saves an equal split with offers off and starts the next edit today", async 
     .mockResolvedValueOnce(saved)
     .mockResolvedValueOnce({ ...saved, method: "own" });
   const { el } = await mountWidget<VenuePaymentsPanel>("dashboard-venue-payments-panel", {
+    canConfigure: true,
     api: {
       getPaymentSettings: async () => initial,
       tipSharing: async () => ({
@@ -290,6 +293,7 @@ it("shows a read failure with Retry and no switch, and Retry recovers", async ()
     .mockRejectedValueOnce({ code: "server.unavailable" })
     .mockResolvedValue(initial);
   const { el } = await mountWidget<VenuePaymentsPanel>("dashboard-venue-payments-panel", {
+    canConfigure: true,
     api: { tipSharing: async () => null, getPaymentSettings } as unknown as DashboardApi,
   });
   const root = el.shadowRoot!;
@@ -313,6 +317,7 @@ it("says a conflicting save was refused in Catalan for a Catalan session", async
     .fn()
     .mockRejectedValue({ code: "settings.out_of_date", params: { revision: 4 } });
   const { el } = await mountWidget<VenuePaymentsPanel>("dashboard-venue-payments-panel", {
+    canConfigure: true,
     api: {
       tipSharing: async () => null,
       getPaymentSettings: async () => initial,
@@ -334,6 +339,7 @@ it("says a conflicting save was refused in Catalan for a Catalan session", async
 it("uses the Spanish catalogue's words", async () => {
   setLocale("es-ES");
   await mountWidget<VenuePaymentsPanel>("dashboard-venue-payments-panel", {
+    canConfigure: true,
     api: {
       tipSharing: async () => null,
       getPaymentSettings: async () => initial,
@@ -365,6 +371,7 @@ it("keeps an open edit on Deli when Bar appears and reloads a refused list", asy
     });
   const saveTipSharing = vi.fn().mockRejectedValue({ code: "settings.out_of_date" });
   await mountWidget<VenuePaymentsPanel>("dashboard-venue-payments-panel", {
+    canConfigure: true,
     api: {
       liveData,
       getPaymentSettings: async () => initial,
