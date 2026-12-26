@@ -1,4 +1,4 @@
-# Weekly dependency update pull requests; how to land one: docs/developers/workflow-guide.md →
+# Dependency update pull requests; how to land one: docs/developers/workflow-guide.md →
 # Dependabot pull requests.
 version: 2
 
@@ -43,7 +43,10 @@ updates:
   - package-ecosystem: docker
     directory: /deploy
     schedule:
-      interval: weekly
+      interval: daily
+    # Without this, a new Node version waits out Dependabot's default three days.
+    cooldown:
+      exclude: [node]
     groups:
       docker-minor-and-patch:
         applies-to: version-updates

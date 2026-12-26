@@ -129,8 +129,9 @@ the hook, never `--no-verify`. **Never `gh pr update-branch`**, whose merge comm
 sign-off and fails DCO (#160).
 
 **Dependabot pull requests** (owner decision 2026-09-27). `.github/dependabot.yml` asks for weekly
-version updates for npm (the pnpm workspace at the root), GitHub Actions, the base images in
-`deploy/Dockerfile`, and the images in `docker-compose.yml` and `deploy/compose.yml`. Version
+version updates for npm (the pnpm workspace at the root), GitHub Actions, and the images in
+`docker-compose.yml` and `deploy/compose.yml`. It asks every working day for the base images in
+`deploy/Dockerfile`, with no waiting time for a new Node version. Version
 updates arrive like this: minor and patch bumps grouped, one PR per ecosystem, except that `vitest`
 and `@vitest/*` share a separate `vitest` group for all versions. Other major bumps come alone.
 pdfkit 0.21.0 and later is ignored until fontkit 3 is taken. The other ignores cover only fflate
@@ -197,6 +198,14 @@ What still needs a person:
   and opens a new one, and
   `content/code-security/how-tos/secure-your-supply-chain/manage-your-dependency-security/controlling-dependencies-updated.md`
   (line 117, read 2026-09-27) says reopening the PR also un-ignores it.
+- **A pull request for a new major version of Node holds back fixes to the one in use.** Dependabot
+  proposes only the newest version, so while 27 is on offer it proposes no newer 26 (read in
+  dependabot-core's `update_checker.rb` and `semver_grouping_rules.rb`, 2026-12-26; not run). To stay
+  on 26, comment `@dependabot ignore this major version`. `scripts/deploy-image-env.test.ts` fails on
+  any major but 26, so moving to 27 is a deliberate change.
+- **Dependabot reports new Node versions only.** When the image is rebuilt with Debian's fixes under
+  the same Node version, its name does not change and nothing tells us; the next release takes the
+  rebuild. Land a Node pull request promptly: until then, releases are built on the older version.
 - **An alert whose fixed version no allowed release of its parent accepts gets no Dependabot
   PR.** Its security-update job fails with `security_update_not_possible`, as the `qs` one did on
   2026-09-27: `typed-rest-client` 2.3.1 pins `qs` 6.15.1 exactly, and `@stryker-mutator/core`

@@ -381,9 +381,20 @@ describe("the release's declaration folder", () => {
   });
 });
 
+describe("the Node version the images are built on", () => {
+  // Dependabot proposes a new version only for a tag that names one in full, and a fingerprint would
+  // stop a release taking the newest rebuild of that version.
+  it("is one full version, without a fingerprint, on every FROM line that names Node", () => {
+    const version = only(DOCKERFILE, /^FROM node:(26\.\d+\.\d+) AS build$/m, "build stage's Node");
+    const from = /^[ \t]*FROM[ \t]+(?:--\S+[ \t]+)*(?!--)(\S*node\S*)/gim;
+    const images = [...DOCKERFILE.matchAll(from)].map((match) => match[1]);
+    expect(new Set(images)).toEqual(new Set([`node:${version}`, `node:${version}-slim`]));
+  });
+});
+
 describe("the print-agent image and its compose wiring", () => {
   it("builds a print-agent target from deploy/Dockerfile", () => {
-    expect(DOCKERFILE).toContain("FROM node:26-slim AS print-agent");
+    expect(DOCKERFILE).toMatch(/^FROM node:\S+-slim AS print-agent$/m);
     // Emitted by the shared build stage — the source the COPY below pulls from.
     expect(DOCKERFILE).toContain("pnpm --filter @waitron/print-agent-app build");
     expect(DOCKERFILE).toContain(

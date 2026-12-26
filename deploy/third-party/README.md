@@ -155,7 +155,7 @@ used as those guidelines describe. Google and the Google "G" logo are trademarks
 ## The print agent's Python
 
 The print-agent image installs Debian's `python3-minimal` to run the agent's Bluetooth sender,
-`rfcomm-send.py`. Its build lists the packages that install adds to the `node:26-slim` base image,
+`rfcomm-send.py`. Its build lists the packages that install adds to the slim Node base image,
 `python3-minimal` and what it pulls in, and copies each one's Debian copyright file, which states
 the package's copyright and licences, into `/app/third-party/python3-minimal/` in that image, as
 `<package>/copyright`. `PACKAGES.txt` in the same folder names each of those packages and the

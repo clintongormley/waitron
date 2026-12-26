@@ -62,6 +62,22 @@ Three parts:
   one-step choice, a bucket of the owner's as the other), and how loudly a box with no copy, or a
   stale one, says so.
 
+## A2412. Security fixes for the box's own system
+
+**Owner, 2026-12-25:** "we don't just need to upgrade Waitron itself, but also the Debian
+installation to keep up with security updates."
+
+- **Renew the Node that the box's own tools run on.** It is fixed at 26.7.0, separately from the
+  container's. The watcher cleared this part on 2026-12-26.
+- **Update Debian on a second copy of the system**, so that a bad update can go back to the old one.
+  Waits for the owner.
+- **Do that by itself at night**, the spare box first, with an alert when an update is stuck. Waits
+  for the owner.
+- **Hear about Debian's fixes to the containers' base images.** Dependabot reports only new Node
+  versions. A rebuild under the same name, of the Node image or of the tunnel's
+  `debian:trixie-slim`, reaches a box with the next Waitron release, and nothing tells us it is
+  there.
+
 <a id="automatic-upgrades-that-can-be-undone-until-the-first-order"></a>
 
 ## Automatic upgrades with rollback until a clean, running restart

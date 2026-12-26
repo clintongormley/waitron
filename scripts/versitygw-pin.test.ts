@@ -24,7 +24,7 @@ function one(text: string, pattern: RegExp, what: string): string {
 
 /** The `versitygw` stage alone, so no other stage's line is read as this pin. */
 function versitygwStage(): string {
-  const start = DOCKERFILE.indexOf("FROM node:26 AS versitygw");
+  const start = DOCKERFILE.search(/^FROM \S+ AS versitygw$/m);
   if (start < 0) throw new Error("no versitygw stage in deploy/Dockerfile");
   const end = DOCKERFILE.indexOf("\nFROM ", start + 1);
   return DOCKERFILE.slice(start, end < 0 ? undefined : end);
