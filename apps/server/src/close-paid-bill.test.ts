@@ -33,6 +33,7 @@ import {
   fiscalRecordCount,
   inTx,
   moveCounterBillTo,
+  partyRevisionOf,
   provisionBillVenue,
   refundCashAsManager,
   seatedHeldWith,
@@ -1411,6 +1412,48 @@ describe("a change by staff that leaves nothing to pay on a bill saved by Pay an
       expect((await press(bill.tabId)).status).toBe(200);
       expect(await dishesInKitchen(bill.tabId)).toBe(1);
       expect(alerts()).toHaveLength(1);
+    }));
+
+  it("alerts that a free dish waits for the answer about allergies, refuses the press until it is given, then sends it once", () =>
+    withTablePayFirst(venue, async () => {
+      const bill = await savedByPayAndSend("Croquettes");
+      venue.db.run(sql`update parties set allergy_answer = null, allergy_answered_by = null,
+        allergy_answered_at = null where id = ${bill.partyId}`);
+      // An alert still open from this till would keep this bill's out.
+      venue.db.run(sql`update incidents set acknowledged_at = detected_at
+        where code = 'route.dish_not_sent' and acknowledged_at is null`);
+      const records = fiscalRecordCount(venue);
+
+      await expectStillOpen(venue, bill.tabId, await free(bill, 1));
+
+      expect(await dishesInKitchen(bill.tabId)).toBe(0);
+      expect(
+        venue.db.all(sql`select code, json_extract(params, '$.allergyUnanswered') as unanswered
+          from incidents where json_extract(params, '$.workingOrderId') = ${bill.tabId}`),
+      ).toEqual([{ code: "route.dish_not_sent", unanswered: 1 }]);
+      const asked = {
+        submissionId: randomUUID(),
+        expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, bill.tabId)),
+      };
+      expect(await press(bill.tabId, asked)).toMatchObject({
+        status: 409,
+        json: { code: "allergy.unanswered", params: { partyId: bill.partyId } },
+      });
+      expect(await statusOf(venue, bill.tabId)).toBe("open");
+      expect(fiscalRecordCount(venue)).toBe(records);
+
+      const path = `/api/parties/${bill.partyId}/allergy`;
+      const answer = await send(venue.app, venue.cookie, "PUT", path, {
+        submissionId: randomUUID(),
+        expectedPartyRevision: await partyRevisionOf(venue, bill.tabId),
+        allergy: { party: { answer: "none", guests: [] }, ticks: [] },
+        paymentOrderId: bill.tabId,
+      });
+      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+      expect((await press(bill.tabId, asked)).status).toBe(200);
+      expect(await dishesInKitchen(bill.tabId)).toBe(1);
+      expect(filedOf(venue, bill.tabId)).toMatchObject([{ total: 0 }]);
+      expect(fiscalRecordCount(venue)).toBe(records + 1);
     }));
 });
 

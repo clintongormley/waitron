@@ -62,6 +62,7 @@ export class CounterPaidBill {
       {
         api: () => bill.api,
         operatorSession: () => bill.operatorSession,
+        allergy: () => app.tableAllergy(),
         mayPrint: () => bill.mayPrintReceipt,
         takesOrders: () => bill.capabilities.includes("take-orders"),
         fullInvoices: () => placement.fullInvoices(),

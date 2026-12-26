@@ -22,6 +22,7 @@ import type { CounterError } from "./counter-error.js";
 import { TABLE_REQUEST_LIMIT_MS, limited } from "./draft-request.js";
 import type { HeldInvoice } from "./held-invoice.js";
 import { payInvoiceDeliveryOf, payInvoiceOf, type PaidSoFar } from "./pay-invoice-choice.js";
+import { payWholeAfterAnswer } from "./payment-allergy.js";
 import { counterError } from "./refusal-errors.js";
 import type { SettlementDocument } from "./till-app-types.js";
 import { withinLimit } from "./write-answer.js";
@@ -33,6 +34,7 @@ export type CloseWay = "print" | "email" | "close";
 export interface PaidBillCloseTill {
   api(): TillApi;
   operatorSession(): number;
+  allergy(): Parameters<typeof payWholeAfterAnswer>[0];
   mayPrint(): boolean;
   takesOrders(): boolean;
   fullInvoices(): boolean;
@@ -170,9 +172,11 @@ async function closePaidBill(
     return live() ? { refusal: refusalOf(cause), cause } : undefined;
   }
   const send = async (): Promise<PaidBillClosing | undefined> => {
-    let ticket: TillSaleResult;
+    let ticket: TillSaleResult | null;
+    const close = () => api.closeZeroBill(billId, request);
     try {
-      ticket = await api.closeZeroBill(billId, request);
+      ticket = await payWholeAfterAnswer(till.allergy(), billId, live, close);
+      if (ticket === null) return undefined;
     } catch (cause) {
       return live() ? { refusal: refusalOf(cause), cause, again: send } : undefined;
     }

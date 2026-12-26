@@ -83,6 +83,7 @@ export function tablePaidBillTill(app: TillApp["viewOptions"]): PaidBillCloseTil
   return {
     api: () => bill.api,
     operatorSession: () => bill.operatorSession,
+    allergy: () => app.tableAllergy(),
     mayPrint: () => bill.mayPrintReceipt,
     takesOrders: () => bill.capabilities.includes("take-orders"),
     fullInvoices: () => app.placement.fullInvoices(),

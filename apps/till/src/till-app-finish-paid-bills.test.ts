@@ -30,6 +30,7 @@ import {
   till,
   OWED_PRINT,
 } from "../test/bill-pay-app.js";
+import { allergyView } from "../test/allergy-app-fixture.js";
 import { appRefusal, appRefusals } from "../test/order-refusal.js";
 import { noPrinter, receiptPrinterEquipment } from "../test/pay-equipment-fixtures.js";
 
@@ -267,6 +268,35 @@ it.each<[string, Row, Partial<BillBalance>]>([
     ]);
   },
 );
+
+it("asks about allergies before closing a paid bill that still has a dish to send: cancelled, closes nothing; answered, goes on", async () => {
+  const target = { kind: "lines" as const, orderId: "wo-4", lineNos: [] };
+  const savePartyAllergy = vi.fn().mockResolvedValue(allergyView("none"));
+  const { el, api, log } = await openBox([first], {
+    api: {
+      savePartyAllergy,
+      previewPartyAllergy: vi.fn().mockResolvedValue(allergyView(null, target)),
+    },
+  });
+  const unanswered = { code: "allergy.unanswered", status: 409, partyId: "v1" };
+  vi.mocked(api.closeZeroBill).mockRejectedValueOnce(unanswered).mockRejectedValueOnce(unanswered);
+  const question = () => el.shadowRoot!.querySelector("till-party-allergy-dialog");
+  const answer = (button: string) =>
+    userEvent.click(question()!.shadowRoot!.querySelector<HTMLElement>(button)!);
+  await finish(el);
+  await expect.poll(question).not.toBeNull();
+  await answer("[data-cancel]");
+  await expect.poll(() => finishButton(el)?.disabled).toBe(false);
+  expect(question()).toBeNull();
+  expect(redLine(el)).toBe("");
+  expect(log).toEqual([]);
+
+  await finish(el);
+  await expect.poll(question).not.toBeNull();
+  await answer("[data-none]");
+  await expect.poll(() => log).toEqual(["close wo-4", "print wo-4", "finish"]);
+  expect(savePartyAllergy).toHaveBeenCalledOnce();
+});
 
 it("with no printer, closes every bill, finishes the table and says so once", async () => {
   const { el, api, log } = await openBox([first, second], { equipment: noPrinter });

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import type { TillApi } from "./api/client.js";
 import type { InvoiceDeliveryStatus } from "./api/invoice-delivery-api.js";
 import type { PartyBill } from "./api/floor-api.js";
@@ -39,6 +40,7 @@ import {
   OWED_PRINT,
 } from "../test/bill-pay-app.js";
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
+import { allergyView } from "../test/allergy-app-fixture.js";
 import { answeredPartyAllergy } from "../test/answered-party-allergy.js";
 import { deferred } from "../test/clock-app.js";
 import { BAR_PRINTER, noPrinter, receiptPrinterEquipment } from "../test/pay-equipment-fixtures.js";
@@ -348,6 +350,68 @@ it("asks about a bill copied from the old box instead of refusing it", async () 
   press(el, "print");
   await expect.poll(() => el.shadowRoot!.querySelector("till-copied-bill-dialog")).not.toBeNull();
   expect(tableOrder(el).shadowRoot!.querySelector("[data-order-foot-bar] [role=alert]")).toBeNull();
+});
+
+/** A box that closes the bill only once its table has answered about allergies. */
+async function openUnanswered() {
+  const requestEmailDelivery = vi.fn().mockResolvedValue({ status: "queued" });
+  const target = { kind: "lines" as const, orderId: "wo-4", lineNos: [] };
+  const previewPartyAllergy = vi.fn().mockResolvedValue(allergyView(null, target));
+  const savePartyAllergy = vi.fn().mockResolvedValue(allergyView("none"));
+  const opened = await openPaid({
+    api: { requestEmailDelivery, previewPartyAllergy, savePartyAllergy },
+  });
+  vi.mocked(opened.api.closeZeroBill).mockRejectedValueOnce({
+    code: "allergy.unanswered",
+    status: 409,
+    partyId: "v1",
+  });
+  const question = () => opened.el.shadowRoot!.querySelector("till-party-allergy-dialog");
+  const answer = (button: string) =>
+    userEvent.click(question()!.shadowRoot!.querySelector<HTMLElement>(button)!);
+  return { ...opened, requestEmailDelivery, savePartyAllergy, question, answer };
+}
+
+it.each(["print", "email"])(
+  "asks about allergies before closing a bill that still has a dish to send, then closes it once (%s)",
+  async (way) => {
+    const { el, api, requestEmailDelivery, savePartyAllergy, question, answer } =
+      await openUnanswered();
+    press(el, way);
+    if (way === "email") {
+      await expect.poll(() => emailWindow(el)).not.toBeNull();
+      void emailWindow(el)!.send!(ANA);
+    }
+    await expect.poll(question).not.toBeNull();
+    expect(footBar(el)).not.toContain("allergy answer");
+    await answer("[data-none]");
+    await expect.poll(() => words(el)).toEqual(["Finish table"]);
+    expect(savePartyAllergy.mock.calls[0]).toMatchObject([
+      "v1",
+      { paymentOrderId: "wo-4", allergy: { party: { answer: "none" } } },
+      {},
+    ]);
+    const closes = vi.mocked(api.closeZeroBill).mock.calls;
+    expect(closes).toHaveLength(2);
+    expect(closes[1]).toEqual(closes[0]);
+    expect([
+      vi.mocked(api.printReceipt).mock.calls.length,
+      requestEmailDelivery.mock.calls.length,
+    ]).toEqual(way === "print" ? [1, 0] : [0, 1]);
+  },
+);
+
+it("leaves the bill open, its buttons ready, when the question about allergies is cancelled", async () => {
+  const { el, api, savePartyAllergy, question, answer } = await openUnanswered();
+  press(el, "print");
+  await expect.poll(question).not.toBeNull();
+  await answer("[data-cancel]");
+  await expect.poll(() => foot(el).map((button) => button.disabled)).toEqual([false, false]);
+  expect(question()).toBeNull();
+  expect(words(el)).toEqual(PAIR);
+  expect(api.closeZeroBill).toHaveBeenCalledOnce();
+  expect(savePartyAllergy).not.toHaveBeenCalled();
+  expect(api.printReceipt).not.toHaveBeenCalled();
 });
 
 it("closes nothing while the bill's edit is unknown", async () => {

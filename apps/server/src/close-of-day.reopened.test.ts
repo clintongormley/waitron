@@ -32,7 +32,11 @@ import {
   provisionDayCloseVenue,
 } from "./testing/day-close-reopened-steps.js";
 import { decodeTicket } from "./testing/decode-ticket.js";
-import { sentCounterOrder, storeCash } from "./testing/exactly-paid-fixture.js";
+import {
+  expectClosedByButton,
+  sentCounterOrder,
+  storeCash,
+} from "./testing/exactly-paid-fixture.js";
 import { expectNoDishOnTwoLiveReceipts } from "./testing/live-receipts.js";
 import {
   finishTable,
@@ -884,8 +888,8 @@ describe("the day close on dishes moved off a reopened bill", () => {
     ok(await serve(venue(), party, party.tabId));
     ok(await serve(venue(), party, other));
     // Free, so once emptied it holds no money either.
-    ok(await settled.discountDish(party.tabId, "Octopus", "20.00"));
-    expect(billOf(party.tabId).status).toBe("settled");
+    const free = await settled.discountDish(party.tabId, "Octopus", "20.00");
+    await expectClosedByButton(venue(), venue().cookie, party.tabId, free);
     await settled.pay(other, "cash", "10.00");
     await finishTable(venue(), party);
     await reopen(other);

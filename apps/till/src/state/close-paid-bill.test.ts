@@ -98,6 +98,7 @@ function setUp({
   const till = {
     api: () => api as unknown as TillApi,
     operatorSession: () => session,
+    allergy: () => ({}) as ReturnType<PaidBillCloseTill["allergy"]>,
     mayPrint: () => mayPrint,
     takesOrders: () => true,
     fullInvoices: () => true,
