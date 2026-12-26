@@ -857,8 +857,12 @@ forms before release.
     issued with no person to name says there `The box, at the day close` /
     `El servidor, al cierre del día`, with no "Rung by" before it (the owner: the words, 23 Dec 2026
     12:13, and this line, 24 Dec 2026 10:06; A2339, #7040). Any other receipt with nobody recorded
-    shows no name. Under Party, the line says who opened the party and who closed it: the person's
-    name, or `Unknown person` / `Persona desconocida` when it cannot be found. A party seated by a
+    shows no name. Under Party, the line says when the party was opened and by whom and, only
+    once it is closed, when it was closed and by whom:
+    `Opened: Yesterday 12:00, by Ana. Closed: Yesterday 14:00 by Luis` /
+    `Apertura: Ayer 12:00, por Ana. Cierre: Ayer 14:00 por Luis`. An open party shows the first half
+    alone, with no dash (the watcher, 26 Dec 2026 10:43; not an owner decision; A2449, #7312). Each
+    name is the person's, or `Unknown person` / `Persona desconocida` when it cannot be found. A party seated by a
     phone order says `by Online` / `por En línea`, and so does one that the next guests' phone order
     finished by itself. One closed with no staff name says `by The box, at the day close` /
     `por El servidor, al cierre del día` only when the box issued a receipt for that bill at the day
@@ -1644,7 +1648,7 @@ file alone is in `docs/superpowers/specs/`.
 
 ### Number entry
 
-- **Use:** money and percentages: `wt-price-input` (two decimals once left; left in a form, right in a column). Dashboard counts: `wt-number-stepper`. Till counts, and a guest's own order: `wt-stepper`; the − n + row that sets how many of a dish is labelled "How many" / «Cuántos» / «Quants» (`adjust.quantity`), as on Cancel, Change dish, Discount and Undo served; the stepper on a dish's options sheet takes the dish's name instead. Cancel for a dish sold in a unit, Waitron's own or the venue's, has no such row and shows its amount alone, `1.25 kg`, with no label; an amount with no unit keeps "How many" (A2364; not an owner decision). Times: `wt-input type="time"`. Any amount typed on the till: `amountEntry` with the till keypad (`apps/till/src/widgets/till-amount-entry.ts`), 1 2 3 on top; the device keyboard never opens. The amount of a dish sold in one of Waitron's own units, and an extra's Portion on the Dashboard, is typed in whole grams for a price per kilogram and whole millilitres for a price per litre: `1250` with `g` for `1.25 kg`. A price per gram, milligram or millilitre keeps its unit, and a venue's own unit is typed as it is sold. The unit stands in grey after the number, inside the field: `amountEntry` on the till, `wt-price-input` with `fixed-unit` and no € on the Dashboard. A dish's price keeps its own unit, `€90.00 / kg`; an extra's price is for its portion and shows no unit. An amount opened again shows what was typed. Digits only: `12.5`, `1.250` and 0 are refused with "The amount must be a whole number over 0." / "La cantidad debe ser un número entero mayor que 0.", the sentence for any typed unit without decimals, a venue's own included. Typing grams for a price per kilogram: owner, 24 Dec 2026 14:01, "ok"; the screens as built: owner, 25 Dec 2026 09:44, "Yes, land it (Recommended)" (`~/waitron-campaign-shared/desk/done/20261225-0623-a-7169-type-grams.md`; #7169). The details of the refusal and of a venue's own unit are not owner decisions (A2364).
+- **Use:** money and percentages: `wt-price-input` (two decimals once left; left in a form, right in a column). Dashboard counts: `wt-number-stepper`. Till counts, and a guest's own order: `wt-stepper`; the − n + row that sets how many of a dish is labelled "How many" / «Cuántos» / «Quants» (`adjust.quantity`), as on Cancel, Change dish, Discount and Undo served; the stepper on a dish's options sheet takes the dish's name instead. Cancel for a dish sold in a unit, Waitron's own or the venue's, has no such row and shows its amount alone, `1.25 kg`, with no label; an amount with no unit keeps "How many" (A2364; not an owner decision). Times: `wt-input type="time"`. Any amount typed on the till: `amountEntry` with the till keypad (`apps/till/src/widgets/till-amount-entry.ts`), 1 2 3 on top; the device keyboard never opens. The amount of a dish sold in one of Waitron's own units, and an extra's Portion on the Dashboard, is typed in whole grams for a price per kilogram and whole millilitres for a price per litre: `1250` with `g` for `1.25 kg`. A price per gram, milligram or millilitre keeps its unit, and a venue's own unit is typed as it is sold. The unit stands in grey after the number, inside the field: `amountEntry` on the till, `wt-price-input` with `fixed-unit` and no € on the Dashboard and on a guest's phone, which opens the phone's number keyboard. A dish's price keeps its own unit, `€90.00 / kg`; an extra's price is for its portion and shows no unit. An amount opened again shows what was typed. Digits only: `12.5`, `1.250` and 0 are refused with "The amount must be a whole number over 0." / "La cantidad debe ser un número entero mayor que 0.", the sentence for any typed unit without decimals, a venue's own included. Typing grams for a price per kilogram: owner, 24 Dec 2026 14:01, "ok"; the screens as built: owner, 25 Dec 2026 09:44, "Yes, land it (Recommended)" (`~/waitron-campaign-shared/desk/done/20261225-0623-a-7169-type-grams.md`; #7169). The details of the refusal and of a venue's own unit are not owner decisions (A2364).
 - **Owner decision:** 2 Dec 2026, one-of-each spec, Round 8; bold keypad keys, 6 Dec 2026 (the till spec §14.2 Keypad line); "How many" everywhere, 13 Dec 2026 ("how many is fine", `desk/done/20261213-1222-p-quantity-or-how-many.md`).
 - **An amount typed alone on its screen (till):** the figure is large and centred in a teal-edged box
   (`amountEntry` with `centered`), its muted label above it, what belongs to it under it, then the
@@ -4174,6 +4178,30 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   radio or tick row is greyed, and a counted extra has only its − and + greyed. Not drawn, and not
   owner decisions: variants, the words beside the heading, the stepper in a row, greyed choices, the
   maximum, and the wide layout.
+  **A dish sold by weight or measure, when ordering is on:** its plus opens the dish's page. Under
+  the price, the description and any sizes is one required field, drawn by `wt-price-input` in the
+  menu's field colour, with the unit in grey straight after the number: **Weight** («Peso») in whole
+  grams for a dish priced by the kilo or the gram, and **Amount** («Cantidad») for anything else, in
+  whole millilitres for a price per litre and in the venue's own unit otherwise. The price above
+  keeps its unit, `€90.00/kg` / `90,00 €/kg`. The foot has no − 1 +: **Add** fills it and shows the
+  price of what is typed, `€18.00` for 200 g, and stays above the phone's keyboard. While the field
+  is empty the button keeps its full colour, shows no price and reads "Enter the weight" («Introduce
+  el peso») or "Enter the amount" («Introduce la cantidad»); a tap moves to the field. A refused
+  amount has its sentence in red under the field, and the button is grey and says only **Add**: over
+  5 kg, "Maximum weight is 5 kg" («El peso máximo es de 5 kg»); over 5 litres, "Maximum 5 l"
+  («Máximo 5 l»); over 50 of a venue's own unit, "Maximum 50" («Máximo 50») and the unit; otherwise
+  the till's sentence ("Number entry"). Every size takes the dish's unit, so choosing another size
+  keeps the amount. Such a dish takes no extras; its options follow the field. Opened from **Your
+  order**, the page shows the amount as typed, with **Remove Ham** («Quitar Ham») and **Save**
+  («Guardar») with the price; "‹ Your order" («‹ Tu pedido»), the phone's own Back, **Save** and
+  **Remove Ham** all return to **Your order**, or to the menu when nothing is left in it. When the
+  live menu changes the dish's unit, its line in **Your order** is marked as sold out. (The guest
+  types the amount: owner, 24 Dec 2026 09:49; the pages as built: owner, 26 Dec 2026 10:28, "Yes,
+  land it (Recommended)", `~/waitron-campaign-shared/desk/done/20261226-0334-g-a2356-weight.md`,
+  #7263. The 5 kg limit: the watcher, 24 Dec 2026 10:13; the 5 litres, the 50, the changed unit and
+  the return to **Your order**: the watcher, 26 Dec 2026 03:47; one unit for every size: the
+  watcher, 26 Dec 2026 03:55; the rest is lane P's read; not owner decisions.) Not drawn: the empty
+  field, the refusals, a changed line and the wide layout.
   **A set menu, when ordering is on:** `c2` 1 for its page, and `s2` 2 for the order's line. Its
   card has a pale outline, where the read-only menu's is in the main colour, and the same round plus
   as a dish, after the price; the plus and the name both open its page. The courses are headings in
@@ -4218,8 +4246,8 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   cerrados»), on the menu, in **Your order** and on a dish's page; the pluses go, the basket stays
   and the page returns to its top. When the menu changes, "The menu has changed" («La carta ha
   cambiado») shows in the text colour under the place card, or under the name on a dish's page
-  (`wt-notice`), until the next press; dishes still sold take the new menu's price, and the others
-  are marked as sold out. A set menu's card without its plus has the main-colour outline. One-line
+  (`wt-notice`), until the next press; dishes still sold in the same unit take the new
+  menu's price, and the others are marked as sold out. A set menu's card without its plus has the main-colour outline. One-line
   notices and keeping the basket: the watcher, 23 Dec 2026 07:01; the count, the total and the new
   price: the watcher, 23 Dec 2026 07:19; not owner decisions. Not drawn, and not owner decisions:
   the menu row, the dish's page, the sold-out choice, closed in **Your order** and on a dish's page,
@@ -4315,7 +4343,7 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   receipt email refusal on this page, the header above "‹ Menu", **Your order** at the top of the
   menu, the payment page without the order, the missing-dishes line, hiding Order again once a dish
   is added, a pause with no end or ending another day, and the wide layout.
-  **Following a collection order, and dishes not sold by the unit:** `c1` 2. Spec:
+  **Following a collection order, and dishes not available online:** `c1` 2. Spec:
   `2026-12-22-online-ordering-design.md` §5. Approved 22 Dec; the built Ready page 24 Dec 2026 09:49
   (#7076). No guest can use it yet. The paid order's page changes by itself, within ten seconds of
   the kitchen's own screens. It says **Preparing** («En preparación») once the first dish is
@@ -4331,11 +4359,11 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   with the order, unless the guest picks another. When a pause ends and the chosen time is gone, the
   red line under the Collect card on the menu says "That collection time is no longer available."
   («Esa hora de recogida ya no está disponible.»), at every width (the words: the watcher, 24 Dec
-  2026 06:30). For now, a dish not sold by the unit (by weight, by the litre) has no plus while
-  ordering is on, and says "Not available online" («No disponible en línea») under its price, on the
-  menu and on its own page, in the look of **Sold out** but without fading; the owner wants dishes
-  sold by weight to be ordered online too (24 Dec 2026 09:49; A2356). Not drawn, and not owner
-  decisions: Preparing, the page after handover, the dish not sold by the unit, the lost time on the
+  2026 06:30). A dish sold by weight or measure is ordered online too (the owner, 24 Dec 2026
+  09:49; A2356), as under "A dish sold by weight or measure" above. "Not available online" («No
+  disponible en línea») shows under the price, in the look of **Sold out** but without fading, only
+  when the published menu does not carry the dish's unit. Not drawn, and not owner
+  decisions: Preparing, the page after handover, the dish not available online, the lost time on the
   menu, and the wide layout.
   **Cancelling a collection order, on the guest's phone:** `c1` 1; the cancelled pages take their
   look from `c2` 5. Spec: `2026-12-22-online-ordering-design.md` §5. Drawing approved 22 Dec; the
@@ -4656,7 +4684,16 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   does the phone's own Back. The foot holds − n + at the left with the row's total at the right,
   then **Cancel dish** («Cancelar plato»), outlined in the main colour, and **Save** («Guardar»),
   the same height. The quantity can only go down, and a row of one has no − n + (the watcher, 24 Dec
-  2026 17:39). When the row holds more than one, the button gives the number on the bill, whatever
+  2026 17:39). A dish sold by weight or measure has no − n + here: the field of its own page
+  (**Weight** or **Amount**) stands under the price, above the dish's questions, and shows the
+  amount as sent, `200 g`. The guest types the same or less, and both prices follow, worked out from
+  the price per unit it was ordered at. While the field is empty or refused, neither price shows.
+  Empty, the button reads "Enter the weight" («Introduce el peso») or "Enter the amount" («Introduce
+  la cantidad»); refused, **Save** is grey. More than was sent is refused with "Maximum weight is
+  200 g" («El peso máximo es de 200 g»), or "Maximum 500 ml" («Máximo 500 ml») for anything but a
+  weight, the amount written as on **Our order**. The other refusals are the ones on the dish's own
+  page. Its cancel button always says **Cancel dish**. (Not drawn; as built, owner, 26 Dec 2026
+  10:28, "Yes, land it (Recommended)", #7263; A2356.) When the row holds more than one, the button gives the number on the bill, whatever
   the − n + says: "Cancel 2 dishes" («Cancelar 2 platos»). Cancelling asks nothing first, as in the
   frame. When a change brings in an allergen given at the table, Save opens the sheet "Contains a
   selected allergen" («Contiene un alérgeno seleccionado») that sending an order uses: the dish, the
