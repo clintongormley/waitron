@@ -1939,16 +1939,17 @@ describe("replacing a simplified invoice AEAT refused for a future date", () => 
   beforeEach(() => vi.useFakeTimers({ toFake: ["Date"], now: new Date(PINNED) }));
   afterEach(() => vi.useRealTimers());
 
-  it("says on the page, while there are cases, that such an invoice can be put right", async () => {
+  it("keeps the future-date explanation out of the filing list with or without cases", async () => {
     const { screen } = await mount(vi.fn(async () => overview()));
-    expect(text(screen, "[data-test=cases]")).not.toContain("Open a case to see");
-    expect(text(screen, "[data-test=cases] [data-test=future-date-fix]")).toBe(
-      "Waitron can put right an invoice or correction AEAT refused for a future date. For an invoice, you give the day the sale really happened.",
-    );
     const { screen: empty } = await mount(
       vi.fn(async () => overview({ cases: [], totalCases: 0 })),
     );
-    expect(empty.shadowRoot!.querySelector("[data-test=future-date-fix]")).toBeNull();
+    for (const list of [screen, empty]) {
+      const cases = text(list, "[data-test=cases]");
+      expect(cases).toContain("Filing cases");
+      expect(cases).not.toContain("Open a case to see");
+      expect(cases).not.toContain("Waitron can put right");
+    }
   });
 
   it("asks for the day the sale really happened, starting empty, with Send disabled", async () => {
