@@ -3319,7 +3319,9 @@ even when you pass a different project with `-p`.
   One can run alongside Server.
 
 Keep both files in place. A waiting check prints the lock path. The compiler holds the lock
-until it exits. If a sandbox denies access, the launcher warns and runs without a lock.
+until it exits. A Server check left in watch mode can keep later Server checks waiting.
+Run `lsof ~/Library/Caches/waitron-typecheck.lock` to see which processes have the file open.
+If a sandbox denies access, the launcher warns and runs without a lock.
 Checkouts that predate the locking launcher also run without one.
 
 On the shared Mac, leave `~/Library/Caches/waitron-typecheck.lock.second` at mode `000`.
@@ -3330,8 +3332,7 @@ The Mac compiler uses an 8 GiB Go memory target unless you set `GOMEMLIMIT` for 
 A1645 Server measurements with TypeScript 7.0.2, peak resident memory went from 11.70–11.74 GiB at
 the compiler default to 7.78–7.79 GiB with that target. The target is soft.
 On 22 December the largest [A2249 samples](../superpowers/plans/2026-12-22-a2249-mac-typechecks.md)
-for Server and Till were 8,616 and 5,367 MiB. These were separate measurements.
-Sampling can miss peaks.
+for Server and Till were 8,616 and 5,367 MiB. Sampling can miss peaks.
 
 CI checks `@waitron/server` in `typecheck (Server)` on GitHub-hosted Ubuntu. `typecheck` checks the
 other workspace packages and keeps its existing disposable-runner routing. The required `ci`

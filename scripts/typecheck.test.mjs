@@ -1,6 +1,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import {
+  constants,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -170,7 +171,7 @@ test.runIf(process.platform === "darwin")(
       ui = startCompiler(join(dir, "b"), lockFile, 2, false, "@waitron/ui");
       await vi.waitFor(() => expect(ui.stdout() + ui.stderr()).toMatch(/compiler:|Waiting/), wait);
       expect(ui.stdout()).toContain("compiler:");
-      shared = startCompiler(join(dir, "c"), lockFile, 3, false, "@waitron/shared", 24);
+      shared = startCompiler(join(dir, "c"), lockFile, 3, false, "@waitron/shared");
       await vi.waitFor(() => expect(shared.stderr()).toContain("Waiting for"), wait);
       ui.child.stdin.end();
       expect(await ui.closed).toEqual([2, null]);
@@ -220,7 +221,11 @@ test.each([
       if (refusal) {
         const expected = name === "@waitron/ui" ? `${lockFile}.other` : lockFile;
         expect(vi.mocked(open).mock.calls[0][0]).toBe(expected);
-        if (refusal === "EAGAIN") expect(vi.mocked(open).mock.calls[1][0]).toBe(expected);
+        if (refusal === "EAGAIN") {
+          const [, [file, flags]] = vi.mocked(open).mock.calls;
+          expect(file).toBe(expected);
+          expect(flags & constants.O_NONBLOCK).toBe(0);
+        }
         if (refusal === "EACCES")
           expect(warning).toHaveBeenCalledWith(expect.stringContaining(`at ${expected}. Running`));
       }
