@@ -20,6 +20,11 @@ export function loadingRead(host: LitElement, pending: () => boolean) {
   return new FirstListRead(host, pending, { locale: currentLocale });
 }
 
-export function failedRead(message: string, retry: () => unknown) {
-  return firstReadNotice({ failed: message }, readStateCopy(currentLocale()), retry, true);
+export function failedRead(message: string, retry?: () => unknown, unreachable = false) {
+  return firstReadNotice(
+    unreachable ? "unreachable" : { failed: message },
+    { ...readStateCopy(currentLocale()), unreachable: message },
+    retry,
+    true,
+  );
 }

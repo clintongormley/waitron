@@ -323,7 +323,8 @@ export class SetupEmailScreen extends LitElement {
       >
         ${
           cloudCheck === "checking"
-            ? this.#loading.render()
+            ? html`${this.#loading.render()}
+                <p class="cloud-detail">${t(cloudStaffEmailMessage.checking)}</p>`
             : cloudCheck === "failed"
               ? failedRead(t("email.cloud_failed"), () => {
                   this.shadowRoot?.getElementById("cloud-email-status")?.focus();

@@ -400,7 +400,7 @@ async function openCloudEmailStep(
     emailRoot().querySelector<HTMLInputElement>('input[name="cloud-staff-email"]');
   const status = () =>
     (
-      emailRoot().querySelector("#cloud-email-status [role=alert]") ??
+      emailRoot().querySelector("#cloud-email-status [data-first-read-failed] [role=alert]") ??
       emailRoot().querySelector("[data-test=cloud-staff-email-status]")
     )?.textContent?.trim() ?? "";
   const button = (name: string, step = "email") =>
@@ -443,6 +443,7 @@ it("shows a pending Cloud email check and retries a failed answer independently 
   const { screen, checkbox, status, button } = await openCloudEmailStep(() => next);
   const root = screen("email")!.shadowRoot!;
   await expect.poll(() => root.querySelector("#cloud-email-status wt-placeholder")).not.toBeNull();
+  expect(status()).toContain("If you continue now, setup uses your mail server.");
   expect(checkbox()).toBeNull();
   complete(Response.json({}));
   await expect.poll(status).toBe("The box could not check Cloud staff email.");

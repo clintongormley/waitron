@@ -4,8 +4,7 @@ export const venueEu: Record<keyof typeof venueEn, string> = {
   "email.required":
     "Konfigurazioa amaitu aurretik, bidali proba-mezu bat eta ziurtatu posta-zerbitzariak onartu duela.",
   "email.heading": "Konfiguratu posta elektronikoa",
-  "email.cloud_checking":
-    "Langileentzako Cloud posta egiaztatzen… Orain jarraituz gero, zure posta-zerbitzaria erabiliko da.",
+  "email.cloud_checking": "Orain jarraituz gero, zure posta-zerbitzaria erabiliko da.",
   "email.cloud_expired": "Cloud zerbitzuko saioa jada ez dago erabilgarri hemen.",
   "email.cloud_failed": "Waitron zerbitzariak ezin izan du langileentzako Cloud posta egiaztatu.",
   "email.cloud_imported": "Konfigurazioa inportatzean ezin da langileentzako Cloud posta erabili.",
@@ -15,7 +14,6 @@ export const venueEu: Record<keyof typeof venueEn, string> = {
   "email.cloud_unavailable": "Langileentzako Cloud posta ez dago erabilgarri konfigurazio honetan.",
   "email.cloud_wrong_address":
     "Ezin da hemen erabili {address} helbideko Waitron zerbitzariaren Cloud saioa.",
-  "email.cloud_retry": "Saiatu berriro",
   "email.cloud_sign_in": "Hasi saioa Waitron Cloud zerbitzuan",
   "email.cloud_staff_email": "Bidali langileentzako mezuak Waitron Cloud bidez",
   "email.cloud_staff_email_detail":

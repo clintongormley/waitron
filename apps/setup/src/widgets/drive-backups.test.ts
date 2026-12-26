@@ -249,6 +249,15 @@ describe("setup-drive-backups", () => {
     expect(radios(el).map((radio) => radio.checked)).toEqual([false, false]);
   });
 
+  it("hides a locked drive retry until unlocking", async () => {
+    const { el } = await mount({ list: lists({ code: "box_host.busy" }) });
+    el.disabled = true;
+    await el.updateComplete;
+    expect(root(el).querySelector("[data-first-read-retry]")).toBeNull();
+    el.disabled = false;
+    await el.updateComplete;
+    expect(root(el).querySelector("[data-first-read-retry]")).not.toBeNull();
+  });
   it("Look again pressed with the keyboard keeps focus while the list is read, and a second press asks nothing more", async () => {
     let answer!: (list: DriveBackupList) => void;
     const list = vi
@@ -270,6 +279,8 @@ describe("setup-drive-backups", () => {
     await el.updateComplete;
     await button.updateComplete;
     expect(root(el).querySelector("[data-test=looking]")).not.toBeNull();
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(root(el).querySelector("wt-placeholder")).toBeNull();
     focusIsOnLookAgain();
     expect(inner.getAttribute("aria-busy")).toBe("true");
 

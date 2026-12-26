@@ -61,7 +61,7 @@ export class SetupConnectionScreen extends LitElement {
           ? nothing
           : html`<p class="intro" data-test="join-hint">${t("connection.join_hint")}</p>`
       }
-      ${this.retryRead && this.errorMessage ? failedRead(this.errorMessage, this.retryRead) : nothing}
+      ${this.retryRead && this.errorMessage ? failedRead(this.errorMessage, this.retryRead, this.errorMessage === t("shell.connection.unreachable")) : nothing}
       <wt-form-actions .error=${this.retryRead ? "" : (this.errorMessage ?? "")}>
         <wt-button
           slot="start"

@@ -3,8 +3,7 @@ import type { venueEn } from "./venue.js";
 export const venueGl: Record<keyof typeof venueEn, string> = {
   "email.required": "Envía unha mensaxe de proba aceptada antes de completar a configuración.",
   "email.heading": "Configura o correo electrónico",
-  "email.cloud_checking":
-    "Comprobando o correo do persoal en Cloud… Se continúas agora, a configuración usará o teu servidor de correo.",
+  "email.cloud_checking": "Se continúas agora, a configuración usará o teu servidor de correo.",
   "email.cloud_expired": "A túa sesión de Cloud xa non está dispoñible aquí.",
   "email.cloud_failed": "O servidor non puido comprobar o correo do persoal en Cloud.",
   "email.cloud_imported":
@@ -16,7 +15,6 @@ export const venueGl: Record<keyof typeof venueEn, string> = {
     "O correo do persoal en Cloud non está dispoñible durante esta configuración.",
   "email.cloud_wrong_address":
     "O inicio de sesión en Cloud do servidor en {address} non se pode usar neste enderezo.",
-  "email.cloud_retry": "Téntao de novo",
   "email.cloud_sign_in": "Inicia sesión en Waitron Cloud",
   "email.cloud_staff_email": "Envía o correo do persoal a través de Waitron Cloud",
   "email.cloud_staff_email_detail":

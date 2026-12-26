@@ -604,5 +604,5 @@ abans que et calgui. A la targeta de Cloud, l’opció d’imprimir el paquet de
 A la còpia bloquejada, inicia sessió amb el correu de Waitron, la contrasenya i el codi
 d’autenticació o tria **Fes servir un codi de recuperació**. Comprova el nom, l’hora en què
 es va aturar la còpia i quan Cloud va tenir l’última notícia del servidor antic.
-Si no es pot consultar l’estat de Cloud, tria **Torna-ho a comprovar**. Aquesta pàgina encara
+Si no es pot consultar l’estat de Cloud, tria **Torna-ho a provar**. Aquesta pàgina encara
 no permet fer la declaració ni obrir el local.

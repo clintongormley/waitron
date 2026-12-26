@@ -56,7 +56,6 @@ export const restoreGl: Record<keyof typeof restoreEn, string> = {
     "A lista amosa os ficheiros de copia de seguridade das memorias USB ou discos conectados a este servidor, e o ficheiro que subas. Escolle a copia do servidor que estás recuperando. Se a copia está no almacenamento fóra do servidor, descarga antes o ficheiro. Un ficheiro de máis de 4\u00a0GB necesita unha memoria USB.",
   "restore.backup_file_missing": "Escolle un ficheiro de copia de seguridade.",
   "restore.drive.look_again": "Busca de novo",
-  "restore.drive.looking": "Buscando ficheiros de copia…",
   "restore.drive.none_found":
     "Non se atopou ningún ficheiro de copia nas memorias USB ou discos conectados a este servidor.",
   "restore.drive.none_found_spare":

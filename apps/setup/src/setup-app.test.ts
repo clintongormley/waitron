@@ -536,6 +536,19 @@ describe("setup-app", () => {
     expect(el.shadowRoot!.querySelector("[data-test=screen-mode]")).not.toBeNull();
   });
 
+  it("shows progress while retrying discovery", async () => {
+    const getDiscovery = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError())
+      .mockReturnValue(new Promise(() => {}));
+    const el = await mountSetupApp(stubApi({ getDiscovery }));
+    const root = (await screenHost(el, "connection")).shadowRoot!;
+    root.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    await flush(el);
+    expect(
+      root.querySelector<HTMLElement & { loading: boolean }>("[data-first-read-retry]")?.loading,
+    ).toBe(true);
+  });
   it("keeps the connection step open when the check fails and allows a fresh check", async () => {
     const getStatus = vi.fn().mockRejectedValue(new TypeError("network"));
     const el = await mountSetupApp(
@@ -1227,10 +1240,16 @@ describe("setup-app", () => {
       capturedAt: "2026-09-23T10:00:00.000Z",
     };
     const selectCloudRecoveryPoint = vi.fn().mockResolvedValue({ ...approved, point: newest });
+    const cloudRecoveryPoints = vi
+      .fn()
+      .mockResolvedValue({ ...approved, points: [newest, earlier] });
     const el = await mountSetupApp(
       stubApi({
-        cloudRecoveryStatus: vi.fn().mockResolvedValue({ ...approved, point: earlier }),
-        cloudRecoveryPoints: vi.fn().mockResolvedValue({ ...approved, points: [newest, earlier] }),
+        cloudRecoveryStatus: vi
+          .fn()
+          .mockResolvedValueOnce({ ...approved, point: earlier })
+          .mockResolvedValue(approved),
+        cloudRecoveryPoints,
         selectCloudRecoveryPoint,
       }),
     );
@@ -1242,6 +1261,13 @@ describe("setup-app", () => {
     const selected = root.querySelector<HTMLInputElement>('input[type="radio"]:checked');
     expect(selected?.value).toBe(earlier.id);
     expect(selected?.closest("label")?.querySelector("time")?.dateTime).toBe(earlier.capturedAt);
+    cloudRecoveryPoints.mockRejectedValueOnce(new TypeError());
+    cloudRecoveryAction(el, "status");
+    await flush(el);
+    expect(root.querySelector<HTMLInputElement>("input:checked")?.value).toBe(earlier.id);
+    root.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    await flush(el);
+    expect(root.querySelectorAll("input[type=radio]")).toHaveLength(2);
     expect(selectCloudRecoveryPoint).not.toHaveBeenCalled();
   });
 

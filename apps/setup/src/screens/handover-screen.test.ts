@@ -506,3 +506,26 @@ it.each([
     setLocale(original);
   }
 });
+
+it("retry cancels an outstanding automatic poll", async () => {
+  const { mountWidget, cleanupWidgets } = await import("../widgets/test-helpers.js");
+  const fetcher = vi
+    .fn<typeof fetch>()
+    .mockRejectedValueOnce(new TypeError())
+    .mockImplementationOnce(() => new Promise(() => {}))
+    .mockResolvedValue(new Response(JSON.stringify({ body: { ...status, state: "activated" } })));
+  const { el } = await mountWidget<SetupHandoverScreen>("setup-handover-screen", {
+    api: new SetupApi("", fetcher),
+    operationId: "one",
+  });
+  try {
+    await vi.waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2), { timeout: 4000 });
+    el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.textContent).toContain("This box has taken over the venue"),
+    );
+    expect(fetcher.mock.calls[1]![1]!.signal?.aborted).toBe(true);
+  } finally {
+    cleanupWidgets();
+  }
+});

@@ -884,7 +884,6 @@ export class SetupApp extends LitElement {
   @state() private screen: Screen = "connection";
   /** The ⓘ that opened About Waitron, `null` while it is closed. */
   @state() private aboutOpener: HTMLElement | null = null;
-  /** Cleared while a fresh check is in flight, so an answer never outlives the check it answered. */
   #bootFailure?: ConnectionFailure;
   @state() private connectionFailure?: ConnectionFailure;
   @state() private connectionChecking = false;
@@ -1164,7 +1163,6 @@ export class SetupApp extends LitElement {
 
   /** Late initial reads must not overwrite a newer user-initiated connection check. */
   async #boot(): Promise<void> {
-    this.connectionFailure = undefined;
     const generation = ++this.#connectionGeneration;
     try {
       const [status, discovery] = await Promise.all([
@@ -1177,18 +1175,11 @@ export class SetupApp extends LitElement {
       this.#applyVenueName(discovery.venueName);
       const first = await this.api.firstSetupStatus();
       if (!this.isConnected || generation !== this.#connectionGeneration) return;
+      this.connectionFailure = undefined;
       if (first.claimed || first.conflict) {
-        try {
-          await this.#resumeFirstSession(
-            () => this.isConnected && generation === this.#connectionGeneration,
-          );
-        } catch (error) {
-          if (this.isConnected && generation === this.#connectionGeneration) {
-            this.screen = "first-owner";
-            this.#readError(error, "statusUnreadable");
-          }
-          throw error;
-        }
+        await this.#resumeFirstSession(
+          () => this.isConnected && generation === this.#connectionGeneration,
+        );
       } else if (status.interruptedAdopt !== undefined) {
         this.#offerReset(status.interruptedAdopt.contactUrl);
       } else if (
@@ -1210,7 +1201,7 @@ export class SetupApp extends LitElement {
     const code = (error as { code?: string } | null)?.code;
     if (code !== undefined && FIRST_SETUP_ERROR_MESSAGES[code] !== undefined) {
       this.firstOwnerError = this.#describeFirstError(error, "read");
-      this.#ownerReadFailure = this.firstOwnerError;
+      if (code !== "setup.attempt_conflict") this.#ownerReadFailure = this.firstOwnerError;
       this.screen = "first-owner";
     } else this.connectionFailure = describeConnectionFailure(error);
   }
@@ -1228,17 +1219,9 @@ export class SetupApp extends LitElement {
       const first = await this.api.firstSetupStatus();
       if (!this.isConnected || generation !== this.#connectionGeneration) return;
       if (first.claimed || first.conflict) {
-        try {
-          await this.#resumeFirstSession(
-            () => this.isConnected && generation === this.#connectionGeneration,
-          );
-        } catch (error) {
-          if (this.isConnected && generation === this.#connectionGeneration) {
-            this.screen = "first-owner";
-            this.#readError(error, "statusUnreadable");
-          }
-          throw error;
-        }
+        await this.#resumeFirstSession(
+          () => this.isConnected && generation === this.#connectionGeneration,
+        );
       } else if (status.interruptedAdopt !== undefined) {
         this.#offerReset(status.interruptedAdopt.contactUrl);
       } else if (next === "join") {
@@ -1609,7 +1592,16 @@ export class SetupApp extends LitElement {
     return session;
   }
   async #resumeFirstSession(current: () => boolean): Promise<void> {
-    const session = await this.#openFirstSession();
+    let session: FirstSetupSession;
+    try {
+      session = await this.#openFirstSession();
+    } catch (error) {
+      if (current()) {
+        this.screen = "first-owner";
+        this.#readError(error, "statusUnreadable");
+      }
+      throw error;
+    }
     if (!current()) return;
     if (this.#resumeCompletedSetup(session)) return;
     if (carriesOn(session)) await this.#carryOnFirstSession(current);
@@ -1820,7 +1812,7 @@ export class SetupApp extends LitElement {
         }
       }
       this.screen = "first-owner";
-      if (noReply === "requestUnconfirmed")
+      if (provision || noReply === "requestUnconfirmed")
         this.firstOwnerError = this.#describeRepairError(error, noReply);
       else this.#readError(error, noReply);
     } finally {
@@ -1846,7 +1838,8 @@ export class SetupApp extends LitElement {
   }
   #readError(error: unknown, reason: FirstSetupNoReply) {
     this.firstOwnerError = this.#describeRepairError(error, reason);
-    this.#ownerReadFailure = this.firstOwnerError;
+    if ((error as ApiError | undefined)?.code !== "setup.attempt_conflict")
+      this.#ownerReadFailure = this.firstOwnerError;
   }
   #describeRepairError(error: unknown, noReply: FirstSetupNoReply): Message {
     return firstSetupReplyWords(error, repairErrorKey(error), noReply);
@@ -2601,7 +2594,7 @@ export class SetupApp extends LitElement {
 
   async #onCloudRestoreAction(
     event: CustomEvent<CloudRestoreActionDetail>,
-    retry?: "status" | "points",
+    retry?: "status" | CloudRecoveryView,
   ): Promise<void> {
     event.stopPropagation();
     if (this.cloudRecoveryBusy || !this.isConnected || this.screen !== "cloud-restore") return;
@@ -2617,7 +2610,7 @@ export class SetupApp extends LitElement {
       ownsBusy() &&
       this.screen === phase &&
       (phase === "provisioning" || Boolean(owner?.isConnected));
-    let reading: "status" | "points" | undefined;
+    let reading: typeof retry;
     this.#retryCloudRead = undefined;
     this.cloudRecoveryBusy = true;
     this.cloudRecoveryError = undefined;
@@ -2670,16 +2663,15 @@ export class SetupApp extends LitElement {
         } else {
           reading = retry ?? (detail.action === "status" ? "status" : undefined);
           view =
-            retry === "points"
-              ? previous!
+            retry && retry !== "status"
+              ? retry
               : detail.action === "start"
                 ? await this.api.startCloudRecovery()
                 : detail.action === "start-again"
                   ? await this.api.startCloudRecoveryAgain()
                   : await this.api.cloudRecoveryStatus();
           if (view.version === 2 && view.state === "approved" && current()) {
-            reading = "points";
-            this.cloudRecoveryView = view;
+            reading = view;
             const list = await this.api.cloudRecoveryPoints();
             reading = undefined;
             if (!current()) return;

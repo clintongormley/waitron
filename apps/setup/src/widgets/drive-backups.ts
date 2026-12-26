@@ -334,18 +334,28 @@ export class SetupDriveBackups extends LitElement {
       ${
         rows.length === 0
           ? nothing
-          : html`<ul>
+          : html`<ul
+              data-test=${this.looking ? "looking" : nothing}
+              aria-busy=${String(this.looking)}
+            >
               ${rows.map((row) => this.#row(row))}
             </ul>`
       }
       ${
         this.looking
-          ? this.#loading.render("looking")
+          ? rows.length
+            ? nothing
+            : this.#loading.render("looking")
           : this.refusal !== undefined || this.#upload.unread
             ? html`<div data-test="refusal">
-                ${failedRead(this.#refusalText(), () => {
-                  if (!this.looking && !this.disabled) return this.#look(false);
-                })}
+                ${failedRead(
+                  this.#refusalText(),
+                  this.disabled
+                    ? undefined
+                    : () => {
+                        if (!this.looking && !this.disabled) return this.#look(false);
+                      },
+                )}
               </div>`
             : this.rows !== undefined && rows.length === 0
               ? html`<div data-test="none-found">

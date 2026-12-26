@@ -1,6 +1,5 @@
 export const handoverEn = {
   "handover.heading": "Hand over the venue",
-  "handover.loading": "Reading handover progress…",
   "handover.copy":
     "Getting the latest copy from the main box. Keep both boxes connected. Sales stay stopped until the new box is ready.",
   "handover.read_failed": "Could not read handover progress.",
@@ -189,7 +188,6 @@ export const handoverEs: Record<keyof typeof handoverEn, string> = {
     "Esta copia no admite este servidor de reserva bajo su servidor principal actual.",
   "handover.emergency.backup_invalid": "No se ha podido abrir la copia.",
   "handover.heading": "Traspasar el local",
-  "handover.loading": "Consultando el progreso del traspaso…",
   "handover.copy":
     "Obteniendo la copia más reciente del servidor principal. Mantén los dos servidores conectados. Las ventas siguen detenidas hasta que el nuevo servidor esté listo.",
   "handover.read_failed": "No se pudo consultar el progreso del traspaso.",
@@ -325,7 +323,6 @@ export const handoverEs: Record<keyof typeof handoverEn, string> = {
 
 export const handoverCa: Record<keyof typeof handoverEn, string> = {
   "handover.heading": "Traspassa el local",
-  "handover.loading": "S’està consultant el progrés del traspàs…",
   "handover.copy":
     "S’està obtenint la còpia més recent del servidor principal. Mantén els dos servidors connectats. Les vendes continuen aturades fins que el servidor nou estigui a punt.",
   "handover.read_failed": "No s’ha pogut consultar el progrés del traspàs.",

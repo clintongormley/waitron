@@ -2115,8 +2115,7 @@ export class SetupHandoverScreen extends LitElement {
       ${
         this.readFailed && !this.restarting
           ? failedRead(t("handover.read_failed"), () => {
-              this.#pollRetry.stop();
-              if (this.#controller) return this.#poll(this.#controller);
+              this.#restartPolling();
             })
           : nothing
       }

@@ -36,8 +36,6 @@ export const startEn = {
   "emergency.stops": "This copy stops by",
   "emergency.sign_out": "Sign out",
   "emergency.required": "Enter this value.",
-  "emergency.loading": "Reading this copy…",
-  "emergency.retry": "Try again",
   "emergency.source_contact": "Cloud last heard from the old box at",
   "emergency.source_contact_unknown": "Cloud does not know when it last heard from the old box.",
   "emergency.status_unavailable": "Cloud status is unavailable.",
@@ -85,7 +83,6 @@ export const startEn = {
     "This box could not get a copy from the main box that checks out, so nothing was installed.",
   "connect.confirm.bundle_fetch_failed":
     "This box got no usable answer from the main box to its Join.",
-  "connect.reading": "Checking this box's join…",
   "connect.waiting.open_link": "Open the Servers page on the main box",
   "connect.waiting.open_after": " and choose Check beside this box's request.",
   "connect.waiting.lead": "Does the main box show this code?",
@@ -251,8 +248,6 @@ export const startEs: Record<keyof typeof startEn, string> = {
   "emergency.stops": "Esta copia se detiene como máximo el",
   "emergency.sign_out": "Cerrar sesión",
   "emergency.required": "Introduce este valor.",
-  "emergency.loading": "Leyendo esta copia…",
-  "emergency.retry": "Volver a intentar",
   "emergency.source_contact": "Último contacto de Cloud con el servidor anterior:",
   "emergency.source_contact_unknown": "Se desconoce el último contacto con el servidor anterior.",
   "emergency.status_unavailable": "No se pudo consultar el estado en Cloud.",
@@ -302,7 +297,6 @@ export const startEs: Record<keyof typeof startEn, string> = {
     "Este servidor no ha podido obtener del servidor principal una copia que supere la comprobación, así que no se ha instalado nada.",
   "connect.confirm.bundle_fetch_failed":
     "Este servidor no ha recibido una respuesta útil del servidor principal a su Unirse.",
-  "connect.reading": "Comprobando la unión de este servidor…",
   "connect.waiting.open_link": "Abre la página Servidores del servidor principal",
   "connect.waiting.open_after": " y elige Comprobar junto a la solicitud de este servidor.",
   "connect.waiting.lead": "¿El servidor principal muestra este código?",
@@ -474,8 +468,6 @@ export const startCa: Record<keyof typeof startEn, string> = {
   "emergency.stops": "Data i hora límit de funcionament de la còpia:",
   "emergency.sign_out": "Tanca la sessió",
   "emergency.required": "El camp és obligatori.",
-  "emergency.loading": "S’està llegint la còpia…",
-  "emergency.retry": "Torna-ho a provar",
   "emergency.source_contact": "Últim contacte del Cloud amb el servidor anterior:",
   "emergency.source_contact_unknown":
     "El Cloud no sap quan va ser l’últim contacte amb el servidor anterior.",
@@ -527,7 +519,6 @@ export const startCa: Record<keyof typeof startEn, string> = {
     "El servidor de reserva no ha pogut obtenir una còpia vàlida del servidor principal. No s’ha instal·lat res.",
   "connect.confirm.bundle_fetch_failed":
     "El servidor de reserva no ha rebut una resposta vàlida del servidor principal a la sol·licitud d’incorporació.",
-  "connect.reading": "S’està comprovant la incorporació del servidor de reserva…",
   "connect.waiting.open_link": "Obre la pàgina Servidors del servidor principal",
   "connect.waiting.open_after":
     " i tria Comprova al costat de la sol·licitud del servidor de reserva.",
