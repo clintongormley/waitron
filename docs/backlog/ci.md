@@ -145,8 +145,9 @@ Standing rule: a flaky test is fixed at the root. Eleven UI suites failing to lo
 "Vitest failed to find the current suite/runner" after a rebase (2026-09-11); bookings' browser
 freeze, never reproduced locally after #291. A third, from #334's validation run (2026-09-12):
 the service-status browser suite failed with Playwright's "Frame was detached" during a
-whole-workspace run, and then passed on its own with no code change. The original log and screenshot were kept; the cause is unexplained, so retain them
-again on the next sighting rather than re-running to green.
+whole-workspace run, and then passed on its own with no code change. The cause remains unknown.
+On 26 December all 21 cases in the two service-status files at #334’s merge (`8bee79b1f0`) passed
+in Linux Chromium with CPU load. #1904 removed the screen and its tests (`eb16d3805f`).
 
 **The QR scanner's refused-decoder case has failed three times on CI (2026-11-26 and 2026-11-27)
 and in no attempt to reproduce it locally or in a Linux container.**
