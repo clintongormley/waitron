@@ -54,6 +54,8 @@ interface CorrectionCashRequest {
   amount: Decimal;
   tenderId?: string;
   cashInstead?: true;
+  /** Some means Waitron has no part in gives the money back; a booking's payment only. */
+  outside?: true;
 }
 
 export function parseCorrectionCash(request: {
@@ -172,8 +174,8 @@ export async function correctionCashPermission(
 
 /**
  * Gives `request.amount` of the open correction `correctionId` back in cash with one drawer
- * opening, and, once the money back reaches the correction's gross, files its corrective in the
- * same transaction, on its refunds' own approval where that is enough
+ * opening, or outside Waitron with none, and, once the money back reaches the correction's gross,
+ * files its corrective in the same transaction, on its refunds' own approval where that is enough
  * ({@link approvalOfRefunds}), else on `actor.authz`: a refused filing undoes the cash and the
  * drawer job. A repeat of the same submission answers its first legs.
  */
@@ -324,6 +326,7 @@ export async function giveCorrectionCash(
         tipAmount: "0.00",
         reason: correction.reason,
         ...(payment.method === "card" ? { cashInstead: true } : {}),
+        ...(ask.outside ? { outside: true } : {}),
         invoiceCorrection: { id: correctionId, requestId: ask.submissionId, cashRoute: true },
       },
       {

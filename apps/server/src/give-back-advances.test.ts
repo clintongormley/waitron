@@ -1464,7 +1464,7 @@ describe("Refund from a booking's payment's own receipt", () => {
     let documentId = advanceSaleId;
     if (invoice === "ticket made full")
       documentId = (await makeFullInvoice(venue().app, venue().cookie, documentId)).invoiceSaleId;
-    await advance(billId, "5.00");
+    const guestId = await advance(billId, "5.00");
     const path = `/api/working-orders/${billId}/booking-payments`;
     const ask = { submissionId: randomUUID(), advanceSaleId };
     ok(await send(venue().app, venue().cookie, "POST", path, ask));
@@ -1475,7 +1475,7 @@ describe("Refund from a booking's payment's own receipt", () => {
     }
     const status = state === "printed" ? "placed" : "open";
     expect(await statusOf(venue(), billId)).toBe(status);
-    return { billId, bookingId: advanceSaleId, documentId, status };
+    return { billId, bookingId: advanceSaleId, guestId, documentId, status };
   }
 
   /** Pays the `owed` left of the bill, which then holds what its documents declare. */
@@ -1486,28 +1486,41 @@ describe("Refund from a booking's payment's own receipt", () => {
     expect(await integrityIssues()).toEqual([]);
   }
 
+  const OUTSIDE = "outside_waitron";
   // The till names Cash with `cashInstead` when the window lists it as a destination.
   it.each`
-    state        | invoice               | back       | ask                      | filed     | total
-    ${"printed"} | ${"full"}             | ${"8.00"}  | ${{ cashInstead: true }} | ${"R1 S"} | ${"2.00"}
-    ${"printed"} | ${"ticket"}           | ${"8.00"}  | ${{ cashInstead: true }} | ${"R5 S"} | ${"2.00"}
-    ${"printed"} | ${"ticket made full"} | ${"8.00"}  | ${{ cashInstead: true }} | ${"R1 S"} | ${"2.00"}
-    ${"printed"} | ${"full"}             | ${"10.00"} | ${{ cashInstead: true }} | ${"R1 I"} | ${"-10.00"}
-    ${"printed"} | ${"ticket"}           | ${"10.00"} | ${{}}                    | ${"R5 I"} | ${"-10.00"}
-    ${"printed"} | ${"full"}             | ${"8.00"}  | ${{}}                    | ${"R1 S"} | ${"2.00"}
-    ${"open"}    | ${"full"}             | ${"8.00"}  | ${{}}                    | ${"R1 S"} | ${"2.00"}
+    state        | invoice               | way        | back       | ask                      | filed     | total
+    ${"printed"} | ${"full"}             | ${"cash"}  | ${"8.00"}  | ${{ cashInstead: true }} | ${"R1 S"} | ${"2.00"}
+    ${"printed"} | ${"ticket"}           | ${"cash"}  | ${"8.00"}  | ${{ cashInstead: true }} | ${"R5 S"} | ${"2.00"}
+    ${"printed"} | ${"ticket made full"} | ${"cash"}  | ${"8.00"}  | ${{ cashInstead: true }} | ${"R1 S"} | ${"2.00"}
+    ${"printed"} | ${"full"}             | ${"cash"}  | ${"10.00"} | ${{ cashInstead: true }} | ${"R1 I"} | ${"-10.00"}
+    ${"printed"} | ${"ticket"}           | ${"cash"}  | ${"10.00"} | ${{}}                    | ${"R5 I"} | ${"-10.00"}
+    ${"printed"} | ${"full"}             | ${"cash"}  | ${"8.00"}  | ${{}}                    | ${"R1 S"} | ${"2.00"}
+    ${"open"}    | ${"full"}             | ${"cash"}  | ${"8.00"}  | ${{}}                    | ${"R1 S"} | ${"2.00"}
+    ${"printed"} | ${"full"}             | ${OUTSIDE} | ${"8.00"}  | ${{}}                    | ${"R1 S"} | ${"2.00"}
+    ${"printed"} | ${"ticket"}           | ${OUTSIDE} | ${"10.00"} | ${{}}                    | ${"R5 I"} | ${"-10.00"}
   `(
-    "on a bill that is $state gives $back of a $invoice document's 10.00 back in cash once ($ask) and corrects each receipt issued",
-    async ({ state, invoice, back, ask, filed, total }) => {
+    "on a bill that is $state gives $back of a $invoice document's 10.00 back by $way once ($ask) and corrects each receipt issued",
+    async ({ state, invoice, way, back, ask, filed, total }) => {
       const { billId, bookingId, documentId, status } = await bookedBill(state, invoice);
       expect(await viewOf(bookingId)).toMatchObject({
-        ways: [{ way: "cash", moneyLeft: "10.00", allowedHere: true, reason: null }],
+        ways: ["cash", OUTSIDE].map((way) => ({
+          way,
+          moneyLeft: "10.00",
+          allowedHere: true,
+          reason: null,
+        })),
         refundDestinations: {
-          goodwill: [{ way: "cash", maximum: "10.00", available: true, reason: null }],
+          goodwill: ["cash", OUTSIDE].map((way) => ({
+            way,
+            maximum: "10.00",
+            available: true,
+            reason: null,
+          })),
         },
         choices: { goodwill: { available: true, reason: null } },
       });
-      const body = await pressBody(bookingId, back, "cash", ask);
+      const body = await pressBody(bookingId, back, way, ask);
       const before = await written();
       expect(await press(bookingId, { ...body, override: undefined })).toMatchObject({
         status: 403,
@@ -1520,7 +1533,7 @@ describe("Refund from a booking's payment's own receipt", () => {
       ok(given);
       const after = await written();
       expect(after).toEqual({
-        drawers: before.drawers + 1,
+        drawers: before.drawers + (way === "cash" ? 1 : 0),
         records: before.records + (state === "printed" ? 2 : 1),
         refunds: before.refunds + 1,
         corrections: before.corrections + 1,
@@ -1528,7 +1541,7 @@ describe("Refund from a booking's payment's own receipt", () => {
       const cents = Number(back) * 100;
       const { db } = venue();
       expect(await db.select().from(refunds).where(eq(refunds.saleId, bookingId))).toMatchObject([
-        { method: "cash", appliedAmount: cents },
+        { method: way, appliedAmount: cents },
       ]);
       expect(
         await db.select().from(advanceOutcomes).where(eq(advanceOutcomes.advanceSaleId, bookingId)),
@@ -1543,6 +1556,11 @@ describe("Refund from a booking's payment's own receipt", () => {
       ).toMatchObject({ status, outstanding: owed });
 
       expectRepeated(await press(bookingId, body), given);
+      const other = way === "cash" ? OUTSIDE : "cash";
+      const expected = (body.expected as object[]).map((part) => ({ ...part, way: other }));
+      expect(
+        await press(bookingId, { ...body, way: other, cashInstead: undefined, expected }),
+      ).toMatchObject({ status: 409, json: { code: "submission.id_reused" } });
       expect(await written()).toEqual(after);
       // The helper does not read a remade ticket's full invoice.
       if (documentId === bookingId) await paidOff(billId, owed);
@@ -1573,7 +1591,33 @@ describe("Refund from a booking's payment's own receipt", () => {
     expect(await written()).toEqual(before);
   });
 
-  it("is refused without a cash source or the right to take cash, writing nothing", async () => {
+  it("refuses Outside Waitron for a guest's payment, a waiting one, more than the payment, or as cash instead", async () => {
+    const { bookingId, guestId } = await bookedBill();
+    const { advanceSaleId: waitingId } = await bookedParty(advanceVenue, "Set dinner", {
+      dishes: ["Burger"],
+      amount: "10.00",
+      invoice: "full",
+    });
+    for (const [saleId, ask, field] of [
+      [guestId, {}, "way"],
+      [waitingId, {}, "amount"],
+      [bookingId, { amount: "10.01" }, "amount"],
+      [bookingId, { amount: "10.01", way: "cash" }, "amount"],
+      [bookingId, { cashInstead: true }, "cashInstead"],
+    ] as const)
+      expect(
+        await previewGiveBack(saleId, {
+          purpose: "goodwill",
+          amount: "4.00",
+          extra: "0.00",
+          way: OUTSIDE,
+          ...ask,
+        }),
+        JSON.stringify([saleId, ask]),
+      ).toMatchObject({ status: 400, json: { params: { field } } });
+  });
+
+  it("without a cash source or the right to take cash, is refused in cash and given back outside Waitron", async () => {
     const { bookingId } = await bookedBill();
     const asks = [{ cashInstead: true }, {}];
     const bodies = await Promise.all(asks.map((ask) => pressBody(bookingId, "8.00", "cash", ask)));
@@ -1584,13 +1628,37 @@ describe("Refund from a booking's payment's own receipt", () => {
     };
     await tillWithout(venue(), "drawer", async () => {
       expect(await viewOf(bookingId)).toMatchObject({
-        refundDestinations: { goodwill: [{ way: "cash", available: true, reason: null }] },
+        refundDestinations: {
+          goodwill: [
+            { way: "cash", available: true, reason: null },
+            { way: OUTSIDE, available: true, reason: null },
+          ],
+        },
         choices: { goodwill: { available: true, reason: null } },
       });
       await refusedWith(409, "drawer.assignment_changed");
     });
     await tillWithout(venue(), "cash", () => refusedWith(403, "device.cash_not_allowed"));
     expect(await written()).toEqual(before);
+
+    const unseen = {
+      ...(await pressBody(bookingId, "2.00", OUTSIDE)),
+      manualConfirmed: true,
+    };
+    const outside = async () =>
+      ok(await press(bookingId, await pressBody(bookingId, "4.00", OUTSIDE)));
+    await tillWithout(venue(), "drawer", outside);
+    await tillWithout(venue(), "cash", outside);
+    expect(await press(bookingId, unseen)).toMatchObject({
+      status: 409,
+      json: { code: "give_back.changed" },
+    });
+    expect(await written()).toMatchObject({
+      drawers: before.drawers,
+      refunds: before.refunds + 2,
+      corrections: before.corrections + 2,
+    });
+    expect(await integrityIssues()).toEqual([]);
   });
 
   it("refunds a booking receipt once without a drawer", async () => {

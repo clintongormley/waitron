@@ -84,7 +84,8 @@ export interface GiveBackLine extends Availability, Partial<StaffUnit> {
 }
 
 export interface GiveBackWay {
-  /** `"cash"` is every cash payment together; a card is its tender id. */
+  /** `"cash"` is every cash payment together, `"outside_waitron"` a booking's payment given back by
+   * some means Waitron has no part in; a card is its tender id. */
   way: string;
   last4: string | null;
   manual: boolean;
@@ -258,6 +259,11 @@ export function choiceAvailability(
  * however the booking paid. */
 export const onCashWay = (payment: { method: string }) => payment.method !== "card";
 
+export const OUTSIDE_WAITRON = "outside_waitron";
+
+/** Whether `way` is a card's tender id: any other way involves no card reader. */
+export const isCardWay = (way: string) => way !== "cash" && way !== OUTSIDE_WAITRON;
+
 export function tenderKind(tender: RefundableTender) {
   return onCashWay(tender) ? "cash" : tender.manual ? "hand-keyed-card" : "reader-card";
 }
@@ -388,8 +394,11 @@ function waysOf(
     if (blocked > 0) cash = cash.slice(0, blocked);
     if (noDrawer !== null && blocked !== 0) cashRefusal = null;
   }
+  // Only a booking's payment is stored as `other`.
+  const booked = refundable.filter((row) => row.method === "other");
   const groups = [
     ...(cash.length === 0 ? [] : [{ way: "cash", group: cash }]),
+    ...(combined || booked.length === 0 ? [] : [{ way: OUTSIDE_WAITRON, group: booked }]),
     ...(combined ? [] : refundable)
       .filter((tender) => tender.method === "card")
       .map((tender) => ({ way: tender.tenderId, group: [tender] })),
@@ -397,7 +406,12 @@ function waysOf(
   return groups.map(({ way, group }) => {
     const pending = group.find((tender) => tender.pendingRefundId !== null);
     const first = group[0]!;
-    const refused = combined ? cashRefusal : refusedHere(device, tenderKind(first));
+    const outside = way === OUTSIDE_WAITRON;
+    const refused = combined
+      ? cashRefusal
+      : outside
+        ? null
+        : refusedHere(device, tenderKind(first));
     const pendingReason: WaitReason | null =
       pending === undefined
         ? null
@@ -411,7 +425,7 @@ function waysOf(
       : (pendingReason ??
         (cannotRefund.has(first.tenderId)
           ? { code: "tender.refund_unavailable", params: { tenderId: first.tenderId } }
-          : (heldReason ?? (first.method === "other" ? noDrawer : null))));
+          : (heldReason ?? (first.method === "other" && !outside ? noDrawer : null))));
     const cashReason = pendingReason ?? cashRefusal ?? heldReason;
     const own = group.filter((tender) => tender.saleId === ownSaleId);
     const overpaidHere = Math.min(

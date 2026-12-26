@@ -56,6 +56,7 @@ import {
   type RefundRow,
   type StoredGiveBack,
 } from "./give-back-press.js";
+import { isCardWay, OUTSIDE_WAITRON } from "./give-back-read.js";
 import { giveBackOnReader, type PartAuthority } from "./give-back-reader.js";
 import { giveCorrectionCash } from "./invoice-correction-cash.js";
 import { deviceDrawer, enqueueRefundDrawer } from "./receipt-print.js";
@@ -314,12 +315,12 @@ async function matchesPayout(
   { way, cashInstead }: GiveBackWrite["request"],
   rows: readonly RefundRow[],
 ): Promise<boolean> {
-  if (way !== "cash")
+  if (isCardWay(way))
     return (
       (!cashInstead || rows.length > 0) &&
       rows.every((row) => row.tenderId === way && row.method === (cashInstead ? "cash" : "card"))
     );
-  if (rows.some((row) => row.method !== "cash")) return false;
+  if (rows.some((row) => row.method !== way)) return false;
   if (rows.length === 0) return true;
   const paying = await correctionPaymentSales(tx, saleId);
   const originals = await tx
@@ -528,7 +529,7 @@ export async function giveBack(
     );
   // A hand-keyed card's money has already gone back on its terminal, so its record is not refused for
   // a refund its window had not read; what it gives must still fit the receipt.
-  if (!ask.manualConfirmed || ask.request.way === "cash")
+  if (!ask.manualConfirmed || !isCardWay(ask.request.way))
     await refuseUnseenRefunds(tx, saleId, ask.refundsSeen);
   const { plan, rights, refundOf, paidOn, combinedPayments } = await planWithRights(
     tx,
@@ -550,7 +551,10 @@ export async function giveBack(
   });
   if (partsKey(comparablePartsOf(plan.parts)) !== partsKey(ask.expected))
     throw new AppError("give_back.changed", { saleId });
-  const canChoose = who.device !== null && profileAllows(who.device, "open-cash-drawer");
+  const canChoose =
+    ask.request.way !== OUTSIDE_WAITRON &&
+    who.device !== null &&
+    profileAllows(who.device, "open-cash-drawer");
   if (
     ask.drawer !== undefined
       ? !canChoose
@@ -634,7 +638,7 @@ export async function giveBack(
       authorization,
     });
 
-  if (!cashInstead && !plan.manual && ask.request.way !== "cash")
+  if (!cashInstead && !plan.manual && isCardWay(ask.request.way))
     return {
       onReader: (refundDeps) =>
         giveBackOnReader(refundDeps, cfg, saleId, ask, {
@@ -785,6 +789,7 @@ export async function giveBack(
               ? { cashInstead: true }
               : { tenderId: ask.request.way }
             : {}),
+          ...(ask.request.way === OUTSIDE_WAITRON ? { outside: true } : {}),
         },
         {
           personId: who.personId,
