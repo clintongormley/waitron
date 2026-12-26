@@ -815,6 +815,30 @@ describe("Cloud recovery target", () => {
     );
   });
 
+  it("restores a download that keeps moving for more than two minutes", async () => {
+    const f = await fixture();
+    const client = createCloudRecoveryClient({ ...f.options, download: undefined });
+    await expect(client.start()).rejects.toMatchObject(cloudUnavailable);
+    const send = vi.spyOn(S3Client.prototype, "send").mockResolvedValue({
+      ContentLength: point.size,
+      Body: (async function* () {
+        vi.advanceTimersByTime(75_000);
+        yield Buffer.from("arch");
+        vi.advanceTimersByTime(75_000);
+        yield Buffer.from("ive");
+      })(),
+    } as never);
+    const stage = vi.fn(async () => {});
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      await client.restore(stage, point.id);
+      expect(stage).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+      send.mockRestore();
+    }
+  });
+
   it("rejects a mismatched declared object length before reading its body", async () => {
     const f = await fixture();
     await expect(createCloudRecoveryClient(f.options).start()).rejects.toMatchObject(

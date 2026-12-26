@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { mintSelfSignedServerCert } from "./self-signed-cert.js";
 import { uploadCloudCapture, uploadCloudCaptureFile } from "./cloud-backup-upload.js";
 import type { CloudCaptureGrant } from "./cloud-backup.js";
-it("sends a signed conditional PUT for bytes and reopens the full file after an upload failure", async () => {
+it("sends a signed conditional PUT for bytes and retries the full file through two minutes of upload progress", async () => {
   const certificate = () =>
     mintSelfSignedServerCert({
       hostnames: ["localhost"],
@@ -56,7 +56,9 @@ it("sends a signed conditional PUT for bytes and reopens the full file after an 
         return;
       }
       const hash = createHash("sha256");
+      if (status === 201) vi.advanceTimersByTime(75_000);
       for await (const chunk of req) hash.update(chunk);
+      if (status === 201) vi.advanceTimersByTime(75_000);
       digests.push(hash.digest("hex"));
       if (stall) received(res);
       else res.writeHead(status).end();
@@ -85,7 +87,12 @@ it("sends a signed conditional PUT for bytes and reopens the full file after an 
     status = 503;
     await refuse(uploadCloudCaptureFile(grant, file, receipt, options));
     status = 201;
-    await expect(uploadCloudCaptureFile(grant, file, receipt, options)).resolves.toEqual(receipt);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      await expect(uploadCloudCaptureFile(grant, file, receipt, options)).resolves.toEqual(receipt);
+    } finally {
+      vi.useRealTimers();
+    }
     expect(digests).toEqual(Array(3).fill(receipt.digest));
     status = 412;
     await expect(uploadCloudCaptureFile(grant, file, receipt, options)).resolves.toEqual(receipt);
