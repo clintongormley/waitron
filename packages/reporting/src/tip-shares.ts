@@ -11,6 +11,7 @@ export async function tipMovements(
 ) {
   const { rows } = await tx.execute<{
     movedAt: string;
+    returnedBefore: number;
     tip: number;
     paymentId: string | null;
     refundId: string | null;
@@ -21,7 +22,14 @@ export async function tipMovements(
   }>(sql`
     select m.moved_at as movedAt, m.tip, m.payment_id as paymentId, m.refund_id as refundId,
       coalesce(m.working_order_id,h.working_order_id) as orderId,
-      h.receipt_department_id as departmentId, m.paid_at as paidAt, m.taker
+      h.receipt_department_id as departmentId, m.paid_at as paidAt, m.taker,
+      case when m.refund_id is null then 0 else (
+        select coalesce(sum(r.tip_amount - r.kept_tip_amount), 0)
+        from refunds r
+        where r.state = 'completed' and (r.completed_at, r.id) < (m.moved_at, m.refund_id)
+          and (r.bill_payment_id = m.payment_id or r.tender_id = m.payment_id
+            or r.tender_id in (select id from tenders where bill_payment_id = m.payment_id))
+      ) end as returnedBefore
     ${payments(input, to)}
     where m.tip <> 0
   `);

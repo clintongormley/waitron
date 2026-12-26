@@ -52,12 +52,23 @@ export async function readDailyTips(
     if (!m.refundId) return [{ ...m, day: businessDay }];
     let remaining = m.tip;
     const parts = [];
-    for (const share of kept)
+    for (const share of kept) {
+      let returnedBefore = 0;
       for (const { refund, amount } of share.reversals) {
-        if (refund.id !== m.refundId) continue;
-        parts.push({ ...m, tip: -amount, day: businessDayAt(input, new Date(share.keptAt)) });
+        if (refund.id !== m.refundId) {
+          returnedBefore += amount;
+          continue;
+        }
+        parts.push({
+          ...m,
+          returnedBefore,
+          tip: -amount,
+          day: businessDayAt(input, new Date(share.keptAt)),
+        });
         remaining += amount;
+        break;
       }
+    }
     if (remaining)
       parts.push({
         ...m,
@@ -90,13 +101,28 @@ export async function readDailyTips(
             : new Map<string, Map<string | null, number>>();
         if (sole && choice?.method === "own")
           for (const [id, lines] of await servedValues(tx, original, null)) credits.set(id, lines);
+        const shares = dailyTipShares(
+          choice,
+          minutes,
+          credits,
+          bills.filter((b) => !b.refundId),
+        );
+        // Round the cumulative return so splitting a refund across days doesn't take the extra cent twice.
+        for (const bill of bills) {
+          if (!bill.refundId) continue;
+          const split = (tip: number) =>
+            dailyTipShares(choice, minutes, credits, [{ ...bill, tip }]);
+          const before = split(bill.returnedBefore);
+          for (const [id, cents] of split(bill.returnedBefore - bill.tip))
+            shares.set(id, (shares.get(id) ?? 0) + (before.get(id) ?? 0) - cents);
+        }
         rows.push({
           businessDay,
           departmentId,
           choice,
           day,
           minutes,
-          shares: dailyTipShares(choice, minutes, credits, bills),
+          shares,
         });
       }
     }
