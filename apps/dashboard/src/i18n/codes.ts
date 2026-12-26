@@ -3896,7 +3896,7 @@ export const CODE_MESSAGES: Readonly<
   },
   "membership.node_not_replaced": {
     "eu-ES":
-      "Zerbitzari hori jada ez da ordezkatutako zerbitzari nagusi gisa ageri. Ez zaio datuak ezabatzeko eskatu.",
+      "Zerbitzari hori jada ez da ordeztutako zerbitzari nagusi gisa ageri. Ez zaio datuak ezabatzeko eskatu.",
     en: "That box is not listed as a replaced main box any more, so it was not asked to wipe itself.",
     es: "Ese servidor ya no figura como un servidor principal sustituido, así que no se le ha pedido que se borre.",
     "ca-ES":
@@ -4237,7 +4237,7 @@ export const CODE_MESSAGES: Readonly<
   },
   "handover.copy_mismatch": {
     "eu-ES":
-      "Kopia hau ez da eskualdatze honetarako berretsi. Eskualdatze kontrolatuak berriro eskuratuko du. Larrialdiko berrabiarazte baten ondoren, larrialdiko eskualdatze-orriak kopia berriro egiaztatzen du. Aldatutako kopiak ezin du gordetako eskualdatzea hasi.",
+      "Kopia hau ez da eskualdatze honetarako berretsi. Eskualdatze kontrolatuak berriro eskuratuko du. Larrialdiko berrabiarazte baten ondoren, larrialdiko eskualdatze-orriak kopia berriro egiaztatzen du. Aldatutako kopiak ezin du gordetako larrialdiko eskualdatzea hasi.",
     en: "This copy has not been confirmed for this handover. A controlled handover fetches it again. After an emergency restart, the switch page checks the copy again; a changed copy cannot start a saved switch.",
     es: "Esta copia no está confirmada para este traspaso. Un traspaso controlado vuelve a pedirla. Tras reiniciar durante una emergencia, la página de cambio vuelve a comprobar la copia; una copia que haya cambiado no puede iniciar un cambio guardado.",
     "ca-ES":

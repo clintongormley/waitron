@@ -115,7 +115,7 @@ export const basqueBackups = {
   "backup.destination.local": "Zerbitzari honetan",
   "backup.destination.off_box": "Zerbitzaritik kanpo",
   "backup.destination.stored": "Uneko gakoarekin gorde da kopia bat",
-  "backup.destination.failed": "Helburu honetako azken kopiak huts egin du",
+  "backup.destination.failed": "Helmuga honetako azken kopiak huts egin du",
   "backup.destination.unreadable": "Ezin izan da helmuga hau egiaztatu",
   "backup.destination.prune_failed": "Ezin izan dira helmuga honetako kopia zaharrak ezabatu",
   "backup.destination.title": "Non gorde segurtasun-kopiak",

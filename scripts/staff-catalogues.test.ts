@@ -4892,3 +4892,10 @@ it("quotes the Basque till controls in Dashboard alerts", () => {
     "«" + words["find_bill.open"] + "»",
   );
 });
+
+it("names the same Basque backup destination in settings and failure details", () => {
+  const words = dashboardCatalogues["eu-ES"];
+  const destination = words["backup_evidence.part.destination"]!;
+  expect(words["backup.edit.button"]).toContain(destination);
+  expect(words["backup.destination.failed"]!.toLowerCase()).toContain(destination);
+});

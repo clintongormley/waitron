@@ -92,14 +92,14 @@ export const basqueBackupRecovery = {
   "backup_evidence.part.fields": "eremuak",
   "backup_evidence.part.revision": "bertsioa",
   "backup_evidence.part.enabled": "aktibazio-egoera",
-  "backup_evidence.part.destinations": "helburuen zerrenda",
-  "backup_evidence.part.destination": "helburua",
+  "backup_evidence.part.destinations": "helmugen zerrenda",
+  "backup_evidence.part.destination": "helmuga",
   "backup_evidence.part.bucket": "edukiontziaren izena",
-  "backup_evidence.part.duplicate_id": "helburuak (bik identifikatzaile bera dute)",
+  "backup_evidence.part.duplicate_id": "helmugak (bik identifikatzaile bera dute)",
   "backup_evidence.part.duplicate_dir": "karpetak (bik karpeta bera adierazten dute)",
   "backup_evidence.part.buckets": "edukiontzien izenak",
   "backup_evidence.part.retention": "kopien kontserbazioa",
-  "backup_evidence.part.destinationTimeoutMs": "helburu baten denbora-muga",
+  "backup_evidence.part.destinationTimeoutMs": "helmuga baten denbora-muga",
   "backup_evidence.part.schedule": "ordutegia",
   "backup_evidence.part.contents": "edukia",
   "backup_evidence.now_heading": "Orain gordeta dagoen erregistroa",
@@ -133,9 +133,9 @@ export const basqueBackupRecovery = {
   "backup_evidence.reads_now":
     "Orain gordetako ezarpenak ondo irakurtzen dira. Segurtasun-kopiek desaktibatuta jarraituko dute ezarpenak berriz gorde, zifratze-gakoa ordezkatu edo zerbitzaria berrabiarazi arte. Ez da ezer aldatu.",
   "backup_evidence.turn_on":
-    "Beheko formularioan helburuak berriro aukeratu eta «{apply}» sakatuz gero, gordetako erregistroa ordezkatuko da.",
+    "Beheko formularioan helmugak berriro aukeratu eta «{apply}» sakatuz gero, gordetako erregistroa ordezkatuko da.",
   "backup_evidence.turn_on_new":
-    "Beheko formularioan helburuak aukeratu eta «{apply}» sakatuz gero, ezarpen berriak gordeko dira.",
+    "Beheko formularioan helmugak aukeratu eta «{apply}» sakatuz gero, ezarpen berriak gordeko dira.",
   "backup_evidence.choices":
     "«{read_again}» sakatuta, datuak berriro irakurriko dira ezer aldatu edo segurtasun-kopiak aktibatu gabe. «{stop}» sakatuta, panela itxiko da ezer bidali gabe.",
   "backup_evidence.failed": "Ezin izan da zerbitzariak erregistratutakoa kargatu.",
