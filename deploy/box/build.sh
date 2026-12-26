@@ -31,6 +31,23 @@ root="$output/recipe-root"
 install -d -m 0755 "$root/app/third-party"
 chroot "$root" sh -c 'tar -chf - /usr/share/doc/*/copyright /usr/share/common-licenses/*' \
   | tar -xf - -C "$root/app/third-party"
+# Debian's signed start files are copied, never installed: apt on a box would replace them and break
+# the disk key. shim-unsigned is here only for shim's full licence text.
+mkdir "$output/start-files"
+(
+  cd "$output/start-files"
+  apt=(-o Acquire::Retries=3 -o Acquire::http::Timeout=20)
+  timeout -k 10 180 apt-get "${apt[@]}" update
+  timeout -k 10 180 apt-get "${apt[@]}" download \
+    shim-signed shim-unsigned shim-helpers-amd64-signed grub-efi-amd64-signed
+  for package in ./*.deb; do dpkg-deb -x "$package" files; done
+  efi="$root/usr/local/lib/waitron/efi"
+  install -D -m 0644 files/usr/lib/shim/shimx64.efi.signed "$efi/BOOTX64.EFI"
+  install -m 0644 files/usr/lib/shim/mmx64.efi.signed "$efi/mmx64.efi"
+  install -m 0644 files/usr/lib/grub/x86_64-efi-signed/grubx64.efi.signed "$efi/grubx64.efi"
+  tar -cf - files/usr/share/doc/*/copyright \
+    | tar -xf - -C "$root/app/third-party" --strip-components=1
+)
 install -d -m 0755 "$root/opt/waitron" "$root/etc/dracut.conf.d"
 install -D -m 0755 "$repo/deploy/box/start-dev.sh" "$root/usr/local/sbin/waitron-dev-start"
 install -D -m 0644 "$repo/deploy/box/waitron-dev.service" "$root/etc/systemd/system/waitron-dev.service"

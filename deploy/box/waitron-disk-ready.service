@@ -5,6 +5,7 @@ Requires=waitron-disk-start.service
 After=waitron-disk-start.service
 Before=sockets.target shutdown.target
 Conflicts=shutdown.target
+RequiresMountsFor=/opt
 FailureAction=reboot-force
 
 [Service]

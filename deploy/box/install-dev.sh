@@ -49,10 +49,11 @@ mapped=/dev/mapper/waitron-dev-root
 mkfs.btrfs -q -f "$mapped"
 mkdir "$work/top" "$work/root" "$work/payload"
 mount "$mapped" "$work/top"
-for area in rootfs images volumes logs host-state; do btrfs subvolume create "$work/top/@$area"; done
-mount -o subvol=@rootfs "$mapped" "$work/root"
+for area in rootfs-a opt images volumes logs host-state; do btrfs subvolume create "$work/top/@$area"; done
+mount -o subvol=@rootfs-a "$mapped" "$work/root"
 root="$work/root"
-mkdir -p "$root/boot/efi" "$root/var/lib/waitron-images" "$root/var/lib/waitron-host"
+mkdir -p "$root/boot/efi" "$root/opt" "$root/var/lib/waitron-images" "$root/var/lib/waitron-host"
+mount -o subvol=@opt "$mapped" "$root/opt"
 mount "${target}2" "$root/boot"
 mkdir -p "$root/boot/efi"
 mount "${target}1" "$root/boot/efi"
@@ -77,7 +78,8 @@ printf '%s\n' "$uuid" > "$root/etc/waitron-dev-root"
 printf '%s\n' "$luks_uuid" > "$root/etc/waitron-dev-luks"
 : > "$root/etc/crypttab"
 cat > "$root/etc/fstab" <<FSTAB
-UUID=$uuid / btrfs defaults,subvol=@rootfs 0 0
+UUID=$uuid / btrfs defaults,subvol=@rootfs-a 0 0
+UUID=$uuid /opt btrfs defaults,subvol=@opt 0 0
 UUID=$boot_uuid /boot ext4 defaults 0 2
 UUID=$efi_uuid /boot/efi vfat defaults 0 2
 UUID=$uuid /var/lib/waitron-images btrfs defaults,subvol=@images 0 0
@@ -88,17 +90,29 @@ UUID=$uuid /var/lib/docker/volumes/waitron_logs/_data btrfs defaults,subvol=@log
 UUID=$uuid /var/lib/waitron-host btrfs defaults,subvol=@host-state 0 0
 FSTAB
 kernel="$(basename "$root"/usr/lib/modules/*)"
-cat > "$root/tmp/waitron-grub.cfg" <<CONFIG
-serial --unit=0 --speed=115200
-terminal_input serial
-terminal_output serial
-search --no-floppy --fs-uuid --set=root $boot_uuid
-linux /vmlinuz-$kernel root=UUID=$uuid rootfstype=btrfs rootflags=subvol=@rootfs rw console=ttyS0,115200 console=tty1 quiet rd.shell=0 rd.emergency=reboot rd.luks=0 rd.waitron.luks.uuid=$luks_uuid
-initrd /initrd.img-$kernel
-boot
-CONFIG
+# Moved, not copied: the boot part has to hold two systems' files.
+mkdir "$root/boot/a"
+mv "$root/boot/vmlinuz-$kernel" "$root/boot/a/vmlinuz"
+mv "$root/boot/initrd.img-$kernel" "$root/boot/a/initrd.img"
+grub-editenv "$root/boot/once.env" create
+grub-editenv "$root/boot/usual.env" create
+grub-editenv "$root/boot/usual.env" set system=a
 mkdir -p "$root/boot/efi/EFI/BOOT"
-chroot "$root" grub-mkstandalone --modules="part_gpt ext2 search_fs_uuid tpm" -O x86_64-efi -o /boot/efi/EFI/BOOT/BOOTX64.EFI 'boot/grub/grub.cfg=/tmp/waitron-grub.cfg'
+cp "$root/usr/local/lib/waitron/efi/"* "$root/boot/efi/EFI/BOOT/"
+# Debian's signed GRUB reads the grub.cfg beside it. once.env is blanked before anything starts, and
+# the last line is reached only when the kernel does not load.
+cat > "$root/boot/efi/EFI/BOOT/grub.cfg" <<CONFIG
+search --no-floppy --fs-uuid --set=root $boot_uuid
+load_env --skip-sig --file /usual.env system
+load_env --skip-sig --file /once.env system
+set start=\$system
+unset system
+save_env --file /once.env system
+linux /\$start/vmlinuz root=UUID=$uuid rootfstype=btrfs rootflags=subvol=@rootfs-\$start rw console=ttyS0,115200 console=tty1 quiet rd.shell=0 rd.emergency=reboot rd.luks=0 rd.waitron.luks.uuid=$luks_uuid panic=30 rd.waitron.system=\$start
+initrd /\$start/initrd.img
+boot
+reboot
+CONFIG
 sync
 cleanup
 trap - EXIT

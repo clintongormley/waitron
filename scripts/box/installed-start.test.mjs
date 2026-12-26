@@ -1,6 +1,14 @@
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import {
+  mkdtempSync,
+  mkdirSync,
+  writeFileSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -15,14 +23,15 @@ writeFileSync(
 name="\${0##*/}"
 case "$name" in
  cat) case "$*" in
+  "") /bin/cat ;;
   */product_name) echo "\${DMI:-Waitron-B3-dev}" ;;
   */waitron-dev-root) echo installed-root ;;
   */waitron-dev-luks) echo installed-luks ;;
   */waitron-status.json|*/waitron-images.json) /bin/cat "$@" ;;
   *) echo machine-a ;; esac ;;
  findmnt)
-  if [[ "$*" == *SOURCE* ]]; then echo '/dev/mapper/luks-installed-luks[/@rootfs]'
-  elif [[ "$*" == *FSROOT* ]]; then printf '/@rootfs\n/@images\n/@volumes\n/@logs\n/@host-state\n'
+  if [[ "$*" == *SOURCE* ]]; then echo '/dev/mapper/luks-installed-luks[/@rootfs-a]'
+  elif [[ "$*" == *FSROOT* ]]; then printf '/@rootfs-a\n/@opt\n/@images\n/@volumes\n/@logs\n/@host-state\n'
   else echo "\${ROOT_UUID:-wrong-root}"; fi ;;
  readlink) [ "$*" = "-f /run/systemd/volatile-root" ] || exit 99; echo "\${SOURCE_ROOT:-/dev/vda2}" ;;
  lsblk)
@@ -95,7 +104,17 @@ case "$name" in
    if [ "\${!i}" = --key-file ]; then ((i+=1)); [ -f "\${!i}" ] && [ ! -s "\${!i}" ] || exit 95; fi
   done
   if [[ "$*" == *luksFormat* ]]; then exit "\${FORMAT_EXIT:-0}"; fi ;;
- mkfs.btrfs) echo "btrfs $*" >> "$WRITES"; exit 44 ;;
+ mkfs.btrfs) echo "btrfs $*" >> "$WRITES"; exit "\${BTRFS_EXIT:-44}" ;;
+ btrfs) : ;;
+ mount)
+  echo "mount $*" >> "$WRITES"
+  if [[ "$*" == *WAITRON_PAYLOAD* ]]; then /bin/cp -R "$PAYLOAD/." "\${!#}/"; fi ;;
+ cp)
+  echo "cp $*" >> "$WRITES"
+  if [[ "$*" == '-a --sparse=always '* ]]; then shift 2; /bin/cp -R "$@"; else /bin/cp "$@"; fi ;;
+ tar) : ;;
+ blkid) echo "uuid-of-\${!#}" ;;
+ grub-editenv) if [ "$2" = create ]; then : > "$1"; else printf '%s\n' "$3" > "$1"; fi ;;
  sync) : ;;
  *) echo "unexpected $name $*" >&2; exit 99 ;;
 esac
@@ -127,6 +146,12 @@ for (const name of [
   "umount",
   "cryptsetup",
   "mkfs.btrfs",
+  "btrfs",
+  "mount",
+  "cp",
+  "tar",
+  "blkid",
+  "grub-editenv",
   "sync",
 ])
   symlinkSync(stub, join(scratch, name));
@@ -236,6 +261,103 @@ describe("development disk writer", () => {
     expect(result.status).toBe(45);
     expect(result.writes).not.toContain("btrfs");
     expect(result.writes).not.toContain("cryptsetup close");
+  });
+});
+
+describe("the installed layout", () => {
+  function install() {
+    const folder = mkdtempSync(join(scratch, "layout-"));
+    const payload = join(folder, "payload");
+    const files = {
+      "boot/vmlinuz-6.12": "kernel",
+      "boot/initrd.img-6.12": "start-up image",
+      "usr/lib/modules/6.12/modules.dep": "",
+      "usr/local/lib/waitron/efi/BOOTX64.EFI": "shim",
+      "usr/local/lib/waitron/efi/grubx64.efi": "signed grub",
+      "usr/local/lib/waitron/efi/mmx64.efi": "key manager",
+      "etc/hostname": "box",
+      "opt/waitron/.env": "",
+    };
+    for (const [path, text] of Object.entries(files)) {
+      mkdirSync(join(payload, path, ".."), { recursive: true });
+      writeFileSync(join(payload, path), text);
+    }
+    const result = writer({
+      PARTITION_EXIT: "0",
+      BTRFS_EXIT: "0",
+      PAYLOAD: payload,
+      B3_TMP: folder,
+    });
+    expect(result.status, result.stderr).toBe(0);
+    const work = join(
+      folder,
+      readdirSync(folder).find((name) => name.startsWith("install.")),
+    );
+    return { ...result, root: join(work, "root") };
+  }
+  /** Run the written menu as shell text, with GRUB's commands stood in for. */
+  function start(boot) {
+    const result = spawnSync(
+      "/bin/bash",
+      [
+        "-c",
+        `set() { eval "$1"; }
+search() { echo "search $*"; }
+load_env() { eval "$(/usr/bin/grep '^system=[ab]$' "$BOOT$3")"; }
+save_env() { echo "\${system:+system=$system}" > "$BOOT$2"; echo "saved:\${system:-blank}"; }
+linux() { echo "linux $*"; }
+initrd() { echo "initrd $*"; }
+boot() { echo boot; }
+reboot() { echo reboot; }
+. "$BOOT/efi/EFI/BOOT/grub.cfg"`,
+      ],
+      { env: { BOOT: boot, PATH: process.env.PATH }, encoding: "utf8", timeout: 5000 },
+    );
+    expect(result.stderr).toBe("");
+    return result.stdout.trim().split("\n");
+  }
+
+  it("the installer writes a menu that blanks the start-once note before it starts a system, and restarts when the kernel does not load", () => {
+    const { root } = install();
+    const boot = join(root, "boot");
+    expect(readdirSync(boot).sort()).toEqual(["a", "efi", "once.env", "usual.env"]);
+    expect(readFileSync(join(boot, "a/vmlinuz"), "utf8")).toBe("kernel");
+    expect(readFileSync(join(boot, "a/initrd.img"), "utf8")).toBe("start-up image");
+    const efi = join(boot, "efi/EFI/BOOT");
+    expect(readdirSync(efi).sort()).toEqual([
+      "BOOTX64.EFI",
+      "grub.cfg",
+      "grubx64.efi",
+      "mmx64.efi",
+    ]);
+    const steps = (system) => [
+      "search --no-floppy --fs-uuid --set=root uuid-of-/dev/vdb2",
+      "saved:blank",
+      `linux /${system}/vmlinuz root=UUID=uuid-of-/dev/mapper/waitron-dev-root rootfstype=btrfs rootflags=subvol=@rootfs-${system} rw console=ttyS0,115200 console=tty1 quiet rd.shell=0 rd.emergency=reboot rd.luks=0 rd.waitron.luks.uuid=installed-luks panic=30 rd.waitron.system=${system}`,
+      `initrd /${system}/initrd.img`,
+      "boot",
+      "reboot",
+    ];
+    expect(start(boot)).toEqual(steps("a"));
+    writeFileSync(join(boot, "once.env"), "system=b\n");
+    expect(start(boot)).toEqual(steps("b"));
+    expect(start(boot)).toEqual(steps("a"));
+  });
+
+  it("the shared part is mounted before the disk key check", () => {
+    const { root, writes } = install();
+    const calls = writes.split("\n");
+    const mounted = calls.findIndex((call) => /^mount -o subvol=@opt .*\/root\/opt$/.test(call));
+    expect(mounted).toBeGreaterThan(-1);
+    expect(mounted).toBeLessThan(calls.findIndex((call) => call.startsWith("cp -a --sparse")));
+    const fstab = readFileSync(join(root, "etc/fstab"), "utf8");
+    expect(fstab).toMatch(/^UUID=\S+ \/ btrfs defaults,subvol=@rootfs-a 0 0$/m);
+    expect(fstab).toMatch(/^UUID=\S+ \/opt btrfs defaults,subvol=@opt 0 0$/m);
+    for (const unit of ["waitron-disk-start", "waitron-disk-ready"]) {
+      const text = readFileSync(resolve(`deploy/box/${unit}.service`), "utf8");
+      expect(text).toContain("/opt/waitron-host/box/disk-start.mjs");
+      expect(/^RequiresMountsFor=(.*)$/m.exec(text)?.[1].split(" ")).toContain("/opt");
+    }
   });
 });
 

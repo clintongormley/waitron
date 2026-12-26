@@ -266,6 +266,18 @@ The same container serves for Litestream's steps above on a machine without Go. 
 2026-11-10: the go1.26.10 toolchain in `golang:1.26-alpine` read the versitygw binaries, built with
 go1.27.1, and the Litestream ones, whose notice it regenerated unchanged.
 
+## The installed box's start files
+
+An installed box and its USB stick start through Debian's own signed files. `deploy/box/build.sh`
+takes them out of Debian 13's packages without installing those packages, and puts their Debian
+copyright files in the system's `/app/third-party/usr/share/doc/<package>/copyright`.
+
+| File on the start partition | Package                                                                                   | Copyright files                                                      |
+| --------------------------- | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `BOOTX64.EFI` (shim)        | [shim-signed](https://packages.debian.org/trixie/shim-signed)                             | `shim-signed`, and `shim-unsigned` for shim's full licence texts     |
+| `mmx64.efi` (MokManager)    | [shim-helpers-amd64-signed](https://packages.debian.org/trixie/shim-helpers-amd64-signed) | `shim-helpers-amd64-signed`, `shim-unsigned`                         |
+| `grubx64.efi` (GRUB)        | [grub-efi-amd64-signed](https://packages.debian.org/trixie/grub-efi-amd64-signed)         | `grub-efi-amd64-signed`, and `grub-common` from the installed system |
+
 ## Host upgrade runtime
 
 `scripts/box/upgrades/bootstrap.sh` downloads pinned Node.js 26.15.1 for a Linux host, verifies its archive checksum, and retains the complete archive tree at `<host-dir>/node-v26.15.1`, including its `LICENSE` and bundled notices.

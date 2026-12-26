@@ -4,7 +4,7 @@ DefaultDependencies=no
 After=local-fs.target
 Before=waitron-disk-ready.service shutdown.target
 Conflicts=shutdown.target
-RequiresMountsFor=/var/lib/waitron-host
+RequiresMountsFor=/var/lib/waitron-host /opt
 FailureAction=reboot-force
 
 [Service]
