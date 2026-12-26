@@ -3,7 +3,13 @@ import { shiftFor } from "./shift-for.js";
 import { listShiftsForPerson, type PersonShiftRow } from "./schedule-reads.js";
 import { tipAssignments, tipMembers } from "./schema/tip-sharing.js";
 import { nextDate } from "./record-dates.js";
-import { AppError, businessDayAt, type BusinessDayClock } from "@waitron/shared";
+import {
+  addDay,
+  businessDayBounds,
+  AppError,
+  businessDayAt,
+  type BusinessDayClock,
+} from "@waitron/shared";
 import { and, asc, desc, sql, eq, gt, isNull, lte, or } from "drizzle-orm";
 import { readVenueClock, departments, type Transaction } from "@waitron/db";
 import type { ClockEventInput } from "./clocking.js";
@@ -23,6 +29,45 @@ export function rotaAssignments(shifts: readonly PersonShiftRow[], start: number
   });
 }
 
+async function tradingDayShifts(
+  tx: Transaction,
+  personId: string,
+  from: string,
+  clock: BusinessDayClock,
+) {
+  const shifts = await listShiftsForPerson(tx, {
+    personId,
+    from,
+    to: nextDate(nextDate(from)),
+  }).catch(() => []);
+  return shifts.filter((s) => businessDayAt(clock, new Date(s.startsAt)) === from);
+}
+
+export async function forgottenShiftChoices(tx: Transaction, personId: string, date: string) {
+  const choices = [];
+  let clock: BusinessDayClock | undefined;
+  // A start before the venue's cutover belongs to the previous trading day.
+  for (const day of [addDay(date, -1), date]) {
+    const departments = await listedDepartments(tx, personId, day);
+    if (departments.length < 2) continue;
+    clock ??= await readVenueClock(tx);
+    const bounds = businessDayBounds(clock, day);
+    const shifts = await tradingDayShifts(tx, personId, day, clock);
+    // The current or next rota shift changes only when a shift ends.
+    const end = Date.parse(bounds.endAt);
+    const starts = new Set([
+      Date.parse(bounds.startAt),
+      ...shifts.map((s) => Date.parse(s.endsAt)).filter((at) => at < end),
+    ]);
+    const times = [...starts].sort((a, b) => a - b);
+    for (const [i, start] of times.entries()) {
+      if (rotaAssignments(shifts, start)[0]?.at !== 0)
+        choices.push({ start, end: times[i + 1] ?? end, departments });
+    }
+  }
+  return choices;
+}
+
 export async function clockTipOptions(
   tx: Transaction,
   personId: string,
@@ -30,16 +75,10 @@ export async function clockTipOptions(
   clock: BusinessDayClock,
 ) {
   const from = businessDayAt(clock, at);
-  const shifts = await listShiftsForPerson(tx, {
-    personId,
-    from,
-    to: nextDate(nextDate(from)),
-  }).catch(() => []);
   const assignments = rotaAssignments(
-    shifts.filter((s) => businessDayAt(clock, new Date(s.startsAt)) === from),
+    await tradingDayShifts(tx, personId, from, clock),
     at.getTime(),
   );
-
   if (assignments[0]?.at === 0) return { assignments };
   const lists = await listedDepartments(tx, personId, from);
   if (lists.length < 2) return { assignments };

@@ -7,6 +7,7 @@ import { eq } from "drizzle-orm";
 import {
   departments,
   kitchenStations,
+  readVenueClock,
   staffRoles,
   type Transaction,
   newId,
@@ -14,7 +15,7 @@ import {
 } from "@waitron/db";
 import { seedNode } from "@waitron/db/testing/seed.js";
 import { persons } from "@waitron/identity";
-import { type BusinessDayClock } from "@waitron/shared";
+import { businessDayBounds, type BusinessDayClock } from "@waitron/shared";
 import { attendanceFixture } from "../test/attendance-fixture.js";
 import { shifts } from "./schema/shifts.js";
 import { insertRosterVersion, seedAttendanceDay } from "../test/fixtures.js";
@@ -1349,6 +1350,11 @@ it.each(["legacy", "published", "later"])("prep and late work, rota: %s", async 
       },
     ]);
     if (saved) {
+      const own = await api.readAttendanceDay(tx, { personId: f.personId, date: "2026-01-06" });
+      const choices = (at: string) =>
+        own.tipChoices?.find(({ start, end }) => start <= Date.parse(at) && Date.parse(at) < end);
+      expect(choices("2026-01-06T00:30Z")).toBeUndefined();
+      expect(choices("2026-01-06T02:30Z")?.departments.map((d) => d.id)).toEqual(["bar", "deli"]);
       await f.backend.clockIn(tx, { ...f.event("2026-01-05T22:00:00Z"), clock });
       await tx.delete(shifts).where(eq(shifts.rosterVersionId, rosterVersionId));
       await f.backend.clockOut(tx, f.event("2026-01-06T03:00:00Z"));
@@ -1454,6 +1460,20 @@ it("requires a forgotten shift's department and counts the chosen list after app
       personIds: [f.personId],
     });
   });
+  const own = await f.run((tx) =>
+    api.readAttendanceDay(tx, { personId: f.personId, date: "2026-01-05" }),
+  );
+  const bounds = businessDayBounds(await f.run(readVenueClock), "2026-01-05");
+  expect(own.tipChoices).toEqual([
+    {
+      start: Date.parse(bounds.startAt),
+      end: Date.parse(bounds.endAt),
+      departments: [
+        { id: "bar", name: "Bar" },
+        { id: "deli", name: "Deli" },
+      ],
+    },
+  ]);
   const forgotten = {
     action: "request" as const,
     date: "2026-01-05",

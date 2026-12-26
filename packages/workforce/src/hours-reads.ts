@@ -1,4 +1,4 @@
-import { rotaAssignments } from "./tip-assignments.js";
+import { forgottenShiftChoices, rotaAssignments } from "./tip-assignments.js";
 import { readVenueClock, statementChunks, departments as venueDepartments } from "@waitron/db";
 import { publishedShifts, type PersonShiftRow } from "./schedule-reads.js";
 import { tipMembers, tipAssignments, tipOpenings } from "./schema/tip-sharing.js";
@@ -401,7 +401,11 @@ export async function readAttendanceDay(
   policy: PaidBreakPolicy | null = null,
 ): Promise<AttendanceDayView> {
   const view = await readDay(tx, scope, policy);
-  if (!scope.manager || !view.record.sessions.length) return view;
+  if (!scope.manager) {
+    const tipChoices = await forgottenShiftChoices(tx, scope.personId, scope.date);
+    return tipChoices.length ? { ...view, tipChoices } : view;
+  }
+  if (!view.record.sessions.length) return view;
   const tipDepartments = await tx
     .select({ id: venueDepartments.id, name: venueDepartments.name })
     .from(venueDepartments)
