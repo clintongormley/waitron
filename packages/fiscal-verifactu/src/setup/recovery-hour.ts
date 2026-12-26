@@ -4,6 +4,7 @@ import { baseStyles, draftScopeFor, type DraftScope } from "@waitron/ui";
 import { browserTimeZone, classifySavedTimeZone, formatZoneName } from "@waitron/shared";
 import type {
   ModuleRecoveryCredentials,
+  ModuleRecoveryRetry,
   ModulePromotionEntry,
   SetupContribution,
 } from "@waitron/module/src/setup-contract.js";
@@ -112,6 +113,7 @@ export class RecoveryHourEntry extends LitElement {
   @state() private comparison?: ClockComparison;
   @state() private error = false;
   #failure: unknown;
+  #retry?: ModuleRecoveryRetry;
   @state() private keyError = false;
   #generation = 0;
   #scope?: DraftScope<Draft>;
@@ -159,6 +161,7 @@ export class RecoveryHourEntry extends LitElement {
     }
   }
   override updated(): void {
+    if (!isPromotion(this.context)) this.context.showRetry?.(this.#retry);
     const shown = this.#wait.result?.status === "selected" && !isAutomatic(this.context);
     const root = this.shadowRoot!;
     if (shown && !this.#selectionShown) focusNewScreen(root, root.querySelector("h3"));
@@ -484,6 +487,23 @@ export class RecoveryHourEntry extends LitElement {
                 : "proceed");
     const action = !ticked(context) ? undefined : quiet && step === "proceed" ? "tryAgain" : step;
     const enabled = !sending && (action !== "proceed" || this.draft.detailsCorrect);
+    const press = () => {
+      if (this.busy) return;
+      if (action === "proceed" || action === "tryAgain") this.#confirmed = true;
+      void this.#run();
+      this.sending = this.busy ? action : undefined;
+    };
+    const error = this.error ? (promote ? this.#refusal(this.#failure) : words.failed) : "";
+    this.#retry =
+      !promote && context.showRetry && action && !this.keyError
+        ? {
+            label:
+              action === "compareAgain" ? emergencyClockWords[locale].compareAgain : words[action],
+            error,
+            busy: Boolean(sending),
+            press,
+          }
+        : undefined;
     const selectedHour = result?.status === "selected" ? result : undefined;
     const editable = !selectedHour && !this.#confirmed && !sending;
     const clockHeading =
@@ -567,22 +587,15 @@ export class RecoveryHourEntry extends LitElement {
         ${clockHeading ? html`<h2 data-test="clock-heading" tabindex="-1">${clockHeading}</h2>` : nothing}
         ${clockProblem} ${this.#wait.counting ? this.#wait.renderWait(words) : nothing}
       </div>
-      <wt-form-actions
-        .error=${this.error ? (promote ? this.#refusal(this.#failure) : words.failed) : ""}
-      >
+      <wt-form-actions .error=${this.#retry ? "" : error}>
         ${
-          action
+          action && !this.#retry
             ? html`<wt-button
                 data-test="compare"
                 variant=${enabled || sending ? "primary" : "secondary"}
                 ?disabled=${!enabled}
                 ?loading=${Boolean(sending)}
-                @click=${() => {
-                  if (this.busy) return;
-                  if (action === "proceed" || action === "tryAgain") this.#confirmed = true;
-                  void this.#run();
-                  this.sending = this.busy ? action : undefined;
-                }}
+                @click=${press}
                 >${words[action]}</wt-button
               >`
             : nothing

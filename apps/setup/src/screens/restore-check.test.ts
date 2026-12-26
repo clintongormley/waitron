@@ -808,6 +808,30 @@ it("checks the old box when Restore is pressed, before the countdown", async () 
   );
 });
 
+it.each([
+  ["Try again", new Error("offline"), "Request unsuccessful, please try again."],
+  ["Check again", { code: "sif.allocation_invalid", params: { reason: "minute_not_later" } }, ""],
+] as const)("puts %s beside Cancel and retries the same restore", async (label, cause, failure) => {
+  fakeClock();
+  const prepare = fakeBox([92_000]).mockRejectedValueOnce(cause);
+  const { el } = await mount({ prepare });
+  await tickAll(el);
+  await press(el, "restore");
+  await vi.waitFor(() => expect(buttons(el)).toEqual(["Cancel", label]));
+  expect(q(el, "[data-test=retry]")!.parentElement).toBe(
+    q(el, "[data-test=cancel]")!.parentElement,
+  );
+  expect(entryOf(el)!.shadowRoot!.querySelector("wt-button")).toBeNull();
+  expect(await bottomOf(el)).toBe(failure);
+  expect(text(el.shadowRoot)).not.toContain("Keep this page open.");
+  await press(el, "retry");
+  await vi.waitFor(async () => expect(await timerOf(el)).toBe("1:32"));
+  expect(new Set(eventIdsOf(prepare)).size).toBe(1);
+  expect(buttons(el)).toEqual(["Cancel"]);
+  expect(await bottomOf(el)).toBe("");
+  expect(text(el.shadowRoot)).toContain("Keep this page open.");
+});
+
 it("Close keeps answers and cancels this attempt while waiting for a second clock", async () => {
   fakeClock();
   const prepare = fakeBox().mockRejectedValueOnce({
