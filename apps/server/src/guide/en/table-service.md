@@ -1380,7 +1380,7 @@ What happens next depends on the bill:
   reopen a table's bill to change it only if at least one of its dishes was marked as served. You cannot
   reopen a Counter order left unpaid this way.
 - **The guests have paid more than it now comes to:** the extra is in **Find a bill**, under **Overpaid**.
-- **No dishes are left on it:** it closes without a receipt.
+- **No dishes are left on it:** it closes without a receipt. If its receipt was already issued, Waitron corrects it to €0.00.
 
 **Alerts** shows a row for each bill that lost a dish this way or was left unpaid. The row names the
 dishes taken off, the amount still owed and, at a table, any dishes not marked as served.

@@ -31,7 +31,7 @@ export interface DishesNotSent {
 /**
  * Record one alert for a paid sale's {@link DishesNotSent}, showing each staff name
  * once. Keyed by the sale, since the incidents table keeps one open incident per source, device,
- * code and sale; so with no sale yet, a second bill's from the same device is left out while the
+ * code, sale and bill, not named here; so with no sale yet, a second bill's from the same device is left out while the
  * first is open. Called after a sale's order is settled, so it reads the label the sale froze. An
  * alert the database refuses is logged under its code instead.
  */

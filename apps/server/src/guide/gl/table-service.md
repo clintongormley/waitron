@@ -1501,7 +1501,7 @@ O que pasa despois depende da conta:
   quedou así sen pagar non se pode reabrir.
 - **Os clientes pagaron máis do que agora suma:** o importe de máis está en **Busca unha conta**, en
   **Pago de máis**.
-- **Non queda ningún prato:** péchase sen tícket.
+- **Non queda ningún prato:** péchase sen tícket. Se o tícket xa se emitira, Waitron corríxeo a 0,00 €.
 
 **Avisos** amosa unha fila por cada conta que perdeu algún prato así ou quedou sen pagar. A fila indica os
 pratos retirados, o importe que falta e, nunha mesa, os pratos sen marcar como servidos.

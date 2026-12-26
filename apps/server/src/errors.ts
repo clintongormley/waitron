@@ -912,7 +912,7 @@ declare module "@waitron/shared" {
     "advance.correction_open": { workingOrderId: string; saleId: string; invoiceNumber: string };
     "bill.allergy_answered": { billId: string };
     "bill.unsent_dishes": { billId: string };
-    /** The day close leaves a reopened bill holding a dish the kitchen was not asked to make. */
+    /** A reopened bill the day close would not close by itself holds a dish the kitchen is not making. */
     "bill.dish_not_made": { workingOrderId: string };
     /** A cancel of one or several dishes that removes their charge would leave a reopened bill paid
      * off, so the box would close it again; it is refused unless the request carries

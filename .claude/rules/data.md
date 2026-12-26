@@ -181,7 +181,7 @@ are relative to this file.
   no sale holding one** (owner, 2026-11-27: "changing a discount changes what is
   payed, which means we need to open/correct the original and issue a new one. so yes, we should be
   able to reopen it"). **A placed or settled bill holding its receipt goes back to `open` only
-  through `reopenBill`, `reopenForAdvance` (the refund of an advance its receipt took off) or the
+  through `reopenBill`, `reopenForAdvance` (the refund of an advance its receipt took off, or the day close taking off a dish never sent) or the
   rolled-back price preview `previewReopenedBill`
   (`apps/server/src/bill-reopen.ts`), under an open `bill_reopenings` row, and
   the database then lets it leave `open` only for the status and settled time that row recorded.**
@@ -223,7 +223,7 @@ are relative to this file.
   (the last reads text). No guard enforces
   the test catch rule.
   [Receipt](../../docs/developers/conventions-data.md#a-statement-this-engine-refuses-backs-out-itself-not-the-transaction-around-it--except-a-full-disk-which-sometimes-ends-the-whole-transaction).
-- **Identify result-code 1811 refusals by their words, never `isRefusal` alone (two stated exceptions in bill-request.ts and dish-not-sent-alert.ts, where payment must settle).**
+- **Identify result-code 1811 refusals by their words, never `isRefusal` alone (two stated exceptions in bill-request.ts and dish-not-sent-alert.ts, where a payment or the day close must settle).**
   Use `restrictRefused`/`triggerRaised` in `packages/db/src/constraint-target.ts`. Nothing guards it.
 - **A full disk is not one error code; code 14 also names a missing folder.**
   `fullDiskFailure` in `apps/server/src/boot-failure.ts` classifies 13 always, 14/4874/`ENOSPC` only

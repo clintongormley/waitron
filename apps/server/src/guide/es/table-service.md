@@ -1442,7 +1442,7 @@ Lo que pasa después depende de la cuenta:
   quedó así sin pagar no se puede reabrir.
 - **Los clientes han pagado más de lo que ahora suma:** el importe extra está en **Buscar cuenta**, en
   **Pagado de más**.
-- **No queda ningún plato:** se cierra sin ticket.
+- **No queda ningún plato:** se cierra sin ticket. Si el ticket ya se había emitido, Waitron lo corrige a 0,00 €.
 
 **Avisos** muestra una fila por cada cuenta que perdió algún plato así o quedó sin pagar. La fila indica los
 platos quitados, el importe que falta y, en una mesa, los platos sin marcar como servidos.

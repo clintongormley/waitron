@@ -213,8 +213,7 @@ latest received payment that is not an advance, dated as recovery would date it 
 Discard, `apps/server/src/advance-corrections.test.ts` and
 `advance-corrections.later-sale-date.test.ts`), and ending it is refused when
 issuing that invoice is refused, as while the box waits for its time (`clock.unconfirmed`, tested);
-the close of the business day answers the bill as it answers a payment still moving (`money_moving`)
-and issues nothing.
+the close of the business day refuses it too and issues nothing.
 
 Since TILL-REDESIGN-FISCAL PR 7b, an advance's ticket that no table's invoice has taken off can be
 made a full invoice with **Make it a full invoice** in Find a bill (`admitReissue`,
@@ -511,7 +510,7 @@ Future structured B2B integration has its own entry above. F3 conversion is deci
 (2026-11-28, [design](../superpowers/specs/2026-11-28-corrections-by-substitution-design.md), D6): a full invoice for a past ticket credits the ticket with a negative
 F2 and issues an F1, in the design's lane A plan. F1's correction path is CORRECT-FULL-INVOICE ([plan](../superpowers/plans/2026-11-25-correct-full-invoice.md)).
 
-**A231/A948. Full invoices at the till** — table bill payments, per-bill unpaid departures and, since #2725, Counter bills paid through the shared Pay window issue F1. A payment that carries the Counter basket still refuses it; since A1972 a Counter bill closed as a deferred payment issues its F1. The till offers no full invoice on a Counter bill that comes to €0.00 (A1697). **Open, for the owner:** a Counter bill closed at €0.00 without its basket issues a saved F1, and so does the day close for one an advance covers and for any sent one, although A555's note says zero-total counter bills refuse it. **Next action:** complete physical paper/QR qualification, the asesor's manual-remedy confirmation and current business-invoice delivery qualification as separate work. The owner removed these as switch prerequisites on 2026-10-27. An unpaid departure, Print the bill or the close of the business day that issues the invoice of a presented bill loses the table name on it: `issueUnpaidInvoice` saves it only on an open bill (`apps/server/src/working-order-invoice.ts`), and neither `settleIssuedOwingNothing` nor the later collection sets it. A deferred-payment close (`closeBillDeferredTx`, `apps/server/src/deferred-close.ts`) now passes it to `settleIssuedOrder` (A275); a bill that leaves owing needs a decision on when to save it.
+**A231/A948. Full invoices at the till** — table bill payments, per-bill unpaid departures and, since #2725, Counter bills paid through the shared Pay window issue F1. A payment that carries the Counter basket still refuses it; since A1972 a Counter bill closed as a deferred payment issues its F1. The till offers no full invoice on a Counter bill that comes to €0.00 (A1697). **Open, for the owner:** a Counter bill closed at €0.00 without its basket issues a saved F1, and so does the day close for one with a dish sent to the kitchen that an advance covers or that holds only a tip, although A555's note says zero-total counter bills refuse it. **Next action:** complete physical paper/QR qualification, the asesor's manual-remedy confirmation and current business-invoice delivery qualification as separate work. The owner removed these as switch prerequisites on 2026-10-27. An unpaid departure, Print the bill or the close of the business day that issues the invoice of a presented bill loses the table name on it: `issueUnpaidInvoice` saves it only on an open bill (`apps/server/src/working-order-invoice.ts`), and neither `settleIssuedOwingNothing` nor the later collection sets it. A deferred-payment close (`closeBillDeferredTx`, `apps/server/src/deferred-close.ts`) now passes it to `settleIssuedOrder` (A275); a bill that leaves owing needs a decision on when to save it.
 
 ## When the business e-invoicing regime starts
 
@@ -1699,7 +1698,7 @@ money, filing nothing, and leaves it waiting; when the last money, card tip incl
 the bill ends with no receipt ever issued (watcher, lane C `questions.md`, 13 December 22:49, option
 (a)). An order still waiting for payment with no receipt (a pay-later Counter order, at the Counter
 or moved to a table) still refuses money held. While it waits, a cancelled bill takes no dishes or
-payments and issues no advance receipt, and the day close skips it. With
+payments and issues no advance receipt. With
 nothing served and no payment on account, the till offers **Cancel and refund** on a table's open
 bill with no receipt that holds money, then opens the refund window, or with several payments the
 list of them._
@@ -1733,7 +1732,7 @@ closing that window also prints the receipt unless an original was emailed or se
 `questions.md` (2026-11-12 11:31) and the watcher handoff (2026-11-12 11:58).
 
 _2026-12-01, A1697: a €0.00 Counter bill closed without its basket issues a saved F1, and since A2369
-so does the day close for one an advance covers and for any sent one; see
+(2026-12-24) so does the day close for one with a dish sent to the kitchen that an advance covers or that holds only a tip; see
 [Full invoices at the till](#a231-full-invoices-at-the-till)._
 
 _2026-12-09, A1972: a Counter bill closed as a deferred payment issues its saved F1 (owner: "there

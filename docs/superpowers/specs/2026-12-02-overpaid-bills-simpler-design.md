@@ -232,6 +232,9 @@ block the close. A separate bill’s basket stays with that bill.
 exactly now gets its receipt at the day close although a dish was never sent, and the dish is listed
 under Alerts. The owner: “Issue it, add an alert (Recommended)”.
 
+**25 December 2026 (A2397).** A dish never sent now comes off at the day close and no longer keeps a
+bill open; see the [plan](../plans/2026-12-25-a2397-day-end-closes-every-bill.md).
+
 At the day close, a table bill or Counter order still overpaid is **closed like any other**:
 
 1. Its receipt is issued for what it comes to, dated the end of its business day, as today.

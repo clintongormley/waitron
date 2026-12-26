@@ -1451,7 +1451,7 @@ El que passa després depén del compte:
   taula per a canviar-lo si almenys un dels plats es va marcar com a servit. Una comanda del Taulell que ha
   quedat així sense pagar no es pot reobrir.
 - **Els clients han pagat més del que ara suma:** l’import sobrant està en **Busca un compte**, en **Pagat de més**.
-- **No hi queda cap plat:** es tanca sense tiquet.
+- **No hi queda cap plat:** es tanca sense tiquet. Si el tiquet ja s’havia emés, Waitron el corregix a 0,00 €.
 
 **Avisos** mostra una fila per cada compte que ha perdut algun plat d’esta manera o ha quedat sense pagar. La fila indica
 els plats llevats, l’import que falta i, en una taula, els plats sense marcar com a servits.

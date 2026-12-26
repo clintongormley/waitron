@@ -8096,8 +8096,8 @@ On 23 December 2026, A2294 added a price preview that uses the same opening writ
 `reopenBill`. `previewReopenedBill` rolls the preview back with `withWriteUndone`.
 
 2026-12-12: this section is about a placed order with no sale. A placed or settled bill holding its
-receipt goes back to `open` through `reopenBill` or, for the refund of an advance its receipt took off,
-`reopenForAdvance` (`apps/server/src/bill-reopen.ts`), which first
+receipt goes back to `open` through `reopenBill` or, for the refund of an advance its receipt took off
+or the day close taking off a dish never sent, `reopenForAdvance` (`apps/server/src/bill-reopen.ts`), which first
 writes a `bill_reopenings` row. The transition trigger allows the status-only update while that row is
 open. `bill_reopenings_check_insert` refuses a row whose status or settled time is not the bill's, or
 whose sale is not a version, restated by nothing, of the invoice `correctionTargetFor` names for its
