@@ -72,3 +72,4 @@ files:
 - packages/shared/src/i18n/guest-menu.ts
 - apps/customer-menu/src/customer-menu-live.ts
 - apps/server/src/guest-payment-items.test.ts
+- apps/server/src/finish-party-advances.test.ts

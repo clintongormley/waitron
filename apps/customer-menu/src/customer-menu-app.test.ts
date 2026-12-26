@@ -5180,7 +5180,8 @@ it.each([...decisions, ...Object.keys(rechecks), "401", "410"])(
       }
       if (submissionId && String(url).startsWith("/_order/api/table")) {
         const view = await (await original(url, init)).json();
-        if (outcome === "payment" && view.bill)
+        if (outcome === "payment" && view.bill) {
+          view.phonePayment = true;
           Object.assign(view.bill, {
             total: answer ? "13.00" : "6.00",
             owed: answer ? "13.00" : "6.00",
@@ -5188,6 +5189,7 @@ it.each([...decisions, ...Object.keys(rechecks), "401", "410"])(
             waiting: "0.00",
             payments: [],
           });
+        }
         if (reloaded && outcome === "area closed")
           return Response.json({ ...view, ordering: { state: "area_closed" } });
         if (reloaded && outcome.startsWith("replaced"))
