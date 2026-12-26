@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import type { Transaction } from "@waitron/db";
+import { removedLine, type Transaction } from "@waitron/db";
 import { centsToDecimal, decimalToCents, shareByWeight } from "@waitron/shared";
 import { cashMovements } from "./cash-up.js";
 import type { DailyCloseInput } from "./types.js";
@@ -100,6 +100,7 @@ export async function servedValues(
     ${payments(input)}
     where m.refund_id is null and h.receipt_department_id is ${departmentId}
   )
+  and not ${removedLine(sql`l.id`)}
   group by l.working_order_id,l.credited_to
  `);
   const orders = new Map<string, Map<string | null, number>>();

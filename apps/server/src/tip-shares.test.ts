@@ -11,12 +11,23 @@ import { attendanceEntry } from "@waitron/workforce/test/attendance-questions.js
 import { jobOrigin } from "@waitron/shared";
 import * as workforce from "@waitron/workforce";
 import { expect, it, vi } from "vitest";
-import { billKeptTips, CORE_MIGRATIONS, departments, refunds, withTransaction } from "@waitron/db";
+import {
+  workingOrderLines,
+  lineServiceCancellations,
+  saleLineDishes,
+  orderEvents,
+  billKeptTips,
+  CORE_MIGRATIONS,
+  departments,
+  refunds,
+  withTransaction,
+} from "@waitron/db";
 import { seedPerson } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   seedVenueWithSeries,
   seedOpenOrder,
+  seedSale,
   seedBillPayment,
 } from "@waitron/reporting/test/fixtures.js";
 import { computeDailyClose } from "@waitron/reporting";
@@ -43,23 +54,6 @@ it("returns the payment tip and kept excess to their separate trading days' list
   const first = "2026-08-04",
     second = "2026-08-05",
     returned = "2026-08-06";
-  async function shift(personId: string, day: string, until: string) {
-    for (const [entryKind, hour] of [
-      ["in", "10:00"],
-      ["out", until],
-    ] as const)
-      await appendChainEntries(db, venue.nodeId, [
-        {
-          origin: jobOrigin("dashboard"),
-          recordedByPersonId: personId,
-          eventOffsetMinutes: 120,
-          extension: { ...attendanceEntry().extension!, authorKind: "worker" },
-          personId,
-          entryKind,
-          eventAt: day + "T" + hour + ":00.000Z",
-        },
-      ]);
-  }
   const billPaymentId = await seedBillPayment(
     db,
     { workingOrderId: orderId, deviceId: venue.deviceId },
@@ -99,9 +93,9 @@ it("returns the payment tip and kept excess to their separate trading days' list
     cutoverChanges: [],
   };
   expect(await tips.namedTipShares(db, firstDay, undefined)).toBeUndefined();
-  await shift(ana, first, "12:00");
-  await shift(marc, first, "11:00");
-  await shift(marc, second, "13:00");
+  await shift(venue.nodeId, ana, first, "12:00");
+  await shift(venue.nodeId, marc, first, "11:00");
+  await shift(venue.nodeId, marc, second, "13:00");
   await withTransaction(db, async (tx) => {
     expect(await tips.namedTipShares(tx, firstDay, undefined)).toMatchObject({
       unchosen: ["Deli"],
@@ -245,7 +239,7 @@ it("returns the payment tip and kept excess to their separate trading days' list
       };
       const original = await written();
       expect(original).toContain("Tips  €6.00");
-      await shift(sofia, first, "11:30");
+      await shift(venue.nodeId, sofia, first, "11:30");
       expect(await report(daily)).toMatchObject({
         tipShares: {
           rows: expect.arrayContaining([expect.objectContaining({ name: "Sofia", cents: 200 })]),
@@ -258,4 +252,97 @@ it("returns the payment tip and kept excess to their separate trading days' list
       ]);
     }
   }
+});
+
+async function shift(nodeId: string, personId: string, day: string, until: string) {
+  for (const [entryKind, hour] of [
+    ["in", "10:00"],
+    ["out", until],
+  ] as const)
+    await appendChainEntries(suite.db, nodeId, [
+      {
+        origin: jobOrigin("dashboard"),
+        recordedByPersonId: personId,
+        eventOffsetMinutes: 120,
+        extension: { ...attendanceEntry().extension!, authorKind: "worker" },
+        personId,
+        entryKind,
+        eventAt: day + "T" + hour + ":00.000Z",
+      },
+    ]);
+}
+
+it("shares an unserved bill with the waiter who served a free dish, excluding a removed dish", async () => {
+  const { db } = suite;
+  const venue = await seedVenueWithSeries(db);
+  const ana = await seedPerson(db, { displayName: "Ana" });
+  const marc = await seedPerson(db, { displayName: "Marc" });
+  const [dept] = await db
+    .insert(departments)
+    .values({ name: "Deli", tradingName: "Main" })
+    .returning();
+  const day = "2026-08-04",
+    at = day + "T11:00:00.000Z";
+  for (const person of [ana, marc]) await shift(venue.nodeId, person, day, "12:00");
+  const { orderId } = await seedOpenOrder(db, venue, 1);
+  const dish = {
+    workingOrderId: orderId,
+    name: "Bread",
+    descriptions: { "es-ES": "Bread" },
+    quantity: 1000,
+    unitPriceGross: 100,
+    lineTotal: 0,
+  };
+  const [removed] = await db
+    .insert(workingOrderLines)
+    .values([
+      { ...dish, lineNo: 1, creditedTo: marc },
+      { ...dish, lineNo: 2, creditedTo: ana },
+      { ...dish, lineNo: 3, lineTotal: 100 },
+    ])
+    .returning();
+  const saleLineId = crypto.randomUUID();
+  await seedSale(db, venue, {
+    invoiceNumber: 1,
+    issuedAt: at,
+    workingOrderId: orderId,
+    total: "1.00",
+    lines: [
+      { id: saleLineId, vatRate: "10.00", lineTotal: "0.00" },
+      { vatRate: "10.00", lineTotal: "1.00" },
+    ],
+  });
+  const lineId = removed!.id;
+  await db.insert(saleLineDishes).values({ saleLineId, dishLineId: lineId });
+  await db
+    .insert(lineServiceCancellations)
+    .values({ lineId, quantity: 1000, cancelledAt: at, wasStarted: false, actorId: ana });
+  await db.insert(orderEvents).values({
+    lineId,
+    kind: "dish.cancelled",
+    fromOrderId: orderId,
+    detail: { voidedQuantity: 1 },
+  });
+  await seedBillPayment(
+    db,
+    { workingOrderId: orderId, deviceId: venue.deviceId },
+    { method: "card", applied: "1.00", tip: "0.00", state: "received", at },
+  );
+  const other = await seedOpenOrder(db, venue, 2);
+  await seedBillPayment(
+    db,
+    { workingOrderId: other.orderId, deviceId: venue.deviceId },
+    { method: "card", applied: "10.00", tip: "6.00", state: "received", at },
+  );
+  await withTransaction(db, async (tx) => {
+    await saveTipChoice(tx, dept!.id, day, { method: "own", from: day, personIds: [ana, marc] });
+    const rows = await tips.readDailyTips(
+      tx,
+      { businessDay: day, timeZone: "Europe/Madrid", dayCutover: "05:00", cutoverChanges: [] },
+      null,
+    );
+    expect(tips.tipTotals(rows)).toEqual([
+      { departmentId: dept!.id, personId: ana, cents: 600, minutes: null },
+    ]);
+  });
 });
