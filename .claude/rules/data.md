@@ -359,6 +359,11 @@ are relative to this file.
   whether the file carries it; a settings document that transfers and names rows declares
   `clearMissing`.** Guard: `scripts/transferred-fields.test.ts`, weaker than its name.
   [Limits](../../docs/developers/conventions-data.md#same-ids-and-configuration-format-73-2026-12-24-a2370).
+- **Going live copies practice's setup inside one box and carries more than a file: a module lists
+  the extra tables and columns in `boxTransfer`, never in `configurationTransfer`.** Guard:
+  `scripts/transferred-fields.test.ts`, weaker than its name: it refuses any table or column its
+  lists `BOX_TABLES` and `BOX_COLUMNS` do not name.
+  [Limits](../../docs/developers/conventions-data.md#a-copy-inside-one-box-carries-more-than-a-file-2026-12-26-a2370).
 - **A module that can be switched off or swapped keeps a migration set of its own; any other adds
   its tables to core's set, and the commit says which.** Stated exceptions: workforce and staffing, permanent
   since A1002, with staffing's remaining tables in workforce's set, and `node`, whose set is applied

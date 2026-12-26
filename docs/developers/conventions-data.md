@@ -7742,6 +7742,32 @@ refused as altered (`setup.request_invalid`) instead of outdated. Nothing guards
 The export looks only for rows it read and left out. It does not notice a document naming a row
 deleted before the export, which the practice box's own till has to live with too.
 
+### A copy inside one box carries more than a file (2026-12-26, A2370)
+
+Going live copies the practice venue's database into the live one on the same box
+(`apps/server/src/go-live-copy.ts`). It brings what a file brings, and what each module adds in
+`boxTransfer`: sign-ins, paired tills, sealed logins and the rota from today on. A settings field
+only this copy brings is listed as `box` in `scripts/transferred-fields.ts`.
+
+- A file made from a box holding one of every secret contains none of them, and turning the copy into
+  a file is refused. Tests: "a file from a box holding one of every secret contains none of them" in
+  `go-live-copy.test.ts` and "refuses to turn a box copy into a file" in
+  `packages/provisioning/src/configuration-transfer.box.test.ts`.
+- The guard refuses a table outside `BOX_TABLES` whatever its class. Its cases are a made-up table,
+  `sales`, `verifactu_records`, `nodes` and `settings`.
+- The guard compares names, and runs the row conditions of four tables: logins, card readers, account
+  actions and dashboard sessions. The rota's conditions run in
+  `apps/server/src/go-live-rota.test.ts`. It does not notice a left-out column that ought to come.
+- `clears` empties a column naming a row that stays, so the row holding it still comes. Columns a
+  check ties together are emptied together, as a shift's place is.
+- A shift comes only with its week. On a Monday, a shift after midnight belongs to Sunday's week,
+  which has ended, so it stays.
+- The box's print agent is given live's node id. With practice's id left on it, the agent still
+  printed in the test below, but asking to be enrolled again gave it a second row, and practice's
+  printers name the first. Test:
+  "prints an invoice after going live, with the print agent practice paired" in
+  `apps/server/src/page-print-agent-e2e.test.ts`.
+
 ## Archive keys and certificate opening
 
 Runtime artifact decryption uses `decryptArtifactAsync`; synchronous cipher and configuration
