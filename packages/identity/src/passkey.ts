@@ -275,7 +275,7 @@ async function verifyAssertion(
   tx: Transaction,
   challenge: string,
   input: AssertionInput,
-): Promise<{ id: string; personId: string; newCounter: number }> {
+): Promise<{ id: string; personId: string; hasAuthenticator: boolean; newCounter: number }> {
   // The credential id is untrusted request input: typed `string`, but at runtime it may be missing or
   // non-string. A non-string names no credential.
   if (typeof input.response?.id !== "string") throw new AppError("passkey.not_registered", {});
@@ -289,6 +289,7 @@ async function verifyAssertion(
       publicKey: webauthnCredentials.publicKey,
       counter: webauthnCredentials.counter,
       status: persons.status,
+      totpSecret: persons.totpSecret,
     })
     .from(webauthnCredentials)
     .innerJoin(persons, eq(persons.id, webauthnCredentials.personId))
@@ -322,6 +323,7 @@ async function verifyAssertion(
   return {
     id: cred.id,
     personId: cred.personId,
+    hasAuthenticator: cred.totpSecret !== null,
     newCounter: verification.authenticationInfo.newCounter,
   };
 }
@@ -343,7 +345,12 @@ export async function finishPasskeyAuthentication(
       lastUsedAt: nowIso(),
     })
     .where(eq(webauthnCredentials.id, cred.id));
-  return startManagementSession(tx, { method: "passkey", personId: cred.personId });
+  return startManagementSession(tx, {
+    method: "passkey",
+    personId: cred.personId,
+    // This login never asks for the authenticator's code, which a fresh sign-in needs.
+    proof: cred.hasAuthenticator ? undefined : "passkey",
+  });
 }
 
 /**

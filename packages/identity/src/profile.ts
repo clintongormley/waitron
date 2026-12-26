@@ -120,7 +120,7 @@ async function verifyCurrent(
   person: typeof persons.$inferSelect,
   credentials: Owner & Credentials,
 ): Promise<void> {
-  await requireFreshManagementSignIn(tx, credentials.managementSessionId);
+  await requireFreshManagementSignIn(tx, credentials.managementSessionId, { loginCounts: false });
   // No recovery code here: these changes need the authenticator itself.
   await requireEnrolledCode(tx, person, { totp: credentials.totp }, credentials.keyRing);
 }

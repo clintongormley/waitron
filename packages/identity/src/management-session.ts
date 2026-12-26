@@ -40,17 +40,24 @@ export interface ManagementSession {
 }
 
 export type DashboardSignInMethod = ActivityKindData["dashboard.signed_in"]["method"];
+export type SessionProof = NonNullable<typeof dashboardSessions.$inferSelect.proofMethod>;
 export type DashboardSignOutReason = ActivityKindData["dashboard.signed_out"]["reason"];
 
-/** The caller has already authenticated the person. */
+/** The caller has already authenticated the person. `proof` is what they gave, when it is enough to
+ * count as a fresh sign-in; `requireFreshManagementSignIn` knows it by its time being the session's
+ * own `createdAt`. */
 export async function startManagementSession(
   tx: Transaction,
-  input: { personId: string; method: DashboardSignInMethod },
+  input: { personId: string; method: DashboardSignInMethod; proof?: SessionProof },
 ): Promise<ManagementSession> {
   const token = mintSessionToken();
-  await tx
-    .insert(dashboardSessions)
-    .values({ personId: input.personId, tokenHash: hashSessionToken(token) });
+  const createdAt = nowIso();
+  await tx.insert(dashboardSessions).values({
+    personId: input.personId,
+    tokenHash: hashSessionToken(token),
+    createdAt,
+    ...(input.proof === undefined ? {} : { provedAt: createdAt, proofMethod: input.proof }),
+  });
   await recordActivity(tx, {
     kind: "dashboard.signed_in",
     subjectId: input.personId,

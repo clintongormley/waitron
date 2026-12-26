@@ -16,6 +16,7 @@ import {
   resolveManagementSession,
   startManagementSession,
   type ManagementSession,
+  type SessionProof,
 } from "./management-session.js";
 import { DUMMY, issueCheck, trustedVerdict, type SecretCheck } from "./secret-check.js";
 
@@ -127,6 +128,7 @@ async function completeManagerLogin(
   if (!matches) {
     throw new AppError("password.invalid", {}, { reason: "wrong_password" });
   }
+  let proof: SessionProof = "password";
   if (person.totpSecret !== null) {
     if (input.totp === undefined && input.recoveryCode === undefined) {
       throw new AppError(missingFactorCode, {}, { reason: "missing_code" });
@@ -148,8 +150,9 @@ async function completeManagerLogin(
             : "wrong_code";
       throw new AppError("password.invalid", {}, { reason });
     }
+    if (recoveryOk) proof = "recovery-code";
   }
-  return startManagementSession(tx, { method: "password", personId: person.id });
+  return startManagementSession(tx, { method: "password", personId: person.id, proof });
 }
 
 export async function loginManager(

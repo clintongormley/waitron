@@ -36,9 +36,14 @@ import {
 } from "@waitron/db";
 import { seedNode } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { beginOwnPasskeyCheck, persons, webauthnCredentials } from "@waitron/identity";
+import {
+  beginOwnPasskeyCheck,
+  loginManager,
+  persons,
+  webauthnCredentials,
+} from "@waitron/identity";
 import { verifyAuthenticationResponse } from "@simplewebauthn/server";
-import { openManagementSession } from "@waitron/identity/test/fixtures.js";
+import { openManagementSession, seedManager } from "@waitron/identity/test/fixtures.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { ProvisionedNode } from "@waitron/module";
 import { PACK_WORDS } from "@waitron/recovery-pack";
@@ -311,6 +316,31 @@ describe("the make route's refusals", () => {
     expect((await codeOf(response)).code).toBe("management_session.proof_required");
     expect(await record()).toBeNull();
     expect(await storedMasterKeys()).toEqual([]);
+  });
+
+  it("asks again for a new master key after a password login, which is enough to print the pack", async () => {
+    const f = fixture();
+    const email = "carla@example.test";
+    await seedManager(suite.db, { email, role: "admin" });
+    const { token } = await withTransaction(suite.db, (tx) =>
+      loginManager(tx, { email, password: "correct horse", totpKeyRing: TOTP_KEY_RING }),
+    );
+    const readCloud = vi.fn(async () => display());
+    const refused = await fixture({ cloud: cloudPack(readCloud) }).make(true, { token });
+    expect(refused.status).toBe(400);
+    expect((await codeOf(refused)).code).toBe("management_session.proof_required");
+    expect(readCloud).not.toHaveBeenCalled();
+    expect(await record()).toBeNull();
+
+    expect((await print(f, { token })).status).toBe(200);
+
+    const confirmed = await f.post(
+      "/management-api/session/me/fresh-sign-in",
+      { method: "password", password: "correct horse" },
+      { token },
+    );
+    expect(confirmed.status).toBe(204);
+    expect((await f.make(true, { token })).status).toBe(200);
   });
 
   it.each([
