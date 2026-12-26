@@ -284,9 +284,12 @@ it("opens a bill link only from the public site, without the write lock or loggi
 it.each(Object.keys(endings))("answers every dead link alike: %s", async (end) => {
   const { ordering, post, pass, billId, link } = await publicDoor();
   await endings[end]!(billId);
+  const headers = (reply: Response) => [...reply.headers].filter(([name]) => name !== "date");
+  const madeUp = headers(await post("made-up"));
   for (const bad of [link, "a".repeat(88) + link.slice(88), "made-up", "", 7, null]) {
     const reply = await post(bad);
     expect(reply.status).toBe(401);
+    expect(headers(reply)).toEqual(madeUp);
     expect(await reply.text()).toBe('{"error":{"code":"pass.invalid","params":{}}}');
   }
   if (end === "paid")

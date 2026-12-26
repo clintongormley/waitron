@@ -2319,6 +2319,23 @@ host comes back always redraws it. CSS still lays out
 what it can; use the controller when the markup or a property changes with the width, as in
 `wt-form-actions`'s `stacked`.
 
+### Copying text
+
+`CopyFeedback` (`packages/ui/src/copy-feedback.ts`) takes its host, copies text and remembers how the
+last copy went. It draws nothing: the screen supplies the button, the words, the tick, a
+`role="status"` line and the red line.
+
+- `copy(text, target)` answers `true`, or `false` when the browser refuses or has no clipboard. It
+  answers `undefined` when `clear()` ran, or the host left the page, before the browser answered.
+- `copied(target)` is `true` for two seconds after a copy, and `false` after a failed one until the
+  next copy or `clear()`. Otherwise it is `undefined`.
+- `target` names the button on a screen with several, and can be left out where there is one. Only
+  the latest result is kept, so a copy from one button ends what the other says.
+- `clear()` forgets the result, as when the text changes. It does not redraw the host.
+
+`apps/dashboard/src/widgets/menu-online-save.ts` uses it with two targets, the menu's link and its
+embed code, and `apps/customer-menu/src/guest-bill-share.ts` with none.
+
 ### Help mode
 
 Help mode is one app-wide switch that shows or hides the help badges. It lives in

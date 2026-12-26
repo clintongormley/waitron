@@ -6589,6 +6589,24 @@ accepts an unexpired pass signed before the copy, also when the box id in it has
 stamped `production` refuses a pass or key signed under `preproduction`, even when it holds the same
 secret. A database with no stamp signs too, and stamping it ends what it signed.
 
+A guest can share a bill as a link, `/_order/o/<link>`, signed the same way and not stored
+(`billLink` and `openBillLink`, same file). It carries the bill's id and the first phone's scan: the
+table, the party if one sat there, the table code's generation, the two counters that place the scan
+among later parties and moved bills, and its time, but not the phone's id. Opening it gives the
+second phone an ordinary pass for that same scan, with a phone id of its own. So the second phone
+reaches whatever the first phone reaches at that table, not only the shared bill (watcher,
+2026-12-26): it can open the party's other bills, order, and change or cancel a dish not yet
+started, whoever ordered it. The link stops opening when the bill is paid or cancelled, the party's
+table is finished, the table codes are replaced, or twelve hours have passed since the first phone's
+scan; a paid bill that staff reopen within that time opens again. A pass already made from the link
+does not end with the bill. Every link that does not open, ended or made up, gets one answer, 401
+`pass.invalid`, so a guess learns nothing. The link travels with the bill when the phone opens a
+link, reads its table, calls a waiter or asks for the bill, unless the bill is paid or the codes
+were replaced. The replies to an order and to a dish change leave it out (`tableReads` in
+`apps/server/src/customer-menu-public-view.ts`), because the box saves those replies and a saved
+link would still work.
+Cases: `apps/server/src/guest-bill-link.test.ts`.
+
 Sending a collection order needs no pass. When an ordering page that carries a stamp loads, the
 phone drops its basket and everything saved for collection orders if the stamp it last saved is the
 other one or is missing (`apps/customer-menu/src/saved-environment.ts`). A collection page opened in
