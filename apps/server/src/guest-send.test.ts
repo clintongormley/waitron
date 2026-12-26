@@ -1,3 +1,4 @@
+import { reserveOnlinePayment } from "./online-payment.js";
 import { saveDraftForTest } from "./testing/draft-command-fixture.js";
 import { answer } from "./collection-send.js";
 import { FakeFiscalBackend } from "@waitron/fiscal/src/testing/fake-backend.js";
@@ -42,6 +43,7 @@ import {
 import { randomUUID } from "node:crypto";
 import {
   diningTables,
+  invoiceSeries,
   tableMerges,
   billPayments,
   guestTableOrders,
@@ -1755,6 +1757,47 @@ it("withdraws an approved order only when the sender changes it from the current
   expect(
     await db.select().from(workingOrders).where(eq(workingOrders.partyId, other.partyId!)),
   ).toMatchObject([{ status: "abandoned" }]);
+});
+
+it("reserves payment and approved dishes together and replays the same checkout", async () => {
+  const { deps, id, visit, table } = await waitingFirstOrder(true);
+  await accept(deps, table.id, id);
+  await db
+    .insert(invoiceSeries)
+    .values({ nodeId: deps.cfg.nodeId, code: "A", purpose: "standard" });
+  await setPhonePaymentForTest(db, true, ring);
+  const submissionId = randomUUID();
+  const pay = (amount: string) =>
+    reserveOnlinePayment(
+      {
+        db,
+        admission: testTradingAdmission(),
+        backend: new FakeFiscalBackend(db),
+        clock: clockAt(at.getTime()),
+        invoiceEmailAvailable: async () => true,
+      },
+      deps.cfg,
+      {
+        approvedOrder: { deps, id },
+        visit: { ring, pass: visit.pass, language: "en" },
+        submissionId,
+        applied: decimal(amount),
+        tip: decimal("0.00"),
+        receiptEmail: "guest@example.org",
+      },
+    );
+  await expect(pay("21.00")).rejects.toMatchObject({ code: "payment.amount_changed" });
+  expect(await db.select().from(workingOrderLines)).toEqual([]);
+  expect(await db.select().from(billPayments)).toEqual([]);
+  expect(await db.select().from(guestTableOrders)).toMatchObject([{ acceptedBillId: null }]);
+  const first = await pay("22.00");
+  expect(first.created).toBe(true);
+  expect(await pay("22.00")).toEqual({ ...first, created: false });
+  const billId = (await db.select().from(guestTableOrders).get())!.acceptedBillId;
+  expect(await db.select().from(workingOrderLines)).toMatchObject([{ workingOrderId: billId }]);
+  expect(await db.select().from(billPayments)).toMatchObject([
+    { workingOrderId: billId, state: "pending", applied: 2200 },
+  ]);
 });
 
 it("keeps a waiter draft separate and refuses a new one during phone checkout", async () => {

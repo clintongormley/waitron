@@ -92,15 +92,22 @@ import type { TradingContext } from "./trading-context.js";
 import type { Decimal } from "@waitron/shared";
 import { moveGuestDishes, type DishSelection } from "./guest-payment-items.js";
 
+import { reserveApprovedOrder, type TableDeps } from "./guest-send.js";
+
 type OnlinePayment = {
-  visit?: PaymentVisit;
-  workingOrderId: string;
   submissionId: string;
   applied: Decimal;
   tip: Decimal;
   receiptEmail: string | null;
-  what?: "amount" | "everything" | DishSelection;
-};
+} & (
+  | {
+      visit?: PaymentVisit;
+      workingOrderId: string;
+      what?: "amount" | "everything" | DishSelection;
+      approvedOrder?: never;
+    }
+  | { visit: PaymentVisit; approvedOrder: { deps: TableDeps; id: string }; what?: never }
+);
 
 /** The customer's page stops waiting for an answer after this long. */
 const QUESTION_MS = 3000;
@@ -144,10 +151,12 @@ export async function reserveOnlinePayment(
   asking = false,
 ) {
   const began = performance.now();
-  const prior = await findSubmission(deps.db, request.workingOrderId, request.submissionId);
+  const prior = request.approvedOrder
+    ? undefined
+    : await findSubmission(deps.db, request.workingOrderId, request.submissionId);
   const emailAvailable =
-    !prior.payment &&
-    !prior.refund &&
+    !prior?.payment &&
+    !prior?.refund &&
     (request.visit
       ? await tableReceiptEmailAvailable(deps.db, deps)
       : request.receiptEmail !== null && (await deps.invoiceEmailAvailable?.(deps.db)) === true);
@@ -157,7 +166,15 @@ export async function reserveOnlinePayment(
     async (tx) => {
       if (asking && performance.now() - began > QUESTION_MS) throw new Answered({ busy: true });
       const { nodeId } = cfg;
-      let { workingOrderId } = request;
+      const { approvedOrder } = request;
+      let workingOrderId = approvedOrder
+        ? await reserveApprovedOrder(
+            tx,
+            { ...approvedOrder.deps, now: () => deps.clock.now().instant },
+            request.visit.pass,
+            approvedOrder.id,
+          )
+        : request.workingOrderId;
       const { submissionId, applied, tip, receiptEmail } = request;
       // The collection email belongs to the order and is erased on abandonment.
       const { visit } = request;
@@ -168,6 +185,7 @@ export async function reserveOnlinePayment(
         ...(visit && {
           receiptEmail,
           pass: visit.pass,
+          ...(approvedOrder && { approvedOrder: approvedOrder.id }),
           ...(typeof request.what === "object" && { workingOrderId }),
           language: visit.language,
           what:
