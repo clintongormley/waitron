@@ -44,6 +44,7 @@ const INCIDENT_CODE_SOURCES = [
   "packages/fiscal-verifactu/src/drain.ts",
   "packages/fiscal-verifactu/src/reconcile.ts",
   "packages/fiscal-verifactu/src/record-remedy.ts",
+  "packages/fiscal-verifactu/src/returned-refund-alert.ts",
   "packages/payments-stripe/src/reconciler.ts",
   "packages/payments-sumup/src/provider.ts",
   "packages/payments/src/capture-mismatch.ts",

@@ -7,13 +7,19 @@ import { Hono } from "hono";
 import { expect, it, onTestFinished } from "vitest";
 import { ALL_MODULES } from "@waitron/composition";
 import { loadKeyRing, nodeSigningPublicKey } from "@waitron/credentials";
-import { openVenueDatabase, stampDeployment, writeNodeMembership } from "@waitron/db";
+import {
+  invoiceSeries,
+  openVenueDatabase,
+  stampDeployment,
+  writeNodeMembership,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { formatInvoiceNumber, listOpenIncidents, markIncidentHandled } from "@waitron/core";
 import { VerifactuBackend } from "@waitron/fiscal-verifactu";
 import { endorseKey, signDocumentBody } from "@waitron/membership";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { readBillEditState } from "./bill-editing.js";
+import { closeReturnedRefundCorrected } from "./bill-refund-alerts.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { establishNodeIdentity, readNodeIdentityKey } from "./node-identity.js";
 import { mountReturnRecordsApi } from "./return-records-api.js";
@@ -66,17 +72,17 @@ async function sell(on: BillVenue) {
 }
 type Bill = Awaited<ReturnType<typeof sell>>;
 
-async function saladOff(on: BillVenue, billId: string) {
+async function saladOff(on: BillVenue, billId: string, line = 2) {
   ok(await reopenInPlace(on, billId));
   const reasonId = await inTx(on, cancel.cancelReasonId);
   const allowed = { reasonId, approver: manager(on), closeConfirmed: true };
-  ok(await cancel.cancelItemHttp(on.db, on.app, on.cookie, billId, 2, undefined, allowed));
+  ok(await cancel.cancelItemHttp(on.db, on.app, on.cookie, billId, line, undefined, allowed));
 }
 
 /** The provider makes the refund, and `on` does not hear so until it asks again. */
-async function giveBackUnheard(on: BillVenue, { billId, paid }: Bill) {
+async function giveBackUnheard(on: BillVenue, { billId, paid }: Bill, plain = false) {
   on.card.scriptNextRefund({ made: "completed", answer: "throw" });
-  ok(await refundAsManager(on, billId, paid, "12.00", { overpaid: true }));
+  ok(await refundAsManager(on, billId, paid, "12.00", plain ? {} : { overpaid: true }));
 }
 
 /** The box that takes over from `from` in an emergency switch, on a last copy made now. */
@@ -375,12 +381,8 @@ it("says nothing of a tip refund, which no invoice counts", async () => {
   const old = await oldBox();
   const spare = await takeOver(old);
   const billId = await tabWith(old, "Steak");
-  const paid = await sale.payPart(
-    old,
-    billId,
-    { reader: "25.00" },
-    { tip: "2.00", addedTip: "2.00" },
-  );
+  const tip = { tip: "2.00", addedTip: "2.00" };
+  const paid = await sale.payPart(old, billId, { reader: "25.00" }, tip);
   old.card.scriptNextRefund({ made: "completed", answer: "throw" });
   ok(await refundAsManager(old, billId, paid!, "0.00", { tip: "2.00" }));
   expect(await (await returning(old, spare))()).toBe("confirmed");
@@ -418,3 +420,68 @@ it("names the bill's differing records when both boxes took money for it and lat
     expect(told).not.toContain("handover.payment_difference");
   }
 });
+
+it.each(["corrected here", "refused", "refused after one never corrected"])(
+  "ends the alert only once nothing is owed a correction: %s",
+  async (how) => {
+    const old = await oldBox();
+    const { billId, paid } = await sell(old);
+    const spare = await takeOver(old);
+    const twice = how === "refused after one never corrected";
+    await saladOff(old, billId, twice ? 1 : 2);
+    if (twice) ok(await refundAsManager(old, billId, paid, "12.00", { overpaid: true }));
+    await giveBackUnheard(old, { billId, paid });
+    expect(await (await returning(old, spare))()).toBe("confirmed");
+    await closeReturnedRefundCorrected(spare.db, new Date());
+    expect(await uncorrected(spare)).toHaveLength(1);
+    if (how === "corrected here") {
+      await check(spare);
+      await saladOff(spare, billId);
+      expect(correctedOn(spare)).toEqual([{ total: -1200 }]);
+    } else
+      spare.db.run(sql`update refunds set state = 'failed', failed_at = created_at
+        where state = 'pending'`);
+    await check(spare);
+    expect(await uncorrected(spare)).toHaveLength(twice ? 1 : 0);
+  },
+);
+
+it.each(["refunded", "kept as a tip", "given back"])(
+  "keeps the alert past another correction, for money %s, until its own refund is settled",
+  async (how) => {
+    const old = await oldBox();
+    const billId = await tabWith(old, "Steak", "House salad", "House salad");
+    const paid = (await sale.payPart(old, billId, { reader: "49.00" }))!;
+    if (how === "given back") await goodwillUnheard(old, billId);
+    else await saladOff(old, billId);
+    await check(old);
+    if (how === "refunded")
+      ok(await refundAsManager(old, billId, paid, "12.00", { overpaid: true }));
+    if (how === "kept as a tip") {
+      const url = `/api/working-orders/${billId}/overpaid/keep-as-tip`;
+      const body = { submissionId: randomUUID(), overpaid: "12.00" };
+      ok(await send(old.app, old.cookie, "POST", url, body));
+    }
+    expect(correctedOn(old)).toEqual([{ total: -1200 }]);
+    const spare = await takeOver(old);
+    if (how === "given back") ok(await reopenInPlace(old, billId));
+    else await saladOff(old, billId, 3);
+    await giveBackUnheard(old, { billId, paid }, how === "given back");
+    expect(await (await returning(old, spare))()).toBe("confirmed");
+    for (let n = 0; n < 2; n++) await check(spare);
+    expect(refundsOn(spare)).toContainEqual({ state: "completed", amount: 1200 });
+    expect(await uncorrected(spare)).toHaveLength(1);
+    const full = { nodeId: spare.cfg.nodeId, code: "NN", purpose: "full" as const };
+    await spare.db.insert(invoiceSeries).values(full);
+    spare.db.run(sql`update taxpayer set taxpayer_domicile = 'Calle Fiscal 8, Madrid'`);
+    await sale.makeFullInvoice(spare.app, spare.cookie, await sale.saleOf(spare, billId));
+    await check(spare);
+    expect(await uncorrected(spare)).toHaveLength(1);
+    if (how === "given back") {
+      ok(await reopenInPlace(spare, billId));
+      await sale.payPart(spare, billId, { cash: "12.00" });
+    } else await saladOff(spare, billId, 3);
+    await check(spare);
+    expect(await uncorrected(spare)).toEqual([]);
+  },
+);

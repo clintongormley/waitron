@@ -6,8 +6,7 @@ import type { ReturnRow } from "./handover-return.js";
 import "./errors.js";
 
 /** The old box corrects an invoice only once its refund finishes. This box does it instead when its
- * copy holds the bill still reopened, or the give-back; otherwise nobody does. One handled alert is
- * not raised again. */
+ * copy holds the bill still reopened, or the give-back; otherwise staff here must. */
 export async function raiseRefundsLeftUncorrected(
   tx: Transaction,
   returned: readonly ReturnRow[],
@@ -24,15 +23,10 @@ export async function raiseRefundsLeftUncorrected(
       and not exists (select 1 from incidents a
         where a.code = 'bill.returned_refund_uncorrected' and a.sale_id = s.id)
     group by s.id`);
-  for (const { id, code, number, amount } of rows)
-    await recordIncidentOnce(tx, {
-      origin: jobOrigin("handover_return"),
-      saleId: saleId(id),
-      error: new AppError("bill.returned_refund_uncorrected", {
-        invoice: formatInvoiceNumber(code, number),
-        amount: centsToDecimal(amount),
-      }),
-      severity: "warning",
-      detectedAt: now,
-    });
+  for (const { id, code, number, amount } of rows) {
+    const params = { invoice: formatInvoiceNumber(code, number), amount: centsToDecimal(amount) };
+    const error = new AppError("bill.returned_refund_uncorrected", params);
+    const alert = { origin: jobOrigin("handover_return"), saleId: saleId(id), error };
+    await recordIncidentOnce(tx, { ...alert, severity: "warning", detectedAt: now });
+  }
 }
