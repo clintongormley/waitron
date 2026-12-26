@@ -169,11 +169,9 @@ export function settlementFlow(host: LitElement, actions: SettlementActions) {
   }
 
   function offersNewSale(document: SettlementDocument | null) {
-    // Find a bill keeps its own return destination even for a table bill.
     if (
       document?.surface !== "table" ||
       !document.paid ||
-      document.found ||
       (document.items !== undefined &&
         (itemsRead?.document !== document || itemsRead.remaining?.due !== null)) ||
       billsStatus !== "ready"
