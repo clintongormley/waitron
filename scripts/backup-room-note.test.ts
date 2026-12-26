@@ -70,6 +70,7 @@ const CO_NAMERS: Readonly<Record<string, string>> = {
   "apps/server/src/testing/staged-hour-crash.ts": "test harness: a scratch box it removes",
   "apps/server/src/testing/staged-hour-restore.ts": "test harness: a scratch box it removes",
   "apps/server/src/testing/stream-loop-scenario.ts": "test harness: scratch folders it removes",
+  "apps/server/src/testing/taken-over-box.ts": "test harness: a scratch folder it removes",
   "packages/stream/src/restore.ts": "removes its own configuration file",
   "packages/stream/src/supervisor.ts": "removes its pid file and venue.db's Litestream folder",
 };
