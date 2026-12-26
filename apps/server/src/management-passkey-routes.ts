@@ -1,6 +1,7 @@
 import type { KeyRing } from "@waitron/credentials";
 import { withTransaction } from "@waitron/db";
 import {
+  hasFreshOutsidePasskeyOffer,
   verifyOwnCredentials,
   beginPasskeyRegistration,
   readOwnProfile,
@@ -63,7 +64,8 @@ export function mountManagementPasskeyRoutes(
           keyRing: credentialKeyRing,
         }),
         async (tx, credentials) => {
-          await verifyOwnCredentials(tx, credentials);
+          if (!(await hasFreshOutsidePasskeyOffer(tx, sessionId)))
+            await verifyOwnCredentials(tx, credentials);
           return beginPasskeyRegistration(tx, {
             managementSessionId: sessionId,
             rpId: site.rpId,

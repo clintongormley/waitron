@@ -1,3 +1,4 @@
+import { inTurn } from "./attempt-turns.js";
 import "./errors.js";
 import { createHash } from "node:crypto";
 import { AppError, steadyNow } from "@waitron/shared";
@@ -57,23 +58,16 @@ export function createAccountActionRateLimiter(
 }
 
 export function createOutsidePasswordQueue() {
-  let checks = Promise.resolve();
-  let replies = Promise.resolve();
+  const turns = {};
   let waiting = 0;
   return {
     check<T>(work: () => Promise<T>) {
-      const result = checks.then(work);
-      checks = result.then(
-        () => {},
-        () => {},
-      );
-      return result;
+      return inTurn(turns, "check", work);
     },
     async refuse() {
       if (waiting >= 16) return false;
       waiting++;
-      replies = replies.then(() => new Promise<void>((resolve) => setTimeout(resolve, 2000)));
-      await replies;
+      await inTurn(turns, "reply", () => new Promise<void>((resolve) => setTimeout(resolve, 2000)));
       waiting--;
       return true;
     },

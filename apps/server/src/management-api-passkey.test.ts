@@ -6,7 +6,7 @@ import { Hono } from "hono";
 import { eq, sql } from "drizzle-orm";
 import { generateSync } from "otplib";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { withTransaction, withFoldedPersonChanges } from "@waitron/db";
+import { dashboardSessions, withTransaction, withFoldedPersonChanges } from "@waitron/db";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { persons } from "@waitron/identity";
@@ -32,7 +32,7 @@ vi.mock("@simplewebauthn/server", async (orig) => ({
 
 import { verifyAuthenticationResponse, verifyRegistrationResponse } from "@simplewebauthn/server";
 import { ALL_MODULES } from "./modules.js";
-import { TOTP_KEY_RING } from "./testing/authenticator.js";
+import { enrolAuthenticator, TOTP_KEY_RING } from "./testing/authenticator.js";
 
 const mockVerifyReg = vi.mocked(verifyRegistrationResponse);
 const mockVerifyAuth = vi.mocked(verifyAuthenticationResponse);
@@ -689,28 +689,39 @@ describe("what the browser's password manager is told", () => {
 });
 
 it("offers staff-host passkey registration and authentication separately from the LAN hostname", async () => {
-  await setupVenue();
+  const { managerId } = await setupVenue();
+  const secret = await enrolAuthenticator(suite.db, managerId, TOTP_KEY_RING);
   const local = mountAppWithMe(),
     staff = createStaffApp(local, async () => "https://staff.example.test");
   const signed = await staff.request("https://staff.example.test/management-api/session", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ email: MANAGER_EMAIL, password: PASSWORD }),
+    body: JSON.stringify({
+      email: MANAGER_EMAIL,
+      password: PASSWORD,
+      totp: generateSync({ secret }),
+    }),
   });
   expect(signed.status).toBe(200);
   const cookie = signed.headers.get("set-cookie")!.split(";")[0]!;
-  await withTransaction(suite.db, (tx) => setFreshManagementSignIn(tx, cookie));
-  const options = await staff.request(
-    "https://staff.example.test/management-api/passkey/register/options",
-    {
+  const register = () =>
+    staff.request("https://staff.example.test/management-api/passkey/register/options", {
       method: "POST",
       headers: { cookie, "content-type": "application/json" },
       body: JSON.stringify({}),
-    },
-  );
+    });
+  const options = await register();
   expect(options.status).toBe(200);
   const registered = (await options.json()) as { options: { rp: { id: string } } };
   expect(registered.options.rp.id).toBe("staff.example.test");
+  const createdAt = new Date(Date.now() - 15 * 60_000).toISOString();
+  await suite.db
+    .update(dashboardSessions)
+    .set({ createdAt })
+    .where(eq(dashboardSessions.outsideAddress, "staff.example.test"));
+  expect(await (await register()).json()).toMatchObject({
+    error: { code: "management_session.proof_required" },
+  });
   const profile = await staff.request(
     "https://staff.example.test/management-api/session/me/profile",
     { headers: { cookie } },
