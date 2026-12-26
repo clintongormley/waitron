@@ -2,12 +2,13 @@ import { paidOrder } from "./order-detail-dialog.test-fixture.js";
 import { getCountryPack } from "@waitron/country-packs";
 import { page, userEvent } from "vitest/browser";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
+import { formatRecentMinute } from "@waitron/shared";
 import { LiveData } from "@waitron/dashboard-kit";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget, type Theme } from "./test-helpers.js";
 
 import { allergenLabel } from "../i18n/domain.js";
 import { en, es } from "../i18n/strings.js";
-import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import type { DashboardApi } from "../api/client.js";
 import type { OrderDetailDto, OrderInvoiceReferenceDto, OrderRowDto } from "../api/orders-api.js";
 import "./order-detail-dialog.js";
@@ -165,10 +166,9 @@ it.each([false, true])(
         openedByCustomer: true,
         closedBy: null,
         closedAutomatically: true,
+        ...(dayClose ? { closedAtDayClose: true } : {}),
       },
-      invoices: dayClose
-        ? [{ ...detail.invoices[0]!, rungBy: null, closedByBox: true }]
-        : detail.invoices,
+      invoices: [{ ...detail.invoices[0]!, rungBy: null, closedByBox: true }],
     };
     const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
       api: { getOrder: async () => shown, liveData: new LiveData() } as unknown as DashboardApi,
@@ -180,8 +180,40 @@ it.each([false, true])(
     )!.parentElement!;
     expect(party.textContent).toContain("by Online. Closed:");
     expect(party.textContent!.trim()).toMatch(
-      dayClose ? /by The box, at the day close$/ : /by Online$/,
+      dayClose ? /14:00 when the day closed$/ : /by Online$/,
     );
+  },
+);
+
+it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
+  "shows the table close time and who finished it independently of the receipt in %s",
+  async (locale) => {
+    setLocale(locale);
+    for (const dayClose of [true, false]) {
+      const shown: OrderDetailDto = {
+        ...detail,
+        party: {
+          ...detail.party!,
+          closedBy: "Anna",
+          ...(dayClose ? { closedAtDayClose: true } : {}),
+        },
+      };
+      const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
+        api: { getOrder: async () => shown, liveData: new LiveData() } as unknown as DashboardApi,
+        orderId: "bill-1",
+      });
+      await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Rosa"));
+      const party = [...el.shadowRoot!.querySelectorAll("h3")].find(
+        (h) => h.textContent === t("orders.detail.party"),
+      )!.parentElement!;
+      const closed = formatRecentMinute("2026-09-30T14:00:00Z", locale, { timeZone: "UTC" });
+      const closing = dayClose
+        ? fill("orders.detail.when_day_closed", { closed })
+        : fill("orders.detail.closed_by", { closed, name: "Anna" });
+      expect(party.textContent!.trim()).toContain("14:00");
+      expect(party.textContent!.trim().endsWith(closing)).toBe(true);
+      cleanupWidgets();
+    }
   },
 );
 

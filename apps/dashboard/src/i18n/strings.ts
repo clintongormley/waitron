@@ -593,6 +593,7 @@ export const en = {
   "orders.detail.unnamed_party": "Unnamed party",
   "orders.detail.guests": "Guests: {count}",
   "orders.detail.opened": "Opened: {opened}, by {by}",
+  "orders.detail.when_day_closed": ". Closed: {closed} when the day closed",
   "orders.detail.closed_by": ". Closed: {closed} by {name}",
   "orders.detail.departure": "Left without paying",
   "orders.detail.departure_line":
@@ -6173,6 +6174,7 @@ export const es: Record<StringKey, string> = {
   "orders.detail.unnamed_party": "Grupo sin nombre",
   "orders.detail.guests": "Comensales: {count}",
   "orders.detail.opened": "Apertura: {opened}, por {by}",
+  "orders.detail.when_day_closed": ". Cierre: {closed} al cerrar el día",
   "orders.detail.closed_by": ". Cierre: {closed} por {name}",
   "orders.detail.departure": "Se fueron sin pagar",
   "orders.detail.departure_line":

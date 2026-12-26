@@ -3493,6 +3493,7 @@ for (const locale of ["en", "es"] as const) {
       for (const [table, before, name] of [
         ["order_groups", "remind_at", "submitted_by_customer"],
         ["parties", "closed_at", "opened_by_customer"],
+        ["parties", "merged_into_party_id", "closed_at_day_close"],
         ["parties", "allergy_answered_by", "allergy_answered_by_customer"],
         ["working_orders", "allergy_answered_by", "allergy_answered_by_customer"],
       ] as const) {

@@ -109,7 +109,7 @@ export async function finishTable(
     args.operatorId,
     attendance,
     args.expectedEdits,
-    args.keepCallsAfter,
+    { keepCallsAfter: args.keepCallsAfter },
   );
   await handOverFinishedBills(tx, partyId);
   return closed;
@@ -119,6 +119,7 @@ export async function handOverFinishedBills(
   tx: Transaction,
   partyId: string,
   kitchenBillIds?: readonly string[],
+  handOverAt?: string,
 ): Promise<void> {
   const [party] = await tx
     .select({ closedAt: parties.closedAt })
@@ -142,7 +143,7 @@ export async function handOverFinishedBills(
     ).map((bill) => bill.id);
   await tx
     .update(workingOrders)
-    .set({ collectedAt: party!.closedAt })
+    .set({ collectedAt: handOverAt ?? party!.closedAt })
     .where(and(inArray(workingOrders.id, [...ids]), isNull(workingOrders.collectedAt)));
 }
 
@@ -164,7 +165,7 @@ export async function closeParty(
   operatorId: string | null,
   attendance: { recorder: AttendanceRecorder } | undefined,
   expectedEdits: BillEditExpected[],
-  keepCallsAfter?: string,
+  options: { keepCallsAfter?: string | undefined; dayCloseAt?: string } = {},
 ): Promise<{ state: "closed" }> {
   await refuseReopenedBills(tx, emptyBillIds);
   await requirePartyClosingEdits(tx, partyId, operatorId, expectedEdits);
@@ -189,13 +190,27 @@ export async function closeParty(
   // With no operator, requirePartyClosingEdits refuses every bill that still has an editor.
   if (operatorId !== null) await discardPartyDrafts(tx, partyId, operatorId, attendance);
 
-  const at = nowIso();
+  // A bill split from a reopened bill can outlive the table's original close.
+  if (options.dayCloseAt !== undefined) {
+    const [party] = await tx
+      .select({ state: parties.state })
+      .from(parties)
+      .where(eq(parties.id, partyId));
+    if (party?.state === "closed") return { state: "closed" };
+  }
+
+  const at = options.dayCloseAt ?? nowIso();
   const tables = await memberTables(tx, partyId);
   await tx
     .update(parties)
-    .set({ state: "closed", closedAt: at, closedBy: operatorId })
+    .set({
+      state: "closed",
+      closedAt: at,
+      closedBy: operatorId,
+      closedAtDayClose: options.dayCloseAt !== undefined,
+    })
     .where(eq(parties.id, partyId));
-  await leaveForClearing(tx, tables, at, keepCallsAfter);
+  await leaveForClearing(tx, tables, at, options.keepCallsAfter);
   await closePartyTables(tx, partyId);
   return { state: "closed" };
 }

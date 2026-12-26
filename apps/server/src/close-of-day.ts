@@ -2,6 +2,7 @@ import { and, count, eq, exists, gt, inArray, isNotNull, isNull, not, or, sql } 
 import { withIssuanceTransaction } from "@waitron/core";
 import {
   billPayments,
+  nowIso,
   parties,
   readSettings,
   readVenueClock,
@@ -269,8 +270,11 @@ async function finishPaidBill(
   if (ready) {
     const edits = [];
     for (const b of bills) edits.push(await readBillEditState(tx, b.id));
-    await closeParty(tx, bill.partyId, empty, bill.openedBy, undefined, edits);
-    await handOverFinishedBills(tx, bill.partyId);
+    const dayCloseAt = nowIso();
+    await closeParty(tx, bill.partyId, empty, bill.openedBy, undefined, edits, {
+      dayCloseAt,
+    });
+    await handOverFinishedBills(tx, bill.partyId, undefined, dayCloseAt);
   }
   await bumpPartyRevision(tx, bill.partyId);
 }

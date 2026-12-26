@@ -1415,7 +1415,8 @@ encontró abierta tras un traspaso de emergencia o una restauración sigue abier
 emergencia, también puede cerrarse sola al volver el servidor anterior.
 
 Si el servidor emite un ticket al cierre del día sin el nombre de nadie del personal, **Ver detalle**, en **Pedidos**, muestra **El servidor, al cierre del día** junto al ticket.
-En **Grupo** verás **En línea** cuando un pedido desde el móvil siente al grupo.
+
+En **Grupo**, si la mesa se cerró al terminar el día, verás **al cerrar el día** después de la hora de cierre. Si la cerró alguien del personal, verás su nombre. Verás **En línea** cuando un pedido desde el móvil siente al grupo.
 
 Si la cuenta se emitió al terminar el día de trabajo, selecciona el día en que se abrió en
 **Ventas y recaudación**. Para los impuestos, consulta [Modelo 303 (IVA)](invoices.md#vat-return). Las fechas registradas

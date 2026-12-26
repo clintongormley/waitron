@@ -36,6 +36,7 @@ export const parties = table(
     // Set by `closeParty`, or by a merge that closes it.
     closedAt: tsString("closed_at"),
     closedBy: id("closed_by"),
+    closedAtDayClose: flag("closed_at_day_close").notNull().default(false),
     mergedIntoPartyId: id("merged_into_party_id"),
     satDownAt: tsString("sat_down_at"),
     allergyJobAt: tsString("allergy_job_at"),

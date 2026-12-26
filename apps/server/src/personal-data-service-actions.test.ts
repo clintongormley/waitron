@@ -86,6 +86,15 @@ it("exports the subject’s recorded service actions and only their roles", asyn
     const fromStation = await seedKitchenStation(tx, { name: "Private station A" });
     const toStation = await seedKitchenStation(tx, { name: "Private station B", isDefault: false });
     await tx.insert(parties).values({
+      id: "automatic",
+      openedByCustomer: true,
+      state: "closed",
+      openedAt: AT,
+      closedAt: LATER,
+      closedBy: "bea",
+      closedAtDayClose: true,
+    });
+    await tx.insert(parties).values({
       id: "party",
       state: "closed",
       openedAt: AT,

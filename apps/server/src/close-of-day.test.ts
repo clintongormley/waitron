@@ -1,6 +1,13 @@
 import { billlessSale } from "./testing/order-venue.js";
 import { overpaidBillAlertSource } from "./overpaid-bill-alert.js";
 import { readUndeliveredInvoices } from "./alert-sources.js";
+import {
+  serve,
+  finishTable,
+  dishesOf,
+  reopenInPlace,
+  printReopened,
+} from "./testing/split-after-print-fixture.js";
 import { readOrderDetail } from "./orders-detail.js";
 import { readPaymentsSince } from "./old-box-data-since.js";
 import { actionsPersonalData } from "./personal-data-actions.js";
@@ -117,7 +124,7 @@ useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
   timeoutMs: 60_000,
   setup: async (db) => {
-    venue = await provisionBillVenue(db);
+    venue = await provisionBillVenue(db, { printReceipts: true });
     await inTx(venue, (tx) =>
       tx.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, Madrid" }),
     );
@@ -941,6 +948,52 @@ describe("issueBillAtClose", () => {
     expect(
       venue.db.all(sql`select closed_at as at from parties where id = ${party.partyId}`),
     ).toEqual([{ at: null }]);
+    expect((await serve(venue, party, party.tabId)).status).toBe(200);
+    await finishTable(venue, party);
+    const detail = await inTx(venue, (tx) => readOrderDetail(tx, party.tabId, "all", false));
+    expect(detail.party?.closedBy).toBe("Anna");
+    expect(detail.party?.closedAtDayClose).toBeUndefined();
+  });
+
+  it("keeps the original table close when day close settles a later bill", async () => {
+    const party = await seatedWith(venue, "Red wine bottle", "Steak", "Croquettes");
+    const { tabId, partyId } = party;
+    expect((await serve(venue, party, tabId)).status).toBe(200);
+    expect((await payInCash(tabId, "65.00")).status).toBe(200);
+    await finishTable(venue, party);
+    const details = () => inTx(venue, (tx) => readOrderDetail(tx, tabId, "all", false));
+    const before = (await details()).party!;
+    expect(before.closedBy).toBe("Anna");
+    expect(before.tables).toHaveLength(1);
+    const reopened = await reopenInPlace(venue, tabId);
+    expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
+    const moved = await send(venue.app, venue.cookie, "POST", `/api/bills/${tabId}/move-dishes`, {
+      partyId,
+      toBillId: null,
+      expectedPartyRevision: revisionOf(partyId),
+      expectedEdits: [await inTx(venue, (tx) => readBillEditState(tx, tabId))],
+      lineIds: (await dishesOf(venue, tabId))
+        .filter((line) => line.name !== "Red wine bottle")
+        .map((line) => line.id),
+    });
+    expect(moved.status, JSON.stringify(moved.json)).toBe(200);
+    const later = moved.json.billId as string;
+    const printed = await printReopened(venue, tabId);
+    expect(printed.status, JSON.stringify(printed.json)).toBe(200);
+    expect((await payInCash(later, "34.00")).status).toBe(200);
+    await inTx(venue, (tx) => cancelItemForTest(tx, venue.cfg, later, 2));
+    expect(collectedAt(venue, later)).toBeNull();
+    expect(await close(later)).toMatchObject({ kind: "issued" });
+    expect(await statusOf(venue, later)).toBe("settled");
+    expect(collectedAt(venue, later)).not.toBeNull();
+    expect(collectedAt(venue, later)).not.toBe(before.closedAt);
+    const after = (await details()).party!;
+    expect(after).toMatchObject({
+      closedAt: before.closedAt,
+      closedBy: before.closedBy,
+      tables: before.tables,
+    });
+    expect(after.closedAtDayClose).toBeUndefined();
   });
 
   it("settles a €50 meal once and leaves the extra €10 undecided", async () => {
@@ -1003,6 +1056,7 @@ describe("issueBillAtClose", () => {
       where working_order_id = ${tabId}`),
     ).toEqual([{ applied: 5000, tip: 0, held: 1000, tendered: 6000 }]);
     const detail = await inTx(venue, (tx) => readOrderDetail(tx, tabId, "all", false));
+    expect(detail.party).toMatchObject({ closedBy: "Anna", closedAtDayClose: true });
     expect.soft(detail.payments).toMatchObject([{ applied: "60.00", tip: "0.00" }]);
     const history = await readPaymentsSince(venue.db, { kind: "all" });
     expect.soft(history.find((row) => row.id === payment!.id)).toMatchObject({
