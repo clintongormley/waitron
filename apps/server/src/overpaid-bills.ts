@@ -20,7 +20,7 @@ import type { Transaction } from "@waitron/db";
  * business day after the one it was opened on; money a day close set aside counts at once. Left out
  * while a card pays for its dishes on another open bill: if that fails, they come back to this one.
  * Also names, with no amount, each settled bill that staff reopened before today or a day close
- * reopened, and that has kept more than it was invoiced: {@link overpaidRelation} works out a
+ * reopened, and that is overpaid ({@link keptOverInvoicedSql}): {@link overpaidRelation} works out a
  * settled bill's extra itself, and finds by itself the bills with money set aside and those whose
  * advances hold more than they took off. */
 export async function openExcess(tx: Transaction, clock: BusinessDayClock, now: Date) {
