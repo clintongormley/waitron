@@ -1,5 +1,5 @@
 export const expectedGalicianDailyReport = [
-  "Sala",
+  "Main room",
   "Vendas e cobramentos",
   "12 out. 2026",
   "Total con IVE",
@@ -15,7 +15,7 @@ export const expectedGalicianDailyReport = [
 ].join("\n");
 
 export const expectedDailyReport = [
-  "Sala",
+  "Main room",
   "Vendes i cobraments",
   "12 d’oct. 2026",
   "Total amb IVA",
