@@ -55,6 +55,8 @@ it("backdates a new participant without moving a leaver or a change to equal sha
 });
 
 const own = { from: first, method: "own", personIds: ["Alex", "Sam"] } as const;
+const alexOnly = { from: tenth, method: "own", personIds: ["Alex"] } as const;
+const withTaylor = (from: string) => ({ ...own, from, personIds: ["Alex", "Sam", "Taylor"] });
 const start = () => changeTipChoice({ rules: [], members: [] }, today, own);
 
 it("applies a backdated replacement from that day and keeps earlier days", () => {
@@ -73,11 +75,7 @@ it("applies a backdated replacement from that day and keeps earlier days", () =>
 });
 
 it("shows the most recent membership end even if the rule did not change", () => {
-  const after = changeTipChoice(start(), today, {
-    from: tenth,
-    method: "own",
-    personIds: ["Alex"],
-  });
+  const after = changeTipChoice(start(), today, alexOnly);
   expect(tipChoiceOn(after, fifth)).toEqual(own);
   expect(tipChoiceOn(after, today)).toEqual({ from: tenth, method: "own", personIds: ["Alex"] });
 });
@@ -99,16 +97,8 @@ it("refuses a manager saving an empty list", () => {
 });
 
 it("undoes a mistaken removal without showing a new start for uninterrupted membership", () => {
-  const absent = changeTipChoice(start(), today, {
-    from: tenth,
-    method: "own",
-    personIds: ["Alex"],
-  });
-  const restored = changeTipChoice(absent, today, {
-    from: fifth,
-    method: "own",
-    personIds: ["Alex", "Sam"],
-  });
+  const absent = changeTipChoice(start(), today, alexOnly);
+  const restored = changeTipChoice(absent, today, { ...own, from: fifth });
   expect(tipChoiceOn(restored, today)).toEqual(own);
 });
 
@@ -121,11 +111,7 @@ it("can switch off the last participant without losing earlier shares or the dep
 });
 
 it("switching off an addition on or before its start leaves the previous list in force from its original date", () => {
-  const joined = changeTipChoice(start(), today, {
-    from: today,
-    method: "own",
-    personIds: ["Alex", "Sam", "Taylor"],
-  });
+  const joined = changeTipChoice(start(), today, withTaylor(today));
   expect(tipChoiceOn(endTipMembership(joined, today, "Taylor"), today)).toEqual(own);
   expect(endTipMembership(joined, tenth, "Taylor")).toEqual(start());
 });
@@ -140,21 +126,9 @@ it("switching off a returning participant keeps the days they were away out of t
 });
 
 it("keeps an invited person's start when a manager changes the visible list", () => {
-  const invited = changeTipChoice(start(), tenth, {
-    ...own,
-    from: tenth,
-    personIds: ["Alex", "Sam", "Taylor"],
-  });
-  const edited = changeTipChoice(
-    invited,
-    today,
-    {
-      from: fifth,
-      method: "hours",
-      personIds: ["Sam"],
-    },
-    ["Alex", "Sam"],
-  );
+  const invited = changeTipChoice(start(), tenth, withTaylor(tenth));
+  const choice = { from: fifth, method: "hours", personIds: ["Sam"] } as const;
+  const edited = changeTipChoice(invited, today, choice, ["Alex", "Sam"]);
   expect(tipChoiceOn(edited, fifth)?.personIds).toEqual(["Sam"]);
   expect(tipChoiceOn(edited, today)).toEqual({
     from: tenth,
