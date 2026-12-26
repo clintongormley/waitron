@@ -211,11 +211,6 @@ export class TableCheckout {
       } else {
         sessionStorage.setItem(this.key, JSON.stringify(attempt));
         const current = attempt.payment!;
-        if (attempt.orderId && state === "waiting" && current.declined && !attempt.stop) {
-          attempt.stop = "requested";
-          this.busy = false;
-          return await this.refresh(signal);
-        }
         if (!payment?.payUrl && current.payUrl && state === "waiting" && !attempt.stop) {
           sessionStorage.setItem(
             "guest-payment:" + current.paymentId,
@@ -225,7 +220,8 @@ export class TableCheckout {
               "/payment/" +
               current.paymentId,
           );
-          if (this.opening) location.assign(current.payUrl);
+          if (this.opening && !(attempt.orderId && current.declined))
+            location.assign(current.payUrl);
           this.opening = false;
         }
       }
@@ -422,6 +418,7 @@ export class TableCheckout {
     const attempt = this.attempt;
     const { text, language } = words;
     const payment = attempt?.payment;
+    const declined = payment?.state === "waiting" && payment.declined && !attempt?.stop;
     const bill = this.bill;
     const paid = this.paid;
     const choose = (rate: typeof this.rate) => {
@@ -571,7 +568,7 @@ export class TableCheckout {
                         <h1 class="menu-title" tabindex="-1" ${ref(this.focusTitle)}>
                           ${text.paidAmount!.replace("{price}", money(attempt.amount))}
                         </h1>
-                        ${attempt.orderId && (outcome === "dish.sent" || outcome === "orderNotSent") ? html`<span>${text[outcome]}</span>` : nothing}
+                        ${attempt.orderId && outcome === "dish.sent" ? html`<strong>${text.sentKitchen}</strong>` : nothing}
                         ${receipt?.email && payment?.emailQueued ? html`<span>${text.receiptSent!.replace("{email}", () => receipt.email!)}</span>` : nothing}
                         ${latest?.billId === attempt.billId && latest.owed && Number(latest.owed) > 0 && latest.payments?.some((p) => p.paymentId === payment?.paymentId && p.state === "paid") ? amountRemainder(tableName ? text.remainingAt!.replace("{table}", () => tableName) : text.remaining!, decimal(latest.owed), money) : nothing}
                       </div>
@@ -582,9 +579,10 @@ export class TableCheckout {
                       >`
                   : html`<h1 class="menu-title" tabindex="-1" ${ref(this.focusTitle)}>
                         <span role="status"
-                          >${payment?.state === "waiting" && payment.declined && !attempt.stop ? text.cardDeclined : paymentStatusText(language, paid, attempt.stop === "sent")}</span
+                          >${declined ? text.cardDeclined : paymentStatusText(language, paid, attempt.stop === "sent")}</span
                         >
                       </h1>
+                      ${declined && attempt.orderId ? html`<span>${text.orderNotSent}</span>` : nothing}
                       <span>${money(attempt.amount)}</span>`
                 : !this.kind || this.picking
                   ? picks

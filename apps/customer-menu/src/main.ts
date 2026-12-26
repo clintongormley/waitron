@@ -909,7 +909,7 @@ function showMenu(
                   : decision.state !== "declined"
                     ? "orderNotSent"
                     : "table.declined";
-              current()?.resolveOrder?.(message);
+              current()?.resolveOrder?.(decision.state === "paid" ? undefined : message);
             } catch (error) {
               if (error instanceof Response && (error.status === 401 || error.status === 410)) {
                 ended = true;

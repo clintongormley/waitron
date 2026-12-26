@@ -4806,7 +4806,11 @@ for (const exit of ["Back", "Decline", "Reload"]) {
     let declined = exit === "Decline";
     read.mockImplementation(async (url, init) => {
       if (url === "/_order/api/payments")
-        return Response.json({ payment: { paymentId: "abc", state: "waiting", declined } });
+        return Response.json({
+          payment: { paymentId: "abc", state: "waiting", declined, payUrl: "#en/card" },
+        });
+      if (url === "/_order/api/payments/abc")
+        return Response.json({ version: 1, state: "waiting", declined });
       if (url === "/_order/api/payments/abc/stop")
         return Response.json({ payment: { paymentId: "abc", state: "stopped" } });
       const withdraw = "/_order/api/orders/" + order.submissionId + "/withdraw?approved=true";
@@ -4826,6 +4830,12 @@ for (const exit of ["Back", "Decline", "Reload"]) {
         declined = true;
         reloadBasket();
       }
+      await expect.element(page.getByText("The payment didn't go through")).toBeVisible();
+      await expect.element(page.getByText("Order not sent.", { exact: true })).toBeVisible();
+      await expect
+        .element(page.getByRole("link", { name: "Pay", exact: true }))
+        .toHaveAttribute("href", "#en/card");
+      await page.getByRole("button", { name: /^(Your|Our) order$/ }).click();
     }
     await expect.element(page.getByRole("button", { name: "Roast pepper (1)" })).toBeVisible();
     expect(sessionStorage.getItem(key)).toBeNull();
@@ -4861,14 +4871,14 @@ it.each(["sent", "paid"])("keeps the basket until the paid order result is %s", 
   Object.assign(order, { state, billId: "first" });
   document.dispatchEvent(new Event("visibilitychange"));
   await expect.poll(() => sessionStorage.getItem(key)).toBeNull();
+  const paid = page.getByRole("status").filter({ hasText: "Paid €7.00" });
+  if (state === "sent")
+    await expect.element(paid.getByText("Sent to the kitchen", { exact: true })).toBeVisible();
+  else await expect.element(paid).toHaveTextContent("Paid €7.00");
+  await page.getByRole("button", { name: "Back to our order" }).click();
   await expect
-    .element(
-      page
-        .getByRole("status")
-        .filter({ hasText: "Paid €7.00" })
-        .getByText(state === "paid" ? "Order not sent." : "Sent", { exact: true }),
-    )
-    .toBeVisible();
+    .element(page.getByRole("tab", { name: "Our order" }))
+    .toHaveAttribute("aria-selected", "true");
 });
 
 for (const reason of ["sold", "period", "refused", "gone", "price", "dinner"]) {
