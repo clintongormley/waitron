@@ -394,7 +394,7 @@ export function tableSummary(
         version: 1,
         at: at.toISOString(),
         ...header,
-        bills: menuOnly ? (chosen ? [chosen] : []) : visit.bills,
+        bills: menuOnly && !chosen ? [] : visit.bills,
         movedAlone: visit.movedAlone,
       },
     };

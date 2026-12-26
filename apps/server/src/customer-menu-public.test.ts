@@ -1826,16 +1826,19 @@ it("exchanges a code and refreshes only the current party summary without taking
     payments: [],
   });
   await db.update(floorZones).set({ tableOrdering: "off" });
+  const second = crypto.randomUUID();
+  await seedWorkingOrder(db, { id: second, partyId, billNumber: 2 });
   const refreshed = await choose(billId);
   expect(refreshed.status).toBe(200);
   expect(await refreshed.json()).toMatchObject({
     ordering: { state: "menu_only" },
     bill: { billId, owed: "0.00" },
-    bills: [{ billId }],
+    bills: [{ billId }, { billId: second }],
     call: "none",
     askGuests: false,
     billRequested: true,
   });
+  expect(await (await choose(second)).json()).toMatchObject({ bill: { billId: second } });
   expect(await (await read(pass)).json()).toEqual(table);
   expect((await choose(crypto.randomUUID())).status).toBe(400);
   at = new Date("2026-12-24T00:00:00Z");
