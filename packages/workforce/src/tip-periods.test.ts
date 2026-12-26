@@ -1,5 +1,20 @@
 import { expect, it } from "vitest";
-import { changeTipChoice, endTipMembership, tipChoiceOn } from "./tip-periods.js";
+import {
+  changeTipChoice as editChoice,
+  type TipHistory,
+  type TipChoice,
+  endTipMembership,
+  tipChoiceOn,
+} from "./tip-periods.js";
+
+function changeTipChoice(
+  history: TipHistory,
+  day: string,
+  choice: TipChoice,
+  active = ["Alex", "Jordan", "Sam", "Taylor"],
+) {
+  return editChoice(history, day, choice, active);
+}
 
 const first = "2026-12-01";
 const fifth = "2026-12-05";
@@ -121,4 +136,34 @@ it("switching off a returning participant keeps the days they were away out of t
   expect(tipChoiceOn(left, fifth)?.personIds).toEqual(["Alex"]);
   expect(tipChoiceOn(left, tenth)?.personIds).toEqual(["Alex", "Sam"]);
   expect(tipChoiceOn(left, today)?.personIds).toEqual(["Alex"]);
+});
+
+it("keeps an invited person's start when a manager changes the visible list", () => {
+  const invited = changeTipChoice(start(), tenth, {
+    ...own,
+    from: tenth,
+    personIds: ["Alex", "Sam", "Taylor"],
+  });
+  const edited = changeTipChoice(
+    invited,
+    today,
+    {
+      from: fifth,
+      method: "hours",
+      personIds: ["Sam"],
+    },
+    ["Alex", "Sam"],
+  );
+  expect(tipChoiceOn(edited, fifth)?.personIds).toEqual(["Sam"]);
+  expect(tipChoiceOn(edited, today)).toEqual({
+    from: tenth,
+    method: "hours",
+    personIds: ["Sam", "Taylor"],
+  });
+});
+
+it("refuses a selection that includes someone no longer active", () => {
+  expect(() => changeTipChoice(start(), today, own, ["Alex"])).toThrow(
+    expect.objectContaining({ code: "management.request_invalid", params: { field: "personIds" } }),
+  );
 });

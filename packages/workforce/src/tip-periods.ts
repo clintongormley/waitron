@@ -23,17 +23,25 @@ export function tipChoiceOn(history: TipHistory, day: string): TipChoice | null 
   return { method: rule.method, from, personIds: personIds.sort() };
 }
 
-export function changeTipChoice(history: TipHistory, today: string, choice: TipChoice): TipHistory {
+export function changeTipChoice(
+  history: TipHistory,
+  today: string,
+  choice: TipChoice,
+  activeIds: readonly string[],
+): TipHistory {
   const { from, method, personIds } = choice;
   if (!isRecordDate(from) || from > today)
     throw new AppError("management.request_invalid", { field: "from" });
-  if (!personIds.length) throw new AppError("management.request_invalid", { field: "personIds" });
+  const active = new Set(activeIds);
+  if (!personIds.length || personIds.some((id) => !active.has(id)))
+    throw new AppError("management.request_invalid", { field: "personIds" });
   const current = tipChoiceOn(history, today);
   const rules =
     method === current?.method
       ? history.rules
       : [...history.rules.filter((r) => r.from < from), { from, method }];
-  const before = new Set(current?.personIds);
+  // Pending invitations are absent from the editable list.
+  const before = new Set(current?.personIds.filter((id) => active.has(id)));
   const after = new Set(personIds);
   const members: Member[] = [];
   const joining = new Set(personIds.filter((id) => !before.has(id)));
