@@ -276,6 +276,7 @@ export class TableCheckout {
       if (
         !bill ||
         bill.readerPending ||
+        bill.reopened ||
         !!bill.payPrinted !== !!previous.payPrinted ||
         (bill.printed && !bill.payPrinted) ||
         bill.billId !== previous.billId ||
@@ -343,6 +344,7 @@ export class TableCheckout {
       variant="primary"
       @click=${() => {
         this.bill = bill;
+        if (bill.payPrinted) this.kind = "everything";
         this.failure = "";
         this.update();
       }}
@@ -464,6 +466,7 @@ export class TableCheckout {
       this.update();
       void this.refresh(new AbortController().signal);
     };
+    const backToPay = !attempt && this.kind && !bill?.payPrinted;
     const backToDishes = !attempt && picks && !this.picking;
     const title = (name: string) =>
       html`<div class="title-row">
@@ -477,7 +480,7 @@ export class TableCheckout {
         this.update();
         return;
       }
-      if (!attempt && this.kind) {
+      if (backToPay) {
         const choice = this.kind;
         this.clear();
         this.bill = bill;
@@ -502,10 +505,10 @@ export class TableCheckout {
                     class="back"
                     variant="ghost"
                     icon="chevron-left"
-                    aria-label=${backToDishes ? text.chooseDishes : !attempt && this.kind ? text.backToPay : text.ourOrder}
+                    aria-label=${backToDishes ? text.chooseDishes : backToPay ? text.backToPay : text.ourOrder}
                     ?disabled=${!!attempt && (!payment || this.busy || !!attempt.stop)}
                     @click=${back}
-                    >${backToDishes ? text.chooseDishes : !attempt && this.kind ? text.pay : text.ourOrder}</wt-button
+                    >${backToDishes ? text.chooseDishes : backToPay ? text.pay : text.ourOrder}</wt-button
                   >`
             }
             ${
@@ -546,7 +549,6 @@ export class TableCheckout {
                         </div>`
                     : html`${title(text.pay!)}
                       ${(["everything", "mine", "dishes", "amount"] as const).map((kind) => {
-                        if (bill!.payPrinted && kind !== "everything") return nothing;
                         if ((kind === "mine" && !mine) || (kind === "dishes" && !rows.length))
                           return nothing;
                         const names = kind === "mine" ? myDishNames(rows, language) : "";

@@ -1,7 +1,8 @@
+import { readOriginalReceiptPrint } from "./receipt-print.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { wasReopened } from "./receipt-version.js";
 import type { KeyRing } from "@waitron/credentials";
-import { billPayments, type Transaction } from "@waitron/db";
+import { billPayments, sales, type Transaction } from "@waitron/db";
 import { payments } from "@waitron/payments";
 import { and, eq } from "drizzle-orm";
 import { resolveVisit } from "./guest-visit.js";
@@ -38,7 +39,18 @@ export async function refusePendingPhonePayment(tx: Transaction, phoneId: string
   if (saved) throw new GuestPaymentRefusal(409, "payment.in_progress", saved);
 }
 
-export async function canPayPrintedBill(tx: Transaction, billId: string) {
+export async function canPayPrintedBill(tx: Transaction, billId: string, saleId?: string) {
+  if (!saleId) {
+    const [sale] = await tx
+      .select({ id: sales.id })
+      .from(sales)
+      .where(eq(sales.workingOrderId, billId))
+      .limit(1);
+    if (!sale) return false;
+    saleId = sale.id;
+  }
+  const print = await readOriginalReceiptPrint(tx, saleId);
+  if (print.status === "not_queued" || print.status === "failed") return false;
   const context = await VENUE_SERVICE.findOrderContext(tx, billId);
   return context?.tablePayFirst === false && !(await wasReopened(tx, billId));
 }

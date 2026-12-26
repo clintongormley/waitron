@@ -34,6 +34,7 @@ export interface GuestTable {
     tips?: { percents: number[] } | null;
     printed?: boolean;
     payPrinted?: boolean;
+    reopened?: boolean;
     readerPending?: boolean;
     owed?: string;
     paid?: string;
@@ -239,7 +240,11 @@ export function callStatus(
   if (!table) return nothing;
   const reply = table.call === "calling" || table.call === "coming" ? text[table.call] : "";
   const bill =
-    table.billRequested && table.bill && !table.bill.printed && Number(table.bill.owed) > 0
+    table.billRequested &&
+    table.bill &&
+    !table.bill.printed &&
+    !table.bill.reopened &&
+    Number(table.bill.owed) > 0
       ? text.requestedBill
       : "";
   return html`<span class="order-announcement" role="status" lang=${language}
@@ -254,6 +259,7 @@ export function callBar(
   withdraw?: TemplateResult,
 ) {
   const due = Number(table?.bill?.owed);
+  const refusal = checkout?.refusal(table?.bill, text) ?? "";
   const printed =
     table?.bill?.printed && due > 0 && !(checkout && table.phonePayment && table.bill.payPrinted);
   if (
@@ -262,7 +268,8 @@ export function callBar(
     (due === 0 && Number(table?.bill?.waiting) > 0)
   )
     return html`<wt-foot-button-bar class="order-bar" data-bill-bar lang=${language}>
-      ${withdraw}<span role="status"
+      ${withdraw}${printed && refusal === text["pay.payment.not_offered"] ? formMessage(refusal, "message") : nothing}<span
+        role="status"
         >${printed ? text.billPrinted : text["pay.payment.in_progress"]}</span
       >
     </wt-foot-button-bar>`;
@@ -271,11 +278,11 @@ export function callBar(
         >${withdraw}</wt-foot-button-bar
       >`
     : nothing;
-  if (!table || (withdraw && !table.bill)) return alone;
+  if (!table || table.bill?.reopened || (withdraw && !table.bill)) return alone;
   const bill = table.bill;
   const offered = checkout && table.phonePayment;
   const pay = offered ? checkout.button(bill, text, language) : undefined;
-  const refusal = checkout?.refusal(bill, text) ?? "";
+
   const canAsk = !(bill && offered) && table.call && table.call !== "not_offered";
   if (!pay && !refusal && !canAsk) return alone;
   if (bill ? !(Number(bill.owed) > 0) : !waiting(table) || table.call !== "none") return alone;

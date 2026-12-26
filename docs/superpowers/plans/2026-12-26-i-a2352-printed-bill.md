@@ -7,6 +7,8 @@
 
 ## Current design
 
+**26 December, 13:15.** The owner chose the printed bill alone. See the [printed bill decision](../specs/2026-12-22-online-ordering-design.md#paying). Lane P’s 16:34 read takes Pay straight to the tip page.
+
 - [Online ordering §§6–7](../specs/2026-12-22-online-ordering-design.md#paying) and `s3` 1, 3, 4 approved 22 Dec 2026, built pages 24 Dec (#7155, `DESIGN.md:4520–4574`).
 - Owner decision needed through the watcher. The 24 Dec receipt table (§6–7, lines 246–254) requires email for Everything. Proposed exception only for an already printed bill. On the test menu, replace the printed notice with **Pay** for the balance. Offer **Everything** with optional tip only. Keep the printed receipt and omit email even on the last payment. Guest email excludes staff-issued sales (`packages/db/triggers/core.sql:26–65`). Leave partial phone payments on printed bills, equal splits, pay before sending, collection and publication out.
 

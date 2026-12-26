@@ -3,7 +3,6 @@ import { readOfferedReceiptLanguages } from "./venue-locale.js";
 import { earlierItemsBill } from "./pay-for-items.js";
 import { reopenedColumn } from "./reopened-party-guard.js";
 import { CANCELLED } from "./cancelled-bill.js";
-import { hasInvoice } from "./sent-order-open.js";
 import { refusePendingPartPayment, refusePaymentInFlight } from "./working-order-edit-state.js";
 import { storeSentReceiptLanguage } from "./till-sale.js";
 import type { KeyRing } from "@waitron/credentials";
@@ -233,7 +232,6 @@ export async function reserveOnlinePayment(
         !ownReceipt &&
         !asking &&
         (request.what ?? "everything") === "everything" &&
-        (await hasInvoice(tx, workingOrderId)) &&
         (await canPayPrintedBill(tx, workingOrderId));
       if (!printed) await requireOpenBill(tx, workingOrderId);
       const payable = printed ? ({ invoiced: true, status: "placed" } as const) : {};

@@ -6216,7 +6216,7 @@ it.each(cases)("returns from the card page once (%s)", long, async (state) => {
   });
   let scans = 0;
   const print = printing.includes(state);
-  const paper = { printed: false, payPrinted: false, readerPending: false };
+  const paper = { reopened: false, printed: false, payPrinted: false, readerPending: false };
   const dishes = state === "my dishes" || state === "box figure";
   let taken = state === "my dishes";
   let boxToBill = "";
@@ -6373,11 +6373,36 @@ it.each(cases)("returns from the card page once (%s)", long, async (state) => {
     }
     await expect.element(pay, { timeout: 1500 }).toBeVisible();
     await pay.click();
-    await expect.element(button("Everything €6.00")).toBeVisible();
+    await expect.element(button("No"), { timeout: 1200 }).toBeVisible();
+    expect(button("Everything €6.00").query()).toBeNull();
+    if (state === "print during picks") {
+      await button("Our order").click({ timeout: 1200 });
+      await pay.click();
+      phonePayment = false;
+      await vi.advanceTimersByTimeAsync(10000);
+      await expect.element(page.getByText("Phone payment is unavailable.")).toBeVisible();
+      await expect.element(page.getByText("The bill has been printed.")).toBeVisible();
+      phonePayment = true;
+      await vi.advanceTimersByTimeAsync(10000);
+      await pay.click();
+    } else {
+      paper.printed = paper.payPrinted = false;
+      paper.reopened = true;
+      await vi.advanceTimersByTimeAsync(10000);
+      await expect.element(page.getByRole("tab", { name: "Our order" })).toBeVisible();
+      expect(page.getByText("The bill has been printed.").query()).toBeNull();
+      expect(pay.query()).toBeNull();
+      paper.reopened = false;
+      paper.printed = paper.payPrinted = true;
+      await vi.advanceTimersByTimeAsync(10000);
+      await pay.click();
+    }
+    await expect.element(button("No")).toBeVisible();
     expect(
-      page.getByRole("button", { name: /What I ordered|Choose dishes|Another amount/ }).query(),
+      page
+        .getByRole("button", { name: /Everything|What I ordered|Choose dishes|Another amount/ })
+        .query(),
     ).toBeNull();
-    await button("Everything €6.00").click();
     await vi.advanceTimersByTimeAsync(10000);
     await expect.element(pay).toBeEnabled();
     expect(email.query()).toBeNull();

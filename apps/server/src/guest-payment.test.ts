@@ -13,6 +13,7 @@ import { observedBillActionBody } from "./testing/bill-action-fixture.js";
 import {
   dishesOf,
   printed,
+  printReopened,
   reopenInPlace,
   revisionOf,
 } from "./testing/split-after-print-fixture.js";
@@ -372,10 +373,13 @@ async function blockPayment(
   venue: Awaited<ReturnType<typeof provisionBillVenue>>,
   billId: string,
   kind: string,
+  printBeforeCorrection?: string,
 ) {
   if (kind === "correction") {
     const bills = advanceBills(() => ({ venue, offerFor: venue.offerFor }));
     const saleId = await bills.advance(billId, "10.00");
+    if (printBeforeCorrection)
+      await printed(venue, { partyId: printBeforeCorrection, tabId: billId });
     const [reason] = await inTx(venue, (tx) => listAdjustmentReasons(tx));
     await openedCorrection(
       venue,
@@ -445,7 +449,8 @@ it.each([
         venue.zoneId,
       ),
     );
-    expect(bill.printed).toBe(kind === "printed" || kind === "reopened");
+    expect(bill.printed).toBe(kind === "printed");
+    if (kind === "reopened") expect(bill.reopened).toBe(true);
   },
 );
 
@@ -859,6 +864,28 @@ it("refuses the printed balance while the reader holds part of it", async () => 
   const table = { ...press.table, receipt: { kind: "none" as const } };
   expect(await write(payer.pass, { ...press, table }, origin)).toMatchObject({
     error: { code: "order.payment_in_flight" },
+  });
+  expect(initiate).not.toHaveBeenCalled();
+});
+
+it("refuses a printed advance under correction before taking the card", async () => {
+  const { venue, partyId, billId, payer, press, write, origin, initiate } = await checkout("10.00");
+  await blockPayment(venue, billId, "correction", partyId);
+  const table = { ...press.table, receipt: { kind: "none" as const } };
+  expect(await write(payer.pass, { ...press, table }, origin)).toMatchObject({
+    error: { code: "advance.correction_open" },
+  });
+  expect(initiate).not.toHaveBeenCalled();
+});
+
+it("refuses phone payment after a reopened bill is printed again", async () => {
+  const { venue, partyId, billId, payer, press, write, origin, initiate } = await checkout();
+  await printed(venue, { partyId, tabId: billId });
+  expect((await reopenInPlace(venue, billId)).status).toBe(200);
+  expect((await printReopened(venue, billId)).status).toBe(200);
+  const table = { ...press.table, receipt: { kind: "none" as const } };
+  expect(await write(payer.pass, { ...press, table }, origin)).toMatchObject({
+    error: { code: "bill.closed" },
   });
   expect(initiate).not.toHaveBeenCalled();
 });

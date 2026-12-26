@@ -2303,9 +2303,9 @@ del panel y sigue
 [Falló la comprobación de un cobro con tarjeta](table-service.md#card-check-failed). No vuelvas
 a cobrar una tarjeta que sabes que ya se ha cobrado.
 
-Si ya has impreso la cuenta, en el móvil solo se puede elegir **Todo** para pagar lo que
-queda y añadir una propina. Entrega la cuenta impresa. El móvil muestra **Pagado**
-y Waitron no envía ningún correo ni imprime otra copia.
+Si ya has impreso la cuenta, los clientes que pulsen **Pagar** en su móvil pagan todo lo que queda y
+pueden añadir una propina. Entrégales la cuenta impresa. Su móvil muestra **Pagado**, y Waitron no
+envía ningún correo ni imprime otra copia. Si has usado **Reabrir cuenta**, cobra en una caja.
 
 Si un cliente quiere pagar sus platos, dile que pulse **Pagar** en su móvil. **Lo que he pedido**
 marca los platos pedidos desde ese móvil y solo aparece si queda alguno por pagar.

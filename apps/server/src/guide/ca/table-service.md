@@ -2192,9 +2192,10 @@ del tauler, i segueix els passos de
 [Ha fallat la comprovació d’un cobrament amb targeta](table-service.md#card-check-failed). No tornis a cobrar a una targeta si saps que el
 cobrament ja s’ha fet.
 
-Si ja has imprès el compte, al mòbil només es pot triar **Tot** per pagar el que queda
-i afegir una propina. Dona el compte imprès al client. El mòbil mostra **Pagat**
-i Waitron no envia cap correu ni imprimeix cap altra còpia.
+Si ja has imprès el compte, els clients que premin **Paga** al seu mòbil paguen tot el que queda i
+poden afegir una propina. Dona’ls el compte imprès. El seu mòbil mostra **Pagat**, i Waitron no
+envia cap correu ni imprimeix cap altra còpia. Si has fet servir **Reobre el compte**, cobra en una
+caixa.
 
 Si un client vol pagar els seus plats, digues-li que premi **Paga** al seu mòbil. **El que he demanat**
 marca els plats demanats des d’aquell mòbil i només apareix si en queda algun per pagar.

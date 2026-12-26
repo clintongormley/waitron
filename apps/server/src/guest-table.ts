@@ -228,13 +228,14 @@ export async function guestBillBalance(
     name,
     ...details,
     total,
-    printed:
-      status === "placed" ||
-      (status === "open" && !!saleId && (await isReopenedIn(tx, null, billId))),
+    printed: status === "placed",
+    ...(status === "open" &&
+      saleId &&
+      (await isReopenedIn(tx, null, billId)) && { reopened: true }),
     ...(status === "placed" &&
       saleId &&
       !cancelled &&
-      (await canPayPrintedBill(tx, billId)) && { payPrinted: true as const }),
+      (await canPayPrintedBill(tx, billId, saleId)) && { payPrinted: true as const }),
     paid: received,
     waiting: reserved,
     ...(payments.some((p) => p.state === "pending" && p.entry !== "online") && {
