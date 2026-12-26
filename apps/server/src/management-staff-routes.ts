@@ -313,9 +313,14 @@ export function mountManagementStaffRoutes(
       const sessionId = requireManagementSession(c);
       const personId = requirePersonId(c.req.param("id"));
       const delivery = await withTransaction(deps.db, async (tx) => {
-        await authorizePersonLoginChange(tx, { managementSessionId: sessionId, personId });
+        const { authorizedBy } = await authorizePersonLoginChange(tx, {
+          managementSessionId: sessionId,
+          personId,
+        });
         await deps.assertAccountMailPrimary?.();
-        await requireFreshManagementSignIn(tx, sessionId);
+        await requireFreshManagementSignIn(tx, sessionId, {
+          loginCounts: authorizedBy !== personId.toLowerCase(),
+        });
         await requireLoginEmail(tx, { personId, change: "reset-login" });
         await resetPersonLogin(tx, { managementSessionId: sessionId, personId });
         if (!acceptInvitation(personId)) return { invitationSent: false };

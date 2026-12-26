@@ -94,6 +94,9 @@ connection, turning on remote access, preparing a replacement box, installing a 
 changing the legal name, registered address or bank account and removing a box. Use your password or passkey, plus an
 authenticator or recovery code if your account uses one. The
 confirmation covers these actions in this browser for 15 minutes, or until your session ends.
+Signing in to the Dashboard with your password or passkey also counts for 15 minutes. Google
+doesn’t, nor does a passkey if your account uses an authenticator app.
+Changing your own sign-in details and making a new master key still ask after you sign in.
 Choose **Cancel** to leave the action undone. If the disk is full, open **Box status** and use
 **Free** to make room before confirming. See [Free space on the box](box-status.md#free-space).
 
@@ -135,7 +138,8 @@ display name, email or phone. To change your PIN, choose **Change** beside **PIN
 Open **Sign-in** for your password, passkeys, authenticator app and Google where available.
 Use your browser’s link menu on **Account settings…** to copy its address or open it in a new tab.
 
-These changes use the same 15-minute confirmation as other protected actions. If you use an
+Changing your email, PIN or sign-in details needs the same 15-minute confirmation, even if you have
+just signed in. If you use an
 authenticator, enter its current code for each sign-in change; a recovery code cannot replace it.
 You can set a password with **Add** if you normally sign in with a passkey.
 

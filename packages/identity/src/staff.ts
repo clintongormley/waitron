@@ -373,7 +373,9 @@ export async function updatePersonDetails(
     }
   }
   if (email !== person.email || input.status !== person.status)
-    await requireFreshManagementSignIn(tx, input.managementSessionId);
+    await requireFreshManagementSignIn(tx, input.managementSessionId, {
+      loginCounts: authorizedBy !== person.id,
+    });
   await assertDisplayNameAvailable(tx, displayName, person.id);
   await assertEmailAvailable(tx, email, person.id);
   const becomesSuspended = input.status === "suspended" && person.status !== "suspended";

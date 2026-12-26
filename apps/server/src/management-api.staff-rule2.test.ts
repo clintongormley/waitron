@@ -40,6 +40,7 @@ async function fixture(
   operation: Operation,
   targetKind: "waiter" | "accountant" | "admin",
   emailPermission = true,
+  askedAgain = true,
 ) {
   const [manager, target] = await seedPersons(suite.db, [
     {
@@ -107,7 +108,7 @@ async function fixture(
   });
   expect(login.status).toBe(200);
   const cookie = login.headers.get("set-cookie")!.split(";")[0]!;
-  await withTransaction(suite.db, (tx) => setFreshManagementSignIn(tx, cookie));
+  if (askedAgain) await withTransaction(suite.db, (tx) => setFreshManagementSignIn(tx, cookie));
   const send = (path: string, method = "POST", body?: unknown) =>
     app.request(path, {
       method,
@@ -126,7 +127,7 @@ async function change(operation: Operation, f: Awaited<ReturnType<typeof fixture
   const path = `/management-api/staff/${f.target.id}`;
   if (operation === "email" || operation === "status")
     return f.send(path, "PUT", {
-      displayName: "Target",
+      displayName: f.target.displayName,
       firstNames: "Target",
       lastNames: "Person",
       telephone: null,
@@ -173,6 +174,35 @@ it.each(
   expect(await suite.db.select().from(persons).where(eq(persons.id, f.target.id))).toEqual(before);
   expect(await suite.db.select().from(outgoingMail)).toEqual([]);
 });
+
+it.each([
+  ["email", "yourself", 400],
+  ["reset-login", "yourself", 400],
+  ["email", "somebody else", 204],
+  ["reset-login", "somebody else", 200],
+] as const)(
+  "straight after a login, changing the %s of %s answers %i",
+  async (operation, whose, status) => {
+    const f = await fixture(operation, "waiter", true, false);
+    // In capitals, which the address also accepts.
+    if (whose === "yourself")
+      f.target = { ...f.manager, id: f.manager.id.toUpperCase(), role: "manager" };
+    const response = await change(operation, f);
+    expect(response.status).toBe(status);
+    if (whose === "somebody else") return;
+    expect(await response.json()).toEqual({
+      error: { code: "management_session.proof_required", params: {} },
+    });
+    await withTransaction(suite.db, (tx) => setFreshManagementSignIn(tx, f.cookie));
+    const stored = () => suite.db.select().from(persons).where(eq(persons.id, f.manager.id));
+    const [before] = await stored();
+    // With email set up, the invitation needs the session this reset has just ended, so all is undone.
+    expect((await change(operation, f)).status).toBe(operation === "email" ? 204 : 401);
+    const [after] = await stored();
+    if (operation === "email") expect(after!.email).toBe("changed@example.test");
+    else expect(after).toEqual(before);
+  },
+);
 
 it("changing an existing email also needs person.email", async () => {
   const f = await fixture("email", "waiter", false);

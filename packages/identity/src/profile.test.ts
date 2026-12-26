@@ -45,7 +45,7 @@ async function fixture() {
     startManagementSession(tx, { method: "password", personId }),
   );
   await suite.db.run(
-    sql`update dashboard_sessions set proved_at=${new Date().toISOString()} where token_hash=${hashSessionToken(session.token)}`,
+    sql`update dashboard_sessions set proved_at=${new Date(Date.now() - 60_000).toISOString()} where token_hash=${hashSessionToken(session.token)}`,
   );
   return { personId, email, managementSessionId: session.token, queueEmailChange: true };
 }
@@ -152,7 +152,7 @@ describe("your profile", () => {
       ),
     ).rejects.toMatchObject({ code: "management_session.proof_required" });
     await suite.db.run(
-      sql`update dashboard_sessions set proved_at=${new Date().toISOString()} where token_hash=${hashSessionToken(f.managementSessionId)}`,
+      sql`update dashboard_sessions set proved_at=${new Date(Date.now() - 60_000).toISOString()} where token_hash=${hashSessionToken(f.managementSessionId)}`,
     );
     const keyRing = { current: { version: 1, key: Buffer.alloc(32, 19) } };
     const queued = await withTransaction(suite.db, (tx) =>

@@ -35,15 +35,15 @@ export const galicianUsersAndAccessRoles = {
   "permission.invoice.inspect.help":
     "Busca, abre, descarga e imprime todas as facturas que emitiu o local para a Axencia Tributaria. Con este único permiso só se amosan «Facturas» e a configuración da propia conta.",
   "permission.fiscal.remedy.help":
-    "Autoriza as correccións que ofrece «Envío á AEAT». Para abrir a páxina tamén precisas «Exporta informes». As correccións protexidas piden confirmar o inicio de sesión. Tamén permite aceptar rexistros fiscais devoltos durante un traspaso entre servidores.",
+    "Autoriza as correccións que ofrece «Envío á AEAT». Para abrir a páxina tamén precisas «Exporta informes». Tamén permite aceptar rexistros fiscais devoltos durante un traspaso entre servidores.",
   "permission.personal_data.export.help":
-    "Descarga unha copia dos datos persoais doutra persoa en «Usuarios» ou os datos dun cliente en «Busca un cliente». Confirma o inicio de sesión para descargar datos do persoal.",
+    "Descarga unha copia dos datos persoais doutra persoa en «Usuarios» ou os datos dun cliente en «Busca un cliente».",
   "permission.person.manage.help":
     "Edita nomes e datos de contacto en «Usuarios». Para cambiar PIN, accesos, invitacións ou estados de conta doutras persoas tamén precisas «Xestiona os permisos do persoal» e todos os permisos que teñan. Para cambiar o enderezo de correo tamén precisas «Cambia enderezos de correo doutras persoas».",
   "permission.person.admin.help":
     "Crea e edita roles de acceso, asígnaos ou retíraos en «Usuarios». Só podes cambiar ou asignar un rol se tes todos os permisos que concede.",
   "permission.person.email.help":
-    "Cambia o enderezo de correo doutra persoa en «Usuarios». Tamén fan falta «Xestiona os datos do persoal», «Xestiona os permisos do persoal» e todos os permisos da persoa. Confirma o inicio de sesión. Envíase un aviso ao enderezo anterior.",
+    "Cambia o enderezo de correo doutra persoa en «Usuarios». Tamén fan falta «Xestiona os datos do persoal», «Xestiona os permisos do persoal» e todos os permisos da persoa. Envíase un aviso ao enderezo anterior.",
   "permission.schedule.manage.help":
     "Planifica e publica o cadro de quendas. Xestiona os roles do persoal, as persoas que os teñen, os cambios de quenda e as ausencias. Tamén podes cambiar os datos do horario do persoal en «Usuarios».",
   "permission.workforce.correct.help":

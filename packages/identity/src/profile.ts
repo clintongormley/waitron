@@ -120,7 +120,7 @@ async function verifyCurrent(
   person: typeof persons.$inferSelect,
   credentials: Owner & Credentials,
 ): Promise<void> {
-  await requireFreshManagementSignIn(tx, credentials.managementSessionId);
+  await requireFreshManagementSignIn(tx, credentials.managementSessionId, { loginCounts: false });
   // No recovery code here: these changes need the authenticator itself.
   await requireEnrolledCode(tx, person, { totp: credentials.totp }, credentials.keyRing);
 }
@@ -145,7 +145,8 @@ export async function verifyOwnFreshSignIn(
   return person;
 }
 
-/** Require the session’s confirmation window and, when enrolled, the authenticator code. */
+/** Require a confirmation given since the login, still within its 15 minutes, and, when enrolled,
+ * the authenticator code. */
 export async function verifyOwnCredentials(
   tx: Transaction,
   input: Owner & Credentials,
@@ -188,7 +189,7 @@ export async function finishOwnTotpEnrollment(
   tx: Transaction,
   input: Owner & { enrollmentId: string; code: string; keyRing: KeyRing },
 ): Promise<{ codes: string[] }> {
-  const person = await ownPerson(tx, input);
+  const { person, sessionRowId } = await ownSession(tx, input);
   const [enrollment] = await tx
     .select({ encryptedSecret: signInChallenges.encryptedSecret })
     .from(signInChallenges)
@@ -217,6 +218,17 @@ export async function finishOwnTotpEnrollment(
     .delete(signInChallenges)
     .where(
       and(eq(signInChallenges.id, input.enrollmentId), eq(signInChallenges.kind, "totp_enrolment")),
+    );
+  // The person's other sessions have not given the code the account now needs.
+  await tx
+    .update(dashboardSessions)
+    .set({ provedAt: null, proofMethod: null })
+    .where(
+      and(
+        eq(dashboardSessions.personId, person.id),
+        ne(dashboardSessions.id, sessionRowId),
+        isNull(dashboardSessions.endedAt),
+      ),
     );
   const codes = await replaceRecoveryCodes(tx, person.id);
   await queueSecurityChangeMail(tx, { personId: person.id, change: "authenticator_set_up" });

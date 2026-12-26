@@ -755,7 +755,8 @@ describe("management account actions", () => {
     const outstanding = await run((tx) =>
       issueAccountAction(tx, { personId, purpose: "password_reset", keyRing: TOTP_KEY_RING }),
     );
-    await suite.db.execute(sql`update dashboard_sessions set proved_at = ${new Date().toISOString()}
+    await suite.db
+      .execute(sql`update dashboard_sessions set proved_at = ${new Date(Date.now() - 60_000).toISOString()}
       where token_hash = ${hashSessionToken(session.token)}`);
     await run((tx) =>
       updatePersonDetails(tx, {

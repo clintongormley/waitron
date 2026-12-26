@@ -9,6 +9,7 @@ import { createServer as createHttpsServer, request as httpsRequest } from "node
 import { TLSSocket } from "node:tls";
 import { serve } from "@hono/node-server";
 import { eq, sql } from "drizzle-orm";
+import { generateSync } from "otplib";
 import { Hono, type Context } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -38,6 +39,7 @@ import {
   verifyEnvelope,
   type HandoverBinding,
 } from "@waitron/handover";
+import { loginManagerById, regenerateOwnRecoveryCodes } from "@waitron/identity";
 import { openManagementSession } from "@waitron/identity/test/fixtures.js";
 import {
   endorseKey,
@@ -57,6 +59,7 @@ import {
   setNodeMode,
 } from "@waitron/node-db";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
+import { enrolAuthenticator, TOTP_KEY_RING } from "./testing/authenticator.js";
 import { AppError } from "@waitron/shared";
 import type { BackgroundDuties } from "./background-duties.js";
 import { createHandoverGate, type HandoverGate } from "./handover-gate.js";
@@ -709,6 +712,37 @@ describe("who may start one", () => {
       expect(await (await app.request("/sale", { method: "POST" })).json()).toEqual({ sold: true });
     },
   );
+
+  it("refuses a login by recovery code, and starts after one by the authenticator's code", async () => {
+    const secret = await enrolAuthenticator(mainBox.db, personId, TOTP_KEY_RING);
+    const { codes } = await withTransaction(mainBox.db, async (tx) => {
+      // Setting up the authenticator ended this session's own confirmation.
+      await setFreshManagementSignIn(tx, cookie);
+      return regenerateOwnRecoveryCodes(tx, {
+        managementSessionId: cookie.split("=")[1]!,
+        totp: generateSync({ secret }),
+        keyRing: TOTP_KEY_RING,
+      });
+    });
+    const login = async (second: { totp: string } | { recoveryCode: string }) => {
+      const session = await withTransaction(mainBox.db, (tx) =>
+        loginManagerById(tx, {
+          personId,
+          password: "correct horse",
+          totpKeyRing: TOTP_KEY_RING,
+          ...second,
+        }),
+      );
+      return `${MANAGEMENT_COOKIE}=${session.token}`;
+    };
+    expect(await start({}, app, await login({ recoveryCode: codes[0]! }))).toEqual(
+      refusal(400, "management_session.proof_required"),
+    );
+    await expectNothingRecorded();
+    expect((await start({}, app, await login({ totp: generateSync({ secret }) }))).status).toBe(
+      200,
+    );
+  });
 
   it("checks the session proof before looking at a stored operation", async () => {
     await start();

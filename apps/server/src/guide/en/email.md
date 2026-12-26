@@ -4,7 +4,7 @@ Before relying on your mail server, send a test using your mail provider's setti
 the test goes to your own account address. During setup, it goes to the administrator address
 you entered.
 
-Before saving or removing a mail server, confirm your sign-in in the shared window.
+Before saving or removing a mail server, confirm your sign-in in the shared window if asked.
 [Your confirmation](staff.md#account-access) lasts 15 minutes or until your session ends.
 
 ## Set up a mail server {#set-up}

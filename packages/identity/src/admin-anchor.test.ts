@@ -78,7 +78,9 @@ it.each(operations)(
     const session = await withTransaction(suite.db, (tx) =>
       startManagementSession(tx, { method: "password", personId: actorId }),
     );
-    await suite.db.update(dashboardSessions).set({ provedAt: new Date().toISOString() });
+    await suite.db
+      .update(dashboardSessions)
+      .set({ provedAt: new Date(Date.now() - 60_000).toISOString() });
     const invoke = () =>
       withTransaction(suite.db, async (tx) => {
         const input = { personId: target!.id, managementSessionId: session.token };

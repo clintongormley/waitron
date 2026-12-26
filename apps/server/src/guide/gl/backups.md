@@ -6,7 +6,7 @@ Abre **Copias de seguridade** no panel para escoller onde gardar as copias e pre
 
 Se non gardaches o paquete durante a configuración, inicia sesión no panel como administrador. Se o servidor non ten constancia de que se gardase o paquete, escolle **Crea unha chave mestra nova**. Descarga ou imprime o paquete ou copia a chave. Se escolles **Detén**, a sesión segue aberta e o panel volve ofrecer o paquete a próxima vez que un administrador inicie sesión.
 
-En **Copias de seguridade**, abre **Paquete de recuperación** e escolle **Imprime o paquete de recuperación**. Escribe a túa chave mestra, volve escoller **Imprime o paquete de recuperación** e identifícate como che pide a pantalla. Usa **Descarga o PDF** ou **Abre para imprimir** e imprime o paquete dúas veces. Garda cada un baixo chave nun lugar distinto, fóra do servidor: se perdes o servidor e un dos paquetes, o outro segue abrindo as túas copias.
+En **Copias de seguridade**, abre **Paquete de recuperación** e escolle **Imprime o paquete de recuperación**. Escribe a túa chave mestra, volve escoller **Imprime o paquete de recuperación** e volve identificarte se se che pide. Usa **Descarga o PDF** ou **Abre para imprimir** e imprime o paquete dúas veces. Garda cada un baixo chave nun lugar distinto, fóra do servidor: se perdes o servidor e un dos paquetes, o outro segue abrindo as túas copias.
 
 A primeira páxina ten a chave mestra, cinco pasos breves para cando o servidor falle ou se perda, e onde estaba cada unha das túas copias o día que fixeches o paquete. Se o servidor non puido ler ou imprimir esas localizacións, a páxina dío. Nunca leva o contrasinal nin as chaves de acceso do teu almacenamento, así que gárdaos tamén nun lugar seguro, lonxe do servidor.
 

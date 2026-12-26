@@ -15,10 +15,12 @@ permission and a secure (HTTPS) connection to that box.
 2. Type the current master key, or choose the recovery pack PDF that holds it. Printing changes no
    key: the new pack holds the same master key. A wrong master key prints nothing. If the master
    key is lost, choose **Make a new master key** instead (below).
-3. Choose **Print the recovery pack**. When Waitron asks you to confirm it is you, use your password or
+3. Choose **Print the recovery pack**. If Waitron asks you to confirm it is you, use your password or
    **Use your passkey**. If your account uses an authenticator app, also enter a code from it or one
    of your recovery codes. This confirmation covers protected actions in this browser for 15 minutes
-   or until your session ends.
+   or until your session ends. Signing in with your password also counts for 15 minutes, as does a
+   passkey if your account has no authenticator app, but not for making a new master key
+   or changing your own sign-in details.
 4. Choose **Download PDF**, **Open to print**, or both. The box keeps no copy, so save the
    pack or print it twice before you leave the page. Keep each one locked away in a different place,
    off the box.
@@ -36,7 +38,7 @@ or stop and change nothing.
 
 In **Backups**, open **More**, then **Keys and backup check**, and choose **Make a new master key**. The dialog asks you to keep the old pack, and every
 earlier pack, for as long as you keep any backup that might need one of those keys; it gives no date.
-Choose **Make a new master key** and confirm it is you as above. It makes a new master key in a
+Choose **Make a new master key** and confirm it is you as above, even if you have just signed in. It makes a new master key in a
 new pack, but the box keeps the current master key until the pack has reached this browser: the
 browser then sends the new key back, and only then does the box take it.
 While the box is making or taking the key, **Stop** and Escape do nothing. Once the box

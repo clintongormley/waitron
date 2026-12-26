@@ -6,7 +6,7 @@ A **Còpies de seguretat**, al tauler, tria on vols guardar les còpies i prepar
 
 Si no vas guardar el paquet durant la configuració, inicia la sessió al tauler com a administrador. Si al servidor no li consta que s’haja guardat el paquet, tria **Crea una clau mestra nova**. Descarrega o imprimix el paquet o copia la clau. Si tries **Para**, la sessió es manté oberta i el tauler torna a oferir el paquet la pròxima vegada que un administrador inicie la sessió.
 
-A **Còpies de seguretat**, obri **Paquet de recuperació** i tria **Imprimix el paquet de recuperació**. Escriu la clau mestra, torna a triar **Imprimix el paquet de recuperació** i inicia la sessió quan se’t demane. Tria **Descarrega el PDF** o **Obri per a imprimir** i imprimix el paquet dos vegades. Guarda cada un sota clau en un lloc diferent, fora del servidor: si perds el servidor i un dels paquets, l’altre encara obri les teues còpies.
+A **Còpies de seguretat**, obri **Paquet de recuperació** i tria **Imprimix el paquet de recuperació**. Escriu la clau mestra, torna a triar **Imprimix el paquet de recuperació** i torna a iniciar la sessió si se’t demana. Tria **Descarrega el PDF** o **Obri per a imprimir** i imprimix el paquet dos vegades. Guarda cada un sota clau en un lloc diferent, fora del servidor: si perds el servidor i un dels paquets, l’altre encara obri les teues còpies.
 
 La primera pàgina té la clau mestra, cinc passos breus per a quan el servidor falle o es perda, i on estava cada una de les teues còpies el dia que vas fer el paquet. Si el servidor no va poder llegir o imprimir estes ubicacions, la pàgina ho diu. No porta mai la contrasenya ni les claus d’accés del teu emmagatzematge, així que guarda-les també en un lloc segur, lluny del servidor.
 

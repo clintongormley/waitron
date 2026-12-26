@@ -256,7 +256,7 @@ export const basqueBoxStatus = {
   "box_status.shutdown.working": "Lanean",
   "box_status.shutdown.what":
     "Waitronek salmentak eta langileen sarrera-irteeren erregistroa eteten ditu gordetako helmuga bakoitzean segurtasun-kopia oso bat gorde eta egiaztatu bitartean. Leheneratzeko, segurtasun-kopia eta gako nagusia behar dituzu. Zerbitzaria abiatzean, administratzaile batek erabaki behar du hemen berriro salduko den.",
-  "box_status.shutdown.password_reason": `Berretsi pasahitzarekin. Pasahitz hori erabil dezakezu saioa berriro hasi eta bertan behera uzteko edo Waitron zerbitzaria berriro abiatzean jarraitzeko. Oraindik pasahitzik ez baduzu, ezarri bat «${basqueSignInAndShell["action.account_settings"]}» atalean jarraitu aurretik.`,
+  "box_status.shutdown.password_reason": `Zure pasahitza erabil dezakezu saioa berriro hasi eta bertan behera uzteko edo Waitron zerbitzaria berriro abiatzean jarraitzeko. Oraindik pasahitzik ez baduzu, ezarri bat «${basqueSignInAndShell["action.account_settings"]}» atalean jarraitu aurretik.`,
   "box_status.shutdown.add_password": "Pasahitza behar duzu Waitron zerbitzari hau itzaltzeko.",
   "box_status.shutdown.checking":
     "Waitron lana amaitzeko zain dago azken segurtasun-kopia egiaztatzeko. Utzi Waitron zerbitzaria piztuta.",

@@ -1,10 +1,13 @@
 import { getRequestListener } from "@hono/node-server";
-import { activityLog, dashboardSessions, outgoingMail } from "@waitron/db";
+import { activityLog, dashboardSessions, outgoingMail, withTransaction } from "@waitron/db";
 import { seedVenue } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { loginManager } from "@waitron/identity";
 import {
   openFreshManagementSession,
   openManagementSession,
+  seedManager,
+  TOTP_KEY_RING,
 } from "@waitron/identity/test/fixtures.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -249,6 +252,24 @@ it("prepares only within 15 minutes of a sign-in, by password or by passkey, whi
   await signedInMinutesAgo(14);
   await suite.db.execute(sql`update dashboard_sessions set proof_method = 'passkey'`);
   expect((await send(ana, "POST")).status).toBe(202);
+});
+
+it("prepares straight after a password login, but not for a session the person opened before", async () => {
+  const { send, download } = await box();
+  const email = "clara@example.test";
+  await seedManager(suite.db, { email, role: "admin" });
+  const login = () =>
+    withTransaction(suite.db, (tx) =>
+      loginManager(tx, { email, password: "correct horse", totpKeyRing: TOTP_KEY_RING }),
+    );
+  const before = await login();
+  await signedInMinutesAgo(15);
+  const now = await login();
+  expect(await answer(send(before, "POST"))).toEqual(
+    refusal(400, "management_session.proof_required"),
+  );
+  expect(download.view()).toEqual({ status: "idle" });
+  expect((await send(now, "POST")).status).toBe(202);
 });
 
 it("refuses every request from a manager, plain HTTP, another site's page and a spare box", async () => {

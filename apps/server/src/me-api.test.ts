@@ -16,6 +16,7 @@ import {
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedVenue } from "@waitron/db/testing/seed.js";
 import {
+  loginManagerById,
   registerModulePermissions,
   startManagementSession,
   hashSessionToken,
@@ -1243,6 +1244,28 @@ describe("mountMeApi — own credentials and second factor", () => {
     const [row] = await suite.db.select().from(persons).where(eq(persons.id, personId));
     return row!;
   }
+
+  it("asks again before changing sign-in details after a password login, then accepts the answer", async () => {
+    const personId = await personWithPassword();
+    const app = mountApp();
+    const { token } = await withTransaction(suite.db, (tx) =>
+      loginManagerById(tx, { personId, password: PASSWORD, totpKeyRing: PROFILE_KEY_RING }),
+    );
+    const cookie = `${MANAGEMENT_COOKIE}=${token}`;
+    const begin = () =>
+      send(app, "POST", "/management-api/session/me/totp/begin", { cookie, body: {} });
+    const refused = await begin();
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toEqual({
+      error: { code: "management_session.proof_required", params: {} },
+    });
+    const confirmed = await send(app, "POST", "/management-api/session/me/fresh-sign-in", {
+      cookie,
+      body: { method: "password", password: PASSWORD },
+    });
+    expect(confirmed.status).toBe(204);
+    expect((await begin()).status).toBe(200);
+  });
 
   it.each([
     ["PUT", "password", { password: "replacement password" }],

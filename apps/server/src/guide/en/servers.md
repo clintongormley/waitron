@@ -457,7 +457,7 @@ If Waitron asks you to check the connection details, open **Venue settings**. Re
 Start the venue’s free trial in **Billing** to open your assigned staff address. **Cloud services** shows when remote access needs the trial. After
 starting it, choose **Refresh status** to check the connection again.
 
-Turning remote access on asks for the [shared sign-in confirmation](staff.md#account-access).
+If asked when you turn remote access on, [confirm your sign-in](staff.md#account-access).
 Turning it off needs no new sign-in confirmation.
 
 If **Cloud services** says an imported menu is unpublished, choose **Review and publish**, then

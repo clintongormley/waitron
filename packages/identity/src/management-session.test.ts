@@ -50,7 +50,7 @@ describe("management session lifecycle", () => {
     ]);
   });
 
-  it("a new login has no fresh proof", async () => {
+  it("a session started without a proof has none", async () => {
     const personId = await seedPerson(suite.db, "manager");
     const session = await run((tx) => startManagementSession(tx, { method: "password", personId }));
     const [row] = (

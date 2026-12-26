@@ -509,7 +509,7 @@ Inicia la prueba gratuita del local en **Facturación** para abrir la dirección
 avisa si necesitas iniciar la prueba. Después de iniciarla, elige **Actualizar estado** para
 volver a comprobar la conexión.
 
-Activar el acceso remoto pide la [confirmación de identidad compartida](staff.md#account-access).
+Si se te pide al activar el acceso remoto, [confirma tu identidad](staff.md#account-access).
 Desactivarlo no pide una nueva confirmación de identidad.
 
 Si **Servicios Cloud** dice que una carta importada está sin publicar, elige

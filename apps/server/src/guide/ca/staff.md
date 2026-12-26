@@ -99,6 +99,9 @@ connexió amb Cloud, activar l’accés remot, preparar un servidor de substituc
 certificat fiscal, canviar la raó social, el domicili social o el compte bancari i eliminar un servidor. Fes servir la contrasenya o la clau d’accés, més un
 codi de l’autenticador o de recuperació si el teu compte en fa servir. La
 confirmació cobreix aquestes accions en aquest navegador durant 15 minuts, o fins que acabi la sessió.
+Iniciar la sessió al tauler amb la contrasenya o la clau d’accés també val durant 15 minuts. Amb
+Google no val, ni tampoc amb una clau d’accés si el teu compte fa servir una aplicació d’autenticació.
+En canviar les teves pròpies dades d’inici de sessió i en crear una clau mestra nova se’t continua demanant la confirmació encara que acabis d’iniciar la sessió.
 Tria **Cancel·la** per deixar l’acció sense fer. Si el disc és ple, obre **Estat del servidor** i fes servir
 **Allibera** per fer espai abans de confirmar. Consulta [Com alliberar espai al servidor](box-status.md#free-space).
 
@@ -141,7 +144,8 @@ cognoms, el nom visible, l’adreça electrònica o el telèfon. Per canviar el 
 Obre **Inici de sessió** per gestionar la contrasenya, les claus d’accés, l’aplicació d’autenticació i Google, si està disponible.
 Fes servir el menú d’enllaç del navegador sobre **Configuració del compte…** per copiar-ne l’adreça o obrir-la en una pestanya nova.
 
-Aquests canvis fan servir la mateixa confirmació de 15 minuts que les altres accions protegides. Si
+Canviar l’adreça electrònica, el PIN o les dades d’inici de sessió necessita la mateixa confirmació
+de 15 minuts, encara que acabis d’iniciar la sessió. Si
 fas servir un autenticador, introdueix-ne el codi actual per a cada canvi d’inici de sessió; un
 codi de recuperació no el pot substituir.
 Pots definir una contrasenya amb **Afegeix** si normalment inicies la sessió amb una clau d’accés.

@@ -200,6 +200,10 @@ async function printedMasterKey(tx: Transaction, typed: string): Promise<MadeMas
   return { masterKey: encodeMasterKeyCode(bytes), masterKeyName: current.name };
 }
 
+/** A new master key needs a confirmation given since the login; a printed pack also accepts a login
+ * that counts as one. */
+const freshSignInFor = (request: MakeRequest) => ({ loginCounts: !("newMasterKey" in request) });
+
 type MakeInput = {
   cloudAddress: string | null;
   token: string;
@@ -225,7 +229,7 @@ async function makePack(
 }> {
   const { request, madeAt, newMasterKey } = input;
   await authorizeManager(tx, { managementSessionId: input.token, permission: "system.manage" });
-  await requireFreshManagementSignIn(tx, input.token);
+  await requireFreshManagementSignIn(tx, input.token, freshSignInFor(request));
   if (
     "newMasterKey" in request &&
     request.pendingOnly &&
@@ -339,6 +343,7 @@ export function mountBackupRecoveryPackMakeApi(
       });
       const { personId } = await requireFreshManagementSignIn(deps.db, token);
       const request = makeRequest(await readRawJsonBody<unknown>(c));
+      await requireFreshManagementSignIn(deps.db, token, freshSignInFor(request));
       const cloudAddress = await readCloudAddress(deps, c.req.raw.signal);
       c.req.raw.signal.throwIfAborted();
       const turn = <T>(body: () => Promise<T>) =>

@@ -45,8 +45,8 @@ puguis tornar a introduir les dades.
 
 ## Repeteix la comprovació a Ajustos del local {#dashboard-check}
 
-Obre **Ajustos del local → Negoci** per substituir el certificat. Per instal·lar-ne un altre,
-se’t demana la [confirmació d’inici de sessió compartida](staff.md#account-access).
+Obre **Ajustos del local → Negoci** per substituir el certificat. Si se’t demana en
+instal·lar-ne un altre, [confirma l’inici de sessió](staff.md#account-access).
 
 Si després del canvi no es carreguen les dades del certificat, tria **Torna-ho a provar** per
 llegir el certificat desat sense haver de tornar a instal·lar-lo.

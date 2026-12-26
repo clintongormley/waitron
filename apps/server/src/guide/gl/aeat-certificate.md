@@ -46,8 +46,8 @@ Se a configuración se detivo durante a activación, escolle **Volve conectar** 
 
 ## Repite a comprobación en Axustes do local {#dashboard-check}
 
-Abre **Axustes do local → Negocio** para substituír o certificado. Para instalar o novo,
-Waitron pídeche a [confirmación de inicio de sesión](staff.md#account-access).
+Abre **Axustes do local → Negocio** para substituír o certificado. Se se che pide ao
+instalar o novo, [confirma o inicio de sesión](staff.md#account-access).
 
 Se os datos do certificado non se cargan despois de substituílo, preme **Téntao de novo**
 para ler o certificado gardado sen volver instalalo.

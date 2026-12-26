@@ -263,7 +263,7 @@ export const catalanBoxStatus = {
   "box_status.shutdown.what":
     "Waitron posa en pausa les vendes i el registre horari mentre desa i comprova una còpia de seguretat completa a cada destinació desada. Per restaurar-la necessites la còpia i la clau mestra. Quan s’engegui el servidor, un administrador ha de decidir si s’hi torna a vendre.",
   "box_status.shutdown.password_reason":
-    "Confirma-ho amb la teva contrasenya. La mateixa contrasenya et permet tornar a iniciar sessió per cancel·lar o continuar quan el servidor es torni a engegar. Si encara no en tens, defineix-ne una a la configuració del compte abans de continuar.",
+    "La teva contrasenya et permet tornar a iniciar sessió per cancel·lar o continuar quan el servidor es torni a engegar. Si encara no en tens, defineix-ne una a la configuració del compte abans de continuar.",
   "box_status.shutdown.add_password": "Necessites una contrasenya per apagar aquest servidor.",
   "box_status.shutdown.checking":
     "S’està esperant que acabi la feina i es comprovi la còpia de seguretat final. Deixa el servidor encès.",
@@ -383,7 +383,7 @@ export const valencianBoxStatus = {
   "box_status.shutdown.what":
     "Waitron posa en pausa les vendes i el registre horari mentres guarda i comprova una còpia de seguretat completa en cada destinació guardada. Per a restaurar-la necessites la còpia i la clau mestra. Quan s’engegue el servidor, un administrador ha de decidir si s’hi torna a vendre.",
   "box_status.shutdown.password_reason":
-    "Confirma-ho amb la teua contrasenya. La mateixa contrasenya et permet tornar a iniciar sessió per a cancel·lar o continuar quan el servidor es torne a engegar. Si encara no en tens, definix-ne una en la configuració del compte abans de continuar.",
+    "La teua contrasenya et permet tornar a iniciar sessió per a cancel·lar o continuar quan el servidor es torne a engegar. Si encara no en tens, definix-ne una en la configuració del compte abans de continuar.",
   "box_status.shutdown.add_password": "Necessites una contrasenya per a apagar este servidor.",
   "box_status.shutdown.checking":
     "S’està esperant que acabe la faena i es comprove la còpia de seguretat final. Deixa el servidor encés.",

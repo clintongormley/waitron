@@ -56,7 +56,7 @@ Waitron pídeche que volvas iniciar sesión antes de invitar unha persoa, reenvi
 
 Tamén confirmas a túa identidade antes de cambiar as copias de seguridade ou a súa chave, descargar unha copia de seguridade ou ficheiros de recuperación ou exportar a configuración ou os datos doutra persoa do equipo. A mesma xanela aparece ao conectar ou desconectar provedores de pagamento, cambiar o servidor de correo ou a conexión con Cloud, activar o acceso remoto, preparar un servidor de substitución, instalar un certificado fiscal, cambiar a razón social, o domicilio fiscal ou a conta bancaria e retirar un servidor.
 
-Usa o contrasinal ou a clave de acceso e, se a túa conta o require, un código da aplicación de autenticación ou de recuperación. A confirmación vale para estas accións neste navegador durante 15 minutos ou ata que remate a sesión se remata antes. Escolle **Cancela** para deixar a acción sen facer. Se o disco está cheo, abre **Estado do servidor** e usa **Libera** para facer sitio antes de confirmar. Consulta [Libera espazo no servidor](box-status.md#free-space).
+Usa o contrasinal ou a clave de acceso e, se a túa conta o require, un código da aplicación de autenticación ou de recuperación. A confirmación vale para estas accións neste navegador durante 15 minutos ou ata que remate a sesión se remata antes. Iniciar sesión no panel co contrasinal ou coa clave de acceso tamén vale durante 15 minutos. Con Google non vale, nin tampouco cunha clave de acceso se a túa conta usa unha aplicación de autenticación. Ao cambiar os teus propios datos de inicio de sesión e ao crear unha chave mestra nova séguese pedindo a confirmación aínda que acabes de iniciar sesión. Escolle **Cancela** para deixar a acción sen facer. Se o disco está cheo, abre **Estado do servidor** e usa **Libera** para facer sitio antes de confirmar. Consulta [Libera espazo no servidor](box-status.md#free-space).
 
 ## Roles de acceso {#access-roles}
 
@@ -76,7 +76,7 @@ No punto de venda, abre **Máis** e escolle o teu nome. En **Ti** podes consulta
 
 No panel, abre o menú da conta para escoller o idioma ou consultar **O meu horario**. En **Configuración da conta**, abre **Os teus datos** e escolle **Edita** para cambiar o nome, o nome visible, o correo ou o teléfono. Para cambiar o PIN, escolle **Cambia** a carón de **PIN**. Abre **Inicio de sesión** para xestionar o contrasinal, as claves de acceso, a aplicación de autenticación e Google se está dispoñible. Usa o menú de ligazóns do navegador en **Configuración da conta…** para copiar o enderezo ou abrilo noutra lapela.
 
-Estes cambios usan a mesma confirmación de 15 minutos que as demais accións protexidas. Se usas unha aplicación de autenticación, introduce o código actual en cada cambio de inicio de sesión. Aquí non vale un código de recuperación. Se adoitas entrar cunha clave de acceso, podes definir un contrasinal con **Engade**.
+Cambiar o correo, o PIN ou os datos de inicio de sesión precisa a mesma confirmación de 15 minutos, aínda que acabes de iniciar sesión. Se usas unha aplicación de autenticación, introduce o código actual en cada cambio de inicio de sesión. Aquí non vale un código de recuperación. Se adoitas entrar cunha clave de acceso, podes definir un contrasinal con **Engade**.
 
 Comeza os teléfonos estranxeiros por `+` e o prefixo do país.
 
