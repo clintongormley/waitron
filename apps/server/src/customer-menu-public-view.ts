@@ -1,4 +1,3 @@
-import type { TillSaleDeps } from "./working-order-context.js";
 import { withTransaction } from "@waitron/db";
 import { changeGuestDish } from "./guest-dish.js";
 import {
@@ -329,7 +328,6 @@ export function createPublicMenuView(
   venueLocale: string,
   area?: OrderingArea,
   cfg?: TradingContext,
-  sale?: TillSaleDeps,
 ) {
   const booking = area?.tables?.annotators.find((a) => a.seating)?.seating?.read;
   const renditions = new RenditionCache({ maxPending: 7 });
@@ -503,7 +501,7 @@ export function createPublicMenuView(
                 };
                 if (!serving) return checkTableOrder(deps, pass, body);
                 return lineId
-                  ? changeGuestDish({ ...deps, serving, sale }, pass, lineId, body, language)
+                  ? changeGuestDish({ ...deps, serving }, pass, lineId, body, language)
                   : placeTableOrder({ ...deps, serving }, pass, body, language);
               }
             : undefined,
