@@ -12,6 +12,7 @@ import {
 } from "@waitron/reporting";
 import { addDays } from "@waitron/venue-service";
 import {
+  countMonthlyHoursIssues,
   readTipHistory,
   tipChoiceOn,
   readTipMinutes,
@@ -118,9 +119,8 @@ export async function namedTipShares(
   exporter: ModuleTimeRecordExport | undefined,
   to = input.businessDay,
 ) {
-  const totals = tipTotals(
-    await readDailyTips(tx, input, (await exporter?.paidBreakPolicy?.(tx)) ?? null, to),
-  );
+  const daily = await readDailyTips(tx, input, (await exporter?.paidBreakPolicy?.(tx)) ?? null, to);
+  const totals = tipTotals(daily);
   if (!totals.length) return undefined;
   const ids = totals.flatMap((row) => (row.personId ? [row.personId] : []));
   const names = new Map(
@@ -137,9 +137,20 @@ export async function namedTipShares(
       d.name,
     ]),
   );
-  return totals.map((row) => ({
-    ...row,
-    name: row.personId && names.get(row.personId),
-    department: row.departmentId && labels.get(row.departmentId),
-  }));
+  const unchosen = new Set(
+    daily.flatMap(({ departmentId, choice }) => (departmentId && !choice ? [departmentId] : [])),
+  );
+  return {
+    missingTimes: await countMonthlyHoursIssues(
+      tx,
+      { start: input.businessDay, end: addDays(to, 1) },
+      "missing-times",
+    ),
+    unchosen: [...unchosen].map((id) => labels.get(id)!),
+    rows: totals.map((row) => ({
+      ...row,
+      name: row.personId && names.get(row.personId),
+      department: row.departmentId && labels.get(row.departmentId),
+    })),
+  };
 }

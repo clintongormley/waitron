@@ -88,13 +88,26 @@ async function hoursInbox(tx: Transaction, personId: string, monthly: boolean) {
   return { inputs, entries, inbox: projectAttendanceInboxWork(personId, entries, inputs) };
 }
 
-export async function countMonthlyHoursIssues(tx: Transaction, period: Period): Promise<number> {
+export async function countMonthlyHoursIssues(
+  tx: Transaction,
+  period: Period,
+  scope: "all" | "missing-times" = "all",
+): Promise<number> {
   const people = await tx.select({ id: persons.id }).from(persons);
   let count = 0;
   for (const { id } of people) {
-    const { inputs, entries, inbox } = await hoursInbox(tx, id, true);
+    const { inputs, entries, inbox } = await hoursInbox(tx, id, scope === "all");
+    const prompts = inbox.prompts.filter((prompt) => prompt.kind === "missing-times");
+    if (scope === "missing-times") {
+      // Sales follows the trading day of the question. Hours uses the calendar date of clock-in.
+      count += prompts.filter(
+        ({ businessDay }) =>
+          businessDay !== null && period.start <= businessDay && businessDay < period.end,
+      ).length;
+      continue;
+    }
     const pending = {
-      prompts: inbox.prompts.filter((prompt) => prompt.kind === "missing-times"),
+      prompts,
       items: inbox.items.filter((item) => item.status === "waiting-manager"),
       automaticEntryIds: [],
     };

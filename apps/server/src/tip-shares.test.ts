@@ -94,6 +94,16 @@ it("returns the payment tip and kept excess to their separate trading days' list
     completedAt: "2026-08-06T12:00:00.000Z",
   });
   await withTransaction(db, async (tx) => {
+    expect(
+      await tips.namedTipShares(
+        tx,
+        { businessDay: first, timeZone: "Europe/Madrid", dayCutover: "05:00", cutoverChanges: [] },
+        undefined,
+      ),
+    ).toMatchObject({
+      unchosen: ["Deli"],
+      rows: [{ personId: null, cents: 600 }],
+    });
     await saveTipChoice(tx, dept!.id, first, {
       method: "hours",
       from: first,
@@ -207,9 +217,13 @@ it("returns the payment tip and kept excess to their separate trading days' list
       if (role === "supervisor") expect(body).not.toHaveProperty("tipShares");
       else
         expect(body).toMatchObject({
-          tipShares: expect.arrayContaining([
-            expect.objectContaining({ name: "Marc", cents, minutes, department: "Deli" }),
-          ]),
+          tipShares: {
+            missingTimes: 0,
+            unchosen: [],
+            rows: expect.arrayContaining([
+              expect.objectContaining({ name: "Marc", cents, minutes, department: "Deli" }),
+            ]),
+          },
         });
     }
     expect(await report("daily-close?businessDay=2026-08-03")).not.toHaveProperty("tipShares");
