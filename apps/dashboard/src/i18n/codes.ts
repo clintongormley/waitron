@@ -2037,6 +2037,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Esa impresora xa non existe.",
   },
   "drawer.close_not_found": {
+    "eu-ES": "Tiraderaren itxiera hau ez dago erabilgarri.",
     en: "This drawer close is unavailable.",
     es: "Este cierre de caja no está disponible.",
     "ca-ES": "Aquest tancament del calaix no està disponible.",

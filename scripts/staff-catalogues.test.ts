@@ -931,6 +931,12 @@ it.each([
   expect(tillHelpText("help.payment", locale)).toContain(`«${share}»`);
 });
 
+it("names the Basque Sales page and accountant download in deferred payment help", () => {
+  const help = tillHelpText("help.deferred_close", "eu-ES");
+  expect(help).toContain(`«${dashboardText("nav.sales", "eu-ES")}»`);
+  expect(help).toContain(`«${dashboardText("sales.export_accountant", "eu-ES")}»`);
+});
+
 it.each(["ca-ES", "ca-ES-valencia", "gl-ES"])(
   "uses the action names in %s correction help",
   (locale) => {
@@ -1880,6 +1886,16 @@ const topics: {
     name: "Galician dashboard Overview",
     english: dashboardOverview(dashboardEnglish),
     base: dashboardOverview(dashboardGalician),
+  },
+  {
+    name: "Basque dashboard Sales & takings",
+    english: dashboardSales(dashboardEnglish),
+    base: dashboardSales(dashboardCatalogues["eu-ES"] ?? {}),
+  },
+  {
+    name: "Basque dashboard Sales refusals",
+    english: dashboardSalesCodeText("en"),
+    base: dashboardSalesCodeText("eu-ES"),
   },
   {
     name: "Galician dashboard Sales & takings",
@@ -3212,7 +3228,9 @@ function dashboardPaymentCheckCodeText(
   );
 }
 
-function dashboardSalesCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings {
+function dashboardSalesCodeText(
+  locale: "eu-ES" | "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES",
+): Strings {
   return localizedCodeText(
     {
       "sale_classification.invalid": dashboardCodes["sale_classification.invalid"],

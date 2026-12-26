@@ -180,6 +180,7 @@ Keep [Formats](../../../DESIGN.md#formats) and [Patterns](../../../DESIGN.md#pat
     - apps/dashboard/src/i18n/domain*.ts
     - docs/superpowers/plans/2026-12-23-d-a2236-basque-screens.md
     - apps/dashboard/src/screens/dashboard-overview-screen.test.ts
+    - apps/dashboard/src/screens/dashboard-sales-screen.test.ts
     - apps/dashboard/src/screens/orders-screen.test.ts
     - apps/dashboard/src/screens/login-screen.test.ts
     - apps/dashboard/src/screens/access-roles-screen.test.ts

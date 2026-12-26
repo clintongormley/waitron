@@ -185,7 +185,7 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
   },
   "eu-ES": {
     "help.deferred_close":
-      "Kontua geroago, Waitronetik kanpo, ordainduko duen bezeroarentzat. Baieztatzean kontua behin betiko ixten da fakturarekin, beste ordainketarik erregistratu gabe. Aurretik egindako ordainketak mantentzen dira. Paneleko Salmentak eta diru-bilketa orrian aukeratu Deskargatu kontabilitaterako (XLSX). Kontu hauek berezko orrian agertzen dira.",
+      "Kontua geroago, Waitronetik kanpo, ordainduko duen bezeroarentzat. Baieztatzean kontua behin betiko ixten da fakturarekin, beste ordainketarik erregistratu gabe. Aurretik egindako ordainketak mantentzen dira. Paneleko «Salmentak eta kobrantzak» orrian aukeratu «Deskargatu kontabilitaterako (XLSX)». Kontu hauek berezko orrian agertzen dira.",
     "help.payment":
       "Aukeratu zenbateko bat, zati berdin bat, platerak edo falta den guztia. Mahai batean, «Banatu zati berdinetan» aukeran − eta + erabiliz ezartzen da mahaikide kopurua. Mostradorean, zenbatek ordaindu behar duten galdetzen da. Zati bat kobratu ondoren, jarraitu hurrengo mahaikidearekin.",
     "help.give_money_back":
