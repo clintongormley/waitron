@@ -4,9 +4,10 @@ import { constants, realpathSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import { execFileSync, spawnSync } from "node:child_process";
 import { lstat, readFile as readText } from "node:fs/promises";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
+import { join } from "node:path";
 import { diskRecoveryKeyPassphrase } from "./disk-recovery-key.mjs";
-import { HOST_ROOT, createDiskRecoveryStore } from "./disk-key.mjs";
+import { HOST_ROOT, createDiskRecoveryStore, hostFileIo } from "./disk-key.mjs";
 
 const MASTER_TOKEN = "waitron-master-key";
 const DISK_SLOT = /^(?:[0-9]|[12][0-9]|3[01])$/;
@@ -46,6 +47,30 @@ export function masterSlotTokens(metadata) {
 
 const diskRefused = () =>
   Object.assign(new Error("disk_start.refused"), { code: "disk_start.refused" });
+
+/** Every key on a disk whose header holds no half-done change to a chip key. */
+function diskKeys(metadata) {
+  const slots = masterSlotTokens(metadata);
+  const chips = Object.entries(metadata.tokens)
+    .filter(([, token]) => token.type === "systemd-tpm2")
+    .map(([tokenId, token]) => ({ ...token, tokenId, slot: token.keyslots[0] }));
+  const chipSlots = chips.flatMap((token) => token.keyslots);
+  const installerSlots = Object.keys(metadata.keyslots).filter(
+    (slot) => !chipSlots.includes(slot) && !slots.some((master) => master.slot === slot),
+  );
+  if (
+    chips.length < 1 ||
+    chips.length > 2 ||
+    chips.some((token) => token.keyslots.length !== 1) ||
+    new Set(chipSlots).size !== chips.length ||
+    installerSlots.length !== 1 ||
+    slots.length !==
+      Object.values(metadata.tokens).filter((token) => token.type === MASTER_TOKEN).length ||
+    new Set(slots.map(({ slot }) => slot)).size !== slots.length
+  )
+    throw diskRefused();
+  return { chips, slots, installerSlot: installerSlots[0] };
+}
 
 /**
  * @param {{keySlots:number, tpmSlots:number, masterSlots?:number, emptyPassword:boolean, openedBy:string|null}} state
@@ -196,6 +221,7 @@ export async function startDisk({
   inspect = () => inspectEncryptedHostState({ hostRoot }),
   command = runDiskCommand,
   openedBy = () => readDiskOpening({ ownerUid }),
+  locked = withTagLock,
 } = {}) {
   const refused = () =>
     Object.assign(new Error("disk_start.refused"), { code: "disk_start.refused" });
@@ -239,6 +265,11 @@ export async function startDisk({
     };
   };
   const store = createDiskRecoveryStore({ hostRoot, ownerUid, inspectHostState: inspect });
+  if (!checkOnly) {
+    const chipKeys = chipKeyDisk({ hostRoot, ownerUid, inspect, command, diskUuid });
+    if ((await chipKeys.readNote()) && (await openedBy()) === "chip")
+      await locked(chipKeys.finishChange);
+  }
   let state = await readState();
   const action = diskStartupAction(state);
   if (checkOnly && action !== "ready") throw refused();
@@ -321,24 +352,8 @@ export async function changeDiskMasterSlot(
   const metadata = JSON.parse(
     await run("cryptsetup", ["luksDump", "--dump-json-metadata", device]),
   );
-  const slots = masterSlotTokens(metadata);
+  const { slots, installerSlot } = diskKeys(metadata);
   const occupied = (slot) => Object.hasOwn(metadata.keyslots, slot);
-  const chips = Object.values(metadata.tokens).filter((token) => token.type === "systemd-tpm2");
-  const chipSlots = chips.flatMap((token) => token.keyslots);
-  const installerSlots = Object.keys(metadata.keyslots).filter(
-    (slot) => !chipSlots.includes(slot) && !slots.some((master) => master.slot === slot),
-  );
-  if (
-    chips.length < 1 ||
-    chips.length > 2 ||
-    chips.some((token) => token.keyslots.length !== 1) ||
-    new Set(chipSlots).size !== chips.length ||
-    installerSlots.length !== 1 ||
-    slots.length !==
-      Object.values(metadata.tokens).filter((token) => token.type === MASTER_TOKEN).length ||
-    new Set(slots.map(({ slot }) => slot)).size !== slots.length
-  )
-    throw diskRefused();
   const current = slots.find((slot) => slot.masterKeyId === masterKeyId && slot.boxId === boxId);
   const latestPublication = Math.max(0, ...slots.map((slot) => slot.published));
   const checked = async (args, secret, otherSecret) => {
@@ -383,7 +398,7 @@ export async function changeDiskMasterSlot(
   try {
     const store = createDiskRecoveryStore({ hostRoot, ownerUid, inspectHostState: inspect });
     await store.withKey({ diskUuid }, async (installer) => {
-      await verify(installerSlots[0], installer);
+      await verify(installerSlot, installer);
       const removeSlot = async (old) => {
         if (occupied(old.slot)) {
           await checked(
@@ -454,6 +469,170 @@ export async function changeDiskMasterSlot(
   } finally {
     key?.fill(0);
   }
+}
+
+/**
+ * Runs `work` under the lock that waitron-box.sh holds while the name tag or a master key changes.
+ * @template T @param {() => Promise<T>} work @returns {Promise<T>}
+ */
+export async function withTagLock(work, { folder = "/run/waitron-box-state" } = {}) {
+  await fs.mkdir(folder, { recursive: true, mode: 0o700 });
+  const handle = await fs.open(join(folder, "tag.lock"), "a", 0o600);
+  try {
+    // The lock belongs to the open file, which this process shares, so it outlives the tool.
+    const { status } = spawnSync("flock", ["-w", "15", "3"], {
+      stdio: ["ignore", "ignore", "ignore", handle.fd],
+    });
+    if (status !== 0) throw diskRefused();
+    return await work();
+  } finally {
+    await handle.close();
+  }
+}
+
+function chipKeyDisk({ hostRoot, ownerUid, inspect, command, diskUuid }) {
+  const device = `/dev/disk/by-uuid/${diskUuid}`;
+  const notePath = join(hostRoot, "chip-key-change.json");
+  const store = createDiskRecoveryStore({ hostRoot, ownerUid, inspectHostState: inspect });
+  const run = async (name, args, secret) => {
+    const { status, stdout } = await command(name, args, secret);
+    if (status !== 0) throw diskRefused();
+    return stdout;
+  };
+  const withInstaller = (name, args) =>
+    store.withKey({ diskUuid }, async (key) => {
+      await run(name, args, diskRecoveryKeyPassphrase(key));
+    });
+  const readHeader = async () =>
+    JSON.parse(await run("cryptsetup", ["luksDump", "--dump-json-metadata", device]));
+  const killSlot = (slot) =>
+    withInstaller("cryptsetup", [
+      "luksKillSlot",
+      "--batch-mode",
+      "--key-file",
+      "/proc/self/fd/3",
+      device,
+      slot,
+    ]);
+  const removeToken = (tokenId) =>
+    run("cryptsetup", ["token", "remove", "--token-id", tokenId, device]);
+  const removeNote = async () => {
+    await fs.unlink(notePath);
+    await hostFileIo.syncDirectory(hostRoot);
+  };
+  // A note that cannot be read explains nothing, and the disk check then judges the header alone.
+  const readNote = async () => {
+    try {
+      const note = JSON.parse(await readText(notePath, "utf8"));
+      return note.version === 1 && note.diskUuid === diskUuid && Array.isArray(note.keep)
+        ? note
+        : null;
+    } catch {
+      return null;
+    }
+  };
+  return {
+    readHeader,
+    readNote,
+    removeNote,
+    async writeNote(note) {
+      const next = `${notePath}.next`;
+      await fs.writeFile(next, JSON.stringify({ version: 1, diskUuid, ...note }), { mode: 0o600 });
+      await hostFileIo.syncFile(next);
+      await fs.rename(next, notePath);
+      await hostFileIo.syncDirectory(hostRoot);
+    },
+    async removeKey({ slot, tokenId }) {
+      await killSlot(slot);
+      await removeToken(tokenId);
+    },
+    async addKey(registers) {
+      // Register 15 is given as the start found it: unlock.sh changes it once the disk is open.
+      await withInstaller("systemd-cryptenroll", [
+        "--unlock-key-file=/proc/self/fd/3",
+        "--tpm2-device=auto",
+        `--tpm2-pcrs=5+7+8:sha256=${registers[8]}+9:sha256=${registers[9]}+15:sha256=${"0".repeat(64)}`,
+        device,
+      ]);
+    },
+    async finishChange() {
+      const note = await readNote();
+      if (!note) return;
+      const { keyslots, tokens } = await readHeader();
+      const chips = Object.entries(tokens).filter(([, token]) => token.type === "systemd-tpm2");
+      const named = Object.values(tokens).flatMap((token) => [...token.keyslots, token.slot]);
+      const unnamed = Object.keys(keyslots).filter((slot) => !named.includes(slot));
+      const added = unnamed.filter((slot) => !note.keep.includes(slot));
+      // The installer's slot is the only one that rightly has no token.
+      if (
+        unnamed.length - added.length !== 1 ||
+        !chips.some(([, token]) => token.keyslots.includes(note.running))
+      )
+        return;
+      for (const slot of added) await killSlot(slot);
+      for (const [tokenId, token] of chips)
+        if (token.keyslots.length === 0) await removeToken(tokenId);
+      await removeNote();
+    },
+  };
+}
+
+/** The chip key whose registers are the ones this start left in the chip. */
+async function runningChipKey(chips, readFile) {
+  if (chips.length === 1) return chips[0];
+  const values = await Promise.all(
+    [5, 7, 8, 9].map((register) => readFile(`/sys/class/tpm/tpm0/pcr-sha256/${register}`, "utf8")),
+  );
+  const sha256 = (...parts) => createHash("sha256").update(Buffer.concat(parts)).digest();
+  const start = Buffer.alloc(32);
+  const registers = sha256(...values.map((value) => Buffer.from(value.trim(), "hex")), start);
+  // TPM2_PolicyPCR over the sha256 bank: command code, one selection, then registers 5, 7, 8, 9, 15.
+  const selection = Buffer.from("0000017f00000001000b03a08300", "hex");
+  const policy = sha256(start, selection, registers).toString("hex");
+  const matches = chips.filter((chip) => chip["tpm2-policy-hash"] === policy);
+  if (matches.length !== 1) throw diskRefused();
+  return matches[0];
+}
+
+/**
+ * Replaces the chip key of the system that is not running. `registers` holds that system's
+ * registers 8 and 9 as lowercase hex; 5 and 7 are taken from the chip.
+ * @param {{registers:{8:string, 9:string}}} input
+ */
+export async function changeOtherChipKey(
+  { registers },
+  {
+    hostRoot = HOST_ROOT,
+    ownerUid = 0,
+    inspect = () => inspectEncryptedHostState({ hostRoot }),
+    command = runDiskCommand,
+    openedBy = () => readDiskOpening({ ownerUid }),
+    locked = withTagLock,
+    readFile = readText,
+  } = {},
+) {
+  if (![registers[8], registers[9]].every((value) => /^[0-9a-f]{64}$/.test(value)))
+    throw diskRefused();
+  if ((await openedBy()) !== "chip") throw diskRefused();
+  const { diskUuid } = await inspect();
+  const disk = chipKeyDisk({ hostRoot, ownerUid, inspect, command, diskUuid });
+  await locked(async () => {
+    await disk.finishChange();
+    const metadata = await disk.readHeader();
+    const { chips, slots } = diskKeys(metadata);
+    // systemd-cryptenroll picks the slot, and could pick one that a master key has only reserved.
+    if (slots.some(({ bound }) => !bound)) throw diskRefused();
+    const running = await runningChipKey(chips, readFile);
+    const other = chips.find((chip) => chip !== running);
+    // The wiped slot is left out: systemd-cryptenroll may give its number to the new key.
+    const keep = Object.keys(metadata.keyslots).filter((slot) => slot !== other?.slot);
+    await disk.writeNote({ running: running.slot, keep });
+    if (other) await disk.removeKey(other);
+    await disk.addKey(registers);
+    // The tool succeeds without adding a key when it finds the same registers already enrolled.
+    if (diskKeys(await disk.readHeader()).chips.length !== 2) throw diskRefused();
+    await disk.removeNote();
+  });
 }
 
 export async function readDiskOpening({ path = "/run/waitron-disk-opened", ownerUid = 0 } = {}) {
