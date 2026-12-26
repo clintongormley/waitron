@@ -653,11 +653,10 @@ it("keeps the departments and their hours distinct after one closes", async () =
     cutoverChanges: [],
   };
   await shift(venue.nodeId, ana, day, "12:00");
+  const ids: string[] = [];
   for (const [index, name] of ["Restaurant", "Deli"].entries()) {
     const [dept] = await db.insert(departments).values({ name, tradingName: name }).returning();
-    await withTransaction(db, (tx) =>
-      saveTipChoice(tx, dept!.id, day, { method: "hours", from: day, personIds: [ana] }),
-    );
+    ids.push(dept!.id);
     const { orderId } = await seedOpenOrder(db, venue, index + 1);
     const at = day + "T1" + (index + 1) + ":00:00.000Z";
     await seedBillPayment(
@@ -679,6 +678,13 @@ it("keeps the departments and their hours distinct after one closes", async () =
     });
   }
   const read = () => accountantTips(db, input, day, undefined, "en");
+  const share = (id: string) =>
+    withTransaction(db, (tx) =>
+      saveTipChoice(tx, id, day, { method: "hours", from: day, personIds: [ana] }),
+    );
+  await share(ids[1]!);
+  expect((await read())?.rows.slice(1, 3).map((row) => row[2])).toEqual(["Ana", "Not shared out"]);
+  await share(ids[0]!);
   const before = await read();
   await db.update(departments).set({ active: false }).where(eq(departments.name, "Deli"));
   const after = await read();

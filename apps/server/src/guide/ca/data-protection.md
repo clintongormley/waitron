@@ -313,10 +313,11 @@ el registre diari de jornada que exigeix la llei.
 - Dades — hores d’entrada i sortida i d’inici i fi de cada pausa, dispositiu de registre si n’hi ha,
   autor de cada anotació, correccions amb el motiu i qui les ha demanat, aprovat, rebutjat o
   impugnat, i adreça electrònica de cada recordatori.
+  Per a les propines, Waitron fa servir les dates de cada persona a les llistes dels departaments i calcula la seva part segons les vendes i les hores.
 - Destinataris — el proveïdor de correu que lliura els recordatoris a qui no ha fitxat l’entrada o
   la sortida. Per llei el registre ha d’estar a disposició dels treballadors, els seus representants
   legals i la Inspecció de Treball.
-  Si comparteixes el fitxer amb la gestoria, el full **Propines** inclou els noms del personal, les propines i les hores que compten per al repartiment.
+  Si comparteixes amb la gestoria el fitxer de **Descarrega per a la gestoria (XLSX)** de **Vendes i cobraments**, el full **Propines** inclou els noms del personal, les propines i les hores que compten per al repartiment.
 - Conservació — quatre anys, per llei.
 - Seguretat — Waitron rebutja els canvis i les supressions d’anotacions desades. Amb el mòdul
   laboral espanyol activat, la còpia de dades de cada persona inclou el registre de jornada en PDF i
