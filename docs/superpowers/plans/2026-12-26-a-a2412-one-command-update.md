@@ -22,7 +22,7 @@ Approved page: `~/waitron-campaign/a2412-plan.md`; its tests: `a2412-evidence.md
 ## Read this first
 
 1. **No restaurant can use it when it lands, because no box can be installed from the USB stick yet.** The installer refuses every machine except our emulator (Read: `install-dev.sh:6`). The B3 item must lift that, and no lane has that work queued (Ran: searched the lanes' queues).
-2. **Nobody can log in on such a box to type the command.** `deploy/box` creates no login (Ran: `git grep`). B3 has designed one (§11) but not built it. Before the first restaurant we need that login, or PR 4.
+2. **Nobody can log in on such a box to type the command.** `deploy/box` creates no login (Ran: `git grep`). B3 has designed one (§11) but not built it. B3's build order puts that login after go-live (§19). It must move before it, or a button for an administrator on Box status, through the host service that exists, replaces it. **PR B waits for the watcher's choice;** PR A does not.
 3. **One mechanism differs from the approved page. What the owner sees does not.** The page has the box tell the *machine* "start the copy, once". Instead, Debian's own signed start program keeps that note in a small file on our disk. It works on machines that ignore their start order (P48), and the box always knows whether it is on trial (E17). So building **need not wait for the Lenovo trial**.
 
 ## What works when it lands
@@ -40,7 +40,7 @@ On a box installed from the USB stick, in our emulator until point 1 is lifted, 
 | After the restart: `System of 25 December 2026. All checks passed.` | On the box's screen, and in `waitron.sh status` |
 | Or: `The update did not work: Docker did not start. This box is running its old system of 25 November 2026.` | They need do nothing: the box is selling again. The copy's log is kept for us |
 
-`waitron.sh update-system back` tries the other system in the same way. It is for a fault our checks do not see. If the old system cannot run today's Waitron, the box returns by itself.
+`waitron.sh update-system back` tries the other system in the same way. It is for a fault our checks do not see. First it copies into the old system what Waitron upgrades write to the system part, not to `/opt`: `/usr/local/lib/waitron`, Waitron's services and the print agent's AppArmor profile, and the Wi-Fi and Bluetooth settings. If the old system cannot run today's Waitron, the box returns by itself.
 
 ## How the box is laid out
 
@@ -54,14 +54,15 @@ search --no-floppy --fs-uuid --set=root <boot part>
 load_env --skip-sig --file /usual.env system
 load_env --skip-sig --file /once.env system
 set start=$system
-load_env --skip-sig --file /usual.env system
+unset system
 save_env --file /once.env system
 linux /$start/vmlinuz … rootflags=subvol=@rootfs-$start … panic=30 rd.waitron.system=$start
 initrd /$start/initrd.img
 boot
+reboot
 ```
 
-`once.env` says what to start now. The menu sets it back to `usual.env` **before** it starts anything, so a power cut or a freeze always leads to the usual system. "On trial" means the running system is not the one in `usual.env`. A damaged `once.env` counts as missing.
+`once.env` says what to start now. The menu blanks it **before** it starts anything, so a power cut or a freeze always leads to the usual system. "On trial" means the running system is not the one in `usual.env`. A blank or damaged `once.env` counts as missing. `usual.env` decides who won: if the running system is the one the open trial names and is also the usual one, the update was accepted; otherwise it failed. The last line, `reboot`, is for a copy whose kernel does not load. **Ran** (reader): without it the menu sat there until stopped after 70 seconds; with it the old system was running after 34.
 
 **Ran**, in an emulated PC with Secure Boot on and an emulated chip, using Debian's own signed files: the second system started once; the power was cut; the first came back. Made usual and cut again, the second came back. With a damaged `once.env` the usual system still started, with its disk opened by the chip.
 
@@ -77,11 +78,11 @@ All in one script on the host; the ordinary work of a sale is never touched. A s
 | 2. Copy | Delete the old spare system, its chip key and boot folder, then `btrfs subvolume snapshot /@rootfs-a /@rootfs-b` | Power cut | The running system starts. The next run deletes the half copy |
 | 3. Fetch | In the copy: sources for that date, then `apt-get update` and `apt-get -y --download-only dist-upgrade`; three tries, 20 minutes each | No internet, or Debian's store of past versions is down | `Could not download the update.` Stops |
 | 4. Install | `apt-get -y dist-upgrade` without internet, `dpkg --audit`, `apt-get -y autoremove` | A package fails, or hangs (30 minute limit) | `<package> could not be installed.` Stops |
-| 5. Start-up files | One `dracut --force --no-hostonly`, then copy the newest kernel and image to `/boot/b` and empty the journal; change the system name in the copy's `fstab`; write the date | Boot part full | Stops |
+| 5. Start-up files | One `dracut --force --no-hostonly` that names the copy's newest kernel version, as `build.sh` does (without it, dracut builds for the running kernel); if the copy installed no kernel, use the running system's. Then copy the newest kernel and image to `/boot/b` and empty the journal; change the system name in the copy's `fstab`; write the date | Boot part full | Stops |
 | 6. Disk key | Work out registers 8 and 9 for the copy, add its chip key | This start cannot be reproduced from its own record | Stops. No weaker key is made |
 | 7. Ask, restart | `Type yes`; copy Wi-Fi and Bluetooth settings again; `once.env` = b; `sync`; `reboot` | Power cut | Before `once.env`: old system. After it: the trial runs |
 | 8. Trial | `waitron-system-trial.service`, ten minutes | Does not start; or starts, but Waitron does not | Restarts into the old system (below) |
-| 9. Accept | `once.env` = b, then `usual.env` = b, both in place | Power cut | Between the two: one more trial. After both: the new system. Never neither: each change sits in one disk sector |
+| 9. Accept | `usual.env` = b, in place, then close the trial's record | Power cut | Before it: the old system. After it: the new one, even if the record still says "trial". Never neither: the change sits in one disk sector |
 
 **The copy's changes happen behind a wall:** `unshare --mount --pid --fork chroot`, with its own `/proc` and `/dev`, no `/sys`, no real `/boot`, `/opt` or sales data, and a `policy-rc.d` that starts no service. It runs under `nice` and `ionice`. `INITRD=No` stops packages building start-up images; step 5 builds one.
 
@@ -90,7 +91,7 @@ All in one script on the host; the ordinary work of a sale is never touched. A s
 **Going back:**
 
 - The copy does not start: `panic=30` restarts it after a crash. For a disk the chip will not open, `unlock.sh` compares `rd.waitron.system` with `usual.env` and, on a trial, restarts instead of asking for the master key. A complete freeze needs the power button, as the approved page says.
-- It starts but a check fails: the service has `TimeoutStartSec=600` and `FailureAction=reboot`.
+- It starts but a check fails, or a disk part does not mount: `unlock.sh` writes `/run/waitron-trial` when this is a trial, and the service has `ConditionPathExists=/run/waitron-trial`, `DefaultDependencies=no`, `IgnoreOnIsolate=yes`, `WantedBy=sysinit.target`, `TimeoutStartSec=600` and `FailureAction=reboot-force`. **Ran** (reader): an ordinary service never started after a failed mount, and the box stayed in emergency mode; this one restarted it, and without the marker left the box alone.
 - The old system then finds the trial still open in `/opt/waitron.system-update.json`, records the reason there, and shows it.
 
 **Left out on purpose.** Docker stays at its version: its package source is set aside in the copy, and versions come with PR 4's signed file. The start program does not change. No watchdog setting unless the Lenovo shows a working timer. No Debian 14: this command stays on 13 until 14 exists and Docker supports it.
@@ -121,7 +122,7 @@ The chip opens the disk only if the start looks exactly as recorded. The box wor
 
 - One lock, `/opt/waitron.upgrade.lock`, for this command, a Waitron upgrade, `reset` and `restore`. It is on the shared part, so both systems see it.
 - The lock ends at a restart, so an open trial also counts: `waitron.sh` refuses an upgrade, a reset or a second update while `waitron.system-update.json` says "trial"; this command refuses while a Waitron upgrade waits for "restore" or "keep".
-- The trial service takes the lock until it accepts or restarts.
+- The trial service does **not** take the lock: Docker and Waitron need `upgrade-restart.sh` to start, and it refuses while another process holds it (**Ran**, reader: exit 75). The open trial already refuses the other commands.
 
 ## Tasks
 
@@ -129,14 +130,14 @@ Two pull requests. Each leaves main working. None waits for the Lenovo trial.
 
 ### PR A: Room for two systems on the disk · `feat/a-a2412-two-systems`
 
-Usable by itself: a stick-installed box starts through Debian's signed start program, so Secure Boot can stay on, and packages can no longer break its disk key. It must come before the first real box, because the layout cannot be changed afterwards without reinstalling.
+Nobody can use it until B3's installer accepts real machines. Then a stick-installed box starts through Debian's signed start program, so Secure Boot can stay on, and packages can no longer break its disk key. It must come before the first real box, because the layout cannot be changed afterwards without reinstalling.
 
 - [ ] **A1. One chip key per system.** `scripts/box/disk-start.mjs`, `disk-start.test.mjs`. Accept one or two chip keys (`keySlots = 1 + chip keys + master keys`) and `/@rootfs-a` or `/@rootfs-b`; keep refusing the rest. Failing tests first:
   - `starts with a second chip key for the other system`: today this is refused, and the box restarts for ever.
   - `starts from the second system part`.
   - `refuses three chip keys` and `refuses two chip keys while the empty password still opens the disk`: the check is still a check.
   - `changing the master key keeps both chip keys`: otherwise the other system can no longer start.
-- [ ] **A2. The layout.** `install-dev.sh`, `firmware-image.sh`, `build.sh`, `installed-start.test.mjs`, `installer-presentation.test.mjs`. Five parts become six (`@rootfs-a`, `@opt`); `/boot/a`; the menu above beside Debian's `shimx64.efi` (as `BOOTX64.EFI`), `grubx64.efi` and `mmx64.efi`, which `build.sh` takes out of `shim-signed`, `shim-helpers-amd64-signed` and `grub-efi-amd64-signed`; the stick starts the same way. `RequiresMountsFor=/opt` on the two disk services, which run Node from there. Copy shim's licence into `/app/third-party/`. Tests, run against the real script text with stub commands: `the installer writes a menu that resets the start-once note before it starts a system`; `the shared part is mounted before the disk key check`.
+- [ ] **A2. The layout.** `install-dev.sh`, `firmware-image.sh`, `build.sh`, `installed-start.test.mjs`, `installer-presentation.test.mjs`. Five parts become six (`@rootfs-a`, `@opt`); `/boot/a`; the menu above beside Debian's `shimx64.efi` (as `BOOTX64.EFI`), `grubx64.efi` and `mmx64.efi`, which `build.sh` takes out of `shim-signed`, `shim-helpers-amd64-signed` and `grub-efi-amd64-signed`; the stick starts the same way. `RequiresMountsFor=/opt` on the two disk services, which run Node from there. Copy shim's licence into `/app/third-party/`. Tests, run against the real script text with stub commands: `the installer writes a menu that blanks the start-once note before it starts a system, and restarts when the kernel does not load`; `the shared part is mounted before the disk key check`.
 - [ ] **A3. The emulator.** `bench/box-installer/run.mjs`, `scripts/box/recipe-setup.mjs`, `recipe-setup.test.mjs`. Switch to the firmware with Microsoft's keys and Secure Boot on (`OVMF_CODE_4M.secboot.fd`, `OVMF_VARS_4M.ms.fd`, both in the `ovmf` package already used); new paths at `run.mjs:492` and `:586`; six areas; one or two chip keys. Run the existing install, power-cut and Waitron-upgrade cases, and put their results in the PR.
 - [ ] **A4. Docs.** Dated pointers in the B3 design (§6, §7.4, §8), `bench/box-installer/README.md`, `docs/backlog/box.md`.
 
@@ -144,15 +145,15 @@ Usable by itself: a stick-installed box starts through Debian's signed start pro
 
 - [ ] **B1. Work out the key.** New `scripts/box/system/start-record.mjs` and test, with a real recorded start from the emulator as fixture. `reproduces the running start's registers from its own record`; `works out the other system's registers` (expected values taken from the chip after that system really started, not from our own sum); `refuses a record with an entry it does not know`; `refuses when a file changed since the start`.
 - [ ] **B2. The other system's key.** In `disk-start.mjs`: add the key, record its slot. `wipes only keys that are not the running system's`; `a cut between adding and recording leaves the running system's key`; `refuses when the master key opened the disk`.
-- [ ] **B3. Make the copy.** New `scripts/box/system/copy.sh` and `update.mjs`, steps 1 to 6. `a package that fails leaves the running system and deletes the copy`; `no internet is reported as a download failure`; `refuses without enough free space`; `refuses while a Waitron upgrade waits`; `refuses a date older than the system's`; `the copy's package sources name the date and rank the ordinary servers below it` (emulator case 1 shows the real choice).
-- [ ] **B4. Try, accept, return.** New `trial.mjs` and `deploy/box/waitron-system-trial.service`; `unlock.sh`; `build.sh`. `accepts only when every check that passed before passes again`; `a check that already failed before does not fail the trial`; `changes the start notes in place` (same file, same length: a rename is what GRUB does not see); `recreates a damaged once.env`; `the old system reports the trial's reason`; `a refused disk on a trial restarts and never asks for the master key`; and its opposite, `a refused disk on the usual system still asks for the master key`.
+- [ ] **B3. Make the copy.** New `scripts/box/system/copy.sh` and `update.mjs`, steps 1 to 6. `a package that fails leaves the running system and deletes the copy`; `no internet is reported as a download failure`; `refuses without enough free space`; `refuses while a Waitron upgrade waits`; `refuses a date older than the system's`; `the copy's package sources name the date and rank the ordinary servers below it` (emulator case 1 shows the real choice); `an update without a new kernel uses the running system's`; `the start-up image is built for the copy's kernel, not the running one`.
+- [ ] **B4. Try, accept, return.** New `trial.mjs` and `deploy/box/waitron-system-trial.service`; `unlock.sh`; `build.sh`. `a trial with a failing mount returns` (the service's start-up order, run in systemd in a container); `accepts only when every check that passed before passes again`; `a check that already failed before does not fail the trial`; `changes the start notes in place` (same file, same length: a rename is what GRUB does not see); `recreates a damaged once.env`; `the old system reports the trial's reason`; `a refused disk on a trial restarts and never asks for the master key`; and its opposite, `a refused disk on the usual system still asks for the master key`.
 - [ ] **B5. The verb.** `deploy/waitron.sh`: `update-system <date>`, `update-system back`, a line in `status`, refusals during a trial, and the new files in `fetch_upgrade_driver` and `install_upgrade_driver` (a file missing there never reaches a box). `scripts/waitron-sh.test.mjs`.
 - [ ] **B6. The emulator cases** in `run.mjs` and a new `bench/box-installer/system-update.mjs`, each on a box holding one sale:
   1. Update to a newer date: accepted, and the sale and its fiscal record are unchanged.
   2. Waitron stopped in the copy: back on the old system within the limit, with the reason.
   3. Power cut during step 4, and again while the trial runs: old system both times.
-  4. A copy with a wrong key: old system, no question for the master key.
-  5. Upgrade Waitron after an accepted update, then `back`: the old system runs today's Waitron. **This is the proof the approved page asks for.**
+  4. A copy with a wrong key; a copy with a disk part that does not mount; a copy without its kernel: old system each time, no question for the master key.
+  5. Upgrade Waitron after an accepted update, the upgrade also changing one host script, then `back`: the old system has that script, and runs today's Waitron. **This is the proof the approved page asks for.**
 - [ ] **B7. Docs.** `deploy/README.md` (the command and what each message means), B3 design §14, `docs/backlog/box.md`, `docs/backlog.md`.
 
 ## Rehearsal without a real box
@@ -168,15 +169,11 @@ Usable by itself: a stick-installed box starts through Debian's signed start pro
 | **Read only** | Everything about our own scripts: line numbers above are from `origin/main` at `598c579f1e` |
 | **Not proven** | Any real machine: its firmware, chip, restart timer, and a disk that loses its last writes at a real power cut (killing the emulator does not). A whole Waitron box through this command. An old system running a newer Waitron (B6 case 5). How long steps 3 to 5 take while a restaurant sells. That 6 GB is enough |
 
-## What the Lenovo trial decides
+## What the Lenovo decides
 
-Steps: `~/waitron-campaign/a2412-lenovo-trial.md`. It no longer decides which start program we use, so both pull requests can be built now. It decides whether the box may be offered on **real** machines:
+Both pull requests can be built without it. Three facts need a real machine before the command is offered on one: that GRUB can write its note through real firmware, that a real chip's record can be replayed, and whether the restart timer works (if so, one line, `RuntimeWatchdogSec=`, joins PR B). **Recommended:** we check all three over the network on the Debian already on the Lenovo, with a few restarts and nothing erased (Assumed possible; needs the owner's go). The erasing trial he approved belonged to the machine's own "start this once" note, which this plan no longer uses. Both are in `~/waitron-campaign/a2412-lenovo-trial.md`.
 
-- **Start once and return, on real firmware.** If it fails, PR B does not reach a real box until we know why.
-- **The key worked out beforehand, on a real chip.** If it differs, the command would always return to the old system: safe, but useless.
-- **The restart timer.** If it works, one line (`RuntimeWatchdogSec=`) is added to PR B.
-
-After PR B, one update on a real box that was installed from the stick is still needed before the first restaurant.
+After PR B, one update on a real box installed from the stick, with the plug pulled twice, is still needed before the first restaurant.
 
 ## Land-check
 
@@ -212,7 +209,7 @@ files:
 
 ```
 Land-check:
-product: 480-820
+product: 700-1250
 tests: 420-850
 files:
 - scripts/box/system/*
@@ -238,4 +235,4 @@ files:
 
 ## Questions for the owner
 
-None for the design. The two points at the top (no real box can be installed yet; nobody can log in on one) are work for the B3 item, which the watcher should queue before the first restaurant.
+For the design, none. For the Lenovo: the check that erases nothing, or the trial that erases it. For the watcher: queue the installer for real machines before PR B, and choose the login or a Box status button.
