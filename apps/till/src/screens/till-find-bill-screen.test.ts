@@ -5033,6 +5033,12 @@ it.each(tipRefundScenarios)(
           ? "€2.00 refunded on the separate card terminal"
           : "€5.00 refunded on the card",
       );
+    if (mode === "manual") {
+      const notices = fetcher.mock.calls
+        .filter(([url]) => String(url).endsWith("/terminal-refund"))
+        .map(([, init]) => JSON.parse(String(init?.body)) as { amount?: string | null });
+      expect(notices).toEqual(expect.arrayContaining([{ amount: "2.00" }, { amount: null }]));
+    }
     const payouts = fetcher.mock.calls
       .filter(([url]) => String(url).endsWith("/refunds"))
       .map(([url, init]) => ({

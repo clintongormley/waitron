@@ -108,6 +108,7 @@ const CARD_WAITING: InvoiceCorrectionView = {
 function fakeApi() {
   return {
     getInvoiceCorrection: vi.fn(async (): Promise<InvoiceCorrectionView> => OPEN),
+    terminalRefund: vi.fn(async () => ({ notice: null })),
     getRefundableTenders: vi.fn(async (): Promise<RefundableTender[]> => TENDERS),
     fileInvoiceCorrection: vi.fn<TillApi["fileInvoiceCorrection"]>(async () => ({
       ...OPEN,
@@ -1534,8 +1535,10 @@ describe("a card", () => {
 
     press(el, "card");
     await vi.waitFor(() => expect(root(el).querySelector("[data-terminal]")).not.toBeNull());
+    expect(api.terminalRefund).toHaveBeenCalledWith("sale-1", "6.05", true);
     foot(el).querySelector<HTMLElement>("[data-terminal-back]")!.click();
     await el.updateComplete;
+    expect(api.terminalRefund).toHaveBeenCalledWith("sale-1", null, true);
     expect(shown(el, "card")).toBe(true);
     expect(root(el).querySelector("[data-way=card-1]")).toMatchObject({ selected: true });
     expect(api.refundTransaction).not.toHaveBeenCalled();

@@ -143,7 +143,7 @@ export class TipRefund {
     public refusal?: string,
     public ending?: RefundEnding,
   ) {}
-  notice() {
+  notice(): import("lit/directive.js").DirectiveResult {
     return terminalNotice(
       this.api,
       this.bill,

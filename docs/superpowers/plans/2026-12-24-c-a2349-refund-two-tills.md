@@ -111,6 +111,8 @@ The cases that must refuse fail without the fix. Two card reader presses at once
 
 ## Limits
 
+**26 December 2026.** [A2446](2026-12-26-f-a2446-terminal-refund.md) adds a separate-terminal notice and counts refunds of held payments in the receipt check described below.
+
 - Once one person is at the hand-keyed step, a refund another person makes, by any method, no longer stops theirs: both go out (ran: 5.00 in cash, then 5.00 recorded from the terminal). The terminal's record is accepted only while its amount and dishes still fit the receipt; otherwise the box refuses it, though the money has left (ran: two of 20.00 on a 34.00 payment, and the same dish twice).
 - If the second read fails, the person sees the general line, and the next press is refused until a read works. At the hand-keyed step a failed read lets the press go on, as today.
 - A card reader press refused `invoice_correction.already_open` does not read the receipt again.

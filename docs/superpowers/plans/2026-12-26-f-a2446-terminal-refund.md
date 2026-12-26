@@ -15,17 +15,27 @@
 1. **Held money.** Include direct refunds of this bill’s held payments in `refundIdsOn` unless they failed, even when the payment is absent from the receipt. Keep A2349’s handling of advances, retries and parts of the same refund.
 2. **Notice.** When the separate-terminal instructions appear, the box remembers the person, amount and receipt in memory only. Anyone else starting a refund on that receipt sees “Ana is already refunding €5.00 on the separate terminal.” They can continue. Clear the notice on Record, Back, after 10 minutes or on restart.
 
-## Named tests · fail first
+## Checks as built · 26 December
 
-- `give-back-overpaid-close.test.ts` — “€2 of €7 stops a second €2 from an old window”. Allow a fresh read, a failed refund and another bill.
-- `give-back-api.test.ts` — “only another person on this receipt sees the notice” and “Record, Back, expiry and restart clear it”.
-- `give-back-dialog.test.ts` and `order-detail-dialog.test.ts` — “show Ana’s amount and let the second person refund”.
+- `give-back-overpaid-close.test.ts` checks the stale €2, a fresh read, another bill, sharing between till and Dashboard, clearing and expiry. Claude separately tried a declined refund. Restart was not exercised.
+- `give-back-api.test.ts` checks access outside the zone. The device inventory checks both till routes.
+- Till and Dashboard window tests check the message and continued refund. The terminal steps check the amount and clearing.
 
 ```
 Land-check:
 product: 0-200
 tests: 0-250
 files:
+- apps/server/src/till-api.profile-actions.test.ts
+- apps/till/src/screens/find-tip-sheet.ts
+- apps/till/src/screens/till-find-bill-screen.test.ts
+- apps/till/src/widgets/bill-refund-dialog*.ts
+- packages/ui/src/bill-money/terminal-notice.ts
+- packages/ui/src/i18n/bill-money-strings.ts
+- packages/ui/src/index.ts
+- docs/developers/shared-pieces.md
+- docs/developers/design-system.md
+- docs/superpowers/plans/2026-12-24-c-a2349-refund-two-tills.md
 - docs/backlog.md
 - apps/server/src/correction-payments.ts
 - apps/server/src/give-back*.ts

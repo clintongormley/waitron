@@ -251,8 +251,10 @@ export class TillBillRefundDialog extends LitElement {
 
   /** The payment given back from; the dialog is opened only with one. */
   @property({ attribute: false }) payment!: BillPaymentView;
-  /** A card keyed on a separate terminal: staff give it back on that terminal, then confirm. */
-  @property({ attribute: false }) noticeApi!: import("../api/client.js").TillApi;
+  @property({ attribute: false }) noticeApi!: Pick<
+    import("../api/client.js").TillApi,
+    "terminalRefund"
+  >;
   @property() billId = "";
   @property({ type: Boolean }) terminal = false;
   @property({ type: Boolean }) takesCash = false;

@@ -1532,11 +1532,13 @@ it("shares separate-terminal notices only with other staff on this receipt until
   expect((await till()).json.notice).toMatchObject({ amount: "3.00" });
   ok(await dashboard(tabId, null));
   expect(await till()).toEqual(none);
-  ok(await till("4.00", true));
-  expect((await dashboard()).json.notice).toMatchObject({ amount: "4.00" });
-  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.useFakeTimers({ toFake: ["performance", "Date"] });
   try {
-    vi.advanceTimersByTime(600_000);
+    ok(await till("4.00", true));
+    vi.advanceTimersByTime(599_000);
+    expect((await dashboard()).json.notice).toMatchObject({ amount: "4.00" });
+    vi.setSystemTime(Date.now() - 60_000);
+    vi.advanceTimersByTime(1000);
     expect(await dashboard()).toEqual(none);
   } finally {
     vi.useRealTimers();

@@ -837,7 +837,8 @@ describe("till-bill-refund-dialog: a card keyed on a separate terminal", () => {
   });
 
   it("says to give it back on the terminal first, then confirms it with the same amounts", async () => {
-    const el = await mount({ payment: cardWithTip });
+    const terminalRefund = vi.fn(async () => ({ notice: null }));
+    const el = await mount({ payment: cardWithTip, billId: "bill", noticeApi: { terminalRefund } });
     const asked = capture<RefundAsk>(el, "bill-refund-continue");
     await pick(el, "part");
     await type(el, "amount", "10");
@@ -865,6 +866,9 @@ describe("till-bill-refund-dialog: a card keyed on a separate terminal", () => {
       },
     ]);
     expect(text(button(el, "[data-refund-terminal-done]"))).toBe(t("bill_refund.terminal_done"));
+    expect(terminalRefund).toHaveBeenCalledWith("bill", "10.00", false);
+    el.remove();
+    expect(terminalRefund).toHaveBeenCalledWith("bill", null, false);
   });
 });
 

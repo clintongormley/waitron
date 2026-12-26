@@ -21,7 +21,7 @@ export async function terminalNotice(
   const notices = active.get(db) ?? new Map<string, Notice>();
   active.set(db, notices);
   const key = receipt + ":" + person;
-  const now = Date.now();
+  const now = performance.now();
   for (const [id, entry] of notices) if (entry.until <= now) notices.delete(id);
   if (amount === null) notices.delete(key);
   else if (amount !== undefined) {
