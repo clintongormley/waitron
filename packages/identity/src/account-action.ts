@@ -25,7 +25,11 @@ import { activateWithFirstPin, authorizePersonLoginChange, replacePersonPin } fr
 import { normalizeEmail, isValidEmail } from "./email.js";
 import { assertPasswordLength, hashPasswordAsync } from "./verify-password.js";
 import { assertPinLength, hashPinAsync } from "./verify-pin.js";
-import { startManagementSession, type ManagementSession } from "./management-session.js";
+import {
+  dashboardAddress,
+  startManagementSession,
+  type ManagementSession,
+} from "./management-session.js";
 import { foldForUniqueness } from "./fold.js";
 import { PERSONS_EMAIL } from "./person-constraints.js";
 
@@ -383,6 +387,14 @@ type RecoveryCode = {
   personId?: string;
 };
 
+function liveRecoveryCode(nowIso: string) {
+  return and(
+    isNull(accountActions.usedAt),
+    lte(accountActions.createdAt, nowIso),
+    gt(accountActions.codeExpiresAt, nowIso),
+  );
+}
+
 async function findRecoveryCode(
   tx: Transaction,
   input: RecoveryCode,
@@ -428,9 +440,7 @@ async function findRecoveryCode(
               eq(accountActions.purpose, purpose),
             ),
         purpose === "pin_recovery" ? isNotNull(persons.pinHash) : undefined,
-        isNull(accountActions.usedAt),
-        lte(accountActions.createdAt, nowIso),
-        gt(accountActions.codeExpiresAt, nowIso),
+        liveRecoveryCode(nowIso),
       ),
     )
     .limit(1);
@@ -543,14 +553,16 @@ export async function completePinRecoveryByCode(
   return personId;
 }
 
-export type AccountMailParams = { purpose: AccountActionPurpose; origin?: string };
+export type AccountMailParams = {
+  purpose: AccountActionPurpose;
+  origin?: string;
+  outsideReset?: true;
+};
 export async function queueAccountMail(
   tx: Transaction,
-  input: {
+  input: AccountMailParams & {
     personId: string;
-    purpose: AccountActionPurpose;
     requestedBy?: string;
-    origin?: string;
     now?: Date;
   },
 ): Promise<void> {
@@ -562,6 +574,7 @@ export async function queueAccountMail(
     requestedBy: input.requestedBy,
     params: {
       purpose: input.purpose,
+      ...(input.outsideReset ? { outsideReset: true } : {}),
       ...(input.origin === undefined ? {} : { origin: input.origin }),
     },
     now,
@@ -607,6 +620,7 @@ export async function queueAccountRecovery(
   await queueAccountMail(tx, {
     ...input,
     personId: person.id,
+    ...(dashboardAddress() !== null ? { outsideReset: true } : {}),
     purpose: person.status === "pending" ? "invitation" : purpose,
   });
   return true;
@@ -627,9 +641,25 @@ export async function issueQueuedAccountAction(
 ): Promise<IssuedAccountAction | null> {
   try {
     const [person] = await tx
-      .select({ pendingEmail: persons.pendingEmail })
+      .select({ pendingEmail: persons.pendingEmail, status: persons.status })
       .from(persons)
       .where(eq(persons.id, mail.personId));
+    if (mail.params.outsideReset) {
+      if (mail.params.purpose !== "password_reset" || person?.status !== "active") return null;
+      const now = input.now.toISOString();
+      const [live] = await tx
+        .select({ id: accountActions.id })
+        .from(accountActions)
+        .where(
+          and(
+            eq(accountActions.personId, mail.personId),
+            eq(accountActions.purpose, "password_reset"),
+            liveRecoveryCode(now),
+          ),
+        )
+        .limit(1);
+      if (live) return null;
+    }
     if (mail.params.purpose === "email_change" && !person?.pendingEmail) return null;
     return await issueAccountAction(tx, {
       personId: mail.personId,
