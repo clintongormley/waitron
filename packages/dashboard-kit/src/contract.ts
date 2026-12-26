@@ -309,8 +309,7 @@ export interface TableCodesProvider {
   ): Promise<"printed" | "no_address" | "no_tables">;
   /** Every receipt printer that is switched on. */
   readPrinters(): Promise<readonly TableCodesPrinter[]>;
-  /** Queues one label per table on that printer, in the order given, and answers how many: all of
-   *  them, or 0 when the box has no online address. */
+  /** Queues a label per table, in the order given, and answers how many: 0 with no online address. */
   printOn(printerId: string, tableIds: readonly string[]): Promise<number>;
   /** Ends the printed codes of the tables with these ids. */
   replace(tableIds: readonly string[]): Promise<void>;

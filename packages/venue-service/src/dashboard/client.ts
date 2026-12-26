@@ -321,13 +321,8 @@ export class VenueServiceApi {
     });
   }
 
-  async printTableCodesOn(printerId: string, tables: readonly string[]): Promise<number> {
-    const { queued } = await this.request<{ queued: number }>(
-      "/management-api/table-codes/print",
-      "POST",
-      { printerId, tables },
-    );
-    return queued;
+  printTableCodesOn(printerId: string, tables: readonly string[]): Promise<{ queued: number }> {
+    return this.request("/management-api/table-codes/print", "POST", { printerId, tables });
   }
 
   replaceTableCodes(tables: readonly string[]): Promise<void> {

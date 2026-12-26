@@ -45,12 +45,12 @@ export function printedOrResent(job: typeof printJobs | typeof reprintJob): SQL 
 
 /**
  * A document job not printed after {@link JOBS_WAITING_MS} ({@link LABELS_WAITING_MS} for a QR
- * label), or given up on (failed with no delivery attempts left) however recent, until a later job
- * standing in for it has printed: a resend of the same job; for a linked kitchen printout, a
- * Reprint on the same printer for every bill and station it is linked to, printed itself or through
- * a resend ({@link printedOrResent}); for a receipt, another receipt of the same sale on the same
- * printer. A drawer pulse never counts. The printer's alert ({@link printersInTrouble}) and a
- * table's printing problem both read this.
+ * label), or given up on (failed with no delivery attempts left) however recent,
+ * until a later job standing in for it has printed: a resend of
+ * the same job; for a linked kitchen printout, a Reprint on the same printer for every bill and station it
+ * is linked to, printed itself or through a resend ({@link printedOrResent}); for a receipt, another
+ * receipt of the same sale on the same printer. A drawer pulse never counts. The printer's alert
+ * ({@link printersInTrouble}) and a table's printing problem both read this.
  * "After" is `rowid` (for a linked printout, its link row's), not `created_at`, which two jobs can
  * share to the millisecond: SQLite gives a new row one more than the table's largest `rowid`.
  * `VACUUM` and `VACUUM INTO` kept that order in `print_jobs` and `kitchen_print_jobs`, with rows

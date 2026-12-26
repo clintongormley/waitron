@@ -28,7 +28,7 @@ it("saves only the chosen area's mode and requests its sheet separately from rep
   expect(await api.tableCodeSheet("room")).toEqual(sheet);
   await api.replaceTableCodes(["table-door", "table-2"]);
   expect(await api.tableCodePrinters()).toEqual(printers);
-  expect(await api.printTableCodesOn("p-bar", ["table-2", "table-door"])).toBe(2);
+  expect(await api.printTableCodesOn("p-bar", ["table-2", "table-door"])).toEqual({ queued: 2 });
   expect(
     fetchImpl.mock.calls.map(([url, options]) => [url, options?.method, options?.body]),
   ).toEqual([

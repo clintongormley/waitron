@@ -15,10 +15,7 @@ const WORDS = { capital: 18, height: 30, baseline: 24 };
 const TABLE_NAME = { capital: 35, height: 60, baseline: 48 };
 const TABLE_NUMBER = { capital: 71, height: 73, baseline: 72 };
 
-/**
- * One label per table, in order. Call it outside any transaction: drawing must not hold the write
- * lock.
- */
+/** One label per table, in order. Call it outside any transaction: drawing is slow. */
 export async function drawTableLabels(
   printer: EscSetting,
   sheet: { venueName: string; note: string; tables: readonly { label: string; code: string }[] },
@@ -40,11 +37,8 @@ export async function drawTableLabels(
 /** `text`, with a control character or one the font lacks replaced as a receipt replaces it. */
 function drawable(text: string): string {
   const font = invoiceBoldFont();
-  const keep = (character: string) =>
-    !/\p{Cc}/u.test(character) && font.hasGlyphForCodePoint(character.codePointAt(0)!);
-  return Array.from(text.normalize("NFC"), (character) =>
-    keep(character) ? character : prepareText(character),
-  ).join("");
+  const keep = (c: string) => !/\p{Cc}/u.test(c) && font.hasGlyphForCodePoint(c.codePointAt(0)!);
+  return text.normalize("NFC").replace(/./gsu, (c) => (keep(c) ? c : prepareText(c)));
 }
 
 /** `text` wrapped and centred in one picture, with `above` and `below` blank rows. */
