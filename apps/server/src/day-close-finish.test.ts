@@ -258,6 +258,37 @@ it.each([
   },
 );
 
+it.each([
+  ["nothing", undefined, "placed", 1900, 0],
+  ["19.00", "19.00", "settled", 0, 0],
+  ["21.00", "21.00", "settled", 0, 200],
+])(
+  "keeps the whole of a printed bill's 4.00 off when a dish never sent comes off, %s paid",
+  async (_, cash, status, owed, overpaid) => {
+    const party = await seatedWith(venue(), "Octopus", "Small beer");
+    await addDish(venue(), party, venue().offerFor("Croquettes"), "hold");
+    await settled.billDiscount(party.tabId, "4.00");
+    ok(await printBill(venue(), party, party.tabId, true));
+    if (cash !== undefined) await storeCash(venue(), party.tabId, cash);
+
+    await closeDay();
+
+    expect(await standing(party.tabId)).toEqual({
+      status,
+      filed: [2900, -1000],
+      left: owed === 0 ? [] : LEFT(owed),
+      overpaid,
+    });
+    const vat = venue().db.all<{ vat: string }>(sql`select vat_breakdown as vat from sales
+      where working_order_id = ${party.tabId} or corrects_sale_id in
+        (select id from sales where working_order_id = ${party.tabId}) order by rowid`);
+    expect(vat.map(({ vat }) => JSON.parse(vat) as unknown)).toMatchObject([
+      [{ rate: "10.00", base: "26.36", tax: "2.64" }],
+      [{ rate: "10.00", base: "-9.09", tax: "-0.91" }],
+    ]);
+  },
+);
+
 it("leaves unpaid what a paid bill owes for a dish added while it was reopened", async () => {
   const { partyId, tabId } = await settled.settledCardBill();
   await reopen(tabId);

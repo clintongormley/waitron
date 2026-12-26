@@ -28,6 +28,7 @@ import {
 import { partyFamily, partyRevision } from "./parties.js";
 import { finishTable, readFamilyBills } from "./party-close.js";
 import { settledBillOwing } from "./settled-bill-payable.js";
+import { holdReceiptDiscountsAgain } from "./split-after-print-discounts.js";
 import type { SaleOriginConfig } from "./trading-context.js";
 import { insertDeparture } from "./unpaid-departure.js";
 
@@ -143,6 +144,7 @@ export async function closePrintedAtClose(
   let takenOff: string[] = [];
   if ((await heldDishes(tx, billId)).size > 0) {
     await reopenForAdvance(tx, deps, billId, BY_DAY_CLOSE);
+    await holdReceiptDiscountsAgain(tx, billId);
     takenOff = await readyForDayClose(tx, cfg, billId);
     await closeAndDeliverReopenedBill(tx, deps, cfg, billId, null, () => "day_close", undefined, {
       asked: false,
