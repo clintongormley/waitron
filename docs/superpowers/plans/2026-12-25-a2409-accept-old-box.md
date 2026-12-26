@@ -4,7 +4,7 @@
 
 Status: pull request 1 was cleared by the watcher on 25 December 2026 at 21:30. The first draft's pull request 2 (the new box waits for the old one) was refused: corrections never wait. A small alert replaces it. The owner lands pull request 1. At 23:56 the watcher added Mark handled to its alert. On 26 December at 01:16 and 03:11 the watcher allowed 182 product and 410 test lines, for the alert's missed cases and a reopened bill's newest receipt, both found in review.
 
-2026-12-26: a small follow-up comes first, asked for by the watcher on 25 December at 23:32 and 23:56 and on 26 December at 09:55: returned paper prints as a copy, Mark handled on `bill.excess_refund`, and the print state of the new box's own deposit correction. "Pull request 2" below is still to come.
+2026-12-26: a small follow-up comes first, asked for by the watcher on 25 December at 23:32 and 23:56 and on 26 December at 09:55: returned paper prints as a copy, Mark handled on `bill.excess_refund`, and the print state of the new box's own deposit correction. "Pull request 2" below is still to come. (2026-12-26: since built by A2467, see that section.)
 
 2026-12-26: A2428 extended the alert to a reopened bill's refund that both boxes finished. What it leaves out is in the [backlog](../../backlog/fiscal.md#decisions-and-deliberate-limits).
 
