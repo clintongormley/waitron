@@ -6,6 +6,8 @@ import {
   id,
   label,
   labelList,
+  json,
+  count,
   newId,
   nowIso,
   table,
@@ -37,8 +39,10 @@ export const persons = table(
      * by the writers, not by a DB enum, so a new locale needs no migration; the only constraint
      * here is non-empty. */
     locale: label("locale"),
-    /** Null = never offered a passkey at sign-in (`packages/identity/src/passkey-offer.ts`). */
+    outsideFailures: json<number[] | { until: number }>("outside_failures"),
+    lastLoginStep: count("last_login_step"),
     outsidePasskeyOffers: labelList("outside_passkey_offers"),
+    /** Null = never offered a passkey at sign-in (`packages/identity/src/passkey-offer.ts`). */
     passkeyOfferedAt: tsString("passkey_offered_at"),
     /** Required at every human-account boundary; nullable for internal principals and low-level
      * fixtures. */

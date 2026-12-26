@@ -19,6 +19,8 @@ export const IDENTITY_BOX_TRANSFER = {
         "google_subject",
         "passkey_offered_at",
         "outside_passkey_offers",
+        "outside_failures",
+        "last_login_step",
       ],
     },
   },

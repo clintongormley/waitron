@@ -16,6 +16,8 @@ export const IDENTITY_CONFIGURATION_TRANSFER = {
         "pending_email_folded",
         "passkey_offered_at",
         "outside_passkey_offers",
+        "outside_failures",
+        "last_login_step",
       ],
     },
     { name: "roles" },

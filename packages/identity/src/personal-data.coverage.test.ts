@@ -40,6 +40,8 @@ const CLASSIFIED: Record<string, { readonly in: string[]; readonly out: string[]
       "pending_email_folded",
       "google_subject",
       "outside_passkey_offers",
+      "outside_failures",
+      "last_login_step",
     ],
   },
   webauthn_credentials: {

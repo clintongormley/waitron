@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "5f84c655-d826-4b8c-b365-09cc498ac085",
+  "id": "5a65fb43-e7fa-40da-a44e-70b9cf793fe3",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -14847,6 +14847,20 @@
         "locale": {
           "name": "locale",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "outside_failures": {
+          "name": "outside_failures",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "last_login_step": {
+          "name": "last_login_step",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false

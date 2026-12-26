@@ -1,3 +1,5 @@
+import { replaceRecoveryCodes } from "./mfa.js";
+import { withOutsideDashboard } from "./management-session.js";
 import { sealText } from "@waitron/credentials";
 import { CORE_MIGRATIONS, withTransaction, dashboardSessions, persons } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
@@ -16,6 +18,8 @@ import {
 } from "../test/fixtures.js";
 import {
   authorizeManager,
+  loginOutsideManager,
+  checkManagerPassword,
   loginManager,
   loginManagerById,
   personIdForLoginEmail,
@@ -635,4 +639,101 @@ describe("authorizeManager", () => {
     );
     expect(await lastSeen()).not.toBe(aged);
   });
+});
+
+async function outside(input: Omit<LoginAttempt, "personId">) {
+  const checked = await checkManagerPassword(suite.db, input, input.password);
+  return withOutsideDashboard("staff.example", () =>
+    run((tx) => loginOutsideManager(tx, { ...input, checked, totpKeyRing: TOTP_KEY_RING })),
+  );
+}
+
+describe("outside password sign-in", () => {
+  it("requires both proofs and runs one password check for every refusal", async () => {
+    for (const [cause, attempt] of Object.entries(await refusalCauses())) {
+      vi.mocked(verifyPassword).mockClear();
+      expect(await outside(attempt), cause).toBeNull();
+      expect(verifyPassword, cause).toHaveBeenCalledTimes(1);
+    }
+    const email = "no-factor@x.com";
+    await seedManager(suite.db, { email });
+    expect(await outside({ email, password: "correct horse" })).toBeNull();
+  });
+
+  it.each([true, false])(
+    "consumes the authenticator step on either side, outside first %s",
+    async (first) => {
+      const email = "step-" + String(first) + "@x.com";
+      const personId = await seedManager(suite.db, { email });
+      const secret = await withAuthenticator(personId);
+      const input = {
+        email,
+        password: "correct horse",
+        totp: generateSync({ secret }),
+        totpKeyRing: TOTP_KEY_RING,
+      };
+      const local = () => run((tx) => loginManager(tx, input));
+      if (first) {
+        expect((await outside(input))?.personId).toBe(personId);
+        expect(await codeOf(local)).toBe("password.invalid");
+      } else {
+        expect((await local()).personId).toBe(personId);
+        expect(await outside(input)).toBeNull();
+      }
+    },
+  );
+
+  it("counts only recent second-proof failures across spellings and never prolongs a block", async () => {
+    const email = "limit@x.com";
+    const personId = await seedManager(suite.db, { email });
+    await withAuthenticator(personId);
+    const codes = await run((tx) => replaceRecoveryCodes(tx, personId));
+    const input = { email, password: "correct horse" };
+    const start = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(start);
+    try {
+      await outside(input);
+      clock.mockReturnValue(start + 900000);
+      await outside({ ...input, password: "wrong" });
+      await Promise.all(
+        Array.from({ length: 4 }, () => outside({ ...input, email: " LIMIT@X.COM " })),
+      );
+      expect((await outside({ ...input, recoveryCode: codes[0] }))?.personId).toBe(personId);
+      expect(await outside({ ...input, recoveryCode: codes[0] })).toBeNull();
+      clock.mockReturnValue(start + 1799999);
+      expect(await outside({ ...input, recoveryCode: codes[1] })).toBeNull();
+      expect(
+        (
+          await run((tx) =>
+            loginManager(tx, { ...input, recoveryCode: codes[2], totpKeyRing: TOTP_KEY_RING }),
+          )
+        ).personId,
+      ).toBe(personId);
+      clock.mockReturnValue(start + 1800000);
+      expect((await outside({ ...input, recoveryCode: codes[1] }))?.personId).toBe(personId);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+});
+
+it("does not allow two outside guesses in one attempt or spend either code on refusal", async () => {
+  const email = "two@x.com";
+  const personId = await seedManager(suite.db, { email });
+  const secret = await withAuthenticator(personId);
+  const [recoveryCode] = await run((tx) => replaceRecoveryCodes(tx, personId));
+  const input = { email, password: "correct horse" };
+  const totp = generateSync({ secret });
+  expect(await outside({ ...input, totp, recoveryCode })).toBeNull();
+  expect((await outside({ ...input, totp }))?.personId).toBe(personId);
+  const attempts = await Promise.all([
+    outside({ ...input, recoveryCode }),
+    run((tx) => loginManager(tx, { ...input, recoveryCode, totpKeyRing: TOTP_KEY_RING })).catch(
+      (error: unknown) => {
+        expect(error).toMatchObject({ code: "password.invalid" });
+        return null;
+      },
+    ),
+  ]);
+  expect(attempts.filter(Boolean)).toHaveLength(1);
 });

@@ -70,6 +70,7 @@ export {
 export {
   checkManagerPassword,
   loginManager,
+  loginOutsideManager,
   loginManagerById,
   authorizeManager,
   foldedLoginEmail,

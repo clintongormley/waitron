@@ -2273,6 +2273,8 @@ CREATE TABLE `persons` (
 	`password_hash` text,
 	`totp_secret` text,
 	`locale` text,
+	`outside_failures` text,
+	`last_login_step` integer,
 	`outside_passkey_offers` text,
 	`passkey_offered_at` text,
 	`email` text,
