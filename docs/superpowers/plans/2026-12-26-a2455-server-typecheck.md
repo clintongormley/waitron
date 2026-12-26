@@ -21,6 +21,7 @@ files:
 - apps/till/src/widgets/extra-cancel-sheet.test.ts
 - packages/adjustments/src/dashboard/adjustment-report-address.ts
 - pnpm-lock.yaml
+- docs/developers/ci-and-gates.md
 - docs/superpowers/plans/2026-12-26-a2455-server-typecheck.md
 ```
 

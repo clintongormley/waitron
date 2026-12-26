@@ -5497,20 +5497,16 @@ this workspace that day, `time pnpm typecheck` went from 2:05.51 to 28.7s. It is
 work: a deliberate `const __probe: number = "not a number";` added to a package's `src/index.ts`
 came back as `error TS2322`, and came back green when removed.
 
-Version 7 does **not** ship the old JavaScript API. Its `.` export is a version stub, and the API
-it does ship sits under `./unstable/*` — a different API, which no tool here reads yet:
+In TypeScript 7.1.2, the main export gives you the version. The synchronous and asynchronous
+APIs have their own entry points, `typescript/sync` and `typescript/async`. Run these commands
+from `apps/server` to check the main export and the paths that replaced `./unstable/*`.
 
 ```
 $ node -e 'const ts = require("typescript"); console.log(Object.keys(ts), typeof ts.createProgram)'
 [ 'version', 'versionMajorMinor' ] undefined
-$ node -e 'console.log(Object.keys(require("typescript/package.json").exports))'
-[ './package.json', '.', './unstable/sync', './unstable/async', './unstable/fs', './unstable/proto',
-  './unstable/ast', './unstable/ast/is', './unstable/ast/factory', './unstable/ast/utils',
-  './unstable/ast/scanner', './unstable/ast/visitor', './unstable/ast/clone' ]
+$ node -e 'console.log(Object.keys(require("typescript/package.json").exports).filter(k => /sync$|unstable/.test(k)))'
+[ './sync', './async' ]
 ```
-
-The first command alone would print the same thing whether or not `./unstable/*` existed, which is
-why the second one is here.
 
 typescript-eslint 8.70.0 does not read either API from version 7 — it refuses the version outright,
 before it loads its parser. `@typescript-eslint/parser/dist/index.js` reads `ts.versionMajorMinor` at
@@ -5540,8 +5536,8 @@ install reading the root's config and resolving `typescript` from the root. Two 
 will meet:
 
 - **There is no `tsc` at the repository root.** `pnpm exec tsc` there answers `Command "tsc" not
-  found`; the root's binary is `tsc6`. Measured 2026-09-20: root `tsc6` reports 6.0.3, every
-  package's `tsc` reports 7.0.2. Both are declared as caret ranges, so re-measure rather than
+  found`; the root's binary is `tsc6`. On 2026-12-26, `pnpm exec tsc6 --version` at the root reported
+  6.0.3 and `pnpm -r exec tsc --version` reported 7.1.2 for every package. Both are declared as caret ranges, so re-measure rather than
   trusting those numbers. One reading trap: the root's `node_modules/typescript/package.json` says
   `6.0.2`. That is the alias shim's own version; it re-exports `@typescript/old`, which is
   `typescript@6.0.3`, and 6.0.3 is the compiler you actually get.
