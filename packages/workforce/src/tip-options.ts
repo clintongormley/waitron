@@ -12,13 +12,17 @@ import {
   type TipHistory,
 } from "./tip-periods.js";
 
-export async function tipOptions(tx: Transaction) {
+export async function hasClockIn(tx: Transaction) {
   const [clockIn] = await tx
     .select({ id: timeEntries.id })
     .from(timeEntries)
     .where(eq(timeEntries.entryKind, "in"))
     .limit(1);
-  if (!clockIn) return null;
+  return !!clockIn;
+}
+
+export async function tipOptions(tx: Transaction) {
+  if (!(await hasClockIn(tx))) return null;
   const listed = tx
     .select({ id: tipMembers.personId })
     .from(tipMembers)

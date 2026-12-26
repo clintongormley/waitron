@@ -13,6 +13,7 @@ import {
 import { addDays } from "@waitron/venue-service";
 import {
   countMonthlyHoursIssues,
+  hasClockIn,
   readTipHistory,
   tipChoiceOn,
   readTipMinutes,
@@ -119,6 +120,7 @@ export async function namedTipShares(
   exporter: ModuleTimeRecordExport | undefined,
   to = input.businessDay,
 ) {
+  if (!(await hasClockIn(tx))) return undefined;
   const daily = await readDailyTips(tx, input, (await exporter?.paidBreakPolicy?.(tx)) ?? null, to);
   const totals = tipTotals(daily);
   if (!totals.length) return undefined;

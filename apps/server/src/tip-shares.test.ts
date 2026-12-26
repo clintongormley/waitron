@@ -58,9 +58,6 @@ it("returns the payment tip and kept excess to their separate trading days' list
         },
       ]);
   }
-  await shift(ana, first, "12:00");
-  await shift(marc, first, "11:00");
-  await shift(marc, second, "13:00");
   const billPaymentId = await seedBillPayment(
     db,
     { workingOrderId: orderId, deviceId: venue.deviceId },
@@ -93,14 +90,18 @@ it("returns the payment tip and kept excess to their separate trading days' list
     state: "completed",
     completedAt: "2026-08-06T12:00:00.000Z",
   });
+  const firstDay = {
+    businessDay: first,
+    timeZone: "Europe/Madrid",
+    dayCutover: "05:00",
+    cutoverChanges: [],
+  };
+  expect(await tips.namedTipShares(db, firstDay, undefined)).toBeUndefined();
+  await shift(ana, first, "12:00");
+  await shift(marc, first, "11:00");
+  await shift(marc, second, "13:00");
   await withTransaction(db, async (tx) => {
-    expect(
-      await tips.namedTipShares(
-        tx,
-        { businessDay: first, timeZone: "Europe/Madrid", dayCutover: "05:00", cutoverChanges: [] },
-        undefined,
-      ),
-    ).toMatchObject({
+    expect(await tips.namedTipShares(tx, firstDay, undefined)).toMatchObject({
       unchosen: ["Deli"],
       rows: [{ personId: null, cents: 600 }],
     });

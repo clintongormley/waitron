@@ -1,5 +1,6 @@
 export { isFirstTipChoice, tipChoiceOn } from "./tip-periods.js";
 export {
+  hasClockIn,
   joinTipLists,
   leaveTipLists,
   tipOptions,

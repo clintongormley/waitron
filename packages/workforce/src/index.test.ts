@@ -47,6 +47,7 @@ describe("the public surface", () => {
         "preparePayPeriodAdjustments",
         "readPayPeriodClosures",
         "timeEntries",
+        "hasClockIn",
         "isFirstTipChoice",
         "joinTipLists",
         "leaveTipLists",
