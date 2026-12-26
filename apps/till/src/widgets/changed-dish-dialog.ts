@@ -12,6 +12,7 @@ import type {
   ChangedDishItem,
   ChangedDishView,
 } from "../state/changed-dish-question.js";
+import { firstReadNotice, firstReadNoticeStyles } from "./first-read-notice.js";
 import { approverPinStep, DiscountSheet } from "./discounts-check-dialog.js";
 import { amountEntry, AmountFeedback, typedAmountEntryStyles } from "./till-amount-entry.js";
 
@@ -41,6 +42,7 @@ export class TillChangedDishDialog extends DiscountSheet {
   static override styles = [
     typedAmountEntryStyles,
     ...DiscountSheet.styles,
+    ...firstReadNoticeStyles,
     css`
       section > .form-message + * {
         margin-block-start: 0;
@@ -183,7 +185,7 @@ export class TillChangedDishDialog extends DiscountSheet {
   }
 
   override render() {
-    const { heading, back, items, confirm, ready, refusal, approve } = this.view;
+    const { heading, back, items, confirm, ready, refusal, approve, approversFailure } = this.view;
     const enabled =
       ready ||
       (!this.#feedback.attempted &&
@@ -218,14 +220,16 @@ export class TillChangedDishDialog extends DiscountSheet {
       )}
       ${formMessage(refusal ?? "")}
       ${
-        approve === null
-          ? nothing
-          : html`<wt-button
-              data-changed-approve
-              variant="secondary"
-              @click=${() => this.emit("changed-dish-approve")}
-              >${approve}</wt-button
-            >`
+        approversFailure
+          ? firstReadNotice(approversFailure.view, approversFailure.retry, true)
+          : approve === null
+            ? nothing
+            : html`<wt-button
+                data-changed-approve
+                variant="secondary"
+                @click=${() => this.emit("changed-dish-approve")}
+                >${approve}</wt-button
+              >`
       }
       ${
         confirm

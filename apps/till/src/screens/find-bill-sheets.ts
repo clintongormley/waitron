@@ -1,3 +1,4 @@
+import { menuPanelButtonStyles } from "../widgets/menu-panel-button-styles.js";
 import { css, html, type TemplateResult } from "lit";
 import { ifDefined } from "lit/directives/if-defined.js";
 import {
@@ -28,6 +29,9 @@ export const findBillSheetStyles = css`
     padding: calc(var(--wt-space-2) + var(--wt-space-1) / 2)
       calc(var(--wt-space-3) + var(--find-bill-edge)) 0;
   }
+  .sections:not(:has(> *)) {
+    display: none;
+  }
   .strip-group {
     position: relative;
     display: grid;
@@ -42,7 +46,8 @@ export const findBillSheetStyles = css`
     font-size: var(--wt-font-size-md);
   }
   .sheet-more {
-    padding: var(--wt-space-2) var(--wt-menu-row-padding-start) 0;
+    ${menuPanelButtonStyles}
+    padding: var(--wt-space-2) var(--wt-menu-row-padding-start);
   }
   .strip {
     display: block;
@@ -151,23 +156,21 @@ export function findBillSheetRow(
   </button>`;
 }
 
-/** Show more, or Retry once a later page fails: one element, so focus stays on it across the change. */
-export function findBillPageRow(options: { failed: boolean; loading: boolean; read: () => void }) {
+export function findBillPageRow(options: { loading: boolean; read: () => void }) {
   return html`<button
     type="button"
     role="menuitem"
     data-row-choice
     data-keep-open
     data-page-row
-    ?data-owed-more=${!options.failed}
-    ?data-owed-retry=${options.failed}
+    data-owed-more
     aria-disabled=${options.loading ? "true" : "false"}
     aria-busy=${options.loading ? "true" : "false"}
     @click=${() => {
       if (!options.loading) options.read();
     }}
   >
-    ${t(options.failed ? "find_page.retry" : "find_page.show_more")}
+    ${t("find_page.show_more")}
   </button>`;
 }
 

@@ -4,6 +4,7 @@ import {
   RefusalFoot,
   refusalBox,
 } from "../widgets/refusal-box.js";
+import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -133,15 +134,8 @@ export class TillFindBillScreen extends LitElement {
         font-size: var(--wt-font-size-sm);
         font-weight: var(--wt-font-weight-bold);
       }
-      .state {
-        display: grid;
-        justify-items: start;
-        gap: var(--wt-space-2);
-        padding: var(--wt-space-3) calc(var(--wt-space-4) + var(--find-bill-edge));
-      }
-      .state p {
-        margin: 0;
-      }
+      [data-test="options-loading"],
+      [data-list-loading],
       .read-error {
         margin: var(--wt-space-3) calc(var(--wt-space-4) + var(--find-bill-edge));
       }
@@ -181,7 +175,7 @@ export class TillFindBillScreen extends LitElement {
       }
       ${historyStyles}
       .more {
-        padding-block-end: var(--wt-space-4);
+        padding: var(--wt-space-3) calc(var(--wt-space-4) + var(--find-bill-edge)) var(--wt-space-4);
       }
       .visually-hidden {
         ${visuallyHiddenStyles}
@@ -233,6 +227,16 @@ export class TillFindBillScreen extends LitElement {
     error?: FailedReadView;
   };
   #retryTip: { submission: RefundSubmission | null } = { submission: null };
+  readonly #optionsLoading = new FirstListRead(
+    this,
+    () => this.active && !this.options && !this.optionsError,
+    { locale: currentLocale },
+  );
+  readonly #resultsLoading = new FirstListRead(
+    this,
+    () => this.active && this.listLoading === "list",
+    { locale: currentLocale },
+  );
   readonly #tipLoading = new FirstListRead(
     this,
     () =>
@@ -484,9 +488,10 @@ export class TillFindBillScreen extends LitElement {
       }
     } catch (error) {
       if (generation !== this.#generation || !this.active || !this.isConnected) return;
+      const later = more || this.rows.length > 0;
       this.listError = {
-        page: more || this.rows.length > 0 ? "more" : "list",
-        view: failedTillRead(error, "find_page.load_failed"),
+        page: later ? "more" : "list",
+        view: failedTillRead(error, later ? "find_page.more_failed" : "find_page.load_failed"),
         through: last,
       };
     } finally {
@@ -524,9 +529,10 @@ export class TillFindBillScreen extends LitElement {
       }
     } catch (error) {
       if (generation !== this.#generation || !this.active || !this.isConnected) return;
+      const later = read.length > 0;
       this.listError = {
-        page: read.length === 0 ? "list" : "more",
-        view: failedTillRead(error, "find_page.load_failed"),
+        page: later ? "more" : "list",
+        view: failedTillRead(error, later ? "find_page.more_failed" : "find_page.load_failed"),
         through: refresh.through,
       };
     } finally {
@@ -773,11 +779,13 @@ export class TillFindBillScreen extends LitElement {
       </div>`;
     if (error?.page === "list") return failure;
     if (this.listLoading === "list")
-      return html`<p class="state" role="status" data-list-loading>${label("loading")}</p>`;
+      return html`<div data-list-loading>
+        ${this.#resultsLoading.view === "quiet" ? nothing : this.#resultsLoading.render()}
+      </div>`;
     if (this.rows.length + this.upcoming.length === 0)
       return this.#dateErrorField
         ? nothing
-        : html`<p class="state" data-list-empty>${label("none")}</p>`;
+        : html`<div data-list-empty>${emptyReadMessage(label("none"))}</div>`;
     const disabled = this.busy || !this.active;
     const heading = (text: string) => html`<p class="order" data-order-label>${text}</p>`;
     const bills = this.rows.length > 0;
@@ -817,7 +825,7 @@ export class TillFindBillScreen extends LitElement {
       </div>
       ${
         !error && this.more
-          ? html`<div class="state more">
+          ? html`<div class="more">
               <wt-button
                 variant="secondary"
                 data-list-more
@@ -836,7 +844,9 @@ export class TillFindBillScreen extends LitElement {
         ? html`<div class="read-error" data-options-error>
             ${firstReadNotice(this.optionsError, () => this.#loadOptions(), true)}
           </div>`
-        : html`<p class="state" role="status">${label("loading")}</p>`;
+        : this.#optionsLoading.view === "quiet"
+          ? nothing
+          : this.#optionsLoading.render("options-loading");
     return html`${
       this.#searching
         ? nothing

@@ -1,6 +1,7 @@
 import { formatMoney } from "@waitron/shared";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
+import { deferred } from "../../test/clock-app.js";
 import { TillApi } from "../api/client.js";
 import type { FoundBooking } from "../api/find-bill-types.js";
 import { foundBooking, json, waitingDeposit } from "../../test/find-bill-fixtures.js";
@@ -28,14 +29,22 @@ async function opened(
   answers: (() => Response | Promise<Response>)[] = [],
   authorizers = [manager],
 ) {
-  const box = { booking: foundBooking(booking), reads: 0, down: false, writes: [] as Write[] };
+  const box = {
+    booking: foundBooking(booking),
+    reads: 0,
+    down: false,
+    tables: Promise.resolve(),
+    writes: [] as Write[],
+  };
   const fetcher = vi.fn<typeof fetch>(async (url, init) => {
     const path = new URL(String(url), location.origin).pathname;
-    if (path === "/api/tables/state" && !box.down)
+    if (path === "/api/tables/state" && !box.down) {
+      await box.tables;
       return json([
         { id: "table-3", label: "Terrace 3" },
         { id: "table-5", label: "Terrace 5" },
       ]);
+    }
     if (init?.method === "GET") {
       box.reads++;
       if (box.down) return refuse("server.internal", 500);
@@ -194,16 +203,41 @@ it("holds Save while the date is missing, says so at the field, and sends a new 
   expect(box.writes[0]!.body).toEqual({ bookingDate: "2027-01-16", bookingTime: "21:00" });
 });
 
-it("says the tables could not be read when Change booking fails, and opens it on the next press", async () => {
-  const { el, box } = await opened();
-  box.down = true;
-  await press(el, "change");
-  await expect.poll(() => refusal(el)).toBe(t("floor.read_failed"));
-  expect(heading(el)).not.toBe("Change booking");
-  box.down = false;
-  await changing(el);
-  expect(refusal(el)).toBe("");
-});
+it.each(["retry", "cancel"])(
+  "keeps a failed table read separate from booking actions — %s",
+  async (action) => {
+    const { el, box } = await opened({}, [() => refuse("authorization.not_permitted", 403)]);
+    box.down = true;
+    await press(el, "change");
+    const retry = () => el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
+    await vi.waitFor(() =>
+      expect(words(el.shadowRoot!.querySelector(".body"))).toContain(t("floor.read_failed")),
+    );
+    expect(words(retry())).toBe("Try again");
+    expect(el.shadowRoot!.querySelector("[data-booking-change]")).toBeNull();
+    expect(refusal(el)).toBe("");
+    expect(heading(el)).not.toBe("Change booking");
+    box.down = false;
+    if (action === "cancel") {
+      await press(el, "cancel");
+      await vi.waitFor(() => expect(pinWindow(el)).not.toBeNull());
+      expect(retry()).toBeNull();
+      return;
+    }
+    const tables = deferred<void>();
+    box.tables = tables.promise;
+    const button = retry()!;
+    button.click();
+    await el.updateComplete;
+    expect(retry()).toBe(button);
+    expect(button.hasAttribute("loading")).toBe(true);
+    tables.resolve();
+    await vi.waitFor(() => expect(heading(el)).toBe("Change booking"));
+    expect(box.writes).toEqual([]);
+    expect(retry()).toBeNull();
+    expect(refusal(el)).toBe("");
+  },
+);
 
 it("goes back from Change booking to the facts, sending nothing", async () => {
   const { el, box, closed } = await opened();

@@ -1,4 +1,6 @@
-import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
+import { firstReadNotice, firstReadNoticeStyles } from "./first-read-notice.js";
+import type { FailedReadView } from "../state/first-read.js";
+import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
@@ -91,7 +93,7 @@ export function overrideErrorText(code: string): string {
 @customElement("till-supervisor-override-dialog")
 export class TillSupervisorOverrideDialog extends LitElement {
   static override styles = [
-    emptyReadMessageStyles,
+    firstReadNoticeStyles,
     baseStyles,
     formMessageStyles,
     pinCirclesStyles,
@@ -166,6 +168,11 @@ export class TillSupervisorOverrideDialog extends LitElement {
       .sheet-content {
         padding-inline: var(--wt-space-3);
         padding-block-end: var(--wt-space-2);
+      }
+
+      .sheet-content:has(> [data-first-read-failed]) {
+        padding-inline: var(--wt-space-4);
+        padding-block-end: var(--wt-space-3);
       }
 
       .sheet-content wt-combobox {
@@ -250,7 +257,11 @@ export class TillSupervisorOverrideDialog extends LitElement {
   @property({ attribute: false }) authorizers: StaffMember[] = [];
 
   @property({ attribute: false }) error: ApproverRefusal | null = null;
-  @property({ attribute: false }) sheet?: { heading: string; prompt: string };
+  @property({ attribute: false }) sheet?: {
+    heading: string;
+    prompt: string;
+    failure?: { view: FailedReadView; retry: () => void };
+  };
   /** Drawn as a step inside a sheet the host owns: no window, and Cancel leaves the closing to it. */
   @property({ type: Boolean, reflect: true }) step = false;
   /** The host is checking the sent PIN: Authorise shows it, and nothing more is sent meanwhile. */
@@ -670,7 +681,7 @@ export class TillSupervisorOverrideDialog extends LitElement {
     this.requestLeave("navigation", () => this.#reportClose());
   }
 
-  #renderSheet({ heading, prompt }: NonNullable<TillSupervisorOverrideDialog["sheet"]>) {
+  #renderSheet({ heading, prompt, failure }: NonNullable<TillSupervisorOverrideDialog["sheet"]>) {
     return html`<wt-dialog
       ${trackDialog()}
       class="approval-sheet"
@@ -686,7 +697,9 @@ export class TillSupervisorOverrideDialog extends LitElement {
           <h2>${heading}</h2>
           <p class="prompt">${prompt}</p>
         </div>
-        <div class="sheet-content">${this.#renderEntry()}</div>
+        <div class="sheet-content">
+          ${failure ? firstReadNotice(failure.view, failure.retry, true) : this.#renderEntry()}
+        </div>
         <div slot="footer" class="sheet-actions">${this.#renderActions(() => this.#cancel())}</div>
       </wt-full-screen-panel>
     </wt-dialog>`;

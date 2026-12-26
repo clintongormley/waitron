@@ -1,3 +1,4 @@
+import { deferred } from "../../test/clock-app.js";
 import { stalledRead } from "../../test/stalled-read.js";
 import { formatRelativeDay } from "@waitron/shared";
 import { actionSheetPart, slideOf, slidIn } from "@waitron/ui/src/test-helpers.js";
@@ -2064,6 +2065,9 @@ it("leaves 16 px under Show more at the end of the scrolled list", async () => {
       body.getBoundingClientRect().bottom,
       content.getBoundingClientRect().bottom,
     );
+    const list = more.parentElement!.previousElementSibling!.getBoundingClientRect();
+    const button = more.getBoundingClientRect();
+    expect([button.left - list.left, button.top - list.bottom]).toEqual([16, 12]);
     expect(end - more.getBoundingClientRect().bottom).toBeGreaterThanOrEqual(16);
   } finally {
     await resetPage();
@@ -2351,6 +2355,9 @@ it("keeps a search's count while Show more waits and after Show more fails", asy
   expect(topBar(el).subtitle).toBe("51 found");
   release(json({ error: { code: "server.internal" } }, 500));
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-list-error]")).not.toBeNull());
+  expect(words(el.shadowRoot!.querySelector("[data-list-error] [role='alert']"))).toBe(
+    "More results could not be loaded.",
+  );
   expect(shown(el)).toHaveLength(50);
   expect(topBar(el).subtitle).toBe("51 found");
 });
@@ -2418,16 +2425,25 @@ it("readAgain keeps the rows, count, search and place in the list until every pa
 });
 it.each([
   { failedPage: 0, pageName: "the first page", retained: [], subtitle: "" },
+  {
+    failedPage: 1,
+    rejected: true,
+    pageName: "a rejected page",
+    retained: ["sale-1", "sale-2"],
+    subtitle: "6 found",
+  },
   { failedPage: 1, pageName: "a later page", retained: ["sale-1", "sale-2"], subtitle: "6 found" },
 ])(
   "readAgain failing on $pageName shows only what it read, with Try again",
-  async ({ failedPage, retained, subtitle }) => {
+  async ({ failedPage, retained, subtitle, rejected = false }) => {
     let again = false;
     const { el } = await mount(
       findBillApi(async (url) => {
         if (url.pathname.endsWith("options")) return json(billOptions);
         if (url.pathname === "/api/bills") return json(listPage([]));
         const page = Number(url.searchParams.get("page"));
+        if (again && page === failedPage && rejected)
+          return json({ error: { code: "server.internal" } }, 500);
         if (again && page === failedPage) throw new TypeError("Failed to fetch");
         return json(pagedAnswer(page));
       }),
@@ -2444,10 +2460,33 @@ it.each([
         el.shadowRoot!.querySelector("[data-list-error] [data-first-read-retry]"),
       ).not.toBeNull(),
     );
+    if (rejected)
+      expect(words(el.shadowRoot!.querySelector("[data-list-error] [role='alert']"))).toBe(
+        "More results could not be loaded.",
+      );
     expect(shown(el).map((button) => button.dataset.transaction)).toEqual(retained);
     expect(topBar(el).subtitle).toBe(subtitle);
   },
 );
+it("shows shared shapes while waiting for the search options", async () => {
+  const options = deferred<Response>();
+  const { el } = await mount(
+    findBillApi(async (url) => {
+      if (url.pathname.endsWith("options")) return options.promise;
+      if (url.pathname === "/api/bills") return json(listPage([]));
+      return json(pagedAnswer(0));
+    }),
+  );
+  await vi.waitFor(() =>
+    expect(
+      el.shadowRoot!.querySelector("[data-test=options-loading] wt-placeholder"),
+    ).not.toBeNull(),
+  );
+  options.resolve(json(billOptions));
+  await ready(el);
+  expect(el.shadowRoot!.querySelector("[data-test=options-loading]")).toBeNull();
+});
+
 it("readAgain with no rows shown says the list is loading, not that it is empty", async () => {
   let release!: (response: Response) => void;
   let fail = true;
@@ -2468,6 +2507,9 @@ it("readAgain with no rows shown says the list is loading, not that it is empty"
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector("[data-list-empty]")).toBeNull();
   expect(el.shadowRoot!.querySelector("[data-list-loading]")).not.toBeNull();
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("[data-list-loading] wt-placeholder")).not.toBeNull(),
+  );
   release(json(pagedAnswer(0)));
   await ready(el);
 });
@@ -2788,6 +2830,9 @@ it("offers no Show more when every sale is shown, and says when nothing matches"
   await vi.waitFor(() =>
     expect(words(empty.el.shadowRoot!.querySelector("[data-list-empty]"))).toBe("No results"),
   );
+  expect(
+    empty.el.shadowRoot!.querySelector("[data-list-empty] .empty-read-message[role=status]"),
+  ).not.toBeNull();
 });
 
 const noPlace = { tableName: null, orderNumber: null, zoneName: null, customerName: null };
@@ -3774,11 +3819,17 @@ it("reaches Show more and Retry from the keyboard, keeping the sheet open and fo
   expect(words(focused()!)).toBe("Show more");
   await userEvent.keyboard("{Enter}");
   await vi.waitFor(() => expect(focused()?.hasAttribute("data-owed-retry")).toBe(true));
-  expect(words(focused()!)).toBe("Retry");
+  expect(focused()!.matches("[data-first-read-failed] [data-first-read-retry]")).toBe(true);
+  expect(words(focused()!)).toBe("Try again");
   expect(menuOpen(strip)).toBe(true);
   expect(words(el.shadowRoot!.querySelector('[role="alert"]'))).toBe(
-    "The list could not be loaded.",
+    "More results could not be loaded.",
   );
+  const failed = focused()!.closest("[data-first-read-failed]")!;
+  expect(
+    actionSheetPart(strip.shadowRoot!, "sheet").getBoundingClientRect().bottom -
+      failed.getBoundingClientRect().bottom,
+  ).toBeGreaterThanOrEqual(8);
   await userEvent.keyboard("{Home}");
   expect(focused()?.dataset.bill).toBe("counter-1");
   await userEvent.keyboard("{End}");
@@ -3831,6 +3882,26 @@ async function pressPageRow(el: Screen, fetcher: ReturnType<typeof findBillApi>[
   expect(menuOpen(strip)).toBe(true);
   return focused();
 }
+it("returns focus to Show more when the retried page only repeats bills and more remain", async () => {
+  let failed = false;
+  const { el, fetcher } = await mount(
+    findBillApi(async (url) => {
+      if (url.pathname.endsWith("options")) return json(billOptions);
+      if (url.pathname !== "/api/bills")
+        return json({ ...listPage([transactionRow()]), dates: resolvedDates });
+      if (url.searchParams.get("page") === "0") return json(listPage(firstFifty, 101, 0));
+      if (failed) return json(listPage(firstFifty.slice(48), 101, 1));
+      failed = true;
+      return json({ error: { code: "server.internal" } }, 500);
+    }),
+  );
+  await ready(el);
+  expect((await pressPageRow(el, fetcher))?.hasAttribute("data-first-read-retry")).toBe(true);
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.activeElement?.hasAttribute("data-owed-more")).toBe(true),
+  );
+});
 it.each([
   [
     "holding only bills already shown, while more remain, leaves focus on Show more",
