@@ -1,5 +1,12 @@
 // setup-app.ts's own text: the page title and every refusal and outcome the shell hands a screen.
 
+import { catalanPrefix } from "@waitron/shared";
+
+export function importHoursDay(day: string, locale: string): string {
+  if (locale !== "ca-ES" && locale !== "ca-ES-valencia") return day;
+  return catalanPrefix("el", day) === "l’" ? `de l’${day}` : `del ${day}`;
+}
+
 export const shellEn = {
   "shell.problem_report.title": "Report a problem",
   "shell.problem_report.cancel": "Cancel",
@@ -479,7 +486,7 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
   "shell.venue_error.regime_not_implemented":
     "El territori fiscal indicat encara no és compatible.",
   "shell.venue_error.import_hours":
-    "L’horari d’obertura del {day} no encaixa amb la nova hora de canvi de dia comercial.",
+    "L’horari d’obertura {day} no encaixa amb la nova hora de canvi de dia comercial.",
   "shell.venue_error.import_week":
     "L’horari d’obertura de {weekday} ({season}) no encaixa amb la nova hora de canvi de dia comercial.",
   "shell.venue_error.other": "S’han rebutjat les dades del local. ({code})",

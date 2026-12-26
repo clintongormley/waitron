@@ -6,6 +6,7 @@ import { formatDayAndMonth, formatWeekday, formatWeekdayDate } from "@waitron/sh
 import { DEFAULT_SERIES_CODES } from "./default-series-codes.js";
 import { say, sayWith, type Message } from "./restore-refusal.js";
 import type { StringKey } from "./i18n/strings.js";
+import { importHoursDay } from "./i18n/strings/shell.js";
 import { currentLocale, t } from "./i18n/t.js";
 
 export type ServerFieldKey =
@@ -76,7 +77,9 @@ export function venueRefusal(error: unknown): { field: string } | { message: Mes
             params.date,
             currentLocale(),
           );
-          return sayWith("shell.venue_error.import_hours", { day })();
+          return sayWith("shell.venue_error.import_hours", {
+            day: importHoursDay(day, currentLocale()),
+          })();
         }
         const weekday = formatWeekday(
           new Date(Date.UTC(2023, 0, 1 + Number(params.weekday))),
