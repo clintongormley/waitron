@@ -1139,8 +1139,6 @@ it.each([
   },
 );
 
-const basqueCalendar = dashboardPeriodsAndCalendar(VENUE_SERVICE_STRINGS["eu-ES"] ?? {});
-
 const topics: {
   name: string;
   english: Strings;
@@ -2406,9 +2404,9 @@ const topics: {
     base: dashboardCalendarAndFloor(VENUE_SERVICE_STRINGS["gl-ES"]),
   },
   {
-    name: "Basque Dashboard service periods, hours, Calendar, deletion, routes and prep stations",
-    english: dashboardPeriodsAndCalendar(VENUE_SERVICE_STRINGS.en),
-    base: basqueCalendar,
+    name: "Basque Dashboard Venue Service",
+    english: VENUE_SERVICE_STRINGS.en,
+    base: VENUE_SERVICE_STRINGS["eu-ES"],
   },
   {
     name: "Galician Dashboard Venue Service",
@@ -3542,21 +3540,6 @@ function providerReaderTopic(
   };
 }
 
-function dashboardPeriodsAndCalendar(strings: Strings): Strings {
-  const stations = dashboardPrepStations(strings);
-  return Object.fromEntries(
-    Object.entries(strings).filter(
-      ([key]) =>
-        /^(period|calendar|hours|holidays|paint|painter|special|season|year|month|week|day)\./.test(
-          key,
-        ) ||
-        key === "opening.staff_menus" ||
-        key.startsWith("venue.delete") ||
-        Object.hasOwn(stations, key),
-    ),
-  );
-}
-
 function dashboardPrepStations(strings: Strings): Strings {
   const sharedKeys = new Set([
     "nav.prep_stations",
@@ -4398,7 +4381,7 @@ function checkWords(english: Strings, localized: Strings, slots?: RegExp): void 
       const keycaps = /\{[^}]+\}/g;
       expect(source.match(keycaps)?.join("")).toBe("{Tab}{Enter}{←}{→}{↑}{↓}{Shift}{↑}{↓}{Delete}");
       expect(text.match(keycaps)?.join("")).toBe(
-        localized === basqueCalendar
+        localized === VENUE_SERVICE_STRINGS["eu-ES"]
           ? "{Tab}{Intro}{←}{→}{↑}{↓}{Maius}{↑}{↓}{Supr}"
           : localized === VENUE_SERVICE_STRINGS["gl-ES"]
             ? "{Tab}{Intro}{←}{→}{↑}{↓}{Maiús}{↑}{↓}{Supr}"
