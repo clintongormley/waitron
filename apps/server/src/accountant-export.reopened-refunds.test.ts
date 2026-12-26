@@ -1,26 +1,32 @@
 import { randomUUID } from "node:crypto";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { Hono } from "hono";
 import { eq, sql } from "drizzle-orm";
-import { describe, expect, it, vi } from "vitest";
-import { workingOrders } from "@waitron/db";
+import { strFromU8, unzipSync } from "fflate";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { openVenueDatabase, withTransaction, workingOrders, type Database } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { VERIFACTU_HANDOVER } from "@waitron/fiscal-verifactu/src/handover-summary.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { listAccountantExport } from "./accountant-export.js";
+import { listAccountantExport, renderAccountantWorkbook } from "./accountant-export.js";
 import { readBillBalance } from "./bill-balance.js";
 import { readBillEditState } from "./bill-editing.js";
 import { REASONS } from "./testing/adjustment-venue.js";
 import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send, statusOf, type Answer } from "./testing/bill-venue.js";
 import { reasonIdOf } from "./testing/cancel-line.js";
+import { correctCustomer } from "./testing/customer-fix.js";
 import { clockAt } from "./testing/deferred-close-fixture.js";
-import { makeFullInvoice } from "./testing/full-invoice-give-back.js";
+import { CUSTOMER_TAX_ID, makeFullInvoice } from "./testing/full-invoice-give-back.js";
 import { closeBillOnNextDay } from "./testing/later-sale-date-fixture.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { dishesOf, reopenInPlace, revisionOf, serve } from "./testing/split-after-print-fixture.js";
 import "./errors.js";
 
-// Which refunds the accountant's workbook lists under "Refunds with no corrective" once a reopened
-// bill's close has filed a correction.
+// Which refunds of a bill the accountant's workbook lists under "Refunds with no corrective", and
+// for how much: whether its corrections come from a reopening, from Give money back or not at all.
 
 let advanceVenue: AdvanceVenue;
 useVenueDb({
@@ -125,19 +131,21 @@ async function refundOverpaid(
 
 /** Gives `amount` back by Give money back's "An amount", while the box's records need checking, so
  * that it files nothing. */
-async function amountUncorrected(billId: string, amount: string, saleId?: string) {
-  const unsound = vi.spyOn(venue().backend, "checkIntegrity").mockResolvedValue({
+async function amountUncorrected(billId: string, amount: string) {
+  const { backend } = venue();
+  const unsound = vi.spyOn(backend, "checkIntegrity").mockResolvedValue({
     ok: false,
-    issues: [{ code: "chain.hash_mismatch", params: {} }],
-  } as unknown as Awaited<ReturnType<ReturnType<typeof venue>["backend"]["checkIntegrity"]>>);
+    checked: 1,
+    issues: [{ code: "predecessor-hash-mismatch", params: {} }],
+  } as Awaited<ReturnType<typeof backend.checkIntegrity>>);
   try {
-    await bills.giveBack(saleId ?? (await bills.restId(billId)), amount);
+    await bills.giveBack(await bills.restId(billId), amount);
   } finally {
     unsound.mockRestore();
   }
 }
 
-/** The corrections filed for the bill's own receipt or the full invoice it became. */
+/** What the closes of the bill's reopenings filed; Give money back's corrections are not here. */
 const correctionsOf = async (billId: string) =>
   venue()
     .db.all<{ total: number }>(
@@ -151,9 +159,10 @@ async function listed(
   billId: string,
   from = dayOf(Date.now() - 2 * DAY),
   to = dayOf(Date.now() + 2 * DAY),
+  db: Database = venue().db,
 ) {
   const saleIds = [await bills.restId(billId), ...(await bills.advancesOf(billId))];
-  const { refundsWithoutCorrective } = await inTx(venue(), (tx) =>
+  const { refundsWithoutCorrective } = await withTransaction(db, (tx) =>
     listAccountantExport(tx, { from, to }),
   );
   return refundsWithoutCorrective
@@ -161,9 +170,58 @@ async function listed(
     .map(({ amount, vat }) => ({ amount, vat }));
 }
 
+/** A bill of 33.00, wine at 21% and salad at 10%, all paid. */
+const winePaid = async () =>
+  paid(await bills.seatedTakeaway(WINE, "Salad"), [["cash", "33.00"]], ["Salad"]);
+
+/** Takes the salad's 11.00 off: 5.00 goes back, and the 6.00 kept as a tip files the correction. */
+async function saladOffRestTipped(table: Awaited<ReturnType<typeof winePaid>>) {
+  ok(await finish(table, ["Salad"]));
+  await refundOverpaid(table.billId, "5.00");
+  ok(
+    await send(
+      venue().app,
+      venue().cookie,
+      "POST",
+      `/api/working-orders/${table.billId}/overpaid/keep-as-tip`,
+      { submissionId: randomUUID(), overpaid: "6.00" },
+    ),
+  );
+  expect(await correctionsOf(table.billId)).toEqual([-1100]);
+}
+
+/** A box taking over in an emergency on a copy of the venue as it stands now. Answers how to read
+ * a bill's rows on it, once the old box has handed its records back. */
+async function takeOverNow() {
+  const folder = await mkdtemp(join(tmpdir(), "waitron-returned-refunds-"));
+  await venue().db.archiveTo(join(folder, "venue.db"));
+  const store = await openVenueDatabase(folder);
+  onTestFinished(async () => {
+    await store.close();
+    await rm(folder, { recursive: true });
+  });
+  return async (billId: string) => {
+    const seat = VERIFACTU_HANDOVER.returnRecords!;
+    const sender = venue().cfg.nodeId;
+    // One case files its correction 40 days on, and a record dated ahead of the box is refused.
+    const afterEveryRecord = new Date(Date.now() + 60 * DAY);
+    for (const batch of await inTx(venue(), (tx) => seat.read(tx, sender)))
+      expect(
+        await withTransaction(store.venue, (tx) =>
+          seat.receive(tx, sender, batch, afterEveryRecord, { own: {} }),
+        ),
+      ).toBe(true);
+    return listed(billId, undefined, undefined, store.venue);
+  };
+}
+
 const at10 = (amount: string, base: string, tax: string) => ({
   amount,
   vat: [{ rate: "10.00", base, tax }],
+});
+const at21 = (amount: string, base: string, tax: string) => ({
+  amount,
+  vat: [{ rate: "21.00", base, tax }],
 });
 
 describe("a refund a reopened bill's correction covers", () => {
@@ -207,25 +265,30 @@ describe("a refund a reopened bill's correction covers", () => {
     expect(await listed(table.billId)).toEqual([]);
   });
 
-  it("is not listed on a bill of two VAT rates, the rest kept as a tip", async () => {
-    const table = await paid(
-      await bills.seatedTakeaway(WINE, "Salad"),
-      [["cash", "33.00"]],
-      ["Salad"],
+  it("is not listed on an invoice whose customer details were corrected too, for nothing", async () => {
+    const table = await paidTable();
+    const { invoiceSaleId } = await makeFullInvoice(
+      venue().app,
+      venue().cookie,
+      await bills.restId(table.billId),
     );
-    ok(await finish(table, ["Salad"]));
-    await refundOverpaid(table.billId, "5.00");
-    ok(
-      await send(
-        venue().app,
-        venue().cookie,
-        "POST",
-        `/api/working-orders/${table.billId}/overpaid/keep-as-tip`,
-        { submissionId: randomUUID(), overpaid: "6.00" },
-      ),
+    await correctCustomer(
+      { ...venue(), clock: clockAt(Date.now()) },
+      invoiceSaleId,
+      { taxId: CUSTOMER_TAX_ID, legalName: "Acme Foods SL", countryCode: "ES" },
+      "Calle Mayor 2, 28013 Madrid, Madrid",
     );
+    ok(await finish(table, [CROQUETTES]));
+    await refundOverpaid(table.billId, "7.80");
 
-    expect(await correctionsOf(table.billId)).toEqual([-1100]);
+    expect(await bills.correctivesAgainst(invoiceSaleId)).toHaveLength(2);
+    expect(await listed(table.billId)).toEqual([]);
+  });
+
+  it("is not listed on a bill of two VAT rates, the rest kept as a tip", async () => {
+    const table = await winePaid();
+    await saladOffRestTipped(table);
+
     expect(await listed(table.billId)).toEqual([]);
   });
 
@@ -284,18 +347,12 @@ describe("a refund no correction covers", () => {
   });
 
   it("is listed at the VAT rate left after a correction took the other off", async () => {
-    const table = await paid(
-      await bills.seatedTakeaway(WINE, "Salad"),
-      [["cash", "33.00"]],
-      ["Salad"],
-    );
+    const table = await winePaid();
     ok(await finish(table, ["Salad"]));
     await refundOverpaid(table.billId, "11.00");
     await amountUncorrected(table.billId, "5.00");
 
-    expect(await listed(table.billId)).toEqual([
-      { amount: "5.00", vat: [{ rate: "21.00", base: "4.13", tax: "0.87" }] },
-    ]);
+    expect(await listed(table.billId)).toEqual([at21("5.00", "4.13", "0.87")]);
   });
 });
 
@@ -410,6 +467,7 @@ it("lists a refund that filed nothing on a receipt since made a full invoice", a
 
 it("lists only the part of a refund the correction of a later reopening does not cover", async () => {
   const { billId } = await paidTable([["cash", "28.90"]], []);
+  const receiptId = await bills.restId(billId);
   await amountUncorrected(billId, "5.00");
   ok(await reopenInPlace(venue(), billId));
   ok(await steps.discountDish(billId, PAELLA, "3.00"));
@@ -418,6 +476,16 @@ it("lists only the part of a refund the correction of a later reopening does not
 
   expect(await correctionsOf(billId)).toEqual([-300]);
   expect(await listed(billId)).toEqual([at10("2.00", "1.82", "0.18")]);
+
+  const [from, to] = [dayOf(Date.now() - DAY), dayOf(Date.now() + DAY)];
+  const data = await inTx(venue(), (tx) => listAccountantExport(tx, { from, to }));
+  const { id } = data.refundsWithoutCorrective.find(({ saleId }) => saleId === receiptId)!;
+  const files = unzipSync(await renderAccountantWorkbook(data, "en"));
+  const sheet = strFromU8(files["xl/worksheets/sheet4.xml"]!);
+  expect(sheet).toContain(
+    "Note: no corrective receipt or invoice covers these amounts, so the VAT",
+  );
+  expect(sheet.split("<row ").find((row) => row.includes(id))).toContain("<v>2.00</v>");
 });
 
 it("lists each of two refunds of one receipt that filed nothing, whole", async () => {
@@ -434,4 +502,55 @@ it("leaves a Correct invoice refund out, and lists the one after it that filed n
   expect(await listed(billId)).toEqual([]);
   await amountUncorrected(billId, "2.00");
   expect(await listed(billId)).toEqual([at10("2.00", "1.82", "0.18")]);
+});
+
+// The old box hands back sales, refunds and corrections, but no reopening and no tip kept after
+// the bill was paid, so the box that took over cannot tell which refunds a correction covers.
+describe("on the box that took over, once the old one hands its records back", () => {
+  it.each([
+    ["does not hold", false],
+    ["holds, paid", true],
+  ])("lists every refund of a bill its copy %s, a tip kept included", async (_, held) => {
+    const before = held ? undefined : await takeOverNow();
+    const table = await winePaid();
+    const listedThere = before ?? (await takeOverNow());
+    await saladOffRestTipped(table);
+    await amountUncorrected(table.billId, "5.00");
+    expect(await listed(table.billId)).toEqual([at21("5.00", "4.13", "0.87")]);
+
+    const each = at21("5.00", "4.13", "0.87");
+    expect(await listedThere(table.billId)).toEqual([each, each]);
+  });
+
+  it.each([
+    ["does not hold", false],
+    ["holds, paid", true],
+  ])("lists a corrected refund of a bill its copy %s", async (_, held) => {
+    const before = held ? undefined : await takeOverNow();
+    const table = await paidTable();
+    const listedThere = before ?? (await takeOverNow());
+    ok(await finish(table, [CROQUETTES]));
+    await refundOverpaid(table.billId, "7.80");
+    expect(await listed(table.billId)).toEqual([]);
+
+    expect(await listedThere(table.billId)).toEqual([at10("7.80", "7.09", "0.71")]);
+  });
+
+  it("leaves out a refund corrected before it took over", async () => {
+    const table = await paidTable();
+    ok(await finish(table, [CROQUETTES]));
+    await refundOverpaid(table.billId, "7.80");
+    const listedThere = await takeOverNow();
+    await amountUncorrected(table.billId, "5.00");
+
+    expect(await listedThere(table.billId)).toEqual([at10("5.00", "4.55", "0.45")]);
+  });
+});
+
+it("lists whole a refund that filed nothing before a Correct invoice refund", async () => {
+  const { billId } = await paidTable();
+  await amountUncorrected(billId, "5.00");
+  await bills.giveBack(await bills.restId(billId), "3.00");
+
+  expect(await listed(billId)).toEqual([at10("5.00", "4.55", "0.45")]);
 });

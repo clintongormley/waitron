@@ -27,7 +27,7 @@ const catalan = {
   ],
   refundSheet: "Devolucions sense rectificatiu",
   refundNote:
-    "Nota: no s’ha emès cap tiquet rectificatiu ni cap factura rectificativa per aquestes devolucions, així que l’IVA indicat continua declarat fins que actuï la gestoria",
+    "Nota: cap tiquet rectificatiu ni cap factura rectificativa cobreix aquests imports, així que l’IVA indicat continua declarat fins que actuï la gestoria",
   refundColumns: [
     "Id. de devolució",
     "Retornat el (UTC)",
@@ -150,7 +150,7 @@ export const ACCOUNTANT_EXPORT_WORDS = {
     ],
     refundSheet: "Refunds with no corrective",
     refundNote:
-      "Note: no corrective receipt or invoice was filed for these refunds, so the VAT shown stays declared until the accountant acts",
+      "Note: no corrective receipt or invoice covers these amounts, so the VAT shown stays declared until the accountant acts",
     refundColumns: [
       "Refund id",
       "Refunded at (UTC)",
@@ -274,7 +274,7 @@ export const ACCOUNTANT_EXPORT_WORDS = {
     ],
     refundSheet: "Devolucións sen rectificativo",
     refundNote:
-      "Nota: non se emitiu tícket rectificativo nin factura rectificativa por estas devolucións, polo que o IVE indicado segue declarado ata que actúe a asesoría",
+      "Nota: ningún tícket rectificativo nin factura rectificativa cobre estes importes, polo que o IVE indicado segue declarado ata que actúe a asesoría",
     refundColumns: [
       "Id. de devolución",
       "Devolto o (UTC)",
@@ -398,7 +398,7 @@ export const ACCOUNTANT_EXPORT_WORDS = {
     ],
     refundSheet: "Devoluciones sin rectificativo",
     refundNote:
-      "Nota: no se emitió ni ticket rectificativo ni factura rectificativa por estas devoluciones, así que el IVA indicado sigue declarado hasta que actúe el gestor",
+      "Nota: ningún ticket rectificativo ni factura rectificativa cubre estos importes, así que el IVA indicado sigue declarado hasta que actúe el gestor",
     refundColumns: [
       "Id. de reembolso",
       "Reembolsado el (UTC)",
@@ -496,7 +496,7 @@ export const ACCOUNTANT_EXPORT_WORDS = {
     ...catalan,
     outsideSources: { ...catalan.outsideSources, connected_account: "Este compte de SumUp" },
     refundNote:
-      "Nota: no s’ha emés cap tiquet rectificatiu ni cap factura rectificativa per estes devolucions, així que l’IVA indicat continua declarat fins que actue la gestoria",
+      "Nota: cap tiquet rectificatiu ni cap factura rectificativa cobrix estos imports, així que l’IVA indicat continua declarat fins que actue la gestoria",
     refundColumns: [
       ...catalan.refundColumns.slice(0, 12),
       "Descomptat en (pagament a compte)",

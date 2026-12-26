@@ -1,5 +1,5 @@
 import { listOutsidePayments, type OutsidePayment } from "./outside-payments-report.js";
-import { stampDate, sumByRate, validatedRangeWindow } from "@waitron/reporting";
+import { stampDate, validatedRangeWindow } from "@waitron/reporting";
 import { earliestOfRepeats, readVenueClock } from "@waitron/db";
 import {
   and,
@@ -33,9 +33,9 @@ import {
   type Transaction,
 } from "@waitron/db";
 import { SQL_VARIABLE_LIMIT } from "@waitron/store";
-import { readUncorrected } from "./refund-coverage.js";
+import { readRefundCoverage } from "./closed-bill-money.js";
 import { advancesTakenOff, type TakenOffBy } from "./advance-taken-off.js";
-import { formatInvoiceNumber } from "@waitron/core";
+import { formatInvoiceNumber, restate, storedFigures } from "@waitron/core";
 import { listPurchaseInvoices } from "@waitron/purchasing";
 import { addDays } from "@waitron/venue-service";
 import { setImmediate as nextTurn } from "node:timers/promises";
@@ -104,7 +104,7 @@ export interface AdvanceCell {
   takenOffBy: string | null;
 }
 
-/** What no corrective covers of a completed refund of a ticket's payment. */
+/** A completed refund of a ticket: `amount` is what no corrective covers, `tip` its whole tip. */
 export interface RefundWithoutCorrective {
   id: string;
   refundedAt: string;
@@ -123,7 +123,7 @@ export interface RefundWithoutCorrective {
   /** On a part payment's ticket, the number of the table's ticket that took it off, or of the full
    * invoice that ticket was since made. */
   takenOffBy: string | null;
-  /** The refund's share of each VAT rate of the ticket, as {@link refundVatShares} divides it. */
+  /** `amount` over the VAT rates the correctives left, as {@link refundVatShares} divides it. */
   vat: { rate: string; base: Decimal; tax: Decimal }[];
 }
 
@@ -801,8 +801,8 @@ export function refundsWithoutCorrectiveQuery(tx: Transaction, window: (column: 
 /**
  * Refunds of a ticket's payment completed within `window`, by calendar date, that no corrective
  * covers: a plain refund, or one of a correction closed with no corrective. One of a correction
- * still open or filed is not listed, nor what {@link readUncorrected} finds covered. A bill refund
- * is never listed: what it gives back is owed on the bill again.
+ * still open or filed is not listed. A bill refund is never listed: what it gives back is owed on
+ * the bill again.
  */
 async function listRefundsWithoutCorrective(
   tx: Transaction,
@@ -810,15 +810,15 @@ async function listRefundsWithoutCorrective(
 ): Promise<RefundWithoutCorrective[]> {
   const rows = await refundsWithoutCorrectiveQuery(tx, window);
   const takenOff = await advancesTakenOff(tx, [...new Set(rows.map((row) => row.saleId))]);
-  const uncorrected = readUncorrected(tx, rows);
+  const coverage = readRefundCoverage(tx, rows);
   return rows.flatMap(
     ({ applied, tip, code, number, customerName, customerTaxId, vatBreakdown, ...row }) => {
-      const { cents, corrected } = uncorrected.get(row.id)!;
-      if (applied > 0 && cents === 0) return [];
-      const amount = centsToDecimal(cents);
-      const taken = JSON.parse(corrected) as typeof vatBreakdown;
-      const left = taken.length > 0 ? sumByRate([...vatBreakdown, ...taken]).byRate : [];
-      const vat = refundVatShares(amount, left);
+      const { covered, corrected } = coverage.get(row.id)!;
+      if (applied > 0 && covered >= applied) return [];
+      const amount = centsToDecimal(Math.max(0, applied - covered));
+      const sold = storedFigures({ total: 0, vatBreakdown });
+      const taken = storedFigures({ total: 0, vatBreakdown: JSON.parse(corrected) });
+      const vat = refundVatShares(amount, restate(sold, taken).vatBreakdown);
       return {
         ...row,
         amount,

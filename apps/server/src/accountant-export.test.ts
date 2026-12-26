@@ -860,7 +860,8 @@ describe("accountant period selection", () => {
     expect(plan.filter((step) => step.startsWith("SCAN"))).toEqual([]);
   });
 
-  it("finds the period's voids through their date index rather than every void or sale", async () => {
+  /** How SQLite reads the one statement of the export that contains `fragment`. */
+  async function planOf(fragment: string) {
     const prepare = vi.spyOn(DatabaseSync.prototype, "prepare");
     let statements: string[];
     try {
@@ -869,13 +870,29 @@ describe("accountant period selection", () => {
     } finally {
       prepare.mockRestore();
     }
-    const voids = statements.filter((text) => text.includes('from "sale_voids"'));
-    expect(voids).toHaveLength(1);
-    const plan = (
+    const found = statements.filter((text) => text.includes(fragment));
+    expect(found).toHaveLength(1);
+    return (
       await suite.db.execute<{ detail: string }>(
-        sql.raw(`explain query plan ${voids[0]!.replaceAll("?", "''")}`),
+        sql.raw(`explain query plan ${found[0]!.replaceAll("?", "''")}`),
       )
     ).rows.map((step) => step.detail);
+  }
+
+  it("finds what corrections cover by key, never reading every sale, refund or tender", async () => {
+    const plan = await planOf("with asked as materialized");
+    // Only the ids asked for and what the query has already gathered from them are read whole.
+    expect(
+      plan.filter(
+        (step) =>
+          step.startsWith("SCAN") && !/^SCAN (j|v|asked|own|a|\(subquery-\d+\))( |$)/.test(step),
+      ),
+    ).toEqual([]);
+    expect(plan.filter((step) => step.includes("refunds_recovery_idx"))).toEqual([]);
+  });
+
+  it("finds the period's voids through their date index rather than every void or sale", async () => {
+    const plan = await planOf('from "sale_voids"');
     expect(plan).toContain(
       "SEARCH sale_voids USING INDEX sale_voids_voided_at_idx (voided_at>? AND voided_at<?)",
     );
@@ -2328,7 +2345,7 @@ describe("refunds without a corrective", () => {
       const xml = strFromU8(files["xl/worksheets/sheet4.xml"]!);
       expect(row(xml, 1)).toEqual([
         language === "en"
-          ? "Note: no corrective receipt or invoice was filed for these refunds, so the VAT shown stays declared until the accountant acts"
+          ? "Note: no corrective receipt or invoice covers these amounts, so the VAT shown stays declared until the accountant acts"
           : ACCOUNTANT_EXPORT_WORDS.es.refundNote,
       ]);
       expect(row(xml, 2)).toEqual(words.refundColumns);
