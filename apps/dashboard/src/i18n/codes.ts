@@ -1831,6 +1831,7 @@ export const CODE_MESSAGES: Readonly<
     en: "A department with that name already exists",
     es: "Ya existe un departamento con ese nombre",
     "gl-ES": "Xa hai un departamento con ese nome.",
+    "eu-ES": "Badago dagoeneko izen hori duen sail bat.",
   },
   "zone.name_taken": {
     "ca-ES": "Ja hi ha una zona amb aquest nom.",
@@ -1838,6 +1839,7 @@ export const CODE_MESSAGES: Readonly<
     en: "A zone with that name already exists",
     es: "Ya existe una zona con ese nombre",
     "gl-ES": "Xa hai unha zona con ese nome.",
+    "eu-ES": "Badago dagoeneko izen hori duen eremu bat.",
   },
   "service_zone.not_found": {
     "ca-ES": "Aquesta zona ja no existeix.",
@@ -1845,6 +1847,7 @@ export const CODE_MESSAGES: Readonly<
     en: "That zone no longer exists",
     es: "Esa zona ya no existe",
     "gl-ES": "Esa zona xa non existe.",
+    "eu-ES": "Eremu hori jada ez dago.",
   },
   "department.not_found": {
     "ca-ES": "Aquest departament ja no existeix.",
@@ -1852,12 +1855,14 @@ export const CODE_MESSAGES: Readonly<
     en: "That department no longer exists",
     es: "Ese departamento ya no existe",
     "gl-ES": "Ese departamento xa non existe.",
+    "eu-ES": "Sail hori jada ez dago.",
   },
   "department.last_active": {
     "ca-ES": "No es pot eliminar l’últim departament actiu.",
     en: "This is the last active department.",
     es: "Este es el último departamento activo.",
     "gl-ES": "O local precisa polo menos un departamento.",
+    "eu-ES": "Hau da aktibo dagoen azken saila.",
   },
   "zone.order_in_progress": {
     "ca-ES": "No es pot eliminar aquesta zona perquè té comandes obertes.",
@@ -1865,6 +1870,7 @@ export const CODE_MESSAGES: Readonly<
     en: "This zone has open orders.",
     es: "Hay pedidos abiertos en esta zona.",
     "gl-ES": "Hai pedidos abertos nesta zona.",
+    "eu-ES": "Eremu honetan eskaera irekiak daude.",
   },
   "zone.transfer_pending": {
     "ca-ES": "No es pot eliminar aquesta zona perquè hi ha trasllats pendents cap a la zona.",
@@ -1872,6 +1878,7 @@ export const CODE_MESSAGES: Readonly<
     en: "There are pending transfers to this zone.",
     es: "Hay traslados pendientes a esta zona.",
     "gl-ES": "Hai traspasos pendentes a esta zona.",
+    "eu-ES": "Eremu honetarako lekualdaketak daude egiteke.",
   },
   "zone.profile_in_use": {
     "ca-ES": "Un perfil de dispositiu encara fa servir aquesta zona de servei.",
@@ -1879,6 +1886,7 @@ export const CODE_MESSAGES: Readonly<
     en: "This service zone is still used by a device profile.",
     es: "Un perfil de dispositivo sigue utilizando esta zona de servicio.",
     "gl-ES": "Un perfil de dispositivo aínda usa esta zona de servizo.",
+    "eu-ES": "Gailu-profil batek zerbitzu-eremu hau erabiltzen du oraindik.",
   },
   "department.order_in_progress": {
     "ca-ES": "No es pot eliminar aquest departament perquè té comandes obertes.",
@@ -1886,6 +1894,7 @@ export const CODE_MESSAGES: Readonly<
     en: "This department has open orders.",
     es: "Hay pedidos abiertos en este departamento.",
     "gl-ES": "Hai pedidos abertos neste departamento.",
+    "eu-ES": "Sail honetan eskaera irekiak daude.",
   },
   "department.transfer_pending": {
     "ca-ES": "No es pot eliminar aquest departament perquè té trasllats pendents.",
@@ -1893,6 +1902,7 @@ export const CODE_MESSAGES: Readonly<
     en: "This department has pending transfers.",
     es: "Hay traslados pendientes en este departamento.",
     "gl-ES": "Hai traspasos pendentes neste departamento.",
+    "eu-ES": "Sail honetan lekualdaketak daude egiteke.",
   },
   "department.profile_in_use": {
     "ca-ES": "No es pot eliminar aquest departament perquè un perfil de dispositiu el fa servir.",
@@ -1901,6 +1911,7 @@ export const CODE_MESSAGES: Readonly<
     en: "A device profile still uses this department.",
     es: "Un perfil de dispositivo sigue usando este departamento.",
     "gl-ES": "Un perfil de dispositivo aínda usa este departamento.",
+    "eu-ES": "Gailu-profil batek sail hau erabiltzen du oraindik.",
   },
   "zone.table_in_use": {
     "ca-ES": "No es pot eliminar aquesta zona perquè encara hi ha taules ocupades.",
@@ -1908,6 +1919,7 @@ export const CODE_MESSAGES: Readonly<
     en: "Tables in this zone still have open visits.",
     es: "Hay visitas abiertas en las mesas de esta zona.",
     "gl-ES": "Aínda hai mesas ocupadas nesta zona.",
+    "eu-ES": "Eremu honetako mahai batzuetan bisitak irekita daude oraindik.",
   },
   "table.delivery_in_progress": {
     "ca-ES": "No es pot eliminar aquesta taula perquè hi ha un lliurament en curs.",
@@ -1915,6 +1927,7 @@ export const CODE_MESSAGES: Readonly<
     en: "A delivery to this table is in progress.",
     es: "Hay una entrega en curso a esta mesa.",
     "gl-ES": "Hai unha entrega en curso nesta mesa.",
+    "eu-ES": "Mahai honetarako entrega bat abian da.",
   },
   "table.booked": {
     "ca-ES": "No es pot eliminar aquesta taula perquè té reserves.",
@@ -1922,6 +1935,7 @@ export const CODE_MESSAGES: Readonly<
     en: "This table has bookings.",
     es: "Esta mesa tiene reservas.",
     "gl-ES": "Esta mesa ten reservas.",
+    "eu-ES": "Mahai honek erreserbak ditu.",
   },
   "zone.not_found": {
     "ca-ES": "Aquesta zona ja no existeix.",
@@ -1929,6 +1943,7 @@ export const CODE_MESSAGES: Readonly<
     en: "That zone no longer exists.",
     es: "Esa zona ya no existe.",
     "gl-ES": "Esa zona xa non existe.",
+    "eu-ES": "Eremu hori jada ez dago.",
   },
   "table.label_taken": {
     "ca-ES": "Ja hi ha una taula amb aquest nom.",
@@ -1936,6 +1951,7 @@ export const CODE_MESSAGES: Readonly<
     en: "A table with that name already exists",
     es: "Ya existe una mesa con ese nombre",
     "gl-ES": "Xa hai outra mesa con ese nome.",
+    "eu-ES": "Badago dagoeneko izen hori duen mahai bat.",
   },
   "table.short_name_taken": {
     "ca-ES": "Una altra taula ja té aquest nom curt.",
@@ -1943,6 +1959,7 @@ export const CODE_MESSAGES: Readonly<
     en: "Another table already uses that short name",
     es: "Otra mesa ya usa ese nombre corto",
     "gl-ES": "Outra mesa xa usa ese nome curto.",
+    "eu-ES": "Beste mahai batek izen labur hori erabiltzen du dagoeneko.",
   },
   "table.not_found": {
     "ca-ES": "Aquesta taula ja no existeix",
@@ -1950,6 +1967,7 @@ export const CODE_MESSAGES: Readonly<
     en: "That table no longer exists",
     es: "Esa mesa ya no existe",
     "gl-ES": "Esa mesa xa non existe.",
+    "eu-ES": "Mahai hori jada ez dago.",
   },
   "table.fixed": {
     "ca-ES": "Aquesta taula és fixa",
@@ -1957,6 +1975,7 @@ export const CODE_MESSAGES: Readonly<
     en: "That table is fixed in place",
     es: "Esa mesa está fija",
     "gl-ES": "Esa mesa é fixa.",
+    "eu-ES": "Mahai hori finkoa da.",
   },
   "table.merged": {
     "ca-ES": "Aquesta taula està unida a una altra.",
@@ -1964,6 +1983,7 @@ export const CODE_MESSAGES: Readonly<
     en: "That table is joined to another.",
     es: "Esa mesa está unida a otra.",
     "gl-ES": "Esa mesa está xunta con outra.",
+    "eu-ES": "Mahai hori beste mahai batekin elkartuta dago.",
   },
   "table.taken_off": {
     "ca-ES": "Aquesta taula s’ha retirat del plànol d’avui.",
@@ -1971,12 +1991,14 @@ export const CODE_MESSAGES: Readonly<
     en: "That table is off today's plan.",
     es: "Esa mesa está quitada hoy.",
     "gl-ES": "Esa mesa está retirada do plano de hoxe.",
+    "eu-ES": "Mahai hori gaurko planotik kendu da.",
   },
   "merge.seats_required": {
     "ca-ES": "Falta el nombre de places de les taules unides.",
     en: "Enter the seats for this merge",
     es: "Indica las plazas de esta unión",
     "gl-ES": "Falta o número de prazas das mesas xuntas.",
+    "eu-ES": "Mahaiak elkartzeko eserleku kopurua falta da.",
   },
   "table.not_on_today_plan": {
     "ca-ES": "Aquesta taula no és al plànol d’avui",
@@ -1984,6 +2006,7 @@ export const CODE_MESSAGES: Readonly<
     en: "That table is not on today's plan",
     es: "Esa mesa no está en el plano de hoy",
     "gl-ES": "Esa mesa non está no plano de hoxe.",
+    "eu-ES": "Mahai hori ez dago gaurko planoan.",
   },
   "table.delivery_pending": {
     "ca-ES": "Hi ha plats de camí cap a aquesta taula",
@@ -1991,6 +2014,7 @@ export const CODE_MESSAGES: Readonly<
     en: "Food is on its way to that table",
     es: "Hay comida en camino a esa mesa",
     "gl-ES": "Hai pratos de camiño a esa mesa.",
+    "eu-ES": "Janaria mahai horretara bidean da.",
   },
   "floor_plan.out_of_date": {
     "ca-ES": "Algú altre ha modificat aquest plànol.",
@@ -1998,12 +2022,14 @@ export const CODE_MESSAGES: Readonly<
     en: "Someone else changed this floor plan.",
     es: "Otra persona ha cambiado este plano de sala.",
     "gl-ES": "Outra persoa cambiou este plano de sala.",
+    "eu-ES": "Beste norbaitek aretoaren plano hau aldatu du.",
   },
   "floor_plan.invalid": {
     "ca-ES": "Les dades de les taules del plànol no són vàlides.",
     en: "The floor plan has invalid table details.",
     es: "Hay datos de mesa no válidos en el plano de sala.",
     "gl-ES": "O plano de sala contén datos de mesas que non son válidos.",
+    "eu-ES": "Aretoaren planoan mahaien datu batzuk ez dira baliozkoak.",
   },
   "tab.already_open": {
     "eu-ES": "Beste talde bat dago jada mahai honetan eserita.",
@@ -2019,6 +2045,7 @@ export const CODE_MESSAGES: Readonly<
     en: "That table still needs clearing.",
     es: "Esa mesa está por recoger.",
     "gl-ES": "Esa mesa está por recoller.",
+    "eu-ES": "Mahai hori garbitu behar da oraindik.",
   },
   "table.needs_moving": {
     "ca-ES": "Aquesta taula encara està pendent de moure.",
@@ -2026,6 +2053,7 @@ export const CODE_MESSAGES: Readonly<
     en: "That table still needs moving.",
     es: "Esa mesa está por mover.",
     "gl-ES": "Esa mesa está por mover.",
+    "eu-ES": "Mahai hori mugitu behar da oraindik.",
   },
   "service_zone.mode_incompatible": {
     "ca-ES": "La zona d’aquesta taula no té servei a taula.",
@@ -2033,6 +2061,7 @@ export const CODE_MESSAGES: Readonly<
     en: "That table's area has no table service. Edit the booking and choose a table in an area with table service",
     es: "La zona de esa mesa no tiene servicio de mesa. Edita la reserva y elige una mesa de una zona con servicio de mesa",
     "gl-ES": "A zona desa mesa non ten servizo de mesa.",
+    "eu-ES": "Mahai horren eremuan ez dago mahai-zerbitzurik.",
   },
   "station.name_taken": {
     "ca-ES": "Ja hi ha una estació amb aquest nom.",

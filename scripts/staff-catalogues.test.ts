@@ -2389,6 +2389,11 @@ const topics: {
     base: { ...dashboardSalesAndTax(dashboardGalician), ...dashboardPaymentCheckCodeText("gl-ES") },
   },
   {
+    name: "Basque Dashboard floor plan editor and zone refusals",
+    english: dashboardFloor(dashboardEnglish, "en"),
+    base: dashboardFloor(dashboardCatalogues["eu-ES"] ?? {}, "eu-ES"),
+  },
+  {
     name: "Galician Dashboard floor plan editor and zone refusals",
     english: dashboardFloor(dashboardEnglish, "en"),
     base: dashboardFloor(dashboardGalician, "gl-ES"),
@@ -3060,7 +3065,7 @@ function dashboardCalendarAndFloor(strings: Strings): Strings {
 
 function dashboardFloor(
   strings: Strings,
-  locale: "ca-ES" | "ca-ES-valencia" | "en" | "gl-ES",
+  locale: "ca-ES" | "ca-ES-valencia" | "en" | "eu-ES" | "gl-ES",
 ): Strings {
   const refusals = Object.entries(dashboardCodes).filter(([key]) =>
     /^(zone|department|service_zone|table|merge|floor_plan)\.|^tab\.already_open$/.test(key),
