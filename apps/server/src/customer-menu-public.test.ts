@@ -14,12 +14,14 @@ import {
   billDepartures,
   customerMenuStyles,
   departments,
+  deployment,
   diningTables,
   floorZones,
   parties,
   partyTables,
   products,
   installChangeFeed,
+  stampDeployment,
   subscribeToChanges,
   withTransaction,
 } from "@waitron/db";
@@ -2293,6 +2295,40 @@ it("opens collection without a table pass only on a collection host", async () =
   expect(body).toContain('"place":"collect"');
   expect(body).toContain('"label":"Collection"');
   expect(body).not.toContain('"pass":');
+});
+
+it("tells the collection page and a table's page which kind of venue it is", async () => {
+  await fixture();
+  const view = createPublicMenuView(suite.db, "en", { zoneId: "garden", now: () => new Date() });
+  onTestFinished(() => view.close());
+  const reached = vi.fn(async (): Promise<object> => ({}));
+  const app = cloudApp(await guestBuild(), {
+    ...view,
+    ordering: {
+      ...view.ordering!,
+      menu: async () => (await view.read()).menus.get("lunch")?.get("en"),
+      visitor: { code: "garden", label: "Garden" },
+      visit: async () => null,
+      collection: {
+        order: async () => ({ order: {} }),
+        live: reached,
+        check: reached,
+        send: reached,
+      },
+    },
+  });
+  const pages = async () => [
+    await (await ask(app, "/_order/collect")).text(),
+    await (await ask(app, "/_order/t/" + "a".repeat(22))).text(),
+  ];
+  for (const page of await pages()) {
+    expect(page).toContain('"place":');
+    expect(page).not.toContain('"environment":');
+  }
+  await stampDeployment(suite.db, "preproduction");
+  for (const page of await pages()) expect(page).toContain('"environment":"preproduction"');
+  await suite.db.update(deployment).set({ environment: "production" });
+  for (const page of await pages()) expect(page).toContain('"environment":"production"');
 });
 
 it("serves the collection page for an emailed order without disclosing the key", async () => {

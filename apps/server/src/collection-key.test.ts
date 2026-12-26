@@ -4,7 +4,9 @@ import { beforeEach, expect, it } from "vitest";
 import {
   collectionSchedule,
   CORE_MIGRATIONS,
+  deployment,
   diningTables,
+  stampDeployment,
   venueCredentials,
   withTransaction,
   workingOrders,
@@ -123,4 +125,14 @@ it("creates the secret with the first order and keeps it when table codes are pr
 it("refuses a key without creating a secret when the venue has none", async () => {
   expect(await verify("A".repeat(22) + "." + "A".repeat(43))).toEqual(invalid);
   expect(await suite.db.select().from(venueCredentials)).toEqual([]);
+});
+
+it("refuses an order key signed in practice on live", async () => {
+  await stampDeployment(suite.db, "preproduction");
+  const id = await collection();
+  const practice = await create(id);
+  expect(await verify(practice)).toMatchObject({ workingOrderId: id });
+  await suite.db.update(deployment).set({ environment: "production" });
+  expect(await verify(practice)).toEqual(invalid);
+  expect(await verify(await create(id))).toMatchObject({ workingOrderId: id });
 });

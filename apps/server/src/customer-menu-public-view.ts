@@ -21,6 +21,7 @@ import { prepareMenuAppearance } from "@waitron/customer-menu/appearance";
 import type { CustomerMenuSnapshot } from "@waitron/customer-menu/snapshot";
 import {
   menus,
+  readDeploymentEnvironment,
   readVenueClock,
   readVenueSettings,
   statementChunks,
@@ -460,6 +461,7 @@ export function createPublicMenuView(
       ordering: {
         zoneId: area.zoneId,
         visitor: area.visitor,
+        environment: () => readDeploymentEnvironment(db),
         check: cfg
           ? (body: unknown) =>
               answer(() => checkGuestBasket(db, cfg, area.zoneId, body, area.now()))

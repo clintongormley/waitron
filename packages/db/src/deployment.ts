@@ -38,7 +38,7 @@ export function deploymentEnvironmentFor(raw: string | undefined): DeploymentEnv
  * readDeploymentEnvironment}'s `null` apart. Every other caller must keep treating the two as one
  * thing.
  */
-export async function deploymentTableExists(db: Database): Promise<boolean> {
+export async function deploymentTableExists(db: Database | Transaction): Promise<boolean> {
   return tableExists(db, "deployment");
 }
 
@@ -52,7 +52,7 @@ export async function deploymentTableExists(db: Database): Promise<boolean> {
  * `./schema/deployment.js` admits no other value into the column.
  */
 export async function readDeploymentEnvironment(
-  db: Database,
+  db: Database | Transaction,
 ): Promise<DeploymentEnvironment | null> {
   if (!(await deploymentTableExists(db))) return null;
 

@@ -18,6 +18,7 @@ import {
   guestTableOrders,
   parties,
   partyTables,
+  readDeploymentEnvironment,
   workingOrders,
   type Database,
   type GuestTableVisit as Visit,
@@ -71,9 +72,18 @@ const lifetime = 12 * 60 * 60 * 1000;
 
 type PassKind = "table-visit" | "order-key";
 
-function signature(saved: Record<string, string>, kind: PassKind, body: string) {
+async function signature(
+  tx: Transaction,
+  saved: Record<string, string>,
+  kind: PassKind,
+  body: string,
+) {
   validatePayload(ref.purpose, saved);
-  const key = createHmac("sha256", saved.secret!).update(kind).digest();
+  // The stamp keeps a practice pass from opening on live, even where both hold the same secret.
+  const stamp = await readDeploymentEnvironment(tx);
+  const key = createHmac("sha256", saved.secret!)
+    .update(JSON.stringify([kind, stamp]))
+    .digest();
   return createHmac("sha256", key).update(body).digest("base64url");
 }
 
@@ -106,8 +116,13 @@ async function freeForScan(tx: Transaction, partyId: string, phoneId: string) {
   return readiness.ready;
 }
 
-export function signPass(saved: Record<string, string>, kind: PassKind, body: string) {
-  return body + "." + signature(saved, kind, body);
+export async function signPass(
+  tx: Transaction,
+  saved: Record<string, string>,
+  kind: PassKind,
+  body: string,
+) {
+  return body + "." + (await signature(tx, saved, kind, body));
 }
 
 export async function verifiedPassBody(
@@ -120,7 +135,7 @@ export async function verifiedPassBody(
   if (!body || !mac || extra !== undefined || pass.length > 512) return null;
   const saved = await tryGetCredential(tx, ring, ref);
   if (!saved) return null;
-  const expected = Buffer.from(signature(saved, kind, body));
+  const expected = Buffer.from(await signature(tx, saved, kind, body));
   const supplied = Buffer.from(mac);
   if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) return null;
   return body;
@@ -154,7 +169,7 @@ export async function openVisit(tx: Transaction, ring: KeyRing, code: string, no
 
 export async function visitPass(tx: Transaction, ring: KeyRing, visit: Visit) {
   const body = Buffer.from(JSON.stringify(visit)).toString("base64url");
-  return signPass(await getCredential(tx, ring, ref), "table-visit", body);
+  return signPass(tx, await getCredential(tx, ring, ref), "table-visit", body);
 }
 
 // The signature authenticates the scan. The party may have moved or finished since then.

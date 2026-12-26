@@ -11,7 +11,14 @@ export interface PreparedMenuAppearance {
 
 export interface CustomerMenuSnapshot {
   address: string;
-  order?: { place: string; label: string; pass?: string; visit?: boolean; tablePay?: boolean };
+  order?: {
+    place: string;
+    label: string;
+    environment?: "production" | "preproduction";
+    pass?: string;
+    visit?: boolean;
+    tablePay?: boolean;
+  };
   defaultLanguage: string;
   photos: CustomerMenuPhotoSize;
   menu: PublicGuestMenu;

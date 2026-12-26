@@ -10,7 +10,7 @@ const lifetime = 24 * 60 * 60 * 1000;
 
 export async function createOrderKey(tx: Transaction, ring: KeyRing, workingOrderId: string) {
   const body = Buffer.from(workingOrderId.replaceAll("-", ""), "hex").toString("base64url");
-  return signPass(await orderingSecret(tx, ring), "order-key", body);
+  return signPass(tx, await orderingSecret(tx, ring), "order-key", body);
 }
 
 export async function verifyOrderKey(
