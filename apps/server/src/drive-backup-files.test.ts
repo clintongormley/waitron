@@ -433,6 +433,22 @@ describe("receiveDriveArchive", () => {
     expect(await readFile(join(root, "sda1", good), "utf8")).toBe("cipher");
   });
 
+  it("a disk too full for an uploaded file's second name is the restore's space refusal", async () => {
+    const full = Object.assign(new Error("full"), { code: "ENOSPC" });
+    await expect(
+      receiveDriveArchive(
+        jsonRequest('{"file":{"uploaded":"id"}}'),
+        {},
+        {
+          root,
+          stagingDir: staging,
+          limitBytes: 4096,
+          uploads: { take: () => Promise.reject(full) },
+        },
+      ),
+    ).rejects.toMatchObject({ code: "restore.archive_resource_limit" });
+  });
+
   it("a drive file has no byte limit", async () => {
     await put("sda1", good);
     const upload = await receiveDriveArchive(
@@ -450,6 +466,7 @@ describe("receiveDriveArchive", () => {
   it.each([
     ["not an object", "[1]", false, "body"],
     ["no file", '{"masterKey":"k"}', false, "file"],
+    ["an uploaded file where none is taken", '{"file":{"uploaded":"id"}}', false, "file"],
     [
       "a field that is neither text nor an object",
       `{"file":{"drive":"sda1","path":"${good}"},"masterKey":1}`,

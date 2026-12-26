@@ -114,13 +114,16 @@ Once it has joined, it can take over: see [Hand over to a spare box](servers.md#
 [Start here when the main box has failed](servers.md#emergency). A new box cannot join a primary
 that is already gone: to recover then, choose a restore option.
 
-For a backup file, plug the USB stick or drive that holds it into the box, then choose it in
-**Backup file**, then type its master key in **Master key** or choose the
-recovery pack that holds it.
+For a backup file, choose **Upload a file** and pick the file on the phone or computer you are using.
+Keep the page open until the file shows as **Uploaded**, first in the list under **Backup file**.
+You can also plug a USB stick or drive that holds the file into the box, choose **Look again** and
+choose the file in the same list. A file over 4 GB needs a USB stick or drive. Then type the file's
+master key in **Master key** or choose the recovery pack that holds it.
 
-If a scheduled backup is in off-box storage, sign in to your storage provider on another computer.
-Open the folder you chose for scheduled backups and download the newest file whose name starts with
-`waitron-` and ends in `.backup.enc` to a USB stick. Then restore it as a backup file.
+If a scheduled backup is in off-box storage, sign in to your storage provider on the phone or
+computer you are using. Open the folder you chose for scheduled backups and download the newest file
+whose name starts with `waitron-` and ends in `.backup.enc`. Then choose **Upload a file** to send
+it to the box.
 
 For your backup location, enter the bucket name, region, folder and both access keys from your storage
 provider. Enter its storage address if you use a provider other than Amazon S3. Enter the backup’s
@@ -140,7 +143,7 @@ again when a checked copy is available.
 Choose a box with enough free disk space for the recovered database and the temporary copies
 needed to open the backup.
 
-When you restore a backup file, keep this page open while the box copies it from the stick. If
+When you restore from a USB stick or drive, keep this page open while the box copies the file. If
 the page closes before the copy finishes, the box stops copying and restores nothing: open the
 page and restore again.
 

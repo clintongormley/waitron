@@ -122,13 +122,17 @@ de reserva](servers.md#hand-over) e [Iniciar aquí si ha fallado el servidor pri
 Un servidor nuevo no puede unirse a un principal que ya no está: en ese caso, elige una opción de
 restauración.
 
-Para un archivo de copia, conecta al servidor la memoria USB o el disco que lo contiene y elígelo
-en **Archivo de copia de seguridad**, escribe su clave maestra en
+Para un archivo de copia, elige **Subir un archivo** y busca el archivo en el móvil u ordenador que
+estás usando. No cierres la página hasta que el archivo aparezca como **Subido**, el primero de la
+lista de **Archivo de copia de seguridad**. También puedes conectar al servidor una memoria USB o un
+disco que contenga el archivo, pulsar **Buscar de nuevo** y elegirlo en la misma lista. Un archivo
+de más de 4 GB necesita una memoria USB o un disco. Después, escribe la clave maestra del archivo en
 **Clave maestra** o elige el paquete de recuperación que la contiene.
 
-Si tienes una copia programada en el almacenamiento fuera del servidor, entra en la cuenta de tu proveedor desde
-otro ordenador. Abre la carpeta que elegiste para las copias programadas y descarga en una memoria USB
-el archivo más reciente cuyo nombre empiece por `waitron-` y termine en `.backup.enc`. Después, restáuralo como archivo de copia.
+Si tienes una copia programada en el almacenamiento fuera del servidor, entra en la cuenta de tu
+proveedor desde el móvil u ordenador que estás usando. Abre la carpeta que elegiste para las copias
+programadas y descarga el archivo más reciente cuyo nombre empiece por `waitron-` y termine en
+`.backup.enc`. Después, elige **Subir un archivo** para enviarlo al servidor.
 
 Para tu ubicación de la copia de seguridad, introduce el nombre del bucket, la región, la carpeta y las dos claves de acceso que te indica
 el proveedor. Introduce la dirección de almacenamiento si usas un proveedor distinto de Amazon S3.
@@ -149,8 +153,8 @@ comprobadas, vuelve a pulsar **Comprobar la aprobación** cuando haya una dispon
 Elige un servidor con espacio libre suficiente para la base de datos recuperada y las copias
 temporales necesarias para abrir la copia de seguridad.
 
-Cuando restauras un archivo de copia, mantén esta página abierta mientras el servidor lo copia de la
-memoria. Si la página se cierra antes de que termine la copia, el servidor deja de copiar y no
+Cuando restauras desde una memoria USB o un disco, mantén esta página abierta mientras el servidor
+copia el archivo. Si la página se cierra antes de que termine la copia, el servidor deja de copiar y no
 restaura nada: abre la página y vuelve a restaurar.
 
 Después elige **Revisar copia**. La página muestra el local, la empresa y la fecha de la copia, y

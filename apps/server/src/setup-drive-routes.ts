@@ -5,7 +5,7 @@ import { openingKeyFor } from "./backup-file-key.js";
 import {
   isJsonRequest,
   listHostDriveBackups,
-  readingDriveFile,
+  readingReceived,
   readDriveJson,
   SETUP_DRIVE_LIST_BODY_MAX,
 } from "./drive-backup-files.js";
@@ -68,7 +68,7 @@ export function mountSetupDriveRoutes(
         try {
           const masterKey = read(upload.fields);
           c.header("Cache-Control", "no-store");
-          const answer = await readingDriveFile(upload.artifactPath, async () =>
+          const answer = await readingReceived(upload, async () =>
             preview({
               kind: "archive-file",
               artifactPath: upload.artifactPath,

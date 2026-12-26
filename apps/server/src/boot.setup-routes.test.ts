@@ -4,7 +4,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { SETUP_RECEIVE_LIMITS } from "./request-receive-limits.js";
 import { listener } from "./testing/ephemeral-listener.js";
 import { saveSmtpForTest } from "./testing/saved-smtp.js";
-import { seedVenueSettings } from "@waitron/db/testing/seed.js";
+import { seedBusinessDay, seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { ensureStreamId } from "@waitron/db";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { publishRestoreFlow } from "./restore-flow.js";
@@ -35,6 +35,7 @@ import {
   openVenueDatabase,
   readDeploymentEnvironment,
   stampDeployment,
+  nodes,
   taxpayer,
   withTransaction,
   type Database,
@@ -1467,7 +1468,7 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
     }
   }, 120_000);
 
-  it("the setup HTTPS listener gives every request the ordinary receive window", async () => {
+  it("the setup HTTPS listener gives an ordinary request the ordinary receive window", async () => {
     beforeServerStarts();
     receiveTiming.scaleOrdinary = 1 / 1000;
     const venue = await freshVenue();
@@ -1475,13 +1476,16 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
       await withSetupBoot(venue.directory, {}, async ({ get, post }) => {
         const raw = listener.current;
         expect(raw).toBeInstanceOf(HttpsServer);
-        // The ordinary 300 s, scaled down by this file's receive-limit mock.
-        expect((raw as import("node:https").Server).requestTimeout).toBe(300);
+        // Node's own limit is the upload's 12 hours; the ordinary one is ours.
+        expect((raw as import("node:https").Server).requestTimeout).toBe(43_200_000);
         expect((raw as import("node:https").Server).headersTimeout).toBe(60_000);
         expect(SETUP_RECEIVE_LIMITS).toEqual({
           ordinaryMs: 300_000,
+          uploadMs: 43_200_000,
           headersMs: 60_000,
+          idleMs: 120_000,
           checkMs: 1000,
+          minProgressBytes: 65_536,
         });
         expect((await get("/setup-api/status")).status).toBe(200);
         const body = new ReadableStream({
@@ -2709,7 +2713,7 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
 
   // An archive whose database holds bucket settings may be a copy of a server still selling, so
   // staging it checks that server's bucket first.
-  it("asks whether the old server is gone when an archive's bucket never answers, staging nothing", async () => {
+  it("asks the same questions of a backup file on a stick and of the same file uploaded, staging nothing", async () => {
     beforeServerStarts();
     const venue = await freshVenue();
     const source = await freshVenue();
@@ -2720,6 +2724,13 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
           name: "Archive source",
           invoiceLocales: ["es"],
         });
+        await source.store.venue
+          .insert(taxpayer)
+          .values({ id: 1, country: "ES", taxId: "89890001K", legalName: "Archive source SL" });
+        await seedBusinessDay(source.store.venue, {});
+        await source.store.venue
+          .insert(nodes)
+          .values({ id: "c0000000-0000-4000-8000-000000000008", name: "Old box" });
         await withTransaction(source.store.venue, ensureStreamId);
         await withTransaction(source.store.venue, (tx) =>
           writeStreamSettings(
@@ -2774,20 +2785,89 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
           venue.directory,
           {},
           async ({ post, kills, stateDir }) => {
-            const response = await post("/setup-api/restore", {
-              ...driveRestore(drive, SEALING_MASTER_KEY_TEXT),
-              signal: AbortSignal.timeout(20_000),
+            const sent = await post("/setup-api/recovery/upload?name=renamed.enc", {
+              method: "POST",
+              headers: { "content-type": "application/octet-stream" },
+              body: Uint8Array.from(artifact),
             });
-            expect(response.status).toBe(409);
-            expect(await response.json()).toEqual({
-              error: { code: "restore.stream_source_unchecked", params: { reason: "bucket" } },
+            const { id } = (await sent.json()) as { id: string };
+            const uploaded = { file: { uploaded: id }, sourceId: drive.sourceId };
+            const ask = async (path: string, body: object) => {
+              const response = await post(path, {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify(body),
+                signal: AbortSignal.timeout(20_000),
+              });
+              return [response.status, await response.json()] as [number, { stagedId?: string }];
+            };
+            const answersFor = async ({ file, sourceId }: { file: object; sourceId: string }) => {
+              const masterKey = SEALING_MASTER_KEY_TEXT;
+              const stage = (typed: string) =>
+                ask("/setup-api/recovery/stage", {
+                  file,
+                  request: {
+                    eventId: "interactive-restore",
+                    source: { kind: "archive", masterKey: typed },
+                  },
+                });
+              const restore = (body: object) => ask("/setup-api/restore", { file, ...body });
+              const [stagedStatus, { stagedId }] = await stage(masterKey);
+              return {
+                review: await ask("/setup-api/restore/preview", { file, masterKey }),
+                wrongKeyAtReview: await ask("/setup-api/restore/preview", {
+                  file,
+                  masterKey: WRONG_MASTER_KEY,
+                }),
+                wrongKeyAtCheckPage: await stage(WRONG_MASTER_KEY),
+                stagedStatus,
+                oldBoxAtCheckPage: await ask("/setup-api/recovery/source-check", {
+                  source: { kind: "staged", stagedId },
+                }),
+                oldBoxAtRestore: await restore({ masterKey, selectedSourceId: sourceId }),
+                anotherCopyReviewed: await restore({
+                  masterKey,
+                  selectedSourceId: "another",
+                  oldBoxGone: "1",
+                }),
+              };
+            };
+            const unchecked = [
+              409,
+              {
+                error: { code: "restore.stream_source_unchecked", params: { reason: "bucket" } },
+              },
+            ];
+            const wrongKey = [
+              400,
+              { error: expect.objectContaining({ code: "promotion.break_glass_invalid" }) },
+            ];
+            const stick = await answersFor(drive);
+            expect(stick).toEqual({
+              review: [
+                200,
+                expect.objectContaining({
+                  sourceId: drive.sourceId,
+                  createdAt: "2026-09-23T09:00:00.000Z",
+                  venueName: "Archive source",
+                }),
+              ],
+              wrongKeyAtReview: wrongKey,
+              wrongKeyAtCheckPage: wrongKey,
+              stagedStatus: 200,
+              oldBoxAtCheckPage: unchecked,
+              oldBoxAtRestore: unchecked,
+              anotherCopyReviewed: [409, { error: { code: "restore.copy_changed", params: {} } }],
             });
+            expect(await answersFor(uploaded)).toEqual(stick);
             await expect(
               readFile(join(stateDir, "flows/restore/record.json")),
             ).rejects.toMatchObject({
               code: "ENOENT",
             });
-            expect(await readdir(join(stateDir, "scratch/restore"))).toEqual([]);
+            // The uploaded file and the check page's own copy; each request's folder is gone.
+            const left = await readdir(join(stateDir, "scratch/restore"));
+            expect(left.map((name) => name.split("-")[0]).sort()).toEqual(["staged", "upload"]);
             expect(kills).toEqual([]);
           },
           { base: OPERATION_FILE_BASE, seams: { drivesRoot: drive.root } },

@@ -4,7 +4,7 @@ import type { OperationBinding, OperationClient } from "@waitron/module";
 import type { FirstSetupHold } from "@waitron/provisioning";
 import { AppError, isUuid } from "@waitron/shared";
 import { openingKeyFor } from "./backup-file-key.js";
-import { readingDriveFile } from "./drive-backup-files.js";
+import { readingReceived } from "./drive-backup-files.js";
 import { asMasterKey, bucketRestoreSource } from "./setup-request-fields.js";
 import type { Logger } from "./logger.js";
 import type { BucketRestoreSource, SetupDeps } from "./setup-api-deps.js";
@@ -154,7 +154,7 @@ export function mountRecoveryPreparationApi(
         const masterKey = asMasterKey(raw.masterKey, "masterKey");
         const stageRecovery = deps.stageRecovery;
         const received = upload;
-        const staged = await readingDriveFile(received.artifactPath, async () =>
+        const staged = await readingReceived(received, async () =>
           stageRecovery(eventId, {
             kind: "archive-file",
             artifactPath: received.artifactPath,

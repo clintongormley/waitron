@@ -2077,6 +2077,12 @@ declare module "@waitron/shared" {
     /** A backup file chosen on a USB drive is gone or cannot be read: the drive was probably
      * pulled after the list. */
     "restore.drive_file_unreadable": Record<string, never>;
+    "restore.upload_too_large": Record<string, never>;
+    /** The file's first five bytes are not a backup's. */
+    "restore.upload_not_backup": Record<string, never>;
+    "restore.upload_no_space": Record<string, never>;
+    /** The box is receiving another backup file; nothing of this one was read. */
+    "restore.upload_in_progress": Record<string, never>;
     /**
      * The restore met a top-level archive entry it does not know how to route. Fails loud rather
      * than drop data on the cold-recovery path; the fix is to teach the restore to
@@ -2116,7 +2122,8 @@ declare module "@waitron/shared" {
     "restore.stream_only_backup_files": Record<string, never>;
     "restore.stream_folder_required": { folders: string[] };
     /** The file or bucket copy a restore found is not the one the person reviewed (setup sends
-     * the reviewed copy's `selectedSourceId`); nothing was staged. */
+     * the reviewed copy's `selectedSourceId`), or the uploaded file a request names is no longer the
+     * one the box holds; nothing was staged. */
     "restore.copy_changed": Record<string, never>;
     "restore.successor_unconfirmed": { successorNodeId: string | null };
     "restore.stream_pointer_unverified": {

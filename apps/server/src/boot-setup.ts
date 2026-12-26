@@ -35,6 +35,7 @@ import { configurationImport, validateConfigurationBundle } from "./configuratio
 import { createFiscalReadinessStore } from "./fiscal-readiness.js";
 import { fiscalReadinessInput, submitFiscalReadiness } from "./fiscal-readiness-runner.js";
 import { mountSetup } from "./setup-api.js";
+import { createUploadedBackupStore } from "./setup-uploaded-backup.js";
 import { createSetupBoxName } from "./setup-box-name.js";
 import { saveSetupTrading } from "./setup-cloud-sign-in.js";
 import { createBoxJoinAttempt } from "./box-join-attempt.js";
@@ -204,6 +205,7 @@ export function mountSetupRoutes({
     spareStorePort: config.spareStorePort,
     now,
   });
+  const uploadedBackup = createUploadedBackupStore(join(config.stateDir, RESTORE_STAGING_DIR));
   mountSetup(
     app,
     {
@@ -235,7 +237,9 @@ export function mountSetupRoutes({
       receiveArchive: receiveRestoreArchive(
         join(config.stateDir, RESTORE_STAGING_DIR),
         setupDrives.root,
+        uploadedBackup,
       ),
+      uploadedBackup,
       drives: setupDrives,
       stageRecovery: recoveryPreparation.stage,
       discardStagedRecovery: recoveryPreparation.discard,

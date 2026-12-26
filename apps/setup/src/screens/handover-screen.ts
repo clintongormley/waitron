@@ -1835,7 +1835,8 @@ export class SetupHandoverScreen extends LitElement {
         .error=${this.backupFileError === undefined ? "" : t(this.backupFileError)}
         @drive-file-change=${(event: CustomEvent<DriveFileChange>) => {
           this.#forgetBackup();
-          this.backup = event.detail.file;
+          const { file } = event.detail;
+          this.backup = file !== undefined && "drive" in file ? file : undefined;
           this.actionError = "";
         }}
       ></setup-drive-backups>

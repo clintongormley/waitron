@@ -38,6 +38,11 @@
 > JSON without reading it. The multipart archive form described below no longer works: send its
 > fields to `/setup-api/restore` in a JSON body, with `file: {drive, path}` in place of `artifact`.
 
+> **2026-12-26, A2323:** setup's Restore from backup takes an uploaded backup file again, up to
+> 4,000,000,000 bytes, sent on its own to `POST /setup-api/recovery/upload`. The restore's JSON body
+> then names it with `file: {uploaded}`, the `id` that upload answered. The emergency switch still
+> takes only `file: {drive, path}`.
+
 > **2026-12-03, A1323 PR 4e-3:** leave out `environment`. Setup's restores take the copy's own,
 > and the archive restore refuses a body that carries one. Send `selectedSourceId`, the `sourceId`
 > that `/setup-api/restore/preview` answered for the file: the restore refuses any other file as

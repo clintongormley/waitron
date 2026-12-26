@@ -20,6 +20,7 @@ import {
   type ArchiveUploadOptions,
   type ReceiveArchive,
 } from "./setup-archive-upload.js";
+import type { UploadedBackupStore } from "./setup-uploaded-backup.js";
 import { START_FREE_SPACE_FLOOR } from "./start-space.js";
 
 export const SETUP_DRIVE_LIST_BODY_MAX = 4096;
@@ -226,6 +227,15 @@ export async function readingDriveFile<T>(path: string, work: () => Promise<T>):
   }
 }
 
+/** {@link readingDriveFile} for a received file that lies on a drive; any other file's read error
+ * keeps its own answer. */
+export function readingReceived<T>(
+  { artifactPath, onDrive }: ArchiveUpload,
+  work: () => Promise<T>,
+): Promise<T> {
+  return onDrive ? readingDriveFile(artifactPath, work) : work();
+}
+
 export function isJsonRequest(request: Request): boolean {
   return (
     request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() === "application/json"
@@ -308,10 +318,19 @@ export interface DriveArchiveDeps {
   limitBytes: number;
   root?: string;
   freeBytes?: (dir: string) => Promise<number | null>;
+  /** Unset, a body naming an uploaded file is refused. */
+  uploads?: Pick<UploadedBackupStore, "take">;
 }
 
-/** A setup route's JSON body naming a drive file: `file` becomes `artifactPath` and each other
- * named key a field, an object as its JSON text. No byte limit applies to the file. */
+/** The id in a `file` of exactly `{uploaded: id}`, or null for anything else. */
+function uploadedId(file: unknown): string | null {
+  if (typeof file !== "object" || file === null || Object.keys(file).length !== 1) return null;
+  const { uploaded } = file as { uploaded?: unknown };
+  return typeof uploaded === "string" ? uploaded : null;
+}
+
+/** A setup route's JSON body naming a drive file or the uploaded one: `file` becomes `artifactPath`
+ * and each other named key a field, an object as its JSON text. No byte limit applies to the file. */
 export async function receiveDriveArchive(
   request: Request,
   options: ArchiveUploadOptions,
@@ -334,6 +353,14 @@ export async function receiveDriveArchive(
     else throw refuse("setup.request_invalid", name);
   }
   options.check?.(fields);
+  const uploaded = uploadedId(record.file);
+  if (uploaded !== null && deps.uploads !== undefined) {
+    try {
+      return { ...(await deps.uploads.take(uploaded)), fields };
+    } catch (error) {
+      throw ["ENOSPC", "EDQUOT"].includes(errnoOf(error) ?? "") ? capacity() : error;
+    }
+  }
   if (options.moves) {
     const taken = await takeDriveFile(record.file, {
       stagingDir: deps.stagingDir,
@@ -347,20 +374,27 @@ export async function receiveDriveArchive(
   return {
     artifactPath: resolved.path,
     byteLength: resolved.size,
+    onDrive: true,
     fields,
     dispose: async () => {},
   };
 }
 
-/** Setup's receiver: a route that takes a drive file reads its body as JSON naming one, so the
- * route's own content-type check is the only one; configuration import takes the file itself. */
-export function receiveRestoreArchive(stagingDir: string, root?: string): ReceiveArchive {
+/** Setup's receiver: a route that takes a drive file reads its body as JSON naming one, or the
+ * uploaded file, so the route's own content-type check is the only one; configuration import takes
+ * the file itself. */
+export function receiveRestoreArchive(
+  stagingDir: string,
+  root?: string,
+  uploads?: DriveArchiveDeps["uploads"],
+): ReceiveArchive {
   return (request, options = {}) =>
     options.drive
       ? receiveDriveArchive(request, options, {
           stagingDir,
           limitBytes: SETUP_DRIVE_BODY_MAX,
           root,
+          uploads,
         })
       : receiveSetupArchive(request, stagingDir, options);
 }

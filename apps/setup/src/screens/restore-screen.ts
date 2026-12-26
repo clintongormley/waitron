@@ -30,10 +30,11 @@ import { LocaleChangeController } from "../i18n/locale-controller.js";
 import {
   SetupApi,
   type ApiError,
-  type DriveFileChoice,
+  type BackupFileChoice,
   type RecoveryBackupPreview,
-  sameDriveFile,
+  sameBackupFile,
 } from "../api/client.js";
+import type { BackupUploads } from "../widgets/backup-upload.js";
 import type { DriveFileChange } from "../widgets/drive-backups.js";
 import "../widgets/drive-backups.js";
 import type { RecoveryEntryField } from "./recovery-entry.js";
@@ -41,7 +42,7 @@ import "./recovery-copy.js";
 import { RestoreReturn } from "./restore-return.js";
 
 interface RestoreForm {
-  file?: DriveFileChoice;
+  file?: BackupFileChoice;
   masterKey: string;
 }
 
@@ -80,11 +81,15 @@ export class SetupRestoreScreen extends LitElement {
   /** The entries the shell hands this page: a refused request's, or, with no `selectedSourceId`,
    * ones not yet sent, which it reviews at once. */
   @property({ attribute: false }) request?: KeptRestoreRequest;
-  @state() private file?: DriveFileChoice;
+  @state() private file?: BackupFileChoice;
   @state() private masterKey = "";
   @state() private previewRefusal?: RestoreField;
   /** The master key Review's refusal named, when the typed one did not open the file. */
   @state() private previewKeyName?: string | null;
+  /** The chosen file is not the one the person reviewed: another upload took its place. */
+  @state() private fileChanged = false;
+  /** A chosen file is being checked or sent; leaving this page, as Review does, would stop it. */
+  @state() private sending = false;
 
   private readonly feedback = new FormFeedback(this);
   readonly #return = new RestoreReturn(this, {
@@ -92,6 +97,10 @@ export class SetupRestoreScreen extends LitElement {
     review: (copy) => void copy.review(),
   });
   readonly #listDrives = () => this.api.listRestoreDrives();
+  readonly #uploads: BackupUploads = {
+    held: () => this.api.uploadedBackup(),
+    send: (...upload) => this.api.uploadBackup(...upload),
+  };
   #baseline?: RestoreForm;
   #scope?: DraftScope<RestoreForm>;
 
@@ -116,7 +125,7 @@ export class SetupRestoreScreen extends LitElement {
       id: this,
       current: () => this.#form(),
       snapshot: (form) => ({ ...form }),
-      equal: (a, b) => sameDriveFile(a.file, b.file) && a.masterKey === b.masterKey,
+      equal: (a, b) => sameBackupFile(a.file, b.file) && a.masterKey === b.masterKey,
       restore: (form) => {
         this.file = form.file;
         this.masterKey = form.masterKey;
@@ -173,6 +182,7 @@ export class SetupRestoreScreen extends LitElement {
     this.#return.edited();
     if (field === this.invalidField) this.feedback.dismiss("field");
     this.previewRefusal = undefined;
+    this.fileChanged = false;
   }
 
   /**
@@ -180,7 +190,13 @@ export class SetupRestoreScreen extends LitElement {
    * nothing; it never replaces a file already chosen or kept from a refused request. A kept file
    * the list does not find is dropped without dismissing the refusal it came back with.
    */
-  #chooseFile({ file, automatic }: DriveFileChange): void {
+  #chooseFile({ file, automatic, replaced }: DriveFileChange): void {
+    if (replaced) {
+      this.file = file;
+      this.fileChanged = true;
+      this.#scope?.changed();
+      return;
+    }
     if (automatic) {
       if (file === undefined) {
         this.file = undefined;
@@ -229,11 +245,18 @@ export class SetupRestoreScreen extends LitElement {
   #review(): void {
     this.feedback.press("refusal");
     this.previewRefusal = undefined;
+    if (this.sending) return;
     if (this.file === undefined || this.masterKey === "") {
       void this.feedback.focus(this.shadowRoot!);
       return;
     }
+    this.fileChanged = false;
     void this.#return.copy?.review();
+  }
+
+  #fileReplaced(): void {
+    this.fileChanged = true;
+    this.shadowRoot!.querySelector("setup-drive-backups")?.readUploaded();
   }
 
   #confirmed({ credentials, oldBoxGone }: RestoreCheckConfirmedDetail): void {
@@ -273,7 +296,11 @@ export class SetupRestoreScreen extends LitElement {
         : undefined,
       refused,
     );
-    const refusal = refused === "file" || refused === "masterKey" ? null : (shownRefusal ?? null);
+    const changed = this.fileChanged ? t("shell.restore.copy_changed") : "";
+    const refusal =
+      refused === "file" || refused === "masterKey" || shownRefusal === changed
+        ? null
+        : (shownRefusal ?? null);
     const bottom = bottomMessage(
       refusal,
       this.#return.reviewRefusal(refusal),
@@ -294,8 +321,14 @@ export class SetupRestoreScreen extends LitElement {
         required
         data-test="file"
         .list=${this.#listDrives}
+        .uploads=${this.#uploads}
+        ?reviewing=${this.#return.reviewing}
+        @backup-sending=${(event: CustomEvent<boolean>) => {
+          this.sending = event.detail;
+        }}
         .file=${this.file}
         .error=${fileError ?? ""}
+        .notice=${changed}
         @drive-file-change=${(event: CustomEvent<DriveFileChange>) => this.#chooseFile(event.detail)}
       >
         <wt-help-tooltip slot="help" aria-label=${t("restore.backup_file_help_label")}
@@ -330,7 +363,7 @@ export class SetupRestoreScreen extends LitElement {
         <wt-button
           variant="primary"
           data-test="review"
-          ?disabled=${this.feedback.attempted && (this.file === undefined || this.masterKey === "")}
+          ?disabled=${this.sending || (this.feedback.attempted && (this.file === undefined || this.masterKey === ""))}
           ?loading=${this.#return.reviewing}
           @click=${() => this.#review()}
           >${t("restore.preview_action")}</wt-button
@@ -366,6 +399,7 @@ export class SetupRestoreScreen extends LitElement {
         @preview-refusal=${(event: CustomEvent<{ cause?: ApiError; field?: RestoreField }>) => {
           event.stopPropagation();
           this.previewRefusal = event.detail.field;
+          if (event.detail.cause?.code === "restore.copy_changed") this.#fileReplaced();
           this.previewKeyName = refusedKeyName(event.detail.cause, Boolean(this.masterKey));
           this.requestUpdate();
         }}

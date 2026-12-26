@@ -17,13 +17,14 @@ import { outgoingOf, restartAfterResponse } from "./restart-after-response.js";
 import "./errors.js";
 import type { SetupDeps } from "./setup-api-deps.js";
 import { renderBoxPage } from "./guide-pages.js";
-import { directError } from "./setup-api-errors.js";
+import { directError, FIRST_SETUP_STATUS } from "./setup-api-errors.js";
 import { parseVenue, parseSetupAdmin } from "./setup-provision-input.js";
 import { mountSetupOperationRoutes } from "./setup-operation-routes.js";
 import {
   CERTIFICATE_INSPECTION_PATH,
   mountSetupCertificateInspection,
 } from "./setup-certificate-inspection.js";
+import { mountSetupUploadRoutes, SETUP_UPLOAD_PATH } from "./setup-upload-routes.js";
 
 /**
  * Served when no built wizard is configured, so a browser pointed at an unprovisioned box gets a
@@ -79,16 +80,7 @@ export function mountSetup(app: Hono, deps: SetupDeps, log: Logger): void {
   }
   if (deps.firstSetup !== undefined) {
     const firstSetup = deps.firstSetup;
-    const boundary = createErrorBoundary(
-      {
-        "setup.owner_required": 403,
-        "setup.attempt_conflict": 409,
-        "setup.attempt_uncertain": 409,
-        "setup.attempt_invalid": 409,
-        "setup.start_again_incomplete": 409,
-      },
-      "setup.provision_failed",
-    );
+    const boundary = createErrorBoundary(FIRST_SETUP_STATUS, "setup.provision_failed");
     app.use("/setup-api/*", async (c, next) => {
       if (c.req.method !== "POST" || c.req.path.startsWith("/setup-api/first-setup/"))
         return next();
@@ -103,6 +95,7 @@ export function mountSetup(app: Hono, deps: SetupDeps, log: Logger): void {
       if (
         c.req.path === "/setup-api/join/start" ||
         c.req.path === "/setup-api/recovery/drives" ||
+        c.req.path === SETUP_UPLOAD_PATH ||
         c.req.path === CERTIFICATE_INSPECTION_PATH
       )
         return boundary(c, log, async () => {
@@ -133,6 +126,7 @@ export function mountSetup(app: Hono, deps: SetupDeps, log: Logger): void {
     });
   }
   mountSetupCertificateInspection(app, deps, log);
+  mountSetupUploadRoutes(app, deps, log);
   const runOperation = async <T>(
     request: Request,
     kind: Parameters<SetupOperationStore["run"]>[0],

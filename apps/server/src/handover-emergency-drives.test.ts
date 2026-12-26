@@ -301,12 +301,15 @@ it.each([
   expect(stageBackupAsCopy).not.toHaveBeenCalled();
 });
 
-it("a drive path outside the drive is refused after the sign-in", async () => {
+it.each([
+  ["a drive path outside the drive", { drive: "sda1", path: "../../spare-state/x" }],
+  ["a file uploaded to setup", { uploaded: "6f1ed002-ab59-4df2-9f0f-1b2c3d4e5f60" }],
+])("%s is refused after the sign-in", async (_label, file) => {
   const { drivesRoot } = await backupOnDrive();
   const s = service({ drivesRoot });
   const answer = await s.post("backup", {
     signIn: SIGN_IN,
-    file: { drive: "sda1", path: "../../spare-state/x" },
+    file,
   });
   expect(answer.body).toEqual({
     error: { code: "handover.request_invalid", params: { field: "file" } },

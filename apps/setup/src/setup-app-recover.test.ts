@@ -3,6 +3,7 @@ import { userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
 import type { LeaveController, WtButton, WtChoiceRow, WtMasterKeyInput } from "@waitron/ui";
 import { encodeMasterKeyCode } from "@waitron/shared";
+import { sameBackupFile } from "./api/client.js";
 import type { SetupRestoreScreen } from "./screens/restore-screen.js";
 import type { SetupCloudRestoreScreen } from "./screens/cloud-restore-screen.js";
 import type { SetupRestoreBucketScreen } from "./screens/restore-bucket-screen.js";
@@ -841,7 +842,7 @@ it("another backup reviewed after a send refused because the old box wrote shows
   const { app, form, api } = await mountFileRestore([DRIVE_BACKUP, OLDER_DRIVE_BACKUP]);
   api.previewRestore.mockImplementation(async (file) =>
     structuredClone(
-      file.path === OLDER_DRIVE_BACKUP.path
+      sameBackupFile(file, OLDER_DRIVE_BACKUP)
         ? { ...RESTORABLE_PREVIEW, sourceId: "older-copy" }
         : RESTORABLE_PREVIEW,
     ),

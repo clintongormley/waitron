@@ -11,7 +11,9 @@ import {
   type DriveBackupFile,
   type DriveBackupList,
   type DriveFileChoice,
+  type BackupFileChoice,
 } from "../api/client.js";
+import type { UploadedBackup } from "../api/backup-upload.js";
 
 export type Theme = "light" | "dark";
 
@@ -134,14 +136,18 @@ export function fakeDriveList(...files: DriveBackupFile[]): Mock<() => Promise<D
   return vi.fn(async () => driveListAnswer(files));
 }
 
+/** A file on the person's device that starts as a backup does and says it is 1.2 GB. */
+export const DEVICE_BACKUP = new File([new Uint8Array([0x57, 0x42, 0x4b, 0x31, 2])], "copy.enc");
+Object.defineProperty(DEVICE_BACKUP, "size", { value: 1_200_000_000 });
+
 const driveListSpies: MockInstance[] = [];
 
-/** Every `SetupApi`'s Restore from backup list answers `files` until `cleanupWidgets`. */
+/** Every `SetupApi`'s Restore from backup list answers `files`, and no upload, until `cleanupWidgets`. */
 export function stubRestoreDrives(...files: DriveBackupFile[]): MockInstance {
   const spy = vi
     .spyOn(SetupApi.prototype, "listRestoreDrives")
     .mockImplementation(fakeDriveList(...files));
-  driveListSpies.push(spy);
+  driveListSpies.push(spy, vi.spyOn(SetupApi.prototype, "uploadedBackup").mockResolvedValue(null));
   return spy;
 }
 
@@ -359,7 +365,8 @@ export function fakeFileRestoreApi(
   const box = fakeRecoveryBox(options.answers);
   const preview = options.preview ?? RESTORABLE_PREVIEW;
   const spies = {
-    previewRestore: vi.fn<(file: DriveFileChoice, masterKey: string) => Promise<unknown>>(
+    uploadedBackup: vi.fn<() => Promise<UploadedBackup | null>>(async () => null),
+    previewRestore: vi.fn<(file: BackupFileChoice, masterKey: string) => Promise<unknown>>(
       async () => structuredClone(preview),
     ),
     previewBucketRestore: vi.fn<(source: BucketCopy, oldBoxGone: boolean) => Promise<unknown>>(
@@ -369,7 +376,7 @@ export function fakeFileRestoreApi(
       structuredClone(preview),
     ),
     stageRecovery: vi.fn<
-      (file: DriveFileChoice, masterKey: string, eventId: string) => Promise<{ stagedId: string }>
+      (file: BackupFileChoice, masterKey: string, eventId: string) => Promise<{ stagedId: string }>
     >(async (...[, , eventId]) => ({ stagedId: `staged-${eventId}` })),
     checkRecoverySource: vi.fn<(source: unknown) => Promise<{ status: "clear" }>>(async () => ({
       status: "clear",

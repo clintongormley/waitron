@@ -7,12 +7,12 @@ import {
   type RecoveryBucket,
   type RecoveryBackupPreview,
   type RecoveryPreparationRequest,
-  type DriveFileChoice,
+  type BackupFileChoice,
 } from "../api/client.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import { t } from "../i18n/t.js";
 import { refusedKeyName } from "../i18n/master-key-words.js";
-import { fileRefusal, sameDriveFile } from "../api/client.js";
+import { fileRefusal, sameBackupFile } from "../api/client.js";
 import "./restore-check.js";
 
 interface StagedCopy {
@@ -47,9 +47,9 @@ export class SetupRecoveryCopy extends LitElement {
   /** A new object naming the same file is no change, so it keeps the review and the staged copy. */
   @property({
     attribute: false,
-    hasChanged: (value?: DriveFileChoice, old?: DriveFileChoice) => !sameDriveFile(value, old),
+    hasChanged: (value?: BackupFileChoice, old?: BackupFileChoice) => !sameBackupFile(value, old),
   })
-  file?: DriveFileChoice;
+  file?: BackupFileChoice;
   @property({ attribute: false }) masterKey = "";
   @property({ attribute: false }) bucket?: RecoveryBucket;
   @property({ attribute: false }) cloudPointId?: string;
@@ -381,7 +381,7 @@ export class SetupRecoveryCopy extends LitElement {
       this.bucket === bucket &&
       this.cloudPointId === cloudPointId &&
       this.selectionId === selectionId &&
-      sameDriveFile(this.file, file) &&
+      sameBackupFile(this.file, file) &&
       this.masterKey === masterKey;
     this.busy = true;
     this.error = undefined;
@@ -413,35 +413,38 @@ export class SetupRecoveryCopy extends LitElement {
         // File and bucket restores take the copy's own environment; only Cloud refuses one.
         this.error = oldBoxQuestion
           ? undefined
-          : error?.code === "restore.manifest_invalid"
-            ? error.params?.reason === "unsupported"
-              ? "unsupported"
-              : "manifest"
-            : error?.code === "restore.connection_interrupted"
-              ? "interrupted"
-              : fileRefusal(error) === "unreadable"
-                ? "unreadable"
-                : error?.code === "restore.archive_resource_limit"
-                  ? "capacity"
-                  : this.#fileSource && refusedKeyName(error) !== undefined
-                    ? "namedKey"
-                    : error?.code === "promotion.break_glass_invalid" || field === "masterKey"
-                      ? "key"
-                      : cloudPointId !== undefined && error?.code === "restore.environment_mismatch"
-                        ? "environment"
-                        : error?.code === "backup.artifact_invalid" ||
-                            error?.code === "backup.archive_invalid" ||
-                            error?.code === "recovery.passphrase_invalid" ||
-                            fileRefusal(error) === "file"
-                          ? "file"
-                          : error?.code === "provisioning.database_ahead" ||
-                              error?.code === "restore.schema_too_new"
-                            ? "version"
-                            : error?.code === "restore.stream_only_backup_files"
-                              ? "onlyFiles"
-                              : error?.code === "restore.stream_pointer_missing"
-                                ? "noCopy"
-                                : "failed";
+          : error?.code === "restore.copy_changed" && this.#fileSource
+            ? "changed"
+            : error?.code === "restore.manifest_invalid"
+              ? error.params?.reason === "unsupported"
+                ? "unsupported"
+                : "manifest"
+              : error?.code === "restore.connection_interrupted"
+                ? "interrupted"
+                : fileRefusal(error) === "unreadable"
+                  ? "unreadable"
+                  : error?.code === "restore.archive_resource_limit"
+                    ? "capacity"
+                    : this.#fileSource && refusedKeyName(error) !== undefined
+                      ? "namedKey"
+                      : error?.code === "promotion.break_glass_invalid" || field === "masterKey"
+                        ? "key"
+                        : cloudPointId !== undefined &&
+                            error?.code === "restore.environment_mismatch"
+                          ? "environment"
+                          : error?.code === "backup.artifact_invalid" ||
+                              error?.code === "backup.archive_invalid" ||
+                              error?.code === "recovery.passphrase_invalid" ||
+                              fileRefusal(error) === "file"
+                            ? "file"
+                            : error?.code === "provisioning.database_ahead" ||
+                                error?.code === "restore.schema_too_new"
+                              ? "version"
+                              : error?.code === "restore.stream_only_backup_files"
+                                ? "onlyFiles"
+                                : error?.code === "restore.stream_pointer_missing"
+                                  ? "noCopy"
+                                  : "failed";
         this.#notifyRefusal(error);
       }
     } finally {
@@ -477,7 +480,7 @@ export class SetupRecoveryCopy extends LitElement {
     return this.error === undefined ||
       this.error === "namedKey" ||
       this.error === "key" ||
-      (this.error === "file" && this.#fileSource)
+      ((this.error === "file" || this.error === "changed") && this.#fileSource)
       ? ""
       : t(errors[this.error]);
   }

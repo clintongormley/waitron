@@ -1,4 +1,5 @@
-import { useSetupArchiveUpload } from "./testing/setup-archive-upload.js";
+import { createUploadedBackupStore } from "./setup-uploaded-backup.js";
+import { uploadTo, useSetupArchiveUpload } from "./testing/setup-archive-upload.js";
 import { Hono } from "hono";
 import { Socket } from "node:net";
 import { TLSSocket } from "node:tls";
@@ -186,15 +187,20 @@ it("preview answers restore.drive_file_unreadable for a stick pulled during its 
   const root = join(dir, "drives");
   const staging = join(dir, "scratch");
   await mkdir(staging);
+  const uploads = createUploadedBackupStore(staging);
   const answers = [];
-  for (const pulled of [true, false]) {
-    const file = await placeOnDrive(root, ARCHIVE);
+  for (const [pulled, file] of [
+    [true, await placeOnDrive(root, ARCHIVE)],
+    [false, await placeOnDrive(root, ARCHIVE)],
+    [true, await uploadTo(uploads, ARCHIVE)],
+  ] as const) {
+    await placeOnDrive(root, ARCHIVE);
     const app = new Hono();
     mountSetup(
       app,
       {
         environment: "preproduction",
-        receiveArchive: receiveRestoreArchive(staging, root),
+        receiveArchive: receiveRestoreArchive(staging, root, uploads),
         previewRestore: async (source) => {
           if (source.kind !== "archive-file") throw new Error("expected a file");
           if (pulled) await rm(source.artifactPath);
@@ -214,6 +220,7 @@ it("preview answers restore.drive_file_unreadable for a stick pulled during its 
   }
   expect(answers).toEqual([
     [409, { error: { code: "restore.drive_file_unreadable", params: {} } }],
+    [500, { error: { code: "server.internal" } }],
     [500, { error: { code: "server.internal" } }],
   ]);
 });
@@ -278,6 +285,16 @@ it.each<[string, (file: object) => Record<string, unknown>, string]>([
     }),
     "file",
   ],
+  [
+    "an uploaded file whose id is not text",
+    () => ({ file: { uploaded: 1 }, masterKey: MASTER_KEY_TEXT }),
+    "file",
+  ],
+  [
+    "both a drive file and an uploaded one",
+    (file) => ({ file: { ...file, uploaded: "id" }, masterKey: MASTER_KEY_TEXT }),
+    "file",
+  ],
   ["no master key", (file) => ({ file }), "masterKey"],
   [
     "a backup key in place of the master key",
@@ -307,7 +324,7 @@ it.each<[string, (file: object) => Record<string, unknown>, string]>([
     app,
     {
       environment: "preproduction",
-      receiveArchive: receiveRestoreArchive(staging, root),
+      receiveArchive: receiveRestoreArchive(staging, root, createUploadedBackupStore(staging)),
       previewRestore: read,
     },
     () => {},

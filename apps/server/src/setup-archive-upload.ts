@@ -8,12 +8,14 @@ import { errnoOf } from "./errno.js";
 import { freeBytes } from "./free-bytes.js";
 import { START_FREE_SPACE_FLOOR } from "./start-space.js";
 import "./errors.js";
-/** The most a backup file downloaded through a browser may hold: 4 GB as the screens show it. */
+/** The most a backup file downloaded or uploaded through a browser may hold: 4 GB as the screens show it. */
 export const MAX_ARCHIVE_UPLOAD_BYTES = 4_000_000_000;
 export const MAX_CONFIGURATION_UPLOAD_BYTES = 64 * 1024 * 1024;
 export interface ArchiveUpload {
   artifactPath: string;
   byteLength: number;
+  /** The file is read where it lies on a USB drive, which can be pulled meanwhile. */
+  onDrive?: true;
   fields: Map<string, string>;
   dispose(): Promise<void>;
 }
@@ -23,7 +25,8 @@ export interface ArchiveUploadOptions {
   maxBytes?: number;
   oversizeIsInvalid?: boolean;
   reserveBytes?: number;
-  /** The route takes a JSON body naming a file on a USB drive; without it the body is the file. */
+  /** The route takes a JSON body naming a file on a USB drive or the uploaded one; without it the
+   * body is the file. */
   drive?: boolean;
   /** The route moves its file away, so a file on a drive is copied onto the box's own disk. */
   moves?: boolean;
@@ -42,7 +45,7 @@ export type ReceiveArchive = (
   options?: ArchiveUploadOptions,
 ) => Promise<ArchiveUpload>;
 export async function receiveSetupArchive(
-  request: Request,
+  request: Pick<Request, "headers" | "body" | "signal">,
   stagingDir: string,
   options: ArchiveUploadOptions = {},
 ): Promise<ArchiveUpload> {

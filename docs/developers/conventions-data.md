@@ -5973,14 +5973,29 @@ Box-side Cloud capture, the verifier's wire parser and approved Cloud recovery a
 up to 2 GiB. Capture and verification allow up to 4 GiB before compression. The buffer-only upload
 helper retains its 512 MiB limit. Recovery checks the start reserve before downloading ciphertext to
 a private file under `scratch/restore`. The browser's preview, recovery stage and restore routes
-take only a JSON body naming a file on a USB drive, and refuse any other body without reading it. Preview and stage read the file where it lies; restore copies it into its own
-`drive-<uuid>` folder under `scratch/restore` after a free-space check of the file plus the start's
-reserve, with no size ceiling.
-They share the provisioning latch through receipt and validation; a restore keeps it until restart.
+take only a JSON body naming a file on a USB drive or the uploaded file's id, and refuse any other
+body without reading it. Preview and stage read a drive's file where it lies; restore copies it into
+its own `drive-<uuid>` folder under `scratch/restore` after a free-space check of the file plus the
+start's reserve, with no size ceiling. For the uploaded file each of the three makes a second name
+for the same bytes (a hard link) in its own `uploaded-` folder there, so a later upload does not
+change what it reads; the id of a replaced file is refused `restore.copy_changed`
+(`setup-upload-routes.test.ts`, "refuses a replaced uploaded file, and keeps reading the one it was
+asked for").
+`POST /setup-api/recovery/upload` takes that file as its raw body, up to 4,000,000,000 bytes
+(`MAX_ARCHIVE_UPLOAD_BYTES`), keeps only the last one that arrived whole, and refuses a second
+upload while one is running. It does not hold the provisioning latch (same file, "a
+review of a stick's file is answered while an upload runs"). With `size` in its query it takes no
+file: it answers 204, or the refusal a file of that size would meet now, and writes nothing (same
+file, "says whether it would take a file"). The setup page asks this first.
+Preview, stage and restore share the provisioning latch through receipt and validation; a restore keeps it until restart.
 The file validator authenticates ciphertext before decoding it. Publication moves and flushes the
-archive before writing the durable restore marker; input cleanup removes the `drive-<uuid>` folder.
-On the setup HTTPS listener headers stay bounded at 60 seconds, and every request must be fully
-received within 300 seconds of the secure connection or the last response finish already observed.
+archive before writing the durable restore marker; input cleanup removes the request's
+`drive-<uuid>` or `uploaded-` folder.
+On the setup HTTPS listener headers stay bounded at 60 seconds, and every request but the upload
+must be fully received within 300 seconds of the secure connection or the last response finish
+already observed. The upload is cut once 120 seconds pass with under 65,536 more bytes arriving,
+and by Node's own limit at 12 hours; a request with an unknown `Expect` header is answered 417 and
+its connection closed (`request-receive-limits.test.ts`; the values are `SETUP_RECEIVE_LIMITS`).
 The other listeners keep Node's original receiving limits. A completed body stops the receive
 check; an early response with an incomplete body does not. The emergency switch's backup route
 also takes only a JSON body naming a drive file, and reads the file where it lies.

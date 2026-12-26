@@ -162,13 +162,13 @@ Pot faltar tot el que hagis fet després. Tria **Avança**.
 
 Si la preparació automàtica falla, pots fer servir una còpia de seguretat xifrada.
 A **S’està preparant el local**, tria **Fes servir un fitxer de còpia de seguretat**.
-Connecta la memòria USB o el disc al servidor de reserva. Tria el fitxer a
-**Fitxer de còpia de seguretat** i prem **Fes servir aquesta còpia**. Si la clau del servidor
-no l’obre, la pàgina indica la data de la clau mestra necessària. Escriu-la o tria el paquet
-de recuperació corresponent i torna a prémer **Fes servir aquesta còpia**, o tria
-**Tria un altre fitxer**. Deixa la pàgina oberta durant el reinici. Revisa **Còpia de seguretat seleccionada**
-i l’última venda o comanda abans de triar **Avança**. La còpia ha de ser posterior a la
-incorporació del servidor de reserva al principal actual.
+Connecta la memòria USB o el disc al servidor de reserva i prem **Torna a cercar**. Tria el fitxer a
+**Fitxer de còpia de seguretat** i prem **Fes servir aquesta còpia**. Si la clau del servidor no
+l’obre, la pàgina indica la data de la clau mestra necessària. Escriu-la o tria el paquet de
+recuperació corresponent i torna a prémer **Fes servir aquesta còpia**, o tria
+**Tria un altre fitxer**. Deixa la pàgina oberta durant el reinici. Revisa
+**Còpia de seguretat seleccionada** i l’última venda o comanda abans de triar **Avança**. La còpia
+ha de ser posterior a la incorporació del servidor de reserva al principal actual.
 
 Si no es pot copiar o obrir el fitxer pels límits de mida i espai lliure, allibera espai
 al servidor de reserva abans de tornar-lo a triar.

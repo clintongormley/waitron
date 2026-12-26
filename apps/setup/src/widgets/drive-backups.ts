@@ -5,21 +5,26 @@ import { baseStyles, uniqueId } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import { formatBytes } from "@waitron/shared";
 import {
+  type BackupFileChoice,
   type DriveBackupFile,
   type DriveBackupList,
   type DriveFileChoice,
-  sameDriveFile,
+  sameBackupFile,
+  uploadedId,
 } from "../api/client.js";
 import { backupChoiceStyles, errorStyles } from "../form-styles.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import type { StringKey } from "../i18n/strings.js";
 import { currentLocale, localTime, t } from "../i18n/t.js";
+import { BackupUpload, type BackupUploads, backupUploadStyles } from "./backup-upload.js";
 
 export interface DriveFileChange {
-  file: DriveFileChoice | undefined;
-  /** The list changed the choice itself, on its first read: the newest because nothing was
-   * chosen, or none because the file passed in is not on the drives. */
+  file: BackupFileChoice | undefined;
+  /** The list changed the choice itself, on its first answer: the uploaded file, else the newest,
+   * because nothing was chosen, or none because the file passed in is not listed. */
   automatic: boolean;
+  /** Another upload took the place of the uploaded file that was chosen, and is now the choice. */
+  replaced?: true;
 }
 
 const REFUSAL_WORDS: Record<string, StringKey> = {
@@ -37,27 +42,30 @@ function location(file: DriveFileChoice): string {
 }
 
 interface Row {
-  file: DriveBackupFile;
+  choice: BackupFileChoice;
   name: string;
-  /** Where the file is, for a row whose name another row shares. */
+  size: number;
+  /** Absent for an uploaded file whose name gives no date. */
+  takenAt?: string;
+  /** Where the file is, for a drive's row whose name another row shares. */
   where?: string;
 }
 
 function rowsOf(files: readonly DriveBackupFile[]): Row[] {
-  const rows = files.map((file) => {
-    const name = file.path.split("/").at(-1)!;
-    return { file, name };
+  const rows = files.map(({ drive, path, size, takenAt }) => {
+    const name = path.split("/").at(-1)!;
+    return { choice: { drive, path }, name, size, takenAt };
   });
   const counts = new Map<string, number>();
   for (const { name } of rows) counts.set(name, (counts.get(name) ?? 0) + 1);
   return rows.map((row) =>
-    counts.get(row.name)! > 1 ? { ...row, where: location(row.file) } : row,
+    counts.get(row.name)! > 1 ? { ...row, where: location(row.choice) } : row,
   );
 }
 
 /**
- * The backup files on the USB drives the box reads, newest first as the box sends them, to choose
- * one from. Says each choice in a `drive-file-change`, including none when a read no longer finds
+ * The backup file uploaded to the box, where the page passes `uploads`, then those on the USB drives
+ * the box reads, newest first as the box sends them, to choose one from. Says each choice in a `drive-file-change`, including none when a read no longer finds
  * the chosen file. The page owns the choice: it sets `file` from the event.
  */
 @customElement("setup-drive-backups")
@@ -66,6 +74,7 @@ export class SetupDriveBackups extends LitElement {
     baseStyles,
     errorStyles,
     backupChoiceStyles,
+    backupUploadStyles,
     css`
       :host {
         display: block;
@@ -85,6 +94,15 @@ export class SetupDriveBackups extends LitElement {
       .where {
         grid-column: 2;
         min-inline-size: 0;
+      }
+      .first > :first-child {
+        min-inline-size: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .first > :last-child {
+        flex: none;
       }
       .first {
         display: flex;
@@ -119,7 +137,11 @@ export class SetupDriveBackups extends LitElement {
    * list drops the read, after which its outcome changes nothing here.
    */
   @property({ attribute: false }) list?: (signal: AbortSignal) => Promise<DriveBackupList>;
-  @property({ attribute: false }) file?: DriveFileChoice;
+  @property({ attribute: false }) file?: BackupFileChoice;
+  /** Offers Upload a file; without it, as on the switch, the list is the drives' alone. */
+  @property({ attribute: false }) uploads?: BackupUploads;
+  /** The page is reading the chosen file, and opens another page when it has: no upload starts. */
+  @property({ type: Boolean }) reviewing = false;
   /** The emergency switch: nothing found says "this spare" and leaves out Waitron Cloud. */
   @property({ type: Boolean }) spare = false;
   @property({ type: Boolean }) required = false;
@@ -127,6 +149,8 @@ export class SetupDriveBackups extends LitElement {
   @property({ type: Boolean }) disabled = false;
   /** The page's sentence for this field: a missing choice, or a refusal that names it. */
   @property() error = "";
+  /** A sentence about the list that marks nothing invalid. */
+  @property() notice = "";
 
   @state() private rows?: Row[];
   @state() private looking = false;
@@ -138,6 +162,7 @@ export class SetupDriveBackups extends LitElement {
   /** The first read has not been answered because the list was locked; it runs once unlocked. */
   #firstWaiting = false;
   readonly #errorId = uniqueId("drive-file-error");
+  readonly #upload = new BackupUpload(this, (from) => this.#uploadHeld(from));
 
   constructor() {
     super();
@@ -187,16 +212,23 @@ export class SetupDriveBackups extends LitElement {
     this.#reading = reading;
     this.#readingFirst = first;
     this.looking = true;
+    const uploadRead = this.#upload.read(first, reading.signal);
     try {
       const answer = await this.list!(reading.signal);
       if (reading !== this.#reading) return;
       this.rows = rowsOf(answer.files);
       this.refusal = undefined;
-      const newest = answer.files[0];
       if (this.file === undefined) {
-        if (first && newest !== undefined)
-          this.#choose({ drive: newest.drive, path: newest.path }, true);
-      } else if (!answer.files.some((f) => sameDriveFile(this.file, f))) {
+        const newest = first ? answer.files[0] : undefined;
+        if (newest === undefined) return;
+        // An uploaded file is chosen before a drive's, so its answer comes first.
+        await uploadRead;
+        if (reading !== this.#reading || this.file !== undefined) return;
+        this.#choose({ drive: newest.drive, path: newest.path }, true);
+      } else if (
+        uploadedId(this.file) === undefined &&
+        !answer.files.some((f) => sameBackupFile(this.file, f))
+      ) {
         this.#choose(undefined, first);
       }
     } catch (error) {
@@ -210,9 +242,27 @@ export class SetupDriveBackups extends LitElement {
     }
   }
 
-  #choose(file: DriveFileChoice | undefined, automatic: boolean): void {
+  #uploadHeld(from: "arrived" | "first-read" | "read"): void {
+    const held = this.#upload.file;
+    const file = held === null ? undefined : { uploaded: held.id };
+    const first = from === "first-read";
+    if (from === "arrived") this.#choose(file, false);
+    else if (this.file === undefined) {
+      if (first && file !== undefined) this.#choose(file, true);
+    } else if (uploadedId(this.file) !== undefined && !sameBackupFile(this.file, file))
+      this.#choose(file, first, file === undefined ? undefined : true);
+  }
+
+  /** Reads again which uploaded file the box holds, after it refused the one chosen. */
+  readUploaded(): void {
+    void this.#upload.read(false, new AbortController().signal);
+  }
+
+  #choose(file: BackupFileChoice | undefined, automatic: boolean, replaced?: true): void {
     this.dispatchEvent(
-      new CustomEvent<DriveFileChange>("drive-file-change", { detail: { file, automatic } }),
+      new CustomEvent<DriveFileChange>("drive-file-change", {
+        detail: { file, automatic, ...(replaced && { replaced }) },
+      }),
     );
   }
 
@@ -222,32 +272,51 @@ export class SetupDriveBackups extends LitElement {
     return t(key ?? "restore.drive.list_failed");
   }
 
-  #row({ file, name, where }: Row): TemplateResult {
-    const when = localTime(file.takenAt) ?? file.takenAt;
-    const size = formatBytes(file.size, currentLocale());
+  #row({ choice, name, size, takenAt, where }: Row): TemplateResult {
+    const uploaded = uploadedId(choice) !== undefined;
+    const when = takenAt === undefined ? undefined : (localTime(takenAt) ?? takenAt);
+    const bytes = formatBytes(size, currentLocale());
+    const under = uploaded ? t("restore.upload.uploaded") : where;
     return html`<li>
       <label data-test="drive-file" title=${name}>
         <input
           type="radio"
           name="drive-file"
-          aria-label=${[name, where, when, size].filter((part) => part !== undefined).join(", ")}
+          aria-label=${[name, under, when, bytes].filter((part) => part !== undefined).join(", ")}
           ?required=${this.required}
           ?disabled=${this.disabled}
-          .checked=${live(sameDriveFile(this.file, file))}
-          @change=${() => this.#choose({ drive: file.drive, path: file.path }, false)}
+          .checked=${live(sameBackupFile(this.file, choice))}
+          @change=${() => {
+            this.#upload.dropRefusal();
+            this.#choose(choice, false);
+          }}
         />
         <span class="first">
-          <time datetime=${file.takenAt}>${when}</time>
-          <span data-test="size">${size}</span>
+          ${
+            when === undefined
+              ? html`<span data-test="name">${name}</span>`
+              : html`<time datetime=${takenAt!}>${when}</time>`
+          }
+          <span data-test="size">${bytes}</span>
         </span>
-        <span class="name" data-test="name">${name}</span>
-        ${where === undefined ? nothing : html`<span class="where" data-test="location">${where}</span>`}
+        ${when === undefined ? nothing : html`<span class="name" data-test="name">${name}</span>`}
+        ${
+          under === undefined
+            ? nothing
+            : html`<span class="where" data-test=${uploaded ? "uploaded" : "location"}
+                >${under}</span
+              >`
+        }
       </label>
     </li>`;
   }
 
   override render(): TemplateResult {
-    const rows = this.rows ?? [];
+    const uploaded = this.#upload.file;
+    const rows: Row[] = [
+      ...(uploaded === null ? [] : [{ ...uploaded, choice: { uploaded: uploaded.id } }]),
+      ...(this.rows ?? []),
+    ];
     return html`<fieldset
       class="backup-choices"
       tabindex="-1"
@@ -273,26 +342,36 @@ export class SetupDriveBackups extends LitElement {
           ? html`<p class="looking" role="status" data-test="looking">
               ${t("restore.drive.looking")}
             </p>`
-          : this.refusal !== undefined
+          : this.refusal !== undefined || this.#upload.unread
             ? html`<p class="error" role="alert" data-test="refusal">${this.#refusalText()}</p>`
-            : this.rows?.length === 0
+            : this.rows !== undefined && rows.length === 0
               ? html`<p data-test="none-found">
                   ${t(this.spare ? "restore.drive.none_found_spare" : "restore.drive.none_found")}
                 </p>`
               : nothing
       }
       ${this.error === "" ? nothing : html`<p class="error" id=${this.#errorId} data-test="error">${this.error}</p>`}
-      <wt-button
-        variant="secondary"
-        size="sm"
-        data-test="look-again"
-        ?disabled=${this.disabled}
-        ?loading=${this.looking}
-        @click=${() => {
-          if (!this.looking && !this.disabled) void this.#look(false);
-        }}
-        >${t("restore.drive.look_again")}</wt-button
-      >
+      ${
+        this.notice === ""
+          ? nothing
+          : html`<p class="error" role="alert" data-test="notice">${this.notice}</p>`
+      }
+      ${this.#upload.lines()}
+      <div class="actions">
+        <wt-button
+          variant="secondary"
+          data-test="look-again"
+          ?disabled=${this.disabled}
+          ?loading=${this.looking}
+          @click=${() => {
+            if (this.looking || this.disabled) return;
+            this.#upload.dropRefusal();
+            void this.#look(false);
+          }}
+          >${t("restore.drive.look_again")}</wt-button
+        >
+        ${this.#upload.button(this.disabled || this.reviewing)}
+      </div>
     </fieldset>`;
   }
 }
