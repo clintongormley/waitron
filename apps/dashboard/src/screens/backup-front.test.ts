@@ -11,9 +11,14 @@ import {
   STATES,
   answers,
   frontReads,
+  notScheduled,
   pack,
   place,
+  running,
   scheduled,
+  stopped,
+  stoppedStream,
+  stream,
   type Given,
   type State,
 } from "../testing/backup-answers-fixture.js";
@@ -59,14 +64,28 @@ const words = (node: Element | null | undefined) =>
 const parts = (node: Element | null): string =>
   node?.firstElementChild ? [...node.children].map(parts).join(" ").trim() : words(node);
 const first = (el: BackupFrontPage) => words(q(el, "[data-test=backup-first-line]"));
+const copyFirst = (el: BackupFrontPage) => words(q(el, "[data-test=copy-first-line]"));
 const refusal = (el: BackupFrontPage) => words(q(el, ".form-message"));
-/** The page's own buttons, a filled one starred, and "Download" for lane C's. */
-const buttons = (el: BackupFrontPage) => [
-  ...[...el.shadowRoot!.querySelectorAll<WtButton>(".card wt-button")].map(
-    (button) => `${words(button)}${button.variant === "primary" ? "*" : ""}`,
-  ),
-  ...(q(el, "dashboard-backup-download") ? ["Download"] : []),
-];
+/** The buttons in a block, a filled one starred, and "Download" for lane C's. */
+const buttonsOf = (card: Element | null) =>
+  card
+    ? [
+        ...[...card.querySelectorAll<WtButton>("wt-button")].map(
+          (button) => `${words(button)}${button.variant === "primary" ? "*" : ""}`,
+        ),
+        ...(card.querySelector("dashboard-backup-download") ? ["Download"] : []),
+      ]
+    : [];
+const buttons = (el: BackupFrontPage) =>
+  [...el.shadowRoot!.querySelectorAll(".card")].flatMap(buttonsOf);
+/** Something only that block holds. */
+const MARKS = {
+  copy: "[data-test=copy-first-line]",
+  backups: "[data-test=backup-first-line]",
+  pack: "[data-test=row-pack]",
+} as const;
+const block = (el: BackupFrontPage, name: keyof typeof MARKS) =>
+  q(el, MARKS[name])?.closest<HTMLElement>(".card") ?? null;
 const row = (el: BackupFrontPage, name: string) =>
   q(el, `wt-menu-row[data-test=row-${name}]`) as WtMenuRow | null;
 /** A row's name and value, then what stands under it. */
@@ -84,30 +103,34 @@ const link = (found: WtMenuRow) => found.shadowRoot!.querySelector("a");
 it("says backups are up to date, with each copy's time, and offers no button to mend anything", async () => {
   const { el } = await mountState("all-good");
   expect(first(el)).toBe("Backups up to date");
-  expect(q(el, "dashboard-status-dot")!.getAttribute("tone")).toBe("success");
+  expect(copyFirst(el)).toBe("Continuous copy up to date");
+  const dots = [...el.shadowRoot!.querySelectorAll("dashboard-status-dot")];
+  expect(dots.map((dot) => dot.getAttribute("tone"))).toEqual(["success", "success"]);
   expect(buttons(el)).toEqual(["Back up now", "Download"]);
   expect(["continuous", "scheduled", "pack"].map((name) => says(el, name))).toEqual([
-    ["Continuous copy", "Today 12:30", ""],
-    ["Scheduled backup", "Today 01:52", ""],
+    ["Last confirmed copy", "Today 12:30", ""],
+    ["Last backup", "Today 01:52", ""],
     ["Recovery pack", "Made 20 Dec", ""],
   ]);
 });
 
 it("a spare box's row opens nothing", async () => {
   const { el } = await mountState("spare-paired");
-  expect(says(el, "continuous").slice(0, 2)).toEqual(["Copy on the spare box", "Today 12:30"]);
+  expect(says(el, "continuous").slice(0, 2)).toEqual(["Last confirmed copy", "Today 12:30"]);
+  expect(copyFirst(el)).toBe("Copy on the spare box up to date");
   expect(link(row(el, "continuous")!)).toBeNull();
+  expect(block(el, "copy")!.querySelector("nav")).toBeNull();
   const time = (name: string) =>
     row(el, name)!.shadowRoot!.querySelector(".value")!.getBoundingClientRect().right;
   expect(time("continuous")).toBeCloseTo(time("scheduled"), 0);
 });
 
 const SLOW = "The storage did not answer in time.";
-const STOPPED = "Stopped New changes are not reaching it. The box could not start the copy.";
+const STOPPED = "New changes are not reaching it. The box could not start the copy.";
 it.each<[State, string, string, string]>([
   ["continuous-stopped", "continuous", "Yesterday 01:52", STOPPED],
   ["continuous-starting", "continuous", "Starting", ""],
-  ["never-set-up", "continuous", "Not configured", ""],
+  ["copy-off", "continuous", "Off", ""],
   [
     "failed",
     "scheduled",
@@ -115,7 +138,8 @@ it.each<[State, string, string, string]>([
     `Off-box storage Yesterday 01:52 Failed ${SLOW} On this box Today 01:52`,
   ],
   ["only-on-box", "scheduled", "", "Off-box storage Not configured On this box Today 01:52"],
-  ["never-set-up", "pack", "Not made yet", ""],
+  ["never-set-up", "pack", "", "Not made yet"],
+  ["no-master-key", "pack", "Made 20 Dec", "No master key"],
   ["pack-old", "pack", "Made 20 Dec", "Out of date It does not say where your copies are now."],
   [
     "pack-keep",
@@ -128,30 +152,181 @@ it.each<[State, string, string, string]>([
   expect(says(el, name).slice(1)).toEqual([value, below]);
 });
 
-it.each<[State, string[], string | null]>([
-  ["never-set-up", ["Turn on backups*", "Download"], "/backup/view/scheduled"],
-  ["failed", ["Back up now*", "Download"], null],
-  ["only-on-box", ["Back up now", "Download"], null],
-  ["key-refused", ["Change destination*", "Back up now", "Download"], "/backup/view/scheduled"],
-  ["location-refused", ["Change location*", "Back up now", "Download"], "/backup/view/continuous"],
-  ["pack-old", ["Print*", "Back up now", "Download"], "/backup/view/pack?recovery-pack=make"],
+const USUAL = ["Back up now", "Download"];
+const MAKE = "/backup/view/pack?recovery-pack=make";
+it.each<[State, string[], string[], string[], (string | null)[]]>([
   [
-    "no-master-key",
-    ["Make a new master key*", "Back up now"],
-    "/backup/view/pack?recovery-pack=make",
+    "never-set-up",
+    ["Set up"],
+    ["Turn on backups*", "Download"],
+    ["Print"],
+    ["/backup/view/continuous", "/backup/view/scheduled", MAKE],
   ],
-  ["new key not loaded", ["Keys and backup check", "Back up now"], "/backup/view/keys"],
-  ["disk-low", ["Go to Box status", "Back up now", "Download"], "/box-status"],
-  ["alert-no-row", ["Go to Alerts", "Back up now", "Download"], "/alerts"],
-  ["continuous-stopped", ["Start the copy again*", "Back up now", "Download"], null],
-  ["scheduled-off", ["Download"], null],
-  ["not-main-box", [], null],
-])("%s offers its buttons", async (state, expected, href) => {
+  ["failed", [], ["Back up now*", "Download"], [], []],
+  ["only-on-box", ["Set up"], USUAL, [], ["/backup/view/continuous"]],
+  ["key-refused", [], ["Change destination*", ...USUAL], [], ["/backup/view/scheduled"]],
+  ["location-refused", ["Change location*"], USUAL, [], ["/backup/view/continuous"]],
+  ["pack-old", [], USUAL, ["Print*"], [MAKE]],
+  ["no-master-key", [], ["Back up now"], ["Make a new master key*"], [MAKE]],
+  ["new key not loaded", [], ["Keys and backup check", "Back up now"], [], ["/backup/view/keys"]],
+  ["disk-low", [], ["Go to Box status", ...USUAL], [], ["/box-status"]],
+  ["alert-no-row", ["Go to Alerts"], USUAL, [], ["/alerts"]],
+  ["continuous-stopped", ["Start the copy again*"], USUAL, [], [null]],
+  ["scheduled-off", [], ["Turn on backups", "Download"], [], ["/backup/view/scheduled"]],
+  ["not-main-box", [], [], [], []],
+])("%s offers its buttons", async (state, copy, backups, inPack, hrefs) => {
   const { el } = await mountState(state);
-  expect(buttons(el)).toEqual(expected);
+  expect((["copy", "backups", "pack"] as const).map((name) => buttonsOf(block(el, name)))).toEqual([
+    copy,
+    backups,
+    inPack,
+  ]);
+  const mends = [...el.shadowRoot!.querySelectorAll("[data-test=mend]")];
   expect(
-    q(el, "[data-test=mend]")?.shadowRoot!.querySelector("a")?.getAttribute("href") ?? null,
-  ).toBe(href);
+    mends.map((mend) => mend.shadowRoot!.querySelector("a")?.getAttribute("href") ?? null),
+  ).toEqual(hrefs);
+});
+
+it("draws the continuous copy's block first, then the backups', then the recovery pack", async () => {
+  const { el } = await mountState("stopped-and-overdue");
+  const cards = [...el.shadowRoot!.querySelectorAll(".card")];
+  expect(cards.indexOf(block(el, "copy")!)).toBe(0);
+  expect(cards.indexOf(block(el, "backups")!)).toBe(1);
+  expect(cards.indexOf(block(el, "pack")!)).toBe(2);
+  expect(copyFirst(el)).toBe("The continuous copy is stopped");
+  expect(first(el)).toBe("Backups to off-box storage are overdue");
+  const dots = [...el.shadowRoot!.querySelectorAll("dashboard-status-dot")];
+  expect(dots.map((dot) => dot.getAttribute("tone"))).toEqual(["danger", "danger"]);
+  expect(buttons(el)).toEqual(["Start the copy again*", ...USUAL]);
+});
+
+it("Set up opens the Continuous copy page", async () => {
+  const { el } = await mountState("never-set-up");
+  expect(copyFirst(el)).toBe("Continuous copy not configured");
+  expect(row(el, "continuous")).toBeNull();
+  const opened = vi.fn();
+  el.addEventListener("backup-open", (event) => opened((event as CustomEvent).detail));
+  await page.getByRole("link", { name: "Set up", exact: true }).click();
+  expect(opened).toHaveBeenCalledWith({ page: "continuous", ask: false });
+});
+
+it.each<[State, string]>([
+  ["all-good", "Last backup"],
+  ["overdue", "Last backup"],
+  ["only-on-box", "Last backup"],
+  ["failed", "Scheduled backup"],
+  ["disk-low", "Scheduled backup"],
+  ["scheduled-off", "Scheduled backup"],
+  ["running-first", "Scheduled backup"],
+])("says Last backup only with a time and no Failed badge: %s, %s", async (state, label) => {
+  const { el } = await mountState(state);
+  expect(row(el, "scheduled")!.label).toBe(label);
+});
+
+it("calls the copy's row Continuous copy while it has no time", async () => {
+  const { el } = await mountState("continuous-starting");
+  expect(copyFirst(el)).toBe("The continuous copy is starting");
+  expect(row(el, "continuous")!.label).toBe("Continuous copy");
+});
+
+/** Print stands on the page too, and must not look busy. */
+const STOPPED_AND_OLD = { ...stopped(), ...STATES["pack-old"] };
+it.each<[string, string, string, Given, "copy" | "backups", "copy" | "backups"]>([
+  ["the copy's", "Start the copy again", "restartStream", STOPPED_AND_OLD, "copy", "backups"],
+  ["the backups'", "Back up now", "runBackupNow", stopped(), "backups", "copy"],
+  [
+    "the backups', with no copy block",
+    "Start the copy again",
+    "restartStream",
+    { ...STATES.demo, ...stopped() },
+    "backups",
+    "copy",
+  ],
+])(
+  "shows a refusal in the block whose button was pressed, and only that button working: %s",
+  async (_name, name, method, given, own, other) => {
+    const request = deferred<void>();
+    const { el } = await mount(given, { [method]: () => request.promise });
+    await page.getByRole("button", { name, exact: true }).click();
+    const working = () =>
+      [...el.shadowRoot!.querySelectorAll<WtButton>("wt-button")].filter(({ loading }) => loading);
+    await vi.waitFor(() => expect(working()).toHaveLength(1));
+    expect(block(el, own)!.contains(working()[0]!)).toBe(true);
+    request.reject({ code: "authorization.not_permitted" });
+    await vi.waitFor(() =>
+      expect(words(block(el, own)!.querySelector(".form-message"))).toBe(
+        codeMessage("authorization.not_permitted"),
+      ),
+    );
+    expect(block(el, own)!.querySelector("[data-test=backup-admin-sign-in]")).not.toBeNull();
+    expect(block(el, other)?.querySelector(".form-message") ?? null).toBeNull();
+  },
+);
+
+it("a change in one block leaves the other's first line alone", async () => {
+  const { el, api } = await mountState("all-good");
+  const lines = { copy: q(el, MARKS.copy)!, backups: q(el, MARKS.backups)! };
+  let changed = "";
+  for (const [name, line] of Object.entries(lines)) {
+    expect(line.getAttribute("role")).toBe("status");
+    const observer = new MutationObserver(() => (changed += name));
+    observer.observe(line, { subtree: true, childList: true, characterData: true });
+    onTestFinished(() => observer.disconnect());
+  }
+  vi.mocked(api.getBackupStatus).mockResolvedValue(STATES.overdue.status);
+  api.liveData.invalidate([{ type: "backup_status" }]);
+  await vi.waitFor(() => expect(first(el)).toBe("Backups to off-box storage are overdue"));
+  await vi.waitFor(() => expect(changed).toContain("backups"));
+  expect(changed).not.toContain("copy");
+
+  changed = "";
+  vi.mocked(api.getStreamSettings).mockResolvedValue(stream(running({ state: "opening" })));
+  api.liveData.invalidate([{ type: "backup_status" }]);
+  await vi.waitFor(() => expect(copyFirst(el)).toBe("The continuous copy is starting"));
+  await vi.waitFor(() => expect(changed).toContain("copy"));
+  expect(changed).not.toContain("backups");
+  expect(q(el, MARKS.copy)).toBe(lines.copy);
+  expect(q(el, MARKS.backups)).toBe(lines.backups);
+});
+
+it("puts Make a new master key in the recovery pack's block, under both badges", async () => {
+  const { el } = await mount({ pack: pack({ latest: null, masterKey: null }) });
+  await vi.waitFor(() => expect(says(el, "pack")[2]).toBe("Not made yet No master key"));
+  const badges = [...block(el, "pack")!.querySelectorAll("wt-lozenge")];
+  expect(badges.map((badge) => badge.getAttribute("tone"))).toEqual(["warning", "warning"]);
+  expect(buttonsOf(block(el, "pack"))).toEqual(["Make a new master key*"]);
+  const opened = vi.fn();
+  el.addEventListener("backup-open", (event) => opened((event as CustomEvent).detail));
+  await page.getByRole("link", { name: "Make a new master key", exact: true }).click();
+  expect(opened).toHaveBeenCalledWith({ page: "pack", ask: true });
+});
+
+it("draws no copy block in Demo or on a box that is not the main one, and no pack button after a failed read", async () => {
+  for (const state of ["demo", "not-main-box"] as const) {
+    const { el } = await mountState(state);
+    expect(block(el, "copy"), state).toBeNull();
+    expect(row(el, "continuous"), state).toBeNull();
+    cleanupWidgets();
+  }
+  const { el, api } = await mountState("pack-old");
+  expect(buttonsOf(block(el, "pack"))).toEqual(["Print*"]);
+  vi.mocked(api.getBackupStatus).mockRejectedValue({ code: "server.internal" });
+  api.liveData.invalidate([{ type: "backup_status" }]);
+  await vi.waitFor(() => expect(q(el, "[data-first-read-failed]")).not.toBeNull());
+  expect(block(el, "copy")).toBeNull();
+  expect(buttonsOf(block(el, "pack"))).toEqual([]);
+});
+
+it("draws no row of buttons with none in it", async () => {
+  const { el } = await mount({
+    status: notScheduled({ loadErrorCode: "backup.recovery_key_missing" }),
+    stream: stoppedStream("reseal_required"),
+    pack: pack({ backupKey: null }),
+  });
+  await vi.waitFor(() => expect(copyFirst(el)).toBe("This box holds no backup key"));
+  expect(first(el)).toBe("Backups off");
+  expect(buttonsOf(block(el, "copy"))).toEqual(["Keys and backup check"]);
+  expect(block(el, "backups")!.querySelector(".act")).toBeNull();
 });
 
 it("a disconnected Cloud offers Connect again, to Cloud services", async () => {
@@ -178,7 +353,8 @@ it("starts the copy again and shows why it was refused", async () => {
   vi.mocked(api.getStreamSettings).mockResolvedValue(answers().stream!);
   vi.mocked(api.listAlerts).mockResolvedValue(answers().alerts!);
   await again.click();
-  await vi.waitFor(() => expect(first(el)).toBe("Backups up to date"));
+  await vi.waitFor(() => expect(copyFirst(el)).toBe("Continuous copy up to date"));
+  expect(first(el)).toBe("Backups up to date");
   expect(refusal(el)).toBe("");
 });
 
@@ -217,7 +393,7 @@ it("a refused Back up now is the red line above the buttons, with an administrat
   expect(line.top).toBeGreaterThan(
     q(el, "[data-test=backup-first-line]")!.getBoundingClientRect().top,
   );
-  expect(line.bottom).toBeLessThan(q(el, "[data-test=mend]")!.getBoundingClientRect().top);
+  expect(line.bottom).toBeLessThan(q(el, "[data-test=run-now]")!.getBoundingClientRect().top);
 });
 
 it("offers no Download to a person who may not take one", async () => {
@@ -228,8 +404,8 @@ it("offers no Download to a person who may not take one", async () => {
 
 it("leaves Download out with no master key, and still says when a running backup started", async () => {
   const { el } = await mount({ ...STATES["no-master-key"], ...STATES.running });
-  await vi.waitFor(() => expect(first(el)).toBe("No master key"));
-  expect(buttons(el)).toEqual(["Make a new master key*", "Backing up…"]);
+  await vi.waitFor(() => expect(first(el)).toBe("Backups up to date"));
+  expect(buttons(el)).toEqual(["Backing up…", "Make a new master key*"]);
   expect(words(q(el, "[data-test=backup-started]"))).toBe("Started: today 12:29");
 });
 
@@ -272,7 +448,7 @@ it("shows the loading shapes, and no first line, until every read has answered",
   expect(q(el, "wt-placeholder")).toBeNull();
 });
 
-it("one failed-load panel replaces the card, and Try again repeats only the reads that failed", async () => {
+it("one failed-load panel replaces both blocks, and Try again repeats only the reads that failed", async () => {
   const down = { code: "connection.failed" };
   const status = deferred<BackupStatusView>();
   const getBackupStatus = vi.fn().mockRejectedValueOnce(down).mockReturnValueOnce(status.promise);
@@ -320,14 +496,19 @@ it.each<[string, Partial<DashboardApi>]>([
   expect(heard).toHaveBeenCalledOnce();
 });
 
-it("fits at 390 in Galician", async () => {
+it.each([
+  ["Galician", "gl-ES"],
+  ["Basque", "eu-ES"],
+])("fits at 390 in %s", async (_name, locale) => {
   await onPhone();
-  setLocale("gl-ES");
+  setLocale(locale);
   for (const state of Object.keys(STATES) as State[]) {
     const { el, host } = await mountState(state);
     expect(host.scrollWidth, state).toBeLessThanOrEqual(host.clientWidth);
     const card = q(el, ".card")!.getBoundingClientRect();
-    for (const shown of el.shadowRoot!.querySelectorAll(".card wt-button, .card [slot=below] *"))
+    for (const shown of el.shadowRoot!.querySelectorAll(
+      ".card .whole, .card wt-button, .card [slot=below] *",
+    ))
       expect(shown.getBoundingClientRect().right, state).toBeLessThanOrEqual(card.right);
     cleanupWidgets();
   }
@@ -340,7 +521,7 @@ it("on a phone the button that mends takes a whole line above two halves, and sh
     const download = q(el, "dashboard-backup-download")!.shadowRoot!;
     await vi.waitFor(() => expect(download.querySelector("wt-button")).not.toBeNull());
     return [
-      q(el, "[data-test=mend]"),
+      block(el, "backups")!.querySelector("[data-test=mend]"),
       q(el, "[data-test=run-now]"),
       download.querySelector("wt-button"),
     ]

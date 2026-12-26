@@ -34,7 +34,7 @@ Per a obrir el restaurant de veritat amb la configuració amb què has practicat
 
 ## Còpies de seguretat programades {#archives}
 
-A **Còpies de seguretat**, obri **Còpia programada** per a triar on i quan es fan les còpies. En un servidor nou, la pàgina proposa **Una carpeta d’este servidor** amb `/var/lib/waitron/backups`, la carpeta de còpies del mateix servidor. Per a utilitzar una altra carpeta, escriu-ne el camí complet. Si falla el disc del servidor, també perdràs la còpia. Tria l’emmagatzematge fora del servidor o Waitron Cloud per a tindre una còpia en un altre lloc.
+A **Còpies de seguretat**, obri la pàgina **Còpia programada** per a triar on i quan es fan les còpies. En un servidor nou, la pàgina proposa **Una carpeta d’este servidor** amb `/var/lib/waitron/backups`, la carpeta de còpies del mateix servidor. Per a utilitzar una altra carpeta, escriu-ne el camí complet. Si falla el disc del servidor, també perdràs la còpia. Tria l’emmagatzematge fora del servidor o Waitron Cloud per a tindre una còpia en un altre lloc.
 
 Per a **Emmagatzematge compatible amb S3**, ompli «Nom del contenidor», «Regió», «Identificador de la clau d’accés» i «Clau d’accés secreta» amb les dades del proveïdor. Si cal, ompli **Adreça (en blanc per a Amazon S3)** o **Carpeta (opcional)**. Pots triar només l’emmagatzematge o combinar-lo amb la carpeta del servidor.
 
@@ -44,9 +44,9 @@ Si el missatge de damunt dels botons indica que el servidor no ha pogut carregar
 
 Si pots triar **Waitron Cloud**, les còpies utilitzen la connexió del servidor a Cloud. Waitron Cloud pot llegir les vendes, les dades del personal i dels clients, les reserves i les notes d’al·lèrgies d’estes còpies, perquè conserva la clau de la base de dades. Tria **Cada dia** perquè Cloud puga rebre les còpies segons l’horari del local. Waitron Cloud decidix quan caduquen les còpies antigues que conserva.
 
-Una vegada activades les còpies, canvia el que necessites a la pàgina **Còpia programada** i tria **Guarda els canvis**, o tria **Cancel·la** per a tornar als ajustos guardats. La part superior de la pàgina mostra quan es va guardar l’última còpia a cada destinació i, a sota, qualsevol error i el motiu. A **Còpies de seguretat**, comprova la primera línia i l’hora de cada fila, i resol els errors que hi apareguen.
+Una vegada activades les còpies, canvia el que necessites a la pàgina **Còpia programada** i tria **Guarda els canvis**, o tria **Cancel·la** per a tornar als ajustos guardats. La part superior de la pàgina mostra quan es va guardar l’última còpia a cada destinació i, a sota, qualsevol error i el motiu. A **Còpies de seguretat**, comprova la primera línia de cada part i l’hora de cada fila, i resol els errors que hi apareguen.
 
-Si Cloud deixa d’estar disponible, obri **Còpia programada** i tria **Trau Waitron Cloud**. Mantén seleccionada una carpeta o l’opció d’emmagatzematge fora del servidor i guarda els canvis.
+Si Cloud deixa d’estar disponible, obri la pàgina **Còpia programada** a **Còpies de seguretat** i tria **Trau Waitron Cloud**. Mantén seleccionada una carpeta o l’opció d’emmagatzematge fora del servidor i guarda els canvis.
 
 ## Descarrega una còpia de seguretat {#download}
 
@@ -70,10 +70,10 @@ Conserva les claus i els paquets anteriors de les còpies que encara tens. Consu
 
 La demostració no oferix esta còpia.
 
-A **Còpies de seguretat**, obri **Còpia contínua** i escriu les dades de connexió de la ubicació de la còpia de seguretat. Tria **Prova** i després **Guarda i activa**. Consulta **Última còpia confirmada** i **Canvis que encara no estan en la ubicació de la còpia de seguretat** per saber fins a quin punt està al dia la còpia.
+A **Còpies de seguretat**, tria **Configura** sota **Còpia contínua sense configurar** i escriu les dades de connexió de la ubicació de la còpia de seguretat. Tria **Prova** i després **Guarda i activa**. Consulta **Última còpia confirmada** i **Canvis que encara no estan en la ubicació de la còpia de seguretat** per saber fins a quin punt està al dia la còpia.
 
 Tria **Canvia la ubicació de la còpia de seguretat** per actualitzar la connexió. Per restaurar la còpia en un altre servidor, consulta [Tria la còpia](backup-recovery.md#source).
 
-Si la còpia s’atura, llig el motiu al costat de **Còpia contínua**. Si veus **Torna a iniciar la còpia**, tria esta opció per tornar-ho a provar amb la configuració guardada. Si la carpeta conté una còpia que Waitron no pot utilitzar, tria una carpeta sense utilitzar a **Canvia la ubicació de la còpia de seguretat**.
+Si la còpia s’atura, llig el motiu a la primera part de **Còpies de seguretat**. Si veus **Torna a iniciar la còpia**, tria esta opció per tornar-ho a provar amb la configuració guardada. Si la carpeta conté una còpia que Waitron no pot utilitzar, tria una carpeta sense utilitzar a **Canvia la ubicació de la còpia de seguretat**.
 
 Si la ubicació de la còpia de seguretat indica que un altre servidor podria estar escrivint la còpia, utilitza **Canvia la ubicació de la còpia de seguretat** només si saps del cert que este servidor dona servici al local. Si indica que un altre servidor podria haver assumit la còpia, reiniciar este servidor no farà que es reprenga. Tria una carpeta nova només si saps del cert que este servidor dona servici al local. Apaga este servidor si un altre ja l’ha substituït.

@@ -34,7 +34,7 @@ Para abrir o restaurante de verdade coa configuración coa que practicaches, seg
 
 ## Copias programadas {#archives}
 
-En **Copias de seguridade**, abre **Copia programada** para escoller onde e cando se fan as copias. Nun servidor novo, a páxina propón **Un cartafol neste servidor** con `/var/lib/waitron/backups`, o cartafol de copias do propio servidor. Para usar outro cartafol, introduce a súa ruta completa. Se falla o disco do servidor, perderás a copia gardada nel. Escolle almacenamento fóra do servidor ou Waitron Cloud para gardar unha copia fóra do servidor.
+En **Copias de seguridade**, abre a páxina **Copia programada** para escoller onde e cando se fan as copias. Nun servidor novo, a páxina propón **Un cartafol neste servidor** con `/var/lib/waitron/backups`, o cartafol de copias do propio servidor. Para usar outro cartafol, introduce a súa ruta completa. Se falla o disco do servidor, perderás a copia gardada nel. Escolle almacenamento fóra do servidor ou Waitron Cloud para gardar unha copia fóra do servidor.
 
 Para usar **Almacenamento compatible con S3**, cubre os campos **Nome do depósito**, **Rexión**, **Identificador da chave de acceso** e **Chave de acceso secreta** cos datos do teu provedor. Indica o **Enderezo (en branco para Amazon S3)** ou o **Cartafol (opcional)** se cómpre. Podes escoller só o almacenamento ou gardar as copias tanto no cartafol coma no almacenamento.
 
@@ -44,9 +44,9 @@ Se a mensaxe por riba dos botóns indica que o servidor non puido cargar a confi
 
 Se podes escoller **Waitron Cloud**, esa opción usa a conexión do servidor con Cloud. Waitron Cloud pode ler as vendas, os datos do persoal e dos clientes, as reservas e as notas de alerxias destas copias, porque garda a chave da súa base de datos. Selecciona **Todos os días** para que Cloud reciba as copias segundo o horario do teu local. Waitron Cloud decide cando caducan as súas copias antigas.
 
-Coas copias activadas, cambia o que precises na páxina **Copia programada** e escolle **Garda os cambios**, ou escolle **Cancela** para volver á configuración gardada. A parte superior da páxina amosa cando se gardou a última copia en cada destino e, debaixo, calquera fallo e o seu motivo. En **Copias de seguridade**, comproba a primeira liña e a hora de cada fila, e atende os fallos que aparezan.
+Coas copias activadas, cambia o que precises na páxina **Copia programada** e escolle **Garda os cambios**, ou escolle **Cancela** para volver á configuración gardada. A parte superior da páxina amosa cando se gardou a última copia en cada destino e, debaixo, calquera fallo e o seu motivo. En **Copias de seguridade**, comproba a primeira liña de cada parte e a hora de cada fila, e atende os fallos que aparezan.
 
-Se Cloud deixa de estar dispoñible, abre **Copia programada** e escolle **Retira Waitron Cloud**. Mantén seleccionado un cartafol ou o almacenamento fóra do servidor e garda os cambios.
+Se Cloud deixa de estar dispoñible, abre a páxina **Copia programada** en **Copias de seguridade** e escolle **Retira Waitron Cloud**. Mantén seleccionado un cartafol ou o almacenamento fóra do servidor e garda os cambios.
 
 ## Descarga unha copia de seguridade {#download}
 
@@ -70,10 +70,10 @@ Conserva as chaves e os paquetes anteriores das copias que aínda gardas. Consul
 
 O modo Demostración non ofrece esta copia.
 
-En **Copias de seguridade**, abre **Copia continua** e introduce os datos de conexión da localización das copias de seguridade. Escolle **Proba** e despois **Garda e activa**. Revisa **Última copia confirmada** e **Cambios pendentes na localización das copias de seguridade** para saber ata que punto está ao día a túa copia.
+En **Copias de seguridade**, escolle **Configura** baixo **Copia continua sen configurar** e introduce os datos de conexión da localización das copias de seguridade. Escolle **Proba** e despois **Garda e activa**. Revisa **Última copia confirmada** e **Cambios pendentes na localización das copias de seguridade** para saber ata que punto está ao día a túa copia.
 
 Usa **Cambia a localización das copias de seguridade** para actualizar a conexión. Se precisas restaurar a copia noutro servidor, segue [Escolle a túa copia](backup-recovery.md#source).
 
-Se a copia se detén, le o motivo xunto a **Copia continua**. Se aparece **Volve iniciar a copia**, esa opción volve intentalo coa configuración gardada. Se o cartafol contén unha copia que Waitron non pode usar, escolle un cartafol sen usar en **Cambia a localización das copias de seguridade**.
+Se a copia se detén, le o motivo na primeira parte de **Copias de seguridade**. Se aparece **Volve iniciar a copia**, esa opción volve intentalo coa configuración gardada. Se o cartafol contén unha copia que Waitron non pode usar, escolle un cartafol sen usar en **Cambia a localización das copias de seguridade**.
 
 Se a túa localización das copias de seguridade indica que outro servidor pode estar a gardar a copia, usa **Cambia a localización das copias de seguridade** só se sabes que este servidor atende o local. Se indica que outro servidor puido facerse cargo da copia, reiniciar este servidor non a reanudará. Escolle un cartafol novo só se sabes que este servidor atende o local. Se outro servidor substituíu este, apágao.

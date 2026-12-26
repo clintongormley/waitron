@@ -31,129 +31,221 @@ import {
   type Given,
   type State,
 } from "../testing/backup-answers-fixture.js";
-import { backupFaults, type BackupFront } from "./backup-faults.js";
+import { backupFaults, type BackupFront, type BlockSays } from "./backup-faults.js";
 
 const LANGUAGES = ["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"];
 afterEach(() => setLocale("en-GB"));
 
 const front = (given: Given = {}): BackupFront => backupFaults(answers(given))!;
-const line = ({ line, tone, button }: BackupFront) => [tone, line, button?.action ?? null];
+const line = ({ line, tone, button }: BlockSays) => [tone, line, button?.action ?? null];
+type Block = "copy" | "backups";
+const block = (found: BackupFront, name: Block) => (name === "copy" ? found.copy! : found);
+const faulty = (says: BlockSays | undefined) => says?.tone === "danger" || says?.tone === "warning";
+/** The action of every filled button on the page. */
+const filled = ({ copy, button, packButton }: BackupFront) =>
+  [copy?.button, button, packButton].flatMap((each) => (each?.filled ? [each.action] : []));
 const placeOf = (found: BackupFront, id: string) =>
   found.scheduled?.places.find((candidate) => candidate.id === id);
 const OFF_BOX = "off-box storage";
+const NO_KEY = { pack: pack({ backupKey: null }) };
 
-describe("the first line and its button", () => {
+describe("each block's first line and its button", () => {
   const GOOD = ["success", "Backups up to date", null] as const;
-  it.each<[State, string, string, string | null]>([
-    ["all-good", ...GOOD],
-    ["scheduled-off", ...GOOD],
-    ["continuous-starting", ...GOOD],
-    ["cloud-connected", ...GOOD],
-    ["spare-paired", ...GOOD],
-    ["pack-keep", ...GOOD],
-    ["running", ...GOOD],
-    ["never-set-up", "warning", "No backup yet", "turn_on"],
-    ["running-first", "warning", "No backup yet", null],
-    ["off", "warning", "Backups off", "turn_on"],
-    ["only-on-box", "warning", "Backups only on this box", null],
-    ["failed", "warning", `The last backup to ${OFF_BOX} failed`, "run_now"],
-    ["running-after-failure", "warning", `The last backup to ${OFF_BOX} failed`, "run_now"],
-    ["key-refused", "warning", `The last backup to ${OFF_BOX} failed`, "change_destination"],
-    ["overdue", "danger", `Backups to ${OFF_BOX} are overdue`, "run_now"],
+  it.each<[State, Block, string, string, string | null]>([
+    ["all-good", "backups", ...GOOD],
+    ["scheduled-off", "backups", "muted", "Backups off", "turn_on"],
+    ["continuous-starting", "backups", ...GOOD],
+    ["cloud-connected", "backups", ...GOOD],
+    ["spare-paired", "backups", ...GOOD],
+    ["pack-keep", "backups", ...GOOD],
+    ["running", "backups", ...GOOD],
+    ["never-set-up", "backups", "warning", "No backup yet", "turn_on"],
+    ["running-first", "backups", "warning", "No backup yet", null],
+    ["off", "backups", "warning", "Backups off", "turn_on"],
+    ["only-on-box", "backups", "warning", "Backups only on this box", null],
+    ["failed", "backups", "warning", `The last backup to ${OFF_BOX} failed`, "run_now"],
+    [
+      "running-after-failure",
+      "backups",
+      "warning",
+      `The last backup to ${OFF_BOX} failed`,
+      "run_now",
+    ],
+    [
+      "key-refused",
+      "backups",
+      "warning",
+      `The last backup to ${OFF_BOX} failed`,
+      "change_destination",
+    ],
+    ["overdue", "backups", "danger", `Backups to ${OFF_BOX} are overdue`, "run_now"],
     [
       "overdue, its key refused",
+      "backups",
       "danger",
       `Backups to ${OFF_BOX} are overdue`,
       "change_destination",
     ],
-    ["not-checked", "danger", `Backups to ${OFF_BOX} could not be checked`, "run_now"],
-    ["new-storage", "warning", `No backup to ${OFF_BOX} yet`, "run_now"],
-    ["disk-low", "danger", "Backup not made", "open_box_status"],
+    ["not-checked", "backups", "danger", `Backups to ${OFF_BOX} could not be checked`, "run_now"],
+    ["new-storage", "backups", "warning", `No backup to ${OFF_BOX} yet`, "run_now"],
+    ["disk-low", "backups", "danger", "Backup not made", "open_box_status"],
     [
       "a backup stopped for another reason",
+      "backups",
       "danger",
       "The last backup stopped before reaching any destination",
       "run_now",
     ],
     [
       "a backup stopped with the box's own files missing",
+      "backups",
       "danger",
       "The last backup stopped before reaching any destination",
       null,
     ],
-    ["continuous-stopped", "danger", "The continuous copy is stopped", "restart_copy"],
+    ["continuous-stopped", "copy", "danger", "The continuous copy is stopped", "restart_copy"],
     [
       "a stopped copy that cannot be started again",
+      "copy",
       "danger",
       "The continuous copy is stopped",
       null,
     ],
-    ["continuous-paused", "danger", "The continuous copy is paused", null],
-    ["continuous-behind", "danger", "The continuous copy is 22 minutes behind", null],
-    ["location-refused", "danger", "Your backup location is refusing this box", "change_location"],
-    ["copy settings unusable", "danger", "The continuous copy has not started", "change_location"],
-    ["copy refused", "danger", "The continuous copy was refused", null],
+    ["continuous-paused", "copy", "danger", "The continuous copy is paused", null],
+    ["continuous-behind", "copy", "danger", "The continuous copy is 22 minutes behind", null],
+    [
+      "location-refused",
+      "copy",
+      "danger",
+      "Your backup location is refusing this box",
+      "change_location",
+    ],
+    [
+      "copy settings unusable",
+      "copy",
+      "danger",
+      "The continuous copy has not started",
+      "change_location",
+    ],
+    ["copy refused", "copy", "danger", "The continuous copy was refused", null],
     [
       "copy needs a new backup key",
+      "copy",
       "danger",
       "The continuous copy needs a new backup key",
       "open_keys",
     ],
     [
       "settings-unusable",
+      "backups",
       "danger",
       "Scheduled backups are off because their saved settings could not be used",
       "turn_on",
     ],
     [
       "alert-no-row",
+      "copy",
       "danger",
       "The box could not update the locked copy of its own keys and settings that it keeps with your data",
       "open_alerts",
     ],
     [
       "an alert this page has no words for",
+      "backups",
       "danger",
       "One of Waitron's checks could not run. It will try again in a minute",
       "open_alerts",
     ],
-    ["old copies kept", "warning", "Your backup location is not being tidied", "open_alerts"],
+    [
+      "old copies kept",
+      "copy",
+      "warning",
+      "Your backup location is not being tidied",
+      "open_alerts",
+    ],
     [
       "old copies kept on the spare",
+      "copy",
       "warning",
       "Old copies on the spare box are not being tidied",
       "open_alerts",
     ],
     [
       "a failed first start",
+      "copy",
       "warning",
       "This box could not finish setting itself up after the restore",
       "open_alerts",
     ],
-    ["pack-never", "warning", "Recovery pack not made yet", "print_pack"],
-    ["pack-old", "warning", "Recovery pack out of date", "print_pack"],
-    ["no-master-key", "warning", "No master key", "make_master_key"],
     [
       "backups on the old master key",
+      "backups",
       "warning",
       "Backups still use a backup key from the old master key",
       "open_keys",
     ],
     [
       "new key not loaded",
+      "backups",
       "warning",
       "The box's backups still use the backup key from before the last change",
       "open_keys",
     ],
     [
       "cloud-disconnected",
+      "backups",
       "danger",
       "This box is no longer connected to Waitron Cloud",
       "connect_cloud",
     ],
-    ["not-main-box", "muted", "The main box makes the backups", null],
-  ])("%s", (state, ...expected) => {
-    expect(line(front(STATES[state]))).toEqual(expected);
+    ["not-main-box", "backups", "muted", "The main box makes the backups", null],
+  ])("%s, in its block: %s", (state, name, ...expected) => {
+    const found = front(STATES[state]);
+    expect(line(block(found, name))).toEqual(expected);
+    expect(faulty(block(found, name === "copy" ? "backups" : "copy"))).toBe(false);
+    expect(found.packButton?.action ?? null).toBe(state === "never-set-up" ? "print_pack" : null);
+  });
+
+  it.each<[State, string, object]>([
+    ["pack-never", "print_pack", { madeAt: null }],
+    ["pack-old", "print_pack", { badge: "out_of_date" }],
+    ["no-master-key", "make_master_key", {}],
+  ])("%s is the recovery pack's own", (state, action, row) => {
+    const found = front(STATES[state]);
+    expect(found.packButton).toEqual({ action, filled: true });
+    expect(found.pack).toMatchObject(row);
+    expect(line(found)).toEqual(GOOD);
+    expect(line(found.copy!)).toEqual(["success", "Continuous copy up to date", null]);
+  });
+
+  it.each<[string, Given, string, string, string | null]>([
+    [
+      "running to a spare box",
+      STATES["spare-paired"],
+      "success",
+      "Copy on the spare box up to date",
+      null,
+    ],
+    ["starting", STATES["continuous-starting"], "muted", "The continuous copy is starting", null],
+    [
+      "not configured",
+      STATES["cloud-connected"],
+      "muted",
+      "Continuous copy not configured",
+      "set_up_copy",
+    ],
+    ["set up but off", STATES["copy-off"], "muted", "Continuous copy off", null],
+  ])("a continuous copy %s, with nothing wrong", (_name, given, ...expected) => {
+    const { copy } = front(given);
+    expect(line(copy!)).toEqual(expected);
+    expect(copy!.button?.filled ?? false).toBe(false);
+  });
+
+  it("each block says its own fault", () => {
+    const found = front({ ...stopped(), ...bad(LATE), ...STATES["pack-old"] });
+    expect(line(found.copy!)).toEqual(["danger", "The continuous copy is stopped", "restart_copy"]);
+    expect(line(found)).toEqual(["danger", `Backups to ${OFF_BOX} are overdue`, "run_now"]);
+    expect(found.packButton).toEqual({ action: "print_pack", filled: false });
   });
 
   it("no backup yet turns red, in the same words, once the first planned one has passed", () => {
@@ -171,8 +263,9 @@ describe("the first line and its button", () => {
       const status = running({ state, lastConfirmedUploadAt: null });
       const found = (more = {}) =>
         front({ status: switchedOff(), stream: stream({ ...status, ...more }) });
-      expect(line(found())).toEqual(["warning", "The continuous copy is starting", null]);
-      expect(found({ toSpare: true }).line).toBe("The copy to the spare box is starting");
+      expect(line(found().copy!)).toEqual(["warning", "The continuous copy is starting", null]);
+      expect(line(found())).toEqual(["muted", "Backups off", "turn_on"]);
+      expect(found({ toSpare: true }).copy?.line).toBe("The copy to the spare box is starting");
       expect(found().continuous?.word).toBe("starting");
     }
   });
@@ -189,6 +282,53 @@ describe("the first line and its button", () => {
     const inDemo = { status: scheduled([place("cloud", CLOUD_ENDED)]), demo: true };
     expect(front(inDemo).button?.action).toBe("change_destination");
   });
+
+  it("backups off are grey beside a continuous copy, and amber with none", () => {
+    for (const status of [switchedOff(), notScheduled()]) {
+      const beside = front({ status });
+      expect(line(beside)).toEqual(["muted", "Backups off", "turn_on"]);
+      expect(filled(beside)).toEqual([]);
+    }
+    const NONE: [Given, string][] = [
+      [{ stream: noStream() }, "Backups off"],
+      [STATES["copy-off"], "Backups off"],
+      [{ status: notScheduled(), stream: noStream() }, "No backup yet"],
+    ];
+    for (const [given, says] of NONE) {
+      const alone = front({ status: switchedOff(), ...given });
+      expect(line(alone)).toEqual(["warning", says, "turn_on"]);
+      expect(filled(alone)).toEqual(["turn_on"]);
+    }
+  });
+
+  it("says an alert about the copy, or a stopped copy, in the backups' block when there is no copy block", () => {
+    for (const state of ["alert-no-row", "old copies kept", "a failed first start"] as const) {
+      const said = line(front(STATES[state]).copy!);
+      const inDemo = front({ ...STATES[state], demo: true });
+      expect(line(inDemo), state).toEqual(said);
+      expect(inDemo.copy).toBeUndefined();
+      const none = front({ ...STATES[state], stream: noStream() });
+      expect(line(none), state).toEqual(said);
+      expect(none.copy?.line).toBe("Continuous copy not configured");
+    }
+    const inDemo = front({ ...stopped(), demo: true });
+    expect(line(inDemo)).toEqual(["danger", "The continuous copy is stopped", "restart_copy"]);
+    expect(filled(inDemo)).toEqual(["restart_copy"]);
+  });
+
+  it("is not green for a copy that is not running", () => {
+    // A reason no alert tells of.
+    const { copy } = front({ stream: stoppedStream("closing") });
+    expect(line(copy!)).toEqual(["muted", "Continuous copy off", null]);
+  });
+
+  it("a copy waiting for a restore's first start is amber while backups are off, and says when that start failed", () => {
+    const off = STATES["waiting-backups-off"];
+    expect(front({ stream: off.stream }).copy?.tone).toBe("muted");
+    expect(line(front(off).copy!)).toEqual(["warning", "The continuous copy is starting", null]);
+    const failed = front({ ...off, alerts: STATES["a failed first start"].alerts });
+    expect(line(failed.copy!)).toEqual(line(front(STATES["a failed first start"]).copy!));
+  });
 });
 
 describe("which fault the first line names", () => {
@@ -203,33 +343,101 @@ describe("which fault the first line names", () => {
   const CLOUD = status(["cloud", CLOUD_ENDED]);
   const NOT_MADE = { alerts: STATES["disk-low"].alerts };
 
-  // README's order, each fault raised with the one after it.
+  const said = (found: BackupFront) => (faulty(found.copy) ? found.copy! : found).line;
+
+  // The order inside one block. Faults of two blocks are both said; the next table has those.
   it.each<[string, Given, Given]>([
     ["stopped before its location", stopped(), STATES["location-refused"]],
-    ["location before Cloud", STATES["location-refused"], CLOUD],
-    ["copy stopped before unusable settings", stopped(), STATES["settings-unusable"]],
+    ["location before paused", STATES["location-refused"], STATES["continuous-paused"]],
     ["Cloud before a backup not made", CLOUD, NOT_MADE],
-    ["unusable settings before paused", { status: unusable() }, STATES["continuous-paused"]],
     ["unusable settings before a backup not made", { status: unusable() }, NOT_MADE],
     ["not made before overdue", NOT_MADE, bad(LATE)],
-    ["overdue before paused", bad(LATE), STATES["continuous-paused"]],
-    ["none after the first planned one before paused", bad(EMPTY), STATES["continuous-paused"]],
     ["paused before behind", STATES["continuous-paused"], STATES["continuous-behind"]],
-    ["behind before not checked", STATES["continuous-behind"], bad(UNREAD)],
-    ["not checked before any other alert", bad(UNREAD), STATES["alert-no-row"]],
+    [
+      "not checked before any other alert",
+      bad(UNREAD),
+      STATES["an alert this page has no words for"],
+    ],
+    ["behind before any other alert", STATES["continuous-behind"], STATES["alert-no-row"]],
     ["any red before the first amber", STATES["alert-no-row"], STATES.off],
     ["failed before only on this box", status(["primary", FAILED]), STATES["only-on-box"]],
-    ["only on this box before no master key", STATES["only-on-box"], STATES["no-master-key"]],
-    ["the pack before kept copies", STATES["pack-never"], STATES["old copies kept"]],
   ])("%s", (_name, one, two) => {
-    expect(front(two).line).not.toBe(front(one).line);
-    expect(front(both(one, two)).line).toBe(front(one).line);
+    expect(said(front(two))).not.toBe(said(front(one)));
+    expect(said(front(both(one, two)))).toBe(said(front(one)));
   });
 
-  it("no master key before the older key, and that before the pack", () => {
+  /** Every fault on the page, by its block. */
+  const told = (found: BackupFront) => [
+    ...(faulty(found.copy) ? [["copy", ...line(found.copy!)]] : []),
+    ...(faulty(found) ? [["backups", ...line(found)]] : []),
+    ...(found.packButton ? [["pack", found.packButton.action]] : []),
+  ];
+  it.each<[string, Given, Given, string]>([
+    ["location, then Cloud", STATES["location-refused"], CLOUD, "change_location"],
+    [
+      "copy stopped, then unusable settings",
+      stopped(),
+      STATES["settings-unusable"],
+      "restart_copy",
+    ],
+    ["copy stopped, then overdue", stopped(), bad(LATE), "restart_copy"],
+    [
+      "paused, then unusable settings",
+      STATES["continuous-paused"],
+      { status: unusable() },
+      "turn_on",
+    ],
+    ["paused, then overdue", STATES["continuous-paused"], bad(LATE), "run_now"],
+    ["an alert, then not checked", STATES["alert-no-row"], bad(UNREAD), "run_now"],
+    ["kept copies, then the pack", STATES["old copies kept"], STATES["pack-never"], "print_pack"],
+    ["failed, then the pack", bad(FAILED), STATES["pack-old"], "run_now"],
+    ["overdue, then the pack", bad(LATE), STATES["pack-never"], "run_now"],
+    [
+      "only on this box, then no master key",
+      STATES["only-on-box"],
+      STATES["no-master-key"],
+      "make_master_key",
+    ],
+  ])(
+    "fills the button for the worst fault: red before amber, then the copy, the backups, the pack (%s)",
+    (_name, one, two, action) => {
+      const found = front(both(one, two));
+      expect(told(found)).toEqual([...told(front(one)), ...told(front(two))]);
+      expect(told(found)).toHaveLength(2);
+      expect(filled(found)).toEqual([action]);
+    },
+  );
+
+  it("fills nothing when the only red fault has an outlined button or none", () => {
+    const status = notScheduled({ loadErrorCode: "backup.recovery_key_missing" });
+    const noMaster = STATES["no-master-key"];
+    const cases = [
+      [front(STATES["paused-and-pack-old"]), null, null, "print_pack"],
+      [front(both(STATES["alert-no-row"], bad(FAILED))), "open_alerts", "run_now", null],
+      [
+        front({ ...stopped("reseal_required"), ...noMaster, status }),
+        "open_keys",
+        null,
+        "make_master_key",
+      ],
+    ] as const;
+    for (const [found, ...actions] of cases) {
+      const { copy, button, packButton } = found;
+      expect([copy?.button, button, packButton].map((each) => each?.action ?? null)).toEqual(
+        actions,
+      );
+      expect(filled(found)).toEqual([]);
+    }
+  });
+
+  it("no master key before an old pack, and the older key in the backups' block", () => {
     const older = { backupsUseOlderKey: true, copiesChanged: true };
-    expect(front({ pack: pack({ ...older, masterKey: null }) }).line).toBe("No master key");
-    expect(front({ pack: pack(older) }).line).toBe(front(STATES["new key not loaded"]).line);
+    const found = front({ pack: pack({ ...older, masterKey: null, latest: null }) });
+    expect(found.packButton).toEqual({ action: "make_master_key", filled: true });
+    expect(line(found)).toEqual(line(front(STATES["new key not loaded"])));
+    const old = front({ pack: pack(older) });
+    expect(line(old)).toEqual(line(front(STATES["new key not loaded"])));
+    expect(old.packButton).toEqual({ action: "print_pack", filled: true });
   });
 
   it("with no backup key it can use, gives that reason unless a worse fault comes first", () => {
@@ -241,15 +449,55 @@ describe("which fault the first line names", () => {
     expect(front({ ...none, ...bad(LATE) }).line).toBe(front(bad(LATE)).line);
   });
 
-  const NO_KEY = { pack: pack({ backupKey: null }) };
-
-  it("once the continuous copy has stopped for want of a backup key, names the key in red", () => {
+  it("once the continuous copy has stopped for want of a backup key, its button is outlined and its row keeps the reason", () => {
     const copy = stopped("reseal_required");
     const found = front({ ...NO_KEY, ...copy });
-    expect(line(found)).toEqual(["danger", "This box holds no backup key", "open_keys"]);
-    expect(found.button?.filled).toBe(false);
+    expect(found.copy?.button?.filled).toBe(false);
     expect(found.continuous).toEqual(front(copy).continuous);
-    expect(front(copy).line).toBe("The continuous copy is stopped");
+    expect(front(copy).copy?.line).toBe("The continuous copy is stopped");
+  });
+
+  it("names the missing key in the copy's block only when the copy stopped for it", () => {
+    const KEY = "This box holds no backup key";
+    const NEW_KEY = "The continuous copy needs a new backup key";
+    const lines = (given: Given) => {
+      const found = front({ ...NO_KEY, ...given });
+      return [found.copy && line(found.copy), line(found)];
+    };
+    const OFF = ["danger", "Backups off", null];
+    const GOOD = ["success", "Backups up to date", null];
+    const status = notScheduled({ loadErrorCode: "backup.recovery_key_missing" });
+    const resealed = stopped("reseal_required");
+    const unnumbered = STATES["copy needs a new backup key"];
+
+    expect(lines(resealed)).toEqual([["danger", KEY, "open_keys"], GOOD]);
+    expect(lines({ ...resealed, status })).toEqual([["danger", KEY, "open_keys"], OFF]);
+    // That box holds a key, though one with no number.
+    expect(lines(unnumbered)).toEqual([["danger", NEW_KEY, "open_keys"], GOOD]);
+    expect(lines({ ...unnumbered, status })).toEqual([["danger", NEW_KEY, "open_keys"], OFF]);
+    expect(lines({ ...unnumbered, status: switchedOff() })[1]).toEqual([
+      "muted",
+      "Backups off",
+      "turn_on",
+    ]);
+
+    // The bell still gives the reason of an earlier stop.
+    const { stream } = unnumbered;
+    expect(lines({ ...stopped(), stream, status })).toEqual([
+      ["danger", NEW_KEY, "open_keys"],
+      OFF,
+    ]);
+
+    const other = ["danger", "The continuous copy is stopped", "restart_copy"];
+    expect(lines(stopped())).toEqual([other, ["warning", KEY, "open_keys"]]);
+    expect(lines({ ...stopped(), status })).toEqual([other, ["danger", KEY, "open_keys"]]);
+
+    const demo = true;
+    expect(lines({ ...resealed, status, demo })).toEqual([undefined, ["danger", KEY, "open_keys"]]);
+    expect(lines({ ...unnumbered, status, demo })).toEqual([
+      undefined,
+      ["danger", NEW_KEY, "open_keys"],
+    ]);
   });
 
   it.each([
@@ -261,9 +509,6 @@ describe("which fault the first line names", () => {
     const found = front({ ...NO_KEY, status });
     expect(line(found)).toEqual(["danger", says, "open_keys"]);
     expect(found.scheduled?.word).toBe("off");
-    // A copy that needs a numbered key has a key, so "holds no backup key" would be untrue.
-    const unnumbered = front({ ...NO_KEY, status, ...STATES["copy needs a new backup key"] });
-    expect(unnumbered.line).toBe("The continuous copy needs a new backup key");
   });
 
   it("of two places, names a late one before one with none yet, that before one that failed, and red before amber", () => {
@@ -275,13 +520,19 @@ describe("which fault the first line names", () => {
     expect(line(late)).toEqual(["danger", empty.line, "run_now"]);
   });
 
-  it("every faulty row keeps its badge, whatever the first line says", () => {
+  it("every faulty row of the backups and the pack keeps its badge, and the copy's has its first line", () => {
     const found = front({
       ...both(stopped(), status(["bucket", FAILED], ["cloud", UNREAD], ["primary", LATE])),
       pack: pack({ copiesChanged: true }),
     });
-    expect(found.line).toBe("The continuous copy is stopped");
-    expect(found.continuous?.badge).toBe("stopped");
+    expect(line(found.copy!)).toEqual(["danger", "The continuous copy is stopped", "restart_copy"]);
+    expect(line(found)).toEqual([
+      "danger",
+      "Backups to the folder on this box are overdue",
+      "run_now",
+    ]);
+    expect(found.continuous?.badge).toBeNull();
+    expect(found.continuous?.reason).toMatch(/^New changes are not reaching it\./);
     expect(found.scheduled?.places.map(({ id, badge }) => [id, badge])).toEqual([
       ["bucket", "failed"],
       ["cloud", "unchecked"],
@@ -305,7 +556,8 @@ describe("what it does not say", () => {
       "backup.disabled",
       "backup.archive_settings_unusable",
     ].map((code) => alert(code, { destination: "bucket" }));
-    expect(front({ alerts }).tone).toBe("success");
+    const { tone, copy } = front({ alerts });
+    expect([tone, copy?.tone]).toEqual(["success", "success"]);
   });
 
   it("leaves a handled event out, and an alert about something else", () => {
@@ -313,10 +565,11 @@ describe("what it does not say", () => {
       alert("backup.archives_deleted", { count: 2, date: "2026-12-20" }, { kind: "event" }),
       alert("storage.disk_full", {}, { area: "box" }),
     ];
-    expect(front({ alerts }).tone).toBe("success");
+    const { tone, copy } = front({ alerts });
+    expect([tone, copy?.tone]).toEqual(["success", "success"]);
   });
 
-  it("is not green over a fault the status or the copy tells before the bell does", () => {
+  it("says the fault the status or the copy tells now, whatever the older bell says", () => {
     const run = (runStoppedCode: string) =>
       front({ status: scheduled([place("bucket"), place("primary")], { runStoppedCode }) });
     expect(front({ stream: stoppedStream("start_failed") })).toEqual(front(stopped()));
@@ -324,21 +577,36 @@ describe("what it does not say", () => {
     const full = run("backup.staging_space_low");
     expect(line(full)).toEqual(line(front(STATES["disk-low"])));
     expect(full.scheduled).toMatchObject({ badge: "failed", reason: null });
+    const low = STATES["disk-low"];
+    const runStoppedCode = "backup.staging_space_low";
+    const both = front({ ...low, status: { ...low.status, runStoppedCode } });
+    expect(both).toEqual(front(low));
+    const { alerts } = STATES["a backup stopped for another reason"];
+    const older = front({ status: scheduled([place("bucket")], { runStoppedCode }), alerts });
+    expect(line(older)).toEqual(line(full));
     expect(run("backup.settings_changed")).toEqual(front());
     const copy = (over: Parameters<typeof running>[0]) => front({ stream: stream(running(over)) });
-    expect(copy({ state: "paused" }).tone).toBe("danger");
-    expect(copy({ bucketProblem: { reason: "denied", since: NIGHT } }).tone).toBe("danger");
+    expect(copy({ state: "paused" }).copy?.tone).toBe("danger");
+    expect(copy({ bucketProblem: { reason: "denied", since: NIGHT } }).copy?.tone).toBe("danger");
+    const inUse = stream(running({ state: "refused", reason: "folder_in_use" }));
+    expect(line(front({ ...stopped(), stream: inUse }).copy!)).toEqual([
+      "danger",
+      "The continuous copy has not started",
+      "change_location",
+    ]);
   });
 
   it("Demo is not amber for a folder on the box", () => {
     const found = front(STATES.demo);
     expect(found).toMatchObject({ tone: "success", scheduled: { time: NIGHT, places: [] } });
     expect(found.continuous).toBeUndefined();
+    expect(found.copy).toBeUndefined();
   });
 
   it("gives a box that is not the main one its line alone", () => {
     const found = front(STATES["not-main-box"]);
     expect(found.continuous).toBeUndefined();
+    expect(found.copy).toBeUndefined();
     expect(found.scheduled).toBeUndefined();
   });
 
@@ -447,8 +715,11 @@ describe("the continuous copy's row", () => {
   it("a copy waiting for a restore's first start is starting, and with scheduled backups off the backups are off", () => {
     const waiting = { stream: stoppedStream("first_start_pending") };
     expect(front(waiting)).toMatchObject({ tone: "success", continuous: { word: "starting" } });
-    for (const status of [switchedOff(), notScheduled()])
-      expect(line(front({ ...waiting, status }))).toEqual(["warning", "Backups off", "turn_on"]);
+    for (const status of [switchedOff(), notScheduled()]) {
+      const off = front({ ...waiting, status });
+      expect(line(off)).toEqual(["warning", "Backups off", "turn_on"]);
+      expect(filled(off)).toEqual(["turn_on"]);
+    }
   });
 
   it("a copy to a spare box offers no Change location", () => {
@@ -459,17 +730,23 @@ describe("the continuous copy's row", () => {
         alerts: [alert(code, { ...params, toSpare: true })],
       });
       expect(found.continuous?.toSpare).toBe(true);
-      return [found.continuous?.badge, found.button?.action];
+      return line(found.copy!);
     };
-    expect(toSpare("backup.stream_stopped")).toEqual(["stopped", "restart_copy"]);
-    expect(toSpare("backup.stream_settings_unusable")).toEqual(["stopped", undefined]);
-    expect(toSpare("backup.stream_bucket_unusable")).toEqual(["failed", undefined]);
-    expect(toSpare("backup.stream_refused")).toEqual(["failed", undefined]);
-    expect(toSpare("backup.stream_paused")).toEqual(["paused", undefined]);
-    expect(toSpare("backup.stream_behind", { seconds: 90, phase: "apply" })).toEqual([
-      "behind",
-      undefined,
-    ]);
+    const says = (words: string, action: string | null = null) => ["danger", words, action];
+    expect(toSpare("backup.stream_stopped")).toEqual(
+      says("The copy to the spare box is not running", "restart_copy"),
+    );
+    expect(toSpare("backup.stream_settings_unusable")).toEqual(
+      says("The copy to the spare box has not started"),
+    );
+    expect(toSpare("backup.stream_bucket_unusable")).toEqual(
+      says("The spare box is not receiving the restaurant's data"),
+    );
+    expect(toSpare("backup.stream_refused")).toEqual(says("The copy to the spare box was refused"));
+    expect(toSpare("backup.stream_paused")).toEqual(says("The copy to the spare box is paused"));
+    expect(toSpare("backup.stream_behind", { seconds: 90, phase: "apply" })).toEqual(
+      says("The copy on the spare box is 90 seconds behind"),
+    );
   });
 });
 
@@ -498,7 +775,9 @@ describe("the recovery pack's row", () => {
   });
 
   it("asks for no print when the box cannot read where the copies are", () => {
-    expect(front({ pack: pack({ copiesChanged: null }) }).tone).toBe("success");
+    const { tone, packButton } = front({ pack: pack({ copiesChanged: null }) });
+    expect(tone).toBe("success");
+    expect(packButton).toBeNull();
   });
 });
 
@@ -525,8 +804,10 @@ describe("in all five languages", () => {
     const differs = LANGUAGES.filter((language) => {
       setLocale(language);
       const bell = alertMessage(code, params, language).toLowerCase();
-      const { line, scheduled, continuous } = front({ alerts: [alert(code, params)] });
-      const reason = (code === "backup.run_stopped" ? scheduled : continuous)?.reason ?? "";
+      const found = front({ alerts: [alert(code, params)] });
+      const ofBackups = code === "backup.run_stopped";
+      const { line } = block(found, ofBackups ? "backups" : "copy");
+      const reason = (ofBackups ? found.scheduled : found.continuous)?.reason ?? "";
       expect(bell.startsWith(line.toLowerCase()), `${language}: ${line}`).toBe(true);
       expect(line, language).not.toMatch(/[.:]$/);
       expect(reason, language).toMatch(/^\p{Lu}.*\.$/u);

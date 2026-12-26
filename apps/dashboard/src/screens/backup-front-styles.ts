@@ -58,6 +58,9 @@ export const backupFrontStyles = css`
     margin-block-end: var(--wt-space-4);
     container-type: inline-size;
   }
+  .act:last-child {
+    margin-block-end: 0;
+  }
   .buttons {
     display: flex;
     flex-wrap: wrap;
@@ -107,6 +110,9 @@ export const backupFrontStyles = css`
   }
   .lone .under {
     margin-block-start: 0;
+  }
+  .lone .act {
+    margin: var(--wt-space-1) var(--wt-space-4) var(--wt-space-4);
   }
   .more {
     padding-block: 0;

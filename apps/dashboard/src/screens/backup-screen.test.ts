@@ -215,7 +215,7 @@ it.each([
     onboardingIntent,
   });
   await expect.poll(() => front(el, "[data-test=row-scheduled]")).not.toBeNull();
-  expect(front(el, "[data-test=row-continuous]") !== null).toBe(offered);
+  expect(front(el, "[data-test=copy-first-line]") !== null).toBe(offered);
 });
 
 const ENABLED: BackupStatusView = {
@@ -1924,7 +1924,7 @@ describe("the pages behind Backups", () => {
     await expect.poll(() => panelOf(el).querySelector("[data-first-read-failed]")).not.toBeNull();
     fail = false;
     goTo("/backup");
-    await expect.poll(() => front(el, "[data-test=row-continuous]")).not.toBeNull();
+    await expect.poll(() => front(el, "[data-test=copy-first-line]")).not.toBeNull();
     expect(front(el, "[data-first-read-failed]")).toBeNull();
   });
 

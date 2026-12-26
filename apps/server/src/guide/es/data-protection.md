@@ -644,10 +644,10 @@ secretos de la verificación en dos pasos, así que elige también **Restablecer
 persona que la use. Waitron no permite **Restablecer acceso** para el único administrador activo que pueda entrar al panel,
 que en su lugar abre **Configuración de la cuenta**, elige **Desactivar** junto a **Aplicación de
 autenticación** y lo vuelve a configurar. Revoca las claves de acceso antiguas en tu proveedor de almacenamiento, algo
-que Waitron no puede hacer por ti. Después abre **Copia continua** en **Copias de seguridad**, elige **Cambiar la ubicación de la copia de seguridad**
+que Waitron no puede hacer por ti. Después abre la página **Copia continua** en **Copias de seguridad**, elige **Cambiar la ubicación de la copia de seguridad**
 e introduce las claves nuevas. Las copias programadas en almacenamiento fuera del servidor
 conservan sus propias claves, que **Cambiar la ubicación de la copia de seguridad** no cambia: si usaban las claves antiguas,
-abre también **Copia programada**, escribe las claves nuevas en **ID de la
+abre también la página **Copia programada**, escribe las claves nuevas en **ID de la
 clave de acceso** y **Clave de acceso secreta**, y elige **Guardar cambios**. Después, en
 **Copias de seguridad**, abre **Más**, entra en **Claves y comprobación** y elige **Crear una clave maestra nueva**, que también cambia la clave de las
 copias, para que las copias nuevas usen una clave que esa persona no tiene. Una clave de las copias

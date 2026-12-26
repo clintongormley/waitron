@@ -11,7 +11,7 @@ import "@waitron/ui/src/components/wt-lozenge.js";
 import { formatRecentMinute, subscribeLocalDay } from "@waitron/shared";
 import { LitElement, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import type { WtMenuRow } from "@waitron/ui";
+import type { WtButton, WtMenuRow } from "@waitron/ui";
 import type { DashboardApi } from "../api/client.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { guideHref } from "../help-guide.js";
@@ -34,8 +34,12 @@ import {
   packRow,
   type BackupAction,
   type BackupAnswers,
+  type BackupButton,
   type BackupFront,
+  type BlockSays,
+  type ContinuousRow,
   type CopyRow,
+  type ScheduledRow,
 } from "./backup-faults.js";
 import { copyFault, copyRowStyles, copyValue, faultLine, placeName } from "./backup-copy-rows.js";
 import { backupFrontStyles } from "./backup-front-styles.js";
@@ -64,6 +68,7 @@ const OPENS: Record<Exclude<BackupAction, "run_now">, Opens> = {
   open_keys: { label: "backup.page.keys", page: "keys" },
   connect_cloud: { label: "cloud.connect_again", screen: "cloud" },
   restart_copy: { label: "stream.restart" },
+  set_up_copy: { label: "action.setup", page: "continuous" },
   open_box_status: { label: null, screen: "box-status" },
   open_alerts: { label: null, screen: "alerts" },
 };
@@ -78,8 +83,11 @@ type Read = keyof typeof READS;
 const ALL_READS = Object.keys(READS) as Read[];
 const DENIED = "authorization.not_permitted";
 
-/** The front of the Backups page: whether backups are all right, the one button that mends the worst
- * fault, and a row for each page behind it. */
+/** The parts whose button can make a request here, and so show why it was refused. */
+type Block = "copy" | "backups";
+
+/** The front of the Backups page: a block each for the continuous copy, the backups and the recovery
+ * pack, with the button that mends its worst fault, and a row for each page behind it. */
 @customElement("dashboard-backup-front")
 export class BackupFrontPage extends LitElement {
   static override styles = [
@@ -96,13 +104,13 @@ export class BackupFrontPage extends LitElement {
   @property({ type: Boolean }) canManage = false;
   @property({ type: Boolean }) canDownload = false;
   @property({ attribute: false }) onboardingIntent?: "demo" | "prepare" | "live";
-  /** The page just left, whose row takes the focus; the title does while there is no such row. */
+  /** The page just left. Its row takes the focus, else the button that opens it, else the title. */
   @property({ attribute: false }) returnedFrom: BackupPage | null = null;
   #focus: "due" | "on_title" | "done" = "due";
   @state() private answers: Omit<BackupAnswers, "demo"> = {};
   @state() private pressed: "run" | "restart" | null = null;
-  /** Why the last press was refused. */
-  @state() private refusal = "";
+  /** Why the last press was refused, and the block its button is in. */
+  @state() private refusal: { block: Block; code: string } | null = null;
   readonly #queries = new DashboardQueries(
     this,
     () => this.api,
@@ -126,11 +134,16 @@ export class BackupFrontPage extends LitElement {
     const title = this.renderRoot.querySelector("h1")!;
     // Someone who has moved on while the page loaded is left where they are.
     const free = this.#focus === "due" || this.shadowRoot!.activeElement === title;
-    const row = this.renderRoot.querySelector<WtMenuRow>(`[data-test=row-${this.returnedFrom}]`);
-    this.#focus = row || !free ? "done" : "on_title";
+    // Two reads, since a button can stand before the row.
+    const opener =
+      this.renderRoot.querySelector<WtMenuRow>(`[data-test=row-${this.returnedFrom}]`) ??
+      this.renderRoot.querySelector<WtButton>(
+        `wt-button[href="/backup/view/${this.returnedFrom}"]`,
+      );
+    this.#focus = opener || !free ? "done" : "on_title";
     if (!free) return;
-    await row?.updateComplete;
-    (row?.shadowRoot!.querySelector<HTMLElement>("a") ?? title).focus();
+    await opener?.updateComplete;
+    (opener?.shadowRoot!.querySelector<HTMLElement>("a") ?? title).focus();
   }
 
   #watch(read: Read): Promise<void> {
@@ -166,14 +179,18 @@ export class BackupFrontPage extends LitElement {
     );
   }
 
-  async #press(pressed: "run" | "restart", request: () => Promise<unknown>): Promise<void> {
+  async #press(
+    block: Block,
+    pressed: "run" | "restart",
+    request: () => Promise<unknown>,
+  ): Promise<void> {
     if (this.pressed !== null) return;
     this.pressed = pressed;
-    this.refusal = "";
+    this.refusal = null;
     try {
       await request();
     } catch (error) {
-      this.refusal = codeOf(error);
+      this.refusal = { block, code: codeOf(error) };
     }
     this.api.liveData.invalidate([{ type: "backup_status" }]);
     await Promise.all(ALL_READS.map((read) => this.#queries.settled(read)));
@@ -218,45 +235,49 @@ export class BackupFrontPage extends LitElement {
     });
   }
 
-  #rows({ continuous, scheduled }: BackupFront): TemplateResult {
-    const places = scheduled?.places ?? [];
+  /** A box paired with a spare has no page for its copy, so its row is no navigation. */
+  #continuousRow(continuous: ContinuousRow): TemplateResult {
+    const row = this.#copyRow(
+      "continuous",
+      t(continuous.time === null ? "stream.status.state" : "stream.status.last"),
+      continuous,
+      { still: continuous.toSpare },
+    );
+    return continuous.toSpare
+      ? html`<div class="rows">${row}</div>`
+      : html`<nav class="rows" aria-label=${t("stream.status.state")}>${row}</nav>`;
+  }
+
+  #scheduledRow(scheduled: ScheduledRow): TemplateResult {
+    const { places } = scheduled;
+    const lines = [scheduled, ...places];
+    const latest =
+      lines.some(({ time }) => time !== null) && lines.every(({ badge }) => badge !== "failed");
     return html`<nav class="rows" aria-label=${t("backup.title")}>
-      ${
-        continuous
-          ? this.#copyRow(
-              "continuous",
-              t(continuous.toSpare ? "backup.front.copy_on_spare" : "stream.status.state"),
-              continuous,
-              { still: continuous.toSpare },
-            )
-          : nothing
-      }
-      ${
-        scheduled
-          ? this.#copyRow(
-              "scheduled",
-              t("backup.page.scheduled"),
-              scheduled,
-              places.length === 0
-                ? {}
-                : {
-                    look: "strong",
-                    below: html`${copyFault(scheduled)}${places.map(
-                      (place) =>
-                        html`<span>${placeName(place.id)}</span
-                          ><span class="value ${place.time === null ? "quiet" : ""}"
-                            >${copyValue(place)}</span
-                          >${copyFault(place)}${faultLine(null, place.oldBackups)}`,
-                    )}`,
-                  },
-            )
-          : nothing
-      }
+      ${this.#copyRow(
+        "scheduled",
+        t(latest ? "backup.front.last_backup" : "backup.page.scheduled"),
+        scheduled,
+        places.length === 0
+          ? {}
+          : {
+              look: "strong",
+              below: html`${copyFault(scheduled)}${places.map(
+                (place) =>
+                  html`<span>${placeName(place.id)}</span
+                    ><span class="value ${place.time === null ? "quiet" : ""}"
+                      >${copyValue(place)}</span
+                    >${copyFault(place)}${faultLine(null, place.oldBackups)}`,
+              )}`,
+            },
+      )}
     </nav>`;
   }
 
-  #mend(front: BackupFront, alone: boolean): TemplateResult | typeof nothing {
-    const { button } = front;
+  #mend(
+    button: BackupButton | null,
+    { block = "copy" as Block, alone = true } = {},
+  ): TemplateResult | typeof nothing {
     if (button === null || button.action === "run_now") return nothing;
     const { label, page, ask = false, screen } = OPENS[button.action];
     const query = page === "pack" && ask ? "?recovery-pack=make" : "";
@@ -264,17 +285,24 @@ export class BackupFrontPage extends LitElement {
     const go = openHere(() =>
       page ? this.#open(page, ask) : this.#send("wt-alert-go-to", { screen }),
     );
-    const restart = () => void this.#press("restart", () => this.api.restartStream());
+    const restart = () => void this.#press(block, "restart", () => this.api.restartStream());
     return html`<wt-button
       class=${alone ? "" : "own-line"}
       data-test="mend"
       variant=${button.filled ? "primary" : "secondary"}
       href=${address ?? nothing}
       data-own-click
-      ?loading=${this.pressed === "restart"}
+      ?loading=${button.action === "restart_copy" && this.pressed === "restart"}
       @click=${address ? go : restart}
       >${label ? t(label) : screen === "alerts" ? fill("alerts.go_to", { screen: t("alerts.title") }) : goToLabel(screen!)}</wt-button
     >`;
+  }
+
+  /** The row of a button that stands alone. */
+  #lone(button: BackupButton | null): TemplateResult | typeof nothing {
+    return button === null
+      ? nothing
+      : html`<div class="act"><div class="buttons">${this.#mend(button)}</div></div>`;
   }
 
   #buttons(front: BackupFront): TemplateResult | typeof nothing {
@@ -282,13 +310,13 @@ export class BackupFrontPage extends LitElement {
     if (!status?.isPrimary) return nothing;
     const since = status.activeRun?.startedAt;
     const running = since !== undefined || this.pressed === "run";
-    const buttons = html`${this.#mend(front, !status.enabled)}${
+    const buttons = html`${this.#mend(front.button, { block: "backups", alone: !status.enabled })}${
       status.enabled
         ? html`<wt-button
             data-test="run-now"
-            variant=${front.button?.action === "run_now" ? "primary" : "secondary"}
+            variant=${front.button?.action === "run_now" && front.button.filled ? "primary" : "secondary"}
             ?loading=${running}
-            @click=${() => void this.#press("run", () => this.api.runBackupNow())}
+            @click=${() => void this.#press("backups", "run", () => this.api.runBackupNow())}
             >${t(running ? "backup.front.running" : "backup.run_now")}</wt-button
           >`
         : nothing
@@ -303,28 +331,47 @@ export class BackupFrontPage extends LitElement {
               ),
             })}
           </p>`;
-    return this.canDownload && front.canDownload
-      ? html`<dashboard-backup-download class="act" .api=${this.api}
-          >${buttons}${started}</dashboard-backup-download
-        >`
-      : html`<div class="act">
-          <div class="buttons">${buttons}</div>
-          ${started}
-        </div>`;
+    if (this.canDownload && front.canDownload)
+      return html`<dashboard-backup-download class="act" .api=${this.api}
+        >${buttons}${started}</dashboard-backup-download
+      >`;
+    if (!status.enabled && front.button === null) return nothing;
+    return html`<div class="act">
+      <div class="buttons">${buttons}</div>
+      ${started}
+    </div>`;
   }
 
-  #card(front: BackupFront): TemplateResult {
+  /** A block's first line, and under it why its button was refused. */
+  #says(block: Block, { line, tone }: BlockSays): TemplateResult {
     // A word with a hyphen, as in "off-box", is never cut at it.
-    const line = front.line
+    const words = line
       .split(" ")
       .map((word, index) => html`${index ? " " : ""}<span class="whole">${word}</span>`);
-    return html`<section class="card">
-      <p class="first" role="status" data-test="backup-first-line">
-        <dashboard-status-dot tone=${front.tone}></dashboard-status-dot><span>${line}</span>
+    const code = this.refusal?.block === block ? this.refusal.code : null;
+    return html`<p
+        class="first"
+        role="status"
+        data-test=${block === "copy" ? "copy-first-line" : "backup-first-line"}
+      >
+        <dashboard-status-dot tone=${tone}></dashboard-status-dot><span>${words}</span>
       </p>
-      ${this.refusal === "" ? nothing : formMessage(codeMessage(this.refusal))}
-      ${this.refusal === DENIED ? this.#signIn() : nothing} ${this.#buttons(front)}
-      ${front.scheduled ? this.#rows(front) : nothing}
+      ${code === null ? nothing : formMessage(codeMessage(code))}
+      ${code === DENIED ? this.#signIn() : nothing}`;
+  }
+
+  #copyCard({ copy, continuous }: BackupFront): TemplateResult | typeof nothing {
+    if (!copy || !continuous) return nothing;
+    return html`<section class="card">
+      ${this.#says("copy", copy)} ${this.#lone(copy.button)}
+      ${continuous.word === "not_configured" ? nothing : this.#continuousRow(continuous)}
+    </section>`;
+  }
+
+  #backupsCard(front: BackupFront): TemplateResult {
+    return html`<section class="card">
+      ${this.#says("backups", front)} ${this.#buttons(front)}
+      ${front.scheduled ? this.#scheduledRow(front.scheduled) : nothing}
     </section>`;
   }
 
@@ -337,27 +384,26 @@ export class BackupFrontPage extends LitElement {
     >`;
   }
 
-  #pack(): TemplateResult | typeof nothing {
+  #pack(button: BackupButton | null): TemplateResult | typeof nothing {
     const { pack } = this.answers;
     if (!pack) return nothing;
     const { madeAt, badge, reason, keepBefore } = packRow(pack);
     const on = (iso: string) => ({ date: packDate(iso, pack.timeZone) });
+    const amber = (words: StringKey) => html`<wt-lozenge tone="warning">${t(words)}</wt-lozenge>`;
     const faults = [
-      faultLine(
-        badge && html`<wt-lozenge tone="warning">${t(`backup.front.pack_${badge}`)}</wt-lozenge>`,
-        reason,
-      ),
+      faultLine(badge && amber(`backup.front.pack_${badge}`), reason),
+      faultLine(madeAt === null ? amber("backup.front.pack_not_made") : null, null),
+      faultLine(pack.masterKey === null ? amber("backup.fault.no_master_key.first") : null, null),
       faultLine(null, keepBefore && fill("backup.front.pack_keep", on(keepBefore))),
     ].filter((fault) => fault !== nothing);
     return html`<section class="card lone">
       ${this.#row(
         "pack",
         t("recovery_pack.title"),
-        madeAt === null
-          ? t("backup.front.pack_not_made")
-          : fill("backup.front.pack_made", on(madeAt)),
+        madeAt === null ? "" : fill("backup.front.pack_made", on(madeAt)),
         { below: faults.length > 0 ? faults : nothing },
       )}
+      ${this.#lone(button)}
     </section>`;
   }
 
@@ -397,9 +443,10 @@ export class BackupFrontPage extends LitElement {
             ? html`<div>
                 ${dashboardReadNotice(failure.error, () => this.#retry(), t("backup.status_load_error"))}
               </div>`
-            : this.#card(front!)
+            : html`${this.#copyCard(front!)} ${this.#backupsCard(front!)}`
       }
-      ${this.canManage ? this.#pack() : nothing} ${this.#more()}
+      ${this.canManage ? this.#pack(this.#denied || failure ? null : front!.packButton) : nothing}
+      ${this.#more()}
     `;
   }
 

@@ -154,7 +154,7 @@ export const stopped = (reason = "start_failed", params = {}) => ({
   ...told("backup.stream_stopped", { reason, ...params }),
 });
 
-/** Every state of the front, by the name of its drawing where it has one. */
+/** Every state of the front, by the name of its A2372 drawing where it has one. */
 export const STATES = {
   "all-good": {},
   "scheduled-off": { status: switchedOff() },
@@ -225,6 +225,13 @@ export const STATES = {
   "cloud-disconnected": {
     status: scheduled([place("cloud", CLOUD_ENDED), place("primary")]),
     stream: noStream(),
+  },
+  "copy-off": { stream: stream({ state: "off" }) },
+  "waiting-backups-off": { status: switchedOff(), stream: stoppedStream("first_start_pending") },
+  "stopped-and-overdue": { ...stopped(), ...bad(LATE) },
+  "paused-and-pack-old": {
+    ...told("backup.stream_paused"),
+    pack: pack({ copiesChanged: true }),
   },
   "not-main-box": { status: notScheduled({ isPrimary: false }), stream: noStream() },
 } satisfies Record<string, Given>;

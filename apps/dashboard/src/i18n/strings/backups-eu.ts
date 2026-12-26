@@ -112,22 +112,19 @@ export const basqueBackups = {
     "Karpeta hau {folder} karpetaren barruan dago eta Waitron zerbitzariak abioan hustu egiten du azken hori.",
   "backup.destination.folder_unreadable": "Waitron zerbitzariak ezin izan du karpeta hau irakurri.",
   "backup.destination.folder_relative":
-    "Karpetaren bide-izena osatu gabe dago edo ez da / ikurrarekin hasten.",
+    "Karpetaren bide-izena osatu gabe dago edo ez da / ikurrarekin hasten.",
   "backup.destination.folder_refused":
     "Karpetaren bide-izenak ezin du tabulaziorik, lerro-jauzirik edo bestelako kontrol-karaktererik izan.",
   "backup.archive_test.read_mismatch":
     "Irakurritako proba-fitxategia ez dator bat idatzitakoarekin.",
   "backup.archive_test.not_listed":
     "Proba-fitxategia idatzi da, baina biltegiak ez du zerrendan erakutsi.",
-  "backup.front.copy_on_spare": "Kopia ordezko zerbitzarian",
+  "backup.front.last_backup": "Azken segurtasun-kopia",
   "backup.front.not_configured": "Konfiguratu gabe",
   "backup.front.not_yet": "Oraindik ez",
   "backup.front.off": "Desaktibatuta",
   "backup.front.failed": "Huts egin du",
   "backup.front.overdue": "Epea gaindituta",
-  "backup.front.stopped": "Geldituta",
-  "backup.front.paused": "Etenda",
-  "backup.front.behind": "Atzeratuta",
   "backup.front.unchecked": "Egiaztatu gabe",
   "backup.front.not_connected": "Konektatu gabe",
   "backup.front.change_destination": "Aldatu helmuga",
@@ -142,6 +139,10 @@ export const basqueBackups = {
     "Kopia zaharragoak data honen aurretik sortutako paketeekin soilik ireki daitezke: {date}.",
   "backup.front.more": "Gehiago",
   "backup.fault.up_to_date.first": "Segurtasun-kopiak egunean daude",
+  "backup.fault.copy_up_to_date.first": "Etengabeko kopia egunean dago",
+  "backup.fault.copy_up_to_date_spare.first": "Ordezko Waitron zerbitzariko kopia egunean dago",
+  "backup.fault.copy_not_configured.first": "Etengabeko kopia konfiguratu gabe dago",
+  "backup.fault.copy_off.first": "Etengabeko kopia desaktibatuta dago",
   "backup.fault.only_on_box.first": "Segurtasun-kopiak Waitron zerbitzari honetan bakarrik daude",
   "backup.fault.none_yet.first": "Oraindik ez dago segurtasun-kopiarik",
   "backup.fault.off.first": "Segurtasun-kopiak desaktibatuta daude",
@@ -204,8 +205,6 @@ export const basqueBackups = {
   "backup.fault.older_key.first":
     "Waitron zerbitzariko segurtasun-kopiek azken aldaketaren aurreko gakoa erabiltzen dute oraindik",
   "backup.fault.no_master_key.first": "Ez dago gako nagusirik",
-  "backup.fault.pack_none.first": "Oraindik ez da berreskuratze-paketerik sortu",
-  "backup.fault.pack_old.first": "Berreskuratze-paketea zaharkituta dago",
   "backup.fault.pack_copies.reason": "Ez du adierazten non dauden orain kopiak.",
   "backup.fault.pack_cloud.reason": "Ez du Waitron Clouden QR koderik.",
   "backup.fault.pack_unreadable.reason":
