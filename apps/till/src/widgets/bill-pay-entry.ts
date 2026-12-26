@@ -110,6 +110,15 @@ export class BillPayEntry {
     this.pay.refusal?.code !== "unread" &&
     this.opts.shownRefusal()?.code !== "zero_close.unread";
 
+  messageRefusal() {
+    return this.pay.retryBalance &&
+      !this.opts.cashScreen() &&
+      !this.opts.beforeManual() &&
+      (this.pay.quiet || !this.pay.balance || this.opts.opening())
+      ? null
+      : this.opts.shownRefusal();
+  }
+
   balanceLoading(): TemplateResult | typeof nothing {
     if (this.pay.retryBalance)
       return firstReadNotice(
