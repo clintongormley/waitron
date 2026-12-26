@@ -1,3 +1,4 @@
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { groupError } from "@waitron/ui";
 import { css, html, nothing, type TemplateResult } from "lit";
 import {
@@ -50,6 +51,7 @@ const money = (value: string): string => formatMoney(value, currentLocale());
 
 export const itemsPayStyles = css`
   ${dotPartStyles}
+  ${emptyReadMessageStyles}
   ${setMenuPayRowStyles}
 
   .items-question {
@@ -216,7 +218,7 @@ const discountViews = billDiscountsViews();
 export function itemsField(field: ItemsField): TemplateResult {
   const { error, unpriced, busy, lines, review, quote } = field;
   if (lines.length === 0)
-    return html`<p class="muted" data-items-none>${t("bill_pay.items_none")}</p>`;
+    return html`<div data-items-none>${emptyReadMessage(t("bill_pay.items_none"))}</div>`;
   const bill = review ? quote?.itemsBill : undefined;
   const rows = review ? { ...field, picks: reviewedPicks(lines, field.picks) } : field;
   const groups = payPortionGroups(lines);

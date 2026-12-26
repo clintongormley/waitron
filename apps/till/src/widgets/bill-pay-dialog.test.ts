@@ -1733,6 +1733,9 @@ describe("till-bill-pay-dialog: paying for items", () => {
     setLocale(locale);
     const el = await mount({ lines: [] });
     expect(text(root(el).querySelector("[data-items-none]"))).toBe(words);
+    const message = root(el).querySelector("[data-items-none] [role=status]");
+    expect(text(message)).toBe(words);
+    expect(getComputedStyle(message!).textAlign).toBe("center");
   });
 });
 
