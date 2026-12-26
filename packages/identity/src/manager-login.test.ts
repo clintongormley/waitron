@@ -1,3 +1,5 @@
+import { scrypt, timingSafeEqual } from "node:crypto";
+import { verifySync } from "otplib";
 import {
   checkTemporaryPassword,
   completePasswordResetByCode,
@@ -40,6 +42,33 @@ vi.mock("./verify-password.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./verify-password.js")>();
   return { ...actual, verifyPassword: vi.fn(actual.verifyPassword) };
 });
+
+vi.mock("node:crypto", async (original) => {
+  const crypto = await original<typeof import("node:crypto")>();
+  return {
+    ...crypto,
+    scrypt: vi.fn(crypto.scrypt),
+    timingSafeEqual: vi.fn(crypto.timingSafeEqual),
+  };
+});
+vi.mock("otplib", async (original) => {
+  const otp = await original<typeof import("otplib")>();
+  return { ...otp, verifySync: vi.fn(otp.verifySync) };
+});
+
+async function checkedWork<T>(attempt: () => Promise<T>) {
+  vi.mocked(scrypt).mockClear();
+  vi.mocked(verifySync).mockClear();
+  vi.mocked(timingSafeEqual).mockClear();
+  const result = await attempt();
+  expect(scrypt).toHaveBeenCalledTimes(1);
+  expect(verifySync).toHaveBeenCalledTimes(1);
+  // Recovery hashes are compared as 64 hex characters, password and reset digests as raw bytes.
+  expect(vi.mocked(timingSafeEqual).mock.calls.filter(([a]) => a.byteLength === 64)).toHaveLength(
+    10,
+  );
+  return result;
+}
 
 const suite = useVenueDb({
   resetPerTest: false,
@@ -658,7 +687,7 @@ describe("outside password sign-in", () => {
   it("requires both proofs and runs one password check for every refusal", async () => {
     for (const [cause, attempt] of Object.entries(await refusalCauses())) {
       vi.mocked(verifyPassword).mockClear();
-      expect(await outside(attempt), cause).toBeNull();
+      expect(await checkedWork(() => outside(attempt)), cause).toBeNull();
       expect(verifyPassword, cause).toHaveBeenCalledTimes(1);
     }
     const email = "no-factor@x.com";
@@ -707,7 +736,7 @@ describe("outside password sign-in", () => {
       expect((await outside({ ...input, recoveryCode: codes[0] }))?.personId).toBe(personId);
       expect(await outside({ ...input, recoveryCode: codes[0] })).toBeNull();
       clock.mockReturnValue(start + 1799999);
-      expect(await outside({ ...input, recoveryCode: codes[1] })).toBeNull();
+      expect(await checkedWork(() => outside({ ...input, recoveryCode: codes[1] }))).toBeNull();
       expect(
         (
           await run((tx) =>
@@ -769,10 +798,10 @@ it.each(["totp", "recovery"])("checks without spending %s and rechecks at Save",
     withOutsideDashboard("staff.example", () =>
       checkTemporaryPassword(suite.db, { ...input, ...proof }),
     );
-  expect(await check()).toBe("password_reset");
-  expect(await save({})).toBeNull();
-  expect(await check()).toBe("password_reset");
-  expect((await save(proof))?.personId).toBe(personId);
+  expect(await checkedWork(check)).toBe("password_reset");
+  expect(await checkedWork(() => save({}))).toBeNull();
+  expect(await checkedWork(check)).toBe("password_reset");
+  expect((await checkedWork(() => save(proof)))?.personId).toBe(personId);
   expect(
     await outside({ email: input.email, password: "replacement password", ...proof }),
   ).toBeNull();
@@ -788,12 +817,12 @@ it("shares the outside limit across checks, saves and login without blocking loc
     expect(await check(input.code === "000000" ? "111111" : "000000")).toBeNull();
   expect(await check(input.code, recoveryCode)).toBe("password_reset");
   for (let i = 0; i < 3; i++) expect(await check(input.code)).toBeNull();
-  expect(await save({})).toBeNull();
+  expect(await checkedWork(() => save({}))).toBeNull();
   const login = { email: input.email, password: "correct horse" };
   expect(await outside(login)).toBeNull();
   expect(await outside({ ...login, recoveryCode })).toBeNull();
-  expect(await check(input.code, recoveryCode)).toBeNull();
-  expect(await save({ recoveryCode })).toBeNull();
+  expect(await checkedWork(() => check(input.code, recoveryCode))).toBeNull();
+  expect(await checkedWork(() => save({ recoveryCode }))).toBeNull();
   expect(await checkTemporaryPassword(suite.db, input)).toBe("password_reset");
 });
 

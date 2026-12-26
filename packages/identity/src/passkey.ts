@@ -306,6 +306,7 @@ async function verifyAssertion(
       counter: webauthnCredentials.counter,
       status: persons.status,
       totpSecret: persons.totpSecret,
+      outsideFailures: persons.outsideFailures,
     })
     .from(webauthnCredentials)
     .innerJoin(persons, eq(persons.id, webauthnCredentials.personId))
@@ -341,6 +342,14 @@ async function verifyAssertion(
     throw new AppError("passkey.verification_failed", {});
   }
   if (!verification.verified) throw new AppError("passkey.verification_failed", {});
+  const failures = cred.outsideFailures;
+  if (
+    dashboardAddress() !== null &&
+    failures &&
+    !Array.isArray(failures) &&
+    failures.until > Date.now()
+  )
+    throw new AppError("passkey.verification_failed", {});
   return {
     id: cred.id,
     personId: cred.personId,

@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import {
   CORE_MIGRATIONS,
+  persons,
   withTransaction,
   dashboardSessions,
   webauthnCredentials,
@@ -37,10 +38,15 @@ const registrationResponse = (challenge: string, origin = ORIGIN) =>
   signedRegistration(RP_ID, challenge, origin);
 
 /** Stores a passkey for `personId` and returns a signer of assertions from it. */
-async function seedSigningPasskey(personId: string, counter = 0) {
+async function seedSigningPasskey(
+  personId: string,
+  counter = 0,
+  outsideAddress: string | null = null,
+) {
   const passkey = signingPasskey(RP_ID);
   await suite.db.insert(webauthnCredentials).values({
     personId,
+    outsideAddress,
     credentialId: passkey.credentialId,
     publicKey: passkey.publicKey,
     counter,
@@ -178,6 +184,26 @@ describe("signing in and checking a passkey", () => {
     expect((await signIn(begun.challengeHandle, assert(begun.options.challenge))).personId).toBe(
       personId,
     );
+  });
+
+  it("honours the failure deadline only on outside passkey login", async () => {
+    const personId = await seedPerson(suite.db, "admin");
+    const address = "staff.example.org";
+    const local = await seedSigningPasskey(personId);
+    const remote = await seedSigningPasskey(personId, 0, address);
+    const login = async (sign: typeof local) => {
+      const begun = await run((tx) => beginPasskeyAuthentication(tx, { rpId: RP_ID }));
+      return signIn(begun.challengeHandle, sign(begun.options.challenge));
+    };
+    const deadline = (until: number) =>
+      suite.db.update(persons).set({ outsideFailures: { until } }).where(eq(persons.id, personId));
+    await deadline(Date.now() + 900000);
+    const outside = () => withOutsideDashboard(address, () => login(remote));
+    expect(await codeOf(outside)).toBe("passkey.verification_failed");
+    expect(await sessionCount()).toBe(0);
+    expect((await login(local)).personId).toBe(personId);
+    await deadline(Date.now() - 1);
+    expect((await outside()).personId).toBe(personId);
   });
 
   it("refuses a sign-in against a fresh sign-in check's challenge, starting no session", async () => {
