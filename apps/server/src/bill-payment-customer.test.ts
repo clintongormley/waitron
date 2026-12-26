@@ -1,3 +1,4 @@
+import { closeBillOnNextDay } from "./testing/later-sale-date-fixture.js";
 import { setOrderInvoiceChoice } from "./testing/order-writer-fixture.js";
 import { RECIPIENT } from "./testing/deferred-close-fixture.js";
 import { clockAt } from "./testing/deferred-close-fixture.js";
@@ -261,7 +262,6 @@ it.each(["phone", "cash", "email", "two emails", "open correction"])(
         tables: { ring, annotators: [] },
       },
       venue.cfg,
-      { db, backend: venue.backend, clock: venue.clock, admission: testTradingAdmission() },
     );
     onTestFinished(() => view.close());
     const body = {
@@ -292,6 +292,8 @@ it.each(["phone", "cash", "email", "two emails", "open correction"])(
       expect(fiscalRecordCount(venue, billId)).toBe(1);
       return;
     }
+    expect(fiscalRecordCount(venue, billId)).toBe(0);
+    expect((await closeBillOnNextDay(venue, billId)).outcome.kind).toBe("issued");
     const issued = await db.select().from(sales);
     if (method === "email" || method === "two emails") {
       const closing = issued.find((sale) => sale.total === 0)!;

@@ -5,7 +5,7 @@ import { AppError } from "@waitron/shared";
 import { billRefundFields, seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
 import { guestBillBalance } from "./guest-table.js";
 
-import { IssuanceRefusal } from "@waitron/core";
+import { closeRequest } from "./testing/exactly-paid-fixture.js";
 import { addExtraList } from "./testing/working-order.test-support.js";
 import { republishMenus } from "./testing/publish-menu.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -29,7 +29,6 @@ import {
   refunds,
   workingOrders,
   workingOrderLines,
-  incidents,
   taxpayer,
   departments,
   invoiceDeliveries,
@@ -43,6 +42,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { readRows } from "./adjustment-rows.js";
 import {
+  send as tillRequest,
   fiscalRecordCount,
   takeCashContribution,
   seatedWith,
@@ -79,7 +79,6 @@ async function cancellation(held = true, ...more: string[]) {
     changeGuestDish(
       {
         payment: { invoiceEmailAvailable: async () => true },
-        sale: { db, backend: venue.backend, clock: venue.clock, admission: testTradingAdmission() },
         db,
         ring,
         now,
@@ -183,7 +182,7 @@ it("rolls back cancellation below the cash already received", async () => {
   ).toEqual([]);
 });
 
-it("emails the saved full invoice once when a guest cancels the last unpaid dish", async () => {
+it("emails the saved full invoice once at close after a guest cancels the last unpaid dish", async () => {
   const { venue, billId, send } = await cancellation(true, "Octopus");
   const { db, backend, cfg, operatorId } = venue;
   const revision = await withTransaction(db, async (tx) => {
@@ -209,27 +208,31 @@ it("emails the saved full invoice once when a guest cancels the last unpaid dish
   const answer = await send();
   expect(answer).toMatchObject({ table: { bill: { owed: "0.00" } } });
   expect(await send()).toEqual(answer);
+  expect(await db.select().from(invoiceDeliveries)).toEqual([]);
+  expect(fiscalRecordCount(venue, billId)).toBe(0);
+  const close = await tillRequest(
+    venue.app,
+    venue.cookie,
+    "POST",
+    `/api/working-orders/${billId}/payments`,
+    closeRequest(),
+  );
+  expect(close.status).toBe(200);
+  expect(fiscalRecordCount(venue, billId)).toBe(1);
   expect(await db.select().from(invoiceDeliveries)).toMatchObject([
     { ...delivery, status: "queued" },
   ]);
 });
 
-it("keeps the fiscal alert after rolling back a guest cancellation and permits retry", async () => {
+it("does not attempt a sale on cancellation or replay", async () => {
   const { venue, billId, send } = await cancellation(true, "Octopus");
   await takeCashContribution(venue, billId, "20.00");
-  const code = "fiscal.fingerprint_mismatch";
-  const writer = vi.spyOn(venue.backend, "recordSale").mockRejectedValueOnce(
-    new IssuanceRefusal(new AppError(code, {}), {
-      origin: venue.cfg.origin,
-      detectedAt: new Date(),
-    }),
-  );
-  expect(await send().finally(() => writer.mockRestore())).toEqual({
-    status: 409,
-    error: { code: "dish.change_failed", params: {} },
-  });
-  expect(await suite.db.select({ code: incidents.code }).from(incidents)).toEqual([{ code }]);
-  expect(await send()).toMatchObject({ table: { bill: { total: "20.00", owed: "0.00" } } });
+  const writer = vi.spyOn(venue.backend, "recordSale");
+  onTestFinished(() => writer.mockRestore());
+  const answer = await send();
+  expect(answer).toMatchObject({ table: { bill: { total: "20.00", owed: "0.00" } } });
+  expect(await send()).toEqual(answer);
+  expect(writer).not.toHaveBeenCalled();
 });
 
 it("allows cancellation down to the amount already paid", async () => {
@@ -239,7 +242,7 @@ it("allows cancellation down to the amount already paid", async () => {
   expect(await send()).toMatchObject({
     table: {
       phonePayment: true,
-      bills: [{ billId, paid: true }],
+      bills: [{ billId, paid: false }],
       bill: { total: "20.00", paid: "20.00", owed: "0.00" },
     },
   });
@@ -405,7 +408,7 @@ it("refuses a reduction below a payment with its own receipt and keeps both port
   ).toEqual([{ quantity: 2000 }]);
 });
 
-it("issues the paid bill once when a guest removes a priced extra", async () => {
+it("leaves the paid bill open when a guest removes a priced extra", async () => {
   const { venue, billId, send } = await cancellation();
   const { listId, productId } = await withTransaction(venue.db, async (tx) => {
     const [dish] = await readRows(tx, billId);
@@ -437,10 +440,10 @@ it("issues the paid bill once when a guest removes a priced extra", async () => 
   const answer = await send(undefined, remove);
   expect(answer).toMatchObject({ table: { bill: { total: "20.00", owed: "0.00" } } });
   expect(await send(undefined, remove)).toEqual(answer);
-  expect(fiscalRecordCount(venue, billId)).toBe(1);
+  expect(fiscalRecordCount(venue, billId)).toBe(0);
 });
 
-it("refuses a cancellation that would invoice a dish still on a reopened bill", async () => {
+it("allows cancellation beside a dish still invoiced on a reopened bill", async () => {
   const { venue, partyId, billId, body, send } = await cancellation(true, "Octopus", "Tarta");
   const { db, cfg, backend, clock, operatorId } = venue;
   const rows = () => withTransaction(db, (tx) => readRows(tx, billId));
@@ -466,14 +469,19 @@ it("refuses a cancellation that would invoice a dish still on a reopened bill", 
   await move(source, billId, [dessert!.id]);
   await takeCashContribution(venue, billId, "18.00");
   const before = fiscalRecordCount(venue);
-  expect(await send()).toMatchObject({ status: 409, error: { code: "dish.started" } });
+  expect(await send()).toMatchObject({
+    table: {
+      bills: expect.arrayContaining([expect.objectContaining({ billId, paid: false })]),
+      bill: { total: "18.00", owed: "0.00" },
+    },
+  });
   // The dessert is on the invoice of the bill it was moved from.
   expect(await send(dessert!.id, { ...body, submissionId: randomUUID() })).toMatchObject({
     status: 409,
     error: { code: "dish.paid" },
   });
   expect(fiscalRecordCount(venue)).toBe(before);
-  expect(await rows()).toHaveLength(2);
+  expect(await rows()).toMatchObject([{ id: dessert!.id }]);
 });
 
 it("reduces a held cut only at its saved precision", async () => {
