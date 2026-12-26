@@ -206,6 +206,11 @@ describe("GET /api/transactions/:saleId/give-back and its preview", () => {
       status: 403,
       json: { code: "service_zone.not_allowed", params: { zoneId: venue().zoneId } },
     };
+    for (const resource of [`working-orders/${billId}`, `transactions/${saleId}`]) {
+      expect(
+        await send(venue().app, zonedTill, "POST", `/api/${resource}/terminal-refund`, {}),
+      ).toEqual(refusal);
+    }
     expect(await read(saleId, zonedTill)).toEqual(refusal);
     expect(await preview(saleId, { purpose: "goodwill", amount: "5.00" }, zonedTill)).toEqual(
       refusal,

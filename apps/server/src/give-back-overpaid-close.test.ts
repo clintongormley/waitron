@@ -1481,3 +1481,76 @@ describe("combined Cash when SumUp already returned one of the receipt's two car
     expect((await windowOf(saleId)).extraPaid).toBe("4.50");
   });
 });
+
+it("refuses a stale receipt refund after the bill returns part of the day close's held money", async () => {
+  const { tabId, paymentId } = await discountedAfterClose("cash", ["15.00"], true);
+  const saleId = await receiptOf(tabId);
+  const [way] = (await windowOf(saleId)).ways;
+  const stale = await pressBody(saleId, "extra", "2.00", way!.way);
+  const other = await discountedAfterClose("cash", ["15.00"], true);
+  const otherSale = await receiptOf(other.tabId);
+  const [otherWay] = (await windowOf(otherSale)).ways;
+  const unaffected = await pressBody(otherSale, "extra", "2.00", otherWay!.way);
+  ok(await refundAsManager(venue, tabId, paymentId, "2.00", { overpaid: true }));
+  expect(refusalOf(await sendPress(saleId, stale))).toMatchObject({
+    status: 409,
+    code: "give_back.changed",
+  });
+  ok(await press(saleId, "extra", "2.00", way!.way));
+  ok(await sendPress(otherSale, unaffected));
+});
+
+it("shares separate-terminal notices only with other staff on this receipt until cleared or expired", async () => {
+  const { saleId, tabId } = await closedOverpaid();
+  const other = await closedOverpaid();
+  const till = (amount?: string | null, bill = false) =>
+    send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      bill
+        ? `/api/working-orders/${tabId}/terminal-refund`
+        : `/api/transactions/${saleId}/terminal-refund`,
+      { amount },
+    );
+  const dashboard = (id = tabId, amount?: string | null) =>
+    send(
+      venue.orders,
+      venue.adminDashboard,
+      "POST",
+      `/management-api/orders/${id}/terminal-refund`,
+      { amount },
+    );
+  const none = { status: 200, json: { notice: null } };
+  expect(await till("5.00")).toEqual(none);
+  expect(await till()).toEqual(none);
+  expect(await dashboard(other.tabId)).toEqual(none);
+  expect((await dashboard()).json.notice).toEqual({ name: "Anna", amount: "5.00" });
+  ok(await till(null));
+  expect(await dashboard()).toEqual(none);
+  ok(await dashboard(tabId, "3.00"));
+  expect((await till()).json.notice).toMatchObject({ amount: "3.00" });
+  ok(await dashboard(tabId, null));
+  expect(await till()).toEqual(none);
+  vi.useFakeTimers({ toFake: ["performance", "Date"] });
+  try {
+    ok(await till("4.00", true));
+    vi.advanceTimersByTime(599_000);
+    expect((await dashboard()).json.notice).toMatchObject({ amount: "4.00" });
+    vi.setSystemTime(Date.now() - 60_000);
+    vi.advanceTimersByTime(1000);
+    expect(await dashboard()).toEqual(none);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("leaves a payment returned before closing off the receipt's refund list", async () => {
+  const { tabId } = await seatedWith(venue, "Croquettes");
+  const payment = await takeContribution(venue, tabId, "5.00", { method: "cash" });
+  ok(await refundAsManager(venue, tabId, payment, "5.00"));
+  await takeContribution(venue, tabId, "10.00", { method: "cash" });
+  await inTx(venue, (tx) => serveLine(tx, venue.cfg, tabId, 1));
+  await closeBillOnNextDay(venue, tabId);
+  expect((await windowOf(await receiptOf(tabId))).refundIds).toEqual([]);
+});

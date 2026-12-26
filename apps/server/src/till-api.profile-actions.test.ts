@@ -833,6 +833,15 @@ const ACTIONLESS_ROUTES: readonly RouteGroup[] = [
   {
     proof: "matching request (source)",
     actions: [],
+    basis: "A separate-terminal notice moves no money. See give-back-overpaid-close.test.ts.",
+    routes: [
+      "POST /api/transactions/:saleId/terminal-refund",
+      "POST /api/working-orders/:billId/terminal-refund",
+    ],
+  },
+  {
+    proof: "matching request (source)",
+    actions: [],
     basis: "Checking a payment needs no reader capability. See bill-payments-api.test.ts.",
     routes: ["POST /api/working-orders/:id/payments/:submissionId/check"],
   },

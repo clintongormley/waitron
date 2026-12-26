@@ -741,6 +741,19 @@ describe("till-bill-refund-dialog: how much and why", () => {
 });
 
 describe("till-bill-refund-dialog: the server's refusals", () => {
+  it("drops the old terminal notice when the bill refund limit changes", async () => {
+    let notice: { name: string; amount: string } | null = { name: "Ana", amount: "5.00" };
+    const el = await mount({
+      billId: "bill",
+      noticeApi: { terminalRefund: async () => ({ notice }) },
+    });
+    await vi.waitFor(() => expect(root(el).textContent).toContain("Ana"));
+    notice = null;
+    el.refusal = { code: "bill.refund_exceeds_payment", applied: "7.00" };
+    await el.updateComplete;
+    expect(root(el).querySelector("[data-terminal-notice]")).toBeNull();
+  });
+
   it("shows a refusal above the action in its own words", async () => {
     const el = await mount();
     el.refusal = { code: "bill.refund_in_progress" };
@@ -837,7 +850,8 @@ describe("till-bill-refund-dialog: a card keyed on a separate terminal", () => {
   });
 
   it("says to give it back on the terminal first, then confirms it with the same amounts", async () => {
-    const el = await mount({ payment: cardWithTip });
+    const terminalRefund = vi.fn(async () => ({ notice: null }));
+    const el = await mount({ payment: cardWithTip, billId: "bill", noticeApi: { terminalRefund } });
     const asked = capture<RefundAsk>(el, "bill-refund-continue");
     await pick(el, "part");
     await type(el, "amount", "10");
@@ -865,6 +879,9 @@ describe("till-bill-refund-dialog: a card keyed on a separate terminal", () => {
       },
     ]);
     expect(text(button(el, "[data-refund-terminal-done]"))).toBe(t("bill_refund.terminal_done"));
+    expect(terminalRefund).toHaveBeenCalledWith("bill", "10.00", false);
+    el.remove();
+    expect(terminalRefund).toHaveBeenCalledWith("bill", null, false);
   });
 });
 

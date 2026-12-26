@@ -2589,6 +2589,8 @@ Use [`amountField`](../../packages/ui/src/bill-money/amount-field.ts) for a refu
 
 Use [`terminalStep`](../../packages/ui/src/bill-money/terminal-step.ts) with the formatted total, locale and Back label. Render its `body`, `footer.main` and `footer.others`. Track the switch with `confirm`. On Record, set `attempted` and send only if `confirmed` is true. Set `sending` during the request. The till supplies its early press guard and any PIN hint. Include `refundStepStyles` for the step layout and amount, and `fieldFeedbackStyles` for the confirmation error.
 
+Place [`terminalNotice(api, id, locale, amount, sale)`](../../packages/ui/src/bill-money/terminal-notice.ts) above the refund choices. Pass the bill ID or set `sale` for a receipt ID. Supply the amount only while showing the terminal instructions. Leaving that step asks the box to clear the notice. The notice never disables a choice.
+
 On the till, use [`amountEntry`](shared-pieces.md#fields-and-forms) to put the keypad with an
 amount field. A centred entry (`centered: true`) hides the field's own label: render the `label` it returns, the
 muted line above the field, and add `centeredAmountEntryStyles`. Its box has no line inside it, and an error turns

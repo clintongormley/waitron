@@ -3,7 +3,9 @@ import { withTransaction } from "@waitron/db";
 import { readPersonAuthority, type PinThrottle } from "@waitron/identity";
 import { codeOf, createErrorBoundary, readRawJsonBody } from "@waitron/server-kit";
 import { saleId as brandSaleId } from "@waitron/shared";
-import { asObject } from "./bill-payments-api.js";
+import { gateZones } from "./zone-access.js";
+import { terminalNotice } from "./terminal-refund-notice.js";
+import { asObject, requireBillParam } from "./bill-payments-api.js";
 import { refundProvidersOf } from "./bill-refunds.js";
 import { holdCorrectionFiling } from "./correction-filing-hold.js";
 import { giveBack } from "./give-back.js";
@@ -85,6 +87,29 @@ export function mountGiveBackApi(
       "invoice_correction.cash_short": 409,
     },
     "give_back.failed",
+  );
+  app.on(
+    "POST",
+    ["/api/transactions/:saleId/terminal-refund", "/api/working-orders/:billId/terminal-refund"],
+    (c) =>
+      run(c, log, async () => {
+        const session = await requireSession(deps, c);
+        await assertRequestDevice(deps, c, session);
+        const { amount } = asObject(await readRawJsonBody<unknown>(c));
+        const bill = c.req.param("billId");
+        if (bill) await gateZones(deps, session, [{ orderId: requireBillParam(bill) }]);
+        return c.json(
+          await withTransaction(deps.db, async (tx) => {
+            if (bill) return terminalNotice(deps.db, tx, session.personId, { bill }, amount);
+            const sale = await correctionSaleOf(
+              tx,
+              brandSaleId(pathId(c.req.param("saleId"), "sale")),
+            );
+            await checkAccess(tx, session, sale);
+            return terminalNotice(deps.db, tx, session.personId, { sale }, amount);
+          }),
+        );
+      }),
   );
   app.get("/api/transactions/:saleId/give-back", (c) =>
     run(c, log, async () => {

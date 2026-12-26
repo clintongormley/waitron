@@ -32,6 +32,7 @@ import {
 import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
+  terminalNotice,
   terminalStep,
   draftScopeFor,
   type LeaveReason,
@@ -552,7 +553,9 @@ export class OrderDetailDialog extends LitElement {
       .beforeClose=${this.#beforeClose}
       heading=${fields.title(this.#bill)}
     >
-      <div class="body-step">${step?.body ?? fields.body}</div>
+      <div class="body-step">
+        ${terminalNotice(this.api, this.orderId!, currentLocale(), draft.terminal ? fields.appliedAmount : undefined)}${step?.body ?? fields.body}
+      </div>
       <wt-form-actions slot="footer" .error=${this.refusal ?? ""}>
         ${!step && fields.remainder ? html`<p data-left slot="above">${fields.remainder}</p>` : nothing}
         ${

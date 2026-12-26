@@ -49,7 +49,7 @@ import {
 } from "./give-back-dialog.test-helpers.js";
 import { holdPressClock, pastEarlyPress, usePressClock } from "./early-press.test-helpers.js";
 import "./give-back-dialog.js";
-import type { TillGiveBackDialog } from "./give-back-dialog.js";
+import type { GiveBackApi, TillGiveBackDialog } from "./give-back-dialog.js";
 
 usePressClock();
 
@@ -1381,6 +1381,25 @@ describe("a card refund the box knows is waiting", () => {
 });
 
 describe("Refund method", () => {
+  it("shows a terminal refund started after this window opened when choosing how to refund", async () => {
+    const api = fakeGiveBackApi(VIEW);
+    let notice: { name: string; amount: string } | null = null;
+    Object.assign(api, { terminalRefund: async () => ({ notice }) });
+    const { el } = await mount(api);
+    await choose(el, "goodwill");
+    await reason(el, "complaint");
+    await type(el, "5");
+    expect(root(el).querySelector("[data-terminal-notice]")).toBeNull();
+    notice = { name: "Ana", amount: "5.00" };
+    await openRefundMethod(el);
+    await vi.waitFor(() =>
+      expect(root(el).textContent).toContain(
+        "Ana is already refunding €5.00 on the separate terminal.",
+      ),
+    );
+    expect(way(el, "cash")!.disabled).toBe(false);
+  });
+
   it("shows a payment on account's card waiting for the bill's own payments, with what they hold", async () => {
     const deposit = {
       ...CARD,
@@ -3400,8 +3419,17 @@ describe("sending", () => {
 
   it("shows the separate terminal's step only once the preview answered, and records it with a PIN", async () => {
     const api = fakeGiveBackApi({ ...VIEW, ways: [CASH, { ...CARD, manual: true }] });
+    const terminalRefund = vi.fn<GiveBackApi["terminalRefund"]>(async () => ({
+      notice: { name: "Ana", amount: "5.00" },
+    }));
+    Object.assign(api, { terminalRefund });
     let answer!: (preview: GiveBackPreview) => void;
     const { el } = await mount(api);
+    await vi.waitFor(() =>
+      expect(root(el).textContent).toContain(
+        "Ana is already refunding €5.00 on the separate terminal.",
+      ),
+    );
     await choose(el, "goodwill");
     await reason(el, "complaint");
     api.previewGiveBack.mockImplementation(
@@ -3424,6 +3452,7 @@ describe("sending", () => {
     });
     await vi.waitFor(() => expect(root(el).querySelector("[data-terminal]")).not.toBeNull());
     expect(root(el).querySelector("wt-top-bar")!.backLabel).toBe("");
+    expect(terminalRefund).toHaveBeenCalledWith("sale-1", "10.00", true);
     const step = text(root(el).querySelector("[data-terminal]"));
     expect(step).toContain("Refund it on the separate card terminal");
     expect(step).toContain("€10.00");
@@ -3434,6 +3463,7 @@ describe("sending", () => {
     root(el).querySelector<HTMLElement>("[data-terminal-back]")!.click();
     await el.updateComplete;
     expect(root(el).querySelector("[data-terminal]")).toBeNull();
+    expect(terminalRefund).toHaveBeenCalledWith("sale-1", null, true);
     submit(el).click();
     await vi.waitFor(() => expect(root(el).querySelector("[data-terminal]")).not.toBeNull());
     const done = root(el).querySelector<HTMLElementTagNameMap["wt-switch"]>(
@@ -3461,6 +3491,7 @@ describe("sending", () => {
     expect(api.listApprovers).toHaveBeenCalledWith(["sale.refund"], {
       signal: expect.any(AbortSignal),
     });
+    expect(terminalRefund.mock.calls.filter((call) => call[1] === null)).toHaveLength(2);
     expect(sent(api)).toMatchObject({
       manualConfirmed: true,
       override: { personId: "boss", pin: "1234" },
@@ -4379,6 +4410,19 @@ describe("sending", () => {
       return api;
     }
     const seen = (api: Api) => api.giveBack.mock.calls.map(([, body]) => body.refundsSeen);
+
+    it("drops the old terminal notice when a changed receipt is read again", async () => {
+      const api = refusing();
+      let notice: { name: string; amount: string } | null = { name: "Ana", amount: "5.00" };
+      Object.assign(api, { terminalRefund: async () => ({ notice }) });
+      const el = await ready(api);
+      await vi.waitFor(() => expect(root(el).textContent).toContain("Ana"));
+      notice = null;
+      api.readGiveBack.mockResolvedValue(LATER);
+      submit(el).click();
+      await vi.waitFor(() => expect(bottom(el)).toBe(NOT_MADE));
+      expect(root(el).querySelector("[data-terminal-notice]")).toBeNull();
+    });
 
     it("sends the refunds it had read, then says there is another and sends the new ones", async () => {
       const api = refusing();
