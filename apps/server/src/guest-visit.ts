@@ -363,9 +363,7 @@ export function tableSummary(
     const header = await guestTableHeader(tx, visit, at, undefined, booking);
     const menuOnly = header.ordering.state === "menu_only";
     const chosen =
-      !menuOnly && "billId" in visit
-        ? visit.bills.find((b) => b.billId === visit.billId)
-        : undefined;
+      "billId" in visit ? visit.bills.find((b) => b.billId === visit.billId) : undefined;
     if (billId !== undefined && !chosen)
       return { status: 400, error: "request.invalid", field: "billId" } as const;
     if (call && chosen && (chosen.billId !== billId || (call === "bill" && chosen.paid)))
@@ -396,8 +394,8 @@ export function tableSummary(
         version: 1,
         at: at.toISOString(),
         ...header,
-        bills: menuOnly ? [] : visit.bills,
-        movedAlone: !menuOnly && visit.movedAlone,
+        bills: menuOnly ? (chosen ? [chosen] : []) : visit.bills,
+        movedAlone: visit.movedAlone,
       },
     };
   };

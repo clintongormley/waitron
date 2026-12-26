@@ -1776,7 +1776,10 @@ it("exchanges a code and refreshes only the current party summary without taking
       headers: { Authorization: "Bearer " + token, "Accept-Language": "en-GB" },
     });
   expect(await (await read(pass)).json()).toEqual(table);
-  expect((await choose(billId)).status).toBe(400);
+  expect(await (await choose(billId)).json()).toMatchObject({
+    bill: { billId },
+    ordering: { state: "menu_only" },
+  });
   expect(lock).not.toHaveBeenCalled();
   await db
     .update(floorZones)
@@ -1822,6 +1825,19 @@ it("exchanges a code and refreshes only the current party summary without taking
     split: null,
     payments: [],
   });
+  await db.update(floorZones).set({ tableOrdering: "off" });
+  const refreshed = await choose(billId);
+  expect(refreshed.status).toBe(200);
+  expect(await refreshed.json()).toMatchObject({
+    ordering: { state: "menu_only" },
+    bill: { billId, owed: "0.00" },
+    bills: [{ billId }],
+    call: "none",
+    askGuests: false,
+    billRequested: true,
+  });
+  expect(await (await read(pass)).json()).toEqual(table);
+  expect((await choose(crypto.randomUUID())).status).toBe(400);
   at = new Date("2026-12-24T00:00:00Z");
   expect((await choose(billId)).status).toBe(410);
   expect((await read(pass)).status).toBe(410);
@@ -2029,6 +2045,53 @@ it("offers guest calls again two minutes after staff answer and stops outside ho
     table: { call: "not_offered" },
   });
   expect((await db.select().from(diningTables)).every((t) => t.callingAt === null)).toBe(true);
+});
+
+it("keeps calls for a moved bill through Off while the destination is staffed", async () => {
+  const { db, call, openedBy, start, advance, zoneId } = await callFixture();
+  for (const id of ["Window", "Door"]) {
+    await db.insert(parties).values({ id, openedBy });
+    await db
+      .insert(partyTables)
+      .values({ tableId: id, partyId: id, joinedAt: start.toISOString() });
+  }
+  const billId = crypto.randomUUID();
+  await seedWorkingOrder(db, { id: billId, partyId: "Door", billNumber: 1 });
+  await seedWorkingOrder(db, { id: crypto.randomUUID(), partyId: "Door", billNumber: 2 });
+  await db.insert(billDepartures).values({ billId, partyId: "Window" });
+  await db.update(floorZones).set({ tableOrdering: "off" });
+  await withTransaction(db, (tx) =>
+    replaceZoneClosedWeek(
+      tx,
+      zoneId,
+      Array.from({ length: 7 }, (_, weekday) => ({
+        weekday,
+        ranges: [{ startsAt: "17:00", endsAt: "18:00" }],
+      })),
+      1,
+      start,
+    ),
+  );
+  expect(await (await call("waiter", null)).json()).toMatchObject({
+    table: { call: "not_offered", bills: [] },
+  });
+  advance(4 * 3600000);
+  expect(await (await call("bill", billId)).json()).toMatchObject({
+    table: { call: "not_offered", billRequested: false },
+  });
+  advance(3 * 3600000);
+  for (const what of ["waiter", "bill", "bill"]) {
+    expect(await (await call(what, billId)).json()).toMatchObject({
+      table: {
+        table: { name: "Door" },
+        ordering: { state: "menu_only" },
+        movedAlone: true,
+        bills: [{ billId }],
+        call: "calling",
+        billRequested: what === "bill",
+      },
+    });
+  }
 });
 
 it("keeps calls and bill requests available after lunch only while the seated party's area is open", async () => {

@@ -5687,3 +5687,113 @@ it.each(returns)("returns from the card page once (%s)", async (state) => {
   }
   expect([scans, charges.length]).toEqual([1, 1]);
 });
+
+it("keeps Our order, Pay and Call waiter through Off and reload", async () => {
+  const code = crypto.randomUUID();
+  atPath("/_order/t/" + code);
+  const navigation = vi
+    .spyOn(PerformanceNavigationTiming.prototype, "type", "get")
+    .mockReturnValue("navigate");
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    for (const prefix of ["guest-visit:", "guest-bill:", "guest-pay:"])
+      sessionStorage.removeItem(prefix + code);
+  });
+  const label = { billId: "ours", number: 1, name: null };
+  const dish = { ...shareableDish, counted: true, menuItemId: "roast", productId: "pepper" };
+  const line = {
+    ...dish,
+    lineId: "line",
+    canChange: true,
+    moveTo: [],
+    variantId: null,
+    options: [],
+    extras: [],
+    choices: [],
+    quantity: 1,
+    cancelledQuantity: 0,
+    state: "not_started",
+    price: "6.00",
+    setMenu: null,
+  };
+  let state = "menu_only";
+  let loaded = false;
+  const calls: unknown[] = [];
+  vi.spyOn(window, "fetch").mockImplementation(async (url, init) => {
+    if (url === "/_order/api/visits") return Response.json({ pass: code });
+    if (url === "/_order/api/live/garden")
+      return Response.json({
+        menuVersionId: "lunch",
+        ordering: { state: "open" },
+        soldOut: { products: [], optionLabels: [] },
+      });
+    loaded = true;
+    const selected = url === "/_order/api/table/ours" || url === "/_order/api/call";
+    const table = {
+      table: { name: "Patio", area: "Garden" },
+      ordering: { state },
+      call: selected ? "none" : "not_offered",
+      bills: selected || state === "open" ? [label] : [],
+      bill: selected
+        ? {
+            ...label,
+            ...emptyBill,
+            paid: "0.00",
+            owed: "6.00",
+            waiting: "0.00",
+            total: "6.00",
+            payments: [],
+            tips: null,
+            courses: [{ courseId: null, name: "", after: null, dishes: [line] }],
+          }
+        : undefined,
+    };
+    if (url === "/_order/api/call") {
+      calls.push(JSON.parse(String(init?.body)));
+      return Response.json({ table });
+    }
+    return Response.json(table);
+  });
+  const open = (tablePay = true) =>
+    openMenu(
+      "none",
+      {},
+      { ...menu, members: [dish], ordering: { edition: "lunch", maxQuantity: 4 } },
+      undefined,
+      undefined,
+      { order: { place: "garden", label: "Patio", visit: true, tablePay } },
+    );
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const tab = page.getByRole("tab", { name: "Our order" });
+  const first = open();
+  await expect.poll(() => loaded).toBe(true);
+  await expect.element(page.getByText("Roast pepper")).toBeVisible();
+  expect(tab.query()).toBeNull();
+  expect(button("Call waiter").query()).toBeNull();
+  state = "open";
+  await vi.advanceTimersByTimeAsync(10000);
+  await tab.click();
+  await expect.element(button("Change Roast pepper"), { timeout: 1500 }).toBeVisible();
+  state = "menu_only";
+  await vi.advanceTimersByTimeAsync(10000);
+  await expect.element(button("Change Roast pepper"), { timeout: 1200 }).not.toBeInTheDocument();
+  await expect.element(button("Call waiter"), { timeout: 1200 }).toBeVisible();
+  await button("Call waiter").click();
+  await expect.poll(() => calls).toEqual([{ what: "waiter", billId: "ours" }]);
+  first.remove();
+  document.querySelector("#customer-menu-data")!.remove();
+  navigation.mockReturnValue("reload");
+  const second = open();
+  await tab.click();
+  await button("Pay €6.00").click();
+  await expect.element(button("Everything €6.00")).toBeVisible();
+  second.remove();
+  document.querySelector("#customer-menu-data")!.remove();
+  open(false);
+  await tab.click();
+  await expect.element(button("Ask for the bill")).toBeVisible();
+  await page.getByRole("tab", { name: "Menu", exact: true }).click();
+  expect(page.getByRole("button", { name: /^Add |^Send/ }).query()).toBeNull();
+});

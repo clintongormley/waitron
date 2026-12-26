@@ -721,3 +721,11 @@ it.each(["an extra on its own", "half of a single piece"])(
     expect(initiate).not.toHaveBeenCalled();
   },
 );
+
+it("starts Pay for the seated party after phone ordering switches Off", async () => {
+  const { db, payer, write, origin, press, page } = await checkout();
+  await db.update(floorZones).set({ tableOrdering: "off" });
+  expect(await write(payer.pass, press, origin)).toMatchObject({
+    payment: { state: "waiting", payUrl: page.url, amount: "20.00" },
+  });
+});

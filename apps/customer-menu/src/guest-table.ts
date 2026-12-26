@@ -306,7 +306,7 @@ export function heading(
   const line = html`<span slot="detail">${reply}</span>`;
   const billLabel = (bill: BillLabel) => text.billNumber!.replace("{n}", String(bill.number));
   const state = table?.ordering.state;
-  if (state === "menu_only") return nothing;
+  if (state === "menu_only" && !table?.bill) return nothing;
   const reason =
     state === "booked_soon"
       ? text.bookedSoon!.replace("{time}", table!.ordering.bookedFor!)
