@@ -20,7 +20,7 @@ The browser register renderer uses the same unmodified font bytes, copied to
 the web bundle. The register's PDF embeds a subset of the font; this same OFL notice covers the
 copied source. Both source files have the SHA-256 above (`shasum -a 256` on 2026-10-16).
 
-Invoice pages draw bold text in the unmodified static Noto Sans Bold, version 2.015, from the
+Invoice pages and tables' QR labels draw bold text in the unmodified static Noto Sans Bold, version 2.015, from the
 `NotoSans-v2.015` release of `notofonts/latin-greek-cyrillic`: the file
 `NotoSans/unhinted/ttf/NotoSans-Bold.ttf` inside the release archive.
 

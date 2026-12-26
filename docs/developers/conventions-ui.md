@@ -1824,7 +1824,9 @@ letter is a 12-dot-wide picture from a table derived from the font Iosevka Term 
 licence ships from `deploy/third-party/iosevka/`). Large letters are not the small ones enlarged:
 the table also holds every character drawn from the font at twice the size, and the digits at 3 to 8
 times for the collection number (`collectionNumberRaster`), so their edges are smooth (A2363).
-Because every letter comes from this table, what prints does not depend on the character tables a
+A table's QR label (`apps/server/src/table-label.ts`) is the exception: its lines are drawn from Noto
+Sans Bold, and the queue's preview shows them as pictures without reading their text. Because every
+letter is sent as a picture, what prints does not depend on the character tables a
 printer holds. Outside the calibration ruler page, a line's picture is as wide as the printer's dots
 across for its paper width and resolution, 360, 384, 512 or 576 (`textGrid`,
 `packages/printing/src/layout.ts`, which says where

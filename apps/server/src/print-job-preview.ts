@@ -10,7 +10,7 @@ export type PrintPreviewBlock =
       width: number;
       height: number;
       data: string;
-      /** What a drawn line of text reads as; absent for an image that is not one, a QR code say. */
+      /** What a drawn line of text reads as; absent for any other image and for a table's QR label. */
       text?: string;
       qrData?: string;
       align?: "center" | "right";
@@ -19,8 +19,8 @@ export type PrintPreviewBlock =
 export interface PrintJobPreview {
   /**
    * The dots across the job's line, which the dashboard's paper stands for: the width its first drawn
-   * line of text was drawn at, every line of a job sharing it; the printer's setting now when the
-   * job draws none. `columns` is that width's grid.
+   * line of text was drawn at, every line of a job sharing it; the printer's setting now when no
+   * line reads as text. `columns` is that width's grid.
    */
   widthDots: number;
   columns: number;

@@ -12,6 +12,10 @@ never chosen for the person" under "Each state" and "never the starting choice" 
 text below. On their own still asks. A sheet of codes is A4, with a thin line inside each label's
 edge to cut along.
 
+**26 December 2026, A2452.** Print codes also offers the venue's receipt printers, which print one
+label per table: `GET /management-api/table-codes/printers` and
+`POST /management-api/table-codes/print`.
+
 Status: the owner approved the drawings on 24 December 2026, 16:11. The page is built and hidden; the plan lists what waits. The label always says "Order from your phone" and never mentions paying (owner, 26 Dec 2026 11:18). It replaces drawing d2 of the
 [online ordering design](2026-12-22-online-ordering-design.md) and lane K's window in A2359.
 Drawings: `~/waitron-campaign/receipts/a2373/draw/`, named `<language>-<theme>-<width>-<state>.png`.

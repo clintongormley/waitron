@@ -177,7 +177,8 @@ menu item, and the new locked-sticker message.
 
 On 25 November 2026 a portable printer's label printed legibly on a network printer whose cash
 drawer is switched on, its QR was read in the till, and the print queue held a document and no drawer
-job for it. Still to check: a reader's label, on a second printer.
+job for it. Still to check: a reader's label, on a second printer; and a table's QR label on 58 mm and
+80 mm paper, read with a phone, and on a printer without a cutter (A2452).
 
 ## A guest paying from their own phone
 
