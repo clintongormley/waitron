@@ -1,3 +1,4 @@
+import { printerReadFailure, retryStatus } from "../screens/receipt-printer-note.js";
 import { renderOpenInvoiceEmailDialog } from "./invoice-email-dialog.js";
 import { css, html, nothing, unsafeCSS, type TemplateResult, type PropertyValues } from "lit";
 import { repeat } from "lit/directives/repeat.js";
@@ -414,9 +415,15 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     );
   }
 
+  readonly #deliveryRead = new FirstListRead(
+    this,
+    () => !!this.paid && this.#paidReceiptStatus().state === "loading",
+    { locale: currentLocale },
+  );
+
   #paidReceiptStatus(): {
     text: string;
-    state?: "done" | "failed" | "pending" | "options";
+    state?: "done" | "failed" | "pending" | "options" | "loading" | "unread";
   } {
     if (this.receiptNeedsHandover) return { text: t("invoice.print_done") };
     const original = this.deliveries?.history.find(
@@ -456,15 +463,12 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       };
     if (receipt?.status === "failed")
       return { text: t(invoice ? "invoice.print_failed" : "paid.receipt_failed"), state: "failed" };
-    if (this.originalReceiptReadFailed || this.deliveriesReadFailed) {
-      return {
-        text: t(
-          this.autoRefreshDelivery ? "invoice.delivery_rechecking" : "paid.receipt_read_failed",
-        ),
-      };
-    }
+    if (this.originalReceiptReadFailed || this.deliveriesReadFailed)
+      return this.autoRefreshDelivery
+        ? { text: t("invoice.delivery_rechecking") }
+        : { text: t("paid.open_delivery"), state: "unread" };
     if (this.originalReceiptBusy || this.invoicePrinterLoading)
-      return { text: t("paid.delivery_loading"), state: "pending" };
+      return { text: "", state: "loading" };
     if (!invoice && this.deliveryRefusal?.code === "invoice_delivery.active")
       return { text: t("paid.receipt_active") };
     if (!invoice && this.deliveryRefusal)
@@ -495,11 +499,16 @@ export class TillSettlementDocumentDialog extends TillTicketView {
 
   #paidReceipt() {
     const { text, state } = this.#paidReceiptStatus();
+    if (state === "loading")
+      return html`<div slot="receipt" class="paid-receipt">
+        ${fieldLoading(this.#deliveryRead.view)}
+      </div>`;
     return html`<div
       slot="receipt"
       class="paid-receipt"
       ?data-delivery-failed=${state === "failed"}
     >
+      ${state === "unread" ? printerReadFailure(t("paid.receipt_read_failed"), this.originalReceiptBusy, () => retryStatus(this)) : nothing}
       ${
         state !== "done" &&
         state !== "pending" &&
@@ -507,14 +516,16 @@ export class TillSettlementDocumentDialog extends TillTicketView {
           ? html`<wt-button
               variant="link"
               class="receipt-status"
-              aria-label=${state === "options" ? text : `${text} — ${t("paid.open_delivery")}`}
+              aria-label=${state === "options" || state === "unread" ? text : `${text} — ${t("paid.open_delivery")}`}
               data-paid-delivery
               @click=${() => {
                 this.paidDelivery = true;
               }}
               >${text}</wt-button
             >`
-          : html`<p class="receipt-status" role="status">${text}</p>`
+          : state === "unread"
+            ? nothing
+            : html`<p class="receipt-status" role="status">${text}</p>`
       }
     </div>`;
   }

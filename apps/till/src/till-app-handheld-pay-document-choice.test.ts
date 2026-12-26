@@ -306,7 +306,8 @@ describe("the document choice on a handheld", () => {
       .mockResolvedValue(printed);
     const { el } = await threeShares(simplified(), { getReceiptPrintStatus });
     await vi.waitFor(() => expect(documentChoice(el)?.originalReceiptReadFailed).toBe(true));
-    expect(text(inChoice(el, "[data-paid-delivery]"))).toBe(
+    expect(text(inChoice(el, "[data-paid-delivery]"))).toBe(t("paid.open_delivery"));
+    expect(text(inChoice(el, '.paid-receipt [role="alert"]'))).toContain(
       "Could not check the receipt’s delivery.",
     );
     await openDelivery(el);

@@ -26,7 +26,7 @@ export interface ReceiptPrinterNoteState {
 export const printerReadFailure = (message: string, loading: boolean, read: () => void) =>
   firstReadNotice({ failed: message }, readStateCopy(currentLocale()), read, true, loading);
 
-const retryStatus = (host: HTMLElement) =>
+export const retryStatus = (host: HTMLElement) =>
   host.dispatchEvent(
     new CustomEvent("refresh-receipt", { bubbles: true, composed: true, detail: "read-only" }),
   );

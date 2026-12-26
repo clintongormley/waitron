@@ -2412,6 +2412,37 @@ it.each([
   },
 );
 
+it("shows a timed wait on Paid and retries only the delivery read", async () => {
+  const { el } = await mountWidget<TillSettlementDocumentDialog>(
+    "till-settlement-document-dialog",
+    {
+      result: { ...invoiceOf("12.00"), invoiceType: "F2" },
+      paid: { amount: "12.00", method: "cash", change: "0.00", tip: "0.00" },
+      canPrintReceipt: true,
+    },
+  );
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    el.originalReceiptBusy = true;
+    await el.updateComplete;
+    const receipt = () => el.shadowRoot!.querySelector('[slot="receipt"]')!;
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(receipt().querySelector('[data-stage="waiting"]')).toBeTruthy();
+    el.originalReceiptBusy = false;
+    el.deliveriesReadFailed = true;
+    await el.updateComplete;
+    const read = vi.fn();
+    el.addEventListener("refresh-receipt", read);
+    receipt().querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    expect(read).toHaveBeenCalledWith(expect.objectContaining({ detail: "read-only" }));
+    el.canPrintReceipt = false;
+    await el.updateComplete;
+    expect(receipt().textContent).not.toContain(t("paid.open_delivery"));
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("shows a timed wait on Paid until the remaining bills arrive", async () => {
   const { el } = await mountWidget<TillSettlementDocumentDialog>(
     "till-settlement-document-dialog",
