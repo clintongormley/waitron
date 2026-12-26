@@ -1312,8 +1312,8 @@ The [plan](../superpowers/plans/2026-12-25-a2397-day-end-closes-every-bill.md) h
   answer `bill.reopened_away`. An online order counts on the day it is wanted. While the box's time is not confirmed the
   dish is still sent, so that orders reach the kitchen.
 - Still left open: an online order wanted today or later, a bill waiting for **Has this table paid?**, and one with a
-  payment, a refund or an advance's correction under way. The last is looked at again each minute, and the daily report
-  waits for it.
+  payment, a refund or an advance's correction under way. The last is looked at again each minute, and holds
+  back the daily report for up to an hour (A2418, below).
 
 **A bill the day close cannot close holds back the daily report for one hour (A2418; the watcher, 25 December, 23:32).**
 That is a bill with a payment, a refund or an advance's correction under way, or one whose close is refused or fails.
@@ -1327,13 +1327,12 @@ That is a bill with a payment, a refund or an advance's correction under way, or
   at its last receipt's amount. The email does not name it; only Alerts does.
 - An alert names the bill. One whose close is refused or fails is named from the first look after that hour. One with money
   under way is named once every look for an hour has found the same payment, refund or correction under way: about a
-  minute after the report, or an hour after the box starts again. The wait is there because a bill the day close leaves
-  open on purpose can be taking an ordinary card payment the next day.
-- Bills left open on purpose are not named and do not hold back the report: one with a dish on hold, a Counter order that
-  still owes, a printed bill, a reopened one the day close leaves open (below). A payment under way on one that has no
-  receipt yet, or on a reopened one, can hold the report within that hour. A bill that waits for a reopened
-  one the day close leaves open for staff, because a dish on it came from there, is named under Alerts and holds back
-  the report like a refused one, whether it has no receipt yet or is itself reopened; one that waits for money under way
+  minute after the report, or an hour after the box starts again. The wait is there because a box that starts the next day
+  can find a guest in the middle of an ordinary card payment.
+- Bills left open on purpose are not named and do not hold back the report (A2397): an online order wanted today or later,
+  a bill waiting for **Has this table paid?**, and a reopened one whose receipt another installation issued (below).
+- A bill that waits for one of these because a dish on it came from there is named under Alerts and holds back the
+  report like a refused one, whether it has no receipt yet or is itself reopened; one that waits for money under way
   on a reopened one is named like a bill with money under way. The email names it only if it has no receipt.
 
 _2026-12-25 (A1950 PR 2b-ii; fiscal, for the owner to confirm at landing): the day close also closes a

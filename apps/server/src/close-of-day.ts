@@ -655,8 +655,8 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
   let scannedUpTo = 0;
   let queryAgain = true;
   let queriedDayStart = 0;
-  /** Since when each look has found a payment, refund or correction under way, by its own id: a bill
-   * left open on purpose may take one ordinary payment after another. */
+  /** Since when each look has found a payment, refund or correction under way, by its own id: a guest
+   * may make one ordinary payment after another. */
   let movingSince = new Map<string, number>();
   // What was logged as left open since `leftOpenDay` began: a look may repeat each minute.
   let leftOpenDay = 0;

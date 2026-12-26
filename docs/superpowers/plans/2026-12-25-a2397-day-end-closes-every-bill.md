@@ -49,7 +49,8 @@ If the first guests pay 20.00 the next day, the bill settles and nothing more is
 
 All *ran* unless marked. An advance keeps its own 20.00 receipt until money goes back. *Ran:* reopening the first bill and refunding 17.00 corrected that receipt to 3.00, so 3.00 is filed in all.
 
-**What waits.** The box looks again every minute, and the daily report waits too:
+**What waits.** The box looks again every minute, and the daily report waits too (2026-12-26: for one hour at most,
+A2418, see [the backlog](../../backlog/fiscal.md)):
 - a payment, a refund or an advance's correction still under way;
 - a card whose answer never came, on an empty table too;
 - a card paying for this bill's dishes from another bill.
