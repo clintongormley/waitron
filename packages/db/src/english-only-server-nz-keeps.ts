@@ -102,8 +102,8 @@ export const SERVER_NZ_KEEPS = {
   },
   "apps/server/src/clock-behind-stop.open.test.ts": { reason: VERIFACTU_NAMES, findings: 8 },
   "apps/server/src/deferred-close.test.ts": {
-    reason: "invoice type column and Spanish table label at issue",
-    findings: 9,
+    reason: "invoice type column",
+    findings: 8,
   },
   "apps/server/src/operation-authentication.fiscal.test.ts": { reason: IDENTITY, findings: 4 },
   "apps/server/src/orders-invoice-deliveries.test.ts": {
@@ -186,17 +186,9 @@ export const SERVER_NZ_KEEPS = {
     reason: "Veri*Factu filing fields and record types",
     findings: 42,
   },
-  "apps/server/src/till-api.profile-actions.test.ts": {
-    reason: "Until A976, shared till beer name used to select the menu item",
-    findings: 17,
-  },
-  "apps/server/src/till-api.profile-zones.test.ts": {
-    reason: "Until A976, shared till beer name used to select the menu item",
-    findings: 1,
-  },
   "apps/server/src/transaction-receipt-api.test.ts": {
-    reason: "Spanish receipt labels and, until A976, shared bill and order descriptions",
-    findings: 9,
+    reason: "Spanish receipt labels and, until A976, shared bill description",
+    findings: 8,
   },
   "apps/server/src/unpaid-departure.test.ts": { reason: VERIFACTU_NAMES, findings: 8 },
   "apps/server/src/receipt-document.test.ts": {

@@ -436,7 +436,7 @@ describe("closeBillDeferredTx, new work", () => {
 
     await t.close(await t.requestFor(billId, "18.00", party.partyId));
 
-    expect(atIssuance.orderLabel).toEqual(expect.stringContaining("Mesa"));
+    expect(atIssuance.orderLabel).toEqual(expect.stringContaining("Table s"));
     expect(await inTx(t.venue, (tx) => readReceiptOrder(tx, billId))).toEqual(atIssuance);
   });
 

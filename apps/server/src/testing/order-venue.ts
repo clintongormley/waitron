@@ -350,7 +350,7 @@ export async function billlessSale(
   } = {},
 ): Promise<string> {
   // Identical lines merge on the ticket, so each of several lines is numbered.
-  const name = (index: number) => (lineCount === 1 ? "Venta suelta" : `Venta suelta ${index + 1}`);
+  const name = (index: number) => (lineCount === 1 ? "Loose sale" : `Loose sale ${index + 1}`);
   const lineTotal = (Number(unitPrice) * Number(quantity)).toFixed(2);
   const total = ((lineCount * Math.round(Number(lineTotal) * 121)) / 100).toFixed(2);
   const { saleId } = await inTx(venue, (tx) =>

@@ -440,7 +440,7 @@ it("offers a close for cash on an assigned till and keeps the balance when the s
 
   const read = (id: string) => inTx(venue, (tx) => readPrinterDeleteImpact(tx, id));
   expect(await read(printerId)).toMatchObject({
-    drawerClose: { devices: expect.arrayContaining([{ id: venue.deviceId, name: "Barra" }]) },
+    drawerClose: { devices: expect.arrayContaining([{ id: venue.deviceId, name: "Bar" }]) },
   });
 
   const settings = (portable: boolean, hasCashDrawer: boolean) =>
@@ -453,7 +453,7 @@ it("offers a close for cash on an assigned till and keeps the balance when the s
   });
   await settings(false, true);
   expect(await read(printerId)).toMatchObject({
-    drawerClose: { devices: expect.arrayContaining([{ id: venue.deviceId, name: "Barra" }]) },
+    drawerClose: { devices: expect.arrayContaining([{ id: venue.deviceId, name: "Bar" }]) },
   });
 
   const [printer] = await store.db.select().from(printers).where(eq(printers.id, printerId));
@@ -482,7 +482,7 @@ it("offers a close for cash on an assigned till and keeps the balance when the s
 it("offers a close for a pending count even when expected cash is zero", async () => {
   expect((await postCount({ counted: "0.00" })).status).toBe(200);
   expect(await inTx(venue, (tx) => readPrinterDeleteImpact(tx, printerId))).toMatchObject({
-    drawerClose: { devices: expect.arrayContaining([{ id: venue.deviceId, name: "Barra" }]) },
+    drawerClose: { devices: expect.arrayContaining([{ id: venue.deviceId, name: "Bar" }]) },
   });
 });
 

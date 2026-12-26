@@ -1326,7 +1326,7 @@ it("gives each order the state it is in now, also when its send is repeated", as
       refundedCash: null,
       refundDeclined: null,
       payment: null,
-      venue: { name: "Sala", address: "Calle Mayor 1, 28013 Madrid" },
+      venue: { name: "Main room", address: "Calle Mayor 1, 28013 Madrid" },
       ...expected,
     });
     expect.soft(JSON.stringify(shown), name).not.toMatch(/Sam|example\.org/);
@@ -1709,7 +1709,7 @@ it("answers a sent order, and its repeat, with the same key and the order as it 
 
 it("says what can be collected before opening, open, closed and off, in one read for every phone", async () => {
   const [department] = await suite.db.select().from(departments);
-  const venue = { name: "Sala", address: "Calle Mayor 1, 28013 Madrid", phone: "922 123 456" };
+  const venue = { name: "Main room", address: "Calle Mayor 1, 28013 Madrid", phone: "922 123 456" };
   await seedDepartmentReceipt(suite.db, department!.id, { phone: venue.phone });
   const { menuId, period } = lunch;
   const image = await samplePreparedImage({ width: 24 });

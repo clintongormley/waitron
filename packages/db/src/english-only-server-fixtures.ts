@@ -113,9 +113,8 @@ export const SERVER_FIXTURE_KEEPS = {
     findings: 2,
   },
   "apps/server/src/testing/bill-venue.ts": {
-    reason:
-      "Until A976, Spanish receipt names and the table prefix read by orders-list, orders-api and deferred-close",
-    findings: 3,
+    reason: "Until A976, Spanish customer-facing dish names",
+    findings: 2,
   },
   "apps/server/src/testing/deferred-close-fixture.ts": {
     reason: VERIFACTU_NAMES,
@@ -128,15 +127,6 @@ export const SERVER_FIXTURE_KEEPS = {
   "apps/server/src/testing/fiscal-fixtures.ts": {
     reason: "Veri*Factu schema fields and the corresponding fixture API used by filing tests",
     findings: 165,
-  },
-  "apps/server/src/testing/order-venue.ts": {
-    reason: "Until A976, Spanish sale description read back by the transaction receipt API suite",
-    findings: 2,
-  },
-  "apps/server/src/testing/party-venue.ts": {
-    reason:
-      "Until A976, Spanish beer selector used by till-api.profile-actions.test.ts and its customer-facing name",
-    findings: 2,
   },
   "apps/server/src/testing/signed-in-till.ts": {
     reason: "Spanish operation description for the venue’s department receipts",

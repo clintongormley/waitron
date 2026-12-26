@@ -67,7 +67,7 @@ import { requestFromBox } from "./request-from-box.js";
 import type { OwnedStaffNoticeSource } from "./staff-notices.js";
 import { provisionBillVenue, send, tabWith, type BillVenue } from "./testing/bill-venue.js";
 
-// Choosing equipment over HTTP: two tills A ("Barra") and B ("Terraza") on one profile, each with
+// Choosing equipment over HTTP: two tills A ("Bar") and B ("Terrace") on one profile, each with
 // a session for "Anna", reader R1 held by A and R2 by B, R3 free; a portable printer PP, a fixed one
 // FP and a drawer printer DR on the profile's lists.
 const suite = useVenueDb({
@@ -336,7 +336,7 @@ describe("choosing a portable printer, by scan or by a confirmed list choice", (
       holder: b,
       a: null,
       b: pp,
-      heldBy: { deviceId: b, deviceName: "Terraza", personName: "Anna" },
+      heldBy: { deviceId: b, deviceName: "Terrace", personName: "Anna" },
     };
     expect(afterScan).toEqual(expected);
     expect(afterList).toEqual(expected);
@@ -411,7 +411,7 @@ describe("choosing a portable printer, by scan or by a confirmed list choice", (
       params: {
         field: "receiptPrinterId",
         holderDeviceId: b,
-        holderDeviceName: "Terraza",
+        holderDeviceName: "Terrace",
         holderPersonName: "Anna",
       },
     });
@@ -909,7 +909,7 @@ describe("what a device may newly choose", () => {
           const off = await send(app, managerCookie, "DELETE", `/management-api/devices/${a}`);
           expect(off.status, JSON.stringify(off.json)).toBeLessThan(300);
           const knock = await send(app, venue.cookie, "POST", "/api/device/join", {
-            name: "Barra",
+            name: "Bar",
           });
           expect(knock.status, JSON.stringify(knock.json)).toBe(200);
           expect(knock.json.joinId).toBe(a);
@@ -935,7 +935,7 @@ describe("what a device may newly choose", () => {
             managerCookie,
             "POST",
             `/management-api/device-join-requests/${a}/accept`,
-            { name: "Barra", profileId },
+            { name: "Bar", profileId },
           );
           expect(paired.status, JSON.stringify(paired.json)).toBe(200);
           const [row] = await suite.db
@@ -1049,7 +1049,7 @@ describe("management: a device's equipment", () => {
     expect(res.status).toBe(409);
     expect(res.json).toMatchObject({
       code: "device.equipment_held",
-      params: { field: "receiptPrinterId", holderDeviceId: b, holderDeviceName: "Terraza" },
+      params: { field: "receiptPrinterId", holderDeviceId: b, holderDeviceName: "Terrace" },
     });
     expect(await printerHolder(pp)).toBe(b);
     expect((await columns(a)).receipt).toBeNull();
@@ -1069,7 +1069,7 @@ describe("management: a device's equipment", () => {
     expect(set.status).toBe(204);
     expect((await columns(a)).drawer).toBe(dr);
 
-    const kept = await patch(a, { name: "Barra 2" });
+    const kept = await patch(a, { name: "Bar 2" });
     expect(kept.status).toBe(204);
     expect((await columns(a)).drawer).toBe(dr);
 
@@ -1279,7 +1279,7 @@ describe("a deleted printer named by a stale choice", () => {
 
   function patchDevice(deviceId: string, changes: Record<string, unknown>) {
     return send(deviceApp, managerCookie, "PATCH", `/management-api/devices/${deviceId}`, {
-      name: "Barra",
+      name: "Bar",
       profileId,
       receiptPrinterId: null,
       paymentSlipPrinterId: null,
@@ -1313,7 +1313,7 @@ describe("a deleted printer named by a stale choice", () => {
     const before = await deviceState(a);
 
     const res = await patchDevice(a, {
-      name: "Barra nueva",
+      name: "New bar",
       receiptPrinterId: fp,
       paymentSlipPrinterId: pp,
       cashDrawerPrinterId: dr,
@@ -1334,7 +1334,7 @@ describe("a deleted printer named by a stale choice", () => {
       .where(eq(printers.id, fp));
     const before = await deviceState(a);
 
-    const res = await patchDevice(a, { name: "Barra nueva", receiptPrinterId: fp });
+    const res = await patchDevice(a, { name: "New bar", receiptPrinterId: fp });
 
     expect(res.status).toBe(400);
     expect(res.json).toEqual({ code: "printer.not_found", params: { id: fp } });

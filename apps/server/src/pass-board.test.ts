@@ -179,7 +179,7 @@ describe("pass screen", () => {
     const { v, grill, terrace, outside, inside, counterId } = await terraceVenue();
     const every = await read(v, EVERY);
     expect(boardOrderIds(every)).toEqual([outside.tabId, inside.tabId, counterId].sort());
-    expect(names(every).sort()).toEqual(["BURG", "BURG", "BURG", "CANA"]);
+    expect(names(every).sort()).toEqual(["BEER", "BURG", "BURG", "BURG"]);
     const terraceGrill = await read(v, { stationIds: [grill], zoneIds: [terrace] });
     expect(boardOrderIds(terraceGrill, { inView: true })).toEqual([outside.tabId]);
     expect(names(terraceGrill)).toEqual(["BURG"]);
@@ -260,17 +260,17 @@ describe("a pass's sections", () => {
     const { v, grill, counterId } = await twoSectionVenue();
     const grillOnly = await read(v, { stationIds: [grill], zoneIds: null });
     expect(dishes(billCard(grillOnly, counterId))).toEqual([
-      ["CANA", false],
+      ["BEER", false],
       ["BURG", true],
     ]);
     expect(groupCards(grillOnly).map(dishes)).toEqual([[["BURG", true]]]);
     expect(boardCards(grillOnly)).toHaveLength(2);
     const everything = await read(v, EVERY);
     expect(dishes(billCard(everything, counterId))).toEqual([
-      ["CANA", true],
+      ["BEER", true],
       ["BURG", true],
     ]);
-    expect(groupCards(everything).map(dishes)).toEqual([[["BURG", true]], [["CANA", true]]]);
+    expect(groupCards(everything).map(dishes)).toEqual([[["BURG", true]], [["BEER", true]]]);
     expect(boardCards(everything)).toHaveLength(3);
   });
 });
@@ -311,7 +311,7 @@ describe("the pass board", () => {
     const board = await inTx(v, (tx) => readScopedPassBoard(tx, EVERY));
     const cards = [...board.held, ...board.toFire, ...board.inProgress, ...board.ready];
     expect(cards.map((card) => card.target)).toEqual([{ kind: "bill", workingOrderId: counterId }]);
-    expect(cards[0]!.items.map((item) => item.name)).toEqual(["FLAN", "CANA", "BURG"]);
+    expect(cards[0]!.items.map((item) => item.name)).toEqual(["FLAN", "BEER", "BURG"]);
   });
 });
 
@@ -350,7 +350,7 @@ describe("pass monitor", () => {
     expect(names(before)).toEqual(["BURG", "BURG", "BURG"]);
     const terraceOnly = await read(v, { stationIds: null, zoneIds: [terrace] });
     expect(boardOrderIds(terraceOnly, { inView: true })).toEqual([outside.tabId]);
-    expect(names(terraceOnly).sort()).toEqual(["BURG", "CANA"]);
+    expect(names(terraceOnly).sort()).toEqual(["BEER", "BURG"]);
 
     const [burger] = await inTx(v, (tx) =>
       ticketItemsWithBill(tx).where(

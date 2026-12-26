@@ -190,7 +190,7 @@ it("reads paid and orderless original sales and a correction by their own identi
         {
           descriptions: {
             "es-ES":
-              id === correction ? "Descuento" : id === loose ? "Venta suelta" : "Glass of lager",
+              id === correction ? "Descuento" : id === loose ? "Loose sale" : "Glass of lager",
           },
           gross: id === correction ? "-3.00" : id === loose ? "12.10" : "3.00",
         },
