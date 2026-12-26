@@ -1,3 +1,6 @@
+import { readOrderRevision } from "./working-order-context.js";
+import { readBillEditState } from "./bill-editing.js";
+import { saveDraftForTest } from "./testing/draft-command-fixture.js";
 import { createTable } from "./testing/live-table.js";
 import { insertTabRound, priceTabRound } from "./working-order-open.js";
 import { cancelItemHttp, cancelReasonId } from "./testing/cancel-line.js";
@@ -659,10 +662,11 @@ describe("Taking a booking's payment off a bill completes the booking", () => {
     expect(await bookingStatus(bookingId)).toBe("booked");
   });
 
-  it.each(["10.00", "12.00", "5.00"])(
-    "checks allergies only when the %s advance closes a pay-first table",
-    (amount) =>
+  it.each(["10.00", "12.00", "5.00", "cancel", "discard"])(
+    "checks allergies before applying a booking advance at a pay-first table (%s)",
+    (mode) =>
       withTablePayFirst(venue, async () => {
+        const amount = mode === "cancel" || mode === "discard" ? "10.00" : mode;
         const day = venueToday();
         const tableId = (
           await inTx(venue, (tx) =>
@@ -700,7 +704,7 @@ describe("Taking a booking's payment off a bill completes the booking", () => {
         const id = seat.json.tabId as string;
         await inTx(venue, async (tx) => {
           const round = await priceTabRound(tx, venue.cfg, id, [
-            { menuItemId: venue.offerFor("Croquettes"), quantity: "1" },
+            { menuItemId: venue.offerFor("Croquettes"), quantity: mode === "cancel" ? "2" : "1" },
           ]);
           await insertTabRound(tx, venue.cfg, round, round.rows);
         });
@@ -711,6 +715,27 @@ describe("Taking a booking's payment off a bill completes the booking", () => {
         expect(read()).toEqual([{ sent_at: null, ticket: null }]);
 
         const partyId = seat.json.partyId as string;
+        const draft =
+          mode === "discard"
+            ? await inTx(venue, (tx) =>
+                saveDraftForTest(tx, partyId, venue.operatorId, {
+                  billId: id,
+                  draftId: null,
+                  revision: 0,
+                  lines: [
+                    {
+                      menuItemId: venue.offerFor("Croquettes"),
+                      quantity: "1",
+                      options: [],
+                      extras: [],
+                      note: null,
+                      courseId: null,
+                      makeAt: null,
+                    },
+                  ],
+                }),
+              )
+            : null;
         const submissionId = randomUUID();
         const keep = amount === "12.00";
         const apply = () =>
@@ -725,11 +750,6 @@ describe("Taking a booking's payment off a bill completes the booking", () => {
                 }
               : {}),
           });
-        if (amount === "5.00") {
-          expect(await apply()).toMatchObject({ status: 200, json: { outstanding: "5.00" } });
-          expect(read()).toEqual([{ sent_at: null, ticket: null }]);
-          return;
-        }
         const kept = () =>
           inTx(venue, async (tx) =>
             (await tx.select().from(activityLog).where(eq(activityLog.subjectId, id))).filter(
@@ -760,17 +780,49 @@ describe("Taking a booking's payment off a bill completes the booking", () => {
             venue.operatorId,
           ),
         );
-        for (let i = 0; i < 2; i++)
+        if (amount === "5.00") {
+          expect(await apply()).toMatchObject({ status: 200, json: { outstanding: "5.00" } });
+          expect(read()).toEqual([{ sent_at: null, ticket: null }]);
+          return;
+        }
+        if (draft || mode === "cancel") {
           expect(await apply()).toMatchObject({
             status: 200,
-            json: {
-              status: "settled",
-              payments: [{ applied: "10.00" }],
-              bookingPaymentsWaiting: expect.not.arrayContaining([
-                expect.objectContaining({ saleId: advance }),
-              ]),
-            },
+            json: { status: "open", outstanding: draft ? "0.00" : "10.00" },
           });
+          expect(read()).toEqual([{ sent_at: null, ticket: null }]);
+          const closed = draft
+            ? await send(
+                venue.app,
+                venue.cookie,
+                "POST",
+                `/api/parties/${partyId}/drafts/${draft.id}/discard`,
+                {
+                  submissionId: randomUUID(),
+                  revision: draft.revision,
+                  expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, id)),
+                  expectedRevision: await inTx(venue, (tx) => readOrderRevision(tx, id)),
+                },
+              )
+            : await cancelItemHttp(venue.db, venue.app, venue.cookie, id, 1, "1", {
+                reasonId: await inTx(venue, cancelReasonId),
+                approver: { personId: venue.adminId, pin: "1234" },
+                closeConfirmed: true,
+              });
+          expect(closed.status, JSON.stringify(closed.json)).toBe(200);
+          expect(await statusOf(id)).toBe("settled");
+        } else
+          for (let i = 0; i < 2; i++)
+            expect(await apply()).toMatchObject({
+              status: 200,
+              json: {
+                status: "settled",
+                payments: [{ applied: "10.00" }],
+                bookingPaymentsWaiting: expect.not.arrayContaining([
+                  expect.objectContaining({ saleId: advance }),
+                ]),
+              },
+            });
         expect(await kept()).toHaveLength(keep ? 1 : 0);
         expect(read()).toEqual([{ sent_at: expect.anything(), ticket: expect.anything() }]);
         expect(alerts()).toEqual(warnings);

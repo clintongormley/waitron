@@ -2438,8 +2438,9 @@ a conta como estaba. O importe **Por pagar** baixa na contía do pagamento. Cobr
 factura da conta por 0,00 € e a conta queda pagada. En ambos os casos, a factura da conta
 enumera os pratos e logo o pagamento descontado co seu número de factura, data e importe.
 
-Se **Desconta** ou **Conserva a diferenza** pecha a conta e envía pratos á cociña,
-Waitron pregúntache antes polas alerxias se aínda non respondiches para este grupo.
+Se hai pratos que agardan polo pagamento para ir á cociña, Waitron pregúntache polas alerxias
+antes de **Desconta** ou **Conserva a diferenza**, aínda que o pagamento sexa parcial.
+Se xa respondiches para este grupo, non cho volve preguntar.
 
 O desconto é definitivo. O pagamento queda nesta conta. Ningún punto de venda pode volver descontalo
 e, se reabres a conta impresa, o pagamento segue na conta reaberta. Como ese día non se move diñeiro

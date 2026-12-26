@@ -155,6 +155,7 @@ export async function takeOffBookingAdvance(
     ).authorizedBy;
   }
 
+  await assertPaymentAllergyAnswered(tx, workingOrderId, order.partyId);
   await requireEconomicWrite(tx, cfg, deps.admission);
   const [payment] = await tx
     .insert(billPayments)
@@ -197,7 +198,7 @@ export async function takeOffBookingAdvance(
     cfg,
     workingOrderId,
     operator.personId,
-    { beforeClosing: () => assertPaymentAllergyAnswered(tx, workingOrderId, order.partyId) },
+    {},
   );
   return readBillBalance(tx, workingOrderId, {
     waiting: { seats: deps.bookingPayments, now: reading.instant },
