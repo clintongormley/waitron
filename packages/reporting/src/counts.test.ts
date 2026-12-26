@@ -220,6 +220,7 @@ describe("computeCloseCounts", () => {
       const details = plan.rows.map((r) => r.detail);
       expect(details[0]).toBe("SEARCH s USING INDEX sqlite_autoindex_sales_1 (id=?)");
       expect(details.some((d) => d.includes("sales_one_credit_uq"))).toBe(false);
+      expect(details.filter((d) => d.startsWith("SCAN"))).toEqual(["SCAN re"]);
     },
   );
 

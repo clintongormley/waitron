@@ -225,6 +225,11 @@ function notReissuedClause(): SQL {
     indexed by sale_reissues_credit_key where rc.credit_sale_id = s.id)`;
 }
 
+/** The time whose day the day close's correction of the reopening `re` counts on: its receipt's, when
+ * the day close reopened the bill itself, else when staff reopened it. */
+export const closeCorrectionAt = (re: SQL): SQL => sql`iif(${re}.reopened_by_close,
+  (select issued_at from sales where working_order_id = ${re}.working_order_id), ${re}.reopened_at)`;
+
 /**
  * `leaveOutCredits` tests `credits_sale_id` here, under the named `sales_issued_idx`: on `s`, with
  * no planner statistics, SQLite drives the read from `sales_one_credit_uq`, whose null entries are
@@ -243,7 +248,7 @@ function saleInTradingWindow(window: WindowClause, leaveOutCredits = false): SQL
     union all
     select correction.id from bill_reopenings re
     cross join sales correction on correction.id = re.corrective_sale_id
-    where ${window(sql`re.reopened_at`)} and correction.source = 'business_day_close'
+    where ${window(closeCorrectionAt(sql`re`))} and correction.source = 'business_day_close'
   )`;
 }
 

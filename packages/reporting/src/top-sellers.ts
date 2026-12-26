@@ -3,6 +3,7 @@ import type { SQL } from "drizzle-orm";
 import { correctivesOf, removedLine, type Transaction } from "@waitron/db";
 import { businessDayAt, rawCentsToDecimal, rawThousandthsToDecimal } from "@waitron/shared";
 import {
+  closeCorrectionAt,
   issuedSalesClause,
   nodeScopeClause,
   reversedSalesClause,
@@ -58,9 +59,8 @@ async function closedBills(
 ) {
   const reopened = originalInvoice(sql`target`);
   const box = sql`coalesce(s.node_id, own.node_id)`;
-  // The day saleInTradingWindow counts the close's correction on.
   const at = sql`case when s.source = 'business_day_close' or b.closed_how = 'day_close'
-    then b.reopened_at else coalesce(s.issued_at, b.closed_at) end`;
+    then ${closeCorrectionAt(sql`b`)} else coalesce(s.issued_at, b.closed_at) end`;
   const { rows } = await tx.execute<{ bill: string; first: string; last: string }>(sql`
     select b.working_order_id as bill, min(${at}) as first, max(${at}) as last
     from bill_reopenings b

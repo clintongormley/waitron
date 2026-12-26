@@ -1371,7 +1371,9 @@ refused (`sale.correction_breakdown_invalid`)._
   reopened (run on `main`, 26 December 2026). Both boxes then take the same 10.00 dish off that 30.00 bill, and the old
   box's records come back late. Taking 20.00 in cash, or refunding 10.00, on this box leaves the agency with 10.00
   instead of 20.00._
-- _**Which day the correction counts on.** Sales & takings counts it on the day the bill was reopened; the
+- _**Which day the correction counts on.** Sales & takings counts it on the day staff reopened the bill. When the
+  box itself reopens a printed bill at the day close, to take off a dish never sent, it counts on the day of the
+  bill's receipt (A2397; the watcher, 27 December), so both are on one day. In either case the
   VAT return and the accountant's files count it on the day it was filed, usually the next morning. After
   the last night of a month or quarter it is therefore on the new period's list of corrections to earlier
   periods. A correction to an advance's own receipt counts on the day it was filed everywhere._
@@ -1401,7 +1403,9 @@ the old day's sales, money or bills closed, unless the box itself then closes th
   receipt's day. A drawer's list still shows when the card was confirmed.
 - Still to build: a bill the box closes late can still change finished days. A €40.00 bill of 31 December has a €10.00
   card confirmed on 1 January; the box closes it on 2 January. 31 December gains the €40.00 sale and the €10.00, and
-  1 January drops from €10.00 received to €0.00. The box closing a bill also puts the invoice number on the old day's
+  1 January drops from €10.00 received to €0.00. A printed bill does it too (A2397): a €40.00 bill of 31 December
+  holds a €10.00 dish never sent, and a card under way keeps it open until 2 January. The box then takes the dish off,
+  and 31 December drops from €40.00 to €30.00. The box closing a bill also puts the invoice number on the old day's
   separate-terminal list. Moving the sale to the day the box closes the bill ends the need for the rule above.
 - Still to build: a sale filed under "No department" and records returned by an old box can still change a finished day.
   So can Best sellers, when a bill is reopened again on a later day
