@@ -8,7 +8,7 @@ import { seedDevice, seedVenue } from "@waitron/db/testing/seed.js";
 import { isAppError } from "@waitron/shared";
 import { sql } from "drizzle-orm";
 import { loginWithPin } from "../src/login.js";
-import { loginManager } from "../src/manager-login.js";
+import { startManagementSession } from "../src/management-session.js";
 import { hashSessionToken } from "../src/session-token.js";
 import { hashPin } from "../src/verify-pin.js";
 import { hashPassword } from "../src/verify-password.js";
@@ -83,7 +83,7 @@ export async function seedManager(
   return personId;
 }
 
-/** Seeds a manager and returns an open management session for them. */
+/** Seeds a manager and returns an open management session for them, with no fresh sign-in. */
 export async function openManagementSession(
   db: Database,
   role: BuiltInRoleKey = "manager",
@@ -91,7 +91,7 @@ export async function openManagementSession(
   const email = `mgr-${crypto.randomUUID()}@example.test`;
   const personId = await seedManager(db, { email, role });
   const session = await withTransaction(db, (tx) =>
-    loginManager(tx, { email, password: "correct horse", totpKeyRing: TOTP_KEY_RING }),
+    startManagementSession(tx, { method: "password", personId }),
   );
   return { personId, token: session.token };
 }
@@ -102,8 +102,9 @@ export async function openFreshManagementSession(
 ): Promise<{ personId: string; token: string }> {
   const session = await openManagementSession(db, role);
   await withTransaction(db, (tx) =>
+    // A minute ago, so it never reads as the proof the login itself wrote.
     tx.execute(sql`update dashboard_sessions
-    set proved_at = ${new Date().toISOString()} where token_hash = ${hashSessionToken(session.token)}`),
+    set proved_at = ${new Date(Date.now() - 60_000).toISOString()} where token_hash = ${hashSessionToken(session.token)}`),
   );
   return session;
 }

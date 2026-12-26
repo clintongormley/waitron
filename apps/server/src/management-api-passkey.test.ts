@@ -189,7 +189,7 @@ async function login(app: Hono, email: string, password = PASSWORD, fresh = true
   });
   expect(res.status).toBe(200);
   const cookie = res.headers.get("set-cookie")!.split(";")[0];
-  if (fresh) await withTransaction(suite.db, (tx) => setFreshManagementSignIn(tx, cookie));
+  await withTransaction(suite.db, (tx) => setFreshManagementSignIn(tx, cookie, fresh));
   return cookie;
 }
 
