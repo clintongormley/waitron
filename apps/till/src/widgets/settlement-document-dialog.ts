@@ -3,7 +3,8 @@ import { css, html, nothing, unsafeCSS, type TemplateResult, type PropertyValues
 import { repeat } from "lit/directives/repeat.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { bottomMessage, formMessage, formMessageStyles, type WtDialog } from "@waitron/ui";
-import { failedReadPanel } from "./first-read-notice.js";
+import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
+import { failedReadPanel, fieldLoading } from "./first-read-notice.js";
 import {
   deliveryWords,
   deliversAsFullInvoice,
@@ -204,10 +205,6 @@ export class TillSettlementDocumentDialog extends TillTicketView {
         gap: var(--wt-space-2);
       }
 
-      .bill-check p {
-        margin: 0;
-      }
-
       .paid-delivery {
         margin: var(--wt-space-3);
       }
@@ -284,6 +281,11 @@ export class TillSettlementDocumentDialog extends TillTicketView {
   @property({ attribute: false }) panelInset?: number;
   @property({ attribute: false }) paidTable?: PaidTable;
   @property({ attribute: false }) counterPaid?: CounterPaidView;
+  readonly #checkingBills = () =>
+    this.counterPaid === undefined
+      ? !!this.paidTable?.checking
+      : this.counterPaid.remaining === undefined;
+  readonly #billsRead = new FirstListRead(this, this.#checkingBills, { locale: currentLocale });
   @property({ attribute: false }) paidTendered?: string;
   @property({ type: Boolean }) newSale = false;
 
@@ -582,7 +584,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     const counter = this.counterPaid;
     const inline = counter !== undefined && (this.panelInset ?? 0) > 0;
     if (this.paidDelivery && !inline) return this.#deliveryScreen(heading);
-    const { table = "", bill = "", next, checking, retry, items } = this.paidTable ?? {};
+    const { table = "", bill = "", next, retry, items } = this.paidTable ?? {};
     const order =
       counter === undefined ? "" : orderLabelFor(counter.sourceNumber ?? counter.number);
     const counterDue = counter?.remaining?.due ?? null;
@@ -611,7 +613,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       : !continuingItems && replaced?.length === 1
         ? replaced[0]
         : undefined;
-    const loading = counter === undefined ? checking : counter.remaining === undefined;
+    const loading = this.#checkingBills();
     const retryRead =
       counter === undefined ? retry : counter.remaining === null ? counter.retry : undefined;
     const billsUnconfirmed = loading || retryRead !== undefined;
@@ -741,9 +743,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       }
       ${
         loading
-          ? html`<div slot="message" class="bill-check">
-              <p role="status">${t("paid.checking_bills")}</p>
-            </div>`
+          ? html`<div slot="message" class="bill-check">${fieldLoading(this.#billsRead.view)}</div>`
           : retryRead === undefined
             ? nothing
             : html`<div slot="message" class="bill-check">

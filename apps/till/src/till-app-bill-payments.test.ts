@@ -5124,9 +5124,13 @@ describe("till-app: a bill that already holds money", () => {
       expect(printReceipt).not.toHaveBeenCalled();
       if (state === "loading") {
         try {
-          expect(
-            text(settlement.shadowRoot!.querySelector('[slot="message"] [role="status"]')),
-          ).toBe("Checking what is still owed…");
+          await expect
+            .poll(() =>
+              settlement.shadowRoot!.querySelector(
+                '[slot="message"] [role="status"] wt-placeholder',
+              ),
+            )
+            .not.toBeNull();
           expect(page.getByRole("button", { name: "Pay Bill 2 · Ana" }).query()).toBeNull();
           const paid = settlement.shadowRoot!.querySelector("till-paid-screen")!;
           expect(paid.shadowRoot!.querySelector("[data-pay-next]")).toBeNull();

@@ -2412,6 +2412,30 @@ it.each([
   },
 );
 
+it("shows a timed wait on Paid until the remaining bills arrive", async () => {
+  const { el } = await mountWidget<TillSettlementDocumentDialog>(
+    "till-settlement-document-dialog",
+    {
+      result: invoiceOf("12.00"),
+      paid: { amount: "12.00", method: "cash", change: "0.00", tip: "0.00" },
+    },
+  );
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    el.paidTable = { table: "Table 4", bill: "Bill 1", checking: true };
+    await el.updateComplete;
+    const message = () => el.shadowRoot!.querySelector('[slot="message"]');
+    expect(message()?.querySelector("wt-placeholder")).toBeNull();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(message()?.querySelector('[data-stage="waiting"]')).toBeTruthy();
+    el.paidTable = { ...el.paidTable, checking: false };
+    await el.updateComplete;
+    expect(message()).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("offers the next bill at what a card still waiting on it leaves to pay, its unsent dishes counted, and at no amount when cards take all of it", async () => {
   const next = billOf({
     workingOrderId: "wo-5",
