@@ -15,23 +15,23 @@ import {
   readPlannedAttendanceShifts,
 } from "@waitron/workforce";
 import { markAttendanceSourceChanged } from "./attendance-source-changes.js";
-import { readTillClockState, type TillClockState } from "./till-clock-state.js";
+import { readTillClockState, type ClockRead } from "./till-clock-state.js";
 
 /** The state it read, or `null` when it reconciled a day and the caller must read it again. */
 export async function reconcileAttendanceBeforeClock(
   tx: Transaction,
   scope: { nodeId: string; personId: string },
   at: Date,
-): Promise<TillClockState | null> {
-  const { state, clockInAt } = await readTillClockState(tx, scope, at);
-  if (clockInAt === undefined) return state;
+): Promise<ClockRead | null> {
+  const read = await readTillClockState(tx, scope, at);
+  if (!read.clockIn) return read;
   const clock = await readVenueClock(tx);
-  const businessDay = businessDayAt(clock, new Date(clockInAt));
+  const businessDay = businessDayAt(clock, new Date(read.clockIn.eventAt));
   const day = {
     businessDay,
     ...businessDayBounds(clock, businessDay),
   };
-  if (Date.parse(day.endAt) > at.getTime()) return state;
+  if (Date.parse(day.endAt) > at.getTime()) return read;
   const [saved] = await tx
     .select()
     .from(attendanceDays)

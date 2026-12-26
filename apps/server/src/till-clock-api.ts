@@ -22,7 +22,7 @@ import {
   requireSession,
   SESSION_STATUS,
 } from "./till-session.js";
-import { readTillClockState, type TillClockState } from "./till-clock-state.js";
+import { readTillClockState, type ClockRead, type TillClockState } from "./till-clock-state.js";
 import { reconcileAttendanceBeforeClock } from "./attendance-discovery.js";
 
 export interface TillClockApiDeps {
@@ -89,27 +89,19 @@ async function admit(tx: Transaction, session: SignedIn): Promise<void> {
     throw new AppError("attendance.not_permitted", { personId: session.personId });
 }
 
-async function clockResponse(tx: Transaction, state: TillClockState, at: Date) {
+async function clockResponse(tx: Transaction, { state, clockIn }: ClockRead, at: Date) {
+  const { personId } = state;
   if (state.state !== "out")
-    return state.shiftStart
-      ? {
-          ...state,
-          ...(await workingTipOptions(tx, state.personId, state.shiftStart.eventAt, at)),
-        }
+    return clockIn && clockIn.eventAt === state.shiftStart?.eventAt
+      ? { ...state, ...(await workingTipOptions(tx, personId, clockIn, at)) }
       : state;
   const { tipDepartments, lastTipDepartment } = await clockTipOptions(
     tx,
-    state.personId,
+    personId,
     at,
     await readVenueClock(tx),
   );
-  return tipDepartments
-    ? {
-        ...state,
-        tipDepartments,
-        ...(lastTipDepartment !== undefined ? { lastTipDepartment } : {}),
-      }
-    : state;
+  return tipDepartments ? { ...state, tipDepartments, lastTipDepartment } : state;
 }
 
 export function mountTillClockApi(app: Hono, deps: TillClockApiDeps, log: Logger): void {
@@ -131,7 +123,7 @@ export function mountTillClockApi(app: Hono, deps: TillClockApiDeps, log: Logger
         );
         return clockResponse(
           tx,
-          read ?? (await readTillClockState(tx, { personId: session.personId }, at)).state,
+          read ?? (await readTillClockState(tx, { personId: session.personId }, at)),
           at,
         );
       });
@@ -153,8 +145,8 @@ export function mountTillClockApi(app: Hono, deps: TillClockApiDeps, log: Logger
               tx,
               { nodeId: deps.cfg.nodeId, personId: session.personId },
               at,
-            )) ?? (await readTillClockState(tx, { personId: session.personId }, at)).state;
-          if (before.lastEntryId !== expectedEntryId)
+            )) ?? (await readTillClockState(tx, { personId: session.personId }, at));
+          if (before.state.lastEntryId !== expectedEntryId)
             // Commit reconciliation even when its new end makes the submitted action stale.
             return { error: new AppError("attendance.state_changed", {}) };
           return { state: await writeClock(tx, deps, session, action, before, at, tipDepartment) };
@@ -171,15 +163,16 @@ async function writeClock(
   deps: TillClockApiDeps,
   session: SignedIn,
   action: ClockAction,
-  before: TillClockState,
+  { state: before, clockIn }: ClockRead,
   at: Date,
   tipDepartment: string | null | undefined,
 ): Promise<TillClockState> {
   if (action === "department") {
     const options =
-      before.shiftStart &&
+      clockIn &&
+      clockIn.eventAt === before.shiftStart?.eventAt &&
       tipDepartment !== undefined &&
-      (await workingTipOptions(tx, session.personId, before.shiftStart.eventAt, at, tipDepartment));
+      (await workingTipOptions(tx, session.personId, clockIn, at, tipDepartment));
     if (!options) throw new AppError("attendance.state_changed", {});
     return { ...before, ...options };
   }
@@ -204,9 +197,5 @@ async function writeClock(
     if (before.state === "on_break") await backend.breakEnd(tx, input);
     await backend.clockOut(tx, input);
   }
-  return clockResponse(
-    tx,
-    (await readTillClockState(tx, { personId: session.personId }, at)).state,
-    at,
-  );
+  return clockResponse(tx, await readTillClockState(tx, { personId: session.personId }, at), at);
 }

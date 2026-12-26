@@ -1,4 +1,3 @@
-import { readLatestLiveEntry } from "./record-reads.js";
 import { timeEntries } from "./schema/time-entries.js";
 import { shiftFor } from "./shift-for.js";
 import { listShiftsForPerson, type PersonShiftRow } from "./schedule-reads.js";
@@ -119,19 +118,16 @@ function listedDepartments(tx: Transaction, personId: string, from: string) {
 export async function workingTipOptions(
   tx: Transaction,
   personId: string,
-  start: string,
+  { entryId, eventAt }: { entryId: string; eventAt: string },
   at: Date,
   choice?: string | null,
 ) {
-  const entry = await readLatestLiveEntry(tx, personId, { kind: "in" });
-  if (!entry || entry.eventAt !== start) return;
   const lists = await listedDepartments(
     tx,
     personId,
-    businessDayAt(await readVenueClock(tx), new Date(start)),
+    businessDayAt(await readVenueClock(tx), new Date(eventAt)),
   );
   if (lists.length < 2) return;
-  const entryId = entry.entryId;
   const [saved] = await tx.select().from(tipAssignments).where(eq(tipAssignments.entryId, entryId));
   const changes = saved?.changes ?? [];
   if (choice !== undefined) {
