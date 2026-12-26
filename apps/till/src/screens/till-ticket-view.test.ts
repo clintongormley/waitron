@@ -1356,17 +1356,30 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
       deliveries: statusOf(attempt({ status: "queued" }), { receiptInstead: { deliveryId: "d1" } }),
       deliveriesReadFailed: true,
     });
-    expect(button(el, "delivery-read-failed")!.textContent!.trim()).toBe(
-      "Could not check the invoice's delivery.",
-    );
+    expect(
+      button(el, "delivery-read-failed")!.querySelector("[role=alert]")!.textContent!.trim(),
+    ).toBe("Could not check the invoice's delivery.");
     expect(line(el)).toBe("Waiting for the office printer.");
     expect(button(el, "receipt-instead")).not.toBeNull();
+    const checked = vi.fn();
+    el.addEventListener("refresh-receipt", checked);
+    const retry = button(el, "delivery-read-failed")!.querySelector<HTMLElement>(
+      "[data-first-read-retry]",
+    )!;
+    expect(button(el, "refresh-receipt")).toBeNull();
+    retry.click();
+    expect(checked).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ detail: "read-only" }),
+    );
+    el.originalReceiptBusy = true;
+    await el.updateComplete;
+    expect(retry.hasAttribute("loading")).toBe(true);
     setLocale("es-ES");
     el.requestUpdate();
     await el.updateComplete;
-    expect(button(el, "delivery-read-failed")!.textContent!.trim()).toBe(
-      "No se ha podido comprobar la entrega de la factura.",
-    );
+    expect(
+      button(el, "delivery-read-failed")!.querySelector("[role=alert]")!.textContent!.trim(),
+    ).toBe("No se ha podido comprobar la entrega de la factura.");
   });
 
   it.each([

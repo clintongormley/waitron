@@ -28,7 +28,11 @@ import {
 import { billBalanceStyles } from "../widgets/bill-pay-dialog-styles.js";
 import { tillTicketViewStyles } from "./till-ticket-view-styles.js";
 import { fieldLoading, firstReadNoticeStyles } from "../widgets/first-read-notice.js";
-import { printerReadFailure, receiptPrinterNote } from "./receipt-printer-note.js";
+import {
+  deliveryReadFailure,
+  printerReadFailure,
+  receiptPrinterNote,
+} from "./receipt-printer-note.js";
 import { renderReceipt } from "./till-receipt-preview.js";
 import {
   deliveryRefusalLine,
@@ -654,11 +658,7 @@ export class TillTicketView extends LitElement {
           : nothing
       }
       ${
-        this.deliveriesReadFailed
-          ? html`<p role="status" data-test="delivery-read-failed">
-              ${t(this.#rereadsByItself ? "invoice.delivery_rechecking" : "invoice.delivery_read_failed")}
-            </p>`
-          : nothing
+        this.deliveriesReadFailed ? deliveryReadFailure(this, this.#rereadsByItself, busy) : nothing
       }
       ${deliveryRefusalLine(this.deliveryRefusal, receipt)}
       ${this.invoicePrintersEnabled && this.savedA4Retry === undefined && !this.#showBillA4Printer ? nothing : this.renderInvoicePrint()}
@@ -840,7 +840,10 @@ export class TillTicketView extends LitElement {
                   : nothing
               }
               ${
-                closingPrints || this.autoRefreshDelivery || !statusShown
+                closingPrints ||
+                this.autoRefreshDelivery ||
+                !statusShown ||
+                (this.deliveriesReadFailed && !this.#rereadsByItself)
                   ? nothing
                   : html`<wt-button
                       variant="secondary"

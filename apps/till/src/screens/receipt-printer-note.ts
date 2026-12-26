@@ -22,6 +22,20 @@ export interface ReceiptPrinterNoteState {
 export const printerReadFailure = (message: string, loading: boolean, read: () => void) =>
   firstReadNotice({ failed: message }, readStateCopy(currentLocale()), read, true, loading);
 
+export function deliveryReadFailure(host: HTMLElement, automatic: boolean, busy: boolean) {
+  if (automatic)
+    return html`<p role="status" data-test="delivery-read-failed">
+      ${t("invoice.delivery_rechecking")}
+    </p>`;
+  const retry = () =>
+    host.dispatchEvent(
+      new CustomEvent("refresh-receipt", { bubbles: true, composed: true, detail: "read-only" }),
+    );
+  return html`<div data-test="delivery-read-failed">
+    ${printerReadFailure(t("invoice.delivery_read_failed"), busy, retry)}
+  </div>`;
+}
+
 /** `off` has no `key`: its sentence names the printer. */
 type PrinterFault =
   | { kind: "off"; text: string; key?: undefined }

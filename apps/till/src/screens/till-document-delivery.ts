@@ -548,14 +548,14 @@ export class TillDocumentDelivery {
     );
   }
 
-  async refreshReceiptPrint(): Promise<void> {
+  readonly refreshReceiptPrint = async (event?: CustomEvent): Promise<void> => {
     const target = this.ticketDeliveryTarget();
     if (target === undefined || this.#view.originalReceiptBusy) return;
     const session = this.callbacks.operatorSession();
     const visit = this.#receiptPrintVisit;
     this.#update({ originalReceiptBusy: true });
     try {
-      if (!target.transaction) {
+      if (!target.transaction && event?.detail !== "read-only") {
         const email = this.payEmail.send(this.callbacks.api(), target.id, session);
         if (email) {
           try {
@@ -572,7 +572,7 @@ export class TillDocumentDelivery {
       if (this.#ticketIsCurrent(target, session, visit))
         this.#update({ originalReceiptBusy: false });
     }
-  }
+  };
 
   #readTicketDelivery(target: TicketDeliveryTarget, session: number, visit: number) {
     return Promise.all([

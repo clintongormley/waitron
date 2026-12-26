@@ -237,6 +237,18 @@ it.each<[string, Send, () => Promise<unknown>]>([
   expect(said()).toBeUndefined();
 });
 
+it("rechecks delivery without sending the email waiting from Pay", async () => {
+  const requestEmailDelivery = vi.fn(async () => ({ status: "queued" }));
+  const getReceiptEmailDeliveries = vi.fn(async () => null);
+  const { delivery } = await till({ requestEmailDelivery, getReceiptEmailDeliveries });
+  delivery.payEmail.set("bill-1", "ana@example.org", 1);
+  await delivery.refreshReceiptPrint(new CustomEvent("refresh-receipt", { detail: "read-only" }));
+  expect(getReceiptEmailDeliveries).toHaveBeenCalledExactlyOnceWith("bill-1");
+  expect(requestEmailDelivery).not.toHaveBeenCalled();
+  await delivery.refreshReceiptPrint();
+  expect(requestEmailDelivery).toHaveBeenCalledOnce();
+});
+
 it.each<[string, Send]>([
   ["printOwedReceipt", async (d) => d.printOwedReceipt("bill-1")],
   ["refreshReceiptPrint", (d) => d.refreshReceiptPrint()],
