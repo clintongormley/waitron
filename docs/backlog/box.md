@@ -77,7 +77,10 @@ Three parts:
 installation to keep up with security updates."
 
 - **Update Debian on a second copy of the system**, so that a bad update can go back to the old one.
-  Waits for the owner.
+  Built: the disk has room for two systems, and starts through Debian's signed files. Open: the update
+  command, which an administrator starts with a button on Box status (PR B of the
+  [plan](../superpowers/plans/2026-12-26-a-a2412-one-command-update.md)). It waits for lane P's drawing
+  and for the installer for real machines (B3-REAL).
 - **Do that by itself at night**, the spare box first, with an alert when an update is stuck. Waits
   for the owner.
 - **Hear about Debian's fixes to the containers' base images.** Dependabot reports only new Node
@@ -484,7 +487,9 @@ chip-unlocked boots must remove the empty password and reach setup; the rig inde
 that the retained key opens the disk read-only. Setup hides/refuses Demo and retains Prepare, Live
 and Join or recover; the rehearsal opens Prepare’s administrator form.
 This remains an unsigned, disposable development image, with no theft-protection or release-readiness
-claim. Signed boot/Secure Boot, parent experiments (b) and (i), failure/recovery screens, key sheets,
+claim. **2026-12-26 (A2412):** the disk now has six areas, with room for two systems, and starts through
+Debian's signed files; the command that updates the second system is open ([A2412](#a2412-security-fixes-for-the-boxs-own-system)).
+Secure Boot on physical machines, parent experiments (b) and (i), failure/recovery screens, key sheets,
 update resealing and real stick/box/Android checks remain release gates. B3 remains 0/6 parent slices
 complete. A950 cuts 4+ can reassess their startup dependency once this cut lands;
 other prerequisites still apply. [Startup plan](https://github.com/clintongormley/waitron/blob/eca67e9dcd4b89ccc3aecb0bdb946eda5f8a4aba/docs/superpowers/plans/2026-11-10-b3-15-retained-key-startup.md).
@@ -684,7 +689,7 @@ Mac with Docker Desktop on 2026-11-10. Later that day,
 `installed-setup`, including USB-source installation and two disk-only starts. The other
 declared rig cases still need their runners. The 11 November B3-15 development cut adds a virtual
 TPM to `installed-setup`, encrypted-root mount checks and actual retained-key enrollment/unlock
-adapters. Signed boot/Secure Boot, root ownership qualification beyond this disposable rig,
+adapters. Secure Boot on physical machines, root ownership qualification beyond this disposable rig,
 real power cuts, the remaining seal experiments and slice-1 measurements stay open.
 PR 2 left for later, from its plan's "Out": the preboot screen and the words for the `explain`
 answer; the public CA download and its help page; the key-use record

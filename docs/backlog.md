@@ -885,7 +885,7 @@ The owner accepts the [quiet-box backup read limits](backlog/box.md#quiet-box-ba
   [Detail](backlog/box.md#a1483-native-arm-image-and-installer-before-go-live)
 
 - **B3. The bootable USB installer** — Pack the read-only disk inspection command beside its caller. Connect the [local progress screen](superpowers/plans/2026-12-27-a2486-installer-screen.md) to the installer loop. Connect the [reinstall rules](superpowers/plans/2026-12-27-a2488-reinstall-rules.md) to the installer loop and screens. Wire the Wi-Fi adapter into the installer, phone page and disk writer (A2480). Box status scans, joins and confirms forgetting saved Wi-Fi; connect the verified download to the running installer, writes and publication; release gates remain; design approved with changes; [six-slice plan](superpowers/plans/2026-10-26-b3-usb-installer.md).
-  Signed boot/Secure Boot, other-stick and missing-container checks, failure/recovery screens, key sheets,
+  Secure Boot on physical machines, other-stick and missing-container checks, failure/recovery screens, key sheets,
   update resealing and physical-device qualification remain release gates. [Detail](backlog/box.md#b3-the-bootable-usb-installer)
 
 - **The box image carries the WireGuard link.** [Detail](backlog/box.md#box-image-constraints-b3)

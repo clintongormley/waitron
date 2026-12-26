@@ -120,9 +120,9 @@ TPM and requests its own restart while Docker stays stopped. Two subsequent boot
 through that seal, remove the empty password and reach setup. The rig checks setup choices,
 opens Prepare, compares the installed images and services, and checks that the machine
 identity, certificate authority and separate filesystem/LUKS identities survive the second boot.
-On both disk boots it reads network status through the shipped host socket as uid/gid 10001 and compares the connected address with Node’s independent interface observation. It also sends canonical scan/join requests requiring `no_wifi` and forget requiring `not_saved` on the VM without a radio. Each boot waits for the observer’s initial worker pass to finish, then creates a saved Wi-Fi profile, changes its password under the same id and deletes it outside Waitron. The rig requires the running monitor to update the boot copy and host status within ten seconds, without starting the worker by hand. It then stops observation for the worker and socket-forget checks, so a background pass cannot take their lock. Before leaving a changed password for the next boot, it stops and disables the monitor and waits for the worker to finish. The next boot checks startup publication before enabling the monitor again, so that check still exercises independent boot repair. The probe compares measured boot files before and after these operations. This checks saved-profile handling without a radio; real Wi-Fi reachability and physical restart/power-cut qualification wait for the Box status buttons. It checks the 512 MiB EFI and 1 GiB boot partitions and the five btrfs areas.
+On both disk boots it reads network status through the shipped host socket as uid/gid 10001 and compares the connected address with Node’s independent interface observation. It also sends canonical scan/join requests requiring `no_wifi` and forget requiring `not_saved` on the VM without a radio. Each boot waits for the observer’s initial worker pass to finish, then creates a saved Wi-Fi profile, changes its password under the same id and deletes it outside Waitron. The rig requires the running monitor to update the boot copy and host status within ten seconds, without starting the worker by hand. It then stops observation for the worker and socket-forget checks, so a background pass cannot take their lock. Before leaving a changed password for the next boot, it stops and disables the monitor and waits for the worker to finish. The next boot checks startup publication before enabling the monitor again, so that check still exercises independent boot repair. The probe compares measured boot files before and after these operations. This checks saved-profile handling without a radio; real Wi-Fi reachability and physical restart/power-cut qualification wait for the Box status buttons. It checks the 512 MiB EFI and 1 GiB boot partitions and the six btrfs areas.
 The rig compares registers 8 and 9 between stick and disk, requires one extension of register 15,
-and compares the measured kernel, startup image and loader bytes across the disk boots. It
+and compares the kernel, startup image, start menu and Debian's signed loader files across the disk boots. It
 copies the retained record to a private scratch disk inside the container’s `/run` and uses its
 key to independently open the installed LUKS container read-only; only the pass/fail receipt leaves
 that private folder. A successful install must also report its systemd unit as successful. Serial logs and QEMU
@@ -133,10 +133,13 @@ inside the disposable container.
 The source is attached read-only. Its installer runs with a temporary overlay, so boot-time
 writes stay in memory. The writer takes no device argument. It requires the rig’s machine name, exactly one
 non-source disk, the target’s virtio serial, no mounts or holders and an all-zero disk.
-It writes EFI and boot partitions, then a marked LUKS2 container holding btrfs with separate root,
-images, volumes, logs and host-state areas. The startup image attempts the chip once and extends register 15 before any empty-password
+It writes EFI and boot partitions, then a marked LUKS2 container holding btrfs with six areas:
+the system (`@rootfs-a`), `/opt`, images, volumes, logs and host state. The kernel and startup image
+go in `/boot/a`. The names leave room for a second system, which nothing creates yet. The EFI partition
+holds Debian's signed shim (as `BOOTX64.EFI`), GRUB and MokManager, with the start menu, `grub.cfg`,
+beside them. The USB stick starts through the same signed files with a menu of its own. The startup image attempts the chip once and extends register 15 before any empty-password
 bootstrap fallback. The first-start service accepts bootstrap, completed chip enrolment and an
-opened disk with the expected slots. It counts an enrolled master slot only when a token names
+opened disk with the expected slots, including one chip key for each of two systems. It counts an enrolled master slot only when a token names
 its slot, box and master key.
 A separate read-only gate holds both Docker’s service and socket until the empty password is gone.
 Startup also checks the mounted filesystem and its encrypted backing before Compose. Disk boots
@@ -146,15 +149,17 @@ The installed payload contains no installer writer or installer unit. Startup us
 after you complete setup; the setup-only evidence is emitted only while that route exists.
 Guest package notices are kept under `/app/third-party`.
 
-Both routes are development rehearsals in QEMU with Secure Boot off. The original
-`recipe-setup` still supplies a temporary startup unit and boots its kernel directly.
+Both routes are development rehearsals in QEMU. The cases that install a disk use firmware holding
+Microsoft's keys, with Secure Boot on. The original `recipe-setup` still supplies a temporary startup
+unit and boots its kernel directly, so it does not test Secure Boot. The startup image and the start
+menu are not signed: the disk key's registers 8 and 9 cover them.
 Use only disposable disks with no venue data. A disk with an enrolled master slot can use the
 master key on its attached console when the chip refuses. Reinstall a rehearsal disk whose
 initial chip enrolment failed before it could gain a master slot.
-Virtual TPM startup is a development check. Signed boot/Secure Boot, another-stick refusal,
+Virtual TPM startup is a development check. Secure Boot on physical machines, another-stick refusal,
 missing-container/no-console behavior, the failure page, recovery screen and key sheets,
 update resealing, kiosk and physical box/stick/Android qualification remain release gates.
-This unsigned development image carries no theft-protection or release-readiness claim.
+This development image carries no theft-protection or release-readiness claim.
 Protected encryption before go-live remains required.
 
 ## Read a USB drive
