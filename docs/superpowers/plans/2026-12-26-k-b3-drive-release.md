@@ -5,7 +5,7 @@
 
 ## B3-REAL · Current design and pieces used
 
-[B3 §§5.2–5.4 and §18 Q1](../specs/2026-10-21-b3-usb-installer-design.md) keep the unattended download. The desk alternative awaits the owner. This step covers only the blank case common to both. Leave the other erase decisions open. No UI. Keep serial refusals, installed return and every emulator restriction. No physical drives, signing keys or publication.
+[B3 §§5.2–5.4 and §18 Q1](../specs/2026-10-21-b3-usb-installer-design.md) keep the unattended download. This step covers only the blank case common to both. Leave the other erase decisions open. No UI. Keep serial refusals, installed return and every emulator restriction. No physical drives, signing keys or publication.
 
 ## Pieces 2 and 3 · One drive check on K1
 
@@ -29,10 +29,9 @@ files:
 - docs/superpowers/plans/2026-12-26-k-b3-drive-release.md
 ```
 
-## Piece 7 · Release check awaiting direction
+## Piece 7 · Release check · version scheme open
 
-Before a separate PR, settle the installer version scheme and source with the watcher. Keep the signer and verifier together for a separate installer document, outside the upgrade trust files. Check the signature, release, minimum installer version, exact length and digest of the bytes retained for copying before any target write. Exclude partition padding. Test a valid minimum, an older stick, untrusted or altered input, wrong release, truncation and extra bytes. No implementation or signing authorised by this page. Add exact paths, size and a Land-check block when the input is settled.
+Before a separate PR, settle the installer version scheme with the watcher. Keep the signer and verifier together for a separate installer document, outside the upgrade trust files. Check the signature, release, minimum installer version, exact length and digest of the bytes retained for copying before any target write. Exclude partition padding. Test a valid minimum, an older stick, untrusted or altered input, wrong release, truncation and extra bytes. No implementation or signing authorised by this page. Add exact paths, size and a Land-check block when the input is settled.
 
-**26 December 2026, 22:40.** The owner chose the whole list before opening. Restaurants install
-their own boxes from day one. The watcher released piece 7 for planning with a download.
-The installer version scheme remains open.
+**26 December 2026, 22:40.** Lane K’s questions record the owner’s answer, “The whole list first”.
+The watcher wrote, “restaurants install their own box from the first day” and “Piece 7 is released.”

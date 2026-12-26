@@ -269,7 +269,11 @@ describe("development disk writer", () => {
     ["optical", "source", [{ ...source, type: "rom" }, disk()]],
     ["loop", "source", [{ ...source, type: "loop" }, disk()]],
     ["ambiguous root", "source", [source, { ...disk(), children: [rootPartition] }]],
-    ["missing payload", "payload", [{ ...source, children: [rootPartition] }, disk()]],
+    [
+      "missing payload",
+      "payload",
+      [{ ...source, children: [bootPartition, rootPartition] }, disk()],
+    ],
     [
       "foreign payload",
       "payload",
@@ -286,7 +290,10 @@ describe("development disk writer", () => {
     [
       "root labelled as payload",
       "payload",
-      [{ ...source, children: [{ ...rootPartition, label: "WAITRON_PAYLOAD" }] }, disk()],
+      [
+        { ...source, children: [bootPartition, { ...rootPartition, label: "WAITRON_PAYLOAD" }] },
+        disk(),
+      ],
     ],
     ["extra zram", "disk-count", [source, disk(), disk("/dev/zram0")]],
     [
@@ -295,7 +302,10 @@ describe("development disk writer", () => {
       [source, disk()],
       {
         FINAL_DISKS: inventory(
-          { ...source, children: [rootPartition, { ...payloadPartition, path: "/dev/vda4" }] },
+          {
+            ...source,
+            children: [bootPartition, rootPartition, { ...payloadPartition, path: "/dev/vda4" }],
+          },
           disk(),
         ),
       },
@@ -344,6 +354,7 @@ describe("development disk writer", () => {
             ...source,
             path: "/dev/sda",
             children: [
+              { ...bootPartition, path: "/dev/sda1" },
               { ...rootPartition, path: "/dev/sda2" },
               { ...payloadPartition, path: "/dev/sda3" },
             ],

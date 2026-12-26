@@ -512,7 +512,7 @@ Row 14 must run the full blank check in a separate process alongside the downloa
 
 In tests with simulated commands, the [development installer](../../deploy/box/install-dev.sh) checks that the boot partition and
 the only partition labelled `WAITRON_PAYLOAD` belong to the same USB stick. It checks the drives
-again after reading a blank target and mounts the checked payload by its device path.
+again after reading a blank target and checking the hardware, then mounts the checked payload by its device path.
 The [drive checks](../superpowers/plans/2026-12-26-k-b3-drive-release.md) still exclude real
 machines. Windows, unknown disks and deliberate reinstall remain open under design §§5.1–5.2.
 
