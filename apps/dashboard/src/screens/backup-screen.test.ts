@@ -1576,9 +1576,13 @@ describe("A1089 unreadable archive settings choices", () => {
       }
     });
 
-    it.each(["backup.archive_settings_invalid", "credentials.decrypt_failed"])(
-      `a save whose reload left settings unusable with %s leaves the explaining to the notice (${locale})`,
-      async (code) => {
+    it.each([
+      ["backup.recovery_key_missing", true],
+      ["backup.archive_settings_invalid", true],
+      ["credentials.decrypt_failed", false],
+    ])(
+      `a save whose reload left settings unusable with %s gives its reason where it has one, and never says the box tries again (${locale})`,
+      async (code, worded) => {
         const previous = currentLocale();
         setLocale(locale);
         try {
@@ -1589,7 +1593,10 @@ describe("A1089 unreadable archive settings choices", () => {
             backupStatus: { configured: false, loadErrorCode: code },
             reloadErrorCode: code,
           });
-          expect(line).toBe(t("backup.reload_failed_after_save"));
+          expect(hasCodeMessage(code)).toBe(worded);
+          expect(line).toBe(
+            t("backup.reload_failed_after_save") + (worded ? ` ${codeMessage(code)}` : ""),
+          );
           expect(noticeText(el)).toBe(unusable());
         } finally {
           setLocale(previous);

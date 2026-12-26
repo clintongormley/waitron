@@ -977,9 +977,11 @@ export class BackupScreen extends LitElement {
   }
 
   #reloadFailedLine(s: BackupStatusView, code: string): string {
-    const known = code === s.loadErrorCode;
-    const detail = hasCodeMessage(code) ? codeMessage(code) : t("backup.reload_failed_retry");
-    return bottomMessage(t("backup.reload_failed_after_save"), known ? "" : detail);
+    const retried = code === s.loadErrorCode ? "" : t("backup.reload_failed_retry");
+    return bottomMessage(
+      t("backup.reload_failed_after_save"),
+      hasCodeMessage(code) ? codeMessage(code) : retried,
+    );
   }
 
   #renderDestinationField(): TemplateResult {
