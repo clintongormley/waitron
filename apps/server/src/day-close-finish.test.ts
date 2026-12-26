@@ -785,6 +785,19 @@ describe("the table of a bill the day close is done with", () => {
     expect(leftUnpaid(into.tabId)).toEqual(LEFT(2000));
   });
 
+  it("stays taken for the bill opened today, though its empty one from before ends", async () => {
+    const { rule } = await nextDayClose();
+    const { partyId, tabId } = await seatedWith(venue(), "Octopus");
+    openedAt(tabId, rule.dayStartedAt);
+    const { id: empty } = await emptyBill(partyId, new Date(rule.dayStartedAt.getTime() - 1));
+
+    await closeDay();
+
+    expect(steps.billOf(empty).status).toBe("abandoned");
+    expect(steps.billOf(tabId).status).toBe("open");
+    expect(partyRow(partyId)).toEqual(TAKEN);
+  });
+
   it.each(["its own", "a joined party's"])(
     "stays taken while %s bill was opened since the day began, and is freed the next day",
     async (whose) => {

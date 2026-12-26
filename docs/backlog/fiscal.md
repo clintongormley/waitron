@@ -1313,6 +1313,8 @@ The [plan](../superpowers/plans/2026-12-25-a2397-day-end-closes-every-bill.md) h
 - Still left open: an online order wanted today or later, a bill waiting for **Has this table paid?**, and one with a
   payment, a refund or an advance's correction under way. The last is looked at again each minute, and holds
   back the daily report for up to an hour (A2418, below).
+- A paid bill reopened after the day began, given a sent dish, and closed first because an older reopened bill holds one
+  of its dishes, stays settled and owing with no left-unpaid record and no alert when its table was already finished.
 - A table that cannot be freed once its bills are closed, because of an error or a refund under way on a paid bill, is
   tried again each minute and stays taken, but no alert names it: the alert for a bill that cannot close reads bills only.
   **Next action:** an alert that names the table; its sentence is new, so it is drawn first.

@@ -387,6 +387,9 @@ describe("a close-of-day ticket's sale date", () => {
 
       expect((await closeAt(venue, closed, at, dayStartedAt)).kind).toBe("issued");
       expect(collectedAt(venue, closed)).not.toBeNull();
+      expect(
+        venue.db.get(sql`select settled_at as at from working_orders where id = ${closed}`),
+      ).toEqual({ at: new Date(Date.parse(TUE_0500) - 1).toISOString() });
       const answer = await send(
         venue.appAt(clockAt(at)),
         venue.cookie,

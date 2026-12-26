@@ -11,7 +11,13 @@ import { closeOfDayConfig, issueBillAtClose } from "./close-of-day.js";
 import { lineIdOf, REASONS } from "./testing/adjustment-venue.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
 import { cutDownOn, writtenAsItStood } from "./testing/bill-discounts.js";
-import { inTx, seatedHeldWith, statusOf, strandedPending } from "./testing/bill-venue.js";
+import {
+  inTx,
+  seatedHeldWith,
+  seatedWith,
+  statusOf,
+  strandedPending,
+} from "./testing/bill-venue.js";
 import { reasonIdOf } from "./testing/cancel-line.js";
 import {
   dayCloseReopenedSteps,
@@ -216,6 +222,24 @@ describe("a printed, unpaid bill reopened and left", () => {
     expect(
       venue().db.all(sql`select sale_id as saleId from payments where bill_payment_id = ${card}`),
     ).toEqual([{ saleId }]);
+  });
+
+  it("settles on the day it was reopened, not the earlier one it was opened in", async () => {
+    const party = await seatedWith(venue(), "Octopus", "Croquettes");
+    ok(await serve(venue(), party, party.tabId));
+    const dayBefore = new Date(Date.now() - 86_400_000).toISOString();
+    venue().db.run(sql`update working_orders set trusted_opened_at = ${dayBefore}
+      where id = ${party.tabId}`);
+    ok(await printBill(venue(), party, party.tabId));
+    await reopen(party.tabId);
+    await storeCash(venue(), party.tabId, "35.00");
+
+    await dayClose(party.tabId);
+
+    expect(billOf(party.tabId)).toEqual({
+      status: "settled",
+      settledAt: await endOfDayReopened(party.tabId),
+    });
   });
 
   it("keeps an advance's card tied to the advance's own receipt when the bill settles", async () => {
