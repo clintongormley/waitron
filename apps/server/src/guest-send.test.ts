@@ -280,7 +280,7 @@ it("ends old scans on replacement but keeps the ordering phone's open bill payab
   expect(await resolveVisit(db, ring, visit.pass, at.getTime())).toMatchObject({
     bills: [{ billId: seat.tabId }, { billId }],
   });
-  await inTx((tx) => tableCodes(tx, ring, true));
+  await inTx((tx) => tableCodes(tx, ring, new Set([seat.tableId])));
   const ended = { status: 410, error: "visit.ended" };
   expect(await resolveVisit(db, ring, visit.pass, at.getTime(), billId)).toEqual({
     status: 400,
@@ -347,7 +347,7 @@ it("keeps a moved bill on a current scan but ends a replaced scan at the old tab
   await db.insert(partyTables).values({ partyId: seat.partyId, tableId: destination.id });
   const read = () => resolveVisit(db, ring, visit.pass, at.getTime(), seat.tabId);
   expect(await read()).toMatchObject({ tableId: destination.id, billId: seat.tabId });
-  await inTx((tx) => tableCodes(tx, ring, true));
+  await inTx((tx) => tableCodes(tx, ring, new Set([seat.tableId])));
   expect(await read()).toEqual({ status: 410, error: "visit.ended" });
 });
 
@@ -2040,7 +2040,7 @@ it("ends a waiting order on code replacement while the phone can still pay", asy
   expect(await send(randomUUID())).toHaveProperty("lineIds");
   const submissionId = randomUUID();
   expect(await send(submissionId)).toEqual({ state: "waiting", submissionId });
-  await inTx((tx) => tableCodes(tx, ring, true));
+  await inTx((tx) => tableCodes(tx, ring, new Set([seat.tableId])));
   expect.soft(await tableOrderStatus(deps, visit.pass, submissionId)).toEqual({
     state: "refused",
     submissionId,
@@ -2050,6 +2050,29 @@ it("ends a waiting order on code replacement while the phone can still pay", asy
   expect(
     await inTx((tx) => payingPhone(tx, { ring, pass: visit.pass, language: "en" }, at, seat.tabId)),
   ).toBe(visit.phoneId);
+});
+
+it("ends only the waiting orders of phones that scanned a replaced table", async () => {
+  const { seat, id, visit, other, send, deps } = await heldAtSeat();
+  await withdrawTableOrder(deps, visit.pass, id);
+  const command = await billCommand(seat.partyId);
+  await inTx((tx) =>
+    moveGuests(tx, deps.cfg, seat.partyId, other.id, { ...command, otherPartyId: null }),
+  );
+  const submissionId = randomUUID();
+  const waiting = { state: "waiting", submissionId };
+  expect(await send(visit.pass, submissionId)).toEqual(waiting);
+  await inTx((tx) => tableCodes(tx, ring, new Set([other.id])));
+  expect(await tableOrderStatus(deps, visit.pass, submissionId)).toEqual(waiting);
+  expect(await inTx((tx) => tableGuestOrders(tx, at))).toMatchObject([
+    { submissionId, tableId: other.id },
+  ]);
+  await inTx((tx) => tableCodes(tx, ring, new Set([seat.tableId])));
+  expect(await inTx((tx) => tableGuestOrders(tx, at))).toEqual([]);
+  expect(await tableOrderStatus(deps, visit.pass, submissionId)).toMatchObject({
+    status: 410,
+    error: { code: "visit.ended" },
+  });
 });
 
 it("keeps the first sent bill through Off without dispatching another dish", async () => {

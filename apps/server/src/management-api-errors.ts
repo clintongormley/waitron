@@ -98,5 +98,5 @@ const runBodyIds = (...codes: string[]) =>
 export const runBodyPrinters = runBodyIds("printer.not_found");
 // A product's course is named by the body's `courseId`.
 export const runProductCourse = runBodyIds("course.not_found");
-// A floor-plan save names its existing tables by the body's `tables[].id`.
-export const runFloorPlanSave = runBodyIds("table.not_found");
+// A floor-plan save and a replacement of table codes name their tables only in the body.
+export const runBodyTables = runBodyIds("table.not_found");

@@ -7,7 +7,7 @@ import {
 } from "@waitron/db";
 import { PAYMENTS_SETTINGS, readPaymentsSettings } from "@waitron/payments";
 import { sumUpConnectedIn } from "./outside-card.js";
-import { phonePaymentAvailable, tableReceiptEmailAvailable } from "./table-payment.js";
+import { tableReceiptEmailAvailable } from "./table-payment.js";
 import { type Logger, requireManagementSession, readJsonBody } from "@waitron/server-kit";
 import { contentLanguagesOr, savedContentLanguagesIn } from "@waitron/menu";
 import { isUuid, AppError, FALLBACK_LOCALE } from "@waitron/shared";
@@ -19,7 +19,7 @@ import "./errors.js";
 import { floorDeletionFor } from "./floor-delete.js";
 import { type ZonePlanSave, readLayout, saveLayout } from "./floor-plan.js";
 import type { ManagementApiDeps } from "./management-api-deps.js";
-import { run, runFloorPlanSave } from "./management-api-errors.js";
+import { run, runBodyTables } from "./management-api-errors.js";
 import { withVenueAuth, parseDisplayOrder } from "./management-request-fields.js";
 import { tableCodes } from "./guest-visit.js";
 import { listZones, updateZone, listTables } from "./tables.js";
@@ -172,7 +172,7 @@ export function mountManagementFloorRoutes(app: Hono, deps: ManagementApiDeps, l
   );
 
   app.put("/management-api/floor-plan-sets/:setId/zones/:zoneId/floor-plan", (c) =>
-    runFloorPlanSave(c, log, async () => {
+    runBodyTables(c, log, async () => {
       const sessionId = requireManagementSession(c);
       const at = {
         setId: requireSetId(c.req.param("setId")),
@@ -295,12 +295,11 @@ export function mountManagementFloorRoutes(app: Hono, deps: ManagementApiDeps, l
           deps.venueLocale ?? FALLBACK_LOCALE,
         );
         return {
-          phonePayment: await phonePaymentAvailable(tx, payment),
           venueName: doc.name,
           language: defaultLanguage,
           tables: tables
             .filter((table) => table.zoneId === id)
-            .map((table) => ({ label: table.label, code: codes.get(table.id)! })),
+            .map((table) => ({ id: table.id, label: table.label, code: codes.get(table.id)! })),
         };
       });
       c.header("Cache-Control", "no-store");
@@ -312,10 +311,17 @@ export function mountManagementFloorRoutes(app: Hono, deps: ManagementApiDeps, l
   );
 
   app.post("/management-api/table-codes/replace", (c) =>
-    run(c, log, async () => {
-      await withVenueAuth(deps, requireManagementSession(c), (tx) =>
-        tableCodes(tx, deps.credentialKeyRing, true),
-      );
+    runBodyTables(c, log, async () => {
+      const sessionId = requireManagementSession(c);
+      const body = await readJsonBody<unknown>(c);
+      await withVenueAuth(deps, sessionId, async (tx) => {
+        const ids: unknown = isRecord(body) ? body.tables : undefined;
+        if (!Array.isArray(ids) || !ids.length || !ids.every((id) => typeof id === "string"))
+          throw new AppError("management.request_invalid", { field: "tables" });
+        const codes = await tableCodes(tx, deps.credentialKeyRing, new Set(ids));
+        for (const tableId of ids)
+          if (!codes.has(tableId)) throw new AppError("table.not_found", { tableId });
+      });
       return c.body(null, 204);
     }),
   );

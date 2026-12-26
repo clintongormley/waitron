@@ -101,7 +101,7 @@ async function table() {
         visit: { ring: phone.ring, pass: phone.pass, language: undefined },
       },
     );
-  return { db, venue, tabId, lineId, left, right, pay };
+  return { db, venue, tableId, tabId, lineId, left, right, pay };
 }
 
 it("returns a dish to another phone after a confirmed first refusal", async () => {
@@ -137,10 +137,10 @@ it("returns a dish to another phone after a confirmed first refusal", async () =
 });
 
 it("keeps the original bill visible while the phone's only dish is being paid after code replacement", async () => {
-  const { db, venue, tabId, lineId, left, pay } = await table();
+  const { db, venue, tableId, tabId, lineId, left, pay } = await table();
   const phoneId = await left.payer(tabId);
   await db.update(workingOrderLines).set({ phoneId }).where(eq(workingOrderLines.id, lineId));
-  await inTx(venue, (tx) => tableCodes(tx, left.ring, true));
+  await inTx(venue, (tx) => tableCodes(tx, left.ring, new Set([tableId])));
   expect(await left(tabId)).toMatchObject({ billId: tabId });
   await expect(pay(left)).resolves.toMatchObject({ created: true });
   expect(await left(tabId)).toMatchObject({ billId: tabId });
