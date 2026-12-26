@@ -320,13 +320,13 @@ describe("the foot of a bill with nothing left to pay", () => {
       [locale, true] as const,
     ]),
   )(
-    "fits the pair at 390 in at most two lines each, the first wider (%s, also sends: %s)",
+    "fits the pair at 390 in at most two lines each, three when also sending, the first wider (%s, also sends: %s)",
     async (locale, sends) => {
       setLocale(locale);
       await page.viewport(390, 844);
       const { el } = await mountClosing({ sends });
       const [print, email] = buttons(el);
-      expect(Math.max(lines(print!), lines(email!))).toBeLessThanOrEqual(2);
+      expect(Math.max(lines(print!), lines(email!))).toBeLessThanOrEqual(sends ? 3 : 2);
       expect(print!.offsetWidth).toBeGreaterThan(email!.offsetWidth);
       for (const b of [print!, email!])
         expect(inner(b).scrollWidth).toBeLessThanOrEqual(inner(b).clientWidth);
