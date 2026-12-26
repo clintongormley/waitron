@@ -273,6 +273,28 @@ it.each([
   expect((await staff.request(origin + path)).status).toBe(404);
 });
 
+it("forwards only listed management paths with their Dashboard methods", async () => {
+  const app = new Hono();
+  app.all("*", (c) => c.text("forwarded"));
+  const origin = "https://staff.example.test";
+  const staff = createStaffApp(app, async () => origin);
+  for (const [method, operation, expected] of [
+    ["GET", "new-operation", 404],
+    ["GET", "session", 404],
+    ["PATCH", "session/me", 404],
+    ["POST", "me/attendance/inbox", 404],
+    ["GET", "reports/unlisted", 404],
+    ["POST", "orders/one/unlisted", 404],
+    ["GET", "events", 200],
+    ["HEAD", "me/attendance/inbox", 200],
+    ["POST", "me/schedule/swaps/one/accept", 200],
+    ["GET", "session/me", 200],
+  ] as const) {
+    const reply = await staff.request(origin + "/management-api/" + operation, { method });
+    expect.soft(reply.status, method + " " + operation).toBe(expected);
+  }
+});
+
 it("keeps joining, handover, spare boxes and printer discovery on site", async () => {
   const app = new Hono();
   app.all("*", (c) => c.text("forwarded"));
@@ -525,7 +547,7 @@ it("serves marked remote requests over a private TLS socket and can reopen it", 
     ipAddresses: [],
   });
   const app = new Hono();
-  app.get("/management-api/session", (c) =>
+  app.get("/management-api/session/me", (c) =>
     c.json({
       remote: (c.env as { remoteStaff?: boolean } | undefined)?.remoteStaff === true,
       onBox: requestFromBox(c),
@@ -543,7 +565,7 @@ it("serves marked remote requests over a private TLS socket and can reopen it", 
       get(
         {
           socketPath,
-          path: "/management-api/session",
+          path: "/management-api/session/me",
           servername: hostname,
           ca: cert.caCertPem,
           headers: { Host: hostname },
@@ -738,7 +760,7 @@ it("checks current staff admission before parsing a body or forwarding a request
     if (unreadable) throw new Error("state unreadable");
     return admitted ? "https://staff.example.test" : undefined;
   });
-  expect((await staff.request("https://staff.example.test/management-api/session")).status).toBe(
+  expect((await staff.request("https://staff.example.test/management-api/session/me")).status).toBe(
     200,
   );
   admitted = false;
@@ -752,7 +774,7 @@ it("checks current staff admission before parsing a body or forwarding a request
     ).status,
   ).toBe(404);
   unreadable = true;
-  expect((await staff.request("https://staff.example.test/management-api/session")).status).toBe(
+  expect((await staff.request("https://staff.example.test/management-api/session/me")).status).toBe(
     404,
   );
 });

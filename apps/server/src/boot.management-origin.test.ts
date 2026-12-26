@@ -14,7 +14,8 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import type { serve } from "@hono/node-server";
 import { eq, sql } from "drizzle-orm";
-import type { Hono } from "hono";
+import { Hono } from "hono";
+import { createStaffApp } from "./cloud-remote.js";
 import { describe, expect, it, vi } from "vitest";
 import {
   menus,
@@ -447,6 +448,69 @@ describe("a management change in the running server", () => {
       expect(withCookie).toEqual(without);
       for (const port of ports) {
         expect(withCookie[port]).not.toEqual({ status: 403, body: REFUSED });
+      }
+    });
+  });
+
+  it("keeps local services private and forwards Dashboard routes on the running server's route list", async () => {
+    await withServer({}, async ({ app }) => {
+      const probe = new Hono();
+      probe.all("*", (c) => c.text("forwarded"));
+      const origin = "https://staff.example.test";
+      const staff = createStaffApp(probe, async () => origin);
+      const local = new Set([
+        "membership",
+        "box-joins",
+        "pairing-mode",
+        "join-requests",
+        "device-join-requests",
+        "print-agent-join-requests",
+        "handover",
+        "servers",
+        "printer-discovery",
+        "discovered-printers",
+      ]);
+      for (const { path, method } of app.routes) {
+        if (method === "ALL") continue;
+        const [, area, operation] = path.split("/");
+        const allowed =
+          area === "management-api"
+            ? !local.has(operation!) &&
+              !path.endsWith("/bluetooth/pair") &&
+              ![
+                "/management-api/google/callback",
+                "/management-api/google/login",
+                "/management-api/session/me/google",
+              ].includes(path)
+            : area === "api"
+              ? (operation === "backup" && !/\/(upload|restore)/.test(path)) ||
+                (operation === "box" &&
+                  [
+                    "health",
+                    "clock-challenge",
+                    "clock-set",
+                    "clock-confirm",
+                    "free-space",
+                    "restart",
+                    "upgrade-settings",
+                    "shutdown",
+                  ].includes(path.slice(9))) ||
+                ["/api/theme", "/api/content-languages"].includes(path)
+              : !path.endsWith("/*") &&
+                (area === "help" ||
+                  area === "media" ||
+                  path === "/public/availability" ||
+                  path.startsWith("/legal/"));
+        const concrete = path
+          .replace("*", "unlisted")
+          .replace(":lang", "en")
+          .replace(":page", "staff")
+          .replace(":filename", "photo.jpg")
+          .replace(":file", "0.1.0.txt")
+          .replace(":number", "1")
+          .replace(/:[^/]+/g, randomUUID());
+        const response = await staff.request(origin + concrete, { method });
+        expect.soft(response.status, method + " " + path).toBe(allowed ? 200 : 404);
       }
     });
   });
