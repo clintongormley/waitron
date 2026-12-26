@@ -1012,12 +1012,12 @@ export class TillApp extends TillStartup {
   }
 
   #counterRemoval(): DiscountRemoval {
-    const { id, revision } = this.#store;
-    const session = this.#operatorSession;
+    const [{ id, revision, dirty }, session] = [this.#store, this.#operatorSession];
     const current = () => !this.#hasLeftCounterOrder(id, session);
+    const save = dirty ? this.#counterPlacement.saveThen : undefined;
     const reread = () => this.#loading.reloadCounterOrder(id, session);
     const expectedEdit = this.#counterExpectedEdit(id);
-    return { api: this.api, orderId: id, revision, expectedEdit, current, reread };
+    return { api: this.api, orderId: id, revision, expectedEdit, current, reread, save };
   }
 
   #tableRemoval(): DiscountRemoval | null {

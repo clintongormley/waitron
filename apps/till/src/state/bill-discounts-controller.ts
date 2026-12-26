@@ -41,6 +41,9 @@ export interface DiscountRemoval {
   current: () => boolean;
   /** Reads the bill again, as after a comp. */
   reread: () => Promise<unknown>;
+  /** Set while that bill holds unsaved changes: saves them, then runs `saved` unless the save was
+   * refused, in which case it has said why. */
+  save?: ((saved: () => void) => Promise<void>) | undefined;
 }
 
 type RemoveAnswer = Awaited<ReturnType<TillApi["removeDiscount"]>>;
@@ -406,10 +409,20 @@ export class BillDiscountsController implements ReactiveController {
   }
 
   async remove(detail: RemoveDiscountDetail, refused?: (said: string) => void): Promise<boolean> {
-    return this.#send(
-      detail,
-      refused === undefined ? undefined : (error) => refused(saidOf(error)),
-    );
+    const send = () =>
+      this.#send(detail, refused === undefined ? undefined : (error) => refused(saidOf(error)));
+    const shown = this.#removing === null ? this.#ports.removal(detail.counter) : null;
+    if (!shown?.save) return send();
+    const removals: Promise<boolean>[] = [];
+    const saved = async () => {
+      this.#setRemoving(detail.discountId);
+      const read = await shown.reread().finally(() => this.#setRemoving(null));
+      return read === "read" && shown.current() && send();
+    };
+    this.#setRemoving(detail.discountId);
+    const saving = shown.save(() => void (shown.current() && removals.push(saved())));
+    await saving.finally(() => removals.length === 0 && this.#setRemoving(null));
+    return (await removals[0]) ?? false;
   }
 
   /** One Remove at a time: `removing` stays set from the tap through its PIN step's answer. */

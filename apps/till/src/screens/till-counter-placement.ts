@@ -822,6 +822,9 @@ export class TillCounterPlacement {
     }
   }
 
+  readonly saveThen = (move: () => void) =>
+    this.hold(new CustomEvent<parking.HoldDetail>("park-order", { detail: { move } }));
+
   async hold(
     event: Event,
     retried = false,
