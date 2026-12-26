@@ -171,13 +171,6 @@ away" failed once on CI (25 December 2026).** On #7223, [Till shard 4](https://g
 That pull request changes only a label in the screen. The case passed three runs on a Mac and the
 rerun of the job. The cause is open; lane A kept the log and screenshots in receipts/a2374/ci-7223.
 
-**The Dashboard's touch drags on Structure did not scroll, in one CI job (26 December 2026).** On #7239,
-[Dashboard shard 4](https://github.com/clintongormley/waitron/actions/runs/51864188946/job/160346540854)
-failed three of the six cases in `dashboard-app.touch.test.ts` (1280×800, 667×375, 844×390): the list or
-page stood where it was after the drag (lines 230 and 237). The same Dashboard code had passed that shard
-about an hour before, and passed three runs on a Mac. It was the first evening on Vitest 5; nobody has
-shown a link. The cause is open; lane A kept the log in receipts/a2374/ci-7239.
-
 **The QR scanner's refused-decoder case has failed three times on CI (2026-11-26 and 2026-11-27)
 and in no attempt to reproduce it locally or in a Linux container.**
 `packages/ui/src/components/wt-qr-scanner.decoder-refused.test.ts` saw no `wt-qr-unavailable`
