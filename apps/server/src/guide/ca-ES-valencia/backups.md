@@ -36,7 +36,7 @@ Per a obrir el restaurant de veritat amb la configuració amb què has practicat
 
 A **Còpies de seguretat**, obri **Còpia programada** per a triar on i quan es fan les còpies. En un servidor nou, la pàgina proposa **Una carpeta d’este servidor** amb `/var/lib/waitron/backups`, la carpeta de còpies del mateix servidor. Per a utilitzar una altra carpeta, escriu-ne el camí complet. Si falla el disc del servidor, també perdràs la còpia. Tria l’emmagatzematge fora del servidor o Waitron Cloud per a tindre una còpia en un altre lloc.
 
-Per a **Emmagatzematge compatible amb S3**, ompli «Nom del contenidor», «Regió», «Identificador de la clau d’accés» i «Clau d’accés secreta» amb les dades del proveïdor. Si cal, ompli **Adreça (deixa-la en blanc per a Amazon S3)** o **Carpeta (opcional)**. Pots triar només l’emmagatzematge o combinar-lo amb la carpeta del servidor.
+Per a **Emmagatzematge compatible amb S3**, ompli «Nom del contenidor», «Regió», «Identificador de la clau d’accés» i «Clau d’accés secreta» amb les dades del proveïdor. Si cal, ompli **Adreça (en blanc per a Amazon S3)** o **Carpeta (opcional)**. Pots triar només l’emmagatzematge o combinar-lo amb la carpeta del servidor.
 
 Tria els dies i l’hora, quantes còpies vols conservar i quina antiguitat màxima poden tindre. Si preferixes que el servidor trie l’hora, mantén l’opció **Després del tancament**, que fa la còpia després del tancament i dels informes del dia. Després tria **Activa les còpies**.
 
