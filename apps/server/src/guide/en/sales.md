@@ -78,7 +78,7 @@ and press Enter or Space to refresh the report.
 If you can download reports for the accountant, choose a day or date range in **Sales & takings**.
 Under **Tips by person**, check **Not shared out** for tips nobody received. Correcting clock
 times can change the shares in an open report.
-Tips are shared only after the business day ends.
+The current business day is counted once it ends.
 
 Choose **From / To** and enter the first and last dates of the month. Select
 **Download for accountant (XLSX)**.

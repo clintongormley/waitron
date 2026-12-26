@@ -6,6 +6,7 @@
   "main": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
+    "./department-choice": "./src/hours-ui/department-choice.ts",
     "./attendance-questions": "./src/hours-ui/attendance-questions.ts",
     "./test/attendance-questions.js": "./test/attendance-questions.ts",
     "./attendance-correction-dialog": "./src/hours-ui/attendance-correction-dialog.ts",
@@ -15,6 +16,7 @@
     "./hours-time": "./src/hours-ui/time.ts",
     "./hours-strings": "./src/hours-ui/strings.ts",
     "./attendance-contract": "./src/attendance-contract.ts",
+    "./shift-for": "./src/shift-for.ts",
     "./projection": "./src/projection.ts",
     "./test/fixtures.js": "./test/fixtures.ts",
     "./dashboard": "./src/dashboard/index.ts",

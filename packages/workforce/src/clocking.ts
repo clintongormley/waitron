@@ -7,7 +7,8 @@ import {
   statementChunks,
   type Transaction,
 } from "@waitron/db";
-import { AppError } from "@waitron/shared";
+import { saveTipAssignments } from "./tip-assignments.js";
+import { AppError, type BusinessDayClock } from "@waitron/shared";
 import type { Origin } from "@waitron/shared";
 import { assertPersonExists } from "./body-ids.js";
 import { appendToChain } from "./chain.js";
@@ -177,10 +178,14 @@ const STATE_AFTER: Record<LiveEntryKind, ShiftState> = {
  * (`assertExtraListForWrite`, `packages/menu/src/extras.ts`).
  */
 export class WorkforceBackend {
-  async clockIn(tx: Transaction, input: ClockEventInput): Promise<void> {
+  async clockIn(
+    tx: Transaction,
+    input: ClockEventInput & { clock?: BusinessDayClock; tipDepartment?: string | null },
+  ): Promise<void> {
     const state = await this.currentState(tx, input.personId);
     if (state !== "out") throw this.alreadyOpen(input);
-    await this.append(tx, input, "in");
+    const { id } = await this.append(tx, input, "in");
+    if (input.clock) await saveTipAssignments(tx, id, input, input.clock);
   }
 
   async clockOut(tx: Transaction, input: ClockEventInput): Promise<void> {
@@ -597,12 +602,8 @@ export class WorkforceBackend {
     return last === undefined ? "out" : STATE_AFTER[last.entryKind as LiveEntryKind];
   }
 
-  private async append(
-    tx: Transaction,
-    input: ClockEventInput,
-    entryKind: WorkforceEntryKind,
-  ): Promise<void> {
-    await appendToChain(
+  private async append(tx: Transaction, input: ClockEventInput, entryKind: WorkforceEntryKind) {
+    return appendToChain(
       tx,
       { nodeId: input.nodeId },
       {

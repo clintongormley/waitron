@@ -972,12 +972,16 @@ describe("till-lock-screen", () => {
     await vi.waitFor(() => expect(visit().shadowRoot!.activeElement).toBe(heading));
   });
 
-  async function openVisitWithQuestions(questions: number) {
+  async function openVisitWithQuestions(
+    questions: number,
+    tipDepartments?: { id: string; name: string }[],
+  ) {
     const locale = currentLocale();
     setLocale("en-GB");
     reloadVisitor();
     onTestFinished(() => setLocale(locale));
     let clock = {
+      tipDepartments,
       personId: "p2",
       businessDay: "2026-10-12",
       state: "out",
@@ -1009,7 +1013,7 @@ describe("till-lock-screen", () => {
         return Response.json({ ...attendanceInbox(prompts), personId: "p2" });
       }
       if (url === "/api/clock/in" && init?.method === "POST") {
-        clockIn();
+        clockIn(JSON.parse(String(init.body)));
         await clockInHeld;
         return Response.json((clock = { ...clock, state: "working", lastEntryId: "entry" }));
       }
@@ -1053,6 +1057,63 @@ describe("till-lock-screen", () => {
     await expect.element(page.getByRole("button", { name: "Start break" })).toBeVisible();
     return { el, requests };
   }
+  it.each([
+    [{ currentTipDepartment: "bar" }, /Department.*Bar/],
+    [{ currentTipDepartment: "cafe", currentTipDepartmentName: "Cafe" }, /Department.*Cafe/],
+  ] as const)(
+    "changes the visitor's department without ending the shift from %j",
+    async (assignment, name) => {
+      const shift = {
+        ...clockState("working", "entry", "p2"),
+        tipDepartments: [
+          { id: "bar", name: "Bar" },
+          { id: "deli", name: "Deli" },
+        ],
+      };
+      const { requests } = await visitWhileWorking({
+        "/api/clock/state": () => Response.json({ ...shift, ...assignment }),
+        "/api/clock/department": () => Response.json({ ...shift, currentTipDepartment: "deli" }),
+      });
+      await page.getByRole("button", { name }).click({ timeout: 2000 });
+      await page.getByText("Deli", { exact: true }).click();
+      const changed = page.getByRole("button", { name: /Department.*Deli/ });
+      await expect.element(changed).toBeVisible();
+      await vi.waitFor(() => {
+        const button = changed.element();
+        expect(button.matches(":focus")).toBe(true);
+      });
+      expect(requests).toContainEqual([
+        "/api/clock/department",
+        { expectedEntryId: "entry", tipDepartment: "deli" },
+      ]);
+    },
+  );
+
+  it("keeps the department page open when the box cannot confirm the change", async () => {
+    const shift = {
+      ...clockState("working", "entry", "p2"),
+      tipDepartments: ["Bar", "Deli", "Cafe"].map((name) => ({ id: name, name })),
+      currentTipDepartment: "Bar",
+    };
+    let offline = false;
+    await visitWhileWorking({
+      "/api/clock/state": () => {
+        if (offline) throw new TypeError();
+        return Response.json(shift);
+      },
+      "/api/clock/department": () => {
+        offline = true;
+        throw new TypeError();
+      },
+    });
+    await page.getByRole("button", { name: /Department.*Bar/ }).click();
+    await page.getByText("All", { exact: true }).click();
+    await expect.element(page.getByText("Can't reach the box.")).toBeVisible();
+    await expect.element(page.getByText("Deli", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Back" }).click();
+    await expect.element(page.getByText("Can't reach the box."), { timeout: 1500 }).toBeVisible();
+  });
+
   it("starts a break from the visit", async () => {
     const { requests } = await visitWhileWorking({
       "/api/clock/break-start": () => Response.json(clockState("on_break", "entry", "p2")),
@@ -1106,6 +1167,54 @@ describe("till-lock-screen", () => {
     const schedule = visit().activeElement!.shadowRoot!.activeElement!;
     expect(schedule.matches(":focus-visible")).toBe(true);
     expect(offset).toBe(getComputedStyle(schedule).outlineOffset);
+  });
+
+  it("a kitchen visitor chooses in their own language inside the board window", async () => {
+    const board = currentLocale();
+    const locale = board === "es-ES" ? "en-GB" : "es-ES";
+    const api = new TillApi("", async (url) => {
+      if (url === "/api/clock/state")
+        return Response.json({
+          personId: "p2",
+          state: "out",
+          lastEntryId: null,
+          firstClockIn: true,
+          tipDepartments: ["Bar", "Deli"].map((name) => ({ id: name, name })),
+        });
+      if (url === "/api/attendance/inbox")
+        return Response.json({ ...attendanceInbox([]), personId: "p2" });
+      return Response.json([]);
+    });
+    const { el } = await mountWidget<TillAccountVisit>("till-account-visit", {
+      kitchen: true,
+      person: { ...ben, locale, telephone: null },
+      api,
+    });
+    const root = el.shadowRoot!;
+    await vi.waitFor(() => expect(root.querySelector("wt-button.visit-clock")).toBeTruthy());
+    await userEvent.click(root.querySelector("wt-button.visit-clock")!);
+    const screen = root.querySelector("till-clock-in-screen")!;
+    expect
+      .soft(screen.shadowRoot!.querySelector('[role="group"]')?.getAttribute("aria-label"))
+      .toBe(t("clock.department", locale));
+    expect.soft(screen.getBoundingClientRect().height).toBeLessThanOrEqual(innerHeight * 0.8 + 1);
+    expect.soft(getComputedStyle(screen).backgroundColor).toBe(tokenColour(root, "--wt-color-bg"));
+    expect(currentLocale()).toBe(board);
+  });
+
+  it("asks the visitor for a department and sends All", async () => {
+    const { clockIn, releaseClockIn } = await openVisitWithQuestions(
+      0,
+      ["Bar", "Deli", "Room"].map((name) => ({ id: name, name })),
+    );
+    await page.getByRole("button", { name: /^Clock in/ }).click();
+    await page.getByRole("button", { name: "All", exact: true }).click({ timeout: 2000 });
+    releaseClockIn();
+    await page.getByRole("button", { name: /^Clock in/ }).click();
+    await vi.waitFor(() =>
+      expect(clockIn).toHaveBeenCalledWith({ expectedEntryId: null, tipDepartment: null }),
+    );
+    await expect.element(page.getByRole("button", { name: "Start break" })).toBeVisible();
   });
 
   it("with nothing open, My hours rests while the visit's Clock in is made, then counts nothing", async () => {

@@ -6231,9 +6231,6 @@ export class TillApp extends TillStartup {
           this.#requestLeave(() => this.#ownTime.openHours());
         }}
         @clock-action=${(event: CustomEvent<{ action: TillClockAction }>) => void this.#ownTime.onClockAction(event)}
-        @clock-in=${() => void this.#ownTime.onClockAction(new CustomEvent("clock-action", { detail: { action: "in" } }))}
-        @cancel-clock-in=${() => void this.#ownTime.cancelClockIn()}
-        @skip-clock-in=${() => void this.#ownTime.cancelClockIn(true)}
         @retry-clock-read=${() => void this.#ownTime.refreshClock()}
         @save-kitchen-note=${(event: CustomEvent<SaveKitchenNoteDetail>) => void this.#onCounterKitchenNote(event)}
         @close-kitchen-note=${(event: CustomEvent<{ scopeKey: string; visit: number }>) => {
@@ -6637,7 +6634,7 @@ export class TillApp extends TillStartup {
                           .drillEdge=${drillReachesEdges({ signingIn, deviceMode: this.deviceMode, drill: this.drill, historicalReceipt: this.historicalReceipt })}
                           .operatorName=${signingIn ? (this.signInRead?.displayName ?? this.operatorName) : this.operatorName}
                           .dashboardHref=${!signingIn && this.dashboardEnrolled ? new URL("/", this.#serverOrigin()).href : undefined}
-                          .ownAccount=${signingIn || this.deviceMode ? undefined : { api: this.api, personId: this.operatorPersonId, session: this.#operatorSession, confirmPinChange: (open: () => void) => this.#requestLeave(open, "signout"), pinChanged: () => void this.#onLogout({ endServerSession: false, pinChanged: true }) }}
+                          .ownAccount=${signingIn || this.deviceMode ? undefined : { time: this.#ownTime, api: this.api, personId: this.operatorPersonId, session: this.#operatorSession, confirmPinChange: (open: () => void) => this.#requestLeave(open, "signout"), pinChanged: () => void this.#onLogout({ endServerSession: false, pinChanged: true }) }}
                           .managerPin=${
                             !signingIn &&
                             this.permissions.includes("person.manage") &&

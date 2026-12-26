@@ -1,3 +1,5 @@
+import { clockDepartment } from "./clock-department.js";
+import type { TillOwnTime } from "../screens/till-own-time.js";
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { TillApi } from "../api/client.js";
@@ -19,6 +21,7 @@ import { trackDialog } from "./track-dialog.js";
 import "@waitron/ui/src/components/wt-placeholder.js";
 
 export interface SignedInAccount {
+  time?: TillOwnTime;
   api: TillApi;
   personId: string;
   session: number;
@@ -73,6 +76,7 @@ export const signedInAccountStyles = [
 
 @customElement("till-signed-in-account")
 class TillSignedInAccount extends LitElement {
+  @property({ attribute: false }) clock: TillOwnTime["clockState"] = null;
   @property({ attribute: false }) account!: SignedInAccount;
   @property({ attribute: false }) displayName = "";
   @property({ attribute: false }) rows: TemplateResult | typeof nothing = nothing;
@@ -141,6 +145,7 @@ class TillSignedInAccount extends LitElement {
         </div>
       </div>
       ${notice ? html`<div class="account-read-notice" data-keep-open>${firstReadNotice(notice, this.failure ? () => this.#load() : undefined, true)}</div>` : nothing}
+      ${clockDepartment(this.clock, this.account.time?.clockActionBusy ?? true, () => (this.setting = "department"))}
       ${this.rows}
       ${accountSettingsRows(
         (setting) => {
@@ -155,7 +160,7 @@ class TillSignedInAccount extends LitElement {
         full-screen
         data-keep-open
         .open=${this.setting !== undefined}
-        .ariaLabel=${t(this.setting === "language" ? "shell.language" : "visit.phone")}
+        .ariaLabel=${t(this.setting === "department" ? "clock.department" : this.setting === "language" ? "shell.language" : "visit.phone")}
         @wt-close=${this.#close}
         @keydown=${this.#onDialogKey}
       >
@@ -163,6 +168,7 @@ class TillSignedInAccount extends LitElement {
           this.setting
             ? html`<till-own-account-editor
                 signedIn
+                .time=${this.account.time}
                 .api=${this.account.api}
                 .view=${this.setting}
                 .telephone=${this.details?.telephone ?? null}

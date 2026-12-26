@@ -835,6 +835,8 @@ for (const locale of ["en", "es"] as const) {
     const historicalSeeded = madridWithRenamedTables(canonical.seeded, { menus: "catalogues" });
     delete historicalSeeded.tables.customer_menu_styles;
     delete historicalSeeded.tables.media_fonts;
+    delete historicalSeeded.tables.tip_assignments;
+    delete historicalSeeded.tables.tip_openings;
     delete historicalSeeded.tables.tip_members;
     delete historicalSeeded.tables.tip_rules;
     const historicalMenus = historicalSeeded.tables.catalogues!;
@@ -3814,6 +3816,22 @@ for (const locale of ["en", "es"] as const) {
         foreignKeys: [personKey("person_id", 0), departmentKey(1)],
         rows: {},
       };
+      expected[phase].tables.tip_assignments = {
+        columns: [tipColumn("entry_id", 1), tipColumn("changes", 0)],
+        foreignKeys: [{ ...personKey("entry_id", 0), table: "time_entries" }],
+        rows: {},
+      };
+      expected[phase].tables.tip_openings = {
+        columns: [
+          tipColumn("department_id", 2),
+          tipColumn("business_day", 1),
+          tipColumn("ranges", 0, 0),
+        ],
+        foreignKeys: [departmentKey(0)],
+        rows: {},
+      };
+      phases[phase]!.tip_assignments = 0;
+      phases[phase]!.tip_openings = 0;
       phases[phase]!.tip_rules = 0;
       phases[phase]!.tip_members = 0;
 

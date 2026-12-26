@@ -95,7 +95,7 @@ export class TillOwnTime {
   #hoursSnapshot: HoursSnapshot | null = null;
   #attendancePersonId = "";
   #attendanceNeedsInitialRead = false;
-  #attendanceGate: "in" | null = null;
+  #attendanceGate: { tipDepartment: string | null | undefined } | null = null;
   #attendanceGateVersion = 0;
   #attendanceSettling = false;
   #answeringLater = false;
@@ -148,11 +148,16 @@ export class TillOwnTime {
   }
 
   get canClockOut(): boolean {
-    return (
-      this.clockAvailable &&
-      this.clockSnapshot.state !== null &&
-      this.clockSnapshot.state.state !== "out"
-    );
+    return this.clockAvailable && this.clockState !== null && this.clockState.state !== "out";
+  }
+
+  async changeDepartment(id: string | null) {
+    if (!this.clockState) await this.refreshClock();
+    if (this.clockActionBusy) return "server.none_answering";
+    if (await this.#clocking?.act("department", id)) return;
+    const offline = !this.clockState || this.clockSnapshot.refusal?.code === NO_BOX_ANSWERING;
+    this.#clocking?.forgetFailedWrite();
+    return offline ? "server.none_answering" : "first_read.failed";
   }
 
   get clockActionBusy(): boolean {
@@ -192,18 +197,6 @@ export class TillOwnTime {
 
   async refreshClock(): Promise<void> {
     await this.#clocking?.refresh();
-  }
-
-  private get clockPage() {
-    return this.callbacks.clockPage();
-  }
-
-  private set clockPage(page: SignInClockAction | false) {
-    this.callbacks.setClockPage(page);
-  }
-
-  private set attendancePage(page: boolean) {
-    this.callbacks.setAttendancePage(page);
   }
 
   private get hoursSnapshot() {
@@ -293,7 +286,7 @@ export class TillOwnTime {
     this.#clockIntent = undefined;
     this.#clockNeedsInitialRead = false;
     this.signInTillUse.drop();
-    this.clockPage = false;
+    this.callbacks.setClockPage(false);
     this.clockOutOpen = false;
     controller?.stop();
     this.clockSnapshot = IDLE_CLOCK;
@@ -309,7 +302,7 @@ export class TillOwnTime {
     const api = this.callbacks.api();
     this.#clockNeedsInitialRead = prompt;
     this.signInTillUse.begin(tillUseDeferred);
-    this.clockPage = prompt ? "in" : false;
+    this.callbacks.setClockPage(prompt ? "in" : false);
     const current = () =>
       this.host.isConnected &&
       api === this.callbacks.api() &&
@@ -338,7 +331,7 @@ export class TillOwnTime {
           this.#clocking = undefined;
           this.#clockIntent = undefined;
           this.#clockNeedsInitialRead = false;
-          this.clockPage = false;
+          this.callbacks.setClockPage(false);
           controller.stop();
           return;
         }
@@ -348,12 +341,12 @@ export class TillOwnTime {
         }
         if (this.#clockNeedsInitialRead && !snapshot.reading && snapshot.state !== null) {
           this.#clockNeedsInitialRead = false;
-          this.clockPage = signInClockAction(snapshot.state);
-          if (!this.clockPage) void this.#resumeAfterClockPrompt();
-        } else if (breakPromptCanClose(this.clockPage, snapshot)) {
+          this.callbacks.setClockPage(signInClockAction(snapshot.state));
+          if (!this.callbacks.clockPage()) void this.#resumeAfterClockPrompt();
+        } else if (breakPromptCanClose(this.callbacks.clockPage(), snapshot)) {
           void this.#resumeAfterClockPrompt();
         }
-        this.signInTillUse.follow(this.clockPage, snapshot);
+        this.signInTillUse.follow(this.callbacks.clockPage(), snapshot);
         if (
           this.callbacks.drill()?.kind === "hours" &&
           !snapshot.reading &&
@@ -381,7 +374,7 @@ export class TillOwnTime {
     this.#attendanceRefreshClock = false;
     this.#lastAttendanceResultId = null;
     this.#openQuestionDay = false;
-    this.attendancePage = false;
+    this.callbacks.setAttendancePage(false);
     this.attendanceSnapshot = null;
     ++this.#attendancePanelVersion;
     this.attendanceDayOpen = false;
@@ -393,7 +386,7 @@ export class TillOwnTime {
     this.#attendancePersonId = personId;
     this.#attendanceNeedsInitialRead = true;
     this.#attendanceGate = null;
-    this.attendancePage = false;
+    this.callbacks.setAttendancePage(false);
     const api = this.callbacks.api();
     const current = () =>
       this.host.isConnected &&
@@ -764,15 +757,16 @@ export class TillOwnTime {
         this.clockSnapshot.refusal !== null
       )
         return;
+      const { tipDepartment } = this.#attendanceGate;
       this.#attendanceGate = null;
-      if (!this.#answeringLater) this.attendancePage = false;
+      if (!this.#answeringLater) this.callbacks.setAttendancePage(false);
       this.#attendanceRefreshClock = false;
       this.#clockNeedsInitialRead = false;
       try {
-        if (state.state === "out") await this.#performClockAction("in");
+        if (state.state === "out") await this.#performClockAction("in", tipDepartment);
         else await this.#resumeAfterClockPrompt();
       } finally {
-        this.attendancePage = false;
+        this.callbacks.setAttendancePage(false);
       }
     } finally {
       if (version === this.#attendanceGateVersion) this.#attendanceSettling = false;
@@ -801,38 +795,44 @@ export class TillOwnTime {
     this.#attendanceGate = null;
     ++this.#attendanceGateVersion;
     this.#attendanceSettling = false;
-    this.attendancePage = false;
+    this.callbacks.setAttendancePage(false);
     // A clock-in that could not be made leaves its message where Clock in was pressed.
-    if (!failed || !this.clockPage) await this.#resumeAfterClockPrompt();
+    if (!failed || !this.callbacks.clockPage()) await this.#resumeAfterClockPrompt();
   }
 
-  async onClockAction(event: CustomEvent<{ action: TillClockAction }>): Promise<void> {
+  async onClockAction(
+    event: CustomEvent<{ action: TillClockAction; tipDepartment?: string | null }>,
+  ): Promise<void> {
+    if (!this.#clocking || this.clockActionBusy) return;
+    const { action, tipDepartment } = event.detail;
     if (
-      this.#clocking === undefined ||
-      clockActionUnavailable(this.clockSnapshot, this.attendanceSnapshot)
-    )
+      action === "in" &&
+      this.clockSnapshot.state?.tipDepartments &&
+      tipDepartment === undefined
+    ) {
+      this.callbacks.setClockPage("in");
       return;
-    const action = event.detail.action;
+    }
     if (action === "out") {
       const state = this.clockSnapshot.state;
       this.clockOutOpen = state !== null && state.state !== "out";
       return;
     }
     if (action === "in" && this.#attendance !== undefined) {
-      const read = this.clockPage ? readCheckTimes(this.attendanceSnapshot) : null;
+      const read = this.callbacks.clockPage() ? readCheckTimes(this.attendanceSnapshot) : null;
       if (read !== 0) {
-        this.#attendanceGate = "in";
+        this.#attendanceGate = { tipDepartment };
         this.#attendanceGateVersion++;
         this.#attendanceRefreshClock = true;
-        this.attendancePage = true;
+        this.callbacks.setAttendancePage(true);
         if (read === null) await this.#attendance.refresh();
         return;
       }
     }
-    await this.#performClockAction(action);
+    await this.#performClockAction(action, tipDepartment);
   }
 
-  async #performClockAction(action: TillClockAction): Promise<void> {
+  async #performClockAction(action: TillClockAction, tipDepartment?: string | null): Promise<void> {
     const controller = this.#clocking;
     if (
       controller === undefined ||
@@ -845,9 +845,9 @@ export class TillOwnTime {
       signIn: this.callbacks.signIn(),
       session: this.callbacks.operatorSession(),
       api: this.callbacks.api(),
-      continueFromPage: this.clockPage !== false,
+      continueFromPage: this.callbacks.clockPage() !== false,
     };
-    await controller.act(action);
+    await controller.act(action, tipDepartment);
   }
 
   #settleClockAction(action: TillClockAction, state: TillClockState | null): void {
@@ -874,8 +874,8 @@ export class TillOwnTime {
 
   async #resumeAfterClockPrompt(): Promise<void> {
     this.#clockNeedsInitialRead = false;
-    this.clockPage = false;
-    this.attendancePage = false;
+    this.callbacks.setClockPage(false);
+    this.callbacks.setAttendancePage(false);
     const loading = this.callbacks.loadFloorAfterClockPrompt();
     if (loading) await loading;
   }
@@ -883,7 +883,7 @@ export class TillOwnTime {
   async cancelClockIn(skip = false): Promise<void> {
     if (this.clockSnapshot.busy) return;
     if (skip) this.signInTillUse.drop();
-    else if (this.clockPage === "in") this.signInTillUse.notNow();
+    else if (this.callbacks.clockPage() === "in") this.signInTillUse.notNow();
     this.#clockIntent = undefined;
     await this.#resumeAfterClockPrompt();
   }
@@ -896,7 +896,7 @@ export class TillOwnTime {
       page,
       this.clockSnapshot,
       this.signInTillUse.skippable,
-      () => this.refreshClock(),
+      this,
     );
   }
 

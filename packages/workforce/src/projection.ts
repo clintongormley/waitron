@@ -105,10 +105,20 @@ export function localWallClock(instant: string, offsetMinutes: number): string {
 }
 
 interface OpenShift {
+  pauses: { start: number; end: number }[];
   start: TimeEntryRecord;
   breakMs: number;
   longestBreakMs: number;
   breakStartedAt: string | undefined;
+}
+
+function finishBreak(open: OpenShift, at: string) {
+  if (open.breakStartedAt === undefined) return;
+  const pauseMs = Date.parse(at) - Date.parse(open.breakStartedAt);
+  open.pauses.push({ start: Date.parse(open.breakStartedAt), end: Date.parse(at) });
+  open.breakMs += pauseMs;
+  open.longestBreakMs = Math.max(open.longestBreakMs, pauseMs);
+  open.breakStartedAt = undefined;
 }
 
 function closeShift(
@@ -116,7 +126,7 @@ function closeShift(
   open: OpenShift,
   out: TimeEntryRecord,
   policy: PaidBreakPolicy | null,
-): WorkSession {
+) {
   const spanMs = Date.parse(out.eventAt) - Date.parse(open.start.eventAt);
   const creditMs =
     policy !== null &&
@@ -124,7 +134,7 @@ function closeShift(
     open.longestBreakMs < policy.splitGapMinutes * MS_PER_MINUTE
       ? Math.min(open.breakMs, policy.allowanceMinutes * MS_PER_MINUTE)
       : 0;
-  return {
+  const session = {
     personId,
     workDate: localDate(open.start.eventAt, open.start.offsetMinutes),
     startedAt: open.start.eventAt,
@@ -134,6 +144,7 @@ function closeShift(
     breakMinutes: Math.round(open.breakMs / MS_PER_MINUTE),
     workedMinutes: Math.round((spanMs - open.breakMs + creditMs) / MS_PER_MINUTE),
   };
+  return { session, creditMs };
 }
 
 export function groupByPerson<T extends { personId: string }>(
@@ -156,6 +167,12 @@ export function groupByPerson<T extends { personId: string }>(
 export function projectWorkSessions(
   entries: readonly TimeEntryRecord[],
   policy: PaidBreakPolicy | null = null,
+  visit?: (
+    session: WorkSession,
+    entryId: string,
+    pauses: OpenShift["pauses"],
+    creditMs: number,
+  ) => void,
 ): WorkSession[] {
   const sessions: WorkSession[] = [];
   const byId = new Map(entries.map((e) => [e.entryId, e]));
@@ -165,30 +182,22 @@ export function projectWorkSessions(
     for (const e of ordered) {
       switch (e.entryKind) {
         case "in":
-          open = { start: e, breakMs: 0, longestBreakMs: 0, breakStartedAt: undefined };
+          open = { start: e, pauses: [], breakMs: 0, longestBreakMs: 0, breakStartedAt: undefined };
           break;
         case "break_start":
           if (open !== undefined) open.breakStartedAt = e.eventAt;
           break;
         case "break_end":
-          if (open !== undefined && open.breakStartedAt !== undefined) {
-            const pauseMs = Date.parse(e.eventAt) - Date.parse(open.breakStartedAt);
-            open.breakMs += pauseMs;
-            open.longestBreakMs = Math.max(open.longestBreakMs, pauseMs);
-            open.breakStartedAt = undefined;
-          }
+          if (open) finishBreak(open, e.eventAt);
           break;
         case "out":
           if (open !== undefined) {
-            if (
-              originalEntry(e, byId).extension?.authorKind === "automatic" &&
-              open.breakStartedAt !== undefined
-            ) {
-              const pauseMs = Date.parse(e.eventAt) - Date.parse(open.breakStartedAt);
-              open.breakMs += pauseMs;
-              open.longestBreakMs = Math.max(open.longestBreakMs, pauseMs);
+            if (originalEntry(e, byId).extension?.authorKind === "automatic") {
+              finishBreak(open, e.eventAt);
             }
-            sessions.push(closeShift(personId, open, e, policy));
+            const { session, creditMs } = closeShift(personId, open, e, policy);
+            sessions.push(session);
+            visit?.(session, originalEntry(open.start, byId).entryId, open.pauses, creditMs);
             open = undefined;
           }
           break;

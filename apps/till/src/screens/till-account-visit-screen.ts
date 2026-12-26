@@ -1,3 +1,4 @@
+import { clockDepartment } from "../widgets/clock-department.js";
 import { baseStyles, TickingClock } from "@waitron/ui";
 import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-count-badge.js";
@@ -62,6 +63,13 @@ export class TillAccountVisit extends LitElement {
     css`
       :host {
         display: block;
+      }
+      till-clock-in-screen {
+        block-size: 100dvh;
+        background: var(--wt-color-bg);
+      }
+      :host([kitchen]) till-clock-in-screen {
+        max-block-size: 80dvh;
       }
       wt-full-screen-panel::part(body) {
         grid-row: 2;
@@ -157,7 +165,7 @@ export class TillAccountVisit extends LitElement {
   @property({ type: Boolean }) clockingAvailable = true;
   @state() private view: View = "you";
   @state() private attendancePage = false;
-  #clockPage: SignInClockAction | false = false;
+  @state() private clockPage: SignInClockAction | false = false;
   @state() private shifts: readonly MyShift[] = [];
   @state() private telephone: string | null = null;
   #previousLocale = "";
@@ -175,8 +183,8 @@ export class TillAccountVisit extends LitElement {
     hoursAllowed: () => this.clockingAvailable,
     router: () => undefined,
     staff: () => this.staff,
-    clockPage: () => this.#clockPage,
-    setClockPage: (page) => (this.#clockPage = page),
+    clockPage: () => this.clockPage,
+    setClockPage: (page) => (this.clockPage = page),
     setAttendancePage: (page) => (this.attendancePage = page),
     logout: async () => this.done(),
     openHours: () => (this.view = "hours"),
@@ -237,6 +245,13 @@ export class TillAccountVisit extends LitElement {
 
   #open(view: View): void {
     this.#time.stopHours();
+    if (this.view === "department" && view === "you")
+      requestAnimationFrame(() =>
+        this.renderRoot
+          .querySelector("[data-tip-department]")
+          ?.shadowRoot?.querySelector("button")
+          ?.focus(),
+      );
     this.view = view;
     if (view === "hours") this.#time.openHours();
     if (view === "schedule" || view === "hours")
@@ -298,6 +313,7 @@ export class TillAccountVisit extends LitElement {
             )
           : nothing
       }
+      ${clockDepartment(clock, this.#time.clockActionBusy, () => this.#open("department"))}
       ${accountTimeRows(
         this.clockingAvailable
           ? floorHoursRows(this.#time.hoursBusy, this.#time.checkTimesCount, () =>
@@ -338,6 +354,7 @@ export class TillAccountVisit extends LitElement {
   #content() {
     switch (this.view) {
       case "you":
+        if (this.clockPage && !this.attendancePage) return this.#time.renderClockIn(this.clockPage);
         return this.#panel(
           this.attendancePage
             ? html`${this.#time.renderAttendanceEditors()}${this.#time.renderQuestions(this.#time.attendanceMessage(true))}`
@@ -367,6 +384,7 @@ export class TillAccountVisit extends LitElement {
         );
       default:
         return html`<till-own-account-editor
+          .time=${this.#time}
           .api=${this.api}
           .view=${this.view}
           .visitLocale=${this.visitLocale}

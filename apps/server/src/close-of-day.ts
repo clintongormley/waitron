@@ -68,6 +68,8 @@ import {
 import { CANCELLED } from "./cancelled-bill.js";
 import { issuedBillStanding, overpaidBy } from "./bill-payment-money.js";
 import { queueDailyReportMail } from "./daily-report-mail.js";
+import { tipOpenings } from "@waitron/workforce";
+import { saveTipOpenings } from "./tip-shares.js";
 import { DAILY_REPORT_MAIL_SETTINGS } from "./daily-report-mail-settings.js";
 import { raiseDishesNotSent } from "./dish-not-sent-alert.js";
 import { pinnedAt } from "./issue-moment.js";
@@ -872,14 +874,20 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
       if (cutShort || (queryAgain && !late)) return end();
       try {
         const { doc } = await readSettings(deps.db, DAILY_REPORT_MAIL_SETTINGS);
-        if (!doc.enabled) return end();
         const businessDay = businessDayAt(venueClock, new Date(queriedDayStart - 1));
+        const saved = await deps.db
+          .select({ day: tipOpenings.businessDay })
+          .from(tipOpenings)
+          .where(eq(tipOpenings.businessDay, businessDay))
+          .get();
+        if (saved && !doc.enabled) return end();
         await withTransaction(deps.db, async (tx) => {
           if (stopBeforeBill(holds, signal) !== undefined) {
             queryAgain = true;
             return;
           }
-          await queueDailyReportMail(tx, businessDay, reading, unfinished);
+          if (!saved) await saveTipOpenings(tx, venueClock, businessDay);
+          if (doc.enabled) await queueDailyReportMail(tx, businessDay, reading, unfinished);
         });
       } catch (error) {
         queryAgain = true;

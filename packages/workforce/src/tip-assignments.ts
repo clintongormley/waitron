@@ -1,0 +1,158 @@
+import { timeEntries } from "./schema/time-entries.js";
+import { shiftFor } from "./shift-for.js";
+import { listShiftsForPerson, type PersonShiftRow } from "./schedule-reads.js";
+import { tipAssignments, tipMembers } from "./schema/tip-sharing.js";
+import { nextDate } from "./record-dates.js";
+import { AppError, businessDayAt, type BusinessDayClock } from "@waitron/shared";
+import { and, asc, desc, sql, eq, gt, isNull, lte, or } from "drizzle-orm";
+import { readVenueClock, departments, type Transaction } from "@waitron/db";
+import type { ClockEventInput } from "./clocking.js";
+
+export function rotaAssignments(shifts: readonly PersonShiftRow[], start: number) {
+  const current = shiftFor(shifts, start);
+  if (!current) return [];
+  return shifts.slice(shifts.indexOf(current)).flatMap((shift) => {
+    const departments = shift.departmentId
+      ? [shift.departmentId]
+      : shift.stationId
+        ? null
+        : undefined;
+    return departments !== undefined
+      ? [{ at: shift === current ? 0 : Date.parse(shift.startsAt), departments }]
+      : [];
+  });
+}
+
+export async function clockTipOptions(
+  tx: Transaction,
+  personId: string,
+  at: Date,
+  clock: BusinessDayClock,
+) {
+  const from = businessDayAt(clock, at);
+  const shifts = await listShiftsForPerson(tx, {
+    personId,
+    from,
+    to: nextDate(nextDate(from)),
+  }).catch(() => []);
+  const assignments = rotaAssignments(
+    shifts.filter((s) => businessDayAt(clock, new Date(s.startsAt)) === from),
+    at.getTime(),
+  );
+
+  if (assignments[0]?.at === 0) return { assignments };
+  const lists = await listedDepartments(tx, personId, from);
+  if (lists.length < 2) return { assignments };
+  const [last] = await tx
+    .select({ changes: tipAssignments.changes })
+    .from(timeEntries)
+    .innerJoin(tipAssignments, eq(timeEntries.id, tipAssignments.entryId))
+    .where(
+      and(
+        eq(timeEntries.personId, personId),
+        sql`json_extract(${tipAssignments.changes}, '$[0].chosen') = 1`,
+      ),
+    )
+    .orderBy(desc(timeEntries.eventAt), desc(timeEntries.sequenceNo))
+    .limit(1);
+  const ids = last?.changes[0]?.departments;
+
+  if (!ids || !ids.every((id) => lists.some((d) => d.id === id)))
+    return { assignments, tipDepartments: lists };
+  return {
+    assignments,
+    tipDepartments: lists,
+    lastTipDepartment: ids.length === 1 ? ids[0] : ids.length === lists.length ? null : undefined,
+  };
+}
+
+export async function saveTipAssignments(
+  tx: Transaction,
+  entryId: string,
+  input: ClockEventInput & { tipDepartment?: string | null },
+  clock: BusinessDayClock,
+) {
+  const { assignments, tipDepartments } = await clockTipOptions(
+    tx,
+    input.personId,
+    new Date(input.at),
+    clock,
+  );
+  const choice = input.tipDepartment;
+  if (tipDepartments) {
+    if (choice === undefined || (choice !== null && !tipDepartments.some((d) => d.id === choice)))
+      throw new AppError("attendance.state_changed", {});
+    assignments.unshift({
+      at: 0,
+      departments: choice === null ? tipDepartments.map((d) => d.id) : [choice],
+    });
+  } else if (choice !== undefined) throw new AppError("attendance.state_changed", {});
+  // An empty list keeps a rota published later out of this shift. Dated membership still applies.
+  await tx.insert(tipAssignments).values({
+    entryId,
+    changes: assignments.map((a) => ({
+      ...a,
+      ...(a.at === 0 && tipDepartments ? { chosen: true } : {}),
+      by: input.recordedByPersonId ?? input.personId,
+      recordedAt: input.at,
+    })),
+  });
+}
+
+function listedDepartments(tx: Transaction, personId: string, from: string) {
+  return tx
+    .select({ id: departments.id, name: departments.name })
+    .from(tipMembers)
+    .innerJoin(departments, eq(departments.id, tipMembers.departmentId))
+    .where(
+      and(
+        eq(departments.active, true),
+        eq(tipMembers.personId, personId),
+        lte(tipMembers.from, from),
+        or(isNull(tipMembers.until), gt(tipMembers.until, from)),
+      ),
+    )
+    .orderBy(asc(departments.name), asc(departments.id));
+}
+
+export async function workingTipOptions(
+  tx: Transaction,
+  personId: string,
+  { entryId, eventAt }: { entryId: string; eventAt: string },
+  at: Date,
+  choice?: string | null,
+) {
+  const lists = await listedDepartments(
+    tx,
+    personId,
+    businessDayAt(await readVenueClock(tx), new Date(eventAt)),
+  );
+  if (lists.length < 2) return;
+  const [saved] = await tx.select().from(tipAssignments).where(eq(tipAssignments.entryId, entryId));
+  const changes = saved?.changes ?? [];
+  if (choice !== undefined) {
+    if (choice !== null && !lists.some((d) => d.id === choice)) return;
+    const minute = Math.floor(at.getTime() / 60000) * 60000;
+    changes.push({
+      at: minute,
+      departments: choice === null ? lists.map((d) => d.id) : [choice],
+      by: personId,
+      recordedAt: at.toISOString(),
+    });
+    changes.sort((a, b) => a.at - b.at);
+    await tx
+      .insert(tipAssignments)
+      .values({ entryId, changes })
+      .onConflictDoUpdate({ target: tipAssignments.entryId, set: { changes } });
+  }
+  const ids = changes.filter((c) => c.at <= at.getTime()).at(-1)?.departments;
+  const currentTipDepartment = ids?.length === 1 ? ids[0]! : null;
+  const options = { tipDepartments: lists, currentTipDepartment };
+  if (currentTipDepartment === null || lists.some((d) => d.id === currentTipDepartment))
+    return options;
+  const [assigned] = await tx
+    .select({ name: departments.name })
+    .from(departments)
+    .where(eq(departments.id, currentTipDepartment));
+  return { ...options, currentTipDepartmentName: assigned?.name };
+}

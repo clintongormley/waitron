@@ -1,13 +1,23 @@
+import * as venueService from "@waitron/venue-service";
+import * as scheduleReads from "./schedule-reads.js";
 import { setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
 import { sql } from "drizzle-orm";
 import { afterEach, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
-import { newId, withFoldedPersonChanges } from "@waitron/db";
+import {
+  departments,
+  kitchenStations,
+  staffRoles,
+  type Transaction,
+  newId,
+  withFoldedPersonChanges,
+} from "@waitron/db";
 import { seedNode } from "@waitron/db/testing/seed.js";
 import { persons } from "@waitron/identity";
 import { type BusinessDayClock } from "@waitron/shared";
 import { attendanceFixture } from "../test/attendance-fixture.js";
-import { seedAttendanceDay } from "../test/fixtures.js";
+import { shifts } from "./schema/shifts.js";
+import { insertRosterVersion, seedAttendanceDay } from "../test/fixtures.js";
 import * as api from "./index.js";
 import * as attendanceReads from "./attendance-reads.js";
 import * as recordReads from "./record-reads.js";
@@ -1110,6 +1120,31 @@ it("uses the paid policy for worker and manager hours while retaining raw pauses
   );
 });
 
+async function listWorker() {
+  await f.run(async (tx) => {
+    await tx.insert(departments).values({ id: "deli", name: "Deli", tradingName: "Deli" });
+    await api.saveTipChoice(tx, "deli", "2026-01-05", {
+      method: "hours",
+      from: "2026-01-05",
+      personIds: [f.personId],
+    });
+  });
+}
+
+async function minutesForDepartment(
+  tx: Transaction,
+  period: Parameters<typeof api.readTipMinutes>[1],
+  clock: BusinessDayClock,
+  policy: api.PaidBreakPolicy | null,
+  department: Parameters<typeof api.readTipMinutes>[4][number] = {
+    departmentId: "deli",
+    openings: new Map(),
+  },
+) {
+  const totals = await api.readTipMinutes(tx, period, clock, policy, [department]);
+  return totals.get(department.departmentId)!;
+}
+
 it("counts tip minutes on the trading day of clock-in and updates only after approval", async () => {
   await shift();
   await event("clockIn", "2026-01-06T01:00:00Z");
@@ -1117,9 +1152,10 @@ it("counts tip minutes on the trading day of clock-in and updates only after app
   await event("breakEnd", "2026-01-06T02:30:00Z");
   const end = await event("clockOut", "2026-01-06T05:00:00Z");
   await shift("2026-01-06");
+  await listWorker();
   const minutes = () =>
     f.run((tx) =>
-      api.readTipMinutes(tx, { start: "2026-01-05", end: "2026-01-06" }, clock, {
+      minutesForDepartment(tx, { start: "2026-01-05", end: "2026-01-06" }, clock, {
         thresholdMinutes: 180,
         allowanceMinutes: 15,
         splitGapMinutes: 60,
@@ -1131,19 +1167,221 @@ it("counts tip minutes on the trading day of clock-in and updates only after app
   expect(await minutes()).toEqual(new Map([["2026-01-05", new Map([[f.personId, 765]])]]));
 });
 
-it("never projects an unfinished shift into tip minutes", async () => {
+it("never projects an unfinished shift into department tip minutes", async () => {
   await event("clockIn", "2026-01-06T01:00:00Z");
   await event("breakStart", "2026-01-06T01:30:00Z");
   await event("breakEnd", "2026-01-06T01:40:00Z");
   await event("breakStart", "2026-01-06T03:00:00Z");
+  await listWorker();
   vi.setSystemTime(new Date("2026-01-06T03:30:00Z"));
   try {
     expect(
       await f.run((tx) =>
-        api.readTipMinutes(tx, { start: "2026-01-05", end: "2026-01-07" }, clock, null),
+        minutesForDepartment(tx, { start: "2026-01-05", end: "2026-01-07" }, clock, null),
       ),
     ).toEqual(new Map());
   } finally {
     vi.useRealTimers();
   }
+});
+
+async function assign(
+  tx: Transaction,
+  entryId: string,
+  rows: { at: number; departments: string[] }[],
+) {
+  const changes = rows.map((row) => ({ ...row, by: f.personId, recordedAt: now.toISOString() }));
+  await tx
+    .insert(api.tipAssignments)
+    .values({ entryId, changes })
+    .onConflictDoUpdate({ target: api.tipAssignments.entryId, set: { changes } });
+}
+
+it("counts a shared cook only during each service, but a single assignment for the whole shift", async () => {
+  const start = await event("clockIn", "2026-01-05T08:00:00Z");
+  await event("clockOut", "2026-01-05T20:00:00Z");
+  const count = (departmentId: string, departments = ["deli", "restaurant"]) =>
+    f.run(async (tx) => {
+      await assign(tx, start, [{ at: 0, departments }]);
+      const days = await minutesForDepartment(
+        tx,
+        { start: "2026-01-05", end: "2026-01-06" },
+        clock,
+        null,
+        {
+          departmentId,
+          openings: new Map([
+            [
+              "2026-01-05",
+              departmentId === "deli"
+                ? [
+                    { start: 240, end: 360 },
+                    { start: 720, end: 840 },
+                  ]
+                : [{ start: 240, end: 960 }],
+            ],
+          ]),
+        },
+      );
+      return days.get("2026-01-05")?.get(f.personId);
+    });
+  using moments = vi.spyOn(venueService, "serviceMomentAt");
+  expect(await count("deli")).toBe(240);
+  expect(moments.mock.calls.length).toBeLessThan(10);
+  expect(await count("restaurant")).toBe(720);
+  expect(await count("deli", ["deli"])).toBe(720);
+  expect(await count("restaurant", ["deli"])).toBeUndefined();
+});
+
+it("uses paid minutes on the earliest breaks in the department where each break began", async () => {
+  const start = await event("clockIn", "2026-01-05T08:00:00Z");
+  await event("breakStart", "2026-01-05T09:00:00Z");
+  await event("breakEnd", "2026-01-05T09:10:00Z");
+  await event("breakStart", "2026-01-05T10:00:00Z");
+  await event("breakEnd", "2026-01-05T10:20:00Z");
+  await event("clockOut", "2026-01-05T16:00:00Z");
+  await f.run((tx) =>
+    assign(tx, start, [
+      { at: 0, departments: ["deli"] },
+      { at: Date.parse("2026-01-05T10:02:00Z"), departments: ["restaurant"] },
+    ]),
+  );
+  const correction = await request(start, "2026-01-05T07:30:00Z");
+  await send({ action: "approve", itemId: correction.entryIds[0]! }, f.manager);
+  const count = (departmentId: string) =>
+    f.run(async (tx) => {
+      const days = await minutesForDepartment(
+        tx,
+        { start: "2026-01-05", end: "2026-01-06" },
+        clock,
+        { thresholdMinutes: 360, allowanceMinutes: 15, splitGapMinutes: 90 },
+        {
+          departmentId,
+          openings: new Map(),
+        },
+      );
+      return days.get("2026-01-05")?.get(f.personId);
+    });
+  expect(await count("deli")).toBe(155);
+  expect(await count("restaurant")).toBe(340);
+});
+
+it("counts both occurrences of an open half hour after midnight on the clock-in trading day", async () => {
+  const start = await event("clockIn", "2026-10-24T21:00:00Z", 120);
+  await event("clockOut", "2026-10-25T05:00:00Z", 60);
+  await f.run((tx) => assign(tx, start, [{ at: 0, departments: ["deli", "restaurant"] }]));
+  const minutes = (openings: Map<string, { start: number; end: number }[]>) =>
+    f.run((tx) =>
+      minutesForDepartment(tx, { start: "2026-10-24", end: "2026-10-25" }, clock, null, {
+        departmentId: "deli",
+        openings,
+      }),
+    );
+  const day = "2026-10-24";
+  expect(
+    (await minutes(new Map([[day, [{ start: 1260, end: 1290 }]]]))).get(day)?.get(f.personId),
+  ).toBe(60);
+  expect(await minutes(new Map([[day, []]]))).toEqual(new Map());
+  expect((await minutes(new Map())).get(day)?.get(f.personId)).toBe(480);
+  expect(await minutes(new Map([[day, [{ start: 0, end: 60 }]]]))).toEqual(new Map());
+});
+
+it.each(["legacy", "published", "later"])("prep and late work, rota: %s", async (when) => {
+  const saved = when === "published";
+  if (when !== "legacy") await shift("2026-01-04");
+  if (when === "legacy") {
+    await event("clockIn", "2026-01-05T22:00:00Z");
+    await event("clockOut", "2026-01-06T03:00:00Z");
+  }
+  await listWorker();
+  await f.run(async (tx) => {
+    if (when === "later") {
+      await f.backend.clockIn(tx, { ...f.event("2026-01-05T22:00:00Z"), clock });
+      await f.backend.clockOut(tx, f.event("2026-01-06T03:00:00Z"));
+    }
+    await tx.insert(departments).values({ id: "bar", name: "Bar", tradingName: "Bar" });
+    await api.saveTipChoice(tx, "bar", "2026-01-05", {
+      method: "hours",
+      from: "2026-01-05",
+      personIds: [f.personId],
+    });
+    if (saved) {
+      const at = new Date("2026-01-05T22:00:00Z");
+      const rota = vi
+        .spyOn(scheduleReads, "listShiftsForPerson")
+        .mockRejectedValueOnce(new Error("rota unavailable"));
+      expect(
+        (await api.clockTipOptions(tx, f.personId, at, clock)).tipDepartments?.map((d) => d.id),
+      ).toEqual(["bar", "deli"]);
+      rota.mockRestore();
+    }
+    await tx.insert(kitchenStations).values({ id: "prep", name: "Prep" });
+    await tx.insert(staffRoles).values({ id: "cook", name: "Cook" });
+    const rosterVersionId = await insertRosterVersion(tx, {});
+    await tx.run(
+      sql`update roster_versions set status='published', published_at='2026-01-01T00:00:00Z' where id=${rosterVersionId}`,
+    );
+    const common = {
+      rosterVersionId,
+      personId: f.personId,
+      staffRoleId: "cook",
+      startsOffsetMinutes: 60,
+      endsOffsetMinutes: 60,
+    };
+    await tx.insert(shifts).values([
+      {
+        ...common,
+        departmentId: "bar",
+        startsAt: "2026-01-05T23:00:00Z",
+        endsAt: "2026-01-06T00:00:00Z",
+      },
+      {
+        ...common,
+        stationId: "prep",
+        startsAt: "2026-01-06T00:00:00Z",
+        endsAt: "2026-01-06T01:00:00Z",
+      },
+      {
+        ...common,
+        departmentId: "deli",
+        startsAt: "2026-01-06T02:00:00Z",
+        endsAt: "2026-01-06T02:30:00Z",
+      },
+    ]);
+    if (saved) {
+      await f.backend.clockIn(tx, { ...f.event("2026-01-05T22:00:00Z"), clock });
+      await tx.delete(shifts).where(eq(shifts.rosterVersionId, rosterVersionId));
+      await f.backend.clockOut(tx, f.event("2026-01-06T03:00:00Z"));
+      await tx.insert(shifts).values({
+        ...common,
+        departmentId: "bar",
+        startsAt: "2026-01-06T08:00:00Z",
+        endsAt: "2026-01-06T09:00:00Z",
+      });
+      const next = await api.clockTipOptions(
+        tx,
+        f.personId,
+        new Date("2026-01-06T03:15:00Z"),
+        clock,
+      );
+      expect(next.tipDepartments?.map((d) => d.id)).toEqual(["bar", "deli"]);
+      expect(next.lastTipDepartment).toBeUndefined();
+    }
+    const start = (await tx.select().from(api.timeEntries)).find(
+      (e) => e.entryKind === "in" && e.eventAt.startsWith("2026-01-05"),
+    )!.id;
+    const count = async (departmentId: string) =>
+      (
+        await minutesForDepartment(tx, { start: "2026-01-05", end: "2026-01-06" }, clock, null, {
+          departmentId,
+          openings: new Map(),
+        })
+      )
+        .get("2026-01-05")
+        ?.get(f.personId);
+    expect(await count("deli")).toBe(when === "later" ? 300 : 180);
+    expect(await count("bar")).toBe(when === "later" ? 300 : 240);
+    await assign(tx, start, [{ at: 0, departments: ["deli"] }]);
+    expect(await count("deli")).toBe(300);
+  });
 });

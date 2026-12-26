@@ -33,6 +33,7 @@ const controllers: ClockingController[] = [];
 function fixture(connection?: TillLiveConnection) {
   const api = {
     getClockState: vi.fn().mockResolvedValue(clock()),
+    changeClockDepartment: vi.fn(),
     clockIn: vi.fn().mockResolvedValue(clock("working", "in")),
     clockOut: vi.fn().mockResolvedValue(clock("out", "out")),
     startBreak: vi.fn().mockResolvedValue(clock("on_break", "break")),
@@ -186,6 +187,21 @@ describe("ClockingController", () => {
     await f.controller.refresh();
     expect(f.settled.mock.calls).toEqual([["in", clock("working", "saved")]]);
     expect(f.api.clockIn).toHaveBeenCalledTimes(1);
+  });
+
+  it("polls again after losing a department answer and the next read", async () => {
+    const f = fixture();
+    const before = clock("working", "entry");
+    const after = { ...before, currentTipDepartment: "deli" };
+    f.api.getClockState
+      .mockResolvedValueOnce(before)
+      .mockRejectedValueOnce(new TypeError())
+      .mockResolvedValueOnce(after);
+    f.api.changeClockDepartment.mockRejectedValue(new TypeError());
+    await f.controller.start("ana");
+    expect(await f.controller.act("department", "deli")).toBeNull();
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(f.snapshot().state).toEqual(after);
   });
 
   it.each([clock("out", "unchanged"), clock("working", "before")])(

@@ -1,3 +1,4 @@
+import { ClockingController } from "../state/clocking.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TillApi } from "./client.js";
 import { ServerRouter, withServerTarget } from "./server-router.js";
@@ -99,3 +100,63 @@ describe("own clock client", () => {
     expect(fetcher.mock.calls).toHaveLength(1);
   });
 });
+
+it.each(["bar", null])("posts the clock-in department answer %s", async (tipDepartment) => {
+  const fetcher = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({ ...state, state: "out", lastEntryId: "previous", shiftStart: null }),
+      ),
+    )
+    .mockResolvedValueOnce(new Response(JSON.stringify(state)));
+  const controller = new ClockingController(
+    new TillApi("https://box.test", fetcher),
+    vi.fn(),
+    vi.fn(),
+  );
+  try {
+    await controller.start("operator");
+    await controller.act("in", tipDepartment);
+    expect(JSON.parse(String(fetcher.mock.calls[1]?.[1]?.body))).toEqual({
+      expectedEntryId: "previous",
+      tipDepartment,
+    });
+  } finally {
+    controller.stop();
+  }
+});
+
+it.each([
+  ["deli", "deli", true],
+  [null, null, true],
+  [null, "bar", false],
+] as const)(
+  "checks a lost department change to %s against %s on break",
+  async (tipDepartment, currentTipDepartment, confirmed) => {
+    const before = { ...state, state: "on_break", currentTipDepartment: "bar" };
+    const after = { ...before, currentTipDepartment };
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json(before))
+      .mockRejectedValueOnce(new TypeError("response lost"))
+      .mockResolvedValueOnce(Response.json(after));
+    const controller = new ClockingController(new TillApi("", fetcher), vi.fn(), vi.fn());
+    try {
+      await controller.start("operator");
+      const result = await controller.act("department", tipDepartment);
+      expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
+        "/api/clock/state",
+        "/api/clock/department",
+        "/api/clock/state",
+      ]);
+      expect(fetcher.mock.calls[1]?.[1]).toMatchObject({
+        method: "POST",
+        body: JSON.stringify({ expectedEntryId: "entry", tipDepartment }),
+      });
+      expect(result).toEqual(confirmed ? after : null);
+    } finally {
+      controller.stop();
+    }
+  },
+);

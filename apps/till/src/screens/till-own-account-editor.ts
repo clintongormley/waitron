@@ -1,3 +1,5 @@
+import { departmentChoice } from "@waitron/workforce/department-choice";
+import type { TillOwnTime } from "./till-own-time.js";
 import { MIN_PIN_LENGTH, SUPPORTED_LOCALES, isValidTelephone } from "@waitron/shared";
 import { baseStyles, formMessage, formMessageStyles } from "@waitron/ui";
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
@@ -19,7 +21,7 @@ import "@waitron/ui/src/components/wt-menu-row.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import "../widgets/numeric-pad.js";
 
-export type OwnAccountSetting = "pin" | "language" | "phone";
+export type OwnAccountSetting = "pin" | "language" | "phone" | "department";
 const pinPrompts = ["visit.current_pin", "visit.new_pin", "visit.repeat_pin"] as const;
 
 export const accountGroupStyles = css`
@@ -86,6 +88,12 @@ export class TillOwnAccountEditor extends LitElement {
         block-size: 100%;
         ${menuPanelButtonStyles}
       }
+      .departments {
+        display: grid;
+        gap: var(--wt-space-2);
+        --wt-menu-row-label-size: var(--wt-menu-row-default-label-size);
+        --wt-menu-row-height: calc(var(--wt-tap-min) + var(--wt-space-2));
+      }
       .editor wt-button::part(button) {
         justify-content: center;
       }
@@ -125,6 +133,8 @@ export class TillOwnAccountEditor extends LitElement {
     `,
   ];
 
+  @property({ attribute: false }) time?: TillOwnTime;
+  #assignment?: TillOwnTime["clockState"];
   @property({ attribute: false }) visitLocale?: string;
   @property({ attribute: false }) api!: TillApi;
   @property({ attribute: false }) view!: OwnAccountSetting;
@@ -148,6 +158,7 @@ export class TillOwnAccountEditor extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    if (this.view === "department") this.#assignment = this.time?.clockState;
     if (this.view === "phone") this.draft = this.telephone ?? "";
   }
 
@@ -259,6 +270,30 @@ export class TillOwnAccountEditor extends LitElement {
 
   #content() {
     switch (this.view) {
+      case "department": {
+        const { tipDepartments: choices, currentTipDepartment: current } = this.#assignment!;
+        return this.#editor(
+          t("clock.department"),
+          html`<div class="departments" data-keep-open>
+              ${departmentChoice(
+                choices!,
+                t(choices!.length === 2 ? "clock.both" : "clock.all"),
+                current,
+                async (id) => {
+                  if (id === current) return this.done();
+                  this.error = "";
+                  this.busy = true;
+                  const failure = await this.time!.changeDepartment(id);
+                  this.busy = false;
+                  if (failure) this.error = t(failure, this.visitLocale);
+                  else this.done();
+                },
+                this.busy,
+              )}
+            </div>
+            ${formMessage(this.error)}`,
+        );
+      }
       case "language":
         return this.#editor(
           t("shell.language"),

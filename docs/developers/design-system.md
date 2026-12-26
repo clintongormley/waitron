@@ -1489,7 +1489,9 @@ the mark, a tap on the dropdown's trigger closes the sheet, as any action does.
 
 For **You**, give `accountTimeRows` the available hours and schedule actions and
 `accountSettingsRows` the callback that opens a setting. Pass `undefined` for Phone while
-details are unavailable, or `null` for a known empty number. In `till-own-account-editor`,
+details are unavailable, or `null` for a known empty number. Use `clockDepartment` for the
+separate row above My hours. Pass the same `TillOwnTime` instance to the Department editor
+as `time` so it uses the visit’s or operator’s clock. In `till-own-account-editor`,
 `done` closes the editor, `phoneSaved` receives the saved value, and `pinChanged` ends
 the local sign-in. The `signedIn` editor opens full screen and passes a language pick to the
 till's leave check. Open signed-in Change PIN from the shell after its sign-out check, so an

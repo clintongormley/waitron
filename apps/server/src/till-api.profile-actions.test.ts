@@ -620,6 +620,7 @@ const EXTERNAL_ACTION_ROUTES: readonly RouteGroup[] = [
       "POST /api/clock/out",
       "POST /api/clock/break-start",
       "POST /api/clock/break-end",
+      "POST /api/clock/department",
     ],
   },
   {

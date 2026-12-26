@@ -11,6 +11,10 @@ export interface TillClockState {
   state: TillClockStatus;
   lastEntryId: string | null;
   firstClockIn: boolean;
+  currentTipDepartmentName?: string;
+  currentTipDepartment?: string | null;
+  lastTipDepartment?: string | null;
+  tipDepartments?: { id: string; name: string }[];
   shiftStart: { eventAt: string; offsetMinutes: number } | null;
   breakStart: { eventAt: string; offsetMinutes: number } | null;
 }
@@ -30,11 +34,15 @@ const liveEntry = sql`(${timeEntries.entryKind} in ('in','out','break_start','br
 const liveKind = sql<LiveKind>`case when ${timeEntries.entryKind} = 'correction'
   then ${timeEntries.missingEntryKind} else ${timeEntries.entryKind} end`;
 
+export interface ClockRead {
+  state: TillClockState;
+  clockIn?: { entryId: string; eventAt: string };
+}
 export async function readTillClockState(
   tx: Transaction,
   scope: { personId: string },
   at: Date,
-): Promise<{ state: TillClockState; clockInAt: string | undefined }> {
+): Promise<ClockRead> {
   const clock = await readVenueClock(tx);
   const businessDay = businessDayAt(clock, at);
   const bounds = businessDayBounds(clock, businessDay);
@@ -78,6 +86,6 @@ export async function readTillClockState(
           ? { eventAt: latest.eventAt, offsetMinutes: latest.offsetMinutes }
           : null,
     },
-    clockInAt: clockIn?.eventAt,
+    clockIn,
   };
 }

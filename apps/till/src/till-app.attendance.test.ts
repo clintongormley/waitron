@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, openTillMore } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { en } from "./i18n/strings.js";
@@ -25,7 +25,7 @@ import {
 import type { AttendanceCommandResult, AttendanceInbox } from "./api/client.js";
 import type { TimeEntryRecord } from "@waitron/workforce/projection";
 import type { TillClockState } from "./api/attendance-api.js";
-import { ServerRouter } from "./api/server-router.js";
+import { NO_BOX_ANSWERING, ServerRouter } from "./api/server-router.js";
 import type { TillApp } from "./till-app.js";
 import type { AttendanceQuestions } from "@waitron/workforce/attendance-questions";
 
@@ -103,6 +103,107 @@ describe("till attendance at sign-in and Clock in", () => {
     expect(row.getAttribute("aria-label")).toBe(`${t("hours.mine")} 1`);
     expect(row.querySelector("wt-count-badge")!.tone).toBe("warning");
     expect(f.api.clockIn).not.toHaveBeenCalled();
+  });
+
+  const tipDepartments = [
+    { id: "bar", name: "Bar" },
+    { id: "deli", name: "Deli" },
+  ];
+  it("keeps the assigned department visible after refusal and lets staff retry", async () => {
+    const state = { ...clockState("working", "in"), tipDepartments, currentTipDepartment: "bar" };
+    const f = await clockApp({ state });
+    const retry = deferred<TillClockState>();
+    f.api.changeClockDepartment
+      .mockRejectedValueOnce(new Error())
+      .mockReturnValueOnce(retry.promise)
+      .mockResolvedValue({ ...state, currentTipDepartment: "deli" });
+    await signIn(f.el);
+    await working(f.el);
+    const menu = await openTillMore(f.el.shadowRoot!.querySelector("till-shell")!, "you");
+    const row = menu.querySelector<HTMLElementTagNameMap["wt-menu-row"]>(
+      "wt-menu-row[data-tip-department]",
+    )!;
+    await userEvent.click(row);
+    const deli = page.getByText("Deli", { exact: true });
+    await deli.click();
+    await expect.element(page.getByText(en["first_read.failed"]), { timeout: 1500 }).toBeVisible();
+    await expect.element(deli).toBeVisible();
+    expect(row.value).toBe("Bar");
+    await deli.click();
+    await expect.element(page.getByText(en["first_read.failed"])).not.toBeInTheDocument();
+    retry.reject({ code: NO_BOX_ANSWERING });
+    await vi.waitFor(() =>
+      expect(menu.querySelector("till-own-account-editor")!.shadowRoot!.textContent).toContain(
+        en["server.none_answering"],
+      ),
+    );
+    await deli.click();
+    await vi.waitFor(() => expect(row.value).toBe("Deli"));
+  });
+
+  it("changes to Both in the signed-in You menu", async () => {
+    const state = { ...clockState("working", "in"), tipDepartments, currentTipDepartment: "bar" };
+    const f = await clockApp({ state });
+    f.api.changeClockDepartment.mockResolvedValue({ ...state, currentTipDepartment: null });
+    await signIn(f.el);
+    await working(f.el);
+    const menu = await openTillMore(f.el.shadowRoot!.querySelector("till-shell")!, "you");
+    const row = menu.querySelector<HTMLElementTagNameMap["wt-menu-row"]>(
+      "wt-menu-row[data-tip-department]",
+    );
+    expect(row?.value).toBe("Bar");
+    await userEvent.click(row!);
+    const choices = menu
+      .querySelector("till-own-account-editor")!
+      .shadowRoot!.querySelectorAll("wt-choice-tile");
+    expect(choices[0]?.selected).toBe(true);
+    await userEvent.click(choices[2]!);
+    await vi.waitFor(() => expect(row?.value).toBe("Both"));
+    await vi.waitFor(() => expect(row!.matches(":focus-within")).toBe(true));
+  });
+
+  it("keeps the chosen tip department through Answer later", async () => {
+    const f = await clockApp({ state: { ...clockState(), tipDepartments } });
+    f.api.getAttendanceInbox.mockResolvedValue(inbox());
+    await signIn(f.el);
+    await vi.waitFor(() =>
+      expect(clockPage(f.el)?.shadowRoot?.querySelectorAll("wt-choice-tile")).toHaveLength(3),
+    );
+    const root = clockPage(f.el)!.shadowRoot!;
+    expect(
+      getComputedStyle(root.querySelector("wt-choice-tile")!.shadowRoot!.querySelector("button")!)
+        .fontSize,
+    ).toBe("16px");
+    expect(root.querySelector("wt-button")!.disabled).toBe(true);
+    await userEvent.click(root.querySelectorAll("wt-choice-tile")[1]!);
+    await askAtClockIn(f);
+    await questionButton(f.el, "[data-cancel]");
+    await working(f.el);
+    expect(f.api.clockIn).toHaveBeenCalledWith(
+      null,
+      expect.objectContaining({ tipDepartment: "deli" }),
+    );
+  });
+
+  it("opens the department question from the menu and remembers Both", async () => {
+    const f = await clockApp({
+      state: { ...clockState(), tipDepartments, lastTipDepartment: null },
+    });
+    await signIn(f.el);
+    await pageButton(f.el, "[data-cancel]");
+    await working(f.el);
+    await shellAction(f.el, '[data-clock-action="in"]');
+    await vi.waitFor(() =>
+      expect(clockPage(f.el)?.shadowRoot?.querySelectorAll("wt-choice-tile")[2]?.selected).toBe(
+        true,
+      ),
+    );
+    await pageButton(f.el, "[data-clock-in]");
+    await working(f.el);
+    expect(f.api.clockIn).toHaveBeenCalledWith(
+      null,
+      expect.objectContaining({ tipDepartment: null }),
+    );
   });
 
   it("Clock in on the sign-in prompt asks first, and Answer later goes on to the clock-in", async () => {

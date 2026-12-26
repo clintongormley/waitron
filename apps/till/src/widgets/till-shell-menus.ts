@@ -216,6 +216,7 @@ export function floorMenu(
             rows: shell.ownAccount
               ? html`<till-signed-in-account
                   .account=${shell.ownAccount}
+                  .clock=${shell.clockAvailable ? shell.clockState : null}
                   .displayName=${shell.operatorName}
                   .rows=${rows}
                   .openPin=${context.openPin}

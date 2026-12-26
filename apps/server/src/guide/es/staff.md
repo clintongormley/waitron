@@ -407,6 +407,10 @@ inicio de sesión no cuenta como uso de la caja. Si inicias sesión durante un d
 **Terminar descanso** para reanudar el trabajo, o **Ahora no** para abrir el TPV; ese inicio de
 sesión cuenta como uso de la caja.
 
+Si al fichar la entrada Waitron te pregunta dónde trabajas, elige tu departamento. Elige **Ambos**
+o **Todos** si trabajas en todos los de la lista. Si cambias de departamento durante el turno,
+abre **Tú** y pulsa **Departamento**. El cambio cuenta para el reparto de propinas desde ese minuto.
+
 Si Waitron tiene preguntas sobre tus fichajes, **Comprueba tus horas** aparece al pulsar
 **Fichar entrada**. Pulsa **Es correcto** si la salida que añadió Waitron es correcta, o
 **Corregir mis horas** para cambiar o añadir un fichaje. Si Waitron pregunta por una vez que usaste

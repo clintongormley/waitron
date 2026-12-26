@@ -18,6 +18,8 @@ export interface ListShiftsForPersonInput {
 }
 
 export interface PersonShiftRow {
+  departmentId?: string;
+  stationId?: string;
   id: string;
   startsAt: string;
   startsOffsetMinutes: number;
@@ -59,7 +61,18 @@ export async function listShiftsForPerson(
   tx: Transaction,
   input: ListShiftsForPersonInput,
 ): Promise<PersonShiftRow[]> {
+  return (await publishedShifts(tx, input, input.personId)).map(({ shift }) => shift);
+}
+
+export async function publishedShifts(
+  tx: Transaction,
+  input: { from: string; to: string },
+  personId: string | null,
+) {
   const { rows } = await tx.execute<{
+    person_id: string;
+    department_id: string | null;
+    station_id: string | null;
     id: string;
     starts_at: string;
     starts_offset_minutes: number;
@@ -67,22 +80,27 @@ export async function listShiftsForPerson(
     ends_offset_minutes: number;
     roster_version_id: string;
   }>(sql`
-    select shifts.id, starts_at, starts_offset_minutes, ends_at,
+    select shifts.id, person_id, department_id, station_id, starts_at, starts_offset_minutes, ends_at,
       ends_offset_minutes, roster_version_id
     from shifts
     join roster_versions rv on rv.id = shifts.roster_version_id and rv.status = 'published'
-    where person_id = ${input.personId}
+    where ${personId === null ? sql`1` : sql`person_id = ${personId}`}
       and ${shiftLocalDate} >= ${input.from}
       and ${shiftLocalDate} < ${input.to}
     order by starts_at`);
   return rows.map((r) => ({
-    id: r.id,
-    startsAt: r.starts_at,
-    startsOffsetMinutes: r.starts_offset_minutes,
-    endsAt: r.ends_at,
-    endsOffsetMinutes: r.ends_offset_minutes,
-    description: null,
-    rosterVersionId: r.roster_version_id,
+    personId: r.person_id,
+    shift: {
+      ...(r.department_id === null ? {} : { departmentId: r.department_id }),
+      ...(r.station_id === null ? {} : { stationId: r.station_id }),
+      id: r.id,
+      startsAt: r.starts_at,
+      startsOffsetMinutes: r.starts_offset_minutes,
+      endsAt: r.ends_at,
+      endsOffsetMinutes: r.ends_offset_minutes,
+      description: null,
+      rosterVersionId: r.roster_version_id,
+    },
   }));
 }
 
