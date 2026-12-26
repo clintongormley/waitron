@@ -287,7 +287,10 @@ export class SetupDriveBackups extends LitElement {
           ?required=${this.required}
           ?disabled=${this.disabled}
           .checked=${live(sameBackupFile(this.file, choice))}
-          @change=${() => this.#choose(choice, false)}
+          @change=${() => {
+            this.#upload.dropRefusal();
+            this.#choose(choice, false);
+          }}
         />
         <span class="first">
           ${
@@ -362,7 +365,9 @@ export class SetupDriveBackups extends LitElement {
           ?disabled=${this.disabled}
           ?loading=${this.looking}
           @click=${() => {
-            if (!this.looking && !this.disabled) void this.#look(false);
+            if (this.looking || this.disabled) return;
+            this.#upload.dropRefusal();
+            void this.#look(false);
           }}
           >${t("restore.drive.look_again")}</wt-button
         >

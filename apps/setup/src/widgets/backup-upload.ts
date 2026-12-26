@@ -105,6 +105,12 @@ export class BackupUpload implements ReactiveController {
     this.#host.requestUpdate();
   }
 
+  /** The person did something else with the list. */
+  dropRefusal(): void {
+    this.#refusal = undefined;
+    this.#host.requestUpdate();
+  }
+
   async #send(file: File): Promise<void> {
     const sending = { stop: new AbortController(), sent: 0, total: file.size };
     const { signal } = sending.stop;

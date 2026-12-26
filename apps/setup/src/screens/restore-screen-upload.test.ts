@@ -125,10 +125,22 @@ describe("Restore from backup with a file sent from the browser", () => {
       expect(timesShown(page.el.shadowRoot!, CHANGED)).toBe(1);
       expect(page.reviewButton().disabled).toBe(false);
 
-      chooseDriveFile(page.el, DRIVE_BACKUP);
+      // Either of the person's next steps takes the sentence away: another file, or Review and Back.
+      if (now === "mine") chooseDriveFile(page.el, DRIVE_BACKUP);
+      else {
+        page.reviewButton().click();
+        const back = await vi.waitUntil(() =>
+          page.el
+            .shadowRoot!.querySelector("setup-recovery-copy")!
+            .shadowRoot!.querySelector("setup-restore-check")
+            ?.shadowRoot!.querySelector<HTMLElement>("[data-test=back]"),
+        );
+        back.click();
+        await vi.waitFor(() => expect(page.list()).not.toBeNull());
+      }
       await page.el.updateComplete;
       await page.list().updateComplete;
-      expect(page.inList("notice")).toBeNull();
+      expect(timesShown(page.el.shadowRoot!, CHANGED)).toBe(0);
     },
   );
 });

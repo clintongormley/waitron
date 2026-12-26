@@ -8,6 +8,7 @@ import "./drive-backups.js";
 import {
   DEVICE_BACKUP,
   DRIVE_BACKUP,
+  OLDER_DRIVE_BACKUP,
   cleanupWidgets,
   driveChoice,
   expectNoA11yViolations,
@@ -80,6 +81,10 @@ async function mount(held: UploadedBackup | null, props: Partial<SetupDriveBacku
     checked: () =>
       [...root.querySelectorAll<HTMLInputElement>("input[type=radio]")].map((r) => r.checked),
     lookAgain: () => (find("look-again")!.click(), shows("looking", false)),
+    chooseLastRow: () => {
+      [...root.querySelectorAll<HTMLInputElement>("input[type=radio]")].at(-1)!.click();
+      return el.updateComplete;
+    },
     choose: (file = DEVICE_BACKUP, then = "sending") => {
       chooseFiles(root.querySelector("wt-file-input")!, file);
       return shows(then, true);
@@ -226,7 +231,7 @@ describe("sending a backup file", () => {
     ["setup.start_again_incomplete", "shell.restore.first_setup_held"],
     ["setup.request_invalid", "restore.drive.list_failed"],
   ] as const)("a refusal is shown under the list until the next try: %s", async (code, words) => {
-    const list = await mount(null);
+    const list = await mount(null, { list: fakeDriveList(DRIVE_BACKUP, OLDER_DRIVE_BACKUP) });
     list.changes.length = 0;
     await list.choose();
     await list.refuse(code);
@@ -234,8 +239,14 @@ describe("sending a backup file", () => {
     expect(list.find("upload-refusal")!.getAttribute("role")).toBe("alert");
     expect(list.sending).toEqual([true, false]);
     expect(list.changes).toEqual([]);
-    await list.choose();
-    expect(list.find("upload-refusal")).toBeNull();
+    for (const next of [list.lookAgain, list.chooseLastRow, list.choose]) {
+      await next();
+      expect(list.find("upload-refusal")).toBeNull();
+      if (next === list.choose) continue;
+      await list.choose();
+      await list.refuse(code);
+      expect(list.find("upload-refusal")).not.toBeNull();
+    }
   });
 
   it("sends nothing of a file that is not a backup", async () => {

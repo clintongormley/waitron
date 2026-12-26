@@ -250,6 +250,7 @@ export class SetupRestoreScreen extends LitElement {
       void this.feedback.focus(this.shadowRoot!);
       return;
     }
+    this.fileChanged = false;
     void this.#return.copy?.review();
   }
 
