@@ -1744,6 +1744,24 @@ it.each([null, [], {}, { extra: [] }, { records: [false] }])(
   },
 );
 
+it.each(["open", "placed", "settled", "abandoned", "paid", null])(
+  "takes a batch whose bill was %s on the old box only when a bill can be so",
+  async (status) => {
+    const source = await original("Source", 1, copyBase);
+    const returned = await withTransaction(suite.db, (tx) =>
+      readReturnedOriginals(tx, source.nodeId),
+    );
+    returned.orders = [{ id: "bill", status }];
+    const received = withTransaction(receiver.db, (tx) =>
+      receiveReturnedOriginals(tx, source.nodeId, returned, new Date("2026-07-20T17:22:00.000Z")),
+    );
+    if (status !== null && status !== "paid")
+      return expect(await received).toEqual({ complete: true });
+    await expect(received).rejects.toMatchObject({ code: "fiscal.return_invalid" });
+    expect(receiver.db.all(sql`select id from verifactu_records`)).toEqual([]);
+  },
+);
+
 it("batches pending refund recovery anchors and preserves receiver progress on replay", async () => {
   const source = await original("Source", 1, copyBase);
   const order = await seedWorkingOrder(suite.db, {

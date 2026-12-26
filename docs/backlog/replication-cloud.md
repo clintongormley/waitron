@@ -337,6 +337,18 @@ after an emergency switch, the alert may show too little or never appear.
 If both boxes have a pending refund for the same card charge, later batches wait for the local
 refund to settle and the old box to retry.
 
+A return takes a bill in any state the old box left it in while a card refund waited (A2467).
+If the main box never held the bill, it is stored as settled, with no dishes. Still open (run,
+26 December 2026):
+
+- The refund then finishes, but no correction is filed and no alert is raised: 12.00 went back on a
+  37.00 receipt that still says 37.00. The same happens to a refund by **Give money back**.
+- If both boxes took money for one bill and the old box's refund still waited, the batch with that
+  bill is stored, but the old box sends no later batch. 8 of its 26 invoices never arrived.
+- If staff on the main box have the same unpaid bill reopened when the old box returns a payment for
+  it, the return is refused until they close it. The old box's next try then went through.
+- A refund waiting on a payment not yet on a receipt, as on a part-paid bill, does not come back.
+
 **Automatic duplicate identification:** agree which returned invoices count as duplicates before
 planning it; no matching rule has been agreed. This is the remaining replication entry requested
 by the watcher on 14 November at 00:48. Acknowledgement, responsibility and resolution stay

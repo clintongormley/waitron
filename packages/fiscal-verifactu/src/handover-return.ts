@@ -11,6 +11,7 @@ import {
   saleReissues,
   triggerRaised,
   UNIQUE_VIOLATION,
+  workingOrders,
   type Transaction,
 } from "@waitron/db";
 import { refundFigure, paymentFigures } from "./handover-return-figures.js";
@@ -185,7 +186,6 @@ export async function readReturnedOriginals(
       join refunds r on r.provider = p.provider and r.provider_payment_ref = p.payment_ref
       where r.sale_id in ${saleIds} and r.state = 'pending'
   ) order by id`);
-  // The receiver opens its own cases from the returned delivery evidence.
   const deliveries = tx.all<ReturnRow>(sql`select e.registro_id, e.estado, e.intentos,
     e.proximo_intento_en, e.incidencia, e.technical_incidence, e.csv, e.codigo_error,
     e.mensaje_error, e.enviado_en, e.confirmado_en, e.reconciled_resubmit_at
@@ -356,7 +356,7 @@ export async function receiveReturnedOriginals(
     throw new AppError("fiscal.return_invalid", { reason: "batch exceeds bounds" });
   if (
     returned.refunds.some((row) => row.state !== "completed" && row.state !== "pending") ||
-    returned.orders.some((row) => row.status !== "settled")
+    returned.orders.some((row) => !workingOrders.status.enumValues.includes(row.status as never))
   )
     throw new AppError("fiscal.return_invalid", { reason: "invalid refund or order state" });
   for (const sale of returned.sales) {
@@ -447,8 +447,7 @@ export async function receiveReturnedOriginals(
   const inSavepoint = (write: (part: Transaction) => Promise<void>) => tx.transaction(write);
   const rejectedGroups = new Set<string>();
   const resolvedRefunds = new Set<ReturnRow>();
-  // For another box's batch, a sale or payment row that differs from the receiver's leaves the
-  // receiver's in place without making the batch incomplete; only its records decide that.
+  // For another box's batch, only its records decide whether it is complete.
   let saleRowsDiffer = false;
   const ordered = salesInFilingOrder(returned.sales, allowed);
   const retried = new Set<ReturnRow>();
@@ -605,7 +604,9 @@ export async function receiveReturnedOriginals(
               department_id: context ? order.department_id! : null,
               service_mode: context ? order.service_mode! : null,
               items_paid_from: kept(paymentTx, "working_orders", order.items_paid_from),
-              // This copy carries the refund anchor without its kitchen tickets.
+              // This copy only carries the refund, with no dishes or tickets, so nobody can finish it.
+              status: "settled",
+              settled_at: order.settled_at ?? capture.settled_at!,
               kitchen_ticketed: 0,
               // working_orders_reopened_from_insert refuses any inserted link.
               reopened_from: null,
@@ -711,7 +712,6 @@ export async function receiveReturnedOriginals(
     let conflict = own !== undefined && canonicalize(own) !== canonicalize(row);
     if (!own) {
       try {
-        // The author's row is needed only if this void is accepted.
         await inSavepoint(async (voidTx) => {
           await restoreStaff(voidTx, returned.staff, row.voided_by, now.toISOString());
           await insertRow(voidTx, "sale_voids", row);

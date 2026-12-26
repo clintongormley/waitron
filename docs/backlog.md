@@ -1018,7 +1018,8 @@ Not in any track until the standalone primary is done.
   bill, each box files its correction as it closes the bill and Alerts says nothing (A2428).
   Still open there: a return still fails (A2420), and keeps back everything the old box sold afterwards, when
   both boxes made the same receipt a full invoice, both replaced it or both issued again a correction
-  AEAT had refused (`sales.repeats_sale_id`); an alert when an old box's records have been refused for an hour
+  AEAT had refused (`sales.repeats_sale_id`), and when both took money for one bill while a card refund
+  of the old box waited (A2467); an alert when an old box's records have been refused for an hour
   ([plan](superpowers/plans/2026-12-25-a2409-accept-old-box.md)). A document the old box
   made before the new box's copy but printed after it stays waiting to print in that copy (run,
   26 December 2026), so the new box can print a second original.
