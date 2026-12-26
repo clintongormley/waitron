@@ -7,7 +7,6 @@ import {
   type NodeDatabase,
   type NodeTransaction,
 } from "@waitron/db";
-import { readOpenHandoverOperation, readPairLink } from "@waitron/node-db";
 import { clearDemoInbox } from "./mailpit-client.js";
 import { readBoxFilesStrictly } from "./box-env.js";
 import { isDevMode } from "./config.js";
@@ -15,6 +14,8 @@ import { readVariable, type ErrorParams } from "@waitron/shared";
 import type { Logger } from "./logger.js";
 import { joinedAnotherBox } from "./box-tls-install.js";
 import { failedAtFolderSync } from "./fs-atomic.js";
+import { hasOnlyPrimary } from "./membership-fence.js";
+import { pairedOrHandingOver } from "./other-box-check.js";
 import {
   readReplacedResetMarker,
   removeReplacedResetMarker,
@@ -49,13 +50,8 @@ export async function selfResetStatus(
   const chart = await readNodeMembership(db);
   if (
     reset.isReadOnly() ||
-    (chart !== null &&
-      (!chart.body.nodes.some(
-        (box) => box.nodeId === nodeId && box.standing === "serving-primary",
-      ) ||
-        chart.body.nodes.some((box) => box.nodeId !== nodeId && box.standing !== "evicted"))) ||
-    (await readPairLink(node, nodeId)) !== null ||
-    (await readOpenHandoverOperation(node, nodeId)) !== null
+    (chart !== null && !hasOnlyPrimary(chart, nodeId)) ||
+    (await pairedOrHandingOver(node, nodeId))
   )
     return "remove_other_boxes";
   if ((await readReplacedResetMarker(reset.stateDir)) !== null) return "reset_pending";

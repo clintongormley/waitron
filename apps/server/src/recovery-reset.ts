@@ -1,22 +1,13 @@
 import { isDevMode } from "./config.js";
 import { mountSetup } from "./start-clock-waiting.js";
 import type { Hono } from "hono";
-import { join } from "node:path";
 import { deploymentEnvironmentFor, lockVenueDatabase, type NodeDatabase } from "@waitron/db";
-import { readHandoverRestriction, readNodeModeRow } from "@waitron/node-db";
-import { readRestoreFlowPhase } from "@waitron/provisioning";
 import { AppError, readVariable } from "@waitron/shared";
-import {
-  NODE_FILE,
-  ENVIRONMENT_RECOVERY_MOVE_FILE,
-  RESET_REQUEST_FILE,
-  PENDING_ADOPTION_FILE,
-  REPLACED_RESET_FILE,
-} from "@waitron/store";
+import { NODE_FILE } from "@waitron/store";
 import { readBoxFilesStrictly } from "./box-env.js";
-import { fileExists } from "./box-tls-install.js";
 import { isSecure } from "./encrypted-connection.js";
 import type { Logger } from "./logger.js";
+import { changeUnfinished, notServingPrimary, replacedOrHandedOver } from "./other-box-check.js";
 import { sentFromThisOrigin } from "./own-page.js";
 import { canChangeFailedStart, type FailedStartDeps } from "./recovery-bookings.js";
 import { readRecoveryDatabase } from "./recovery-environment.js";
@@ -24,7 +15,6 @@ import { withRecoveryLock } from "./recovery-lock.js";
 import { formBody } from "./recovery-start-again.js";
 import { cleared, readRecoveryState, writeRecoveryState } from "./recovery-state.js";
 import { selfResetStatus, stageSelfReset } from "./self-reset.js";
-import { hasRelinquishmentMark, hasReplacementMark } from "./stop-mark.js";
 import { freeBytes } from "./free-bytes.js";
 import { START_FREE_SPACE_FLOOR } from "./start-space.js";
 
@@ -51,29 +41,14 @@ export async function recoveryResetStatus({ roots, baseEnv }: FailedStartDeps) {
   const nodeId = readVariable(files, "WAITRON_NODE_ID");
   const override = readVariable(baseEnv, "WAITRON_NODE_ID");
   if (!nodeId || (override && override !== nodeId)) return "unavailable";
-  if ((await hasReplacementMark(stateDir)) || (await hasRelinquishmentMark(stateDir, nodeId)))
-    return "remove_other_boxes";
-  for (const name of [
-    ENVIRONMENT_RECOVERY_MOVE_FILE,
-    RESET_REQUEST_FILE,
-    PENDING_ADOPTION_FILE,
-    REPLACED_RESET_FILE,
-  ]) {
-    if (await fileExists(join(stateDir, name))) return "reset_pending";
-  }
-  if ((await readRestoreFlowPhase(stateDir)) !== null) return "reset_pending";
+  if (await replacedOrHandedOver(stateDir, nodeId)) return "remove_other_boxes";
+  if (await changeUnfinished(stateDir)) return "reset_pending";
   return readRecoveryDatabase(roots, async (db) =>
     readRecoveryDatabase(
       roots,
       async (handle) => {
         const node = handle as NodeDatabase;
-        const role = await readNodeModeRow(node, nodeId);
-        if (
-          role?.mode !== "primary" ||
-          role.singletonRole !== "primary" ||
-          (await readHandoverRestriction(node, nodeId)) !== null
-        )
-          return "remove_other_boxes";
+        if (await notServingPrimary(node, nodeId)) return "remove_other_boxes";
         return selfResetStatus(
           { stateDir, environment: "preproduction", isReadOnly: () => false },
           db,
