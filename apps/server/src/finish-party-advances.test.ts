@@ -14,7 +14,7 @@ import { fiscalRecordCount, inTx, send, statusOf, type Answer } from "./testing/
 import { bookedParty } from "./testing/booked-party.js";
 import { scanTable } from "./testing/guest-scan.js";
 import { closeBillOnNextDay } from "./testing/later-sale-date-fixture.js";
-import { reasonIdOf } from "./testing/cancel-line.js";
+import { compWholeBill, reasonIdOf } from "./testing/cancel-line.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { dishesOf, reopenInPlace, revisionOf, serve } from "./testing/split-after-print-fixture.js";
 import { combineParties } from "./testing/table-action-fixture.js";
@@ -338,6 +338,27 @@ describe("Finish with a dish never served", () => {
     await press(billId, pays, "cash: 13.00 of cash 13.00 + 9.00 of own cash 15.00");
     expect(await statusOf(venue(), billId)).toBe("settled");
     expect(bills.keptAndDeclared(billId)).toEqual({ kept: 1100, declared: 1100 });
+    expect(await bills.integrityIssues()).toEqual([]);
+  });
+
+  it("files nothing on an unchanged close after Finish refunds a dish with 7% off the bill", async () => {
+    const id = await bills.seated(PAELLA, BREAD, "Bread roll");
+    const partyId = await partyOf(id);
+    await compWholeBill(venue(), id, 700);
+    const pays = ["cash 20.60"];
+    await pay(id, pays);
+    ok(await serve(venue(), { partyId }, id, PAELLA, "Bread roll"));
+    expect(await finish(partyId, [id], [BREAD])).toMatchObject({
+      json: { state: "closed", refunds: [{ billId: id, overpaid: "2.05" }] },
+    });
+    await press(id, pays, "cash: 2.05 of cash 20.60");
+    expect(bills.keptAndDeclared(id)).toEqual({ kept: 1855, declared: 1855 });
+
+    const filed = fiscalRecordCount(venue());
+    ok(await reopenInPlace(venue(), id));
+    await steps.closeReopenedByPrint(id);
+    expect(fiscalRecordCount(venue())).toBe(filed);
+    expect(bills.keptAndDeclared(id)).toEqual({ kept: 1855, declared: 1855 });
     expect(await bills.integrityIssues()).toEqual([]);
   });
 
