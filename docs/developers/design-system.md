@@ -3754,6 +3754,10 @@ Pass waiting orders in arrival order through `orders`. Give each one a table lab
 table label and its waiting message beside **Review**. Expanding one count leaves the
 other list alone.
 
+The order bar uses `holdPressesWhileBusy` from `packages/ui/src/busy-press.ts`.
+Its callback receives the pointerdown, keydown or click event. Use the event’s
+`composedPath()` to let presses reach an open payment dialog through its shadow DOM.
+
 ### The main-server strip (till)
 
 `till-main-server-strip` (`apps/till/src/widgets/main-server-strip.ts`) is app-owned, not a `wt-*`

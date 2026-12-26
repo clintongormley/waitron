@@ -171,6 +171,25 @@ describe("the staff notices an open till keeps", () => {
     expect(el.shadowRoot!.querySelector("wt-dialog")?.heading).toBe("Table 12");
   });
 
+  it("forgets a locked Review when the table leaves the waiting list", async () => {
+    const read = vi.fn().mockResolvedValue({ ...withNotices([]), waitingTables: ["Table 12"] });
+    const { el, api } = await mountAtPin(read);
+    await poll(el);
+    const lock = el.shadowRoot!.querySelector("till-lock-screen")!;
+    const bar = () => lock.shadowRoot!.querySelector("till-notice-strip")?.shadowRoot;
+    pastEarlyPress();
+    await userEvent.click(bar()!.querySelector("wt-button")!);
+    read.mockResolvedValue(withNotices([]));
+    await poll(el);
+    expect(bar()?.textContent ?? "").not.toContain("Table 12");
+    const client = new TillApi("", async () => Response.json([waiting]));
+    api.getGuestOrders = client.getGuestOrders.bind(client);
+    await signIn(el);
+    await settle(el);
+    expect(strip(el).node?.shadowRoot?.textContent).toContain("Garden · Table 12");
+    expect(el.shadowRoot!.querySelector("wt-dialog")).toBeNull();
+  });
+
   it.each([true, false])(
     "uses a locked Review only on the first authorised read (alert %s)",
     async (alert) => {
@@ -1416,6 +1435,36 @@ describe("a payment started while a notice pauses payments", () => {
     };
     return { el, api, getDeviceEquipment, tender, pay };
   }
+
+  it("keeps cash digits when an order arrives over the open keypad", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    let orders: unknown[] = [];
+    const client = new TillApi("", async () => Response.json(orders));
+    const { el, tender } = await atCounter([], "collect", {
+      getTill: vi.fn().mockResolvedValue(orderTakingTill),
+      getGuestOrders: client.getGuestOrders.bind(client),
+    });
+    tender.shadowRoot!.querySelector<HTMLElement>(".pay")!.click();
+    await flushApp(el);
+    const pad = tender.shadowRoot!.querySelector("till-numeric-pad")!;
+    const press = async (digit: string) => {
+      pad.shadowRoot!.querySelector<HTMLElement>(`[data-key="${digit}"]`)!.click();
+      await flushApp(el);
+    };
+    await press("2");
+    expect(pad.value).toBe("2");
+    const before = pad.getBoundingClientRect().toJSON();
+    holdPressClock();
+    orders = [waiting];
+    await poll(el);
+    await vi.waitFor(() =>
+      expect(strip(el).node?.shadowRoot?.querySelector("[data-order-strip]")).toBeVisible(),
+    );
+    expect(pad.getBoundingClientRect().toJSON()).toEqual(before);
+    await press("0");
+    await press("0");
+    expect(pad.value).toBe("200");
+  });
 
   it("keeps a held Pay on the counter when an order arrives", async () => {
     const { innerWidth, innerHeight } = window;

@@ -86,7 +86,7 @@ files:
 
 With several open bills after seating, explain to the waiter that the order was not sent because the guest needs to choose a bill. With one open bill, Accept uses it directly (watcher 26 Dec 02:20).
 
-The watcher cleared up to 1,000 product lines and 800 test lines on 24 Dec at 23:57. Leave any remaining polish for a separate change.
+The watcher cleared up to 1,100 product lines and 1,000 test lines on 26 Dec at 03:23 for the review corrections. Leave any remaining polish for a separate change.
 
 Lane A designs the A2373 window. K supplies assignment storage and the two limits in PR 1.
 
@@ -105,9 +105,10 @@ After 90 seconds alert every open till serving the room, even without an assigne
 - [ ] Translate screens and guides. Check EN/ES/GL at 390 and 1120 in both themes before P’s read.
 
 Land-check:
-product: 500-1000
-tests: 400-800
+product: 500-1100
+tests: 400-1000
 files:
+- packages/ui/src/busy-press.ts
 - docs/developers/shared-pieces.md
 - docs/developers/design-system.md
 - apps/till/src/state/staff-notices.ts

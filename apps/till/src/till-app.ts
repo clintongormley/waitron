@@ -1914,7 +1914,11 @@ export class TillApp extends TillStartup {
     fixedPayReader: () => this.#fixedPayReader(),
     paymentsStarted: () => this.#paymentsStarted,
     takesOrders: () => this.capabilities.includes("take-orders"),
-    setWaitingTables: (labels) => {
+    setWaitingTables: (read) => {
+      // Stopping the PIN poll for sign-in carries Review through to the authorised read.
+      if (read && this.#requestedTable !== undefined && !read.includes(this.#requestedTable))
+        this.#requestedTable = undefined;
+      const labels = read ?? [];
       if (labels.length || this.waitingTables.length) this.waitingTables = labels;
     },
     setGuestOrders: (orders) => {

@@ -15,7 +15,20 @@ export class OrderBar<T> {
     private key: (row: T) => string,
   ) {
     host.addController(this);
-    holdPressesWhileBusy(host, () => performance.now() < this.#until);
+    holdPressesWhileBusy(
+      host,
+      (event) =>
+        performance.now() < this.#until &&
+        !event
+          .composedPath()
+          .some(
+            (node) =>
+              node instanceof HTMLElement &&
+              node.matches(
+                "dialog, wt-dialog, till-numeric-pad:not([mode=pin]), input, textarea, [contenteditable=true]",
+              ),
+          ),
+    );
   }
 
   #press = (event: PointerEvent) => {

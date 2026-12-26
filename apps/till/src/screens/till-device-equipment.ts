@@ -39,7 +39,7 @@ import type { GuestOrder } from "../api/floor-api.js";
 interface TillDeviceEquipmentCallbacks {
   takesOrders(): boolean;
   setGuestOrders(orders?: GuestOrder[]): void;
-  setWaitingTables(labels: string[]): void;
+  setWaitingTables(labels?: string[]): void;
   api(): Pick<TillApi, "getGuestOrders" | "getDeviceEquipment" | "setDeviceEquipment">;
   live(): TillLiveConnection | undefined;
   deviceId(): string | undefined;
@@ -213,7 +213,7 @@ export class TillDeviceEquipment {
 
   stopPinScreenPoll(): void {
     this.#pinScreenPoll.stop();
-    this.callbacks.setWaitingTables([]);
+    this.callbacks.setWaitingTables();
     this.callbacks.setPinClockNotice(undefined);
     if (this.callbacks.pinNotices().length > 0) this.callbacks.setPinNotices([]);
   }
