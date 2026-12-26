@@ -10,6 +10,7 @@ import type { HeardHoldings } from "./old-box-holdings.js";
 import { startResetOrderDuty } from "./reset-order-duty.js";
 import { readReplacedResetPhase } from "./replaced-reset.js";
 import { mountReturnRecordsApi } from "./return-records-api.js";
+import { returnStopAlertSource, type ReturnStops } from "./return-stop-alert.js";
 import { mountResetOrderApi } from "./reset-order-api.js";
 import { CLOUD_STAFF_CERT_FILE, SERVER_PEM_FILE, TAX_OFFICE_DOWNLOADS_DIR } from "@waitron/store";
 import {
@@ -3001,9 +3002,11 @@ async function bootServer(
       tradingContext,
     ),
   };
+  const returnStops: ReturnStops = new Map();
   mountReturnRecordsApi(
     app,
     {
+      returnStops,
       db,
       node: store.node,
       ring,
@@ -3586,6 +3589,7 @@ async function bootServer(
     firstStartAlertSource(firstStart),
     appendOnlyRestoredAlertSource(appendOnlyRestored),
     awaitingCertAlertSource(awaitingFiscalCert),
+    returnStopAlertSource(returnStops),
     authorityClockAlertSource(
       authorityClock.read,
       async (_tx, at) =>

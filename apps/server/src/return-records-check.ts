@@ -12,7 +12,7 @@ export function refuseReturn(reason: string): never {
   throw new AppError("handover.return_refused", { reason });
 }
 
-export async function checkedReturn(deps: ReturnRecordsDeps, raw: unknown) {
+export async function checkedSender(deps: ReturnRecordsDeps, raw: unknown) {
   const chart = await readNodeMembership(deps.db);
   await assertHeldDocumentTrusted(deps, chart);
   assertHeldDocumentReadable(chart);
@@ -36,6 +36,13 @@ export async function checkedReturn(deps: ReturnRecordsDeps, raw: unknown) {
     canonicalize(body.venue!) !== canonicalize(await returnVenue(deps))
   )
     return refuseReturn("binding");
+  return { body, chart, source: verified.signerNodeId };
+}
+
+export function checkedSeat(
+  deps: Pick<ReturnRecordsDeps, "modules">,
+  body: Record<string, CanonicalValue>,
+) {
   if (
     body.payload === undefined ||
     typeof body.inventory !== "string" ||
@@ -54,5 +61,5 @@ export async function checkedReturn(deps: ReturnRecordsDeps, raw: unknown) {
     return refuseReturn("batch");
   const seat = deps.modules.find((module) => module.name === body.module)?.handover?.returnRecords;
   if (!seat) return refuseReturn("module");
-  return { body, seat, chart, source: verified.signerNodeId };
+  return seat;
 }

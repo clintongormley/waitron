@@ -1014,9 +1014,7 @@ Not in any track until the standalone primary is done.
   is still owed and which invoice to correct when both boxes issued one.
   Left open by A2467: later invoices are also kept back when
   both took money for a bill printed before the copy while a card refund of the old box waited; and no
-  invoice arrives at all when one sale has too many payments for a batch. Also open: an alert when an old box's records have been
-  refused for an hour
-  ([plan](superpowers/plans/2026-12-25-a2409-accept-old-box.md)). A document the old box
+  invoice arrives at all when one sale has too many payments for a batch. A document the old box
   made before the new box's copy but printed after it stays waiting to print in that copy (run,
   26 December 2026), so the new box can print a second original.
   Returning sales omits the dishes, bill payments and tip history. Without the dishes the receiving

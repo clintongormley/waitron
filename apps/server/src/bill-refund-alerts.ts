@@ -11,7 +11,7 @@ import {
 import { formatInvoiceNumber, markIncidentHandled, recordIncidentOnce } from "@waitron/core";
 import { AppError, centsToDecimal, jobOrigin, readOrigin, saleId } from "@waitron/shared";
 import type { Decimal, Origin } from "@waitron/shared";
-import { collectionRefundsOwed, excessRefunds } from "./closed-bill-money.js";
+import { collectionRefundsOwed, excessRefunds, readRefundCoverage } from "./closed-bill-money.js";
 import { openAlert } from "./correction-incidents.js";
 import { correctedByBothBoxes, issuedByBothBoxes } from "./taken-over-correction.js";
 import "./errors.js";
@@ -149,6 +149,26 @@ export async function closeCollectionReturned(db: Database, now: Date): Promise<
   if ((await settled(db)).length === 0) return;
   await withTransaction(db, async (tx) => {
     for (const { id } of await settled(tx))
+      await markIncidentHandled(tx, { id, personId: null, handledAt: now });
+  });
+}
+
+/** Closes the alert once the bill's corrections, or money paid again, make up for its uncorrected
+ * refunds. One still waiting keeps it open, unless it is all tip; a failed one does not count. */
+export async function closeReturnedRefundCorrected(db: Database, now: Date): Promise<void> {
+  const alerts = sql`select id, sale_id as sale from incidents
+    where code = 'bill.returned_refund_uncorrected' and acknowledged_at is null`;
+  const settled = (tx: Transaction) =>
+    tx.all<{ id: string; sale: string }>(alerts).filter(({ sale }) => {
+      const made = tx.all<{ id: string; applied: number }>(sql`select id, applied_amount as applied
+        from refunds where sale_id = ${sale} and state <> 'failed'
+          and id not in (select tender_refund_id from invoice_correction_refunds)`);
+      const coverage = readRefundCoverage(tx, made);
+      return made.every(({ id, applied }) => coverage.get(id)!.covered >= applied);
+    });
+  if (settled(db).length === 0) return;
+  await withTransaction(db, async (tx) => {
+    for (const { id } of settled(tx))
       await markIncidentHandled(tx, { id, personId: null, handledAt: now });
   });
 }

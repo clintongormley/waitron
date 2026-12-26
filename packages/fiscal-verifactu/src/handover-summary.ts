@@ -1,3 +1,4 @@
+import { raiseRefundsLeftUncorrected } from "./returned-refund-alert.js";
 import { absentInvoiceIds, markReturnedInvoices } from "./returned-invoices.js";
 import { createHash } from "node:crypto";
 import type { CanonicalValue } from "@waitron/membership";
@@ -119,6 +120,7 @@ export const VERIFACTU_HANDOVER: ModuleHandoverContribution = {
       );
       const result = await receiveReturnedOriginals(tx, source, originals, now, owner);
       await markReturnedInvoices(tx, absent, now);
+      await raiseRefundsLeftUncorrected(tx, originals.refunds, now);
       return result.refusal ? { refusal: result.refusal } : result.complete;
     },
   },
