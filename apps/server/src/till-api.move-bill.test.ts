@@ -1,6 +1,7 @@
 import { TORTE } from "./testing/venue-dessert.js";
 import { saveCounterAddition } from "./testing/counter-addition.js";
-import { seedZone } from "@waitron/db/testing/seed.js";
+import { clearPartyAllergyForTest, seedZone } from "@waitron/db/testing/seed.js";
+import { seedGivenAwayLine } from "./testing/cancel-line.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { observedTableActionBody } from "./testing/table-action-fixture.js";
 import { observedDraftCommandBody } from "./testing/draft-command-fixture.js";
@@ -1689,6 +1690,26 @@ describe("moving dishes where the table pays before sending", () => {
     });
     expect(partyOfBill(moved)).toBe(guests.partyId);
     await expectSentByPayment(moved, "Croquettes");
+  });
+
+  it.each([
+    ["is sent as it arrives at a free table", true],
+    ["waits, with an alert, when neither table was asked about allergies", false],
+  ])("a free dish %s", async (_, answered) => {
+    const party = await savedRound();
+    await seedGivenAwayLine(venue, party.tabId, 2);
+    if (!answered) await clearPartyAllergyForTest(venue.db, party.partyId);
+
+    const moved = await moveDish(party, 2, await freeTable());
+
+    expect(await statusOf(venue, moved)).toBe("open");
+    expect(kitchenRows(moved)).toMatchObject(answered ? [{ name: "Croquettes", fired: 1 }] : []);
+    expect(
+      venue.db.all(sql`select json_extract(params, '$.dishes') as dishes from incidents
+        where code = 'route.dish_not_sent'
+        and json_extract(params, '$.workingOrderId') = ${moved}`),
+    ).toEqual(answered ? [] : [{ dishes: "Croquettes" }]);
+    expect(kitchenRows(party.tabId)).toEqual([]);
   });
 
   it.each(["once", "again and back"])("a whole bill moved to a free table, %s", async (moves) => {

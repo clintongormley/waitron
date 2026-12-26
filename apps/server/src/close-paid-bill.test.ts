@@ -1234,49 +1234,62 @@ describe("a change by staff that leaves nothing to pay on a bill saved by Pay an
       expect(ticketsOf(bill.tabId)).toHaveLength(1);
     }));
 
+  /** Free Croquettes and a Torte at 18.00, saved at two joined tables; the dish on `lineNo` then
+   * leaves with the second table. */
+  async function splitOff(lineNo: 1 | 2): Promise<{ bill: Changed; newBillId: string }> {
+    const bill = await seatedWith(venue);
+    const { id: tableId } = await inTx(venue, (tx) =>
+      createTable(tx, { label: `Split ${randomUUID().slice(0, 8)}`, zoneId: venue.zoneId }),
+    );
+    const onParty = async (action: string, body: object) => {
+      const path = `/api/parties/${bill.partyId}/${action}`;
+      const answer = await send(venue.app, venue.cookie, "POST", path, {
+        tableId,
+        expectedPartyRevision: revisionOf(venue, bill.partyId),
+        expectedEdits: [await editOf(bill.tabId)],
+        ...body,
+      });
+      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+      return answer.json;
+    };
+    await onParty("join", {});
+    for (const name of ["Croquettes", TORTE])
+      expect((await payAndSend(bill, name)).status).toBe(200);
+    expect((await free(bill, 1)).status).toBe(200);
+    expect(await dishesInKitchen(bill.tabId)).toBe(0);
+    const lineIds = [lineIdsOn(bill.tabId)[lineNo - 1]!];
+    const split = await onParty("split-table", {
+      selection: { wholeBillIds: [], loose: [{ billId: bill.tabId, lineIds }] },
+    });
+    expect(split.billIds).toHaveLength(1);
+    return { bill, newBillId: (split.billIds as string[])[0]! };
+  }
+
   it("sends the dishes staying when a table is split and nothing is owed for them", () =>
     withTablePayFirst(venue, async () => {
-      const bill = await seatedWith(venue);
-      const { id: tableId } = await inTx(venue, (tx) =>
-        createTable(tx, { label: `Split ${randomUUID().slice(0, 8)}`, zoneId: venue.zoneId }),
-      );
-      const joined = await send(
-        venue.app,
-        venue.cookie,
-        "POST",
-        `/api/parties/${bill.partyId}/join`,
-        {
-          tableId,
-          expectedPartyRevision: revisionOf(venue, bill.partyId),
-          expectedEdits: [await editOf(bill.tabId)],
-        },
-      );
-      expect(joined.status, JSON.stringify(joined.json)).toBe(200);
-      for (const name of ["Croquettes", TORTE])
-        expect((await payAndSend(bill, name)).status).toBe(200);
-      expect((await free(bill, 1)).status).toBe(200);
-      expect(await dishesInKitchen(bill.tabId)).toBe(0);
+      const { bill, newBillId } = await splitOff(2);
 
-      const split = await send(
-        venue.app,
-        venue.cookie,
-        "POST",
-        `/api/parties/${bill.partyId}/split-table`,
-        {
-          tableId,
-          selection: {
-            wholeBillIds: [],
-            loose: [{ billId: bill.tabId, lineIds: lineIdsOn(bill.tabId).slice(1) }],
-          },
-          expectedPartyRevision: revisionOf(venue, bill.partyId),
-          expectedEdits: [await editOf(bill.tabId)],
-        },
-      );
-
-      expect(split.status, JSON.stringify(split.json)).toBe(200);
       expect(await statusOf(venue, bill.tabId)).toBe("open");
       expect(await dishesInKitchen(bill.tabId)).toBe(1);
-      expect(await waitingOn((split.json.billIds as string[])[0]!)).toEqual(["Torte"]);
+      expect(await waitingOn(newBillId)).toEqual(["Torte"]);
+      expect(ticketsOf(newBillId)).toEqual([]);
+    }));
+
+  it("sends the dishes leaving when a table is split and nothing is owed for them, once", () =>
+    withTablePayFirst(venue, async () => {
+      const { bill, newBillId } = await splitOff(1);
+
+      expect(await statusOf(venue, newBillId)).toBe("open");
+      expect(filedOf(venue, newBillId)).toEqual([]);
+      expect(await waitingOn(newBillId)).toEqual([]);
+      const tickets = ticketsOf(newBillId);
+      expect(tickets).toHaveLength(1);
+      expect(await waitingOn(bill.tabId)).toEqual(["Torte"]);
+      expect(ticketsOf(bill.tabId)).toEqual([]);
+
+      expect((await press(newBillId)).status).toBe(200);
+      expect(await statusOf(venue, newBillId)).toBe("settled");
+      expect(ticketsOf(newBillId)).toEqual(tickets);
     }));
 
   describe("dishes the device makes itself", () => {
@@ -1333,7 +1346,9 @@ describe("a change by staff that leaves nothing to pay on a bill saved by Pay an
     ["", false],
     [" that needs no preparation", true],
   ])("leaves a held course%s held, through the change and the press", async (_, noPreparation) => {
-    const [torte] = venue.db.all<{ id: string }>(sql`select id from products where name = ${TORTE}`);
+    const [torte] = venue.db.all<{ id: string }>(
+      sql`select id from products where name = ${TORTE}`,
+    );
     const cell = { row: { kind: "product" as const, productId: torte!.id }, zoneId: null };
     if (noPreparation)
       await inTx(venue, (tx) => setRoutingCell(tx, cell, { kind: "no_preparation" }));

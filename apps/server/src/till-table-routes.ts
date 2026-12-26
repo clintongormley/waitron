@@ -810,7 +810,7 @@ export function mountTillTableRoutes(
             );
             if (split.looseSourceIds.length > 0) {
               await requireEconomicWrite(tx, deps.cfg, deps.admission);
-              for (const id of split.looseSourceIds)
+              for (const id of [...split.looseSourceIds, split.billIds.at(-1)!])
                 await releaseWhenNothingOwed(tx, { clock: deps.clock, log }, sendCfg, id);
               await captureKitchenActivity(tx, attendance, personId, [
                 ...split.looseSourceIds,
