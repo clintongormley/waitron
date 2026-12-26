@@ -1447,14 +1447,14 @@ describe("sent work moved between a party's bills at two of its tables", () => {
     expect((await linesOf(v, main)).map((l) => l.name)).toEqual(["Burger", "Red wine bottle"]);
     expect(await printedBy(printerId)).toEqual([
       ...printed,
-      movedSlip(`${secondNumber} -> ${mainNumber}`, "Table 50", ["TINTO × 1"]),
+      movedSlip(`${secondNumber} -> ${mainNumber}`, "Table 50", ["RED BTL × 1"]),
     ]);
     expect(noticesOn([main, second])).toEqual([
       ...notices,
       {
         working_order_id: main,
         kind: "moved",
-        line_name: "TINTO",
+        line_name: "RED BTL",
         quantity: 1000,
         moved_to: "Patio Table 50, Terrace Table 50",
       },

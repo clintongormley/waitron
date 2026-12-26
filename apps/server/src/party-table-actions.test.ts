@@ -859,7 +859,7 @@ describe("a paid bill moves to the combined party", () => {
     expect(noticesOn([anna.tabId, second])).toEqual([
       ...before,
       { working_order_id: anna.tabId, kind: "moved", line_name: "BURG", moved_to: "Paid 7" },
-      { working_order_id: second, kind: "moved", line_name: "TINTO", moved_to: "Paid 7" },
+      { working_order_id: second, kind: "moved", line_name: "RED BTL", moved_to: "Paid 7" },
     ]);
     expect(await billRow(v, second)).toMatchObject({ status: "open", partyId: lewis.partyId });
     const bills = await act((tx) => readPartyBills(tx, lewis.partyId));

@@ -115,7 +115,7 @@ are the audit's, taken on `a3be14ba4`; re-find them on current `main`.
   component views and database/media checks do not qualify those live screens.
 - **A976 — remaining test-venue defaults.** Menu-period rule samples use English names.
   The bill venue still has "Tarjetas SL", "Platos" and Spanish dish names including "Tarta".
-  The party venue still has "Visitas SL", "Tarta", "TINTO", "AGUA" and the customer names
+  The party venue still has "Visitas SL", "Tarta" and the customer names
   "Hamburguesa de la casa", "Agua mineral", "Flan de huevo" and "Tarta de queso".
   Both use "Restaurante" for the department operation description. The fiscal fixture still
   has "Local principal".

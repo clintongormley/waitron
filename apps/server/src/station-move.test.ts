@@ -577,7 +577,7 @@ describe("release", () => {
         .slice(before)
         .map((job) => decodeTicket(job.payload));
       expect(paper).toHaveLength(2);
-      expect(paper.some((slip) => slip.includes("FIRE") && slip.includes("TINTO"))).toBe(true);
+      expect(paper.some((slip) => slip.includes("FIRE") && slip.includes("RED BTL"))).toBe(true);
       expect(
         paper.some(
           (slip) =>
@@ -1595,12 +1595,12 @@ describe("moveDishesToStation", () => {
     expect(onAll[0]).toContain("BURG");
     expect(onAll[0]).not.toContain("FIRE");
     expect(onAll[1]).toContain("FIRE");
-    expect(onAll[1]).toContain("TINTO");
+    expect(onAll[1]).toContain("RED BTL");
     expect(onAll[1]).not.toContain("BURG");
     expect(onAll[2]).toContain("From Bar");
     expect(onAll[2]).toContain("BURG");
     expect(onAll[2]).not.toContain("FIRE");
-    expect(onAll[2]).not.toContain("TINTO");
+    expect(onAll[2]).not.toContain("RED BTL");
     expect(added[1]).toHaveLength(1);
     expect(decodeTicket(added[1]![0]!.payload)).toContain("HOLD LIFTED");
     expect(decodeTicket(added[1]![0]!.payload)).not.toContain("FIRE");
@@ -1608,7 +1608,7 @@ describe("moveDishesToStation", () => {
     expect(decodeTicket(added[2]![0]!.payload)).toContain("From Bar");
     expect(decodeTicket(added[2]![0]!.payload)).toContain("BURG");
     expect(decodeTicket(added[2]![0]!.payload)).not.toContain("FIRE");
-    expect(decodeTicket(added[2]![0]!.payload)).not.toContain("TINTO");
+    expect(decodeTicket(added[2]![0]!.payload)).not.toContain("RED BTL");
   });
   it("prints MOVED TO on the old station's printers and From on the new one's, both on a printer on both", async () => {
     const listed = await inTx(venue, async (tx) => {

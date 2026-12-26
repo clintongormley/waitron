@@ -295,7 +295,7 @@ describe("A773 fire paper: Goes with the stations holding dishes for the pass", 
     expect(fromHeading(bar[0]!).slice(0, 3)).toEqual([
       `${words.group} 1 · DESSERTS`,
       CUE,
-      "TINTO × 1",
+      "RED BTL × 1",
     ]);
     expect(await papers(k, k.grillPrinter)).toEqual([]);
 
@@ -357,7 +357,7 @@ describe("A773 fire paper: Goes with the stations holding dishes for the pass", 
     expect(fromHeading(bar[0]!).slice(0, 3)).toEqual([
       `${words.group} 1 · DESSERTS`,
       cue("Grill y Pastry"),
-      "TINTO × 1",
+      "RED BTL × 1",
     ]);
   });
 
@@ -394,7 +394,7 @@ describe("A773 fire paper: Goes with the stations holding dishes for the pass", 
     await inTx(k.v, (tx) => reprintOrderTickets(tx, k.v.cfg, k.tabId));
     const after = await papers(k, k.barPrinter);
     expect(after).toHaveLength(3);
-    expect(after[2]).toContain("TINTO × 1");
+    expect(after[2]).toContain("RED BTL × 1");
     expect(after[2]!.filter(startsCue)).toEqual([]);
   });
 
@@ -430,7 +430,7 @@ describe("A773 fire paper: Goes with the stations holding dishes for the pass", 
       expect(bar).toHaveLength(1);
       expect(fromHeading(bar[0]!).slice(0, 2)).toEqual([
         `${words.group} 1 · DESSERTS`,
-        "TINTO × 1",
+        "RED BTL × 1",
       ]);
       expect(bar[0]!.filter(startsCue)).toEqual([]);
     });
@@ -456,7 +456,7 @@ describe("A773 fire paper: Goes with the stations holding dishes for the pass", 
       await fire(k, desserts!);
       const bar = await papers(k, k.barPrinter);
       expect(bar).toHaveLength(1);
-      expect(bar[0]).toContain("TINTO × 1");
+      expect(bar[0]).toContain("RED BTL × 1");
       expect(bar[0]!.filter(startsCue)).toEqual([]);
     });
 

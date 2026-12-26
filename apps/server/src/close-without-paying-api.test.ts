@@ -1379,7 +1379,7 @@ describe("closing it", () => {
       expect((await filedGross(bill))[1]).toBeGreaterThan(0);
       const { filed, slips } = await closed(bill);
       expect(filed).toEqual([]);
-      expect(slips).toEqual([expect.stringContaining("TINTO")]);
+      expect(slips).toEqual([expect.stringContaining("RED BTL")]);
       expect(await departureOf(bill)).toMatchObject([{ amount: 1200 }]);
     });
 
@@ -2231,7 +2231,7 @@ describe("closing it", () => {
       expect(slips.flatMap((slip) => slip.match(/^\S.* × \d+$/gm))).toEqual([
         "BURG × 1",
         "PAELLA × 1",
-        "AGUA × 1",
+        "STILL WATER × 1",
       ]);
       expect(await draftStates(bill)).toEqual(["discarded"]);
       expect(await partyState(bill)).toBe("closed");
