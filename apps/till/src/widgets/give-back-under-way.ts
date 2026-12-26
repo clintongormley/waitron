@@ -643,12 +643,10 @@ export class TillGiveBackUnderWay extends LitElement {
   @state() private selectedWay = "";
   #payout(left: string) {
     const cash = cashNow(this.tenders, this.lostCard === null);
-    const { now, held, available } = cash;
+    const { held, available } = cash;
     const allowed = refundMethodAllowed({ method: "cash", manual: false }, this.capabilities);
     const saved = this.#savedCash();
     const cashInstead = saved === null ? cash.combined || undefined : saved.cashInstead;
-    const tenderId = saved ? saved.tenderId : cash.tenderId;
-    const source = tenderId ? { tenderId } : cashInstead && { cashInstead };
     const amount =
       saved?.amount ??
       (positive(left) && positive(available) && allowed ? least(left, available) : null);
@@ -670,9 +668,9 @@ export class TillGiveBackUnderWay extends LitElement {
         },
         send: () =>
           void this.#run(
-            this.#giveCash(saved ?? { amount: amount!, ...source }),
+            this.#giveCash(saved ?? { amount: amount!, ...(cashInstead && { cashInstead }) }),
             "give_back.uw_unknown",
-            tenderId ? true : cashInstead,
+            saved?.tenderId ? true : cashInstead,
           ),
       });
     }
@@ -712,7 +710,7 @@ export class TillGiveBackUnderWay extends LitElement {
       showLeft: !selected || compareDecimal(decimal(selected.most), decimal(left)) > 0,
       body: html`
         ${
-          amount === null && !allowed && positive(left) && (positive(now) || held !== null)
+          amount === null && !allowed && positive(left) && (positive(available) || held !== null)
             ? html`<p data-no-cash>${t("give_back.uw_no_cash")}</p>`
             : nothing
         }

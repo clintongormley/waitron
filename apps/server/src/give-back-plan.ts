@@ -558,8 +558,8 @@ export async function planWithRights(
       const usable = view.ways.filter(
         (row) => row.reason === null || waitsForEarlierPayments(row.reason),
       );
-      if (rest > sumCents(usable.map((row) => row.moneyLeft)) - refund - extraApplied)
-        throw invalid("amount");
+      const total = combined ? facts.combinedTotal : sumCents(usable.map((row) => row.moneyLeft));
+      if (rest > total - refund - extraApplied) throw invalid("amount");
       const named = cancellationOnly
         ? owing
         : ticked.filter((line) => cents(line.left) - owedHere(line) > 0);

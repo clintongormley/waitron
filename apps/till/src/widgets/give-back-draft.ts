@@ -99,18 +99,6 @@ export function copyDraft(value: Draft): Draft {
   return { ...value, lineIds: [...value.lineIds], portionCounts: { ...value.portionCounts } };
 }
 
-function depositCash(view: GiveBackView) {
-  return (
-    view.ways.find((row) => row.way === "cash" && positive(row.moneyLeft)) ??
-    view.ways.find(
-      (row) =>
-        positive(row.moneyLeft) &&
-        !row.pending &&
-        (row.cashInstead?.available || row.cashInstead?.reason?.code === "drawer.no_printer"),
-    )
-  );
-}
-
 export function offeredWays(
   view: GiveBackView,
   purpose: GiveBackPurpose,
@@ -137,19 +125,6 @@ export function offeredWays(
         reason: offer.reason,
       };
     });
-  // Cash from an advance belongs to the earlier receipt and uses plain cash.
-  if (takesCash && purpose !== "extra" && !offers.some((row) => row.way === "cash")) {
-    const deposit = depositCash(view);
-    if (deposit?.cashInstead)
-      rows.unshift({
-        ...deposit,
-        way: "cash",
-        extraLeft: "0.00",
-        allowedHere: deposit.cashInstead.available,
-        reason: deposit.cashInstead.reason,
-      });
-    else if (deposit) rows.unshift(deposit);
-  }
   return rows;
 }
 
@@ -254,18 +229,6 @@ export function refundRequest(
   const { lines, refundDestinations } = view;
   const cash =
     draft.way === "cash" && refundDestinations?.[purpose].find((row) => row.way === "cash");
-  const deposit =
-    draft.way === "cash" && purpose !== "extra" && refundDestinations
-      ? depositCash(view)
-      : undefined;
-  const amount = typedMoney(draft.amount)!;
-  const plain =
-    cash &&
-    deposit?.way === "cash" &&
-    deposit.moneyLeft === cash.maximum &&
-    exceedsOffer(amount, deposit) &&
-    view.ways.some((row) => row.cashInstead?.reason?.code === "invoice_correction.own_money_left");
-  const card = !cash && deposit?.cashInstead?.available ? deposit.way : undefined;
   const portionCounts = refundsCancellationFirst(lines, draft.lineIds) ? {} : draft.portionCounts;
   const fromCancel =
     purpose === "dishes" &&
@@ -280,10 +243,10 @@ export function refundRequest(
     purpose,
     ...(purpose === "dishes" ? { lineIds: [...draft.lineIds] } : {}),
     ...(Object.keys(portionCounts).length === 0 ? {} : { portionCounts: { ...portionCounts } }),
-    amount,
+    amount: typedMoney(draft.amount)!,
     extra,
-    way: card ?? draft.way,
-    ...(((cash && !plain) || card) && { cashInstead: true }),
+    way: draft.way,
+    ...(cash && { cashInstead: true }),
     ...(fromCancel === undefined ? {} : { fromCancel }),
   };
 }

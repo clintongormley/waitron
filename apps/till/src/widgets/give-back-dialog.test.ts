@@ -1630,11 +1630,17 @@ describe("Refund method", () => {
           dishes: [],
           extra: [],
           goodwill: [
-            ...own.map(({ way }) => ({ way, maximum: cash, available: true, reason: null })),
+            { way: "cash", maximum: blocked ? cash : amount, available: true, reason: null },
             { way: CARD.way, maximum: card, available: !first, reason: wait },
           ],
         },
       });
+      if (mode === "drawer")
+        api.previewGiveBack.mockImplementation(async (_, request) => ({
+          ...previewFor(request),
+          parts: [{ kind: "correction", amount: "40.00", way: "cash", lineIds: [] }],
+          leftUnderWay: "25.00",
+        }));
       const { el } = await mount(api);
       await choose(el, "goodwill");
       await reason(el, "complaint");
@@ -1643,12 +1649,12 @@ describe("Refund method", () => {
       expect(way(el, "cash")).toMatchObject({
         selected: true,
         disabled: false,
-        hint: "up to €" + (own.length ? cash : card),
+        hint: "up to €" + (blocked ? cash : amount),
       });
       expect(text(root(el)).split(t("refund_payout.no_drawer")).length - 1).toBe(blocked ? 1 : 0);
       if (blocked) {
         expect(way(el, CARD.way)).toMatchObject({ disabled: false, hint: "up to €25.00" });
-        return;
+        await vi.waitFor(() => expect(text(submit(el))).toBe("Refund €15.00"));
       }
       await vi.waitFor(() => expect(submit(el).disabled).toBe(false));
       submit(el).click();
@@ -1657,33 +1663,13 @@ describe("Refund method", () => {
         purpose: "goodwill",
         amount,
         extra: "0.00",
-        ...(first ? { way: "cash" } : { way: CARD.way, cashInstead: true }),
+        way: "cash",
+        cashInstead: true,
       };
       expect(api.previewGiveBack.mock.lastCall![1]).toEqual(request);
       expect(api.giveBack.mock.lastCall![1].request).toEqual(request);
     },
   );
-
-  it("uses plain cash for a deposit after the receipt payments are exhausted", async () => {
-    const api = withView({
-      ways: [CASH],
-      refundDestinations: { dishes: [], goodwill: [], extra: [] },
-    });
-    const { el } = await mount(api);
-    await choose(el, "goodwill");
-    await reason(el, "complaint");
-    await type(el, "5");
-    await openRefundMethod(el);
-    await vi.waitFor(() => expect(submit(el).disabled).toBe(false));
-    submit(el).click();
-    await vi.waitFor(() => expect(api.giveBack).toHaveBeenCalledOnce());
-    expect(api.giveBack.mock.lastCall![1].request).toEqual({
-      purpose: "goodwill",
-      amount: "5.00",
-      extra: "0.00",
-      way: "cash",
-    });
-  });
 
   it("sends combined Cash with a refund PIN", async () => {
     const api = splitRefundApi();

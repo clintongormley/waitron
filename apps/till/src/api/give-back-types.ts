@@ -69,7 +69,6 @@ export interface GiveBackView {
   /** The refunds this read counts; a press sends them back as `refundsSeen`. */
   refundIds: string[];
   choices: Record<GiveBackPurpose, GiveBackAvailability>;
-  /** For cash deposits use ordinary cash from ways, even when this list is empty. */
   refundDestinations?: Record<
     GiveBackPurpose,
     (GiveBackAvailability & { way: string; maximum: string })[]

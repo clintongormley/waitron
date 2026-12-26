@@ -302,15 +302,13 @@ async function matchesPayout(
     .select({ id: tenders.id })
     .from(tenders)
     .where(
-      cashInstead
-        ? eq(tenders.saleId, saleId)
-        : and(
-            inArray(
-              tenders.saleId,
-              paying.map((sale) => sale.saleId),
-            ),
-            eq(tenders.method, "cash"),
-          ),
+      and(
+        inArray(
+          tenders.saleId,
+          paying.map((sale) => sale.saleId),
+        ),
+        cashInstead ? undefined : eq(tenders.method, "cash"),
+      ),
     );
   return rows.every((row) => originals.some(({ id }) => id === row.tenderId));
 }
@@ -538,7 +536,7 @@ export async function giveBack(
     throw invalid("cancelCollectionId");
 
   const payments =
-    combinedPayments ??
+    combinedPayments?.filter((row) => row.saleId === saleId) ??
     (await readRefundableTenders(tx, saleId)).filter((row) =>
       ask.request.way === "cash" ? row.method === "cash" : row.tenderId === ask.request.way,
     );
