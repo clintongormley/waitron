@@ -79,8 +79,8 @@ describe("Prepare reader", () => {
     expect(request.mock.calls).toEqual([
       [route, "GET"],
       [route, "POST", { confirmed: true }],
-      [route, "GET"],
-      [route, "GET"],
+      [route, "GET", undefined, { passive: true }],
+      [route, "GET", undefined, { passive: true }],
     ]);
     button("again")!.click();
     await shows("Charge €1.00");
@@ -130,6 +130,73 @@ describe("Prepare reader", () => {
     el.shadowRoot!.querySelector<HTMLElement>(".first-read-notice wt-button")!.click();
     await shows("Bar works.");
     expect(request.mock.calls.map((call) => call[1])).toEqual(["GET", "POST", "GET", "GET"]);
+  });
+
+  it("keeps keyboard focus in the window across steps", async () => {
+    const request = vi.fn().mockResolvedValueOnce(finished).mockResolvedValue(running);
+    const { button, shows, el } = await open(request);
+    await shows("Bar works.");
+    button("again")!.focus();
+    button("again")!.click();
+    await shows("Charge €1.00");
+    expect(el.shadowRoot!.activeElement).toBe(button("close"));
+    button("charge")!.focus();
+    button("charge")!.click();
+    await shows("Tap your card on Bar.");
+    expect(el.shadowRoot!.activeElement).toBe(button("close"));
+  });
+
+  it.each([idle, finished])(
+    "refuses a lost request when the old %s answer is unchanged",
+    async (old) => {
+      const request = vi
+        .fn()
+        .mockResolvedValueOnce(old)
+        .mockRejectedValueOnce({ code: "connection.failed" })
+        .mockResolvedValue(old);
+      const { button, shows, el } = await open(request);
+      if (old.state === "finished") {
+        await shows("Bar works.");
+        button("again")!.click();
+      }
+      await shows("Charge €1.00");
+      button("charge")!.click();
+      await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(3));
+      await el.updateComplete;
+      expect(el.shadowRoot!.textContent).toContain("Request unsuccessful, please try again.");
+      expect(el.shadowRoot!.textContent).not.toContain("Bar works.");
+    },
+  );
+
+  it.each([
+    [true, "SumUp has not confirmed the refund."],
+    [false, "SumUp has not confirmed the €1.00 charge."],
+  ] as const)(
+    "keeps the last known charge state after a restart, charged=%s",
+    async (charged, words) => {
+      const request = vi
+        .fn()
+        .mockResolvedValueOnce({ ...running, charged })
+        .mockResolvedValue(idle);
+      const { el, button } = await open(request);
+      await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(2), { timeout: 2500 });
+      await el.updateComplete;
+      expect(el.shadowRoot!.textContent).toContain(words);
+      expect(button("charge")).toBeNull();
+      expect(button("again")).not.toBeNull();
+    },
+  );
+
+  it("follows a running test after a dropped read", async () => {
+    const request = vi
+      .fn()
+      .mockResolvedValueOnce(running)
+      .mockRejectedValueOnce({ code: "connection.failed" })
+      .mockResolvedValue(finished);
+    const { shows } = await open(request);
+    await shows("Try again");
+    await shows("Bar works.");
+    expect(request.mock.calls.map((call) => call[1])).toEqual(["GET", "GET", "GET"]);
   });
 
   it("shows a refusal without posting again", async () => {

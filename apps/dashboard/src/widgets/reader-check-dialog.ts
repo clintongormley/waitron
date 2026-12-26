@@ -37,31 +37,59 @@ export class ReaderCheckDialog extends LitElement {
   @property({ attribute: false }) reader!: Pick<ReaderRow, "id" | "name">;
   @property({ attribute: false }) opener: HTMLElement | null = null;
   @query("wt-dialog") private dialog!: WtDialog;
+  @query('[data-test="close"]') private closeButton!: HTMLElement;
   @state() private check?: ReaderCheck;
   @state() private refusal = "";
   @state() private sending = false;
   @state() private failure?: unknown;
+  #previousStart?: string;
+  #lostReply = false;
   readonly #clock = new TickingClock(this, 1000, () => false, { startOnConnect: false });
   override firstUpdated() {
     void this.#read();
   }
 
   async #read() {
-    this.failure = undefined;
+    this.#clock.stop();
+    const previous = this.check;
     try {
-      const check = await this.api.readerCheck(this.reader.id);
+      const check = await this.api.readerCheck(
+        this.reader.id,
+        previous?.state === "running" || this.sending,
+      );
       if (!this.isConnected) return;
+      this.failure = undefined;
+      if (this.#lostReply) {
+        this.#lostReply = false;
+        if (check.state === "idle" || check.startedAt === this.#previousStart) {
+          this.check = { state: "idle" };
+          this.refusal = codeMessage("server.internal");
+          return;
+        }
+      }
+      if (previous?.state === "running" && check.state === "idle") {
+        const startedAt = previous.startedAt;
+        this.check = previous.charged
+          ? { state: "finished", startedAt, charge: "confirmed", refund: "not_confirmed" }
+          : { state: "finished", startedAt, charge: "not_confirmed" };
+        return;
+      }
       this.#show(check);
     } catch (error) {
       this.failure = error;
+      if (previous?.state === "running" && isUnreachableReadError(error)) this.#follow();
     }
+  }
+  #follow() {
+    this.#clock.schedule(() => void this.#read());
   }
   #show(check: ReaderCheck) {
     this.check = check;
-    if (check.state === "running") this.#clock.schedule(() => void this.#read());
+    if (check.state === "running") this.#follow();
   }
   async #charge() {
     if (this.sending || this.check?.state !== "idle") return;
+    this.closeButton.focus();
     this.sending = true;
     this.refusal = "";
     try {
@@ -69,6 +97,7 @@ export class ReaderCheckDialog extends LitElement {
     } catch (error) {
       if (!this.isConnected) return;
       if (isUnreachableReadError(error) || codeOf(error) === "server.internal") {
+        this.#lostReply = true;
         this.check = undefined;
         await this.#read();
       } else this.refusal = codeMessage(codeOf(error));
@@ -151,6 +180,8 @@ export class ReaderCheckDialog extends LitElement {
                   variant=${check.charge === "refused" ? "primary" : "secondary"}
                   data-test="again"
                   @click=${() => {
+                    this.closeButton.focus();
+                    this.#previousStart = check.startedAt;
                     this.check = { state: "idle" };
                   }}
                   >${t("payments.test_again")}</wt-button
