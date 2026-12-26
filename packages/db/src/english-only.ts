@@ -555,13 +555,9 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
     reason: VERIFACTU_NAMES,
     findings: 2,
   },
-  "apps/server/src/orders-api.test.ts": {
-    reason: "checks the table label prefix from the shared bill venue",
-    findings: 1,
-  },
   "apps/server/src/orders-list.test.ts": {
-    reason: "checks the shared table label prefix and accent-insensitive name search",
-    findings: 3,
+    reason: "checks accent-insensitive name search",
+    findings: 2,
   },
   "apps/server/src/party-bill-actions.test.ts": {
     reason: "checks the printed Spanish order label and reads the Veri*Factu total column",
