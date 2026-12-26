@@ -91,7 +91,7 @@ export async function tableOrderTarget(
   at: Date,
   billId: string | undefined,
   send: boolean,
-  options: TableOptions & { paying?: boolean } = {},
+  options: TableOptions & { paying?: boolean; newRound?: boolean } = {},
   knownSeated = false,
   named = false,
 ) {
@@ -151,7 +151,8 @@ export async function tableOrderTarget(
   if (!visit.partyId) refuse(400, "request.invalid", { field: "table.bill" });
   if (visit.billId !== billId || visit.bills.some((b) => b.billId === billId && b.paid))
     refuse(409, "bill.closed", { billId });
-  if (send) {
+  const separate = header.payFirst && options.newRound;
+  if (send && !separate) {
     try {
       await refuseRefundInProgress(tx, [billId]);
       await refusePendingPartPayment(tx, [billId], "any", "fixed-online-allowed");
@@ -169,7 +170,7 @@ export async function tableOrderTarget(
     tableId: visit.tableId,
     partyId: visit.partyId,
     phoneId: visit.phoneId,
-    billId,
+    billId: separate ? undefined : billId,
     header,
     menu: selection.menu,
   };
@@ -269,7 +270,7 @@ export async function quoteTableOrder(
     at,
     id,
     send,
-    deps,
+    { ...deps, newRound: !deps.paying },
     knownSeated,
     billName !== null,
   );

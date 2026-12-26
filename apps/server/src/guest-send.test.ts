@@ -2842,3 +2842,24 @@ it("holds a first 200 g cut as one dish and keeps its weight on acceptance", asy
     },
   });
 });
+
+it("gives a second phone its own bill while the first pays", async () => {
+  const { deps, table, visit, pay } = await approvedCheckout();
+  await pay(visit.pass);
+  const first = (await db.select().from(guestTableOrders).get())!;
+  const other = await scan(table.id);
+  const submissionId = randomUUID();
+  expect(
+    await placeTableOrder({ ...deps, serving: () => true }, other.pass, {
+      ...first.pending!.body,
+      submissionId,
+      table: { bill: { billId: first.acceptedBillId }, party: null },
+    }),
+  ).toEqual({ state: "pay", submissionId });
+  const second = await inTx((tx) => reserveApprovedOrder(tx, deps, other.pass, submissionId));
+  expect(second).not.toBe(first.acceptedBillId);
+  expect(await db.select().from(workingOrderLines)).toMatchObject([
+    { workingOrderId: first.acceptedBillId },
+    { workingOrderId: second },
+  ]);
+});
