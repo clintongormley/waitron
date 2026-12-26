@@ -6,11 +6,13 @@ import {
   SIN_DATOS_BODY,
   SOAP_FAULT_BODY,
   startAnsweringServer,
+  UNREAD_RECORD_BODY,
   type AnsweringServer,
   type Candidate,
 } from "../test/certificate-fixtures.js";
 import { mtlsFetch, type CertMaterial, type AeatTransport } from "./aeat-transport.js";
 import { AppError } from "@waitron/shared";
+import { parseRespuestaConsulta } from "@waitron/verifactu";
 import { checkWithAuthority, type CheckTransport } from "./certificate-check.js";
 
 const authority = makeAuthority();
@@ -86,6 +88,20 @@ describe("checkWithAuthority", () => {
       endpoint: server.origin,
     });
     expect(server.requests()).toBe(1);
+  });
+
+  it("passes when the only record in the answer cannot be read", async () => {
+    expect(parseRespuestaConsulta(UNREAD_RECORD_BODY)).toMatchObject({
+      registros: [],
+      registrosNoLeidos: [
+        { NumSerieFactura: "S1/1", motivo: "Unexpected consulta record state: Raro" },
+      ],
+    });
+    const server = await serve({ status: 200, body: UNREAD_RECORD_BODY });
+    await expect(check(transportTo(server.origin))).resolves.toEqual({
+      ok: true,
+      endpoint: server.origin,
+    });
   });
 
   it("asks for the taxpayer and the current month in the venue's zone", async () => {

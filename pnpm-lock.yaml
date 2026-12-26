@@ -435,8 +435,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/ui
       '@waitron/verifactu':
-        specifier: ^0.3.0
-        version: 0.3.0
+        specifier: ^0.4.0
+        version: 0.4.0
       esbuild:
         specifier: ^0.28.2
         version: 0.28.2
@@ -1243,8 +1243,8 @@ importers:
         specifier: workspace:*
         version: link:../ui
       '@waitron/verifactu':
-        specifier: ^0.3.0
-        version: 0.3.0
+        specifier: ^0.4.0
+        version: 0.4.0
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@electric-sql/pglite@0.5.11)(@types/pg@8.23.1)(pg@8.23.1)
@@ -2048,8 +2048,8 @@ importers:
         specifier: workspace:*
         version: link:../menu
       '@waitron/verifactu':
-        specifier: ^0.3.0
-        version: 0.3.0
+        specifier: ^0.4.0
+        version: 0.4.0
       esbuild:
         specifier: ^0.28.2
         version: 0.28.2
@@ -4476,8 +4476,8 @@ packages:
   '@vitest/utils@5.1.2':
     resolution: {integrity: sha512-SledZ6XVTrtJlEs3ecDbuFWddjmc4QFCs1biOOaLjZGn6EHRwZuTJxgRN8KjHEb6a79XRIEdH9BtbFFXVelQKQ==}
 
-  '@waitron/verifactu@0.3.0':
-    resolution: {integrity: sha512-WFBWjGNSoc8NArd0ig3k+NCyWFCsN6xaCHri2EIS9EtOhCks9wQ3M9TIH8P1di9HOIBBMHhT5yebDjxaGCXQkQ==}
+  '@waitron/verifactu@0.4.0':
+    resolution: {integrity: sha512-tguYdZxQkS8Gmqf65Xa66z1rGlvFDEl6lJmHk51skIuYB16ia2JD/J2bEMVvNDWXkafwFKwwhhCBp7+tocDAnA==}
 
   acorn-jsx@5.3.2:
     resolution: {integrity: sha512-rq9s+JNhf0IChjtDXxllJ7g41oZk5SlXtp0LHwyA5cejwn7vKmKp4pPri6YEePv2PU65sAsegbXtIinmDFDXgQ==}
@@ -7995,7 +7995,7 @@ snapshots:
       convert-source-map: 2.0.0
       tinyrainbow: 3.2.1
 
-  '@waitron/verifactu@0.3.0':
+  '@waitron/verifactu@0.4.0':
     dependencies:
       fast-xml-parser: 5.12.1
 

@@ -1829,6 +1829,8 @@ async function routeB(
         ...(page === undefined ? {} : { ClavePaginacion: page }),
       },
     );
+    if (respuesta.registrosNoLeidos.length > 0)
+      throw new Error("consulta returned a record that could not be read");
     const stored = respuesta.registros.find(
       (r) =>
         r.IDFactura.IDEmisorFactura === row.id_emisor_factura &&
