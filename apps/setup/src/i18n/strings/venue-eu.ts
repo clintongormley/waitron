@@ -60,7 +60,7 @@ export const venueEu: Record<keyof typeof venueEn, string> = {
   "email.test": "Bidali proba-mezua",
   "email.testing": "Proba-mezua bidaltzen…",
   "email.test_help": "Probaren emaitzari buruzko laguntza",
-  "venue.heading": "Zure saltokia",
+  "venue.heading": "Zure lokala",
   "venue.cloud_account": "Saioa hasita Waitron Cloud zerbitzuan ({email}).",
   "venue.other_cloud_account": "Erabili beste kontu bat",
   "venue.intro_demo":
