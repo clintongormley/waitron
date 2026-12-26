@@ -456,6 +456,33 @@ describe("a booking's payment the bill took only part of, cut and then needed ag
   });
 });
 
+it("gives back in cash, once reopened, what a booking's payment holds over a bill the day close cut below it", async () => {
+  const { billId, advanceSaleId } = await bookedParty(
+    { ...advanceVenue, offerFor: () => advanceVenue.offerFor("Small plate") },
+    "Set dinner",
+    { quantity: "5", amount: "20.00" },
+  );
+  const path = `/api/working-orders/${billId}/booking-payments`;
+  const taking = { submissionId: randomUUID(), advanceSaleId };
+  ok(await send(venue().app, venue().cookie, "POST", path, taking));
+  await settled.pay(billId, "cash", "5.00");
+  await reopen(billId);
+  ok(await settled.billDiscount(billId, "13.00"));
+  expect(await dayClose(13)).toBeNull();
+  expect(await listed(billId)).toEqual([1300]);
+  expect(onAdvance.filedByRate(billId)).toEqual({ "10.00": 2000 });
+  noon(13);
+  await reopen(billId);
+
+  await refund(billId, null, "5.00");
+  await refund(billId, advanceSaleId, "8.00");
+
+  for (const night of [14, 15]) expect(await dayClose(night)).toBeNull();
+  expect(billOf(billId).status).toBe("settled");
+  expect(onAdvance.filedByRate(billId)).toEqual({ "10.00": 1200 });
+  expect(await listed(billId)).toEqual([]);
+});
+
 describe("30.00 of dishes with 0.01 in cash, cut below its two advances", () => {
   it.each([
     ["with a 0.01 advance", ["29.98", "0.01"], [], [2723, -2182, 1], [2998, -2400, 1]],

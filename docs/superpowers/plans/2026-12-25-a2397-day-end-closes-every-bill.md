@@ -222,7 +222,7 @@ Searched `apps/server/src`, `packages/core`, `packages/db`, `packages/adjustment
 ```
 Land-check:
 product: 390-500
-tests: 1520-1880
+tests: 1520-1920
 files:
 - apps/dashboard/src/widgets/order-detail-dialog*.ts
 - apps/dashboard/src/widgets/order-money.ts
