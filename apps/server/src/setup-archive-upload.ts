@@ -14,6 +14,8 @@ export const MAX_CONFIGURATION_UPLOAD_BYTES = 64 * 1024 * 1024;
 export interface ArchiveUpload {
   artifactPath: string;
   byteLength: number;
+  /** The file is read where it lies on a USB drive, which can be pulled meanwhile. */
+  onDrive?: true;
   fields: Map<string, string>;
   dispose(): Promise<void>;
 }
@@ -23,7 +25,8 @@ export interface ArchiveUploadOptions {
   maxBytes?: number;
   oversizeIsInvalid?: boolean;
   reserveBytes?: number;
-  /** The route takes a JSON body naming a file on a USB drive; without it the body is the file. */
+  /** The route takes a JSON body naming a file on a USB drive or the uploaded one; without it the
+   * body is the file. */
   drive?: boolean;
   /** The route moves its file away, so a file on a drive is copied onto the box's own disk. */
   moves?: boolean;

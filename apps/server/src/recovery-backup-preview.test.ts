@@ -703,24 +703,34 @@ it("the setup listener's file preview asks the file's own location, whose refusa
     await awaitListening(httpPort());
     const client = httpsVia(await readFile(join(stateDir, "tls/ca.crt")));
     closeClient = client.close;
-    const response = await fetch(`https://127.0.0.1:${httpPort()}/setup-api/restore/preview`, {
-      ...client.via,
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        file: await placeOnDrive(
-          join(scratch, "drives"),
-          masterKeyArchiveBytes(file, decodeMasterKeyCode(oldMasterKey)),
-        ),
-        masterKey: oldMasterKey,
-      }),
-    });
-    expect(response.status).toBe(200);
-    const body = await response.text();
-    expect(JSON.parse(body)).toMatchObject({ venueName: "Old venue" });
-    expect(body).not.toContain("liveLocation");
-    expect(body).not.toContain(FILE_BUCKET.secretAccessKey);
-    expect(asked).toEqual([expect.stringMatching(/^GET \/venue-copy\/venue\//)]);
+    const post = (path: string, type: string, body: string | Uint8Array<ArrayBuffer>) =>
+      fetch(`https://127.0.0.1:${httpPort()}/setup-api/${path}`, {
+        ...client.via,
+        method: "POST",
+        headers: { "content-type": type },
+        body,
+      });
+    const sealed = masterKeyArchiveBytes(file, decodeMasterKeyCode(oldMasterKey));
+    const sent = await post(
+      "recovery/upload?name=renamed.enc",
+      "application/octet-stream",
+      Uint8Array.from(sealed),
+    );
+    const { id } = (await sent.json()) as { id: string };
+    for (const chosen of [await placeOnDrive(join(scratch, "drives"), sealed), { uploaded: id }]) {
+      asked.length = 0;
+      const response = await post(
+        "restore/preview",
+        "application/json",
+        JSON.stringify({ file: chosen, masterKey: oldMasterKey }),
+      );
+      expect(response.status).toBe(200);
+      const body = await response.text();
+      expect(JSON.parse(body)).toMatchObject({ venueName: "Old venue" });
+      expect(body).not.toContain("liveLocation");
+      expect(body).not.toContain(FILE_BUCKET.secretAccessKey);
+      expect(asked).toEqual([expect.stringMatching(/^GET \/venue-copy\/venue\//)]);
+    }
     expect(await readFile(join(scratch, "location-logs/waitron.log"), "utf8")).not.toContain(
       FILE_BUCKET.secretAccessKey,
     );

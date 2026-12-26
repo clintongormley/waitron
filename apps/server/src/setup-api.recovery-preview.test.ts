@@ -1,4 +1,5 @@
-import { useSetupArchiveUpload } from "./testing/setup-archive-upload.js";
+import { createUploadedBackupStore } from "./setup-uploaded-backup.js";
+import { uploadTo, useSetupArchiveUpload } from "./testing/setup-archive-upload.js";
 import { Hono } from "hono";
 import { Socket } from "node:net";
 import { TLSSocket } from "node:tls";
@@ -46,73 +47,87 @@ async function request(fields: Record<string, unknown> = {}) {
     }),
   };
 }
-it("preview, stage and restore ask their checks for the copy's own environment", async () => {
-  const app = new Hono();
-  const read = vi.fn(async () => preview);
-  const stageRecovery = vi.fn(async () => ({ stagedId: "5c1d6c43-4f61-4c4a-9e0b-0a8f2f8d9a11" }));
-  const stageRestore = vi.fn<NonNullable<SetupDeps["stageRestore"]>>(async () => {});
-  mountSetup(
-    app,
-    {
-      environment: "production",
-      receiveArchive,
-      previewRestore: read,
-      stageRecovery,
-      stageRestore,
-      requestRestart: () => {},
-      recoveryOperationPath: "/run/recovery-operation.json",
-      firstSetup: {
-        coordinator: createFirstSetupCoordinator(),
-        assertOtherAllowed: async () => {},
-      },
-    },
-    () => {},
-  );
-  const file = await receiveArchive.onDrive(ARCHIVE);
-  const post = (path: string, body: object, init?: object) =>
-    app.request(
-      path,
+it.each([
+  ["onDrive", /\/drives\/sda1\/backups\/waitron-[^/]+\.backup\.enc$/, /\/drive-[^/]+\/archive$/],
+  ["uploaded", /\/uploaded-[^/]+\/archive$/, /\/uploaded-[^/]+\/archive$/],
+] as const)(
+  "preview, stage and restore ask the same checks of an %s file, for the copy's own environment",
+  async (source, inPlace, moved) => {
+    const app = new Hono();
+    const read = vi.fn(async () => preview);
+    const stageRecovery = vi.fn(async () => ({ stagedId: "5c1d6c43-4f61-4c4a-9e0b-0a8f2f8d9a11" }));
+    const stageRestore = vi.fn<NonNullable<SetupDeps["stageRestore"]>>(async () => {});
+    mountSetup(
+      app,
       {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ file, ...body }),
-      },
-      init,
-    );
-  const socket = new TLSSocket(new Socket());
-  onTestFinished(() => void socket.destroy());
-  const answers = [
-    (await post("/setup-api/restore/preview", { masterKey: MASTER_KEY_TEXT })).status,
-    (
-      await post(
-        "/setup-api/recovery/stage",
-        {
-          request: {
-            eventId: "interactive-restore",
-            source: { kind: "archive", masterKey: MASTER_KEY_TEXT },
-          },
+        environment: "production",
+        receiveArchive,
+        previewRestore: read,
+        stageRecovery,
+        stageRestore,
+        requestRestart: () => {},
+        recoveryOperationPath: "/run/recovery-operation.json",
+        firstSetup: {
+          coordinator: createFirstSetupCoordinator(),
+          assertOtherAllowed: async () => {},
         },
-        { incoming: { socket } },
-      )
-    ).status,
-    (
-      await post("/setup-api/restore", {
-        masterKey: MASTER_KEY_TEXT,
+      },
+      () => {},
+    );
+    const file = await receiveArchive[source](ARCHIVE);
+    const post = (path: string, body: object, init?: object) =>
+      app.request(
+        path,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ file, ...body }),
+        },
+        init,
+      );
+    const socket = new TLSSocket(new Socket());
+    onTestFinished(() => void socket.destroy());
+    const answers = [
+      (await post("/setup-api/restore/preview", { masterKey: MASTER_KEY_TEXT })).status,
+      (
+        await post(
+          "/setup-api/recovery/stage",
+          {
+            request: {
+              eventId: "interactive-restore",
+              source: { kind: "archive", masterKey: MASTER_KEY_TEXT },
+            },
+          },
+          { incoming: { socket } },
+        )
+      ).status,
+      (
+        await post("/setup-api/restore", {
+          masterKey: MASTER_KEY_TEXT,
+          selectedSourceId: preview.sourceId,
+        })
+      ).status,
+    ];
+    expect(answers).toEqual([200, 200, 202]);
+    const asked = {
+      kind: "archive-file",
+      recoveryKey: OPENING_KEY,
+      masterKey: MASTER_KEY_TEXT,
+      environment: "copy",
+    };
+    const readInPlace = { ...asked, artifactPath: expect.stringMatching(inPlace) };
+    expect(read).toHaveBeenCalledWith(readInPlace);
+    expect(stageRecovery).toHaveBeenCalledWith("interactive-restore", readInPlace);
+    expect(stageRestore).toHaveBeenCalledWith(
+      expect.objectContaining({
+        ...asked,
+        artifactPath: expect.stringMatching(moved),
         selectedSourceId: preview.sourceId,
-      })
-    ).status,
-  ];
-  expect(answers).toEqual([200, 200, 202]);
-  expect(read).toHaveBeenCalledWith(expect.objectContaining({ environment: "copy" }));
-  expect(stageRecovery).toHaveBeenCalledWith(
-    "interactive-restore",
-    expect.objectContaining({ environment: "copy" }),
-  );
-  expect(stageRestore).toHaveBeenCalledWith(
-    expect.objectContaining({ environment: "copy", selectedSourceId: preview.sourceId }),
-    expect.any(Object),
-  );
-});
+      }),
+      expect.any(Object),
+    );
+  },
+);
 it("returns selected-copy metadata without staging or restarting and keeps it out of caches", async () => {
   const app = new Hono();
   const stage = vi.fn();
@@ -186,15 +201,20 @@ it("preview answers restore.drive_file_unreadable for a stick pulled during its 
   const root = join(dir, "drives");
   const staging = join(dir, "scratch");
   await mkdir(staging);
+  const uploads = createUploadedBackupStore(staging);
   const answers = [];
-  for (const pulled of [true, false]) {
-    const file = await placeOnDrive(root, ARCHIVE);
+  for (const [pulled, file] of [
+    [true, await placeOnDrive(root, ARCHIVE)],
+    [false, await placeOnDrive(root, ARCHIVE)],
+    [true, await uploadTo(uploads, ARCHIVE)],
+  ] as const) {
+    await placeOnDrive(root, ARCHIVE);
     const app = new Hono();
     mountSetup(
       app,
       {
         environment: "preproduction",
-        receiveArchive: receiveRestoreArchive(staging, root),
+        receiveArchive: receiveRestoreArchive(staging, root, uploads),
         previewRestore: async (source) => {
           if (source.kind !== "archive-file") throw new Error("expected a file");
           if (pulled) await rm(source.artifactPath);
@@ -214,6 +234,7 @@ it("preview answers restore.drive_file_unreadable for a stick pulled during its 
   }
   expect(answers).toEqual([
     [409, { error: { code: "restore.drive_file_unreadable", params: {} } }],
+    [500, { error: { code: "server.internal" } }],
     [500, { error: { code: "server.internal" } }],
   ]);
 });
@@ -278,6 +299,16 @@ it.each<[string, (file: object) => Record<string, unknown>, string]>([
     }),
     "file",
   ],
+  [
+    "an uploaded file whose id is not text",
+    () => ({ file: { uploaded: 1 }, masterKey: MASTER_KEY_TEXT }),
+    "file",
+  ],
+  [
+    "both a drive file and an uploaded one",
+    (file) => ({ file: { ...file, uploaded: "id" }, masterKey: MASTER_KEY_TEXT }),
+    "file",
+  ],
   ["no master key", (file) => ({ file }), "masterKey"],
   [
     "a backup key in place of the master key",
@@ -307,7 +338,7 @@ it.each<[string, (file: object) => Record<string, unknown>, string]>([
     app,
     {
       environment: "preproduction",
-      receiveArchive: receiveRestoreArchive(staging, root),
+      receiveArchive: receiveRestoreArchive(staging, root, createUploadedBackupStore(staging)),
       previewRestore: read,
     },
     () => {},

@@ -41,7 +41,16 @@ async function fixture(limits: UploadedBackupLimits = {}, more: Partial<SetupDep
   const staging = join(stateDir, RESTORE_STAGING_DIR);
   const store = createUploadedBackupStore(staging, limits);
   const app = new Hono();
-  mountSetup(app, { environment: "preproduction", uploadedBackup: store, ...more }, () => {});
+  mountSetup(
+    app,
+    {
+      environment: "preproduction",
+      uploadedBackup: store,
+      receiveArchive: receiveRestoreArchive(staging, undefined, store),
+      ...more,
+    },
+    () => {},
+  );
   const server = createServer(
     { key: material.serverKeyPem, cert: material.serverCertPem },
     getRequestListener(app.fetch),
@@ -146,6 +155,7 @@ it("a reader keeps the file it took when a newer one replaces it", async () => {
   const again = await f.store.take(second.id);
   expect(await readFile(again.artifactPath)).toEqual(archive("second"));
   await again.dispose();
+  await again.dispose();
   await taken.dispose();
   expect(await f.held()).toHaveLength(1);
 });
@@ -161,9 +171,11 @@ it("a file replaced while a reader is taking it is refused, leaving nothing behi
 
 it("the start's clean-up of the scratch folder takes the uploaded file", async () => {
   const f = await fixture();
-  await f.send(archive());
+  const { id } = (await f.send(archive())).body as UploadedBackup;
   await emptyScratch(f.stateDir, () => {});
   expect(await f.held()).toEqual([]);
+  const restarted = createUploadedBackupStore(join(f.stateDir, RESTORE_STAGING_DIR));
+  await expect(restarted.take(id)).rejects.toMatchObject({ code: "restore.copy_changed" });
 });
 
 // Each body is sent without ending the request, so an answer proves the box did not wait for more.
@@ -260,6 +272,79 @@ it("is refused while a new restaurant is being set up, before the file and after
   expect(await running.answer).toMatchObject(refused);
   expect(await f.held()).toHaveLength(1);
   expect((await f.current()).body).toEqual(kept.body);
+});
+
+const REVIEW_KEYS = { masterKey: HELD_MASTER_KEY_TEXT };
+it.each([
+  ["review", "/setup-api/restore/preview", REVIEW_KEYS, 200],
+  [
+    "the check page",
+    "/setup-api/recovery/stage",
+    { request: { eventId: "event", source: { kind: "archive", ...REVIEW_KEYS } } },
+    200,
+  ],
+  ["restore", "/setup-api/restore", { ...REVIEW_KEYS, selectedSourceId: "reviewed" }, 202],
+] as const)(
+  "%s keeps reading the uploaded file it was asked for, and the replaced file is refused after",
+  async (_label, path, fields, status) => {
+    const sealed = (byte: number) =>
+      masterKeyArchiveBytes(Uint8Array.from([byte]), HELD_MASTER_KEY);
+    const [first, second] = [sealed(1), sealed(2)];
+    const read: Buffer[] = [];
+    // Each reader opens the file only once a newer upload has replaced it.
+    const work = async (source: object) => {
+      expect((await f.send(second)).status).toBe(200);
+      read.push(await readFile((source as { artifactPath: string }).artifactPath));
+    };
+    const f = await fixture(
+      {},
+      {
+        firstSetup: {
+          coordinator: createFirstSetupCoordinator(),
+          assertOtherAllowed: async () => {},
+        },
+        previewRestore: async (source) => (await work(source), { sourceId: "first" }) as never,
+        stageRecovery: async (_event, source) => (await work(source), { stagedId: "staged" }),
+        stageRestore: work,
+        requestRestart: () => {},
+        recoveryOperationPath: "/run/recovery-operation.json",
+      },
+    );
+    const { id } = (await f.send(first)).body as UploadedBackup;
+    const ask = async () => {
+      const { client, answer } = f.open(path, "POST", { "content-type": "application/json" });
+      client.end(JSON.stringify({ file: { uploaded: id }, ...fields }));
+      return answer;
+    };
+    expect((await ask()).status).toBe(status);
+    expect(read).toEqual([Buffer.from(first)]);
+    expect(await f.held()).toHaveLength(1);
+    // An accepted restore holds setup until the restart, so nothing more is asked of it.
+    if (status === 200)
+      expect(await ask()).toMatchObject({ status: 409, body: code("restore.copy_changed") });
+  },
+);
+
+it("a restore of a replaced uploaded file is refused, staging nothing", async () => {
+  const stageRestore = vi.fn();
+  const f = await fixture(
+    {},
+    {
+      stageRestore,
+      requestRestart: () => {},
+      recoveryOperationPath: "/run/recovery-operation.json",
+    },
+  );
+  const { id } = (await f.send(archive())).body as UploadedBackup;
+  await f.send(archive("newer"));
+  const { client, answer } = f.open("/setup-api/restore", "POST", {
+    "content-type": "application/json",
+  });
+  client.end(
+    JSON.stringify({ file: { uploaded: id }, ...REVIEW_KEYS, selectedSourceId: "reviewed" }),
+  );
+  expect(await answer).toMatchObject({ status: 409, body: code("restore.copy_changed") });
+  expect(stageRestore).not.toHaveBeenCalled();
 });
 
 it("runs beside setup's queue, and a review of a stick's file is answered meanwhile", async () => {

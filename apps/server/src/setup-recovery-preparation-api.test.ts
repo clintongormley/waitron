@@ -1,4 +1,5 @@
-import { useSetupArchiveUpload } from "./testing/setup-archive-upload.js";
+import { createUploadedBackupStore } from "./setup-uploaded-backup.js";
+import { uploadTo, useSetupArchiveUpload } from "./testing/setup-archive-upload.js";
 import { Socket } from "node:net";
 import { Hono } from "hono";
 import { TLSSocket } from "node:tls";
@@ -286,13 +287,20 @@ it("stage takes a drive file where it lies", async () => {
   });
   expect(await readdir(staging)).toEqual([]);
 });
-it("stage answers restore.drive_file_unreadable for a stick pulled during its read", async () => {
+it.each([
+  ["stick pulled", 409, { error: { code: "restore.drive_file_unreadable", params: {} } }],
+  ["uploaded file lost", 500, { error: { code: "server.internal" } }],
+])("stage with its %s during the read answers %i", async (lost, status, answer) => {
   const dir = await mkdtemp(join(tmpdir(), "setup-stage-pulled-"));
   onTestFinished(() => rm(dir, { recursive: true, force: true }));
   const root = join(dir, "drives");
   const staging = join(dir, "scratch");
-  const file = await placeOnDrive(root, FILE, { drive: "sdb1" });
   await mkdir(staging);
+  const uploads = createUploadedBackupStore(staging);
+  const file =
+    lost === "stick pulled"
+      ? await placeOnDrive(root, FILE, { drive: "sdb1" })
+      : await uploadTo(uploads, FILE);
   const { app } = fixture({
     stageRecovery: async (_eventId, source) => {
       if (source.kind !== "archive-file") throw new Error("expected a received file");
@@ -300,7 +308,7 @@ it("stage answers restore.drive_file_unreadable for a stick pulled during its re
       await readFile(source.artifactPath);
       return { stagedId };
     },
-    receiveArchive: receiveRestoreArchive(staging, root),
+    receiveArchive: receiveRestoreArchive(staging, root, uploads),
   });
   const response = await app.request(
     "/setup-api/recovery/stage",
@@ -314,10 +322,7 @@ it("stage answers restore.drive_file_unreadable for a stick pulled during its re
     },
     tls(),
   );
-  expect([response.status, await response.json()]).toEqual([
-    409,
-    { error: { code: "restore.drive_file_unreadable", params: {} } },
-  ]);
+  expect([response.status, await response.json()]).toEqual([status, answer]);
 });
 it("staging a backup file for recovery takes the master key", async () => {
   const opened: Buffer[] = [];

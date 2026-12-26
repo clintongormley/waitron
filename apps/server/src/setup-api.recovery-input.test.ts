@@ -4,8 +4,8 @@ import { useSetupArchiveUpload } from "./testing/setup-archive-upload.js";
 import { Hono } from "hono";
 import { mkdtemp, readdir, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { expect, it, vi } from "vitest";
+import { dirname, join } from "node:path";
+import { expect, it, onTestFinished, vi } from "vitest";
 import { mountSetup } from "./setup-api.js";
 import { type SetupDeps } from "./setup-api-deps.js";
 import { createSetupOperationStore } from "./setup-operation.js";
@@ -524,16 +524,28 @@ it("refuses a drive restore before looking for its file when the box has no oper
   expect(stageRestore).not.toHaveBeenCalled();
 });
 
-it.each([false, true])(
-  "removes the copied drive file after restore refusal=%s",
-  async (refused) => {
+it.each([
+  ["onDrive", "accepted", 202],
+  ["onDrive", "refused", 422],
+  ["uploaded", "accepted", 202],
+  ["uploaded", "refused", 422],
+  ["uploaded", "failed after it took the file", 500],
+] as const)(
+  "a restore of an %s file that is %s leaves its own name of the file nowhere and the file whole",
+  async (source, outcome, status) => {
+    const stateDir = await mkdtemp(join(tmpdir(), "setup-restore-own-name-"));
+    onTestFinished(() => rm(stateDir, { recursive: true, force: true }));
     const app = new Hono();
-    let path: string | undefined;
-    const stageRestore: NonNullable<SetupDeps["stageRestore"]> = async (request) => {
-      expect(request.kind).toBe("archive-file");
-      if (request.kind === "archive-file") path = request.artifactPath;
-      if (refused) throw new AppError("recovery.passphrase_invalid", {});
-    };
+    const paths: string[] = [];
+    const stageRestore = vi.fn<NonNullable<SetupDeps["stageRestore"]>>(async (request) => {
+      if (request.kind !== "archive-file") throw new Error("expected a file");
+      paths.push(request.artifactPath);
+      expect(await readFile(request.artifactPath)).toEqual(Buffer.from(ARCHIVE));
+      if (outcome === "refused") throw new AppError("recovery.passphrase_invalid", {});
+      // JSON holds no bigint, so the record fails once the file has been moved into it.
+      const adminVerifiers = outcome === "accepted" ? [] : [1n];
+      await stageRestoreRequest(stateDir, request, async () => ({ adminVerifiers }) as never);
+    });
     mountSetup(
       app,
       {
@@ -545,15 +557,20 @@ it.each([false, true])(
       },
       () => {},
     );
-    const file = await receiveArchive.onDrive(ARCHIVE);
-    const response = await app.request("/setup-api/restore", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ file, masterKey: MASTER_KEY_TEXT, selectedSourceId: "reviewed" }),
-    });
-    expect(response.status).toBe(refused ? 422 : 202);
-    expect(path).toMatch(/\/drive-[^/]+\/archive$/);
-    await expect(stat(path!)).rejects.toMatchObject({ code: "ENOENT" });
-    await stat(join(await receiveArchive.drivesRoot(), file.drive, file.path));
+    const file = await receiveArchive[source](ARCHIVE);
+    // The second try asks for the same file again.
+    for (let attempt = 0; attempt < (outcome === "accepted" ? 1 : 2); attempt++) {
+      const response = await app.request("/setup-api/restore", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ file, masterKey: MASTER_KEY_TEXT, selectedSourceId: "reviewed" }),
+      });
+      expect(response.status).toBe(status);
+      expect(paths).toHaveLength(attempt + 1);
+      const own = source === "onDrive" ? /\/drive-[^/]+\/archive$/ : /\/uploaded-[^/]+\/archive$/;
+      expect(paths[attempt]).toMatch(own);
+      await expect(stat(dirname(paths[attempt]!))).rejects.toMatchObject({ code: "ENOENT" });
+    }
+    if ("drive" in file) await stat(join(await receiveArchive.drivesRoot(), file.drive, file.path));
   },
 );

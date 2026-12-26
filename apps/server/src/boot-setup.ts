@@ -205,6 +205,7 @@ export function mountSetupRoutes({
     spareStorePort: config.spareStorePort,
     now,
   });
+  const uploadedBackup = createUploadedBackupStore(join(config.stateDir, RESTORE_STAGING_DIR));
   mountSetup(
     app,
     {
@@ -236,8 +237,9 @@ export function mountSetupRoutes({
       receiveArchive: receiveRestoreArchive(
         join(config.stateDir, RESTORE_STAGING_DIR),
         setupDrives.root,
+        uploadedBackup,
       ),
-      uploadedBackup: createUploadedBackupStore(join(config.stateDir, RESTORE_STAGING_DIR)),
+      uploadedBackup,
       drives: setupDrives,
       stageRecovery: recoveryPreparation.stage,
       discardStagedRecovery: recoveryPreparation.discard,
