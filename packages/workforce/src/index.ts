@@ -1,4 +1,4 @@
-export { tipChoiceOn } from "./tip-periods.js";
+export { isFirstTipChoice, tipChoiceOn } from "./tip-periods.js";
 export {
   joinTipLists,
   leaveTipLists,

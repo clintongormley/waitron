@@ -185,6 +185,7 @@ export type TipSharing = {
   departments: {
     id: string;
     name: string;
+    first: boolean;
     choice: TipChoice | null;
   }[];
 };
@@ -202,7 +203,7 @@ export class PaymentsApi extends ServersApi {
   }
   saveTipSharing(
     edit: TipChoice & { departmentId: string; original: TipChoice | null },
-  ): Promise<TipChoice> {
+  ): Promise<{ choice: TipChoice; first: boolean }> {
     return this.#request("/management-api/payments/tip-sharing", "PUT", edit);
   }
   getPaymentSettings(): Promise<PaymentSettingsView> {

@@ -1,7 +1,7 @@
 import { isUnreachableReadError, type VenueConnectionFailure } from "@waitron/dashboard-kit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { DEFAULT_TIP_RATES, parseSuggestedTipRates } from "@waitron/shared";
+import { DEFAULT_TIP_RATES, formatAbsoluteDate, parseSuggestedTipRates } from "@waitron/shared";
 import {
   baseStyles,
   draftScopeFor,
@@ -30,7 +30,7 @@ import {
 } from "../widgets/dashboard-read-notice.js";
 
 import { FirstListRead } from "../widgets/first-list-read.js";
-import { settingsCard, settingsCardStyles } from "../widgets/settings-card.js";
+import { settingsCard, settingsCardStyles, settingsRows } from "../widgets/settings-card.js";
 
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-input.js";
@@ -43,6 +43,10 @@ type TipsDraft = Pick<PaymentSettingsView, "tipsEnabled" | "tipRates"> & {
 };
 
 function sameChoice(a: TipChoice | null, b: TipChoice | null) {
+  return a?.from === b?.from && sameSharing(a, b);
+}
+
+function sameSharing(a: TipChoice | null, b: TipChoice | null) {
   return (
     a === b ||
     (a !== null &&
@@ -288,16 +292,16 @@ export class VenuePaymentsPanel extends LitElement {
     try {
       if (changeChoice) {
         const department = this.sharing!.departments[0]!;
-        const savedChoice = await this.api.saveTipSharing({
+        const saved = await this.api.saveTipSharing({
           departmentId: department.id,
           original: this.#initialChoice,
           ...changeChoice,
         });
         if (generation !== this.#generation) return;
         changeChoice = null;
-        this.#savedChoice(department, savedChoice);
+        this.#savedChoice(department, saved);
         this.#resetDraft(this.#read);
-        this.draft = { ...draft, choice: savedChoice };
+        this.draft = { ...draft, choice: saved.choice };
         this.#scope?.changed();
         if (!this.dirty) return;
       }
@@ -445,11 +449,13 @@ export class VenuePaymentsPanel extends LitElement {
     }
   }
 
-  #savedChoice(department: Department, choice: TipChoice) {
+  #savedChoice(department: Department, saved: Pick<Department, "choice" | "first">) {
     const sharing = this.sharing!;
     this.sharing = {
       ...sharing,
-      departments: sharing.departments.map((d) => (d.id === department.id ? { ...d, choice } : d)),
+      departments: sharing.departments.map((d) =>
+        d.id === department.id ? { ...d, ...saved } : d,
+      ),
     };
   }
 
@@ -483,14 +489,14 @@ export class VenuePaymentsPanel extends LitElement {
     if (!editor?.choice || this.saving || !this.#validChoice(editor.choice)) return;
     this.saving = true;
     try {
-      const savedChoice = await this.api.saveTipSharing({
+      const saved = await this.api.saveTipSharing({
         departmentId: editor.department.id,
         original: editor.department.choice,
         ...editor.choice,
       });
       if (this.editor !== editor) return;
-      this.#savedChoice(editor.department, savedChoice);
-      this.#departmentScope?.commit(savedChoice);
+      this.#savedChoice(editor.department, saved);
+      this.#departmentScope?.commit(saved.choice);
       this.renderRoot.querySelector("wt-modal")?.closeAfter("saved");
     } catch (error) {
       if (this.editor !== editor) return;
@@ -565,7 +571,10 @@ export class VenuePaymentsPanel extends LitElement {
     change: (next: TipChoice) => void,
   ) {
     const original = this.editor ? this.editor.department.choice : this.#initialChoice;
-    const changed = choice && !sameChoice(choice, original);
+    const first = (this.editor?.department ?? sharing.departments[0]!).first;
+    const changed = choice && !sameSharing(choice, original);
+    const editSharing = (next: TipChoice) =>
+      change(original && sameSharing(next, original) ? original : next);
     const from = changed ? choice.from : sharing.today;
     const disabled = this.saving;
     return html`<div class="tip-fields">
@@ -579,7 +588,7 @@ export class VenuePaymentsPanel extends LitElement {
             { value: "shared", label: t("venue_settings.tip_shared"), hint: "" },
           ],
           onChoice: (value) =>
-            change({
+            editSharing({
               method: value === "own" ? "own" : "hours",
               from,
               personIds: choice?.personIds ?? [],
@@ -597,7 +606,7 @@ export class VenuePaymentsPanel extends LitElement {
                     { value: "hours", label: t("venue_settings.tip_hours") },
                     { value: "equal", label: t("venue_settings.tip_equal") },
                   ]}
-                  @wt-change=${(e: CustomEvent<{ value: "hours" | "equal" }>) => change({ ...choice, from, method: e.detail.value })}
+                  @wt-change=${(e: CustomEvent<{ value: "hours" | "equal" }>) => editSharing({ ...choice, from, method: e.detail.value })}
                 ></wt-segmented-control>
               </div>`
             : nothing
@@ -619,10 +628,10 @@ export class VenuePaymentsPanel extends LitElement {
                 .options=${sharing.people.filter((p) => !p.pending || original?.personIds.includes(p.id)).map((p) => ({ value: p.id, label: p.displayName }))}
                 .values=${choice.personIds}
                 .error=${this.fieldError?.field === "personIds" ? (choice.personIds.length ? codeMessage(this.fieldError.code) : t("venue_settings.tip_empty")) : ""}
-                @wt-change=${(e: CustomEvent<{ values: string[] }>) => change({ ...choice, from, personIds: e.detail.values })}
+                @wt-change=${(e: CustomEvent<{ values: string[] }>) => editSharing({ ...choice, from, personIds: e.detail.values })}
               ></wt-combobox>
               ${
-                changed
+                changed || first
                   ? html`<wt-input
                       name="from"
                       type="date"
@@ -633,7 +642,13 @@ export class VenuePaymentsPanel extends LitElement {
                       .error=${this.fieldError?.field === "from" ? t(choice.from > sharing.today ? "venue_settings.tip_future" : "venue_settings.tip_invalid_date") : ""}
                       @wt-change=${(e: CustomEvent<{ value: string }>) => change({ ...choice, from: e.detail.value })}
                     ></wt-input>`
-                  : nothing
+                  : settingsRows([
+                      {
+                        label: t("venue_settings.tip_from"),
+                        dataTest: "saved-tip-from",
+                        value: formatAbsoluteDate(choice.from, currentLocale()),
+                      },
+                    ])
               }
             `
           : nothing

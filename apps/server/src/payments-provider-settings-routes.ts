@@ -20,7 +20,13 @@ import {
   type OtherCardMachine,
 } from "@waitron/payments";
 import { type Logger, requireManagementSession, readJsonBody } from "@waitron/server-kit";
-import { tipChoiceOn, tipOptions, readTipHistory, saveTipChoice } from "@waitron/workforce";
+import {
+  isFirstTipChoice,
+  tipChoiceOn,
+  tipOptions,
+  readTipHistory,
+  saveTipChoice,
+} from "@waitron/workforce";
 import { AppError, businessDayAt, parseSuggestedTipRates } from "@waitron/shared";
 import { and, eq, isNull } from "drizzle-orm";
 import type { Hono } from "hono";
@@ -80,10 +86,15 @@ export function mountPaymentsProviderSettingsRoutes(
   requirePaymentsEnabled: (tx: Transaction) => Promise<void>,
 ): void {
   async function visibleChoice(tx: Transaction, id: string, today: string, active: Set<string>) {
-    const choice = tipChoiceOn(await readTipHistory(tx, id), today);
-    return (
-      choice && { ...choice, personIds: choice.personIds.filter((person) => active.has(person)) }
-    );
+    const history = await readTipHistory(tx, id);
+    const choice = tipChoiceOn(history, today);
+    return {
+      first: isFirstTipChoice(history),
+      choice: choice && {
+        ...choice,
+        personIds: choice.personIds.filter((person) => active.has(person)),
+      },
+    };
   }
 
   const sharing = "/management-api/payments/tip-sharing";
@@ -98,8 +109,8 @@ export function mountPaymentsProviderSettingsRoutes(
           const active = new Set(options.people.map(({ id }) => id));
           const departments = [];
           for (const department of options.departments) {
-            const choice = await visibleChoice(tx, department.id, today, active);
-            departments.push({ ...department, choice });
+            const saved = await visibleChoice(tx, department.id, today, active);
+            departments.push({ ...department, ...saved });
           }
           return { today, people: options.people, departments };
         },
@@ -128,7 +139,12 @@ export function mountPaymentsProviderSettingsRoutes(
           const today = businessDayAt(await readVenueClock(tx), new Date());
           const options = await tipOptions(tx);
           const active = new Set(options?.people.map(({ id }) => id));
-          if (!isDeepStrictEqual(original, await visibleChoice(tx, departmentId, today, active)))
+          if (
+            !isDeepStrictEqual(
+              original,
+              (await visibleChoice(tx, departmentId, today, active)).choice,
+            )
+          )
             throw new AppError("settings.out_of_date", {
               module: PAYMENTS_SETTINGS.module,
               revision: (await readPaymentsSettings(tx)).revision,

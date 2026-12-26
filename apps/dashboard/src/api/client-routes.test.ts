@@ -1007,7 +1007,7 @@ describe("DashboardApi routes", () => {
     const fetchImpl = vi
       .fn()
       .mockResolvedValueOnce(Response.json(null))
-      .mockResolvedValueOnce(Response.json(choice));
+      .mockResolvedValueOnce(Response.json({ choice, first: true }));
     const api = new DashboardApi("", fetchImpl);
     const edit = {
       departmentId: "d",
@@ -1016,7 +1016,7 @@ describe("DashboardApi routes", () => {
     };
     await expect(api.tipSharing()).resolves.toBeNull();
     expect(new Headers(fetchImpl.mock.calls[0]![1].headers).get("x-waitron-live")).toBe("1");
-    await expect(api.saveTipSharing(edit)).resolves.toEqual(choice);
+    await expect(api.saveTipSharing(edit)).resolves.toEqual({ choice, first: true });
     expect(callsOf(fetchImpl)).toEqual([
       ["/management-api/payments/tip-sharing", "GET", undefined],
       ["/management-api/payments/tip-sharing", "PUT", edit],

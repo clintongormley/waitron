@@ -3250,7 +3250,7 @@ describe("payments settings", () => {
     const body = { departmentId: bar!.id, original: null, ...choice };
     const created = await save(body);
     expect(created.status).toBe(200);
-    expect(await created.json()).toEqual(choice);
+    expect(await created.json()).toEqual({ choice, first: true });
     const stale = await save({ ...body, method: "hours" });
     expect(stale.status).toBe(409);
     expect(await stale.json()).toMatchObject({ error: { code: "settings.out_of_date" } });
@@ -3273,7 +3273,7 @@ describe("payments settings", () => {
     const listed = { ...choice, personIds: [clerk!.id, guest!.id].sort() };
     expect(await (await get()).json()).toMatchObject({
       people: expect.arrayContaining([{ id: guest!.id, displayName: "Pau", pending: true }]),
-      departments: [{ choice: listed }],
+      departments: [{ choice: listed, first: true }],
     });
     const [deli] = await suite.db
       .insert(departments)
@@ -3284,7 +3284,10 @@ describe("payments settings", () => {
         error: { code: "management.request_invalid", params: { field: "personIds" } },
       },
     );
-    expect(await (await save({ ...body, original: listed })).json()).toEqual(choice);
+    expect(await (await save({ ...body, original: listed })).json()).toEqual({
+      choice,
+      first: true,
+    });
     expect(await (await get()).json()).toMatchObject({
       departments: [{ choice }, { choice: null }],
     });

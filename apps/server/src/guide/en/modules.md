@@ -25,7 +25,8 @@ Guests can also choose **Other amount**. Switching tips off keeps your saved rat
 After the first clock-in, choose **Who gets the tips** even if you have switched off tip offers.
 If you have several departments, open each one separately. Choose **Each waiter keeps their own**
 or **Shared**. For shared tips, choose **By hours** or **Equal**. Select **Who takes part** in
-either case. When you change the list or how you share tips, **Applies from** shows
+either case. Until you change the list or how you share tips, you can still change the first start date on its own.
+When you change the list or how you share tips, **Applies from** shows
 today's trading day. You can choose an earlier day. Only your changes apply from that day.
 Choose **Save**.
 

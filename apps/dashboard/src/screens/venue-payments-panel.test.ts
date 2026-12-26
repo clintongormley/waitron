@@ -65,9 +65,9 @@ it("saves an equal split with offers off and starts the next edit today", async 
   const saved = { method: "equal", from: "2026-12-01", personIds: ["p"] };
   const saveTipSharing = vi
     .fn()
-    .mockResolvedValue({ ...saved, method: "hours" })
-    .mockResolvedValueOnce(saved)
-    .mockResolvedValueOnce({ ...saved, method: "own" });
+    .mockResolvedValue({ choice: { ...saved, method: "hours" }, first: false })
+    .mockResolvedValueOnce({ choice: saved, first: true })
+    .mockResolvedValueOnce({ choice: { ...saved, method: "own" }, first: false });
   const { el } = await mountWidget<VenuePaymentsPanel>("dashboard-venue-payments-panel", {
     canConfigure: true,
     api: {
@@ -404,6 +404,7 @@ it("keeps an open edit on Deli when Bar appears and reloads a refused list", asy
   expect(date()).not.toBeNull();
   await page.getByRole("radio", { name: "Each waiter keeps their own" }).click();
   expect(date()).toBeNull();
+  await expect.element(page.getByText("1 Dec 2026"), { timeout: 1500 }).toBeVisible();
   await expect.element(page.getByRole("button", { name: "Save" })).toBeDisabled();
   await page.getByRole("radio", { name: "Shared" }).click();
   await page.getByRole("combobox").click();
@@ -491,4 +492,36 @@ it("marks a refused department list and clears the refresh warning on reopening"
   await expect.element(warning).toBeVisible();
   await deli.click();
   await expect.element(warning, { timeout: 1000 }).not.toBeInTheDocument();
+});
+
+it("moves just the first date and starts a change of people or method today", async () => {
+  const choice = { method: "own", personIds: ["p"], from: "2026-12-10" };
+  const moved = { ...choice, from: "2026-12-01" };
+  const saveTipSharing = vi.fn().mockResolvedValue({ choice: moved, first: true });
+  const { el } = await mountWidget<VenuePaymentsPanel>("dashboard-venue-payments-panel", {
+    canConfigure: true,
+    api: {
+      getPaymentSettings: async () => initial,
+      tipSharing: async () => ({
+        today: "2026-12-26",
+        people: [{ id: "p", displayName: "Ana" }],
+        departments: [{ id: "d", name: "Deli", choice, first: true }],
+      }),
+      saveTipSharing,
+    } as unknown as DashboardApi,
+  });
+  const save = page.getByRole("button", { name: "Save" });
+  await expect.element(save).toBeDisabled();
+  const date = () => el.shadowRoot!.querySelector("wt-input");
+  expect(date()?.value).toBe(choice.from);
+  date()!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: moved.from } }));
+  await save.click();
+  expect(saveTipSharing).toHaveBeenCalledWith({ departmentId: "d", original: choice, ...moved });
+  await expect.element(save).toBeDisabled();
+  expect(date()?.value).toBe(moved.from);
+  await page.getByRole("radio", { name: "Shared" }).click();
+  expect(date()?.value).toBe("2026-12-26");
+  await page.getByRole("radio", { name: "Each waiter keeps their own" }).click();
+  expect(date()?.value).toBe(moved.from);
+  await expect.element(save).toBeDisabled();
 });

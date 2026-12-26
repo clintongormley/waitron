@@ -26,7 +26,8 @@ vacías para ofrecer menos e introduce al menos un porcentaje. El cliente tambi�
 Tras el primer fichaje, elige **Quién recibe las propinas** aunque hayas desactivado la oferta
 de propinas. Si tienes varios departamentos, abre cada uno por separado. Elige **Cada camarero,
 las suyas** o **Se reparten**. Para repartirlas, elige **Por horas** o **A partes iguales**.
-En ambos casos, selecciona **Quién participa**. Cuando cambias la lista o el reparto, **Se aplica desde** muestra el día de negocio
+En ambos casos, selecciona **Quién participa**. Mientras no cambies la lista ni el reparto, puedes corregir solo la fecha de inicio.
+Cuando cambias la lista o el reparto, **Se aplica desde** muestra el día de negocio
 actual. Puedes elegir un día anterior. Solo los cambios se aplican desde ese día. Pulsa **Guardar**.
 
 ## Desconectar un proveedor de tarjetas {#disconnect-provider}
