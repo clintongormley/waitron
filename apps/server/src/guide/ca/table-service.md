@@ -1339,6 +1339,8 @@ continua obert fins que hi [responguis **La taula ja ha pagat?**](table-service.
 canvi d’emergència, també es pot tancar tot sol quan torna l’antic servidor.
 
 Si el servidor emet un tiquet al tancament de la jornada sense el nom de ningú del personal, **Mostra els detalls**, a **Comandes**, mostra **El servidor, al tancament de la jornada** al costat del tiquet.
+
+A **Grup**, consulta l’hora de tancament. Si la taula es va tancar al tancament de la jornada, veuràs **El servidor, al tancament de la jornada**. Si la vas tancar tu, veuràs el teu nom.
 A **Grup** veuràs **En línia** quan una comanda des del mòbil assegui el grup.
 
 Per trobar un compte emès al final de la jornada, tria el dia en què es va obrir a **Vendes i cobraments**.

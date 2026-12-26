@@ -71,11 +71,9 @@ import { quantity } from "../quantity.js";
 const money = (value: string) => formatMoney(value, currentLocale());
 
 function partyCloser(detail: OrderDetailDto) {
-  if (!detail.party?.closedAutomatically)
-    return detail.party?.closedBy ?? t("orders.staff_unknown");
-  return detail.invoices.some((invoice) => invoice.closedByBox)
-    ? t("orders.detail.closed_by_box")
-    : t("customer_menu.online");
+  if (detail.party?.closedAtDayClose) return t("orders.detail.closed_by_box");
+  if (detail.party?.closedAutomatically) return t("customer_menu.online");
+  return detail.party?.closedBy ?? t("orders.staff_unknown");
 }
 
 const senderLabel = (line: OrderDetailDto["lines"][number]) => {

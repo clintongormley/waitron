@@ -165,10 +165,9 @@ it.each([false, true])(
         openedByCustomer: true,
         closedBy: null,
         closedAutomatically: true,
+        ...(dayClose ? { closedAtDayClose: true } : {}),
       },
-      invoices: dayClose
-        ? [{ ...detail.invoices[0]!, rungBy: null, closedByBox: true }]
-        : detail.invoices,
+      invoices: [{ ...detail.invoices[0]!, rungBy: null, closedByBox: true }],
     };
     const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
       api: { getOrder: async () => shown, liveData: new LiveData() } as unknown as DashboardApi,
@@ -182,6 +181,36 @@ it.each([false, true])(
     expect(party.textContent!.trim()).toMatch(
       dayClose ? /by The box, at the day close$/ : /by Online$/,
     );
+  },
+);
+
+it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
+  "shows the table close time and who finished it independently of the receipt in %s",
+  async (locale) => {
+    setLocale(locale);
+    for (const dayClose of [true, false]) {
+      const shown: OrderDetailDto = {
+        ...detail,
+        party: {
+          ...detail.party!,
+          closedBy: "Anna",
+          ...(dayClose ? { closedAtDayClose: true } : {}),
+        },
+      };
+      const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
+        api: { getOrder: async () => shown, liveData: new LiveData() } as unknown as DashboardApi,
+        orderId: "bill-1",
+      });
+      await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Rosa"));
+      const party = [...el.shadowRoot!.querySelectorAll("h3")].find(
+        (h) => h.textContent === t("orders.detail.party"),
+      )!.parentElement!;
+      const name = dayClose ? t("orders.detail.closed_by_box") : "Anna";
+      expect(party.textContent!.trim()).toContain(
+        "14:00" + fill("orders.detail.closed_by", { name }),
+      );
+      cleanupWidgets();
+    }
   },
 );
 

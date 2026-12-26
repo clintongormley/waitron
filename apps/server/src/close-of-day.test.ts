@@ -1,6 +1,7 @@
 import { billlessSale } from "./testing/order-venue.js";
 import { overpaidBillAlertSource } from "./overpaid-bill-alert.js";
 import { readUndeliveredInvoices } from "./alert-sources.js";
+import { serve, finishTable } from "./testing/split-after-print-fixture.js";
 import { readOrderDetail } from "./orders-detail.js";
 import { readPaymentsSince } from "./old-box-data-since.js";
 import { actionsPersonalData } from "./personal-data-actions.js";
@@ -941,6 +942,11 @@ describe("issueBillAtClose", () => {
     expect(
       venue.db.all(sql`select closed_at as at from parties where id = ${party.partyId}`),
     ).toEqual([{ at: null }]);
+    expect((await serve(venue, party, party.tabId)).status).toBe(200);
+    await finishTable(venue, party);
+    const detail = await inTx(venue, (tx) => readOrderDetail(tx, party.tabId, "all", false));
+    expect(detail.party?.closedBy).toBe("Anna");
+    expect(detail.party?.closedAtDayClose).toBeUndefined();
   });
 
   it("settles a €50 meal once and leaves the extra €10 undecided", async () => {
@@ -1003,6 +1009,7 @@ describe("issueBillAtClose", () => {
       where working_order_id = ${tabId}`),
     ).toEqual([{ applied: 5000, tip: 0, held: 1000, tendered: 6000 }]);
     const detail = await inTx(venue, (tx) => readOrderDetail(tx, tabId, "all", false));
+    expect(detail.party).toMatchObject({ closedBy: "Anna", closedAtDayClose: true });
     expect.soft(detail.payments).toMatchObject([{ applied: "60.00", tip: "0.00" }]);
     const history = await readPaymentsSince(venue.db, { kind: "all" });
     expect.soft(history.find((row) => row.id === payment!.id)).toMatchObject({

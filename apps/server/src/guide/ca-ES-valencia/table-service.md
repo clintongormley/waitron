@@ -1412,6 +1412,8 @@ per a eixe compte. Després d’un canvi d’emergència, també es pot tancar s
 anterior.
 
 Si el servidor emet un tiquet al tancament de la jornada sense el nom de ningú del personal, **Mostra els detalls**, en **Comandes**, mostra **El servidor, al tancament de la jornada** al costat del tiquet.
+
+En **Grup**, consulta l’hora de tancament. Si la taula es va tancar al tancament de la jornada, veuràs **El servidor, al tancament de la jornada**. Si la vas tancar tu, veuràs el teu nom.
 En **Grup** veuràs **En línia** quan una comanda des del mòbil assega el grup.
 
 Per a trobar un compte emés quan va acabar el dia de treball, tria el dia en què es va obrir en

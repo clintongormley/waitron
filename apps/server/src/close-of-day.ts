@@ -269,7 +269,7 @@ async function finishPaidBill(
   if (ready) {
     const edits = [];
     for (const b of bills) edits.push(await readBillEditState(tx, b.id));
-    await closeParty(tx, bill.partyId, empty, bill.openedBy, undefined, edits);
+    await closeParty(tx, bill.partyId, empty, bill.openedBy, undefined, edits, { dayClose: true });
     await handOverFinishedBills(tx, bill.partyId);
   }
   await bumpPartyRevision(tx, bill.partyId);
