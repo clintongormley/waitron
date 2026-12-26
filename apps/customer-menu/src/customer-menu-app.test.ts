@@ -6118,6 +6118,8 @@ it.each([...returns, "box figure"])("returns from the card page once (%s)", long
   let answer: (signal: AbortSignal) => Promise<Response>;
   let discount = "0.00";
   let reads = 0;
+  let phonePayment = true;
+  let ordering = "open";
   const part = dishes || state === "part";
   const single = { quantity: 1, cancelledQuantity: 0, choices: [], setMenu: null as string | null };
   const dish = { ...single, state: "served", money: "owed" };
@@ -6181,9 +6183,9 @@ it.each([...returns, "box figure"])("returns from the card page once (%s)", long
     const all = owed === "13.50" ? [soup, water, cake] : [soup, water];
     return Response.json({
       table: { name: "Patio", area: "Garden" },
-      ordering: { state: "open" },
+      ordering: { state: ordering },
       call: "none",
-      phonePayment: true,
+      phonePayment,
       bills: [label],
       bill: {
         ...label,
@@ -6398,6 +6400,28 @@ it.each([...returns, "box figure"])("returns from the card page once (%s)", long
     await expect
       .element(page.getByRole("group", { name: "Choose dishes" }), { timeout: 1000 })
       .toBeVisible();
+    for (const stale of [false, true]) {
+      if (stale) {
+        refused = "payment.not_offered";
+        await soupTick.click();
+        await button("Continue €2.50").click();
+        await email.fill("a@example.org");
+      }
+      phonePayment = false;
+      if (stale) await button("Pay €2.50").click();
+      else await vi.advanceTimersByTimeAsync(10000);
+      await expect.element(page.getByText("Phone payment is unavailable.")).toBeVisible();
+      await expect.element(button("Ask for the bill"), { timeout: 1500 }).toBeVisible();
+      expect(page.getByRole("button", { name: /^(Pay|Choose dishes)/ }).query()).toBeNull();
+      expect(soupTick.query()).toBeNull();
+      refused = "";
+      phonePayment = true;
+      ordering = "menu_only";
+      await vi.advanceTimersByTimeAsync(10000);
+      await button("Pay €6.00").click();
+      await button("Choose dishes").click();
+      await expect.element(soupTick).not.toBeChecked();
+    }
     await due("2.00");
     await waterTick.click();
     await expect.element(button("Continue €3.50")).toBeDisabled();

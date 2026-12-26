@@ -737,7 +737,16 @@ async function discountVenue() {
     const one = [{ lineId: shown.lineId, quantity: 1 }];
     const each = (Number(shown.price) / shown.quantity).toFixed(2);
     const scan = async () => (await scanTable(suite.db, tableId)).pass;
-    return { billId, owed, one, each, discounted: shown.discounted, scan, pass: await scan() };
+    return {
+      billId,
+      owed,
+      one,
+      each,
+      discounted: shown.discounted,
+      scan,
+      pass: await scan(),
+      tableId,
+    };
   }
 
   const log = vi.fn();
@@ -745,20 +754,24 @@ async function discountVenue() {
   const initiate = async () => ({ ...page, checkoutId: randomUUID() });
   const statfs = async () => ({ bavail: 1e9, frsize: 4096 });
   const disk = createDiskFullState({ dir: "/venue", now: () => new Date(), log, statfs });
+  const ring = { current: { version: 1, key: Buffer.alloc(32, 7) } };
+  await setPhonePaymentForTest(suite.db, true, ring);
+  const emailReady = vi.fn(async () => true);
   const write = collectionPaymentWriter(
-    { ...specDeps(spec), cfg: venue.cfg, log, disk, invoiceEmailAvailable: async () => true },
-    { current: { version: 1, key: Buffer.alloc(32, 7) } },
+    { ...specDeps(spec), cfg: venue.cfg, log, disk, invoiceEmailAvailable: emailReady },
+    ring,
     { provider: "sumup", lookup: vi.fn(), cancel: vi.fn(), initiate },
   );
   /** Pays `toBill` for the dishes, or without it asks what they cost. */
   const press = (pass: string, billId: string, lines: Line[], toBill?: string) => {
-    const receipt = { kind: "email" as const, email: "guest@example.org", language: "en" };
+    const email = { kind: "email" as const, email: "guest@example.org", language: "en" };
+    const receipt = toBill === undefined ? { kind: "none" as const } : email;
     const what = { kind: "dishes" as const, lines };
     const table = { billId, what, toBill: toBill ?? "0.00", tip: "0.00", receipt };
     const asking = toBill === undefined && { asking: true as const };
     return write(pass, { submissionId: randomUUID(), ...asking, table }, "https://example.org");
   };
-  return { seat, press, log, disk, next, backend: venue.backend };
+  return { seat, press, log, disk, next, backend: venue.backend, venue, emailReady };
 }
 
 it("a payment takes exactly the sum the box answered, on made-up bills of every kind", async () => {
@@ -835,3 +848,51 @@ it("a question leaves nothing behind, however it ends, and holds up nobody's pay
   expect(disk.since()).not.toBeNull();
   expect(log.mock.calls).toEqual([["warn", "storage.disk_full_noted", {}]]);
 });
+
+it("refuses chosen dishes, and asking what they cost, while guests cannot pay by phone", async () => {
+  const { seat, press, emailReady } = await discountVenue();
+  const { pass, billId, one } = await seat(percent(1000));
+  const { toBill } = (await press(pass, billId, one)) as { toBill: string };
+  const refused = (code: string) => ({ status: 409, error: { code, params: {} } });
+  emailReady.mockResolvedValue(false);
+  expect(await press(pass, billId, one)).toEqual(refused("payment.not_offered"));
+  expect(await press(pass, billId, one, toBill)).toEqual(
+    refused("invoice_delivery.email_unavailable"),
+  );
+  emailReady.mockResolvedValue(true);
+  await setPhonePaymentForTest(suite.db, false);
+  const before = await tableSnapshot(suite.db);
+  expect(await press(pass, billId, one)).toEqual(refused("payment.not_offered"));
+  expect(await press(pass, billId, one, toBill)).toEqual(refused("payment.not_offered"));
+  expect(await tableSnapshot(suite.db)).toEqual(before);
+  await setPhonePaymentForTest(suite.db, true);
+  expect(await press(pass, billId, one, toBill)).toMatchObject({ payment: { toBill } });
+});
+
+it.each(["the room stops phone orders", "the table's code is replaced"])(
+  "answers and takes the sum of chosen dishes after %s",
+  async (change) => {
+    const { seat, press, venue } = await discountVenue();
+    const { tableId, billId, one, pass: stranger } = await seat(percent(1000));
+    const phone = await scanTable(suite.db, tableId);
+    const { lineId } = one[0]!;
+    const phoneId = await phone.payer(billId);
+    await suite.db
+      .update(workingOrderLines)
+      .set({ phoneId })
+      .where(eq(workingOrderLines.id, lineId));
+    if (change.startsWith("the room"))
+      await suite.db.update(floorZones).set({ tableOrdering: "off" });
+    else {
+      await inTx(venue, (tx) => tableCodes(tx, phone.ring, true));
+      expect(await press(stranger, billId, one)).toMatchObject({ error: { code: "visit.ended" } });
+    }
+    const before = await tableSnapshot(suite.db);
+    const answer = (await press(phone.pass, billId, one)) as { toBill: string };
+    expect(answer).toEqual({ toBill: expect.stringMatching(/^\d+\.\d\d$/) });
+    expect(await tableSnapshot(suite.db)).toEqual(before);
+    expect(await press(phone.pass, billId, one, answer.toBill)).toMatchObject({
+      payment: { state: "waiting", toBill: answer.toBill },
+    });
+  },
+);
