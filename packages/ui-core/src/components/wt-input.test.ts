@@ -515,6 +515,21 @@ async function mountPassword(endAction = "") {
   return { field, input: parts(field).input };
 }
 
+test("a long password stops before a caller's text button on a phone", async () => {
+  const { field, input } = await mountPassword(
+    '<wt-button slot="end" variant="ghost">Show current password</wt-button>',
+  );
+  host.style.width = "390px";
+  field.value = "long password ".repeat(6);
+  await field.updateComplete;
+  input.focus();
+  const button = field.querySelector("wt-button")!;
+  expect(input.scrollWidth).toBeGreaterThan(input.clientWidth);
+  await vi.waitFor(() => {
+    expect(textArea(input).right).toBeLessThan(button.getBoundingClientRect().left);
+  });
+});
+
 test("reveals and masks the same password by pointer and keyboard without editing or submitting", async () => {
   const { field, input } = await mountPassword();
   const form = document.createElement("form");
