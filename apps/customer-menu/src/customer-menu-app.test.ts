@@ -5441,6 +5441,9 @@ it.each([...decisions, ...Object.keys(rechecks), "401", "410"])(
         const { billKey } = await import("./guest-first-order.js");
         expect(sessionStorage.getItem(billKey())).toBe("signed:second");
       }
+      await expect
+        .poll(() => document.querySelector("customer-menu-page")?.table?.bill?.total)
+        .toBe("13.00");
       await expect.element(amount, { timeout: 1000 }).toHaveValue("5.00");
       await button("Back to Pay").click();
       await button("Our order").click();

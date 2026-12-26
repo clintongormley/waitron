@@ -153,7 +153,10 @@ export async function tableDecision(action?: "withdraw") {
     sessionStorage.removeItem(storage());
     if (decision.state === "sent") {
       const selected = sessionStorage.getItem(billKey());
-      if (!selected || selected === pending.billAtSend) rememberBill(pending.pass, decision.billId);
+      rememberBill(
+        pending.pass,
+        !selected || selected === pending.billAtSend ? decision.billId : undefined,
+      );
     }
     if (decision.state === "refused" && decision.reason === "table.seated") {
       sessionStorage.removeItem(billKey());

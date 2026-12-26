@@ -1,9 +1,10 @@
-import { billKey } from "./guest-first-order.js";
+import { awaitingChoice, billKey, chooseOwn, clearChoice } from "./guest-first-order.js";
 import * as orders from "./guest-table-send.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { postCollection } from "./collection-checkout.js";
 
 afterEach(() => {
+  clearChoice();
   sessionStorage.removeItem(billKey());
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -240,19 +241,36 @@ it("shows a newer waiter reply even when the previous read saved the bill", asyn
   const signal = new AbortController().signal;
   const bill = { billId: "first" };
   const latest = { bill, bills: [bill], call: "coming" };
-  let answer!: (response: Response) => void;
   vi.spyOn(window, "fetch")
     .mockResolvedValueOnce(Response.json({ ...latest, call: "none" }))
-    .mockReturnValueOnce(
-      new Promise<Response>((resolve) => {
-        answer = resolve;
-      }),
-    );
+    .mockImplementationOnce(async () => {
+      await first;
+      return Response.json(latest);
+    });
   const first = table.refresh(signal);
   const second = table.refresh(signal);
   await first;
   expect(sessionStorage.getItem(billKey())).toBe("signed:first");
-  answer(Response.json(latest));
   await second;
   expect(show).toHaveBeenLastCalledWith(latest, false);
+});
+
+it.each([true, false])("clears the choice after acceptance (switched: %s)", async (switchBill) => {
+  const submissionId = crypto.randomUUID();
+  vi.spyOn(crypto, "randomUUID").mockReturnValue(submissionId);
+  vi.spyOn(window, "fetch")
+    .mockResolvedValueOnce(Response.json({ state: "waiting", submissionId }))
+    .mockResolvedValueOnce(Response.json({ state: "sent", submissionId, billId: "placed" }));
+  const name = switchBill ? "Sam" : null;
+  if (name) chooseOwn(input.pass, name);
+  else sessionStorage.setItem(billKey(), "original:paid");
+  const table = { bill: { newBill: { name, knownSeated: true } } };
+  await orders.sendTableOrder({ ...input, basket: { ...input.basket, table } });
+  if (switchBill) {
+    chooseOwn(input.pass);
+    sessionStorage.setItem(billKey(), "original:other");
+  }
+  await orders.tableDecision();
+  expect(awaitingChoice(input.pass)).toBeUndefined();
+  expect(sessionStorage.getItem(billKey())).toBe(switchBill ? "original:other" : "original:placed");
 });
