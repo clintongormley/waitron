@@ -1558,7 +1558,7 @@ describe("till-app: every window over a phone's order takes one history step", (
     const pushed = vi.spyOn(history, "pushState");
     onTestFinished(() => pushed.mockRestore());
 
-    await expect.poll(() => guard().hasPendingNavigation).toBe(false);
+    await expectWindowSteps(0, base);
     await flush(el, 6);
     expect(pushed.mock.calls).toEqual([]);
     expect(guard().position.index).toBe(base);

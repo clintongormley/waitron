@@ -317,7 +317,7 @@ it.each([
       el.append(document.createElement("till-floor-screen"));
       const more = () => el.shadowRoot!.querySelector<HTMLElement>(".floor-menu")!;
       await vi.waitFor(() => expect(more()).not.toBeNull());
-      await userEvent.click(more().shadowRoot!.querySelector("button")!);
+      await openTillMore(el);
       const name = more().querySelector(".floor-operator-name")!;
       expect(name.textContent).toBe("Ana");
       const spoken = name.parentElement!.querySelector(".visually-hidden")!;
