@@ -34,13 +34,13 @@ Per a obrir el restaurant de veritat amb la configuració amb què has practicat
 
 ## Còpies de seguretat programades {#archives}
 
-A **Còpies de seguretat**, obri **Còpia programada** per triar on i quan es fan les còpies. En un servidor nou, la pàgina proposa **Una carpeta d’este servidor** amb `/var/lib/waitron/backups`, la carpeta de còpies del mateix servidor. Per a utilitzar una altra carpeta, escriu-ne el camí complet. Si falla el disc del servidor, també perdràs la còpia. Tria l’emmagatzematge fora del servidor o Waitron Cloud per tindre una còpia en un altre lloc.
+A **Còpies de seguretat**, obri **Còpia programada** per a triar on i quan es fan les còpies. En un servidor nou, la pàgina proposa **Una carpeta d’este servidor** amb `/var/lib/waitron/backups`, la carpeta de còpies del mateix servidor. Per a utilitzar una altra carpeta, escriu-ne el camí complet. Si falla el disc del servidor, també perdràs la còpia. Tria l’emmagatzematge fora del servidor o Waitron Cloud per a tindre una còpia en un altre lloc.
 
 Per a **Emmagatzematge compatible amb S3**, ompli «Nom del contenidor», «Regió», «Identificador de la clau d’accés» i «Clau d’accés secreta» amb les dades del proveïdor. Si cal, ompli **Adreça (deixa-la en blanc per a Amazon S3)** o **Carpeta (opcional)**. Pots triar només l’emmagatzematge o combinar-lo amb la carpeta del servidor.
 
 Tria els dies i l’hora, quantes còpies vols conservar i quina antiguitat màxima poden tindre. Si preferixes que el servidor trie l’hora, mantén l’opció **Després del tancament**, que fa la còpia després del tancament i dels informes del dia. Després tria **Activa les còpies**.
 
-Si el missatge de damunt dels botons indica que el servidor no ha pogut carregar els ajustos nous, torna a triar **Guarda els canvis** o **Activa les còpies** per a tornar-ho a provar.
+Si el missatge de damunt dels botons indica que el servidor no ha pogut carregar els ajustos nous i pots triar **Activa les còpies**, torna a triar esta opció per a tornar-ho a provar.
 
 Si pots triar **Waitron Cloud**, les còpies utilitzen la connexió del servidor a Cloud. Waitron Cloud pot llegir les vendes, les dades del personal i dels clients, les reserves i les notes d’al·lèrgies d’estes còpies, perquè conserva la clau de la base de dades. Tria **Cada dia** perquè Cloud puga rebre les còpies segons l’horari del local. Waitron Cloud decidix quan caduquen les còpies antigues que conserva.
 

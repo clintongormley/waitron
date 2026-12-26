@@ -48,18 +48,6 @@ const ENABLED: BackupStatusView = {
   recoveryKeyTooShort: false,
 };
 
-const BUCKET = {
-  id: "bucket",
-  kind: "s3",
-  endpoint: null,
-  region: "eu-north-1",
-  bucket: "held-bucket",
-  prefix: "",
-  accessKeyId: "AKIAHELD",
-  namespace: "waitron/",
-  credentialPresent: true,
-} as const;
-
 const STORED_BODY = {
   destinations: [{ kind: "local-fs", dir: "/mnt/usb/waitron" }],
   schedule: { kind: "wall-clock", days: [3, 0], at: { hour: 2, minute: 5 } },
@@ -319,15 +307,13 @@ describe("turning archives on: Apply", () => {
   });
 });
 
-it.each(["initial turn-on", "settings form", "a box still on its older settings"] as const)(
+it.each(["initial turn-on", "settings form"] as const)(
   "retries the saved bucket without retyping its secret after a reload failure from %s",
   async (source) => {
-    const editing = source !== "initial turn-on";
-    const stillOn = source === "a box still on its older settings";
-    const again = stillOn ? "save-settings" : "apply";
+    const editing = source === "settings form";
     const { el, api } = editing ? await openSettings() : await openConfigure();
     const saved: BackupWriteAnswer = {
-      ...(stillOn ? { ...ENABLED, destinations: [BUCKET] } : OFF_WITH_KEY),
+      ...OFF_WITH_KEY,
       reloadErrorCode: "backup.reload_in_progress",
     };
     vi.mocked(api.applyBackup).mockResolvedValueOnce(saved);
@@ -345,8 +331,8 @@ it.each(["initial turn-on", "settings form", "a box still on its older settings"
       "[data-test=archive-bucket-secret-access-key]",
     )!;
     expect(secret.value).toBe("");
-    expect(await state(el, again)).toEqual(ready);
-    await press(el, again);
+    expect(await state(el, "apply")).toEqual(ready);
+    await press(el, "apply");
 
     const requests = vi.mocked(api.applyBackup).mock.calls.map(([body]) => body);
     const bucket = {
@@ -681,16 +667,33 @@ describe("the always-open form", () => {
     expect(first.bottom, "not scrolled to").toBeLessThan(host.getBoundingClientRect().top);
   });
 
-  it("someone typing when a save is answered keeps the field they are in", async () => {
-    const { el, api } = await mount(ENABLED);
-    let finish!: (status: BackupStatusView) => void;
-    vi.mocked(api.applyBackup).mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
-    await typeInto("retain-days", "90")(el);
-    await press(el, "save-settings");
+  it.each<[string, object | null]>([
+    ["accepted", null],
+    ["refused for its folder", { code: "backup.request_invalid", params: { field: "dir" } }],
+    ["refused for Cloud", { code: "backup.cloud_unavailable", params: { field: "cloud" } }],
+  ])("someone typing when a save is %s keeps their field and their place", async (_, refusal) => {
+    const offered = { ...ENABLED, cloudBackups: "available" } as const;
+    const { el, api } = await mount(offered);
+    const host = el.parentElement!;
+    Object.assign(host.style, { height: "200px", overflow: "auto" });
+    let answer!: () => void;
+    vi.mocked(api.applyBackup).mockReturnValueOnce(
+      new Promise((resolve, reject) => {
+        answer = () => (refusal === null ? resolve(offered) : reject(refusal));
+      }),
+    );
     await typeInto("destination", "/mnt/usb/other")(el);
-    finish({ ...ENABLED, retention: { count: 5, days: 90 } });
+    await press(el, "save-settings");
+    await typeInto("at-time", "04:30")(el);
+    answer();
     await vi.waitFor(async () => expect(await state(el, "save-settings")).toEqual(ready));
-    expect(q(el, ":focus")?.dataset["test"]).toBe("destination");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(q(el, ":focus")?.dataset["test"]).toBe("at-time");
+    for (const marked of ["destination", "archive-cloud"])
+      expect(
+        q(el, `[data-test=${marked}]`)!.getBoundingClientRect().bottom,
+        "not scrolled to",
+      ).toBeLessThan(host.getBoundingClientRect().top);
   });
 
   it("keeps a typed change across Turn off, Cancel then shows what the box kept, and Turn on brings Turn off back", async () => {
@@ -755,6 +758,17 @@ describe("the always-open form", () => {
   const NOT_LOADED = { reloadErrorCode: "backup.reload_in_progress" };
   const error = (el: BackupScreen, test: string) =>
     q<HTMLElement & { error: string }>(el, `[data-test=${test}]`)!.error;
+  const BUCKET = {
+    id: "bucket",
+    kind: "s3",
+    endpoint: null,
+    region: "eu-north-1",
+    bucket: "held-bucket",
+    prefix: "",
+    accessKeyId: "AKIAHELD",
+    namespace: "waitron/",
+    credentialPresent: true,
+  } as const;
   const IN_BUCKET: BackupStatusView = { ...ENABLED, destinations: [BUCKET] };
   const refuseNext = (api: DashboardApi, code: string, params: object) =>
     vi.mocked(api.applyBackup).mockRejectedValueOnce({ code, params });
@@ -782,6 +796,41 @@ describe("the always-open form", () => {
     expect(limits(el), "raised on another device").toEqual(["60", "90"]);
     expect(await state(el, "save-settings")).toEqual(quiet);
   });
+
+  it.each<[string, string, Edit, string]>([
+    [
+      "Turn off is not loaded either",
+      "retain-days",
+      async (el) => {
+        await press(el, "turn-off");
+        await press(el, "turn-off");
+        await vi.waitFor(() => expect(q(el, "[data-test=turn-off-cancel]")).toBeNull());
+      },
+      "save-settings",
+    ],
+    [
+      "the saved settings become unreadable",
+      "destination",
+      async (el) => read(el, el.api, UNUSABLE),
+      "apply",
+    ],
+  ])(
+    "after a save the box could not load, when %s, no press sends",
+    async (_, field, then, test) => {
+      const { el, api } = await mount(ENABLED);
+      vi.mocked(api.applyBackup).mockResolvedValueOnce({ ...ENABLED, ...NOT_LOADED });
+      api.disableBackup = vi.fn().mockResolvedValue({ ...ENABLED, ...NOT_LOADED });
+      await typeInto(field, field === "destination" ? "/mnt/usb/other" : "90")(el);
+      await press(el, "save-settings");
+      await vi.waitFor(() => expect(reloadFailed(el)).toBe(true));
+      await then(el);
+      expect(await state(el, test)).toEqual(quiet);
+      await press(el, test);
+      action(el, test).click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(api.applyBackup).toHaveBeenCalledOnce();
+    },
+  );
 
   it("a Turn off the box could not load stops saying so once the box has loaded it", async () => {
     const { el, api } = await mount(ENABLED);
@@ -916,7 +965,7 @@ describe("the always-open form", () => {
     const UNREACHED = { ...ENABLED, cloudBackups: "unavailable" } as const;
     const cloud = (el: BackupScreen) =>
       q<HTMLElementTagNameMap["wt-switch"]>(el, "[data-test=archive-cloud]");
-    const switchCloudOn: Edit = async (el) => {
+    const switchCloud: Edit = async (el) => {
       await userEvent.click(page.elementLocator(cloud(el)!.shadowRoot!.querySelector("input")!), {
         force: true,
       });
@@ -926,17 +975,35 @@ describe("the always-open form", () => {
     it("saved but not loaded, is not an unsaved change", async () => {
       const { el, api } = await mount(REACHED);
       vi.mocked(api.applyBackup).mockResolvedValueOnce({ ...REACHED, ...NOT_LOADED });
-      await switchCloudOn(el);
+      await switchCloud(el);
       await press(el, "save-settings");
       await vi.waitFor(() => expect(reloadFailed(el)).toBe(true));
       await read(el, api, UNREACHED);
-      expect(await state(el, "save-settings"), "to be sent again").toEqual(ready);
+      expect(await state(el, "save-settings")).toEqual(quiet);
       expect(q(el, "[data-test=cancel-edit]")).toBeNull();
     });
 
+    it.each([true, false])(
+      "saved as %s but not loaded, is sent again when changed back",
+      async (saved) => {
+        const before: BackupStatusView = { ...REACHED, cloud: !saved };
+        const { el, api } = await mount(before);
+        vi.mocked(api.applyBackup).mockResolvedValue({ ...before, ...NOT_LOADED });
+        for (let times = 0; times < 2; times++) {
+          await switchCloud(el);
+          await press(el, "save-settings");
+          await vi.waitFor(async () => expect(await state(el, "save-settings")).toEqual(quiet));
+        }
+        expect(vi.mocked(api.applyBackup).mock.calls.map(([body]) => body.cloud)).toEqual([
+          saved,
+          !saved,
+        ]);
+      },
+    );
+
     it("made here, comes back unsaved when Cloud does, though other settings were followed and saved meanwhile", async () => {
       const { el, api } = await mount(REACHED);
-      await switchCloudOn(el);
+      await switchCloud(el);
       await read(el, api, { ...UNREACHED, retention: { count: 8, days: 20 } });
       expect(cloud(el)).toBeNull();
       expect(limits(el)).toEqual(["8", "20"]);

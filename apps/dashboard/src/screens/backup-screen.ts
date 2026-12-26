@@ -464,9 +464,8 @@ export class BackupScreen extends LitElement {
   }
 
   get #heldBucket(): BucketPlace | null {
-    // The box holds what was last saved, loaded or not.
-    if (this.#unloaded === null) return heldBucket(this.status);
-    return this.#unloaded.bucket === "custom-s3" ? this.#unloaded.custom : null;
+    const unloaded = this.#canRetryReload ? this.#unloaded : null;
+    return heldBucket(this.status) ?? (unloaded?.bucket === "custom-s3" ? unloaded.custom : null);
   }
 
   get #secretRequired(): boolean {
@@ -528,7 +527,9 @@ export class BackupScreen extends LitElement {
   #focusFirstInvalidBox(): void {
     void this.updateComplete.then(() => {
       const form = this.shadowRoot!.querySelector<HTMLElement>("#backup-body");
-      if (form) void this.#feedback.focus(form);
+      if (this.cloudRefused === "cloud")
+        form?.querySelector<HTMLElement>("[data-test=archive-cloud]")?.focus();
+      else if (form) void this.#feedback.focus(form);
     });
   }
 
@@ -542,31 +543,24 @@ export class BackupScreen extends LitElement {
     const field = (error as { params?: { field?: unknown } } | null)?.params?.field;
     if (code === "backup.cloud_needs_daily" && field === "schedule") {
       this.cloudRefused = "schedule";
-      this.#focusFirstInvalidBox();
     } else if (code === "backup.cloud_unavailable" && field === "cloud" && this.#cloudAvailable) {
       this.cloudRefused = "cloud";
-      void this.updateComplete.then(() =>
-        this.renderRoot.querySelector<HTMLElement>("[data-test=archive-cloud]")?.focus(),
-      );
     } else if (code === "backup.request_invalid") {
       // A refusal naming the folder or a custom-bucket field not shown when it answers goes to
       // the bottom message.
       if (field === "retention") {
         this.retentionRefused = true;
-        this.#focusFirstInvalidBox();
       } else if (custom !== undefined && this.bucket === "custom-s3" && isCustomField(field)) {
         this.customRefused = field;
         if (field === "secretAccessKey") {
           this.secretSentRefused = custom.secretAccessKey !== undefined;
           if (!this.secretSentRefused) this.secretDemanded = true;
         }
-        this.#focusFirstInvalidBox();
       } else if (field === "dir" && this.folderOn) {
         this.folderRefused = true;
         const params = (error as { params?: { reason?: unknown; scratchRoot?: unknown } }).params;
         this.folderRefusalReason = typeof params?.reason === "string" ? params.reason : "";
         this.folderScratchRoot = typeof params?.scratchRoot === "string" ? params.scratchRoot : "";
-        this.#focusFirstInvalidBox();
       } else this.formRefusal = { code, reason: null };
     } else if (FORM_REFUSALS.has(code)) {
       const reason = (error as { params?: { reason?: unknown } }).params?.reason;
@@ -587,9 +581,11 @@ export class BackupScreen extends LitElement {
   }
 
   #applyBody(): BackupApplyBody {
+    // The box may already hold what was last sent, though its status still names older settings.
+    const held = [this.status?.cloud ?? false, this.#unloaded?.cloudOn ?? this.cloudOn];
     return {
       destinations: destinationsBody(this.folderOn, this.folder, this.bucket, this.custom),
-      ...((this.#cloudAvailable || !this.cloudOn) && this.cloudOn !== (this.status?.cloud ?? false)
+      ...((this.#cloudAvailable || !this.cloudOn) && held.includes(!this.cloudOn)
         ? { cloud: this.cloudOn }
         : {}),
       schedule: this.#buildSchedule(),
@@ -630,7 +626,8 @@ export class BackupScreen extends LitElement {
     const submitted = withoutSecret({ ...sent, cloudOn: sent.cloudOn && this.#cloudOffered });
     const generation = this.#generation;
     const scope = this.#archiveScope;
-    let pressed = this.#button("save-settings") ?? this.#button("apply");
+    const pressed = this.#button("save-settings") ?? this.#button("apply");
+    let marked = false;
     try {
       const status = await this.api.applyBackup(body);
       if (generation !== this.#generation) return;
@@ -643,19 +640,18 @@ export class BackupScreen extends LitElement {
     } catch (error) {
       if (generation !== this.#generation) return;
       this.#onApplyRefused(error, body.destinations);
-      // A marked field takes the keyboard.
-      if (this.formRefusal === null) pressed = null;
+      marked = this.formRefusal === null;
     } finally {
-      if (generation === this.#generation) this.#answered(pressed);
+      if (generation === this.#generation) this.#answered(pressed, marked);
     }
   }
 
-  #answered(pressed: WtButton | null): void {
+  #answered(pressed: WtButton | null, marked = false): void {
     this.submitting = false;
     const read = this.#heldRead;
     this.#heldRead = undefined;
     read?.();
-    if (pressed) void this.#keepPlace(pressed);
+    if (pressed) void this.#keepPlace(pressed, marked);
   }
 
   #button(test: string): WtButton | null {
@@ -668,15 +664,17 @@ export class BackupScreen extends LitElement {
       ?.focus({ preventScroll: true });
   }
 
-  /** A button that was disabled while sending, or is gone, has lost the keyboard: it goes back to
-   * the button, or to the first field where that can no longer be pressed. */
-  async #keepPlace(pressed: WtButton): Promise<void> {
+  /** A button that was disabled while sending, or is gone, has lost the keyboard: it goes to the
+   * field a refusal marked, else back to the button, or to the first field where that can no longer
+   * be pressed. */
+  async #keepPlace(pressed: WtButton, marked: boolean): Promise<void> {
     await this.updateComplete;
     await pressed.updateComplete;
     const lost =
       document.activeElement === document.body || this.shadowRoot!.activeElement === pressed;
     if (!lost) return;
-    if (pressed.isConnected && !pressed.disabled) pressed.focus({ preventScroll: true });
+    if (marked) this.#focusFirstInvalidBox();
+    else if (pressed.isConnected && !pressed.disabled) pressed.focus({ preventScroll: true });
     else this.#focusFirstField();
   }
 
@@ -1166,12 +1164,20 @@ export class BackupScreen extends LitElement {
     });
   }
 
+  get #canRetryReload(): boolean {
+    return (
+      this.status?.enabled === false &&
+      this.status.loadErrorCode === null &&
+      this.reloadErrorCode !== null
+    );
+  }
+
   #saveAction() {
     const s = this.status!;
     return saveActionState(this.#archiveScope, {
-      savableAtOpen:
-        this.#unloaded !== null ||
-        (s.enabled ? this.#policyReplaced(s) : this.#suggesting || namesSettings(s)),
+      savableAtOpen: s.enabled
+        ? this.#policyReplaced(s)
+        : this.#canRetryReload || this.#suggesting || (namesSettings(s) && this.#unloaded === null),
     });
   }
 

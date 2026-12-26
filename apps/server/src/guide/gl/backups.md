@@ -40,7 +40,7 @@ Para usar **Almacenamento compatible con S3**, cubre os campos **Nome do depósi
 
 Escolle os días e a hora, cantas copias queres conservar e que antigüidade máxima poden ter. Deixa seleccionada a opción **Tras o peche** se queres facer as copias despois do peche e dos informes do día. Despois escolle **Activa as copias de seguridade**.
 
-Se a mensaxe por riba dos botóns indica que o servidor non puido cargar a configuración nova, volve escoller **Garda os cambios** ou **Activa as copias de seguridade**.
+Se a mensaxe por riba dos botóns indica que o servidor non puido cargar a configuración nova e **Activa as copias de seguridade** está dispoñible, volve escoller esa opción.
 
 Se podes escoller **Waitron Cloud**, esa opción usa a conexión do servidor con Cloud. Waitron Cloud pode ler as vendas, os datos do persoal e dos clientes, as reservas e as notas de alerxias destas copias, porque garda a chave da súa base de datos. Selecciona **Todos os días** para que Cloud reciba as copias segundo o horario do teu local. Waitron Cloud decide cando caducan as súas copias antigas.
 

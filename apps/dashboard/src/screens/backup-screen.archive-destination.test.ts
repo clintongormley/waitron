@@ -286,7 +286,7 @@ describe("a write whose reload failed", () => {
     reloadErrorCode: "backup.archive_settings_invalid",
   });
 
-  it("keeps the saved draft with Save ready, and says the box could not load the settings", async () => {
+  it("keeps the saved draft with Save quiet, and says the box could not load the settings", async () => {
     const { el, api } = await mount(LOCAL_ONLY, {
       applyBackup: vi.fn().mockResolvedValue(reloadFailed(LOCAL_ONLY)),
     });
@@ -302,7 +302,7 @@ describe("a write whose reload failed", () => {
     await vi.waitFor(() => expect(lines(el)[0]).toContain(t("backup.reload_failed_after_save")));
     expect(api.applyBackup).toHaveBeenCalledOnce();
     expect((q(el, "[data-test=destination]") as Field).value).toBe("/mnt/usb/other");
-    expect(await buttonState(el, "save-settings")).toEqual(["primary", false]);
+    expect(await buttonState(el, "save-settings")).toEqual(["secondary", true]);
     expect(lines(el)).toEqual([
       `${t("backup.reload_failed_after_save")} ${codeMessage("backup.archive_settings_invalid")}`,
     ]);
@@ -339,7 +339,7 @@ describe("a write whose reload failed", () => {
     expect(q(el, "[role=alert]")).toBeNull();
   });
 
-  it("when the saved settings can't be used, shows no refusal and leaves Apply ready", async () => {
+  it("when the saved settings can't be used, shows no refusal and leaves Apply quiet", async () => {
     const off: BackupStatusView = {
       ...LOCAL_ONLY,
       enabled: false,
@@ -367,10 +367,10 @@ describe("a write whose reload failed", () => {
     q(el, "[data-test=apply]")!.click();
     await vi.waitFor(() => expect(lines(el)[0]).toContain(t("backup.reload_failed_after_save")));
     expect(q(el, "[role=alert]")).toBeNull();
-    expect(await buttonState(el, "apply")).toEqual(["primary", false]);
+    expect(await buttonState(el, "apply")).toEqual(["secondary", true]);
   });
 
-  it("after saving settings that can't be used, leaves Apply ready with the folder kept", async () => {
+  it("after saving settings that can't be used, leaves Apply quiet with the folder kept", async () => {
     const unusable: BackupWriteAnswer = {
       ...LOCAL_ONLY,
       enabled: false,
@@ -392,7 +392,7 @@ describe("a write whose reload failed", () => {
     await vi.waitFor(() => expect(q(el, "[data-test=save-settings]")).toBeNull());
     await vi.waitFor(() => expect(q(el, "[data-test=apply]")).not.toBeNull());
     expect(q(el, "[role=alert]")).toBeNull();
-    expect(await buttonState(el, "apply")).toEqual(["primary", false]);
+    expect(await buttonState(el, "apply")).toEqual(["secondary", true]);
     expect((q(el, "[data-test=destination]") as HTMLElementTagNameMap["wt-input"]).value).toBe(
       "/mnt/usb/other",
     );
