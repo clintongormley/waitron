@@ -30,6 +30,7 @@ export async function releaseGuestReservations(
       ),
     );
   for (const row of due) {
+    if (row.reason === "staff") continue;
     if (row.acceptedBillId) {
       const bill = workingOrders;
       const ended = await tx

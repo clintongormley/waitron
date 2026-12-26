@@ -19,6 +19,7 @@ import {
   recoverCheckout,
   whileCreating,
   requestCheckoutCancellation,
+  requestStaffCancellation,
   releaseCheckout,
   leaveCollection,
   ONLINE_PAYMENT_HOLD_MS,
@@ -40,7 +41,6 @@ import { ONLINE_PAYMENT_PROVIDER } from "@waitron/composition";
 import type { PolledPaymentProvider } from "@waitron/payments";
 import {
   CheckoutCreationRefused,
-  findPaymentByBillPayment,
   insertInitiated,
   payments,
   readPaymentsSettings,
@@ -540,10 +540,9 @@ export async function stopPhonePayment(
   billId: string,
   paymentId: string,
 ) {
-  const row = await withTransaction(deps.db, (tx) => findPaymentByBillPayment(tx, paymentId));
-  if (row?.state !== "initiated") return "unavailable";
-  const result = await refreshOnlinePayment(deps, undefined, billId, row.paymentRef, "back");
-  return result === "waiting" ? "requested" : "unavailable";
+  deps.admission.require();
+  const work = requestStaffCancellation(deps.db, billId, paymentId, deps.clock.now().instant);
+  return (await answerWithin(work, SAVE_MS, false)) ? "requested" : "unavailable";
 }
 
 export async function refreshOnlinePayment(

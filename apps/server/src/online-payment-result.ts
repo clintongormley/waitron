@@ -14,12 +14,14 @@ import {
   not,
   notExists,
   or,
+  sql,
   type SQL,
 } from "drizzle-orm";
 import {
   type Database,
   type Transaction,
   withTransaction,
+  guestTableOrders,
   collectionSchedule,
   billPayments,
   workingOrders,
@@ -200,6 +202,38 @@ export async function onlinePaymentDue(
     .from(workingOrders)
     .where(and(eq(workingOrders.id, workingOrderId), paymentDue(db, now, paymentId)));
   return due !== undefined;
+}
+
+export function requestStaffCancellation(
+  db: Database,
+  billId: string,
+  paymentId: string,
+  now: Date,
+) {
+  return withTransaction(db, async (tx) => {
+    const stopped = await tx
+      .update(payments)
+      .set({
+        cancelRequestedAt: sql`coalesce(${payments.cancelRequestedAt}, ${now.toISOString()})`,
+      })
+      .where(
+        and(
+          eq(payments.billPaymentId, paymentId),
+          eq(payments.workingOrderId, billId),
+          eq(payments.source, "customer"),
+          eq(payments.provider, ONLINE_PAYMENT_PROVIDER),
+          eq(payments.state, "initiated"),
+        ),
+      )
+      .returning({ id: payments.id })
+      .get();
+    if (!stopped) return false;
+    await tx
+      .update(guestTableOrders)
+      .set({ reason: "staff" })
+      .where(and(eq(guestTableOrders.acceptedBillId, billId), isNotNull(guestTableOrders.pending)));
+    return true;
+  });
 }
 
 export async function requestCheckoutCancellation(db: Database, id: string, now: Date) {

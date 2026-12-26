@@ -3,6 +3,7 @@ import { menuItems } from "@waitron/menu";
 import { CheckoutCreationRefused, payments } from "@waitron/payments";
 import {
   refreshOnlinePayment,
+  stopPhonePayment,
   collectionPaymentWriter,
   reserveOnlinePayment,
 } from "./online-payment.js";
@@ -1969,6 +1970,36 @@ for (const marking of ["restore", "emergency_switch"] as const) {
     },
   );
 }
+
+it.each([true, false])(
+  "keeps the unpaid bill for staff after Cancel payment (guest Back first: %s)",
+  async (back) => {
+    const { visit, pay, paymentDeps, provider } = await approvedCheckout();
+    await pay(visit.pass);
+    const { workingOrderId, paymentRef, billPaymentId } = (await db.select().from(payments).get())!;
+    if (back)
+      expect(
+        await refreshOnlinePayment(paymentDeps, undefined, workingOrderId, paymentRef, "back"),
+      ).toBe("waiting");
+    expect(await stopPhonePayment(paymentDeps, workingOrderId, billPaymentId!)).toBe("requested");
+    expect(
+      await settlePendingBillPayments({
+        ...paymentDeps,
+        clock: clockAt(at.getTime() + 1000),
+        onlineProvider: async () => provider,
+      }),
+    ).toMatchObject({ failed: 1, errors: [] });
+    const bill = await db
+      .select()
+      .from(workingOrders)
+      .where(eq(workingOrders.id, workingOrderId))
+      .get();
+    expect(bill?.status).toBe("open");
+    expect(await db.select().from(workingOrderLines)).toMatchObject([{ workingOrderId }]);
+    expect(await ticketsOf(bill!.partyId!)).toEqual([]);
+    expect(await db.select().from(sales)).toEqual([]);
+  },
+);
 
 it.each(["Back", "timeout", "provider expiry"])(
   "releases the unpaid bill after confirmed cancellation or expiry on %s",
