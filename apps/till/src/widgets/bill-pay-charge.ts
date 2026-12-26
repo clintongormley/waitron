@@ -41,7 +41,7 @@ import type { PayChild } from "../till-history-steps.js";
 import { payCaptureWarning } from "./bill-payments-list.js";
 import { shareTitle } from "./share-pay.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
-import { fieldLoading } from "./first-read-notice.js";
+import { failedReadPanel, fieldLoading } from "./first-read-notice.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { AllocationPreview, OutsideCardDetails } from "../api/payments-api.js";
@@ -649,6 +649,16 @@ export class BillPayCharge {
     });
   }
 
+  failedQuotePanel(quote: TablePayQuote | null) {
+    if (quote?.refusal?.code !== "unread" || quote.refusal !== this.opts.shownRefusal())
+      return null;
+    return failedReadPanel(t("bill_pay.read_failed"), () => {
+      if (this.openingQuote() !== quote || this.pay.busy) return;
+      this.stopQuotes();
+      this.pay.requestUpdate();
+    });
+  }
+
   otherCardPay(): TemplateResult {
     const quote = this.openingQuote();
     const preview = quote?.preview ?? this.pay.preview;
@@ -656,9 +666,10 @@ export class BillPayCharge {
     const refused = this.opts.shownRefusal()?.field === "otherCardMachineId";
     const receiptIncomplete =
       preview !== null && this.ownReceiptAsked(preview) && this.opts.ownReceipt() === null;
+    const failure = shown?.charged == null ? this.failedQuotePanel(quote) : null;
     return otherCardPay({
       billName: this.pay.billName,
-      loading: fieldLoading(this.#otherAmount.view),
+      loading: failure ?? fieldLoading(this.#otherAmount.view),
       amount: shown?.charged == null ? "" : this.opts.money(shown.charged),
       breakdown:
         shown && shown.tip !== "0.00"
@@ -672,10 +683,11 @@ export class BillPayCharge {
       sumUpConnected: this.pay.sumUpConnected,
       reference: this.opts.externalRef(),
       refused,
-      feedback: refused
-        ? ""
-        : this.opts.messages().bottom() ||
-          (receiptIncomplete ? codeMessage("bill.allocation_changed") : ""),
+      feedback:
+        refused || failure
+          ? ""
+          : this.opts.messages().bottom() ||
+            (receiptIncomplete ? codeMessage("bill.allocation_changed") : ""),
       recovery: recoveryLink(this.opts.shownRefusal()),
       notice: this.pay.notice,
       capture: payCaptureWarning(

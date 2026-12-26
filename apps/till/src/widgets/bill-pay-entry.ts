@@ -297,15 +297,8 @@ export class BillPayEntry {
     const removeTip = tip !== null && (partItems || !this.opts.quietTip());
     const quoted = checked != null || cashChecked != null;
     const stillToPay = Number(this.opts.people().trim());
-    const failedQuote =
-      quote?.refusal?.code === "unread" && quote.refusal === this.opts.shownRefusal();
-    const reading = failedQuote
-      ? failedReadPanel(t("bill_pay.read_failed"), () => {
-          if (this.charge.openingQuote() !== quote || this.pay.busy) return;
-          this.charge.stopQuotes();
-          this.pay.requestUpdate();
-        })
-      : this.balanceLoading();
+    const failedQuote = this.charge.failedQuotePanel(quote);
+    const reading = failedQuote ?? this.balanceLoading();
     const feedback = failedQuote
       ? this.#late
       : this.opts.messages().fullScreenFeedback(this.#late, {

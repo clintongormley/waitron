@@ -537,6 +537,33 @@ it("takes the tip chosen in Pay to Other card machine and keeps it after a decli
   expect(amount()).toBe(money("130.00"));
 });
 
+it("rechecks an unread Other card amount without recording a payment", async () => {
+  const el = await mount({ quiet: true, way: "whole", handheld: true, takesManualCard: true });
+  await showCardQuote(el, "120.00");
+  const reads = capture<TablePayQuoteRequest>(el, "bill-pay-quote");
+  const confirmed = capture(el, "bill-pay-confirm");
+  await click(el, "[data-quiet-pay-manual]");
+  el.quoteContext = "updated bill";
+  await expect.poll(() => reads.length).toBe(1);
+  const request = reads[0]!;
+  el.checkedQuote = {
+    request,
+    preview: null,
+    cash: null,
+    refusal: { code: "unread" },
+    revisions: {},
+  };
+  await el.updateComplete;
+  expect(root(el).querySelector("[data-first-read-retry]")).not.toBeNull();
+  expect(button(el, "[data-pay-continue]").disabled).toBe(true);
+  expect(button(el, "[data-other-card-declined]").disabled).toBe(false);
+  await click(el, "[data-first-read-retry]");
+  await expect.poll(() => reads.length).toBe(2);
+  expect(reads[1]).toEqual(request);
+  expect(button(el, "[data-pay-continue]").disabled).toBe(true);
+  expect(confirmed).toEqual([]);
+});
+
 it("waits for the Other card amount without offering to record it", async () => {
   const el = await mount({ quiet: true, way: "whole", handheld: true, takesManualCard: true });
   await showCardQuote(el, "120.00");

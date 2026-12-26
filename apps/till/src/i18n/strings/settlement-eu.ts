@@ -135,7 +135,6 @@ export const basqueSettlement = {
   "invoice.print_printing": "Jatorrizkoa inprimatzen ari da.",
   "invoice.print_queued": "Jatorrizkoa inprimatzeko zain dago.",
   "invoice.print_not_queued": "Jatorrizkoa ez da inongo inprimagailutara bidali.",
-  "invoice.print_checking": "Jatorrizkoaren inprimatze-egoera egiaztatzen…",
   "invoice.print_status_failed": "Ezin izan da jatorrizkoaren inprimatze-egoera egiaztatu.",
   "invoice.may_not_be_delivered": "Baliteke faktura osoa entregatu gabe egotea",
   "invoice.delivered": "Faktura osoa entregatuta",

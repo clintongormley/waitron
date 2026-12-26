@@ -424,7 +424,6 @@ export const galicianCorrections = {
   "invoice.postal_code": "Código postal",
   "invoice.postal_code_invalid": "Introduce un código postal español de cinco cifras.",
   "invoice.print_auto_retry": "Non se puido imprimir. Queda pendente outro intento automático.",
-  "invoice.print_checking": "Comprobando a impresión do orixinal…",
   "invoice.print_completed": "Rematou a impresión.",
   "invoice.print_done": "Rematou a impresión. Entrega o orixinal ao cliente.",
   "invoice.print_failed": "Non se puido imprimir.",
