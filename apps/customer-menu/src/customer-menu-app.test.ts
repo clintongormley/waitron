@@ -5090,7 +5090,8 @@ const rechecks: Record<string, [string, string]> = {
   "live change": ["order.changed", "The total has changed to €14.00."],
   unknown: ["request.invalid", "Order not accepted."],
 };
-it.each(["withdrawn", "sent", "declined", "first decline", ...Object.keys(rechecks), "401", "410"])(
+const decisions = ["withdrawn", "sent", "declined", "first decline", "reopened", "area closed"];
+it.each([...decisions, ...Object.keys(rechecks), "401", "410"])(
   "waits for staff without resending (%s)",
   async (outcome) => {
     const { release, quote, sends, read } = await seatedBasket(
@@ -5144,6 +5145,12 @@ it.each(["withdrawn", "sent", "declined", "first decline", ...Object.keys(rechec
           ordering: { state: "open" },
           soldOut: { products: ["pepper"], optionLabels: [] },
         });
+      if (reloaded && outcome === "area closed" && url === "/_order/api/live/garden")
+        return Response.json({
+          menuVersionId: "lunch",
+          ordering: { state: "closed" },
+          soldOut: { products: [], optionLabels: [] },
+        });
       if (reloaded && outcome.includes("decline") && String(url).startsWith("/_order/api/table")) {
         const view = await (await original(url, init)).json();
         return Response.json({
@@ -5154,6 +5161,8 @@ it.each(["withdrawn", "sent", "declined", "first decline", ...Object.keys(rechec
       }
       if (submissionId && String(url).startsWith("/_order/api/table")) {
         const view = await (await original(url, init)).json();
+        if (reloaded && outcome === "area closed")
+          return Response.json({ ...view, ordering: { state: "area_closed" } });
         if (reloaded && outcome.startsWith("replaced"))
           return Response.json({
             ...view,
@@ -5173,6 +5182,10 @@ it.each(["withdrawn", "sent", "declined", "first decline", ...Object.keys(rechec
       }
       const check = "/_order/api/orders/" + submissionId;
       if (url === check) {
+        if (reloaded && outcome === "area closed")
+          return Response.json({ state: "refused", submissionId, reason: "table.not_open" });
+        if (reloaded && outcome === "reopened")
+          return Response.json({ state: "declined", submissionId });
         if (reloaded && Number(outcome)) return new Response(null, { status: Number(outcome) });
         return Response.json({
           state:
@@ -5300,6 +5313,19 @@ it.each(["withdrawn", "sent", "declined", "first decline", ...Object.keys(rechec
       await expect.element(dish, { timeout: 1200 }).toBeVisible();
       await dish.click();
       await expect.element(page.getByRole("heading", { name: "Roast pepper" })).toBeVisible();
+    } else if (outcome === "area closed") {
+      await expect.element(menuPage().getByText("This area is closed")).toBeVisible();
+      await expect.element(menuPage().getByText("Order not sent.")).toBeVisible();
+    } else if (outcome === "reopened") {
+      const view = page.getByRole("button", { name: /View order/ });
+      await expect.element(view).toBeVisible();
+      const message = menuPage().getByText(
+        "Order declined: phone ordering is closed for this table.",
+      );
+      expect(message.query()).toBeVisible();
+      await view.click();
+      await expect.element(send).toBeEnabled();
+      expect(message.query()).toBeNull();
     } else if (outcome === "first decline") {
       await page.viewport(1120, 844);
       await expect

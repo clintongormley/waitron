@@ -45,6 +45,15 @@ export function watchAvailability(
     void visit.then((pass) => {
       page.orderPass = pass ?? undefined;
     });
+  let sawDecline = false;
+  page.addEventListener(
+    "click",
+    () => {
+      sawDecline = page.orderOutcome === "table.declined";
+      if (sawDecline && page.table?.ordering.state === "open") page.orderOutcome = undefined;
+    },
+    true,
+  );
   const table = visit
     ? followTable(
         visit,
@@ -62,7 +71,11 @@ export function watchAvailability(
               heading?.focus({ preventScroll: true });
             });
           page.checkout?.billChanged(view?.bill);
-          if (page.orderOutcome === "table.declined" && view && view.ordering.state !== "declined")
+          if (
+            sawDecline &&
+            page.orderOutcome === "table.declined" &&
+            view?.ordering.state === "open"
+          )
             page.orderOutcome = undefined;
           page.table = view;
           if (selected || !view || view.movedAlone) page.chooseBill = false;
@@ -201,7 +214,10 @@ export function watchAvailability(
         const response = refusal;
         refusal = undefined;
         await page.updateComplete;
-        if (!signal.aborted) page.showRefusal(response);
+        if (signal.aborted) return;
+        if (page.orderState === "closed" && typeof response === "string")
+          page.orderOutcome = "orderNotSent";
+        else page.showRefusal(response);
       }
     }
   }
