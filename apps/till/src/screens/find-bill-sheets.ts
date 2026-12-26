@@ -151,23 +151,21 @@ export function findBillSheetRow(
   </button>`;
 }
 
-/** Show more, or Retry once a later page fails: one element, so focus stays on it across the change. */
-export function findBillPageRow(options: { failed: boolean; loading: boolean; read: () => void }) {
+export function findBillPageRow(options: { loading: boolean; read: () => void }) {
   return html`<button
     type="button"
     role="menuitem"
     data-row-choice
     data-keep-open
     data-page-row
-    ?data-owed-more=${!options.failed}
-    ?data-owed-retry=${options.failed}
+    data-owed-more
     aria-disabled=${options.loading ? "true" : "false"}
     aria-busy=${options.loading ? "true" : "false"}
     @click=${() => {
       if (!options.loading) options.read();
     }}
   >
-    ${t(options.failed ? "find_page.retry" : "find_page.show_more")}
+    ${t("find_page.show_more")}
   </button>`;
 }
 

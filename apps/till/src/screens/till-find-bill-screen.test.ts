@@ -3799,7 +3799,8 @@ it("reaches Show more and Retry from the keyboard, keeping the sheet open and fo
   expect(words(focused()!)).toBe("Show more");
   await userEvent.keyboard("{Enter}");
   await vi.waitFor(() => expect(focused()?.hasAttribute("data-owed-retry")).toBe(true));
-  expect(words(focused()!)).toBe("Retry");
+  expect(focused()!.matches("[data-first-read-failed] [data-first-read-retry]")).toBe(true);
+  expect(words(focused()!)).toBe("Try again");
   expect(menuOpen(strip)).toBe(true);
   expect(words(el.shadowRoot!.querySelector('[role="alert"]'))).toBe(
     "The list could not be loaded.",
@@ -3856,6 +3857,26 @@ async function pressPageRow(el: Screen, fetcher: ReturnType<typeof findBillApi>[
   expect(menuOpen(strip)).toBe(true);
   return focused();
 }
+it("returns focus to Show more when the retried page only repeats bills and more remain", async () => {
+  let failed = false;
+  const { el, fetcher } = await mount(
+    findBillApi(async (url) => {
+      if (url.pathname.endsWith("options")) return json(billOptions);
+      if (url.pathname !== "/api/bills")
+        return json({ ...listPage([transactionRow()]), dates: resolvedDates });
+      if (url.searchParams.get("page") === "0") return json(listPage(firstFifty, 101, 0));
+      if (failed) return json(listPage(firstFifty.slice(48), 101, 1));
+      failed = true;
+      return json({ error: { code: "server.internal" } }, 500);
+    }),
+  );
+  await ready(el);
+  expect((await pressPageRow(el, fetcher))?.hasAttribute("data-first-read-retry")).toBe(true);
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.activeElement?.hasAttribute("data-owed-more")).toBe(true),
+  );
+});
 it.each([
   [
     "holding only bills already shown, while more remain, leaves focus on Show more",
