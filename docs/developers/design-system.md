@@ -2775,7 +2775,7 @@ generated name such as `wt-input-2` describes the widget, not the value.
 To let someone check what they typed, set `.passwordVisibility` on a `wt-input` with
 `type="password"`, with localized action labels and status messages for both states, named
 distinctly when a form has more than one password field. An action in the `end` slot takes precedence over the
-shared password button.
+shared password button. The field reserves the width of your button as its text changes.
 
 Put the final action row at the bottom of the form with `wt-form-actions`. Its default slot stays on
 the bottom right. Put the expected primary action there. Put Cancel or Back in the `cancel` slot so

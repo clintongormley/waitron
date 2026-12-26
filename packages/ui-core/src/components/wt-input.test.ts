@@ -515,6 +515,44 @@ async function mountPassword(endAction = "") {
   return { field, input: parts(field).input };
 }
 
+test("a long password stops before a caller's text button on a phone", async () => {
+  const { field, input } = await mountPassword();
+  host.style.width = "390px";
+  field.value = "long password ".repeat(6);
+  await field.updateComplete;
+  input.focus();
+  const original = textArea(input).right;
+  const button = document.createElement("wt-button");
+  button.slot = "end";
+  button.setAttribute("variant", "ghost");
+  button.textContent = "Show password";
+  field.append(button);
+  const checkSpace = async () => {
+    await vi.waitFor(() => {
+      const text = textArea(input);
+      expect(text.right - text.left).toBeGreaterThan(40);
+      expect(button.getBoundingClientRect().height).toBeLessThanOrEqual(
+        input.getBoundingClientRect().height,
+      );
+      expect(text.right).toBeLessThan(button.getBoundingClientRect().left);
+      expect(input.scrollWidth).toBeGreaterThan(input.clientWidth);
+    });
+  };
+  await checkSpace();
+  const action = button.getBoundingClientRect();
+  const box = input.getBoundingClientRect();
+  expect(action.top - box.top).toBeCloseTo(box.bottom - action.bottom);
+  button.textContent = "Show current password";
+  await checkSpace();
+  button.style.fontSize = "32px";
+  await checkSpace();
+  button.remove();
+  await vi.waitFor(() => expect(textArea(input).right).toBe(original));
+  field.labelAbove = true;
+  await field.updateComplete;
+  expect(input.getBoundingClientRect().height).toBe(44);
+});
+
 test("reveals and masks the same password by pointer and keyboard without editing or submitting", async () => {
   const { field, input } = await mountPassword();
   const form = document.createElement("form");

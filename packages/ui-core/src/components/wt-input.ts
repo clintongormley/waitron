@@ -71,12 +71,16 @@ export class WtInput extends LitElement {
         margin-block-end: var(--wt-space-1);
       }
 
+      .field.has-end {
+        --end-space: calc(max(var(--wt-tap-min), var(--end-width, 0px)) + var(--wt-space-3));
+      }
+
       .field.has-end .field-control {
-        padding-inline-end: calc(var(--wt-tap-min) + var(--wt-space-3));
+        padding-inline-end: var(--end-space);
       }
 
       .field.has-end .field-label {
-        inset-inline-end: calc(var(--wt-tap-min) + var(--wt-space-3));
+        inset-inline-end: var(--end-space);
       }
 
       .end {
@@ -89,6 +93,17 @@ export class WtInput extends LitElement {
 
       .field.has-end .end {
         display: flex;
+        max-width: calc(100% - var(--wt-tap-min) - 2 * var(--wt-space-3));
+        height: max-content;
+        margin-block: auto;
+      }
+
+      .field.has-end[data-compact] {
+        --end-min-height: var(--wt-tap-min);
+      }
+
+      .field.has-end:not([data-boxed]) .field-control {
+        min-height: max(var(--end-min-height, var(--wt-field-height)), var(--end-height, 0px));
       }
 
       .end wt-button:not(:defined) {
@@ -308,8 +323,19 @@ export class WtInput extends LitElement {
 
   protected afterInput(): void {}
 
+  private endObserver?: ResizeObserver;
+
   private onEndSlotChange(event: Event): void {
-    this.hasEnd = (event.target as HTMLSlotElement).assignedElements().length > 0;
+    const slot = event.target as HTMLSlotElement;
+    this.hasEnd = slot.assignedElements().length > 0;
+    if (this.hasEnd && !this.endObserver && slot.classList.contains("end")) {
+      const field = slot.closest<HTMLElement>(".field")!;
+      this.endObserver = new ResizeObserver(([entry]) => {
+        field.style.setProperty("--end-height", `${entry.contentRect.height}px`);
+        field.style.setProperty("--end-width", `${entry.contentRect.width}px`);
+      });
+      this.endObserver.observe(slot);
+    }
     if (this.hasEnd) this.maskPassword();
   }
 

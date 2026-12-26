@@ -53,7 +53,7 @@ Use the existing hint for the name of the guest who already has the dish.
   place a paragraph with `class="error"` directly under the control or group. Any stylesheet that
   includes these rules, such as `cashPayStyles`, uses that class for field messages in its shadow root. [Source](../../packages/ui-core/src/field-styles.ts)
 - Use `groupError` on a group of choices to link its error paragraph and let the first failed group take focus. [Forms](design-system.md#forms)
-- `wt-input` takes a single line of text. See **Weight (kg)** and **Password** in **Ticket**. Use `label-above` on `wt-input` for a separate label above a compact field, as on the recovery page. The required star stays with the label.
+- `wt-input` takes a single line of text. See **Weight (kg)** and **Password** in **Ticket**. Use `label-above` on `wt-input` for a separate label above a compact field, as on the recovery page. The required star stays with the label. Use the `end` slot for your own password button. Keep its label short.
 - `wt-date-range-filter` lets you pick a named date range or show its From and To fields. Set `preset-field` to show the presets as a field in a Filters panel. See **Dates** below **Kitchen**.
 - `wt-textarea` takes several lines of text. See **Description** and **Kitchen note** below **Kitchen**.
 - `wt-price-input` takes money or a decimal with a fixed unit. Set `fixed-unit`, `unit="%"` and the decimal locale for a percentage. The sign follows the entered number. Once you leave the field it uses the shared percentage format and keeps the entered value for submission. See **Price (comma decimal)**, **Price by weight** and **VAT rate**.
