@@ -27,7 +27,7 @@ import {
   saveSettings,
   type Database,
 } from "@waitron/db";
-import { WorkforceBackend } from "@waitron/workforce";
+import { joinTipLists, WorkforceBackend } from "@waitron/workforce";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
@@ -3268,6 +3268,26 @@ describe("payments settings", () => {
       });
     }
     expect(await (await get()).json()).toMatchObject({ departments: [{ id: bar!.id, choice }] });
+    const [guest] = await seedPersons(suite.db, { displayName: "Pau", status: "pending" });
+    await withTransaction(suite.db, (tx) => joinTipLists(tx, guest!.id, [bar!.id]));
+    const listed = { ...choice, personIds: [clerk!.id, guest!.id].sort() };
+    expect(await (await get()).json()).toMatchObject({
+      people: expect.arrayContaining([{ id: guest!.id, displayName: "Pau", pending: true }]),
+      departments: [{ choice: listed }],
+    });
+    const [deli] = await suite.db
+      .insert(departments)
+      .values({ name: "Deli", tradingName: "Main" })
+      .returning();
+    expect(await (await save({ ...body, ...listed, departmentId: deli!.id })).json()).toMatchObject(
+      {
+        error: { code: "management.request_invalid", params: { field: "personIds" } },
+      },
+    );
+    expect(await (await save({ ...body, original: listed })).json()).toEqual(choice);
+    expect(await (await get()).json()).toMatchObject({
+      departments: [{ choice }, { choice: null }],
+    });
     await withTransaction(suite.db, (tx) =>
       removeBuiltInPermissionForTest(tx, "manager", "venue.configure"),
     );

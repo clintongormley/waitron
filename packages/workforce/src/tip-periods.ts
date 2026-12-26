@@ -40,7 +40,6 @@ export function changeTipChoice(
     method === current?.method
       ? history.rules
       : [...history.rules.filter((r) => r.from < from), { from, method }];
-  // Pending invitations are absent from the editable list.
   const before = new Set(current?.personIds.filter((id) => active.has(id)));
   const after = new Set(personIds);
   const members: Member[] = [];

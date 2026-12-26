@@ -360,7 +360,13 @@ it("keeps an open edit on Deli when Bar appears and reloads a refused list", asy
   const liveData = new LiveData();
   const original = { method: "own", personIds: ["p"], from: "2026-12-01" };
   const deli = { id: "d", name: "Deli", choice: original };
-  const view = { today: "2026-12-26", people: [{ id: "p", displayName: "Ana" }] };
+  const view = {
+    today: "2026-12-26",
+    people: [
+      { id: "p", displayName: "Ana", pending: true },
+      { id: "b", displayName: "Bar only", pending: true },
+    ],
+  };
   const tipSharing = vi
     .fn()
     .mockResolvedValueOnce({ ...view, departments: [deli] })
@@ -380,6 +386,10 @@ it("keeps an open edit on Deli when Bar appears and reloads a refused list", asy
     } as unknown as DashboardApi,
   });
   await page.getByRole("radio", { name: "Shared" }).click();
+  await page.getByRole("combobox").click();
+  await expect.element(page.getByRole("option", { name: "Ana" })).toBeVisible();
+  await expect.element(page.getByRole("option", { name: "Bar only" })).not.toBeInTheDocument();
+  await page.getByRole("heading", { name: "Payments" }).click();
   liveData.invalidate([{ type: "settings.payments" }]);
   await expect.poll(() => tipSharing.mock.calls.length).toBe(2);
   const save = page.getByRole("button", { name: "Save" });

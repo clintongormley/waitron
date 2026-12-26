@@ -1,7 +1,7 @@
 import { AppError, businessDayAt } from "@waitron/shared";
 import { departments, readVenueClock, type Transaction } from "@waitron/db";
 import { persons } from "@waitron/identity";
-import { and, asc, eq, gte, isNull } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, or, isNull } from "drizzle-orm";
 import { timeEntries } from "./schema/time-entries.js";
 import { tipRules, tipMembers } from "./schema/tip-sharing.js";
 import {
@@ -19,11 +19,23 @@ export async function tipOptions(tx: Transaction) {
     .where(eq(timeEntries.entryKind, "in"))
     .limit(1);
   if (!clockIn) return null;
-  const people = await tx
-    .select({ id: persons.id, displayName: persons.displayName })
+  const listed = tx
+    .select({ id: tipMembers.personId })
+    .from(tipMembers)
+    .where(isNull(tipMembers.until));
+  const rows = await tx
+    .select({ id: persons.id, displayName: persons.displayName, status: persons.status })
     .from(persons)
-    .where(eq(persons.status, "active"))
+    .where(
+      or(
+        eq(persons.status, "active"),
+        and(eq(persons.status, "pending"), inArray(persons.id, listed)),
+      ),
+    )
     .orderBy(asc(persons.displayName), asc(persons.id));
+  const people = rows.map(({ status, ...person }) =>
+    status === "pending" ? { ...person, pending: true } : person,
+  );
   const active = await tx
     .select({ id: departments.id, name: departments.name })
     .from(departments)
@@ -32,11 +44,17 @@ export async function tipOptions(tx: Transaction) {
   return { people, departments: active };
 }
 
-export async function activeTipPersonIds(tx: Transaction, departmentId: string) {
+export async function activeTipPersonIds(
+  tx: Transaction,
+  departmentId: string,
+  current: readonly string[] = [],
+) {
   const options = await tipOptions(tx);
   if (!options?.departments.some(({ id }) => id === departmentId))
     throw new AppError("management.request_invalid", { field: "departmentId" });
-  return options.people.map(({ id }) => id);
+  return options.people
+    .filter((p) => !("pending" in p) || current.includes(p.id))
+    .map(({ id }) => id);
 }
 
 export async function readTipHistory(tx: Transaction, departmentId: string): Promise<TipHistory> {
@@ -79,8 +97,8 @@ export async function saveTipChoice(
   today: string,
   choice: TipChoice,
 ) {
-  const ids = await activeTipPersonIds(tx, departmentId);
   const before = await readTipHistory(tx, departmentId);
+  const ids = await activeTipPersonIds(tx, departmentId, tipChoiceOn(before, today)?.personIds);
   const after = changeTipChoice(before, today, choice, ids);
   if (before.rules !== after.rules) {
     await tx

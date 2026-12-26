@@ -536,10 +536,8 @@ export class VenuePaymentsPanel extends LitElement {
     choice: TipChoice | null,
     change: (next: TipChoice) => void,
   ) {
-    const from =
-      choice === (this.editor ? this.editor.department.choice : this.#initialChoice)
-        ? sharing.today
-        : (choice?.from ?? sharing.today);
+    const original = this.editor ? this.editor.department.choice : this.#initialChoice;
+    const from = choice === original ? sharing.today : (choice?.from ?? sharing.today);
     const disabled = this.saving;
     return html`<div class="tip-fields">
       <div role="radiogroup" aria-label=${t("venue_settings.tip_sharing")}>
@@ -589,7 +587,7 @@ export class VenuePaymentsPanel extends LitElement {
                 placeholder=${t("venue_settings.tip_nobody")}
                 searchPlaceholder=${t("categories.combobox_search")}
                 noResultsLabel=${t("categories.combobox_no_results")}
-                .options=${sharing.people.map((p) => ({ value: p.id, label: p.displayName }))}
+                .options=${sharing.people.filter((p) => !p.pending || original?.personIds.includes(p.id)).map((p) => ({ value: p.id, label: p.displayName }))}
                 .values=${choice.personIds}
                 .error=${this.fieldError?.field === "personIds" ? t("venue_settings.tip_empty") : ""}
                 @wt-change=${(e: CustomEvent<{ values: string[] }>) => change({ ...choice, from, personIds: e.detail.values })}

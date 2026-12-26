@@ -181,7 +181,7 @@ const CARD_PROVIDER_READ_LIMIT_MS = 50_000;
 export type TipChoice = { method: "hours" | "equal" | "own"; from: string; personIds: string[] };
 export type TipSharing = {
   today: string;
-  people: { id: string; displayName: string }[];
+  people: { id: string; displayName: string; pending?: boolean }[];
   departments: {
     id: string;
     name: string;
