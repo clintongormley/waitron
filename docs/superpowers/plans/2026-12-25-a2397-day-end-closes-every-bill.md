@@ -338,6 +338,7 @@ files:
 - apps/server/src/reports.best-sellers.test.ts
 - apps/server/src/bill-payment-customer.test.ts
 - apps/server/src/party-close.ts
+- apps/server/src/testing/day-close-job.ts
 - apps/server/src/testing/day-close-reopened-steps.ts
 - apps/server/src/testing/exactly-paid-fixture.ts
 - apps/server/src/till-api.service-periods.test.ts

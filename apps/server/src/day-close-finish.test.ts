@@ -18,6 +18,8 @@ import { computeDailyClose } from "@waitron/reporting";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { closeOfDayConfig } from "./close-of-day.js";
 import { freeTableAtClose } from "./day-close-finish.js";
+import { createRotatingFileSink } from "./log-file.js";
+import { createLogger } from "./logger.js";
 import { outstandingBills } from "./overpaid-bills.js";
 import { addDish } from "./testing/added-dish.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
@@ -397,6 +399,59 @@ it.each<[string, () => Promise<string>]>([
   await closeDay();
 
   expect(await standing(id)).toEqual({ status: "abandoned", filed: [], left: [], overpaid: 0 });
+});
+
+it.each<[string, () => Promise<unknown>]>([
+  [
+    "three closes at once",
+    async () => {
+      const jobs = [await job(), await job(), await job()];
+      expect(await Promise.all(jobs.map((one) => one.pass()))).toEqual([null, null, null]);
+    },
+  ],
+  ...[1, 2, 3, 4].map((after): [string, () => Promise<unknown>] => [
+    `a close stopped after ${after} of them, then a new start`,
+    async () => {
+      const { at } = await nextDayClose();
+      let done = 0;
+      const log = () => void done++;
+      const stopped = newDayCloseJob(venue(), { at, holding: () => done >= after, log });
+      expect([await stopped.pass(), done]).toEqual([null, after]);
+      await closeDay();
+    },
+  ]),
+])("files each kind of bill once, at the right VAT: %s", async (_, close) => {
+  const { tabId: owing } = await heldCroquettes();
+  await storeCash(venue(), owing, "5.00");
+  const { tabId: overpaid } = await heldCroquettes();
+  await storeCash(venue(), overpaid, "30.00");
+  const printed = await printedHeld("25.00");
+  const counter = await sentCounterOrder(venue(), counterZone, [TORTE]);
+  const { tabId: changed } = await settled.settledCardBill();
+  await settled.reopenedWithDiscount(changed);
+
+  await close();
+
+  const bills = [owing, overpaid, printed, counter, changed];
+  expect(bills.map(filed)).toEqual([[2000], [2000], [3000, -1000], [1800], [3000, -950]]);
+  expect(leftUnpaid(owing)).toEqual(LEFT(1500));
+  const { vat } = venue().db.get<{ vat: string }>(
+    sql`select vat_breakdown as vat from sales where working_order_id = ${owing}`,
+  )!;
+  expect(JSON.parse(vat)).toMatchObject([{ rate: "10.00", base: "18.18", tax: "1.82" }]);
+});
+
+it("closes a bill though the box's log file cannot be written", async () => {
+  const { at } = await nextDayClose();
+  const failed = vi.fn();
+  const file = createRotatingFileSink({ dir: "/dev/null/log", maxBytes: 1, maxFiles: 1 }, failed);
+  const log = createLogger(file, () => at);
+  const { tabId } = await heldCroquettes();
+
+  expect(await newDayCloseJob(venue(), { at, log }).pass()).toBeNull();
+
+  expect(failed).toHaveBeenCalledOnce();
+  expect(await standing(tabId)).toMatchObject({ filed: [2000], left: LEFT(2000) });
 });
 
 it("takes a dish the kitchen started off its screens and leaves it on the bill", async () => {
