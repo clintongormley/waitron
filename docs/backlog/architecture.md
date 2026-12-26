@@ -114,8 +114,8 @@ are the audit's, taken on `a3be14ba4`; re-find them on current `main`.
   The regional cuts' local launches refused at Mailpit's absent Docker socket; their native setup
   component views and database/media checks do not qualify those live screens.
 - **A976 — remaining test-venue defaults.** Menu-period rule samples use English names.
-  The bill venue still has "Tarjetas SL", "Platos" and Spanish dish names including "Tarta".
-  The party venue still has "Visitas SL", "Tarta" and the customer names
+  The bill venue still has "Platos" and Spanish dish names including "Tarta".
+  The party venue still has "Tarta" and the customer names
   "Hamburguesa de la casa", "Agua mineral", "Flan de huevo" and "Tarta de queso".
   Both use "Restaurante" for the department operation description. The fiscal fixture still
   has "Local principal".
@@ -384,6 +384,7 @@ while retaining the dish-name, sale-count, record-count and open-status checks.
 also qualifies the historical operation-description references in this section.
 
 - **A976. Finish the server's English test-venue defaults.**
+  Keep "Ajustes SL" in the adjustment venue because changing it changes the XML digest checked in `full-comp.fiscal-identity.test.ts` (`files the full comps' sale with these figures`).
   When you translate `addressLine1` in `apps/server/src/testing/venue-fixtures.ts`, update the matching
   negative address check in `apps/server/src/receipt-preview-drafts.test.ts` in the same change.
   The issue-rate, line-transfer and move/merge filing suites use Administrator for their staff sample; the line-transfer and move/merge location and dish samples remain.

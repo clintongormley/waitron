@@ -117,7 +117,7 @@ describe("the invoice customer download, end to end", () => {
     expect(strFromU8(files["README.txt"]!)).toBe(
       invoiceCustomerReadme({
         language: "es",
-        venue: "Tarjetas SL",
+        venue: "Cards SL",
         customer: "Jordi Puig Electrician",
         date: VENUE_DATE,
         anyTaxRecord: expected.invoices.some((invoice) => invoice.taxRecord),
@@ -134,7 +134,7 @@ describe("the invoice customer download, end to end", () => {
       expect(strFromU8(files["README.txt"]!)).toBe(
         invoiceCustomerReadme({
           language,
-          venue: "Tarjetas SL",
+          venue: "Cards SL",
           customer: "Jordi Puig Electrician",
           date: VENUE_DATE,
           anyTaxRecord: expected.invoices.some((invoice) => invoice.taxRecord),

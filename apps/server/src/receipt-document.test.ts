@@ -2867,7 +2867,7 @@ describe("restated receipt amounts on narrow paper", () => {
     [
       "58mm",
       [
-        "         Tarjetas SL",
+        "           Cards SL",
         "        NIF: 61000002T",
         "------------------------------",
         "Corrective invoice",
@@ -2893,7 +2893,7 @@ describe("restated receipt amounts on narrow paper", () => {
     [
       "80mm",
       [
-        "               Tarjetas SL",
+        "                 Cards SL",
         "              NIF: 61000002T",
         "------------------------------------------",
         "Corrective invoice",
