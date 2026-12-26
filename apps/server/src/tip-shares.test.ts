@@ -89,17 +89,25 @@ it("returns the payment tip and kept excess to their separate trading days' list
       personIds: [ana, marc],
     });
     await saveTipChoice(tx, dept!.id, second, { method: "equal", from: second, personIds: [marc] });
-    const read = (businessDay: string) =>
+    const read = (businessDay: string, to = businessDay) =>
       tips.readDailyTips(
         tx,
         { businessDay, timeZone: "Europe/Madrid", dayCutover: "05:00", cutoverChanges: [] },
         null,
+        to,
       );
     expect((await read(first)).map((r) => Object.fromEntries(r.shares))).toEqual([
       { [ana]: 400, [marc]: 200 },
     ]);
     expect((await read(second)).map((r) => Object.fromEntries(r.shares))).toEqual([
       { [marc]: 300 },
+    ]);
+    const period = await read(first, returned);
+    expect(period.map((row) => row.businessDay).sort()).toEqual([
+      first,
+      second,
+      returned,
+      returned,
     ]);
     const rows = await read(returned);
     expect(rows.map((r) => [r.choice?.from, Object.fromEntries(r.shares)])).toEqual(
@@ -109,6 +117,26 @@ it("returns the payment tip and kept excess to their separate trading days' list
       ]),
     );
     expect(rows).toHaveLength(2);
+    const totals = (data: typeof period) =>
+      tips.tipTotals(data).map(({ personId, cents, minutes }) => [personId, cents, minutes]);
+    expect(totals(period)).toEqual(
+      expect.arrayContaining([
+        [ana, 0, 120],
+        [marc, 0, 240],
+      ]),
+    );
+    expect(totals(rows)).toEqual(
+      expect.arrayContaining([
+        [ana, -400, 0],
+        [marc, -500, 0],
+      ]),
+    );
+    expect(totals(await read(first, second))).toEqual(
+      expect.arrayContaining([
+        [ana, 400, 120],
+        [marc, 500, 240],
+      ]),
+    );
     expect(
       (
         await computeDailyClose(tx, {

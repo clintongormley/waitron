@@ -17,6 +17,7 @@ import {
 } from "@waitron/workforce";
 
 type DailyTips = {
+  businessDay: string;
   departmentId: string | null;
   day: string | null;
   choice: ReturnType<typeof tipChoiceOn>;
@@ -28,56 +29,83 @@ export async function readDailyTips(
   tx: Transaction,
   input: DailyCloseInput,
   policy: PaidBreakPolicy | null,
+  to = input.businessDay,
 ): Promise<DailyTips[]> {
-  const movements = await tipMovements(tx, input);
+  const movements = await tipMovements(tx, input, to);
   if (!movements.length) return [];
   const all = await tx.select({ id: departments.id }).from(departments).limit(2);
   const sole = all.length === 1 ? all[0]!.id : null;
   const rows = [];
   const refundedOrders = movements.flatMap((m) => (m.refundId && m.orderId ? [m.orderId] : []));
   const kept = await keptTipShares(tx, [...new Set(refundedOrders)]);
-  const dated = movements.flatMap((m) => {
-    if (!m.refundId) return [{ ...m, day: input.businessDay }];
-    let remaining = m.tip;
-    const parts = [];
-    for (const share of kept)
-      for (const { refund, amount } of share.reversals) {
-        if (refund.id !== m.refundId) continue;
-        parts.push({ ...m, tip: -amount, day: businessDayAt(input, new Date(share.keptAt)) });
-        remaining += amount;
-      }
-    if (remaining)
-      parts.push({
-        ...m,
-        tip: remaining,
-        day: m.paidAt ? businessDayAt(input, new Date(m.paidAt)) : null,
-      });
-    return parts;
-  });
-  for (const [day, group] of groupBy(dated, (m) => m.day)) {
-    const original = { ...input, businessDay: day ?? input.businessDay };
-    const minutes = day
-      ? ((await readTipMinutes(tx, { start: day, end: addDays(day, 1) }, input, policy)).get(day) ??
-        new Map<string, number>())
-      : new Map<string, number>();
-    for (const [departmentId, bills] of groupBy(group, (m) => m.departmentId ?? sole)) {
-      const choice =
-        departmentId && day ? tipChoiceOn(await readTipHistory(tx, departmentId), day) : null;
+  for (const [businessDay, daily] of groupBy(movements, (m) =>
+    businessDayAt(input, new Date(m.movedAt)),
+  )) {
+    const dated = daily.flatMap((m) => {
+      if (!m.refundId) return [{ ...m, day: businessDay }];
+      let remaining = m.tip;
+      const parts = [];
+      for (const share of kept)
+        for (const { refund, amount } of share.reversals) {
+          if (refund.id !== m.refundId) continue;
+          parts.push({ ...m, tip: -amount, day: businessDayAt(input, new Date(share.keptAt)) });
+          remaining += amount;
+        }
+      if (remaining)
+        parts.push({
+          ...m,
+          tip: remaining,
+          day: m.paidAt ? businessDayAt(input, new Date(m.paidAt)) : null,
+        });
+      return parts;
+    });
+    for (const [day, group] of groupBy(dated, (m) => m.day)) {
+      const original = { ...input, businessDay: day ?? businessDay };
+      const minutes = day
+        ? ((await readTipMinutes(tx, { start: day, end: addDays(day, 1) }, input, policy)).get(
+            day,
+          ) ?? new Map<string, number>())
+        : new Map<string, number>();
+      for (const [departmentId, bills] of groupBy(group, (m) => m.departmentId ?? sole)) {
+        const choice =
+          departmentId && day ? tipChoiceOn(await readTipHistory(tx, departmentId), day) : null;
 
-      const credits =
-        choice?.method === "own"
-          ? await servedValues(tx, original, departmentId)
-          : new Map<string, Map<string | null, number>>();
-      if (sole && choice?.method === "own")
-        for (const [id, lines] of await servedValues(tx, original, null)) credits.set(id, lines);
-      rows.push({
-        departmentId,
-        choice,
-        day,
-        minutes,
-        shares: dailyTipShares(choice, minutes, credits, bills),
-      });
+        const credits =
+          choice?.method === "own"
+            ? await servedValues(tx, original, departmentId)
+            : new Map<string, Map<string | null, number>>();
+        if (sole && choice?.method === "own")
+          for (const [id, lines] of await servedValues(tx, original, null)) credits.set(id, lines);
+        rows.push({
+          businessDay,
+          departmentId,
+          choice,
+          day,
+          minutes,
+          shares: dailyTipShares(choice, minutes, credits, bills),
+        });
+      }
     }
   }
   return rows;
+}
+
+export function tipTotals(rows: readonly DailyTips[]) {
+  return [...groupBy(rows, (row) => row.departmentId)].flatMap(([departmentId, group]) => {
+    const people = new Map<string | null, { cents: number; minutes: number | null }>();
+    for (const row of group) {
+      for (const [personId, cents] of row.shares) {
+        const total = people.get(personId) ?? { cents: 0, minutes: null };
+        total.cents += cents;
+        if (personId !== null && row.choice?.method !== "own") {
+          // A return uses the original shift's weights, but adds no hours to the return day.
+          total.minutes =
+            (total.minutes ?? 0) +
+            (row.day === row.businessDay ? (row.minutes.get(personId) ?? 0) : 0);
+        }
+        people.set(personId, total);
+      }
+    }
+    return [...people].map(([personId, total]) => ({ departmentId, personId, ...total }));
+  });
 }

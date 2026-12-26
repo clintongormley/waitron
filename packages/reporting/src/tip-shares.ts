@@ -4,8 +4,13 @@ import { centsToDecimal, decimalToCents, shareByWeight } from "@waitron/shared";
 import { cashMovements } from "./cash-up.js";
 import type { DailyCloseInput } from "./types.js";
 
-export async function tipMovements(tx: Transaction, input: DailyCloseInput) {
+export async function tipMovements(
+  tx: Transaction,
+  input: DailyCloseInput,
+  to = input.businessDay,
+) {
   const { rows } = await tx.execute<{
+    movedAt: string;
     tip: number;
     paymentId: string | null;
     refundId: string | null;
@@ -14,10 +19,10 @@ export async function tipMovements(tx: Transaction, input: DailyCloseInput) {
     paidAt: string | null;
     taker: string | null;
   }>(sql`
-    select m.tip, m.payment_id as paymentId, m.refund_id as refundId,
+    select m.moved_at as movedAt, m.tip, m.payment_id as paymentId, m.refund_id as refundId,
       coalesce(m.working_order_id,h.working_order_id) as orderId,
       h.receipt_department_id as departmentId, m.paid_at as paidAt, m.taker
-    ${payments(input)}
+    ${payments(input, to)}
     where m.tip <> 0
   `);
   return rows;
@@ -106,9 +111,9 @@ export async function servedValues(
   return orders;
 }
 
-function payments(input: DailyCloseInput) {
+function payments(input: DailyCloseInput, to = input.businessDay) {
   return sql`
-    from (${cashMovements(input)}) m
+    from (${cashMovements(input, to)}) m
     left join sales s on s.working_order_id = m.working_order_id
     left join sales h on h.id = coalesce(m.sale_id, s.id)
  `;
