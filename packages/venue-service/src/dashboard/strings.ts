@@ -4644,7 +4644,6 @@ const gl = {
 
 const eu = {
   "table_codes.ordering_active": "Bezeroek mugikorretik egin dezakete eskaera eremu honetan.",
-  "table_codes.order": "Egin eskaera mugikorretik",
   "opening.title": "Irekiera-ordutegia",
   "opening.show": "Erakutsi",
   "opening.all_departments": "Sail guztiak",

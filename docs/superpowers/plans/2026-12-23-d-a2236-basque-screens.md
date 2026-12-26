@@ -344,6 +344,7 @@ with one second left and the last-seen time on a phone.
     - packages/venue-service/src/dashboard/strings.ts
     - packages/venue-service/src/dashboard/hours-view.ts
     - packages/venue-service/src/dashboard/opening-hours-day.test.ts
+    - packages/venue-service/src/dashboard/opening-hours-month.test.ts
     - packages/venue-service/src/dashboard/opening-hours-year.test.ts
     - packages/venue-service/src/dashboard/opening-hours-day.ts
     - packages/venue-service/src/dashboard/special-day-painter*.ts
