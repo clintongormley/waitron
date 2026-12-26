@@ -2011,7 +2011,7 @@ This covers what goes through the venue's own mail server: a guest's receipts, i
   - "Full invoice instead" opens the company details in place, above "Print invoice | Email invoice" («Imprimir factura | Enviar factura») and a "Printer" list that includes A4; "Receipt instead" goes back and drops the company.
   - With neither way, one quiet line says "The receipt cannot be printed or emailed.", Full invoice instead shows only if the invoice has a way, and Record payment still records the payment and lists the receipt as not delivered.
   - A refused printer empties the list, with "That printer is unavailable." under it. Refused email is the red line above the buttons, "Receipt email is unavailable." or "Invoice email is unavailable.", with the address kept and unmarked. Record payment is pale teal, never grey, while it cannot be used.
-- **The booking's row** names each payment by its kind ("Deposit: Receipt S/4 · €40.00 · 7 Dec 2026"). Once settled, a second line says what became of it: "Kept by the restaurant", "Refunded in cash · 14 Dec 2026", "Used on Terrace 3's bill" or "Used on a bill".
+- **The booking's row** names each payment by its kind ("Deposit: Receipt S/4 · €40.00 · 7 Dec 2026"). Once settled, a second line says what became of it: "Kept by the restaurant", "Refunded in cash · 14 Dec 2026", "Used on Terrace 3's bill" or "Used on a bill". All that has been refunded of it follows, whichever receipt was corrected: "Used on Terrace 3's bill · €8.00 refunded" («Se usó en la cuenta de Terrace 3 · 8,00 € devueltos») (lane C's words, not an owner decision; A2395, #7242).
 - **No-show and Cancel** (Cancel booking in ⋮) act at once unless a payment is still waiting. Then they ask first, in a dialog titled "Mark Ana López as a no-show?" or "Cancel Ana López's booking?":
   - One sentence names the money: "Ana López paid a €40.00 deposit." or "Ana López made a €40.00 advance payment." When part of it was already corrected, the sentence also says what is left ("Ana López paid a €40.00 deposit; €25.00 of it is left." / «Ana López pagó una señal de 40,00 €; quedan 25,00 €.»), and the buttons carry the amount left.
   - Quiet lines under it say how the corrected documents reach the guest: one for each venue printer and kind of document that prints there ("The corrected receipt prints on Bar receipts."), then one for those emailed ("The corrected receipt will be emailed to the customer.", "The corrected invoice will be emailed to the customer." or "The corrected receipt and invoice will be emailed to the customer."). A corrected document that is neither printed nor emailed gets no line, and nothing mentions Find a bill. A line says "A", not "The", when the same No-show or Cancel corrects another document of that kind that the line does not cover, whether that one goes another way or gets no line ("A corrected receipt prints on Bar receipts."). An emailed line naming both kinds takes "A" or "The" for each kind by the same rule ("A corrected receipt and the corrected invoice will be emailed to the customer."). Documents of one kind going the same way share one line, in the singular.
@@ -2472,9 +2472,9 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   button reads €15.00 unless they go back to it after the tart. Dishes that are each grey alone stay
   grey: a menu at 75% off of a €6.00 and a €10.00 dish, both sent to the kitchen, gives nothing
   back, though together they are worth €3.50 (A2350, A2361; not an owner decision). The same goes
-  for any dish on one of these bills whose removal would leave the bill below a booking's payment,
-  or a dish below its part of a refund already made,
-  goodwill included (A2335, A2377, A2350, A2353; not an owner decision). On such a bill, where the
+  for any dish on one of these bills whose removal would leave the bill below a booking's payment
+  after Keep the difference, or a dish below its part of a refund already made, goodwill included
+  (A2335, A2377, A2350, A2353, A2395; not an owner decision). On such a bill, where the
   dishes chosen would do that, as dishes never sent or still held can from the start, the red line
   above the button says so: "The booking's payment (€10.00) is more than this bill would come to
   (€6.00).", or "A dish on this bill holds part of a refund already made, so its price cannot go
@@ -2482,15 +2482,18 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   card, and the button is grey until enough dishes are charged again (for a booking's payment, that
   it gives the reason and staff can keep the charge: owner, 24 Dec 2026, 17:45, the same answer; the
   words are lane P's and the watcher's, 24 Dec 2026, 17:05; for a refund already made: A2353, not an
-  owner decision). On any other paid bill the box checks a booking's payment only when "Cancel and
+  owner decision). On any other paid bill the box checks such a payment only when "Cancel and
   refund" is pressed. The same red line then shows and each dish not started gets the same card; the
   amount and the button stay as they were, and the line goes when an answer changes. What the bill
   would come to is its dishes less what was already given back on it, and reads €0.00 when that is
-  below zero (A2353, lane P's reads 2 and 3; not an owner decision). A guest's payment with its own
-  receipt does not stop the refund, on any paid bill: a €7.80 dish that never came gives back €7.80
-  although the last payment was only €2.20. A booking's payment stops it only until A2395 is built,
-  when it goes back too, in cash or by bank transfer (both: owner, 25 Dec 2026, 10:37, "Y",
-  `desk/done/20261225-0633-c-7142-unserved-dish.md`; A2353, #7142). While the box works the amounts
+  below zero (A2353, lane P's reads 2 and 3; not an owner decision). A payment with its own receipt
+  or invoice, a guest's or a booking's, does not stop the refund, on any paid bill: a €7.80 dish
+  that never came gives back €7.80 although the last payment was only €2.20, and a company that paid
+  €10.00 for its booking gets €8.00 back in cash when only €2.00 of dishes came (both: owner, 25 Dec
+  2026, 10:37, "Y", `desk/done/20261225-0633-c-7142-unserved-dish.md`; A2353, #7142; A2395, #7242).
+  A booking's payment after Keep the difference does not go back yet; that limit is to go (owner, 26
+  Dec 2026, 09:58, `desk/done/20261226-0233-c-7242-booking-refund-cash.md`). While the box works the
+  amounts
   out they are hidden and the button is off. After 0.3 s a grey shape stands in each one's place,
   and after 5 s one "Still waiting for the box…" floats over the button; no card moves. If they
   cannot be read, the failed-load panel sits above the button, "don't charge" is off on those
@@ -2508,10 +2511,11 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   2026 13:12, #6496; the words: lane P's read 1, A2377; not owner decisions). The whole price stands
   on the paid dishes, and the free dish comes off the bill with the last of them. Once all of it is
   served, it is not listed. "Cancel, still charge" is also a card, at €0.00, for a dish not started,
-  but only after the box refuses because a booking's payment is more than the bill would come to, or
+  but only after the box refuses because a booking's payment after Keep the difference is more than
+  the bill would come to, or
   because a dish holds part of a refund already made: on choosing the dishes on one of these bills
-  (the watcher, 24 Dec 2026, 17:05, A2335; the refund: A2353), and for a booking's payment on any
-  other bill, on pressing the button (A2353); or the person may not take payments (the watcher, 22
+  (the watcher, 24 Dec 2026, 17:05, A2335; the refund: A2353), and for such a payment on any other
+  bill, on pressing the button (A2353); or the person may not take payments (the watcher, 22
   Dec 2026 15:19), where the red line stays and says why; or while the amount of a dish on one of
   these bills cannot be worked out or read (lane P's reads 1 and 2, #6969; A2377). That last card
   stays while it is chosen and while the amounts are read again. On a dish never sent or still held,
@@ -2541,15 +2545,16 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   receipt in one press (owner, 8 Dec 2026, one-refund-window spec, O17), then the refund window
   (`4-refund`, Refunds entry) opens over the floor. When several bills are overpaid, a window titled
   Refund first lists them by name ("4 · Bill 1"), one button each, with Back at the left (as built
-  in #6496, no frame; not an owner decision). Where a bill would come to less than a guest's
-  payments on it with their own receipts and what was already refunded, the same press takes the
+  in #6496, no frame; not an owner decision). Where a bill would come to less than the payments on
+  it with their own receipts or invoices and what was already refunded, the same press takes the
   dishes off, but the table stays open and the refund window opens over its order. Once nothing is
   overpaid, the receipts are corrected and the table closes by itself. The Finish sheet (`1-finish`,
   Overpaid bills) shows instead, with each bill's amount and its Refund, when several bills are
   overpaid, when the amount changed after the press, when the window was closed, and after a refund
   of only a part. On such a bill the window does not ask how the receipt goes. If no printer can
   print it, Customer document opens after the refund and can send only the bill's own corrected
-  receipt; the corrected receipt of the guest's payment is listed under Alerts (that it is listed
+  receipt; the corrected receipt or invoice of such a payment is listed under Alerts (that it is
+  listed
   only there: owner, 25 Dec 2026, 10:37; the rest: the watcher, 24 Dec 2026, 12:02, 19:32 and 23:19,
   not an owner decision; A2353, #7142). When the corrected receipt was neither printed nor emailed,
   and the device has no receipt printer or may not print, that refund window also asks how it goes,
@@ -2651,11 +2656,17 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   under a dish (these words: lane P's read, not an owner decision), and its "€11.70 paid" leaves out
   what was given back (owner, 25 Dec 2026, 10:38, "Yes, land it (Recommended)", A2387, #7179). On a
   reopened bill the box also refuses a move, a cancelled dish
-  or extra, or a discount that would leave the bill below a booking's payment (owner, 25 Dec 2026,
-  10:37). The red line then gives Finish table's sentence, "The booking's payment (€10.00) is more
+  or extra, or a discount that would leave the bill below a booking's payment after Keep the
+  difference. The red line then gives Finish table's sentence, "The booking's payment (€10.00) is
+  more
   than this bill would come to (€3.90).": after a move, above Pay and Send; in the Cancel and
-  Discount sheets, above the button, or under the last row where the choices are rows (the places:
-  not an owner decision; A2353, #7142; no frame). Opened from a new dish, it lists that dish alone,
+  Discount sheets, above the button, or under the last row where the choices are rows. For any other
+  payment with its own receipt or invoice, a guest's or a booking's, a cancelled dish or a discount
+  goes through and the extra is refunded. Only a move or a split that leaves dishes worth less than
+  it is refused: "Part of this bill was paid with its own receipt or invoice (€10.00), so it cannot
+  come to less than that." (Move and split: the watcher, 25 Dec 2026, 14:18; the places: lane P's
+  reads; not owner decisions; A2353, #7142; A2395, #7242; no frame.) Opened from a new dish, it
+  lists that dish alone,
   with its extras, then its options, and no "Sent". A row of several opens with all of them chosen
   and "n on the bill"; one dish, or a weighed one, has its count fixed at one and its price instead.
   It offers the table's other open bills, New bill and **Another table…** («Otra mesa…»). Another
@@ -3294,7 +3305,9 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   next refund starts; other bills show no such line (the watcher, 17 Dec 2026 05:02, A1986, #6294;
   no frame).
   **Refund method, everywhere a refund asks how:** one Cash choice, first and already chosen, then
-  one choice for each card that can take money back, which only ever goes back to that card. A
+  one choice for each card that can take money back, which only ever goes back to that card. Cash
+  gives back the guests' own money first and a booking's payment last (the watcher, 25 Dec 2026,
+  13:57; not an owner decision; A2395, #7242). A
   device that cannot give cash leaves Cash out; when Cash was the only way, the red line says "This
   device cannot refund cash." («Este dispositivo no puede devolver en efectivo.»). A card is "Card
   ending 4242" («Tarjeta acabada en 4242»). Each choice shows "up to" what it can refund, never more
@@ -3313,7 +3326,12 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   In Find a bill the choice is its own step, a sheet on a phone and a window
   on a wide till: the way back at the top, "Refund method", "Refund · €5.00" in small grey under it,
   the choices, and Refund alone at the right of the foot. A payment's own Refund uses the same
-  choices within that payment, so a card payment's also starts on Cash. From a receipt, the choice
+  choices within that payment, so a card payment's also starts on Cash. On an overpaid bill that is
+  not cancelled, a payment's "up to" in View payments is never more than what the bill is overpaid.
+  On a reopened bill that is not overpaid, a booking's payment has no Refund; the rest of its row
+  stays. The window names a booking's payment with the date it was paid, "Paid €10.00 · 15 Sep
+  2026", and any other with its time (lane P's reads and lane C's, not owner decisions; A2395,
+  #7242; the row without Refund: no frame). From a receipt, the choice
   is its own full-screen step: the way back at the top, "Refund · €20.00" under the title, and
   Refund across the foot's width. A refund still under way that you come back to draws the same
   choices, with "€17.00 refunded so far, of €20.00." above them. Its foot has Close at the left and
@@ -3322,7 +3340,9 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   chosen until its refund has an answer; then Cash is chosen again when it is available. When a card
   could be refunded in cash but the device has no drawer, Cash stays in the list, greyed, with "This
   device has no cash drawer assigned." («Este dispositivo no tiene un cajón asignado.») under it,
-  and the card is chosen. When at least part of the bill itself was paid in cash, Cash on such a
+  and the card is chosen. A booking's payment goes back only in cash, however it was paid, and needs
+  a cash drawer: without one, the red line gives the same sentence (not an owner decision; A2395,
+  #7242; no frame). When at least part of the bill itself was paid in cash, Cash on such a
   device can be pressed, "up to" the cash that comes before the first card payment, with no sentence
   under it, and what is left shows above Refund; after that press the rest stays open as a refund
   under way. On a device with a drawer, one Cash refund also covers the advance payments taken off
