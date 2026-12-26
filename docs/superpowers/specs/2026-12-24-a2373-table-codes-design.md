@@ -4,7 +4,15 @@
 and `guest-visit.ts` for access after replacement. The page reads address readiness from
 `GET /management-api/table-codes/address` separately from payment settings.
 
-Status: the owner approved the drawings on 24 December 2026, 16:11. The page's first part is built and hidden; the plan lists what waits. It replaces drawing d2 of the
+**26 December 2026, pull request 2a.** A zone being turned on for Once a waiter seats them,
+with no device of its own, now starts on **Any till** when no other zone that is on has a device and
+there is not just one device to offer (lane P's point 6, passed on by the watcher, 25 December,
+23:22; not an owner decision). This replaces "Any till is
+never chosen for the person" under "Each state" and "never the starting choice" in the `DESIGN.md`
+text below. On their own still asks. A sheet of codes is A4, with a thin line inside each label's
+edge to cut along.
+
+Status: the owner approved the drawings on 24 December 2026, 16:11. The page is built and hidden except the **In every zone** card and the label's payment line; the plan lists what waits. It replaces drawing d2 of the
 [online ordering design](2026-12-22-online-ordering-design.md) and lane K's window in A2359.
 Drawings: `~/waitron-campaign/receipts/a2373/draw/`, named `<language>-<theme>-<width>-<state>.png`.
 

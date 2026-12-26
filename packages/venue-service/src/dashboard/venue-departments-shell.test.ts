@@ -265,3 +265,76 @@ it("Close and a live removal of the same editor return to the list once", async 
   ).toContain("This department is no longer available.");
   expect(back).toHaveBeenCalledTimes(1);
 });
+
+const zoneWindow = "/ways-to-order/way/tables/zone/z1";
+const linkedZone = `/venue-operations/department/d1/view/zones/zone/z1?back=${encodeURIComponent(zoneWindow)}`;
+const zoneEditor = (shell: HTMLElement) => shell.shadowRoot!.querySelector("zone-edit-dialog");
+
+/** Opens the zone's editor as its link does, one step after the page that holds the link. */
+async function openLinkedZone() {
+  history.replaceState(null, "", "/before-the-window");
+  history.pushState(null, "", zoneWindow);
+  const shell = await mount(zoneWindow, undefined, true);
+  await navigationGuardFor(window)!.write(linkedZone);
+  await expect.poll(() => zoneEditor(shell)?.zoneId).toBe("z1");
+  return shell;
+}
+
+it.each([
+  ["Save returns to the page that opened the zone, once however often it is sent", "saved"],
+  ["Cancel returns too", "closed"],
+])("%s", async (_name, event) => {
+  const shell = await openLinkedZone();
+  const back = vi.spyOn(history, "back");
+  const editor = zoneEditor(shell)!;
+  emit(editor, event, { zoneId: "z1" });
+  emit(editor, event, { zoneId: "z1" });
+  await expect.poll(() => location.pathname).toBe(zoneWindow);
+  expect(navigationGuardFor(window)!.position.index).toBe(0);
+  expect(back).toHaveBeenCalledTimes(1);
+});
+
+it.each([true, false])(
+  "the zone's window takes the editor's place when there is no page to go back to (guarded: %s)",
+  async (guarded) => {
+    const shell = await mount(linkedZone.split("?")[0], undefined, guarded);
+    const address = `${linkedZone}&dev=1`;
+    if (guarded) navigationGuardFor(window)!.rewrite(address);
+    else history.replaceState(null, "", address);
+    const push = vi.spyOn(history, "pushState");
+    emit(zoneEditor(shell)!, "closed", { zoneId: "z1" });
+    await expect.poll(() => location.pathname).toBe(zoneWindow);
+    expect(location.search).toBe("");
+    expect(push).not.toHaveBeenCalled();
+  },
+);
+
+it("a link with no way back still ends on Departments and zones", async () => {
+  const shell = await mount(linkedZone.split("?")[0], undefined, true);
+  emit(zoneEditor(shell)!, "closed", { zoneId: "z1" });
+  await expect.poll(() => location.pathname).toBe("/venue-operations");
+  expect(location.search).toBe("?dev=1&source=saved");
+});
+
+it.each<[string, (shell: Awaited<ReturnType<typeof mount>>) => void]>([
+  [
+    "a live update removes it",
+    (shell) => {
+      const next = model();
+      next.zones = next.zones.filter(({ id }) => id !== "z1");
+      shell.model = next;
+    },
+  ],
+  ["Save finds it deleted", (shell) => emit(zoneEditor(shell)!, "gone", { zoneId: "z1" })],
+])("a linked zone ends on the list with the reason when %s", async (_, lose) => {
+  const shell = await openLinkedZone();
+  lose(shell);
+  await expect.poll(() => location.pathname).toBe("/venue-operations");
+  expect(new URLSearchParams(location.search).has("back")).toBe(false);
+  await shell.updateComplete;
+  expect(
+    shell.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+      '[slot="row-refusal"] wt-banner',
+    )?.message,
+  ).toBe("This zone is no longer in this department.");
+});

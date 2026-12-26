@@ -155,6 +155,51 @@ describe("table code sheets", () => {
     expect(size(await printed(label))).toBeLessThan(44);
   });
 
+  const cuttingLine = (view: Window, element: Element) => {
+    const { outlineStyle, outlineWidth, outlineOffset, outlineColor } =
+      view.getComputedStyle(element);
+    return { outlineStyle, outlineWidth, outlineOffset, outlineColor };
+  };
+  const paperSizes = (view: Window) =>
+    [...view.document.styleSheets]
+      .flatMap((sheet) => [...sheet.cssRules])
+      .filter((rule) => rule.type === CSSRule.PAGE_RULE)
+      .map((rule) => (rule as CSSPageRule).style.getPropertyValue("size").toLowerCase());
+
+  it("draws a cutting line round each label of an A4 sheet", async () => {
+    const long = { ...second, name: "Terrace by the garden wall ".repeat(8) };
+    const view = await printed([first, long, first]);
+    view.frameElement!.setAttribute("style", "width:190mm");
+    const probe = view.document.createElement("i");
+    probe.style.color = WAITRON_DEFAULTS.light["--wt-color-field-line"]!;
+    view.document.head.append(probe);
+    const line = {
+      outlineStyle: "solid",
+      outlineWidth: "1px",
+      outlineOffset: "-1px",
+      outlineColor: view.getComputedStyle(probe).color,
+    };
+    const labels = [...view.document.querySelectorAll("section")];
+    expect(labels.map((label) => cuttingLine(view, label))).toEqual([line, line, line]);
+    expect(paperSizes(view)).toEqual(["a4"]);
+    const [left, right, below] = labels.map((label) => label.getBoundingClientRect());
+    expect(right!.width).toBeCloseTo(left!.width, 1);
+    expect(right!.left).toBeCloseTo(left!.right, 1);
+    expect(right!.height).toBeCloseTo(left!.height, 1);
+    expect(below!.top).toBeCloseTo(left!.bottom, 1);
+    expect(below!.left).toBeCloseTo(left!.left, 1);
+  });
+
+  it("leaves a single label without a line or a paper size", async () => {
+    const view = await printed(first);
+    const body = view.document.body;
+    expect([body, ...body.children].map((el) => cuttingLine(view, el).outlineStyle)).toEqual(
+      Array(4).fill("none"),
+    );
+    expect(view.getComputedStyle(body).display).toBe("block");
+    expect(paperSizes(view)).toEqual([]);
+  });
+
   it("discards the whole sheet if a later image fails", async () => {
     const print = vi.fn((view: Window) => view.dispatchEvent(new Event("afterprint")));
     const before = frames().length;

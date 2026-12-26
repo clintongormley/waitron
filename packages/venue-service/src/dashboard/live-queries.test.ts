@@ -124,6 +124,12 @@ it.each(["opening-hours", "operations", "routing", "named-days"] as const)(
   },
 );
 
+it("refreshes the table codes page when a device, its profile or its zones change", () => {
+  expect(QUERY_DEPENDENCIES["table-codes"]).toEqual(
+    expect.arrayContaining(["devices", "device_profiles", "device_approved_profiles"]),
+  );
+});
+
 it("refreshes a station's delete impact when a table or group is named for today", () => {
   expect(QUERY_DEPENDENCIES["station-delete-impact"]).toEqual(
     expect.arrayContaining(["dining_tables", "dining_tables.today", "table_merges"]),

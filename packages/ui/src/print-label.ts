@@ -53,12 +53,20 @@ export function printEquipmentLabel(
           ? `${ownSize(token.slice("--wt-font-size-".length) as "md" | "xl", WAITRON_DEFAULTS)}px`
           : WAITRON_DEFAULTS.structure[token]!,
       );
+    doc.documentElement.style.setProperty(
+      "--wt-color-field-line",
+      WAITRON_DEFAULTS.light["--wt-color-field-line"]!,
+    );
     const style = doc.createElement("style");
     style.textContent =
       "body{margin:0;font-family:var(--wt-font-family);font-size:var(--wt-font-size-md);text-align:center}" +
-      "section{display:inline-block;vertical-align:top;width:48%;box-sizing:border-box;padding:4mm;break-inside:avoid}" +
       "img{width:40mm;height:40mm}p{margin:2mm 0;overflow-wrap:anywhere}p:first-of-type{font-size:var(--wt-font-size-xl);font-weight:var(--wt-font-weight-bold)}" +
       "section p:nth-of-type(2):not(:last-child){font-size:calc(2 * var(--wt-font-size-xl));font-weight:var(--wt-font-weight-bold)}";
+    // The line sits inside the edge: outside, Chromium leaves a stray one at the foot of a page.
+    if (Array.isArray(label))
+      style.textContent +=
+        "@page{size:A4}body{display:grid;grid-template-columns:48% 48%;justify-content:center}" +
+        "section{box-sizing:border-box;padding:4mm;break-inside:avoid;outline:1px solid var(--wt-color-field-line);outline-offset:-1px}";
     doc.head.append(style);
     const images = Array.isArray(label)
       ? label.map((item) => {

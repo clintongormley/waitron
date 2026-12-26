@@ -168,6 +168,9 @@ export const QUERY_DEPENDENCIES = {
     "floor_plans",
     "floor_plan_placements",
     "floor_plan_tables",
+    "devices",
+    "device_profiles",
+    "device_approved_profiles",
   ],
   "menu-period-usage": [
     "settings.collection",

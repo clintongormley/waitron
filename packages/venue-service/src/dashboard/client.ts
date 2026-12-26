@@ -1,7 +1,12 @@
 import type { DeleteImpact, Dining, DiningPolicy, TableWarningMinutes } from "@waitron/shared";
 import type { FloorPlanSetDeleteImpact, FloorPlanSetsModel } from "../floor-plan-set-types.js";
 import type { LocalDate } from "../hours-types.js";
-import type { DashboardRequest, LiveData, TableOrderingMode } from "@waitron/dashboard-kit";
+import type {
+  DashboardRequest,
+  LiveData,
+  TableCodesDevice,
+  TableOrderingMode,
+} from "@waitron/dashboard-kit";
 import { QUERY_DEPENDENCIES } from "./live-queries.js";
 import { ModelWatches } from "./model-watch.js";
 import { OpeningHoursApi } from "./opening-hours-client.js";
@@ -130,6 +135,8 @@ export interface TableOrderingArea {
   name: string;
   tablePayFirst: boolean;
   mode: TableOrderingMode;
+  devices: TableCodesDevice[];
+  deviceId: string | null;
 }
 export type TableCodeSheet =
   | { origin: null; tables: { label: string; code: string }[] }
@@ -293,8 +300,8 @@ export class VenueServiceApi {
     return this.request(TABLE_ORDERING, "GET", undefined, { passive: true });
   }
 
-  saveTableOrdering(id: string, mode: TableOrderingArea["mode"]): Promise<void> {
-    return this.request(TABLE_ORDERING + "/" + encodeURIComponent(id), "PUT", { mode });
+  saveTableOrdering(id: string, mode: TableOrderingMode, deviceId?: string | null): Promise<void> {
+    return this.request(TABLE_ORDERING + "/" + encodeURIComponent(id), "PUT", { mode, deviceId });
   }
 
   tableCodeSheet(id: string): Promise<TableCodeSheet> {

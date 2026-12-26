@@ -14,6 +14,10 @@ import {
 import "@waitron/ui/src/components/wt-button.js";
 import { rowLinkColumn } from "@waitron/ui/src/row-activate.js";
 import "@waitron/ui/src/components/wt-data-table.js";
+import {
+  phoneRowJoined,
+  phoneRowLabelled,
+} from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import type { TableReadError } from "@waitron/ui/src/components/wt-data-table-message.js";
 import {
   makeT,
@@ -32,8 +36,8 @@ import { parentLink, parentLinkStyles } from "../widgets/parent-link.js";
 import "../widgets/status-dot.js";
 import type { StatusDotTone } from "../widgets/status-dot.js";
 import { titleRowStyles } from "../widgets/title-row.js";
-import "./table-codes-print-dialog.js";
-import "./table-codes-replace-dialog.js";
+import { CARRIED_PRINT, type CarriedPrint } from "./table-codes-print-dialog.js";
+import { CARRIED_REPLACE } from "./table-codes-replace-dialog.js";
 import "./table-codes-zone-dialog.js";
 
 const CLOUD_PATH = "/cloud";
@@ -46,6 +50,12 @@ export const isOn = (zone: TableCodesZone) => zone.mode !== "off" && !zone.paidB
 
 export const needsCloud = (address: TableCodesAddress) =>
   address === "disconnected" || address === "not_ready";
+
+const choiceWord = ({ mode }: TableCodesZone) =>
+  t(mode === "on_their_own" ? "table_codes.on_their_own" : "table_codes.once_seated");
+
+const acceptedOn = ({ devices, deviceId }: TableCodesZone) =>
+  devices.find(({ id }) => id === deviceId)?.name ?? t("table_codes.any_till");
 
 /** A zone that is on keeps its window without planned tables: tables added for today have codes. */
 const opensFloorPlan = (zone: TableCodesZone) =>
@@ -107,8 +117,8 @@ export class TableCodesPage extends LitElement {
 
   @state() private view: TableCodesView | null = null;
   @state() private readError?: TableReadError;
-  /** The Print window, and the zone it opens on: null for All zones. */
-  @state() private printing?: { zoneId: string | null };
+  /** The Print window, and what it opens on: null for All zones, without tables for All. */
+  @state() private printing?: CarriedPrint;
   @state() private replacing = false;
   @state() private zoneGone = false;
   readonly #zoneNote = new ListRefusalActions(this, "wt-data-table", () => {
@@ -127,7 +137,11 @@ export class TableCodesPage extends LitElement {
     this.#stop?.();
     this.readError = undefined;
     this.#stop = this.provider?.watch((view, error) => {
-      if (view) this.view = view;
+      if (view) {
+        const first = !this.view;
+        this.view = view;
+        if (first) this.#reopen();
+      }
       this.readError = view
         ? undefined
         : { ...dashboardReadError(error, t("table_codes.load_failed")), retry: this.#watch };
@@ -147,11 +161,24 @@ export class TableCodesPage extends LitElement {
     if (this.zoneGone) void this.address?.write({ orderingZone: null }, true);
   }
 
+  /** Opens again the window a sign-in took off the page. It waits for the zones, because Print reads
+   *  the codes of the zones it has when it opens, and does not read again when more arrive. */
+  #reopen() {
+    const print = this.permissionContinuation?.takeHandOver(CARRIED_PRINT) as
+      CarriedPrint | undefined;
+    const on = this.view!.zones.filter(isOn);
+    if (print && (print.zoneId === null ? on.length : on.some(({ id }) => id === print.zoneId)))
+      this.printing = print;
+    if (this.permissionContinuation?.takeHandOver(CARRIED_REPLACE)) this.#openReplace();
+  }
+
   readonly #openPrint = () => {
+    this.zoneGone = false;
     this.printing = { zoneId: this.lastSavedZoneId };
   };
 
   readonly #openReplace = () => {
+    this.zoneGone = false;
     this.#replaced = false;
     this.replacing = true;
   };
@@ -185,7 +212,7 @@ export class TableCodesPage extends LitElement {
       : isOn(zone)
         ? this.#needsCloud
           ? ["hollow", t("table_codes.needs_cloud")]
-          : ["success", t(phone ? "table_codes.on" : "table_codes.once_seated")]
+          : ["success", phone ? t("table_codes.on") : choiceWord(zone)]
         : zone.tableCount === 0
           ? ["hollow", t("table_codes.no_tables")]
           : ["muted", t("table_codes.off")];
@@ -221,10 +248,19 @@ export class TableCodesPage extends LitElement {
         cell: (zone) =>
           html`${this.#state(zone, false)}${
             isOn(zone) && this.#needsCloud
-              ? html`<div part="choice">${t("table_codes.once_seated")}</div>`
+              ? html`<div part="choice">${choiceWord(zone)}</div>`
               : nothing
           }`,
       },
+      ...(view?.zones.some(isOn)
+        ? [
+            {
+              key: "accept",
+              label: t("table_codes.accept"),
+              cell: (zone: TableCodesZone) => (isOn(zone) ? acceptedOn(zone) : "—"),
+            },
+          ]
+        : []),
       rowLinkColumn(t("table_codes.zone")),
     ];
     return html`<wt-data-table
@@ -238,7 +274,12 @@ export class TableCodesPage extends LitElement {
       .phoneRow=${(zone: TableCodesZone) => ({
         title: zone.name,
         end: this.#state(zone, true),
-        detail: isOn(zone) ? t("table_codes.once_seated") : nothing,
+        detail: isOn(zone)
+          ? phoneRowJoined(
+              [choiceWord(zone), phoneRowLabelled(t("table_codes.accept"), acceptedOn(zone))],
+              " · ",
+            )
+          : nothing,
       })}
       .rowHref=${zoneHref}
       .rowClick=${(zone: TableCodesZone) => void this.#openRow(zone)}
@@ -271,8 +312,9 @@ export class TableCodesPage extends LitElement {
       zone.id,
       html`<dashboard-table-codes-zone-dialog
         .zone=${zone}
-        .save=${async (mode: TableOrderingMode) => {
-          await this.provider!.save(zone.id, mode);
+        .others=${this.view!.zones.filter((other) => other.id !== zone.id && isOn(other))}
+        .save=${async (mode: TableOrderingMode, deviceId?: string | null) => {
+          await this.provider!.save(zone.id, mode, deviceId);
           this.lastSavedZoneId = zone.id;
         }}
         .permissionContinuation=${this.permissionContinuation}
@@ -286,6 +328,7 @@ export class TableCodesPage extends LitElement {
       ? html`<dashboard-table-codes-print-dialog
           .zones=${this.view?.zones.filter(isOn) ?? []}
           .zoneId=${this.printing.zoneId}
+          .tables=${this.printing.tables}
           .provider=${this.provider}
           .permissionContinuation=${this.permissionContinuation}
           @closed=${() => {

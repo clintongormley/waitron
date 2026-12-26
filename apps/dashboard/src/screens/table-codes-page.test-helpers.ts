@@ -1,10 +1,12 @@
+import { vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import type {
+  DashboardHandOver,
   DashboardPermissionContinuation,
   TableCodesProvider,
   TableCodesZone,
 } from "@waitron/dashboard-kit";
-import { mountWidget, type Theme } from "../widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, type Theme } from "../widgets/test-helpers.js";
 import type { TableCodesPage } from "./table-codes-page.js";
 import "./table-codes-page.js";
 
@@ -17,6 +19,8 @@ export const zone = (name: string, more: Partial<TableCodesZone> = {}): TableCod
   paidBeforeSending: false,
   tableCount: 3,
   hours: [],
+  devices: [],
+  deviceId: null,
   settingsHref: "/venue-operations",
   floorPlanHref: "/floor-plans",
   ...more,
@@ -42,7 +46,13 @@ export async function openPaper({
       const zones = [
         zone("Bar"),
         zone("Terrace"),
-        zone("Garden", { mode: "off" }),
+        zone("Garden", {
+          mode: "off",
+          devices: [
+            { id: "counter", name: "Counter till", profile: "Restaurant till" },
+            { id: "waiter", name: "Waiter tablet", profile: "Waiter" },
+          ],
+        }),
         zone("Kiosk", { paidBeforeSending: true }),
       ];
       publish({ address: "ready", zones });
@@ -86,19 +96,29 @@ export async function openPaper({
   return { el, host, root, pageButton, paper };
 }
 
-/** A person whose sign-in for more rights succeeds. */
-export function signsIn() {
-  const asked: string[] = [];
-  const permissionContinuation: DashboardPermissionContinuation = {
+/** A person who lost a right. Their sign-in is stopped until `let` is called; after that it succeeds,
+ *  and with `replaced` it takes the page off the screen, as the shell does for the new account. */
+export function lostRight(replaced: boolean) {
+  let handOver: DashboardHandOver | undefined;
+  let stopped = true;
+  const signIn = vi.fn(async (input: Parameters<DashboardPermissionContinuation["signIn"]>[0]) => {
+    if (stopped) return "stopped" as const;
+    handOver = input.handOver;
+    if (replaced) cleanupWidgets();
+    return "signed-in" as const;
+  });
+  const continuation: DashboardPermissionContinuation = {
     snapshot: () => ({ accountGeneration: 1, authenticated: true, permissions: [] }),
     subscribe: () => () => {},
-    signIn: async ({ permission }) => {
-      asked.push(permission);
-      return "signed-in";
+    signIn,
+    takeHandOver: (key) => {
+      if (handOver?.key !== key) return undefined;
+      const { value } = handOver;
+      handOver = undefined;
+      return value;
     },
-    takeHandOver: () => undefined,
   };
-  return { asked, permissionContinuation };
+  return { continuation, signIn, let: () => (stopped = false) };
 }
 
 export const NOT_PERMITTED = {

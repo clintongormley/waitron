@@ -31,12 +31,13 @@ Design: [Table QR codes](../specs/2026-12-24-a2373-table-codes-design.md), "The 
 | A zone's department, table count and floor plan | `GET /management-api/venue-service/floor-plan-sets` | | |
 | Today's hours | `GET /management-api/venue-service/opening-hours/month` | | |
 
-**The address read has two gaps.** It needs `menu.manage`, not `venue.configure`; a Manager has both, a custom role may not. And on a live box it answers `unavailable` both when the box never joined Cloud and when remote access is off (`cloud-client.ts:747`). So the first pull request says **Connect to Cloud** only when the answer is `disconnected`, and otherwise **Cloud services**. Both open the same page. A2376 closes the gaps.
+**The address read has two gaps.** It needs `menu.manage`, not `venue.configure`; a Manager has both, a custom role may not. And on a live box it answers `unavailable` both when the box never joined Cloud and when remote access is off (`cloud-client.ts:747`). So the first pull request says **Connect to Cloud** only when the answer is `disconnected`, and otherwise **Cloud services**. Both open the same page. A2376 closes the gaps. **Closed, 26 December:** main has read `GET /management-api/table-codes/address` since #7252, with `venue.configure` alone.
 **The old window** is on main since #6977. It is hidden only because nothing opens it, so deleting it first takes nothing from anybody.
 **Ways to order is hidden too.** `available: false` in `packages/venue-service/src/dashboard/collection.ts` keeps it out of the sidebar and out of direct links.
 
 ## 3. How the page stays hidden
 A new `tableCodes` entry beside `collection` in what venue-service gives the Dashboard, with **its own `available: false`**. Collection may open first, and must not open this page with it. Ways to order shows if either is available, with only the rows that are. While `tableCodes` is off, `/ways-to-order/way/tables` never shows the page. Tests switch it on, as Collection's do. It needs `venue.configure`: a supervisor, who may only look, sees Collection alone.
+**Before phone ordering is opened to anyone (the watcher, 26 December, 06:11),** lane K's small change must also land, in which the accepted order tells the guest's own phone which bill is theirs. Do not turn `available` on without it.
 
 ## 4. Reuse search
 Searched main with `git grep` in `apps`, `packages`, `scripts`, `docs` for `table-codes|table_codes|tableCodes|table-ordering`, `ways-to-order`, `CollectionProvider`, `CustomerMenuCloudStatus`, `DialogEntryHistory`, `signInInPlace`, `/floor-plan/`, `alternativeDivider`, `tableCount`, `closedAllDay|zoneOwnHours`, `irreversible`, and read each find.
@@ -101,7 +102,7 @@ Catalan and Galician are mine and need checking; Valencian differs only where sh
 | On their own / Orders to accept | Por su cuenta / Pedidos por aceptar | Pel seu compte / Comandes per acceptar | Pola súa conta / Pedidos por aceptar |
 | First orders are accepted on | Los primeros pedidos se aceptan en | Les primeres comandes s’accepten a | Os primeiros pedidos acéptanse en |
 | Very large orders are accepted on | Los pedidos muy grandes se aceptan en | Les comandes molt grans s’accepten a | Os pedidos moi grandes acéptanse en |
-| Any till, alert after 90 seconds | Cualquier caja, aviso a los 90 s | Qualsevol caixa, avís als 90 s | Calquera punto de venda, aviso aos 90 s |
+| Any till, alert after 90 seconds | Cualquier caja, aviso a los 90 s | Qualsevol caixa, avís als 90 s | Calquera TPV, aviso aos 90 s |
 | Choose where orders are accepted. (new, not in the design) | Elige dónde se aceptan los pedidos. | Tria on s’accepten les comandes. | Escolle onde se aceptan os pedidos. |
 | In every zone | En todas las zonas | A totes les zones | En todas as zonas |
 | To let guests pay from their phones | Para que los clientes paguen desde el móvil | Perquè els clients paguin des del mòbil (paguen) | Para que os clientes paguen desde o móbil |
@@ -110,7 +111,7 @@ Catalan and Galician are mine and need checking; Valencian differs only where sh
 | Dishes and drinks / Amount | Platos y bebidas / Importe | Plats i begudes / Import | Pratos e bebidas / Importe |
 | Codes already printed say “Order and pay from your phone”. | Los códigos ya impresos dicen «Pide y paga desde tu móvil». | Els codis ja impresos diuen «Demana i paga des del mòbil». | Os códigos xa impresos din «Pide e paga desde o móbil». |
 
-The Galician Any till is the longest and may be cut off in the closed field at 390: look at it.
+The Galician Any till was cut short in the closed field at 390, so it says «punto», not «punto de venda».
 
 ## 7. Tasks: first pull request
 Command: `pnpm --filter <package> exec vitest run <file> --maxWorkers=2 --reporter=default`, one at a time. See each test fail, then write the code. A test in a new file first fails because the file it loads does not exist, which proves nothing: add the empty element or function, then see each test fail on its own check. No server file changes.
@@ -149,7 +150,7 @@ Root guards: `staff-catalogues`, `english-only`, `product-file-size`, `live-subs
 | --- | --- | --- |
 | `table-codes-dialog.unsaved.test.ts`, first | Escape asks; Save grey until a change; the keyboard goes back. Prints the chosen zone; busy while it does; "address is not ready" | Task 5. Task 6 |
 | | "No tables in this area" after pressing Print | The row says No tables if the zone is off; the Print window says it if the zone is on, with a grey button (tasks 4 and 6) |
-| | After one of two saves fails, only the other is sent again | Gone: a window saves one zone. It returns in task 11 for the card |
+| | After one of two saves fails, only the other is sent again | Gone: a window saves one zone. It returns in task 15 for the card (2b) |
 | | A Print button on a zone that is off; two sentences | Dropped: the owner's complaint, and the design |
 | same file, second; `table-codes-replace.test.ts`, both | Loading, Try again, empty list. Stop sends nothing; one send; a failure stays open | Task 4. Task 7 |
 | `table-codes.test.ts`, first two | Requests, links, label language, number order | Kept |
@@ -160,16 +161,32 @@ Root guards: `staff-catalogues`, `english-only`, `product-file-size`, `live-subs
 
 ## 9. Tasks: second pull request
 
-**26 December, A2376:** Check that a saved `on_their_own` zone shows **On their own** in the row and selects it in the window. The hidden first part shows **Once a waiter seats them** in the row and selects neither option.
+**26 December: the second pull request is now two. Section 14 is the plan for 2a.** This section is now the plan for 2b.
 
-It starts only when section 5 is on main. Read those routes again first.
-**Task 10. Device and On their own.** The field starts on the device the other zones use, if they all use one and it is offered here; otherwise on the only device there is; otherwise empty and required. Off keeps the saved device by not sending it. The box cannot tell "never chosen" from "Any till" in a zone that is off, so that zone starts by the same rule.
-- Zone window tests: each starting choice, `null` for Any till, the empty field's error, and a deleted device shown as Any till. Each fails: no field.
+### Pull request 2b: the "In every zone" card and the label
+It starts when 2a and #7255 are on main. Read the routes again first. The card moved here from 2a because no approved drawing shows it without its switch, and its Save would have been written twice. Until it lands, the box applies its own start values, 40 dishes and €400.
 
-**Task 11. In every zone.** One Save, two routes. Send only what changed; if the second fails, keep it and send only that again. Someone else's change: read again, keep this person's edits, and show the existing "These settings changed elsewhere." Turning phone payment off shows the sentence about printed codes. With SumUp or email missing, their buttons replace the switch.
-- `table-codes-page.test.ts`: each of these; €400.00 becomes 40000 cents; 0 and 1.5 dishes are refused. Each fails: no card. The unsaved test gains the card.
+**What main gives.** `GET`, `PUT /management-api/table-codes/approval`, `{ dishes, cents, revision }` (`apps/server/src/management-floor-routes.ts:205-234`): both whole and at least 1; an old `revision` is 409 `settings.out_of_date`; the save answers with the new values. #7255 adds `GET`, `PUT /management-api/table-codes/payment`, `{ revision, phonePayment, card, email }`, refusing `payment.not_offered` and `settings.out_of_date`, and `phonePayment` in the codes reply.
 
-**Task 12. The label's line and the address.** "Order and pay from your phone" follows the codes reply, never an unsaved switch. The address comes from the payment read. `table-codes.test.ts` fails with the old line.
+**Reuse:** `ways-to-order-dialog.ts` for number fields, field errors, and someone else saving first; `settingsCard`, with its own Save as in `venue-payments-panel.ts:333`; `stringToCents` and `centsToDecimal` (`packages/shared/src/cents.ts`); `typedAmount` (`packages/ui/src/bill-money/amount-field.ts`), which also takes 0, so refuse that here; the choice carried through a sign-in, as in the zone's window. **Pieces:** `wt-switch`, `wt-number-stepper`, `wt-price-input`. **Words as they are:** `backup.retention_invalid`, `printers.venue_stale`, `table_codes.load_failed`, `action.*`.
+
+**Words:** the rest of section 6's second table, and one that is not in the design: "Enter an amount above 0 with up to two decimals." / «Introduce un importe mayor que 0 con un máximo de dos decimales.» / Catalan and Valencian «Escriu un import superior a 0 amb un màxim de dos decimals.» / Galician «Escribe un importe maior ca 0 cun máximo de dous decimais.»
+
+**Task 11. The data.** The provider gains `limits` and `payment`, each with read, watch and save. They are read apart from the zones, so Ways to order does not fetch them and a failure does not take the zones away. A new live query follows `settings.table_approval` and whatever #7255 names for payment.
+- `table-codes-provider.test.ts`: "reads and saves the limits with their revision", and the same for payment. Fail: no such calls.
+
+**Task 15. The card.** New `screens/table-codes-limits-card.ts`, between the zones and **Replace all codes…**, shown when any zone is on, also without Cloud. Title; the switch, or the **Connect SumUp** and **Set up email** buttons in its place when they are missing; the sentence; the two fields side by side (one pair, at most 26rem wide); Save at the right, grey until something changes.
+- **One Save, two places.** Send only what changed. If the second fails, keep it and send only that again.
+- Dishes: a whole number of at least 1. Amount: above 0, up to two decimals. Each error is beside its field.
+- Someone else saved first: read again, keep this person's edits, show "These settings changed elsewhere." A change arriving while nothing is unsaved is simply shown.
+- A failed first read shows "Table QR codes could not be loaded." and **Try again** in the card, with the zones still usable.
+- Losing the right to save offers the sign-in and keeps the edits.
+- Turning phone payment off shows the sentence about printed codes.
+- Opening a zone with unsaved edits here asks the usual question, because the shell asks for the whole screen.
+
+Tests, all failing for want of a card. New `table-codes-limits-card.test.ts`: "saves €400.00 as 40000 cents with the revision"; "refuses 0 and 1.5 dishes, and €0"; "keeps my edits when someone else saved first"; "takes a newer value when nothing is unsaved"; "shows Try again when it cannot be read"; "keeps the edits through a sign-in"; "sends only the half that failed"; "offers SumUp and email when they are missing". `table-codes-page.test.ts`: "shows the card only when a zone is on". `table-codes-page.unsaved.test.ts` and `table-codes-page.a11y.test.ts` gain the card.
+
+**Task 12. The label's line.** "Order and pay from your phone" follows the codes reply, never an unsaved switch. `table-codes.test.ts` fails with the old line.
 
 ## 10. For the pull request texts
 - **`DESIGN.md` is lane P's.** Copy the lines under "Design rule changes lane P asks for" in the design into the second pull request. The first copies only the Ways to order line, and says that the **Table QR codes** entry still describes the deleted window.
@@ -185,7 +202,7 @@ It starts only when section 5 is on main. Read those routes again first.
 - No real paper was printed.
 
 ## 12. Size
-First: about 1,050 lines added, some 170 of them words, and about 400 removed. Second: about 380 added. The light review path fits both: no server, database, permission, sale or fiscal file changes.
+First: about 1,050 lines added, some 170 of them words, and about 400 removed. Second: about 380 added (26 December: now 2a, about 290, and 2b, about 390). The light review path fits both: no server, database, permission, sale or fiscal file changes.
 
 ### Land-check for the first page
 
@@ -214,13 +231,17 @@ files:
 
 ### Land-check for the device and the card
 
+Now 2b only: the card, with phone payment and the two limits, and the label's line. Section 14 has the block for 2a.
+
 Land-check:
-product: 280-500
-tests: 300-550
+product: 330-500
+tests: 280-450
 files:
+- apps/dashboard/src/dashboard-app.search-modules.test.ts
 - apps/dashboard/src/i18n/strings.ts
 - apps/dashboard/src/i18n/strings/table-codes*.ts
 - apps/dashboard/src/screens/table-codes-*
+- apps/dashboard/src/screens/ways-to-order*.test.ts
 - docs/superpowers/*
 - packages/dashboard-kit/src/contract.ts
 - packages/venue-service/src/dashboard/client.ts
@@ -239,3 +260,153 @@ files:
 **Cleared by the watcher, 24 December, 17:11,** with three edits, which are in.
 
 The landing gate lands both, after lane P passes them. No file matches `fiscal-paths.txt`.
+
+## 14. Pull request 2a
+
+Written 26 December 2026 against main at `d42780f764`. The watcher approved 2a as its own pull request the same day, 06:11; a fresh reader read this section and all its changes are in. **Code facts are read unless marked "run".** No product code was written.
+
+### What a restaurant can do when it lands
+Nothing yet: the page stays hidden (section 3, with its two conditions: `available: false`, and lane K's change first). Once it opens, a restaurant can also:
+- let guests in a zone order **On their own**, without a waiter seating them;
+- choose, for each zone, the till where first orders and very large orders wait to be accepted;
+- print codes with lines to cut along, on A4.
+
+The two limits cannot be changed yet: the box applies 40 dishes and €400.
+
+**In 2b (section 9):** the **In every zone** card, with phone payment and the two limits, and "Order and pay from your phone" on the label.
+**Waiting for the owner, not planned here:** design-pass points 4, 5, 8 and 9. **Orders to accept**, **To print the codes** and the label's line stay as approved, each as one phrase, so an answer changes only words. Points 1 and 2 are lane K's (A2417).
+
+### What was found
+| In the ask | On main |
+| --- | --- |
+| Save On their own | The box already accepts it (`operations-table-ordering.ts:58-87`). Missing in the Dashboard: the type (`contract.ts:229`), the choice (`table-codes-zone-dialog.ts:169-172`), and the row, which always writes "Once a waiter seats them" (`table-codes-page.ts:188, 224, 241`) |
+| Devices for a zone | `GET …/table-ordering` gives `devices: { id, name }[]` and `deviceId` or null (`operations-table-ordering.ts:39-56`). They are active tills and handhelds that take orders and serve the zone. **No profile name.** The query already joins the profile, so it is about four lines |
+| Save a device | `PUT …/table-ordering/:zoneId` takes `{ mode, deviceId? }`, answers 204. Left out keeps the saved one; null is Any till; an unsuitable one is `management.request_invalid`, field `deviceId`. A saved device that no longer suits reads as null |
+| No online address for someone who may not edit menus | **Already fixed by #7252** (`dashboard/table-codes.ts:38-50`; route test `management-api.floor-plan-sets.test.ts:375`). Nothing to build |
+| Print and Replace vanish after signing in | True. The shell redraws the page for the new account (`dashboard-app.ts:2172`), and what was open is kept only on the page (`table-codes-page.ts:150-157`). Print also reads its codes only once, when it appears (`table-codes-print-dialog.ts:69-73`) |
+| Back to the zone's window after changing how it is paid | Not there: the zone editor always ends on Departments and zones (`venue-departments-shell.ts:536-549`) |
+| The cutting line, as lane P drew it | Run, see task 18: drawn outside the edge, it leaves a stray line at the foot of a page |
+
+**Files near their limit:** `dashboard-app.ts` 3,833 of 4,000 and `floor-plans-screen.ts` 995 of 1,000. Neither changes.
+
+### Reuse search
+`git grep` in `apps`, `packages`, `scripts` for `TableOrderingMode`, `table-ordering`, `takeHandOver`, `printEquipmentLabel`, `zonePath(`, `[?&]back=|closeLinkedPainter`, reading each find.
+
+| Found | Use |
+| --- | --- |
+| The zone window's choice carried through a sign-in (`table-codes-zone-dialog.ts:18-24, 85-89, 121-127`) | Yes, the same way for Print and Replace |
+| `closeLinkedPainter` (`opening-hours-paths.ts:86-102`): goes back to the page named in `?back=`, same site only | Yes, as it is, for a zone editor opened by a link |
+| The floor plan editor's own way back (`apps/dashboard/src/screens/floor-plan-editor.ts:239, 733`) | No: it belongs to that editor |
+| `phoneRowJoined`, `phoneRowLabelled` | Yes, for the grey line on a phone |
+| `action.close` | Yes, as it is |
+
+**Current design:** the A2373 design and its drawings in `~/waitron-campaign/receipts/a2373/draw/`, approved by the owner 24 December 2026, 16:11: `1280-on`, `390-on`, `1280-zone-window`, `390-zone-seated`, `390-device`, `1280-no-cloud`, `1280-zone-off`, `390-print`, `1280-replace`. The cutting line: lane P's `labels-cut.png`; points 3, 6, 7 and 10 passed to lane A by the watcher, 25 December, 23:22. Set aside: the card in those drawings, which is 2b.
+**Pieces used:** `wt-combobox`, `wt-segmented-control`, `wt-data-table`, `wt-button`, `FormFeedback`, `saveActionState`, `draftScopeFor`. **New shared pieces:** none.
+
+### Words
+From section 6's second table: On their own / Orders to accept; First orders…; Very large orders…; Any till…; Choose where orders are accepted. The rest of that table is 2b's. Nothing else is new. They go in the Dashboard's `table-codes.ts` and `table-codes-gl.ts`.
+
+### Tasks
+Commands and test-first rules as in section 7. A new test must fail on its own check, not on a missing file. There is no task 15 here: it moved to 2b.
+
+| Step | Tasks | Why |
+| --- | --- | --- |
+| 1 | 13 and 18, at the same time | No file in common |
+| 2 | 14a, then 14b, then 16, one after another | All three change the page and its test |
+| Beside step 2 | 17, any time after 13 | It shares two files with 13, none with 14a, 14b or 16 |
+| 3 | 19 | Needs everything |
+
+Tasks built at the same time each need their own worktree.
+
+**Task 13. The data.** Add `profile` (the device profile's name) to each device in `orderTills` and `tableOrderingAreas`. In `contract.ts`: `on_their_own`; `devices` and `deviceId` on a zone; and `save(zoneId, mode, deviceId?)`. Fill them in `client.ts` and `dashboard/table-codes.ts`. In `live-queries.ts`, "table-codes" also follows `devices`, `device_profiles` and `device_approved_profiles`.
+Files: `operations-table-ordering.ts`, `contract.ts`, and `client.ts`, `table-codes.ts`, `live-queries.ts` in `packages/venue-service/src/dashboard/`; the sample zones in the tests listed below.
+- `routes.test.ts`, table ordering: "names each device's profile". Fails: no `profile`.
+- `table-codes-provider.test.ts`: "gives each zone its devices and the one chosen"; "sends the device only when one is given, and null for Any till". Fail: the fields do not exist.
+
+**Task 14a. The row and the three choices.** The row shows the zone's own choice. **Orders to accept** is a third column, there only when some zone is on: the device, Any till, or "—" for a zone that is off. On a phone it joins the grey line, as `390-on` shows. The window offers Off, On their own, Once a waiter seats them, in that order.
+Files: `table-codes-page.ts`, `table-codes-zone-dialog.ts`, the two word files.
+- `table-codes-page.test.ts`: "shows On their own in the row and selects it in the window" (fails: writes Once a waiter seats them); "names where orders are accepted, and only when a zone is on" (fails: no column).
+
+**Task 14b. The device.** Either of the last two choices shows a required list of devices, each with its profile's name under it, and Any till last. Its label is **First orders are accepted on** for On their own, **Very large orders are accepted on** for Once a waiter seats them.
+Where the list starts:
+1. **A zone already on, with its saved choice selected:** what is saved; null is Any till. **With the other choice selected:** the saved device if there is one. With Any till saved, Once a waiter seats them keeps Any till, and On their own follows rule 2 and is otherwise empty. Going back to the saved choice brings back what was saved, so Save is grey again, unless the person has picked a device.
+2. **A zone being turned on:** its kept device; otherwise the device used by all the other zones that are on, if offered here; otherwise the only device offered here.
+3. **Still nothing:** Any till for Once a waiter seats them, if no other zone that is on has a device. Otherwise empty.
+
+**On their own never starts on Any till unless that is what the zone has saved with it.** A device the person has picked stays when the choice changes. Off hides the list and sends no device. Empty on Save: "Choose where orders are accepted." beside the list; the same when the box refuses `deviceId`, with the pick cleared. The choice carried through a sign-in now includes the device.
+Files: the same as 14a.
+- `table-codes-page.test.ts`: "starts on…", one case for each start above; "changing a zone on Any till to On their own asks for a device"; "going back to the saved choice makes Save grey"; "asks for a device before saving On their own"; "saves null for Any till"; "saves Off without a device"; "marks the list when the box refuses the device"; "keeps the device through a sign-in". All fail: no list. "Going back…" can pass without one, so check in it that the saved device is shown.
+
+**Task 16. Print and Replace.** Before the sign-in, hand over the zone and tables picked (`table-codes.print`), or that Replace was open (`table-codes.replace`); the redrawn page takes them and opens the same window. **The page takes them only once its zones have loaded:** opened earlier, Print asks for no zones, says **No tables** and stays so (run by the reader). Print is given the tables before its first read. If the sign-in did not redraw the page, the open window takes them back itself, as the zone's window does (`table-codes-zone-dialog.ts:126`), so that they are not left for a later redraw. Nothing prints and nothing is replaced until the person presses again. Set `this.zoneGone = false` in `#openPrint` and `#openReplace`. After something has printed, the way out says **Close** until the window is shut; before that, **Cancel**.
+Files: `table-codes-page.ts`, `table-codes-print-dialog.ts`, `table-codes-replace-dialog.ts`.
+- `table-codes-print-dialog.test.ts`: "keeps the zone and tables when the sign-in redraws the page"; "keeps them when the page is not redrawn, and leaves nothing for later"; "says Close once something has printed" (fails: Cancel). `table-codes-replace-dialog.test.ts`: "opens again after the sign-in and replaces nothing by itself". The page helper needs a sign-in that redraws the page, as `saveRight(replaced)` does in `table-codes-page.test.ts`, and **must send the zones late**: `openPaper` sends them at once and would hide the fault above.
+- `table-codes-page.test.ts`: "forgets the deleted zone when Print or Replace opens".
+- `dashboard-app.search-modules.test.ts`, in the real shell: "returns to Print with its tables after signing in". Fails: no window. The others use a stand-in for the shell.
+
+**Task 17. Back to the zone's window.** `zonePath` takes an optional `back`; this page passes `/ways-to-order/way/tables/zone/<id>`. In `venue-departments-shell.ts`, `#closeEditor` calls `closeLinkedPainter` after Save or Cancel when the address names a way back **and `#history.owns(this.departmentId)` is false**. When the editor ends on the list instead, as when the zone was deleted meanwhile, take `back` out of the address. Otherwise it stays there, and the next editor opened from the list goes back one step instead of two and does not close (run by the reader). The guard against closing twice (`#closeTraversal`) covers only an editor opened from the list today; make it cover this way too, or a second close goes back two pages. Links without `back` end where they do today.
+Files: `zone-paths.ts`, `table-codes.ts`, `venue-departments-shell.ts`.
+- `table-codes-provider.test.ts`: "the zone's settings link names the way back" (`zone-paths.ts` has no test file of its own). `venue-departments-shell.test.ts`: "Save returns to the page that opened the zone", "Cancel returns too", "closing twice goes back once", "after the linked zone is deleted, another editor closes to the list", "a link with no way back still ends on Departments and zones". The last passes today and must keep passing.
+
+**Task 18. The printed sheet.** In `packages/ui/src/print-label.ts`, **only when it is given a list of labels**: A4 paper; two equal columns in a grid, so labels in a row are equally tall; and a thin line just inside each label's edge, coloured from `--wt-color-field-line`. The print window knows only the values copied into it (`print-label.ts:44-55`), and without this one no line is drawn (run by the reader): copy it from `WAITRON_DEFAULTS.light`, so it is the same whatever theme the person uses.
+**Equipment labels do not change.** Only `table-codes-print.ts:43` passes a list. Equipment, menu, switch and box labels (`equipment-qr-label.ts:96`, `menu-online-save.ts:799`, `switch-label.ts:90`, `box-label.ts:91`) pass one label, which takes the other branch. The test checks that branch, and one equipment label is printed to PDF before and after and compared by eye.
+**Run, in headless Chromium with the landed styles, eight labels:**
+- without a page rule, Letter paper stayed Letter; with it, the sheet was A4;
+- the line drawn outside the edge, as in lane P's drawing, left a stray line at the foot of page 1. Drawn inside, it did not;
+- in today's layout a long table name made its label taller than its neighbour, so the cutting lines did not meet. In the grid they did. That sheet also put six labels on page 1, where today's layout put four.
+
+Styles tried: `@page{size:A4}body{display:grid;grid-template-columns:48% 48%;justify-content:center}section{width:auto;outline:1px solid …;outline-offset:-1px}`.
+Files: `print-label.ts`; its paragraph in `docs/developers/design-system.md`.
+- `print-label.test.ts`: "draws a cutting line round each label of an A4 sheet", which reads the drawn line's style, not the style text; "leaves a single label without a line or a paper size". The second passes at first: apply the sheet's styles to every label by hand once, and see it fail.
+
+**Task 19. Words and pictures.** Check the five languages. `table-codes-page.a11y.test.ts` gains the device list and its error, in both themes. Pictures at 390 and 1280 beside the drawings; look at the Galician Any till at 390. Root guards: section 7's list, with `live-today-wake`, `native-form-fields` and `style-token-names`. Then `/finish-branch`, and lane P.
+
+### Tests that change
+- `table-codes-page.test.ts`: the choices offered, the phone line, and the saved call, which gains the device. `table-codes-page.test-helpers.ts`: zones gain `devices` and `deviceId`.
+- `table-codes-print-dialog.test.ts`, "prints every zone…": ends with Close.
+- `table-codes-provider.test.ts`: the three `settingsHref` checks gain the way back (task 17), and the sample zones their devices.
+- `dashboard-app.search-modules.test.ts`, "opens table codes from its row…": its sample zone gains the new fields. `routes.test.ts`, "keeps an optional order till…": each device gains its profile's name.
+- `table-codes-print-dialog.test.ts` and `table-codes-replace-dialog.test.ts`, "offers the sign-in…": they now also check that nothing is left for a later redraw. Print's opens on Bar with table 2 picked.
+
+### Changed by the review
+- **The device list and somebody else's change.** While the window is open, a till saved elsewhere wins when the person changes the choice without having picked a device. The zone's saved choice is the one it had when the window opened. After a sign-in, a device the person had not picked is worked out again.
+- **Print never widens what was picked.** When every picked table is gone, nothing is chosen. When the picked zone goes off, the list of zones is empty and Print codes is grey. After a sign-in, Print does not open again if its zone is off, or if no zone is on.
+- **Tests that proved the same thing were merged**, so some names in the tasks above are gone: 987 added lines became 905, with the tests for the two points above.
+- **Known and left as it is:** after a reload, going back from the zone's settings puts the zone's window in place of the editor, and one more Back shows that window again. The shared `closeLinkedPainter` does the same for the rota and opening hours.
+
+### What is not proven
+- No real paper was printed, and only Chromium was tried. Safari and Firefox may ignore the A4 rule.
+- A sheet with one label puts it at the top left, with a complete line round it (run by the reader). Fine to cut.
+- In a new tab there is no page to go back to, so task 17 opens the zone's window in place of the editor (run by the reader on a trial version, with Save, Cancel and Escape).
+- Why today's layout put only four labels on that page was not looked into; it may be the long name.
+
+### For the pull request text and lane P
+- `Design rule change:` lines for `DESIGN.md`'s **Table QR codes** entry (3907-3942): it says On their own, the device and the card are not built. After 2a only the card is not.
+- For lane P: where the device list starts (task 14b); the line drawn inside the edge and the equal heights.
+- Starting on Any till, and the cutting line, came from the watcher and lane P. Do not call them the owner's decisions.
+
+### Size
+342 added product lines and 905 of tests, against an estimate of 290 and 330. The watcher allowed up to 1,000 lines of tests once the review found no more to merge (26 December, 07:42).
+Light review path: one read-only field is added on the server; no database, permission, sale or fiscal file changes, and nothing matches `fiscal-paths.txt`.
+
+### Land-check for the device and the printed sheet
+
+Land-check:
+product: 300-400
+tests: 850-1000
+files:
+- apps/dashboard/src/dashboard-app.search-modules.test.ts
+- apps/dashboard/src/i18n/strings.ts
+- apps/dashboard/src/i18n/strings/table-codes*.ts
+- apps/dashboard/src/screens/table-codes-*
+- docs/developers/design-system.md
+- docs/developers/shared-pieces.md
+- docs/superpowers/*
+- packages/dashboard-kit/src/contract.ts
+- packages/ui/src/print-label*.ts
+- packages/venue-service/src/operations-table-ordering.ts
+- packages/venue-service/src/routes.test.ts
+- packages/venue-service/src/dashboard/client.ts
+- packages/venue-service/src/dashboard/live-queries*.ts
+- packages/venue-service/src/dashboard/table-codes*.ts
+- packages/venue-service/src/dashboard/venue-departments-shell*.ts
+- packages/venue-service/src/dashboard/zone-paths*.ts

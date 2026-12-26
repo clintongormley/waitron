@@ -369,3 +369,45 @@ it("keeping a requested zone switch retains the department editor's originating 
   await expect.poll(() => shell.shadowRoot!.querySelector("department-edit-dialog")).toBeNull();
   await expect.poll(() => menu.shadowRoot!.activeElement).toBe(trigger);
 });
+
+const opener = "/ways-to-order/way/tables/zone/z1";
+/** Opens a zone's editor as a link from `opener` does, and leaves a name typed but not saved. */
+async function editLinkedZone() {
+  const { shell } = await mount(opener);
+  await navigationGuardFor(window)!.write(
+    `/venue-operations/department/d1/view/zones/zone/z1?back=${encodeURIComponent(opener)}`,
+  );
+  await expect.poll(() => shell.shadowRoot!.querySelector("zone-edit-dialog")).not.toBeNull();
+  const editor = shell.shadowRoot!.querySelector("zone-edit-dialog")!;
+  await editor.updateComplete;
+  const field = editor.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name]")!;
+  await field.updateComplete;
+  const input = field.shadowRoot!.querySelector("input")!;
+  await userEvent.fill(page.elementLocator(input), "Draft name");
+  expect(app.leave.coordinator.isDirty()).toBe(true);
+  return { editor, input };
+}
+
+it("a zone opened by a link asks on Escape before losing edits, and returns once they are discarded", async () => {
+  const { input } = await editLinkedZone();
+  await userEvent.keyboard("{Escape}");
+  await choose("keep");
+  expect(location.pathname).toBe("/venue-operations/department/d1/view/zones/zone/z1");
+  expect(input.value).toBe("Draft name");
+  await userEvent.click(page.elementLocator(input));
+  await userEvent.keyboard("{Escape}");
+  await choose("discard");
+  await expect.poll(() => location.pathname).toBe(opener);
+  expect(navigationGuardFor(window)!.position.index).toBe(0);
+  expect(app.leave.coordinator.isDirty()).toBe(false);
+});
+
+it("Cancel in a zone opened by a link drops its edits and returns without asking", async () => {
+  const { editor } = await editLinkedZone();
+  await userEvent.click(
+    page.elementLocator(editor.shadowRoot!.querySelector("wt-button[slot=cancel]")!),
+  );
+  await expect.poll(() => location.pathname).toBe(opener);
+  expect(app.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
+  expect(app.leave.coordinator.isDirty()).toBe(false);
+});

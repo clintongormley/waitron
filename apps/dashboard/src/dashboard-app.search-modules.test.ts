@@ -5,10 +5,12 @@ import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { LiveData, type DashboardRequest } from "@waitron/dashboard-kit";
 import { DASHBOARD_MODULES } from "@waitron/dashboard-modules";
 import { leaveCoordinatorFor, navigationGuardFor, type WtInput } from "@waitron/ui";
+import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import type { DashboardApi } from "./api/client.js";
 import type { DashboardApp } from "./dashboard-app.js";
 import { cleanupWidgets, mountWidget, expectNoA11yViolations } from "./widgets/test-helpers.js";
 import { setLocale } from "./i18n/t.js";
+import { NOT_PERMITTED, words } from "./screens/table-codes-page.test-helpers.js";
 import "./dashboard-app.js";
 
 const viewport: [number, number] = [window.innerWidth, window.innerHeight];
@@ -1317,6 +1319,27 @@ const zonesLoading = ((path, method, body, options) =>
     : request(path, method, body, options)) as DashboardRequest;
 const TABLE_CODES = "/ways-to-order/way/tables";
 
+/** A box with these zones on, passing whatever is not about them to `other`. */
+const withZonesOn = (names: string[], other = request) =>
+  (async (path, method, body, options) => {
+    if (path.endsWith("/table-codes/address")) return { status: "ready" };
+    if (path.endsWith("/table-ordering"))
+      return names.map((name) => ({
+        id: name.toLowerCase(),
+        name,
+        mode: "once_seated",
+        tablePayFirst: false,
+        devices: [],
+        deviceId: null,
+      }));
+    if (path.endsWith("/floor-plan-sets")) {
+      const zones = names.map((name) => ({ id: name.toLowerCase(), tableCount: 3 }));
+      return { departments: [{ id: "deli", name: "Deli", sets: [], zones }] };
+    }
+    if (path.includes("/opening-hours/month")) return { days: [] };
+    return other(path, method, body, options);
+  }) as DashboardRequest;
+
 it("keeps table codes out of navigation and direct links before they open", async () => {
   const { el } = await mount({
     path: TABLE_CODES,
@@ -1358,19 +1381,7 @@ it("opens table codes from its row, and Back stays true after leaving a zone's w
   openOnlineOrdering("tableCodes");
   const { el } = await mount({
     path: "/ways-to-order",
-    request: (async (path, method, body, options) => {
-      if (path.endsWith("/customer-menu")) return { status: "ready" };
-      if (path.endsWith("/table-ordering"))
-        return [{ id: "bar", name: "Bar", mode: "once_seated", tablePayFirst: false }];
-      if (path.endsWith("/floor-plan-sets"))
-        return {
-          departments: [
-            { id: "deli", name: "Deli", sets: [], zones: [{ id: "bar", tableCount: 4 }] },
-          ],
-        };
-      if (path.includes("/opening-hours/month")) return { days: [] };
-      return request(path, method, body, options);
-    }) as DashboardRequest,
+    request: withZonesOn(["Bar"]),
     waitForScreen: "dashboard-ways-to-order",
   });
   const root = el.shadowRoot!;
@@ -1440,3 +1451,145 @@ it.each(["the link above the title", "the sidebar"])(
     expect(location.pathname).toBe(`${TABLE_CODES}/zone/terrace`);
   },
 );
+
+/** The shell on the codes page as a person whose right to set up the restaurant can be taken away,
+ *  over a box that refuses as Waitron's does. `signIn` goes through the shell's own sign-in. */
+async function openTableCodesSignedIn() {
+  openOnlineOrdering("tableCodes");
+  const labels: Record<string, string[]> = { bar: ["1", "2", "3"], terrace: ["20", "21"] };
+  const printed: string[][] = [];
+  const append = document.body.append.bind(document.body);
+  vi.spyOn(document.body, "append").mockImplementation((...nodes) => {
+    for (const frame of nodes)
+      if (frame instanceof HTMLIFrameElement)
+        frame.addEventListener("load", () => {
+          frame.contentWindow!.print = () => {
+            const sheet = [...frame.contentDocument!.querySelectorAll("section")];
+            printed.push(sheet.map((label) => label.querySelectorAll("p")[1]!.textContent!));
+            frame.contentWindow!.dispatchEvent(new Event("afterprint"));
+          };
+        });
+    append(...nodes);
+  });
+  const box = { allowed: true, replacements: 0, zonesRead: Promise.resolve() };
+  const answer = withZonesOn(["Bar", "Terrace"], (async (path, method, body, options) => {
+    const zone = /\/zones\/(\w+)\/table-codes$/.exec(path)?.[1];
+    if (!zone && !path.endsWith("/table-codes/replace"))
+      return request(path, method, body, options);
+    if (!box.allowed) throw NOT_PERMITTED;
+    if (!zone) return void box.replacements++;
+    return {
+      origin: "https://order.example.test",
+      venueName: "Deli",
+      language: "en",
+      tables: labels[zone]!.map((label) => ({ label, code: `code-${label}` })),
+    };
+  }) as DashboardRequest);
+  const { el, session } = await mount({
+    path: TABLE_CODES,
+    request: (async (...args) => {
+      if (args[0].endsWith("/table-ordering")) await box.zonesRead;
+      return answer(...args);
+    }) as DashboardRequest,
+    waitForScreen: "dashboard-table-codes-page",
+  });
+  const root = el.shadowRoot!;
+  const codes = () => root.querySelector("dashboard-table-codes-page")?.shadowRoot;
+  const dialog = (name: string) =>
+    codes()?.querySelector(`dashboard-table-codes-${name}-dialog`)?.shadowRoot;
+  const buttons = (within?: ParentNode | null) => [
+    ...(within?.querySelectorAll<HTMLElementTagNameMap["wt-button"]>("wt-button") ?? []),
+  ];
+  const press = async (within: () => ParentNode | null | undefined, label: string) => {
+    const button = () => buttons(within()).find((shown) => words(shown) === label);
+    await expect.poll(() => button()?.disabled).toBe(false);
+    await userEvent.click(button()!);
+  };
+  return {
+    codes,
+    dialog,
+    press,
+    printed,
+    box,
+    actions: (name: string) => buttons(dialog(name)).map(words),
+    pills: () =>
+      [...(dialog("print")?.querySelectorAll(".toggle-pill") ?? [])].map(
+        (pill) => words(pill) + (pill.getAttribute("aria-pressed") === "true" ? "*" : ""),
+      ),
+    async signIn() {
+      Object.assign(el.api, {
+        login: vi.fn(async () => {
+          Object.assign(session, {
+            personId: "p2",
+            permissions: ["venue.configure", "venue.view"],
+          });
+          box.allowed = true;
+          return { personId: "p2", offerPasskey: false };
+        }),
+      });
+      const login = () => root.querySelector("dashboard-login-screen")?.shadowRoot;
+      const field = (name: string) =>
+        login()?.querySelector<WtInput>(`[name=${name}]`)?.shadowRoot?.querySelector("input");
+      await expect.poll(() => field("email")).toBeTruthy();
+      await userEvent.fill(field("email")!, "administrator@example.test");
+      await userEvent.click(login()!.querySelector("[data-test=continue]")!);
+      await expect.poll(() => field("password")).toBeTruthy();
+      await userEvent.fill(field("password")!, "synthetic-secret-731");
+      await userEvent.click(login()!.querySelector("[data-test=submit]")!);
+      await expect.poll(() => root.querySelector("[data-test=permission-sign-in]")).toBeNull();
+    },
+  };
+}
+
+/** Long enough for a print or a replacement nobody asked for to reach the page or the box. */
+const wouldHaveActed = () => new Promise((resolve) => setTimeout(resolve, 500));
+
+it("returns to Print with its tables after signing in, and prints only when pressed again", async () => {
+  const { codes, dialog, press, pills, actions, printed, box, signIn } =
+    await openTableCodesSignedIn();
+  const print = () => dialog("print");
+  await press(codes, "Print codes…");
+  await expect.poll(() => actions("print")).toContain("Print 5 codes");
+  await chooseOption(print()!.querySelector("wt-combobox")!, "bar");
+  const pill = () =>
+    [...print()!.querySelectorAll<HTMLElement>(".toggle-pill")].find((all) => words(all) === "2");
+  await expect.poll(pill).toBeTruthy();
+  await userEvent.click(pill()!);
+  await expect.poll(pills).toEqual(["All", "1", "2*", "3"]);
+  box.allowed = false;
+  await press(print, "Print 1 code");
+  await press(print, "Sign in for this action");
+  const before = codes();
+  await signIn();
+  await expect.poll(pills).toEqual(["All", "1", "2*", "3"]);
+  expect(codes()).not.toBe(before);
+  expect(print()!.querySelector("wt-combobox")!.value).toBe("bar");
+  await wouldHaveActed();
+  expect(printed).toEqual([]);
+  expect(actions("print")).toEqual(["Cancel", "Print 1 code"]);
+  await press(print, "Print 1 code");
+  await expect.poll(() => printed).toEqual([["2"]]);
+});
+
+it("returns to Replace after signing in, and replaces only when pressed again", async () => {
+  const { codes, dialog, press, printed, actions, box, signIn } = await openTableCodesSignedIn();
+  const replace = () => dialog("replace");
+  await press(codes, "Replace all codes…");
+  box.allowed = false;
+  await press(replace, "Replace all codes");
+  await press(replace, "Sign in for this action");
+  const before = codes();
+  let sendZones!: () => void;
+  box.zonesRead = new Promise((resolve) => (sendZones = resolve));
+  await signIn();
+  await expect.poll(() => codes() && codes() !== before).toBe(true);
+  expect(replace()).toBeUndefined();
+  sendZones();
+  await expect.poll(() => actions("replace")).toEqual(["Cancel", "Replace all codes"]);
+  await wouldHaveActed();
+  expect(box.replacements).toBe(0);
+  await press(replace, "Replace all codes");
+  await expect.poll(() => box.replacements).toBe(1);
+  await expect.poll(() => actions("print")).toContain("Print 5 codes");
+  expect(printed).toEqual([]);
+});

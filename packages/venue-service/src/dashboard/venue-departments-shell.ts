@@ -15,6 +15,7 @@ import {
 } from "@waitron/ui";
 import type { VenueServiceApi, VenueServiceModel, VenueServiceView } from "./client.js";
 import { t } from "./strings.js";
+import { closeLinkedPainter } from "./opening-hours-paths.js";
 import "./departments-list.js";
 import "./department-edit-dialog.js";
 import {
@@ -531,21 +532,38 @@ export class VenueDepartmentsShell extends LitElement {
       return;
     if (event.type === "gone") this.missing = event.detail.zoneId ? "zone" : "department";
     if (saved) this.#refreshOnClose = true;
-    void this.#closeEditor();
+    void this.#closeEditor(event.type !== "gone");
   }
-  async #closeEditor() {
+  async #closeEditor(toOpener = false) {
     if (this.#closeTraversal) return;
     if (this.#history.owns(this.departmentId)) {
-      const traversal = new AbortController();
-      this.#closeTraversal = traversal;
-      // The address stays on the editor until Back arrives, so a live removal can ask to close again.
-      window.addEventListener("popstate", () => (this.#closeTraversal = undefined), {
-        once: true,
-        signal: traversal.signal,
-      });
-    }
-    await this.#history.close(this.departmentId, editorWords);
+      this.#awaitBack();
+      await this.#history.close(this.departmentId, editorWords);
+    } else if (toOpener && this.#closeToOpener()) return;
+    else if (this.#url.read("department") === this.departmentId)
+      await this.#url.write({ department: null, view: null, zone: null }, true, ["back"]);
     if (this.isConnected && !navigationGuardFor(window)) this.#restore();
+  }
+  #awaitBack() {
+    const traversal = new AbortController();
+    this.#closeTraversal = traversal;
+    // The address stays on the editor until Back arrives, so a live removal can ask to close again.
+    window.addEventListener("popstate", () => (this.#closeTraversal = undefined), {
+      once: true,
+      signal: traversal.signal,
+    });
+  }
+  /** Leaves an editor opened by a link for the page its address names as the way back. */
+  #closeToOpener() {
+    const guard = navigationGuardFor(window);
+    let replaced = false;
+    const closed = closeLinkedPainter(new URL(guard?.href ?? location.href), (opener) => {
+      replaced = true;
+      if (guard) void guard.write(opener, true);
+      else history.replaceState(history.state, "", opener);
+    });
+    if (closed && !replaced) this.#awaitBack();
+    return closed;
   }
   async #returnedToList(origin: EditorOrigin | undefined, refresh: boolean) {
     const generation = this.#generation;

@@ -9,10 +9,33 @@ const CLOUD = "/management-api/table-codes/address";
 
 afterEach(() => vi.useRealTimers());
 
+const bar = { id: "bar-till", name: "Bar till", profile: "Counter tills" };
+const hall = { id: "hall-phone", name: "Hall phone", profile: "Handhelds" };
 const areas = [
-  { id: "terrace", name: "Terrace", mode: "once_seated", tablePayFirst: false },
-  { id: "deli-room", name: "Deli room", mode: "off", tablePayFirst: true },
-  { id: "room", name: "Dining room", mode: "off", tablePayFirst: false },
+  {
+    id: "terrace",
+    name: "Terrace",
+    mode: "once_seated",
+    tablePayFirst: false,
+    devices: [bar, hall],
+    deviceId: "hall-phone",
+  },
+  {
+    id: "deli-room",
+    name: "Deli room",
+    mode: "off",
+    tablePayFirst: true,
+    devices: [],
+    deviceId: null,
+  },
+  {
+    id: "room",
+    name: "Dining room",
+    mode: "off",
+    tablePayFirst: false,
+    devices: [bar],
+    deviceId: null,
+  },
 ];
 const set = (id: string, isDefault: boolean) => ({ id, name: id, isDefault, usedBy: [] });
 const sets = {
@@ -105,7 +128,12 @@ it("joins each zone with its tables, today's hours and default floor plan", asyn
           { startsAt: "13:00", endsAt: "18:00" },
           { startsAt: "20:00", endsAt: "23:00" },
         ],
-        settingsHref: "/venue-operations/department/restaurant/view/zones/zone/terrace",
+        devices: [bar, hall],
+        deviceId: "hall-phone",
+        settingsHref:
+          "/venue-operations/department/restaurant/view/zones/zone/terrace" +
+          back +
+          "%2Fzone%2Fterrace",
         floorPlanHref: "/floor-plan/set/standard/zone/terrace" + back,
       },
       {
@@ -115,7 +143,12 @@ it("joins each zone with its tables, today's hours and default floor plan", asyn
         paidBeforeSending: true,
         tableCount: 0,
         hours: [],
-        settingsHref: "/venue-operations/department/deli/view/zones/zone/deli-room",
+        devices: [],
+        deviceId: null,
+        settingsHref:
+          "/venue-operations/department/deli/view/zones/zone/deli-room" +
+          back +
+          "%2Fzone%2Fdeli-room",
         floorPlanHref: "/floor-plans",
       },
       {
@@ -128,7 +161,10 @@ it("joins each zone with its tables, today's hours and default floor plan", asyn
           { startsAt: "13:00", endsAt: "18:00" },
           { startsAt: "20:00", endsAt: "01:00" },
         ],
-        settingsHref: "/venue-operations/department/restaurant/view/zones/zone/room",
+        devices: [bar],
+        deviceId: null,
+        settingsHref:
+          "/venue-operations/department/restaurant/view/zones/zone/room" + back + "%2Fzone%2Froom",
         floorPlanHref: "/floor-plan/set/standard/zone/room" + back,
       },
     ],
@@ -180,6 +216,20 @@ it("saves one zone's choice and reads the zones again", async () => {
   expect(request).toHaveBeenCalledWith(ORDERING + "/room", "PUT", { mode: "once_seated" });
   await vi.waitFor(() => expect(publish).toHaveBeenCalledTimes(2));
   stop();
+});
+
+it("sends the device only when one is given, and null for Any till", async () => {
+  const { codes, request } = provider();
+  await codes.save("room", "on_their_own", "bar-till");
+  await codes.save("room", "once_seated", null);
+  await codes.save("room", "off");
+  // As sent: a comparison of the objects would not see a device that is there but undefined.
+  const sent = (request.mock.calls as unknown[][]).map(([, , body]) => JSON.stringify(body));
+  expect(sent).toEqual([
+    '{"mode":"on_their_own","deviceId":"bar-till"}',
+    '{"mode":"once_seated","deviceId":null}',
+    '{"mode":"off"}',
+  ]);
 });
 
 it("lists each zone's tables in number order, or null without an online address", async () => {
