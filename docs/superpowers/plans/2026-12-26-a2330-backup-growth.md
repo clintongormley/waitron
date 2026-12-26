@@ -14,13 +14,15 @@ Cloud refused all three files before reading (512 MiB cap). Years two and five e
 | 2 | 6.401 → 2.023 | 327/459 | 12/355 | 10/547* + 57/339 | 19/349 | 56 | 4.76 |
 | 5 | 16.000 → 5.095 | 829/457 | 35/348 | 40/502* + 164/414 | 76/365 | 140 | 11.99 |
 
-Times show seconds/peak process MiB including imports. Starred peaks include failed expansion, retried separately. Lane H `receipts/a2330/` (Waitron `fcef995678`, Cloud `6ace2bd7ba`) scaled copies of 20 bench days at 250 bills/day after print cleanup to [M6](../../backlog/setup.md#qualify-year-sized-cloud-backups-and-revisit-incremental-copies-with-venue-measurements) proportions. Database only, 3.14–3.21:1 compression, byte-matched extraction with raised local limits. Chain estimates scale the genuine 5,000-record check (1.538 s/232 MiB, `chain.log`). No network, full verification or live restore measured.
+Times show seconds/peak process MiB including imports. Starred times cover decryption alone. Their peaks cover the failed open (49 and 80 seconds). Expansion ran separately. Lane H `receipts/a2330/` (Waitron `fcef995678`, Cloud `6ace2bd7ba`) scaled copies of 20 bench days at 250 bills/day after print cleanup to [M6](../../backlog/setup.md#qualify-year-sized-cloud-backups-and-revisit-incremental-copies-with-venue-measurements) proportions. Database only (no node or module files), 3.14–3.21:1 compression, byte-matched extraction with raised local limits. Chain estimates scale the genuine 5,000-record check (1.538 s/232 MiB, `chain.log`). No network, full verification or live restore measured.
 
-**Per restaurant**, assume 29 daily + 12 monthly copies at current size and 30 transfers. Cloud `docs/superpowers/plans/2026-11-30-d667-real-spain-layout-cost.md:31–34` quotes Amazon’s “$0.023/$0.024 per GB-month” (Spain/Paris) and “$0.02/GB” to Paris. Encrypted GiB × (41 × 0.047 + 30 × 0.02) gives $1.26 at 512 MiB (`docs/cloud-cost-model.md:115–117`). I couldn’t verify the owner-approved total. Estimates exclude requests, compute, restores and shared disk.
+**Per restaurant**, assume 29 daily + 12 monthly copies at current size and 30 transfers. Cloud `docs/superpowers/plans/2026-11-30-d667-real-spain-layout-cost.md:31–34` quotes Amazon’s “$0.023/$0.024 per GB-month” (Spain/Paris) and “$0.02/GB” to Paris. Assuming the same billing divisor for transfers, encrypted GiB × (41 × 0.047 + 30 × 0.02) gives a constant-size estimate of $1.26 at 512 MiB (`docs/cloud-cost-model.md:115–117`). I couldn’t verify the owner-approved total. Estimates exclude requests, compute, restores and shared disk.
 
 ## PR 1 · Waitron
 
-Trial **5 GiB encrypted** to bound transfer and storage (261 MiB spare), **20 GiB expanded** to bound decompression. Stream hashing, upload, download, decoding and extraction. Keep 512 MiB buffer cap and free-space reserve. Raise checker limits from 16 GiB/5 min to 64 GiB/30 min. Send expanded bytes after Cloud accepts them. Test exact caps, one byte over, grant renewal, truncation, digest, approval and cleanup.
+Raise the box and checker to **5 GiB encrypted** (261 MiB spare at this workload, targeting one PUT) and **20 GiB expanded** to bound decompression. Keep the existing streams in `cloud-archive-target.ts`, `cloud-backup-upload.ts`, `cloud-recovery.ts` and `backup-compression.ts`. Keep whole-buffer calls at 512 MiB to bound memory. Test both caps and one byte over, truncation, digest and cleanup.
+
+Today’s 14 minutes needs 10/19/49 Mbit/s for these files, before overhead. No venue link measured. Use 80 minutes for upload and recovery (`cloud-recovery.ts:171`) with 81-minute Cloud grants to bound access and allow 5 GiB at 10 Mbit/s. Test expiry and renewal. Deploy grant changes together. Match the checker’s disk and time limits below.
 
 Land-check:
 product: 25-90
@@ -32,20 +34,22 @@ files:
 
 ## PR 2 · Cloud
 
-Match 5 GiB for streamed venue files, proof readers and proxy only. **The 4 GiB test machine’s 20 GiB disk falls short** (Cloud `docs/test-cloud-amazon-access.md:16`, `docs/test-cloud.md:492–504,741–746`). Leave 256 MiB memory-backed scratch (tmpfs) unchanged. Raise private disk and controller ceiling from 16 to 64 GiB for three compressed files, two expanded and overhead. Allow 12 GiB for publication retries and 6 GiB for worker downloads ($7.22/month shared for 82 GiB gp3). One CPU/1 GiB RAM remains unproved. File recovery took 281 s against 270 s usable. Raise attempt/worker lease from 5/6 to 30/31 minutes including watchdog, preserving 30 s cleanup.
+Raise streamed venue files, proof readers and proxy to 5 GiB in this PR. Match grant and transfer times in capture, storage, recovery and proxy. Keep one file. Use multipart transport from `packages/stream/src/s3-file-store.ts` if single PUT fails at the cap.
 
-Store expanded size. Replace the 256 MiB email threshold (`backup-alarm.ts`, `account-mail.ts`). Email the configured Waitron operator daily at 90% of either size or check time, or when 28 days’ growth predicts a breach within eight weeks. Test triggers and clearing. Operators can expand disk, improve bandwidth or qualify higher caps. Sudden jumps can outrun warning. Preserve the last verified copy.
+**Cloud’s 4 GiB test machine cannot fit this on its 20 GiB disk** (`docs/test-cloud-amazon-access.md:16`, `docs/test-cloud.md:492–504,741–746`). Select the private disk volume instead of 256 MiB memory scratch. Bound it and its controller at 64 GiB (three compressed copies plus two expanded and margin), publication retries at 12 GiB and worker downloads at 6 GiB ($7.22/month shared for 82 GiB gp3). File recovery took 281 s against 270 s usable, plus an estimated 140 s for the chain. Trial 30/31-minute attempt/lease including watchdog and 30 s cleanup to bound stalled work. Full integrity checks, chain memory and one CPU/1 GiB RAM remain unproved.
 
-**Keep 512 MiB until** a genuine year and valid five-year-sized file pass upload, publication retry, retained check, replacement preview, staging and restore. Measure peak disk/RAM and failure cleanup. Prove both single PUTs at 5 GiB, 14-minute transfers within 15-minute grants (>51 Mbit/s), 45-second publication, 50-second client and 55-second signed deadline. If needed, split transport (`packages/stream/src/s3-file-store.ts`) or renew proof before commit.
+Before merge the Cloud implementer runs the existing local upload, publication retry, retained check and replacement restore on isolated Linux with those limits and valid five-year-sized data. Check both PUTs, throttled transfer, publication within 45 s (client 50 s, proof 55 s), peak disk/RAM, approval and failure cleanup. Adjust from failures before enabling. No live service.
+
+Replace the 256 MiB alarm in `backup-alarm.ts` and `account-mail.ts`. Require an operator address before rollout. Email Waitron daily at 90% of size, transfer or check time. Test crossing and clearing. At measured growth that leaves about 26 weeks for size. Operators contact the venue about bandwidth and increase capacity or arrange retention work (A664). Faster growth, better than 4:1 compression or sudden slowdowns can defeat notice. Keep the last verified copy.
 
 Land-check:
 product: 100-240
 tests: 130-300
 files:
 - packages/backups/**
-- packages/account-http/**/backup-alarm*
+- packages/account-http/**
 - packages/registration/**/account-mail*
-- packages/registration/migrations/*
+- packages/stream/src/s3-file-store*
 - deploy/test-cloud/*
 - deploy/backup-verifier/*
 - docs/*.md
