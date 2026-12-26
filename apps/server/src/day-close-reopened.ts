@@ -16,8 +16,9 @@ import "./errors.js";
 
 /**
  * Makes the reopened bill `billId` ready for the day close of the box `nodeId` to close. Refuses
- * `bill.reopened` when another installation issued its receipt ({@link thisInstallation}), as the
- * box this one took over from may have filed the same correction. Refuses
+ * `bill.reopened` when another installation issued its receipt ({@link thisInstallation}): after an
+ * emergency switch the old box may have filed the same correction. A planned handover, a restore and
+ * a change of producer are refused too, though not all of them carry that risk. Refuses
  * `bill.refund_in_progress` or `order.payment_in_flight` while its money is moving, and
  * `bill.dish_not_made` while it holds a dish the kitchen was not asked to make; then discards its
  * unsent basket.

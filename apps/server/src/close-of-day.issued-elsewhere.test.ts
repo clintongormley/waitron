@@ -1,6 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 import { expect, it } from "vitest";
-import { outgoingMail, saveSettings } from "@waitron/db";
+import { invoiceSeries, outgoingMail, saveSettings } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { DAILY_REPORT_MAIL_SETTINGS } from "./daily-report-mail-settings.js";
@@ -149,6 +149,21 @@ it("leaves open a new bill whose dish came off such a bill, files nothing, and n
   expect(job.logged).toEqual([leftOpen(billId)]);
   expect(await statusOf(now.venue, second)).toBe("open");
   expect(filedFor(now, saleId)).toEqual([3000]);
+});
+
+it("leaves open a bill whose receipt's series was retired, as a restore or a change of producer does", async () => {
+  const box = await provisionOldBox(main.db);
+  const billId = await printedThenReopened(box);
+  const saleId = await on(box).receipts.ownSale(billId);
+  await main.db.update(invoiceSeries).set({ retiredAt: new Date() });
+  const job = await closeDay(box);
+
+  expect(await job.pass()).toBeNull();
+
+  expect(job.stuckBills.current).toEqual([]);
+  expect(job.logged).toEqual([leftOpen(billId)]);
+  expect(await statusOf(box.venue, billId)).toBe("open");
+  expect(filedFor(box, saleId)).toEqual([3000]);
 });
 
 it("still closes a bill reopened on the box that issued its receipt after taking over", async () => {

@@ -716,7 +716,7 @@ async function fileCorrection(
  * `closing` are being closed further up the same call and are left to it. The day close first makes
  * each ready ({@link readyForDayClose}), closes it naming nobody, and writes a discount that no
  * longer holds as it stands. Refuses `bill.reopened` for such a bill when `cfg` is neither a
- * device's nor the day close's.
+ * device's nor the day close's, or when the day close may not close it.
  */
 export async function closeReopenedSourcesFirst(
   tx: Transaction,
