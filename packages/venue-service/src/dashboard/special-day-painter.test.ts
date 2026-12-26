@@ -334,6 +334,18 @@ describe("a stored special day opened with a date to add", () => {
 });
 
 describe("a new special day", () => {
+  it("opens the special day editor in the Basque preview", async () => {
+    setLocale("eu-ES");
+    const { painter } = await mount({ specialDayId: null, date: "2026-12-24" });
+    expect(frame(painter).heading).toBe("Gehitu egun berezia");
+    const details = painter.shadowRoot!.querySelector("wt-disclosure")!;
+    if (!details.open) {
+      details.shadowRoot!.querySelector<HTMLButtonElement>("[part=header]")!.click();
+      await details.whenSettled();
+    }
+    await expect.element(page.getByRole("switch", { name: "Urtero", exact: true })).toBeVisible();
+  });
+
   it("starts on the date it was opened on, with no name, and offers no Delete", async () => {
     const { painter } = await mount({ specialDayId: null, date: "2026-12-24" });
     expect(frame(painter).heading).toBe("Add special day");
