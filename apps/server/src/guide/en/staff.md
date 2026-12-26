@@ -134,7 +134,8 @@ display name, email or phone. To change your PIN, choose **Change** beside **PIN
 Open **Sign-in** for your password, passkeys, authenticator app and Google where available.
 Use your browser’s link menu on **Account settings…** to copy its address or open it in a new tab.
 
-These changes need the same 15-minute confirmation, even if you have just signed in. If you use an
+Changing your email, PIN or sign-in details needs the same 15-minute confirmation, even if you have
+just signed in. If you use an
 authenticator, enter its current code for each sign-in change; a recovery code cannot replace it.
 You can set a password with **Add** if you normally sign in with a passkey.
 

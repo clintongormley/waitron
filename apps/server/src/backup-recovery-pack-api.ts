@@ -200,7 +200,8 @@ async function printedMasterKey(tx: Transaction, typed: string): Promise<MadeMas
   return { masterKey: encodeMasterKeyCode(bytes), masterKeyName: current.name };
 }
 
-/** A login alone is not a fresh sign-in for a new master key; for a printed pack it is. */
+/** A new master key needs a confirmation given since the login; a printed pack also accepts a login
+ * that counts as one. */
 const freshSignInFor = (request: MakeRequest) => ({ loginCounts: !("newMasterKey" in request) });
 
 type MakeInput = {

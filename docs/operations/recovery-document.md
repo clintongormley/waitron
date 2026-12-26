@@ -19,7 +19,8 @@ permission and a secure (HTTPS) connection to that box.
    **Use your passkey**. If your account uses an authenticator app, also enter a code from it or one
    of your recovery codes. This confirmation covers protected actions in this browser for 15 minutes
    or until your session ends. Signing in with your password also counts for 15 minutes, as does a
-   passkey if your account has no authenticator app, but not for making a new master key.
+   passkey if your account has no authenticator app, but not for making a new master key
+   or changing your own sign-in details.
 4. Choose **Download PDF**, **Open to print**, or both. The box keeps no copy, so save the
    pack or print it twice before you leave the page. Keep each one locked away in a different place,
    off the box.

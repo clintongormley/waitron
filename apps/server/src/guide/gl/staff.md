@@ -72,7 +72,7 @@ No punto de venda, abre **Máis** e escolle o teu nome. En **Ti** podes consulta
 
 No panel, abre o menú da conta para escoller o idioma ou consultar **O meu horario**. En **Configuración da conta**, abre **Os teus datos** e escolle **Edita** para cambiar o nome, o nome visible, o correo ou o teléfono. Para cambiar o PIN, escolle **Cambia** a carón de **PIN**. Abre **Inicio de sesión** para xestionar o contrasinal, as claves de acceso, a aplicación de autenticación e Google se está dispoñible. Usa o menú de ligazóns do navegador en **Configuración da conta…** para copiar o enderezo ou abrilo noutra lapela.
 
-Estes cambios precisan a mesma confirmación de 15 minutos, aínda que acabes de iniciar sesión. Se usas unha aplicación de autenticación, introduce o código actual en cada cambio de inicio de sesión. Aquí non vale un código de recuperación. Se adoitas entrar cunha clave de acceso, podes definir un contrasinal con **Engade**.
+Cambiar o correo, o PIN ou os datos de inicio de sesión precisa a mesma confirmación de 15 minutos, aínda que acabes de iniciar sesión. Se usas unha aplicación de autenticación, introduce o código actual en cada cambio de inicio de sesión. Aquí non vale un código de recuperación. Se adoitas entrar cunha clave de acceso, podes definir un contrasinal con **Engade**.
 
 Comeza os teléfonos estranxeiros por `+` e o prefixo do país.
 

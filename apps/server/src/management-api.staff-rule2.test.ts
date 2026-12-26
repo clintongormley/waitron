@@ -192,7 +192,7 @@ it.each([
     await withTransaction(suite.db, (tx) => setFreshManagementSignIn(tx, f.cookie));
     const stored = () => suite.db.select().from(persons).where(eq(persons.id, f.manager.id));
     const [before] = await stored();
-    // Resetting your own login ends your session before the invitation, so nothing is kept.
+    // With email set up, the invitation needs the session this reset has just ended, so all is undone.
     expect((await change(operation, f)).status).toBe(operation === "email" ? 204 : 401);
     const [after] = await stored();
     if (operation === "email") expect(after!.email).toBe("changed@example.test");

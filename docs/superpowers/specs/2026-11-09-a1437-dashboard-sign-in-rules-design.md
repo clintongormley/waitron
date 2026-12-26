@@ -44,6 +44,7 @@ An enrolled authenticator still needs its current code; recovery codes cannot re
 
 **Implementation update, 2026-12-26 (A2460):** a password login, or a passkey login on an account with no
 authenticator, also opens the 15-minute window of 7e, except for your own sign-in changes and a new master key.
+Setting up an authenticator ends the window on the person's other sessions.
 
 ## 2. Asked again: what exists today
 

@@ -226,8 +226,9 @@ it("a login on one browser proves nothing for an older session of the same perso
   expect(await counts(token)).toBe(false);
 });
 
-it("setting up an authenticator on one browser ends what a login on another proved", async () => {
+it("setting up an authenticator on one browser ends the proof on the person's other sessions, and nobody else's", async () => {
   const { token: other, personId } = await signIn("passkey");
+  const { token: colleague } = await signIn("passkey");
   const { token } = await withTransaction(suite.db, (tx) =>
     startManagementSession(tx, { method: "password", personId }),
   );
@@ -241,7 +242,11 @@ it("setting up an authenticator on one browser ends what a login on another prov
     const { enrollmentId, secret } = await beginOwnTotpEnrollment(tx, own);
     await finishOwnTotpEnrollment(tx, { ...own, enrollmentId, code: generateSync({ secret }) });
   });
-  expect([await counts(other), await counts(token)]).toEqual([false, true]);
+  expect([await counts(other), await counts(token), await counts(colleague)]).toEqual([
+    false,
+    true,
+    true,
+  ]);
 });
 
 it.each(["password", "passkey"] as const)(

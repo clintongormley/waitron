@@ -592,8 +592,9 @@ forms receive field messages from their parent screen.
 Backups, recovery material, exports, people, connections, handover and fiscal/box changes use the
 fifteen-minute session window. A password login opens it too, as does a passkey login on an account
 with no authenticator. Your own sign-in changes and a new master key need the confirmation itself,
-even straight after a login (A2460; the owner has yet to say whether that stays). Handover requires a confirmation without a recovery
-code and an account with a password for the spare’s sign-in. The [ask-again plan](https://github.com/clintongormley/waitron/blob/465e5915389b464a5d6f34937b02f777a0305ec0/docs/superpowers/plans/2026-11-09-a1437-1-dashboard-reproof.md)
+even straight after a login (A2460; the owner has yet to say whether that stays).
+Handover refuses a login or confirmation that used a recovery code, and needs an account with a
+password for the spare’s sign-in. The [ask-again plan](https://github.com/clintongormley/waitron/blob/465e5915389b464a5d6f34937b02f777a0305ec0/docs/superpowers/plans/2026-11-09-a1437-1-dashboard-reproof.md)
 retains current authenticator codes for own-account changes. The spare’s handover signs in with
 credentials sent in the request. Approving a box join needs a signed-in session with `node.manage`
 and a fresh sign-in. A Google-only account needs a password from password reset
