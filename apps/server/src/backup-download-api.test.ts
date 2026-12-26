@@ -203,13 +203,14 @@ it.each([
 });
 
 it("serves only the requested bytes of the same ready backup", async () => {
-  const { send, ready, requested } = await box();
+  const { send, ready, requested, handles } = await box();
   const { id, file } = await ready();
   const part = (range: string, tag = '"' + id + '"') =>
     send(ana, "GET", file, { headers: { range, "if-range": tag } });
   const past = await part(`bytes=${BYTES}-`);
   expect(past.status).toBe(416);
   expect(past.headers.get("content-range")).toBe(`bytes */${BYTES}`);
+  expect.soft(handles.map((handle) => handle.fd)).toEqual([-1]);
   expect(await requested(ana)).toBe(false);
   const piece = await send(ana, "GET", file, { headers: { range: "bytes=4-9" } });
   expect(piece.status).toBe(206);
@@ -218,6 +219,12 @@ it("serves only the requested bytes of the same ready backup", async () => {
     "content-range": `bytes 4-9/${BYTES}`,
   });
   expect(await piece.text()).toBe("backup");
+  const last = await part(`bytes=${BYTES - 1}-${BYTES}`);
+  expect.soft(last.headers.get("content-length")).toBe("1");
+  await last.body?.cancel();
+  const multiple = await part("bytes=0-1,3-4");
+  expect.soft(multiple.status).toBe(200);
+  await multiple.body?.cancel();
   const manager = await openManagementSession(suite.db, "manager");
   expect((await send(manager, "GET", file, { headers: { range: "bytes=4-" } })).status).toBe(403);
   const replaced = await part("bytes=4-", '"other"');
