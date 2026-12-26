@@ -2404,6 +2404,11 @@ const topics: {
     base: dashboardCalendarAndFloor(VENUE_SERVICE_STRINGS["gl-ES"]),
   },
   {
+    name: "Basque Dashboard service periods",
+    english: dashboardPeriods(VENUE_SERVICE_STRINGS.en),
+    base: dashboardPeriods(VENUE_SERVICE_STRINGS["eu-ES"] ?? {}),
+  },
+  {
     name: "Galician Dashboard Venue Service",
     english: VENUE_SERVICE_STRINGS.en,
     base: VENUE_SERVICE_STRINGS["gl-ES"],
@@ -3533,6 +3538,14 @@ function providerReaderTopic(
     base: select(catalogues["ca-ES"]),
     overrides: select(catalogues["ca-ES-valencia"]),
   };
+}
+
+function dashboardPeriods(strings: Strings): Strings {
+  return Object.fromEntries(
+    Object.entries(strings).filter(
+      ([key]) => key.startsWith("period.") || key === "opening.staff_menus",
+    ),
+  );
 }
 
 function dashboardPrepStations(strings: Strings): Strings {

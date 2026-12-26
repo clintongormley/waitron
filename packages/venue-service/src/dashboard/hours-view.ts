@@ -30,7 +30,7 @@ export function zoneEdgeCaption(
 }
 
 export const formatLocale = (language = currentLocale()) =>
-  /^(ca|gl)(-|$)/.test(language) ? language : language.startsWith("es") ? "es-ES" : "en-GB";
+  /^(ca|eu|gl)(-|$)/.test(language) ? language : language.startsWith("es") ? "es-ES" : "en-GB";
 
 /** A day of the year from its MM-DD, "1 Dec", in the dashboard's language. */
 export function formatMonthDay(monthDay: string): string {
