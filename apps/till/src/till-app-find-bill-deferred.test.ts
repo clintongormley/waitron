@@ -244,9 +244,10 @@ it("offers the close on a placed Counter bill not yet invoiced that a device wit
   });
 });
 
-it.each([[true], [false], [true, { code: "invoice_delivery.printer_invalid" }]])(
-  "Find a bill changes delivery only with order taking (%s), closing nothing on a refusal (%j)",
-  async (orders, refused = undefined) => {
+it.each(["changed", "refused", "not offered"])(
+  "Find a bill changes delivery only with order taking: %s",
+  async (outcome) => {
+    const orders = outcome !== "not offered";
     const recipient = { ...SPANISH_CUSTOMER, countryCode: "ES" };
     const { el, api } = await closeFromFindBill(
       {
@@ -263,9 +264,10 @@ it.each([[true], [false], [true, { code: "invoice_delivery.printer_invalid" }]])
           .fn()
           .mockResolvedValue({ printers: [], emailAvailable: true }),
         getDeviceEquipment: vi.fn().mockResolvedValue({ roles: [] }),
-        setOrderInvoiceChoice: refused
-          ? vi.fn().mockRejectedValue(refused)
-          : vi.fn().mockResolvedValue({ revision: 9 }),
+        setOrderInvoiceChoice:
+          outcome === "refused"
+            ? vi.fn().mockRejectedValue({ code: "invoice_delivery.email_unavailable" })
+            : vi.fn().mockResolvedValue({ revision: 9 }),
       },
       {
         ...left,
@@ -303,10 +305,10 @@ it.each([[true], [false], [true, { code: "invoice_delivery.printer_invalid" }]])
       "ana@example.org",
     );
     await confirm(el);
-    if (refused) {
+    if (outcome === "refused") {
       expect(root.querySelector("wt-form-actions")).toHaveProperty(
         "error",
-        t("invoice.delivery_printer_changed"),
+        codeMessage("invoice_delivery.email_unavailable"),
       );
       expect(closing(el)!.busy).toBe(false);
       expect(api.closeDeferred).not.toHaveBeenCalled();

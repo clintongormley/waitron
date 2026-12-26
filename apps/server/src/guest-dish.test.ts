@@ -148,6 +148,8 @@ it("returns the saved bill after cancellation only for the same dish path", asyn
 it("refuses a dish change in the wrong shape by its field, keeping the dish", async () => {
   const { billId, body, send } = await cancellation();
   const { saved } = body.change;
+  const rows = () => withTransaction(suite.db, (tx) => readRows(tx, billId));
+  const before = await rows();
   const edit = { kind: "edit", saved, options: [], extras: [], courseId: null };
   for (const [change, field] of [
     [{ kind: "remove", saved }, "change.kind"],
@@ -158,7 +160,7 @@ it("refuses a dish change in the wrong shape by its field, keeping the dish", as
     const error = { code: "request.invalid", params: { field } };
     expect.soft(refused, field).toMatchObject({ status: 400, error });
   }
-  expect(await withTransaction(suite.db, (tx) => readRows(tx, billId))).toHaveLength(1);
+  expect(await rows()).toEqual(before);
 });
 
 it("rechecks dispatch without a kitchen screen", async () => {

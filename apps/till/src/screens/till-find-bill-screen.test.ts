@@ -4555,7 +4555,7 @@ async function refundKeptTip(
   await vi.waitFor(() => expect(sheet().querySelector("[data-way]")).toBeTruthy());
   pastEarlyPress();
   await userEvent.click(refund());
-  return { sheet, fetcher };
+  return { sheet, fetcher, refund };
 }
 
 it("says what SumUp had already returned when a tip's card refund fails for that", async () => {
@@ -4607,14 +4607,14 @@ it("keeps SumUp's refusal beside the cash to hand over when only part of a tip w
 });
 
 it("a tip refund the box refuses for want of the right asks for a manager again after Cancel, says a wrong PIN, and pays on the right one", async () => {
-  const refuse = (code: string) => json({ error: { code } }, 403);
+  const refuse = (code: string, status = 403) => json({ error: { code } }, status);
   const answers = [
     refuse("authorization.not_permitted"),
     refuse("authorization.not_permitted"),
-    refuse("pin.invalid"),
+    refuse("pin.invalid", 401),
     json({ refund: { state: "completed" } }),
   ];
-  const { sheet, fetcher } = await refundKeptTip(
+  const { sheet, fetcher, refund } = await refundKeptTip(
     "cash",
     [{ paymentId: "card", amount: "5.00" }],
     () => answers.shift()!,
@@ -4624,9 +4624,8 @@ it("a tip refund the box refuses for want of the right asks for a manager again 
   await expect.poll(() => approval()?.authorizers).toEqual([manager]);
   approval()!.dispatchEvent(new CustomEvent("override-cancel"));
   await expect.poll(approval).toBeNull();
-  const again = [...sheet().querySelectorAll("wt-button")].find((b) => words(b) === "Refund €5.00");
   pastEarlyPress();
-  await userEvent.click(again!);
+  await userEvent.click(refund());
   await expect.poll(approval).not.toBeNull();
   const approve = (pin: string) =>
     approval()!.dispatchEvent(
@@ -4755,9 +4754,7 @@ it.each(tipRefundScenarios)(
         if (pathname.endsWith("options")) return json(billOptions);
         if (pathname === "/api/bills") return json(listPage([]));
         if (pathname.startsWith("/api/adjustment-approvers"))
-          return mode === "approval-error"
-            ? json({}, 500)
-            : json([{ personId: "manager", displayName: "Sam" }]);
+          return mode === "approval-error" ? json({}, 500) : json([manager]);
         if (
           failed &&
           (mode === "refused-list" ||

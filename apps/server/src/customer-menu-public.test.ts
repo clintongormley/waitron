@@ -1081,7 +1081,6 @@ it("answers each wrong guest request with its own refusal, never reaching the ti
   const id = "77777777-7777-4777-8777-777777777777";
   const json = { "Content-Type": "application/json" };
   const bearer = { ...json, Authorization: "Bearer visit-123456789012" };
-  const text = { ...bearer, "Content-Type": "text/plain" };
   const invalid = (field: string) => ({ code: "request.invalid", params: { field } });
   const cases: [string, Record<string, string>, string | undefined, number, object?][] = [
     ["back/abc", {}, undefined, 404],
@@ -1092,7 +1091,7 @@ it("answers each wrong guest request with its own refusal, never reaching the ti
     [`api/dishes/${id}`, json, "{}", 401, { code: "pass.invalid", params: {} }],
     ["api/payments", bearer, "null", 400, invalid("body")],
     ["api/payments", bearer, "", 400, invalid("body")],
-    ["api/call", text, "{}", 400, invalid("Content-Type")],
+    ["api/call", { ...bearer, "Content-Type": "text/plain" }, "{}", 400, invalid("Content-Type")],
     ["api/call", bearer, "{", 400, invalid("body")],
     ["api/call", bearer, '{"what":"bill","billId":""}', 400, invalid("billId")],
   ];

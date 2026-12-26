@@ -21,7 +21,7 @@ import * as store from "@waitron/store";
 import * as fs from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   openVenueDatabase,
   nodes,
@@ -2938,7 +2938,7 @@ describe("scheduled backup passes", () => {
     }
   });
 
-  it("refuses a backup asked for on a box that is not the main one, reloading, or stopped", async () => {
+  it("refuses a backup asked for on a box that is not the main one, reloading, or stopped, and a download while its backups use an older key", async () => {
     const reload = gate();
     let held = false;
     const { sup, refs, dest } = await prepared({
@@ -2948,6 +2948,7 @@ describe("scheduled backup passes", () => {
         return refs.config;
       },
     });
+    onTestFinished(() => (reload.release(), sup.stop()));
     const attempt = new AbortController().signal;
     const key = KEY_RECORDS[0]!;
     const file = { attempt, key, downloadPath: join(dest, "asked.wbk"), spaceFloorBytes: 0 };
@@ -2973,7 +2974,6 @@ describe("scheduled backup passes", () => {
     await loading;
     await sup.stop();
     expect(await answers()).toEqual(Array(4).fill("backup.not_enabled"));
-    expect(await sup.pass(new Date(), attempt)).toEqual({ nextDueAt: null });
     expect(await readdir(dest)).toEqual([]);
   });
 

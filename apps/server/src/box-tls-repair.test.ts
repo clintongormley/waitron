@@ -451,7 +451,7 @@ it("refuses linked TLS material without reading or changing its target", async (
 });
 
 it.each([
-  ["flows/tls-repair/candidate.json", { serverKeyPem: null }],
+  ["flows/tls-repair/candidate.json", { caKeyPem: null }],
   ["flows/tls-repair/candidate.json", { serverCertPem: "x" }],
   ["tls/repair/manifest.json", '{"absent":["other"]}'],
   ["tls/repair/server.pem", "changed"],
@@ -466,8 +466,8 @@ it.each([
     await original(from, to);
     if (to === candidate) throw new Error("interrupted");
   });
-  await expect(repairBoxTls(f)).rejects.toBeDefined();
-  faults.rename.mockImplementation(original);
+  const interrupted = repairBoxTls(f).finally(() => faults.rename.mockImplementation(original));
+  await expect(interrupted).rejects.toBeDefined();
   const saved = JSON.parse(await readFile(candidate, "utf8"));
   if (file.startsWith("tls/repair")) await rm(candidate);
   await rm(join(f.stateDir, file), { recursive: true });

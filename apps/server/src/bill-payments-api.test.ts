@@ -2068,10 +2068,9 @@ describe("a contribution (design §8 test 2)", () => {
     });
   });
 
-  it("refuses a payment naming its malformed choice or sale, taking nothing", async () => {
+  it("refuses a malformed payment by the field it names, taking nothing", async () => {
     const billId = await bill120();
     const share = { kind: "share", shareOf: 1, method: "card", applied: "120.00", tip: "0.00" };
-    const paid = { ...share, entry: "manual" };
     const cases: [string, object, string][] = [
       ["payments", { noReceiptRequest: "yes" }, "noReceiptRequest"],
       ["payments", { ownReceipt: "yes" }, "ownReceipt"],
@@ -2083,7 +2082,7 @@ describe("a contribution (design §8 test 2)", () => {
       ["booking-payments", { advanceSaleId: randomUUID(), keepDifference: 1 }, "keepDifference"],
     ];
     for (const [route, change, field] of cases) {
-      const body = { submissionId: randomUUID(), ...paid, ...change };
+      const body = { submissionId: randomUUID(), entry: "manual", ...share, ...change };
       const refused = await request("POST", `/api/working-orders/${billId}/${route}`, body);
       const json = { code: "management.request_invalid", params: { field } };
       expect.soft(refused, field).toMatchObject({ status: 400, json });

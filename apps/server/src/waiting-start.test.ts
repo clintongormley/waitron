@@ -1579,6 +1579,7 @@ describe("the waiting start", () => {
       expect(answer.status).toBe(status);
       expect(await answer.text()).toContain(shown);
       await stillWaiting();
+      expect((await post({ ...ADMIN, ...BOTH })).status).toBe(status);
       expect(await events()).toEqual([]);
     });
 
