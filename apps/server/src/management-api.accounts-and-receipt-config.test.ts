@@ -3637,7 +3637,10 @@ it("hides Google and refuses login, linking and callback on the staff listener",
   const base = origin + "/management-api/";
   const config = base + "google/config";
   expect(await (await local.request(config)).json()).toMatchObject({ configured: true });
-  expect(await (await staff.request(config)).json()).toMatchObject({ configured: false });
+  expect(await (await staff.request(config)).json()).toMatchObject({
+    configured: false,
+    outside: true,
+  });
   for (const route of ["google/login", "session/me/google", "google/callback"]) {
     const method = route === "google/callback" ? "GET" : "POST";
     const response = await staff.request(base + route, { method });

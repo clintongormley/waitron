@@ -1,4 +1,4 @@
-import { html } from "lit";
+import { html, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { autofillUsername, submitOnEnter } from "@waitron/ui";
 import { passwordVisibility, t } from "../i18n/t.js";
@@ -9,6 +9,7 @@ export function loginRecoveryForm(input: {
   email: string;
   values: Record<CredentialField, string>;
   invitation: boolean;
+  factor?: TemplateResult;
   errors: Record<string, string>;
   error: string;
   busy: boolean;
@@ -64,6 +65,7 @@ export function loginRecoveryForm(input: {
             hide: t("account.hide_confirm_password"),
           })
     }
+    ${input.factor}
     <wt-form-actions stacked .error=${input.error}>
       <wt-button
         variant="primary"

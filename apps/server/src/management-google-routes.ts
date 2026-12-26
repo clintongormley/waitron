@@ -42,7 +42,9 @@ export function mountManagementGoogleRoutes(
       const privacy = await withTransaction(deps.db, readPrivacyContact);
       const privacyNoticeUrl = privacy?.privacyNoticeUrl ?? null;
       return c.json({
-        configured: !isRemoteStaffRequest(c) && deps.googleOidc !== undefined,
+        ...(isRemoteStaffRequest(c)
+          ? { configured: false, outside: true }
+          : { configured: deps.googleOidc !== undefined }),
         ...(privacyNoticeUrl === null ? {} : { privacyNoticeUrl }),
       });
     }),
