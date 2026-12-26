@@ -1,6 +1,7 @@
 import { ONLINE_PAYMENT_HOLD_MS } from "./online-payment-result.js";
 import { ensureToday } from "./floor-today-store.js";
 import {
+  unusedSeat,
   abandonUnusedSeat,
   awaitingReview,
   approvalTables,
@@ -18,6 +19,7 @@ import { readCurrentOrders, readGroups } from "./order-group-reads.js";
 import { placeGuestGroups } from "./order-group-submission.js";
 import {
   guestTableOrders,
+  workingOrders,
   parties,
   readSettings,
   withTransaction,
@@ -508,24 +510,14 @@ async function prepareParty(
   return { partyId, billId: existing };
 }
 
-async function sendQuoted(
+async function placeQuoted(
   tx: Transaction,
   deps: TableDeps,
   order: Awaited<ReturnType<typeof quoteTableOrder>>,
-  pass: string,
-  at: Date,
-  language?: string,
+  partyId: string,
+  billId: string,
 ) {
   const { phoneId, header, requested, courses } = order;
-  const { partyId, billId: existing } = await prepareParty(tx, deps, order, at);
-  const billId =
-    existing ??
-    (await insertPartyBill(
-      tx,
-      { ...deps.cfg, origin: { source: "customer", deviceId: null } },
-      partyId,
-    ));
-  if (order.billName) await VENUE_SERVICE.setBillName(tx, billId, order.billName);
   const groups = await readGroups(tx, partyId);
   const lines = courses.map((product) => ({ product }));
   const context = draftPlacementContext(
@@ -537,7 +529,7 @@ async function sendQuoted(
   );
   placeDraftLines(context, new Map(), lines);
 
-  const lineIds = await placeGuestGroups(
+  return placeGuestGroups(
     tx,
     deps.cfg,
     partyId,
@@ -547,7 +539,70 @@ async function sendQuoted(
       ...group,
       lines: indexes.map((i) => requested[i]!),
     })),
+    header.payFirst ? "pay-and-send" : undefined,
   );
+}
+
+export async function reserveApprovedOrder(
+  tx: Transaction,
+  deps: TableDeps,
+  pass: string,
+  submissionId: string,
+) {
+  const at = deps.now();
+  const { visit, key, row } = await senderOrder(tx, deps, pass, submissionId, at);
+  if (!row.pending?.payBy) refuse(409, "order.not_waiting", {});
+  if (row.acceptedBillId) return row.acceptedBillId;
+  if (row.pending.payBy <= at.toISOString()) refuse(409, "order.not_waiting", {});
+  const { partyId, body } = row.pending;
+  if (!partyId || visit.partyId !== partyId || visit.tableId !== row.tableId)
+    refuse(410, "visit.ended", {});
+  const seat = await tx
+    .select({ id: workingOrders.id })
+    .from(workingOrders)
+    .where(unusedSeat(tx, partyId))
+    .get();
+  const billId =
+    seat?.id ??
+    (await insertPartyBill(
+      tx,
+      { ...deps.cfg, origin: { source: "customer", deviceId: null } },
+      partyId,
+    ));
+  const order = await quoteTableOrder(
+    tx,
+    { ...deps, now: () => at },
+    pass,
+    {
+      ...body,
+      table: { ...object(body.table, "table"), bill: { billId } },
+    },
+    true,
+  );
+  if (!order.header.payFirst) refuse(409, "table.not_open", order.header.ordering);
+  await placeQuoted(tx, deps, order, partyId, billId);
+  await tx.update(guestTableOrders).set({ acceptedBillId: billId }).where(key);
+  return billId;
+}
+
+async function sendQuoted(
+  tx: Transaction,
+  deps: TableDeps,
+  order: Awaited<ReturnType<typeof quoteTableOrder>>,
+  pass: string,
+  at: Date,
+  language?: string,
+) {
+  const { partyId, billId: existing } = await prepareParty(tx, deps, order, at);
+  const billId =
+    existing ??
+    (await insertPartyBill(
+      tx,
+      { ...deps.cfg, origin: { source: "customer", deviceId: null } },
+      partyId,
+    ));
+  if (order.billName) await VENUE_SERVICE.setBillName(tx, billId, order.billName);
+  const lineIds = await placeQuoted(tx, deps, order, partyId, billId);
   const result = await tableSummary(deps.ring, deps)(tx, pass, at, billId, language);
   if ("error" in result) refuse(409, "bill.closed", { billId });
   return { table: result.table, lineIds };
@@ -590,6 +645,24 @@ export function declineTableOrder(tx: Transaction, tableId: string, submissionId
   });
 }
 
+async function senderOrder(
+  tx: Transaction,
+  deps: TableDeps,
+  pass: string,
+  submissionId: string,
+  now: Date,
+) {
+  const visit = await resolveVisit(tx, deps.ring, pass, now.getTime());
+  if (visit.error !== undefined) refuse(visit.status, visit.error, {});
+  const key = and(
+    eq(guestTableOrders.submissionId, submissionId),
+    eq(guestTableOrders.phoneId, visit.phoneId),
+  );
+  const row = await tx.select().from(guestTableOrders).where(key).get();
+  if (!row) refuse(401, "pass.invalid", {});
+  return { visit, key, row };
+}
+
 async function visitOrder(
   tx: Transaction,
   deps: TableDeps,
@@ -599,14 +672,7 @@ async function visitOrder(
   payBy?: string,
 ) {
   const now = deps.now();
-  const visit = await resolveVisit(tx, deps.ring, pass, now.getTime());
-  if (visit.error !== undefined) refuse(visit.status, visit.error, {});
-  const key = and(
-    eq(guestTableOrders.submissionId, submissionId),
-    eq(guestTableOrders.phoneId, visit.phoneId),
-  );
-  const row = await tx.select().from(guestTableOrders).where(key).get();
-  if (!row) refuse(401, "pass.invalid", {});
+  const { key, row } = await senderOrder(tx, deps, pass, submissionId, now);
   if (row.pending?.payBy) {
     if (row.pending.payBy <= now.toISOString() && !row.acceptedBillId)
       return { state: "refused", submissionId, reason: "expired" } as const;

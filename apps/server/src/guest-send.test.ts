@@ -1,3 +1,4 @@
+import { answer } from "./collection-send.js";
 import { FakeFiscalBackend } from "@waitron/fiscal/src/testing/fake-backend.js";
 import { clockAt } from "./testing/deferred-close-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -24,6 +25,7 @@ import { bookings } from "@waitron/bookings";
 import { ALLERGEN_NAMES, KITCHEN_ALLERGY_WORDS } from "./i18n/kitchen-allergy.js";
 import { decimal, NUT_KINDS, CEREAL_KINDS } from "@waitron/shared";
 import {
+  reserveApprovedOrder,
   placeTableOrder,
   acceptTableOrder,
   type TableDeps,
@@ -1752,6 +1754,78 @@ it("withdraws an approved order only when the sender changes it from the current
   expect(
     await db.select().from(workingOrders).where(eq(workingOrders.partyId, other.partyId!)),
   ).toMatchObject([{ status: "abandoned" }]);
+});
+
+it("reserves the approved dishes once on the seating bill for the sending phone only", async () => {
+  const { deps, id, visit, table, body } = await waitingFirstOrder(true);
+  const reserve = (pass: string, now = deps.now) =>
+    answer(() => inTx((tx) => reserveApprovedOrder(tx, { ...deps, now }, pass, id)));
+  expect(await reserve(visit.pass)).toMatchObject({ error: { code: "order.not_waiting" } });
+  expect(await accept(deps, table.id, id)).toHaveProperty("state", "pay");
+  const other = await scan(table.id);
+  const partyId = other.partyId!;
+  const seat = await db
+    .select()
+    .from(workingOrders)
+    .where(eq(workingOrders.partyId, partyId))
+    .get();
+  expect(await reserve(other.pass)).toMatchObject({ error: { code: "pass.invalid" } });
+  expect(await reserve(visit.pass, () => new Date(at.getTime() + 600000))).toMatchObject({
+    error: { code: "order.not_waiting" },
+  });
+  expect(await db.select().from(workingOrderLines)).toEqual([]);
+  expect(await reserve(visit.pass)).toBe(seat!.id);
+  expect(await reserve(visit.pass)).toBe(seat!.id);
+  expect(await db.select().from(workingOrderLines)).toMatchObject([{ workingOrderId: seat!.id }]);
+  expect(await db.select().from(guestTableOrders)).toMatchObject([
+    { acceptedBillId: seat!.id, sentAt: null },
+  ]);
+  expect(await inTx(async (tx) => recentTableOrders(tx, table.id, at))).toEqual({
+    dishes: 1,
+    cents: 2200,
+  });
+
+  await inTx((tx) =>
+    saveSettings(tx, TABLE_APPROVAL_SETTINGS, {
+      doc: { dishes: 40, cents: 4399 },
+      expectedRevision: 0,
+      personId: ALEX,
+    }),
+  );
+  const second = randomUUID();
+  expect(
+    await placeTableOrder({ ...deps, serving: () => true }, other.pass, {
+      ...body,
+      submissionId: second,
+      table: { bill: { billId: seat!.id }, party: null },
+    }),
+  ).toEqual({ state: "waiting", submissionId: second });
+  expect(await accept(deps, table.id, second)).toHaveProperty("state", "pay");
+  const checkout = (available: boolean) =>
+    answer(() =>
+      inTx((tx) =>
+        reserveApprovedOrder(
+          tx,
+          { ...deps, payFirstAvailable: async () => available },
+          other.pass,
+          second,
+        ),
+      ),
+    );
+  const bills = () => db.select().from(workingOrders).where(eq(workingOrders.partyId, partyId));
+  expect(await checkout(false)).toMatchObject({ error: { code: "ordering.not_open" } });
+  expect(await bills()).toHaveLength(1);
+  const next = await checkout(true);
+  expect(next).toEqual(expect.any(String));
+  expect(next).not.toBe(seat!.id);
+  expect(await bills()).toHaveLength(2);
+  expect(await db.select().from(workingOrderLines)).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ workingOrderId: seat!.id }),
+      expect.objectContaining({ workingOrderId: next }),
+    ]),
+  );
+  expect(await firedTicketLineIds(partyId)).toEqual([]);
 });
 
 it("seats a pay-first party on Accept and returns Pay only to the sender without sending dishes", async () => {
