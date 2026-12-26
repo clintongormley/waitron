@@ -506,6 +506,18 @@ describe("30.00 of dishes with 0.01 in cash, cut below its two advances", () => 
   });
 });
 
+it("closes a 3.90 bill paid by nine advances of 0.39, then cut by 3.60", async () => {
+  const bill = await advances.seated("Salad bowl");
+  priceSalad(bill, 390);
+  for (let paid = 0; paid < 9; paid++) await advances.advance(bill, "0.39");
+  await settled.pay(bill, "cash", "0.39");
+  await reopen(bill);
+  ok(await settled.billDiscount(bill, "3.60"));
+
+  expect(await dayClose(13)).toBeNull();
+  expect(billOf(bill).status).toBe("settled");
+});
+
 it("closes a 120.00 bill that needs again the advances its largest alone had covered", async () => {
   const bill = await advances.seated("Tasting menu", "Small plate");
   await advances.advance(bill, "24.97");

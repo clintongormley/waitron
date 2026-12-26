@@ -2,8 +2,10 @@ import "./errors.js";
 import {
   AppError,
   addDecimal,
+  centsToDecimal,
   compareDecimal,
   decimal,
+  decimalToCents,
   isZeroDecimal,
   negateDecimal,
   subtractDecimal,
@@ -73,7 +75,8 @@ function takesOf(advances: readonly AdvanceCredit[]): Take[] {
  * line per advance and rate taking it off. At each rate the rest files the meal's base and VAT less
  * each advance's own filed figures (ruling L1), unless that leaves a base and VAT of opposite signs;
  * there what is left is worked out from its gross and the largest deduction line at that rate, the
- * earlier of two equal ones, takes the difference. Each rate's line bases then sum to its filed
+ * earlier of two equal ones, takes the difference as far as its net stays between nothing and its
+ * gross, then the next; a leftover goes on the largest. Each rate's line bases then sum to its filed
  * base, and its line grosses to its base plus VAT.
  */
 export function deductAdvances(
@@ -116,11 +119,16 @@ export function deductAdvances(
           .filter((line) => sameRate(decimal(line.vatRate), rate))
           .map((l) => decimal(l.lineTotal)),
       );
-      const largest = at.reduce((most, take) =>
-        compareDecimal(take.gross, most.gross) > 0 ? take : most,
-      );
-      const others = sumDecimals(at.filter((t) => t !== largest).map((t) => t.lineTotal!));
-      largest.lineTotal = subtractDecimal(subtractDecimal(row.base, mealLineBases), others);
+      const bySize = [...at].sort((a, b) => compareDecimal(b.gross, a.gross));
+      let over = decimalToCents(row.base) - decimalToCents(mealLineBases);
+      for (const take of at) over += decimalToCents(take.base);
+      for (const take of bySize) {
+        const want = over - decimalToCents(take.base);
+        const net = over ? Math.min(0, Math.max(-decimalToCents(take.gross), want)) : want;
+        take.lineTotal = centsToDecimal(net);
+        over = want - net;
+      }
+      bySize[0]!.lineTotal = addDecimal(bySize[0]!.lineTotal!, centsToDecimal(over));
     }
     if (index === -1) vatBreakdown.push({ rate, ...row });
     else vatBreakdown[index] = { ...meal, ...row };

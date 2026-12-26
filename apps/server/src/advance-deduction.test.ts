@@ -184,12 +184,16 @@ describe("deductAdvances — the rules", () => {
     );
   });
 
+  const each = (count: number, amount: string) => Array<string>(count).fill(amount);
   it.each([
-    ["3.67", "3.67", "-3.30", "-3.34"],
-    ["0.01", "7.33", "-0.01", "-6.63"],
-  ])("of %s and %s, the larger or else the earlier takes it", (first, second, ...bases) => {
-    const advances = [advance("12", first), advance("13", second)];
-    const { deductionLines } = deduct(meal(times(7, "1.05", "10.00")), advances);
+    [7, "1.05", ["3.67", "3.67"], ["-3.30", "-3.34"]],
+    [7, "1.05", ["0.01", "7.33"], ["-0.01", "-6.63"]],
+    [1, "3.90", each(9, "0.39"), ["-0.39", "-0.36", ...each(7, "-0.35")]],
+    [3, "0.05", ["0.08"], ["-0.09"]],
+  ])("%i of %s less %j: the largest with room or else the largest takes it", (...given) => {
+    const [count, dish, paid, bases] = given;
+    const advances = paid.map((gross, i) => advance(`${i}`, gross));
+    const { deductionLines } = deduct(meal(times(count, dish, "10.00")), advances);
     expect(deductionLines.map((l) => l.lineTotal)).toEqual(bases);
   });
 
