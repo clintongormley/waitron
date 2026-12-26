@@ -15,7 +15,7 @@ lists what it checks and what it does not.
 
 `@waitron/ui-core` owns the button, input, textarea, card, icon, spinner, icon button, banner, status badge, status dot, disclosure,
 form actions and error summary, plus theme tokens, common styles (the filled field box,
-`fieldStyles`, among them) and keyboard helpers.
+`fieldStyles`, among them), the tick box drawing (`tickBox`) and keyboard helpers.
 Waitron's `@waitron/ui` keeps its existing root and deep component imports as re-exports.
 For a date and time in Cloud, import `formatRecentMinute` from `@waitron/ui-core`. It calls the shared formatter with your locale, time zone and optional reference time.
 Venue controls and brand asset delivery stay in `packages/ui`.
@@ -1301,7 +1301,7 @@ What each element sends, and what its code does not show at a glance:
   selection or heading help. On a phone, the repeated headings are visually hidden and stay available to screen readers. With `row-refusal`, the notice starts below the first repeated headings on a wide table and below the first group band on a phone.
 - `wt-combobox`: an `action` row sends `wt-combobox-action` and never becomes the value; a `disabled`
   row is reached by the keyboard but never chosen, and says why on its `description`. The emitted
-  value of an empty choice stays `""`. The app registers the icons in `DROPDOWN_ICONS`. `wt-change` —
+  value of an empty choice stays `""`. `wt-change` —
   `{ value }` or `{ values }`; `wt-combobox-add` — `{ text }`.
 - `wt-address-lookup`: pass a `provider` in the `@waitron/country` shape. Each mounted street field
   can ask five times. Typing sends `wt-change` before asking. `wt-address-chosen` — `{ address }`.
@@ -1378,8 +1378,8 @@ What each element sends, and what its code does not show at a glance:
 - `wt-count-row`: it shows only the `value` its page sets. `error` marks the host `aria-invalid`, so
   `focusFirstInvalid` finds it. `wt-count-change` — `{ value }`; the stepper's own `wt-change` is
   stopped.
-- In [row-selection.ts](../../apps/till/src/widgets/row-selection.ts), `draftSelectBox` draws a mark
-  for `true`, `false` or `"mixed"`. Give the row button its own accessible name and checked state.
+- In [row-selection.ts](../../apps/till/src/widgets/row-selection.ts), `draftSelectBox` draws the shared
+  `tickBox` for `true`, `false` or `"mixed"`. Give the row button its own accessible name and checked state.
   Pass the course name, selected count, total, disabled state and change handler to `courseSelectBox`.
   It supplies the native checkbox. Include `rowSelectionStyles` in the host.
 - `wt-selecting-header`: it always holds a `role="status"` region, so keep it on the page while
@@ -2050,7 +2050,7 @@ Variant- and state-like properties (`variant`, `size`, `align`, `name`, `raised`
 
 ### Built-in icons
 
-`wt-icon` in `@waitron/ui-core` includes `account-person`, `calendar`, `chevron-down`, `chevron-left`, `chevron-right`, `close`, `close-thin`, `download`, `hamburger`, `inherit`, `menu-retry`, `menu-search`, `search`, `search-clear` and `warning`.
+`wt-icon` in `@waitron/ui-core` includes `account-person`, `calendar`, `check`, `chevron-down`, `chevron-left`, `chevron-right`, `close`, `close-thin`, `download`, `hamburger`, `inherit`, `menu-retry`, `menu-search`, `search`, `search-clear` and `warning`.
 Importing `@waitron/ui` registers the shared icons in `packages/ui/src/components/wt-icon.ts`.
 Use `menu-guests` for the two-person icon on the bill menu’s table link and the Guests row.
 Use `open-in-new` on links that open a separate tab, as in the till’s Dashboard row and the Dashboard’s public menu link.
@@ -2066,12 +2066,10 @@ registerIcons({ "my-icon": "M2 8 L6 12 L14 4" });
 
 Register the other names used by primitives, such as the `wt-row-actions` kebab icon, in each
 consuming app so they draw there. `grep -rn "registerIcons(" apps` lists the registrations.
-`chevron-down` and `check`, which `wt-combobox` and `wt-colour-chooser` draw, are `DROPDOWN_ICONS`
-(exported from `@waitron/ui`), which `DASHBOARD_ICONS` spreads in and the till and setup apps
-register. Each app's `src/dropdown-icons.test.ts` mounts a `wt-combobox` and checks that its chevron
-and its chosen row's tick draw: the till's and setup's import the app module, so they check the
-app's own registration; the dashboard's registers `DASHBOARD_ICONS` itself, so it checks the icon
-set, not that `main.ts` registers it.
+`chevron-down` and `check`, which `wt-combobox` and `wt-colour-chooser` draw, are built in.
+`DROPDOWN_ICONS` (exported from `@waitron/ui`) holds the same two drawings; `DASHBOARD_ICONS` spreads
+it in and the till and setup apps register it. Each app's `src/dropdown-icons.test.ts` mounts a
+`wt-combobox` and checks that its chevron and its chosen row's tick draw.
 
 ### Selection mode
 
@@ -2081,11 +2079,18 @@ mode. It does not cancel a Delete you have already requested.
 Use the dashboard layout of `wt-selecting-header` directly below Search. Keep the header mounted and
 open it when you enter Select mode. Pass the count, Cancel and More actions labels in the current
 language. Use `cancel-accessible-label` when another Cancel on the page has a different purpose.
+Cancel is at the left and a destructive action at the right edge.
 Pass action IDs, labels and any destructive, disabled or loading states. Set `empty-selection` at
 zero so an unavailable destructive action keeps its danger colour. Handle `wt-selecting-action`
 using its `detail.action` ID. `focusAction(id)` focuses that action's button; Units calls it before
 opening its destination picker so the dialog can return focus to Move to… on browsers that leave
 focus where it was after a click.
+Where the list has no heading row with its own box, set `select-all-label` to show a tick box before
+the count. The label is spoken only. Pass `selected-count` and `selectable-count`: the box is empty when
+nothing is ticked, a dash when some rows are, and ticked when all are. Leave greyed rows out of both counts and include rows that
+are not loaded yet. `wt-selecting-all` sends `{ all }`: `true` asks the page to tick every row, `false`
+to clear them. On a narrow bar the box and the count go under Cancel and the actions.
+
 A table counts as narrow when the bar above it has 640 px or less inside its side padding. The bar
 measures it when it opens, or when it takes the dashboard layout while open; a later width change
 takes effect a frame after it. Guard: the opening, hidden-pane, reopening and layout-switch cases in

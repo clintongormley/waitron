@@ -1,6 +1,7 @@
-import { css, html, nothing, type TemplateResult } from "lit";
+import { css, html, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { visuallyHiddenStyles } from "@waitron/ui";
+import { tickBox, tickBoxStyles } from "@waitron/ui/src/tick-box.js";
 import { fill, t } from "../i18n/t.js";
 import type { OrderLine } from "../state/working-order.js";
 import { draftDishText } from "./dish-format.js";
@@ -24,13 +25,7 @@ export function draftSelectLabel(line: OrderLine, guest: string | undefined): st
 
 /** The selection box's drawing, for the button the screen puts in `lead-<n>`. */
 export function draftSelectBox(selected: boolean | "mixed"): TemplateResult {
-  return html`<span
-    class="draft-select-box"
-    aria-hidden="true"
-    ?data-ticked=${Boolean(selected)}
-    ?data-mixed=${selected === "mixed"}
-    >${selected === true ? html`<wt-icon name="check"></wt-icon>` : nothing}</span
-  >`;
+  return tickBox(selected, "draft-select-box");
 }
 
 export function courseSelectBox(
@@ -57,35 +52,9 @@ export function courseSelectBox(
 }
 
 export const rowSelectionStyles = css`
+  ${tickBoxStyles}
   .draft-select-box {
-    display: grid;
-    place-items: center;
-    box-sizing: border-box;
-    width: var(--wt-space-5);
-    height: var(--wt-space-5);
-    border: 2px solid var(--wt-color-text-muted);
-    border-radius: calc(var(--wt-radius-sm) * 1.5);
-    background: transparent;
     translate: var(--draft-select-nudge, 0) 0;
-  }
-  .draft-select-box[data-ticked] {
-    border-color: var(--wt-color-primary);
-    background: var(--wt-color-primary);
-  }
-  .draft-select-box wt-icon {
-    color: var(--wt-color-on-primary);
-  }
-  .draft-select-box[data-mixed]::before {
-    content: "";
-    inline-size: var(--wt-space-3);
-    block-size: var(--wt-field-line-width-active);
-    border-radius: var(--wt-radius-full);
-    background: var(--wt-color-on-primary);
-  }
-  @media (forced-colors: active) {
-    .draft-select-box[data-mixed]::before {
-      background: CanvasText;
-    }
   }
   /* At rest the box is the keyboard's way in: hidden until it has keyboard focus, then drawn
      over the grip. */

@@ -20,4 +20,5 @@ export * from "./components/wt-banner.js";
 export * from "./components/wt-icon-button.js";
 export * from "./icon-button.js";
 export * from "./danger-panel.js";
+export * from "./tick-box.js";
 export { formatRecentMinute } from "./recent-minute.js";

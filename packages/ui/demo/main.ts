@@ -305,6 +305,15 @@ const panel = (theme: "light" | "dark") => `
       cancel-label="Cancel"
       more-label="More actions"
     ></wt-selecting-header>
+    <wt-selecting-header
+      layout="dashboard"
+      open
+      label="1 selected"
+      cancel-label="Cancel"
+      select-all-label="Select all"
+      selected-count="1"
+      selectable-count="3"
+    ></wt-selecting-header>
     <div class="row" style="margin-top:16px; flex-direction:column; align-items:stretch">
       <wt-disclosure heading="Kitchen" summary="No options">
         <wt-input label="Kitchen note"></wt-input>

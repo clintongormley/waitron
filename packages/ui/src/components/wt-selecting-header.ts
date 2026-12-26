@@ -1,10 +1,13 @@
 import { belongsToComposition } from "@waitron/ui-core/submit-on-enter";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
 import { baseStyles, visuallyHiddenStyles } from "../base-styles.js";
+import { tickBox, tickBoxStyles } from "../tick-box.js";
+import type { WtButton } from "./wt-button.js";
 import "./wt-button.js";
-import { actionChoiceStyles } from "./wt-row-actions.js";
+import { actionChoiceStyles, type WtRowActions } from "./wt-row-actions.js";
 import "./wt-spinner.js";
 
 export interface SelectingAction {
@@ -28,6 +31,7 @@ const isCompact = (contentWidth: number): boolean => contentWidth <= 640;
 export class WtSelectingHeader extends LitElement {
   static override styles = [
     baseStyles,
+    tickBoxStyles,
     css`
       :host {
         display: block;
@@ -38,9 +42,19 @@ export class WtSelectingHeader extends LitElement {
         align-items: center;
         gap: var(--wt-space-2);
         height: calc(var(--wt-tap-min) + var(--wt-space-3));
-        padding: 0 var(--wt-space-3) 0 var(--wt-space-4);
+        padding: 0 var(--wt-space-4) 0 var(--wt-space-3);
         background: var(--wt-color-text);
         color: var(--wt-color-surface);
+      }
+
+      .chosen {
+        display: flex;
+        align-items: center;
+        min-inline-size: 0;
+      }
+
+      .title:first-child {
+        margin-inline-start: var(--wt-space-1);
       }
 
       .title {
@@ -73,14 +87,20 @@ export class WtSelectingHeader extends LitElement {
         /* Stay above the table's sticky headings and pinned action cells when the pane scrolls. */
         z-index: 4;
         flex-wrap: wrap;
+        align-items: start;
         block-size: auto;
         margin-block-end: var(--wt-space-3);
-        padding-block: var(--wt-space-2);
+        padding: var(--wt-space-2) var(--wt-space-3);
         border-radius: var(--wt-radius-md);
       }
 
       :host([layout="dashboard"][open]:not([data-compact])) .actions {
         margin-inline-start: var(--wt-space-2);
+      }
+
+      /* Centres the count on Cancel, and on the first line of actions when they wrap. */
+      :host([layout="dashboard"][open]) .chosen {
+        min-block-size: var(--wt-tap-min);
       }
 
       :host([layout="dashboard"]) .title {
@@ -110,20 +130,65 @@ export class WtSelectingHeader extends LitElement {
 
       :host([layout="dashboard"][data-compact][open]) {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-columns: auto minmax(0, 1fr);
       }
 
-      :host([data-compact]) .actions {
-        grid-area: 2 / 1 / 3 / -1;
+      :host([data-compact]) :is(.chosen, .actions):last-child {
+        grid-column: 1 / -1;
       }
 
-      :host([data-compact]) [part="cancel"] {
-        grid-area: 1 / 2;
+      .actions > [data-destructive] {
+        margin-inline-start: auto;
+      }
+
+      .all {
+        position: relative;
+        flex: none;
+        display: grid;
+        place-items: center;
+        inline-size: var(--wt-tap-min);
+        block-size: var(--wt-tap-min);
+        cursor: pointer;
+      }
+
+      /* The drawn box starts level with Cancel above it. */
+      :host([data-compact]) .all {
+        margin-inline-start: calc((var(--wt-space-5) - var(--wt-tap-min)) / 2);
+      }
+
+      .all input {
+        position: absolute;
+        inset: 0;
+        inline-size: 100%;
+        block-size: 100%;
+        margin: 0;
+        opacity: 0;
+        cursor: inherit;
+      }
+
+      .all:has(input:disabled) {
+        cursor: not-allowed;
+        opacity: var(--wt-opacity-disabled);
+      }
+
+      /* The bar's own ink: the tick box's usual edge is under 3 to 1 on the bar. */
+      .all .tick-box {
+        border-color: currentColor;
+        pointer-events: none;
+      }
+
+      .all input:focus-visible + .tick-box {
+        outline: var(--pointer-focus-ring, var(--wt-field-line-width-active) solid currentColor);
+        outline-offset: var(--wt-focus-offset);
       }
 
       .actions > wt-button[variant="danger"] {
         --wt-action-danger-text: var(--wt-color-surface);
         --wt-action-border: var(--wt-field-line-width) solid transparent;
+      }
+
+      .actions > wt-button[variant="danger"][disabled]:not([loading]) {
+        --wt-action-danger-text: var(--wt-color-on-danger-disabled);
       }
 
       .actions > wt-button:not([variant="danger"]),
@@ -188,8 +253,14 @@ export class WtSelectingHeader extends LitElement {
   @property({ attribute: false }) actions: readonly SelectingAction[] = [];
   @property({ type: Boolean, attribute: "empty-selection" }) emptySelection = false;
   @property({ type: Boolean, attribute: "cancel-disabled" }) cancelDisabled = false;
+  /** Names the tick box for all; without it the dashboard layout has no box. */
+  @property({ attribute: "select-all-label" }) selectAllLabel = "";
+  @property({ type: Number, attribute: "selected-count" }) selectedCount = 0;
+  /** Every row that can be ticked, loaded or not. A greyed row does not count. */
+  @property({ type: Number, attribute: "selectable-count" }) selectableCount = 0;
   @state() private compact = false;
 
+  #focusBeforeCrossing: HTMLElement | null = null;
   #widthFrame = 0;
   readonly #width = new ResizeObserver(() => {
     cancelAnimationFrame(this.#widthFrame);
@@ -218,12 +289,39 @@ export class WtSelectingHeader extends LitElement {
       this.toggleAttribute("open", true);
       this.compact = this.#fitsCompact();
     }
+    if ((changed as PropertyValues).has("compact"))
+      this.#focusBeforeCrossing = this.shadowRoot!.activeElement as HTMLElement | null;
   }
 
   override updated(): void {
     if (this.layout === "dashboard" && this.open) this.#width.observe(this);
     else this.#width.unobserve(this);
     this.toggleAttribute("data-compact", this.layout === "dashboard" && this.compact);
+    const held = this.#focusBeforeCrossing;
+    this.#focusBeforeCrossing = null;
+    if (held) void this.#keepFocus(held);
+  }
+
+  /** Moving a part, or folding an action into More or out of it, drops the focus it held. */
+  async #keepFocus(held: HTMLElement): Promise<void> {
+    const target = held.isConnected ? held : this.#standInFor(held);
+    // A control drawn in this update cannot take focus until it has drawn itself.
+    if (target instanceof LitElement) await target.updateComplete;
+    if (document.activeElement === document.body) target?.focus({ preventScroll: true });
+  }
+
+  #standInFor(gone: HTMLElement): HTMLElement | undefined {
+    const unfolded = this.actions.filter((action) => !action.destructive).slice(1);
+    const ids = this.compact ? [] : [gone.dataset.test ?? "", ...unfolded.map(({ id }) => id)];
+    return (
+      [
+        ...ids.map((id) => `wt-button[data-test="${CSS.escape(id)}"]`),
+        "wt-row-actions",
+        '[part="cancel"]',
+      ]
+        .map((selector) => this.renderRoot.querySelector<WtButton | WtRowActions>(selector))
+        .find((control) => control && !control.disabled) ?? undefined
+    );
   }
 
   override disconnectedCallback(): void {
@@ -278,13 +376,14 @@ export class WtSelectingHeader extends LitElement {
     const ordinary = this.actions.filter((action) => !action.destructive);
     const direct = this.compact ? ordinary.slice(0, 1) : ordinary;
     const overflow = this.compact ? ordinary.slice(1) : [];
-    return html`<div class="actions">
-      ${repeat(
-        [...direct, ...this.actions.filter((action) => action.destructive)],
+    const buttons = (actions: readonly SelectingAction[]) =>
+      repeat(
+        actions,
         (action) => action.id,
         (action) =>
           html`<wt-button
             data-test=${action.id}
+            ?data-destructive=${action.destructive}
             ?data-can-load=${action.loading !== undefined}
             variant=${
               action.destructive
@@ -298,7 +397,9 @@ export class WtSelectingHeader extends LitElement {
             @click=${(event: Event) => this.activate(event, action)}
             >${action.label}</wt-button
           >`,
-      )}
+      );
+    return html`<div class="actions">
+      ${buttons(direct)}
       ${
         overflow.length
           ? html`<wt-row-actions
@@ -330,35 +431,84 @@ export class WtSelectingHeader extends LitElement {
             </wt-row-actions>`
           : nothing
       }
+      ${buttons(this.actions.filter((action) => action.destructive))}
     </div>`;
   }
 
-  override render() {
+  private renderCancel() {
+    return html`<wt-button
+      part="cancel"
+      variant="ghost"
+      .ariaLabel=${this.cancelAccessibleLabel || null}
+      .disabled=${this.cancelDisabled}
+      @click=${(event: Event) => {
+        event.stopPropagation();
+        this.cancel();
+      }}
+      >${this.cancelLabel}</wt-button
+    >`;
+  }
+
+  private renderAll() {
+    const all = this.selectableCount > 0 && this.selectedCount >= this.selectableCount;
+    const some = this.selectedCount > 0 && !all;
+    return html`<label class="all">
+      <input
+        type="checkbox"
+        name="select-all"
+        aria-label=${this.selectAllLabel}
+        .checked=${live(all)}
+        .indeterminate=${live(some)}
+        .disabled=${this.selectableCount === 0}
+        @change=${(event: Event) => {
+          event.stopPropagation();
+          // The box shows the page's counts, not the press, until the page changes them.
+          this.requestUpdate();
+          this.dispatchEvent(
+            new CustomEvent("wt-selecting-all", {
+              detail: { all: !all },
+              bubbles: true,
+              composed: true,
+            }),
+          );
+        }}
+      />${tickBox(some ? "mixed" : all)}</label
+    >`;
+  }
+
+  private renderChosen(withAll: boolean) {
     // The status region stays mounted while closed, so a screen reader already watches it when
     // the first count arrives; text inserted together with a new live region is often not read.
-    return html`
-      <span
+    return html`<div class="chosen">
+      ${withAll ? this.renderAll() : nothing}<span
         role="status"
         part="count"
         class=${this.open ? "title" : "visually-hidden"}
         data-width-label=${this.countWidthLabel || nothing}
         ><span>${this.open ? this.label : ""}</span></span
-      >${this.open && this.layout === "dashboard" ? this.renderActions() : nothing}${
-        this.open
-          ? html`<wt-button
-              part="cancel"
-              variant="ghost"
-              .ariaLabel=${this.cancelAccessibleLabel || null}
-              .disabled=${this.cancelDisabled}
-              @click=${(event: Event) => {
-                event.stopPropagation();
-                this.cancel();
-              }}
-              >${this.cancelLabel}</wt-button
-            >`
-          : nothing
-      }
-    `;
+      >
+    </div>`;
+  }
+
+  override render() {
+    const dashboard = this.open && this.layout === "dashboard";
+    const withAll = dashboard && this.selectAllLabel !== "";
+    const parts = [
+      ...(this.open ? ["cancel"] : []),
+      // With a box, the narrow bar keeps the box in the row nearest the list's own boxes.
+      ...(withAll && this.compact ? ["actions", "chosen"] : ["chosen"]),
+      ...(dashboard && !(withAll && this.compact) ? ["actions"] : []),
+    ];
+    return repeat(
+      parts,
+      (part) => part,
+      (part) =>
+        part === "cancel"
+          ? this.renderCancel()
+          : part === "actions"
+            ? this.renderActions()
+            : this.renderChosen(withAll),
+    );
   }
 }
 
