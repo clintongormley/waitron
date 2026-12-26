@@ -436,11 +436,15 @@ describe("a booking's payment", () => {
     const el = await mount({
       payment: booking,
       takesCash: true,
-      drawerApi: { refundDrawers: async () => [] },
+      drawerApi: { refundDrawers: async () => [{ id: "bar", name: "Bar" }] },
     });
     const seen = capture<RefundAsk>(el, "bill-refund-continue");
     await choose(el, "wrong");
     expect(field(el, "drawer")?.label).toBe("Cash from");
+    const combo = root(el).querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+      "wt-combobox[name=drawer]",
+    )!;
+    expect(combo.options.map((o) => o.value)).toEqual(["bar", "none"]);
     field(el, "drawer")!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "none" } }));
     await click(el, "[data-refund-continue]");
     expect(seen).toMatchObject([{ appliedAmount: "10.00", drawer: "none" }]);

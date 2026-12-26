@@ -1593,6 +1593,20 @@ describe("Refund from a booking's payment's own receipt", () => {
     expect(await written()).toEqual(before);
   });
 
+  it("refunds a booking receipt once without a drawer", async () => {
+    const { bookingId } = await bookedBill();
+    const ask = await pressBody(bookingId, "8.00", "cash", { cashInstead: true });
+    const body = { ...ask, drawer: "none" };
+    const before = await written();
+    await tillWithout(venue(), "drawer", async () => {
+      ok(await press(bookingId, body));
+      const after = await written();
+      expect(after).toMatchObject({ drawers: before.drawers, refunds: before.refunds + 1 });
+      ok(await press(bookingId, body));
+      expect(await written()).toEqual(after);
+    });
+  });
+
   it("stays with the booking when one Cash press gives back all the guests' money on the closed bill", async () => {
     const { billId, bookingId } = await bookedBill();
     await paidOff(billId, "7.50");
@@ -1620,6 +1634,7 @@ describe("Refund from a booking's payment's own receipt", () => {
     ["printed", {}],
     ["open", {}],
     ["printed", { cashInstead: true }],
+    ["printed", { drawer: "none" }],
   ])(
     "finishes a correction opened directly on it while its bill is %s (%j), and the bill can then be paid",
     async (state, more) => {
@@ -1653,6 +1668,20 @@ describe("Refund from a booking's payment's own receipt", () => {
         status: 403,
         json: { params: { permission: "sale.refund" } },
       });
+      if ("drawer" in more) {
+        await tillWithout(venue(), "drawer", async () => {
+          const paid = await giveCash(ask);
+          ok(paid);
+          expect(paid.json).toMatchObject({ correction: { state: "filed" } });
+          expect(await written()).toMatchObject({
+            drawers: before.drawers,
+            refunds: before.refunds + 1,
+          });
+          expect((await giveCash(ask)).json).toMatchObject({ replayed: true });
+        });
+        await paidOff(billId, "15.50");
+        return;
+      }
       await tillWithout(venue(), "drawer", async () =>
         expect(await giveCash(ask)).toMatchObject({
           status: 409,

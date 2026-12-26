@@ -331,19 +331,17 @@ describe("Take off a booking's payment", () => {
       expect.objectContaining({ method: "cash", maximum: "35.00", shares }),
     ]);
 
-    if (source === "assigned" || source.startsWith("booking")) {
-      for (const { paymentId, amount } of shares) {
-        const refunded = await steps.refund(billId, paymentId, amount, { overpaid: true });
-        expect(refunded.status, JSON.stringify(refunded.json)).toBe(200);
-        expect(refunded.json.refund).toMatchObject({ appliedAmount: amount, state: "completed" });
-        if (source.startsWith("booking")) break;
-      }
+    const bookingOnly = source.startsWith("booking");
+    const assigned = source === "assigned" ? shares : bookingOnly ? shares.slice(0, 1) : [];
+    for (const { paymentId, amount } of assigned) {
+      const refunded = await steps.refund(billId, paymentId, amount, { overpaid: true });
+      expect(refunded.status, JSON.stringify(refunded.json)).toBe(200);
+      expect(refunded.json.refund).toMatchObject({ appliedAmount: amount, state: "completed" });
     }
     if (source !== "assigned") {
       const device = eq(devices.id, venue.deviceId);
       const [row] = await venue.db.select().from(devices).where(device);
       const printerId = row!.cashDrawerPrinterId!;
-      const bookingOnly = source.startsWith("booking");
       const paymentId = bookingOnly ? booking.id : guests.id;
       const submissionId = randomUUID();
       const submit = () =>
@@ -364,7 +362,7 @@ describe("Take off a booking's payment", () => {
           },
         );
       const opens = await venue.db.$count(drawerOpens);
-      const entries = () => venue.db.select().from(drawerEntries);
+      const entries = () => venue.db.select().from(drawerEntries).orderBy(drawerEntries.sequence);
       const beforeEntries = await entries();
       await venue.db.update(devices).set({ cashDrawerPrinterId: null }).where(device);
       try {
@@ -376,7 +374,7 @@ describe("Take off a booking's payment", () => {
       }
       expect(await venue.db.$count(drawerOpens)).toBe(opens + Number(!source.endsWith("none")));
       const added = (await entries()).filter((e) => !beforeEntries.some((b) => b.id === e.id));
-      expect(added.map((e) => e.amount).sort()).toEqual(
+      expect(added.map((e) => e.amount)).toEqual(
         source.endsWith("none") ? [] : bookingOnly ? [-2000] : [-1500, -2000],
       );
       for (const entry of added) expect(entry.printerId).toBe(printerId);
