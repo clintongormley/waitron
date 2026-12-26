@@ -885,8 +885,8 @@ declare module "@waitron/shared" {
     /** The advances taken on a bill are worth more than its meal, so the rest's invoice would
      * come to less than nothing. */
     "advance.exceeds_bill": { mealTotal: string; advances: string };
-    /** Keep the difference that would keep nothing, or naming another amount staying on the
-     * booking's payment than the bill leaves now, `kept`. */
+    /** Keep or Refund the difference with no difference, or naming another amount than the bill
+     * leaves now, `kept`. */
     "advance.keep_changed": { workingOrderId: string; kept: string };
     /** The booking's payment `advanceSaleId` is not one Pay lists today, or a bill has already
      * taken it off, or nothing is left of it. */

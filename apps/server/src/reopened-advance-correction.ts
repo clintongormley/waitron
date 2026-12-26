@@ -17,9 +17,9 @@ import { fingerprint } from "./parties.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 
 /**
- * The open correction that a refund of `ask.gross` on the advance `saleId` of a reopened bill goes
- * toward, checked for that refund: the advance's own when it has one, else a new one. The opening
- * checks run over all the money it will have given back. The caller has refused a bill with a
+ * The open correction that a refund of `ask.gross` on the advance `saleId` of a reopened bill, or
+ * of one being taken off, goes toward, checked for that refund: the advance's own when it has one,
+ * else a new one. The opening checks run over all the money it will have given back. The caller has refused a bill with a
  * refund pending.
  */
 export async function openReopenedAdvanceCorrection(

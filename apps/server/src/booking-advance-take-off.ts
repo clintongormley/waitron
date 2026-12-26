@@ -23,7 +23,7 @@ import { assertPaymentAllergyAnswered } from "./bill-payment-allergy.js";
 import { issueWhenFullyPaid } from "./bill-payment-settlement.js";
 import { checkTradingFor, findSubmission } from "./bill-payments.js";
 import { OUTSIDE_WAITRON } from "./give-back-read.js";
-import { OVERPAID_REFUND_REASON } from "./i18n/bill-refund.js";
+import { overpaidRefundReason } from "./i18n/bill-refund.js";
 import { giveCorrectionCash } from "./invoice-correction-cash.js";
 import { refuseWhileCorrectionOpen } from "./invoice-correction-legs.js";
 import { pinnedAt } from "./issue-moment.js";
@@ -220,11 +220,7 @@ export async function takeOffBookingAdvance(
       pinned,
       cfg,
       saleId(advanceSaleId),
-      {
-        submissionId,
-        gross: difference,
-        reason: OVERPAID_REFUND_REASON[cfg.locale.startsWith("es") ? "es" : "en"],
-      },
+      { submissionId, gross: difference, reason: overpaidRefundReason(cfg.locale) },
       { personId: operator.personId, authorization: approval },
     );
     await giveCorrectionCash(

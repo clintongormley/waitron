@@ -5,6 +5,7 @@ import { invoiceCorrections, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { hashSessionToken, tillSessions } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { OVERPAID_REFUND_REASON } from "./i18n/bill-refund.js";
 import * as pinCheck from "./pin-check-ahead.js";
 import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send, statusOf } from "./testing/bill-venue.js";
@@ -191,6 +192,14 @@ describe("Refund the difference on a booking's payment", () => {
       ]);
       expect((await bills.filedAs(filings[1]!.id)).kind).toContain(filed);
       expect(drawerJobs() - drawers).toBe(way === "cash" ? 1 : 0);
+      expect(
+        venue().db.all(sql`select c.reason,
+          c.created_at = p.received_at and c.ended_at = p.received_at as at_once,
+          (select count(*) from activity_log where subject_id = ${b.billId}
+            and kind = 'bill.booking_payment_difference_kept') as kept
+          from invoice_corrections c join bill_payments p using (submission_id)
+          where submission_id = ${submissionId}`),
+      ).toEqual([{ reason: OVERPAID_REFUND_REASON.es, at_once: 1, kept: 0 }]);
       await expectHeldAndDeclared(b, 600);
 
       const after = stored();
@@ -321,7 +330,7 @@ describe("Refund the difference on a booking's payment", () => {
     await expectHeldAndDeclared(b, 600);
   });
 
-  it("a device that takes no cash is refused Cash, writing nothing, and not Outside Waitron", async () => {
+  it("a device that takes no cash is refused only Cash, writing nothing", async () => {
     const b = await booked();
     venue().db.run(sql`update device_profiles set capabilities =
       (select json_group_array(value) from json_each(capabilities) where value <> 'take-cash')
@@ -333,9 +342,16 @@ describe("Refund the difference on a booking's payment", () => {
       await press(b, { ...ask, refundDifference: "cash" }, venue().cookieNoCard),
     ).toMatchObject({ status: 403, json: { code: "device.cash_not_allowed" } });
     expect(stored()).toEqual(before);
-    expect(
-      await press(b, { ...ask, refundDifference: "outside_waitron" }, venue().cookieNoCard),
-    ).toMatchObject({ status: 200, json: { status: "settled" } });
+    const override = { personId: venue().adminId, pin: "1234" };
+    for (const [bill, body] of [
+      [b, { ...ask, refundDifference: "outside_waitron" }],
+      [await booked(), { ...ask, keepDifference: true, override }],
+      [await booked("full", ["Side", "Snack"]), {}],
+    ] as const)
+      expect(await press(bill, body, venue().cookieNoCard)).toMatchObject({
+        status: 200,
+        json: { status: "settled" },
+      });
   });
 
   it.each([
