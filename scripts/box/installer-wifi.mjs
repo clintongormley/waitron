@@ -51,7 +51,7 @@ export function createInstallerWifi({
   }
   async function check() {
     if (!state || state.phase === "online") return null;
-    const route = await probe();
+    const route = await Promise.try(probe).catch(() => null);
     const own = candidate && route === candidate.ifname;
     if (!route || (own && state.phase !== "joined")) {
       step({ kind: "link", internet: false });
@@ -73,7 +73,7 @@ export function createInstallerWifi({
     }
     if (decision.action === "probe") {
       const result = await check();
-      if (!result && state.phase === "hotspot" && !hotspot.active()) await hotspot.open();
+      if (!result && state.phase === "hotspot" && !(await hotspot.running())) await hotspot.open();
       return result;
     }
     return null;
@@ -81,7 +81,8 @@ export function createInstallerWifi({
   async function start({ ssidHex, psk }) {
     if (state?.phase !== "hotspot" || !hotspot.active()) return null;
     const choice = hotspot.networks().find((item) => item.ssidHex === ssidHex);
-    if (!choice) throw new Error("network unavailable");
+    if (!choice)
+      throw Object.assign(new Error("network unavailable"), { code: "network.unavailable" });
     const fields = { ssidHex, keyMgmt: choice.security, psk, hidden: false };
     formatWifiRecord(fields);
     const { joinId } = step({ kind: "join-requested", ssidHex });
@@ -121,7 +122,10 @@ export function createInstallerWifi({
       serial(async () => {
         if (!state) return null;
         if (state.phase === "joined") {
-          const result = await check();
+          const result = await check().catch((error) => {
+            if (now() < state.deadlineMs) throw error;
+            return null;
+          });
           if (result) return result;
         }
         return advance(step({ kind: "tick" }));

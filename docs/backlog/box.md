@@ -670,10 +670,12 @@ the status page and the source-history floor on reinstall, still gated on A1042.
 
 **Installer Wi-Fi (A2480, row 9).** Connect `scripts/box/installer-wifi.mjs` to the remaining B3 work.
 Row 8 supplies `createInstallerWifi({probe})` with an internet check returning the working interface
-name or null. Call `find(requestId)` for each network request, `tick()` on the timer and
+name or null. Call `find(requestId)` for each network request. While it retries a working profile
+(up to a minute), keep calling `tick()` on the timer and
 `routeChanged()` on route changes. Pass any returned `online` event to the installer, including
 one returned by the phone's `join({ssidHex, psk})`. Row 10 checks `hotspotActive()` before inviting a phone to connect, reads `networkStatus()` and `networks()`
-and offers `rescan()`, which briefly disconnects the phone. Row 3 supplies the stick tools and
+and offers `rescan()`, which briefly disconnects the phone. Handle a rejected join for an unavailable
+network (`network.unavailable`) or invalid password (`wifi_record.network_invalid`). Row 3 supplies the stick tools and
 Avahi for waitron-instalar.local. Row 27 still needs to check isolation on hardware.
 
 Row 14 calls `handoff({root})` on the verified image before unmounting it. Only the working

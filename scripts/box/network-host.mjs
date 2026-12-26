@@ -51,7 +51,7 @@ export async function handleNetworkRequest(line, deps = {}) {
   }
 }
 
-export async function scanWifi(run, radio) {
+export async function scanWifi(run, radio, passwordOnly = false) {
   const bus = networkBus(run);
   const [before] = await bus.get(radio.path, `${NM}.Device.Wireless`, "LastScan");
   await run("nmcli", ["--wait", "10", "device", "wifi", "rescan", "ifname", radio.name]);
@@ -73,6 +73,7 @@ export async function scanWifi(run, radio) {
     if (!Array.isArray(ssid) || ssid.length === 0) continue;
     const ssidHex = Buffer.from(ssid).toString("hex");
     const security = rsn & 0x400 ? "sae" : (wpa | rsn) & 0x100 ? "wpa-psk" : "other";
+    if (passwordOnly && security === "other") continue;
     if (!networks.has(ssidHex) || networks.get(ssidHex).signal < signal)
       networks.set(ssidHex, { ssidHex, signal, security });
   }

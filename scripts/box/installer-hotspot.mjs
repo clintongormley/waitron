@@ -31,7 +31,6 @@ export function installerHotspot(run) {
     dns = false,
     choices = [];
   async function close() {
-    choices = [];
     if (dns) {
       try {
         await run("systemctl", ["stop", unit]);
@@ -46,6 +45,7 @@ export function installerHotspot(run) {
       }
       dns = false;
     }
+    choices = [];
     // Never lift isolation until NetworkManager has removed the access point.
     if (profile) {
       await run("nmcli", ["connection", "delete", "id", name]);
@@ -62,7 +62,7 @@ export function installerHotspot(run) {
       radio ??= await networkRadio(networkBus(run));
       if (!radio || !/^[a-zA-Z0-9_.-]+$/.test(radio.name)) return;
       const device = radio.name;
-      const list = await scanWifi(run, radio).catch(() => []);
+      const list = await scanWifi(run, radio, true).catch(() => []);
       await run("nft", [isolation(device)]);
       rules = true;
       await run("nmcli", [
@@ -111,7 +111,7 @@ export function installerHotspot(run) {
         "--dhcp-range=10.42.0.10,10.42.0.200,255.255.255.0,5m",
       ]);
       dns = true;
-      choices = list.filter((item) => item.security !== "other");
+      choices = list;
     } catch {
       await close();
     }
@@ -122,5 +122,10 @@ export function installerHotspot(run) {
     networks: () => choices.map((item) => ({ ...item })),
     device: () => radio?.name,
     active: () => dns,
+    async running() {
+      if (!dns) return false;
+      const result = await run("systemctl", ["is-active", unit]).catch(() => "");
+      return result.trim() === "active";
+    },
   };
 }
