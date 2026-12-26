@@ -1,3 +1,4 @@
+import { deep } from "../testing/department-receipt-app-fixture.js";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -260,6 +261,22 @@ it.each([[[]], [[{ ...kitchenAgent, active: false }]]])(
     await expect.poll(refusal).toBeNull();
   },
 );
+
+it("warns about queued jobs before adding a saved print agent again in Basque", async () => {
+  const { app } = await mountPrinterApp({
+    path: "/printers/view/agents",
+    respond: (url) =>
+      url === "/management-api/print-agents"
+        ? Promise.resolve(Response.json([{ ...kitchenAgent, active: false }]))
+        : undefined,
+  });
+  setLocale("eu-ES");
+  const root = printerScreen(app).shadowRoot!;
+  await userEvent.click(root.querySelector<HTMLElement>('[data-test="open-add-agent"]')!);
+  const warning = () => deep(document.body, "[data-test=retained-agents] p");
+  await expect.poll(warning).not.toBeNull();
+  expect(warning()!.textContent).toBe(basquePrinters["printers.add_agent_retained_hint"]);
+});
 
 it("keeps the agent address for Retry when its list read fails", async () => {
   let unavailable = true;

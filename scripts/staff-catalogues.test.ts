@@ -2186,7 +2186,7 @@ const topics: {
     base: localizedCodeText(MEDIA_CODE_MESSAGES, "gl-ES"),
   },
   {
-    name: "Basque Dashboard devices, profiles and print queue",
+    name: "Basque Dashboard devices, profiles, print agents and queue",
     english: deviceScreenWords(dashboardEnglish),
     base: deviceScreenWords(dashboardCatalogues["eu-ES"] ?? {}),
   },
@@ -3504,7 +3504,7 @@ function deviceScreenWords(strings: Strings): Strings {
     ...dashboardDevices(strings),
     ...Object.fromEntries(
       Object.entries(strings).filter(([key]) =>
-        /^printers\.(join_deny|job_|jobs_|queue_|queued_|delivered_|view_job|resend_job|filter_|move_|newer_jobs|older_jobs|preview_|reprint_|no_jobs|no_printout|printout_missing|row_actions|status$|title$|agents_tab|table_loading|link_unavailable|actions$|open$|test_page_hold_|test_page_reason_)/.test(
+        /^printers\.(agent_|agents_|add_printer$|add_agent|delete_agent|edit_agent|saved_agents|scan_agents|scan_loading|no_agents|join_|pairing_|name$|not_reported|last_seen|status_active|bluetooth_unavailable|job_|jobs_|queue_|queued_|delivered_|view_job|resend_job|filter_|move_|newer_jobs|older_jobs|preview_|reprint_|no_jobs|no_printout|printout_missing|row_actions|status$|title$|agents_tab|table_loading|link_unavailable|actions$|open$|test_page_hold_|test_page_reason_)/.test(
           key,
         ),
       ),

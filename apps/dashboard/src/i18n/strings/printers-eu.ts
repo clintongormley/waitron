@@ -1,3 +1,4 @@
+import { basqueDevices } from "./devices-eu.js";
 import { basqueSignInAndShell } from "./sign-in-shell-eu.js";
 import type { StringKey } from "../strings.js";
 import { basqueOrders } from "./orders-eu.js";
@@ -5,6 +6,61 @@ import { basqueOrders } from "./orders-eu.js";
 export const basquePrinters = {
   "printers.title": basqueSignInAndShell["nav.printers"],
   "printers.agents_tab": "Inprimatze-agenteak",
+  "printers.agents_title": "Inprimatze-agenteak",
+  "printers.agents_search": "Bilatu inprimatze-agenteak",
+  "printers.agents_help":
+    "Inprimatze-agenteak Waitronetik zure inprimagailuetara bidaltzen ditu inprimatze-lanak. Zerbitzari nagusiak eta ordezko zerbitzariek badute bana. Horregatik, lokal gehienetan ez da agenterik gehitu behar. Gehitu agente bat inprimagailua beste ordenagailu edo tableta batera konektatuta badago soilik. USB edo Bluetooth bidezko inprimagailuak konektatuta dagoen ordenagailuko edo tabletako agentea erabiltzen du. Edozein agentek erabil dezake sareko ordainagiri-inprimagailua. Bulegoko inprimagailuak hura gehitzean hautatu zenuen agentea erabiltzen du.",
+  "printers.add_printer": "Gehitu inprimagailu bat",
+  "printers.add_agent": "Gehitu agente bat",
+  "printers.edit_agent": "Editatu inprimatze-agentea",
+  "printers.no_agents": "Oraindik ez dago inprimatze-agenterik.",
+  "printers.agent_unavailable": "Inprimatze-agente hau jada ez dago erabilgarri.",
+  "printers.agent_runs_on": "Non exekutatzen den",
+  "printers.agent_this_box": "Zerbitzari hau",
+  "printers.agent_spare_box": "Ordezko zerbitzaria",
+  "printers.agent_main": "Nagusia",
+  "printers.agent_printers": "Eskura dituen inprimagailuak",
+  "printers.agent_bluetooth_on": "Aktibatuta",
+  "printers.agent_bluetooth_off": "Desaktibatuta",
+  "printers.agent_host": "Ostalaria",
+  "printers.agent_last_heard_from": "Azken konexioa",
+  "printers.name": basqueDevices["devices.name"],
+  "printers.not_reported": "Oraindik ez da jakinarazi",
+  "printers.status_active": "Aktibo",
+  "printers.last_seen": "Azken aldiz ikusita",
+  "printers.last_seen_by": "Azken aldiz ikusi duen agentea",
+  "printers.last_seen_never": basqueDevices["devices.last_seen_never"],
+  "printers.bluetooth_unavailable": "{agent}: {reason}",
+  "printers.bluetooth_unavailable.failed": "Agenteak ezin izan du Bluetooth konexioa egiaztatu.",
+  "printers.bluetooth_unavailable.dbus_unreachable":
+    "Agenteak ezin izan du Bluetoothak erabiltzen duen sistemako zerbitzuarekin konektatu.",
+  "printers.bluetooth_unavailable.no_controller": "Ez da Bluetooth egokigailurik aurkitu.",
+  "printers.bluetooth_unavailable.not_enabled": "Bluetootha ez dago aktibatuta.",
+  "printers.saved_agents": "Lehenago gehitutako inprimatze-agenteak",
+  "printers.add_agent_retained_hint":
+    "Gehitu soilik oraindik fidagarri deritzozun agentea. Berriro gehituz gero, ilaran dauden lanak inprima daitezke.",
+  "printers.delete_agent_heading": "«{name}» ezabatu nahi duzu?",
+  "printers.delete_agent_hint":
+    "Agente honen bidez soilik konektatzen diren inprimagailuek ezin izango dute inprimatu agentea berriro gehitu arte. Zerrendan jarraituko dute. Agente bera berriro gehituz gero, ilaran dauden lanak inprima daitezke.",
+  "printers.agent_step_open":
+    "Inprimagailura konektatutako ordenagailuan, ireki inprimatze-agentea konfiguratzeko orria helbide honetan: http://localhost:9110.",
+  "printers.agent_step_address": "Idatzi Waitron zerbitzari honen helbidea orri horretan:",
+  "printers.agent_step_match":
+    "Agentea behean agertzen denean, hautatu «{action}» eta sakatu konfigurazio-orrian ageri den zenbakia.",
+  "printers.scan_agents": "Bilatu inprimatze-agenteak",
+  "printers.scan_loading": "Bilatzen…",
+  "printers.pairing_hint":
+    "Leiho hau irekita dagoen bitartean, inprimatze-agente berriek parekatzea eska dezakete.",
+  "printers.pairing_closes": "Irekita: {time} itxiko da",
+  "printers.join_waiting_title": "Parekatzea eskatu duten inprimatze-agenteak",
+  "printers.join_asked": "Eskaera: {time}",
+  "printers.join_a_few_seconds_ago": "duela segundo batzuk",
+  "printers.join_none": "Ez dago parekatze-eskaerarik.",
+  "printers.join_review": basqueDevices["devices.pair"],
+  "printers.join_previously_denied": "Aurretik ukatua",
+  "printers.join_dialog_title": "Parekatu inprimatze-agente hau",
+  "printers.join_match_prompt": "Sakatu inprimatze-agentean ageri den zenbakia.",
+  "printers.join_choice_label": basqueDevices["devices.join_choice_label"],
   "printers.open": "Ireki",
   "printers.actions": "Ekintzak",
   "printers.table_loading": "Kargatzen…",
