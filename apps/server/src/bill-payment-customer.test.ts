@@ -1000,7 +1000,12 @@ it.each(["clock.unconfirmed", "clock.unusable", "bill.reopened"] as const)(
     expect(answer).toMatchObject({
       table: { bills: [{ billId, paid: false }], bill: { total: "23.00" } },
     });
-    if (!("lineIds" in answer)) throw new Error(JSON.stringify(answer));
+    if (
+      !("lineIds" in answer) ||
+      !Array.isArray(answer.lineIds) ||
+      typeof answer.lineIds[0] !== "string"
+    )
+      throw new Error(JSON.stringify(answer));
     expect(answer.lineIds).toHaveLength(1);
     expect(
       await venue.db
