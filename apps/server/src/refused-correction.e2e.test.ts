@@ -2,8 +2,9 @@ import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { expect, it, onTestFinished, vi } from "vitest";
+import { listAdjustmentReasons } from "@waitron/adjustments";
 import { recordCorrection } from "@waitron/core";
-import { incidents, readLiveSeriesIdTx, sales, taxpayer } from "@waitron/db";
+import { incidents, readLiveSeriesIdTx, readVenueClock, sales, taxpayer } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { VerifactuBackend } from "@waitron/fiscal-verifactu/src/backend.js";
 import { DEFAULT_SKIP_RETRY_MS, drain } from "@waitron/fiscal-verifactu/src/drain.js";
@@ -20,6 +21,7 @@ import { decimal, saleId as brandSaleId, seriesId } from "@waitron/shared";
 import { createFakeAeat } from "@waitron/verifactu/testing";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { createJobRunner } from "./job-runner.js";
+import { outstandingBills } from "./overpaid-bills.js";
 import { refusedCorrectionJob } from "./refused-correction-job.js";
 import { replacementDelivery } from "./replacement-delivery.js";
 import { gateSeatOnStartClock } from "./start-clock-gate.js";
@@ -550,6 +552,79 @@ it.each([
         by: opener ? venue.operatorId : null,
       },
     ]);
+  },
+);
+
+const replaceIt = (id: string) => press(id, "replacement-invoice");
+
+/** Staff give 10.00 of the paid receipt `id` back at the till. */
+async function giveTenBack(id: string) {
+  const [reason] = await inTx(venue, (tx) => listAdjustmentReasons(tx));
+  const ten = gb.ask("goodwill", "10.00");
+  const body = await gb.giveBackBody(venue, adminTill, id, ten, reason!.id);
+  const given = await send(venue.app, adminTill, "POST", `/api/transactions/${id}/give-back`, body);
+  expect(given.status, JSON.stringify(given.json)).toBe(200);
+}
+
+const TAKEN = { takenOff: "Croquettes", notServed: "Octopus" };
+const LEFT_ON = { takenOff: undefined, notServed: "Croquettes" };
+
+// Until the refused receipt is replaced, AEAT holds only what a correction took off it.
+it.each<[string, ((id: string) => Promise<unknown>)[], object, number, string[]]>([
+  ["replaced", [replaceIt], TAKEN, 1000, ["30.00", "20.00"]],
+  ["replaced after the close", [], TAKEN, 1000, ["0.00", "-10.00"]],
+  ["10.00 given back, then replaced", [giveTenBack, replaceIt], LEFT_ON, 0, ["20.00", "20.00"]],
+  ["replaced, then 10.00 given back", [replaceIt, giveTenBack], LEFT_ON, 0, ["20.00", "20.00"]],
+  [
+    "10.00 given back, then replaced after the close",
+    [giveTenBack],
+    LEFT_ON,
+    0,
+    ["-10.00", "-10.00"],
+  ],
+])(
+  "corrects once, for a dish never sent, a paid receipt AEAT refused: %s",
+  async (_, acts, alert, over, held) => {
+    await standIn().file();
+    await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
+    const aeat = standIn();
+    const party = await seatedWith(venue, "Octopus");
+    await addDish(venue, party, venue.offerFor("Croquettes"), "hold");
+    await fixture.payInCash(venue, party.tabId, "30.00");
+    const id = await gb.saleOf(venue, party.tabId);
+    await aeat.file(id);
+    for (const act of acts) await act(id);
+    await aeat.file();
+    const holds = [await aeat.holds()];
+    let day = Date.now() + 36 * 3_600_000;
+    const closeDay = async () => {
+      expect(await newDayCloseJob(venue, { at: new Date(day) }).pass()).toBeNull();
+      await aeat.file();
+      holds.push(await aeat.holds());
+      const bills = await inTx(venue, async (tx) =>
+        outstandingBills(tx, await readVenueClock(tx), new Date(day)),
+      );
+      expect(bills.find(({ bill }) => bill === party.tabId)?.cents ?? 0).toBe(over);
+      const alerts = venue.db
+        .all<{ params: string }>(
+          sql`select params from incidents where code = 'bill.closed_at_day_end'`,
+        )
+        .map(({ params }) => JSON.parse(params) as Record<string, unknown>)
+        .filter(({ orderId }) => orderId === party.tabId);
+      expect(alerts.map(({ takenOff, notServed }) => ({ takenOff, notServed }))).toEqual([alert]);
+      day += 86_400_000;
+    };
+
+    await closeDay();
+    if (!acts.includes(replaceIt)) await replaceIt(id);
+    await closeDay();
+
+    expect(holds).toEqual([...held, "20.00"]);
+    const corrections = venue.db.all(sql`with recursive issued(id) as (select ${id}
+      union select s.id from sales s join issued on s.corrects_sale_id = issued.id)
+      select total, restated_total as leaves from sales
+      where id in issued and restated_total is not null`);
+    expect(corrections).toEqual([{ total: -1000, leaves: 2000 }]);
   },
 );
 
