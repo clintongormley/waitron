@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { createAdjustmentReason, listAdjustmentReasons } from "@waitron/adjustments";
 import { sql } from "drizzle-orm";
@@ -188,7 +189,7 @@ describe("a close-of-day ticket's sale date", () => {
       const { zoneId } = await withTransaction(venue.db, (tx) =>
         offerProducts(tx, { zone: "counter", paidWhen: "ticket_then_pay" }),
       );
-      const id = await sentCounterOrder(venue, zoneId, ["Tarta"], { opened: MON_2200 });
+      const id = await sentCounterOrder(venue, zoneId, [TORTE], { opened: MON_2200 });
       await storeCash(venue, id, "18.00", MON_2230);
 
       expect((await closeAt(venue, id, at, dayStartedAt)).kind).toBe("issued");
@@ -235,7 +236,7 @@ describe("a close-of-day ticket's sale date", () => {
       const { zoneId } = await withTransaction(venue.db, (tx) =>
         offerProducts(tx, { zone: "counter", paidWhen: "ticket_then_pay" }),
       );
-      const id = await sentCounterOrder(venue, zoneId, ["Tarta"], { opened });
+      const id = await sentCounterOrder(venue, zoneId, [TORTE], { opened });
       await storeCash(venue, id, "20.00", paidAt);
 
       expect((await closeAt(venue, id, at, dayStartedAt)).kind).toBe("issued");
@@ -254,7 +255,7 @@ describe("a close-of-day ticket's sale date", () => {
     const { zoneId } = await withTransaction(venue.db, (tx) =>
       offerProducts(tx, { zone: "counter", paidWhen: "ticket_then_pay" }),
     );
-    const id = await sentCounterOrder(venue, zoneId, ["Tarta"], {
+    const id = await sentCounterOrder(venue, zoneId, [TORTE], {
       opened: MON_2200,
     });
     await storeCash(venue, id, paid, WED_1200);
@@ -287,7 +288,7 @@ describe("a close-of-day ticket's sale date", () => {
     const { zoneId } = await withTransaction(venue.db, (tx) =>
       offerProducts(tx, { zone: "counter", paidWhen: "ticket_then_pay" }),
     );
-    const id = await sentCounterOrder(venue, zoneId, ["Tarta"], { opened: MON_2200 });
+    const id = await sentCounterOrder(venue, zoneId, [TORTE], { opened: MON_2200 });
     await storeCash(venue, id, "15.00", MON_2230);
     await storeCash(venue, id, "3.00", WED_1200);
 
@@ -316,7 +317,7 @@ describe("a close-of-day ticket's sale date", () => {
         async (tx) => (await createAdjustmentReason(tx, REASONS.complaint)).id,
       );
       const order = async () => {
-        const id = await sentCounterOrder(venue, zoneId, ["Tarta"], { opened: MON_2200 });
+        const id = await sentCounterOrder(venue, zoneId, [TORTE], { opened: MON_2200 });
         const app = venue.appAt(clockAt(MON_2230));
         await takeCashContribution({ ...venue, app }, id, "16.20", true);
         await holdTenPercent(venue, complaint, id);
@@ -348,7 +349,7 @@ describe("a close-of-day ticket's sale date", () => {
       offerProducts(tx, { zone: "counter", paidWhen: "ticket_then_pay" }),
     );
     const order = async () => {
-      const id = await sentCounterOrder(venue, zoneId, ["Tarta"], { opened: MON_2200 });
+      const id = await sentCounterOrder(venue, zoneId, [TORTE], { opened: MON_2200 });
       const later = await storeCash(venue, id, "5.00", "2026-03-18T11:00:00.000Z");
       await refundCashAsManager(venue, id, later, "5.00");
       await storeCash(venue, id, "18.00", MON_2230);
@@ -397,10 +398,10 @@ describe("a close-of-day ticket's sale date", () => {
           let id: string;
           if (place === "counter")
             id = sent
-              ? await sentCounterOrder(venue, zoneId, ["Tarta"], { opened: MON_2200 })
-              : await heldCounterOrder(venue, zoneId, ["Tarta"], MON_2200);
+              ? await sentCounterOrder(venue, zoneId, [TORTE], { opened: MON_2200 })
+              : await heldCounterOrder(venue, zoneId, [TORTE], MON_2200);
           else {
-            id = (await (sent ? seatedWith : seatedHeldWith)(venue, "Tarta")).tabId;
+            id = (await (sent ? seatedWith : seatedHeldWith)(venue, TORTE)).tabId;
             openedAt(venue, id, MON_2200);
           }
           if (money === "cash") await storeCash(venue, id, "18.00", MON_2230);
@@ -444,7 +445,7 @@ describe("a close-of-day ticket's sale date", () => {
   it("is a table's day end when it was paid after that day, with or without a dish never sent", async () => {
     const venue = await provisionBillVenue(suite.db);
     for (const seat of [seatedWith, seatedHeldWith]) {
-      const { tabId } = await seat(venue, "Tarta");
+      const { tabId } = await seat(venue, TORTE);
       openedAt(venue, tabId, MON_2200);
       await storeCash(venue, tabId, "18.00", "2026-03-18T11:00:00.000Z");
 
@@ -458,7 +459,7 @@ describe("a close-of-day ticket's sale date", () => {
 });
 
 describe("a sent Counter order at 0.00 that took a payment", () => {
-  /** A free Tarta and Croquettes at 10.00, sent on Monday, on a venue whose clock stands at 22:30. */
+  /** A free Torte and Croquettes at 10.00, sent on Monday, on a venue whose clock stands at 22:30. */
   async function tartaGivenAway(): Promise<{ venue: BillVenue; id: string }> {
     const provisioned = await provisionBillVenue(suite.db);
     const clock = clockAt(MON_2230);
@@ -466,7 +467,7 @@ describe("a sent Counter order at 0.00 that took a payment", () => {
     const { zoneId } = await withTransaction(venue.db, (tx) =>
       offerProducts(tx, { zone: "counter", paidWhen: "ticket_then_pay" }),
     );
-    const id = await sentCounterOrder(venue, zoneId, ["Tarta", "Croquettes"], {
+    const id = await sentCounterOrder(venue, zoneId, [TORTE, "Croquettes"], {
       opened: MON_2200,
       givenAway: [1],
     });
@@ -570,7 +571,7 @@ describe("a bill with a dish never sent", () => {
     ["that owes, while its advance is being given back", false],
   ])("leaves a table open %s", async (_, givenBack) => {
     const { venue } = await venueAtMonday();
-    const { tabId } = await seatedHeldWith(venue, "Tarta");
+    const { tabId } = await seatedHeldWith(venue, TORTE);
     openedAt(venue, tabId, MON_2200);
     await takeCashContribution(venue, tabId, "5.00", true);
     const correctionId = await openAdvanceCorrection(venue, tabId);
@@ -590,7 +591,7 @@ describe("a bill with a dish never sent", () => {
 
   it("settles a paid Counter order when its last payment was taken", async () => {
     const { venue, zoneId } = await venueAtMonday();
-    const id = await heldCounterOrder(venue, zoneId, ["Tarta"], MON_2200);
+    const id = await heldCounterOrder(venue, zoneId, [TORTE], MON_2200);
     await storeCash(venue, id, "15.00", MON_2230);
     await storeCash(venue, id, "3.00", WED_1200);
 
@@ -611,7 +612,7 @@ describe("a bill with a dish never sent", () => {
     const { zoneId } = await withTransaction(venue.db, (tx) =>
       offerProducts(tx, { zone: "counter", paidWhen: "ticket_then_pay" }),
     );
-    const id = await heldCounterOrder(venue, zoneId, ["Tarta"], MON_2200);
+    const id = await heldCounterOrder(venue, zoneId, [TORTE], MON_2200);
     await seedGivenAwayLine(venue, id, 1);
     await refundCashAsManager(venue, id, await storeCash(venue, id, "5.00", MON_2230), "5.00");
     const path = `/api/working-orders/${id}/payments`;
@@ -632,7 +633,7 @@ describe("a bill with a dish never sent", () => {
 
   it("hands over a sent Counter order that an advance covers", async () => {
     const { venue, zoneId } = await venueAtMonday();
-    const id = await sentCounterOrder(venue, zoneId, ["Tarta", "Croquettes"], { opened: MON_2200 });
+    const id = await sentCounterOrder(venue, zoneId, [TORTE, "Croquettes"], { opened: MON_2200 });
     await takeCashContribution(venue, id, "20.00", true);
     await withTransaction(venue.db, (tx) =>
       saveCounterAddition(tx, venue, venue.operatorId, id, venue.offerFor("Croquettes")),

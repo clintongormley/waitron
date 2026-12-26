@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
@@ -99,7 +100,7 @@ const oldOrder = (values: Partial<typeof workingOrders.$inferInsert> = {}) =>
 
 /** Seats a party for the booking by the module's own seat. */
 async function seatedOn(bookingId: string) {
-  const party = await seatedWith(venue, "Tarta");
+  const party = await seatedWith(venue, TORTE);
   await inTx(venue, async (tx) => {
     await tx.update(bookings).set({ tableId: party.tableId }).where(eq(bookings.id, bookingId));
     await BOOKINGS_FLOOR_ANNOTATIONS.seating!.open(
@@ -149,7 +150,7 @@ describe("one row for each visit", () => {
 
   it("a booking to come is a row with its payments, found by a payment's own number too", async () => {
     const find = await finder();
-    const { tableId } = await seatedWith(venue, "Tarta");
+    const { tableId } = await seatedWith(venue, TORTE);
     const id = await book({ tableId, notes: "Window" });
     const saleId = await deposit(id, tableId);
     const { rows } = await find("marta 612345678");
@@ -386,7 +387,7 @@ describe("who may see what", () => {
     expect(await found(venue.supervisorDashboard)).toEqual([finished, today, open].sort());
     expect(await found(venue.staffDashboard)).toEqual([today, open].sort());
     await suite.db.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, Madrid" });
-    const { tableId } = await seatedWith(venue, "Tarta");
+    const { tableId } = await seatedWith(venue, TORTE);
     const saleId = await deposit(await book({ tableId }), tableId, "full");
     const { rows } = await find(ACME.taxId, venue.supervisorDashboard);
     expect(rows).toMatchObject([{ id: saleId, customer: { name: ACME.legalName } }]);
@@ -499,7 +500,7 @@ it("a sale is saved while a search is open", async () => {
     const kept = new Promise<"kept waiting">((resolve) => {
       late = setTimeout(() => resolve("kept waiting"), 5_000);
     });
-    const saved = placedIssuedBill(venue, "Tarta");
+    const saved = placedIssuedBill(venue, TORTE);
     expect(await Promise.race([saved, kept])).not.toBe("kept waiting");
   } finally {
     clearTimeout(late);

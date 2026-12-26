@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { eq, sql } from "drizzle-orm";
@@ -161,38 +162,38 @@ async function reopenedOf(party: Party): Promise<string> {
 /** Each kind of bill Pay for items is asked on, made fresh: the party and the bill paid from. */
 const SOURCES: Record<string, () => Promise<{ party: Party; billId: string }>> = {
   "a printed full invoice": async () => {
-    const party = await printedFull("Tarta", "House salad");
+    const party = await printedFull(TORTE, "House salad");
     return { party, billId: party.tabId };
   },
   "a printed receipt": async () => {
-    const party = await seatedWith(venue, "Tarta", "House salad");
+    const party = await seatedWith(venue, TORTE, "House salad");
     await fixture.printed(venue, party);
     return { party, billId: party.tabId };
   },
   "a bill reopened from a printed full invoice": async () => {
-    const party = await printedFull("Tarta", "House salad");
+    const party = await printedFull(TORTE, "House salad");
     return { party, billId: await reopenedOf(party) };
   },
   "a bill reopened from a printed full invoice, switched to a receipt": async () => {
-    const party = await printedFull("Tarta", "House salad");
+    const party = await printedFull(TORTE, "House salad");
     const billId = await reopenedOf(party);
     await chooseReceipt(billId);
     return { party, billId };
   },
   "a bill reopened from a printed receipt": async () => {
-    const party = await seatedWith(venue, "Tarta", "House salad");
+    const party = await seatedWith(venue, TORTE, "House salad");
     await fixture.printed(venue, party);
     return { party, billId: await reopenedOf(party) };
   },
   "a bill reopened from a printed receipt, switched to a full invoice": async () => {
-    const party = await seatedWith(venue, "Tarta", "House salad");
+    const party = await seatedWith(venue, TORTE, "House salad");
     await fixture.printed(venue, party);
     const billId = await reopenedOf(party);
     await chooseFullInvoice(venue, billId);
     return { party, billId };
   },
   "an open bill never printed, set for a full invoice": async () => {
-    const party = await seatedWith(venue, "Tarta", "House salad");
+    const party = await seatedWith(venue, TORTE, "House salad");
     await chooseFullInvoice(venue, party.tabId);
     return { party, billId: party.tabId };
   },
@@ -257,7 +258,7 @@ describe("the bill list's mark and the invoice choice follow what Pay for items 
 
 describe("Pay for items on a printed full invoice", () => {
   it("corrects the invoice down by an R4 substitution and issues a full invoice to the same customer", async () => {
-    const party = await printedFull("Tarta", "House salad");
+    const party = await printedFull(TORTE, "House salad");
     const invoice = await fixture.invoiceOf(venue, party.tabId);
     const salad = await dishOf(party.tabId, "House salad");
 
@@ -281,7 +282,7 @@ describe("Pay for items on a printed full invoice", () => {
   });
 
   it("with a receipt asked for, the person paid out gets a receipt", async () => {
-    const party = await printedFull("Tarta", "House salad");
+    const party = await printedFull(TORTE, "House salad");
 
     const paid = await payItems(
       party.tabId,
@@ -293,7 +294,7 @@ describe("Pay for items on a printed full invoice", () => {
   });
 
   it("with another customer, the full invoice names that customer", async () => {
-    const party = await printedFull("Tarta", "House salad");
+    const party = await printedFull(TORTE, "House salad");
 
     const paid = await payItems(
       party.tabId,
@@ -307,7 +308,7 @@ describe("Pay for items on a printed full invoice", () => {
   });
 
   it("on a bill reopened from a printed full invoice the choice is taken too", async () => {
-    const party = await printedFull("Tarta", "House salad");
+    const party = await printedFull(TORTE, "House salad");
     const reopened = await fixture.split(venue, party.tabId, venue.cookie);
     expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
     const billId = reopened.json.billId as string;
@@ -322,8 +323,8 @@ describe("Pay for items on a printed full invoice", () => {
   });
 
   it("the table's bills say which bills' items start as a full invoice, after they move to another table too", async () => {
-    const fromFull = await printedFull("Tarta", "House salad");
-    const fromReceipt = await seatedWith(venue, "Tarta", "House salad");
+    const fromFull = await printedFull(TORTE, "House salad");
+    const fromReceipt = await seatedWith(venue, TORTE, "House salad");
     await fixture.printed(venue, fromReceipt);
     expect(await listedBill(fromFull.tabId)).toMatchObject({ itemsStartAsFullInvoice: true });
     const full = await reopenedOf(fromFull);
@@ -376,7 +377,7 @@ describe("Pay for items on a printed full invoice", () => {
     /** A party of `count` bills each printed as a full invoice, and `count` of them reopened. */
     const party = async (count: number) => {
       const names = Array.from({ length: count * 2 }, (_, i) =>
-        i % 2 === 0 ? "Tarta" : "House salad",
+        i % 2 === 0 ? TORTE : "House salad",
       );
       const seated = await seatedWith(venue, ...names);
       const lines = await fixture.dishesOf(venue, seated.tabId);
@@ -440,10 +441,10 @@ describe("Pay for items on a printed full invoice", () => {
         prepare.mockRestore();
       }
     };
-    const open = await seatedWith(venue, "Tarta", "House salad");
-    const reopened = await printedFull("Tarta", "House salad");
+    const open = await seatedWith(venue, TORTE, "House salad");
+    const reopened = await printedFull(TORTE, "House salad");
     await chooseFullInvoice(venue, await reopenedOf(reopened));
-    const printed = await printedFull("Tarta", "House salad");
+    const printed = await printedFull(TORTE, "House salad");
 
     expect({
       open: await reissueReads(open.partyId),
@@ -453,7 +454,7 @@ describe("Pay for items on a printed full invoice", () => {
   });
 
   it("refuses a choice on an ordinary open bill, even one set for a full invoice", async () => {
-    const party = await seatedWith(venue, "Tarta", "House salad");
+    const party = await seatedWith(venue, TORTE, "House salad");
     await chooseFullInvoice(venue, party.tabId);
     const before = fixture.written(venue);
 
@@ -471,7 +472,7 @@ describe("Pay for items on a printed full invoice", () => {
   });
 
   it("refuses a choice on a printed receipt, on a bill reopened from one and on its preview, writing nothing", async () => {
-    const party = await seatedWith(venue, "Tarta", "House salad");
+    const party = await seatedWith(venue, TORTE, "House salad");
     await fixture.printed(venue, party);
     const choice = { invoice: { invoiceType: "F1", recipient: OTHER } };
     const refusedAsInvalid = (answer: Answer) =>
@@ -503,7 +504,7 @@ describe("Pay for items on a printed full invoice", () => {
   });
 
   it("an invalid customer moves nothing and asks the reader for no card", async () => {
-    const party = await printedFull("Tarta", "House salad");
+    const party = await printedFull(TORTE, "House salad");
     const collect = vi.spyOn(venue.card, "collect");
 
     await fixture.expectRefused(
@@ -532,7 +533,7 @@ describe("Pay for items on a printed full invoice", () => {
   });
 
   it("a resend of a submission that emailed its full invoice answers as the first did, though the mail settings can no longer be read", async () => {
-    const party = await printedFull("Tarta", "House salad");
+    const party = await printedFull(TORTE, "House salad");
     const body = await itemBody(party, party.tabId, "House salad", {
       invoice: {
         invoiceType: "F1",
@@ -562,7 +563,7 @@ describe("Pay for items on a printed full invoice", () => {
   });
 
   it("an emailed full invoice whose mail check fails moves nothing", async () => {
-    const party = await printedFull("Tarta", "House salad");
+    const party = await printedFull(TORTE, "House salad");
 
     await fixture.expectRefused(
       venue,
@@ -586,7 +587,7 @@ describe("Pay for items on a printed full invoice", () => {
   });
 
   it("a resend whose mail check fails after the first send recorded the payment answers as the first did", async () => {
-    const party = await printedFull("Tarta", "House salad");
+    const party = await printedFull(TORTE, "House salad");
     const body = await itemBody(party, party.tabId, "House salad", {
       invoice: {
         invoiceType: "F1",
@@ -629,7 +630,7 @@ describe("Pay for items on a printed full invoice", () => {
   });
 
   it("an emailed full invoice with no working mail moves nothing and asks the reader for no card", async () => {
-    const party = await printedFull("Tarta", "House salad");
+    const party = await printedFull(TORTE, "House salad");
     const collect = vi.spyOn(venue.card, "collect");
 
     await fixture.expectRefused(
@@ -656,7 +657,7 @@ describe("Pay for items on a printed full invoice", () => {
   });
 
   it("a resend of the same submission with another choice is refused", async () => {
-    const party = await printedFull("Tarta", "House salad");
+    const party = await printedFull(TORTE, "House salad");
     const body = await itemBody(party, party.tabId, "House salad");
     const first = await payItems(party.tabId, body);
     expect(first.status, JSON.stringify(first.json)).toBe(200);
@@ -670,7 +671,7 @@ describe("Pay for items on a printed full invoice", () => {
   });
 
   it("a receipt over the simplified-invoice limit is refused, by the preview too, as a receipt payment is", async () => {
-    const party = await printedFull("Tarta", "House salad");
+    const party = await printedFull(TORTE, "House salad");
     const receipt = { invoice: { invoiceType: "F2" } };
 
     await withSimplifiedInvoiceLimit(venue, "10.00", async (app) => {
@@ -703,9 +704,9 @@ describe("Pay for items on a printed full invoice", () => {
 describe("where Pay for items sends the correction of a printed full invoice", () => {
   const mailApp = () => venue.appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
 
-  /** A full invoice for a Tarta and a House salad sent only as `way`. */
+  /** A full invoice for a Torte and a House salad sent only as `way`. */
   async function sentOnly(...way: [Parameters<typeof markDelivered>[2], ("sent" | "failed")?]) {
-    const party = await printedFull("Tarta", "House salad");
+    const party = await printedFull(TORTE, "House salad");
     const invoice = await fixture.invoiceOf(venue, party.tabId);
     forgetPrints(venue, invoice.id);
     await markDelivered(venue, invoice.id, ...way);

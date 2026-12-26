@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { scanTable } from "./testing/guest-scan.js";
 import { mockRowIdOrder } from "./testing/descending-ids.js";
 import { seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
@@ -1687,7 +1688,7 @@ describe("MOVED notices after a table action", () => {
     const lewis = await seat(v, m7);
     await order(v, anna.tabId, "Paella", "Burger");
     const b2 = await splitOff(anna.partyId, anna.tabId, [2]);
-    await order(v, lewis.tabId, "Tarta");
+    await order(v, lewis.tabId, TORTE);
     const annaNotices = noticesOn([anna.tabId, b2]);
     const lewisNotices = noticesOn([lewis.tabId]);
 
@@ -1719,7 +1720,7 @@ describe("MOVED notices after a table action", () => {
     const anna = await seat(v, m4);
     const lewis = await seat(v, m7);
     await order(v, anna.tabId, "Burger");
-    await order(v, lewis.tabId, "Tarta");
+    await order(v, lewis.tabId, TORTE);
     const lewisNotices = noticesOn([lewis.tabId]);
 
     const moving = await opts(anna.partyId, lewis.partyId);
@@ -1798,7 +1799,7 @@ describe("a request read against a party that has since left the target table", 
       const leaving = await opts(target.partyId);
       await act((tx) => moveGuests(tx, v.cfg, target.partyId, m9, leaving));
       const stranger = await seat(v, m7);
-      await order(v, stranger.tabId, "Tarta");
+      await order(v, stranger.tabId, TORTE);
       // The probe: without this the stale revision would be refused whichever party it named.
       expect(await revisionOf(v, stranger.partyId)).toBe(stale.expectedOtherPartyRevision);
 
@@ -1813,7 +1814,7 @@ describe("a request read against a party that has since left the target table", 
         code: "party.out_of_date",
         params: { partyId: target.partyId, revision: await revisionOf(v, target.partyId) },
       });
-      expect((await linesOf(v, stranger.tabId)).map((l) => l.name)).toEqual(["Tarta"]);
+      expect((await linesOf(v, stranger.tabId)).map((l) => l.name)).toEqual(["Torte"]);
     });
 
     it(`${name}: refuses it when the table is now free`, async () => {
@@ -2181,7 +2182,7 @@ describe("A803 no main bill (join)", () => {
     const anna = await seat(v, m4);
     const lewis = await seat(v, m7);
     await order(v, anna.tabId, "Burger");
-    await order(v, lewis.tabId, "Tarta");
+    await order(v, lewis.tabId, TORTE);
     const before = noticesOn([anna.tabId, lewis.tabId]);
 
     const moving = await opts(anna.partyId, lewis.partyId);
@@ -2199,7 +2200,7 @@ describe("A803 no main bill (join)", () => {
     const anna = await seat(v, m4);
     const lewis = await seat(v, m7);
     await order(v, anna.tabId, "Burger");
-    await order(v, lewis.tabId, "Tarta");
+    await order(v, lewis.tabId, TORTE);
     const before = noticesOn([anna.tabId, lewis.tabId]);
 
     const moving = await opts(anna.partyId, lewis.partyId);
@@ -2403,7 +2404,7 @@ describe("A803 split", () => {
     const anna = await seat(v, m4);
     await joinFree(anna.partyId, m5);
     await order(v, anna.tabId, "Burger");
-    await sendGroups(anna.partyId, [{ names: ["Flan", "Tarta"], release: "hold" }], anna.tabId);
+    await sendGroups(anna.partyId, [{ names: ["Flan", TORTE], release: "hold" }], anna.tabId);
     const b2 = await splitOff(anna.partyId, anna.tabId, [2]);
     const b3 = await splitOff(anna.partyId, anna.tabId, [3]);
     const source = (await lineRows(b2))[0]!.groupId!;
@@ -2518,7 +2519,7 @@ describe("A803 split", () => {
     );
     for (const [billId, dish] of [
       [b2, "Flan"],
-      [b3, "Tarta"],
+      [b3, TORTE],
     ] as const) {
       await act((tx) =>
         addTabRound(tx, v.cfg, billId, [
@@ -2576,7 +2577,7 @@ describe("A803 split", () => {
   it("two whole bills with held dishes move each bill's own open draft with its own expected edit", async () => {
     const { anna, m5, b1, b2, b3 } = await threeBills("A803 Drafts");
     await sendGroups(anna.partyId, [{ names: ["Flan"], release: "hold" }], b2);
-    await sendGroups(anna.partyId, [{ names: ["Tarta"], release: "hold" }], b3);
+    await sendGroups(anna.partyId, [{ names: [TORTE], release: "hold" }], b3);
     for (const [billId, dish] of [
       [b1, "Water"],
       [b2, "Paella"],
@@ -2954,7 +2955,7 @@ describe("A803 split", () => {
                     { listId: extras.toppings, picks: [{ productId: extras.cheese, quantity: 1 }] },
                   ],
                 },
-                { menuItemId: v.item("Tarta"), quantity: "1" },
+                { menuItemId: v.item(TORTE), quantity: "1" },
               ],
               release: "fire",
             },
@@ -2964,7 +2965,7 @@ describe("A803 split", () => {
         }),
       );
       const topped = await lineOn(b1, "Topped burger");
-      const cake = await lineOn(b1, "Tarta");
+      const cake = await lineOn(b1, TORTE);
       const preparing = (await kitchenRows(b1)).find(
         (item) => item.workingOrderLineId === topped.id,
       )!;
@@ -2980,8 +2981,8 @@ describe("A803 split", () => {
       const family = (await lineRows(b1)).filter(
         (line) => movedIds.includes(line.id) || movedIds.includes(line.parentLineId ?? ""),
       );
-      expect(family.map((line) => line.name)).toEqual(["Topped burger", "Cheese", "Tarta"]);
-      const servedCakeQuantity = (await lineOn(b1, "Tarta")).servedQuantity;
+      expect(family.map((line) => line.name)).toEqual(["Topped burger", "Cheese", "Torte"]);
+      const servedCakeQuantity = (await lineOn(b1, TORTE)).servedQuantity;
       const sourceOrderNumber = (await billRow(v, b1)).orderNumber;
       const kitchen = (await kitchenRows(b1))
         .filter((item) => movedIds.includes(item.workingOrderLineId!))
@@ -3019,7 +3020,7 @@ describe("A803 split", () => {
       expect(await activeTablesOf(v, anna.partyId)).toEqual([m4]);
       const arrived = await lineRows(newBill);
       expect(arrived.map(leftAsItWas)).toEqual(family.map(leftAsItWas));
-      expect((await lineOn(newBill, "Tarta")).servedQuantity).toBe(servedCakeQuantity);
+      expect((await lineOn(newBill, TORTE)).servedQuantity).toBe(servedCakeQuantity);
       expect(servedCakeQuantity).toBeGreaterThan(0);
       expect(
         (await kitchenRows(newBill)).map((item) => ({ ...item, workingOrderId: null })),
@@ -3206,11 +3207,11 @@ describe("A803 split", () => {
       const anna = await seat(v, m4);
       await joinFree(anna.partyId, m5);
       await sendGroups(anna.partyId, [{ names: ["Burger"], release: "fire" }], anna.tabId);
-      await sendGroups(anna.partyId, [{ names: ["Flan", "Tarta"], release: "hold" }], anna.tabId);
+      await sendGroups(anna.partyId, [{ names: ["Flan", TORTE], release: "hold" }], anna.tabId);
       const b1 = anna.tabId;
       const burger = await lineOn(b1, "Burger");
       const flan = await lineOn(b1, "Flan");
-      const cake = await lineOn(b1, "Tarta");
+      const cake = await lineOn(b1, TORTE);
       const source = flan.groupId!;
       const firedSource = burger.groupId!;
       const firedBy = await seedPerson(v.db, { displayName: "Burger firer" });
@@ -3241,7 +3242,7 @@ describe("A803 split", () => {
       ).toEqual([{ firedBy }]);
       expect((await lineOn(newBill, "Flan")).groupId).toBe(copy!.id);
       expect(copy!.id).not.toBe(source);
-      expect((await lineOn(b1, "Tarta")).groupId).toBe(source);
+      expect((await lineOn(b1, TORTE)).groupId).toBe(source);
       expect((await groupsOf(anna.partyId)).find((group) => group.id === source)!.state).toBe(
         "held",
       );
@@ -3353,7 +3354,7 @@ describe("A803 split", () => {
       const { anna, m5, b1, b2 } = await threeBills("A803 Marks");
       await order(v, b1, "Water");
       await act((tx) =>
-        addTabRound(tx, v.cfg, b2, [{ menuItemId: v.item("Tarta"), quantity: "1", hold: true }]),
+        addTabRound(tx, v.cfg, b2, [{ menuItemId: v.item(TORTE), quantity: "1", hold: true }]),
       );
       await act((tx) =>
         writePartyAllergy(

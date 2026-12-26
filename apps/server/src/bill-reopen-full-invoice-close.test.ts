@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq, or, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -204,8 +205,8 @@ describe("closing a reopened full invoice", () => {
   });
 
   it("files one R4 by substitution, then a new full invoice to the same customer, when dishes moved and none changed", async () => {
-    const { party, billId, invoiceId } = await reopenedFullInvoice("Steak", "House salad", "Tarta");
-    const other = await moveToNewBill(party, "Tarta");
+    const { party, billId, invoiceId } = await reopenedFullInvoice("Steak", "House salad", TORTE);
+    const other = await moveToNewBill(party, TORTE);
     const before = lastSaleRowid();
 
     ok(await printBill(venue, party, other));
@@ -230,14 +231,14 @@ describe("closing a reopened full invoice", () => {
         recordType: "F1",
       }),
     ]);
-    expect(linesOf(filed[0]!.id)).toEqual([{ name: "Tarta", gross: -1800 }]);
+    expect(linesOf(filed[0]!.id)).toEqual([{ name: "Torte", gross: -1800 }]);
     expect(reopeningOf(billId)).toEqual({ closedHow: "split", corrective: filed[0]!.id });
     expect(await dishesOnTwoLiveDocuments(billId, other)).toEqual([]);
   });
 
   it("issues the moved dishes' bill as a receipt when staff change its invoice before it issues", async () => {
-    const { party, billId, invoiceId } = await reopenedFullInvoice("Steak", "House salad", "Tarta");
-    const other = await moveToNewBill(party, "Tarta");
+    const { party, billId, invoiceId } = await reopenedFullInvoice("Steak", "House salad", TORTE);
+    const other = await moveToNewBill(party, TORTE);
     const [moved] = venue.db.select().from(workingOrders).where(eq(workingOrders.id, other)).all();
     expect(moved).toMatchObject({ invoiceType: "F1", recipientTaxId: customerOf(invoiceId) });
     ok(
@@ -261,8 +262,8 @@ describe("closing a reopened full invoice", () => {
   });
 
   it("files one R1 by substitution when an amount changed and a dish moved in one reopening", async () => {
-    const { party, billId, invoiceId } = await reopenedFullInvoice("Steak", "House salad", "Tarta");
-    const other = await moveToNewBill(party, "Tarta");
+    const { party, billId, invoiceId } = await reopenedFullInvoice("Steak", "House salad", TORTE);
+    const other = await moveToNewBill(party, TORTE);
     await giveAway(billId, "House salad");
     const before = lastSaleRowid();
 
@@ -317,7 +318,7 @@ describe("closing a reopened full invoice", () => {
 
   it("files an R1 by differences when an earlier correction was by differences and dishes only moved", async () => {
     const { party, billId, invoiceId } = await reopenedFullInvoiceCorrectedByDifferences();
-    const other = await moveToNewBill(party, "Tarta");
+    const other = await moveToNewBill(party, TORTE);
     const before = lastSaleRowid();
 
     ok(await printBill(venue, party, other));
@@ -341,7 +342,7 @@ describe("closing a reopened full invoice", () => {
         recordType: "F1",
       }),
     ]);
-    expect(linesOf(filed[0]!.id)).toEqual([{ name: "Tarta", gross: -1300 }]);
+    expect(linesOf(filed[0]!.id)).toEqual([{ name: "Torte", gross: -1300 }]);
     expect(await dishesOnTwoLiveDocuments(billId, other)).toEqual([]);
   });
 
@@ -383,7 +384,7 @@ describe("closing a reopened full invoice another document replaced", () => {
   it("files only what changed on an invoice Change customer moved, whose earlier close added a dish", async () => {
     const { billId, movedId } = await movedAfterOctopusAdded();
     ok(await reopenInPlace(venue, billId));
-    await giveAway(billId, "Tarta");
+    await giveAway(billId, TORTE);
     const before = lastSaleRowid();
 
     ok(await closeReopened(billId));
@@ -398,16 +399,16 @@ describe("closing a reopened full invoice another document replaced", () => {
         correctionKind: "S",
       }),
     ]);
-    expect(linesOf(filed[0]!.id)).toEqual([{ name: "Tarta", gross: -1800 }]);
+    expect(linesOf(filed[0]!.id)).toEqual([{ name: "Torte", gross: -1800 }]);
   });
 
   it("files an R4 by substitution, then a new full invoice, when dishes only moved off an invoice Change customer moved", async () => {
-    const party = await seatedWith(venue, "Steak", "House salad", "Tarta");
+    const party = await seatedWith(venue, "Steak", "House salad", TORTE);
     await fixture.chooseFullInvoice(venue, party.tabId);
     await printed(venue, party);
     const movedId = await moveTo({ venue }, await fixture.saleOf(venue, party.tabId));
     ok(await reopenInPlace(venue, party.tabId));
-    const other = await moveToNewBill(party, "Tarta");
+    const other = await moveToNewBill(party, TORTE);
     const before = lastSaleRowid();
 
     ok(await printBill(venue, party, other));
@@ -431,7 +432,7 @@ describe("closing a reopened full invoice another document replaced", () => {
         recordType: "F1",
       }),
     ]);
-    expect(linesOf(filed[0]!.id)).toEqual([{ name: "Tarta", gross: -1800 }]);
+    expect(linesOf(filed[0]!.id)).toEqual([{ name: "Torte", gross: -1800 }]);
     expect(reopeningOf(party.tabId)).toEqual({ closedHow: "split", corrective: filed[0]!.id });
     expect(await dishesOnTwoLiveDocuments(party.tabId, other)).toEqual([]);
   });
@@ -457,7 +458,7 @@ describe("closing a reopened full invoice another document replaced", () => {
 
   it("files an R4 by substitution, then a new full invoice, when dishes only moved off a replaced invoice", async () => {
     const { party, replacementId } = await reopenedReplacement();
-    const other = await moveToNewBill(party, "Tarta");
+    const other = await moveToNewBill(party, TORTE);
     const before = lastSaleRowid();
 
     ok(await printBill(venue, party, other));
@@ -481,14 +482,14 @@ describe("closing a reopened full invoice another document replaced", () => {
         recordType: "F1",
       }),
     ]);
-    expect(linesOf(filed[0]!.id)).toEqual([{ name: "Tarta", gross: -1800 }]);
+    expect(linesOf(filed[0]!.id)).toEqual([{ name: "Torte", gross: -1800 }]);
     expect(reopeningOf(party.tabId)).toEqual({ closedHow: "split", corrective: filed[0]!.id });
     expect(await dishesOnTwoLiveDocuments(party.tabId, other)).toEqual([]);
   });
 
   it("closes a receipt made a full invoice, one dish moved: an R4 on the full invoice, then the new bill's", async () => {
     const { party, invoiceId } = await reopenedMadeFullInvoice();
-    const other = await moveToNewBill(party, "Tarta");
+    const other = await moveToNewBill(party, TORTE);
     const before = lastSaleRowid();
 
     ok(await printBill(venue, party, other));
@@ -512,13 +513,13 @@ describe("closing a reopened full invoice another document replaced", () => {
         recordType: "F1",
       }),
     ]);
-    expect(linesOf(filed[0]!.id)).toEqual([{ name: "Tarta", gross: -1800 }]);
+    expect(linesOf(filed[0]!.id)).toEqual([{ name: "Torte", gross: -1800 }]);
     expect(reopeningOf(party.tabId)).toEqual({ closedHow: "split", corrective: filed[0]!.id });
     expect(await dishesOnTwoLiveDocuments(party.tabId, other)).toEqual([]);
   });
 
   it("files only what changed on a receipt made a full invoice whose earlier close added a dish", async () => {
-    const party = await printed(venue, await seatedWith(venue, "Steak", "Tarta"));
+    const party = await printed(venue, await seatedWith(venue, "Steak", TORTE));
     await payInCash(venue, party.tabId, "43.00");
     ok(await reopenInPlace(venue, party.tabId));
     await order(party, "Octopus");
@@ -530,7 +531,7 @@ describe("closing a reopened full invoice another document replaced", () => {
     ok(await closeReopened(party.tabId, "unchanged"));
     expect(filedSince(unchanged)).toEqual([]);
     ok(await reopenInPlace(venue, party.tabId));
-    await giveAway(party.tabId, "Tarta");
+    await giveAway(party.tabId, TORTE);
     const before = lastSaleRowid();
 
     ok(await closeReopened(party.tabId));
@@ -545,7 +546,7 @@ describe("closing a reopened full invoice another document replaced", () => {
         correctionKind: "S",
       }),
     ]);
-    expect(linesOf(filed[0]!.id)).toEqual([{ name: "Tarta", gross: -1800 }]);
+    expect(linesOf(filed[0]!.id)).toEqual([{ name: "Torte", gross: -1800 }]);
   });
 
   it("files nothing when a receipt made a full invoice closes unchanged", async () => {
@@ -568,7 +569,7 @@ describe("closing a reopened full invoice another document replaced", () => {
 
   it("files an R5 by substitution against the replacement, then a new receipt, when a dish moved off a replaced receipt", async () => {
     const { party, replacementId } = await reopenedReplacedReceipt();
-    const other = await moveToNewBill(party, "Tarta");
+    const other = await moveToNewBill(party, TORTE);
     const before = lastSaleRowid();
 
     ok(await printBill(venue, party, other));
@@ -591,7 +592,7 @@ describe("closing a reopened full invoice another document replaced", () => {
         recordType: "F2",
       }),
     ]);
-    expect(linesOf(filed[0]!.id)).toEqual([{ name: "Tarta", gross: -1800 }]);
+    expect(linesOf(filed[0]!.id)).toEqual([{ name: "Torte", gross: -1800 }]);
     expect(reopeningOf(party.tabId)).toEqual({ closedHow: "split", corrective: filed[0]!.id });
     expect(await dishesOnTwoLiveDocuments(party.tabId, other)).toEqual([]);
   });
@@ -607,9 +608,9 @@ describe("closing a reopened full invoice Change customer moved after a middle d
     expect(filedSince(before)).toEqual([]);
   });
 
-  it("files one R1 by substitution of the Tarta alone when the Tarta is given away", async () => {
+  it("files one R1 by substitution of the Torte alone when the Torte is given away", async () => {
     const { billId, movedId } = await movedAfterHouseSaladGivenBack();
-    await giveAway(billId, "Tarta");
+    await giveAway(billId, TORTE);
     const before = lastSaleRowid();
 
     ok(await closeReopened(billId));
@@ -624,14 +625,14 @@ describe("closing a reopened full invoice Change customer moved after a middle d
         correctionKind: "S",
       }),
     ]);
-    expect(linesOf(filed[0]!.id)).toEqual([{ name: "Tarta", gross: -1800 }]);
+    expect(linesOf(filed[0]!.id)).toEqual([{ name: "Torte", gross: -1800 }]);
   });
 });
 
 describe("Change customer on a reopened full invoice whose dishes changed", () => {
   it("files the R4 for the dish moved off first, then credits what is left and invoices it to the new customer", async () => {
-    const { party, billId, invoiceId } = await reopenedFullInvoice("Steak", "House salad", "Tarta");
-    const other = await moveToNewBill(party, "Tarta");
+    const { party, billId, invoiceId } = await reopenedFullInvoice("Steak", "House salad", TORTE);
+    const other = await moveToNewBill(party, TORTE);
     const before = lastSaleRowid();
 
     const newInvoiceId = await moveTo({ venue }, invoiceId);
@@ -662,7 +663,7 @@ describe("Change customer on a reopened full invoice whose dishes changed", () =
         recordType: "F1",
       }),
     ]);
-    expect(linesOf(filed[0]!.id)).toEqual([{ name: "Tarta", gross: -1800 }]);
+    expect(linesOf(filed[0]!.id)).toEqual([{ name: "Torte", gross: -1800 }]);
     expect(linesOf(newInvoiceId).map((line) => line.name)).toEqual(["Steak", "House salad"]);
     expect(reopeningOf(billId)).toEqual({ closedHow: "printed", corrective: filed[0]!.id });
 
@@ -787,7 +788,7 @@ describe("closing a copied invoice whose earlier document gave money back", () =
   });
 
   it("files nothing when a receipt made a full invoice after part of a dish was given back closes unchanged", async () => {
-    const party = await printed(venue, await seatedWith(venue, "Steak", "Tarta"));
+    const party = await printed(venue, await seatedWith(venue, "Steak", TORTE));
     await payInCash(venue, party.tabId, "43.00");
     await giveBack(await fixture.saleOf(venue, party.tabId), "25.00", "5.00");
     await madeFullInvoiceOf(party.tabId);
@@ -812,10 +813,10 @@ async function giveBack(saleId: string, gross: string, amount: string) {
   ok(await send(venue.app, cookie, "POST", `/api/transactions/${saleId}/give-back`, body));
 }
 
-/** A full invoice of a Steak and a Tarta, reopened, an Octopus ordered and closed (an R1 adding
+/** A full invoice of a Steak and a Torte, reopened, an Octopus ordered and closed (an R1 adding
  * it), then moved by Change customer to Lighthouse: `movedId`. */
 async function movedAfterOctopusAdded() {
-  const { party, billId, invoiceId } = await reopenedFullInvoice("Steak", "Tarta");
+  const { party, billId, invoiceId } = await reopenedFullInvoice("Steak", TORTE);
   await order(party, "Octopus");
   const before = lastSaleRowid();
   ok(await closeReopened(billId));
@@ -826,10 +827,10 @@ async function movedAfterOctopusAdded() {
   return { billId, movedId };
 }
 
-/** A full invoice of a Steak, a House salad and a Tarta that AEAT refused and Waitron replaced,
+/** A full invoice of a Steak, a House salad and a Torte that AEAT refused and Waitron replaced,
  * then reopened in place: `replacementId`. */
 async function reopenedReplacement() {
-  const party = await seatedWith(venue, "Steak", "House salad", "Tarta");
+  const party = await seatedWith(venue, "Steak", "House salad", TORTE);
   await fixture.chooseFullInvoice(venue, party.tabId);
   await printed(venue, party);
   const replacementId = await replaceRefused(venue, await fixture.saleOf(venue, party.tabId));
@@ -837,10 +838,10 @@ async function reopenedReplacement() {
   return { party, billId: party.tabId, replacementId };
 }
 
-/** A paid receipt of a Steak, a House salad and a Tarta that AEAT refused and Waitron replaced,
+/** A paid receipt of a Steak, a House salad and a Torte that AEAT refused and Waitron replaced,
  * then reopened in place: `replacementId`. */
 async function reopenedReplacedReceipt() {
-  const party = await printed(venue, await seatedWith(venue, "Steak", "House salad", "Tarta"));
+  const party = await printed(venue, await seatedWith(venue, "Steak", "House salad", TORTE));
   await payInCash(venue, party.tabId, "55.00");
   const replacementId = await replaceRefused(
     venue,
@@ -851,26 +852,26 @@ async function reopenedReplacedReceipt() {
   return { party, replacementId };
 }
 
-/** A paid full invoice of a Steak, a House salad and a Tarta whose House salad, its middle row, was
+/** A paid full invoice of a Steak, a House salad and a Torte whose House salad, its middle row, was
  * given back whole, then moved by Change customer to Lighthouse (`movedId`, two rows: the Steak
- * and the Tarta) and reopened in place. */
+ * and the Torte) and reopened in place. */
 async function movedAfterHouseSaladGivenBack() {
-  const party = await seatedWith(venue, "Steak", "House salad", "Tarta");
+  const party = await seatedWith(venue, "Steak", "House salad", TORTE);
   await fixture.chooseFullInvoice(venue, party.tabId);
   await printed(venue, party);
   await payInCash(venue, party.tabId, "55.00");
   const saleId = await fixture.saleOf(venue, party.tabId);
   await giveBack(saleId, "12.00", "12.00");
   const movedId = await moveTo({ venue }, saleId);
-  expect(linesOf(movedId).map((line) => line.name)).toEqual(["Steak", "Tarta"]);
+  expect(linesOf(movedId).map((line) => line.name)).toEqual(["Steak", "Torte"]);
   ok(await reopenInPlace(venue, party.tabId));
   return { billId: party.tabId, movedId };
 }
 
-/** A paid receipt of a Steak, a House salad and a Tarta made a full invoice (`invoiceId`, Acme
+/** A paid receipt of a Steak, a House salad and a Torte made a full invoice (`invoiceId`, Acme
  * SL), then reopened in place. */
 async function reopenedMadeFullInvoice() {
-  const party = await printed(venue, await seatedWith(venue, "Steak", "House salad", "Tarta"));
+  const party = await printed(venue, await seatedWith(venue, "Steak", "House salad", TORTE));
   await payInCash(venue, party.tabId, "55.00");
   const invoiceId = await madeFullInvoiceOf(party.tabId);
   ok(await reopenInPlace(venue, party.tabId));
@@ -905,15 +906,15 @@ function linesOf(saleId: string) {
   );
 }
 
-/** {@link reopenedFullInvoice} of a Steak, a House salad and a Tarta, after an administrator's
- * correction taking 5.00 off the Tarta by differences, before it was reopened. */
+/** {@link reopenedFullInvoice} of a Steak, a House salad and a Torte, after an administrator's
+ * correction taking 5.00 off the Torte by differences, before it was reopened. */
 async function reopenedFullInvoiceCorrectedByDifferences() {
-  const party = await seatedWith(venue, "Steak", "House salad", "Tarta");
+  const party = await seatedWith(venue, "Steak", "House salad", TORTE);
   await fixture.chooseFullInvoice(venue, party.tabId);
   await printed(venue, party);
   const invoiceId = brandSaleId(await fixture.saleOf(venue, party.tabId));
   const [tarta] = venue.db.all<{ id: string }>(
-    sql`select id from sale_lines where sale_id = ${invoiceId} and name = 'Tarta'`,
+    sql`select id from sale_lines where sale_id = ${invoiceId} and name = ${TORTE}`,
   );
   await seedFullInvoiceCorrection(venue, invoiceId, "5.00", {
     sessionId: await adminSessionOf(venue),

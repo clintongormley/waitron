@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
@@ -55,7 +56,7 @@ async function save(p: Fixture, personId = venue.operatorId) {
       expectedEdit,
       draftId: expectedEdit.draftId,
       revision: expectedEdit.draftRevision ?? 0,
-      lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }],
+      lines: [{ menuItemId: venue.offerFor(TORTE), quantity: "1" }],
     }),
   );
 }
@@ -531,9 +532,7 @@ describe("kitchen work that changes no amount carries on while the bill's card m
       expectedEdit: await edit(p.tabId),
       submissionId: randomUUID(),
       expectedPartyRevision: p.revision,
-      groups: [
-        { lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }], release: "hold" },
-      ],
+      groups: [{ lines: [{ menuItemId: venue.offerFor(TORTE), quantity: "1" }], release: "hold" }],
     });
     expect(held.status).toBe(200);
     await pendingRefundOn(p.tabId);

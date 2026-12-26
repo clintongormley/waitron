@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { seedZone } from "@waitron/db/testing/seed.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
@@ -157,7 +158,7 @@ useVenueDb({
         "en",
       );
       octopusLarge = large!.id;
-      const cake = await productOf(tx, "Tarta");
+      const cake = await productOf(tx, TORTE);
       const [{ categoryId }] = await tx
         .select({ categoryId: products.categoryId })
         .from(products)
@@ -415,7 +416,7 @@ describe("readOrderStateCounts", () => {
     "floor counts %s on both parent and extra stations",
     async (_name, quantity, countAsPortions, served, cancel, want) => {
       const { billId } = await seatParty();
-      await sendRound(billId, [withSauce("Tarta", "3")]);
+      await sendRound(billId, [withSauce(TORTE, "3")]);
       const { dish, extra } = await kitchenItems(billId);
       await inTx(venue, async (tx) => {
         await tx
@@ -458,7 +459,7 @@ describe("readOrderStateCounts", () => {
 
   it("counts a fractional held whole-portion dish once", async () => {
     const { partyId } = await seatParty();
-    const groupId = await holdGroup(partyId, [plain("Tarta")]);
+    const groupId = await holdGroup(partyId, [plain(TORTE)]);
     await inTx(venue, (tx) =>
       tx
         .update(workingOrderLines)
@@ -472,7 +473,7 @@ describe("readOrderStateCounts", () => {
 
   it("counts a parked order's dishes by quantity, all unsent", async () => {
     const id = await parked([
-      ["Tarta", "2"],
+      [TORTE, "2"],
       ["Small beer", "3"],
     ]);
     expect(await countsOf([id])).toEqual(new Map([[id, { ...zero, ordered: 5, unsent: 5 }]]));
@@ -567,7 +568,7 @@ describe("readOrderStateCounts", () => {
   });
 
   it("counts a line of 1.5 with no frozen places as one", async () => {
-    const id = await parked([["Tarta", "1"]]);
+    const id = await parked([[TORTE, "1"]]);
     await inTx(venue, (tx) =>
       tx
         .update(workingOrderLines)
@@ -607,11 +608,11 @@ describe("readOrderStateCounts", () => {
   });
 
   it("counts whole units only, because 1.5 of a dish with no decimal places is refused", async () => {
-    await expect(parked([["Tarta", "1.5"]])).rejects.toMatchObject({ code: "quantity.invalid" });
+    await expect(parked([["Torte", "1.5"]])).rejects.toMatchObject({ code: "quantity.invalid" });
   });
 
   it("counts a sent order's dish as waiting, and a handed-over one as ordered only", async () => {
-    const id = await parked([["Tarta", "1"]], "ticket_then_pay");
+    const id = await parked([[TORTE, "1"]], "ticket_then_pay");
     await placeOrder(
       { ...deps(), admission: testTradingAdmission() },
       venue.cfg,
@@ -634,9 +635,9 @@ describe("readOrderStateCounts", () => {
 
   it("counts any number of orders in the same statements, and none for an empty list", async () => {
     const ids = [
-      await parked([["Tarta", "1"]]),
+      await parked([[TORTE, "1"]]),
       await parked([["Small beer", "2"]]),
-      await parked([["Tarta", "1"]]),
+      await parked([[TORTE, "1"]]),
     ];
     const statementsFor = (orderIds: string[]) =>
       inTx(venue, async (tx) => {
@@ -810,7 +811,7 @@ describe("readOrderStateCounts on a party's bill", () => {
         tx,
         venue.cfg,
         { partyId, tabId: billId },
-        { lines: [withSauce("Tarta", "2"), plain("House salad", "0.450")], release: "hold" },
+        { lines: [withSauce(TORTE, "2"), plain("House salad", "0.450")], release: "hold" },
         venue.operatorId,
       ),
     );
@@ -830,7 +831,7 @@ describe("readOrderStateCounts on a party's bill", () => {
 
   it("counts a fired dish waiting while queued or preparing, then ready, then by what is left to serve", async () => {
     const { partyId, billId } = await seatParty();
-    await sendRound(billId, [plain("Tarta", "3")], addGroupedTabRound);
+    await sendRound(billId, [plain(TORTE, "3")], addGroupedTabRound);
     const { dish } = await kitchenItems(billId);
     expect(await countsOfBill(billId)).toEqual({ ...zero, ordered: 3, waiting: 3 });
 
@@ -857,7 +858,7 @@ describe("readOrderStateCounts on a party's bill", () => {
 
   it("counts a line stamped served as served, whatever its served quantity holds", async () => {
     const { billId } = await seatParty();
-    await sendRound(billId, [plain("Tarta", "2")]);
+    await sendRound(billId, [plain(TORTE, "2")]);
     await inTx(venue, (tx) =>
       tx
         .update(workingOrderLines)
@@ -872,7 +873,7 @@ describe("readOrderStateCounts on a party's bill", () => {
     "counts a parent dish once at each station (same station: %s)",
     async (sameStation) => {
       const { billId } = await seatParty();
-      await sendRound(billId, [withSauce("Tarta")]);
+      await sendRound(billId, [withSauce(TORTE)]);
       const { dish, extra } = await kitchenItems(billId);
       if (sameStation)
         await inTx(venue, async (tx) => {
@@ -901,7 +902,7 @@ describe("readOrderStateCounts on a party's bill", () => {
 
   it("counts a ready dish waiting while its extra is queued at another station, then ready, and held while the extra is unfired", async () => {
     const { billId } = await seatParty();
-    await sendRound(billId, [withSauce("Tarta")]);
+    await sendRound(billId, [withSauce(TORTE)]);
     const { dish, extra } = await kitchenItems(billId);
     await advance(dish.id, "preparing", "ready");
     expect(await countsOfBill(billId)).toEqual({ ...zero, ordered: 1, waiting: 1 });
@@ -920,7 +921,7 @@ describe("readOrderStateCounts on a party's bill", () => {
 
   it("counts a made-here dish in a held group as ready", async () => {
     const { partyId, billId } = await seatParty();
-    await holdGroup(partyId, [plain("Tarta")]);
+    await holdGroup(partyId, [plain(TORTE)]);
     const { dish } = await kitchenItems(billId);
     await inTx(venue, (tx) =>
       tx
@@ -946,14 +947,14 @@ describe("readOrderStateCounts on a party's bill", () => {
       (await listHeldOrders(deps())).find((order) => order.id === billId)!.total;
     const before = await totalOf();
 
-    const draft = await saveBillDraft(partyId, billId, [draftLine("Tarta")]);
+    const draft = await saveBillDraft(partyId, billId, [draftLine(TORTE)]);
     expect(await countsOfBill(billId)).toEqual({ ...zero, ordered: 2, unsent: 1, ready: 1 });
     expect(await totalOf()).toEqual(before);
 
     await saveBillDraft(
       partyId,
       billId,
-      [draftLine("Tarta", "2"), draftLine("Seafood rice", "150")],
+      [draftLine(TORTE, "2"), draftLine("Seafood rice", "150")],
       draft,
     );
     expect(await countsOfBill(billId)).toEqual({ ...zero, ordered: 4, unsent: 3, ready: 1 });
@@ -1001,11 +1002,7 @@ describe("readOrderStateCounts on a party's bill", () => {
 
   it("counts cancellations out: one of three, and a weighed dish cancelled whole", async () => {
     const { billId } = await seatParty();
-    await sendRound(
-      billId,
-      [plain("Tarta", "3"), plain("House salad", "0.450")],
-      addGroupedTabRound,
-    );
+    await sendRound(billId, [plain(TORTE, "3"), plain("House salad", "0.450")], addGroupedTabRound);
     const [cake, salad] = await dishLines(billId);
     await cancel(cake!.id, 1000);
     expect(await countsOfBill(billId)).toEqual({ ...zero, ordered: 3, waiting: 3 });
@@ -1019,7 +1016,7 @@ describe("readOrderStateCounts on a party's bill", () => {
     for (const withDraft of [true, false, true]) {
       const { partyId, billId } = await seatParty();
       await sendRound(billId, [plain("Small beer")]);
-      if (withDraft) await saveBillDraft(partyId, billId, [draftLine("Tarta")]);
+      if (withDraft) await saveBillDraft(partyId, billId, [draftLine(TORTE)]);
       bills.push(billId);
     }
     const statementsFor = (orderIds: string[]) =>

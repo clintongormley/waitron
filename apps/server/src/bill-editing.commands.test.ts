@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { randomUUID } from "node:crypto";
 import { eq, getTableColumns, sql } from "drizzle-orm";
@@ -61,7 +62,7 @@ async function fixture() {
 }
 
 function fresh(quantity = "1") {
-  return { menuItemId: venue.offerFor("Tarta"), quantity };
+  return { menuItemId: venue.offerFor(TORTE), quantity };
 }
 
 function save(

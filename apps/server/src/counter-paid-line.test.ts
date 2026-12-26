@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -458,14 +459,14 @@ describe("Move this bill on a paid bill", () => {
   });
 });
 
-/** A Counter order of one Tarta (€18.00) and one House salad (€12.00), sent and unpaid. */
+/** A Counter order of one Torte (€18.00) and one House salad (€12.00), sent and unpaid. */
 async function sentCounterOrder(): Promise<string> {
   const id = randomUUID();
   const deps = { db: venue.db, backend: venue.backend, clock: venue.clock };
   await parkOrder(deps, venue.cfg, {
     id,
     zoneId: counterZone,
-    lines: ["Tarta", "House salad"].map((name) => ({
+    lines: [TORTE, "House salad"].map((name) => ({
       menuItemId: venue.offerFor(name),
       quantity: "1",
     })),
@@ -479,7 +480,7 @@ describe("a Counter order that was never at a table", () => {
   it("keeps an unpaid order's price and dishes", async () => {
     expect(await rowOf(await sentCounterOrder())).toEqual({
       total: "30.00",
-      dishes: ["1.000 Tarta", "1.000 House salad"],
+      dishes: ["1.000 Torte", "1.000 House salad"],
     });
   });
 
@@ -490,7 +491,7 @@ describe("a Counter order that was never at a table", () => {
     expect(await statusOf(venue, billId)).toBe("placed");
     expect(await rowOf(billId)).toEqual({
       total: "30.00",
-      dishes: ["1.000 Tarta", "1.000 House salad"],
+      dishes: ["1.000 Torte", "1.000 House salad"],
     });
   });
 
@@ -511,7 +512,7 @@ describe("a Counter order that was never at a table", () => {
     await steps.closeReopenedByPrint(billId);
 
     expect(await statusOf(venue, billId)).toBe("placed");
-    expect(await rowOf(billId)).toEqual({ total: "18.00", dishes: ["1.000 Tarta"] });
+    expect(await rowOf(billId)).toEqual({ total: "18.00", dishes: ["1.000 Torte"] });
   });
 
   it("shows the whole price of an order whose payment was left for later", async () => {

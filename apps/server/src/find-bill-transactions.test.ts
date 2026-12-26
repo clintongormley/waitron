@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { correctionReasonFor } from "@waitron/db/testing/seed.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -189,7 +190,7 @@ async function returned(saleId: string, values: Partial<typeof refunds.$inferIns
 
 describe("Find Transactions SQL paging", () => {
   it("shows one method per captured last-four even when tenders and attempts repeat it", async () => {
-    const order = await parked(venue, "Tarta");
+    const order = await parked(venue, TORTE);
     const id = await invoice({ workingOrderId: order }, false);
     await tender(id, "card", { amount: 600 });
     await tender(id, "card", { amount: 610 });
@@ -206,7 +207,7 @@ describe("Find Transactions SQL paging", () => {
     expect((await collect(venue, paidOrder, "3.00")).status).toBe(200);
     const paid = await saleOf(paidOrder);
     await credit(venue, paidOrder, "1.00", "-1.10");
-    const unpaidOrder = await parked(venue, "Tarta");
+    const unpaidOrder = await parked(venue, TORTE);
     const full = await invoice(
       {
         workingOrderId: unpaidOrder,
@@ -480,7 +481,7 @@ describe("Find Transactions SQL paging", () => {
     for (const q of ["0091", "3210"])
       expect((await list({ q })).rows.map((r) => r.saleId)).toEqual([sale]);
     for (const q of ["5555", "8888"]) expect((await list({ q })).total).toBe(0);
-    const whole = await parked(venue, "Tarta");
+    const whole = await parked(venue, TORTE);
     const wholeSale = await invoice({ workingOrderId: whole }, false);
     await tender(wholeSale, "card");
     await settle(wholeSale);
@@ -549,7 +550,7 @@ describe("Find Transactions SQL paging", () => {
       invoiceNumber: 12,
       counterpartyLegalName: "North Customer",
     });
-    const party = await seatedWith(venue, "Tarta");
+    const party = await seatedWith(venue, TORTE);
     const tableSale = await invoice({ workingOrderId: party.tabId });
     const tableNames = await inTx(venue, async (tx) =>
       tx.execute<{ name: string }>(
@@ -600,7 +601,7 @@ describe("Find Transactions SQL paging", () => {
   });
 
   it("keeps the closed party's retained table names after today's table label changes", async () => {
-    const party = await seatedWith(venue, "Tarta");
+    const party = await seatedWith(venue, TORTE);
     await inTx(venue, (tx) =>
       tx
         .update(parties)
@@ -616,7 +617,7 @@ describe("Find Transactions SQL paging", () => {
   });
 
   it("a receipt issued through the till's route gives its tables and its guest apart", async () => {
-    const party = await seatedWith(venue, "Tarta");
+    const party = await seatedWith(venue, TORTE);
     await inTx(venue, (tx) =>
       tx.update(diningTables).set({ label: "Terrace 3" }).where(eq(diningTables.id, party.tableId)),
     );
@@ -646,9 +647,9 @@ describe("Find Transactions SQL paging", () => {
   });
   it("names the guest typed on a counter bill, and an online order's", async () => {
     const [typed, online, plain] = [
-      await parked(venue, "Tarta"),
-      await parked(venue, "Tarta"),
-      await parked(venue, "Tarta"),
+      await parked(venue, TORTE),
+      await parked(venue, TORTE),
+      await parked(venue, TORTE),
     ];
     await inTx(venue, async (tx) => {
       await tx.update(workingOrders).set({ billName: "Bruno" }).where(eq(workingOrders.id, typed));
@@ -675,7 +676,7 @@ describe("Find Transactions SQL paging", () => {
 
   it("uses the corrected invoice's order's zone for a correction", async () => {
     const counter = await parked(venue, "Small beer");
-    const party = await seatedWith(venue, "Tarta");
+    const party = await seatedWith(venue, TORTE);
     const own = await invoice({ workingOrderId: counter });
     const other = await invoice({ workingOrderId: party.tabId });
     const correction = await invoice({ correctsSaleId: other, total: -121 });
@@ -698,7 +699,7 @@ describe("Find Transactions SQL paging", () => {
 
   it("scopes an advance to the bill its payment is on, not the bill it was taken on, and names that bill's order", async () => {
     const counter = await parked(venue, "Small beer");
-    const party = await seatedWith(venue, "Tarta");
+    const party = await seatedWith(venue, TORTE);
     const advance = await invoice();
     await inTx(venue, async (tx) => {
       const [payment] = await tx
@@ -832,7 +833,7 @@ describe("completed post-invoice refund Transactions", () => {
     ).toEqual([`sale:${saleId}`]);
   });
   it("searches only the refunded capture's last four while retaining original sale labels and customer", async () => {
-    const order = await parked(venue, "Tarta");
+    const order = await parked(venue, TORTE);
     const saleId = await invoice(
       { workingOrderId: order, counterpartyLegalName: "Refund Customer" },
       false,
@@ -860,7 +861,7 @@ describe("completed post-invoice refund Transactions", () => {
   });
   it("keeps refund original-sale zone scope in addition to their distinct refund identity", async () => {
     const allowed = await parked(venue, "Small beer");
-    const party = await seatedWith(venue, "Tarta");
+    const party = await seatedWith(venue, TORTE);
     const own = await invoice({ workingOrderId: allowed });
     const denied = await invoice({ workingOrderId: party.tabId });
     const a = await returned(own),
@@ -873,7 +874,7 @@ describe("completed post-invoice refund Transactions", () => {
     expect((await list({ type: "refund" })).rows.map((r) => r.refundId)).toContain(b.id);
   });
   it("types a full invoice's corrective `full-correction` and never attaches a bill's refund to it (core never writes a corrective holding the bill's order, so this pins the exclusion only)", async () => {
-    const order = await parked(venue, "Tarta");
+    const order = await parked(venue, TORTE);
     const customer = { counterpartyTaxId: "B12345674", counterpartyLegalName: "Customer SL" };
     const full = await invoice(customer);
     // `sales_working_order_id_key` lets only one sale hold the order, so the corrective holds it.
@@ -1074,7 +1075,7 @@ describe("completed post-invoice refund Transactions", () => {
 
 describe("Find Transactions amount search", () => {
   it("finds a sale by its total or one card payment with its tip, never one cent off", async () => {
-    const order = await parked(venue, "Tarta");
+    const order = await parked(venue, TORTE);
     const split = await invoice({ workingOrderId: order, total: 4000 }, false);
     await tender(split, "card", { amount: 2200, tipAmount: 200 });
     await tender(split, "card", { amount: 2000 });
@@ -1154,7 +1155,7 @@ describe("Find Transactions amount search", () => {
   });
 
   it("reads card digits with a leading zero as words, and 50 cents with one", async () => {
-    const order = await parked(venue, "Tarta");
+    const order = await parked(venue, TORTE);
     const card = await invoice({ workingOrderId: order, invoiceNumber: 900_001 }, false);
     await tender(card, "card");
     await settle(card);
@@ -1166,7 +1167,7 @@ describe("Find Transactions amount search", () => {
   });
 
   it("lists bare digits' word matches before their amounts, and a written amount first", async () => {
-    const order = await parked(venue, "Tarta");
+    const order = await parked(venue, TORTE);
     await inTx(venue, (tx) =>
       tx.update(workingOrders).set({ label: "Table 4" }).where(eq(workingOrders.id, order)),
     );
@@ -1191,7 +1192,7 @@ describe("Find Transactions amount search", () => {
     const voidedOrder = await placedIssuedBill(venue, "Small beer");
     await voidInvoice(venue, voidedOrder);
     await invoice({ total: 300 }, false);
-    const party = await seatedWith(venue, "Tarta");
+    const party = await seatedWith(venue, TORTE);
     const hidden = await invoice({ workingOrderId: party.tabId, total: 300 });
     const inCounter = (id: ReturnType<typeof sql>) =>
       VENUE_SERVICE.orderInZones(id, [venue.counterZone]);
@@ -1391,7 +1392,7 @@ describe("Find a bill after a receipt is made a full invoice", () => {
     const swap = await seedReissuedReceipt(venue, billId);
     const unpaid = await invoice(
       {
-        workingOrderId: await parked(venue, "Tarta"),
+        workingOrderId: await parked(venue, TORTE),
         counterpartyTaxId: "B12345674",
         counterpartyLegalName: "Customer SL",
       },
@@ -1501,10 +1502,10 @@ describe("Find a bill names a corrective leaving nothing owing a cancellation", 
     expect(await typeOf(cancel)).toBe("cancellation");
   });
 
-  describe("a receipt that took a €5.00 advance off its €18.00 Tarta, stored at €13.00", () => {
+  describe("a receipt that took a €5.00 advance off its €18.00 Torte, stored at €13.00", () => {
     const bills = advanceBills(() => ({ venue, offerFor: venue.offerFor }));
     async function receiptTakingAnAdvanceOff() {
-      const billId = (await seatedWith(venue, "Tarta")).tabId;
+      const billId = (await seatedWith(venue, TORTE)).tabId;
       await bills.advance(billId, "5.00");
       await bills.payRest(billId, "13.00");
       const receipt = brandSaleId(await bills.restId(billId));
@@ -1699,7 +1700,7 @@ describe("Find a bill names a corrective leaving nothing owing a cancellation", 
   });
 
   it("never attaches a bill's refund to a cancellation holding the bill's order (core never writes a corrective holding the bill's order, so this pins the exclusion only)", async () => {
-    const order = await parked(venue, "Tarta");
+    const order = await parked(venue, TORTE);
     const receipt = await invoice();
     const cancel = await invoice({
       workingOrderId: order,
@@ -1970,7 +1971,7 @@ it("lists a bill's kept tip and what it was overpaid since as two rows, and find
       billId: tabId,
       draftId: null,
       revision: 0,
-      lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }],
+      lines: [{ menuItemId: venue.offerFor(TORTE), quantity: "1" }],
     }),
   );
   await cancel(1);

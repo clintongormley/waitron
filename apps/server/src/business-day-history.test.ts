@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { seedFinishedDrawer } from "./testing/drawer-history-fixture.js";
 import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
@@ -174,9 +175,9 @@ describe("dated business-day reporting through real storage", () => {
     );
     vi.setSystemTime(new Date("2026-11-03T12:00:00.000Z"));
     const deferred = await placedIssuedBill(venue, "Small beer");
-    const voided = await placedIssuedBill(venue, "Tarta");
+    const voided = await placedIssuedBill(venue, TORTE);
     await voidInvoice(venue, voided);
-    const bill = await parked(venue, "Tarta");
+    const bill = await parked(venue, TORTE);
     const session = await inTx((tx) =>
       loginWithPin(tx, { deviceId: venue.deviceId, personId: venue.operatorId, pin: "5555" }),
     );
@@ -383,7 +384,7 @@ it.each(["void", "tender", "payment", "refund", "notice"])(
   async (kind) => {
     let bill: string;
     if (kind === "void" || kind === "tender") bill = await placedIssuedBill(venue, "Small beer");
-    else bill = await parked(venue, "Tarta");
+    else bill = await parked(venue, TORTE);
     if (kind === "refund") await contribute(venue, bill, "5.00");
     vi.setSystemTime(new Date("2026-11-04T02:00:00.000Z"));
     if (kind === "void") await voidInvoice(venue, bill);

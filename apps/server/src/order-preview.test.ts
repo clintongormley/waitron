@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -35,7 +36,7 @@ describe("A738 order previews", () => {
     const ids = orders.map(() => [randomUUID(), randomUUID(), randomUUID()]);
     await withTransaction(venue.db, async (tx) => {
       const [station] = await tx.select({ id: kitchenStations.id }).from(kitchenStations).limit(1);
-      const menuItemId = venue.offerFor("Tarta");
+      const menuItemId = venue.offerFor(TORTE);
       const [menuItem] = await tx
         .select({ menuId: menuItems.menuId })
         .from(menuItems)

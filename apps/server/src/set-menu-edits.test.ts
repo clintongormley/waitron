@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { eq } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { products, workingOrderLines } from "@waitron/db";
@@ -79,7 +80,7 @@ useVenueDb({
       ]);
       // Below Flan's 5.00, so a send groups Flan alone into a Daily.
       daily = await setMenuOnFullMenu(tx, venue.tables.menuId, flan, "Daily menu", "4.00");
-      const tarta = venue.productId("Tarta");
+      const tarta = venue.productId(TORTE);
       const unit = await createUnit(
         tx,
         {

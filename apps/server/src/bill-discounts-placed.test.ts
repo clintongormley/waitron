@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -81,13 +82,13 @@ useVenueDb({
 
 const deps = () => ({ db: venue.db, backend: venue.backend, clock: venue.clock });
 
-/** A Counter order of one of each named dish (one Tarta, 18.00, unless named) in `zoneId`,
+/** A Counter order of one of each named dish (one Torte, 18.00, unless named) in `zoneId`,
  * parked and still open. */
 async function parked(zoneId: string, ...names: string[]): Promise<string> {
   const id = randomUUID();
   await parkOrder(deps(), venue.cfg, {
     id,
-    lines: (names.length > 0 ? names : ["Tarta"]).map((name) => ({
+    lines: (names.length > 0 ? names : [TORTE]).map((name) => ({
       menuItemId: venue.offerFor(name),
       quantity: "1",
     })),
@@ -302,7 +303,7 @@ describe("a Counter order placed in a pay-after-sending zone keeps its discount 
   });
 
   it("files each bill's share of the 10% when the guest pays for one dish alone, then the rest", async () => {
-    const id = await parked(payAfterSendingZone, "Steak", "Tarta");
+    const id = await parked(payAfterSendingZone, "Steak", TORTE);
     expect((await give(id, tenPercent)).status).toBe(200);
     await place(id);
 
@@ -396,7 +397,7 @@ describe("a sent order from a pay-first counter files the 10% it holds", () => {
 
 describe("the reopen stays shut where it should", () => {
   it("a refused question on a placed order leaves it placed and its discount held", async () => {
-    const id = await parked(prepayZone, "Tarta", "Steak");
+    const id = await parked(prepayZone, TORTE, "Steak");
     await place(id);
     const cut = await cutDownOn(venue, giver, id);
 
@@ -409,7 +410,7 @@ describe("the reopen stays shut where it should", () => {
   });
 
   it("the question is refused before the order is opened, for a caller that catches it in its transaction", async () => {
-    const id = await parked(prepayZone, "Tarta", "Steak");
+    const id = await parked(prepayZone, TORTE, "Steak");
     await place(id);
     await cutDownOn(venue, giver, id);
 

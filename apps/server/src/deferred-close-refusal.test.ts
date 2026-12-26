@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
 import { describe, expect, it, onTestFinished } from "vitest";
@@ -443,7 +444,7 @@ describe("closeBillDeferredTx refuses, before writing anything", () => {
           expectedEdit: await readBillEditState(tx, party.tabId),
           draftId: null,
           revision: 0,
-          lines: [{ menuItemId: t.venue.offerFor("Tarta"), quantity: "1" }],
+          lines: [{ menuItemId: t.venue.offerFor(TORTE), quantity: "1" }],
         }),
       );
 
@@ -1092,7 +1093,7 @@ it("refuses Pay later without issuing a receipt for a saved Counter addition", a
   onTestFinished(() => set(null));
   const id = await t.counterOrder("placed");
   await inTx(venue, (tx) =>
-    saveCounterAddition(tx, venue, venue.operatorId, id, venue.offerFor("Tarta")),
+    saveCounterAddition(tx, venue, venue.operatorId, id, venue.offerFor(TORTE)),
   );
   const request = await t.requestFor(id, "36.00", null);
   expect(await refusedWithNothingWritten(() => t.close(request))).toMatchObject({

@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import type { Hono } from "hono";
@@ -618,7 +619,7 @@ describe("without an answer from the list", () => {
 
 it("an open search keeps no sale from being saved, and refuses no payment", async () => {
   const { saleId } = await receipt({ label: "Marta" });
-  const billId = await placedIssuedBill(venue, "Tarta");
+  const billId = await placedIssuedBill(venue, TORTE);
   const { search } = await tillWithList();
   const [open, goOn] = [moment(), moment()];
   const read = VENUE_SERVICE.readProfileZones;
@@ -637,7 +638,7 @@ it("an open search keeps no sale from being saved, and refuses no payment", asyn
     const kept = new Promise<"kept waiting">((resolve) => {
       late = setTimeout(() => resolve("kept waiting"), 5_000);
     });
-    const saved = placedIssuedBill(venue, "Tarta");
+    const saved = placedIssuedBill(venue, TORTE);
     expect(await Promise.race([saved, kept])).not.toBe("kept waiting");
     // Paying first reads who may, in the one snapshot at a time that the search holds.
     paying = collect(venue, billId, "18.00");

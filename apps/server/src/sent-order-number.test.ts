@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { updateOrderLine } from "./testing/order-writer-fixture.js";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -316,20 +317,20 @@ describe("the order number a moved dish was sent under", () => {
     await send(
       partyId,
       b28,
-      [{ name: "Flan" }, { name: "Tarta", quantity: "2" }],
+      [{ name: "Flan" }, { name: TORTE, quantity: "2" }],
       "hold",
       v.cfg,
       "grouped",
     );
 
-    await transfer(partyId, b28, b27, [{ lineNo: lineOf(b28, "Tarta"), quantity: "1" }]);
+    await transfer(partyId, b28, b27, [{ lineNo: lineOf(b28, TORTE), quantity: "1" }]);
     await merge(partyId, b26, b28);
 
     expect(kitchenItems(b26)).toEqual([
       { name: "Flan", quantity: 1000, sent: null },
-      { name: "Tarta", quantity: 1000, sent: null },
+      { name: "Torte", quantity: 1000, sent: null },
     ]);
-    expect(kitchenItems(b27)).toEqual([{ name: "Tarta", quantity: 1000, sent: null }]);
+    expect(kitchenItems(b27)).toEqual([{ name: "Torte", quantity: 1000, sent: null }]);
   });
 
   it("is recorded on a held dish whose HOLD ticket printed", async () => {
@@ -338,7 +339,7 @@ describe("the order number a moved dish was sent under", () => {
     await send(
       partyId,
       b28,
-      [{ name: "Flan" }, { name: "Tarta", quantity: "2" }],
+      [{ name: "Flan" }, { name: TORTE, quantity: "2" }],
       "hold",
       v.cfg,
       "grouped",
@@ -346,14 +347,14 @@ describe("the order number a moved dish was sent under", () => {
     await holdTicketPrinted(b28);
     const n28 = await numberOf(b28);
 
-    await transfer(partyId, b28, b27, [{ lineNo: lineOf(b28, "Tarta"), quantity: "1" }]);
+    await transfer(partyId, b28, b27, [{ lineNo: lineOf(b28, TORTE), quantity: "1" }]);
     await merge(partyId, b26, b28);
 
     expect(kitchenItems(b26)).toEqual([
       { name: "Flan", quantity: 1000, sent: n28 },
-      { name: "Tarta", quantity: 1000, sent: n28 },
+      { name: "Torte", quantity: 1000, sent: n28 },
     ]);
-    expect(kitchenItems(b27)).toEqual([{ name: "Tarta", quantity: 1000, sent: n28 }]);
+    expect(kitchenItems(b27)).toEqual([{ name: "Torte", quantity: 1000, sent: n28 }]);
   });
 
   it("is not recorded when part of a sent line is split off within its own order", async () => {

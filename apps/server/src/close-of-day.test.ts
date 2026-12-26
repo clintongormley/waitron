@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { billlessSale } from "./testing/order-venue.js";
 import { overpaidBillAlertSource } from "./overpaid-bill-alert.js";
 import { readUndeliveredInvoices } from "./alert-sources.js";
@@ -488,7 +489,7 @@ describe("issueBillAtClose", () => {
         const orderDeps = { db: venue.db, backend: venue.backend, clock: venue.clock };
         await parkOrder(orderDeps, venue.cfg, {
           id,
-          lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }],
+          lines: [{ menuItemId: venue.offerFor(TORTE), quantity: "1" }],
           zoneId: counterZone,
           operatorId: venue.operatorId,
         });
@@ -682,7 +683,7 @@ describe("issueBillAtClose", () => {
 
     it("issues once when a cancellation leaves the waiter’s cash covering the bill", async () => {
       const { printsOn } = await useDepartmentPrinters(venue);
-      const { tabId, partyId } = await seatedWith(venue, "Octopus", "Tarta");
+      const { tabId, partyId } = await seatedWith(venue, "Octopus", TORTE);
       const opened = new Date(rule.dayStartedAt.getTime() - 36 * 60 * 60 * 1000);
       trustOpeningAt(tabId, opened);
       const { venueClock } = rule;
@@ -811,14 +812,14 @@ describe("issueBillAtClose", () => {
   });
 
   it("charges a dish never marked served", async () => {
-    const party = await seatedWith(venue, "Red wine bottle", "Tarta");
+    const party = await seatedWith(venue, "Red wine bottle", TORTE);
 
     expect(await close(party.tabId)).toMatchObject({ kind: "issued" });
     expect(await salesOf(party.tabId)).toMatchObject([{ total: 4800 }]);
   });
 
   it("leaves open an unpaid bill holding a held course", async () => {
-    const party = await seatedHeldWith(venue, "Tarta");
+    const party = await seatedHeldWith(venue, TORTE);
 
     expect(await leftAlone(party, () => close(party.tabId))).toEqual({
       kind: "left_open",
@@ -1115,7 +1116,7 @@ describe("issueBillAtClose", () => {
         revision: 0,
         lines: [
           {
-            menuItemId: venue.offerFor("Tarta"),
+            menuItemId: venue.offerFor(TORTE),
             quantity: "1",
             options: [],
             extras: [],
@@ -1232,7 +1233,7 @@ describe("issueBillAtClose", () => {
 
   describe("a sent Counter order nobody closed", () => {
     it("is issued once and handed over when it is exactly paid", async () => {
-      const id = await sentCounterOrder(venue, sendFirst, ["Tarta", "Croquettes"]);
+      const id = await sentCounterOrder(venue, sendFirst, [TORTE, "Croquettes"]);
       await storeCash(venue, id, "28.00");
       const records = fiscalRecordCount(venue);
       const drawers = await drawerJobs(venue);
@@ -1251,9 +1252,9 @@ describe("issueBillAtClose", () => {
     });
 
     it("is left alone while it owes, whatever it holds or waits for", async () => {
-      const partPaid = await sentCounterOrder(venue, sendFirst, ["Tarta"]);
+      const partPaid = await sentCounterOrder(venue, sendFirst, [TORTE]);
       await storeCash(venue, partPaid, "17.00");
-      const cardWaiting = await sentCounterOrder(venue, sendFirst, ["Tarta"]);
+      const cardWaiting = await sentCounterOrder(venue, sendFirst, [TORTE]);
       await strandedPending(venue, cardWaiting, 1800);
 
       for (const id of [partPaid, cardWaiting]) {
@@ -1264,8 +1265,8 @@ describe("issueBillAtClose", () => {
     });
 
     it("is left alone at 0.00 when it took no payment, sent or not", async () => {
-      const sent = await sentCounterOrder(venue, sendFirst, ["Tarta"], { givenAway: [1] });
-      const unsent = await heldCounterOrder(venue, sendFirst, ["Tarta"]);
+      const sent = await sentCounterOrder(venue, sendFirst, [TORTE], { givenAway: [1] });
+      const unsent = await heldCounterOrder(venue, sendFirst, [TORTE]);
       await seedGivenAwayLine(venue, unsent, 1);
 
       for (const [id, state] of [
@@ -1284,9 +1285,9 @@ describe("issueBillAtClose", () => {
 
     const heldCounter = (...names: string[]) => heldCounterOrder(venue, counterZone, names);
 
-    /** A sent Counter order of a Tarta, with 10.00 of Croquettes saved to it and not sent. */
+    /** A sent Counter order of a Torte, with 10.00 of Croquettes saved to it and not sent. */
     async function counterWithAddition() {
-      const id = await sentCounterOrder(venue, sendFirst, ["Tarta"]);
+      const id = await sentCounterOrder(venue, sendFirst, [TORTE]);
       await inTx(venue, (tx) =>
         saveCounterAddition(tx, venue, venue.operatorId, id, venue.offerFor("Croquettes")),
       );
@@ -1321,13 +1322,8 @@ describe("issueBillAtClose", () => {
     });
 
     it.each([
-      [
-        "a table's held course",
-        () => heldTable("Tarta", "Croquettes"),
-        "28.00",
-        "Tarta, Croquettes",
-      ],
-      ["a Counter order never sent", () => heldCounter("Tarta", "Tarta"), "36.00", "Tarta"],
+      ["a table's held course", () => heldTable(TORTE, "Croquettes"), "28.00", "Torte, Croquettes"],
+      ["a Counter order never sent", () => heldCounter(TORTE, TORTE), "36.00", TORTE],
       ["a dish added to a sent Counter order", counterWithAddition, "28.00", "Croquettes"],
     ])(
       "gets an exactly paid bill its receipt and an alert, sending nothing: %s",
@@ -1357,7 +1353,7 @@ describe("issueBillAtClose", () => {
     );
 
     it("closes the table, and names only the dish that was not sent", async () => {
-      const party = await seatedWith(venue, "Tarta");
+      const party = await seatedWith(venue, TORTE);
       const answer = await send(
         venue.app,
         venue.cookie,
@@ -1396,7 +1392,7 @@ describe("issueBillAtClose", () => {
       await inTx(venue, (tx) => setStationsWaitForPass(tx, true, [station]));
       let id: string;
       try {
-        id = (await seatedWith(venue, "Tarta")).tabId;
+        id = (await seatedWith(venue, TORTE)).tabId;
       } finally {
         await inTx(venue, (tx) => setStationsWaitForPass(tx, false, [station]));
       }
@@ -1411,7 +1407,7 @@ describe("issueBillAtClose", () => {
 
       expect(filedOf(venue, id)).toMatchObject([{ total: 1800, tendered: 1800 }]);
       expect(dishAlerts(id).map((row) => JSON.parse(row.params))).toMatchObject([
-        { dishes: "Tarta", atDayClose: true },
+        { dishes: "Torte", atDayClose: true },
       ]);
     });
 
@@ -1435,7 +1431,7 @@ describe("issueBillAtClose", () => {
       ["issues a bill its advance covers alone, at 0.00 with an alert", true],
       ["leaves open a bill at 0.00 that no advance paid", false],
     ])("%s", async (_, advance) => {
-      const id = await heldTable("Tarta", "Croquettes");
+      const id = await heldTable(TORTE, "Croquettes");
       if (advance) await takeCashContribution(venue, id, "18.00", true);
       else await seedGivenAwayLine(venue, id, 1);
       await seedGivenAwayLine(venue, id, 2);
@@ -1451,12 +1447,12 @@ describe("issueBillAtClose", () => {
       expect(await statusOf(venue, id)).toBe(advance ? "settled" : "open");
       expect(sentToKitchen()).toEqual(kitchen);
       expect(dishAlerts(id).map((row) => JSON.parse(row.params))).toMatchObject(
-        advance ? [{ dishes: "Tarta, Croquettes", atDayClose: true }] : [],
+        advance ? [{ dishes: "Torte, Croquettes", atDayClose: true }] : [],
       );
     });
 
     it("raises no alert for a paid bill whose dishes were all sent", async () => {
-      const { tabId } = await seatedWith(venue, "Tarta");
+      const { tabId } = await seatedWith(venue, TORTE);
       await storeCash(venue, tabId, "18.00");
 
       expect(await close(tabId)).toMatchObject({ kind: "issued" });
@@ -1465,10 +1461,10 @@ describe("issueBillAtClose", () => {
     });
 
     it("issues a paid bill whose unsent dish has since been taken off sale", async () => {
-      const id = await heldCounter("Tarta");
+      const id = await heldCounter(TORTE);
       await storeCash(venue, id, "18.00");
       const sell = (active: boolean) =>
-        inTx(venue, (tx) => tx.update(products).set({ active }).where(eq(products.name, "Tarta")));
+        inTx(venue, (tx) => tx.update(products).set({ active }).where(eq(products.name, TORTE)));
       await sell(false);
       try {
         expect(await close(id)).toMatchObject({ kind: "issued" });
@@ -1480,17 +1476,17 @@ describe("issueBillAtClose", () => {
     });
 
     it("names an unsent dish as its order line saved it when the product has since been renamed", async () => {
-      const id = await heldCounter("Tarta");
+      const id = await heldCounter(TORTE);
       await storeCash(venue, id, "18.00");
       const rename = (from: string, to: string) =>
         inTx(venue, (tx) =>
           tx.update(products).set({ name: to }).where(eq(products.name, from)).returning(),
         );
-      expect(await rename("Tarta", "Chocolate cake")).toHaveLength(1);
+      expect(await rename(TORTE, "Chocolate cake")).toHaveLength(1);
       try {
         expect(await close(id)).toMatchObject({ kind: "issued" });
       } finally {
-        await rename("Chocolate cake", "Tarta");
+        await rename("Chocolate cake", TORTE);
       }
 
       const filed = await inTx(venue, (tx) =>
@@ -1500,12 +1496,12 @@ describe("issueBillAtClose", () => {
           .innerJoin(sales, eq(sales.id, saleLines.saleId))
           .where(eq(sales.workingOrderId, id)),
       );
-      expect(filed).toEqual([{ name: "Tarta" }]);
-      expect(dishAlerts(id).map((row) => JSON.parse(row.params).dishes)).toEqual(["Tarta"]);
+      expect(filed).toEqual([{ name: "Torte" }]);
+      expect(dishAlerts(id).map((row) => JSON.parse(row.params).dishes)).toEqual(["Torte"]);
     });
 
     it("keeps the receipt when the database refuses the alert", async () => {
-      const id = await heldTable("Tarta");
+      const id = await heldTable(TORTE);
       await storeCash(venue, id, "18.00");
       const records = fiscalRecordCount(venue);
       const log = vi.fn<Logger>();
@@ -1542,7 +1538,7 @@ describe("issueBillAtClose", () => {
       ["a sent Counter order that owes", counterWithAddition, "27.00", false],
       ["an overpaid sent Counter order", counterWithAddition, "29.00", false],
     ])("stays open on %s", async (_, open, paid, givenAway) => {
-      const id = await open("Tarta");
+      const id = await open(TORTE);
       if (givenAway) await seedGivenAwayLine(venue, id, 1);
       if (paid !== null) await storeCash(venue, id, paid);
       const status = await statusOf(venue, id);
@@ -1576,7 +1572,7 @@ describe("issueBillAtClose", () => {
       const orderDeps = { db: venue.db, backend: venue.backend, clock: venue.clock };
       await parkOrder(orderDeps, venue.cfg, {
         id,
-        lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }],
+        lines: [{ menuItemId: venue.offerFor(TORTE), quantity: "1" }],
         zoneId: counterZone,
         operatorId: venue.operatorId,
       });

@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { observedBillActionBody } from "./testing/bill-action-fixture.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -52,7 +53,7 @@ function api(attendance?: AttendanceRecorder) {
   return app;
 }
 async function prepare(action: Action) {
-  const party = await seatedWith(v, "House salad", "Tarta");
+  const party = await seatedWith(v, "House salad", TORTE);
   const [firstLine, secondLine] = suite.db.all<{ id: string }>(
     sql`select id from working_order_lines where working_order_id = ${party.tabId} order by line_no`,
   );

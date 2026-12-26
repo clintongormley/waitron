@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import { createAdjustmentReason } from "@waitron/adjustments";
@@ -36,7 +37,7 @@ useVenueDb({
 
 describe("paths nobody is asked on write a discount that no longer holds as it stood", () => {
   it("a bill whose invoice was held back once its money moved", async () => {
-    const billId = await tabWith(venue, "Tarta", "Steak");
+    const billId = await tabWith(venue, TORTE, "Steak");
     const discountId = await cutDownOn(venue, giver, billId);
     // Received without issuing, as a card captured while the invoice waited leaves it.
     await inTx(venue, (tx) =>
@@ -81,7 +82,7 @@ describe("paths nobody is asked on write a discount that no longer holds as it s
   });
 
   it("a completed refund of a bill payment that leaves the bill paid", async () => {
-    const billId = await tabWith(venue, "Tarta", "Steak");
+    const billId = await tabWith(venue, TORTE, "Steak");
     const card = await send(
       venue.app,
       venue.cookie,
@@ -138,7 +139,7 @@ describe("paths nobody is asked on write a discount that no longer holds as it s
   ])(
     "a $way refund of a bill payment that leaves the bill paid, completed in its own request",
     async ({ payment, refund }) => {
-      const billId = await tabWith(venue, "Tarta", "Steak");
+      const billId = await tabWith(venue, TORTE, "Steak");
       const paid = await send(
         venue.app,
         venue.cookie,

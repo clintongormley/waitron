@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import {
   cancelBillOnTill,
   cancelBillRequest,
@@ -153,7 +154,7 @@ async function freshDraft(now: number) {
     draftId: null,
     revision: 0,
     expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, party.tabId)),
-    lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }],
+    lines: [{ menuItemId: venue.offerFor(TORTE), quantity: "1" }],
   });
   expect(saved.status, JSON.stringify(saved.json)).toBe(200);
   return { party, draft: (saved.json as unknown as { draft: Draft }).draft };

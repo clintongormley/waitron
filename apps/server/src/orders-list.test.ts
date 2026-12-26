@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { cancelBillOnTill } from "./testing/cancel-bill.js";
 import { billRefundFields } from "./testing/bill-payment-fixture.js";
 import { randomUUID } from "node:crypto";
@@ -154,7 +155,7 @@ describe("each status, from the product's own write paths", () => {
   });
 
   it("shows a measured bill line's saved unit and omits the unit of whole portions", async () => {
-    const id = await parked(venue, "Small beer", "Tarta");
+    const id = await parked(venue, "Small beer", TORTE);
     const saved = [
       { unitName: { es: "bot" }, countAsPortions: true, quantity: 1000 },
       {
@@ -222,7 +223,7 @@ describe("each status, from the product's own write paths", () => {
   });
 
   it("reads an explicitly issued unpaid bill as Waiting for payment, with its invoice", async () => {
-    const id = await placedIssuedBill(venue, "Tarta");
+    const id = await placedIssuedBill(venue, TORTE);
     expect(await rowOf(id)).toMatchObject({
       status: "waiting_for_payment",
       invoiceNumber: expect.stringMatching(/^A\/\d+$/),
@@ -471,9 +472,9 @@ describe("a receipt made a full invoice", () => {
 describe("a bill closed as a deferred payment", () => {
   it("reads as Deferred payment, found by its own filter and never by Paid", async () => {
     const kit = deferredCloseKit(venue, venue.counterZone);
-    const id = await placedIssuedBill(venue, "Tarta");
+    const id = await placedIssuedBill(venue, TORTE);
     await kit.close(await kit.requestFor(id, "18.00", null));
-    const cash = await placedIssuedBill(venue, "Tarta");
+    const cash = await placedIssuedBill(venue, TORTE);
     expect((await collect(venue, cash, "18.00")).status).toBe(200);
 
     expect(await rowOf(id)).toMatchObject({ status: "deferred_payment", stillOwed: null });
@@ -852,7 +853,7 @@ describe("rows written within one millisecond, read in the order they were writt
   });
 
   it("shows an invoice's tenders in the order they were written", async () => {
-    const billId = await placedIssuedBill(venue, "Tarta");
+    const billId = await placedIssuedBill(venue, TORTE);
     const saleId = await saleOf(billId);
     const id = descendingIds();
     await inTx(venue, async (tx) => {
@@ -932,7 +933,7 @@ describe("rows written within one millisecond, read in the order they were writt
   });
 
   it("shows an invoice's correctives in the order they were issued", async () => {
-    const billId = await placedIssuedBill(venue, "Tarta");
+    const billId = await placedIssuedBill(venue, TORTE);
     const saleId = await saleOf(billId);
     const id = descendingIds();
     await inTx(venue, async (tx) => {
@@ -969,7 +970,7 @@ describe("rows written within one millisecond, read in the order they were writt
   });
 
   it("shows an invoice's receipt copies in the order they were asked for", async () => {
-    const billId = await placedIssuedBill(venue, "Tarta");
+    const billId = await placedIssuedBill(venue, TORTE);
     const saleId = await saleOf(billId);
     const id = descendingIds();
     const askedBy = [venue.operatorId, venue.supervisorId, venue.adminId];
@@ -994,7 +995,7 @@ describe("rows written within one millisecond, read in the order they were writt
   });
 
   it("shows an invoice's PDF downloads in the order they were asked for", async () => {
-    const billId = await placedIssuedBill(venue, "Tarta");
+    const billId = await placedIssuedBill(venue, TORTE);
     const saleId = await saleOf(billId);
     const id = descendingIds();
     const askedBy = [venue.operatorId, venue.supervisorId, venue.adminId];

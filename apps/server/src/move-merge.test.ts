@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { ticketItemsWithBill } from "./testing/ticket-items-with-bill.js";
 import { KITCHEN_LATE_SEND_WORDS } from "./i18n/kitchen-late-send.js";
 import { readWholePortionLines } from "./order-portions.js";
@@ -545,7 +546,7 @@ describe("a table action tells the kitchen of every bill of the party", () => {
     const anna = await seat(v, table4);
     await nextMillisecond();
     const other = await seat(v, table7);
-    await orderForParty(v, other.partyId, ["Flan", "Tarta"], other.tabId);
+    await orderForParty(v, other.partyId, ["Flan", TORTE], other.tabId);
     const otherCheckId = await split(v, other.partyId, other.tabId, [2]);
     const expectedPartyRevision = await revisionOf(v, anna.partyId);
     const expectedOtherPartyRevision = await revisionOf(v, other.partyId);

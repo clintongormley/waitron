@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
@@ -36,7 +37,7 @@ useVenueDb({
     venue = await provisionBillVenue(db);
     [coffee, water] = await inTx(venue, async (tx) => {
       const [{ categoryId }] = await tx.all<{ categoryId: string }>(
-        sql`select category_id as categoryId from products where name = 'Tarta'`,
+        sql`select category_id as categoryId from products where name = ${TORTE}`,
       );
       const product = (name: string, unitPrice: string) =>
         createProduct(tx, {
@@ -59,7 +60,7 @@ useVenueDb({
 
 const tenEuros = { action: "discount_amount", percentBp: null, amount: 1000 } as const;
 
-/** A table's bill holding `first` (a coffee, 3.00, unless named) and a Tarta (18.00), and the
+/** A table's bill holding `first` (a coffee, 3.00, unless named) and a Torte (18.00), and the
  * discount `row` held off the whole bill. */
 async function discountedBill(row: Parameters<typeof holdDiscount>[2], first = coffee) {
   return withTransaction(venue.db, async (tx) => {
@@ -71,7 +72,7 @@ async function discountedBill(row: Parameters<typeof holdDiscount>[2], first = c
       tableId: table.id,
       lines: [
         { menuItemId: first, quantity: "1" },
-        { menuItemId: venue.offerFor("Tarta"), quantity: "1" },
+        { menuItemId: venue.offerFor(TORTE), quantity: "1" },
       ],
     });
     await holdDiscount(tx, giver, { workingOrderId: tabId, ...row });
@@ -79,7 +80,7 @@ async function discountedBill(row: Parameters<typeof holdDiscount>[2], first = c
   });
 }
 
-/** Starts paying `applied` for the Tarta by reader with the collect held; answers the request,
+/** Starts paying `applied` for the Torte by reader with the collect held; answers the request,
  * its release and the new bill. */
 async function heldTartaPayment(sourceId: string, applied: string) {
   const body = await tartaByReaderBody(venue, sourceId, applied);
@@ -185,7 +186,7 @@ describe("a declined card gives the bill back what Pay for items took of its dis
     ["its share of 10.00 off", tenEuros, "9.43", "1.57", { amount: 857, percentBp: null }],
     ["its copy of 10% off", {}, "16.20", "2.70", { amount: null, percentBp: 1000 }],
   ] as const)(
-    "leaves the Tarta %s on its own bill when the bill was invoiced while the card was in the reader",
+    "leaves the Torte %s on its own bill when the bill was invoiced while the card was in the reader",
     async (_, row, applied, rest, kept) => {
       const sourceId = await discountedBill(row);
       const payment = await heldTartaPayment(sourceId, applied);

@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
@@ -214,7 +215,7 @@ async function creditLine(saleId: string, lineNo: number): Promise<void> {
 
 describe("Nothing was served on a printed full invoice", () => {
   it("files one R1 by differences to zero naming the customer in the full invoices' corrective series, settles the invoice owing nothing and abandons the bill", async () => {
-    const party = await printedUnserved(true, "Tarta");
+    const party = await printedUnserved(true, TORTE);
     const invoice = await saleOf(party.tabId);
     expect(invoice.counterpartyTaxId).toBe(CUSTOMER_TAX_ID);
 
@@ -251,7 +252,7 @@ describe("Nothing was served on a printed full invoice", () => {
   });
 
   it("on a receipt made a full invoice before payment, files one R1 on the full invoice and never annuls the receipt", async () => {
-    const party = await printedUnserved(false, "Tarta");
+    const party = await printedUnserved(false, TORTE);
     const receipt = await saleOf(party.tabId);
     const swap = await makeFullInvoice(venue.app, venue.cookie, receipt.id);
     const bills = await inTx(venue, (tx) => readPartyBills(tx, party.partyId));
@@ -279,7 +280,7 @@ describe("Nothing was served on a printed full invoice", () => {
   });
 
   it("on a receipt corrected and then made a full invoice before payment, files an R1 for what the full invoice stands at", async () => {
-    const party = await printedUnserved(false, "Tarta", "House salad");
+    const party = await printedUnserved(false, TORTE, "House salad");
     const receipt = await saleOf(party.tabId);
     await creditLine(receipt.id, 2);
     const swap = await makeFullInvoice(venue.app, venue.cookie, receipt.id);
@@ -308,7 +309,7 @@ describe("Nothing was served on a printed full invoice", () => {
       );
     const full = linesOf(swap.invoiceSaleId);
     expect(full.map((line) => [line.name, line.quantity, line.lineGross])).toEqual([
-      ["Tarta", 1000, 1800],
+      ["Torte", 1000, 1800],
       ["House salad", 1000, 0],
     ]);
     const [tarta, salad] = full;
@@ -323,7 +324,7 @@ describe("Nothing was served on a printed full invoice", () => {
         correctsLineId,
       })),
     ).toEqual([
-      { name: "Tarta", quantity: -1000, lineGross: -1800, correctsLineId: tarta!.id },
+      { name: "Torte", quantity: -1000, lineGross: -1800, correctsLineId: tarta!.id },
       { name: "House salad", quantity: -1000, lineGross: 0, correctsLineId: salad!.id },
     ]);
   });
@@ -345,7 +346,7 @@ describe("Nothing was served on a printed full invoice", () => {
         expectedPartyRevision: party.revision,
         groups: [
           {
-            lines: ["Tarta", "House salad"].map((name) => ({
+            lines: [TORTE, "House salad"].map((name) => ({
               menuItemId: venue.offerFor(name),
               quantity: "1",
             })),
@@ -393,7 +394,7 @@ describe("Nothing was served on a printed full invoice", () => {
   // Which way the give-back form would default to is tested way by way in
   // corrective-delivery-choice.test.ts; this checks the cancel sends the corrective that way.
   it("sends the corrective the way the invoice went: by email to the address it was emailed to", async () => {
-    const party = await printedUnserved(true, "Tarta");
+    const party = await printedUnserved(true, TORTE);
     const invoice = await saleOf(party.tabId);
     // The printed bill's own print failed for good, so the invoice was emailed instead.
     venue.db.run(
@@ -426,7 +427,7 @@ describe("Nothing was served on a printed full invoice", () => {
   });
 
   it("refuses with no registered business address, writing nothing", async () => {
-    const party = await printedUnserved(true, "Tarta");
+    const party = await printedUnserved(true, TORTE);
     venue.db.run(sql`update taxpayer set taxpayer_domicile = null`);
     onTestFinished(() => {
       venue.db.run(sql`update taxpayer set taxpayer_domicile = 'Calle Fiscal 8, Madrid'`);
@@ -444,7 +445,7 @@ describe("Nothing was served on a printed full invoice", () => {
   });
 
   it("refuses when the regime does not admit a correction of the invoice, writing nothing and taking no corrective number", async () => {
-    const party = await printedUnserved(true, "Tarta");
+    const party = await printedUnserved(true, TORTE);
     const spy = vi
       .spyOn(venue.backend, "correctionAdmissionFor")
       .mockResolvedValue({ eligible: false, reason: "missing", fullInvoice: true });
@@ -466,7 +467,7 @@ describe("Nothing was served on a printed full invoice", () => {
 
 describe("Reopen bill's whole credit of a full invoice", () => {
   it("files an R4 by differences to zero naming the customer when the reason is other", async () => {
-    const party = await printedUnserved(true, "Tarta");
+    const party = await printedUnserved(true, TORTE);
     const invoice = await saleOf(party.tabId);
 
     await inTx(venue, async (tx) => {
@@ -500,7 +501,7 @@ describe("Reopen bill's whole credit of a full invoice", () => {
 
 describe("Nothing was served on a printed receipt", () => {
   it("credits a receipt an earlier correction took a dish off for what is left of it", async () => {
-    const party = await printedUnserved(false, "Tarta", "House salad");
+    const party = await printedUnserved(false, TORTE, "House salad");
     const invoice = await saleOf(party.tabId);
     await creditLine(invoice.id, 1);
     const [, salad] = await inTx(venue, (tx) =>
@@ -532,7 +533,7 @@ describe("Nothing was served on a printed receipt", () => {
   });
 
   it("credits a receipt nothing corrected for its whole total, as before, ignoring the reason", async () => {
-    const party = await printedUnserved(false, "Tarta");
+    const party = await printedUnserved(false, TORTE);
     const invoice = await saleOf(party.tabId);
 
     await inTx(venue, async (tx) => {
@@ -651,7 +652,7 @@ async function payForItem(party: Party, billId: string, name: string): Promise<A
 
 describe("Reopen bill on a printed full invoice", () => {
   it("files an R4 by differences to zero naming the customer and opens a bill for the same customer and delivery", async () => {
-    const party = await printedFull("Tarta");
+    const party = await printedFull(TORTE);
     const invoice = await saleOf(party.tabId);
 
     const billId = await reopened(party.tabId);
@@ -669,7 +670,7 @@ describe("Reopen bill on a printed full invoice", () => {
   });
 
   it("after a correction of the customer's details, starts the bill with the corrected customer and files its R4 by differences naming that correction", async () => {
-    const party = await printedFull("Tarta");
+    const party = await printedFull(TORTE);
     const invoice = await saleOf(party.tabId);
     await correctCustomer(
       venue,
@@ -701,7 +702,7 @@ describe("Reopen bill on a printed full invoice", () => {
   });
 
   it("Move dishes of some dishes from the reopened bill to a new bill gives that bill the same choice", async () => {
-    const party = await printedFull("Tarta", "House salad");
+    const party = await printedFull(TORTE, "House salad");
     const billId = await reopened(party.tabId);
 
     const moved = await moveToNewBill(party, billId, "House salad");
@@ -711,7 +712,7 @@ describe("Reopen bill on a printed full invoice", () => {
   });
 
   it("Pay for items from the reopened bill gives the person paid out a full invoice for that customer", async () => {
-    const party = await printedFull("Tarta", "House salad");
+    const party = await printedFull(TORTE, "House salad");
     const billId = await reopened(party.tabId);
 
     const paid = await payForItem(party, billId, "House salad");
@@ -725,7 +726,7 @@ describe("Reopen bill on a printed full invoice", () => {
   });
 
   it("a move from an ordinary open full-invoice bill to a new bill still carries nothing", async () => {
-    const party = await seatedWith(venue, "Tarta", "House salad");
+    const party = await seatedWith(venue, TORTE, "House salad");
     await chooseFullInvoice(venue, party.tabId);
 
     const moved = await moveToNewBill(party, party.tabId, "House salad");
@@ -735,7 +736,7 @@ describe("Reopen bill on a printed full invoice", () => {
   });
 
   it("the reopened bill holding a payment carried from the printed bill keeps its full invoice; a bill moved to from it can become a receipt", async () => {
-    const party = await printedFull("Tarta", "House salad");
+    const party = await printedFull(TORTE, "House salad");
     await fixture.payInCash(venue, party.tabId, "1.00");
     const billId = await reopened(party.tabId);
     const moved = await moveToNewBill(party, billId, "House salad");
@@ -753,7 +754,7 @@ describe("Reopen bill on a printed full invoice", () => {
   });
 
   it("Pay for items on a printed full invoice corrects it down by an R4 substitution and gives the person paid out a full invoice for that customer", async () => {
-    const party = await printedFull("Tarta", "House salad");
+    const party = await printedFull(TORTE, "House salad");
     const invoice = await saleOf(party.tabId);
     const salad = venue.db.get<{ id: string; quantity: number; gross: number; base: number }>(
       sql`select id, quantity, line_gross as gross, line_total as base from sale_lines

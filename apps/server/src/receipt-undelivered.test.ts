@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { readUndeliveredInvoices } from "./alert-sources.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
@@ -248,7 +249,7 @@ const notDelivered = (personId: string | null = venue.operatorId) => ({
 });
 
 interface Closing {
-  /** Line 1 House salad 12.00, line 2 Tarta 18.00, unless it says otherwise. */
+  /** Line 1 House salad 12.00, line 2 Torte 18.00, unless it says otherwise. */
   dishes?: string[];
   counter?: true;
   first?: Part;
@@ -393,7 +394,7 @@ async function closedBy(
   closing: Closing,
   between: (billId: string) => Promise<unknown>,
 ): Promise<typeof sales.$inferSelect> {
-  const dishes = closing.dishes ?? ["House salad", "Tarta"];
+  const dishes = closing.dishes ?? ["House salad", TORTE];
   const tabId =
     closing.counter === true
       ? await tabWith(venue, ...dishes)
@@ -538,7 +539,7 @@ describe("a bill that closes", () => {
 
   it("is listed once when the till sends the same request again", async () => {
     await withPrinter(false);
-    const { tabId } = await seatedWith(venue, "House salad", "Tarta");
+    const { tabId } = await seatedWith(venue, "House salad", TORTE);
     await payPart(venue, tabId, { cash: "12.00" });
     const { body, answer } = await comp(tabId, 2);
 
@@ -722,7 +723,7 @@ describe("a payer's own receipt", () => {
 
   /** €12.00 of a €30.00 bill paid with a receipt of its own, and that receipt's sale. */
   async function ownReceipt(part: Part = { cash: "12.00" }, extra: Record<string, unknown> = {}) {
-    const { tabId } = await seatedWith(venue, SALAD, "Tarta");
+    const { tabId } = await seatedWith(venue, SALAD, TORTE);
     await payPart(venue, tabId, part, { ownReceipt: true, ...extra });
     return { tabId, saleId: await advanceOf(tabId) };
   }
@@ -797,7 +798,7 @@ describe("a payer's own receipt", () => {
     "as a full invoice staff chose to send by %s is not listed",
     async (medium) => {
       await withPrinter(false);
-      const { tabId } = await seatedWith(venue, SALAD, "Tarta");
+      const { tabId } = await seatedWith(venue, SALAD, TORTE);
       await chooseFullInvoice(
         venue,
         tabId,
@@ -816,7 +817,7 @@ describe("a payer's own receipt", () => {
 
   it("as a full invoice whose chosen receipt printer missed it is left to the later job, and not listed", async () => {
     await withPrinter(false);
-    const { tabId } = await seatedWith(venue, SALAD, "Tarta");
+    const { tabId } = await seatedWith(venue, SALAD, TORTE);
     await chooseFullInvoice(venue, tabId, { medium: "receipt", printerId });
     const queue = vi
       .spyOn(receiptPrint, "enqueueOriginalReceipt")
@@ -836,7 +837,7 @@ describe("a payer's own receipt", () => {
     "listed, is emailed once however often the same request is sent (full invoice: %s)",
     async (full) => {
       await withPrinter(false);
-      const { tabId } = await seatedWith(venue, SALAD, "Tarta");
+      const { tabId } = await seatedWith(venue, SALAD, TORTE);
       if (full) await chooseFullInvoice(venue, tabId);
       await payPart(venue, tabId, { cash: "12.00" }, { ownReceipt: true });
       const saleId = await advanceOf(tabId);
@@ -992,7 +993,7 @@ describe("a payer's own receipt", () => {
    * queued by itself, which ended as `outcome`. */
   async function emailedByItself(outcome: "failed" | "unknown" | "sent", full = false) {
     await withPrinter(false);
-    const { tabId } = await seatedWith(venue, SALAD, "Tarta");
+    const { tabId } = await seatedWith(venue, SALAD, TORTE);
     if (full) await chooseFullInvoice(venue, tabId);
     await payPart(venue, tabId, { cash: "12.00" }, { ownReceipt: true });
     const saleId = await advanceOf(tabId);

@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import type { Hono } from "hono";
@@ -320,7 +321,7 @@ async function payBasket(billId: string, ...adding: string[]): Promise<Answer> {
 
 describe("POST /api/working-orders/:id/close-reopened", () => {
   it("closes a paid bill with nothing changed, filing nothing, settled again at its settled time, and moves its party's revision on", async () => {
-    const party = await printedBill("Tarta");
+    const party = await printedBill(TORTE);
     await payInCash(venue, party.tabId, "18.00");
     const before = await bill(party.tabId);
     expect(before.status).toBe("settled");
@@ -346,7 +347,7 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
   });
 
   it("refuses Close, no changes on a bill that changed, leaving it reopened and filing nothing", async () => {
-    const party = await printedBill("Tarta", "Croquettes");
+    const party = await printedBill(TORTE, "Croquettes");
     await reopen(party.tabId);
     await giveAway(party.tabId, "Croquettes");
     const was = filed();
@@ -363,7 +364,7 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
   });
 
   it("prints an unchanged bill, filing nothing and queueing a copy of its receipt", async () => {
-    const party = await printedBill("Tarta");
+    const party = await printedBill(TORTE);
     await reopen(party.tabId);
     const was = { filed: filed(), jobs: await jobs() };
 
@@ -379,7 +380,7 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
   });
 
   it("prints a bill closed unchanged after an earlier close filed a change as its latest version", async () => {
-    const party = await printedBill("Tarta", "Croquettes");
+    const party = await printedBill(TORTE, "Croquettes");
     await reopen(party.tabId);
     await order(party, "Octopus");
     ok(await close(party.tabId, "print"));
@@ -399,7 +400,7 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
   });
 
   it("files a dish added to a paid bill as one substitution of the receipt for staff who only take payments, settled again at its settled time, and prints it", async () => {
-    const party = await printedBill("Tarta", "Croquettes");
+    const party = await printedBill(TORTE, "Croquettes");
     await payInCash(venue, party.tabId, "28.00");
     const before = await bill(party.tabId);
     expect(before.status).toBe("settled");
@@ -423,7 +424,7 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
   });
 
   it("leaves a placed bill with a dish added placed, owing the dish", async () => {
-    const party = await printedBill("Tarta", "Croquettes");
+    const party = await printedBill(TORTE, "Croquettes");
     await payInCash(venue, party.tabId, "18.00");
     expect(await statusOf(venue, party.tabId)).toBe("placed");
     await reopen(party.tabId);
@@ -436,7 +437,7 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
   });
 
   it("prints the payments a placed bill took on the correction it files, and what it still owes", async () => {
-    const party = await printedBill("Tarta", "Croquettes");
+    const party = await printedBill(TORTE, "Croquettes");
     await payInCash(venue, party.tabId, "18.00");
     await reopen(party.tabId);
     await order(party, "Octopus");
@@ -451,7 +452,7 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
   });
 
   it("prints the payments of a paid bill on the correction it files", async () => {
-    const party = await printedBill("Tarta", "Croquettes");
+    const party = await printedBill(TORTE, "Croquettes");
     await payInCash(venue, party.tabId, "28.00");
     await reopen(party.tabId);
     await order(party, "Octopus");
@@ -466,7 +467,7 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
   });
 
   it("prints and emails what a paid bill owes for a dish its close added", async () => {
-    const party = await printedBill("Tarta", "Croquettes");
+    const party = await printedBill(TORTE, "Croquettes");
     await payInCash(venue, party.tabId, "28.00");
     await reopen(party.tabId);
     await order(party, "Octopus");
@@ -485,7 +486,7 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
   });
 
   it("prints a bill's payments and nothing owed on the correction its close filed below what was paid", async () => {
-    const party = await printedBill("Tarta", "Croquettes");
+    const party = await printedBill(TORTE, "Croquettes");
     await payInCash(venue, party.tabId, "28.00");
     await reopen(party.tabId);
     await order(party, "Octopus");
@@ -517,7 +518,7 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
   });
 
   it("settles a placed bill the close leaves paid in full", async () => {
-    const party = await printedBill("Tarta", "Croquettes");
+    const party = await printedBill(TORTE, "Croquettes");
     await payInCash(venue, party.tabId, "18.00");
     await reopen(party.tabId);
 
@@ -528,7 +529,7 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
   });
 
   it("files every dish cancelled off a placed bill as one correction by differences to zero, settling it so the table can finish", async () => {
-    const party = await printedBill("Tarta", "Croquettes");
+    const party = await printedBill(TORTE, "Croquettes");
     const receiptId = await ownSale(party.tabId);
     await reopen(party.tabId);
     const was = filed();
@@ -598,7 +599,7 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
   });
 
   it("settles a placed bill closed with a dish added once the rest is paid", async () => {
-    const party = await printedBill("Tarta", "Croquettes");
+    const party = await printedBill(TORTE, "Croquettes");
     await payInCash(venue, party.tabId, "18.00");
     await reopen(party.tabId);
     await order(party, "Octopus");
@@ -611,7 +612,7 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
   });
 
   it("files every dish cancelled off a paid bill whose earlier close filed a new version as one correction by differences to zero, and emails it", async () => {
-    const party = await printedBill("Tarta", "Croquettes");
+    const party = await printedBill(TORTE, "Croquettes");
     await payInCash(venue, party.tabId, "28.00");
     const before = await bill(party.tabId);
     const receiptId = await ownSale(party.tabId);
@@ -645,7 +646,7 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
   });
 
   it("files nothing more when a close that filed is sent again", async () => {
-    const party = await printedBill("Tarta");
+    const party = await printedBill(TORTE);
     const receiptId = await ownSale(party.tabId);
     await reopen(party.tabId);
     await order(party, "Croquettes");
@@ -668,7 +669,7 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
   });
 
   it("closes with nothing filed a bill whose earlier reopening added a dish, reopened again", async () => {
-    const party = await printedBill("Tarta");
+    const party = await printedBill(TORTE);
     await reopen(party.tabId);
     await order(party, "Croquettes");
     ok(await close(party.tabId, "print"));
@@ -681,7 +682,7 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
   });
 
   it("closes a bill reopened in a party Finish table closed, the party left closed", async () => {
-    const party = await printedBill("Tarta");
+    const party = await printedBill(TORTE);
     await payInCash(venue, party.tabId, "18.00");
     await finishTable(venue, party);
     await reopen(party.tabId);
@@ -701,7 +702,7 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
       ["18.00", "settled"],
     ] as const)
       it(`closes a reopened ${status} Counter bill with ${how}, filing nothing and answering the bill`, async () => {
-        const id = await placedIssuedBill(venue, "Tarta");
+        const id = await placedIssuedBill(venue, TORTE);
         if (paid !== null) ok(await collect(venue, id, paid));
         const before = await bill(id);
         expect(before.status).toBe(status);
@@ -720,7 +721,7 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
       });
 
   it("closes a reopened Counter bill already paid in full when its basket is sent to be paid, taking no more money", async () => {
-    const id = await placedIssuedBill(venue, "Tarta");
+    const id = await placedIssuedBill(venue, TORTE);
     ok(await collect(venue, id, "18.00"));
     await reopen(id);
     const was = filed();
@@ -737,7 +738,7 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
   });
 
   it("closes a reopened Counter bill whose basket, sent to be paid, comes to what its payment kept after a refund", async () => {
-    const id = await placedIssuedBill(venue, "Tarta", "Croquettes");
+    const id = await placedIssuedBill(venue, TORTE, "Croquettes");
     ok(await collect(venue, id, "28.00"));
     const receiptId = await ownSale(id);
     const [payment] = await paymentRows(venue, id);
@@ -774,7 +775,7 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
         dining: "eat_in",
         expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, id)),
         basket: {
-          lines: ["Tarta", "Small beer"].map((name) => ({
+          lines: [TORTE, "Small beer"].map((name) => ({
             menuItemId: venue.offerFor(name),
             quantity: "1",
           })),
@@ -790,7 +791,7 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
   });
 
   it("files a dish given away on a reopened Counter bill as one correction and prints it", async () => {
-    const id = await placedIssuedBill(venue, "Tarta", "Croquettes");
+    const id = await placedIssuedBill(venue, TORTE, "Croquettes");
     const receiptId = await ownSale(id);
     await reopen(id);
     await giveAway(id, "Croquettes");
@@ -809,7 +810,7 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
   });
 
   it("refuses while the box waits for its time to be confirmed, filing nothing", async () => {
-    const party = await printedBill("Tarta", "Croquettes");
+    const party = await printedBill(TORTE, "Croquettes");
     await reopen(party.tabId);
     await giveAway(party.tabId, "Croquettes");
     const was = filed();
@@ -826,7 +827,7 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
   });
 
   it("refuses while the venue's time zone is not ready, filing nothing", async () => {
-    const party = await printedBill("Tarta");
+    const party = await printedBill(TORTE);
     // Paid, so the close settles nothing, and only its own check can refuse.
     await payInCash(venue, party.tabId, "18.00");
     await reopen(party.tabId);
@@ -856,7 +857,7 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
   });
 
   it("emails an unchanged bill's receipt, filing nothing", async () => {
-    const party = await printedBill("Tarta");
+    const party = await printedBill(TORTE);
     const receiptId = await ownSale(party.tabId);
     printedAll();
     await reopen(party.tabId);
@@ -875,7 +876,7 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
   });
 
   it("files a changed bill and emails the correction, printing nothing", async () => {
-    const party = await printedBill("Tarta", "Croquettes");
+    const party = await printedBill(TORTE, "Croquettes");
     const receiptId = await ownSale(party.tabId);
     printedAll();
     await reopen(party.tabId);
@@ -898,7 +899,7 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
   });
 
   it("emails the correction by differences it files, not the receipt", async () => {
-    const party = await printedBill("Tarta");
+    const party = await printedBill(TORTE);
     const receiptId = await ownSale(party.tabId);
     printedAll();
     const earlierId = await chargeTwiceAsAdmin(receiptId);
@@ -916,7 +917,7 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
   });
 
   it("refuses the same Email close sent again, so only one email is queued", async () => {
-    const party = await printedBill("Tarta");
+    const party = await printedBill(TORTE);
     const receiptId = await ownSale(party.tabId);
     printedAll();
     await reopen(party.tabId);
@@ -950,7 +951,7 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
   });
 
   it("refuses an Email close of a later reopening sent with an earlier email's request key, filing nothing", async () => {
-    const party = await printedBill("Tarta");
+    const party = await printedBill(TORTE);
     const receiptId = await ownSale(party.tabId);
     printedAll();
     await reopen(party.tabId);
@@ -974,7 +975,7 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
   });
 
   it("refuses Email without an address or a request key, leaving the bill reopened", async () => {
-    const party = await printedBill("Tarta");
+    const party = await printedBill(TORTE);
     printedAll();
     await reopen(party.tabId);
     const app = emailing();
@@ -993,7 +994,7 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
   });
 
   it("refuses Email while this box cannot send email, filing nothing and leaving the bill reopened", async () => {
-    const party = await printedBill("Tarta", "Croquettes");
+    const party = await printedBill(TORTE, "Croquettes");
     printedAll();
     await reopen(party.tabId);
     await order(party, "Octopus");
@@ -1010,7 +1011,7 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
 
   for (const how of ["unchanged", "print", "email"])
     it(`refuses ${how} while the operator's own dishes are not yet sent, filing nothing and leaving them to send`, async () => {
-      const party = await printedBill("Tarta");
+      const party = await printedBill(TORTE);
       printedAll();
       await reopen(party.tabId);
       await unsentDish(party, venue.operatorId);
@@ -1032,7 +1033,7 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
     });
 
   it("refuses a bill someone else is editing, filing nothing and leaving their dishes", async () => {
-    const party = await printedBill("Tarta", "Croquettes");
+    const party = await printedBill(TORTE, "Croquettes");
     await reopen(party.tabId);
     await order(party, "Octopus");
     await unsentDish(party, venue.adminId);
@@ -1052,7 +1053,7 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
   });
 
   it("refuses a bill that is not reopened", async () => {
-    const party = await printedBill("Tarta");
+    const party = await printedBill(TORTE);
     expect(refusal(await close(party.tabId, "unchanged"))).toEqual({
       status: 409,
       code: "bill.not_reopened",
@@ -1061,7 +1062,7 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
   });
 
   it("refuses a printer named in the request, filing nothing: a close prints on the till's own receipt printer", async () => {
-    const party = await printedBill("Tarta", "Croquettes");
+    const party = await printedBill(TORTE, "Croquettes");
     await reopen(party.tabId);
     await giveAway(party.tabId, "Croquettes");
     const was = { filed: filed(), jobs: await jobs() };
@@ -1079,7 +1080,7 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
   });
 
   it("refuses a way of closing it does not take", async () => {
-    const party = await printedBill("Tarta");
+    const party = await printedBill(TORTE);
     await reopen(party.tabId);
     for (const how of ["emailed", "printed", undefined])
       expect(refusal(await close(party.tabId, how as string))).toEqual({
@@ -1103,7 +1104,7 @@ function emailsOf(saleId: string) {
 
 const emailBody = () => ({ recipient: "guest@example.test", requestKey: randomUUID() });
 
-/** Saves one Tarta, not sent, in `ownerId`'s draft on the party's bill. */
+/** Saves one Torte, not sent, in `ownerId`'s draft on the party's bill. */
 async function unsentDish(party: Party, ownerId: string) {
   await inTx(venue, (tx) =>
     saveDraft(tx, party.partyId, ownerId, {
@@ -1112,7 +1113,7 @@ async function unsentDish(party: Party, ownerId: string) {
       revision: 0,
       lines: [
         {
-          menuItemId: venue.offerFor("Tarta"),
+          menuItemId: venue.offerFor(TORTE),
           quantity: "1",
           options: [],
           extras: [],
@@ -1141,10 +1142,10 @@ async function cancelEveryDish(billId: string) {
     );
 }
 
-/** A table's bill of Tarta, charged twice over by an administrator's correction by differences,
+/** A table's bill of Torte, charged twice over by an administrator's correction by differences,
  * then reopened, an Octopus added and closed with Print, which files by differences too. */
 async function chargedTwiceThenOctopusAdded() {
-  const party = await printedBill("Tarta");
+  const party = await printedBill(TORTE);
   const receiptId = await ownSale(party.tabId);
   const chargedId = await chargeTwiceAsAdmin(receiptId);
   await reopen(party.tabId);
@@ -1155,10 +1156,10 @@ async function chargedTwiceThenOctopusAdded() {
   return { ...party, receiptId, chargedId, addedId: added!.id };
 }
 
-/** A table's bill of Tarta and Croquettes, reopened, an Octopus added and closed with Print: the
+/** A table's bill of Torte and Croquettes, reopened, an Octopus added and closed with Print: the
  * correction that closing filed. */
 async function closedWithOctopusAdded(): Promise<Party & { correctionId: string }> {
-  const party = await printedBill("Tarta", "Croquettes");
+  const party = await printedBill(TORTE, "Croquettes");
   await reopen(party.tabId);
   await order(party, "Octopus");
   ok(await close(party.tabId, "print"));
@@ -1182,7 +1183,7 @@ describe("A reopened bill, closed", () => {
   });
 
   it("reprints its receipt as filed, then the correction by differences that took every dish off", async () => {
-    const party = await printedBill("Tarta");
+    const party = await printedBill(TORTE);
     const receiptId = await ownSale(party.tabId);
     await reopen(party.tabId);
     await cancelEveryDish(party.tabId);
@@ -1318,7 +1319,7 @@ describe("A reopened bill, closed", () => {
   });
 
   it("answers an email request sent again after a close filed a new version with its first attempt, queueing nothing", async () => {
-    const party = await printedBill("Tarta", "Croquettes");
+    const party = await printedBill(TORTE, "Croquettes");
     printedAll();
     const app = emailing();
     const body = { medium: "email", recipient: "guest@example.test", requestKey: randomUUID() };
@@ -1375,7 +1376,7 @@ describe("A reopened bill, closed", () => {
 
 describe("Print the bill on a reopened bill", () => {
   it("is refused as reopened, printing and filing nothing", async () => {
-    const party = await printedBill("Tarta");
+    const party = await printedBill(TORTE);
     await reopen(party.tabId);
     const was = { filed: filed(), jobs: (await jobs()).length };
 

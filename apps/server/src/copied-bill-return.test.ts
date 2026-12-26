@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
@@ -252,7 +253,7 @@ async function partyRevision(partyId: string) {
 async function sendDish(
   billId: string,
   partyId: string,
-  dish = "Tarta",
+  dish = TORTE,
   release: "fire" | "hold" = "fire",
 ) {
   return send(venue.app, venue.cookie, "POST", `/api/parties/${partyId}/groups`, {
@@ -379,11 +380,11 @@ describe("closeBillsSoldOnOldBox", () => {
   it("closes a bill whose dish was held when the switch came and left as it was", async () => {
     const billId = await copiedBill({
       beforeMark: async (id) => {
-        const held = await sendDish(id, (await bill(id)).partyId!, "Tarta", "hold");
+        const held = await sendDish(id, (await bill(id)).partyId!, TORTE, "hold");
         expect(held.status, JSON.stringify(held.json)).toBe(200);
       },
     });
-    const saleId = await soldOnOldBox(billId, { dishes: ["Seafood rice", "Tarta"] });
+    const saleId = await soldOnOldBox(billId, { dishes: ["Seafood rice", TORTE] });
 
     expect(await close(await found())).toContain(billId);
 
@@ -426,7 +427,7 @@ describe("closeBillsSoldOnOldBox", () => {
 
   describe("leaves the bill asking, writing nothing", () => {
     it("a Counter order the old box sold", async () => {
-      const lines = [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }];
+      const lines = [{ menuItemId: venue.offerFor(TORTE), quantity: "1" }];
       const template = randomUUID();
       await parkOrder(deps(), venue.cfg, {
         id: template,
@@ -503,7 +504,7 @@ describe("closeBillsSoldOnOldBox", () => {
     });
 
     it("a dish raised here after the switch, sold on the old box with other dishes for the same total", async () => {
-      const billId = await copiedBill({ dishes: ["Seafood rice", "Tarta"] });
+      const billId = await copiedBill({ dishes: ["Seafood rice", TORTE] });
       const raised = await raiseDish(billId, 2);
       expect(raised.status, JSON.stringify(raised.json)).toBe(200);
       await soldOnOldBox(billId, { dishes: ["Steak"], total: owedHere(billId) });
@@ -512,7 +513,7 @@ describe("closeBillsSoldOnOldBox", () => {
     });
 
     it("a dish cancelled here after the switch, sold on the old box with other dishes for the same total", async () => {
-      const billId = await copiedBill({ dishes: ["Seafood rice", "Tarta"] });
+      const billId = await copiedBill({ dishes: ["Seafood rice", TORTE] });
       const cancelled = await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 2);
       expect(cancelled.status, JSON.stringify(cancelled.json)).toBe(200);
       await soldOnOldBox(billId, { dishes: ["Steak"], total: owedHere(billId) });
@@ -580,7 +581,7 @@ describe("closeBillsSoldOnOldBox", () => {
     it("a dish held when the switch came and raised here after it, sold on the old box with other dishes for the same total", async () => {
       const billId = await copiedBill({
         beforeMark: async (id) => {
-          const held = await sendDish(id, (await bill(id)).partyId!, "Tarta", "hold");
+          const held = await sendDish(id, (await bill(id)).partyId!, TORTE, "hold");
           expect(held.status, JSON.stringify(held.json)).toBe(200);
         },
       });
@@ -988,7 +989,7 @@ describe("closeBillsSoldOnOldBox", () => {
 
 describe("billFingerprints", () => {
   it("gives a bill the same fingerprint whatever order its lines are stored in", async () => {
-    const billId = await tabWith(venue, "Seafood rice", "Steak", "Tarta");
+    const billId = await tabWith(venue, "Seafood rice", "Steak", TORTE);
     const stored = () =>
       venue.db
         .all<{ id: string }>(

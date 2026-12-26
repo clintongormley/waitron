@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { asc, eq, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
@@ -54,7 +55,7 @@ async function counterVenue(): Promise<Venue> {
     const [tarta] = await tx
       .select({ id: products.id })
       .from(products)
-      .where(eq(products.name, "Tarta"));
+      .where(eq(products.name, TORTE));
     const counter = await offerProducts(tx);
     await setBuiltInRoleForTest(tx, venue.operatorId, "supervisor");
     return { counter, tarta: counter.offerFor(tarta!.id), tartaProduct: tarta!.id };

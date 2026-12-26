@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { cancelItemForTest } from "./testing/cancel-line.js";
 import { abandonHeldOrder } from "./testing/order-writer-fixture.js";
 import { expectedDraftEditForTest } from "./testing/draft-command-fixture.js";
@@ -259,7 +260,7 @@ describe("an order sent to a named bill", () => {
   ])("refuses %s with its own code, writing no line", async (kind, code) => {
     const diningTable = await v.table(`Table ${kind}`);
     const { partyId, tabId } = await seat(v, diningTable);
-    await order(v, tabId, "Tarta");
+    await order(v, tabId, TORTE);
     let target = tabId;
     if (kind === "a presented bill") await placeByHand(v, tabId);
     if (kind === "a paid bill") await pay(v, tabId, "15.00");

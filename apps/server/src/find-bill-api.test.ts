@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -77,7 +78,7 @@ describe("Find a bill list routes", () => {
     });
   });
   it("returns retained edit versions for selected table and counter bills", async () => {
-    const party = await seatedWith(venue, "Tarta");
+    const party = await seatedWith(venue, TORTE);
     await inTx(venue, (tx) =>
       tx
         .update(workingOrders)
@@ -273,7 +274,7 @@ describe("Find a bill list routes", () => {
 
   it("hides out-of-scope bills, transactions and options", async () => {
     const own = await parked(venue, "Small beer");
-    const foreign = await seatedWith(venue, "Tarta");
+    const foreign = await seatedWith(venue, TORTE);
     await inTx(venue, (tx) =>
       tx
         .update(workingOrderLines)
@@ -346,7 +347,7 @@ describe("Find a bill list routes", () => {
 
   it("lists only its own zones' owed bills and counter orders", async () => {
     const own = await parked(venue, "Small beer");
-    const left = await departed(venue, "Tarta");
+    const left = await departed(venue, TORTE);
     const owed = async () =>
       new Set(
         (
@@ -389,7 +390,7 @@ describe("Find a bill list routes", () => {
         .set({ openedAt: "2026-10-01T00:00:00.000Z" })
         .where(eq(workingOrders.id, old)),
     );
-    for (let i = 0; i < 51; i++) await parked(venue, "Tarta");
+    for (let i = 0; i < 51; i++) await parked(venue, TORTE);
     const issued = await placedIssuedBill(venue, "Croquettes");
     expect((await collect(venue, issued, "10.00")).status).toBe(200);
     await inTx(venue, (tx) =>

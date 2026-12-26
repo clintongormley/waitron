@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
 import * as lineServiceState from "./line-service-state.js";
 import { ticketItemsWithBill } from "./testing/ticket-items-with-bill.js";
@@ -154,12 +155,12 @@ interface SubmitAnswer {
   groups: { id: string; state: string; lineIds: string[] }[];
 }
 
-/** A seated party holding a fired Small beer group and held Tarta and Croquettes groups, in that order. */
+/** A seated party holding a fired Small beer group and held Torte and Croquettes groups, in that order. */
 async function withGroups(earlierCourseId?: string) {
   const party = await seated();
   const submitted = await submit(party.partyId, [
     { lines: [{ ...dish("Small beer"), courseId: earlierCourseId }], release: "fire" },
-    { lines: [dish("Tarta")], release: "hold" },
+    { lines: [dish(TORTE)], release: "hold" },
     { lines: [dish("Croquettes")], release: "hold" },
   ]);
   expect(submitted.status).toBe(200);
@@ -230,7 +231,7 @@ describe("POST /api/parties/:id/groups", () => {
       operatorId: venue.adminId,
       groups: [
         { lines: [dish("Small beer", "2")], release: "fire" },
-        { lines: [dish("Tarta"), dish("Croquettes")], release: "hold" },
+        { lines: [dish(TORTE), dish("Croquettes")], release: "hold" },
       ],
     });
 
@@ -263,7 +264,7 @@ describe("POST /api/parties/:id/groups", () => {
           remindAt: null,
           lineIds: [lines[2]!.id, lines[3]!.id],
           courseIds: [],
-          summary: "Tarta, Croquettes",
+          summary: "Torte, Croquettes",
         },
       ],
     });
@@ -331,13 +332,13 @@ describe("POST /api/parties/:id/groups", () => {
       submissionId,
       expectedPartyRevision: await revisionOf(party.partyId),
       billId: checkId.toUpperCase(),
-      groups: [{ lines: [dish("Tarta")], release: "hold" }],
+      groups: [{ lines: [dish(TORTE)], release: "hold" }],
     };
 
     const named = await call("POST", `/api/parties/${party.partyId}/groups`, body);
     expect(named.status).toBe(200);
     expect((named.json as unknown as SubmitAnswer).tabId).toBe(checkId);
-    expect((await dishLines(checkId)).map((line) => line.name)).toEqual(["Octopus", "Tarta"]);
+    expect((await dishLines(checkId)).map((line) => line.name)).toEqual(["Octopus", "Torte"]);
     const before = await snapshot(party);
 
     const reused = await call("POST", `/api/parties/${party.partyId}/groups`, {
@@ -348,7 +349,7 @@ describe("POST /api/parties/:id/groups", () => {
     expect(reused.status).toBe(409);
     expect(reused.json).toEqual(refusal("submission.id_reused", { submissionId }));
     expect(await snapshot(party)).toEqual(before);
-    expect((await dishLines(checkId)).map((line) => line.name)).toEqual(["Octopus", "Tarta"]);
+    expect((await dishLines(checkId)).map((line) => line.name)).toEqual(["Octopus", "Torte"]);
   });
 
   it.each([null, "bill-1", 7])(
@@ -379,7 +380,7 @@ describe("POST /api/parties/:id/groups", () => {
     const stale = await call("POST", `/api/parties/${party.partyId}/groups`, {
       submissionId: randomUUID(),
       expectedPartyRevision: party.revision,
-      groups: [{ lines: [dish("Tarta")], release: "hold" }],
+      groups: [{ lines: [dish(TORTE)], release: "hold" }],
     });
 
     expect(stale.status).toBe(409);
@@ -886,7 +887,7 @@ describe("GET /api/parties/:id/groups", () => {
           remindAt: null,
           lineIds: [lines[1]!.id],
           courseIds: [],
-          summary: "Tarta",
+          summary: "Torte",
         },
         {
           id: party.croquettes.id,
@@ -985,7 +986,7 @@ describe("the tab routes that release lines, on a party with groups", () => {
       tx
         .select({ id: products.id, courseId: products.courseId })
         .from(products)
-        .where(eq(products.name, "Tarta")),
+        .where(eq(products.name, TORTE)),
     );
     const courseId = await inTx(venue, async (tx) => {
       const course = await createCourse(tx, {
@@ -1175,14 +1176,14 @@ describe("the line-editing routes act as the session's operator", () => {
     const parked = await call("POST", "/api/working-orders", {
       dining: "eat_in",
       id,
-      lines: [dish("Tarta")],
+      lines: [dish(TORTE)],
       zoneId: venue.zoneId,
       operatorId: venue.adminId,
     });
 
     expect(parked.status).toBe(200);
     expect(await dishLines(id)).toMatchObject([
-      { name: "Tarta", groupId: null, creditedTo: venue.operatorId },
+      { name: "Torte", groupId: null, creditedTo: venue.operatorId },
     ]);
   });
 });
@@ -1874,7 +1875,7 @@ describe("POST /api/parties/:id/groups/:gid/snooze and GET /api/parties/:id/curr
     const submitted = await call("POST", `/api/parties/${party.partyId}/groups`, {
       submissionId: randomUUID(),
       expectedPartyRevision: await revisionOf(party.partyId),
-      groups: [{ release: "hold", lines: [{ ...dish("Tarta"), courseId: mains.id }] }],
+      groups: [{ release: "hold", lines: [{ ...dish(TORTE), courseId: mains.id }] }],
     });
     expect(submitted.status).toBe(200);
 
@@ -2196,9 +2197,7 @@ describe("POST /api/parties/:id/groups/:gid/unsnooze", () => {
 describe("POST /api/parties/:id/groups/split-line", () => {
   async function heldTwo() {
     const party = await seated();
-    const submitted = await submitGrouped(party, [
-      { lines: [dish("Tarta", "2")], release: "hold" },
-    ]);
+    const submitted = await submitGrouped(party, [{ lines: [dish(TORTE, "2")], release: "hold" }]);
     expect(submitted.status).toBe(200);
     const lineId = (submitted.json as unknown as SubmitAnswer).groups[0]!.lineIds[0]!;
     return { party, lineId };
@@ -2266,9 +2265,7 @@ describe("POST /api/parties/:id/groups/split-line", () => {
 
   it("splits the stored quantity into single units under one revision and replays without writing", async () => {
     const party = await seated();
-    const submitted = await submitGrouped(party, [
-      { lines: [dish("Tarta", "4")], release: "hold" },
-    ]);
+    const submitted = await submitGrouped(party, [{ lines: [dish(TORTE, "4")], release: "hold" }]);
     expect(submitted.status).toBe(200);
     const group = (submitted.json as unknown as SubmitAnswer).groups[0]!;
     const body = {
@@ -2348,9 +2345,7 @@ describe("POST /api/parties/:id/groups/split-line", () => {
   });
   it("rolls back the first unit when a later split is refused, including revisions, kitchen items and command history", async () => {
     const party = await seated();
-    const submitted = await submitGrouped(party, [
-      { lines: [dish("Tarta", "4")], release: "hold" },
-    ]);
+    const submitted = await submitGrouped(party, [{ lines: [dish(TORTE, "4")], release: "hold" }]);
     expect(submitted.status).toBe(200);
     const group = (submitted.json as unknown as SubmitAnswer).groups[0]!;
     const read = async () => ({
@@ -2400,7 +2395,7 @@ describe("POST /api/parties/:id/groups/split-line", () => {
     async (quantity) => {
       const party = await seated();
       const submitted = await submit(party.partyId, [
-        { lines: [dish("Tarta", "2")], release: "hold" },
+        { lines: [dish(TORTE, "2")], release: "hold" },
       ]);
       const group = (submitted.json as unknown as SubmitAnswer).groups[0]!;
       const lineId = group.lineIds[0]!;
@@ -2436,9 +2431,7 @@ describe("POST /api/parties/:id/groups/split-line", () => {
   );
   it("refuses a missing body line with 400 and accepts the stored UUID in upper case", async () => {
     const party = await seated();
-    const submitted = await submitGrouped(party, [
-      { lines: [dish("Tarta", "2")], release: "hold" },
-    ]);
+    const submitted = await submitGrouped(party, [{ lines: [dish(TORTE, "2")], release: "hold" }]);
     expect(submitted.status).toBe(200);
     const group = (submitted.json as unknown as SubmitAnswer).groups[0]!;
     const path = `/api/parties/${party.partyId}/groups/split-line`;
@@ -2462,9 +2455,7 @@ describe("POST /api/parties/:id/groups/split-line", () => {
   });
   it("refuses a fractional quantity before any unit has been copied", async () => {
     const party = await seated();
-    const submitted = await submit(party.partyId, [
-      { lines: [dish("Tarta", "3")], release: "hold" },
-    ]);
+    const submitted = await submit(party.partyId, [{ lines: [dish(TORTE, "3")], release: "hold" }]);
     expect(submitted.status).toBe(200);
     const group = (submitted.json as unknown as SubmitAnswer).groups[0]!;
     const lineId = group.lineIds[0]!;
@@ -2489,9 +2480,7 @@ describe("POST /api/parties/:id/groups/split-line", () => {
   });
   it("splits a part-paid line into single units, its first unit keeping its id", async () => {
     const party = await seated();
-    const submitted = await submitGrouped(party, [
-      { lines: [dish("Tarta", "5")], release: "hold" },
-    ]);
+    const submitted = await submitGrouped(party, [{ lines: [dish(TORTE, "5")], release: "hold" }]);
     expect(submitted.status).toBe(200);
     const group = (submitted.json as unknown as SubmitAnswer).groups[0]!;
     const payment = await call("POST", `/api/working-orders/${party.tabId}/payments`, {
@@ -2533,7 +2522,7 @@ describe("per-group HTTP destinations direct", () => {
       submissionId: randomUUID(),
       expectedPartyRevision: party.revision,
       groups: [
-        { release: "hold", lines: [dish("Tarta")] },
+        { release: "hold", lines: [dish(TORTE)] },
         { release: "hold", lines: [dish("Croquettes")] },
       ],
     });
@@ -2549,7 +2538,7 @@ describe("per-group HTTP destinations direct", () => {
       { release: "fire", lines: [dish("Small beer")] },
       { release: "hold", joinGroupId: first.toUpperCase(), lines: [dish("Octopus")] },
       { release: "hold", joinGroupId: second, lines: [dish("Croquettes")] },
-      { release: "hold", afterGroupId: first.toUpperCase(), lines: [dish("Tarta")] },
+      { release: "hold", afterGroupId: first.toUpperCase(), lines: [dish(TORTE)] },
     ];
     const body = {
       submissionId: randomUUID(),
@@ -2602,7 +2591,7 @@ it("direct group HTTP cannot claim an existing bill line using the internal rese
   const response = await call("POST", `/api/parties/${party.partyId}/groups`, {
     submissionId: randomUUID(),
     expectedPartyRevision: await revisionOf(party.partyId),
-    groups: [{ release: "fire", lines: [dish("Tarta")], existingLineIds: [originalId] }],
+    groups: [{ release: "fire", lines: [dish(TORTE)], existingLineIds: [originalId] }],
   });
   expect(response.status).toBe(200);
   const second = response.json as unknown as SubmitAnswer;

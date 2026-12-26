@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { closeZeroBill } from "./bill-payments.js";
 import { getBillBalance } from "./bill-balance.js";
 import { addFixtureExtra } from "./testing/portion-bill.js";
@@ -157,7 +158,7 @@ function saleCount(id: string): number {
 
 describe("handing over a counter order sent without payment", () => {
   it("saves an F1 recipient on a placed ticket before any invoice exists", async () => {
-    const id = await placed("ticket_then_pay", "Tarta");
+    const id = await placed("ticket_then_pay", TORTE);
     const before = await orderRow(id);
     expect(before.status).toBe("placed");
     expect(saleCount(id)).toBe(0);
@@ -191,7 +192,7 @@ describe("handing over a counter order sent without payment", () => {
   });
 
   it("refuses to change a placed order after its simplified invoice was issued", async () => {
-    const id = await placed("issued", "Tarta");
+    const id = await placed("issued", TORTE);
     const before = await orderRow(id);
     expect(before.status).toBe("placed");
     expect(saleCount(id)).toBe(1);
@@ -224,7 +225,7 @@ describe("handing over a counter order sent without payment", () => {
   it.each(["ticket_then_pay", "issued"] as const)(
     "refuses to hand over a placed, fired %s order",
     async (mode) => {
-      const id = await placed(mode, "Tarta");
+      const id = await placed(mode, TORTE);
       const before = await orderRow(id);
       expect(before.status).toBe("placed");
       expect(before.collectedAt).toBeNull();
@@ -240,7 +241,7 @@ describe("handing over a counter order sent without payment", () => {
   );
 
   it("refuses a second handover of a settled order (working_order.already_collected)", async () => {
-    const id = await placed("ticket_then_pay", "Tarta");
+    const id = await placed("ticket_then_pay", TORTE);
     await collectCash(id);
     await markCollected({ db: venue.db }, venue.cfg, id);
     const first = (await orderRow(id)).collectedAt;
@@ -253,7 +254,7 @@ describe("handing over a counter order sent without payment", () => {
   });
 
   it("refuses an open counter order (working_order.not_settled)", async () => {
-    const id = await parked("ticket_then_pay", "Tarta");
+    const id = await parked("ticket_then_pay", TORTE);
     await expect(markCollected({ db: venue.db }, venue.cfg, id)).rejects.toMatchObject({
       code: "working_order.not_settled",
       params: { workingOrderId: id },
@@ -297,7 +298,7 @@ describe("handing over a counter order sent without payment", () => {
   });
 
   it("refuses a placed order whose service mode takes payment first (working_order.not_settled)", async () => {
-    const id = await placed("prepay", "Tarta");
+    const id = await placed("prepay", TORTE);
     expect(ticketItemCount(id)).toBeGreaterThan(0);
 
     await expect(markCollected({ db: venue.db }, venue.cfg, id)).rejects.toMatchObject({
@@ -308,7 +309,7 @@ describe("handing over a counter order sent without payment", () => {
   });
 
   it("files nothing when it refuses handover of a placed order", async () => {
-    const id = await placed("ticket_then_pay", "Tarta");
+    const id = await placed("ticket_then_pay", TORTE);
     await expect(markCollected({ db: venue.db }, venue.cfg, id)).rejects.toMatchObject({
       code: "working_order.not_settled",
     });
@@ -433,7 +434,7 @@ describe("paying a counter order that was handed over before payment", () => {
   ] as const)(
     "a %s order paid by %s settles once, keeps its handover time and fires nothing again",
     async (mode, _method, pay) => {
-      const id = await placed(mode, "Tarta");
+      const id = await placed(mode, TORTE);
       const tickets = ticketItemCount(id);
       expect(tickets).toBeGreaterThan(0);
       const salesBefore = saleCount(id);
@@ -454,7 +455,7 @@ describe("paying a counter order that was handed over before payment", () => {
   );
 
   it("an already-issued order that owes nothing once corrected keeps its handover time", async () => {
-    const id = await placed("issued", "Tarta");
+    const id = await placed("issued", TORTE);
     const handedOverAt = await seedHandOverBeforePayment(venue, id);
     await creditWholeInvoice(id);
     await tick();
@@ -469,7 +470,7 @@ describe("paying a counter order that was handed over before payment", () => {
   });
 
   it("a placed order paid without a handover is not handed over by the payment", async () => {
-    const id = await placed("ticket_then_pay", "Tarta");
+    const id = await placed("ticket_then_pay", TORTE);
     await collectCash(id);
     const after = await orderRow(id);
     expect(after.status).toBe("settled");
@@ -515,7 +516,7 @@ describe("paying a counter order sent without payment, before it is handed over"
   ] as const)(
     "a %s order paid by %s records no handover, and stays waiting and on its station queue",
     async (mode, _method, pay) => {
-      const id = await placed(mode, "Tarta");
+      const id = await placed(mode, TORTE);
 
       await pay(id);
 
@@ -538,7 +539,7 @@ describe("paying a counter order sent without payment, before it is handed over"
   ] as const)(
     "a %s order paid by %s, then handed over, records the handover's own time and leaves the waiting list and its station queue",
     async (mode, _method, pay) => {
-      const id = await placed(mode, "Tarta");
+      const id = await placed(mode, TORTE);
       await pay(id);
       const paidAt = (await orderRow(id)).settledAt!;
       await tick();
@@ -568,7 +569,7 @@ describe("paying a pay-first counter order", () => {
       dining: "eat_in",
       basket: {
         zoneId: zones.prepay,
-        lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }],
+        lines: [{ menuItemId: venue.offerFor(TORTE), quantity: "1" }],
       },
     });
     expect(out.status, JSON.stringify(out.json)).toBe(200);
@@ -602,7 +603,7 @@ describe("paying a counter order never sent, in a mode that sends before payment
   it.each(["ticket_then_pay", "issued"] as const)(
     "%s: an order paid off by a bill payment sends its dish, and the same payment sent again sends nothing more",
     async (mode) => {
-      const id = await parked(mode, "Tarta");
+      const id = await parked(mode, TORTE);
       const submissionId = randomUUID();
 
       await payInFull(id, submissionId, "18.00");
@@ -628,7 +629,7 @@ describe("paying a counter order never sent, in a mode that sends before payment
       {
         zoneId: zones.ticket_then_pay,
         lines: [
-          { menuItemId: venue.offerFor("Tarta"), quantity: "1" },
+          { menuItemId: venue.offerFor(TORTE), quantity: "1" },
           { menuItemId: venue.offerFor("Small beer"), quantity: "1" },
         ],
       },
@@ -681,13 +682,13 @@ describe("paid-first and paid-afterwards orders end with the same facts", () => 
       venue.cfg,
       operator,
       paidFirst,
-      { zoneId: zones.prepay, lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }] },
+      { zoneId: zones.prepay, lines: [{ menuItemId: venue.offerFor(TORTE), quantity: "1" }] },
       "50.00",
     );
     expect((await orderRow(paidFirst)).collectedAt).toBeNull();
     await markCollected({ db: venue.db }, venue.cfg, paidFirst);
 
-    const paidAfterwards = await placed("ticket_then_pay", "Tarta");
+    const paidAfterwards = await placed("ticket_then_pay", TORTE);
     await collectCash(paidAfterwards);
     await markCollected({ db: venue.db }, venue.cfg, paidAfterwards);
 
@@ -708,7 +709,7 @@ describe("POST /api/orders/:id/collect with a submission id (retry-safe)", () =>
     send(venue.app, venue.cookie, "POST", `/api/orders/${id}/collect`, body);
 
   it("answers a resent handover with the first result, not already_collected", async () => {
-    const id = await placed("ticket_then_pay", "Tarta");
+    const id = await placed("ticket_then_pay", TORTE);
     await collectCash(id);
     const submissionId = randomUUID();
 
@@ -723,7 +724,7 @@ describe("POST /api/orders/:id/collect with a submission id (retry-safe)", () =>
   });
 
   it("refuses a new handover request on an order already handed over", async () => {
-    const id = await placed("ticket_then_pay", "Tarta");
+    const id = await placed("ticket_then_pay", TORTE);
     await collectCash(id);
     expect((await handOverRoute(id, { submissionId: randomUUID() })).status).toBe(200);
 
@@ -735,7 +736,7 @@ describe("POST /api/orders/:id/collect with a submission id (retry-safe)", () =>
   });
 
   it("records nothing for a refused handover, so the same id can be sent again once it can succeed", async () => {
-    const id = await parked("prepay", "Tarta");
+    const id = await parked("prepay", TORTE);
     const submissionId = randomUUID();
     const refused = await handOverRoute(id, { submissionId });
     expect(refused.status).toBe(409);
@@ -753,7 +754,7 @@ describe("POST /api/orders/:id/collect with a submission id (retry-safe)", () =>
   });
 
   it("refuses the id when it was used for another command on the same bill (submission.id_reused)", async () => {
-    const id = await placed("ticket_then_pay", "Tarta");
+    const id = await placed("ticket_then_pay", TORTE);
     const submissionId = randomUUID();
     await inTx(venue, (tx) =>
       runServiceCommand(
@@ -775,8 +776,8 @@ describe("POST /api/orders/:id/collect with a submission id (retry-safe)", () =>
   });
 
   it("treats the same id on another order as that order's own request", async () => {
-    const first = await placed("ticket_then_pay", "Tarta");
-    const second = await placed("ticket_then_pay", "Tarta");
+    const first = await placed("ticket_then_pay", TORTE);
+    const second = await placed("ticket_then_pay", TORTE);
     await collectCash(first);
     await collectCash(second);
     const submissionId = randomUUID();
@@ -791,7 +792,7 @@ describe("POST /api/orders/:id/collect with a submission id (retry-safe)", () =>
     ["not a string", 7],
     ["null", null],
   ])("refuses a submission id that is %s, and hands nothing over", async (_case, submissionId) => {
-    const id = await placed("ticket_then_pay", "Tarta");
+    const id = await placed("ticket_then_pay", TORTE);
     const refused = await handOverRoute(id, { submissionId });
     expect(refused).toEqual({
       status: 400,
@@ -801,14 +802,14 @@ describe("POST /api/orders/:id/collect with a submission id (retry-safe)", () =>
   });
 
   it("reads a body that is not an object as one with no submission id", async () => {
-    const id = await placed("ticket_then_pay", "Tarta");
+    const id = await placed("ticket_then_pay", TORTE);
     await collectCash(id);
     expect((await handOverRoute(id, 7)).status).toBe(200);
     expect((await orderRow(id)).collectedAt).not.toBeNull();
   });
 
   it("without a submission id, behaves as before: a second request is already_collected", async () => {
-    const id = await placed("ticket_then_pay", "Tarta");
+    const id = await placed("ticket_then_pay", TORTE);
     await collectCash(id);
     expect((await handOverRoute(id, {})).status).toBe(200);
     expect((await handOverRoute(id)).status).toBe(409);
@@ -843,7 +844,7 @@ describe("GET /api/orders/counter-waiting", () => {
       venue.cfg,
       operator,
       id,
-      { zoneId: zones.prepay, lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }] },
+      { zoneId: zones.prepay, lines: [{ menuItemId: venue.offerFor(TORTE), quantity: "1" }] },
       "50.00",
     );
     return id;
@@ -852,7 +853,7 @@ describe("GET /api/orders/counter-waiting", () => {
   it.each(["prepay", "ticket_then_pay"] as const)(
     "reads paid %s dishes and receipt but refuses a new round without changing the order",
     async (mode) => {
-      const id = mode === "prepay" ? await paidPrepay() : await placed(mode, "Tarta");
+      const id = mode === "prepay" ? await paidPrepay() : await placed(mode, TORTE);
       if (mode === "ticket_then_pay") await collectCash(id);
       expect((await waiting()).find((row) => row.id === id)).toMatchObject({
         status: "settled",
@@ -865,7 +866,7 @@ describe("GET /api/orders/counter-waiting", () => {
       const first = await lines();
       expect(first).toMatchObject({
         status: 200,
-        json: { settled: true, lines: [{ name: "Tarta", unitPriceGross: "18.00" }] },
+        json: { settled: true, lines: [{ name: "Torte", unitPriceGross: "18.00" }] },
       });
       expect(await bill()).toMatchObject({
         status: 200,
@@ -880,7 +881,7 @@ describe("GET /api/orders/counter-waiting", () => {
           revision: first.json.revision,
           expectedEdit: null,
           submissionId: randomUUID(),
-          lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }],
+          lines: [{ menuItemId: venue.offerFor(TORTE), quantity: "1" }],
         },
       );
       expect(round).toMatchObject({ status: 409, json: { code: "working_order.not_placed" } });
@@ -920,7 +921,7 @@ describe("GET /api/orders/counter-waiting", () => {
   });
 
   it("reports prepay for a placed order without a frozen zone mode", async () => {
-    const id = await placed("prepay", "Tarta");
+    const id = await placed("prepay", TORTE);
     await inTx(venue, async (tx) => {
       await tx.execute(
         sql`update working_orders set zone_id = null, department_id = null, service_mode = null where id = ${id}`,
@@ -937,9 +938,9 @@ describe("GET /api/orders/counter-waiting", () => {
 
   it("marks a counter order closed as a deferred payment, and only that one, while it waits for handover", async () => {
     const kit = deferredCloseKit(venue, zones.ticket_then_pay);
-    const deferredBill = await placed("issued", "Tarta");
+    const deferredBill = await placed("issued", TORTE);
     await kit.close(await kit.requestFor(deferredBill, "18.00", null));
-    const paid = await placed("issued", "Tarta");
+    const paid = await placed("issued", TORTE);
     await collectCash(paid);
 
     const rows = await listCounterWaiting({ db: venue.db });
@@ -952,7 +953,7 @@ describe("GET /api/orders/counter-waiting", () => {
   });
 
   it("lists sent-not-paid, handed-over-not-paid and paid-not-handed-over counter orders, with what can be handed over now", async () => {
-    const sent = await parked("ticket_then_pay", "Tarta");
+    const sent = await parked("ticket_then_pay", TORTE);
     await inTx(venue, async (tx) => {
       await tx.execute(sql`
         update working_order_lines set name = 'Cake' where working_order_id = ${sent}`);
@@ -963,9 +964,9 @@ describe("GET /api/orders/counter-waiting", () => {
       sent,
       venue.operatorId,
     );
-    const handedOver = await placed("issued", "Tarta");
+    const handedOver = await placed("issued", TORTE);
     const collectedAt = await seedHandOverBeforePayment(venue, handedOver);
-    const sentPrepay = await placed("prepay", "Tarta");
+    const sentPrepay = await placed("prepay", TORTE);
     const sentNothingToCook = await placed("ticket_then_pay", "Small beer");
     const paid = await paidPrepay();
 
@@ -1021,7 +1022,7 @@ describe("GET /api/orders/counter-waiting", () => {
   });
 
   it("lists a paid order's dishes that can still move, each with its station, leaving out a started dish, a made-here record and an extras row", async () => {
-    const id = await parked("ticket_then_pay", "Tarta", "Tarta", "Tarta", "Tarta");
+    const id = await parked("ticket_then_pay", TORTE, TORTE, TORTE, TORTE);
     const lineIds = venue.db
       .all<{ id: string }>(
         sql`select id from working_order_lines where working_order_id = ${id} order by line_no`,
@@ -1029,7 +1030,7 @@ describe("GET /api/orders/counter-waiting", () => {
       .map((row) => row.id);
     const [queued, otherQueued, started, madeHere] = lineIds as [string, string, string, string];
     const extra = await inTx(venue, (tx) =>
-      addFixtureExtra(tx, venue.cfg, id, queued, venue.offerFor("Tarta")),
+      addFixtureExtra(tx, venue.cfg, id, queued, venue.offerFor(TORTE)),
     );
     await placeOrder(
       { ...deps(), admission: testTradingAdmission() },
@@ -1089,7 +1090,7 @@ describe("GET /api/orders/counter-waiting", () => {
   });
 
   it("ages Preparing from the oldest send still in preparation", async () => {
-    const id = await placed("ticket_then_pay", "Tarta", "Tarta", "Tarta");
+    const id = await placed("ticket_then_pay", TORTE, TORTE, TORTE);
     const earlier = "2026-12-09T12:05:00.000Z";
     await inTx(venue, async (tx) => {
       const items = await tx
@@ -1129,7 +1130,7 @@ describe("GET /api/orders/counter-waiting", () => {
   });
 
   it("reads every order's counts in the same statements for more orders as for fewer", async () => {
-    await placed("ticket_then_pay", "Tarta");
+    await placed("ticket_then_pay", TORTE);
     await paidPrepay();
     const statements = async () => {
       const prepare = vi.spyOn(DatabaseSync.prototype, "prepare");
@@ -1141,7 +1142,7 @@ describe("GET /api/orders/counter-waiting", () => {
       }
     };
     const fewer = await statements();
-    await placed("ticket_then_pay", "Tarta");
+    await placed("ticket_then_pay", TORTE);
     await paidPrepay();
     const more = await statements();
 
@@ -1150,16 +1151,16 @@ describe("GET /api/orders/counter-waiting", () => {
   });
 
   it("lists no movable dishes on an order sent but not paid", async () => {
-    const id = await placed("ticket_then_pay", "Tarta");
+    const id = await placed("ticket_then_pay", TORTE);
     expect(ticketItemCount(id)).toBe(1);
 
     expect((await waitingRow(id))?.movableDishes).toEqual([]);
   });
 
   it("totals a placed order by the sale already issued for it (here a seeded unpaid invoice), net of its correctives, which is what collecting it charges", async () => {
-    const credited = await placed("issued", "Tarta");
+    const credited = await placed("issued", TORTE);
     await creditWholeInvoice(credited);
-    const uncredited = await placed("issued", "Tarta");
+    const uncredited = await placed("issued", TORTE);
 
     const rows = await waiting();
 
@@ -1181,7 +1182,7 @@ describe("GET /api/orders/counter-waiting", () => {
     const after = await balance();
     expect(after.status).toBe(200);
     expect(after.json).toMatchObject({ workingOrderId: collected, collectedAt });
-    const open = await parked("ticket_then_pay", "Tarta");
+    const open = await parked("ticket_then_pay", TORTE);
     const tableBill = await tabWith(venue, "Seafood rice");
     await placeOrder(
       { ...deps(), admission: testTradingAdmission() },
@@ -1189,7 +1190,7 @@ describe("GET /api/orders/counter-waiting", () => {
       tableBill,
       venue.operatorId,
     );
-    const abandoned = await parked("ticket_then_pay", "Tarta");
+    const abandoned = await parked("ticket_then_pay", TORTE);
     venue.db.run(sql`update working_orders set status = 'abandoned' where id = ${abandoned}`);
     const paidUnfired = randomUUID();
     await payFreshCounterInCash(
@@ -1212,7 +1213,7 @@ describe("GET /api/orders/counter-waiting", () => {
   });
 
   it("drops a placed order already handed over once it is paid", async () => {
-    const id = await placed("ticket_then_pay", "Tarta");
+    const id = await placed("ticket_then_pay", TORTE);
     await seedHandOverBeforePayment(venue, id);
     expect((await waiting()).map((r) => r.id)).toContain(id);
     await collectCash(id);
@@ -1220,7 +1221,7 @@ describe("GET /api/orders/counter-waiting", () => {
   });
 
   it("lists the oldest first", async () => {
-    const older = await placed("ticket_then_pay", "Tarta");
+    const older = await placed("ticket_then_pay", TORTE);
     await tick();
     const newer = await paidPrepay();
     const ids = (await waiting()).map((r) => r.id);
@@ -1231,8 +1232,8 @@ describe("GET /api/orders/counter-waiting", () => {
   });
 
   it("reads the service modes once, however many placed orders it lists", async () => {
-    await placed("ticket_then_pay", "Tarta");
-    await placed("issued", "Tarta");
+    await placed("ticket_then_pay", TORTE);
+    await placed("issued", TORTE);
     const batch = vi.spyOn(VENUE_SERVICE, "findOrderModes");
     const single = vi.spyOn(VENUE_SERVICE, "findOrderContext");
     try {
@@ -1259,7 +1260,7 @@ describe("GET /api/orders/counter-waiting", () => {
   }
 
   it("names the unpaid invoice already issued for a placed order, and the language it was issued in", async () => {
-    const id = await placed("issued", "Tarta");
+    const id = await placed("issued", TORTE);
     const [sale] = venue.db.all<{ locale: string }>(
       sql`select locale from sales where working_order_id = ${id}`,
     );
@@ -1272,8 +1273,8 @@ describe("GET /api/orders/counter-waiting", () => {
   });
 
   it("names no invoice on an order not yet invoiced, or on an invoiced one already paid", async () => {
-    const notInvoiced = await placed("ticket_then_pay", "Tarta");
-    const paid = await placed("issued", "Tarta");
+    const notInvoiced = await placed("ticket_then_pay", TORTE);
+    const paid = await placed("issued", TORTE);
     await collectCash(paid);
     expect(saleCount(paid)).toBe(1);
 
@@ -1308,7 +1309,7 @@ describe("GET /api/working-orders/:id/placed", () => {
     send(venue.app, cookie, "GET", `/api/working-orders/${id}/placed`);
 
   it("adds the round permission to the same basket read after a Counter order is sent", async () => {
-    const id = await parked("ticket_then_pay", "Tarta", "Small beer");
+    const id = await parked("ticket_then_pay", TORTE, "Small beer");
     const open = await send(venue.app, venue.cookie, "GET", `/api/working-orders/${id}`);
     expect(open.status).toBe(200);
     await placeOrder(
@@ -1335,14 +1336,14 @@ describe("GET /api/working-orders/:id/placed", () => {
   });
 
   it("answers one that was handed over before it was paid", async () => {
-    const id = await placed("issued", "Tarta");
+    const id = await placed("issued", TORTE);
     await seedHandOverBeforePayment(venue, id);
     expect((await read(id)).status).toBe(200);
   });
 
   it("refuses an open, a paid, a table's and an unknown order alike (working_order.not_found)", async () => {
-    const open = await parked("ticket_then_pay", "Tarta");
-    const paid = await placed("ticket_then_pay", "Tarta");
+    const open = await parked("ticket_then_pay", TORTE);
+    const paid = await placed("ticket_then_pay", TORTE);
     await collectCash(paid);
     const tableBill = await tabWith(venue, "Seafood rice");
     await placeOrder(
@@ -1360,7 +1361,7 @@ describe("GET /api/working-orders/:id/placed", () => {
   });
 
   it("requires a signed-in session", async () => {
-    const id = await placed("ticket_then_pay", "Tarta");
+    const id = await placed("ticket_then_pay", TORTE);
     expect((await read(id, "")).status).toBe(401);
   });
 });

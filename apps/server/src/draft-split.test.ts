@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { recordOrderCancelled } from "./working-order-counter.js";
 import { partyAllergyGuests, allergyLineTicks } from "@waitron/db/schema/venue-service.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
@@ -84,7 +85,7 @@ async function setup(held: boolean | "now" = false) {
     draftId: null,
     revision: 0,
     expectedEdit: { billId, editorVersion: 0, draftId: null, draftRevision: null },
-    lines: ["Tarta", "Croquettes"].map((name, index) => ({
+    lines: [TORTE, "Croquettes"].map((name, index) => ({
       menuItemId: venue.offerFor(name),
       variantId: null,
       menuVersionId: null,

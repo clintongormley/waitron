@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { decimal } from "@waitron/shared";
 import { menuItems } from "@waitron/menu";
 import { eq } from "drizzle-orm";
@@ -149,7 +150,7 @@ it("reports the same collection differences on preview and send, saving only a c
       extras: [],
     });
     const steak = dish("Steak");
-    const cake = dish("Tarta");
+    const cake = dish(TORTE);
     await updateProduct(tx, offers.offers.find((o) => o.id === cake.menuItemId)!.productId, {
       available: false,
     });
@@ -187,7 +188,7 @@ it("reports the same collection differences on preview and send, saving only a c
         ...request.basket,
         dishes: [
           cake,
-          { ...dish("Tarta"), key: "missing", menuItemId: randomUUID() },
+          { ...dish(TORTE), key: "missing", menuItemId: randomUUID() },
           { ...dish("Octopus"), variantId: randomUUID() },
           steak,
         ],
@@ -195,7 +196,7 @@ it("reports the same collection differences on preview and send, saving only a c
     };
     const preview = await check(changed);
     expect(preview.quote.differences).toEqual([
-      { key: "Tarta", what: "sold_out", now: null },
+      { key: "Torte", what: "sold_out", now: null },
       { key: "missing", what: "not_on_menu", now: null },
       { key: "Octopus", what: "choice", now: null },
       { key: "Steak", what: "time_closed", now: null },
@@ -338,7 +339,7 @@ it("prices what remains of a basket when its time is full or closed, or a dish i
       extras: [],
     });
     const steak = dish("steak", "Steak");
-    const cake = dish("cake", "Tarta");
+    const cake = dish("cake", TORTE);
     await updateProduct(tx, offers.offers.find((o) => o.id === cake.menuItemId)!.productId, {
       available: false,
     });

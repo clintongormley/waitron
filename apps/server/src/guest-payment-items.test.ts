@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { setPhonePaymentForTest } from "./testing/payment-settings.js";
 import { sumupClient } from "@waitron/payments-sumup";
 import type { NewPendingDiscount } from "@waitron/adjustments";
@@ -559,7 +560,7 @@ it.each(["cash", "reader", "preview"])(
   async (method) => {
     const db = suite.db;
     const venue = await provisionBillVenue(db);
-    const { tabId } = await seatedWith(venue, "Octopus", "Tarta");
+    const { tabId } = await seatedWith(venue, "Octopus", TORTE);
     await db
       .update(workingOrders)
       .set({ source: "customer", deviceId: null })

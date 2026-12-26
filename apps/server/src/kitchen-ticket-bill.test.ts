@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { ticketItemsWithBill } from "./testing/ticket-items-with-bill.js";
 import { kitchenTicketWords } from "./i18n/kitchen-ticket.js";
 import { eq, sql } from "drizzle-orm";
@@ -38,7 +39,7 @@ it("a moved dish shows under its new bill on every kitchen read", async () => {
       .where(eq(kitchenStations.id, station.id));
     return station;
   });
-  const party = await seatedWith(v, "Seafood rice", "Tarta");
+  const party = await seatedWith(v, "Seafood rice", TORTE);
   const lines = await v.db
     .select()
     .from(workingOrderLines)

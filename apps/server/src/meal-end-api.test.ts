@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
@@ -259,7 +260,7 @@ describe("POST /api/parties/:id/end-meal", () => {
   });
 
   it("refuses a dish not marked served as 409 meal_end.unserved_dishes, and prints when told to print anyway", async () => {
-    const party = await seatedWith(venue, "Tarta");
+    const party = await seatedWith(venue, TORTE);
     const [tarta] = await inTx(venue, (tx) =>
       tx
         .select({ id: workingOrderLines.id })
@@ -276,7 +277,7 @@ describe("POST /api/parties/:id/end-meal", () => {
         code: "meal_end.unserved_dishes",
         params: {
           workingOrderId: party.tabId,
-          dishes: [{ lineId: tarta!.id, dishName: "Tarta", quantity: "1.000", released: true }],
+          dishes: [{ lineId: tarta!.id, dishName: "Torte", quantity: "1.000", released: true }],
         },
       },
     });
@@ -300,7 +301,7 @@ describe("POST /api/parties/:id/end-meal", () => {
   });
 
   it("refuses a till with no printer before warning of an unserved dish", async () => {
-    const party = await seatedWith(venue, "Tarta");
+    const party = await seatedWith(venue, TORTE);
     const revision = revisionOf(party.partyId);
 
     expect(await printBill(noPrinterCookie, party, { printAnyway: false })).toEqual({

@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { commandFor } from "./testing/party-venue.js";
 import { moveDishes } from "./testing/bill-action-fixture.js";
 import { reopenBillAsTill } from "./testing/reopen-bill.js";
@@ -444,7 +445,7 @@ it("leaves the paid bill open when a guest removes a priced extra", async () => 
 });
 
 it("allows cancellation beside a dish still invoiced on a reopened bill", async () => {
-  const { venue, partyId, billId, body, send } = await cancellation(true, "Octopus", "Tarta");
+  const { venue, partyId, billId, body, send } = await cancellation(true, "Octopus", TORTE);
   const { db, cfg, backend, clock, operatorId } = venue;
   const rows = () => withTransaction(db, (tx) => readRows(tx, billId));
   const [, main, dessert] = await rows();

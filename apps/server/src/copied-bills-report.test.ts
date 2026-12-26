@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { expect, it } from "vitest";
@@ -157,7 +158,7 @@ it("lists nothing when no bill was ever marked", async () => {
 });
 
 it("a bill still asking, then its old invoice arrives", async () => {
-  const billId = await tabWith(venue, "Seafood rice", "Tarta");
+  const billId = await tabWith(venue, "Seafood rice", TORTE);
   await mark();
 
   expect(await rowOf(billId)).toMatchObject({
@@ -307,7 +308,7 @@ it("a bill treated as normal and paid here, then the old box's receipt arrives, 
 });
 
 it("a printed bill paid in part through Pay for items lists the reopened and split-off invoices of this box", async () => {
-  const billId = await sentBill(["Seafood rice", "Tarta"], true, true);
+  const billId = await sentBill(["Seafood rice", TORTE], true, true);
   const receipt = saleOf(billId).invoice;
   await mark();
   await answer(billId, { answer: "normal" });
@@ -376,8 +377,8 @@ it("an empty bill closed as paid on the old box is listed", async () => {
 });
 
 it("bills only a restore marked, newest opened first", async () => {
-  const first = await tabWith(venue, "Tarta");
-  const second = await tabWith(venue, "Tarta");
+  const first = await tabWith(venue, TORTE);
+  const second = await tabWith(venue, TORTE);
   await mark("restore");
 
   const rows = (await read()).filter(({ billId }) => [first, second].includes(billId));

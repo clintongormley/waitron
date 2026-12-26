@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { observedGroupSender } from "./testing/group-composition-fixture.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -79,7 +80,7 @@ async function prepare() {
   const party = await seatedWith(v);
   const submitted = await withTransaction(suite.db, async (tx) => {
     const placed = [];
-    for (const name of ["House salad", "Tarta"])
+    for (const name of ["House salad", TORTE])
       placed.push(
         await placeGroupedRound(
           tx,

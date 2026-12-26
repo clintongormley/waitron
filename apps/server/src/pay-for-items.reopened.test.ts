@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
@@ -80,7 +81,7 @@ async function payForItems(party: Party, lineIds: string[], amount: string): Pro
 
 describe("Pay for items on a reopened bill", () => {
   it("files the first bill's substitution, then the new bill's receipt", async () => {
-    const party = await printedAndReopened("Tarta", "Octopus");
+    const party = await printedAndReopened(TORTE, "Octopus");
     const before = fixture.lastSaleRowid(venue);
 
     const paid = await payForItems(party, [await lineOf(party.tabId, "Octopus")], "20.00");
@@ -93,7 +94,7 @@ describe("Pay for items on a reopened bill", () => {
     ]);
     expect(fixture.reopeningsOf(venue, party.tabId)).toEqual(["split"]);
     expect(await statusOf(venue, party.tabId)).toBe("placed");
-    expect(await dishNames(party.tabId)).toEqual(["Tarta"]);
+    expect(await dishNames(party.tabId)).toEqual(["Torte"]);
     expect(await statusOf(venue, itemsBill)).toBe("settled");
     expect(await dishNames(itemsBill)).toEqual(["Octopus"]);
     expect(paid.json.sourceBalance).toMatchObject({
@@ -105,10 +106,10 @@ describe("Pay for items on a reopened bill", () => {
 });
 
 describe("Pay for items on a printed bill a reopening took a dish wholly off", () => {
-  /** Tarta, Octopus and Croquettes printed; reopened, and the Croquettes taken wholly off and kept
+  /** Torte, Octopus and Croquettes printed; reopened, and the Croquettes taken wholly off and kept
    * on the bill at no charge. */
   async function reopenedWithoutCroquettes(): Promise<Party & { receiptId: string }> {
-    const party = await printedAndReopened("Tarta", "Octopus", "Croquettes");
+    const party = await printedAndReopened(TORTE, "Octopus", "Croquettes");
     const croquettes = (await fixture.dishesOf(venue, party.tabId)).find(
       (line) => line.name === "Croquettes",
     )!;
@@ -214,7 +215,7 @@ describe("Pay for items on a printed bill a reopening took a dish wholly off", (
 
     ok(paid);
     expect(await dishNames(paid.json.billId as string)).toEqual(["Octopus"]);
-    expect(await dishNames(party.tabId)).toEqual(["Tarta", "Croquettes"]);
+    expect(await dishNames(party.tabId)).toEqual(["Torte", "Croquettes"]);
     await fixture.payInCash(venue, party.tabId, "18.00");
     expect(await statusOf(venue, party.tabId)).toBe("settled");
     expect(
@@ -231,10 +232,10 @@ describe("Pay for items on a bill whose receipt was corrected by a line naming n
     json: { code: "sale.correction_history_unusable", params: {} },
   };
 
-  /** Tarta and Octopus printed, the receipt corrected by -1.10 naming no row, the bill reopened in
+  /** Torte and Octopus printed, the receipt corrected by -1.10 naming no row, the bill reopened in
    * place when `reopened`. */
   async function correctedNamingNoRow(reopened: boolean): Promise<Party> {
-    const party = await fixture.printed(venue, await seatedWith(venue, "Tarta", "Octopus"));
+    const party = await fixture.printed(venue, await seatedWith(venue, TORTE, "Octopus"));
     await credit(venue, party.tabId, "1.00", "-1.10");
     if (reopened) ok(await fixture.reopenInPlace(venue, party.tabId));
     return party;

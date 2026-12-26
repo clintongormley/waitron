@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { setTipsForTest } from "./testing/payment-settings.js";
 import { seedPerson } from "@waitron/db/testing/seed.js";
 import { seedVenueSettings } from "@waitron/db/testing/seed.js";
@@ -764,7 +765,7 @@ describe("merge (D2)", () => {
     const t = { ...(await seat(venue, table4)), tableId: table4 };
     await order(venue, t.tabId, "Red wine bottle");
     const s = { ...(await seat(venue, table6)), tableId: table6 };
-    await order(venue, s.tabId, "Paella", "Tarta", "Water");
+    await order(venue, s.tabId, "Paella", TORTE, "Water");
     const settledId = await split(venue, s.partyId, s.tabId, [1]);
     await pay(venue, settledId, "20.00");
     const openCheckId = await split(venue, s.partyId, s.tabId, [2]);
@@ -899,7 +900,7 @@ describe("merged parties keep their bills", () => {
     const table4 = await venue.table("Table 4");
     const table6 = await venue.table("Table 6");
     const s = { ...(await seat(venue, table6)), tableId: table6 };
-    await order(venue, s.tabId, "Paella", "Tarta");
+    await order(venue, s.tabId, "Paella", TORTE);
     const settledId = await split(venue, s.partyId, s.tabId, [1]);
     const placedId = await split(venue, s.partyId, s.tabId, [2]);
     await pay(venue, settledId, "20.00");

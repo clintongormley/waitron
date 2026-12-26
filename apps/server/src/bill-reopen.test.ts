@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -113,7 +114,7 @@ async function reopenedPaidInClosedParty(...names: string[]): Promise<Party> {
 
 describe("a reopened bill", () => {
   it("is priced at its live lines, not its receipt, by its balance read", async () => {
-    const party = await printed(venue, await seatedWith(venue, "Tarta", "Croquettes"));
+    const party = await printed(venue, await seatedWith(venue, TORTE, "Croquettes"));
     ok(await reopenInPlace(venue, party.tabId));
     ok(await cancelAll(party.tabId, "Croquettes"));
 
@@ -123,7 +124,7 @@ describe("a reopened bill", () => {
   });
 
   it("is priced at its live lines less a discount given while reopened, by its balance read", async () => {
-    const party = await printed(venue, await seatedWith(venue, "Tarta", "Croquettes"));
+    const party = await printed(venue, await seatedWith(venue, TORTE, "Croquettes"));
     ok(await reopenInPlace(venue, party.tabId));
     ok(await tenPercentOff(party.tabId));
 
@@ -133,7 +134,7 @@ describe("a reopened bill", () => {
   });
 
   it("closes, filing one substitution, when a discount leaves it exactly paid", async () => {
-    const party = await printed(venue, await seatedWith(venue, "Tarta", "Croquettes"));
+    const party = await printed(venue, await seatedWith(venue, TORTE, "Croquettes"));
     await payInCash(venue, party.tabId, "25.20");
     ok(await reopenInPlace(venue, party.tabId));
     const before = filed();
@@ -150,7 +151,7 @@ describe("a reopened bill", () => {
   });
 
   it("paid in full in a closed party, takes a discount, its removal, a cancelled dish and a moved dish", async () => {
-    const party = await reopenedPaidInClosedParty("Tarta", "Croquettes", "Steak");
+    const party = await reopenedPaidInClosedParty(TORTE, "Croquettes", "Steak");
 
     ok(await tenPercentOff(party.tabId));
     ok(await cancelAll(party.tabId, "Croquettes"));

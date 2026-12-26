@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, onTestFinished } from "vitest";
@@ -195,7 +196,7 @@ async function servedInstead(billId: string) {
 
 describe("Nothing was served on a printed bill nobody paid", () => {
   it("files a cancellation of the receipt, no corrective, and abandons the bill", async () => {
-    const party = await printedUnserved("Tarta");
+    const party = await printedUnserved(TORTE);
     const saleId = await saleOf(party.tabId);
 
     const answer = await cancel(party.tabId);
@@ -239,7 +240,7 @@ describe("Nothing was served on a printed bill nobody paid", () => {
   });
 
   it("cancels a receipt AEAT accepted", async () => {
-    const party = await printedUnserved("Tarta");
+    const party = await printedUnserved(TORTE);
     const saleId = await saleOf(party.tabId);
     await inTx(venue, (tx) => acceptedByAeat(tx, saleId));
 
@@ -253,7 +254,7 @@ describe("Nothing was served on a printed bill nobody paid", () => {
   });
 
   it("lets someone holding only sale.void approve it", async () => {
-    const party = await printedUnserved("Tarta");
+    const party = await printedUnserved(TORTE);
 
     const answer = await cancelApprovedBy(party.tabId, voider);
 
@@ -276,18 +277,18 @@ describe("Nothing was served on a printed bill nobody paid", () => {
 
 describe("Nothing was served refuses a cancellation", () => {
   it("of a bill with a dish served, naming it", async () => {
-    const party = await seatedWith(venue, "Tarta", "Steak");
-    expect((await fixture.serve(venue, party, party.tabId, "Tarta")).status).toBe(200);
+    const party = await seatedWith(venue, TORTE, "Steak");
+    expect((await fixture.serve(venue, party, party.tabId, TORTE)).status).toBe(200);
     await printAnyway(party);
     const [tarta] = await fixture.dishesOf(venue, party.tabId);
 
     expect(await servedInstead(party.tabId)).toEqual([
-      { lineId: tarta!.id, name: "Tarta", quantity: "1.000" },
+      { lineId: tarta!.id, name: "Torte", quantity: "1.000" },
     ]);
   });
 
   it("of a bill with a dish taken off service and its charge kept", async () => {
-    const party = await seatedWith(venue, "Tarta", "Steak");
+    const party = await seatedWith(venue, TORTE, "Steak");
     const kept = await cancelItemHttp(
       venue.db,
       venue.app,
@@ -304,38 +305,38 @@ describe("Nothing was served refuses a cancellation", () => {
     expect(kept.status, JSON.stringify(kept.json)).toBe(200);
     await printAnyway(party);
 
-    expect(await servedInstead(party.tabId)).toEqual([expect.objectContaining({ name: "Tarta" })]);
+    expect(await servedInstead(party.tabId)).toEqual([expect.objectContaining({ name: "Torte" })]);
   });
 
   it("of a replaced receipt with a dish served, instead of crediting the replacement", async () => {
-    const party = await seatedWith(venue, "Tarta", "Steak");
-    expect((await fixture.serve(venue, party, party.tabId, "Tarta")).status).toBe(200);
+    const party = await seatedWith(venue, TORTE, "Steak");
+    expect((await fixture.serve(venue, party, party.tabId, TORTE)).status).toBe(200);
     await printAnyway(party);
     await replacedAfterRefusal(await saleOf(party.tabId));
 
-    expect(await servedInstead(party.tabId)).toEqual([expect.objectContaining({ name: "Tarta" })]);
+    expect(await servedInstead(party.tabId)).toEqual([expect.objectContaining({ name: "Torte" })]);
   });
 
   it("of a bill handed over before it came to the table, naming every dish", async () => {
-    const party = await printedUnserved("Tarta", "Steak");
+    const party = await printedUnserved(TORTE, "Steak");
     handOver(party.tabId);
 
     expect(await servedInstead(party.tabId)).toEqual([
-      expect.objectContaining({ name: "Tarta", quantity: "1.000" }),
+      expect.objectContaining({ name: "Torte", quantity: "1.000" }),
       expect.objectContaining({ name: "Steak", quantity: "1.000" }),
     ]);
   });
 
   it("of a replaced receipt on a bill handed over, instead of crediting the replacement", async () => {
-    const party = await printedUnserved("Tarta");
+    const party = await printedUnserved(TORTE);
     await replacedAfterRefusal(await saleOf(party.tabId));
     handOver(party.tabId);
 
-    expect(await servedInstead(party.tabId)).toEqual([expect.objectContaining({ name: "Tarta" })]);
+    expect(await servedInstead(party.tabId)).toEqual([expect.objectContaining({ name: "Torte" })]);
   });
 
   it("of a receipt AEAT refused and that was never replaced, writing no cancellation", async () => {
-    const party = await printedUnserved("Tarta");
+    const party = await printedUnserved(TORTE);
     const saleId = await saleOf(party.tabId);
     await inTx(venue, (tx) => refusedByAeat(tx, saleId));
 
@@ -351,7 +352,7 @@ describe("Nothing was served refuses a cancellation", () => {
   });
 
   it("on a box waiting for its time", async () => {
-    const party = await printedUnserved("Tarta");
+    const party = await printedUnserved(TORTE);
     const waiting = venue.appWith({
       backend: gateSeatOnStartClock(venue.backend, () => true),
       clockUnconfirmed: () => true,
@@ -364,7 +365,7 @@ describe("Nothing was served refuses a cancellation", () => {
   });
 
   it("on a box the held chart no longer names primary", async () => {
-    const party = await printedUnserved("Tarta");
+    const party = await printedUnserved(TORTE);
     await writeNodeMembership(venue.db, {
       body: {
         term: 2,
@@ -390,7 +391,7 @@ describe("Nothing was served refuses a cancellation", () => {
 
 describe("Nothing was served files the corrective, as before, on any other printed bill", () => {
   it("one holding a payment: its approver needs sale.rectify", async () => {
-    const party = await seatedWith(venue, "Tarta", "Steak");
+    const party = await seatedWith(venue, TORTE, "Steak");
     await fixture.payInCash(venue, party.tabId, "5.00");
     await printAnyway(party);
 
@@ -402,7 +403,7 @@ describe("Nothing was served files the corrective, as before, on any other print
   });
 
   it("one whose payment was given back in full and whose receipt another box issued, which AEAT has not answered, credited at once", async () => {
-    const party = await seatedWith(venue, "Tarta");
+    const party = await seatedWith(venue, TORTE);
     const paymentId = await fixture.payInCash(venue, party.tabId, "5.00");
     const givenBack = await send(
       venue.app,
@@ -431,7 +432,7 @@ describe("Nothing was served files the corrective, as before, on any other print
   });
 
   it("one whose payment was given back in full and whose receipt AEAT refused, credited at once; Send the replacement then replaces it at its whole amount, once", async () => {
-    const party = await seatedWith(venue, "Tarta");
+    const party = await seatedWith(venue, TORTE);
     const paymentId = await fixture.payInCash(venue, party.tabId, "5.00");
     const givenBack = await send(
       venue.app,
@@ -474,7 +475,7 @@ describe("Nothing was served files the corrective, as before, on any other print
   });
 
   it("one replaced after AEAT refused it, crediting the replacement", async () => {
-    const party = await printedUnserved("Tarta");
+    const party = await printedUnserved(TORTE);
     const saleId = await saleOf(party.tabId);
     const replacementId = await replacedAfterRefusal(saleId);
 

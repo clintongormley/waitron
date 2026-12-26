@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -114,7 +115,7 @@ async function serveOnly(zoneId: string): Promise<void> {
   });
 }
 
-const MEAL = ["Seafood rice", "Steak", "Red wine bottle", "House salad", "Tarta"];
+const MEAL = ["Seafood rice", "Steak", "Red wine bottle", "House salad", TORTE];
 
 async function bill120(
   tableLabel = `7${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`,

@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { openSuccessorInstallation } from "@waitron/fiscal-verifactu/test/takeover-fixture.js";
 import { SumUpCloudProvider } from "@waitron/payments-sumup";
 import { FakeSumUp } from "@waitron/payments-sumup/src/testing/fake-sumup.js";
@@ -1413,7 +1414,7 @@ it("lists dishes and set menus with their choices, adding up to the total", asyn
       { kind: "options", id: doneness.id },
       { kind: "extras", id: sides.id },
     ]);
-    const set = await setMenuOnFullMenu(tx, lunch.menuId, await productOf("Tarta"));
+    const set = await setMenuOnFullMenu(tx, lunch.menuId, await productOf(TORTE));
     await updateMenuDetails(tx, set.menuId, { names: { es: "Lunch deal" } });
     const extras = [{ listId: sides.id, picks: [{ productId: beer, quantity: 2 }] }];
     const options = [{ listId: doneness.id, labelId: doneness.labels[0]!.id }];
@@ -1440,12 +1441,12 @@ it("lists dishes and set menus with their choices, adding up to the total", asyn
       quantity: "2",
       extras: [{ name: "Doneness: Rare" }, { name: formatNameWithQuantity("2", "Small beer") }],
     },
-    { extras: [{ name: "Tarta" }] },
+    { extras: [{ name: "Torte" }] },
   ]);
   const choices = ["Pink", formatNameWithQuantity("2", customerNameOf("Small beer"))];
   const dishes = [
     { name: customerNameOf("Steak"), choices, quantity: 2, price: "56.00" },
-    { name: "Lunch deal", choices: [customerNameOf("Tarta")], quantity: 1, price: "14.00" },
+    { name: "Lunch deal", choices: [customerNameOf(TORTE)], quantity: 1, price: "14.00" },
   ];
   expect(await view(id)).toMatchObject({ dishes, total: "70.00" });
   await pay(id, "70.00");
@@ -1488,11 +1489,11 @@ const dish = (name: string, quantity = 1) => ({
 async function translatedMenu(tx: Transaction, english?: string) {
   await rename(tx, "Small beer", "Beer");
   await rename(tx, "Steak", "Steak");
-  await rename(tx, "Tarta", "Cake", english);
+  await rename(tx, TORTE, "Cake", english);
   const cooked = await createOptionList(tx, doneness("Rare", english), "es");
   const beer = await productOf("Small beer");
   const beers = await extrasOf(tx, beer, ["1.50"], [{ kind: "options", id: cooked.id }]);
-  const set = await setMenuOnFullMenu(tx, lunch.menuId, await productOf("Tarta"));
+  const set = await setMenuOnFullMenu(tx, lunch.menuId, await productOf(TORTE));
   await updateMenuDetails(tx, set.menuId, { names: inEach("Deal") });
   const answer = (label: number) => [{ listId: cooked.id, labelId: cooked.labels[label]!.id }];
   const deal = (menuItemId = set.menuItemId) => ({
@@ -1581,7 +1582,7 @@ it("keeps apart what differs under one English name, and names a dish made into 
   expect.soft(await names("103.00", ...steaks)).toEqual(cooked);
   const deals = ["2, Deal en, Same", "1, Deal en, Same"];
   expect.soft(await names("42.00", deal(), deal(octopus), deal())).toEqual(deals);
-  expect.soft(await names("14.00", dish("Tarta"))).toEqual(["1, Deal en, Same"]);
+  expect.soft(await names("14.00", dish(TORTE))).toEqual(["1, Deal en, Same"]);
 });
 
 it("keeps the saved name of each half and extra with no text in the guest's or the new default language", async () => {

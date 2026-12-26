@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { adminTillCookie, ask, giveBackBody, saleOf } from "./testing/full-invoice-give-back.js";
 import { REASONS } from "./testing/adjustment-venue.js";
 import { reasonIdOf, seedGivenAwayLine } from "./testing/cancel-line.js";
@@ -118,13 +119,13 @@ function providerPaymentsOf(id: string) {
   );
 }
 
-/** A counter order of one Tarta (18.00), presented without an invoice. */
+/** A counter order of one Torte (18.00), presented without an invoice. */
 async function presentedCake(): Promise<string> {
   const id = randomUUID();
   const deps = { db: venue.db, backend: venue.backend, clock: venue.clock };
   await parkOrder(deps, venue.cfg, {
     id,
-    lines: [{ menuItemId: counter.offerFor(productIdOf("Tarta")), quantity: "1" }],
+    lines: [{ menuItemId: counter.offerFor(productIdOf(TORTE)), quantity: "1" }],
     zoneId: counter.zoneId,
     operatorId: venue.operatorId,
   });
@@ -168,7 +169,7 @@ describe("counter save and pay needs payment.take", () => {
       dining: "eat_in",
       basket: {
         zoneId: counter.zoneId,
-        lines: [{ menuItemId: counter.offerFor(productIdOf("Tarta")), quantity: "1" }],
+        lines: [{ menuItemId: counter.offerFor(productIdOf(TORTE)), quantity: "1" }],
       },
     });
   }
@@ -253,7 +254,7 @@ describe("POST /api/parties/:id/end-meal needs payment.take", () => {
   }
 
   it("refuses and leaves the bill open, with no invoice", async () => {
-    const party = await seatedWith(venue, "Tarta");
+    const party = await seatedWith(venue, TORTE);
     gate.deny = true;
 
     expectRefused(await printBill(party));
@@ -265,7 +266,7 @@ describe("POST /api/parties/:id/end-meal needs payment.take", () => {
   });
 
   it("refuses inside the write when the permission is gone after the check before the queue", async () => {
-    const party = await seatedWith(venue, "Tarta");
+    const party = await seatedWith(venue, TORTE);
     gate.deny = true;
     gate.allowFirst = 1;
 
@@ -281,7 +282,7 @@ describe("POST /api/parties/:id/end-meal needs payment.take", () => {
   });
 
   it("passes the permission when it is held, reaching the till's own print-receipt check", async () => {
-    const party = await seatedWith(venue, "Tarta");
+    const party = await seatedWith(venue, TORTE);
 
     const answer = await printBill(party);
 
@@ -301,7 +302,7 @@ describe("POST /api/working-orders/:id/payments needs payment.take on every entr
   ];
 
   it.each(entries)("refuses $name and records no payment on the bill", async ({ body }) => {
-    const billId = await tabWith(venue, "Tarta");
+    const billId = await tabWith(venue, TORTE);
     const readerCalls = venue.card.collectCalls.length;
     gate.deny = true;
 
@@ -316,7 +317,7 @@ describe("POST /api/working-orders/:id/payments needs payment.take on every entr
   });
 
   it.each(entries)("takes $name when the permission is held", async ({ body }) => {
-    const billId = await tabWith(venue, "Tarta");
+    const billId = await tabWith(venue, TORTE);
 
     const answer = await billPayment(billId, body);
 
@@ -344,13 +345,13 @@ describe("paying 0.00 to close a bill with nothing left to pay needs only take-o
   }
 
   async function paidBill(held = "18.00"): Promise<string> {
-    const billId = await tabWith(venue, "Tarta");
+    const billId = await tabWith(venue, TORTE);
     await storeCash(venue, billId, held);
     return billId;
   }
 
   async function freeBill(): Promise<string> {
-    const billId = await tabWith(venue, "Tarta");
+    const billId = await tabWith(venue, TORTE);
     await seedGivenAwayLine(venue, billId, 1);
     return billId;
   }
@@ -435,7 +436,7 @@ describe("paying 0.00 to close a bill with nothing left to pay needs only take-o
 
   it("asks for payment.take on a reopened bill of 0.00", async () => {
     await letTheTillPrintReceipts(venue);
-    const party = await printed(venue, await seatedWith(venue, "Tarta"));
+    const party = await printed(venue, await seatedWith(venue, TORTE));
     await payInCash(venue, party.tabId, "18.00");
     expect((await reopenInPlace(venue, party.tabId)).status).toBe(200);
     await seedGivenAwayLine(venue, party.tabId, 1);
@@ -449,7 +450,7 @@ describe("paying 0.00 to close a bill with nothing left to pay needs only take-o
 });
 
 describe("POST /api/working-orders/:id/close-deferred needs payment.take", () => {
-  /** An open counter order of one Tarta (18.00), on a till whose profile may close a bill as a deferred payment. */
+  /** An open counter order of one Torte (18.00), on a till whose profile may close a bill as a deferred payment. */
   async function openCake(): Promise<{ id: string; body: Record<string, unknown> }> {
     await inTx(venue, async (tx) => {
       const [device] = await tx
@@ -471,7 +472,7 @@ describe("POST /api/working-orders/:id/close-deferred needs payment.take", () =>
     const deps = { db: venue.db, backend: venue.backend, clock: venue.clock };
     await parkOrder(deps, venue.cfg, {
       id,
-      lines: [{ menuItemId: counter.offerFor(productIdOf("Tarta")), quantity: "1" }],
+      lines: [{ menuItemId: counter.offerFor(productIdOf(TORTE)), quantity: "1" }],
       zoneId: counter.zoneId,
       operatorId: venue.operatorId,
     });
@@ -585,7 +586,7 @@ describe("POST /api/working-orders/:id/item-payments needs payment.take on every
   ];
 
   it.each(entries)("refuses $name, moving nothing and recording no payment", async ({ body }) => {
-    const party = await seatedWith(venue, "Croquettes", "Tarta");
+    const party = await seatedWith(venue, "Croquettes", TORTE);
     const before = await billState(party.tabId);
     const readerCalls = venue.card.collectCalls.length;
     gate.deny = true;
@@ -600,7 +601,7 @@ describe("POST /api/working-orders/:id/item-payments needs payment.take on every
   });
 
   it.each(entries)("takes $name when the permission is held", async ({ body }) => {
-    const party = await seatedWith(venue, "Croquettes", "Tarta");
+    const party = await seatedWith(venue, "Croquettes", TORTE);
 
     const answer = await payForCroquettes(party, body);
 
@@ -636,7 +637,7 @@ describe("POST /api/working-orders/:id/split-after-print needs payment.take", ()
   afterAll(() => restoreCapabilities());
 
   it("refuses Reopen bill, filing nothing and leaving the bill printed", async () => {
-    const party = await printed(venue, await seatedWith(venue, "Croquettes", "Tarta"));
+    const party = await printed(venue, await seatedWith(venue, "Croquettes", TORTE));
     gate.deny = true;
 
     const refused = await expectSplitRefused(
@@ -651,7 +652,7 @@ describe("POST /api/working-orders/:id/split-after-print needs payment.take", ()
   });
 
   it("reopens the same printed bill when the permission is held", async () => {
-    const party = await printed(venue, await seatedWith(venue, "Croquettes", "Tarta"));
+    const party = await printed(venue, await seatedWith(venue, "Croquettes", TORTE));
 
     const answer = await split(venue, party.tabId, venue.cookie);
 
@@ -714,7 +715,7 @@ describe("Finish table's dishes ticked Refund reopen their bill, which needs pay
     await letTheTillPrintReceipts(venue);
     const party = grouped
       ? await seatedHeldWith(venue)
-      : await seatedHeldWith(venue, "Croquettes", "Tarta");
+      : await seatedHeldWith(venue, "Croquettes", TORTE);
     if (grouped) {
       const ordered = await send(
         venue.app,
@@ -726,7 +727,7 @@ describe("Finish table's dishes ticked Refund reopen their bill, which needs pay
           submissionId: randomUUID(),
           expectedPartyRevision: party.revision,
           groups: [
-            { lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "2" }], release: "hold" },
+            { lines: [{ menuItemId: venue.offerFor(TORTE), quantity: "2" }], release: "hold" },
           ],
         },
       );

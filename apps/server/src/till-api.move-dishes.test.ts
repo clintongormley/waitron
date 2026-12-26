@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { readPartyAllergy, writeKitchenNote, writePartyAllergy } from "@waitron/venue-service";
 import { addTabRound, setOrderInvoiceChoice } from "./testing/order-writer-fixture.js";
@@ -261,7 +262,7 @@ it.each([
     const { partyId, tabId, part } = await groupedBeers();
     if (reason === "another line")
       await inTx(venue, (tx) =>
-        addTabRound(tx, venue.cfg, tabId, [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }]),
+        addTabRound(tx, venue.cfg, tabId, [{ menuItemId: venue.offerFor(TORTE), quantity: "1" }]),
       );
     if (reason === "overpaid bill") await contribute(tabId, "7.00");
     if (reason === "weighed dish" || reason === "all served") {
@@ -328,8 +329,8 @@ describe("moving dishes to another table", () => {
       await setStationPrinting(tx, { printMovedSlips: true, printHeldWork: true }, [station.id]);
       return makeSharedPrinter(tx, "Dish move slips", [station.id]);
     });
-    const source = await seated("Small beer", "Tarta");
-    const target = await seated("Tarta");
+    const source = await seated("Small beer", TORTE);
+    const target = await seated(TORTE);
     const [beer, cake] = lineIdsOf(source.tabId);
     const { rice, extra } = await inTx(venue, async (tx) => {
       await writeKitchenNote(tx, { partyId: source.partyId }, 0, "Bring cake at the end");
@@ -363,7 +364,7 @@ describe("moving dishes to another table", () => {
       );
       return {
         rice: row!.id,
-        extra: await addFixtureExtra(tx, venue.cfg, source.tabId, beer!, venue.offerFor("Tarta")),
+        extra: await addFixtureExtra(tx, venue.cfg, source.tabId, beer!, venue.offerFor(TORTE)),
       };
     });
     const printed = () =>
@@ -758,7 +759,7 @@ describe("A803 move dishes route:", () => {
   ])(
     "a dish moved onto a bill holding a part payment of 35.00 in %s leaves that payment as it was, and paying the rest files one invoice holding the moved dish and both payments",
     async (_, tender) => {
-      const { partyId, tabId } = await seated("Seafood rice", "Small beer", "Steak", "Tarta");
+      const { partyId, tabId } = await seated("Seafood rice", "Small beer", "Steak", TORTE);
       const { billId: destination } = await inTx(venue, (tx) =>
         splitBill(tx, venue.cfg, tabId, [{ lineNo: 1 }, { lineNo: 2 }], {
           expectedPartyRevision: revisionOf(partyId),
@@ -797,7 +798,7 @@ describe("A803 move dishes route:", () => {
       expect(await statusOf(venue, destination)).toBe("settled");
       expect(fiscalRecordCount(venue, destination)).toBe(1);
       expect(salesOf(destination).map((sale) => sale.total)).toEqual(["5600"]);
-      expect(invoiced(destination).names).toContain("Tarta");
+      expect(invoiced(destination).names).toContain("Torte");
       expect(invoiced(destination).tenders).toEqual([2100, 3500]);
     },
   );

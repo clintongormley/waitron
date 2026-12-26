@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { getTableColumns, asc, eq, inArray, sql } from "drizzle-orm";
@@ -335,7 +336,7 @@ describe("A803 bill numbers: move bill", () => {
   it("a counter order moved to a table takes that table's next number, with no name", async () => {
     const to = await tableWithBills("M4", 2);
     const toTable = (await activeTablesOf(v, to.partyId))[0]!;
-    const orderId = await counterOrder(v, "Tarta");
+    const orderId = await counterOrder(v, TORTE);
 
     await moveTo(orderId, { tableId: toTable }, { partyId: null });
 
@@ -388,7 +389,7 @@ describe("A803 bill numbers: move bill", () => {
   it("a replayed move (same submissionId, the allergy path) numbers the bill once", async () => {
     const to = await tableWithBills("M7", 1);
     const toTable = (await activeTablesOf(v, to.partyId))[0]!;
-    const orderId = await counterOrder(v, "Tarta");
+    const orderId = await counterOrder(v, TORTE);
     const ask = {
       partyId: null,
       submissionId: randomUUID(),

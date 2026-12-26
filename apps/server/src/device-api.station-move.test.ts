@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { addFixtureExtra } from "./testing/portion-bill.js";
 import { ticketItemsWithBill } from "./testing/ticket-items-with-bill.js";
 import { seedDeviceProfiles, seedActivityActor } from "@waitron/db/testing/seed.js";
@@ -133,7 +134,7 @@ describe("POST /api/device/working-orders/:id/lines/move-station", () => {
         draftId: null,
         revision: 0,
         expectedEdit,
-        lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }],
+        lines: [{ menuItemId: venue.offerFor(TORTE), quantity: "1" }],
       });
     });
     const answer = await send(

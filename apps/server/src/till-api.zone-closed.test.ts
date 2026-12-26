@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { seedBusinessDay } from "@waitron/db/testing/seed.js";
 import { oneBill, observedRelocationSender } from "./testing/table-action-fixture.js";
 import { readBillEditState } from "./bill-editing.js";
@@ -788,7 +789,7 @@ describe("existing service in a closed zone", () => {
       expectedPartyRevision: seated.revision,
       allergy: { party: { answer: "none", guests: [] }, ticks: [] },
       groups: [
-        { lines: [line(v), { menuItemId: v.offerFor("Tarta"), quantity: "1" }], release: "fire" },
+        { lines: [line(v), { menuItemId: v.offerFor(TORTE), quantity: "1" }], release: "fire" },
       ],
     });
     expect(added.status).toBe(200);

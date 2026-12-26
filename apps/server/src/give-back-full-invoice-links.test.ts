@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
@@ -221,8 +222,8 @@ async function refusedStaysOpen(saleId: string, correctionId: string) {
 }
 
 describe("a full invoice's corrective pays its dishes' cancels (section 5)", () => {
-  it("goodwill on a cancelled Tarta pays its cancel what the corrective takes off it", async () => {
-    const { billId, saleId } = await fullInvoiceOf(["Tarta", "Octopus"], { cash: "38.00" });
+  it("goodwill on a cancelled Torte pays its cancel what the corrective takes off it", async () => {
+    const { billId, saleId } = await fullInvoiceOf([TORTE, "Octopus"], { cash: "38.00" });
     const cancelId = await cancel(billId, 1);
     expect(await shown(saleId, "18.00")).toEqual({ left: "18.00", owed: "18.00", back: "0.00" });
     const { expected } = await press(saleId, ask("goodwill", "19.00"));
@@ -236,7 +237,7 @@ describe("a full invoice's corrective pays its dishes' cancels (section 5)", () 
   });
 
   it("links a cancelled dish to its full corrective when cash goes back against a card", async () => {
-    const { billId, saleId } = await fullInvoiceOf(["Tarta", "Octopus"], { reader: "38.00" });
+    const { billId, saleId } = await fullInvoiceOf([TORTE, "Octopus"], { reader: "38.00" });
     const cancelId = await cancel(billId, 1);
     const card = readerOf(saleId);
     const request = {
@@ -316,8 +317,8 @@ describe("a full invoice's corrective pays its dishes' cancels (section 5)", () 
     ]);
   });
 
-  it("a Tarta cancelled after goodwill is shown owing no more than is left of it", async () => {
-    const { billId, saleId } = await fullInvoiceOf(["Tarta", "Octopus"], { cash: "38.00" });
+  it("a Torte cancelled after goodwill is shown owing no more than is left of it", async () => {
+    const { billId, saleId } = await fullInvoiceOf([TORTE, "Octopus"], { cash: "38.00" });
     await press(saleId, ask("goodwill", "19.00"));
     const cancelId = await cancel(billId, 1);
     expect(linksOf(saleId)).toEqual([]);
@@ -332,11 +333,11 @@ describe("a full invoice's corrective pays its dishes' cancels (section 5)", () 
 });
 
 describe("links of a corrective given back over two payments", () => {
-  /** A full invoice for a Tarta and an Octopus paid €10.00 in cash and €28.00 on the reader, its
-   * Tarta cancelled and ticked: the cash leg is back and €8.00 is left for the reader. */
+  /** A full invoice for a Torte and an Octopus paid €10.00 in cash and €28.00 on the reader, its
+   * Torte cancelled and ticked: the cash leg is back and €8.00 is left for the reader. */
   async function cashLegBack() {
     const { billId, saleId } = await fullInvoiceOf(
-      ["Tarta", "Octopus"],
+      [TORTE, "Octopus"],
       { cash: "10.00" },
       { reader: "28.00" },
     );
@@ -349,11 +350,11 @@ describe("links of a corrective given back over two payments", () => {
     return { billId, saleId, cancelId, correctionId: correctionId! };
   }
 
-  /** A full invoice (or a receipt) for a Tarta and an Octopus paid €10.00 on the reader and €28.00
+  /** A full invoice (or a receipt) for a Torte and an Octopus paid €10.00 on the reader and €28.00
    * in cash, with €19.00 of goodwill given back from the reader: €10.00 is back and €9.00 is left
    * for the cash. */
   async function readerLegBack(full: boolean) {
-    const billId = await tabWith(venue, "Tarta", "Octopus");
+    const billId = await tabWith(venue, TORTE, "Octopus");
     if (full) await fixture.chooseFullInvoice(venue, billId);
     await fixture.payPart(venue, billId, { reader: "10.00" });
     await fixture.payPart(venue, billId, { cash: "28.00" });
@@ -455,7 +456,7 @@ describe("links of a corrective given back over two payments", () => {
 
   it("does not link a cancel made between the legs", async () => {
     const { billId, saleId } = await fullInvoiceOf(
-      ["Tarta", "Octopus"],
+      [TORTE, "Octopus"],
       { cash: "10.00" },
       { reader: "28.00" },
     );
@@ -602,7 +603,7 @@ describe("which cancels a corrective's money pays", () => {
 
   it("on a full invoice AEAT refused with another dish ticked, the R1 its last leg files pays nothing to the cancelled dish", async () => {
     const { billId, saleId } = await fullInvoiceOf(
-      ["Tarta", "Octopus"],
+      [TORTE, "Octopus"],
       { cash: "10.00" },
       { reader: "28.00" },
     );
@@ -619,7 +620,7 @@ describe("which cancels a corrective's money pays", () => {
 
   it("on a full invoice AEAT refused, goodwill, which names no dish, pays the cancelled dish's cancel what the R1 its last leg files takes off the dish", async () => {
     const { billId, saleId } = await fullInvoiceOf(
-      ["Tarta", "Octopus"],
+      [TORTE, "Octopus"],
       { cash: "10.00" },
       { reader: "28.00" },
     );
@@ -636,7 +637,7 @@ describe("which cancels a corrective's money pays", () => {
   });
 
   it("on a receipt, ended unrecorded, links nothing to a cancel made between the legs", async () => {
-    const billId = await tabWith(venue, "Tarta", "Octopus");
+    const billId = await tabWith(venue, TORTE, "Octopus");
     await fixture.payPart(venue, billId, { cash: "10.00" });
     await fixture.payPart(venue, billId, { reader: "28.00" });
     const saleId = await fixture.saleOf(venue, billId);

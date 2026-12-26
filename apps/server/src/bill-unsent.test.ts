@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { markOrderPlaced } from "./working-order-counter.js";
 import { createAdjustmentReason } from "@waitron/adjustments";
 import { REASONS } from "./testing/adjustment-venue.js";
@@ -58,7 +59,7 @@ useVenueDb({
 
 describe("payment reservations and previously received money", () => {
   it.each(["cash", "card"] as const)("refuses a new placed-bill %s collection", async (method) => {
-    const billId = await tabWith(venue, "Tarta");
+    const billId = await tabWith(venue, TORTE);
     await unsent(billId);
     await placeOrder(
       { ...deps(), admission: testTradingAdmission() },
@@ -82,7 +83,7 @@ describe("payment reservations and previously received money", () => {
   it.each(["cash", "manual", "reader"] as const)(
     "replays a received %s contribution even after a new draft appears",
     async (method) => {
-      const billId = await tabWith(venue, "Tarta");
+      const billId = await tabWith(venue, TORTE);
       const body = {
         ...ask("contribution", method === "cash" ? "cash" : "card"),
         ...(method === "cash" ? {} : { entry: method }),
@@ -103,7 +104,7 @@ describe("payment reservations and previously received money", () => {
   );
 
   it("refuses draft save while a reader reservation runs", async () => {
-    const p = await seatedWith(venue, "Tarta");
+    const p = await seatedWith(venue, TORTE);
     const release = venue.card.holdNextCollect();
     const calls = venue.card.collectCalls.length;
     const pending = send(
@@ -132,7 +133,7 @@ describe("payment reservations and previously received money", () => {
   });
 
   it("defers automatic issuance until the last draft is removed", async () => {
-    const billId = await tabWith(venue, "Tarta");
+    const billId = await tabWith(venue, TORTE);
     const paid = await send(
       venue.app,
       venue.cookie,
@@ -180,7 +181,7 @@ describe("payment reservations and previously received money", () => {
   it.each(["empty save", "discard"] as const)(
     "resumes deferred issuance after the last fresh draft's %s",
     async (way) => {
-      const billId = await tabWith(venue, "Tarta");
+      const billId = await tabWith(venue, TORTE);
       const paid = await send(
         venue.app,
         venue.cookie,
@@ -231,7 +232,7 @@ describe("payment reservations and previously received money", () => {
   );
 
   it("replays a pending reader reservation and files its capture even with a restored draft", async () => {
-    const billId = await tabWith(venue, "Tarta");
+    const billId = await tabWith(venue, TORTE);
     const draft = await unsent(billId);
     await venue.db
       .update(orderDrafts)
@@ -281,7 +282,7 @@ async function unsent(billId: string, ownerId = venue.operatorId, quantity = "2"
       revision: 0,
       lines: [
         {
-          menuItemId: venue.offerFor("Tarta"),
+          menuItemId: venue.offerFor(TORTE),
           quantity,
           options: [],
           extras: [],
@@ -306,7 +307,7 @@ function ask(kind: BillPaymentAsk["kind"], method: "cash" | "card"): BillPayment
 
 describe("unsent dishes block new payments on their own bill", () => {
   it("refuses each bill's own fresh dishes without owner details", async () => {
-    const billId = await tabWith(venue, "Tarta");
+    const billId = await tabWith(venue, TORTE);
     const anna = await unsent(billId, venue.operatorId, "1.25");
     const [colleague] = await seedPersons(venue.db, { displayName: "Zoë" });
     const otherBillId = randomUUID();
@@ -357,7 +358,7 @@ describe("unsent dishes block new payments on their own bill", () => {
   for (const kind of ["contribution", "share"] as const) {
     for (const method of ["cash", "manual", "reader"] as const) {
       it(`refuses ${kind} ${method} preview and create before money or provider work`, async () => {
-        const billId = await tabWith(venue, "Tarta");
+        const billId = await tabWith(venue, TORTE);
         await unsent(billId);
         const body = {
           ...ask(kind, method === "cash" ? "cash" : "card"),
@@ -400,8 +401,8 @@ describe("unsent dishes block new payments on their own bill", () => {
   it.each(["open empty", "submitted", "discarded", "another bill"] as const)(
     "allows a payment when the only draft is %s",
     async (state) => {
-      const billId = await tabWith(venue, "Tarta");
-      const draft = await unsent(state === "another bill" ? await tabWith(venue, "Tarta") : billId);
+      const billId = await tabWith(venue, TORTE);
+      const draft = await unsent(state === "another bill" ? await tabWith(venue, TORTE) : billId);
       if (state === "open empty")
         await venue.db.delete(orderDraftLines).where(eq(orderDraftLines.draftId, draft.id));
       if (state === "submitted" || state === "discarded")
@@ -446,7 +447,7 @@ it.each(clocks)("issues once after Counter Send (clock: %s)", async (state) => {
         { kind: "station", stationId: station.id },
       );
     });
-  const menuItemId = venue.offerFor("Tarta");
+  const menuItemId = venue.offerFor(TORTE);
   const fiscal = { ...deps(), admission: testTradingAdmission() };
   await parkOrder(fiscal, venue.cfg, {
     id,
@@ -586,7 +587,7 @@ it.each(clocks)("issues once after Counter Send (clock: %s)", async (state) => {
 });
 
 it("allows payment for a table course already sent on hold", async () => {
-  const { tabId } = await seatedHeldWith(venue, "Tarta");
+  const { tabId } = await seatedHeldWith(venue, TORTE);
   const pay = await send(
     venue.app,
     venue.cookie,
@@ -608,7 +609,7 @@ it("recovers a guest-funded counter receipt with a discount cut down to the dish
       tx,
       { ...venue.cfg, origin: { source: "customer", deviceId: null } },
       id,
-      ["Tarta", "Steak"].map((name) => ({ menuItemId: venue.offerFor(name), quantity: "1" })),
+      [TORTE, "Steak"].map((name) => ({ menuItemId: venue.offerFor(name), quantity: "1" })),
       null,
       { zoneId },
     ),

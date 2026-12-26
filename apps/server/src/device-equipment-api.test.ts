@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import {
   readPrinterHoldsForTest,
   seedDeviceProfiles,
@@ -754,7 +755,7 @@ describe("paying only on a reader this device holds, with no other device's paym
 
   describe("the bill payment route", () => {
     it("refuses a reader this device does not hold as reader.not_held, charging nothing", async () => {
-      const billId = await tabWith(venue, "Tarta");
+      const billId = await tabWith(venue, TORTE);
       const calls = venue.card.collectCalls.length;
 
       const paid = await cardOnBill(billId, venue.cookie, r2);
@@ -767,7 +768,7 @@ describe("paying only on a reader this device holds, with no other device's paym
     it("refuses a reader with another device's payment in progress as reader.payment_in_progress", async () => {
       await stalledPayment(venue.cookie2);
       await suite.db.update(cardReaders).set({ heldByDeviceId: a }).where(eq(cardReaders.id, r2));
-      const billId = await tabWith(venue, "Tarta");
+      const billId = await tabWith(venue, TORTE);
       const calls = venue.card.collectCalls.length;
 
       const paid = await cardOnBill(billId, venue.cookie, r2);
@@ -778,7 +779,7 @@ describe("paying only on a reader this device holds, with no other device's paym
     });
 
     it("a takeover between resolving the reader and starting the charge fails the bill payment, releasing its reservation", async () => {
-      const billId = await tabWith(venue, "Tarta");
+      const billId = await tabWith(venue, TORTE);
       const release = venue.card.holdNextCollect();
       const calls = venue.card.collectCalls.length;
       const paying = cardOnBill(billId, venue.cookie);
@@ -800,7 +801,7 @@ describe("paying only on a reader this device holds, with no other device's paym
     });
 
     it("charges the reader the device holds", async () => {
-      const billId = await tabWith(venue, "Tarta");
+      const billId = await tabWith(venue, TORTE);
 
       const paid = await cardOnBill(billId, venue.cookie);
 
@@ -1609,7 +1610,7 @@ describe("a deleted reader", () => {
 
   it("a card bill payment naming the deleted reader is 404 reader.not_found, charging nothing", async () => {
     await deleteReader(r1);
-    const billId = await tabWith(venue, "Tarta");
+    const billId = await tabWith(venue, TORTE);
     const calls = venue.card.collectCalls.length;
 
     const paid = await cardOnBill(billId, venue.cookie, r1);

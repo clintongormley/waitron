@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import { describe, expect, it, onTestFinished } from "vitest";
@@ -290,7 +291,7 @@ const drawerJobs = () => venue.db.all(sql`select id from print_jobs where kind =
 
 describe("POST /api/working-orders/:id/split-after-print", () => {
   it("prints, splits, and each guest gets a ticket", async () => {
-    const party = await printed("Red wine bottle", "Tarta");
+    const party = await printed("Red wine bottle", TORTE);
     const original = await invoiceOf(party.tabId);
     expect(original.total).toBe(4800);
     const before = await dishesOf(party.tabId);
@@ -314,7 +315,7 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
     const copies = await dishesOf(newBill);
     expect(copies.map((line) => [line.name, line.unitPriceGross, line.lineNo])).toEqual([
       ["Red wine bottle", 3000, 1],
-      ["Tarta", 1800, 2],
+      ["Torte", 1800, 2],
     ]);
     expect(copies.map((line) => line.id)).not.toContain(before[0]!.id);
     expect(copies.every((line) => line.servedAt !== null)).toBe(true);
@@ -328,7 +329,7 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
       { kind: "order_cancelled", reason: `Bill split after printing to bill ${bill!.billNumber}` },
     ]);
 
-    const third = await moveToNewBill(party, newBill, "Tarta");
+    const third = await moveToNewBill(party, newBill, TORTE);
     const wine = await printBill(party, newBill);
     const tarta = await printBill(party, third);
 
@@ -337,7 +338,7 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
   });
 
   it("the credited ticket still reprints its dishes", async () => {
-    const party = await printed("Red wine bottle", "Tarta");
+    const party = await printed("Red wine bottle", TORTE);
     expect((await split(party.tabId)).status).toBe(200);
 
     const ticket = await send(venue.app, venue.cookie, "GET", `/api/sales/${party.tabId}`);
@@ -371,10 +372,10 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
   });
 
   it("refuses a dish printed with Print anyway, then splits once it is marked served", async () => {
-    const party = await seat("Red wine bottle", "Tarta");
+    const party = await seat("Red wine bottle", TORTE);
     expect((await serve(party, party.tabId, "Red wine bottle")).status).toBe(200);
     expect((await printBill(party, party.tabId, true)).status).toBe(200);
-    const tarta = (await dishesOf(party.tabId)).find((line) => line.name === "Tarta")!;
+    const tarta = (await dishesOf(party.tabId)).find((line) => line.name === TORTE)!;
 
     const refused = await expectRefused(party.tabId, () => split(party.tabId), {
       status: 409,
@@ -383,15 +384,15 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
 
     expect(refused.json.params).toEqual({
       workingOrderId: party.tabId,
-      dishes: [{ lineId: tarta.id, dishName: "Tarta", quantity: "1.000", released: true }],
+      dishes: [{ lineId: tarta.id, dishName: "Torte", quantity: "1.000", released: true }],
       canStop: true,
     });
-    expect((await serve(party, party.tabId, "Tarta")).status).toBe(200);
+    expect((await serve(party, party.tabId, TORTE)).status).toBe(200);
     expect((await split(party.tabId)).status).toBe(200);
   });
 
   it("needs no sale.rectify, and names unserved dishes first", async () => {
-    const party = await printed("Tarta");
+    const party = await printed(TORTE);
     const original = await invoiceOf(party.tabId);
     const answer = await split(party.tabId, venue.cookie);
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
@@ -401,7 +402,7 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
     ]);
     expect(await statusOf(venue, party.tabId)).toBe("abandoned");
 
-    const unserved = await seat("Tarta");
+    const unserved = await seat(TORTE);
     expect((await printBill(unserved, unserved.tabId, true)).status).toBe(200);
     await expectRefused(unserved.tabId, () => split(unserved.tabId, venue.cookie), {
       status: 409,
@@ -410,7 +411,7 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
   });
 
   it("the new bill names the printed one", async () => {
-    const party = await printed("Tarta");
+    const party = await printed(TORTE);
     const answer = await split(party.tabId, venue.cookie);
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     const [reopened] = await inTx(venue, (tx) =>
@@ -423,7 +424,7 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
   });
 
   it("the party's bills read names the bill each one was reopened from", async () => {
-    const party = await printed("Tarta");
+    const party = await printed(TORTE);
     const answer = await split(party.tabId, venue.cookie);
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     const bills = await send(venue.app, venue.cookie, "GET", `/api/parties/${party.partyId}/bills`);
@@ -439,7 +440,7 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
   });
 
   it("a part-paid bill names its unserved dishes, its money moving nowhere", async () => {
-    const party = await seat("Tarta");
+    const party = await seat(TORTE);
     expect((await printBill(party, party.tabId, true)).status).toBe(200);
     await inTx(venue, (tx) =>
       tx.insert(billPayments).values({
@@ -475,7 +476,7 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
   });
 
   it("reopens a bill that has had an advance, whose ticket takes the advance off, and the advance counts on the new bill", async () => {
-    const party = await seat("Red wine bottle", "Tarta");
+    const party = await seat("Red wine bottle", TORTE);
     const paid = await send(
       venue.app,
       venue.cookie,
@@ -532,7 +533,7 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
   });
 
   it("reopens a bill that has had an advance given back in full, which counts nothing on the new bill", async () => {
-    const party = await seat("Red wine bottle", "Tarta");
+    const party = await seat("Red wine bottle", TORTE);
     const paid = await send(
       venue.app,
       venue.cookie,
@@ -606,7 +607,7 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
     onTestFinished(() => {
       venue.db.run(sql`update taxpayer set taxpayer_domicile = null`);
     });
-    const party = await seat("Tarta");
+    const party = await seat(TORTE);
     const { editorVersion, draftId, draftRevision } = await inTx(venue, (tx) =>
       readBillEditState(tx, party.tabId),
     );
@@ -639,7 +640,7 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
   });
 
   it("refuses a bill its party left unpaid, the party closed, when the request names no table", async () => {
-    const party = await departed(venue, "Tarta");
+    const party = await departed(venue, TORTE);
     await expectRefused(party.tabId, () => split(party.tabId), {
       status: 409,
       code: "bill.left_unpaid",
@@ -647,7 +648,7 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
   });
 
   it("refuses a counter order", async () => {
-    const id = await placedIssuedBill(venue, "Tarta");
+    const id = await placedIssuedBill(venue, TORTE);
     await expectRefused(id, () => split(id), { status: 409, code: "bill.not_at_table" });
   });
 
@@ -658,7 +659,7 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
   });
 
   it("reopens a ticket AEAT refused that nothing replaced, crediting it; Send the replacement then replaces it at its whole amount, once", async () => {
-    const party = await printed("Tarta");
+    const party = await printed(TORTE);
     const ticket = await invoiceOf(party.tabId);
     const saleId = ticket.id;
     await inTx(venue, (tx) => refusedByAeat(tx, saleId));
@@ -687,8 +688,8 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
   });
 
   it("stops a ticket AEAT refused at its unserved dishes, then reopens it stopping them", async () => {
-    const party = await seat("Steak", "Tarta");
-    expect((await serve(party, party.tabId, "Tarta")).status).toBe(200);
+    const party = await seat("Steak", TORTE);
+    expect((await serve(party, party.tabId, TORTE)).status).toBe(200);
     expect((await printBill(party, party.tabId, true)).status).toBe(200);
     const saleId = (await invoiceOf(party.tabId)).id;
     await inTx(venue, (tx) => refusedByAeat(tx, saleId));
@@ -708,7 +709,7 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
   });
 
   it("refuses a ticket AEAT refused on a bill where nothing was served for its unserved dishes", async () => {
-    const party = await seat("Tarta");
+    const party = await seat(TORTE);
     expect((await printBill(party, party.tabId, true)).status).toBe(200);
     const saleId = (await invoiceOf(party.tabId)).id;
     await inTx(venue, (tx) => refusedByAeat(tx, saleId));
@@ -722,7 +723,7 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
   });
 
   it("reopens a ticket another box issued that AEAT has not answered, crediting it at once", async () => {
-    const party = await printed("Tarta");
+    const party = await printed(TORTE);
     const saleId = (await invoiceOf(party.tabId)).id;
     await takeOver(venue);
     const app = venue.appWith({});
@@ -734,7 +735,7 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
   });
 
   it("reopens a ticket AEAT accepted", async () => {
-    const party = await printed("Tarta");
+    const party = await printed(TORTE);
     const saleId = (await invoiceOf(party.tabId)).id;
     await inTx(venue, (tx) => acceptedByAeat(tx, saleId));
 
@@ -745,7 +746,7 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
   });
 
   it("reopens a ticket AEAT refused once it was replaced, crediting the replacement", async () => {
-    const party = await printed("Tarta");
+    const party = await printed(TORTE);
     const saleId = (await invoiceOf(party.tabId)).id;
     await inTx(venue, (tx) => refusedByAeat(tx, saleId));
     const replacementId = await sendReplacement(saleId);
@@ -757,7 +758,7 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
   });
 
   it("prints the credit of a receipt emailed to a guest once on the till's receipt printer, as an original, emailing nothing on a box that can email and opening no drawer", async () => {
-    const party = await printed("Tarta");
+    const party = await printed(TORTE);
     const saleId = (await invoiceOf(party.tabId)).id;
     const printer = await letTheTillPrintReceipts(venue);
     await inTx(venue, (tx) => setReceiptContact(tx, "venue@example.test"));
@@ -779,7 +780,7 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
   });
 
   it("files the credit but prints nothing on a till that may not print receipts", async () => {
-    const party = await printed("Tarta");
+    const party = await printed(TORTE);
     const saleId = (await invoiceOf(party.tabId)).id;
     await letTheTillPrintReceipts(venue);
     venue.db.run(sql`update device_profiles
@@ -800,7 +801,7 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
     ["emails the credit to where the receipt went", "guest@example.test", "email", []],
     ["lists the credit of a receipt never emailed", null, "receipt", ["failed"]],
   ])("%s, once, on a till with no receipt printer", async (_, recipient, medium, alerts) => {
-    const party = await printed("Tarta");
+    const party = await printed(TORTE);
     const saleId = (await invoiceOf(party.tabId)).id;
     await letTheTillPrintReceipts(venue);
     await takeTheTillsPrinter(venue);
@@ -825,7 +826,7 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
   });
 
   it("refuses a second request, filing one corrective", async () => {
-    const party = await printed("Tarta");
+    const party = await printed(TORTE);
     expect((await split(party.tabId)).status).toBe(200);
     const before = written();
 
@@ -840,8 +841,8 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
   });
 
   it("refuses on a box waiting for its time as the cancel does, copying nothing", async () => {
-    const party = await printed("Tarta");
-    const unserved = await seat("Tarta");
+    const party = await printed(TORTE);
+    const unserved = await seat(TORTE);
     expect((await printBill(unserved, unserved.tabId, true)).status).toBe(200);
     const path = closeWithoutPayingPath(unserved.tabId);
     const { shown } = (await send(venue.app, venue.supervisorTill, "GET", path)).json;
@@ -863,7 +864,7 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
   });
 
   it("refuses on a box with no corrective series, copying nothing", async () => {
-    const party = await printed("Tarta");
+    const party = await printed(TORTE);
     const [live] = await inTx(venue, (tx) =>
       tx
         .select({ id: invoiceSeries.id })
@@ -900,7 +901,7 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
         name: "Steak",
         extras: [{ listId: extraListId, picks: [{ productId: croquettesId, quantity: 1 }] }],
       },
-      "Tarta",
+      TORTE,
     );
     await seedGivenAwayLine(venue, party.tabId, 1);
     const [steak] = await dishesOf(party.tabId);
@@ -1000,7 +1001,7 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
   });
 
   it("keeps the bill's receipt language on the new bill", async () => {
-    const party = await seat("Tarta");
+    const party = await seat(TORTE);
     const chosen = await send(
       venue.app,
       venue.cookie,
@@ -1029,7 +1030,7 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
   });
 
   it("copies a dish taken off service but charged, so the new bill prints without Print anyway", async () => {
-    const party = await seat("Red wine bottle", "Tarta");
+    const party = await seat("Red wine bottle", TORTE);
     const cancelled = await cancelItemHttp(
       venue.db,
       venue.app,
@@ -1051,7 +1052,7 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
 
     expect(answer.status).toBe(200);
     const newBill = answer.json.billId as string;
-    const tarta = (await dishesOf(newBill)).find((line) => line.name === "Tarta")!;
+    const tarta = (await dishesOf(newBill)).find((line) => line.name === TORTE)!;
     expect(
       await inTx(venue, (tx) =>
         tx
@@ -1082,14 +1083,14 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
         };
       });
     const before = await reports();
-    const party = await seat("Red wine bottle", "Steak", "Tarta");
+    const party = await seat("Red wine bottle", "Steak", TORTE);
     await seedGivenAwayLine(venue, party.tabId, 1);
     expect((await serve(party, party.tabId)).status).toBe(200);
     expect((await printBill(party, party.tabId)).status).toBe(200);
     const answer = await split(party.tabId);
     expect(answer.status).toBe(200);
     const newBill = answer.json.billId as string;
-    const third = await moveToNewBill(party, newBill, "Tarta");
+    const third = await moveToNewBill(party, newBill, TORTE);
     expect((await printBill(party, newBill)).json.total).toBe("25.00");
     expect((await printBill(party, third)).json.total).toBe("18.00");
 
@@ -1104,7 +1105,7 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
   });
 
   it("lists each dish once in Current orders", async () => {
-    const party = await printed("Red wine bottle", "Tarta");
+    const party = await printed("Red wine bottle", TORTE);
     const answer = await split(party.tabId);
     expect(answer.status).toBe(200);
 
@@ -1121,7 +1122,7 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
       .map((row) => [row.name, row.workingOrderId]);
     expect(rows).toEqual([
       ["Red wine bottle", answer.json.billId],
-      ["Tarta", answer.json.billId],
+      ["Torte", answer.json.billId],
     ]);
     expect((await billsOf(party.partyId)).map((bill) => bill.status).sort()).toEqual([
       "abandoned",
@@ -1130,13 +1131,13 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
   });
 
   it("lists each dish once in the party's groups", async () => {
-    const party = await printed("Red wine bottle", "Tarta");
+    const party = await printed("Red wine bottle", TORTE);
     const groups = () =>
       send(venue.app, venue.cookie, "GET", `/api/parties/${party.partyId}/groups`).then(
         (answer) => answer.json.groups as { summary: string; lineIds: string[] }[],
       );
     const before = await groups();
-    expect(before.map((group) => group.summary)).toEqual(["Red wine bottle, Tarta"]);
+    expect(before.map((group) => group.summary)).toEqual(["Red wine bottle, Torte"]);
 
     const answer = await split(party.tabId);
 
@@ -1144,13 +1145,13 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
     const copies = (await dishesOf(answer.json.billId as string)).map((line) => line.id);
     expect(
       (await groups()).map(({ summary, lineIds }) => ({ summary, lineIds: [...lineIds].sort() })),
-    ).toEqual([{ summary: "Red wine bottle, Tarta", lineIds: copies.sort() }]);
+    ).toEqual([{ summary: "Red wine bottle, Torte", lineIds: copies.sort() }]);
   });
 });
 
 describe("Nothing was served on a printed table bill", () => {
   it("takes the bill's dishes, and a kitchen-ready one's Ready, out of the party's groups", async () => {
-    const party = await seat("Tarta");
+    const party = await seat(TORTE);
     venue.db.run(sql`update ticket_items set state = 'ready' where working_order_line_id in
       (select id from working_order_lines where working_order_id = ${party.tabId})`);
     expect((await printBill(party, party.tabId, true)).status).toBe(200);
@@ -1228,7 +1229,7 @@ describe("the Given free sheet for a printed bill", () => {
   }
 
   it("names the invoice of the bill a comped dish was copied to, not the credited one", async () => {
-    const party = await seat("Red wine bottle", "Tarta");
+    const party = await seat("Red wine bottle", TORTE);
     const newBill = await splitWithWineComped(party);
     const credited = await invoiceOf(party.tabId);
     expect((await printBill(party, newBill)).status).toBe(200);
@@ -1253,7 +1254,7 @@ describe("the Given free sheet for a printed bill", () => {
   });
 
   it("lists a comped dish once when its bill is reopened twice, under the last invoice", async () => {
-    const party = await seat("Red wine bottle", "Tarta");
+    const party = await seat("Red wine bottle", TORTE);
     const second = await splitWithWineComped(party);
     expect((await printBill(party, second)).status).toBe(200);
     const answer = await split(second);
@@ -1274,18 +1275,18 @@ describe("the Given free sheet for a printed bill", () => {
   });
 
   it("leaves out a comped dish taken off the bill it was copied to", async () => {
-    const party = await seat("Red wine bottle", "Tarta");
+    const party = await seat("Red wine bottle", TORTE);
     const newBill = await splitWithWineComped(party);
 
     await removeFrom(newBill, 1);
 
-    expect((await dishesOf(newBill)).map((line) => line.name)).toEqual(["Tarta"]);
+    expect((await dishesOf(newBill)).map((line) => line.name)).toEqual(["Torte"]);
     expect((await printBill(party, newBill)).status).toBe(200);
     expect(await freeOn(party.tabId, newBill)).toEqual([]);
   });
 
   it("leaves out a comped dish on a printed bill that was cancelled", async () => {
-    const party = await seat("Red wine bottle", "Tarta");
+    const party = await seat("Red wine bottle", TORTE);
     await seedGivenAwayLine(venue, party.tabId, 1);
     expect((await printBill(party, party.tabId, true)).status).toBe(200);
     expect(await freeOn(party.tabId)).toHaveLength(1);
@@ -1476,7 +1477,7 @@ describe("Reopen bill stopping the dishes that never came", () => {
   });
 
   it("stops the dishes when only a charge was kept", async () => {
-    const party = await seat("Tarta", "Steak");
+    const party = await seat(TORTE, "Steak");
     const cancelled = await cancelItemHttp(
       venue.db,
       venue.app,
@@ -1499,7 +1500,7 @@ describe("Reopen bill stopping the dishes that never came", () => {
 
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     const copies = await dishesOf(answer.json.billId as string);
-    expect(copies.map((line) => line.name)).toEqual(["Tarta"]);
+    expect(copies.map((line) => line.name)).toEqual(["Torte"]);
     expect(await keptCharges(copies.map((line) => line.id))).toEqual([
       { lineId: copies[0]!.id, quantity: 1000 },
     ]);
@@ -1544,7 +1545,7 @@ describe("Reopen bill stopping the dishes that never came", () => {
   });
 
   it("stops a dish the kitchen started but keeps its charge on the reopened bill", async () => {
-    const party = await seat("Steak", "Tarta", "Small beer");
+    const party = await seat("Steak", TORTE, "Small beer");
     await serveSome(party, "Small beer", "1");
     venue.db.run(sql`update ticket_items set state = 'ready' where working_order_line_id in
       (select id from working_order_lines where working_order_id = ${party.tabId} and name = 'Steak')`);
@@ -2014,7 +2015,7 @@ describe("Reopen bill on a bill its party left unpaid", () => {
     expect(jobsOf(credit!.id)).toEqual([{ kind: "document", printerId: till!.printerId, copy: 0 }]);
   }
 
-  /** Tarta goes to a station of its own with a printer, for this test only. */
+  /** Torte goes to a station of its own with a printer, for this test only. */
   async function tartaAtPrintingStation() {
     const cell = await inTx(venue, async (tx) => {
       const stationId = (await createStation(tx, { name: `Pastry ${randomUUID()}` })).id;
@@ -2024,7 +2025,7 @@ describe("Reopen bill on a bill its party left unpaid", () => {
         pollId: randomUUID(),
       });
       await attachPrinterToStation(tx, { stationId, printerId: printer.id });
-      const tarta = tx.all<{ id: string }>(sql`select id from products where name = 'Tarta'`)[0]!;
+      const tarta = tx.all<{ id: string }>(sql`select id from products where name = ${TORTE}`)[0]!;
       const cell = { row: { kind: "product" as const, productId: tarta.id }, zoneId: null };
       await setRoutingCell(tx, cell, { kind: "station", stationId });
       return cell;
@@ -2033,8 +2034,8 @@ describe("Reopen bill on a bill its party left unpaid", () => {
   }
 
   it("reopens a departed bill while its party is open, at its own table", async () => {
-    const party = await seat("Red wine bottle", "Tarta");
-    const second = await moveToNewBill(party, party.tabId, "Tarta");
+    const party = await seat("Red wine bottle", TORTE);
+    const second = await moveToNewBill(party, party.tabId, TORTE);
     await leaveUnpaid(party.partyId, party.tabId);
     expect(partyOfBill(second).state).toBe("open");
     const receipt = await invoiceOf(party.tabId);
@@ -2050,8 +2051,8 @@ describe("Reopen bill on a bill its party left unpaid", () => {
   });
 
   it("Find a bill says a departed bill's party closed only once it has", async () => {
-    const party = await seat("Red wine bottle", "Tarta");
-    const second = await moveToNewBill(party, party.tabId, "Tarta");
+    const party = await seat("Red wine bottle", TORTE);
+    const second = await moveToNewBill(party, party.tabId, TORTE);
     await leaveUnpaid(party.partyId, party.tabId);
     const read = () => send(venue.app, venue.cookie, "GET", `/api/bills/${party.tabId}`);
 
@@ -2071,12 +2072,12 @@ describe("Reopen bill on a bill its party left unpaid", () => {
   it("reopens a departed bill whose party closed onto a free table, as a new party, crediting its receipt, with no kitchen job and no moved slip printed", async () => {
     await tartaAtPrintingStation();
     const unsent = kitchenSent();
-    const party = await departed(venue, "Tarta");
+    const party = await departed(venue, TORTE);
     expect(partyOfBill(party.tabId).state).toBe("closed");
     expect(holderOfTable(party.tableId)).toEqual([]);
     const receipt = await invoiceOf(party.tabId);
     const sent = kitchenSent();
-    // The order and the departure's cancellation reached Tarta's printer, so a job would show.
+    // The order and the departure's cancellation reached Torte's printer, so a job would show.
     expect(sent.printJobs).toBeGreaterThan(unsent.printJobs);
 
     const answer = await reopenAt(party.tabId, party.tableId);
@@ -2105,7 +2106,7 @@ describe("Reopen bill on a bill its party left unpaid", () => {
     onTestFinished(() => {
       venue.db.run(sql`update taxpayer set taxpayer_domicile = null`);
     });
-    const party = await departed(venue, "Tarta");
+    const party = await departed(venue, TORTE);
     const receipt = await invoiceOf(party.tabId);
     const made = await send(
       venue.app,
@@ -2140,7 +2141,7 @@ describe("Reopen bill on a bill its party left unpaid", () => {
   });
 
   it("reopens a departed bill whose party closed onto a seated table, joining that party", async () => {
-    const party = await departed(venue, "Tarta");
+    const party = await departed(venue, TORTE);
     const holder = await seat();
 
     const answer = await reopenAt(party.tabId, holder.tableId, holder);
@@ -2153,7 +2154,7 @@ describe("Reopen bill on a bill its party left unpaid", () => {
   });
 
   it("a refused destination files nothing: a table taken off today answers table.taken_off", async () => {
-    const party = await departed(venue, "Tarta");
+    const party = await departed(venue, TORTE);
     const { id: off } = await inTx(venue, (tx) =>
       createTable(tx, { label: `Off-${randomUUID().slice(0, 8)}`, zoneId: venue.zoneId }),
     );
@@ -2170,7 +2171,7 @@ describe("Reopen bill on a bill its party left unpaid", () => {
   });
 
   it("refuses party.out_of_date when another till seats the table read free, filing nothing", async () => {
-    const party = await departed(venue, "Tarta");
+    const party = await departed(venue, TORTE);
     const receipt = await invoiceOf(party.tabId);
     const seated = await send(
       venue.app,
@@ -2192,7 +2193,7 @@ describe("Reopen bill on a bill its party left unpaid", () => {
 
   it("reopens a departed bill whose party closed onto the counter, crediting its receipt, named for its table in the counter's zone, with nothing sent to the kitchen", async () => {
     await tartaAtPrintingStation();
-    const party = await departed(venue, "Tarta");
+    const party = await departed(venue, TORTE);
     const receipt = await invoiceOf(party.tabId);
     const [table] = venue.db.all<{ label: string }>(
       sql`select label from dining_tables where id = ${party.tableId}`,
@@ -2221,9 +2222,9 @@ describe("Reopen bill on a bill its party left unpaid", () => {
   });
 
   it("refuses the counter for a printed bill not left unpaid, or left unpaid while its party is open, filing nothing", async () => {
-    const ordinary = await printed("Tarta");
-    const stillSeated = await seat("Red wine bottle", "Tarta");
-    await moveToNewBill(stillSeated, stillSeated.tabId, "Tarta");
+    const ordinary = await printed(TORTE);
+    const stillSeated = await seat("Red wine bottle", TORTE);
+    await moveToNewBill(stillSeated, stillSeated.tabId, TORTE);
     await leaveUnpaid(stillSeated.partyId, stillSeated.tabId);
 
     const refusals = [];
@@ -2243,7 +2244,7 @@ describe("Reopen bill on a bill its party left unpaid", () => {
   });
 
   it("refuses a malformed closed zone as the place to reopen onto, filing nothing", async () => {
-    const party = await departed(venue, "Tarta");
+    const party = await departed(venue, TORTE);
     const reopen = (body: Record<string, unknown>) =>
       fixture.split(venue, party.tabId, venue.cookie, venue.app, body);
 
@@ -2266,9 +2267,9 @@ describe("Reopen bill on a bill its party left unpaid", () => {
     const { id: free } = await inTx(venue, (tx) =>
       createTable(tx, { label: `F-${randomUUID().slice(0, 8)}`, zoneId: venue.zoneId }),
     );
-    const ordinary = await printed("Tarta");
-    const stillSeated = await seat("Red wine bottle", "Tarta");
-    await moveToNewBill(stillSeated, stillSeated.tabId, "Tarta");
+    const ordinary = await printed(TORTE);
+    const stillSeated = await seat("Red wine bottle", TORTE);
+    await moveToNewBill(stillSeated, stillSeated.tabId, TORTE);
     await leaveUnpaid(stillSeated.partyId, stillSeated.tabId);
     expect(partyOfBill(stillSeated.tabId).state).toBe("open");
 
@@ -2291,10 +2292,10 @@ describe("Reopen bill on a bill its party left unpaid", () => {
 
   it("leaves the departed party's kitchen note behind when its bill is reopened onto a seated table, telling the kitchen nothing", async () => {
     await tartaAtPrintingStation();
-    const party = await departed(venue, "Tarta");
+    const party = await departed(venue, TORTE);
     const receipt = await invoiceOf(party.tabId);
     await inTx(venue, (tx) => writeKitchenNote(tx, { partyId: party.partyId }, 0, "No salt"));
-    const holder = await seat("Tarta");
+    const holder = await seat(TORTE);
     const noteOf = (partyId: string) =>
       venue.db.all<{ note: string | null }>(
         sql`select note from order_kitchen_notes where party_id = ${partyId}`,
@@ -2312,7 +2313,7 @@ describe("Reopen bill on a bill its party left unpaid", () => {
   });
 
   it("leaves the departed party's kitchen note behind when its bill is reopened onto the counter", async () => {
-    const party = await departed(venue, "Tarta");
+    const party = await departed(venue, TORTE);
     await inTx(venue, (tx) => writeKitchenNote(tx, { partyId: party.partyId }, 0, "No salt"));
 
     const answer = await reopenAtCounter(party.tabId);
@@ -2329,7 +2330,7 @@ describe("Reopen bill on a bill its party left unpaid", () => {
   });
 
   it("a reopened departed bill left unpaid again takes its own row", async () => {
-    const party = await departed(venue, "Tarta");
+    const party = await departed(venue, TORTE);
     const answer = await reopenAt(party.tabId, party.tableId);
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     const reopened = answer.json.billId as string;
@@ -2343,7 +2344,7 @@ describe("Reopen bill on a bill its party left unpaid", () => {
 
 describe("servedOrCharged", () => {
   it("leaves out the rows an unpaid departure wrote for the dishes it stopped", async () => {
-    const party = await departed(venue, "Tarta");
+    const party = await departed(venue, TORTE);
     const [tarta] = await dishesOf(party.tabId);
     expect(
       await inTx(venue, (tx) =>
@@ -2358,7 +2359,7 @@ describe("servedOrCharged", () => {
   });
 
   it("leaves out a departure's row written at its very time, and counts one kept before it", async () => {
-    const party = await departed(venue, "Tarta");
+    const party = await departed(venue, TORTE);
     const [tarta] = await dishesOf(party.tabId);
     const keptAt = (at: SQL) =>
       venue.db.run(
@@ -2371,12 +2372,12 @@ describe("servedOrCharged", () => {
     expect(await inTx(venue, (tx) => servedOrCharged(tx, party.tabId))).toEqual([]);
     keptAt(sql`${"2000-01-01T00:00:00.000Z"}`);
     expect(await inTx(venue, (tx) => servedOrCharged(tx, party.tabId))).toEqual([
-      { lineId: tarta!.id, dishName: "Tarta", quantity: "1.000" },
+      { lineId: tarta!.id, dishName: "Torte", quantity: "1.000" },
     ]);
   });
 
   it("names a served row and a kept charge", async () => {
-    const party = await seat("Tarta", "Small beer");
+    const party = await seat(TORTE, "Small beer");
     const cancelled = await cancelItemHttp(
       venue.db,
       venue.app,
@@ -2395,7 +2396,7 @@ describe("servedOrCharged", () => {
     const [tarta, beer] = await dishesOf(party.tabId);
 
     expect(await inTx(venue, (tx) => servedOrCharged(tx, party.tabId))).toEqual([
-      { lineId: tarta!.id, dishName: "Tarta", quantity: "1.000" },
+      { lineId: tarta!.id, dishName: "Torte", quantity: "1.000" },
       { lineId: beer!.id, dishName: "Small beer", quantity: "1.000" },
     ]);
   });

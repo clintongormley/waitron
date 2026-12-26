@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { and, asc, eq, sql } from "drizzle-orm";
@@ -59,7 +60,7 @@ interface CounterVenue {
   venue: BillVenue;
   counter: ZoneOffers;
   tarta: string;
-  /** Croquettes, offered as an extra on Tarta. */
+  /** Croquettes, offered as an extra on Torte. */
   garnish: { listId: string; productId: string };
   stationId: string;
   stationPrinterId: string;
@@ -75,7 +76,7 @@ async function counterVenue(role: "supervisor" | "staff" = "supervisor"): Promis
     const [tarta] = await tx
       .select({ id: products.id })
       .from(products)
-      .where(eq(products.name, "Tarta"));
+      .where(eq(products.name, TORTE));
     const [croquettes] = await tx
       .select({ id: products.id })
       .from(products)
@@ -398,7 +399,7 @@ describe("a custom item parked on the Counter", () => {
     const [dish, own] = await linesOf(v, id);
     expect(dish).toMatchObject({
       lineNo: 1,
-      name: "Tarta",
+      name: "Torte",
       unitPriceGross: 1800,
       lineTotal: 1800,
       menuItemId: v.tarta,
@@ -431,7 +432,7 @@ describe("a custom item parked on the Counter", () => {
     const rows = await linesOf(v, id);
     expect(rows.map((row) => [row.lineNo, row.name])).toEqual([
       [1, "Bottle of Albarino"],
-      [2, "Tarta"],
+      [2, "Torte"],
       [3, "Croquettes"],
       [4, "Second"],
     ]);
@@ -455,7 +456,7 @@ describe("a custom item parked on the Counter", () => {
     );
     expect(priced.gross.lines.map((line) => [line.lineNo, line.name, line.parentLineNo])).toEqual([
       [1, "Bottle of Albarino", null],
-      [2, "Tarta", null],
+      [2, "Torte", null],
       [3, "Croquettes", 2],
       [4, "Second", null],
     ]);
@@ -876,7 +877,7 @@ describe("a custom item saved onto an order or rung up at the Counter's payment"
     expect(saved.status, JSON.stringify(saved.json)).toBe(200);
     const rows = await linesOf(v, id);
     expect(rows.map((row) => [row.name, row.unitPriceGross, row.productId])).toEqual([
-      ["Tarta", tarta!.unitPriceGross, tarta!.productId],
+      ["Torte", tarta!.unitPriceGross, tarta!.productId],
       [bottle, 2450, await customProduct(v, "unchosen")],
       [bottle, 2450, await customProduct(v, "unchosen")],
     ]);
@@ -958,7 +959,7 @@ describe("a custom item saved onto an order or rung up at the Counter's payment"
       const [row] = await tx
         .select({ id: products.id })
         .from(products)
-        .where(eq(products.name, "Tarta"));
+        .where(eq(products.name, TORTE));
       await setTakeawayVatRate(tx, row!.id, "10.00");
     });
 
@@ -978,7 +979,7 @@ describe("a custom item saved onto an order or rung up at the Counter's payment"
       product_id: await customProduct(v, "unchosen"),
       vat_rate: 1000,
     });
-    expect(hereTarta).toMatchObject({ name: "Tarta", line_gross: 1800, vat_rate: 1000 });
+    expect(hereTarta).toMatchObject({ name: "Torte", line_gross: 1800, vat_rate: 1000 });
     expect(filedBands(v, eaten)).toEqual([{ rate: "10.00", base: "38.63", tax: "3.87" }]);
     expect(await activities(v)).toHaveLength(1);
 
@@ -998,7 +999,7 @@ describe("a custom item saved onto an order or rung up at the Counter's payment"
       product_id: await customProduct(v, "2100"),
       vat_rate: 2100,
     });
-    expect(filedTarta).toMatchObject({ name: "Tarta", line_gross: 1800, vat_rate: 1000 });
+    expect(filedTarta).toMatchObject({ name: "Torte", line_gross: 1800, vat_rate: 1000 });
     expect(filedBands(v, away)).toEqual([
       { rate: "10.00", base: "16.36", tax: "1.64" },
       { rate: "21.00", base: "20.25", tax: "4.25" },
@@ -1036,7 +1037,7 @@ describe("a custom item saved onto an order or rung up at the Counter's payment"
     );
     expect(paid.status, JSON.stringify(paid.json)).toBe(200);
     expect(filedLines(v, id).map((line) => [line.name, line.vat_rate])).toEqual([
-      ["Tarta", 1000],
+      ["Torte", 1000],
       [bottle, 1000],
     ]);
     expect(await activities(v)).toHaveLength(1);
@@ -1093,7 +1094,7 @@ describe("a custom item saved onto an order or rung up at the Counter's payment"
   });
 });
 
-/** A Counter order parked with Tarta and one custom line made at the Pastry station. */
+/** A Counter order parked with Torte and one custom line made at the Pastry station. */
 async function parkedWithCustom(v: CounterVenue, dining: Dining = "eat_in") {
   const takeawayRateBp = dining === "takeaway" ? 2100 : null;
   const { id, answer } = await park(
@@ -1355,7 +1356,7 @@ describe("a stored custom line reopened and saved again", () => {
       );
       expect(paid.status, JSON.stringify(paid.json)).toBe(200);
       expect(filedLines(v, id).map((line) => [line.name, line.line_gross, line.vat_rate])).toEqual([
-        ["Tarta", tarta.unitPriceGross, 1000],
+        ["Torte", tarta.unitPriceGross, 1000],
         [bottle, 2450, rate],
       ]);
       expect(await activities(v)).toHaveLength(1);

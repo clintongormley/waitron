@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { and, eq, sql } from "drizzle-orm";
@@ -70,7 +71,7 @@ async function staffCounter(): Promise<Venue> {
     const [tarta] = await tx
       .select({ id: products.id })
       .from(products)
-      .where(eq(products.name, "Tarta"));
+      .where(eq(products.name, TORTE));
     const counter = await offerProducts(tx);
     await setBuiltInRoleForTest(tx, venue.operatorId, "staff");
     return { counter, tarta: counter.offerFor(tarta!.id) };
@@ -223,7 +224,7 @@ describe("a supervisor's PIN for a custom item", () => {
     );
     expect(saved.status, JSON.stringify(saved.json)).toBe(200);
     const rows = await linesOf(v, id);
-    expect(rows.map((row) => row.name)).toEqual(["Tarta", "Bottle of Albarino", "Cheese board"]);
+    expect(rows.map((row) => row.name)).toEqual(["Torte", "Bottle of Albarino", "Cheese board"]);
     const logged = await activities(v);
     expect(logged.map((row) => row.data)).toEqual(
       expect.arrayContaining([
@@ -423,7 +424,7 @@ describe("a supervisor's PIN for a custom item", () => {
       .select()
       .from(workingOrderLines)
       .where(eq(workingOrderLines.workingOrderId, id));
-    const tarta = stored.find((line) => line.name === "Tarta")!;
+    const tarta = stored.find((line) => line.name === TORTE)!;
     const kept = { workingOrderLineId: tarta.id, menuItemId: v.tarta, quantity: "1" };
 
     const refused = await save(v, id, [kept, custom()]);
@@ -437,7 +438,7 @@ describe("a supervisor's PIN for a custom item", () => {
       .from(workingOrderLines)
       .where(eq(workingOrderLines.workingOrderId, id));
     expect(after.map((line) => line.id)).not.toContain(
-      stored.find((line) => line.name !== "Tarta")!.id,
+      stored.find((line) => line.name !== TORTE)!.id,
     );
     expect(after).toHaveLength(2);
     expect((await activities(v)).map((row) => row.data)).toEqual([

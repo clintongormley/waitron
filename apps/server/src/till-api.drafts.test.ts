@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { createProduct } from "@waitron/menu";
 import { offerProducts } from "./testing/zone-offers.js";
 import { readBillEditState } from "./bill-editing.js";
@@ -620,7 +621,7 @@ describe("PUT /api/parties/:id/drafts", () => {
       revision: updated.revision,
       lines: [
         { ...dish("Small beer"), quantity: "2", makeAt: bar!.id },
-        { ...dish("Tarta"), makeAt: bar!.id },
+        { ...dish(TORTE), makeAt: bar!.id },
       ],
     });
     expect(newChoice.status).toBe(409);
@@ -738,7 +739,7 @@ describe("PUT /api/parties/:id/drafts", () => {
       draftId: null,
       revision: 0,
       operatorId: venue.adminId,
-      lines: [dish("Tarta")],
+      lines: [dish(TORTE)],
     });
 
     expect(saved.status).toBe(200);
@@ -746,7 +747,7 @@ describe("PUT /api/parties/:id/drafts", () => {
       partyId: party.partyId,
       ownerId: venue.operatorId,
       revision: 0,
-      lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1.000", unavailable: false }],
+      lines: [{ menuItemId: venue.offerFor(TORTE), quantity: "1.000", unavailable: false }],
     });
   });
 
@@ -985,7 +986,7 @@ describe("POST /api/parties/:id/drafts/:did/take-over", () => {
     const own = await newDraft(
       anna,
       party.partyId,
-      [dish("Tarta")],
+      [dish(TORTE)],
       await anotherBill(party.partyId),
     );
     const other = await admin("PUT", `/api/parties/${party.partyId}/drafts`, {
@@ -1298,7 +1299,7 @@ describe("POST /api/parties/:id/drafts/:did/submit", () => {
 
   it("adds the lines to the held group joinGroupId names", async () => {
     const party = await seated();
-    const annas = await newDraft(anna, party.partyId, [dish("Tarta"), dish("Croquettes")]);
+    const annas = await newDraft(anna, party.partyId, [dish(TORTE), dish("Croquettes")]);
     const held = await anna("POST", `/api/parties/${party.partyId}/drafts/${annas.id}/submit`, {
       ...(await submitBody(party.partyId, annas, [annas.lines[0]!])),
       groups: [{ lineIds: [annas.lines[0]!.id], release: "hold" }],
@@ -1313,7 +1314,7 @@ describe("POST /api/parties/:id/drafts/:did/submit", () => {
 
     expect(joined.status).toBe(200);
     expect(joined.json).toMatchObject({
-      groups: [{ id: heldAnswer.groups[0]!.id, summary: "Tarta, Croquettes" }],
+      groups: [{ id: heldAnswer.groups[0]!.id, summary: "Torte, Croquettes" }],
       draft: null,
     });
   });
@@ -1661,7 +1662,7 @@ describe("per-group HTTP destinations draft", () => {
       expectedPartyRevision: party.revision,
       allergy: { party: { answer: "none", guests: [] }, ticks: [] },
       groups: [
-        { release: "hold", lines: [dish("Tarta")] },
+        { release: "hold", lines: [dish(TORTE)] },
         { release: "hold", lines: [dish("Croquettes")] },
       ],
     });
@@ -1676,7 +1677,7 @@ describe("per-group HTTP destinations draft", () => {
       dish("Small beer"),
       dish("Octopus"),
       dish("Croquettes"),
-      dish("Tarta"),
+      dish(TORTE),
     ]);
     const groups = [
       { release: "fire", lineIds: [draft.lines[0]!.id] },
@@ -1737,7 +1738,7 @@ describe("per-group HTTP destinations draft", () => {
         dish("Small beer"),
         dish("Octopus"),
         dish("Croquettes"),
-        dish("Tarta"),
+        dish(TORTE),
       ]);
       for (const value of [null, 2, [], {}, "", "missing"]) {
         const before = await snapshot();

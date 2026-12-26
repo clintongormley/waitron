@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { expect, it } from "vitest";
@@ -48,7 +49,7 @@ useVenueDb({
       const [tarta] = await tx
         .select({ menuId: menuItems.menuId, productId: menuItems.productId })
         .from(menuItems)
-        .where(eq(menuItems.id, venue.offerFor("Tarta")));
+        .where(eq(menuItems.id, venue.offerFor(TORTE)));
       const copy = await setMenuOnFullMenu(tx, tarta!.menuId, tarta!.productId!);
       await priceSetMenuDish(tx, { ...copy, fullMenuId: tarta!.menuId }, { aLaCarte: 2000 });
     });
@@ -92,7 +93,7 @@ async function order(party: { partyId: string; tabId: string }, name: string): P
 }
 
 it("lists a reopened bill holding a set menu, a held bill discount and an unsent dish at the total its money is worked out from", async () => {
-  const { partyId, tabId } = await reopenedServed("Tarta", "Octopus");
+  const { partyId, tabId } = await reopenedServed(TORTE, "Octopus");
   const reasonId = await inTx(
     venue,
     async (tx) => (await createAdjustmentReason(tx, REASONS.complaint)).id,
@@ -133,7 +134,7 @@ it("lists a reopened bill holding a set menu, a held bill discount and an unsent
 });
 
 it("cancels all of an a la carte dish on a reopened bill holding set menus, keeping the menu's charge", async () => {
-  const { tabId } = await reopenedServed("Tarta", "Octopus");
+  const { tabId } = await reopenedServed(TORTE, "Octopus");
   const menu = await line(tabId, "Daily menu");
   const octopus = await line(tabId, "Octopus");
   expect(octopus).toMatchObject({ setMenuRole: null });
@@ -167,7 +168,7 @@ it("lets a reopened bill holding a set menu take an order after a free dish is w
       .where(eq(menuItems.id, venue.offerFor("Croquettes")));
     await publishWorkingMenu(tx, croquettes!.menuId);
   });
-  const party = await reopenedServed("Tarta", "Croquettes");
+  const party = await reopenedServed(TORTE, "Croquettes");
   const free = await line(party.tabId, "Croquettes");
   expect(free).toMatchObject({ setMenuRole: null, lineTotal: 0 });
   ok(
@@ -192,8 +193,8 @@ it("lets a reopened bill holding a set menu take an order after a free dish is w
 });
 
 it("keeps a set-menu dish whose service was wholly cancelled, its charge kept, in the basket", async () => {
-  const { tabId } = await reopenedServed("Tarta", "Octopus");
-  const tarta = await line(tabId, "Tarta");
+  const { tabId } = await reopenedServed(TORTE, "Octopus");
+  const tarta = await line(tabId, TORTE);
   expect(tarta).toMatchObject({ setMenuRole: "dish", lineTotal: 0 });
 
   ok(
@@ -269,7 +270,7 @@ it("groups a dish ordered after a kept dish into a new set menu, leaving the kep
 });
 
 it("takes a set menu's only course wholly off a reopened bill, the menu's charge with it, and the close files it", async () => {
-  const party = await seatedWith(venue, "Tarta", "House salad");
+  const party = await seatedWith(venue, TORTE, "House salad");
   ok(await printBill(venue, party, party.tabId, true));
   const receiptId = await inTx(venue, async (tx) => {
     const [sale] = await tx
@@ -279,7 +280,7 @@ it("takes a set menu's only course wholly off a reopened bill, the menu's charge
     return sale!.id;
   });
   ok(await reopenInPlace(venue, party.tabId));
-  const tarta = await line(party.tabId, "Tarta");
+  const tarta = await line(party.tabId, TORTE);
   expect(tarta).toMatchObject({ setMenuRole: "dish" });
 
   ok(
@@ -298,10 +299,10 @@ it("takes a set menu's only course wholly off a reopened bill, the menu's charge
 
   const salad = await line(party.tabId, "House salad");
   expect((await dishesOf(venue, party.tabId)).map(({ name }) => name)).toEqual([
-    "Tarta",
+    "Torte",
     "House salad",
   ]);
-  expect(await line(party.tabId, "Tarta")).toMatchObject({
+  expect(await line(party.tabId, TORTE)).toMatchObject({
     id: tarta.id,
     lineTotal: 0,
     setMenuRole: null,

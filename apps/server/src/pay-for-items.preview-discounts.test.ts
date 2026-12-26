@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -244,12 +245,12 @@ describe("Pay for items' preview takes the chosen dishes' share of the bill's di
   it("previews and charges 12.00 for 15.00 of a 50.00 bill holding 10.00 off, leaving 28.00", async () => {
     const bill = await billWith([
       [venue.item("Red wine bottle"), "1"],
-      [venue.item("Tarta"), "1"],
+      [venue.item(TORTE), "1"],
       [venue.item("Flan"), "1"],
     ]);
     await holdOffBill(bill, tenEuros);
     expect(await totalOf(bill.tabId)).toBe("40.00");
-    const picks = [{ lineId: await specLineId(spec, bill.tabId, "Tarta") }];
+    const picks = [{ lineId: await specLineId(spec, bill.tabId, TORTE) }];
 
     expect(await quote(bill, picks)).toMatchObject({
       total: "12.00",
@@ -268,10 +269,10 @@ describe("Pay for items' preview takes the chosen dishes' share of the bill's di
   it("previews and charges 90% of the chosen dishes' price from a bill holding 10% off", async () => {
     const bill = await billWith([
       [venue.item("Red wine bottle"), "1"],
-      [venue.item("Tarta"), "1"],
+      [venue.item(TORTE), "1"],
     ]);
     await holdOffBill(bill);
-    const picks = [{ lineId: await specLineId(spec, bill.tabId, "Tarta") }];
+    const picks = [{ lineId: await specLineId(spec, bill.tabId, TORTE) }];
 
     expect(await quote(bill, picks)).toMatchObject({
       total: "13.50",
@@ -315,14 +316,14 @@ describe("Pay for items' preview takes the chosen dishes' share of the bill's di
       const bill = await billWith([
         [venue.item("Paella"), "1"],
         [venue.item(BEER), "1"],
-        [venue.item("Tarta"), "1"],
+        [venue.item(TORTE), "1"],
         [venue.item("Flan"), "1"],
         [venue.item("Water"), "1"],
       ]);
       await holdOffBill(bill, row);
       const picks = [
         { lineId: await specLineId(spec, bill.tabId, BEER) },
-        { lineId: await specLineId(spec, bill.tabId, "Tarta") },
+        { lineId: await specLineId(spec, bill.tabId, TORTE) },
       ];
 
       const shown = await preview(bill, picks);
@@ -487,16 +488,16 @@ describe("Pay for items' preview leaves each held discount where the move leaves
   );
 
   it.each([
-    ["10% off", ["Tarta", "Flan"], {}, "13.50", ["4.50", "4.51"]],
-    ["10.00 off", ["Red wine bottle", "Tarta", "Flan"], tenEuros, "12.00", ["28.00", "28.01"]],
+    ["10% off", [TORTE, "Flan"], {}, "13.50", ["4.50", "4.51"]],
+    ["10.00 off", ["Red wine bottle", TORTE, "Flan"], tenEuros, "12.00", ["28.00", "28.01"]],
   ] as const)(
-    "takes the Tarta from a bill holding %s only while what stays covers what was paid ahead",
+    "takes the Torte from a bill holding %s only while what stays covers what was paid ahead",
     async (_, items, row, charged, [covered, over]) => {
       for (const paidAhead of [covered, over]) {
         const bill = await billWith(items.map((name) => [venue.item(name), "1"]));
         await holdOffBill(bill, row);
         await advance(bill, paidAhead);
-        const picks = [{ lineId: await specLineId(spec, bill.tabId, "Tarta") }];
+        const picks = [{ lineId: await specLineId(spec, bill.tabId, TORTE) }];
 
         if (paidAhead === over) {
           const below = { code: "bill.below_advances", params: { excess: "0.01" } };
@@ -606,17 +607,17 @@ describe("A1621-F Pay for items' preview runs the payment's own move and undoes 
     return rows;
   }
 
-  /** A 50.00 bill holding 10.00 off, the 28.00 that stays paid ahead, so the Tarta's move issues
+  /** A 50.00 bill holding 10.00 off, the 28.00 that stays paid ahead, so the Torte's move issues
    * the bill it leaves (or, for a reader card, holds its invoice). */
   async function staysPaidAhead() {
     const bill = await billWith([
       [venue.item("Red wine bottle"), "1"],
-      [venue.item("Tarta"), "1"],
+      [venue.item(TORTE), "1"],
       [venue.item("Flan"), "1"],
     ]);
     await holdOffBill(bill, tenEuros);
     await advance(bill, "28.00");
-    return { bill, picks: [{ lineId: await specLineId(spec, bill.tabId, "Tarta") }] };
+    return { bill, picks: [{ lineId: await specLineId(spec, bill.tabId, TORTE) }] };
   }
 
   /** A printed bill of a Daily (a Soup and a Hake), a Flan and a beer, holding 5.00 off. */
@@ -728,18 +729,18 @@ describe("A1621-F Pay for items' preview runs the payment's own move and undoes 
           return { count: overall.count, reduction: overall.reduction };
         });
       /** The report's count and reduction for a bill holding `off`, printed first when `print`,
-       * whose Tarta is paid for alone and whose rest is then printed or, reopened, closed. */
+       * whose Torte is paid for alone and whose rest is then printed or, reopened, closed. */
       const counted = async (print: boolean) => {
         const before = await report();
         const bill = await billWith([
           [venue.item("Red wine bottle"), "1"],
-          [venue.item("Tarta"), "1"],
+          [venue.item(TORTE), "1"],
           [venue.item("Flan"), "1"],
         ]);
         await holdOffBill(bill, off);
         await serveSpecBill(spec, bill.partyId, bill.tabId);
         if (print) await printSpecBill(spec, bill.partyId, bill.tabId);
-        const picks = [{ lineId: await specLineId(spec, bill.tabId, "Tarta") }];
+        const picks = [{ lineId: await specLineId(spec, bill.tabId, TORTE) }];
         await pay(bill, picks, await preview(bill, picks));
         // The payment closes a reopened bill.
         if (!print) await printSpecBill(spec, bill.partyId, bill.tabId);
@@ -901,9 +902,9 @@ describe("Pay for items' preview refuses what the payment refuses, in the paymen
   ] as const)("refuses %s while the department has no operation description", async (_, ask) => {
     const bill = await billWith([
       [venue.item("Red wine bottle"), "1"],
-      [venue.item("Tarta"), "1"],
+      [venue.item(TORTE), "1"],
     ]);
-    const picks = [{ lineId: await specLineId(spec, bill.tabId, "Tarta") }];
+    const picks = [{ lineId: await specLineId(spec, bill.tabId, TORTE) }];
     const request = await specPayRequest(spec, bill, picks, { ...ask, applied: "15.00" });
     const held = await venue.db
       .select({ id: departments.id, operationDescription: departments.operationDescription })

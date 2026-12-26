@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
@@ -83,7 +84,7 @@ useVenueDb({
     });
     [coffee, ham] = await inTx(venue, async (tx) => {
       const [{ categoryId }] = await tx.all<{ categoryId: string }>(
-        sql`select category_id as categoryId from products where name = 'Tarta'`,
+        sql`select category_id as categoryId from products where name = ${TORTE}`,
       );
       const product = (name: string, unitPrice: string, pricingUnit: "each" | "weight") =>
         createProduct(tx, {
@@ -103,7 +104,7 @@ useVenueDb({
   },
 });
 
-/** A table's bill holding a coffee (3.00) and a Tarta (18.00). */
+/** A table's bill holding a coffee (3.00) and a Torte (18.00). */
 const coffeeAndTarta = (withHam = false) =>
   withTransaction(venue.db, async (tx) => {
     const table = await createTable(tx, {
@@ -114,7 +115,7 @@ const coffeeAndTarta = (withHam = false) =>
       tableId: table.id,
       lines: [
         { menuItemId: coffee, quantity: "1" },
-        { menuItemId: venue.offerFor("Tarta"), quantity: "1" },
+        { menuItemId: venue.offerFor(TORTE), quantity: "1" },
         ...(withHam ? [{ menuItemId: ham, quantity: "0.050" }] : []),
       ],
     });
@@ -173,7 +174,7 @@ async function payTartaByReader(sourceId: string) {
   return sendItemsPayment(sourceId, await tartaByReaderBody(venue, sourceId));
 }
 
-/** Starts paying for the Tarta with the reader's collect held; answers the request, its release and
+/** Starts paying for the Torte with the reader's collect held; answers the request, its release and
  * the new bill. */
 async function heldTartaPayment(sourceId: string) {
   const release = venue.card.holdNextCollect();
@@ -675,7 +676,7 @@ describe("A1515 pay for items on the card reader", () => {
     ["cash", { method: "cash", tendered: "18.00" }],
     ["a reader card", { method: "card", entry: "reader" }],
   ])(
-    "the preview of paying for the Tarta by %s refuses, as the payment does, an open correction on an advance of a source the move would leave paid",
+    "the preview of paying for the Torte by %s refuses, as the payment does, an open correction on an advance of a source the move would leave paid",
     async (_, pay) => {
       const sourceId = await coffeeAndTarta();
       const advanceId = await advanceOn(sourceId);
@@ -1362,7 +1363,7 @@ describe("A1515 pay for items on the card reader", () => {
     const calls = venue.card.collectCalls.length;
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
-    // Putting the Tarta back would take the table's bill past 20.00, so it stays where it is.
+    // Putting the Torte back would take the table's bill past 20.00, so it stays where it is.
     const paid = payForItems(
       {
         admission: testTradingAdmission(),

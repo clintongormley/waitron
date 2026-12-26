@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
 import { beforeEach, describe, expect, it } from "vitest";
 import { Hono } from "hono";
@@ -277,7 +278,7 @@ describe("the registered address on full invoices", () => {
       .select({ id: invoiceSeries.id })
       .from(invoiceSeries)
       .where(eq(invoiceSeries.purpose, "full"));
-    const billId = await parked(venue, "Tarta");
+    const billId = await parked(venue, TORTE);
     const { saleId } = await inTx(venue, (tx) =>
       recordSale(tx, venue.backend, {
         operationDescription: "Restaurante",

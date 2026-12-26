@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -102,7 +103,7 @@ it("queues a receipt for the department's own printer, and for the venue's once 
     apply: () => setUpImporting(target, practice.importInto(bundle)),
   });
   const printedOn = async () => {
-    const { tabId } = await seatedWith(venue, "Tarta");
+    const { tabId } = await seatedWith(venue, TORTE);
     await takeCashContribution(venue, tabId, "18.00");
     const [sale] = await target.db
       .select({ id: sales.id, department: sales.receiptDepartmentId })

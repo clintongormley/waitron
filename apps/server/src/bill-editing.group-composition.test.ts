@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -50,7 +51,7 @@ async function fixture() {
       tx,
       venue.cfg,
       p,
-      { release: "hold", lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "3" }] },
+      { release: "hold", lines: [{ menuItemId: venue.offerFor(TORTE), quantity: "3" }] },
       venue.operatorId,
       { party: { answer: "none", guests: [] }, ticks: [] },
     );

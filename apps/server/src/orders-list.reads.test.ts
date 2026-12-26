@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { DatabaseSync } from "node:sqlite";
 import { sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
@@ -62,7 +63,7 @@ const ANY: OrderListFilter = {
  * (amounts due, correctives), and a debt (a departure).
  */
 async function oneOfEach(): Promise<void> {
-  const party = await seatedWith(venue, "Small beer", "Tarta");
+  const party = await seatedWith(venue, "Small beer", TORTE);
   await contribute(venue, party.tabId, "5.00");
   const invoiced = await placedIssuedBill(venue, "Red wine bottle");
   await credit(venue, invoiced, "2.00", "-2.20");

@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { setPhonePaymentForTest } from "./testing/payment-settings.js";
 import { cancelItemHttp, cancelReasonId } from "./testing/cancel-line.js";
 import { placeTableOrder } from "./guest-send.js";
@@ -90,7 +91,7 @@ it("keeps cash and the first phone's reservation covered when a waiter adds food
       groups: [
         {
           release,
-          lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1", courseId }],
+          lines: [{ menuItemId: venue.offerFor(TORTE), quantity: "1", courseId }],
         },
       ],
     });
@@ -147,7 +148,7 @@ it("keeps cash and the first phone's reservation covered when a waiter adds food
       {
         key: "a",
         kind: "dish",
-        menuItemId: venue.offerFor("Tarta"),
+        menuItemId: venue.offerFor(TORTE),
         quantity: 1,
         variantId: null,
         options: [],

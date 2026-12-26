@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
@@ -59,7 +60,7 @@ useVenueDb({
       where name = 'Counter till'`);
     await inTx(venue, async (tx) => {
       const [{ categoryId }] = await tx.all<{ categoryId: string }>(
-        sql`select category_id as categoryId from products where name = 'Tarta'`,
+        sql`select category_id as categoryId from products where name = ${TORTE}`,
       );
       const product = async (
         name: string,

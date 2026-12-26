@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { asc, eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -59,7 +60,7 @@ async function counterVenue(): Promise<Venue> {
     const [tarta] = await tx
       .select({ id: products.id })
       .from(products)
-      .where(eq(products.name, "Tarta"));
+      .where(eq(products.name, TORTE));
     const counter = await offerProducts(tx);
     const bar = await createStation(tx, { name: "Bar" });
     const [fallback] = await tx

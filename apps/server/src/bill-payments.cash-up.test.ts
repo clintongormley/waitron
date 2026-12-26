@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -214,7 +215,7 @@ describe("the cash-up counts money on the day and device it moves (bill payments
       "Steak",
       "Red wine bottle",
       "House salad",
-      "Tarta",
+      TORTE,
     );
 
     const cash = await cashContribution("2026-03-10", venue.cookie, billId, "50.00");
@@ -288,7 +289,7 @@ describe("the cash-up counts money on the day and device it moves (bill payments
       "Steak",
       "Red wine bottle",
       "House salad",
-      "Tarta",
+      TORTE,
     );
     const paymentId = paymentIdOf(
       await cashContribution("2026-03-12", venue.cookie, billId, "50.00"),
@@ -367,7 +368,7 @@ describe("the cash-up counts money on the day and device it moves (bill payments
       "Steak",
       "Red wine bottle",
       "House salad",
-      "Tarta",
+      TORTE,
     );
     const paid = await cashContribution("2026-03-15", venue.cookieNoCard, billId, "50.00");
     const paymentId = paymentIdOf(paid);

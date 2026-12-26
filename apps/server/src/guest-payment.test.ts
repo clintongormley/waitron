@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { requirePartyClosingEdits } from "./party-close.js";
 import { listAdjustmentReasons } from "@waitron/adjustments";
 import { republishMenus } from "./testing/publish-menu.js";
@@ -587,7 +588,7 @@ it.each(["printed", "reopened", "moved"])(
       "20.00",
       "0.00",
       "Croquettes",
-      "Tarta",
+      TORTE,
     );
     await printed(venue, { partyId, tabId: billId });
     const [dish, other] = await dishesOf(venue, billId);
