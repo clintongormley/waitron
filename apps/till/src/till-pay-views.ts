@@ -284,7 +284,7 @@ export class TillPayViews {
             current,
             () => this.options.app.api.takeOffBookingPayment(open.billId, key, saleId, keep),
           );
-          if (!taken || !current()) return;
+          if (!taken) return;
           await results.showBillPayingBalance(open.id, open.billId, taken, results.nextTick());
         }}
         .zeroClose=${counterZeroPay(

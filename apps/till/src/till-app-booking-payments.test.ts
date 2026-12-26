@@ -1,3 +1,4 @@
+import { deferred } from "../test/clock-app.js";
 import { allergyView } from "../test/allergy-app-fixture.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -382,10 +383,11 @@ it("after cash, Take off refused as overpaid offers Keep, which closes the bill 
   ]);
 });
 
-it.each(["Take off", "Keep", "Cancel", "save refused", "Pay closed"])(
+it.each(["Take off", "Keep", "Keep cancel", "Cancel", "save refused", "Pay closed"])(
   "%s when applying an advance asks about allergies",
   async (mode) => {
-    const keep = mode === "Keep";
+    const keep = mode.startsWith("Keep");
+    const cancel = mode === "Cancel" || mode === "Keep cancel";
     const total = keep ? "800.00" : "1000.00";
     let owed = balanceOf({ total, outstanding: total, bookingPaymentsWaiting: [acme] });
     const takeOffBookingPayment = vi.fn();
@@ -455,13 +457,14 @@ it.each(["Take off", "Keep", "Cancel", "save refused", "Pay closed"])(
       expect(takeOffBookingPayment).toHaveBeenCalledOnce();
       return;
     }
-    if (mode !== "Cancel") await answer("[data-none]");
+    if (!cancel) await answer("[data-none]");
     if (mode === "save refused") await expect.poll(() => question()?.refusal).toBeTruthy();
-    if (mode === "Cancel" || mode === "save refused") {
+    if (cancel || mode === "save refused") {
       await answer("[data-cancel]");
       await expect.poll(() => inDialog(el, "[data-take-off]")).toBeNull();
       expect(inDialog(el, "[data-booking-payment]")).not.toBeNull();
-      expect(takeOffBookingPayment).toHaveBeenCalledOnce();
+      expect(inDialog(el, "till-supervisor-override-dialog")).toBeNull();
+      expect(takeOffBookingPayment).toHaveBeenCalledTimes(first + 1);
       return;
     }
     await vi.waitFor(() => expect(takeOffBookingPayment).toHaveBeenCalledTimes(first + 2));
@@ -480,3 +483,43 @@ it.each(["Take off", "Keep", "Cancel", "save refused", "Pay closed"])(
     await expect.poll(() => dialog(el)?.balance?.outstanding).toBe("0.00");
   },
 );
+
+it("updates the table when Take off succeeds after Pay closes", async () => {
+  const waiting = balanceOf({
+    total: "1400.00",
+    outstanding: "1400.00",
+    bookingPaymentsWaiting: [acme],
+  });
+  const answer = deferred<typeof waiting>();
+  const takeOffBookingPayment = vi.fn(() => answer.promise);
+  const api = stubApi({
+    getTill: vi.fn().mockResolvedValue(readerTill),
+    getPartyBills: vi
+      .fn()
+      .mockResolvedValue([
+        billOf({ total: "1400.00", outstanding: "1400.00", bookingPaymentWaiting: true }),
+      ]),
+    getBillBalance: vi.fn().mockResolvedValue(waiting),
+    takeOffBookingPayment,
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  await openTable(el);
+  await openDialog(el, "rest");
+  await userEvent.click(inDialog(el, "[data-booking-payment]")!);
+  await flush(el);
+  await userEvent.click(inDialog(el, "[data-take-off-confirm]")!);
+  expect(takeOffBookingPayment).toHaveBeenCalledOnce();
+  await closeBillPay(el);
+  expect(notice(el)).not.toBeNull();
+  answer.resolve(
+    balanceOf({
+      total: "1400.00",
+      received: "1000.00",
+      outstanding: "400.00",
+      payments: [takenOff],
+      bookingPaymentsWaiting: [],
+    }),
+  );
+  await expect.poll(() => tableOrder(el).billBalance?.outstanding).toBe("400.00");
+  expect(notice(el)).toBeNull();
+});
