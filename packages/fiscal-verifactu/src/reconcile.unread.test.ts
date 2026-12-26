@@ -128,7 +128,7 @@ describe("a record AEAT returned that could not be read", () => {
     expect(result).toMatchObject({ noTrace: [], notChecked: [], unplaced: 1 });
     expect(result.deferred).toHaveLength(2);
     expect(await states()).toEqual([ACCEPTED, ACCEPTED]);
-    expect(await periods()).toEqual([[{ month: "2026-07", unplaced: true, count: 1 }]]);
+    expect(await periods()).toEqual([[{ month: "2026-07", left: "unplaced", count: 1 }]]);
     const sweep = createReconciliationSweep({
       db: suite.db,
       clock: seeded.clock,
@@ -252,7 +252,7 @@ describe("the alert for a month not fully checked", () => {
     expect(await periods()).toEqual([
       [
         { month: "2026-07", numbers: "S1/1, X/9" },
-        { month: "2026-07", unplaced: true, count: 3 },
+        { month: "2026-07", left: "unplaced", count: 3 },
       ],
     ]);
     await handle();
@@ -285,18 +285,52 @@ describe("the alert for a month not fully checked", () => {
     expect(await periods()).toEqual([[{ month: "2026-07", numbers: "N/6" }]]);
   });
 
+  it("waits a day from the last time it was raised, though a check in full closed that one", async () => {
+    await run(naming("N/1"));
+    await handle();
+    await run(naming("N/1", "N/2"), "07", later(25 * HOUR));
+    expect(await periods()).toEqual([[{ month: "2026-07", numbers: "N/2" }]]);
+    await run(authority.client(), "07", later(26 * HOUR));
+    await run(naming("N/1", "N/3"), "07", later(26 * HOUR + 600_000));
+    await run(naming("N/1", "N/3"), "07", later(49 * HOUR - 1));
+    expect(await alerts()).toEqual([]);
+    await run(naming("N/1", "N/3"), "07", later(49 * HOUR));
+    expect(await periods()).toEqual([[{ month: "2026-07", numbers: "N/3" }]]);
+  });
+
+  it("raises again at once while no person has handled one", async () => {
+    await run(naming("N/1"));
+    await run(authority.client(), "07", later(HOUR));
+    expect(await alerts()).toEqual([]);
+    await run(naming("N/2"), "07", later(HOUR + 600_000));
+    expect(await periods()).toEqual([[{ month: "2026-07", numbers: "N/2" }]]);
+  });
+
+  it("raises what is new, and still waits a day after it, once the clock moves back 400 days", async () => {
+    const back = (ms: number) => later(ms - 400 * 24 * HOUR);
+    await run(naming("N/1"));
+    await handle();
+    await run(naming("N/1", "N/2"), "07", back(0));
+    expect(await periods()).toEqual([[{ month: "2026-07", numbers: "N/2" }]]);
+    await run(authority.client(), "07", back(HOUR));
+    await run(naming("N/1", "N/3"), "07", back(2 * HOUR));
+    expect(await alerts()).toEqual([]);
+    await run(naming("N/1", "N/3"), "07", back(24 * HOUR));
+    expect(await periods()).toEqual([[{ month: "2026-07", numbers: "N/3" }]]);
+  });
+
   it("counts only the records that name no invoice beyond those already handled", async () => {
     await run(nameless(3));
     await handle();
     await run(nameless(3), "07", later(24 * HOUR));
     expect(await alerts()).toEqual([]);
     await run(nameless(4), "07", later(24 * HOUR));
-    expect(await periods()).toEqual([[{ month: "2026-07", unplaced: true, count: 1 }]]);
+    expect(await periods()).toEqual([[{ month: "2026-07", left: "unplaced", count: 1 }]]);
     await handle(later(25 * HOUR));
     await run(nameless(4), "07", later(72 * HOUR));
     expect(await alerts()).toEqual([]);
     await run(nameless(2), "08", later(72 * HOUR));
-    expect(await periods()).toEqual([[{ month: "2026-08", unplaced: true, count: 2 }]]);
+    expect(await periods()).toEqual([[{ month: "2026-08", left: "unplaced", count: 2 }]]);
   });
 
   it("changes the open alert at once and keeps the time it was raised", async () => {
@@ -306,7 +340,7 @@ describe("the alert for a month not fully checked", () => {
     expect(await periods()).toEqual([
       [
         { month: "2026-07", numbers: "X/1, X/2" },
-        { month: "2026-08", unplaced: true, count: 1 },
+        { month: "2026-08", left: "unplaced", count: 1 },
       ],
     ]);
     expect((await alerts()).map(({ detectedAt }) => detectedAt)).toEqual([NOW]);
@@ -326,6 +360,13 @@ describe("the alert for a month not fully checked", () => {
   it("lists the invoices in number order", async () => {
     await run(naming("A/10", "A/2", "A/1"));
     expect(await periods()).toEqual([[{ month: "2026-07", numbers: "A/1, A/2, A/10" }]]);
+  });
+
+  it("keeps the alert when AEAT lists the same invoices in another order", async () => {
+    await run(naming("A/1", "A/01", "A/001"));
+    const [first] = await alerts();
+    await run(naming("A/001", "A/01", "A/1"));
+    expect((await alerts()).map(({ id }) => id)).toEqual([first!.id]);
   });
 
   it("names only the new invoice when one it did not name was handled", async () => {

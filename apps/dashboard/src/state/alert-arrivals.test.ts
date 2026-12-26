@@ -37,10 +37,24 @@ it("announces the overpaid summary when a bill joins, even if another leaves", (
 
 it("announces the alert for invoices not checked once, not when its list changes", () => {
   const arrivals = new AlertArrivals();
-  const listing = (key: string) => ({ key, code: "fiscal.reconcile_not_checked" });
+  const listing = (key: string, since: string) => ({
+    key,
+    since,
+    code: "fiscal.reconcile_not_checked",
+  });
+  const first = "2026-12-01T09:00:00.000Z";
+  const later = "2026-12-03T09:00:00.000Z";
   arrivals.next([a("one")]);
-  expect(arrivals.next([a("one"), listing("incident:1")])).toEqual([listing("incident:1")]);
-  expect(arrivals.next([a("one"), listing("incident:2")])).toEqual([]);
+  expect(arrivals.next([a("one"), listing("incident:1", first)])).toEqual([
+    listing("incident:1", first),
+  ]);
+  expect(arrivals.next([a("one"), listing("incident:2", first)])).toEqual([]);
+  // Handled and raised again while this browser was not listening: no empty list in between.
+  expect(arrivals.next([a("one"), listing("incident:3", later)])).toEqual([
+    listing("incident:3", later),
+  ]);
   expect(arrivals.next([a("one")])).toEqual([]);
-  expect(arrivals.next([a("one"), listing("incident:3")])).toEqual([listing("incident:3")]);
+  expect(arrivals.next([a("one"), listing("incident:3", later)])).toEqual([
+    listing("incident:3", later),
+  ]);
 });

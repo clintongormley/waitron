@@ -1,6 +1,6 @@
-// English and Spanish sentences for every alert code. `{name}` slots are filled from the alert's
-// params; `AlertMessageTable` in `@waitron/dashboard-kit` lists the slot kinds. Kept free of imports
-// so the root guard (`scripts/alert-codes.test.ts`) can load it.
+// Sentences for every alert code, in each language the Dashboard offers or previews. `{name}` slots
+// are filled from the alert's params; `AlertMessageTable` in `@waitron/dashboard-kit` lists the slot
+// kinds. Kept free of imports so the root guard (`scripts/alert-codes.test.ts`) can load it.
 
 // An open payment incident swallows later detections for the same till and code, so its figures
 // are from when it was raised, and a bill payment's alert may stand for more than one payment.
@@ -131,12 +131,7 @@ export const ALERT_MESSAGES: Readonly<
   Record<
     string,
     Words & {
-      readonly items?: Words & {
-        readonly param: string;
-        readonly variants?: Readonly<
-          Record<string, Words & { readonly mode: "replace" | "append" }>
-        >;
-      };
+      readonly items?: Words & { readonly param: string };
       readonly one?: Words & { readonly param: string };
       readonly variants?: Readonly<Record<string, Words & { readonly mode: "replace" | "append" }>>;
     }
@@ -996,24 +991,11 @@ export const ALERT_MESSAGES: Readonly<
       "Waitron non puido comprobar por completo as facturas coa lista da Axencia Tributaria (AEAT).",
     items: {
       param: "periods",
-      en: "{month:month}, not checked: {numbers}.",
-      es: "{month:month}, sin comprobar: {numbers}.",
-      "ca-ES": "{month:month}, sense comprovar: {numbers}.",
-      "eu-ES": "{month:month}, egiaztatu gabe: {numbers}.",
-      "gl-ES": "{month:month}, sen comprobar: {numbers}.",
-      variants: {
-        unplaced: {
-          mode: "replace",
-          en: "{month:month}, new AEAT records with no readable invoice number: {count:count}.",
-          es: "{month:month}, registros nuevos de la AEAT sin número de factura legible: {count:count}.",
-          "ca-ES":
-            "{month:month}, registres nous de l’AEAT sense número de factura llegible: {count:count}.",
-          "eu-ES":
-            "{month:month}, faktura-zenbaki irakurgarririk gabeko AEATren erregistro berriak: {count:count}.",
-          "gl-ES":
-            "{month:month}, rexistros novos da AEAT sen número de factura lexible: {count:count}.",
-        },
-      },
+      en: "{month:month}, {left:not_checked}.",
+      es: "{month:month}, {left:not_checked}.",
+      "ca-ES": "{month:month}, {left:not_checked}.",
+      "eu-ES": "{month:month}, {left:not_checked}.",
+      "gl-ES": "{month:month}, {left:not_checked}.",
     },
   },
   "fiscal.duplicado_anulado": {
@@ -2067,6 +2049,24 @@ export const ALERT_WORDS: Readonly<
       "ca-ES-valencia": "",
       "eu-ES": "",
       "gl-ES": "",
+    },
+  },
+  not_checked: {
+    words: {
+      unplaced: {
+        en: "new AEAT records with no readable invoice number: {count:count}",
+        es: "registros nuevos de la AEAT sin número de factura legible: {count:count}",
+        "ca-ES": "registres nous de l’AEAT sense número de factura llegible: {count:count}",
+        "eu-ES": "faktura-zenbaki irakurgarririk gabeko AEATren erregistro berriak: {count:count}",
+        "gl-ES": "rexistros novos da AEAT sen número de factura lexible: {count:count}",
+      },
+    },
+    otherwise: {
+      en: "not checked: {numbers}",
+      es: "sin comprobar: {numbers}",
+      "ca-ES": "sense comprovar: {numbers}",
+      "eu-ES": "egiaztatu gabe: {numbers}",
+      "gl-ES": "sen comprobar: {numbers}",
     },
   },
   online_payment: {

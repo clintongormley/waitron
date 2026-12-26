@@ -2,6 +2,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { withTransaction } from "@waitron/db";
 import type { ReconcileResult } from "@waitron/fiscal";
 import { codeOf } from "@waitron/server-kit";
+import { openNotCheckedMonths } from "./reconcile-not-checked.js";
 import { reconcile, type ReconcileDeps, type ReconcileScope } from "./reconcile.js";
 import { imputationMonth } from "./registro-row.js";
 import { verifactuRecords } from "./schema/verifactu-records.js";
@@ -74,6 +75,8 @@ export function createReconciliationSweep(
     if (hasLiveSeries) {
       candidates.add(currentKey);
       for (const key of next.keys()) candidates.add(key);
+      // After a restart `next` is empty; a month left out here would keep its alert open for ever.
+      for (const key of await withTransaction(deps.db, openNotCheckedMonths)) candidates.add(key);
       let cursor = [...candidates].sort()[0]!;
       while (cursor < currentKey) {
         candidates.add(cursor);

@@ -36,7 +36,7 @@ export type AlertMessageTable = Readonly<Record<string, AlertMessageEntry>>;
 type Words = { readonly en: string; readonly es: string };
 
 export type AlertMessageEntry = Words & {
-  readonly items?: Omit<AlertMessageEntry, "items"> & { readonly param: string };
+  readonly items?: Words & { readonly param: string };
   readonly one?: Words & { readonly param: string };
   readonly variants?: Readonly<Record<string, Words & { readonly mode: "replace" | "append" }>>;
 };

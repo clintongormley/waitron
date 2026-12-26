@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
+import { listOpenIncidents } from "@waitron/core";
 import { withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { createFakeAeat } from "@waitron/verifactu/testing";
@@ -17,6 +18,7 @@ import { staticResolver } from "../test/write-path-fixtures.js";
 import { verifactuSubmissions } from "./schema/verifactu-submissions.js";
 import { readActiveConflicts } from "./conflict-evidence.js";
 import { drain } from "./drain.js";
+import { reconcile } from "./reconcile.js";
 import { createReconciliationSweep } from "./reconcile-sweep.js";
 
 const suite = useVenueDb({ migrations: TEST_MIGRATIONS });
@@ -375,6 +377,33 @@ it("detects an outside invoice in a fully empty intervening month", async () => 
     NumSerieFactura: "S1/99",
     FechaExpedicionFactura: "19-02-2027",
   });
+});
+
+it("checks the month an open alert names after a restart, though no invoice here is that old", async () => {
+  const { deps, client } = await fixture();
+  const notChecked = async () =>
+    (await withTransaction(suite.db, listOpenIncidents)).filter(
+      ({ code }) => code === "fiscal.reconcile_not_checked",
+    );
+  const unread: VerifactuClient = {
+    ...client,
+    consultar: async (...args) => ({
+      ...(await client.consultar(...args)),
+      registrosNoLeidos: [{ motivo: "unreadable", NumSerieFactura: "S1/99" }],
+    }),
+  };
+  await reconcile(
+    { ...deps, resolveClient: staticResolver(unread) },
+    { year: "2026", month: "11" },
+  );
+  expect(await notChecked()).toHaveLength(1);
+
+  const { periods } = await createReconciliationSweep({ ...deps, includeCurrentPeriod: true })(
+    START,
+  );
+
+  expect(periods.map(({ month }) => month)).toEqual(["11", "12", "01", "02"]);
+  expect(await notChecked()).toEqual([]);
 });
 
 it("a month only the old box filed in is still a candidate", async () => {

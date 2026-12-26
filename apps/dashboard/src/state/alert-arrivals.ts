@@ -1,10 +1,10 @@
 import type { AlertView } from "../api/servers-api.js";
 
-type Arrival = Pick<AlertView, "key"> & Partial<Pick<AlertView, "code" | "params">>;
+type Arrival = Pick<AlertView, "key"> & Partial<Pick<AlertView, "code" | "params" | "since">>;
 
 function arrivalKeys(alert: Arrival): string[] {
-  // A changed list replaces this alert under a new key; only the first is news.
-  if (alert.code === "fiscal.reconcile_not_checked") return [alert.code];
+  // A changed list replaces this alert under a new key but keeps its time, and is not news.
+  if (alert.code === "fiscal.reconcile_not_checked") return [`${alert.code}:${alert.since}`];
   const ids = alert.params?.billIds;
   return alert.code === "bill.overpaid" && Array.isArray(ids)
     ? ids.map((id: string) => `bill.overpaid:${id}`)

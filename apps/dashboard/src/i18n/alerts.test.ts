@@ -809,7 +809,7 @@ it.each([
 ])("names every month the check with AEAT left open, in one alert (%s)", (locale, words) => {
   const periods = [
     { month: "2026-12", numbers: "A/1, A/2" },
-    { month: "2027-01", unplaced: true, count: 1050 },
+    { month: "2027-01", left: "unplaced", count: 1050 },
   ];
   expect(alertMessage("fiscal.reconcile_not_checked", { periods }, locale)).toBe(words);
 });
@@ -823,7 +823,7 @@ it.each([
     "2026(e)ko abendua, faktura-zenbaki irakurgarririk gabeko AEATren erregistro berriak: 3.",
   ],
 ])("calls AEAT's records with no invoice number new (%s)", (locale, words) => {
-  const periods = [{ month: "2026-12", unplaced: true, count: 3 }];
+  const periods = [{ month: "2026-12", left: "unplaced", count: 3 }];
   expect(alertMessage("fiscal.reconcile_not_checked", { periods }, locale)).toContain(words);
 });
 
@@ -856,7 +856,10 @@ it("names no word list inside a word list's words, which would show a dash", () 
   const nested = LISTED_WORDS.flatMap((words) => [words.en, words.es]).flatMap((text) =>
     [...text.matchAll(/\{[A-Za-z0-9_]+:([a-z_]+)\}/g)]
       .filter(
-        (m) => !["money", "date", "bytes", "percent", "minute", "duration", "zone"].includes(m[1]!),
+        (m) =>
+          !["money", "date", "bytes", "percent", "minute", "duration", "count", "zone"].includes(
+            m[1]!,
+          ),
       )
       .map((m) => m[0]),
   );
