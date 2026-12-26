@@ -206,10 +206,10 @@ it("refuses a split sent from before guests were seated", async () => {
 describe("seating with a party name", () => {
   it("returns the trimmed name and shows it on the floor", async () => {
     const { a } = await threeTables();
-    const answer = await post(`/api/tables/${a}/seat`, { guestCount: 3, name: "  Ana  " });
+    const answer = await post(`/api/tables/${a}/seat`, { guestCount: 3, name: "  Ann  " });
     expect(answer.status, await answer.clone().text()).toBe(200);
     const seated = await answer.json();
-    expect(seated).toHaveProperty("name", "Ana");
+    expect(seated).toHaveProperty("name", "Ann");
 
     const floor = await app.request("/api/tables/state", { headers: { cookie } });
     expect(floor.status, await floor.clone().text()).toBe(200);
@@ -217,8 +217,8 @@ describe("seating with a party name", () => {
     expect(tables.find(({ id }) => id === a)?.party).toMatchObject({
       id: seated.partyId,
       guestCount: 3,
-      name: "Ana",
-      displayName: "Ana",
+      name: "Ann",
+      displayName: "Ann",
     });
   });
 
@@ -386,7 +386,7 @@ describe("seating one party at several tables", () => {
     const rename = await app.request(`/api/parties/${partyId}/name`, {
       method: "PUT",
       headers: { "content-type": "application/json", cookie },
-      body: JSON.stringify({ name: "Ana", expectedPartyRevision: revision }),
+      body: JSON.stringify({ name: "Ann", expectedPartyRevision: revision }),
     });
     expect(rename.status, await rename.clone().text()).toBe(200);
   });

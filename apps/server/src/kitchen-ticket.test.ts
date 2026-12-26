@@ -738,14 +738,14 @@ describe("formatMovedSlip", () => {
     held: [],
     locale: "en-GB",
   };
-  const slip: MovedSlip = { ...sameNumberNoName, toNumber: "27", partyName: "Ana" };
+  const slip: MovedSlip = { ...sameNumberNoName, toNumber: "27", partyName: "Ann" };
 
   it("prints the English slip at 80 mm: header, order line with the new number and the party, From, To, time, dishes", () => {
     const bytes = formatMovedSlip(slip, KITCHEN_80, TEST_TIME_ZONE);
     expect(printedLines(bytes)).toEqual([
       "*** MOVED ***",
       "Grill",
-      "Order 28 -> 27 · Ana",
+      "Order 28 -> 27 · Ann",
       "From: Table 91",
       "To:   Table 91",
       "13:24",
@@ -761,7 +761,7 @@ describe("formatMovedSlip", () => {
     ).toEqual([
       "*** MOVIDO ***",
       "Grill",
-      "Pedido 28 -> 27 · Ana",
+      "Pedido 28 -> 27 · Ann",
       "De: Table 91",
       "A:  Table 91",
       "13:24",
@@ -927,7 +927,7 @@ describe("movedPlaceText", () => {
     expect(movedPlaceText({ counter: false, names: ["Table 6", "Table 9"] }, "es-ES")).toBe(
       "Table 6, Table 9",
     );
-    expect(movedPlaceText({ counter: false, names: ["Ana's party"] }, "en-GB")).toBe("Ana's party");
+    expect(movedPlaceText({ counter: false, names: ["Ann's party"] }, "en-GB")).toBe("Ann's party");
   });
 });
 
@@ -1665,24 +1665,24 @@ describe("a kitchen ticket for a named party", () => {
     expect(
       printedLines(
         formatKitchenTicket(
-          { ...unnamed, party: { name: "Ana", locale: "en-GB" } },
+          { ...unnamed, party: { name: "Ann", locale: "en-GB" } },
           KITCHEN_80,
           TEST_TIME_ZONE,
         ),
       ),
-    ).toEqual(["Grill", "Table 4", "Order 5 · Ana", "13:24", "BURG × 1", ""]);
+    ).toEqual(["Grill", "Table 4", "Order 5 · Ann", "13:24", "BURG × 1", ""]);
   });
 
   it("prints the Spanish order word at 58 mm", () => {
     expect(
       printedLines(
         formatKitchenTicket(
-          { ...unnamed, party: { name: "Ana", locale: "es-ES" } },
+          { ...unnamed, party: { name: "Ann", locale: "es-ES" } },
           KITCHEN_58,
           TEST_TIME_ZONE,
         ),
       ),
-    ).toEqual(["Grill", "Table 4", "Pedido 5 · Ana", "13:24", "BURG × 1", ""]);
+    ).toEqual(["Grill", "Table 4", "Pedido 5 · Ann", "13:24", "BURG × 1", ""]);
   });
 
   it("wraps a long name under the text after the order number at 58 mm, as a MOVED slip does", () => {
@@ -1731,7 +1731,7 @@ describe("a kitchen ticket for a named party", () => {
               { stationName: "Kitchen", items: [{ qty: 2, name: "Steak" }] },
               { stationName: "Grill", items: [{ qty: 1, name: "Chips" }] },
             ],
-            party: { name: "Ana", locale: "en-GB" },
+            party: { name: "Ann", locale: "en-GB" },
           },
           KITCHEN_80,
           TEST_TIME_ZONE,
@@ -1742,7 +1742,7 @@ describe("a kitchen ticket for a named party", () => {
       "*** HOLD ***",
       "Kitchen · Grill",
       "Table 4",
-      "Order 5 · Ana",
+      "Order 5 · Ann",
       "13:24",
       "Kitchen",
       "Steak × 2",
@@ -1756,12 +1756,12 @@ describe("a kitchen ticket for a named party", () => {
     expect(
       printedLines(
         formatKitchenTicket(
-          { ...unnamed, mark: "FIRE", party: { name: "Ana", locale: "en-GB" } },
+          { ...unnamed, mark: "FIRE", party: { name: "Ann", locale: "en-GB" } },
           KITCHEN_80,
           TEST_TIME_ZONE,
         ),
       ).slice(0, 4),
-    ).toEqual(["*** FIRE ***", "Grill", "Table 4", "Order 5 · Ana"]);
+    ).toEqual(["*** FIRE ***", "Grill", "Table 4", "Order 5 · Ann"]);
   });
 
   it("prints the order word and number when the party has no name", () => {
@@ -2618,7 +2618,7 @@ describe("a takeaway order's kitchen paper", () => {
   });
 
   const allergyBlock = {
-    who: "Ana",
+    who: "Ann",
     allergens: {},
     note: null,
     clashes: {},

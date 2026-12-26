@@ -57,13 +57,13 @@ describe("A1378 station FIRE and party identity", () => {
           orderNumber: "17",
           at,
           item,
-          party: { name: "Ana", locale },
+          party: { name: "Ann", locale },
         },
         layout,
         "UTC",
       ),
     );
-    expect(lines[3]).toBe(`${kitchenTicketWords(locale).order} 17 · Ana`);
+    expect(lines[3]).toBe(`${kitchenTicketWords(locale).order} 17 · Ann`);
   });
 });
 
@@ -438,7 +438,7 @@ it("wraps a party note's long bill list without reducing its name to one charact
         tableLabel: "Table 4",
         orderNumber: "10001",
         orderNumbers: ["10001", "10002", "10003", "10004", "10005", "10006"],
-        party: { name: "Ana and friends", locale: "en" },
+        party: { name: "Ann and friends", locale: "en" },
         at,
         orderNoteChange: { before: null, after: "Bring together" },
       },
@@ -446,7 +446,7 @@ it("wraps a party note's long bill list without reducing its name to one charact
       "Europe/Madrid",
     ),
   );
-  expect(lines.some((line) => line.includes("Ana and friends"))).toBe(true);
+  expect(lines.some((line) => line.includes("Ann and friends"))).toBe(true);
   expect(lines.filter((line) => line.trim().length === 1)).toEqual([]);
 });
 

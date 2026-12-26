@@ -110,7 +110,7 @@ const suite = useVenueDb({
     });
     productId = product.id;
     cfg = makeCfg(nodeId);
-    const zone = await withTransaction(db, (tx) => createZone(tx, { name: "Terraza" }));
+    const zone = await withTransaction(db, (tx) => createZone(tx, { name: "Terrace" }));
     seededZoneId = zone.id;
     const offers = await withTransaction(db, (tx) => offerProducts(tx, { zone: "tables" }));
     menuItemId = offers.offerFor(productId);

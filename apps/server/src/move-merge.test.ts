@@ -610,7 +610,7 @@ describe("a MOVED slip per order per station", () => {
     const table11 = await v.table("Table 11");
     const table12 = await v.table("Table 12");
     const { partyId, tabId } = await seat(v, table11);
-    await nameParty(v, partyId, "Ana");
+    await nameParty(v, partyId, "Ann");
     await inTx(v, (tx) =>
       placeGroupedRound(
         tx,
@@ -645,7 +645,7 @@ describe("a MOVED slip per order per station", () => {
     const slip = (orderNumber: number, dishes: string[], station: string) => [
       "*** MOVIDO ***",
       station,
-      `Pedido ${orderNumber} · Ana`,
+      `Pedido ${orderNumber} · Ann`,
       "De: Table 11",
       "A:  Table 12",
       expect.stringMatching(/^\d\d:\d\d$/),
@@ -658,7 +658,7 @@ describe("a MOVED slip per order per station", () => {
     expect(dessertMove!.reprintDocument).toMatchObject({
       version: 1,
       builder: "moved_slip",
-      input: { stationName: "Desserts", partyName: "Ana", items: [{ name: "FLAN" }] },
+      input: { stationName: "Desserts", partyName: "Ann", items: [{ name: "FLAN" }] },
     });
     const grillSlips = (await printedBy(grill)).slice(grillBefore);
     const dessertsSlips = (await printedBy(desserts)).slice(dessertsBefore);
@@ -707,7 +707,7 @@ describe("a MOVED slip per order per station", () => {
     const grill = await stationWithPrinter(v, "Grill", ["Burger"]);
     const table13 = await v.table("Table 13");
     const { partyId, tabId } = await seat(v, table13);
-    await nameParty(v, partyId, "Ana");
+    await nameParty(v, partyId, "Ann");
     await order(v, tabId, "Paella", "Burger");
     const second = await split(v, partyId, tabId, [2]);
     const number = (
@@ -731,7 +731,7 @@ describe("a MOVED slip per order per station", () => {
 
     const slips = (await printedBy(grill)).slice(before).map((text) => text.split("\n"));
     expect(slips.map((lines) => lines.slice(0, 5))).toEqual([
-      ["*** MOVIDO ***", "Grill", `Pedido ${number} · Ana`, "De: Table 13", "A:  (mostrador)"],
+      ["*** MOVIDO ***", "Grill", `Pedido ${number} · Ann`, "De: Table 13", "A:  (mostrador)"],
     ]);
   });
 
@@ -741,10 +741,10 @@ describe("a MOVED slip per order per station", () => {
     const table21 = await v.table("Table 21");
     const table22 = await v.table("Table 22");
     const anna = await seat(v, table21);
-    await nameParty(v, anna.partyId, "Ana");
+    await nameParty(v, anna.partyId, "Ann");
     await nextMillisecond();
     const lewis = await seat(v, table22);
-    await nameParty(v, lewis.partyId, "Luis");
+    await nameParty(v, lewis.partyId, "Luke");
     await order(v, anna.tabId, "Burger");
     await pay(v, anna.tabId, "12.00");
     const number = (
@@ -768,7 +768,7 @@ describe("a MOVED slip per order per station", () => {
 
     const slips = (await printedBy(grill)).slice(before).map((text) => text.split("\n"));
     expect(slips.map((lines) => lines.slice(0, 5))).toEqual([
-      ["*** MOVIDO ***", "Grill", `Pedido ${number} · Luis`, "De: Table 21", "A:  Table 22"],
+      ["*** MOVIDO ***", "Grill", `Pedido ${number} · Luke`, "De: Table 21", "A:  Table 22"],
     ]);
   });
 });
@@ -1059,7 +1059,7 @@ describe("A803 split: what the kitchen is told", () => {
   const dishes = ["Burger", "Flan", "Paella", "Red wine bottle"];
   const loose = (billId: string, ...lineIds: string[]) => ({ billId, lineIds });
 
-  /** Ana at Table `first` and Table `second`, a printing station for every dish. */
+  /** Ann at Table `first` and Table `second`, a printing station for every dish. */
   async function twoTables(first: number, second: number) {
     const v = await setupPartyVenue(db);
     const grill = await stationWithPrinter(v, "Grill", dishes);
@@ -1322,7 +1322,7 @@ describe("A803 split: what the kitchen is told", () => {
   });
 
   describe("a staying dish is told by what its own paper printed", () => {
-    /** Ana at Table `first` alone, a printing station for every dish. */
+    /** Ann at Table `first` alone, a printing station for every dish. */
     async function oneTable(first: number) {
       const v = await setupPartyVenue(db);
       const grill = await stationWithPrinter(v, "Grill", dishes);

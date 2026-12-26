@@ -145,7 +145,7 @@ async function setupTill(
     customerBookings,
     seed: async (tx) => {
       const departmentId = await createBareDepartment(tx, "Restaurant", new Date());
-      const zone = await createServiceZone(tx, { name: "Barra", departmentId });
+      const zone = await createServiceZone(tx, { name: "Counter", departmentId });
       return { departmentId, startingZoneId: zone.id };
     },
   });

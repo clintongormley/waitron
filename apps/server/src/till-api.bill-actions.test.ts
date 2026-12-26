@@ -589,7 +589,7 @@ describe("A803 rename: PUT /api/bills/:id/name", () => {
     return send(venue.app, cookie, "PUT", `/api/bills/${billId}/name`, body);
   }
 
-  async function wellFormed(partyId: string, billId: string, name: unknown = "Ana") {
+  async function wellFormed(partyId: string, billId: string, name: unknown = "Ann") {
     return {
       name,
       partyId,
@@ -643,11 +643,11 @@ describe("A803 rename: PUT /api/bills/:id/name", () => {
     const { partyId, second } = await twoBills();
     const revision = await revisionOf(partyId);
 
-    const answer = await put(second, await wellFormed(partyId, second, " Ana "));
+    const answer = await put(second, await wellFormed(partyId, second, " Ann "));
 
     expect(answer.status).toBe(200);
-    expect(answer.json).toEqual({ revision: revision + 1, billNumber: 2, billName: "Ana" });
-    expect(await nameOf(second)).toBe("Ana");
+    expect(answer.json).toEqual({ revision: revision + 1, billNumber: 2, billName: "Ann" });
+    expect(await nameOf(second)).toBe("Ann");
   });
 
   it.each(["name", "expectedEdit"] as const)(
@@ -697,7 +697,7 @@ describe("A803 rename: PUT /api/bills/:id/name", () => {
     const renamed = await put(second, await wellFormed(partyId, second));
 
     expect(renamed.status).toBe(200);
-    expect(await nameOf(second)).toBe("Ana");
+    expect(await nameOf(second)).toBe("Ann");
   });
 
   it("an editor expectation read before our own unsent dishes were saved is 409 draft.out_of_date, changing nothing", async () => {

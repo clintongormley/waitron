@@ -306,7 +306,7 @@ async function seedVenueWithPrinters() {
     return deviceId;
   };
   const anna = await device({
-    label: "Handheld Ana",
+    label: "Handheld Ann",
     profileId: waiters,
     receipt: P,
     slip: P,
@@ -460,14 +460,14 @@ function expectedImpactOfP(v: Venue): DeleteImpact {
     ends: [
       { key: "print_jobs", count: 4, targets: [] },
       { key: "invoice_receipts", count: 3, targets: [] },
-      { key: "portable_holder", count: 1, targets: [{ id: v.anna, name: "Handheld Ana" }] },
+      { key: "portable_holder", count: 1, targets: [{ id: v.anna, name: "Handheld Ann" }] },
     ],
     removes: [
       {
         key: "device_receipt",
         count: 2,
         targets: [
-          { id: v.anna, name: "Handheld Ana" },
+          { id: v.anna, name: "Handheld Ann" },
           { id: v.oldHandheld, name: "Old handheld", deleted: true },
         ],
       },
@@ -476,10 +476,10 @@ function expectedImpactOfP(v: Venue): DeleteImpact {
         count: 2,
         targets: [
           { id: v.barTill2, name: "Bar till 2" },
-          { id: v.anna, name: "Handheld Ana" },
+          { id: v.anna, name: "Handheld Ann" },
         ],
       },
-      { key: "device_cash_drawer", count: 1, targets: [{ id: v.anna, name: "Handheld Ana" }] },
+      { key: "device_cash_drawer", count: 1, targets: [{ id: v.anna, name: "Handheld Ann" }] },
       { key: "device_invoice", count: 1, targets: [{ id: v.barTill3, name: "Bar till 3" }] },
       { key: "profile_receipt", count: 1, targets: [{ id: v.waiters, name: "Waiters" }] },
       {
@@ -504,7 +504,7 @@ function expectedImpactOfP(v: Venue): DeleteImpact {
         targets: [{ id: v.waiters, name: "Waiters" }],
       },
       { key: "profile_invoice_default", count: 1, targets: [{ id: v.bar, name: "Bar" }] },
-      // Bar till and Old handheld inherit P for receipts and slips too, but P is portable and Ana
+      // Bar till and Old handheld inherit P for receipts and slips too, but P is portable and Ann
       // holds it, so it serves neither of them there; a drawer is never held.
       {
         key: "device_cash_drawer_default",
@@ -552,13 +552,13 @@ describe("the printer delete impact", () => {
     expect(impact.removes.find((item) => item.key === "device_cash_drawer")).toEqual({
       key: "device_cash_drawer",
       count: 1,
-      targets: [{ id: v.anna, name: "Handheld Ana", deleted: true }],
+      targets: [{ id: v.anna, name: "Handheld Ann", deleted: true }],
     });
   });
 
   it("names a device under an inherited default only where that default serves it: a portable one only for its holder", async () => {
     const v = await seedVenueWithPrinters();
-    // Ana keeps holding P and goes back to Use default for receipts and slips.
+    // Ann keeps holding P and goes back to Use default for receipts and slips.
     await suite.db
       .update(devices)
       .set({ receiptPrinterId: null, paymentSlipPrinterId: null })
@@ -573,13 +573,13 @@ describe("the printer delete impact", () => {
         targets: [{ id: v.oldHandheld, name: "Old handheld", deleted: true }],
       },
       { key: "device_payment_slip", count: 1, targets: [{ id: v.barTill2, name: "Bar till 2" }] },
-      { key: "device_cash_drawer", count: 1, targets: [{ id: v.anna, name: "Handheld Ana" }] },
+      { key: "device_cash_drawer", count: 1, targets: [{ id: v.anna, name: "Handheld Ann" }] },
       { key: "device_invoice", count: 1, targets: [{ id: v.barTill3, name: "Bar till 3" }] },
-      { key: "device_receipt_default", count: 1, targets: [{ id: v.anna, name: "Handheld Ana" }] },
+      { key: "device_receipt_default", count: 1, targets: [{ id: v.anna, name: "Handheld Ann" }] },
       {
         key: "device_payment_slip_default",
         count: 1,
-        targets: [{ id: v.anna, name: "Handheld Ana" }],
+        targets: [{ id: v.anna, name: "Handheld Ann" }],
       },
       {
         key: "device_cash_drawer_default",
@@ -771,7 +771,7 @@ describe("deleting a printer", () => {
     item(expected.removes, "device_cash_drawer").count = 2;
     item(expected.removes, "device_cash_drawer").targets = [
       { id: v.barTill2, name: "Bar till 2" },
-      { id: v.anna, name: "Handheld Ana" },
+      { id: v.anna, name: "Handheld Ann" },
     ];
     item(expected.removes, "profile_receipt").count = 2;
     item(expected.removes, "profile_receipt").targets = [

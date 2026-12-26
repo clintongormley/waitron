@@ -73,7 +73,7 @@ async function entries(personId: string) {
 
 it("exports the subject’s recorded service actions and only their roles", async () => {
   const { order, fromStation, toStation } = await withTransaction(suite.db, async (tx) => {
-    await seedPerson(tx, { id: "ana", displayName: "Ana Canary" });
+    await seedPerson(tx, { id: "ana", displayName: "Ann Canary" });
     await seedPerson(tx, { id: "bea", displayName: "Bea Canary" });
     await seedPerson(tx, { id: "clara", displayName: "Clara Canary" });
     await seedVenue(tx, { invoiceLocales: ["en"] });
@@ -265,7 +265,7 @@ it("exports the subject’s recorded service actions and only their roles", asyn
 
 it("reads later pages after a concurrent edit and leaves out rows above the captured boundary", async () => {
   await withTransaction(suite.db, async (tx) => {
-    await seedPerson(tx, { id: "ana", displayName: "Ana" });
+    await seedPerson(tx, { id: "ana", displayName: "Ann" });
     await seedPerson(tx, { id: "bea", displayName: "Bea" });
     await tx.run(sql`
       with recursive history(n) as (select 1 union all select n + 1 from history where n < 302)
@@ -302,7 +302,7 @@ it("reads later pages after a concurrent edit and leaves out rows above the capt
 
 it("lists an order only for whoever parked it last", async () => {
   const db = suite.db;
-  const ana = await seedPerson(db, { displayName: "Ana" });
+  const ana = await seedPerson(db, { displayName: "Ann" });
   const bea = await seedPerson(db, { displayName: "Bea" });
   await seedVenue(db);
   const order = await seedWorkingOrder(db, { orderNumber: 41 });

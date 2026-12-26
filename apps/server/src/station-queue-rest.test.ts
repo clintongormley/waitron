@@ -37,7 +37,7 @@ describe("station queue rest of the order", () => {
   it("shows the rest of the order only for an enabled station, with an empty list when none is elsewhere", async () => {
     const db = suite.db;
     await seedVenue(db, {
-      name: "Barra",
+      name: "Counter",
       invoiceLocales: [LOCALE],
     });
     const nodeId = await seedNode(db);

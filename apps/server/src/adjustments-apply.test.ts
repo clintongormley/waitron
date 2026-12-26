@@ -4267,8 +4267,8 @@ describe("a counter order (B11c)", () => {
   }
 
   beforeAll(async () => {
-    counterZone = await counterZoneNamed("Barra B11c");
-    ticketZone = await counterZoneNamed("Barra ticket B11c");
+    counterZone = await counterZoneNamed("Counter B11c");
+    ticketZone = await counterZoneNamed("Counter ticket B11c");
   });
 
   /** A table's bill with `lines` sent to the kitchen, then moved to the counter. */

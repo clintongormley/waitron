@@ -201,7 +201,7 @@ export const SERVER_NZ_KEEPS = {
   },
   "apps/server/src/receipt-ticket.test.ts": {
     reason: "Exact receipt text, wrapping, translated examples and filing fields",
-    findings: 256,
+    findings: 251,
   },
   "apps/server/src/restore-fiscal-e2e.test.ts": {
     reason: "Veri*Factu restore record fields and operation description",

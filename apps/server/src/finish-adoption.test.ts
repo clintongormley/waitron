@@ -114,7 +114,7 @@ describe("runFinishAdoption — on a migrated venue", () => {
 
   async function copyHoldsRow(publicKey: string): Promise<void> {
     await seedVenue(suite.db, {
-      name: "Barra",
+      name: "Counter",
       invoiceLocales: ["es-ES"],
     });
     await suite.db.insert(nodes).values({ id: STANDBY_NODE_ID, name: "standby", publicKey });

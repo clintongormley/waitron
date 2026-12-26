@@ -1080,7 +1080,7 @@ const ROUTES: readonly Row[] = [
     "PUT",
     (x) => `/api/bills/${x.deliTab}/name`,
     (x) => ({
-      name: "Ana",
+      name: "Ann",
       expectedPartyRevision: 0,
       expectedEdit: { billId: x.deliTab, editorVersion: 0, draftId: null, draftRevision: null },
     }),
@@ -1091,7 +1091,7 @@ const ROUTES: readonly Row[] = [
     "PUT",
     (x) => `/api/bills/${x.deliOrder}/name`,
     (x) => ({
-      name: "Ana",
+      name: "Ann",
       expectedPartyRevision: 0,
       expectedEdit: { billId: x.deliOrder, editorVersion: 0, draftId: null, draftRevision: null },
     }),
@@ -2130,8 +2130,8 @@ describe("naming a paid bill after a party merge", () => {
     expect(
       await send(restaurant, "PUT", `/api/bills/${source.tabId}/name`, await naming("Old zone")),
     ).toEqual(notAllowed(f.deliTables));
-    const named = await send(deli, "PUT", `/api/bills/${source.tabId}/name`, await naming("Ana"));
-    expect(named).toMatchObject({ status: 200, body: { billName: "Ana" } });
+    const named = await send(deli, "PUT", `/api/bills/${source.tabId}/name`, await naming("Ann"));
+    expect(named).toMatchObject({ status: 200, body: { billName: "Ann" } });
   });
 });
 

@@ -478,12 +478,12 @@ it("quotes a first order but returns the current table if staff seated it after 
 it("keeps a phone bill name on one line for staff", async () => {
   const { v, seat, visit, body, deps } = await orderFixture();
   await submit(v, seat.partyId, [{ release: "fire", lines: [line(v, "beer")] }]);
-  const newBill = { name: " Ana\r\n\t\u0000Lee\u2028Smith ", knownSeated: true };
+  const newBill = { name: " Ann\r\n\t\u0000Lee\u2028Smith ", knownSeated: true };
   const result = await placeTableOrder({ ...deps, serving: () => true }, visit.pass, {
     ...body,
     table: { bill: { newBill }, party: null },
   });
-  expect(result).toMatchObject({ table: { bills: [{}, { name: "Ana Lee Smith" }] } });
+  expect(result).toMatchObject({ table: { bills: [{}, { name: "Ann Lee Smith" }] } });
 });
 
 it("starts a named bill only with its first order and replays it once", async () => {
@@ -500,7 +500,7 @@ it("starts a named bill only with its first order and replays it once", async ()
     status: 400,
     error: { params: { field: "table.bill.newBill.name" } },
   });
-  const request = start("  Ana  ");
+  const request = start("  Ann  ");
   expect(await checkTableOrder(deps, visit.pass, request)).toMatchObject({ total: "22.00" });
   expect(await read()).toEqual(before);
   const send = () => placeTableOrder({ ...deps, serving: () => true }, visit.pass, request);
@@ -517,17 +517,17 @@ it("starts a named bill only with its first order and replays it once", async ()
   expect(first).toMatchObject({
     table: {
       bill: { number: 2, total: "22.00" },
-      bills: [{ billId: seat.tabId }, { name: "Ana" }],
+      bills: [{ billId: seat.tabId }, { name: "Ann" }],
     },
   });
   expect(await send()).toEqual(first);
   expect(
-    await db.select().from(workingOrders).where(eq(workingOrders.billName, "Ana")),
+    await db.select().from(workingOrders).where(eq(workingOrders.billName, "Ann")),
   ).toMatchObject([{ partyId: seat.partyId, source: "customer", deviceId: null }]);
   expect(await read()).toMatchObject({
     table: {
       bill: before.table.bill,
-      bills: [{ billId: seat.tabId }, { name: "Ana" }],
+      bills: [{ billId: seat.tabId }, { name: "Ann" }],
     },
   });
 });

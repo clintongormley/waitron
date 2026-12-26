@@ -71,7 +71,7 @@ async function seedPrintVenue(): Promise<void> {
     .insert(taxpayer)
     .values({ id: 1, country: "ES", taxId: nextNif(), legalName: "Deli Test SL" });
   await seedVenue(suite.db, {
-    name: "Barra",
+    name: "Counter",
     invoiceLocales: ["es-ES"],
   });
 }
@@ -632,7 +632,7 @@ describe("Station ↔ printer mapping routes (hardware.manage)", () => {
     const app = mountApp();
     const agent = await joinAndAccept(app, "Miss agent");
     const printerId = await createPrinter(app, agent.agentId, "Miss printer");
-    const stationId = await seedStation(`Barra ${randomUUID()}`);
+    const stationId = await seedStation(`Counter ${randomUUID()}`);
 
     const noStation = await send(
       app,

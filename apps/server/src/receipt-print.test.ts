@@ -2370,7 +2370,7 @@ describe("a party's receipt names the party and its tables (spec §8)", () => {
   }
 
   it("prints a named party's name and all its tables", async () => {
-    expect(await receiptOfJoinedParty("Ana")).toMatch(/^Ana · Table 4, Table 5 +Pedido \d+$/mu);
+    expect(await receiptOfJoinedParty("Ann")).toMatch(/^Ann · Table 4, Table 5 +Pedido \d+$/mu);
   });
 
   it("prints an unnamed party's tables alone", async () => {
@@ -2383,7 +2383,7 @@ describe("a party's receipt names the party and its tables (spec §8)", () => {
     const v = await setupPartyVenue(suite.db);
     const table4Id = await v.table("Table 4");
     const { partyId, tabId } = await seat(v, table4Id);
-    await nameParty(v, partyId, "Ana");
+    await nameParty(v, partyId, "Ann");
     await orderForParty(v, partyId, ["Burger", "Red wine bottle"], tabId);
     const checkId = await split(v, partyId, tabId, [2]);
     await inTx(v, (tx) =>

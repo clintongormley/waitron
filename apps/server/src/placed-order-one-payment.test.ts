@@ -46,7 +46,7 @@ useVenueDb({
       offerProducts(tx, { zone: "counter", orderStart: "counter" }),
     );
     zoneOf.uninvoiced = await inTx(venue, async (tx) => {
-      const [zone] = [await seedZone(tx, { name: "Barra ticket" })];
+      const [zone] = [await seedZone(tx, { name: "Counter ticket" })];
       return offerProducts(tx, { zone: { zoneId: zone!.id }, orderStart: "counter" });
     });
   },

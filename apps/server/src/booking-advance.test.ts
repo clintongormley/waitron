@@ -327,7 +327,7 @@ describe("a booking payment (E1)", () => {
     const terrace = await inTx(venue, async (tx) => {
       const department = await createDepartment(tx, {
         name: `Terrace ${randomUUID().slice(0, 6)}`,
-        tradingName: "Terraza Acme",
+        tradingName: "Terrace Acme",
       });
       const zone = await createServiceZone(tx, {
         name: `Terrace ${randomUUID().slice(0, 6)}`,

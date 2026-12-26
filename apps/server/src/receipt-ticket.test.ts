@@ -1870,7 +1870,7 @@ it("prints the answers in the requested locale, on a duplicate as on the origina
 describe("formatReceipt — printer layout", () => {
   const LONG_SALE: TillSaleResult = {
     ...FILED_SALE,
-    orderLabel: "Terraza mesa del fondo junto a la fuente",
+    orderLabel: "Terrace seat for eight under a UV screen",
     total: "13.00",
     vatBreakdown: [{ rate: "10", base: "11.82", tax: "1.18" }],
     lines: [
@@ -1931,8 +1931,8 @@ describe("formatReceipt — printer layout", () => {
             "Charcutería y Bodega La Buena",
             "        Mesa de Madrid",
             "        NIF: B12345678",
-            "Terraza mesa del fondo junto a",
-            "la fuente            Pedido 41",
+            "Terrace seat for eight under a",
+            "UV screen            Pedido 41",
             "Tostada con tomate y jamón",
             "ibérico de bellota       12,50",
             "  Aceite de oliva virgen extra",
@@ -1946,7 +1946,7 @@ describe("formatReceipt — printer layout", () => {
             "  Charcutería y Bodega La Buena Mesa de",
             "                  Madrid",
             "              NIF: B12345678",
-            "Terraza mesa del fondo junto a la fuente",
+            "Terrace seat for eight under a UV screen",
             "                                 Pedido 41",
             "Tostada con tomate y jamón ibérico de",
             "bellota                              12,50",
@@ -3658,7 +3658,7 @@ describe("the top block on a narrow roll (A497)", () => {
       formatReceipt({
         result: {
           ...NO_QR_SALE,
-          orderLabel: "Terraza interior · Mesa del fondo junto a la ventana 6",
+          orderLabel: "Terrace upstairs · Seat for eight under a UV shelter 6",
         },
         issuer: ISSUER,
         receipt: {},
@@ -3666,9 +3666,9 @@ describe("the top block on a narrow roll (A497)", () => {
         printer: PRINTER_58,
       }),
     );
-    const at = lines.indexOf("Terraza interior · Mesa del");
+    const at = lines.indexOf("Terrace upstairs · Seat for");
     expect(at).toBeGreaterThan(-1);
-    expect(lines[at + 1]).toBe("fondo junto a la ventana 6");
+    expect(lines[at + 1]).toBe("eight under a UV shelter 6");
     expect(lines[at + 2]).toBe(`${" ".repeat(21)}Pedido 41`);
   });
 });

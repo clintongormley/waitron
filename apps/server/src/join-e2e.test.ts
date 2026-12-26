@@ -465,7 +465,7 @@ describe("a claim whose hold lapsed is forgotten only once its request's deletio
 
   it("another device's knock forgets the claim it discarded", async () => {
     const { mode, app, device } = await lapsedClaim();
-    const other = await knock(app, "Barra 2");
+    const other = await knock(app, "Counter 2");
     expect(other.joinId).not.toBe(device.joinId);
     expect(await pendingCount()).toBe(1);
     expect(mode.orphanedClaims()).toEqual([]);

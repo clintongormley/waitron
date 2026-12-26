@@ -31,7 +31,7 @@ async function prepare(personId: string, off?: string) {
 
 async function setup() {
   const db = suite.db;
-  const ana = await seedPerson(db, { displayName: "Ana" });
+  const ana = await seedPerson(db, { displayName: "Ann" });
   const bea = await seedPerson(db, { displayName: "Bea" });
   await seedVenue(db);
   const { id: workingOrderId } = await seedWorkingOrder(db, { orderNumber: 42 });

@@ -63,7 +63,7 @@ describe("signing and verifying handover envelopes between boxes", () => {
   async function boxes(): Promise<{ db: Database; self: string; peer: string; other: string }> {
     const db = suite.db;
     await seedVenue(db, {
-      name: "Barra",
+      name: "Counter",
       invoiceLocales: ["es-ES"],
     });
     const self = await seedNode(db);

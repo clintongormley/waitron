@@ -69,7 +69,7 @@ it("A1378 prints and acknowledges one party note change across two bills", async
   const p = await sent();
   await order(v, p.tabId, "Burger");
   const second = await split(v, p.partyId, p.tabId, [2]);
-  await nameParty(v, p.partyId, "Ana");
+  await nameParty(v, p.partyId, "Ann");
   const numbers = (
     await v.db
       .select({ number: workingOrders.orderNumber })
@@ -86,7 +86,7 @@ it("A1378 prints and acknowledges one party note change across two bills", async
   expect(papers).toHaveLength(1);
   expect(papers[0]!.printoutKind).toBe("kitchen_notice");
   expect(printedLines(papers[0]!.payload)[3]).toBe(
-    `${kitchenTicketWords("es").orders} ${numbers.join(", ")} · Ana`,
+    `${kitchenTicketWords("es").orders} ${numbers.join(", ")} · Ann`,
   );
   const notes = (await inTx(v, (tx) => listStationNotices(tx, stationId))).filter(
     (notice) => notice.orderNoteChange !== undefined,
@@ -122,8 +122,8 @@ it("A1378 keeps same-name parties and independent counter note changes apart", a
   await printer();
   const first = await sent();
   const second = await seat(v, await v.table("Table 2"));
-  await nameParty(v, first.partyId, "Ana");
-  await nameParty(v, second.partyId, "Ana");
+  await nameParty(v, first.partyId, "Ann");
+  await nameParty(v, second.partyId, "Ann");
   await order(v, second.tabId, "Burger");
   const counters = [await counterOrder(v, "Burger"), await counterOrder(v, "Burger")];
   for (const id of counters)

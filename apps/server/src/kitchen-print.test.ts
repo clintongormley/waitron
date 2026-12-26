@@ -503,7 +503,7 @@ describe("the table a slip names (spec decision 9)", () => {
     const table5 = await v.table("Table 5");
     const { partyId, tabId } = await seat(v, table4);
     await join(v, partyId, table5);
-    await nameParty(v, partyId, "Ana");
+    await nameParty(v, partyId, "Ann");
     await orderForParty(v, partyId, ["Burger", "Red wine bottle"], tabId);
 
     const checkId = await split(v, partyId, tabId, [2]);
@@ -522,7 +522,7 @@ describe("the table a slip names (spec decision 9)", () => {
         .update(partyTables)
         .set({ leftAt: nowIso() })
         .where(eq(partyTables.partyId, partyId));
-      await tx.update(workingOrders).set({ label: "Ana" }).where(eq(workingOrders.id, checkId));
+      await tx.update(workingOrders).set({ label: "Ann" }).where(eq(workingOrders.id, checkId));
     });
 
     expect(await inTx(v, async (tx) => (await readOrderHeader(tx, checkId)).tableLabel)).toBeNull();
@@ -553,14 +553,14 @@ describe("the party's name on a kitchen ticket", () => {
     const v = await setupPartyVenue(db);
     const printer = await kitchenPrinter(v);
     const p = await seat(v, await v.table("Table 70"));
-    await nameParty(v, p.partyId, "Ana");
+    await nameParty(v, p.partyId, "Ann");
     await order(v, p.tabId, "Burger", "Burger");
     const before = (await ticketsSince(printer)).length;
     await inTx(v, (tx) => cancelLine(tx, v.cfg, p.tabId, 1));
     const corrections = await ticketsSince(printer, before);
     expect(corrections).toHaveLength(1);
     expect(corrections[0]![3]).toBe(
-      `${kitchenTicketWords("es").order} ${(await billRow(v, p.tabId)).orderNumber} · Ana`,
+      `${kitchenTicketWords("es").order} ${(await billRow(v, p.tabId)).orderNumber} · Ann`,
     );
     expect(corrections[0]).toContain("BURG × 1");
   });
@@ -594,12 +594,12 @@ describe("the party's name on a kitchen ticket", () => {
     const v = await setupPartyVenue(db);
     const printer = await kitchenPrinter(v);
     const { partyId, tabId } = await seat(v, await v.table("Table 71"));
-    await nameParty(v, partyId, "Ana");
+    await nameParty(v, partyId, "Ann");
     await order(v, tabId, "Burger");
     const { orderNumber } = await billRow(v, tabId);
     const tickets = await ticketsSince(printer);
     expect(tickets).toHaveLength(1);
-    expect(tickets[0]!.slice(0, 3)).toEqual(["Cocina", "Table 71", `Pedido ${orderNumber} · Ana`]);
+    expect(tickets[0]!.slice(0, 3)).toEqual(["Cocina", "Table 71", `Pedido ${orderNumber} · Ann`]);
   });
 
   it("prints the name of the party a bill's party was merged into", async () => {
@@ -608,10 +608,10 @@ describe("the party's name on a kitchen ticket", () => {
     const printer = await kitchenPrinter(v);
     const table72 = await v.table("Table 72");
     const anna = await seat(v, await v.table("Table 73"));
-    await nameParty(v, anna.partyId, "Ana");
+    await nameParty(v, anna.partyId, "Ann");
     await nextMillisecond();
     const lewis = await seat(v, table72);
-    await nameParty(v, lewis.partyId, "Luis");
+    await nameParty(v, lewis.partyId, "Luke");
     await order(v, anna.tabId, "Burger");
     await pay(v, anna.tabId, "12.00");
     const expectedPartyRevision = await revisionOf(v, anna.partyId);
@@ -639,7 +639,7 @@ describe("the party's name on a kitchen ticket", () => {
         ),
         "Cocina",
         "Table 72",
-        `Pedido ${orderNumber} · Luis`,
+        `Pedido ${orderNumber} · Luke`,
       ],
     ]);
   });

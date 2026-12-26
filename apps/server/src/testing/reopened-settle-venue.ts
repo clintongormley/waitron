@@ -59,7 +59,7 @@ export async function provisionReopenedSettleVenue(db: Database): Promise<Reopen
     }
     const offers = await offerProducts(tx, { zone: "tables" });
     const second = await createPrinter(tx, {
-      name: "Terraza receipt printer",
+      name: "Terrace receipt printer",
       transport: "cloud_poll",
       pollId: `poll-${randomUUID()}`,
       hasCashDrawer: false,

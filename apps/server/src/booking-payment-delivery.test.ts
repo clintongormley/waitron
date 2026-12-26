@@ -190,7 +190,7 @@ describe("the ways a booking payment's document can go", () => {
   it("offers email when the box can send it and the booking's department has a contact address", async () => {
     await inTx(venue(), (tx) => setReceiptContact(tx, ""));
     const terraceTable = await inTx(venue(), async (tx) => {
-      const department = await createDepartment(tx, { name: "Terrace", tradingName: "Terraza" });
+      const department = await createDepartment(tx, { name: "Terrace", tradingName: "Patio" });
       const zone = await createServiceZone(tx, { name: "Terrace", departmentId: department.id });
       await seedDepartmentReceipt(tx, department.id, {
         operationDescription: "Restaurante",

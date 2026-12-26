@@ -182,7 +182,7 @@ describe("the pass board (cross-station expo/pass read)", () => {
       const { id } = await placeOrderWith(tx, cfg, [line(coffeeProduct)]);
       await tx
         .update(workingOrders)
-        .set({ deliveryTableId: rows[0]!.id, label: "Luis" })
+        .set({ deliveryTableId: rows[0]!.id, label: "Luke" })
         .where(eq(workingOrders.id, id));
 
       const order = boardCards(await readScopedPassBoard(tx, EVERY))
