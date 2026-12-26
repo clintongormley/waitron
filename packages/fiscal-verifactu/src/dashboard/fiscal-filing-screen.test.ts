@@ -123,7 +123,7 @@ describe("vf-fiscal-filing-screen", () => {
   it("renders the Basque preview in the dashboard", async () => {
     setLocale("eu-ES");
     const { screen } = await mount(vi.fn(async () => overview()));
-    expect(text(screen, "h1")).toBe("AEATra bidaltzea");
+    expect(text(screen, "h1")).toBe("AEATri bidaltzea");
     expect(text(screen, "[data-test=read-at]")).toContain("Azken irakurketa");
   });
 

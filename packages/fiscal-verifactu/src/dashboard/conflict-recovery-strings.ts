@@ -117,12 +117,12 @@ export const CONFLICT_RECOVERY_STRINGS = {
     "conflict_recovery.limited":
       "Berreskuratze-eskaera gehiegi daude martxan edo iritsi dira azkenaldian.",
     "conflict_recovery.wait":
-      "Minutu libre baten zain. {seconds} segundo falta dira. Waitron zerbitzariak bost segundotik behin egiaztatzen du. Itxaronaldia amaitzean, alderatu berriro erlojuak. Identitatea aldatzeko, zure baieztapena behar da beti.",
+      "Minutu libre baten zain. Falta den denbora: {seconds} s. Waitron zerbitzariak bost segundotik behin egiaztatzen du. Itxaronaldia amaitzean, alderatu berriro erlojuak. Identitatea aldatzeko, zure baieztapena behar da beti.",
     "conflict_recovery.leave_title": "Berreskuratzetik irten nahi duzu?",
     "conflict_recovery.leave_message":
-      "Irtetean, gako nagusia eta zure baieztapenak ezabatuko dira. Dagoeneko egindako identitate-aldaketa ez da desegingo. Berreskuratzea berriro ireki dezakezu emaitza egiaztatzeko.",
+      "Irtetean, hemen sartutako gako nagusia eta zure baieztapenak kenduko dira. Dagoeneko egindako identitate-aldaketa ez da desegingo. Berreskuratzea berriro ireki dezakezu emaitza egiaztatzeko.",
     "conflict_recovery.keep": "Jarraitu lanean",
-    "conflict_recovery.discard": "Irten eta ezabatu gakoa",
+    "conflict_recovery.discard": "Irten eta kendu sartutako gakoa",
   },
   "ca-ES": catalan,
   "ca-ES-valencia": {

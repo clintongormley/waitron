@@ -16,7 +16,7 @@ export const eu: Record<AeatCertificateKey, string> = {
   "aeat_certificate.diagnosis.edit": "Aldatu hautatutako fitxategia",
   "aeat_certificate.diagnosis.sign_in": "Hasi saioa sistema kudeatzeko baimenarekin",
   "aeat_certificate.diagnosis.authority":
-    "Hasi saioa ziurtagiri hau aztertzeko. Saioa hastean, aginte-paneleko kontua alda daiteke. Berriro aukeratu beharko duzu fitxategia eta berriro sartu haren pasahitza.",
+    "Hasi saioa ziurtagiri hau aztertzeko. Saioa hastean, kontrol-paneleko kontua alda daiteke. Berriro aukeratu beharko duzu fitxategia eta berriro sartu haren pasahitza.",
   "aeat_certificate.diagnosis.missing_authority": "Kontu honek ezin ditu ziurtagiriak aztertu.",
   "aeat_certificate.diagnosis.unread": "Oraindik irakurri gabe",
   "aeat_certificate.diagnosis.environment": "Konfiguratutako ingurunea",
@@ -38,7 +38,7 @@ export const eu: Record<AeatCertificateKey, string> = {
     "Hautatutako ziurtagiriaren fitxategiarekin egindako kontsulta amaitu da ({time}). Ez da ezer instalatu. Horrek ez du bermatzen hurrengo bidalketa ondo joango denik.",
   "aeat_certificate.diagnosis.repair": "Panel honetan ezin da konponketarik egin.",
   "aeat_certificate.diagnosis.intro":
-    "Panel hau irekitzean ez zaio ezer bidaltzen AEATri. «Irakurri berriro» aukerak hautatutako fitxategia egiaztatzen du AEATrekin harremanetan jarri gabe. «Egiaztatu» aukerak irakurtzeko soilik den kontsulta bat bidaltzen dio AEATri. Ez du fakturarik erregistratzen eta ez du ezer instalatzen.",
+    "Panel hau irekitzean ez zaio ezer bidaltzen AEATri. «Irakurri berriro» aukerak hautatutako fitxategia egiaztatzen du AEATrekin harremanetan jarri gabe. «Egiaztatu» aukerak irakurtzeko soilik den kontsulta bat bidaltzen dio AEATri. Ez du erregistrorik bidaltzen eta ez du ezer instalatzen.",
   "aeat_certificate.diagnosis.busy": "Ziurtagiriaren fitxategia egiaztatzen…",
   "aeat_certificate.diagnosis.unavailable": "Eragiketak huts egin du, saiatu berriro.",
   "aeat_certificate.diagnosis.copy": "Kopiatu behatutako datuak",
@@ -47,7 +47,7 @@ export const eu: Record<AeatCertificateKey, string> = {
   "aeat_certificate.diagnosis.preproduction": "Aurreprodukzioa",
   "aeat_certificate.diagnosis.production": "Produkzioa",
   "aeat_certificate.diagnosis.no_candidate":
-    "Aukeratu ordezko fitxategia eta sartu haren pasahitza. Ez da inoiz instalatutako ziurtagiria erabiliko haren ordez.",
+    "Aukeratu ordezko fitxategia eta sartu haren pasahitza. Instalatutako ziurtagiria ez da inoiz haren ordez erabiliko.",
   "aeat_certificate.diagnosis.local-ready":
     "Hautatutako ziurtagiriaren fitxategiak tokiko egiaztapenak gainditu ditu. Ez da kontsultarik bidali sare bidez.",
   "aeat_certificate.diagnosis.local-finding":
@@ -153,9 +153,9 @@ export const eu: Record<AeatCertificateKey, string> = {
   "aeat_certificate.refused.aeat_http":
     "AEATk HTTP {status} errorearekin erantzun du. Oraingo ziurtagiria ez da aldatu.",
   "aeat_certificate.refused.check_failed": "Eragiketak huts egin du, saiatu berriro.",
-  "nav.fiscal_filing": "AEATra bidaltzea",
-  "fiscal_filing.title": "AEATra bidaltzea",
-  "fiscal_filing.load_error": "Ezin izan da kargatu AEATra egindako bidalketen txostena.",
+  "nav.fiscal_filing": "AEATri bidaltzea",
+  "fiscal_filing.title": "AEATri bidaltzea",
+  "fiscal_filing.load_error": "Ezin izan da kargatu AEATri egindako bidalketen txostena.",
   "fiscal_filing.read_at": "Azken irakurketa: {time}",
   "fiscal_filing.refresh": "Freskatu",
   "fiscal_filing.export": "Esportatu kasu hauek zure zerga-aholkulariarentzat",
@@ -166,9 +166,9 @@ export const eu: Record<AeatCertificateKey, string> = {
     "Waitron zerbitzari honek fakturak jaulkitzeari utzi dio identitate-gatazka batengatik.",
   "fiscal_filing.conflict.open": "Ireki gatazka konpontzeko orria",
   "fiscal_filing.conflict.reply.fiscal.huella_divergente":
-    "AEATk dagoeneko badu {number} fakturaren beste erregistro bat. Horregatik ukatu du Waitron zerbitzari honena.",
+    "AEATk dagoeneko badu {number} fakturaren beste erregistro bat. Horregatik baztertu du Waitron zerbitzari honena.",
   "fiscal_filing.conflict.reply.fiscal.duplicado_anulado":
-    "AEATk baliogabetuta dauka {number} faktura. Horregatik ukatu du Waitron zerbitzari honen erregistroa.",
+    "AEATk baliogabetuta dauka {number} faktura. Horregatik baztertu du Waitron zerbitzari honen erregistroa.",
   "fiscal_filing.conflict.lookup":
     "AEATk {state} dauka {number} faktura, eta datuak ez datoz bat Waitron zerbitzari honen erregistroarekin.",
   "fiscal_filing.conflict.lookup_unknown":
@@ -178,7 +178,7 @@ export const eu: Record<AeatCertificateKey, string> = {
   "fiscal_filing.conflict.state.Anulado": "baliogabetuta",
   "fiscal_filing.conflict.status": "Egoera AEATn",
   "fiscal_filing.conflict.reply_words": "AEATren erantzuna",
-  "fiscal_filing.conflict.fingerprint": "AEATren aztarna",
+  "fiscal_filing.conflict.fingerprint": "AEATren hatz-marka",
   "fiscal_filing.conflict.series":
     "AEATk badu {number} faktura. Waitron zerbitzari honek ez zuen jaulki.",
   "fiscal_filing.conflict.cancelled": "{number} faktura: AEATk baliogabetuta dauka.",
@@ -189,14 +189,14 @@ export const eu: Record<AeatCertificateKey, string> = {
   "fiscal_filing.state.enviando": "Bidaltzen",
   "fiscal_filing.state.aceptado": "Onartuta",
   "fiscal_filing.state.aceptado_con_errores": "Erroreekin onartuta",
-  "fiscal_filing.state.rechazado": "Ukatuta",
-  "fiscal_filing.state.detenido": "Geldiarazita",
+  "fiscal_filing.state.rechazado": "Baztertuta",
+  "fiscal_filing.state.detenido": "Atxikita",
   "fiscal_filing.state.retenido": "Alde batera utzita",
   "fiscal_filing.oldest_waiting": "Zain dagoen zaharrena",
   "fiscal_filing.last_accepted": "Onartutako azkena",
   "fiscal_filing.none": "Bat ere ez",
   "fiscal_filing.cases": "Bidalketa-kasuak",
-  "fiscal_filing.held_without_case": "Kasurik gabe geldiarazita: {count}",
+  "fiscal_filing.held_without_case": "Kasurik gabe atxikita: {count}",
   "fiscal_filing.warnings": "Abisuak",
   "fiscal_filing.warnings.none": "Ez dago abisu irekirik.",
   "fiscal_filing.warnings.bounded":
@@ -206,7 +206,7 @@ export const eu: Record<AeatCertificateKey, string> = {
     "Batera bidalitako {sent} erregistroei AEATk emandako erantzunean lerro kopurua ez zetorren bat ({lines}). Horregatik, Waitronek ez zuen lerro bakar bat ere aplikatu.",
   "fiscal_filing.warnings.reply.seen": "Ikusia: {time}",
   "fiscal_filing.warnings.reply.now":
-    "Erantzuna iritsi zenean, Waitronek erregistroak berriro bidaltzeko zain utzi zituen. Lehendik geldiarazitakoek geldirik jarraitu zuten. Bakoitzaren uneko egoera «Xehetasun teknikoak» atalean dago.",
+    "Erantzuna iritsi zenean, Waitronek erregistroak berriro bidaltzeko zain utzi zituen. Lehendik atxikitakoek atxikita jarraitu zuten. Bakoitzaren uneko egoera «Xehetasun teknikoak» atalean dago.",
   "fiscal_filing.warnings.reply.csv": "Bidalketaren kodea (CSV)",
   "fiscal_filing.warnings.reply.sent": "Bidalitako erregistroak",
   "fiscal_filing.warnings.reply.lines": "AEATren lerroak",
@@ -241,7 +241,7 @@ export const eu: Record<AeatCertificateKey, string> = {
   "fiscal_filing.case_unavailable": "Bidalketa-kasu hau jada ez dago erabilgarri.",
   "fiscal_filing.cases.bounded": "Azken {shown} kasuak, {total} guztira",
   "fiscal_filing.cases.future_date":
-    "Waitronek zuzendu ditzake etorkizuneko data izateagatik AEATk ukatutako fakturak eta zuzenketak. Faktura bada, zuk adieraziko duzu salmenta benetan noiz egin zen.",
+    "Waitronek zuzendu ditzake etorkizuneko data izateagatik AEATk baztertutako fakturak eta zuzenketak. Faktura bada, zuk adieraziko duzu salmenta benetan noiz egin zen.",
   "fiscal_filing.cases.range": "{from}–{to}, {total} guztira",
   "fiscal_filing.cases.previous": "Aurreko orria",
   "fiscal_filing.cases.next": "Hurrengo orria",
@@ -249,12 +249,12 @@ export const eu: Record<AeatCertificateKey, string> = {
   "fiscal_filing.column.invoice": "Faktura",
   "fiscal_filing.column.reason": "Arrazoia",
   "fiscal_filing.column.code": "AEATren kodea",
-  "fiscal_filing.column.held": "Atzean geldiarazita",
+  "fiscal_filing.column.held": "Atzean atxikita",
   "fiscal_filing.view": "Ikusi kasua",
   "fiscal_filing.close": "Itxi",
   "fiscal_filing.put_right.heading": "Zuzendu deskribapena",
   "fiscal_filing.put_right.intro":
-    "AEATk erregistro honetako eragiketaren deskribapena ukatu du. Deskribapena berridatzi eta zuzenketa-erregistroa bidaltzean, fakturak zenbaki eta zenbateko berak gordeko ditu.",
+    "AEATk erregistro honetako eragiketaren deskribapena baztertu du. Deskribapena berridatzi eta zuzenketa-erregistroa bidaltzean, fakturak zenbaki eta zenbateko berak gordeko ditu.",
   "fiscal_filing.put_right.aeat": "AEATren erantzuna",
   "fiscal_filing.put_right.description": "Eragiketaren deskribapena",
   "fiscal_filing.put_right.description_required": "Eragiketaren deskribapena falta da.",
@@ -267,11 +267,11 @@ export const eu: Record<AeatCertificateKey, string> = {
   "fiscal_filing.put_right.sign_in": "Hasi saioa administratzaile gisa hau zuzentzeko",
   "fiscal_filing.put_right.replace.heading": "Zuzendu",
   "fiscal_filing.put_right.replace.intro":
-    "AEATk faktura sinplifikatu hau ukatu du etorkizuneko data zuelako. Salmenta benetan noiz egin zen adieraztean, Waitronek ordezko tiket zuzentzaile bat jaulkiko du.",
+    "AEATk faktura sinplifikatu hau baztertu du etorkizuneko data zuelako. Salmenta benetan noiz egin zen adieraztean, Waitronek ordezko tiket zuzentzaile bat jaulkiko du.",
   "fiscal_filing.put_right.replace.intro_full":
-    "AEATk faktura oso hau ukatu du etorkizuneko data zuelako. Salmenta benetan noiz egin zen adieraztean, Waitronek ordezko faktura zuzentzaile bat jaulkiko du bezero beraren izenean.",
+    "AEATk faktura oso hau baztertu du etorkizuneko data zuelako. Salmenta benetan noiz egin zen adieraztean, Waitronek ordezko faktura zuzentzaile bat jaulkiko du bezero beraren izenean.",
   "fiscal_filing.put_right.replace.intro_correction":
-    "AEATk zuzenketa hau ukatu du etorkizuneko data zuelako.",
+    "AEATk zuzenketa hau baztertu du etorkizuneko data zuelako.",
   "fiscal_filing.put_right.replace.confirm_correction":
     "Waitronek berriro jaulkiko du {number} zuzenketa ({date}), gaurko datarekin ({today}).",
   "fiscal_filing.put_right.replace.day": "Salmenta benetan egin zen eguna",
@@ -288,9 +288,9 @@ export const eu: Record<AeatCertificateKey, string> = {
   "fiscal_filing.put_right.replace.undated_full":
     "Waitron zerbitzariak ezin dio orain datarik jarri ordezko fakturari. Ezin da ezer bidali.",
   "fiscal_filing.put_right.replace.order":
-    "Waitronek geldirik dituen aurreko fakturen ondoren bidaliko zaio AEATri. Ukatutako faktura bere horretan geratuko da.",
+    "Waitronek atxikita dituen aurreko fakturen ondoren bidaliko zaio AEATri. Baztertutako faktura bere horretan geratuko da.",
   "fiscal_filing.put_right.replace.order_correction":
-    "Waitronek geldirik dituen aurreko fakturen ondoren bidaliko zaio AEATri. Ukatutako zuzenketa bere horretan geratuko da.",
+    "Waitronek atxikita dituen aurreko fakturen ondoren bidaliko zaio AEATri. Baztertutako zuzenketa bere horretan geratuko da.",
   "fiscal_filing.put_right.replace.day_differs":
     "Waitron zerbitzariaren data ({server}) eta gailu honen erlojuaren araberako lokalaren data ({device}) ez datoz bat.",
   "fiscal_filing.put_right.replace.send": "Bidali ordezko tiketa",
@@ -320,12 +320,13 @@ export const eu: Record<AeatCertificateKey, string> = {
   "fiscal_filing.put_right.none.credit_unnamed":
     "Abonu honek tiket bat baliogabetu zuen faktura oso bihurtzean. Waitronek ez du jaso Zerga Agentziak bi agiriak dituela dioen baieztapenik.",
   "fiscal_filing.put_right.none.reissued":
-    "Zerga Agentziak ukatu egin du {receipt} tiketetik sortutako {invoice} faktura osoa. Waitronek ezin du zuzendu.",
+    "Zerga Agentziak baztertu egin du {receipt} tiketetik sortutako {invoice} faktura osoa. Waitronek ezin du zuzendu.",
   "fiscal_filing.refused.signed_out": "Ez duzu saioa hasi.",
   "fiscal_filing.refused.admin": "Administratzaile batek bakarrik zuzen dezake hau.",
   "fiscal_filing.refused.fresh_sign_in":
     "Denbora gehiegi igaro da saioa hasi zenuenetik. Ez da ezer bidali.",
-  "fiscal_filing.refused.clock_unconfirmed": "Waitron zerbitzaria bere ordua berretsi zain dago.",
+  "fiscal_filing.refused.clock_unconfirmed":
+    "Waitron zerbitzaria bere ordua baieztatzeko zain dago.",
   "fiscal_filing.refused.clock_unusable":
     "Waitron zerbitzariaren ordua okerra da. Ez da ezer bidali.",
   "fiscal_filing.refused.time_zone":
@@ -351,7 +352,7 @@ export const eu: Record<AeatCertificateKey, string> = {
   "fiscal_filing.refused.record_invalid":
     "Waitronek sortutako erregistroak ez du Waitronen egiaztapena gainditu. Ez da ezer bidali. Waitronen akatsa da. Kasuak irekita jarraitzen du.",
   "fiscal_filing.refused.fingerprint":
-    "Waitron zerbitzariko fakturazio-erregistroen aztarna egiaztatzeak huts egin du. Ez da ezer bidali. Waitronen akatsa da. Kasuak irekita jarraitzen du.",
+    "Waitron zerbitzariko fakturazio-erregistroen hatz-marka egiaztatzeak huts egin du. Ez da ezer bidali. Waitronen akatsa da. Kasuak irekita jarraitzen du.",
   "fiscal_filing.refused.try_again":
     "Oraingoan Waitron zerbitzariak ezin izan du erregistro berria fakturazio-erregistroei gehitu. Ez da ezer bidali.",
   "fiscal_filing.refused.setup":
@@ -373,22 +374,22 @@ export const eu: Record<AeatCertificateKey, string> = {
   "fiscal_filing.refused.correction_breakdown":
     "Tiket zuzentzailearen zerga-oinarriak eta BEZa tasa bakoitzeko batuta, batura ez dator bat tiketaren guztizkoarekin. Ez da ezer bidali.",
   "fiscal_filing.refused.taxpayer_domicile":
-    "Enpresak ez du helbide fiskalik, eta faktura osoan agertu behar du. Ez da ezer bidali. Faktura helbidearekin jaulki zen, beraz, Waitronen akatsa da. Kasuak irekita jarraitzen du.",
-  "fiscal_filing.cause.fiscal.registro_rechazado": "Ukatua",
+    "Enpresak ez du zerga-helbiderik, eta faktura osoan agertu behar du. Ez da ezer bidali. Faktura helbidearekin jaulki zen, beraz, Waitronen akatsa da. Kasuak irekita jarraitzen du.",
+  "fiscal_filing.cause.fiscal.registro_rechazado": "Baztertua",
   "fiscal_filing.cause.fiscal.aceptado_con_errores": "Erroreekin onartua",
   "fiscal_filing.cause.fiscal.anulacion_retenida": "Baliogabetzea alde batera utzita",
   "fiscal_filing.cause.fiscal.huella_divergente": "AEATk beste erregistro bat du",
   "fiscal_filing.cause.fiscal.duplicado_anulado": "AEATn baliogabetua",
   "fiscal_filing.now.fiscal.registro_rechazado":
-    "Ondorengo erregistroak bidaltzen jarraitzen da. Kode berarekin hiru aldiz jarraian ukatuz gero, etorkizuneko data batengatik izan ezean, hurrengo erregistroak geldiarazi eta lehenengoa bidaltzen saiatzen da berriro orduro.",
+    "Ondorengo erregistroak bidaltzen jarraitzen da. Kode berarekin hiru aldiz jarraian baztertuz gero, etorkizuneko data batengatik izan ezean, hurrengo erregistroak atxiki eta lehenengoa bidaltzen saiatzen da berriro orduro.",
   "fiscal_filing.now.fiscal.aceptado_con_errores":
     "AEATk erregistro hau gorde eta onartutzat jo du, goian adierazitako errorearekin.",
   "fiscal_filing.now.fiscal.anulacion_retenida":
-    "Baliogabetze hau ez da bidaliko, AEATk ukatu egin zuelako baliogabetzen duen faktura. Ez du ondorengo erregistrorik geldiarazten.",
+    "Baliogabetze hau ez da bidaliko, AEATk baztertu egin zuelako baliogabetzen duen faktura. Ez du ondorengo erregistrorik atxikitzen.",
   "fiscal_filing.now.fiscal.huella_divergente":
-    "Erregistro hau ukatu da eta ez da berriro bidaliko.",
+    "Erregistro hau baztertu da eta ez da berriro bidaliko.",
   "fiscal_filing.now.fiscal.duplicado_anulado":
-    "AEATn faktura hau baliogabetuta dago. Horregatik, erregistro hau ukatu da eta ez da berriro bidaliko.",
+    "AEATn faktura hau baliogabetuta dago. Horregatik, erregistro hau baztertu da eta ez da berriro bidaliko.",
   "fiscal_filing.now.lookup":
     "Faktura AEATn kontsultatzean aurkitu da. Kontsultak ez du aldatzen erregistro hau bidaltzeko modua.",
   "fiscal_filing.now.stopped":
@@ -408,8 +409,8 @@ export const eu: Record<AeatCertificateKey, string> = {
   "fiscal_filing.record_state.enviando": "Une honetan AEATri bidaltzen ari zaio.",
   "fiscal_filing.record_state.aceptado": "AEATk onartu du.",
   "fiscal_filing.record_state.aceptado_con_errores": "AEATk onartu du eta errore bat adierazi du.",
-  "fiscal_filing.record_state.rechazado": "AEATk ukatu du.",
-  "fiscal_filing.record_state.detenido": "Geldirik dago. Oraingoz ez da bidaliko.",
+  "fiscal_filing.record_state.rechazado": "AEATk baztertu du.",
+  "fiscal_filing.record_state.detenido": "Atxikita dago. Oraingoz ez da bidaliko.",
   "fiscal_filing.record_state.retenido": "Alde batera utzi da. Ez da bidaliko.",
   "fiscal_filing.detail.recorded": "Erregistratuta",
   "fiscal_filing.technical": "Xehetasun teknikoak",
@@ -421,15 +422,15 @@ export const eu: Record<AeatCertificateKey, string> = {
   "fiscal_filing.detail.total_value": "{total}, BEZa barne ({tax})",
   "fiscal_filing.detail.generated": "Sortuta",
   "fiscal_filing.detail.installation": "Instalazioa",
-  "fiscal_filing.detail.fingerprint": "Aztarna",
-  "fiscal_filing.detail.previous": "Aurreko aztarna",
+  "fiscal_filing.detail.fingerprint": "Hatz-marka",
+  "fiscal_filing.detail.previous": "Aurreko hatz-marka",
   "fiscal_filing.detail.then": "AEATren erantzuna kasua ireki zenean",
   "fiscal_filing.detail.latest": "AEATren azken erantzuna",
   "fiscal_filing.detail.sent": "Bidalita: {time}",
   "fiscal_filing.detail.observations": "AEATk faktura honi buruz esandakoa",
   "fiscal_filing.detail.observation": "{attempt}. saiakera, {time}: {state} {code} {description}",
   "fiscal_filing.detail.lookup": "Kontsulta, {time}. Egoera AEATn: {state}",
-  "fiscal_filing.detail.theirs": "AEATren aztarna: {fingerprint}",
-  "fiscal_filing.detail.ours": "Waitron zerbitzari honen aztarna: {fingerprint}",
+  "fiscal_filing.detail.theirs": "AEATren hatz-marka: {fingerprint}",
+  "fiscal_filing.detail.ours": "Waitron zerbitzari honen hatz-marka: {fingerprint}",
   "fiscal_filing.detail.now": "Zer gertatuko da orain?",
 };
