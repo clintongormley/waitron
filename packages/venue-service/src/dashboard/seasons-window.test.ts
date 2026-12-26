@@ -386,5 +386,7 @@ it("puts the month before the changed days in a Basque season preview", async ()
   setLocale("eu-ES");
   const el = await mount();
   await change(el, "day", "15");
-  expect(root(el).querySelector("[data-test=season-preview]")!.textContent).toMatch(/eka\.\s1–14/);
+  expect(root(el).querySelector("[data-test=season-preview]")!.textContent).toMatch(
+    /\(eka\.\s1–14\)/,
+  );
 });

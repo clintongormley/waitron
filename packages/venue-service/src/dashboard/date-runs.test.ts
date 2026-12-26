@@ -55,6 +55,6 @@ describe("formatDateRuns", () => {
 it("puts the month before both days in Basque, with or without the year", () => {
   setLocale("eu-ES");
   const days = ["2026-12-14", "2026-12-15"] as const;
-  expect.soft(formatDateRuns(days)).toMatch(/abe\.\s14–⁠15$/);
+  expect.soft(formatDateRuns(days)).toMatch(/^abe\.\s14–⁠15$/);
   expect(formatDateRuns([...days, "2027-01-02"])).toMatch(/^2026.*abe\.\s14–⁠15,/);
 });

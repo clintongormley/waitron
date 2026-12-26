@@ -1,3 +1,4 @@
+import { fallbackDateFormat } from "./i18n/galician-date-format.js";
 import { describe, expect, it, vi } from "vitest";
 import {
   browserTimeZone,
@@ -350,4 +351,14 @@ describe("a visit to come", () => {
 it("can leave out the year for one or more days", () => {
   expect.soft(formatDateRange("2026-12-07", "2026-12-07", "en", false)).toBe(kept("7_Dec"));
   expect(formatDateRange("2026-12-07", "2026-12-13", "eu-ES", false)).toBe(kept("abe._7–13"));
+});
+
+it("omits the season placeholder year only for a yearless Basque range without browser locale data", () => {
+  const range = (pattern: "shortDate" | "shortDateWithYear") =>
+    fallbackDateFormat("eu", pattern, { month: "short" })
+      .formatRangeToParts(new Date("2000-09-01"), new Date("2000-09-30"))
+      .map(({ value }) => value)
+      .join("");
+  expect(range("shortDateWithYear")).toBe("2000(e)ko ira. 1–30");
+  expect(range("shortDate")).toBe("ira. 1–30");
 });

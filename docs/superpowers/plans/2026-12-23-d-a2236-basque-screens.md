@@ -321,6 +321,7 @@ with one second left and the last-seen time on a phone.
     - apps/dashboard/src/screens/floor-plan-tables-panel.ts
     - apps/dashboard/src/screens/floor-plan-tables-panel.test.ts
     - packages/shared/src/date-time.ts
+    - packages/shared/src/i18n/galician-date-format.ts
     - packages/shared/src/date-time.test.ts
     - packages/venue-service/src/dashboard/date-runs.ts
     - packages/venue-service/src/dashboard/date-runs.test.ts

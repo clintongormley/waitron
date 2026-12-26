@@ -129,17 +129,25 @@ function dateParts(
     );
 }
 
-function rangeParts(data: typeof galician, from: Date, to: Date): DatePart[] {
+function rangeParts(
+  data: typeof galician,
+  from: Date,
+  to: Date,
+  pattern: CalendarPattern,
+): DatePart[] {
   const sameYear = from.getUTCFullYear() === to.getUTCFullYear();
   const sameMonth = sameYear && from.getUTCMonth() === to.getUTCMonth();
   const short = data.patterns.shortDate;
-  const full = data === basque ? "{year}(e)ko {month} {day}(a)" : data.patterns.shortDateWithYear;
+  const full =
+    data !== basque
+      ? data.patterns.shortDateWithYear
+      : pattern === "shortDate"
+        ? short
+        : "{year}(e)ko {month} {day}(a)";
+  const basqueStart = pattern === "shortDate" ? "{month} {day}" : "{year}(e)ko {month} {day}";
   const [start, end] =
     data === basque
-      ? [
-          sameMonth ? "{year}(e)ko {month} {day}" : full,
-          sameMonth ? "{day}" : sameYear ? short : full,
-        ]
+      ? [sameMonth ? basqueStart : full, sameMonth ? "{day}" : sameYear ? short : full]
       : [sameMonth ? "{day}" : sameYear ? short : full, full];
   return [
     ...dateParts(data, start, from, "short", "short"),
@@ -169,6 +177,6 @@ export function fallbackDateFormat(
       formatToParts(value)
         .map(({ value }) => value)
         .join(""),
-    formatRangeToParts: (from, to) => rangeParts(data, from, to),
+    formatRangeToParts: (from, to) => rangeParts(data, from, to, pattern),
   };
 }
