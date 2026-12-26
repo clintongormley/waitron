@@ -454,7 +454,7 @@ silent once the old address stops answering.
 
 The owner asked on 2026-11-10 at 17:17: “for go live we should support ARM too”. At 21:45: “arm is slow to build and can wait until we are ready to go live. backlog it for now”. Start when go-live is near.
 
-The 10 November `docker manifest inspect ghcr.io/clintongormley/waitron:main` result lists linux/amd64 and an unknown/unknown descriptor, with no arm64 entry. Image builds select `linux/amd64` in `.github/workflows/ci.yml:4475`, `:4528`, `:4547` and `.github/workflows/image-smoke.yml:144`, `:159`. The installer selects amd64 packages in `deploy/box/mkosi.conf:13` and `:24`, an amd64 repository in `deploy/box/build.sh:17`, and x86 firmware in `deploy/box/firmware-image.sh:26`.
+The 10 November `docker manifest inspect ghcr.io/clintongormley/waitron:main` result lists linux/amd64 and an unknown/unknown descriptor, with no arm64 entry. Image builds select `linux/amd64` in `.github/workflows/ci.yml:4475`, `:4528`, `:4547` and `.github/workflows/image-smoke.yml:144`, `:159`. The installer selects amd64 packages in `deploy/box/mkosi.conf:13`, an amd64 repository in `deploy/box/build.sh:17`, and amd64 start files in `deploy/box/build.sh:40-50`.
 
 Plan one multi-platform application image with arm64 smoke, and an arm64 installer that reaches setup in its emulator. Measure build cost and name the shared CI caches it competes with. Keep actual ARM hardware qualification distinct from emulator results.
 
@@ -483,13 +483,13 @@ The [network display](https://github.com/clintongormley/waitron/blob/465e5915389
 The development console shows Spanish and English together, names the checked venue and warns when its tag marks it Live; missing or unusable tags leave Live status unknown. It returns through a one-time EFI boot choice after 15 seconds. Keys pause it until 120 seconds without typing. The `existing-stick` rig completes Prepare, waits for the real startup counter to clear, and requires a continuous return with USB attached, unchanged disk hash before installed startup, unchanged chip unlock and `/health`. The graphical warning, reinstall controls and physical qualification remain open. [Return cut](https://github.com/clintongormley/waitron/blob/465e5915389b464a5d6f34937b02f777a0305ec0/docs/superpowers/plans/2026-11-11-b3-18b-firmware-return.md).
 
 **2026-11-11 development rehearsal:** the [recipe and installed boot checks](../../bench/box-installer/README.md)
-install five btrfs areas inside LUKS2 onto a second virtual disk. The first disk boot retains a recovery
+install six btrfs areas inside LUKS2 onto a second virtual disk. The first disk boot retains a recovery
 key and seals against a virtual TPM, then requests a restart with Docker stopped. Two subsequent
 chip-unlocked boots must remove the empty password and reach setup; the rig independently checks
 that the retained key opens the disk read-only. Setup hides/refuses Demo and retains Prepare, Live
 and Join or recover; the rehearsal opens Prepare’s administrator form.
-This remains an unsigned, disposable development image, with no theft-protection or release-readiness
-claim. **2026-12-26 (A2412):** the disk now has six areas, with room for two systems, and starts through
+This remains a disposable development image, with no theft-protection or release-readiness
+claim. **2026-12-26 (A2412):** the disk now has room for two systems, and starts through
 Debian's signed files; the command that updates the second system is open ([A2412](#a2412-security-fixes-for-the-boxs-own-system)).
 Secure Boot on physical machines, parent experiments (b) and (i), failure/recovery screens, key sheets,
 update resealing and real stick/box/Android checks remain release gates. B3 remains 0/6 parent slices

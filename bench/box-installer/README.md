@@ -149,8 +149,8 @@ The installed payload contains no installer writer or installer unit. Startup us
 after you complete setup; the setup-only evidence is emitted only while that route exists.
 Guest package notices are kept under `/app/third-party`.
 
-Both routes are development rehearsals in QEMU. The cases that install a disk use firmware holding
-Microsoft's keys, with Secure Boot on. The original `recipe-setup` still supplies a temporary startup
+Both routes are development rehearsals in QEMU. Every case except `recipe-setup` uses firmware holding
+Microsoft's keys, with Secure Boot on. `recipe-setup` still supplies a temporary startup
 unit and boots its kernel directly, so it does not test Secure Boot. The startup image, the start
 menu and `start.cfg` are not signed: the disk key's registers 8 and 9 cover them.
 Use only disposable disks with no venue data. A disk with an enrolled master slot can use the
