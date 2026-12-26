@@ -16,6 +16,7 @@ import { menuAppearances, published } from "../test/published-menu.js";
 import { prepareMenuAppearance } from "./customer-menu-appearance.js";
 import { renderPrintMenu } from "./customer-menu-print.js";
 import { sendCollection } from "./collection-send.js";
+import type { CustomerMenuSnapshot } from "./customer-menu-snapshot.js";
 import { mountCustomerMenu } from "./main.js";
 import "./main.css";
 
@@ -57,7 +58,7 @@ function openMenu(
     fontUrls,
     defaultLanguage = "en",
   }: {
-    order?: { place: string; label: string; pass?: string; visit?: boolean; tablePay?: boolean };
+    order?: NonNullable<CustomerMenuSnapshot["order"]>;
     address?: string;
     cloudOrigin?: string;
     fontUrls?: Record<string, string>;
@@ -6402,4 +6403,172 @@ it("keeps Our order, Pay and Call waiter through Off and reload", async () => {
   await expect.element(button("Ask for the bill")).toBeVisible();
   await page.getByRole("tab", { name: "Menu", exact: true }).click();
   expect(page.getByRole("button", { name: /^Add |^Send/ }).query()).toBeNull();
+});
+
+type VenueKind = NonNullable<CustomerMenuSnapshot["order"]>["environment"];
+
+/** A phone that opens the same address again, once the box behind it may have gone live. */
+function returningPhone(path = "/_order/collect") {
+  atPath(path);
+  localStorage.clear();
+  sessionStorage.clear();
+  onTestFinished(() => {
+    vi.restoreAllMocks();
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+  const sent: unknown[] = [];
+  const fetched = vi.spyOn(window, "fetch").mockImplementation(async (url, init) => {
+    if (url === "/_order/api/orders") {
+      sent.push(init?.body);
+      return Response.json({ error: { code: "other", params: {} } }, { status: 503 });
+    }
+    return Response.json({
+      at: "2026-12-23T23:00:00Z",
+      timeZone: "Asia/Tokyo",
+      menuVersionId: "lunch",
+      ordering: { state: "open" },
+      soldOut: { products: [], optionLabels: [] },
+      now: { readyAt: "2026-12-23T11:45:00.000Z", menuVersionId: "lunch" },
+      menus: [{ menuVersionId: "lunch", names: { en: "Lunch for guests" } }],
+      times: [],
+    });
+  });
+  const dish = { ...shareableDish, counted: true, productId: "pepper", menuItemId: "roast" };
+  const open = (environment: VenueKind, visit?: boolean) => {
+    document.querySelector("#customer-menu")?.remove();
+    document.querySelector("#customer-menu-data")?.remove();
+    return openMenu(
+      "none",
+      {},
+      { ...menu, members: [dish], ordering: { edition: "lunch", maxQuantity: 4 } },
+      undefined,
+      undefined,
+      {
+        order: {
+          place: visit ? "garden" : "collect",
+          label: "Collection",
+          ...(environment && { environment }),
+          ...(visit && { visit }),
+        },
+      },
+    );
+  };
+  return { open, sent, fetched };
+}
+
+const pendingBody = JSON.stringify({
+  submissionId: "77777777-7777-4777-8777-777777777777",
+  menuVersionId: "lunch",
+  expectedTotal: "6.50",
+  collection: { at: null, name: "Sam", email: "sam@example.org", language: "en" },
+  lines: [],
+});
+/** What the page saves when it sends an order and no answer comes. */
+function leaveOrderUnanswered() {
+  const contact = { name: "Sam", email: "sam@example.org", until: Date.now() + 300_000 };
+  sessionStorage.setItem("collection-contact", JSON.stringify(contact));
+  sessionStorage.setItem("collection-pending", pendingBody);
+}
+const viewOrder = () => page.getByRole("button", { name: /View order/ });
+const readyToOrder = () =>
+  expect.element(page.getByRole("button", { name: "Add Roast pepper" })).toBeVisible();
+
+it.each(["preproduction", undefined] as const)(
+  "a basket from practice is not shown on live (saved by a page saying %s)",
+  async (practice) => {
+    const { open } = returningPhone();
+    open(practice);
+    await page.getByRole("button", { name: "Add Roast pepper" }).click();
+    await expect.element(viewOrder()).toBeVisible();
+    localStorage.setItem(
+      "collection-last",
+      JSON.stringify({ name: "Sam", email: "", entries: [] }),
+    );
+    open("production");
+    await readyToOrder();
+    expect(viewOrder().query()).toBeNull();
+    expect(localStorage.getItem("collection-last")).toBeNull();
+  },
+);
+
+it("an unanswered practice order is not sent to live", async () => {
+  const { open, sent } = returningPhone();
+  open("preproduction");
+  leaveOrderUnanswered();
+  open("production");
+  expect(sent).toEqual([]);
+  await readyToOrder();
+  expect(sent).toEqual([]);
+});
+
+it("a second tab drops its own practice order after the first tab opened live", async () => {
+  const { open, sent } = returningPhone();
+  open("preproduction");
+  leaveOrderUnanswered();
+  const secondTab = Object.entries(sessionStorage);
+  open("production");
+  sessionStorage.clear();
+  for (const [key, value] of secondTab) sessionStorage.setItem(key, value);
+  open("production");
+  expect(sent).toEqual([]);
+  await readyToOrder();
+  expect(sent).toEqual([]);
+});
+
+it("keeps the basket when the venue is the same", async () => {
+  const { open } = returningPhone();
+  open("production");
+  await page.getByRole("button", { name: "Add Roast pepper" }).click();
+  await expect.element(viewOrder()).toBeVisible();
+  open("production");
+  await expect.element(viewOrder()).toBeVisible();
+});
+
+it("sends an unanswered order again when the venue is the same", async () => {
+  const { open, sent } = returningPhone();
+  open("production");
+  leaveOrderUnanswered();
+  open("production");
+  await expect.poll(() => sent[0]).toBe(pendingBody);
+});
+
+it("leaves a saved table visit alone", async () => {
+  const code = "a".repeat(22);
+  const { open, fetched } = returningPhone("/_order/t/" + code);
+  vi.spyOn(PerformanceNavigationTiming.prototype, "type", "get").mockReturnValue("reload");
+  sessionStorage.setItem("guest-visit:" + code, "practice-pass");
+  open("preproduction", true);
+  open("production", true);
+  await expect.poll(() => fetched.mock.calls.length).toBeGreaterThan(0);
+  expect(sessionStorage.getItem("guest-visit:" + code)).toBe("practice-pass");
+  expect(fetched.mock.calls.map(([url]) => url)).not.toContain("/_order/api/visits");
+});
+
+it("changes nothing on a page with no stamp", async () => {
+  const { open } = returningPhone();
+  open("preproduction");
+  await page.getByRole("button", { name: "Add Roast pepper" }).click();
+  await expect.element(viewOrder()).toBeVisible();
+  for (const environment of [undefined, "preproduction"] as const) {
+    open(environment);
+    await expect.element(viewOrder()).toBeVisible();
+  }
+});
+
+it("keeps the order of an emailed link opened on live after practice", async () => {
+  const { open } = returningPhone();
+  open("preproduction");
+  history.replaceState(null, "", "/_order/o/live-order-key");
+  open("production");
+  expect(sessionStorage.getItem("collection-order-key")).toBe("live-order-key");
+});
+
+it("still opens the menu when the browser refuses storage", async () => {
+  const { open } = returningPhone();
+  vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+    throw new DOMException("denied", "SecurityError");
+  });
+  open("production");
+  await readyToOrder();
 });

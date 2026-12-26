@@ -34,6 +34,7 @@ import { tableRefusal } from "./customer-menu-page-basket.js";
 import { pendingTableOrder, sendTableOrder, tableDecision } from "./guest-table-send.js";
 import { applySnapshot, watchAvailability, watchPage } from "./customer-menu-live.js";
 import { guestVisit } from "./guest-visit.js";
+import { dropOtherEnvironment } from "./saved-environment.js";
 import type { CustomerMenuSnapshot } from "./customer-menu-snapshot.js";
 
 function paymentMessage(payment: PaymentStatus | undefined, text: Record<string, string>) {
@@ -125,6 +126,7 @@ export function mountCustomerMenu(doc: Document, previousOrder?: string): void {
     | { venue?: CustomerMenuSnapshot; payment: PaymentStatus & { paymentId: string } };
   if ("payment" in snapshot) return paymentReturn(main, snapshot.payment, false, snapshot.venue);
   const { order, menu } = snapshot;
+  dropOtherEnvironment(order?.environment);
   if (order?.place === "collect" && !order.pass && location.pathname.startsWith("/_order/o/")) {
     const key = location.pathname.slice("/_order/o/".length);
     history.replaceState(null, "", "/_order/collect" + location.hash);
