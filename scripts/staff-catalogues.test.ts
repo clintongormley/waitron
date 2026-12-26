@@ -1923,9 +1923,19 @@ const topics: {
     base: dashboardUsersAndAccessRoles(dashboardGalician),
   },
   {
+    name: "Basque dashboard Hours and My schedule",
+    english: dashboardHours(dashboardEnglish),
+    base: dashboardHours(dashboardCatalogues["eu-ES"] ?? {}),
+  },
+  {
     name: "Galician dashboard Hours and My schedule",
     english: dashboardHours(dashboardEnglish),
     base: dashboardHours(dashboardGalician),
+  },
+  {
+    name: "Basque dashboard People refusals",
+    english: dashboardPeopleCodeText("en"),
+    base: dashboardPeopleCodeText("eu-ES"),
   },
   {
     name: "Galician dashboard People refusals",
@@ -2163,14 +2173,29 @@ const topics: {
     base: localizedCodeText(MEDIA_CODE_MESSAGES, "gl-ES"),
   },
   {
+    name: "Basque Staffing",
+    english: STAFFING_STRINGS.en,
+    base: STAFFING_STRINGS["eu-ES"] ?? {},
+  },
+  {
     name: "Galician Staffing",
     english: STAFFING_STRINGS.en,
     base: STAFFING_STRINGS["gl-ES"],
   },
   {
+    name: "Basque Staffing refusals",
+    english: localizedCodeText(STAFFING_CODE_MESSAGES, "en"),
+    base: localizedCodeText(STAFFING_CODE_MESSAGES, "eu-ES"),
+  },
+  {
     name: "Galician Staffing refusals",
     english: localizedCodeText(STAFFING_CODE_MESSAGES, "en"),
     base: localizedCodeText(STAFFING_CODE_MESSAGES, "gl-ES"),
+  },
+  {
+    name: "Basque Workforce navigation",
+    english: WORKFORCE_STRINGS.en,
+    base: WORKFORCE_STRINGS["eu-ES"] ?? {},
   },
   {
     name: "Galician Workforce navigation",
@@ -2989,7 +3014,7 @@ function dashboardHours(strings: Strings): Strings {
   );
 }
 
-function dashboardPeopleCodeText(locale: "en" | "gl-ES"): Strings {
+function dashboardPeopleCodeText(locale: "en" | "gl-ES" | "eu-ES"): Strings {
   return localizedCodeText(
     Object.fromEntries(
       Object.entries(dashboardCodes).filter(([code]) =>
@@ -4063,7 +4088,8 @@ it.each([
   "cover_submit",
   "absences_empty",
   "absence_to_before_from",
-] as const)("shares the Galician My schedule wording for %s", (key) => {
+] as const)("shares the Galician and Basque My schedule wording for %s", (key) => {
+  expect(dashboardText(`myschedule.${key}`, "eu-ES")).toBe(tillText(`schedule.${key}`, "eu-ES"));
   expect(dashboardText(`myschedule.${key}`, "gl-ES")).toBe(tillText(`schedule.${key}`, "gl-ES"));
 });
 
@@ -4483,4 +4509,15 @@ it("keeps the Basque deferred payment name from Tables through Find", () => {
 it("keeps a proposed total and a requested time distinct from current values", () => {
   expect.soft(tillText("adjust.bill_goes", "eu-ES")).toContain("geratuko da");
   expect(hoursText("eu-ES", "hours.asked_to_change_time")).toContain("ordu berri");
+});
+
+it("names the same set menus, handover intervals and kitchen stations across Basque screens", () => {
+  const words = dashboardCatalogues["eu-ES"];
+  expect.soft(words["sales.set_menus"]).toBe(words["nav.set_menus"]);
+  expect
+    .soft(words["handover_warning.check"].toLowerCase())
+    .toContain(words["nav.handover_intervals"].toLowerCase());
+  expect(STAFFING_STRINGS["eu-ES"]["staffing.role.place_station"]).toContain(
+    words["overview.overdue_col_station"].toLowerCase(),
+  );
 });

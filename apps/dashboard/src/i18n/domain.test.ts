@@ -163,12 +163,14 @@ it("resolves an allergen code to Spanish and English, unknown code raw", () => {
 });
 
 it("names every absence kind, raw fallback for an unknown token (roster slice 2)", () => {
+  expect(absenceKindName("holiday", "eu-ES")).toBe("Oporrak");
   expect(absenceKindName("holiday", "es")).toBe("Vacaciones");
   expect(absenceKindName("sick_leave", "en")).toBe("Sick leave");
   expect(absenceKindName("unknown_kind", "es")).toBe("unknown_kind");
 });
 
 it("names every absence status, raw fallback for an unknown token (staff portal)", () => {
+  expect(absenceStatusName("requested", "eu-ES")).toBe("Eskatuta");
   expect(absenceStatusName("requested", "es")).toBe("Solicitada");
   expect(absenceStatusName("approved", "es")).toBe("Aprobada");
   expect(absenceStatusName("rejected", "en")).toBe("Rejected");
@@ -177,14 +179,18 @@ it("names every absence status, raw fallback for an unknown token (staff portal)
 
 it("names every swap status, raw fallback for an unknown token (staff portal)", () => {
   expect(swapStatusName("requested", "es")).toBe("Solicitado");
+  expect(swapStatusName("accepted", "eu-ES")).toBe("Lankideak onartuta");
   expect(swapStatusName("accepted", "es")).toBe("Aceptado");
+  expect(swapStatusName("approved", "eu-ES")).toBe("Onartuta");
   expect(swapStatusName("approved", "es")).toBe("Aprobado");
   expect(swapStatusName("rejected", "en")).toBe("Rejected");
   expect(swapStatusName("unknown_status", "es")).toBe("unknown_status");
 });
 
 it("names both swap directions, raw fallback for an unknown token (staff portal)", () => {
+  expect(swapDirectionName("offered_to_me", "eu-ES")).toBe("Niri eskainita");
   expect(swapDirectionName("offered_to_me", "es")).toBe("Me lo ofrecen");
+  expect(swapDirectionName("requested_by_me", "eu-ES")).toBe("Nik eskatuta");
   expect(swapDirectionName("requested_by_me", "es")).toBe("Lo pido yo");
   expect(swapDirectionName("offered_to_me", "en")).toBe("Offered to me");
   expect(swapDirectionName("sideways", "es")).toBe("sideways");

@@ -275,12 +275,14 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": galicianSignInAndShell["zone_repair.not_needed"],
   },
   "attendance.state_changed": {
+    "eu-ES": "Bertaratze-erregistroa aldatu egin da.",
     "ca-ES": "El registre de jornada ha canviat.",
     en: "The attendance record changed.",
     es: "El registro de horas ha cambiado.",
     "gl-ES": "O rexistro da xornada cambiou.",
   },
   "correction.not_pending": {
+    "eu-ES": "Eskaera hau aldatu da.",
     "ca-ES": "Aquesta sol·licitud ha canviat.",
     "ca-ES-valencia": "Esta sol·licitud ha canviat.",
     en: "This request has changed.",
@@ -288,6 +290,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Esta solicitude cambiou.",
   },
   "correction.not_permitted": {
+    "eu-ES": "Ezin duzu aldaketa hau baimendu.",
     "ca-ES": "No pots autoritzar aquest canvi.",
     "ca-ES-valencia": "No pots autoritzar este canvi.",
     en: "You cannot authorise this change.",
@@ -295,6 +298,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Non tes permiso para autorizar este cambio.",
   },
   "correction.invalid": {
+    "eu-ES": "Ordu horiek ezin zaizkio aplikatu oraingo erregistroari.",
     "ca-ES": "Aquestes hores no es poden aplicar al registre de jornada actual.",
     "ca-ES-valencia": "Estes hores no es poden aplicar al registre de jornada actual.",
     en: "These times cannot be applied to the current attendance record.",
@@ -302,6 +306,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Estas horas non se poden aplicar ao rexistro actual.",
   },
   "correction.target_not_found": {
+    "eu-ES": "Ezin izan da ordu-erregistro hau aurkitu.",
     "ca-ES": "No s’ha trobat aquest fitxatge.",
     "ca-ES-valencia": "No s’ha trobat este fitxatge.",
     en: "This time entry could not be found.",
@@ -309,6 +314,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Non se atopou esta fichaxe.",
   },
   "attendance.not_pending": {
+    "eu-ES": "Galdera honek jada ez du erantzunik behar.",
     "ca-ES": "Aquesta pregunta ja no necessita resposta.",
     "ca-ES-valencia": "Esta pregunta ja no necessita resposta.",
     en: "This question no longer needs an answer.",
@@ -2393,6 +2399,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Este tipo de imaxe non é compatible.",
   },
   "roster.draft_exists": {
+    "eu-ES": "Aste horretarako zirriborro bat badago jada.",
     "ca-ES": "Ja hi ha un esborrany per a aquesta setmana.",
     "ca-ES-valencia": "Ja hi ha un esborrany per a esta setmana.",
     en: "A draft already exists for that week",
@@ -2400,6 +2407,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Xa hai un borrador para esa semana.",
   },
   "roster.not_draft": {
+    "eu-ES": "Aste hori argitaratuta dago jada.",
     "ca-ES": "L’horari d’aquesta setmana ja està publicat.",
     "ca-ES-valencia": "L’horari d’esta setmana ja està publicat.",
     en: "That week is already published",
@@ -2407,12 +2415,14 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Esa semana xa está publicada.",
   },
   "roster.not_found": {
+    "eu-ES": "Ezin izan da txanden egutegi hori aurkitu.",
     "ca-ES": "No s’ha trobat l’horari.",
     en: "That roster could not be found",
     es: "No se ha encontrado ese cuadrante",
     "gl-ES": "Non se atopou ese cadro de quendas.",
   },
   "roster.already_published": {
+    "eu-ES": "Txanden egutegi hori argitaratuta dago jada.",
     "ca-ES": "Aquest horari ja està publicat.",
     "ca-ES-valencia": "Este horari ja està publicat.",
     en: "That roster is already published",
@@ -2420,6 +2430,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Ese cadro de quendas xa está publicado.",
   },
   "roster.period_already_published": {
+    "eu-ES": "Aste horren beste bertsio bat argitaratu berri da.",
     "ca-ES": "S’acaba de publicar una altra versió de l’horari d’aquesta setmana.",
     "ca-ES-valencia": "S’acaba de publicar una altra versió de l’horari d’esta setmana.",
     en: "Another version of that week was just published",
@@ -2427,6 +2438,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Acaba de publicarse outra versión desa semana.",
   },
   "shift.not_found": {
+    "eu-ES": "Ezin izan da txanda hori aurkitu.",
     "ca-ES": "No s’ha trobat aquest torn.",
     "ca-ES-valencia": "No s’ha trobat este torn.",
     en: "That shift could not be found",
@@ -2434,18 +2446,21 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Non se atopou esa quenda.",
   },
   "shift.invalid": {
+    "eu-ES": "Txandaren orduak ez dira baliozkoak.",
     "ca-ES": "Les hores del torn no són vàlides.",
     en: "The shift times are invalid.",
     es: "Las horas del turno no son válidas.",
     "gl-ES": "As horas da quenda non son válidas.",
   },
   "convenio.not_found": {
+    "eu-ES": "Lokaleko lanaldi-arauak konfiguratu gabe daude.",
     "ca-ES": "El local no té configurades les normes de jornada laboral.",
     en: "The venue’s working-time rules have not been set up.",
     es: "Las reglas de jornada del local no están configuradas.",
     "gl-ES": "As normas da xornada laboral deste local aínda non están configuradas.",
   },
   "swap.not_found": {
+    "eu-ES": "Ezin izan da truke hori aurkitu.",
     "ca-ES": "No s’ha trobat aquest canvi de torn.",
     "ca-ES-valencia": "No s’ha trobat este canvi de torn.",
     en: "That swap could not be found",
@@ -2453,6 +2468,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Non se atopou ese cambio de quenda.",
   },
   "swap.not_decidable": {
+    "eu-ES": "Jada ezin da truke horri buruzko erabakirik hartu.",
     "ca-ES": "Ja no es pot decidir sobre aquest canvi de torn.",
     "ca-ES-valencia": "Ja no es pot decidir sobre este canvi de torn.",
     en: "That swap can no longer be decided.",
@@ -2460,6 +2476,8 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Xa non se pode decidir sobre ese cambio de quenda.",
   },
   "swap.not_permitted": {
+    "eu-ES":
+      "Zure txandak bakarrik eskain ditzakezu eta zuri eskainitako trukeak bakarrik onar ditzakezu.",
     "ca-ES": "Només pots oferir els teus torns i acceptar els canvis que t’han ofert.",
     "ca-ES-valencia": "Només pots oferir els teus torns i acceptar els canvis que t’han oferit.",
     en: "You can only offer your own shifts, and accept only swaps offered to you",
@@ -2467,6 +2485,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Só podes ofrecer as túas quendas e aceptar os cambios que che ofrezan.",
   },
   "swap.return_shift_not_owned": {
+    "eu-ES": "Trukean eskainitako txanda ez da lankide horrena.",
     "ca-ES": "El torn que s’ofereix a canvi no és d’aquest company o companya.",
     "ca-ES-valencia": "El torn que s’oferix a canvi no és d’este company o companya.",
     en: "The shift offered in return is not that colleague's. Choose one of their shifts",
@@ -2474,6 +2493,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "A quenda ofrecida a cambio non pertence a esa persoa.",
   },
   "swap.shift_unavailable": {
+    "eu-ES": "Txanda honen ordutegia aldatzen ari dira.",
     "ca-ES": "S’està modificant l’horari d’aquest torn.",
     "ca-ES-valencia": "S’està modificant l’horari d’este torn.",
     en: "The rota for this shift is being changed.",
@@ -2481,6 +2501,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "O cadro desta quenda está a cambiar.",
   },
   "swap.not_acceptable": {
+    "eu-ES": "Truke hori jada ezin da onartu.",
     "ca-ES": "Aquest canvi de torn ja no es pot acceptar.",
     "ca-ES-valencia": "Este canvi de torn ja no es pot acceptar.",
     en: "That swap can no longer be accepted.",
@@ -2488,12 +2509,14 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Xa non se pode aceptar ese cambio de quenda.",
   },
   "absence.not_found": {
+    "eu-ES": "Ezin izan da lanetik kanpoko egun horien eskaera aurkitu.",
     "ca-ES": "No s’ha trobat l’absència.",
     en: "That absence could not be found",
     es: "No se ha encontrado esa ausencia",
     "gl-ES": "Non se atopou esa ausencia.",
   },
   "absence.overlaps": {
+    "eu-ES": "Dagoeneko badituzu lanetik kanpoko egunak data horietan.",
     "ca-ES": "Aquesta absència se solapa amb una altra que ja tens.",
     "ca-ES-valencia": "Esta absència se solapa amb una altra que ja tens.",
     en: "That time off overlaps time off you already have",
@@ -2501,6 +2524,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Esa ausencia coincide con outra que xa tes.",
   },
   "absence.invalid": {
+    "eu-ES": "Lanetik kanpoko egunen datak ez dira baliozkoak.",
     "ca-ES": "Les dates de l’absència no són vàlides.",
     en: "The time-off dates are invalid.",
     es: "Las fechas de la ausencia no son válidas.",

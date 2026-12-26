@@ -22,4 +22,8 @@ export {
   type TillUse,
 } from "@waitron/workforce/attendance-correction-dialog";
 export { AttendanceQuestions } from "@waitron/workforce/attendance-questions";
-export { galicianScheduleWords, hoursText } from "@waitron/workforce/hours-strings";
+export {
+  basqueScheduleWords,
+  galicianScheduleWords,
+  hoursText,
+} from "@waitron/workforce/hours-strings";

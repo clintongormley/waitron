@@ -65,7 +65,7 @@ export const basqueSales = {
   "sales.uncategorised": "Kategoriarik gabe",
   "sales.not_recorded": "Erregistratu gabe",
   "sales.payments_on_account": "Aurrerakinak",
-  "sales.set_menus": "Menuak",
+  "sales.set_menus": basqueSignInAndShell["nav.set_menus"],
   "sales.custom_items": "Artikulu pertsonalizatuak",
   "sales.no_category_recorded": "Kategoria ezezaguna",
   "sales.gross_incomplete":
@@ -115,6 +115,6 @@ export const basqueSales = {
     "Beste zerbitzari nagusi batetik itzulitako fakturak daude. Abisu hau ez dago hemen hautatutako daten mende. Ez gehitu zerrendako zenbatekoak txostenetako guztizkoei.",
   "handover_warning.unavailable":
     "Ezin izan da zerbitzari-aldaketaren egoera egiaztatu. Baliteke beste zerbitzari bateko salmentak falta izatea.",
-  "handover_warning.check": "Egiaztatu zerbitzari-aldaketaren denbora-tarteak",
+  "handover_warning.check": "Egiaztatu eskualdatze-tarteak",
   "handover_warning.refresh": "Eguneratu zerbitzari-aldaketaren egoera",
 } satisfies Partial<Record<StringKey, string>>;

@@ -187,6 +187,7 @@ Keep [Formats](../../../DESIGN.md#formats) and [Patterns](../../../DESIGN.md#pat
     - apps/dashboard/src/screens/staff-screen.test.ts
     - apps/dashboard/src/widgets/person-edit.access-roles.test.ts
     - apps/till/src/i18n/help-strings.ts
+    - apps/till/src/i18n/strings/shifts-eu.ts
     - packages/dashboard-kit/src/i18n*.ts
     - packages/dashboard-kit/src/strings.ts
     - packages/dashboard-kit/src/table-strings.test.ts
@@ -197,6 +198,7 @@ Keep [Formats](../../../DESIGN.md#formats) and [Patterns](../../../DESIGN.md#pat
     - packages/shared/src/i18n/person-list-labels*.ts
     - packages/identity/src/staff.paging.test.ts
     - packages/workforce/src/dashboard/strings.ts
+    - packages/workforce/src/hours-ui/strings.ts
     - packages/staffing/src/dashboard/strings.ts
     - packages/staffing/src/dashboard/rota-screen.test.ts
     - packages/dashboard-modules/src/hours-ui.ts

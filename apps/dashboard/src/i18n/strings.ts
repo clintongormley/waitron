@@ -60,6 +60,7 @@ import { basqueOverview } from "./strings/overview-eu.js";
 import { galicianOverview } from "./strings/overview-gl.js";
 import { basqueProfile } from "./strings/profile-eu.js";
 import { galicianProfile } from "./strings/profile-gl.js";
+import { basqueHours } from "./strings/hours-eu.js";
 import { galicianHours } from "./strings/hours-gl.js";
 import { galicianSales } from "./strings/sales-gl.js";
 import { basqueUsersAndAccessRoles } from "./strings/users-and-access-roles-eu.js";
@@ -11216,6 +11217,7 @@ export const regionalDashboardCatalogues = {
     ...basqueOverview,
     ...basqueOrders,
     ...basqueSales,
+    ...basqueHours,
   },
   "gl-ES": {
     ...galicianSignInAndShell,

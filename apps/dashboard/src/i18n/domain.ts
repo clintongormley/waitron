@@ -70,30 +70,85 @@ const ALLERGEN_KIND_NAMES: NameTable = {
 };
 
 const ABSENCE_KIND_NAMES: NameTable = {
-  holiday: { en: "Holiday", es: "Vacaciones", "ca-ES": "Vacances", "gl-ES": "Vacacións" },
-  sick_leave: { en: "Sick leave", es: "Baja", "ca-ES": "Baixa mèdica", "gl-ES": "Baixa médica" },
-  leave: { en: "Leave", es: "Permiso", "ca-ES": "Permís", "gl-ES": "Permiso" },
+  holiday: {
+    en: "Holiday",
+    es: "Vacaciones",
+    "ca-ES": "Vacances",
+    "eu-ES": "Oporrak",
+    "gl-ES": "Vacacións",
+  },
+  sick_leave: {
+    en: "Sick leave",
+    es: "Baja",
+    "ca-ES": "Baixa mèdica",
+    "eu-ES": "Gaixotasunagatiko baja",
+    "gl-ES": "Baixa médica",
+  },
+  leave: { en: "Leave", es: "Permiso", "ca-ES": "Permís", "eu-ES": "Baimena", "gl-ES": "Permiso" },
   unpaid: {
     en: "Unpaid leave",
     es: "Permiso sin sueldo",
     "ca-ES": "Permís sense sou",
+    "eu-ES": "Soldatarik gabeko baimena",
     "gl-ES": "Permiso sen soldo",
   },
 };
 
 // Feminine agreement: "ausencia" is feminine.
 const ABSENCE_STATUS_NAMES: NameTable = {
-  requested: { en: "Requested", es: "Solicitada", "ca-ES": "Sol·licitada", "gl-ES": "Solicitada" },
-  approved: { en: "Approved", es: "Aprobada", "ca-ES": "Aprovada", "gl-ES": "Aprobada" },
-  rejected: { en: "Rejected", es: "Rechazada", "ca-ES": "Rebutjada", "gl-ES": "Rexeitada" },
+  requested: {
+    en: "Requested",
+    es: "Solicitada",
+    "ca-ES": "Sol·licitada",
+    "eu-ES": "Eskatuta",
+    "gl-ES": "Solicitada",
+  },
+  approved: {
+    en: "Approved",
+    es: "Aprobada",
+    "ca-ES": "Aprovada",
+    "eu-ES": "Onartuta",
+    "gl-ES": "Aprobada",
+  },
+  rejected: {
+    en: "Rejected",
+    es: "Rechazada",
+    "ca-ES": "Rebutjada",
+    "eu-ES": "Baztertuta",
+    "gl-ES": "Rexeitada",
+  },
 };
 
 // Masculine agreement: "cambio" is masculine.
 const SWAP_STATUS_NAMES: NameTable = {
-  requested: { en: "Requested", es: "Solicitado", "ca-ES": "Sol·licitat", "gl-ES": "Solicitado" },
-  accepted: { en: "Accepted", es: "Aceptado", "ca-ES": "Acceptat", "gl-ES": "Aceptado" },
-  approved: { en: "Approved", es: "Aprobado", "ca-ES": "Aprovat", "gl-ES": "Aprobado" },
-  rejected: { en: "Rejected", es: "Rechazado", "ca-ES": "Rebutjat", "gl-ES": "Rexeitado" },
+  requested: {
+    en: "Requested",
+    es: "Solicitado",
+    "ca-ES": "Sol·licitat",
+    "eu-ES": "Eskatuta",
+    "gl-ES": "Solicitado",
+  },
+  accepted: {
+    en: "Accepted",
+    es: "Aceptado",
+    "ca-ES": "Acceptat",
+    "eu-ES": "Lankideak onartuta",
+    "gl-ES": "Aceptado",
+  },
+  approved: {
+    en: "Approved",
+    es: "Aprobado",
+    "ca-ES": "Aprovat",
+    "eu-ES": "Onartuta",
+    "gl-ES": "Aprobado",
+  },
+  rejected: {
+    en: "Rejected",
+    es: "Rechazado",
+    "ca-ES": "Rebutjat",
+    "eu-ES": "Baztertuta",
+    "gl-ES": "Rexeitado",
+  },
 };
 
 const SWAP_DIRECTION_NAMES: NameTable = {
@@ -102,12 +157,14 @@ const SWAP_DIRECTION_NAMES: NameTable = {
     es: "Me lo ofrecen",
     "ca-ES": "Me l’ofereixen",
     "ca-ES-valencia": "Me l’oferixen",
+    "eu-ES": "Niri eskainita",
     "gl-ES": "Ofrécenmo",
   },
   requested_by_me: {
     en: "Requested by me",
     es: "Lo pido yo",
     "ca-ES": "L’he sol·licitat jo",
+    "eu-ES": "Nik eskatuta",
     "gl-ES": "Soliciteino eu",
   },
 };

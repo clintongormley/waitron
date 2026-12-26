@@ -70,13 +70,16 @@ async function choose(screen: RotaScreen, view: "Week" | "Month") {
   await page.elementLocator(control(screen)).getByRole("radio", { name: view }).click();
 }
 
-it("shows Galician week and month choices on the rota", async () => {
-  const { screen } = await mount("/rota", managers, rotaWeek, "gl-ES");
+it.each([
+  ["gl-ES", "Semana", "Mes"],
+  ["eu-ES", "Astea", "Hilabetea"],
+])("shows week and month choices on the rota in %s", async (locale, weekLabel, monthLabel) => {
+  const { screen } = await mount("/rota", managers, rotaWeek, locale);
   await expect
-    .element(page.elementLocator(control(screen)).getByRole("radio", { name: "Semana" }))
+    .element(page.elementLocator(control(screen)).getByRole("radio", { name: weekLabel }))
     .toBeVisible();
   await expect
-    .element(page.elementLocator(control(screen)).getByRole("radio", { name: "Mes" }))
+    .element(page.elementLocator(control(screen)).getByRole("radio", { name: monthLabel }))
     .toBeVisible();
 });
 
