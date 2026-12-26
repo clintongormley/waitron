@@ -458,3 +458,66 @@ it.each(["refused", "left", "left late", "sent"])("Remove sends nothing: save %s
   if (how === "refused")
     expect(appRefusal(order.el)).toMatchTextContent("Request unsuccessful, please try again.");
 });
+
+it("Remove keeps a dish added while the kitchen note is being saved", async () => {
+  const order = await savedOrder();
+  let noted!: (note: object) => void;
+  order.api.setKitchenNote = vi.fn(() => new Promise<never>((go) => (noted = go as never)));
+  order.store.kitchenNote = "no nuts";
+  order.drop();
+  await order.press();
+  order.add();
+  noted({ scope: { workingOrderId: "wo-1" }, note: "no nuts", revision: 1, ownerRevision: 4 });
+  for (await flush(order.el, 12); order.waiting.length > 0;) await order.answer();
+  expect([order.calls, order.shown()]).toEqual([
+    ["save", "remove"],
+    [steak, flan],
+  ]);
+});
+
+it("Remove takes no dish while the managers who may approve it are read", async () => {
+  const order = await savedOrder();
+  let managers!: (list: never[]) => void;
+  order.api.listApprovers = vi.fn(() => new Promise<never[]>((go) => (managers = go)));
+  await order.press();
+  await order.answer(
+    Promise.reject({
+      code: "adjustment.approval_required",
+      approval: "limit",
+      discounts: [{ discountId: "d-50", reasonId: "r", takes: "50.00", over: "20.00" }],
+    }),
+  );
+  expect(order.api.listApprovers).toHaveBeenCalledOnce();
+  order.add();
+  expect(order.shown()).toEqual([steak, beer]);
+  managers([]);
+  await flush(order.el, 12);
+  order.add();
+  expect(order.shown()).toEqual([steak, beer, flan]);
+});
+
+it.each(["new", "saved"])("Leaving for a %s order mid-Remove, it takes dishes", async (how) => {
+  const order = await savedOrder();
+  const [first] = order.store.lines;
+  order.add();
+  await order.press();
+  if (how === "new") order.store.clear();
+  else order.store.loadFrom("wo-2", []);
+  order.store.addProduct(first!.product, "1");
+  expect(order.shown()).toEqual([steak]);
+});
+
+it.each(["cancelled", "agreed"])("Remove whose save asks of a late send, %s", async (how) => {
+  const order = await savedOrder();
+  order.add();
+  await order.press();
+  const menus = [{ menuId: "m-1", periodName: "Lunch" }];
+  const late = { menus, menuItemIds: ["offer-flan"], timeZone: "Europe/Madrid" };
+  await order.answer(Promise.reject({ code: "menu_period.ended", ...late }));
+  const dialog = order.el.shadowRoot!.querySelector("till-late-send-dialog")!;
+  expect(removeOf(order.row()!).disabled).toBe(false);
+  dialog.dispatchEvent(new CustomEvent(`wt-late-send-${how}`, { bubbles: true, composed: true }));
+  for (await flush(order.el, 12); order.waiting.length > 0;) await order.answer();
+  expect(order.calls).toEqual(how === "cancelled" ? [] : ["save", "remove"]);
+  expect(order.shown()).toEqual([steak, beer, flan]);
+});

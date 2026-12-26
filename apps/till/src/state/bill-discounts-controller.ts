@@ -41,8 +41,7 @@ export interface DiscountRemoval {
   /** Reads the bill again, as after a comp. */
   reread: () => Promise<unknown>;
   lockEdits?: () => () => void;
-  /** Set while that bill holds unsaved changes: saves them, then runs `saved` once they are stored
-   * and read again. A save that stops to ask runs it after the answer, with this promise ended. */
+  /** Saves the bill's changes, reads it again, then runs `saved`; unset when it has none. */
   save?: ((saved: () => void) => Promise<void>) | undefined;
 }
 
@@ -443,6 +442,7 @@ export class BillDiscountsController implements ReactiveController {
         return false;
       }
       const limit = limited(TABLE_REQUEST_LIMIT_MS);
+      const unlock = removal.lockEdits?.();
       let authorizers: StaffMember[];
       try {
         authorizers = await removal.api.listApprovers("adjustment.approve", {
@@ -453,6 +453,7 @@ export class BillDiscountsController implements ReactiveController {
         return false;
       } finally {
         limit.done();
+        unlock?.();
       }
       if (!removal.current()) return false;
       return await new Promise<boolean>((settle) => {

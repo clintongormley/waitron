@@ -824,6 +824,7 @@ export class TillCounterPlacement {
 
   readonly saveThen = async (move: () => void) => {
     const detail: parking.HoldDetail = { move, reread: true };
+    if (!(await this.options.counterKitchenNote.flush())) return;
     if (!this.options.placing() && !this.options.submitting() && !this.options.store.editsLocked)
       await this.hold(new CustomEvent("park-order", { detail }));
   };
