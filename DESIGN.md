@@ -4622,17 +4622,25 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   above Pay, and the amount, tip and email are emptied: "The restaurant’s clock hasn’t been
   confirmed.", "The restaurant’s clock is wrong.", "A payment on this bill is being corrected.",
   "This bill exceeds the limit for a simplified invoice." or "A discount on this bill no longer
-  applies." Any other reason it knows, such as a full disk or a reopened bill, says "Request
-  unsuccessful, please try again." A payment that was cancelled or ran out of time says "Payment
-  cancelled" there, and one that was returned says "Payment refunded", collection's words. When the
-  box cannot tell what became of a payment, the waiting page stays (the watcher, 25 Dec 2026 00:20;
-  not an owner decision). **Paid** shows the menu's own name or logo in the heading face, "Paid
-  €25.50", where an emailed receipt went, nothing about a receipt when none was asked for, "Still to
-  pay at Table 7" while money is owed, and **Back to our order** in the bar at the foot, outlined
-  and worded in the main colour. Not shown to the owner, and not owner decisions: the errors, the
-  refusals, the cancelled and refunded lines, the greyed Pay, the changed sum, the two lines in
-  place of Pay, Pay left out during a card reader payment, the waiting page and its refused card,
-  the rows on **Our order** after a part payment, and the wide layout.
+  applies." Whether guests can pay by phone is one choice for the whole restaurant. It starts off,
+  and needs SumUp connected and enabled and a box that can email receipts (the watcher, 24 Dec 2026
+  10:55 and 26 Dec 2026 03:11; not an owner decision). When it stops being available, a guest who
+  has not started a payment goes back to **Our order**, which says "Phone payment is unavailable."
+  («El pago por móvil no está disponible.») in red above **Ask for the bill**, and the amount, tip
+  and email are emptied. When the box cannot send email and the guest presses Pay with an address
+  typed, that line is "We can’t email the receipt." («No podemos enviar el recibo por correo
+  electrónico.») A payment already started can still be finished (built in #7255, A2359). Any other
+  reason it knows, such as a full disk or a reopened bill, says "Request unsuccessful, please try
+  again." A payment that was cancelled or ran out of time says "Payment cancelled" there, and one
+  that was returned says "Payment refunded", collection's words. When the box cannot tell what
+  became of a payment, the waiting page stays (the watcher, 25 Dec 2026 00:20; not an owner
+  decision). **Paid** shows the menu's own name or logo in the heading face, "Paid €25.50", where an
+  emailed receipt went, nothing about a receipt when none was asked for, "Still to pay at Table 7"
+  while money is owed, and **Back to our order** in the bar at the foot, outlined and worded in the
+  main colour. Not shown to the owner, and not owner decisions: the errors, the refusals, phone
+  payment that becomes unavailable, the cancelled and refunded lines, the greyed Pay, the changed
+  sum, the two lines in place of Pay, Pay left out during a card reader payment, the waiting page
+  and its refused card, the rows on **Our order** after a part payment, and the wide layout.
 - **The box's plain pages (waiting, recovery, trust, connection, print agent setup):**
   `mockups/2026-12-02-built-twice/pB-recovery-1280.png`, `pB-recovery-390.png`. Spec: one-of-each
   round 13. Approved 2 Dec. The restore waiting page's clock check and first setup's comparison of
