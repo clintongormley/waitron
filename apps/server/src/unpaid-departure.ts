@@ -39,7 +39,7 @@ import { closeReopenedBillFirst } from "./bill-reopen-close.js";
 import { readIssuedSales } from "./sale-due.js";
 import type { Logger } from "./logger.js";
 import { pinnedAt } from "./issue-moment.js";
-import type { DeviceRequestConfig } from "./trading-context.js";
+import type { DeviceRequestConfig, TradingContext } from "./trading-context.js";
 import { deliverDepartureReceipt } from "./receipt-undelivered.js";
 import { refuseBillPaymentInFlight, settleIssuedOwingNothing } from "./till-sale.js";
 import { markOrderPlaced } from "./working-order-counter.js";
@@ -312,9 +312,9 @@ export async function leaveUnpaid(
  * with `everyDish` all of them, correcting the hold paper of the held ones. */
 export async function stopDepartureKitchen(
   tx: Transaction,
-  cfg: DeviceRequestConfig,
+  cfg: TradingContext,
   billIds: string[],
-  operatorId: string,
+  operatorId: string | undefined,
   everyDish: boolean,
 ): Promise<{ kitchenBillIds: string[]; cancelledBillIds: string[] }> {
   const bills = await tx

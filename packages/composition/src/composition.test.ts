@@ -62,6 +62,7 @@ import {
 } from "@waitron/workforce-es";
 import {
   VENUE_SERVICE,
+  VENUE_SERVICE_HANDOVER,
   VENUE_SERVICE_ALERTS,
   VENUE_SERVICE_PERMISSIONS,
   VENUE_SERVICE_PROVISIONING,
@@ -340,12 +341,13 @@ describe("ALL_MODULES configuration transfer contribution", () => {
 });
 
 describe("ALL_MODULES handover seat", () => {
-  it("workforce, payments and fiscal-verifactu declare their handover contributions, by reference, and no other module does", () => {
+  it("venue-service, workforce, payments and fiscal-verifactu declare their handover contributions, by reference, and no other module does", () => {
     const declared = ALL_MODULES.filter((m) => m.handover !== undefined).map((m) => [
       m.name,
       m.handover,
     ]);
     expect(declared).toEqual([
+      ["venue-service", VENUE_SERVICE_HANDOVER],
       ["workforce", WORKFORCE_HANDOVER],
       ["payments", PAYMENTS_HANDOVER],
       ["fiscal-verifactu", VERIFACTU_HANDOVER],

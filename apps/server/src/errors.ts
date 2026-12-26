@@ -34,7 +34,6 @@ declare module "@waitron/shared" {
     "module.providers_enabled": Record<string, never>;
     "module.disabled": { module: string };
     "handover.payment_difference": Record<string, never>;
-    "handover.return_refused": { reason: string };
     "handover.return_outstanding": { operationId: string; sourceNodeId: string };
     "handover.return_not_outstanding": { sourceNodeId: string };
     /** A reset was ordered without accepting the loss, and this venue holds no completed return from that box. */

@@ -139,7 +139,7 @@ export async function enqueueServiceCancellation(
 export async function writeServiceCancellations(
   tx: Transaction,
   families: readonly Family[],
-  operatorId: string,
+  operatorId: string | undefined,
   started: boolean,
 ): Promise<void> {
   for (const { family } of families) {
@@ -161,6 +161,8 @@ export async function writeServiceCancellations(
           .where(eq(ticketItems.workingOrderLineId, row.id));
     }
   }
+  // A returned cancellation has no local staff actor. The schedule records the stop.
+  if (operatorId === undefined) return;
   for (const { dish, prior, quantity } of families) {
     const values = {
       quantity,

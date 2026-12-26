@@ -3,6 +3,7 @@ import "@waitron/shared";
 
 declare module "@waitron/shared" {
   interface ErrorParams {
+    "handover.return_refused": { reason: string };
     "node.read_only": Record<string, never>;
     "node.operation_page_required": Record<string, never>;
     "module.operation_invalid": { module: string };
