@@ -670,7 +670,7 @@ export class TableCheckout {
                               }`
                           : nothing
                       }
-                      ${bill!.payPrinted ? nothing : html`<h2 class="subheading">${text.receipt}</h2>`}
+                      ${bill?.payPrinted ? nothing : html`<h2 class="subheading">${text.receipt}</h2>`}
                       ${
                         part
                           ? html`<wt-segmented-control
