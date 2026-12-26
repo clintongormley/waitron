@@ -619,10 +619,7 @@ describe("a dish never sent, on a table's bill a till was paid in full for", () 
       venue().cookie,
       "POST",
       `/api/working-orders/${billId}/overpaid/keep-as-tip`,
-      {
-        submissionId: randomUUID(),
-        overpaid,
-      },
+      { submissionId: randomUUID(), overpaid },
     );
 
   it.each<[string, (bill: Awaited<ReturnType<typeof paid>>) => Promise<{ status: number }>]>([
