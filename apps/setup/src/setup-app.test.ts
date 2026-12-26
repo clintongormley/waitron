@@ -6956,6 +6956,10 @@ describe("a finish refused while a clock step's note is unsaved", () => {
   });
 
   it.each([
+    [
+      { code: "box_host.failed", status: 502, params: { reason: "host_failed" } },
+      shellEn["shell.disk_master_key.retry"],
+    ],
     [unsaved, shellEn["shell.clock_step_unsaved"]],
     [diskFull, shellEn["shell.first_setup.disk_full_restart_unknown"]],
     [{ ...diskFull, params: { restartDeletesLogs: true } }, shellEn["shell.first_setup.disk_full"]],
