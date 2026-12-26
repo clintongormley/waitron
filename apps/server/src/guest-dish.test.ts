@@ -5,7 +5,7 @@ import { AppError } from "@waitron/shared";
 import { billRefundFields, seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
 import { guestBillBalance } from "./guest-table.js";
 
-import { issueIfFullyPaid } from "./bill-payment-settlement.js";
+import { closeRequest } from "./testing/exactly-paid-fixture.js";
 import { addExtraList } from "./testing/working-order.test-support.js";
 import { republishMenus } from "./testing/publish-menu.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -42,6 +42,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { readRows } from "./adjustment-rows.js";
 import {
+  send as tillRequest,
   fiscalRecordCount,
   takeCashContribution,
   seatedWith,
@@ -209,15 +210,14 @@ it("emails the saved full invoice once at close after a guest cancels the last u
   expect(await send()).toEqual(answer);
   expect(await db.select().from(invoiceDeliveries)).toEqual([]);
   expect(fiscalRecordCount(venue, billId)).toBe(0);
-  await withTransaction(db, (tx) =>
-    issueIfFullyPaid(
-      tx,
-      { db, backend, clock: venue.clock, admission: testTradingAdmission() },
-      cfg,
-      billId,
-      operatorId,
-    ),
+  const close = await tillRequest(
+    venue.app,
+    venue.cookie,
+    "POST",
+    `/api/working-orders/${billId}/payments`,
+    closeRequest(),
   );
+  expect(close.status).toBe(200);
   expect(fiscalRecordCount(venue, billId)).toBe(1);
   expect(await db.select().from(invoiceDeliveries)).toMatchObject([
     { ...delivery, status: "queued" },
