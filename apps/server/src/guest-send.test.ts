@@ -1799,7 +1799,10 @@ it("requires review when two phones together exceed the limit before either star
   );
   const ready = { ...deps, payFirstAvailable: async () => true, serving: () => true };
   const other = await scan(seat.tableId);
+  const check = () => checkTableOrder(ready, other.pass, body);
+  expect(await check()).toHaveProperty("needsWaiter", false);
   expect(await placeTableOrder(ready, visit.pass, body)).toHaveProperty("state", "pay");
+  expect(await check()).toHaveProperty("needsWaiter", true);
   expect(
     await placeTableOrder(ready, other.pass, { ...body, submissionId: randomUUID() }),
   ).toHaveProperty("state", "waiting");

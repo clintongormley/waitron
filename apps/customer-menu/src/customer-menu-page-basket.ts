@@ -67,6 +67,7 @@ export function focusStepper(row: Element | null) {
 }
 
 export type Quote = {
+  needsWaiter?: boolean;
   warnings?: { key: string; allergens: string[] }[];
   differences: { what: string; key: string | null }[];
   lines: { key: string; price: string }[];
@@ -177,6 +178,7 @@ export async function checkBasket(
 }
 
 export type BasketCheck = {
+  needsWaiter?: boolean;
   warnings?: Quote["warnings"];
   what: string;
   key?: string | null;
@@ -208,7 +210,7 @@ export function applyQuote(
     Object.assign(current, {
       priceChanged: quote.differences.some(({ what }) => what === "price"),
     });
-  Object.assign(current, { warnings: quote.warnings });
+  Object.assign(current, { warnings: quote.warnings, needsWaiter: quote.needsWaiter });
 }
 
 export type SubmittedRow = {

@@ -339,9 +339,13 @@ function tableAnswer<T>(work: () => Promise<T>) {
 
 export function checkTableOrder(deps: TableDeps, pass: string, value: unknown) {
   return tableAnswer(() =>
-    deps.db.withReadTransaction(
-      async (tx) => (await quoteTableOrder(tx, deps, pass, value, false)).quote,
-    ),
+    deps.db.withReadTransaction(async (tx) => {
+      const order = await quoteTableOrder(tx, deps, pass, value, false);
+      if (!order.header.payFirst || !order.quote.lines.length) return order.quote;
+      const previous = recentTableOrders(tx, order.tableId, deps.now());
+      const { reason } = await tableApproval(tx, order, previous);
+      return { ...order.quote, needsWaiter: !!reason };
+    }),
   );
 }
 

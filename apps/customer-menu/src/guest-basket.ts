@@ -874,7 +874,7 @@ export class GuestBasket {
           const body = pay ? { ...basket, collection } : basket;
           void this.#verify(pass, ids, body, pay, target ? menu.language : undefined, !!target);
         }}
-        >${pay ? text.payTotal!.replace("{price}", total) : target ? text.sendKitchen : text.checkOrder}</wt-button
+        >${pay || (table?.payFirst && result?.needsWaiter === false) ? text.payTotal!.replace("{price}", total) : table?.payFirst ? text.sendOrder : target ? text.sendKitchen : text.checkOrder}</wt-button
       >
     `;
     const hasFoot =

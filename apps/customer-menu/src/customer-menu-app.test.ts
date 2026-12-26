@@ -4260,7 +4260,7 @@ it.each(sharedEdits)("edits a shared dish %s %s %s", async (owed, sold, initial 
 });
 
 async function seatedBasket(
-  questions: { askGuests: boolean; guests?: number },
+  questions: { payFirst?: boolean; askGuests: boolean; guests?: number },
   refusal?: string,
   extras: string[] = [],
   recheck?: () => Response,
@@ -4368,6 +4368,20 @@ async function seatedBasket(
   if (paid !== "another-open") await expect.poll(() => checks.length).toBe(1);
   return { checks, release, quote, sends, read, inFlight: () => inFlight };
 }
+
+it.each([true, false])(
+  "pay-first basket uses the quoted waiter decision %s on both buttons",
+  async (needsWaiter) => {
+    const { release, quote } = await seatedBasket({ askGuests: true, payFirst: true });
+    release(Response.json({ ...(await quote("7.00").json()), needsWaiter }));
+    await expect.element(page.getByText("The total has changed to €7.00.")).toBeVisible();
+    expect(page.getByRole("button", { name: /Garden Outside Bill/ }).query()).toBeNull();
+    const name = needsWaiter ? "Send order" : "Pay €7.00";
+    await page.getByRole("button", { name }).click();
+    await expect.element(page.getByRole("dialog", { name: "Before we send it" })).toBeVisible();
+    await expect.element(page.getByRole("button", { name })).toBeDisabled();
+  },
+);
 
 it("uses the staff count and checks an explicit No without asking for the count", async () => {
   const { checks } = await seatedBasket({ askGuests: true, guests: 4 });

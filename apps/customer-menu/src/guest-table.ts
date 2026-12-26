@@ -293,6 +293,7 @@ export function callBar(
 }
 
 export function orderTable(table?: GuestTable) {
+  if (table?.payFirst) return { ...table, bills: [], bill: undefined };
   if (table?.payFirst !== false || table.movedAlone) return table;
   const bills = table.bills.filter((bill) => !bill.paid);
   if (!bills.some((bill) => bill.paid === false)) return table;
