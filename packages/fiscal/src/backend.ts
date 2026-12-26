@@ -252,12 +252,14 @@ export interface ReconcileResult {
    * here during the lookup, matched by a record that could not be checked, or acknowledged here but
    * absent from a reply that was not fully compared. */
   deferred?: string[];
-  /** Invoice numbers of records in the regime's reply that could not be read or placed. While this is
-   * present, even empty, the period was not fully compared and nothing is put in `noTrace`. */
+  /** Invoice numbers of records in the regime's reply that could not be read, placed or
+   * compared. While this is present, even empty, the period was not fully compared and nothing is
+   * put in `noTrace`. */
   notChecked?: string[];
-  /** Records in the reply that could not be read and name no invoice. Present whenever `notChecked` is. */
+  /** Records in the reply that could not be read and name no invoice, plus one for each page that says
+   * it holds data and gives no record. Present whenever `notChecked` is. */
   unplaced?: number;
-  /** Why each record that could not be read was not. Present whenever `notChecked` is. */
+  /** Why records could not be read or compared. Present whenever `notChecked` is. */
   unreadReasons?: string[];
   /** Confirmed conflicting invoice contents retained for the administrator procedure. */
   conflicts?: ReconcileMismatch[];

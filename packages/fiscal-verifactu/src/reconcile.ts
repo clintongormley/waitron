@@ -438,6 +438,14 @@ async function fetchAuthority(
       else notChecked.push(number);
       unreadReasons.push(r.motivo);
     }
+    // Says it holds data and gives no record: a list we cannot read, not an empty one.
+    if (
+      resp.ResultadoConsulta === "ConDatos" &&
+      resp.registros.length + resp.registrosNoLeidos.length === 0
+    ) {
+      unplaced += 1;
+      unreadReasons.push("ConDatos without a record");
+    }
     if (resp.IndicadorPaginacion === "S") {
       if (resp.ClavePaginacion === undefined) {
         throw new Error("consulta returned IndicadorPaginacion=S without a ClavePaginacion");
@@ -513,6 +521,14 @@ async function fetchAuthority(
           });
         }
       }
+    }
+    // AEAT's schema makes both optional, so they are unreadable only when no record has them.
+    const absent = ["Huella", "SistemaInformatico"].filter(
+      (field) => !observed.some((r) => r.DatosRegistroFacturacion[field]),
+    );
+    if (observed.length > 0 && absent.length > 0) {
+      for (const row of rows) if (unknown.has(row.id)) notChecked.push(row.num_serie_factura);
+      unreadReasons.push(`no record has ${absent.join(" or ")}`);
     }
   }
   return { authority, conflicts, unknown, observed, notChecked, unplaced, unreadReasons };
