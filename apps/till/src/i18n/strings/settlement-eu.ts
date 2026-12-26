@@ -332,9 +332,9 @@ export const basqueSettlement = {
   "split.scope_full":
     "Bezero honen faktura baliogabetu eta kontua berriro irekiko da: {customer}. Berriro irekitako kontua eta platerak eramaten dituzun kontu berri guztiak bezero honen izenean hasiko dira faktura oso gisa: {customer}.",
   "split.done_full":
-    "Bezero honen faktura zuzendu eta kontua berriro ireki da: {customer}. Baliogabetze-faktura: {number}.",
+    "Bezero honen faktura baliogabetu eta kontua berriro ireki da: {customer}. Baliogabetze-faktura: {number}.",
   "split.done_full_unnumbered":
-    "Bezero honen faktura zuzendu eta kontua berriro ireki da: {customer}.",
+    "Bezero honen faktura baliogabetu eta kontua berriro ireki da: {customer}.",
   "split.payment_scope": "{number} zenbakiko tiketa baliogabetu eta kontua berriro irekiko da.",
   "split.payment_scope_full":
     "Bezero honen {number} zenbakiko faktura baliogabetu eta kontua berriro irekiko da: {customer}.",
@@ -365,7 +365,7 @@ export const basqueSettlement = {
     "Tiketa baliogabetu eta kontua berriro ireki da. Eraman mahaikide bakoitzaren platerak bere kontura eta inprimatu kontu bakoitza.",
   "split.done_paid": "Tiketa baliogabetu da. Kontua ordainduta dago eta tiket berria du.",
   "split.done_paid_full":
-    "Bezero honen faktura zuzendu da: {customer}. Kontua ordainduta dago eta faktura berria du.",
+    "Bezero honen faktura baliogabetu da: {customer}. Kontua ordainduta dago eta faktura berria du.",
   "split.credited_elsewhere": "Kontu honen tiketa beste gailu batean baliogabetu da dagoeneko.",
   "split.credited_elsewhere_full":
     "Kontu honen faktura beste gailu batean baliogabetu da dagoeneko.",

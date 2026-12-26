@@ -197,9 +197,9 @@ export function billMoneyWords(locale: string) {
         "give_back.uw_left": "Oraindik {amount} falta dira itzultzeko.",
         "give_back.terminal_heading": "Itzuli dirua beste datafonoan",
         "give_back.terminal_explain":
-          "Txartel honekin beste datafono batean kobratu zen. Waitronek ezin du dirua bere kabuz itzuli. Itzuli orain {amount} datafono hartan eta gero berretsi hemen.",
+          "Txartel honekin beste datafono batean kobratu zen. Waitronek ezin du dirua bere kabuz itzuli. Itzuli orain {amount} datafono hartan eta gero baieztatu hemen.",
         "give_back.terminal_done": "Beste datafonoan {amount} itzuli dut",
-        "give_back.terminal_required": "Berretsi dirua beste datafonoan itzuli duzula.",
+        "give_back.terminal_required": "Baieztatu dirua beste datafonoan itzuli duzula.",
         "give_back.terminal_record": "Erregistratu itzulketa",
         "bill_pay.method_booking": "Erreserbaren ordainketa",
         "bill_pay.refund_failed_row": "Ez da gauzatu",

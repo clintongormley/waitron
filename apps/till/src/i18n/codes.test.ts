@@ -2294,3 +2294,24 @@ it("does not imply the other box's refund succeeded", () => {
     "Another box recorded a refund of this payment, so it cannot be refunded here.",
   );
 });
+
+it("identifies which document a Basque advance refusal names", () => {
+  for (const cashTakes of [true, false]) {
+    expect
+      .soft(codeMessage("advance.correction_open", "eu-ES", { cashTakes, invoiceNumber: "A/12" }))
+      .toContain("Aurrerakina A/12:");
+    expect
+      .soft(codeMessage("advance.correction_open", "eu-ES", { cashTakes }))
+      .toContain("Aurrerakina:");
+  }
+  for (const finalNotFullyPaid of [true, false]) {
+    expect
+      .soft(
+        codeMessage("advance.taken_off_final_invoice", "eu-ES", {
+          finalNotFullyPaid,
+          invoiceNumber: "F/24",
+        }),
+      )
+      .toContain("Azken faktura F/24:");
+  }
+});

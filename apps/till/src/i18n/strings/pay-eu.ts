@@ -35,7 +35,7 @@ export const basquePay = {
   "bill_pay.way_share": "Banatu zati berdinetan",
   "bill_pay.share_back": "Banatu zati berdinetan",
   "bill_pay.way_whole_hint": "Kobratu falta dena",
-  "bill_pay.items": "Ordaindu beharreko elementuak",
+  "bill_pay.items": "Ordaindu beharreko platerak",
   "bill_pay.items_question": "Sakatu mahaikide honek ordainduko dituen platerak",
   "bill_pay.items_select": "Aukeratu platerak",
   "bill_pay.items_one": "Kobratu plater bat",
@@ -51,7 +51,7 @@ export const basquePay = {
     "Prestatu aurretik ordaintzen den eremu bateko mostradoreko eskaerak ordainketa hauek onartzen ditu: «Zenbateko bat», «Banatu zati berdinetan» edo «Kontu osoa».",
   "bill_pay.items_barred_found":
     "«Platerak» ez dago erabilgarri «Bilatu kontu edo tiket bat» atalean.",
-  "bill_pay.items_required": "Aukeratu gutxienez elementu bat.",
+  "bill_pay.items_required": "Aukeratu gutxienez plater bat.",
   "bill_pay.paying_portions": "Ordainduko dituen zatiak",
   "bill_pay.amount": "Zenbatekoa",
   "bill_pay.people": "Oraindik ordaindu ez duten pertsonak",
@@ -69,7 +69,7 @@ export const basquePay = {
   "bill_pay.tip_invalid": "Eskupekoak zero edo handiagoa izan behar du, gehienez bi hamartarrekin.",
   "bill_pay.scope_items": "Ordaintzekoa: {items} · {amount}",
   "bill_pay.scope_items_unpriced": "Ordaintzekoa: {items}",
-  "bill_pay.scope_items_none": "Aukeratu mahaikide honek ordainduko dituen elementuak",
+  "bill_pay.scope_items_none": "Aukeratu mahaikide honek ordainduko dituen platerak",
   "bill_pay.scope_contribution": "Konturako ekarpena: {amount}",
   "bill_pay.scope_contribution_empty": "Konturako ekarpena",
   "bill_pay.scope_share":

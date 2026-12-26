@@ -4338,6 +4338,12 @@ it("distinguishes correcting a printed bill from cancelling it in Basque", () =>
   expect.soft(words["split.scope"]).toContain("baliogabetu");
   expect.soft(words["split.scope_full"]).toContain("baliogabetu");
   for (const key of [
+    "split.done_full",
+    "split.done_full_unnumbered",
+    "split.done_paid_full",
+  ] as const)
+    expect.soft(words[key], key).toContain("baliogabetu");
+  for (const key of [
     "bill_pay.items_own_bill_printed",
     "bill_pay.items_own_bill_printed_full",
   ] as const) {

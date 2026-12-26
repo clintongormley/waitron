@@ -35,7 +35,7 @@ const GALICIAN: PrinterDetailWords = {
 
 const BASQUE: PrinterDetailWords = {
   receipt: "tiket-papera",
-  letter: "Letter",
+  letter: "Carta",
   busy: "lanpetuta",
   switchedOff: "desaktibatuta",
 };

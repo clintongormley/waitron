@@ -360,11 +360,11 @@ export const basqueRefunds = {
   "bill_refund.terminal_next":
     "Ondoren, itzuli dirua kobratzeko erabili zenuen beste datafonoan. Gero, gainbegirale edo arduradun batek bere PINarekin onartuko du itzulketa.",
   "bill_refund.terminal":
-    "Txartel honekin beste datafono batean kobratu zen. Waitronek ezin du dirua bere kabuz itzuli. Itzuli lehenik {amount} datafono hartan eta gero berretsi hemen. Gainbegirale edo arduradun batek bere PINarekin onartuko du itzulketa.",
+    "Txartel honekin beste datafono batean kobratu zen. Waitronek ezin du dirua bere kabuz itzuli. Itzuli lehenik {amount} datafono hartan eta gero baieztatu hemen. Gainbegirale edo arduradun batek bere PINarekin onartuko du itzulketa.",
   "bill_refund.terminal_next_no_pin":
     "Ondoren, itzuli dirua kobratzeko erabili zenuen beste datafonoan.",
   "bill_refund.terminal_no_pin":
-    "Txartel honekin beste datafono batean kobratu zen. Waitronek ezin du dirua bere kabuz itzuli. Itzuli lehenik {amount} datafono hartan eta gero berretsi hemen.",
+    "Txartel honekin beste datafono batean kobratu zen. Waitronek ezin du dirua bere kabuz itzuli. Itzuli lehenik {amount} datafono hartan eta gero baieztatu hemen.",
   "bill_refund.terminal_done": "Datafonoan itzulita",
   "bill_refund.approvers_failed": "Ezin izan da irakurri nork onar dezakeen itzulketa.",
   "bill_refund.unconfirmed": "Itzulketak ez du erantzunik jaso. Baliteke gauzatu izana.",

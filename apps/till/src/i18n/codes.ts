@@ -1660,7 +1660,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   },
   "advance.taken_off_final_invoice": {
     "eu-ES":
-      "Aurrerakin hau kontutik kendu da{invoiceNumber} eta tiket edo faktura honetatik ezin da plateren dirua edo bestelako zenbatekorik itzuli.",
+      "Azken faktura{invoiceNumber}: aurrerakina kontutik kendu da eta tiket edo faktura honetatik ezin da plateren dirua edo bestelako zenbatekorik itzuli.",
     en: "This advance payment was taken off the bill{invoiceNumber}, so dishes or goodwill cannot be refunded from this ticket or invoice.",
     es: "Este pago a cuenta se descontó de la cuenta{invoiceNumber}, así que no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
     "ca-ES":
@@ -1698,7 +1698,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   },
   "advance.correction_open": {
     "eu-ES":
-      "Aurrerakina{invoiceNumber} itzultzen ari dira. Bitartean, ezin da kontu hau inprimatu, ordaindu edo itxi.",
+      "Aurrerakina{invoiceNumber}: itzulketa bat abian dago. Bitartean, ezin da kontu hau inprimatu, ordaindu edo itxi.",
     en: "This bill cannot be printed, paid or closed while a refund on the advance payment{invoiceNumber} is under way.",
     es: "La cuenta no se puede imprimir, cobrar ni cerrar mientras siga en curso una devolución del pago a cuenta{invoiceNumber}.",
     "ca-ES":
@@ -2457,7 +2457,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
 /** A code's words when only the card reader's payment is refused and Cash takes the same payment. */
 const CASH_TAKES: Record<string, { en: string; es: string } & RegionalStaffText> = {
   "advance.correction_open": {
-    "eu-ES": "Aurrerakina{invoiceNumber} itzultzen ari dira. Bitartean, ezin da «Kobratu» erabili.",
+    "eu-ES":
+      "Aurrerakina{invoiceNumber}: itzulketa bat abian dago. Bitartean, ezin da «Kobratu» erabili.",
     en: "Charge is not available while a refund on the advance payment{invoiceNumber} is under way.",
     es: "No se puede usar Cobrar mientras siga en curso una devolución del pago a cuenta{invoiceNumber}.",
     "ca-ES":
@@ -2784,7 +2785,7 @@ export function freeItemAtFinishMessage(reason: unknown, locale: string = curren
 /** `advance.taken_off_final_invoice` while the bill is not fully paid. */
 const TAKEN_OFF_NOT_FULLY_PAID = {
   "eu-ES":
-    "Aurrerakin hau kontutik kendu da{invoiceNumber} eta kontua ez dago oraindik guztiz ordainduta. Tiket edo faktura honetatik ezin da plateren dirurik edo bestelako zenbatekorik itzuli.",
+    "Azken faktura{invoiceNumber}: aurrerakina kontutik kendu da eta kontua ez dago oraindik guztiz ordainduta. Tiket edo faktura honetatik ezin da plateren dirurik edo bestelako zenbatekorik itzuli.",
   en: "This advance payment was taken off the bill{invoiceNumber}, which is not fully paid yet, so dishes or goodwill cannot be refunded from this ticket or invoice.",
   es: "Este pago a cuenta se descontó de la cuenta{invoiceNumber}, que aún no está pagada del todo, así que no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
   "ca-ES":
