@@ -8489,6 +8489,24 @@ describe("till-app: a bill payment on the card reader", () => {
     };
   }
 
+  it("retries the balance on Paid without repeating the card payment", async () => {
+    const { el, getBillBalance, confirm } = await lateContribution();
+    await confirm(1);
+    expect(paidScreen(el)).not.toBeNull();
+    getBillBalance.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await dialog(el)!.keep!.reread();
+    await expect.poll(() => dialog(el)?.refusal?.code).toBe("unread");
+    expect(paidScreen(el)?.querySelector("[data-first-read-failed]")?.textContent).toContain(
+      t("bill_pay.read_failed"),
+    );
+    getBillBalance.mockClear();
+    inDialog(el, "[data-first-read-retry]")!.click();
+    await expect.poll(() => dialog(el)?.refusal).toBeNull();
+    expect(getBillBalance).toHaveBeenCalledOnce();
+    expect(paidScreen(el)).not.toBeNull();
+    expect(sent()).toHaveLength(1);
+  });
+
   it("clears a failed balance read when Check again returns the balance", async () => {
     const { el, getBillBalance, held } = await lateContribution();
     getBillBalance.mockRejectedValueOnce(new TypeError("Failed to fetch"));

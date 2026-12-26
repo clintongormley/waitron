@@ -166,7 +166,7 @@ export class BillPaymentResults {
     } catch {
       const now = this.app.billPayingNow(id);
       if (now !== null && now.refusal === null)
-        this.app.billPaying = { ...now, refusal: { code: "unread" } };
+        this.app.billPaying = { ...now, refusal: { code: "unread", balanceRead: true } };
       return undefined;
     }
     if (current?.() === false) return undefined;

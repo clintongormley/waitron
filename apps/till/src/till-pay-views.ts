@@ -216,11 +216,7 @@ export class TillPayViews {
         .otherCardMachineVenue=${this.options.issuer()?.nif}
         .checkTimeOffered=${this.options.bill.checkTimeOffered}
         .retryBalance=${
-          open.balance === null &&
-          open.refusal?.code === "unread" &&
-          !open.refunding &&
-          !open.asked &&
-          !open.taken
+          open.refusal?.balanceRead && !open.refunding && !open.asked
             ? () => this.options.paymentChecks().retryBalance(open)
             : undefined
         }

@@ -1160,7 +1160,7 @@ export class TillBillPayDialog extends LitElement {
       place: this.paidBack || this.openingBack || this.tableName || t("action.back"),
       back: this.#paidStep ? () => this.#backFromChild("paid") : undefined,
       fullInvoice: this.savedInvoice !== null,
-      notices: this.#notices(),
+      notices: html`${this.#notices()}${this.#payEntry.balanceLoading()}`,
       warnings: this.#warnings("message"),
       close: () => this.#requestClose(),
     };
