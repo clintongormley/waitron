@@ -81,6 +81,7 @@ function apiStub(overrides: Record<string, unknown> = {}) {
           id: "credential",
           createdAt: "2026-09-09T12:00:00Z",
           lastUsedAt: null,
+          worksHere: true,
           provider: null,
         },
       ],
@@ -414,6 +415,16 @@ describe("your profile", () => {
     expect(el.shadowRoot!.querySelector("[data-test=change-password]")).toBeNull();
     expect(el.shadowRoot!.textContent).toContain(t("profile.password_recovery"));
   });
+  it("keeps a passkey from another address listed without offering Add password", async () => {
+    const own = await apiStub().getProfile();
+    const passkeys = [{ ...own.passkeys[0], worksHere: false }];
+    const { el } = await mount({
+      getProfile: vi.fn().mockResolvedValue({ ...own, hasPassword: false, passkeys }),
+    });
+    expect(el.shadowRoot!.querySelector("[data-test=remove-passkey]")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-test=change-password]")).toBeNull();
+  });
+
   it("lets a passwordless account set a password through confirmation", async () => {
     const { el, api, host } = await mount({
       getProfile: vi

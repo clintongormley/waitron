@@ -40,6 +40,7 @@ const PROFILE: OwnProfile = {
       id: "credential",
       createdAt: "2026-09-09T12:00:00Z",
       lastUsedAt: null,
+      worksHere: true,
       provider: null,
     },
   ],

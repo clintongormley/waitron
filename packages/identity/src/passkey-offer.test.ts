@@ -43,6 +43,11 @@ describe("the passkey offer", () => {
   it("does not offer a person who already holds a passkey", async () => {
     const personId = await seedPerson(suite.db);
     await seedPasskey({ personId });
+    expect(
+      await withOutsideDashboard("staff.example.org", () =>
+        run((tx) => shouldOfferPasskey(tx, { personId })),
+      ),
+    ).toBe(true);
 
     await expect(run((tx) => shouldOfferPasskey(tx, { personId }))).resolves.toBe(false);
   });

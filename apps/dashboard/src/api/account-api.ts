@@ -35,6 +35,7 @@ export interface OwnProfile {
   hasTotp: boolean;
   hasGoogle: boolean;
   passkeys: Array<{
+    worksHere: boolean;
     id: string;
     createdAt: string;
     lastUsedAt: string | null;

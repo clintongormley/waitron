@@ -12,7 +12,7 @@ afterEach(() => {
   setLocale("en-GB");
 });
 
-const PASSKEY = { id: "pk1", name: null, createdAt: "", lastUsedAt: null, provider: null };
+const PASSKEY = { id: "pk1", createdAt: "", lastUsedAt: null, worksHere: true, provider: null };
 
 function profile(overrides: Partial<OwnProfile>): OwnProfile {
   return {

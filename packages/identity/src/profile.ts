@@ -21,7 +21,7 @@ import { foldForUniqueness } from "./fold.js";
 import { confirmEmailChangeByCode, queueAccountMail } from "./account-action.js";
 import { passkeyProviderName } from "./passkey-providers.js";
 import { requireFreshManagementSignIn } from "./fresh-sign-in.js";
-import { resolveManagementSession } from "./management-session.js";
+import { dashboardAddress, resolveManagementSession } from "./management-session.js";
 import {
   asPersonUniqueViolation,
   assertDisplayNameAvailable,
@@ -289,11 +289,13 @@ export async function readPasskeys(tx: Transaction, personId: string) {
       createdAt: webauthnCredentials.createdAt,
       lastUsedAt: webauthnCredentials.lastUsedAt,
       aaguid: webauthnCredentials.aaguid,
+      outsideAddress: webauthnCredentials.outsideAddress,
     })
     .from(webauthnCredentials)
     .where(eq(webauthnCredentials.personId, personId))
     .orderBy(webauthnCredentials.createdAt, webauthnCredentials.id);
-  return rows.map(({ aaguid, ...passkey }) => ({
+  return rows.map(({ aaguid, outsideAddress, ...passkey }) => ({
+    worksHere: outsideAddress === dashboardAddress(),
     ...passkey,
     provider: passkeyProviderName(aaguid),
   }));

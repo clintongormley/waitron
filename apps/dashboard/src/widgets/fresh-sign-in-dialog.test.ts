@@ -39,7 +39,7 @@ const profile: OwnProfile = {
 const shutdownProof = { allowRecoveryCode: false, passwordOnly: true as const };
 const profileWithPasskey = {
   ...profile,
-  passkeys: [{ id: "cred-mine", createdAt: "", lastUsedAt: null, provider: null }],
+  passkeys: [{ id: "cred-mine", createdAt: "", lastUsedAt: null, worksHere: true, provider: null }],
 };
 async function open(ownProfile = profile, context?: Parameters<FreshSignInDialog["show"]>[1]) {
   const api = {
@@ -502,10 +502,7 @@ it.each(confirmations)(
 
 it("Enter on the passkey button confirms through the shared endpoint using the real browser library", async () => {
   stubPasskey();
-  const { api, result, signIn } = await open({
-    ...profile,
-    passkeys: [{ id: "cred-mine", createdAt: "", lastUsedAt: null, provider: null }],
-  });
+  const { api, result, signIn } = await open(profileWithPasskey);
   api.freshSignInPasskeyOptions.mockResolvedValue({
     challengeHandle: "h1",
     options: { challenge: "AQID" },

@@ -140,6 +140,27 @@ describe("signing in and checking a passkey", () => {
       }),
     );
 
+  it("confirms outside only with a passkey for this address", async () => {
+    const personId = await seedPerson(suite.db, "admin");
+    const local = await seedSigningPasskey(personId);
+    const address = "staff.example.org";
+    await withOutsideDashboard(address, async () => {
+      const { token } = await run((tx) =>
+        startManagementSession(tx, { personId, method: "password" }),
+      );
+      const begin = () =>
+        run((tx) => beginOwnPasskeyCheck(tx, { managementSessionId: token, rpId: RP_ID }));
+      expect(await codeOf(begin)).toBe("passkey.not_registered");
+      const remote = await seedSigningPasskey(personId, 0, address);
+      const confirm = async (sign: typeof local) => {
+        const { challengeHandle, options } = await begin();
+        return checkOwn(token, challengeHandle, sign(options.challenge));
+      };
+      expect(await codeOf(() => confirm(local))).toBe("passkey.verification_failed");
+      await expect(confirm(remote)).resolves.toBeUndefined();
+    });
+  });
+
   it("accepts a signed assertion against the check's own challenge", async () => {
     const { personId, token } = await openManagementSession(suite.db, "admin");
     const assert = await seedSigningPasskey(personId);

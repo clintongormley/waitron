@@ -462,6 +462,7 @@ describe("your profile", () => {
     expect((await withTransaction(suite.db, (tx) => readOwnProfile(tx, f))).passkeys).toEqual([
       {
         id: credentialId,
+        worksHere: true,
         createdAt: expect.any(String),
         lastUsedAt: null,
         provider: null,
@@ -499,15 +500,20 @@ describe("your profile", () => {
     await suite.db.execute(
       sql`insert into webauthn_credentials (id,person_id,credential_id,public_key,aaguid,created_at,last_used_at) values (${used},${f.personId},'used','public','ea9b8d66-4d01-1d21-3ce4-b6b48cb575d4',${created},${lastUsed}),(${neverUsed},${f.personId},'never','public','00000000-0000-0000-0000-000000000000',${created},null)`,
     );
+    await suite.db.execute(
+      sql`update webauthn_credentials set outside_address = 'staff.example.org' where id = ${neverUsed}`,
+    );
     const { passkeys } = await withTransaction(suite.db, (tx) => readOwnProfile(tx, f));
     expect(passkeys.find((p) => p.id === used)).toEqual({
       id: used,
+      worksHere: true,
       createdAt: created,
       lastUsedAt: lastUsed,
       provider: "Google Password Manager",
     });
     expect(passkeys.find((p) => p.id === neverUsed)).toEqual({
       id: neverUsed,
+      worksHere: false,
       createdAt: created,
       lastUsedAt: null,
       provider: null,
