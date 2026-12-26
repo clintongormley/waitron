@@ -1,38 +1,57 @@
-# A2443 · Give back €5 against the invoice the old box issued
+# A2443 · Refund €5 against the invoice the old box issued
+
+Lane L reviewed `1d6622b569` against A2420 draft `89efdcfcae` (`receipts/a2443-fiscal-read.md`). Watcher clearance, 26 December 17:53. Build after A2420 lands on main. The owner lands A2443.
 
 ## Reuse search
 
-- `rg -n A1342 docs/backlog.md docs/backlog/replication-cloud.md` found this gap at :1000 and :325, decisions at :765. Take over the invoice lines [left out of A1342](https://github.com/clintongormley/waitron/blob/465e5915389b464a5d6f34937b02f777a0305ec0/docs/superpowers/plans/2026-11-09-a1342-return-records.md#L29).
-- `git grep -nE 'standing.lines|saleLines|insertInChunks' 89efdcfcae -- packages/core/src` found the originals on A2420. The spare copied receipt A/1. Only the old box then wrote F/1’s remaining dishes (`record-reissue.ts:133`, `record-sale.ts:350`, `sale-line-rows.ts:27`) or R/1’s replacement dishes (`record-replacement.ts:192–202`). Both get fresh line IDs. Send those exact rows.
-- `git grep -nE 'withPapers|readReturnedOriginals|receiveReturnedOriginals|return-batch' 89efdcfcae -- packages/fiscal-verifactu/src apps/server/src` found both senders at `handover-summary.ts:99–121`. `handover-return.ts` selects sales and parents. `returned-papers.ts` adds delivery details only. Reuse signing, verification and confirmation in `return-records.ts`, `return-records-check.ts` and `return-records-api.ts:67–100`.
+Take over [A1342’s dish lines](../../backlog/replication-cloud.md#a1342-return-a-stopped-boxs-records-before-reset). The spare copied paid A/1 (€25). Only the old box issued full invoice F/1 or replacement R/1 with fresh line IDs (`record-reissue.ts:133`, `record-replacement.ts:192–202`). Both signed returns omit those rows (`handover-summary.ts:99–121`). Refunds need the chosen invoice’s own lines (`correction-history.ts:241,362`). Never reconstruct them.
 
-## First refund after A2420
+**Current design** · Keep the [till Refund window](../../../DESIGN.md#current-drawings) (8 December), [Dashboard closed bill](../../../DESIGN.md#a-closed-bills-money-dashboard) (24 December) and [red line above the buttons](../../../DESIGN.md#refusal-line).
 
-Lane L’s `receipts/a2420/plan-read-2.md` §2 reports `sale.correction_history_unusable` for both. The local full invoice worked. Give money back reads the chosen invoice’s lines (`correction-history.ts:241,362`). None cover its VAT rate (`correction-allocation.ts:270`). Keep that check and the same invoice choice at issue (`record-correction.ts:254`).
+**Pieces used** · Reuse `codeMessage` in both apps and the till’s `refusalText` and `refundFoot`. Keep Money back under way’s Finish wording.
 
-The watcher cleared sending the issued lines of receipts, full invoices and replacements under A1342 on 26 December at 16:16 (Lane I questions). Build only once Lane L has no open finding and A2420 is on main. References above use its draft 89efdcfcae. The owner lands this change.
+## One pull request
 
-- [ ] Check the first refund when a sale exceeds one batch. In Money back under way, keep “The refund cannot be recorded on this full invoice now, so Finish is not offered.” (or “this receipt”, `apps/till/src/widgets/give-back-under-way.ts:458,743`). Check the preview separately. The general message for `sale.correction_history_unusable` mentions earlier corrections (`apps/till/src/i18n/codes.ts:1220`, `apps/dashboard/src/i18n/codes.ts:2330`). A first refund can have none. Proposed wording for missing lines only, pending watcher clearance, is “The items on this receipt or invoice are missing, so the refund cannot be recorded.”
+- [ ] **Refund.** In `return-both-corrected.test.ts`, compare both boxes’ line IDs. Watch the €5 cash preview fail after return, then succeed. Submit twice with the same request. Expect **one €5 refund and one correction leaving €20**. Check the filed NF/1 names F/1 and its customer, or NR/1 names R/1. Check returned IDs on correction lines. Refuse another €25. Keep local issue as control. On A2420’s third box refund against the customer change on NX/1.
+- [ ] **Send.** Like A2409’s `paper`, put exact `sale_lines` in line order in one optional JSON text field `sale.lines` on receipts, full invoices and replacements only. Move parsing out of `handover-return.ts` for its 1,000-line cap. Each sale counts once towards 100 top-level rows. Dishes count only towards 256 KiB. If the sale and required records exceed that even in a fresh batch, omit all its dishes and send the records.
+- [ ] **Receive.** Strip `lines` for sale comparison and insertion. For matching new or held sales check columns, sale ID, parents, deposits and absence of correction links. Insert together, parents first. Keep held rows on replay or omission. For bad lines, differing held rows (test changed cents), missing parent or missing deposit, skip that sale’s lines, log why through `ReturnedRecordsOwner` and answer complete. Check later invoices arrive directly and through another box. Preserve record and payment checks.
+- [ ] **Deposit.** In `advancesTakenOff` prefer the current box, then the box taken over last, then earliest issue. Copy a €22 deposit on €71.50. Both boxes finish the bill. After return refund €55 on NS/1. The accountant’s sheet must link A/1 to NS/1, never A/2.
+- [ ] **Refusal.** Map `sale.correction_history_unusable` to `give_back.items_missing` only for a target sale with zero stored lines. Check read, preview and submission. Match till and Dashboard in every staff language. “The items on this receipt or invoice are missing, so the refund cannot be recorded.” Keep today’s message when only a correction lacks lines. Keep other refusals and prior refund blocks. Update the guide in all languages.
+- [ ] **Limits.** In `handover-return.test.ts` check 100 lines fit and a 300-line example exceeding 256 KiB still delivers the records. On the server expect the €5 refund to work only for the first. Report maximum bytes, behaviour at the limit, batch count and time with and without dishes in the PR.
+- [ ] **Retry.** In `return-records.real.test.ts` lose a signed reply, retry and compare lines and fiscal records. Expect no print or drawer jobs from return. Refund €5 on F/1. Check reprints show dishes and a returned €25 receipt can become a €25 full invoice with unchanged VAT.
 
-- [ ] In `return-both-corrected.test.ts` copy paid A/1 (€25) before either issue. Compare both boxes’ line IDs. Watch the €5 cash preview fail after return. Require successful preview and submit twice with the same request. Expect **one €5 refund, one correction to €20**. Check F/1 and its customer or R/1 on the filed record and returned IDs on correction lines. Keep local issue as control. On A2420’s third box check success against the customer change on NX/1.
-- [ ] Read raw `sale_lines` by sale and line number for receipts, full invoices and replacements. Pack optional `ReturnedOriginals.lines` once per sale with a signed `line_count` on that sale. Move parsing and limits to `returned-batches.ts` for the file cap. Omit both fields when sending no lines. An older receiver rejects the new key. Document matching versions before return and no backfill after confirmation.
-- [ ] Keep 100 rows and 256 KiB per batch. If a single unit with eight other rows exceeds 92 lines or its byte budget, omit the whole line set, keeping later sales moving. Refund stays blocked and resetting the sender can lose those lines. Measure bytes, batches and elapsed time with and without lines for the same copied history, including held receipts.
-- [ ] In `receiveReturnedOriginals` → `storeBatch`, strip the count like `paper` in comparisons and inserts. For matching admitted sales including held ones without lines, insert complete sets before paper, parents before extras, preserving every column. Keep existing rows on omission or replay. On differing held rows or a missing advance skip the entire set and follow the existing sale difference rule (other box continues, own return stays incomplete). Reject partial counts, foreign parents and correction links before confirmation.
-- [ ] Test limits, forwarding, changed cents, missing references and omission in `handover-return.test.ts`. In `return-records.real.test.ts` lose a signed HTTP reply, retry, compare rows and fiscal records, check no drawer or print jobs, then prove the €5 refund on F/1. Run listed suites by package with `pnpm --filter @waitron/<package> exec vitest run <files> --maxWorkers=2`, plus reporting’s `top-sellers.test.ts`, unchanged fiscal write-path and inmutabilidad.
+**Report limit.** In Lane L’s trial the old box sold and fully refunded a €25 steak after the copy. Returning only sale lines worsened dish and category reports from one steak (€22.73) to two (€45.46). Document this in A1342 and the PR. Lane L’s A2463 brings correction lines and `invoice_corrections` together once `correctedByBothBoxes` and `versionNamedBySql` stop relying on missing lines. Leave credits, bill payments, tips, schema and filing unchanged.
 
-Retest invoice names and duplicate alerts including advance deductions. Keep prior refund blocks. Leave credits and corrections in A1342 because `versionNamedBySql` and `correctedByBothBoxes` use missing correction lines. Exclude reprints, bill payments, tips, schema, filing and chain changes.
+Recheck invoice names, duplicate alerts, VAT totals, the tax-office list, top sellers, category sales, fiscal writes and immutability. Document matching versions and no backfill after confirmation.
 
-```
+```text
 Land-check:
-product: 150-220
-tests: 200-320
+product: 160-250
+tests: 300-460
 files:
 - packages/fiscal-verifactu/src/handover-return.ts
 - packages/fiscal-verifactu/src/returned-lines.ts
 - packages/fiscal-verifactu/src/returned-batches.ts
 - packages/fiscal-verifactu/src/handover-return.test.ts
+- packages/module/src/handover.ts
+- apps/server/src/return-records-api.ts
 - apps/server/src/return-records.real.test.ts
 - apps/server/src/return-both-corrected.test.ts
+- apps/server/src/advance-taken-off.ts
+- apps/server/src/advance-taken-off.test.ts
+- apps/server/src/give-back-read.ts
+- apps/server/src/give-back-api.ts
+- apps/server/src/give-back-api.test.ts
+- apps/server/src/errors.ts
+- apps/till/src/i18n/codes.ts
+- apps/till/src/i18n/codes.test.ts
+- apps/dashboard/src/i18n/codes.ts
+- apps/dashboard/src/i18n/codes.test.ts
+- apps/server/src/guide/en/table-service.md
+- apps/server/src/guide/es/table-service.md
+- apps/server/src/guide/ca/table-service.md
+- apps/server/src/guide/ca-ES-valencia/table-service.md
+- apps/server/src/guide/gl/table-service.md
 - docs/backlog.md
 - docs/backlog/replication-cloud.md
 - docs/superpowers/plans/2026-12-26-i-a2443-return-lines.md
