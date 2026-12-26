@@ -1220,6 +1220,26 @@ It is wrong in one case: a person on the old box recorded the shared refund as f
 made it, and sent another. Two refunds were then given back and each corrected once, but the alert says one was
 corrected twice.
 
+**A reopened bill the old box had already corrected closes only if nobody here changed it (A2463, the
+watcher's choice, 26 December 2026).** Closing it then files nothing. What stays open:
+
+- Changed here, by a beer sold for example, it stays refused: the 3.00 is taken, no receipt comes, the table
+  stays taken and the till does not say why.
+- Money the old box took after its last copy is not on the main box: the closed bill says it is owed, and
+  staff choose **Leave unpaid**.
+- Until it is closed, the bill shows what its own dishes come to. After 5.00 the old box gave back it asks for
+  5.00. After a steak the old box sold for 13.00 it offers 12.00 back, which is lost if staff give it.
+- Its paper lists the first receipt's dishes above the corrected total. A2443 leaves corrections out.
+- Still refused, with nothing filed: every dish moved to another bill before the switch; a dish taken off
+  before a restore or a planned handover; only a customer change came back; a bill holding a discount at the
+  last copy, closed once and reopened unchanged; a deposit's refund both boxes finished; a bill the old box
+  closed and then made a full invoice.
+- When both boxes took the same 12.00 salad off a 37.00 bill, 12.00 is filed twice (A2469). The bill then
+  closes at 13.00 with 25.00 of food on it and offers 12.00 back again, with no alert.
+- Once closed, it takes no goodwill refund, full invoice or customer change on the main box.
+- On a third box, a second box whose clock was put back to before it took over can leave its own correction
+  unfiled (forced in the database, not reproduced through the screens).
+
 **The box issues a refused correction again by itself (owner, 2026-12-22, "By itself
 (Recommended)").** Once for each correction AEAT refused for a future date
 (`apps/server/src/refused-correction-job.ts`). A person presses Send when AEAT refuses the new one

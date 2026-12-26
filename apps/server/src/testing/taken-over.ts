@@ -25,7 +25,13 @@ export async function takeOver(
     standard = false,
     series = `T${++takeovers}`,
     scenario,
-  }: { standard?: boolean; series?: string; scenario?: "controlled" | "emergency" } = {},
+    activatedAt,
+  }: {
+    standard?: boolean;
+    series?: string;
+    scenario?: "controlled" | "emergency";
+    activatedAt?: string;
+  } = {},
 ): Promise<NodeId> {
   const was = venue.cfg.nodeId;
   const nodeId = await withTransaction(venue.db, async (tx) => {
@@ -40,7 +46,7 @@ export async function takeOver(
       ]);
     return node;
   });
-  await recordTakeover(venue.db, was, nodeId, scenario);
+  await recordTakeover(venue.db, was, nodeId, scenario, activatedAt);
   Object.assign(venue.cfg, { nodeId });
   onTestFinished(() => {
     Object.assign(venue.cfg, { nodeId: was });
