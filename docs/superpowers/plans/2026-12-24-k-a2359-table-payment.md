@@ -14,6 +14,7 @@ work from the original plan. The planned label follows the saved choice and curr
 **Needs phone payment** when the restaurant turns it off. A2376 owns the address route.
 The live guest read now lives in customer-menu-live.ts. Test chosen dishes with phone
 payment enabled as well. The watcher confirmed at 03:11 on 26 December that the choice starts Off and every new payment needs working email, even a part payment without a receipt.
+_26 December 2026: the label always says "Order from your phone", and the table code reply no longer carries `phonePayment` ([A2373 plan, section 15](2026-12-24-a-a2373-table-codes-page.md#15-pull-request-2c-replace-the-codes-of-chosen-tables))._
 
 ## Current design
 

@@ -7,6 +7,7 @@ import {
   lostRight,
   NOT_PERMITTED,
   openPaper,
+  paperWindow,
   words,
   zone,
 } from "./table-codes-page.test-helpers.js";
@@ -20,8 +21,7 @@ type Options = NonNullable<Parameters<typeof openPaper>[0]>;
 type Opened = Awaited<ReturnType<typeof openPaper>>;
 
 const ZONE = "dashboard-table-codes-zone-dialog";
-const PRINT = "dashboard-table-codes-print-dialog";
-const REPLACE = "dashboard-table-codes-replace-dialog";
+const PAPER = "dashboard-table-codes-paper-dialog";
 
 const FAILED = { code: "server.internal" };
 const refuse = async () => {
@@ -56,7 +56,13 @@ const devices = (opened: Opened) =>
   opened.paper(ZONE).modal()!.querySelector("wt-combobox")!.shadowRoot!;
 const open = (label: string) => (opened: Opened) => userEvent.click(opened.pageButton(label));
 const print = open("Print codes…");
-const replace = open("Replace all codes…");
+const replace = open("Replace codes…");
+const pickBar2 = async (opened: Opened) => {
+  const { choose, pick, pills } = paperWindow(opened);
+  await choose("Bar");
+  await expect.poll(pills).toContain("2");
+  await pick("2");
+};
 const field = (name: string) => page.getByRole("textbox", { name });
 const type = (name: string, value: string) => () => field(name).fill(value);
 const reads = (text: string) => () => expect.element(page.getByText(text)).toBeVisible();
@@ -159,35 +165,37 @@ const states: Record<string, [Options, ...((opened: Opened) => unknown)[]]> = {
     { readCodes: never, lastSavedZoneId: "bar" },
     print,
     (opened) =>
-      expect.poll(() => opened.paper(PRINT).modal()?.querySelector("wt-placeholder")).toBeTruthy(),
+      expect.poll(() => opened.paper(PAPER).modal()?.querySelector("wt-placeholder")).toBeTruthy(),
   ],
-  "printing all zones": [{}, print, shows(PRINT, "Print 5 codes")],
-  "printing one zone": [{ lastSavedZoneId: "bar" }, print, shows(PRINT, "Print 3 codes")],
+  "printing all zones": [{}, print, shows(PAPER, "Print 5 codes")],
+  "printing one zone": [{ lastSavedZoneId: "bar" }, print, shows(PAPER, "Print 3 codes")],
   "printing one table": [
     { lastSavedZoneId: "bar" },
     print,
-    shows(PRINT, "Print 3 codes"),
-    (opened) => userEvent.click(opened.paper(PRINT).modal()!.querySelectorAll(".toggle-pill")[2]!),
-    shows(PRINT, "Print 1 code"),
+    shows(PAPER, "Print 3 codes"),
+    (opened) => userEvent.click(opened.paper(PAPER).modal()!.querySelectorAll(".toggle-pill")[2]!),
+    shows(PAPER, "Print 1 code"),
   ],
-  "with nothing to print": [{ codes: {} }, print, shows(PRINT, "No tables")],
+  "with nothing to print": [{ codes: {} }, print, shows(PAPER, "No tables")],
   "when the codes could not be read": [
     { readCodes: refuse },
     print,
-    shows(PRINT, "Table QR codes could not be loaded."),
+    shows(PAPER, "Table QR codes could not be loaded."),
   ],
   "when nothing was printed": [
     { print: async () => "no_address" },
     print,
-    press(PRINT, "Print 5 codes"),
-    shows(PRINT, "The public address is not ready."),
+    press(PAPER, "Print 5 codes"),
+    shows(PAPER, "The public address is not ready."),
   ],
-  "asking before replacing": [{}, replace, shows(REPLACE, "Replace all codes?")],
+  "replacing with nothing chosen": [{}, replace, shows(PAPER, "Replace codes")],
+  "replacing one table": [{}, replace, pickBar2, shows(PAPER, "Replace 1 code")],
   "when the codes could not be replaced": [
     { replace: refuse },
     replace,
-    press(REPLACE, "Replace all codes"),
-    (opened) => expect.poll(() => opened.paper(REPLACE).refusal()).toBeTruthy(),
+    pickBar2,
+    press(PAPER, "Replace 1 code"),
+    (opened) => expect.poll(() => opened.paper(PAPER).refusal()).toBeTruthy(),
   ],
   "with the card for every zone": [
     holding({ phonePayment: true }),

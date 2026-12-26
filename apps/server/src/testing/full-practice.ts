@@ -122,8 +122,11 @@ export async function fullPractice(source: ReturnType<typeof useVenueDb>) {
     await issueAccountAction(tx, { ...luis, purpose: "password_reset", keyRing: ring });
     const eva = { personId: PEOPLE.eva, purpose: "invitation", keyRing: ring } as const;
     const { code: invitation } = await issueAccountAction(tx, eva);
-    await tx.insert(db.diningTables).values({ zoneId, label: "Terrace 1", shortName: "T1" });
-    const [tableCode] = [...(await tableCodes(tx, ring, true)).values()];
+    const tableId = id();
+    await tx
+      .insert(db.diningTables)
+      .values({ id: tableId, zoneId, label: "Terrace 1", shortName: "T1" });
+    const [tableCode] = [...(await tableCodes(tx, ring, new Set([tableId]))).values()];
 
     // What stays behind.
     await tx.insert(payments).values({

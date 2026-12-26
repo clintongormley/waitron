@@ -117,7 +117,7 @@ it("withdraws Change after code replacement while the dish stays on the phone's 
     table: { bill: { courses: [{ dishes: [{ lineId, canChange }] }] } },
   });
   expect(await read()).toMatchObject(expected(true));
-  await withTransaction(db, (tx) => tableCodes(tx, ring, true));
+  await withTransaction(db, (tx) => tableCodes(tx, ring, new Set([visit.tableId])));
   expect(await read()).toMatchObject(expected(false));
   expect(await send()).toMatchObject({ status: 410, error: { code: "visit.ended" } });
 });

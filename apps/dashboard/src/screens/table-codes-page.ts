@@ -43,8 +43,7 @@ import type { StatusDotTone } from "../widgets/status-dot.js";
 import { titleRowStyles } from "../widgets/title-row.js";
 import { PanelRetry } from "./panel-retry.js";
 import "./table-codes-limits-card.js";
-import { CARRIED_PRINT, type CarriedPrint } from "./table-codes-print-dialog.js";
-import { CARRIED_REPLACE } from "./table-codes-replace-dialog.js";
+import { CARRIED_PAPER, type CarriedPaper, type PaperUse } from "./table-codes-paper-dialog.js";
 import "./table-codes-zone-dialog.js";
 
 const CLOUD_PATH = "/cloud";
@@ -133,9 +132,8 @@ export class TableCodesPage extends LitElement {
   /** Reads the card again. Set only while the card cannot reach the box. */
   @state() private retryCard?: () => Promise<unknown>;
   @state() private limitsUnsaved = false;
-  /** The Print window, and what it opens on: null for All zones, without tables for All. */
-  @state() private printing?: CarriedPrint;
-  @state() private replacing = false;
+  /** The Print or Replace window, and what it opens on. */
+  @state() private paper?: CarriedPaper;
   @state() private zoneGone = false;
   readonly #zoneNote = new ListRefusalActions(this, "wt-data-table", () => {
     this.zoneGone = false;
@@ -143,7 +141,6 @@ export class TableCodesPage extends LitElement {
   readonly #retry = new PanelRetry(this, "wt-data-table, .read-failure", () =>
     Promise.all([this.readError && this.#watch(), this.retryCard?.()]),
   );
-  #replaced = false;
   #stop?: () => void;
 
   override disconnectedCallback() {
@@ -200,26 +197,34 @@ export class TableCodesPage extends LitElement {
     if (this.zoneGone) void this.address?.write({ orderingZone: null }, true);
   }
 
-  /** Opens again the window a sign-in took off the page. It waits for the zones, because Print reads
-   *  the codes of the zones it has when it opens, and does not read again when more arrive. */
+  /** Opens again the window a sign-in took off the page. It waits for the zones, because the window
+   *  reads the codes of the zones it has when it opens, and does not read again when more arrive. */
   #reopen() {
-    const print = this.permissionContinuation?.takeHandOver(CARRIED_PRINT) as
-      CarriedPrint | undefined;
-    const on = this.view!.zones.filter(isOn);
-    if (print && (print.zoneId === null ? on.length : on.some(({ id }) => id === print.zoneId)))
-      this.printing = print;
-    if (this.permissionContinuation?.takeHandOver(CARRIED_REPLACE)) this.#openReplace();
+    const paper = this.permissionContinuation?.takeHandOver(CARRIED_PAPER) as
+      CarriedPaper | undefined;
+    if (paper) this.#openPaper(paper);
+  }
+
+  #offered(use: PaperUse) {
+    const zones = this.view?.zones ?? [];
+    return use === "print" ? zones.filter(isOn) : zones;
+  }
+
+  /** Opens the window on a choice made before, unless its zone is no longer offered. */
+  #openPaper(paper: CarriedPaper) {
+    const offered = this.#offered(paper.use);
+    if (paper.zoneId === null ? offered.length : offered.some(({ id }) => id === paper.zoneId))
+      this.paper = paper;
   }
 
   readonly #openPrint = () => {
     this.zoneGone = false;
-    this.printing = { zoneId: this.lastSavedZoneId };
+    this.paper = { use: "print", zoneId: this.lastSavedZoneId };
   };
 
   readonly #openReplace = () => {
     this.zoneGone = false;
-    this.#replaced = false;
-    this.replacing = true;
+    this.paper = { use: "replace", tables: [] };
   };
 
   #open(path: string) {
@@ -266,7 +271,7 @@ export class TableCodesPage extends LitElement {
   #paper() {
     if (this.#needsCloud)
       return html`<div class="to-print">
-        <span>${t("table_codes.to_print")}</span>
+        <span>${t("table_codes.to_order")}</span>
         <wt-button
           variant="secondary"
           href=${CLOUD_PATH}
@@ -320,7 +325,17 @@ export class TableCodesPage extends LitElement {
         end: this.#state(zone, true),
         detail: isOn(zone)
           ? phoneRowJoined(
-              [choiceWord(zone), phoneRowLabelled(t("table_codes.accept"), acceptedOn(zone))],
+              [
+                choiceWord(zone),
+                phoneRowLabelled(
+                  t(
+                    zone.mode === "on_their_own"
+                      ? "table_codes.first_orders"
+                      : "table_codes.large_orders",
+                  ),
+                  acceptedOn(zone),
+                ),
+              ],
               " · ",
             )
           : nothing,
@@ -367,35 +382,24 @@ export class TableCodesPage extends LitElement {
     );
   }
 
-  #printWindow() {
-    return this.printing
-      ? html`<dashboard-table-codes-print-dialog
-          .zones=${this.view?.zones.filter(isOn) ?? []}
-          .zoneId=${this.printing.zoneId}
-          .tables=${this.printing.tables}
-          .provider=${this.provider}
-          .permissionContinuation=${this.permissionContinuation}
-          @closed=${() => {
-            this.printing = undefined;
-          }}
-        ></dashboard-table-codes-print-dialog>`
-      : nothing;
-  }
-
-  #replaceWindow() {
-    return this.replacing
-      ? html`<dashboard-table-codes-replace-dialog
-          .replace=${async () => {
-            await this.provider!.replace();
-            this.#replaced = true;
-          }}
-          .permissionContinuation=${this.permissionContinuation}
-          @closed=${() => {
-            this.replacing = false;
-            if (this.#replaced) this.printing = { zoneId: null };
-          }}
-        ></dashboard-table-codes-replace-dialog>`
-      : nothing;
+  #paperWindow() {
+    const { paper } = this;
+    if (!paper) return nothing;
+    return keyed(
+      paper.use,
+      html`<dashboard-table-codes-paper-dialog
+        .use=${paper.use}
+        .zones=${this.#offered(paper.use)}
+        .zoneId=${paper.zoneId}
+        .tables=${paper.tables}
+        .provider=${this.provider}
+        .permissionContinuation=${this.permissionContinuation}
+        @closed=${({ detail }: CustomEvent<CarriedPaper | null>) => {
+          this.paper = undefined;
+          if (detail) this.#openPaper({ ...detail, use: "print" });
+        }}
+      ></dashboard-table-codes-paper-dialog>`,
+    );
   }
 
   override render() {
@@ -431,7 +435,7 @@ export class TableCodesPage extends LitElement {
               >
             </div>`
           : nothing
-      }${this.#zoneWindow()}${this.#replaceWindow()}${this.#printWindow()}`;
+      }${this.#zoneWindow()}${this.#paperWindow()}`;
   }
 }
 

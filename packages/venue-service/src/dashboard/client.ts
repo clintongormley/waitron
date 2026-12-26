@@ -142,12 +142,12 @@ export interface TableOrderingArea {
   deviceId: string | null;
 }
 export type TableCodeSheet =
-  | { origin: null; tables: { label: string; code: string }[] }
+  | { origin: null; tables: { id: string; label: string; code: string }[] }
   | {
       origin: string;
       venueName: string;
       language: string;
-      tables: { label: string; code: string }[];
+      tables: { id: string; label: string; code: string }[];
     };
 
 const TABLE_ORDERING = "/management-api/venue-service/table-ordering";
@@ -313,8 +313,8 @@ export class VenueServiceApi {
     return this.request("/management-api/zones/" + encodeURIComponent(id) + "/table-codes", "POST");
   }
 
-  replaceTableCodes(): Promise<void> {
-    return this.request("/management-api/table-codes/replace", "POST");
+  replaceTableCodes(tables: readonly string[]): Promise<void> {
+    return this.request("/management-api/table-codes/replace", "POST", { tables });
   }
 
   async tableCodesSettings(): Promise<TableCodesSettings> {
