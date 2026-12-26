@@ -1,3 +1,6 @@
+import { stageRestoreRequest } from "./restore-request.js";
+import { attachmentPath } from "./restore-flow.js";
+import { createSetupRecoveryPreparation } from "./recovery-preparation.js";
 import { Readable } from "node:stream";
 import { downloadStorageBackup } from "./restore-storage.js";
 
@@ -8,7 +11,7 @@ import { BACKUP_NODE_ID } from "./testing/backup-node.js";
 import { backupArchiveKey } from "./backup-keys.js";
 import { Socket } from "node:net";
 import { TLSSocket } from "node:tls";
-import { mkdir, mkdtemp, rm, readFile, readdir } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, readFile, readdir, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createFirstSetupCoordinator } from "@waitron/provisioning";
@@ -405,4 +408,111 @@ it("reserves startup space before opening the file", async () => {
   ]);
   await expect(download()).rejects.toMatchObject({ code: "restore.archive_resource_limit" });
   expect(files.readStream).not.toHaveBeenCalled();
+});
+
+async function storageRoute() {
+  const { dir, files } = await downloadFixture();
+  const coordinator = createFirstSetupCoordinator();
+  const recovery = createSetupRecoveryPreparation({
+    stateDir: dir,
+    venueDir: dir,
+    stagingDir: dir,
+    modules: [],
+    migrationsRoot: null,
+    coordinator,
+    bucket: { litestreamBin: "/unused", now: () => new Date(), log: () => {} },
+  });
+  const app = new Hono();
+  const reads: Buffer[] = [];
+  const inodes: number[] = [];
+  mountSetup(
+    app,
+    {
+      environment: "preproduction",
+      firstSetup: { coordinator, assertOtherAllowed: async () => {} },
+      storageRecovery: recovery,
+      receiveArchive: receiveRestoreArchive(dir, undefined, undefined, recovery),
+      previewRestore: async (source) => {
+        if (source.kind === "archive-file") reads.push(await readFile(source.artifactPath));
+        if (source.kind === "archive-file") inodes.push((await stat(source.artifactPath)).ino);
+        return PREVIEW;
+      },
+      stageRestore: async (source) => {
+        if (source.kind === "archive-file") reads.push(await readFile(source.artifactPath));
+        await stageRestoreRequest(dir, source, async () => ({
+          environment: "preproduction" as const,
+          adminVerifiers: [],
+          masterKeyName: null,
+        }));
+      },
+      clearStagedRecovery: recovery.clearStaged,
+      requestRestart: () => {},
+      recoveryOperationPath: "/run/recovery-operation.json",
+    },
+    () => {},
+  );
+  const download = (name = key) =>
+    app.request(
+      storagePath + "/download",
+      { ...LIST, body: JSON.stringify({ bucket, prefix: "venue", key: name }) },
+      tls(),
+    );
+  return { app, download, reads, files, dir, inodes };
+}
+
+it("streams progress to the owner and restores the reviewed bytes without another download", async () => {
+  const { app, download, reads, files, dir, inodes } = await storageRoute();
+  const bytes = Buffer.from(masterKeyArchiveBytes(Uint8Array.from([42]), HELD_MASTER_KEY));
+  vi.spyOn(files, "list").mockResolvedValue([
+    { key, size: bytes.length, lastModified: new Date() },
+  ]);
+  files.readStream.mockResolvedValue(Readable.from([bytes]));
+  const plain = await app.request(storagePath + "/download", LIST);
+  expect(plain.status).toBe(403);
+  const response = await download();
+  expect(response.status).toBe(200);
+  const lines = (await response.text())
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line) as Record<string, unknown>);
+  expect(lines).toEqual([
+    { bytes: bytes.length, total: bytes.length },
+    { downloaded: expect.any(String) },
+  ]);
+  const body = { file: lines[1], masterKey: HELD_MASTER_KEY_TEXT };
+  const preview = await app.request(
+    "/setup-api/restore/preview",
+    { ...LIST, body: JSON.stringify(body) },
+    tls(),
+  );
+  expect(await preview.json()).toEqual(PREVIEW);
+  const restore = await app.request(
+    "/setup-api/restore",
+    { ...LIST, body: JSON.stringify({ ...body, selectedSourceId: "source" }) },
+    tls(),
+  );
+  expect(restore.status).toBe(202);
+  expect(reads).toEqual([bytes, bytes]);
+  expect(files.readStream).toHaveBeenCalledOnce();
+  const saved = attachmentPath(dir, "artifact");
+  expect(await readFile(saved)).toEqual(bytes);
+  expect(inodes).toEqual([(await stat(saved)).ino]);
+  await expect(stat(join(dir, "staged-recovery"))).rejects.toMatchObject({ code: "ENOENT" });
+});
+
+it("releases Setup when the progress reader disconnects", async () => {
+  const { download, files } = await storageRoute();
+  const source = new Readable({ read() {} });
+  files.readStream.mockResolvedValue(source);
+  const answer = await download();
+  expect(answer.status).toBe(200);
+  const reader = answer.body!.getReader();
+  source.push(Buffer.alloc(10));
+  expect((await reader.read()).done).toBe(false);
+  expect((await download()).status).toBe(409);
+  await reader.cancel();
+  expect(source.destroyed).toBe(true);
+  expect(await (await download("missing")).json()).toEqual({
+    error: { code: "restore.copy_changed", params: {} },
+  });
 });

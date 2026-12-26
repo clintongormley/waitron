@@ -1,3 +1,4 @@
+import type { ArchiveUpload } from "./setup-archive-upload.js";
 import {
   lockVenueDatabase,
   openVenueDatabase,
@@ -435,8 +436,15 @@ export async function clearStagedRecoveries(stagingDir: string): Promise<void> {
   await rm(join(stagingDir, STAGED_RECOVERY_DIR), { recursive: true, force: true });
 }
 
-interface StagedCopy {
+interface RecoverySlot {
   readonly id: string;
+  encrypted?: { id: string; file: ArchiveUpload };
+  usedAt: number;
+  users: number;
+  retired: boolean;
+}
+
+interface StagedCopy extends RecoverySlot {
   readonly eventId: string;
   /** Left exactly as validated. Its decrypted secret entries stay in memory for as long as the
    * copy is kept. */
@@ -445,9 +453,6 @@ interface StagedCopy {
   readonly working: string;
   readonly preview: RecoveryBackupPreview;
   readonly rememberedStates: Map<string, unknown>;
-  usedAt: number;
-  users: number;
-  retired: boolean;
 }
 
 export function createSetupRecoveryPreparation(
@@ -460,6 +465,9 @@ export function createSetupRecoveryPreparation(
     >;
   },
 ): PrepareRecovery & {
+  stagingDir: string;
+  keepDownload(file: ArchiveUpload): Promise<string>;
+  takeDownload(id: string): Promise<ArchiveUpload>;
   stage: StageRecovery;
   discard: DiscardStagedRecovery;
   checkSource: CheckRecoverySource;
@@ -467,22 +475,28 @@ export function createSetupRecoveryPreparation(
 } {
   const interactive = createInteractiveRecoveryPreparation(options);
   const stagedDir = join(options.stagingDir, STAGED_RECOVERY_DIR);
-  let staged: StagedCopy | undefined;
+  type Slot = RecoverySlot | StagedCopy;
+  let staged: Slot | undefined;
   // Ids a later stage replaced in this process, the last 64 of them, so their page stops rather
   // than staging again; any other id the box does not hold is answered as missing.
   const replaced = new Set<string>();
   let expiry: NodeJS.Timeout | undefined;
-  const release = async (entry: StagedCopy) => {
+  const release = async (entry: Slot) => {
     entry.retired = true;
-    if (entry.users === 0) await entry.copy.discard();
+    if (entry.users !== 0) return;
+    try {
+      if ("copy" in entry) await entry.copy.discard();
+    } finally {
+      await entry.encrypted?.file.dispose();
+    }
   };
-  const drop = async (entry: StagedCopy) => {
+  const drop = async (entry: Slot) => {
     if (staged !== entry) return;
     staged = undefined;
     clearTimeout(expiry);
     await release(entry);
   };
-  const touch = (entry: StagedCopy) => {
+  const touch = (entry: Slot) => {
     entry.usedAt = Date.now();
     clearTimeout(expiry);
     // Boot clears whatever a failed delete leaves behind.
@@ -495,6 +509,33 @@ export function createSetupRecoveryPreparation(
     if (entry !== undefined && Date.now() - entry.usedAt > STAGED_RECOVERY_UNUSED_MS)
       await drop(entry);
     return staged;
+  };
+  const replace = async (entry: Slot) => {
+    const previous = staged;
+    staged = entry;
+    touch(entry);
+    if (previous !== undefined) {
+      if (replaced.size === 64) replaced.delete(replaced.values().next().value!);
+      replaced.add(previous.id);
+      await release(previous);
+    }
+  };
+  const keepDownload = async (file: ArchiveUpload) => {
+    const id = randomUUID();
+    await replace({ id, encrypted: { id, file }, usedAt: Date.now(), users: 0, retired: false });
+    return id;
+  };
+  const finishUse = async (entry: Slot) => {
+    entry.users -= 1;
+    if (entry.retired) await release(entry);
+    else touch(entry);
+  };
+  const takeDownload = async (id: string) => {
+    const entry = await live();
+    if (entry?.encrypted?.id !== id) throw new AppError("restore.copy_changed", {});
+    entry.users++;
+    touch(entry);
+    return { ...entry.encrypted.file, dispose: () => finishUse(entry) };
   };
   const refuseStaged = (): never => {
     throw new AppError("setup.request_invalid", { field: "stagedId" });
@@ -509,16 +550,14 @@ export function createSetupRecoveryPreparation(
   ): Promise<T> => {
     const entry = await live();
     if (replaced.has(stagedId)) return refuseStaged();
-    if (entry?.id !== stagedId) return missingStaged();
+    if (entry?.id !== stagedId || !("copy" in entry)) return missingStaged();
     if (eventId !== undefined && entry.eventId !== eventId) return refuseStaged();
     entry.users += 1;
     touch(entry);
     try {
       return await use(entry);
     } finally {
-      entry.users -= 1;
-      if (entry.retired) await release(entry);
-      else touch(entry);
+      await finishUse(entry);
     }
   };
   const fromArchive = async <T>(
@@ -612,13 +651,11 @@ export function createSetupRecoveryPreparation(
       users: 0,
       retired: false,
     };
-    staged = entry;
-    touch(entry);
-    if (previous !== undefined) {
-      if (replaced.size === 64) replaced.delete(replaced.values().next().value!);
-      replaced.add(previous.id);
-      await release(previous);
+    if (previous?.encrypted?.file.artifactPath === source.artifactPath) {
+      entry.encrypted = previous.encrypted;
+      delete previous.encrypted;
     }
+    await replace(entry);
     return { stagedId: entry.id };
   };
   const discard: DiscardStagedRecovery = async (stagedId) => {
@@ -646,5 +683,13 @@ export function createSetupRecoveryPreparation(
     if (entry !== undefined) await drop(entry);
     await clearStagedRecoveries(options.stagingDir);
   };
-  return Object.assign(prepare, { stage, discard, checkSource, clearStaged });
+  return Object.assign(prepare, {
+    stagingDir: stagedDir,
+    keepDownload,
+    takeDownload,
+    stage,
+    discard,
+    checkSource,
+    clearStaged,
+  });
 }

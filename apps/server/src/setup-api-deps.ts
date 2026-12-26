@@ -1,3 +1,4 @@
+import type { createSetupRecoveryPreparation } from "./recovery-preparation.js";
 import type { BucketConfig } from "@waitron/stream";
 import type { KeyRing } from "@waitron/credentials";
 import type { DeploymentEnvironment, Database, NodeDatabase } from "@waitron/db";
@@ -110,6 +111,10 @@ export interface SetupDeps {
   firstFiscal?: FirstFiscalHost;
   firstSetup?: { coordinator: FirstSetupCoordinator; assertOtherAllowed(): Promise<void> };
   receiveArchive?: ReceiveArchive;
+  storageRecovery?: Pick<
+    ReturnType<typeof createSetupRecoveryPreparation>,
+    "stagingDir" | "keepDownload"
+  >;
   uploadedBackup?: UploadedBackupStore;
   stageRestore?: (
     request: ArchiveRequest<RestoreTarget>,

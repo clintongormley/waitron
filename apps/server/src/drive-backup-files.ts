@@ -319,6 +319,7 @@ export interface DriveArchiveDeps {
   root?: string;
   freeBytes?: (dir: string) => Promise<number | null>;
   /** Unset, a body naming an uploaded file is refused. */
+  downloads?: { takeDownload(id: string): Promise<ArchiveUpload> };
   uploads?: Pick<UploadedBackupStore, "take">;
 }
 
@@ -353,6 +354,16 @@ export async function receiveDriveArchive(
     else throw refuse("setup.request_invalid", name);
   }
   options.check?.(fields);
+  if (
+    deps.downloads &&
+    typeof record.file === "object" &&
+    record.file !== null &&
+    Object.keys(record.file).length === 1 &&
+    "downloaded" in record.file &&
+    typeof record.file.downloaded === "string"
+  ) {
+    return { ...(await deps.downloads.takeDownload(record.file.downloaded)), fields };
+  }
   const uploaded = uploadedId(record.file);
   if (uploaded !== null && deps.uploads !== undefined) {
     try {
@@ -387,6 +398,7 @@ export function receiveRestoreArchive(
   stagingDir: string,
   root?: string,
   uploads?: DriveArchiveDeps["uploads"],
+  downloads?: DriveArchiveDeps["downloads"],
 ): ReceiveArchive {
   return (request, options = {}) =>
     options.drive
@@ -395,6 +407,7 @@ export function receiveRestoreArchive(
           limitBytes: SETUP_DRIVE_BODY_MAX,
           root,
           uploads,
+          downloads,
         })
       : receiveSetupArchive(request, stagingDir, options);
 }
