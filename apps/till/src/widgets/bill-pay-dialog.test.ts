@@ -537,6 +537,36 @@ it("takes the tip chosen in Pay to Other card machine and keeps it after a decli
   expect(amount()).toBe(money("130.00"));
 });
 
+it("waits for the Other card amount without offering to record it", async () => {
+  const el = await mount({ quiet: true, way: "whole", handheld: true, takesManualCard: true });
+  await showCardQuote(el, "120.00");
+  await click(el, "[data-quiet-pay-manual]");
+  const quote = el.checkedQuote;
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    el.checkedQuote = null;
+    await el.updateComplete;
+    const shape = () => root(el).querySelector(".field-loading wt-placeholder");
+    expect(shape()).toBeNull();
+    await vi.advanceTimersByTimeAsync(300);
+    expect(shape()).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(4700);
+    expect(root(el).querySelector('[data-stage="waiting"]')).not.toBeNull();
+    const fields = root(el).querySelector(".other-card-fields")!.getBoundingClientRect();
+    const placeholder = shape()!.getBoundingClientRect();
+    expect(placeholder.bottom).toBeLessThan(fields.top);
+    expect(placeholder.width).toBe(fields.width);
+    expect(button(el, "[data-pay-continue]").disabled).toBe(true);
+    el.checkedQuote = quote;
+    await el.updateComplete;
+    expect(shape()).toBeNull();
+    expect(root(el).querySelector('[data-stage="waiting"]')).toBeNull();
+    expect(text(root(el).querySelector("[data-quiet-pay-amount]"))).toBe(money("120.00"));
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("shows the configured machines and goes back without recording a declined charge", async () => {
   const machines = [
     { id: "bar", name: "Bar terminal", paysInto: "other" },

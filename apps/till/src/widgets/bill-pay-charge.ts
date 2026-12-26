@@ -40,7 +40,9 @@ import { PEOPLE } from "./split-equally-pay.js";
 import type { PayChild } from "../till-history-steps.js";
 import { payCaptureWarning } from "./bill-payments-list.js";
 import { shareTitle } from "./share-pay.js";
-import { fill, t } from "../i18n/t.js";
+import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
+import { fieldLoading } from "./first-read-notice.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { AllocationPreview, OutsideCardDetails } from "../api/payments-api.js";
 import { cashShort, typedAmount } from "../state/bill-payment.js";
@@ -119,7 +121,16 @@ export class BillPayCharge {
   constructor(
     private readonly pay: TillBillPayDialog,
     private readonly opts: ChargeOptions,
-  ) {}
+  ) {
+    this.#otherAmount = new FirstListRead(
+      pay,
+      () =>
+        opts.beforeManual() !== undefined &&
+        (pay.preview ?? this.quoteForChoice())?.charged == null,
+      { locale: currentLocale },
+    );
+  }
+  readonly #otherAmount: FirstListRead;
   cashPressed = false;
   #keyRead = false;
   #declining = false;
@@ -647,6 +658,7 @@ export class BillPayCharge {
       preview !== null && this.ownReceiptAsked(preview) && this.opts.ownReceipt() === null;
     return otherCardPay({
       billName: this.pay.billName,
+      loading: fieldLoading(this.#otherAmount.view),
       amount: shown?.charged == null ? "" : this.opts.money(shown.charged),
       breakdown:
         shown && shown.tip !== "0.00"
