@@ -36,8 +36,8 @@ import { parentLink, parentLinkStyles } from "../widgets/parent-link.js";
 import "../widgets/status-dot.js";
 import type { StatusDotTone } from "../widgets/status-dot.js";
 import { titleRowStyles } from "../widgets/title-row.js";
-import "./table-codes-print-dialog.js";
-import "./table-codes-replace-dialog.js";
+import { CARRIED_PRINT, type CarriedPrint } from "./table-codes-print-dialog.js";
+import { CARRIED_REPLACE } from "./table-codes-replace-dialog.js";
 import "./table-codes-zone-dialog.js";
 
 const CLOUD_PATH = "/cloud";
@@ -117,8 +117,8 @@ export class TableCodesPage extends LitElement {
 
   @state() private view: TableCodesView | null = null;
   @state() private readError?: TableReadError;
-  /** The Print window, and the zone it opens on: null for All zones. */
-  @state() private printing?: { zoneId: string | null };
+  /** The Print window, and what it opens on: null for All zones, no tables for All. */
+  @state() private printing?: CarriedPrint;
   @state() private replacing = false;
   @state() private zoneGone = false;
   readonly #zoneNote = new ListRefusalActions(this, "wt-data-table", () => {
@@ -137,7 +137,11 @@ export class TableCodesPage extends LitElement {
     this.#stop?.();
     this.readError = undefined;
     this.#stop = this.provider?.watch((view, error) => {
-      if (view) this.view = view;
+      if (view) {
+        const first = !this.view;
+        this.view = view;
+        if (first) this.#reopen();
+      }
       this.readError = view
         ? undefined
         : { ...dashboardReadError(error, t("table_codes.load_failed")), retry: this.#watch };
@@ -157,11 +161,21 @@ export class TableCodesPage extends LitElement {
     if (this.zoneGone) void this.address?.write({ orderingZone: null }, true);
   }
 
+  /** Opens again the window a sign-in took off the page. It waits for the zones, because Print reads
+   *  its codes once, for the zones it is given. */
+  #reopen() {
+    const print = this.permissionContinuation?.takeHandOver(CARRIED_PRINT);
+    if (print) this.printing = print as CarriedPrint;
+    if (this.permissionContinuation?.takeHandOver(CARRIED_REPLACE)) this.#openReplace();
+  }
+
   readonly #openPrint = () => {
-    this.printing = { zoneId: this.lastSavedZoneId };
+    this.zoneGone = false;
+    this.printing = { zoneId: this.lastSavedZoneId, tables: [] };
   };
 
   readonly #openReplace = () => {
+    this.zoneGone = false;
     this.#replaced = false;
     this.replacing = true;
   };
@@ -311,6 +325,7 @@ export class TableCodesPage extends LitElement {
       ? html`<dashboard-table-codes-print-dialog
           .zones=${this.view?.zones.filter(isOn) ?? []}
           .zoneId=${this.printing.zoneId}
+          .tables=${this.printing.tables}
           .provider=${this.provider}
           .permissionContinuation=${this.permissionContinuation}
           @closed=${() => {
@@ -330,7 +345,7 @@ export class TableCodesPage extends LitElement {
           .permissionContinuation=${this.permissionContinuation}
           @closed=${() => {
             this.replacing = false;
-            if (this.#replaced) this.printing = { zoneId: null };
+            if (this.#replaced) this.printing = { zoneId: null, tables: [] };
           }}
         ></dashboard-table-codes-replace-dialog>`
       : nothing;

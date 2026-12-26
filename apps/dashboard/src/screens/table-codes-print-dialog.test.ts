@@ -2,7 +2,14 @@ import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { TableCodesProvider } from "@waitron/dashboard-kit";
 import { cleanupWidgets } from "../widgets/test-helpers.js";
-import { NOT_PERMITTED, openPaper, signsIn, words, zone } from "./table-codes-page.test-helpers.js";
+import {
+  lostRight,
+  NOT_PERMITTED,
+  openPaper,
+  signsIn,
+  words,
+  zone,
+} from "./table-codes-page.test-helpers.js";
 
 type Print = TableCodesProvider["print"];
 type ReadCodes = TableCodesProvider["readCodes"];
@@ -13,10 +20,15 @@ async function openPrint(options: Parameters<typeof openPaper>[0] = {}) {
   await page.viewport(1280, 800);
   const opened = await openPaper(options);
   await userEvent.click(opened.pageButton("Print codes…"));
+  const printing = printWindow(opened);
+  await expect.poll(() => printing.modal()?.heading).toBe("Print codes");
+  return printing;
+}
+
+function printWindow(opened: Awaited<ReturnType<typeof openPaper>>) {
   const dialog = opened.paper("dashboard-table-codes-print-dialog");
   const zones = () => dialog.modal()!.querySelector("wt-combobox")!;
   const pills = () => [...dialog.modal()!.querySelectorAll<HTMLElement>(".toggle-pill")];
-  await expect.poll(() => dialog.modal()?.heading).toBe("Print codes");
   return {
     ...opened,
     ...dialog,
@@ -48,6 +60,7 @@ it("prints every zone that is on, asking for each once, and stays open", async (
   await expect.poll(() => button("Print 5 codes")!.disabled).toBe(false);
   expect(print.mock.calls).toEqual([[[{ zoneId: "bar" }, { zoneId: "terrace" }]]]);
   expect(modal()).toBeTruthy();
+  expect(buttons()).toEqual(["Close", "Print 5 codes"]);
 });
 
 it.each([
@@ -216,6 +229,68 @@ it("offers the sign-in when the right to print is lost, keeping the choices", as
   expect(refusal()).toBeUndefined();
   expect(chosen()).toBe("Terrace");
   expect(print).toHaveBeenCalledOnce();
+});
+
+async function losesTheRightToPrint(replaced: boolean) {
+  const right = lostRight(replaced);
+  const print = vi.fn<Print>(async () => "printed").mockRejectedValueOnce(NOT_PERMITTED);
+  const more = { print, permissionContinuation: right.continuation };
+  const first = await openPrint({ ...more, lastSavedZoneId: "bar" });
+  await expect.poll(first.pills).toHaveLength(4);
+  await first.pick("2");
+  await first.press("Print 1 code");
+  await expect.poll(first.refusal).toBe("You don't have permission to do that.");
+  right.let();
+  await first.press("Sign in for this action");
+  return { first, print, more };
+}
+
+it("keeps the zone and tables when the sign-in redraws the page", async () => {
+  const { print, more } = await losesTheRightToPrint(true);
+  const readCodes = vi.fn<ReadCodes>(async () => [
+    { zoneId: "bar", tables: ["1", "2", "3"] },
+    { zoneId: "terrace", tables: ["20", "21"] },
+  ]);
+  const opened = await openPaper({ ...more, readCodes, zonesLater: true });
+  const second = printWindow(opened);
+  expect(second.modal()).toBeFalsy();
+  opened.sendZones();
+  await expect.poll(second.modal).toBeTruthy();
+  await expect.poll(second.pills).toEqual(["All", "1", "2*", "3"]);
+  expect(second.chosen()).toBe("Bar");
+  expect(second.refusal()).toBeUndefined();
+  expect(readCodes.mock.calls).toEqual([[["bar", "terrace"]]]);
+  expect(print).toHaveBeenCalledOnce();
+  await second.press("Print 1 code");
+  await expect.poll(() => print.mock.calls.length).toBe(2);
+  expect(print).toHaveBeenLastCalledWith([{ zoneId: "bar", tables: ["2"] }]);
+});
+
+it("keeps them when the page is not redrawn, and leaves nothing for later", async () => {
+  const { first, print, more } = await losesTheRightToPrint(false);
+  await expect.poll(() => first.button("Print 1 code")?.disabled).toBe(false);
+  expect(first.chosen()).toBe("Bar");
+  expect(first.pills()).toEqual(["All", "1", "2*", "3"]);
+  expect(first.refusal()).toBeUndefined();
+  expect(print).toHaveBeenCalledOnce();
+  expect(more.permissionContinuation.takeHandOver("table-codes.print")).toBeUndefined();
+});
+
+it("says Close once something has printed", async () => {
+  const print = vi.fn<Print>(async () => "printed").mockResolvedValueOnce("no_tables");
+  const { modal, choose, press, buttons, refusal, pageButton } = await openPrint({ print });
+  await expect.poll(buttons).toEqual(["Cancel", "Print 5 codes"]);
+  await press("Print 5 codes");
+  await expect.poll(refusal).toBe("No tables");
+  expect(buttons()).toEqual(["Cancel", "Print 5 codes"]);
+  await press("Print 5 codes");
+  await expect.poll(buttons).toEqual(["Close", "Print 5 codes"]);
+  await choose("Bar");
+  await expect.poll(buttons).toEqual(["Close", "Print 3 codes"]);
+  await press("Close");
+  await expect.poll(modal).toBeFalsy();
+  await userEvent.click(pageButton("Print codes…"));
+  await expect.poll(buttons).toEqual(["Cancel", "Print 5 codes"]);
 });
 
 it("Cancel prints nothing and returns the keyboard to Print codes…", async () => {

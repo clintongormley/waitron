@@ -22,6 +22,14 @@ import {
 } from "../widgets/dashboard-read-notice.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
 
+/** A signed-in account change redraws the page, so what was picked crosses it as a hand-over. */
+export const CARRIED_PRINT = "table-codes.print";
+
+export interface CarriedPrint {
+  zoneId: string | null;
+  tables: readonly string[];
+}
+
 const ALL_ZONES = "all";
 
 /** The Print window, for one opening. It sends `closed` once it has closed itself. */
@@ -51,6 +59,8 @@ export class TableCodesPrintDialog extends LitElement {
   @property({ attribute: false }) zones: readonly TableCodesZone[] = [];
   /** The zone to open on; null, or a zone that is not on, opens on the only zone or All zones. */
   @property({ attribute: false }) zoneId: string | null = null;
+  /** The tables of that zone to open with picked; none means All. */
+  @property({ attribute: false }) tables: readonly string[] = [];
   @property({ attribute: false }) provider!: TableCodesProvider;
   @property({ attribute: false }) permissionContinuation?: DashboardPermissionContinuation;
 
@@ -61,6 +71,7 @@ export class TableCodesPrintDialog extends LitElement {
   /** The tables picked by hand; none means All. */
   @state() private picked: ReadonlySet<string> = new Set();
   @state() private busy = false;
+  @state() private printed = false;
   @state() private error = "";
   /** The permission a refused print named, which the next press signs in for. */
   @state() private refused?: string;
@@ -69,6 +80,7 @@ export class TableCodesPrintDialog extends LitElement {
   override connectedCallback() {
     super.connectedCallback();
     if (this.zones.length === 1) this.zoneId = this.zones[0]!.id;
+    this.picked = new Set(this.tables);
     void this.#firstCodes();
   }
 
@@ -132,7 +144,8 @@ export class TableCodesPrintDialog extends LitElement {
     this.#clearRefusal();
     try {
       const result = await this.provider.print(chosen.map(({ id }) => ({ zoneId: id, ...tables })));
-      if (result !== "printed") this.error = t(`table_codes.${result}`);
+      if (result === "printed") this.printed = true;
+      else this.error = t(`table_codes.${result}`);
       // A list that cannot be read again stays as it was.
       if (result !== "no_address") await this.#readCodes().catch(() => {});
     } catch (error) {
@@ -145,8 +158,11 @@ export class TableCodesPrintDialog extends LitElement {
 
   async #signIn(continuation: DashboardPermissionContinuation, permission: string) {
     this.busy = true;
-    if ((await signInInPlace(continuation, permission)) === "signed-in") this.#clearRefusal();
+    const value: CarriedPrint = { zoneId: this.zoneId, tables: [...this.picked] };
+    const outcome = await signInInPlace(continuation, permission, { key: CARRIED_PRINT, value });
+    if (outcome === "signed-in") this.#clearRefusal();
     this.busy = false;
+    if (this.isConnected) continuation.takeHandOver(CARRIED_PRINT);
   }
 
   #press() {
@@ -243,7 +259,7 @@ export class TableCodesPrintDialog extends LitElement {
           variant="secondary"
           ?disabled=${this.busy}
           @click=${() => void this.renderRoot.querySelector("wt-dialog")?.requestClose("cancel")}
-          >${t("action.cancel")}</wt-button
+          >${t(this.printed ? "action.close" : "action.cancel")}</wt-button
         >
         <wt-button
           variant=${count ? "primary" : "secondary"}

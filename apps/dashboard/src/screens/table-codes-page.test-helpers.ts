@@ -1,10 +1,12 @@
+import { vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import type {
+  DashboardHandOver,
   DashboardPermissionContinuation,
   TableCodesProvider,
   TableCodesZone,
 } from "@waitron/dashboard-kit";
-import { mountWidget, type Theme } from "../widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, type Theme } from "../widgets/test-helpers.js";
 import type { TableCodesPage } from "./table-codes-page.js";
 import "./table-codes-page.js";
 
@@ -24,13 +26,15 @@ export const zone = (name: string, more: Partial<TableCodesZone> = {}): TableCod
   ...more,
 });
 
-/** The page with Bar and Terrace on, Garden off and Kiosk paid first, over a box holding `codes`. */
+/** The page with Bar and Terrace on, Garden off and Kiosk paid first, over a box holding `codes`.
+ *  With `zonesLater`, the zones arrive only when `sendZones` is called. */
 export async function openPaper({
   codes = { bar: ["1", "2", "3"], terrace: ["20", "21"] } as Record<string, string[]>,
   lastSavedZoneId = null as string | null,
   permissionContinuation = undefined as DashboardPermissionContinuation | undefined,
   zoneId = null as string | null,
   theme = undefined as Theme | undefined,
+  zonesLater = false,
   ...calls
 }: Partial<TableCodesProvider> & {
   codes?: Record<string, string[]>;
@@ -38,7 +42,9 @@ export async function openPaper({
   permissionContinuation?: DashboardPermissionContinuation;
   zoneId?: string | null;
   theme?: Theme;
+  zonesLater?: boolean;
 } = {}) {
+  let sendZones!: () => void;
   const provider: TableCodesProvider = {
     watch(publish) {
       const zones = [
@@ -47,7 +53,8 @@ export async function openPaper({
         zone("Garden", { mode: "off" }),
         zone("Kiosk", { paidBeforeSending: true }),
       ];
-      publish({ address: "ready", zones });
+      sendZones = () => publish({ address: "ready", zones });
+      if (!zonesLater) sendZones();
       return () => {};
     },
     save: async () => {},
@@ -85,7 +92,7 @@ export async function openPaper({
       refusal: () => modal()?.shadowRoot!.querySelector("[data-error]")?.textContent?.trim(),
     };
   };
-  return { el, host, root, pageButton, paper };
+  return { el, host, root, pageButton, paper, sendZones: () => sendZones() };
 }
 
 /** A person whose sign-in for more rights succeeds. */
@@ -101,6 +108,31 @@ export function signsIn() {
     takeHandOver: () => undefined,
   };
   return { asked, permissionContinuation };
+}
+
+/** A person who lost a right. Their sign-in is stopped until `let` is called; after that it succeeds,
+ *  and with `replaced` it takes the page off the screen, as the shell does for the new account. */
+export function lostRight(replaced: boolean) {
+  let handOver: DashboardHandOver | undefined;
+  let stopped = true;
+  const signIn = vi.fn(async (input: Parameters<DashboardPermissionContinuation["signIn"]>[0]) => {
+    if (stopped) return "stopped" as const;
+    handOver = input.handOver;
+    if (replaced) cleanupWidgets();
+    return "signed-in" as const;
+  });
+  const continuation: DashboardPermissionContinuation = {
+    snapshot: () => ({ accountGeneration: 1, authenticated: true, permissions: [] }),
+    subscribe: () => () => {},
+    signIn,
+    takeHandOver: (key) => {
+      if (handOver?.key !== key) return undefined;
+      const { value } = handOver;
+      handOver = undefined;
+      return value;
+    },
+  };
+  return { continuation, signIn, let: () => (stopped = false) };
 }
 
 export const NOT_PERMITTED = {

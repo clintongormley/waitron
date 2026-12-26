@@ -8,6 +8,9 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import { codeMessage, codeOf, refusedPermission } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
 
+/** A signed-in account change redraws the page, so the open window crosses it as a hand-over. */
+export const CARRIED_REPLACE = "table-codes.replace";
+
 /** The question before every code is replaced. It sends `closed` once it has closed itself. */
 @customElement("dashboard-table-codes-replace-dialog")
 export class TableCodesReplaceDialog extends LitElement {
@@ -49,11 +52,13 @@ export class TableCodesReplaceDialog extends LitElement {
 
   async #signIn(continuation: DashboardPermissionContinuation, permission: string) {
     this.busy = true;
-    if ((await signInInPlace(continuation, permission)) === "signed-in") {
+    const handOver = { key: CARRIED_REPLACE, value: true };
+    if ((await signInInPlace(continuation, permission, handOver)) === "signed-in") {
       this.error = "";
       this.refused = undefined;
     }
     this.busy = false;
+    if (this.isConnected) continuation.takeHandOver(CARRIED_REPLACE);
   }
 
   #press() {

@@ -15,7 +15,13 @@ import { setLocale } from "../i18n/t.js";
 import { dashboardPath } from "../navigation.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import type { TableCodesPage } from "./table-codes-page.js";
-import { NOT_PERMITTED, words, zone } from "./table-codes-page.test-helpers.js";
+import {
+  lostRight,
+  NOT_PERMITTED,
+  openPaper,
+  words,
+  zone,
+} from "./table-codes-page.test-helpers.js";
 
 const PAGE = "/ways-to-order/way/tables";
 
@@ -296,6 +302,18 @@ it("drops a deleted zone from the address and says so, keeping the page and any 
   await userEvent.click(row("Bar"));
   await expect.poll(note).toBeUndefined();
 });
+
+it.each(["Print codes…", "Replace all codes…"])(
+  "forgets the deleted zone when Print or Replace opens, by %s",
+  async (label) => {
+    const { el, root, pageButton } = await openPaper({ zoneId: "patio" });
+    const note = () => root.querySelector("wt-banner")?.message;
+    el.zoneId = null;
+    await expect.poll(note).toBe("This zone is no longer available.");
+    await userEvent.click(pageButton(label));
+    await expect.poll(note).toBeUndefined();
+  },
+);
 
 it.each([
   ["opens it for a person who may", sessionWith(["system.manage"]), 0, "/cloud"],
@@ -704,35 +722,13 @@ it("asks again when the chosen device is no longer offered", async () => {
   expect(save).not.toHaveBeenCalled();
 });
 
-function saveRight(replaced: boolean) {
-  let handOver: { value: unknown; draft?: object } | undefined;
-  let stopped = true;
-  const signIn = vi.fn(async (input: Parameters<DashboardPermissionContinuation["signIn"]>[0]) => {
-    if (stopped) return "stopped" as const;
-    handOver = input.handOver;
-    if (replaced) cleanupWidgets();
-    return "signed-in" as const;
-  });
-  const continuation: DashboardPermissionContinuation = {
-    snapshot: () => ({ accountGeneration: 1, authenticated: true, permissions: [] }),
-    subscribe: () => () => {},
-    signIn,
-    takeHandOver: () => {
-      const value = handOver?.value;
-      handOver = undefined;
-      return value;
-    },
-  };
-  return { continuation, signIn, let: () => (stopped = false) };
-}
-
 it.each([
   ["on the same page", false],
   ["on the page drawn for the new account", true],
 ])(
   "keeps the choice and offers the sign-in when the right to save is lost, %s",
   async (_, replaced) => {
-    const right = saveRight(replaced);
+    const right = lostRight(replaced);
     const { continuation, signIn } = right;
     const save = vi.fn<TableCodesProvider["save"]>().mockRejectedValue(NOT_PERMITTED);
     const first = await openZone(off, { save, continuation });
@@ -767,7 +763,7 @@ it.each([
   ["on the same page", false],
   ["on the page drawn for the new account", true],
 ])("keeps the device through a sign-in, %s", async (_, replaced) => {
-  const right = saveRight(replaced);
+  const right = lostRight(replaced);
   const save = vi.fn<TableCodesProvider["save"]>().mockRejectedValueOnce(NOT_PERMITTED);
   const more = { save, continuation: right.continuation };
   const shown = terrace("off", onBar);
