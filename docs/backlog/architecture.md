@@ -435,6 +435,7 @@ also qualifies the historical operation-description references in this section.
   Other display samples in those files remain.
   The shared `setupVenue` uses Administrator, Drinks, Coffee and Water.
   Other Spanish venue labels in BillVenue still need triage.
+  Server tests still use Spanish names for helpers and variables such as `tartaByReaderBody` and `tarta`.
   Local draft, party-seating, zone-refusal, tab, split-bill and move/merge fixtures use Daily menu
   for menus and Drinks or Dishes for renamed categories; the tab suite's category stays ES drinks.
   Other display samples in those files remain.
