@@ -2312,6 +2312,9 @@ it("identifies which document a Basque advance refusal names", () => {
           invoiceNumber: "F/24",
         }),
       )
-      .toContain("Azken faktura F/24:");
+      .toContain("Kontuaren agiria F/24:");
+    expect
+      .soft(codeMessage("advance.taken_off_final_invoice", "eu-ES", { finalNotFullyPaid }))
+      .toContain("Kontuaren agiria:");
   }
 });

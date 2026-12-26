@@ -223,7 +223,7 @@ export const basqueRefunds = {
   "find_page.kind": "Mota",
   "find_page.held": "Aparkatuta",
   "find_page.part-paid": "Zati bat ordainduta",
-  "find_page.paid-not-handed-over": "Ordainduta, entregatu gabe",
+  "find_page.paid-not-handed-over": "Ordainduta, eman gabe",
   "find_page.cash": "Eskudirua",
   "find_page.card": "Txartela",
   "find_page.voucher": "Bonua",

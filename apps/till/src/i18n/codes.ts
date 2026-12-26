@@ -1640,7 +1640,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   },
   "tender.refund_of_advance": {
     "eu-ES":
-      "Tiket edo faktura hau{invoiceNumber} aurrerakina da eta ezin da orain bertatik plateren dirua edo bestelako zenbatekorik itzuli. Soberan ordaindutakoa itzul daiteke oraindik.",
+      "Tiket edo faktura hau{invoiceNumber} aurrerakina da eta ezin da orain bertatik plateren dirua edo bestelako zenbatekorik itzuli. Gehiegi ordaindutakoa itzul daiteke oraindik.",
     en: "This ticket or invoice{invoiceNumber} is an advance payment, so dishes or goodwill cannot be refunded from it now. Any extra paid on top can still be refunded.",
     es: "Este ticket o factura{invoiceNumber} es un pago a cuenta, así que ahora no se puede devolver desde él dinero de platos o por cortesía. Lo pagado de más, si lo hay, sí se puede devolver.",
     "ca-ES":
@@ -1660,7 +1660,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   },
   "advance.taken_off_final_invoice": {
     "eu-ES":
-      "Azken faktura{invoiceNumber}: aurrerakina kontutik kendu da eta tiket edo faktura honetatik ezin da plateren dirua edo bestelako zenbatekorik itzuli.",
+      "Kontuaren agiria{invoiceNumber}: aurrerakina kontutik kendu da eta tiket edo faktura honetatik ezin da plateren dirua edo bestelako zenbatekorik itzuli.",
     en: "This advance payment was taken off the bill{invoiceNumber}, so dishes or goodwill cannot be refunded from this ticket or invoice.",
     es: "Este pago a cuenta se descontó de la cuenta{invoiceNumber}, así que no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
     "ca-ES":
@@ -2785,7 +2785,7 @@ export function freeItemAtFinishMessage(reason: unknown, locale: string = curren
 /** `advance.taken_off_final_invoice` while the bill is not fully paid. */
 const TAKEN_OFF_NOT_FULLY_PAID = {
   "eu-ES":
-    "Azken faktura{invoiceNumber}: aurrerakina kontutik kendu da eta kontua ez dago oraindik guztiz ordainduta. Tiket edo faktura honetatik ezin da plateren dirurik edo bestelako zenbatekorik itzuli.",
+    "Kontuaren agiria{invoiceNumber}: aurrerakina kontutik kendu da eta kontua ez dago oraindik guztiz ordainduta. Tiket edo faktura honetatik ezin da plateren dirurik edo bestelako zenbatekorik itzuli.",
   en: "This advance payment was taken off the bill{invoiceNumber}, which is not fully paid yet, so dishes or goodwill cannot be refunded from this ticket or invoice.",
   es: "Este pago a cuenta se descontó de la cuenta{invoiceNumber}, que aún no está pagada del todo, así que no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
   "ca-ES":
