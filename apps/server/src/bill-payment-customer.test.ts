@@ -339,7 +339,7 @@ it.each(["phone", "cash", "email", "two emails", "open correction"])(
 );
 
 it("ends a bill whose octopus and dessert were never sent to the kitchen, and lists the guest's money to give back", async () => {
-  const options = { cash: false, extra: ["Tarta"], noReceipt: true };
+  const options = { cash: false, extra: [TORTE], noReceipt: true };
   const { db, venue, workingOrderId: billId } = await checkout(options);
   await takeCashContribution(venue, billId, "20.00");
 

@@ -21,6 +21,7 @@ import {
 import { heldCounterOrder, sentCounterOrder } from "./testing/exactly-paid-fixture.js";
 import { billRevisionOf } from "./testing/split-after-print-fixture.js";
 import { offerProducts } from "./testing/zone-offers.js";
+import { TORTE } from "./testing/venue-dessert.js";
 import "./errors.js";
 
 const DAY = 86_400_000;
@@ -92,9 +93,7 @@ const orderMore = async ({ partyId, tabId }: Seated, app?: App) =>
       ...(await command(tabId)),
       billId: tabId,
       expectedEdit: await editOf(tabId),
-      groups: [
-        { lines: [{ menuItemId: bills.offerFor("Tarta"), quantity: "1" }], release: "fire" },
-      ],
+      groups: [{ lines: [{ menuItemId: bills.offerFor(TORTE), quantity: "1" }], release: "fire" }],
     },
     app,
   );
@@ -111,7 +110,7 @@ const sendRound = async (id: string, app?: App, more: object = {}) =>
       expectedEdit: await editOf(id),
       dining: "eat_in",
       saveOnly: false,
-      lines: [{ menuItemId: bills.offerFor("Tarta"), quantity: "1" }],
+      lines: [{ menuItemId: bills.offerFor(TORTE), quantity: "1" }],
       ...more,
     },
     app,

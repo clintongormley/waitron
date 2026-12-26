@@ -775,7 +775,7 @@ describe("the day close on dishes moved off a reopened bill", () => {
 
   it("closes a paid bill reopened and the one split off it, then paid exactly, and the daily report still goes", async () => {
     const queued = await dailyReportEmails();
-    const { tabId } = await seatedWith(venue(), "Octopus", "Tarta", "Croquettes");
+    const { tabId } = await seatedWith(venue(), "Octopus", TORTE, "Croquettes");
     await settled.pay(tabId, "cash", "48.00");
     await reopen(tabId);
     const second = await moveToNewBill(tabId, 2);
