@@ -6,6 +6,7 @@ import {
   SIN_DATOS_BODY,
   SOAP_FAULT_BODY,
   startAnsweringServer,
+  UNREAD_RECORD_BODY,
   type AnsweringServer,
   type Candidate,
 } from "../test/certificate-fixtures.js";
@@ -90,17 +91,13 @@ describe("checkWithAuthority", () => {
   });
 
   it("passes when the only record in the answer cannot be read", async () => {
-    const body = SIN_DATOS_BODY.replace(
-      "<tikR:ResultadoConsulta>SinDatos</tikR:ResultadoConsulta>",
-      "<tikR:ResultadoConsulta>ConDatos</tikR:ResultadoConsulta><tikR:RegistroRespuestaConsultaFactuSistemaFacturacion><tikR:IDFactura><tikR:IDEmisorFactura>89890001K</tikR:IDEmisorFactura><tikR:NumSerieFactura>S1/1</tikR:NumSerieFactura><tikR:FechaExpedicionFactura>01-10-2026</tikR:FechaExpedicionFactura></tikR:IDFactura><tikR:DatosRegistroFacturacion/><tikR:EstadoRegistro><tikR:TimestampUltimaModificacion>2026-10-01T10:00:00Z</tikR:TimestampUltimaModificacion><tikR:EstadoRegistro>Raro</tikR:EstadoRegistro></tikR:EstadoRegistro></tikR:RegistroRespuestaConsultaFactuSistemaFacturacion>",
-    );
-    expect(parseRespuestaConsulta(body)).toMatchObject({
+    expect(parseRespuestaConsulta(UNREAD_RECORD_BODY)).toMatchObject({
       registros: [],
       registrosNoLeidos: [
         { NumSerieFactura: "S1/1", motivo: "Unexpected consulta record state: Raro" },
       ],
     });
-    const server = await serve({ status: 200, body });
+    const server = await serve({ status: 200, body: UNREAD_RECORD_BODY });
     await expect(check(transportTo(server.origin))).resolves.toEqual({
       ok: true,
       endpoint: server.origin,
