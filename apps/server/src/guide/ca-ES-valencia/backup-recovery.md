@@ -134,23 +134,19 @@ mateix contribuent.
 En un servidor nou no cal instal·lar el certificat. Accepta l’avís del navegador i tria **Unix-te o
 recupera** a la primera pantalla. A «Unix-te a un restaurant existent o recupera’l», tria segons on tens la còpia.
 
-Per a la còpia contínua al teu emmagatzematge, tria **Restaura des de la meua ubicació de la còpia de seguretat**.
+Per a una còpia programada o la còpia contínua al teu emmagatzematge, tria **Restaura des de la meua ubicació de la còpia de seguretat**.
 Ompli **Nom del contenidor**, **Regió** i **Carpeta** i introduïx les dues claus d’accés del proveïdor. Si no fas
-servir Amazon S3, indica també l’adreça d’emmagatzematge. Escriu la **Clau mestra** de la còpia o tria el paquet de
-recuperació. Si a la carpeta no hi ha cap còpia, **Revisa la còpia** busca a les subcarpetes del primer nivell. Si en
-troba diverses, tria la carpeta que feia servir el servidor anterior i torna a revisar la còpia.
+servir Amazon S3, indica també l’adreça d’emmagatzematge. Tria **Cerca còpies**.
+Comprova la data i, si hi ha còpies de diversos servidors, el número del servidor. Tria la còpia i
+escriu la **Clau mestra** o tria el paquet de recuperació. Mantén la pàgina oberta mentre el servidor
+baixa el fitxer.
 
-Per a un fitxer, tria **Restaura des d’una còpia de seguretat**. Prem **Puja un fitxer** i tria el fitxer al
+Per a un fitxer local, tria **Restaura des d’una còpia de seguretat**. Prem **Puja un fitxer** i tria el fitxer al
 telèfon o a l’ordinador que fas servir. No tanques la pàgina fins que el fitxer aparega com a **Pujat**, el primer de la
 llista de **Fitxer de còpia de seguretat**. També pots connectar al servidor una memòria USB o una unitat que
-continga el fitxer, prémer **Torna a cercar** i triar-lo a la mateixa llista. Un fitxer de més de 4 GB necessita
+continga el fitxer, prémer **Torna a cercar** i triar-lo a la mateixa llista. Un fitxer local de més de 4 GB necessita
 una memòria USB o una unitat. Després, escriu la clau mestra del fitxer a **Clau mestra** o tria el paquet de
 recuperació que la conté.
-
-Si tens una còpia programada a l’emmagatzematge fora del servidor, entra al compte del proveïdor des del telèfon o
-l’ordinador que fas servir. Obri la carpeta que vas triar per a les còpies programades i baixa el fitxer més recent
-amb un nom que comence per `waitron-` i acabe en `.backup.enc`. Després, prem **Puja un fitxer** per enviar-lo al
-servidor.
 
 Per a Waitron Cloud, tria **Restaura des d’una còpia de seguretat** i després **Restaura des de Waitron Cloud**. Tria
 **Inicia la recuperació de Cloud**. Amb **Obri Waitron Cloud**, introduïx al compte de Waitron Cloud el codi que

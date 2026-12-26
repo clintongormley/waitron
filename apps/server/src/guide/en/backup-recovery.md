@@ -105,8 +105,7 @@ only one person should recover this taxpayer at a time.
 ## Choose your copy {#source}
 
 On a new box you do not need to install its certificate: accept your browser's warning and
-choose **Join or recover** on the first screen. On "Join or recover an existing restaurant", choose **Restore from my backup location** for the
-continuous copy in your own storage, or **Restore from backup** for a backup file. For a Waitron Cloud
+choose **Join or recover** on the first screen. On "Join or recover an existing restaurant", choose **Restore from my backup location** for a scheduled backup or continuous copy in your own storage, or **Restore from backup** for a local file. For a Waitron Cloud
 copy, choose **Restore from backup** and then **Restore from Waitron Cloud**.
 
 **Add a mirror node**: this box joins the primary and keeps a copy of the restaurant's data.
@@ -117,19 +116,14 @@ that is already gone: to recover then, choose a restore option.
 For a backup file, choose **Upload a file** and pick the file on the phone or computer you are using.
 Keep the page open until the file shows as **Uploaded**, first in the list under **Backup file**.
 You can also plug a USB stick or drive that holds the file into the box, choose **Look again** and
-choose the file in the same list. A file over 4 GB needs a USB stick or drive. Then type the file's
+choose the file in the same list. For a local file over 4 GB, use a USB stick or drive. Then type the file's
 master key in **Master key** or choose the recovery pack that holds it.
 
-If a scheduled backup is in off-box storage, sign in to your storage provider on the phone or
-computer you are using. Open the folder you chose for scheduled backups and download the newest file
-whose name starts with `waitron-` and ends in `.backup.enc`. Then choose **Upload a file** to send
-it to the box.
-
-For your backup location, enter the bucket name, region, folder and both access keys from your storage
-provider. Enter its storage address if you use a provider other than Amazon S3. Enter the backup’s
-**Master key** or choose its recovery pack.
-If the folder you enter has no copy, **Review backup** looks in the folders directly inside it.
-If it finds several copies, choose the folder the old box used and review it again.
+For a backup in your own storage, enter the **Bucket name**, region, folder and both access keys.
+If you use a provider other than Amazon S3, enter its storage address too. Choose **Find backups**.
+Check the date and, if you see backups from several boxes, the box number. Choose the backup
+you want and enter its **Master key** or select its recovery pack. Keep the page open while the
+box downloads the file.
 
 For Waitron Cloud, choose **Start Cloud recovery**, enter the code the page shows in your Waitron Cloud account
 (**Open Waitron Cloud**) and approve the request there. Back on the box, choose **Check approval**.

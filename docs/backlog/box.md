@@ -1930,10 +1930,6 @@ Of the two slices from those answers, 9b, the box sets its own clock from a conf
   and, from slice 9b,
   [Q61](../compliance/asesor-questions.md#q61-a-system-that-corrects-its-own-clock-from-a-tills-clock-when-it-has-no-internet-added-2026-11-01).
 
-## A1612. Restore a backup
-
-- Read a scheduled backup straight from off-box storage on the restore page. Today the owner downloads the file, then uploads it there, or uses a USB stick when it is over 4 GB.
-
 ## A1323. One master key for the venue
 
 - **Asked for (owner, 2026-11-04):** "ideally we'd just have one master key which unlocks everything".
