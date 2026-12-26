@@ -287,13 +287,13 @@ export class LoginScreen extends LitElement {
   private completedLogin: CompletedLogin | null = null;
   @state() private passkeyFactorRequired = false;
   @state() private rememberEmail = this.rememberedLogin?.persistent ?? false;
-  private readonly resetDeadlines = new Map<string, number>();
+  private readonly resetSentAt = new Map<string, number>();
   readonly #resetClock = new TickingClock(
     this,
     1000,
     () => {
       const now = this.#resetClock.now;
-      if (![...this.resetDeadlines.values()].some((deadline) => deadline > now)) {
+      if (![...this.resetSentAt.values()].some((sent) => sent + this.#resendDelay() > now)) {
         this.#resetClock.stop();
       }
       return this.step === "password" && this.recovery !== null;
@@ -451,6 +451,7 @@ export class LoginScreen extends LitElement {
   #cancelPasskeyCeremony(): void {
     this.#clearConditionalRenewal();
     this.passkeyAttempt += 1;
+    this.#submitting = false;
     this.busy = false;
     cancelPasskeyAuthentication();
   }
@@ -459,8 +460,15 @@ export class LoginScreen extends LitElement {
     return this.step === "setup-account" || this.step === "reset-password";
   }
 
+  #resendDelay(): number {
+    // Outside, the box skips delivery while a ten-minute password is live. Allow for delivery time.
+    return this.outside ? 11 * 60_000 : 60_000;
+  }
+
   #resetSeconds(): number {
-    const deadline = this.resetDeadlines.get(this.email.trim().toLowerCase()) ?? 0;
+    const sent = this.resetSentAt.get(this.email.trim().toLowerCase());
+    if (sent === undefined) return 0;
+    const deadline = sent + this.#resendDelay();
     return Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
   }
 
@@ -645,6 +653,8 @@ export class LoginScreen extends LitElement {
       : { recoveryCode: this.secondFactor };
   }
 
+  #submitting = false;
+
   async #submit(): Promise<void> {
     if (this.busy) return;
     this.errorKey = null;
@@ -655,6 +665,7 @@ export class LoginScreen extends LitElement {
     const submittedPassword = this.password;
     const submittedFactor = this.secondFactor;
     const mode = this.factorMode;
+    this.#submitting = true;
     this.busy = true;
     try {
       await this.#readConfiguration();
@@ -699,7 +710,10 @@ export class LoginScreen extends LitElement {
       } else if (code === "password.invalid") this.#loginFailed();
       else this.errorKey = code;
     } finally {
-      if (this.#current(generation)) this.busy = false;
+      if (this.#current(generation)) {
+        this.#submitting = false;
+        this.busy = false;
+      }
     }
   }
 
@@ -720,7 +734,7 @@ export class LoginScreen extends LitElement {
     this.email = email;
     this.#showPasswordStep();
     this.recovery = "sent";
-    this.resetDeadlines.set(email.trim().toLowerCase(), sentAt + 60_000);
+    this.resetSentAt.set(email.trim().toLowerCase(), sentAt);
     this.#resetClock.stop();
     this.#resetClock.start();
   }
@@ -1286,6 +1300,7 @@ export class LoginScreen extends LitElement {
     }
     const submitTarget =
       this.step === "email" ? "continue" : this.step === "factor" ? "submit-factor" : "submit";
+    const loggingIn = this.outside && this.#submitting;
     const resetSeconds =
       this.step === "password" && this.recovery !== null ? this.#resetSeconds() : 0;
     const invitation = this.step === "setup-account";
@@ -1402,7 +1417,8 @@ export class LoginScreen extends LitElement {
                           class="method"
                           variant="primary"
                           data-test="passkey-login"
-                          ?disabled=${this.busy}
+                          ?loading=${this.outside && this.busy}
+                          ?disabled=${!this.outside && this.busy}
                           @click=${() => void this.#passkeyLogin()}
                           >${t("login.with_passkey")}</wt-button
                         >`,
@@ -1453,12 +1469,13 @@ export class LoginScreen extends LitElement {
                               class="method"
                               variant="primary"
                               data-test="submit"
-                              ?disabled=${this.busy || form.blocked}
+                              ?loading=${loggingIn}
+                              ?disabled=${(this.busy && !loggingIn) || form.blocked}
                               @click=${() => void this.#submit()}
                               >${t("action.login")}</wt-button
                             >
                             ${
-                              this.recovery === null
+                              this.recovery === null || (this.outside && resetSeconds > 0)
                                 ? nothing
                                 : html` <div class="reset-resend">
                                     <wt-form-actions stacked>
@@ -1528,6 +1545,7 @@ export class LoginScreen extends LitElement {
                               errors: form.fields,
                               error: form.bottom,
                               busy: this.busy,
+                              outside: this.outside,
                               blocked: form.blocked,
                               change: (field, value) => {
                                 if (field === "new-password") this.password = value;

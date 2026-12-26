@@ -4854,3 +4854,54 @@ it("retries a failed configuration read before sending an outside password", asy
   expect(field(el, "one-time-code").error).toBe(t("form.factor_required"));
   expect(field(el, "password").value).toBe("correct horse");
 });
+
+it("outside, hides resend through the temporary password lifetime and then sends again", async () => {
+  vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+  const api = stubApi({
+    getGoogleConfig: vi.fn().mockResolvedValue({ configured: false, outside: true }),
+    requestPasswordReset: vi.fn().mockResolvedValue(undefined),
+  });
+  const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api });
+  await openPassword(el);
+  click(el, "reset-by-email");
+  await flush(el);
+  vi.setSystemTime(Date.now() + 599_000);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(el.shadowRoot!.querySelector("[data-test=resend-reset]")).toBeNull();
+  vi.setSystemTime(Date.now() + 59_000);
+  await vi.advanceTimersByTimeAsync(1000);
+  click(el, "resend-reset");
+  await flush(el);
+  expect(api.requestPasswordReset).toHaveBeenCalledTimes(2);
+});
+
+it.each(["submit", "passkey-login", "save-reset-password"])(
+  "outside, shows progress on %s without disabling focus",
+  async (action) => {
+    const api = stubApi({
+      getGoogleConfig: vi.fn().mockResolvedValue({ configured: false, outside: true }),
+      login: vi.fn(never),
+      passkeyAuthOptions: vi.fn(never),
+      completePasswordResetByCode: vi.fn(never),
+    });
+    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api });
+    if (action === "passkey-login") await openPasskey(el);
+    else {
+      await openPassword(el);
+      input(el, "password", "012345");
+      input(el, "one-time-code", "123456");
+      if (action === "save-reset-password") {
+        vi.mocked(api.login).mockResolvedValueOnce({ changeRequired: "password_reset" });
+        click(el, "submit");
+        await flush(el);
+        input(el, "new-password", "replacement");
+        input(el, "repeat-password", "replacement");
+      }
+    }
+    click(el, action);
+    await flush(el);
+    expect(
+      el.shadowRoot!.querySelector(`[data-test=${action}][loading]:not([disabled])`),
+    ).not.toBeNull();
+  },
+);

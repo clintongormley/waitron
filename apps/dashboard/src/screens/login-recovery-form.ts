@@ -13,6 +13,7 @@ export function loginRecoveryForm(input: {
   errors: Record<string, string>;
   error: string;
   busy: boolean;
+  outside: boolean;
   blocked: boolean;
   change: (field: CredentialField, value: string) => void;
   submit: () => void;
@@ -70,7 +71,8 @@ export function loginRecoveryForm(input: {
       <wt-button
         variant="primary"
         data-test="save-reset-password"
-        ?disabled=${input.busy || input.blocked}
+        ?loading=${input.outside && input.busy}
+        ?disabled=${(!input.outside && input.busy) || input.blocked}
         @click=${input.submit}
         >${t(input.invitation ? "action.set_password" : "login.save_password")}</wt-button
       >
