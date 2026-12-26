@@ -23,22 +23,22 @@ const ca = {
 export const RESET_BOX = {
   eu: {
     "servers.self_reset_environment":
-      "Hemen demo edo prestaketa moduko zerbitzariak soilik berrezar daitezke.",
-    "servers.self_reset_local": "Ezin da zerbitzaria helbide honetatik berrezarri.",
+      "Hemen demo edo prestaketa moduko Waitron zerbitzariak soilik berrezar daitezke.",
+    "servers.self_reset_local": "Ezin da Waitron zerbitzaria helbide honetatik berrezarri.",
     "servers.self_reset_joined":
-      "Ezin da zerbitzari hau hemen berrezarri beste zerbitzari batekin bat egin zuelako.",
+      "Ezin da Waitron zerbitzari hau hemen berrezarri beste zerbitzari batekin bat egin zuelako.",
     "servers.self_reset_other_boxes":
-      "Ezin da zerbitzari hau berrezarri oraingo eginkizuna duen bitartean edo beste zerbitzari batzuei lotuta dagoen bitartean.",
+      "Ezin da Waitron zerbitzari hau berrezarri oraingo eginkizuna duen bitartean edo beste zerbitzari batzuei lotuta dagoen bitartean.",
     "servers.self_reset_wait":
-      "Zerbitzaria berrabiarazten ari da. Prest dagoenean hasierako konfigurazioa irekiko da.",
+      "Waitron zerbitzaria berrabiarazten ari da. Prest dagoenean hasierako konfigurazioa irekiko da.",
     "servers.self_reset_open": "Ireki hasierako konfigurazioa",
-    "servers.self_reset_timeout": "Zerbitzaria espero baino gehiago luzatzen ari da.",
+    "servers.self_reset_timeout": "Waitron zerbitzaria espero baino gehiago luzatzen ari da.",
     "servers.handover_stop": "Gelditu",
-    "servers.self_reset": "Berrezarri zerbitzari hau",
+    "servers.self_reset": "Berrezarri Waitron zerbitzari hau",
     "servers.self_reset_loss":
       "Lokalaren datuak, tokiko segurtasun-kopiak eta Waitron Cloud-erako konexioa ezabatuko dira.",
     "servers.self_reset_keeps":
-      "Zerbitzariak ziurtagiria gordeko du. Berrabiarazi eta hasierako konfigurazioa irekiko du.",
+      "Waitron zerbitzariak ziurtagiria gordeko du. Berrabiarazi eta hasierako konfigurazioa irekiko du.",
     "servers.self_reset_word": "berrezarri",
     "servers.self_reset_confirm": "Idatzi «{word}» berresteko",
   },

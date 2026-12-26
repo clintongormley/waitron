@@ -30,7 +30,7 @@ export const basqueAlerts = {
   "source.fiscal_filing": "AEATri bidaltzea",
   "source.payment_check": "Ordainketen egiaztapena",
   "source.kitchen_timer": "Partidaren tenporizadorea",
-  "source.handover_return": "Aurreko zerbitzariaren itzulera",
+  "source.handover_return": "Aurreko Waitron zerbitzariaren itzulera",
   "source.backup": basqueBackups["backup.title"],
   "alerts.no_handled": "Azken 30 egunetan ez da abisurik artatu.",
   "alerts.no_access": "Ez duzu abisurik ikusteko baimenik.",

@@ -4899,3 +4899,10 @@ it("names the same Basque backup destination in settings and failure details", (
   expect(words["backup.edit.button"]).toContain(destination);
   expect(words["backup.destination.failed"]!.toLowerCase()).toContain(destination);
 });
+
+it("distinguishes the Waitron box, emergency switch and technical logs in Basque", () => {
+  const words = dashboardCatalogues["eu-ES"];
+  expect(words["servers.join_match_prompt"]).toContain("Waitron zerbitzari");
+  expect(words["copied_bills.marked_by.emergency_switch"]).toBe("Larrialdiko aldaketa");
+  expect(words["box_status.disk.logs"]).toContain("teknikoak");
+});

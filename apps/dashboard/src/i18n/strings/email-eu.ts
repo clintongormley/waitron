@@ -3,7 +3,7 @@ import { basqueSignInAndShell } from "./sign-in-shell-eu.js";
 export const basqueEmail = {
   "email.title": basqueSignInAndShell["nav.email"],
   "email.local_capture":
-    "Mezuak zerbitzari honetan gordetzen dira. Ez da mezurik bidaltzen Internet publikotik.",
+    "Mezuak Waitron zerbitzari honetan gordetzen dira. Ez da mezurik bidaltzen Internet publikotik.",
   "email.smtp": "Posta-zerbitzaria kontuen mezuak bidaltzeko konfiguratuta dago.",
   "email.cloud": "Waitron Cloudek gonbidapenak eta pasahitza berrezartzeko mezuak bidaltzen ditu.",
 
@@ -31,7 +31,7 @@ export const basqueEmail = {
   "email.failures.daily_report": "Eguneroko salmenta-txostena",
   "email.failures.attendance_question": "Sarrera edo irteera fitxatu gabe",
   "email.failures.monthly_hours_reminder": "Orduen hileko abisua",
-  "email.failures.box_alert": "Zerbitzariaren abisua",
+  "email.failures.box_alert": "Waitron zerbitzariaren abisua",
   "email.failures.hard_bounce": "Hartzailearen posta-zerbitzariak helbidea baztertu du",
   "email.failures.complaint": "Hartzaileak mezua zabor-postatzat markatu du",
   "email.failures.provider_suppressed":
@@ -52,7 +52,7 @@ export const basqueEmail = {
   "email.retry.allowance_exhausted": "Lokalak Waitron Cloudeko posta-kuota agortu du.",
   "email.retry.cooldown_until":
     "Waitron Cloudek 30 egunean behin desblokea dezake helbide bat. Hurrengo aukera data honetatik aurrera egongo da erabilgarri — {date}.",
-  "email.refresh": "Eguneratu sarrera-ontzia",
+  "email.refresh": "Freskatu sarrerako ontzia",
   "email.from": "Nork",
   "email.to": "Nori",
   "email.open_link": "Ireki kontuaren esteka",
@@ -72,7 +72,7 @@ export const basqueEmail = {
   "email.cloud.off": "Langileen posta desaktibatuta dago oraindik Clouden.",
   "email.cloud.blocked": "Nabigatzaileak ez du Waitron Cloudeko fitxa ireki.",
   "email.cloud.unsupported":
-    "Cloudek ez du zerbitzari honetarako langileen posta onartzeko aukerarik eskaintzen.",
+    "Cloudek ez du Waitron zerbitzari honetarako langileen posta onartzeko aukerarik eskaintzen.",
   "email.cloud.failed": "Ezin izan da Cloudekin harremanetan jarri edo langileen posta berretsi.",
   "email.daily_report.heading": `${basqueSignInAndShell["nav.sales"]} — eguneroko mezua`,
   "email.daily_report.hint": `Itxiera automatikoaren ondoren, mezuak eguneko guztizkoak eta «${basqueSignInAndShell["nav.sales"]}» ataleko txosten osorako esteka erakusten ditu.`,
@@ -89,7 +89,7 @@ export const basqueEmail = {
   "email.settings.prepare_save":
     "Posta-zerbitzari bat gordetzean, gonbidapenak eta pasahitza berrezartzeko mezuak hartzaileen sarrera-ontzietara bidaliko dira.",
   "email.settings.remove_capture":
-    "Posta berriro gordeko da zerbitzari honetako probako sarrera-ontzian.",
+    "Posta berriro gordeko da Waitron zerbitzari honetako probako sarrera-ontzian.",
   "email.settings.remove_live":
     "Ezin izango da kontuen mezurik edo fakturarik bidali beste posta-zerbitzari bat konfiguratu arte. Lokalak martxan jarraituko du.",
   "email.settings.change": "Aldatu posta-zerbitzaria",
@@ -100,7 +100,7 @@ export const basqueEmail = {
   "email.settings.invalid_sender":
     "Fakturetarako gordetako bidaltzailearen helbidea ez da baliozkoa.",
   "email.settings.captured":
-    "Fakturen mezuak zerbitzari honetan gordetzen dira. Ez dira kanpora bidaltzen.",
+    "Fakturen mezuak Waitron zerbitzari honetan gordetzen dira. Ez dira kanpora bidaltzen.",
   "email.settings.gateway":
     "Fakturak posta-zerbitzari honen bidez bidaltzen dira posta elektronikoz.",
   "email.settings.authentication": "Erabili autentifikazioa",

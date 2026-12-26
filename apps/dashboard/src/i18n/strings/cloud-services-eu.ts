@@ -3,7 +3,7 @@ import { basqueUsersAndAccessRoles } from "./users-and-access-roles-eu.js";
 export const basqueCloudServices = {
   "cloud.intro": "Segurtasun-kopia leheneratu ondoren, konektatu berriro lokala.",
   "cloud.replacement_intro":
-    "Konektatu berriro leheneratutako proba-zerbitzari hau Clouden duen lokalera.",
+    "Konektatu berriro leheneratutako probako Waitron zerbitzari hau Clouden duen lokalera.",
   "cloud.replacement_request": "Eskatu berriz konektatzea",
   "cloud.replacement_reissue": "Lortu beste eskaera bat",
   "cloud.replacement_check": "Egiaztatu berriro konektatu den",
@@ -14,12 +14,12 @@ export const basqueCloudServices = {
   "cloud.replacement_code": "Cloud berreskuratzeko jatorrizko kodea",
   "cloud.replacement_old": "Aurreko instalazioa",
   "cloud.replacement_warning":
-    "Ez jarri aurreko zerbitzaria martxan. Onartu ondoren, Clouderako sarbidea eta segurtasun-kopiak bereizita egiaztatu behar dira.",
+    "Ez jarri aurreko Waitron zerbitzaria martxan. Onartu ondoren, Clouderako sarbidea eta segurtasun-kopiak bereizita egiaztatu behar dira.",
   "cloud.recovery_title": "Berreskuratu Cloudeko jabearen kontua",
   "cloud.recovery_help":
     "Clouden helbide elektronikoa egiaztatutakoan, kargatu hemen berreskuratze-eskaera. Berrikusi kontua eta lokala erabakia hartu aurretik.",
   "cloud.recovery_local":
-    "Ireki panela lokaleko zerbitzariaren helbidean berreskuratzea onartzeko edo baztertzeko. Langileen urruneko sarbideak ez du onartzeko aukerarik ematen.",
+    "Ireki kontrol-panela lokaleko Waitron zerbitzariaren helbidean berreskuratzea onartzeko edo baztertzeko. Langileen urruneko sarbideak ez du onartzeko aukerarik ematen.",
   "cloud.recovery_load": "Kargatu berreskuratze-eskaerak",
   "cloud.recovery_account": "Cloudeko kontua",
   "cloud.recovery_venue": "Lokalaren identifikatzailea",
@@ -34,7 +34,7 @@ export const basqueCloudServices = {
     "Cloudek onarpena erregistratu du. Itzuli Cloudeko berreskuratze-orri berera amaitzeko eta saio-hasiera berriro konfiguratzeko.",
   "cloud.recovery_refused":
     "Cloudek ezezkoa erregistratu du. Ezin da kontua eskaera honen bidez berreskuratu.",
-  "cloud.recovery_empty": "Zerbitzari honek ez du berreskuratze-eskaerarik zain.",
+  "cloud.recovery_empty": "Waitron zerbitzari honek ez du berreskuratze-eskaerarik zain.",
   "cloud.recovery_changed": "Berreskuratze-eskaera hau jada ez dago erabilgarri.",
   "cloud.recovery_sign_in": "Hasi saioa administratzaile gisa",
   "cloud.connect": "Konektatu Cloudera",
@@ -47,7 +47,7 @@ export const basqueCloudServices = {
   "cloud.confirm": "Konektatu lokal hau",
   "cloud.confirm_help": "Berrikusi erakundea eta enpresa lokal hau konektatu aurretik.",
   "cloud.switch_ends":
-    "Konektatzean, prestaketa-zerbitzaria Cloud gabe geratuko da eta kartaren QR kodeek ez dute funtzionatuko minutu batzuetan.",
+    "Konektatzean, prestaketako Waitron zerbitzaria Cloud gabe geratuko da eta kartaren QR kodeek ez dute funtzionatuko minutu batzuetan.",
   "cloud.organisation": "Erakundea",
   "cloud.business": "Enpresa titularra",
   "cloud.connected": "Konektatuta",
@@ -57,15 +57,15 @@ export const basqueCloudServices = {
   "cloud.demo_expired": "Clouden demoa iraungi da.",
   "cloud.demo_ended": "Demo honen Clouderako sarbidea amaitu da.",
   "cloud.went_live":
-    "Jatetxe honek beste zerbitzari batean saltzen du dagoeneko. Zerbitzari honen Clouderako sarbidea amaitu da.",
+    "Jatetxe honek beste Waitron zerbitzari batean saltzen du dagoeneko. Zerbitzari honen Clouderako sarbidea amaitu da.",
   "cloud.ended":
-    "Zerbitzari honen Clouderako sarbidea amaitu da. Hemen edo Waitron Clouden eten da.",
-  "cloud.replaced": "Beste zerbitzari batek hau ordeztu du Waitron Clouden.",
-  "cloud.connect_replaced": "Berriro konektatu nahi duzu zerbitzari hau?",
+    "Waitron zerbitzari honen Clouderako sarbidea amaitu da. Hemen edo Waitron Clouden eten da.",
+  "cloud.replaced": "Beste Waitron zerbitzari batek hau ordeztu du Waitron Clouden.",
+  "cloud.connect_replaced": "Berriro konektatu nahi duzu Waitron zerbitzari hau?",
   "cloud.connect_replaced_help":
-    "Cloudeko jabeak onartzen badu, beste zerbitzariak Clouderako sarbidea galduko du eta inprimatutako QR kodeek ez dute karta irekiko zerbitzari honetan urruneko sarbidea aktibatu arte.",
+    "Cloudeko jabeak onartzen badu, beste Waitron zerbitzariak Clouderako sarbidea galduko du eta inprimatutako QR kodeek ez dute karta irekiko zerbitzari honetan urruneko sarbidea aktibatu arte.",
   "cloud.takeover_unconfirmed":
-    "Clouden arabera, beste zerbitzari batek hartu du lekukoa. Zerbitzari honek ezin izan du egiaztatu.",
+    "Clouden arabera, beste Waitron zerbitzari batek hartu du lekukoa. Zerbitzari honek ezin izan du egiaztatu.",
   "cloud.ended_help": "Konektatu berriro lokal hau Waitron Clouden lokal berri gisa gehitzeko.",
   "cloud.ended_help_live": "Konektatu berriro Waitron Clouden lokal bera erabiltzeko.",
   "cloud.other_business": "Waitron Clouden, lokal hau hautatutakoa ez den beste enpresa batena da.",
@@ -75,11 +75,11 @@ export const basqueCloudServices = {
   "cloud.snapshots": "Eguneroko segurtasun-kopiak",
   "cloud.translation": "Itzuli dena",
   "cloud.continuous": "Etengabeko segurtasun-kopiak",
-  "cloud.access_pending": "Zerbitzariaren zain",
+  "cloud.access_pending": "Waitron zerbitzariaren zain",
   "cloud.access_active": "Clouderako sarbidea aktibo",
   "cloud.access_unavailable":
     "Clouden egoera ez dago erabilgarri. Behean azken konfigurazio ezaguna ageri da.",
-  "cloud.refresh": "Eguneratu egoera",
+  "cloud.refresh": "Freskatu egoera",
   "cloud.last_contact": "Azken kontaktua",
   "cloud.access_expires": "Clouderako sarbidea noiz iraungiko den",
   "cloud.never_contacted": "Oraindik kontakturik gabe",
@@ -87,11 +87,11 @@ export const basqueCloudServices = {
   "cloud.confirm_stop": "Berretsi etetea",
   "cloud.cancel_stop": "Mantendu Clouderako sarbidea",
   "cloud.demo_stop_help":
-    "Demo honen Clouderako sarbidea behin betiko amaituko da. Demoa zerbitzarian erabiltzen jarrai dezakezu.",
+    "Demo honen Clouderako sarbidea behin betiko amaituko da. Demoa Waitron zerbitzarian erabiltzen jarrai dezakezu.",
   "cloud.stop_help":
-    "Zerbitzari honen oraingo Cloud konexioa amaituko da, urruneko sarbidea eta segurtasun-kopia berriak barne. Lokalak martxan jarraituko du. Gordetako kopiak eta harpidetzak Waitron Cloudeko lokal honetan geratuko dira. Fakturazioak jarraituko du. Berriro konektatuz gero, lokal berri gisa gehituko da Waitron Clouden.",
+    "Waitron zerbitzari honen oraingo Cloud konexioa amaituko da, urruneko sarbidea eta segurtasun-kopia berriak barne. Lokalak martxan jarraituko du. Gordetako kopiak eta harpidetzak Waitron Cloudeko lokal honetan geratuko dira. Fakturazioak jarraituko du. Berriro konektatuz gero, lokal berri gisa gehituko da Waitron Clouden.",
   "cloud.stop_help_live":
-    "Zerbitzari honen oraingo Cloud konexioa amaituko da, urruneko sarbidea eta segurtasun-kopia berriak barne. Inprimatutako QR kodeek ez dute karta irekiko. Lokalak martxan jarraituko du. Gordetako kopiak eta harpidetzak Waitron Cloudeko lokal honetan geratuko dira. Fakturazioak jarraituko du. Zerbitzaria berriro konektatuz gero, lokal bera erabiliko du Waitron Clouden.",
+    "Waitron zerbitzari honen oraingo Cloud konexioa amaituko da, urruneko sarbidea eta segurtasun-kopia berriak barne. Inprimatutako QR kodeek ez dute karta irekiko. Lokalak martxan jarraituko du. Gordetako kopiak eta harpidetzak Waitron Cloudeko lokal honetan geratuko dira. Fakturazioak jarraituko du. Zerbitzaria berriro konektatuz gero, lokal bera erabiliko du Waitron Clouden.",
   "cloud.state_unconfigured": "Konfiguratu gabe",
   "cloud.state_provisioning": "Konfiguratzen",
   "cloud.state_ready": "Konfiguratuta",
@@ -101,10 +101,10 @@ export const basqueCloudServices = {
   "cloud.health_degraded": "Arreta behar du",
   "cloud.health_failed": "Zerbitzuz kanpo",
   "cloud.remote": "Urruneko sarbidea",
-  "cloud.remote_local": "Urruneko sarbidea zerbitzari honetan",
+  "cloud.remote_local": "Urruneko sarbidea Waitron zerbitzari honetan",
   "cloud.error_reports": "Errore-txosten automatikoak",
   "cloud.error_reports_help":
-    "Lagundu Waitron hobetzen erroreen kodeak eta jatorriak, Waitronen bertsioa, orduak eta kopuruak bidaliz. Txostenak zerbitzari honek Clouden duen erregistroari lotuta geratuko dira.",
+    "Lagundu Waitron hobetzen erroreen kodeak eta jatorriak, Waitronen bertsioa, orduak eta kopuruak bidaliz. Txostenak Waitron zerbitzari honek Clouden duen erregistroari lotuta geratuko dira.",
   "cloud.error_reports_example": "Txosten-adibidea",
   "cloud.error_reports_no_example": "Waitronen bertsio honetarako ez dago txosten-adibiderik.",
   "cloud.error_reports_on": "Txostenen bidalketa aktibatuta",
@@ -117,16 +117,16 @@ export const basqueCloudServices = {
   "cloud.remote_help":
     "Desaktibatzean, langileek urruneko sarbidea galduko dute, baita zuk ere langileen helbidea erabiltzen baduzu. Gorde helbide lokala berriro aktibatzeko. Erabilera lokalak eta Cloudeko gainerako zerbitzuek jarraituko dute. Karta publikoak partekatzen badituzu, mantendu urruneko sarbidea aktibo.",
   "cloud.remote_menu_help":
-    "Desaktibatzean, partekatutako kartak ez dira sarean erabilgarri egongo. Erabilera lokalak eta Cloudeko gainerako zerbitzuek jarraituko dute. Kartak partekatzeko, zerbitzariaren karta publikoen ziurtagiria ere behar da.",
+    "Desaktibatzean, partekatutako kartak ez dira sarean erabilgarri egongo. Erabilera lokalak eta Cloudeko gainerako zerbitzuek jarraituko dute. Kartak partekatzeko, Waitron zerbitzariaren karta publikoen ziurtagiria ere behar da.",
   "cloud.remote_off_menu_help":
-    "Inprimatutako QR kodeek urruneko sarbidea aktibo dagoenean soilik irekitzen dute karta. Kartak partekatzeko, zerbitzariaren karta publikoen ziurtagiria ere behar da.",
+    "Inprimatutako QR kodeek urruneko sarbidea aktibo dagoenean soilik irekitzen dute karta. Kartak partekatzeko, Waitron zerbitzariaren karta publikoen ziurtagiria ere behar da.",
   "cloud.remote_turn_on": "Aktibatu urruneko sarbidea",
   "cloud.remote_turn_off": "Desaktibatu urruneko sarbidea",
   "cloud.expires": "Kodea noiz iraungiko den",
   "cloud.retry_start": "Saiatu berriro eskaera egiten",
   "cloud.restart": "Hasi berriro",
-  "cloud.not_configured": "Zerbitzari hau ez dago Waitron Cloudera konektatuta",
-  "cloud.not_primary": "Zerbitzari hau ez da lokaleko zerbitzari nagusi aktiboa.",
+  "cloud.not_configured": "Waitron zerbitzari hau ez dago Waitron Cloudera konektatuta",
+  "cloud.not_primary": "Waitron zerbitzari hau ez da lokaleko zerbitzari nagusi aktiboa.",
   "cloud.status_load_error": "Ezin izan da Clouden egoera kargatu.",
   "cloud.billing": "Plana eta prezioak",
   "cloud.billing_plan": "Plana",
@@ -164,7 +164,7 @@ export const basqueCloudServices = {
   "cloud.emergency_sign_in": "Hasi saioa administratzaile gisa",
   "cloud.emergency_open": "Clouden arabera, larrialdiko abioa erabilgarri dago.",
   "cloud.emergency_setting_off": "Larrialdiko abioa desaktibatuta dago.",
-  "cloud.emergency_level_inactive": "Larrialdiko abiorako Konektatuta plan aktiboa behar da.",
+  "cloud.emergency_level_inactive": "Larrialdiko abiorako «Konektatuta» plan aktiboa behar da.",
   "cloud.emergency_no_payment_method": "Larrialdiko abiorako ordainketa-metodo bat behar da.",
   "cloud.emergency_not_provisioned": "Cloudek oraindik ezin du lokal hau abiarazi.",
   "cloud.emergency_unavailable":

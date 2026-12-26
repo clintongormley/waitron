@@ -23,7 +23,7 @@ export const basqueDiagnostics = {
   "diagnostics.filter.search": "Bilatu erregistroan",
   "problem_report.description": "Zer gertatu da?",
   "problem_report.scope":
-    "Nabigatzaile honen jarduera soilik gordetzen du fitxategi batean. Ez da ezer gordetzen zerbitzarian, ezta inora bidaltzen ere.",
+    "Nabigatzaile honen jarduera soilik gordetzen du fitxategi batean. Ez da ezer gordetzen Waitron zerbitzarian, ezta inora bidaltzen ere.",
   "problem_report.warning":
     "Zure deskribapenak norbait identifika dezake. Ez sartu pasahitzik, ordainketa-daturik edo datu pertsonalik.",
   "problem_report.preview": "Txostenaren aurrebista",
@@ -43,7 +43,7 @@ export const basqueDiagnostics = {
     "Administratzaile batek bidaltzeko zain dago zure deskribapena.",
   "problem_report.description_queued": "Zure deskribapena bidaltzeko ilaran dago.",
   "problem_report.list": "Arazoen txostenak",
-  "problem_report.refresh": "Eguneratu txostenak",
+  "problem_report.refresh": "Freskatu txostenak",
   "problem_report.empty": "Oraindik ez dago arazoen txostenik.",
   "problem_report.file_failed": "Ezin izan da txosten hau kargatu.",
   "problem_report.failed": "Ezin izan dira arazoen txostenak kargatu.",
@@ -57,7 +57,7 @@ export const basqueDiagnostics = {
   "problem_report.heading": "Deskribapena",
   "problem_report.review_title": "Berrikusteko dauden arazoen deskribapenak",
   "problem_report.review_empty": "Ez dago berrikusteko deskribapenik.",
-  "problem_report.review_refresh": "Eguneratu deskribapenak",
+  "problem_report.review_refresh": "Freskatu deskribapenak",
   "problem_report.review_send": "Bidali deskribapena",
   "problem_report.review_discard": "Baztertu deskribapena",
   "problem_report.review_queued": "Deskribapena Waitron Cloudera bidaltzeko ilaran dago.",
@@ -67,7 +67,7 @@ export const basqueDiagnostics = {
   "problem_report.cloud_preview": "Cloud zerbitzurako txosten erantsia",
   "problem_report.send": "Bidali Waitron Cloudera",
   "problem_report.sent": "Waitron Cloudera bidali da.",
-  "problem_report.queued": "Zerbitzari honetan gorde da. Berriro bidaltzen saiatuko da.",
+  "problem_report.queued": "Waitron zerbitzari honetan gorde da. Berriro bidaltzen saiatuko da.",
   "problem_report.refused": "Ezin izan da txostena bidali.",
   "problem_report.description_refused": "Ezin izan da txostena deskribapenarekin bidali.",
 } satisfies Partial<Record<StringKey, string>>;

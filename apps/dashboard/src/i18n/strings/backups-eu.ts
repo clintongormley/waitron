@@ -2,7 +2,7 @@ import { basqueSignInAndShell } from "./sign-in-shell-eu.js";
 
 export const basqueBackups = {
   "recovery_pack.title": "Berreskuratze-paketea",
-  "recovery_pack.intro": "Gorde berreskuratze-paketea leku seguruan, zerbitzaritik urrun.",
+  "recovery_pack.intro": "Gorde berreskuratze-paketea leku seguruan, Waitron zerbitzaritik urrun.",
   "recovery_pack.none": "Oraindik ez da berreskuratze-paketerik sortu.",
   "recovery_pack.up_to_date":
     "{number}. berreskuratze-paketea egunean dago. Sortze-data: {date}. Sortzailea: {name}.",
@@ -17,11 +17,11 @@ export const basqueBackups = {
   "recovery_pack.out_of_date_cloud_copies":
     "{number}. berreskuratze-paketea zaharkituta dago (sortze-data: {date}). Ez du Waitron Clouden QR kodea, ezta kopien uneko kokapena ere.",
   "recovery_pack.copies_unreadable":
-    "{number}. berreskuratze-paketea (sortze-data: {date}). Zerbitzariak ezin du kopien uneko kokapena irakurri.",
+    "{number}. berreskuratze-paketea (sortze-data: {date}). Waitron zerbitzariak ezin du kopien uneko kokapena irakurri.",
   "recovery_pack.make_new": "Inprimatu berreskuratze-paketea.",
   "recovery_pack.make_new_master_key": "Sortu gako nagusi berria.",
   "recovery_pack.older_key":
-    "Segurtasun-kopiek azken aldaketaren aurreko gakoa erabiltzen dute oraindik, zerbitzariak ezin izan dituelako ezarpen berriak kargatu.",
+    "Segurtasun-kopiek azken aldaketaren aurreko gakoa erabiltzen dute oraindik, Waitron zerbitzariak ezin izan dituelako ezarpen berriak kargatu.",
   "recovery_pack.row.last": "Azken paketea",
   "recovery_pack.row.backup_key": "Segurtasun-kopien gakoa",
   "recovery_pack.last_none": "Oraindik bat ere ez",
@@ -36,7 +36,7 @@ export const basqueBackups = {
   "recovery_pack.change_backup_key": "Aldatu segurtasun-kopien gakoa",
   "recovery_pack.make": "Inprimatu berreskuratze-paketea",
   "recovery_pack.ready":
-    "{number}. berreskuratze-paketea prest dago (sortze-data: {date}). Inprimatu bi ale eta gorde giltzapean, bakoitza leku batean, zerbitzaritik kanpo.",
+    "{number}. berreskuratze-paketea prest dago (sortze-data: {date}). Inprimatu bi ale eta gorde giltzapean, bakoitza leku batean, Waitron zerbitzaritik kanpo.",
   "recovery_pack.download": "Deskargatu PDFa",
   "recovery_pack.print": "Ireki inprimatzeko",
   "recovery_pack.load_failed": "Ezin izan da berreskuratze-paketea kargatu.",
@@ -49,7 +49,7 @@ export const basqueBackups = {
   "backup.status_load_error": "Ezin izan da segurtasun-kopien egoera kargatu.",
   "backup.configuration.title": "Ezarpenen esportazioa",
   "backup.configuration.explanation":
-    "Deskargatu karten, planoen, langileen profilen eta ezarpenen kopia zifratu bat lokal berri bat konfiguratzeko. Salmentak, fakturazio-erregistroak eta kredentzialak uneko lokalean geratuko dira.",
+    "Deskargatu karten, planoen, langileen profilen eta ezarpenen kopia zifratu bat lokal berri bat konfiguratzeko. Salmentak, zerga-erregistroak eta kredentzialak uneko lokalean geratuko dira.",
   "backup.configuration.passphrase": "Esportatzeko pasaesaldia (nahitaezkoa)",
   "backup.configuration.confirm": "Berretsi esportatzeko pasaesaldia (nahitaezkoa)",
   "backup.configuration.download": "Deskargatu esportatutako ezarpenak",
@@ -65,31 +65,31 @@ export const basqueBackups = {
   "backup.run_now": "Egin kopia orain",
   "backup.download.preparing": "Fitxategia prestatzen…",
   "backup.download.leave":
-    "Panela irekita badago, fitxategia automatikoki deskargatuko da prest dagoenean.",
+    "Kontrol-panela irekita badago, fitxategia automatikoki deskargatuko da prest dagoenean.",
   "backup.download.notice_ready": "Segurtasun-kopiaren fitxategia ez da deskargatu oraindik.",
   "backup.download.notice_failed": "Ezin izan da segurtasun-kopiaren fitxategia prestatu.",
-  "backup.download.ready": "Zerbitzariak {time} arte gordeko du fitxategia.",
+  "backup.download.ready": "Waitron zerbitzariak {time} arte gordeko du fitxategia.",
   "backup.download.delete": "Ezabatu fitxategia",
   "backup.download.delete_question": "Fitxategia ezabatu nahi duzu?",
   "backup.download.refused.over_limit":
     "Kopiak deskargatzeko gehieneko tamaina gainditzen du (4 GB).",
   "backup.download.refused.no_room":
-    "Zerbitzariak ez du nahikoa leku libre segurtasun-kopiaren fitxategia prestatzeko.",
+    "Waitron zerbitzariak ez du nahikoa leku libre segurtasun-kopiaren fitxategia prestatzeko.",
   "backup.download.refused.no_room_figures":
-    "Zerbitzariak ez du nahikoa leku libre segurtasun-kopiaren fitxategia prestatzeko. {needed} behar ditu eta {free} ditu libre.",
+    "Waitron zerbitzariak ez du nahikoa leku libre segurtasun-kopiaren fitxategia prestatzeko. {needed} behar ditu eta {free} ditu libre.",
   "backup.download.refused.no_key":
-    "Ez da fitxategia prestatu, zerbitzari honek ez duelako segurtasun-kopien gakorik.",
+    "Ez da fitxategia prestatu, Waitron zerbitzari honek ez duelako segurtasun-kopien gakorik.",
   "backup.download.refused.older_key":
-    "Ez da fitxategia prestatu, zerbitzariaren segurtasun-kopiek aurreko gakoa erabiltzen dutelako oraindik.",
+    "Ez da fitxategia prestatu, Waitron zerbitzariaren segurtasun-kopiek aurreko gakoa erabiltzen dutelako oraindik.",
   "backup.download.refused.settings_changed":
     "Ez da fitxategia prestatu, segurtasun-kopien ezarpenak aldatu direlako.",
   "backup.download.refused.box_restarted":
-    "Zerbitzaria berrabiarazi egin da segurtasun-kopiaren fitxategia prest egon aurretik.",
+    "Waitron zerbitzaria berrabiarazi egin da segurtasun-kopiaren fitxategia prest egon aurretik.",
   "backup.requested": "Segurtasun-kopia eskatu da",
   "backup.status.manual_running": "Eskuzko kopia abian (hasiera: {time})",
   "backup.status.scheduled_running": "Programatutako kopia abian (hasiera: {time})",
   "backup.status.stopped_space_low":
-    "Azken segurtasun-kopia gelditu egin da zerbitzariaren diskoan leku gutxi zegoelako.",
+    "Azken segurtasun-kopia gelditu egin da Waitron zerbitzariaren diskoan leku gutxi zegoelako.",
   "backup.status.stopped_settings_changed":
     "Azken segurtasun-kopia gelditu egin da kopia egin bitartean ezarpenak aldatu direlako.",
   "backup.status.on": "Aktibatuta",
@@ -104,14 +104,14 @@ export const basqueBackups = {
   "backup.status.archive_yes": "bai",
   "backup.status.archive_no": "oraindik ez",
   "backup.status.not_primary":
-    "Segurtasun-kopien ezarpenak zerbitzari nagusian soilik alda daitezke.",
+    "Segurtasun-kopien ezarpenak Waitron zerbitzari nagusian soilik alda daitezke.",
   "backup.status.stored_off": "Desaktibatuta · Gordetako helmuga mantenduko da",
   "backup.status.load_failed":
     "Segurtasun-kopiak desaktibatuta daude, ezin direlako gordetako ezarpenak erabili.",
   "backup.reload_failed_after_save":
-    "Ezarpenak gorde dira, baina zerbitzariak ezin izan ditu kargatu.",
+    "Ezarpenak gorde dira, baina Waitron zerbitzariak ezin izan ditu kargatu.",
   "backup.reload_failed_retry":
-    "Zerbitzaria berriro saiatuko da hurrengo abioan eta programatutako kopiak aktibatu, aldatu edo desaktibatzen diren bakoitzean.",
+    "Waitron zerbitzaria berriro saiatuko da hurrengo abioan eta programatutako kopiak aktibatu, aldatu edo desaktibatzen diren bakoitzean.",
   "backup.destination.local": "Zerbitzari honetan",
   "backup.destination.off_box": "Zerbitzaritik kanpo",
   "backup.destination.stored": "Uneko gakoarekin gorde da kopia bat",
@@ -121,7 +121,7 @@ export const basqueBackups = {
   "backup.destination.title": "Non gorde segurtasun-kopiak",
   "backup.destination.label": "Segurtasun-kopien karpeta",
   "backup.destination.folder_help":
-    "Idatzi bide-izen osoa. Zerbitzari honen diskoan gordetako kopiak galdu egingo dira diskoak huts egiten badu.",
+    "Idatzi bide-izen osoa. Waitron zerbitzari honen diskoan gordetako kopiak galdu egingo dira diskoak huts egiten badu.",
   "backup.destination.bucket": "Zerbitzaritik kanpoko biltegiratzea",
   "backup.destination.bucket_none": "Bat ere ez",
   "backup.destination.nothing_chosen": "Aukeratu segurtasun-kopien helmuga.",
@@ -129,7 +129,8 @@ export const basqueBackups = {
   "backup.destination.remove_cloud": "Kendu Waitron Cloud",
   "backup.destination.choice_cloud": "Waitron Cloud",
   "backup.destination.choice_custom": "S3rekin bateragarria den biltegiratzea",
-  "backup.destination.prefix_hint": "Leheneratu ondoren, gorde beste karpeta batean",
+  "backup.destination.prefix_hint":
+    "Leheneratu ondoren, aukeratu karpeta berri bat kopia zaharrak mantentzeko.",
   "backup.destination.secret_keep": "Utzi hutsik gordetako gako sekretua mantentzeko.",
   "backup.destination.secret_needed":
     "Biltegia edo sarbide-gakoa aldatu da. Idatzi sarbide-gako sekretua.",
@@ -138,8 +139,8 @@ export const basqueBackups = {
   "backup.destination.stream_location": "Hemen gordeko dira segurtasun-kopiak",
   "backup.destination.folder_required": "Adierazi segurtasun-kopiak gordetzeko karpeta.",
   "backup.destination.folder_scratch_refused":
-    "Karpeta hau {folder} karpetaren barruan dago eta zerbitzariak abioan hustu egiten du azken hori.",
-  "backup.destination.folder_unreadable": "Zerbitzariak ezin izan du karpeta hau irakurri.",
+    "Karpeta hau {folder} karpetaren barruan dago eta Waitron zerbitzariak abioan hustu egiten du azken hori.",
+  "backup.destination.folder_unreadable": "Waitron zerbitzariak ezin izan du karpeta hau irakurri.",
   "backup.destination.folder_relative":
     "Karpetaren bide-izena osatu gabe dago edo ez da / ikurrarekin hasten.",
   "backup.destination.folder_refused":
@@ -156,7 +157,7 @@ export const basqueBackups = {
   "backup.schedule.days_pick": "Aukeratu egunak",
   "backup.schedule.time": "Ordua",
   "backup.schedule.time_auto":
-    "Utzi zerbitzariari aukeratzen (itxi eta eguneko txostenak egin ondoren)",
+    "Utzi Waitron zerbitzariari aukeratzen (itxi eta eguneko txostenak egin ondoren)",
   "backup.schedule.time_fixed": "Ordu jakin batean",
   "backup.schedule.at": "Eguneko ordua",
   "backup.schedule.at_required": "Adierazi eguneko ordu bat.",
@@ -183,9 +184,9 @@ export const basqueBackups = {
   "stream.title": "Etengabeko kopia zure segurtasun-kopien kokapenean",
   "stream.settings_load_error": "Ezin izan dira segurtasun-kopien kokapenaren ezarpenak kargatu.",
   "stream.explanation":
-    "Zerbitzariak aldaketa bakoitza segundo gutxitan bidaltzen du zure segurtasun-kopien kokapenera, hau da, zurea den eta S3rekin bateragarria den biltegi batera. Zerbitzaria galduz gero, beste batean berregin dezakezu berreskuratze-paketearekin.",
+    "Waitron zerbitzariak aldaketa bakoitza segundo gutxitan bidaltzen du zure segurtasun-kopien kokapenera, hau da, zurea den eta S3rekin bateragarria den biltegi batera. Zerbitzaria galduz gero, beste batean berregin dezakezu berreskuratze-paketearekin.",
   "stream.not_primary":
-    "Zerbitzari nagusiak soilik bidaltzen du kopia zure segurtasun-kopien kokapenera.",
+    "Waitron zerbitzari nagusiak soilik bidaltzen du kopia zure segurtasun-kopien kokapenera.",
   "stream.demo": "Demo lokaletan ez dago kopiarik zure segurtasun-kopien kokapenean.",
   "stream.settings_incomplete":
     "Segurtasun-kopien kokapenerako gordetako ezarpenak osatu gabe daude.",
@@ -230,7 +231,7 @@ export const basqueBackups = {
     "Erabili azenturik gabeko letrak, zenbakiak, zuriuneak eta teklatuko oinarrizko ikurrak soilik. Ez erabili komatxo bakunik (').",
   "stream.field.check": "Egiaztatu balio hau.",
   "stream.error.recovery_key_too_short":
-    "Zerbitzari honen segurtasun-kopien gakoa laburregia da etengabeko kopiarako.",
+    "Waitron zerbitzari honen segurtasun-kopien gakoa laburregia da etengabeko kopiarako.",
   "stream.change": "Aldatu segurtasun-kopien kokapena",
   "stream.turn_off": "Desaktibatu",
   "stream.restart": "Hasi kopia berriro",
@@ -250,11 +251,11 @@ export const basqueBackups = {
   "stream.probe.list_failed":
     "Ezin izan da segurtasun-kopien kokapenaren edukia zerrendatu. Gakoak zerrendatzeko baimena behar du.",
   "stream.probe.create_only_ignored":
-    "Segurtasun-kopien kokapenak babestu behar zuen fitxategi bat ordezkatu du. Ezin du eragotzi bi zerbitzarik aldi berean idaztea.",
+    "Segurtasun-kopien kokapenak babestu behar zuen fitxategi bat ordezkatu du. Ezin du eragotzi bi Waitron zerbitzarik aldi berean idaztea.",
   "stream.probe.fresh_version_refused":
     "Segurtasun-kopien kokapenak onartu behar zuen idazketa seguru bat baztertu du.",
   "stream.probe.if_match_ignored":
-    "Segurtasun-kopien kokapenak aldatutako fitxategi bat gainidaztea baimendu du. Ezin du eragotzi bi zerbitzarik aldi berean idaztea.",
+    "Segurtasun-kopien kokapenak aldatutako fitxategi bat gainidaztea baimendu du. Ezin du eragotzi bi Waitron zerbitzarik aldi berean idaztea.",
   "stream.probe.delete_failed":
     "Ezin izan da proba-fitxategia segurtasun-kopien kokapenetik ezabatu.",
   "stream.probe.batch_delete_refused":

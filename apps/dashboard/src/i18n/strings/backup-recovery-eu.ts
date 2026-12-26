@@ -7,17 +7,17 @@ export const basqueBackupRecovery = {
   "recovery_pack_dialog.limited":
     "Berreskuratze-eskaera gehiegi daude abian edo iritsi berri dira.",
   "recovery_pack_dialog.lost_new_key":
-    "Gako nagusi berria ez da nabigatzaile honetara iritsi. Zerbitzariak uneko gakoa mantendu du.",
+    "Gako nagusi berria ez da nabigatzaile honetara iritsi. Waitron zerbitzariak uneko gakoa mantendu du.",
   "recovery_pack_dialog.not_kept":
-    "Zerbitzariak ez du gako nagusi berria onartu eta unekoa mantendu du.",
+    "Waitron zerbitzariak ez du gako nagusi berria onartu eta unekoa mantendu du.",
   "recovery_pack_dialog.disk_host_unavailable":
-    "Zerbitzariak ezin izan du diskoa gako nagusi honetarako prestatu, disko-zerbitzua ez zegoelako erabilgarri. Baliteke oraindik bi gako nagusietako edozein behar izatea.",
+    "Waitron zerbitzariak ezin izan du diskoa gako nagusi honetarako prestatu, disko-zerbitzua ez zegoelako erabilgarri. Baliteke oraindik bi gako nagusietako edozein behar izatea.",
   "recovery_pack_dialog.disk_host_retry":
-    "Zerbitzariak ezin izan du diskoa gako nagusi honetarako prestatu. Baliteke oraindik bi gako nagusietako edozein behar izatea.",
+    "Waitron zerbitzariak ezin izan du diskoa gako nagusi honetarako prestatu. Baliteke oraindik bi gako nagusietako edozein behar izatea.",
   "recovery_pack_dialog.not_known":
-    "Baliteke zerbitzaria gako nagusi berri hau erabiltzen aritzea. Nabigatzaileak ezin izan du berretsi.",
+    "Baliteke Waitron zerbitzaria gako nagusi berri hau erabiltzen aritzea. Nabigatzaileak ezin izan du berretsi.",
   "recovery_pack_dialog.lost":
-    "Baliteke zerbitzariak berreskuratze-paketea sortu izana, baina ez da nabigatzaile honetara iritsi.",
+    "Baliteke Waitron zerbitzariak berreskuratze-paketea sortu izana, baina ez da nabigatzaile honetara iritsi.",
   "recovery_pack_dialog.try_again": "Saiatu berriro",
   "recovery_pack_dialog.stop": "Gelditu",
   "backup_check.heading": "Egiaztatu segurtasun-kopia bat",
@@ -32,17 +32,17 @@ export const basqueBackupRecovery = {
   "backup_check.wrong_key": "Gako nagusi honek ez du segurtasun-kopia ireki.",
   "backup_check.last": "Gako nagusiarekin egindako azken egiaztapena",
   "backup_key_dialog.text":
-    "Segurtasun-kopia berriek {number}. gakoa erabiliko dute, Waitron Clouden izan ezik. Kendu dituzun zerbitzariek ezin izango dituzte irakurri. Kopia zaharrak zure gako nagusiarekin irekiko dira aurrerantzean ere.",
+    "Segurtasun-kopia berriek {number}. gakoa erabiliko dute, Waitron Clouden izan ezik. Kendu dituzun Waitron zerbitzariek ezin izango dituzte irakurri. Kopia zaharrak zure gako nagusiarekin irekiko dira aurrerantzean ere.",
   "backup_key_dialog.done":
     "Segurtasun-kopia berriek dagoeneko {number}. gakoa erabiltzen dute, Waitron Clouden izan ezik.",
   "master_key_refusal.no_master_key": "Lokal honek oraindik ez du gako nagusirik.",
   "backup_key_dialog.saved_not_loaded":
-    "Ezarpenak gorde dira, baina zerbitzariak ezin izan ditu kargatu.",
+    "Ezarpenak gorde dira, baina Waitron zerbitzariak ezin izan ditu kargatu.",
   "backup_key_dialog.unconfirmed":
-    "{number}. gakoa gorde da, baina zerbitzariak ezin izan du berretsi segurtasun-kopiek hori erabiltzen dutenik.",
+    "{number}. gakoa gorde da, baina Waitron zerbitzariak ezin izan du berretsi segurtasun-kopiek hori erabiltzen dutenik.",
   "master_key_dialog.heading": "Gako nagusi berria sortu nahi duzu?",
   "master_key_dialog.setup":
-    "Zerbitzarian ez dago jasota konfigurazioan berreskuratze-paketea gorde zenik.",
+    "Waitron zerbitzarian ez dago jasota konfigurazioan berreskuratze-paketea gorde zenik.",
   "master_key_dialog.taken":
     "Norbaitek berreskuratze-pakete bat deskargatu, inprimatu edo kopiatu du dagoeneko.",
   "master_key_dialog.text":
@@ -51,10 +51,10 @@ export const basqueBackupRecovery = {
   "master_key_dialog.stop": "Gelditu",
   "master_key_shown.heading": "Berreskuratze-paketea",
   "master_key_shown.lead":
-    "Deskargatu edo inprimatu berreskuratze-paketea eta gorde leku seguruan, zerbitzari honetatik urrun.",
+    "Deskargatu edo inprimatu berreskuratze-paketea eta gorde leku seguruan, Waitron zerbitzari honetatik urrun.",
   "master_key_shown.warning": "Gako nagusia oraingo honetan bakarrik erakutsiko da.",
   "master_key_shown.backup_key_unchanged":
-    "Zerbitzariak gako nagusi berria onartu du, baina segurtasun-kopiek kopien gako zaharra erabiltzen dute oraindik.",
+    "Waitron zerbitzariak gako nagusi berria onartu du, baina segurtasun-kopiek kopien gako zaharra erabiltzen dute oraindik.",
   "master_key_shown.key_name": "Gako nagusia · {name}",
   "master_key_shown.download": "Deskargatu",
   "master_key_shown.print": "Inprimatu",
@@ -63,31 +63,31 @@ export const basqueBackupRecovery = {
   "master_key_shown.copy_failed": "Ezin izan da kopiatu.",
   "master_key_shown.print_failed": "Nabigatzaileak inprimatzea blokeatu du.",
   "master_key_shown.continue": "Jarraitu",
-  "backup_evidence.heading": "Zerbitzariak erregistratutakoa",
+  "backup_evidence.heading": "Waitron zerbitzariak erregistratutakoa",
   "backup_evidence.happened": "Zer gertatu den",
   "backup_evidence.no_failures":
-    "Zerbitzariaren azken abiotik ez da akatsik erregistratu segurtasun-kopien gordetako ezarpenak erabiltzean.",
+    "Waitron zerbitzariaren azken abiotik ez da akatsik erregistratu segurtasun-kopien gordetako ezarpenak erabiltzean.",
   "backup_evidence.again_rewritten": "Berriro gertatu da ezarpenak berriz gorde ondoren ({time}).",
   "backup_evidence.again_changed": "Berriro gertatu da gordetako ezarpenak aldatu ondoren.",
   "backup_evidence.written_then": "Irakurritako ezarpenak une honetan gorde ziren: {time}.",
   "backup_evidence.cause.key_version_unknown":
-    "Gordetako ezarpenak {n}. gakoarekin zifratu ziren. Zerbitzari honek {m}. gakoa du eta ezin ditu ireki.",
+    "Gordetako ezarpenak {n}. gakoarekin zifratu ziren. Waitron zerbitzari honek {m}. gakoa du eta ezin ditu ireki.",
   "backup_evidence.cause.key_version_unknown_two":
-    "Gordetako ezarpenak {n}. gakoarekin zifratu ziren. Zerbitzari honek {m}. eta {p}. gakoak ditu eta ezin ditu ireki.",
+    "Gordetako ezarpenak {n}. gakoarekin zifratu ziren. Waitron zerbitzari honek {m}. eta {p}. gakoak ditu eta ezin ditu ireki.",
   "backup_evidence.cause.decrypt_failed":
-    "Gordetako ezarpenek zerbitzari honen {n}. gakoa adierazten dute, baina zenbaki horretako gakoak ez ditu irekitzen. Baliteke gakoa ordezkatu izana, gordetako erregistroa aldatu izana edo beste zerbitzari batetik etortzea. Waitronek ezin du jakin zein den arrazoia.",
+    "Gordetako ezarpenek Waitron zerbitzari honen {n}. gakoa adierazten dute, baina zenbaki horretako gakoak ez ditu irekitzen. Baliteke gakoa ordezkatu izana, gordetako erregistroa aldatu izana edo beste zerbitzari batetik etortzea. Waitronek ezin du jakin zein den arrazoia.",
   "backup_evidence.cause.decrypt_failed_plain":
-    "Irakurritako ezarpenek zerbitzariak duen gako baten zenbakia adierazten zuten, baina zenbaki horretako gakoak ez zituen ireki. Baliteke gakoa ordezkatu izana, erregistroa aldatu izana edo beste zerbitzari batetik etortzea. Waitronek ezin du jakin zein den arrazoia.",
+    "Irakurritako ezarpenek Waitron zerbitzariak duen gako baten zenbakia adierazten zuten, baina zenbaki horretako gakoak ez zituen ireki. Baliteke gakoa ordezkatu izana, erregistroa aldatu izana edo beste zerbitzari batetik etortzea. Waitronek ezin du jakin zein den arrazoia.",
   "backup_evidence.cause.malformed":
     "Gordetako erregistroa ireki da, baina ez du segurtasun-kopien ezarpenik.",
   "backup_evidence.cause.settings_invalid":
     "Gordetako ezarpenak ireki dira, baina arazo bat dago zati honetan: {part}.",
   "backup_evidence.cause.recovery_key_missing":
-    "Gordetako ezarpenak ondo irakurri dira, baina zerbitzariak ez du segurtasun-kopiak zifratzeko behar den gakoa.",
+    "Gordetako ezarpenak ondo irakurri dira, baina Waitron zerbitzariak ez du segurtasun-kopiak zifratzeko behar den gakoa.",
   "backup_evidence.cause.recovery_key_too_short":
-    "Gordetako ezarpenak ondo irakurri dira, baina zerbitzari honen segurtasun-kopiak zifratzeko gakoak {min} karaktere baino gutxiago ditu.",
+    "Gordetako ezarpenak ondo irakurri dira, baina Waitron zerbitzari honen segurtasun-kopiak zifratzeko gakoak {min} karaktere baino gutxiago ditu.",
   "backup_evidence.cause.unknown":
-    "Zerbitzariak ezin izan ditu segurtasun-kopien ezarpenak erabili ({code}). Waitronek ez du akatsari buruzko xehetasun gehiagorik.",
+    "Waitron zerbitzariak ezin izan ditu segurtasun-kopien ezarpenak erabili ({code}). Waitronek ez du akatsari buruzko xehetasun gehiagorik.",
   "backup_evidence.part.not_json": "formatua",
   "backup_evidence.part.fields": "eremuak",
   "backup_evidence.part.revision": "bertsioa",
@@ -106,10 +106,11 @@ export const basqueBackupRecovery = {
   "backup_evidence.rewritten":
     "Ezarpenak berriro gorde dira azken akatsaren ondoren. Beheko datuak erregistro berriarenak dira.",
   "backup_evidence.removed": "Huts egin zuen erregistroa ezabatu da eta jada ez dago gordeta.",
-  "backup_evidence.absent": "Zerbitzari honetan ez dago segurtasun-kopien ezarpenik gordeta.",
+  "backup_evidence.absent":
+    "Waitron zerbitzari honetan ez dago segurtasun-kopien ezarpenik gordeta.",
   "backup_evidence.written": "Azken idazketa: {time}. Zifratze-gakoa: {n}.",
-  "backup_evidence.box_keys": "Zerbitzari honek {m}. gakoa du.",
-  "backup_evidence.box_keys_two": "Zerbitzari honek {m}. eta {p}. gakoak ditu.",
+  "backup_evidence.box_keys": "Waitron zerbitzari honek {m}. gakoa du.",
+  "backup_evidence.box_keys_two": "Waitron zerbitzari honek {m}. eta {p}. gakoak ditu.",
   "backup_evidence.cannot_tell":
     "Waitronek ezin du identifikatu ezarpen horiek adierazten zuten karpeta edo biltegia.",
   "backup_evidence.folder": "Karpeta",
@@ -123,24 +124,25 @@ export const basqueBackupRecovery = {
   "backup_evidence.access_key_id": "Sarbide-gakoaren identifikatzailea",
   "backup_evidence.archive_folder": "Artxiboaren karpeta",
   "backup_evidence.key_heading": "Segurtasun-kopiak zifratzeko gakoa",
-  "backup_evidence.key.missing": "Zerbitzari honek ez du segurtasun-kopiak zifratzeko gakorik.",
+  "backup_evidence.key.missing":
+    "Waitron zerbitzari honek ez du segurtasun-kopiak zifratzeko gakorik.",
   "backup_evidence.key.too_short":
-    "Zerbitzari honen segurtasun-kopiak zifratzeko gakoa laburregia da.",
+    "Waitron zerbitzari honen segurtasun-kopiak zifratzeko gakoa laburregia da.",
   "backup_evidence.key.usable":
-    "Zerbitzari honek baliozko gakoa du segurtasun-kopiak zifratzeko. Hatz-marka: {fingerprint}.",
+    "Waitron zerbitzari honek baliozko gakoa du segurtasun-kopiak zifratzeko. Hatz-marka: {fingerprint}.",
   "backup_evidence.key.usable_plain":
-    "Zerbitzari honek baliozko gakoa du segurtasun-kopiak zifratzeko.",
+    "Waitron zerbitzari honek baliozko gakoa du segurtasun-kopiak zifratzeko.",
   "backup_evidence.reads_now":
-    "Orain gordetako ezarpenak ondo irakurtzen dira. Segurtasun-kopiek desaktibatuta jarraituko dute ezarpenak berriz gorde, zifratze-gakoa ordezkatu edo zerbitzaria berrabiarazi arte. Ez da ezer aldatu.",
+    "Orain gordetako ezarpenak ondo irakurtzen dira. Segurtasun-kopiek desaktibatuta jarraituko dute ezarpenak berriz gorde, zifratze-gakoa ordezkatu edo Waitron zerbitzaria berrabiarazi arte. Ez da ezer aldatu.",
   "backup_evidence.turn_on":
     "Beheko formularioan helmugak berriro aukeratu eta «{apply}» sakatuz gero, gordetako erregistroa ordezkatuko da.",
   "backup_evidence.turn_on_new":
     "Beheko formularioan helmugak aukeratu eta «{apply}» sakatuz gero, ezarpen berriak gordeko dira.",
   "backup_evidence.choices":
     "«{read_again}» sakatuta, datuak berriro irakurriko dira ezer aldatu edo segurtasun-kopiak aktibatu gabe. «{stop}» sakatuta, panela itxiko da ezer bidali gabe.",
-  "backup_evidence.failed": "Ezin izan da zerbitzariak erregistratutakoa kargatu.",
+  "backup_evidence.failed": "Ezin izan da Waitron zerbitzariak erregistratutakoa kargatu.",
   "backup_evidence.not_permitted":
-    "Kontu honek jada ezin du zerbitzaria kudeatu. Ezin dira datuak erakutsi. Administratzaile gisa saioa hastean, uneko saioa amaituko da lehenik.",
+    "Kontu honek jada ezin du Waitron zerbitzaria kudeatu. Ezin dira datuak erakutsi. Administratzaile gisa saioa hastean, uneko saioa amaituko da lehenik.",
   "backup_evidence.read_again": "Irakurri berriro",
   "backup_evidence.stop": "Gelditu",
 };

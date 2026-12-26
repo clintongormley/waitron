@@ -216,7 +216,7 @@ export const basqueBoxStatus = {
   "box_status.disk.unreadable": "Zerbitzariak ezin du diskoa neurtu",
   "box_status.disk.database": "Datu-basea: {size}",
   "box_status.disk.backups": "Zerbitzari honetako segurtasun-kopiak: {size}",
-  "box_status.disk.logs": "Erregistroak: {size}",
+  "box_status.disk.logs": "Erregistro teknikoak: {size}",
   "box_status.disk.other": "Diskoaren gainerakoa: {size}",
   "box_status.free": "Askatu {size}",
   "box_status.free_nothing": "Ez dago ezer askatzeko",
@@ -227,39 +227,39 @@ export const basqueBoxStatus = {
   "box_status.freed": "{size} askatu dira.",
   "box_status.free_help_label": "Zer ezabatzen du «Askatu» aukerak?",
   "box_status.free_help":
-    "Hutsegiteen txosten eta erregistro zaharrak eta eten den segurtasun-kopia baten fitxategiak ezabatzen ditu. Salmentak, ezarpenak eta segurtasun-kopiak gordetzen dira.",
+    "Hutsegiteen txosten eta erregistro tekniko zaharrak eta eten den segurtasun-kopia baten fitxategiak ezabatzen ditu. Salmentak, ezarpenak eta segurtasun-kopiak gordetzen dira.",
   "box_status.free_help_guide": "Lekua askatzeari buruzko informazio gehiago",
-  "box_status.shutdown.title": "Itzali zerbitzari hau",
+  "box_status.shutdown.title": "Itzali Waitron zerbitzari hau",
   "box_status.shutdown.check_and_shut_down": "Egiaztatu eta itzali",
-  "box_status.shutdown.handover": "Eskualdatu ordezko zerbitzariari",
+  "box_status.shutdown.handover": "Eskualdatu ordezko Waitron zerbitzariari",
   "box_status.shutdown.spare_check":
-    "Utzi ordezko zerbitzaria piztuta. Waitronek egiaztatuko du azken eguneratzea jaso duela, zerbitzari hau itzaltzeko esan aurretik.",
+    "Utzi ordezko Waitron zerbitzaria piztuta. Waitronek egiaztatuko du azken eguneratzea jaso duela, zerbitzari hau itzaltzeko esan aurretik.",
   "box_status.shutdown.checking_pair":
-    "Waitron lana amaitzeko zain dago azken segurtasun-kopia eta ordezko zerbitzariaren kopia egiaztatzeko. Utzi bi zerbitzariak piztuta.",
+    "Waitron lana amaitzeko zain dago azken segurtasun-kopia eta ordezko Waitron zerbitzariaren kopia egiaztatzeko. Utzi bi zerbitzariak piztuta.",
   "box_status.shutdown.bucket_check":
-    "Waitronek egiaztatuko du segurtasun-kopien kokapenean azken eguneratzea dagoela, zerbitzaria itzaltzeko esan aurretik.",
+    "Waitronek egiaztatuko du segurtasun-kopien kokapenean azken eguneratzea dagoela, Waitron zerbitzaria itzaltzeko esan aurretik.",
   "box_status.shutdown.checking_bucket":
-    "Waitron etengabeko kopia egiaztatzen ari da azken segurtasun-kopiaren ondoren. Utzi zerbitzaria piztuta.",
+    "Waitron etengabeko kopia egiaztatzen ari da azken segurtasun-kopiaren ondoren. Utzi Waitron zerbitzaria piztuta.",
   "box_status.shutdown.retry_check": basqueServers["servers.join_check_again"],
   "box_status.shutdown.download_what":
-    "Waitronek lana eten eta azken segurtasun-kopia bat egiaztatzen du zerbitzari honetan, deskarga dezazun.",
+    "Waitronek lana eten eta azken segurtasun-kopia bat egiaztatzen du Waitron zerbitzari honetan, deskarga dezazun.",
   "box_status.shutdown.download":
-    "Waitronek zerbitzari honetako segurtasun-kopia egiaztatu du. Deskargatu itzali aurretik.",
+    "Waitronek Waitron zerbitzari honetako segurtasun-kopia egiaztatu du. Deskargatu itzali aurretik.",
   "box_status.shutdown.download_backup": "Deskargatu egiaztatutako segurtasun-kopia",
   "box_status.shutdown.backup_saved": "Segurtasun-kopia gorde dut",
   "box_status.shutdown.saved_question": "Segurtasun-kopia eta gako nagusia gorde dituzu?",
   "box_status.shutdown.check_file": "Egiaztatu {name} ({size}) Deskargak karpetan gorde duzula.",
   "box_status.shutdown.keys": "Segurtasun-kopia hau leheneratzeko, gako nagusia behar duzu.",
-  "box_status.shutdown.question": "Zerbitzari hau itzali nahi duzu?",
+  "box_status.shutdown.question": "Waitron zerbitzari hau itzali nahi duzu?",
   "box_status.shutdown.clock_out_first":
     "Jarraitu aurretik, eskatu txanda irekita dutenei irteera erregistratzeko.",
   "box_status.shutdown.working": "Lanean",
   "box_status.shutdown.what":
     "Waitronek salmentak eta langileen sarrera-irteeren erregistroa eteten ditu gordetako helmuga bakoitzean segurtasun-kopia oso bat gorde eta egiaztatu bitartean. Leheneratzeko, segurtasun-kopia eta gako nagusia behar dituzu. Zerbitzaria abiatzean, administratzaile batek erabaki behar du hemen berriro salduko den.",
-  "box_status.shutdown.password_reason": `Berretsi pasahitzarekin. Pasahitz hori erabil dezakezu saioa berriro hasi eta bertan behera uzteko edo zerbitzaria berriro abiatzean jarraitzeko. Oraindik pasahitzik ez baduzu, ezarri bat «${basqueSignInAndShell["action.account_settings"]}» atalean jarraitu aurretik.`,
-  "box_status.shutdown.add_password": "Pasahitza behar duzu zerbitzari hau itzaltzeko.",
+  "box_status.shutdown.password_reason": `Berretsi pasahitzarekin. Pasahitz hori erabil dezakezu saioa berriro hasi eta bertan behera uzteko edo Waitron zerbitzaria berriro abiatzean jarraitzeko. Oraindik pasahitzik ez baduzu, ezarri bat «${basqueSignInAndShell["action.account_settings"]}» atalean jarraitu aurretik.`,
+  "box_status.shutdown.add_password": "Pasahitza behar duzu Waitron zerbitzari hau itzaltzeko.",
   "box_status.shutdown.checking":
-    "Waitron lana amaitzeko zain dago azken segurtasun-kopia egiaztatzeko. Utzi zerbitzaria piztuta.",
+    "Waitron lana amaitzeko zain dago azken segurtasun-kopia egiaztatzeko. Utzi Waitron zerbitzaria piztuta.",
   "box_status.shutdown.paused": "Itzaltze-prozesua etenda dago.",
   "box_status.shutdown.failed_destination":
     "Kaltetutako segurtasun-kopiaren helmuga: {destination}.",
@@ -272,32 +272,35 @@ export const basqueBoxStatus = {
   "box_status.shutdown.anyway_warning":
     "Leheneratu behar izanez gero, baliteke aurreko segurtasun-kopia bat erabili behar izatea eta ordutik egindako lana galtzea.",
   "box_status.shutdown.unchecked":
-    "Orain zerbitzaria itzal dezakezu. Baliteke leheneratzeko aurreko segurtasun-kopia bat behar izatea.",
+    "Orain Waitron zerbitzaria itzal dezakezu. Baliteke leheneratzeko aurreko segurtasun-kopia bat behar izatea.",
   "box_status.shutdown.ready": "Segurtasunez itzal dezakezu",
   "box_status.shutdown.may_disconnect":
-    "Zerbitzaria automatikoki itzaltzen bada, baliteke orri honek konexioa galtzea.",
+    "Waitron zerbitzaria automatikoki itzaltzen bada, baliteke orri honek konexioa galtzea.",
   "box_status.shutdown.power_off_requesting": "Waitron zerbitzariari itzaltzeko eskatzen ari zaio.",
-  "box_status.shutdown.power_off_requested": "Waitronek zerbitzariari itzaltzeko eskatu dio.",
+  "box_status.shutdown.power_off_requested":
+    "Waitronek Waitron zerbitzariari itzaltzeko eskatu dio.",
   "box_status.shutdown.power_off_unconfirmed":
-    "Waitronek ezin izan du egiaztatu zerbitzaria automatikoki itzali den.",
-  "box_status.shutdown.power_off_manual": "Zerbitzariak piztuta jarraitzen badu, itzali eskuz.",
+    "Waitronek ezin izan du egiaztatu Waitron zerbitzaria automatikoki itzali den.",
+  "box_status.shutdown.power_off_manual":
+    "Waitron zerbitzariak piztuta jarraitzen badu, itzali eskuz.",
   "box_status.shutdown.older_backup":
     "Baliteke leheneratzeko aurreko segurtasun-kopia bat behar izatea.",
-  "box_status.shutdown.cancel": "Utzi bertan behera eta berrabiarazi lana",
-  "box_status.restart.title": "Berrabiarazi zerbitzaria",
-  "box_status.restart.question": "Zerbitzaria berrabiarazi nahi duzu?",
+  "box_status.shutdown.cancel": "Utzi bertan behera eta jarraitu lanean",
+  "box_status.restart.title": "Berrabiarazi Waitron zerbitzaria",
+  "box_status.restart.question": "Waitron zerbitzaria berrabiarazi nahi duzu?",
   "box_status.restart.what":
     "Waitron zerbitzarian berrabiaraziko da. Salmenta-puntuko terminal guztiek saltzeari utziko diote zerbitzaria berriro prest egon arte.",
   "box_status.restart.stop": basqueServers["servers.handover_stop"],
   "box_status.restart.confirm": "Berrabiarazi",
   "box_status.restart.done":
-    "Zerbitzaria berrabiarazten ari da. Berriro erabilgarri dagoenean orri hau automatikoki eguneratuko da.",
+    "Waitron zerbitzaria berrabiarazten ari da. Berriro erabilgarri dagoenean orri hau automatikoki eguneratuko da.",
   "box_status.restart.read_only":
-    "Zerbitzari honek beste zerbitzari baten irakurtzeko soilik den kopia bat gordetzen du eta ezin da hemendik berrabiarazi.",
-  "box_status.restart_help_label": "Noiz berrabiarazi zerbitzaria",
+    "Waitron zerbitzari honek beste zerbitzari baten irakurtzeko soilik den kopia bat gordetzen du eta ezin da hemendik berrabiarazi.",
+  "box_status.restart_help_label": "Noiz berrabiarazi Waitron zerbitzaria",
   "box_status.restart_help":
-    "Berrabiarazi abisu batek hala dioenean. Salmenta-puntuko terminalek saltzeari utziko diote zerbitzaria berriro prest egon arte.",
-  "box_status.restart_help_guide": "Zerbitzaria berrabiarazteari buruzko informazio gehiago",
+    "Berrabiarazi abisu batek hala dioenean. Salmenta-puntuko terminalek saltzeari utziko diote Waitron zerbitzaria berriro prest egon arte.",
+  "box_status.restart_help_guide":
+    "Waitron zerbitzaria berrabiarazteari buruzko informazio gehiago",
   "box_status.fillers": `Aukeratu zenbat kopia gorde «${basqueSignInAndShell["nav.backup"]}» atalean. Kopia zaharrak ezabatzen dira berria ondo gorde ondoren bakarrik, edo kopia egin aurretik lekurik ez badago. Horrek ez du berehala lekurik askatzen diskoa beteta badago. Gorde datu-basea, segurtasun-kopien zifratze-gakoa eta gordetako kopiak.`,
   "box_status.checks_unavailable":
     "Ezin izan dira egiaztapen batzuk egin. Baliteke orri honek arazo guztiak ez erakustea.",
