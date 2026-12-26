@@ -212,6 +212,20 @@ describe("each place's row", () => {
     expect(placeRows(el)).toEqual([["Off-box storage", ...says], here]);
   });
 
+  const NOWHERE = { ...TWO, backupStatus: { configured: true as const, destinations: [] } };
+  const TRIES_AGAIN =
+    "No new copy was saved. Waitron tries again at the next scheduled backup. If this message stays, this is a fault in Waitron or this box.";
+  it.each<[string, string, Partial<BackupStatusView>, string[]]>([
+    ["a full disk", "backup.staging_space_low", {}, ["Failed", "Backup not made."]],
+    ["another stop", "unknown", {}, ["Failed", TRIES_AGAIN]],
+    ["changed settings, which is no fault", "backup.settings_changed", {}, []],
+    ["a full disk, with no place set up", "backup.staging_space_low", NOWHERE, []],
+  ])("over the first place, says no backup was made: %s", async (_what, code, over, says) => {
+    const { el } = await mount({ ...TWO, runStoppedCode: code, ...over });
+    const first = q(el, ".places .rows")?.firstElementChild;
+    expect([...(first?.querySelectorAll(".fault > *") ?? [])].map(words)).toEqual(says);
+  });
+
   it("shows none while scheduled backups are off", async () => {
     const { el } = await mount({
       ...LOCAL_ONLY,

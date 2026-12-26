@@ -47,6 +47,9 @@ export const backupScreenStyles = css`
   .places > .rows {
     margin-block-start: calc(-1 * var(--wt-space-3));
   }
+  .stopped {
+    padding: var(--wt-space-4);
+  }
   .places wt-menu-row {
     --wt-menu-row-padding-end: var(--wt-space-4);
   }

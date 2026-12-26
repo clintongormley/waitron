@@ -120,9 +120,6 @@ const NOTHING = { time: null, word: null, badge: null, reason: null } as const;
 const when = <T>(on: unknown, value: T): T[] => (on ? [value] : []);
 const withoutStop = (words: string) => words.replace(/[.:]$/, "");
 
-/** Why there are no scheduled backups, where their saved settings could not be used. */
-export const settingsUnusable = (): string => `${first("settings_unusable")}.`;
-
 /** The bell's words for one value of a word list. */
 function listed(list: string, value: unknown): string {
   const slot = `{value:${list}}`;
@@ -267,18 +264,20 @@ function oldBackups({ pruneErrorCode }: BackupDestinationStatus): string | null 
 }
 
 type Told = Pick<AlertView, "code" | "params" | "severity">;
+/** That no backup was made at all. The server raises no alert for changed settings. */
+const ownStop = ({ runStoppedCode: errorCode }: BackupStatusView) =>
+  errorCode !== undefined &&
+  errorCode !== "backup.settings_changed" && {
+    code: "backup.run_stopped",
+    params: { errorCode },
+  };
 /** Faults the status and the copy tell themselves, in the bell's codes: its answer can be older. */
-function ownFaults({ runStoppedCode: errorCode }: BackupStatusView, copy: StreamSettingsView) {
+function ownFaults(scheduled: BackupStatusView, copy: StreamSettingsView) {
   const { status } = copy;
   const { toSpare } = status;
   return [
     streamFailureAlert(status),
-    // The server raises no alert for changed settings.
-    errorCode !== undefined &&
-      errorCode !== "backup.settings_changed" && {
-        code: "backup.run_stopped",
-        params: { errorCode },
-      },
+    ownStop(scheduled),
     status.state === "paused" && { code: "backup.stream_paused", params: { toSpare } },
     // The server waits before it tells of a spare's.
     "bucketProblem" in status &&
@@ -288,7 +287,7 @@ function ownFaults({ runStoppedCode: errorCode }: BackupStatusView, copy: Stream
 }
 
 /** Why no backup was made at all; only the bell holds the sizes. */
-function runStopped({ params }: Told): { fault: Fault; reason: string | null } {
+function runStopped({ params }: Pick<Told, "params">): { fault: Fault; reason: string | null } {
   const { errorCode, neededBytes, availableBytes } = params;
   const locale = currentLocale();
   if (errorCode === "backup.staging_space_low")
@@ -307,6 +306,14 @@ function runStopped({ params }: Told): { fault: Fault; reason: string | null } {
     fault: red(first("run_stopped"), errorCode === "recovery.state_incomplete" ? null : "run_now"),
     reason: why("run_stopped", { cause: listed("backup_stop", errorCode) }),
   };
+}
+
+/** The same, where no row above gives it a first line. */
+export function notMade(status: BackupStatusView): Pick<CopyRow, "badge" | "reason"> | null {
+  const stop = ownStop(status);
+  if (!stop) return null;
+  const { fault, reason } = runStopped(stop);
+  return { badge: "failed", reason: reason ?? `${fault.line}.` };
 }
 
 function scheduledRow(
@@ -367,16 +374,22 @@ const NO_KEY_CODES = ["backup.recovery_key_missing", "backup.recovery_key_too_sh
 const noKeyLine = ({ recoveryKeyTooShort }: BackupStatusView) =>
   withoutStop(codeMessage(NO_KEY_CODES[recoveryKeyTooShort ? 1 : 0]!));
 
+const loadedNoKey = ({ loadErrorCode }: BackupStatusView) =>
+  NO_KEY_CODES.includes(loadErrorCode ?? "");
+/** Why there are no scheduled backups, where the box could not load them. */
+export const whyNotLoaded = (status: BackupStatusView): string =>
+  `${loadedNoKey(status) ? noKeyLine(status) : first("settings_unusable")}.`;
+
 /** Whether a copy has stopped for want of a backup key, which a restart brings about. */
 function stoppedWithoutKey(
-  { loadErrorCode }: BackupStatusView,
+  scheduled: BackupStatusView,
   { status }: StreamSettingsView,
   { backupKey }: RecoveryPackStatus,
 ): boolean {
   const reason = "reason" in status ? status.reason : null;
   // The box then holds a key, but one with no number.
   if (backupKey !== null || reason === "numbered_key_required") return false;
-  return reason === "reseal_required" || NO_KEY_CODES.includes(loadErrorCode ?? "");
+  return reason === "reseal_required" || loadedNoKey(scheduled);
 }
 
 function packFaults(pack: RecoveryPackStatus, row: PackRow, noKey: string): Fault[] {

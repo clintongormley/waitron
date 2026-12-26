@@ -30,7 +30,7 @@ import { dashboardPath } from "../navigation.js";
 import { parentLink, parentLinkStyles } from "../widgets/parent-link.js";
 import { backupScreenStyles } from "./backup-screen-styles.js";
 import { copyFault, copyRowStyles, copyValue, faultLine, placeName } from "./backup-copy-rows.js";
-import { placeRows, settingsUnusable } from "./backup-faults.js";
+import { notMade, placeRows, whyNotLoaded } from "./backup-faults.js";
 import { BACKUP_PAGE_TITLES, backupPage, type BackupPage } from "./backup-pages.js";
 import { sameValue } from "../widgets/product-editor-model.js";
 import "@waitron/ui/src/components/wt-banner.js";
@@ -922,7 +922,7 @@ export class BackupScreen extends LitElement {
       </section>`;
     const atTurnOff = s.enabled && this.actionFailure !== null;
     return html`
-      ${this.#renderPlaces(s)} ${s.loadErrorCode === null ? nothing : this.#renderUnusable()}
+      ${this.#renderPlaces(s)} ${s.loadErrorCode === null ? nothing : this.#renderUnusable(s)}
       <section class="box" id="backup-body">
         ${atTurnOff ? nothing : feedback} ${this.#renderForm(s)}
         ${s.enabled ? html`${atTurnOff ? feedback : nothing} ${this.#renderTurnOff()}` : nothing}
@@ -933,8 +933,10 @@ export class BackupScreen extends LitElement {
   #renderPlaces(s: BackupStatusView): TemplateResult | typeof nothing {
     const places = placeRows(s);
     if (places.length === 0) return nothing;
+    const stopped = notMade(s);
     return html`<section class="box places">
       <div class="rows">
+        ${stopped ? html`<div class="entry stopped">${copyFault(stopped)}</div>` : nothing}
         ${places.map((place) => {
           const faults = [copyFault(place), faultLine(null, place.oldBackups)].filter(
             (fault) => fault !== nothing,
@@ -957,9 +959,9 @@ export class BackupScreen extends LitElement {
     </section>`;
   }
 
-  #renderUnusable(): TemplateResult {
+  #renderUnusable(s: BackupStatusView): TemplateResult {
     return html`<div class="unusable">
-      <wt-banner tone="warning"><span slot="message">${settingsUnusable()}</span></wt-banner>
+      <wt-banner tone="warning"><span slot="message">${whyNotLoaded(s)}</span></wt-banner>
       <wt-button
         data-test="evidence-open"
         variant="secondary"

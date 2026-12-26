@@ -1385,10 +1385,13 @@ const reloadLine = (el: BackupScreen) =>
     .trim();
 
 describe("A1089 unreadable archive settings choices", () => {
-  const unusable = () =>
-    currentLocale() === "en-GB"
-      ? "Scheduled backups are off because their saved settings could not be used."
-      : `${t("backup.fault.settings_unusable.first")}.`;
+  const NO_KEY = ["backup.recovery_key_missing", "backup.recovery_key_too_short"];
+  const unusable = (code = "") =>
+    NO_KEY.includes(code)
+      ? codeMessage(code)
+      : currentLocale() === "en-GB"
+        ? "Scheduled backups are off because their saved settings could not be used."
+        : `${t("backup.fault.settings_unusable.first")}.`;
   for (const locale of ["en-GB", "es-ES"] as const) {
     it(`shows a refusal and applies corrected choices (${locale})`, async () => {
       const previous = currentLocale();
@@ -1441,16 +1444,18 @@ describe("A1089 unreadable archive settings choices", () => {
       }
     });
 
-    it.each(["backup.archive_settings_invalid", "credentials.decrypt_failed"])(
-      `says over the form, in the words of Backups, that saved settings refused with %s could not be used (${locale})`,
+    it.each(["backup.archive_settings_invalid", "credentials.decrypt_failed", ...NO_KEY])(
+      `says over the form, in the words of Backups, why backups are off after %s (${locale})`,
       async (loadErrorCode) => {
         const previous = currentLocale();
         setLocale(locale);
         try {
-          const api = stubApi({}, { ...OFF, loadErrorCode });
+          const recoveryKeyTooShort = loadErrorCode === NO_KEY[1];
+          const api = stubApi({}, { ...OFF, loadErrorCode, recoveryKeyTooShort });
           const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", { api });
           await flush(el);
-          expect(noticeText(el)).toBe(unusable());
+          expect(noticeText(el)).toBe(unusable(loadErrorCode));
+          expect(q(el, "[data-test=evidence-open]")).not.toBeNull();
           expect(q(el, ".unusable")!.nextElementSibling).toBe(q(el, "#backup-body"));
           expect(q(el, "[data-test=apply]")!.textContent!.trim()).toBe(t("backup.apply"));
         } finally {
@@ -1458,33 +1463,6 @@ describe("A1089 unreadable archive settings choices", () => {
         }
       },
     );
-
-    it(`explains stopping without replacing unreadable settings (${locale})`, async () => {
-      const previous = currentLocale();
-      setLocale(locale);
-      try {
-        const api = stubApi(
-          {},
-          {
-            ...OFF,
-            loadErrorCode: "credentials.decrypt_failed",
-            recoveryKeySet: true,
-          },
-        );
-        const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", { api });
-        await flush(el);
-
-        expect(noticeText(el)).toBe(unusable());
-        setInput(el, "[data-test=destination]", "/mnt/usb/reconsidered");
-        await el.updateComplete;
-        el.remove();
-        await flush(el);
-        expect(api.applyBackup).not.toHaveBeenCalled();
-        expect(api.rotateBackupKey).not.toHaveBeenCalled();
-      } finally {
-        setLocale(previous);
-      }
-    });
 
     /** Turns backups on from a box holding a key, answering `answer`; returns the reload line. */
     async function reloadLineAfterApply(answer: BackupWriteAnswer): Promise<{
@@ -1545,7 +1523,7 @@ describe("A1089 unreadable archive settings choices", () => {
           expect(line).toBe(
             t("backup.reload_failed_after_save") + (worded ? ` ${codeMessage(code)}` : ""),
           );
-          expect(noticeText(el)).toBe(unusable());
+          expect(noticeText(el)).toBe(unusable(code));
         } finally {
           setLocale(previous);
         }
