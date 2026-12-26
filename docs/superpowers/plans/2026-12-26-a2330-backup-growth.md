@@ -16,13 +16,13 @@ Cloud refused all three files before reading (512 MiB cap). Years two and five e
 
 Times show seconds/peak process MiB including imports. Starred times cover decryption alone. Their peaks cover the failed open (49 and 80 seconds). Expansion ran separately. Lane H `receipts/a2330/` (Waitron `fcef995678`, Cloud `6ace2bd7ba`) scaled copies of 20 bench days at 250 bills/day after print cleanup to [M6](../../backlog/setup.md#qualify-year-sized-cloud-backups-and-revisit-incremental-copies-with-venue-measurements) proportions. Database only (no node or module files), 3.14–3.21:1 compression, byte-matched extraction with raised local limits. Chain estimates scale the genuine 5,000-record check (1.538 s/232 MiB, `chain.log`). No network, full verification or live restore measured.
 
-**Per restaurant**, assume 29 daily + 12 monthly copies at current size and 30 transfers. Cloud `docs/superpowers/plans/2026-11-30-d667-real-spain-layout-cost.md:31–34` quotes Amazon’s “$0.023/$0.024 per GB-month” (Spain/Paris) and “$0.02/GB” to Paris. Assuming the same billing divisor for transfers, encrypted GiB × (41 × 0.047 + 30 × 0.02) gives a constant-size estimate of $1.26 at 512 MiB (`docs/cloud-cost-model.md:115–117`). I couldn’t verify the owner-approved total. Estimates exclude requests, compute, restores and shared disk.
+**Per restaurant**, assume 29 daily + 12 monthly copies at current size and 30 transfers. Cloud `docs/superpowers/plans/2026-11-30-d667-real-spain-layout-cost.md:31–34` quotes Amazon’s “$0.023/$0.024 per GB-month” (Spain/Paris) and “$0.02/GB” to Paris. Assuming the same billing divisor for transfers, encrypted GiB × (41 × 0.047 + 30 × 0.02) gives a constant-size estimate of $1.26 at 512 MiB (`docs/cloud-cost-model.md:115–117`). The Cloud cost model and D667 supply the rates. Estimates exclude requests, compute, restores and shared disk.
 
 ## PR 1 · Waitron
 
 Raise the box and checker to **5 GiB encrypted** (261 MiB spare at this workload, targeting one PUT) and **20 GiB expanded** to bound decompression. Keep the existing streams in `cloud-archive-target.ts`, `cloud-backup-upload.ts`, `cloud-recovery.ts` and `backup-compression.ts`. Keep whole-buffer calls at 512 MiB to bound memory. Test both caps and one byte over, truncation, digest and cleanup.
 
-Today’s 14 minutes needs 10/19/49 Mbit/s for these files, before overhead. No venue link measured. Use 80 minutes for upload and recovery (`cloud-recovery.ts:171`) with 81-minute Cloud grants to bound access and allow 5 GiB at 10 Mbit/s. Test expiry and renewal. Deploy grant changes together. Match the checker’s disk and time limits below.
+Today’s 14 minutes needs 10/19/49 Mbit/s for these files, before overhead. No venue link measured. Use 80 minutes for upload and recovery (`cloud-recovery.ts:171`) to allow 5 GiB at 10 Mbit/s. Test a sale and till requests during a slow transfer, no overlapping backup when the next is due, and the next scheduled run after completion. Check each release against the other side’s current version. Match the checker’s disk and time limits below.
 
 Land-check:
 product: 25-90
@@ -34,7 +34,7 @@ files:
 
 ## PR 2 · Cloud
 
-Raise streamed venue files, proof readers and proxy to 5 GiB in this PR. Match grant and transfer times in capture, storage, recovery and proxy. Keep one file. Use multipart transport from `packages/stream/src/s3-file-store.ts` if single PUT fails at the cap.
+Raise streamed venue files, proof readers and proxy to 5 GiB in this PR. Allow 80 minutes in capture, storage, recovery and proxy. Renew short access grants during transfer if supported, otherwise use 81-minute grants. Test expiry and renewal. Keep one file. Use multipart transport from `packages/stream/src/s3-file-store.ts` if single PUT fails at the cap.
 
 **Cloud’s 4 GiB test machine cannot fit this on its 20 GiB disk** (`docs/test-cloud-amazon-access.md:16`, `docs/test-cloud.md:492–504,741–746`). Select the private disk volume instead of 256 MiB memory scratch. Bound it and its controller at 64 GiB (three compressed copies plus two expanded and margin), publication retries at 12 GiB and worker downloads at 6 GiB ($7.22/month shared for 82 GiB gp3). File recovery took 281 s against 270 s usable, plus an estimated 140 s for the chain. Trial 30/31-minute attempt/lease including watchdog and 30 s cleanup to bound stalled work. Full integrity checks, chain memory and one CPU/1 GiB RAM remain unproved.
 
