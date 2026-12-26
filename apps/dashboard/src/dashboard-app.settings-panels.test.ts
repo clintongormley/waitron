@@ -379,3 +379,13 @@ it.each(["venue-details", "kitchen"])(
     ]);
   },
 );
+
+it("shows tip sharing in Payments with both permissions", async () => {
+  const el = await mount("/venue-settings/view/venue", "manager", [
+    "venue.view",
+    "hardware.manage",
+    "venue.configure",
+  ]);
+  const panel = page(el).shadowRoot!.querySelector("dashboard-venue-payments-panel")!;
+  await expect.poll(() => panel.shadowRoot?.querySelector(".sharing")).toBeTruthy();
+});

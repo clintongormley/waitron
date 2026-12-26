@@ -429,4 +429,66 @@ it("keeps an open edit on Deli when Bar appears and reloads a refused list", asy
   await expect.element(page.getByRole("radio", { name: "Equal" })).toBeChecked();
   await expect.element(save).toBeDisabled();
   await expect.element(page.getByText(t("venue_settings.payments_refreshed"))).toBeVisible();
+  tipSharing.mockResolvedValueOnce({ ...view, departments: [deli] });
+  liveData.invalidate([{ type: "tip_rules" }]);
+  await expect
+    .element(page.getByRole("radio", { name: "Each waiter keeps their own" }), { timeout: 1000 })
+    .toBeChecked();
+  tipSharing.mockResolvedValueOnce({
+    ...view,
+    departments: [{ ...deli, choice: { ...original, personIds: [] } }],
+  });
+  liveData.invalidate([{ type: "tip_members" }]);
+  await expect
+    .poll(() => el.shadowRoot!.querySelector("wt-combobox")!.values, { timeout: 1000 })
+    .toEqual([]);
+});
+
+it("marks a refused department list and clears the refresh warning on reopening", async () => {
+  const { el } = await mountWidget<VenuePaymentsPanel>("dashboard-venue-payments-panel", {
+    canConfigure: true,
+    api: {
+      getPaymentSettings: async () => initial,
+      tipSharing: async () => ({
+        today: "2026-12-26",
+        people: [{ id: "p", displayName: "Ana" }],
+        departments: ["Cafe", "Deli"].map((name) => ({
+          id: name,
+          name,
+          choice: { method: "hours", personIds: ["p"], from: "2026-12-01" },
+        })),
+      }),
+      saveTipSharing: vi
+        .fn()
+        .mockRejectedValueOnce({
+          code: "management.request_invalid",
+          params: { field: "personIds" },
+        })
+        .mockRejectedValue({ code: "settings.out_of_date" }),
+    } as unknown as DashboardApi,
+  });
+  const deli = page.getByRole("button", { name: /Deli/ });
+  await deli.click();
+  await page.getByRole("radio", { name: "Each waiter keeps their own" }).click();
+  const people = el.shadowRoot!.querySelector("wt-combobox")!;
+  const bounds = people.getBoundingClientRect();
+  expect
+    .soft(
+      bounds.top -
+        page.getByRole("radio", { name: "Shared" }).element().getBoundingClientRect().bottom,
+    )
+    .toBeLessThan(40);
+  expect
+    .soft(
+      el.shadowRoot!.querySelector('[name="from"]')!.getBoundingClientRect().top - bounds.bottom,
+    )
+    .toBeLessThan(20);
+  const save = page.getByRole("button", { name: "Save" }).last();
+  await save.click();
+  await expect.poll(() => people.error).toBe("The request contains invalid information.");
+  await save.click();
+  const warning = page.getByText(t("venue_settings.payments_refreshed"));
+  await expect.element(warning).toBeVisible();
+  await deli.click();
+  await expect.element(warning, { timeout: 1000 }).not.toBeInTheDocument();
 });

@@ -28,7 +28,7 @@ Després del primer fitxatge, tria **Qui rep les propines** encara que no n’of
 Si tens diversos departaments, obre’ls un per un. Tria **Cada cambrer, les seves** o **Es reparteixen**.
 Per repartir-les, tria **Per hores** o **A parts iguals**. En tots dos casos, selecciona **Qui hi
 participa**. Quan canvies la llista o el repartiment, **S’aplica des del** mostra el dia de negoci actual. Pots triar un dia anterior.
-Prem **Desa**.
+Només els canvis s’apliquen des d’aquell dia. Prem **Desa**.
 
 ## Desconnecta un proveïdor de targetes {#disconnect-provider}
 

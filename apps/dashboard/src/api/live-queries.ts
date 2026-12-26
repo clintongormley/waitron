@@ -162,7 +162,7 @@ export const QUERY_DEPENDENCIES = {
   getProfileReaders: ["device_profiles", "card_readers"],
   // The route reads `venue_credentials`, which no module declares as a live resource.
   listPaymentProviders: [],
-  getPaymentSettings: ["settings.payments"],
+  getPaymentSettings: ["settings.payments", "tip_rules", "tip_members"],
   getOtherCardMachines: ["settings.payments"],
   // Scheduled runs have no live resource; the query polls passively.
   getBackupAudit: [],

@@ -116,13 +116,17 @@ export class VenuePaymentsPanel extends LitElement {
       .tip-fields {
         display: grid;
         padding-block-start: var(--wt-space-5);
-        gap: var(--wt-space-6);
+        gap: var(--wt-space-3);
         min-width: 0;
+      }
+      .tip-fields [role="radiogroup"]:not(:has(.tip-method)) {
+        margin-block-end: calc(-1 * var(--wt-space-3));
       }
       wt-modal .tip-fields {
         padding-block-start: var(--wt-space-3);
       }
       .tip-method {
+        margin-block-end: var(--wt-space-3);
         margin-block-start: calc(-1 * var(--wt-space-3));
         margin-inline-start: calc(var(--wt-space-4) + var(--wt-space-3));
         font-size: var(--wt-font-size-sm);
@@ -450,6 +454,7 @@ export class VenuePaymentsPanel extends LitElement {
   }
 
   #openDepartment(department: Department) {
+    if (this.saveError === "venue_settings.payments_refreshed") this.saveError = "";
     this.editor = { department, choice: department.choice, error: "" };
     const { scope, coordinator } = draftScopeFor<TipChoice | null>(this, {
       id: department,

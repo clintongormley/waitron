@@ -168,3 +168,10 @@ it("refuses a selection that includes someone no longer active", () => {
     expect.objectContaining({ code: "management.request_invalid", params: { field: "personIds" } }),
   );
 });
+
+it("backdates the method without moving the first day of existing participants", () => {
+  const later = changeTipChoice({ rules: [], members: [] }, today, { ...own, from: tenth });
+  const edited = changeTipChoice(later, today, { ...own, method: "equal" });
+  expect(tipChoiceOn(edited, first)).toEqual({ from: first, method: "equal", personIds: [] });
+  expect(tipChoiceOn(edited, tenth)?.personIds).toEqual(own.personIds);
+});
