@@ -424,8 +424,8 @@ export class TableDraftSend {
     if (intent === "pay-and-send") {
       const bill = read?.bills?.find((row) => row.workingOrderId === tabId);
       if (this.host.hasLeftOrder(tabId, visit)) return;
-      if (!bill) this.host.errorKey ??= "table.reread_failed";
-      else if (!paidOpenBill(bill, undefined, { dishes: true, unsent: false }))
+      if (read?.bills === null) this.host.errorKey ??= "table.reread_failed";
+      else if (bill && !paidOpenBill(bill, undefined, { dishes: true, unsent: false }))
         await this.host.openBillPaying("whole", this.host.payLinesOnScreen());
       return;
     }
