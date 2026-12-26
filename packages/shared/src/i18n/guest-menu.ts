@@ -103,6 +103,12 @@ billGuest|Your name|Tu nombre|El teu nom|O teu nome
 billStays|Dishes already ordered stay where they are.|Los platos ya pedidos se quedan donde están.|Els plats ja demanats es queden on són.|Os pratos xa pedidos quedan onde están.
 startBill|Start bill|Abrir cuenta|Obre el compte|Abrir conta
 whichBill|Which bill is yours?|¿Cuál es tu cuenta?|Quin és el teu compte?|Cal é a túa conta?
+shareCode|Share QR code|Compartir QR|Comparteix el QR|Compartir QR
+sendLink|Send link|Enviar enlace|Envia l’enllaç|Enviar ligazón
+copyLink|Copy link|Copiar enlace|Copia l’enllaç|Copiar ligazón
+copied|Copied|Copiado|Copiat|Copiado
+copyFailed|Could not copy.|No se ha podido copiar.|No s’ha pogut copiar l’enllaç.|Non se puido copiar.
+billCode|QR code for {bill}|Código QR de {bill}|Codi QR de {bill}|Código QR de {bill}
 billNumber|Bill {n}|Cuenta {n}|Compte {n}|Conta {n}
 orderAgain|Order again|Repetir pedido|Repeteix la comanda|Repetir pedido
 dishesMissing|Some dishes are no longer available.|Algunos platos ya no están disponibles.|Alguns plats ja no estan disponibles.|Algúns pratos xa non están dispoñibles.

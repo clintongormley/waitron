@@ -25,6 +25,7 @@ import {
 import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-disclosure.js";
+import { CopyFeedback } from "@waitron/ui/src/copy-feedback.js";
 import { printEquipmentLabel } from "@waitron/ui/src/print-label.js";
 import { customerMenuLink, customerMenuPublicUrl } from "./customer-menu-link.js";
 import type { CustomerMenuCloudStatus } from "../api/cloud-api.js";
@@ -356,8 +357,7 @@ export class MenuOnlineSave implements ReactiveController {
   #confirming = false;
   #publicUrl: string | undefined;
   #qr?: string | null;
-  #copyFeedback?: { target: CopyTarget; copied: boolean };
-  #copyTimer?: number;
+  readonly #copies: CopyFeedback;
   #feedback: FormFeedback;
   pendingWrite?: Promise<void>;
   draft: CustomerMenuDraft | null = null;
@@ -377,6 +377,7 @@ export class MenuOnlineSave implements ReactiveController {
     readonly printOnly = false,
   ) {
     this.#feedback = new FormFeedback(host);
+    this.#copies = new CopyFeedback(host);
     this.#firstRead = new FirstListRead(host, () => this.#menuId !== null && this.loading);
     host.addController(this);
   }
@@ -697,8 +698,7 @@ export class MenuOnlineSave implements ReactiveController {
     if (url === this.#publicUrl) return;
     this.#publicUrl = url;
     this.#qr = undefined;
-    this.#copyFeedback = undefined;
-    window.clearTimeout(this.#copyTimer);
+    this.#copies.clear();
     if (url) {
       const setQr = (value: string | null) => {
         if (url !== this.#publicUrl) return;
@@ -709,49 +709,32 @@ export class MenuOnlineSave implements ReactiveController {
     }
   }
 
-  async #copy(url: string, target: CopyTarget, text: string): Promise<void> {
-    const generation = this.#generation;
-    let copied = true;
-    try {
-      await navigator.clipboard.writeText(text);
-    } catch {
-      copied = false;
-    }
-    if (url !== this.#publicUrl || generation !== this.#generation) return;
-    window.clearTimeout(this.#copyTimer);
-    this.#copyFeedback = { target, copied };
-    this.host.requestUpdate();
-    if (!copied) {
-      await this.host.updateComplete;
-      this.host.shadowRoot
-        ?.querySelector(".online-copy-result + .form-message")
-        ?.scrollIntoView({ block: "nearest" });
-    }
-    if (copied)
-      this.#copyTimer = window.setTimeout(() => {
-        this.#copyFeedback = undefined;
-        this.host.requestUpdate();
-      }, 2000);
+  async #copy(target: CopyTarget, text: string): Promise<void> {
+    if ((await this.#copies.copy(text, target)) !== false) return;
+    await this.host.updateComplete;
+    this.host.shadowRoot
+      ?.querySelector(".online-copy-result + .form-message")
+      ?.scrollIntoView({ block: "nearest" });
   }
 
-  #copyButton(url: string, target: CopyTarget, text: string) {
-    const copied = this.#copyFeedback?.target === target && this.#copyFeedback.copied;
+  #copyButton(target: CopyTarget, text: string) {
+    const copied = this.#copies.copied(target) === true;
     return html`<wt-button
       variant="secondary"
       align="start"
       icon=${copied ? "check" : "copy"}
       ?data-copied=${copied}
-      @click=${() => void this.#copy(url, target, text)}
+      @click=${() => void this.#copy(target, text)}
       >${t(copied ? "customer_menu.copied_button" : target === "link" ? "customer_menu.copy_link" : "customer_menu.copy_embed")}</wt-button
     >`;
   }
 
   #copyStatus(target: CopyTarget) {
-    const feedback = this.#copyFeedback?.target === target ? this.#copyFeedback : undefined;
+    const copied = this.#copies.copied(target);
     return html`<p class="online-copy-result" role="status">
-        ${feedback?.copied ? t("customer_menu.copied") : ""}
+        ${copied ? t("customer_menu.copied") : ""}
       </p>
-      ${formMessage(feedback?.copied === false ? t("customer_menu.copy_failed") : "")}`;
+      ${formMessage(copied === false ? t("customer_menu.copy_failed") : "")}`;
   }
 
   #sharingControls(url: string, menuName: string, addressChanged: boolean) {
@@ -774,7 +757,7 @@ export class MenuOnlineSave implements ReactiveController {
           }
         </div>
         <div class="online-share-actions">
-          ${this.#copyButton(url, "link", url)}
+          ${this.#copyButton("link", url)}
           <wt-button
             variant="secondary"
             align="start"
@@ -819,7 +802,7 @@ export class MenuOnlineSave implements ReactiveController {
       >
         <div class="online-embed">
           <pre><code>${embed}</code></pre>
-          ${this.#copyButton(url, "embed", embed)} ${this.#copyStatus("embed")}
+          ${this.#copyButton("embed", embed)} ${this.#copyStatus("embed")}
         </div>
       </wt-disclosure>`;
   }

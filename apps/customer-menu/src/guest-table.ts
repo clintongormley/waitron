@@ -5,6 +5,7 @@ import { awaitingChoice, clearChoice, ownName, chooseOwn, billKey } from "./gues
 import { billPayBalance } from "@waitron/ui/src/bill-money/balance.js";
 import { formMessage } from "@waitron/ui-core/components/wt-form-actions";
 import { amountParts, dishText } from "./customer-menu-dish.js";
+import "./guest-bill-share.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-tabs.js";
 import "@waitron/ui/src/components/wt-lozenge.js";
@@ -30,6 +31,8 @@ export interface GuestTable {
   sending?: string;
   ordering: { state: string; bookedFor?: string | null };
   bill?: BillLabel & {
+    /** The key of a link that opens this bill on another phone. */
+    link?: string;
     payments?: import("./table-checkout.js").PhonePayment[];
     tips?: { percents: number[] } | null;
     printed?: boolean;
@@ -326,6 +329,19 @@ export function heading(
   const reply = table?.call === "calling" || table?.call === "coming" ? text[table.call] : area;
   const line = html`<span slot="detail">${reply}</span>`;
   const billLabel = (bill: BillLabel) => text.billNumber!.replace("{n}", String(bill.number));
+  const share =
+    table?.bill?.link && !page.detail
+      ? html`<guest-bill-share
+          .link=${table.bill.link}
+          .table=${table.table.name}
+          .bill=${table.bill.name ?? billLabel(table.bill)}
+          .text=${text}
+        ></guest-bill-share>`
+      : nothing;
+  const actions = (...buttons: (TemplateResult | typeof nothing)[]) =>
+    buttons.every((button) => button === nothing)
+      ? nothing
+      : html`<div class="bill-actions">${buttons}</div>`;
   const state = table?.ordering.state;
   if (state === "menu_only" && !table?.bill) return nothing;
   const showClosure = closed && outcome !== "table.declined";
@@ -369,7 +385,7 @@ export function heading(
             </wt-choice-tile>`
           : card
       }
-      ${selected ? error : nothing}${selected ? waiter : nothing}
+      ${selected ? error : nothing}${selected ? actions(waiter, share) : nothing}
       ${selected && showClosure ? html`<wt-notice duration="0">${reason}</wt-notice>` : nothing}
       ${
         !selected || choosing
@@ -381,7 +397,9 @@ export function heading(
       }
     </div>`;
   }
-  return outcome ? html`<div class="bill-list" lang=${language}>${card}</div>` : card;
+  return outcome || share !== nothing
+    ? html`<div class="bill-list" lang=${language}>${card}${actions(share)}</div>`
+    : card;
 }
 
 export function tableTabs(

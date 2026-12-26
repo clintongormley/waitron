@@ -7,8 +7,10 @@ import { choiceControlRowStyles } from "@waitron/ui/src/choice-control-row.js";
 import { formMessageStyles } from "@waitron/ui-core/components/wt-form-actions";
 import { baseStyles, visuallyHiddenStyles } from "@waitron/ui/src/base-styles.js";
 import { css } from "lit";
+import { billActionStyles } from "./guest-bill-share.js";
 
 export const customerMenuPageStyles = [
+  billActionStyles,
   baseStyles,
   togglePillStyles,
   allergenGridStyles,

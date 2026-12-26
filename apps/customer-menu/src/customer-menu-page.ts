@@ -320,7 +320,7 @@ export class CustomerMenuPage extends LitElement {
   @state() private excluded: string[] = [];
   @state() private diet = "";
   @state() private filtersOpen = false;
-  @state() private detail?: OpenDetail;
+  @state() detail?: OpenDetail;
   #dishOpener?: HTMLElement;
   #scrollRestoration?: ScrollRestoration;
   #source?: Element | Document;
