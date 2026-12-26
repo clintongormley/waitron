@@ -1461,6 +1461,8 @@ it("marks the field of an unknown menu item and leaves the draft unchanged", asy
 });
 
 const ID = "cccccccc-0000-4000-8000-000000000001";
+const seen = { billId: ID, editorVersion: 0, draftId: null, draftRevision: null };
+const unsaved = { draftId: null, revision: 0, lines: [], billId: ID, expectedEdit: seen };
 
 describe("a malformed body", () => {
   it.each([
@@ -1476,6 +1478,16 @@ describe("a malformed body", () => {
     ["billId", { draftId: null, revision: 0, lines: [], billId: "bill-1" }],
     ["billId", { draftId: null, revision: 0, lines: [] }],
     ["lines.0.quantity", { draftId: null, revision: 0, lines: [{ menuItemId: ID, quantity: 1 }] }],
+    [
+      "lines.0.sourceLineId",
+      { ...unsaved, lines: [{ menuItemId: ID, quantity: "1", sourceLineId: ID }] },
+    ],
+    ["expectedEdit.billId", { ...unsaved, expectedEdit: { ...seen, billId: randomUUID() } }],
+    [
+      "expectedEdit.draftId",
+      { ...unsaved, expectedEdit: { ...seen, draftId: ID, draftRevision: 0 } },
+    ],
+    ["revision", { ...unsaved, revision: 1 }],
   ] as const)(
     "refuses a save 400 management.request_invalid naming %s for %j",
     async (field, body) => {
@@ -1496,6 +1508,10 @@ describe("a malformed body", () => {
     ["revision", {}],
     ["revision", { revision: -1 }],
     ["revision", { revision: 0.5 }],
+    [
+      "expectedEdit.draftId",
+      { revision: 0, expectedEdit: { ...seen, draftId: ID, draftRevision: 0 } },
+    ],
   ] as const)(
     "refuses a take-over 400 management.request_invalid naming %s for %j",
     async (field, body) => {

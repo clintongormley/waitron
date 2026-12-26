@@ -2068,6 +2068,29 @@ describe("a contribution (design §8 test 2)", () => {
     });
   });
 
+  it("refuses a payment naming its malformed choice or sale, taking nothing", async () => {
+    const billId = await bill120();
+    const share = { kind: "share", shareOf: 1, method: "card", applied: "120.00", tip: "0.00" };
+    const paid = { ...share, entry: "manual" };
+    const cases: [string, object, string][] = [
+      ["payments", { noReceiptRequest: "yes" }, "noReceiptRequest"],
+      ["payments", { ownReceipt: "yes" }, "ownReceipt"],
+      ["payments", { basket: { lines: [] }, shareOf: 2 }, "kind"],
+      ["payments", { basket: { lines: "Cake" } }, "lines"],
+      ["payments", { basket: { lines: [], kitchenNote: 7 } }, "kitchenNote"],
+      ["payments", { basket: { lines: [], label: 7 } }, "label"],
+      ["booking-payments", { advanceSaleId: "deposit" }, "advanceSaleId"],
+      ["booking-payments", { advanceSaleId: randomUUID(), keepDifference: 1 }, "keepDifference"],
+    ];
+    for (const [route, change, field] of cases) {
+      const body = { submissionId: randomUUID(), ...paid, ...change };
+      const refused = await request("POST", `/api/working-orders/${billId}/${route}`, body);
+      const json = { code: "management.request_invalid", params: { field } };
+      expect.soft(refused, field).toMatchObject({ status: 400, json });
+    }
+    expect(await paymentRows(billId)).toEqual([]);
+  });
+
   it.each(["06.05", "00.50"])(
     "refuses the amount %s, with a leading zero, by the field it names, writing nothing",
     async (amount) => {
@@ -5343,6 +5366,9 @@ describe("a bill refund (design §6)", () => {
       [{ ...good, override: "1234" }, "override"],
       [{ ...good, manualConfirmed: null }, "manualConfirmed"],
       [{ ...good, overpaid: true, tipAmount: "0.01" }, "overpaid"],
+      [{ ...good, overpaid: false }, "overpaid"],
+      [{ ...good, keptTip: "yes" }, "keptTip"],
+      [{ ...good, cashInstead: "yes" }, "cashInstead"],
     ];
     for (const [body, field] of cases) {
       const refused = await request("POST", path, body);

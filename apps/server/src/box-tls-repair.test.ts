@@ -451,6 +451,34 @@ it("refuses linked TLS material without reading or changing its target", async (
 });
 
 it.each([
+  ["flows/tls-repair/candidate.json", { serverKeyPem: null }],
+  ["flows/tls-repair/candidate.json", { serverCertPem: "x" }],
+  ["tls/repair/manifest.json", '{"absent":["other"]}'],
+  ["tls/repair/server.pem", "changed"],
+  ["tls/repair", "a file"],
+  ["tls/ca.crt", "changed"],
+])("refuses to finish an interrupted repair once %s reads %s", async (file, damage) => {
+  const f = await fixture();
+  await writeFile(join(f.stateDir, "tls/server.pem"), "damaged");
+  const original = faults.rename.getMockImplementation()!;
+  const candidate = join(f.stateDir, "flows/tls-repair/candidate.json");
+  faults.rename.mockImplementation(async (from, to) => {
+    await original(from, to);
+    if (to === candidate) throw new Error("interrupted");
+  });
+  await expect(repairBoxTls(f)).rejects.toBeDefined();
+  faults.rename.mockImplementation(original);
+  const saved = JSON.parse(await readFile(candidate, "utf8"));
+  if (file.startsWith("tls/repair")) await rm(candidate);
+  await rm(join(f.stateDir, file), { recursive: true });
+  const written = typeof damage === "string" ? damage : JSON.stringify({ ...saved, ...damage });
+  await writeFile(join(f.stateDir, file), written);
+  const before = await contents(f.stateDir);
+  await expect(repairBoxTls(f)).rejects.toMatchObject({ code: "setup.not_ready" });
+  expect(await contents(f.stateDir)).toEqual(before);
+});
+
+it.each([
   ["signer", "nameConstraints", "2.5.29.30"],
   ["signer", "keyUsage", "2.5.29.15"],
   ["root", "keyUsage", "2.5.29.15"],

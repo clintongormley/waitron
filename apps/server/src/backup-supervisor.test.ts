@@ -2938,6 +2938,45 @@ describe("scheduled backup passes", () => {
     }
   });
 
+  it("refuses a backup asked for on a box that is not the main one, reloading, or stopped", async () => {
+    const reload = gate();
+    let held = false;
+    const { sup, refs, dest } = await prepared({
+      buildConfig: async () => {
+        if (held) reload.entered();
+        if (held) await reload.released;
+        return refs.config;
+      },
+    });
+    const attempt = new AbortController().signal;
+    const key = KEY_RECORDS[0]!;
+    const file = { attempt, key, downloadPath: join(dest, "asked.wbk"), spaceFloorBytes: 0 };
+    const asks = [
+      async () => sup.runNow(),
+      () => sup.runForShutdown(attempt, null),
+      () => sup.runForShutdownDownload(attempt, key, null),
+      () => sup.captureDownload(file),
+    ];
+    const answers = () =>
+      Promise.all(asks.map((ask) => ask().catch((error: AppError) => error.code)));
+    await sup.reload();
+    refs.role = "secondary";
+    expect(await answers()).toEqual(Array(4).fill("backup.not_primary"));
+    refs.role = "primary";
+    expect(await sup.captureDownload({ ...file, key: KEY_RECORDS[1]! })).toBe("older_key");
+    held = true;
+    const loading = sup.reload();
+    await reload.reached;
+    const busy = "backup.reload_in_progress";
+    expect(await answers()).toEqual([busy, busy, busy, "settings_changed"]);
+    reload.release();
+    await loading;
+    await sup.stop();
+    expect(await answers()).toEqual(Array(4).fill("backup.not_enabled"));
+    expect(await sup.pass(new Date(), attempt)).toEqual({ nextDueAt: null });
+    expect(await readdir(dest)).toEqual([]);
+  });
+
   it("a pass during a reload retries in one minute", async () => {
     let release!: () => void;
     let entered!: () => void;

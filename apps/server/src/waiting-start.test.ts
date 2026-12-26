@@ -1097,6 +1097,7 @@ describe("the waiting start", () => {
       );
       expect(askedPage).toMatch(/name="recoveryCode"[^>]*aria-describedby="carry-on-totp-error"/);
       expect(askedPage).not.toContain('id="carry-on-message"');
+      expect((await post({ ...ADMIN, totp: " ", ...BOTH })).status).toBe(400);
       await stillWaiting();
       const answer = await post({ ...ADMIN, totp: generateSync({ secret }), ...BOTH });
       expect(answer.status).toBe(200);
@@ -1555,6 +1556,30 @@ describe("the waiting start", () => {
       expect((await stepped).status).toBe(200);
       expect(await h.waiting.ended).toEqual({ kind: "stopped" });
       expect(await events()).toHaveLength(1);
+    });
+
+    it.each([
+      ["a handover is recorded", 409, "This box has already handed over"],
+      ["the decision cannot be recorded", 500, "Request unsuccessful, please try again."],
+    ])("carries on nowhere when, after the sign-in, %s", async (_, status, shown) => {
+      await h.waiting.server.close();
+      h = harness(() => new Promise(() => {}), {
+        node: suite.node,
+        intervalMs: 60_000,
+        ...(status === 500 && { readMembership: () => Promise.reject(new Error("unreadable")) }),
+        carryOn: {
+          db: suite.db,
+          credentialKeyRing: TOTP_KEY_RING,
+          modules: [],
+          // Read after the person signed in and before the decision is recorded.
+          readNewerMain: async () => (status === 409 && (await recordSuccessor()), null),
+        },
+      });
+      const answer = await post({ ...ADMIN, ...BOTH });
+      expect(answer.status).toBe(status);
+      expect(await answer.text()).toContain(shown);
+      await stillWaiting();
+      expect(await events()).toEqual([]);
     });
 
     it("an administrator without the authenticator may give a recovery code instead", async () => {

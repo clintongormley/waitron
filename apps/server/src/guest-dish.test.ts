@@ -145,6 +145,22 @@ it("returns the saved bill after cancellation only for the same dish path", asyn
   });
 });
 
+it("refuses a dish change in the wrong shape by its field, keeping the dish", async () => {
+  const { billId, body, send } = await cancellation();
+  const { saved } = body.change;
+  const edit = { kind: "edit", saved, options: [], extras: [], courseId: null };
+  for (const [change, field] of [
+    [{ kind: "remove", saved }, "change.kind"],
+    [{ ...edit, quantity: 2, expectedPrice: "20.00" }, "quantity"],
+    [{ ...edit, quantity: 1, expectedPrice: "20" }, "expectedPrice"],
+  ] as const) {
+    const refused = await send(undefined, { ...body, submissionId: randomUUID(), change });
+    const error = { code: "request.invalid", params: { field } };
+    expect.soft(refused, field).toMatchObject({ status: 400, error });
+  }
+  expect(await withTransaction(suite.db, (tx) => readRows(tx, billId))).toHaveLength(1);
+});
+
 it("rechecks dispatch without a kitchen screen", async () => {
   const { send } = await cancellation(false);
   expect(await send()).toMatchObject({
@@ -411,7 +427,7 @@ it("issues the paid bill once when a guest removes a priced extra", async () => 
 });
 
 it("refuses a cancellation that would invoice a dish still on a reopened bill", async () => {
-  const { venue, partyId, billId, send } = await cancellation(true, "Octopus", "Tarta");
+  const { venue, partyId, billId, body, send } = await cancellation(true, "Octopus", "Tarta");
   const { db, cfg, backend, clock, operatorId } = venue;
   const rows = () => withTransaction(db, (tx) => readRows(tx, billId));
   const [, main, dessert] = await rows();
@@ -437,6 +453,11 @@ it("refuses a cancellation that would invoice a dish still on a reopened bill", 
   await takeCashContribution(venue, billId, "18.00");
   const before = fiscalRecordCount(venue);
   expect(await send()).toMatchObject({ status: 409, error: { code: "dish.started" } });
+  // The dessert is on the invoice of the bill it was moved from.
+  expect(await send(dessert!.id, { ...body, submissionId: randomUUID() })).toMatchObject({
+    status: 409,
+    error: { code: "dish.paid" },
+  });
   expect(fiscalRecordCount(venue)).toBe(before);
   expect(await rows()).toHaveLength(2);
 });

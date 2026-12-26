@@ -1066,6 +1066,50 @@ const collected = {
   collection: { at: null, name: "Sam", email: "sam@example.org", language: "en" },
 };
 
+it("answers each wrong guest request with its own refusal, never reaching the till", async () => {
+  const { view } = await fixture();
+  const origin = "https://guest.example";
+  const reached = vi.fn(async () => null as never);
+  const till = { readPayment: reached, returnPayment: reached, writePayment: reached };
+  const ordering = { read: reached, table: reached, call: reached, tableOrder: reached };
+  const app = cloudApp(
+    await guestBuild(),
+    { ...view, ...till, ordering: { zoneId: "garden", ...ordering } },
+    undefined,
+    async () => origin,
+  );
+  const id = "77777777-7777-4777-8777-777777777777";
+  const json = { "Content-Type": "application/json" };
+  const bearer = { ...json, Authorization: "Bearer visit-123456789012" };
+  const text = { ...bearer, "Content-Type": "text/plain" };
+  const invalid = (field: string) => ({ code: "request.invalid", params: { field } });
+  const cases: [string, Record<string, string>, string | undefined, number, object?][] = [
+    ["back/abc", {}, undefined, 404],
+    ["api/payments/abc", {}, undefined, 404],
+    ["api/payments/abc/stop", bearer, "{}", 404],
+    ["api/dishes/abc", bearer, "{}", 404],
+    ["api/table", bearer, "{}", 405, { code: "request.method", params: {} }],
+    [`api/dishes/${id}`, json, "{}", 401, { code: "pass.invalid", params: {} }],
+    ["api/payments", bearer, "null", 400, invalid("body")],
+    ["api/payments", bearer, "", 400, invalid("body")],
+    ["api/call", text, "{}", 400, invalid("Content-Type")],
+    ["api/call", bearer, "{", 400, invalid("body")],
+    ["api/call", bearer, '{"what":"bill","billId":""}', 400, invalid("billId")],
+  ];
+  for (const [path, sent, body, status, error] of cases) {
+    const method = body === undefined ? "GET" : "POST";
+    const headers = { Origin: origin, ...sent };
+    const reply = await app.request("/_order/" + path, {
+      method,
+      headers,
+      body: body || undefined,
+    });
+    expect.soft(reply.status, path).toBe(status);
+    if (error) expect.soft(await reply.json(), path).toEqual({ error });
+  }
+  expect(reached).not.toHaveBeenCalled();
+});
+
 it("lets in a collection order or check only from the public site and in the right shape", async () => {
   const { app, make, collection, tableCheck, pass, post } = await collectionApp();
   const bearer = { Authorization: "Bearer " + pass };
