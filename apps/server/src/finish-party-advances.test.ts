@@ -14,7 +14,7 @@ import { fiscalRecordCount, inTx, send, statusOf, type Answer } from "./testing/
 import { bookedParty } from "./testing/booked-party.js";
 import { scanTable } from "./testing/guest-scan.js";
 import { closeBillOnNextDay } from "./testing/later-sale-date-fixture.js";
-import { reasonIdOf } from "./testing/cancel-line.js";
+import { compWholeBill, reasonIdOf } from "./testing/cancel-line.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { dishesOf, reopenInPlace, revisionOf, serve } from "./testing/split-after-print-fixture.js";
 import { combineParties } from "./testing/table-action-fixture.js";
@@ -340,6 +340,33 @@ describe("Finish with a dish never served", () => {
     expect(bills.keptAndDeclared(billId)).toEqual({ kept: 1100, declared: 1100 });
     expect(await bills.integrityIssues()).toEqual([]);
   });
+
+  it.each([
+    { missing: BREAD, served: "Bread roll", overpaid: "2.05", kept: 1855 },
+    { missing: "Bread roll", served: BREAD, overpaid: "0.98", kept: 1962 },
+  ])(
+    "files nothing on an unchanged close after Finish refunds $missing with 7% off the bill",
+    async ({ missing, served, overpaid, kept }) => {
+      const id = await bills.seated(PAELLA, BREAD, "Bread roll");
+      const partyId = await partyOf(id);
+      await compWholeBill(venue(), id, 700);
+      const pays = ["cash 20.60"];
+      await pay(id, pays);
+      ok(await serve(venue(), { partyId }, id, PAELLA, served));
+      expect(await finish(partyId, [id], [missing])).toMatchObject({
+        json: { state: "closed", refunds: [{ billId: id, overpaid }] },
+      });
+      await press(id, pays, `cash: ${overpaid} of cash 20.60`);
+      expect(bills.keptAndDeclared(id)).toEqual({ kept, declared: kept });
+
+      const filed = fiscalRecordCount(venue());
+      ok(await reopenInPlace(venue(), id));
+      await steps.closeReopenedByPrint(id);
+      expect(fiscalRecordCount(venue())).toBe(filed);
+      expect(bills.keptAndDeclared(id)).toEqual({ kept, declared: kept });
+      expect(await bills.integrityIssues()).toEqual([]);
+    },
+  );
 
   it.each([
     { pays: ["own cash 0.50", "own cash 13.48", "cash 0.02"] },
