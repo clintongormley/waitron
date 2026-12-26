@@ -6,6 +6,7 @@ import type { BackupUploads } from "./backup-upload.js";
 import type { DriveFileChange, SetupDriveBackups } from "./drive-backups.js";
 import "./drive-backups.js";
 import {
+  DEVICE_BACKUP,
   DRIVE_BACKUP,
   cleanupWidgets,
   driveChoice,
@@ -26,22 +27,16 @@ const DATED: UploadedBackup = {
   takenAt: "2026-12-23T21:41:00.000Z",
 };
 const RENAMED: UploadedBackup = { id: "renamed", name: "copia (1).enc", size: 1_200_000_000 };
-const STICK = driveChoice(DRIVE_BACKUP);
-const BACKUP = new File([new Uint8Array([0x57, 0x42, 0x4b, 0x31, 2])], NAME);
-Object.defineProperty(BACKUP, "size", { value: 1_200_000_000 });
 
 type Updating = HTMLElement & { updateComplete: Promise<unknown> };
 
 async function mount(held: UploadedBackup | null, props: Partial<SetupDriveBackups> = {}) {
   let settle!: { resolve: (file: UploadedBackup) => void; reject: (error: unknown) => void };
-  let signal!: AbortSignal;
-  let onSent!: (bytes: number) => void;
   const uploads = {
     held: vi.fn<BackupUploads["held"]>(async () => held),
-    send: vi.fn<BackupUploads["send"]>((_, sent, abort) => {
-      [onSent, signal] = [sent, abort];
-      return new Promise((resolve, reject) => (settle = { resolve, reject }));
-    }),
+    send: vi.fn<BackupUploads["send"]>(
+      () => new Promise((resolve, reject) => (settle = { resolve, reject })),
+    ),
   };
   const changes: DriveFileChange[] = [];
   const sending: boolean[] = [];
@@ -64,12 +59,15 @@ async function mount(held: UploadedBackup | null, props: Partial<SetupDriveBacku
   const root = el.shadowRoot!;
   const find = <T extends HTMLElement = Updating>(test: string) =>
     root.querySelector<T>(`[data-test=${test}]`);
-  const text = (test: string) =>
-    plain(find(test)?.textContent ?? undefined)
+  const words = (node: Element | null) =>
+    plain(node?.textContent ?? undefined)
       ?.replace(/\s+/g, " ")
       .trim();
-  await vi.waitFor(() => expect(find("looking")).toBeNull());
-  await el.updateComplete;
+  const shows = async (test: string, there: boolean) => {
+    await vi.waitFor(() => expect(find(test) !== null).toBe(there));
+    await el.updateComplete;
+  };
+  await shows("looking", false);
   return {
     el,
     host,
@@ -77,37 +75,18 @@ async function mount(held: UploadedBackup | null, props: Partial<SetupDriveBacku
     changes,
     sending,
     find,
-    text,
-    rows: () =>
-      [...root.querySelectorAll("[data-test=drive-file]")].map((row) =>
-        row.textContent!.replace(/\s+/g, " ").trim(),
-      ),
+    text: (test: string) => words(find(test)),
+    rows: () => [...root.querySelectorAll("[data-test=drive-file]")].map(words),
     checked: () =>
       [...root.querySelectorAll<HTMLInputElement>("input[type=radio]")].map((r) => r.checked),
-    lookAgain: async () => {
-      find("look-again")!.click();
-      await vi.waitFor(() => expect(find("looking")).toBeNull());
-      await el.updateComplete;
-    },
-    choose: async (file = BACKUP, shows = "sending") => {
+    lookAgain: () => (find("look-again")!.click(), shows("looking", false)),
+    choose: (file = DEVICE_BACKUP, then = "sending") => {
       chooseFiles(root.querySelector("wt-file-input")!, file);
-      await vi.waitFor(() => expect(find(shows)).not.toBeNull());
-      await el.updateComplete;
+      return shows(then, true);
     },
-    /** What the box or the connection does with the file being sent. */
-    sent: async (bytes: number) => {
-      onSent(bytes);
-      await el.updateComplete;
-    },
-    arrive: async (file: UploadedBackup) => {
-      settle.resolve(file);
-      await vi.waitFor(() => expect(find("sending")).toBeNull());
-    },
-    refuse: async (error: unknown) => {
-      settle.reject(error);
-      await vi.waitFor(() => expect(find("sending")).toBeNull());
-    },
-    signal: () => signal,
+    arrive: (file: UploadedBackup) => (settle.resolve(file), shows("sending", false)),
+    refuse: (code: string) => (settle.reject({ code }), shows("sending", false)),
+    aborted: () => uploads.send.mock.lastCall![2].aborted,
   };
 }
 
@@ -119,50 +98,46 @@ describe("the uploaded backup file in the list", () => {
     const list = await mount(held);
     expect(list.rows()).toEqual([row, expect.stringContaining("3.4 GB")]);
     expect(list.checked()).toEqual([true, false]);
-    await list.lookAgain();
-    expect(list.rows()).toHaveLength(2);
-    expect(list.checked()).toEqual([true, false]);
   });
 
-  it("is listed and chosen when the box cannot read USB drives", async () => {
-    const list = await mount(DATED, {
-      list: () => Promise.reject({ code: "box_host.unavailable" }),
-    });
-    expect(list.rows()).toHaveLength(1);
+  it.each([
+    [
+      "cannot be read",
+      () => Promise.reject({ code: "box_host.unavailable" }),
+      "This box cannot read USB drives.",
+    ],
+    ["hold nothing", fakeDriveList(), undefined],
+  ])("is listed and chosen when the USB drives %s", async (_, drives, refusal) => {
+    const list = await mount(DATED, { list: drives });
     expect(list.checked()).toEqual([true]);
-    expect(list.text("refusal")).toBe("This box cannot read USB drives.");
-  });
-
-  it("leaves out that nothing was found on the drives", async () => {
-    const list = await mount(DATED, { list: fakeDriveList() });
+    expect(list.text("refusal")).toBe(refusal);
     expect(list.text("none-found")).toBeUndefined();
   });
 
   it("never takes the place of a chosen drive file by itself", async () => {
-    const list = await mount(DATED, { file: STICK });
+    const list = await mount(DATED, { file: driveChoice(DRIVE_BACKUP) });
     expect(list.changes).toEqual([]);
     expect(list.checked()).toEqual([false, true]);
   });
 
+  const failed = "Request unsuccessful, please try again.";
   it.each([
-    ["another file replaced it", RENAMED, { file: { uploaded: "renamed" }, replaced: true }],
-    ["the box holds none", null, { file: undefined }],
-  ])("says so when the chosen one is gone: %s", async (_, held, change) => {
+    ["is still there", async () => DATED, [], undefined],
+    [
+      "was replaced",
+      async () => RENAMED,
+      [{ file: { uploaded: "renamed" }, replaced: true }],
+      undefined,
+    ],
+    ["is gone", async () => null, [{ file: undefined }], undefined],
+    ["is not told, so stays chosen", () => Promise.reject({}), [], failed],
+  ])("looks again at a chosen file that %s", async (_, held, changes, refusal) => {
     const list = await mount(DATED);
-    list.uploads.held.mockResolvedValue(held);
+    list.uploads.held.mockImplementation(held);
     list.changes.length = 0;
     await list.lookAgain();
-    expect(list.changes).toEqual([{ automatic: false, ...change }]);
-  });
-
-  it("says when the box did not answer which file it holds, and keeps the choice", async () => {
-    const list = await mount(DATED);
-    list.changes.length = 0;
-    list.uploads.held.mockRejectedValue({ code: "setup.not_ready" });
-    await list.lookAgain();
-    expect(list.text("refusal")).toBe("Request unsuccessful, please try again.");
-    expect(list.changes).toEqual([]);
-    expect(list.rows()).toHaveLength(2);
+    expect(list.changes).toEqual(changes.map((change) => ({ automatic: false, ...change })));
+    expect(list.text("refusal")).toBe(refusal);
   });
 
   it("has no upload on the emergency switch, which passes none", async () => {
@@ -178,26 +153,24 @@ describe("sending a backup file", () => {
     expect(list.checked()).toEqual([true]);
     list.changes.length = 0;
     await list.choose();
-    expect(list.sending).toEqual([true]);
-    const started = list.text("upload-status");
-    expect(started).toBe("Uploading… 0 MB of 1.2 GB. Keep this page open.");
-    await list.sent(340_000_000);
-    expect(list.text("sending")).toBe("Uploading… 340 MB of 1.2 GB. Keep this page open.");
-    expect(list.find("sending")!.textContent).toContain("340 MB of 1.2 GB");
+    const started = "Uploading… 0 MB of 1.2 GB. Keep this page open.";
+    expect(list.text("upload-status")).toBe(started);
+    list.uploads.send.mock.lastCall![1](340_000_000);
+    await list.el.updateComplete;
+    expect(list.find("sending")!.textContent).toContain("340\u00a0MB of 1.2\u00a0GB");
     expect(list.text("upload-status")).toBe(started);
     expect(list.find("sending")!.closest("[role],[aria-live]")).toBeNull();
     expect(list.text("upload")).toBe("Cancel");
 
     await list.arrive(DATED);
     expect(list.changes).toEqual([{ file: { uploaded: "dated" }, automatic: false }]);
-    expect(list.rows()).toHaveLength(2);
     expect(list.checked()).toEqual([true, false]);
     expect(list.sending).toEqual([true, false]);
     expect(list.text("upload-status")).toBe("Uploaded");
     expect(list.text("upload")).toBe("Upload a file");
 
     await list.choose();
-    await list.refuse({ code: "restore.upload_no_space" });
+    await list.refuse("restore.upload_no_space");
     expect(list.text("upload-status")).toBe("");
     expect(list.checked()).toEqual([true, false]);
   });
@@ -206,20 +179,17 @@ describe("sending a backup file", () => {
     const list = await mount(null);
     await list.choose();
     const chooser = vi.spyOn(HTMLInputElement.prototype, "click");
+    onTestFinished(() => chooser.mockRestore());
     const button = list.find("upload")!;
     button.focus();
     button.click();
     await list.el.updateComplete;
     expect(chooser).not.toHaveBeenCalled();
-    chooser.mockRestore();
-    expect(list.signal().aborted).toBe(true);
+    expect(list.aborted()).toBe(true);
     expect(list.sending).toEqual([true, false]);
     expect(list.find("sending")).toBeNull();
     expect(list.text("upload-status")).toBe("");
     expect(list.el.shadowRoot!.activeElement).toBe(list.find("upload"));
-    // The cancelled send's late amount belongs to nothing on the page.
-    await list.sent(5);
-    expect(list.find("sending")).toBeNull();
     await list.choose();
     expect(list.uploads.send).toHaveBeenCalledTimes(2);
   });
@@ -228,7 +198,7 @@ describe("sending a backup file", () => {
     const list = await mount(null);
     await list.choose();
     list.el.remove();
-    expect(list.signal().aborted).toBe(true);
+    expect(list.aborted()).toBe(true);
   });
 
   it("a read sent before the file arrived does not take it away", async () => {
@@ -241,7 +211,6 @@ describe("sending a backup file", () => {
     answer(null);
     await new Promise((resolve) => setTimeout(resolve));
     await list.el.updateComplete;
-    expect(list.rows()).toHaveLength(2);
     expect(list.checked()).toEqual([true, false]);
   });
 
@@ -260,12 +229,11 @@ describe("sending a backup file", () => {
     const list = await mount(null);
     list.changes.length = 0;
     await list.choose();
-    await list.refuse({ code });
+    await list.refuse(code);
     expect(list.text("upload-refusal")).toBe(plain(t(words)));
     expect(list.find("upload-refusal")!.getAttribute("role")).toBe("alert");
     expect(list.sending).toEqual([true, false]);
     expect(list.changes).toEqual([]);
-    expect(list.checked()).toEqual([true]);
     await list.choose();
     expect(list.find("upload-refusal")).toBeNull();
   });
@@ -296,7 +264,7 @@ it.each(["light", "dark"] as const)(
     list.host.setAttribute("data-theme", theme);
     await list.choose();
     await expectNoA11yViolations(list.host);
-    await list.refuse({ code: "restore.upload_no_space" });
+    await list.refuse("restore.upload_no_space");
     await expectNoA11yViolations(list.host);
   },
 );

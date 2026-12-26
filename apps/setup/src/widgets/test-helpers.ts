@@ -136,6 +136,10 @@ export function fakeDriveList(...files: DriveBackupFile[]): Mock<() => Promise<D
   return vi.fn(async () => driveListAnswer(files));
 }
 
+/** A file on the person's device that starts as a backup does and says it is 1.2 GB. */
+export const DEVICE_BACKUP = new File([new Uint8Array([0x57, 0x42, 0x4b, 0x31, 2])], "copy.enc");
+Object.defineProperty(DEVICE_BACKUP, "size", { value: 1_200_000_000 });
+
 const driveListSpies: MockInstance[] = [];
 
 /** Every `SetupApi`'s Restore from backup list answers `files`, and no upload, until `cleanupWidgets`. */
