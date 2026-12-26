@@ -388,8 +388,8 @@ export interface AllocationPreview {
 export interface BillRefundView {
   by?: string;
   keptTipAmount?: string;
-  /** Present when the original payment was by card and the payout was in cash. */
-  method?: "cash";
+  /** How it went back, where that is not how the payment was made. */
+  method?: "cash" | "card";
   refusalReason?: "provider_balance_unavailable";
   id: string;
   paymentId: string;
@@ -442,8 +442,7 @@ export interface BillPaymentView extends OutsideCardDetails {
   state: "pending" | "received" | "failed" | "declined";
   createdAt: string;
   receivedAt: string | null;
-  /** What a refund of it to its card and one in cash need; absent for a payment that moves no
-   * money. */
+  /** What a refund of it to its card and one in cash need; absent for a booking's payment. */
   refundNeeds?: {
     toCard?: "payment.take" | "sale.refund";
     inCash: "payment.take" | "sale.refund";

@@ -755,8 +755,8 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     refundWindow(el)!.shadowRoot!.querySelector<HTMLElement>("[data-refund-continue]")!.click();
     await flush(el, 8);
   }
-  async function openFinish(el: TillApp) {
-    emit(await openPartyTable(el), "finish-table");
+  async function openFinish(el: TillApp, permissions?: string[]) {
+    emit(await openPartyTable(el, "t4", permissions), "finish-table");
     await flush(el, 8);
     const dialog = finishDialog(el);
     if (dialog) await slidIn(slideOf(dialog).sheet);
@@ -2022,7 +2022,13 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
   });
 
   describe("a dish worth more than the payments on the bill's own receipt", () => {
-    type Pay = { id: string; cents: number; own?: true; card?: true };
+    type Pay = {
+      id: string;
+      cents: number;
+      own?: true;
+      card?: true;
+      booking?: "whole" | "kept part";
+    };
     const euros = (cents: number) => (cents / 100).toFixed(2);
     const account: Pay = { id: "account", cents: 2670, own: true };
     const rest: Pay = { id: "rest", cents: 220 };
@@ -2038,8 +2044,15 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         after = "",
         more = 0,
         may = ["take-cash", "hand-keyed-card-payment"],
+        rights,
         ...overrides
-      }: { after?: string; more?: number; may?: string[]; [method: string]: unknown } = {},
+      }: {
+        after?: string;
+        more?: number;
+        may?: string[];
+        rights?: string[];
+        [method: string]: unknown;
+      } = {},
     ) {
       const box = { after, finished: false };
       const over = new Map(bills.map(({ id, extra }) => [id, extra]));
@@ -2066,13 +2079,21 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
           received: euros(box.finished ? paid - extra + left : paid),
           outstanding: euros(box.finished ? -left : 0),
           overpaid: euros(box.finished ? left : 0),
-          payments: pays.map(({ id: paymentId, cents, card, own }) => ({
+          payments: pays.map(({ id: paymentId, cents, card, own, booking }) => ({
             ...(card
               ? cardPaymentOf({ entry: after === "failed" ? "reader" : "manual" })
               : paymentOf({ tendered: euros(cents) })),
             id: paymentId,
             applied: euros(cents),
             ...(own && { hasTicket: true }),
+            ...(booking && {
+              method: "booking_advance" as const,
+              saleId: "acme-sale",
+              left: euros(cents),
+              tipLeft: "0.00",
+              givenBack: "0.00",
+              refundable: { applied: booking === "whole" ? euros(cents) : "0.00", tip: "0.00" },
+            }),
             refunds: refunds.filter((refund) => refund.paymentId === paymentId),
           })),
           ...(box.finished &&
@@ -2139,6 +2160,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
             const refund = {
               ...refundOf(`${refunds.length}`, paymentId, ask.appliedAmount),
               ...(state && { state, completedAt: null }),
+              ...(paymentId === "booking" && { method: "cash" as const }),
             };
             refunds.push(refund);
             if (!state) over.set(id, over.get(id)! - Math.round(Number(ask.appliedAmount) * 100));
@@ -2149,7 +2171,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         keepOverpaidAsTip: vi.fn(async (id: string) => settle(id)),
         ...overrides,
       });
-      await openFinish(el);
+      await openFinish(el, rights);
       return { el, settle };
     }
     const sheet = (el: TillApp) => el.shadowRoot!.querySelector("[data-finish-overpaid]");
@@ -2191,6 +2213,41 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       await expectClosed(el);
       expect(sent()).toEqual([["wo-4", "account", "7.80"]]);
       await expect.poll(() => atTheTop(el)).toBe("Refunded €7.80 in cash.");
+    });
+
+    describe("paid by the company's booking", () => {
+      const booking: Pay = { id: "booking", cents: 1000, own: true, booking: "whole" };
+      const answersOn = (el: TillApp) =>
+        [...finishDialog(el)!.shadowRoot!.querySelectorAll("[data-answer]")].map((tile) =>
+          tile.getAttribute("data-answer"),
+        );
+
+      it("gives 8.00 of the 10.00 back in cash in one press once two dishes never came", async () => {
+        const { el } = await finished(oneBill([booking], 800), {
+          rights: ["payment.take", "sale.refund"],
+        });
+        expect(finishDialog(el)!.refunds).toEqual({ "line-1": "8.00" });
+        expect(answersOn(el)).not.toContain("cancel.paid_still_charge");
+        await choose(el, true);
+        await expect.poll(() => refundWindow(el)?.suggested).toBe("8.00");
+        const root = refundWindow(el)!.shadowRoot!;
+        await expect.poll(() => root.querySelector("[data-way]")?.textContent).toBe("Cash");
+        await giveBackOverpaid(el);
+        await expectClosed(el);
+        expect(sent()).toEqual([["wo-4", "booking", "8.00"]]);
+        expect(vi.mocked(api.refundBillPayment).mock.calls[0]![2]).not.toHaveProperty(
+          "cashInstead",
+        );
+        await expect.poll(() => atTheTop(el)).toBe("Refunded €8.00 in cash.");
+      });
+
+      it.each<[string, Pay, string[]]>([
+        ["after Keep the difference", { ...booking, booking: "kept part" }, ["take-cash"]],
+        ["on a device that takes no cash", booking, []],
+      ])("keeps the dish charged %s", async (_, pay, may) => {
+        const { el } = await finished(oneBill([pay], 800), { may });
+        expect(finishDialog(el)!.refunds).toEqual({});
+      });
     });
 
     it.each([

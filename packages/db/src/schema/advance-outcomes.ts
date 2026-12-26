@@ -7,9 +7,10 @@ import { sales } from "./sales.js";
 export const advanceOutcome = enumType(["kept", "given_back", "vat_given_back"]);
 
 /**
- * What became of a booking's advance payment once its booking ended: the venue kept it, gave it
- * back, or gave back the VAT it had charged. `kept` and `given_back` name the corrective sale that
- * credited the advance; `vat_given_back` files nothing and names none.
+ * What became of a booking's advance payment: the venue kept it, gave back all or part of it (one
+ * row for each refund corrected on its own receipt, also after a bill took it off), or gave back the
+ * VAT it had charged. `kept` and `given_back` name the corrective sale that credited the advance;
+ * `vat_given_back` files nothing and names none.
  */
 export const advanceOutcomes = table(
   "advance_outcomes",

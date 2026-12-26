@@ -6,6 +6,7 @@ export const QUERY_DEPENDENCIES = {
     "bill_advances",
     "advance_outcomes",
     "sale_reissues",
+    "refunds",
     "settings.venue_printers",
     "printers",
   ],

@@ -1,5 +1,12 @@
 import { and, eq, sql, type SQL } from "drizzle-orm";
-import { billPayments, refunds, tenders, type Database, type Transaction } from "@waitron/db";
+import {
+  billAdvances,
+  billPayments,
+  refunds,
+  tenders,
+  type Database,
+  type Transaction,
+} from "@waitron/db";
 import {
   AppError,
   centsToDecimal,
@@ -10,6 +17,7 @@ import {
 } from "@waitron/shared";
 import type { BillFunds } from "./bill-allocation.js";
 import { fundsOf, type PaymentMoney } from "./bill-payment-rows.js";
+import { tenderOfPayment } from "./bill-payment-tenders.js";
 import { closedBillMoney } from "./closed-bill-money.js";
 import "./errors.js";
 
@@ -44,10 +52,11 @@ export async function tenderRefundBySubmission(
 ): Promise<typeof refunds.$inferSelect | undefined> {
   const [found] = await tx
     .select({ refund: refunds })
-    .from(refunds)
+    .from(billPayments)
+    .leftJoin(billAdvances, eq(billAdvances.billPaymentId, billPayments.id))
+    .innerJoin(tenders, tenderOfPayment)
     // The sale as well as the tender, so the refund is found by `refunds_sale_submission_key`.
-    .innerJoin(tenders, and(eq(tenders.id, refunds.tenderId), eq(tenders.saleId, refunds.saleId)))
-    .innerJoin(billPayments, eq(billPayments.id, tenders.billPaymentId))
+    .innerJoin(refunds, and(eq(refunds.tenderId, tenders.id), eq(refunds.saleId, tenders.saleId)))
     .where(
       and(sql`${billPayments.workingOrderId} in ${bills}`, eq(refunds.submissionId, submissionId)),
     );

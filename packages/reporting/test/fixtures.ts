@@ -570,7 +570,8 @@ export async function seedBillRefund(
     .from(billPayments)
     .where(eq(billPayments.id, ref.billPaymentId));
   const method = opts.payout ?? payment!.method;
-  if (method === "booking_advance") throw new Error("fixture: a booking advance has no refund");
+  if (method === "booking_advance")
+    throw new Error("fixture: name the payout of a booking payment's refund");
   const [refund] = await db
     .insert(refunds)
     .values({

@@ -1,18 +1,20 @@
+import { randomUUID } from "node:crypto";
 import { unzipSync } from "fflate";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { BOOKINGS_PERMISSIONS, bookings } from "@waitron/bookings";
-import { saleVoids } from "@waitron/db";
+import { sales, saleVoids } from "@waitron/db";
 import { issueClockIn } from "@waitron/fiscal";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { registerModulePermissions, startManagementSession } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { addDay, saleId as brandSaleId } from "@waitron/shared";
 import { listAccountantExport, renderAccountantWorkbook } from "./accountant-export.js";
+import type { BillBalance } from "./bill-balance.js";
 import { ACCOUNTANT_EXPORT_WORDS } from "./i18n/accountant-export.js";
 import type { OutputLanguage } from "./i18n/output-language.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
-import { inTx } from "./testing/bill-venue.js";
+import { inTx, send } from "./testing/bill-venue.js";
 import {
   bookedParty,
   issueBookingPayment,
@@ -22,6 +24,8 @@ import {
 import { bookingPaymentCredit } from "./testing/booking-payment-credit.js";
 import { adminSessionOf, fileCorrectiveOf } from "./testing/invoice-correction.js";
 import { clockAtIso } from "./testing/later-sale-date-fixture.js";
+import { settledBillSteps } from "./testing/settled-bill-fixture.js";
+import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { sheetNamed, worksheetRows } from "./testing/xlsx-rows.js";
 import "./errors.js";
 
@@ -54,6 +58,7 @@ useVenueDb({
 });
 
 const venue = () => at.venue;
+const steps = settledBillSteps(venue);
 // fileCorrectiveOf calls the writer directly, so supply the venue offset the till prepares.
 const till = () => ({ ...venue(), clock: issueClockIn("Europe/Madrid", venue().clock) });
 const { credit } = bookingPaymentCredit(venue, () => adminSession);
@@ -155,6 +160,27 @@ describe("the accountant workbook's booking payment columns", () => {
       "1000.00",
       "",
     ]);
+  });
+
+  it("part of a used €35.00 payment refunded at the till reads 8.00 refunded on its corrective", async () => {
+    const party = await bookedParty(at, "Set dinner", { quantity: "1", amount: "35.00" });
+    const { billId, advanceSaleId } = party;
+    const path = `/api/working-orders/${billId}/booking-payments`;
+    const ask = { submissionId: randomUUID(), advanceSaleId };
+    const taken = await send(venue().app, venue().cookie, "POST", path, ask);
+    expect(taken.status, JSON.stringify(taken.json)).toBe(200);
+    const { id } = (taken.json as unknown as BillBalance).payments[0]!;
+    expect((await reopenInPlace(venue(), billId)).status).toBe(200);
+    expect((await steps.billDiscount(billId, "8.00")).status).toBe(200);
+
+    const refunded = await steps.refund(billId, id, "8.00", { overpaid: true });
+
+    expect(refunded.status, JSON.stringify(refunded.json)).toBe(200);
+    const [corrective] = await venue()
+      .db.select({ id: sales.id })
+      .from(sales)
+      .where(eq(sales.correctsSaleId, brandSaleId(advanceSaleId)));
+    expect(figuresOf(await invoiceSheet(today()), corrective!.id)).toEqual(["", "8.00", ""]);
   });
 
   it("the payment's own receipt, a till corrective and a void's minus row carry none, and each ends at its notes cell", async () => {

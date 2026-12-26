@@ -71,8 +71,8 @@ export interface DescribedAdvance {
    * decided as that filing decides; null when it is not waiting. */
   correctiveGoes: CorrectiveGoes | null;
   /** The bill that took it off, by its table's name as the bill's receipt names it (null when that
-   * names none); null when no bill took it. */
-  usedOn: { table: string | null } | null;
+   * names none); null when no bill took it. `refunded` is what has gone back from it there. */
+  usedOn: { table: string | null; refunded?: Decimal } | null;
 }
 
 /** A waiting payment as the person's confirmation named it. */

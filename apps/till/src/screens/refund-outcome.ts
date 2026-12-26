@@ -234,7 +234,7 @@ export async function readRefundAuthorizers(
 export function refundParts(open: BillRefunding) {
   const request = open.asked!;
   const offers = open.live?.balance.refundDestinations?.overpaid;
-  if (!offers?.length || !(request.cashInstead || open.payment.method === "cash"))
+  if (!offers?.length || (open.payment.method === "card" && !request.cashInstead))
     return [{ paymentId: open.payment.id, payment: open.payment, request }];
   return payoutParts(open.live!.balance.payments, offers[0]!, request.appliedAmount).map(
     ({ payment, amount }) => {

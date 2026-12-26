@@ -471,7 +471,7 @@ export async function reserveTenderRefund(
   }
   if (request.cashInstead && (refundable.method !== "card" || request.manualConfirmed === true))
     throw invalid("cashInstead");
-  const method = request.cashInstead ? "cash" : refundable.method;
+  const method = refundable.method === "card" && !request.cashInstead ? "card" : "cash";
   const manual = refundable.manual && !request.cashInstead;
   if (manual && request.manualConfirmed !== true) throw invalid("manualConfirmed");
 
@@ -537,7 +537,7 @@ export async function reserveTenderRefund(
           saleId,
           correctionLink,
           {
-            method: method as "cash" | "card",
+            method,
             appliedCents: appliedAmount,
             tipCents: tipAmount,
             collectionCancellation: fiscal.collectionCancellation === true,
@@ -596,7 +596,7 @@ export async function reserveTenderRefund(
     reason: correction?.reason ?? reason,
     requestedBy: actor.requestedBy,
     authorizedBy,
-    method: method as "cash" | "card",
+    method,
     manual,
     provider,
     providerPaymentRef,

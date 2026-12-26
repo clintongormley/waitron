@@ -1,12 +1,14 @@
 import { emergencyRefundTenders, returnedElsewhere, usedByPayment } from "./closed-bill-money.js";
-import { and, eq, inArray, or, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, or, sql } from "drizzle-orm";
 import {
+  billAdvances,
   receivedBeforeTip,
   refunds,
   billPayments,
   saleSettlements,
   saleVoids,
   tenders,
+  workingOrders,
   type Transaction,
 } from "@waitron/db";
 import { MANUAL_PROVIDER, payments, type PaymentRow } from "@waitron/payments";
@@ -17,6 +19,7 @@ import {
   centsToDecimal,
   compareDecimal,
   decimal,
+  decimalToCents,
   subtractDecimal,
   sumDecimals,
   type Decimal,
@@ -107,6 +110,29 @@ export function pendingRefundRefusal(
         refundId: pendingRefundId,
       });
   return null;
+}
+
+/** Whether the payment a booking made as the sale `saleId`, of `paid` cents, can be given back: once
+ * taken off a bill not yet closed, and for all it paid. The document of one that kept the difference
+ * declares more than its bill took off, and no correction of it could be filed. */
+async function bookingPaymentRefundable(
+  tx: Transaction,
+  saleId: string,
+  paid: number,
+): Promise<boolean> {
+  const [onBill] = await tx
+    .select({ id: billPayments.id })
+    .from(billAdvances)
+    .innerJoin(billPayments, eq(billPayments.id, billAdvances.billPaymentId))
+    .innerJoin(workingOrders, eq(workingOrders.id, billPayments.workingOrderId))
+    .where(
+      and(
+        eq(billAdvances.advanceSaleId, saleId),
+        inArray(workingOrders.status, ["open", "placed"]),
+        gte(billPayments.applied, paid),
+      ),
+    );
+  return onBill !== undefined;
 }
 
 export async function readRefundableTenders(
@@ -210,7 +236,12 @@ export async function readRefundableTenders(
   const blocked = emergencyRefundTenders(tx, [saleId]);
   const result: RefundableTender[] = [];
   for (const row of rows) {
-    if (row.method !== "cash" && row.method !== "card") continue;
+    const refundable =
+      row.method === "cash" ||
+      row.method === "card" ||
+      (row.method === "other" &&
+        (await bookingPaymentRefundable(tx, saleId, decimalToCents(row.amount))));
+    if (!refundable) continue;
     const returns = ledger.filter(
       (refund) => refund.tenderId === row.id && refund.state !== "failed",
     );

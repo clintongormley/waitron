@@ -162,7 +162,7 @@ export class WtAnswerRow extends LitElement {
   @property({ type: Boolean, reflect: true }) busy = false;
   @property({ type: Boolean, reflect: true }) disabled = false;
   @property({ reflect: true }) tone: "danger" | "" = "";
-  @property({ attribute: "payment-icon" }) paymentIcon: "card" | "cash" | "" = "";
+  @property({ attribute: "payment-icon" }) paymentIcon: "card" | "cash" | "calendar" | "" = "";
   @property({ type: Boolean, reflect: true }) override hidden = false;
   @state() private chevronRoom = false;
   #list: ParentNode | null = null;

@@ -10,14 +10,14 @@ export function cashNow(tenders: readonly RefundableTender[], includeCards: bool
   const sales = [...new Set(tenders.map((row) => row.saleId))];
   sales: for (const id of sales) {
     const rows = tenders.filter((row) => row.saleId === id);
-    for (const row of rows.filter((row) => row.method === "cash"))
+    for (const row of rows.filter((row) => row.method !== "card"))
       amounts.push(decimal(row.appliedRemaining));
     for (const row of rows.filter((row) => row.method === "card")) {
       if (row.returned) continue;
       if (row.pendingRefundId !== null || (!includeCards && positive(row.appliedRemaining))) {
         const later = tenders.filter(
           (item) =>
-            item.method === "cash" &&
+            item.method !== "card" &&
             item.waiting &&
             positive(item.appliedRemaining) &&
             sales.indexOf(item.saleId) > sales.indexOf(id),

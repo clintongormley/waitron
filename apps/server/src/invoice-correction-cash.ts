@@ -12,7 +12,7 @@ import {
 } from "@waitron/shared";
 import { approvalOfRefunds } from "./advance-reopening.js";
 import { invalid } from "./bill-allocation.js";
-import { receiptCashSources } from "./give-back-read.js";
+import { onCashWay, receiptCashSources } from "./give-back-read.js";
 import { fillFrom, giveBackRefundOf } from "./give-back-plan.js";
 import {
   checkLegFileable,
@@ -89,7 +89,7 @@ async function cashSources(
     return {
       paying,
       payments: payments.filter(
-        (row) => row.method === "cash" && compareDecimal(decimal(row.appliedRemaining), ZERO) > 0,
+        (row) => onCashWay(row) && compareDecimal(decimal(row.appliedRemaining), ZERO) > 0,
       ),
     };
   const card = payments.find((row) => row.method === "card" && row.tenderId === tenderId);
@@ -227,20 +227,20 @@ export async function giveCorrectionCash(
             (ask.cashInstead ||
               (ask.tenderId !== undefined
                 ? original.method === "card" && original.id === ask.tenderId
-                : original.method === "cash")),
+                : onCashWay(original))),
         ),
     );
     if (given !== amount || !samePayment)
       throw new AppError("submission.id_reused", { submissionId: ask.submissionId });
     const ordered = ask.cashInstead
       ? paying.sales.flatMap(({ saleId }) =>
-          ["cash", "card"].flatMap((method) =>
+          [false, true].flatMap((card) =>
             earlier.filter((row) =>
               originals.some(
                 (original) =>
                   original.id === row.tenderId &&
                   original.saleId === saleId &&
-                  original.method === method,
+                  onCashWay(original) !== card,
               ),
             ),
           ),
@@ -321,7 +321,7 @@ export async function giveCorrectionCash(
                 actor.personId,
                 authorization!,
                 printers,
-                planned.some(({ payment }) => payment.method === "card"),
+                planned.some(({ payment }) => payment.method !== "cash"),
               ),
           }
         : {},

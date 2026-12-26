@@ -30,8 +30,16 @@ export function overBooking(error: unknown) {
   return { code, advances, mealTotal, reason: "finish" };
 }
 
+/** An edit refused because it would leave the bill below the payments on it with their own receipt,
+ * with the amount its sentence names. */
+function belowOwnReceipts(error: unknown) {
+  const refused = error as { code?: string; advances?: string } | undefined;
+  if (refused?.code !== "bill.below_advances") return undefined;
+  return { code: refused.code, advances: refused.advances };
+}
+
 export function tableWriteError(error: unknown): CounterError {
-  const recovery = recoveryRefusalOf(error) ?? overBooking(error);
+  const recovery = recoveryRefusalOf(error) ?? overBooking(error) ?? belowOwnReceipts(error);
   if (recovery !== undefined) return recovery;
   const period = periodRefusal(error);
   if (period !== undefined) return period;
