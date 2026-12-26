@@ -1,3 +1,4 @@
+import { keyed } from "lit/directives/keyed.js";
 import { terminalNotice } from "@waitron/ui";
 import { paymentTakenStyles, refundNotice, type RefundNotice } from "./payment-taken.js";
 import { recoveryLink, recoveryRefusalText } from "./recovery-refusal.js";
@@ -682,7 +683,7 @@ export class TillBillRefundDialog extends LitElement {
         ?data-compact=${this.#keys.compactKeys && !this.terminal && this.howMuch === "part"}
         @keydown=${(event: KeyboardEvent) => this.#enter(event)}
       >
-        ${this.billId ? terminalNotice(this.noticeApi, this.billId, currentLocale(), ask ? moneyPlus(ask.appliedAmount, ask.tipAmount) : undefined) : nothing}
+        ${this.billId ? keyed(ask ? null : this.refusal, html`${terminalNotice(this.noticeApi, this.billId, currentLocale(), ask ? moneyPlus(ask.appliedAmount, ask.tipAmount) : undefined)}`) : nothing}
         ${payNotice(this.devices?.notice ?? null)}
         ${this.overpaid && !this.terminal ? nothing : refundNotice(this.previous)}
         ${this.overpaid ? (this.overpaid.destinations ? nothing : this.#payments(this.overpaid.payments)) : this.#summary(this.payment)}

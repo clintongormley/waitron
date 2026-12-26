@@ -947,7 +947,7 @@ export class TillGiveBackDialog extends LitElement {
           subtitle,
           this.step?.kind === "terminal" ? "" : backLabel,
           backName,
-          html`${this.active && !underWay && (!this.step || this.step.kind === "terminal") ? keyed(this.choosingWay, html`${terminalNotice(this.api, this.saleId, currentLocale(), this.step ? sentNow(this.step.ask) : undefined, true)}`) : nothing}${form.body}`,
+          html`${this.active && !underWay && (!this.step || this.step.kind === "terminal") ? keyed(this.choosingWay ? this.view : null, html`${terminalNotice(this.api, this.saleId, currentLocale(), this.step ? sentNow(this.step.ask) : undefined, true)}`) : nothing}${form.body}`,
           underWay ? this.underWayNow.foot : form.footer,
           this.#writing() || this.confirming,
           () => {

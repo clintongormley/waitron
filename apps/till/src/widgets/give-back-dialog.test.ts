@@ -4411,6 +4411,19 @@ describe("sending", () => {
     }
     const seen = (api: Api) => api.giveBack.mock.calls.map(([, body]) => body.refundsSeen);
 
+    it("drops the old terminal notice when a changed receipt is read again", async () => {
+      const api = refusing();
+      let notice: { name: string; amount: string } | null = { name: "Ana", amount: "5.00" };
+      Object.assign(api, { terminalRefund: async () => ({ notice }) });
+      const el = await ready(api);
+      await vi.waitFor(() => expect(root(el).textContent).toContain("Ana"));
+      notice = null;
+      api.readGiveBack.mockResolvedValue(LATER);
+      submit(el).click();
+      await vi.waitFor(() => expect(bottom(el)).toBe(NOT_MADE));
+      expect(root(el).querySelector("[data-terminal-notice]")).toBeNull();
+    });
+
     it("sends the refunds it had read, then says there is another and sends the new ones", async () => {
       const api = refusing();
       const el = await ready(api);

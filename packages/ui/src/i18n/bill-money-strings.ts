@@ -120,7 +120,7 @@ export function billMoneyWords(locale: string) {
           ? {
               "give_back.way_terminal": "En l’altre datàfon",
               "give_back.change_amount": "Este import no es pot retornar així.",
-              "give_back.terminal_busy": "{name} ja està tornant {amount} en l’altre datàfon.",
+              "give_back.terminal_busy": "{name} ja està retornant {amount} en l’altre datàfon.",
               "give_back.terminal_heading": "Fes la devolució en l’altre datàfon",
               "give_back.terminal_explain":
                 "El pagament amb targeta es va fer en un altre datàfon i Waitron no el pot retornar. Retorna {amount} en aquell datàfon i confirma-ho ací.",
