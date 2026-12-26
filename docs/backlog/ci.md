@@ -345,7 +345,8 @@ Vitest's final assertion trace. The complete failed log and process report are r
 `receipts/a1308-5h/ci-rebased-fiscal.log`. Recovery-reader began 20.8 s before the deadline.
 The unchanged first-hour file passed all 142 cases locally. The key-only PDF case also passed in
 the [24 November job](https://github.com/clintongormley/waitron/actions/runs/45330023321/job/138229178179).
-Both 14 November PDF failures still need an assertion trace.
+On 26 December the case alone at `441bf6f38b` passed in Linux Chromium with one busy process at 1.5 and 0.8 CPUs (3,386 and 4,093 ms).
+#6708 removed the case (`055c1463d4`). Neither November log identifies the failed assertion.
 
 The slow file again, with no failed assertion, on 24 November:
 [run 45330023321, job 138229178179](https://github.com/clintongormley/waitron/actions/runs/45330023321/job/138229178179)
