@@ -109,8 +109,8 @@ export interface CloseOfDayRule {
 
 const ZERO = decimal("0.00");
 
-/** The bill whose money `error` says is moving, which may not be the bill being closed but one that
- * bill's dishes came from; undefined for any other failure. */
+/** The bill whose money `error` says is moving, which may not be the bill being closed; undefined for
+ * any other failure. */
 function moneyMovingOn(error: unknown): string | undefined {
   if (!isAppError(error)) return undefined;
   if (
@@ -122,8 +122,8 @@ function moneyMovingOn(error: unknown): string | undefined {
   return undefined;
 }
 
-/** The reopened bill `error` leaves open until the next day close, and why; undefined for any other
- * failure. It may not be the bill being closed, but one that bill's dishes came from. */
+/** The reopened bill `error` leaves open for staff, and why; undefined for any other failure. It may
+ * not be the bill being closed, but one that bill's dishes came from. */
 function leftOpenBy(error: unknown): { workingOrderId: string; reason: string } | undefined {
   if (!isAppError(error)) return undefined;
   if (hasCode(error, "bill.dish_not_made")) return { ...error.params, reason: "dish_not_made" };
@@ -622,7 +622,7 @@ async function stampReleasedBills(tx: Transaction, nodeId: string, releasedAt: D
     .where(UNTRUSTED(nodeId));
 }
 
-/** The ids of what a `money_moving` bill waits for: its pending payments and refunds and its advances'
+/** The ids of the money moving on bill `billId`: its pending payments and refunds and its advances'
  * open corrections. A bill with none of these, such as one with a charge no sale records, answers
  * its own id. */
 function moneyUnderWay(db: Database, billId: string): string[] {

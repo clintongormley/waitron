@@ -350,6 +350,33 @@ describe("a bill the day close cannot close", () => {
     }
   });
 
+  it("looks at a reopened bill's moving money again the next minute after reading it fails", async () => {
+    const billId = await reopenedBill("Octopus");
+    await seedCashWithTip(venue.db, billId, venue.operatorId);
+    await strandedPending(venue, billId, 1000);
+    const box = startedBox();
+    const failure = new Error("moving money unread");
+    const all = venue.db.all.bind(venue.db);
+    let reads = 0;
+    const spy = vi.spyOn(venue.db, "all").mockImplementation(((
+      query: Parameters<typeof all>[0],
+    ) => {
+      const { queryChunks = [] } = query as unknown as { queryChunks?: { value?: unknown }[] };
+      const text = queryChunks
+        .map(({ value }) => (Array.isArray(value) ? value.join("") : ""))
+        .join("");
+      if (text.includes("from refunds where state = 'pending'") && ++reads === 1) throw failure;
+      return all(query);
+    }) as typeof venue.db.all);
+    try {
+      expect(await box.look(minutesInto(1, 1))).toBe(failure);
+      expect(await box.look(minutesInto(1, 2))).toBeNull();
+      expect(reads).toBe(2);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it("stays named, and sends no report, at a look the box's unconfirmed time cuts short", async () => {
     const { tabId } = await seatedWith(venue, "Octopus");
     refused.set(tabId, new TypeError("boom"));
