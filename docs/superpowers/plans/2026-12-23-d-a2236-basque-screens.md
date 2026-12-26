@@ -205,6 +205,10 @@ Keep [Formats](../../../DESIGN.md#formats) and [Patterns](../../../DESIGN.md#pat
     - packages/dashboard-modules/src/hours-ui.ts
     - docs/backlog/languages.md
 
+Later families reuse the shared labels at the start of `orders-eu.ts` for online orders,
+payment checks and refund reasons, phone numbers, publication dates and times, opening
+invoices, allergens and diets. Keep each key in one place.
+
 ### 06 D3 + D9 · Hardware
 
     Land-check:

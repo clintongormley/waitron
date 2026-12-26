@@ -4553,3 +4553,9 @@ it.each([
 ] as const)("warns that changing accounts ends the session in Basque for %s", (key) => {
   expect(dashboardText(key, "eu-ES").toLowerCase()).toContain("uneko saioa amaituko da");
 });
+
+it("explains who can download customer data in the Basque refusal", () => {
+  expect(dashboardText("invoice_customer.not_permitted", "eu-ES")).toContain(
+    "Administratzaileek bakarrik",
+  );
+});

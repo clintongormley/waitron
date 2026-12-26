@@ -249,7 +249,7 @@ export const basqueOrders = {
   "invoice_customer.col.total": "Guztira",
   "invoice_customer.preparing": "Bezeroaren datuen kopia prestatzen…",
   "invoice_customer.not_permitted":
-    "Kontu honek jada ezin ditu bezeroaren datuak bilatu edo deskargatu. Administratzaile gisa saioa hastean, uneko saioa amaituko da lehenik.",
+    "Administratzaileek bakarrik bilatu eta deskarga ditzakete bezeroaren datuak. Kontu honek jada ezin ditu bezeroaren datuak bilatu edo deskargatu. Administratzaile gisa saioa hastean, uneko saioa amaituko da lehenik.",
   "invoice_customer.vanished":
     "Waitron zerbitzariak faktura hauek erakutsi ditu duela gutxi eta orain ez du bat ere aurkitzen. Waitronen errorea da.",
   "invoice_customer.read_only":
