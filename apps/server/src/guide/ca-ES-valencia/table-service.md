@@ -35,7 +35,7 @@ que l’introduïsca. També pot aplicar els seus propis descomptes per damunt d
 del PIN torna al pas anterior, i no s’aplica cap descompte. De manera predeterminada, tot el personal pot aplicar descomptes dins dels límits, i
 els supervisors, encarregats i administradors poden aprovar-los.
 
-Si un descompte deixa el compte sense res per pagar, el compte continua obert. [Tanca’l](table-service.md#close-paid-bill) quan els clients hagen acabat.
+Si un descompte deixa el compte sense res per pagar, el compte continua obert fins que el [tanques](table-service.md#close-paid-bill). Un compte reobert es tanca sol.
 
 Si canvies els extres o la variant d’un plat amb un import descomptat, tria **Conserva**, **Canvia l’import**
 o **Trau**. Amb **Canvia l’import**, escriu el nou import de descompte en el teclat numèric i toca **Confirma**.
@@ -2365,9 +2365,12 @@ Si este dispositiu no té cap impressora assignada per al document, **Tanca i im
 després obri **Document per al client**. Tria allí una altra impressora, o
 **Envia per correu electrònic** quan s’oferisca.
 
-Estos botons no apareixen mentre el compte té plats sense enviar, excepte en un Taulell que cobra abans
-d’enviar. Tampoc apareixen mentre hi ha un pagament amb targeta o una devolució en curs, en un compte
-reobert ni en un compte de 0,00 € que només té una propina.
+Estos botons no apareixen mentre el compte té plats sense enviar, excepte on es cobra abans
+d’enviar: en un Taulell que cobra abans, i en una taula d’una zona amb **Paga abans d’enviar**
+activat, una vegada has premut **Cobra i envia**. Allí la cuina rep els plats quan tanques el
+compte, i els botons ho diuen: **Envia, tanca i imprimix** i **Envia, tanca i envia per correu**.
+Tampoc apareixen mentre hi ha un pagament amb targeta o una devolució en curs, en un compte reobert
+ni en un compte de 0,00 € que només té una propina.
 
 ## Descompta el pagament d’una reserva {#booking-payment}
 

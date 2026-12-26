@@ -35,7 +35,7 @@ them to enter it. They can also apply their own discounts past those limits. **C
 step returns to the step before, and no discount is applied. By default, all staff can apply discounts within the limits, and
 supervisors, managers and administrators can approve them.
 
-When a discount leaves nothing to pay, the bill stays open. [Close it](table-service.md#close-paid-bill) when the guests have finished.
+When a discount leaves nothing to pay, the bill stays open until you [close it](table-service.md#close-paid-bill). A reopened bill closes by itself.
 
 If you change the extras or variant of a dish with an amount off, choose **Keep**, **Change amount**
 or **Remove**. With **Change amount**, type the new amount off on the keypad and tap **Confirm**.
@@ -2195,9 +2195,11 @@ dashboard.
 If this device has no printer assigned for the document, **Close and print** closes the bill and then opens
 **Customer document**. Choose another printer there, or **Send by email** when it is offered.
 
-You do not see these buttons while the bill has unsent dishes, except at a Counter that takes payment
-before sending. Nor do you see them while a card payment or refund is under way, on a reopened bill, or
-on a €0.00 bill that holds only a tip.
+You do not see these buttons while the bill has unsent dishes, except where payment comes before
+sending: at such a Counter, and at a table in a zone with **Pay before sending** on, once you have
+pressed **Pay and send**. There the kitchen gets the dishes when you close the bill, and the buttons
+say so: **Send, close and print** and **Send, close and email**. Nor do you see them while a card
+payment or refund is under way, on a reopened bill, or on a €0.00 bill that holds only a tip.
 
 ## Take off a booking's payment {#booking-payment}
 

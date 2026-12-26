@@ -52,7 +52,7 @@ fija un porcentaje máximo por artículo, un importe máximo por cuenta o ambos.
 En un local nuevo, **Queja**, **Invitación** y **Descuento general** empiezan en **Siempre**.
 **Comida de personal** empieza con un límite del 50 % por artículo.
 
-Si un descuento deja la cuenta sin nada por pagar, la cuenta sigue abierta. [Ciérrala](table-service.md#close-paid-bill) cuando los clientes hayan terminado.
+Si un descuento deja la cuenta sin nada por pagar, la cuenta sigue abierta hasta que la [cierres](table-service.md#close-paid-bill). Una cuenta reabierta se cierra sola.
 
 Si cambias los extras o la variante de un plato con un importe descontado, elige **Mantener**,
 **Cambiar importe** o **Quitar**. Con **Cambiar importe**, escribe el nuevo importe descontado en el
@@ -2311,8 +2311,11 @@ Si este dispositivo no tiene ninguna impresora asignada para el documento, **Cer
 cuenta y después abre **Documento para el cliente**. Elige ahí otra impresora, o
 **Enviar por correo electrónico** cuando se ofrezca.
 
-Estos botones no aparecen mientras la cuenta tiene platos sin enviar, salvo en un mostrador que cobra
-antes de enviar. Tampoco aparecen mientras hay un pago con tarjeta o una devolución en curso, en una
+Estos botones no aparecen mientras la cuenta tiene platos sin enviar, salvo donde se cobra antes de
+enviar: en un mostrador que cobra antes, y en una mesa de una zona con **Cobrar antes de enviar**
+activado, una vez que has pulsado **Cobrar y enviar**. Ahí la cocina recibe los platos cuando
+cierras la cuenta, y los botones lo dicen: **Enviar, cerrar e imprimir** y **Enviar, cerrar y enviar
+por correo**. Tampoco aparecen mientras hay un pago con tarjeta o una devolución en curso, en una
 cuenta reabierta ni en una cuenta de 0,00 € que solo tiene una propina.
 
 ## Descontar el pago de una reserva {#booking-payment}

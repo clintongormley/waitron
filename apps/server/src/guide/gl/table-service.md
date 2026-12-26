@@ -39,7 +39,7 @@ riba deses límites. Se tocas **Cancela** cando se pide o PIN, volves ao paso an
 desconto. Por defecto, todo o persoal pode aplicar descontos dentro dos límites e os supervisores,
 responsables e administradores poden aprobalos.
 
-Se un desconto deixa a conta sen nada por pagar, a conta segue aberta. [Péchaa](table-service.md#close-paid-bill) cando os comensais rematen.
+Se un desconto deixa a conta sen nada por pagar, a conta segue aberta ata que a [peches](table-service.md#close-paid-bill). Unha conta reaberta péchase soa.
 
 Se cambias os extras ou a variante dun prato cun importe descontado, escolle **Mantén**, **Cambia o
 importe** ou **Retira**. Con **Cambia o importe**, escribe o novo importe descontado no teclado e
@@ -2392,9 +2392,12 @@ Se este dispositivo non ten ningunha impresora asignada para o documento, **Pech
 despois abre **Documento para o cliente**. Escolle aí outra impresora, ou
 **Envía por correo electrónico** cando se ofreza.
 
-Estes botóns non aparecen mentres a conta ten pratos sen enviar, agás nun mostrador que cobra antes de
-enviar. Tampouco aparecen mentres hai un pagamento con tarxeta ou unha devolución en curso, nunha conta
-reaberta nin nunha conta de 0,00 € que só ten unha propina.
+Estes botóns non aparecen mentres a conta ten pratos sen enviar, agás onde se cobra antes de enviar:
+nun mostrador que cobra antes, e nunha mesa dunha zona con **Cobra antes de enviar** activado, unha
+vez que premes **Cobra e envía**. Aí a cociña recibe os pratos cando pechas a conta, e os botóns
+dino: **Envía, pecha e imprime** e **Envía, pecha e envía por correo**. Tampouco aparecen mentres
+hai un pagamento con tarxeta ou unha devolución en curso, nunha conta reaberta nin nunha conta de
+0,00 € que só ten unha propina.
 
 ## Descontar o pagamento dunha reserva {#booking-payment}
 

@@ -35,7 +35,7 @@ que l’introdueixi. Aquesta persona també pot aplicar descomptes propis per so
 et torna al pas anterior sense aplicar cap descompte. Per defecte, tot el personal pot aplicar descomptes dins dels límits, i
 els supervisors, els encarregats i els administradors els poden autoritzar.
 
-Si un descompte deixa el compte sense res per pagar, el compte continua obert. [Tanca’l](table-service.md#close-paid-bill) quan els clients hagin acabat.
+Si un descompte deixa el compte sense res per pagar, el compte continua obert fins que el [tanquis](table-service.md#close-paid-bill). Un compte reobert es tanca sol.
 
 Si canvies els extres o la variant d’un plat amb un descompte d’import fix, tria **Conserva**, **Canvia l’import**
 o **Treu**. Amb **Canvia l’import**, introdueix el nou import del descompte al teclat numèric i toca **Confirma**.
@@ -917,7 +917,7 @@ ha de fer els plats. Si algun plat no es pot moure, es queden tots on eren.
 
 Per cancel·lar diversos plats enviats, selecciona’ls de la mateixa manera i toca **Cancel·la** amb el nombre
 de plats. Tria una sola opció per a tots. Si cal un motiu o el PIN d’un encarregat,
-introdueix-lo un cop. Si la cancel·lació tancaria un compte reobert, compara els dos totals abans de confirmar.
+introdueix-lo un cop. Si la cancel·lació ha de tancar un compte reobert, compara els dos totals abans de confirmar.
 Si algun plat no es pot cancel·lar, tots els plats es queden com eren.
 
 Si marques un plat com a servit per error en un compte obert, toca’n la fila i tria
@@ -2199,9 +2199,12 @@ Si aquest dispositiu no té cap impressora assignada per al document, **Tanca i 
 després obre **Document per al client**. Tria-hi una altra impressora, o **Envia per correu electrònic**
 quan aparegui.
 
-Aquests botons no apareixen mentre el compte té plats per enviar, excepte en un Taulell que cobra abans
-d’enviar. Tampoc no apareixen mentre hi ha un pagament amb targeta o una devolució en curs, en un compte
-reobert ni en un compte de 0,00 € que només té una propina.
+Aquests botons no apareixen mentre el compte té plats per enviar, excepte on es cobra abans
+d’enviar: en un Taulell que cobra abans, i en una taula d’una zona amb **Paga abans d’enviar**
+activat, un cop has premut **Cobra i envia**. Allà la cuina rep els plats quan tanques el compte, i
+els botons ho diuen: **Envia, tanca i imprimeix** i **Envia, tanca i envia per correu**. Tampoc no
+apareixen mentre hi ha un pagament amb targeta o una devolució en curs, en un compte reobert ni en
+un compte de 0,00 € que només té una propina.
 
 ## Descompta el pagament d’una reserva {#booking-payment}
 
