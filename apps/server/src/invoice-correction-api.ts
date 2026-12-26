@@ -1,3 +1,4 @@
+import { profileAllows } from "@waitron/layouts";
 import type { Hono } from "hono";
 import { withTransaction, type Transaction } from "@waitron/db";
 import type { AuthzInput, PinThrottle } from "@waitron/identity";
@@ -85,7 +86,12 @@ export function mountInvoiceCorrectionApi(
       const cfg = requestCfg(deps.cfg, session);
       const correctionId = correctionIdOf(c.req.param("id"));
       const body = asObject(await readRawJsonBody<unknown>(c));
+      const canChoose = profileAllows(session.device, "open-cash-drawer");
+      if (body.drawer !== undefined && !canChoose)
+        throw new AppError("drawer.assignment_changed", {});
       const ask = parseCorrectionCash({
+        drawer: body.drawer,
+        requireDrawer: canChoose,
         submissionId: body.submissionId,
         amount: body.amount,
         tenderId: body.tenderId,

@@ -30,7 +30,7 @@ import {
   type InvoiceCorrectionEndDeps,
   type InvoiceCorrectionView,
 } from "./invoice-corrections.js";
-import { enqueueRefundDrawer } from "./receipt-print.js";
+import { deviceDrawer, enqueueRefundDrawer } from "./receipt-print.js";
 import { readCorrectionPayments } from "./correction-payments.js";
 import {
   admitsOwnRepeat,
@@ -39,7 +39,7 @@ import {
   type RefundPermission,
 } from "./refund-permission.js";
 import { carryNewTenderRefund } from "./tender-refund-completion.js";
-import { reserveTenderRefund } from "./tender-refund-reservation.js";
+import { refundPrint, reserveTenderRefund } from "./tender-refund-reservation.js";
 import { toTenderRefundView } from "./tender-refunds.js";
 import type { TenderRefundView } from "./tender-refund-types.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
@@ -48,6 +48,8 @@ import "./errors.js";
 const ZERO = decimal("0.00");
 
 interface CorrectionCashRequest {
+  drawer?: string;
+  requireDrawer?: boolean;
   submissionId: string;
   amount: Decimal;
   tenderId?: string;
@@ -55,11 +57,14 @@ interface CorrectionCashRequest {
 }
 
 export function parseCorrectionCash(request: {
+  drawer?: unknown;
+  requireDrawer?: boolean;
   submissionId: unknown;
   amount: unknown;
   tenderId?: unknown;
   cashInstead?: unknown;
 }): CorrectionCashRequest {
+  if (request.drawer !== undefined && typeof request.drawer !== "string") throw invalid("drawer");
   const submissionId = uuidOf(request.submissionId, "submissionId");
   const amount = moneyOf(request.amount, "amount");
   if (compareDecimal(amount, ZERO) === 0) throw invalid("amount");
@@ -67,6 +72,8 @@ export function parseCorrectionCash(request: {
     throw invalid("cashInstead");
   if (request.cashInstead && request.tenderId !== undefined) throw invalid("cashInstead");
   return {
+    ...(request.drawer === undefined ? {} : { drawer: request.drawer }),
+    ...(request.requireDrawer && { requireDrawer: true }),
     ...(request.cashInstead ? { cashInstead: true as const } : {}),
     submissionId,
     amount,
@@ -224,6 +231,18 @@ export async function giveCorrectionCash(
         originals.some(
           (original) =>
             original.id === refund.tenderId &&
+            refund.fingerprint ===
+              refundPrint({
+                saleId: original.saleId,
+                tenderId: original.id,
+                appliedAmount: refund.appliedAmount,
+                tipAmount: refund.tipAmount,
+                reason: refund.reason,
+                manualConfirmed: false,
+                invoiceCorrectionId: correctionId,
+                ...(original.method === "card" && { cashInstead: true as const }),
+                ...(ask.drawer === undefined ? {} : { drawer: ask.drawer }),
+              }) &&
             (ask.cashInstead ||
               (ask.tenderId !== undefined
                 ? original.method === "card" && original.id === ask.tenderId
@@ -270,6 +289,14 @@ export async function giveCorrectionCash(
       left: centsToDecimal(unclaimed),
     });
 
+  if (
+    ask.requireDrawer &&
+    ask.drawer === undefined &&
+    !ask.tenderId &&
+    !(await deviceDrawer(tx, cfg.origin.deviceId)).drawerPrinterId
+  )
+    throw new AppError("drawer.assignment_changed", {});
+  const drawer = ask.drawer === undefined ? {} : { drawer: ask.drawer };
   const planned = takenFrom(amount, payments);
   await checkLegFileable(
     tx,
@@ -288,6 +315,7 @@ export async function giveCorrectionCash(
       cfg,
       payment.saleId,
       {
+        ...drawer,
         submissionId: randomUUID(),
         tenderId: payment.tenderId,
         appliedAmount: centsToDecimal(leg),
@@ -313,6 +341,7 @@ export async function giveCorrectionCash(
       reserved,
       refunds.length === 0
         ? {
+            ...drawer,
             openDrawer: (done, printers) =>
               enqueueRefundDrawer(
                 tx,
@@ -321,10 +350,11 @@ export async function giveCorrectionCash(
                 actor.personId,
                 authorization!,
                 printers,
-                planned.some(({ payment }) => payment.method !== "cash"),
+                ask.drawer === undefined &&
+                  planned.some(({ payment }) => payment.method !== "cash"),
               ),
           }
-        : {},
+        : drawer,
     );
     refunds.push(toTenderRefundView(refund));
   }

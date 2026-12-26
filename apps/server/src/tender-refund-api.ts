@@ -1,3 +1,4 @@
+import { profileAllows } from "@waitron/layouts";
 import type { Hono } from "hono";
 import { eq } from "drizzle-orm";
 import { refunds, receiptReprints, withTransaction, type Transaction } from "@waitron/db";
@@ -13,7 +14,6 @@ import { assertDeviceCapability } from "./device-session.js";
 import { fileCorrectionAutomatically } from "./invoice-correction-alerts.js";
 import { correctionSaleOf } from "./sale-payments.js";
 import type { Logger } from "./logger.js";
-import { printerLookup, resolveDrawerAssignment } from "./receipt-print.js";
 import { requestCfg } from "./request-config.js";
 import { checkAccess, withTenderRefundAuthorization } from "./tender-refund-authorization.js";
 import { readSaleRefundableTenders } from "./correction-refundable-tenders.js";
@@ -145,8 +145,7 @@ export function mountTenderRefundApi(
         const correctionId = c.req.query("invoiceCorrectionId");
         const rows = await readSaleRefundableTenders(tx, id, correctionId);
         if (!correctionId || !rows.some((row) => row.method === "card")) return rows;
-        const { origin } = requestCfg(deps.cfg, session);
-        if ((await resolveDrawerAssignment(printerLookup(tx, origin))) !== undefined) return rows;
+        if (profileAllows(session.device, "open-cash-drawer")) return rows;
         return rows.map((row) =>
           row.method === "card" ? { ...row, cashInsteadBlocked: true } : row,
         );

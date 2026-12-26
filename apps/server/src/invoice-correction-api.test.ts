@@ -1068,6 +1068,55 @@ describe("POST /api/invoice-corrections/:id/cash", () => {
     expect(counts()).toEqual(after);
   });
 
+  it.each(["named", "none"])("resumes a mixed cash correction once from %s", async (choice) => {
+    const saleId = await sold([{ reader: "7.00" }, "3.00"]);
+    const id = await opened(saleId);
+    const device = eq(devices.id, venue.deviceId);
+    const [row] = await venue.db.select().from(devices).where(device);
+    const printer = row!.cashDrawerPrinterId!;
+    const drawer = choice === "none" ? choice : printer;
+    const ask = cashBody({ cashInstead: true, drawer });
+    const before = counts();
+    expect(await giveCash(id, ask)).toMatchObject({ json: { code: "drawer.assignment_changed" } });
+    await venue.db.update(devices).set({ cashDrawerPrinterId: null }).where(device);
+    try {
+      expect(
+        await giveCash(id, cashBody({ amount: "1.00", cashInstead: choice === "none" })),
+      ).toMatchObject({
+        json: { code: "drawer.assignment_changed" },
+      });
+      expect(await giveCash(id, { ...ask, drawer: randomUUID() })).toMatchObject({
+        json: { code: "drawer.assignment_changed" },
+      });
+      expect(counts()).toEqual(before);
+      expect(await giveCash(id, ask)).toMatchObject({
+        status: 200,
+        json: { correction: { state: "filed", moneyBack: "5.00" } },
+      });
+    } finally {
+      await venue.db.update(devices).set({ cashDrawerPrinterId: printer }).where(device);
+    }
+    expect(await giveCash(id, ask)).toMatchObject({ status: 200, json: { replayed: true } });
+    expect(
+      await giveCash(id, { ...ask, drawer: choice === "none" ? printer : "none" }),
+    ).toMatchObject({ json: { code: "submission.id_reused" } });
+    expect(counts()).toMatchObject({
+      refunds: before.refunds + 2,
+      drawers: before.drawers + Number(choice === "named"),
+    });
+    expect(
+      venue.db.all(sql`select d.printer_id, d.amount from drawer_entries d
+      join refunds r on d.refund_id=r.id where r.sale_id=${saleId} order by d.amount`),
+    ).toEqual(
+      choice === "none"
+        ? []
+        : [
+            { printer_id: printer, amount: -300 },
+            { printer_id: printer, amount: -200 },
+          ],
+    );
+  });
+
   it("leaves the correction open when cash for the selected card has no assigned drawer", async () => {
     const saleId = await sold([{ reader: "10.00" }]);
     const id = await opened(saleId);
@@ -1093,7 +1142,7 @@ describe("POST /api/invoice-corrections/:id/cash", () => {
         .set({ cashDrawerPrinterId: row!.cashDrawerPrinterId })
         .where(device);
     });
-    expect(await list()).toMatchObject([{ tenderId: card!.tenderId, cashInsteadBlocked: true }]);
+    expect(await list()).toEqual(assigned);
     const before = counts();
     expect(await giveCash(id, cashBody({ tenderId: card!.tenderId }))).toEqual({
       status: 400,
@@ -1183,10 +1232,12 @@ describe("POST /api/invoice-corrections/:id/cash", () => {
     const id = await opened(await sold(["10.00"]));
     await serveOnly(otherZone);
     const before = counts();
-    expect(await giveCash(id, cashBody(), zonedTill.cookie)).toEqual(ZONE_REFUSED());
+    expect(await giveCash(id, cashBody({ drawer: "none" }), zonedTill.cookie)).toEqual(
+      ZONE_REFUSED(),
+    );
     expect(counts()).toEqual(before);
     await serveOnly(venue.zoneId);
-    expect(await giveCash(id, cashBody(), zonedTill.cookie)).toMatchObject({
+    expect(await giveCash(id, cashBody({ drawer: "none" }), zonedTill.cookie)).toMatchObject({
       status: 200,
       json: { refunds: [{ appliedAmount: "5.00" }], correction: { state: "filed" } },
     });
