@@ -465,6 +465,25 @@ it("keeps both inherited keys if reset happens before commit or after a cleanup 
   expect(Object.keys(f.metadata.keyslots)).toEqual(["1", "2", "4"]);
 });
 
+it("accepts a fourth try at going live after three cut short with their slot added, each cleaned up by the next", async () => {
+  const f = await readyDisk({ masterKeyIds: [OLD_MASTER] });
+  const practice = { boxId: MASTER_BOX, masterKeyId: OLD_MASTER };
+  const boxIds = () => Object.values(f.metadata.tokens).flatMap(({ boxId }) => boxId ?? []);
+  for (const last of ["3", "4", "5", "6"]) {
+    const boxId = MASTER_BOX.slice(0, -1) + last;
+    const live = {
+      boxId,
+      masterKeyId: `${last}434567890abcdef`,
+      currentMasterKeyId: "fresh-setup",
+    };
+    expect(await changeMasterSlot(f, true, { ...practice, diskKey: null })).toBe(SLOT_ACCEPTED);
+    expect(boxIds()).toEqual([MASTER_BOX]);
+    expect(await changeMasterSlot(f, false, live)).toBe(SLOT_ACCEPTED);
+    expect(boxIds()).toEqual([MASTER_BOX, boxId]);
+  }
+  expect(await startDisk(f.deps)).toMatchObject({ action: "ready", masterSlots: 2 });
+});
+
 it("retires an old box slot with the same master-key ID after the restored slot is verified", async () => {
   const f = await readyDisk({
     masterKeyIds: [NEW_MASTER, NEW_MASTER],

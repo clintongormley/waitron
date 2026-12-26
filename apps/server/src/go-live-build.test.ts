@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import {
   chmod,
+  cp,
   lstat,
   mkdir,
   mkdtemp,
@@ -11,9 +12,11 @@ import {
   rm,
   stat,
   symlink,
+  writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { recordSale } from "@waitron/core";
@@ -26,6 +29,7 @@ import {
   products,
   readDeploymentEnvironment,
   readStandardSeriesId,
+  readVenueSettings,
   sales,
   tenders,
   venueCredentials,
@@ -45,8 +49,9 @@ import {
 import { createProduct } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { createNameWait, parseEmailSettings, type VenueRequest } from "@waitron/provisioning";
-import { nodeId as brandNodeId, seriesId as brandSeriesId } from "@waitron/shared";
+import { AppError, nodeId as brandNodeId, seriesId as brandSeriesId } from "@waitron/shared";
 import { request as setupPage } from "../test/first-fiscal.js";
+import { createTurns } from "./backup-turns.js";
 import { startServer, type StartedServer } from "./boot.js";
 import { loadBoxEnv } from "./box-env.js";
 import { readSavedSmtp } from "./email-delivery.js";
@@ -56,18 +61,19 @@ import {
   type GoLiveRequest,
   type LiveBuildDeps,
 } from "./go-live-build.js";
+import { discardLive } from "./go-live-discard.js";
 import { saveSmtpSettings } from "./mail-settings.js";
 import { copyMigrationsRoot, httpsVia } from "./testing/boot-harness.js";
 import { freePorts } from "./testing/free-ports.js";
 import { fullPractice, ring, SESSIONS, TILLS } from "./testing/full-practice.js";
-import { nightHours } from "./testing/go-live.js";
+import { confirmMasterKey, diskHost, nightHours } from "./testing/go-live.js";
 import { createHourTestClock, type HourTestClock } from "./testing/hour-test-clock.js";
 import { rowsIn } from "./testing/missing-ids.js";
 import { practiceRequest } from "./testing/practice-export.js";
 import { synchronisedBoxHost } from "./testing/synchronised-box-host.js";
 import { useTestProducer } from "./testing/test-producer.js";
 
-const agency = vi.hoisted(() => ({ accepts: true }));
+const agency = vi.hoisted(() => ({ accepts: true, saves: true }));
 const CERTIFICATE = { pfxBase64: "c3ludGhldGlj", passphrase: "synthetic" };
 vi.mock("@waitron/composition", async (original) => {
   const actual = await original<typeof import("@waitron/composition")>();
@@ -87,8 +93,7 @@ vi.mock("@waitron/composition", async (original) => {
                 ? { ...raw, certKind: "sello" }
                 : secret.validate(raw, subject),
             seal: async (...[held, raw]: Parameters<typeof secret.seal>) => {
-              if ((raw as { passphrase: string }).passphrase !== "synthetic")
-                await secret.seal(held, raw);
+              if (agency.saves) await secret.seal(held, raw);
             },
           },
           drain: async () => ({
@@ -123,7 +128,7 @@ beforeEach(async () => {
   await copyMigrationsRoot(join(root, "migrations"));
   clock = createHourTestClock(Math.floor(Date.now() / 60_000) * 60_000);
   waits = [];
-  agency.accepts = true;
+  agency.accepts = agency.saves = true;
 });
 afterEach(async () => {
   vi.restoreAllMocks();
@@ -145,6 +150,7 @@ async function liveDeps(
       managementOrigin: "https://localhost",
     },
     nameWait: createNameWait(clock.monotonic),
+    turns: createTurns(),
     timeServiceSynchronised: async () => true,
     now: () => new Date(clock.wall()),
     testClock: clock,
@@ -271,7 +277,9 @@ async function practiceInUse(over: Partial<LiveBuildDeps> = {}) {
   const deps = await liveDeps(files, join(root, "state"), { ring, ...over });
   const prepare = (request?: Partial<GoLiveRequest>) =>
     prepareLive(deps, asked(practice.administrator, request), signal);
-  return { ...practice, prepare };
+  const slotDeps = { ...deps, practice: source.db };
+  const discard = () => discardLive({ ...slotDeps, stateDir: join(root, "state") });
+  return { ...practice, prepare, slotDeps, discard };
 }
 async function inLive<T>(live: BuiltLive, read: (db: Database) => T | Promise<T>): Promise<T> {
   const opened = await openVenueDatabase(join(live.folder, "venue"));
@@ -528,4 +536,117 @@ it("hours changed during the wait so that they cannot be converted are refused i
   const prepared = await practice.prepare(ofVenue({ dayCutover: "03:00" }));
   await expect(prepared.finish()).rejects.toMatchObject(unconvertible);
   await prepared.close();
+});
+
+it("a live restaurant that fails a check is not handed over", async () => {
+  const practice = await practiceInUse();
+  const prepared = await practice.prepare();
+  agency.saves = false;
+  const refusal = { code: "go_live.check_failed", params: { check: "certificate" } };
+  await expect(prepared.finish()).rejects.toMatchObject(refusal);
+  await prepared.close();
+});
+
+const nameIn = async (folder: string) =>
+  /"installationIdentity":"(\w+)"/.exec(
+    await readFile(join(folder, "flows/setup/record.json"), "utf8"),
+  )![1];
+
+it("two boxes for one tax number: the second begins just after the first has its name; the names differ", async () => {
+  const { administrator } = await practiceInUse();
+  const start = clock.wall();
+  /** A box whose page was opened, and its count begun, ten minutes ago. */
+  const box = async (at: number, name: string) => {
+    clock = createHourTestClock(at - 600_000);
+    const deps = await liveDeps({ venue: source.db, node: source.node }, join(root, name));
+    deps.nameWait.restart();
+    clock.advance(600_000);
+    const prepared = await prepareLive(deps, asked(administrator), signal);
+    await prepared.close();
+    return nameIn(prepared.folder);
+  };
+  const same: number[] = [];
+  for (let second = 0; second < 60; second += 5) {
+    const first = await box(start + second * 1000, `first-${second}`);
+    const next = await box(clock.wall(), `second-${second}`);
+    if (first === next) same.push(second);
+  }
+  expect(same).toEqual([]);
+}, 180_000);
+
+it("a run that failed after it had a name, tried again at once, waits and takes another name", async () => {
+  const practice = await practiceInUse();
+  practice.slotDeps.nameWait.restart();
+  clock.advance(600_000);
+  const failed = await practice.prepare();
+  const first = await nameIn(failed.folder);
+  agency.saves = false;
+  await expect(failed.finish()).rejects.toMatchObject({ code: "go_live.check_failed" });
+  await failed.close();
+  await practice.discard();
+  agency.saves = true;
+  waits = [];
+  const again = await practice.prepare();
+  await again.close();
+  expect(waits).not.toEqual([]);
+  expect(await nameIn(again.folder)).not.toBe(first);
+});
+
+it("after a discard the host has practice's slot only", async () => {
+  const host = diskHost();
+  const practice = await practiceInUse(host);
+  const kept = await confirmMasterKey(practice.slotDeps, host);
+  const live = await (await practice.prepare()).finish();
+  expect(host.slots).toEqual([kept, expect.stringContaining(live.nodeId)]);
+  await practice.discard();
+  expect(host.slots).toEqual([kept]);
+  expect(existsSync(live.folder)).toBe(false);
+});
+
+it("a new master key being confirmed while a new try removes a leftover slot keeps its slot", async () => {
+  const host = diskHost("leftover");
+  const practice = await practiceInUse(host);
+  await confirmMasterKey(practice.slotDeps, host);
+  let trying: ReturnType<typeof practice.prepare>;
+  const kept = await confirmMasterKey(practice.slotDeps, host, async () => {
+    trying = practice.prepare();
+    // Long enough for a clean-up that takes no turn to name the old key.
+    await sleep(100);
+  });
+  await (await trying!).close();
+  expect(host.slots).toEqual([kept]);
+});
+
+it("the host does not answer: a new try is refused and nothing is made", async () => {
+  const writeDiskMasterSlot = () => Promise.reject(new AppError("box_host.busy", {}));
+  const practice = await practiceInUse({ writeDiskMasterSlot });
+  await confirmMasterKey(practice.slotDeps, diskHost());
+  await expect(practice.prepare()).rejects.toMatchObject({ code: "box_host.busy" });
+  expect(existsSync(join(root, "state"))).toBe(false);
+});
+
+it("nothing of practice's Cloud connection is in live's files", async () => {
+  const practice = await practiceInUse();
+  const { cloudVenueId, streamId, preparation } = (await readVenueSettings(source.db)).doc;
+  const { venueId, installationId, origin } = preparation!;
+  const connection = { privateKey: "practice cloud key", requestId: randomUUID(), code: "pair me" };
+  const waiting = randomUUID();
+  const state = join(root, "state");
+  await mkdir(join(state, "cloud/snapshots"), { recursive: true });
+  await writeFile(join(state, "cloud/connection.json"), JSON.stringify(connection));
+  await writeFile(join(state, "cloud/snapshots/waiting"), waiting);
+  const [main] = source.db.all<{ file: string }>(sql`pragma database_list`);
+  await cp(dirname(main!.file), join(state, "venue"), { recursive: true });
+  const words = [cloudVenueId!, streamId!, venueId, installationId, origin, waiting];
+  words.push(...Object.values(connection));
+  const foundIn = async (folder: string) => {
+    const entries = await readdir(folder, { recursive: true, withFileTypes: true });
+    const files = entries.filter((entry) => entry.isFile());
+    const read = files.map(({ parentPath, name }) => readFile(join(parentPath, name), "latin1"));
+    const texts = await Promise.all(read);
+    return words.filter((word) => texts.some((text) => text.includes(word)));
+  };
+  expect(await foundIn(state)).toEqual(words);
+  const live = await (await practice.prepare()).finish();
+  expect(await foundIn(live.folder)).toEqual([]);
 });

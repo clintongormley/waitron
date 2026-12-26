@@ -22,7 +22,9 @@ import {
 import { errnoOf } from "./errno.js";
 import { createFiscalReadinessChecks } from "./fiscal-readiness-checks.js";
 import { carriedSettings } from "./go-live-carried.js";
+import { checkLive } from "./go-live-check.js";
 import { assertHoursMove, copyVenueForGoLive } from "./go-live-copy.js";
+import { keepPracticeSlot, WORK_FOLDER, type PracticeSlotDeps } from "./go-live-discard.js";
 import { refuseGoLive } from "./go-live-refused.js";
 import type { Logger } from "./logger.js";
 import { seedTermZeroMembership } from "./membership-seed.js";
@@ -46,6 +48,8 @@ export interface LiveBuildDeps {
   nameWait: NameWait;
   timeServiceSynchronised: () => Promise<boolean>;
   writeDiskMasterKey?: WriteDiskMasterKey;
+  turns: PracticeSlotDeps["turns"];
+  writeDiskMasterSlot?: PracticeSlotDeps["writeDiskMasterSlot"];
   log: Logger;
   now: () => Date;
   testClock?: ModuleOperationHost["testClock"];
@@ -77,7 +81,6 @@ export interface PreparedLive {
   close(): Promise<void>;
 }
 
-const WORK_FOLDER = "go-live";
 type LiveHost = ReturnType<typeof createFirstSetupModuleHost>;
 
 const isLink = (path: string) =>
@@ -217,6 +220,8 @@ export async function prepareLive(
 ): Promise<PreparedLive> {
   const { practice, practiceNodeId, config } = deps;
   deps.nameWait.restart();
+  // The disk holds three slots, and a run cut short leaves one.
+  await keepPracticeSlot({ ...deps, practice: practice.venue });
   const folder = await emptyWorkFolder(config.stateDir, deps.log);
   const venueDir = join(folder, "venue");
   await mkdir(venueDir);
@@ -276,6 +281,7 @@ export async function prepareLive(
         await host.coordinator.run((hold) =>
           activateFirstFiscal(host, setup, owner, body, hold, output),
         );
+        await checkLive(store, { nodeId }, deps.ring);
         await close();
         return { folder, practiceNodeId, nodeId, pack: output.pack };
       },

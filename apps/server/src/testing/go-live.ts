@@ -8,11 +8,15 @@ import {
   specialDays,
   type Database,
 } from "@waitron/db";
+import { makeMasterKey } from "@waitron/credentials";
 import type { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { planVenue } from "@waitron/provisioning";
 import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
+import { diskKeyId } from "../disk-root.js";
 import { copyVenueForGoLive } from "../go-live-copy.js";
+import type { LiveBuildDeps } from "../go-live-build.js";
 import { ALL_MODULES } from "../modules.js";
+import { mintMasterKey } from "./master-key.js";
 import { practiceRequest } from "./practice-export.js";
 
 type Suite = ReturnType<typeof useVenueDb>;
@@ -65,4 +69,39 @@ export async function nightHours(db: Database, date?: string) {
   const party = { specialDayId: special!.id, date };
   const [day] = await db.insert(specialDayDates).values(party).returning();
   await db.insert(openingHours).values({ ...night, specialDayDateId: day!.id });
+}
+
+type DiskHost = Required<Pick<LiveBuildDeps, "writeDiskMasterKey" | "writeDiskMasterSlot">>;
+
+/** The disk host's own rule: it adds a slot, or keeps one it holds and removes every other. */
+export function diskHost(...held: string[]): DiskHost & { slots: string[] } {
+  const slots = [...held];
+  const write = async (slot: string, retire: boolean) => {
+    if (!retire) slots.push(slot);
+    else if (slots.includes(slot)) slots.splice(0, slots.length, slot);
+    else throw new Error("the host holds no such slot");
+  };
+  return {
+    slots,
+    writeDiskMasterKey: (boxId, key, retire) => write(`${boxId}/${diskKeyId(key)}`, retire),
+    writeDiskMasterSlot: (slot) => write(`${slot.boxId}/${slot.masterKeyId}`, slot.retire),
+  };
+}
+
+type Confirming = Pick<LiveBuildDeps, "turns" | "practiceNodeId"> & { practice: Database };
+
+/** Confirms a new master key in a backup turn, as the Dashboard does, up to its removal of the
+ * others. `during` runs between adding its slot and saving it. */
+export async function confirmMasterKey(
+  { turns, practice, practiceNodeId }: Confirming,
+  host: DiskHost,
+  during?: () => Promise<unknown>,
+): Promise<string> {
+  const bytes = makeMasterKey();
+  await turns(async () => {
+    await host.writeDiskMasterKey(practiceNodeId, bytes, false);
+    await during?.();
+    await mintMasterKey(practice, { bytes });
+  });
+  return `${practiceNodeId}/${diskKeyId(bytes)}`;
 }
