@@ -1,9 +1,9 @@
 import type { ModuleTimeRecordExport } from "@waitron/module";
 import { eq, inArray } from "drizzle-orm";
 import { groupBy } from "./group-by.js";
-import { businessDayAt } from "@waitron/shared";
+import { businessDayAt, cutoverForBusinessDay } from "@waitron/shared";
 import { keptTipShares } from "./kept-tip-shares.js";
-import { persons, departments, type Transaction } from "@waitron/db";
+import { persons, departments, openingHours, type Transaction } from "@waitron/db";
 import {
   dailyTipShares,
   tipServiceWeights,
@@ -11,7 +11,7 @@ import {
   tipMovements,
   type DailyCloseInput,
 } from "@waitron/reporting";
-import { addDays } from "@waitron/venue-service";
+import { addDays, rangeSpan, resolveDepartmentsDays } from "@waitron/venue-service";
 import {
   readMissingTimes,
   hasClockIn,
@@ -99,15 +99,43 @@ export async function readDailyTips(
   // The return belongs to the report range, but its weights come from the original day.
   let start = input.businessDay;
   for (const { day } of dated) if (day && day < start) start = day;
-  const hours = await readTipMinutes(tx, { start, end: addDays(to, 1) }, input, policy);
+  const ids = [...new Set(dated.flatMap((m) => m.departmentId ?? sole ?? []))];
+  const dates = [...new Set(dated.flatMap((m) => m.day ?? []))];
+  const configured = await tx
+    .selectDistinct({ id: openingHours.departmentId })
+    .from(openingHours)
+    .where(inArray(openingHours.departmentId, ids));
+  const service = await resolveDepartmentsDays(
+    tx,
+    configured.map((r) => r.id!),
+    dates,
+    input,
+  );
+  const hours = await readTipMinutes(
+    tx,
+    { start, end: addDays(to, 1) },
+    input,
+    policy,
+    ids.map((departmentId) => ({
+      departmentId,
+      assignments: new Map(),
+      openings: new Map(
+        [...(service.get(departmentId) ?? [])].map(([day, { ranges }]) => [
+          day,
+          ranges.map((range) => rangeSpan(range, cutoverForBusinessDay(input, day))),
+        ]),
+      ),
+    })),
+  );
   for (const [businessDay, daily] of groupBy(
     dated.sort((a, b) => a.movedAt.localeCompare(b.movedAt)),
     (m) => businessDayAt(input, new Date(m.movedAt)),
   )) {
     for (const [day, group] of groupBy(daily, (m) => m.day)) {
       const original = { ...input, businessDay: day ?? businessDay };
-      const minutes = (day && hours.get(day)) || new Map<string, number>();
       for (const [departmentId, bills] of groupBy(group, (m) => m.departmentId ?? sole)) {
+        const minutes =
+          (day && departmentId && hours.get(departmentId)?.get(day)) || new Map<string, number>();
         let choice = null;
         if (departmentId && day) {
           const history = histories.get(departmentId) ?? (await readTipHistory(tx, departmentId));

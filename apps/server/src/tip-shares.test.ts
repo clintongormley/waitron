@@ -16,6 +16,10 @@ import { jobOrigin } from "@waitron/shared";
 import * as workforce from "@waitron/workforce";
 import { expect, it, vi } from "vitest";
 import {
+  menus,
+  menuPeriods,
+  openingHours,
+  seasons,
   roles,
   workingOrderLines,
   lineServiceCancellations,
@@ -698,4 +702,75 @@ it("keeps the departments and their hours distinct after one closes", async () =
     [day, day, "Ana", "Deli", "By hours", { number: "2.00" }, { number: "3.00" }],
     [day, day, "Ana", "Restaurant", "By hours", { number: "2.00" }, { number: "5.00" }],
   ]);
+});
+
+it("limits shared work to deli service even when the other department took no tips", async () => {
+  const { db } = suite;
+  const venue = await seedVenueWithSeries(db);
+  const cook = await seedPerson(db, { displayName: "Cook" });
+  const clerk = await seedPerson(db, { displayName: "Clerk" });
+  const day = "2026-08-04";
+  const at = day + "T11:00:00.000Z";
+  const [deli, restaurant] = await db
+    .insert(departments)
+    .values(["Deli", "Restaurant"].map((name) => ({ name, tradingName: name })))
+    .returning();
+  const departmentId = deli!.id;
+  const [menu] = await db.insert(menus).values({ name: "Lunch" }).returning();
+  const [period] = await db
+    .insert(menuPeriods)
+    .values({ name: "Lunch", departmentId, menuId: menu!.id })
+    .returning();
+  const [season] = await db.insert(seasons).values({ name: "Year", startsOn: "01-01" }).returning();
+  await db.insert(openingHours).values({
+    departmentId,
+    seasonId: season!.id,
+    weekday: 2,
+    kind: "period",
+    periodId: period!.id,
+    startsAt: "12:00",
+    endsAt: "16:00",
+  });
+  for (const person of [cook, clerk]) await shift(venue.nodeId, person, day, "18:00");
+  const { orderId } = await seedOpenOrder(db, venue, 1);
+  await seedSale(db, venue, {
+    invoiceNumber: 1,
+    issuedAt: at,
+    workingOrderId: orderId,
+    receipt: {
+      receiptDepartmentId: departmentId,
+      receiptTradingName: "Deli",
+      receiptPrintsTradingName: false,
+    },
+    total: "10.00",
+    lines: [{ vatRate: "10.00", lineTotal: "10.00" }],
+  });
+  await seedBillPayment(
+    db,
+    { workingOrderId: orderId, deviceId: venue.deviceId },
+    { method: "card", applied: "10.00", tip: "18.00", state: "received", at },
+  );
+  await withTransaction(db, async (tx) => {
+    await saveTipChoice(tx, departmentId, day, {
+      method: "hours",
+      from: day,
+      personIds: [cook, clerk],
+    });
+    const read = async () =>
+      tips.tipTotals(
+        await tips.readDailyTips(
+          tx,
+          { businessDay: day, timeZone: "Europe/Madrid", dayCutover: "05:00", cutoverChanges: [] },
+          null,
+        ),
+      );
+    expect((await read()).find((row) => row.personId === cook)?.minutes).toBe(480);
+    await saveTipChoice(tx, restaurant!.id, day, { method: "hours", from: day, personIds: [cook] });
+    expect(await read()).toEqual(
+      expect.arrayContaining([
+        { departmentId, personId: cook, minutes: 240, cents: 600 },
+        { departmentId, personId: clerk, minutes: 480, cents: 1200 },
+      ]),
+    );
+  });
 });

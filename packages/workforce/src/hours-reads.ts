@@ -1,7 +1,8 @@
+import { tipMembers } from "./schema/tip-sharing.js";
 import { serviceMomentAt } from "@waitron/venue-service";
 import type { PaidBreakPolicy } from "./ruleset.js";
 import { attendanceDays, attendanceQuestions } from "./schema/attendance.js";
-import { and, eq, gte, lt, asc } from "drizzle-orm";
+import { and, eq, gte, lt, asc, or, gt, isNull } from "drizzle-orm";
 import { type Transaction } from "@waitron/db";
 import { persons } from "@waitron/identity";
 import {
@@ -298,14 +299,24 @@ export async function readTipMinutes(
   period: Period,
   clock: BusinessDayClock,
   policy: PaidBreakPolicy | null,
+  departments: readonly TipDepartment[],
   now = new Date(),
-  department?: TipDepartment,
 ) {
   // Hours selects by calendar date. A shift before cutover belongs to the previous trading day.
   const window = { start: period.start, end: nextDate(period.end) };
   const entries = await readPeriodEntries(tx, { period: window });
   const today = businessDayAt(clock, now);
-  const days = new Map<string, Map<string, number>>();
+  const members = await tx
+    .select()
+    .from(tipMembers)
+    .where(
+      and(
+        lt(tipMembers.from, period.end),
+        or(isNull(tipMembers.until), gt(tipMembers.until, period.start)),
+      ),
+    );
+  const totals = new Map<string, Map<string, Map<string, number>>>();
+  for (const department of departments) totals.set(department.departmentId, new Map());
   const moments = new Map<number, ReturnType<typeof serviceMomentAt>>();
   projectWorkSessions(
     entries,
@@ -314,12 +325,17 @@ export async function readTipMinutes(
       Date.parse(start) < now.getTime() && businessDayAt(clock, new Date(start)) === today
         ? { eventAt: now.toISOString(), offsetMinutes: timeZoneOffsetMinutes(clock.timeZone, now) }
         : undefined,
-    ({ startedAt, endedAt, personId, workedMinutes }, entryId, pauses, credit) => {
+    ({ startedAt, endedAt, personId }, entryId, pauses, credit) => {
       const day = businessDayAt(clock, new Date(startedAt));
       if (day < period.start || day >= period.end) return;
-      const changes = department?.assignments.get(entryId);
-      if (department && changes?.length) {
+      const listed = members
+        .filter((m) => m.personId === personId && m.from <= day && (!m.until || day < m.until))
+        .map((m) => m.departmentId);
+      for (const department of departments) {
         const { departmentId } = department;
+        const days = totals.get(departmentId)!;
+        const changes = department.assignments.get(entryId) ?? [{ at: 0, departments: listed }];
+        let remaining = credit;
         const ranges = department.openings.get(day);
         let index = 0;
         let total = 0;
@@ -351,19 +367,19 @@ export async function readTipMinutes(
         let cursor = Date.parse(startedAt);
         for (const { start, end } of pauses) {
           count(cursor, start);
-          const paid = Math.min(end - start, credit);
+          const paid = Math.min(end - start, remaining);
           count(start, start + paid, true);
-          credit -= paid;
+          remaining -= paid;
           cursor = end;
         }
         count(cursor, Date.parse(endedAt));
-        workedMinutes = Math.round(total / 60000);
-        if (!workedMinutes) return;
+        const minutes = Math.round(total / 60000);
+        if (!minutes) continue;
+        const people = days.get(day) ?? new Map<string, number>();
+        people.set(personId, (people.get(personId) ?? 0) + minutes);
+        days.set(day, people);
       }
-      const people = days.get(day) ?? new Map<string, number>();
-      people.set(personId, (people.get(personId) ?? 0) + workedMinutes);
-      days.set(day, people);
     },
   );
-  return days;
+  return totals;
 }
