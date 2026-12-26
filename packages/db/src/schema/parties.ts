@@ -197,7 +197,7 @@ export const guestTableOrders = table(
       columns: [t.tableId],
       foreignColumns: [diningTables.id],
       name: "guest_table_orders_table_fk",
-    }),
+    }).onDelete("cascade"),
     index("guest_table_orders_recent_idx").on(t.tableId, t.sentAt),
   ],
 );

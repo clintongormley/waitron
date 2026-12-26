@@ -245,6 +245,10 @@ seat.
   answers, the guest takes the order back or the visit ends. Then the window closes everywhere and the next order stays in the bar.
 - **Accept** rechecks the order and sends it once if it still qualifies. If the check fails, show the reason.
   **Decline** stops phone orders at that table until a waiter seats it or chooses **Allow online orders**.
+- **26 December (watcher).** Joined tables share the wait and any block. Moving the party away closes the
+  waiting order and removes the block at the old table. A card payment in progress leaves the order waiting.
+  If staff seat the guests before **Accept**, the order goes onto their only open bill. With several open bills,
+  the guest chooses a bill and sends again.
 - A dish ordered by a guest says **Online** where the waiter's name would be. A waiter's dish that a guest sends with
   **Now** is not marked **Online**: its opened row still says which waiter took it, and its More sheet gives only the
   time it was sent.

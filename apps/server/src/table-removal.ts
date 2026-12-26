@@ -1,7 +1,9 @@
-import { and, eq, inArray, or } from "drizzle-orm";
+import { endedGuestVisit } from "./guest-visit.js";
+import { and, isNotNull, eq, inArray, or } from "drizzle-orm";
 import {
   diningTables,
   floorResetTables,
+  guestTableOrders,
   FOREIGN_KEY_VIOLATION,
   isRefusal,
   parties,
@@ -74,16 +76,19 @@ export async function removeLiveTables(
   const kept = new Set((await refusedByAModule(tx, removals, tableIds, now)).keys());
   const rest = tableIds.filter((id) => !kept.has(id));
   if (rest.length === 0) return kept;
-  const labels = new Map(
-    (
-      await tx
-        .select({ id: diningTables.id, label: diningTables.label })
-        .from(diningTables)
-        .where(inArray(diningTables.id, rest))
-    ).map((row) => [row.id, row.label]),
-  );
-  for (const tableId of rest) {
-    const label = labels.get(tableId)!;
+  const rows = await tx
+    .select({ id: diningTables.id, label: diningTables.label, pending: guestTableOrders.pending })
+    .from(diningTables)
+    .leftJoin(
+      guestTableOrders,
+      and(eq(guestTableOrders.tableId, diningTables.id), isNotNull(guestTableOrders.pending)),
+    )
+    .where(inArray(diningTables.id, rest));
+  for (const { id: tableId, label, pending } of rows) {
+    if (pending && !(await endedGuestVisit(tx, pending.visit, now.getTime()))) {
+      kept.add(tableId);
+      continue;
+    }
     for (const removal of removals) await removal.release(tx, tableId, label);
     await releaseDeliveries(tx, tableId, label);
     await leaveMerges(tx, [tableId]);

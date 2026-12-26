@@ -21,7 +21,9 @@
 
 ## PR 1 · Hold the order on the box
 
-Expect 850 product and 850 test lines, excluding generated files.
+The watcher cleared up to 900 product and 950 test lines, excluding generated files (26 Dec, 02:03).
+
+**Review decisions, 26 Dec (watcher 02:03 and 02:09).** Accept uses the only open bill if staff have since seated the guests. With several, the guest chooses. A card payment in progress leaves the order waiting. Show recorded allergies too. Share waits and declines across joined tables. Moving away closes the wait and lifts the block. Keep a table while an order waits. Transfer the limits, leaving orders and devices behind.
 
 - [ ] Save arrival time, all reasons and prior counts, quoted prices, options and extras for Review. Test simultaneous limits and a first order. Close ended visits before listing jobs or blocking a new send. Test expiry and party closure without an answer.
 - [ ] K stores, reads and saves one optional enrolled device per room. Clear it on device deletion and treat a device outside the room’s scope as missing. Check both cases and access rights.
@@ -36,8 +38,8 @@ Expect 850 product and 850 test lines, excluding generated files.
 Report generated lines separately.
 
 Land-check:
-product: 600-850
-tests: 600-850
+product: 600-900
+tests: 600-950
 files:
 - docs/superpowers/plans/2026-12-24-k-a2360-table-approval.md
 - docs/superpowers/specs/2026-12-22-online-ordering-design.md
@@ -70,6 +72,15 @@ files:
 - packages/venue-service/src/index.ts
 - packages/composition/src/modules.ts
 - scripts/migration-baseline-epoch.json
+- scripts/transferred-fields.ts
+- packages/db/src/configuration-transfer.ts
+- packages/venue-service/src/errors.ts
+- apps/server/src/configuration-transfer.test.ts
+- apps/server/src/floor-delete.ts
+- apps/server/src/party-close.ts
+- apps/server/src/table-actions.ts
+- apps/server/src/table-removal.ts
+- apps/server/src/table-removal.test.ts
 
 ## PR 2a · Review from the assigned till or the table’s row
 

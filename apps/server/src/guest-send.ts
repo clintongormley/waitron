@@ -1,10 +1,10 @@
 import { ensureToday } from "./floor-today-store.js";
-import { closeEndedOrders, recentTableOrders } from "./guest-approval.js";
+import { approvalTables, closeEndedOrders, recentTableOrders } from "./guest-approval.js";
 import { TABLE_APPROVAL_SETTINGS } from "@waitron/venue-service";
 import { refuseOverSimplifiedLimit } from "@waitron/core";
 import { seatGuests } from "./guest-seat.js";
 import { totalBeforeEdit, refuseOrderOverSimplifiedLimit } from "./stored-order-lines.js";
-import { and, eq, isNotNull, isNull, or } from "drizzle-orm";
+import { inArray, and, eq, isNotNull, isNull, or } from "drizzle-orm";
 import { refreshSharedWarnings } from "./kitchen-allergy.js";
 import { listCourses } from "./kitchen.js";
 import { readCurrentOrders, readGroups } from "./order-group-reads.js";
@@ -215,6 +215,7 @@ export async function quoteTableOrder(
   Awaited<ReturnType<typeof tableOrderTarget>> &
     Awaited<ReturnType<typeof quoteGuestBasket>> & {
       party: ReturnType<typeof partyAnswer>;
+      allergyCodes: string[] | null;
       billName: string | null;
       guestPosition: number;
     }
@@ -293,7 +294,15 @@ export async function quoteTableOrder(
     if (missedWarning(row.warnings, quote.warnings) || quote.differences.length)
       refuse(409, "order.changed", quote);
   }
-  return { ...result, ...target, party, billName, guestPosition: saved.guests.length + 1 };
+  const allergyCodes = party || saved.guests.length ? Object.keys(allergies) : null;
+  return {
+    ...result,
+    ...target,
+    party,
+    allergyCodes,
+    billName,
+    guestPosition: saved.guests.length + 1,
+  };
 }
 
 function tableAnswer<T>(work: () => Promise<T>) {
@@ -338,7 +347,7 @@ export function placeTableOrder(
           .from(guestTableOrders)
           .where(
             and(
-              eq(guestTableOrders.tableId, tableId),
+              inArray(guestTableOrders.tableId, approvalTables(tableId)),
               or(isNotNull(guestTableOrders.pending), eq(guestTableOrders.reason, "declined")),
             ),
           )
@@ -356,7 +365,7 @@ export function placeTableOrder(
             previous,
             reasons,
             guests: order.party?.guests ?? order.header.guests,
-            allergies: order.party ? Object.keys(order.party.allergens) : null,
+            allergies: order.allergyCodes,
             lines: order.staffLines,
           };
           await tx
@@ -391,12 +400,28 @@ export function acceptTableOrder(
       const pass = await visitPass(tx, deps.ring, visit);
       const at = deps.now();
       const checked = await tableAnswer(async () => {
-        const order = await quoteTableOrder(tx, { ...deps, now: () => at }, pass, body, true);
-        if (order.partyId !== partyId || order.tableId !== row.tableId)
+        let request = body;
+        let expectedParty = partyId;
+        if (!partyId) {
+          const current = await resolveVisit(tx, deps.ring, pass, at.getTime());
+          if (!current.error && current.partyId) {
+            const open = current.bills.filter((bill) => !bill.paid);
+            if (open.length === 1) {
+              expectedParty = current.partyId;
+              request = {
+                ...body,
+                table: { ...object(body.table, "table"), bill: { billId: open[0]!.billId } },
+              };
+            }
+          }
+        }
+        const order = await quoteTableOrder(tx, { ...deps, now: () => at }, pass, request, true);
+        if (order.partyId !== expectedParty || order.tableId !== row.tableId)
           refuse(410, "visit.ended", {});
         return order;
       });
       if ("error" in checked) {
+        if (checked.error.code === "bill.payment_in_progress") return checked;
         await tx
           .update(guestTableOrders)
           .set({ pending: null, reason: checked.error.code })

@@ -427,6 +427,7 @@ describe("what a removed table's delete waits on", () => {
   const LETS_GO: Record<string, string> = {
     "bookings.table_id": "BOOKINGS_TABLE_REMOVAL.release, passed when bookings has been installed",
     "floor_reset_tables.table_id": "removeLiveTables deletes it",
+    "guest_table_orders.table_id": "cascades when the table is removed after the wait ends",
     "party_tables.table_id": "closePartyTables when the party closes; an open party ties the table",
     "working_orders.delivery_table_id": "releaseDeliveries",
   };
@@ -455,6 +456,7 @@ describe("what a removed table's delete waits on", () => {
     expect(rows.map((row) => [row.name, row.column, row.onDelete]).sort()).toEqual([
       ["bookings", "table_id", "NO ACTION"],
       ["floor_reset_tables", "table_id", "NO ACTION"],
+      ["guest_table_orders", "table_id", "CASCADE"],
       ["party_tables", "table_id", "NO ACTION"],
       ["working_orders", "delivery_table_id", "NO ACTION"],
     ]);

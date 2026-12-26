@@ -1,3 +1,4 @@
+import { allowTableOrders } from "./guest-approval.js";
 import { earliestTime } from "./time-order.js";
 import { and, asc, eq, inArray, isNotNull, ne } from "drizzle-orm";
 import {
@@ -606,6 +607,7 @@ async function inNumberOrder(tx: Transaction, billIds: readonly string[]): Promi
 
 export async function addTable(tx: Transaction, partyId: string, tableId: string): Promise<void> {
   await tx.insert(partyTables).values({ partyId, tableId });
+  await allowTableOrders(tx, tableId);
 }
 
 async function billsTaking(

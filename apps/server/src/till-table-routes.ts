@@ -590,6 +590,7 @@ export function mountTillTableRoutes(
             ring,
             now: () => deps.clock.now().instant,
             booking: bookingSeating?.read,
+            removals: deps.tableRemovals,
           },
           tableId,
           bodyId(submissionId, "submissionId"),

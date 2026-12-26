@@ -1,3 +1,6 @@
+import { floorDeletionFor } from "./floor-delete.js";
+import { moveGuests, joinTables } from "./testing/table-action-fixture.js";
+import { removeLiveTables } from "./table-removal.js";
 import { recordTableSettlement } from "./till-sale.js";
 import { defaultLayout } from "./testing/floor-sets.js";
 import { closePartyTables } from "./party-close.js";
@@ -22,6 +25,8 @@ import {
 import { randomUUID } from "node:crypto";
 import {
   diningTables,
+  tableMerges,
+  billPayments,
   guestTableOrders,
   saveSettings,
   kitchenCourses,
@@ -1507,6 +1512,13 @@ it("allows only the submitting visit to check or take back an order", async () =
   });
 });
 
+it("lets the floor plan remove a free table after the guest takes back the order", async () => {
+  const { deps, id, visit, table } = await waitingFirstOrder();
+  expect(await withdrawTableOrder(deps, visit.pass, id)).toHaveProperty("state", "withdrawn");
+  const kept = await inTx((tx) => removeLiveTables(tx, [], [table.id], at));
+  expect(kept.has(table.id)).toBe(false);
+});
+
 it("ends status and withdrawal when the party finishes before the pass expires", async () => {
   const { deps, id, visit, table } = await waitingFirstOrder();
   await inTx(async (tx) => {
@@ -1682,4 +1694,169 @@ it("keeps every reason and the original quote for a waiter reviewing a first ord
       ],
     },
   ]);
+});
+
+it("keeps a table with an unanswered order and explains why its room cannot be deleted", async () => {
+  const { table, v } = await waitingFirstOrder();
+  const impact = await inTx((tx) => floorDeletionFor([]).readImpact(tx, [v.zoneId], at));
+  expect(impact.refusals).toContainEqual(
+    expect.objectContaining({ code: "zone.order_in_progress" }),
+  );
+  expect((await inTx((tx) => removeLiveTables(tx, [], [table.id], at))).has(table.id)).toBe(true);
+});
+
+async function heldAtSeat(milk = false) {
+  const fixture = await orderFixture();
+  const { seat, visit, body, deps, v } = fixture;
+  await inTx(async (tx) => {
+    await saveSettings(tx, TABLE_APPROVAL_SETTINGS, {
+      doc: { dishes: 40, cents: 2199 },
+      expectedRevision: 0,
+      personId: ALEX,
+    });
+    if (milk)
+      await VENUE_SERVICE.writePartyAllergy(
+        tx,
+        seat.partyId,
+        { answer: "allergies", guests: [{ who: "Seat four", allergens: { milk: {} } }] },
+        ALEX,
+      );
+  });
+  const send = (pass: string, submissionId: string) =>
+    placeTableOrder({ ...deps, serving: () => true }, pass, { ...body, submissionId });
+  expect(await send(visit.pass, body.submissionId)).toHaveProperty("state", "waiting");
+  const other = await inTx((tx) => createTable(tx, { label: "Door", zoneId: v.zoneId }));
+  return { ...fixture, send, other, id: body.submissionId };
+}
+
+it("shows the recorded allergy on a later order", async () => {
+  await heldAtSeat(true);
+  expect(await inTx((tx) => tableGuestOrders(tx, at))).toMatchObject([{ allergies: ["milk"] }]);
+});
+
+it("keeps the order for another Accept after a card payment is refused", async () => {
+  const { seat, id, deps, visit } = await heldAtSeat();
+  const payment = await seedPendingCardPayment(db, seat.tabId);
+  expect(await accept(deps, seat.tableId, id)).toMatchObject({
+    error: { code: "bill.payment_in_progress" },
+  });
+  expect(await tableOrderStatus(deps, visit.pass, id)).toHaveProperty("state", "waiting");
+  await db
+    .update(billPayments)
+    .set({ state: "failed", failedAt: at.toISOString() })
+    .where(eq(billPayments.id, payment));
+  expect(await accept(deps, seat.tableId, id)).toHaveProperty("lineIds");
+});
+
+it.each([true, false])(
+  "ends the old table's approval on moving the party (declined %s)",
+  async (declined) => {
+    const { seat, id, deps, visit, other } = await heldAtSeat();
+    if (declined) await inTx((tx) => declineTableOrder(tx, seat.tableId, id));
+    const command = await billCommand(seat.partyId);
+    await inTx((tx) =>
+      moveGuests(tx, deps.cfg, seat.partyId, other.id, { ...command, otherPartyId: null }),
+    );
+    expect(await inTx((tx) => tableGuestOrders(tx, at))).toEqual([]);
+    expect(await tableOrderStatus(deps, visit.pass, id)).toHaveProperty(
+      "state",
+      declined ? "declined" : "refused",
+    );
+    expect(await accept(deps, seat.tableId, id)).toMatchObject({
+      error: { code: "order.not_waiting" },
+    });
+  },
+);
+
+it("shares the wait and decline across a seated party's tables", async () => {
+  const { seat, id, other, send } = await heldAtSeat();
+  await db.insert(partyTables).values({ partyId: seat.partyId, tableId: other.id });
+  const phone = await scan(other.id);
+  expect
+    .soft(await send(phone.pass, randomUUID()))
+    .toMatchObject({ error: { code: "table.waiting" } });
+  await inTx((tx) => declineTableOrder(tx, seat.tableId, id));
+  expect(await send(phone.pass, randomUUID())).toMatchObject({ error: { code: "table.declined" } });
+});
+
+it("shares the wait and decline across tables joined before seating", async () => {
+  const { table, v, id, send } = await waitingFirstOrder();
+  const other = await inTx((tx) => createTable(tx, { label: "Door", zoneId: v.zoneId }));
+  await db.insert(tableMerges).values({ id: "pair", zoneId: v.zoneId, name: "Corner", seats: 4 });
+  await db
+    .update(diningTables)
+    .set({ mergeId: "pair", mergeBeforeX: 1, mergeBeforeY: 1, mergeBeforeRotation: 0 })
+    .where(inArray(diningTables.id, [table.id, other.id]));
+  const phone = await scan(other.id);
+  expect
+    .soft(await send(phone.pass, randomUUID()))
+    .toMatchObject({ error: { code: "table.waiting" } });
+  await inTx((tx) => declineTableOrder(tx, table.id, id));
+  expect(await send(phone.pass, randomUUID())).toMatchObject({ error: { code: "table.declined" } });
+});
+
+it.each([
+  ["move", moveGuests],
+  ["join", joinTables],
+] as const)(
+  "reopens a declined table when staff seat a party there with %s",
+  async (_name, action) => {
+    const { table, v, id } = await waitingFirstOrder();
+    await inTx((tx) => declineTableOrder(tx, table.id, id));
+    const { partyId } = await seated(v);
+    const command = await billCommand(partyId);
+    await inTx((tx) => action(tx, v.cfg, partyId, table.id, { ...command, otherPartyId: null }));
+    expect(await inTx((tx) => tableGuestOrders(tx, at))).toEqual([]);
+  },
+);
+
+it.each([1, 2])(
+  "uses only a sole bill after staff seat the waiting guests (%i bills)",
+  async (count) => {
+    const { table, deps, id, visit } = await waitingFirstOrder();
+    const { partyId, tabId } = await inTx((tx) =>
+      seatTable(tx, deps.cfg, { tableId: table.id, guestCount: 3, operatorId: ALEX }),
+    );
+    if (count === 2) {
+      const expectedPartyRevision = await revisionOf(partyId);
+      await inTx((tx) => createPartyBill(tx, deps.cfg, partyId, { expectedPartyRevision }));
+    }
+    const reply = await accept(deps, table.id, id);
+    if (count === 1) {
+      expect(reply).toMatchObject({
+        table: { guests: 3, bill: { billId: tabId, total: "22.00" }, bills: [{ billId: tabId }] },
+      });
+      expect(await firedTicketLineIds(partyId)).toHaveLength(1);
+    } else {
+      expect(reply).toMatchObject({ error: { code: "table.seated" } });
+      expect(await tableOrderStatus(deps, visit.pass, id)).toMatchObject({
+        state: "refused",
+        reason: "table.seated",
+      });
+      expect(await firedTicketLineIds(partyId)).toEqual([]);
+    }
+  },
+);
+
+it("does not send to a different party when the waiting bill moves alone", async () => {
+  const { seat, id, deps, v } = await heldAtSeat();
+  const destination = await seated(v);
+  await submit(v, seat.partyId, [{ release: "fire", lines: [line(v, "flan")] }]);
+  const expectedPartyRevision = await revisionOf(seat.partyId);
+  await inTx((tx) => createPartyBill(tx, v.cfg, seat.partyId, { expectedPartyRevision }));
+  await inTx(async (tx) =>
+    moveBill(
+      tx,
+      v.cfg,
+      seat.tabId,
+      { tableId: destination.tableId },
+      {
+        ...(await billCommand(seat.partyId)),
+        partyId: seat.partyId,
+        otherPartyId: destination.partyId,
+        expectedOtherPartyRevision: await revisionOf(destination.partyId),
+      },
+    ),
+  );
+  expect(await accept(deps, seat.tableId, id)).toMatchObject({ error: { code: "visit.ended" } });
 });

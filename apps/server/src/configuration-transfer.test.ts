@@ -6534,7 +6534,7 @@ it("A725 transfers station and department choices", async () => {
       .where(eq(departments.id, department.id));
     await tx
       .update(floorZones)
-      .set({ collectionNumber: "numbered" })
+      .set({ collectionNumber: "numbered", orderDeviceId: (await seedDevice(tx, {})).deviceId })
       .where(eq(floorZones.id, explicit.id));
   });
   const versions = await schemaVersionsByModule({ venue: suite.db, node: suite.node }, ALL_MODULES);

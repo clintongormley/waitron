@@ -124,7 +124,7 @@ export const TABLES_THAT_STAY: Readonly<Record<string, readonly string[]>> = {
     declaraciones_responsables invoice_series`),
   "a booking, a visit, or an open bill or order": columns(`
     allergy_line_ticks bill_departures bill_discounts bill_ordered_periods bill_set_menu_copies
-    bookings collection_schedule department_transfer_requests floor_reset_tables
+    bookings collection_schedule department_transfer_requests floor_reset_tables guest_table_orders
     handover_return_batches kitchen_notices line_service_cancellations order_amendments
     order_draft_lines order_drafts order_events order_group_hold_stations order_groups
     order_kitchen_notes parties party_allergy_guests party_tables service_commands table_merges
@@ -186,6 +186,7 @@ export const SETTINGS: Readonly<Record<string, Readonly<Record<string, FieldFate
     ...all("moves", "a choice", "preparationMinutes intervalMinutes limit"),
   },
   collection_pause: all("stays", "a pause is working state", "paused until"),
+  table_approval: all("moves", "the restaurant’s order limits", "dishes cents"),
   menu: {
     ...all("moves", "a choice", "defaultTakeawayVatRate defaultColor"),
     starterUnitsCreated: ["moves", "the units move"],

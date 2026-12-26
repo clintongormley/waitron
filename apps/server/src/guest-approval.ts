@@ -1,6 +1,6 @@
 import { endedGuestVisit } from "./guest-visit.js";
 import { diningTables, floorZones, guestTableOrders, type Transaction } from "@waitron/db";
-import { sql, and, eq, or, isNotNull } from "drizzle-orm";
+import { sql, inArray, and, eq, or, isNotNull } from "drizzle-orm";
 
 export function recentTableOrders(tx: Transaction, tableId: string, at: Date) {
   const cutoff = new Date(at.getTime() - 600000).toISOString();
@@ -8,13 +8,40 @@ export function recentTableOrders(tx: Transaction, tableId: string, at: Date) {
     select coalesce(sum(dishes), 0) as dishes, coalesce(sum(cents), 0) as cents
     from guest_table_orders
     where sent_at > ${cutoff} and sent_at <= ${at.toISOString()}
-      and table_id in (
-        select ${tableId}
-        union
-        select joined.table_id from party_tables current
-        join party_tables joined on joined.party_id = current.party_id
-        where current.table_id = ${tableId} and current.left_at is null and joined.left_at is null
-      )`)!;
+      and table_id in ${approvalTables(tableId)}`)!;
+}
+
+export function approvalTables(tableId: string) {
+  return sql`(
+    select ${tableId}
+    union
+    select sibling.id from dining_tables scanned
+    join dining_tables sibling on sibling.merge_id = scanned.merge_id
+    where scanned.id = ${tableId}
+    union
+    select joined.table_id from party_tables current
+    join party_tables joined on joined.party_id = current.party_id
+    where current.table_id = ${tableId} and current.left_at is null and joined.left_at is null)`;
+}
+
+export async function waitingAt(tx: Transaction, ids: readonly string[], now: Date) {
+  const waiting = new Map<string, string>();
+  const rows = await tx
+    .select()
+    .from(guestTableOrders)
+    .where(and(inArray(guestTableOrders.tableId, [...ids]), isNotNull(guestTableOrders.pending)));
+  for (const row of rows)
+    if (row.pending && !(await endedGuestVisit(tx, row.pending.visit, now.getTime())))
+      waiting.set(row.tableId, row.submissionId);
+  return waiting;
+}
+
+export async function releaseTableOrders(tx: Transaction, ids: readonly string[]) {
+  await tx
+    .update(guestTableOrders)
+    .set({ pending: null, reason: "visit.ended" })
+    .where(and(inArray(guestTableOrders.tableId, [...ids]), isNotNull(guestTableOrders.pending)));
+  for (const id of ids) await allowTableOrders(tx, id);
 }
 
 export async function allowTableOrders(tx: Transaction, tableId: string, submissionId?: string) {
@@ -38,7 +65,7 @@ export async function closeEndedOrders(tx: Transaction, at: Date, tableId?: stri
     .where(
       and(
         isNotNull(orders.pending),
-        tableId === undefined ? undefined : eq(orders.tableId, tableId),
+        tableId === undefined ? undefined : inArray(orders.tableId, approvalTables(tableId)),
       ),
     );
   for (const { id, pending } of rows) {

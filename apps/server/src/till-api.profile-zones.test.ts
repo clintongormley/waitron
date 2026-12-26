@@ -1,3 +1,4 @@
+import { defaultLayout } from "./testing/floor-sets.js";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { seedDeviceProfiles } from "@waitron/db/testing/seed.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
@@ -12,6 +13,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import {
   diningTables,
   guestTableOrders,
+  floorPlans,
   parties,
   billPayments,
   invoiceDeliveries,
@@ -52,6 +54,7 @@ import {
   ALL_MODULES,
   enabledCustomerBookings,
   enabledFloorAnnotators,
+  enabledTableRemovals,
   VENUE_SERVICE,
 } from "./modules.js";
 import type { Logger } from "./logger.js";
@@ -430,6 +433,7 @@ beforeAll(async () => {
       backend: v.backend,
       clock: v.clock,
       guestRing,
+      tableRemovals: enabledTableRemovals(ALL_MODULES),
       cfg: v.cfg,
       floorAnnotators: enabledFloorAnnotators(ALL_MODULES),
       customerBookings: enabledCustomerBookings(ALL_MODULES),
@@ -2338,6 +2342,26 @@ describe("a Restaurant profile in its own zones", () => {
         },
       },
     });
+    const past = await inTx(v, async (tx) => {
+      const departmentId = await departmentOf(tx, f.restTables);
+      const { id: zoneId } = await createServiceZone(tx, { name: "Garden", departmentId });
+      await configureZone(tx, { zoneId, departmentId, orderStart: "table" });
+      const old = await createTable(tx, { label: "Garden 1", zoneId });
+      const { setId } = await defaultLayout(tx, zoneId);
+      await tx.insert(floorPlans).values({ zoneId, setId, savedAt: new Date().toISOString() });
+      return tx
+        .insert(bookings)
+        .values({
+          bookingDate: "2025-01-08",
+          bookingTime: "21:00:00",
+          partySize: 2,
+          contactName: "Alex",
+          tableId: old.id,
+          createdBy: OPERATOR,
+        })
+        .returning({ id: bookings.id })
+        .get();
+    });
     expect(
       await send(restaurant, "POST", `/api/tables/${tableId}/guest-job/answer`, {
         kind: "accept",
@@ -2351,6 +2375,9 @@ describe("a Restaurant profile in its own zones", () => {
         .where(eq(guestTableOrders.submissionId, submissionId))
         .get(),
     ).toMatchObject({ pending: null, reason: "visit.ended", sentAt: null });
+    expect(
+      await suite.db.select().from(bookings).where(eq(bookings.id, past.id)).get(),
+    ).toMatchObject({ tableId: null, tableLabel: "Garden 1" });
   });
 
   it("answers only the call shown, even at a free table", async () => {

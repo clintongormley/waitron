@@ -582,7 +582,7 @@ CREATE TABLE `guest_table_orders` (
 	`phone_id` text NOT NULL,
 	`reason` text,
 	`pending` text,
-	FOREIGN KEY (`table_id`) REFERENCES `dining_tables`(`id`) ON UPDATE no action ON DELETE no action
+	FOREIGN KEY (`table_id`) REFERENCES `dining_tables`(`id`) ON UPDATE no action ON DELETE cascade
 );
 --> statement-breakpoint
 CREATE INDEX `guest_table_orders_recent_idx` ON `guest_table_orders` (`table_id`,`sent_at`);--> statement-breakpoint

@@ -4,7 +4,7 @@ import { isRecord } from "./request-keys.js";
 export const TABLE_APPROVAL_SETTINGS = defineSettingsDocument<{ dishes: number; cents: number }>({
   module: "table_approval",
   version: 1,
-  transfers: false,
+  transfers: true,
   defaults: () => ({ dishes: 40, cents: 40000 }),
   parse(value) {
     if (!isRecord(value)) return { ok: false, field: "doc" };
