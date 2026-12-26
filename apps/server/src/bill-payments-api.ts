@@ -965,10 +965,8 @@ export function mountBillPaymentsApi(
       assertTakesTender(session.device, tender);
       await assertRequestDevice(deps, c, session);
       const refund = parseRefund(body);
-      const canChoose = tender === "cash" && profileAllows(session.device, "open-cash-drawer");
-      if (canChoose && !refund.cashInstead) refund.requireDrawer = true;
-      if (refund.drawer !== undefined && !canChoose)
-        throw new AppError("drawer.assignment_changed", {});
+      if (tender === "cash" && profileAllows(session.device, "open-cash-drawer"))
+        refund.requireDrawer = true;
       const saleCfg = {
         ...sendingCfg(cfg, c, session.device),
         ...parseRefundReceiptWay(id, body.receipt),

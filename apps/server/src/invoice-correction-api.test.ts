@@ -48,6 +48,7 @@ import {
   refundsSeenOn,
   send,
   type BillVenue,
+  withoutDrawerRight,
 } from "./testing/bill-venue.js";
 import { takeOver } from "./testing/taken-over.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -1097,6 +1098,9 @@ describe("POST /api/invoice-corrections/:id/cash", () => {
       await venue.db.update(devices).set({ cashDrawerPrinterId: printer }).where(device);
     }
     expect(await giveCash(id, ask)).toMatchObject({ status: 200, json: { replayed: true } });
+    await withoutDrawerRight(venue, row!.deviceProfileId!, async () => {
+      expect(await giveCash(id, ask)).toMatchObject({ status: 200, json: { replayed: true } });
+    });
     expect(
       await giveCash(id, { ...ask, drawer: choice === "none" ? printer : "none" }),
     ).toMatchObject({ json: { code: "submission.id_reused" } });

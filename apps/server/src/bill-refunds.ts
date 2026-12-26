@@ -54,7 +54,7 @@ import { refundParentOf, type RefundParent } from "./refund-parent.js";
 import { asBillRefundRefusal } from "./settled-bill-payable.js";
 import { carryNewTenderRefund } from "./tender-refund-completion.js";
 import { captureFor, refuseUnlessProviderRefunds } from "./tender-refunds.js";
-import { withCheck } from "./pin-check-ahead.js";
+import { overrideToCheck, withCheck } from "./pin-check-ahead.js";
 import { withRefundPinCheck } from "./tender-refund-authorization.js";
 import { admitsOwnRepeat, refundNeedsOf, type RefundPermission } from "./refund-permission.js";
 import { receivedOnEarlierDay } from "./trading-day.js";
@@ -370,8 +370,17 @@ export async function refundPayment(
     throw invalid("overpaid");
   let release: (() => void) | undefined;
   try {
-    const needed = async () =>
-      (
+    const needed = async (): Promise<RefundPermission | undefined> => {
+      // A split can need both permissions, whichever payment comes first.
+      if (req.split)
+        return (await overrideToCheck(
+          deps.db,
+          { sessionId: operator.sessionId, permission: "sale.refund" },
+          req.override,
+        ))
+          ? "sale.refund"
+          : "payment.take";
+      return (
         await readRefundSubject(
           deps.db,
           workingOrderId,
@@ -382,6 +391,7 @@ export async function refundPayment(
           paid,
         )
       ).permission;
+    };
     const begin = (checked: SecretCheck | undefined) => {
       const override =
         operator.attempts === undefined ? undefined : withCheck(req.override, checked);
@@ -476,6 +486,8 @@ export async function refundPayment(
           };
         }
         if (dashboard) await requireSettledBill(tx, workingOrderId);
+        else if (req.drawer !== undefined && !req.requireDrawer)
+          throw new AppError("drawer.assignment_changed", {});
         if (
           req.requireDrawer &&
           req.drawer === undefined &&
