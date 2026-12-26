@@ -15,7 +15,11 @@ import { codeOf, openManagementSession, seedManager, TOTP_KEY_RING } from "../te
 import { completeGoogleLink, loginWithGoogle } from "./google-oidc.js";
 import { loginManager, loginManagerById } from "./manager-login.js";
 import { replaceRecoveryCodes } from "./mfa.js";
-import { verifyOwnCredentials } from "./profile.js";
+import {
+  beginOwnTotpEnrollment,
+  finishOwnTotpEnrollment,
+  verifyOwnCredentials,
+} from "./profile.js";
 import { endManagementSession, startManagementSession } from "./management-session.js";
 import { hashSessionToken } from "./session-token.js";
 import { requireFreshManagementSignIn } from "./fresh-sign-in.js";
@@ -220,6 +224,24 @@ it("a login on one browser proves nothing for an older session of the same perso
   const newer = await withTransaction(suite.db, (tx) => loginManagerById(tx, login));
   expect(await counts(newer.token)).toBe(true);
   expect(await counts(token)).toBe(false);
+});
+
+it("setting up an authenticator on one browser ends what a login on another proved", async () => {
+  const { token: other, personId } = await signIn("passkey");
+  const { token } = await withTransaction(suite.db, (tx) =>
+    startManagementSession(tx, { method: "password", personId }),
+  );
+  await suite.db
+    .update(dashboardSessions)
+    .set({ provedAt: "2026-11-09T11:59:00.000Z", proofMethod: "password" })
+    .where(eq(dashboardSessions.tokenHash, hashSessionToken(token)));
+  expect(await counts(other)).toBe(true);
+  const own = { managementSessionId: token, keyRing: TOTP_KEY_RING };
+  await withTransaction(suite.db, async (tx) => {
+    const { enrollmentId, secret } = await beginOwnTotpEnrollment(tx, own);
+    await finishOwnTotpEnrollment(tx, { ...own, enrollmentId, code: generateSync({ secret }) });
+  });
+  expect([await counts(other), await counts(token)]).toEqual([false, true]);
 });
 
 it.each(["password", "passkey"] as const)(

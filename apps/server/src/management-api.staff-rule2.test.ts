@@ -190,7 +190,13 @@ it.each([
       error: { code: "management_session.proof_required", params: {} },
     });
     await withTransaction(suite.db, (tx) => setFreshManagementSignIn(tx, f.cookie));
-    expect((await change(operation, f)).status).not.toBe(400);
+    const stored = () => suite.db.select().from(persons).where(eq(persons.id, f.manager.id));
+    const [before] = await stored();
+    // Resetting your own login ends your session before the invitation, so nothing is kept.
+    expect((await change(operation, f)).status).toBe(operation === "email" ? 204 : 401);
+    const [after] = await stored();
+    if (operation === "email") expect(after!.email).toBe("changed@example.test");
+    else expect(after).toEqual(before);
   },
 );
 
