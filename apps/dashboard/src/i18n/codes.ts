@@ -3000,7 +3000,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Xa se está a eliminar ese lector de tarxetas.",
   },
   "reader.removed_while_adding": {
-    "eu-ES": "Txartel-irakurgailu hori ezabatzen ari ziren gehitu nahian zebiltzanean.",
+    "eu-ES": "Txartel-irakurgailu hori ezabatzen ari ziren, aldi berean gehitzen ari zirela.",
     en: "That card reader was being removed while it was being added.",
     es: "Ese lector de tarjetas se estaba eliminando mientras se añadía.",
     "ca-ES": "Aquest lector de targetes s’estava retirant mentre s’afegia.",
@@ -3096,7 +3096,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Esas credenciais non son do mesmo contorno (de probas ou real) ca este local.",
   },
   "payment.not_stuck": {
-    "eu-ES": "Ordainketa hau jada ez dago blokeatuta.",
+    "eu-ES": "Ordainketa hau jada ez dago hornitzailearen erantzunaren zain.",
     en: "This payment is no longer stuck.",
     es: "Este cobro ya no está pendiente.",
     "ca-ES": "Aquest pagament ja no està pendent.",
@@ -3121,7 +3121,7 @@ export const CODE_MESSAGES: Readonly<
   },
   "payment.resolve_unsupported": {
     "eu-ES":
-      "Waitronek ezin dio hornitzaile honi blokeatutako txartel bidezko ordainketari buruz galdetu. Eskaerak blokeatuta jarraitzen du.",
+      "Waitronek ezin dio hornitzaile honi erantzunaren zain dagoen txartel bidezko ordainketari buruz galdetu. Eskaerak blokeatuta jarraitzen du.",
     en: "Waitron cannot ask this card provider about a stuck payment, so the order stays locked.",
     es: "Waitron no puede consultar un cobro pendiente con este proveedor de pagos, así que el pedido sigue bloqueado.",
     "ca-ES":

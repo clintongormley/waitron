@@ -9,15 +9,15 @@ export const basquePrinters = {
   "printers.agents_title": "Inprimatze-agenteak",
   "printers.agents_search": "Bilatu inprimatze-agenteak",
   "printers.agents_help":
-    "Inprimatze-agenteak Waitronetik zure inprimagailuetara bidaltzen ditu inprimatze-lanak. Zerbitzari nagusiak eta ordezko zerbitzariek badute bana. Horregatik, lokal gehienetan ez da agenterik gehitu behar. Gehitu agente bat inprimagailua beste ordenagailu edo tableta batera konektatuta badago soilik. USB edo Bluetooth bidezko inprimagailuak konektatuta dagoen ordenagailuko edo tabletako agentea erabiltzen du. Edozein agentek erabil dezake sareko tiket-inprimagailua. Bulegoko inprimagailuak hura gehitzean hautatu zenuen agentea erabiltzen du.",
+    "Inprimatze-agenteak Waitronetik zure inprimagailuetara bidaltzen ditu inprimatze-lanak. Waitron zerbitzari nagusiak eta ordezko Waitron zerbitzariek badute bana. Horregatik, lokal gehienetan ez da agenterik gehitu behar. Gehitu agente bat inprimagailua beste ordenagailu edo tableta batera konektatuta badago soilik. USB edo Bluetooth bidezko inprimagailuak konektatuta dagoen ordenagailuko edo tabletako agentea erabiltzen du. Edozein agentek erabil dezake sareko tiket-inprimagailua. Bulegoko inprimagailuak hura gehitzean hautatu zenuen agentea erabiltzen du.",
   "printers.add_printer": "Gehitu inprimagailu bat",
   "printers.add_agent": "Gehitu agente bat",
   "printers.edit_agent": "Editatu inprimatze-agentea",
   "printers.no_agents": "Oraindik ez dago inprimatze-agenterik.",
   "printers.agent_unavailable": "Inprimatze-agente hau jada ez dago erabilgarri.",
   "printers.agent_runs_on": "Non exekutatzen den",
-  "printers.agent_this_box": "Zerbitzari hau",
-  "printers.agent_spare_box": "Ordezko zerbitzaria",
+  "printers.agent_this_box": "Waitron zerbitzari hau",
+  "printers.agent_spare_box": "Ordezko Waitron zerbitzaria",
   "printers.agent_main": "Nagusia",
   "printers.agent_printers": "Eskura dituen inprimagailuak",
   "printers.agent_bluetooth_on": "Aktibatuta",
@@ -120,7 +120,7 @@ export const basquePrinters = {
     "{printer} paperik gabe geratu da. Papera dagoenean inprimatuko da lana.",
   "printers.job_held": "{printer} inprimagailuan zain ({reason}). Prest dagoenean inprimatuko da.",
   "printers.job_switched_to_receipt": "Tiket-inprimagailu batera aldatu da",
-  "printers.job_result_restart": "Emaitza jaso aurretik berrabiarazi da zerbitzaria.",
+  "printers.job_result_restart": "Emaitza jaso aurretik berrabiarazi da Waitron zerbitzaria.",
   "printers.job_result_timeout": "Ez da emaitzarik garaiz jaso.",
   "printers.job_connect_details": "Waitron ezin izan da {printer} inprimagailura konektatu.",
   "printers.job_connection_refused_details": "{printer} inprimagailuak konexioa ukatu du.",
@@ -248,7 +248,7 @@ export const basquePrinters = {
   "printers.calibration_drawer": "Inprimagailu eramangarria edo diru-tiradera",
   "printers.resolution_hint": "Bi datuak inprimagailuaren etiketan edo eskuliburuan egon ohi dira.",
   "printers.ruler_print": "Inprimatu zabalera-proba",
-  "printers.ruler_last_number": "Erregelan osorik ikusten den azken zenbakia",
+  "printers.ruler_last_number": "Osorik ikusten den azken zenbakia",
   "printers.ruler_disagrees":
     "Erregelak {ruler} puntu erakusten ditu, baina paper-zabalera eta bereizmen hauekin {setting} puntu inprimatzen dira.",
   "printers.sample_hint": "Inprimatu probako tiket bat ezarpen hauekin.",
@@ -337,7 +337,7 @@ export const basquePrinters = {
   "printers.bluetooth_reason.not_found": "ez da inprimagailua aurkitu",
   "printers.bluetooth_reason.out_of_range": "inprimagailua itzalita edo irismenetik kanpo dago",
   "printers.bluetooth_reason.pairing_refused":
-    "Inprimagailuak parekatzea ukatu du. Baliteke beste zerbitzari batekin parekatuta jarraitzea.",
+    "Inprimagailuak parekatzea ukatu du. Baliteke beste Waitron zerbitzari batekin parekatuta jarraitzea.",
   "printers.bluetooth_reason.pin_needed": "inprimagailu honek PINa behar du",
   "printers.bluetooth_reason.pin_too_slow": "inprimagailuak PINaren zain egoteari utzi dio",
   "printers.bluetooth_reason.timed_out": "inprimagailuak ez du garaiz erantzun",
@@ -350,7 +350,7 @@ export const basquePrinters = {
   "printers.connection_direct": "Zuzena (agenterik gabe)",
   "printers.connection_network_short": "Sarea",
   "printers.delete_bluetooth_warning":
-    "{printer} Waitronetik ezabatu da, baina baliteke oraindik zerbitzari batekin parekatuta egotea.",
+    "{printer} Waitronetik ezabatu da, baina baliteke oraindik Waitron zerbitzari batekin parekatuta egotea.",
   "printers.delete_bluetooth_warning_named":
     "{printer} Waitronetik ezabatu da, baina baliteke oraindik {agent} agentearekin parekatuta egotea.",
   "printers.delete_department_count": "{count} sail",
@@ -380,7 +380,7 @@ export const basquePrinters = {
   "printers.delete_venue_printers": "lokaleko inprimagailuen ezarpenak",
   "printers.details_drawer_none": "Bat ere ez",
   "printers.details_help":
-    "Aukeratu Editatu inprimagailuaren izena, paperaren ezarpenak, diru-tiradera edo eramangarria den aldatzeko. Sareko inprimagailua bada, helbidea ere alda dezakezu. Aukeratu Kalibratu inprimagailua papera neurtzeko edo tiradera probatzeko.",
+    "Aukeratu «Editatu» inprimagailuaren izena, paperaren ezarpenak, diru-tiradera edo eramangarria den aldatzeko. Sareko inprimagailua bada, helbidea ere alda dezakezu. Aukeratu «Kalibratu inprimagailua» papera neurtzeko edo tiradera probatzeko.",
   "printers.details_paper": "Papera eta tiradera",
   "printers.details_portable": "Eramangarria",
   "printers.device_required": "Idatzi gailuaren IDa",
@@ -390,19 +390,19 @@ export const basquePrinters = {
   "printers.discovery_pairs_with": "«{name}» gailuarekin parekatzen da",
   "printers.drawer_delete_anyway": "Ezabatu hala ere",
   "printers.drawer_delete_assign":
-    "Esleitu tiradera profilean «{capability}» baimenduta duen terminal bati. Ondoren, aukeratu Itxi tiradera terminal horretan.",
+    "Esleitu tiradera profilean «{capability}» baimenduta duen terminal bati. Ondoren, aukeratu «Itxi tiradera» terminal horretan.",
   "printers.drawer_delete_attach": "Inprimagailuaren diru-tiraderaren ezarpena desaktibatuta dago.",
   "printers.drawer_delete_close_first": "Itxi lehenik",
   "printers.drawer_delete_devices": "Ireki Gailuak",
   "printers.drawer_delete_retained": "Tiradera honek saldoa edo amaitu gabeko kontaketa bat du.",
   "printers.drawer_delete_stop": "Gelditu",
   "printers.drawer_delete_use_till":
-    "Gailu hauetan, ireki Gehiago, aukeratu Itxi tiradera eta utzi eskudirua zeroan: {names}.",
+    "Gailu hauetan, ireki «Gehiago», aukeratu «Itxi tiradera» eta utzi eskudirua zeroan: {names}.",
   "printers.edit_printer": "Editatu inprimagailua",
   "printers.enable": "Gaitu",
   "printers.every_station": "Esleitu partida guztiei",
   "printers.every_station_body":
-    "Une honetan dituzun sukaldeko partida guztien tiketak inprimatuko ditu. Partida batetik kentzeko, editatu partida hori Sukaldeko partidak atalean.",
+    "Une honetan dituzun sukaldeko partida guztien tiketak inprimatuko ditu. Partida batetik kentzeko, editatu partida hori «Sukaldeko partidak» atalean.",
   "printers.every_station_dialog": "Esleitu partida guztiei…",
   "printers.every_station_done": "«{name}» sukaldeko partida guztiei esleitu zaie",
   "printers.every_station_heading": "«{name}» partida guztiei esleitu nahi diezu?",
@@ -457,7 +457,7 @@ export const basquePrinters = {
   "printers.name_with_transport": "{name} ({transport})",
   "printers.no_discovered": "Ez da inprimagailurik aurkitu.",
   "printers.no_printers": "Oraindik ez dago inprimagailurik.",
-  "printers.page_printer_added_here": "Zerbitzari nagusiaren bidez gehitua",
+  "printers.page_printer_added_here": "Waitron zerbitzari nagusiaren bidez gehitua",
   "printers.page_printer_lent": "Agente honek egiaztatu ezin izan duen bulegoko inprimagailua",
   "printers.page_printer_new_name": "Inprimagailu berriaren izena",
   "printers.page_printer_no_agent":
@@ -496,7 +496,7 @@ export const basquePrinters = {
   "printers.prints_venue_receipts": "Kontrol-paneleko tiketak",
   "printers.probe_action": "Konektatu",
   "printers.probe_found":
-    "Inprimagailuarekin konektatu da. Aukeratu Gehitu behean eta bidali proba-inprimaketa bat inprimagailua egiaztatzeko.",
+    "Inprimagailuarekin konektatu da. Aukeratu «Gehitu» behean eta bidali proba-inprimaketa bat inprimagailua egiaztatzeko.",
   "printers.probe_hint":
     "Inprimagailua beste sare batean badago, idatzi haren IP helbidea. Ohiko ataka 9100 da. Inprimatze-agenteek sare horretara konektatzeko aukera izan behar dute.",
   "printers.probe_host": "IP helbidea",
@@ -525,7 +525,7 @@ export const basquePrinters = {
   "printers.summary_could_not_connect": "Waitron ezin izan da inprimagailura konektatu",
   "printers.summary_failure": "{cause} {time}.",
   "printers.summary_printed": "Azken inprimatzea: {time}.",
-  "printers.summary_printed_box": "Azken inprimatzea zerbitzariaren bidez: {time}.",
+  "printers.summary_printed_box": "Azken inprimatzea Waitron zerbitzariaren bidez: {time}.",
   "printers.summary_printed_via": "Azken inprimatzea {agent} agentearen bidez: {time}.",
   "printers.summary_see_jobs": "Ikusi",
   "printers.summary_waiting": "{count} tiket daude zain.",

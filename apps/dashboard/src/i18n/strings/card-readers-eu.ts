@@ -20,9 +20,9 @@ export const basqueCardReaders = {
   "other_card_machines.remove_new": "Kendu datafono berria",
   "payments.add_reader": "Gehitu txartel-irakurgailu bat",
   "payments.add_reader_help":
-    "Hemen ageri dira zure hornitzailearen kontuko irakurgailuak. Aukeratu Gehitu irakurgailu baten ondoan Waitronen erabiltzeko.",
+    "Hemen ageri dira zure hornitzailearen kontuko irakurgailuak. Aukeratu «Gehitu» irakurgailu baten ondoan Waitronen erabiltzeko.",
   "payments.already_added": "Waitronen dago jada",
-  "payments.change_in_device_profiles": "Aldatu Gailuen profilak atalean",
+  "payments.change_in_device_profiles": "Aldatu «Gailuen profilak» atalean",
   "payments.choose_provider": "Aukeratu txartel bidezko ordainketen hornitzailea",
   "payments.connect_provider": "Konektatu txartel bidezko ordainketen hornitzaile bat",
   "payments.connect_provider_body":
@@ -86,7 +86,7 @@ export const basqueCardReaders = {
   "payments.reader_col_provider": "Hornitzailea",
   "payments.reader_col_status": "Egoera",
   "payments.reader_col_summary": "Txartel-irakurgailua",
-  "payments.reader_col_used_by": "Erabiltzaileak",
+  "payments.reader_col_used_by": "Erabiltzen duten gailuak",
   "payments.reader_from_profile_note": "gailuak bere profiletik hartzen du.",
   "payments.reader_holder": "Nork darama",
   "payments.reader_not_in_waitron": "oraindik ez dago Waitronen",
@@ -117,6 +117,6 @@ export const basqueCardReaders = {
     "{provider} hornitzaileak ez du ezabaketa baieztatu, eta {name} desaktibatuta dago.",
   "payments.serial": "Serie-zenbakia",
   "payments.simulator_banner":
-    "Txartel bidezko ordainketak simulatuak dira. Ez da benetako txartelik kargatzen.",
+    "Txartel bidezko ordainketak simulatuak dira. Ez da benetako txarteletan ezer kobratzen.",
   "payments.software": "Softwarea",
 } satisfies Partial<Record<StringKey, string>>;

@@ -182,8 +182,8 @@ const eu: Record<keyof typeof en, string> = {
   "payments.sumup.pairing_steps":
     "Solo gailuan, amaitu saioa eta ireki «Connections», gero «Cloud API» eta azkenik «Connect». Idatzi agertzen den kodea «Parekatze-kodea» eremuan. Parekatzean, modu autonomoa desaktibatzen da.",
   "payments.sumup.pair": "Parekatu",
-  "payments.sumup.pairing_in_progress": "Irakurgailuak berretsi zain…",
-  "payments.sumup.pairing_time_left": "Irakurgailuak berretsi zain… {time} geratzen da",
+  "payments.sumup.pairing_in_progress": "Irakurgailuaren berrespenaren zain…",
+  "payments.sumup.pairing_time_left": "Irakurgailuaren berrespenaren zain… {time} geratzen da",
   "payments.sumup.pairing_expired": "Parekatze-kodea iraungi da irakurgailuak berretsi aurretik.",
   "payments.sumup.pairing_failed": "Ezin izan da irakurgailua parekatu.",
   "payments.sumup.try_again": "Saiatu berriro",

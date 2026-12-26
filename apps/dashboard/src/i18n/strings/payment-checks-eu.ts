@@ -42,9 +42,9 @@ export const basquePaymentChecks = {
   "payments.backup.day": "Lokaleko egun naturala",
   "payments.backup.incomplete":
     "Alderaketa osatu gabe dago. Eguneko egiaztapen bat edo biak falta dira oraindik. Azken egiaztapena eguna amaitu ondoren egingo da, 01:00etan (UTC).",
-  "payments.backup.matched": "Bat datozen datafono independenteetako ordainketak",
+  "payments.backup.matched": "Bat datozen beste datafonoetako ordainketak",
   "payments.backup.recorded_unmatched": "Ez dago bat datorren kobrantzarik SumUpen",
-  "payments.backup.exceptions": "Egiaztatu beharreko datafono independenteetako ordainketak",
+  "payments.backup.exceptions": "Egiaztatu beharreko beste datafonoetako ordainketak",
   "payments.backup.ambiguous": "Hainbat erregistro bat etor daitezke",
   "payments.backup.unmatched": "Ez dago bat datorren sarrerarik Waitronen",
   "payments.backup.empty": "Ez dago ordainketarik alderaketa honetan.",
@@ -55,7 +55,7 @@ export const basquePaymentChecks = {
   "payments.backup.machine": "Datafonoa",
   "payments.backup.operation": "Eragiketa-zenbakia",
   "payments.backup.note":
-    "Datafono independenteetako ordainketak bat datoz zenbatekoa bera bada, eskupekoak barne, eta bien artean gehienez 30 minutu igaro badira. Alderaketak ez du ordainketarik aldatzen eta ez du itzulketarik bidaltzen.",
+    "Beste datafonoetako ordainketak bat datoz zenbatekoa bera bada, eskupekoak barne, eta bien artean gehienez 30 minutu igaro badira. Alderaketak ez du ordainketarik aldatzen eta ez du itzulketarik bidaltzen.",
   "payments.paired.title": "Parekatutako irakurgailuak",
   "payments.paired.time": "Ordua",
   "payments.paired.bill_number": "{number}. kontua",
@@ -97,7 +97,7 @@ export const basquePaymentChecks = {
     "Kobratuta: {captured} · Itzulita: {refunded} · Oraindik atxikita: {remaining}",
   "payments.partial.confirm": "Berretsi itzulketa osoa",
   "payments.partial.instructions":
-    "Lehenik, itzuli falta dena ({remaining}) hemen: {provider}. Ondoren, berretsi hemen. Waitronek hornitzailearen erregistroa egiaztatuko du eta kobratutako guztia itzulitakoan bakarrik askatuko du ordainketa. Ez da itzulketarik bidaliko, ezta salmentarik erregistratuko ere.",
+    "Lehenik, itzuli geratzen den zenbatekoa ({remaining}) hornitzailearen panelean: {provider}. Ondoren, berretsi hemen. Waitronek hornitzailearen erregistroa egiaztatuko du eta kobratutako guztia itzulitakoan bakarrik askatuko du ordainketa. Ez da itzulketarik bidaliko, ezta salmentarik erregistratuko ere.",
   "payments.partial.reference_missing":
     "Waitronek itzulketa bat erregistratu du hornitzailearen itzulketa-zenbakirik gabe. Ordainketa hau ezin da hemen askatu.",
   "payments.partial.released":
@@ -129,7 +129,7 @@ export const basquePaymentChecks = {
   "payments.held.load_failed": "Ezin izan dira atxikitako ordainketak kargatu.",
   "payments.abandoned.load_failed": "Ezin izan dira utzitako eskaeren itzulketak kargatu.",
   "payments.bill.refresh": "Freskatu zerrenda",
-  "payments.held.heading": "Atxikita: beste zenbateko bat ordaindu da",
+  "payments.held.heading": "Atxikita: hornitzaileak beste zenbateko bat ordaindu du",
   "payments.held.amounts":
     "Kobratuta: {amount} · {provider} hornitzaileak ordainduta: {providerAmount}",
   "payments.held.record": "Erregistratu emaitza",
@@ -153,7 +153,7 @@ export const basquePaymentChecks = {
   "payments.bill.state_attempting": "Irakurgailua ordainketa prozesatzen ari da oraindik",
   "payments.bill.state_failed": "Huts egin duela adierazi da. Hornitzailearen berrespena falta da.",
   "payments.bill.state_charged": "Kobrantza erregistratuta",
-  "payments.bill.state_started": "Hasiera",
+  "payments.bill.state_started": "Hasita",
   "payments.bill.state_missing": "Ez dago hornitzailearen erregistrorik",
   "payments.bill.sent_at": "Hornitzaileari bidalita",
   "payments.bill.not_sent": "Bidali gabe",
@@ -164,7 +164,7 @@ export const basquePaymentChecks = {
   "payments.bill.payment_ambiguous":
     "Hornitzailearen erantzunak ez du ordainketa honen emaitza argitzen.",
   "payments.bill.payment_copied":
-    "Zerbitzari honek ez du ordainketa honi buruzko hornitzailearen erregistrorik. Kontua larrialdiko aldaketa edo leheneratzea baino lehenagokoa da. Baliteke txartelari zenbatekoa kobratu izana.",
+    "Waitron zerbitzari honek ez du ordainketa honi buruzko hornitzailearen erregistrorik. Kontua larrialdiko aldaketa edo leheneratzea baino lehenagokoa da. Baliteke txartelean kobratu izana.",
   "payments.bill.refund_pending":
     "Hornitzaileak ez du itzulketa hau amaitu. Kontuak blokeatuta jarraitzen du.",
   "payments.bill.refund_not_found":
@@ -184,11 +184,11 @@ export const basquePaymentChecks = {
     "Egiaztatu hornitzailearen panelean ({order}) edo galdetu haren laguntza-zerbitzuari. Panel hutsak edo aldatu gabeko guztizkoak ez du emaitzarik berresten. Erregistratu hornitzaileak berresten duena bakarrik. Zure oharra eta arduradunaren PINa auditoretza-erregistroan gordeko dira.",
   "payments.bill.outcome": "Berretsitako emaitza",
   "payments.bill.choose_outcome": "Aukeratu emaitza",
-  "payments.bill.received_option": "Ordainketa jasota",
-  "payments.bill.completed_option": "Itzulketa eginda",
-  "payments.bill.failed_payment_option": "Ordainketa kobratu gabe",
-  "payments.bill.failed_refund_option": "Itzulketa egin gabe",
-  "payments.bill.note": "Hornitzailearen berrespenari buruzko oharra",
+  "payments.bill.received_option": "Ordainketa jaso da",
+  "payments.bill.completed_option": "Itzulketa egin da",
+  "payments.bill.failed_payment_option": "Ez da ordainketa kobratu",
+  "payments.bill.failed_refund_option": "Ez da itzulketa egin",
+  "payments.bill.note": "Hornitzailearen berrespen-oharra",
   "payments.bill.pin": "Arduradunaren PINa",
   "payments.bill.show_manager_pin": "Erakutsi arduradunaren PINa",
   "payments.bill.hide_manager_pin": "Ezkutatu arduradunaren PINa",

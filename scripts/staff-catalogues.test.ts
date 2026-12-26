@@ -4654,3 +4654,15 @@ it("distinguishes the missing record and warns before refunding in the Basque Su
   expect.soft(words["payments.backup.unmatched"]).toContain("Waitronen");
   expect.soft(words["payments.abandoned.unconfirmed"]).toContain("itzuli aurretik");
 });
+
+it("names each Basque bill outcome as a completed fact in both the choice and its confirmation", () => {
+  const words = dashboardCatalogues["eu-ES"]!;
+  for (const [choice, result] of [
+    ["received_option", "received"],
+    ["completed_option", "completed"],
+    ["failed_payment_option", "not_charged"],
+    ["failed_refund_option", "failed"],
+  ]) {
+    expect(words[`payments.bill.${choice}`]).toBe(words[`payments.bill.${result}`]?.split(".")[0]);
+  }
+});
