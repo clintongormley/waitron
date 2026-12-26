@@ -204,7 +204,8 @@ export async function moveOrderLines(
   if (source.length > 0) {
     const lineIds = source.map((line) => line.id);
     // One bound array keeps the source order even beyond SQLite's parameter limit.
-    // Unary + keeps SQLite from searching the whole source bill for each id.
+    // Unary + makes SQLite look each line up by its id; without it, it rescans
+    // the whole id list for every line on the source bill.
     const updated = tx.all<{ id: string }>(sql`
       update working_order_lines
       set working_order_id = ${toTabId}, line_no = ${base} + selected.key + 1
