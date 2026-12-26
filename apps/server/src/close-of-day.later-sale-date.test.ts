@@ -106,12 +106,16 @@ function saveCroquettes(venue: BillVenue, id: string) {
   );
 }
 
-/** Adds Croquettes to a table's bill, on hold. */
-function holdCroquettes(venue: BillVenue, tabId: string) {
-  const { partyId } = venue.db.get<{ partyId: string }>(
-    sql`select party_id as partyId from working_orders where id = ${tabId}`,
+/** Adds Croquettes to a table's bill, on hold, as if on the day it was opened: the till refuses a
+ * dish on an earlier day's bill. */
+async function holdCroquettes(venue: BillVenue, tabId: string) {
+  const { partyId, opened } = venue.db.get<{ partyId: string; opened: string }>(
+    sql`select party_id as partyId, trusted_opened_at as opened from working_orders
+      where id = ${tabId}`,
   )!;
-  return addDish(venue, { partyId, tabId }, venue.offerFor("Croquettes"));
+  openedAt(venue, tabId, new Date().toISOString());
+  await addDish(venue, { partyId, tabId }, venue.offerFor("Croquettes"));
+  openedAt(venue, tabId, opened);
 }
 
 /** Opens a correction giving back all 5.00 of the bill's only advance; the correction's id. */

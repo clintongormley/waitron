@@ -274,7 +274,8 @@ describe("a table bill issued after the business day it was opened in ended", ()
     openedAt(venue, id, MON_2200);
     await placeOrder(
       { ...deps, admission: testTradingAdmission() },
-      venue.cfg,
+      // A box whose time is not confirmed still sends an order opened on an earlier day.
+      { ...venue.cfg, clockUnconfirmed: () => true },
       id,
       venue.operatorId,
     );
