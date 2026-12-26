@@ -18,11 +18,7 @@ import { TillDiningSwitch } from "./screens/till-dining-switch.js";
 import { TablePrintStatus, noticesWithTablePrint } from "./state/table-print-status.js";
 import type { TableWarningAnswer } from "./state/warning-replies.js";
 import type { PayNotice, PaymentSlipAction } from "./widgets/pay-equipment.js";
-import {
-  TillDocumentDelivery,
-  type BillRefundAcknowledgment,
-  type HistoricalReceipt,
-} from "./screens/till-document-delivery.js";
+import { TillDocumentDelivery, type HistoricalReceipt } from "./screens/till-document-delivery.js";
 import { PageSignInRestore } from "./page-sign-in-restore.js";
 import {
   TableBillNavigation,
@@ -234,7 +230,7 @@ import "./widgets/dead-ends-dialog.js";
 import { payRefusalOf, type PayRefusal } from "./widgets/pay-refusal.js";
 import type { ReaderStopControl } from "./widgets/card-waiting.js";
 import "./widgets/bill-refund-dialog.js";
-import type { RefundableTender } from "./api/tender-refund-types.js";
+import type { RefundableTender, TenderRefundAcknowledgment } from "./api/tender-refund-types.js";
 import { refundMethodAllowed } from "./state/tender-refund.js";
 import "./widgets/cancel-credit-dialog.js";
 import "./widgets/dead-ends-section.js";
@@ -1605,7 +1601,7 @@ export class TillApp extends TillStartup {
   @state() private presentedPaying: PresentedPaying | null = null;
   @state() private findBillBusy = false;
   @state() private historicalReceipt: HistoricalReceipt | null = null;
-  @state() private billRefundAcknowledgment: BillRefundAcknowledgment | null = null;
+  @state() private billRefundAcknowledgment: TenderRefundAcknowledgment | null = null;
   @state() private refundableTenders: RefundableTender[] = [];
   /** Whether the receipt offers Give money back: read when its payments or windows change. */
   @state() private giveBackOffered = false;

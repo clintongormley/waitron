@@ -5,7 +5,8 @@ import type { PrintBillHost } from "./print-bill.js";
 import { focusAfterRefundApproval, focusAfterRefundView } from "./bill-refund-focus.js";
 import type { TableBillConflictsHost } from "./table-bill-conflicts.js";
 import type { TillNavigation } from "../till-navigation.js";
-import type { TillDocumentDelivery, BillRefundAcknowledgment } from "./till-document-delivery.js";
+import type { TenderRefundAcknowledgment } from "../api/tender-refund-types.js";
+import type { TillDocumentDelivery } from "./till-document-delivery.js";
 import { errorText } from "../widgets/counter-error-message.js";
 import { leavingSheet } from "../widgets/leaving-sheet.js";
 import { APPROVER_REFUSALS } from "../state/late-send.js";
@@ -58,6 +59,7 @@ import {
   refundIn,
   refundMessage,
   refundNoticeOf,
+  refundOnBill,
   refundApproval,
   refundParts,
   refundReceiptRequest,
@@ -377,7 +379,7 @@ export interface RefundHost {
   readonly loadGeneration: number;
   billPaying: BillPaying | null;
   billRefunding: BillRefunding | null;
-  billRefundAcknowledgment: BillRefundAcknowledgment | null;
+  billRefundAcknowledgment: TenderRefundAcknowledgment | null;
   refundApprovers: StaffMember[] | undefined;
   refundApproverError: ApproverRefusal | null;
   set billBalance(value: BillBalance);
@@ -438,6 +440,7 @@ export class BillRefunds {
       : html`
           <till-refund-acknowledgment
             slot="refund-acknowledgment"
+            fromPay
             .acknowledgment=${this.app.billRefundAcknowledgment}
             .error=${this.actions.errorKey === undefined ? "" : errorText(this.actions.errorKey, this.actions.tableMenus, this.actions.tables)}
             .busy=${this.app.documentDelivery.view.refundPrintBusy}
@@ -601,8 +604,7 @@ export class BillRefunds {
       const acknowledgment = await api.getTenderRefundAcknowledgment(refundId);
       if (!current() || !operation()) return;
       if (
-        acknowledgment.parent !== "bill" ||
-        acknowledgment.workingOrderId !== open.billId ||
+        !refundOnBill(open, acknowledgment) ||
         acknowledgment.refund.id !== refundId ||
         acknowledgment.refund.state !== "completed"
       )

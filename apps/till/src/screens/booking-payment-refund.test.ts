@@ -416,6 +416,37 @@ describe("in the payments of an unpaid bill", () => {
     await expect.poll(sent).toEqual([["booking", "8.00"]]);
   });
 
+  it.each([
+    ["Cash", "booking", "acme-sale", true],
+    ["Outside Waitron", "booking", "acme-sale", true],
+    ["Outside Waitron", "booking", "another-sale", false],
+    ["Cash", "guest", "table-sale", true],
+  ])("%s back on the %s payment, stored on %s: opens it %s", async (name, paid, saleId, opens) => {
+    const method = name === "Cash" ? "cash" : "outside_waitron";
+    const at = "2026-09-30T20:10:00Z";
+    const refund = { id: "r-1", state: "completed", appliedAmount: "8.00", tipAmount: "0.00" };
+    const refunds = [{ ...refund, paymentId: paid, method, createdAt: at, completedAt: at }];
+    const payments = [booked(), guestCash].map((p) => (p.id === paid ? { ...p, refunds } : p));
+    const { el, api } = await openPayments("2.00", { payments } as Partial<BillBalance>);
+    const receipt = { parent: "sale", issuer: {}, method, refund: { ...refunds[0], saleId } };
+    api.getTenderRefundAcknowledgment = vi.fn().mockResolvedValue(receipt);
+    api.reprintTenderRefund = vi.fn().mockResolvedValue(undefined);
+    inDialog(el, '[data-payment-refund-ack="r-1"]')!.click();
+    const view = () => el.shadowRoot!.querySelector("till-refund-acknowledgment")?.shadowRoot;
+    const errors = [...dialog(el)!.shadowRoot!.querySelectorAll("wt-form-actions")];
+    const failed = "The refund acknowledgment could not be opened.";
+    if (!opens) return expect.poll(() => errors.map(({ error }) => error)).toContain(failed);
+    await expect.poll(() => text(view()?.querySelector("article"))).toContain(name);
+    expect(text(view()!.querySelector("article"))).not.toContain("invoice is unchanged");
+    const buttons = () => [...view()!.querySelectorAll("wt-button")];
+    expect(buttons().map(text)).toEqual(["Print", "Back"]);
+    buttons()[0]!.click();
+    await expect.poll(() => buttons().map(text)).toEqual(["Back"]);
+    expect(api.reprintTenderRefund).toHaveBeenCalledExactlyOnceWith("r-1", undefined);
+    buttons()[0]!.click();
+    await expect.poll(view).toBeUndefined();
+  });
+
   it.each<[string, boolean, string, Partial<BillBalance>, Partial<BillPaymentView>]>([
     ["taken off a bill paid exactly", false, "10.00", { outstanding: "0.00" }, { takenOffBy }],
     ["taken off a bill with money to pay", false, "10.00", { outstanding: "5.00" }, { takenOffBy }],
