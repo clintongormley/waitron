@@ -117,6 +117,11 @@ export const galicianReadme: ReadmeWords = {
       use: "O local usa estes datos para dar conta das accións do persoal.",
       kept: ["O servidor elimina do historial a actividade de hai máis de 30 días."],
     },
+    "tips.json": {
+      holds:
+        "os períodos nos que participaches na repartición de propinas de cada departamento e a túa parte diaria en céntimos.",
+      use: "O local usa estas datas para calcular a túa parte das propinas.",
+    },
     "workforce-decisions.json": {
       holds:
         "as decisións que tomaches sobre ausencias, cambios de quenda e asistencia doutras persoas do persoal, coas referencias dos rexistros, os resultados e as horas das decisións. Tamén figuran os períodos do cadro de quendas que publicaches e cando o fixeches.",

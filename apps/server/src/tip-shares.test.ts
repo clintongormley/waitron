@@ -1,3 +1,7 @@
+import { WORKFORCE_ES_MIGRATIONS } from "@waitron/workforce-es";
+import { preparePersonalData } from "@waitron/module";
+import { ALL_MODULES } from "./modules.js";
+import { personalDataServerParts } from "./personal-data-export-api.js";
 import { Hono } from "hono";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { startManagementSession } from "@waitron/identity";
@@ -19,7 +23,9 @@ import { WORKFORCE_MIGRATIONS, saveTipChoice } from "@waitron/workforce";
 import { appendChainEntries } from "@waitron/workforce/test/fixtures.js";
 import * as tips from "./tip-shares.js";
 
-const suite = useVenueDb({ migrations: [CORE_MIGRATIONS, WORKFORCE_MIGRATIONS] });
+const suite = useVenueDb({
+  migrations: [CORE_MIGRATIONS, WORKFORCE_MIGRATIONS, WORKFORCE_ES_MIGRATIONS],
+});
 
 it("returns the payment tip and kept excess to their separate trading days' lists and hours", async () => {
   const { db } = suite;
@@ -153,6 +159,31 @@ it("returns the payment tip and kept excess to their separate trading days' list
       ).cash.tipTotal,
     ).toBe("-9.00");
   });
+
+  const parts = personalDataServerParts(ALL_MODULES, db).filter(({ part }) =>
+    part.files.includes("tips.json"),
+  );
+  const download = async (personId: string) => {
+    const build = await db.withWriteLock(() =>
+      preparePersonalData(db, parts, {
+        personId,
+        language: "en",
+        at: new Date("2026-08-07T12:00:00Z"),
+        timeZone: "Europe/Madrid",
+      }),
+    );
+    return build();
+  };
+  const [file] = await download(ana);
+  expect(file?.name).toBe("tips.json");
+  expect(JSON.parse(String(file!.content))).toEqual({
+    memberships: [{ department: "Deli", from: first, endsBefore: second }],
+    shares: [
+      { department: "Deli", businessDay: first, cents: 400 },
+      { department: "Deli", businessDay: returned, cents: -400 },
+    ],
+  });
+  expect(await download(await seedPerson(db))).toEqual([]);
 
   const app = new Hono();
   mountReportApi(app, { db, cfg: venue, venueLocale: "es-ES", workforceEnabled: true }, () => {});
