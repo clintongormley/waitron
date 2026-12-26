@@ -64,3 +64,25 @@ it.each(cases)("Payments box: $locale / $theme", async ({ theme, locale }) => {
     host.remove();
   }
 });
+
+it.each(["light", "dark"] as const)("department tip choices in %s", async (theme) => {
+  const { host } = await mountWidget<VenuePaymentsPanel>(
+    "dashboard-venue-payments-panel",
+    {
+      canConfigure: true,
+      api: {
+        getPaymentSettings: async () => ({ tipsEnabled: false, tipRates: [], revision: 1 }),
+        tipSharing: async () => ({
+          today: "2026-12-26",
+          people: [{ id: "p", displayName: "Ana" }],
+          departments: ["Bar", "Deli"].map((name) => ({ id: name, name, choice: null })),
+        }),
+      } as unknown as DashboardApi,
+    },
+    theme,
+  );
+  await page.getByRole("button", { name: /Deli/ }).click();
+  await page.getByRole("radio", { name: "Shared" }).click();
+  await expect.element(page.getByRole("combobox")).toBeVisible();
+  await expectNoA11yViolations(host);
+});

@@ -102,18 +102,31 @@ export class VenuePaymentsPanel extends LitElement {
         border-block-start: 1px solid var(--wt-color-border);
         padding-block-start: var(--wt-space-3);
       }
+      .sharing wt-menu-row {
+        --wt-menu-row-padding-start: 0;
+        --wt-menu-row-padding-end: 0;
+        --wt-menu-row-height: calc(var(--wt-tap-min) + var(--wt-space-3));
+      }
+      .sharing wt-menu-row + wt-menu-row {
+        border-block-start: 1px solid var(--wt-color-border);
+      }
+      .tip-fields wt-input {
+        max-inline-size: var(--wt-date-field-max-width);
+      }
       .tip-fields {
         display: grid;
-        gap: var(--wt-space-3);
+        padding-block-start: var(--wt-space-5);
+        gap: var(--wt-space-6);
         min-width: 0;
       }
+      wt-modal .tip-fields {
+        padding-block-start: var(--wt-space-3);
+      }
       .tip-method {
+        margin-block-start: calc(-1 * var(--wt-space-3));
         margin-inline-start: calc(var(--wt-space-4) + var(--wt-space-3));
         font-size: var(--wt-font-size-sm);
         color: var(--wt-color-text-muted);
-      }
-      .tip-method wt-segmented-control {
-        margin-block-start: var(--wt-space-1);
       }
       .sharing p {
         color: var(--wt-color-text-muted);
@@ -497,7 +510,7 @@ export class VenuePaymentsPanel extends LitElement {
   private renderDepartments(sharing: TipSharing) {
     const editor = this.editor;
     const action = saveActionState(this.#departmentScope);
-    return html`<div class="sharing tip-fields">
+    return html`<div class="sharing">
       <strong>${t("venue_settings.tip_sharing")}</strong>
       ${sharing.departments.map((d) => html`<wt-menu-row action chevron .label=${d.name} .value=${this.summary(d.choice)} ?disabled=${this.saving} @click=${() => this.#openDepartment(d)}></wt-menu-row>`)}
       ${
