@@ -42,7 +42,8 @@ A full invoice made by **Change customer** cannot be printed on a till with no p
 print failed or waits at a switched-off printer cannot be emailed from Find a bill (`isUndeliveredAdvance`,
 `apps/server/src/receipt-undelivered.ts`), nor can a guest's own full invoice whose print or email failed.
 A receipt nobody printed or emailed is listed only after a day, and never once it is 31 days old (`missedReceipts`,
-`apps/server/src/owed-receipts.ts`). After a restore, a receipt printed since the backup is listed too, and printing it
+`apps/server/src/owed-receipts.ts`), except one an old box returns, which is listed as soon as its records are back,
+whatever its age. After a restore, a receipt printed since the backup is listed too, and printing it
 gives a second original. A receipt emailed to a wrong address that accepted it can only be printed, as a copy.
 
 **Refund opened again after a lost answer** (left open by #7206). Another person, or the same one after signing out, is

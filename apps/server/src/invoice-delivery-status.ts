@@ -419,8 +419,7 @@ function untrackedReceiptOriginal(
 /**
  * The original attempt that was sent, else the newest original attempt; the `untracked` receipt
  * original ({@link untrackedReceiptOriginal}) counts as the oldest attempt, sent once printed. A
- * duplicate never counts, nor does a receipt attempt naming no print job: it records that the sale
- * was sent no way (`recordUnsentInvoiceDelivery`).
+ * duplicate never counts, nor does a receipt attempt naming no print job.
  */
 function originalWent(
   rows: readonly InvoiceDelivery[],

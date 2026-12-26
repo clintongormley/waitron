@@ -414,8 +414,9 @@ box is reset with `waitron.sh reset --force-production`. Correction
 is an internal authenticated API; it appends a corrective record on the main box’s own chain.
 The correction refuses a returned sale whose invoice lines did not travel (the whole-credit probe reported `sale.correction_lines_mismatch` on main at `febf58a351` after the probe supplied the department by hand, and on the A1308 os8 candidate).
 Sale lines, reprints and real-box qualification remain outside this cut. Reset-to-clean-setup is qualified; completed current-contract rejoin remains
-with A947 3b-6. The return compares stored row shapes without negotiating software versions;
-complete the return before upgrading either box to a different table layout.
+with A947 3b-6. The return compares stored row shapes without negotiating software versions.
+Complete it before upgrading either box to a different table layout, and never upgrade only the old box: since A2409
+its sales carry a `paper` field, which a main box on an earlier version refuses (run, 26 December 2026).
 
 Reports show a general notice, without identifying affected invoices or periods. **Bills from before a switch or restore**, on Handover intervals, marks a bill the old box was paid for and this box also invoiced (A1660 piece 4); acknowledgement, responsibility and resolution remain unplanned. A filing result held only by the old box is not applied to a record already on the new main; a late payment on an older box's sale whose invoice record the new main already holds is not included in this return. After an emergency switch, a bill the new main's copy still holds open may already have been sold by the old box. Staff are asked "Has this table paid?" first, and the box refuses Pay, Pay for items, Print bill, Left unpaid, Close as paid later, Reopen bill, cancelling a placed order, and moving dishes onto or off such a bill until they answer (A1660 piece 2). When this box holds the bill an old box's returned sale was sold on, the hand-back records that bill in `returned_sale_bills`, and a table bill still asking whose returned sale is ordinary, paid (settled, not credited away, and not closed as a deferred payment) and for the bill's total here closes by itself as paid on the old box, unless it has changed since an emergency switch first marked it (a dish added, sent, cancelled or changed, or a discount given or taken off, here), or a payment or refund under way, money held or dishes saved on a till without being sent keep it here (A1660 3b). A bill only a restore marked keeps asking. Every other copied bill keeps asking and is listed as **Not answered yet** on that list ([design](../superpowers/specs/2026-11-30-a1660-bills-after-emergency-switch-design.md)). An A802 correction's row and refund links do not travel (`invoice_corrections` and `invoice_correction_refunds` are not in the return), so cash an unfinished correction gave back arrives as ordinary refunds, and no correction on the new main can cover it.
 
@@ -770,6 +771,8 @@ dropped from the return with the F3, [design](../superpowers/specs/2026-11-28-co
 credit and full invoice ([plan](../superpowers/plans/2026-11-28-full-invoice-for-a-receipt.md) Task 4.4b, cleared by
 the watcher on 2026-11-28 11:07; not an owner decision). This supersedes the
 18:59 records-only boundary; it does not replay drawer, printing, stock or other live effects.
+2026-12-26: each returned sale can also bring one `invoice_deliveries` row saying how its paper or
+email went (A2409; the watcher, 25 December 23:32; not an owner decision).
 The watcher’s 2026-11-10 15:40 note records the owner’s “Approve all three (Recommended)” for
 bounded batches of at most 100 and exact-clash acceptance. The owner then said “Split it into two
 PRs” (watcher 19:30). The watcher cleared ordinary return/correction as PR1 at 19:45, with clashes

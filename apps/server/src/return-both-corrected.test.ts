@@ -411,10 +411,17 @@ describe.each(["receipt", "invoice"] as const)("what the old box did with a %s's
   }
 
   const GUEST = "guest@example.test";
-  const deliver = (box: BillVenue, id: string, medium: string, status: string, by = box.adminId) =>
+  const deliver = (
+    box: BillVenue,
+    id: string,
+    medium: string,
+    status: string,
+    by = box.adminId,
+    round = 9,
+  ) =>
     box.db.run(sql`insert into invoice_deliveries (id, sale_id, request_key, medium, designation,
         status, generation, recipient, person_id, created_at)
-      values (${randomUUID()}, ${id}, 'old', ${medium}, 'original', ${status}, 9,
+      values (${randomUUID()}, ${id}, ${"old" + round}, ${medium}, 'original', ${status}, ${round},
         ${medium === "email" ? GUEST : null}, ${by}, ${new Date().toISOString()})`);
 
   describe.each(["sale", "correction"] as const)("%s", (what) => {
@@ -433,13 +440,25 @@ describe.each(["receipt", "invoice"] as const)("what the old box did with a %s's
           select ${randomUUID()}, id, x'00', ${Number(kind === "receipt" && what === "sale")}, ${box.id}, 'done', ${new Date().toISOString()} from printers limit 1`);
       } else if (way === "email by new staff")
         deliver(box.venue, box.id, "email", "sent", await inTx(box.venue, (tx) => seedPerson(tx)));
-      else deliver(box.venue, box.id, way, "sent");
+      else {
+        if (way === "email") deliver(box.venue, box.id, way, "failed", box.venue.adminId, 8);
+        deliver(box.venue, box.id, way, "sent");
+      }
       expect(await after(box)).toEqual(["copy"]);
       expect(
-        box.spare.db.all(sql`select d.medium, d.status, d.recipient, p.status as person
+        box.spare.db
+          .all(sql`select d.request_key as key, d.medium, d.status, d.recipient, p.status as person
             from invoice_deliveries d left join persons p on p.id = d.person_id
             where d.sale_id = ${box.id} and d.generation = 1`),
-      ).toEqual([{ medium, status: "sent", recipient: medium === "email" ? GUEST : null, person }]);
+      ).toEqual([
+        {
+          key: `returned:${box.id}`,
+          medium,
+          status: "sent",
+          recipient: medium === "email" ? GUEST : null,
+          person,
+        },
+      ]);
     });
 
     it("never delivered there is listed as undelivered and prints as an original", async () => {
