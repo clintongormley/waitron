@@ -68,6 +68,8 @@ export const periodStepperStyles = css`
     text-wrap: balance;
   }
   .fixed-title-sizer {
+    max-inline-size: 100%;
+    overflow: clip;
     visibility: hidden;
   }
   .period-title-placeholder {

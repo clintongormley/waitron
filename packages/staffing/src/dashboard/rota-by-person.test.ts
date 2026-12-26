@@ -169,6 +169,10 @@ describe("the Rota by person", () => {
     expect(root.querySelector("button[data-shift], a[data-shift]")).toBeNull();
     expect(root.querySelector("[data-test=day-add]")).toBeNull();
   });
+  it("keeps the week controls within a 320px phone even with longer translated titles", async () => {
+    const { el } = await mount(false, "320px");
+    expect(el.scrollWidth).toBeLessThanOrEqual(el.clientWidth);
+  });
   it("at 390px Everyone's one day fits within the view", async () => {
     const { el, grid } = await mount(false, "390px");
     expect(grid.localName).toBe("rota-day");
