@@ -1,4 +1,5 @@
 import { billKey } from "./guest-first-order.js";
+import type { GuestTable } from "./guest-table.js";
 
 const visits = new WeakMap<HTMLElement, Promise<string | null>>();
 const refusals = new WeakMap<HTMLElement, string>();
@@ -36,14 +37,14 @@ async function scan(main: HTMLElement) {
   }
   const navigation = performance.getEntriesByType("navigation")[0] as
     PerformanceNavigationTiming | undefined;
+  const shared = location.pathname.startsWith("/_order/o/");
+  if (shared && navigation?.type !== "back_forward") refusals.set(main, "checkFailed");
   // Only a new navigation can join another party. An expired pass still belongs to this tab.
   if (navigation && navigation.type !== "navigate") {
     const saved = sessionStorage.getItem(key);
     if (saved || navigation.type !== "reload") return saved;
   }
   sessionStorage.removeItem(key);
-  const shared = location.pathname.startsWith("/_order/o/");
-  if (shared) refusals.set(main, "checkFailed");
   const response = await fetch("/_order/api/visits", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -51,11 +52,8 @@ async function scan(main: HTMLElement) {
   });
   if (shared && response.status === 401) refusals.set(main, "pay.pass.invalid");
   if (!response.ok) return null;
-  const { pass, table } = (await response.json()) as {
-    pass: string;
-    table: { bill: { billId: string } };
-  };
+  const { pass, table } = (await response.json()) as { pass: string; table: GuestTable };
   sessionStorage.setItem(key, pass);
-  if (shared) sessionStorage.setItem(billKey(), pass + ":" + table.bill.billId);
+  if (shared) sessionStorage.setItem(billKey(), pass + ":" + table.bill!.billId);
   return pass;
 }

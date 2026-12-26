@@ -47,7 +47,7 @@ export class GuestBillShare extends LitElement {
       .code {
         display: grid;
         place-items: center;
-        inline-size: min(272px, 100%);
+        inline-size: min(272px, 100%, 100dvh - 224px);
         aspect-ratio: 1;
         border-radius: var(--wt-radius-md);
         overflow: hidden;
@@ -75,17 +75,15 @@ export class GuestBillShare extends LitElement {
   @state() private code?: string | null;
   @state() private sendFailed = false;
   readonly #copies = new CopyFeedback(this);
-  #page?: ShadowRoot;
-
-  override connectedCallback(): void {
-    super.connectedCallback();
-    this.#page = this.getRootNode() as ShadowRoot;
-  }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    if (this.open) requestAnimationFrame(() => focusOrder(this.#page!));
+    if (!this.open) return;
     this.open = false;
+    requestAnimationFrame(() => {
+      const page = document.querySelector("customer-menu-page");
+      if (page) focusOrder(page.renderRoot);
+    });
   }
 
   protected override willUpdate(changed: PropertyValues): void {
@@ -100,12 +98,10 @@ export class GuestBillShare extends LitElement {
   }
 
   async #draw() {
-    const url = this.#url;
     this.code = undefined;
-    const code = await import("@waitron/shared/src/qr.js")
-      .then(({ qrSvg }) => qrSvg(url))
+    this.code = await import("@waitron/shared/src/qr.js")
+      .then(({ qrSvg }) => qrSvg(this.#url))
       .catch(() => null);
-    if (url === this.#url) this.code = code;
   }
 
   async #send() {
@@ -180,11 +176,5 @@ export class GuestBillShare extends LitElement {
             </wt-step-sheet>`
           : nothing
       }`;
-  }
-}
-
-declare global {
-  interface HTMLElementTagNameMap {
-    "guest-bill-share": GuestBillShare;
   }
 }

@@ -10,6 +10,7 @@ import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-tabs.js";
 import "@waitron/ui/src/components/wt-lozenge.js";
 import { html, nothing, type TemplateResult } from "lit";
+import { keyed } from "lit/directives/keyed.js";
 import { stringToCents, type guestMenuWords, type HardwareUnit } from "@waitron/shared";
 
 interface BillLabel {
@@ -331,14 +332,17 @@ export function heading(
   const billLabel = (bill: BillLabel) => text.billNumber!.replace("{n}", String(bill.number));
   const share =
     table?.bill?.link && !page.detail
-      ? html`<guest-bill-share
-          .link=${table.bill.link}
-          .table=${table.table.name}
-          .bill=${table.bill.name ?? billLabel(table.bill)}
-          .text=${text}
-        ></guest-bill-share>`
+      ? keyed(
+          table.bill.billId,
+          html`<guest-bill-share
+            .link=${table.bill.link}
+            .table=${table.table.name}
+            .bill=${table.bill.name ?? billLabel(table.bill)}
+            .text=${text}
+          ></guest-bill-share>`,
+        )
       : nothing;
-  const actions = (...buttons: (TemplateResult | typeof nothing)[]) =>
+  const actions = (...buttons: unknown[]) =>
     buttons.every((button) => button === nothing)
       ? nothing
       : html`<div class="bill-actions">${buttons}</div>`;
@@ -494,10 +498,10 @@ export function billRows(
 }
 
 export function focusOrder(root: ParentNode) {
-  root
+  const tab = root
     .querySelector("wt-tabs")
-    ?.shadowRoot?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
-    ?.focus();
+    ?.shadowRoot?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+  (tab ?? root.querySelector<HTMLElement>("header .menu-title"))?.focus();
 }
 
 export function showNoticeAtTop(

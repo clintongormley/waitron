@@ -1,39 +1,16 @@
 import "../src/customer-menu-page.js";
 import type { GuestTable } from "../src/guest-table.js";
-import type { CustomerMenuPage } from "../src/customer-menu-page.js";
 import { onTestFinished } from "vitest";
+import { published } from "./published-menu.js";
 
 export const LINK = "k".repeat(88) + "." + "s".repeat(43);
 
 /** The guest's page at Table 7 with Bill 2 open and its link to share. */
-export async function openSharedBill(
-  changes: Partial<GuestTable> = {},
-  appearance?: CustomerMenuPage["appearance"],
-) {
+export async function openSharedBill(changes: Partial<GuestTable> = {}) {
   const customer = document.createElement("customer-menu-page");
   const label = { billId: "b2", number: 2, name: null };
   Object.assign(customer, {
-    menu: {
-      name: "Lunch",
-      language: "en",
-      languages: ["en"],
-      members: [
-        {
-          kind: "product",
-          name: "Soup",
-          description: "Hot",
-          image: null,
-          price: { min: "7.50", max: "7.50" },
-          unit: "",
-          allergens: null,
-          dietary: [],
-          variants: [],
-          modifiers: [],
-        },
-      ],
-      ordering: { edition: "lunch", maxQuantity: 4 },
-    },
-    appearance,
+    menu: { ...published().menu, ordering: { edition: "lunch", maxQuantity: 4 } },
     place: "Table 7",
     table: {
       table: { name: "Table 7", area: "Terrace" },
@@ -46,9 +23,8 @@ export async function openSharedBill(
       ...changes,
     } satisfies GuestTable,
   });
-  const main = document.createElement("main");
+  const main = document.body.appendChild(document.createElement("main"));
   main.append(customer);
-  document.body.append(main);
   onTestFinished(() => main.remove());
   await customer.updateComplete;
   return customer;

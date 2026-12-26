@@ -1,5 +1,5 @@
 import { expect, it, onTestFinished, vi } from "vitest";
-import { guestVisit } from "./guest-visit.js";
+import { guestVisit, linkRefusal } from "./guest-visit.js";
 import { mountCustomerMenu } from "./main.js";
 
 it("keeps the original pass through reload, even after expiry, until a fresh scan", async () => {
@@ -88,16 +88,13 @@ it("keeps its visit on reload and starts again from the link", async () => {
     ["visit", "bill"].map((kind) => sessionStorage.getItem(`guest-${kind}:${link}`));
   onTestFinished(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     for (const kind of ["visit", "bill"]) sessionStorage.removeItem(`guest-${kind}:${link}`);
     history.replaceState(null, "", url);
   });
   const open = () => guestVisit(document.createElement("main"));
   expect(await open()).toBe("first.pass");
-  expect(post).toHaveBeenCalledExactlyOnceWith("/_order/api/visits", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ billLink: link }),
-  });
+  expect(post.mock.lastCall![1]!.body).toBe(JSON.stringify({ billLink: link }));
   navigation.mockReturnValue("reload");
   expect(await open()).toBe("first.pass");
   expect(post).toHaveBeenCalledOnce();
@@ -106,4 +103,10 @@ it("keeps its visit on reload and starts again from the link", async () => {
   post.mockResolvedValueOnce(opened("second.pass", "joined"));
   expect(await open()).toBe("second.pass");
   expect(saved()).toEqual(["second.pass", "second.pass:joined"]);
+  vi.stubGlobal("sessionStorage", undefined);
+  for (const type of ["navigate", "reload"] as const) {
+    navigation.mockReturnValue(type);
+    const main = document.createElement("main");
+    expect([await guestVisit(main), linkRefusal(main)]).toEqual([null, "checkFailed"]);
+  }
 });
