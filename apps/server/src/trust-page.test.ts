@@ -188,7 +188,7 @@ it.each([
   ["--wt-color-primary-text", "a { color: var(--wt-color-primary-text);"],
   ["--wt-color-focus", "a:focus-visible { outline: var(--wt-focus-ring);"],
   ["--wt-color-text-muted", ".note { color: var(--wt-color-text-muted);"],
-  ["--wt-color-danger", ".accent, .warning-words { color: var(--wt-color-danger); }"],
+  ["--wt-color-danger", ".warning-words { color: var(--wt-color-danger); }"],
 ])("keeps %s in step with the design tokens", (token, declaration) => {
   const html = renderTrustPage(base);
   expect(html).toContain(`${token}: ${pair(token)};`);

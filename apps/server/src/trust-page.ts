@@ -18,7 +18,7 @@ section { margin-block: var(--wt-space-6); }
 li { margin-block: var(--wt-space-2); }
 .note { color: var(--wt-color-text-muted); }
 .download-help code { white-space: nowrap; }
-.accent, .warning-words { color: var(--wt-color-danger); }
+.warning-words { color: var(--wt-color-danger); }
 .warning-words { font-weight: var(--wt-font-weight-bold); }
 .qr svg { max-inline-size: min(100%, 224px); block-size: auto; }
 summary:focus-visible { outline: var(--wt-focus-ring); outline-offset: var(--wt-focus-offset); }
