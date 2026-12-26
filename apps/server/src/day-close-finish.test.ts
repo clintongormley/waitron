@@ -14,6 +14,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { AppError, businessDayAt } from "@waitron/shared";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { computeDailyClose } from "@waitron/reporting";
+import { readBillBalance } from "./bill-balance.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { closeOfDayConfig } from "./close-of-day.js";
 import { freeTableAtClose } from "./day-close-finish.js";
