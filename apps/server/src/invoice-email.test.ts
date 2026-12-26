@@ -187,7 +187,25 @@ it("embeds a small logo beside the PDF and still sends without a readable image"
   })
     .png()
     .toBuffer();
-  const message = await composeInvoiceEmail({ document: fixture, logo: { bytes, framing } });
+  const message = await composeInvoiceEmail({
+    document: {
+      ...fixture,
+      duplicate: true,
+      issuer: { ...fixture.issuer, venueName: "Current Ltd" },
+      receiptHeader: { tradingName: "Corner Bistro", printTradingName: true },
+      result: {
+        ...fixture.result,
+        issuer: { ...fixture.result.issuer!, venueName: "Original Ltd" },
+      },
+    },
+    logo: { bytes, framing },
+    cloud: { timeZone: "Europe/Madrid", expiresAt: "2026-12-29T12:00:00Z" },
+    privacy: { privacyEmail: "privacy@example.test", privacyNoticeUrl: null, taxRecord: true },
+  });
+  expect(message.staffNotice).toMatchObject({
+    displayName: "Corner Bistro",
+    pdf: { issuerName: "Original Ltd", logo: message.attachments?.[1]?.content },
+  });
   expect(message.html).toContain("cid:logo@waitron");
   expect(message.attachments?.[0]?.contentType).toBe("application/pdf");
   const image = message.attachments?.[1];
@@ -204,7 +222,16 @@ it("embeds a small logo beside the PDF and still sends without a readable image"
   expect(pixels.every((channel) => channel === 255)).toBe(true);
   expect(message.html).toContain('width="120" height="36"');
   const small = await sampleImage({ width: 100, height: 20, format: "png" });
-  const compact = await composeInvoiceEmail({ document: fixture, logo: { bytes: small, framing } });
+  const compact = await composeInvoiceEmail({
+    document: { ...fixture, result: { ...fixture.result, invoiceType: "F2" } },
+    logo: { bytes: small, framing },
+    privacy: { privacyEmail: "privacy@example.test", privacyNoticeUrl: null, taxRecord: true },
+    cloud: { timeZone: "Europe/Madrid", expiresAt: "2026-12-29T12:00:00Z" },
+  });
+  expect(compact.staffNotice).toMatchObject({ pdf: { logo: compact.attachments?.[1]?.content } });
+  if (compact.staffNotice?.class !== "invoice") throw new Error("Missing receipt template");
+  expect(compact.staffNotice.facts).not.toHaveProperty("privacy");
+  expect(compact.staffNotice.pdf).not.toHaveProperty("issuerName");
   expect(compact.html).toContain('width="108" height="28"');
   const fallback = await composeInvoiceEmail({
     document: fixture,

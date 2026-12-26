@@ -22,6 +22,7 @@ export interface CloudEmailGrant {
   enabled: boolean;
   paid?: boolean;
   collectionMail?: boolean;
+  invoiceBranding?: boolean;
 }
 const record = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v === "object" && !Array.isArray(v);
@@ -66,7 +67,7 @@ export function rememberPaidEmailConfiguration(state: SavedCloudState, reply: un
   if (paid || state.paidEmailRelayEnabled !== undefined) state.paidEmailRelayEnabled = paid;
 }
 
-type DetachedEmailContent = { attachment: string };
+type DetachedEmailContent = { attachment: string; logo?: string };
 const emailRequestTooLarge = new Error("Email request exceeds the relay limit");
 
 async function emailExchange(
@@ -442,7 +443,7 @@ export type CloudStaffNotice = CloudEmailDetails &
           duplicate: boolean;
           privacy?: InvoiceEmailPrivacy;
         };
-        pdf: { filename: string; bytes: Buffer };
+        pdf: { filename: string; bytes: Buffer; issuerName?: string; logo?: Buffer };
       }
     | { class: "box_alert"; facts: CloudBoxAlertFacts }
     | { class: "certificate_reminder"; facts: FiscalCertificateReminder["notice"]["facts"] }
@@ -661,10 +662,21 @@ async function sendCloudMail(
     ...contentProof(pdf.bytes),
   };
   const content = pdf && { attachment: pdf.bytes.toString("base64") };
+  const branding = grant.invoiceBranding === true ? pdf : undefined;
+  let logo = branding?.logo;
+  if (logo && (!logo.length || logo.length > 98304)) logo = undefined;
+  let issuerName = branding?.issuerName?.trim();
+  if (
+    issuerName &&
+    ([...issuerName].length > 200 || /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}<>]/u.test(issuerName))
+  ) {
+    issuerName = undefined;
+    logo = undefined;
+  }
   const deadline = AbortSignal.timeout(30000);
   const stop = signal ? AbortSignal.any([signal, deadline]) : deadline;
   let revision = 0;
-  for (let submit = true; ; submit = false) {
+  for (let submit = true; ;) {
     try {
       const issuedAt = Date.now();
       const notice = "facts" in message;
@@ -677,6 +689,12 @@ async function sendCloudMail(
               grantRevision: grant.revision,
               ...template,
               ...(attachment && { attachment }),
+              ...(logo && { logo: contentProof(logo) }),
+              ...(issuerName &&
+                message.class === "invoice" &&
+                message.facts.privacy && {
+                  facts: { ...message.facts, privacy: { ...message.facts.privacy, issuerName } },
+                }),
               ...(typedRetry && { typedRetry: true }),
               ...(notice && {
                 expiresAt: new Date(
@@ -686,7 +704,7 @@ async function sendCloudMail(
             }
           : { version: 1, messageId },
       );
-      if (Buffer.byteLength(body) > 4096) return { status: submit ? "refused" : "unknown" };
+      if (Buffer.byteLength(body) > 4096) throw emailRequestTooLarge;
       const { response, value } = await emailExchange(
         state,
         submit ? "email-submit" : "email-status",
@@ -695,7 +713,9 @@ async function sendCloudMail(
         stop,
         undefined,
         issuedAt,
-        submit ? content : undefined,
+        submit && content
+          ? { ...content, ...(logo && { logo: logo.toString("base64") }) }
+          : undefined,
       );
       if (typedRetry)
         return response.ok ? retryReceipt(value, messageId) : retryRefusal(response, value);
@@ -728,8 +748,13 @@ async function sendCloudMail(
           { signal: stop },
         );
       }
+      submit = false;
     } catch (error) {
-      return { status: error === emailRequestTooLarge ? "refused" : "unknown" };
+      // The size sentinel is raised before fetch. Never resubmit after a delivery attempt.
+      if (error !== emailRequestTooLarge || !submit) return { status: "unknown" };
+      if (logo) logo = undefined;
+      else if (issuerName) issuerName = undefined;
+      else return { status: "refused" };
     }
   }
 }

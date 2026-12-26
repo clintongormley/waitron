@@ -198,8 +198,9 @@ prioridad. Así es como un departamento imprime una imagen distinta de la del re
 
 En papel se imprime el logotipo principal, nunca la versión para pantallas oscuras.
 
-Si usas tu propio servidor de correo, los correos de tickets y facturas llevan el logotipo del
-PDF adjunto. El logotipo de ticket del departamento tiene prioridad sobre el del tema en uso.
+Los correos de tickets y facturas pueden llevar el logotipo del PDF adjunto, tanto si salen por
+tu propio servidor de correo como por Waitron Cloud.
+El logotipo de ticket del departamento tiene prioridad sobre el del tema en uso.
 Con tu propio servidor de correo, el correo que avisa de que un pedido está listo, los que envían un código al personal y los avisos del servidor llevan el logotipo principal del tema en uso.
 
 Guardar un logotipo nuevo, quitarlo o poner otro tema en uso cambia lo que imprime el siguiente

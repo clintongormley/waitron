@@ -562,14 +562,16 @@ it("submits a signed 1 MiB invoice PDF and refuses a larger PDF before sending",
     facts: { invoiceNumber: "F/1", invoiceType: "F1", total: "12.00", duplicate: true },
     pdf: { filename: "F-1.pdf", bytes: pdf },
   };
+  let lastLogo: unknown;
   const submit = vi.fn();
   const f = await installationFixture(undefined, {
     email: async (v, _saved, _req, res, sent) => {
+      lastLogo = Reflect.get(sent, "logo");
       submit(JSON.parse(String(v[7])), sent.attachment, Buffer.byteLength(JSON.stringify(sent)));
       res.end(
         JSON.stringify({
           version: 1,
-          messageId: id,
+          messageId: JSON.parse(String(v[7])).messageId,
           state: "accepted",
           statusRevision: 1,
           expiresAt: payload.expiresAt,
@@ -623,6 +625,69 @@ it("submits a signed 1 MiB invoice PDF and refuses a larger PDF before sending",
       failureCode: "mail.relay_refused",
     });
     expect(submit).toHaveBeenCalledOnce();
+    const logo = Buffer.alloc(98304, 7);
+    const privacy = {
+      privacyEmail: "privacy@example.test",
+      privacyNoticeUrl: null,
+      taxRecord: true,
+    };
+    const branded = { ...authority, invoiceBranding: true };
+    async function deliver(
+      auth: typeof authority,
+      issuerName: string,
+      image = logo,
+      number = "F/1",
+    ) {
+      const invoice = {
+        ...payload,
+        facts: { ...payload.facts, invoiceNumber: number, privacy },
+        pdf: { ...payload.pdf, issuerName, logo: image },
+      };
+      expect(await f.client.sendEmail(auth, randomUUID(), invoice)).toEqual({ status: "sent" });
+      const [body, bytes] = submit.mock.lastCall!;
+      expect(bytes).toBe(pdf.toString("base64"));
+      return { privacy: body.facts.privacy, proof: body.logo, bytes: lastLogo };
+    }
+    const named = { ...privacy, issuerName: "Original Ltd" };
+    expect(await deliver(branded, named.issuerName)).toEqual({
+      privacy: named,
+      proof: { length: logo.length, sha256: createHash("sha256").update(logo).digest("hex") },
+      bytes: logo.toString("base64"),
+    });
+    expect(
+      await f.client.sendEmail(branded, randomUUID(), {
+        ...payload,
+        facts: { ...payload.facts, invoiceNumber: "X".repeat(4096) },
+      }),
+    ).toMatchObject({ status: "rejected" });
+    const room = 4096 - Buffer.byteLength(JSON.stringify(submit.mock.lastCall![0])) + 3;
+    expect(await deliver(branded, named.issuerName, logo, "X".repeat(room + 1))).toEqual({
+      privacy: named,
+    });
+    expect(await deliver(branded, "Y".repeat(200), logo, "X".repeat(room + 1))).toEqual({
+      privacy,
+    });
+    const saved = JSON.parse(await readFile(join(f.stateDir, "cloud/connection.json"), "utf8"));
+    saved.lifecycle.lease.payload = "x".repeat(35000);
+    expect(
+      await sendCloudEmail(saved, branded, randomUUID(), {
+        ...payload,
+        facts: { ...payload.facts, privacy },
+        pdf: { ...payload.pdf, logo, issuerName: named.issuerName },
+      }),
+    ).toEqual({ status: "sent" });
+    expect(lastLogo).toBeUndefined();
+    expect(submit.mock.lastCall![0].facts.privacy).toEqual(named);
+    expect(await deliver(authority, named.issuerName)).toEqual({ privacy });
+    expect(await deliver(branded, named.issuerName, Buffer.alloc(98305))).toEqual({
+      privacy: named,
+    });
+    const longest = "X".repeat(200);
+    expect((await deliver(branded, longest)).privacy.issuerName).toBe(longest);
+    for (const invalid of ["Bad\nName", "A <B>", "A\u00adB", "X".repeat(201)]) {
+      expect(await deliver(branded, invalid)).toEqual({ privacy });
+    }
+    expect(await deliver(branded, named.issuerName, Buffer.alloc(0))).toEqual({ privacy: named });
   } finally {
     await f.close();
   }

@@ -189,9 +189,9 @@ El logotip propi de la pestanya **Rebuts** del departament sempre té prioritat.
 pot imprimir una imatge diferent de la resta del local. Al paper sempre s’imprimix el logotip
 principal, mai la versió per a pantalles fosques.
 
-Si fas servir el teu propi servidor de correu, els correus de rebuts i factures porten el
-logotip del PDF adjunt. El logotip de rebut del departament té prioritat sobre el del tema en
-ús.
+Els correus de rebuts i factures poden portar el logotip del PDF adjunt, tant si ixen pel teu
+propi servidor de correu com per Waitron Cloud.
+El logotip de rebut del departament té prioritat sobre el del tema en ús.
 Amb el teu propi servidor de correu, el correu que avisa que una comanda està a punt, els que envien un codi al personal i els avisos del servidor porten el logotip principal del tema en ús.
 
 Canviar o traure el logotip i activar un altre tema afecta el pròxim rebut o factura, encara que
