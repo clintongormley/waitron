@@ -12,7 +12,9 @@
 
 After D779 lands, move only the text, formatting and layout for the kinds below into `ui-core/email` (estimate 1,250–1,800 lines moved, 250–400 new). Keep it browser-buildable. Both senders import it. Move only needed labels, never import country, fiscal or Node modules there. Keep database reads and PDF creation on the box. Complete missing Galician warnings, hours, attendance and privacy wording, and Valencian Ready for both senders. Lane P reviews the Galician and Valencian wording. Test the packed export against existing box examples in all five languages.
 
-Claude reviewed the draft. The watcher cleared the scope on 26 December 2026 at 01:52 CET (lane E, D784).
+Include lane J’s English and Spanish sentence about bills missing from the daily report (D787). Take lane P’s Catalan, Valencian and Galician translations from the A2425 wording review.
+
+Claude reviewed the draft. The watcher cleared the scope on 26 December 2026 at 01:52 CET (lane E, D784), added the daily report sentence at 04:41 and replaced only the PR 2 logo decision at 19:05.
 
 Add one line to `docs/developers/shared-pieces.md` — “Navigation — Dashboard and Cloud each draw their own frame. A1795’s exception is permanent because a shared frame would be larger (D781, measured 26 December 2026).”
 
@@ -37,9 +39,11 @@ files:
 
 `invitation`, `password_reset` (including PIN recovery), `email_change`, `email_changed`, `security_change`, `role_membership_changed`, `box_alert` (all codes), `certificate_reminder`, `attendance_question`, `monthly_hours_reminder`, `daily_report`, `invoice` (receipts, corrections and copies), `collection_ready`.
 
-Keep existing inputs (including Ready’s ca and gl). Accept en-GB, es-ES, ca-ES, ca-ES-valencia and gl-ES and use the selected tag for HTML lang. Accept a short plain-text greeting name and escape it when rendering. Accept invitation roles from a closed list. Cloud builds the staff privacy link from the verified address. Have `relay-smtp.ts` compose from revalidated facts, Cloud’s sender and verified links. Preserve PDF checks. Refuse logos, free text, subjects, bodies, HTML and arbitrary links from the box. Tell the owner in one line alongside the pictures that Cloud emails omit the restaurant logo and accept no free text from the box. Exclude Cloud’s own account mail and the box’s mail-server test.
+Keep existing inputs (including Ready’s ca and gl). Accept en-GB, es-ES, ca-ES, ca-ES-valencia and gl-ES and use the selected tag for HTML lang. Accept a short plain-text greeting name and escape it when rendering. Accept invitation roles from a closed list. Cloud builds the staff privacy link from the verified address. Have `relay-smtp.ts` compose from revalidated facts, Cloud’s sender and verified links. Preserve PDF checks. Keep D786’s checked logo and issuer on receipts, invoices, corrections and copies. Reject logo input for every other email. Refuse free text, subjects, bodies, HTML and arbitrary links from the box for all emails. Exclude Cloud’s own account mail and the box’s mail-server test.
 
-Test `relay-staff-notices`, `relay-paid-capture` and `relay-worker` against Mailpit for five-language parity, rejected inputs and unchanged attachments.
+**One line for the owner alongside the pictures** — “Cloud keeps the checked restaurant logo and issuer on receipts, invoices, corrections and copies. It accepts no logo from the box for other emails and no free text for any email.”
+
+Test `relay-staff-notices`, `relay-paid-capture` and `relay-worker` against Mailpit for five-language parity, rejected inputs and unchanged attachments. Check the missing bills sentence in all five languages. Check that receipts, invoices, corrections and copies retain D786’s checked logo and issuer, that every other email rejects logo input and that all emails reject free text from the box.
 
 ```text
 Land-check:
