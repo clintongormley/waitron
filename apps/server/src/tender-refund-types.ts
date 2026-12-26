@@ -36,6 +36,7 @@ export interface RefundableTender {
   manual: boolean;
   /** The provider was seen to have returned the whole payment (`returnedElsewhere`). */
   returned?: true;
+  cardOnly?: true;
 }
 
 export interface TenderRefundView {

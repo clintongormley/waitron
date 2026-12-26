@@ -1,3 +1,4 @@
+import { returnedCollection } from "./testing/returned-collection.js";
 import { billRefundFields } from "./testing/bill-payment-fixture.js";
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -5,6 +6,8 @@ import { eq, isNotNull } from "drizzle-orm";
 import {
   CORE_MIGRATIONS,
   handoverActivations,
+  collectionSchedule,
+  handoverPaymentDifferences,
   refunds,
   billPayments,
   invoiceSeries,
@@ -84,6 +87,7 @@ async function paid(
     settle?: boolean;
     total?: number;
     netApplied?: number;
+    collection?: boolean;
     captured?: number;
   } = {},
 ) {
@@ -93,6 +97,7 @@ async function paid(
           await store.db
             .insert(sales)
             .values({
+              workingOrderId: options.collection ? orderId : null,
               source: "device",
               deviceId: cfg.origin.deviceId,
               nodeId: cfg.nodeId,
@@ -136,8 +141,8 @@ async function paid(
     .values({
       saleId: sale!.id,
       method,
-      amount: (options.netApplied ?? 1000) + 100,
-      tipAmount: 100,
+      amount: (options.netApplied ?? 1000) + (options.collection ? 0 : 100),
+      tipAmount: options.collection ? 0 : 100,
       settledAt: AT,
       billPaymentId,
     })
@@ -888,3 +893,72 @@ describe("cash for a card payment the provider already lists as returned", () =>
     });
   });
 });
+
+it.each(["balance", "difference", "returned"])(
+  "checks the returned cancellation %s before permitting card repayment",
+  async (kind) => {
+    const db = store.db;
+    const target = await paid("card", {
+      collection: true,
+      provider: "sumup",
+      netApplied: 2500,
+      captured: 2500,
+    });
+    const { saleId, tenderId } = target;
+    const sourceNodeId = await seedNode(db);
+    const { operationId, finish } = await returnedCollection(
+      db,
+      sourceNodeId,
+      cfg.nodeId,
+      ACTOR.authorizedBy,
+    );
+    await db.insert(collectionSchedule).values({
+      orderId,
+      prepareAt: AT,
+      wantedAt: AT,
+      countedAt: AT,
+      cancelledAt: AT,
+      name: "Guest",
+      language: "en",
+      email: "guest@example.org",
+    });
+    await prior(target, { nodeId: sourceNodeId, appliedAmount: 200, providerStatus: "completed" });
+    const pending = await prior(target, {
+      nodeId: sourceNodeId,
+      appliedAmount: 2300,
+      state: "pending",
+      completedAt: null,
+    });
+    const attempt = (amount: string, cash = false) =>
+      reserve(
+        saleId,
+        request(tenderId, { appliedAmount: amount, ...(cash && { cashInstead: true }) }),
+      );
+    const blocked = { code: "tender.refunded_on_another_box" };
+    await expect(attempt("23.00")).rejects.toMatchObject(blocked);
+    if (kind === "difference")
+      await db
+        .insert(handoverPaymentDifferences)
+        .values({ operationId, saleId, differenceKey: "payment", oldBox: [], newBox: [] });
+    if (kind !== "balance") await finish();
+    await db
+      .update(refunds)
+      .set({
+        state: "failed",
+        failedAt: AT,
+        providerStatus: kind === "returned" ? "completed" : "failed",
+      })
+      .where(eq(refunds.id, pending.id));
+    await expect(attempt("23.00")).rejects.toMatchObject(blocked);
+    if (kind !== "balance") return;
+    await finish();
+    await expect(attempt("23.00", true)).rejects.toMatchObject(blocked);
+    await expect(attempt("25.00")).rejects.toMatchObject({
+      code: "tender.refund_exceeds_payment",
+      params: { applied: "23.00" },
+    });
+    await expect(attempt("23.00")).resolves.toMatchObject({
+      refund: { method: "card", appliedAmount: 2300, state: "pending" },
+    });
+  },
+);
