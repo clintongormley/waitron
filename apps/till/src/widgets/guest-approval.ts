@@ -118,10 +118,10 @@ export function guestApproval(
   const money = (cents: number) => formatMoney(centsToDecimal(cents), locale);
   const { previous, reasons } = order;
   return html`<wt-dialog
+    ${trackDialog()}
     class="guest-review"
     ${ref(guard)}
     .dismissOnBackdrop=${!busy}
-    ${trackDialog()}
     .open=${true}
     .heading=${order.table}
     fixed-heading
