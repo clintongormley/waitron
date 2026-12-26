@@ -122,6 +122,7 @@ describe("the alert on a bill the day close closed", () => {
       async () => {
         const party = await seatedWith(venue(), TORTE, TORTE);
         await addDish(venue(), party, venue().offerFor(TORTE), "hold");
+        ok(await printBill(venue(), party, party.tabId, true));
         return party.tabId;
       },
       {
@@ -169,7 +170,11 @@ describe("the alert on a bill the day close closed", () => {
     ],
     [
       "a Counter order was left unpaid, its dishes not named",
-      () => sentCounterOrder(venue(), counterZone, [TORTE]),
+      async () => {
+        const id = await sentCounterOrder(venue(), counterZone, [TORTE, "Octopus"]);
+        await storeCash(venue(), id, "20.00");
+        return id;
+      },
       OWING("18.00"),
     ],
   ])("is one row, saying so, when %s", async (_, setUp, parts) => {

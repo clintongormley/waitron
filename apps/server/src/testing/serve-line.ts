@@ -69,6 +69,14 @@ export function serveSent({ db }: { db: Database }, billId?: string): void {
     and not exists (select 1 from order_groups g where g.id = group_id and g.state = 'held')`);
 }
 
+/** Marks a Counter order's dishes served, as those of a table's bill moved to the Counter can be: with
+ * no money held, the day close charges only those. */
+export function markServedAtTable({ db }: { db: Database }, id: string): void {
+  db.run(
+    sql`update working_order_lines set served_quantity = quantity where working_order_id = ${id}`,
+  );
+}
+
 /** Fire every line of the bill, as `tables.test.ts` fires `openTab`'s lines: only work the waiter
  * has asked for can be served. */
 export async function fireAll(

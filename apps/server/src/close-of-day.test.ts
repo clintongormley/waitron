@@ -104,6 +104,7 @@ import {
 import { offerProducts } from "./testing/zone-offers.js";
 import { zeroBillHoldingMoney } from "./testing/zero-bill-holding-money.js";
 import { parkOrder } from "./working-order-open.js";
+import { serveSent } from "./testing/serve-line.js";
 import "./errors.js";
 
 const inFlightCheck = vi.hoisted(() => ({ refusal: undefined as Error | undefined }));
@@ -167,6 +168,7 @@ function deps() {
 }
 
 function close(billId: string, at: CloseOfDayRule = rule, log?: Logger) {
+  serveSent(venue, billId);
   return withTransaction(venue.db, (tx) =>
     issueBillAtClose(tx, { ...deps(), log }, closeOfDayConfig(venue.cfg), billId, at),
   );
@@ -839,8 +841,9 @@ describe("issueBillAtClose", () => {
     expect(owedOn(party.tabId)).toBe("25.00");
   });
 
-  it("charges a dish never marked served", async () => {
+  it("charges a dish never marked served on a bill holding money", async () => {
     const party = await seatedWith(venue, "Red wine bottle", TORTE);
+    await storeCash(venue, party.tabId, "5.00");
 
     expect(await close(party.tabId)).toMatchObject({ kind: "issued" });
     expect(await salesOf(party.tabId)).toMatchObject([{ total: 4800 }]);
@@ -972,6 +975,7 @@ describe("issueBillAtClose", () => {
   it("issues and settles a €0.00 bill", async () => {
     const party = await seatedWith(venue, "Red wine bottle");
     await seedGivenAwayLine(venue, party.tabId, 1);
+    expect((await serve(venue, party, party.tabId)).status).toBe(200);
 
     expect(await close(party.tabId)).toMatchObject({ kind: "issued" });
 
@@ -980,7 +984,6 @@ describe("issueBillAtClose", () => {
     expect(
       venue.db.all(sql`select closed_at as at from parties where id = ${party.partyId}`),
     ).toEqual([{ at: null }]);
-    expect((await serve(venue, party, party.tabId)).status).toBe(200);
     await finishTable(venue, party);
     const detail = await inTx(venue, (tx) => readOrderDetail(tx, party.tabId, "all", false));
     expect(detail.party?.closedBy).toBe("Anna");
@@ -1287,21 +1290,10 @@ describe("issueBillAtClose", () => {
       expect(await drawerJobs(venue)).toBe(drawers);
     });
 
-    it("is issued once at 0.00 when it comes to nothing and took no payment", async () => {
-      const id = await sentCounterOrder(venue, sendFirst, [TORTE], { givenAway: [1] });
-      const records = fiscalRecordCount(venue);
-
-      expect(await close(id)).toMatchObject({ kind: "issued" });
-      expect(await close(id)).toEqual({ kind: "not_due" });
-
-      expect(filedOf(venue, id)).toMatchObject([{ total: 0, tendered: 0 }]);
-      expect(fiscalRecordCount(venue)).toBe(records + 1);
-      expect(await statusOf(venue, id)).toBe("settled");
-    });
-
-    async function freeTableBillMovedToCounter(name: string): Promise<string> {
+    async function freeTableBillMovedToCounter(name: string, served = true): Promise<string> {
       const { tabId, partyId } = await seatedWith(venue, name);
       await seedGivenAwayLine(venue, tabId, 1);
+      if (served) serveSent(venue, tabId);
       const path = `/api/bills/${tabId}/move`;
       const body = await observedBillActionBody(venue.db, path, {
         to: { counter: { zoneId: sendFirst } },
@@ -1315,7 +1307,7 @@ describe("issueBillAtClose", () => {
       return tabId;
     }
 
-    it("is issued once at 0.00 when it is a free table bill moved to the Counter", async () => {
+    it("is issued once at 0.00 when it is a free table bill, its dish served, moved to the Counter", async () => {
       const tabId = await freeTableBillMovedToCounter(TORTE);
 
       expect(await close(tabId)).toMatchObject({ kind: "issued" });
@@ -1326,7 +1318,7 @@ describe("issueBillAtClose", () => {
       expect(collectedAt(venue, tabId)).not.toBeNull();
     });
 
-    it("is issued once at 0.00 when its only dish was sent at a table and no station makes it", async () => {
+    it("is issued once at 0.00 when its only dish was served at a table and no station makes it", async () => {
       await inTx(venue, async (tx) => {
         const [item] = await tx
           .select({ productId: menuItems.productId })
@@ -1346,7 +1338,7 @@ describe("issueBillAtClose", () => {
       expect(await statusOf(venue, tabId)).toBe("settled");
     });
 
-    it("leaves the Counter's waiting list at 0.00 when it is issued", async () => {
+    it("leaves the Counter's waiting list at 0.00 when it is ended", async () => {
       const id = await sentCounterOrder(venue, sendFirst, [TORTE], { givenAway: [1] });
       const waiting = async () => {
         const list = await send(venue.app, venue.cookie, "GET", "/api/orders/counter-waiting");
@@ -1354,10 +1346,9 @@ describe("issueBillAtClose", () => {
       };
       expect(await waiting()).toMatchObject({ status: "placed", canHandOver: false });
 
-      expect(await close(id)).toMatchObject({ kind: "issued" });
+      expect(await close(id)).toEqual({ kind: "empty_ended" });
 
       expect(await waiting()).toBeUndefined();
-      expect(collectedAt(venue, id)).not.toBeNull();
     });
 
     it("is issued and left unpaid while it owes, and waits for a pending card", async () => {
@@ -1375,17 +1366,20 @@ describe("issueBillAtClose", () => {
       for (const id of [partPaid, cardWaiting]) expect(await statusOf(venue, id)).toBe("placed");
     });
 
-    it("is closed at 0.00 when it took no payment: a receipt if sent, ended if not", async () => {
+    it("is ended at 0.00 when it took no payment and nothing was served, sent or not, filing nothing", async () => {
       const sent = await sentCounterOrder(venue, sendFirst, [TORTE], { givenAway: [1] });
       const unsent = await heldCounterOrder(venue, sendFirst, [TORTE]);
       await seedGivenAwayLine(venue, unsent, 1);
+      const moved = await freeTableBillMovedToCounter(TORTE, false);
+      const records = fiscalRecordCount(venue);
 
-      expect(await close(sent)).toMatchObject({ kind: "issued" });
-      expect(filedOf(venue, sent)).toMatchObject([{ total: 0 }]);
-      expect(await statusOf(venue, sent)).toBe("settled");
-      expect(await close(unsent)).toEqual({ kind: "empty_ended" });
-      expect(filedOf(venue, unsent)).toEqual([]);
-      expect(await statusOf(venue, unsent)).toBe("abandoned");
+      for (const id of [sent, unsent, moved]) {
+        expect(await close(id)).toEqual({ kind: "empty_ended" });
+        expect(await close(id)).toEqual({ kind: "not_due" });
+        expect(filedOf(venue, id)).toEqual([]);
+        expect(await statusOf(venue, id)).toBe("abandoned");
+      }
+      expect(fiscalRecordCount(venue)).toBe(records);
     });
   });
 
@@ -1477,9 +1471,9 @@ describe("issueBillAtClose", () => {
   });
 
   it.each([
-    ["a paid", "18.00"],
-    ["an unpaid", undefined],
-  ])("leaves %s order for a later day, and issues it once its day has passed", async (_, cash) => {
+    ["a paid", "18.00", "issued"],
+    ["an unpaid", undefined, "empty_ended"],
+  ])("leaves %s order for a later day until its day has passed", async (_, cash, kind) => {
     const id = await sentCounterOrder(venue, sendFirst, [TORTE]);
     if (cash !== undefined) await storeCash(venue, id, cash);
     const wanted = rule.dayStartedAt.toISOString();
@@ -1497,7 +1491,7 @@ describe("issueBillAtClose", () => {
 
     const before = new Date(rule.dayStartedAt.getTime() - 1).toISOString();
     venue.db.run(sql`update collection_schedule set wanted_at = ${before} where order_id = ${id}`);
-    expect(await close(id)).toMatchObject({ kind: "issued" });
+    expect(await close(id)).toMatchObject({ kind });
   });
 
   describe("a dish the kitchen was never given", () => {
@@ -1781,7 +1775,7 @@ describe("issueBillAtClose", () => {
     });
   });
 
-  it("issues a Counter order not handed over, and leaves it unpaid", async () => {
+  it("cancels an unpaid Counter order, filing nothing", async () => {
     const id = randomUUID();
     const orderDeps = { db: venue.db, backend: venue.backend, clock: venue.clock };
     await parkOrder(orderDeps, venue.cfg, {
@@ -1798,12 +1792,12 @@ describe("issueBillAtClose", () => {
     );
     const records = fiscalRecordCount(venue);
 
-    expect(await close(id)).toMatchObject({ kind: "issued" });
+    expect(await close(id)).toEqual({ kind: "empty_ended" });
 
-    expect(await salesOf(id)).toMatchObject([{ total: 1800, source: "business_day_close" }]);
-    expect(fiscalRecordCount(venue)).toBe(records + 1);
-    expect(leftUnpaid(id)).toEqual([{ amount: 1800 }]);
-    expect(await statusOf(venue, id)).toBe("placed");
+    expect(await salesOf(id)).toEqual([]);
+    expect(fiscalRecordCount(venue)).toBe(records);
+    expect(leftUnpaid(id)).toEqual([]);
+    expect(await statusOf(venue, id)).toBe("abandoned");
   });
 
   describe("leaves alone, writing nothing", () => {

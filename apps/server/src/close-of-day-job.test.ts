@@ -55,7 +55,7 @@ import { filedOf, sentCounterOrder } from "./testing/exactly-paid-fixture.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { parkOrder } from "./working-order-open.js";
-import { serveSent } from "./testing/serve-line.js";
+import { markServedAtTable, serveSent } from "./testing/serve-line.js";
 import "./errors.js";
 
 const refused = vi.hoisted(() => new Map<string, Error>());
@@ -330,6 +330,7 @@ describe("bills.close_of_day", () => {
       offerProducts(tx, { zone: "counter", paidWhen: "ticket_then_pay" }),
     );
     const id = await sentCounterOrder(venue, zoneId, [TORTE], { givenAway: [1] });
+    markServedAtTable(venue, id);
     const payment = await strandedPending(venue, id, 1800);
     const definition = job();
     at = day(0).endAt + 60_000;

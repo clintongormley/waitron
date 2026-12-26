@@ -53,6 +53,8 @@ import { deliverDayCloseReceipt } from "./receipt-undelivered.js";
 import { latestAcceptance } from "./sale-day.js";
 import { readIssuedSales } from "./sale-due.js";
 import { refuseBillPaymentInFlight, settleIssuedOrder } from "./till-sale.js";
+import { sentCounterOrderWithoutReceipt } from "./sent-order-open.js";
+import { servedOrCharged } from "./served-dishes.js";
 import type { TradingAdmission } from "./trading-admission.js";
 import type { SaleOriginConfig, TradingContext } from "./trading-context.js";
 import { handOverOrder, markOrderPlaced } from "./working-order-counter.js";
@@ -135,10 +137,10 @@ export function closeOfDayConfig(base: TradingContext): SaleOriginConfig {
 }
 
 /**
- * Takes a bill's dishes never sent to the kitchen off it at the end of the business day, then issues
- * its ticket for the rest, paid or not, as Print the bill does, but sending nothing to the kitchen,
- * its receipt going by {@link deliverDayCloseReceipt}, and marks one that still owes left unpaid
- * ({@link leaveOwing}). A bill with no dish, or left with none, files nothing: its unsent basket is
+ * Takes a bill's dishes never sent to the kitchen off it at the end of the business day, every
+ * unserved dish when it holds no money, then issues its ticket for the rest, paid or not, as Print
+ * the bill does, but sending nothing to the kitchen, its receipt going by
+ * {@link deliverDayCloseReceipt}, and marks one that still owes left unpaid ({@link leaveOwing}). A bill left with nothing to charge files nothing: its unsent basket is
  * discarded and it ends, or settles when it holds money or a tip. A bill below its advances is
  * issued at 0.00, they taking off no more than it comes to. Refuses while its money is moving. The
  * caller undoes what a refusal leaves written.
@@ -160,17 +162,23 @@ export async function issueBillAtClose(
   const paidOnAccount = await readBillAdvances(tx, [billId]);
   if (paidOnAccount.credits.has(billId)) await refuseWhileAdvanceCorrectionOpen(tx, billId);
   const paid = await readHeld(tx, [billId], paidOnAccount);
-  const takenOff = await cancelHeldDishes(tx, cfg, billId);
-  const lines = await tx.$count(workingOrderLines, eq(workingOrderLines.workingOrderId, billId));
+  const holdsNothing =
+    settlingPayments(paid).length === 0 &&
+    compareDecimal(advancesTakenOff(paidOnAccount, billId), ZERO) === 0;
+  // The database keeps every dish on an order placed at the Counter and since moved to a table.
+  const canTakeOff =
+    bill.status === "open" || (await sentCounterOrderWithoutReceipt(tx, billId, bill));
+  const charged = holdsNothing ? await servedOrCharged(tx, billId) : undefined;
+  const takenOff = await cancelHeldDishes(tx, cfg, billId, canTakeOff ? charged : undefined);
+  const lines =
+    charged?.length ??
+    (await tx.$count(workingOrderLines, eq(workingOrderLines.workingOrderId, billId)));
   const figures = await readBillFigures(tx, billId, paidOnAccount);
   const below = compareDecimal(figures.due, ZERO) < 0;
   const due = below ? ZERO : figures.due;
   const advances = below ? advancesWithin(paidOnAccount, billId, figures.meal) : paidOnAccount;
   const owed = stillOwedOf(paid, billId, due);
   const standing = issuedBillStanding(due, owed);
-  const holdsNothing =
-    settlingPayments(paid).length === 0 &&
-    compareDecimal(advancesTakenOff(paidOnAccount, billId), ZERO) === 0;
   if (standing === "overpaid") {
     await setAside(tx, await excessPayments(tx, billId, paid, overpaidBy(owed)!));
   }
@@ -178,7 +186,7 @@ export async function issueBillAtClose(
     await discardDayCloseDraft(tx, billId);
     if (holdsNothing) await abandonBill(tx, billId);
     else await settleEmptyBill(tx, billId, settledAt.toISOString(), false, deps.log);
-    await finishPaidBill(tx, cfg, billId, bill);
+    if (!holdsNothing || bill.partyId !== null) await finishPaidBill(tx, cfg, billId, bill);
     await leaveOwing(tx, deps, cfg, billId, takenOff);
     return { kind: holdsNothing ? "empty_ended" : "closed_empty" };
   }

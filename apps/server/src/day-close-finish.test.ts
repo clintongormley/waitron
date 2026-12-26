@@ -57,6 +57,7 @@ import { offerProducts } from "./testing/zone-offers.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { listCounterWaiting } from "./working-order-counter.js";
 import { listStationQueue } from "./working-order-station-queue.js";
+import { serveSent } from "./testing/serve-line.js";
 import "./errors.js";
 
 let advanceVenue: AdvanceVenue;
@@ -90,9 +91,11 @@ async function closeDay(emailing = false) {
   expect(await (await job(emailing)).pass()).toBeNull();
 }
 
-/** A table with an Octopus (20.00) sent and Croquettes (10.00) on hold. */
-async function heldCroquettes() {
+/** A table with an Octopus (20.00) sent, and served unless told, and Croquettes (10.00) on
+ * hold. */
+async function heldCroquettes(served = true) {
   const party = await seatedWith(venue(), "Octopus");
+  if (served) serveSent(venue(), party.tabId);
   await addDish(venue(), party, venue().offerFor("Croquettes"), "hold");
   return party;
 }
@@ -187,13 +190,6 @@ describe("the day close on a bill still owing", () => {
       [3000],
       2500,
       "25.00",
-    ],
-    [
-      "a sent Counter order",
-      () => sentCounterOrder(venue(), counterZone, [TORTE]),
-      [1800],
-      1800,
-      "18.00",
     ],
     [
       "a sent Counter order that paid 5.00",
@@ -369,6 +365,7 @@ it("does not leave unpaid a source bill opened and reopened today, whose dish an
   const app = appAt({ ...clock, now: () => ({ ...clock.now(), instant: at }) });
   ok(await reopenInPlace(venue(), party.tabId, { app, approver: settled.ADMIN_PIN() }));
   const older = await moveToNewBill(party.tabId);
+  serveSent(venue(), older);
   venue().db
     .run(sql`update working_orders set trusted_opened_at = ${rule.dayStartedAt.toISOString()}
     where id = ${party.tabId}`);
@@ -385,6 +382,7 @@ it("does not leave unpaid a source bill opened and reopened today, whose dish an
 
 it.each<[string, () => Promise<string>]>([
   ["never sent", () => heldCounterOrder(venue(), counterZone, [TORTE])],
+  ["sent", () => sentCounterOrder(venue(), counterZone, [TORTE])],
   [
     "left with no dish",
     async () => {
@@ -427,6 +425,7 @@ it.each<[string, () => Promise<unknown>]>([
   await storeCash(venue(), overpaid, "30.00");
   const printed = await printedHeld("25.00");
   const counter = await sentCounterOrder(venue(), counterZone, [TORTE]);
+  await storeCash(venue(), counter, "5.00");
   const { tabId: changed } = await settled.settledCardBill();
   await settled.reopenedWithDiscount(changed);
 
@@ -455,7 +454,8 @@ it("closes a bill though the box's log file cannot be written", async () => {
 });
 
 it("takes a dish the kitchen started off its screens and leaves it on the bill", async () => {
-  const { tabId } = await seatedWith(venue(), "Octopus");
+  const { tabId, partyId } = await seatedWith(venue(), "Octopus");
+  ok(await printBill(venue(), { partyId }, tabId, true));
   const [item] = await venue()
     .db.select({ id: ticketItems.id, stationId: ticketItems.stationId })
     .from(ticketItems)
@@ -833,6 +833,7 @@ describe("the table of a bill the day close is done with", () => {
       }),
     );
     expect(partyRow(into.partyId)).toEqual({ ...TAKEN, tables: 2 });
+    serveSent(venue(), into.tabId);
 
     await closeDay();
 
@@ -1060,7 +1061,7 @@ describe("a bill staff cancelled while it held the guest's money", () => {
     method = "cash" as "cash" | "card",
     tip = "0.00",
   } = {}): Promise<Cancelled> {
-    const party = held ? await heldCroquettes() : await seatedWith(venue(), "Octopus");
+    const party = held ? await heldCroquettes(false) : await seatedWith(venue(), "Octopus");
     if (printed) ok(await printBill(venue(), party, party.tabId, true));
     const paymentId = await takeContribution(venue(), party.tabId, "5.00", { method, tip });
     await cancel(party.tabId);

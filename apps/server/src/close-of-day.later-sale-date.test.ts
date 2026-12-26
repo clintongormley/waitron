@@ -40,6 +40,7 @@ import {
 } from "./testing/exactly-paid-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { listCounterWaiting } from "./working-order-counter.js";
+import { markServedAtTable, serveSent } from "./testing/serve-line.js";
 import "./errors.js";
 
 // The area's dine-in rate: 21%, and 10% from Wednesday 18 March 2026.
@@ -83,6 +84,7 @@ async function mondayBill(venue: BillVenue, ...dishes: string[]): Promise<string
 }
 
 function closeAt(venue: BillVenue, billId: string, at: string, dayStartedAt: string) {
+  serveSent(venue, billId);
   return withTransaction(venue.db, async (tx) =>
     issueBillAtClose(
       tx,
@@ -242,7 +244,8 @@ describe("a close-of-day ticket's sale date", () => {
         opened: MON_2200,
         givenAway: paid === null ? [1] : [],
       });
-      if (paid !== null) await storeCash(venue, id, paid, MON_2230);
+      if (paid === null) markServedAtTable(venue, id);
+      else await storeCash(venue, id, paid, MON_2230);
 
       expect((await closeAt(venue, id, at, dayStartedAt)).kind).toBe("issued");
 
@@ -376,7 +379,8 @@ describe("a close-of-day ticket's sale date", () => {
           opened: MON_2200,
           givenAway: advance === null ? [1] : [],
         });
-        if (advance !== null) {
+        if (advance === null) markServedAtTable(venue, id);
+        else {
           const app = venue.appAt(clockAt(MON_2230));
           await takeCashContribution({ ...venue, app }, id, advance, true);
           await holdTenPercent(venue, complaint, id);
@@ -566,28 +570,22 @@ describe("a sent Counter order at 0.00 that took a payment", () => {
     return { venue, id };
   }
 
-  async function expectIssuedOnce(venue: BillVenue, id: string): Promise<void> {
+  async function expectCancelled(venue: BillVenue, id: string): Promise<void> {
     expect(await statusOf(venue, id)).toBe("placed");
-    expect((await closeAt(venue, id, THU_1200, THU_0500)).kind).toBe("issued");
+    expect(await closeAt(venue, id, THU_1200, THU_0500)).toEqual({ kind: "empty_ended" });
     expect(await closeAt(venue, id, THU_1200, THU_0500)).toEqual({ kind: "not_due" });
-    expect(filedOf(venue, id)).toMatchObject([
-      { total: 0, tendered: 0, operationDate: "2026-03-17", issueDate: "2026-03-19" },
-    ]);
-    expect(await statusOf(venue, id)).toBe("settled");
-    expect(collectedAt(venue, id)).not.toBeNull();
+    expect(filedOf(venue, id)).toEqual([]);
+    expect(await statusOf(venue, id)).toBe("abandoned");
   }
 
   it.each([
     ["in cash", "cash", "0.00"],
     ["by card with its tip", "card", "2.00"],
-  ] as const)(
-    "is issued once at 0.00 when it was all given back, paid %s",
-    async (_, method, tip) => {
-      const { venue, id } = await paidThenGivenBack(method, tip, tip);
+  ] as const)("is cancelled when it was all given back, paid %s", async (_, method, tip) => {
+    const { venue, id } = await paidThenGivenBack(method, tip, tip);
 
-      await expectIssuedOnce(venue, id);
-    },
-  );
+    await expectCancelled(venue, id);
+  });
 
   it("is dated by the end of its business day when paying 0.00 closes it, its money all given back", async () => {
     const { venue, id } = await paidThenGivenBack("cash", "0.00", "0.00");
@@ -610,7 +608,7 @@ describe("a sent Counter order at 0.00 that took a payment", () => {
     ["", "cash", "0.00"],
     [", its card tip kept", "card", "2.00"],
   ] as const)(
-    "is issued once at 0.00 when its only advance was given back in full%s",
+    "is cancelled when its only advance was given back in full%s",
     async (_, method, tip) => {
       const { venue, id } = await torteGivenAway();
       await takeContribution(venue, id, "5.00", { method, tip, ownReceipt: true });
@@ -619,7 +617,7 @@ describe("a sent Counter order at 0.00 that took a payment", () => {
       else await giveCardAdvanceBack(venue, id, correctionId);
       await cancelCroquettes(venue, id);
 
-      await expectIssuedOnce(venue, id);
+      await expectCancelled(venue, id);
       expect(
         venue.db.all(sql`select sum(tip) as tip from bill_payments where working_order_id = ${id}`),
       ).toEqual([{ tip: Number(tip) * 100 }]);

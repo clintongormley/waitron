@@ -819,7 +819,7 @@ async function seatedWithRelease(
   return { partyId, tabId: seated.json.tabId as string, tableId, revision: row!.revision };
 }
 
-/** Park and place a Torte order, optionally seed its invoice, run `beforeMove` on the sent order,
+/** Park and place an order of `names`, optionally seed its invoice, run `beforeMove` on the sent order,
  * then move it through the route. */
 export async function placedCounterBillMovedTo(
   venue: BillVenue,
@@ -827,12 +827,13 @@ export async function placedCounterBillMovedTo(
   party: { partyId: string; tableId: string },
   issued = false,
   beforeMove?: (id: string) => Promise<void>,
+  names = [TORTE],
 ): Promise<string> {
   const id = randomUUID();
   const deps = { db: venue.db, backend: venue.backend, clock: venue.clock };
   await parkOrder(deps, venue.cfg, {
     id,
-    lines: [{ menuItemId: venue.offerFor(TORTE), quantity: "1" }],
+    lines: names.map((name) => ({ menuItemId: venue.offerFor(name), quantity: "1" })),
     zoneId,
     operatorId: venue.operatorId,
   });
