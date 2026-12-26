@@ -487,3 +487,108 @@ files:
 - packages/venue-service/src/dashboard/table-codes*.ts
 - packages/venue-service/src/dashboard/venue-departments-shell*.ts
 - packages/venue-service/src/dashboard/zone-paths*.ts
+
+## 15. Pull request 2c: replace the codes of chosen tables
+
+Written 26 December 2026 on top of 2b (#7307, `d1675759a7`); it lands after it. **Code facts are read, not run.** Line numbers are at that commit.
+Owner, 26 December 2026, 11:12: "Yes, choose the tables (Recommended)", to "May a restaurant replace the code of one table, instead of all of them at once?" The watcher: "Replace codes asks for the zone and the tables, All included, as drawn."
+
+**What a restaurant can do when it lands.** Nothing yet: the page stays hidden (section 3). Once it opens: when somebody shares a photo of table 12's code, choose table 12, press **Replace 1 code**, and print one label. The other tables keep their paper, and their guests keep ordering. A whole zone, or every zone, is still possible.
+
+### Reuse search
+`grep` in `apps/*/src`, `packages/*/src`, `scripts` and `docs` for `replaceTableCodes`, `table-codes/replace`, `tableCodes(`, `order_code_generation`, `guestTableOrders`, `.pending`, `togglePill(`, `CARRIED_`, `table.not_found`, `Replace all codes`.
+
+| Found | Use |
+| --- | --- |
+| Zone, tables, first read, count, refusal and sign-in in `table-codes-print-dialog.ts` | Yes: the same window serves both uses. It already tells "All" (`picked` is undefined) from "nothing picked" (`picked` is empty) |
+| `table-codes-replace-dialog.ts` | Deleted. Its two sentences and red button move; the rest repeats the Print window |
+| `tableCodes` (`guest-visit.ts:44`), and a code number for each table (`dining_tables.order_code_generation`) | Extended. An old visit already ends by its own scanned table's number (`resolveVisit`, `:180-182`), so visits need no new code |
+| "That table no longer exists" (`table.not_found`), `printers.delete_irreversible`, `table_codes.zone`, `table_codes.all`, `table_codes.no_tables`, `table_codes.no_address`, `device_profiles.all_zones`, `floor_plan_editor.tables` | Yes, as they are |
+| `releaseTableOrders` (`guest-approval.ts:41`) | No: it goes by the table the order waits at, and also reopens a declined table |
+
+**Current design:** `en-light-390-replace`, `en-light-1280-replace` and `es-light-390-replace` in `~/waitron-campaign-p/designs/a2373/`, approved by the answer above. Set aside: `390-replace` and `1280-replace` in the 24 December drawings.
+**Pieces used:** `wt-dialog`, `wt-combobox`, `togglePill`, `wt-form-actions`, `wt-button`, `FirstListRead`, `dashboardReadNotice`, `signInInPlace`. **New shared pieces:** none.
+
+### Decisions
+1. **What the box takes.** `POST /management-api/table-codes/replace` with `{ tables: [<id>, …] }`. **"All" is never sent:** the window sends the tables it showed, so the number on the button is what is replaced. Not a list, an empty list, or something in it that is not text: 400 `management.request_invalid`, field `tables`. An id the box does not have: 404 `table.not_found`. A removed table the box still keeps is replaced like any other. It is one transaction, so a refusal replaces nothing. The codes reply gains each table's `id`.
+2. **Which waiting orders end.** Those whose **phone scanned** a chosen table: `pending.visit.tableId`, not the row's `table_id`. The row holds the table the party sits at when the order is sent, which differs after guests move. Going by the row would end a good order at the new table, and leave one waiting that is refused when staff accept it.
+3. **Joined tables.** Each has its own paper. Replacing table 2 of 1 + 2 ends phones that scanned 2; phones that scanned 1 carry on. To end both, choose both. As today, a phone with a dish on an open bill can still see and pay it.
+4. **One window, two uses**, not a shared chooser in two windows. The zone, the picks, the read, the refusal and the sign-in all affect each other, so a separate chooser would have to pass each of them back and forth. The window gets `use: "print" | "replace"`, and is renamed `table-codes-paper-dialog` because it no longer only prints. The page draws a new one for each use (`keyed`), so Print never inherits Replace's choices.
+5. **Nothing is chosen for the person.** Replace opens with the zone empty and **Replace codes** grey. With one zone in the list, it opens on that zone with no table picked. The drawing shows the state after choosing. It does not open on the first zone, or on the zone saved last: that would be a guess before something that cannot be undone. Letting go of the last table leaves none picked. Changing the zone clears the tables. Print is unchanged.
+6. **Zones listed:** All zones, then every zone on the page, also those that are off or paid before sending. A zone without tables says **No tables**, with the button grey. **"All zones" now means every table the window lists.** Today it also covers tables already taken off the floor and the plan; their codes only open the menu (`guest-table.ts`, `tableInService`), and no code found puts such a table back.
+7. **No online address:** the button is not offered, as today. When the page does not know, the window says "The public address is not ready." and stays grey, as Print does. Today Replace would go ahead; the approved design says no replacing when nothing can be printed.
+8. **The two sentences** show as soon as the chosen zone, or All zones, has tables. If they came with the first pick, the window would grow and the tables would move under the finger.
+9. **Then Print** opens on the same zone and tables. All zones gives All zones, which prints those that are on. **For a zone that is off, Print does not open:** it cannot print that zone, and offering other zones' unchanged codes would mislead. This is the rule `#reopen` already has for Print after a sign-in; use the same check for both.
+10. **Refusals.** The choices stay under the red line, and nothing is replaced until the person presses again. After `table.not_found` the window reads the tables again: the missing one goes, the other picks stay, and so does the red line. A zone deleted meanwhile leaves the zone empty and the button grey, as Print does today. A sign-in carries the use, the zone and the tables under one key, `table-codes.paper`, in place of today's two.
+
+### Words
+They replace rows 91 to 93 of section 6. The Catalan and Galician are mine and need checking.
+
+| Key in `table_codes.` | English | Spanish | Catalan (Valencian) | Galician |
+| --- | --- | --- | --- | --- |
+| `replace` | Replace codes… | Sustituir códigos… | Substitueix els codis… (Substituïx) | Substitúe os códigos… |
+| `replace_title`, also the grey button | Replace codes | Sustituir códigos | Substitueix els codis (Substituïx) | Substitúe os códigos |
+| `replace_body` | The printed codes for these tables will stop working. | Los códigos impresos de estas mesas dejarán de funcionar. | Els codis impresos d’aquestes taules deixaran de funcionar. (d’estes) | Os códigos impresos destas mesas deixarán de funcionar. |
+| `replace_count_one` (new) | Replace 1 code | Sustituir 1 código | Substitueix 1 codi (Substituïx) | Substitúe 1 código |
+| `replace_count` (new) | Replace {count} codes | Sustituir {count} códigos | Substitueix {count} codis (Substituïx) | Substitúe {count} códigos |
+
+`replace_confirm` is deleted in every language. Basque is not needed: `staff-catalogues.test.ts` has no Basque topic for these words.
+
+### Tasks
+One after another. Commands and test-first rules as in section 7.
+
+**Task 20. The box.** `tableCodes(tx, ring, replace)` takes `false` or a `ReadonlySet` of table ids, so the many calls with `false` stay as they are. The route checks the list inside `withVenueAuth`, and throws `table.not_found` for an id missing from the codes returned, which undoes the transaction. Files: `guest-visit.ts`, `management-floor-routes.ts`.
+- `guest-send.test.ts`, new: "ends only the waiting orders of phones that scanned a replaced table". The guests order at one table and move; the same phone sends an order that has to wait. Replacing the new table's code leaves it waiting; replacing the scanned table's ends it. Fails today: the first replacement ends it.
+- `guest-visit.test.ts:55` and `management-api.floor-plan-sets.test.ts:398`, changed as below. Both fail today: the tables not chosen get new codes.
+
+**Task 21. The window, the page and the words.** `readCodes` gives `{ id, label }` for each table, and `replace(tableIds)` replaces `replace()`. The window keeps picking by name (`dining_tables` allows a name once) and turns names into ids when Replace is pressed. Its `closed` event says what was replaced. Files: `contract.ts`; `client.ts`, `table-codes.ts` in `packages/venue-service/src/dashboard/`; `table-codes-paper-dialog.ts` (use `git mv`), `table-codes-page.ts`; the word files. Delete `table-codes-replace-dialog.ts`.
+- `table-codes-replace-dialog.test.ts`, which keeps its name and tests that use of the window:
+  - "opens with no zone and no table chosen, and on the only zone when there is one" (fails: Replace is red at once);
+  - "letting go of the last table leaves none picked" (fails: no tables);
+  - "replaces what was chosen, then Print opens on it": some tables; all of a zone; All zones, which includes the zone that is off; and that zone alone, where Print stays shut (fails: `replace` gets no tables);
+  - "names a table that is gone and keeps the other picks" (fails: no picks).
+- `table-codes-provider.test.ts`: the replace and `readCodes` cases, changed as below.
+
+**Task 22. Pictures and documents.** Pictures beside the drawings at 390 and 1280, in English and Spanish, and Galician at 390: nothing chosen, one table picked, All zones, a refusal. Guards in `scripts/`: `staff-catalogues`, `english-only`, `product-file-size`, `shared-ui-users`, `shared-refusal-lines`, `dashboard-form-refusal-wording`, `read-error-retry`, `read-state-pieces`, `native-form-fields`, `style-token-names`; and in `apps/dashboard/src/i18n/`, `codes.test.ts`. Whole files for the server: `guest-visit`, `guest-send`, `guest-dish`, `guest-payment-items`, `management-api.floor-plan-sets`. Type check `server`, `dashboard`, `dashboard-kit` and `venue-service`. Then `/finish-branch` and lane P.
+**Lines to correct:** the A2373 design, lines 57, 67, 85, 115, 127 and 159; 171 no longer lists "replacing a single table's code" as out; a dated pointer to this section beside 192. In the 22 December online ordering design, line 170 ("Make new codes… replaces").
+
+### Tests that change
+The owner's answer is the reason for every row: codes are now replaced by table.
+
+| Where | Before | After |
+| --- | --- | --- |
+| `guest-visit.test.ts:55` | One call replaces every table; every old link is refused | Replace one: its old link is refused and its new one opens, and the other table's code is the same and opens. Then replace both: every old link is refused |
+| `guest-visit.test.ts:91`; `guest-send.test.ts:249, 316, 2009`; `guest-payment-items.test.ts:143`; `guest-dish.test.ts:121` | Call with `true` | Name the scanned table only. Every check stays, so they now prove that one table is enough |
+| `management-api.floor-plan-sets.test.ts:398` (442, 461-468, 495) | No body; six different codes afterwards; rows of name and code | First, staff are still refused; a missing, empty or malformed list, and a list with one unknown id, are refused and every code is unchanged; replacing one table changes only its code. Then naming all three gives new codes for all. Rows gain `id` |
+| `table-codes.test.ts:27, 34`; `table-codes-provider.test.ts:249, 261` (`venue-service`) | Replace sends no body; names only | It sends exactly the ids; `readCodes` gives ids and names. Typed samples gain an `id` different from the name |
+| `table-codes-replace-dialog.test.ts:20-94` | Four cases on "Replace all codes?" | The same four, after choosing tables: Cancel sends nothing; two presses send once; a failure keeps the window **and the choices**; a sign-in replaces nothing by itself **and keeps the choices** |
+| `table-codes-print-dialog.test.ts:40, 124, 174, 246, 317` | The old tag and key; names only | The new tag and key; ids beside names. No check on Print's behaviour changes |
+| `table-codes-page.test-helpers.ts:82`; `table-codes-page.test.ts:250, 251, 430`; `table-codes-page.a11y.test.ts:23, 24, 59, 185-191` | Names only; "Replace all codes…" | Ids such as `bar-2`; "Replace codes…"; the window is checked with nothing chosen, with a table picked and when refused |
+| `dashboard-app.search-modules.test.ts:1479-1494, 1513, 1588-1609` | Counts replacements; Print opens on 5 codes | Records the ids sent. After the sign-in the zone and table are still chosen and nothing was sent; pressing sends that one id, and Print opens on that table |
+
+### What is not proven
+- Nothing was run or prototyped. Decision 2 is read from `resolveVisit`, `currentTable` and `placeTableOrder`; task 20's first test is what proves it.
+- For lane P, and not the owner's decisions: the empty zone at the start (5); the sentences showing before a table is picked (8); and that nothing reminds the person, when a zone is turned on again, that its codes were replaced while it was off (9).
+
+### For the pull request text
+- `Design rule change:` **Table QR codes:** "Replace all codes…" becomes **Replace codes…**. Its window asks for the zone, then **All** or some tables, with nothing chosen at first except the only zone, and a grey **Replace codes**. It lists every zone, also those that are off. The red button counts ("Replace 1 code"), under "The printed codes for these tables will stop working." and "This can't be undone." in bold. Print then opens on the same tables, unless their zone is off. Letting go of the last table returns to All in Print, and leaves none in Replace. (Choosing the tables: owner, 26 Dec 2026 11:12, "Yes, choose the tables (Recommended)".)
+- **Review:** task 20 ends guests' orders by ids taken from a request, and `contract.ts` is shared by two packages, so this takes the full review, not the light one. No table, migration, permission, sale or fiscal file changes, and nothing matches `fiscal-paths.txt`.
+
+### Land-check for replacing chosen tables
+
+Land-check:
+product: 130-240
+tests: 190-340
+files:
+- apps/dashboard/src/dashboard-app.search-modules.test.ts
+- apps/dashboard/src/i18n/strings.ts
+- apps/dashboard/src/i18n/strings/table-codes*.ts
+- apps/dashboard/src/screens/table-codes-*
+- apps/server/src/guest-*.test.ts
+- apps/server/src/guest-visit.ts
+- apps/server/src/management-api.floor-plan-sets.test.ts
+- apps/server/src/management-floor-routes.ts
+- docs/superpowers/*
+- packages/dashboard-kit/src/contract.ts
+- packages/venue-service/src/dashboard/client.ts
+- packages/venue-service/src/dashboard/table-codes*.ts
