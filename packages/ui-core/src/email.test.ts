@@ -29,9 +29,10 @@ it("marks a copy, keeps the full order address in text and links the notice last
     noticeLanguage: "es",
     notice: ["Contact\n", { label: "me@example.org", url: "mailto:me@example.org" }, "."],
   });
+  expect(html).toMatch(/<span style="display:inline-block;[^"]*">COPY<\/span>/);
   const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(html));
   expect(Array.from(new Uint8Array(bytes), (v) => v.toString(16).padStart(2, "0")).join("")).toBe(
-    "82617753163262f28773788dcd584fac96d6f83a6b68a64961ef0e53ba19e13d",
+    "7703c7ba5a648139d197da26da198eda5fc91881ce565a81195f48167a3595b9",
   );
   expect(html).toContain('<html lang="en-GB">');
   expect(html).toContain('cellspacing="0" cellpadding="0"');

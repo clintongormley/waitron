@@ -241,7 +241,7 @@ it("embeds a small logo beside the PDF and still sends without a readable image"
   expect(fallback.attachments).toHaveLength(1);
 });
 
-it("marks only copies in the subject and links the privacy contacts after the total", async () => {
+it("marks a live restaurant's copies, not its originals, in the subject and links the privacy contacts after the total", async () => {
   for (const duplicate of [false, true]) {
     const message = await composeInvoiceEmail({
       document: { ...fixture, invoiceLocale: "en-GB", duplicate },
@@ -279,6 +279,37 @@ it.each(["F2", "F1", "R5"] as const)(
     }
   },
 );
+
+it.each([
+  ["en-GB", "Invoice FF/1 · TEST DOCUMENT", "DUPLICATE"],
+  ["es-ES", "Factura FF/1 · DOCUMENTO DE PRUEBA", "DUPLICADO"],
+  ["ca-ES", "Factura FF/1 · PROVA", "DUPLICAT"],
+  ["ca-ES-valencia", "Factura FF/1 · PROVA", "DUPLICAT"],
+  ["gl-ES", "Factura FF/1 · PROBA", "DUPLICADO"],
+  ["eu-ES", "Faktura FF/1 · PROBA", "BIKOIZKARIA"],
+])("says a %s practice invoice is practice, before the copy mark", async (locale, marked, copy) => {
+  const practice = { ...fixture, invoiceLocale: locale, simulated: true };
+  for (const [duplicate, caption] of [
+    [false, marked],
+    [true, `${marked} · ${copy}`],
+  ] as const) {
+    const message = await composeInvoiceEmail({ document: { ...practice, duplicate } });
+    expect(message.subject).toBe(caption);
+    expect(message.text?.split("\n")[1]).toBe(caption);
+    expect(message.html).toContain(`>${caption.slice(caption.indexOf(" · ") + 3)}</span></h3>`);
+  }
+});
+
+it("leaves the email of a live restaurant unmarked", async () => {
+  for (const live of [{}, { simulated: false }]) {
+    const message = await composeInvoiceEmail({
+      document: { ...fixture, invoiceLocale: "en-GB", ...live },
+    });
+    expect(message.subject).toBe("Invoice FF/1");
+    expect(message.text).toBe("La Buena\nInvoice FF/1\nTotal\n€19.69");
+    expect(message.html).toContain(">Invoice FF/1</h3>");
+  }
+});
 
 it("keeps the Basque receipt link in Basque and escapes the venue name", async () => {
   const message = await composeInvoiceEmail({
