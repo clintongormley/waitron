@@ -135,9 +135,16 @@ const ALLOWED: readonly { file: string; fragment: string; lines: number; reason:
   },
   {
     file: "apps/server/src/taken-over-correction.ts",
-    fragment: "join sales n on n.id = filed.corrects_sale_id",
+    fragment: "join sales own on own.id = filed.corrects_sale_id",
     lines: 1,
-    reason: "finds the invoice a request's correction was filed against, to name it",
+    reason: "finds the document the serving box corrected, to name it in the alert",
+  },
+  {
+    file: "apps/server/src/taken-over-correction.ts",
+    fragment:
+      "and not exists (select 1 ${returned} and k.corrects_sale_id = own.id), own.corrects_sale_id, own.id)",
+    lines: 1,
+    reason: "names the original when the two boxes corrected different replacements",
   },
   {
     file: "packages/core/src/correction-target.ts",
