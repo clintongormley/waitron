@@ -1,4 +1,10 @@
-import { refunds, foldForUniqueness, isUniqueViolation, type Transaction } from "@waitron/db";
+import {
+  withRecoverableWrite,
+  refunds,
+  foldForUniqueness,
+  isUniqueViolation,
+  type Transaction,
+} from "@waitron/db";
 import type { ModuleHandoverContribution } from "@waitron/module";
 import { AppError, isUuid } from "@waitron/shared";
 import { sql } from "drizzle-orm";
@@ -100,24 +106,26 @@ async function restoreDecline(tx: Transaction, source: string, row: Cancellation
       and not exists(select 1 from refunds where id=${r.id})`)
   )
     return;
-  try {
-    await tx.transaction(async (part) => {
+  await withRecoverableWrite(
+    tx,
+    async () => {
       for (const [id, name] of [
         [r.requestedBy, r.requester],
         [r.authorizedBy, r.authorizer],
         [r.attestedBy, r.attester],
       ] as const)
         if (id && name)
-          part.run(sql`insert into persons(id,display_name,display_name_folded,status,created_at)
+          tx.run(sql`insert into persons(id,display_name,display_name_folded,status,created_at)
           values(${id},${name},${foldForUniqueness(name)},'suspended',${at}) on conflict(id) do nothing`);
       if (r.deviceId && r.label)
-        part.run(sql`insert into devices(id,label,device_profile_id,token_hash,active,deleted_at,enrolled_at)
+        tx.run(sql`insert into devices(id,label,device_profile_id,token_hash,active,deleted_at,enrolled_at)
         values(${r.deviceId},${r.label},(select id from device_profiles order by id limit 1),'',0,${at},${at})
         on conflict(id) do nothing`);
-      await part.insert(refunds).values(r);
-    });
-  } catch (error) {
-    // A conflicting submission must not roll back the kitchen stops.
-    if (!isUniqueViolation(error)) throw error;
-  }
+      await tx.insert(refunds).values(r);
+    },
+    (error) => {
+      // A conflicting submission must not roll back the kitchen stops.
+      if (!isUniqueViolation(error)) throw error;
+    },
+  );
 }
