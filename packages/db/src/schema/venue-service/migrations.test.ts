@@ -250,6 +250,7 @@ describe("the venue-service tables carry no taxpayer column", () => {
         primaryKey: ["id"],
         foreignKeys: [
           "(department_id) -> departments(id)",
+          "(order_device_id) -> devices(id)",
           "(today_set_id) -> floor_plan_sets(id)",
         ],
       },
