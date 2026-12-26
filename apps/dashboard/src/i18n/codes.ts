@@ -3101,6 +3101,13 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia": "Este proveïdor de pagaments està desactivat.",
     "gl-ES": "Este provedor de pagamentos está desactivado.",
   },
+  "payment.not_offered": {
+    en: "Phone payment is unavailable.",
+    es: "El pago desde el móvil no está disponible.",
+    "ca-ES": "El pagament des del mòbil no està disponible.",
+    "ca-ES-valencia": "El pagament des del mòbil no està disponible.",
+    "gl-ES": "O pagamento desde o móbil non está dispoñible.",
+  },
   "payment.tip_rates_required": {
     "gl-ES": "Falta polo menos unha propina suxerida.",
     en: "Enter at least one suggested tip.",

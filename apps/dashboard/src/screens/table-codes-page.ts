@@ -18,9 +18,9 @@ import {
   phoneRowJoined,
   phoneRowLabelled,
 } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
-import type { TableReadError } from "@waitron/ui/src/components/wt-data-table-message.js";
 import {
   makeT,
+  panelReadFailure,
   signInInPlace,
   type DashboardPermissionContinuation,
   type TableCodesAddress,
@@ -28,20 +28,26 @@ import {
   type TableCodesView,
   type TableCodesZone,
   type TableOrderingMode,
+  type VenueConnectionFailure,
 } from "@waitron/dashboard-kit";
 import { t } from "../i18n/t.js";
 import { clearedWay, leftToBrowser } from "../navigation.js";
-import { dashboardReadError } from "../widgets/dashboard-read-notice.js";
+import {
+  dashboardReadError,
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
 import { parentLink, parentLinkStyles } from "../widgets/parent-link.js";
 import "../widgets/status-dot.js";
 import type { StatusDotTone } from "../widgets/status-dot.js";
 import { titleRowStyles } from "../widgets/title-row.js";
+import { PanelRetry } from "./panel-retry.js";
+import "./table-codes-limits-card.js";
 import { CARRIED_PRINT, type CarriedPrint } from "./table-codes-print-dialog.js";
 import { CARRIED_REPLACE } from "./table-codes-replace-dialog.js";
 import "./table-codes-zone-dialog.js";
 
 const CLOUD_PATH = "/cloud";
-const CLOUD_PERMISSION = "system.manage";
 
 /** Venue-service names its own page and an empty list of zones; its words are registered with the provider this page needs. */
 const venueWord = makeT<"nav.departments_zones" | "venue.no_department_zones">();
@@ -73,10 +79,14 @@ export class TableCodesPage extends LitElement {
     pageTitleStyles,
     parentLinkStyles,
     titleRowStyles,
+    dashboardReadNoticeStyles,
     ListRefusalActions.styles,
     css`
       :host {
         display: block;
+      }
+      .read-failure {
+        margin-block-end: var(--wt-space-3);
       }
       h2 {
         margin: 0 0 var(--wt-space-3);
@@ -93,6 +103,9 @@ export class TableCodesPage extends LitElement {
         padding-inline-start: var(--wt-space-4);
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
+      }
+      dashboard-table-codes-limits-card {
+        margin-block-start: var(--wt-space-5);
       }
       .foot {
         display: flex;
@@ -116,7 +129,10 @@ export class TableCodesPage extends LitElement {
   lastSavedZoneId: string | null = null;
 
   @state() private view: TableCodesView | null = null;
-  @state() private readError?: TableReadError;
+  @state() private readError?: { error: unknown };
+  /** Reads the card again. Set only while the card cannot reach the box. */
+  @state() private retryCard?: () => Promise<unknown>;
+  @state() private limitsUnsaved = false;
   /** The Print window, and what it opens on: null for All zones, without tables for All. */
   @state() private printing?: CarriedPrint;
   @state() private replacing = false;
@@ -124,6 +140,9 @@ export class TableCodesPage extends LitElement {
   readonly #zoneNote = new ListRefusalActions(this, "wt-data-table", () => {
     this.zoneGone = false;
   });
+  readonly #retry = new PanelRetry(this, "wt-data-table, .read-failure", () =>
+    Promise.all([this.readError && this.#watch(), this.retryCard?.()]),
+  );
   #replaced = false;
   #stop?: () => void;
 
@@ -133,24 +152,44 @@ export class TableCodesPage extends LitElement {
     super.disconnectedCallback();
   }
 
-  readonly #watch = () => {
+  /** Settles at the watch's first answer, or when it stops without one. */
+  #watch(): Promise<void> {
     this.#stop?.();
-    this.readError = undefined;
-    this.#stop = this.provider?.watch((view, error) => {
-      if (view) {
-        const first = !this.view;
-        this.view = view;
-        if (first) this.#reopen();
-      }
-      this.readError = view
-        ? undefined
-        : { ...dashboardReadError(error, t("table_codes.load_failed")), retry: this.#watch };
+    return new Promise((settle) => {
+      const stop = this.provider?.watch((view, error) => {
+        if (view) {
+          const first = !this.view;
+          this.view = view;
+          if (first) this.#reopen();
+        }
+        this.readError = view ? undefined : { error };
+        settle();
+      });
+      this.#stop = () => {
+        stop?.();
+        settle();
+      };
     });
+  }
+
+  readonly #cardConnection: VenueConnectionFailure = (failed, retry) => {
+    this.retryCard = failed ? retry : undefined;
   };
 
+  /** One panel speaks for the zones and for a card that cannot reach the box. */
+  #failure() {
+    return panelReadFailure(
+      this.readError && dashboardReadError(this.readError.error, t("table_codes.load_failed")),
+      this.retryCard && dashboardReadError({ code: "connection.failed" }),
+    );
+  }
+
   override willUpdate(changed: PropertyValues) {
-    if (changed.has("provider")) this.view = null;
-    if (changed.has("provider") || !this.#stop) this.#watch();
+    if (changed.has("provider")) {
+      this.view = null;
+      this.readError = undefined;
+    }
+    if (changed.has("provider") || !this.#stop) void this.#watch();
   }
 
   override updated(changed: PropertyValues) {
@@ -193,17 +232,18 @@ export class TableCodesPage extends LitElement {
     return opensFloorPlan(zone) ? this.#open(zone.floorPlanHref) : this.zoneEntry.push(zone.id);
   }
 
-  readonly #openCloud = async (event: MouseEvent) => {
+  readonly #openPage = async (event: MouseEvent, path: string, ...permissions: string[]) => {
     if (leftToBrowser(event)) return;
     event.preventDefault();
     const continuation = this.permissionContinuation;
-    if (
-      continuation &&
-      !continuation.snapshot().permissions.includes(CLOUD_PERMISSION) &&
-      (await signInInPlace(continuation, CLOUD_PERMISSION)) !== "signed-in"
-    )
-      return;
-    await this.#open(CLOUD_PATH);
+    for (const permission of permissions)
+      if (
+        continuation &&
+        !continuation.snapshot().permissions.includes(permission) &&
+        (await signInInPlace(continuation, permission)) !== "signed-in"
+      )
+        return;
+    await this.#open(path);
   };
 
   #state(zone: TableCodesZone, phone: boolean) {
@@ -227,7 +267,11 @@ export class TableCodesPage extends LitElement {
     if (this.#needsCloud)
       return html`<div class="to-print">
         <span>${t("table_codes.to_print")}</span>
-        <wt-button variant="secondary" href=${CLOUD_PATH} data-own-click @click=${this.#openCloud}
+        <wt-button
+          variant="secondary"
+          href=${CLOUD_PATH}
+          data-own-click
+          @click=${(event: MouseEvent) => this.#openPage(event, CLOUD_PATH, "system.manage")}
           >${t(this.view?.address === "disconnected" ? "cloud.connect" : "nav.cloud")}</wt-button
         >
       </div>`;
@@ -269,7 +313,7 @@ export class TableCodesPage extends LitElement {
       .rows=${view?.zones ?? []}
       .columns=${columns}
       .loading=${!view && !this.readError}
-      .readError=${this.readError}
+      .readError=${this.readError && { ...this.#failure()!, retry: this.#retry.start }}
       .rowKey=${({ id }: TableCodesZone) => id}
       .phoneRow=${(zone: TableCodesZone) => ({
         title: zone.name,
@@ -365,8 +409,21 @@ export class TableCodesPage extends LitElement {
         <h1>${t("table_codes.title")}</h1>
         ${this.#paper()}
       </div>
+      ${this.retryCard && !this.readError ? html`<div class="read-failure">${dashboardReadNotice({ code: "connection.failed" }, this.#retry.start, undefined, this.#retry.out)}</div>` : nothing}
       <h2>${t("table_codes.from_phones")}</h2>
       ${this.#zones()}${
+        this.view?.zones.some(isOn) || this.limitsUnsaved
+          ? html`<dashboard-table-codes-limits-card
+              .provider=${this.provider!}
+              .openPage=${this.#openPage}
+              .onConnectionFailure=${this.#cardConnection}
+              @unsaved-change=${(event: CustomEvent<boolean>) => {
+                this.limitsUnsaved = event.detail;
+              }}
+              .permissionContinuation=${this.permissionContinuation}
+            ></dashboard-table-codes-limits-card>`
+          : nothing
+      }${
         this.view?.zones.some(isOn) && !this.#needsCloud
           ? html`<div class="foot">
               <wt-button variant="secondary" @click=${this.#openReplace}

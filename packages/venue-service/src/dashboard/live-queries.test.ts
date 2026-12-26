@@ -130,6 +130,14 @@ it("refreshes the table codes page when a device, its profile or its zones chang
   );
 });
 
+it("refreshes the card when a limit, a payment setting or a module changes", () => {
+  expect(QUERY_DEPENDENCIES).toHaveProperty("table-codes-settings", [
+    "settings.table_approval",
+    "settings.payments",
+    "settings.modules",
+  ]);
+});
+
 it("refreshes a station's delete impact when a table or group is named for today", () => {
   expect(QUERY_DEPENDENCIES["station-delete-impact"]).toEqual(
     expect.arrayContaining(["dining_tables", "dining_tables.today", "table_merges"]),

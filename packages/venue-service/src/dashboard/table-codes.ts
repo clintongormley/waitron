@@ -116,6 +116,26 @@ export const tableCodes: NonNullable<DashboardContribution["tableCodes"]> = {
       },
       print: (zones) => printTableCodes(api, zones),
       replace: () => api.replaceTableCodes(),
+      watchSettings: (publish) =>
+        watches.watch(
+          "venue-service:table-codes-settings",
+          QUERY_DEPENDENCIES["table-codes-settings"],
+          () => api.tableCodesSettings(),
+          publish,
+          (error) => publish(null, error),
+          () => {},
+        ),
+      readSettings: () => api.tableCodesSettings(),
+      async saveLimits(limits) {
+        const saved = await api.saveTableCodesLimits(limits);
+        watches.reread(["settings.table_approval"]);
+        return saved;
+      },
+      async savePayment(payment) {
+        const saved = await api.saveTableCodesPayment(payment);
+        watches.reread(["settings.payments"]);
+        return saved;
+      },
     };
   },
 };

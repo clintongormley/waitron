@@ -1,7 +1,7 @@
 # Online ordering: collection and table codes
 
 Status: approved by the owner, 22 December 2026 ("all good", with a new way to split equally, section 6).
-Collection is built and hidden, and so is Table QR codes except phone payment and changing the two limits. For the lanes that build it and their plan readers.
+Collection is built and hidden, and so is Table QR codes. A table's printed code always says **Order from your phone** and never mentions paying (owner, 26 Dec 2026 11:18). For the lanes that build it and their plan readers.
 
 Decisions marked **owner** are quoted from the session of 22 December 2026. **My call** marks the
 session's own choices, which the owner saw before approving; section 12 lists them together. Statements about
@@ -261,9 +261,8 @@ payment is available. Otherwise it says **Ask for the bill**. **Call waiter** st
 Once the box reserves a payment, you can finish it even if the restaurant switches phone payment off.
 The box refuses new phone payments from then on.
 
-With A2373’s second part, the same table code will print with **Order and pay from your phone** when payment is available
-and **Order from your phone** otherwise, in the menu language. Reprinting changes the words
-and keeps the link.
+The table code always prints with **Order from your phone**, in the menu language, and never mentions paying
+(owner, 26 Dec 2026 11:18). Turning phone payment on or off needs no reprinting, and reprinting keeps the link.
 
 - **The same choices as at the till** (`s3`): **Everything**, **What I ordered** (only on a phone that ordered something), **Choose dishes**,
   **Split equally** and **Another amount**. What I ordered is Choose dishes with the guest's own already ticked. Ticking every
@@ -378,14 +377,15 @@ by 30€, so the next person doesn't take the 20€ of tip and use it to pay the
 `b6` top, `d1`, `d2`, `d3`. **Online ordering** in the sidebar, with **Ways to order**: one row per way, its menu, times, when it is paid and
 whether it is on. Only built ways are listed, here, in the sidebar and on the customer's page. The permission is the one for venue settings (**my call**).
 
-**26 December 2026 · A2359.** The switch planned for A2373’s second part under **Ways to order → Table QR codes**
+**26 December 2026 · A2359.** The switch under **Ways to order → Table QR codes**
 applies to the whole restaurant. It starts Off (watcher, 26 December, 03:11). You can turn it on
-when SumUp is connected and enabled and the box can email receipts. If either becomes unavailable,
-the switch shows Off and says what is missing. The saved choice takes effect again when both are ready.
+when SumUp is connected and enabled and the box can email receipts. While either is missing,
+**Connect SumUp**, **Set up email** or both stand where the switch would be. The saved choice comes back when both are ready.
 While email is unavailable, the box refuses even a new part payment without a receipt
 (watcher, 26 December, 03:11).
 
-[Table QR codes](2026-12-24-a2373-table-codes-design.md) will use the saved choice and current availability for printing, ignoring unsaved edits.
+[Table QR codes](2026-12-24-a2373-table-codes-design.md) always prints **Order from your phone** and never mentions paying
+(owner, 26 Dec 2026 11:18), whatever the choice here.
 A zone set to **Pay before sending** needs phone payment. If you switch it off, the zone keeps
 its setting and shows **Needs phone payment**. Guests can still see the menu. Taking orders
 in those zones waits for A2375. The Dashboard controls belong to A2373.

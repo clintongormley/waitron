@@ -261,6 +261,26 @@ export interface TableCodesView {
   zones: readonly TableCodesZone[];
 }
 
+export interface TableCodesLimits {
+  dishes: number;
+  cents: number;
+  revision: number;
+}
+
+export interface TableCodesPayment {
+  /** The saved choice, kept while `card` or `email` is false. */
+  phonePayment: boolean;
+  card: boolean;
+  email: boolean;
+  /** The revision of all the payment settings, not of this choice alone. */
+  revision: number;
+}
+
+export interface TableCodesSettings {
+  limits: TableCodesLimits;
+  payment: TableCodesPayment;
+}
+
 export interface TableCodesProvider {
   /** Publishes null on a failed read. The returned function stops the watch and its deliveries. */
   watch(publish: (view: TableCodesView | null, error?: unknown) => void): () => void;
@@ -277,6 +297,15 @@ export interface TableCodesProvider {
   ): Promise<"printed" | "no_address" | "no_tables">;
   /** Ends every printed code, in every zone. */
   replace(): Promise<void>;
+  /** Publishes null on a failed read. The returned function stops the watch and its deliveries. */
+  watchSettings(
+    publish: (settings: TableCodesSettings | null, error?: unknown) => void,
+  ): () => void;
+  readSettings(): Promise<TableCodesSettings>;
+  saveLimits(limits: TableCodesLimits): Promise<TableCodesLimits>;
+  savePayment(
+    payment: Pick<TableCodesPayment, "phonePayment" | "revision">,
+  ): Promise<TableCodesPayment>;
 }
 
 export interface MenuPeriodUsage {

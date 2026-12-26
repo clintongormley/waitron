@@ -22,6 +22,7 @@ export const galicianTableCodes = {
   "table_codes.to_print": "Para imprimir os códigos",
   "table_codes.replace": "Substitúe todos os códigos…",
   "table_codes.load_failed": "Non se puideron cargar os códigos QR das mesas.",
+  "table_codes.settings_load_failed": "Non se puido cargar esta configuración.",
   "table_codes.link_unavailable": "Esta zona xa non está dispoñible.",
   "table_codes.menu_only": "Os códigos destas mesas só abren a carta.",
   "table_codes.zone_paid_first": "En {zone} cóbrase antes de enviar o pedido.",
@@ -36,4 +37,13 @@ export const galicianTableCodes = {
   "table_codes.table_menu": "A carta da mesa",
   "table_codes.opening_hours": "Horario de apertura",
   "table_codes.at_end": "Ao final",
+  "table_codes.every_zone": "En todas as zonas",
+  "table_codes.phone_payment": "Os clientes poden pagar desde o móbil",
+  "table_codes.phone_payment_needs": "Para que os clientes paguen desde o móbil",
+  "table_codes.set_up_email": "Configura o correo",
+  "table_codes.limits":
+    "Se unha mesa supera un destes límites en 10 minutos, un camareiro acepta antes o pedido",
+  "table_codes.dishes": "Pratos e bebidas",
+  "table_codes.amount": "Importe",
+  "table_codes.amount_invalid": "Escribe un importe maior ca 0 cun máximo de dous decimais.",
 } satisfies Partial<Record<StringKey, string>>;
