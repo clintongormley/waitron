@@ -94,7 +94,7 @@ describe("the Counter behind Find a bill keeps its place and gets its sides back
     emit(findBill(el)!.shadowRoot!.querySelector("wt-top-bar")!, "wt-back");
     await flush(el);
     await vi.waitFor(() => expect(shell(el)!.getAttribute("data-order-edge")).toBe("counter"));
-    await settled(el);
+    await flush(el);
 
     expect(
       scrollers(el).map((list) => list.scrollTop),
