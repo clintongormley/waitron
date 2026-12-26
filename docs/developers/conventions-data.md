@@ -6564,6 +6564,16 @@ box installed without `WAITRON_ENV` could not join a production venue. Cases:
 `apps/server/src/spare-join-environment.e2e.test.ts`, and `apps/server/src/adopt.test.ts` for the
 unset case.
 
+A guest's table pass and collection order key are signed with the `ordering.table` secret and the
+database's own stamp, `preproduction` or `production` (`signature` in
+`apps/server/src/guest-visit.ts`). A copy of the database, as a restore or a spare box makes, still
+accepts a pass signed before the copy, also when the box id in it has changed. A database stamped
+`production` refuses a pass or key signed under `preproduction`, although it holds the same secret,
+so going live ends the visits opened in practice.
+Cases: `apps/server/src/guest-visit.test.ts` ("a pass survives a restart, a restored copy and a new
+box id", "a pass from practice is refused on live, also after new guests sit there") and
+`apps/server/src/collection-key.test.ts` ("refuses an order key signed in practice on live").
+
 ### While the box's clock reads more than a minute earlier than the latest fiscal record, no record is written and no route takes or gives back new money
 
 Cost: before the route checks, a probe charged a card on a clock a day behind (A798-B slice 8 plan, E10).

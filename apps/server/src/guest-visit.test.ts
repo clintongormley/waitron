@@ -1,5 +1,6 @@
 import { settleEmptyBill } from "./settle-empty-bill.js";
 import { seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
+import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -12,7 +13,9 @@ import {
   parties,
   partyTables,
   openVenueDatabase,
+  stampDeployment,
   withTransaction,
+  venueCredentials,
   type Database,
 } from "@waitron/db";
 import { seedNode, seedWorkingOrder, seedPerson, seedZone } from "@waitron/db/testing/seed.js";
@@ -21,6 +24,7 @@ import { tableCodes, openVisit, verifyVisit, resolveVisit } from "./guest-visit.
 import { closePartyTables } from "./party-close.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
+const live = useVenueDb({ migrations: [CORE_MIGRATIONS] });
 const ring = { current: { version: 1, key: Buffer.alloc(32, 7) } };
 const now = Date.parse("2026-12-23T12:00:00Z");
 const print = (db: Database, replace = false) =>
@@ -335,4 +339,55 @@ it("follows a moved bill through a merge without admitting the phone to its neig
     .set({ state: "closed", closedAt: new Date(now).toISOString() })
     .where(eq(parties.id, partyId));
   expect(await read("combined")).toEqual({ status: 410, error: "visit.ended" });
+});
+
+async function scanned(db: Database, code: string) {
+  const visit = await openVisit(db, ring, code, now);
+  if ("error" in visit) throw new Error(visit.error);
+  return visit.pass;
+}
+
+it("a pass from practice is refused on live, also after new guests sit there", async () => {
+  await stampDeployment(suite.db, "preproduction");
+  await stampDeployment(live.db, "production");
+  const code = (await print(suite.db)).get("inside")!;
+  await seedZone(live.db, { id: "inside", name: "inside" });
+  await live.db
+    .insert(diningTables)
+    .values(await suite.db.select().from(diningTables).where(eq(diningTables.id, "inside")));
+  await live.db.insert(venueCredentials).values(await suite.db.select().from(venueCredentials));
+  const practice = await scanned(suite.db, code);
+  const refused = { status: 401, error: "pass.invalid" };
+  expect(await resolveVisit(live.db, ring, practice, now)).toEqual(refused);
+
+  const pass = await scanned(live.db, code);
+  const openedBy = await seedPerson(live.db);
+  await live.db.insert(parties).values({ id: "guests", openedBy });
+  await live.db.insert(partyTables).values({ partyId: "guests", tableId: "inside" });
+  expect(await resolveVisit(live.db, ring, practice, now)).toEqual(refused);
+  expect(await resolveVisit(live.db, ring, pass, now)).toMatchObject({ partyId: "guests" });
+});
+
+it("a pass survives a restart, a restored copy and a new box id", async () => {
+  await stampDeployment(suite.db, "production");
+  await seedNode(suite.db);
+  const pass = await scanned(suite.db, (await print(suite.db)).get("inside")!);
+  const dir = await mkdtemp(join(tmpdir(), "guest-visit-"));
+  try {
+    await suite.db.run(sql`vacuum into ${join(dir, "venue.db")}`);
+    const accepted = async (change?: (db: Database) => unknown) => {
+      const copy = await openVenueDatabase(dir);
+      try {
+        await change?.(copy.venue);
+        expect(await verifyVisit(copy.venue, ring, pass, now)).toMatchObject({ tableId: "inside" });
+      } finally {
+        await copy.close();
+      }
+    };
+    await accepted();
+    await accepted();
+    await accepted((db) => db.run(sql`update nodes set id = ${randomUUID()}`));
+  } finally {
+    await rm(dir, { recursive: true });
+  }
 });
