@@ -4331,9 +4331,16 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   by card, Total, Paid, Card payment in progress and Still to pay take the place of Total alone (not
   shown to the owner; not an owner decision). A bill with nothing on it says "Nothing ordered yet".
   When the table cannot take orders, the reason shows under the card, the page returns to its top
-  and the bill stays. On a wide screen the bill is as wide as **Your order**. Not drawn or shown to
-  the owner, and not owner decisions: the list opening under the card, a weighed dish, the empty
-  bill and the wide layout.
+  and the bill stays. That includes a zone switched Off while guests are eating. A phone with a bill
+  open keeps, until its visit ends, the table card with the party's list of bills, **Our order**,
+  **Call waiter** when it is normally offered, and **Pay** or **Ask for the bill** while something
+  is owed. A bill moved on its own keeps its card without a list, as with ordering on. A phone with
+  no bill open sees the menu only. That covers a phone that scans while the zone is Off, one whose
+  emptied bill staff have closed, and one whose guest has started their own bill but not sent an
+  order (A2417; lane P's reads and the watcher, 26 Dec 2026 01:52 and 02:48; not an owner decision).
+  On a wide screen the bill is as wide as **Your order**. Not drawn or shown to the owner, and not
+  owner decisions: the list opening under the card, a weighed dish, the empty bill and the wide
+  layout.
   **Starting your own bill, for a phone that scanned a table:**
   `mockups/2026-12-22-online-ordering/` `s4` 1–3. Spec: `2026-12-22-online-ordering-design.md` §6.
   Approved 22 Dec; the built pages 24 Dec 2026 10:00 (#7141), as the watcher records. No guest can
