@@ -206,7 +206,7 @@ Non toca as vendas, os axustes nin as copias de seguridade. Ao rematar, ves cant
 Mentres se fai unha copia, **Libera** deixa intacto o cartafol de traballo da copia, incluídos os restos
 dunha copia interrompida. A páxina indica que eses ficheiros non se contan.
 
-En **Espazo no disco** ves que ocupa o espazo. En **Copias de seguridade** podes escoller cantos
+En **Espazo no disco** ves que ocupa o espazo. En **Copias de seguridade**, abre **Copia programada** para escoller cantos
 arquivos conservar. Para parar, sae sen cambiar os axustes. Conserva a base de datos, a chave de cifrado
 das copias e as copias gardadas.
 

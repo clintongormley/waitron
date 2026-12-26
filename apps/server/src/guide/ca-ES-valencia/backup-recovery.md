@@ -222,7 +222,8 @@ pàgina sense tornar a enviar res. La pàgina no pot diagnosticar conflictes ent
 quina clau obre una còpia concreta. No substituïsques cap de les dues claus guardades basant-te en este avís.
 
 Si les còpies programades estan desactivades perquè no es poden fer servir els ajustos guardats, obri **Còpia programada** a **Còpies de
-seguretat** i llig l’error al costat de l’estat de les còpies. Torna a triar les destinacions i la programació.
+seguretat**. Torna a triar les destinacions i la programació, i indica quantes còpies vols conservar i quina antiguitat
+màxima poden tindre: la pàgina deixa buits els dos límits perquè el servidor no pot llegir els que vas guardar.
 **Activa les còpies** substituïx els ajustos guardats. Per conservar-los, ix sense aplicar els canvis.
 
 Tria una carpeta fora de la carpeta temporal del servidor, que es buida en arrancar. Si el servidor rebutja una

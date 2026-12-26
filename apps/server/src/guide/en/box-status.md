@@ -201,8 +201,8 @@ much it freed.
 While a backup is running, **Free** leaves the backup's working folder alone, including anything a
 cut-off backup left there, and the page says those files are not counted.
 
-The sizes under **Disk space** show what is filling the disk. On **Backups**, you can choose how
-many archives to keep. Leave without changing the settings to stop. Keep your database, backup
+The sizes under **Disk space** show what is filling the disk. In **Backups**, open **Scheduled backup**
+to choose how many backups to keep. Leave without changing the settings to stop. Keep your database, backup
 encryption key and saved backups.
 
 Before each backup, when the disk is short of space, the box can delete its oldest backups on that

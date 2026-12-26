@@ -34,19 +34,19 @@ To open the real restaurant with the setup you practised with, follow [Going liv
 
 ## Scheduled backups {#archives}
 
-In **Backups**, open **Scheduled backup** to choose where and when to back up. If you choose **A folder on this box**, enter a full path. The example `/var/lib/waitron/backups` is the box's own backup folder. If its disk fails, a copy there goes with it. Choose off-box storage or Waitron Cloud to keep a copy off the box.
+In **Backups**, open **Scheduled backup** to choose where and when to back up. For a new box, the page fills in **A folder on this box** with `/var/lib/waitron/backups`, the box's own backup folder. To use another folder, enter its full path. If the box's disk fails, a copy there goes with it. Choose off-box storage or Waitron Cloud to keep a copy off the box.
 
 For **S3-compatible storage**, enter the bucket name, region, access key ID and secret access key from your storage provider. Enter an **Endpoint** or a **Folder (optional)** if needed. You can choose the storage on its own or keep the folder and the storage together.
 
-Choose the days and time, then set how many backups to keep and how old they may be. Leave **Let the box choose** selected if you want backups after close and the day's reports. Then choose **Turn on backups**.
+Choose the days and time, then set how many backups to keep and how old they may be. Leave **After closing** selected if you want backups after close and the day's reports. Then choose **Turn on backups**.
 
-If the message above the backup controls says the box could not load the new settings and **Turn on backups** is available, select it again to retry.
+If the message above the buttons says the box could not load the new settings and **Turn on backups** is available, select it again to retry.
 
 If you can choose **Waitron Cloud**, it uses the box’s Cloud connection. Waitron Cloud can read the sales, staff and customer details, bookings and allergy notes in these copies, because it keeps the key to their database. Select **Every day** so Cloud can receive backups on your venue's schedule. Waitron Cloud decides when its old copies expire.
 
-Once backups are on, use **Change destination or schedule** and **Save changes** on the **Scheduled backup** page to adjust them. On **Backups**, check the first line and the time in each row, and act on any failure shown there.
+Once backups are on, change what you need on the **Scheduled backup** page and choose **Save changes**, or choose **Cancel** to go back to the saved settings. The top of the page shows when each place last received a backup, with any failure and its reason underneath. On **Backups**, check the first line and the time in each row, and act on any failure shown there.
 
-If Cloud becomes unavailable, open **Scheduled backup**, choose **Change destination or schedule**, then **Remove Waitron Cloud**. Keep a folder or off-box storage selected and save your changes.
+If Cloud becomes unavailable, open **Scheduled backup**, then choose **Remove Waitron Cloud**. Keep a folder or off-box storage selected and save your changes.
 
 ## Download a backup {#download}
 
