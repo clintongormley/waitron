@@ -1455,7 +1455,7 @@ describe("Refund from a booking's payment's own receipt", () => {
   /** A 22.50 bill, printed or still open, that took off a booking's 10.00 after a guest's 5.00 on
    * their own receipt; `documentId` is what the payer holds, the ticket's full invoice once it is
    * made one. */
-  async function bookedBill(state = "printed", invoice = "full") {
+  async function bookedBill(state = "printed", invoice = "full", guestBy = "cash") {
     const { billId, advanceSaleId } = await bookedParty(advanceVenue, "Set dinner", {
       dishes: ["Burger", "Side"],
       amount: "10.00",
@@ -1464,7 +1464,7 @@ describe("Refund from a booking's payment's own receipt", () => {
     let documentId = advanceSaleId;
     if (invoice === "ticket made full")
       documentId = (await makeFullInvoice(venue().app, venue().cookie, documentId)).invoiceSaleId;
-    const guestId = await advance(billId, "5.00");
+    const guestId = await (guestBy === "cash" ? advance : cardDeposit)(billId, "5.00");
     const path = `/api/working-orders/${billId}/booking-payments`;
     const ask = { submissionId: randomUUID(), advanceSaleId };
     ok(await send(venue().app, venue().cookie, "POST", path, ask));
@@ -1584,9 +1584,9 @@ describe("Refund from a booking's payment's own receipt", () => {
       status: 400,
       json: { code: "management.request_invalid" },
     });
-    // The bill's own receipt gives back the guests' money alone.
+    // The bill's own receipt gives back its own payments alone.
     expect((await viewOf(await restId(billId))).ways).toMatchObject([
-      { way: "cash", moneyLeft: "12.50" },
+      { way: "cash", moneyLeft: "7.50" },
     ]);
     expect(await written()).toEqual(before);
   });
@@ -1680,21 +1680,22 @@ describe("Refund from a booking's payment's own receipt", () => {
     await paidOff(billId, "7.50");
     const saleId = await restId(billId);
     expect((await viewOf(saleId)).refundDestinations).toMatchObject({
-      goodwill: [{ way: "cash", maximum: "12.50", available: true }],
+      goodwill: [{ way: "cash", maximum: "7.50", available: true }],
     });
     const before = await written();
-    const body = await pressBody(saleId, "12.50", "cash", { cashInstead: true });
+    const body = await pressBody(saleId, "7.50", "cash", { cashInstead: true });
 
     const given = await press(saleId, body);
 
     ok(given);
     expect(await written()).toMatchObject({
       drawers: before.drawers + 1,
-      refunds: before.refunds + 2,
+      refunds: before.refunds + 1,
       corrections: before.corrections + 1,
     });
     expect(await venue().db.$count(refunds, eq(refunds.saleId, bookingId))).toBe(0);
-    expect(keptAndDeclared(billId)).toEqual({ kept: 1000, declared: 1000 });
+    expect(keptAndDeclared(billId)).toEqual({ kept: 1500, declared: 1500 });
+    expect(await backOutFiled(saleId, [bookingId])).toMatchObject({ advances: [[]] });
     expect(await integrityIssues()).toEqual([]);
   });
 
@@ -1771,6 +1772,36 @@ describe("Refund from a booking's payment's own receipt", () => {
         { kind: "R1 S", total: "2.00" },
       ]);
       await paidOff(billId, "15.50");
+    },
+  );
+
+  it.each`
+    invoice               | by
+    ${"full"}             | ${"cash"}
+    ${"full"}             | ${"card"}
+    ${"ticket"}           | ${"cash"}
+    ${"ticket"}           | ${"card"}
+    ${"ticket made full"} | ${"cash"}
+  `(
+    "gives back a closed bill's own 7.50 by $by and no more, leaving the booking's $invoice document alone",
+    async ({ invoice, by }) => {
+      const { billId, documentId, guestId } = await bookedBill("open", invoice, by);
+      const card = { method: "card", entry: "manual", tendered: undefined };
+      ok(await cash(billId, "7.50", by === "cash" ? {} : card));
+      const saleId = await restId(billId);
+      const way = by === "cash" ? "cash" : await tenderOf(saleId);
+      expect((await viewOf(saleId)).ways).toMatchObject([{ way, moneyLeft: "7.50" }]);
+      expect(
+        await previewGiveBack(saleId, { purpose: "goodwill", amount: "7.51", way }),
+      ).toMatchObject({ status: 400, json: { params: { field: "amount" } } });
+
+      await giveBack(saleId, "7.50", way);
+
+      expect(await backOutFiled(saleId, [documentId, guestId])).toMatchObject({
+        table: [{ kind: "R5 I", total: "-7.50" }],
+        advances: [[], []],
+      });
+      expect(await integrityIssues()).toEqual([]);
     },
   );
 });

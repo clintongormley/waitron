@@ -7,6 +7,7 @@ import {
   type CorrectionSelection,
 } from "@waitron/core";
 import {
+  billAdvances,
   billPayments,
   invoiceCorrections,
   refunds,
@@ -45,8 +46,9 @@ export interface PaymentSale {
  * The sales whose payments a correction of the invoice `saleId` pays from: its own; then, once it
  * is settled, each advance it took off ({@link advancesTakenOff}), in its deduction lines' order,
  * backed out or not. An advance not yet backed out is left out, with every other such advance,
- * when one of them no longer stands at its deduction line ({@link movedSinceTakenOff}): a
- * back-out reverses every deduction line at once and credits each advance from it.
+ * when one of them no longer stands at its deduction line ({@link movedSinceTakenOff}) or is a
+ * booking's payment: a back-out reverses every deduction line at once and credits each advance from
+ * it, and a refund to the guests must not credit the booking's receipt.
  */
 export async function correctionPaymentSales(
   tx: Transaction,
@@ -77,9 +79,20 @@ export async function correctionPaymentSales(
     advances.push({ saleId: advanceId, advance: { standing: standing.has(advanceId) } });
   }
   for (const line of standingLines)
-    if (await movedSinceTakenOff(tx, line))
+    if ((await isBookingPayment(tx, line.advanceId)) || (await movedSinceTakenOff(tx, line)))
       return [...own, ...advances.filter((sale) => !sale.advance!.standing)];
   return [...own, ...advances];
+}
+
+async function isBookingPayment(tx: Transaction, advanceId: string): Promise<boolean> {
+  const [payment] = await tx
+    .select({ id: billPayments.id })
+    .from(billAdvances)
+    .innerJoin(billPayments, eq(billPayments.id, billAdvances.billPaymentId))
+    .where(
+      and(eq(billAdvances.advanceSaleId, advanceId), eq(billPayments.method, "booking_advance")),
+    );
+  return payment !== undefined;
 }
 
 export async function refundIdsOn(

@@ -532,12 +532,12 @@ describe("Finish with a dish never served", () => {
     expect(await bills.integrityIssues()).toEqual([]);
   });
 
-  // The third's goodwill gives back more than the bill's own receipt.
+  // The third's goodwill gives back all the bill's own receipt holds.
   describe.each`
     booked     | paid                          | goodwill   | served | worth      | over       | back
     ${"10.00"} | ${"own cash 5.00,cash 20.00"} | ${"18.00"} | ${4}   | ${"2.00"}  | ${"15.00"} | ${"2.00 of cash 20.00 + 5.00 of own cash 5.00 + 8.00 of booking"}
     ${"10.00"} | ${"own cash 5.00,cash 20.00"} | ${"20.00"} | ${5}   | ${"5.00"}  | ${"10.00"} | ${"5.00 of own cash 5.00 + 5.00 of booking"}
-    ${"12.00"} | ${"own cash 8.00,cash 15.00"} | ${"20.00"} | ${6}   | ${"10.00"} | ${"5.00"}  | ${"3.00 of own cash 8.00 + 2.00 of booking"}
+    ${"12.00"} | ${"own cash 8.00,cash 15.00"} | ${"15.00"} | ${5}   | ${"10.00"} | ${"10.00"} | ${"8.00 of own cash 8.00 + 2.00 of booking"}
   `(
     "a meal worth $worth, below the booking's $booked, after $goodwill of goodwill",
     ({ booked, paid, goodwill, served, worth, over, back: offer }: Record<string, string>) => {
@@ -806,28 +806,30 @@ describe("a refund of a booking's payment", () => {
     });
   });
 
-  it("is named on the booking's row even when the bill's own receipt is what it corrects", async () => {
+  it("adds up on the booking's row over several reopenings of a bill that got goodwill", async () => {
     const { billId, advances } = await booked(["Burger", "Side"], ["10.00"]);
     const [advance] = advances as [string];
-    await bills.advance(billId, "5.00");
+    const guest = await bills.advance(billId, "5.00");
     await takeOff(billId, advance);
     ok(await bills.cash(billId, "7.50"));
-    // More than the bill's own receipt, so every payment's amount moves onto that receipt.
-    await bills.giveBack(await bills.restId(billId), "10.00");
+    await bills.giveBack(await bills.restId(billId), "7.50");
     expect((await shownOnBooking(advance)).usedOn).not.toHaveProperty("refunded");
 
     const pays = ["own cash", "booking", "cash"];
     for (const [off, total] of [
-      ["4.00", "1.50"],
-      ["2.00", "3.50"],
-      ["6.00", "9.50"],
+      ["4.00", undefined],
+      ["2.00", "1.00"],
+      ["6.00", "7.00"],
     ] as const) {
       ok(await reopenInPlace(venue(), billId));
       ok(await steps.billDiscount(billId, off));
       await press(billId, pays, (await waysOn(billId, pays))[0]!);
       expect((await shownOnBooking(advance)).usedOn!.refunded).toBe(total);
     }
-    await closedHolding(billId, 50);
+    // The guest's own 5.00: 4.00 back, which leaves 1.00, then the rest.
+    const guests = [{ kind: "R5 S", total: "1.00" }, { total: "-1.00" }];
+    expect((await bills.backOutFiled(guest, [])).table).toMatchObject(guests);
+    await closedHolding(billId, 300);
   });
 
   it("spreads one press over two booking payments, one emailed and one paid 100 days ago, and files both corrections", async () => {

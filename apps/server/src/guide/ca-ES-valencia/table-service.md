@@ -769,10 +769,11 @@ En un tiquet anterior, tria **Devolució**. **Què es retorna?** oferix tres opc
 Després d’un canvi d’emergència, no pots retornar un pagament ací si el servidor anterior
 en va registrar una devolució després de liquidar el compte, encara que conste com a fallida. Pots retornar altres pagaments del compte.
 
-En el tiquet d’una taula que va descomptar pagaments amb tiquet o factura propis, excepte el pagament
-d’una reserva, **Devolució** també pot retornar el que tenen eixos pagaments, després dels pagaments
-propis del tiquet. Els seus tiquets o factures es registren aleshores a zero, i el tiquet de la
-taula es rectifica sense ells.
+En el tiquet d’una taula que va descomptar pagaments amb tiquet o factura propis, **Devolució** també
+pot retornar el que tenen eixos pagaments, després dels pagaments propis del tiquet. Els seus tiquets o
+factures es registren aleshores a zero, i el tiquet de la taula es rectifica sense ells. Si el pagament
+d’una reserva també ha pagat part del compte, **Devolució** només oferix els pagaments propis del
+tiquet.
 
 Quan un client, o una empresa per la seua reserva, ha pagat part del compte amb un tiquet o factura
 propis, encara pots retornar eixe pagament després d’imprimir el compte, sempre que el compte no

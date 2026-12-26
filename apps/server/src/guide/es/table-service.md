@@ -785,10 +785,10 @@ En un ticket anterior, elige **Devolución**. **¿Qué se devuelve?** ofrece tre
 Tras un traspaso de emergencia, no puedes devolver un pago aquí si el servidor anterior
 registró una devolución de ese pago después de quedar pagada la cuenta, aunque figure como fallida. Puedes devolver otros pagos de la cuenta.
 
-En el ticket de una mesa que descontó pagos con su propio ticket o factura, salvo el pago de una
-reserva, **Devolución** también puede devolver lo que tienen esos pagos, después de los pagos propios
-del ticket. Sus tickets o
-facturas se registran entonces a cero y el ticket de la mesa se rectifica sin ellos.
+En el ticket de una mesa que descontó pagos con su propio ticket o factura, **Devolución** también
+puede devolver lo que tienen esos pagos, después de los pagos propios del ticket. Sus tickets o
+facturas se registran entonces a cero y el ticket de la mesa se rectifica sin ellos. Si el pago de una
+reserva también pagó parte de la cuenta, **Devolución** solo ofrece los pagos propios del ticket.
 
 Cuando un cliente, o una empresa por su reserva, ha pagado parte de la cuenta con su propio ticket o
 factura, aún puedes devolver ese pago después de imprimir la cuenta, siempre que la cuenta no esté

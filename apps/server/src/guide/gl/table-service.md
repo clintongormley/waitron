@@ -838,10 +838,10 @@ Nun tícket anterior, escolle **Devolución**. En **Que se devolve?** tes tres o
 Tras un cambio de emerxencia, non podes devolver aquí un pagamento se o servidor anterior
 rexistrou unha devolución dese pagamento tras liquidar a conta, aínda que figure como fallida. Podes devolver outros pagamentos da conta.
 
-Se no tícket dunha mesa se descontaron pagamentos con tícket ou factura de seu, agás o dunha
-reserva, con **Devolución** tamén podes devolver o que quede neses pagamentos despois dos do propio
-tícket. Nese caso preséntanse a cero os seus tíckets ou facturas e rectifícase o tícket da mesa
-sen eses pagamentos.
+Se no tícket dunha mesa se descontaron pagamentos con tícket ou factura de seu, con **Devolución**
+tamén podes devolver o que quede neses pagamentos despois dos do propio tícket. Nese caso preséntanse a
+cero os seus tíckets ou facturas e rectifícase o tícket da mesa sen eses pagamentos. Se o pagamento
+dunha reserva tamén pagou parte da conta, **Devolución** só ofrece os pagamentos do propio tícket.
 
 Cando un cliente, ou unha empresa pola súa reserva, pagou parte da conta cun tícket ou factura de
 seu, aínda podes devolver ese pagamento despois de imprimir a conta, sempre que a conta non estea

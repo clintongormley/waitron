@@ -758,9 +758,10 @@ On a past receipt, choose **Refund**. **What is the refund for?** offers three c
 After an emergency switch, you can’t refund a payment here if the previous box recorded
 a refund for it after the bill was settled, even one marked as failed. You can still refund other payments on the bill.
 
-On a table's receipt that took off payments with their own receipt or invoice, other than a booking's
-payment, **Refund** can also refund what those payments hold, after the receipt's own payments. Their receipts or invoices are
-then filed at zero, and the table's receipt is restated without them.
+On a table's receipt that took off payments with their own receipt or invoice, **Refund** can also
+refund what those payments hold, after the receipt's own payments. Their receipts or invoices are then
+filed at zero, and the table's receipt is restated without them. If a booking's payment also paid part
+of the bill, **Refund** offers only the receipt's own payments.
 
 When a guest, or a company for its booking, has paid part of a bill with a receipt or invoice of
 their own, you can still refund that payment after the bill is printed, as long as the bill is not
