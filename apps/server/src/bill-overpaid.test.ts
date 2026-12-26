@@ -1585,7 +1585,8 @@ describe("A1515 a bill left owing less than it was paid", () => {
         const answer = await giveBack(billId, paymentId, meal ? "10.00" : "5.00", randomUUID(), {
           at,
           ...(method === "cash" && { asManager: true }),
-          ...(!meal && { overpaid: true as const }),
+          // Once the meal is returned, the hold pays part of it, so nothing is overpaid.
+          ...(!meal && !mealFirst && { overpaid: true as const }),
         });
         expect(answer.status, JSON.stringify(answer.json)).toBe(200);
       }
@@ -1595,7 +1596,9 @@ describe("A1515 a bill left owing less than it was paid", () => {
       where (r.bill_payment_id = ${paymentId} or t.bill_payment_id = ${paymentId})
       and r.state = 'completed' order by r.applied_amount`),
       ).toEqual([
-        { amount: 500, direct: paymentId, meal: null },
+        mealFirst
+          ? { amount: 500, direct: null, meal: paymentId }
+          : { amount: 500, direct: paymentId, meal: null },
         { amount: 1000, direct: null, meal: paymentId },
       ]);
       const { money } = (await returnMoney(venue.db)) as {
