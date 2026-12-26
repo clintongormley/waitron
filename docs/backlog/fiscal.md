@@ -1243,13 +1243,16 @@ That is a bill with a payment, a refund or an advance's correction under way, or
   and that still lack a receipt when it prepares the email. You see the list when you use your own mail server
   or when both your box and Waitron Cloud support it.
   The box does not send the report again when the bill closes.
+- A stuck reopened bill already has a receipt, so the sales total of a night it was issued and reopened on counts it
+  at its last receipt's amount. The email does not name it; only Alerts does.
 - An alert names the bill. One whose close is refused or fails is named from the first look after that hour. One with money
   under way is named once every look for an hour has found the same payment, refund or correction under way: about a
   minute after the report, or an hour after the box starts again. The wait is there because a bill the day close leaves
   open on purpose can be taking an ordinary card payment the next day.
 - Bills left open on purpose are not named and do not hold back the report: one with a dish on hold, a Counter order that
   still owes, a printed bill, a reopened one the day close leaves open (below). A payment under way on one that has no
-  receipt yet, or on a reopened one, can hold the report within that hour.
+  receipt yet, or on a reopened one, can hold the report within that hour. A bill with no receipt that waits for one of
+  these reopened bills, because a dish was moved from it, is named and holds back the report like a refused one.
 
 _2026-12-25 (A1950 PR 2b-ii; fiscal, for the owner to confirm at landing): the day close also closes a
 bill left reopened since before the business day began, at a table or the Counter. It discards the unsent
