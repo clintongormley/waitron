@@ -1,13 +1,7 @@
 import type { BillPaymentView, RefundDestination } from "../api/payments-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import { html, nothing, type TemplateResult } from "lit";
-import {
-  centsToDecimal,
-  compareDecimal,
-  decimal,
-  formatMoney,
-  subtractDecimal,
-} from "@waitron/shared";
+import { centsToDecimal, decimal, formatMoney, subtractDecimal } from "@waitron/shared";
 import {
   refundChoices as sharedChoices,
   refundMethodName as methodName,
@@ -22,14 +16,16 @@ import type {
   GiveBackAllocation,
   GiveBackAvailability,
   GiveBackLine,
+  GiveBackOutcome,
   GiveBackPurpose,
   GiveBackView,
+  GiveBackWay,
 } from "../api/give-back-types.js";
-import { refundsCancellationFirst, startOf } from "./give-back-draft.js";
+import { positive, refundsCancellationFirst, startOf } from "./give-back-draft.js";
+import { sumOf, type GivenBack } from "./give-back-result.js";
+import type { Done } from "./give-back-steps.js";
 import { lineName } from "../screens/till-ticket-view.js";
 import { dishQuantityText } from "./dish-format.js";
-
-const positive = (value: string) => compareDecimal(decimal(value), decimal("0")) > 0;
 
 /** A cancelled dish's state: money still owed, money a card refund still waits on, or all back. */
 function cancelledLabel(line: GiveBackLine): string {
@@ -264,4 +260,47 @@ export function refundChoices(
     afterCash: chosen === "cash" ? afterCash : undefined,
     reason: codeMessage,
   });
+}
+
+export const refundCardDigits = (last4: string | null | undefined): string =>
+  last4 ? `··${last4}` : "";
+
+/** A payment as "Payment to refund" names it. */
+export const wayName = (way: Pick<GiveBackWay, "way" | "manual" | "last4">): string =>
+  way.way === "cash"
+    ? t("give_back.method_cash")
+    : way.manual
+      ? t("give_back.method_terminal")
+      : [t("give_back.method_card"), refundCardDigits(way.last4)].filter(Boolean).join(" ");
+
+export const endedUnfiled = (part: GiveBackOutcome["parts"][number]) =>
+  part.kind === "correction" && part.state === "failed";
+
+/** The parts whose `amount` is what went back. */
+export const partsDone = ({ parts }: GiveBackOutcome) =>
+  parts.filter((part) => part.state === "completed" || endedUnfiled(part));
+
+export const partsBack = (outcome: GiveBackOutcome) =>
+  sumOf(partsDone(outcome).map((part) => part.amount));
+
+export const givenSoFar = ({ outcome, before = "0.00" }: Done) =>
+  sumOf([before, partsBack(outcome)]);
+
+/** What a press gave back and how, with what earlier sends of the same refund gave: a rest goes to
+ * the payment its first part went to. */
+export function givenBack(step: Done, way: GiveBackWay | undefined): GivenBack[] {
+  const cash = step.way === "cash";
+  // Another press may have finished a cash press's correction, and the answer does not say how.
+  const elsewhere = partsDone(step.outcome)
+    .filter((part) => cash && part.kind === "correction")
+    .map((part) => subtractDecimal(decimal(part.amount), decimal(part.cashGiven ?? "0.00")));
+  const given: GivenBack[] = [
+    {
+      amount: subtractDecimal(decimal(givenSoFar(step)), decimal(sumOf(elsewhere))),
+      way: cash ? "cash" : way?.manual ? "terminal" : "card",
+      card: cash || way?.manual ? "" : refundCardDigits(way?.last4),
+    },
+    { amount: sumOf(elsewhere), way: null },
+  ];
+  return given.filter(({ amount }) => positive(amount));
 }

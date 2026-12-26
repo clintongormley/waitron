@@ -57,11 +57,21 @@ import {
   sumOf,
   cancellationLines,
   type EarlierPress,
-  type GivenBack,
   type RefundEnding,
   type RefundFoot,
 } from "./give-back-result.js";
+import {
+  endedUnfiled,
+  givenBack,
+  givenSoFar,
+  partsBack,
+  partsDone,
+  refundCardDigits,
+  wayName,
+} from "./give-back-lines.js";
 import { ignoreEarlyPress } from "./reason-steps.js";
+
+export { givenSoFar };
 
 export type Override = OverrideConfirmDetail;
 /** One send: the rights an approver must hold before it goes, the rights to ask for if the write
@@ -294,7 +304,7 @@ export type Step =
       printer?: RoleEquipment;
     };
 
-type Done = Extract<Step, { kind: "done" }>;
+export type Done = Extract<Step, { kind: "done" }>;
 
 type Refused = { code: string; params?: object | null } | null;
 /** The recovery a refusal or a wait reason points to, read from the answer or from its params. */
@@ -341,17 +351,6 @@ export function terminalStep(
     cancelSlot,
   });
 }
-
-export const refundCardDigits = (last4: string | null | undefined): string =>
-  last4 ? `··${last4}` : "";
-
-/** A payment as "Payment to refund" names it. */
-export const wayName = (way: Pick<GiveBackWay, "way" | "manual" | "last4">): string =>
-  way.way === "cash"
-    ? t("give_back.method_cash")
-    : way.manual
-      ? t("give_back.method_terminal")
-      : [t("give_back.method_card"), refundCardDigits(way.last4)].filter(Boolean).join(" ");
 
 const cardBack = (amount: string, card: string) =>
   card === ""
@@ -448,22 +447,9 @@ export const sentCorrectiveLines = (corrective: SentCorrective): string[] => [
 const correctionCash = ({ parts }: GiveBackOutcome) =>
   sumOf(parts.map((part) => part.cashGiven ?? "0.00"));
 
-const endedUnfiled = (part: GiveBackOutcome["parts"][number]) =>
-  part.kind === "correction" && part.state === "failed";
-
-/** The parts whose `amount` is what went back. */
-const partsDone = ({ parts }: GiveBackOutcome) =>
-  parts.filter((part) => part.state === "completed" || endedUnfiled(part));
-
-const partsBack = (outcome: GiveBackOutcome) =>
-  sumOf(partsDone(outcome).map((part) => part.amount));
-
 /** Whether a correction gave money back and ended without being recorded. */
 const unrecorded = ({ parts }: GiveBackOutcome) =>
   parts.some((part) => endedUnfiled(part) && positive(part.amount));
-
-export const givenSoFar = ({ outcome, before = "0.00" }: Done) =>
-  sumOf([before, partsBack(outcome)]);
 
 const fullyRefunded = (outcome: GiveBackOutcome) =>
   outcome.refusal === null &&
@@ -499,25 +485,6 @@ export const receiptPrinterOf = (
   equipment: DeviceEquipment | null,
 ): RoleEquipment | undefined =>
   mayPrint ? equipment?.roles.find(({ role }) => role === "receipt") : NO_RECEIPT_PRINTER;
-
-/** What a press gave back and how, with what earlier sends of the same refund gave: a rest goes to
- * the payment its first part went to. */
-function givenBack(step: Done, way: GiveBackWay | undefined): GivenBack[] {
-  const cash = step.way === "cash";
-  // Another press may have finished a cash press's correction, and the answer does not say how.
-  const elsewhere = partsDone(step.outcome)
-    .filter((part) => cash && part.kind === "correction")
-    .map((part) => subtractDecimal(decimal(part.amount), decimal(part.cashGiven ?? "0.00")));
-  const given: GivenBack[] = [
-    {
-      amount: subtractDecimal(decimal(givenSoFar(step)), decimal(sumOf(elsewhere))),
-      way: cash ? "cash" : way?.manual ? "terminal" : "card",
-      card: cash || way?.manual ? "" : refundCardDigits(way?.last4),
-    },
-    { amount: sumOf(elsewhere), way: null },
-  ];
-  return given.filter(({ amount }) => positive(amount));
-}
 
 function pressTitle(step: Done) {
   const { outcome } = step;
