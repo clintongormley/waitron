@@ -3875,6 +3875,25 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   Printers and Devices; its confirmation asks "Delete <name>?" with a red **Delete** button
   (owner, 13 Dec, A2036, #5947). Set aside: `r8`, `r5`'s "Pair again…" and "Unpair from SumUp…",
   and `r14`'s test-account switch.
+  While a restaurant is being prepared, a paired, switched-on SumUp reader has **Test…**
+  («Probar…») after Details, as long as SumUp is connected; the Demo card reader and Stripe readers
+  have none. It opens one small window. "Test Bar?" says "This charges €1.00 to the
+  card you tap on Bar, then refunds it. SumUp may keep a fee.", and only **Charge €1.00** starts it.
+  Then "Tap your card on Bar.", then "Refunding €1.00…"; Close leaves the test running, and Test…
+  shows it again. The end is one line with a coloured dot, the facts under it, the time always
+  among them, and **Test again…**, which goes back to the question: "Bar works." (green) with Charge
+  and Refund; "SumUp has not confirmed the refund." (amber) with Charge and, when there is one,
+  SumUp's transaction number; "SumUp has not confirmed the €1.00 charge. If it went through, it has
+  not been refunded." (amber), also when nobody tapped and SumUp gave no final answer; or "Nothing
+  was charged." (red), with "SumUp could not be reached." after it when that is the cause. Test
+  again… is the filled button only after "Nothing was charged."; money that may be gone is never
+  called not charged. While the reader is offline, Test… is greyed unless the box holds a running
+  or finished test, which it then opens without Test again…; Charge €1.00 is greyed too. With such
+  a reader in the list, the page's notice says "Order payments are simulated. Testing a card reader
+  charges a real card." instead of "Card payments are simulated. No real card is charged."
+  (`~/waitron-campaign-p/designs/a2002-rest/`; owner, 26 Dec 2026 13:07, "Yes, build it
+  (Recommended)"; opening a held test offline and the words when nobody taps: the watcher and lane
+  P, 26 Dec 2026, not owner decisions; A2002, #7341).
 - **Printers, print queue, Add a printer, printer window, calibration, print agents:**
   `mockups/2026-12-01-printers/` `p1`–`p9`, `c1`–`c8`. Spec: `2026-12-01-printers-page-design.md`.
   Approved 1 Dec; `p1`'s columns again 5 Dec; on a phone, the shared row of
