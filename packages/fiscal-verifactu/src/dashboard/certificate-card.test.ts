@@ -96,6 +96,13 @@ function button(card: AeatCertificateCard): HTMLElement | null {
 }
 
 describe("dashboard-aeat-certificate-card", () => {
+  it("renders the Basque preview in the dashboard", async () => {
+    setLocale("eu-ES");
+    const { card } = await mount(async () => view({}));
+    expect(text(card, "h2")).toBe("AEATren ziurtagiria");
+    expect(button(card)?.textContent?.trim()).toBe("Ordeztu ziurtagiria");
+  });
+
   it("shows every row for a healthy certificate", async () => {
     const { card, request } = await mount(async () => view({}));
 

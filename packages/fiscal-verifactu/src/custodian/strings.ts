@@ -411,7 +411,125 @@ const valencia: typeof en = {
   noParallel:
     "Confirme que no hi ha cap màquina anterior per a esta configuració ni cap configuració paral·lela. Això no para cap altra màquina a distància.",
 };
-const words = { en, es, "ca-ES": ca, "ca-ES-valencia": valencia };
+const eu: typeof en = {
+  title: "Kanpoko zaintza",
+  version: "Tresna / formatuak 1",
+  separate: "Erabili gordetako tresna hau konexiorik gabe, zaintzailearen aparteko ordenagailuan.",
+  original: "JATORRIZKO AGIRI PUBLIKOA",
+  snapshot: "KOPIA PUBLIKOA — baliteke eguneratuta ez egotea",
+  secret: "SEKRETUA / SECRETO",
+  originalWarning:
+    "Gorde jatorrizko agiri bakarra idazteko. Gainerako guztiak une jakin bateko kopiak dira. Tresna honek ezin du eragotzi kopia berri edo aldatu batek beste jatorrizko agiri bat inprimatzea.",
+  snapshotWarning:
+    "Baliteke kopia hau eguneratuta ez egotea. Ezin du papereko jatorrizko agiri indarrekoa ordezkatu.",
+  secretWarning: "Paper hau duen edonork sina dezake.",
+  printCare:
+    "Erabili Waitron zerbitzaritik kanpoko tokiko inprimagailu bat. Begiratu inprimaketa-ilara eta bildu orri guztiak. Egiaztatu zer gertatu den huts egin duten edo hondatu diren orriekin. Suntsitu hondakin sekretuak modu seguruan. Baliteke sistema eragilean eta inprimagailuan kopiak geratzea.",
+  separation:
+    "Gorde babestutako fitxategia eta paper sekretua Waitron zerbitzaritik eta lokalaren segurtasun-kopietatik kanpo, jatorrizko agiri publikotik bereizita. Sinadura zaintzen dutenek soilik izan behar dute sarbidea.",
+  recovery:
+    "Leheneratu gako bera. Jarraitu papereko jatorrizko agiri indarreko bera erabiltzen. Berreskuratutako gakoak edo kopiak ez du adierazten zein sarrera dauden libre.",
+  exhaustion:
+    "Ez berrerabili erabilitako sarrerarik, saiakerak huts egin badu edo bertan behera utzi bada ere. Gelditu sarrerak amaitzean eta lortu bereiz erreserbatutako bloke bat.",
+  handoverCare:
+    "Eten esleipenak zaintza eskualdatzean. Izendatu ondorengoa eta eman jatorrizko agiri hau, historiala, fitxategia, pasahitzerako sarbidea eta paper sekretua. Egiaztatu berriro berreskuratzeko bi bideak eta orain arteko erabilera. Kontrolatu aurreko zaintzailearen kopia sekretuak. Sarbidea ez da berez desagertzen.",
+  loss: "Gelditu jatorrizko agiria edo sinatzeko kopia guztiak galdu badira, agiria indarrean dagoen zalantzan badago edo zaintza auzitan badago. Gorde historiala gorabehera kanpoan argitzeko. Ez sortu beste jatorrizko agiririk eta ez asmatu zein izen dauden libre.",
+  unassigned: "ESLEITU GABE",
+  scope: "Eremua",
+  custodian: "Zaintzailea",
+  fingerprint: "Hatz-marka publiko osoa",
+  generation: "Belaunaldia",
+  block: "Blokea",
+  request: "Egiaztapen-eskaera",
+  attempt: "Saiakera",
+  allocation: "Esleipena",
+  purpose: "Helburua",
+  history: "Erreserba / erabilera / gertaera / saiakera / emaitza / ordua",
+  language: "Hizkuntza",
+  theme: "Gaia",
+  light: "Argia",
+  dark: "Iluna",
+  newMode: "Kit berria",
+  resumeMode: "Ireki berriro lehendik dagoen kita",
+  recoveryMode: "Egiaztatu paper sekretua",
+  hostRequest: "Konfigurazio-eskaera publikoa",
+  kitRequest: "Kita egiaztatzeko eskaera publikoa",
+  loadRequest: "Kargatu konfigurazio-eskaera",
+  loadKit: "Kargatu egiaztapen-eskaera",
+  existingQuestion: "Badago indarrean dagoen jatorrizko agiririk eremu honetan?",
+  yes: "Bai — erabili haren zaintzailea",
+  no: "Ez — sortu lehen kita",
+  create: "Sortu gakoa",
+  passphrase: "Pasahitza",
+  confirmation: "Errepikatu pasahitza",
+  saveFile: "Gorde babestutako gakoa",
+  secretPrint: "Inprimatu berreskuratze-orri sekretua",
+  originalPrint: "Inprimatu jatorrizko agiri publiko bakarra",
+  originalKept: "Egiaztatu eta gorde dut erabil daitekeen jatorrizko agiri bakarra",
+  originalSpoiled: "Inprimaketak huts egin du, orria hondatu da edo emaitza zalantzazkoa da",
+  incident: "Erregistro publikoaren erreferentzia",
+  beginCheck: "Egiaztatu gordetako fitxategia",
+  savedFile: "Gordetako gako babestuaren fitxategia",
+  reopen: "Ireki berriro aukeratutako fitxategia",
+  downloadRequest: "Gorde egiaztapen-eskaera publikoa",
+  receipt: "Gorde egiaztagiria",
+  fileReceipt: "Gordetako fitxategiaren egiaztagiria",
+  paperReceipt: "Paper sekretuaren egiaztagiria",
+  verifyReceipts: "Egiaztatu bi egiaztagiriak",
+  paper: "Transkribatu papereko berreskuratze-orria",
+  checkPaper: "Egiaztatu papera",
+  actualAttestation:
+    "Benetako papera saio garbi batean egiaztatu dut, indarrean dagoen jatorrizko agiri bera daukat, jaulkipena erregistratu dut eta zaintzaren mugak onartzen ditut.",
+  attest: "Berretsi zaintza",
+  consult:
+    "Indarrean dagoen jatorrizko agiria kontsultatu dut, beste sistemak eta historiala egiaztatu ditut eta lerro zehatz hauek tintaz erreserbatu ditut.",
+  reserve: "Berretsi erreserba",
+  consumed:
+    "Jatorrizko agiri horretan esleipena erabilita dagoela markatu dut gertaera, jatorri, nodo eta pertsona honetarako. Huts egiteak ez du inoiz esleipena askatzen.",
+  consume: "Sinatu erabilitako esleipena",
+  saveInput: "Gorde esleipen publikoa",
+  saveKey: "Gorde gako publikoa",
+  snapshotPrint: "Inprimatu kopia",
+  successor: "Izendatutako ondorengoa",
+  handover: "Gelditu zaintza eskualdatzeko",
+  retainedCopies: "Aurreko zaintzailearen kopia gordeak / erregistratuak",
+  handoverAttestation:
+    "Ondorengoak jatorrizko agiri bera, historiala, fitxategia, pasahitzerako sarbidea eta paper sekretua ditu. Berreskuratzeko bi bideak egiaztatu ditu eta orain arteko erabilera kontsultatu du.",
+  finishHandover: "Erregistratu eskualdaketa",
+  stop: "Gelditu esleipenak",
+  stopReason: "Galeraren, zalantzaren edo auziaren erreferentzia",
+  saveIncident: "Gorde historial publikoa",
+  close: "Itxi eta garbitu",
+  refusal: "Eragiketak huts egin du, saiatu berriro.",
+  unsupported: "Kriptografia ez dago erabilgarri.",
+  paperLimit:
+    "Egiaztagiriak tresnaren egiaztapen bat jasotzen du. Ezin du frogatu zein orri fisiko erabili duzun, zaintzaile bakarra zaren edo orria suntsitu den. Itxi tresnaren saio guztiak, ireki saio garbi bat berreskuratzeko bakarrik eta transkribatu benetan inprimatutako orria.",
+  originalUnknown:
+    "Jatorrizko agiria jaulki da, baina ez dakigu inprimaketaren emaitza. Argitu orriarekin zer gertatu den jarraitu aurretik. Ez da beste jatorrizko agiririk automatikoki inprimatuko.",
+  existingCare:
+    "Erabili egungo zaintzailearen indarreko jatorrizko agiria eta sinatzeko bidea. Ez sortu ordezko kitik. Tresna honekin egindako kita berriro irekitzeko, kargatu haren egiaztapen-eskaera publikoa eta gordetako fitxategia.",
+  state: "Egoera",
+  bindings: "Konfigurazio hau",
+  event: "Gertaera",
+  source: "Jatorria",
+  node: "Nodoa",
+  operator: "Administratzailea",
+  reservation: "Erreserba / erabilera",
+  eventAttempt: "Gertaera / saiakera",
+  result: "Emaitza",
+  time: "Ordua",
+  originalIssue: "Jatorrizko agiriaren jaulkipena / zaintzailea / data / inprimaketaren emaitza",
+  saveBlock: "Gorde sinatutako blokea",
+  paperChecked: "Papereko gakoa egiaztatu da",
+  ready: "Prest",
+  required: "Bete eremu hau.",
+  invalid: "Egiaztatu eremu hau.",
+  correct: "Eremu batzuk ez dira baliozkoak.",
+  selected: "Aukeratuta",
+  noParallel:
+    "Berresten dut ez dagoela konfigurazio honetarako aurreko makinarik, ezta beste konfiguraziorik aldi berean ere. Honek ez du beste makinarik urrunetik gelditzen.",
+};
+const words = { en, es, "eu-ES": eu, "ca-ES": ca, "ca-ES-valencia": valencia };
 export type CustodyLocale = keyof typeof words;
 
 export function custodyStrings(locale: CustodyLocale) {
@@ -426,6 +544,14 @@ const valueLabels: Record<
   CustodyLocale,
   Readonly<Record<(typeof seriesPurposes)[number] | "production" | "preproduction", string>>
 > = {
+  "eu-ES": {
+    standard: "Faktura sinplifikatuak (tiketak)",
+    full: "Faktura osoak",
+    corrective: "Tiket zuzentzaileak",
+    full_corrective: "Faktura zuzentzaileak",
+    production: "Produkzioa",
+    preproduction: "Aurreprodukzioa",
+  },
   "ca-ES": regionalValues,
   "ca-ES-valencia": regionalValues,
   en: {
@@ -459,6 +585,15 @@ const regionalStates = {
   stopped: "Assignacions aturades",
 };
 const stateLabels = {
+  "eu-ES": {
+    new: "Egiaztatu gabe",
+    "file-saved-unchecked": "Egiaztatu gordetako fitxategia",
+    "file-checked": "Berreskuratzeko bi bideak egiaztatu dira",
+    "paper-check-pending": "Egiaztatu inprimatutako orria",
+    ready: "Erreserbatzeko prest",
+    handover: "Esleipenak etenda, zaintza eskualdatzeko",
+    stopped: "Esleipenak geldituta",
+  },
   "ca-ES": regionalStates,
   "ca-ES-valencia": {
     ...regionalStates,

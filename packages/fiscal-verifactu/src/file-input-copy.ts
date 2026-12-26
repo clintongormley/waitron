@@ -11,6 +11,12 @@ const ca: FileInputCopy = {
 export const fileInputCopy: Record<CustodyLocale, FileInputCopy> = {
   "ca-ES": ca,
   "ca-ES-valencia": { ...ca, drop: "Deixa anar ací un fitxer" },
+  "eu-ES": {
+    drop: "Jaregin fitxategi bat hemen",
+    choose: "Aukeratu fitxategia",
+    replace: "Aukeratu beste fitxategi bat",
+    previewAlt: "Aukeratutako fitxategiaren aurrebista",
+  },
   en: {
     drop: "Drop a file here",
     choose: "Choose file",

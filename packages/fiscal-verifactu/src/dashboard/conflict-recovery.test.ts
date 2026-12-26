@@ -1290,3 +1290,24 @@ it.each([
     );
   },
 );
+
+it("previews the Basque recovery key and clock comparison", async () => {
+  const { screen } = await mount(deviceOnly(), "eu-ES");
+  expect(keyInput(screen)).toMatchObject({ label: "Gako nagusia" });
+  await inspect(screen);
+  const root = screen.shadowRoot!;
+  expect.soft(root.textContent).toContain("aurreko Waitron zerbitzariak");
+  expect(root.querySelector("[name=oldMachineOffline]")).toMatchObject({
+    label: "Aurreko Waitron zerbitzaria edo kopia deskonektatu dut *",
+  });
+  expect(root.querySelector("[data-action=stop]")?.textContent?.trim()).toBe("Gelditu");
+  await compare(screen);
+  await vi.waitFor(() =>
+    expect(
+      Array.from(root.querySelectorAll("[data-confirm-time] dt"), (el) => el.textContent?.trim()),
+    ).toEqual(["Waitron zerbitzariaren ordua", "Gailu hau"]),
+  );
+  expect(root.querySelector("[data-action=confirm-time]")?.textContent?.trim()).toBe(
+    "Berretsi ordua",
+  );
+});

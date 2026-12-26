@@ -53,7 +53,7 @@ const catalan: MasterKeyFieldWords = {
 };
 
 export const MASTER_KEY_FIELD_WORDS: Record<
-  PackLocale | "gl-ES" | "ca-ES" | "ca-ES-valencia",
+  PackLocale | "eu-ES" | "gl-ES" | "ca-ES" | "ca-ES-valencia",
   MasterKeyFieldWords
 > = {
   en: {
@@ -114,6 +114,35 @@ export const MASTER_KEY_FIELD_WORDS: Record<
     camera: "Cámara",
     stopScan: "Dejar de escanear",
   },
+  "eu-ES": {
+    label: "Gako nagusia",
+    button: "Aukeratu berreskuratze-paketearen PDFa",
+    visibility: {
+      show: "Erakutsi gakoa",
+      hide: "Ezkutatu gakoa",
+      shown: "Gakoa ikusgai",
+      hidden: "Gakoa ezkutatuta",
+    },
+    loaded: "Gakoa kargatu da",
+    notPack: "PDF hau ez da berreskuratze-pakete bat.",
+    damaged: "Berreskuratze-paketearen PDFa hondatuta dago.",
+    damagedNoScan: "Berreskuratze-paketearen PDFa hondatuta dago.",
+    notWhole: "Gako nagusia osatu gabe dago.",
+    wrongKey: (keyName) =>
+      keyName === null
+        ? "Gako nagusia okerra da."
+        : `Gako nagusia okerra da. Espero den gakoaren data hau da: ${keyName}.`,
+    elsewhere: (heldBy) =>
+      heldBy === null
+        ? "Berreskuratze-pakete honek ez du gako nagusia."
+        : `Berreskuratze-pakete honek ez du gako nagusia. ${heldBy}. berreskuratze-paketean dago.`,
+    scan: "Eskaneatu berreskuratze-paketea",
+    scanning: "Jarri gako nagusiaren QR kodea kameraren aurrean.",
+    notKeyCode: "Hau ez da gako nagusiaren QR kodea.",
+    cameraFailed: "Kamera ez dago erabilgarri.",
+    camera: "Kamera",
+    stopScan: "Utzi eskaneatzeari",
+  },
   "gl-ES": {
     label: "Chave mestra",
     button: "Escolle o PDF do paquete de recuperación",
@@ -158,7 +187,7 @@ export const MASTER_KEY_FIELD_WORDS: Record<
 };
 
 export function masterKeyFieldWords(locale: string): MasterKeyFieldWords {
-  return MASTER_KEY_FIELD_WORDS[packCoverLocaleFor(locale)];
+  return MASTER_KEY_FIELD_WORDS[locale === "eu-ES" ? locale : packCoverLocaleFor(locale)];
 }
 
 type KeyRefusal = { code?: unknown; params?: Record<string, unknown> } | undefined;

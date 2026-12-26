@@ -373,7 +373,7 @@ export interface CustomerBookingsView {
   windows(): TemplateResult;
 }
 
-export type PublicPageLocale = "en" | "es" | "gl-ES" | "ca-ES" | "ca-ES-valencia";
+export type PublicPageLocale = "eu-ES" | "en" | "es" | "gl-ES" | "ca-ES" | "ca-ES-valencia";
 
 interface DashboardContributionBase {
   module: string; // == the server descriptor name

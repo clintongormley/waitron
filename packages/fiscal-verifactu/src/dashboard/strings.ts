@@ -1,3 +1,4 @@
+import { eu } from "./strings-eu.js";
 import { ca, valencia } from "./strings-ca.js";
 import { gl } from "./strings-gl.js";
 import { makeT, registerCatalogue, registerCodeMessages } from "@waitron/dashboard-kit";
@@ -867,6 +868,7 @@ const es: Record<AeatCertificateKey, string> = {
 export const AEAT_CERTIFICATE_STRINGS = {
   en,
   es,
+  "eu-ES": eu,
   "gl-ES": gl,
   "ca-ES": ca,
   "ca-ES-valencia": valencia,
@@ -876,12 +878,14 @@ registerCatalogue(AEAT_CERTIFICATE_STRINGS);
 
 export const AEAT_CERTIFICATE_CODE_MESSAGES = {
   "fiscal.certificate_changed": {
+    "eu-ES": "Bitartean beste norbaitek ziurtagiri bat instalatu du.",
     en: "Someone else installed a certificate meanwhile. Close this window to see it.",
     es: "Otra persona ha instalado un certificado mientras tanto. Cierra esta ventana para verlo.",
     "gl-ES": "Outra persoa instalou un certificado mentres tanto.",
     "ca-ES": "Mentrestant, una altra persona ha instal·lat un certificat.",
   },
   "fiscal.certificate_too_large": {
+    "eu-ES": eu["aeat_certificate.refused.too_large"],
     en: en["aeat_certificate.refused.too_large"],
     es: es["aeat_certificate.refused.too_large"],
     "gl-ES": gl["aeat_certificate.refused.too_large"],
@@ -890,6 +894,7 @@ export const AEAT_CERTIFICATE_CODE_MESSAGES = {
       valencia["aeat_certificate.refused.too_large"] ?? ca["aeat_certificate.refused.too_large"],
   },
   "fiscal.certificate_not_used": {
+    "eu-ES": eu["aeat_certificate.not_filing"],
     en: en["aeat_certificate.not_filing"],
     es: es["aeat_certificate.not_filing"],
     "gl-ES": gl["aeat_certificate.not_filing"],
@@ -897,6 +902,7 @@ export const AEAT_CERTIFICATE_CODE_MESSAGES = {
     "ca-ES-valencia": valencia["aeat_certificate.not_filing"] ?? ca["aeat_certificate.not_filing"],
   },
   "fiscal.certificate_request_invalid": {
+    "eu-ES": "Waitronek ezin izan du eskaera hau irakurri.",
     en: "Waitron could not read this request.",
     es: "Waitron no ha podido leer esta solicitud.",
     "gl-ES": "Waitron non puido ler esta solicitude.",

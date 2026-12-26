@@ -81,6 +81,49 @@ export const CONFLICT_RECOVERY_STRINGS = {
     "conflict_recovery.keep": "Keep working",
     "conflict_recovery.discard": "Leave and clear key",
   },
+  "eu-ES": {
+    "conflict_recovery.title": "Konpondu fakturazio-identitatearen gatazka",
+    "conflict_recovery.inspect": "Egiaztatu gatazka",
+    "conflict_recovery.stop": "Gelditu",
+    "conflict_recovery.key_required": "Lokalaren uneko gako nagusia falta da.",
+    "conflict_recovery.key_refused": "Ez da gako nagusia onartu.",
+    "conflict_recovery.failed": "Eragiketak huts egin du, saiatu berriro.",
+    "conflict_recovery.connection_refused":
+      "Berreskuratzeko, zuzeneko konexio segurua behar da Waitron zerbitzari honekin.",
+    "conflict_recovery.not_primary":
+      "Uneko rolarekin, Waitron zerbitzari honek ezin du fakturarik jaulki.",
+    "conflict_recovery.no_conflict":
+      "Waitron zerbitzari honek ez du fakturazio-identitatearen gatazka aktiborik.",
+    "conflict_recovery.explanation":
+      "Faktura berrien jaulkipena eten da, Waitron zerbitzari honen fakturazio-identitatea ez datorrelako bat bidalketa baten erantzunarekin edo AEATri egindako kontsulta baten emaitzarekin. Baliteke zerbitzariaren kopia batek, oraindik fakturak jaulkitzen dituen aurreko Waitron zerbitzariak edo beste fakturazio-programa batek identitate bera erabiltzea.",
+    "conflict_recovery.preserved":
+      "Identitatea aldatzean, eskaerak, ordainketak eta historia gordetzen dira. Aurreko bidalketen emaitzak eta kasuak ez dira aldatzen. Aldaketak ez du falta den historia berreskuratzen, eta ez du beste Waitron zerbitzaririk geldiarazten.",
+    "conflict_recovery.offline": "Aurreko Waitron zerbitzaria edo kopia deskonektatu dut *",
+    "conflict_recovery.parallel": "Beste inor ez da identitate hau berreskuratzen ari *",
+    "conflict_recovery.confirm": "Bi baieztapenak behar dira.",
+    "conflict_recovery.compare": "Alderatu erlojuak",
+    "conflict_recovery.switch": "Aldatu identitatea",
+    "conflict_recovery.confirm_why":
+      "Waitron zerbitzariak ezin izan du ordua Internet bidez egiaztatu. Egiaztatu beheko bi orduak zuzenak direla eta sakatu «Berretsi ordua».",
+    "conflict_recovery.confirm_time": "Berretsi ordua",
+    "conflict_recovery.clock_disagrees": "Erlojuak ez datoz bat.",
+    "conflict_recovery.clock_missing": "Ordua egiaztatzeak huts egin du.",
+    "conflict_recovery.complete": "Identitatea aldatu da.",
+    "conflict_recovery.uncertain":
+      "Ez da aldaketaren emaitza baieztatu. «Gelditu» sakatzeak ezin du dagoeneko egindako aldaketa desegin.",
+    "conflict_recovery.restart":
+      "Ezin da saiakera honekin jarraitu. Fakturen jaulkipenak etenda jarraituko du identitate-aldaketa baieztatu arte.",
+    "conflict_recovery.again": "Hasi beste saiakera bat",
+    "conflict_recovery.limited":
+      "Berreskuratze-eskaera gehiegi daude martxan edo iritsi dira azkenaldian.",
+    "conflict_recovery.wait":
+      "Minutu libre baten zain. Falta den denbora: {seconds} s. Waitron zerbitzariak bost segundotik behin egiaztatzen du. Itxaronaldia amaitzean, alderatu berriro erlojuak. Identitatea aldatzeko, zure baieztapena behar da beti.",
+    "conflict_recovery.leave_title": "Berreskuratzetik irten nahi duzu?",
+    "conflict_recovery.leave_message":
+      "Irtetean, hemen sartutako gako nagusia eta zure baieztapenak kenduko dira. Dagoeneko egindako identitate-aldaketa ez da desegingo. Berreskuratzea berriro ireki dezakezu emaitza egiaztatzeko.",
+    "conflict_recovery.keep": "Jarraitu lanean",
+    "conflict_recovery.discard": "Irten eta kendu sartutako gakoa",
+  },
   "ca-ES": catalan,
   "ca-ES-valencia": {
     ...catalan,
