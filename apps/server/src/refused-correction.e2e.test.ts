@@ -23,7 +23,7 @@ import { createJobRunner } from "./job-runner.js";
 import { refusedCorrectionJob } from "./refused-correction-job.js";
 import { replacementDelivery } from "./replacement-delivery.js";
 import { gateSeatOnStartClock } from "./start-clock-gate.js";
-import { inTx, seatedWith, send, tabWith } from "./testing/bill-venue.js";
+import { inTx, seatedWith, send } from "./testing/bill-venue.js";
 import { correctCustomer } from "./testing/customer-fix.js";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
 import { addDish } from "./testing/added-dish.js";
@@ -411,7 +411,7 @@ it.each([
 it.each(PAPERS.flatMap((paper) => [true, false].map((emailed) => ({ paper, emailed }))))(
   "emails the new correction where the bill and the refused one went, or lists it as undelivered with no printer on: $paper, emailed $emailed",
   async ({ paper, emailed }) => {
-    const tabId = await tabWith(venue, "Steak", "House salad");
+    const { tabId } = await seatedWith(venue, "Steak", "House salad");
     if (paper === "full invoice") await gb.chooseFullInvoice(venue, tabId);
     await gb.payPart(venue, tabId, { cash: "37.00" });
     const billed = brandSaleId(await gb.saleOf(venue, tabId));
