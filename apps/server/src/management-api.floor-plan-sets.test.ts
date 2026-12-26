@@ -3,12 +3,22 @@ import { readPaymentsSettings } from "@waitron/payments";
 import { fixturePasswordHash, fixturePinHash } from "./testing/known-secret-hashes.js";
 import { removeBuiltInPermissionForTest, seedPersons } from "@waitron/identity/test/person-rows.js";
 import { randomUUID } from "node:crypto";
-import { asc, eq, inArray } from "drizzle-orm";
+import { asc, eq, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { bookings } from "@waitron/bookings";
 import { resetZone } from "./floor-today-store.js";
-import { diningTables, parties, partyTables, withTransaction } from "@waitron/db";
+import {
+  diningTables,
+  parties,
+  partyTables,
+  personRoles,
+  printers,
+  printJobs,
+  roles,
+  withTransaction,
+} from "@waitron/db";
+import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { seedPerson, seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -20,6 +30,9 @@ import { createDepartment, createServiceZone, addFloorPlanSet } from "@waitron/v
 import type { SavedLayout, ZonePlanSave } from "./floor-plan.js";
 import type { Logger } from "./logger.js";
 import { mountManagementApi } from "./management-api.js";
+import { TABLE_LABEL_NOTE } from "./i18n/table-label.js";
+import { drawTableLabels } from "./table-label.js";
+import { opensDrawer } from "./testing/decode-ticket.js";
 import { ALL_MODULES, enabledTableRemovals } from "./modules.js";
 import { TOTP_KEY_RING } from "./testing/authenticator.js";
 import { setsDepartment } from "./testing/floor-today-venue.js";
@@ -156,6 +169,32 @@ function layout(at: { setId: string; zoneId: string }, init: RequestInit, cookie
     ...init,
     headers: { "content-type": "application/json", cookie },
   });
+}
+
+async function saveTables(
+  at: { setId: string; zoneId: string },
+  revision: number,
+  labels: string[],
+  ids: Record<string, string> = {},
+) {
+  const tables = labels.map((label, x) => ({
+    key: label,
+    id: ids[label],
+    label,
+    shortName: label.slice(0, 2),
+    seats: 4,
+    fixed: false,
+    partKeys: [],
+    placement: { ...PLACE, x: x * 12 },
+  }));
+  const response = await layout(
+    at,
+    { method: "PUT", body: JSON.stringify({ revision, tables }) },
+    managerCookie,
+  );
+  const result = (await response.json()) as SavedLayout;
+  expect(response.status, JSON.stringify(result)).toBe(200);
+  return result;
 }
 
 describe("/management-api/floor-plan-sets/:setId/zones/:zoneId/floor-plan", () => {
@@ -401,33 +440,8 @@ it("prints one area's table codes and replaces only the chosen tables' codes wit
   await withTransaction(suite.db, (tx) =>
     seedVenueSettings(tx, { contentLanguages: ["es", "gl"], defaultContentLanguage: "gl" }),
   );
-  const save = async (
-    at: typeof inside,
-    revision: number,
-    labels: string[],
-    ids: Record<string, string> = {},
-  ) => {
-    const tables = labels.map((label, x) => ({
-      key: label,
-      id: ids[label],
-      label,
-      shortName: label.slice(0, 2),
-      seats: 4,
-      fixed: false,
-      partKeys: [],
-      placement: { ...PLACE, x: x * 12 },
-    }));
-    const response = await layout(
-      at,
-      { method: "PUT", body: JSON.stringify({ revision, tables }) },
-      managerCookie,
-    );
-    const result = (await response.json()) as SavedLayout;
-    expect(response.status, JSON.stringify(result)).toBe(200);
-    return result;
-  };
-  const { ids, revision } = await save(inside, 0, ["Window", "Door"]);
-  await save(outside, 0, ["Garden"]);
+  const { ids, revision } = await saveTables(inside, 0, ["Window", "Door"]);
+  await saveTables(outside, 0, ["Garden"]);
   const post = (part: string, cookie = managerCookie, body?: string) =>
     app.request("/management-api/" + part, { method: "POST", headers: { cookie }, body });
   const area = (id: string) => "zones/" + id + "/table-codes";
@@ -501,7 +515,7 @@ it("prints one area's table codes and replaces only the chosen tables' codes wit
       .insert(partyTables)
       .values({ partyId: party!.id, tableId: door!.id, leftAt: new Date().toISOString() });
   });
-  await save(inside, revision, ["Bay", "Patio"], { Bay: ids.Window! });
+  await saveTables(inside, revision, ["Bay", "Patio"], { Bay: ids.Window! });
   expect(await sheet(inside.zoneId)).toEqual(fresh.slice(0, 2));
   await withTransaction(suite.db, (tx) =>
     resetZone(tx, enabledTableRemovals(ALL_MODULES), inside.zoneId, new Date(), {
@@ -591,4 +605,161 @@ it("requires venue configuration, a connected card account and receipt email to 
   expect((await put(false, revision + 1)).status).toBe(200);
   invoiceEmailAvailable.mockResolvedValue(true);
   expect(await (await get()).json()).toMatchObject({ phonePayment: false, email: true });
+});
+
+describe("/management-api/table-codes, on receipt printers", () => {
+  const ROLL = { paperWidth: "58mm", resolution: "203dpi" } as const;
+  let at: { setId: string; zoneId: string };
+  let bar: string;
+  let kitchen: string;
+  let off: string;
+  let office: string;
+  /** The live tables' ids by label. */
+  let tables: Record<string, string>;
+  let sheet: { note: string; tables: { id: string; label: string; code: string }[] };
+
+  beforeAll(async () => {
+    customerMenuStatus.mockResolvedValue({ status: "ready", origin: "https://garden.example" });
+    at = await setAndZone();
+    await saveTables(at, 0, ["Nook", "Arch", "Hall"]);
+    await withTransaction(suite.db, async (tx) => {
+      await seedVenueSettings(tx, { contentLanguages: ["es", "gl"], defaultContentLanguage: "gl" });
+      const usb = async (name: string, state: Partial<typeof printers.$inferInsert> = {}) => {
+        const [row] = await tx
+          .insert(printers)
+          .values({ name, transport: "usb", localKey: randomUUID(), ...ROLL, ...state })
+          .returning({ id: printers.id });
+        return row!.id;
+      };
+      kitchen = await usb("Kitchen", { paperWidth: "80mm" });
+      bar = await usb("Bar", { hasCashDrawer: true });
+      off = await usb("Cellar", { active: false });
+      await usb("Attic", { active: false, deletedAt: new Date().toISOString() });
+      office = randomUUID();
+      await insertA4Printer(tx, { id: office, name: "Office", host: office });
+    });
+    sheet = await readSheet();
+    tables = Object.fromEntries(sheet.tables.map(({ id, label }) => [label, id]));
+  });
+
+  async function readSheet() {
+    const response = await app.request(`/management-api/zones/${at.zoneId}/table-codes`, {
+      method: "POST",
+      headers: { cookie: managerCookie },
+    });
+    return (await response.json()) as typeof sheet;
+  }
+  const print = async (body: unknown, cookie = managerCookie) => {
+    const response = await app.request("/management-api/table-codes/print", {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie },
+      body: JSON.stringify(body),
+    });
+    return [response.status, await response.json()];
+  };
+  const jobs = () =>
+    suite.db
+      .select()
+      .from(printJobs)
+      .orderBy(sql`rowid`);
+
+  it("queues one label per table, in the order asked, and no drawer job", async () => {
+    onTestFinished(async () => {
+      await suite.db.delete(printJobs);
+    });
+    expect(sheet.note).toBe(TABLE_LABEL_NOTE["gl-ES"]);
+    const asked = ["Nook", "Arch", "Hall"];
+    expect(await print({ printerId: bar, tables: asked.map((label) => tables[label]) })).toEqual([
+      202,
+      { queued: 3 },
+    ]);
+    const queued = await jobs();
+    const drawn = await drawTableLabels(ROLL, {
+      heading: "Main room",
+      note: sheet.note,
+      tables: asked.map((label) => ({
+        label,
+        url: `https://garden.example/_order/t/${sheet.tables.find((row) => row.label === label)!.code}`,
+      })),
+    });
+    expect(queued.map(({ payload }) => Buffer.from(payload!).toString("hex"))).toEqual(
+      drawn.map((bytes) => Buffer.from(bytes).toString("hex")),
+    );
+    for (const job of queued) {
+      expect(job).toMatchObject({
+        printerId: bar,
+        kind: "document",
+        printoutKind: "equipment_label",
+      });
+      expect(opensDrawer(job.payload)).toBe(false);
+    }
+  });
+
+  it("gives the A4 sheet English words when the menu's main language is one Waitron lacks", async () => {
+    await withTransaction(suite.db, (tx) =>
+      seedVenueSettings(tx, { contentLanguages: ["fr"], defaultContentLanguage: "fr" }),
+    );
+    expect((await readSheet()).note).toBe("Order from your phone");
+  });
+
+  it("queues nothing for an unknown table, a switched-off or office printer, or no address", async () => {
+    const { Nook, Arch } = tables;
+    const ghost = randomUUID();
+    const noPrinter = (id: string) => ({ error: { code: "printer.not_found", params: { id } } });
+    expect(await print({ printerId: bar, tables: [Nook, ghost] })).toEqual([
+      400,
+      { error: { code: "table.not_found", params: { tableId: ghost } } },
+    ]);
+    for (const id of [off, office])
+      expect(await print({ printerId: id, tables: [Nook] })).toEqual([400, noPrinter(id)]);
+    for (const bad of [undefined, "Nook", [], [Nook, 7], [Nook, Arch, Nook]])
+      expect(await print({ printerId: bar, tables: bad }), JSON.stringify(bad)).toEqual([
+        400,
+        { error: { code: "management.request_invalid", params: { field: "tables" } } },
+      ]);
+    customerMenuStatus.mockResolvedValueOnce({ status: "waiting" });
+    expect(await print({ printerId: bar, tables: [Nook] })).toEqual([200, { queued: 0 }]);
+    customerMenuStatus.mockImplementationOnce(async () => {
+      await suite.db.update(printers).set({ active: false }).where(eq(printers.id, kitchen));
+      return { status: "ready", origin: "https://garden.example" };
+    });
+    expect(await print({ printerId: kitchen, tables: [Nook, Arch] })).toEqual([
+      400,
+      noPrinter(kitchen),
+    ]);
+    await suite.db.update(printers).set({ active: true }).where(eq(printers.id, kitchen));
+    expect(await jobs()).toEqual([]);
+  });
+
+  it("lists active receipt printers to a venue manager without printer rights, and refuses staff", async () => {
+    const email = "floor@x.com";
+    await withTransaction(suite.db, async (tx) => {
+      const [person] = await seedPersons(tx, {
+        displayName: "Floor manager",
+        email,
+        pinHash: fixturePinHash("1234"),
+        passwordHash: fixturePasswordHash(PASSWORD),
+        role: "staff",
+      });
+      const [role] = await tx
+        .insert(roles)
+        .values({ name: "Floor", nameFolded: "floor", permissions: ["venue.configure"] })
+        .returning({ id: roles.id });
+      await tx.delete(personRoles).where(eq(personRoles.personId, person!.id));
+      await tx.insert(personRoles).values({ personId: person!.id, roleId: role!.id });
+    });
+    const list = (cookie: string) =>
+      app.request("/management-api/table-codes/printers", { headers: { cookie } });
+    const response = await list(await login(email));
+    expect([response.status, await response.json()]).toEqual([
+      200,
+      [
+        { id: bar, name: "Bar", paperWidth: "58mm" },
+        { id: kitchen, name: "Kitchen", paperWidth: "80mm" },
+      ],
+    ]);
+    expect((await list(staffCookie)).status).toBe(403);
+    expect((await print({ printerId: bar, tables: [tables.Nook] }, staffCookie))[0]).toBe(403);
+    expect(await jobs()).toEqual([]);
+  });
 });

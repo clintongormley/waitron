@@ -9,6 +9,7 @@ paths:
   - "apps/server/src/*-slip*.ts"
   - "apps/server/src/print-*.ts"
   - "apps/server/src/equipment-label*.ts"
+  - "apps/server/src/table-label*.ts"
   - "apps/server/src/test-page*.ts"
   - "apps/server/src/category-sales-page*.ts"
   - "scripts/bluetoothctl-*.mjs"

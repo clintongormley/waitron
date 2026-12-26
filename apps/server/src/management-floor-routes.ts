@@ -1,6 +1,9 @@
 import {
   type Transaction,
   floorZones,
+  isReceiptPrinter,
+  printers,
+  receiptRollColumns,
   readSettings,
   saveSettings,
   readVenueSettings,
@@ -8,20 +11,35 @@ import {
 import { PAYMENTS_SETTINGS, readPaymentsSettings } from "@waitron/payments";
 import { sumUpConnectedIn } from "./outside-card.js";
 import { tableReceiptEmailAvailable } from "./table-payment.js";
-import { type Logger, requireManagementSession, readJsonBody } from "@waitron/server-kit";
+import { enqueuePrintJob } from "@waitron/printing";
+import {
+  type Logger,
+  requireManagementSession,
+  readJsonBody,
+  requireBodyUuid,
+} from "@waitron/server-kit";
 import { contentLanguagesOr, savedContentLanguagesIn } from "@waitron/menu";
-import { isUuid, AppError, FALLBACK_LOCALE } from "@waitron/shared";
+import {
+  isUuid,
+  AppError,
+  FALLBACK_LOCALE,
+  matchLanguage,
+  OUTPUT_LANGUAGES,
+  type OutputLanguage,
+} from "@waitron/shared";
 import { TABLE_APPROVAL_SETTINGS, readZoneDeleteImpact, deleteZone } from "@waitron/venue-service";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import type { Hono } from "hono";
 // Error declarations for host codes thrown here, including `zone.not_found`.
 import "./errors.js";
 import { floorDeletionFor } from "./floor-delete.js";
 import { type ZonePlanSave, readLayout, saveLayout } from "./floor-plan.js";
 import type { ManagementApiDeps } from "./management-api-deps.js";
-import { run, runBodyTables } from "./management-api-errors.js";
+import { run, runBodyTables, runTableLabels } from "./management-api-errors.js";
 import { withVenueAuth, parseDisplayOrder } from "./management-request-fields.js";
 import { tableCodes } from "./guest-visit.js";
+import { TABLE_LABEL_NOTE } from "./i18n/table-label.js";
+import { drawTableLabels } from "./table-label.js";
 import { listZones, updateZone, listTables } from "./tables.js";
 
 function requireZoneId(id: string): string {
@@ -42,6 +60,11 @@ async function requireLiveZone(tx: Transaction, id: string): Promise<void> {
 }
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function requireTableIds(ids: unknown): string[] {
+  if (!Array.isArray(ids) || !ids.length || !ids.every((id) => typeof id === "string"))
+    throw new AppError("management.request_invalid", { field: "tables" });
+  return ids;
 }
 function stringUnlessNullish(value: unknown, field: string): string | undefined {
   if (value === undefined || value === null) return undefined;
@@ -281,25 +304,36 @@ export function mountManagementFloorRoutes(app: Hono, deps: ManagementApiDeps, l
     }),
   );
 
+  /** Every table that can have a printed code, and the words printed with each. */
+  async function codeSheet(tx: Transaction) {
+    const codes = await tableCodes(tx, deps.credentialKeyRing, false);
+    const tables = await listTables(tx, new Date(), { includeDisabled: "planned" });
+    const { doc } = await readVenueSettings(tx);
+    const { defaultLanguage } = contentLanguagesOr(
+      savedContentLanguagesIn(doc),
+      deps.venueLocale ?? FALLBACK_LOCALE,
+    );
+    const words = matchLanguage([defaultLanguage], OUTPUT_LANGUAGES) ?? "en";
+    return {
+      venueName: doc.name,
+      language: defaultLanguage,
+      note: TABLE_LABEL_NOTE[words as OutputLanguage],
+      tables: tables.map(({ id, label, zoneId }) => ({ id, label, zoneId, code: codes.get(id)! })),
+    };
+  }
+
   app.post("/management-api/zones/:id/table-codes", (c) =>
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
       const id = requireZoneId(c.req.param("id"));
       const sheet = await withVenueAuth(deps, sessionId, async (tx) => {
         await requireLiveZone(tx, id);
-        const codes = await tableCodes(tx, deps.credentialKeyRing, false);
-        const tables = await listTables(tx, new Date(), { includeDisabled: "planned" });
-        const { doc } = await readVenueSettings(tx);
-        const { defaultLanguage } = contentLanguagesOr(
-          savedContentLanguagesIn(doc),
-          deps.venueLocale ?? FALLBACK_LOCALE,
-        );
+        const { tables, ...words } = await codeSheet(tx);
         return {
-          venueName: doc.name,
-          language: defaultLanguage,
+          ...words,
           tables: tables
             .filter((table) => table.zoneId === id)
-            .map((table) => ({ id: table.id, label: table.label, code: codes.get(table.id)! })),
+            .map(({ id, label, code }) => ({ id, label, code })),
         };
       });
       c.header("Cache-Control", "no-store");
@@ -310,13 +344,75 @@ export function mountManagementFloorRoutes(app: Hono, deps: ManagementApiDeps, l
     }),
   );
 
+  // The usual printer list needs `hardware.manage`, which a person printing codes may not hold.
+  app.get("/management-api/table-codes/printers", (c) =>
+    run(c, log, async () => {
+      const rows = await withVenueAuth(deps, requireManagementSession(c), (tx) =>
+        tx
+          .select({
+            id: printers.id,
+            name: printers.name,
+            paperWidth: receiptRollColumns.paperWidth,
+          })
+          .from(printers)
+          .where(and(isReceiptPrinter(), eq(printers.active, true)))
+          .orderBy(asc(printers.name), asc(printers.id)),
+      );
+      return c.json(rows);
+    }),
+  );
+
+  // Answers `queued: 0` only when the venue has no online address to print.
+  app.post("/management-api/table-codes/print", (c) =>
+    runTableLabels(c, log, async () => {
+      const sessionId = requireManagementSession(c);
+      const body = await readJsonBody<{ printerId?: unknown; tables?: unknown }>(c);
+      const { printerId, printer, sheet, tables } = await withVenueAuth(
+        deps,
+        sessionId,
+        async (tx) => {
+          const printerId = requireBodyUuid(body.printerId, "printerId");
+          const ids = requireTableIds(body.tables);
+          if (new Set(ids).size !== ids.length)
+            throw new AppError("management.request_invalid", { field: "tables" });
+          const [printer] = await tx
+            .select(receiptRollColumns)
+            .from(printers)
+            .where(and(isReceiptPrinter(), eq(printers.id, printerId), eq(printers.active, true)));
+          if (printer === undefined) throw new AppError("printer.not_found", { id: printerId });
+          const sheet = await codeSheet(tx);
+          const byId = new Map(sheet.tables.map((table) => [table.id, table]));
+          const tables = ids.map((tableId) => {
+            const table = byId.get(tableId);
+            if (table === undefined) throw new AppError("table.not_found", { tableId });
+            return table;
+          });
+          return { printerId, printer, sheet, tables };
+        },
+      );
+      const menu = await tableMenu();
+      if (menu?.status !== "ready") return c.json({ queued: 0 });
+      const labels = await drawTableLabels(printer, {
+        heading: sheet.venueName,
+        note: sheet.note,
+        tables: tables.map(({ label, code }) => ({
+          label,
+          url: `${menu.origin}/_order/t/${code}`,
+        })),
+      });
+      await withVenueAuth(deps, sessionId, async (tx) => {
+        for (const label of labels) await enqueuePrintJob(tx, printerId, label, "equipment_label");
+      });
+      return c.json({ queued: labels.length }, 202);
+    }),
+  );
+
   app.post("/management-api/table-codes/replace", (c) =>
     runBodyTables(c, log, async () => {
       const sessionId = requireManagementSession(c);
-      const { tables: ids } = await readJsonBody<{ tables?: unknown }>(c);
+      const body = await readJsonBody<{ tables?: unknown }>(c);
       await withVenueAuth(deps, sessionId, async (tx) => {
-        if (!Array.isArray(ids) || !ids.length || !ids.every((id) => typeof id === "string"))
-          throw new AppError("management.request_invalid", { field: "tables" });
+        const ids = requireTableIds(body.tables);
         const codes = await tableCodes(tx, deps.credentialKeyRing, new Set(ids));
         for (const tableId of ids)
           if (!codes.has(tableId)) throw new AppError("table.not_found", { tableId });
