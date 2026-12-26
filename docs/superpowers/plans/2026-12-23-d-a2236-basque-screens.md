@@ -224,11 +224,13 @@ invoices, allergens and diets. Keep each key in one place.
     - apps/dashboard/src/i18n/domain.test.ts
     - apps/dashboard/src/screens/printers-screen.search.test.ts
     - apps/dashboard/src/screens/payments-screen.bill-recovery.test.ts
+    - apps/dashboard/src/screens/payments-screen.test.ts
     - apps/dashboard/src/widgets/reader-list-columns.ts
     - packages/ui/src/i18n/printer-detail*.ts
     - packages/payments-*/src/dashboard/strings.ts
     - packages/payments-*/src/dashboard/*-add-reader.test.ts
     - docs/backlog/languages.md
+    - docs/superpowers/plans/2026-12-23-d-a2236-basque-screens.md
 
 ### 07 D4–5 · Box management
 
