@@ -411,6 +411,8 @@ Si al fichar la entrada Waitron te pregunta dónde trabajas, elige tu departamen
 o **Todos** si trabajas en todos los de la lista. Si cambias de departamento durante el turno,
 abre **Tú** y pulsa **Departamento**. El cambio cuenta para el reparto de propinas desde ese minuto.
 
+Si añades un turno olvidado, elige dónde trabajaste cuando Waitron te lo pregunte.
+
 Si Waitron tiene preguntas sobre tus fichajes, **Comprueba tus horas** aparece al pulsar
 **Fichar entrada**. Pulsa **Es correcto** si la salida que añadió Waitron es correcta, o
 **Corregir mis horas** para cambiar o añadir un fichaje. Si Waitron pregunta por una vez que usaste
@@ -467,6 +469,12 @@ descanso no tiene fin antes de la salida de su turno, rellena su **Fin del desca
 hora con
 **(+1)** es del día siguiente. Puedes cambiar su fecha en la misma fila. Comprueba el nuevo total,
 indica el **Motivo** y pulsa **Guardar y enviar a** la persona.
+
+Al revisar un turno terminado, puedes cambiar **Departamento** para todo el turno o pulsar
+**Añadir un cambio de departamento** e indicar la hora del cambio. Puedes elegir varios departamentos.
+Si solo cambias los departamentos, **Guardar** conserva los fichajes. Si también cambias las horas,
+los departamentos se actualizan al momento y la persona recibe las horas propuestas.
+Vuelve a descargar el archivo para la asesoría si la corrección afecta a un mes que ya enviaste.
 
 En el panel, abre **Equipo** y elige **Por aprobar**. Muestra las mismas listas que la caja. Pulsa
 **Aprobar** o **Rechazar** en una solicitud de **Cambios solicitados**. En **En desacuerdo**, compara

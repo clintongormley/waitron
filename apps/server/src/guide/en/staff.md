@@ -388,6 +388,8 @@ If Waitron asks where you’re working when you clock in, choose your department
 or **All** if you’re working in all the departments listed. If you move during your shift, open
 **You** and choose **Department**. Your new choice counts towards tips from that minute.
 
+If you add a forgotten shift, choose where you worked when Waitron asks.
+
 If Waitron has questions about your times, **Check your times** appears when you choose
 **Clock in**. Choose **That's right** if the clock-out Waitron added is right, or **Fix my hours** to
 change or add a time. If Waitron asks about a time you used the till outside your clocked hours,
@@ -439,6 +441,12 @@ with the worker’s reply. To change hours, choose **Edit** on a request or disp
 break has no end before its shift's clock-out, fill in its empty **Break ended**. A time
 marked **(+1)** is on the next day. You can change its date in the same row. Check the new total,
 enter **Why**, then choose **Save and send to** the worker.
+
+When you review a finished shift, you can change **Department** for the whole shift or choose
+**Add a change of department** and enter the time you moved. You can select several departments.
+If you change only departments, **Save** leaves the clocked times alone. If you also change times,
+the department changes take effect immediately and the worker gets the proposed times.
+Download the accountant’s workbook again if the correction affects a month you already sent.
 
 In the dashboard, open **Team** and choose **To approve**. It shows the same lists as the till.
 Choose **Approve** or **Decline** on a request under **Asked to change**. Under **Disputed**, compare

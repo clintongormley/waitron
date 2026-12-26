@@ -397,6 +397,8 @@ Si en fitxar l’entrada Waitron et pregunta on treballes, tria el teu departame
 o **Tots** si treballes en tots els de la llista. Si canvies de departament durant el torn,
 obri **Tu** i tria **Departament**. El canvi compta per al repartiment de propines des d’aquell minut.
 
+Si afiges un torn oblidat, tria on vas treballar quan Waitron t’ho demane.
+
 Si Waitron té preguntes sobre les teues hores, apareix **Comprova les teues hores** quan tries
 **Fitxa l’entrada**. Tria **És correcte** si l’eixida que ha afegit Waitron és correcta, o **Corregix les meues hores** per
 canviar o afegir una hora. Si Waitron pregunta per una estona en què vas usar la caixa fora de les hores fitxades,
@@ -448,6 +450,12 @@ amb la resposta de la persona treballadora. Per a canviar hores, tria **Edita** 
 descans no té final abans de l’eixida del torn, omple el seu **Final del descans** buit. Una hora
 marcada amb **(+1)** és de l’endemà. Pots canviar-ne la data a la mateixa fila. Comprova el total nou,
 escriu el **Motiu** i després tria **Guarda i envia a** la persona treballadora.
+
+Quan revises un torn acabat, pots canviar **Departament** per a tot el torn o prémer
+**Afig un canvi de departament** i indicar l’hora del canvi. Pots triar diversos departaments.
+Si només canvies els departaments, **Guarda** conserva els fitxatges. Si també canvies les hores,
+els departaments s’actualitzen al moment i la persona rep les hores proposades.
+Torna a baixar el fitxer per a la assessoria si la correcció afecta un mes que ja has enviat.
 
 Al tauler, obri **Equip** i tria **Per aprovar**. Mostra les mateixes llistes que la caixa.
 Tria **Aprova** o **Rebutja** en una sol·licitud a **Canvis demanats**. A **En desacord**, compara
