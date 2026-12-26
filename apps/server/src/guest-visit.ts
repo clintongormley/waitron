@@ -1,3 +1,4 @@
+import { endGuestOrders } from "./guest-approval.js";
 import { phonePaymentAvailable, type TablePaymentDeps } from "./table-payment.js";
 import { compareDecimal } from "@waitron/shared";
 import { billPaymentTotal, fundsOf, readHeld, receivedHoldsMoney } from "./bill-payment-rows.js";
@@ -65,11 +66,11 @@ export async function tableCodes(
     codes.set(table.id, code);
   }
   if (replace)
-    await tx
-      .update(guestTableOrders)
-      .set({ pending: null, reason: "visit.ended" })
-      // The phone's scan, not the row's table: the guests may have moved before sending.
-      .where(inArray(sql`${guestTableOrders.pending} ->> '$.visit.tableId'`, [...replace]));
+    // The phone's scan, not the row's table: the guests may have moved before sending.
+    await endGuestOrders(
+      tx,
+      inArray(sql`${guestTableOrders.pending} ->> '$.visit.tableId'`, [...replace]),
+    );
   return codes;
 }
 

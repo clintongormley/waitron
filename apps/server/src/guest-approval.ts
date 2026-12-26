@@ -11,7 +11,7 @@ import {
   guestTableOrders,
   type Transaction,
 } from "@waitron/db";
-import { isNull, notExists, sql, inArray, and, eq, or, isNotNull } from "drizzle-orm";
+import { type SQL, isNull, notExists, sql, inArray, and, eq, or, isNotNull } from "drizzle-orm";
 
 export function awaitingReview() {
   const { pending } = guestTableOrders;
@@ -54,10 +54,7 @@ export async function waitingAt(tx: Transaction, ids: readonly string[], now: Da
 }
 
 export async function releaseTableOrders(tx: Transaction, ids: readonly string[]) {
-  await tx
-    .update(guestTableOrders)
-    .set({ pending: null, reason: "visit.ended" })
-    .where(and(inArray(guestTableOrders.tableId, [...ids]), isNotNull(guestTableOrders.pending)));
+  await endGuestOrders(tx, inArray(guestTableOrders.tableId, [...ids]));
   for (const id of ids) await allowTableOrders(tx, id);
 }
 
@@ -75,23 +72,31 @@ export async function allowTableOrders(tx: Transaction, tableId: string, submiss
 }
 
 export async function closeEndedOrders(tx: Transaction, at: Date, tableId?: string) {
+  return endGuestOrders(
+    tx,
+    tableId === undefined ? undefined : inArray(guestTableOrders.tableId, approvalTables(tableId)),
+    at,
+  );
+}
+
+export async function endGuestOrders(tx: Transaction, scope: SQL | undefined, checkVisitAt?: Date) {
   const orders = guestTableOrders;
+  // A reserved round belongs to payment recovery even after the phone loses access.
   const rows = await tx
     .select({ id: orders.submissionId, pending: orders.pending })
     .from(orders)
-    .where(
-      and(
-        isNotNull(orders.pending),
-        tableId === undefined ? undefined : inArray(orders.tableId, approvalTables(tableId)),
-      ),
-    );
+    .where(and(isNotNull(orders.pending), isNull(orders.acceptedBillId), scope));
   for (const { id, pending } of rows) {
-    if (pending && (await endedGuestVisit(tx, pending.visit, at.getTime()))) {
-      await tx
-        .update(orders)
-        .set({ pending: null, reason: "visit.ended" })
-        .where(eq(orders.submissionId, id));
-    }
+    if (
+      !pending ||
+      (checkVisitAt && !(await endedGuestVisit(tx, pending.visit, checkVisitAt.getTime())))
+    )
+      continue;
+    await tx
+      .update(orders)
+      .set({ pending: null, reason: "visit.ended" })
+      .where(eq(orders.submissionId, id));
+    if (pending.payBy) await abandonUnusedSeat(tx, pending);
   }
 }
 

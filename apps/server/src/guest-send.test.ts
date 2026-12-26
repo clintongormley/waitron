@@ -1712,6 +1712,23 @@ it("expires an unattended approval and its unused seating bill without a provide
   expect(
     await inTx(async (tx) => recentTableOrders(tx, table.id, new Date(at.getTime() + 600000))),
   ).toEqual({ dishes: 2, cents: 4400 });
+  await inTx((tx) => tableGuestOrders(tx, new Date(visit.endsAt)));
+  await inTx((tx) => tableCodes(tx, ring, new Set([table.id])));
+  expect(await inTx(async (tx) => recentTableOrders(tx, table.id, new Date(visit.endsAt)))).toEqual(
+    { dishes: 2, cents: 4400 },
+  );
+});
+
+it("retires the unused seating bill when a new table code ends an approval before checkout", async () => {
+  const { deps, table, id } = await waitingFirstOrder(true);
+  expect(await accept(deps, table.id, id)).toHaveProperty("state", "pay");
+  await inTx((tx) => tableCodes(tx, ring, new Set([table.id])));
+  expect(await db.select().from(guestTableOrders)).toMatchObject([
+    { pending: null, reason: "visit.ended" },
+  ]);
+  expect(
+    await db.select().from(workingOrders).where(eq(workingOrders.source, "customer")),
+  ).toMatchObject([{ status: "abandoned" }]);
 });
 
 it("withdraws an approved order only when the sender changes it from the current Pay page", async () => {
