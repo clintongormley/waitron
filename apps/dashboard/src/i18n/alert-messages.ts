@@ -991,7 +991,7 @@ export const ALERT_MESSAGES: Readonly<
     "ca-ES":
       "Waitron no ha pogut comprovar del tot les factures amb la llista de l’Agència Tributària (AEAT).",
     "eu-ES":
-      "Waitronek ezin izan ditu faktura guztiak egiaztatu Zerga Agentziaren (AEAT) zerrendarekin alderatuz.",
+      "Waitronek ezin izan du osorik egin zure fakturen eta Zerga Agentziaren (AEAT) zerrendaren arteko alderaketa.",
     "gl-ES":
       "Waitron non puido comprobar por completo as facturas coa lista da Axencia Tributaria (AEAT).",
     items: {
