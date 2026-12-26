@@ -31,7 +31,7 @@ import { withPrintedParts } from "./printed-set-menu-parts.js";
 import { readVersionLines } from "./restated-receipt-lines.js";
 import { readReceiptOrder } from "./receipt-order.js";
 import { readAdvanceOrderLabel } from "./advance-order-label.js";
-import { readReceiptGuests } from "./receipt-guests.js";
+import { readPrintedGuests } from "./receipt-guests.js";
 import { resolvePrintedLogo } from "./receipt-venue-logo.js";
 import { readSalePayments } from "./sale-payments.js";
 import { readDeferredPayment } from "./receipt-deferred-payment.js";
@@ -108,7 +108,7 @@ async function readDocument(
   const { venue, logo } = await resolvePrintedLogo(tx, department, "80mm", diagnostic);
   const authored = department?.receipt ?? null;
   const receipt = resolveReceiptTrim(authored, venue, sale.locale, current.locale);
-  const guests = await readReceiptGuests(tx, saleId);
+  const guests = await readPrintedGuests(tx, saleId);
   const deferredPayment = await readDeferredPayment(tx, saleId);
   return {
     issuer,

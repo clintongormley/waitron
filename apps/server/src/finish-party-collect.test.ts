@@ -48,7 +48,9 @@ import { enrolDeviceForTest } from "./testing/enrol.js";
 import { setStationsWaitForPass } from "./testing/pass-waiting.js";
 import { BASIC_ACTIONS, openTillSession } from "./testing/session-device.js";
 import { boardItems, EVERY } from "./testing/pass-board-probe.js";
-import { readReceiptGuests } from "./receipt-guests.js";
+import { receiptLabelsFor } from "@waitron/country-packs";
+import { readInvoiceDocument } from "./invoice-document.js";
+import { DEFAULT_PRINTER, layOutSaleReceipt } from "./receipt-print.js";
 import { listStationQueue } from "./working-order-station-queue.js";
 import { advanceTicketItem } from "./working-order-kitchen-service.js";
 import { markServed } from "./working-order-serving.js";
@@ -898,12 +900,23 @@ async function guestsOf(billId: string) {
       .select({ id: sales.id })
       .from(sales)
       .where(eq(sales.workingOrderId, billId));
-    return readReceiptGuests(tx, sale!.id);
+    const doc = await readInvoiceDocument(venue.backend, tx, venue.cfg, sale!.id);
+    const lines = printedLines(
+      await layOutSaleReceipt(venue.backend, tx, venue.cfg, sale!.id, true, DEFAULT_PRINTER, null),
+    );
+    const labels = receiptLabelsFor(venue.cfg.locale);
+    const line = lines.find((text) => text.includes(labels.perPerson));
+    if (doc.guests === undefined) expect(line).toBeUndefined();
+    else
+      expect(line?.replace(/ +/g, " ")).toContain(
+        `4 ${labels.guests} · ${labels.perPerson} 3,00 €`,
+      );
+    return doc.guests;
   });
 }
 
-describe("a full invoice's guests line follows the bill's party (A1033)", () => {
-  it("a full invoice's later copies lose their guests line when the bill moves to the counter (A1033)", async () => {
+describe("a full invoice's guests line stays as issued (A1033)", () => {
+  it("a full invoice's later copies keep their guests line when the bill moves to the counter (A1033)", async () => {
     const t = await table([{ name: "Burger" }], "fire", [], [null]);
     await seatGuests(t.partyId, 4);
     await payAsFullInvoice(t.billIds[0]!, 1200);
@@ -911,10 +924,10 @@ describe("a full invoice's guests line follows the bill's party (A1033)", () => 
 
     expect(await toCounter(t.partyId, t.billIds[0]!)).toEqual(movedTo(t.billIds[0]!));
 
-    expect(await guestsOf(t.billIds[0]!)).toBeUndefined();
+    expect(await guestsOf(t.billIds[0]!)).toBe(4);
   });
 
-  it("…and the bill left behind gains one (A1033)", async () => {
+  it("neither bill gains a line when one of two moves (A1033)", async () => {
     const t = await table([{ name: "Burger" }, { name: "Water" }], "fire", [[2]], [null, null]);
     await seatGuests(t.partyId, 4);
     await serveAll(t, t.billIds[1]!);
@@ -926,7 +939,7 @@ describe("a full invoice's guests line follows the bill's party (A1033)", () => 
     expect(await toCounter(t.partyId, t.billIds[0]!)).toEqual(movedTo(t.billIds[0]!));
 
     expect(await guestsOf(t.billIds[0]!)).toBeUndefined();
-    expect(await guestsOf(t.billIds[1]!)).toBe(4);
+    expect(await guestsOf(t.billIds[1]!)).toBeUndefined();
   });
 });
 

@@ -8,18 +8,7 @@
 The open entries are listed in [the backlog](../backlog.md), under "Fiscal records, invoices and the asesor". This file holds
 their full text.
 
-## Checks after a correction or a move to the counter
-
-- **Collection after a correction (Task 6, #818, C50, #847).** Check whether the ticket and its reprint
-  still show the original invoice total when you collect a reduced bill. The cash line could show
-  more than the customer handed over (the owner parked this on 29 September 2026 until Waitron
-  could issue a corrective invoice, see the R5 decision).
-- **Card payment on a bill corrected to zero (C67).** An earlier recovery check recorded the
-  entire card payment as a tip when there was no sale yet. Check what happens at zero and below
-  zero before relying on that result.
-- **Guest count on full invoice copies (A1033, A758-7).** Check whether a copy loses the guest
-  count when you move a paid bill to the counter. If two paid bills shared the table, check
-  whether a copy of the one left behind gains a guest count.
+## Reopening a bill after a VAT change
 
 - **A reopened bill holding goodwill, after a VAT rate change (found by A2333's review, 24 December 2026).**
   Money was given back on a dish the guest kept, the VAT rate then changed, and the bill was reopened:
@@ -1203,6 +1192,11 @@ review of #5763):
   the splits (`till-draft-routes.ts`) and Pay for items on a bill not yet printed.
 
 ## Decisions and deliberate limits
+
+**Collection after a correction (C50).** The watcher ruled out a corrected-total line on 26 December
+2026. After a €2.42 credit, the original and copy showed €18 total and €15.58 cash or €20 cash with
+€4.42 change. The [29 September question about replacing the invoice](../compliance/asesor-questions.md)
+is separate.
 
 **The box issues a refused correction again by itself (owner, 2026-12-22, "By itself
 (Recommended)").** Once for each correction AEAT refused for a future date
