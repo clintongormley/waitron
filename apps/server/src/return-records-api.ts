@@ -140,20 +140,21 @@ export function mountReturnRecordsApi(
       if (typeof outcome !== "boolean") throw new AppError(outcome.refusal, outcome.params ?? {});
       const digest = returnDigest({ module: body.module!, payload: body.payload! });
       c.header("Cache-Control", "no-store");
-      const reply = c.json(
-        await signAsThisBox(deps, "return-receipt", {
-          venue: body.venue!,
-          sourceNodeId: body.sourceNodeId!,
-          destinationNodeId: deps.nodeId,
-          inventory: body.inventory,
-          index: body.index,
-          nonce: body.nonce,
-          ...(body.part === undefined ? {} : { part: body.part }),
-          digest,
-          accounted: outcome,
-        }),
-        200,
-      );
+      const reply = async () =>
+        c.json(
+          await signAsThisBox(deps, "return-receipt", {
+            venue: body.venue!,
+            sourceNodeId: body.sourceNodeId!,
+            destinationNodeId: deps.nodeId,
+            inventory: body.inventory,
+            index: body.index,
+            nonce: body.nonce,
+            ...(body.part === undefined ? {} : { part: body.part }),
+            digest,
+            accounted: outcome,
+          }),
+          200,
+        );
       return { accounted: outcome, reply };
     }),
   );

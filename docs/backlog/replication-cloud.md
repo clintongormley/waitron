@@ -359,7 +359,8 @@ If the main box never held the bill, it is stored as settled, with no dishes. St
   still waited, the batch with that bill is stored, but the old box sends no later batch. 8 of its 26
   invoices never arrived. With no receipt yet at the copy, all of them arrived. An alert says so while
   the return is stopped, but it is only in this box's memory: after this box restarts it is not shown
-  until the old box tries again, which here takes the old box's restart.
+  until the old box tries again, which here takes the old box's restart. If working hours or cancelled
+  collections were still to follow, the alert says invoices are missing when all of them are in.
 - A sale with too many payments to fit one batch (100 rows) stops the return before anything is
   sent: with 101 cash payments on one bill, neither of the old box's two invoices arrived, and no
   alert is raised, because this box never hears of it.
@@ -426,7 +427,8 @@ document judge a correction by differences by what the receipt stood at in stora
 earlier one can be named the cancellation, or a real cancellation a correction. When an earlier
 box's records clash, a later box's correction of one of its sales can be refused in a later batch,
 because the corrected sale was sent only with the clashing records; the earlier boxes' batches after
-it are not sent. Fixing the order means changing when records are sent, or reading filing position
+it are not sent. If the last batch then goes in, the alert that the return has stopped goes although
+the clashing records are missing. Fixing the order means changing when records are sent, or reading filing position
 instead of storage order.
 
 Completed and pending tender refunds travel with their payments. Pending card refunds carry

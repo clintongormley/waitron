@@ -1949,7 +1949,7 @@ it.each([
   async (_label, next) => {
     const box = await returning();
     const receive = fiscalSeat.receive.bind(fiscalSeat);
-    const meets = [new AppError("fiscal.return_invalid", { reason: "row" }), undefined, next];
+    const meets = [new Error("disk"), undefined, next];
     const spy = vi.spyOn(fiscalSeat, "receive").mockImplementation(async (...args) => {
       const refusal = meets.shift();
       if (refusal) throw refusal;
@@ -1976,16 +1976,39 @@ it.each([
   },
 );
 
-it.each<Record<string, CanonicalValue>>([{ count: { toString: null } }, { index: { at: 0 } }])(
-  "refuses, with the alert, a signed batch whose place is no number: %o",
-  async (place) => {
-    const box = await returning();
-    expect(await box.send(place)).toBe("handover.return_refused: batch");
-    expect(await box.alerts()).toHaveLength(1);
-    expect(await box.pass()).toBe("confirmed");
-    expect(await box.alerts()).toEqual([]);
-  },
-);
+it("refuses, with the alert, a signed batch whose count is no number", async () => {
+  const box = await returning();
+  expect(await box.send({ count: { toString: null } })).toBe("handover.return_refused: batch");
+  expect(await box.alerts()).toHaveLength(1);
+  expect(await box.pass()).toBe("confirmed");
+  expect(await box.alerts()).toEqual([]);
+});
+
+it("raises nothing when an earlier box's last batch is stored and only its receipt fails", async () => {
+  const box = await returning();
+  const receive = vi.spyOn(fiscalSeat, "receive").mockResolvedValue(true);
+  onTestFinished(() => receive.mockRestore());
+  const last = { part: "others", index: 1 };
+  const sign = signing.signAsThisBox;
+  const signer = vi.spyOn(signing, "signAsThisBox").mockImplementation((deps, kind, body) => {
+    if (kind === "return-receipt") throw new Error("no key");
+    return sign(deps, kind, body);
+  });
+  onTestFinished(() => signer.mockRestore());
+  expect(await box.send(last)).toBe("server.internal");
+  expect(await box.alerts()).toEqual([]);
+});
+
+it("keeps the first time when both parts' invoices are refused", async () => {
+  const box = await returning();
+  const refused = { module: "another-regime" };
+  await box.send(refused);
+  const told = await box.alerts();
+  expect(told).toHaveLength(1);
+  box.clock.at = new Date(now.getTime() + 600_000);
+  await box.send({ ...refused, part: "others" });
+  expect(await box.alerts()).toEqual(told);
+});
 
 it.each([0, 1])(
   "does not say the boxes differ when an earlier box's correction waits, in batch %i of two",

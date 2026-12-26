@@ -30,7 +30,7 @@ export async function watchReturn(
   raw: unknown,
   receive: (
     sender: Awaited<ReturnType<typeof checkedSender>>,
-  ) => Promise<{ accounted: boolean; reply: Response }>,
+  ) => Promise<{ accounted: boolean; reply(): Promise<Response> }>,
 ): Promise<Response> {
   const sender = await checkedSender(deps, raw);
   const { body, source } = sender;
@@ -42,16 +42,19 @@ export async function watchReturn(
     const since = stops.get(key)?.since ?? deps.now?.() ?? new Date();
     stops.set(key, { nodeId: source, since, why: hours ? "hours" : why });
   };
+  let done = false;
   try {
     const { accounted, reply } = await receive(sender);
     const last = body.index === (body.count as number) - 1;
     // The old box sends nothing past a batch not accounted for. After the last of its own, every
-    // invoice is here all the same; of an earlier box's, a correction was held back.
-    if (!accounted && (others || !last)) refused(others ? undefined : "differs");
-    else if (last) stops.delete(key);
-    return reply;
+    // invoice is here all the same; of an earlier box's, a correction was held back. It does step
+    // over an earlier box's record clash, so a last batch that goes in clears that stop.
+    done = last && (accounted || !others);
+    if (done) stops.delete(key);
+    else if (!accounted) refused(others ? undefined : "differs");
+    return await reply();
   } catch (error) {
-    if (!passesByItself(error))
+    if (!done && !passesByItself(error))
       refused(codeOf(error) === "fiscal.return_clock_ahead" ? "clock" : undefined);
     throw error;
   }
@@ -67,7 +70,8 @@ export function returnStopAlertSource(stops: ReturnStops): AlertSource {
       for (const { nodeId, since, why } of stops.values()) {
         const listed = chart?.body.nodes.find((row) => row.nodeId === nodeId);
         if (listed === undefined || listed.standing === "evicted") continue;
-        if (why === "hours" && alerts.has(nodeId)) continue;
+        const shown = alerts.get(nodeId);
+        if (shown && (why === "hours" || shown.params.hours !== true)) continue;
         const [box] = await tx.select({ name: nodes.name }).from(nodes).where(eq(nodes.id, nodeId));
         alerts.set(nodeId, {
           key: `handover.return_stopped:${nodeId}`,
