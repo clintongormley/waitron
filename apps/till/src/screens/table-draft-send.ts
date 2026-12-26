@@ -423,8 +423,8 @@ export class TableDraftSend {
     if (followUp === "find-tab" || this.host.activeTableId !== tableId) return;
     if (intent === "pay-and-send") {
       const bill = read?.bills?.find((row) => row.workingOrderId === tabId);
-      const paid = bill && paidOpenBill(bill, undefined, { dishes: true, unsent: false });
-      if (!paid && !this.host.hasLeftOrder(tabId, visit))
+      if (!bill || paidOpenBill(bill, undefined, { dishes: true, unsent: false })) return;
+      if (!this.host.hasLeftOrder(tabId, visit))
         await this.host.openBillPaying("whole", this.host.payLinesOnScreen());
       return;
     }

@@ -143,7 +143,7 @@ it.each([
   { action: "Send", discount: "2.00", paid: false },
   { action: "Remove", discount: "2.00", paid: true },
 ])(
-  "Counter $action after $discount off issues once only if paid ($paid)",
+  "Counter $action after $discount off issues nothing, and one press of the closing button files once if exactly paid ($paid)",
   async ({ action, discount, paid }) => {
     const id = randomUUID();
     const { zoneId } = await inTx(venue, (tx) =>
@@ -202,12 +202,17 @@ it.each([
     const result = await round(body);
     expect(result.status).toBe(200);
     expect(result.json.revision).toBe(await revisionOf(id));
-    expect(result.json).toMatchObject({ status: paid ? "settled" : "placed" });
+    expect(result.json).toMatchObject({ status: "placed" });
+    await expectStillOpen(venue, id, result, "placed");
+    expect((await round(body)).json).toEqual(result.json);
+    expect(await receipts()).toEqual([]);
+    if (!paid) return;
+    const till = { db: venue.db, app: venue.app };
+    const closed = await expectClosedByButton(till, venue.cookie.staff, id, result, "placed");
     const issued = await receipts();
-    expect(issued).toHaveLength(paid ? 1 : 0);
-    if (paid && action === "Send") expect(issued).toEqual(["A/1"]);
-    if (paid) expect(result.json.invoice).toMatchObject({ invoiceNumber: issued[0] });
-    else expect(result.json).not.toHaveProperty("invoice");
+    expect(issued).toHaveLength(1);
+    if (action === "Send") expect(issued).toEqual(["A/1"]);
+    expect(closed.json.invoice).toMatchObject({ invoiceNumber: issued[0] });
     expect((await round(body)).json).toEqual(result.json);
     expect(await receipts()).toEqual(issued);
   },

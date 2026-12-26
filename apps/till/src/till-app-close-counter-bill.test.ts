@@ -728,6 +728,51 @@ it.each([
   });
 });
 
+describe("a table's free order moved to a Counter that sends first, set up as a full invoice", () => {
+  const openMoved = async (order = toPaper) => {
+    const setOrderInvoiceChoice = vi.fn().mockResolvedValue({ revision: 9 });
+    const updateWorkingOrder = vi.fn().mockResolvedValue({ revision: 5 });
+    const opened = await openCounter({
+      moved: true,
+      order,
+      api: { setOrderInvoiceChoice, updateWorkingOrder },
+    });
+    await ready(opened.el);
+    return { ...opened, setOrderInvoiceChoice, updateWorkingOrder };
+  };
+
+  it("closes as the full invoice, saving no other choice", async () => {
+    const { el, api, setOrderInvoiceChoice } = await openMoved();
+    press(el, "print");
+    await expect.poll(() => closes(api).length).toBe(1);
+    expect(setOrderInvoiceChoice).not.toHaveBeenCalled();
+    expect(closes(api)[0]![1]).toMatchObject({
+      revision: 4,
+      shownInvoice: { taxId: "B12345678" },
+    });
+  });
+
+  it("closes as the full invoice once a change not saved yet is saved", async () => {
+    const { el, api, box, setOrderInvoiceChoice, updateWorkingOrder } = await openMoved();
+    updateWorkingOrder.mockImplementation(async () => ({ revision: (box.revision = 5) }));
+    const { store } = counter(el);
+    store.addProduct({ ...store.lines[0]!.product, id: "tea", name: "Tea" }, "1");
+    await expect.poll(() => words(el)).toEqual(["Send 1"]);
+    store.removeLine(store.lines.length - 1);
+    await ready(el);
+    expect(store.dirty).toBe(true);
+    expect(invoiceShown(el)).toEqual(WITH_RECEIPT);
+    press(el, "print");
+    await expect.poll(() => closes(api).length).toBe(1);
+    expect(updateWorkingOrder).toHaveBeenCalledOnce();
+    expect(setOrderInvoiceChoice).not.toHaveBeenCalled();
+    expect(closes(api)[0]![1]).toMatchObject({
+      revision: 5,
+      shownInvoice: { taxId: "B12345678" },
+    });
+  });
+});
+
 const cardWaiting = paymentOf({ method: "card", state: "pending", receivedAt: null });
 const tipKept = paymentOf({
   applied: "9.00",
@@ -1400,6 +1445,7 @@ it.each<[string, Setup, string[] | null]>([
     [ACME, "Change"],
   ],
   ["free dishes not sent, which close with a receipt", {}, null],
+  ["a table's free order moved here, every dish sent", { moved: true }, WITH_RECEIPT],
   ["a sent order on a till that may not take orders", { sent: true, takesOrders: false }, [ACME]],
   ["a sent order saved for email", { sent: true, order: acme }, WITH_RECEIPT],
   [
@@ -1433,6 +1479,7 @@ it("shows no invoice line on an order set up as a receipt, or on a reopened one"
 it.each<[string, Setup]>([
   ["sent", { sent: true }],
   ["a saved set menu", { menu: true }],
+  ["a table's order moved here, every dish sent", { moved: true }],
 ])(
   "saves a receipt instead before the order can close, then closes it as one (%s)",
   async (_, setup) => {
@@ -1457,7 +1504,7 @@ it.each<[string, Setup]>([
     answer.resolve({ revision: 9 });
     await expect.poll(() => invoiceShown(el)).toBeNull();
     await ready(el);
-    expect(words(el)).toEqual(setup.sent ? PAIR : SENDS);
+    expect(words(el)).toEqual(setup.menu ? SENDS : PAIR);
     await expect.poll(() => counter(el).shadowRoot!.activeElement?.id).toBe("counter-title");
     press(el, "print");
     await expect.poll(() => closes(api).length).toBe(1);

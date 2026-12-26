@@ -1071,6 +1071,53 @@ it.each<[string, Setup]>([
   },
 );
 
+it.each<[string, Setup, string]>([
+  ["is exactly paid", { balance: ordinary }, "Pay and send €0.00"],
+  [
+    "owes",
+    {
+      bill: { outstanding: "20.00" },
+      balance: { received: "100.00", outstanding: "20.00" },
+    },
+    "Pay and send €20.00",
+  ],
+])(
+  "opens no payment window by itself, and leaves Pay to press, when the bill cannot be read after a free dish is sent on one that %s",
+  async (_, setup, pay) => {
+    const submitDraft = vi.fn(async (...args: Parameters<typeof drafts.submitDraft>) =>
+      drafts.submitDraft(...args),
+    );
+    const { el, api } = await openPaid({
+      ...setup,
+      api: { submitDraft, listZones: paysFirst() },
+    });
+    await expect.poll(() => tableOrder(el).billBalance).not.toBeNull();
+    const orders = await api.readCurrentOrders("v1");
+    Object.assign(api, answeredPartyAllergy(el), {
+      readCurrentOrders: vi.fn().mockResolvedValue({ ...orders, revision: 9 }),
+    });
+    tableOrder(el).draftStore!.addProduct({ ...tea, unitPrice: "0.00" }, "1");
+    await expect.poll(() => words(el)).toEqual([pay]);
+    const bills = vi.mocked(api.getPartyBills);
+    bills.mockClear();
+    bills.mockRejectedValue(lostAnswer);
+    pastEarlyPress();
+    foot(el)[0]!.click();
+    await expect.poll(() => submitDraft.mock.calls.length, { timeout: 5000 }).toBe(1);
+    await expect.poll(() => bills.mock.calls.length).toBeGreaterThan(0);
+    await flush(el, 20);
+    const payment = () => el.shadowRoot!.querySelector("till-bill-pay-dialog");
+    expect(payment()).toBeNull();
+    pastEarlyPress();
+    foot(el)
+      .find((button) => button.dataset.foot === "pay" && !button.disabled)!
+      .click();
+    await expect
+      .poll(() => payment()?.balance?.outstanding)
+      .toBe(setup.balance!.outstanding ?? "0.00");
+  },
+);
+
 // The box closes such a bill as it takes the dish, and the kitchen is never told of it.
 it("offers no Pay and send for a free dish on a reopened paid bill at a table that pays first", async () => {
   const { el } = await openPaid({ api: { listZones: paysFirst() }, balance: ordinary });
@@ -1118,6 +1165,16 @@ describe("whether a table's closing buttons say they also send", () => {
     press(el, "email");
     await expect.poll(() => emailWindow(el)?.labels.send).toBe("Send, close and email");
     expect(emailWindow(el)!.labels.heading).toBe(t("invoice.email_send"));
+  });
+
+  it("words an open email window as the foot once a newer read of the kitchen finds a dish waiting", async () => {
+    const { el } = await openDishes({ ungrouped: [sentDish] });
+    press(el, "email");
+    await expect.poll(() => emailWindow(el)?.labels.send).toBe("Close and email");
+    const screen = tableOrder(el);
+    screen.currentOrders = { ...screen.currentOrders!, ungrouped: [sentDish, waitingDish] };
+    await screen.updateComplete;
+    expect([words(el), emailWindow(el)!.labels.send]).toEqual([SENDS, SENDS[1]]);
   });
 
   it("says so on the button of a bill whose receipt can go neither way", async () => {

@@ -18,7 +18,6 @@ import type { StoredLines } from "../widgets/basket.js";
 import { askCounterClosedZone } from "../widgets/late-send-prompts.js";
 import { refusalOf, type CloseWay } from "../state/close-paid-bill.js";
 import type { CounterPaidBill } from "./counter-paid-bill.js";
-import { counterSetMenuPrices } from "./counter-set-menu-prices.js";
 import type { CounterPlacementOptions, TillCounterPlacement } from "./till-counter-placement.js";
 
 interface Host extends Pick<BillPaymentChecks, "counterPayLines" | "openBillPaying"> {
@@ -28,7 +27,7 @@ interface Host extends Pick<BillPaymentChecks, "counterPayLines" | "openBillPayi
   basketPaidInPart(): HeldOrderSummary | undefined;
   billPaying(): BillPaying | null;
   /** Closes a saved order that owes nothing, in place of opening Pay. */
-  paidBill(): Pick<CounterPaidBill, "nothingDue" | "press" | "refused" | "reread">;
+  paidBill(): Pick<CounterPaidBill, "full" | "nothingDue" | "press" | "refused" | "reread">;
   nothingToPay(): CounterNothingToPay;
   setSubmitting(value: boolean): void;
   setSendingTender(value: "pay" | null): void;
@@ -74,10 +73,10 @@ export class TillCounterBillPay {
     let refused = false;
     let deadEnd: string | undefined;
     let closing = false;
-    const { store, menuOffers } = this.options;
+    const { store } = this.options;
     const toReceipt =
       close !== undefined &&
-      !counterSetMenuPrices(menuOffers.currentCounterSetMenuBill?.setMenus, store).hasSetMenus &&
+      !this.host.paidBill().full &&
       dropChoiceOnNothingToPay(this.host.nothingToPay());
     this.host.setSubmitting(true);
     this.host.setSendingTender("pay");

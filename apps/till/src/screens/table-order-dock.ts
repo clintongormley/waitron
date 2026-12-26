@@ -114,7 +114,6 @@ export class TableOrderDock {
       docked,
       foot: html`
         <slot name="served-undo"></slot>
-        ${renderCloseEmailDialog(this.screen, (orderId && paidBill?.emailStep(orderId)) || null)}
         ${this.options.dishes().undoBar("order")} ${finishRefusal}
         ${!sent && balanceAtFoot ? this.options.pay().stillToPay(draft) : nothing}
         ${
@@ -128,6 +127,7 @@ export class TableOrderDock {
                   ? this.options.dishes().selectionFoot(draft, this.screen.footRefusals)
                   : this.#foot(draft, sendHelp, paid, closes)
         }
+        ${renderCloseEmailDialog(this.screen, (orderId && paidBill?.emailStep(orderId)) || null)}
       `,
     };
   }

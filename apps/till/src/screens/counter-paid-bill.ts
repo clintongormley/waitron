@@ -43,6 +43,7 @@ export class CounterPaidBill {
   readonly #paid: PaidBillClose;
   readonly #balance: CounterBillBalanceRead;
   #row?: { id: string; visit: number; revision: number };
+  full = false;
 
   constructor(private readonly app: TillApp["viewOptions"]) {
     const { bill, placement } = app;
@@ -160,16 +161,14 @@ export class CounterPaidBill {
     if (!isZero(known || !sent || !balance ? due : balance.outstanding)) return undefined;
     if (balance && (!mayClose(balance, total) || (!store.dirty && overpaidOf(balance) !== null)))
       return undefined;
-    // Free dishes not sent, outside a set menu, close with a receipt: the box takes no full invoice.
     const { hasSetMenus } = counterSetMenuPrices(screen.setMenuBill, store);
-    const mayBeFull = sent || !isZero(total) || hasSetMenus;
-    const held = mayBeFull ? counterHeldInvoice(store.id, app.payInvoiceFacts()) : null;
+    this.full = !unsent || !isZero(total) || hasSetMenus;
     const paid = balance === undefined ? null : { payments: balance?.payments ?? [], total };
     const choices = {
       onChange: (line?: HTMLElement) => app.invoiceRecipient().chooseCounter(line),
       onReceipt: () => void this.#receiptInstead(store.id),
     };
-    const closes = this.#paid.closes(store.id, paid, !sent && unsent, choices, held);
+    const closes = this.#paid.closes(store.id, paid, unsent, choices, this.full ? undefined : null);
     const choice = app.placement.invoiceChoice();
     return {
       ...closes,
