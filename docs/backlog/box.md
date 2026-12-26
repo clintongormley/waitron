@@ -665,9 +665,21 @@ boot-mount, certificate-file and listener adapters; joining Wi-Fi; the address f
 preboot rig cases; and the key-memory measurements.
 PR 3 left for later, from its plan's "Out", among them: the installer's screens, words, `LEEME`, printed card
 and progress figures; typing the recovery key on the reinstall screen to see the disk's last sale
-and unsent records; the real in-memory, stick, keyboard, clock, download, write, boot and hotspot
-adapters and the `waitron-instalar.local` status page; joining Wi-Fi and calling PR 5's publisher
-for the first Wi-Fi boot copy; and the source-history floor on reinstall, still gated on A1042.
+and unsent records, the real in-memory, stick, keyboard, clock, download, write and boot adapters,
+the status page and the source-history floor on reinstall, still gated on A1042.
+
+**Installer Wi-Fi (A2480, row 9).** Connect `scripts/box/installer-wifi.mjs` to the remaining B3 work.
+Row 8 supplies `createInstallerWifi({probe})` with an internet check returning the working interface
+name or null. Call `find(requestId)` for each network request, `tick()` on the timer and
+`routeChanged()` on route changes. Pass any returned `online` event to the installer, including
+one returned by the phone's `join({ssidHex, psk})`. Row 10 reads `networkStatus()` and `networks()`
+and offers `rescan()`, which briefly disconnects the phone. Row 3 supplies the stick tools and
+Avahi for waitron-instalar.local. Row 27 still needs to check isolation on hardware.
+
+Row 14 calls `handoff({root})` on the verified image before unmounting it. Only the working
+Wi-Fi profile goes to the installed system. Its startup worker owns the first recovery copy.
+Rows 4 and 14 must meet or replace the `/etc/waitron-dev-luks` condition in
+`deploy/box/waitron-network-change.service` for that worker to start on the release disk.
 
 **Built so far (2026-11-03), PR 4.** [PR 4](../superpowers/plans/2026-11-03-b3-4-name-tag-wifi-copy.md)
 (#2430) adds one host library under `scripts/box/` and extends PR 2's Wi-Fi record module, none of

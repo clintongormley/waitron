@@ -4,6 +4,10 @@
 
 I searched `scripts/box`, `deploy/box`, the B3 plans and `docs/backlog/box.md` for `hotspot`, `nmcli`, `installer-network` and `WifiBootCopy`. Keep `installer-network.mjs`’s decisions, deadlines and public status and `installer-policy.mjs`’s request IDs. Extract the scan in `network-host.mjs` and profile formatting, loading and activation in `network-change.mjs` as shared helpers. Reuse `network-manager.mjs` for radio selection and bounded commands. Call the helpers directly because the installed join request requires a person and its worker checks encrypted host storage.
 
+The watcher cleared this plan at 00:21 CET on 27 December with three changes. Run commands asynchronously
+and test cable arrival during activation. Close, scan and reopen on rescan and after failed joins.
+Tell rows 4 and 14 about the installed worker's startup condition in the backlog.
+
 ## One pull request · [B3 §§5.3, 5.6 and 7.5](../specs/2026-10-21-b3-usb-installer-design.md)
 
 All module names below are under `scripts/box/`. Write each named case in `installer-wifi.test.mjs` first, see it fail, then implement and rerun with injected commands, a fake clock and temporary directories.
