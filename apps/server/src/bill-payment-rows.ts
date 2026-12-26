@@ -238,7 +238,10 @@ export function fundsOf(
     total,
     received: sumDecimals(
       money
-        .filter((payment) => payment.row.state === "received")
+        // A refund of money the day close set aside leaves its payment below nothing.
+        .filter(
+          ({ row, netApplied }) => row.state === "received" && compareDecimal(netApplied, ZERO) > 0,
+        )
         .map((payment) => payment.netApplied),
     ),
     reserved: sumDecimals(money.filter(isReserved).map(({ row }) => centsToDecimal(row.applied))),

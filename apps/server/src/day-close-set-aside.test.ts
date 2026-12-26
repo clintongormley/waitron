@@ -12,12 +12,14 @@ import { readReceiptPayments } from "./receipt-payments.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
 import { numberBill } from "./testing/bill-identities.js";
 import { inTx, seatedWith, takeContribution } from "./testing/bill-venue.js";
+import { cancelBillOnTill } from "./testing/cancel-bill.js";
 import { cancelItemHttp, cancelReasonId } from "./testing/cancel-line.js";
 import { newDayCloseJob } from "./testing/day-close-job.js";
 import {
   dayCloseReopenedSteps,
   provisionDayCloseVenue,
 } from "./testing/day-close-reopened-steps.js";
+import { printBill } from "./testing/split-after-print-fixture.js";
 import { readTillPartyBills } from "./till-party-bills.js";
 import "./errors.js";
 
@@ -205,4 +207,26 @@ describe("a refund on a bill whose extra the day close set aside", () => {
     expect(await filed(bill.tabId)).toMatchObject([{ total: 1000 }, { total: -400 }]);
     expect(await shown(bill)).toMatchObject({ toPay: "0.00", over: "8.00" });
   });
+});
+
+describe("a cancelled bill whose money the day close set aside", () => {
+  it.each([false, true])(
+    "has nothing to pay once the money is refunded (receipt printed: %s)",
+    async (printed) => {
+      const party = await seatedWith(venue(), "Octopus");
+      if (printed) ok(await printBill(venue(), party, party.tabId, true));
+      const payment = await takeContribution(venue(), party.tabId, "5.00");
+      ok(await cancelBillOnTill(venue(), party.tabId, { override: settled.ADMIN_PIN() }));
+      await closeDay();
+      expect(await shown(party)).toMatchObject({ toPay: "0.00", over: "5.00", listed: [500] });
+      ok(await settled.refund(party.tabId, payment, "5.00", { overpaid: true }));
+      expect(await shown(party)).toMatchObject({
+        received: "0.00",
+        toPay: "0.00",
+        over: "0.00",
+        table: ["0.00", "0.00"],
+        listed: [],
+      });
+    },
+  );
 });
