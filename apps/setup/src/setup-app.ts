@@ -1,3 +1,4 @@
+import { readStyles, failedRead } from "./widgets/read-state.js";
 import { deepMerge, sameDraftValue, switchMode } from "./setup-draft.js";
 import { SETUP_MODULES } from "@waitron/dashboard-modules/setup";
 import {
@@ -556,6 +557,7 @@ registerIcons(DROPDOWN_ICONS);
 @customElement("setup-app")
 export class SetupApp extends LitElement {
   static override styles = [
+    readStyles,
     baseStyles,
     formMessageStyles,
     pageTitleStyles,
@@ -883,6 +885,7 @@ export class SetupApp extends LitElement {
   /** The ⓘ that opened About Waitron, `null` while it is closed. */
   @state() private aboutOpener: HTMLElement | null = null;
   /** Cleared while a fresh check is in flight, so an answer never outlives the check it answered. */
+  #bootFailure?: ConnectionFailure;
   @state() private connectionFailure?: ConnectionFailure;
   @state() private connectionChecking = false;
   #connectionGeneration = 0;
@@ -1106,6 +1109,7 @@ export class SetupApp extends LitElement {
   private replacementEmail?: string;
   @state() private masterKeyName?: string;
   @state() private cloudRecoveryView?: CloudRecoveryView;
+  #retryCloudRead?: () => Promise<void>;
   @state() private cloudRecoveryError?: Message;
   @state() private cloudInvalidField?: CloudField;
   @state() private cloudRecoveryBusy = false;
@@ -1144,12 +1148,23 @@ export class SetupApp extends LitElement {
   @state() private resetError?: Message;
   @state() private resetOutcome?: { kind: ResetScreenOutcome["kind"]; message: Message };
 
+  #applyStatus(status: SetupStatus) {
+    this.#cloudSignInAvailable = status.cloudSignInAvailable === true;
+    this.#demoCloudSignInAvailable = status.demoCloudSignInAvailable === true;
+    this.#cloudSignInAddress = status.cloudSignInAddress;
+    this.#boxName = status.boxName;
+    this.installationOrigin = status.installationOrigin;
+    this.environment = status.environment;
+    this.developmentMode = status.developmentMode === true;
+    this.errorReportExample = status.errorReportExample;
+  }
   override firstUpdated(): void {
     void this.#boot();
   }
 
   /** Late initial reads must not overwrite a newer user-initiated connection check. */
   async #boot(): Promise<void> {
+    this.connectionFailure = undefined;
     const generation = ++this.#connectionGeneration;
     try {
       const [status, discovery] = await Promise.all([
@@ -1157,14 +1172,7 @@ export class SetupApp extends LitElement {
         this.api.getDiscovery(),
       ]);
       if (!this.isConnected || generation !== this.#connectionGeneration) return;
-      this.#cloudSignInAvailable = status.cloudSignInAvailable === true;
-      this.#demoCloudSignInAvailable = status.demoCloudSignInAvailable === true;
-      this.#cloudSignInAddress = status.cloudSignInAddress;
-      this.#boxName = status.boxName;
-      this.installationOrigin = status.installationOrigin;
-      this.environment = status.environment;
-      this.developmentMode = status.developmentMode === true;
-      this.errorReportExample = status.errorReportExample;
+      this.#applyStatus(status);
       this.boxAddress = discovery.ipUrls?.[0] ?? discovery.hostnameUrl;
       this.#applyVenueName(discovery.venueName);
       const first = await this.api.firstSetupStatus();
@@ -1177,7 +1185,7 @@ export class SetupApp extends LitElement {
         } catch (error) {
           if (this.isConnected && generation === this.#connectionGeneration) {
             this.screen = "first-owner";
-            this.firstOwnerError = this.#describeRepairError(error, "statusUnreadable");
+            this.#readError(error, "statusUnreadable");
           }
           throw error;
         }
@@ -1193,6 +1201,7 @@ export class SetupApp extends LitElement {
       }
     } catch (error) {
       this.#recordConnectionFailure(error, generation);
+      if (generation === this.#connectionGeneration) this.#bootFailure = this.connectionFailure;
     }
   }
 
@@ -1201,6 +1210,7 @@ export class SetupApp extends LitElement {
     const code = (error as { code?: string } | null)?.code;
     if (code !== undefined && FIRST_SETUP_ERROR_MESSAGES[code] !== undefined) {
       this.firstOwnerError = this.#describeFirstError(error, "read");
+      this.#ownerReadFailure = this.firstOwnerError;
       this.screen = "first-owner";
     } else this.connectionFailure = describeConnectionFailure(error);
   }
@@ -1214,14 +1224,7 @@ export class SetupApp extends LitElement {
     try {
       const status = await this.api.getStatus();
       if (!this.isConnected || generation !== this.#connectionGeneration) return;
-      this.#cloudSignInAvailable = status.cloudSignInAvailable === true;
-      this.#demoCloudSignInAvailable = status.demoCloudSignInAvailable === true;
-      this.#cloudSignInAddress = status.cloudSignInAddress;
-      this.#boxName = status.boxName;
-      this.installationOrigin = status.installationOrigin;
-      this.environment = status.environment;
-      this.developmentMode = status.developmentMode === true;
-      this.errorReportExample = status.errorReportExample;
+      this.#applyStatus(status);
       const first = await this.api.firstSetupStatus();
       if (!this.isConnected || generation !== this.#connectionGeneration) return;
       if (first.claimed || first.conflict) {
@@ -1232,7 +1235,7 @@ export class SetupApp extends LitElement {
         } catch (error) {
           if (this.isConnected && generation === this.#connectionGeneration) {
             this.screen = "first-owner";
-            this.firstOwnerError = this.#describeRepairError(error, "statusUnreadable");
+            this.#readError(error, "statusUnreadable");
           }
           throw error;
         }
@@ -1556,6 +1559,7 @@ export class SetupApp extends LitElement {
   }
 
   @state() private firstOwnerBusy = false;
+  #ownerReadFailure?: Message;
   @state() private firstOwnerError?: Message;
   @state() private firstReady = false;
   @state() private firstOfferings: { module: string; version: string }[] = [];
@@ -1631,7 +1635,7 @@ export class SetupApp extends LitElement {
     } catch (error) {
       if (!current()) return;
       this.screen = "first-owner";
-      this.firstOwnerError = this.#describeRepairError(error, "carryOnFailed");
+      this.#readError(error, "carryOnFailed");
       return;
     }
     if (!current()) return;
@@ -1816,7 +1820,9 @@ export class SetupApp extends LitElement {
         }
       }
       this.screen = "first-owner";
-      this.firstOwnerError = this.#describeRepairError(error, noReply);
+      if (noReply === "requestUnconfirmed")
+        this.firstOwnerError = this.#describeRepairError(error, noReply);
+      else this.#readError(error, noReply);
     } finally {
       if (current()) {
         this.firstOwnerBusy = false;
@@ -1837,6 +1843,10 @@ export class SetupApp extends LitElement {
       key,
       stage === "read" ? "statusUnreadable" : "requestUnconfirmed",
     );
+  }
+  #readError(error: unknown, reason: FirstSetupNoReply) {
+    this.firstOwnerError = this.#describeRepairError(error, reason);
+    this.#ownerReadFailure = this.firstOwnerError;
   }
   #describeRepairError(error: unknown, noReply: FirstSetupNoReply): Message {
     return firstSetupReplyWords(error, repairErrorKey(error), noReply);
@@ -2075,7 +2085,7 @@ export class SetupApp extends LitElement {
       }
       if (waiting && (error instanceof TypeError || (error as ApiError)?.status === 404)) return;
       this.screen = "first-owner";
-      this.firstOwnerError = this.#describeRepairError(error, "statusUnreadable");
+      this.#readError(error, "statusUnreadable");
     } finally {
       if (this.isConnected && generation === this.#firstGeneration) this.firstOwnerBusy = false;
     }
@@ -2589,7 +2599,10 @@ export class SetupApp extends LitElement {
     }
   }
 
-  async #onCloudRestoreAction(event: CustomEvent<CloudRestoreActionDetail>): Promise<void> {
+  async #onCloudRestoreAction(
+    event: CustomEvent<CloudRestoreActionDetail>,
+    retry?: "status" | "points",
+  ): Promise<void> {
     event.stopPropagation();
     if (this.cloudRecoveryBusy || !this.isConnected || this.screen !== "cloud-restore") return;
     const attempt = ++this.#cloudRecoveryAttempt;
@@ -2604,6 +2617,8 @@ export class SetupApp extends LitElement {
       ownsBusy() &&
       this.screen === phase &&
       (phase === "provisioning" || Boolean(owner?.isConnected));
+    let reading: "status" | "points" | undefined;
+    this.#retryCloudRead = undefined;
     this.cloudRecoveryBusy = true;
     this.cloudRecoveryError = undefined;
     this.cloudInvalidField = undefined;
@@ -2653,19 +2668,26 @@ export class SetupApp extends LitElement {
             };
           }
         } else {
+          reading = retry ?? (detail.action === "status" ? "status" : undefined);
           view =
-            detail.action === "start"
-              ? await this.api.startCloudRecovery()
-              : detail.action === "start-again"
-                ? await this.api.startCloudRecoveryAgain()
-                : await this.api.cloudRecoveryStatus();
+            retry === "points"
+              ? previous!
+              : detail.action === "start"
+                ? await this.api.startCloudRecovery()
+                : detail.action === "start-again"
+                  ? await this.api.startCloudRecoveryAgain()
+                  : await this.api.cloudRecoveryStatus();
           if (view.version === 2 && view.state === "approved" && current()) {
+            reading = "points";
+            this.cloudRecoveryView = view;
             const list = await this.api.cloudRecoveryPoints();
+            reading = undefined;
             if (!current()) return;
             const newest = list.points?.[0];
             if (!newest || list.requestId !== view.requestId) view = list;
             else if (view.point) view = { ...view, points: list.points };
             else if (
+              retry ||
               view.selectionNotice === "stale" ||
               previous?.selectionNotice === "stale" ||
               previous?.selectionNotice === "approve_again"
@@ -2710,6 +2732,8 @@ export class SetupApp extends LitElement {
           this.cloudLiveUnknown = live.liveUnknown;
         } else {
           this.cloudInvalidField = field;
+          if (reading && field === undefined)
+            this.#retryCloudRead = () => this.#onCloudRestoreAction(event, reading);
           this.cloudRecoveryError =
             keyRefusalMessage(
               code,
@@ -3038,6 +3062,10 @@ export class SetupApp extends LitElement {
       unavailable: t.wipeUnavailable,
     }[refused ?? "unavailable"];
     const terminal = pastActivation(state) || notCarriedOn(state) || state?.status === "complete";
+    const ownerError =
+      this.firstOwnerError && this.firstOwnerError === this.#ownerReadFailure
+        ? failedRead(this.firstOwnerError(), () => this.#reconnectFirstSetup())
+        : html`<wt-form-actions .error=${this.firstOwnerError?.() ?? ""}></wt-form-actions>`;
     const heldError =
       (!terminal || pastActivation(state) || this.#firstSession?.recoveryRequired) &&
       !missing &&
@@ -3180,13 +3208,13 @@ export class SetupApp extends LitElement {
       ${!missing && state?.status === "complete" ? html`<p>${t.complete}</p>` : nothing}
       ${
         !heldError && !inspection && (!state || pastActivation(state)) && !this.firstOwnerBusy
-          ? html`<wt-form-actions .error=${this.firstOwnerError?.() ?? ""}></wt-form-actions>`
+          ? ownerError
           : nothing
       }
       ${!missing && state?.status === "abandoned" && !state.consumptionIntent ? html`<wt-button data-test="replace-attempt" @click=${() => this.#replaceFirstSetup()}>${t.replace}</wt-button>` : nothing}
       ${!missing && state && !terminal ? html`<wt-button data-test="abandon-attempt" variant="ghost" ?disabled=${this.firstOwnerBusy} @click=${() => void this.#abandonFirstSetup()}>${t.abandon}</wt-button>` : nothing}
       ${refused === undefined ? nothing : html`<div data-test="start-again-refused" tabindex="-1">${formMessage(refusalWords)}</div>`}
-      ${heldError ? html`<wt-form-actions .error=${heldError()}></wt-form-actions>` : nothing}
+      ${heldError ? ownerError : nothing}
       <wt-button
         data-test="reconnect-first"
         variant="secondary"
@@ -3214,6 +3242,7 @@ export class SetupApp extends LitElement {
       case "connection":
         return html`<setup-connection-screen
           data-test="screen-connection"
+          .retryRead=${this.connectionFailure?.canRetry && this.connectionFailure === this.#bootFailure ? () => this.#boot() : undefined}
           .errorMessage=${this.connectionFailure?.message()}
           .checking=${this.connectionChecking}
           .setupUnavailable=${this.connectionFailure?.canRetry === false}
@@ -3259,6 +3288,7 @@ export class SetupApp extends LitElement {
           .boxAddress=${this.boxAddress}
           .view=${this.cloudRecoveryView}
           .retryConfirmation=${this.cloudRetryConfirmation}
+          .retryRead=${this.cloudRecoveryError ? this.#retryCloudRead : undefined}
           .errorMessage=${this.cloudRecoveryError?.()}
           .refusal=${this.cloudRecoveryError}
           .invalidField=${this.cloudInvalidField}

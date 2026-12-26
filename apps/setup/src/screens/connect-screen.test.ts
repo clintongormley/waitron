@@ -1059,7 +1059,7 @@ describe("setup-connect-screen: an answer that arrives after the screen moved on
     older.reject({ code: "server.internal" });
     await older.promise.catch(() => {});
     await el.updateComplete;
-    expect(text(el, "[data-test=reading]")).toBe("Checking this box's join…");
+    await expect.poll(() => q(el, "[data-test=reading] wt-placeholder")).not.toBeNull();
     expect(q(el, "[data-test=primaryUrl]")).toBeNull();
     expect(await bottomOf(el)).toBe("");
     current.resolve(WAITING);

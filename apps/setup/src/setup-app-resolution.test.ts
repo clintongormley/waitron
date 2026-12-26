@@ -464,7 +464,7 @@ it.each([
           return Response.json({ error: { code, params: {} } }, { status });
       },
     });
-    await expect.poll(() => formErrors(app)).toEqual([words]);
+    await expect.poll(() => readErrors(app)).toEqual([words]);
   },
 );
 
@@ -599,13 +599,7 @@ it("reports a failed Reconnect read", async () => {
     },
   });
   await userEvent.click(q<WtButton>(app, "reconnect-first").shadowRoot!.querySelector("button")!);
-  await expect
-    .poll(
-      () =>
-        (app.shadowRoot!.querySelector("wt-form-actions") as HTMLElement & { error: string })
-          ?.error,
-    )
-    .toBeTruthy();
+  await expect.poll(() => readErrors(app)[0]).toBeTruthy();
 });
 
 it("ignores an inspection response after Reconnect's page is removed", async () => {
@@ -752,6 +746,10 @@ const startAgainRequests = <R extends { path: string }>(requests: R[]) =>
   requests.filter((r) => r.path.endsWith("/resolution/start-again"));
 const summaryRequests = <R extends { path: string }>(requests: R[]) =>
   requests.filter((r) => r.path.endsWith("/start-again/summary"));
+const readErrors = (app: SetupApp) =>
+  [...app.shadowRoot!.querySelectorAll("[data-first-read-failed] [role=alert]")].map(
+    (el) => el.textContent,
+  );
 const formErrors = (app: SetupApp) =>
   [...app.shadowRoot!.querySelectorAll<HTMLElement & { error: string }>("wt-form-actions")].map(
     (f) => f.error,
@@ -1245,7 +1243,7 @@ it("the repair page's inspection read refused storage.disk_full says the disk is
   });
   const { el: app } = await mountWidget<SetupApp>("setup-app", { api });
   await expect.poll(() => q(app, "screen-first-owner")).not.toBeNull();
-  await expect.poll(() => formErrors(app)).toContain(DISK_FULL["en-GB"]);
+  await expect.poll(() => readErrors(app)).toContain(DISK_FULL["en-GB"]);
 });
 
 it("a connection check refused storage.disk_full keeps the connection-failure words and stays on its screen", async () => {
@@ -1523,14 +1521,14 @@ it("a tab whose own copy of the setup is damaged shows the same words after a re
   // A reload keeps the tab's own storage, so the second load reads the same damaged copy.
   for (const load of ["first load", "reload"]) {
     const { app, requests } = await mount();
-    await expect.poll(() => shownErrors(app), { message: load }).toEqual([ATTEMPT_INVALID_EN]);
+    await expect.poll(() => readErrors(app), { message: load }).toEqual([ATTEMPT_INVALID_EN]);
     expect(q(app, "start-again")).toBeNull();
     expect(q(app, "recover-backup")).toBeNull();
     expect(q<WtButton>(app, "reconnect-first").disabled).toBe(false);
     // Reconnect meets the same damaged copy.
     await click(app, "reconnect-first");
     await expect.poll(() => q<WtButton>(app, "reconnect-first")?.disabled).toBe(false);
-    expect(shownErrors(app)).toEqual([ATTEMPT_INVALID_EN]);
+    expect(readErrors(app)).toEqual([ATTEMPT_INVALID_EN]);
     expect(q(app, "start-again")).toBeNull();
     expect(sessionStorage.getItem(FIRST_SETUP_SESSION_KEY)).toBe(damaged);
     expect(requests.some((r) => r.path.includes("/resolution"))).toBe(false);

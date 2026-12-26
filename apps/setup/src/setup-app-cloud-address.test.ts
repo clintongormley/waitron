@@ -399,7 +399,10 @@ async function openCloudEmailStep(
   const checkbox = () =>
     emailRoot().querySelector<HTMLInputElement>('input[name="cloud-staff-email"]');
   const status = () =>
-    emailRoot().querySelector("[data-test=cloud-staff-email-status]")?.textContent?.trim() ?? "";
+    (
+      emailRoot().querySelector("#cloud-email-status [role=alert]") ??
+      emailRoot().querySelector("[data-test=cloud-staff-email-status]")
+    )?.textContent?.trim() ?? "";
   const button = (name: string, step = "email") =>
     screen(step)!
       .shadowRoot!.querySelector(`[data-test=${name}]`)!
@@ -438,12 +441,13 @@ it("shows a pending Cloud email check and retries a failed answer independently 
   });
   let next = firstCheck;
   const { screen, checkbox, status, button } = await openCloudEmailStep(() => next);
-  await expect.poll(status).toContain("Checking Cloud staff email");
+  const root = screen("email")!.shadowRoot!;
+  await expect.poll(() => root.querySelector("#cloud-email-status wt-placeholder")).not.toBeNull();
   expect(checkbox()).toBeNull();
   complete(Response.json({}));
   await expect.poll(status).toBe("The box could not check Cloud staff email.");
   next = Promise.resolve(Response.json({ status: "available" }));
-  button("retry-cloud-staff-email").focus();
+  root.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
   await userEvent.keyboard("{Enter}");
   expect(screen("email")!.shadowRoot!.activeElement).toBe(
     screen("email")!.shadowRoot!.querySelector("[data-test=cloud-staff-email-status]"),

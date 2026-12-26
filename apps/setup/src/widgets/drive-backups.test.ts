@@ -111,6 +111,7 @@ describe("setup-drive-backups", () => {
   it("with nothing found, says which drives were searched, and shows Look again", async () => {
     const { el } = await mount({ list: lists([]) });
     expect(rows(el)).toEqual([]);
+    expect(root(el).querySelector(".empty-read-message")).not.toBeNull();
     expect(text(el, "none-found")).toBe(
       "No backup files found on USB sticks or drives plugged into this box.",
     );
@@ -131,8 +132,10 @@ describe("setup-drive-backups", () => {
     let answer!: (list: DriveBackupList) => void;
     const list = vi.fn(() => new Promise<DriveBackupList>((resolve) => (answer = resolve)));
     const { el } = await mountWidget<SetupDriveBackups>("setup-drive-backups", { list });
-    expect(text(el, "looking")).toBe("Looking for backup files…");
-    expect(root(el).querySelector("[data-test=looking]")!.getAttribute("role")).toBe("status");
+    expect(root(el).querySelector("[data-test=looking]")).not.toBeNull();
+    await expect
+      .poll(() => root(el).querySelector("[data-test=looking] wt-placeholder"))
+      .not.toBeNull();
     const button = root(el).querySelector<HTMLElement & { disabled: boolean; loading: boolean }>(
       "[data-test=look-again]",
     )!;
@@ -192,8 +195,8 @@ describe("setup-drive-backups", () => {
   ])("each host refusal shows its words and Look again: %s", async (code, words) => {
     const list = lists({ code }, [NEWEST]);
     const { el, changes } = await mount({ list });
-    expect(text(el, "refusal")).toBe(words);
-    expect(root(el).querySelector("[data-test=refusal]")!.getAttribute("role")).toBe("alert");
+    expect(root(el).querySelector("[data-test=refusal] [role=alert]")?.textContent).toBe(words);
+    expect(root(el).querySelector("[data-first-read-retry]")).not.toBeNull();
     expect(text(el, "look-again")).toBe("Look again");
     expect(text(el, "none-found")).toBeUndefined();
     expect(changes).toEqual([]);
@@ -266,7 +269,7 @@ describe("setup-drive-backups", () => {
     await userEvent.keyboard("{Enter}");
     await el.updateComplete;
     await button.updateComplete;
-    expect(text(el, "looking")).toBe("Looking for backup files…");
+    expect(root(el).querySelector("[data-test=looking]")).not.toBeNull();
     focusIsOnLookAgain();
     expect(inner.getAttribute("aria-busy")).toBe("true");
 
@@ -317,7 +320,7 @@ describe("setup-drive-backups", () => {
     changes.length = 0;
     root(el).querySelector<HTMLElement>("[data-test=look-again]")!.click();
     await el.updateComplete;
-    expect(text(el, "looking")).toBe("Looking for backup files…");
+    expect(root(el).querySelector("[data-test=looking]")).not.toBeNull();
     expect(list.mock.calls[1]![0].aborted).toBe(false);
     el.disabled = true;
     await el.updateComplete;

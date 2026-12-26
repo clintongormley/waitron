@@ -1,3 +1,5 @@
+import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
+import { readStyles, loadingRead, failedRead } from "./read-state.js";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
@@ -70,7 +72,9 @@ function rowsOf(files: readonly DriveBackupFile[]): Row[] {
  */
 @customElement("setup-drive-backups")
 export class SetupDriveBackups extends LitElement {
+  readonly #loading = loadingRead(this, () => this.looking);
   static override styles = [
+    readStyles,
     baseStyles,
     errorStyles,
     backupChoiceStyles,
@@ -339,15 +343,17 @@ export class SetupDriveBackups extends LitElement {
       }
       ${
         this.looking
-          ? html`<p class="looking" role="status" data-test="looking">
-              ${t("restore.drive.looking")}
-            </p>`
+          ? this.#loading.render("looking")
           : this.refusal !== undefined || this.#upload.unread
-            ? html`<p class="error" role="alert" data-test="refusal">${this.#refusalText()}</p>`
+            ? html`<div data-test="refusal">
+                ${failedRead(this.#refusalText(), () => {
+                  if (!this.looking && !this.disabled) return this.#look(false);
+                })}
+              </div>`
             : this.rows !== undefined && rows.length === 0
-              ? html`<p data-test="none-found">
-                  ${t(this.spare ? "restore.drive.none_found_spare" : "restore.drive.none_found")}
-                </p>`
+              ? html`<div data-test="none-found">
+                  ${emptyReadMessage(t(this.spare ? "restore.drive.none_found_spare" : "restore.drive.none_found"))}
+                </div>`
               : nothing
       }
       ${this.error === "" ? nothing : html`<p class="error" id=${this.#errorId} data-test="error">${this.error}</p>`}

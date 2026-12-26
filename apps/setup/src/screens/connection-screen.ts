@@ -1,3 +1,4 @@
+import { readStyles, failedRead } from "../widgets/read-state.js";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles, pageTitleStyles } from "@waitron/ui";
@@ -16,6 +17,7 @@ import { LocaleChangeController } from "../i18n/locale-controller.js";
 @customElement("setup-connection-screen")
 export class SetupConnectionScreen extends LitElement {
   static override styles = [
+    readStyles,
     baseStyles,
     pageTitleStyles,
     introStyles,
@@ -35,6 +37,7 @@ export class SetupConnectionScreen extends LitElement {
     `,
   ];
   @property() errorMessage?: string;
+  @property({ attribute: false }) retryRead?: () => Promise<void>;
   @property({ type: Boolean }) checking = false;
   /** Set when retrying cannot help, so Continue and Join or recover are withheld. Install
    * certificate stays: the certificate still needs trusting to use this server. */
@@ -58,7 +61,8 @@ export class SetupConnectionScreen extends LitElement {
           ? nothing
           : html`<p class="intro" data-test="join-hint">${t("connection.join_hint")}</p>`
       }
-      <wt-form-actions .error=${this.errorMessage ?? ""}>
+      ${this.retryRead && this.errorMessage ? failedRead(this.errorMessage, this.retryRead) : nothing}
+      <wt-form-actions .error=${this.retryRead ? "" : (this.errorMessage ?? "")}>
         <wt-button
           slot="start"
           variant="secondary"

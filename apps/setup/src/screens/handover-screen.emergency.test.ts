@@ -1158,7 +1158,9 @@ it("a drive list refused by the box says why under the list and keeps the page",
   await useDifferentCopy(el);
   await vi.waitFor(() =>
     expect(
-      driveList(el).shadowRoot!.querySelector("[data-test=refusal]")?.textContent!.trim(),
+      driveList(el)
+        .shadowRoot!.querySelector("[data-test=refusal] [role=alert]")
+        ?.textContent!.trim(),
     ).toBe(t("restore.drive.busy")),
   );
   expect(actions(el)).toContain(t("handover.emergency.copy_unchecked"));
@@ -1899,6 +1901,7 @@ it("leaves the declaration form after a successful write even when progress cann
   await declarationFields(el);
   q(el, "[data-test=emergency-declare]").click();
   await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain(t("handover.read_failed")));
+  expect(q(el, "[data-first-read-retry]")).not.toBeNull();
   expect(q(el, '[name="emergency-reason"]')).toBeNull();
   expect(q(el, "[data-test=emergency-declare]")).toBeNull();
   expect(posts.filter(({ path }) => path.endsWith("/declare"))).toHaveLength(1);

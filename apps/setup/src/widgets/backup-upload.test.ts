@@ -134,7 +134,7 @@ describe("the uploaded backup file in the list", () => {
   ])("is listed and chosen when the USB drives %s", async (_, drives, refusal) => {
     const list = await mount(DATED, { list: drives });
     expect(list.checked()).toEqual([true]);
-    expect(list.text("refusal")).toBe(refusal);
+    expect(list.find("refusal")?.querySelector("[role=alert]")?.textContent).toBe(refusal);
     expect(list.text("none-found")).toBeUndefined();
   });
 
@@ -161,7 +161,7 @@ describe("the uploaded backup file in the list", () => {
     list.changes.length = 0;
     await list.lookAgain();
     expect(list.changes).toEqual(changes.map((change) => ({ automatic: false, ...change })));
-    expect(list.text("refusal")).toBe(refusal);
+    expect(list.find("refusal")?.querySelector("[role=alert]")?.textContent).toBe(refusal);
   });
 
   it.each([

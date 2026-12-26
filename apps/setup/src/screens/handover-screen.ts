@@ -1,3 +1,4 @@
+import { readStyles, loadingRead, failedRead } from "../widgets/read-state.js";
 import { guidePageHref } from "@waitron/ui/src/guide-page-href.js";
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -133,7 +134,12 @@ type Unlock = "prompt" | "ask" | "none";
 
 @customElement("setup-handover-screen")
 export class SetupHandoverScreen extends LitElement {
+  readonly #loading = loadingRead(
+    this,
+    () => !!this.operationId && !this.status && !this.readFailed,
+  );
   static override styles = [
+    readStyles,
     baseStyles,
     autofillUsernameStyles,
     pageTitleStyles,
@@ -2081,7 +2087,8 @@ export class SetupHandoverScreen extends LitElement {
       (status?.role === "destination" && status.copyPlaced && status.scenario === "controlled")
     )
       return this.#fields();
-    return html`<p role="status">${t(status ? "handover.copy" : "handover.loading")}</p>`;
+    if (!status) return this.readFailed ? nothing : this.#loading.render();
+    return html`<p role="status">${t("handover.copy")}</p>`;
   }
   override willUpdate(): void {
     if (this.entry) this.entry.locale = currentLocale();
@@ -2105,7 +2112,14 @@ export class SetupHandoverScreen extends LitElement {
       ${this.#content()}
       ${status?.waitingReason ? html`<p role="status">${t(status.waitingReason === "storage.disk_full" || status.waitingReason === "handover.no_room_to_place" ? "handover.space" : status.waitingReason === "handover.source_unreachable" ? "handover.source" : status.waitingReason === "handover.copy_check_failed" ? "handover.check_failed" : "handover.wait")}</p>` : nothing}
       ${status?.waitingReason === "handover.copy_check_failed" ? html`<p><a href=${guidePageHref({ page: "servers", section: "emergency" }, currentLocale())}>${t("handover.check_help")}</a></p>` : nothing}
-      ${this.readFailed && !this.restarting ? html`<p role="status">${t("handover.read_failed")}</p>` : nothing}
+      ${
+        this.readFailed && !this.restarting
+          ? failedRead(t("handover.read_failed"), () => {
+              this.#pollRetry.stop();
+              if (this.#controller) return this.#poll(this.#controller);
+            })
+          : nothing
+      }
     </main>`;
   }
 }

@@ -587,8 +587,10 @@ describe("setup-app", () => {
     );
     await flush(el);
     const host = await screenHost(el, "connection");
-    const body = host.shadowRoot!.textContent! + actionRefusal(host)!.textContent!;
-    expect(body).toContain("could not reach");
+    const body = host.shadowRoot!.textContent!;
+    expect(host.shadowRoot!.querySelector("[data-first-read-failed]")?.textContent).toContain(
+      "could not reach",
+    );
     expect(body).not.toContain("Setup is unavailable at this address.");
     expect(host.shadowRoot!.querySelector("[data-test=continue]")).not.toBeNull();
   });
@@ -631,7 +633,7 @@ describe("setup-app", () => {
     );
     await flush(el);
     const host = await screenHost(el, "connection");
-    const body = host.shadowRoot!.textContent! + actionRefusal(host)!.textContent!;
+    const body = host.shadowRoot!.textContent!;
     expect(body).not.toContain("Setup is unavailable at this address.");
     expect(body).toContain("Request unsuccessful, please try again.");
     expect(body).not.toContain("could not reach");
@@ -1179,6 +1181,29 @@ describe("setup-app", () => {
     const done = (await screenHost(el, "done")) as SetupDoneScreen;
     expect(done.restored).toBe("cloud");
     expect(done.shadowRoot!.querySelector("[data-test=device-steps]")).not.toBeNull();
+  });
+
+  it("retries a failed copy list without starting recovery again or selecting a copy", async () => {
+    const view = { version: 2, state: "approved", requestId: "request" };
+    const cloudRecoveryPoints = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError())
+      .mockResolvedValue({ ...view, points: [] });
+    const startCloudRecovery = vi.fn().mockResolvedValue(view);
+    const selectCloudRecoveryPoint = vi.fn();
+    const el = await mountSetupApp(
+      stubApi({ startCloudRecovery, cloudRecoveryPoints, selectCloudRecoveryPoint }),
+    );
+    goto(el, "cloud-restore");
+    await flush(el);
+    cloudRecoveryAction(el, "start");
+    await flush(el);
+    const root = (await screenHost(el, "cloud-restore")).shadowRoot!;
+    root.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    await flush(el);
+    expect(root.querySelector(".empty-read-message")).not.toBeNull();
+    expect(startCloudRecovery).toHaveBeenCalledTimes(1);
+    expect(selectCloudRecoveryPoint).not.toHaveBeenCalled();
   });
 
   it("starts with the earlier copy named by Cloud and shows its capture time", async () => {
@@ -5232,14 +5257,19 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
     cloudRecoveryAction(el, "status");
     await flush(el);
     const screen = await cloudScreen(el);
-    expect(await bottomOf(screen)).toBe(unavailable);
+    expect(
+      screen.shadowRoot!.querySelector("[data-first-read-failed] [role=alert]")!.textContent,
+    ).toBe(unavailable);
     screen.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")!.click();
     await flush(el);
+    expect(screen.shadowRoot!.querySelector("[data-first-read-failed]")).toBeNull();
     expect(await bottomOf(screen)).toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);
     cloudRecoveryAction(el, "status");
     await flush(el);
     await screen.updateComplete;
-    expect(await bottomOf(screen)).toContain(unavailable);
+    expect(
+      screen.shadowRoot!.querySelector("[data-first-read-failed] [role=alert]")!.textContent,
+    ).toContain(unavailable);
   });
 
   it("keeps a Cloud refusal pressed away by an incomplete Review gone when the language changes", async () => {
@@ -5255,10 +5285,15 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
       cloudRecoveryAction(el, "status");
       await flush(el);
       const screen = await cloudScreen(el);
-      expect(await bottomOf(screen)).not.toBe("");
-      expect(await bottomOf(screen)).not.toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);
+      expect(
+        screen.shadowRoot!.querySelector("[data-first-read-failed] [role=alert]")!.textContent,
+      ).not.toBe("");
+      expect(
+        screen.shadowRoot!.querySelector("[data-first-read-failed] [role=alert]")!.textContent,
+      ).not.toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);
       screen.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")!.click();
       await flush(el);
+      expect(screen.shadowRoot!.querySelector("[data-first-read-failed]")).toBeNull();
       expect(await bottomOf(screen)).toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);
       setLocale("es-ES");
       await flush(el);
@@ -5991,9 +6026,11 @@ describe("the wizard's language", () => {
     const el = await mountWithBrowserLanguages(["fr-FR", "es-MX"], unreachable());
     expect(document.documentElement.lang).toBe("es-ES");
     expect(document.title).toBe("Waitron — configura tu servidor");
-    expect(actionRefusal(await screenHost(el, "connection"))?.textContent).toBe(
-      "No hemos podido contactar con el servidor.",
-    );
+    expect(
+      (await screenHost(el, "connection")).shadowRoot!.querySelector(
+        "[data-first-read-failed] [role=alert]",
+      )?.textContent,
+    ).toBe("No hemos podido contactar con el servidor.");
   });
 
   it("speaks British English when the browser names no language the wizard speaks", async () => {
@@ -6016,15 +6053,19 @@ describe("the wizard's language", () => {
 
   it("offers the language chooser, and a choice re-words the message already on screen", async () => {
     const el = await mountWithBrowserLanguages(["en-GB"], unreachable());
-    expect(actionRefusal(await screenHost(el, "connection"))?.textContent).toBe(
-      "We could not reach the box.",
-    );
+    expect(
+      (await screenHost(el, "connection")).shadowRoot!.querySelector(
+        "[data-first-read-failed] [role=alert]",
+      )?.textContent,
+    ).toBe("We could not reach the box.");
     await choose(el, "es-ES");
     expect(document.documentElement.lang).toBe("es-ES");
     expect(document.title).toBe("Waitron — configura tu servidor");
-    expect(actionRefusal(await screenHost(el, "connection"))?.textContent).toBe(
-      "No hemos podido contactar con el servidor.",
-    );
+    expect(
+      (await screenHost(el, "connection")).shadowRoot!.querySelector(
+        "[data-first-read-failed] [role=alert]",
+      )?.textContent,
+    ).toBe("No hemos podido contactar con el servidor.");
   });
 
   it("keeps the operator's choice when the wizard is attached again", async () => {
