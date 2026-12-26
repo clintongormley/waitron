@@ -1339,6 +1339,8 @@ stays open until you [answer **Has this table paid?**](table-service.md#copied-b
 emergency switch, it can also close by itself when the old box returns.
 
 If the box issues a receipt at day end without a staff name, **View details** in **Orders** shows **The box, at the day close** beside it.
+
+Under **Party**, check the closing time. If day close finished the table, you’ll see **The box, at the day close**. If you finished it yourself, you’ll see your name.
 In **Party**, you’ll see **Online** when a phone order seats the guests.
 
 To find a bill issued when the business day ended, choose the day it opened in **Sales & takings**.

@@ -240,6 +240,7 @@ export interface OrderDetailDto {
     closedAt: string | null;
     openedBy: string | null;
     openedByCustomer?: true;
+    closedAtDayClose?: true;
     closedAutomatically?: true;
     closedBy: string | null;
     tables: string[];
