@@ -523,6 +523,40 @@ describe("automatic restore", () => {
     });
   });
 
+  it("keeps Close available while Yes awaits a reply", async () => {
+    let release!: () => void;
+    const el = await mount(
+      refusedAfterConfirm(new Promise<void>((resolve) => (release = resolve))),
+    );
+    const cancelled = events(el, "recovery-cancel");
+    try {
+      await pressConfirm(el);
+      const dialog = el.shadowRoot!.querySelector("wt-box-time-dialog")!;
+      expect(dialog.view.kind).toBe("loading");
+      await userEvent.click(
+        dialog.shadowRoot!.querySelector<HTMLElement>("[data-box-time=close]")!,
+      );
+      expect(cancelled).toHaveLength(1);
+    } finally {
+      release();
+    }
+  });
+
+  it("waits for a second clock when the box and internet disagree without a device reading", async () => {
+    const el = await mount(
+      box([selected], {
+        ...clock,
+        usable: clock.usable.filter((r) => r.source !== "browser"),
+        disagreement: true,
+      }),
+    );
+    await vi.waitFor(() =>
+      expect(
+        el.shadowRoot!.querySelector("wt-box-time-dialog [data-test=clock-wait]"),
+      ).toBeTruthy(),
+    );
+  });
+
   it("focus moved to another dialog while Yes is answered stays there", async () => {
     let release!: () => void;
     const hold = new Promise<void>((resolve) => (release = resolve));

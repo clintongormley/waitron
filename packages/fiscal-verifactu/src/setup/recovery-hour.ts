@@ -120,7 +120,7 @@ export class RecoveryHourEntry extends LitElement {
   @state() private comparison?: ClockComparison;
   @state() private error = false;
   #failure: unknown;
-  #pendingQuestion?: ReturnType<ClockWait<Selected>["comparisonView"]>;
+  #pendingQuestion?: { kind: "loading" };
   #retry?: ModuleRecoveryRetry;
   @state() private keyError = false;
   #generation = 0;
@@ -400,7 +400,13 @@ export class RecoveryHourEntry extends LitElement {
       this.comparison = comparison;
       const { clock } = comparison;
       if (clock.releaseBlocked || clock.rangeBlocked) return this.#wait.show();
-      if (!clock.secondClock) return this.#wait.waitForSecondClock();
+      if (
+        !clock.secondClock ||
+        (!isPromotion(context) &&
+          clock.disagreement &&
+          !clock.usable.some((reading) => reading.source === "browser"))
+      )
+        return this.#wait.waitForSecondClock();
       const select = this.#wait.toSelect(comparison);
       if (!select) return;
       const selected = await call({ action: "select", ...select });
@@ -597,7 +603,7 @@ export class RecoveryHourEntry extends LitElement {
             return;
           }
           if (choice === "device" || choice === "yes" || choice === "check-again") {
-            this.#pendingQuestion = { ...ask, sending: choice, error: undefined };
+            this.#pendingQuestion = { kind: "loading" };
             if (choice === "device") void this.#setClock();
             else void this.#run(false, choice === "yes");
           }
