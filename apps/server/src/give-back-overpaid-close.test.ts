@@ -1481,3 +1481,21 @@ describe("combined Cash when SumUp already returned one of the receipt's two car
     expect((await windowOf(saleId)).extraPaid).toBe("4.50");
   });
 });
+
+it("refuses a stale receipt refund after the bill returns part of the day close's held money", async () => {
+  const { tabId, paymentId } = await discountedAfterClose("cash", ["15.00"], true);
+  const saleId = await receiptOf(tabId);
+  const [way] = (await windowOf(saleId)).ways;
+  const stale = await pressBody(saleId, "extra", "2.00", way!.way);
+  const other = await discountedAfterClose("cash", ["15.00"], true);
+  const otherSale = await receiptOf(other.tabId);
+  const [otherWay] = (await windowOf(otherSale)).ways;
+  const unaffected = await pressBody(otherSale, "extra", "2.00", otherWay!.way);
+  ok(await refundAsManager(venue, tabId, paymentId, "2.00", { overpaid: true }));
+  expect(refusalOf(await sendPress(saleId, stale))).toMatchObject({
+    status: 409,
+    code: "give_back.changed",
+  });
+  ok(await press(saleId, "extra", "2.00", way!.way));
+  ok(await sendPress(otherSale, unaffected));
+});
