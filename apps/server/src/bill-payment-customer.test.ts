@@ -24,6 +24,7 @@ import { expect, it, onTestFinished, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import {
   incidents,
+  ticketItems,
   taxpayer,
   readVenueClock,
   floorZones,
@@ -977,10 +978,18 @@ async function coveredPhoneOrder(clockHeld = false) {
   return { order, venue, billId, db, printer };
 }
 
-it.each(["clock.unconfirmed", "bill.reopened"] as const)(
+it.each(["clock.unconfirmed", "clock.unusable", "bill.reopened"] as const)(
   "keeps the phone order when %s holds the receipt",
   async (code) => {
     const { order, venue, billId } = await coveredPhoneOrder(code === "clock.unconfirmed");
+    if (code === "clock.unusable") {
+      const writer = vi
+        .spyOn(venue.backend, "recordSale")
+        .mockRejectedValueOnce(
+          new AppError(code, { clockAt: "2001-01-01T00:00:00.000Z", offsetMinutes: 0 }),
+        );
+      onTestFinished(() => writer.mockRestore());
+    }
     if (code === "bill.reopened") {
       const writer = vi
         .spyOn(venue.backend, "recordSale")
@@ -991,6 +1000,14 @@ it.each(["clock.unconfirmed", "bill.reopened"] as const)(
     expect(answer).toMatchObject({
       table: { bills: [{ billId, paid: false }], bill: { total: "23.00" } },
     });
+    if (!("lineIds" in answer)) throw new Error(JSON.stringify(answer));
+    expect(answer.lineIds).toHaveLength(1);
+    expect(
+      await venue.db
+        .select({ fired: ticketItems.firedAt })
+        .from(ticketItems)
+        .where(eq(ticketItems.workingOrderLineId, answer.lineIds[0]!)),
+    ).toMatchObject([{ fired: expect.any(String) }]);
     expect(await order()).toEqual(answer);
     expect(fiscalRecordCount(venue, billId)).toBe(0);
   },
@@ -1016,14 +1033,12 @@ it("issues one receipt when a phone order brings an overpaid bill back to exactl
 it("keeps the fiscal alert and allows retry after refusing a phone order", async () => {
   const { order, venue, billId, db } = await coveredPhoneOrder();
   const code = "fiscal.fingerprint_mismatch";
-  const writer = vi
-    .spyOn(venue.backend, "recordSale")
-    .mockRejectedValueOnce(
-      new IssuanceRefusal(new AppError(code, {}), {
-        origin: venue.cfg.origin,
-        detectedAt: new Date(),
-      }),
-    );
+  const writer = vi.spyOn(venue.backend, "recordSale").mockRejectedValueOnce(
+    new IssuanceRefusal(new AppError(code, {}), {
+      origin: venue.cfg.origin,
+      detectedAt: new Date(),
+    }),
+  );
   expect(await order().finally(() => writer.mockRestore())).toEqual({
     status: 409,
     error: { code: "venue.unavailable", params: {} },

@@ -550,7 +550,10 @@ async function sendQuoted(
       (error) => {
         if (
           error instanceof AppError &&
-          (error.code === "clock.unconfirmed" || error.code === "bill.reopened")
+          !(error instanceof IssuanceRefusal) &&
+          (error.code === "clock.unconfirmed" ||
+            error.code === "clock.unusable" ||
+            error.code === "bill.reopened")
         )
           return false;
         throw error;
