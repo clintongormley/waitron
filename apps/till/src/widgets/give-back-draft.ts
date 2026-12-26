@@ -54,6 +54,8 @@ export const amountRefusal = (refusal: { code: string; field?: string } | null):
     (refusal.code === "management.request_invalid" && refusal.field === "amount"));
 /** A payment this device's profile does not take is held, as the preview refuses it. */
 export const usable = (way: GiveBackWay) => way.reason === null && way.allowedHere;
+/** The way that gives a booking's payment back by some means Waitron has no part in. */
+export const OUTSIDE_WAITRON = "outside_waitron";
 export const positive = (value: string) => compareDecimal(decimal(value), decimal("0")) > 0;
 /** What ticking `line` starts the amount at: a cancel's money still owed, otherwise what is left. */
 export function startOf(line: GiveBackLine, count?: number): string {
@@ -154,7 +156,9 @@ export function refundLimit(
       );
     return { amount, forDishes: false };
   }
-  const left = sumDecimals(view.ways.map((way) => decimal(way.moneyLeft)));
+  // Cash already counts the booking's money that Outside Waitron would give back.
+  const ways = view.ways.filter(({ way }) => way !== OUTSIDE_WAITRON);
+  const left = sumDecimals(ways.map((way) => decimal(way.moneyLeft)));
   if (purpose === "dishes") {
     const cancelFirst = refundsCancellationFirst(view.lines, draft.lineIds);
     if (cancelFirst || Object.keys(draft.portionCounts).length > 0) {

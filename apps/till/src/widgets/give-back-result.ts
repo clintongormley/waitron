@@ -25,7 +25,7 @@ export const sumOf = (amounts: readonly string[]) =>
 /** Money one step gave back, and how; `way` is null when the box's answer does not say. */
 export interface GivenBack {
   amount: string;
-  way: "cash" | "terminal" | "card" | null;
+  way: "cash" | "outside_waitron" | "terminal" | "card" | null;
   /** The card's last digits as `refundCardDigits` words them, "" when not known. */
   card?: string;
 }
@@ -93,6 +93,7 @@ export function resultTitle(ending: {
 
 const WAYS = {
   cash: "give_back.refunded_cash",
+  outside_waitron: "give_back.refunded_outside",
   terminal: "give_back.refunded_terminal",
   card: "give_back.refunded_card_any",
 } as const satisfies Record<string, StringKey>;

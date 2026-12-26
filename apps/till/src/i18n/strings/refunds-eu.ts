@@ -107,6 +107,7 @@ export const basqueRefunds = {
   "give_back.refunded_card": "{amount} itzulita · {card} txartelera",
   "give_back.refunded_card_any": "{amount} txartelera itzulita",
   "give_back.refunded_cash": "{amount} eskudirutan itzulita",
+  "give_back.refunded_outside": "{amount} Waitronetik kanpo itzulita",
   "give_back.refunded_terminal": "{amount} beste datafonoan itzulita",
   "give_back.refunded_any": "{amount} itzulita",
   "give_back.waiting_amount": "{amount} oraindik zain",

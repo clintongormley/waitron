@@ -21,7 +21,7 @@ import type {
   GiveBackView,
   GiveBackWay,
 } from "../api/give-back-types.js";
-import { positive, refundsCancellationFirst, startOf } from "./give-back-draft.js";
+import { OUTSIDE_WAITRON, positive, refundsCancellationFirst, startOf } from "./give-back-draft.js";
 import { sumOf, type GivenBack } from "./give-back-result.js";
 import type { Done } from "./give-back-steps.js";
 import { lineName } from "../screens/till-ticket-view.js";
@@ -236,8 +236,12 @@ export function refundFooter(actions: TemplateResult): TemplateResult {
   </div>`;
 }
 
-export function refundMethodName(cash: boolean, last4?: string | null) {
-  return methodName(currentLocale(), cash ? "cash" : "card", last4);
+/** How `way` gives money back; any way but the two named is a card's tender id. */
+export const wayMethod = (way: string): RefundDestination["method"] =>
+  way === "cash" || way === OUTSIDE_WAITRON ? way : "card";
+
+export function refundMethodName(method: RefundDestination["method"], last4?: string | null) {
+  return methodName(currentLocale(), method, last4);
 }
 
 export { refundMaximum } from "@waitron/ui";
@@ -267,11 +271,13 @@ export const refundCardDigits = (last4: string | null | undefined): string =>
 
 /** A payment as "Payment to refund" names it. */
 export const wayName = (way: Pick<GiveBackWay, "way" | "manual" | "last4">): string =>
-  way.way === "cash"
-    ? t("give_back.method_cash")
-    : way.manual
-      ? t("give_back.method_terminal")
-      : [t("give_back.method_card"), refundCardDigits(way.last4)].filter(Boolean).join(" ");
+  way.way === OUTSIDE_WAITRON
+    ? refundMethodName(OUTSIDE_WAITRON)
+    : way.way === "cash"
+      ? t("give_back.method_cash")
+      : way.manual
+        ? t("give_back.method_terminal")
+        : [t("give_back.method_card"), refundCardDigits(way.last4)].filter(Boolean).join(" ");
 
 export const endedUnfiled = (part: GiveBackOutcome["parts"][number]) =>
   part.kind === "correction" && part.state === "failed";
@@ -289,7 +295,8 @@ export const givenSoFar = ({ outcome, before = "0.00" }: Done) =>
 /** What a press gave back and how, with what earlier sends of the same refund gave: a rest goes to
  * the payment its first part went to. */
 export function givenBack(step: Done, way: GiveBackWay | undefined): GivenBack[] {
-  const cash = step.way === "cash";
+  const method = wayMethod(step.way);
+  const cash = method === "cash";
   // Another press may have finished a cash press's correction, and the answer does not say how.
   const elsewhere = partsDone(step.outcome)
     .filter((part) => cash && part.kind === "correction")
@@ -297,8 +304,8 @@ export function givenBack(step: Done, way: GiveBackWay | undefined): GivenBack[]
   const given: GivenBack[] = [
     {
       amount: subtractDecimal(decimal(givenSoFar(step)), decimal(sumOf(elsewhere))),
-      way: cash ? "cash" : way?.manual ? "terminal" : "card",
-      card: cash || way?.manual ? "" : refundCardDigits(way?.last4),
+      way: method === "card" && way?.manual ? "terminal" : method,
+      card: method !== "card" || way?.manual ? "" : refundCardDigits(way?.last4),
     },
     { amount: sumOf(elsewhere), way: null },
   ];

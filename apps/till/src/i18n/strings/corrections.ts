@@ -144,6 +144,7 @@ export const catalanCorrections = {
   "give_back.refunded_card": "Retornat a la targeta {card}: {amount}",
   "give_back.refunded_card_any": "Retornat a la targeta: {amount}",
   "give_back.refunded_cash": "Retornat en efectiu: {amount}",
+  "give_back.refunded_outside": "Retornat fora de Waitron: {amount}",
   "give_back.refunded_terminal": "Retornat a l’altre datàfon: {amount}",
   "give_back.refunded_any": "Retornat: {amount}",
   "give_back.waiting_amount": "Pendent de retornar: {amount}",

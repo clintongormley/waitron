@@ -15,8 +15,9 @@ export function cashPayoutRefusal(code: string): string | undefined {
   return code === "drawer.no_printer" ? t("refund_payout.no_drawer") : undefined;
 }
 
-export function refundText(amount: string) {
-  return fill(t("give_back.submit"), { amount });
+export function refundText(amount: string, method?: RefundDestination["method"]) {
+  const key = method === "outside_waitron" ? "bill_refund.record_outside" : "give_back.submit";
+  return fill(t(key), { amount });
 }
 
 export function missingRefundRight(

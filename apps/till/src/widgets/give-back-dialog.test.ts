@@ -319,6 +319,8 @@ const wayText = (el: TillGiveBackDialog, id: string) => {
   return `${tile.label} · ${tile.hint}`;
 };
 
+const OUTSIDE = "outside_waitron";
+
 function cardOnlyApi() {
   return withView({
     ways: [CARD],
@@ -1687,6 +1689,70 @@ describe("Refund method", () => {
         await vi.waitFor(() => expect(underWay(el)?.correction.left).toBe(card));
         expect(heading(el)).toBe("Refund under way");
       }
+    },
+  );
+
+  it.each([
+    ["Cash is taken", ["take-cash"], ["cash", OUTSIDE]],
+    ["no cash is taken", [], [OUTSIDE]],
+  ])(
+    "gives a booking's payment back outside Waitron, sent twice under one press, where %s",
+    async (_, capabilities, offered) => {
+      const ways = ["cash", OUTSIDE].map((way) => ({
+        ...CASH,
+        way,
+        moneyLeft: "10.00",
+        allowedHere: way === OUTSIDE || offered.includes("cash"),
+      }));
+      const goodwill = ways.map(({ way, allowedHere: available }) => ({
+        way,
+        maximum: "10.00",
+        available,
+        reason: null,
+      }));
+      const api = withView({ ways, refundDestinations: { dishes: [], goodwill, extra: [] } });
+      api.previewGiveBack.mockImplementation(async (_saleId, request) => ({
+        ...previewFor(request),
+        parts: [{ kind: "correction", amount: request.amount, way: request.way, lineIds: [] }],
+      }));
+      api.giveBack.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+      api.refundDrawers.mockResolvedValue([{ id: "bar", name: "Bar" }]);
+      const { el } = await mount(api);
+      el.capabilities = capabilities;
+      await choose(el, "goodwill");
+      expect(text(root(el).querySelector("[data-up-to]"))).toBe("Refund up to €10.00.");
+      await reason(el, "complaint");
+      await type(el, "8");
+      await openRefundMethod(el);
+      expect(
+        [...root(el).querySelectorAll("[data-way]")].map((row) => row.getAttribute("data-way")),
+      ).toEqual(offered);
+      if (offered.includes("cash")) {
+        expect(way(el, "cash")!.selected).toBe(true);
+        expect(wayText(el, OUTSIDE)).toBe("Outside Waitron · up to €8.00");
+        expect(root(el).querySelector("[name=drawer]")).not.toBeNull();
+        way(el, OUTSIDE)!.click();
+        await el.updateComplete;
+      }
+      expect(root(el).querySelector("[name=drawer]")).toBeNull();
+      expect(text(way(el, OUTSIDE))).toBe(offered.includes("cash") ? "" : "Outside Waitron");
+      await vi.waitFor(() => expect(submit(el).disabled).toBe(false));
+      expect(text(submit(el))).toBe("Record €8.00 refunded");
+
+      submit(el).click();
+      await vi.waitFor(() =>
+        expect(text(root(el).querySelector("[data-lost]"))).toBe("€8.00 Outside Waitron"),
+      );
+      root(el).querySelector<HTMLElement>("[data-send-again]")!.click();
+      await vi.waitFor(() =>
+        expect(text(root(el).querySelector("[data-outcome]"))).toBe(
+          "€8.00 refunded outside Waitron",
+        ),
+      );
+      const request = { purpose: "goodwill", amount: "8.00", extra: "0.00", way: OUTSIDE };
+      expect(asksOf(el).map((ask) => ask.request)).toEqual([request, request]);
+      const [first, again] = api.giveBack.mock.calls.map(([, body]) => body.submissionIds);
+      expect(again).toEqual(first);
     },
   );
 

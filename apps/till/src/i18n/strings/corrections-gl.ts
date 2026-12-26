@@ -285,6 +285,7 @@ export const galicianCorrections = {
   "give_back.refunded_card": "{amount} devoltos á tarxeta {card}",
   "give_back.refunded_card_any": "{amount} devoltos á tarxeta",
   "give_back.refunded_cash": "{amount} devoltos en efectivo",
+  "give_back.refunded_outside": "{amount} devoltos fóra de Waitron",
   "give_back.refunded_terminal": "{amount} devoltos no outro datáfono",
   "give_back.refunding_portions": "Por devolver",
   "give_back.rest": "Quedan {amount} por devolver ata que responda o provedor da tarxeta.",

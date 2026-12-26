@@ -31,6 +31,7 @@ import {
   dishLines,
   refundMaximum,
   refundMethodName,
+  wayMethod,
   type DishLinesOptions,
 } from "./give-back-lines.js";
 import { helpBadge } from "./help-badge.js";
@@ -305,7 +306,7 @@ export function refundMethodActions(
   disabled: boolean,
   submit: () => void,
   left: string | null,
-  cancelCollectionId?: string,
+  { cancelling, way }: { cancelling: boolean; way: string },
 ) {
   return html`<wt-form-actions .error=${error}>
       ${
@@ -320,11 +321,11 @@ export function refundMethodActions(
     <wt-button
       data-submit
       ${ignoreEarlyPress()}
-      .variant=${ready ? (cancelCollectionId ? "danger" : "primary") : "secondary"}
+      .variant=${ready ? (cancelling ? "danger" : "primary") : "secondary"}
       .loading=${busy}
       .disabled=${busy || disabled}
       @click=${submit}
-      >${amount === null ? t("give_back.submit_any") : cancelCollectionId ? fill(t("cancel_item.refund"), { amount }) : refundText(amount)}</wt-button
+      >${amount === null ? t("give_back.submit_any") : cancelling ? fill(t("cancel_item.refund"), { amount }) : refundText(amount, wayMethod(way))}</wt-button
     >`;
 }
 
@@ -392,7 +393,7 @@ export function refundWays(
 ) {
   const rows = ways.map((payment) => ({
     id: payment.way,
-    name: refundMethodName(payment.way === "cash", payment.last4),
+    name: refundMethodName(wayMethod(payment.way), payment.last4),
     most:
       options.purpose === "extra"
         ? refundMaximum(payment.extraLeft, options.requested)

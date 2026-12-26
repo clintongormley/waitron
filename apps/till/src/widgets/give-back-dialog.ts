@@ -813,7 +813,7 @@ export class TillGiveBackDialog extends LitElement {
         (cash && this.#drawer.blocked()) || waiting || !this.#chosen() || invalidAmount,
         () => void this.#confirm(),
         left,
-        this.cancelCollectionId,
+        { cancelling: !!this.cancelCollectionId, way: this.draft.way },
       ),
     };
   }
