@@ -7,6 +7,7 @@ import type { DashboardApi } from "../api/client.js";
 import type { BackupStatusView } from "../api/backup-api.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
+import { place } from "../testing/backup-answers-fixture.js";
 import "./backup-screen.js";
 
 class BackupLeaveApp extends LitElement {
@@ -87,7 +88,7 @@ async function mount(
   } as DashboardApi;
   const { el: app } = await mountWidget<BackupLeaveApp>("backup-leave-test-app", { api }, theme);
   const screen = app.shadowRoot!.querySelector("dashboard-backup-screen")!;
-  await expect.poll(() => screen.shadowRoot!.querySelector("[data-test=status]")).not.toBeNull();
+  await expect.poll(() => screen.shadowRoot!.querySelector("#backup-body")).not.toBeNull();
   await screen.updateComplete;
   return { app, screen, api };
 }
@@ -308,9 +309,13 @@ it("a live backup read cannot reset an edited opening baseline", async () => {
   let status = on;
   const { app, screen, api } = await mount(on, { getBackupStatus: async () => status });
   await change(screen, "destination", "/mnt/changed");
-  status = { ...on, destinations: [{ id: "primary", kind: "local-fs", dir: "/mnt/changed" }] };
+  status = {
+    ...on,
+    destinations: [{ id: "primary", kind: "local-fs", dir: "/mnt/changed" }],
+    backupStatus: { configured: true, destinations: [place("primary")] },
+  };
   api.liveData.invalidate([{ type: "backup_status" }]);
-  await expect.poll(() => field(screen, "status").textContent).toContain("/mnt/changed");
+  await expect.poll(() => field(screen, "place-primary")).not.toBeNull();
   expect(unload()).toBe(true);
   const pending = leave(app);
   await choose(app, "discard");
@@ -472,7 +477,7 @@ it("another caller enabling archives cannot hide or rebaseline this page's setup
   await change(screen, "destination", "/mnt/draft");
   status = on;
   api.liveData.invalidate([{ type: "backup_status" }]);
-  await expect.poll(() => field(screen, "status").textContent).toContain("/mnt/usb/waitron");
+  await expect.poll(() => field(screen, "save-settings")).not.toBeNull();
   expect(field(screen, "destination")?.value).toBe("/mnt/draft");
   expect(unload()).toBe(true);
   const pending = leave(app);
@@ -654,9 +659,10 @@ it("a stored-settings read keeps a Turn on backups draft the person changed", as
     revision: "99999999-2222-4333-8444-555555555555",
     retention: { count: 9, days: 30 },
     keyFingerprint: "synthetic-fingerprint-9",
+    backupStatus: { configured: true, destinations: [place("bucket")] },
   });
   api.liveData.invalidate([{ type: "backup_status" }]);
-  await expect.poll(() => field(screen, "status").textContent).toContain("synthetic-fingerprint-9");
+  await expect.poll(() => field(screen, "place-bucket")).not.toBeNull();
   await screen.updateComplete;
   expect(field(screen, "archive-bucket-name").value).toBe("typed");
   expect(field(screen, "retain-count").value).toBe("7");

@@ -120,6 +120,9 @@ const NOTHING = { time: null, word: null, badge: null, reason: null } as const;
 const when = <T>(on: unknown, value: T): T[] => (on ? [value] : []);
 const withoutStop = (words: string) => words.replace(/[.:]$/, "");
 
+/** Why there are no scheduled backups, where their saved settings could not be used. */
+export const settingsUnusable = (): string => `${first("settings_unusable")}.`;
+
 /** The bell's words for one value of a word list. */
 function listed(list: string, value: unknown): string {
   const slot = `{value:${list}}`;
@@ -228,6 +231,15 @@ const awaitingFirst = (place: BackupDestinationStatus) =>
   noneYet(place) && place.awaitingFirst === true;
 const overdue = (place: BackupDestinationStatus) =>
   place.stale && !unread(place) && !noneYet(place);
+
+/** Each place that holds scheduled backups, off the box first. */
+function placesOf({ backupStatus }: BackupStatusView): BackupDestinationStatus[] {
+  if (!backupStatus.configured) return [];
+  return [...backupStatus.destinations].sort(
+    (a, b) => PLACE_ORDER.indexOf(a.id) - PLACE_ORDER.indexOf(b.id),
+  );
+}
+export const placeRows = (status: BackupStatusView): PlaceRow[] => placesOf(status).map(placeRow);
 
 function placeRow(place: BackupDestinationStatus): PlaceRow {
   const row = {
@@ -433,11 +445,7 @@ export function backupFaults(answers: BackupAnswers): BackupFront | undefined {
     .filter(({ code }) => code !== "backup.run_stopped" && !Object.hasOwn(STREAM_FAULTS, code))
     .map(otherAlert);
 
-  const places = status.backupStatus.configured
-    ? [...status.backupStatus.destinations].sort(
-        (a, b) => PLACE_ORDER.indexOf(a.id) - PLACE_ORDER.indexOf(b.id),
-      )
-    : [];
+  const places = placesOf(status);
   const waiting = waitsForFirstStart(stream);
   const noContinuous = noContinuousCopy(stream) || waiting;
   const running = status.activeRun !== undefined;

@@ -84,35 +84,15 @@ export const galicianBackups = {
     "O ficheiro non se preparou porque cambiaron os axustes das copias.",
   "backup.download.refused.box_restarted":
     "O servidor reiniciouse antes de que o ficheiro da copia de seguridade estivese listo.",
-  "backup.status.on": "Activadas",
-  "backup.status.off": "Desactivadas",
-  "backup.status.last": "Última copia de seguridade",
-  "backup.status.never": "Aínda non se fixo ningunha copia de seguridade",
-  "backup.status.stale": "desactualizada",
-  "backup.status.fresh": "ao día",
-  "backup.status.fingerprint": "Pegada da chave das copias de seguridade",
-  "backup.status.rotated": "Último cambio da chave",
-  "backup.status.archive_current": "Copia feita coa chave actual",
-  "backup.status.archive_yes": "si",
-  "backup.status.archive_no": "aínda non",
   "backup.status.not_primary":
     "A configuración das copias de seguridade só se pode cambiar no servidor principal.",
-  "backup.status.stored_off": "Desactivadas · consérvase o destino gardado",
-  "backup.status.load_failed":
-    "As copias de seguridade están desactivadas porque non se pode usar a configuración gardada.",
   "backup.reload_failed_after_save": "Gardouse a configuración, pero o servidor non puido cargala.",
   "backup.reload_failed_retry":
     "O servidor volverá tentalo no próximo arranque e cada vez que se activen, se cambien ou se desactiven as copias programadas.",
   "backup.destination.local": "Neste servidor",
-  "backup.destination.off_box": "Fóra do servidor",
-  "backup.destination.stored": "Gardouse unha copia coa chave actual",
-  "backup.destination.failed": "Fallou a última copia neste destino",
-  "backup.destination.unreadable": "Non se puido comprobar este destino",
   "backup.destination.prune_failed": "Non se puideron eliminar as copias antigas deste destino",
-  "backup.destination.title": "Onde gardar as copias de seguridade",
+  "backup.destination.title": "Onde",
   "backup.destination.label": "Cartafol das copias de seguridade",
-  "backup.destination.folder_help":
-    "Escribe unha ruta completa. As copias gardadas no disco deste servidor pérdense se falla ese disco.",
   "backup.destination.bucket": "Almacenamento fóra do servidor",
   "backup.destination.bucket_none": "Ningún",
   "backup.destination.nothing_chosen": "Escolle un destino para as copias de seguridade.",
@@ -120,13 +100,11 @@ export const galicianBackups = {
   "backup.destination.remove_cloud": "Retira Waitron Cloud",
   "backup.destination.choice_cloud": "Waitron Cloud",
   "backup.destination.choice_custom": "Almacenamento compatible con S3",
-  "backup.destination.prefix_hint": "Tras restaurar, garda noutro cartafol",
-  "backup.destination.secret_keep": "Déixao en branco para conservar a chave secreta gardada.",
+  "backup.destination.secret_keep": "Déixaa baleira para non cambiala.",
   "backup.destination.secret_needed":
     "Cambiou o almacenamento ou a chave de acceso. Introduce a chave de acceso secreta.",
   "backup.destination.secret_characters":
     "Usa só letras sen acentos, cifras, espazos e símbolos básicos do teclado. Non uses espazos ao principio ou ao final nin comiñas simples (').",
-  "backup.destination.stream_location": "As copias de seguridade gardaranse en",
   "backup.destination.folder_required": "Indica o cartafol onde gardar as copias de seguridade.",
   "backup.destination.folder_scratch_refused":
     "Este cartafol está dentro de {folder}, que o servidor baleira ao arrancar.",
@@ -134,7 +112,6 @@ export const galicianBackups = {
   "backup.destination.folder_relative": "A ruta deste cartafol non é completa ou non comeza por /.",
   "backup.destination.folder_refused":
     "A ruta do cartafol non pode conter tabulacións, saltos de liña nin outros caracteres de control.",
-  "backup.archive_test.timed_out": "O almacenamento tardou demasiado en responder.",
   "backup.archive_test.read_mismatch": "O ficheiro de proba lido non coincide co que se escribiu.",
   "backup.archive_test.not_listed":
     "Escribiuse o ficheiro de proba, pero o almacenamento non o mostrou na lista.",
@@ -232,13 +209,13 @@ export const galicianBackups = {
     "Non se eliminan as copias antigas do servidor de reserva",
   "backup.fault.first_start_failed.first":
     "Este servidor non puido acabar de se configurar despois da restauración",
-  "backup.schedule.title": "Cando facer as copias de seguridade",
+  "backup.schedule.title": "Cando",
   "backup.schedule.days": "Días",
   "backup.schedule.days_daily": "Todos os días",
   "backup.schedule.use_daily": "Fai unha copia todos os días",
   "backup.schedule.days_pick": "Escolle os días",
   "backup.schedule.time": "Hora",
-  "backup.schedule.time_auto": "Deixa que escolla o servidor (tras o peche e os informes do día)",
+  "backup.schedule.time_auto": "Tras o peche",
   "backup.schedule.time_fixed": "A unha hora fixa",
   "backup.schedule.at": "Hora do día",
   "backup.schedule.at_required": "Indica unha hora do día.",
@@ -246,11 +223,9 @@ export const galicianBackups = {
   "backup.retention.days": "Elimina as copias de máis de (días)",
   "backup.retention_invalid": "Escribe un número enteiro a partir de 1.",
   "backup.apply": "Activa as copias de seguridade",
-  "backup.edit.button": "Cambia o destino ou o horario",
-  "backup.edit.title": "Cambia a configuración das copias",
   "backup.edit.save": "Garda os cambios",
   "backup.edit.cancel": "Cancela",
-  "backup.turn_off.button": "Desactiva as copias programadas",
+  "backup.turn_off.button": "Desactiva",
   "backup.turn_off.confirm": "Queres desactivar as copias programadas?",
   "backup.turn_off.explain":
     "As copias programadas detéñense. Consérvanse o destino gardado, a chave de cifrado e todas as copias xa gardadas.",

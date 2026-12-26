@@ -8,7 +8,6 @@ import {
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-disclosure.js";
 import "@waitron/ui/src/components/wt-lozenge.js";
-import "@waitron/ui/src/components/wt-menu-row.js";
 import { formatRecentMinute, subscribeLocalDay } from "@waitron/shared";
 import { LitElement, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -38,6 +37,7 @@ import {
   type BackupFront,
   type CopyRow,
 } from "./backup-faults.js";
+import { copyFault, copyRowStyles, copyValue, faultLine, placeName } from "./backup-copy-rows.js";
 import { backupFrontStyles } from "./backup-front-styles.js";
 import { backupPage, type BackupPage } from "./backup-pages.js";
 
@@ -76,11 +76,6 @@ const READS = {
 } as const;
 type Read = keyof typeof READS;
 const ALL_READS = Object.keys(READS) as Read[];
-const PLACES: Record<string, StringKey> = {
-  bucket: "backup.destination.bucket",
-  cloud: "backup.destination.choice_cloud",
-  primary: "backup.destination.local",
-};
 const DENIED = "authorization.not_permitted";
 
 /** The front of the Backups page: whether backups are all right, the one button that mends the worst
@@ -93,6 +88,7 @@ export class BackupFrontPage extends LitElement {
     formMessageStyles,
     FirstListRead.styles,
     dashboardReadNoticeStyles,
+    copyRowStyles,
     backupFrontStyles,
   ];
 
@@ -192,27 +188,6 @@ export class BackupFrontPage extends LitElement {
     this.dispatchEvent(new CustomEvent(name, { bubbles: true, composed: true, detail }));
   }
 
-  #value({ time, word }: Pick<CopyRow, "time" | "word">): string {
-    if (time !== null) return formatRecentMinute(time, currentLocale());
-    if (word === "starting") return t("stream.state.opening");
-    return word === null ? "" : t(`backup.front.${word}`);
-  }
-
-  #fault(badge: TemplateResult | null, reason: string | null): TemplateResult | typeof nothing {
-    return badge === null && reason === null
-      ? nothing
-      : html`<span class="fault"
-          >${badge}${reason === null ? nothing : html`<span>${reason}</span>`}</span
-        >`;
-  }
-
-  #lineFault({ badge, reason }: CopyRow): TemplateResult | typeof nothing {
-    return this.#fault(
-      badge && html`<wt-lozenge tone="danger">${t(`backup.front.${badge}`)}</wt-lozenge>`,
-      reason,
-    );
-  }
-
   #row(
     page: BackupPage,
     label: string,
@@ -235,8 +210,8 @@ export class BackupFrontPage extends LitElement {
   }
 
   #copyRow(page: "continuous" | "scheduled", label: string, line: CopyRow, more = {}) {
-    const fault = this.#lineFault(line);
-    return this.#row(page, label, this.#value(line), {
+    const fault = copyFault(line);
+    return this.#row(page, label, copyValue(line), {
       look: line.time === null ? "quiet" : "",
       below: fault,
       ...more,
@@ -266,12 +241,12 @@ export class BackupFrontPage extends LitElement {
                 ? {}
                 : {
                     look: "strong",
-                    below: html`${this.#lineFault(scheduled)}${places.map(
+                    below: html`${copyFault(scheduled)}${places.map(
                       (place) =>
-                        html`<span>${t(PLACES[place.id] ?? "backup.destination.local")}</span
+                        html`<span>${placeName(place.id)}</span
                           ><span class="value ${place.time === null ? "quiet" : ""}"
-                            >${this.#value(place)}</span
-                          >${this.#lineFault(place)}${this.#fault(null, place.oldBackups)}`,
+                            >${copyValue(place)}</span
+                          >${copyFault(place)}${faultLine(null, place.oldBackups)}`,
                     )}`,
                   },
             )
@@ -368,11 +343,11 @@ export class BackupFrontPage extends LitElement {
     const { madeAt, badge, reason, keepBefore } = packRow(pack);
     const on = (iso: string) => ({ date: packDate(iso, pack.timeZone) });
     const faults = [
-      this.#fault(
+      faultLine(
         badge && html`<wt-lozenge tone="warning">${t(`backup.front.pack_${badge}`)}</wt-lozenge>`,
         reason,
       ),
-      this.#fault(null, keepBefore && fill("backup.front.pack_keep", on(keepBefore))),
+      faultLine(null, keepBefore && fill("backup.front.pack_keep", on(keepBefore))),
     ].filter((fault) => fault !== nothing);
     return html`<section class="card lone">
       ${this.#row(

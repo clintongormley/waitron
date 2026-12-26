@@ -1,3 +1,4 @@
+import { cardFrameStyles } from "@waitron/ui";
 import { css } from "lit";
 
 export const backupScreenStyles = css`
@@ -25,68 +26,53 @@ export const backupScreenStyles = css`
   .card {
     max-width: var(--wt-form-max-width);
   }
-  .read-failed {
-    margin-block: var(--wt-space-4);
-  }
   .recovery-pack {
     /* The desktop row needs room for the full Spanish action labels. */
     max-width: calc(var(--wt-form-max-width) * 1.6);
   }
-  .status {
-    padding: var(--wt-space-3);
-    background: var(--wt-color-surface);
-    border: 1px solid var(--wt-color-border);
-    border-radius: var(--wt-radius-md);
+  .page {
     display: grid;
-    gap: var(--wt-space-1);
+    gap: var(--wt-space-5);
+    max-inline-size: calc(var(--wt-form-max-width) * 11 / 9);
   }
-  .status:has(+ .form-message, + [data-test="reload-failed"]) {
-    margin-block-end: 0;
+  .page > * {
+    min-inline-size: 0;
   }
-  .card > .form-message,
-  [data-test="reload-failed"] > .form-message {
-    --wt-form-message-margin: var(--wt-space-1) 0 0;
-  }
-  .status dt {
-    color: var(--wt-color-text-muted);
-    font-size: var(--wt-font-size-sm);
-  }
-  .status dd {
-    margin: 0 0 var(--wt-space-2);
+  .box {
+    ${cardFrameStyles}
+    --wt-field-max-width: none;
     color: var(--wt-color-text);
   }
-  .on {
-    color: var(--wt-color-primary-text);
-    font-weight: var(--wt-font-weight-bold);
+  .box p {
+    margin: 0;
   }
-  .off,
-  .stale {
-    color: var(--wt-color-danger);
+  .box > .form-message {
+    --wt-form-message-margin: 0 0 var(--wt-space-3);
   }
-  .status > div {
-    display: contents;
+  .places > .rows {
+    --wt-menu-row-padding-end: var(--wt-space-4);
+    margin-block-start: calc(-1 * var(--wt-space-3));
   }
-  .line {
-    display: block;
+  .rows > .entry:first-child::before {
+    border: 0;
   }
-  .evidence-open {
-    display: inline-block;
-    margin-top: var(--wt-space-2);
+  .form {
+    padding-block-start: var(--wt-space-1);
   }
-  .field-label {
-    display: block;
-    margin-bottom: var(--wt-space-1);
-    font-size: var(--wt-font-size-sm);
-    color: var(--wt-color-text-muted);
+  .form h2 {
+    margin: var(--wt-space-2) 0 0;
   }
-  .hint {
-    color: var(--wt-color-text-muted);
-    font-size: var(--wt-font-size-sm);
+  .form h2:first-child {
+    margin-block-start: calc(-1 * var(--wt-space-1));
   }
-  .location {
-    display: block;
-    color: var(--wt-color-text);
-    overflow-wrap: anywhere;
+  .unusable {
+    display: grid;
+    gap: var(--wt-space-3);
+    justify-items: start;
+  }
+  .unusable > wt-banner {
+    justify-self: stretch;
+    border-radius: var(--wt-radius-md);
   }
   .weekdays {
     display: flex;
@@ -101,8 +87,12 @@ export const backupScreenStyles = css`
   }
   .turn-off-actions {
     display: flex;
-    gap: var(--wt-space-2);
+    justify-content: space-between;
     align-items: center;
-    flex-wrap: wrap;
+    gap: var(--wt-space-3);
+    margin-block-start: var(--wt-space-3);
+  }
+  .turn-off-actions > wt-button:only-child {
+    margin-inline-start: calc(-1 * var(--wt-space-4));
   }
 `;

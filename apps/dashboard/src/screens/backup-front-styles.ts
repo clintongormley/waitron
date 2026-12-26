@@ -76,49 +76,9 @@ export const backupFrontStyles = css`
   }
   .started {
     margin-block-start: var(--wt-space-4);
-  }
-
-  /* The shared row, from edge to edge of the card, with its line inside the card's edge. */
-  .rows {
-    margin: 0 calc(-1 * var(--wt-space-4)) calc(-1 * var(--wt-space-3));
-  }
-  .entry {
-    position: relative;
-  }
-  .rows > .entry::before {
-    content: "";
-    position: absolute;
-    inset-block-start: 0;
-    inset-inline: var(--wt-space-4);
-    border-block-start: 1px solid var(--wt-color-border);
-  }
-  wt-menu-row {
-    --wt-menu-row-height: calc(var(--wt-tap-min) + var(--wt-space-3));
-    --wt-menu-row-label-size: var(--wt-font-size-md);
-    --wt-menu-row-padding-start: var(--wt-space-4);
-    --wt-menu-row-padding-end: var(--wt-space-3);
-    --wt-menu-row-gap: var(--wt-space-3);
-    --wt-menu-row-value-gap: var(--wt-space-3);
-  }
-  .value,
-  wt-menu-row::part(trailing) {
-    color: var(--wt-color-text);
-    font-weight: var(--wt-font-weight-bold);
-    white-space: nowrap;
-  }
-  .started,
-  .value,
-  wt-menu-row::part(trailing) {
     font-variant-numeric: tabular-nums;
   }
-  wt-menu-row::part(chevron) {
-    color: var(--wt-color-text-muted);
-  }
-  .value.quiet,
-  wt-menu-row.quiet::part(trailing),
-  .lone wt-menu-row::part(trailing) {
-    font-weight: var(--wt-font-weight-normal);
-  }
+
   wt-menu-row.strong::part(label),
   .lone wt-menu-row::part(label),
   .more wt-menu-row::part(label) {
@@ -128,37 +88,8 @@ export const backupFrontStyles = css`
   wt-menu-row.still {
     --wt-menu-row-padding-end: calc(var(--wt-space-3) * 2 + var(--wt-font-size-lg));
   }
-  .value {
-    text-align: end;
-  }
-  .under {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: var(--wt-space-2) var(--wt-space-3);
-    margin-block-start: calc(-1 * var(--wt-space-2));
-    padding: 0 var(--wt-space-4) var(--wt-space-4);
-  }
-  wt-menu-row:has(> .under) {
-    --wt-menu-row-height: calc(var(--wt-tap-min) + var(--wt-space-1));
-  }
-  .fault {
-    grid-column: 1 / -1;
-    display: flex;
-    align-items: flex-start;
-    gap: var(--wt-space-2);
-  }
-  /* A reason stands closer to its own place than to the next one. */
-  .value + .fault {
-    margin-block: calc(-1 * var(--wt-space-1)) var(--wt-space-1);
-  }
-  .fault > wt-lozenge {
-    flex: none;
-  }
-  .fault > wt-lozenge + span {
-    padding-block-start: 3px;
-  }
-  .fault > span {
-    text-wrap: pretty;
+  .lone wt-menu-row::part(trailing) {
+    font-weight: var(--wt-font-weight-normal);
   }
 
   .lone {

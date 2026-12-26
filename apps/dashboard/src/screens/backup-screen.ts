@@ -9,7 +9,7 @@ import { invalidFieldsMessage, QueryController, hasCodeMessage } from "@waitron/
 import { LitElement, type PropertyValues, type TemplateResult, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
-import { subscribeLocalDay, formatRecentMinute, isPlainWebAddress } from "@waitron/shared";
+import { subscribeLocalDay, isPlainWebAddress } from "@waitron/shared";
 import {
   ChangeObserver,
   baseStyles,
@@ -28,15 +28,18 @@ import {
 import { dashboardPath } from "../navigation.js";
 import { parentLink, parentLinkStyles } from "../widgets/parent-link.js";
 import { backupScreenStyles } from "./backup-screen-styles.js";
+import { copyFault, copyRowStyles, copyValue, faultLine, placeName } from "./backup-copy-rows.js";
+import { placeRows, settingsUnusable } from "./backup-faults.js";
 import { BACKUP_PAGE_TITLES, backupPage, type BackupPage } from "./backup-pages.js";
 import { sameValue } from "../widgets/product-editor-model.js";
+import "@waitron/ui/src/components/wt-banner.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-number-stepper.js";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import type { BackupOpen } from "./backup-front.js";
 import "./backup-front.js";
@@ -47,8 +50,6 @@ import "../widgets/backup-settings-evidence.js";
 import type { DashboardApi } from "../api/client.js";
 import type {
   BackupApplyBody,
-  BackupDestinationStatus,
-  BackupDestinationView,
   BackupSchedule,
   BackupStatusView,
   BackupWriteAnswer,
@@ -61,7 +62,6 @@ import {
   heldBucket,
   keepsHeldSecret,
   openingDestinations,
-  streamLocation,
   type BucketChoice,
   type BucketPlace,
   type CustomBucket,
@@ -138,7 +138,7 @@ const isCustomField = (value: unknown): value is CustomField =>
 
 /** Only a probe reason with a sentence of its own is shown, never the param's own text. */
 const TEST_REASON_KEYS: Readonly<Record<string, Parameters<typeof t>[0]>> = {
-  timed_out: "backup.archive_test.timed_out",
+  timed_out: "backup.fault.timed_out.reason",
   read_mismatch: "backup.archive_test.read_mismatch",
   not_listed: "backup.archive_test.not_listed",
 };
@@ -172,6 +172,7 @@ export class BackupScreen extends LitElement {
     dashboardReadNoticeStyles,
     pageTitleStyles,
     parentLinkStyles,
+    copyRowStyles,
     backupScreenStyles,
   ];
 
@@ -231,7 +232,7 @@ export class BackupScreen extends LitElement {
   #savedBucket: BucketPlace | null = null;
   /** What the last save sent, when the box could not load it: the status then names older settings. */
   #unloaded: ArchiveDraft | null = null;
-  /** The form holds the settings a box never set up is offered, ready to be sent as they are. */
+  /** A box that names no settings of its own is offered the form as it stands, ready to be sent. */
   #suggesting = false;
   @state() private evidenceOpen = false;
 
@@ -366,6 +367,8 @@ export class BackupScreen extends LitElement {
     this.submitting = false;
     this.reloadErrorCode = null;
     this.#savedBucket = null;
+    // The line that says why such settings are not in force goes, so they can be sent again.
+    this.#suggesting ||= this.#unloaded !== null;
     this.#unloaded = null;
     this.custom = { ...this.custom, secretAccessKey: "" };
     this.#maskArchiveSecret();
@@ -782,7 +785,7 @@ export class BackupScreen extends LitElement {
     const readFailed = refresh !== null && refresh.code !== "authorization.not_permitted";
     const alertKey = this.actionFailure?.code ?? (readFailed ? null : refresh?.code);
     const notice = readFailed
-      ? html`<div class="card read-failed">
+      ? html`<div>
           ${dashboardReadNotice(refresh.error, () => this.#load(), t("backup.status_load_error"))}
         </div>`
       : nothing;
@@ -794,8 +797,10 @@ export class BackupScreen extends LitElement {
         `
       : nothing;
     return html`
-      ${notice}
-      ${s ? this.#renderBody(s, feedback) : refresh === null ? this.#statusRead.render() : feedback}
+      <div class="page">
+        ${notice}
+        ${s ? this.#renderBody(s, feedback) : refresh === null ? this.#statusRead.render() : feedback}
+      </div>
       <dashboard-backup-settings-evidence
         .api=${this.api}
         .open=${this.evidenceOpen}
@@ -849,175 +854,64 @@ export class BackupScreen extends LitElement {
   }
 
   #renderBody(s: BackupStatusView, feedback: TemplateResult | typeof nothing): TemplateResult {
-    const writable = s.isPrimary;
-    const running = writable && s.enabled;
-    const atTurnOff = running && this.actionFailure?.action === "off";
+    if (!s.isPrimary)
+      return html`<section class="box" id="backup-body">
+        ${feedback}
+        <p data-test="not-primary">${t("backup.status.not_primary")}</p>
+      </section>`;
+    const atTurnOff = s.enabled && this.actionFailure?.action === "off";
     return html`
-      <div class="card" id="backup-body">
-        ${this.#renderStatus(s)}
-        ${
-          this.reloadErrorCode === null
-            ? nothing
-            : html`<div data-test="reload-failed">
-                ${formMessage(bottomMessage(t("backup.reload_failed_after_save"), this.#reloadFailedDetail(s, this.reloadErrorCode)))}
-              </div>`
-        }
-        ${atTurnOff ? nothing : feedback}
-        ${
-          !s.isPrimary
-            ? html`<p class="hint" data-test="not-primary">${t("backup.status.not_primary")}</p>`
-            : nothing
-        }
-        ${writable ? this.#renderForm(s) : nothing}
-        ${running ? html`${atTurnOff ? feedback : nothing} ${this.#renderTurnOff()}` : nothing}
+      ${this.#renderPlaces(s)} ${s.loadErrorCode === null ? nothing : this.#renderUnusable()}
+      <section class="box" id="backup-body">
+        ${atTurnOff ? nothing : feedback} ${this.#renderForm(s)}
+        ${s.enabled ? html`${atTurnOff ? feedback : nothing} ${this.#renderTurnOff()}` : nothing}
+      </section>
+    `;
+  }
+
+  #renderPlaces(s: BackupStatusView): TemplateResult | typeof nothing {
+    const places = placeRows(s);
+    if (places.length === 0) return nothing;
+    return html`<section class="box places">
+      <div class="rows">
+        ${places.map((place) => {
+          const faults = [copyFault(place), faultLine(null, place.oldBackups)].filter(
+            (fault) => fault !== nothing,
+          );
+          return html`<div class="entry">
+            <wt-menu-row
+              class=${place.time === null ? "quiet" : ""}
+              data-test="place-${place.id}"
+              .label=${placeName(place.id)}
+              .value=${copyValue(place)}
+              >${
+                faults.length === 0
+                  ? nothing
+                  : html`<div slot="below" class="under">${faults}</div>`
+              }</wt-menu-row
+            >
+          </div>`;
+        })}
       </div>
-    `;
+    </section>`;
   }
 
-  #reloadFailedDetail(s: BackupStatusView, code: string): string {
-    if (code === s.loadErrorCode) return "";
-    if (hasCodeMessage(code)) return codeMessage(code);
-    return t("backup.reload_failed_retry");
-  }
-
-  #renderStatus(s: BackupStatusView): TemplateResult {
-    const cloud = s.backupStatus.configured
-      ? s.backupStatus.destinations.find((d) => d.id === "cloud")
-      : undefined;
-    return html`
-      <dl class="status" data-test="status">
-        <div>
-          <dt>${t("backup.status.state")}</dt>
-          <dd>
-            ${
-              s.enabled
-                ? html`<span class="on">${t("backup.status.on")}</span>`
-                : html`<span class="off"
-                    >${s.storedDisabled ? t("backup.status.stored_off") : t("backup.status.off")}</span
-                  >`
-            }
-            ${
-              s.loadErrorCode
-                ? html`<span class="line stale" data-test="load-failed"
-                      >${
-                        hasCodeMessage(s.loadErrorCode)
-                          ? `${t("backup.status.load_failed")} ${codeMessage(s.loadErrorCode)}`
-                          : codeMessage("backup.archive_settings_unusable")
-                      }</span
-                    ><wt-button
-                      class="evidence-open"
-                      data-test="evidence-open"
-                      variant="secondary"
-                      @click=${() => (this.evidenceOpen = true)}
-                      >${t("backup_evidence.heading")}</wt-button
-                    >`
-                : nothing
-            }
-          </dd>
-        </div>
-        ${
-          s.destinations.length === 0 && !s.cloud
-            ? html`<div>
-                <dt>${t("backup.status.last")}</dt>
-                <dd>${t("backup.status.never")}</dd>
-              </div>`
-            : s.destinations.map((d) => this.#renderDestinationRow(s, d))
-        }
-        ${
-          cloud
-            ? html`<div data-test="destination-row" data-destination="cloud" data-place="off-box">
-                <dt>${t("backup.destination.choice_cloud")}</dt>
-                <dd>${this.#renderOutcome(cloud)}</dd>
-              </div>`
-            : nothing
-        }
-        ${
-          s.keyFingerprint
-            ? html`<div>
-                <dt>${t("backup.status.fingerprint")}</dt>
-                <dd>${s.keyFingerprint}</dd>
-              </div>`
-            : nothing
-        }
-        ${
-          s.keyRotatedAt
-            ? html`<div>
-                <dt>${t("backup.status.rotated")}</dt>
-                <dd data-test="key-rotated">
-                  ${formatRecentMinute(s.keyRotatedAt, currentLocale())}
-                </dd>
-              </div>`
-            : nothing
-        }
-        ${
-          s.enabled && !s.cloud
-            ? html`<div>
-                <dt>${t("backup.status.archive_current")}</dt>
-                <dd data-test="archive-current">
-                  ${
-                    s.archiveUnderCurrentKey
-                      ? t("backup.status.archive_yes")
-                      : t("backup.status.archive_no")
-                  }
-                </dd>
-              </div>`
-            : nothing
-        }
-      </dl>
-    `;
-  }
-
-  #renderDestinationRow(s: BackupStatusView, d: BackupDestinationView): TemplateResult {
-    const local = d.kind === "local-fs";
-    const outcome = s.backupStatus.configured
-      ? s.backupStatus.destinations.find((r) => r.id === d.id)
-      : undefined;
-    return html`
-      <div
-        class="destination"
-        data-test="destination-row"
-        data-destination=${d.id}
-        data-place=${local ? "local" : "off-box"}
+  #renderUnusable(): TemplateResult {
+    return html`<div class="unusable">
+      <wt-banner tone="warning"><span slot="message">${settingsUnusable()}</span></wt-banner>
+      <wt-button
+        data-test="evidence-open"
+        variant="secondary"
+        @click=${() => (this.evidenceOpen = true)}
+        >${t("backup_evidence.heading")}</wt-button
       >
-        <dt>${local ? t("backup.destination.local") : t("backup.destination.off_box")}</dt>
-        <dd>
-          <span class="line">${local ? d.dir : `${d.bucket}/${d.namespace}`}</span>
-          ${s.backupStatus.configured ? this.#renderOutcome(outcome) : nothing}
-        </dd>
-      </div>
-    `;
+    </div>`;
   }
 
-  #renderOutcome(r: BackupDestinationStatus | undefined): TemplateResult {
-    if (r?.readErrorCode)
-      return html`<span class="line stale"
-        >${t("backup.destination.unreadable")} ${codeMessage(r.readErrorCode)}</span
-      >`;
-    const cause = r?.keyRefused
-      ? t("backup.fault.key_refused.reason")
-      : r?.uploadErrorCode && codeMessage(r.uploadErrorCode);
-    const result = cause
-      ? html`<span class="line stale">${t("backup.destination.failed")} ${cause}</span>`
-      : r?.storedUnderCurrentKey
-        ? html`<span class="line">${t("backup.destination.stored")}</span>`
-        : nothing;
-    const prune = r?.pruneErrorCode
-      ? html`<span class="line stale"
-          >${t("backup.destination.prune_failed")} ${codeMessage(r.pruneErrorCode)}</span
-        >`
-      : nothing;
-    return html`${result}<span class="line"
-        >${t("backup.status.last")}: ${this.#renderFreshness(r)}</span
-      >${prune}`;
-  }
-
-  #renderFreshness(r: BackupDestinationStatus | undefined): TemplateResult {
-    if (r === undefined || r.lastBackupAt === null) return html`${t("backup.status.never")}`;
-    const when = formatRecentMinute(r.lastBackupAt, currentLocale());
-    if (r.uploadErrorCode) return html`${when}`;
-    return r.stale
-      ? html`${when} — <span class="stale">${t("backup.status.stale")}</span>`
-      : html`${when} — ${t("backup.status.fresh")}`;
+  #reloadFailedLine(s: BackupStatusView, code: string): string {
+    const known = code === s.loadErrorCode;
+    const detail = hasCodeMessage(code) ? codeMessage(code) : t("backup.reload_failed_retry");
+    return bottomMessage(t("backup.reload_failed_after_save"), known ? "" : detail);
   }
 
   #renderDestinationField(): TemplateResult {
@@ -1036,36 +930,6 @@ export class BackupScreen extends LitElement {
         : "";
     return html`
       <h2>${t("backup.destination.title")}</h2>
-      <wt-switch
-        data-test="archive-folder-on"
-        name="archive-folder"
-        label=${t("backup.destination.choice_local")}
-        .checked=${this.folderOn}
-        @wt-change=${(e: CustomEvent<{ checked: boolean }>) => {
-          e.stopPropagation();
-          this.folderOn = e.detail.checked;
-          this.folderRefused = false;
-        }}
-      ></wt-switch>
-      ${
-        this.folderOn
-          ? html`<wt-input
-                data-test="destination"
-                name="backup-folder"
-                autocapitalize="none"
-                autocorrect="off"
-                spellcheck="false"
-                required
-                label=${t("backup.destination.label")}
-                hint=${SUGGESTED_FOLDER}
-                error=${folderMessage}
-                .value=${this.folder}
-                @keydown=${(e: KeyboardEvent) => this.#submitOnEnter(e)}
-                @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onDestination(e)}
-              ></wt-input>
-              <p class="hint">${t("backup.destination.folder_help")}</p>`
-          : nothing
-      }
       <wt-combobox
         data-test="archive-destination"
         name="archive-destination"
@@ -1083,7 +947,7 @@ export class BackupScreen extends LitElement {
           this.customRefused = null;
         }}
       ></wt-combobox>
-      ${this.bucket === "custom-s3" ? this.#renderCustomChoice() : nothing}
+      ${this.bucket === "custom-s3" ? BUCKET_FIELDS.map((f) => this.#renderCustomField(f)) : nothing}
       ${
         this.#cloudAvailable
           ? html`<div>
@@ -1115,6 +979,35 @@ export class BackupScreen extends LitElement {
                 >${t("backup.destination.remove_cloud")}</wt-button
               >`
             : nothing
+      }
+      <wt-switch
+        data-test="archive-folder-on"
+        name="archive-folder"
+        label=${t("backup.destination.choice_local")}
+        .checked=${this.folderOn}
+        @wt-change=${(e: CustomEvent<{ checked: boolean }>) => {
+          e.stopPropagation();
+          this.folderOn = e.detail.checked;
+          this.folderRefused = false;
+        }}
+      ></wt-switch>
+      ${
+        this.folderOn
+          ? html`<wt-input
+              data-test="destination"
+              name="backup-folder"
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
+              required
+              label=${t("backup.destination.label")}
+              hint=${SUGGESTED_FOLDER}
+              error=${folderMessage}
+              .value=${this.folder}
+              @keydown=${(e: KeyboardEvent) => this.#submitOnEnter(e)}
+              @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onDestination(e)}
+            ></wt-input>`
+          : nothing
       }
     `;
   }
@@ -1167,9 +1060,7 @@ export class BackupScreen extends LitElement {
       hint:
         f.field === "secretAccessKey" && !required && this.customRefused !== "secretAccessKey"
           ? t("backup.destination.secret_keep")
-          : f.field === "prefix"
-            ? t("backup.destination.prefix_hint")
-            : "",
+          : "",
       change: (value) => {
         this.custom = { ...this.custom, [f.field]: value };
         if (this.customRefused === f.field) this.customRefused = null;
@@ -1180,23 +1071,6 @@ export class BackupScreen extends LitElement {
       },
       keydown: (event) => this.#submitOnEnter(event),
     });
-  }
-
-  #renderCustomChoice(): TemplateResult {
-    const bucket = this.custom.bucket.trim();
-    return html`
-      ${BUCKET_FIELDS.map((f) => this.#renderCustomField(f))}
-      ${
-        bucket === "" || this.status === undefined
-          ? nothing
-          : html`<p data-test="custom-location">
-              <span class="field-label">${t("backup.destination.stream_location")}</span>
-              <span class="location"
-                >${streamLocation({ bucket, prefix: this.custom.prefix.trim() })}</span
-              >
-            </p>`
-      }
-    `;
   }
 
   get #canRetryReload(): boolean {
@@ -1230,7 +1104,7 @@ export class BackupScreen extends LitElement {
       ${this.#renderPolicy()}
       <wt-form-actions
         data-test=${s.enabled ? "settings-actions" : "apply-actions"}
-        .error=${this.#policyBottom()}
+        .error=${this.reloadErrorCode === null ? this.#policyBottom() : [this.#policyBottom(), this.#reloadFailedLine(s, this.reloadErrorCode)]}
       >
         ${this.#formNeedsAdmin ? this.#adminAction() : nothing}
         ${
@@ -1402,20 +1276,10 @@ export class BackupScreen extends LitElement {
     return html`
       ${
         armed
-          ? html`<p class="hint" role="note" data-test="turn-off-explain">
-              ${t("backup.turn_off.explain")}
-            </p>`
+          ? html`<p role="note" data-test="turn-off-explain">${t("backup.turn_off.explain")}</p>`
           : nothing
       }
       <div class="turn-off-actions">
-        <wt-button
-          variant=${armed ? "danger" : "ghost"}
-          data-armed=${armed ? "true" : nothing}
-          data-test="turn-off"
-          ?disabled=${this.submitting}
-          @click=${() => void this.#turnOff()}
-          >${t(armed ? "backup.turn_off.confirm" : "backup.turn_off.button")}</wt-button
-        >
         ${
           armed
             ? html`<wt-button
@@ -1427,6 +1291,14 @@ export class BackupScreen extends LitElement {
               >`
             : nothing
         }
+        <wt-button
+          variant=${armed ? "danger" : "ghost"}
+          data-armed=${armed ? "true" : nothing}
+          data-test="turn-off"
+          ?disabled=${this.submitting}
+          @click=${() => void this.#turnOff()}
+          >${t(armed ? "backup.turn_off.confirm" : "backup.turn_off.button")}</wt-button
+        >
       </div>
     `;
   }

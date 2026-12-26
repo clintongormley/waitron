@@ -18,7 +18,6 @@ export const catalanBackups = {
     "A {menu}, {dish} costa {draft} a l’esborrany i {live} a la carta publicada.",
   "backup.configuration.request_error": "No s’ha pogut crear l’exportació de la configuració.",
   "backup.configuration.too_large": "L’exportació de la configuració ocupa més de 64 MB.",
-  "backup.status.state": "Còpies de seguretat",
   "backup.run_now": "Fes una còpia ara",
   "backup.download.preparing": "Preparant el fitxer…",
   "backup.download.leave":
@@ -42,37 +41,17 @@ export const catalanBackups = {
     "El fitxer no s’ha preparat perquè han canviat els ajustos de les còpies.",
   "backup.download.refused.box_restarted":
     "El servidor s’ha reiniciat abans que el fitxer de la còpia de seguretat estigués a punt.",
-  "backup.status.on": "Activades",
-  "backup.status.off": "Desactivades",
-  "backup.status.last": "Última còpia",
-  "backup.status.never": "Encara no s’ha fet cap còpia",
-  "backup.status.stale": "desactualitzada",
-  "backup.status.fresh": "al dia",
-  "backup.status.fingerprint": "Empremta de la clau de les còpies",
-  "backup.status.rotated": "Últim canvi de la clau",
-  "backup.status.archive_current": "Còpia amb la clau actual",
-  "backup.status.archive_yes": "sí",
-  "backup.status.archive_no": "encara no",
   "backup.status.not_primary":
     "Els ajustos de les còpies de seguretat només es poden canviar des del servidor principal.",
-  "backup.status.stored_off": "Desactivades. Es conserva la destinació desada.",
-  "backup.status.load_failed":
-    "Les còpies estan desactivades perquè no es poden fer servir els ajustos desats.",
   "backup.reload_failed_after_save":
     "S’han desat els ajustos nous, però el servidor no els ha pogut carregar.",
   "backup.reload_failed_retry":
     "El servidor ho torna a provar el pròxim cop que s’iniciï i cada cop que s’activin, es canviïn o es desactivin les còpies programades.",
   "backup.destination.local": "En aquest servidor",
-  "backup.destination.off_box": "Fora del servidor",
-  "backup.destination.stored": "S’hi ha desat una còpia amb la clau actual",
-  "backup.destination.failed": "L’última còpia en aquesta destinació ha fallat",
-  "backup.destination.unreadable": "No s’ha pogut comprovar aquesta destinació",
   "backup.destination.prune_failed":
     "No s’han pogut esborrar les còpies antigues d’aquesta destinació",
-  "backup.destination.title": "On desar les còpies de seguretat",
+  "backup.destination.title": "On",
   "backup.destination.label": "Carpeta de còpies de seguretat",
-  "backup.destination.folder_help":
-    "Escriu una ruta completa. Si falla el disc d’aquest servidor, es perdran les còpies que hi hagis desat.",
   "backup.destination.bucket": "Emmagatzematge fora del servidor",
   "backup.destination.bucket_none": "Cap",
   "backup.destination.nothing_chosen": "Tria una destinació per a les còpies de seguretat.",
@@ -80,14 +59,11 @@ export const catalanBackups = {
   "backup.destination.remove_cloud": "Treu Waitron Cloud",
   "backup.destination.choice_cloud": "Waitron Cloud",
   "backup.destination.choice_custom": "Emmagatzematge compatible amb S3",
-  "backup.destination.prefix_hint":
-    "Després de restaurar, tria una altra carpeta per conservar les còpies antigues.",
-  "backup.destination.secret_keep": "Deixa el camp buit per conservar la clau desada.",
+  "backup.destination.secret_keep": "Deixa-la buida per no canviar-la.",
   "backup.destination.secret_needed":
     "L’emmagatzematge o la clau d’accés han canviat. Escriu la clau d’accés secreta.",
   "backup.destination.secret_characters":
     "Fes servir només lletres sense accent, xifres, espais i símbols bàsics del teclat, sense cap espai al principi ni al final. No es pot fer servir la cometa simple (').",
-  "backup.destination.stream_location": "Les còpies es desaran a",
   "backup.destination.folder_required": "Escriu la carpeta on vols desar les còpies.",
   "backup.destination.folder_scratch_refused":
     "Aquesta carpeta és dins de {folder}, que el servidor buida en arrencar.",
@@ -96,7 +72,6 @@ export const catalanBackups = {
     "Aquesta carpeta no és una ruta completa que comenci per /.",
   "backup.destination.folder_refused":
     "La ruta de la carpeta no pot contenir tabuladors, salts de línia ni altres caràcters de control.",
-  "backup.archive_test.timed_out": "L’emmagatzematge ha trigat massa a respondre.",
   "backup.archive_test.read_mismatch":
     "El fitxer de prova que s’ha llegit no és el que s’ha escrit.",
   "backup.archive_test.not_listed":
@@ -195,14 +170,13 @@ export const catalanBackups = {
     "No s’esborren les còpies antigues del servidor de reserva",
   "backup.fault.first_start_failed.first":
     "Aquest servidor no s’ha pogut acabar de configurar després de la restauració",
-  "backup.schedule.title": "Quan fer còpies de seguretat",
+  "backup.schedule.title": "Quan",
   "backup.schedule.days": "Dies",
   "backup.schedule.days_daily": "Cada dia",
   "backup.schedule.use_daily": "Fes una còpia cada dia",
   "backup.schedule.days_pick": "Tria els dies",
   "backup.schedule.time": "Hora",
-  "backup.schedule.time_auto":
-    "Deixa que ho decideixi el servidor (després del tancament i dels informes del dia)",
+  "backup.schedule.time_auto": "Després del tancament",
   "backup.schedule.time_fixed": "A una hora fixa",
   "backup.schedule.at": "Hora del dia",
   "backup.schedule.at_required": "Escriu una hora del dia.",
@@ -210,11 +184,9 @@ export const catalanBackups = {
   "backup.retention.days": "Esborra les còpies de més de (dies)",
   "backup.retention_invalid": "Escriu un nombre enter d’1 o més.",
   "backup.apply": "Activa les còpies",
-  "backup.edit.button": "Canvia la destinació o la programació",
-  "backup.edit.title": "Canvia els ajustos de les còpies",
   "backup.edit.save": "Desa els canvis",
   "backup.edit.cancel": "Cancel·la",
-  "backup.turn_off.button": "Desactiva les còpies programades",
+  "backup.turn_off.button": "Desactiva",
   "backup.turn_off.confirm": "Vols desactivar les còpies programades?",
   "backup.turn_off.explain":
     "Les còpies programades s’aturen. Es conserven la destinació desada i la clau de xifratge de les còpies, i no s’esborra res del que ja s’havia desat.",
@@ -362,28 +334,17 @@ export const valencianBackups = {
     "El servidor s’ha reiniciat abans que el fitxer de la còpia de seguretat estiguera a punt.",
   "backup.status.not_primary":
     "Els ajustos de les còpies de seguretat només es poden canviar des del servidor principal.",
-  "backup.status.stored_off": "Desactivades. Es conserva la destinació guardada.",
-  "backup.status.load_failed":
-    "Les còpies estan desactivades perquè no es poden fer servir els ajustos guardats.",
   "backup.reload_failed_after_save":
     "S’han guardat els ajustos nous, però el servidor no els ha pogut carregar.",
   "backup.reload_failed_retry":
     "El servidor ho torna a provar la pròxima vegada que s’inicie i cada vegada que s’activen, es canvien o es desactiven les còpies programades.",
   "backup.destination.local": "En este servidor",
-  "backup.destination.stored": "S’ha guardat una còpia amb la clau actual",
-  "backup.destination.failed": "L’última còpia en esta destinació ha fallat",
-  "backup.destination.unreadable": "No s’ha pogut comprovar esta destinació",
   "backup.destination.prune_failed":
     "No s’han pogut esborrar les còpies antigues d’esta destinació",
-  "backup.destination.title": "On guardar les còpies de seguretat",
-  "backup.destination.folder_help":
-    "Escriu una ruta completa. Si falla el disc d’este servidor, es perdran les còpies que hages guardat allí.",
+  "backup.destination.title": "On",
   "backup.destination.choice_local": "Una carpeta d’este servidor",
   "backup.destination.remove_cloud": "Trau Waitron Cloud",
-  "backup.destination.prefix_hint":
-    "Després de restaurar, tria una altra carpeta per a conservar les còpies antigues.",
-  "backup.destination.secret_keep": "Deixa el camp buit per a conservar la clau guardada.",
-  "backup.destination.stream_location": "Les còpies es guardaran en",
+  "backup.destination.secret_keep": "Deixa-la buida per a no canviar-la.",
   "backup.destination.folder_required": "Escriu la carpeta on vols guardar les còpies.",
   "backup.destination.folder_scratch_refused":
     "Esta carpeta està dins de {folder}, que el servidor buida en arrancar.",
@@ -391,7 +352,6 @@ export const valencianBackups = {
   "backup.destination.folder_relative": "Esta carpeta no és una ruta completa que comence per /.",
   "backup.destination.folder_refused":
     "La ruta de la carpeta no pot contindre tabuladors, salts de línia ni altres caràcters de control.",
-  "backup.archive_test.timed_out": "L’emmagatzematge ha tardat massa a respondre.",
   "backup.front.stopped": "Parada",
   "backup.front.print": "Imprimix",
   "backup.fault.only_on_box.first": "Còpies només en este servidor",
@@ -420,8 +380,7 @@ export const valencianBackups = {
     "El servidor no ha pogut actualitzar la còpia xifrada de les seues claus i ajustos que guarda amb les teues dades",
   "backup.fault.first_start_failed.first":
     "Este servidor no s’ha pogut acabar de configurar després de la restauració",
-  "backup.schedule.time_auto":
-    "Deixa que ho decidisca el servidor (després del tancament i dels informes del dia)",
+  "backup.schedule.time_auto": "Després del tancament",
   "backup.retention.count": "Guarda com a màxim (còpies)",
   "backup.edit.save": "Guarda els canvis",
   "backup.turn_off.explain":

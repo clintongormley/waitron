@@ -10,6 +10,7 @@ import type {
   BackupStatusView,
   BackupWriteAnswer,
 } from "../api/backup-api.js";
+import type { WtMenuRow } from "@waitron/ui";
 import "./backup-screen.js";
 import type { BackupScreen } from "./backup-screen.js";
 
@@ -116,150 +117,139 @@ async function mount(status: BackupStatusView, overrides: Partial<DashboardApi> 
     api,
     onboardingIntent: "live",
   });
-  await vi.waitFor(() => expect(q(el, "[data-test=status]")).not.toBeNull());
+  await vi.waitFor(() => expect(q(el, "#backup-body")).not.toBeNull());
   await el.updateComplete;
   return { el, api };
 }
 
-function row(el: BackupScreen, id: string): HTMLElement {
-  const found = q(el, `[data-test=destination-row][data-destination="${id}"]`);
-  expect(found, `a status row for ${id}`).not.toBeNull();
-  return found!;
-}
+const words = (node: Element | null | undefined) =>
+  node?.textContent?.replace(/\s+/g, " ").trim() ?? "";
+/** Each place's row: its name and time, then its badge, its reason and any other line under it. */
+const placeRows = (el: BackupScreen) =>
+  [...el.shadowRoot!.querySelectorAll<WtMenuRow>("wt-menu-row")].map((row) => [
+    row.label,
+    row.value,
+    ...[...row.querySelectorAll(".fault > *")].map(words),
+  ]);
+/** The lines above the form's buttons. */
+const lines = (el: BackupScreen) =>
+  [
+    ...q(
+      el,
+      "[data-test=apply-actions], [data-test=settings-actions]",
+    )!.shadowRoot!.querySelectorAll("[role=alert]"),
+  ].map(words);
 
 const text = (node: HTMLElement) => node.textContent ?? "";
 
-describe("what each destination did", () => {
-  it("lists the local folder and the bucket on rows of their own, labelled on the box and off it", async () => {
-    const { el } = await mount(TWO);
-    const local = row(el, "primary");
-    const bucket = row(el, "bucket");
-    expect(local.dataset.place).toBe("local");
-    expect(bucket.dataset.place).toBe("off-box");
-    expect(text(local)).toContain(t("backup.destination.local"));
-    expect(text(local)).toContain("/mnt/usb/waitron");
-    expect(text(bucket)).toContain(t("backup.destination.off_box"));
-    expect(text(bucket)).toContain(`owner-bucket/${NAMESPACE}`);
-    expect(text(local)).not.toContain("owner-bucket");
+describe("each place's row", () => {
+  const LAST = "2026-10-12T02:00:00Z";
+  const good = { lastBackupAt: LAST, ageSeconds: 60 };
+  const here = ["On this box", "Today 02:00"];
+  const failing = { ...good, uploadErrorCode: "backup.destination_key_invalid" };
+  beforeEach(() => {
+    vi.setSystemTime(new Date("2026-10-12T12:00:00Z"));
+    onTestFinished(() => void vi.useRealTimers());
   });
 
-  it("says the bucket's upload failed while the local folder stored one, and claims no off-box success", async () => {
-    const { el } = await mount({
-      ...withOutcomes(
-        { storedUnderCurrentKey: true, lastBackupAt: "2026-10-12T02:00:00Z", ageSeconds: 60 },
-        { uploadErrorCode: "storage.upload_failed" },
-      ),
-      archiveUnderCurrentKey: true,
-    });
-    const local = row(el, "primary");
-    const bucket = row(el, "bucket");
-    expect(text(local)).toContain(t("backup.destination.stored"));
-    expect(text(bucket)).toContain(t("backup.destination.failed"));
-    expect(text(bucket)).toContain(codeMessage("storage.upload_failed"));
-    expect(text(bucket)).not.toContain(t("backup.destination.stored"));
-    expect(text(bucket)).not.toContain(t("backup.status.fresh"));
-  });
-
-  it("says the storage refused the access key, as Backups does", async () => {
-    const uploadErrorCode = "backup.destination_request_failed";
-    const { el } = await mount(withOutcomes({}, { uploadErrorCode, keyRefused: true }));
-    expect(text(row(el, "bucket"))).toContain(
-      `${t("backup.destination.failed")} ${t("backup.fault.key_refused.reason")}`,
-    );
-  });
-
-  it("says the bucket failed when a later upload failed after an earlier one was stored", async () => {
-    const { el } = await mount(
-      withOutcomes(
-        {},
-        {
-          storedUnderCurrentKey: true,
-          uploadErrorCode: "storage.upload_failed",
-          lastBackupAt: "2026-10-12T02:00:00Z",
-          ageSeconds: 60,
-        },
-      ),
-    );
-    const bucket = row(el, "bucket");
-    expect(text(bucket)).toContain(t("backup.destination.failed"));
-    expect(text(bucket)).not.toContain(t("backup.destination.stored"));
-  });
-
-  it("does not call a failed bucket up to date because its last stored backup is recent", async () => {
-    const { el } = await mount(
-      withOutcomes(
-        {},
-        {
-          uploadErrorCode: "storage.upload_failed",
-          lastBackupAt: "2026-10-12T02:00:00Z",
-          ageSeconds: 60,
-          stale: false,
-        },
-      ),
-    );
-    const bucket = row(el, "bucket");
-    expect(text(bucket)).toContain(t("backup.destination.failed"));
-    expect(text(bucket)).not.toContain(t("backup.status.fresh"));
-  });
-
-  it("does not call a bucket stored because another destination stored one", async () => {
-    const { el } = await mount({
-      ...withOutcomes({ storedUnderCurrentKey: true }, {}),
-      archiveUnderCurrentKey: true,
-    });
-    expect(text(row(el, "bucket"))).not.toContain(t("backup.destination.stored"));
-  });
-
-  it("says a destination that could not be listed could not be checked, not that nothing has run", async () => {
-    const { el } = await mount(
-      withOutcomes({}, { readErrorCode: "storage.unreachable", stale: true }),
-    );
-    const bucket = row(el, "bucket");
-    expect(text(bucket)).toContain(t("backup.destination.unreadable"));
-    expect(text(bucket)).not.toContain(t("backup.status.never"));
-    expect(text(row(el, "primary"))).toContain(t("backup.status.never"));
-  });
-
-  it("shows a destination whose old backups could not be removed", async () => {
-    const { el } = await mount(
-      withOutcomes(
-        {},
-        {
-          storedUnderCurrentKey: true,
-          lastBackupAt: "2026-10-12T02:00:00Z",
-          pruneErrorCode: "storage.delete_failed",
-        },
-      ),
-    );
-    const bucket = row(el, "bucket");
-    expect(text(bucket)).toContain(t("backup.destination.prune_failed"));
-    expect(text(bucket)).toContain(codeMessage("storage.delete_failed"));
-    expect(text(row(el, "primary"))).not.toContain(t("backup.destination.prune_failed"));
-  });
-
-  it("says archives are off because the saved settings can't be used, and why", async () => {
+  it("names the places in the order of the form, each with its own time", async () => {
     const { el } = await mount({
       ...TWO,
-      enabled: false,
-      loadErrorCode: "backup.archive_settings_invalid",
-      backupStatus: { configured: false, loadErrorCode: "backup.archive_settings_invalid" },
+      cloud: true,
+      backupStatus: {
+        configured: true,
+        destinations: [
+          { ...quiet, ...good },
+          { ...quiet, id: "cloud", lastBackupAt: "2026-10-11T02:00:00Z" },
+          { ...quiet, id: "bucket" },
+        ],
+      },
     });
-    const status = text(q(el, "[data-test=status]")!);
-    expect(text(q(el, "[data-test=load-failed]")!)).toContain(t("backup.status.load_failed"));
-    expect(status).toContain(codeMessage("backup.archive_settings_invalid"));
+    expect(placeRows(el)).toEqual([
+      ["Off-box storage", "Not yet"],
+      ["Waitron Cloud", "Yesterday 02:00"],
+      here,
+    ]);
   });
 
-  it("reads a stored-off record as switched off, still naming the saved destination", async () => {
+  it.each<[string, Partial<BackupDestinationStatus>, string[]]>([
+    [
+      "a failed upload, its last good time kept",
+      failing,
+      ["Today 02:00", "Failed", codeMessage("backup.destination_key_invalid")],
+    ],
+    [
+      "a storage that did not answer",
+      { ...good, uploadErrorCode: "backup.destination_timed_out" },
+      ["Today 02:00", "Failed", "The storage did not answer in time."],
+    ],
+    [
+      "a refused access key",
+      { uploadErrorCode: "backup.destination_request_failed", keyRefused: true },
+      ["Not yet", "Failed", "The storage refused the access key."],
+    ],
+    ["backups that are late", { ...good, stale: true }, ["Today 02:00", "Overdue"]],
+    [
+      "a place that could not be read, without saying it has none",
+      { readErrorCode: "cloud.unavailable", stale: true },
+      ["", "Not checked", codeMessage("cloud.unavailable")],
+    ],
+    [
+      "old backups that could not be removed",
+      { ...good, pruneErrorCode: "backup.destination_cancelled" },
+      [
+        "Today 02:00",
+        `Old backups here could not be removed. ${codeMessage("backup.destination_cancelled")}`,
+      ],
+    ],
+  ])("says in its own row: %s", async (_what, bucket, says) => {
+    const { el } = await mount(withOutcomes(good, bucket));
+    expect(placeRows(el)).toEqual([["Off-box storage", ...says], here]);
+  });
+
+  it("shows none while scheduled backups are off", async () => {
     const { el } = await mount({
       ...LOCAL_ONLY,
       enabled: false,
       storedDisabled: true,
       backupStatus: { configured: false },
     });
-    const status = text(q(el, "[data-test=status]")!);
-    expect(status).toContain(t("backup.status.stored_off"));
-    expect(text(row(el, "primary"))).toContain("/mnt/usb/waitron");
+    expect(placeRows(el)).toEqual([]);
+    expect(q(el, ".places")).toBeNull();
   });
+});
+
+it("draws the form in the approved order, with the approved words", async () => {
+  const { el } = await mount({ ...TWO, cloudBackups: "available" });
+  const parts = [
+    ...q(el, "#backup-body")!.querySelectorAll<HTMLElement & { label?: string }>(
+      "h2, wt-combobox, wt-switch, wt-input, wt-number-stepper, wt-button",
+    ),
+  ].map((part) => part.label || words(part));
+  expect(parts).toEqual([
+    "Where",
+    "Off-box storage",
+    "Endpoint (leave blank for Amazon S3)",
+    "Region",
+    "Bucket name",
+    "Folder (optional)",
+    "Access key ID",
+    "Secret access key",
+    "Waitron Cloud",
+    "A folder on this box",
+    "Backup folder",
+    "When",
+    "Days",
+    "Time",
+    "Keep at most (backups)",
+    "Delete anything older than (days)",
+    "Save changes",
+    "Turn off",
+  ]);
+  expect(q(el, "#backup-body p")).toBeNull();
+  const time = q(el, "[data-test=time-mode]") as HTMLElementTagNameMap["wt-combobox"];
+  expect(time.options[0]!.label).toBe("After closing");
+  expect(customField(el, "secret-access-key").hint).toBe("Leave empty to keep it.");
 });
 
 describe("a write whose reload failed", () => {
@@ -281,17 +271,14 @@ describe("a write whose reload failed", () => {
     );
     await el.updateComplete;
     q(el, "[data-test=save-settings]")!.click();
-    await vi.waitFor(() => expect(q(el, "[data-test=reload-failed]")).not.toBeNull());
+    await vi.waitFor(() => expect(lines(el)[0]).toContain(t("backup.reload_failed_after_save")));
     expect(api.applyBackup).toHaveBeenCalledOnce();
     expect((q(el, "[data-test=destination]") as Field).value).toBe("/mnt/usb/other");
     expect(await buttonState(el, "save-settings")).toEqual(["secondary", true]);
-    const notice = q(el, "[data-test=reload-failed]");
-    expect(notice).not.toBeNull();
-    expect(notice!.querySelector("[data-error]")).not.toBeNull();
-    expect(notice!.nextElementSibling).toBe(q(el, ".form"));
-    expect(text(notice!)).toContain(t("backup.reload_failed_after_save"));
-    expect(text(notice!)).toContain(codeMessage("backup.archive_settings_invalid"));
-    expect(q(el, "[role=alert]:not([data-test=reload-failed] *)")).toBeNull();
+    expect(lines(el)).toEqual([
+      `${t("backup.reload_failed_after_save")} ${codeMessage("backup.archive_settings_invalid")}`,
+    ]);
+    expect(q(el, "[role=alert]")).toBeNull();
   });
 
   it("after a first Apply, does not offer Apply again", async () => {
@@ -316,12 +303,12 @@ describe("a write whose reload failed", () => {
     );
     await el.updateComplete;
     q(el, "[data-test=apply]")!.click();
-    await vi.waitFor(() => expect(q(el, "[data-test=reload-failed]")).not.toBeNull());
+    await vi.waitFor(() => expect(lines(el)[0]).toContain(t("backup.reload_failed_after_save")));
     expect(api.applyBackup).toHaveBeenCalledWith(
       expect.objectContaining({ destinations: [{ kind: "local-fs", dir: "/mnt/usb/waitron" }] }),
     );
     expect(q(el, "[data-test=apply]")).toBeNull();
-    expect(q(el, "[role=alert]:not([data-test=reload-failed] *)")).toBeNull();
+    expect(q(el, "[role=alert]")).toBeNull();
   });
 
   it("when the saved settings can't be used, shows no refusal and leaves Apply quiet", async () => {
@@ -350,8 +337,8 @@ describe("a write whose reload failed", () => {
     );
     await el.updateComplete;
     q(el, "[data-test=apply]")!.click();
-    await vi.waitFor(() => expect(q(el, "[data-test=reload-failed]")).not.toBeNull());
-    expect(q(el, "[role=alert]:not([data-test=reload-failed] *)")).toBeNull();
+    await vi.waitFor(() => expect(lines(el)[0]).toContain(t("backup.reload_failed_after_save")));
+    expect(q(el, "[role=alert]")).toBeNull();
     const apply = q(el, "[data-test=apply]") as HTMLElementTagNameMap["wt-button"];
     expect(apply).not.toBeNull();
     await apply.updateComplete;
@@ -379,7 +366,7 @@ describe("a write whose reload failed", () => {
     q(el, "[data-test=save-settings]")!.click();
     await vi.waitFor(() => expect(q(el, "[data-test=save-settings]")).toBeNull());
     await vi.waitFor(() => expect(q(el, "[data-test=apply]")).not.toBeNull());
-    expect(q(el, "[role=alert]:not([data-test=reload-failed] *)")).toBeNull();
+    expect(q(el, "[role=alert]")).toBeNull();
     const apply = q(el, "[data-test=apply]") as HTMLElementTagNameMap["wt-button"];
     await apply.updateComplete;
     expect([apply.variant, apply.disabled]).toEqual(["secondary", true]);
@@ -484,8 +471,7 @@ async function bottomOf(el: BackupScreen, test: string): Promise<string | null> 
   return actions.shadowRoot!.querySelector("[role=alert]")?.textContent ?? null;
 }
 
-const banner = (el: BackupScreen) =>
-  q(el, "[data-error][role=alert]:not([data-test=reload-failed] *)");
+const banner = (el: BackupScreen) => q(el, "[data-error][role=alert]");
 
 async function openConfigure(overrides: Partial<DashboardApi> = {}) {
   const { el, api } = await mount(OFF_WITH_KEY, {
@@ -538,15 +524,12 @@ describe("choosing where backups go", () => {
     expect(api.applyBackup).not.toHaveBeenCalled();
   });
 
-  it("warns about the disk without repeating the Cloud switch or S3 fields", async () => {
+  it("shows no sentence that explains or repeats the Cloud switch or S3 fields", async () => {
     const previousLocale = currentLocale();
     setLocale("en-GB");
     try {
       const { el } = await mount({ ...OFF_WITH_KEY, cloudBackups: "available" });
       await vi.waitFor(() => expect(q(el, "[data-test=apply]")).not.toBeNull());
-      expect(el.shadowRoot!.textContent).toContain(
-        "Copies saved on this box’s disk are lost if that disk fails.",
-      );
       expect(q(el, "[data-test=archive-cloud]")).not.toBeNull();
       expect
         .soft(el.shadowRoot!.textContent)
@@ -704,7 +687,7 @@ describe("choosing where backups go", () => {
     q(el, "[data-test=apply]")!.click();
     await vi.waitFor(async () =>
       expect(await bottomOf(el, "apply-actions")).toBe(
-        `${codeMessage("backup.archive_test_failed")} ${t("backup.archive_test.timed_out")}`,
+        `${codeMessage("backup.archive_test_failed")} ${"The storage did not answer in time."}`,
       ),
     );
     expect(banner(el)).toBeNull();
@@ -965,14 +948,6 @@ describe("another S3-compatible bucket", () => {
     );
   });
 
-  it("shows where in the bucket backups will be stored", async () => {
-    const { el } = await openConfigure();
-    await choose(el, "custom-s3");
-    await fillCustom(el, "SECRET-1");
-    expect(text(q(el, "[data-test=custom-location]")!)).toContain("my-bucket/shop/");
-    expect(customField(el, "prefix").hint).toBe(t("backup.destination.prefix_hint"));
-  });
-
   it("a first save with no secret is held by the form's own check: the secret is marked, no request goes", async () => {
     const { el, api } = await openConfigure();
     await setFolder(el, false);
@@ -1209,7 +1184,7 @@ describe("another S3-compatible bucket", () => {
     q(el, "[data-test=apply]")!.click();
     await vi.waitFor(async () =>
       expect(await bottomOf(el, "apply-actions")).toBe(
-        `${codeMessage("backup.archive_test_failed")} ${t("backup.archive_test.timed_out")}`,
+        `${codeMessage("backup.archive_test_failed")} ${"The storage did not answer in time."}`,
       ),
     );
     expect(await buttonState(el, "apply")).toEqual(["primary", false]);
@@ -1488,13 +1463,15 @@ describe("switching off", () => {
     await press(el, "turn-off");
     expect(api.disableBackup).toHaveBeenCalledTimes(0);
     expect(q(el, "[data-test=turn-off]")!.dataset.armed).toBe("true");
+    expect([...q(el, ".turn-off-actions")!.children].map(words)).toEqual([
+      "Cancel",
+      "Turn off scheduled backups?",
+    ]);
     expect(text(q(el, "[data-test=turn-off-explain]")!)).toContain(t("backup.turn_off.explain"));
     await press(el, "turn-off");
     await vi.waitFor(() => expect(api.disableBackup).toHaveBeenCalledTimes(1));
-    await vi.waitFor(() =>
-      expect(text(q(el, "[data-test=status]")!)).toContain(t("backup.status.stored_off")),
-    );
-    expect(text(row(el, "primary"))).toContain("/mnt/usb/waitron");
+    await vi.waitFor(() => expect(q(el, "[data-test=apply]")).not.toBeNull());
+    expect((q(el, "[data-test=destination]") as Field).value).toBe("/mnt/usb/waitron");
     expect(q(el, "[data-test=turn-off]")).toBeNull();
   });
 
@@ -1533,13 +1510,14 @@ describe("switching off", () => {
         ...storedOff(LOCAL_ONLY),
         reloadErrorCode: "backup.archive_settings_invalid",
       }),
+      getBackupStatus: vi
+        .fn()
+        .mockResolvedValue(storedOff(LOCAL_ONLY))
+        .mockResolvedValueOnce(LOCAL_ONLY),
     });
     await press(el, "turn-off");
     await press(el, "turn-off");
-    await vi.waitFor(() => expect(q(el, "[data-test=reload-failed]")).not.toBeNull());
-    expect(text(q(el, "[data-test=reload-failed]")!)).toContain(
-      t("backup.reload_failed_after_save"),
-    );
+    await vi.waitFor(() => expect(lines(el)[0]).toContain(t("backup.reload_failed_after_save")));
   });
 
   it("a refusal shows its wording and leaves the button usable", async () => {
@@ -1747,10 +1725,7 @@ describe("a status read that began before a write answers after it", () => {
     getBackupStatus.mockReturnValueOnce(new Promise(() => undefined));
     answerOldRead(LOCAL_ONLY);
     await arrive(el);
-    expect(text(q(el, "[data-test=status]")!), "the turn-off's answer").toContain(
-      t("backup.status.stored_off"),
-    );
-    expect(q(el, "[data-test=apply]")).not.toBeNull();
+    expect(q(el, "[data-test=apply]"), "the turn-off's answer").not.toBeNull();
     await vi.waitFor(() => expect(getBackupStatus).toHaveBeenCalledTimes(reads + 1));
   });
 
@@ -1766,10 +1741,11 @@ describe("a status read that began before a write answers after it", () => {
     const answerOldRead = await heldRead(api);
     await typeFolder(el, "/mnt/usb/new");
     await press(el, "save-settings");
-    await vi.waitFor(() => expect(text(row(el, "primary"))).toContain("/mnt/usb/new"));
+    await vi.waitFor(() => expect(q(el, "[data-test=cancel-edit]")).toBeNull());
     answerOldRead(LOCAL_ONLY);
     await arrive(el);
-    expect(text(row(el, "primary")), "the save's answer").toContain("/mnt/usb/new");
+    const folder = q(el, "[data-test=destination]") as Field;
+    expect(folder.value, "the save's answer").toBe("/mnt/usb/new");
   });
 });
 

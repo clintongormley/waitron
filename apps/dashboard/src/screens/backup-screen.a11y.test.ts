@@ -86,8 +86,8 @@ const FAILING: BackupWriteAnswer = {
         stale: false,
         readErrorCode: null,
         storedUnderCurrentKey: true,
-        uploadErrorCode: "storage.upload_failed",
-        pruneErrorCode: "storage.delete_failed",
+        uploadErrorCode: "backup.destination_timed_out",
+        pruneErrorCode: "backup.destination_cancelled",
       },
       {
         id: "bucket",
@@ -221,7 +221,6 @@ describe.each(["light", "dark"] as const)("backup-screen a11y (%s theme)", (them
           .error,
       ).not.toBe(""),
     );
-    expect(q(el, "[data-test=custom-location]")).not.toBeNull();
     await expectNoA11yViolations(host);
   });
 
@@ -435,16 +434,29 @@ describe.each(["light", "dark"] as const)("backup-screen a11y (%s theme)", (them
     change(el, "[data-test=destination]", "/mnt/usb/waitron");
     await el.updateComplete;
     q(el, "[data-test=apply]")!.click();
-    await vi.waitFor(() => expect(q(el, "[data-test=reload-failed]")).not.toBeNull());
-    expect(q(el, "[data-test=reload-failed]")!.textContent).toContain(
-      t("backup.reload_failed_after_save"),
+    await vi.waitFor(() =>
+      expect(q(el, "[data-test=settings-actions]")?.shadowRoot!.textContent).toContain(
+        t("backup.reload_failed_after_save"),
+      ),
     );
-    const local = q(el, '[data-test=destination-row][data-destination="primary"]')!.textContent;
-    expect(local).toContain(t("backup.destination.failed"));
-    expect(local).toContain(codeMessage("storage.upload_failed"));
+    const local = q(el, "[data-test=place-primary]")!.textContent;
+    expect(local).toContain(t("backup.front.failed"));
+    expect(local).toContain(t("backup.fault.timed_out.reason"));
     expect(local).toContain(t("backup.destination.prune_failed"));
-    const bucket = q(el, '[data-test=destination-row][data-destination="bucket"]')!.textContent;
-    expect(bucket).toContain(t("backup.destination.unreadable"));
+    expect(q(el, "[data-test=place-bucket]")!.textContent).toContain(t("backup.front.unchecked"));
+    await expectNoA11yViolations(host);
+  });
+
+  it("renders the notice that the saved settings could not be used accessibly", async () => {
+    const { el, host } = await mountWidget<BackupScreen>(
+      "dashboard-backup-screen",
+      { api: stubApi({ ...OFF, loadErrorCode: "backup.archive_settings_invalid" }) },
+      theme,
+    );
+    await flush(el);
+    const notice = q(el, "wt-banner")!;
+    // The message is drawn only after the empty notice has been on the page.
+    await expect.poll(() => notice.shadowRoot!.querySelector("slot[name=message]")).not.toBeNull();
     await expectNoA11yViolations(host);
   });
 
@@ -490,7 +502,7 @@ describe.each(["light", "dark"] as const)("backup-screen a11y (%s theme)", (them
     const folder = q(el, "[data-test=destination]") as HTMLElementTagNameMap["wt-input"];
     expect(folder.error).toBe(t("backup.destination.folder_required"));
     expect(actions().error).toBe(
-      `${codeMessage("backup.archive_test_failed")} ${t("backup.archive_test.timed_out")} 1 field is not valid.`,
+      `${codeMessage("backup.archive_test_failed")} ${t("backup.fault.timed_out.reason")} 1 field is not valid.`,
     );
     await expectNoA11yViolations(host);
   });

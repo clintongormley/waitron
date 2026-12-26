@@ -5,6 +5,7 @@ import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import type { DashboardApi } from "../api/client.js";
 import type { BackupStatusView, BackupWriteAnswer } from "../api/backup-api.js";
+import { t } from "../i18n/t.js";
 import "./backup-screen.js";
 import type { BackupScreen } from "./backup-screen.js";
 
@@ -72,6 +73,9 @@ function stubApi(status: BackupStatusView): DashboardApi {
 
 const q = <T extends HTMLElement = HTMLElement>(el: BackupScreen, selector: string) =>
   el.shadowRoot!.querySelector<T>(selector);
+
+const reloadFailed = (el: BackupScreen) =>
+  q(el, "wt-form-actions")!.shadowRoot!.textContent!.includes(t("backup.reload_failed_after_save"));
 
 async function openSettings(status: BackupStatusView = ENABLED) {
   const api = stubApi(status);
@@ -320,7 +324,7 @@ it.each(["initial turn-on", "settings editor"] as const)(
     await typeInto("archive-bucket-secret-access-key", "SECRET-1")(el);
 
     await press(el, editing ? "save-settings" : "apply");
-    await vi.waitFor(() => expect(q(el, "[data-test=reload-failed]")).not.toBeNull());
+    await vi.waitFor(() => expect(reloadFailed(el)).toBe(true));
     const secret = q<HTMLElementTagNameMap["wt-input"]>(
       el,
       "[data-test=archive-bucket-secret-access-key]",
@@ -345,13 +349,13 @@ it.each(["initial turn-on", "settings editor"] as const)(
       ...requests[0],
       destinations: [{ kind: "local-fs", dir: "/mnt/usb/waitron" }, bucket],
     });
-    await vi.waitFor(() => expect(q(el, "[data-test=reload-failed]")).toBeNull());
+    await vi.waitFor(() => expect(reloadFailed(el)).toBe(false));
     expect(q(el, "[data-test=apply]")).toBeNull();
   },
 );
 
-it.each(["running", "reopened"] as const)(
-  "withdraws the unchanged backup retry when the screen is %s",
+it.each(["running", "opened again"] as const)(
+  "keeps an unchanged save the box could not load ready to send again, until it is %s",
   async (outcome) => {
     const { el, api } = await openConfigure();
     vi.mocked(api.applyBackup).mockResolvedValueOnce({
@@ -360,7 +364,7 @@ it.each(["running", "reopened"] as const)(
     });
     await typeInto("destination", "/mnt/usb/waitron")(el);
     await press(el, "apply");
-    await vi.waitFor(() => expect(q(el, "[data-test=reload-failed]")).not.toBeNull());
+    await vi.waitFor(() => expect(reloadFailed(el)).toBe(true));
     expect(await state(el, "apply")).toEqual(ready);
 
     if (outcome === "running") {
@@ -371,9 +375,10 @@ it.each(["running", "reopened"] as const)(
       const host = el.parentElement!;
       el.remove();
       host.append(el);
-      await vi.waitFor(async () => expect(await state(el, "apply")).toEqual(quiet));
+      await vi.waitFor(() => expect(reloadFailed(el)).toBe(false));
+      expect(await state(el, "apply"), "with nothing on the page to say why not").toEqual(ready);
     }
-    expect(q(el, "[data-test=reload-failed]")).toBeNull();
+    expect(reloadFailed(el)).toBe(false);
   },
 );
 
@@ -560,7 +565,7 @@ describe("the always-open form", () => {
     });
     await typeInto("retain-days", "90")(el);
     await press(el, "save-settings");
-    await vi.waitFor(() => expect(q(el, "[data-test=reload-failed]")).not.toBeNull());
+    await vi.waitFor(() => expect(reloadFailed(el)).toBe(true));
     await read(el, api, ENABLED);
     expect(limits(el)).toEqual(["5", "90"]);
     await read(el, api, { ...STORED_OFF, retention: { count: 4, days: 40 } });
