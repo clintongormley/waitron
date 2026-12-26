@@ -4,7 +4,7 @@
 
 Searched for `shiftFor`, `listShiftsForPerson`, `readTipMinutes`, `resolveDepartmentsDays`, `workerDay` and `managerDay` at #7377 (`3d43ba6865`).
 
-- Share `shiftFor` from `apps/till/src/screens/till-clock-in-screen.ts` through a browser-safe workforce export. Extend `packages/workforce/src/schedule-reads.ts` to return the published shift’s department or prep station.
+- Share `shiftFor` from `apps/till/src/screens/till-clock-in-screen.ts` through a browser-safe workforce export. Extend `packages/workforce/src/schedule-reads.ts` to return the published shift’s department or prep station through to `MyShift` in `attendance-api.ts`.
 - Extend workforce’s `hours-reads.ts` and `projection.ts`. Reuse `tipChoiceOn`, `businessDayAt` and `packages/venue-service/src/day-resolver.ts` for dated lists, trading days and opening hours. Keep `packages/reporting/src/tip-shares.ts` for dividing the money.
 - Extend `packages/workforce/src/hours-ui/attendance-correction-dialog.ts` and `attendance-response-commands.ts` for both till and Dashboard. Keep department changes outside the working-time record.
 
@@ -15,19 +15,20 @@ Lane P’s `~/waitron-campaign-p/designs/a793/round-2/{design,builder-notes}.md`
 ## Pieces used
 
 - `packages/ui/src/components/wt-*.ts` — `choice-tile` rows, `menu-row`, `full-screen-panel`, `top-bar`, `foot-button-bar`, `dialog`, `combobox` with multiple selection, `input`, `button` and `form-actions` with its refusal line.
-- Keep the existing Hours fields, `apps/dashboard/src/widgets/tip-shares.ts` table and shared `date-time.ts` and `duration-format.ts` formats. Follow [DESIGN.md](../../../DESIGN.md).
+- Share one workforce `hours-ui/department-choice.ts` across Clock in, You and Fix my hours. Keep the existing Hours fields, `apps/dashboard/src/widgets/tip-shares.ts` table and shared `date-time.ts` and `duration-format.ts` formats. Follow [DESIGN.md](../../../DESIGN.md).
 
 ## PR 3a · Clocking and counting
 
-**Staff can choose where they work. Sales uses hours by department to share tips.**
+**Staff can choose where they work and report exporters can check counted hours in Sales.**
 
-- All three Clock in buttons use the same choice. Take the current published shift or the next today. Prep means every list. With no assigned area or an unreadable rota, one list needs no question, several need one department, Both or All. Remember the last valid answer. Initially require a choice. One-department venues see nothing new.
+- All three Clock in buttons use the same choice. Take the current published shift or the next on this venue trading day (`businessDayAt` on both sides). Prep means every list. With no assigned area or an unreadable rota, one list needs no question, several need one department, Both or All. Remember the last valid answer. Initially require a choice. One-department venues see nothing new.
 - In You, including kitchen devices and breaks, a change counts from that minute until another change or another published shift starts. Staying late keeps the department.
-- Record who chose which departments for whom and when in separate workforce rows as they choose. At normal and automatic clock-out save rota assignments and counted minutes. Preserve explicit choices and rota assignments against later timetable edits. Older shifts use the rota, otherwise dated lists. Leave unassigned hours available for backdated membership.
-- **Owner’s example** a cook working 12 hours across both counts **4 hours in the deli and 12 in the restaurant**. Intersect simultaneous work with each department’s opening ranges, including special days. Gaps and closed days count zero, even under Equal. Unset hours or a single assignment count every worked minute. Include paid breaks where taken. Keep the clock-in trading day across midnight.
-- Keep #7377’s venue clock-in requirement, listed recipients and Own rules. Today’s unfinished shifts count to now less breaks under the watcher’s 18:28 decision, pending the owner’s answer. Feed the same minutes to Sales, refunds and personal export. PR 4 will use the same read.
+- Record who chose which departments for whom and when in separate workforce rows as they choose. At normal and automatic clock-out save rota assignments and counted minutes. Preserve explicit choices and rota assignments against later timetable edits. Older shifts use the rota, otherwise dated lists. Leave unassigned hours available for backdated membership. From 3a, existing time corrections reattach the first assignment to the corrected start and recalculate minutes with current opening hours.
+- For the owner’s 12-hour cook, count **4 hours in the deli and 12 in the restaurant**. Intersect simultaneous work with each department’s opening ranges, including special days. Gaps and closed days count zero, even under Equal. Unset hours or a single assignment count every worked minute. Use distinct `openingHours.departmentId` values to distinguish unset hours from a closed day.
+- Project worked intervals, cutting out unpaid breaks. Apply Hours’ existing paid allowance to breaks in time order, in the department at break start. Use venue time (`serviceMomentAt`) over clock changes. Keep the clock-in trading day across midnight.
+- Keep #7377’s venue clock-in requirement, listed recipients and Own rules. Only `readTipMinutes` decides how unfinished shifts count. Today’s unfinished shifts count to now less breaks under the watcher’s 18:28 decision, pending the owner’s answer. Feed the same minutes to Sales, refunds and personal export. PR 4 will use the same read.
 
-**Focused tests first.** `till-clock-in-screen.test.ts`, `till-app.attendance.test.ts` and `till-clock-api.test.ts` cover all entrances and changes. `hours-reads.test.ts` and `automatic-entries.test.ts` cover the counting limits and saved minutes. `tip-shares.test.ts` and `dashboard-sales-screen.test.ts` check §3’s €84, including Lucía’s 8 h/€24 and 4 h/€6.
+**Focused tests first.** `till-clock-in-screen.test.ts`, `till-app.attendance.test.ts` and `till-clock-api.test.ts` cover all entrances and changes. `hours-reads.test.ts` and `automatic-entries.test.ts` check the limits above, clock changes, corrected starts and saved minutes. Test that Continue anyway leaves closures intact and hours outside service still count as work. `tip-shares.test.ts` and `dashboard-sales-screen.test.ts` check §3’s €84, including Lucía’s 8 h/€24 and 4 h/€6.
 
 <details><summary>Files and size</summary>
 
@@ -37,6 +38,8 @@ product: 550-700
 tests: 600-800
 files:
 - docs/superpowers/plans/2026-12-26-a793-department-hours.md
+- docs/superpowers/plans/2026-12-26-a793-tip-shares.md
+- packages/workforce/src/hours-ui/department-choice*
 - packages/workforce/package.json
 - packages/workforce/src/*
 - packages/workforce/src/schema/*
@@ -67,7 +70,7 @@ files:
 
 - In Fix my hours, require an initially blank choice for a forgotten shift with several lists and no rota assignment. Carry the answer alongside the request and show it in Hours approval. A manager-added shift starts with the rota assignment, otherwise every applicable list.
 - With `workforce.correct`, allow several departments and any number of changes, strictly ordered inside the shift. Department alone means Save, no Why or worker agreement. Save departments immediately alongside ordinary time corrections, retaining the existing approval rules for times.
-- Recount corrected work using current opening hours. Keep the first assignment attached to a corrected start. Fresh reports and downloads reflect the new split. Written daily totals and sent files stay unchanged (A2458). No change to hashes, day approvals, month closing, payroll or fiscal records.
+- Reuse 3a’s recalculation for department edits. Fresh reports and downloads reflect the new split. Written daily totals and sent files stay unchanged (A2458). PR 4’s guide should explain when to download again. No change to hashes, day approvals, month closing, payroll or fiscal records.
 
 **Focused tests first.** `attendance-correction-dialog.test.ts` covers both editors and invalid changes. `attendance-response-commands.test.ts`, `management-attendance-api.test.ts` and `till-attendance-api.test.ts` check permissions, approval and unchanged time entries. `hours-reads.test.ts` and `tip-shares.test.ts` check the recount and Sofía’s late €2.
 
