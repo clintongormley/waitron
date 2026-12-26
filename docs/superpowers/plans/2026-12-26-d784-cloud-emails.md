@@ -10,7 +10,9 @@
 
 ## PR 1 — Waitron, one source of words
 
-After D779 lands, move only the text, formatting and layout for the kinds below into `ui-core/email` (estimate 1,250–1,800 lines moved, 250–400 new). Keep it browser-buildable. Both senders import it. Move only needed labels, never import country, fiscal or Node modules there. Keep database reads and PDF creation on the box. Subject to watcher clearance and language review for both senders, complete missing Galician warnings, hours, attendance and privacy wording, and Valencian Ready. Test the packed export against existing box examples in all five languages.
+After D779 lands, move only the text, formatting and layout for the kinds below into `ui-core/email` (estimate 1,250–1,800 lines moved, 250–400 new). Keep it browser-buildable. Both senders import it. Move only needed labels, never import country, fiscal or Node modules there. Keep database reads and PDF creation on the box. Complete missing Galician warnings, hours, attendance and privacy wording, and Valencian Ready for both senders. Lane P reviews the Galician and Valencian wording. Test the packed export against existing box examples in all five languages.
+
+Claude reviewed the draft. The watcher cleared the scope on 26 December 2026 at 01:52 CET (lane E, D784).
 
 Add one line to `docs/developers/shared-pieces.md` — “Navigation — Dashboard and Cloud each draw their own frame. A1795’s exception is permanent because a shared frame would be larger (D781, measured 26 December 2026).”
 
@@ -35,7 +37,7 @@ files:
 
 `invitation`, `password_reset` (including PIN recovery), `email_change`, `email_changed`, `security_change`, `role_membership_changed`, `box_alert` (all codes), `certificate_reminder`, `attendance_question`, `monthly_hours_reminder`, `daily_report`, `invoice` (receipts, corrections and copies), `collection_ready`.
 
-Keep existing inputs (including Ready’s ca and gl). Accept en-GB, es-ES, ca-ES, ca-ES-valencia and gl-ES and use the selected tag for HTML lang. Have `relay-smtp.ts` compose from revalidated facts, Cloud’s sender and verified links. Preserve PDF checks. Refuse supplied subjects, bodies, HTML and arbitrary links. Open decision — current facts lack logos, personal greetings, invitation roles and staff privacy links. Full parity needs more trusted inputs. Settle this before building. Exclude Cloud’s own account mail and the box’s mail-server test.
+Keep existing inputs (including Ready’s ca and gl). Accept en-GB, es-ES, ca-ES, ca-ES-valencia and gl-ES and use the selected tag for HTML lang. Accept a short plain-text greeting name and escape it when rendering. Accept invitation roles from a closed list. Cloud builds the staff privacy link from the verified address. Have `relay-smtp.ts` compose from revalidated facts, Cloud’s sender and verified links. Preserve PDF checks. Refuse logos, free text, subjects, bodies, HTML and arbitrary links from the box. Tell the owner in one line alongside the pictures that Cloud emails omit the restaurant logo and accept no free text from the box. Exclude Cloud’s own account mail and the box’s mail-server test.
 
 Test `relay-staff-notices`, `relay-paid-capture` and `relay-worker` against Mailpit for five-language parity, rejected inputs and unchanged attachments.
 
@@ -58,7 +60,7 @@ files:
 
 ## PR 3 — Waitron, preserve the chosen language
 
-Only release this change after the target Cloud accepts all five (verify against its deployed version before rollout). In local tests, send the local language for each message (including managers’ `localLanguage`). Remove the English/Spanish reductions, including invoices and monthly hours. Preserve Valencian before Ready’s four-language lookup. Test `cloud-email`, invoice, account, alert, report and reminder suites against the actual outgoing requests.
+Release Cloud first. Verify that the deployed version accepts all five languages and the new facts before releasing the box change. Neither side exchanges a list of supported features. Send the greeting name and invitation roles where applicable. Send the local language for each message (including managers’ `localLanguage`). Remove the English/Spanish reductions, including invoices and monthly hours. Preserve Valencian before Ready’s four-language lookup. Test `cloud-email`, invoice, account, alert, report and reminder suites against the actual outgoing requests.
 
 ```text
 Land-check:
