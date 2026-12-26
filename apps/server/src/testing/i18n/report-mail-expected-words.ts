@@ -47,3 +47,8 @@ export function regionalNotice(valencian: boolean, record: boolean, contacts: st
     "Drets i més informació: " + contacts,
   ].join("\n");
 }
+
+export const regionalWarnings = [
+  ["es", "Puede que estos totales no incluyan"],
+  ["ca-ES-valencia", "Pot ser que estos totals no incloguen"],
+] as const;

@@ -1242,8 +1242,9 @@ own certificate instead ([later.md](later.md#waitron-files-with-its-own-certific
 That is a bill with a payment, a refund or an advance's correction under way, or one whose close is refused or fails.
 
 - An hour after the day ends the report goes. That night's sales total leaves a stuck bill out, except for a receipt
-  already issued for one guest's payment on it. The report does not say that a bill is stuck (a line in the email is
-  A2425), and is not sent again when the bill closes.
+  already issued for one guest's payment on it. When you use your own mail server, the email names orders from that day
+  that the box could not close and that still lack a receipt when it prepares the email.
+  The box does not send the report again when the bill closes.
 - An alert names the bill. One whose close is refused or fails is named from the first look after that hour. One with money
   under way is named once every look for an hour has found the same payment, refund or correction under way: about a
   minute after the report, or an hour after the box starts again. The wait is there because a bill the day close leaves

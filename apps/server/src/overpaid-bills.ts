@@ -4,6 +4,7 @@ import {
   centsToDecimal,
   type BusinessDayClock,
 } from "@waitron/shared";
+import { readIssuedSales } from "./sale-due.js";
 import { keptTipShares } from "./kept-tip-shares.js";
 import { reopenedBillMoney } from "./reopened-bill-money.js";
 import { undecidedCentsSql } from "./closed-bill-money.js";
@@ -149,4 +150,18 @@ export async function overpaidReport(
     rows,
     total: centsToDecimal(total),
   };
+}
+
+export async function openStuckBills(tx: Transaction, ids: readonly string[]) {
+  const issued = await readIssuedSales(tx, ids);
+  const rows = tx.all<{ id: string; orderNumber: number; openedAt: string }>(
+    sql`
+      select w.id, w.order_number as orderNumber,
+        coalesce(r.reopened_at, w.trusted_opened_at) as openedAt
+      from working_orders w
+      left join bill_reopenings r on r.working_order_id = w.id and r.closed_at is null
+      left join unpaid_departures u on u.working_order_id = w.id
+      where u.id is null and w.status in ('open', 'placed') and w.id in ${[...ids]}`,
+  );
+  return rows.filter(({ id }) => !issued.has(id));
 }
