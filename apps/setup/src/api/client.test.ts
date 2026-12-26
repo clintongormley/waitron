@@ -645,6 +645,20 @@ describe("SetupApi", () => {
       body: artifact,
     });
   });
+
+  it("tells the box the selected setup language when a Cloud sign-in starts", async () => {
+    const fetchImpl = vi.fn().mockImplementation(async () => jsonResponse({}));
+    const previous = currentLocale();
+    try {
+      setLocale("gl-ES");
+      await new SetupApi("", fetchImpl).startCloudSignIn("tab", {}, false);
+      const [, init] = fetchImpl.mock.calls[0]!;
+      expect(init.headers["accept-language"]).toBe("gl-ES");
+      expect(JSON.parse(init.body)).toEqual({ tab: "tab", prepare: true, admin: {} });
+    } finally {
+      setLocale(previous);
+    }
+  });
 });
 
 it("reads certificate availability from the real discovery path", async () => {

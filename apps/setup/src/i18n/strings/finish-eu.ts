@@ -36,6 +36,7 @@ export const finishEu: Record<keyof typeof finishEn, string> = {
   "done.cloud_staff_email_unavailable":
     "Ezin izan da Waitron Cloudeko langileen posta elektronikoa berretsi.",
   "done.cloud_staff_email_link": "Ireki Sistema → Posta elektronikoa",
+  "done.cloud_connected.connecting": "Waitron Cloudekin konektatzen…",
   "done.cloud_connected.yes": "Waitron Cloudi konektatuta.",
   "done.cloud_connected.no": "Ezin izan da Waitron Cloudekin konektatu.",
   "done.heading_rebuilt": "Zure segurtasun-kopiatik berreraikita",

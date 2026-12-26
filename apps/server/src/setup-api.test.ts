@@ -390,7 +390,7 @@ describe("mountSetup — setup-mode routes for an unprovisioned box", () => {
           headers: Record<string, string> = { "sec-fetch-site": "same-origin" },
           url = own,
         ) => app.request(url + "/setup-api/status", { headers }, { incoming: { socket } }),
-        start: async (cookie: string, email = "admin@waitron.dev") =>
+        start: async (cookie: string, email = "admin@waitron.dev", language = "en-GB") =>
           app.request(
             `${own}/setup-api/cloud/sign-in/start`,
             {
@@ -399,6 +399,7 @@ describe("mountSetup — setup-mode routes for an unprovisioned box", () => {
                 "content-type": "application/json",
                 origin: own,
                 cookie: `__Host-waitron-setup-cloud=${cookie}`,
+                "accept-language": language,
               },
               body: JSON.stringify({
                 tab: randomUUID(),
@@ -469,7 +470,7 @@ describe("mountSetup — setup-mode routes for an unprovisioned box", () => {
       }
     });
 
-    it("sends the box's name and the administrator's email after the # of Cloud's link", async () => {
+    it("sends the box's name, the administrator's email and the setup's language after the # of Cloud's link", async () => {
       const email = "sam+till&box=box-0000#x@example.test";
       const lines: unknown[] = [];
       const page = await setupPage(
@@ -486,10 +487,13 @@ describe("mountSetup — setup-mode routes for an unprovisioned box", () => {
         const { authorizationUrl } = (await reply.json()) as { authorizationUrl: string };
         const [link, fragment, ...more] = authorizationUrl.split("#");
         expect(more).toEqual([]);
-        expect(fragment).toBe("box=box-cfac&email=sam%2Btill%26box%3Dbox-0000%23x%40example.test");
+        expect(fragment).toBe(
+          "box=box-cfac&email=sam%2Btill%26box%3Dbox-0000%23x%40example.test&lang=en",
+        );
         expect([...new URLSearchParams(fragment)]).toEqual([
           ["box", "box-cfac"],
           ["email", email],
+          ["lang", "en"],
         ]);
         expect(link).not.toContain("box-cfac");
         expect([...new URL(link!).searchParams.keys()]).toEqual([
@@ -499,6 +503,29 @@ describe("mountSetup — setup-mode routes for an unprovisioned box", () => {
           "code_challenge_method",
         ]);
         expect(JSON.stringify(lines)).not.toContain("example.test");
+      } finally {
+        await page.close();
+      }
+    });
+
+    it.each([
+      ["en-GB", "en"],
+      ["es-ES", "es"],
+      ["ca-ES", "es"],
+      ["ca-ES-valencia", "es"],
+      ["gl-ES", "es"],
+    ])("opens Cloud from a setup page in %s in %s", async (language, lang) => {
+      const page = await setupPage({
+        read: async () => "box-cfac",
+        newNodeId: async () => randomUUID(),
+        clear: async () => {},
+      });
+      try {
+        const reply = await page.start(valueOf(await page.status())!, undefined, language);
+        const { authorizationUrl } = (await reply.json()) as { authorizationUrl: string };
+        const link = new URL(authorizationUrl);
+        expect(new URLSearchParams(link.hash.slice(1)).getAll("lang")).toEqual([lang]);
+        expect(link.searchParams.has("lang")).toBe(false);
       } finally {
         await page.close();
       }

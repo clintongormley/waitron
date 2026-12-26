@@ -2064,7 +2064,7 @@ describe("setup-venue-screen in Spanish", () => {
   it("shows its heading, labels, messages and buttons in Spanish", async () => {
     setLocale("es-ES");
     const { el } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {});
-    expect(q(el, "h1")!.textContent).toBe("Tu tienda");
+    expect(q(el, "h1")!.textContent).toBe("Tu local");
     expect(q(el, "[data-test=legalName]")!.getAttribute("label")).toBe("Razón social");
     expect(q(el, "[data-test=locale-ca-ES]")!.parentElement!.textContent!.trim()).toBe(
       "Catalán (Català)",
@@ -2106,7 +2106,7 @@ describe("setup-venue-screen in Spanish", () => {
     await type(el, "legalName", "Joe’s Bar SL");
     setLocale("es-ES");
     await el.updateComplete;
-    expect(q(el, "h1")!.textContent).toBe("Tu tienda");
+    expect(q(el, "h1")!.textContent).toBe("Tu local");
     expect(q(el, "[data-test=legalName]")!.getAttribute("label")).toBe("Razón social");
     expect((q(el, "[data-test=legalName]") as unknown as { value: string }).value).toBe(
       "Joe’s Bar SL",

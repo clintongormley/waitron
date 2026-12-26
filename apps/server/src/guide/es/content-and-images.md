@@ -15,7 +15,7 @@ la misma manera.
 
 ## Elige tu idioma de trabajo {#working-language}
 
-Durante la configuración, elige **Idioma de trabajo** en **Tu tienda**. Define los nombres de tu
+Durante la configuración, elige **Idioma de trabajo** en **Tu local**. Define los nombres de tu
 primera carta, los órdenes de plato y los demás elementos iniciales. Al configurar tu local, puedes
 elegir inglés, español, catalán, valenciano, gallego o euskera. En la demostración, elige inglés o
 español para los nombres de ejemplo que ve el personal. Elige por separado el idioma de la pantalla,

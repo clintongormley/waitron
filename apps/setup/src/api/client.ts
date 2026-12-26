@@ -686,12 +686,17 @@ export class SetupApi {
     demo: boolean,
     otherAccount = false,
   ): Promise<{ authorizationUrl?: string }> {
-    return this.#request("/setup-api/cloud/sign-in/start", "POST", {
-      tab,
-      ...(demo ? { setupIntent: "demo" } : { prepare: true }),
-      ...(otherAccount && { otherAccount }),
-      admin,
-    });
+    return this.#request(
+      "/setup-api/cloud/sign-in/start",
+      "POST",
+      {
+        tab,
+        ...(demo ? { setupIntent: "demo" } : { prepare: true }),
+        ...(otherAccount && { otherAccount }),
+        admin,
+      },
+      { "accept-language": currentLocale() },
+    );
   }
 
   /** The account this tab signed in with; an older Cloud names none. */

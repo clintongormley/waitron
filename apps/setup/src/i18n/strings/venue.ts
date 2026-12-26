@@ -58,7 +58,7 @@ export const venueEn = {
   "email.testing": "Sending test…",
   "email.test_help": "Help with the test result",
 
-  "venue.heading": "Your shop",
+  "venue.heading": "Your venue",
   "venue.cloud_account": "Signed in to Waitron Cloud as {email}.",
   "venue.other_cloud_account": "Use another account",
   "venue.intro_demo":
@@ -323,7 +323,7 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
   "email.testing": "Enviando la prueba…",
   "email.test_help": "Ayuda con el resultado de la prueba",
 
-  "venue.heading": "Tu tienda",
+  "venue.heading": "Tu local",
   "venue.cloud_account": "Sesión iniciada en Waitron Cloud como {email}.",
   "venue.other_cloud_account": "Usar otra cuenta",
   "venue.intro_demo":
@@ -591,7 +591,7 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
   "email.testing": "S’està enviant el missatge de prova…",
   "email.test_help": "Ajuda sobre el resultat de la prova",
 
-  "venue.heading": "La teva botiga",
+  "venue.heading": "El teu local",
   "venue.cloud_account": "Sessió iniciada a Waitron Cloud com a {email}.",
   "venue.other_cloud_account": "Utilitza un altre compte",
   "venue.intro_demo":
@@ -811,7 +811,6 @@ export const venueValencia = {
     "El certificat d’este servidor de correu no és de confiança i Waitron no li enviarà la teua contrasenya.",
   "email.test_refused":
     "Waitron no ha pogut confirmar que el servidor de correu haja acceptat el missatge de prova.",
-  "venue.heading": "La teua botiga",
   "venue.staff_language.en": "Anglés",
   "venue.hint.postal_code": "Servix per a suggerir la província",
   "venue.help.day_cutover":

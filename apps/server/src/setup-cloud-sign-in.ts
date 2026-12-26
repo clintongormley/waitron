@@ -9,6 +9,7 @@ import type { CloudConnection } from "./cloud-client.js";
 import { mountCloudSignInCallback } from "./cloud-sign-in-callback.js";
 import { cloudSignInId, readCloudSignInReturn, type PreparedSetupAdmin } from "./cloud-sign-in.js";
 import { isSecure } from "./encrypted-connection.js";
+import { resolveLoginLocale } from "./login-locale.js";
 import { sentFromThisOrigin } from "./own-page.js";
 import { isRemoteStaffRequest } from "./request-from-box.js";
 import type { Logger } from "./logger.js";
@@ -202,7 +203,10 @@ export function mountSetupCloudSignIn(
           return c.json({ authorizationUrl });
         // Browsers do not send a server what follows the #.
         const link = new URL(authorizationUrl);
-        link.hash = new URLSearchParams({ box: await boxName.read(), email }).toString();
+        const locale = resolveLoginLocale(c.req.header("Accept-Language"), "en-GB");
+        // Cloud reads only `en` and `es` here.
+        const lang = locale === "en-GB" ? "en" : "es";
+        link.hash = new URLSearchParams({ box: await boxName.read(), email, lang }).toString();
         return c.json({ authorizationUrl: link.href });
       }),
     );
