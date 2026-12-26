@@ -743,13 +743,7 @@ export class GuestBasket {
                   ?disabled=${measured?.invalid || blocked || pending || decimalToCents(line.amount) < (edit?.minimumCents ?? 0)}
                   @click=${(event: MouseEvent) => {
                     if (blocked) return;
-                    if (measured && !measured.value) {
-                      (event.currentTarget as HTMLElement)
-                        .closest(".detail")
-                        ?.querySelector("wt-price-input")
-                        ?.focus();
-                      return;
-                    }
+                    if (measured && !measured.value) return measured.focus(event);
                     if (missingVariant || line.missing) {
                       jump(event);
                       return;

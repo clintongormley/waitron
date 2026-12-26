@@ -3,6 +3,7 @@ import { billSheet } from "./guest-bill-choice.js";
 import { orderBill } from "./guest-first-order.js";
 import { formMessage } from "@waitron/ui-core/components/wt-form-actions";
 import {
+  legend,
   subheading,
   detailDeclarations,
   declarations,
@@ -242,17 +243,6 @@ function detailContent(
       ${words.text.askAboutAllergens}
     </p>
   `;
-}
-
-function legend(tag: StaticValue, { language, text }: Words) {
-  const key = (codes: readonly string[], prefix: string) =>
-    html` <ul class="key">
-      ${codes.map((code) => html`<li><wt-icon name=${`${prefix}-${code}`}></wt-icon>${text[code]}</li>`)}
-    </ul>`;
-  return html`<footer lang=${language}>
-    ${subheading(tag, text.key!)} ${key(ALLERGEN_CODES, "allergen")} ${subheading(tag, text.diet!)}
-    ${key(DIETARY_LABELS, "diet")}
-  </footer>`;
 }
 
 @customElement("customer-menu-page")

@@ -67,6 +67,12 @@ export function amountField(
         : weight
           ? text.enterWeight
           : text.enterAmount,
+    focus(event: MouseEvent) {
+      (event.currentTarget as HTMLElement)
+        .closest(".detail")
+        ?.querySelector("wt-price-input")
+        ?.focus();
+    },
     field: html`<wt-price-input
       fixed-unit
       ?disabled=${locked}
