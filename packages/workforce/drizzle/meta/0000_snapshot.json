@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "3b587ea7-8b4a-4c27-9977-f9dd20495310",
+  "id": "bc4dc21d-49a2-403f-9459-9066f73cde47",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "absences": {
@@ -2026,6 +2026,44 @@
         }
       }
     },
+    "tip_assignments": {
+      "name": "tip_assignments",
+      "columns": {
+        "entry_id": {
+          "name": "entry_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "changes": {
+          "name": "changes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "tip_assignments_entry_id_time_entries_id_fk": {
+          "name": "tip_assignments_entry_id_time_entries_id_fk",
+          "tableFrom": "tip_assignments",
+          "tableTo": "time_entries",
+          "columnsFrom": [
+            "entry_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
     "tip_members": {
       "name": "tip_members",
       "columns": {
@@ -2104,6 +2142,59 @@
           "value": "\"tip_members\".\"ends_before\" is null or \"tip_members\".\"ends_before\" > \"tip_members\".\"starts_on\""
         }
       }
+    },
+    "tip_openings": {
+      "name": "tip_openings",
+      "columns": {
+        "department_id": {
+          "name": "department_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "business_day": {
+          "name": "business_day",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ranges": {
+          "name": "ranges",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "tip_openings_department_id_departments_id_fk": {
+          "name": "tip_openings_department_id_departments_id_fk",
+          "tableFrom": "tip_openings",
+          "tableTo": "departments",
+          "columnsFrom": [
+            "department_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "tip_openings_pk": {
+          "columns": [
+            "business_day",
+            "department_id"
+          ],
+          "name": "tip_openings_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
     },
     "tip_rules": {
       "name": "tip_rules",
