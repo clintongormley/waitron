@@ -52,6 +52,9 @@ export class TillPayViews {
     };
   }
 
+  /** The last Take off that got no result: the same choice again finds what the box did. */
+  #takeOffSent?: { key: string; id: string };
+
   #offer?: {
     id: number;
     billId: string;
@@ -279,22 +282,27 @@ export class TillPayViews {
         }}
         .keep=${{ approvers: (right: "sale.rectify" | "sale.refund") => this.options.app.api.listApprovers(right), unsentRound: this.options.unsentOnScreen(open.billId), reread: () => results.rereadBillPaying(open.id, open.billId) }}
         .takeOff=${async (saleId: string, keep?: BookingKeep) => {
-          const key = crypto.randomUUID();
-          const session = this.options.placement.operatorSession();
+          const { id, billId } = open;
+          const { app, refunds, bill, placement } = this.options;
+          const key = `${[id, billId, saleId, keep?.refundDifference, keep?.expectedKept]}`;
+          if (this.#takeOffSent?.key !== key) this.#takeOffSent = { key, id: crypto.randomUUID() };
+          const sent = this.#takeOffSent.id;
+          const session = placement.operatorSession();
           const current = () =>
-            this.options.app.isConnected &&
-            session === this.options.placement.operatorSession() &&
-            this.options.bill.billPayingNow(open.id)?.billId === open.billId;
+            app.isConnected &&
+            session === placement.operatorSession() &&
+            bill.billPayingNow(id)?.billId === billId;
           const taken = await payWholeAfterAnswer(
             this.options.tableAllergy(),
-            open.billId,
+            billId,
             current,
-            () => this.options.app.api.takeOffBookingPayment(open.billId, key, saleId, keep),
+            () => app.api.takeOffBookingPayment(billId, sent, saleId, keep),
           );
           if (!taken) return;
+          this.#takeOffSent = undefined;
           await results.showBillPayingBalance(open.id, open.billId, taken, results.nextTick());
           if (keep?.refundDifference)
-            await bookingDifferenceRefunded(this.options.refunds().app, open, taken, keep);
+            await bookingDifferenceRefunded(refunds().app, bill, open, taken, keep);
         }}
         .zeroClose=${counterZeroPay(
           open,

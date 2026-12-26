@@ -89,13 +89,11 @@ describe("Keep the difference", () => {
     await refused(el);
 
     expect(text(button(el, "keep"))).toBe("Keep the difference");
-    expect(button(el, "keep")!.variant).toBe("primary");
     expect(text(button(el, "refund"))).toBe("Refund the difference");
     expect(text(button(el, "stop"))).toBe("Stop");
-    expect(
-      button(el, "keep")!.compareDocumentPosition(button(el, "stop")!) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    const shown = (["keep", "refund", "stop"] as const).map((name) => button(el, name)!);
+    expect(shown.map(({ variant }) => variant)).toEqual(["secondary", "secondary", "secondary"]);
+    expect([...root(el).querySelectorAll("wt-foot-button-bar wt-button")]).toEqual(shown);
     expect(button(el, "confirm")).toBeNull();
   });
 
@@ -105,6 +103,7 @@ describe("Keep the difference", () => {
     await askKeep(el);
 
     expect(heading(el)).toBe("Keep the difference");
+    expect(button(el, "keep")!.variant).toBe("primary");
     expect(text(root(el).querySelector("[data-keep-question]"))).toBe(
       `This bill will come to ${money("0.00")} and close now; ${money("200.00")} stays on F/3. Anything ordered after this goes on a new bill.`.replace(
         /\s+/g,

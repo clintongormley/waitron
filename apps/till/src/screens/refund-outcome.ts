@@ -169,7 +169,7 @@ export async function undeliveredDocument(
 }
 
 export interface BillRefundOutcome {
-  id: string;
+  id?: string;
   notice: RefundNotice;
   current: () => boolean;
 }

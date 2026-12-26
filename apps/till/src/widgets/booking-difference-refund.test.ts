@@ -129,6 +129,23 @@ describe("Refund the difference", () => {
     ]);
   });
 
+  it("keeps the amounts it sent while no answer came, whatever the bill says since", async () => {
+    const { el, takeOff, find, said, press } = await openStep();
+    takeOff.mockReset().mockImplementationOnce(async () => {
+      el.balance = { ...billAt("0.00"), bookingPaymentsWaiting: [] };
+      throw new TypeError("Failed to fetch");
+    });
+    await press("[data-take-off-refund]");
+    await vi.waitFor(() =>
+      expect(said("[data-take-off-refusal]")).toBe(
+        "The refund got no answer, so it may have been made.",
+      ),
+    );
+    await press("[data-take-off-refund]");
+    await vi.waitFor(() => expect(find("[data-take-off]")).toBeNull());
+    expect(takeOff.mock.calls[1]).toEqual(takeOff.mock.calls[0]);
+  });
+
   it.each(["working_order.not_open", "advance.not_waiting"])(
     "leaves only Stop on the slower of two tills, refused %s",
     async (code) => {
