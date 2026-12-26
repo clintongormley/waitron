@@ -7,6 +7,7 @@ import type { DashboardApi } from "../api/client.js";
 import type { BackupStatusView } from "../api/backup-api.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
+import { place } from "../testing/backup-answers-fixture.js";
 import "./backup-screen.js";
 
 class BackupLeaveApp extends LitElement {
@@ -87,7 +88,7 @@ async function mount(
   } as DashboardApi;
   const { el: app } = await mountWidget<BackupLeaveApp>("backup-leave-test-app", { api }, theme);
   const screen = app.shadowRoot!.querySelector("dashboard-backup-screen")!;
-  await expect.poll(() => screen.shadowRoot!.querySelector("[data-test=status]")).not.toBeNull();
+  await expect.poll(() => screen.shadowRoot!.querySelector("#backup-body")).not.toBeNull();
   await screen.updateComplete;
   return { app, screen, api };
 }
@@ -124,12 +125,6 @@ async function choose(app: BackupLeaveApp, decision: "keep" | "discard") {
   );
   await expect.poll(() => warning.open).toBe(false);
 }
-async function edit(screen: Screen) {
-  await click(screen, "edit-settings");
-  await expect
-    .poll(() => screen.shadowRoot!.querySelector("[data-test=destination]"))
-    .not.toBeNull();
-}
 it("default configuration leaves without warning", async () => {
   const { app, screen } = await mount({ ...off, recoveryKeySet: false });
   await expect.poll(() => screen.shadowRoot!.querySelector("[data-test=apply]")).not.toBeNull();
@@ -137,8 +132,7 @@ it("default configuration leaves without warning", async () => {
   expect(unload()).toBe(false);
 });
 it("warns before leaving with a different Cloud choice and restores it on discard", async () => {
-  const { app, screen } = await mount({ ...on, cloudBackups: "available" });
-  await edit(screen);
+  const { app } = await mount({ ...on, cloudBackups: "available" });
   const cloud = page.getByRole("switch", { name: "Waitron Cloud" });
   await cloud.click();
   expect(unload()).toBe(true);
@@ -175,7 +169,7 @@ it("destination edits warn, Keep preserves the native value, and Discard restore
   await choose(app, "discard");
   expect(await discarded).toBe("proceeded");
   await screen.updateComplete;
-  expect(field(screen, "destination").value).toBe("");
+  expect(field(screen, "destination").value).toBe("/var/lib/waitron/backups");
   expect(unload()).toBe(false);
 });
 it("a changed destination choice warns, and Discard restores the opening choice", async () => {
@@ -224,10 +218,6 @@ it("a typed bucket secret alone warns on leave, and Discard empties it", async (
     ],
   };
   const { app, screen } = await mount(stored);
-  await click(screen, "edit-settings");
-  await expect
-    .poll(() => screen.shadowRoot!.querySelector("[data-test=archive-bucket-secret-access-key]"))
-    .not.toBeNull();
   expect(unload()).toBe(false);
   await change(screen, "archive-bucket-secret-access-key", "SECRET-1");
   expect(unload()).toBe(true);
@@ -265,9 +255,8 @@ it("a secret typed before the form's draft is taken again is not restored by Dis
   await change(screen, "archive-destination", "custom-s3");
   expect(field(screen, "archive-bucket-secret-access-key").value).toBe("");
 });
-it("settings navigation protects changed values and Cancel leaves a normalized revert directly", async () => {
+it("settings navigation protects changed values, and values typed back leave nothing to cancel", async () => {
   const { app, screen } = await mount(on);
-  await edit(screen);
   await change(screen, "retain-count", "invalid");
   void leave(app);
   await choose(app, "keep");
@@ -279,8 +268,7 @@ it("settings navigation protects changed values and Cancel leaves a normalized r
   monday.dispatchEvent(new Event("change"));
   await screen.updateComplete;
   expect(unload()).toBe(false);
-  await click(screen, "cancel-edit");
-  await expect.poll(() => screen.shadowRoot!.querySelector("[data-test=save-settings]")).toBeNull();
+  expect(field(screen, "cancel-edit")).toBeNull();
 });
 it("a refused settings write keeps the unsaved draft", async () => {
   const { app, screen } = await mount(on, {
@@ -288,7 +276,6 @@ it("a refused settings write keeps the unsaved draft", async () => {
       throw { code: "backup.request_invalid" };
     },
   });
-  await edit(screen);
   await change(screen, "destination", "/mnt/changed");
   await click(screen, "save-settings");
   await expect.poll(() => bottomMessage(screen, "settings-actions")).not.toBeNull();
@@ -301,7 +288,6 @@ it("a refused settings write keeps the unsaved draft", async () => {
 it("accepted settings commit only the submitted values and retain newer input", async () => {
   const write = deferred<BackupStatusView>();
   const { app, screen } = await mount(on, { applyBackup: () => write.promise });
-  await edit(screen);
   await change(screen, "destination", "/mnt/submitted");
   await click(screen, "save-settings");
   await change(screen, "destination", "/mnt/newer");
@@ -319,20 +305,20 @@ it("accepted settings commit only the submitted values and retain newer input", 
   expect(field(screen, "destination").value).toBe("/mnt/submitted");
   expect(unload()).toBe(false);
 });
-it("a live backup read cannot reset an edited opening baseline", async () => {
+it("a live backup read that brings the typed folder leaves nothing unsaved", async () => {
   let status = on;
   const { app, screen, api } = await mount(on, { getBackupStatus: async () => status });
-  await edit(screen);
   await change(screen, "destination", "/mnt/changed");
-  status = { ...on, destinations: [{ id: "primary", kind: "local-fs", dir: "/mnt/changed" }] };
+  status = {
+    ...on,
+    destinations: [{ id: "primary", kind: "local-fs", dir: "/mnt/changed" }],
+    backupStatus: { configured: true, destinations: [place("primary")] },
+  };
   api.liveData.invalidate([{ type: "backup_status" }]);
-  await expect.poll(() => field(screen, "status").textContent).toContain("/mnt/changed");
-  expect(unload()).toBe(true);
-  const pending = leave(app);
-  await choose(app, "discard");
-  expect(await pending).toBe("proceeded");
-  await screen.updateComplete;
-  expect(field(screen, "destination").value).toBe("/mnt/usb/waitron");
+  await expect.poll(() => field(screen, "place-primary")).not.toBeNull();
+  expect(field(screen, "destination").value).toBe("/mnt/changed");
+  expect(unload()).toBe(false);
+  expect(await leave(app)).toBe("proceeded");
 });
 it("archive setup commits an accepted write while a refused write still warns", async () => {
   let refused = true;
@@ -357,7 +343,7 @@ it("archive setup commits an accepted write while a refused write still warns", 
   refused = false;
   await click(screen, "apply");
   await expect
-    .poll(() => screen.shadowRoot!.querySelector("[data-test=edit-settings]"))
+    .poll(() => screen.shadowRoot!.querySelector("[data-test=save-settings]"))
     .not.toBeNull();
   expect(unload()).toBe(false);
   expect(await leave(app)).toBe("proceeded");
@@ -365,13 +351,11 @@ it("archive setup commits an accepted write while a refused write still warns", 
 it("a departed settings write cannot close a reconnected settings draft", async () => {
   const write = deferred<BackupStatusView>();
   const { app, screen } = await mount(on, { applyBackup: () => write.promise });
-  await edit(screen);
   await change(screen, "destination", "/mnt/old");
   await click(screen, "save-settings");
   screen.remove();
   app.shadowRoot!.prepend(screen);
   await screen.updateComplete;
-  await edit(screen);
   await change(screen, "destination", "/mnt/new");
   write.resolve(on);
   await new Promise((resolve) => setTimeout(resolve, 0));
@@ -385,7 +369,10 @@ it("accepted setup retains newer policy input and commits the submitted setup ba
   await change(screen, "destination", "/mnt/submitted");
   await click(screen, "apply");
   await change(screen, "destination", "/mnt/newer");
-  write.resolve(on);
+  write.resolve({
+    ...on,
+    destinations: [{ id: "primary", kind: "local-fs", dir: "/mnt/submitted" }],
+  });
   await expect.poll(() => field(screen, "destination")?.value).toBe("/mnt/newer");
   await new Promise((resolve) => setTimeout(resolve, 0));
   await screen.updateComplete;
@@ -420,13 +407,11 @@ for (const locale of ["en-GB", "es-ES"] as const)
         setLocale(locale);
         await page.viewport(width, 850);
         const { app, screen } = await mount(on, {}, theme);
-        await edit(screen);
         const native = field(screen, "destination").shadowRoot!.querySelector<HTMLInputElement>(
           "input",
         )!;
         await userEvent.fill(native, "/mnt/native-draft");
         await screen.updateComplete;
-        const cancel = field(screen, "cancel-edit").shadowRoot!.querySelector("button")!;
         void leave(app);
         const warning = app.shadowRoot!.querySelector("wt-unsaved-changes")!;
         await expect.poll(() => warning.open).toBe(true);
@@ -464,10 +449,11 @@ for (const locale of ["en-GB", "es-ES"] as const)
             .shadowRoot!.querySelector("button")!,
         );
         await expect.poll(() => warning.open).toBe(false);
-        await userEvent.click(cancel);
-        await expect
-          .poll(() => screen.shadowRoot!.querySelector("[data-test=save-settings]"))
-          .toBeNull();
+        expect(unload()).toBe(false);
+        await userEvent.fill(native, "/mnt/native-draft");
+        await screen.updateComplete;
+        await userEvent.click(field(screen, "cancel-edit").shadowRoot!.querySelector("button")!);
+        expect(native.value).toBe("/mnt/usb/waitron");
         expect(unload()).toBe(false);
       });
     }
@@ -485,20 +471,20 @@ it("a detached update cannot consume the next opening's archive registration", a
   await choose(app, "keep");
   expect(await pending).toBe("kept");
 });
-it("another caller enabling archives cannot hide or rebaseline this page's setup draft", async () => {
+it("another caller enabling archives cannot hide this page's setup draft, and Discard shows what the box holds", async () => {
   let status = off;
   const { app, screen, api } = await mount(off, { getBackupStatus: async () => status });
   await change(screen, "destination", "/mnt/draft");
   status = on;
   api.liveData.invalidate([{ type: "backup_status" }]);
-  await expect.poll(() => field(screen, "status").textContent).toContain("/mnt/usb/waitron");
+  await expect.poll(() => field(screen, "save-settings")).not.toBeNull();
   expect(field(screen, "destination")?.value).toBe("/mnt/draft");
   expect(unload()).toBe(true);
   const pending = leave(app);
   await choose(app, "discard");
   expect(await pending).toBe("proceeded");
   await screen.updateComplete;
-  expect(field(screen, "destination").value).toBe("");
+  expect(field(screen, "destination").value).toBe("/mnt/usb/waitron");
   expect(unload()).toBe(false);
 });
 
@@ -540,9 +526,7 @@ const folderOn = (screen: Screen) =>
 
 it("a stored folder and bucket open without warning; the folder switch warns, and Discard restores the switch and the bucket", async () => {
   const { app, screen } = await mount(folderAndBucket, { getStreamSettings: streamOn });
-  await expect.poll(() => field(screen, "edit-settings")).not.toBeNull();
   await new Promise((resolve) => setTimeout(resolve, 0));
-  await edit(screen);
   expect(field(screen, "archive-destination").value).toBe("custom-s3");
   expect(unload()).toBe(false);
   await setFolderOn(screen, false);
@@ -585,6 +569,7 @@ it("a folder typed and then switched off is no change, and a status read keeps i
   api.liveData.invalidate([{ type: "backup_status" }]);
   await expect.poll(() => getBackupStatus.mock.calls.length).toBeGreaterThan(reads);
   await expect.poll(() => field(screen, "retain-count").value).toBe("9");
+  expect(folderOn(screen)).toBe(false);
   await setFolderOn(screen, true);
   expect(field(screen, "destination").value).toBe("/mnt/kept");
 });
@@ -614,7 +599,7 @@ async function turnedOffElsewhere(
   await screen.updateComplete;
 }
 
-it("Cancel does not carry a hidden edited folder into Turn on backups", async () => {
+it("a folder typed and switched off again is not carried into Turn on backups", async () => {
   const getBackupStatus = vi.fn().mockResolvedValue(bucketOnly);
   const { screen } = await mount(bucketOnly, {
     getBackupStatus,
@@ -623,10 +608,6 @@ it("Cancel does not carry a hidden edited folder into Turn on backups", async ()
       return Promise.resolve(bucketOnlyOff);
     }),
   });
-  await click(screen, "edit-settings");
-  await expect
-    .poll(() => screen.shadowRoot!.querySelector("[data-test=save-settings]"))
-    .not.toBeNull();
   const folder = field(screen, "archive-folder-on");
   folder.dispatchEvent(
     new CustomEvent("wt-change", { detail: { checked: true }, bubbles: true, composed: true }),
@@ -638,10 +619,6 @@ it("Cancel does not carry a hidden edited folder into Turn on backups", async ()
   );
   await screen.updateComplete;
   expect(unload()).toBe(false);
-  await click(screen, "cancel-edit");
-  await expect
-    .poll(() => screen.shadowRoot!.querySelector("[data-test=edit-settings]"))
-    .not.toBeNull();
   await click(screen, "turn-off");
   await click(screen, "turn-off");
   await expect.poll(() => screen.shadowRoot!.querySelector("[data-test=apply]")).not.toBeNull();
@@ -652,20 +629,12 @@ it("Cancel does not carry a hidden edited folder into Turn on backups", async ()
   expect(field(screen, "destination").value).toBe("");
 });
 
-it("Cancel does not carry a hidden edited folder into Turn on backups after another device turns backups off", async () => {
+it("a folder typed and switched off again is not carried into Turn on backups after another device turns backups off", async () => {
   const getBackupStatus = vi.fn().mockResolvedValue(bucketOnly);
   const { screen, api } = await mount(bucketOnly, { getBackupStatus });
-  await click(screen, "edit-settings");
-  await expect
-    .poll(() => screen.shadowRoot!.querySelector("[data-test=save-settings]"))
-    .not.toBeNull();
   await setFolderOn(screen, true);
   await change(screen, "destination", "/tmp/x/cancelled");
   await setFolderOn(screen, false);
-  await click(screen, "cancel-edit");
-  await expect
-    .poll(() => screen.shadowRoot!.querySelector("[data-test=edit-settings]"))
-    .not.toBeNull();
   await turnedOffElsewhere(screen, api, getBackupStatus);
   await setFolderOn(screen, true);
   expect(field(screen, "destination").value).toBe("");
@@ -680,7 +649,7 @@ it("another device turning backups off fills Turn on backups from the stored set
   expect(unload()).toBe(false);
 });
 
-it("a stored-settings read keeps a Turn on backups draft the person changed", async () => {
+it("a stored-settings read keeps what the person changed in a Turn on backups draft, and fills in the rest", async () => {
   const getBackupStatus = vi.fn().mockResolvedValue(bucketOnlyOff);
   const { screen, api } = await mount(bucketOnlyOff, { getBackupStatus });
   await expect.poll(() => field(screen, "archive-bucket-name")?.value).toBe("copies");
@@ -691,10 +660,36 @@ it("a stored-settings read keeps a Turn on backups draft the person changed", as
     revision: "99999999-2222-4333-8444-555555555555",
     retention: { count: 9, days: 30 },
     keyFingerprint: "synthetic-fingerprint-9",
+    backupStatus: { configured: true, destinations: [place("bucket")] },
   });
   api.liveData.invalidate([{ type: "backup_status" }]);
-  await expect.poll(() => field(screen, "status").textContent).toContain("synthetic-fingerprint-9");
+  await expect.poll(() => field(screen, "place-bucket")).not.toBeNull();
   await screen.updateComplete;
   expect(field(screen, "archive-bucket-name").value).toBe("typed");
-  expect(field(screen, "retain-count").value).toBe("7");
+  expect(field(screen, "retain-count").value).toBe("9");
+});
+
+it("a status read leaves an open unsaved-changes question open, and the next one after Keep is taken", async () => {
+  const getBackupStatus = vi.fn().mockResolvedValue(on);
+  const { app, screen, api } = await mount(on, { getBackupStatus });
+  await change(screen, "destination", "/mnt/changed");
+  const pending = leave(app);
+  const warning = app.shadowRoot!.querySelector("wt-unsaved-changes")!;
+  await expect.poll(() => warning.open).toBe(true);
+  const readAgain = async () => {
+    const reads = getBackupStatus.mock.calls.length;
+    api.liveData.invalidate([{ type: "backup_status" }]);
+    await expect.poll(() => getBackupStatus.mock.calls.length).toBeGreaterThan(reads);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await screen.updateComplete;
+    await app.updateComplete;
+  };
+  getBackupStatus.mockResolvedValue({ ...on, retention: { count: 9, days: 40 } });
+  await readAgain();
+  expect(warning.open).toBe(true);
+  await choose(app, "keep");
+  expect(await pending).toBe("kept");
+  await readAgain();
+  expect(field(screen, "retain-count").value).toBe("9");
+  expect(field(screen, "destination").value).toBe("/mnt/changed");
 });

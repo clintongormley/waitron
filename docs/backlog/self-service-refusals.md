@@ -775,6 +775,11 @@ After a save whose reload fails with such a code, the line under the status no l
 generic fallback: it says when the box tries again, or stops when the status line already explains
 the failed load.
 
+2026-12-26 (A2372): the status line is gone. An amber notice over the form says that the saved settings
+could not be used, or that the backup key is missing or too short, and **What the box recorded** beside
+it gives the cause. After a save the box could not load, the message above the buttons gives the cause
+where the dashboard has words for it.
+
 **Still open:** correction when a host/key refusal persists after replacement — explaining or
 reconciling key numbers, restoring an old credentials key, and rewriting the record. Do not replace
 recovery keys or discard backup files just because settings cannot be read.

@@ -34,19 +34,19 @@ Per obrir el restaurant de debò amb la configuració amb què has practicat, se
 
 ## Còpies de seguretat programades {#archives}
 
-A **Còpies de seguretat**, obre **Còpia programada** per triar on i quan es fan les còpies. Si tries **Una carpeta d’aquest servidor**, escriu el camí complet. La carpeta de l’exemple, `/var/lib/waitron/backups`, és al mateix servidor. Si falla el disc, també perdràs la còpia. Tria l’emmagatzematge fora del servidor o Waitron Cloud per tenir una còpia en un altre lloc.
+A **Còpies de seguretat**, obre **Còpia programada** per triar on i quan es fan les còpies. En un servidor nou, la pàgina proposa **Una carpeta d’aquest servidor** amb `/var/lib/waitron/backups`, la carpeta de còpies del mateix servidor. Per fer servir una altra carpeta, escriu-ne el camí complet. Si falla el disc del servidor, també perdràs la còpia. Tria l’emmagatzematge fora del servidor o Waitron Cloud per tenir una còpia en un altre lloc.
 
-Per a **Emmagatzematge compatible amb S3**, omple «Nom del contenidor», «Regió», «Identificador de la clau d’accés» i «Clau d’accés secreta» amb les dades del proveïdor. Si cal, omple **Adreça (deixa-la en blanc per a Amazon S3)** o **Carpeta (opcional)**. Pots triar només l’emmagatzematge o combinar-lo amb la carpeta del servidor.
+Per a **Emmagatzematge compatible amb S3**, omple «Nom del contenidor», «Regió», «Identificador de la clau d’accés» i «Clau d’accés secreta» amb les dades del proveïdor. Si cal, omple **Adreça (en blanc per a Amazon S3)** o **Carpeta (opcional)**. Pots triar només l’emmagatzematge o combinar-lo amb la carpeta del servidor.
 
-Tria els dies i l’hora, quantes còpies vols conservar i quina antiguitat màxima poden tenir. Si prefereixes que el servidor triï l’hora, mantén l’opció **Deixa que ho decideixi el servidor (després del tancament i dels informes del dia)**. Després tria **Activa les còpies**.
+Tria els dies i l’hora, quantes còpies vols conservar i quina antiguitat màxima poden tenir. Si prefereixes que el servidor triï l’hora, mantén l’opció **Després del tancament**, que fa la còpia després del tancament i dels informes del dia. Després tria **Activa les còpies**.
 
-Si no s’ha pogut carregar la configuració desada i veus **Activa les còpies**, torna a triar aquesta opció per tornar-ho a provar.
+Si el missatge de sobre dels botons indica que el servidor no ha pogut carregar els ajustos nous i pots triar **Activa les còpies**, torna a triar aquesta opció per tornar-ho a provar.
 
 Si pots triar **Waitron Cloud**, les còpies fan servir la connexió del servidor a Cloud. Waitron Cloud pot llegir les vendes, les dades del personal i dels clients, les reserves i les notes d’al·lèrgies d’aquestes còpies, perquè conserva la clau de la base de dades. Tria **Cada dia** perquè Cloud pugui rebre les còpies segons l’horari del local. Waitron Cloud decideix quan caduquen les còpies antigues que conserva.
 
-Un cop activades les còpies, tria **Canvia la destinació o la programació** a la pàgina **Còpia programada** per ajustar-les i després **Desa els canvis**. A **Còpies de seguretat**, comprova la primera línia i l’hora de cada fila, i resol els errors que hi apareguin.
+Un cop activades les còpies, canvia el que et calgui a la pàgina **Còpia programada** i tria **Desa els canvis**, o tria **Cancel·la** per tornar als ajustos desats. La part superior de la pàgina mostra quan es va desar l’última còpia a cada destinació i, a sota, qualsevol error i el motiu. A **Còpies de seguretat**, comprova la primera línia i l’hora de cada fila, i resol els errors que hi apareguin.
 
-Si Cloud deixa d’estar disponible, obre **Còpia programada**, tria **Canvia la destinació o la programació** i després **Treu Waitron Cloud**. Mantén seleccionada una carpeta o l’opció d’emmagatzematge fora del servidor i desa els canvis.
+Si Cloud deixa d’estar disponible, obre **Còpia programada** i tria **Treu Waitron Cloud**. Mantén seleccionada una carpeta o l’opció d’emmagatzematge fora del servidor i desa els canvis.
 
 ## Descarrega una còpia de seguretat {#download}
 

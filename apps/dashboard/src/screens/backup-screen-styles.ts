@@ -1,3 +1,4 @@
+import { cardFrameStyles } from "@waitron/ui";
 import { css } from "lit";
 
 export const backupScreenStyles = css`
@@ -11,11 +12,6 @@ export const backupScreenStyles = css`
   .parent-link + .title {
     margin-block-end: var(--wt-space-5);
   }
-  h2 {
-    margin: var(--wt-space-6) 0 var(--wt-space-2);
-    font-size: var(--wt-font-size-md);
-    color: var(--wt-color-text);
-  }
   .card,
   .form {
     display: flex;
@@ -25,68 +21,82 @@ export const backupScreenStyles = css`
   .card {
     max-width: var(--wt-form-max-width);
   }
-  .read-failed {
-    margin-block: var(--wt-space-4);
-  }
   .recovery-pack {
     /* The desktop row needs room for the full Spanish action labels. */
     max-width: calc(var(--wt-form-max-width) * 1.6);
   }
-  .status {
-    padding: var(--wt-space-3);
-    background: var(--wt-color-surface);
-    border: 1px solid var(--wt-color-border);
-    border-radius: var(--wt-radius-md);
+  .page {
     display: grid;
-    gap: var(--wt-space-1);
+    gap: var(--wt-space-5);
+    max-inline-size: calc(var(--wt-form-max-width) * 11 / 9);
   }
-  .status:has(+ .form-message, + [data-test="reload-failed"]) {
-    margin-block-end: 0;
+  .page > * {
+    min-inline-size: 0;
   }
-  .card > .form-message,
-  [data-test="reload-failed"] > .form-message {
-    --wt-form-message-margin: var(--wt-space-1) 0 0;
-  }
-  .status dt {
-    color: var(--wt-color-text-muted);
-    font-size: var(--wt-font-size-sm);
-  }
-  .status dd {
-    margin: 0 0 var(--wt-space-2);
+  .box {
+    ${cardFrameStyles}
+    --wt-field-max-width: none;
     color: var(--wt-color-text);
   }
-  .on {
-    color: var(--wt-color-primary-text);
-    font-weight: var(--wt-font-weight-bold);
+  .box > p {
+    margin: 0;
   }
-  .off,
-  .stale {
-    color: var(--wt-color-danger);
+  .box > .form-message {
+    --wt-form-message-margin: 0 0 var(--wt-space-3);
   }
-  .status > div {
-    display: contents;
+  .places > .rows {
+    margin-block-start: calc(-1 * var(--wt-space-3));
   }
-  .line {
-    display: block;
+  .stopped {
+    padding: var(--wt-space-4);
   }
-  .evidence-open {
-    display: inline-block;
-    margin-top: var(--wt-space-2);
+  .places wt-menu-row {
+    --wt-menu-row-padding-end: var(--wt-space-4);
   }
-  .field-label {
-    display: block;
-    margin-bottom: var(--wt-space-1);
-    font-size: var(--wt-font-size-sm);
-    color: var(--wt-color-text-muted);
+  .places .under {
+    margin-block-start: calc(1px - var(--wt-space-2));
   }
-  .hint {
-    color: var(--wt-color-text-muted);
-    font-size: var(--wt-font-size-sm);
+  .rows > .entry:first-child::before {
+    border: 0;
   }
-  .location {
-    display: block;
+  #backup-body {
+    padding-block-end: calc(var(--wt-space-4) + var(--wt-space-3));
+  }
+  .form {
+    padding-block-start: var(--wt-space-1);
+    margin-block-end: calc(-1 * var(--wt-space-2));
+  }
+  /* The row's own space above its buttons stays out of the form's gap. Taken from the field, since a
+     negative margin on the row would let it be held above the form. */
+  .form > :has(+ wt-form-actions) {
+    margin-block-end: calc(-1px - var(--wt-space-2));
+  }
+  .box > .form + * {
+    margin-block-start: calc(var(--wt-space-3) * 2);
+  }
+  .form > wt-form-actions {
+    --wt-form-message-margin: calc(1px + var(--wt-space-2) + var(--wt-space-4) - var(--wt-space-3))
+      0 var(--wt-space-3);
+  }
+  .form + .form-message {
+    --wt-form-message-margin: calc(var(--wt-space-3) * 2) 0 var(--wt-space-3);
+  }
+  .form h2 {
+    margin: var(--wt-space-2) 0 0;
+    font-size: var(--wt-font-size-md);
     color: var(--wt-color-text);
-    overflow-wrap: anywhere;
+  }
+  .form h2:first-child {
+    margin-block-start: calc(-1 * var(--wt-space-1));
+  }
+  .unusable {
+    display: grid;
+    gap: var(--wt-space-3);
+    justify-items: start;
+  }
+  .unusable > wt-banner {
+    justify-self: stretch;
+    border-radius: var(--wt-radius-md);
   }
   .weekdays {
     display: flex;
@@ -101,8 +111,14 @@ export const backupScreenStyles = css`
   }
   .turn-off-actions {
     display: flex;
+    justify-content: space-between;
+    align-items: end;
     gap: var(--wt-space-2);
-    align-items: center;
-    flex-wrap: wrap;
+  }
+  p + .turn-off-actions {
+    margin-block-start: var(--wt-space-3);
+  }
+  .turn-off-actions > wt-button:only-child {
+    margin-inline-start: calc(-1 * var(--wt-space-4));
   }
 `;

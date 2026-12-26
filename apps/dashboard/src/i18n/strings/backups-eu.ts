@@ -62,7 +62,6 @@ export const basqueBackups = {
     "{menu} kartan, {dish} platerak {draft} balio du zirriborroan eta {live} argitaratutako kartan.",
   "backup.configuration.request_error": "Ezin izan dira ezarpenak esportatu.",
   "backup.configuration.too_large": "Esportatutako ezarpenek 64 MB baino gehiago hartzen dute.",
-  "backup.status.state": basqueSignInAndShell["nav.backup"],
   "backup.run_now": "Egin kopia orain",
   "backup.download.preparing": "Fitxategia prestatzen…",
   "backup.download.leave":
@@ -86,36 +85,16 @@ export const basqueBackups = {
     "Ez da fitxategia prestatu, segurtasun-kopien ezarpenak aldatu direlako.",
   "backup.download.refused.box_restarted":
     "Waitron zerbitzaria berrabiarazi egin da segurtasun-kopiaren fitxategia prest egon aurretik.",
-  "backup.status.on": "Aktibatuta",
-  "backup.status.off": "Desaktibatuta",
-  "backup.status.last": "Azken segurtasun-kopia",
-  "backup.status.never": "Oraindik ez da segurtasun-kopiarik egin",
-  "backup.status.stale": "zaharkituta",
-  "backup.status.fresh": "egunean",
-  "backup.status.fingerprint": "Segurtasun-kopien gakoaren hatz-marka",
-  "backup.status.rotated": "Gakoaren azken aldaketa",
-  "backup.status.archive_current": "Uneko gakoarekin egindako kopia",
-  "backup.status.archive_yes": "bai",
-  "backup.status.archive_no": "oraindik ez",
   "backup.status.not_primary":
     "Segurtasun-kopien ezarpenak Waitron zerbitzari nagusian soilik alda daitezke.",
-  "backup.status.stored_off": "Desaktibatuta · Gordetako helmuga mantenduko da",
-  "backup.status.load_failed":
-    "Segurtasun-kopiak desaktibatuta daude, ezin direlako gordetako ezarpenak erabili.",
   "backup.reload_failed_after_save":
     "Ezarpenak gorde dira, baina Waitron zerbitzariak ezin izan ditu kargatu.",
   "backup.reload_failed_retry":
     "Waitron zerbitzaria berriro saiatuko da hurrengo abioan eta programatutako kopiak aktibatu, aldatu edo desaktibatzen diren bakoitzean.",
   "backup.destination.local": "Zerbitzari honetan",
-  "backup.destination.off_box": "Zerbitzaritik kanpo",
-  "backup.destination.stored": "Uneko gakoarekin gorde da kopia bat",
-  "backup.destination.failed": "Helmuga honetako azken kopiak huts egin du",
-  "backup.destination.unreadable": "Ezin izan da helmuga hau egiaztatu",
   "backup.destination.prune_failed": "Ezin izan dira helmuga honetako kopia zaharrak ezabatu",
-  "backup.destination.title": "Non gorde segurtasun-kopiak",
+  "backup.destination.title": "Non",
   "backup.destination.label": "Segurtasun-kopien karpeta",
-  "backup.destination.folder_help":
-    "Idatzi bide-izen osoa. Waitron zerbitzari honen diskoan gordetako kopiak galdu egingo dira diskoak huts egiten badu.",
   "backup.destination.bucket": "Zerbitzaritik kanpoko biltegiratzea",
   "backup.destination.bucket_none": "Bat ere ez",
   "backup.destination.nothing_chosen": "Aukeratu segurtasun-kopien helmuga.",
@@ -123,14 +102,11 @@ export const basqueBackups = {
   "backup.destination.remove_cloud": "Kendu Waitron Cloud",
   "backup.destination.choice_cloud": "Waitron Cloud",
   "backup.destination.choice_custom": "S3rekin bateragarria den biltegiratzea",
-  "backup.destination.prefix_hint":
-    "Leheneratu ondoren, aukeratu karpeta berri bat kopia zaharrak mantentzeko.",
-  "backup.destination.secret_keep": "Utzi hutsik gordetako gako sekretua mantentzeko.",
+  "backup.destination.secret_keep": "Utzi hutsik ez aldatzeko.",
   "backup.destination.secret_needed":
     "Biltegia edo sarbide-gakoa aldatu da. Idatzi sarbide-gako sekretua.",
   "backup.destination.secret_characters":
     "Erabili azenturik gabeko letrak, zenbakiak, zuriuneak eta teklatuko oinarrizko ikurrak soilik. Ez erabili zuriunerik hasieran edo amaieran, ezta komatxo bakunik ere (').",
-  "backup.destination.stream_location": "Hemen gordeko dira segurtasun-kopiak",
   "backup.destination.folder_required": "Adierazi segurtasun-kopiak gordetzeko karpeta.",
   "backup.destination.folder_scratch_refused":
     "Karpeta hau {folder} karpetaren barruan dago eta Waitron zerbitzariak abioan hustu egiten du azken hori.",
@@ -139,7 +115,6 @@ export const basqueBackups = {
     "Karpetaren bide-izena osatu gabe dago edo ez da / ikurrarekin hasten.",
   "backup.destination.folder_refused":
     "Karpetaren bide-izenak ezin du tabulaziorik, lerro-jauzirik edo bestelako kontrol-karaktererik izan.",
-  "backup.archive_test.timed_out": "Biltegiak denbora gehiegi behar izan du erantzuteko.",
   "backup.archive_test.read_mismatch":
     "Irakurritako proba-fitxategia ez dator bat idatzitakoarekin.",
   "backup.archive_test.not_listed":
@@ -243,14 +218,13 @@ export const basqueBackups = {
     "Ez dira ordezko Waitron zerbitzariko kopia zaharrak ezabatzen ari",
   "backup.fault.first_start_failed.first":
     "Waitron zerbitzari honek ezin izan du bere konfigurazioa amaitu datuak leheneratu ondoren",
-  "backup.schedule.title": "Noiz egin segurtasun-kopiak",
+  "backup.schedule.title": "Noiz",
   "backup.schedule.days": "Egunak",
   "backup.schedule.days_daily": "Egunero",
   "backup.schedule.use_daily": "Egin kopia egunero",
   "backup.schedule.days_pick": "Aukeratu egunak",
   "backup.schedule.time": "Ordua",
-  "backup.schedule.time_auto":
-    "Utzi Waitron zerbitzariari aukeratzen (itxi eta eguneko txostenak egin ondoren)",
+  "backup.schedule.time_auto": "Itxi ondoren",
   "backup.schedule.time_fixed": "Ordu jakin batean",
   "backup.schedule.at": "Eguneko ordua",
   "backup.schedule.at_required": "Adierazi eguneko ordu bat.",
@@ -258,11 +232,9 @@ export const basqueBackups = {
   "backup.retention.days": "Ezabatu adin hau gainditzen duten kopiak (egunetan)",
   "backup.retention_invalid": "Idatzi 1 edo handiagoa den zenbaki oso bat.",
   "backup.apply": "Aktibatu segurtasun-kopiak",
-  "backup.edit.button": "Aldatu helmuga edo ordutegia",
-  "backup.edit.title": "Aldatu kopien ezarpenak",
   "backup.edit.save": "Gorde aldaketak",
   "backup.edit.cancel": "Utzi",
-  "backup.turn_off.button": "Desaktibatu programatutako kopiak",
+  "backup.turn_off.button": "Desaktibatu",
   "backup.turn_off.confirm": "Programatutako kopiak desaktibatu nahi dituzu?",
   "backup.turn_off.explain":
     "Programatutako kopiak eten egingo dira. Gordetako helmuga, zifratze-gakoa eta gordetako kopia guztiak mantenduko dira.",
@@ -293,7 +265,7 @@ export const basqueBackups = {
   "stream.status.last": "Berretsitako azken kopia",
   "stream.status.never": "Oraindik bat ere ez",
   "stream.status.bucket_check": "Segurtasun-kopien kokapenaren egiaztapena",
-  "stream.form.endpoint": "Konexio-helbidea (utzi hutsik Amazon S3rako)",
+  "stream.form.endpoint": "Helbidea (hutsik Amazon S3rako)",
   "stream.form.region": "Eskualdea",
   "stream.form.bucket": "Edukiontziaren izena",
   "stream.form.prefix": "Karpeta (aukerakoa)",

@@ -1834,14 +1834,6 @@ describe("regional backup and box alerts", () => {
     expect(alertMessage("backup.stream_stopped", { reason: "unknown" }, locale)).toBe(lead);
   });
 
-  it.each(["en", "es", "ca-ES", "ca-ES-valencia"] as const)(
-    "uses the same unusable settings wording in %s",
-    (locale) => {
-      const code = "backup.archive_settings_unusable";
-      expect(alertMessage(code, {}, locale)).toBe(codeMessage(code, locale));
-    },
-  );
-
   it.each(["ca-ES", "ca-ES-valencia"] as const)("names the disk space page in %s", (locale) => {
     expect(alertMessage("storage.space_low", { freeBytes: 500_000_000 }, locale)).toContain(
       t("nav.box_status", locale),

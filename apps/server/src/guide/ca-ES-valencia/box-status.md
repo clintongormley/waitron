@@ -224,8 +224,8 @@ Conserva les vendes, la configuració i les còpies de seguretat. Quan acaba, ve
 ha alliberat. Mentres hi ha una còpia en curs, **Allibera** deixa intacta la carpeta de treball,
 incloses les restes de còpies interrompudes. La pàgina indica que no compta estos fitxers.
 
-A **Espai al disc** pots veure què omple el disc. A **Còpies de seguretat** pots triar quants
-arxius vols conservar. Per a deixar-ho com estava, ix sense canviar res. Conserva la base de
+A **Espai al disc** pots veure què omple el disc. A **Còpies de seguretat**, obri **Còpia programada** per a triar quantes
+còpies vols conservar. Per a deixar-ho com estava, ix sense canviar res. Conserva la base de
 dades, la clau de xifratge i les còpies guardades.
 
 Abans de fer una còpia, si falta espai, el servidor pot eliminar les còpies més antigues del

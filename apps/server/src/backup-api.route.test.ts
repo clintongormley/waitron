@@ -1495,6 +1495,29 @@ describe("backup admin routes", () => {
     await expect(readFile(join(sc.stateDir, "backup.env"), "utf8")).rejects.toThrow();
   }, 60_000);
 
+  it.each([
+    ["missing", undefined],
+    ["left empty", { count: "", days: "" }],
+    ["one missing", { count: 60 }],
+  ])("a save with its limits %s is refused, never filled in by the box", async (_, retention) => {
+    const sc: Scenario = { stateDir: await makeStateDir(), base: {}, role: "primary" };
+    const app = buildApp(makeSupervisor(sc), sc.stateDir);
+    const res = await app.request("/api/backup/apply", {
+      method: "POST",
+      headers: { cookie: await login(app), "content-type": "application/json" },
+      body: JSON.stringify({
+        destinations: [{ kind: "local-fs", dir: makeDestDir() }],
+        schedule: DAILY_AT_0330,
+        retention,
+      }),
+    });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({
+      error: { code: "backup.request_invalid", params: { field: "retention" } },
+    });
+    expect(await readSealed()).toBeNull();
+  });
+
   it("an apply while another reload is in flight saves, and answers the reload's code", async () => {
     // The routes wait for each other, so the reload holding the latch is one started on the
     // supervisor directly. A gated `buildConfig` parks it inside its critical section, so the apply

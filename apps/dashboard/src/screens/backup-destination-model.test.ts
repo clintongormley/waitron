@@ -3,8 +3,8 @@ import type { BackupDestinationView, BackupStatusView } from "../api/backup-api.
 import {
   EMPTY_CUSTOM,
   destinationsBody,
+  keepsHeldSecret,
   openingDestinations,
-  streamLocation,
 } from "./backup-destination-model.js";
 
 const stream = {
@@ -49,10 +49,10 @@ const otherCustom = {
 };
 
 describe("openingDestinations", () => {
-  it("opens a fresh box with the folder on, empty, and no bucket", () => {
+  it("opens a fresh box with the folder on, a folder suggested, and no bucket", () => {
     expect(openingDestinations(status([]))).toEqual({
       folderOn: true,
-      folder: "",
+      folder: "/var/lib/waitron/backups",
       bucket: "none",
       custom: EMPTY_CUSTOM,
     });
@@ -126,6 +126,15 @@ const customEntry = {
   secretAccessKey: " s3cret ",
 };
 
+describe("keepsHeldSecret", () => {
+  it("reads spaces typed round a field as the same bucket, on either side", () => {
+    const trimmed = { ...otherCustom, endpoint: "https://s3.other.test" };
+    expect(keepsHeldSecret(typed, trimmed)).toBe(true);
+    expect(keepsHeldSecret(trimmed, typed)).toBe(true);
+    expect(keepsHeldSecret(typed, { ...trimmed, region: "eu-west-1" })).toBe(false);
+  });
+});
+
 describe("destinationsBody", () => {
   it("sends the folder alone, trimmed, when only the folder is on", () => {
     expect(destinationsBody(true, "  /srv/backups  ", "none", typed)).toEqual([
@@ -159,12 +168,5 @@ describe("destinationsBody", () => {
     ).toEqual([
       { kind: "custom-s3", region: "us-east-1", bucket: "other", accessKeyId: "AKOTHER" },
     ]);
-  });
-});
-
-describe("archive folder display", () => {
-  it("shows the selected bucket and folder without a venue suffix", () => {
-    expect(streamLocation({ bucket: "nightly", prefix: "/copies/" })).toBe("nightly/copies/");
-    expect(streamLocation({ bucket: "nightly", prefix: "" })).toBe("nightly/");
   });
 });
