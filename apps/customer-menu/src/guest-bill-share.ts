@@ -55,7 +55,9 @@ export class GuestBillShare extends LitElement {
       .code svg {
         inline-size: 100%;
       }
+      /* The gap gives the red line all of its 12 px below; the sheet's padding, 12 of its 16 above. */
       .foot {
+        --wt-form-message-margin: calc(var(--wt-space-4) - var(--wt-space-3)) 0 0;
         gap: var(--wt-space-3);
         inline-size: 100%;
       }

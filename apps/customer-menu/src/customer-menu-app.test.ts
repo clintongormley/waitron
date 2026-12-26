@@ -7160,7 +7160,7 @@ function sharedBill(visit: () => Response | Promise<Response>) {
   vi.spyOn(PerformanceNavigationTiming.prototype, "type", "get").mockReturnValue("navigate");
   onTestFinished(() => {
     vi.restoreAllMocks();
-    for (const kind of ["visit", "bill"]) sessionStorage.removeItem(`guest-${kind}:${link}`);
+    sessionStorage.clear();
   });
   const bills = [
     { billId: "first", number: 1, name: "Alex" },
@@ -7241,11 +7241,7 @@ it("returns from the payment page to a shared bill", async () => {
     ["guest-payment:" + paymentId]: location.pathname + back,
   };
   for (const [key, value] of Object.entries(saved)) sessionStorage.setItem(key, value);
-  onTestFinished(() => {
-    for (const key of Object.keys(saved)) sessionStorage.removeItem(key);
-  });
-  const main = document.createElement("main");
-  main.id = "customer-menu";
+  const main = Object.assign(document.createElement("main"), { id: "customer-menu" });
   const data = document.createElement("script");
   data.type = "application/json";
   data.id = "customer-menu-data";

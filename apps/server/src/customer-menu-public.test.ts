@@ -1913,9 +1913,11 @@ it("exchanges a code and refreshes only the current party summary without taking
   await seedWorkingOrder(db, { id: second, partyId, billNumber: 2 });
   const refreshed = await choose(billId);
   expect(refreshed.status).toBe(200);
-  expect(await refreshed.json()).toMatchObject({
+  const off = await refreshed.json();
+  expect(off.bill).not.toHaveProperty("link");
+  expect(off).toMatchObject({
     ordering: { state: "menu_only" },
-    bill: { billId, owed: "0.00", link: expect.any(String) },
+    bill: { billId, owed: "0.00" },
     bills: [{ billId }, { billId: second }],
     call: "none",
     askGuests: false,
@@ -2412,9 +2414,8 @@ it("serves the table page for a bill link and collection for an order key", asyn
     const app = cloudApp(build, { ...view, ordering: { ...ordering, collection: offered } });
     const page = await ask(app, "/_order/o/" + link);
     expect(page.status).toBe(200);
-    expect(page.headers.get("x-robots-tag")).toBe("noindex");
-    expect(page.headers.get("referrer-policy")).toBe("no-referrer");
-    expect(page.headers.get("cache-control")).toBe("no-store");
+    const told = ["x-robots-tag", "referrer-policy", "cache-control"];
+    expect(told.map((h) => page.headers.get(h))).toEqual(["noindex", "no-referrer", "no-store"]);
     const body = await page.text();
     expect(body).toContain('"order":{"place":"garden","label":"Garden","visit":true');
     expect(body).not.toContain(link);

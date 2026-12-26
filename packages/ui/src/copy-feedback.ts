@@ -24,6 +24,10 @@ export class CopyFeedback implements ReactiveController {
   /** Answers undefined when `clear` was called first. */
   async copy(text: string, target = ""): Promise<boolean | undefined> {
     const generation = this.#generation;
+    if (this.#result?.copied === false) {
+      this.#result = undefined;
+      this.host.requestUpdate();
+    }
     let copied = true;
     try {
       await navigator.clipboard.writeText(text);

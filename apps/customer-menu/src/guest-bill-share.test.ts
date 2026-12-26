@@ -76,17 +76,6 @@ it("copies, says Copied for two seconds, and reports a failed copy", async () =>
   expect(page.getByText("Could not copy.").query()).toBeNull();
 });
 
-it("tries again after the QR drawing fails to load", async () => {
-  vi.mocked(qrSvg).mockThrowOnce(new TypeError("Failed to fetch"));
-  await openSharedBill();
-  await share.click();
-  await expect.element(failed).toBeVisible();
-  expect(code.query()).toBeNull();
-  await page.getByRole("button", { name: "Try again" }).click();
-  await expect.element(code).toBeVisible();
-  expect(failed.query()).toBeNull();
-});
-
 it("closes when the bill closes or another opens, and returns the focus", async () => {
   const customer = await openSharedBill();
   await share.click();
@@ -121,7 +110,12 @@ it("fits the whole code on a phone held sideways", async () => {
   await page.viewport(667, 375);
   await expect.element(code).toBeInViewport({ ratio: 1 });
   await page.getByRole("button", { name: "Copy link" }).click();
-  await expect.element(page.getByText("Could not copy.")).toBeInViewport({ ratio: 1 });
+  const line = page.getByText("Could not copy.");
+  await expect.element(line).toBeInViewport({ ratio: 1 });
+  const red = line.element().closest<HTMLElement>(".form-message")!;
+  const box = (el: Element) => el.getBoundingClientRect();
+  const above = box(red).top - box(red.parentElement!).top;
+  expect([above, box(red.nextElementSibling!).top - box(red).bottom]).toEqual([4, 12]);
   code.element().scrollIntoView({ block: "center" });
   await expect.element(code).toBeInViewport({ ratio: 1 });
   await page.viewport(480, 224);

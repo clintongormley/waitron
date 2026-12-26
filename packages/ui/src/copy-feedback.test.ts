@@ -35,15 +35,16 @@ it("says a target is copied for two seconds from its last copy", async () => {
   expect(requestUpdate).toHaveBeenCalledOnce();
 });
 
-it("reports a failed copy until the next one", async () => {
+it("reports a failed copy until the next one starts", async () => {
   const copies = new CopyFeedback(host);
   write.mockRejectedValueOnce(new Error("denied"));
   expect(await copies.copy("text")).toBe(false);
   expect(requestUpdate).toHaveBeenCalledOnce();
   vi.advanceTimersByTime(2000);
   expect(copies.copied()).toBe(false);
-  await copies.copy("text");
-  expect(copies.copied()).toBe(true);
+  const again = copies.copy("text");
+  expect([copies.copied(), requestUpdate.mock.calls.length]).toEqual([undefined, 2]);
+  expect([await again, copies.copied()]).toEqual([true, true]);
 });
 
 it("forgets a copy, and one still running, when cleared or its host goes", async () => {
@@ -53,7 +54,6 @@ it("forgets a copy, and one still running, when cleared or its host goes", async
   expect(copies.copied()).toBeUndefined();
   const late = copies.copy("text");
   copies.hostDisconnected();
-  expect(await late).toBeUndefined();
-  expect(copies.copied()).toBeUndefined();
+  expect([await late, copies.copied()]).toEqual([undefined, undefined]);
   expect(vi.getTimerCount()).toBe(0);
 });

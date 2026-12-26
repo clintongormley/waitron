@@ -6600,12 +6600,15 @@ cancel a dish not yet started, whoever ordered it. The link stops opening when t
 when it is cancelled and any money on it has been given back, when the party's table is finished,
 when the code of the table the first phone scanned is replaced (even if the bill has since moved),
 or when twelve hours have passed since the first phone's scan; a paid bill that staff reopen within
-that time opens again. A pass already made from the link does not end with the bill; once that code
+that time opens again. While table ordering is Off in the area the bill sits in now, the phone gets
+no link and an earlier one does not open; both work again once it is on (owner, 2026-12-26: "show qr
+code shouldn't be available if order-from-table is disabled"). An area that is only closed for now
+still shares. A pass already made from the link does not end with the bill; once that code
 is replaced, it reaches at most bills its own phone ordered from. When the phone sends
 `/_order/api/visits` a link that does not open, ended or made up, the answer is 401 `pass.invalid`,
 so a guess learns nothing. The link travels with the bill when the phone opens a link, reads its
-table, calls a waiter or asks for the bill, unless the bill is paid or that code was replaced. The
-replies to an order and to a dish change leave it out (`tableReads` in
+table, calls a waiter or asks for the bill, unless the bill is paid, that code was replaced or table
+ordering is Off. The replies to an order and to a dish change leave it out (`tableReads` in
 `apps/server/src/customer-menu-public-view.ts`), because the box saves those replies and a saved
 link would still work.
 Cases: `apps/server/src/guest-bill-link.test.ts`.

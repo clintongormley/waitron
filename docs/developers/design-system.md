@@ -2328,7 +2328,7 @@ last copy went. It draws nothing: the screen supplies the button, the words, the
 - `copy(text, target)` answers `true`, or `false` when the browser refuses or has no clipboard. It
   answers `undefined` when `clear()` ran, or the host left the page, before the browser answered.
 - `copied(target)` is `true` for two seconds after a copy, and `false` after a failed one until the
-  next copy or `clear()`. Otherwise it is `undefined`.
+  next copy starts or `clear()` runs. Otherwise it is `undefined`.
 - `target` names the button on a screen with several, and can be left out where there is one. Only
   the latest result is kept, so a copy from one button ends what the other says.
 - `clear()` forgets the result, as when the text changes. It does not redraw the host.

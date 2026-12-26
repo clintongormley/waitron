@@ -202,7 +202,8 @@ and **Resume collection orders**. Guests at tables can still order from their ph
 - A phone stays with its bill when the bill moves, joins or merges. It ends when the bill is paid and the
   table is finished.
 - **26 December 2026 · A2457.** A guest with an unpaid bill open can share it by QR code or link. Another phone opens
-  that bill without being asked which is theirs. How long the link works:
+  that bill without being asked which is theirs. While the area's table ordering is Off, a bill cannot be shared and
+  its link does not open (owner, 26 December 2026). How long the link works:
   [conventions-data.md](../../developers/conventions-data.md#one-database-per-environment). A waiter's code for one
   bill is part 2.
 

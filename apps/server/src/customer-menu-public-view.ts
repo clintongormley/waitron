@@ -591,8 +591,9 @@ function tableReads(db: Database, now: () => Date, ring: KeyRing, options: Table
     if (result.error !== undefined) return result;
     const { replaced, table } = result;
     const { bill } = table;
-    if (!bill || replaced || table.bills.some((b) => b.billId === bill.billId && b.paid))
-      return { table };
+    const paid = table.bills.some((b) => b.billId === bill?.billId && b.paid);
+    // With a bill, `menu_only` means the area's table ordering is Off, not that the area is closed.
+    if (!bill || replaced || paid || table.ordering.state === "menu_only") return { table };
     const [tx, pass, at] = args;
     const link = await billLink(tx, ring, pass, bill.billId, at.getTime());
     return { table: { ...table, bill: { ...bill, ...(typeof link === "string" && { link }) } } };
@@ -614,7 +615,8 @@ function tableReads(db: Database, now: () => Date, ring: KeyRing, options: Table
         if ("error" in opened) return null;
         const { pass, endsAt, billId } = opened;
         const result = await read(tx, pass, at, billId, language);
-        return "error" in result ? null : { pass, endsAt, table: result.table };
+        if ("error" in result || !result.table.bill || !("link" in result.table.bill)) return null;
+        return { pass, endsAt, table: result.table };
       }),
     call: (pass: string, what: "waiter" | "bill", billId?: string, language?: string) =>
       withTransaction(db, (tx) => read(tx, pass, now(), billId, language, what)),

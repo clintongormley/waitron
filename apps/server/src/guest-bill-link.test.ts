@@ -58,11 +58,13 @@ beforeEach(async () => {
   v = await setupPartyVenue(suite.db);
 });
 
+function ok<T extends object | string>(result: T) {
+  if (typeof result === "object" && "error" in result) throw new Error(String(result.error));
+  return result as Exclude<T, { error: unknown }>;
+}
 async function scan(tableId: string) {
   const code = (await run((tx) => tableCodes(tx, ring, false))).get(tableId)!;
-  const visit = await run((tx) => openVisit(tx, ring, code, now));
-  if ("error" in visit) throw new Error(visit.error);
-  return visit;
+  return ok(await run((tx) => openVisit(tx, ring, code, now)));
 }
 async function ana() {
   const tableId = await v.table("Window");
@@ -71,17 +73,10 @@ async function ana() {
   const visit = await scan(tableId);
   return { tableId, partyId, billId, pass: visit.pass, endsAt: visit.endsAt };
 }
-async function share(pass: string, billId: string, at = now) {
-  const link = await run((tx) => billLink(tx, ring, pass, billId, at));
-  if (typeof link !== "string") throw new Error(link.error);
-  return link;
-}
+const share = async (pass: string, billId: string, at = now) =>
+  ok(await run((tx) => billLink(tx, ring, pass, billId, at)));
 const open = (link: string, at = now) => run((tx) => openBillLink(tx, ring, link, at));
-async function opened(link: string, at = now) {
-  const visit = await open(link, at);
-  if ("error" in visit) throw new Error(visit.error);
-  return visit;
-}
+const opened = async (link: string, at = now) => ok(await open(link, at));
 const resolve = (pass: string, billId?: string) =>
   run((tx) => resolveVisit(tx, ring, pass, now, billId));
 const visitOf = (pass: string) => run((tx) => verifyVisit(tx, ring, pass, now));
@@ -97,11 +92,9 @@ async function moveTo(tableId: string, partyId: string, billId: string, otherPar
 it("opens the bill on a second phone with the first phone's limits and its own id", async () => {
   const { pass, billId, endsAt } = await ana();
   const link = await share(pass, billId);
-  expect(link).toMatch(/^[A-Za-z0-9_-]{88}\.[A-Za-z0-9_-]{43}$/);
   const luis = await opened(link, now + hour);
   expect(luis).toEqual({ pass: expect.any(String), billId, endsAt });
-  const [first, second] = [await visitOf(pass), await visitOf(luis.pass)];
-  if ("error" in first || "error" in second) throw new Error("No visit");
+  const [first, second] = [ok(await visitOf(pass)), ok(await visitOf(luis.pass))];
   expect(second).toEqual({ ...first, phoneId: second.phoneId });
   expect(second.phoneId).not.toBe(first.phoneId);
   const third = await visitOf((await opened(link)).pass);
@@ -198,21 +191,9 @@ const endings: Record<string, (billId: string, tableId: string) => Promise<unkno
   cancelled: (id) =>
     v.db.update(workingOrders).set({ status: "abandoned" }).where(eq(workingOrders.id, id)),
   "a replaced code": (_, tableId) => replaceCode(tableId),
+  "table ordering Off": () => v.db.update(floorZones).set({ tableOrdering: "off" }),
   "twelve hours": async () => vi.setSystemTime(now + 12 * hour),
 };
-
-it.each(Object.keys(endings))(
-  "refuses a closed or cancelled bill, a replaced code and twelve hours: %s",
-  async (end) => {
-    const { pass, tableId, billId } = await ana();
-    const link = await share(pass, billId);
-    await replaceCode(await v.table("Terrace"));
-    vi.useFakeTimers({ toFake: ["Date"], now: now + 12 * hour - 1 });
-    expect(await open(link, Date.now())).toMatchObject({ billId });
-    await endings[end]!(billId, tableId);
-    expect(await open(link, Date.now())).toEqual(dead);
-  },
-);
 
 it("refuses an altered link, and a correct 88-character link body signed as a table pass or as an order key", async () => {
   const { pass, billId } = await ana();
@@ -230,6 +211,7 @@ it("refuses an altered link, and a correct 88-character link body signed as a ta
 });
 
 async function publicDoor() {
+  await v.db.update(floorZones).set({ tableOrdering: "on_their_own" });
   const guest = await ana();
   const view = createPublicMenuView(v.db, "en", {
     zoneId: v.tables.zoneId,
@@ -275,6 +257,9 @@ it("opens a bill link only from the public site, without the write lock or loggi
 
 it.each(Object.keys(endings))("answers every dead link alike: %s", async (end) => {
   const { ordering, post, pass, tableId, billId, link } = await publicDoor();
+  await replaceCode(await v.table("Terrace"));
+  vi.setSystemTime(now + 12 * hour - 1);
+  expect((await post(link)).status).toBe(200);
   await endings[end]!(billId, tableId);
   const headers = (reply: Response) => [...reply.headers].filter(([name]) => name !== "date");
   const madeUp = headers(await post("made-up"));
@@ -288,8 +273,28 @@ it.each(Object.keys(endings))("answers every dead link alike: %s", async (end) =
     expect(await ordering.table!(pass, billId)).not.toHaveProperty("table.bill.link");
 });
 
+it("shares no bill and opens no link while the area's table ordering is Off", async () => {
+  const { ordering, post, pass, billId, link } = await publicDoor();
+  const orderingIs = (tableOrdering: "off" | "once_seated") =>
+    v.db.update(floorZones).set({ tableOrdering });
+  await orderingIs("off");
+  const calling = await ordering.call!(pass, "waiter", billId);
+  for (const reply of [await ordering.table!(pass, billId), calling]) {
+    expect(reply).toHaveProperty("table.bill.billId", billId);
+    expect(reply).not.toHaveProperty("table.bill.link");
+  }
+  expect((await post(link)).status).toBe(401);
+  await orderingIs("once_seated");
+  expect((await post(link)).status).toBe(200);
+  const closed = vi.spyOn(VENUE_SERVICE, "closedZoneIdsAt");
+  onTestFinished(() => closed.mockRestore());
+  closed.mockResolvedValue(new Set([v.tables.zoneId]));
+  const shared = { ordering: { state: "area_closed" }, bill: { link } };
+  expect(await ordering.table!(pass, billId)).toMatchObject({ table: shared });
+  expect(await (await post(link)).json()).toMatchObject({ table: shared });
+});
+
 it("an order's and a dish's saved reply hold no link", async () => {
-  await v.db.update(floorZones).set({ tableOrdering: "on_their_own" });
   const { ordering, pass, tableId, partyId, billId, link } = await publicDoor();
   const at = new Date(now);
   const deps = { db: v.db, cfg: v.cfg, ring, now: () => at, serving: () => true };

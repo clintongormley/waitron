@@ -9,16 +9,20 @@ import { prepareMenuAppearance } from "./customer-menu-appearance.js";
 
 vi.mock("@waitron/shared/src/qr.js", { spy: true });
 
-it.each(["light", "dark"] as const)("the shared bill is accessible in %s", async (theme) => {
+it.each(["light", "dark"] as const)("is accessible, and draws again, in %s", async (theme) => {
   const customer = await openSharedBill();
   customer.appearance = prepareMenuAppearance(WAITRON_DEFAULTS, menuAppearances[theme]);
   await expectNoA11yViolations(customer.parentElement!);
   vi.mocked(qrSvg).mockThrowOnce(new Error());
   await page.getByRole("button", { name: "Share QR code" }).click();
+  const failed = page.getByText("Request unsuccessful, please try again.");
+  const code = page.getByRole("img", { name: "QR code for Bill 2" });
+  await expect.element(failed).toBeVisible();
+  expect(code.query()).toBeNull();
   const again = page.getByRole("button", { name: "Try again" });
-  await expect.element(again).toBeVisible();
   await expectNoA11yViolations(customer.parentElement!);
   await again.click();
-  await expect.element(page.getByRole("img", { name: "QR code for Bill 2" })).toBeVisible();
+  await expect.element(code).toBeVisible();
+  expect(failed.query()).toBeNull();
   await expectNoA11yViolations(customer.parentElement!);
 });
