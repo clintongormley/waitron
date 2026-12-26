@@ -311,9 +311,11 @@ working hours the law requires.
 - What data: the times each person clocked in and out and started and ended each break, the device
   that recorded an entry where one did, who recorded each entry, each correction with its reason and
   who asked for, approved, declined or disputed it, and the email address each reminder went to.
+  For tips, Waitron uses each person’s dates on the department lists and calculates their share from the sales and hours.
 - Who receives it: your email provider, which delivers the reminder emails Waitron sends a person
   who missed a clock-in or clock-out. The law says the record stays available to the workers, their
   legal representatives and the Labour Inspectorate.
+  If you share **Download for accountant (XLSX)** from **Sales & takings** with your accountant, the **Tips** sheet includes staff names, tip amounts and the hours used to share tips.
 - How long: four years, which the law sets.
 - Security: Waitron refuses to change or delete an entry once it is written. Each person's copy of
   their own data includes their working-time record as a PDF and an Excel spreadsheet when the

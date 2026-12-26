@@ -99,7 +99,7 @@ export const galicianSales = {
   "sales.export_accountant": "Descarga para a asesoría (XLSX)",
   "sales.export_daily_report": "Descarga o informe diario",
   "sales.accountant_dates":
-    "O intervalo inclúe ambas as datas. Os pagamentos aprazados usan a xornada na que se pechou a conta. As outras follas usan datas do calendario. As facturas emitidas máis tarde figuran na data da venda.",
+    "O intervalo inclúe ambas as datas. Os pagamentos aprazados usan a xornada na que se pechou a conta. As facturas, as compras, os terminais e as devolucións usan datas do calendario. As facturas emitidas máis tarde figuran na data da venda.",
   "sales.drawer_history": "Historial de peches de caixón",
   "sales.day_load_failed": "Non se puido cargar a xornada.",
   "sales.load_failed": "Non se puideron cargar as vendas.",

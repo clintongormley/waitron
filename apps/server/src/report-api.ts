@@ -1,3 +1,4 @@
+import { accountantTips } from "./accountant-tips.js";
 import type { ModuleTimeRecordExport } from "@waitron/module";
 import { namedTipShares } from "./tip-shares.js";
 import { readPaymentDifferences } from "./return-payment-differences.js";
@@ -602,6 +603,16 @@ export function mountReportApi(app: Hono, deps: ReportApiDeps, log: Logger): voi
           permission: REPORT_EXPORT_PERMISSION,
         });
         const data = await listAccountantExport(tx, { from, to });
+        if (deps.workforceEnabled) {
+          const { nodeIds, clock } = await buildReportContext(tx);
+          data.tips = await accountantTips(
+            tx,
+            { ...clock, nodeIds, businessDay: from },
+            to,
+            deps.exporter,
+            outputLanguage(deps.venueLocale),
+          );
+        }
         await recordActivity(tx, {
           kind: "accountant_export.downloaded",
           subjectId: "accountant-export",

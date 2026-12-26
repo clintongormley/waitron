@@ -88,6 +88,11 @@ cobraments**. En **Propines per persona**, consulta **Sense repartir** per a vor
 no ha rebut ningú. Si corregixes fitxatges, el repartiment pot canviar amb l’informe obert.
 Les propines es repartixen quan acaba la jornada.
 
+Tria **Des de / Fins a** i introduïx el primer i l’últim dia del mes. Prem
+**Descarrega per a la gestoria (XLSX)**.
+El full **Propines** mostra el repartiment per persona i departament i les propines sense
+repartir. Si corregixes fitxatges, torna a descarregar el fitxer per a incloure els canvis.
+
 ## Busca un tancament de calaix i torna’l a imprimir {#drawer-close-history}
 
 En el tauler, obri **Vendes i cobraments**. D’entrada, el filtre de dates mostra **Esta jornada**.

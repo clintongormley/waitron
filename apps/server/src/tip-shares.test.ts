@@ -1,3 +1,6 @@
+import { accountantTips } from "./accountant-tips.js";
+import { unzipSync } from "fflate";
+import { sheetNamed, worksheetRows } from "./testing/xlsx-rows.js";
 import { WORKFORCE_ES_MIGRATIONS } from "@waitron/workforce-es";
 import { preparePersonalData } from "@waitron/module";
 import { ALL_MODULES } from "./modules.js";
@@ -95,6 +98,7 @@ it("returns the payment tip and kept excess to their separate trading days' list
     cutoverChanges: [],
   };
   expect(await tips.namedTipShares(db, firstDay, undefined)).toBeUndefined();
+  expect(await accountantTips(db, firstDay, first, undefined, "en")).toBeUndefined();
   await shift(venue.nodeId, ana, first, "12:00");
   await shift(venue.nodeId, marc, first, "11:00");
   await shift(venue.nodeId, marc, second, "13:00");
@@ -104,6 +108,18 @@ it("returns the payment tip and kept excess to their separate trading days' list
       unchosen: [{ department: "Deli", from: null }],
       rows: [{ personId: null, cents: 600 }],
     });
+    const unshared = await accountantTips(tx, firstDay, first, undefined, "en");
+    expect(unshared?.rows.at(-1)?.at(-1)).toMatchObject({
+      number: (await computeDailyClose(tx, firstDay)).cash.tipTotal,
+    });
+    expect(unshared?.rows[1]).toEqual([
+      first,
+      first,
+      "Not shared out",
+      null,
+      null,
+      { number: "6.00" },
+    ]);
     await saveTipChoice(tx, dept!.id, second, { method: "hours", from: second, personIds: [ana] });
     expect(await tips.namedTipShares(tx, firstDay, undefined)).toMatchObject({
       unchosen: [{ department: "Deli", from: second, editable: true }],
@@ -130,6 +146,11 @@ it("returns the payment tip and kept excess to their separate trading days' list
           .sort(),
       ).toEqual([400, 500]);
       expect(await read(returned)).toEqual([]);
+      const sheet = await accountantTips(tx, firstDay, returned, undefined, "en");
+      expect(sheet?.rows.slice(-2).map((row) => row.slice(0, 3))).toEqual([
+        [second, second, "Marc"],
+        [first, second, { text: "Total", bold: true }],
+      ]);
       vi.setSystemTime(new Date("2026-08-05T02:59:59Z"));
       expect(await read(first)).toEqual([]);
       expect(await tips.namedTipShares(tx, firstDay, undefined)).toBe("running");
@@ -309,6 +330,23 @@ it("returns the payment tip and kept excess to their separate trading days' list
         expect(res.status).toBe(200);
         return res.text();
       };
+      const workbook = async (from: string, to: string) => {
+        const res = await app.request(
+          `/management-api/reports/accountant-export?from=${from}&to=${to}`,
+          { method: "POST", headers: { cookie: MANAGEMENT_COOKIE + "=" + session.token } },
+        );
+        expect(res.status).toBe(200);
+        return sheetNamed(unzipSync(new Uint8Array(await res.arrayBuffer())), "Propinas");
+      };
+      expect(await workbook("2026-08-03", "2026-08-03")).toBeUndefined();
+      const before = await workbook(first, second);
+      expect(before).toBeDefined();
+      expect(worksheetRows(before!).slice(1)).toEqual([
+        [first, first, "Ana", "Por horas", "2.00", "4.00"],
+        [first, first, "Marc", "Por horas", "1.00", "2.00"],
+        [second, second, "Marc", "A partes iguales", "3.00", "3.00"],
+        [first, second, "Total", "", "", "9.00"],
+      ]);
       const original = await written();
       expect(original).toContain("Tips  €6.00");
       await shift(venue.nodeId, sofia, first, "11:30");
@@ -318,6 +356,22 @@ it("returns the payment tip and kept excess to their separate trading days' list
         },
       });
       expect(await written()).toBe(original);
+      expect(worksheetRows((await workbook(first, second))!)).toContainEqual([
+        first,
+        first,
+        "Sofia",
+        "Por horas",
+        "1.50",
+        "2.00",
+      ]);
+      expect(worksheetRows((await workbook(returned, returned))!).at(-1)).toEqual([
+        returned,
+        returned,
+        "Total",
+        "",
+        "",
+        "-9.00",
+      ]);
       expect(JSON.parse(String((await download(sofia))[0]!.content)).shares).toEqual([
         { department: "Deli", businessDay: first, cents: 200 },
         { department: "Deli", businessDay: returned, cents: -200 },
@@ -449,6 +503,28 @@ it.each([false, true])("only service here counts (bar: %s)", async (multiple) =>
       { businessDay: day, timeZone: "Europe/Madrid", dayCutover: "05:00", cutoverChanges: [] },
       null,
     );
+    if (multiple) {
+      const sheet = await accountantTips(
+        tx,
+        { businessDay: day, timeZone: "Europe/Madrid", dayCutover: "05:00", cutoverChanges: [] },
+        day,
+        undefined,
+        "en",
+      );
+      expect(sheet?.rows).toEqual([
+        [
+          "First day",
+          "Last day",
+          "Name",
+          "Department",
+          "How tips are shared",
+          "Hours in the department",
+          "Tips (EUR)",
+        ],
+        [day, day, "Ana", "Deli", "Each waiter keeps their own", null, { number: "6.00" }],
+        [day, day, { text: "Total", bold: true }, null, null, null, { number: "6.00", bold: true }],
+      ]);
+    }
     expect(tips.tipTotals(rows)).toEqual([
       { departmentId: dept!.id, personId: ana, cents: 600, minutes: null },
     ]);
@@ -569,3 +645,57 @@ it.each([
     });
   },
 );
+
+it("keeps the departments and their hours distinct after one closes", async () => {
+  const { db } = suite;
+  const venue = await seedVenueWithSeries(db);
+  const ana = await seedPerson(db, { displayName: "Ana" });
+  const day = "2026-08-04";
+  const input = {
+    businessDay: day,
+    timeZone: "Europe/Madrid",
+    dayCutover: "05:00",
+    cutoverChanges: [],
+  };
+  await shift(venue.nodeId, ana, day, "12:00");
+  const ids: string[] = [];
+  for (const [index, name] of ["Restaurant", "Deli"].entries()) {
+    const [dept] = await db.insert(departments).values({ name, tradingName: name }).returning();
+    ids.push(dept!.id);
+    const { orderId } = await seedOpenOrder(db, venue, index + 1);
+    const at = day + "T1" + (index + 1) + ":00:00.000Z";
+    await seedBillPayment(
+      db,
+      { workingOrderId: orderId, deviceId: venue.deviceId },
+      { method: "card", applied: "10.00", tip: index ? "3.00" : "5.00", state: "received", at },
+    );
+    await seedSale(db, venue, {
+      invoiceNumber: index + 1,
+      issuedAt: at,
+      workingOrderId: orderId,
+      receipt: {
+        receiptDepartmentId: dept!.id,
+        receiptTradingName: name,
+        receiptPrintsTradingName: false,
+      },
+      total: "10.00",
+      lines: [{ vatRate: "10.00", lineTotal: "10.00" }],
+    });
+  }
+  const read = () => accountantTips(db, input, day, undefined, "en");
+  const share = (id: string) =>
+    withTransaction(db, (tx) =>
+      saveTipChoice(tx, id, day, { method: "hours", from: day, personIds: [ana] }),
+    );
+  await share(ids[1]!);
+  expect((await read())?.rows.slice(1, 3).map((row) => row[2])).toEqual(["Ana", "Not shared out"]);
+  await share(ids[0]!);
+  const before = await read();
+  await db.update(departments).set({ active: false }).where(eq(departments.name, "Deli"));
+  const after = await read();
+  expect(after).toEqual(before);
+  expect(after?.rows.slice(1, 3)).toEqual([
+    [day, day, "Ana", "Deli", "By hours", { number: "2.00" }, { number: "3.00" }],
+    [day, day, "Ana", "Restaurant", "By hours", { number: "2.00" }, { number: "5.00" }],
+  ]);
+});

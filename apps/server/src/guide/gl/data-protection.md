@@ -146,7 +146,9 @@ Para comezar o rexistro, copia e adapta o seguinte parágrafo e despois cada ent
 - Finalidade: levar o rexistro da xornada que esixe a lei.
 - Persoas: persoal actual e anterior.
 - Datos: horas de entrada e saída, inicio e fin de cada pausa, dispositivo que rexistrou cada fichaxe cando o houbo, quen fixo cada anotación, cada corrección co motivo e quen a pediu, aprobou, rexeitou ou impugnou, e enderezo de correo ao que se enviou cada recordatorio.
+  Para as propinas, Waitron usa as datas de cada persoa nas listas dos departamentos e calcula a súa parte segundo as vendas e as horas.
 - Destinatarios: o provedor de correo, que entrega os recordatorios que Waitron envía a quen esqueceu fichar a entrada ou a saída. A lei esixe manter o rexistro á disposición das persoas traballadoras, dos seus representantes legais e da Inspección de Traballo.
+  Se compartes coa asesoría o ficheiro de **Descarga para a asesoría (XLSX)** de **Vendas e cobramentos**, a folla **Propinas** inclúe os nomes do persoal, as propinas e as horas que contan para a repartición.
 - Prazo: catro anos, como fixa a lei.
 - Seguridade: Waitron rexeita cambiar ou borrar unha anotación xa escrita. Co módulo laboral español activado, a copia dos datos de cada persoa inclúe o seu rexistro da xornada en PDF e nunha folla de cálculo de Excel.
 

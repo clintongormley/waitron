@@ -83,6 +83,11 @@ recaudación**. En **Propinas por persona**, consulta **Sin repartir** para ver 
 nadie recibió. Si corriges fichajes, el reparto puede cambiar con el informe abierto.
 Las propinas se reparten cuando termina el día de negocio.
 
+Elige **Desde / Hasta** e introduce el primer y el último día del mes. Pulsa
+**Descargar para tu gestor (XLSX)**.
+La hoja **Propinas** muestra el reparto por persona y departamento y las propinas sin
+repartir. Si corriges fichajes, vuelve a descargar el archivo para incluir los cambios.
+
 ## Consulta y reimprime un cierre de caja {#drawer-close-history}
 
 En el panel, abre **Ventas y recaudación**. **Días de negocio** muestra **Este día de negocio**

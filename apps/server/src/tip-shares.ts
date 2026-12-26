@@ -223,6 +223,33 @@ export async function namedTipShares(
   const daily = await readDailyTips(tx, input, (await exporter?.paidBreakPolicy?.(tx)) ?? null, to);
   const totals = tipTotals(daily);
   if (!totals.length) return undefined;
+  const { names, labels, multipleDepartments } = await tipLabels(tx, totals);
+  const unchosen = new Map<string, NonNullable<DailyTips["history"]>>();
+  for (const { departmentId, choice, history, day } of daily)
+    if (departmentId && day && !choice && history) unchosen.set(departmentId, history);
+  const { count, first } = await readMissingTimes(tx, {
+    start: input.businessDay,
+    end: addDays(to, 1),
+  });
+  return {
+    ...(to < requested && { counted: { from: input.businessDay, to } }),
+    missingTimes: count,
+    ...(canViewHours && first && { firstMissing: first }),
+    multipleDepartments,
+    unchosen: [...unchosen].map(([id, history]) => ({
+      department: labels.get(id)!,
+      from: history.rules.map((rule) => rule.from).sort()[0] ?? null,
+      editable: isFirstTipChoice(history),
+    })),
+    rows: totals.map((row) => ({
+      ...row,
+      name: row.personId && names.get(row.personId),
+      department: row.departmentId && labels.get(row.departmentId),
+    })),
+  };
+}
+
+export async function tipLabels(tx: Transaction, totals: { personId: string | null }[]) {
   const ids = totals.flatMap((row) => (row.personId ? [row.personId] : []));
   const names = new Map(
     (
@@ -236,27 +263,5 @@ export async function namedTipShares(
     .select({ id: departments.id, name: departments.name, active: departments.active })
     .from(departments);
   const labels = new Map(allDepartments.map((d) => [d.id, d.name]));
-  const unchosen = new Map<string, NonNullable<DailyTips["history"]>>();
-  for (const { departmentId, choice, history, day } of daily)
-    if (departmentId && day && !choice && history) unchosen.set(departmentId, history);
-  const { count, first } = await readMissingTimes(tx, {
-    start: input.businessDay,
-    end: addDays(to, 1),
-  });
-  return {
-    ...(to < requested && { counted: { from: input.businessDay, to } }),
-    missingTimes: count,
-    ...(canViewHours && first && { firstMissing: first }),
-    multipleDepartments: allDepartments.filter((d) => d.active).length > 1,
-    unchosen: [...unchosen].map(([id, history]) => ({
-      department: labels.get(id)!,
-      from: history.rules.map((rule) => rule.from).sort()[0] ?? null,
-      editable: isFirstTipChoice(history),
-    })),
-    rows: totals.map((row) => ({
-      ...row,
-      name: row.personId && names.get(row.personId),
-      department: row.departmentId && labels.get(row.departmentId),
-    })),
-  };
+  return { names, labels, multipleDepartments: allDepartments.filter((d) => d.active).length > 1 };
 }

@@ -80,6 +80,11 @@ cobramentos**. En **Propinas por persoa**, consulta **Sen repartir** para ver as
 recibiu ninguén. Se corrixes fichaxes, a repartición pode cambiar co informe aberto.
 As propinas repártense cando remata a xornada.
 
+Escolle **Desde / Ata** e introduce o primeiro e o último día do mes. Preme
+**Descarga para a asesoría (XLSX)**.
+A folla **Propinas** amosa a repartición por persoa e departamento e as propinas sen
+repartir. Se corrixes fichaxes, volve descargar o ficheiro para incluír os cambios.
+
 ## Busca e volve imprimir un peche de caixón {#drawer-close-history}
 
 No panel, abre **Vendas e cobramentos**. O filtro de datas comeza en **Esta xornada**.

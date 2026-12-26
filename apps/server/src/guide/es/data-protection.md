@@ -334,10 +334,12 @@ registro diario de jornada que exige la ley.
   pausa, el dispositivo que registró un fichaje cuando lo hizo uno, quién registró cada fichaje,
   cada corrección con su motivo y quién la pidió, aprobó, rechazó o discutió, y la dirección de
   correo a la que fue cada recordatorio.
+  Para las propinas, Waitron usa las fechas de cada persona en las listas de los departamentos y calcula su parte según las ventas y las horas.
 - Destinatarios: tu proveedor de correo, que entrega los recordatorios que Waitron envía a quien no
   fichó una entrada o una salida. La ley dice que el registro permanece a disposición de las
   personas trabajadoras, de sus representantes legales y de la Inspección de Trabajo y Seguridad
   Social.
+  Si compartes con tu gestor el archivo de **Descargar para tu gestor (XLSX)** de **Ventas y recaudación**, la hoja **Propinas** incluye los nombres del personal, las propinas y las horas que cuentan para el reparto.
 - Plazo de conservación: cuatro años, que fija la ley.
 - Seguridad: Waitron se niega a cambiar o borrar un fichaje una vez escrito. La copia de los propios
   datos de cada persona incluye su registro de jornada en PDF y Excel cuando está activado el

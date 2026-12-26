@@ -218,13 +218,12 @@ Sales & takings shows each person’s share. Individual tips follow who served t
 If nobody on the list served it, the listed people who served in that department that
 day share by hours (owner, 13:43, “Those who served”).
 
-Still to do
+The accountant’s workbook includes each person’s monthly share and any tips left unshared.
+Corrected hours can change the split in a new download. A written daily report keeps its total.
 
-1. Give the accountant a monthly sheet by person that adds up to the daily totals.
-   Corrected hours can change the split. A written daily report keeps its total.
-2. Count hours by department. For time shared across departments, count only the time
-   each is open, including special days (owner, 13:42, “While it's open”). Count all hours
-   where no opening hours are set or the person works in just one department.
+Still to do: count hours by department. For time shared across departments, count only the time
+each is open, including special days (owner, 13:42, “While it's open”). Count all hours
+where no opening hours are set or the person works in just one department.
 
 Tips belong to staff and stay off the invoice and out of VAT and fiscal records. Cash tips
 stay in the jar (owner, 4 December, “Cash: tip jar too”). Include overpayments kept as tips
