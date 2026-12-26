@@ -376,6 +376,9 @@ export class SetupRestoreCheck extends LitElement {
       },
     });
     let confirmed = false;
+    entry.addEventListener("recovery-cancel", () => {
+      if (current() && this.entry === entry) this.#leaveWaiting("[data-test=restore]");
+    });
     entry.addEventListener("recovery-ready", () => {
       const credentials = entry.readCredentials();
       if (confirmed || !current() || this.entry !== entry || credentials === null) return;

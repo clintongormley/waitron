@@ -11,7 +11,14 @@ import { refusedKeyName } from "@waitron/recovery-pack/src/i18n/master-key-field
 import { isMinuteIdentity } from "../hour-identity.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import { ClockWait, readClocks, record, validWait, type ClockComparison } from "./clock-wait.js";
+import {
+  clockWindow,
+  ClockWait,
+  readClocks,
+  record,
+  validWait,
+  type ClockComparison,
+} from "./clock-wait.js";
 import { checkVenueStyles, detailRow, focusNewScreen } from "./check-venue.js";
 import {
   emergencyClockWords,
@@ -497,6 +504,33 @@ export class RecoveryHourEntry extends LitElement {
       (!isPromotion(context) && this.keyError)
     )
       return nothing;
+    const clockProblem = this.#wait.renderProblem(
+      words,
+      clock,
+      locale,
+      displayZone,
+      () => void this.#setClock(),
+      { press: () => void this.#run(false, true), busy: this.busy },
+      emergencyWords
+        ? {
+            named: (abbreviation, instant) => {
+              const name = timeZoneLabel(locale, displayZone, instant);
+              return name === abbreviation ? name : `${name} (${abbreviation})`;
+            },
+            note: zoneNote,
+          }
+        : undefined,
+    );
+    if (!promote && problem === "second-clock")
+      return clockWindow(
+        locale,
+        displayZone,
+        { kind: "waiting" },
+        (event) => {
+          if (event.detail.action === "close") this.dispatchEvent(new Event("recovery-cancel"));
+        },
+        clockProblem,
+      );
     const title = words.promotionHeading;
     return html`${quiet ? nothing : selectedHour ? html`<div role="status"><h3 tabindex="-1">${title}</h3></div>` : html`<h3>${title}</h3>`}
       <div data-test="check-venue" ?hidden=${selectedHour !== undefined}>
@@ -531,24 +565,7 @@ export class RecoveryHourEntry extends LitElement {
               >`
         }
         ${clockHeading ? html`<h2 data-test="clock-heading" tabindex="-1">${clockHeading}</h2>` : nothing}
-        ${this.#wait.renderProblem(
-          words,
-          clock,
-          locale,
-          displayZone,
-          () => void this.#setClock(),
-          { press: () => void this.#run(false, true), busy: this.busy },
-          emergencyWords
-            ? {
-                named: (abbreviation, instant) => {
-                  const name = timeZoneLabel(locale, displayZone, instant);
-                  return name === abbreviation ? name : `${name} (${abbreviation})`;
-                },
-                note: zoneNote,
-              }
-            : undefined,
-        )}
-        ${this.#wait.counting ? this.#wait.renderWait(words) : nothing}
+        ${clockProblem} ${this.#wait.counting ? this.#wait.renderWait(words) : nothing}
       </div>
       <wt-form-actions
         .error=${this.error ? (promote ? this.#refusal(this.#failure) : words.failed) : ""}

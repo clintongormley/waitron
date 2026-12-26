@@ -482,9 +482,10 @@ describe("automatic restore", () => {
     await pressConfirm(el);
     const status = "[data-test=clock-wait] [role=status]";
     await vi.waitFor(() => expect(el.shadowRoot!.querySelector(status)).not.toBeNull());
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector(status)),
-    );
+    const dialog = el.shadowRoot!.querySelector("wt-box-time-dialog")!;
+    expect(dialog.querySelector(status)).not.toBeNull();
+    await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(dialog));
+    expect(dialog.shadowRoot!.activeElement).toBe(dialog.shadowRoot!.querySelector("[autofocus]"));
   });
 
   it("answering which time is correct hands focus to the Check again left", async () => {

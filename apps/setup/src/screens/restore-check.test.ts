@@ -808,6 +808,27 @@ it("checks the old box when Restore is pressed, before the countdown", async () 
   );
 });
 
+it("Close keeps answers and cancels this attempt while waiting for a second clock", async () => {
+  fakeClock();
+  const prepare = fakeBox().mockRejectedValueOnce({
+    code: "sif.allocation_invalid",
+    params: { reason: "second_clock_missing" },
+  });
+  const { el } = await mount({ prepare });
+  const confirmed = confirmations(el);
+  await tickAll(el);
+  await press(el, "restore");
+  const dialog = () => entryOf(el)?.shadowRoot!.querySelector("wt-box-time-dialog");
+  await vi.waitFor(() => expect(dialog()?.open).toBe(true));
+  expect(dialog()!.querySelectorAll("[data-test=clock-wait] li")).toHaveLength(2);
+  dialog()!.shadowRoot!.querySelector<HTMLElement>("[data-box-time=close]")!.click();
+  await vi.waitFor(() => expect(text(q(el, "h1"))).toBe("Restore this backup?"));
+  expect(TICKS.map((id) => tick(el, id).checked)).toEqual([true, true, true]);
+  await vi.advanceTimersByTimeAsync(30_000);
+  expect(prepare).toHaveBeenCalledOnce();
+  expect(confirmed).toEqual([]);
+});
+
 it("Cancel goes back with the ticks kept and nothing sent", async () => {
   fakeClock();
   const prepare = fakeBox([92_000, "selected"]);

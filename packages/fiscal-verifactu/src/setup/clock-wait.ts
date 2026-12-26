@@ -5,6 +5,32 @@ import "@waitron/ui/src/components/wt-button.js";
 import { createWaitCountdown, formatRemaining, type WaitCountdown } from "./wait-countdown.js";
 import { detailRow } from "./check-venue.js";
 import type { FiscalSetupLocale } from "./strings.js";
+import type { BoxTimeAction, BoxTimeView } from "@waitron/ui/src/components/wt-box-time-dialog.js";
+import "@waitron/ui/src/components/wt-box-time-dialog.js";
+import "@waitron/ui/src/components/wt-language-chooser.js";
+
+export function clockWindow(
+  locale: FiscalSetupLocale,
+  timeZone: string,
+  view: BoxTimeView,
+  onAction: (event: CustomEvent<{ action: BoxTimeAction }>) => void,
+  message: unknown,
+  required = false,
+) {
+  const language = locale === "en" ? "en-GB" : locale === "es" ? "es-ES" : locale;
+  return html`<wt-box-time-dialog
+    ?required=${required}
+    seconds
+    .locale=${language}
+    .timeZone=${timeZone}
+    open
+    .view=${view}
+    @wt-box-time-action=${onAction}
+  >
+    <wt-language-chooser slot="help" .active=${language} below-only></wt-language-chooser>
+    ${message}
+  </wt-box-time-dialog>`;
+}
 
 /** What a page explains instead of a name: design §6.5, "Every wait explains itself". */
 export type ClockProblem =

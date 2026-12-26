@@ -468,14 +468,16 @@ it("with no second clock it explains itself and carries on when the internet arr
     expect(text(el)).toContain(RESTORE_LEAD);
     expect(text(el)).toContain(ON_BOX);
     expect(choicesOf(el)).toEqual([RESTORE_FIX, RESTORE_OPEN]);
-    expect(
-      (el.shadowRoot!.querySelector("wt-form-actions") as HTMLElement & { error: string }).error,
-    ).toBe("");
+    const dialog = el.shadowRoot!.querySelector("wt-box-time-dialog")!;
+    expect(dialog.open).toBe(true);
+    expect(dialog.querySelector("[data-test=clock-wait]")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("wt-form-actions")).toBeNull();
     expect(el.shadowRoot!.querySelector("[data-test=remaining]")).toBeNull();
     expect(selects(prepare)).toHaveLength(0);
     state.decision = clock;
     vi.advanceTimersByTime(15_000);
     await vi.waitFor(() => expect(selects(prepare)).toHaveLength(1));
+    await vi.waitFor(() => expect(dialog.isConnected).toBe(false));
     await vi.waitFor(() => expect(el.readCredentials()).not.toBeNull());
   } finally {
     vi.useRealTimers();
