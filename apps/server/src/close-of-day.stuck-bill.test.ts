@@ -177,6 +177,10 @@ describe("a bill the day close cannot close", () => {
     )!;
     const warning = `The box could not close order ${orderNumber} at the end of the day.`;
     const before = await compose();
+    expect(before.staffNotice).toHaveProperty("facts.stuckOrders", {
+      numbers: [orderNumber],
+      more: 0,
+    });
     for (const [stuckOrders, list] of [
       [[44, 42, 43], "42, 43 and 44"],
       [[45, 44, 43, 42], "42, 43, 44 and 45"],
@@ -184,6 +188,10 @@ describe("a bill the day close cannot close", () => {
       [[48, 47, 46, 45, 44, 43, 42], "42, 43, 44, 45 and 3 more"],
     ] as [number[], string][]) {
       const email = await compose(report!, { stuckOrders });
+      expect(email.staffNotice).toHaveProperty("facts.stuckOrders", {
+        numbers: stuckOrders.length === 3 ? [42, 43, 44] : [42, 43, 44, 45],
+        more: Math.max(0, stuckOrders.length - 4),
+      });
       expect(email.text).toContain(`could not close orders ${list} at`);
       expect(email.html).toContain("These totals may leave out some or all of them.");
     }
@@ -200,11 +208,13 @@ describe("a bill the day close cannot close", () => {
     expect(await box.look(next)).toBeNull();
     expect(await box.alerts(next)).toEqual([alertOf(tabId, minutesInto(1, 0))]);
     const second = await compose((await reportRows())[1]!);
+    expect(second.staffNotice).not.toHaveProperty("facts.stuckOrders");
     expect(second.text).not.toContain("totals may leave out");
     expect(second.html).not.toContain(warning);
     endMoney(tabId);
     expect(await box.look(minutesInto(2, 61))).toBeNull();
     const after = await compose();
+    expect(after.staffNotice).not.toHaveProperty("facts.stuckOrders");
     expect(after.text).not.toContain(warning);
     expect(after.html).not.toContain(warning);
   });
