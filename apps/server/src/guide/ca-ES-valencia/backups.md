@@ -40,7 +40,7 @@ Per a **Emmagatzematge compatible amb S3**, ompli «Nom del contenidor», «Regi
 
 Tria els dies i l’hora, quantes còpies vols conservar i quina antiguitat màxima poden tindre. Si preferixes que el servidor trie l’hora, mantén l’opció **Després del tancament**, que fa la còpia després del tancament i dels informes del dia. Després tria **Activa les còpies**.
 
-Si no s’ha pogut carregar la configuració guardada i veus **Activa les còpies**, torna a triar esta opció per tornar-ho a provar.
+Si el missatge de damunt dels botons indica que el servidor no ha pogut carregar els ajustos nous i pots triar **Activa les còpies**, torna a triar esta opció per tornar-ho a provar.
 
 Si pots triar **Waitron Cloud**, les còpies utilitzen la connexió del servidor a Cloud. Waitron Cloud pot llegir les vendes, les dades del personal i dels clients, les reserves i les notes d’al·lèrgies d’estes còpies, perquè conserva la clau de la base de dades. Tria **Cada dia** perquè Cloud puga rebre les còpies segons l’horari del local. Waitron Cloud decidix quan caduquen les còpies antigues que conserva.
 

@@ -108,10 +108,9 @@ menu tick's room-layout status retain their 15-second polls for today-only chang
 a today's-state column, update its source's quiet list and the readers that show it together.
 
 Keep form drafts separate from query snapshots. Update list rows and report values in the observer;
-do not call a loader that resets a modal or performs a mutation. The Backups screen's watchers
-refill a form nobody has changed from the latest read (`#openStoredOff` for switched-off stored
-settings, `#reopenUnchanged` when the stream's bucket changes), and leave a form holding a change
-alone. `DraftRows` helps with
+do not call a loader that resets a modal or performs a mutation. The Backups screen's watcher
+(`#follow` in `backup-screen.ts`) refills a form nobody has changed from a later status read. In a
+form holding a change it refills only the fields nobody has changed. `DraftRows` helps with
 scalar row editors by replacing clean fields while retaining locally edited fields. Structured
 editors keep their draft until you save or reopen them, except the opening-hours painters, which take
 in stored changes on the days the draft has not changed.

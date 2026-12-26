@@ -227,8 +227,8 @@ màxima poden tindre: la pàgina deixa buits els dos límits perquè el servidor
 **Activa les còpies** substituïx els ajustos guardats. Per conservar-los, ix sense aplicar els canvis.
 
 Tria una carpeta fora de la carpeta temporal del servidor, que es buida en arrancar. Si el servidor rebutja una
-carpeta, corregix-la abans de tornar a aplicar els canvis. Encara que els canvis s’hagen guardat, pot aparéixer un
-error de càrrega. Comprova l’estat abans de confiar en la còpia nova.
+carpeta, corregix-la abans de tornar a aplicar els canvis. Els ajustos es poden guardar encara que el
+servidor no els puga carregar: llig el missatge de damunt dels botons abans de confiar en la còpia nova.
 
 Si **Còpies de seguretat** indica que no es poden fer servir els ajustos guardats, obri **Còpia programada** i tria **Què ha registrat el
 servidor**. El tauler mostra fins a cinc errors des de l’última arrancada, del més recent al més antic. Per a cadascun
