@@ -756,14 +756,13 @@ it("limits shared work to deli service even when the other department took no ti
       from: day,
       personIds: [cook, clerk],
     });
-    const read = async () =>
-      tips.tipTotals(
-        await tips.readDailyTips(
-          tx,
-          { businessDay: day, timeZone: "Europe/Madrid", dayCutover: "05:00", cutoverChanges: [] },
-          null,
-        ),
-      );
+    const clock = {
+      businessDay: day,
+      timeZone: "Europe/Madrid",
+      dayCutover: "05:00",
+      cutoverChanges: [],
+    };
+    const read = async () => tips.tipTotals(await tips.readDailyTips(tx, clock, null));
     expect((await read()).find((row) => row.personId === cook)?.minutes).toBe(480);
     await saveTipChoice(tx, restaurant!.id, day, { method: "hours", from: day, personIds: [cook] });
     expect(await read()).toEqual(
@@ -772,5 +771,12 @@ it("limits shared work to deli service even when the other department took no ti
         { departmentId, personId: clerk, minutes: 480, cents: 1200 },
       ]),
     );
+    await tips.saveTipOpenings(tx, clock, day);
+    await tx.delete(openingHours).where(eq(openingHours.departmentId, departmentId));
+    await tips.saveTipOpenings(tx, clock, day);
+    expect((await read()).find((row) => row.personId === cook)).toMatchObject({
+      minutes: 240,
+      cents: 600,
+    });
   });
 });

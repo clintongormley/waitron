@@ -1,4 +1,4 @@
-import { day, departments, enumCheck, enumType, id, table } from "@waitron/db";
+import { day, departments, enumCheck, enumType, id, json, table } from "@waitron/db";
 import { persons } from "@waitron/identity";
 import { sql } from "drizzle-orm";
 import { check, primaryKey } from "drizzle-orm/sqlite-core";
@@ -36,4 +36,17 @@ export const tipMembers = table(
     primaryKey({ columns: [t.departmentId, t.personId, t.from], name: "tip_members_pk" }),
     check("tip_members_range_ck", sql`${t.until} is null or ${t.until} > ${t.from}`),
   ],
+);
+
+export const tipOpenings = table(
+  "tip_openings",
+  {
+    departmentId: id("department_id")
+      .notNull()
+      .references(() => departments.id, { onDelete: "restrict" }),
+    businessDay: day("business_day").notNull(),
+    // Null means no timetable. An empty array means closed all day.
+    ranges: json<{ start: number; end: number }[]>("ranges"),
+  },
+  (t) => [primaryKey({ columns: [t.businessDay, t.departmentId], name: "tip_openings_pk" })],
 );

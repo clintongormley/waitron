@@ -17,6 +17,7 @@ export const WORKFORCE_OWN_CLASSIFICATION: readonly ClassifiedTable[] = [
   classify("availability", "state", STATE),
   classify("tip_rules", "state", STATE),
   classify("tip_members", "state", STATE),
+  classify("tip_openings", "state", STATE),
   classify("roster_versions", "state", STATE),
   ...["attendance_days", "staff_activity", "attendance_questions"].map((name) =>
     classify(

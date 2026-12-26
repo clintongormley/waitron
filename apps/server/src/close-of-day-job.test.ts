@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   CORE_CHANGE_SOURCES,
   dayCutoverChanges,
+  departments,
   installChangeFeed,
   readVenueClock,
   outgoingMail,
@@ -18,6 +19,7 @@ import { seedNode, seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import type { TrustedClock } from "@waitron/fiscal";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { tipOpenings } from "@waitron/workforce";
 import { persons } from "@waitron/identity";
 import { computeDailyClose } from "@waitron/reporting";
 import { fakeModule } from "@waitron/module/src/testing/fake-module.js";
@@ -228,6 +230,39 @@ function issued(billId: string): boolean {
 describe("bills.close_of_day", () => {
   beforeEach(() => {
     seatHolds = false;
+  });
+
+  it("issues the bill before a failed tip timetable write and retries the close", async () => {
+    const bill = await billOpenedAt(day(-7).startAt + HOUR);
+    at = day(-7).endAt + HOUR;
+    const definition = job();
+    venue.db.run(sql`create temp trigger refuse_ranges before insert on tip_openings
+      begin select raise(abort, 'cannot save ranges'); end`);
+    try {
+      await expect(look(definition)).rejects.toThrow();
+      expect(issued(bill)).toBe(true);
+    } finally {
+      venue.db.run(sql`drop trigger refuse_ranges`);
+    }
+    await look(definition);
+    expect(
+      await venue.db
+        .select()
+        .from(tipOpenings)
+        .where(eq(tipOpenings.businessDay, addDays(today, -7))),
+    ).not.toHaveLength(0);
+  });
+
+  it("saves yesterday's unset tip timetable even with daily mail off", async () => {
+    const [shop] = await venue.db
+      .insert(departments)
+      .values({ name: "Deli", tradingName: "Deli" })
+      .returning();
+    at = day(-5).endAt + HOUR;
+    await look(job());
+    expect(
+      await venue.db.select().from(tipOpenings).where(eq(tipOpenings.departmentId, shop!.id)),
+    ).toEqual([{ departmentId: shop!.id, businessDay: addDays(today, -5), ranges: null }]);
   });
 
   it.each([false, true])(

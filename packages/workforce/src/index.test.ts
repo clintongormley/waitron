@@ -56,6 +56,7 @@ describe("the public surface", () => {
         "saveTipChoice",
         "tipChoiceOn",
         "tipOptions",
+        "tipOpenings",
         "workforceCorrectionStatus",
         "workforceEntryKind",
         "rosterVersions",
