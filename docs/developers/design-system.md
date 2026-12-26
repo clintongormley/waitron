@@ -14,7 +14,7 @@ lists what it checks and what it does not.
 ## Shared package boundary
 
 `@waitron/ui-core` owns the button, input, textarea, card, icon, spinner, icon button, banner, status badge, status dot, disclosure,
-form actions and error summary, plus theme tokens, common styles (the filled field box,
+form actions, error summary, dialog, modal, delete dialog, top bar, placeholder and failed-read notice, plus theme tokens, common styles (the filled field box,
 `fieldStyles`, among them) and keyboard helpers.
 Waitron's `@waitron/ui` keeps its existing root and deep component imports as re-exports.
 For a date and time in Cloud, import `formatRecentMinute` from `@waitron/ui-core`. It calls the shared formatter with your locale, time zone and optional reference time.
@@ -1442,7 +1442,7 @@ from that inner menu: the other sheet is drawn again beneath the step, with a se
 A closed sheet goes back the way it came, over the same time (a sliding one on past the reach of its
 shadow), and the veil fades out with it. It is closed from the start: the events, the button's
 `aria-expanded` and focus change at once, and the sheet takes no taps as it goes. Its layer still matches `:popover-open` until it has gone, so ask
-`aria-expanded`, `openWindows()` or `layerLeaving(layer)` (`packages/ui/src/leaving-layer.ts`)
+`aria-expanded`, `openWindows()` or `layerLeaving(layer)` (`packages/ui-core/src/leaving-layer.ts`)
 whether a menu or sheet is open. Opened again meanwhile, it comes back from where it is; one kept by
 `leavingSheet` is drawn afresh and comes in from the start.
 A menu open over another one's sheet gives that sheet back at once, with nothing moving; when both
@@ -1451,7 +1451,7 @@ close together, the one on top slides away and the veil they share fades out.
 A menu the browser would close itself slides away too: after a tap outside it (the tap still lands,
 on the bar kept clear below it as anywhere), Escape pressed with focus outside it, or a window
 opening over it. `wt-row-actions` keeps its layer for the slide with `holdLayer` and
-`onWindowOpening` (`packages/ui/src/leaving-layer.ts`). A tap on the page or a window opened while a
+`onWindowOpening` (`packages/ui-core/src/leaving-layer.ts`). A tap on the page or a window opened while a
 menu slides away ends its slide, and so does Escape, unless something else on the screen, such as
 a keypad, takes it first.
 
@@ -2052,7 +2052,7 @@ Escape. In Chromium, on close the browser hands focus back to whatever had it wh
 while the dialog was open, or was the page body, `wt-dialog` (and `wt-modal`) moves focus: to
 `opener`, an optional property naming where focus should go, when that is still on the page and
 takes focus. Otherwise it walks outward from the element that had focus at opening (or from the
-dialog), trying the tab stops (`packages/ui/src/tabbable.ts`) inside each enclosing element; the
+dialog), trying the tab stops (`packages/ui-core/src/tabbable.ts`) inside each enclosing element; the
 first that takes focus keeps it, and when none does focus stays where the browser left it. This happens before `wt-close` is sent, so a screen that
 hands focus back itself, from `wt-close` or after the update, still has the last word.
 
@@ -2857,7 +2857,7 @@ Skip and switching actions use `"navigation"` and still ask about unsaved work. 
 backdrop action through `requestClose("backdrop")`. Native Escape uses the same gate,
 even after Chromium dropped focus to the page body, unless a non-manual popover or a modal
 `<dialog>` that is not a wt-dialog's is open above it (the "page-body Escape" cases in
-`packages/ui/src/components/wt-dialog.test.ts`). The dialog stays open while asking, and a later answer cannot close a different opening. `closeAfter("saved")` and
+`packages/ui-core/src/components/wt-dialog.test.ts`; the row menu case is in the `packages/ui` file of the same name). The dialog stays open while asking, and a later answer cannot close a different opening. `closeAfter("saved")` and
 `closeAfter("security")` bypass a pending question for a successful write or forced teardown.
 An owner's `open` binding still controls rendering; it is not a user-dismissal path.
 

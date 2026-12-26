@@ -506,9 +506,9 @@ describe("disposable server routing", () => {
       rmSync(dir, { recursive: true, force: true });
     }
     for (const [pkg, count, released, cap] of [
-      ["ui", 74, 11, 7],
+      ["ui", 68, 11, 7],
       ["db", 28, 3, 2],
-      ["ui-core", 6, 2, 1],
+      ["ui-core", 11, 2, 1],
     ]) {
       const caller = root[`mutation-${pkg}`];
       expect(caller.name).toBeUndefined();
@@ -3713,8 +3713,8 @@ describe("the test shards", () => {
     expect(callers.map((caller) => caller.package).sort()).toEqual(["db", "ui", "ui-core"]);
     for (const [pkg, total, browser, minutes, cap] of [
       ["db", 28, false, 25, 2],
-      ["ui", 74, true, 50, 7],
-      ["ui-core", 6, true, 25, 1],
+      ["ui", 68, true, 50, 7],
+      ["ui-core", 11, true, 25, 1],
     ]) {
       const caller = callers.find((candidate) => candidate.package === pkg);
       expect(caller.shards).toEqual(Array.from({ length: total }, (_, i) => i + 1));

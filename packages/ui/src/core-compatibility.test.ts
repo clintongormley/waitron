@@ -99,3 +99,14 @@ test("wt-icon-button has one implementation across entry points", () => {
   expect(core.WtIconButton).toBe(icon_button.WtIconButton);
   expect(customElements.get("wt-icon-button")).toBe(core.WtIconButton);
 });
+
+test.each([
+  ["wt-delete-dialog", core.WtDeleteDialog, legacy.WtDeleteDialog],
+  ["wt-modal", core.WtModal, legacy.WtModal],
+  ["wt-dialog", core.WtDialog, legacy.WtDialog],
+  ["wt-top-bar", core.WtTopBar, legacy.WtTopBar],
+  ["wt-placeholder", core.WtPlaceholder, legacy.WtPlaceholder],
+])("%s has one implementation across entry points", (tag, shared, facade) => {
+  expect(shared).toBe(facade);
+  expect(customElements.get(tag)).toBe(shared);
+});

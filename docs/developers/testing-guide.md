@@ -2689,7 +2689,7 @@ second pointer $duration ms into a press, before a queued hold timer runs" in
 
 ## A browser test waits for a dialog's close event, not a timer
 
-`wt-dialog` (`packages/ui/src/components/wt-dialog.ts`) sends `wt-close` only from the browser's own
+`wt-dialog` (`packages/ui-core/src/components/wt-dialog.ts`) sends `wt-close` only from the browser's own
 native `close` event, and many screens act on `wt-close`: a cancel reported to the server, a dialog
 removed, a form reset. Chromium queues that native event for the next rendered frame
 (`ScheduleCloseEvent` calls `EnqueueAnimationFrameEvent`, `html_dialog_element.cc:454-458` at tag

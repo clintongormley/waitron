@@ -2,9 +2,14 @@
 
 Use `@waitron/ui-core` for controls that Waitron and Waitron Cloud share.
 It includes the button, icon button, input, textarea, card, icon, spinner, status dot,
-status badge (`wt-lozenge`), banner, disclosure, form actions and error summary.
+status badge (`wt-lozenge`), banner, disclosure, form actions, error summary, dialogs,
+top bar and placeholder.
 You can also use its theme tokens, field and danger panel styles and keyboard helpers.
 Keep authentication and validation in your application.
+
+Use `wt-delete-dialog` to ask before something is deleted. Set `copy` for every word it shows and
+`impact` for what the deletion does (`DeleteImpact` is exported here), then set `open`. Listen for
+`wt-delete-confirm` and `wt-close`.
 
 Use `formatRecentMinute` to show when a restaurant last reported in. Pass the instant,
 the reader's locale and the restaurant's time zone in the `timeZone` option.

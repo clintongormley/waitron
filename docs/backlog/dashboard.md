@@ -324,7 +324,7 @@ registered as `venue-service:week`, and the others register theirs when they exi
   the buttons, so it is always visible (owner, 2026-10-17).** Found by A507's look: a short form in
   a full-height `wt-modal` left about 150 px between the message and the buttons (the Prep stations
   station editor). Built for every `wt-dialog`, and so every `wt-modal`, not only full-height ones
-  (`packages/ui/src/components/wt-dialog.ts`); design-system.md → Forms states it (A849).
+  (`packages/ui-core/src/components/wt-dialog.ts`); design-system.md → Forms states it (A849).
 
 - **The two dropdown explanations on venue service's Kitchen panel stay as hints (owner,
   2026-10-17).** "Applies to new kitchen tickets and to reprints." and the release reminder's are

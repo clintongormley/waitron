@@ -669,7 +669,7 @@ describe("Deleting a card reader", () => {
     const reads = vi.mocked(api.listReaders).mock.calls.length;
     await openDelete(el, "counter");
     vi.mocked(api.listReaders).mockResolvedValue([terrace, unpaired]);
-    // A close the screen asks for sends no `wt-close` (`close`, packages/ui/src/components/wt-delete-dialog.ts).
+    // A close the screen asks for sends no `wt-close` (`close`, packages/ui-core/src/components/wt-delete-dialog.ts).
     confirmOf(el).click();
     await expect.poll(() => dialogOf(el)!.open).toBe(false);
     await flush(el);

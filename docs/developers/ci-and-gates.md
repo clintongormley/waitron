@@ -1213,7 +1213,7 @@ Where each failure arrives differs, which is the part a session gets wrong:
 | package | what runs it | when a drop below 90 is seen |
 | --- | --- | --- |
 | `shared` | seven `mutation-shared` shards and `mutation-shared-aggregate` in `.github/workflows/ci.yml` | a pull request whose resolved scope contains the package, or a full run; ordinary main pushes skip shared mutation |
-| `ui-core` | `mutation-ui-core` in `.github/workflows/mutation.yml` calls the shared `mutation` matrix and `aggregate` jobs in `mutation-sharded.yml` | the nightly run, or a run started by hand that includes it, on the merged score of the six shards — a branch that thins a UI test goes green and reddens the next night, and a LOCAL `pnpm --filter @waitron/ui-core mutation` prints a score and gates nothing |
+| `ui-core` | `mutation-ui-core` in `.github/workflows/mutation.yml` calls the shared `mutation` matrix and `aggregate` jobs in `mutation-sharded.yml` | the nightly run, or a run started by hand that includes it, on the merged score of all its shards — a branch that thins a UI test goes green and reddens the next night, and a LOCAL `pnpm --filter @waitron/ui-core mutation` prints a score and gates nothing |
 | `ui` | `mutation-ui` in `.github/workflows/mutation.yml` calls the shared `mutation` matrix and `aggregate` jobs in `mutation-sharded.yml` | the nightly run, or a run started by hand that includes it, on the merged score of all UI shards. The 90-point floor applies to that combined score. A local `pnpm --filter @waitron/ui mutation` prints a score without gating it. |
 | `fiscal` | nothing in CI | only a local `pnpm --filter @waitron/fiscal mutation` |
 | `db` | `mutation-db` in `.github/workflows/mutation.yml` calls the shared `mutation` matrix and `aggregate` jobs in `mutation-sharded.yml` | the nightly run, or a run started by hand that includes it, on the merged score of the 28 shards. A local `pnpm --filter @waitron/db mutation` prints a score without gating it. |
@@ -1577,7 +1577,7 @@ table's own seconds per byte. `shared`, `ui-core` and `ui` use their own recorde
 packed `derive.ts` and `colour.ts` together by bytes; that shard reached its 25-minute limit.
 The first `packages/ui-core/mutation-costs.json` used the four completed reports from
 [43559793352](https://github.com/clintongormley/waitron/actions/runs/43559793352), with four test runners.
-UI Core runs six whole-file jobs with 25 minutes each. Use the browser refresh recipe
+Use the browser refresh recipe
 below for its table.
 
 **Shared, 25 November 2026.** Byte packing put set-menu placement and search in job 3. The
@@ -1777,6 +1777,14 @@ said: `menu-panel-placement.ts` (903 seconds in the table, 3,298 measured), `men
 table weight and its seconds in that run, because the table's older nights predate these files'
 growth. That run printed ui's score as 89.31%, below 90; that is A2061's score gap, not this
 layout's.
+
+**UI and UI Core, 26 December 2026 (D780).** The confirm window and the files it uses moved to
+`packages/ui-core`. Their weights come from a local UI Core run with two workers, because fewer tests
+reach them there: `tabbable.ts` recorded 50 seconds, against 3,591 in `packages/ui`. That run took
+22m32s for `wt-dialog.ts`, which now has three ranges. UI Core has 11 jobs: those three and eight
+groups of whole files. UI has 68 jobs: 45 ranges and the same 23 groups. How many jobs run at once
+is unchanged. The first nightly checks the elapsed times.
+`packages/ui-core/test/stryker-dry-run-settle.ts` is the same hold as UI's, described below.
 
 **UI and UI Core, 24 December 2026 (D772).** UI Core checks the whole icon button file once. UI has 51 ranges and 23 groups of whole files. The five moved files use initial estimates from a local UI Core run with four runners. Both packages keep a floor of 90 on the merged score.
 

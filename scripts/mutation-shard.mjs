@@ -37,7 +37,6 @@ export const HEAVY_FILES = {
   ui: {
     "src/components/wt-combobox.ts": 7,
     "src/components/wt-data-table.ts": 16,
-    "src/components/wt-dialog.ts": 6,
     "src/components/wt-floor-map.ts": 2,
     "src/components/wt-floor-plan-canvas.ts": 2,
     "src/components/wt-icon.ts": 7,
@@ -47,7 +46,7 @@ export const HEAVY_FILES = {
     "src/navigation-guard.ts": 2,
     "src/popup-helpers.ts": 2,
   },
-  "ui-core": {},
+  "ui-core": { "src/components/wt-dialog.ts": 3 },
   shared: { "src/set-menu-grouping.ts": 3 },
 };
 
