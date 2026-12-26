@@ -39,7 +39,7 @@ Lane P’s `~/waitron-campaign-p/designs/a793/round-2/{design,builder-notes}.md`
 
 ```text
 Land-check:
-product: 550-700
+product: 550-850
 tests: 600-800
 files:
 - docs/superpowers/plans/2026-12-26-a793-department-hours.md
@@ -109,4 +109,4 @@ files:
 ```
 </details>
 
-Both PRs have a **700-product-line ceiling**, excluding generated files counted separately. Rebuild workforce’s starting migration last in 3a and obtain the watcher’s reset turn. Update guides in five languages, cut anything outside the drawings or review findings before each final read, and obtain lane P’s picture pass before requesting landing.
+The watcher cleared up to 850 product lines for 3a on 26 December at 21:46. The limit for 3b stays at 700. Count generated files separately. Rebuild workforce’s starting migration last in 3a and obtain the watcher’s reset turn. Update guides in five languages, cut anything outside the drawings or review findings before each final read, and obtain lane P’s picture pass before requesting landing.

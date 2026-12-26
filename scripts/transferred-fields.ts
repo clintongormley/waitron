@@ -134,7 +134,7 @@ export const TABLES_THAT_STAY: Readonly<Record<string, readonly string[]>> = {
     ticket_item_moves working_order_lines working_orders`),
   "working time, leave and rotas": columns(`
     absences attendance_days attendance_questions roster_versions shift_swaps shifts
-    staff_activity`),
+    staff_activity tip_assignments tip_openings`),
   "a device, card reader or print agent, connected again to the new box": columns(`
     card_readers device_approved_profiles devices print_agents till_sessions`),
   "a sign-in, or what proves one": columns(`

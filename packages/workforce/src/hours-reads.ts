@@ -338,7 +338,31 @@ export async function readTipMinutes(
   }
   const totals = new Map<string, Map<string, Map<string, number>>>();
   for (const department of departments) totals.set(department.departmentId, new Map());
-  const moments = new Map<number, ReturnType<typeof serviceMomentAt>>();
+  function openTime(
+    day: string,
+    ranges: readonly { start: number; end: number }[],
+    from: number,
+    to: number,
+  ): number {
+    const first = serviceMomentAt(new Date(from), clock);
+    const last = serviceMomentAt(new Date(to - 1), clock);
+    if (!first || !last || first.businessDay > day || last.businessDay < day) return 0;
+    const start = Math.floor(from / 60000);
+    const end = Math.floor((to - 1) / 60000);
+    // Split at minute boundaries until the segment stays on one trading day and one UTC offset.
+    if (first.businessDay !== last.businessDay || last.minute - first.minute !== end - start) {
+      const mid = Math.ceil((start + end) / 2) * 60000;
+      return openTime(day, ranges, from, mid) + openTime(day, ranges, mid, to);
+    }
+    const zero = (start - first.minute) * 60000;
+    let total = 0;
+    for (const range of ranges) {
+      const left = Math.max(from, zero + range.start * 60000);
+      const right = Math.min(to, zero + range.end * 60000);
+      total += Math.max(0, right - left);
+    }
+    return total;
+  }
   projectWorkSessions(
     entries,
     policy,
@@ -367,20 +391,7 @@ export async function readTipMinutes(
             const end = paidBreak ? to : Math.min(to, changes[index + 1]?.at ?? to);
             if (change.departments.includes(departmentId)) {
               if (change.departments.length === 1 || !ranges) total += end - from;
-              else
-                while (from < end) {
-                  const minute = Math.floor(from / 60000);
-                  const next = Math.min(end, (minute + 1) * 60000);
-                  if (!moments.has(minute))
-                    moments.set(minute, serviceMomentAt(new Date(from), clock));
-                  const moment = moments.get(minute);
-                  if (
-                    moment?.businessDay === day &&
-                    ranges.some((r) => r.start <= moment.minute && moment.minute < r.end)
-                  )
-                    total += next - from;
-                  from = next;
-                }
+              else total += openTime(day, ranges, from, end);
             }
             from = end;
           }
