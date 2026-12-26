@@ -29,7 +29,7 @@ const OFF_WITH_KEY: BackupStatusView = {
   recoveryKeyTooShort: false,
 };
 
-// Every field the settings editor shows holds something other than its default, in the shapes the
+// Every field the settings form shows holds something other than its default, in the shapes the
 // status read returns, so a field that rewrites its value on first draw would show as a change.
 const ENABLED: BackupStatusView = {
   enabled: true,
@@ -141,7 +141,7 @@ function pick(test: string, value: string): Edit {
   };
 }
 
-describe("the backup settings editor's Save", () => {
+describe("the backup settings form's Save", () => {
   it("shows the running settings with no button to open them, Save quiet and no Cancel, and a press sends nothing", async () => {
     const { el, api } = await openSettings();
     expect(q<HTMLElementTagNameMap["wt-input"]>(el, "[data-test=at-time]")!.value).toBe("02:05");
@@ -223,7 +223,7 @@ describe("the backup settings editor's Save", () => {
 
 // The form cannot write these stored shapes, so it shows its defaults in their place: saving what it
 // shows changes the box, and Save must be pressable at once.
-describe("the settings editor over a stored policy the form cannot write", () => {
+describe("the settings form over a stored policy the form cannot write", () => {
   it.each<[string, BackupStatusView, object]>([
     [
       "an interval schedule",
@@ -306,10 +306,10 @@ describe("turning archives on: Apply", () => {
   });
 });
 
-it.each(["initial turn-on", "settings editor"] as const)(
+it.each(["initial turn-on", "settings form"] as const)(
   "retries the saved bucket without retyping its secret after a reload failure from %s",
   async (source) => {
-    const editing = source === "settings editor";
+    const editing = source === "settings form";
     const { el, api } = editing ? await openSettings() : await openConfigure();
     const saved: BackupWriteAnswer = {
       ...OFF_WITH_KEY,
@@ -447,6 +447,9 @@ describe("the always-open form", () => {
   it("a box never set up opens with a folder and limits filled in, and sends them only when pressed", async () => {
     const { el, api } = await mount(OFF_WITH_KEY);
     expect(value(el, "destination")).toBe(SUGGESTED);
+    expect(q(el, "[data-test=destination]")!.shadowRoot!.querySelector("input")!.value).toBe(
+      SUGGESTED,
+    );
     expect(limits(el)).toEqual(["7", "30"]);
     expect(await state(el, "apply")).toEqual(ready);
     expect(q(el, "[data-test=cancel-edit]")).toBeNull();

@@ -569,6 +569,7 @@ it("a folder typed and then switched off is no change, and a status read keeps i
   api.liveData.invalidate([{ type: "backup_status" }]);
   await expect.poll(() => getBackupStatus.mock.calls.length).toBeGreaterThan(reads);
   await expect.poll(() => field(screen, "retain-count").value).toBe("9");
+  expect(folderOn(screen)).toBe(false);
   await setFolderOn(screen, true);
   expect(field(screen, "destination").value).toBe("/mnt/kept");
 });

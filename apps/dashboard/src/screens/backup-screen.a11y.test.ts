@@ -328,7 +328,7 @@ describe.each(["light", "dark"] as const)("backup-screen a11y (%s theme)", (them
     await expectNoA11yViolations(host);
   });
 
-  it("renders the settings editor accessibly with Save quiet, then with Save ready after an edit", async () => {
+  it("renders the settings form accessibly with Save quiet, then with Save ready after an edit", async () => {
     const { el, host } = await mountWidget<BackupScreen>(
       "dashboard-backup-screen",
       { onboardingIntent: "live", api: stubApi(ENABLED) },
