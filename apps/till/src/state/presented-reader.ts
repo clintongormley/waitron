@@ -215,7 +215,7 @@ export async function answerReader(
   host: PresentedReaderHost,
   { billId, owed }: { billId: string; owed: string },
   readerMakesSlip: boolean,
-  send: (onSubmission: (submissionId: string) => void) => Promise<ReaderAnswer>,
+  send: (onSubmission: (submissionId: string) => void) => Promise<ReaderAnswer | null>,
 ): Promise<ReaderEnd> {
   let submissionId: string | undefined;
   let unknown = false;
@@ -224,6 +224,7 @@ export async function answerReader(
     const out = await send((id) => (submissionId = id)).then(
       (answer) => {
         host.sendEnded(billId);
+        if (!answer) return null;
         host.cardOutcome(
           billId,
           submissionId,
@@ -242,7 +243,7 @@ export async function answerReader(
         throw error;
       },
     );
-    if (!host.here()) return null;
+    if (!out || !host.here()) return null;
     if (out.outcome === "partial") {
       host.closePay();
       const slip = readerMakesSlip ? undefined : out.slipPaymentId;

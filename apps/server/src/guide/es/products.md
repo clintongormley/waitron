@@ -836,6 +836,11 @@ cada alérgeno. Para los cereales con gluten o los frutos de cáscara, elige tam
 Puedes añadir una nota para la estación e indicar varias personas. La respuesta pertenece a los
 comensales de la mesa y se comparte entre sus cuentas.
 
+Si al cobrar se envían platos a cocina y la mesa aún no tiene respuesta sobre alergias, el punto
+de venta te la pide antes de cobrar. Responde para continuar con el mismo cobro. Si cancelas,
+vuelves a la pantalla de cobro sin que se haya cobrado nada.
+Después de elegir los platos, el último botón es **Continuar**, o **Continuar de todos modos** tras una alerta de alergia.
+
 En la página de cada persona, elige sus platos. La elección abarca toda la línea del pedido, aunque
 tenga dos raciones. Los platos sin asignar son para la mesa. El punto de venta los comprueba con las
 alergias de todas las personas que has indicado. Para un plato asignado, comprueba las de esa persona.

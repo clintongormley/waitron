@@ -8,6 +8,7 @@ import { prepareIssueClock, type TrustedReading } from "@waitron/fiscal";
 import { requireEconomicWrite } from "./trading-admission.js";
 import { requireOrderBillEditor } from "./bill-editing.js";
 import { readSaleOperationDescription } from "./sale-operation-description.js";
+import { assertPaymentAllergyAnswered } from "./bill-payment-allergy.js";
 import { assertBillHasNoUnsent } from "./bill-unsent.js";
 import { selectOrderInvoice } from "./invoice-selection.js";
 import { refuseGoodwillGivenAway } from "./bill-reopen-goodwill.js";
@@ -391,6 +392,7 @@ async function closeZeroBillIn(
   const payable = await requirePayableBill(tx, workingOrderId);
   requireSeenRevision(workingOrderId, payable, req.revision);
   await requireReadyForPayment(tx, workingOrderId, payable, operator, req);
+  await assertPaymentAllergyAnswered(tx, workingOrderId, payable.partyId);
   if (diskFull) refuseForDiskStop(deps.log, workingOrderId);
   const reading = deps.clock.now();
   await deps.backend.refuseUntilRecordable(tx, reading);
@@ -693,6 +695,7 @@ export async function beginBillPayment(
     operator,
     req,
   );
+  await assertPaymentAllergyAnswered(tx, workingOrderId, payable.partyId);
   const total = figures.meal;
   if (basket !== undefined && held.some(({ row }) => HOLDING_STATES.includes(row.state))) {
     if (

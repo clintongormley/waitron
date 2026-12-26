@@ -159,6 +159,7 @@ import { PartyKitchenNote } from "./screens/till-party-kitchen-note.js";
 import { WaitingKitchenNote } from "./screens/waiting-kitchen-note.js";
 import { tillAppSheets } from "./till-app-styles.js";
 import type { FindBillCloseDetail, FindBillPayDetail } from "./widgets/find-bill-dialog.js";
+import { payWholeAfterAnswer } from "./state/payment-allergy.js";
 import { sendWholePayment } from "./state/whole-payment.js";
 import { WholeBillPay } from "./state/whole-bill-pay.js";
 import {
@@ -218,7 +219,6 @@ import type { DeviceSheetSource } from "./widgets/pay-device-sheet.js";
 import "./widgets/presented-pay-dialog.js";
 import * as payInvoice from "./state/pay-invoice-choice.js";
 
-import * as tillStorage from "./state/local-storage.js";
 import { PayInvoicePrinter } from "./state/pay-invoice-printer.js";
 import * as parkInvoice from "./state/park-invoice-choice.js";
 import { isInvoiceChanged } from "./state/held-invoice.js";
@@ -2112,6 +2112,7 @@ export class TillApp extends TillStartup {
   readonly #payResults = this.#createPaymentResults(this);
   #createPaymentResults(app: TillApp): BillPaymentResults {
     return new BillPaymentResults({
+      allergy: () => app.#tableAllergy,
       api: () => app.api,
       live: () => app.#box.live,
       shadowRoot: () => app.shadowRoot,
@@ -2529,6 +2530,8 @@ export class TillApp extends TillStartup {
   });
 
   readonly #tableAllergy = new TableAllergy(this, {
+    payInsets: () =>
+      this.#payOrderPanePlacement(this.billPaying?.found ? "find-bill" : this.billPaying),
     api: () => this.api,
     operatorSession: () => this.#operatorSession,
     orderVisit: () => this.#orderVisit,
@@ -3252,15 +3255,6 @@ export class TillApp extends TillStartup {
     return refundMethodAllowed(row, this.capabilities);
   }
 
-  /** A hand-keyed card's listed machine, once taken, is the one Other card machine offers next. */
-  async #sendWholePayment(api: TillApi, billId: string, payment: WholePayment) {
-    const dining = () => this.#dining.tableBillDining(billId);
-    const result = await sendWholePayment(api, billId, payment, dining);
-    if (payment.tender.method === "card")
-      tillStorage.rememberOtherCardMachine(this.issuer?.nif, payment.tender.otherCardMachineId);
-    return result;
-  }
-
   // Keep above #foundBillPay and #wholePay, which are built from this host.
   readonly #foundBillPayHost: FoundBillPayHost = {
     submitting: () => this.submitting,
@@ -3277,7 +3271,11 @@ export class TillApp extends TillStartup {
     hasDraft: () => this.#draftSync !== undefined,
     flushDraft: () => this.#tableDraftFlow.flush(),
     collectionBill: () => this.collectionBill,
-    send: (...args) => this.#sendWholePayment(...args),
+    send: sendWholePayment(
+      () => this.#tableAllergy,
+      (id) => this.#dining.tableBillDining(id),
+      () => this.issuer?.nif,
+    ),
     paid: (billId, result, invoiced, paid) => {
       this.#opening.closeFoundPaid();
       this.result = result;
@@ -3299,10 +3297,12 @@ export class TillApp extends TillStartup {
     payRefused: (id, error) => this.#wholePay.showPresentedRefusal(id, this.#counterRefusal(error)),
     started: () => void this.#paymentsStarted++,
     payOnReader: (request, here, id, options) =>
-      this.#withReaderPayment(
-        true,
-        () => this.#payDirectReader(request, here, id, options),
-        request.id,
+      payWholeAfterAnswer(this.#tableAllergy, request.id, here, () =>
+        this.#withReaderPayment(
+          true,
+          () => this.#payDirectReader(request, here, id, options),
+          request.id,
+        ),
       ),
     readerAnswers: (id, here) => ({
       ...this.#wholePay.readerAnswers(id, here),

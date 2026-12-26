@@ -1,14 +1,17 @@
+import { profileAllows } from "@waitron/layouts";
+import { paymentSendsDishes } from "./bill-payment-allergy.js";
+import { VENUE_SERVICE } from "./modules.js";
 import { eq } from "drizzle-orm";
 import type { Hono } from "hono";
 import { diningTables, partyTables, withTransaction } from "@waitron/db";
-import { canUseDeviceProfile } from "@waitron/identity";
+import { authorize, canUseDeviceProfile } from "@waitron/identity";
 import type { AllergyCommand, AllergyPatch, AllergySendTarget } from "@waitron/module";
 import { readRawJsonBody } from "@waitron/server-kit";
 import { AppError, isUuid } from "@waitron/shared";
 import { asObject } from "./bill-payments-api.js";
-import { assertDeviceStillProven, assertProfileAction } from "./device-session.js";
+import { assertDeviceStillProven, assertProfileAction, takesPayments } from "./device-session.js";
 import type { Logger } from "./logger.js";
-import { checkAndBumpParty, runServiceCommand } from "./parties.js";
+import { checkAndBumpParty, partyOfOrder, runServiceCommand } from "./parties.js";
 import {
   allergyTargets,
   applyPartyAllergyPatch,
@@ -22,7 +25,7 @@ import { requestCfg } from "./request-config.js";
 import { runBodyIds, type Run } from "./till-api-errors.js";
 import { type TillApiDeps } from "./till-api-deps.js";
 import { requireLineIds } from "./till-request-fields.js";
-import { assertStillSignedIn, requireSession } from "./till-session.js";
+import { assertRequestDevice, assertStillSignedIn, requireSession } from "./till-session.js";
 import { checkZones } from "./zone-access.js";
 import "./errors.js";
 
@@ -102,9 +105,10 @@ export function mountPartyAllergyApi(app: Hono, deps: TillApiDeps, log: Logger, 
     app[method](path, (c) =>
       boundary(c, log, async () => {
         const session = await requireSession(deps, c, {
-          action: "take-orders",
+          ...(method === "get" && { action: "take-orders" as const }),
           passive: method === "get",
         });
+        await assertRequestDevice(deps, c, session);
         const requestedId = id(c.req.param("id"), "partyId");
         const body = method === "get" ? undefined : await readRawJsonBody<unknown>(c);
         return c.json(
@@ -114,7 +118,9 @@ export function mountPartyAllergyApi(app: Hono, deps: TillApiDeps, log: Logger, 
               device: session.device,
               tokenHash: null,
             });
-            assertProfileAction(device, "take-orders");
+            const payment = !profileAllows(device, "take-orders");
+            if (payment && (method === "get" || !takesPayments(device)))
+              assertProfileAction(device, "take-orders");
             if (!(await canUseDeviceProfile(tx, device.deviceProfileId, session.personId)))
               throw new AppError("device_profile.not_admitted", {});
             const partyId = await survivingParty(tx, requestedId);
@@ -127,6 +133,21 @@ export function mountPartyAllergyApi(app: Hono, deps: TillApiDeps, log: Logger, 
             if (table === undefined)
               throw new AppError("party.not_found", { partyId: requestedId });
             await checkZones(tx, { device }, [{ partyId }]);
+            if (payment) {
+              await authorize(tx, { sessionId: session.sessionId, permission: "payment.take" });
+              const input = asObject(body);
+              const bill =
+                method === "put" ? input.paymentOrderId : input.kind === "lines" && input.orderId;
+              if (
+                typeof bill !== "string" ||
+                !isUuid(bill) ||
+                (await partyOfOrder(tx, bill)) !== partyId ||
+                !(await paymentSendsDishes(tx, bill, partyId)) ||
+                (method === "post" &&
+                  (await VENUE_SERVICE.readPartyAllergy(tx, partyId)).answer !== null)
+              )
+                assertProfileAction(device, "take-orders");
+            }
             const cfg = requestCfg(deps.cfg, session);
             if (method === "get") return readPartyAllergyView(tx, partyId);
             if (method === "post") return readAllergySendView(tx, partyId, sendTarget(body));
@@ -144,6 +165,8 @@ export function mountPartyAllergyApi(app: Hono, deps: TillApiDeps, log: Logger, 
               async () => {
                 await checkAndBumpParty(tx, partyId, parsed.expectedPartyRevision, "open");
                 const view = await readPartyAllergyView(tx, partyId);
+                if (payment && view.snapshot.answer !== null)
+                  assertProfileAction(device, "take-orders");
                 if (parsed.allergy !== undefined) {
                   const changes = await applyPartyAllergyPatch(
                     tx,

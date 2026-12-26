@@ -674,7 +674,7 @@ export class FloorApi extends InvoiceDeliveryApi {
   }
   savePartyAllergy(
     partyId: string,
-    command: AllergyCommand,
+    command: AllergyCommand & { paymentOrderId?: string },
     options: ReadOptions = {},
   ): Promise<PartyAllergyRead> {
     return this.#request(`/api/parties/${partyId}/allergy`, "PUT", command, options.signal);

@@ -2939,6 +2939,33 @@ const zeroCash = {
   invoiced: true,
 };
 
+it("asks for the allergy answer before closing a zero bill in Find a bill", async () => {
+  const { allergyView } = await import("../test/allergy-app-fixture.js");
+  const { el, posts } = await findBill(
+    [
+      () => json({ error: { code: "allergy.unanswered", params: { partyId: "v1" } } }, 409),
+      receivedNothing,
+    ],
+    {},
+    {
+      getFindBill: vi.fn().mockResolvedValue({ ...found, stillOwed: "0.00" }),
+      boxBalance: owingNothing,
+      previewPartyAllergy: vi
+        .fn()
+        .mockResolvedValue(allergyView(null, { kind: "lines", orderId: "wo-52", lineNos: [] })),
+      savePartyAllergy: vi.fn().mockResolvedValue(allergyView("none")),
+    },
+  );
+  emit(windowOf(el)!, "find-bill-pay", zeroCash);
+  const question = () => el.shadowRoot!.querySelector("till-party-allergy-dialog");
+  await expect.poll(question).not.toBeNull();
+  expect(posts).toHaveLength(1);
+  await userEvent.click(question()!.shadowRoot!.querySelector<HTMLElement>("[data-none]")!);
+  await expect.poll(() => ticket(el)).not.toBeNull();
+  expect(posts).toHaveLength(2);
+  expect(posts[1]!.body).toMatchObject({ method: "cash", amount: "0.00" });
+});
+
 it("a bill owing nothing is taken from the window itself as cash, and Paid shows", async () => {
   const { el, posts } = await findBill(
     [receivedNothing],

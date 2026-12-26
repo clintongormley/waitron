@@ -775,6 +775,11 @@ allergen. For cereals containing gluten or nuts, also choose the kinds. You can 
 note and enter several guests. The answer belongs to the people at the table and is shared by
 their bills.
 
+If payment sends dishes to the kitchen and the table has no allergy answer yet, the till asks you
+before taking payment. Answer to continue with the same payment. Cancel returns you to the payment
+screen without taking any money.
+After you choose the dishes, the last button is **Continue**, or **Continue anyway** after an allergy alert.
+
 On each guest’s page, choose their dishes. A choice covers the whole order line, even when it
 has two portions. A dish left unchosen is for the table. The till checks it against every guest
 you entered. It checks a chosen dish against its guest’s allergies.

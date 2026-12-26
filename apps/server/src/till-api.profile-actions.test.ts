@@ -1,3 +1,4 @@
+import { insertTabRound, priceTabRound } from "./working-order-open.js";
 import { seedDeviceProfiles } from "@waitron/db/testing/seed.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -53,6 +54,7 @@ import { serveLine } from "./testing/serve-line.js";
 import { clockAt } from "./testing/deferred-close-fixture.js";
 import {
   OPERATOR,
+  departmentOf,
   counterOrder,
   order,
   placeByHand,
@@ -1648,7 +1650,7 @@ describe("the person's permission and the profile's action are both needed", () 
     return tabId;
   }
 
-  it("asks the person for Take payments before reopening a printed bill on a till that takes payments but not orders", async () => {
+  async function withoutPaymentPermission() {
     const [admin] = await suite.db
       .select({ permissions: roles.permissions })
       .from(roles)
@@ -1671,6 +1673,71 @@ describe("the person's permission and the profile's action are both needed", () 
       await tx.insert(personRoles).values({ personId: someone!.id, roleId: role!.id });
     });
     const { cookie } = await signIn(["take-cash"], "admin", someone!.id);
+    return { cookie, role };
+  }
+
+  it("lets a payment-only device preview and answer only for a bill it would send in its zones", async () => {
+    const { partyId, tabId, revision } = await seat(v, await v.table(randomUUID().slice(0, 8)));
+    await withTransaction(suite.db, async (tx) => {
+      const round = await priceTabRound(tx, v.cfg, tabId, [
+        { menuItemId: v.item("Draught beer"), quantity: "1" },
+      ]);
+      await insertTabRound(tx, v.cfg, round, round.rows);
+    });
+    const url = `/api/parties/${partyId}/allergy`;
+    const neither = await signIn(["print-receipt"]);
+    const noRight = await withoutPaymentPermission();
+    const submissionId = randomUUID();
+    const payer = await signIn(["take-cash"]);
+    const restricted = await profile(["take-cash"]);
+    await setProfileServiceAccess(suite.db, restricted, {
+      departmentId: await departmentOf(v, v.counter.zoneId),
+      allowedZoneIds: [v.counter.zoneId],
+      startingZoneId: v.counter.zoneId,
+    });
+    const outside = await signInOn(restricted);
+    const zone = eq(floorZones.id, v.tables.zoneId);
+    const ask = (cookie: string, method: string, orderId = tabId) =>
+      method === "POST"
+        ? send(cookie, method, url + "/send-preview", { kind: "lines", orderId, lineNos: [] })
+        : send(cookie, method, url, {
+            paymentOrderId: orderId,
+            submissionId,
+            expectedPartyRevision: revision,
+            allergy: { party: { answer: "none", guests: [] }, ticks: [] },
+          });
+    for (const method of ["POST", "PUT"])
+      expect((await ask(payer.cookie, method)).body.error?.code).toBe("device.forbidden_action");
+    await suite.db.update(floorZones).set({ tablePayFirst: true }).where(zone);
+    try {
+      expect((await send(payer.cookie, "GET", url)).body.error?.code).toBe(
+        "device.forbidden_action",
+      );
+      for (const method of ["POST", "PUT"]) {
+        expect((await ask(neither.cookie, method)).body.error?.code).toBe(
+          "device.forbidden_action",
+        );
+        expect((await ask(payer.cookie, method, randomUUID())).body.error?.code).toBe(
+          "device.forbidden_action",
+        );
+        expect((await ask(outside.cookie, method)).body.error?.code).toBe(
+          "service_zone.not_allowed",
+        );
+        expect((await ask(noRight.cookie, method)).body.error).toMatchObject({
+          code: "authorization.not_permitted",
+          params: { permission: "payment.take" },
+        });
+        const allowed = await ask(payer.cookie, method);
+        expect(allowed.status, JSON.stringify(allowed.body)).toBe(200);
+        if (method === "PUT") expect(await ask(payer.cookie, method)).toEqual(allowed);
+      }
+    } finally {
+      await suite.db.update(floorZones).set({ tablePayFirst: false }).where(zone);
+    }
+  });
+
+  it("asks the person for Take payments before reopening a printed bill on a till that takes payments but not orders", async () => {
+    const { cookie, role } = await withoutPaymentPermission();
     const billId = await printedTableBill();
     const before = reopenWrites();
     const reopen = () =>

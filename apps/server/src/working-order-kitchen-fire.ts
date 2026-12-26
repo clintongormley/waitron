@@ -46,6 +46,7 @@ import { readLineCancellations, serviceQuantities } from "./line-service-state.j
 import { readMadeHereStations } from "./made-here.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { partyOfOrder } from "./parties.js";
+import { notSetMenuLine } from "./set-menu-bill.js";
 import { assertPartyAllergyAnswered } from "./party-allergy.js";
 import { productActive } from "./stored-order-lines.js";
 import type { TradingContext } from "./trading-context.js";
@@ -443,7 +444,7 @@ export async function insertSplitExtras(
 export async function unsentDishLines(
   tx: Transaction,
   orderId: string,
-  scope?: "ungrouped",
+  scope?: "ungrouped" | "payment",
 ): Promise<(FireableLine & NamedDish)[]> {
   const lines = await tx
     .select({
@@ -458,7 +459,8 @@ export async function unsentDishLines(
         eq(workingOrderLines.workingOrderId, orderId),
         isNull(workingOrderLines.sentAt),
         isNull(ticketItems.id),
-        scope === "ungrouped" ? isNull(workingOrderLines.groupId) : undefined,
+        scope !== undefined ? isNull(workingOrderLines.groupId) : undefined,
+        scope === "payment" ? notSetMenuLine() : undefined,
       ),
     )
     .orderBy(workingOrderLines.lineNo);

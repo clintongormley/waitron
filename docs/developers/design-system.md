@@ -1475,6 +1475,7 @@ A `wt-step-sheet`'s `floor` and
 `clear` elements are placed again when they change size or are replaced, not when they only move.
 Set `--wt-step-sheet-panel-top` to a window y, such as the top of the column the sheet is beside, to
 keep a `wt-step-sheet`'s wide panel's top a gap below it; the till's `orderSheetPlacement` sets it.
+For `till-party-allergy-dialog`, pass `insets` from `payOrderPanePlacement` when Pay opens the sheet. Use `payment` with the ordinary question and dish steps to get the Counter’s payment labels.
 Use `menuSheetBackStyles` for a Back button you put in the rows so it lines up with a step's Back.
 Change the space under the last row on the `rows` part. Style a `wt-step-sheet` title through its `heading` part, exported by `wt-row-actions` for menu sheets. A sheet without
 `sheet-heading` takes its name from `sheet-label`, or from the trigger's `label`. To stop the sheet

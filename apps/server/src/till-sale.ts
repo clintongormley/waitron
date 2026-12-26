@@ -1,3 +1,5 @@
+import { leftUnpaidPartyClosed } from "./bill-reopen-state.js";
+import { partyOfOrder } from "./parties.js";
 import { releaseCollection } from "./collection-release.js";
 import { outsideCardDetails } from "./outside-card.js";
 import type { TenderBlock, TillSaleResult } from "@waitron/orders-sales/receipt-sale-types.js";
@@ -505,6 +507,8 @@ export async function releasePaidTableRound(
 ): Promise<DishesNotSent | null> {
   const lines = await unsentDishLines(tx, workingOrderId, "ungrouped");
   if (lines.length === 0) return null;
+  const partyId = await partyOfOrder(tx, workingOrderId);
+  if (partyId && (await leftUnpaidPartyClosed(tx, workingOrderId, partyId))) return null;
   const madeHereSink = new Set<string>();
   const outcome = await withRecoverableWrite(
     tx,
