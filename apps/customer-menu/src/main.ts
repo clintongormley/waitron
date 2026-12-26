@@ -863,6 +863,13 @@ function showMenu(
               page.onVisitEnded?.();
               return;
             }
+            const edition = page.menu?.ordering?.edition;
+            const key = edition && basketKey(edition);
+            if (key && saved.draftKey !== key) {
+              const draft = collectionValue(saved.draftKey);
+              if (draft && saveCollectionValue(key, draft))
+                sessionStorage.removeItem(saved.draftKey);
+            }
             if (reason || message === "orderNotSent") page.showOrder = false;
             refreshOrder?.(reason);
             if (
@@ -890,14 +897,7 @@ function showMenu(
                 display();
                 return;
               }
-              const edition = current()?.menu?.ordering?.edition;
-              const key = edition && basketKey(edition);
               const completed = decision.state === "sent" || decision.state === "paid";
-              if (!completed && key && saved.draftKey !== key) {
-                const draft = collectionValue(saved.draftKey);
-                if (draft && saveCollectionValue(key, draft))
-                  sessionStorage.removeItem(saved.draftKey);
-              }
               if (decision.state === "refused") {
                 current()?.resolveOrder?.(undefined, decision.reason ?? "orderRejected");
                 return;

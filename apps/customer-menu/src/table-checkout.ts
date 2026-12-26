@@ -153,7 +153,7 @@ export class TableCheckout {
             if (attempt.orderId && error.code === "order.changed") {
               this.clear();
               const missing = error.params?.differences?.some(unavailableDish);
-              return this.changed(attempt.orderId, missing ? "choiceChanged" : "orderRejected");
+              return this.changed(attempt.orderId, missing ? "choiceChanged" : "order.changed");
             }
             const kept = keepsChoices[error.code];
             const code =

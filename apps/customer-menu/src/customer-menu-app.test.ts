@@ -4871,11 +4871,19 @@ it.each(["sent", "paid"])("keeps the basket until the paid order result is %s", 
     .toBeVisible();
 });
 
-for (const reason of ["sold", "period", "refused", "gone"]) {
+for (const reason of ["sold", "period", "refused", "gone", "price", "dinner"]) {
   it("keeps an accepted order across reload and restores the basket: " + reason, async () => {
     const { key, read, respond, show, order } = await payFirstBasket();
     order.state = "waiting";
+    let dinner: unknown;
     read.mockImplementation(async (url, init) => {
+      if (dinner && url === "/_order/api/menu/dinner/en") return Response.json(dinner);
+      if (dinner && url === "/_order/api/live/garden")
+        return Response.json({
+          menuVersionId: "dinner",
+          ordering: { state: "open" },
+          soldOut: { products: [], optionLabels: [] },
+        });
       if (url === "/_order/api/payments") {
         if (reason === "gone") {
           order.state = "withdrawn";
@@ -4885,7 +4893,17 @@ for (const reason of ["sold", "period", "refused", "gone"]) {
           return Response.json({ error: { code: "payment.not_offered" } }, { status: 409 });
         order.state = "withdrawn";
         const params = {
-          differences: [{ key: "0", what: reason === "period" ? "time_closed" : "sold_out" }],
+          differences: [
+            {
+              key: "0",
+              what:
+                dinner || reason === "price"
+                  ? "price"
+                  : reason === "period"
+                    ? "time_closed"
+                    : "sold_out",
+            },
+          ],
         };
         return Response.json({ error: { code: "order.changed", params } }, { status: 409 });
       }
@@ -4909,6 +4927,15 @@ for (const reason of ["sold", "period", "refused", "gone"]) {
     await page.getByRole("button", { name: "Pay €7.00" }).click();
     await expect.element(page.getByRole("textbox")).toBeVisible();
 
+    if (reason === "dinner") {
+      const data = JSON.parse(document.getElementById("customer-menu-data")!.textContent!);
+      data.menu.ordering.edition = "dinner";
+      dinner = data;
+      document.dispatchEvent(new Event("visibilitychange"));
+      await expect
+        .poll(() => document.querySelector("customer-menu-page")?.menu?.ordering?.edition)
+        .toBe("dinner");
+    }
     await page.getByRole("textbox").fill("a@example.org");
     await page.getByRole("button", { name: "Pay €7.00" }).click();
     if (reason === "refused") {
@@ -4917,6 +4944,8 @@ for (const reason of ["sold", "period", "refused", "gone"]) {
     }
     if (reason === "gone")
       await expect.element(page.getByRole("article").getByText("Order not sent.")).toBeVisible();
+    else if (reason === "price" || dinner)
+      await expect.element(page.getByText("The total has changed to €14.00.")).toBeVisible();
     else
       await expect
         .element(page.getByText("A dish in your order is no longer available."))
