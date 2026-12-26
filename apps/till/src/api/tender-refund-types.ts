@@ -23,6 +23,7 @@ export interface RefundableTender {
   pendingRefundId: string | null;
   manual: boolean;
   cashInsteadBlocked?: true;
+  cardOnly?: true;
   /** Set on a payment of a deposit the sale took off, listed for the sale's open correction: the
    * deposit's sale, whose refund address a refund on it is sent to. */
   saleId?: string;

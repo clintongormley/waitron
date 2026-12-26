@@ -1,3 +1,4 @@
+import { overpaidBillAlertSource } from "./overpaid-bill-alert.js";
 import { collectionReleaseJob } from "./collection-release-job.js";
 import { markIncidentHandled } from "@waitron/core";
 import { mountReportApi } from "./report-api.js";
@@ -1462,7 +1463,13 @@ it.each([
   },
 );
 
-async function seedPaidCollection(source: SeededNode, orderId: string, invoice: number) {
+async function seedPaidCollection(
+  source: SeededNode,
+  orderId: string,
+  invoice: number,
+  total = 0,
+  recorded = true,
+) {
   const paidAt = "2026-07-20T23:45:00.000Z";
   await seedWorkingOrder(old.db, {
     id: orderId,
@@ -1473,10 +1480,12 @@ async function seedPaidCollection(source: SeededNode, orderId: string, invoice: 
   });
   const saleId = await seedSale(old.db, source, invoice, {
     workingOrderId: orderId,
+    total,
+    ...(!recorded && { fiscalBackend: "none", fiscalState: "not_applicable" as const }),
     source: "customer",
     deviceId: null,
   });
-  await old.db.insert(saleSettlements).values({ saleId, settledAt: paidAt });
+  if (!total) await old.db.insert(saleSettlements).values({ saleId, settledAt: paidAt });
   await old.db.insert(collectionSchedule).values({
     orderId,
     prepareAt: now.toISOString(),
@@ -1486,6 +1495,7 @@ async function seedPaidCollection(source: SeededNode, orderId: string, invoice: 
     language: "en",
     email: "guest@example.org",
   });
+  return saleId;
 }
 
 it("splits collection batches at 100 and omits collected orders", async () => {
@@ -1560,5 +1570,156 @@ it.each(["controlled", "emergency"] as const)(
       "workforce",
       "venue-service",
     ]);
+  },
+);
+
+it.each(["decline", "clash", "missing", "submission"])(
+  "returns a declined collection twice with no new filing (%s)",
+  async (kind) => {
+    const recorded = kind !== "missing";
+    const db = old.db;
+    const orderId = randomUUID();
+    const tenderId = randomUUID();
+    const paymentRef = randomUUID();
+    const at = "2026-07-20T23:50:00.000Z";
+    const enabled = ALL_MODULES.filter((m) =>
+      ["venue-service", recorded ? "fiscal-verifactu" : "fiscal-none"].includes(m.name),
+    );
+    let saleId!: SaleId;
+    const { source, app, receiverId } = await activatedTakeover({
+      operationId: randomUUID(),
+      modules: enabled,
+      beforeCopy: async (box) => {
+        saleId = await seedPaidCollection(box, orderId, 1, 2500, recorded);
+        if (recorded) {
+          const pending = await originalFor(old.db, box, saleId);
+          setFixtureTotals(pending, { base: "22.73", tax: "2.27", rate: "10.00", total: "25.00" });
+          await withTransaction(old.db, (tx) => appendToChain(tx, box.nodeId, pending));
+        }
+        db.run(sql`insert into sale_lines(id,sale_id,line_no,name,descriptions,quantity,unit_price,vat_rate,line_total,line_gross)
+        values(${randomUUID()},${saleId},1,'Meal','{"es":"Meal"}',1000,2273,1000,2273,2500)`);
+        await db.insert(tenders).values({
+          id: tenderId,
+          saleId,
+          method: "card",
+          amount: 2800,
+          tipAmount: 300,
+          settledAt: at,
+        });
+        await old.db.insert(saleSettlements).values({ saleId, settledAt: at });
+        await db.insert(payments).values({
+          workingOrderId: orderId,
+          source: "customer",
+          nodeId: box.nodeId,
+          saleId,
+          provider: "sumup",
+          paymentRef,
+          externalRef: paymentRef,
+          amount: 2800,
+          state: "captured",
+          settledAt: at,
+        });
+        return [
+          "working_orders",
+          "sales",
+          "sale_lines",
+          "tenders",
+          "sale_settlements",
+          "collection_schedule",
+          "payments",
+          "verifactu_records",
+          "verifactu_submissions",
+        ];
+      },
+    });
+    const staff = await seedPerson(old.db, { displayName: "Late arrival" });
+    old.db.run(sql`update collection_schedule set cancelled_at=${at}`);
+    const decline = {
+      saleId,
+      tenderId,
+      submissionId: randomUUID(),
+      fingerprint: "decline",
+      appliedAmount: 2500,
+      tipAmount: 300,
+      reason: "Cancelled",
+      authorizedBy: staff,
+      requestedBy: staff,
+      source: "device",
+      deviceId: source.deviceId,
+      nodeId: source.nodeId,
+      method: "card",
+      provider: "sumup",
+      providerPaymentRef: paymentRef,
+      state: "failed",
+      createdAt: at,
+      failedAt: at,
+    } as const;
+    await db.insert(refunds).values(decline);
+    const completed = {
+      ...decline,
+      submissionId: randomUUID(),
+      state: "completed",
+      failedAt: null,
+      completedAt: at,
+      appliedAmount: 1000,
+      tipAmount: 0,
+    } as const;
+    if (kind === "clash" || !recorded) await db.insert(refunds).values(completed);
+    if (kind === "clash" || kind === "submission") {
+      const actor = await seedPerson(current.db, { displayName: "Cashier" });
+      await current.db.insert(refunds).values({
+        ...completed,
+        requestedBy: actor,
+        authorizedBy: actor,
+        nodeId: receiverId,
+        submissionId: kind === "clash" ? completed.submissionId : decline.submissionId,
+      });
+    }
+    const counts = () =>
+      current.db.get(sql`select (select count(*) from sales) as sales,
+    (select count(*) from verifactu_records) as records, (select count(*) from verifactu_submissions) as submissions`);
+    const before = counts();
+    for (let i = 0; i < 2; i++)
+      expect(
+        await runReturnRecordsPass({
+          db: old.db,
+          node: old.node,
+          ring,
+          nodeId: source.nodeId,
+          modules: enabled,
+          stopped: () => false,
+          fetch: async (url, init) => app.request(String(url), init),
+        }),
+      ).toBe("confirmed");
+    expect(
+      current.db.get(sql`select cancelled_at from collection_schedule where order_id=${orderId}`),
+    ).toEqual({ cancelled_at: at });
+    if (kind === "submission") {
+      expect(await current.db.select().from(refunds)).toMatchObject([
+        { nodeId: receiverId, state: "completed" },
+      ]);
+      return;
+    }
+    if (kind === "clash") {
+      expect(await current.db.select().from(handoverPaymentDifferences)).toHaveLength(1);
+      return;
+    }
+    if (!recorded) {
+      expect(await withTransaction(current.db, (tx) => readRefundableTenders(tx, saleId))).toEqual(
+        [],
+      );
+      return;
+    }
+    const alerts = await withTransaction(current.db, (tx) =>
+      overpaidBillAlertSource().read({ tx, now }),
+    );
+    expect(alerts.filter((a) => a.params?.orderId === orderId)).toMatchObject([
+      { code: "bill.collection_refund_owed", params: { amount: "28.00" } },
+    ]);
+    expect(await current.db.select().from(refunds)).toEqual(await old.db.select().from(refunds));
+    expect(current.db.get(sql`select status from persons where id=${staff}`)).toEqual({
+      status: "suspended",
+    });
+    expect(counts()).toEqual(before);
   },
 );

@@ -1887,6 +1887,14 @@ describe("an approver is asked only once the box refuses the person", () => {
     expect(root(el).querySelector("till-supervisor-override-dialog")).toBeNull();
   });
 
+  it("offers only the card for a returned cancellation", async () => {
+    const api = fakeApi();
+    api.getRefundableTenders.mockResolvedValue([{ ...CARD_ROW, cardOnly: true }]);
+    const { el } = await mount(OPEN, api);
+    expect(root(el).querySelector("[data-way=cash]")).toBeNull();
+    expect(root(el).querySelector("[data-way=card-1]")).not.toBeNull();
+  });
+
   it("explains disabled Cash without a drawer on a card-only receipt", async () => {
     const api = fakeApi();
     api.getRefundableTenders.mockResolvedValue([{ ...CARD_ROW, cashInsteadBlocked: true }]);

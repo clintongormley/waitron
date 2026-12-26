@@ -1,3 +1,4 @@
+import { returnCompletedFor } from "./return-completion.js";
 import { and, eq, gt, inArray, sql, type SQL } from "drizzle-orm";
 import {
   receivedBeforeTip,
@@ -283,6 +284,21 @@ export function emergencyRefundTenders(tx: Transaction, saleIds: string[]) {
       )
       .map(({ id }) => id),
   );
+}
+
+export async function canRetryCollection(tx: Transaction, tenderId: string) {
+  // Completed refunds travel with the invoice. Without that record the balance can be too high.
+  const operations = tx.all<{ id: string; cancellation: number }>(sql`select a.operation_id as id,
+      max(r.created_at=c.cancelled_at and r.method='card' and r.provider='sumup' and r.state='failed') as cancellation
+    from refunds r join handover_activations a on a.source_node_id=r.node_id and a.scenario='emergency'
+    join sales s on s.id=r.sale_id join collection_schedule c on c.order_id=s.working_order_id
+    where r.tender_id=${tenderId} and s.fiscal_state='recorded'
+      and not exists (${marksSql(sql`seen.tender_id = r.tender_id`)})
+      and not exists (select 1 from handover_payment_differences d where d.sale_id=s.id)
+    group by a.operation_id`);
+  if (!operations.some((row) => row.cancellation)) return false;
+  for (const { id } of operations) if (!(await returnCompletedFor(tx, id))) return false;
+  return true;
 }
 
 /** The marks `of` picks, each a failed card refund of a payment the provider listed as returned in
