@@ -2060,6 +2060,8 @@ export class TillApp extends TillStartup {
   });
   readonly #tableTip = new TableTip();
   readonly #settlement = settlementFlow(this, {
+    startsOnMenu: () => this.#deviceSettings.orderStart().start === "menu",
+    newTableSale: () => this.#newTableSale(this.#deviceSettings.orderStart().counter),
     shown: () => this.settlementDocument,
     ticketId: () => this.ticketWorkingOrderId,
     billId: () => this.activeTabId,
@@ -2398,7 +2400,7 @@ export class TillApp extends TillStartup {
       },
       closeRefundFromHistory: () => this.#refunds.closeBillRefunding(true),
       closeRefundApprovalFromHistory: () => this.#refunds.closeRefundApprovers(true),
-      closePayReceipt: (next) => this.#settlement.close(next),
+      closePayReceipt: (next, done) => this.#settlement.close(next, done),
       counterPaidOpen: () => this.#counterPaid.view() !== undefined,
       closeFoundDocument: () => this.#opening.clearFoundDocument(),
     },
@@ -4605,10 +4607,9 @@ export class TillApp extends TillStartup {
   readonly #tableOrderActionHost = this.#createTableOrderActionHost(this);
   readonly #tableDraftSend = new TableDraftSend(this.#tableOrderActionHost, () => {
     const { start, counter } = this.#deviceSettings.orderStart();
-    if (!start || (start === "menu" && !counter)) return false;
+    if (!start) return false;
     if (start === "menu") {
-      this.#leaveTable();
-      this.startNewOrder(counter);
+      this.#newTableSale(counter);
       return true;
     }
     this.#rememberFloorReturnZone(true);
@@ -5204,6 +5205,11 @@ export class TillApp extends TillStartup {
         app.#opening.openHistoricalReceipt(row, cancellation, fill),
       refreshBillDraft: () => app.#tableDraftFlow.refresh(),
     });
+  }
+
+  #newTableSale(counter?: string): void {
+    this.#leaveTable();
+    this.startNewOrder(counter);
   }
 
   #leaveTable(): void {

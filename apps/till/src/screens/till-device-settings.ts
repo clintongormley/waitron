@@ -161,7 +161,7 @@ export class DeviceSettings {
     const key = this.#orderKey();
     let start: "floor" | "menu" | undefined;
     let savedCounter: string | undefined;
-    if (ids.length && this.callbacks.deviceId()) {
+    if (this.callbacks.deviceId()) {
       try {
         const saved = JSON.parse(tillStorage.readSetting(key) ?? "{}");
         if (saved?.start === "menu" || saved?.start === "floor") start = saved.start;
@@ -179,7 +179,11 @@ export class DeviceSettings {
   }
 
   orderChoices(counters: readonly { id: string; name: string }[]) {
-    if (!counters.length || !this.callbacks.deviceId()) return undefined;
+    if (
+      !this.callbacks.deviceId() ||
+      (!counters.length && !this.callbacks.deviceNavigation()?.floorZoneIds.length)
+    )
+      return undefined;
     const { start, savedCounter } = this.orderStart();
     const save = (next: { start: typeof start; counter: string | undefined }) => {
       try {

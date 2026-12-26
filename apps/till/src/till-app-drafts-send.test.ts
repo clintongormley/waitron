@@ -5,7 +5,7 @@ import {
   row,
 } from "./screens/till-table-order-screen.current-orders.test-helpers.js";
 import { moveSheetShown } from "./screens/draft-move.test-helpers.js";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { partyBillOf, type DraftServer } from "./widgets/test-helpers.js";
 import { SUBMIT_RETRY_PAUSE_MS, TillApp } from "./till-app.js";
@@ -50,6 +50,16 @@ import {
   holdNextSave,
   submitRecordingWho,
 } from "../test/draft-app-fixture.js";
+import {
+  balanceOf,
+  billOf,
+  cash,
+  invoiceOf,
+  takenOf,
+  skipGuestBill,
+  typeCash,
+  press as pressPayment,
+} from "../test/bill-pay-app.js";
 import { saleResult } from "../test/till-app-fixture.js";
 import { holdNext } from "../test/clock-app.js";
 
@@ -1087,7 +1097,22 @@ describe("till-app: sending the draft", () => {
     expect(rows(el)).toEqual(["Beer ×1", "Steak ×1"]);
   });
 
-  it("retries a lost Pay and send reply, reads the saved bill, and closes Pay at the same seat", async () => {
+  it.each(["cancel", "pay"])("retries Pay and send, then %s", async (action) => {
+    const key = "waitron.orderStart." + JSON.stringify([location.origin, "till-dev"]);
+    if (action === "pay") {
+      localStorage.setItem(key, JSON.stringify({ start: "menu" }));
+      onTestFinished(() => localStorage.removeItem(key));
+    }
+    const takeBillPayment = vi.fn(async () => {
+      api.getPartyBills.mockResolvedValue([
+        billOf({ status: "settled", total: "5.00", outstanding: "0.00", hasPayments: true }),
+      ]);
+      return takenOf(
+        { applied: "5.00", tendered: "5.00" },
+        { total: "5.00", received: "5.00", outstanding: "0.00", status: "settled" },
+        invoiceOf("5.00"),
+      );
+    });
     const submitDraft = vi
       .fn(async (...args: Parameters<DraftServer["apply"]>) => ({
         ...server.apply(...args),
@@ -1095,6 +1120,25 @@ describe("till-app: sending the draft", () => {
       }))
       .mockRejectedValueOnce(new TypeError("Failed to fetch"));
     const { el } = await mountApp({
+      ...(action === "pay"
+        ? {
+            getTill: vi.fn().mockResolvedValue({
+              ...till(),
+              capabilities: ["print-receipt", "take-cash", "take-orders"],
+            }),
+            getBillBalance: vi
+              .fn()
+              .mockResolvedValue(balanceOf({ total: "5.00", outstanding: "5.00" })),
+            previewBillPayment: vi.fn().mockResolvedValue(cash("5.00", "0.00")),
+            takeBillPayment,
+            getReceiptPrintStatus: vi.fn().mockResolvedValue({
+              status: "done",
+              printerName: "Bar",
+              jobId: "one",
+              canRetry: false,
+            }),
+          }
+        : {}),
       listZones: vi.fn().mockResolvedValue([
         {
           id: "z1",
@@ -1131,6 +1175,23 @@ describe("till-app: sending the draft", () => {
     expect(api.getTabLines.mock.invocationCallOrder[0]).toBeGreaterThan(
       submitDraft.mock.invocationCallOrder[1]!,
     );
+    if (action === "pay") {
+      await skipGuestBill(el, flush);
+      await typeCash(el, "5");
+      await pressPayment(el, "[data-pay-continue]");
+      await expect.poll(() => takeBillPayment.mock.calls.length).toBe(1);
+      const next = () =>
+        el
+          .shadowRoot!.querySelector("till-settlement-document-dialog")
+          ?.shadowRoot?.querySelector("till-paid-screen")
+          ?.shadowRoot?.querySelector<HTMLElement>("[data-pay-next]");
+      await expect.poll(() => next()?.textContent?.trim()).toBe("New sale");
+      await userEvent.click(next()!);
+      await expect
+        .poll(() => el.shadowRoot!.querySelector("till-counter-screen")?.store.unplaced)
+        .toBe(true);
+      return;
+    }
     emit(sheet()!, "bill-pay-close");
     await expect.poll(sheet).toBeNull();
     expect(tableOrder(el)!.activeTableId).toBe("t4");

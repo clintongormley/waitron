@@ -7,7 +7,7 @@ import type { LitElement } from "lit";
 import type { PartyBill } from "../api/floor-api.js";
 import type { BillBalance, BillPaymentView, TillSaleResult } from "../api/payments-api.js";
 import type { ReadBills } from "../till-app-helpers.js";
-import { billLabel, shownBills, stillToPay } from "./bill-state.js";
+import { billLabel, finishBlocker, shownBills, stillToPay } from "./bill-state.js";
 import type { CounterError } from "./counter-error.js";
 import type { readItemsSource } from "./items-paid.js";
 import { nextPaidBill, owesPayment, paidPayment } from "./paid-payment.js";
@@ -83,6 +83,8 @@ export function settlementForPaidBill(
 }
 
 interface SettlementActions {
+  startsOnMenu(): boolean;
+  newTableSale(): void;
   shown(): SettlementDocument | null;
   ticketId(): string | undefined;
   billId(): string | undefined;
@@ -115,6 +117,7 @@ interface SettlementActions {
 type BillsStatus = "loading" | "ready" | "failed" | "offline";
 
 export interface PaidTable {
+  newSale?: boolean;
   backLabel?: string;
   table: string;
   bill: string;
@@ -163,6 +166,25 @@ export function settlementFlow(host: LitElement, actions: SettlementActions) {
       actions.error() === "table.reread_failed"
     )
       actions.setError(undefined);
+  }
+
+  function offersNewSale(document: SettlementDocument | null) {
+    if (
+      document?.surface !== "table" ||
+      !document.paid ||
+      document.found ||
+      document.returnTo !== undefined ||
+      billsStatus !== "ready"
+    )
+      return false;
+    const bills = shownBills(actions.bills());
+    return (
+      bills.some(
+        (bill) => bill.workingOrderId === actions.ticketId() && bill.status === "settled",
+      ) &&
+      finishBlocker(bills, actions.ticketId()) === undefined &&
+      actions.startsOnMenu()
+    );
   }
 
   async function backToTable(document: SettlementDocument): Promise<void> {
@@ -246,6 +268,7 @@ export function settlementFlow(host: LitElement, actions: SettlementActions) {
           ? bills
           : bills.filter((bill) => bill.workingOrderId !== document?.returnTo);
       return {
+        newSale: offersNewSale(document),
         table: table ? actions.tableTitle() : "",
         bill: paid === undefined ? "" : billLabel(paid),
         next: table && billsStatus === "ready" ? nextPaidBill(nextBills, id) : undefined,
@@ -267,14 +290,17 @@ export function settlementFlow(host: LitElement, actions: SettlementActions) {
             }),
       };
     },
-    close(next: SettlementNext): void {
+    close(next: SettlementNext, done = false): void {
       const document = actions.shown();
       if (document === null) return;
       const close = () => {
         if (actions.shown() !== document) return;
         if (document.surface !== "counter" || !document.keepsBasket || document.items === undefined)
           actions.askForOwedReceipt();
-        if (document.surface === "table" && next === null) void backToTable(document);
+        if (done && offersNewSale(document)) {
+          actions.clearDocument();
+          actions.newTableSale();
+        } else if (document.surface === "table" && next === null) void backToTable(document);
         else {
           actions.clearDocument();
           if (next === null && !document.keepsBasket) actions.newSale();

@@ -1861,16 +1861,17 @@ zone you want, choose the one that **Opens first**, and tap **Save**. Your choic
 over the profile's starting zone. With neither set, you open on **Tables** if there are table zones,
 or on the first **Counter** if there are only counter zones.
 
-If you take one counter order after another, open **More** → **This device** and choose **Menu**
+If you take one order after another, open **More** → **This device** and choose **Menu**
 under **Starts on**. With several counters, choose **Counter for named orders** and pick the one
 you use. With one counter, the till uses it automatically. You get a fresh menu when you sign in
 and after you send or finish taking payment for a counter order. Choose **Tables** to see the
 counter list after each order instead.
 
+You can choose **Menu** even without a counter. After the last payment at a table, tap **New sale**
+to start a blank order or go back to the table with the back arrow.
+
 If you [start without a table](table-service.md#order-first) and send the order to a table
 where guests pay later, **Menu** opens a blank order and **Tables** shows that table’s room.
-This choice applies when you have a counter and choose **Starts on**. Opening a table first
-keeps your usual way of working.
 
 Choose a counter by name under **Counters** on **All zones**. You can also save a counter as the zone that
 **Opens first**. Under **Ready to hand over**, tap **Handed over** when a guest collects a paid order.

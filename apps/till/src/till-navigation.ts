@@ -88,7 +88,7 @@ export interface TillNavigationScreen {
   closePay(surface: "table" | "counter"): void;
   closeRefundApprovalFromHistory(): void;
   closeRefundFromHistory(): void;
-  closePayReceipt(next: SettlementNext): void;
+  closePayReceipt(next: SettlementNext, done?: boolean): void;
   counterPaidOpen(): boolean;
   closeFoundDocument(): void;
 }
@@ -620,7 +620,7 @@ export class TillNavigation {
         if (next === null && !done && this.#backFromPay()) return;
         this.#retirePay(pay.parent);
       }
-      this.screen.closePayReceipt(next);
+      this.screen.closePayReceipt(next, done);
     });
   }
 

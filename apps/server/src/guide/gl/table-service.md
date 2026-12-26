@@ -2008,16 +2008,17 @@ que queiras ver, escolle cal **Ábrese primeiro** e toca **Garda**. A túa elecc
 sobre a zona inicial do perfil. Se non se escolleu ningunha das dúas, ábrese **Mesas** se hai
 zonas de mesas ou o primeiro **Mostrador** se só hai mostradores.
 
-Se tomas un pedido de mostrador tras outro, abre **Máis** → **Este dispositivo** e escolle
+Se tomas un pedido tras outro, abre **Máis** → **Este dispositivo** e escolle
 **Carta** en **Comezar en**. Se hai varios mostradores, escolle **Mostrador para pedidos con nome**
 e indica cal usas. Se só hai un, o punto de venda úsao automaticamente. Ábrese a carta cun pedido
 novo cando inicias sesión e cada vez que envías ou rematas de cobrar un pedido de mostrador.
 Escolle **Mesas** se prefires ver a lista do mostrador despois de cada pedido.
 
+Podes escoller **Carta** aínda que non teñas mostrador. Tras cobrar a última conta dunha mesa,
+toca **Venda nova** para comezar outro pedido ou usa a frecha para volver á mesa.
+
 Se [comezas sen mesa](table-service.md#order-first) e envías o pedido a unha mesa onde se paga
-máis tarde, **Carta** abre un pedido baleiro e **Mesas** amosa a sala desa mesa. Esta opción
-aplícase cando tes un mostrador e escolles **Comezar en**. Se abres primeiro unha mesa, segues
-traballando como de costume.
+máis tarde, **Carta** abre un pedido baleiro e **Mesas** amosa a sala desa mesa.
 
 En **Todas as zonas**, escolle un mostrador polo nome en **Mostradores**. Tamén podes gardalo
 como a zona que **Ábrese primeiro**. En **Listos para entregar**, toca **Entregado** cando o

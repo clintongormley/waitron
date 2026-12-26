@@ -463,10 +463,9 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   orders. All zones and Counter list the latest parks first with the staff name and elapsed time.
   Counter baskets now park on leaving for the floor or signing out. You can see the order number
   in the Parked list. At a counter you can pay now
-  or send the order unpaid. The counter setting picks the main button. With a single
-  counter or a saved counter choice, **This device** can open Menu at sign-in and after a counter
-  order. If you start on Menu with several counters and no saved counter, Send and Pay return you
-  to a blank order in the starting zone or the first selected zone. Tap **Tables** for
+  or send the order unpaid. The counter setting picks the main button. In **This device**, you can start on **Menu** even without a counter.
+  With several counters and no saved counter, Send and Pay return you to a blank order
+  in the starting zone or the first selected zone. Tap **Tables** for
   **All zones** or **Bills** for open bills by room. **Menu** starts an unplaced order even
   with only seating or with two counters and no saved choice.
   Opening a menu category shows its dishes together with
@@ -476,9 +475,10 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   Send offers a free table or, where available, a collection name. At a free pay-later table, unchanged dishes
   that can all go now send straight away. A held course or a changed price calls for a second
   Send. At a pay-first table, Seat keeps Pay and send and shows the same warnings.
-  With a counter and a saved start choice, sending an order started without a place to a
-  pay-later table opens a fresh Menu or that table’s room. Returns after table Pay or Pay and send
-  and returns on devices without a counter remain open.
+  Sending an order started without a place to a pay-later table follows **Starts on**,
+  even without a default counter. **Menu** opens a blank order and **Tables** shows the room.
+  After the last payment on a table, a till set to **Menu** offers **New sale** on Paid.
+  The back arrow still returns to the table.
   With one counter, Menu keeps the room’s dishes and **A name** shows the counter.
   With several counters, an order started in a room asks which counter will handle
   collection. A changed counter price also needs a second Send. A table or counter can take
