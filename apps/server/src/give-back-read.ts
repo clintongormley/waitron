@@ -578,7 +578,6 @@ interface GiveBackFacts {
   correctable: number;
   /** What a press on the cash way gives now, in cents ({@link cashGivenNow}). */
   cashNow: number;
-  combinedTotal: number;
   /** What the receipt's closed bill was paid over what it owes, in cents ({@link closedOverpaidCents}). */
   overpaid: number;
   /** The receipt's payment money less what Correct invoice could give back now, in cents, before
@@ -826,13 +825,6 @@ export async function readFacts(
     tenders: combined ? (waysHere[0]?.group ?? []) : correctable.tenders,
     correctable: correctable.amounts.correctable,
     cashNow: cashGivenNow(correctable.tenders),
-    // Without a drawer the card share stays on the correction for a later press.
-    combinedTotal: combined
-      ? receiptCashSources(cashInputs).reduce(
-          (sum, row) => sum + decimalToCents(decimal(row.appliedRemaining)),
-          0,
-        )
-      : 0,
     overpaid,
     plainRoom,
     overpaidOn: new Map(waysHere.map(({ way, overpaidHere }) => [way.way, overpaidHere])),
