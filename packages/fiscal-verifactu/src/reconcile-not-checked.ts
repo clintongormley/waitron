@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { and, eq, isNotNull } from "drizzle-orm";
 import { currentIncidentsOf, markIncidentHandled, recordIncidentOnce } from "@waitron/core";
 import { incidents, type Transaction } from "@waitron/db";
@@ -7,14 +6,15 @@ import "./errors.js";
 
 /** What one month's check left not checked; `month` is `YYYY-MM`. */
 export type NotCheckedEntry =
-  /** The first invoices, with how many more; `rest` tells two lists of those apart. */
-  | { month: string; numbers: string; rest?: string }
+  /** `numbers` is what the alert shows: the first of `invoices`, with how many more. */
+  | { month: string; numbers: string; invoices: string[] }
   /** How many records name no invoice. */
   | { month: string; unplaced: true; count: number };
 
 const NOT_CHECKED = "fiscal.reconcile_not_checked";
 const ORIGIN = jobOrigin("fiscal_filing");
 const NAMED = 5;
+const DAY_MS = 86_400_000;
 
 function notCheckedEntries(params: unknown): NotCheckedEntry[] {
   const periods = (params as Partial<ErrorParams[typeof NOT_CHECKED]> | undefined)?.periods;
@@ -23,8 +23,8 @@ function notCheckedEntries(params: unknown): NotCheckedEntry[] {
 
 /**
  * Keeps one open alert covering every month whose last completed check left something not checked.
- * An open alert's params never change, so a changed set replaces it. What a person marked handled
- * comes back only when that month's entry changes.
+ * An incident is never rewritten, so a changed list replaces the open one, keeping its time. What a
+ * person marked handled never comes back, and what is found after that waits a day.
  */
 export async function refreshNotCheckedAlert(
   tx: Transaction,
@@ -33,39 +33,40 @@ export async function refreshNotCheckedAlert(
   now: Date,
 ): Promise<void> {
   const { open } = await currentIncidentsOf(tx, { origin: ORIGIN, code: NOT_CHECKED });
-  const before = open === null ? [] : notCheckedEntries(open.params);
-  const invoices = [...new Set(notChecked)].sort((a, b) =>
-    a.localeCompare(b, "en", { numeric: true }),
-  );
-  const rest = invoices.slice(NAMED);
-  const found: NotCheckedEntry[] = [];
-  if (invoices.length > 0)
-    found.push({
-      month,
-      numbers: invoices.slice(0, NAMED).join(", ") + (rest.length > 0 ? ` +${rest.length}` : ""),
-      ...(rest.length > 0 && { rest: createHash("sha256").update(rest.join()).digest("hex") }),
-    });
-  if (unplaced > 0) found.push({ month, unplaced: true, count: unplaced });
-  if (open === null && found.length === 0) return;
-
+  if (open === null && notChecked.length === 0 && unplaced === 0) return;
   const handled = await tx
-    .select({ params: incidents.params })
+    .select({ params: incidents.params, at: incidents.acknowledgedAt })
     .from(incidents)
     .where(and(eq(incidents.code, NOT_CHECKED), isNotNull(incidents.acknowledgedBy)));
-  const seen = new Set(
-    handled.flatMap(({ params }) => notCheckedEntries(params).map((e) => JSON.stringify(e))),
-  );
-  const periods = [
-    ...before.filter((entry) => entry.month !== month),
-    ...found.filter((entry) => !seen.has(JSON.stringify(entry))),
-  ].sort((a, b) => a.month.localeCompare(b.month));
+  const known = new Set<string>();
+  // Records that name no invoice cannot be told apart, so only a number above those handled is new.
+  let count = unplaced;
+  for (const entry of handled.flatMap(({ params }) => notCheckedEntries(params))) {
+    if (entry.month !== month) continue;
+    if ("count" in entry) count -= entry.count;
+    else for (const invoice of entry.invoices) known.add(invoice);
+  }
+  const invoices = [...new Set(notChecked)]
+    .filter((invoice) => !known.has(invoice))
+    .sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
+  const more = invoices.length - NAMED;
+  const numbers = invoices.slice(0, NAMED).join(", ") + (more > 0 ? ` +${more}` : "");
+
+  const before = open === null ? [] : notCheckedEntries(open.params);
+  const periods = before.filter((entry) => entry.month !== month);
+  if (invoices.length > 0) periods.push({ month, numbers, invoices });
+  if (count > 0) periods.push({ month, unplaced: true, count });
+  periods.sort((a, b) => a.month.localeCompare(b.month));
   if (JSON.stringify(periods) === JSON.stringify(before)) return;
-  if (open !== null) await markIncidentHandled(tx, { id: open.id, personId: null, handledAt: now });
+  if (open === null) {
+    const waiting = handled.some(({ at }) => Math.abs(now.getTime() - Date.parse(at!)) < DAY_MS);
+    if (waiting) return;
+  } else await markIncidentHandled(tx, { id: open.id, personId: null, handledAt: now });
   if (periods.length === 0) return;
   await recordIncidentOnce(tx, {
     origin: ORIGIN,
     error: new AppError(NOT_CHECKED, { periods }),
     severity: "warning",
-    detectedAt: now,
+    detectedAt: open?.detectedAt ?? now,
   });
 }

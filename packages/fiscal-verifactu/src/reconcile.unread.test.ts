@@ -65,9 +65,13 @@ const scope = () => ({
   environment: "production" as const,
 });
 
-const run = (client: VerifactuClient, month = "07") =>
+const HOUR = 3_600_000;
+const later = (ms: number) => new Date(NOW.getTime() + ms);
+const clockAt = (at: Date) => ({ now: () => ({ ...seeded.clock.now(), instant: at }) });
+
+const run = (client: VerifactuClient, month = "07", at = NOW) =>
   reconcile(
-    { db: suite.db, clock: seeded.clock, resolveClient: staticResolver(client), scope: scope() },
+    { db: suite.db, clock: clockAt(at), resolveClient: staticResolver(client), scope: scope() },
     { year: "2026", month },
   );
 
@@ -80,7 +84,10 @@ const states = async () =>
 
 const alerts = async () =>
   (await withTransaction(suite.db, listOpenIncidents)).filter(({ code }) => code === CODE);
-const periods = async () => (await alerts()).map(({ params }) => params.periods);
+const periods = async () =>
+  (await alerts()).map(({ params }) =>
+    (params.periods as { invoices?: string[] }[]).map(({ invoices: _, ...shown }) => shown),
+  );
 
 const ACCEPTED = { estado: "aceptado", resent: null };
 const JULY = { month: "2026-07", numbers: "S1/1" };
@@ -144,7 +151,7 @@ describe("a record AEAT returned that could not be read", () => {
 });
 
 describe("the alert for a month not fully checked", () => {
-  const naming = (...numbers: string[]): VerifactuClient => ({
+  const naming = (...numbers: (string | undefined)[]): VerifactuClient => ({
     submit: () => Promise.reject(new Error("a check sends nothing")),
     consultar: async () => ({
       ResultadoConsulta: "ConDatos",
@@ -152,17 +159,25 @@ describe("the alert for a month not fully checked", () => {
       registros: [],
       registrosNoLeidos: numbers.map((number) => ({
         motivo: "unreadable",
-        NumSerieFactura: number,
+        ...(number !== undefined && { NumSerieFactura: number }),
       })),
     }),
   });
-  const handle = async () => {
+  const nameless = (count: number) => naming(...Array<undefined>(count).fill(undefined));
+  const raised = async () =>
+    (
+      await suite.db.execute<{ n: number }>(
+        sql`select count(distinct detected_at) as n from incidents where code = ${CODE}`,
+      )
+    ).rows[0]!.n;
+  const handle = async (at = NOW) => {
     const [{ id } = { id: "" }] = await alerts();
     await withTransaction(suite.db, async (tx) => {
       await tx
         .insert(persons)
-        .values(withFoldedPersonKeys([{ id: "p-1", displayName: "Manager" }]));
-      await markIncidentHandled(tx, { id, personId: "p-1", handledAt: NOW });
+        .values(withFoldedPersonKeys([{ id: "p-1", displayName: "Manager" }]))
+        .onConflictDoNothing();
+      expect(await markIncidentHandled(tx, { id, personId: "p-1", handledAt: at })).toBe(true);
     });
   };
 
@@ -197,7 +212,7 @@ describe("the alert for a month not fully checked", () => {
           : record,
       ),
     );
-    expect(await periods()).toMatchObject([
+    expect(await periods()).toEqual([
       [{ month: "2026-07", numbers: "X/1, X/2, X/3, X/4, X/5 +2" }],
     ]);
   });
@@ -211,24 +226,91 @@ describe("the alert for a month not fully checked", () => {
     expect(await periods()).toEqual([[AUGUST]]);
   });
 
-  it("does not come back for the same invoices once a person marked it handled", async () => {
+  it("never comes back for what was handled, over days of checks and a restart", async () => {
+    const client = naming("S1/1", "X/9", undefined, undefined, undefined);
+    let at = NOW;
+    const restarted = () =>
+      createReconciliationSweep({
+        db: suite.db,
+        clock: { now: () => clockAt(at).now() },
+        retryMs: 300_000,
+        scope: scope(),
+        resolveClient: staticResolver(client),
+      });
+    let sweep = restarted();
+    await sweep(at);
+    expect(await periods()).toEqual([
+      [
+        { month: "2026-07", numbers: "S1/1, X/9" },
+        { month: "2026-07", unplaced: true, count: 3 },
+      ],
+    ]);
+    await handle();
+    for (let hour = 1; hour <= 60; hour += 1) {
+      at = later(hour * HOUR);
+      if (hour === 30) sweep = restarted();
+      expect((await sweep(at)).periods).toHaveLength(1);
+      expect(await alerts()).toEqual([]);
+    }
+  });
+
+  it("raises what is new a day after it was handled, in one alert, not at each new record", async () => {
     await run(unread("S1/1"));
     await handle();
-    await run(unread("S1/1"));
+    const found = ["S1/1"];
+    for (const [i, number] of ["N/1", "N/2", "N/3", "N/4", "N/5"].entries()) {
+      found.push(number);
+      await run(naming(...found), "07", later(600_000 + i * HOUR));
+      expect(await alerts()).toEqual([]);
+    }
+    await run(naming(...found), "07", later(24 * HOUR - 1));
     expect(await alerts()).toEqual([]);
-    await run(unread("S2/1"));
-    expect(await periods()).toEqual([[{ month: "2026-07", numbers: "S2/1" }]]);
+    await run(naming(...found), "07", later(24 * HOUR));
+    expect(await periods()).toEqual([[{ month: "2026-07", numbers: "N/1, N/2, N/3, N/4, N/5" }]]);
+    expect(await raised()).toBe(2);
+    await handle(later(25 * HOUR));
+    await run(naming(...found, "N/6"), "07", later(48 * HOUR));
+    expect(await alerts()).toEqual([]);
+    await run(naming(...found, "N/6"), "07", later(49 * HOUR));
+    expect(await periods()).toEqual([[{ month: "2026-07", numbers: "N/6" }]]);
+  });
+
+  it("counts only the records that name no invoice beyond those already handled", async () => {
+    await run(nameless(3));
+    await handle();
+    await run(nameless(3), "07", later(24 * HOUR));
+    expect(await alerts()).toEqual([]);
+    await run(nameless(4), "07", later(24 * HOUR));
+    expect(await periods()).toEqual([[{ month: "2026-07", unplaced: true, count: 1 }]]);
+    await handle(later(25 * HOUR));
+    await run(nameless(4), "07", later(72 * HOUR));
+    expect(await alerts()).toEqual([]);
+    await run(nameless(2), "08", later(72 * HOUR));
+    expect(await periods()).toEqual([[{ month: "2026-08", unplaced: true, count: 2 }]]);
+  });
+
+  it("changes the open alert at once and keeps the time it was raised", async () => {
+    await run(naming("X/1"));
+    await run(naming("X/1", "X/2"), "07", later(300_000));
+    await run(nameless(1), "08", later(600_000));
+    expect(await periods()).toEqual([
+      [
+        { month: "2026-07", numbers: "X/1, X/2" },
+        { month: "2026-08", unplaced: true, count: 1 },
+      ],
+    ]);
+    expect((await alerts()).map(({ detectedAt }) => detectedAt)).toEqual([NOW]);
   });
 
   it("raises a new alert, for that month alone, when a month is found after one was handled", async () => {
     await run(unread("S1/1"));
     const [first] = await alerts();
     await handle();
-    await run(naming("S1/3"), "08");
+    await run(naming("S1/3"), "08", later(24 * HOUR));
     const [second, ...others] = await alerts();
     expect(others).toEqual([]);
     expect(second!.id).not.toBe(first!.id);
-    expect(second!.params.periods).toEqual([{ month: "2026-08", numbers: "S1/3" }]);
+    expect(await periods()).toEqual([[{ month: "2026-08", numbers: "S1/3" }]]);
   });
 
   it("lists the invoices in number order", async () => {
@@ -236,13 +318,13 @@ describe("the alert for a month not fully checked", () => {
     expect(await periods()).toEqual([[{ month: "2026-07", numbers: "A/1, A/2, A/10" }]]);
   });
 
-  it("comes back when only an invoice it does not name changed", async () => {
-    const first = ["X/1", "X/2", "X/3", "X/4", "X/5"];
-    await run(naming(...first, "X/6"));
+  it("names only the new invoice when one it did not name was handled", async () => {
+    const first = ["X/1", "X/2", "X/3", "X/4", "X/5", "X/6"];
+    await run(naming(...first));
     await handle();
-    await run(naming(...first, "X/6"));
+    await run(naming(...first), "07", later(24 * HOUR));
     expect(await alerts()).toEqual([]);
-    await run(naming(...first, "X/7"));
-    expect(await alerts()).toHaveLength(1);
+    await run(naming(...first, "X/7"), "07", later(24 * HOUR));
+    expect(await periods()).toEqual([[{ month: "2026-07", numbers: "X/7" }]]);
   });
 });

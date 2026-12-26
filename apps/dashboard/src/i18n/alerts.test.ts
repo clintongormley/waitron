@@ -800,11 +800,11 @@ describe("an invoice the office printer is holding", () => {
 it.each([
   [
     "en",
-    "The tax agency's (AEAT) list has records Waitron could not compare. December 2026: these invoices are not checked: A/1, A/2. January 2027: it is not known which invoices some records are for (1,050).",
+    "Waitron could not fully check your invoices against the tax agency's (AEAT) list. December 2026, not checked: A/1, A/2. January 2027, AEAT records with no readable invoice number: 1,050.",
   ],
   [
     "es",
-    "La lista de la Agencia Tributaria (AEAT) tiene registros que Waitron no ha podido comparar. Diciembre de 2026: estas facturas están sin comprobar: A/1, A/2. Enero de 2027: no se sabe de qué facturas son algunos registros (1.050).",
+    "Waitron no ha podido comprobar por completo las facturas con la lista de la AEAT. Diciembre de 2026, sin comprobar: A/1, A/2. Enero de 2027, registros de la AEAT sin número de factura legible: 1.050.",
   ],
 ])("names every month the check with AEAT left open, in one alert (%s)", (locale, words) => {
   const periods = [

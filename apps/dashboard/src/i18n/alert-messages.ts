@@ -986,27 +986,26 @@ export const ALERT_MESSAGES: Readonly<
       "A Axencia Tributaria (AEAT) respondeu cun número de liñas distinto do de rexistros de facturación que Waitron enviou. Waitron non aplicou ningunha das respostas e deixou os rexistros pendentes de enviar de novo, agás os que xa estaban retidos. Os rexistros enviados e as liñas da resposta están en «Envío á AEAT».",
   },
   "fiscal.reconcile_not_checked": {
-    en: "The tax agency's (AEAT) list has records Waitron could not compare.",
-    es: "La lista de la Agencia Tributaria (AEAT) tiene registros que Waitron no ha podido comparar.",
+    en: "Waitron could not fully check your invoices against the tax agency's (AEAT) list.",
+    es: "Waitron no ha podido comprobar por completo las facturas con la lista de la AEAT.",
     "ca-ES":
-      "La llista de l’Agència Tributària (AEAT) té registres que Waitron no ha pogut comparar.",
-    "gl-ES": "A lista da Axencia Tributaria (AEAT) ten rexistros que Waitron non puido comparar.",
+      "Waitron no ha pogut comprovar del tot les factures amb la llista de l’Agència Tributària (AEAT).",
+    "gl-ES":
+      "Waitron non puido comprobar por completo as facturas coa lista da Axencia Tributaria (AEAT).",
     items: {
       param: "periods",
-      en: "{month:month}: these invoices are not checked: {numbers}.",
-      es: "{month:month}: estas facturas están sin comprobar: {numbers}.",
-      "ca-ES": "{month:month}: aquestes factures estan sense comprovar: {numbers}.",
-      "ca-ES-valencia": "{month:month}: estes factures estan sense comprovar: {numbers}.",
-      "gl-ES": "{month:month}: estas facturas están sen comprobar: {numbers}.",
+      en: "{month:month}, not checked: {numbers}.",
+      es: "{month:month}, sin comprobar: {numbers}.",
+      "ca-ES": "{month:month}, sense comprovar: {numbers}.",
+      "gl-ES": "{month:month}, sen comprobar: {numbers}.",
       variants: {
         unplaced: {
           mode: "replace",
-          en: "{month:month}: it is not known which invoices some records are for ({count:count}).",
-          es: "{month:month}: no se sabe de qué facturas son algunos registros ({count:count}).",
+          en: "{month:month}, AEAT records with no readable invoice number: {count:count}.",
+          es: "{month:month}, registros de la AEAT sin número de factura legible: {count:count}.",
           "ca-ES":
-            "{month:month}: no se sap de quines factures són alguns registres ({count:count}).",
-          "gl-ES":
-            "{month:month}: non se sabe de que facturas son algúns rexistros ({count:count}).",
+            "{month:month}, registres de l’AEAT sense número de factura llegible: {count:count}.",
+          "gl-ES": "{month:month}, rexistros da AEAT sen número de factura lexible: {count:count}.",
         },
       },
     },
