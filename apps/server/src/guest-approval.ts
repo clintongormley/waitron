@@ -26,7 +26,10 @@ export function recentTableOrders(tx: Transaction, tableId: string, at: Date) {
     from guest_table_orders
     where ((sent_at > ${cutoff} and sent_at <= ${at.toISOString()})
            or (sent_at is null and pending is not null
-               and pending ->> '$.approved' = 1))
+               and pending ->> '$.approved' = 1
+               and (accepted_bill_id is not null
+                    or (pending ->> '$.details.arrivedAt' > ${cutoff}
+                        and pending ->> '$.details.arrivedAt' <= ${at.toISOString()}))))
       and table_id in ${approvalTables(tableId)}`)!;
 }
 

@@ -1708,7 +1708,7 @@ it("keeps an unattended approval until the visit ends without a provider", async
   expect(rows.filter((row) => row.pending && row.acceptedBillId)).toHaveLength(2);
   expect(
     await inTx(async (tx) => recentTableOrders(tx, table.id, new Date(at.getTime() + 600000))),
-  ).toEqual({ dishes: 3, cents: 6600 });
+  ).toEqual({ dishes: 2, cents: 4400 });
   await inTx((tx) => tableGuestOrders(tx, new Date(visit.endsAt)));
   await inTx((tx) => tableCodes(tx, ring, new Set([table.id])));
   expect(await inTx(async (tx) => recentTableOrders(tx, table.id, new Date(visit.endsAt)))).toEqual(
