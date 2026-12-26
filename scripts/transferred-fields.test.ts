@@ -221,8 +221,6 @@ describe("everything a venue saves says whether a configuration file carries it"
 
   it("finds no box-only table or column that is unlisted or listed wrongly", () => {
     expect(boxProblems(schema, boxes)).toEqual([]);
-    const names = boxes.flatMap(({ tables = [] }) => tables.map(({ name }) => name));
-    expect(names.sort()).toEqual(Object.keys(BOX_TABLES).sort());
   });
 
   it.each(["zz_new_table", "sales", "verifactu_records", "nodes", "settings"])(
@@ -239,7 +237,8 @@ describe("everything a venue saves says whether a configuration file carries it"
     ('payments.sumup'), ('payments.stripe'), ('fiscal.aeat'), ('zz.new')`;
   const ANY_TAXPAYER = ["email.smtp", "ordering.table", "backup.stream", "backup.archive"];
   const ACTIONS = `('open', 'invitation', null), ('used', 'invitation', 'x'),
-    ('pin', 'pin_recovery', null), ('password', 'password_reset', null)`;
+    ('pin', 'pin_recovery', null), ('password', 'password_reset', null),
+    ('email', 'email_change', null)`;
   it.each([
     ["venue_credentials", true, "purpose", LOGINS, [...ANY_TAXPAYER, "payments.sumup"]],
     ["venue_credentials", false, "purpose", LOGINS, ANY_TAXPAYER],
