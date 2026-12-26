@@ -168,6 +168,7 @@ export class TableCodesZoneDialog extends LitElement {
         label=${t("table_codes.guests")}
         .options=${[
           { value: "off", label: t("table_codes.off") },
+          { value: "on_their_own", label: t("table_codes.on_their_own") },
           { value: "once_seated", label: t("table_codes.once_seated") },
         ]}
         .value=${this.mode}

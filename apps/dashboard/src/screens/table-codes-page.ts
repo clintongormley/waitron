@@ -14,6 +14,10 @@ import {
 import "@waitron/ui/src/components/wt-button.js";
 import { rowLinkColumn } from "@waitron/ui/src/row-activate.js";
 import "@waitron/ui/src/components/wt-data-table.js";
+import {
+  phoneRowJoined,
+  phoneRowLabelled,
+} from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import type { TableReadError } from "@waitron/ui/src/components/wt-data-table-message.js";
 import {
   makeT,
@@ -46,6 +50,12 @@ export const isOn = (zone: TableCodesZone) => zone.mode !== "off" && !zone.paidB
 
 export const needsCloud = (address: TableCodesAddress) =>
   address === "disconnected" || address === "not_ready";
+
+const choiceWord = ({ mode }: TableCodesZone) =>
+  t(mode === "on_their_own" ? "table_codes.on_their_own" : "table_codes.once_seated");
+
+const acceptedOn = ({ devices, deviceId }: TableCodesZone) =>
+  devices.find(({ id }) => id === deviceId)?.name ?? t("table_codes.any_till");
 
 /** A zone that is on keeps its window without planned tables: tables added for today have codes. */
 const opensFloorPlan = (zone: TableCodesZone) =>
@@ -185,7 +195,7 @@ export class TableCodesPage extends LitElement {
       : isOn(zone)
         ? this.#needsCloud
           ? ["hollow", t("table_codes.needs_cloud")]
-          : ["success", t(phone ? "table_codes.on" : "table_codes.once_seated")]
+          : ["success", phone ? t("table_codes.on") : choiceWord(zone)]
         : zone.tableCount === 0
           ? ["hollow", t("table_codes.no_tables")]
           : ["muted", t("table_codes.off")];
@@ -221,10 +231,19 @@ export class TableCodesPage extends LitElement {
         cell: (zone) =>
           html`${this.#state(zone, false)}${
             isOn(zone) && this.#needsCloud
-              ? html`<div part="choice">${t("table_codes.once_seated")}</div>`
+              ? html`<div part="choice">${choiceWord(zone)}</div>`
               : nothing
           }`,
       },
+      ...(view?.zones.some(isOn)
+        ? [
+            {
+              key: "accept",
+              label: t("table_codes.accept"),
+              cell: (zone: TableCodesZone) => (isOn(zone) ? acceptedOn(zone) : "—"),
+            },
+          ]
+        : []),
       rowLinkColumn(t("table_codes.zone")),
     ];
     return html`<wt-data-table
@@ -238,7 +257,12 @@ export class TableCodesPage extends LitElement {
       .phoneRow=${(zone: TableCodesZone) => ({
         title: zone.name,
         end: this.#state(zone, true),
-        detail: isOn(zone) ? t("table_codes.once_seated") : nothing,
+        detail: isOn(zone)
+          ? phoneRowJoined(
+              [choiceWord(zone), phoneRowLabelled(t("table_codes.accept"), acceptedOn(zone))],
+              " · ",
+            )
+          : nothing,
       })}
       .rowHref=${zoneHref}
       .rowClick=${(zone: TableCodesZone) => void this.#openRow(zone)}

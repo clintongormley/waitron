@@ -160,7 +160,42 @@ it("a phone's row ends in On, Off or what is missing, with the choice beneath", 
       return found && words(found);
     });
   await expect.poll(() => parts("end")).toEqual(["On", "Off", "Paid before sending", "No tables"]);
-  expect(parts("detail")).toEqual(["Once a waiter seats them", null, null, null]);
+  expect(parts("detail")).toEqual([
+    "Once a waiter seats them · Orders to accept: Any till, alert after 90 seconds",
+    null,
+    null,
+    null,
+  ]);
+});
+
+it("names where orders are accepted, and only when a zone is on", async () => {
+  const till = { id: "counter", name: "Counter till", profile: "Counter tills" };
+  const devices = [{ id: "bar", name: "Bar till", profile: "Counter tills" }, till];
+  const seated = zone("Hall", { devices, deviceId: till.id });
+  const kept = zone("Patio", { mode: "off", devices, deviceId: till.id });
+  const paid = zone("Kiosk", { paidBeforeSending: true, devices, deviceId: till.id });
+  const { table, send, row } = await openPage(view([kept, paid]));
+  const headings = () =>
+    [...table.shadowRoot!.querySelectorAll("thead th")].slice(0, -1).map(words);
+  expect(headings()).toEqual(["Zone", "Guests can order"]);
+  await send(view([seated, on, kept, paid]));
+  expect(headings()).toEqual(["Zone", "Guests can order", "Orders to accept"]);
+  const accepts = (name: string) => words(row(name).querySelectorAll("td")[2]!);
+  expect(["Hall", "Dining room", "Patio", "Kiosk"].map(accepts)).toEqual([
+    "Counter till",
+    "Any till, alert after 90 seconds",
+    "—",
+    "—",
+  ]);
+  await page.viewport(390, 800);
+  const details = () =>
+    [...table.shadowRoot!.querySelectorAll("[part=phone-row-detail]")].map(words);
+  await expect
+    .poll(details)
+    .toEqual([
+      "Once a waiter seats them · Orders to accept: Counter till",
+      "Once a waiter seats them · Orders to accept: Any till, alert after 90 seconds",
+    ]);
 });
 
 it.each(["disconnected", "not_ready"] as const)(
@@ -323,7 +358,11 @@ it("saves one zone's choice once it has changed, and goes back to its row", asyn
   const { el, modal, choice, choose, button, save } = opened;
   expect(modal()!.heading).toBe("Terrace");
   expect(choice().label).toBe("Guests can order");
-  expect(choice().options.map(({ label }) => label)).toEqual(["Off", "Once a waiter seats them"]);
+  expect(choice().options.map(({ label }) => label)).toEqual([
+    "Off",
+    "On their own",
+    "Once a waiter seats them",
+  ]);
   expect(choice().value).toBe("off");
   expect(button("Save").disabled).toBe(true);
   await choose(SEATED);
@@ -337,6 +376,21 @@ it("saves one zone's choice once it has changed, and goes back to its row", asyn
   expect(modal()).toBeFalsy();
   expect(el.lastSavedZoneId).toBe("terrace");
   await expect.poll(() => focusedRow(opened)).toBe("terrace");
+});
+
+it("shows On their own in the row and selects it in the window", async () => {
+  const opened = await openZone(zone("Terrace", { mode: "on_their_own" }));
+  const { row, choice, choose, button, send } = opened;
+  const state = () => words(row("Terrace").querySelectorAll("td")[1]!);
+  expect(state()).toBe("On their own");
+  expect(tone(row("Terrace"))).toBe("success");
+  const selected = choice().shadowRoot!.querySelectorAll("button[aria-checked=true]");
+  expect([...selected].map(words)).toEqual(["On their own"]);
+  await choose("off");
+  await choose("on_their_own");
+  expect(button("Save").disabled).toBe(true);
+  await send(view([zone("Terrace", { mode: "on_their_own" })], "disconnected"));
+  expect(state()).toMatch(/^Needs Cloud ?On their own$/);
 });
 
 it("says the codes only open the menu while Off is chosen", async () => {
