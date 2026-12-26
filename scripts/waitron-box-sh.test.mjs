@@ -216,7 +216,7 @@ it("uses the configured retained driver and takes a separate lock only for saves
   const host = join(sb.dir, "custom host");
   sb.env.WAITRON_HOST_DIR = host;
   sb.env.WAITRON_DIR = join(sb.dir, "custom box");
-  const bin = join(host, "node-v26.7.0/bin");
+  const bin = join(host, "node/bin");
   mkdirSync(bin, { recursive: true });
   symlinkSync(process.execPath, join(bin, "node"));
   const driver = join(host, "box/upgrades");
@@ -912,7 +912,7 @@ describe("waitron-box.sh storage requests", () => {
   it("runs the module with the retained host runtime when no node is on PATH", () => {
     const sb = withoutNode(sandbox());
     echoing(sb);
-    const runtime = join(sb.dir, "opt/waitron-host/node-v26.7.0/bin/node");
+    const runtime = join(sb.dir, "opt/waitron-host/node/bin/node");
     mkdirSync(dirname(runtime), { recursive: true });
     symlinkSync(process.execPath, runtime);
     expect(answerWith(sb, LIST)).toEqual({ ok: true, node: process.execPath });
@@ -923,13 +923,13 @@ describe("waitron-box.sh storage requests", () => {
     dirs.push(dirname(host));
     const sb = withoutNode(sandbox({ WAITRON_HOST_DIR: host }));
     echoing(sb, join(host, "box/storage/storage-host.mjs"));
-    const runtime = join(host, "node-v26.7.0/bin/node");
+    const runtime = join(host, "node/bin/node");
     mkdirSync(dirname(runtime), { recursive: true });
     symlinkSync(process.execPath, runtime);
     expect(answerWith(sb, LIST)).toEqual({ ok: true, node: process.execPath });
   });
 
-  it("runs no runtime but the pinned one", () => {
+  it("runs no runtime the link does not name", () => {
     const sb = withoutNode(sandbox());
     echoing(sb);
     const runtime = join(sb.dir, "opt/waitron-host/node-v26.6.0/bin/node");

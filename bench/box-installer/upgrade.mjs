@@ -1,6 +1,6 @@
 import { Buffer } from "node:buffer";
 
-const node = "/opt/waitron-host/node-v26.7.0/bin/node";
+const node = "/opt/waitron-host/node/bin/node";
 const cli = `${node} /opt/waitron-host/box/upgrades/cli.mjs`;
 const shell = "bash /opt/waitron-host/waitron.sh";
 const quote = (text) => `'${text.replaceAll("'", "'\\''")}'`;
@@ -61,7 +61,7 @@ if [ "$A950_PROBE" != restore ] && [[ "$last" != */copies/0 ]]; then exit 0; fi
 case "$*" in
  *copies/0*)
   if [ "$A950_PROBE" = block ]; then
-    /opt/waitron-host/node-v26.7.0/bin/node -e 'require("node:net").createServer().listen(443,"0.0.0.0",()=>require("node:fs").writeFileSync("/run/a950-port-ready","yes"))' >/run/a950-port.log 2>&1 </dev/null &
+    /opt/waitron-host/node/bin/node -e 'require("node:net").createServer().listen(443,"0.0.0.0",()=>require("node:fs").writeFileSync("/run/a950-port-ready","yes"))' >/run/a950-port.log 2>&1 </dev/null &
     echo $! >/run/a950-port.pid
     while [ ! -f /run/a950-port-ready ]; do sleep 0.1; done
   else

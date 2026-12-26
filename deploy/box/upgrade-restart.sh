@@ -2,7 +2,7 @@
 set -euo pipefail
 box="${WAITRON_DIR:-/opt/waitron}"
 host="${WAITRON_HOST_DIR:-/opt/waitron-host}"
-node="$host/node-v26.7.0/bin/node"
+node="$host/node/bin/node"
 refuse() { echo "Waitron start held: $1" >&2; exit "$2"; }
 pending() {
   [ -d "${box}.upgrades" ] && [ -n "$(find "${box}.upgrades" -mindepth 1 -maxdepth 1 -print -quit)" ]

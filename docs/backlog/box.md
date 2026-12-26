@@ -67,8 +67,6 @@ Three parts:
 **Owner, 2026-12-25:** "we don't just need to upgrade Waitron itself, but also the Debian
 installation to keep up with security updates."
 
-- **Renew the Node that the box's own tools run on.** It is fixed at 26.7.0, separately from the
-  container's. The watcher cleared this part on 2026-12-26.
 - **Update Debian on a second copy of the system**, so that a bad update can go back to the old one.
   Waits for the owner.
 - **Do that by itself at night**, the spare box first, with an alert when an update is stuck. Waits

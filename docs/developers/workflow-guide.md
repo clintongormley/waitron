@@ -203,6 +203,8 @@ What still needs a person:
   dependabot-core's `update_checker.rb` and `semver_grouping_rules.rb`, 2026-12-26; not run). To stay
   on 26, comment `@dependabot ignore this major version`. `scripts/deploy-image-env.test.ts` fails on
   any major but 26, so moving to 27 is a deliberate change.
+- **A Node pull request also moves the box's own Node.** `scripts/deploy-image-env.test.ts` fails until
+  it does: [deploy/README.md](../../deploy/README.md) says which files.
 - **Dependabot reports new Node versions only.** When the image is rebuilt with Debian's fixes under
   the same Node version, its name does not change and nothing tells us; the next release takes the
   rebuild. Land a Node pull request promptly: until then, releases are built on the older version.

@@ -25,7 +25,7 @@ APP_IMAGE_REPO="ghcr.io/clintongormley/waitron"
 PRINT_AGENT_IMAGE_REPO="ghcr.io/clintongormley/waitron-print-agent"
 TUNNEL_IMAGE_REPO="ghcr.io/clintongormley/waitron-tunnel"
 RELEASE_TRUST="$WAITRON_HOST_DIR/release-trust"
-HOST_NODE="$WAITRON_HOST_DIR/node-v26.7.0/bin/node"
+HOST_NODE="$WAITRON_HOST_DIR/node/bin/node"
 # One copy of box-name.ts's BOX_HOSTNAME, pinned by scripts/deploy-image-env.test.ts to the image env,
 # compose's defaults and the QR the restaurant scans.
 BOX_URL="https://waitron.local"
@@ -463,7 +463,7 @@ install_box_service() {
     echo "waitron.sh: on versions with automatic power-off, Shut down this box can switch off this machine"
     if ! node="$(storage_node)"; then
       env_unset WAITRON_BOX_DRIVES_MOUNT
-      echo "waitron.sh: found no Node.js where the box's host service looks for one (systemd's service path, or $WAITRON_HOST_DIR/node-v26.7.0), so Waitron cannot see USB drives plugged into this machine; running waitron.sh install again once the box is running makes a checked upgrade, which keeps Node.js for the module" >&2
+      echo "waitron.sh: found no Node.js where the box's host service looks for one (systemd's service path, or $WAITRON_HOST_DIR/node), so Waitron cannot see USB drives plugged into this machine; running waitron.sh install again once the box is running makes a checked upgrade, which keeps Node.js for the module" >&2
     elif install_storage_modules "$ref" "$tmp" "$node"; then
       env_set WAITRON_BOX_DRIVES_MOUNT /run/waitron-drives:/run/waitron-drives:ro,rslave
       echo "waitron.sh: installed the box's USB drive module, so Waitron can see USB drives plugged into this machine"
@@ -782,7 +782,7 @@ print_image_versions() {
 
 cmd_status() {
   local result=0
-  if [ -x "$WAITRON_HOST_DIR/node-v26.7.0/bin/node" ]; then
+  if [ -x "$HOST_NODE" ]; then
     local held
     if held="$(upgrade_cli status)"; then
       if [ "$held" = null ]; then echo "upgrade: none waiting"; else printf '%s\n' "$held"; fi
@@ -1234,6 +1234,9 @@ cmd_checked_install() (
       || die "release $ref cannot apply an offered upgrade"
     "$HOST_NODE" "$stage/cli.mjs" read-upgrade-settings "$WAITRON_DIR" > /dev/null \
       || die "release $ref cannot read the saved upgrade settings"
+  fi
+  if [ -n "$signed_sha" ] && [ "$mode" != automatic ]; then
+    require_current_or_newer_release "$ref"
   fi
   ensure_host_node_libraries >&"$progress_fd"
   bash "$stage/bootstrap.sh" "$WAITRON_HOST_DIR" "$WAITRON_DIR" >&"$progress_fd"

@@ -32,14 +32,14 @@ function invoke(mode, { held = false, runtime = true, ...knobs } = {}) {
     writeFileSync(`${box}.upgrades/interrupted/attempt.json`, "retained");
   }
   if (runtime) {
-    mkdirSync(join(host, "node-v26.7.0/bin"), { recursive: true });
+    mkdirSync(join(host, "node/bin"), { recursive: true });
     mkdirSync(join(host, "box/upgrades"), { recursive: true });
     writeFileSync(
       join(host, "box/upgrades/host.mjs"),
       `import fs from 'node:fs/promises'; export async function restoreRestartPolicies(box) { await fs.writeFile(box+'/policies',box); }`,
     );
     writeFileSync(
-      join(host, "node-v26.7.0/bin/node"),
+      join(host, "node/bin/node"),
       `#!/bin/bash\nprintf 'node %s\\n' "$*" >> "$CALLS"\nif [ "$1" = --input-type=module ]; then exec '${process.execPath}' "$@"; fi\n`,
       { mode: 0o700 },
     );

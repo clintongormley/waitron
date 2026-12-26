@@ -523,8 +523,8 @@ writeFileSync(
   BOOTSTRAP_STUB,
   `#!/bin/bash
 printf 'bootstrap %s\\n' "$*" >> "$WT_LOG"
-mkdir -p "$1/node-v26.7.0/bin"
-cp "$WT_HOST_NODE" "$1/node-v26.7.0/bin/node"
+mkdir -p "$1/node/bin"
+cp "$WT_HOST_NODE" "$1/node/bin/node"
 `,
   { mode: 0o700 },
 );
@@ -871,8 +871,8 @@ describe("waitron.sh pending manual upgrade", () => {
     const sb = sandbox();
     writeFileSync(join(sb.boxDir, "compose.yml"), "services: {}\n");
     const host = join(sb.root, "host");
-    mkdirSync(join(host, "node-v26.7.0/bin"), { recursive: true });
-    writeFileSync(join(host, "node-v26.7.0/bin/node"), "#!/bin/bash\nprintf 'null\\n'\n", {
+    mkdirSync(join(host, "node/bin"), { recursive: true });
+    writeFileSync(join(host, "node/bin/node"), "#!/bin/bash\nprintf 'null\\n'\n", {
       mode: 0o700,
     });
     const result = run(sb, ["status"], { WAITRON_HOST_DIR: host });
@@ -887,9 +887,9 @@ describe("waitron.sh pending manual upgrade", () => {
       const sb = sandbox();
       writeFileSync(join(sb.boxDir, "compose.yml"), "services: {}\n");
       const host = join(sb.root, "host");
-      mkdirSync(join(host, "node-v26.7.0/bin"), { recursive: true });
+      mkdirSync(join(host, "node/bin"), { recursive: true });
       writeFileSync(
-        join(host, "node-v26.7.0/bin/node"),
+        join(host, "node/bin/node"),
         '#!/bin/bash\nprintf "host:%s\\n" "$*" >> "$WT_LOG"\nprintf \'{"phase":"awaiting-choice"}\\n\'\n',
         { mode: 0o700 },
       );
@@ -1005,8 +1005,8 @@ describe("waitron.sh recovery owner", () => {
     (verb) => {
       const sb = sandbox({ systemd: true });
       const host = join(sb.root, "host");
-      mkdirSync(join(host, "node-v26.7.0/bin"), { recursive: true });
-      copyFileSync(HOST_NODE_STUB, join(host, "node-v26.7.0/bin/node"));
+      mkdirSync(join(host, "node/bin"), { recursive: true });
+      copyFileSync(HOST_NODE_STUB, join(host, "node/bin/node"));
       writeFileSync(join(sb.root, "etc/systemd/system/waitron-app.service"), "installed owner");
       const result = run(sb, [verb]);
       expect(result.status).toBe(0);
@@ -1019,8 +1019,8 @@ describe("waitron.sh recovery owner", () => {
     const sb = sandbox({ systemd: true });
     installedBox(sb);
     const host = join(sb.root, "host");
-    mkdirSync(join(host, "node-v26.7.0/bin"), { recursive: true });
-    copyFileSync(HOST_NODE_STUB, join(host, "node-v26.7.0/bin/node"));
+    mkdirSync(join(host, "node/bin"), { recursive: true });
+    copyFileSync(HOST_NODE_STUB, join(host, "node/bin/node"));
     mkdirSync(`${sb.boxDir}.upgrades/unreadable`, { recursive: true });
     const result = run(sb, ["status"], { WT_HOST_ERROR: "1" });
     expect(result.status).toBe(1);
@@ -1031,8 +1031,8 @@ describe("waitron.sh recovery owner", () => {
   it.each(["restore", "keep"])("restarts the installed owner after a successful %s", (verb) => {
     const sb = sandbox({ systemd: true });
     const host = join(sb.root, "host");
-    mkdirSync(join(host, "node-v26.7.0/bin"), { recursive: true });
-    copyFileSync(HOST_NODE_STUB, join(host, "node-v26.7.0/bin/node"));
+    mkdirSync(join(host, "node/bin"), { recursive: true });
+    copyFileSync(HOST_NODE_STUB, join(host, "node/bin/node"));
     mkdirSync(`${sb.boxDir}.upgrades/attempt`, { recursive: true });
     writeFileSync(join(sb.root, "etc/systemd/system/waitron-app.service"), "installed owner");
     const result = run(sb, [verb]);
@@ -1684,7 +1684,7 @@ function signedRelease(
       copyFileSync(join(source, file), target);
     }
     symlinkSync(".release-trust.seed", join(host, "release-trust"));
-    const runtime = join(host, "node-v26.7.0/bin");
+    const runtime = join(host, "node/bin");
     mkdirSync(runtime, { recursive: true });
     copyFileSync(HOST_NODE_STUB, join(runtime, "node"));
     copyFileSync(sb.script, join(host, "waitron.sh"));
@@ -2108,7 +2108,11 @@ describe("waitron.sh install of a release", () => {
     expect(calls).toContainEqual(
       expect.stringContaining(`/${signedSource}/scripts/box/upgrades/bootstrap.sh`),
     );
-    const versionCheck = calls.findIndex(
+    const beforeInstall = calls.slice(
+      0,
+      calls.findIndex((call) => call.startsWith("install ")),
+    );
+    const versionCheck = beforeInstall.findLastIndex(
       (call) =>
         call.includes("--check-version") || call.includes('"org.opencontainers.image.ref.name"'),
     );
@@ -2151,7 +2155,7 @@ describe("waitron.sh install of a release", () => {
     const calls = loggedCalls(sb);
     expect(calls).toContainEqual(expect.stringMatching(`^docker image inspect .*${image}.*$`));
     expect(calls.some((call) => /\b(apply|pull)\b/.test(call))).toBe(false);
-    expect(calls.some((call) => call.startsWith("install "))).toBe(false);
+    expect(calls.some((call) => /^(install|bootstrap) /.test(call))).toBe(false);
   });
 
   it.each([
@@ -4561,7 +4565,7 @@ describe("waitron.sh --reset install and reset, with a real host lock", () => {
     }
     const checkingWindow = command[0] === "check-upgrade-window";
     if (checkingWindow) {
-      const runtime = join(sb.root, "host/node-v26.7.0/bin");
+      const runtime = join(sb.root, "host/node/bin");
       mkdirSync(runtime, { recursive: true });
       copyFileSync(HOST_NODE_STUB, join(runtime, "node"));
       expect(run(sb, command, { WT_REAL_FLOCK: "1" }).status).toBe(0);
@@ -4766,9 +4770,9 @@ describe("waitron.sh check-upgrade-offer", () => {
   const cmd = ["check-upgrade-offer"];
   function installOfferRuntime(sb, check = "", whileDownloading = "") {
     const host = join(sb.root, "host");
-    mkdirSync(join(host, "node-v26.7.0/bin"), { recursive: true });
+    mkdirSync(join(host, "node/bin"), { recursive: true });
     writeFileSync(
-      join(host, "node-v26.7.0/bin/node"),
+      join(host, "node/bin/node"),
       `#!/bin/bash
 if [ "$2" = download-upgrade-offer ]; then
   ${whileDownloading}
