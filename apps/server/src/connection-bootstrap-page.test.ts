@@ -832,3 +832,8 @@ it("without JavaScript certificate help keeps readable device inks and instructi
     await context.close();
   }
 });
+
+it("keeps Basque out of public connection language detection", () => {
+  expect(connectionLocale("eu-ES, es;q=0.9")).toBe("es");
+  expect(connectionLocale("eu-ES")).toBe("en");
+});

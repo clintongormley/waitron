@@ -12,8 +12,9 @@ import {
 describe("recovery page wording", () => {
   const redirect =
     /whoever installed|quien instaló|support|soporte|suport|(?:qui|persona que) (?:l[’'])?(?:va|ha) instal·l/i;
-  const locales = ["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"] as const;
+  const locales = ["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"] as const;
   it.each([
+    ["eu-ES", "Waitron ez da abiarazi", "Saiatu berriro normal abiarazten"],
     ["gl-ES", "Waitron non se iniciou", "Volve tentar un arranque normal"],
     ["en-GB", "Waitron did not start", "Retry a normal boot"],
     ["es-ES", "Waitron no ha arrancado", "Reintentar un arranque normal"],
@@ -46,6 +47,10 @@ describe("recovery page wording", () => {
 
   it("provides the generic line in all preview languages", () => {
     expect(GENERIC_WORDS).toEqual({
+      "eu-ES": {
+        title: "Ezin izan da Waitron abiarazi.",
+        action: "Eragiketak huts egin du, saiatu berriro.",
+      },
       "gl-ES": {
         title: "Waitron non se puido iniciar.",
         action: "Non se puido completar a solicitude. Téntao de novo.",
@@ -71,6 +76,12 @@ describe("recovery page wording", () => {
 
   it("provides the database-ahead wording in all preview languages", () => {
     expect(OPERATOR_WORDS["provisioning.database_ahead"]).toEqual({
+      "eu-ES": {
+        title:
+          "Waitron zerbitzari honen datu-basea instalatutako bertsioaz bestelako batekin konfiguratu zen.",
+        action:
+          "Waitron berriz instalatzen baduzu, zerbitzaria hutsetik hasiko da eta bertan dagoen guztia galduko da, salmentak barne, gero segurtasun-kopia bat leheneratu ezean.",
+      },
       "gl-ES": {
         title:
           "Unha versión de Waitron distinta da instalada configurou a base de datos deste servidor.",
@@ -174,8 +185,8 @@ describe("recovery page wording", () => {
   });
 
   // Reads the module's source as text; it does not observe what loads at runtime.
-  it("imports only types", () => {
-    const source = readFileSync(new URL("./recovery-page.ts", import.meta.url), "utf8");
+  it.each(["recovery-page.ts", "recovery-page-details.ts"])("%s imports only types", (file) => {
+    const source = readFileSync(new URL("./" + file, import.meta.url), "utf8");
     const imports = source.split("\n").filter((line) => /^\s*import\b/.test(line));
     expect(imports.length).toBeGreaterThan(0);
     for (const line of imports) expect(line).toMatch(/^import type\b/);

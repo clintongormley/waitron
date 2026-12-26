@@ -40,6 +40,12 @@ export const RESTRICTED_PAGE_WORDS: Readonly<
     title: "Este servidor ja no porta el local",
     failed: "No s’ha pogut mostrar esta pàgina.",
   },
+  "eu-ES": {
+    title: "Zerbitzari honek jada ez du jatetxea kudeatzen",
+    openDashboard: "Ireki panela zerbitzari nagusi berrian.",
+    progress: "Aurrerapena",
+    failed: "Ezin izan da orri hau erakutsi.",
+  },
   "gl-ES": {
     title: "Este servidor xa non se encarga do local",
     openDashboard: "Abre o panel no novo servidor principal.",
@@ -61,6 +67,11 @@ export const STANDING_DOWN_PAGE_WORDS: Readonly<
     title: "Este servidor se está retirando",
     body: "Otro servidor lleva ahora el local.",
     restarting: "Reiniciando…",
+  },
+  "eu-ES": {
+    title: "Zerbitzari hau lekukoa uzten ari da",
+    body: "Orain beste zerbitzari batek kudeatzen du jatetxea.",
+    restarting: "Berrabiarazten…",
   },
   "gl-ES": {
     title: "Este servidor está deixando de ser o principal",
@@ -110,6 +121,12 @@ export const RESTRICTED_RESET_WORDS: Readonly<
     setAsideRefused:
       "S’ha demanat que s’esborre este servidor, però no ha pogut apartar els registres i no s’ha canviat res. El local funciona amb el nou servidor principal.",
   },
+  "eu-ES": {
+    ordered:
+      "Zerbitzari nagusiak bere datuak ezabatzeko eskatu dio zerbitzari honi. Laster berrabiaraziko da, zerbitzari berri gisa.",
+    setAsideRefused:
+      "Zerbitzari honi bere datuak ezabatzeko eskatu zaio, baina ezin izan ditu erregistroak bereizi. Ez da ezer aldatu. Zerbitzari nagusi berriak kudeatzen du jatetxea. Hau itzal dezakezu.",
+  },
   "gl-ES": {
     ordered:
       "O servidor principal pediu que se borre este servidor. En breve reiniciarase como un servidor novo.",
@@ -124,6 +141,7 @@ export const RESTRICTED_MAIN_BOX_WORDS: Readonly<Record<WaitingUiLocale, string>
   "es-ES": "servidor principal",
   "ca-ES": "servidor principal",
   "ca-ES-valencia": "servidor principal",
+  "eu-ES": "zerbitzari nagusia",
   "gl-ES": "servidor principal",
 };
 
@@ -131,6 +149,8 @@ const catalanSending =
   "Aquest servidor encara envia els registres de facturació i les hores treballades al servidor principal. Mantén-lo encès i connectat. Ho torna a provar automàticament.";
 const valencianSending =
   "Este servidor encara envia els registres de facturació i les hores treballades al servidor principal. Mantín-lo encés i connectat. Ho torna a provar automàticament.";
+const basqueSending =
+  "Zerbitzari hau fakturazio-erregistroak eta lanorduak zerbitzari nagusira bidaltzen ari da oraindik. Utzi piztuta eta konektatuta. Bere kabuz jarraituko du saiatzen.";
 const galicianSending =
   "Este servidor aínda está a enviar os rexistros de facturación e as horas traballadas ao servidor principal. Manteno acendido e conectado. Vólveo intentar automaticamente.";
 const catalanReturn = {
@@ -194,6 +214,19 @@ export const RESTRICTED_RETURN_WORDS: Readonly<
       "El retorn s’ha aturat perquè un registre de facturació d’este servidor entra en conflicte amb un del principal. Pots continuar venent en el servidor principal. El registre d’este servidor només es troba ací. Conserva les dades d’este servidor.",
     "hours-refused":
       "El servidor principal ha rebut els registres de facturació d’este servidor, però no ha pogut guardar algunes de les hores treballades. Estes hores només estan ací i, si s’esborra este servidor, s’hi guarden a banda i no s’eliminen.",
+  },
+  "eu-ES": {
+    waiting: basqueSending,
+    sending: basqueSending,
+    "needs-attention":
+      "Zerbitzari honek oraindik ezin du berretsi zerbitzari nagusiak hemengo fakturazio-erregistro eta lanordu guztiak dituenik. Utzi zerbitzari hau piztuta. Bere kabuz saiatuko da berriro.",
+    clock:
+      "Zerbitzari nagusiaren erlojua hemengo fakturazio-erregistro batzuen aldean atzeratuta dago. Egiaztatu bi zerbitzarien ordua. Datuak berriro bidaltzen saiatuko da bere kabuz.",
+    clash: "Zerbitzari nagusiak ezin izan du datuen itzulera berretsi.",
+    "record-clash":
+      "Itzulera eten da, hemengo fakturazio-erregistro bat zerbitzari nagusiko batekin gatazkan dagoelako. Zerbitzari nagusian saltzen jarrai dezakezu. Hemengo erregistroa hemen bakarrik dago. Gorde zerbitzari honetako datuak.",
+    "hours-refused":
+      "Zerbitzari nagusiak hemengo fakturazio-erregistroak jaso ditu, baina ezin izan ditu lanordu batzuk gorde. Ordu horiek hemen bakarrik daude. Zerbitzari honetako datuak ezabatzen badira, ordu horiek hemen bereizita gordeko dira eta ez dira ezabatuko.",
   },
   "gl-ES": {
     waiting: galicianSending,
@@ -341,6 +374,38 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, Restric
       totpRequired: "Se requiere un código del autenticador.",
       notPermitted:
         "Esta cuenta no puede descargar los datos de este servidor. No se ha cambiado nada.",
+    },
+    "eu-ES": {
+      email: "Helbide elektronikoa",
+      password: "Pasahitza",
+      totp: "Autentifikazio-aplikazioaren kodea",
+      throttled: (minutes) =>
+        `Okerreko saiakera gehiegi. Blokeoa ${minutes === 1 ? "minutu baten" : `${minutes} minuturen`} buruan amaituko da. Ez da ezer aldatu.`,
+      emailMissing: "Helbide elektronikoa falta da.",
+      passwordMissing: "Pasahitza falta da.",
+      failed: "Eragiketak huts egin du, saiatu berriro.",
+      heading: "Deskargatu zerbitzari honen datuak",
+      emergency:
+        "Baliteke zerbitzari honek zerbitzari nagusi berriak ez dituen datuak izatea. Gordetzeko, deskargatu hemen zerbitzari honetako datuak ezabatu aurretik.",
+      planned:
+        "Deskargatu zerbitzari honetan dauden eta zerbitzari nagusi berriak ez dituen fakturazio-erregistroak.",
+      waiting:
+        "Zerbitzari hau itzalita edo eskuraezin zegoela beste zerbitzari batek jatetxearen kudeaketa hartu bazuen, baliteke hemen besteak ez dituen datuak egotea. Gordetzeko, deskargatu hemen zerbitzari honetako datuak ezabatu aurretik.",
+      action: "Deskargatu",
+      insecure: "Ezin dira zerbitzari honetako datuak HTTP bidez deskargatu.",
+      wipeUnderWay: "Zerbitzari honetako datuak ezabatzen ari dira eta jada ezin dira deskargatu.",
+      otherPage: "Deskarga-eskaera beste orri batetik iritsi da. Ez da ezer aldatu.",
+      busy: "Zerbitzari hau dagoeneko fitxategia sortzen ari da.",
+      signInRefused:
+        "Helbide elektroniko eta pasahitz horiek ez datoz bat zerbitzari honetako ezein konturekin. Zerbitzari honek jatetxea azken aldiz kudeatu zueneko kontuak ezagutzen ditu. Ez da ezer aldatu.",
+      passkeyAction: "Hasi saioa sarbide-gakoarekin",
+      passkeyRefused:
+        "Ezin izan da saioa hasi sarbide-gako horrekin. Zerbitzari honek jatetxea azken aldiz kudeatu zueneko sarbide-gakoak ezagutzen ditu. Ez da ezer aldatu.",
+      passkeyExpired: "Sarbide-gakoaren eskaera iraungi da. Ez da ezer aldatu.",
+      passkeyCancelled: "Ez da amaitu sarbide-gakoarekin saioa hastea.",
+      totpRequired: "Autentifikazio-aplikazioaren kodea behar da.",
+      notPermitted:
+        "Kontu honek ezin ditu zerbitzari honetako datuak deskargatu. Ez da ezer aldatu.",
     },
     "gl-ES": {
       email: "Correo electrónico",

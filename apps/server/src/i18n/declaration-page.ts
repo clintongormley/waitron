@@ -7,6 +7,13 @@ const declarationCa = {
 };
 /** The words of the `/legal/*` pages (`../declaration-pages.ts`). The declaration itself is Spanish only. */
 export const DECLARATION_PAGE_WORDS = {
+  "eu-ES": {
+    noneTitle: "Konpilazio honek ez du erantzukizunpeko adierazpenik",
+    none: "Argitaratutako Waitron bertsioek soilik dute halakorik, eta hau ez da argitaratu.",
+    damagedTitle: "Ezin da erakutsi Waitron zerbitzari honen erantzukizunpeko adierazpena",
+    damaged: "Fitxategietako bat falta da edo hondatuta dago.",
+    notFoundTitle: "Ez da orria aurkitu",
+  },
   "gl-ES": {
     noneTitle: "Esta compilación non ten declaración responsable",
     none: "Só as versións publicadas de Waitron teñen unha e esta compilación non o é.",

@@ -1,3 +1,4 @@
+import { START_CLOCK_WAITING_WORDS } from "./i18n/start-clock-waiting.js";
 import { WAITING_PAGE_WORDS } from "./i18n/waiting-page.js";
 import { waitingPageRoute } from "./waiting-page.js";
 import { escapeHtml } from "./html-page.js";
@@ -69,7 +70,7 @@ it.each([...previewLocales, "en", "gl-ES", "gl", "eu-ES"] as const)(
     );
     expect(response.status).toBe(200);
     const html = await response.text();
-    if (locale === "en" || locale === "eu-ES") {
+    if (locale === "en") {
       expect(html).toContain('<html lang="en">');
       expect(html).toContain('href="?lang=gl-ES" lang="gl-ES">Galego</a>');
       expect(html).toContain(CONNECTION_TEXT.en.title);
@@ -93,9 +94,8 @@ it.each([...previewLocales, "gl-ES", "eu-ES"] as const)(
       const response = await app.request("/cloud/pairing/callback", { headers });
       expect(response.status).toBe(200);
       const html = await response.text();
-      const lang = locale === "eu-ES" ? "en" : locale;
-      expect(html).toContain(`<html lang="${lang}">`);
-      expect(html).toContain(cloudSignInCallbackCopy[lang][setup ? "setup" : "installed"]);
+      expect(html).toContain(`<html lang="${locale}">`);
+      expect(html).toContain(cloudSignInCallbackCopy[locale][setup ? "setup" : "installed"]);
     }
   },
 );
@@ -107,15 +107,14 @@ it.each([...previewLocales, "gl-ES", "eu-ES"] as const)(
     mountDeclarationPages(legal, { root: join(empty, "absent"), build: "preview" }, vi.fn());
     const response = await legal.request("/legal/declaration", { headers });
     const html = await response.text();
-    const lang = locale === "eu-ES" ? "en" : locale;
-    expect(html).toContain('<html lang="' + lang + '">');
-    expect(html).toContain(DECLARATION_PAGE_WORDS[lang].noneTitle);
+    expect(html).toContain('<html lang="' + locale + '">');
+    expect(html).toContain(DECLARATION_PAGE_WORDS[locale].noneTitle);
   },
 );
 
 it.each(["gl-ES", "eu-ES"] as const)("shows the spare pages for %s", async (locale) => {
   const headers = { "Accept-Language": locale };
-  const expected = locale === "gl-ES" ? locale : "en-GB";
+  expect(REMOVED_SPARE_WORDS).toHaveProperty(locale);
   const removed = new Hono();
   mountRemovedSparePage(removed, {
     removed: () => true,
@@ -128,34 +127,39 @@ it.each(["gl-ES", "eu-ES"] as const)("shows the spare pages for %s", async (loca
   const notice = await removed.request("/", { headers });
   const current = await spare.request("/app/", { headers });
   expect([notice.status, current.status]).toEqual([200, 200]);
-  expect(await notice.text()).toContain(REMOVED_SPARE_WORDS[expected].title);
-  expect(await current.text()).toContain(SPARE_WORDS[expected].title);
+  expect(await notice.text()).toContain(REMOVED_SPARE_WORDS[locale].title);
+  expect(await current.text()).toContain(SPARE_WORDS[locale].title);
 });
 
 it.each([...previewLocales, "gl-ES", "eu-ES"] as const)(
-  "renders a restricted box's return, download and reset in %s or English",
+  "renders a restricted box's return, download and reset in %s",
   (language) => {
     const locale = resolveLoginLocale(language, "en-GB");
     expect(locale).toBe(language);
-    const expected = language === "eu-ES" ? "en-GB" : language;
+    expect(RESTRICTED_PAGE_WORDS).toHaveProperty(language);
     const view = { planned: false, returnState: "hours-refused" } as const;
     const page = renderRestrictedPage(view, locale, true);
-    expect(page).toContain(RESTRICTED_PAGE_WORDS[expected].title);
-    expect(page).toContain(escapeHtml(RESTRICTED_RETURN_WORDS[expected]["hours-refused"]));
-    expect(page).toContain(RESTRICTED_DOWNLOAD_WORDS[expected].action);
+    expect(page).toContain(RESTRICTED_PAGE_WORDS[locale].title);
+    expect(page).toContain(escapeHtml(RESTRICTED_RETURN_WORDS[locale]["hours-refused"]));
+    expect(page).toContain(RESTRICTED_DOWNLOAD_WORDS[locale].action);
     expect(renderRestrictedPage({ ...view, reset: "ordered" }, locale, true)).toContain(
-      RESTRICTED_RESET_WORDS[expected].ordered,
+      RESTRICTED_RESET_WORDS[locale].ordered,
     );
   },
 );
 
-it.each(["gl-ES", "eu-ES"])("renders the waiting page for %s", async (locale) => {
+it.each(["gl-ES", "eu-ES"] as const)("renders the waiting page for %s", async (locale) => {
   const app = new Hono();
   waitingPageRoute(async () => ["North"], vi.fn())(app);
   const response = await app.request("/", { headers: { "Accept-Language": locale } });
   expect(response.status).toBe(200);
   const html = await response.text();
-  expect(html).toContain(locale === "gl-ES" ? '<html lang="gl-ES">' : '<html lang="en">');
-  const [before, after] = WAITING_PAGE_WORDS[locale === "gl-ES" ? locale : "en-GB"].title;
+  expect(html).toContain(`<html lang="${locale}">`);
+  const [before, after] = WAITING_PAGE_WORDS[locale].title;
   expect(html).toContain("<h1>" + escapeHtml(before + "North" + after) + "</h1>");
+});
+
+it("keeps the key date and outage duration in Basque preview messages", () => {
+  expect(START_CLOCK_WAITING_WORDS["eu-ES"].wrongKey).toContain("{keyName}");
+  expect(SPARE_WORDS["eu-ES"].mainSilent).toContain("{duration}");
 });

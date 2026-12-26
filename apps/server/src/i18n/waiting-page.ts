@@ -1,6 +1,6 @@
 import type { SupportedLocale } from "@waitron/shared";
 
-export type WaitingUiLocale = SupportedLocale | "ca-ES" | "ca-ES-valencia" | "gl-ES";
+export type WaitingUiLocale = SupportedLocale | "ca-ES" | "ca-ES-valencia" | "gl-ES" | "eu-ES";
 
 const catalanBucketWait = {
   title: "S’està esperant la ubicació de la còpia de seguretat",
@@ -11,6 +11,10 @@ export const BUCKET_WAIT_WORDS = {
   "en-GB": {
     title: "Waiting for your backup location",
     body: "This box is checking its backup before taking sales or sending records to the tax agency. The check can take up to a minute.",
+  },
+  "eu-ES": {
+    title: "Segurtasun-kopiaren kokalekuaren zain",
+    body: "Zerbitzari hau segurtasun-kopia egiaztatzen ari da, salmentak erregistratu edo Zerga Agentziari erregistroak bidali aurretik. Minutu bat ere behar izan dezake.",
   },
   "gl-ES": {
     title: "Agardando pola localización das copias de seguridade",
@@ -42,6 +46,13 @@ export const SHUTDOWN_WAIT_WORDS = {
     carry: "Carry on selling on this box",
     keep: "Keep it stopped",
     kept: "This box will stay stopped.",
+  },
+  "eu-ES": {
+    title: "Zerbitzari hau geldituta dago",
+    body: "Administratzaile batek zerbitzari hau itzali du. Hasi saioa hemen saltzen jarraitzeko edo zerbitzaria geldituta uzteko. Beste zerbitzari batek haren lekua hartu badu, utzi hau geldituta, salmentak eta zerga-erregistroak batera egon daitezen.",
+    carry: "Jarraitu zerbitzari honetan saltzen",
+    keep: "Utzi geldituta",
+    kept: "Zerbitzari hau geldituta geratuko da.",
   },
   "gl-ES": {
     title: "Este servidor está detido",
@@ -232,6 +243,63 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
       carriedOnBody: "It is starting to take sales again. This page reloads in a few seconds.",
     },
   },
+  "eu-ES": {
+    title: ["Zerbitzari hau erantzunaren zain dago: ", ""],
+    body: [
+      "Ez du salmentarik erregistratuko eta ez dio ezer bidaliko Zerga Agentziari, honako honek lekukoa hartu duen jakin arte: ",
+      ". 15 segundoan behin egiaztatzen du.",
+    ],
+    otherBox: "beste zerbitzaria",
+    carryOn: {
+      heading: "Jarraitu zerbitzari nagusi gisa",
+      bucketMain:
+        "Beste zerbitzari batek jatetxe honen segurtasun-kopia sinatu berriago bat argitaratu du. Zerbitzari honek ezin du zerbitzari nagusi gisa jarraitu.",
+      openMain: "Ireki beste zerbitzaria",
+      intro: [
+        "Hau itzalita badago soilik: ",
+        ". Zerbitzari honek berriro erregistratuko ditu salmentak, baina gelditu egingo da segurtasun-kopiak beste zerbitzari batek lekukoa hartu duela berresten badu. Berrabiarazten den hurrengoan berriro galdetuko dio beste zerbitzariari.",
+      ],
+      email: "Helbide elektronikoa",
+      password: "Pasahitza",
+      totp: "Autentifikazio-aplikazioaren kodea",
+      recoveryCode: "Edo berreskuratze-kodeetako bat",
+      switchedOff: ["Itzalita dago: ", ""],
+      noOtherRecovery:
+        "Une honetan inor ez da jatetxe hau segurtasun-kopia batetik berrezartzen edo beste zerbitzari batera aldatzen ari",
+      action: "Jarraitu zerbitzari nagusi gisa",
+      emailMissing: "Helbide elektronikoa falta da.",
+      passwordMissing: "Pasahitza falta da.",
+      totpMissing: "Autentifikazio-aplikazioaren kodea edo berreskuratze-kodea behar da.",
+      statementMissing: "Ez da adierazpen hau berretsi.",
+      signInRefused:
+        "Helbide elektroniko eta pasahitz horiek ez datoz bat zerbitzari honetako ezein konturekin. Ez da ezer aldatu.",
+      totpRequired: "Autentifikazio-aplikazioaren kodea edo berreskuratze-kodea behar da.",
+      notPermitted:
+        "Zure rolak ez dizu uzten jatetxea zein zerbitzarik kudeatuko duen aukeratzen. Ez da ezer aldatu.",
+      throttled: (minutes) =>
+        `Okerreko saiakera gehiegi. Blokeoa ${minutes === 1 ? "minutu baten" : `${minutes} minuturen`} buruan amaituko da. Ez da ezer aldatu.`,
+      insecure: "Zerbitzari honek ezin du HTTP bidez zerbitzari nagusi gisa jarraitu.",
+      unavailable: "Ezin izan da zerbitzari nagusi gisa jarraitzeko inprimakia erakutsi.",
+      failed: "Eragiketak huts egin du, saiatu berriro.",
+      knownHandover: [
+        "Zerbitzari honek dagoeneko eman dio lekukoa beste honi: ",
+        ". Ezin du zerbitzari nagusi gisa jarraitu.",
+      ],
+      back: "Itzuli zerbitzari honen egoerara",
+      knownTitle: "Zerbitzari honek dagoeneko eman du lekukoa",
+      restartingTitle: "Zerbitzaria berrabiarazten ari da",
+      restarting:
+        "Beste zerbitzari batek lekukoa hartu du edo hau itzaltzen ari da. Horregatik, ez du jarraitu. Ez da ezer erregistratu.",
+      restartingAfterRecord:
+        "Zure erabakia erregistratu da, baina beste zerbitzari batek lekukoa hartu du edo hau itzaltzen ari da. Horregatik, ez du jarraitu.",
+      peerAnsweredTitle: "Beste zerbitzariak erantzun du",
+      peerAnswered:
+        "Jarraitu aurretik erantzun du. Beraz, zerbitzari hau normaltasunez abiarazten ari da. Ez da ezer erregistratu. Orria segundo gutxi barru kargatuko da berriro.",
+      carriedOnTitle: "Zerbitzari honek zerbitzari nagusi gisa jarraituko du",
+      carriedOnBody:
+        "Salmentak berriro erregistratzen hasi da. Orria segundo gutxi barru kargatuko da berriro.",
+    },
+  },
   "gl-ES": {
     title: ["Este servidor está a agardar por ", ""],
     body: [
@@ -400,6 +468,13 @@ export const REPLACED_PAGE_WORDS = {
     recovery:
       "To move service back here, shut down the replacement and restore its latest backup onto this box.",
     guide: "Read how to restore the replacement’s backup",
+  },
+  "eu-ES": {
+    title: "Beste zerbitzari batek hartu du honen lekua",
+    body: "Ordezkoa da orain jatetxe honetako zerbitzari nagusia. Utzi zerbitzari hau itzalita.",
+    recovery:
+      "Zerbitzua hona itzultzeko, itzali ordezkoa eta berrezarri haren azken segurtasun-kopia zerbitzari honetan.",
+    guide: "Irakurri nola berrezarri ordezkoaren segurtasun-kopia",
   },
   "gl-ES": {
     title: "Este servidor foi substituído",

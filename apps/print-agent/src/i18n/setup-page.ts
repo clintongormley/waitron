@@ -2,7 +2,7 @@ import type { BluetoothUnavailableReason } from "@waitron/print-agent";
 import { addressLabels } from "./address-label.js";
 
 export interface SetupPageWords {
-  lang: "en" | "es" | "ca-ES" | "ca-ES-valencia" | "gl-ES";
+  lang: "en" | "es" | "ca-ES" | "ca-ES-valencia" | "gl-ES" | "eu-ES";
   title: string;
   addressLabel: string;
   addressFixed: string;
@@ -90,6 +90,54 @@ const printCa: SetupPageWords = {
 };
 
 export const setupPageWords: Record<SetupPageWords["lang"], SetupPageWords> = {
+  "eu-ES": {
+    lang: "eu-ES",
+    title: "Waitronen inprimatze-agentea",
+    addressLabel: addressLabels.eu,
+    addressFixed:
+      "Agente honen edukiontzian ezarrita dago Waitron zerbitzariaren helbidea eta ezin da hemen aldatu.",
+    addressPrompt:
+      "Idatzi lokaleko Waitron zerbitzariaren helbidea inprimatze-agente hau konektatzeko.",
+    invalidAddress: "Idatzi Waitron zerbitzariaren helbidea, https:// hasieran jarrita.",
+    name: "Izena",
+    save: "Gorde",
+    checking: "Lokalarekiko konexioa egiaztatzen.",
+    waiting: "Parekatzeko zain.",
+    verification: "Parekatzeko zain. Zenbakia:",
+    matchCode: "Kontrol-panelean, sakatu Parekatu agente honen ondoan eta gero sakatu zenbaki hau.",
+    pairingClosed: "Ezin izan da inprimatze-agentea parekatu. Saiatzen jarraituko du.",
+    connected: "Konektatuta eta inprimatzeko prest.",
+    following: "Konektatutako zerbitzaria",
+    lastJob: "Azken lana",
+    noJobs: "Oraindik ez da lanik inprimatu",
+    lastError: "Azken errorea",
+    unauthorized: "Inprimatze-agente hau jada ez dago parekatuta.",
+    box: "Waitron zerbitzaria",
+    cannotReach: (box) => `Une honetan ez dago konexiorik (${box}). Agentea berriro saiatuko da.`,
+    spare:
+      "Hau lokaleko ordezko Waitron zerbitzaria da eta ezin da zerbitzari nagusiarekin komunikatu. Konexioa berreskuratzean edo ordezko zerbitzaria nagusi bihurtzean, agenteak berriro inprimatuko du.",
+    resetTitle: "Konektatu beste lokal bateko Waitron zerbitzarira",
+    resetExplanation:
+      "Agente hau ezin da bere lokalera konektatu. Sareko konexioa berrezartzen baduzu, uneko zerbitzariak bost minutu izango ditu bere onera itzultzeko agenteak baimena galdu aurretik.",
+    joinNetwork: "Konektatu beste sare batera",
+    resetPending: "Sarea berrezartzeko zain",
+    resetting: (remaining) => `Berrezartzeko falta den denbora: ${remaining}.`,
+    cancelReset: "Utzi berrezartzea",
+    bluetoothUnavailable: "Ezin dira Bluetooth inprimagailuak aurkitu:",
+    bluetoothReason: {
+      dbus_unreachable: "sistemaren mezu-busak (D-Bus) agentea baztertu du.",
+      bluez_not_answering: "Bluetooth zerbitzuak ez du erantzuten.",
+      no_controller: "agenteak ez du Bluetooth egokigailurik hautematen.",
+      failed: "ordenagailuko Bluetooth zerbitzuari egindako kontsultak huts egin du.",
+    },
+    networkRefused:
+      "Konfigurazio-orri hau ez dago sarean erabilgarri inprimatze-agentea konektatuta dagoen bitartean.",
+    requestFailed: "Eragiketak huts egin du, saiatu berriro.",
+    alreadyJoined: "Inprimatze-agente hau Waitron zerbitzari batekin parekatuta dago dagoeneko.",
+    addressReadOnly: "Agente honen edukiontzian ezarrita dago Waitron zerbitzariaren helbidea.",
+    resetUnavailable: "Ezin da sareko konexioa berrezarri une honetan.",
+    noReset: "Ez dago bertan behera uzteko sare-berrezarpenik.",
+  },
   "ca-ES": printCa,
   "gl-ES": {
     lang: "gl-ES",

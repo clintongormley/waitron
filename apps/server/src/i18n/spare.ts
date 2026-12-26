@@ -25,6 +25,18 @@ export const SPARE_WORDS: Record<
     mainUnreached:
       "This spare cannot reach the main box, so it could not take over if the main box failed.",
   },
+  "eu-ES": {
+    title: "Hau jatetxeko ordezko Waitron zerbitzaria da",
+    body: "Jatetxeko datuen kopia gordetzen du, zerbitzari nagusiak huts eginez gero hau erabil dezazun.",
+    openMain: "Ireki zerbitzari nagusia",
+    refusal: "Hau jatetxeko ordezko Waitron zerbitzaria da.",
+    mainBack:
+      "Zerbitzari nagusiak berriro erantzun du. Orria segundo gutxi barru kargatuko da berriro.",
+    mainSilent: "Zerbitzari nagusiak denbora hau darama erantzun gabe: {duration}.",
+    openSwitch: "Ireki zerbitzariz aldatzeko orria",
+    mainUnreached:
+      "Ordezko zerbitzari honek ezin du zerbitzari nagusiarekin konektatu. Nagusiak huts egingo balu, ezingo luke haren lekua hartu.",
+  },
   "gl-ES": {
     title: "Este é o servidor de reserva do local",
     body: "Garda unha copia dos datos do local para que poidas cambiar a este servidor se falla o principal.",

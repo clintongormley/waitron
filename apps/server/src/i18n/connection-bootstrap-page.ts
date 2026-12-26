@@ -47,6 +47,54 @@ const connectionCa = {
   language: "Idioma",
 };
 export const CONNECTION_TEXT = {
+  "eu-ES": {
+    title: "Konfiguratu konexio segurua",
+    intro:
+      "Konektatu berriro lokaleko sarera eta erabili zure Waitron zerbitzariaren helbide ezaguna.",
+    publicOnly:
+      "Ez sartu hemen pasahitzik edo berreskuratze-gakorik. Konfigurazioa berreskuratu aurretik, ireki orria HTTPS bidez, abisurik gabe.",
+    repair: "Konfiguratu konexio segurua",
+    reconnect: "Konektatu berriro",
+    needed: "Waitron zerbitzariaren konexio segurua konpondu behar da.",
+    spaceLow: "Leku gutxi geratzen da Waitron zerbitzariaren diskoan.",
+    spaceRetry:
+      "Leku gehiago dagoenean, aukeratu «Egiaztatu berriro» eta konfiguratu konexio segurua.",
+    spaceCheckAgain: "Leku gehiago dagoenean, aukeratu «Egiaztatu berriro».",
+    spaceAction:
+      "Waitronek ezin du bere kabuz leku gehiago egin. Diskoaren gainerako zatian lokaleko datuak, zerbitzari honetan gordetako segurtasun-kopiak eta Waitronenak ez diren fitxategiak daude. {retry} Waitron berriro instalatzen baduzu, zerbitzaria hutsetik hasiko da eta bertan dagoen guztia galduko duzu, salmentak barne, gero segurtasun-kopia bat leheneratu ezean.",
+    busy: "Konexioa konfiguratzen…",
+    ready: "Ziurtagiria prest dago.",
+    certificateReady: "Ziurtagiria prest dago. Jarraitu argibideei eta konektatu berriro.",
+    open: "Ireki Waitron behean.",
+    failed:
+      "Ezin izan da konexioa konfiguratu. Orri honek ezin ditu ziurtagirien arazo guztiak konpondu.",
+    operator:
+      "Zerbitzari honek aparte instalatutako ziurtagiri bat erabiltzen du eta orri honek ezin du ordeztu.",
+    serverOnly:
+      "Orri honek ezin du ordezko zerbitzari baten konexio segurua konpondu. Itzali ordezko zerbitzaria eta piztu berriro. Abiatzean, ziurtagiria berritzen du zerbitzariaren izenarekin edo helbidearekin bat ez badator.",
+    javascript:
+      "Aukera hauek erabiltzeko, gaitu JavaScript nabigatzailean eta kargatu berriro orri hau.",
+    check: "Egiaztatu berriro",
+    stop: "Gelditu",
+    stopped: "Saiakera gelditu da. Fitxa hau itxi edo konexioa berriro egiazta dezakezu.",
+    choiceHelp:
+      "«Egiaztatu berriro» aukerak konexioa egiaztatzen du, konpondu gabe. «Gelditu» aukerak saiakera hau amaitzen du.",
+    retained: "Gorde zerbitzari honen uneko ziurtagiria.",
+    retainedHelp:
+      "Gailu honek ziurtagiria fidagarritzat jotzen badu dagoeneko, jarraitu behean. Bestela, deskargatu eta instalatu gailu honetan.",
+    newTrust: "Instalatu Waitronen ziurtagiri berria gailu bakoitzean.",
+    newTrustHelp: "Jarraitu gailu bakoitzaren argibideei berriro konektatu aurretik.",
+    download: "Deskargatu ziurtagiri publikoa",
+    downloadHelp:
+      "Nabigatzaileak galdetzen badizu, aukeratu «Gorde» edo «Deskargatu». Deskarga hasten ez bada, ezabatu aurreko waitron-ca.crt fitxategia deskargetatik eta saiatu berriro.",
+    install: "Instalatzeko laguntza",
+    managed:
+      "Gailu honek ziurtagiria instalatzea eragozten badu, erabili instalatzen uzten duen lokaleko gailu bat.",
+    continue: "Jarraitu Waitronera",
+    warning:
+      "Egiaztatu irekitzen den orria. Jarraitu HTTPS konexioak ziurtagiriaren abisurik erakusten ez badu soilik.",
+    language: "Hizkuntza",
+  },
   "gl-ES": {
     title: "Configura a conexión segura",
     intro: "Volve conectarte á rede do local e usa o enderezo que coñeces do teu servidor.",
@@ -549,7 +597,121 @@ const devicesGl: Record<DeviceId, DeviceHelp> = {
   },
 };
 
+const closeEu = "Itxi nabigatzailea erabat eta ireki berriro orri hau.";
+const swipeEu = "Itxi nabigatzailea azken aplikazioen zerrendatik eta ireki berriro orri hau.";
+const blockedEu =
+  "Ezin baduzu ziurtagiria inportatu edo ezabatu, erabili hori egiten uzten duen lokaleko gailu bat.";
+const importEu =
+  "Ziurtagiri pertsonalizatuen atalean, ireki «Ziurtagiri fidagarriak» eta inportatu fitxategia. «Autoritateak» agertzen bada, eman ziurtagiriari webguneak identifikatzeko baimena.";
+const devicesEu: Record<DeviceId, DeviceHelp> = {
+  macos: {
+    heading: "Instalatu ziurtagiria Mac honetan",
+    summary: "macOS — Safari, Chrome, Edge eta Firefox",
+    removal: [
+      "«Acceso a Llaveros» aplikazioan, ireki bat datorren ziurtagiria eta egiaztatu hatz-marka ezabatu aurretik. Begiratu saioa hasteko eta sistemako giltza-sortetan.",
+    ],
+    install: [
+      "Ireki deskargatutako fitxategia «Acceso a Llaveros» aplikazioarekin eta gehitu saioa hasteko giltza-sortari.",
+      "Ireki ziurtagiria, zabaldu «Confiar» eta hautatu «Confiar siempre» «Secure Sockets Layer (SSL)» aukeran. Itxi leihoa eta, eskatzen badizu, berretsi Macaren pasahitzarekin.",
+      closeEu,
+    ],
+    notes: [
+      "Firefoxen, ireki «Ezarpenak», «Pribatutasuna eta segurtasuna», «Ziurtagiriak» eta utzi Firefoxi zuk instalatutako hirugarrenen erro-ziurtagiriak automatikoki fidagarritzat jotzen.",
+    ],
+  },
+  windows: {
+    heading: "Instalatu ziurtagiria Windows duen ordenagailu honetan",
+    summary: "Windows — Edge, Chrome eta Firefox",
+    removal: [
+      "Bilatu «certmgr.msc» Hasi menuan erabiltzailearen ziurtagiriak kudeatzeko. Ireki «Entidades de certificación raíz de confianza», «Certificados» eta ezabatu bat datorren ziurtagiria.",
+      "Ordenagailu osorako instalatutako kopia bat ezabatzeko, hasi saioa Windowsen administratzaile-kontu batekin.",
+    ],
+    install: [
+      "Ireki deskargatutako fitxategia eta aukeratu «Instalar certificado» eta «Usuario actual».",
+      "Aukeratu «Colocar todos los certificados en el siguiente almacén», «Examinar» eta «Entidades de certificación raíz de confianza». Amaitu inportazioa eta berretsi aukeratutako ziurtagiria.",
+      "Itxi nabigatzailearen leiho guztiak eta ireki berriro orri hau.",
+    ],
+    notes: [
+      "Firefoxen, baimendu hirugarrenen erro-ziurtagiriak «Pribatutasuna eta segurtasuna» atalean edo inportatu fitxategia Firefoxen ziurtagiri-kudeatzailearekin.",
+    ],
+  },
+  linux: {
+    heading: "Instalatu ziurtagiria Linux duen ordenagailu honetan",
+    summary: "Linux — Chrome, Chromium eta Edge",
+    removal: [
+      "Ziurtagiria instalatu duzun nabigatzaile bakoitzean, ezabatu bat datorren ziurtagiria ziurtagiri pertsonalizatuen ataletik edo «Autoritateak» ataletik.",
+    ],
+    install: [
+      "Chrome edo Chromium nabigatzailearen ezarpenetan, bilatu «Kudeatu ziurtagiriak» edo ireki <code>chrome://certificate-manager</code>.",
+      importEu,
+      "Edgen, bilatu «Administrar certificados» ezarpenetan edo ireki <code>edge://certificate-manager</code> eta inportatu fitxategia autoritate fidagarri gisa.",
+      closeEu,
+    ],
+    notes: [
+      "Instalatu fitxategia erabiltzen duzun nabigatzaile bakoitzean. Linuxen, Firefoxek bere zerrenda du. Jarraitu Firefoxen argibideei.",
+      blockedEu,
+    ],
+  },
+  chromeos: {
+    heading: "Instalatu ziurtagiria Chromebook honetan",
+    summary: "ChromeOS — Chrome",
+    removal: [
+      "Ezabatu bat datorren ziurtagiria inportatzeko erabili zenuen ziurtagiri-kudeatzaile berean.",
+    ],
+    install: [
+      "Chromeren ezarpenetan, bilatu «Kudeatu ziurtagiriak» edo ireki <code>chrome://certificate-manager</code>.",
+      importEu,
+      "Itxi Chrome erabat eta ireki berriro orri hau.",
+    ],
+    notes: [blockedEu],
+  },
+  android: {
+    heading: "Instalatu ziurtagiria Android telefono edo tableta honetan",
+    summary: "Android — Chrome, Edge, Firefox eta Samsung Internet",
+    removal: [
+      "Pixel batean, ireki «Enkriptatzea eta kredentzialak», «Kredentzial fidagarriak», «Erabiltzailea». Beste telefono batzuetan, adibidez OPPO batzuetan, ireki kredentzialen biltegia, ziurtagiri fidagarriak eta gero «Erabiltzailea». Ireki bat datorren ziurtagiria eta egiaztatu hatz-marka ezabatu aurretik.",
+    ],
+    install: [
+      "Ez ireki deskargatutako fitxategia. Bilatu «ziurtagiria» Androiden ezarpenetan eta aukeratu «Instalatu ziurtagiri bat» edo biltegitik instalatzeko aukera. Pixel batean, ireki «Segurtasuna eta pribatutasuna», «Segurtasun eta pribatutasun gehiago», «Enkriptatzea eta kredentzialak».",
+      "Aukeratu «CA ziurtagiria». Androidek zure datuak pribatuak izango ez direla ohartarazten duenean, aukeratu «Instalatu hala ere». Eskatzen badizu, berretsi zure identitatea eta hautatu deskargatutako fitxategia.",
+      swipeEu,
+    ],
+    notes: [
+      "Autoritatea gailu osorako instalatzen da. Zure telefono pertsonalaren ordez lokaleko gailu bat erabil dezakezu.",
+    ],
+  },
+  ios: {
+    heading: "Instalatu ziurtagiria iPhone edo iPad honetan",
+    summary: "iPhone eta iPad (iOS eta iPadOS) — Safari, Chrome, Edge eta Firefox",
+    removal: [
+      "Ireki «Ajustes», «General», «VPN y gestión de dispositivos». Ireki profila eta egiaztatu ziurtagiria. Bat badator, aukeratu «Eliminar perfil».",
+    ],
+    install: [
+      "Ireki orri hau Safarin fitxategia deskargatzeko eta baimendu profila deskargatzea.",
+      "Ireki «Ajustes», «General», «VPN y gestión de dispositivos». Hautatu deskargatutako profila eta instalatu.",
+      "«Ajustes», «General», «Información», «Ajustes de confianza de los certificados» atalean, aktibatu ziurtagiri honenganako erabateko konfiantza. Ez da nahikoa profila instalatzea.",
+      swipeEu,
+    ],
+  },
+  "firefox-linux": {
+    heading: "Instalatu ziurtagiria Linuxerako Firefoxen",
+    summary: "Firefox Linuxen — bere ziurtagiri-kudeatzailea",
+    removal: [
+      "«Autoritateak» zerrenda berean, hautatu bat datorren ziurtagiria eta aukeratu «Ezabatu edo ez fidatu…».",
+    ],
+    install: [
+      "Ireki «Ezarpenak», «Pribatutasuna eta segurtasuna», «Ziurtagiriak» eta aukeratu ziurtagiriak ikusteko aukera.",
+      "Aukeratu «Autoritateak», «Inportatu…», hautatu deskargatutako fitxategia eta eman ziurtagiriari webguneak identifikatzeko baimena.",
+      "Itxi Firefox erabat eta ireki berriro orri hau.",
+    ],
+    notes: [
+      "Linuxen, Firefoxek inportazio hau behar du fitxategia Chromerako instalatu baduzu ere.",
+    ],
+  },
+};
+
 export const CONNECTION_DEVICES = {
+  "eu-ES": devicesEu,
   "gl-ES": devicesGl,
   en: DEVICE_HELP,
   es: CONNECTION_DEVICE_ES,

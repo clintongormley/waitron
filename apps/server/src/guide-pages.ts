@@ -392,7 +392,8 @@ export interface BoxMessage {
   style?: string;
 }
 const messageBody = ({ title, body }: BoxMessage) => `<h1>${escapeHtml(title)}</h1>\n${body}`;
-const languageLabel = (locale: WaitingUiLocale) => (locale === "en-GB" ? "Language" : "Idioma");
+const languageLabel = (locale: WaitingUiLocale) =>
+  locale === "en-GB" ? "Language" : locale === "eu-ES" ? "Hizkuntza" : "Idioma";
 
 // Swapping a recorded answer stays in this document, since requesting it again would replay a POST.
 const SWITCH_ANSWER = `<script>
