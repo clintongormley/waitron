@@ -1357,18 +1357,18 @@ describe("issueBillAtClose", () => {
   });
 
   describe("a bill below its advance", () => {
-    /** A table's bill of `dishes` and a Tarta, a €10.00 advance paid, the Tarta then taken off in the
+    /** A table's bill of `dishes` and a Torte, a €10.00 advance paid, the Torte then taken off in the
      * database: the till refuses to leave a bill below its advance. */
     async function belowAdvance(...dishes: string[]) {
-      return tartaOff(await seatedWith(venue, "Tarta", ...dishes));
+      return torteOff(await seatedWith(venue, TORTE, ...dishes));
     }
 
-    async function tartaOff(party: Party) {
+    async function torteOff(party: Party) {
       await takeCashContribution(venue, party.tabId, "10.00", true);
       const other = await seatedWith(venue, "Small beer");
       venue.db
         .run(sql`update working_order_lines set working_order_id = ${other.tabId}, line_no = 101
-        where working_order_id = ${party.tabId} and name = 'Tarta'`);
+        where working_order_id = ${party.tabId} and name = 'Torte'`);
       return party;
     }
 
@@ -1405,7 +1405,7 @@ describe("issueBillAtClose", () => {
     });
 
     it("issues a Counter order whose only dish was given away", async () => {
-      const id = await sentCounterOrder(venue, sendFirst, ["Tarta"]);
+      const id = await sentCounterOrder(venue, sendFirst, [TORTE]);
       await takeCashContribution(venue, id, "10.00", true);
       venue.db.run(sql`update working_orders set status = 'open' where id = ${id}`);
       venue.db.run(sql`update working_order_lines set unit_price_gross = 0, line_total = 0
@@ -1419,7 +1419,7 @@ describe("issueBillAtClose", () => {
     });
 
     it("leaves open one with a dish on hold", async () => {
-      const { tabId } = await tartaOff(await seatedHeldWith(venue, "Tarta", "Small beer"));
+      const { tabId } = await torteOff(await seatedHeldWith(venue, TORTE, "Small beer"));
 
       expect(await close(tabId)).toEqual({ kind: "left_open", reason: "dish_not_made" });
 
@@ -1450,7 +1450,7 @@ describe("issueBillAtClose", () => {
   });
 
   it("leaves a paid order for a later day, and issues it once its day has passed", async () => {
-    const id = await sentCounterOrder(venue, sendFirst, ["Tarta"]);
+    const id = await sentCounterOrder(venue, sendFirst, [TORTE]);
     await storeCash(venue, id, "18.00");
     const wanted = rule.dayStartedAt.toISOString();
     await venue.db.insert(collectionSchedule).values({

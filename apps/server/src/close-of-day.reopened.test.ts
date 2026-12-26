@@ -52,6 +52,7 @@ import {
   serve,
 } from "./testing/split-after-print-fixture.js";
 import { offerProducts } from "./testing/zone-offers.js";
+import { TORTE } from "./testing/venue-dessert.js";
 import "./errors.js";
 
 let advanceVenue: AdvanceVenue;
@@ -738,7 +739,7 @@ describe("the day close on a reopened bill below its advances", () => {
 });
 
 it("leaves a paid order for a later day reopened, and closes it, dishes sent, once its day has passed", async () => {
-  const billId = await sentCounterOrder(venue(), counterZone, ["Tarta", "Croquettes"]);
+  const billId = await sentCounterOrder(venue(), counterZone, [TORTE, "Croquettes"]);
   await settled.pay(billId, "cash", "28.00");
   const { rule } = await nextDayClose();
   const wanted = rule.dayStartedAt.toISOString();
@@ -752,7 +753,7 @@ it("leaves a paid order for a later day reopened, and closes it, dishes sent, on
     language: "en",
   });
   await reopen(billId);
-  ok(await settled.discountDish(billId, "Tarta", "5.00"));
+  ok(await settled.discountDish(billId, TORTE, "5.00"));
 
   expect(await dayClose()).toEqual([]);
   expect(isReopened(billId)).toBe(true);
