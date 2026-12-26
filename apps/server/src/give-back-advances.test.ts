@@ -165,33 +165,45 @@ describe("Give money back on the table's ticket that took a deposit off", () => 
     });
   });
 
-  it("does not need a drawer for the receipt's cash when only the deposit used a card", async () => {
-    const { saleId } = await exampleTable("card", "cash");
-    const body = await pressBody(saleId, "71.50", "cash", { cashInstead: true });
+  it("charges one chosen drawer for both the cash and card deposit once across reassignment", async () => {
+    const { saleId, advanceId } = await exampleTable("card", "cash");
     const device = eq(devices.id, venue().deviceId);
     const [row] = await venue().db.select().from(devices).where(device);
+    const drawer = row!.cashDrawerPrinterId!;
+    const jobs = drawerJobs();
     await venue().db.update(devices).set({ cashDrawerPrinterId: null }).where(device);
-    onTestFinished(async () => {
-      await venue()
-        .db.update(devices)
-        .set({ cashDrawerPrinterId: row!.cashDrawerPrinterId })
-        .where(device);
+    const body = await pressBody(saleId, "71.50", "cash", { cashInstead: true });
+    const chosen = { ...body, drawer };
+    let paid;
+    try {
+      expect((await viewOf(saleId)).refundDestinations.goodwill[0]).toMatchObject({
+        way: "cash",
+        available: true,
+        maximum: "71.50",
+      });
+      expect(await press(saleId, body)).toMatchObject({
+        json: { code: "drawer.assignment_changed" },
+      });
+      expect(await refundsOf(saleId)).toEqual([]);
+      paid = await press(saleId, chosen);
+      expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    } finally {
+      await venue().db.update(devices).set({ cashDrawerPrinterId: drawer }).where(device);
+    }
+    expectRepeated(await press(saleId, chosen), paid);
+    expect(await press(saleId, { ...body, drawer: "none" })).toMatchObject({
+      json: { code: "submission.id_reused" },
     });
-    expect((await viewOf(saleId)).ways[1]?.cashInstead?.reason?.code).toBe("drawer.no_printer");
-    expect((await viewOf(saleId)).refundDestinations.goodwill[0]).toMatchObject({
-      way: "cash",
-      available: true,
-      maximum: "49.50",
-    });
-    expect((await press(saleId, body)).status).toBe(400);
-    expect(await refundsOf(saleId)).toEqual([]);
-    const allowed = { ...body, cashAmount: "49.50" };
-    expect((await press(saleId, { ...allowed, cashAmount: "49.51" })).status).toBe(400);
-    const paid = await press(saleId, allowed);
-    expect(paid.json).toMatchObject({ underWay: { moneyBack: "49.50", left: "22.00" } });
-    expectRepeated(await press(saleId, allowed), paid);
-    expect((await press(saleId, body)).status).toBe(409);
     expect(await refundsOf(saleId)).toEqual([{ appliedAmount: 4950, state: "completed" }]);
+    expect(await refundsOf(advanceId)).toEqual([{ appliedAmount: 2200, state: "completed" }]);
+    expect(
+      venue().db.all(sql`select d.printer_id, d.amount from drawer_entries d
+      join refunds r on d.refund_id=r.id where r.sale_id in (${saleId},${advanceId}) order by d.amount`),
+    ).toEqual([
+      { printer_id: drawer, amount: -4950 },
+      { printer_id: drawer, amount: -2200 },
+    ]);
+    expect(drawerJobs()).toBe(jobs + 1);
   });
 
   it.each(["resumed", "partial", "new"])(

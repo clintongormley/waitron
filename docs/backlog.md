@@ -549,6 +549,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   receipts. A card should be able to take back the whole tip up to the amount still paid on
   that card.
   Remove the last-dish and below-advance refusals.
+  Keep the [Cash from choice](superpowers/plans/2026-12-26-f-a2448-cash-from.md) on unassigned tills when changing refunds (owner, 26 December 2026).
   Track what the other box misses when only sales return (A2235).
   [Detail](backlog/till.md#overpaid-open-bills-overpaid-bills-lane-f)
 

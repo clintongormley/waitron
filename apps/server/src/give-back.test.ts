@@ -2232,16 +2232,18 @@ describe("POST …/give-back in cash", () => {
       const view = response.json as unknown as GiveBackView;
       expect(view.refundDestinations.dishes[0]).toMatchObject({
         way: "cash",
-        maximum: kind === "cash" ? "34.00" : "20.00",
+        maximum: kind === "pending" ? "20.00" : "34.00",
         available: true,
       });
-      await gaveCash(
+      const body = await giveBody(
         saleId,
         ask("dishes", "18.50", {
           cashInstead: true,
           lineIds: [lineOf(view, "Paella").id],
         }),
       );
+      const answer = await give(saleId, kind === "pending" ? body : { ...body, drawer: "none" });
+      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     },
   );
 
@@ -3645,7 +3647,13 @@ describe("POST …/give-back: the devices Refund a payment refuses", () => {
       [401, "session.required"],
     ]);
     expect(effects()).toEqual(before);
-    expect((await give(saleId, body, (await ownTill(cashTill)).cookie)).status).toBe(200);
+    const chosen = { ...body, drawer: "none" };
+    const restricted = await ownTill(["take-orders", "take-cash"]);
+    expect(await give(saleId, chosen, restricted.cookie)).toMatchObject({
+      json: { code: "drawer.assignment_changed" },
+    });
+    expect(effects()).toEqual(before);
+    expect((await give(saleId, chosen, (await ownTill(cashTill)).cookie)).status).toBe(200);
   });
 });
 

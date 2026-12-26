@@ -2850,6 +2850,8 @@ against declarations anywhere in the tree.
 
 ### Printing never opens the cash drawer, and a device opens it only when its profile allows it.
 
+For cash refunds, a till with both cash and drawer rights and no assigned drawer offers **Cash from**. The chosen drawer takes the full deduction and opens once. See the split refund cases in `apps/server/src/bill-refunds.card.test.ts` and the deposit case in `apps/server/src/give-back-advances.test.ts`.
+
 **Printing never opens the cash drawer, and a device opens it only when its profile allows it.** A
 cash payment, or a card hand-keyed on a machine Waitron does not talk to, enqueues a separate
 audited `drawer` job; receipt jobs are `document` jobs and contain no drawer command. A card on a

@@ -1613,13 +1613,6 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
       "Este fons de canvi només es pot liquidar en el calaix on vas guardar el recompte{printer}.",
     "gl-ES": "Este fondo só se pode liquidar no caixón onde gardaches o reconto{printer}.",
   },
-  "waiter_float.refund_at_till": {
-    "eu-ES": "Gailu honek ezin du itzulketa hau eskudirutan egin, ez baitu diru-tiraderarik.",
-    en: "This device cannot give this cash refund because it has no cash drawer.",
-    es: "Este dispositivo no puede hacer esta devolución en efectivo porque no tiene cajón.",
-    "ca-ES": "El dispositiu no té calaix i no pot fer la devolució en efectiu.",
-    "gl-ES": "Este dispositivo non ten caixón e non pode facer a devolución en efectivo.",
-  },
   "tender.refund_exceeds_payment": {
     "eu-ES":
       "Ordainketa honetatik itzul daitekeena baino gehiago da. Eskupekoa bakarrik edo ordainketatik geratzen den guztiarekin batera itzultzen da",

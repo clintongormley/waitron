@@ -560,8 +560,15 @@ pagament amb tiquet o factura propis obre [Retorna diners des d’un tiquet](tab
 en aquell tiquet o factura.
 Si el compte ja s’havia pagat sencer i ara suma menys del que s’ha pagat, **Fes una devolució** retorna d’aquell pagament l’import de més.
 
+Si apareix **Origen de l’efectiu**, tria el calaix d’on trauràs els diners. S’obre una vegada i
+l’efectiu previst baixa per l’import total de la devolució, encara que el client hagi pagat amb
+targeta. El navegador recorda l’últim calaix que has fet servir. Si els diners venen d’un altre
+lloc, tria **No surt d’un calaix**. Els diners cobrats al fons de canvi d’un cambrer només es
+poden retornar des d’un calaix.
+
 Tria **Retorna** amb l’import que es mostra. Si no pots autoritzar devolucions, demana a un responsable o
-encarregat que introdueixi el seu PIN. Per a una devolució en efectiu, dona els diners al client quan s’obri el calaix.
+encarregat que introdueixi el seu PIN.
+Si retornes l’import en efectiu, dona els diners al client quan acabi la devolució.
 
 Fes servir el botó o el gest de tornar enrere del navegador per sortir de la sol·licitud d’autorització i tornar a
 l’import i el motiu de devolució que havies triat.
@@ -771,11 +778,13 @@ A **Com retornar**, tria’n un. Cadascun indica quant pots retornar d’aquella
 Amb **Plats** o **Un import**, si el pagament triat inclou un import pagat de més, activa
 **Retorna també l’import pagat de més** per retornar-lo.
 
+Si apareix **Origen de l’efectiu**, tria el calaix d’on trauràs els diners.
+
 Tria **Retorna** amb l’import. Si apareix **Cal l’aprovació d’un responsable**, passa el mòbil
 a un responsable o encarregat. Aquesta persona tria el seu nom a **Qui ho aprova**, introdueix el PIN i
 tria **Autoritza**.
 
-Si retornes l’import en efectiu, dona els diners al client quan s’obri el calaix. Quan acabi la devolució,
+Quan acabi la devolució,
 tria **Torna al tiquet** o **Cerca un compte**.
 
 Si vas registrar un pagament amb targeta que havies cobrat en un datàfon separat, la finestra et demana que el retornis primer en aquell datàfon.

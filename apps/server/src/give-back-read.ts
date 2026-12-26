@@ -1,3 +1,4 @@
+import { profileAllows } from "@waitron/layouts";
 import { readCorrectableLines, refuseCreditCorrection, type CorrectableLine } from "@waitron/core";
 import { eq } from "drizzle-orm";
 import { sales, workingOrders, type Transaction } from "@waitron/db";
@@ -639,6 +640,7 @@ export async function readFacts(
   if (
     cashRefusal === null &&
     device !== null &&
+    !profileAllows(device, "open-cash-drawer") &&
     correctable.tenders.some((row) => row.method !== "cash") &&
     (await resolveDrawerAssignment(printerLookup(tx, cfg.origin))) === undefined
   )

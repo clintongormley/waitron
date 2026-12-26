@@ -155,6 +155,7 @@ export const pressRunning = (db: Database, ask: GiveBackWrite) =>
   pressIds(ask).some((id) => readerPresses(db).has(id));
 
 export interface GiveBackWrite {
+  drawer?: string;
   request: GiveBackRequest;
   reasonId: string;
   note: string | null;
@@ -185,7 +186,13 @@ export function parseGiveBackWrite(body: Record<string, unknown>): GiveBackWrite
   if (body.manualConfirmed !== undefined && typeof body.manualConfirmed !== "boolean")
     throw invalid("manualConfirmed");
   if (request.cashInstead && body.manualConfirmed === true) throw invalid("cashInstead");
+  if (
+    body.drawer !== undefined &&
+    (typeof body.drawer !== "string" || (request.way !== "cash" && !request.cashInstead))
+  )
+    throw invalid("drawer");
   return {
+    ...(body.drawer === undefined ? {} : { drawer: body.drawer }),
     manualConfirmed: body.manualConfirmed === true,
     request,
     reasonId,

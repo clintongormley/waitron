@@ -590,9 +590,15 @@ junto a un pago que tiene su propio ticket o factura abre [Devolución desde un 
 en ese ticket o factura.
 Si la cuenta ya se pagó entera y ahora suma menos de lo que se pagó, **Devolver** devuelve de ese pago lo pagado de más.
 
+Si aparece **Origen del efectivo**, elige el cajón del que sacarás el dinero. Se abre una vez y el
+efectivo previsto baja por el importe total de la devolución, aunque el cliente haya pagado con
+tarjeta. El navegador recuerda el último cajón que usaste. Si el dinero viene de otro sitio, elige
+**No sale de un cajón**. El efectivo cobrado en el fondo de cambio de un camarero solo se puede
+devolver desde un cajón.
+
 Elige **Devolver** con el importe mostrado. Si no puedes aprobar devoluciones, un supervisor o
-encargado introduce su PIN. En una devolución en efectivo, entrega el dinero al cliente cuando se
-abra el cajón.
+encargado introduce su PIN.
+Si devuelves en efectivo, entrega el dinero cuando se complete la devolución.
 
 Usa el botón o el gesto Atrás del navegador para salir de la aprobación y volver al mismo importe y
 motivo.
@@ -801,11 +807,13 @@ En **Cómo devolver**, elige una opción. Cada una muestra su importe máximo.
 Con **Platos** o **Un importe**, si el pago elegido también tiene algo pagado de más, activa
 **Devolver también lo pagado de más** para devolverlo a la vez.
 
+Si aparece **Origen del efectivo**, elige el cajón del que sacarás el dinero.
+
 Elige **Devolver** con el importe. Si aparece **Hace falta la aprobación de un responsable**,
 pásale el teléfono a un responsable o encargado. Esa persona elige su nombre en **Quién
 aprueba**, introduce su PIN y pulsa **Autorizar**.
 
-Si haces la devolución en efectivo, entrega el dinero al cliente cuando se abra el cajón. Cuando se complete la
+Cuando se complete la
 devolución, elige **Volver al ticket** o **Buscar cuenta**.
 
 En una tarjeta tecleada en un datáfono aparte, la ventana te pide que la devuelvas antes en ese

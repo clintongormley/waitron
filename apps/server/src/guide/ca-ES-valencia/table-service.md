@@ -567,9 +567,15 @@ Mentre el compte no té factura, o una vegada que la seua factura ha descomptat 
 [Retorna diners des d’un tiquet](table-service.md#give-money-back) en eixe tiquet o factura.
 Si el compte ja s’havia pagat sencer i ara suma menys del que s’ha pagat, **Fes una devolució** retorna d’eixe pagament l’import de més.
 
+Si apareix **Origen de l’efectiu**, tria el calaix d’on trauràs els diners. S’obri una vegada i
+l’efectiu previst baixa per l’import total de la devolució, encara que el client haja pagat amb
+targeta. El navegador recorda l’últim calaix que has utilitzat. Si els diners venen d’un altre
+lloc, tria **No ix d’un calaix**. Els diners cobrats al fons de canvi d’un cambrer només es poden
+retornar des d’un calaix.
+
 Tria **Retorna** amb l’import que es mostra. Si no pots aprovar devolucions, un responsable o
-encarregat introduïx el seu PIN. En una devolució en efectiu, dona els diners al client quan
-s’òbriga el calaix.
+encarregat introduïx el seu PIN.
+Si tornes l’import en efectiu, dona els diners al client quan acabe la devolució.
 
 Utilitza el botó o el gest Enrere del navegador per a eixir de la sol·licitud d’aprovació i tornar
 al mateix import i motiu.
@@ -785,11 +791,13 @@ En **Com retornar**, tria una opció. Cada una mostra quant pots retornar d’ei
 Amb **Plats** o **Un import**, quan el pagament triat també té un import pagat de més, activa
 **Retorna també l’import pagat de més** per a retornar-lo també.
 
+Si apareix **Origen de l’efectiu**, tria el calaix d’on trauràs els diners.
+
 Tria **Retorna** amb l’import. Si apareix **Cal l’aprovació d’un responsable**, passa el telèfon
 a un responsable o encarregat. Esta persona tria el seu nom en **Qui ho aprova**, introduïx el seu
 PIN i tria **Autoritza**.
 
-Si fas la devolució en efectiu, dona els diners al client quan s’òbriga el calaix. Després d’una
+Després d’una
 devolució correcta, tria **Torna al tiquet** o **Busca un compte**.
 
 Per a una targeta introduïda en un altre datàfon, la finestra et demana que primer faces la

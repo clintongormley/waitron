@@ -565,9 +565,14 @@ payment that has a receipt or invoice of its own opens [Refund from a receipt](t
 on that receipt or invoice instead.
 If the bill was already paid in full and now comes to less than was paid, **Refund** gives back the extra from that payment instead.
 
+When you see **Cash from**, choose the drawer you’ll take the money from. It opens once and its
+expected cash falls by the full refund, even if the guest paid by card. Your browser remembers the
+last drawer you used. If the money comes from elsewhere, choose **Not from a drawer**. Cash taken
+into a waiter’s float must come back from a drawer.
+
 Choose **Refund** with the amount shown. If you cannot approve refunds yourself, a supervisor or
-manager enters their PIN. For a cash refund, hand the money to the guest when the drawer
-opens.
+manager enters their PIN.
+For a cash refund, hand over the cash once the refund succeeds.
 
 Use your browser’s Back button or back gesture to leave the approval prompt and return to the
 same refund amount and reason.
@@ -774,11 +779,13 @@ Under **Refund method**, choose one. Each shows how much you can refund that way
 With **Dishes** or **An amount**, when the chosen payment also holds extra paid on top, turn on
 **Refund the extra paid on top too** to refund it as well.
 
+When you see **Cash from**, choose the drawer you’ll take the money from.
+
 Choose **Refund** with the amount. If **Supervisor approval required** appears, hand the phone
 to a supervisor or manager. They choose their name under **Who approves**, enter their PIN and
 choose **Authorise**.
 
-If you refund in cash, hand the money to the customer when the drawer opens. After a successful refund,
+After a successful refund,
 choose **Back to the receipt** or **Find a bill**.
 
 For a card keyed on a separate card terminal, the window asks you to refund it on that terminal

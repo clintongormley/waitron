@@ -2597,6 +2597,8 @@ that calculate change themselves.
 
 Use [`amountField`](../../packages/ui/src/bill-money/amount-field.ts) for a refund with the device keyboard. Pass `name`, `label`, `locale`, `value` and a `change` handler. Render its `field` and read the decimal string from `event.detail.value`. The till wrapper sets `keypad: true` and calls `setEditing` as focus moves to and from the keypad.
 
+Place [`cashFrom`](../../packages/ui/src/bill-money/cash-from.ts) in `afterCash` while Cash is selected. Pass `locale`, `drawers` (each with `id` and `name`), `value`, `busy`, `attempted` and `choose(id)`. Start with `readRefundDrawer(drawers) ?? ""`. An empty value needs a choice. The field adds `none` for Not from a drawer. Clear a stale choice and set `unavailable` and `attempted` to show the error. After success call `rememberRefundDrawer(id)`. Choosing `none` preserves the last drawer.
+
 Use [`terminalStep`](../../packages/ui/src/bill-money/terminal-step.ts) with the formatted total, locale and Back label. Render its `body`, `footer.main` and `footer.others`. Track the switch with `confirm`. On Record, set `attempted` and send only if `confirmed` is true. Set `sending` during the request. The till supplies its early press guard and any PIN hint. Include `refundStepStyles` for the step layout and amount, and `fieldFeedbackStyles` for the confirmation error.
 
 Place [`terminalNotice(api, id, locale, amount, sale)`](../../packages/ui/src/bill-money/terminal-notice.ts) above the refund choices. Pass the bill ID or set `sale` for a receipt ID. Supply the amount only while showing the terminal instructions. Leaving that step asks the box to clear the notice. The notice never disables a choice.

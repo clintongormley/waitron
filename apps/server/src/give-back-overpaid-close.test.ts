@@ -342,7 +342,7 @@ describe("Give money back on a bill closed €9.50 overpaid (€30.00 card, €2
 
 describe("Give money back on a bill closed €9.50 overpaid by a card that carried a €2.00 tip", () => {
   it.each([true, false])(
-    "keeps a blocked card tip out of combined Cash without a drawer (cash paid %s)",
+    "includes a card tip in combined Cash from a chosen drawer (cash paid %s)",
     async (mixed) => {
       const { saleId } = await closedOverpaid({
         tip: "2.00",
@@ -358,22 +358,16 @@ describe("Give money back on a bill closed €9.50 overpaid by a card that carri
           .where(device);
       });
       const cash = (await windowOf(saleId)).refundDestinations.extra[0];
-      if (!mixed) {
-        expect(cash).toMatchObject({
-          way: "cash",
-          available: false,
-          reason: { code: "drawer.no_printer" },
-        });
-        return;
-      }
-      expect(cash).toMatchObject({ way: "cash", available: true, maximum: "9.50" });
-      ok(
-        await sendPress(
-          saleId,
-          await pressBody(saleId, "extra", "9.50", "cash", { cashInstead: true }),
-        ),
-      );
-      expect((await windowOf(saleId)).extraPaid).toBe("2.00");
+      expect(cash).toMatchObject({ way: "cash", available: true, maximum: "11.50" });
+      const body = {
+        ...(await pressBody(saleId, "extra", "11.50", "cash", { cashInstead: true })),
+        drawer: row!.cashDrawerPrinterId,
+      };
+      ok(await sendPress(saleId, body));
+      expect((await windowOf(saleId)).extraPaid).toBe("0.00");
+      expect(await sendPress(saleId, { ...body, drawer: "none" })).toMatchObject({
+        json: { code: "submission.id_reused" },
+      });
     },
   );
 

@@ -9,6 +9,7 @@ import { eq, sql } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   activityLog,
+  devices,
   deviceProfiles,
   invoiceDeliveries,
   readVenueClock,
@@ -494,6 +495,33 @@ describe("Take off a booking's payment", () => {
     );
 
     expect(refused).toMatchObject({ status: 409, json: { code: "bill.refund_of_advance" } });
+    const device = eq(devices.id, venue.deviceId);
+    const [row] = await venue.db.select().from(devices).where(device);
+    await venue.db.update(devices).set({ cashDrawerPrinterId: null }).where(device);
+    try {
+      expect(
+        await send(
+          venue.app,
+          venue.cookie,
+          "POST",
+          `/api/working-orders/${billId}/payments/${paymentId}/refunds`,
+          {
+            submissionId: randomUUID(),
+            appliedAmount: "100.00",
+            tipAmount: "0.00",
+            reason: "Extra",
+            drawer: row!.cashDrawerPrinterId,
+            cashInstead: true,
+            override: { personId: venue.adminId, pin: "1234" },
+          },
+        ),
+      ).toMatchObject({ status: 409, json: { code: "bill.refund_of_advance" } });
+    } finally {
+      await venue.db
+        .update(devices)
+        .set({ cashDrawerPrinterId: row!.cashDrawerPrinterId })
+        .where(device);
+    }
     expect(written()).toEqual(before);
   });
 
