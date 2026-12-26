@@ -109,11 +109,18 @@ export interface CloseOfDayRule {
 
 const ZERO = decimal("0.00");
 
-const MONEY_MOVING: ReadonlySet<string> = new Set([
-  "advance.correction_open",
-  "bill.refund_in_progress",
-  "order.payment_in_flight",
-]);
+/** The bill whose money `error` says is moving, which may not be the bill being closed but one that
+ * bill's dishes came from; undefined for any other failure. */
+function moneyMovingOn(error: unknown): string | undefined {
+  if (!isAppError(error)) return undefined;
+  if (
+    hasCode(error, "advance.correction_open") ||
+    hasCode(error, "bill.refund_in_progress") ||
+    hasCode(error, "order.payment_in_flight")
+  )
+    return error.params.workingOrderId;
+  return undefined;
+}
 
 /** The reopened bill `error` leaves open until the next day close, and why; undefined for any other
  * failure. It may not be the bill being closed, but one that bill's dishes came from. */
@@ -233,7 +240,7 @@ export async function issueBillAtClose(
       deps.log,
     );
   } catch (error) {
-    if (isAppError(error) && MONEY_MOVING.has(error.code)) return { kind: "money_moving" };
+    if (moneyMovingOn(error) !== undefined) return { kind: "money_moving" };
     throw error;
   }
   const paidInFull = standing !== "owes";
@@ -389,7 +396,7 @@ async function endEmptyBillAtClose(
     await refusePendingItemsPayment(tx, [billId]);
   } catch (error) {
     // Not `money_moving`, which holds back the daily report: an empty bill has nothing to report.
-    if (isAppError(error) && MONEY_MOVING.has(error.code)) return { kind: "not_due" };
+    if (moneyMovingOn(error) !== undefined) return { kind: "not_due" };
     throw error;
   }
   await tx.update(workingOrders).set({ status: "abandoned" }).where(eq(workingOrders.id, billId));
@@ -715,10 +722,10 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
     const stuck: string[] = [];
     const unfinished: string[] = [];
     const moving = new Map<string, number>();
-    const waitForMoney = (billId: string) => {
+    const waitForMoney = (billId: string, moneyOn = billId) => {
       queryAgain = true;
       unfinished.push(billId);
-      for (const id of moneyUnderWay(deps.db, billId)) {
+      for (const id of moneyUnderWay(deps.db, moneyOn)) {
         const since = movingSince.get(id) ?? at;
         moving.set(id, since);
         if (at - since >= STUCK_AFTER_MS) stuck.push(billId);
@@ -750,9 +757,9 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
           queryAgain = true;
           return { failures, cutShort: true };
         }
-        const code = codeOf(error);
-        if (MONEY_MOVING.has(code)) {
-          waitForMoney(billId);
+        const moneyOn = moneyMovingOn(error);
+        if (moneyOn !== undefined) {
+          waitForMoney(billId, moneyOn);
           continue;
         }
         const left = leftOpenBy(error);
@@ -765,6 +772,7 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
           }
           continue;
         }
+        const code = codeOf(error);
         deps.log("warn", "close_of_day.issue_failed", { workingOrderId: billId, errorCode: code });
         unfinished.push(billId);
         stuck.push(billId);

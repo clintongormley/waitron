@@ -11,12 +11,16 @@ import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { closeOfDayJob } from "./close-of-day.js";
 import { DAILY_REPORT_MAIL_SETTINGS } from "./daily-report-mail-settings.js";
 import { overpaidBillAlertSource } from "./overpaid-bill-alert.js";
+import { lineIdOf } from "./testing/adjustment-venue.js";
+import { observedBillActionBody } from "./testing/bill-action-fixture.js";
 import { seedCashWithTip } from "./testing/bill-payment-fixture.js";
 import {
   inTx,
+  partyRevisionOf,
   provisionBillVenue,
   seatedHeldWith,
   seatedWith,
+  send,
   strandedPending,
   type BillVenue,
 } from "./testing/bill-venue.js";
@@ -420,5 +424,40 @@ describe("a bill left open because a dish is on hold", () => {
     expect(await box.named(minutesInto(1, 61))).toEqual([control]);
     expect(await box.named(minutesInto(1, 120))).toEqual([control]);
     expect(await box.named(minutesInto(1, 121))).toEqual([billId, control]);
+  });
+});
+
+describe("a new bill that waits for money moving on the reopened bill its dish came from", () => {
+  /** Moves the bill's second dish to a new bill of its table; the new bill's id. */
+  async function moveToNewBill(billId: string): Promise<string> {
+    const path = `/api/bills/${billId}/move-dishes`;
+    const body = await observedBillActionBody(venue.db, path, {
+      lineIds: [await lineIdOf(venue, billId, 2)],
+      toBillId: null,
+      expectedPartyRevision: await partyRevisionOf(venue, billId),
+    });
+    const moved = await send(venue.app, venue.cookie, "POST", path, body);
+    expect(moved.status).toBe(200);
+    return moved.json.billId as string;
+  }
+
+  it.each([
+    ["card", (billId: string) => strandedPending(venue, billId, 100)],
+    ["refund", pendingRefund],
+  ])("gives a %s started there just after another its own hour", async (_, start) => {
+    const source = await reopenedBill("Octopus", "Croquettes");
+    const waiting = await moveToNewBill(source);
+    const { tabId: control } = await seatedWith(venue, "Octopus");
+    for (const id of [source, control]) {
+      await seedCashWithTip(venue.db, id, venue.operatorId);
+      await start(id);
+    }
+    const box = startedBox();
+    for (const minute of [1, 60]) expect(await box.named(minutesInto(1, minute))).toEqual([]);
+    endMoney(source);
+    await start(source);
+    expect(await box.named(minutesInto(1, 61))).toEqual([control]);
+    expect(await box.named(minutesInto(1, 120))).toEqual([control]);
+    expect(await box.named(minutesInto(1, 121))).toEqual([source, waiting, control]);
   });
 });
