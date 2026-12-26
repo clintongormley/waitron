@@ -5,6 +5,7 @@ import { outgoingMail, readVenueClock, saveSettings, settings, taxpayer } from "
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { AppError, businessDayAt, businessDayBounds, type BusinessDayClock } from "@waitron/shared";
+import { dailyReportMail } from "./daily-report-mail.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { closeOfDayJob } from "./close-of-day.js";
 import { DAILY_REPORT_MAIL_SETTINGS } from "./daily-report-mail-settings.js";
@@ -151,6 +152,38 @@ const pendingRefund = (billId: string) =>
     from bill_payments where working_order_id = ${billId}`);
 
 describe("a bill the day close cannot close", () => {
+  it("names the stuck order in both email formats only while it is still open", async () => {
+    const { tabId } = await seatedWith(venue, "Octopus");
+    await strandedPending(venue, tabId, 3000);
+    const at = minutesInto(1, 60);
+    const box = startedBox();
+    expect(await box.look(minutesInto(1, 1))).toBeNull();
+    expect(await box.look(at)).toBeNull();
+    const [report] = await reportRows();
+    const owner = dailyReportMail({
+      venueLanguage: "en",
+      nodeId: venue.cfg.nodeId,
+      managementOrigin: "https://box.test",
+    });
+    const compose = async () => {
+      const claim = await owner.claim(venue.db, report!, at);
+      if (!claim || !("prepared" in claim)) throw new Error("Report not claimed");
+      return owner.compose(claim.prepared, report!);
+    };
+    const { orderNumber } = venue.db.get<{ orderNumber: number }>(
+      sql`select order_number as orderNumber from working_orders where id = ${tabId}`,
+    )!;
+    const warning = `Order ${orderNumber} was still open`;
+    const before = await compose();
+    expect(before.text).toContain(warning);
+    expect(before.html).toContain(warning);
+    endMoney(tabId);
+    expect(await box.look(minutesInto(1, 61))).toBeNull();
+    const after = await compose();
+    expect(after.text).not.toContain(warning);
+    expect(after.html).not.toContain(warning);
+  });
+
   it("holds each day's report an hour, is named until it closes, and changes no report sent", async () => {
     const { tabId: billId } = await seatedWith(venue, "Octopus");
     await strandedPending(venue, billId, 1000);

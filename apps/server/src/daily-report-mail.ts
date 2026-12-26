@@ -15,12 +15,18 @@ import { computeDailyClose, resolveVenueClock } from "@waitron/reporting";
 import { formatAbsoluteDate, formatMoney, nodeId, type OutputLanguage } from "@waitron/shared";
 import { DAILY_REPORT_MAIL_SETTINGS } from "./daily-report-mail-settings.js";
 import { readStaffEmailRecipients } from "./manager-email-recipients.js";
+import { openStuckBills } from "./overpaid-bills.js";
 import { summariseClosures } from "./daily-sales-figures.js";
 import { DAILY_REPORT_EMAIL_WORDS } from "./i18n/daily-report-email.js";
 import { cloudEmailLocale } from "./cloud-email.js";
 import type { ClaimedMail, MailKindOwner } from "./mail-sender.js";
 
-export async function queueDailyReportMail(tx: Transaction, businessDay: string, now: Date) {
+export async function queueDailyReportMail(
+  tx: Transaction,
+  businessDay: string,
+  now: Date,
+  stuckBills: readonly string[] = [],
+) {
   const { doc } = await readSettings(tx, DAILY_REPORT_MAIL_SETTINGS);
   if (!doc.enabled) return;
   const recipients = await readStaffEmailRecipients(tx, "en", "report.view");
@@ -30,7 +36,7 @@ export async function queueDailyReportMail(tx: Transaction, businessDay: string,
       kind: "daily_report",
       dedupeKey: `daily-report:${businessDay}:${personId}`,
       personId,
-      params: { businessDay },
+      params: { businessDay, ...(stuckBills.length && { stuckBills: stuckBills.join(",") }) },
       now,
       notAfter: new Date(now.getTime() + MAIL_LIFETIME_MS.daily_report),
     });
@@ -49,6 +55,7 @@ interface PreparedReport {
   localLanguage: OutputLanguage;
   venue: string;
   timeZone: string;
+  stuckOrders: number[];
   facts: DailyReportFacts;
 }
 
@@ -96,6 +103,10 @@ export function dailyReportMail(deps: {
           language: recipient.language,
           localLanguage: recipient.localLanguage,
           venue: (await readVenue(tx)).name,
+          stuckOrders:
+            typeof mail.params.stuckBills === "string"
+              ? openStuckBills(tx, mail.params.stuckBills.split(",")).map((row) => row.orderNumber)
+              : [],
           facts: {
             businessDay,
             salesUrl: new URL(`/sales/daily-report/${businessDay}`, deps.managementOrigin).href,
@@ -108,7 +119,7 @@ export function dailyReportMail(deps: {
         },
       };
     },
-    async compose({ logo, language, localLanguage, venue, timeZone, facts }, mail) {
+    async compose({ logo, language, localLanguage, venue, timeZone, stuckOrders, facts }, mail) {
       const { businessDay, salesUrl, totals } = facts;
       const copy = DAILY_REPORT_EMAIL_WORDS[localLanguage];
       const money = (amount: string) =>
@@ -133,6 +144,7 @@ export function dailyReportMail(deps: {
           subtitle: day,
           ...(image && { logo: image.size }),
           highlight: { label: copy.gross, value: money(totals.gross) },
+          body: stuckOrders.map(copy.stuckOrder).join("\n"),
           rows: [
             [copy.billsClosed, `${totals.billsClosed.count} · ${money(totals.billsClosed.total)}`],
             [copy.received, money(totals.received)],

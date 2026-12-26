@@ -1,5 +1,7 @@
 const catalan = {
   title: "Vendes i cobraments",
+  stuckOrder: (n: number) =>
+    `La comanda ${n} encara estava oberta al final de la jornada. Aquestes xifres poden excloure’n una part o la totalitat.`,
   received: "Pagaments rebuts",
   deferred: "Pagaments ajornats",
   tips: "Propines",
@@ -35,6 +37,8 @@ const catalan = {
 export const DAILY_REPORT_EMAIL_WORDS = {
   en: {
     title: "Sales & takings",
+    stuckOrder: (n: number) =>
+      `Order ${n} was still open at day close. These figures may leave out some or all of it.`,
     received: "Payments received",
     deferred: "Deferred payments",
     tips: "Tips",
@@ -68,6 +72,8 @@ export const DAILY_REPORT_EMAIL_WORDS = {
   },
   "gl-ES": {
     title: "Vendas e cobramentos",
+    stuckOrder: (n: number) =>
+      `O pedido ${n} seguía aberto ao final do día. Estas cifras poden deixar fóra parte ou a totalidade do pedido.`,
     received: "Pagamentos recibidos",
     deferred: "Pagamentos aprazados",
     tips: "Propinas",
@@ -101,6 +107,8 @@ export const DAILY_REPORT_EMAIL_WORDS = {
   },
   es: {
     title: "Ventas y cobros",
+    stuckOrder: (n: number) =>
+      `El pedido ${n} seguía abierto al final del día. Estas cifras pueden dejar fuera parte o la totalidad del pedido.`,
     received: "Pagos recibidos",
     deferred: "Pagos aplazados",
     tips: "Propinas",

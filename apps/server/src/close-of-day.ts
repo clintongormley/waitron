@@ -671,7 +671,7 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
             queryAgain = true;
             return;
           }
-          await queueDailyReportMail(tx, businessDay, reading);
+          await queueDailyReportMail(tx, businessDay, reading, deps.stuckBills.current);
         });
       } catch (error) {
         queryAgain = true;
