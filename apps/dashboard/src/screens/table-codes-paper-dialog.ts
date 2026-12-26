@@ -16,10 +16,8 @@ import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-placeholder.js";
-import "@waitron/ui/src/components/wt-row-actions.js";
 import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
-import { printerDetail } from "@waitron/ui/src/printer-detail.js";
 import { togglePill, togglePillStyles } from "@waitron/ui/src/toggle-pill.js";
 import { codeMessage, codeOf, refusedPermission } from "../i18n/codes.js";
 import { currentLocale, t } from "../i18n/t.js";
@@ -29,7 +27,7 @@ import {
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
-import { menuButtonStyles } from "../widgets/menu-button-styles.js";
+import { menuButtonStyles, printerMenu } from "../widgets/printer-menu.js";
 
 /** A signed-in account change can redraw the page, so what was picked crosses it as a hand-over. */
 export const CARRIED_PAPER = "table-codes.paper";
@@ -68,9 +66,6 @@ export class TableCodesPaperDialog extends LitElement {
       }
       p {
         margin: 0;
-      }
-      .paper {
-        color: var(--wt-color-text-muted);
       }
       .irreversible {
         margin-block-start: var(--wt-space-3);
@@ -214,11 +209,10 @@ export class TableCodesPaperDialog extends LitElement {
       const result = await (printer ? this.#queueOn(printer) : this.#printSheet());
       if (result === "printed") this.printed = true;
       else this.error = t(`table_codes.${result}`);
-      // A list that cannot be read again stays as it was.
-      if (result !== "no_address") await this.#readCodes().catch(() => {});
+      if (result !== "no_address") void this.#readCodes().catch(() => {});
     } catch (error) {
       this.#refuse(error);
-      await this.#readAgainAfter(error);
+      this.#readAgainAfter(error);
     } finally {
       this.busy = false;
     }
@@ -242,20 +236,16 @@ export class TableCodesPaperDialog extends LitElement {
   /** Print changes between a button and a menu, taking the one focus was on away with it. */
   async #refocusPrint() {
     await this.updateComplete;
-    const control = this.renderRoot.querySelector<WtButton | WtRowActions>("[data-print]");
+    const control = this.renderRoot.querySelector<WtButton | WtRowActions>("[data-test=print]");
     await control?.updateComplete;
     if (this.shadowRoot!.activeElement === null) control?.focus();
   }
 
-  /** Reads again the list that named what is gone. One that cannot be read stays as it was. */
-  async #readAgainAfter(error: unknown) {
+  /** Reads again the list that named what is gone, without holding the window. */
+  #readAgainAfter(error: unknown) {
     const code = codeOf(error);
-    if (code === "table.not_found") await this.#readCodes().catch(() => {});
-    if (code === "printer.not_found")
-      await this.provider.readPrinters().then(
-        (printers) => (this.printers = printers),
-        () => {},
-      );
+    if (code === "table.not_found") void this.#readCodes().catch(() => {});
+    if (code === "printer.not_found") void this.#firstPrinters().then(() => this.#refocusPrint());
   }
 
   async #replace() {
@@ -267,7 +257,7 @@ export class TableCodesPaperDialog extends LitElement {
       this.renderRoot.querySelector("wt-dialog")?.closeAfter("saved");
     } catch (error) {
       this.#refuse(error);
-      await this.#readAgainAfter(error);
+      this.#readAgainAfter(error);
     } finally {
       this.busy = false;
     }
@@ -295,16 +285,15 @@ export class TableCodesPaperDialog extends LitElement {
     else if (this.#chosen.length) void (this.#replacing ? this.#replace() : this.#print());
   }
 
-  /** All zones lists no tables, so its read draws no shapes. */
-  #waiting() {
-    if (this.#zone) return this.#firstRead.render();
-    return this.#firstRead.view === "waiting"
-      ? firstReadNotice("waiting", readStateCopy(currentLocale()), undefined, true)
-      : nothing;
+  #stillWaiting({ view }: FirstListRead) {
+    if (view !== "waiting") return nothing;
+    return firstReadNotice(view, readStateCopy(currentLocale()), undefined, true);
   }
 
   #choices() {
-    if (this.reading) return this.#waiting();
+    // All zones lists no tables, so its read draws no shapes.
+    if (this.reading)
+      return this.#zone ? this.#firstRead.render() : this.#stillWaiting(this.#firstRead);
     if (this.failure)
       return dashboardReadNotice(
         this.failure.error,
@@ -356,13 +345,7 @@ export class TableCodesPaperDialog extends LitElement {
   /** The codes' own notice comes first: without them there is nothing to print. */
   #printerNotice() {
     if (!this.codes) return nothing;
-    if (this.readingPrinters)
-      return firstReadNotice(
-        this.#printerRead.view,
-        readStateCopy(currentLocale()),
-        undefined,
-        true,
-      );
+    if (this.readingPrinters) return this.#stillWaiting(this.#printerRead);
     if (!this.printersFailure) return nothing;
     return dashboardReadNotice(
       this.printersFailure.error,
@@ -383,7 +366,7 @@ export class TableCodesPaperDialog extends LitElement {
     const ready = !!count || !!this.refused;
     const waiting = !!count && !this.refused && this.readingPrinters;
     const button = html`<wt-button
-      data-print
+      data-test="print"
       variant=${!ready ? "secondary" : this.#replacing && !this.refused ? "danger" : "primary"}
       ?loading=${this.busy || waiting}
       ?disabled=${this.busy || !ready}
@@ -397,22 +380,13 @@ export class TableCodesPaperDialog extends LitElement {
       </div>`;
     const choice = this.printers.length > 0 || !!this.printersFailure;
     if (!choice || !count || this.refused || this.busy) return button;
-    return html`<wt-row-actions data-print label=${this.#action(count)}>
-      <span slot="trigger">${this.#action(count)} ▾</span>
-      ${this.printers.map(
-        (printer) =>
-          html`<wt-button icon="menu-print" @click=${() => void this.#print(printer)}
-            >${printer.name}
-            <span class="paper"
-              >${printerDetail(currentLocale(), { paper: printer.paperWidth })}</span
-            ></wt-button
-          >`,
-      )}
-      ${this.printers.length ? html`<hr part="menu-divider" />` : nothing}
-      <wt-button icon="menu-print" @click=${() => void this.#print()}
-        >${t("table_codes.a4_sheet")}</wt-button
-      >
-    </wt-row-actions>`;
+    return printerMenu(
+      this.#action(count),
+      "print",
+      this.printers,
+      t("table_codes.a4_sheet"),
+      (printer) => void this.#print(printer),
+    );
   }
 
   override render() {

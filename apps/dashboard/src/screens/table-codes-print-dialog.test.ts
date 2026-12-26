@@ -356,6 +356,38 @@ it("sends once when pressed twice", async () => {
   expect(printOn).toHaveBeenCalledOnce();
 });
 
+it("can be closed once the print is answered, while the codes are still being read again", async () => {
+  const readCodes = vi
+    .fn<ReadCodes>(() => new Promise(() => {}))
+    .mockResolvedValueOnce([tablesOf("bar", ["1", "2"])]);
+  const printing = await openPrint({ readPrinters, readCodes });
+  await printFrom(printing, "Bar 80 mm");
+  await expect.poll(() => status(printing)).toBe("2 codes queued for printing.");
+  expect(readCodes).toHaveBeenCalledTimes(2);
+  await printing.press("Close");
+  await expect.poll(printing.modal).toBeFalsy();
+});
+
+it("keeps the refusal and the keyboard's place while a gone printer's list is read again", async () => {
+  let answer!: (printers: Awaited<ReturnType<typeof readPrinters>>) => void;
+  const both = await readPrinters();
+  const read = vi
+    .fn<ReadPrinters>(() => new Promise((resolve) => (answer = resolve)))
+    .mockResolvedValueOnce(both);
+  const printOn = () => Promise.reject({ code: "printer.not_found" });
+  const printing = await openPrint({ readPrinters: read, printOn });
+  await printFrom(printing, "Bar 80 mm");
+  await expect.poll(() => read.mock.calls.length).toBe(2);
+  await expect.poll(() => printing.button("Cancel")?.disabled).toBe(false);
+  answer(both.slice(1));
+  await expect.poll(printing.buttons).toEqual(["Cancel", "Counter 58 mm", "A4 sheet…"]);
+  expect(printing.refusal()).toBe("That printer no longer exists.");
+  const trigger = printing.modal()!.querySelector("wt-row-actions")!;
+  await expect
+    .poll(() => trigger.getRootNode() as ShadowRoot)
+    .toHaveProperty("activeElement", trigger);
+});
+
 it.each<[string, PrintOn, string, string[]]>([
   [
     "the printer is gone, and lists the printers again",
