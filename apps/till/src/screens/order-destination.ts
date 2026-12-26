@@ -6,7 +6,7 @@ import type { BillEditConflictsPrompt } from "../widgets/bill-edit-conflicts-dia
 import { counterBillEdit, expectedEditOf } from "../state/bill-edit.js";
 import { priceWasStyles } from "../widgets/price-was.js";
 import { billPicker, openBills, type OpenBills, type OpenBill } from "./open-bill-picker.js";
-import { draftRow, draftRowStyles } from "../widgets/draft-row.js";
+import { placementPriceRow, draftRowStyles } from "../widgets/draft-row.js";
 import { lineGross } from "../state/order-line.js";
 import { counterSetMenuPrices } from "./counter-set-menu-prices.js";
 import { setMenuLineOf } from "../state/set-menus.js";
@@ -213,6 +213,7 @@ export class OrderDestination extends LitElement {
   #offerError(line: OrderLine, e: { reason?: string; extraId?: string }, tableId = false) {
     const set = this.#sourceSet(line);
     const name = lineProductName(line.product);
+    if (e.reason === "unavailable") return fill(t(REASON_WORDS.unavailable), { name });
     const dish = set ? set.name + " · " + name : name;
     if (set && (e.reason === "missing" || e.reason === "set_menu"))
       return fill(t(tableId ? "floor.table_set_missing" : "floor.counter_set_missing"), {
@@ -265,16 +266,12 @@ export class OrderDestination extends LitElement {
         : menus.counterOffers.byId.get(entry.menuItemId);
       if (!source) {
         if (named)
-          this.refusal = this.#offerError(line, {
-            reason: line.setMenuId !== undefined ? "set_menu" : "missing",
-          });
+          this.refusal = set
+            ? fill(t("floor.destination_set_menu"), { dish: lineProductName(line.product) })
+            : this.#offerError(line, { reason: "missing" });
         return;
       }
       const selected = set ? lookup({ ...entry, menuVersionId: null }) : undefined;
-      if (named && selected && lineBlock(line, selected.offer)?.reason === "unavailable") {
-        this.refusal = fill(t(REASON_WORDS.unavailable), { name: lineProductName(line.product) });
-        return;
-      }
       const match = set
         ? placementSetOffer(
             source,
@@ -452,9 +449,7 @@ export class OrderDestination extends LitElement {
         tone="warning"
         .message=${fill(t("floor.named_check"), { name: bill.name })}
       ></wt-banner>
-      <div class="order-lines">
-        ${lines.map((line, index) => draftRow({ line, index, price: draftLinePrice(line), coursePrice: line.placementReview?.setPrice ? { amount: lineGross(line), covered: true, names: [line.placementReview.setPrice.name] } : undefined, nutrition: nothing, extraNutrition: () => undefined, lastAdded: false, opened: false, dragging: false, plain: true, disabled: true, open: () => {} }))}
-      </div>
+      <div class="order-lines">${lines.map(placementPriceRow)}</div>
       <wt-foot-button-bar layout="row">
         <wt-button disabled variant="secondary">${t("action.pay")}</wt-button>
         <wt-button variant="primary" ?disabled=${this.options.placing()} @click=${send}

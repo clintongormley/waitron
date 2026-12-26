@@ -380,21 +380,13 @@ async function moveBillOnce(
   };
   if (destination.kind === "party" && placement?.targetBillId !== undefined) {
     const { partyId } = destination;
-    const target = placement.targetBillId;
+    const { targetBillId: target, lines } = placement;
     if (zoneId === null) throw new AppError("management.request_invalid", { field: "placement" });
     await refuseReopenedBills(tx, [target]);
     await refusePaymentInFlight(tx, [billId, target]);
     await VENUE_SERVICE.assertZoneTakesNewOrders(tx, zoneId, new Date(), options.zoneConfirmation);
     const { ticks } = await VENUE_SERVICE.readPartyAllergy(tx, { orderId: billId });
-    const placed = await placementLines(
-      tx,
-      cfg.locale,
-      zoneId,
-      parked,
-      placement.lines,
-      ticks,
-      target,
-    );
+    const placed = await placementLines(tx, cfg.locale, zoneId, parked, lines, ticks, target);
     await inheritKitchenNote(tx, cfg, noteScope, { partyId }, "combine", [billId]);
     await moveAllergies(partyId);
     await tx.delete(workingOrderLines).where(eq(workingOrderLines.workingOrderId, billId));
@@ -540,10 +532,8 @@ async function moveBillOnce(
           (await VENUE_SERVICE.readPartyAllergy(tx, partyId)).ticks,
         )
       : undefined;
-    if (placed) {
-      // Adopting the table zone fires unsent bill lines. Only the draft should hold these dishes.
-      await replacePark();
-    }
+    // Adopting the table zone fires unsent bill lines. Only the draft should hold these dishes.
+    if (placed) await replacePark();
     await takeIntoParty(tx, cfg, billId, partyId, destination.zoneId, {
       beforeSend: () => recordAllergy(partyId),
       zoneConfirmation: options.zoneConfirmation,

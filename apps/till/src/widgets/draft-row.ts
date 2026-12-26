@@ -175,6 +175,24 @@ export const draftRowTap = (store: WorkingOrderStore, line: OrderLine, index: nu
     composed: true,
   });
 
+export function placementPriceRow(line: OrderLine, index: number) {
+  const set = line.placementReview?.setPrice;
+  return draftRow({
+    line,
+    index,
+    price: draftLinePrice(line),
+    coursePrice: set ? { amount: lineGross(line), covered: true, names: [set.name] } : undefined,
+    nutrition: nothing,
+    extraNutrition: () => undefined,
+    lastAdded: false,
+    opened: false,
+    dragging: false,
+    plain: true,
+    disabled: true,
+    open: () => {},
+  });
+}
+
 export function draftDishChoices(line: OrderLine): string[] {
   return staffDishDetails(
     [...(line.extras ?? []), ...(line.notOfferedExtras ?? [])].map((extra) =>

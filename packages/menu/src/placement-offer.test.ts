@@ -146,7 +146,16 @@ it("keeps a set-only dish with its own item, variant, extras and declarations", 
   expect(place(undefined)).toBe("missing");
   expect(place(other)).toBe("missing");
   expect(place({ ...dish, productId: "bread" })).toBe("missing");
-  expect(place({ ...dish, available: false })).toBe("missing");
+  expect(place({ ...dish, available: false })).toBe("unavailable");
+  expect(
+    placementSetOffer(
+      dish,
+      "large",
+      [],
+      { ...dish, variants: [{ ...large, available: false }] },
+      "v2",
+    ),
+  ).toBe("unavailable");
   expect(place({ ...dish, allergens: null })).toBe("allergens");
   expect(placementSetOffer(dish, "large", [], dish, "v2")).toBe("missing");
   expect(

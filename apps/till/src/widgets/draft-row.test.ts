@@ -710,6 +710,27 @@ describe("a new dish's compact row", () => {
     );
   });
 
+  it("keeps the collection ticket’s set tag when a different price needs review", async () => {
+    const { el } = await rows(
+      [
+        {
+          product: hake,
+          quantity: "1",
+          setMenuId: "daily",
+          placementReview: {
+            place: "Shop",
+            zone: "Shop",
+            setPrice: { name: "Lunch", now: "14.00" },
+          },
+        },
+      ],
+      { counterTicket: true, placedPrice: () => "3.00" },
+    );
+    expect(el.shadowRoot!.querySelector(".set-menu-tag")?.textContent).toBe(
+      "+" + formatMoney("3.00", currentLocale()),
+    );
+  });
+
   it("keeps the set-menu surcharge beside the old price during review", async () => {
     const product = { ...hake, menuItemId: "hake", productPrices: { hake: "10.00" } };
     const before = {

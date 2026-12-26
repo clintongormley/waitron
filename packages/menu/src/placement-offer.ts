@@ -79,16 +79,11 @@ export function placementSetOffer(
   match: Offer | undefined,
   versionId: string | undefined,
 ) {
-  if (
-    !match?.available ||
-    !versionId ||
-    match.id !== source.id ||
-    match.productId !== source.productId ||
-    (variantId === null
-      ? match.variants.length !== 0
-      : !match.variants.some((entry) => entry.id === variantId && entry.available))
-  )
+  if (!match || !versionId || match.id !== source.id || match.productId !== source.productId)
     return "missing";
+  const variant = match.variants.find((entry) => entry.id === variantId);
+  if (variantId === null ? match.variants.length !== 0 : !variant) return "missing";
+  if (!match.available || variant?.available === false) return "unavailable";
   return checkedOffer(source, variantId, extras, match, versionId);
 }
 

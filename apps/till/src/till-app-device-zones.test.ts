@@ -3783,7 +3783,7 @@ describe("a handheld's zones", () => {
     expect(panel.shadowRoot!.querySelector("p")!.textContent).toMatch(/1 dish\s*·\s*€19\.00/);
   });
 
-  it.each(["same", "changed", "whole", "both", "missing", "sold out"] as const)(
+  it.each(["same", "changed", "whole", "both", "missing", "sold out", "withdrawn"] as const)(
     "places Coffee from Lunch on Sam’s bill with a %s offer",
     async (kind) => {
       const listZoneOffers = vi.fn(async (zone: string) => {
@@ -3793,6 +3793,7 @@ describe("a handheld's zones", () => {
           shop ? "later" : "version",
           shop && (kind === "changed" || kind === "both") ? "3.00" : "2.00",
         );
+        if (!shop && kind === "withdrawn") lunch.offers = [];
         if (shop && kind === "whole") lunch.terms = { ...lunch.terms, price: "19.00" };
         if (shop && kind === "both")
           lunch.offers[0]!.aLaCartePrices = { later: { coffee: "9.00" } };
@@ -3804,6 +3805,15 @@ describe("a handheld's zones", () => {
       screen.store.lines[0]!.setMenuId = "lunch";
       if (kind === "both") screen.store.lines[0]!.product.productPrices = { coffee: "7.00" };
       await pick();
+      if (kind === "withdrawn") {
+        await vi.waitFor(() =>
+          expect(
+            sheet.getByText("The set menu with Coffee is no longer on the menu.").query(),
+          ).toBeTruthy(),
+        );
+        expect(moveBill).not.toHaveBeenCalled();
+        return;
+      }
       if (kind === "missing" || kind === "sold out") {
         await vi.waitFor(() =>
           expect(
@@ -4475,6 +4485,11 @@ describe("a handheld's zones", () => {
       expect(screen.store.lines).toHaveLength(held || pair ? 2 : 1);
       expect(screen.store.unplaced).toBe(true);
       if (kind === "till") {
+        moveBill.mockRejectedValueOnce({ code, menuItemId: "coffee-offer", reason: "unavailable" });
+        await page.getByRole("button", { name: "No guests", exact: true }).click();
+        await vi.waitFor(() =>
+          expect(page.getByText("Coffee is not available").query()).toBeTruthy(),
+        );
         moveBill.mockRejectedValueOnce({ code, menuItemId: "coffee-offer", reason: "set_menu" });
         await page.getByRole("button", { name: "No guests", exact: true }).click();
         await vi.waitFor(() =>
