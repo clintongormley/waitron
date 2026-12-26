@@ -2263,10 +2263,10 @@ describe("the corrective invoice (R5)", () => {
         `${label.rectificationAmount} ${formatMoney("-3.00", locale)}`,
       ].join(" ");
       expect(lines.slice(at).join(" ").startsWith(`${heading} ---`), lines.join("\n")).toBe(true);
-      const [croquetas, cana] = RESTATEMENT.lines.map((line) => line.descriptions[locale]!);
-      expect(lines).toContain(`${croquetas} ${formatAmount("6.00", locale)}`);
+      const [croquettes, beer] = RESTATEMENT.lines.map((line) => line.descriptions[locale]!);
+      expect(lines).toContain(`${croquettes} ${formatAmount("6.00", locale)}`);
       // Nothing is left at 21%, so the beer and its comp name their rate.
-      expect(lines).toContain(`${cana} ${formatAmount("2.00", locale)} ${rateIn(locale, "21")}`);
+      expect(lines).toContain(`${beer} ${formatAmount("2.00", locale)} ${rateIn(locale, "21")}`);
       const comp = adjustmentLabel({ kind: "comp" }, locale, label).replace("\u00a0", " ");
       expect(lines).toContain(`${comp} -${formatAmount("2.00", locale)} ${rateIn(locale, "21")}`);
       const reduction = lines.indexOf(`${label.reduction} -${formatAmount("1.00", locale)}`);
@@ -2431,10 +2431,10 @@ describe("the corrective invoice (R5)", () => {
         `${label.reduction} -${formatAmount("1.00", locale)} A`,
         `${label.reduction} -${formatAmount("3.63", locale)} ${rateIn(locale, "21")}`,
       ]);
-      const [croquetas, bread, beer] = RESTATED_AWAY.lines.map(
+      const [croquettes, bread, beer] = RESTATED_AWAY.lines.map(
         (line) => line.descriptions[locale]!,
       );
-      expect(lines).toContain(`${croquetas} ${formatAmount("6.00", locale)} A`);
+      expect(lines).toContain(`${croquettes} ${formatAmount("6.00", locale)} A`);
       expect(lines).toContain(`${bread} ${formatAmount("1.04", locale)} B`);
       expect(lines).toContain(`${beer} ${formatAmount("3.63", locale)} ${rateIn(locale, "21")}`);
       const vatRows = lines.slice(lines.indexOf(`${label.total} ${formatMoney("6.04", locale)}`));

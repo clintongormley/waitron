@@ -204,7 +204,7 @@ vi.mock("./invoice-corrections.js", async (importOriginal) => {
 // Each product's staff, customer-facing and kitchen names differ (docs/developers/products.md).
 const DISHES = [
   { name: "Paella", customer: "Seafood paella", kitchen: "PAELLA", price: "18.50" },
-  { name: "Croquetas", customer: "Ham croquetas", kitchen: "CROQ", price: "4.00" },
+  { name: "Fritters", customer: "Ham fritters", kitchen: "FRIT", price: "4.00" },
   { name: "Cheesecake", customer: "Baked cheesecake", kitchen: "CAKE", price: "6.50" },
   { name: "Bread", customer: "Country bread", kitchen: "LOAF", price: "2.00" },
   { name: "Water", customer: "Still water", kitchen: "WATER", price: "3.00" },
@@ -594,16 +594,16 @@ function admittingNot(reason: string) {
   onTestFinished(() => spy.mockRestore());
 }
 
-const FIVE: Dish[] = ["Paella", "Croquetas", "Cheesecake", "Bread", "Water"];
+const FIVE: Dish[] = ["Paella", "Fritters", "Cheesecake", "Bread", "Water"];
 
 describe("readGiveBack: the lines", () => {
   it("offers exact filed shares in last-portion-first order, with the remainder cent last", async () => {
     await takeawayRates(venue, { Water: "21.00" });
-    const b = await tab([["Croquetas", "3"], "Bread", "Water"], { dining: "takeaway" });
+    const b = await tab([["Fritters", "3"], "Bread", "Water"], { dining: "takeaway" });
     await comp(b, "Water");
     const saleId = await pay(b, [{ cash: "14.00" }]);
     const view = await read(saleId);
-    expect(lineOf(view, "Croquetas")).toMatchObject({
+    expect(lineOf(view, "Fritters")).toMatchObject({
       quantity: "3.000",
       gross: "9.88",
       left: "9.88",
@@ -640,25 +640,25 @@ describe("readGiveBack: the lines", () => {
 
   it("keeps the grouped count and limits a previous money-only refund to the balance", async () => {
     const b = await tab([
-      ["Croquetas", "3"],
+      ["Fritters", "3"],
       ["Bread", "2"],
     ]);
     const saleId = await pay(b, [{ cash: "16.00" }]);
-    const dish = lineOf(await read(saleId), "Croquetas");
+    const dish = lineOf(await read(saleId), "Fritters");
     expect(dish.portionAmounts).toEqual(["4.00", "4.00", "4.00"]);
     await gaveCash(saleId, ask("dishes", "4.00", { lineIds: [dish.id] }));
     const view = await read(saleId);
-    expect(lineOf(view, "Croquetas")).toMatchObject({
+    expect(lineOf(view, "Fritters")).toMatchObject({
       available: true,
       left: "8.00",
       credited: "4.00",
     });
-    expect(lineOf(view, "Croquetas").portionAmounts).toEqual(["4.00", "4.00", "4.00"]);
+    expect(lineOf(view, "Fritters").portionAmounts).toEqual(["4.00", "4.00", "4.00"]);
     expect(lineOf(view, "Bread").portionAmounts).toEqual(["2.00", "2.00"]);
     expect(lineOf(view, "Bread")).not.toHaveProperty("credited");
 
     await gaveCash(saleId, ask("dishes", "8.00", { lineIds: [dish.id] }));
-    expect(lineOf(await read(saleId), "Croquetas")).toMatchObject({
+    expect(lineOf(await read(saleId), "Fritters")).toMatchObject({
       available: false,
       left: "0.00",
       credited: "12.00",
@@ -714,11 +714,11 @@ describe("readGiveBack: the lines", () => {
     });
   });
 
-  it("counts one of two croquetas cancelled", async () => {
-    const b = await tab([["Croquetas", "2"], "Bread"]);
+  it("counts one of two fritters cancelled", async () => {
+    const b = await tab([["Fritters", "2"], "Bread"]);
     const saleId = await pay(b, [{ cash: "10.00" }]);
-    await cancel(b, "Croquetas", "1", true);
-    const line = lineOf(await read(saleId), "Croquetas");
+    await cancel(b, "Fritters", "1", true);
+    const line = lineOf(await read(saleId), "Fritters");
     expect(line.cancelled).toEqual({
       quantity: "1.000",
       owed: "4.00",
@@ -1243,10 +1243,10 @@ const ask = (
 
 describe("planGiveBack: counted dishes", () => {
   it("files the approved row amounts and replays only the same counts", async () => {
-    const saleId = await pay(await tab([["Burger", "3"], "Croquetas"]), [{ cash: "47.50" }]);
+    const saleId = await pay(await tab([["Burger", "3"], "Fritters"]), [{ cash: "47.50" }]);
     const view = await read(saleId);
     const burger = lineOf(view, "Burger").id;
-    const snack = lineOf(view, "Croquetas").id;
+    const snack = lineOf(view, "Fritters").id;
     const body = await giveBody(
       saleId,
       ask("dishes", "15.00", {
@@ -1267,7 +1267,7 @@ describe("planGiveBack: counted dishes", () => {
         { id: snack, gross: -324 },
       ]),
     );
-    expect(lineOf(await read(saleId), "Croquetas")).toMatchObject({
+    expect(lineOf(await read(saleId), "Fritters")).toMatchObject({
       quantity: "1.000",
       left: "0.76",
       credited: "3.24",
@@ -1290,13 +1290,13 @@ describe("planGiveBack: counted dishes", () => {
   });
 
   it("files a short payment in proportion to the approved cents and keeps both billed quantities", async () => {
-    const saleId = await pay(await tab([["Burger", "3"], "Croquetas"]), [
+    const saleId = await pay(await tab([["Burger", "3"], "Fritters"]), [
       { cash: "5.00" },
       { reader: "42.50" },
     ]);
     const view = await read(saleId);
     const burger = lineOf(view, "Burger").id;
-    const snack = lineOf(view, "Croquetas").id;
+    const snack = lineOf(view, "Fritters").id;
     const body = await giveBody(
       saleId,
       ask("dishes", "15.00", {
@@ -1478,10 +1478,10 @@ describe("planGiveBack: counted dishes", () => {
   });
 
   it("quotes a portion alongside another dish at their selected value or a lower amount", async () => {
-    const saleId = await pay(await tab([["Burger", "3"], "Croquetas"]), [{ cash: "47.50" }]);
+    const saleId = await pay(await tab([["Burger", "3"], "Fritters"]), [{ cash: "47.50" }]);
     const view = await read(saleId);
     const burger = lineOf(view, "Burger").id;
-    const snack = lineOf(view, "Croquetas").id;
+    const snack = lineOf(view, "Fritters").id;
     const picks = { lineIds: [burger, snack], portionCounts: { [burger]: 1, [snack]: 1 } };
     for (const [amount, burgerCents, snackCents] of [
       ["18.50", 1450, 400],
@@ -1754,7 +1754,7 @@ describe("planGiveBack: waits answer what the read shows", () => {
 
 describe("planGiveBack: more than one payment (D10)", () => {
   it("opens one correction for the whole goodwill, leaving on it what the chosen way cannot hold, and refuses a refund the way cannot hold", async () => {
-    const b = await tab(["Paella", "Cheesecake", ["Croquetas", "4"], ["Bread", "3"]]);
+    const b = await tab(["Paella", "Cheesecake", ["Fritters", "4"], ["Bread", "3"]]);
     const saleId = await pay(b, [{ cash: "30.00" }, { card: "17.00" }]);
     expect(await preview(saleId, ask("goodwill", "45.00"))).toEqual(
       planned([{ kind: "correction", amount: "45.00", way: "cash", lineIds: [] }], {
@@ -1771,7 +1771,7 @@ describe("planGiveBack: more than one payment (D10)", () => {
   });
 
   it("by a hand-keyed card holding less than the goodwill, leaves the rest under way and records only the card's money left as given back on the terminal", async () => {
-    const b = await tab(["Paella", "Cheesecake", ["Croquetas", "4"], ["Bread", "3"]]);
+    const b = await tab(["Paella", "Cheesecake", ["Fritters", "4"], ["Bread", "3"]]);
     const saleId = await pay(b, [{ cash: "30.00" }, { card: "17.00" }]);
     const card = await tenderOf(saleId, "card");
     const request = ask("goodwill", "45.00", { way: card });
@@ -2246,7 +2246,7 @@ describe("POST …/give-back in cash", () => {
   );
 
   it("combined Cash pays a single correction from cash first and then card only once", async () => {
-    const b = await tab(["Paella", "Cheesecake", ["Croquetas", "4"], ["Bread", "3"]]);
+    const b = await tab(["Paella", "Cheesecake", ["Fritters", "4"], ["Bread", "3"]]);
     const saleId = await pay(b, [{ cash: "30.00" }, { card: "17.00" }]);
     const cash = await tenderOf(saleId, "cash");
     const card = await tenderOf(saleId, "card");
@@ -2321,7 +2321,7 @@ describe("POST …/give-back in cash", () => {
   });
 
   it("gives the cash back and leaves the correction open for the card's share, filing nothing yet", async () => {
-    const b = await tab(["Paella", "Cheesecake", ["Croquetas", "4"], ["Bread", "3"]]);
+    const b = await tab(["Paella", "Cheesecake", ["Fritters", "4"], ["Bread", "3"]]);
     const saleId = await pay(b, [{ cash: "30.00" }, { card: "17.00" }]);
     const before = effects();
     const answer = await give(saleId, await giveBody(saleId, ask("goodwill", "45.00")));
@@ -3462,25 +3462,25 @@ describe("POST …/give-back: a cancel's approval covers its money only from the
   });
 
   it("covers a later cancel on a line whose earlier cancel was given back, naming only the cancel still owed, with no PIN", async () => {
-    const b = await tab([["Croquetas", "3"], "Paella"]);
+    const b = await tab([["Fritters", "3"], "Paella"]);
     const saleId = await pay(b, [{ cash: "30.50" }]);
-    const first = await cancel(b, "Croquetas", "1", true);
-    const croquetas = lineOf(await read(saleId), "Croquetas");
-    expect(croquetas.cancelIds).toEqual([first]);
+    const first = await cancel(b, "Fritters", "1", true);
+    const fritters = lineOf(await read(saleId), "Fritters");
+    expect(fritters.cancelIds).toEqual([first]);
     const given = await give(
       saleId,
       await giveBody(
         saleId,
-        ask("dishes", "4.00", { lineIds: [croquetas.id], fromCancel: [first] }),
+        ask("dishes", "4.00", { lineIds: [fritters.id], fromCancel: [first] }),
       ),
       venue.cookie,
     );
     expect(given.status, JSON.stringify(given.json)).toBe(200);
-    const second = await cancel(await uncancelled(b, "Croquetas"), "Croquetas", "1", true);
-    expect(lineOf(await read(saleId), "Croquetas").cancelIds).toEqual([second]);
+    const second = await cancel(await uncancelled(b, "Fritters"), "Fritters", "1", true);
+    expect(lineOf(await read(saleId), "Fritters").cancelIds).toEqual([second]);
     const body = await giveBody(
       saleId,
-      ask("dishes", "4.00", { lineIds: [croquetas.id], fromCancel: [second] }),
+      ask("dishes", "4.00", { lineIds: [fritters.id], fromCancel: [second] }),
     );
     const { answer, pins } = await pinsCheckedDuring(() => give(saleId, body, venue.cookie));
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
@@ -3489,18 +3489,18 @@ describe("POST …/give-back: a cancel's approval covers its money only from the
   });
 
   it("still asks refund rights for that later cancel without fromCancel, on an earlier day's cash", async () => {
-    const b = await tab([["Croquetas", "3"], "Paella"]);
+    const b = await tab([["Fritters", "3"], "Paella"]);
     const saleId = await pay(b, [{ cash: "30.50" }]);
-    const first = await cancel(b, "Croquetas", "1", true);
-    const croquetas = lineOf(await read(saleId), "Croquetas").id;
+    const first = await cancel(b, "Fritters", "1", true);
+    const fritters = lineOf(await read(saleId), "Fritters").id;
     const given = await give(
       saleId,
-      await giveBody(saleId, ask("dishes", "4.00", { lineIds: [croquetas], fromCancel: [first] })),
+      await giveBody(saleId, ask("dishes", "4.00", { lineIds: [fritters], fromCancel: [first] })),
       venue.cookie,
     );
     expect(given.status, JSON.stringify(given.json)).toBe(200);
-    await cancel(await uncancelled(b, "Croquetas"), "Croquetas", "1", true);
-    const body = await giveBody(saleId, ask("dishes", "4.00", { lineIds: [croquetas] }));
+    await cancel(await uncancelled(b, "Fritters"), "Fritters", "1", true);
+    const body = await giveBody(saleId, ask("dishes", "4.00", { lineIds: [fritters] }));
     const before = effects();
     const answer = await give(saleId, body, venue.cookie, nextDays());
     expectRefusedUnwritten(answer, "authorization.not_permitted", before);
@@ -4712,7 +4712,7 @@ describe("POST …/give-back: resends checked against the press's own fields", (
     const b = await tab(FIVE);
     const saleId = await pay(b, [{ cash: "34.00" }]);
     await cancel(b, "Paella", "1", true);
-    const otherCancel = await cancel(b, "Croquetas", "1", true);
+    const otherCancel = await cancel(b, "Fritters", "1", true);
     const paella = [lineOf(await read(saleId), "Paella").id];
     const body = await giveBody(saleId, ask("dishes", "18.50", { lineIds: paella }));
     const first = await give(saleId, body);

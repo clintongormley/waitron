@@ -104,7 +104,7 @@ beforeAll(() => {
 const inTx = <T>(fn: (tx: Transaction) => Promise<T>): Promise<T> => withTransaction(suite.db, fn);
 
 const DISHES = {
-  croquetas: "8.00",
+  croquettes: "8.00",
   steak: "22.00",
   sauce: "1.50",
   flan: "5.00",
@@ -412,15 +412,15 @@ async function pay(v: Venue, billId: string, amount: string): Promise<void> {
   );
 }
 
-/** A party with Croquetas ×4 fired. */
+/** A party with Croquettes ×4 fired. */
 async function croquettes(v: Venue) {
   const s = await seated(v);
-  const groupId = await groupedGroup(v, s, "fire", [line(v, "croquetas", "4")]);
-  const croq = await lineNamed(s.partyId, "croquetas");
+  const groupId = await groupedGroup(v, s, "fire", [line(v, "croquettes", "4")]);
+  const croq = await lineNamed(s.partyId, "croquettes");
   return { ...s, groupId, croq };
 }
 
-/** Splits one Croquetas onto a second bill and marks that bill abandoned; answers the row it holds,
+/** Splits one Croquettes onto a second bill and marks that bill abandoned; answers the row it holds,
  * after checking Current orders leaves it out. */
 async function abandonedSplitRow(v: Venue, s: Awaited<ReturnType<typeof croquettes>>) {
   const { billId: checkId } = await inTx(async (tx) =>
@@ -446,7 +446,7 @@ async function abandonedSplitRow(v: Venue, s: Awaited<ReturnType<typeof croquett
 }
 
 describe("served by quantity (§12 item 5)", () => {
-  it("serves 2 of Croquetas ×4, then the other 2, which sets served_at", async () => {
+  it("serves 2 of Croquettes ×4, then the other 2, which sets served_at", async () => {
     const v = await setupVenue();
     const s = await croquettes(v);
     const revision = await revisionOf(s.partyId);
@@ -488,8 +488,8 @@ describe("served by quantity (§12 item 5)", () => {
   it("serves several lines in one command", async () => {
     const v = await setupVenue();
     const s = await seated(v);
-    await groupedGroup(v, s, "fire", [line(v, "croquetas", "4"), line(v, "water", "2")]);
-    const croq = await lineNamed(s.partyId, "croquetas");
+    await groupedGroup(v, s, "fire", [line(v, "croquettes", "4"), line(v, "water", "2")]);
+    const croq = await lineNamed(s.partyId, "croquettes");
     const water = await lineNamed(s.partyId, "water");
 
     await serve(v, s.partyId, [
@@ -511,10 +511,10 @@ describe("served by quantity (§12 item 5)", () => {
     const v = await setupVenue();
     const s = await seated(v);
     const groupId = await groupedGroup(v, s, "fire", [
-      line(v, "croquetas", "4"),
+      line(v, "croquettes", "4"),
       line(v, "water", "2"),
     ]);
-    const croq = await lineNamed(s.partyId, "croquetas");
+    const croq = await lineNamed(s.partyId, "croquettes");
     const { billId: checkId } = await inTx(async (tx) =>
       splitBill(
         tx,
@@ -559,7 +559,7 @@ describe("served by quantity (§12 item 5)", () => {
     const v = await setupVenue();
     const s = await seated(v);
     const groupId = await groupedGroup(v, s, "fire", [
-      line(v, "croquetas", "4"),
+      line(v, "croquettes", "4"),
       line(v, "water", "2"),
     ]);
     const water = await lineNamed(s.partyId, "water");
@@ -643,8 +643,8 @@ describe("served by quantity (§12 item 5)", () => {
   it("serves a line put on the bill outside any group", async () => {
     const v = await setupVenue();
     const s = await seated(v);
-    await inTx((tx) => addGroupedTabRound(tx, v.cfg, s.tabId, [line(v, "croquetas", "2")]));
-    const croq = await lineNamed(s.partyId, "croquetas");
+    await inTx((tx) => addGroupedTabRound(tx, v.cfg, s.tabId, [line(v, "croquettes", "2")]));
+    const croq = await lineNamed(s.partyId, "croquettes");
     expect(croq.groupId).toBeNull();
 
     await serve(v, s.partyId, [{ lineId: croq.id, quantity: "2" }]);
@@ -778,8 +778,8 @@ describe("refusals, each writing nothing", () => {
   it("refuses a line outside any group whose kitchen item is held (group.line_held)", async () => {
     const v = await setupVenue();
     const s = await seated(v);
-    await inTx((tx) => addTabRound(tx, v.cfg, s.tabId, [{ ...line(v, "croquetas"), hold: true }]));
-    const croq = await lineNamed(s.partyId, "croquetas");
+    await inTx((tx) => addTabRound(tx, v.cfg, s.tabId, [{ ...line(v, "croquettes"), hold: true }]));
+    const croq = await lineNamed(s.partyId, "croquettes");
     expect(croq.groupId).toBeNull();
 
     await expectRefusedWithNothingWritten(
@@ -885,7 +885,7 @@ describe("the bill's revision and a card payment (menus plan D10, D22; owner 202
 });
 
 describe("retries and stale screens (Review Focus 2 and 3; D8, D19)", () => {
-  it("serves 2 of Croquetas ×4 once when the command is sent twice with one submission id", async () => {
+  it("serves 2 of Croquettes ×4 once when the command is sent twice with one submission id", async () => {
     const v = await setupVenue();
     const s = await croquettes(v);
     const opts = { submissionId: randomUUID(), revision: await revisionOf(s.partyId) };
@@ -939,7 +939,7 @@ describe("retries and stale screens (Review Focus 2 and 3; D8, D19)", () => {
   it("refuses device A's group served mark after device B moved a line into the held group and fired it, then serves every line, the moved one included", async () => {
     const v = await setupVenue();
     const s = await seated(v);
-    const mains = await groupedGroup(v, s, "hold", [line(v, "croquetas", "2")]);
+    const mains = await groupedGroup(v, s, "hold", [line(v, "croquettes", "2")]);
     await group(v, s.partyId, "hold", [line(v, "flan")]);
     const flan = await lineNamed(s.partyId, "flan");
     const seenByA = await revisionOf(s.partyId);
@@ -991,7 +991,7 @@ describe("served on a settled bill (D18)", () => {
   it("marks the Flan served after its bill is paid, leaving the filed sale and its record as they were", async () => {
     const v = await setupVenue();
     const s = await seated(v);
-    await groupedGroup(v, s, "fire", [line(v, "croquetas", "2")]);
+    await groupedGroup(v, s, "fire", [line(v, "croquettes", "2")]);
     const desserts = await group(v, s.partyId, "hold", [line(v, "flan")]);
     await fire(v, s.partyId, desserts);
     await pay(v, s.tabId, "21.00");
@@ -1022,7 +1022,7 @@ describe("served on a settled bill (D18)", () => {
     await serveGroup(v, s.partyId, desserts);
     await unserve(v, s.partyId, [{ lineId: flan.id, quantity: "1" }]);
     expect(await lineById(s.partyId, flan.id)).toMatchObject({ servedQuantity: 0, servedAt: null });
-    const croq = await lineNamed(s.partyId, "croquetas");
+    const croq = await lineNamed(s.partyId, "croquettes");
     await serveGroup(v, s.partyId, croq.groupId!);
     expect(await lineById(s.partyId, croq.id)).toMatchObject({
       servedQuantity: 2000,
@@ -1039,7 +1039,7 @@ describe("served on a bill paid before its group was fired (D18)", () => {
   it("serves the Flan and the Water of a group fired after the bill was paid", async () => {
     const v = await setupVenue();
     const s = await seated(v);
-    await groupedGroup(v, s, "fire", [line(v, "croquetas", "2")]);
+    await groupedGroup(v, s, "fire", [line(v, "croquettes", "2")]);
     const desserts = await group(v, s.partyId, "hold", [line(v, "flan"), line(v, "water")]);
     await pay(v, s.tabId, "23.00");
     await fire(v, s.partyId, desserts);
@@ -1185,7 +1185,7 @@ describe("a partly served line split or cut", () => {
       ),
     );
 
-    const rows = (await linesOf(s.partyId)).filter((row) => row.name === "croquetas");
+    const rows = (await linesOf(s.partyId)).filter((row) => row.name === "croquettes");
     expect(rows.map((row) => [row.workingOrderId, row.quantity, row.servedQuantity])).toEqual([
       [s.tabId, 2000, 2000],
       [checkId, 2000, 1000],
@@ -1212,7 +1212,7 @@ describe("a partly served line split or cut", () => {
       ),
     );
 
-    const rows = (await linesOf(s.partyId)).filter((row) => row.name === "croquetas");
+    const rows = (await linesOf(s.partyId)).filter((row) => row.name === "croquettes");
     expect(rows.map((row) => [row.quantity, row.servedQuantity, row.servedAt])).toEqual([
       [3000, 1000, null],
       [1000, 0, null],
@@ -1238,7 +1238,7 @@ describe("a partly served line split or cut", () => {
       ),
     );
 
-    const rows = (await linesOf(s.partyId)).filter((row) => row.name === "croquetas");
+    const rows = (await linesOf(s.partyId)).filter((row) => row.name === "croquettes");
     expect(rows.map((row) => [row.quantity, row.servedQuantity, row.servedAt])).toEqual([
       [3000, 3000, servedAt],
       [1000, 1000, servedAt],
