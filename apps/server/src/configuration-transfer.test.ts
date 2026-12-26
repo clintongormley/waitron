@@ -12,7 +12,7 @@ import { withFoldedPersonChanges } from "@waitron/db";
 import type { TradingContext } from "./trading-context.js";
 import { dirname, join } from "node:path";
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
-import { roles, personRoles, readSettings } from "@waitron/db";
+import { roles, personRoles, readSettings, saveSettings } from "@waitron/db";
 import { listAdminHolders, readPersonAuthority } from "@waitron/identity";
 import { STARTER_PROFILE_NAMES } from "@waitron/provisioning";
 import { personStaffRoles, staffRoles } from "@waitron/db";
@@ -176,6 +176,7 @@ import {
   setStationToday,
   stationStates,
   STARTER_SEASON_NAMES,
+  TABLE_APPROVAL_SETTINGS,
 } from "@waitron/venue-service";
 import { decimal, nodeId, seriesId, deviceOrigin } from "@waitron/shared";
 import { moduleCoreServices } from "./parties.js";
@@ -6515,7 +6516,13 @@ it("A725 transfers station and department choices", async () => {
     db: suite.db,
     modules: ALL_MODULES,
   });
+  const doc = { dishes: 19, cents: 24500 };
   await withTransaction(suite.db, async (tx) => {
+    await saveSettings(tx, TABLE_APPROVAL_SETTINGS, {
+      doc,
+      expectedRevision: 0,
+      personId: null,
+    });
     const department = await createDepartment(tx, {
       name: "Receipt department",
       orderStart: "table",
@@ -6561,6 +6568,7 @@ it("A725 transfers station and department choices", async () => {
     modules: ALL_MODULES,
     beforeCommit: async (tx) => importConfigurationTables(tx, decoded, ALL_MODULES, versions),
   });
+  expect((await readSettings(targetSuite.db, TABLE_APPROVAL_SETTINGS)).doc).toEqual(doc);
   const modes = await targetSuite.db.execute(sql`
     select z.name, d.print_trading_name as trading_name, z.collection_number as zone_collection
     from floor_zones z

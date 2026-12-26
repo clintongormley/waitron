@@ -3,6 +3,7 @@ import { moveGuests, joinTables } from "./testing/table-action-fixture.js";
 import { removeLiveTables } from "./table-removal.js";
 import { recordTableSettlement } from "./till-sale.js";
 import { defaultLayout } from "./testing/floor-sets.js";
+import { finishTable } from "./testing/party-close-fixture.js";
 import { closePartyTables } from "./party-close.js";
 import { recentTableOrders, allowTableOrders, tableGuestOrders } from "./guest-approval.js";
 import { TABLE_APPROVAL_SETTINGS } from "@waitron/venue-service";
@@ -47,6 +48,7 @@ import { readCurrentOrders } from "./order-group-reads.js";
 import { placeGuestGroups } from "./order-group-submission.js";
 import {
   ALEX,
+  type Venue,
   billCommand,
   db,
   firedTicketLineIds,
@@ -241,7 +243,17 @@ it("quotes without a submission id, refuses a stale total on send and hides refu
   await expect(send(stale)).rejects.toMatchObject({
     reply: { status: 409, error: { code: "order.changed", params: changed } },
   });
-  const billPaymentId = await seedCashWithTip(db, seat.tabId, ALEX);
+  await pendingRefund(seat.tabId, v);
+  expect(await check(body)).toEqual(quote);
+  await expect(send(body)).rejects.toHaveProperty("reply", {
+    status: 409,
+    error: { code: "bill.refund_in_progress", params: {} },
+  });
+  expect(await firedTicketLineIds(seat.partyId)).toEqual([]);
+});
+
+async function pendingRefund(tabId: string, v: Venue) {
+  const billPaymentId = await seedCashWithTip(db, tabId, ALEX);
   await db.insert(refunds).values({
     billPaymentId,
     ...billRefundFields(db, v.cfg.nodeId, billPaymentId),
@@ -254,13 +266,7 @@ it("quotes without a submission id, refuses a stale total on send and hides refu
     ...v.cfg.origin,
     state: "pending",
   });
-  expect(await check(body)).toEqual(quote);
-  await expect(send(body)).rejects.toHaveProperty("reply", {
-    status: 409,
-    error: { code: "bill.refund_in_progress", params: {} },
-  });
-  expect(await firedTicketLineIds(seat.partyId)).toEqual([]);
-});
+}
 
 it("checks a free table without seating it and validates the new bill fields", async () => {
   const { v, body, deps } = await orderFixture();
@@ -1729,9 +1735,31 @@ async function heldAtSeat(milk = false) {
   return { ...fixture, send, other, id: body.submissionId };
 }
 
-it("shows the recorded allergy on a later order", async () => {
-  await heldAtSeat(true);
-  expect(await inTx((tx) => tableGuestOrders(tx, at))).toMatchObject([{ allergies: ["milk"] }]);
+it.each([true, false])(
+  "shows the saved allergy answer on a later order (milk %s)",
+  async (milk) => {
+    await heldAtSeat(milk);
+    const orders = await inTx((tx) => tableGuestOrders(tx, at));
+    expect(orders).toMatchObject([{ allergies: milk ? ["milk"] : [] }]);
+  },
+);
+
+it("lifts a decline when staff finish the table", async () => {
+  const { seat, id } = await heldAtSeat();
+  await inTx((tx) => declineTableOrder(tx, seat.tableId, id));
+  expect(await inTx((tx) => tableGuestOrders(tx, at))).toHaveLength(1);
+  const command = await billCommand(seat.partyId);
+  await inTx((tx) => finishTable(tx, { ...command, partyId: seat.partyId }));
+  expect(await inTx((tx) => tableGuestOrders(tx, at))).toEqual([]);
+});
+
+it("keeps the order waiting while a refund is underway", async () => {
+  const { seat, id, v, deps, visit } = await heldAtSeat();
+  await pendingRefund(seat.tabId, v);
+  expect(await accept(deps, seat.tableId, id)).toMatchObject({
+    error: { code: "bill.refund_in_progress" },
+  });
+  expect(await tableOrderStatus(deps, visit.pass, id)).toHaveProperty("state", "waiting");
 });
 
 it("keeps the order for another Accept after a card payment is refused", async () => {

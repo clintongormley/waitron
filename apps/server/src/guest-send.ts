@@ -261,7 +261,7 @@ export async function quoteTableOrder(
   const offers = await VENUE_SERVICE.listZoneOffers(tx, zone, { at });
   const saved = target.partyId
     ? await VENUE_SERVICE.readPartyAllergy(tx, target.partyId)
-    : { guests: [] };
+    : { guests: [], answer: null };
   const allergies = canonicalAllergens([...saved.guests.map((g) => g.allergens), party?.allergens]);
   const result =
     menu === null
@@ -294,7 +294,7 @@ export async function quoteTableOrder(
     if (missedWarning(row.warnings, quote.warnings) || quote.differences.length)
       refuse(409, "order.changed", quote);
   }
-  const allergyCodes = party || saved.guests.length ? Object.keys(allergies) : null;
+  const allergyCodes = party || saved.answer ? Object.keys(allergies) : null;
   return {
     ...result,
     ...target,
@@ -421,7 +421,11 @@ export function acceptTableOrder(
         return order;
       });
       if ("error" in checked) {
-        if (checked.error.code === "bill.payment_in_progress") return checked;
+        if (
+          checked.error.code === "bill.payment_in_progress" ||
+          checked.error.code === "bill.refund_in_progress"
+        )
+          return checked;
         await tx
           .update(guestTableOrders)
           .set({ pending: null, reason: checked.error.code })

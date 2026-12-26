@@ -63,10 +63,6 @@ export async function refusedByAModule(
   return refused;
 }
 
-/**
- * Removes the live tables for good, returning those it kept: each a module refuses, having changed
- * nothing, and each something unknown still names, having kept its reset row and the table itself.
- */
 export async function removeLiveTables(
   tx: Transaction,
   removals: readonly TableRemoval[],
