@@ -156,6 +156,7 @@ export const CODE_MESSAGES: Readonly<
       "Alguén cambiou os roles do persoal desta persoa mentres editabas. Os teus cambios consérvanse ata que volvas cargar.",
   },
   "management_session.proof_required": {
+    "eu-ES": "Ez da ekintza gauzatu. Zure nortasuna berretsi behar da.",
     en: "Confirm it is you to continue. The action has not been carried out.",
     es: "Confirma que eres tú para continuar. La acción no se ha realizado.",
     "ca-ES": "Confirma la teva identitat per continuar. L’acció no s’ha dut a terme.",
@@ -173,6 +174,7 @@ export const CODE_MESSAGES: Readonly<
     es: "Este es el servidor de reserva. Las pantallas y los datos del local no están disponibles aquí.",
   },
   "connection.cancelled": {
+    "eu-ES": "Eragiketa gelditu da. Emaitza ez dago eskuragarri.",
     en: "The request was stopped. Its result is unavailable.",
     es: "Se ha parado la solicitud. Su resultado no está disponible.",
     "ca-ES": "S’ha aturat la sol·licitud. El resultat no està disponible.",
@@ -225,6 +227,7 @@ export const CODE_MESSAGES: Readonly<
       "O servidor quedou sen espazo mentres preparaba o ficheiro e eliminouno. O ficheiro xa ocupaba {written}.",
   },
   "tax_office.download_missing": {
+    "eu-ES": "Fitxategi hau jada ez dago Waitron zerbitzarian.",
     en: "This file is no longer on the box.",
     es: "Este archivo ya no está en el servidor.",
     "ca-ES": "Aquest fitxer ja no és al servidor.",
@@ -501,12 +504,14 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "O horario de apertura non encaixa co novo inicio da xornada comercial.",
   },
   "connection.failed": {
+    "eu-ES": "Arakatzaile hau ezin izan da Waitronera konektatu.",
     en: "This browser could not connect to Waitron.",
     es: "Este navegador no pudo conectar con Waitron.",
     "ca-ES": "El navegador no s’ha pogut connectar a Waitron.",
     "gl-ES": "Este navegador non puido conectar con Waitron.",
   },
   "connection.timed_out": {
+    "eu-ES": "Waitron denbora gehiegi hartzen ari da erantzuteko.",
     en: "Waitron is taking too long to answer.",
     es: "Waitron está tardando demasiado en responder.",
     "ca-ES": "Waitron triga massa a respondre.",
@@ -971,6 +976,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Falta o nome ou a abreviatura da unidade no idioma principal.",
   },
   "management_session.required": {
+    "eu-ES": "Ez duzu saioa hasi.",
     en: "You are not logged in.",
     es: "No has iniciado sesión.",
     "ca-ES": "No has iniciat la sessió.",
@@ -978,12 +984,14 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Non iniciaches sesión.",
   },
   "management_session.expired": {
+    "eu-ES": "Zure saioa iraungi da.",
     en: "Your session has expired.",
     es: "Tu sesión ha caducado.",
     "ca-ES": "La sessió ha caducat.",
     "gl-ES": "A túa sesión caducou.",
   },
   "node.reset": {
+    "eu-ES": "Waitron zerbitzari hau berrezarri da.",
     en: "This box was reset.",
     es: "Este servidor se ha restablecido.",
     "ca-ES": "S’ha restablert aquest servidor.",
@@ -991,12 +999,15 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Restableceuse este servidor.",
   },
   "password.invalid": {
+    "eu-ES": "Pasahitz okerra",
     en: "Incorrect password",
     es: "Contraseña incorrecta",
     "ca-ES": "La contrasenya no és correcta.",
     "gl-ES": "Contrasinal incorrecto.",
   },
   "password.throttled": {
+    "eu-ES":
+      "Saiakera oker gehiegi egin dira. Beste saiakera batzuk aldi baterako blokeatuta daude.",
     en: "Too many incorrect attempts. More attempts are temporarily blocked.",
     es: "Demasiados intentos incorrectos. Los nuevos intentos están bloqueados temporalmente.",
     "ca-ES":
@@ -1004,6 +1015,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Demasiados intentos incorrectos. Os novos intentos están bloqueados temporalmente.",
   },
   "password.reset_complete": {
+    "eu-ES": "Pasahitza aldatu da. Hasi saioa pasahitz berriarekin jarraitzeko.",
     en: "Your password has been changed. Log in with it to continue.",
     es: "Tu contraseña se ha cambiado. Inicia sesión con ella para continuar.",
     "ca-ES": "S’ha canviat la contrasenya. Inicia la sessió amb la nova contrasenya per continuar.",
@@ -1012,18 +1024,21 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Cambiouse o contrasinal. Inicia sesión co novo contrasinal para continuar.",
   },
   "profile.invalid": {
+    "eu-ES": "Nahitaezko izen bat falta da.",
     "ca-ES": "Falta un nom o cognom obligatori.",
     "gl-ES": "Falta un nome ou apelido obrigatorio.",
     en: "A required name is missing.",
     es: "Falta un nombre o apellido obligatorio.",
   },
   "totp.invalid": {
+    "eu-ES": "Kode okerra",
     en: "Incorrect code",
     es: "Código incorrecto",
     "ca-ES": "El codi no és correcte.",
     "gl-ES": "Código incorrecto.",
   },
   "totp.setup_expired": {
+    "eu-ES": "Konfigurazio hau iraungi da.",
     en: "This setup has expired.",
     es: "Esta configuración ha caducado.",
     "ca-ES": "Aquesta configuració ha caducat.",
@@ -1031,6 +1046,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Esta configuración caducou.",
   },
   "totp.required": {
+    "eu-ES": "Idatzi autentifikazio-aplikazioaren kodea edo berreskuratze-kodea",
     en: "Enter your authenticator or recovery code",
     es: "Introduce el código del autenticador o un código de recuperación",
     "ca-ES": "Introdueix el codi de l’autenticador o un codi de recuperació",
@@ -1038,6 +1054,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Introduce un código da aplicación ou un de recuperación",
   },
   "passkey.not_registered": {
+    "eu-ES": "Sarbide-gako hau jada ez dago Waitronen erregistratuta.",
     en: "This passkey is no longer registered with Waitron.",
     es: "Esta llave de acceso ya no está registrada en Waitron.",
     "ca-ES": "Aquesta clau d’accés ja no està registrada a Waitron.",
@@ -1045,12 +1062,15 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Esta clave de acceso xa non está rexistrada en Waitron.",
   },
   "passkey.verification_failed": {
+    "eu-ES": "Ezin izan da sarbide-gakoa egiaztatu.",
     en: "Could not verify the passkey.",
     es: "No se pudo verificar la llave de acceso.",
     "ca-ES": "No s’ha pogut verificar la clau d’accés.",
     "gl-ES": "Non se puido verificar a clave de acceso.",
   },
   "passkey.wrong_address": {
+    "eu-ES":
+      "Ezin dira helbide honetan erabili {address} helbideko Waitron zerbitzariaren sarbide-gakoak.",
     en: "Passkeys for the box at {address} cannot be used at this address.",
     es: "Las llaves de acceso del servidor en {address} no se pueden usar en esta dirección.",
     "ca-ES": "Les claus d’accés del servidor a {address} no es poden fer servir en aquesta adreça.",
@@ -1059,18 +1079,21 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "As claves de acceso do servidor en {address} non se poden usar neste enderezo.",
   },
   "passkey.challenge_expired": {
+    "eu-ES": "Sarbide-gakoaren eskaera iraungi da.",
     en: "The passkey request expired.",
     es: "La solicitud de llave de acceso ha caducado.",
     "ca-ES": "La sol·licitud de clau d’accés ha caducat.",
     "gl-ES": "Caducou a solicitude da clave de acceso.",
   },
   "passkey.registered": {
+    "eu-ES": "Sarbide-gakoa gehitu da",
     en: "Passkey added",
     es: "Llave de acceso añadida",
     "ca-ES": "S’ha afegit la clau d’accés",
     "gl-ES": "Engadiuse a clave de acceso",
   },
   "passkey.already_registered": {
+    "eu-ES": "Gailu honek badu dagoeneko zure konturako sarbide-gako bat.",
     en: "This device already holds a passkey for your account.",
     es: "Este dispositivo ya tiene una llave de acceso para tu cuenta.",
     "ca-ES": "Aquest dispositiu ja té una clau d’accés per al teu compte.",
@@ -1078,12 +1101,14 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Este dispositivo xa ten unha clave de acceso para a túa conta.",
   },
   "google.invalid": {
+    "eu-ES": "Googlek ezin izan du saio-hasiera osatu.",
     en: "Google could not complete the login.",
     es: "Google no pudo completar el inicio de sesión.",
     "ca-ES": "Google no ha pogut completar l’inici de sessió.",
     "gl-ES": "Google non puido completar o inicio de sesión.",
   },
   "google.already_linked": {
+    "eu-ES": "Google kontu hori beste erabiltzaile bati lotuta dago dagoeneko.",
     en: "That Google account is already linked to another user.",
     es: "Esa cuenta de Google ya está vinculada a otro usuario.",
     "ca-ES": "Aquest compte de Google ja està vinculat a un altre usuari.",
@@ -1091,6 +1116,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Esa conta de Google xa está vinculada a outro usuario.",
   },
   "google.second_factor_required": {
+    "eu-ES": "Kontu honek autentifikazio-aplikazioaren kodea ere behar du.",
     en: "This account also requires an authenticator code.",
     es: "Esta cuenta también requiere un código de autenticación.",
     "ca-ES": "Aquest compte també necessita un codi de l’autenticador.",
@@ -1105,6 +1131,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Non podes desactivar a conta coa que iniciaches sesión.",
   },
   "person.suspended": {
+    "eu-ES": "Saioa hasteko erabili duzun kontua desgaituta dago.",
     en: "The account you were signed in with is disabled.",
     es: "La cuenta con la que habías iniciado sesión está deshabilitada.",
     "ca-ES": "El compte amb què havies iniciat la sessió està desactivat.",
@@ -1201,6 +1228,7 @@ export const CODE_MESSAGES: Readonly<
       "Esta operación require unha conexión cifrada (HTTPS) desde a páxina do propio servidor.",
   },
   "authorization.not_permitted": {
+    "eu-ES": "Ez duzu hori egiteko baimenik.",
     en: "You don't have permission to do that.",
     es: "No tienes permiso para hacer eso.",
     "ca-ES": "No tens permís per fer-ho.",
@@ -1208,6 +1236,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Non tes permiso para facer iso.",
   },
   "authorization.inspection_only": {
+    "eu-ES": "Saio honetan zerga-administraziorako fakturak soilik ikus daitezke.",
     en: "This sign-in can only see Invoices for the tax office.",
     es: "Esta sesión solo puede ver Facturas para Hacienda.",
     "ca-ES": "Amb aquesta sessió només pots veure Factures per a Hisenda.",
@@ -1215,6 +1244,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Nesta sesión só podes ver Facturas para a Axencia Tributaria.",
   },
   "pin.too_short": {
+    "eu-ES": "PINa laburregia da.",
     en: "The PIN is too short.",
     es: "El PIN es demasiado corto.",
     "ca-ES": "El PIN és massa curt.",
@@ -1233,12 +1263,14 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Demasiados PIN incorrectos. Bloqueáronse temporalmente os novos intentos.",
   },
   "person.email_invalid": {
+    "eu-ES": "Helbide elektroniko hori ez da baliozkoa",
     en: "That email address isn't valid",
     es: "Esa dirección de correo no es válida",
     "ca-ES": "L’adreça electrònica no és vàlida",
     "gl-ES": "Ese enderezo electrónico non é válido.",
   },
   "person.email_taken": {
+    "eu-ES": "Helbide elektroniko hori dagoeneko erabiltzen da",
     en: "That email is already in use",
     es: "Ese correo ya está en uso",
     "ca-ES": "Aquesta adreça electrònica ja es fa servir",
@@ -1256,6 +1288,8 @@ export const CODE_MESSAGES: Readonly<
       "Non se enviou a invitación nin se gardou ningún cambio. Este usuario non ten enderezo de correo.",
   },
   "person.telephone_invalid": {
+    "eu-ES":
+      "Telefono-zenbakia ez da baliozkoa. Atzerriko zenbakiek + ikurra eta herrialdearen aurrezenbakia behar dituzte hasieran.",
     en: "Enter a valid telephone number or leave it blank. Start foreign numbers with + and the country code.",
     es: "Introduce un teléfono válido o déjalo en blanco. Empieza los números extranjeros con + y el prefijo del país.",
     "ca-ES":
@@ -1357,12 +1391,14 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Esta acción non está dispoñible no estado actual da conta.",
   },
   "password.too_short": {
+    "eu-ES": "Pasahitza laburregia da",
     en: "The password is too short",
     es: "La contraseña es demasiado corta",
     "ca-ES": "La contrasenya és massa curta",
     "gl-ES": "O contrasinal é demasiado curto.",
   },
   "locale.unsupported": {
+    "eu-ES": "Hizkuntza hori ez dago erabilgarri.",
     en: "That language isn't available.",
     es: "Ese idioma no está disponible.",
     "ca-ES": "Aquest idioma no està disponible.",
@@ -1370,6 +1406,8 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Ese idioma non está dispoñible.",
   },
   "account_action.delivery_unavailable": {
+    "eu-ES":
+      "Waitron zerbitzari honek ezin du mezu elektronikorik bidali. Ez da aldi baterako pasahitza bidali.",
     en: "This box cannot send email. The temporary password was not sent.",
     es: "Este servidor no puede enviar correos. No se ha enviado la contraseña temporal.",
     "ca-ES": "Aquest servidor no pot enviar correus. No s’ha enviat la contrasenya temporal.",
@@ -1378,12 +1416,14 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Este servidor non pode enviar correos. Non se enviou o contrasinal temporal.",
   },
   "account_action.invalid": {
+    "eu-ES": "Esteka hau ez da baliozkoa edo iraungi da.",
     en: "This link is invalid or has expired.",
     es: "Este enlace no es válido o ha caducado.",
     "ca-ES": "L’enllaç no és vàlid o ha caducat.",
     "gl-ES": "A ligazón non é válida ou caducou.",
   },
   "account_action.rate_limited": {
+    "eu-ES": "Saiakera gehiegi egin dira. Beste saiakera batzuk aldi baterako blokeatuta daude.",
     en: "Too many attempts. More attempts are temporarily blocked.",
     es: "Demasiados intentos. Los nuevos intentos están bloqueados temporalmente.",
     "ca-ES": "Hi ha hagut massa intents. Els nous intents estan bloquejats temporalment.",
@@ -3506,6 +3546,8 @@ export const CODE_MESSAGES: Readonly<
       "O apagado con comprobación non está dispoñible. Require o servidor principal, e que este non envíe copias a Waitron Cloud. Fan falta copias gardadas activadas con polo menos un destino ou, se non hai axustes de copia gardados, unha chave de copia numerada. Se o local ten outros servidores, só pode haber un e debe ser un servidor de reserva incorporado ao que este servidor poida acceder. O apagado con comprobación non pode verificar á vez un servidor de reserva e unha copia continua directa.",
   },
   "handover.stepping_down": {
+    "eu-ES":
+      "Waitron zerbitzari honek ekintza baztertu du, lokala beste Waitron zerbitzari bati eskualdatzen ari zaiolako edo dagoeneko eskualdatu diolako.",
     en: "This box is handing over or has handed over the venue, so it refused this action.",
     es: "Este servidor está traspasando el local o ya lo ha traspasado, así que ha rechazado esta acción.",
     "ca-ES":
@@ -4007,6 +4049,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Este tema xa non existe.",
   },
   "server.internal": {
+    "eu-ES": "Eragiketak huts egin du, saiatu berriro.",
     en: "Request unsuccessful, please try again.",
     es: "No se pudo completar la solicitud. Inténtalo de nuevo.",
     "ca-ES": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",

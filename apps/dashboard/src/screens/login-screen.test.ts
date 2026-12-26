@@ -1510,30 +1510,36 @@ describe("login-screen", () => {
     ).toBeCloseTo(23, 0);
   });
 
-  it("names the box's own address, as a link, when the browser refuses a passkey for this page's address", async () => {
-    const api = stubApi({
-      passkeyAuthOptions: vi.fn().mockResolvedValue({
-        challengeHandle: "h1",
-        options: { challenge: "AQID", rpId: "waitron.local" },
-        origin: "https://waitron.local",
-      }),
-    });
-    vi.mocked(navigator.credentials.get).mockRejectedValueOnce(
-      new DOMException("x", "SecurityError"),
-    );
-    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api });
-    await continueWithEmail(el);
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=passkey-login]")!.click();
-    await vi.waitFor(async () =>
-      expect((await bottomMessageOf(el))?.textContent?.trim()).toBe(
-        codeMessage("passkey.wrong_address", undefined, { address: "https://waitron.local" }),
-      ),
-    );
-    const link = (await bottomMessageOf(el))!.querySelector("a");
-    expect(link?.getAttribute("href")).toBe("https://waitron.local");
-    expect(link?.textContent).toBe("https://waitron.local");
-    expect(el.shadowRoot!.querySelector("[data-test=passkey-recovery-choices]")).toBeNull();
-  });
+  it.each(["en-GB", "eu-ES"])(
+    "names the box's own address in %s, as a link, when the browser refuses a passkey for this page's address",
+    async (locale) => {
+      setLocale(locale);
+      const api = stubApi({
+        passkeyAuthOptions: vi.fn().mockResolvedValue({
+          challengeHandle: "h1",
+          options: { challenge: "AQID", rpId: "waitron.local" },
+          origin: "https://waitron.local",
+        }),
+      });
+      vi.mocked(navigator.credentials.get).mockRejectedValueOnce(
+        new DOMException("x", "SecurityError"),
+      );
+      const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api });
+      await continueWithEmail(el);
+      el.shadowRoot!.querySelector<HTMLElement>("[data-test=passkey-login]")!.click();
+      await vi.waitFor(async () =>
+        expect((await bottomMessageOf(el))?.textContent?.trim()).toBe(
+          codeMessage("passkey.wrong_address", undefined, { address: "https://waitron.local" }),
+        ),
+      );
+      if (locale === "eu-ES")
+        expect((await bottomMessageOf(el))?.textContent).toContain("sarbide-gakoak");
+      const link = (await bottomMessageOf(el))!.querySelector("a");
+      expect(link?.getAttribute("href")).toBe("https://waitron.local");
+      expect(link?.textContent).toBe("https://waitron.local");
+      expect(el.shadowRoot!.querySelector("[data-test=passkey-recovery-choices]")).toBeNull();
+    },
+  );
 
   it("still says the passkey could not be verified when the browser refuses it at the passkey's own address", async () => {
     const api = stubApi({

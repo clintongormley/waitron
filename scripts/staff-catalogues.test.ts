@@ -1775,6 +1775,21 @@ const topics: {
     overrides: localizedCodeText(dashboardAccountCodes, "ca-ES-valencia"),
   },
   {
+    name: "Basque dashboard Account settings",
+    english: dashboardAccountSettings(dashboardEnglish),
+    base: dashboardAccountSettings(dashboardCatalogues["eu-ES"] ?? {}),
+  },
+  {
+    name: "Basque dashboard Account settings refusals",
+    english: localizedCodeText(dashboardAccountCodes, "en"),
+    base: localizedCodeText(dashboardAccountCodes, "eu-ES"),
+  },
+  {
+    name: "Basque dashboard shell and sign-in messages",
+    english: dashboardSignInCodeText("en"),
+    base: dashboardSignInCodeText("eu-ES"),
+  },
+  {
     name: "Galician dashboard Account settings",
     english: dashboardAccountSettings(dashboardEnglish),
     base: dashboardAccountSettings(dashboardGalician),
@@ -3430,7 +3445,9 @@ function dashboardUserCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strin
   );
 }
 
-function dashboardSignInCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings {
+function dashboardSignInCodeText(
+  locale: "eu-ES" | "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES",
+): Strings {
   const sections = /^(account_action|connection|google|management_session|passkey|password|totp)\./;
   const sharedCodes = new Set([
     "authorization.inspection_only",
