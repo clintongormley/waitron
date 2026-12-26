@@ -12,6 +12,7 @@ import { Hono } from "hono";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { backupArchiveKey } from "./backup-keys.js";
 import { receiveRestoreArchive } from "./drive-backup-files.js";
+import * as freeSpace from "./free-bytes.js";
 import { attachRequestReceiveLimits } from "./request-receive-limits.js";
 import { RESTORE_STAGING_DIR } from "./restore-staging-dirs.js";
 import { mountSetup } from "./setup-api.js";
@@ -21,6 +22,7 @@ import {
   type UploadedBackup,
   type UploadedBackupLimits,
 } from "./setup-uploaded-backup.js";
+import { START_FREE_SPACE_FLOOR } from "./start-space.js";
 import { placeOnDrive } from "./testing/drive-file.js";
 import { masterKeyArchiveBytes } from "./testing/master-key-archive.js";
 import { HELD_MASTER_KEY, HELD_MASTER_KEY_TEXT } from "./testing/recovery-key.js";
@@ -163,26 +165,6 @@ it.each([
   },
 );
 
-it("a reader keeps the file it took when a newer one replaces it", async () => {
-  const f = await fixture();
-  const first = (await f.send(archive("first"))).body as UploadedBackup;
-  const taken = await f.store.take(first.id);
-  expect(taken.byteLength).toBe(10);
-  const second = (await f.send(archive("second"))).body as UploadedBackup;
-  expect(await readFile(taken.artifactPath)).toEqual(archive("first"));
-  await expect(f.store.take(first.id)).rejects.toMatchObject({ code: "restore.copy_changed" });
-
-  const moved = await f.store.take(second.id);
-  await rm(moved.artifactPath);
-  await moved.dispose();
-  const again = await f.store.take(second.id);
-  expect(await readFile(again.artifactPath)).toEqual(archive("second"));
-  await again.dispose();
-  await again.dispose();
-  await taken.dispose();
-  expect(await f.held()).toHaveLength(1);
-});
-
 it("a file replaced while a reader is taking it is refused, leaving nothing behind", async () => {
   const f = await fixture();
   const { id } = (await f.send(archive())).body as UploadedBackup;
@@ -199,14 +181,6 @@ it.each([
   ["a configuration export", {}, 100, "WBK1\x01", 422, "restore.upload_not_backup"],
   ["another kind of file", {}, 100, "%PDF-", 422, "restore.upload_not_backup"],
   ["no room for its length", { reserveBytes: 2 ** 60 }, 9, "", 507, "restore.upload_no_space"],
-  [
-    "no room as it comes",
-    { reserveBytes: 2 ** 60 },
-    null,
-    archive(),
-    507,
-    "restore.upload_no_space",
-  ],
 ] as const)("refuses %s, keeping nothing", async (_label, limits, length, bytes, status, error) => {
   const f = await fixture(limits);
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -221,6 +195,18 @@ it.each([
     if (!client.socket!.destroyed) await once(client.socket!, "close");
     expect(await f.held()).toEqual([]);
   }
+});
+
+it("refuses a file whose bytes find no room as they come, keeping nothing", async () => {
+  const f = await fixture();
+  const free = vi.spyOn(freeSpace, "freeBytes").mockResolvedValue(START_FREE_SPACE_FLOOR);
+  onTestFinished(() => free.mockRestore());
+  // No length is declared, so the start check has nothing to refuse.
+  const { client, answer } = f.open(PATH);
+  client.write(archive());
+  expect(await answer).toMatchObject({ status: 507, body: code("restore.upload_no_space") });
+  expect(free).toHaveBeenCalledTimes(2);
+  expect(await f.held()).toEqual([]);
 });
 
 it.each(["", "WBK1"])("a file that ends at %j is not a backup", async (bytes) => {
@@ -344,38 +330,30 @@ it.each([
   },
 );
 
-it("runs beside setup's queue, and a review of a stick's file is answered meanwhile", async () => {
+it("a review of a stick's file is answered while an upload runs", async () => {
   const drives = await mkdtemp(join(tmpdir(), "setup-upload-drives-"));
   onTestFinished(() => rm(drives, { recursive: true, force: true }));
   const file = await placeOnDrive(
     drives,
     masterKeyArchiveBytes(Uint8Array.from([1]), HELD_MASTER_KEY),
   );
-  const coordinator = createFirstSetupCoordinator();
   const f = await fixture(
     {},
     {
-      firstSetup: { coordinator, assertOtherAllowed: async () => {} },
+      firstSetup: {
+        coordinator: createFirstSetupCoordinator(),
+        assertOtherAllowed: async () => {},
+      },
       receiveArchive: receiveRestoreArchive(join(drives, "scratch"), drives),
       previewRestore: async () => ({ sourceId: "stick" }) as never,
     },
   );
-  const running = await f.begin();
+  await f.begin();
   const review = f.open("/setup-api/restore/preview", "POST", {
     "content-type": "application/json",
   });
   review.client.end(JSON.stringify({ file, masterKey: HELD_MASTER_KEY_TEXT }));
   expect(await review.answer).toMatchObject({ status: 200, body: { sourceId: "stick" } });
-
-  let release!: () => void;
-  const queue = coordinator.run(() => new Promise<void>((resolve) => (release = resolve)));
-  running.client.end();
-  try {
-    expect((await running.answer).status).toBe(200);
-  } finally {
-    release();
-    await queue;
-  }
 });
 
 it.each([

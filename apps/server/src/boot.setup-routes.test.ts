@@ -2102,19 +2102,6 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
     };
   }
 
-  /** Uploads `bytes` under a name with no date, answering the `file` the page sends for it. */
-  async function uploadFile(
-    post: (path: string, init: RequestInit) => Promise<Response>,
-    bytes: Uint8Array,
-  ): Promise<{ uploaded: string }> {
-    const sent = await post("/setup-api/recovery/upload?name=renamed.enc", {
-      method: "POST",
-      headers: { "content-type": "application/octet-stream" },
-      body: Uint8Array.from(bytes),
-    });
-    return { uploaded: ((await sent.json()) as { id: string }).id };
-  }
-
   /** The page's restore of `drive`'s file as reviewed, with `fields` beside its master key. */
   function driveRestore(
     drive: { file: object; sourceId: string },
@@ -2798,7 +2785,13 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
           venue.directory,
           {},
           async ({ post, kills, stateDir }) => {
-            const uploaded = { file: await uploadFile(post, artifact), sourceId: drive.sourceId };
+            const sent = await post("/setup-api/recovery/upload?name=renamed.enc", {
+              method: "POST",
+              headers: { "content-type": "application/octet-stream" },
+              body: Uint8Array.from(artifact),
+            });
+            const { id } = (await sent.json()) as { id: string };
+            const uploaded = { file: { uploaded: id }, sourceId: drive.sourceId };
             const ask = async (path: string, body: object) => {
               const response = await post(path, {
                 method: "POST",

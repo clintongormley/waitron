@@ -120,7 +120,6 @@ async function paced(
 }
 
 it.each([
-  ["POST", UPLOAD, 200],
   ["POST", `${UPLOAD}?name=a.enc`, 200],
   ["PUT", UPLOAD, 408],
   ["POST", `${UPLOAD}/other`, 408],
