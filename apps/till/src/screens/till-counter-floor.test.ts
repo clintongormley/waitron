@@ -721,7 +721,7 @@ it("keeps the separator beside the dishes on narrow online Ready rows", async ()
   }
 });
 
-it("names a counter without online orders", async () => {
+it("names a counter without collection orders", async () => {
   const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", { zoneName: "Deli" });
   expect(el.shadowRoot!.querySelector("wt-top-bar")?.heading).toBe("Deli");
   expect(el.shadowRoot!.querySelector("wt-row-actions")).toBeNull();
@@ -748,29 +748,29 @@ it("keeps Resume under the finger through expiry and ignores a read older than t
     });
     const root = el.shadowRoot!;
     await vi.waitFor(() =>
-      expect(root.querySelector("wt-row-actions")?.label).toBe("Resume online orders"),
+      expect(root.querySelector("wt-row-actions")?.label).toBe("Resume collection orders"),
     );
     const menu = root.querySelector("wt-row-actions")!;
     await vi.advanceTimersByTimeAsync(15_000);
     await userEvent.click(menu.shadowRoot!.querySelector("button")!);
     await userEvent.click(menu.querySelector("wt-menu-row")!.shadowRoot!.querySelector("button")!);
-    await vi.waitFor(() => expect(menu.label).toBe("Pause online orders"));
+    await vi.waitFor(() => expect(menu.label).toBe("Pause collection orders"));
     late.resolve(reply());
     await late.promise;
     await el.updateComplete;
     await menu.updateComplete;
-    expect(menu.label).toBe("Pause online orders");
+    expect(menu.label).toBe("Pause collection orders");
     await vi.advanceTimersByTimeAsync(15_000);
-    await vi.waitFor(() => expect(menu.label).toBe("Resume online orders"));
+    await vi.waitFor(() => expect(menu.label).toBe("Resume collection orders"));
     await userEvent.click(menu.shadowRoot!.querySelector("button")!);
     paused = false;
     await vi.advanceTimersByTimeAsync(15_000);
     expect([...menu.querySelectorAll("wt-menu-row")].map((row) => row.label)).toEqual([
-      "Resume online orders",
+      "Resume collection orders",
     ]);
     menu.hide();
     await vi.advanceTimersByTimeAsync(15_000);
-    await vi.waitFor(() => expect(menu.label).toBe("Pause online orders"));
+    await vi.waitFor(() => expect(menu.label).toBe("Pause collection orders"));
   } finally {
     vi.useRealTimers();
   }
@@ -826,7 +826,7 @@ it("shows a timed pause in venue time and returns focus to retry a refused resum
   });
   const root = el.shadowRoot!;
   const bar = () => root.querySelector("wt-top-bar");
-  await vi.waitFor(() => expect(bar()?.subtitle).toBe("Online orders paused until 13:45"));
+  await vi.waitFor(() => expect(bar()?.subtitle).toBe("Collection orders paused until 13:45"));
   const menu = root.querySelector("wt-row-actions")!;
   await userEvent.click(menu.shadowRoot!.querySelector("button")!);
   const retry = menu.querySelector("wt-menu-row")!.shadowRoot!.querySelector("button")!;
@@ -847,13 +847,13 @@ it("shows a timed pause in venue time and returns focus to retry a refused resum
   await userEvent.click(retry);
   await vi.waitFor(() => expect(menu.shadowRoot!.querySelector("[data-leaving]")).toBeTruthy());
   expect([...menu.querySelectorAll("wt-menu-row")].map((row) => row.label)).toEqual([
-    "Resume online orders",
+    "Resume collection orders",
   ]);
   await endSlideOf(menu);
   await vi.waitFor(() => expect(bar()?.subtitle).toBe(""));
 });
 
-it("pauses online orders at this counter and resumes without changing the waiting list", async () => {
+it("pauses collection orders at this counter and resumes without changing the waiting list", async () => {
   setLocale("en");
   const changes: unknown[] = [];
   let paused = false;
@@ -875,7 +875,7 @@ it("pauses online orders at this counter and resumes without changing the waitin
   });
   const root = el.shadowRoot!;
   const menu = () => root.querySelector("wt-row-actions");
-  await vi.waitFor(() => expect(menu()?.label).toBe("Pause online orders"));
+  await vi.waitFor(() => expect(menu()?.label).toBe("Pause collection orders"));
   const choose = async (label: string) => {
     await userEvent.click(menu()!.shadowRoot!.querySelector("button")!);
     const row = [...menu()!.querySelectorAll("wt-menu-row")].find((item) => item.label === label);
@@ -888,11 +888,11 @@ it("pauses online orders at this counter and resumes without changing the waitin
     ["Until I turn it back on", null],
   ] as const) {
     await choose(label);
-    await vi.waitFor(() => expect(menu()?.label).toBe("Resume online orders"));
-    expect(root.querySelector("wt-top-bar")?.subtitle).toBe("Online orders paused");
+    await vi.waitFor(() => expect(menu()?.label).toBe("Resume collection orders"));
+    expect(root.querySelector("wt-top-bar")?.subtitle).toBe("Collection orders paused");
     expect(menu()?.sheetHeading).toBe("Deli");
-    await choose("Resume online orders");
-    await vi.waitFor(() => expect(menu()?.label).toBe("Pause online orders"));
+    await choose("Resume collection orders");
+    await vi.waitFor(() => expect(menu()?.label).toBe("Pause collection orders"));
     expect(changes.splice(0)).toEqual([
       { zoneId: "zone-counter", minutes },
       { zoneId: "zone-counter", minutes: 0 },

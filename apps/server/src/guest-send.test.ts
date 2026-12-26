@@ -1,3 +1,4 @@
+import { seedZone } from "@waitron/db/testing/seed.js";
 import { mergeCheckedBills } from "./bill-actions.js";
 import { readBillEditState } from "./bill-editing.js";
 import { payingPhone } from "./guest-payment.js";
@@ -9,7 +10,12 @@ import { defaultLayout } from "./testing/floor-sets.js";
 import { finishTable } from "./testing/party-close-fixture.js";
 import { closePartyTables } from "./party-close.js";
 import { recentTableOrders, allowTableOrders, tableGuestOrders } from "./guest-approval.js";
-import { TABLE_APPROVAL_SETTINGS } from "@waitron/venue-service";
+import {
+  COLLECTION_PAUSE,
+  COLLECTION_SETTINGS,
+  readCollectionTimes,
+  TABLE_APPROVAL_SETTINGS,
+} from "@waitron/venue-service";
 import { bookings } from "@waitron/bookings";
 import { ALLERGEN_NAMES, KITCHEN_ALLERGY_WORDS } from "./i18n/kitchen-allergy.js";
 import { decimal, NUT_KINDS, CEREAL_KINDS } from "@waitron/shared";
@@ -231,6 +237,32 @@ async function orderFixture() {
   const deps = { db, cfg: v.cfg, ring, now: () => at };
   return { quoteFirst, sendFirst, v, seat, visit, body, deps };
 }
+
+it("takes a seated guest's phone order while collection orders are paused", async () => {
+  const { visit, body, deps } = await orderFixture();
+  const { id: zoneId } = await seedZone(db, { name: "Counter" });
+  await db.update(floorZones).set({ orderStart: "counter" }).where(eq(floorZones.id, zoneId));
+  await inTx(async (tx) => {
+    await saveSettings(tx, COLLECTION_SETTINGS, {
+      doc: { ...COLLECTION_SETTINGS.defaults(), enabled: true, zoneId },
+      expectedRevision: 0,
+      personId: ALEX,
+    });
+    await saveSettings(tx, COLLECTION_PAUSE, {
+      doc: { paused: true, until: null },
+      expectedRevision: 0,
+      personId: ALEX,
+    });
+  });
+  expect(await inTx((tx) => readCollectionTimes(tx, at, { live: true }))).toMatchObject({
+    enabled: true,
+    pause: { state: "paused", opensAt: null },
+  });
+  expect(await checkTableOrder(deps, visit.pass, body)).toMatchObject({ total: "22.00" });
+  expect(await placeTableOrder({ ...deps, serving: () => true }, visit.pass, body)).toMatchObject({
+    lineIds: [expect.any(String)],
+  });
+});
 
 it("ends old scans on replacement but keeps the ordering phone's open bill payable", async () => {
   const { v, seat, visit, body, deps } = await orderFixture();

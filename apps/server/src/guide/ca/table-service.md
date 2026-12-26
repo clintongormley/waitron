@@ -56,9 +56,9 @@ percentatge màxim per article, un import màxim per compte o tots dos.
 En un local nou, **Queixa**, **Invitació** i **Descompte general** comencen en **Sempre**.
 **Àpat del personal** comença amb un límit del 50 % per article.
 
-## Pausa les comandes en línia {#counter-pause-online}
+## Pausa les comandes per recollir {#counter-pause-online}
 
-Al taulell que accepta comandes en línia, **⋮** apareix a dalt a la dreta de la llista. Si la cuina necessita temps per posar-se al dia, obre’l i tria 15 minuts, 30 minuts, 1 hora o **Fins que les torni a activar**. Les comandes ja rebudes continuen en curs. Per tornar a acceptar comandes en línia en qualsevol moment, obre **⋮** i tria **Reprèn les comandes en línia**.
+Al taulell que accepta comandes en línia per recollir, **⋮** apareix a dalt a la dreta de la llista. Si la cuina necessita temps per posar-se al dia, obre’l i tria 15 minuts, 30 minuts, 1 hora o **Fins que les torni a activar**. Les comandes ja rebudes continuen en curs. Els clients de les taules poden continuar demanant des del mòbil. Per tornar a acceptar comandes per recollir en qualsevol moment, obre **⋮** i tria **Reprèn les comandes per recollir**.
 
 ## Reparteix un compte del Taulell {#counter-part-payments}
 
