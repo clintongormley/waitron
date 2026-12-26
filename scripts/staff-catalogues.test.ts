@@ -4897,8 +4897,8 @@ it("quotes the Basque till controls in Dashboard alerts", () => {
 it("names the same Basque backup destination in settings and failure details", () => {
   const words = dashboardCatalogues["eu-ES"];
   const destination = words["backup_evidence.part.destination"]!;
-  expect(words["backup.edit.button"]).toContain(destination);
-  expect(words["backup.destination.failed"]!.toLowerCase()).toContain(destination);
+  expect(words["backup.destination.nothing_chosen"]).toContain(destination);
+  expect(words["backup.destination.prune_failed"]!.toLowerCase()).toContain(destination);
 });
 
 it("distinguishes the Waitron box, emergency switch and technical logs in Basque", () => {
