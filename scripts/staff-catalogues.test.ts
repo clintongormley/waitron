@@ -1815,6 +1815,11 @@ const topics: {
     base: localizedCodeText(dashboardOrdersCodes, "gl-ES"),
   },
   {
+    name: "Basque dashboard Overview",
+    english: dashboardOverview(dashboardEnglish),
+    base: dashboardOverview(dashboardCatalogues["eu-ES"] ?? {}),
+  },
+  {
     name: "Galician dashboard Overview",
     english: dashboardOverview(dashboardEnglish),
     base: dashboardOverview(dashboardGalician),
