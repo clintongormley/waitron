@@ -143,9 +143,28 @@ export function mountBackupDownloadApi(app: Hono, deps: BackupDownloadApiDeps, l
       let response: Response | undefined;
       try {
         if (liveOutgoing(c) !== undefined) {
+          const tag = `"${id}"`;
+          const match = /^bytes=(\d+)-(\d*)$/i.exec(c.req.header("range") ?? "");
+          const partial = match && (c.req.header("if-range") ?? tag) === tag;
+          const start = partial ? Number(match[1]) : 0;
+          const end = partial && match[2] ? Math.min(Number(match[2]), bytes - 1) : bytes - 1;
+          if (partial && start > end)
+            return c.body(null, 416, { "Content-Range": `bytes */${bytes}` });
           await recordFirstSave(id, personId, bytes);
           // The reader closes the handle however the save ends.
-          response = streamFile(c, { name, bytes, read: () => handle.createReadStream() });
+          response = streamFile(c, {
+            name,
+            bytes: end - start + 1,
+            read: () => handle.createReadStream(partial ? { start, end } : undefined),
+          });
+          if (response) {
+            response.headers.set("ETag", tag);
+            response.headers.set("Accept-Ranges", "bytes");
+            if (partial) {
+              response.headers.set("Content-Range", `bytes ${start}-${end}/${bytes}`);
+              response = new Response(response.body, { status: 206, headers: response.headers });
+            }
+          }
         }
       } finally {
         if (response === undefined) await handle.close();
