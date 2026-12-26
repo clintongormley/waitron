@@ -22,14 +22,15 @@
 - [ ] Run `pnpm --filter @waitron/server exec vitest run --maxWorkers=2 src/{collect-by-invoice,finish-party-collect,receipt-guests,receipt-print,invoice-document,receipt-document,reissue-payments}.test.ts` to green. Remove A1033 and C67. Keep the index link for the open goodwill issue. Record C50 under Decisions. **C67 is backlog deletion only**. Lane I’s `receipts/a2431/checks.md` records €0 tip on €18 at zero and at a test-only −€2. Omit temporary probes.
 - [ ] If filing or money kept is wrong, stop with **READY FOR THE WATCHER** for lane L. Otherwise give lane P and the watcher before and after pictures of paper and email, include `Design rule change:` in the PR and file the landing request after its pass. Invoice paths go to the owner.
 
-The watcher’s five changes at 05:20 and the reviewer’s payment guest-choice cases brought the tests to 132 added lines.
+The watcher’s five changes at 05:20 and the reviewer’s payment guest-choice cases brought the tests to 132 added lines. The saved header avoids a second sale read on paper, so sale-letterhead.test.ts checks one read.
 
 ```text
 Land-check:
 product: 3-15
-tests: 25-132
+tests: 25-133
 files:
 - apps/server/src/reissue-payments.test.ts
+- apps/server/src/sale-letterhead.test.ts
 - apps/server/src/finish-party-collect.test.ts
 - apps/server/src/receipt-guests.test.ts
 - apps/server/src/receipt-guests.ts
