@@ -3303,8 +3303,15 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   chosen until its refund has an answer; then Cash is chosen again when it is available. When a card
   could be refunded in cash but the device has no drawer, Cash stays in the list, greyed, with "This
   device has no cash drawer assigned." («Este dispositivo no tiene un cajón asignado.») under it,
-  and the card is chosen. On a refund you come back to, a card payment that SumUp already shows
-  refunded is left out of the choices and of Cash's amount. When that covers all that is left,
+  and the card is chosen. When at least part of the bill itself was paid in cash, Cash on such a
+  device can be pressed, "up to" the cash that comes before the first card payment, with no sentence
+  under it, and what is left shows above Refund; after that press the rest stays open as a refund
+  under way. On a device with a drawer, one Cash refund also covers the advance payments taken off
+  the bill, however they were paid. (Lane P's read, not an owner decision; A2419, #7253. Owner, 26
+  Dec 2026 10:04, "Land it, add Cash from (Recommended)": a device with no drawer will ask which
+  drawer the cash comes from, and the limit goes; not built yet, A2448.) On a refund you come back
+  to, a card payment that SumUp already shows refunded is left out of the choices and of Cash's
+  amount. When that covers all that is left,
   "SumUp shows €25.00 already refunded." stands in place of what is left; with no other way to
   refund, the foot has Close alone and "€0.00 refunded so far" is left out. Check again and Cancel
   this refund stay, with "Keeps what is already refunded; refunds no more." under Cancel this
