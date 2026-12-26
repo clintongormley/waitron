@@ -5,6 +5,7 @@ import {
   ACCOUNT_ACTION_RATE_MAX,
   ACCOUNT_ACTION_RATE_WINDOW_MS,
   createAccountActionRateLimiter,
+  createOutsidePasswordQueue,
   createPasswordResetCooldown,
 } from "./account-rate-limit.js";
 
@@ -114,4 +115,43 @@ it("keeps the default reset cooldown through wall-clock steps", () => {
   expect(accept("person@example.com")).toBe(false);
   steady = 60_000;
   expect(accept("person@example.com")).toBe(true);
+});
+
+it("serialises checks, releases successes immediately and spaces the first sixteen refusals", async () => {
+  vi.useFakeTimers();
+  try {
+    const queue = createOutsidePasswordQueue();
+    const replies: number[] = [];
+    const first = queue.check(async () => {
+      await new Promise<void>((resolve) => setTimeout(resolve, 1));
+      return null;
+    });
+    const second = queue
+      .check(async () => "ok")
+      .then((value) => {
+        replies.push(0);
+        return value;
+      });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(replies).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await first).toBeNull();
+    const waiting = Array.from({ length: 16 }, (_, i) =>
+      queue.refuse().then((waited) => {
+        expect(waited).toBe(true);
+        replies.push(i + 1);
+      }),
+    );
+    expect(await second).toBe("ok");
+    expect(await queue.refuse()).toBe(false);
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(replies).toEqual([0]);
+    await vi.advanceTimersByTimeAsync(2001);
+    expect(replies).toEqual([0, 1, 2]);
+    await vi.advanceTimersByTimeAsync(28000);
+    await Promise.all(waiting);
+    expect(replies).toEqual(Array.from({ length: 17 }, (_, i) => i));
+  } finally {
+    vi.useRealTimers();
+  }
 });

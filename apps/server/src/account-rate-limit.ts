@@ -55,3 +55,27 @@ export function createAccountActionRateLimiter(
     },
   };
 }
+
+export function createOutsidePasswordQueue() {
+  let checks = Promise.resolve();
+  let replies = Promise.resolve();
+  let waiting = 0;
+  return {
+    check<T>(work: () => Promise<T>) {
+      const result = checks.then(work);
+      checks = result.then(
+        () => {},
+        () => {},
+      );
+      return result;
+    },
+    async refuse() {
+      if (waiting >= 16) return false;
+      waiting++;
+      replies = replies.then(() => new Promise<void>((resolve) => setTimeout(resolve, 2000)));
+      await replies;
+      waiting--;
+      return true;
+    },
+  };
+}

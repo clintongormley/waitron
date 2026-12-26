@@ -1,3 +1,5 @@
+import { generateSync } from "otplib";
+import { enrolAuthenticator } from "./testing/authenticator.js";
 import { sealText } from "@waitron/credentials";
 import { fixturePasswordHash, fixturePinHash } from "./testing/known-secret-hashes.js";
 import {
@@ -3550,32 +3552,31 @@ it("preserves a manager changing their own email through staff details", async (
   expect(await expired.json()).toMatchObject({ error: { code: "management_session.required" } });
 });
 
-it("keeps password backoff and ordinary password login through the remote entrance", async () => {
-  await setupVenue();
-  let now = 0;
-  const local = mountApp(
-    undefined,
-    createPasswordThrottle(() => now),
-  );
+it("requires a second proof outside and leaves local passwords available", async () => {
+  const { managerId } = await setupVenue();
+  const local = mountApp();
   const staff = createStaffApp(local, async () => "https://staff.example.test");
-  const attempt = (password: string) =>
+  const attempt = (password: string, totp?: string) =>
     staff.request("https://staff.example.test/management-api/session", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ email: MANAGER_EMAIL, password }),
+      body: JSON.stringify({ email: MANAGER_EMAIL, password, totp }),
     });
-  for (let n = 0; n < 4; n++) expect((await attempt("wrong")).status).toBe(401);
   const refused = await attempt(PASSWORD);
-  expect(refused.status).toBe(429);
-  expect(await refused.json()).toEqual({
-    error: { code: "password.throttled", params: { retryAfterSeconds: 2 } },
+  expect(refused.status).toBe(401);
+  expect(refused.headers.has("set-cookie")).toBe(false);
+  expect(await refused.json()).toEqual({ error: { code: "password.invalid", params: {} } });
+  await login(local, MANAGER_EMAIL);
+  const secret = await enrolAuthenticator(suite.db, managerId, {
+    current: { version: 1, key: TOTP_KEY },
   });
-  now = 2000;
-  const accepted = await attempt(PASSWORD);
+  const failures = Array.from({ length: 4 }, () => attempt("wrong"));
+  const accepted = await attempt(PASSWORD, generateSync({ secret }));
   expect(accepted.status).toBe(200);
   expect(accepted.headers.get("set-cookie")).toContain("waitron_management_session=");
   expect(accepted.headers.get("set-cookie")).toContain("; Secure");
-});
+  for (const failed of failures) expect((await failed).status).toBe(401);
+}, 20000);
 
 it("requires a real session for the staff roster through the remote entrance", async () => {
   const { managerId } = await setupVenue();
@@ -3886,3 +3887,65 @@ describe("queued account requests", () => {
     expect(log).toHaveBeenCalledWith("warn", "account_mail.unconfigured", {});
   });
 });
+
+it("checks the outside code at preview and again at Save without spending it at preview", async () => {
+  const { managerId } = await setupVenue();
+  const secret = await enrolAuthenticator(suite.db, managerId, {
+    current: { version: 1, key: TOTP_KEY },
+  });
+  const sent: AccountEmail[] = [];
+  const local = mountApp(async (message) => {
+    sent.push(message);
+    return "sent";
+  });
+  const origin = "https://staff.example.test";
+  const staff = createStaffApp(local, async () => origin);
+  const post = (route: string, body: object) =>
+    staff.request(origin + "/management-api/" + route, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: MANAGER_EMAIL, ...body }),
+    });
+  expect((await post("password-reset", {})).status).toBe(202);
+  await local.settle();
+  await local.flushMail();
+  const code = sent[0]!.code!;
+  const save = (totp?: string) =>
+    post("account-actions/complete", { purpose: "password_reset", password: PASSWORD, code, totp });
+  const refused = await save();
+  expect(await refused.json()).toMatchObject({ error: { code: "password.invalid" } });
+  expect(refused.headers.has("set-cookie")).toBe(false);
+  const totp = generateSync({ secret });
+  expect(await (await post("session", { password: code, totp })).json()).toEqual({
+    changeRequired: "password_reset",
+  });
+  expect((await save(totp)).status).toBe(200);
+}, 10000);
+
+it("shares the outside refusal queue across addresses and closes only the overflow reply", async () => {
+  await setupVenue();
+  const local = mountApp();
+  const origin = "https://staff.example.test";
+  const staff = createStaffApp(local, async () => origin);
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    const attempt = (i: number) =>
+      staff.request(origin + "/management-api/session", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email: "person" + i + "@example.test", password: "wrong" }),
+      });
+    const waiting = Array.from({ length: 16 }, (_, i) => attempt(i));
+    const overflow = await attempt(16);
+    expect(overflow.status).toBe(401);
+    expect(overflow.headers.get("connection")).toBe("close");
+    expect(await overflow.json()).toEqual({ error: { code: "password.invalid", params: {} } });
+    await vi.advanceTimersByTimeAsync(32000);
+    for (const response of await Promise.all(waiting)) {
+      expect(response.status).toBe(401);
+      expect(response.headers.get("connection")).toBeNull();
+    }
+  } finally {
+    vi.useRealTimers();
+  }
+}, 15000);

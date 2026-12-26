@@ -8,6 +8,7 @@ import {
   checkManagerPassword,
   checkTemporaryPassword,
   loginManager,
+  loginOutsideManager,
   shouldOfferPasskey,
   queueAccountRecovery,
   completeDashboardPasswordReset,
@@ -27,7 +28,7 @@ import {
 } from "@waitron/server-kit";
 import { AppError, isAppError, isUuid } from "@waitron/shared";
 import type { Hono, Context } from "hono";
-import type { AccountActionRateLimiter } from "./account-rate-limit.js";
+import { type AccountActionRateLimiter, createOutsidePasswordQueue } from "./account-rate-limit.js";
 import type { ManagementApiDeps } from "./management-api-deps.js";
 import { run } from "./management-api-errors.js";
 import { type managementSite, isRemoteStaffRequest } from "./request-from-box.js";
@@ -45,6 +46,11 @@ export function mountManagementAccountRoutes(
   passwordResetRateLimiter: AccountActionRateLimiter,
   completionRateLimiter: AccountActionRateLimiter,
 ): void {
+  const outside = createOutsidePasswordQueue();
+  async function refuseOutside(c: Context): Promise<never> {
+    if (!(await outside.refuse())) c.header("Connection", "close");
+    throw new AppError("password.invalid", {});
+  }
   app.get("/management-api/staff-roster", (c) =>
     run(c, log, async () => {
       if (isRemoteStaffRequest(c))
@@ -72,10 +78,25 @@ export function mountManagementAccountRoutes(
         (body.totp !== undefined && typeof body.totp !== "string") ||
         (body.recoveryCode !== undefined && typeof body.recoveryCode !== "string")
       ) {
+        if (isRemoteStaffRequest(c)) return refuseOutside(c);
         throw new AppError("password.invalid", {}, { reason: "malformed" });
       }
       const { email, password, totp, recoveryCode } = body;
+      const remote = isRemoteStaffRequest(c);
       if (/^[0-9]{6}$/.test(password)) {
+        if (remote) {
+          const changeRequired = await outside.check(() =>
+            checkTemporaryPassword(deps.db, {
+              email,
+              code: password,
+              keyRing: credentialKeyRing,
+              totp,
+              recoveryCode,
+            }),
+          );
+          if (!changeRequired) return refuseOutside(c);
+          return c.json({ changeRequired });
+        }
         const changeRequired = await checkTemporaryPassword(deps.db, {
           email,
           code: password,
@@ -85,19 +106,22 @@ export function mountManagementAccountRoutes(
           throw new AppError("password.invalid", {}, { reason: "temporary_password_invalid" });
         return c.json({ changeRequired });
       }
-      const finishAttempt = passwordThrottle.begin(email);
-      let session;
-      try {
+      const finishAttempt = remote ? undefined : passwordThrottle.begin(email);
+      const signIn = async () => {
         const checked = await checkManagerPassword(deps.db, { email }, password);
-        session = await withTransaction(deps.db, async (tx) => {
-          const opened = await loginManager(tx, {
+        return withTransaction(deps.db, async (tx) => {
+          const input = {
             email,
             password,
             totp,
             recoveryCode,
             totpKeyRing: credentialKeyRing,
             checked,
-          });
+          };
+          const opened = remote
+            ? await loginOutsideManager(tx, input)
+            : await loginManager(tx, input);
+          if (!opened) return null;
           // Deliberately in the sign-in's transaction: if this read throws, the sign-in fails with
           // it rather than leaving a session half open. Read only after the sign-in succeeded, so the
           // offer says nothing to an unauthenticated caller.
@@ -108,11 +132,18 @@ export function mountManagementAccountRoutes(
             }),
           };
         });
+      };
+      let session;
+      try {
+        session = await (remote ? outside.check(signIn) : signIn());
       } catch (error) {
-        finishAttempt(isAppError(error) && error.code === "password.invalid" ? "invalid" : "error");
+        finishAttempt?.(
+          isAppError(error) && error.code === "password.invalid" ? "invalid" : "error",
+        );
         throw error;
       }
-      finishAttempt("success");
+      if (!session) return refuseOutside(c);
+      finishAttempt?.("success");
       setManagementCookie(c, session.token, secureCookie(c));
       return c.json({ personId: session.personId, offerPasskey: session.offerPasskey });
     }),
@@ -163,30 +194,41 @@ export function mountManagementAccountRoutes(
         purpose?: unknown;
         password?: unknown;
         pin?: unknown;
+        totp?: unknown;
+        recoveryCode?: unknown;
         email?: unknown;
         code?: unknown;
       }>(c);
-      const { purpose, email, code, password, pin } = body;
+      const { purpose, email, code, password, pin, totp, recoveryCode } = body;
+      const remote = isRemoteStaffRequest(c);
       if (
         typeof email !== "string" ||
         typeof code !== "string" ||
         typeof password !== "string" ||
+        (totp !== undefined && typeof totp !== "string") ||
+        (recoveryCode !== undefined && typeof recoveryCode !== "string") ||
+        (remote && purpose !== "password_reset") ||
         (purpose !== "password_reset" && (purpose !== "invitation" || typeof pin !== "string"))
       ) {
+        if (remote) return refuseOutside(c);
         throw new AppError("account_action.invalid", {});
       }
 
-      completionRateLimiter.check(email.trim().toLowerCase());
+      if (!remote) completionRateLimiter.check(email.trim().toLowerCase());
       // The refusal deadline runs outside the database write lock.
       const refusalReady = delay(20);
       const credentials = { email, code, password, keyRing: credentialKeyRing };
-      const completion =
-        typeof pin === "string" && purpose === "invitation"
+      const completion = remote
+        ? await outside.check(() =>
+            completeDashboardPasswordReset(deps.db, { ...credentials, totp, recoveryCode }),
+          )
+        : typeof pin === "string" && purpose === "invitation"
           ? await withTransaction(deps.db, (tx) =>
               completeInvitationByCode(tx, { ...credentials, pin }),
             )
           : await completeDashboardPasswordReset(deps.db, credentials);
       if (completion === null) {
+        if (remote) return refuseOutside(c);
         await refusalReady;
         throw new AppError("account_action.invalid", {});
       }
