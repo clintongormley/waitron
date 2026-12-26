@@ -1617,3 +1617,14 @@ describe("the corrected receipt's print or email choice", () => {
     reveal.mockRestore();
   });
 });
+
+it("shows the amount being refunded in Basque", async () => {
+  setLocale("eu-ES");
+  const el = await mount();
+  expect(text(button(el, "[data-refund-continue]"))).toContain("50,00 €");
+  expect(text(root(el).querySelector("[data-refund-how-much] legend"))).not.toBe(
+    "How much to refund",
+  );
+  await pick(el, "part");
+  expect(field(el, "amount")?.label).toBe(t("bill_refund.amount"));
+});

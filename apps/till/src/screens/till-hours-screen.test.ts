@@ -1,3 +1,4 @@
+import { catalogues } from "../i18n/strings.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { mountWidget, cleanupWidgets } from "../widgets/test-helpers.js";
@@ -67,6 +68,12 @@ it.each([
   ["ca-ES", "Les meves hores", "Enrere", "Setmana"],
   ["ca-ES-valencia", "Les meues hores", "Arrere", "Setmana"],
   [
+    "eu-ES",
+    catalogues["eu-ES"]["hours.mine"]!,
+    catalogues["eu-ES"]["hours.back"]!,
+    catalogues["eu-ES"]["hours.week"]!,
+  ],
+  [
     "gl-ES",
     hoursViewGalician["hours.mine"],
     galicianHoursAndDrawer["hours.back"],
@@ -83,7 +90,7 @@ it.each([
     expect(root.querySelector("wt-top-bar")?.backLabel).toBe(back);
     expect(root.querySelector("wt-segmented-control")?.options.map(({ label }) => label)).toEqual([
       week,
-      "Mes",
+      locale === "eu-ES" ? catalogues["eu-ES"]["hours.month"] : "Mes",
     ]);
   },
 );

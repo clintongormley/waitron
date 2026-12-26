@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { LitElement, nothing } from "lit";
+import { catalogues } from "../i18n/strings.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { CashPayHost, cashCheck, cashPayStyles } from "./cash-pay.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
@@ -151,24 +152,24 @@ describe("CashPayHost's check of the cash chosen", () => {
     }
   });
 
-  it("shows the Cash screen and a short payment in Galician", async () => {
+  it.each(["gl-ES", "eu-ES"])("shows the Cash screen and a short payment in %s", async (locale) => {
     const previous = currentLocale();
-    setLocale("gl-ES");
+    setLocale(locale);
     try {
       const { el } = await mountWidget<CashHostTest>("cash-host-test", {});
       el.cash.open(undefined);
       await el.updateComplete;
       expect(el.shadowRoot!.querySelector("wt-amount-block [slot=label]")?.textContent).toBe(
-        t("bill_pay.quiet_amount"),
+        catalogues[locale]["bill_pay.quiet_amount"],
       );
       const amount = el.shadowRoot!.querySelector("[data-quiet-pay-amount]");
       expect(amount?.textContent?.replace(/\s/g, " ")).toBe("80,52 €");
       expect(el.shadowRoot!.querySelector(".cash-tiles")?.getAttribute("aria-label")).toBe(
-        t("bill_pay.tendered"),
+        catalogues[locale]["bill_pay.tendered"],
       );
       await typeCash(el, "50");
       await pressCashFoot(el);
-      expect(cashField(el)!.error).toBe(t("bill_pay.tendered_short"));
+      expect(cashField(el)!.error).toBe(catalogues[locale]["bill_pay.tendered_short"]);
     } finally {
       setLocale(previous);
     }

@@ -184,6 +184,28 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
       "No es pot fer seure ningú en esta taula fins que s’haja resolt. Deixa-la ací manté la taula al seu lloc fins que es torne a preparar la sala i permet fer-la servir de seguida.",
   },
   "eu-ES": {
+    "help.deferred_close":
+      "Kontua geroago, Waitronetik kanpo, ordainduko duen bezeroarentzat. Baieztatzean kontua behin betiko ixten da fakturarekin, beste ordainketarik erregistratu gabe. Aurretik egindako ordainketak mantentzen dira. Paneleko Salmentak eta diru-bilketa orrian aukeratu Deskargatu kontabilitaterako (XLSX). Kontu hauek berezko orrian agertzen dira.",
+    "help.payment":
+      "Aukeratu zenbateko bat, zati berdin bat, platerak edo falta den guztia. Mahai batean, «Banatu zati berdinetan» aukeran − eta + erabiliz ezartzen da mahaikide kopurua. Mostradorean, zenbatek ordaindu behar duten galdetzen da. Zati bat kobratu ondoren, jarraitu hurrengo mahaikidearekin.",
+    "help.give_money_back":
+      "Itzuli dirua mahaikideari plater batengatik, bestelako zenbateko batengatik edo soberan ordaindu duelako. Dena itzuli aurretik ixten baduzu, sakatu itzulketen zerrenda «Bilatu kontu edo tiket bat» atalaren goialdean eta aukeratu tiketa. Han ez badago, ireki berriro «Itzulketa» tiketean, gailu honetan.",
+    "help.floor.tables_map":
+      "Sakatu mahai libre bat mahaikideak esertzeko edo okupatutako bat eskaerara itzultzeko. Eduki mahaia sakatuta eta askatu xehetasunak ikusteko, edo arrastatu gaurko lekuz aldatzeko. «Hartu eskaera» edo «Begiratu mahaia» agertzen bada, sakatu «Atzeratu 5 min» xehetasunetan geroago itzultzeko. «Begiratu mahaia» agertzen bada, sakatu «Egiaztatuta» mahaikideak ikusi ondoren.",
+    "help.floor.tables_map_view":
+      "Sakatu okupatutako mahaia eskaerara itzultzeko. Eduki mahaia sakatuta eta askatu xehetasunak ikusteko. Eskaerarik bidali ez bada, «Hartu eskaera» agertzen da xehetasunetan.",
+    "help.floor.tables_list":
+      "Sakatu okupatutako mahaia eskaerara itzultzeko edo, eskaerak har baditzakezu, mahai libre bat mahaikideak esertzeko. «Garbitu mahaia» oharra duten mahaiek horretarako botoia dute, eta «Mugitu mahaia» oharra dutenek ere bai eskaerak har baditzakezu. Eskaerak har baditzakezu, sakatu «Atzeratu 5 min» «Hartu eskaera» edo «Begiratu mahaia» oharrean geroago itzultzeko, edo «Egiaztatuta» «Begiratu mahaia» oharrean mahaikideak ikusi ondoren.",
+    "help.floor.layout_due":
+      "«Eguneratu banaketa» sakatzean eremuko mahai libreak plano berrira mugitzen dira. Mahaikideak dituztenak edo garbitzeko daudenak lekuan geratzen dira libre egon arte. Orduan «Mugitu behar da» agertzen da. Kendu dituzun mahai libreak plano berriaren arabera itzultzen dira.",
+    "help.floor.needs_moving":
+      "Ezin da inor mahai honetan eseri hau erabaki arte. «Utzi hemen» sakatuta mahaia dagoen lekuan geratzen da hurrengo banaketara arte eta berehala erabil daiteke.",
+    "help.more.profile":
+      "Gailu hau baimendutako beste profil batera aldatzen du. Lehenik, aparkatu edo hustu uneko eskaera.",
+    "help.more.equipment":
+      "Aukeratu gailu honek non inprimatzen dituen tiketak, ordainagiriak eta fakturak, zein txartel-irakurgailu erabiltzen duen eta zein diru-tiradera irekitzen duen. Hautatu bakoitza zerrendan. Inprimagailuaren edo txartel-irakurgailuaren eranskailua ere eskanea dezakezu.",
+    "help.more.transfers":
+      "Beste sail bati uneko kontua hartzeko eskatzen dio eta beste sailek bidalitako kontuak erakusten dizkizu, onartu edo bazter ditzazun. Zure sailak du kontuaren ardura besteak onartu arte.",
     "help.menu.dishes":
       "Sakatu plater bat gehitzeko. Alergenoak eta dieta etiketak lehenago ikusteko, eduki platera sakatuta edo sakatu Maius+F10 haren gainean. Bilaketak eskaera egiteko erabil ditzakezun beste kartetako emaitzak ere erakusten ditu.",
     "help.order.send":

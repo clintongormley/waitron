@@ -139,6 +139,14 @@ Keep [Formats](../../../DESIGN.md#formats) and [Patterns](../../../DESIGN.md#pat
     product: 1800-2615
     tests: 95-245
     files:
+    - docs/superpowers/plans/2026-12-23-d-a2236-basque-screens.md
+    - apps/till/src/i18n/codes.test.ts
+    - packages/ui/src/i18n/bill-money-strings.ts
+    - packages/ui/src/i18n/bill-money-strings.test.ts
+    - packages/ui/src/i18n/booking-payment-strings.ts
+    - packages/ui/src/booking-payment-line.test.ts
+    - packages/ui/src/i18n/printer-detail.ts
+    - packages/ui/src/i18n/printer-detail.test.ts
     - scripts/staff-catalogues.test.ts
     - apps/till/src/i18n/strings.ts
     - apps/till/src/i18n/codes.ts
@@ -151,6 +159,7 @@ Keep [Formats](../../../DESIGN.md#formats) and [Patterns](../../../DESIGN.md#pat
     - apps/till/src/widgets/guest-bill.test.ts
     - apps/till/src/till-app-guest-bill.test.ts
     - apps/till/src/widgets/bill-refund-dialog.test.ts
+    - apps/till/src/widgets/give-back-dialog.test.ts
     - apps/till/src/screens/till-find-bill-screen.test.ts
     - apps/till/src/screens/till-hours-screen.test.ts
     - apps/till/src/screens/till-drawer-close.test.ts

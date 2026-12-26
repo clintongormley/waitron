@@ -2281,8 +2281,7 @@ it.each([
   ["ca-ES", "A SumUp ja consten 17,00\u00a0€ retornats."],
   ["ca-ES-valencia", "En SumUp ja consten 17,00\u00a0€ retornats."],
   ["gl-ES", "En SumUp xa constan devoltos 17,00\u00a0€."],
-  // Basque has no words of its own for it.
-  ["eu-ES", "SumUp shows 17,00\u00a0€ already refunded."],
+  ["eu-ES", "SumUp-en arabera, 17,00\u00a0€ itzuli dira dagoeneko."],
 ])("names what SumUp already refunded in %s", (locale, words) => {
   expect(codeMessage("tender.refunded_elsewhere", locale, { money: "17.00" })).toBe(words);
   expect(codeMessage("tender.refunded_elsewhere", locale)).toBe(
@@ -2294,4 +2293,28 @@ it("does not imply the other box's refund succeeded", () => {
   expect(codeMessage("tender.refunded_on_another_box", "en")).toBe(
     "Another box recorded a refund of this payment, so it cannot be refunded here.",
   );
+});
+
+it("identifies which document a Basque advance refusal names", () => {
+  for (const cashTakes of [true, false]) {
+    expect
+      .soft(codeMessage("advance.correction_open", "eu-ES", { cashTakes, invoiceNumber: "A/12" }))
+      .toContain("Aurrerakina A/12:");
+    expect
+      .soft(codeMessage("advance.correction_open", "eu-ES", { cashTakes }))
+      .toContain("Aurrerakina:");
+  }
+  for (const finalNotFullyPaid of [true, false]) {
+    expect
+      .soft(
+        codeMessage("advance.taken_off_final_invoice", "eu-ES", {
+          finalNotFullyPaid,
+          invoiceNumber: "F/24",
+        }),
+      )
+      .toContain("Kontuaren agiria F/24:");
+    expect
+      .soft(codeMessage("advance.taken_off_final_invoice", "eu-ES", { finalNotFullyPaid }))
+      .toContain("Kontuaren agiria:");
+  }
 });

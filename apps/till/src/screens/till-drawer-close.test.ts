@@ -4,7 +4,7 @@ import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import type { SavedDrawerCount } from "../api/drawer-api.js";
 import { NO_BOX_ANSWERING } from "../api/server-router.js";
 import { codeMessage } from "../i18n/codes.js";
-import { es } from "../i18n/strings.js";
+import { catalogues, es } from "../i18n/strings.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import {
   cleanupWidgets,
@@ -108,6 +108,11 @@ const words = (el: TillDrawerClose) => el.shadowRoot?.textContent ?? "";
 it.each([
   ["ca-ES", "Tanca el calaix", "Desa el recompte"],
   ["ca-ES-valencia", "Tanca el calaix", "Guarda el recompte"],
+  [
+    "eu-ES",
+    catalogues["eu-ES"]["drawer_close.heading"]!,
+    catalogues["eu-ES"]["drawer_close.save_count"]!,
+  ],
   [
     "gl-ES",
     galicianHoursAndDrawer["drawer_close.heading"],
