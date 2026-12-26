@@ -750,7 +750,7 @@ async function sendCloudMail(
       }
       submit = false;
     } catch (error) {
-      // Only local size checks throw before fetch. Never resubmit after a delivery attempt.
+      // The size sentinel is raised before fetch. Never resubmit after a delivery attempt.
       if (error !== emailRequestTooLarge || !submit) return { status: "unknown" };
       if (logo) logo = undefined;
       else if (issuerName) issuerName = undefined;

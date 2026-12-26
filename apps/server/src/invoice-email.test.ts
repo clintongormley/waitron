@@ -222,7 +222,15 @@ it("embeds a small logo beside the PDF and still sends without a readable image"
   expect(pixels.every((channel) => channel === 255)).toBe(true);
   expect(message.html).toContain('width="120" height="36"');
   const small = await sampleImage({ width: 100, height: 20, format: "png" });
-  const compact = await composeInvoiceEmail({ document: fixture, logo: { bytes: small, framing } });
+  const compact = await composeInvoiceEmail({
+    document: { ...fixture, result: { ...fixture.result, invoiceType: "F2" } },
+    logo: { bytes: small, framing },
+    cloud: { timeZone: "Europe/Madrid", expiresAt: "2026-12-29T12:00:00Z" },
+  });
+  expect(compact.staffNotice).toMatchObject({ pdf: { logo: compact.attachments?.[1]?.content } });
+  expect(compact.staffNotice?.class === "invoice" && compact.staffNotice.pdf).not.toHaveProperty(
+    "issuerName",
+  );
   expect(compact.html).toContain('width="108" height="28"');
   const fallback = await composeInvoiceEmail({
     document: fixture,

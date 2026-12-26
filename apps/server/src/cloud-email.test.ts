@@ -654,6 +654,12 @@ it("submits a signed 1 MiB invoice PDF and refuses a larger PDF before sending",
       proof: { length: logo.length, sha256: createHash("sha256").update(logo).digest("hex") },
       bytes: logo.toString("base64"),
     });
+    expect(
+      await f.client.sendEmail(branded, randomUUID(), {
+        ...payload,
+        facts: { ...payload.facts, invoiceNumber: "X".repeat(4096) },
+      }),
+    ).toMatchObject({ status: "rejected" });
     const room = 4096 - Buffer.byteLength(JSON.stringify(submit.mock.lastCall![0])) + 3;
     expect(await deliver(branded, named.issuerName, logo, "X".repeat(room + 1))).toEqual({
       privacy: named,
@@ -676,7 +682,10 @@ it("submits a signed 1 MiB invoice PDF and refuses a larger PDF before sending",
     expect(await deliver(branded, named.issuerName, Buffer.alloc(98305))).toEqual({
       privacy: named,
     });
-    expect(await deliver(branded, "Bad\nName")).toEqual({ privacy });
+    for (const invalid of ["Bad\nName", "A <B>", "A\u00adB", "X".repeat(201)]) {
+      expect(await deliver(branded, invalid)).toEqual({ privacy });
+    }
+    expect(await deliver(branded, named.issuerName, Buffer.alloc(0))).toEqual({ privacy: named });
   } finally {
     await f.close();
   }
