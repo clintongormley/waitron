@@ -98,7 +98,8 @@ replace the copy"). If the box restarts while the page is open, or the copy goes
 hour, the page's next clock step has the box read the file from the USB drive again by itself,
 under the same restore
 (`apps/setup/src/screens/recovery-copy.test.ts`, "stages again under the same restore event when
-the box no longer holds the staged copy").
+the box no longer holds the staged copy"). An uploaded file is read again in the same way only while
+the box still holds it: a restart forgets it, so upload it again.
 
 Confirm that the former seller is stopped and no parallel recovery is underway. Selecting a
 fresh name does not stop a copied or returning machine. Arrange recovery with the business's

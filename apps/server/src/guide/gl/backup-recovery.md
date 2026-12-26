@@ -60,9 +60,9 @@ Nun servidor novo podes aceptar o aviso do navegador e escoller **Incorpórate o
 
 **Engade un nodo réplica** incorpora este servidor ao principal e garda unha copia dos datos do restaurante. Cando remata de incorporarse, pode substituílo. Consulta [Traspasa o local a un servidor de reserva](servers.md#hand-over) e [Comeza aquí se fallou o servidor principal](servers.md#emergency). Un servidor novo non pode incorporarse a un principal que xa non está dispoñible. Nese caso, escolle unha opción de restauración.
 
-Para restaurar un ficheiro, conecta ao servidor a memoria USB ou a unidade que o contén. Escólleo en **Ficheiro de copia de seguridade** e escribe a súa chave mestra en **Chave mestra** ou escolle o paquete de recuperación que a contén.
+Para restaurar un ficheiro, escolle **Sube un ficheiro** e busca o ficheiro no móbil ou ordenador que estás a usar. Non peches a páxina ata que o ficheiro apareza como **Subido**, o primeiro da lista de **Ficheiro de copia de seguridade**. Tamén podes conectar ao servidor unha memoria USB ou unha unidade que conteña o ficheiro e escollelo na mesma lista. Un ficheiro de máis de 4 GB necesita unha memoria USB ou unha unidade. Despois, escribe a chave mestra do ficheiro en **Chave mestra** ou escolle o paquete de recuperación que a contén.
 
-Se tes unha copia programada no almacenamento fóra do servidor, entra na conta do teu provedor desde outro ordenador. Abre o cartafol que escolliches para as copias programadas e descarga nunha memoria USB o ficheiro máis recente cuxo nome comece por `waitron-` e remate en `.backup.enc`. Despois, restáurao como ficheiro.
+Se tes unha copia programada no almacenamento fóra do servidor, entra na conta do teu provedor desde o mesmo móbil ou ordenador. Abre o cartafol que escolliches para as copias programadas e descarga o ficheiro máis recente cuxo nome comece por `waitron-` e remate en `.backup.enc`. Despois, escolle **Sube un ficheiro** para envialo ao servidor.
 
 Para restaurar desde a localización das copias de seguridade, cubre **Nome do depósito**, **Rexión**, **Cartafol**, **Identificador da chave de acceso** e **Chave de acceso secreta** cos datos do teu provedor. Se o provedor é distinto de Amazon S3, introduce tamén o **Enderezo de almacenamento**. Introduce a **Chave mestra** da copia ou escolle o seu paquete de recuperación. Se o cartafol indicado non contén ningunha copia, **Revisa a copia** busca nos cartafoles que hai directamente dentro del. Se atopa varias copias, escolle o cartafol que usaba o servidor anterior e volve revisar a copia.
 
@@ -70,7 +70,7 @@ Para Waitron Cloud, escolle **Inicia a recuperación desde Cloud**, introduce o 
 
 Escolle un servidor con espazo libre suficiente para a base de datos recuperada e para as copias temporais necesarias para abrir a copia de seguridade.
 
-Cando restaures un ficheiro de copia, mantén aberta esta páxina mentres o servidor o copia da memoria. Se pechas a páxina antes de que remate, o servidor deixa de copiar e non restaura nada. Abre a páxina e volve restaurar.
+Cando restaures desde unha memoria USB ou unha unidade, mantén aberta esta páxina mentres o servidor copia o ficheiro. Se pechas a páxina antes de que remate, o servidor deixa de copiar e non restaura nada. Abre a páxina e volve restaurar.
 
 Despois escolle **Revisa a copia**. A páxina amosa o local, a empresa, a data da copia e o seu **Modo**, **En vivo** ou **Preparación ou demostración**. **Máis sobre esta copia** amosa o resto. O servidor restaurado funciona nese modo. Comproba eses datos antes de continuar. Mantén separados os contornos de produción e preprodución. Se o manifesto está danado ou incompleto, escolle outra copia completa. Se o formato non é compatible, instala unha versión de Waitron que o admita antes de volver intentalo.
 

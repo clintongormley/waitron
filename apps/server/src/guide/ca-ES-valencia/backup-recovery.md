@@ -140,13 +140,15 @@ servir Amazon S3, indica també l’adreça d’emmagatzematge. Escriu la **Clau
 recuperació. Si a la carpeta no hi ha cap còpia, **Revisa la còpia** busca a les subcarpetes del primer nivell. Si en
 troba diverses, tria la carpeta que feia servir el servidor anterior i torna a revisar la còpia.
 
-Per a un fitxer, tria **Restaura des d’una còpia de seguretat**. Connecta al servidor la memòria USB o la unitat que
-conté el fitxer. Tria’l a **Fitxer de còpia de seguretat**. Escriu la clau a **Clau mestra** o tria el paquet de
-recuperació que la conté.
+Per a un fitxer, tria **Restaura des d’una còpia de seguretat**. Prem **Puja un fitxer** i tria el fitxer al
+telèfon o a l’ordinador que fas servir. No tanques la pàgina fins que el fitxer aparega com a **Pujat**, el primer de la
+llista de **Fitxer de còpia de seguretat**. També pots connectar al servidor una memòria USB o una unitat que
+continga el fitxer i triar-lo a la mateixa llista. Un fitxer de més de 4 GB necessita una memòria USB o una unitat.
+Després, escriu la clau mestra del fitxer a **Clau mestra** o tria el paquet de recuperació que la conté.
 
-Si tens una còpia programada a l’emmagatzematge fora del servidor, entra al compte del proveïdor des d’un altre ordinador. Obri la
-carpeta que vas triar per a les còpies programades i baixa a una memòria USB el fitxer més recent amb un nom que
-comence per `waitron-` i acabe en `.backup.enc`. Després, restaura’l com a fitxer.
+Si tens una còpia programada a l’emmagatzematge fora del servidor, entra al compte del proveïdor des del mateix telèfon o ordinador. Obri la
+carpeta que vas triar per a les còpies programades i baixa el fitxer més recent amb un nom que
+comence per `waitron-` i acabe en `.backup.enc`. Després, prem **Puja un fitxer** per enviar-lo al servidor.
 
 Per a Waitron Cloud, tria **Restaura des d’una còpia de seguretat** i després **Restaura des de Waitron Cloud**. Tria
 **Inicia la recuperació de Cloud**. Amb **Obri Waitron Cloud**, introduïx al compte de Waitron Cloud el codi que
@@ -166,7 +168,7 @@ que ja no hi és. En este cas, tria una opció de restauració.
 Tria un servidor amb prou espai lliure al disc per a la base de dades recuperada i les còpies temporals necessàries
 per obrir la còpia de seguretat.
 
-Si restaures un fitxer, mantín la pàgina oberta mentre el servidor el copia de la memòria USB. Si es tanca abans
+Si restaures des d’una memòria USB o una unitat, mantín la pàgina oberta mentre el servidor copia el fitxer. Si es tanca abans
 d’acabar, el servidor deixa de copiar i no restaura res. Torna a obrir la pàgina i repetix la restauració.
 
 Tria **Revisa la còpia**. Comprova el local, l’empresa, la data i l’hora de la còpia i el **Mode** abans de continuar.

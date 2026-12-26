@@ -132,6 +132,9 @@ files:
 - docs/*
 
 ## PR 2: the upload (branch `feat/c-a2323-upload`; the owner lands it, and its description says so)
+
+**26 December 2026, as built:** the page sends the file as a raw body to `POST /setup-api/recovery/upload?name=…`, and `GET` on the same address says which file the box holds. The 120 seconds in point 6 count as silent when under 65,536 more bytes arrive. Up to the build's commit `7c02ef6ff7` the branch adds 875 lines outside test files and test helpers and 1,269 inside them, against the numbers under "Land-check" below.
+
 1. **"Upload a file"** sits beside **Look again**, under the stick's list. The page checks the size and the first five bytes before sending anything; the box checks both again by itself.
 2. **Sent once, then a row in the list,** marked "Uploaded". From there **nothing differs from a stick**: the master key, the check page, the old box, a newer live backup, the identity. All of those read the opened file (read).
 3. **It does not depend on the stick.** The list today comes only from the box's USB reader, and when that fails the page shows only its refusal (`setup-drive-routes.ts:35-47`). The uploaded file has its own source: it is shown and can be restored whatever the USB reader answers. It becomes the chosen row when it arrives, even if a stick's file was chosen, and **Look again** does not drop it. **The emergency switch** uses the same list, so the button is off there: it keeps the stick only.
