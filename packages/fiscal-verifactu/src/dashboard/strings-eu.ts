@@ -240,8 +240,6 @@ export const eu: Record<AeatCertificateKey, string> = {
   "fiscal_filing.cases.none": "Ez dago erabakirik behar duen kasurik.",
   "fiscal_filing.case_unavailable": "Bidalketa-kasu hau jada ez dago erabilgarri.",
   "fiscal_filing.cases.bounded": "Azken {shown} kasuak, {total} guztira",
-  "fiscal_filing.cases.future_date":
-    "Waitronek zuzendu ditzake etorkizuneko data izateagatik AEATk baztertutako fakturak eta zuzenketak. Faktura bada, zuk adieraziko duzu salmenta benetan noiz egin zen.",
   "fiscal_filing.cases.range": "{from}–{to}, {total} guztira",
   "fiscal_filing.cases.previous": "Aurreko orria",
   "fiscal_filing.cases.next": "Hurrengo orria",
