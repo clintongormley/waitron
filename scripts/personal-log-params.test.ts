@@ -53,11 +53,13 @@ const REVIEWED_TYPES: ReadonlyMap<string, string> = new Map([
     "FacturaParams",
     "an invoice as AEAT names it: idEmisorFactura, which is on the list, number and date",
   ],
+  ["GoLiveRefusal", "an enum of why going live is refused; no person"],
   ["JoinLimit", "an enum of which join limit was reached: address, network, listed or recent"],
   [
     "LateSendStation",
     "a prep station that stopped taking orders: its id and name, a time, menu item and order line ids; no person",
   ],
+  ["LiveCheck", "an enum of the check a new live restaurant failed; no person"],
   [
     "LineaParams",
     "inherits idEmisorFactura, on the list, from FacturaParams (packages/fiscal-verifactu/src/errors.ts:15); adds AEAT's reply codes and message",

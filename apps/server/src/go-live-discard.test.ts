@@ -17,6 +17,7 @@ let stateDir: string;
 let folder: string;
 let deps: Omit<Parameters<typeof discardLive>[0], "writeDiskMasterSlot">;
 const log = vi.fn();
+const stays = (errorCode: string) => [["warn", "go_live.disk_slot_retire_failed", { errorCode }]];
 
 beforeEach(async () => {
   await practiceVenue(source);
@@ -34,9 +35,7 @@ it("the host does not answer: the folder is still deleted, and the log says that
   const writeDiskMasterSlot = () => Promise.reject(new AppError("box_host.busy", {}));
   await discardLive({ ...deps, writeDiskMasterSlot });
   expect(existsSync(folder)).toBe(false);
-  expect(log.mock.calls).toEqual([
-    ["warn", "go_live.disk_slot_retire_failed", { errorCode: "box_host.busy" }],
-  ]);
+  expect(log.mock.calls).toEqual(stays("box_host.busy"));
 });
 
 it("a practice box that saved no recovery pack has no key to name: nothing is asked, and the log says so", async () => {
@@ -44,9 +43,7 @@ it("a practice box that saved no recovery pack has no key to name: nothing is as
   await discardLive({ ...deps, writeDiskMasterSlot });
   expect(writeDiskMasterSlot).not.toHaveBeenCalled();
   expect(existsSync(folder)).toBe(false);
-  expect(log.mock.calls).toEqual([
-    ["warn", "go_live.disk_slot_retire_failed", { errorCode: "no_key" }],
-  ]);
+  expect(log.mock.calls).toEqual(stays("no_key"));
 });
 
 it("deletes nothing through a scratch folder that is a link", async () => {
