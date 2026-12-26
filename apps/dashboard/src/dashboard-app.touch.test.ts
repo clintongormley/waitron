@@ -115,7 +115,8 @@ it.each<[number, number, "capped" | "page", number]>([
   "at %i×%i Structure native drags follow %s scrolling and leave the other container still",
   async (width, height, mode, wholeRows) => {
     await page.viewport(width, height);
-    // Mobile Chromium can carry zoom across resizes and pan the viewport instead of the list.
+    // Widening the viewport can leave mobile Chromium zoomed in, so a drag pans the zoomed view
+    // instead of the list.
     await cdp().send("Emulation.setPageScaleFactor", { pageScaleFactor: 1 });
     history.replaceState(null, "", "/menus/menu/menu-lunch/view/structure");
     const products = Array.from({ length: 40 }, (_, index) => ({
