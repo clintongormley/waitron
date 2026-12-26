@@ -3914,25 +3914,41 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   choice for all (Recommended)"; the printed label, `mockups/2026-12-22-online-ordering/` `s1` 1.
   Spec: `2026-12-24-a2373-table-codes-design.md`, which replaces `d2`. The owner turned the window
   down on 24 Dec 2026: "there is no way to turn it on. and why does it have a print codes button if
-  it is off?" The page is built in two parts. **On their own**, the device that accepts orders and
-  the "In every zone" card (phone payment and the two limits) are drawn but not built yet. The page
-  lists the zones under "Orders from phones", with no column chooser. A phone row ends in On, Off or
-  what is missing, and its grey line gives the choice. A zone's window offers **Off** and **Once a
-  waiter seats them**; while Off is chosen it says "Codes on these tables only open the menu." A
-  zone that cannot be on yet says why, with the hollow dot: "Needs Cloud", with the choice in small
-  grey, "Paid before sending" or "No tables". The window of a zone paid before sending has one
-  sentence, Back, and **Change how [zone] is paid** in teal. A zone that is off and has no tables
-  opens its floor plan; one that is on keeps its own window, so it can always be turned off (the
-  watcher, 24 Dec 2026 17:05; not an owner decision). With no zones, the list says "No zones yet."
-  above **Departments and zones** (no frame; lane P's read, not an owner decision). **Print codes…**
-  is the page's teal button once a zone is on, and prints only zones that are on. With no online
+  it is off?" The "In every zone" card (phone payment and the two limits) and "Order and pay from
+  your phone" on the label are drawn but not built yet. The page lists the zones under "Orders from
+  phones", with no column chooser. Once a zone is on, a third column, **Orders to accept**, names
+  the device or "Any till, alert after 90 seconds", with "—" for a zone that is not on. A phone row
+  ends in On, Off or what is missing, and its grey line gives the choice and "Orders to accept:
+  Counter till". A zone's window offers **Off**, **On their own** and **Once a waiter seats them**;
+  while Off is chosen it says "Codes on these tables only open the menu." The other two show a
+  required list of devices, each with its profile's name under it and Any till last: "First orders
+  are accepted on" for On their own, "Very large orders are accepted on" for Once a waiter seats
+  them. A zone being turned on starts on the device it kept, else the one all the other zones that
+  are on use, else the only one offered. Failing those, Once a waiter seats them starts on Any till
+  when no other zone that is on has a device (lane P's design pass, passed on by the watcher, 25 Dec
+  2026 23:22; not an owner decision); otherwise the list is empty. On their own never starts on Any
+  till, unless the zone is already on that way. Saving with none chosen says "Choose where orders
+  are accepted." under the list (no frame). A zone that cannot be on yet says why, with the hollow
+  dot: "Needs Cloud", with the choice in small grey, "Paid before sending" or "No tables". The
+  window of a zone paid before sending has one sentence, Back, and **Change how [zone] is paid** in
+  teal; Save or Cancel there returns to the zone's window (lane P's design pass, passed on by the
+  watcher, 25 Dec 2026 23:22; not an owner decision). A zone that is off and has no tables opens its
+  floor plan; one that is on keeps its own window, so it can always be turned off (the watcher, 24
+  Dec 2026 17:05; not an owner decision). With no zones, the list says "No zones yet." above
+  **Departments and zones** (no frame; lane P's read, not an owner decision). **Print codes…** is
+  the page's teal button once a zone is on, and prints only zones that are on. With no online
   address, "To print the codes" and **Connect to Cloud**, or **Cloud services** once connected,
   stand in its place from the first visit, and **Replace all codes…** is not offered. **Replace all
   codes…** asks first, with Cancel and a red button: "Every code already printed will stop
-  working.", then "This can't be undone." in bold. A sheet prints the tables on the floor or linked
-  to a plan, never deleted ones, two labels to a row in number order with 4 mm of space inside each
-  label's edge. Each has the venue's name, the code, the table's name at twice the venue name's
-  size, and "Order from your phone" until guests can pay. That line is in the restaurant's main menu
+  working.", then "This can't be undone." in bold. After something has printed, the Print window's
+  way out says **Close** instead of Cancel. An A4 sheet prints the tables on the floor or linked to
+  a plan, never deleted ones, two labels to a row in number order with 4 mm of space inside each
+  label's edge. A thin grey line just inside each edge shows where to cut, and labels in a row are
+  equally tall (`labels-cut` in `~/waitron-campaign-p/designs/a2373/`, which draws the line outside
+  the edge). (Close, A4 and the line: lane P's design pass, passed on by the watcher, 25 Dec 2026
+  23:22; the line inside the edge and the equal heights: lane A, lane P's read; not owner
+  decisions.) Each has the venue's name, the code, the table's name at twice the venue name's size,
+  and "Order from your phone" until guests can pay. That line is in the restaurant's main menu
   language, never the language of whoever prints (the watcher, 23 Dec 2026 11:17; not an owner
   decision), and in English where Waitron has no words in that language, as on the guest's menu.
   Printing again gives the same codes. While guests can order in a zone, turning on Pay before
@@ -3940,7 +3956,7 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   phones in this zone." Switching a zone to counter service sets its ordering to Off (the watcher,
   23 Dec 2026 17:09; not an owner decision). The page stays hidden until guests can order (the
   watcher, 23 Dec 2026 10:13, of the window it replaces; not an owner decision). (The label built in
-  #6977; the page's first part in #7114.)
+  #6977; the page's first part in #7114; On their own, the device and the cutting lines in #7295.)
 - **Staff roles:** `mockups/2026-12-01-staff-roles-works-in/` `list-desktop`,
   `dialog-no-places`. Spec: `2026-12-01-staff-roles-works-in.md`. Approved 1 Dec. Set aside:
   `list-390`; on a phone, Staff roles, Access roles and the Stations tab of Prep stations follow
