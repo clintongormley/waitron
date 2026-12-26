@@ -3,7 +3,7 @@ import * as collection from "./found-bill-refresh.js";
 import { closedBillHistory } from "../widgets/bill-payments-list.js";
 import { rememberFailedCard } from "../state/counter-owed.js";
 import { isOrderGone } from "../state/counter-copies-read.js";
-import { withinLimit } from "../state/write-answer.js";
+import { definitelyRefused, withinLimit } from "../state/write-answer.js";
 import { TABLE_REQUEST_LIMIT_MS } from "../state/draft-request.js";
 import type { FloorZone } from "../api/floor-api.js";
 import type { BillLookupRow } from "../api/find-bill-api.js";
@@ -38,6 +38,7 @@ import type { BillRow, TransactionOpen } from "../api/find-bill-types.js";
 import type { TransactionReceipt } from "../api/payments-api.js";
 import type { DeviceEquipment, EquipmentChange } from "../api/device-session-api.js";
 import type { CapabilityFlag } from "../layout.js";
+import type { StringKey } from "../i18n/strings.js";
 import type { CounterError } from "../state/counter-error.js";
 import type { Drill, WholePayment } from "../state/till-app-types.js";
 import type { TillNavigation } from "../till-navigation.js";
@@ -569,6 +570,7 @@ export class FoundBillOpening {
   async onFindBillOpen(
     workingOrderId: string,
     reopened?: { paid: boolean } | "after-payment",
+    unanswered?: StringKey,
   ): Promise<void> {
     const h = this.host;
     if (h.drill?.kind !== "find-bill" || h.findBillBusy()) return;
@@ -582,17 +584,20 @@ export class FoundBillOpening {
       );
       return;
     }
-    await this.#openBill(workingOrderId, stop, reopened);
+    await this.#openBill(workingOrderId, stop, reopened, undefined, undefined, unanswered);
   }
 
+  /** `unanswered` is the sentence for an earlier change to this bill that got no answer. */
   async #openBill(
     workingOrderId: string,
     signal: AbortSignal,
     reopened?: { paid: boolean },
     paymentRead?: AbortSignal,
     recorded?: RecordedCard,
+    unanswered?: StringKey,
   ) {
     const h = this.host;
+    const sayUnanswered = () => unanswered && h.setErrorKey(unanswered);
     const session = h.operatorSession();
     const api = h.api();
     const visit = this.visit;
@@ -638,6 +643,10 @@ export class FoundBillOpening {
       try {
         row = await collection.readFoundBill(h, workingOrderId, paymentRead ?? signal);
       } catch (error) {
+        if (unanswered && !definitelyRefused(error)) {
+          if (current()) sayUnanswered();
+          return;
+        }
         if (!recorded || !isOrderGone(error)) throw error;
         if (!current()) return;
         if (recorded.refusal === "server.internal") return await showPaid();
@@ -662,6 +671,7 @@ export class FoundBillOpening {
             )
           : [];
       if (!current()) return;
+      if (row.state !== "paid-not-handed-over") sayUnanswered();
       const presentedWithoutCounter =
         !this.#canLoadFoundCounterBill() && row.orderStatus === "placed" && row.partyId === null;
       if (
@@ -675,6 +685,10 @@ export class FoundBillOpening {
         const held = pending !== undefined || h.paymentChecks().billPaymentHeld(row.workingOrderId);
         if (!held && h.paymentsPaused()) return;
         this.showCollection(row, restored, recorded);
+        if (unanswered) {
+          h.setErrorKey(undefined);
+          h.setFindBillError(unanswered);
+        }
         h.setFindingBill(true);
         return h.navigation().openPay(row.workingOrderId, "counter");
       }

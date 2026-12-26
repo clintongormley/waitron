@@ -102,7 +102,7 @@ interface DeferredCloseOptions extends DeviceSheetSource {
   closeBillPaying(): void;
   openPresented(billId: string): Promise<void>;
   closePresented(id: number): void;
-  reopenFound(billId: string): Promise<void>;
+  reopenFound(billId: string, unanswered?: StringKey): Promise<void>;
   flushDraft(): Promise<boolean>;
   loadPartyBills(): Promise<ReadBills>;
   onTableClosed(partyId: string, visit: number, sent: Sent): Promise<void>;
@@ -125,7 +125,7 @@ export class TillDeferredClose {
     open: (open) => this.#openDeferred(open),
     session: () => this.options.session(),
     show: (ticket, open) => this.#showDeferredTicket(ticket, open),
-    reopen: (billId) => this.options.reopenFound(billId),
+    reopen: (billId, unanswered) => this.options.reopenFound(billId, unanswered),
     say: (error) => this.options.say(error),
   });
 
@@ -445,9 +445,10 @@ export class TillDeferredClose {
           if (!definitelyRefused(error)) {
             this.#dropDeferred(id);
             if (!send.live()) return;
-            if (counter) await this.#rereadCounterDeferred(open, send);
-            else await this.options.reopenFound(billId);
-            if (send.same()) this.options.say("bill_pay.invoice_unanswered");
+            const unanswered = "bill_pay.invoice_unanswered";
+            if (!counter) return await this.#foundDeferred.reopen(open, send, unanswered);
+            await this.#rereadCounterDeferred(open, send);
+            if (send.same()) this.options.say(unanswered);
             return;
           }
           this.#setDeferred(id, { busy: false, refusal: invoiceRefusalOf(error).message });
