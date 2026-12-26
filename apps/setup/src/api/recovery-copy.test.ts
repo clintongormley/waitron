@@ -98,7 +98,9 @@ it("finds backups before the key and reviews the exact downloaded copy", async (
     .mockResolvedValueOnce(Response.json({ sourceId: "reviewed" }));
   const api = new SetupApi("/box", transport);
   const signal = new AbortController().signal;
-  expect(await api.findStorageBackups(bucket, signal)).toEqual(found);
+  const result = await api.findStorageBackups(bucket, signal);
+  expect(result).toEqual({ ...found, selected: file });
+  expect(result.selected).toBe(result.backups[0]);
   const progress = vi.fn();
   const choice = await api.downloadStorageBackup(bucket, file, signal, progress);
   expect(progress).toHaveBeenCalledWith(12, 24);
@@ -131,4 +133,23 @@ it.each([
       vi.fn(),
     ),
   ).rejects.toMatchObject({ code });
+});
+
+it("only preselects the newest dated backup in a complete search for one box", async () => {
+  const live = { kind: "live", prefix: "venue", nodeId: "box", takenAt: "2026-12-01" };
+  const file = { ...live, kind: "file", takenAt: "2026-11-30", key: "archive", size: 24 };
+  for (const [backups, incomplete, selected] of [
+    [[live, file], false, live],
+    [[live, file], true, undefined],
+    [[{ ...live, takenAt: null }, file], false, undefined],
+    [[live, { ...file, nodeId: "other" }], false, undefined],
+    [[], false, undefined],
+  ] as const) {
+    const api = new SetupApi("", async () => Response.json({ backups, incomplete }));
+    const result = await api.findStorageBackups(
+      REVIEWED_BUCKET.bucket,
+      new AbortController().signal,
+    );
+    expect(result.selected).toEqual(selected);
+  }
 });

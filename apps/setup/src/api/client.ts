@@ -848,11 +848,18 @@ export class SetupApi {
     return this.#request("/setup-api/recovery/source-check", "POST", { source });
   }
 
-  findStorageBackups(
-    bucket: RecoveryBucket,
-    signal: AbortSignal,
-  ): Promise<{ backups: StorageBackup[]; incomplete: boolean }> {
-    return this.#request("/setup-api/recovery/storage", "POST", { bucket }, {}, signal);
+  async findStorageBackups(bucket: RecoveryBucket, signal: AbortSignal) {
+    const { backups, incomplete } = await this.#request<{
+      backups: StorageBackup[];
+      incomplete: boolean;
+    }>("/setup-api/recovery/storage", "POST", { bucket }, {}, signal);
+    const newest = backups[0];
+    const selected =
+      !incomplete &&
+      backups.every((copy) => copy.takenAt !== null && copy.nodeId === newest?.nodeId)
+        ? newest
+        : undefined;
+    return { backups, incomplete, selected };
   }
 
   async downloadStorageBackup(
