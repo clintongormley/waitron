@@ -6,6 +6,7 @@ import { timeEntries } from "./schema/time-entries.js";
 import { tipRules, tipMembers } from "./schema/tip-sharing.js";
 import {
   changeTipChoice,
+  tipChoiceOn,
   endTipMembership,
   type TipChoice,
   type TipHistory,
@@ -100,5 +101,22 @@ export async function leaveTipLists(tx: Transaction, personId: string, at = new 
   for (const member of open) {
     const before = { rules: [], members: [member] };
     await writeMembers(tx, member.departmentId, before, endTipMembership(before, today, personId));
+  }
+}
+
+export async function joinTipLists(
+  tx: Transaction,
+  personId: string,
+  departmentIds: readonly string[],
+) {
+  const today = businessDayAt(await readVenueClock(tx), new Date());
+  const options = await tipOptions(tx);
+  for (const departmentId of new Set(departmentIds)) {
+    if (
+      !options?.departments.some(({ id }) => id === departmentId) ||
+      !tipChoiceOn(await readTipHistory(tx, departmentId), today)
+    )
+      throw new AppError("management.request_invalid", { field: "tipDepartmentIds" });
+    await tx.insert(tipMembers).values({ departmentId, personId, from: today });
   }
 }

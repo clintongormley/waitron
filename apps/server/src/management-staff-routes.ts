@@ -1,4 +1,4 @@
-import { leaveTipLists } from "@waitron/workforce";
+import { joinTipLists, leaveTipLists } from "@waitron/workforce";
 import { type Transaction, withTransaction } from "@waitron/db";
 import {
   queueInvitation,
@@ -153,6 +153,7 @@ export function mountManagementStaffRoutes(
         lastNames?: string;
         telephone?: string | null;
         roleIds?: unknown;
+        tipDepartmentIds?: unknown;
         email?: string;
       }>(c);
       if (
@@ -172,7 +173,16 @@ export function mountManagementStaffRoutes(
       if (typeof body.email !== "string") {
         throw new AppError("management.request_invalid", { field: "email" });
       }
-      const { displayName, firstNames, lastNames, telephone = null, email } = body;
+      const {
+        displayName,
+        firstNames,
+        lastNames,
+        telephone = null,
+        email,
+        tipDepartmentIds = [],
+      } = body;
+      if (!Array.isArray(tipDepartmentIds) || tipDepartmentIds.some((id) => typeof id !== "string"))
+        throw new AppError("management.request_invalid", { field: "tipDepartmentIds" });
 
       const { created, delivery } = await withTransaction(deps.db, async (tx) => {
         await authorizeManager(tx, { managementSessionId: sessionId, permission: "person.admin" });
@@ -187,6 +197,13 @@ export function mountManagementStaffRoutes(
           roleIds: body.roleIds as string[],
           email,
         });
+        if (tipDepartmentIds.length) {
+          await authorizeManager(tx, {
+            managementSessionId: sessionId,
+            permission: "venue.configure",
+          });
+          await joinTipLists(tx, created.id, tipDepartmentIds);
+        }
         const delivery = await queueInvitationAnswer(tx, deps, {
           managementSessionId: sessionId,
           personId: created.id,

@@ -12,8 +12,9 @@ import {
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { registerModulePermissions } from "@waitron/identity";
 import { seedPersons, setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
-import { seedVenue } from "@waitron/db/testing/seed.js";
-import { WORKFORCE_MIGRATIONS } from "@waitron/workforce";
+import { seedNode, seedVenue } from "@waitron/db/testing/seed.js";
+import { jobOrigin } from "@waitron/shared";
+import { WorkforceBackend, WORKFORCE_MIGRATIONS } from "@waitron/workforce";
 import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { expect, it, vi } from "vitest";
@@ -203,6 +204,7 @@ it("a Manager with person.admin can invite someone new without person.email", as
       .from(persons)
       .where(eq(persons.email, "new@example.test")),
   ).toEqual([{ email: "new@example.test", status: "pending" }]);
+  expect(await suite.db.all(sql`select * from tip_members`)).toEqual([]);
 });
 
 it("the membership route cannot demote the last usable Admin", async () => {
@@ -405,3 +407,66 @@ it.each(["status", "deactivate"] as const)(
     }
   },
 );
+
+it("adds an invitee to chosen tip lists from today only with venue.configure", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    vi.setSystemTime(new Date("2026-12-10T01:00:00Z"));
+    await seedVenue(suite.db, { timeZone: "Europe/Madrid", dayCutover: "05:00" });
+    const f = await fixture("email", "waiter");
+    const nodeId = await seedNode(suite.db);
+    await withTransaction(suite.db, (tx) =>
+      new WorkforceBackend().clockIn(tx, {
+        nodeId,
+        personId: f.target.id,
+        offsetMinutes: 60,
+        origin: jobOrigin("dashboard"),
+        at: "2026-12-09T10:00:00Z",
+      }),
+    );
+    const [bar, deli] = await suite.db
+      .insert(departments)
+      .values([
+        { name: "Bar", tradingName: "Main" },
+        { name: "Deli", tradingName: "Main" },
+      ])
+      .returning();
+    await suite.db.run(sql`insert into tip_rules (department_id, starts_on, method)
+      values (${bar!.id}, '2026-12-01', 'hours')`);
+    const builtIns = await suite.db.select().from(roles);
+    const manager = builtIns.find((r) => r.builtInKey === "manager")!;
+    const invite = (tipDepartmentIds: unknown) =>
+      f.send("/management-api/staff", "POST", {
+        displayName: "New starter",
+        firstNames: "New",
+        lastNames: "Starter",
+        email: "new@example.test",
+        roleIds: [builtIns.find((r) => r.builtInKey === "staff")!.id],
+        tipDepartmentIds,
+      });
+    await suite.db
+      .update(roles)
+      .set({ permissions: manager.permissions.filter((p) => p !== "venue.configure") })
+      .where(eq(roles.id, manager.id));
+    expect(await (await invite([bar!.id])).json()).toMatchObject({
+      error: { code: "authorization.not_permitted", params: { permission: "venue.configure" } },
+    });
+    await suite.db
+      .update(roles)
+      .set({ permissions: manager.permissions })
+      .where(eq(roles.id, manager.id));
+    for (const invalid of [null, [1], [bar!.id, deli!.id]]) {
+      expect(await (await invite(invalid)).json()).toMatchObject({
+        error: { code: "management.request_invalid", params: { field: "tipDepartmentIds" } },
+      });
+    }
+    const response = await invite([bar!.id]);
+    expect(response.status).toBe(201);
+    const { id } = (await response.json()) as { id: string };
+    expect(await suite.db.all(sql`select * from tip_members`)).toEqual([
+      { department_id: bar!.id, person_id: id, starts_on: "2026-12-09", ends_before: null },
+    ]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
