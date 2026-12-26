@@ -189,6 +189,8 @@ state, each load of the decoder file the page recorded and each request the refu
 caught, with how its refusal ended. On the next sighting keep the job log and read that message
 before retrying.
 Since A1680, the shared refusal command waits for a round trip to the test frame after adding the route.
+On 26 December, six fresh Chromium runs passed on `cce6e22a59` in Linux with a 1.5 CPU limit.
+None triggered #4523’s diagnostic, so the cause of the missing event remains unknown.
 
 **The Rota month's day-box placement cases fail most local runs of their file:
 `packages/staffing/src/dashboard/staffing-month.test.ts`, "the day box › kept inside the window
@@ -200,7 +202,8 @@ in six as well. Other sessions' browser tests were running on the same Mac. On 1
 the second case failed in Lane D’s local staffing coverage run with A2104’s tests
 (`62f74d9bd1`). At line 1150, before the new read, `clearOfTheDay` was false. The other
 four placement checks passed. No CI sighting is recorded yet.
-Finding what the placement waits on before it measures is the next step.
+[#6490](https://github.com/clintongormley/waitron/pull/6490) measured the box moving after two frames and now waits for all five placement checks together.
+On 26 December all 83 tests passed in each of three Linux runs at 1.5 CPUs on `cce6e22a59`.
 
 **The till's handheld case "at 844 × 390 keeps the selected room map and the bar in place while
 jobs scroll" fails now and then: `apps/till/src/till-app-device-zones.test.ts`** (added by
@@ -226,8 +229,7 @@ case passed 3 of 3 runs, and the rerun of the failed job passed. The job log is 
 `~/waitron-campaign-c/receipts/a1858-stream-supervisor-flake-20261204/`. A second CI sighting
 makes it a root-cause item.
 
-**Two row-opening cases from #5094 still need investigation.** The first failed on PR #5034, the
-second on PR #5204; neither PR changed the screens' product files.
+**The payment reader row failed to open on PR #5034.** See #5094.
 
 - Payments readers table, "hands focus back to the clicked row's button when the dialog closes, in
   a browser that does not focus a clicked button" (`apps/dashboard/src/screens/payments-screen.test.ts`):
@@ -235,12 +237,8 @@ second on PR #5204; neither PR changed the screens' product files.
   `test-dashboard (4)`, job `145017033783`, head `7d10144c03`, `expected null not to be null` at
   line 2366 after the row click and one `flush`. Locally the case's group of four passed in each of
   three runs on the same head. Log: `~/waitron-campaign-c/receipts/a1802-1-ci-payments-row-click-20261204/`.
-- Options editor, "opens an option from the rest of its row, including …"
-  (`apps/dashboard/src/widgets/option-list-form.test.ts:820`): run
-  [47452927403](https://github.com/clintongormley/waitron/actions/runs/47452927403) attempt 1,
-  `test-dashboard (2)`, job `145460735021`, head `8434489597`, `expected false to be true` on
-  `editor(el).open` after a key press on the row. Locally it passed 3 of 3 runs; the rerun of the
-  failed job passed. Log: `~/waitron-campaign-c/receipts/a1869-ci-option-list-row-20261205/`.
+  On 26 December the case passed with `--repeats=19` in Linux at 1.5 CPUs on `cce6e22a59`.
+  The cause of the missing editor after the click remains unknown.
 
 ## Server shard 2 stalled once on a hosted runner (PR #2664, 2026-11-09)
 
