@@ -262,7 +262,7 @@ it.each([
   expect(await states()).toEqual([{ estado: "pendiente" }]);
 });
 
-it("logs how many unread records name no invoice, and why each was not read", async () => {
+it("logs how many unread records name no invoice, naming at most 20 reasons", async () => {
   const { authority, deps } = await fixture();
   const log = vi.fn();
   vi.mocked(mtlsFetch).mockReturnValue({
@@ -270,7 +270,9 @@ it("logs how many unread records name no invoice, and why each was not read", as
       const response = await authority.fetch(input, init);
       const text = (await response.text()).replace(/>Correct[ao]</, ">Raro<");
       return new Response(
-        text.replaceAll(/<([^<>]*:)?(RefExterna|NumSerieFactura)>[^<]*<[^>]*>/g, ""),
+        text
+          .replaceAll(/<([^<>]*:)?(RefExterna|NumSerieFactura)>[^<]*<[^>]*>/g, "")
+          .replace(/<(\S*:RegistroRespuestaConsulta\w*)>.*<\/\1>/s, (record) => record.repeat(21)),
         response,
       );
     },
@@ -283,8 +285,8 @@ it("logs how many unread records name no invoice, and why each was not read", as
     expect.objectContaining({
       outcome: "unknown",
       notChecked: 0,
-      unplaced: 1,
-      unreadReasons: [expect.any(String)],
+      unplaced: 21,
+      unreadReasons: Array(20).fill(expect.any(String)),
     }),
   );
 });

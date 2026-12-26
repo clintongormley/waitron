@@ -1816,7 +1816,6 @@ async function routeB(
   const fecha = toAeatDate(row.fecha_expedicion_factura);
   let page: RespuestaConsulta["ClavePaginacion"];
   const seenPages = new Set<string>();
-  let unread = false;
   // Rotating page keys must not keep a claimed record inside one network pass forever.
   for (let pagesRead = 0; pagesRead < MAX_CONSULTA_PAGES; pagesRead += 1) {
     const respuesta: RespuestaConsulta = await client.consultar(
@@ -1830,6 +1829,8 @@ async function routeB(
         ...(page === undefined ? {} : { ClavePaginacion: page }),
       },
     );
+    if (respuesta.registrosNoLeidos.length > 0)
+      throw new Error("consulta returned a record that could not be read");
     const stored = respuesta.registros.find(
       (r) =>
         r.IDFactura.IDEmisorFactura === row.id_emisor_factura &&
@@ -1877,12 +1878,8 @@ async function routeB(
         sistema.NumeroInstalacion === original.NumeroInstalacion;
       return matched ? { matched: true, storedError } : { matched: false, storedError, comparison };
     }
-    unread ||= respuesta.registrosNoLeidos.length > 0;
     const next = respuesta.ClavePaginacion;
-    if (respuesta.IndicadorPaginacion !== "S" || next === undefined) {
-      if (unread) throw new Error("consulta returned a record that could not be read");
-      return UNSETTLED;
-    }
+    if (respuesta.IndicadorPaginacion !== "S" || next === undefined) return UNSETTLED;
     const key = JSON.stringify(next);
     if (seenPages.has(key)) return UNSETTLED;
     seenPages.add(key);

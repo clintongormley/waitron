@@ -150,16 +150,18 @@ export async function reconcile(
       : await withTransaction(deps.db, (tx) => liveLookupHeader(tx, deps.scope!));
   deps.signal?.throwIfAborted();
   const client = await deps.resolveClient();
-  const { authority, conflicts, unknown, observed, ...unchecked } = await fetchAuthority(
-    client,
-    cabecera,
-    normalizedPeriod,
-    rows,
-    deps.scope !== undefined,
-    deps.signal,
-  );
+  const { authority, conflicts, unknown, observed, notChecked, unplaced, unreadReasons } =
+    await fetchAuthority(
+      client,
+      cabecera,
+      normalizedPeriod,
+      rows,
+      deps.scope !== undefined,
+      deps.signal,
+    );
 
-  if (unchecked.notChecked.length > 0 || unchecked.unplaced > 0) Object.assign(result, unchecked);
+  if (notChecked.length > 0 || unplaced > 0)
+    Object.assign(result, { notChecked, unplaced, unreadReasons });
 
   const detectedAt = deps.clock.now().instant;
   await withTransaction(deps.db, async (tx) => {
@@ -213,7 +215,7 @@ export async function reconcile(
       if (!ACEPTADO.has(row.estado)) continue; // rechazado/detenido — neither case, skip.
 
       if (reported === null) {
-        // An unplaced record may be this one, so its absence proves nothing.
+        // A record not checked may be this one, so its absence proves nothing.
         if (result.notChecked !== undefined) {
           (result.deferred ??= []).push(row.id);
           continue;

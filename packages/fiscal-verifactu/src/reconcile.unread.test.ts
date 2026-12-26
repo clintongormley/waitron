@@ -89,6 +89,13 @@ describe("a record AEAT returned that could not be read", () => {
     expect(await states()).toEqual([ACCEPTED, ACCEPTED]);
   });
 
+  it("still compares the month's other records", async () => {
+    authority.annul(seeded.facturaKeys[1]!);
+    const result = await run(unread("S1/1"));
+    expect(result).toMatchObject({ notChecked: ["S1/1"], noTrace: [] });
+    expect(result.drift.map(({ recordId }) => recordId)).toEqual([seeded.registroIds[1]]);
+  });
+
   it("leaves nothing in the month called missing when it names no invoice", async () => {
     const client = unread("S1/1", ["NumSerieFactura", "RefExterna"], ["S2/1"]);
     const result = await run(client);
