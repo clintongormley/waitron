@@ -146,6 +146,11 @@ it("returns the payment tip and kept excess to their separate trading days' list
           .sort(),
       ).toEqual([400, 500]);
       expect(await read(returned)).toEqual([]);
+      const sheet = await accountantTips(tx, firstDay, returned, undefined, "en");
+      expect(sheet?.rows.slice(-2).map((row) => row.slice(0, 3))).toEqual([
+        [second, second, "Marc"],
+        [first, second, { text: "Total", bold: true }],
+      ]);
       vi.setSystemTime(new Date("2026-08-05T02:59:59Z"));
       expect(await read(first)).toEqual([]);
       expect(await tips.namedTipShares(tx, firstDay, undefined)).toBe("running");

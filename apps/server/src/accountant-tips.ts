@@ -6,7 +6,7 @@ import { addDays } from "@waitron/venue-service";
 import { hasClockIn } from "@waitron/workforce";
 import { groupBy } from "./group-by.js";
 import { tipSheetWords } from "./i18n/accountant-export-tips.js";
-import { readDailyTips, tipLabels, tipTotals } from "./tip-shares.js";
+import { lastTipDay, readDailyTips, tipLabels, tipTotals } from "./tip-shares.js";
 import { numeric, type Cell, type WorkbookSheet } from "./xlsx-workbook.js";
 
 type Daily = Awaited<ReturnType<typeof readDailyTips>>;
@@ -40,6 +40,7 @@ export async function accountantTips(
   language: OutputLanguage,
 ): Promise<WorkbookSheet | undefined> {
   if (!(await hasClockIn(tx))) return;
+  to = lastTipDay(input, to);
   const daily = await readDailyTips(tx, input, (await exporter?.paidBreakPolicy?.(tx)) ?? null, to);
   const totals = monthlyTips(daily, input.businessDay, to);
   if (!totals.length) return;
