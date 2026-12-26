@@ -140,7 +140,7 @@ cognoms, el nom visible, l’adreça electrònica o el telèfon. Per canviar el 
 Obre **Inici de sessió** per gestionar la contrasenya, les claus d’accés, l’aplicació d’autenticació i Google, si està disponible.
 Fes servir el menú d’enllaç del navegador sobre **Configuració del compte…** per copiar-ne l’adreça o obrir-la en una pestanya nova.
 
-Aquests canvis fan servir la mateixa confirmació de 15 minuts que les altres accions protegides. Si
+Aquests canvis necessiten la mateixa confirmació de 15 minuts, encara que acabis d’iniciar la sessió. Si
 fas servir un autenticador, introdueix-ne el codi actual per a cada canvi d’inici de sessió; un
 codi de recuperació no el pot substituir.
 Pots definir una contrasenya amb **Afegeix** si normalment inicies la sessió amb una clau d’accés.

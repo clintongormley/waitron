@@ -146,15 +146,15 @@ export const en = {
   "permission.invoice.inspect.help":
     "Find, open, download and print every invoice the venue has issued, for the tax office. Held alone, it shows only Invoices and the person's own account settings.",
   "permission.fiscal.remedy.help":
-    "Authorise the corrective actions offered by Fiscal filing. Opening that page also needs Export reports, and protected corrections ask you to confirm your sign-in. Also accept returned fiscal records during a box handover.",
+    "Authorise the corrective actions offered by Fiscal filing. Opening that page also needs Export reports. Also accept returned fiscal records during a box handover.",
   "permission.personal_data.export.help":
-    "Download another staff member’s personal-data copy from Users, or a customer’s data from Find a customer. Confirm your sign-in before downloading staff data.",
+    "Download another staff member’s personal-data copy from Users, or a customer’s data from Find a customer.",
   "permission.person.manage.help":
     "Edit names and contact details in Users. Other people’s PINs, sign-ins, invitations and account status also need Manage staff permissions and every permission they hold. Changing their email also needs Change other people’s email addresses.",
   "permission.person.admin.help":
     "Create and edit access roles, and give or remove them in Users. You can change or give a role only when you hold every permission it grants.",
   "permission.person.email.help":
-    "Change another person’s email address in Users, with Manage staff details, Manage staff permissions and every permission they hold. Confirm your sign-in; the old address is notified.",
+    "Change another person’s email address in Users, with Manage staff details, Manage staff permissions and every permission they hold. The old address is notified.",
   "permission.schedule.manage.help":
     "Plan and publish the rota, manage staff roles and their holders, and handle swaps and absences. Change staff scheduling details in Users too.",
   "permission.workforce.correct.help":
@@ -5721,15 +5721,15 @@ export const es: Record<StringKey, string> = {
   "permission.invoice.inspect.help":
     "Busca, abre, descarga e imprime cualquier factura emitida por el local, para Hacienda. Si es el único permiso, solo muestra Facturas y la configuración de la propia cuenta.",
   "permission.fiscal.remedy.help":
-    "Autoriza las acciones de corrección que ofrece Remisión a la AEAT. Para abrir esa página también necesitas Exportar informes, y las correcciones protegidas te piden confirmar tu acceso. También acepta registros fiscales devueltos durante un traspaso entre servidores.",
+    "Autoriza las acciones de corrección que ofrece Remisión a la AEAT. Para abrir esa página también necesitas Exportar informes. También acepta registros fiscales devueltos durante un traspaso entre servidores.",
   "permission.personal_data.export.help":
-    "Descarga la copia de datos personales de otro empleado desde Usuarios, o los datos de un cliente desde Buscar un cliente. Confirma tu acceso antes de descargar los datos de un empleado.",
+    "Descarga la copia de datos personales de otro empleado desde Usuarios, o los datos de un cliente desde Buscar un cliente.",
   "permission.person.manage.help":
     "Edita nombres y datos de contacto en Usuarios. Los PIN, accesos, invitaciones y estados de cuenta de otras personas también requieren Gestionar permisos del personal y todos sus permisos. Cambiar su correo también requiere Cambiar correos de otras personas.",
   "permission.person.admin.help":
     "Crea y edita roles de acceso, y asígnalos o retíralos en Usuarios. Solo puedes cambiar o asignar un rol si tienes todos los permisos que concede.",
   "permission.person.email.help":
-    "Cambia el correo de otra persona en Usuarios, con Gestionar datos del personal, Gestionar permisos del personal y todos sus permisos. Confirma tu acceso; se avisa a la dirección anterior.",
+    "Cambia el correo de otra persona en Usuarios, con Gestionar datos del personal, Gestionar permisos del personal y todos sus permisos. Se avisa a la dirección anterior.",
   "permission.schedule.manage.help":
     "Planifica y publica el cuadrante, gestiona los roles de personal y sus titulares, y tramita cambios de turno y ausencias. También cambia los datos de planificación del personal en Usuarios.",
   "permission.workforce.correct.help":

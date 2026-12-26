@@ -42,6 +42,9 @@ remembered: 30 days from its last sign-in (choice 7b).
 **Implementation update, 2026-11-10:** the shared window now covers your own sign-in changes, including passkey accounts without a password.
 An enrolled authenticator still needs its current code; recovery codes cannot replace it. The account behavior below describes the original design baseline.
 
+**Implementation update, 2026-12-26 (A2460):** a password login, or a passkey login on an account with no
+authenticator, also opens the 15-minute window of 7e, except for your own sign-in changes and a new master key.
+
 ## 2. Asked again: what exists today
 
 One check already exists: `confirmFreshSignIn` (`apps/server/src/fresh-sign-in.ts:45`) asks for your

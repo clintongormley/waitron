@@ -71,10 +71,10 @@ export const catalanUsersAndAccessRoles = {
     "Cerca, obre, descarrega i imprimeix totes les factures emeses pel local, per a Hisenda. Si és l’únic permís que tens, només veuràs Factures i la configuració del teu compte.",
   "permission.fiscal.remedy": "Corregeix els enviaments fiscals",
   "permission.fiscal.remedy.help":
-    "Autoritza les accions correctives de la pàgina d’enviament fiscal. Per obrir-la també et cal el permís «Exporta els informes». Per fer correccions protegides, confirma l’inici de sessió. També pots acceptar els registres fiscals retornats en un traspàs entre servidors.",
+    "Autoritza les accions correctives de la pàgina d’enviament fiscal. Per obrir-la també et cal el permís «Exporta els informes». També pots acceptar els registres fiscals retornats en un traspàs entre servidors.",
   "permission.personal_data.export": "Exporta les dades personals",
   "permission.personal_data.export.help":
-    "Descarrega una còpia de les dades d’una altra persona del personal des d’Usuaris, o les dades d’un client des de Cerca un client. Confirma l’inici de sessió abans de descarregar dades del personal.",
+    "Descarrega una còpia de les dades d’una altra persona del personal des d’Usuaris, o les dades d’un client des de Cerca un client.",
   "permission.person.manage": "Gestiona les dades del personal",
   "permission.person.manage.help":
     "Edita noms i dades de contacte a Usuaris. Per canviar el PIN, l’accés, les invitacions o l’estat del compte d’una altra persona també et cal el permís «Gestiona els permisos del personal» i tots els permisos que tingui. Per canviar-li el correu també et cal «Canvia el correu electrònic d’altres persones».",
@@ -83,7 +83,7 @@ export const catalanUsersAndAccessRoles = {
     "Crea i edita rols d’accés. A Usuaris pots assignar-los o retirar-los. Només pots canviar o assignar un rol si tens tots els permisos que concedeix.",
   "permission.person.email": "Canvia el correu electrònic d’altres persones",
   "permission.person.email.help":
-    "Canvia el correu d’una altra persona a Usuaris. Et calen «Gestiona les dades del personal», «Gestiona els permisos del personal» i tots els permisos que tingui la persona. Confirma l’inici de sessió. El sistema avisa l’adreça anterior.",
+    "Canvia el correu d’una altra persona a Usuaris. Et calen «Gestiona les dades del personal», «Gestiona els permisos del personal» i tots els permisos que tingui la persona. El sistema avisa l’adreça anterior.",
   "permission.schedule.manage": "Gestiona els torns",
   "permission.schedule.manage.help":
     "Planifica i publica els torns, gestiona els rols de personal i qui els té, i tramita els canvis de torn i les absències. També pots canviar les dades de planificació del personal a Usuaris.",
@@ -220,7 +220,7 @@ export const catalanUsersAndAccessRoles = {
 
 export const valencianUsersAndAccessRoles = {
   "permission.personal_data.export.help":
-    "Descarrega una còpia de les dades d’una altra persona del personal des d’Usuaris, o les dades d’un client des de Busca un client. Confirma l’inici de sessió abans de descarregar dades del personal.",
+    "Descarrega una còpia de les dades d’una altra persona del personal des d’Usuaris, o les dades d’un client des de Busca un client.",
   "staff.address_unavailable": "Esta persona ja no està disponible.",
   "access_roles.search": "Busca rols d’accés",
   "access_roles.add": "Afig un rol d’accés",
@@ -248,13 +248,13 @@ export const valencianUsersAndAccessRoles = {
   "permission.invoice.inspect.help":
     "Busca, obri, descarrega i imprimix totes les factures emeses pel local, per a Hisenda. Si és l’únic permís que tens, només voràs Factures i la configuració del teu compte.",
   "permission.fiscal.remedy.help":
-    "Autoritza les accions correctives de la pàgina d’enviament fiscal. Per a obrir-la també et cal el permís «Exporta els informes». Per a fer correccions protegides, confirma l’inici de sessió. També pots acceptar els registres fiscals retornats en un traspàs entre servidors.",
+    "Autoritza les accions correctives de la pàgina d’enviament fiscal. Per a obrir-la també et cal el permís «Exporta els informes». També pots acceptar els registres fiscals retornats en un traspàs entre servidors.",
   "permission.person.manage.help":
     "Edita noms i dades de contacte en Usuaris. Per a canviar el PIN, l’accés, les invitacions o l’estat del compte d’una altra persona també et cal el permís «Gestiona els permisos del personal» i tots els permisos que tinga. Per a canviar-li el correu també et cal «Canvia el correu electrònic d’altres persones».",
   "permission.person.admin.help":
     "Crea i edita rols d’accés. En Usuaris pots assignar-los o retirar-los. Només pots canviar o assignar un rol si tens tots els permisos que concedix.",
   "permission.person.email.help":
-    "Canvia el correu d’una altra persona en Usuaris. Et calen «Gestiona les dades del personal», «Gestiona els permisos del personal» i tots els permisos que tinga la persona. Confirma l’inici de sessió. El sistema avisa l’adreça anterior.",
+    "Canvia el correu d’una altra persona en Usuaris. Et calen «Gestiona les dades del personal», «Gestiona els permisos del personal» i tots els permisos que tinga la persona. El sistema avisa l’adreça anterior.",
   "permission.workforce.correct": "Corregix el registre horari",
   "permission.workforce.correct.help":
     "Revisa les incidències d’assistència, proposa canvis o respon-hi i aprova les jornades acabades. Per a aprovar les teues hores també et cal el permís «Aprova el teu registre horari».",

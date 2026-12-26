@@ -145,7 +145,8 @@ export async function verifyOwnFreshSignIn(
   return person;
 }
 
-/** Require the session’s confirmation window and, when enrolled, the authenticator code. */
+/** Require a confirmation given since the login, still within its 15 minutes, and, when enrolled,
+ * the authenticator code. */
 export async function verifyOwnCredentials(
   tx: Transaction,
   input: Owner & Credentials,

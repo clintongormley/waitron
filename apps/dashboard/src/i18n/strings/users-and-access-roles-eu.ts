@@ -72,15 +72,15 @@ export const basqueUsersAndAccessRoles = {
   "permission.invoice.inspect.help":
     "Bilatu, ireki, deskargatu eta inprimatu lokalak jaulkitako faktura guztiak Zerga Agentziarentzat. Baimen hau bakarrik baduzu, «Fakturak» atala eta zure kontuaren ezarpenak soilik ikusiko dituzu.",
   "permission.fiscal.remedy.help":
-    "Baimendu AEATri bidaltzeko orriak eskaintzen dituen zuzenketak. Orria irekitzeko, «Esportatu txostenak» baimena ere behar duzu. Babestutako zuzenketetarako, saio-hasiera berresteko eskatuko zaizu. Onartu Waitron zerbitzarien arteko eskualdatzean itzulitako zerga-erregistroak ere.",
+    "Baimendu AEATri bidaltzeko orriak eskaintzen dituen zuzenketak. Orria irekitzeko, «Esportatu txostenak» baimena ere behar duzu. Onartu Waitron zerbitzarien arteko eskualdatzean itzulitako zerga-erregistroak ere.",
   "permission.personal_data.export.help":
-    "Deskargatu beste langile baten datu pertsonalen kopia «Erabiltzaileak» ataletik edo bezero baten datuak «Bilatu bezero bat» ataletik. Berretsi saio-hasiera langile baten datuak deskargatu aurretik.",
+    "Deskargatu beste langile baten datu pertsonalen kopia «Erabiltzaileak» ataletik edo bezero baten datuak «Bilatu bezero bat» ataletik.",
   "permission.person.manage.help":
     "Editatu izenak eta harremanetarako datuak «Erabiltzaileak» atalean. Beste pertsona baten PINa, saio-hasierak, gonbidapenak eta kontuaren egoera kudeatzeko, «Kudeatu langileen baimenak» eta pertsona horren baimen guztiak ere behar dituzu. Haren helbide elektronikoa aldatzeko, «Aldatu besteen helbide elektronikoak» baimena ere behar duzu.",
   "permission.person.admin.help":
     "Sortu eta editatu sarbide-rolak, eta esleitu edo kendu «Erabiltzaileak» atalean. Rol bat aldatzeko edo esleitzeko, rol horrek ematen dituen baimen guztiak izan behar dituzu.",
   "permission.person.email.help":
-    "Aldatu beste pertsona baten helbide elektronikoa «Erabiltzaileak» atalean. «Kudeatu langileen datuak», «Kudeatu langileen baimenak» eta pertsona horren baimen guztiak behar dituzu. Berretsi saio-hasiera. Aurreko helbidera abisua bidaliko da.",
+    "Aldatu beste pertsona baten helbide elektronikoa «Erabiltzaileak» atalean. «Kudeatu langileen datuak», «Kudeatu langileen baimenak» eta pertsona horren baimen guztiak behar dituzu. Aurreko helbidera abisua bidaliko da.",
   "permission.schedule.manage.help":
     "Planifikatu eta argitaratu txanden egutegia, kudeatu lan-rolak eta rol bakoitza nork duen, eta izapidetu txanda-trukeak eta absentziak. Aldatu langileen ordutegia planifikatzeko datuak ere «Erabiltzaileak» atalean.",
   "permission.workforce.correct.help":
