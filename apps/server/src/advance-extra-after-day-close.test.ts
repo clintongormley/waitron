@@ -6,12 +6,15 @@ import { readVenueClock } from "@waitron/db";
 import { loginWithPin } from "@waitron/identity";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { computeDailyClose } from "@waitron/reporting";
 import { saleId as brandSaleId } from "@waitron/shared";
 import { readBillAdvances } from "./bill-advances.js";
 import { readBillEditState } from "./bill-editing.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { creditToZero } from "./cancel-credit.js";
 import { correctionPaymentSales } from "./correction-payments.js";
+import { parseTransactionsQuery } from "./find-bill-query.js";
+import { readFindTransactions } from "./find-bill-transactions.js";
 import { outstandingBills } from "./overpaid-bills.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send } from "./testing/bill-venue.js";
@@ -48,9 +51,8 @@ useVenueDb({
   },
 });
 const venue = () => advanceVenue.venue;
-const { settled, advances, onAdvance, receipts, ok, billOf } = dayCloseReopenedSteps(
-  () => advanceVenue,
-);
+const steps = dayCloseReopenedSteps(() => advanceVenue);
+const { settled, advances, onAdvance, receipts, ok, billOf, partyOf } = steps;
 
 const noon = (day: number) => vi.setSystemTime(new Date(`2027-01-${day}T12:00:00.000Z`));
 beforeEach(() => noon(12));
@@ -115,6 +117,11 @@ async function undiscount(bill: string) {
     ),
   );
 }
+
+/** No till route takes a bill below its advances before its receipt. */
+const priceSalad = (bill: string, cents: number) =>
+  venue().db.run(sql`update working_order_lines set unit_price_gross = ${cents},
+    line_total = ${cents} where working_order_id = ${bill} and name = 'Salad bowl'`);
 
 async function askRefund(bill: string, sale: string | null, amount: string) {
   const payment = (await onAdvance.balance(bill)).payments.find((p) => (p.saleId ?? null) === sale);
@@ -338,22 +345,15 @@ describe("a bill raised again after the day close took an advance off for nothin
 
   it("counts an advance its receipt never took off as the bill's own from then on", async () => {
     const bill = await advances.seated("Salad bowl", "Small plate");
-    const [first, second] = [
-      await advances.advance(bill, "10.00"),
-      await advances.advance(bill, "10.00"),
-    ];
-    // No till route takes a bill below its advances before its receipt.
-    const price = (salad: number) =>
-      venue().db
-        .run(sql`update working_order_lines set unit_price_gross = ${salad}, line_total = ${salad}
-        where working_order_id = ${bill} and name = 'Salad bowl'`);
-    price(400);
+    const first = await advances.advance(bill, "10.00");
+    const second = await advances.advance(bill, "10.00");
+    priceSalad(bill, 400);
     expect(await dayClose(13)).toBeNull();
     noon(13);
     expect(onAdvance.filedByRate(bill)).toEqual({ "10.00": 2000 });
     expect(await listed(bill)).toEqual([1100]);
     await reopen(bill);
-    price(2000);
+    priceSalad(bill, 2000);
     await settled.pay(bill, "cash", "5.00");
     expect(billOf(bill).status).toBe("settled");
     expect(onAdvance.filedByRate(bill)).toEqual({ "10.00": 2500 });
@@ -426,21 +426,10 @@ describe("a booking's payment the bill took only part of, cut and then needed ag
       { ...booking, day: "2027-01-12" },
       { amount: "1000.00" },
     );
-    ok(
-      await send(
-        venue().app,
-        venue().cookie,
-        "POST",
-        `/api/working-orders/${billId}/booking-payments`,
-        {
-          submissionId: randomUUID(),
-          advanceSaleId,
-          keepDifference: true,
-          expectedKept: kept,
-          override: settled.ADMIN_PIN(),
-        },
-      ),
-    );
+    const path = `/api/working-orders/${billId}/booking-payments`;
+    const taking = { submissionId: randomUUID(), advanceSaleId, keepDifference: true };
+    const agreed = { expectedKept: kept, override: settled.ADMIN_PIN() };
+    ok(await send(venue().app, venue().cookie, "POST", path, { ...taking, ...agreed }));
     expect(billOf(billId).status).toBe("settled");
     return billId;
   }
@@ -528,11 +517,8 @@ it("opens a closed bill at all it is overpaid, offering only what its advance do
       overpaid,
     });
 
-  const [{ party }] = venue().db.all<{ party: string }>(
-    sql`select party_id as party from working_orders where id = ${bill}`,
-  );
   const inTableList = async () => {
-    const { json } = await send(app, cookie, "GET", `/api/parties/${party}/bills`);
+    const { json } = await send(app, cookie, "GET", `/api/parties/${partyOf(bill)}/bills`);
     const [row] = json as unknown as { overpaid?: string; wholeOverpaid?: string }[];
     return [row!.overpaid, row!.wholeOverpaid];
   };
@@ -554,4 +540,32 @@ it("opens a closed bill at all it is overpaid, offering only what its advance do
   expect(opened).toMatchObject({ outstanding: "0.00", overpaid: "4.00" });
   expect(opened.refundDestinations?.overpaid ?? []).toEqual([]);
   expect(await inTableList()).toEqual([undefined, "4.00"]);
+});
+
+it("keeps a bill closed at 0.00 on its own day, also once paid more and refunded", async () => {
+  noon(19);
+  const bill = await advances.seated("Salad bowl", "Small plate");
+  await advances.advance(bill, "23.50");
+  priceSalad(bill, 400);
+  expect(await dayClose(20)).toBeNull();
+  const on = (day: string) =>
+    inTx(venue(), async (tx) => {
+      const dates = `type=overpaid&preset=custom&from=${day}&to=${day}`;
+      const query = parseTransactionsQuery(new URLSearchParams(dates));
+      const found = (await readFindTransactions(tx, query)).rows.map((row) => row.businessDay);
+      const close = await computeDailyClose(tx, {
+        ...(await readVenueClock(tx)),
+        businessDay: day,
+      });
+      return [found, close.departmentTakings.map((row) => row.billsClosed.count)];
+    });
+  const days = async () => [await on("2027-01-19"), await on("2027-01-20")].flat();
+  expect(await days()).toEqual([["2027-01-19"], [1], [], []]);
+  noon(20);
+  await reopen(bill);
+  priceSalad(bill, 2000);
+  await settled.pay(bill, "cash", "1.50");
+  const cash = (await onAdvance.balance(bill)).payments.find((p) => !p.saleId)!;
+  ok(await settled.refund(bill, cash.id, "1.50"));
+  expect(await days()).toEqual([[], [1], [], [0]]);
 });

@@ -83,11 +83,7 @@ import { deliverDayCloseReceipt } from "./receipt-undelivered.js";
 import { latestAcceptance } from "./sale-day.js";
 import { readIssuedSales } from "./sale-due.js";
 import { refuseSplitMoney } from "./split-after-print-money.js";
-import {
-  refuseBillPaymentInFlight,
-  settleIssuedOrder,
-  settleIssuedOwingNothing,
-} from "./till-sale.js";
+import { refuseBillPaymentInFlight, settleIssuedOrder } from "./till-sale.js";
 import type { TradingAdmission } from "./trading-admission.js";
 import type { SaleOriginConfig, TradingContext } from "./trading-context.js";
 import { handOverOrder, markOrderPlaced } from "./working-order-counter.js";
@@ -275,7 +271,7 @@ export async function issueBillAtClose(
     );
     await finishPaidBill(tx, cfg, billId, bill);
   } else if (decimalToCents(total) === 0) {
-    await settleIssuedOwingNothing(tx, deps, billId, saleId);
+    await settleIssuedOrder(tx, { workingOrderId: billId, saleId }, [], settledAt, deps.log);
     if (bill.partyId === null) await finishPaidBill(tx, cfg, billId, bill);
   }
   if (unmade.length > 0)
