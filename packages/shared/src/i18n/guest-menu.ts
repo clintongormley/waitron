@@ -163,7 +163,8 @@ dishAmount|Amount|Cantidad|Quantitat|Cantidade
 enterWeight|Enter the weight|Introduce el peso|Introdueix el pes|Introduce o peso
 enterAmount|Enter the amount|Introduce la cantidad|Introdueix la quantitat|Introduce a cantidade
 maximumWeight|Maximum weight is 5 kg|El peso máximo es de 5 kg|El pes màxim és de 5 kg|O peso máximo é de 5 kg
-invalidDishAmount|Invalid amount|Cantidad no válida|Quantitat no vàlida|Cantidade non válida
+wholeDishAmount|The amount must be a whole number over 0.|La cantidad debe ser un número entero mayor que 0.|La quantitat ha de ser un nombre enter superior a 0.|A cantidade debe ser un número enteiro maior que 0.
+invalidDishAmount|The amount must be over 0 and fit this dish’s unit.|La cantidad debe ser mayor que 0 y ajustarse a la unidad de este plato.|La quantitat ha de ser superior a 0 i ajustar-se a la unitat del plat.|A cantidade debe ser maior que 0 e axustarse á unidade do prato.
 measuredUnavailable|Not available online|No disponible en línea|No disponible en línia|Non dispoñible en liña
 maximumDish|Maximum {count}|Máximo {count}|Màxim {count}|Máximo {count}
 chooseDish|Choose {dish}|Elige {dish}|Tria {dish}|Escolle {dish}

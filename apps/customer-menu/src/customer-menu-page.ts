@@ -609,7 +609,7 @@ export class CustomerMenuPage extends LitElement {
     if (guest.showNoticeAtTop(this, changed)) this.#scroller()?.scrollTo(0, 0);
     const root = this.renderRoot.querySelector<HTMLElement>("article");
     if (root && !root.hasAttribute("data-wt-theme-root")) applyTokens(root);
-    if (root && this.billDraft !== undefined)
+    if (root && (this.billDraft !== undefined || root.querySelector(".detail wt-price-input")))
       this.#stopKeyboard ??= watchKeyboardInsets(window, root);
     else if (this.#stopKeyboard) {
       this.#stopKeyboard();

@@ -41,11 +41,26 @@ export function amountField(
     : parseDecimalInput(raw);
   const value = parsed && validAmount(Number(parsed), measure) ? Number(parsed) : undefined;
   const error =
-    !raw || value ? "" : Number(parsed) > limit ? text.maximumWeight : text.invalidDishAmount;
+    !raw || value
+      ? ""
+      : Number(parsed) > limit
+        ? text.maximumWeight
+        : code || !measure.precision
+          ? text.wholeDishAmount
+          : text.invalidDishAmount;
   return {
     unitId: measure.id,
     value,
-    prompt: value ? undefined : weight ? text.enterWeight : text.enterAmount,
+    invalid: !!error,
+    prompt: error
+      ? draft.id
+        ? text.save
+        : text.add
+      : raw
+        ? undefined
+        : weight
+          ? text.enterWeight
+          : text.enterAmount,
     field: html`<wt-price-input
       fixed-unit
       required

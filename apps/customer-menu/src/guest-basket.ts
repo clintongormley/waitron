@@ -713,7 +713,7 @@ export class GuestBasket {
             picks.variant === item.variantId,
             () => {
               picks.variant = item.variantId;
-              draft.raw = "";
+              if (measured?.unitId !== item.measure?.id) draft.raw = "";
             },
             !!edit || soldOut(item) || !!choiceCaution(item, excluded),
           ),
@@ -738,7 +738,7 @@ export class GuestBasket {
                   variant="primary"
                   aria-label=${edit && !prompt ? text.save + " " + money(line.amount) : nothing}
                   ?loading=${edit?.progress?.busy && edit.progress.request.change.kind === "edit"}
-                  ?disabled=${blocked || pending || decimalToCents(line.amount) < (edit?.minimumCents ?? 0)}
+                  ?disabled=${measured?.invalid || blocked || pending || decimalToCents(line.amount) < (edit?.minimumCents ?? 0)}
                   @click=${(event: MouseEvent) => {
                     if (blocked) return;
                     if (measured && !measured.value) {

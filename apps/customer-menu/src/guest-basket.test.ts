@@ -1015,6 +1015,8 @@ it("prices a cut sold in grams before adding and counts each cut once", async ()
     await weight.fill("5001");
     await expect.element(page.getByText("Maximum weight is 5 kg")).toBeVisible();
     await weight.fill("0.5");
+    await expect.element(page.getByText("The amount must be a whole number over 0.")).toBeVisible();
+    await expect.element(button("Add")).toBeDisabled();
     expect(page.getByRole("button", { name: /Add €/ }).query()).toBeNull();
     await weight.fill(grams);
     await button(grams === "200" ? "Add €18.00" : "Add €9.00").click();
@@ -1058,4 +1060,42 @@ it("prices grams at the kilogram rate and reopens a kilo and a quarter in grams"
   await button("View order (1) €112.50").click();
   await button("Ham (1.25 kg)").click();
   await expect.element(input).toHaveValue("1250");
+});
+
+const mass = { id: "mass", precision: 3, hardwareUnit: "kg" as const };
+const weighedSizes = {
+  ...soup,
+  counted: false,
+  unit: "kg",
+  measure: mass,
+  variants: choices.variants.map((v) => ({ ...v, unit: "kg", measure: mass })),
+};
+
+it("keeps grams between sizes sold by the kilo and prices the new size", async () => {
+  await showDish(weighedSizes);
+  const input = page.getByRole("textbox", { name: /Weight/ });
+  await input.fill("200");
+  await page.getByRole("radio", { name: "Large" }).click();
+  await expect.element(input).toHaveValue("200");
+  await expect.element(button("Add €1.20")).toBeEnabled();
+});
+
+it("keeps the price above the keyboard while entering grams", async () => {
+  customer.standalone = true;
+  const size = [innerWidth, innerHeight] as const;
+  await page.viewport(390, 844);
+  onTestFinished(() => page.viewport(...size));
+  customer.photoSource = () => "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E";
+  await showDish({ ...weighedSizes, image: "a".repeat(64) + ".webp" });
+  const input = page.getByRole("textbox", { name: /Weight/ });
+  await input.fill("200");
+  const viewport = window.visualViewport!;
+  vi.spyOn(viewport, "height", "get").mockReturnValue(340);
+  viewport.dispatchEvent(new Event("resize"));
+  await expect
+    .poll(() => button("Add €0.80").element().getBoundingClientRect().bottom)
+    .toBeLessThanOrEqual(340);
+  await expect
+    .poll(() => input.element().getBoundingClientRect().bottom)
+    .toBeLessThan(button("Add €0.80").element().getBoundingClientRect().top);
 });
