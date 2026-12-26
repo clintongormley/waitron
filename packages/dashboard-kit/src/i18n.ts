@@ -17,6 +17,7 @@ const catalogues: Record<string, Strings> = {
   en: { ...TABLE_CUSTOMISATION_STRINGS.en },
   es: { ...TABLE_CUSTOMISATION_STRINGS.es },
   "ca-ES": { ...TABLE_CUSTOMISATION_STRINGS["ca-ES"] },
+  "eu-ES": { ...TABLE_CUSTOMISATION_STRINGS["eu-ES"] },
   "gl-ES": { ...TABLE_CUSTOMISATION_STRINGS["gl-ES"] },
 };
 
@@ -45,7 +46,7 @@ export function currentLocale(): string {
 export function registerCatalogue(cat: Catalogue): void {
   Object.assign(catalogues.en, cat.en);
   Object.assign(catalogues.es, cat.es);
-  for (const tag of ["ca-ES", "ca-ES-valencia", "gl-ES"] as const) {
+  for (const tag of ["ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"] as const) {
     const strings = cat[tag];
     if (strings) Object.assign((catalogues[tag] ??= {}), strings);
   }

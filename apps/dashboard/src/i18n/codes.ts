@@ -146,6 +146,8 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Este servidor non está preparado para activar este módulo. Non se gardou o cambio.",
   },
   "person.job_roles_changed": {
+    "eu-ES":
+      "Norbaitek pertsona honen lan-rolak aldatu ditu editatzen ari zinela. Zure aldaketak mantenduko dira berriro kargatu arte.",
     en: "Someone changed this person's staff roles while you were editing. Your changes are kept until you reload.",
     es: "Alguien cambió los roles de personal de esta persona mientras editabas. Tus cambios se conservan hasta que recargues.",
     "ca-ES":
@@ -156,6 +158,7 @@ export const CODE_MESSAGES: Readonly<
       "Alguén cambiou os roles do persoal desta persoa mentres editabas. Os teus cambios consérvanse ata que volvas cargar.",
   },
   "management_session.proof_required": {
+    "eu-ES": "Ez da ekintza gauzatu. Zure nortasuna berretsi behar da.",
     en: "Confirm it is you to continue. The action has not been carried out.",
     es: "Confirma que eres tú para continuar. La acción no se ha realizado.",
     "ca-ES": "Confirma la teva identitat per continuar. L’acció no s’ha dut a terme.",
@@ -173,6 +176,7 @@ export const CODE_MESSAGES: Readonly<
     es: "Este es el servidor de reserva. Las pantallas y los datos del local no están disponibles aquí.",
   },
   "connection.cancelled": {
+    "eu-ES": "Eragiketa gelditu da. Emaitza ez dago eskuragarri.",
     en: "The request was stopped. Its result is unavailable.",
     es: "Se ha parado la solicitud. Su resultado no está disponible.",
     "ca-ES": "S’ha aturat la sol·licitud. El resultat no està disponible.",
@@ -225,6 +229,7 @@ export const CODE_MESSAGES: Readonly<
       "O servidor quedou sen espazo mentres preparaba o ficheiro e eliminouno. O ficheiro xa ocupaba {written}.",
   },
   "tax_office.download_missing": {
+    "eu-ES": "Fitxategi hau jada ez dago Waitron zerbitzarian.",
     en: "This file is no longer on the box.",
     es: "Este archivo ya no está en el servidor.",
     "ca-ES": "Aquest fitxer ja no és al servidor.",
@@ -232,6 +237,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Este ficheiro xa non está no servidor.",
   },
   "invoice_customer.not_found": {
+    "eu-ES": "Ez dago IFZ hori duen faktura osorik.",
     en: "No full invoice names that tax number.",
     es: "Ninguna factura completa lleva ese NIF.",
     "ca-ES": "Cap factura completa no porta aquest NIF.",
@@ -269,12 +275,14 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": galicianSignInAndShell["zone_repair.not_needed"],
   },
   "attendance.state_changed": {
+    "eu-ES": "Bertaratze-erregistroa aldatu egin da.",
     "ca-ES": "El registre de jornada ha canviat.",
     en: "The attendance record changed.",
     es: "El registro de horas ha cambiado.",
     "gl-ES": "O rexistro da xornada cambiou.",
   },
   "correction.not_pending": {
+    "eu-ES": "Eskaera hau aldatu da.",
     "ca-ES": "Aquesta sol·licitud ha canviat.",
     "ca-ES-valencia": "Esta sol·licitud ha canviat.",
     en: "This request has changed.",
@@ -282,6 +290,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Esta solicitude cambiou.",
   },
   "correction.not_permitted": {
+    "eu-ES": "Ezin duzu aldaketa hau baimendu.",
     "ca-ES": "No pots autoritzar aquest canvi.",
     "ca-ES-valencia": "No pots autoritzar este canvi.",
     en: "You cannot authorise this change.",
@@ -289,6 +298,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Non tes permiso para autorizar este cambio.",
   },
   "correction.invalid": {
+    "eu-ES": "Ordu horiek ezin zaizkio aplikatu oraingo erregistroari.",
     "ca-ES": "Aquestes hores no es poden aplicar al registre de jornada actual.",
     "ca-ES-valencia": "Estes hores no es poden aplicar al registre de jornada actual.",
     en: "These times cannot be applied to the current attendance record.",
@@ -296,6 +306,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Estas horas non se poden aplicar ao rexistro actual.",
   },
   "correction.target_not_found": {
+    "eu-ES": "Ezin izan da ordu-erregistro hau aurkitu.",
     "ca-ES": "No s’ha trobat aquest fitxatge.",
     "ca-ES-valencia": "No s’ha trobat este fitxatge.",
     en: "This time entry could not be found.",
@@ -303,6 +314,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Non se atopou esta fichaxe.",
   },
   "attendance.not_pending": {
+    "eu-ES": "Galdera honek jada ez du erantzunik behar.",
     "ca-ES": "Aquesta pregunta ja no necessita resposta.",
     "ca-ES-valencia": "Esta pregunta ja no necessita resposta.",
     en: "This question no longer needs an answer.",
@@ -501,12 +513,14 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "O horario de apertura non encaixa co novo inicio da xornada comercial.",
   },
   "connection.failed": {
+    "eu-ES": "Nabigatzaile hau ezin izan da Waitronera konektatu.",
     en: "This browser could not connect to Waitron.",
     es: "Este navegador no pudo conectar con Waitron.",
     "ca-ES": "El navegador no s’ha pogut connectar a Waitron.",
     "gl-ES": "Este navegador non puido conectar con Waitron.",
   },
   "connection.timed_out": {
+    "eu-ES": "Waitron denbora gehiegi hartzen ari da erantzuteko.",
     en: "Waitron is taking too long to answer.",
     es: "Waitron está tardando demasiado en responder.",
     "ca-ES": "Waitron triga massa a respondre.",
@@ -715,6 +729,8 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Non se pode ler o fuso horario do local ou a hora de inicio da xornada comercial.",
   },
   "sale_classification.invalid": {
+    "eu-ES":
+      "Ezin izan dira uneko kategoriak irakurri, produktu baten kategorien konfigurazioa ez baita koherentea.",
     en: "Current categories could not be read: a product's category setup is inconsistent.",
     es: "No se pudieron leer las categorías actuales: la configuración de categorías de un producto no es coherente.",
     "ca-ES":
@@ -971,6 +987,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Falta o nome ou a abreviatura da unidade no idioma principal.",
   },
   "management_session.required": {
+    "eu-ES": "Ez duzu saioa hasi.",
     en: "You are not logged in.",
     es: "No has iniciado sesión.",
     "ca-ES": "No has iniciat la sessió.",
@@ -978,12 +995,14 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Non iniciaches sesión.",
   },
   "management_session.expired": {
+    "eu-ES": "Zure saioa iraungi da.",
     en: "Your session has expired.",
     es: "Tu sesión ha caducado.",
     "ca-ES": "La sessió ha caducat.",
     "gl-ES": "A túa sesión caducou.",
   },
   "node.reset": {
+    "eu-ES": "Waitron zerbitzari hau berrezarri da.",
     en: "This box was reset.",
     es: "Este servidor se ha restablecido.",
     "ca-ES": "S’ha restablert aquest servidor.",
@@ -991,12 +1010,15 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Restableceuse este servidor.",
   },
   "password.invalid": {
+    "eu-ES": "Pasahitz okerra",
     en: "Incorrect password",
     es: "Contraseña incorrecta",
     "ca-ES": "La contrasenya no és correcta.",
     "gl-ES": "Contrasinal incorrecto.",
   },
   "password.throttled": {
+    "eu-ES":
+      "Saiakera oker gehiegi egin dira. Beste saiakera batzuk aldi baterako blokeatuta daude.",
     en: "Too many incorrect attempts. More attempts are temporarily blocked.",
     es: "Demasiados intentos incorrectos. Los nuevos intentos están bloqueados temporalmente.",
     "ca-ES":
@@ -1004,6 +1026,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Demasiados intentos incorrectos. Os novos intentos están bloqueados temporalmente.",
   },
   "password.reset_complete": {
+    "eu-ES": "Pasahitza aldatu da. Hasi saioa pasahitz berriarekin jarraitzeko.",
     en: "Your password has been changed. Log in with it to continue.",
     es: "Tu contraseña se ha cambiado. Inicia sesión con ella para continuar.",
     "ca-ES": "S’ha canviat la contrasenya. Inicia la sessió amb la nova contrasenya per continuar.",
@@ -1012,18 +1035,21 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Cambiouse o contrasinal. Inicia sesión co novo contrasinal para continuar.",
   },
   "profile.invalid": {
+    "eu-ES": "Nahitaezko izen bat falta da.",
     "ca-ES": "Falta un nom o cognom obligatori.",
     "gl-ES": "Falta un nome ou apelido obrigatorio.",
     en: "A required name is missing.",
     es: "Falta un nombre o apellido obligatorio.",
   },
   "totp.invalid": {
+    "eu-ES": "Kode okerra",
     en: "Incorrect code",
     es: "Código incorrecto",
     "ca-ES": "El codi no és correcte.",
     "gl-ES": "Código incorrecto.",
   },
   "totp.setup_expired": {
+    "eu-ES": "Konfigurazio hau iraungi da.",
     en: "This setup has expired.",
     es: "Esta configuración ha caducado.",
     "ca-ES": "Aquesta configuració ha caducat.",
@@ -1031,6 +1057,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Esta configuración caducou.",
   },
   "totp.required": {
+    "eu-ES": "Idatzi autentifikazio-aplikazioaren kodea edo berreskuratze-kodea",
     en: "Enter your authenticator or recovery code",
     es: "Introduce el código del autenticador o un código de recuperación",
     "ca-ES": "Introdueix el codi de l’autenticador o un codi de recuperació",
@@ -1038,6 +1065,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Introduce un código da aplicación ou un de recuperación",
   },
   "passkey.not_registered": {
+    "eu-ES": "Sarbide-gako hau jada ez dago Waitronen erregistratuta.",
     en: "This passkey is no longer registered with Waitron.",
     es: "Esta llave de acceso ya no está registrada en Waitron.",
     "ca-ES": "Aquesta clau d’accés ja no està registrada a Waitron.",
@@ -1045,12 +1073,15 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Esta clave de acceso xa non está rexistrada en Waitron.",
   },
   "passkey.verification_failed": {
+    "eu-ES": "Ezin izan da sarbide-gakoa egiaztatu.",
     en: "Could not verify the passkey.",
     es: "No se pudo verificar la llave de acceso.",
     "ca-ES": "No s’ha pogut verificar la clau d’accés.",
     "gl-ES": "Non se puido verificar a clave de acceso.",
   },
   "passkey.wrong_address": {
+    "eu-ES":
+      "Ezin dira helbide honetan erabili {address} helbideko Waitron zerbitzariaren sarbide-gakoak.",
     en: "Passkeys for the box at {address} cannot be used at this address.",
     es: "Las llaves de acceso del servidor en {address} no se pueden usar en esta dirección.",
     "ca-ES": "Les claus d’accés del servidor a {address} no es poden fer servir en aquesta adreça.",
@@ -1059,18 +1090,21 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "As claves de acceso do servidor en {address} non se poden usar neste enderezo.",
   },
   "passkey.challenge_expired": {
+    "eu-ES": "Sarbide-gakoaren eskaera iraungi da.",
     en: "The passkey request expired.",
     es: "La solicitud de llave de acceso ha caducado.",
     "ca-ES": "La sol·licitud de clau d’accés ha caducat.",
     "gl-ES": "Caducou a solicitude da clave de acceso.",
   },
   "passkey.registered": {
+    "eu-ES": "Sarbide-gakoa gehitu da",
     en: "Passkey added",
     es: "Llave de acceso añadida",
     "ca-ES": "S’ha afegit la clau d’accés",
     "gl-ES": "Engadiuse a clave de acceso",
   },
   "passkey.already_registered": {
+    "eu-ES": "Gailu honek badu dagoeneko zure konturako sarbide-gako bat.",
     en: "This device already holds a passkey for your account.",
     es: "Este dispositivo ya tiene una llave de acceso para tu cuenta.",
     "ca-ES": "Aquest dispositiu ja té una clau d’accés per al teu compte.",
@@ -1078,12 +1112,14 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Este dispositivo xa ten unha clave de acceso para a túa conta.",
   },
   "google.invalid": {
+    "eu-ES": "Googlek ezin izan du saio-hasiera osatu.",
     en: "Google could not complete the login.",
     es: "Google no pudo completar el inicio de sesión.",
     "ca-ES": "Google no ha pogut completar l’inici de sessió.",
     "gl-ES": "Google non puido completar o inicio de sesión.",
   },
   "google.already_linked": {
+    "eu-ES": "Google kontu hori beste erabiltzaile bati lotuta dago dagoeneko.",
     en: "That Google account is already linked to another user.",
     es: "Esa cuenta de Google ya está vinculada a otro usuario.",
     "ca-ES": "Aquest compte de Google ja està vinculat a un altre usuari.",
@@ -1091,6 +1127,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Esa conta de Google xa está vinculada a outro usuario.",
   },
   "google.second_factor_required": {
+    "eu-ES": "Kontu honek autentifikazio-aplikazioaren kodea ere behar du.",
     en: "This account also requires an authenticator code.",
     es: "Esta cuenta también requiere un código de autenticación.",
     "ca-ES": "Aquest compte també necessita un codi de l’autenticador.",
@@ -1098,6 +1135,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Esta conta tamén precisa un código da aplicación de autenticación.",
   },
   "person.self_deactivation": {
+    "eu-ES": "Ezin duzu desgaitu saioa hasteko erabili duzun kontua.",
     en: "You cannot disable the account you are signed in with.",
     es: "No puedes deshabilitar la cuenta con la que has iniciado sesión.",
     "ca-ES": "No pots desactivar el compte amb què has iniciat la sessió.",
@@ -1105,6 +1143,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Non podes desactivar a conta coa que iniciaches sesión.",
   },
   "person.suspended": {
+    "eu-ES": "Saioa hasteko erabili duzun kontua desgaituta dago.",
     en: "The account you were signed in with is disabled.",
     es: "La cuenta con la que habías iniciado sesión está deshabilitada.",
     "ca-ES": "El compte amb què havies iniciat la sessió està desactivat.",
@@ -1112,6 +1151,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "A conta coa que iniciaches sesión está desactivada.",
   },
   "person.not_found": {
+    "eu-ES": "Ezin izan da pertsona hori aurkitu.",
     en: "That person could not be found.",
     es: "No se ha encontrado a esa persona.",
     "ca-ES": "No s’ha trobat aquesta persona.",
@@ -1201,6 +1241,7 @@ export const CODE_MESSAGES: Readonly<
       "Esta operación require unha conexión cifrada (HTTPS) desde a páxina do propio servidor.",
   },
   "authorization.not_permitted": {
+    "eu-ES": "Ez duzu hori egiteko baimenik.",
     en: "You don't have permission to do that.",
     es: "No tienes permiso para hacer eso.",
     "ca-ES": "No tens permís per fer-ho.",
@@ -1208,6 +1249,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Non tes permiso para facer iso.",
   },
   "authorization.inspection_only": {
+    "eu-ES": "Saio honetan Zerga Agentziarentzako fakturak soilik ikus daitezke.",
     en: "This sign-in can only see Invoices for the tax office.",
     es: "Esta sesión solo puede ver Facturas para Hacienda.",
     "ca-ES": "Amb aquesta sessió només pots veure Factures per a Hisenda.",
@@ -1215,6 +1257,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Nesta sesión só podes ver Facturas para a Axencia Tributaria.",
   },
   "pin.too_short": {
+    "eu-ES": "PINa laburregia da.",
     en: "The PIN is too short.",
     es: "El PIN es demasiado corto.",
     "ca-ES": "El PIN és massa curt.",
@@ -1233,12 +1276,14 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Demasiados PIN incorrectos. Bloqueáronse temporalmente os novos intentos.",
   },
   "person.email_invalid": {
+    "eu-ES": "Helbide elektroniko hori ez da baliozkoa",
     en: "That email address isn't valid",
     es: "Esa dirección de correo no es válida",
     "ca-ES": "L’adreça electrònica no és vàlida",
     "gl-ES": "Ese enderezo electrónico non é válido.",
   },
   "person.email_taken": {
+    "eu-ES": "Helbide elektroniko hori dagoeneko erabiltzen da",
     en: "That email is already in use",
     es: "Ese correo ya está en uso",
     "ca-ES": "Aquesta adreça electrònica ja es fa servir",
@@ -1246,6 +1291,8 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Ese enderezo electrónico xa está en uso.",
   },
   "person.email_missing": {
+    "eu-ES":
+      "Erabiltzaile honek ez du helbide elektronikorik. Ezin izan zaio gonbidapenik bidali eta ez da ezer aldatu.",
     en: "This user has no email address, so no invitation can be sent and nothing was changed.",
     es: "Este usuario no tiene correo electrónico, así que no se le puede enviar una invitación y no se ha cambiado nada.",
     "ca-ES":
@@ -1256,6 +1303,8 @@ export const CODE_MESSAGES: Readonly<
       "Non se enviou a invitación nin se gardou ningún cambio. Este usuario non ten enderezo de correo.",
   },
   "person.telephone_invalid": {
+    "eu-ES":
+      "Telefono-zenbakia ez da baliozkoa. Atzerriko zenbakiek + ikurra eta herrialdearen aurrezenbakia behar dituzte hasieran.",
     en: "Enter a valid telephone number or leave it blank. Start foreign numbers with + and the country code.",
     es: "Introduce un teléfono válido o déjalo en blanco. Empieza los números extranjeros con + y el prefijo del país.",
     "ca-ES":
@@ -1266,6 +1315,7 @@ export const CODE_MESSAGES: Readonly<
       "Introduce un teléfono válido ou deixa o campo en branco. Nos números estranxeiros, comeza por + e o prefixo do país.",
   },
   "person.display_name_taken": {
+    "eu-ES": "Bistaratzeko izen hori dagoeneko erabiltzen da.",
     en: "That display name is already in use.",
     es: "Ese nombre visible ya está en uso.",
     "ca-ES": "Aquest nom visible ja es fa servir.",
@@ -1273,6 +1323,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Ese nome visible xa está en uso.",
   },
   "role.name_required": {
+    "eu-ES": "Idatzi sarbide-rol honen izena.",
     en: "Enter a name for this access role.",
     es: "Introduce un nombre para este rol de acceso.",
     "ca-ES": "Introdueix un nom per a aquest rol d’accés.",
@@ -1280,6 +1331,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Introduce un nome para este rol de acceso.",
   },
   "role.name_taken": {
+    "eu-ES": "Sarbide-rol horren izena dagoeneko erabiltzen da.",
     en: "That access role name is already in use.",
     es: "Ese nombre de rol de acceso ya está en uso.",
     "ca-ES": "Aquest nom de rol d’accés ja es fa servir.",
@@ -1287,6 +1339,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Ese nome de rol de acceso xa está en uso.",
   },
   "role.permission_unknown": {
+    "eu-ES": "Baimen hau ez dago erabilgarri jada.",
     en: "This permission is no longer available.",
     es: "Este permiso ya no está disponible.",
     "ca-ES": "Aquest permís ja no està disponible.",
@@ -1294,6 +1347,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Este permiso xa non está dispoñible.",
   },
   "role.changed": {
+    "eu-ES": "Norbaitek sarbide-rol hau aldatu du editatzen ari zinela.",
     en: "Someone changed this access role while you were editing.",
     es: "Alguien cambió este rol de acceso mientras editabas.",
     "ca-ES": "Algú ha canviat aquest rol d’accés mentre l’editaves.",
@@ -1301,6 +1355,8 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Alguén cambiou este rol de acceso mentres editabas.",
   },
   "role.built_in": {
+    "eu-ES":
+      "Ezin dira rol integratuak ezabatu edo haien izenak aldatu. Administratzailearen baimenak finkoak dira.",
     en: "Built-in role names cannot change and built-in roles cannot be deleted. Admin's permissions are fixed.",
     es: "Los roles integrados no se pueden renombrar ni eliminar. Los permisos de Admin son fijos.",
     "ca-ES":
@@ -1309,6 +1365,7 @@ export const CODE_MESSAGES: Readonly<
       "Non se pode cambiar o nome dos roles integrados nin eliminalos. O rol de administración ten permisos fixos.",
   },
   "role.not_found": {
+    "eu-ES": "Sarbide-rol hau ez dago erabilgarri jada.",
     en: "This access role is no longer available.",
     es: "Este rol de acceso ya no está disponible.",
     "ca-ES": "Aquest rol d’accés ja no està disponible.",
@@ -1316,12 +1373,16 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Este rol de acceso xa non está dispoñible.",
   },
   "role.not_permitted": {
+    "eu-ES":
+      "Rol bat sortzeko, aldatzeko, esleitzeko edo kentzeko, rol horren baimen guztiak behar dituzu.",
     en: "You can only create, change, give or take away a role if you hold all of its permissions.",
     es: "Solo puedes crear, cambiar, dar o quitar un rol si tienes todos sus permisos.",
     "ca-ES": "Només pots crear, canviar, assignar o retirar un rol si tens tots els seus permisos.",
     "gl-ES": "Non tes todos os permisos que concede este rol de acceso.",
   },
   "person.roles_changed": {
+    "eu-ES":
+      "Norbaitek pertsona honen sarbide-rolak aldatu ditu editatzen ari zinela. Zure aldaketak mantenduko dira berriro kargatu arte.",
     en: "Someone changed this person's access roles while you were editing. Your changes are kept until you reload.",
     es: "Alguien cambió los roles de acceso de esta persona mientras editabas. Tus cambios se conservan hasta que recargues.",
     "ca-ES":
@@ -1332,6 +1393,8 @@ export const CODE_MESSAGES: Readonly<
       "Alguén cambiou os roles de acceso desta persoa mentres editabas. Os teus cambios consérvanse ata que volvas cargar.",
   },
   "person.holds_more": {
+    "eu-ES":
+      "Pertsona honek zuk ez dituzun baimenak ditu. Haren baimen guztiak dituenak soilik alda ditzake haren saioa hasteko moduak.",
     en: "This person can do things you can't, so only someone who can do everything they can may change their sign-in.",
     es: "Esta persona puede hacer cosas que tú no, así que solo alguien que pueda hacer todo lo que ella hace puede cambiar su acceso.",
     "ca-ES":
@@ -1342,6 +1405,8 @@ export const CODE_MESSAGES: Readonly<
       "Non tes todos os permisos desta persoa. Non se pode cambiar o seu acceso desde esta conta.",
   },
   "person.last_admin": {
+    "eu-ES":
+      "Gutxienez administratzaile aktibo batek izan behar du kontrol-panelean saioa hasteko aukera.",
     en: "Keep at least one active Admin who can sign in to the dashboard.",
     es: "Mantén al menos un administrador activo que pueda entrar al panel.",
     "ca-ES": "Mantén com a mínim un administrador actiu que pugui iniciar la sessió al tauler.",
@@ -1350,6 +1415,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "O panel quedaría sen unha conta activa de administración que poida iniciar sesión.",
   },
   "person.transition_invalid": {
+    "eu-ES": "Kontuaren uneko egoeran ezin da ekintza hau egin.",
     en: "This action is unavailable for the account's current status.",
     es: "Esta acción no está disponible para el estado actual de la cuenta.",
     "ca-ES": "Aquesta acció no està disponible amb l’estat actual del compte.",
@@ -1357,12 +1423,14 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Esta acción non está dispoñible no estado actual da conta.",
   },
   "password.too_short": {
+    "eu-ES": "Pasahitza laburregia da",
     en: "The password is too short",
     es: "La contraseña es demasiado corta",
     "ca-ES": "La contrasenya és massa curta",
     "gl-ES": "O contrasinal é demasiado curto.",
   },
   "locale.unsupported": {
+    "eu-ES": "Hizkuntza hori ez dago erabilgarri.",
     en: "That language isn't available.",
     es: "Ese idioma no está disponible.",
     "ca-ES": "Aquest idioma no està disponible.",
@@ -1370,6 +1438,8 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Ese idioma non está dispoñible.",
   },
   "account_action.delivery_unavailable": {
+    "eu-ES":
+      "Waitron zerbitzari honek ezin du mezu elektronikorik bidali. Ez da aldi baterako pasahitza bidali.",
     en: "This box cannot send email. The temporary password was not sent.",
     es: "Este servidor no puede enviar correos. No se ha enviado la contraseña temporal.",
     "ca-ES": "Aquest servidor no pot enviar correus. No s’ha enviat la contrasenya temporal.",
@@ -1378,12 +1448,14 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Este servidor non pode enviar correos. Non se enviou o contrasinal temporal.",
   },
   "account_action.invalid": {
+    "eu-ES": "Esteka hau ez da baliozkoa edo iraungi da.",
     en: "This link is invalid or has expired.",
     es: "Este enlace no es válido o ha caducado.",
     "ca-ES": "L’enllaç no és vàlid o ha caducat.",
     "gl-ES": "A ligazón non é válida ou caducou.",
   },
   "account_action.rate_limited": {
+    "eu-ES": "Saiakera gehiegi egin dira. Beste saiakera batzuk aldi baterako blokeatuta daude.",
     en: "Too many attempts. More attempts are temporarily blocked.",
     es: "Demasiados intentos. Los nuevos intentos están bloqueados temporalmente.",
     "ca-ES": "Hi ha hagut massa intents. Els nous intents estan bloquejats temporalment.",
@@ -1747,6 +1819,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "O plano de sala contén datos de mesas que non son válidos.",
   },
   "tab.already_open": {
+    "eu-ES": "Beste talde bat dago jada mahai honetan eserita.",
     "ca-ES": "Ja hi ha un altre grup assegut en aquesta taula.",
     "ca-ES-valencia": "Ja hi ha un altre grup assegut en esta taula.",
     en: "Another party is already seated at this table.",
@@ -1970,6 +2043,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Esa impresora xa non existe.",
   },
   "drawer.close_not_found": {
+    "eu-ES": "Tiraderaren itxiera hau ez dago erabilgarri.",
     en: "This drawer close is unavailable.",
     es: "Este cierre de caja no está disponible.",
     "ca-ES": "Aquest tancament del calaix no està disponible.",
@@ -1988,6 +2062,7 @@ export const CODE_MESSAGES: Readonly<
   },
   ...billSettlementMessages,
   "working_order.not_found": {
+    "eu-ES": "Ez da kontu hori aurkitu",
     en: "That bill was not found",
     es: "No se encontró esa cuenta",
     "ca-ES": "No s’ha trobat aquest compte.",
@@ -2002,6 +2077,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "O perfil deste dispositivo non permite esta acción.",
   },
   "invoice_delivery.active": {
+    "eu-ES": "Faktura hau entregatzeko zain dago dagoeneko.",
     en: "This invoice is already waiting for delivery.",
     es: "Esta factura ya está pendiente de entrega.",
     "ca-ES": "Aquesta factura ja està pendent de lliurament.",
@@ -2009,6 +2085,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Esta factura xa está pendente de entrega.",
   },
   "invoice_delivery.printer_invalid": {
+    "eu-ES": "Inprimagailu hori ez dago erabilgarri.",
     en: "That printer is unavailable.",
     es: "Esa impresora no está disponible.",
     "ca-ES": "Aquesta impressora no està disponible.",
@@ -2016,6 +2093,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "A impresora non está dispoñible.",
   },
   "invoice_delivery.email_unavailable": {
+    "eu-ES": "Fakturak posta elektronikoz bidaltzeko zerbitzua ez dago erabilgarri.",
     en: "Invoice email is unavailable.",
     es: "No se puede enviar la factura por correo.",
     "ca-ES": "No es pot enviar la factura per correu electrònic.",
@@ -2043,6 +2121,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Non se poden ler as correccións anteriores deste tícket ou factura.",
   },
   "invoice_delivery.full_invoice_required": {
+    "eu-ES": "Faktura osoak bakarrik bidal daitezke horrela.",
     en: "Only a full invoice can be sent this way.",
     es: "Solo una factura completa se puede enviar así.",
     "ca-ES": "Només es pot enviar una factura completa d’aquesta manera.",
@@ -2050,6 +2129,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Só se pode enviar así unha factura completa.",
   },
   "invoice_delivery.not_found": {
+    "eu-ES": "Ez da faktura hori aurkitu.",
     en: "That invoice was not found.",
     es: "No se encontró esa factura.",
     "ca-ES": "No s’ha trobat aquesta factura.",
@@ -2319,6 +2399,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Este tipo de imaxe non é compatible.",
   },
   "roster.draft_exists": {
+    "eu-ES": "Aste horretarako zirriborro bat badago jada.",
     "ca-ES": "Ja hi ha un esborrany per a aquesta setmana.",
     "ca-ES-valencia": "Ja hi ha un esborrany per a esta setmana.",
     en: "A draft already exists for that week",
@@ -2326,6 +2407,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Xa hai un borrador para esa semana.",
   },
   "roster.not_draft": {
+    "eu-ES": "Aste hori argitaratuta dago jada.",
     "ca-ES": "L’horari d’aquesta setmana ja està publicat.",
     "ca-ES-valencia": "L’horari d’esta setmana ja està publicat.",
     en: "That week is already published",
@@ -2333,12 +2415,14 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Esa semana xa está publicada.",
   },
   "roster.not_found": {
+    "eu-ES": "Ezin izan da txanden egutegi hori aurkitu.",
     "ca-ES": "No s’ha trobat l’horari.",
     en: "That roster could not be found",
     es: "No se ha encontrado ese cuadrante",
     "gl-ES": "Non se atopou ese cadro de quendas.",
   },
   "roster.already_published": {
+    "eu-ES": "Txanden egutegi hori argitaratuta dago jada.",
     "ca-ES": "Aquest horari ja està publicat.",
     "ca-ES-valencia": "Este horari ja està publicat.",
     en: "That roster is already published",
@@ -2346,6 +2430,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Ese cadro de quendas xa está publicado.",
   },
   "roster.period_already_published": {
+    "eu-ES": "Aste horren beste bertsio bat argitaratu berri da.",
     "ca-ES": "S’acaba de publicar una altra versió de l’horari d’aquesta setmana.",
     "ca-ES-valencia": "S’acaba de publicar una altra versió de l’horari d’esta setmana.",
     en: "Another version of that week was just published",
@@ -2353,6 +2438,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Acaba de publicarse outra versión desa semana.",
   },
   "shift.not_found": {
+    "eu-ES": "Ezin izan da txanda hori aurkitu.",
     "ca-ES": "No s’ha trobat aquest torn.",
     "ca-ES-valencia": "No s’ha trobat este torn.",
     en: "That shift could not be found",
@@ -2360,18 +2446,21 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Non se atopou esa quenda.",
   },
   "shift.invalid": {
+    "eu-ES": "Txandaren orduak ez dira baliozkoak.",
     "ca-ES": "Les hores del torn no són vàlides.",
     en: "The shift times are invalid.",
     es: "Las horas del turno no son válidas.",
     "gl-ES": "As horas da quenda non son válidas.",
   },
   "convenio.not_found": {
+    "eu-ES": "Lokaleko lanaldi-arauak konfiguratu gabe daude.",
     "ca-ES": "El local no té configurades les normes de jornada laboral.",
     en: "The venue’s working-time rules have not been set up.",
     es: "Las reglas de jornada del local no están configuradas.",
     "gl-ES": "As normas da xornada laboral deste local aínda non están configuradas.",
   },
   "swap.not_found": {
+    "eu-ES": "Ezin izan da truke hori aurkitu.",
     "ca-ES": "No s’ha trobat aquest canvi de torn.",
     "ca-ES-valencia": "No s’ha trobat este canvi de torn.",
     en: "That swap could not be found",
@@ -2379,6 +2468,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Non se atopou ese cambio de quenda.",
   },
   "swap.not_decidable": {
+    "eu-ES": "Jada ezin da truke horri buruzko erabakirik hartu.",
     "ca-ES": "Ja no es pot decidir sobre aquest canvi de torn.",
     "ca-ES-valencia": "Ja no es pot decidir sobre este canvi de torn.",
     en: "That swap can no longer be decided.",
@@ -2386,6 +2476,8 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Xa non se pode decidir sobre ese cambio de quenda.",
   },
   "swap.not_permitted": {
+    "eu-ES":
+      "Zure txandak bakarrik eskain ditzakezu eta zuri eskainitako trukeak bakarrik onar ditzakezu.",
     "ca-ES": "Només pots oferir els teus torns i acceptar els canvis que t’han ofert.",
     "ca-ES-valencia": "Només pots oferir els teus torns i acceptar els canvis que t’han oferit.",
     en: "You can only offer your own shifts, and accept only swaps offered to you",
@@ -2393,6 +2485,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Só podes ofrecer as túas quendas e aceptar os cambios que che ofrezan.",
   },
   "swap.return_shift_not_owned": {
+    "eu-ES": "Trukean eskainitako txanda ez da lankide horrena.",
     "ca-ES": "El torn que s’ofereix a canvi no és d’aquest company o companya.",
     "ca-ES-valencia": "El torn que s’oferix a canvi no és d’este company o companya.",
     en: "The shift offered in return is not that colleague's. Choose one of their shifts",
@@ -2400,6 +2493,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "A quenda ofrecida a cambio non pertence a esa persoa.",
   },
   "swap.shift_unavailable": {
+    "eu-ES": "Txanda honen ordutegia aldatzen ari dira.",
     "ca-ES": "S’està modificant l’horari d’aquest torn.",
     "ca-ES-valencia": "S’està modificant l’horari d’este torn.",
     en: "The rota for this shift is being changed.",
@@ -2407,6 +2501,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "O cadro desta quenda está a cambiar.",
   },
   "swap.not_acceptable": {
+    "eu-ES": "Truke hori jada ezin da onartu.",
     "ca-ES": "Aquest canvi de torn ja no es pot acceptar.",
     "ca-ES-valencia": "Este canvi de torn ja no es pot acceptar.",
     en: "That swap can no longer be accepted.",
@@ -2414,12 +2509,14 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Xa non se pode aceptar ese cambio de quenda.",
   },
   "absence.not_found": {
+    "eu-ES": "Ezin izan da lanetik kanpoko egun horien eskaera aurkitu.",
     "ca-ES": "No s’ha trobat l’absència.",
     en: "That absence could not be found",
     es: "No se ha encontrado esa ausencia",
     "gl-ES": "Non se atopou esa ausencia.",
   },
   "absence.overlaps": {
+    "eu-ES": "Dagoeneko badituzu lanetik kanpoko egunak data horietan.",
     "ca-ES": "Aquesta absència se solapa amb una altra que ja tens.",
     "ca-ES-valencia": "Esta absència se solapa amb una altra que ja tens.",
     en: "That time off overlaps time off you already have",
@@ -2427,6 +2524,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Esa ausencia coincide con outra que xa tes.",
   },
   "absence.invalid": {
+    "eu-ES": "Lanetik kanpoko egunen datak ez dira baliozkoak.",
     "ca-ES": "Les dates de l’absència no són vàlides.",
     en: "The time-off dates are invalid.",
     es: "Las fechas de la ausencia no son válidas.",
@@ -2959,12 +3057,15 @@ export const CODE_MESSAGES: Readonly<
       "O provedor de pagamentos con tarxeta non puido aclarar que pasou con este pagamento. O pedido segue bloqueado.",
   },
   "bill.allocation_changed": {
+    "eu-ES": "Zenbatekoak aldatu dira.",
     "ca-ES": "Els imports han canviat.",
     en: "The amounts changed.",
     es: "Los importes han cambiado.",
     "gl-ES": "Cambiaron os importes.",
   },
   "bill.tip_not_allowed": {
+    "eu-ES":
+      "Ezin izan da aparteko zenbatekoa eskupeko gisa gorde, eskupekoak desaktibatuta daudelako.",
     "ca-ES":
       "No s’ha pogut desar l’import addicional com a propina perquè les propines estan desactivades.",
     "ca-ES-valencia":
@@ -2975,6 +3076,7 @@ export const CODE_MESSAGES: Readonly<
       "Non se puido gardar o importe sobrante como propina porque as propinas están desactivadas.",
   },
   "bill.nothing_outstanding": {
+    "eu-ES": "Kontu honetan ez dago ezer ordaintzeko.",
     "ca-ES": "No queda res per pagar en aquest compte.",
     "ca-ES-valencia": "No queda res per pagar en este compte.",
     en: "This bill has nothing left to pay.",
@@ -2982,18 +3084,21 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Esta conta non ten nada pendente de pagamento.",
   },
   "order.payment_in_flight": {
+    "eu-ES": "Beste txartel bidezko ordainketa bat ebatzi gabe dago oraindik.",
     "ca-ES": "Encara hi ha un altre pagament amb targeta pendent de resoldre.",
     en: "Another card payment is still unresolved.",
     es: "Otro pago con tarjeta sigue sin resolverse.",
     "gl-ES": "Aínda queda outro pagamento con tarxeta por resolver.",
   },
   "bill.refund_in_progress": {
+    "eu-ES": "Itzulketa bat ebatzi gabe dago oraindik.",
     "ca-ES": "Encara hi ha una devolució pendent de resoldre.",
     en: "A refund is still unresolved.",
     es: "Una devolución sigue sin resolverse.",
     "gl-ES": "Aínda queda unha devolución por resolver.",
   },
   "bill.payment_not_found": {
+    "eu-ES": "Kontuko ordainketa hori jada ez dago.",
     en: "That bill payment no longer exists.",
     es: "Ese pago de la cuenta ya no existe.",
     "ca-ES": "Aquest pagament del compte ja no existeix.",
@@ -3001,6 +3106,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Ese pagamento da conta xa non existe.",
   },
   "bill.payment_not_stuck": {
+    "eu-ES": "Txartel bidezko ordainketa hau jada ez dago zain edo oraintxe ari dira kudeatzen.",
     en: "This card payment is no longer waiting, or it is being handled right now.",
     es: "Este pago con tarjeta ya no está pendiente, o se está gestionando ahora mismo.",
     "ca-ES": "Aquest pagament amb targeta ja no està pendent o s’està gestionant ara mateix.",
@@ -3009,6 +3115,8 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Este pagamento con tarxeta xa non está pendente ou está a tramitarse agora.",
   },
   "bill.payment_outcome_unconfirmed": {
+    "eu-ES":
+      "Waitronek ezin izan du baieztatu zer gertatu den txartel bidezko ordainketa honekin. Ez da ezer erregistratu eta kontuak blokeatuta jarraitzen du.",
     en: "Waitron could not confirm what happened to this card payment, so nothing was recorded and the bill stays locked.",
     es: "Waitron no ha podido confirmar qué pasó con este pago con tarjeta, así que no se ha registrado nada y la cuenta sigue bloqueada.",
     "ca-ES":
@@ -3017,6 +3125,7 @@ export const CODE_MESSAGES: Readonly<
       "Waitron non puido confirmar o resultado do pagamento con tarxeta. Non se rexistrou ningún resultado e a conta segue bloqueada.",
   },
   "bill.refund_not_found": {
+    "eu-ES": "Itzulketa hori jada ez dago.",
     en: "That refund no longer exists.",
     es: "Esa devolución ya no existe.",
     "ca-ES": "Aquesta devolució ja no existeix.",
@@ -3053,6 +3162,7 @@ export const CODE_MESSAGES: Readonly<
       "Segundo os rexistros de Waitron, esta devolución nunca se enviou. Non se pode rexistrar como completada.",
   },
   "bill.refund_not_stuck": {
+    "eu-ES": "Itzulketa hau jada ez dago zain edo oraintxe ari dira egiaztatzen.",
     en: "This refund is no longer waiting, or it is being checked right now.",
     es: "Esta devolución ya no está pendiente, o se está comprobando ahora mismo.",
     "ca-ES": "Aquesta devolució ja no està pendent o s’està comprovant ara mateix.",
@@ -3060,6 +3170,8 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Esta devolución xa non está pendente ou estase a comprobar agora.",
   },
   "bill.refund_outcome_unconfirmed": {
+    "eu-ES":
+      "Ordainketa-hornitzaileak ez du erakusten zer gertatu den itzulketa honekin. Ez da ezer erregistratu eta kontuak blokeatuta jarraitzen du.",
     en: "The card provider does not show what happened to this refund, so nothing was recorded and the bill stays locked.",
     es: "El proveedor de pagos no muestra qué pasó con esta devolución, así que no se ha registrado nada y la cuenta sigue bloqueada.",
     "ca-ES":
@@ -3082,6 +3194,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "O importe supera o que queda por devolver neste pagamento con tarxeta.",
   },
   "bill.attestation_contradicted": {
+    "eu-ES": "Emaitza hori ez dator bat Waitronen erregistroekin eta ez da erregistratu.",
     en: "Waitron's own records contradict that outcome, so it was not recorded.",
     es: "Los registros de Waitron contradicen ese resultado, así que no se ha registrado.",
     "ca-ES": "El resultat contradiu el registre de Waitron i no s’ha registrat.",
@@ -3506,6 +3619,8 @@ export const CODE_MESSAGES: Readonly<
       "O apagado con comprobación non está dispoñible. Require o servidor principal, e que este non envíe copias a Waitron Cloud. Fan falta copias gardadas activadas con polo menos un destino ou, se non hai axustes de copia gardados, unha chave de copia numerada. Se o local ten outros servidores, só pode haber un e debe ser un servidor de reserva incorporado ao que este servidor poida acceder. O apagado con comprobación non pode verificar á vez un servidor de reserva e unha copia continua directa.",
   },
   "handover.stepping_down": {
+    "eu-ES":
+      "Waitron zerbitzari honek ekintza baztertu du, lokala beste Waitron zerbitzari bati eskualdatzen ari zaiolako edo dagoeneko eskualdatu diolako.",
     en: "This box is handing over or has handed over the venue, so it refused this action.",
     es: "Este servidor está traspasando el local o ya lo ha traspasado, así que ha rechazado esta acción.",
     "ca-ES":
@@ -4007,6 +4122,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Este tema xa non existe.",
   },
   "server.internal": {
+    "eu-ES": "Eragiketak huts egin du, saiatu berriro.",
     en: "Request unsuccessful, please try again.",
     es: "No se pudo completar la solicitud. Inténtalo de nuevo.",
     "ca-ES": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",

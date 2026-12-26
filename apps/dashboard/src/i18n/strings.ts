@@ -51,12 +51,19 @@ import {
   valencianProfile,
   valencianSignInAndShell,
 } from "./strings/sign-in-shell.js";
+import { basqueSignInAndShell } from "./strings/sign-in-shell-eu.js";
 import { galicianSignInAndShell } from "./strings/sign-in-shell-gl.js";
 import { galicianOrders } from "./strings/orders-gl.js";
+import { basqueOrders } from "./strings/orders-eu.js";
+import { basqueSales } from "./strings/sales-eu.js";
+import { basqueOverview } from "./strings/overview-eu.js";
 import { galicianOverview } from "./strings/overview-gl.js";
+import { basqueProfile } from "./strings/profile-eu.js";
 import { galicianProfile } from "./strings/profile-gl.js";
+import { basqueHours } from "./strings/hours-eu.js";
 import { galicianHours } from "./strings/hours-gl.js";
 import { galicianSales } from "./strings/sales-gl.js";
+import { basqueUsersAndAccessRoles } from "./strings/users-and-access-roles-eu.js";
 import { galicianUsersAndAccessRoles } from "./strings/users-and-access-roles-gl.js";
 import { galicianDevices } from "./strings/devices-gl.js";
 import { galicianPrinters } from "./strings/printers-gl.js";
@@ -11203,6 +11210,15 @@ export const es: Record<StringKey, string> = {
 };
 
 export const regionalDashboardCatalogues = {
+  "eu-ES": {
+    ...basqueSignInAndShell,
+    ...basqueProfile,
+    ...basqueUsersAndAccessRoles,
+    ...basqueOverview,
+    ...basqueOrders,
+    ...basqueSales,
+    ...basqueHours,
+  },
   "gl-ES": {
     ...galicianSignInAndShell,
     ...galicianOrders,

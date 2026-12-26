@@ -762,6 +762,31 @@ export const galicianScheduleWords = {
   absenceToBeforeFrom: "O último día ten que ser igual ou posterior ao primeiro.",
 };
 
+export const basqueScheduleWords = {
+  shifts_title: "Nire hurrengo txandak",
+  shifts_empty: "Ez daukazu hurrengo txandarik.",
+  accept: "Onartu",
+  return_shift: "Trukeko txanda",
+  shift_time_unavailable: "Txandaren ordutegia ez dago erabilgarri",
+  cover_title: "Eskaini txanda bat lankide bati",
+  cover_shift: "Zein txanda",
+  cover_colleague: "Nori eskaini",
+  cover_submit: "Eskatu ordezkoa",
+  cover_shift_required: "Aukeratu txanda bat.",
+  cover_colleague_required: "Aukeratu lankide bat.",
+  absences_title: "Nire lanetik kanpoko egunak",
+  absences_empty: "Ez duzu lanetik kanpoko egunik erreserbatuta.",
+  absence_title: "Eskatu lanetik kanpoko egunak",
+  absence_kind: "Mota",
+  absence_from: "Hasiera",
+  absence_to: "Amaiera",
+  absence_note: "Oharra (aukerakoa)",
+  absence_submit: "Eskatu lanetik kanpoko egunak",
+  absence_from_required: "Aukeratu lehen eguna.",
+  absence_to_required: "Aukeratu azken eguna.",
+  absence_to_before_from: "Amaierak hasierako egunean bertan edo geroago izan behar du.",
+};
+
 export const hoursViewBasque: Record<keyof typeof hoursViewEnglish, string> = {
   "hours.worked_would_be": "Lan egindako denbora {time} izango litzateke.",
   "hours.why": "Zergatik",

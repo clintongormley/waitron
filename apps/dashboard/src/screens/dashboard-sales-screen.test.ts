@@ -173,6 +173,22 @@ describe("dashboard-sales-screen", () => {
       .toBeVisible();
   });
 
+  it("labels the Basque takings table and accountant download", async () => {
+    setLocale("eu-ES");
+    const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", {
+      api: stubApi(),
+      canExport: true,
+    });
+    await flush(el);
+    const root = el.shadowRoot!;
+    expect(root.querySelector("[data-test=tender-table]")?.getAttribute("aria-label")).toBe(
+      "Kobrantzak gailuka",
+    );
+    await expect
+      .element(page.getByRole("button", { name: "Deskargatu kontabilitaterako (XLSX)" }))
+      .toBeVisible();
+  });
+
   it("shows Catalan headings for one trading day and a custom period", async () => {
     setLocale("ca-ES");
     const api = stubApi();

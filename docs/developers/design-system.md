@@ -545,6 +545,7 @@ first one shows its notice. When it answers, the next waiting panel shows its no
 Put `periodTitlePlaceholder` in the `periodStepper` title element when its title is unavailable and
 the list’s `FirstListRead.view` leaves `quiet`. For `workforce-hours-view`, set
 `showPeriodPlaceholder` at the same stage.
+Pass the longest possible dates in `candidates` to keep the arrows steady. The stepper clips only the hidden measurements when space runs short.
 Set `--wt-period-title-font-size` on `.fixed-title` if the title and its placeholder need to scale
 together at a smaller width.
 

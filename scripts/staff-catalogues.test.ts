@@ -176,6 +176,11 @@ const dashboardOrdersCodes = Object.fromEntries(
     /^(bill|tab|working_order|order|sale_classification)\./.test(code),
   ),
 );
+const dashboardInvoiceCodes = Object.fromEntries(
+  Object.entries(dashboardCodes).filter(([code]) =>
+    /^(invoice_customer|invoice_delivery)\./.test(code),
+  ),
+);
 const dashboardAccountCodes = {
   "profile.invalid": dashboardCodes["profile.invalid"]!,
   "person.telephone_invalid": dashboardCodes["person.telephone_invalid"]!,
@@ -187,6 +192,28 @@ it.each([
   ["after firing", stageName, "afterFiring", "Després d’enviar"],
 ] as const)("resolves the Catalan and Valencian label for %s", (_label, read, key, expected) => {
   for (const locale of ["ca-ES", "ca-ES-valencia"]) expect(read(key, locale)).toBe(expected);
+});
+
+it.each([
+  [actionChoice, "comp", "Doan (% 100)"],
+  [actionChoice, "discount_percent", "Ehunekoa"],
+  [actionChoice, "discount_amount", "Zenbatekoa"],
+  [kindName, "void", "Bertan behera uztea"],
+  [kindName, "comp", "Deskontua"],
+] as const)("names the Basque adjustment editor choice %s %s", (read, key, expected) => {
+  expect(read(key, "eu-ES")).toBe(expected);
+});
+
+it("uses the till’s business day label in both Basque reports", () => {
+  const day = tillText("find_page.business-day", "eu-ES");
+  expect(adjustmentsText("adjustment_report.this_business_day", "eu-ES")).toBe(day);
+  expect(dashboardText("reports.this_business_day", "eu-ES")).toBe(day);
+});
+
+it("names the permission required to cancel a prepared dish in Basque", () => {
+  expect(adjustmentsText("adjustments.void_rule", "eu-ES")).toContain(
+    `«${dashboardText("permission.adjustment.approve", "eu-ES")}»`,
+  );
 });
 
 it.each([
@@ -902,6 +929,12 @@ it.each([
       : { ...tillCatalogues["ca-ES"], ...tillCatalogues[locale] };
   expect(till["bill_pay.way_share"]).toBe(share);
   expect(tillHelpText("help.payment", locale)).toContain(`«${share}»`);
+});
+
+it("names the Basque Sales page and accountant download in deferred payment help", () => {
+  const help = tillHelpText("help.deferred_close", "eu-ES");
+  expect(help).toContain(`«${dashboardText("nav.sales", "eu-ES")}»`);
+  expect(help).toContain(`«${dashboardText("sales.export_accountant", "eu-ES")}»`);
 });
 
 it.each(["ca-ES", "ca-ES-valencia", "gl-ES"])(
@@ -1753,6 +1786,11 @@ const topics: {
     overrides: valencianSignInAndShell,
   },
   {
+    name: "Basque dashboard sign-in and navigation",
+    english: dashboardSignInAndShell(dashboardEnglish),
+    base: dashboardSignInAndShell(dashboardCatalogues["eu-ES"] ?? {}),
+  },
+  {
     name: "Galician dashboard sign-in and navigation",
     english: dashboardSignInAndShell(dashboardEnglish),
     base: dashboardSignInAndShell(dashboardGalician),
@@ -1770,6 +1808,21 @@ const topics: {
     overrides: localizedCodeText(dashboardAccountCodes, "ca-ES-valencia"),
   },
   {
+    name: "Basque dashboard Account settings",
+    english: dashboardAccountSettings(dashboardEnglish),
+    base: dashboardAccountSettings(dashboardCatalogues["eu-ES"] ?? {}),
+  },
+  {
+    name: "Basque dashboard Account settings refusals",
+    english: localizedCodeText(dashboardAccountCodes, "en"),
+    base: localizedCodeText(dashboardAccountCodes, "eu-ES"),
+  },
+  {
+    name: "Basque dashboard shell and sign-in messages",
+    english: dashboardSignInCodeText("en"),
+    base: dashboardSignInCodeText("eu-ES"),
+  },
+  {
     name: "Galician dashboard Account settings",
     english: dashboardAccountSettings(dashboardEnglish),
     base: dashboardAccountSettings(dashboardGalician),
@@ -1785,9 +1838,39 @@ const topics: {
     base: dashboardSignInCodeText("gl-ES"),
   },
   {
+    name: "Basque shared table and search controls",
+    english: { ...tableWords.en, ...searchWords.en, ...TABLE_CUSTOMISATION_STRINGS.en },
+    base: { ...tableWords.eu, ...searchWords.eu, ...TABLE_CUSTOMISATION_STRINGS["eu-ES"] },
+  },
+  {
+    name: "Basque dashboard Adjustments",
+    english: ADJUSTMENTS_STRINGS.en,
+    base: ADJUSTMENTS_STRINGS["eu-ES"] ?? {},
+  },
+  {
+    name: "Basque dashboard Adjustments refusals",
+    english: localizedCodeText(ADJUSTMENTS_CODE_MESSAGES, "en"),
+    base: localizedCodeText(ADJUSTMENTS_CODE_MESSAGES, "eu-ES"),
+  },
+  {
+    name: "Basque dashboard Orders",
+    english: dashboardOrdersAndTable(dashboardEnglish),
+    base: dashboardOrdersAndTable(dashboardCatalogues["eu-ES"] ?? {}),
+  },
+  {
+    name: "Basque dashboard invoice delivery and customer refusals",
+    english: localizedCodeText(dashboardInvoiceCodes, "en"),
+    base: localizedCodeText(dashboardInvoiceCodes, "eu-ES"),
+  },
+  {
+    name: "Basque dashboard Orders refusals",
+    english: localizedCodeText(dashboardOrdersCodes, "en"),
+    base: localizedCodeText(dashboardOrdersCodes, "eu-ES"),
+  },
+  {
     name: "Galician dashboard Orders",
-    english: galicianOrdersAndTable(dashboardEnglish),
-    base: galicianOrdersAndTable(dashboardGalician),
+    english: dashboardOrdersAndTable(dashboardEnglish),
+    base: dashboardOrdersAndTable(dashboardGalician),
   },
   {
     name: "Galician dashboard Orders refusals",
@@ -1795,9 +1878,24 @@ const topics: {
     base: localizedCodeText(dashboardOrdersCodes, "gl-ES"),
   },
   {
+    name: "Basque dashboard Overview",
+    english: dashboardOverview(dashboardEnglish),
+    base: dashboardOverview(dashboardCatalogues["eu-ES"] ?? {}),
+  },
+  {
     name: "Galician dashboard Overview",
     english: dashboardOverview(dashboardEnglish),
     base: dashboardOverview(dashboardGalician),
+  },
+  {
+    name: "Basque dashboard Sales & takings",
+    english: dashboardSales(dashboardEnglish),
+    base: dashboardSales(dashboardCatalogues["eu-ES"] ?? {}),
+  },
+  {
+    name: "Basque dashboard Sales refusals",
+    english: dashboardSalesCodeText("en"),
+    base: dashboardSalesCodeText("eu-ES"),
   },
   {
     name: "Galician dashboard Sales & takings",
@@ -1810,14 +1908,34 @@ const topics: {
     base: dashboardSalesCodeText("gl-ES"),
   },
   {
+    name: "Basque dashboard Users and Access roles",
+    english: dashboardUsersAndAccessRoles(dashboardEnglish),
+    base: dashboardUsersAndAccessRoles(dashboardCatalogues["eu-ES"] ?? {}),
+  },
+  {
+    name: "Basque dashboard Users and Access roles refusals",
+    english: dashboardUserCodeText("en"),
+    base: dashboardUserCodeText("eu-ES"),
+  },
+  {
     name: "Galician dashboard Users and Access roles",
     english: dashboardUsersAndAccessRoles(dashboardEnglish),
     base: dashboardUsersAndAccessRoles(dashboardGalician),
   },
   {
+    name: "Basque dashboard Hours and My schedule",
+    english: dashboardHours(dashboardEnglish),
+    base: dashboardHours(dashboardCatalogues["eu-ES"] ?? {}),
+  },
+  {
     name: "Galician dashboard Hours and My schedule",
     english: dashboardHours(dashboardEnglish),
     base: dashboardHours(dashboardGalician),
+  },
+  {
+    name: "Basque dashboard People refusals",
+    english: dashboardPeopleCodeText("en"),
+    base: dashboardPeopleCodeText("eu-ES"),
   },
   {
     name: "Galician dashboard People refusals",
@@ -2055,14 +2173,29 @@ const topics: {
     base: localizedCodeText(MEDIA_CODE_MESSAGES, "gl-ES"),
   },
   {
+    name: "Basque Staffing",
+    english: STAFFING_STRINGS.en,
+    base: STAFFING_STRINGS["eu-ES"] ?? {},
+  },
+  {
     name: "Galician Staffing",
     english: STAFFING_STRINGS.en,
     base: STAFFING_STRINGS["gl-ES"],
   },
   {
+    name: "Basque Staffing refusals",
+    english: localizedCodeText(STAFFING_CODE_MESSAGES, "en"),
+    base: localizedCodeText(STAFFING_CODE_MESSAGES, "eu-ES"),
+  },
+  {
     name: "Galician Staffing refusals",
     english: localizedCodeText(STAFFING_CODE_MESSAGES, "en"),
     base: localizedCodeText(STAFFING_CODE_MESSAGES, "gl-ES"),
+  },
+  {
+    name: "Basque Workforce navigation",
+    english: WORKFORCE_STRINGS.en,
+    base: WORKFORCE_STRINGS["eu-ES"] ?? {},
   },
   {
     name: "Galician Workforce navigation",
@@ -2852,16 +2985,32 @@ function dashboardOverview(strings: Strings): Strings {
   );
 }
 
-function galicianOrdersAndTable(strings: Strings): Strings {
+function dashboardOrdersAndTable(strings: Strings): Strings {
   const tableKeys = new Set([
     "search.clear",
     "table.next_page",
     "table.page_range",
     "table.previous_page",
+    "customer_menu.online",
+    "payments.check_again",
+    "payments.bill.refund_reason",
+    "receipts.phone",
+    "menu_publications.date_label",
+    "menu_publications.time_label",
+    "tax_office.open_label",
+    "editor.allergens_unreviewed",
+    "editor.nutrition.contains_none",
+    "product.allergens",
+    "product.dietary_info",
     "tax_office.refused.date",
   ]);
   return {
     ...dashboardOrders(strings),
+    ...Object.fromEntries(
+      Object.entries(strings).filter(
+        ([key]) => key.startsWith("find.") || key.startsWith("editor.diet."),
+      ),
+    ),
     ...Object.fromEntries(Object.entries(strings).filter(([key]) => tableKeys.has(key))),
   };
 }
@@ -2880,7 +3029,7 @@ function dashboardHours(strings: Strings): Strings {
   );
 }
 
-function dashboardPeopleCodeText(locale: "en" | "gl-ES"): Strings {
+function dashboardPeopleCodeText(locale: "en" | "gl-ES" | "eu-ES"): Strings {
   return localizedCodeText(
     Object.fromEntries(
       Object.entries(dashboardCodes).filter(([code]) =>
@@ -3119,7 +3268,9 @@ function dashboardPaymentCheckCodeText(
   );
 }
 
-function dashboardSalesCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings {
+function dashboardSalesCodeText(
+  locale: "eu-ES" | "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES",
+): Strings {
   return localizedCodeText(
     {
       "sale_classification.invalid": dashboardCodes["sale_classification.invalid"],
@@ -3417,7 +3568,7 @@ function dashboardUsersAndAccessRoles(strings: Strings): Strings {
   );
 }
 
-function dashboardUserCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+function dashboardUserCodeText(locale: "en" | "eu-ES" | "ca-ES" | "ca-ES-valencia"): Strings {
   return Object.fromEntries(
     Object.entries(dashboardCodes)
       .filter(([code, words]) => /^(person|role)\./.test(code) && words[locale] !== undefined)
@@ -3425,7 +3576,9 @@ function dashboardUserCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strin
   );
 }
 
-function dashboardSignInCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings {
+function dashboardSignInCodeText(
+  locale: "eu-ES" | "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES",
+): Strings {
   const sections = /^(account_action|connection|google|management_session|passkey|password|totp)\./;
   const sharedCodes = new Set([
     "authorization.inspection_only",
@@ -3950,7 +4103,8 @@ it.each([
   "cover_submit",
   "absences_empty",
   "absence_to_before_from",
-] as const)("shares the Galician My schedule wording for %s", (key) => {
+] as const)("shares the Galician and Basque My schedule wording for %s", (key) => {
+  expect(dashboardText(`myschedule.${key}`, "eu-ES")).toBe(tillText(`schedule.${key}`, "eu-ES"));
   expect(dashboardText(`myschedule.${key}`, "gl-ES")).toBe(tillText(`schedule.${key}`, "gl-ES"));
 });
 
@@ -4370,4 +4524,38 @@ it("keeps the Basque deferred payment name from Tables through Find", () => {
 it("keeps a proposed total and a requested time distinct from current values", () => {
   expect.soft(tillText("adjust.bill_goes", "eu-ES")).toContain("geratuko da");
   expect(hoursText("eu-ES", "hours.asked_to_change_time")).toContain("ordu berri");
+});
+
+it("names the same set menus, handover intervals and kitchen stations across Basque screens", () => {
+  const words = dashboardCatalogues["eu-ES"];
+  expect.soft(words["sales.set_menus"]).toBe(words["nav.set_menus"]);
+  expect
+    .soft(words["handover_warning.check"].toLowerCase())
+    .toContain(words["nav.handover_intervals"].toLowerCase());
+  expect(STAFFING_STRINGS["eu-ES"]["staffing.role.place_station"]).toContain(
+    words["overview.overdue_col_station"].toLowerCase(),
+  );
+});
+
+it("links Basque discount permissions to the page that sets cancellation reasons", () => {
+  expect(dashboardText("permission.adjustment.manage.help", "eu-ES")).toContain(
+    adjustmentsText("adjustments.title", "eu-ES"),
+  );
+});
+it("names the staff roles that failed to load in the Basque user editor", () => {
+  expect(dashboardText("device_profiles.roles_load_failed", "eu-ES")).toContain("lan-rolak");
+});
+
+it.each([
+  "zone_repair.sign_in_explanation",
+  "invoice_customer.not_permitted",
+  "staff.email_missing_needs_admin",
+] as const)("warns that changing accounts ends the session in Basque for %s", (key) => {
+  expect(dashboardText(key, "eu-ES").toLowerCase()).toContain("uneko saioa amaituko da");
+});
+
+it("explains who can download customer data in the Basque refusal", () => {
+  expect(dashboardText("invoice_customer.not_permitted", "eu-ES")).toContain(
+    "Administratzaileek bakarrik",
+  );
 });

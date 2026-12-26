@@ -15,6 +15,7 @@ it("says the search or the filters hide every row, in Spanish", () => {
 });
 
 it.each([
+  ["eu-ES", "Ez dago bilaketarekin edo iragazkiekin bat datorren emaitzarik."],
   ["ca-ES", "Cap resultat coincideix amb la cerca o els filtres."],
   ["ca-ES-valencia", "Cap resultat coincidix amb la busca o els filtres."],
   ["gl-ES", "Non hai resultados para esta busca nin para estes filtros."],

@@ -178,11 +178,17 @@ Keep [Formats](../../../DESIGN.md#formats) and [Patterns](../../../DESIGN.md#pat
     - apps/dashboard/src/i18n/strings/*-eu.ts
     - apps/dashboard/src/i18n/codes.ts
     - apps/dashboard/src/i18n/domain*.ts
+    - docs/superpowers/plans/2026-12-23-d-a2236-basque-screens.md
+    - apps/dashboard/src/screens/dashboard-overview-screen.test.ts
+    - apps/dashboard/src/screens/dashboard-sales-screen.test.ts
+    - apps/dashboard/src/screens/orders-screen.test.ts
     - apps/dashboard/src/screens/login-screen.test.ts
     - apps/dashboard/src/screens/access-roles-screen.test.ts
     - apps/dashboard/src/screens/staff-screen.test.ts
     - apps/dashboard/src/widgets/person-edit.access-roles.test.ts
+    - apps/dashboard/src/widgets/order-detail-dialog.test.ts
     - apps/till/src/i18n/help-strings.ts
+    - apps/till/src/i18n/strings/shifts-eu.ts
     - packages/dashboard-kit/src/i18n*.ts
     - packages/dashboard-kit/src/strings.ts
     - packages/dashboard-kit/src/table-strings.test.ts
@@ -193,10 +199,15 @@ Keep [Formats](../../../DESIGN.md#formats) and [Patterns](../../../DESIGN.md#pat
     - packages/shared/src/i18n/person-list-labels*.ts
     - packages/identity/src/staff.paging.test.ts
     - packages/workforce/src/dashboard/strings.ts
+    - packages/workforce/src/hours-ui/strings.ts
     - packages/staffing/src/dashboard/strings.ts
     - packages/staffing/src/dashboard/rota-screen.test.ts
     - packages/dashboard-modules/src/hours-ui.ts
     - docs/backlog/languages.md
+
+Later families reuse the shared labels at the start of `orders-eu.ts` for online orders,
+payment checks and refund reasons, phone numbers, publication dates and times, opening
+invoices, allergens and diets. Keep each key in one place.
 
 ### 06 D3 + D9 · Hardware
 

@@ -160,6 +160,23 @@ async function pick(
 }
 
 describe("the adjustment report", () => {
+  it("shows actions and stages in Basque and keeps the recorded reason", async () => {
+    setLocale("eu-ES");
+    const el = await mount(fakeApi());
+    expect(text(part(el, "heading"))).toBe("Doikuntzen txostena");
+    expect(breakdown(el, "by-action").map(([label]) => label)).toEqual([
+      "Bertan behera uzteak",
+      "Deskontuak",
+    ]);
+    expect(breakdown(el, "by-stage").map(([label]) => label)).toEqual([
+      "Sukaldera bidali aurretik",
+      "Sukaldera bidali ondoren",
+      "Zerbitzatu ondoren",
+      "Kontu osoa",
+    ]);
+    expect(breakdown(el, "by-reason")[0]?.[0]).toBe("Entry error");
+  });
+
   it("uses Galician labels from the Adjustments catalogue", async () => {
     setLocale("gl-ES");
     const el = await mount(fakeApi());

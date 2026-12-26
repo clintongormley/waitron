@@ -378,6 +378,7 @@ is open, that window shows the panel instead. The Dashboard uses the `refusal` s
 refused retry below the period controls without shifting the total.
 The dashboard uses `showPeriodPlaceholder` in My hours. Hours and My hours draw the same
 `periodTitlePlaceholder` in the [period stepper](../../packages/ui/src/period-stepper.ts).
+On a phone, the visible title can wrap. Hidden dates used to measure the title stay inside its box.
 
 Both apps open a chosen day through `workforce-hours-day-dialog`. It shows recorded times, the rota
 and requests from the supplied day snapshot. The till uses its full-screen frame. The dashboard

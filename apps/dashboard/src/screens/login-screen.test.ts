@@ -10,7 +10,7 @@ import { codeMessage } from "../i18n/codes.js";
 import { passkeyRefusalExpectedText } from "../i18n/passkey-refusal-expected-words.js";
 import { catalanSignInAndShell, valencianSignInAndShell } from "../i18n/strings/sign-in-shell.js";
 import { galicianSignInAndShell } from "../i18n/strings/sign-in-shell-gl.js";
-import { es } from "../i18n/strings.js";
+import { catalogues, es } from "../i18n/strings.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { DashboardApi } from "../api/client.js";
 import { SERIF_BOLD_SHEET, TEXT_130_SHEET } from "@waitron/ui/test/venue-theme-fixture.js";
@@ -1098,7 +1098,8 @@ describe("login-screen", () => {
     expect(api.getStaffRoster).not.toHaveBeenCalled();
   });
 
-  it("shows an error key when login is rejected", async () => {
+  it.each(["es-ES", "eu-ES"])("shows the login refusal in %s", async (locale) => {
+    setLocale(locale);
     const api = stubApi({ login: vi.fn().mockRejectedValue({ code: "password.invalid" }) });
     const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api });
     await el.updateComplete;
@@ -1109,7 +1110,7 @@ describe("login-screen", () => {
     await flush(el);
     expect((el as unknown as { errorKey: string | null }).errorKey).toBe("password.invalid");
     const message = await bottomOf(el);
-    expect(message).toContain(t("login.failed", "es-ES"));
+    expect(message).toContain(catalogues[locale]?.["login.failed"]);
     expect(message).not.toContain("password.invalid");
     expect(
       el.shadowRoot!.querySelector<import("@waitron/ui").WtInput>("wt-input[name=password]")!.error,
@@ -1509,30 +1510,36 @@ describe("login-screen", () => {
     ).toBeCloseTo(23, 0);
   });
 
-  it("names the box's own address, as a link, when the browser refuses a passkey for this page's address", async () => {
-    const api = stubApi({
-      passkeyAuthOptions: vi.fn().mockResolvedValue({
-        challengeHandle: "h1",
-        options: { challenge: "AQID", rpId: "waitron.local" },
-        origin: "https://waitron.local",
-      }),
-    });
-    vi.mocked(navigator.credentials.get).mockRejectedValueOnce(
-      new DOMException("x", "SecurityError"),
-    );
-    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api });
-    await continueWithEmail(el);
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=passkey-login]")!.click();
-    await vi.waitFor(async () =>
-      expect((await bottomMessageOf(el))?.textContent?.trim()).toBe(
-        codeMessage("passkey.wrong_address", undefined, { address: "https://waitron.local" }),
-      ),
-    );
-    const link = (await bottomMessageOf(el))!.querySelector("a");
-    expect(link?.getAttribute("href")).toBe("https://waitron.local");
-    expect(link?.textContent).toBe("https://waitron.local");
-    expect(el.shadowRoot!.querySelector("[data-test=passkey-recovery-choices]")).toBeNull();
-  });
+  it.each(["en-GB", "eu-ES"])(
+    "names the box's own address in %s, as a link, when the browser refuses a passkey for this page's address",
+    async (locale) => {
+      setLocale(locale);
+      const api = stubApi({
+        passkeyAuthOptions: vi.fn().mockResolvedValue({
+          challengeHandle: "h1",
+          options: { challenge: "AQID", rpId: "waitron.local" },
+          origin: "https://waitron.local",
+        }),
+      });
+      vi.mocked(navigator.credentials.get).mockRejectedValueOnce(
+        new DOMException("x", "SecurityError"),
+      );
+      const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api });
+      await continueWithEmail(el);
+      el.shadowRoot!.querySelector<HTMLElement>("[data-test=passkey-login]")!.click();
+      await vi.waitFor(async () =>
+        expect((await bottomMessageOf(el))?.textContent?.trim()).toBe(
+          codeMessage("passkey.wrong_address", undefined, { address: "https://waitron.local" }),
+        ),
+      );
+      if (locale === "eu-ES")
+        expect((await bottomMessageOf(el))?.textContent).toContain("sarbide-gakoak");
+      const link = (await bottomMessageOf(el))!.querySelector("a");
+      expect(link?.getAttribute("href")).toBe("https://waitron.local");
+      expect(link?.textContent).toBe("https://waitron.local");
+      expect(el.shadowRoot!.querySelector("[data-test=passkey-recovery-choices]")).toBeNull();
+    },
+  );
 
   it("still says the passkey could not be verified when the browser refuses it at the passkey's own address", async () => {
     const api = stubApi({

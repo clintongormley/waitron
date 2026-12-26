@@ -96,16 +96,19 @@ function stubApi(overrides: Partial<DashboardApi> = {}): DashboardApi {
   } as unknown as DashboardApi;
 }
 
-it("shows Galician Users actions and the inactive status", async () => {
-  setLocale("gl-ES");
+it.each([
+  ["gl-ES", "Engade un usuario", "Desactivado"],
+  ["eu-ES", "Gehitu erabiltzailea", "Desgaituta"],
+])("shows Users actions and the inactive status in %s", async (locale, addUser, inactive) => {
+  setLocale(locale);
   await mountWidget<StaffScreen>("dashboard-staff-screen", {
     ...allStatuses,
     api: stubApi(),
     viewerPermissions: ["person.manage", "person.admin", "person.email"],
     canAdminister: true,
   });
-  await expect.element(page.getByRole("button", { name: "Engade un usuario" })).toBeVisible();
-  await expect.element(page.getByRole("row", { name: /Bea/ })).toMatchTextContent("Desactivado");
+  await expect.element(page.getByRole("button", { name: addUser })).toBeVisible();
+  await expect.element(page.getByRole("row", { name: /Bea/ })).toMatchTextContent(inactive);
 });
 
 it.each([

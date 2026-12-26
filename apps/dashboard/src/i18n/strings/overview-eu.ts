@@ -1,0 +1,48 @@
+import type { StringKey } from "../strings.js";
+
+const billsClosed = "Itxitako kontuak";
+const deferredPayment = "Ordainketa geroratua";
+
+export const basqueOverview = {
+  "reports.by_department": "Sailaren arabera",
+  "reports.department": "Saila",
+  "reports.cash": "Eskudirua",
+  "reports.card": "Txartela",
+  "reports.unallocated": "Esleitu gabe",
+  "reports.inactive": "Inaktibo",
+  "reports.departments_empty": "Egun honetan ez da ezer kobratu.",
+  "reports.department_note":
+    "Kontu bakoitza fakturan erregistratutako sailari esleitzen zaio. Fakturarik gabeko ordainketak «Esleitu gabe» agertzen dira faktura jaulki arte. Itxi gabeko aurreko txostenak ere eguneratzen dira. Eskudirutan eta txartelarekin kobratutako zenbatekoek eskupekoak barne hartzen dituzte.",
+  "overview.title": "Gaurkoa begirada batean",
+  "overview.sales_failed": "Ezin izan dira salmentak kargatu.",
+  "overview.overdue_failed": "Ezin izan dira kargatu gehiegi luzatzen ari diren eskaerak.",
+  "overview.takings_title": "Gaurko kobrantzak",
+  "overview.bills_closed": billsClosed,
+  "overview.tender_total": "Guztira kobratutakoa",
+  "overview.deferred_payments": deferredPayment,
+  "overview.tips": "Eskupekoak",
+  "overview.gross_total": "Guztizko gordina",
+  "overview.counts_title": "Gaurko erregistroak",
+  "overview.sales": "Salmentak",
+  "overview.corrections": "Zuzenketak",
+  "overview.voids": "Baliogabetzeak",
+  "overview.tables_title": "Mahaiak",
+  "overview.open_tables": "Irekitako mahaiak",
+  "overview.top_sellers_title": "Gehien saldutakoak",
+  "overview.top_sellers_product": "Produktua",
+  "overview.quantity": "Kop.",
+  "overview.total": "Guztira",
+  "overview.empty_sellers": "Gaur oraindik ez da ezer saldu",
+  "overview.overdue_title": "Gehiegi luzatzen ari diren eskaerak",
+  "overview.overdue_count": "{count} eskaera atzeratuta",
+  "overview.overdue_count_one": "Eskaera bat atzeratuta",
+  "overview.overdue_none": "Ez dago atzeratutako eskaerarik",
+  "overview.overdue_col_table": "Mahaia",
+  "overview.overdue_col_station": "Sukaldeko partida",
+  "overview.overdue_col_minutes": "Minutuak",
+  "overview.overdue_col_band": "Egoera",
+  "overview.band_overdue": "Atzeratuta",
+  "overview.band_forgotten": "Ahaztuta",
+  "sales.deferred_payments": deferredPayment,
+  "sales.bills_closed": billsClosed,
+} satisfies Partial<Record<StringKey, string>>;

@@ -603,6 +603,8 @@ describe("dashboard-overview-screen — overdue orders (KDS order-timing alerts)
   });
 
   it.each([
+    ["eu-ES", 1, "Eskaera bat atzeratuta"],
+    ["eu-ES", 2, "2 eskaera atzeratuta"],
     ["en", 1, "1 order overdue"],
     ["en", 2, "2 orders overdue"],
     ["es-ES", 1, "1 pedido con retraso"],
@@ -622,6 +624,7 @@ describe("dashboard-overview-screen — overdue orders (KDS order-timing alerts)
   });
 
   it.each([
+    ["eu-ES", "Ez dago atzeratutako eskaerarik"],
     ["en", "No overdue orders"],
     ["es-ES", "Ningún pedido con retraso"],
   ] as const)("in %s shows no count and «%s» for no late orders", async (locale, expected) => {

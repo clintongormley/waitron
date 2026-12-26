@@ -22,6 +22,7 @@ export const GENERIC_ALERT = {
 };
 
 export const TABLE_NO_MATCHES = {
+  "eu-ES": "Ez dago bilaketarekin edo iragazkiekin bat datorren emaitzarik.",
   en: "Nothing matches your search or filters.",
   es: "Nada coincide con tu búsqueda ni con tus filtros.",
   "ca-ES": "Cap resultat coincideix amb la cerca o els filtres.",
@@ -30,6 +31,22 @@ export const TABLE_NO_MATCHES = {
 };
 
 export const TABLE_CUSTOMISATION_STRINGS = {
+  "eu-ES": {
+    "table.filters": "Iragazkiak",
+    "table.filtered_column": "Iragazita",
+    "table.filters_clear_all": "Garbitu dena",
+    "table.filters_close": "Itxi iragazkiak",
+    "table.customise_columns": "Pertsonalizatu zutabeak",
+    "table.customise": "Pertsonalizatu",
+    "table.restore_columns": "Leheneratu balio lehenetsiak",
+    "table.done": "Eginda",
+    "table.move_column": "Mugitu",
+    "table.show_column": "Erakutsi",
+    "table.hide_column": "Ezkutatu",
+    "table.column_always_shown": "Beti ikusgai",
+    "table.column_last_shown": "Utzi gutxienez zutabe bat ikusgai",
+    "table.column_position": "{position} / {total}",
+  },
   en: {
     "table.filters": "Filters",
     "table.filtered_column": "Filtered",

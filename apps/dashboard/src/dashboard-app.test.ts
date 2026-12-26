@@ -6190,9 +6190,8 @@ describe("dashboard-app", () => {
 
       await page.viewport(1280, 800);
       expect(window.innerWidth).toBe(1280);
-      await el.updateComplete;
+      await expect.poll(() => layout().classList.contains("drawer-open")).toBe(false);
       expect(colourColumns()).toBe("");
-      expect(layout().classList.contains("drawer-open")).toBe(false);
       expect(scrim()).toBeNull();
     } finally {
       await page.viewport(width, height);

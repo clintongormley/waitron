@@ -24,6 +24,12 @@ export const searchWords: Readonly<Record<string, typeof english>> = {
     search: "Busca",
     noResults: "Cap resultat",
   },
+  eu: {
+    removeFilter: "Kendu",
+    clear: "Garbitu bilaketa",
+    search: "Bilatu",
+    noResults: "Ez dago emaitzarik",
+  },
   gl: {
     removeFilter: "Retira",
     clear: "Borra a busca",

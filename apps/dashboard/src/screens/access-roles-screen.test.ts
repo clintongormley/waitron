@@ -126,6 +126,7 @@ it.each([390, 1440])("marks the clashing built-in role with a badge at %i px", a
 });
 
 it.each([
+  ["eu-ES", "Txostenak eta zergak", "Ikusi Zerga Agentziarentzako fakturak"],
   ["en-GB", "Reports and tax", "See invoices for the tax office"],
   ["es-ES", es["access_roles.reports"], es["permission.invoice.inspect"]],
 ])("lists invoice.inspect under reports with its label (%s)", async (locale, area, label) => {
