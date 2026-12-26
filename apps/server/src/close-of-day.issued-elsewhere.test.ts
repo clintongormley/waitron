@@ -237,6 +237,28 @@ it("leaves open a bill whose receipt's series was retired, as a restore or a cha
   expect(filedFor(box, saleId)).toEqual([3000]);
 });
 
+it("logs a bill again in the same business day when it is left open for another reason, and once for each", async () => {
+  const box = await provisionOldBox(main.db);
+  const billId = await printedThenReopened(box);
+  // The new bill, still to be issued, makes the day close look again each minute.
+  await on(box).moveToNewBill(billId);
+  const copied = (mark: number) =>
+    main.db.run(sql`update working_orders set before_restore = ${mark} where id = ${billId}`);
+  const job = await closeDay(box);
+
+  copied(1);
+  for (let look = 0; look < 2; look++) expect(await job.pass()).toBeNull();
+  copied(0);
+  await main.db.update(invoiceSeries).set({ retiredAt: new Date() });
+  for (let look = 0; look < 2; look++) expect(await job.pass()).toBeNull();
+
+  const first = { workingOrderId: billId, reason: "copied_bill_unanswered" };
+  expect(job.logged).toEqual([
+    { event: "close_of_day.left_open", fields: first },
+    leftOpen(billId),
+  ]);
+});
+
 it("still closes a bill reopened on the box that issued its receipt after taking over", async () => {
   const old = await provisionOldBox(main.db);
   const now = await takeOverOnCopy(old);
