@@ -214,6 +214,40 @@ it("a saved link opens its order, and says so when a booking is gone", async () 
   expect(location.pathname).toBe("/find");
 });
 
+it("keeps a linked booking on connection failure and retries that address", async () => {
+  const { root, request } = await mountFind(vi.fn());
+  request.mockRejectedValueOnce({ code: "connection.failed" });
+  history.replaceState(null, "", "/find/booking/b3");
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  const retry = () => root.querySelector<HTMLElement>("[data-first-read-retry]");
+  await expect.poll(retry).not.toBeNull();
+  expect(location.pathname).toBe("/find/booking/b3");
+  request.mockResolvedValueOnce(ROWS[4]!.booking);
+  retry()!.click();
+  await expect.poll(() => facts(root)?.open).toBe(true);
+  expect(retry()).toBeNull();
+  expect(request.mock.calls.map(([url]) => url)).toEqual(
+    Array(2).fill("/management-api/bookings/b3"),
+  );
+});
+
+it("retries the table list without seating anyone or losing the search", async () => {
+  const { root, request } = await mountFind(vi.fn().mockResolvedValue(found(ROWS)));
+  request.mockRejectedValueOnce({ code: "server.internal" });
+  await type(root, "bo li");
+  const seat = () => menu(root, "Fri 8 Jan")?.querySelector<HTMLElement>("wt-button");
+  await expect.poll(() => seat()?.textContent?.trim()).toBe("Seat");
+  seat()!.click();
+  const retry = () => root.querySelector<HTMLElement>("[data-first-read-retry]");
+  await expect.poll(retry).not.toBeNull();
+  retry()!.focus();
+  retry()!.click();
+  await expect.poll(() => seat()?.textContent?.trim()).toBe("Seat…");
+  expect(retry()).toBeNull();
+  expect(input(root).value).toBe("bo li");
+  expect(request.mock.calls.map(([url]) => url)).toEqual(Array(2).fill("/management-api/tables"));
+});
+
 it("says nothing of a booking that proves gone after Back", async () => {
   const { root, request } = await mountFind(vi.fn());
   let refuse!: (error: unknown) => void;

@@ -1,3 +1,4 @@
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import {
   fieldFeedbackStyles,
   itemEditLink,
@@ -38,6 +39,7 @@ interface VariantRow {
 @customElement("dashboard-variant-table")
 export class VariantTable extends LitElement {
   static override styles = [
+    emptyReadMessageStyles,
     ReorderController.styles,
     rowActivateStyles,
     fieldFeedbackStyles,
@@ -495,7 +497,9 @@ export class VariantTable extends LitElement {
       ${
         visible.length
           ? nothing
-          : html`<p class="notice" data-test="no-variants">${t("editor.variants_all_deleted")}</p>`
+          : html`<div data-test="no-variants">
+              ${emptyReadMessage(t("editor.variants_all_deleted"))}
+            </div>`
       }
       ${
         this.openBlocked && visible.some(({ row }) => row.variant.id !== undefined)

@@ -2911,16 +2911,20 @@ it("keeps the phone action bar in place while Delete reads a category", async ()
   const before = bar.getBoundingClientRect().height;
   await userEvent.click(selectionControl(el, "delete")!);
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector('wt-spinner[slot="toolbar-bottom"]')).not.toBeNull(),
+    expect(
+      el.shadowRoot!.querySelector('[data-folder-loading][slot="toolbar-bottom"]'),
+    ).not.toBeNull(),
   );
-  const spinner = el.shadowRoot!.querySelector('wt-spinner[slot="toolbar-bottom"]')!;
+  const placeholder = el.shadowRoot!.querySelector('[data-folder-loading][slot="toolbar-bottom"]')!;
+  expect(placeholder.getAttribute("aria-label")).toBe(t("products.loading"));
+  expect(placeholder.getAttribute("role")).toBe("progressbar");
   expect(
-    spinner.shadowRoot!.querySelector('[role="progressbar"]')?.getAttribute("aria-label"),
-  ).toBe(t("products.loading"));
+    placeholder.querySelector("wt-placeholder")!.getBoundingClientRect().height,
+  ).toBeGreaterThan(0);
   expect(bar.getBoundingClientRect().height).toBeCloseTo(before, 0);
   summary.resolve();
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector('wt-spinner[slot="toolbar-bottom"]')).toBeNull(),
+    expect(el.shadowRoot!.querySelector('[data-folder-loading][slot="toolbar-bottom"]')).toBeNull(),
   );
 });
 
@@ -3713,7 +3717,9 @@ it.each([
         locale === "es" ? "¿Eliminar Food?" : "Delete Food?",
       ),
     );
-    await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-spinner")).toBeNull());
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("[data-folder-loading]")).toBeNull(),
+    );
     expect(el.shadowRoot!.querySelector("fieldset")).toBeNull();
     expect(el.shadowRoot!.querySelector("input[name=contents]")).toBeNull();
     const text = [...el.shadowRoot!.querySelector("form")!.querySelectorAll("p")].map((paragraph) =>
@@ -3846,7 +3852,7 @@ it("asks before deleting a category holding only a disabled product, asking noth
   await selectKeys(el, ["folder:f"]);
   await press(el, "delete");
   await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
-  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-spinner")).toBeNull());
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-folder-loading]")).toBeNull());
   expect(el.shadowRoot!.querySelector("fieldset")).toBeNull();
   expect(dialog(el)!.textContent).not.toMatch(/disabl/i);
   expect(el.api.deleteProductItems).not.toHaveBeenCalled();
@@ -3877,7 +3883,9 @@ it.each([
     await selectKeys(el, ["folder:f"]);
     await press(el, "delete");
     await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
-    await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-spinner")).toBeNull());
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("[data-folder-loading]")).toBeNull(),
+    );
     if (sentence === null) expect(el.shadowRoot!.querySelector("fieldset")).toBeNull();
     else expect(contentsLabels(el)[1]).toBe(sentence);
     expect(dialog(el)!.textContent).not.toMatch(/already|ya deshabilitad/);
@@ -4710,7 +4718,7 @@ it("counts overlapping selected folders once in the delete consent", async () =>
     ),
   );
 });
-it("shows a spinner and blocks confirmation while summaries are pending", async () => {
+it("shows a placeholder and blocks confirmation while summaries are pending", async () => {
   const el = await mountBrowser();
   let resolve!: (
     value: {
@@ -4730,11 +4738,11 @@ it("shows a spinner and blocks confirmation while summaries are pending", async 
   );
   await selectKeys(el, ["folder:d"]);
   await press(el, "delete");
-  expect(el.shadowRoot!.querySelector("wt-spinner")).not.toBeNull();
+  expect(el.shadowRoot!.querySelector("[data-folder-loading]")).not.toBeNull();
   expect(dialog(el)).toBeNull();
   expect(el.api.deleteProductItems).not.toHaveBeenCalled();
   resolve([{ id: "d", folders: 1, products: 2, activeProducts: 2, routes: 0, ownRoutes: 0 }]);
-  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-spinner")).toBeNull());
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-folder-loading]")).toBeNull());
   expect(operationConfirm(el)!.getAttribute("disabled")).toBeNull();
 });
 

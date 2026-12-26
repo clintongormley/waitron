@@ -464,7 +464,6 @@ export class ContentLanguagesScreen extends LitElement {
       return fill("content_languages.inherits", {
         language: baseName(code),
       });
-    if (this.gapsFailed) return t("content_gaps.load_error");
     const count = this.gaps?.find((entry) => entry.language === code)?.count;
     return count === undefined
       ? t("content_gaps.loading")
@@ -496,7 +495,8 @@ export class ContentLanguagesScreen extends LitElement {
   }
 
   #names(code: string, rules: TranslationLanguageRules) {
-    if (!this.gaps && !this.gapsFailed && !isRegionalContentLanguage(code))
+    if (this.gapsFailed && !isRegionalContentLanguage(code)) return nothing;
+    if (!this.gaps && !isRegionalContentLanguage(code))
       return this.#gapRead.view === "quiet"
         ? nothing
         : html`<wt-placeholder part="gaps-loading"></wt-placeholder>`;

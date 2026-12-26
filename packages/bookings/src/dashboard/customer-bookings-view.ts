@@ -1,9 +1,13 @@
 import {
+  currentLocale,
+  readFailure,
   QueryController,
   type CustomerBookingsHost,
   type CustomerBookingsView,
   type DashboardModuleContext,
 } from "@waitron/dashboard-kit";
+import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { html, nothing } from "lit";
 import { BookingActions } from "./booking-actions.js";
 import "./booking-facts.js";
@@ -47,17 +51,21 @@ export function customerBookingsView(
     () => undefined,
   );
   const showTables = (value: DashboardTable[]) => {
+    if (actions.errorKey === "booking.table_required" && value.length) actions.clearRefusal();
     tables = value;
     actions.keepSeatTableOffered();
     element.requestUpdate();
   };
+  const loadTables = () => watchTables(queries, () => api, showTables);
+  const tableFailure = () =>
+    actions.errorKey === "booking.table_required" ? queries.failure("tables") : undefined;
   let watching = false;
   element.addController({
     // The ⋮ says "Seat…" or "Seat" by them, so they cannot wait until it is pressed.
     hostUpdated() {
       if (watching) return;
       watching = actions.formOpen || host.bookings().some(({ status }) => status === "booked");
-      if (watching) void watchTables(queries, () => api, showTables);
+      if (watching) void loadTables();
     },
   });
   const seating = () => host.bookings().find(({ id }) => id === actions.seatingId);
@@ -81,14 +89,14 @@ export function customerBookingsView(
       actions.formOpen = false;
       showFacts(null);
     },
-    refusal: () =>
-      actions.errorKey === "booking.table_required" && queries.failing("tables")
-        ? t("booking.tables_load_failed")
-        : actions.refusal(seating() !== undefined),
+    refusal: () => (tableFailure() ? null : actions.refusal(seating() !== undefined)),
     clearRefusal: () => actions.clearRefusal(),
     windows() {
       const seated = seating();
-      return html`${seated ? actions.seatDialog(seated) : nothing}${actions.windows()}
+      const failure = tableFailure();
+      const error = failure && readFailure(failure.error, t("booking.tables_load_failed"), "");
+      return html`${error ? firstReadNotice(error.unreachable ? "unreachable" : { failed: error.message }, readStateCopy(currentLocale()), loadTables, true) : nothing}
+        ${seated ? actions.seatDialog(seated) : nothing}${actions.windows()}
         <dashboard-booking-facts
           .booking=${facts}
           .invoicePreviewHref=${ctx.invoicePreviewHref}

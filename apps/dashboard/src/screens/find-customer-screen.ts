@@ -147,6 +147,7 @@ export class FindCustomerScreen extends LitElement {
   @property({ attribute: false }) permissionContinuation?: DashboardPermissionContinuation;
   @state() private orderId: string | null = null;
   @state() private refusal: string | null = null;
+  @state() private bookingFailure?: { id: string; error: unknown };
   #bookingId: string | null = null;
   #bookings?: CustomerBookingsView;
   #started = false;
@@ -203,6 +204,7 @@ export class FindCustomerScreen extends LitElement {
     }
     const booking = this.#url.read("booking");
     if (booking === this.#bookingId) return;
+    this.bookingFailure = undefined;
     this.#bookingId = booking;
     if (booking === null) this.#bookings?.close();
     else void this.#openBooking(booking);
@@ -213,8 +215,13 @@ export class FindCustomerScreen extends LitElement {
     if (!this.#bookings) return this.#close("booking", id);
     try {
       await this.#bookings.open(id);
+      if (this.#bookingId === id) this.bookingFailure = undefined;
     } catch (error) {
       if (this.#url.read("booking") !== id) return;
+      if (codeOf(error) !== "booking.not_found") {
+        this.bookingFailure = { id, error };
+        return;
+      }
       this.refusal = codeMessage(codeOf(error), currentLocale(), paramsOf(error));
       this.#close("booking", id);
     }
@@ -440,6 +447,7 @@ export class FindCustomerScreen extends LitElement {
   override render() {
     const error = this.#search.failure?.error;
     const tooLong = error !== undefined && codeOf(error) === "management.request_invalid";
+    const failure = this.bookingFailure;
     const refusal = this.refusal ?? this.#bookings?.refusal() ?? null;
     const results = this.#search.asks && !tooLong;
     return html`<div class="heading">
@@ -462,6 +470,7 @@ export class FindCustomerScreen extends LitElement {
         }}
       ></wt-input>
       ${this.#copy.bar()}
+      ${failure ? dashboardReadNotice(failure.error, () => this.#openBooking(failure.id)) : nothing}
       ${results ? this.#results(refusal) : this.#refusals.render(refusal, t("action.close"))}
       ${this.#orderWindows()} ${this.#bookings?.windows() ?? nothing}`;
   }

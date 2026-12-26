@@ -1153,7 +1153,7 @@ export class ProductBrowser extends LitElement {
         ${productSelectionBar({
           selecting: this.selecting,
           busy: this.summaryLoading || this.operationBusy,
-          showSpinner: !this.operation,
+          readingFolders: this.summaryLoading && !this.operation,
           count: this.selected.length,
           hidden: this.hiddenSelected,
           deleteWaiting: this.#deleteWaiting,

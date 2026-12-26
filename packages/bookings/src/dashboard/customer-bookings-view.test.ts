@@ -119,14 +119,23 @@ describe("a booking on another page", () => {
 
   it("says that the tables could not be read, not that there is none", async () => {
     const failed = () => Promise.reject(Object.assign(new Error(), { code: "server.internal" }));
-    const { el, root, view, items } = await results([BO], {
+    const { el, root, view, items, request } = await results([BO], {
       "GET /management-api/tables": failed,
     });
     await expect.poll(() => items("bk-bo").map(text)[0]).toBe("Seat");
     expect(view.refusal()).toBeNull();
     items("bk-bo")[0]!.click();
     await el.updateComplete;
-    expect(text(root.querySelector("p")!)).toBe("Tables could not be loaded.");
+    expect(view.refusal()).toBeNull();
+    expect(text(root.querySelector("[role=alert]")!)).toBe("Tables could not be loaded.");
+    const retry = () => root.querySelector<HTMLElement>("[data-first-read-retry]");
+    request.mockResolvedValueOnce([TABLE]);
+    retry()!.click();
+    await expect.poll(() => text(items("bk-bo")[0]!)).toBe("Seat…");
+    expect(retry()).toBeNull();
+    expect(request.mock.calls.map(([url, method]) => [url, method])).toEqual(
+      Array(2).fill(["/management-api/tables", "GET"]),
+    );
     view.clearRefusal();
     await el.updateComplete;
     expect(text(root.querySelector("p")!)).toBe("");

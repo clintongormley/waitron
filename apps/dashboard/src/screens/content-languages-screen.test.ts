@@ -256,6 +256,8 @@ describe("content languages after the server comes back", () => {
     await vi.waitFor(() =>
       expect(connection()?.textContent?.trim()).toBe(readStateCopy("es-ES").unreachable),
     );
+    expect(el.shadowRoot!.querySelectorAll("[data-first-read-failed]")).toHaveLength(1);
+    for (const row of rows(el)) expect(row.textContent).not.toContain(t("content_gaps.load_error"));
     vi.mocked(client.getContentTranslationGaps).mockResolvedValue([]);
     client.liveData.refresh();
     await vi.waitFor(() => expect(connection()).toBeNull());
@@ -468,7 +470,10 @@ it("shows completeness only from a successful report and refreshes the language 
   expect(completeness()).toBe(t("content_gaps.count").replace("{count}", "1"));
   vi.mocked(client.getContentTranslationGaps).mockRejectedValueOnce(new Error("offline"));
   liveData.invalidate([{ type: "products" }]);
-  await vi.waitFor(() => expect(completeness()).toBe(t("content_gaps.load_error")));
+  await vi.waitFor(() =>
+    expect(q(el, "[data-test=gaps-error]")?.textContent).toContain(t("content_gaps.load_error")),
+  );
+  expect(completeness()).toBe("");
   vi.mocked(client.getContentTranslationGaps).mockResolvedValue([{ language: "en", count: 0 }]);
   liveData.invalidate([{ type: "products" }]);
   await vi.waitFor(() => expect(completeness()).toBe(t("content_gaps.none")));
