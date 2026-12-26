@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "92cb456c-93cb-4e61-8db1-df90517d2dac",
+  "id": "e974eee4-a098-4b01-9f7f-37e16e56e8a5",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -3883,6 +3883,14 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "closed_at_day_close": {
+          "name": "closed_at_day_close",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
         },
         "merged_into_party_id": {
           "name": "merged_into_party_id",

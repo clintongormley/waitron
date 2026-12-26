@@ -596,6 +596,7 @@ CREATE TABLE `parties` (
 	`opened_by_customer` integer DEFAULT false NOT NULL,
 	`closed_at` text,
 	`closed_by` text,
+	`closed_at_day_close` integer DEFAULT false NOT NULL,
 	`merged_into_party_id` text,
 	`sat_down_at` text,
 	`allergy_job_at` text,
