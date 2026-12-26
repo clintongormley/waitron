@@ -2915,12 +2915,12 @@ it("keeps the phone action bar in place while Delete reads a category", async ()
       el.shadowRoot!.querySelector('[data-folder-loading][slot="toolbar-bottom"]'),
     ).not.toBeNull(),
   );
-  const placeholder = el.shadowRoot!.querySelector('[data-folder-loading][slot="toolbar-bottom"]')!;
-  expect(placeholder.getAttribute("aria-label")).toBe(t("products.loading"));
-  expect(placeholder.getAttribute("role")).toBe("progressbar");
-  expect(
-    placeholder.querySelector("wt-placeholder")!.getBoundingClientRect().height,
-  ).toBeGreaterThan(0);
+  const loading = el.shadowRoot!.querySelector('[data-folder-loading][slot="toolbar-bottom"]')!;
+  expect(loading.querySelector("[role=status]")?.textContent).toContain(
+    t("folders.summary_loading"),
+  );
+  expect(loading.querySelector("wt-placeholder")).toBeNull();
+  expect(selectionControl(el, "delete")!.hasAttribute("disabled")).toBe(true);
   expect(bar.getBoundingClientRect().height).toBeCloseTo(before, 0);
   summary.resolve();
   await vi.waitFor(() =>
@@ -4718,7 +4718,7 @@ it("counts overlapping selected folders once in the delete consent", async () =>
     ),
   );
 });
-it("shows a placeholder and blocks confirmation while summaries are pending", async () => {
+it("shows the slow notice and blocks confirmation while summaries are pending", async () => {
   const el = await mountBrowser();
   let resolve!: (
     value: {
@@ -4737,8 +4737,19 @@ it("shows a placeholder and blocks confirmation while summaries are pending", as
       }),
   );
   await selectKeys(el, ["folder:d"]);
-  await press(el, "delete");
-  expect(el.shadowRoot!.querySelector("[data-folder-loading]")).not.toBeNull();
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    await press(el, "delete");
+    const notice = () => el.shadowRoot!.querySelector("[data-folder-loading] [data-stage=waiting]");
+    vi.advanceTimersByTime(4999);
+    await el.updateComplete;
+    expect(notice()).toBeNull();
+    vi.advanceTimersByTime(1);
+    await el.updateComplete;
+    expect(notice()).not.toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
   expect(dialog(el)).toBeNull();
   expect(el.api.deleteProductItems).not.toHaveBeenCalled();
   resolve([{ id: "d", folders: 1, products: 2, activeProducts: 2, routes: 0, ownRoutes: 0 }]);

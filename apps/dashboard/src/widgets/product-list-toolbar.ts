@@ -1,8 +1,10 @@
 import { css, html, nothing, type LitElement } from "lit";
-import "@waitron/ui/src/components/wt-placeholder.js";
+import { visuallyHiddenStyles } from "@waitron/ui";
+import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import "@waitron/ui/src/components/wt-segmented-control.js";
 import { type SelectingAction } from "@waitron/ui/src/components/wt-selecting-header.js";
-import { fill, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import { countOf } from "./count-text.js";
 import type { ProductsView } from "./product-list.js";
 import { PRODUCTS_PHONE_WIDTH } from "./product-list-category.js";
@@ -41,11 +43,9 @@ export function observeProductsWidth(host: LitElement, update: (phone: boolean) 
 }
 
 export const productsToolbarStyles = css`
-  [data-folder-loading] wt-placeholder {
-    height: var(--wt-space-4);
-    width: 40%;
+  [data-folder-loading] > [role="status"] {
+    ${visuallyHiddenStyles}
   }
-
   wt-input[name="menu-search"] {
     flex: 1 1 calc(var(--wt-tap-min) * 7);
     min-width: 0;
@@ -127,6 +127,7 @@ export function productSelectionBar(options: {
   selecting: boolean;
   busy: boolean;
   readingFolders: boolean;
+  slowFolders: boolean;
   count: number;
   hidden: number;
   deleteWaiting: boolean;
@@ -205,13 +206,8 @@ export function productSelectionBar(options: {
     ></wt-selecting-header
     >${
       options.readingFolders
-        ? html`<div
-            data-folder-loading
-            slot="toolbar-bottom"
-            role="progressbar"
-            aria-label=${t("products.loading")}
-          >
-            <wt-placeholder></wt-placeholder>
+        ? html`<div data-folder-loading slot="toolbar-bottom">
+            ${options.slowFolders ? firstReadNotice("waiting", readStateCopy(currentLocale()), undefined, true) : html`<span role="status">${t("folders.summary_loading")}</span>`}
           </div>`
         : nothing
     }`;

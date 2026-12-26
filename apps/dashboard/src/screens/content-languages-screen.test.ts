@@ -474,6 +474,9 @@ it("shows completeness only from a successful report and refreshes the language 
     expect(q(el, "[data-test=gaps-error]")?.textContent).toContain(t("content_gaps.load_error")),
   );
   expect(completeness()).toBe("");
+  expect(q(el, "[data-test=gaps-error]")!.getBoundingClientRect().bottom).toBeLessThan(
+    q(el, "wt-data-table")!.getBoundingClientRect().top,
+  );
   vi.mocked(client.getContentTranslationGaps).mockResolvedValue([{ language: "en", count: 0 }]);
   liveData.invalidate([{ type: "products" }]);
   await vi.waitFor(() => expect(completeness()).toBe(t("content_gaps.none")));

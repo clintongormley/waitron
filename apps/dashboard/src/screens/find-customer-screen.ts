@@ -1,3 +1,5 @@
+import { ref } from "lit/directives/ref.js";
+import { isUnreachableReadError } from "@waitron/dashboard-kit";
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type {
@@ -89,6 +91,9 @@ export class FindCustomerScreen extends LitElement {
         max-width: var(--wt-form-max-width);
         margin-bottom: var(--wt-space-4);
       }
+      .booking-read {
+        margin-bottom: var(--wt-space-3);
+      }
       .more {
         margin-top: var(--wt-space-3);
       }
@@ -154,7 +159,14 @@ export class FindCustomerScreen extends LitElement {
   #openedFrom?: HTMLElement;
   readonly #search = new CustomerSearch(this, () => this.api);
   readonly #copy = new CustomerCopy(this, () => this.api);
-  readonly #retry = new PanelRetry(this, "wt-data-table, .more", this.#search.retry);
+  readonly #retry = new PanelRetry(this, "wt-data-table, .more, .booking-read", async () => {
+    const booking = this.bookingFailure;
+    await Promise.all([
+      booking && this.#openBooking(booking.id),
+      this.#bookings?.tableFailure()?.retry(),
+      this.#search.failure && this.#search.retry(),
+    ]);
+  });
   readonly #refusals = new ListRefusalActions(this, "wt-data-table", () => {
     this.refusal = null;
     this.#bookings?.clearRefusal();
@@ -218,16 +230,18 @@ export class FindCustomerScreen extends LitElement {
       if (this.#bookingId === id) this.bookingFailure = undefined;
     } catch (error) {
       if (this.#url.read("booking") !== id) return;
-      if (codeOf(error) !== "booking.not_found") {
+      const code = codeOf(error);
+      if (code === "server.internal" || isUnreachableReadError(error)) {
         this.bookingFailure = { id, error };
         return;
       }
-      this.refusal = codeMessage(codeOf(error), currentLocale(), paramsOf(error));
+      this.refusal = codeMessage(code, currentLocale(), paramsOf(error));
       this.#close("booking", id);
     }
   }
 
   #open(kind: "order" | "booking", id: string): void {
+    if (kind === "booking" && this.bookingFailure?.id === id) return void this.#openBooking(id);
     void this.#history[kind].push(id);
     this.#restoreAddress();
   }
@@ -366,7 +380,7 @@ export class FindCustomerScreen extends LitElement {
     ];
   }
 
-  #results(refusal: string | null) {
+  #results(refusal: string | null, panelAbove: boolean) {
     const { failure, rows: found, hasMore, loadingMore } = this.#search;
     const rows = this.#rows();
     const grouped = rows.some(isHeading);
@@ -398,10 +412,10 @@ export class FindCustomerScreen extends LitElement {
         .loadingMessage=${t("find.loading")}
         .emptyMessage=${t("find.nothing")}
         .noMatchesMessage=${t("find.nothing")}
-        .readError=${failure && !failure.more && { ...dashboardReadError(failure.error, t("find.load_failed")), retry: this.#retry.start }}
+        .readError=${!panelAbove && failure && !failure.more && { ...dashboardReadError(failure.error, t("find.load_failed")), retry: this.#retry.start }}
         >${this.#refusals.render(refusal, t("action.close"), "row-refusal")}</wt-data-table
       >
-      ${failure?.more ? html`<div class="more">${dashboardReadNotice(failure.error, this.#retry.start, t("find.more_failed"), this.#retry.out)}</div>` : nothing}
+      ${!panelAbove && failure?.more ? html`<div class="more">${dashboardReadNotice(failure.error, this.#retry.start, t("find.more_failed"), this.#retry.out)}</div>` : nothing}
       ${
         found && hasMore
           ? html`<wt-button
@@ -444,10 +458,19 @@ export class FindCustomerScreen extends LitElement {
       ${this.#printing.window(this.api)} ${id === null ? this.#printing.confirmation() : nothing}`;
   }
 
+  readonly #revealFailure = (panel?: Element) => {
+    if (panel) queueMicrotask(() => panel.scrollIntoView({ block: "nearest" }));
+  };
+
   override render() {
     const error = this.#search.failure?.error;
     const tooLong = error !== undefined && codeOf(error) === "management.request_invalid";
-    const failure = this.bookingFailure;
+    const tables = this.#bookings?.tableFailure();
+    const booking = this.bookingFailure;
+    const failure = booking
+      ? { error: booking.error, subject: this.#bookings!.loadFailure() }
+      : tables;
+    const outage = [booking?.error, tables?.error, error].find(isUnreachableReadError);
     const refusal = this.refusal ?? this.#bookings?.refusal() ?? null;
     const results = this.#search.asks && !tooLong;
     return html`<div class="heading">
@@ -466,12 +489,13 @@ export class FindCustomerScreen extends LitElement {
         .error=${tooLong ? t("orders.refused.search") : ""}
         @wt-change=${(event: CustomEvent<{ value: string }>) => {
           this.#refusals.clear();
+          if (this.bookingFailure) this.#close("booking", this.bookingFailure.id);
           this.#search.type(event.detail.value);
         }}
       ></wt-input>
       ${this.#copy.bar()}
-      ${failure ? dashboardReadNotice(failure.error, () => this.#openBooking(failure.id)) : nothing}
-      ${results ? this.#results(refusal) : this.#refusals.render(refusal, t("action.close"))}
+      ${failure ? html`<div class="booking-read" ${ref(this.#revealFailure)}>${dashboardReadNotice(outage ?? failure.error, this.#retry.start, failure.subject, this.#retry.out)}</div>` : nothing}
+      ${results ? this.#results(refusal, !!failure) : this.#refusals.render(refusal, t("action.close"))}
       ${this.#orderWindows()} ${this.#bookings?.windows() ?? nothing}`;
   }
 }

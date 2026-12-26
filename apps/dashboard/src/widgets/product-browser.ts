@@ -1,3 +1,4 @@
+import { FirstListRead } from "./first-list-read.js";
 import type { CalendarColour } from "@waitron/shared";
 import type { ProductItemsChange } from "@waitron/menu";
 import { LitElement, html, nothing, type PropertyValues } from "lit";
@@ -157,6 +158,7 @@ export class ProductBrowser extends LitElement {
   @state() private destination = "";
   @state() private contents: FolderContents = "move_up";
   @state() private summaries: FolderSummary[] = [];
+  readonly #folderRead = new FirstListRead(this, () => this.summaryLoading && !this.operation);
   @state() private summaryLoading = false;
   @state() private summaryFailed: false | "failed" | "unreachable" = false;
   @state() private liveMenuBlockedChoice: FolderContents | null = null;
@@ -1153,6 +1155,7 @@ export class ProductBrowser extends LitElement {
         ${productSelectionBar({
           selecting: this.selecting,
           busy: this.summaryLoading || this.operationBusy,
+          slowFolders: this.#folderRead.view === "waiting",
           readingFolders: this.summaryLoading && !this.operation,
           count: this.selected.length,
           hidden: this.hiddenSelected,

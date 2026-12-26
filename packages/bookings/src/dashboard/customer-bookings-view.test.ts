@@ -1,4 +1,5 @@
 import {
+  LiveData,
   type CustomerBookingsView,
   type DashboardCustomerBooking,
   type DashboardModuleContext,
@@ -49,7 +50,11 @@ afterEach(() => {
 
 type Answers = Record<string, unknown>;
 
-async function results(rows: DashboardCustomerBooking[], answers: Answers = {}) {
+async function results(
+  rows: DashboardCustomerBooking[],
+  answers: Answers = {},
+  liveData?: LiveData,
+) {
   const request = vi.fn(async (path: string, method?: string) => {
     const known: Answers = { "GET /management-api/tables": [TABLE], ...answers };
     const answer = known[`${method} ${path}`];
@@ -57,6 +62,7 @@ async function results(rows: DashboardCustomerBooking[], answers: Answers = {}) 
     return typeof answer === "function" ? (answer as () => unknown)() : answer;
   });
   const ctx = {
+    liveData,
     request: request as unknown as DashboardModuleContext["request"],
     invoicePreviewHref: (day: string, id: string) => `/invoices/${day}/${id}`,
   };
@@ -117,29 +123,53 @@ describe("a booking on another page", () => {
     });
   });
 
-  it("says that the tables could not be read, not that there is none", async () => {
-    const failed = () => Promise.reject(Object.assign(new Error(), { code: "server.internal" }));
-    const { el, root, view, items, request } = await results([BO], {
-      "GET /management-api/tables": failed,
-    });
-    await expect.poll(() => items("bk-bo").map(text)[0]).toBe("Seat");
-    expect(view.refusal()).toBeNull();
-    items("bk-bo")[0]!.click();
-    await el.updateComplete;
-    expect(view.refusal()).toBeNull();
-    expect(text(root.querySelector("[role=alert]")!)).toBe("Tables could not be loaded.");
-    const retry = () => root.querySelector<HTMLElement>("[data-first-read-retry]");
-    request.mockResolvedValueOnce([TABLE]);
-    retry()!.click();
-    await expect.poll(() => text(items("bk-bo")[0]!)).toBe("Seat…");
-    expect(retry()).toBeNull();
-    expect(request.mock.calls.map(([url, method]) => [url, method])).toEqual(
-      Array(2).fill(["/management-api/tables", "GET"]),
+  it("keeps a refused Seat when a new table list arrives", async () => {
+    const liveData = new LiveData();
+    const { view, items, el, request } = await results(
+      [{ ...BO, tableId: "removed" }],
+      {
+        "POST /management-api/bookings/bk-bo/seat": () =>
+          Promise.reject({ code: "booking.table_required" }),
+      },
+      liveData,
     );
-    view.clearRefusal();
+    items("bk-bo")[0]!.click();
+    const message = "There is no table to seat this booking.";
+    await expect.poll(() => view.refusal()).toBe(message);
+    liveData.invalidate([{ type: "dining_tables" }]);
+    await expect
+      .poll(() => request.mock.calls.filter(([url]) => url.endsWith("/tables")).length)
+      .toBe(2);
     await el.updateComplete;
-    expect(text(root.querySelector("p")!)).toBe("");
+    expect(view.refusal()).toBe(message);
   });
+
+  it.each([true, false])(
+    "distinguishes a failed read from an empty list when retry finds tables: %s",
+    async (hasTables) => {
+      const failed = () => Promise.reject(Object.assign(new Error(), { code: "server.internal" }));
+      const { el, root, view, items, request } = await results([BO], {
+        "GET /management-api/tables": failed,
+      });
+      await expect.poll(() => items("bk-bo").map(text)[0]).toBe("Seat");
+      expect(view.refusal()).toBeNull();
+      items("bk-bo")[0]!.click();
+      await el.updateComplete;
+      expect(view.refusal()).toBeNull();
+      expect(view.tableFailure()?.subject).toBe("Tables could not be loaded.");
+      request.mockResolvedValueOnce(hasTables ? [TABLE] : []);
+      await view.tableFailure()!.retry();
+      await expect.poll(() => text(items("bk-bo")[0]!)).toBe(hasTables ? "Seat…" : "Seat");
+      expect(view.tableFailure()).toBeUndefined();
+      expect(view.refusal()).toBe(hasTables ? null : "There is no table to seat this booking.");
+      expect(request.mock.calls.map(([url, method]) => [url, method])).toEqual(
+        Array(2).fill(["/management-api/tables", "GET"]),
+      );
+      view.clearRefusal();
+      await el.updateComplete;
+      expect(text(root.querySelector("p")!)).toBe("");
+    },
+  );
 });
 
 describe("opening a booking by its id", () => {

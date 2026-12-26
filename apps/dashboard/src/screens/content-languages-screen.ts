@@ -404,6 +404,13 @@ export class ContentLanguagesScreen extends LitElement {
       .map((code) => ({ code, name: contentName(code) }))
       .sort((a, b) => warning(b.code) - warning(a.code) || collator.compare(a.name, b.name));
     return html` ${this.#warning(config, rules)}
+      ${
+        this.gapsFailed && !isUnreachableReadError(this.gapsFailed.error)
+          ? html`<div data-test="gaps-error">
+              ${dashboardReadNotice(this.gapsFailed.error, () => this.#loadGaps(), t("content_gaps.load_error"))}
+            </div>`
+          : nothing
+      }
       <wt-data-table
         data-test="languages"
         wrap-to-fit
@@ -428,13 +435,6 @@ export class ContentLanguagesScreen extends LitElement {
           "row-refusal",
         )}</wt-data-table
       >
-      ${
-        this.gapsFailed && !isUnreachableReadError(this.gapsFailed.error)
-          ? html`<div data-test="gaps-error">
-              ${dashboardReadNotice(this.gapsFailed.error, () => this.#loadGaps(), t("content_gaps.load_error"))}
-            </div>`
-          : nothing
-      }
       ${
         this.#gapRead.view === "waiting"
           ? firstReadNotice("waiting", readStateCopy(currentLocale()), undefined, true)

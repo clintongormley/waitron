@@ -89,6 +89,7 @@ export class BookingActions {
   @redrawsHost private editingBooking: Booking | null = null;
   @redrawsHost seatingId: string | null = null;
   @redrawsHost private seatTableId = "";
+  noTablesOffered = false;
   @redrawsHost errorKey: string | null = null;
   @redrawsHost private closeNotice: NotSent | null = null;
   /** A save's refusal naming the table, which the form shows under its Table field. */
@@ -128,6 +129,7 @@ export class BookingActions {
 
   /** Takes away what `refusal` says. */
   clearRefusal(): void {
+    this.noTablesOffered = false;
     this.errorKey = null;
     this.closeNotice = null;
   }
@@ -230,6 +232,7 @@ export class BookingActions {
     }
     if (this.tables.length === 0) {
       this.seatingId = null;
+      this.noTablesOffered = true;
       this.errorKey = "booking.table_required";
       return;
     }
@@ -245,6 +248,7 @@ export class BookingActions {
     const [first] = this.tables;
     if (first === undefined) {
       this.seatingId = null;
+      this.noTablesOffered = true;
       this.errorKey = "booking.table_required";
     } else this.seatTableId = first.id;
   }
