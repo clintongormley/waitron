@@ -2065,6 +2065,9 @@ it("leaves 16 px under Show more at the end of the scrolled list", async () => {
       body.getBoundingClientRect().bottom,
       content.getBoundingClientRect().bottom,
     );
+    const list = more.parentElement!.previousElementSibling!.getBoundingClientRect();
+    const button = more.getBoundingClientRect();
+    expect([button.left - list.left, button.top - list.bottom]).toEqual([16, 12]);
     expect(end - more.getBoundingClientRect().bottom).toBeGreaterThanOrEqual(16);
   } finally {
     await resetPage();

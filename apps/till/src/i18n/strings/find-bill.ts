@@ -80,7 +80,6 @@ export const catalanFindBill = {
   "find_page.invalid_dates": "L’interval de dates no és vàlid.",
   "find_page.load_failed": "No s’ha pogut carregar la llista.",
   "find_page.more_failed": "No s’han pogut carregar més resultats.",
-  "find_page.loading": "S’està carregant",
   "find_page.none": "Cap resultat",
   "find_page.transaction_search": "Nom, tel., número, taula o import",
   "find_page.corrections": "Devolucions en curs",

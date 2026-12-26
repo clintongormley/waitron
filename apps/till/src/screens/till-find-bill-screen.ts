@@ -175,7 +175,7 @@ export class TillFindBillScreen extends LitElement {
       }
       ${historyStyles}
       .more {
-        padding-block-end: var(--wt-space-4);
+        padding: var(--wt-space-3) calc(var(--wt-space-4) + var(--find-bill-edge)) var(--wt-space-4);
       }
       .visually-hidden {
         ${visuallyHiddenStyles}
@@ -825,7 +825,7 @@ export class TillFindBillScreen extends LitElement {
       </div>
       ${
         !error && this.more
-          ? html`<div class="state more">
+          ? html`<div class="more">
               <wt-button
                 variant="secondary"
                 data-list-more

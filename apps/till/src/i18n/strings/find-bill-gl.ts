@@ -79,7 +79,6 @@ export const galicianFindBill = {
   "find_page.invalid_dates": "O intervalo de datas non é válido.",
   "find_page.load_failed": "Non se puido cargar a lista.",
   "find_page.more_failed": "Non se puideron cargar máis resultados.",
-  "find_page.loading": "Cargando",
   "find_page.none": "Sen resultados",
   "find_page.transaction_search": "Nome, tel., número, mesa ou importe",
   "find_page.corrections": "Devolucións en curso",
