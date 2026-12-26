@@ -169,12 +169,10 @@ export async function namedTipShares(
         .where(inArray(persons.id, ids))
     ).map((p) => [p.id, p.name]),
   );
-  const labels = new Map(
-    (await tx.select({ id: departments.id, name: departments.name }).from(departments)).map((d) => [
-      d.id,
-      d.name,
-    ]),
-  );
+  const allDepartments = await tx
+    .select({ id: departments.id, name: departments.name, active: departments.active })
+    .from(departments);
+  const labels = new Map(allDepartments.map((d) => [d.id, d.name]));
   const unchosen = new Set(
     daily.flatMap(({ departmentId, choice }) => (departmentId && !choice ? [departmentId] : [])),
   );
@@ -184,6 +182,7 @@ export async function namedTipShares(
       { start: input.businessDay, end: addDays(to, 1) },
       "missing-times",
     ),
+    multipleDepartments: allDepartments.filter((d) => d.active).length > 1,
     unchosen: [...unchosen].map((id) => labels.get(id)!),
     rows: totals.map((row) => ({
       ...row,

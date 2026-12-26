@@ -160,10 +160,11 @@ afterEach(() => {
 });
 
 describe("dashboard-sales-screen", () => {
-  it("keeps tip warnings visible and offers each destination only with its own permission", async () => {
+  it.each([true, false])("tip warning links (several departments: %s)", async (multi) => {
     setLocale("en-GB");
     const tipShares = {
       missingTimes: 1,
+      multipleDepartments: multi,
       unchosen: ["Deli"],
       rows: [
         {
@@ -185,7 +186,10 @@ describe("dashboard-sales-screen", () => {
     await flush(el);
     const root = el.shadowRoot!;
     expect(root.textContent).toContain("Clock times are missing for 1 shift.");
-    expect(root.textContent).toContain("Who gets the tips in Deli is not chosen.");
+    expect(root.textContent).toContain(
+      multi ? "Who gets the tips in Deli is not chosen." : "Who gets the tips is not chosen.",
+    );
+    expect(reportRoot(root, "tips").textContent).not.toContain("Hours");
     const links = () =>
       [...root.querySelectorAll("wt-banner wt-button[href]")].map((link) =>
         link.getAttribute("href"),
@@ -211,16 +215,17 @@ describe("dashboard-sales-screen", () => {
       minutes: 270,
       cents: 800,
     };
-    const tipShares = { rows: [deli], missingTimes: 0, unchosen: [] };
+    const tipShares = { rows: [deli], missingTimes: 0, unchosen: [], multipleDepartments: false };
     const api = stubApi({
       getDailyClose: vi.fn().mockResolvedValue({ ...close, tipShares }),
       getSalesPeriod: vi.fn().mockResolvedValue({
         ...period,
         tipShares: {
           ...tipShares,
+          multipleDepartments: true,
           rows: [
             deli,
-            { ...deli, departmentId: "r", department: "Restaurant", minutes: null, cents: -125 },
+            { ...deli, departmentId: "r", department: "Restaurant", minutes: 0, cents: -125 },
             { ...deli, personId: null, name: null, minutes: null, cents: 200 },
           ],
         },
@@ -240,6 +245,7 @@ describe("dashboard-sales-screen", () => {
     expect(figures()).toMatch(
       /Person.*Tips.*Deli.*Restaurant.*Ana.*6[.]75.*8[.]00.*4 h 30 min.*1[.]25.*Not shared out.*2[.]00.*Total.*8[.]75.*10[.]00/,
     );
+    expect(reportRoot(root, "tips").querySelectorAll('[part="tip-hours"]')).toHaveLength(1);
     el.canExport = false;
     await el.updateComplete;
     expect(root.querySelector("[data-test=tips-table]")).toBeNull();

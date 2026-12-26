@@ -98,6 +98,7 @@ it("returns the payment tip and kept excess to their separate trading days' list
   await shift(venue.nodeId, marc, second, "13:00");
   await withTransaction(db, async (tx) => {
     expect(await tips.namedTipShares(tx, firstDay, undefined)).toMatchObject({
+      multipleDepartments: false,
       unchosen: ["Deli"],
       rows: [{ personId: null, cents: 600 }],
     });
@@ -345,15 +346,13 @@ it.each([false, true])("only service here counts (bar: %s)", async (multiple) =>
   );
   if (bar) {
     const third = await seedOpenOrder(db, venue, 3);
-    await db
-      .insert(workingOrderLines)
-      .values({
-        ...dish,
-        workingOrderId: third.orderId,
-        lineNo: 1,
-        creditedTo: marc,
-        lineTotal: 1000,
-      });
+    await db.insert(workingOrderLines).values({
+      ...dish,
+      workingOrderId: third.orderId,
+      lineNo: 1,
+      creditedTo: marc,
+      lineTotal: 1000,
+    });
     await seedBillPayment(
       db,
       { workingOrderId: third.orderId, deviceId: venue.deviceId },

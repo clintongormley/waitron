@@ -58,12 +58,12 @@ export function renderTipShares(
       cell: (shares) => html`<span part="pinned-label">${name(shares)}</span>`,
     },
   ];
-  if (departments.size === 1)
+  if (departments.size === 1 && report.rows.some((row) => row.minutes))
     columns.push({
       key: "hours",
       label: t("hours.tab"),
       numeric: true,
-      cell: ([row]) => (row!.minutes === null ? "" : formatDayLength(row!.minutes)),
+      cell: ([row]) => (row!.minutes ? formatDayLength(row!.minutes) : ""),
     });
   columns.push({ key: "tips", label: t("sales.tip"), numeric: true, cell: money });
   const cells: Record<string, string> = { tips: money(report.rows) };
@@ -79,7 +79,7 @@ export function renderTipShares(
           const row = shares.find((share) => share.departmentId === id);
           if (!row) return nothing;
           return html`${money([row])}${
-            row.minutes === null
+            !row.minutes
               ? nothing
               : html`<br /><small part="tip-hours">${formatDayLength(row.minutes)}</small>`
           }`;
@@ -103,7 +103,7 @@ export function renderTipShares(
     ${
       report.unchosen.length
         ? warning(
-            report.unchosen.length === 1
+            report.multipleDepartments && report.unchosen.length === 1
               ? fill("sales.tip_department", { department: report.unchosen[0]! })
               : t("sales.tip_unset"),
             t("sales.tip_choose"),
