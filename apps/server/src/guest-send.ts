@@ -3,7 +3,7 @@ import { approvalTables, closeEndedOrders, recentTableOrders } from "./guest-app
 import { TABLE_APPROVAL_SETTINGS } from "@waitron/venue-service";
 import { issueWhenFullyPaid } from "./bill-payment-settlement.js";
 import type { TillSaleDeps } from "./working-order-context.js";
-import { withIssuanceTransaction, refuseOverSimplifiedLimit } from "@waitron/core";
+import { IssuanceRefusal, withIssuanceTransaction, refuseOverSimplifiedLimit } from "@waitron/core";
 import { seatGuests } from "./guest-seat.js";
 import { totalBeforeEdit, refuseOrderOverSimplifiedLimit } from "./stored-order-lines.js";
 import { inArray, and, eq, isNotNull, isNull, or } from "drizzle-orm";
@@ -16,6 +16,7 @@ import {
   parties,
   readSettings,
   withTransaction,
+  withRecoverableWrite,
   type Transaction,
 } from "@waitron/db";
 import {
@@ -320,6 +321,7 @@ function tableAnswer<T>(work: () => Promise<T>) {
     try {
       return await work();
     } catch (error) {
+      if (error instanceof IssuanceRefusal) refuse(409, "venue.unavailable", {});
       if (error instanceof AppError && error.code === "order.payment_in_flight")
         refuse(409, "bill.payment_in_progress", {});
       if (error instanceof AppError && error.code === "sale.total_exceeds_simplified_limit")
@@ -337,9 +339,9 @@ export function checkTableOrder(deps: TableDeps, pass: string, value: unknown) {
   );
 }
 
-export function issueGuestBill(tx: Transaction, deps: TableDeps, billId: string) {
+export async function issueGuestBill(tx: Transaction, deps: TableDeps, billId: string) {
   if (!deps.sale) refuse(503, "venue.unavailable", {});
-  return issueWhenFullyPaid(
+  const { invoice } = await issueWhenFullyPaid(
     tx,
     deps.sale,
     {
@@ -351,6 +353,7 @@ export function issueGuestBill(tx: Transaction, deps: TableDeps, billId: string)
     undefined,
     {},
   );
+  return invoice !== null;
 }
 
 export function placeTableOrder(
@@ -541,8 +544,19 @@ async function sendQuoted(
   const table = await summary();
   const { bill } = table;
   if (bill && decimalToCents(bill.paid) > 0 && bill.total === bill.paid) {
-    const { invoice } = await issueGuestBill(tx, deps, billId);
-    if (invoice) return { table: await summary(), lineIds };
+    const issued = await withRecoverableWrite(
+      tx,
+      () => issueGuestBill(tx, deps, billId),
+      (error) => {
+        if (
+          error instanceof AppError &&
+          (error.code === "clock.unconfirmed" || error.code === "bill.reopened")
+        )
+          return false;
+        throw error;
+      },
+    );
+    if (issued) return { table: await summary(), lineIds };
   }
   return { table, lineIds };
 }

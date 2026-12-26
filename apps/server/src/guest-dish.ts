@@ -291,9 +291,9 @@ export function changeGuestDish(
             refuse(409, "bill.covered", {});
           if (decimalToCents(before.paid) > 0 && result.table.bill.total === before.paid) {
             issuing = true;
-            const { invoice } = await issueGuestBill(tx, deps, billId);
+            const issued = await issueGuestBill(tx, deps, billId);
             issuing = false;
-            if (invoice) {
+            if (issued) {
               const refreshed = await tableSummary(deps.ring, deps)(tx, pass, at, billId, language);
               if ("error" in refreshed) refuse(409, "bill.closed", { billId });
               return { table: refreshed.table };

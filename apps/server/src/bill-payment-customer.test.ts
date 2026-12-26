@@ -1,3 +1,5 @@
+import { IssuanceRefusal } from "@waitron/core";
+import { gateSeatOnStartClock } from "./start-clock-gate.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { setOrderInvoiceChoice } from "./testing/order-writer-fixture.js";
 import { RECIPIENT } from "./testing/deferred-close-fixture.js";
@@ -18,9 +20,10 @@ import { saveDraftForTest } from "./testing/draft-command-fixture.js";
 import { departments } from "@waitron/venue-service";
 import { seedDepartmentReceipt, seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { randomUUID } from "node:crypto";
-import { expect, it, onTestFinished } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import {
+  incidents,
   taxpayer,
   readVenueClock,
   floorZones,
@@ -36,7 +39,7 @@ import {
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { businessDayAt, businessDayBounds, decimal } from "@waitron/shared";
+import { AppError, businessDayAt, businessDayBounds, decimal } from "@waitron/shared";
 import {
   fiscalRecordCount,
   inTx,
@@ -922,7 +925,7 @@ it("prints the original bill's receipt at the venue when only the dish payer gav
   expect(emails).toMatchObject([{ saleId: dessert.id, recipient: "dessert@example.org" }]);
 });
 
-it("issues one receipt when a phone order brings an overpaid bill back to exactly paid", async () => {
+async function coveredPhoneOrder(clockHeld = false) {
   const table = await checkout({ cash: false, fire: true, extra: ["Tarta"] });
   const { db, venue, tableId, workingOrderId: billId } = table;
   await db.update(floorZones).set({ tableOrdering: "once_seated" });
@@ -942,7 +945,12 @@ it("issues one receipt when a phone order brings an overpaid bill back to exactl
     "en",
     { zoneId: venue.zoneId, now: () => new Date(), tables: { ring, annotators: [] } },
     venue.cfg,
-    { db, backend: venue.backend, clock: venue.clock, admission: testTradingAdmission() },
+    {
+      db,
+      backend: gateSeatOnStartClock(venue.backend, () => clockHeld),
+      clock: venue.clock,
+      admission: testTradingAdmission(),
+    },
   );
   onTestFinished(() => view.close());
   const offers = await inTx(venue, (tx) =>
@@ -966,6 +974,30 @@ it("issues one receipt when a phone order brings an overpaid bill back to exactl
     ],
   };
   const order = () => view.ordering!.tableOrder!(pass, body, () => true, "en");
+  return { order, venue, billId, db, printer };
+}
+
+it.each(["clock.unconfirmed", "bill.reopened"] as const)(
+  "keeps the phone order when %s holds the receipt",
+  async (code) => {
+    const { order, venue, billId } = await coveredPhoneOrder(code === "clock.unconfirmed");
+    if (code === "bill.reopened") {
+      const writer = vi
+        .spyOn(venue.backend, "recordSale")
+        .mockRejectedValueOnce(new AppError(code, { workingOrderId: billId }));
+      onTestFinished(() => writer.mockRestore());
+    }
+    const answer = await order();
+    expect(answer).toMatchObject({
+      table: { bills: [{ billId, paid: false }], bill: { total: "23.00" } },
+    });
+    expect(await order()).toEqual(answer);
+    expect(fiscalRecordCount(venue, billId)).toBe(0);
+  },
+);
+
+it("issues one receipt when a phone order brings an overpaid bill back to exactly paid", async () => {
+  const { order, venue, billId, db, printer } = await coveredPhoneOrder();
   const answer = await order();
   expect(answer).toMatchObject({
     table: {
@@ -979,4 +1011,24 @@ it("issues one receipt when a phone order brings an overpaid bill back to exactl
   expect(await db.select().from(printJobs).where(eq(printJobs.saleId, sale!.id))).toMatchObject([
     { kind: "document", printerId: printer!.id },
   ]);
+});
+
+it("keeps the fiscal alert and allows retry after refusing a phone order", async () => {
+  const { order, venue, billId, db } = await coveredPhoneOrder();
+  const code = "fiscal.fingerprint_mismatch";
+  const writer = vi
+    .spyOn(venue.backend, "recordSale")
+    .mockRejectedValueOnce(
+      new IssuanceRefusal(new AppError(code, {}), {
+        origin: venue.cfg.origin,
+        detectedAt: new Date(),
+      }),
+    );
+  expect(await order().finally(() => writer.mockRestore())).toEqual({
+    status: 409,
+    error: { code: "venue.unavailable", params: {} },
+  });
+  expect(await db.select({ code: incidents.code }).from(incidents)).toEqual([{ code }]);
+  expect(await order()).toMatchObject({ table: { bills: [{ billId, paid: true }] } });
+  expect(fiscalRecordCount(venue, billId)).toBe(1);
 });
