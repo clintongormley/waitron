@@ -51,7 +51,7 @@ export const basqueBackups = {
   "backup.configuration.explanation":
     "Deskargatu karten, planoen, langileen profilen eta ezarpenen kopia zifratu bat lokal berri bat konfiguratzeko. Salmentak, zerga-erregistroak eta kredentzialak uneko lokalean geratuko dira.",
   "backup.configuration.passphrase": "Esportatzeko pasaesaldia (nahitaezkoa)",
-  "backup.configuration.confirm": "Berretsi esportatzeko pasaesaldia (nahitaezkoa)",
+  "backup.configuration.confirm": "Berretsi pasaesaldia (nahitaezkoa)",
   "backup.configuration.download": "Deskargatu esportatutako ezarpenak",
   "backup.configuration.passphrase_error": "Erabili gutxienez 12 karaktere.",
   "backup.configuration.match_error": "Pasaesaldiek bat etorri behar dute.",
