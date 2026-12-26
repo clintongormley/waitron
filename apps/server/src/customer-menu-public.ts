@@ -415,7 +415,8 @@ export function createCustomerMenuApp(
         (language === undefined || /^[a-z0-9-]+$/i.test(language)));
     const orderRequest =
       paymentRoute ||
-      order || readOrder ||
+      order ||
+      readOrder ||
       refresh ||
       post ||
       live ||
@@ -653,7 +654,17 @@ export function createCustomerMenuApp(
           places.active--;
         }
       }
-      if (order || call || refresh || readOrder || live || collectionLive || orderMenu || collect || table) {
+      if (
+        order ||
+        call ||
+        refresh ||
+        readOrder ||
+        live ||
+        collectionLive ||
+        orderMenu ||
+        collect ||
+        table
+      ) {
         const origin = c.req.header("Origin");
         if (
           ((call || withdraw) && !origin) ||
