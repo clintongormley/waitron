@@ -149,6 +149,19 @@ export async function installStaffCertificate(
   await writeFileDurable(join(stateDir, CLOUD_STAFF_CERT_FILE), chain, 0o600);
 }
 
+const localOperations = new Set([
+  "membership",
+  "box-joins",
+  "pairing-mode",
+  "join-requests",
+  "device-join-requests",
+  "print-agent-join-requests",
+  "handover",
+  "servers",
+  "printer-discovery",
+  "discovered-printers",
+]);
+
 const outsideGuides = new Set(
   GUIDE_LANGUAGES.flatMap((language) => GUIDE_PAGES.map((page) => `/help/${language}/${page}`)),
 );
@@ -238,16 +251,13 @@ export function createStaffApp(
     const url = new URL(c.req.url);
     const path = url.pathname;
     if (/%2f|%5c|%00/i.test(path)) return c.notFound();
+    const routed = c.req.path;
     if (
-      (path.startsWith("/management-api/google/") && path !== "/management-api/google/config") ||
-      path === "/management-api/session/me/google"
-    )
-      return c.notFound();
-    // Joining and machine operations stay off remote access.
-    if (
-      ["membership", "box-joins"].some(
-        (name) => path === `/management-api/${name}` || path.startsWith(`/management-api/${name}/`),
-      )
+      (routed.startsWith("/management-api/google/") &&
+        routed !== "/management-api/google/config") ||
+      routed === "/management-api/session/me/google" ||
+      /^\/management-api\/print-agents\/[^/]+\/bluetooth\/pair$/.test(routed) ||
+      (routed.startsWith("/management-api/") && localOperations.has(routed.split("/")[2]!))
     )
       return c.notFound();
     const read = c.req.method === "GET" || c.req.method === "HEAD";

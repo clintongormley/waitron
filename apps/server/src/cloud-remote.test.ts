@@ -273,6 +273,32 @@ it.each([
   expect((await staff.request(origin + path)).status).toBe(404);
 });
 
+it("keeps joining, handover, spare boxes and printer discovery on site", async () => {
+  const app = new Hono();
+  app.all("*", (c) => c.text("forwarded"));
+  const origin = "https://staff.example.test";
+  const staff = createStaffApp(app, async () => origin);
+  for (const [method, operation] of [
+    ["POST", "pairing-mode/holds"],
+    ["GET", "join-requests"],
+    ["POST", "device-join-requests/one/accept"],
+    ["POST", "print-agent-join-requests/one/accept"],
+    ["POST", "handover"],
+    ["POST", "%68andover"],
+    ["GET", "servers"],
+    ["POST", "servers/one/old-box-data"],
+    ["POST", "printer-discovery/probe"],
+    ["GET", "discovered-printers"],
+    ["POST", "print-agents/one/bluetooth/pair"],
+  ] as const) {
+    const reply = await staff.request(origin + "/management-api/" + operation, { method });
+    expect.soft(reply.status, operation).toBe(404);
+  }
+  expect((await staff.request(origin + "/management-api/reports/handover-warning")).status).toBe(
+    200,
+  );
+});
+
 it("keeps local network controls and unlisted box and backup operations off the staff entrance", async () => {
   const app = new Hono();
   app.all("*", (c) => c.text("forwarded"));
