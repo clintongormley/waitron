@@ -1,9 +1,6 @@
-import { registerIcons } from "@waitron/ui-core/components/wt-icon";
+import { CHECK_ICON_PATH, registerIcons } from "@waitron/ui-core/components/wt-icon";
 
 export * from "@waitron/ui-core/components/wt-icon";
-
-// Material Symbols, Copyright Google, Apache-2.0 (https://fonts.google.com/icons).
-export const CHECK_ICON_PATH = "M6.37 12L2.57 8.2L3.52 7.25L6.37 10.1L12.48 3.98L13.43 4.93Z";
 
 export const MENU_ICONS: Record<string, string> = {
   kebab:

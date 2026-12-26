@@ -74,7 +74,8 @@
     "./modal-layer": "./src/modal-layer.ts",
     "./scroll-tab-stop": "./src/scroll-tab-stop.ts",
     "./tabbable": "./src/tabbable.ts",
-    "./components/dialog-heading-back": "./src/components/dialog-heading-back.ts"
+    "./components/dialog-heading-back": "./src/components/dialog-heading-back.ts",
+    "./tick-box": "./src/tick-box.ts"
   },
   "peerDependencies": {
     "lit": "^3.2.0"
@@ -264,6 +265,10 @@
       "./components/dialog-heading-back": {
         "types": "./dist/types/components/dialog-heading-back.d.ts",
         "import": "./dist/components/dialog-heading-back.js"
+      },
+      "./tick-box": {
+        "types": "./dist/types/tick-box.d.ts",
+        "import": "./dist/tick-box.js"
       }
     }
   }
