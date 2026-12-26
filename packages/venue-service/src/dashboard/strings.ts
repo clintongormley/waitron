@@ -4643,6 +4643,87 @@ const gl = {
 } satisfies Partial<Record<keyof typeof en, string>>;
 
 const eu = {
+  "venue.delete_zone_heading": "«{name}» ezabatu?",
+  "venue.delete_mark_deleted": "ezabatuta",
+  "venue.delete_department_heading": "«{name}» ezabatu?",
+  "venue.delete": "Ezabatu",
+  "venue.delete_dialog": "Ezabatu…",
+  "venue.delete_refusals": "Zergatik ezin den ezabatu",
+  "venue.delete_ends": "Amaituko diren lanak",
+  "venue.delete_removes": "Kenduko diren ezarpenak",
+  "venue.delete_irreversible": "Ezin da desegin.",
+  "venue.delete_retry": "Saiatu berriro",
+  "venue.delete_loading": "Zer aldatuko den egiaztatzen…",
+  "venue.delete_load_error": "Ezin izan dira ezabatzearen ondorioak kargatu.",
+  "venue.delete_action_error": "Eragiketak huts egin du, saiatu berriro.",
+  "venue.delete_counter_empty":
+    "Mostradoreko eremu lehenetsia kenduko da. Ez da beste eremurik jarriko haren ordez.",
+  "venue.delete_default_empty": "Sail lehenetsia kenduko da.",
+  "venue.delete_item_tables_one": "Mahai bat ezabatuko da.",
+  "venue.delete_item_tables": "{count} mahai ezabatuko dira.",
+  "venue.delete_item_saved_tables_one": "Mahai bat kenduko da aretoko planoetatik.",
+  "venue.delete_item_saved_tables": "{count} mahai kenduko dira aretoko planoetatik.",
+  "venue.delete_item_zones_one": "Eremu bat ezabatuko da.",
+  "venue.delete_item_zones": "{count} eremu ezabatuko dira.",
+  "venue.delete_item_today_joins_one": "Mahai elkarketa bat kenduko da gaurko planotik.",
+  "venue.delete_item_today_joins": "{count} mahai elkarketa kenduko dira gaurko planotik.",
+  "venue.delete_item_reset_targets_one": "Gordetako leheneratze-helburu bat kenduko da.",
+  "venue.delete_item_reset_targets": "Gordetako {count} leheneratze-helburu kenduko dira.",
+  "venue.delete_item_routing_rules_one": "Bideratze-arau bat kenduko da.",
+  "venue.delete_item_routing_rules": "{count} bideratze-arau kenduko dira.",
+  "venue.delete_item_zone_menus": "Eremuko karta-hautaketa kenduko da tarte hauetarako: {names}.",
+  "venue.delete_item_routing_periods_one": "Zerbitzu-tarte bateko bideratze-arau bat kenduko da.",
+  "venue.delete_item_routing_periods": "Zerbitzu-tarteetako {count} bideratze-arau kenduko dira.",
+  "venue.delete_item_profile_zones_one": "Profilean hautatutako eremu bat kenduko da: {names}.",
+  "venue.delete_item_profile_zones": "Profiletan hautatutako {count} eremu kenduko dira: {names}.",
+  "venue.delete_item_profile_starting_zones_one":
+    "Geratzen diren eremuetako bat aukeratuko da profil honen hasierako eremu gisa: {names}.",
+  "venue.delete_item_profile_starting_zones":
+    "Geratzen diren eremuetako bat aukeratuko da profil hauen hasierako eremu gisa: {names}.",
+  "venue.delete_item_screen_zones_one": "Pantailan hautatutako eremu bat kenduko da: {names}.",
+  "venue.delete_item_screen_zones": "Pantailetan hautatutako {count} eremu kenduko dira: {names}.",
+  "venue.delete_item_floor_plan_sets_one": "Aretoaren plano multzo bat kenduko da.",
+  "venue.delete_item_floor_plan_sets": "Aretoaren {count} plano multzo kenduko dira.",
+  "venue.delete_item_transfer_desks_one": "Profil honen transferentzia-postua kenduko da: {names}.",
+  "venue.delete_item_transfer_desks": "Profil hauen transferentzia-postuak kenduko dira: {names}.",
+  "venue.delete_item_transfer_routes_one":
+    "Jatorri edo helmuga hau duen transferentzia-bide bat kenduko da: {names}.",
+  "venue.delete_item_transfer_routes":
+    "Jatorri edo helmuga hauek dituzten {count} transferentzia-bide kenduko dira: {names}.",
+  "venue.delete_item_default_department": "Hau izango da sail lehenetsia: {names}.",
+  "venue.delete_item_collection_off": "Bertan jasotzeko lineako eskaerak desaktibatuko dira.",
+  "venue.delete_item_counter_default": "Hau izango da Mostradoreko eremu lehenetsia: {names}.",
+  "venue.delete_refusal_department_last_active": "Hau da aktibo dagoen azken saila.",
+  "venue.delete_refusal_zone_table_in_use": "«{tableName}» mahaian lana dago amaitu gabe: {names}.",
+  "venue.delete_refusal_zone_table_in_use_unnamed": "«{tableName}» mahaian lana dago amaitu gabe.",
+  "venue.delete_refusal_table_delivery_in_progress_one": "Eskaera hau banatzen ari dira: {names}.",
+  "venue.delete_refusal_table_delivery_in_progress": "Eskaera hauek banatzen ari dira: {names}.",
+  "venue.delete_refusal_table_delivery_in_progress_unnamed":
+    "Ezabatu beharreko mahaietara eskaerak eramaten ari dira.",
+  "venue.delete_refusal_table_booked_one":
+    "Erreserba honek ezabatu beharreko mahai bat erabiltzen du: {names}.",
+  "venue.delete_refusal_table_booked":
+    "Erreserba hauek ezabatu beharreko mahaiak erabiltzen dituzte: {names}.",
+  "venue.delete_refusal_table_booked_unnamed": "Ezabatu beharreko mahaiek erreserbak dituzte.",
+  "venue.delete_refusal_zone_order_in_progress":
+    "Eremu honetan eskaera bat dago oraindik irekita edo eginda.",
+  "venue.delete_refusal_department_order_in_progress":
+    "Sail honetan eskaera bat dago oraindik irekita edo eginda.",
+  "venue.delete_refusal_zone_transfer_pending": "Eremu honetarako transferentzia bat dago egiteke.",
+  "venue.delete_refusal_department_transfer_pending":
+    "Sail honetan transferentzia bat dago egiteke.",
+  "venue.delete_refusal_zone_profile_in_use_one":
+    "Profil hau baimendutako eremurik gabe geratuko litzateke: {names}.",
+  "venue.delete_refusal_zone_profile_in_use":
+    "Profil hauek baimendutako eremurik gabe geratuko lirateke: {names}.",
+  "venue.delete_refusal_zone_profile_in_use_unnamed":
+    "Profil bat baimendutako eremurik gabe geratuko litzateke.",
+  "venue.delete_refusal_department_profile_in_use_one":
+    "Profil honek saila erabiltzen du oraindik: {names}.",
+  "venue.delete_refusal_department_profile_in_use":
+    "Profil hauek saila erabiltzen dute oraindik: {names}.",
+  "venue.delete_refusal_department_profile_in_use_unnamed":
+    "Profil batzuek sail hau erabiltzen dute oraindik.",
   "holidays.not_found": "Tokiko jaiegun hau jada ez dago.",
   "holidays.geography_not_found": "Tokiko jaiegun hauek kenduta daude jada.",
   "holidays.date_taken": "{date} · Dagoeneko badago tokiko jaiegun bat.",

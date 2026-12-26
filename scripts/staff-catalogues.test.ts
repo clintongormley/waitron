@@ -2406,7 +2406,7 @@ const topics: {
     base: dashboardCalendarAndFloor(VENUE_SERVICE_STRINGS["gl-ES"]),
   },
   {
-    name: "Basque Dashboard service periods, hours and Calendar",
+    name: "Basque Dashboard service periods, hours, Calendar and deletion",
     english: dashboardPeriodsAndCalendar(VENUE_SERVICE_STRINGS.en),
     base: basqueCalendar,
   },
@@ -3548,7 +3548,9 @@ function dashboardPeriodsAndCalendar(strings: Strings): Strings {
       ([key]) =>
         /^(period|calendar|hours|holidays|paint|painter|special|season|year|month|week|day)\./.test(
           key,
-        ) || key === "opening.staff_menus",
+        ) ||
+        key === "opening.staff_menus" ||
+        key.startsWith("venue.delete"),
     ),
   );
 }
