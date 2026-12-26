@@ -64,7 +64,7 @@ Searched main with `git grep` in `apps`, `packages`, `scripts`, `docs` for `tabl
 2. `PUT …/table-ordering/:zoneId`: `{ mode, deviceId? }`, answers 204. No `deviceId` keeps the saved one, null means Any till, and an unsuitable one is refused with `management.request_invalid`, field `deviceId`. Main does this. A2376 lets `mode` be `on_their_own`.
 3. `GET`, `PUT …/table-codes/approval`: `{ dishes, cents, revision }`. Main does this.
 4. `GET`, `PUT …/table-codes/payment`: `{ phonePayment, revision, card, email }`, refusing `payment.not_offered`. Main does this. Whether there is an online address has its own read (section 2), not this one.
-5. The codes reply says `phonePayment`. Main does this.
+5. The codes reply says `phonePayment`. Main does this. _26 December 2026: gone since pull request 2c (section 15)._
 
 A stale `revision` is refused with `settings.out_of_date`, as in Collection.
 **A2359 should drop its changes to the six files under `packages/venue-service/src/dashboard/`.** The first pull request deletes two of them. 2b adds two phrases K59 had there: `table_codes.phone_payment` in the Dashboard's word file, because the page draws it, and `table_codes.order_pay` in venue-service, because the label does.
@@ -94,6 +94,8 @@ Catalan and Galician are mine and need checking; Valencian differs only where sh
 | The table’s menu | La carta de la mesa | La carta de la taula | A carta da mesa |
 | Opening hours / At the end | Horario de apertura / Al final | Horari d’obertura / Al final | Horario de apertura / Ao final |
 | Table QR codes could not be loaded. (new, not in the design) | No se han podido cargar los códigos QR de las mesas. | No s’han pogut carregar els codis QR de les taules. | Non se puideron cargar os códigos QR das mesas. |
+
+_26 December 2026: "To print the codes" is now "To let guests order" (Para que los clientes puedan pedir; Perquè els clients puguin demanar, Valencian puguen; Para que os clientes poidan pedir). Section 15 replaces the three Replace rows._
 
 **Second pull request**
 
@@ -146,6 +148,8 @@ Command: `pnpm --filter <package> exec vitest run <file> --maxWorkers=2 --report
 **Task 7. Replacing.** New `screens/table-codes-replace-dialog.ts`. After replacing, the Print window opens on All zones, or on the only zone that is on.
 - `table-codes-replace-dialog.test.ts`: Cancel sends nothing; the red button sends once; a failure stays open with a red line.
 
+_26 December 2026: replaced by section 15; the window is now `table-codes-paper-dialog.ts`._
+
 **Task 8. The row on Ways to order.** `ways-to-order.ts` draws plain rows, so it holds both kinds. The table codes row: the zones that are on; "The table's menu"; today's hours, or "Opening hours" if the zones differ; "At the end"; and On, Off or Needs Cloud with the hollow dot. Two reads feed the list, which keeps its grey shapes until both have answered or failed. When one fails, the other's row stays usable and one panel under the heading names what failed, as on Units; when everything shown has failed, the panel is the table's own, as today. It says "Can't reach the box." if either read could not reach it. Try again repeats every failed read.
 - `ways-to-order.test.ts`: both rows, in the drawing's order; only one when only one is available. "Keeps the row that loaded and names the read that failed", each way round. "Shows one panel when both fail, and Try again repeats both."
 
@@ -185,7 +189,7 @@ It starts when 2a (#7295) is on main, and is written against it. The two routes 
 - **The payment revision covers all payment settings.** Saving tips, or switching a card provider on or off, changes it too, so a clash there is not rare.
 - **`card` is false for three reasons:** SumUp is not connected, SumUp is switched off, or the Payments module is off (`sumUpConnectedIn` in `outside-card.ts`).
 - **Live names:** `settings.table_approval`, `settings.payments` and `settings.modules`. Nothing announces that SumUp was connected or that email was set up. The page sees those when it is opened, and once a minute while it stays open.
-- The codes reply carries `phonePayment`, true only when it is saved on and both SumUp and email are there. With no online address the reply has no such field.
+- The codes reply carries `phonePayment`, true only when it is saved on and both SumUp and email are there. With no online address the reply has no such field. _26 December 2026: gone since pull request 2c (section 15)._
 
 **Reuse search:** `git grep` in `apps`, `packages` and `scripts` for `settingsCard(`, `connectProviderButton`, `CARD_PROVIDERS_PATH`, `"/email"`, `takeHandOver`, `amountField(`, `priceField(`, `wholeWithin(`, `payments.sumup.connect_heading`, `typedMoney`, `settings.out_of_date`, `payment.not_offered`.
 
@@ -258,7 +262,6 @@ _26 December 2026: taken out. The owner answered at 11:18, "Yes, Order from your
 - If somebody else turns the last zone off, the card stays while it holds unsaved changes. If saving them then needs a sign-in, the page is drawn again without the card. The changes come back if a zone is turned on again before the person leaves the page; otherwise they are lost. The card also goes, with the keyboard's place, as soon as what is typed equals the saved values.
 - Signing in for **Set up email** as somebody who lacks a right asks again for the next one, then opens their first page. **Connect to Cloud** also opens the first page for somebody without its right.
 - `hardware.manage` lets a person connect SumUp, but switching a provider back on needs `payments.providers.manage`. Without it the list shows no switch, as it does today.
-- If two zones are printed while phone payment changes, the sheet follows the first zone's reply, as its venue name already does.
 - With the Payments module off, that list shows neither the module nor a switch for SumUp until the person picks **All categories**. Left as it is.
 - A switched-off Payments module does not stop the live read: `boot.payments-off-alerts.test.ts:191` opens the live feed for `settings.modules` and `settings.payments` with Payments off.
 - **Basque is not needed yet:** `staff-catalogues` on main has no Basque topic for these words, and venue-service has no Basque words. If one arrives before 2b lands, add them, marked for a speaker to check.
@@ -351,7 +354,7 @@ Nothing yet: the page stays hidden (section 3, with its two conditions: `availab
 The two limits cannot be changed yet: the box applies 40 dishes and €400.
 
 **In 2b (section 9):** the **In every zone** card, with phone payment and the two limits, and "Order and pay from your phone" on the label.
-**Waiting for the owner, not planned here:** design-pass points 4, 5, 8 and 9. **Orders to accept**, **To print the codes** and the label's line stay as approved, each as one phrase, so an answer changes only words. Points 1 and 2 are lane K's (A2417).
+**Waiting for the owner, not planned here:** design-pass points 4, 5, 8 and 9. **Orders to accept**, **To print the codes** and the label's line stay as approved, each as one phrase, so an answer changes only words. Points 1 and 2 are lane K's (A2417). _26 December 2026: the owner answered at 11:12 and 11:18; see section 15._
 
 ### What was found
 | In the ask | On main |
@@ -514,12 +517,12 @@ Owner, 26 December 2026, 11:12: "Yes, choose the tables (Recommended)", to "May 
 2. **Which waiting orders end.** Those whose **phone scanned** a chosen table: `pending.visit.tableId`, not the row's `table_id`. The row holds the table the party sits at when the order is sent, which differs after guests move. Going by the row would end a good order at the new table, and leave one waiting that is refused when staff accept it.
 3. **Joined tables.** Each has its own paper. Replacing table 2 of 1 + 2 ends phones that scanned 2; phones that scanned 1 carry on. To end both, choose both. As today, a phone with a dish on an open bill can still see and pay it.
 4. **One window, two uses**, not a shared chooser in two windows. The zone, the picks, the read, the refusal and the sign-in all affect each other, so a separate chooser would have to pass each of them back and forth. The window gets `use: "print" | "replace"`, and is renamed `table-codes-paper-dialog` because it no longer only prints. The page draws a new one for each use (`keyed`), so Print never inherits Replace's choices.
-5. **Nothing is chosen for the person.** Replace opens with the zone empty and **Replace codes** grey. With one zone in the list, it opens on that zone with no table picked. The drawing shows the state after choosing. It does not open on the first zone, or on the zone saved last: that would be a guess before something that cannot be undone. Letting go of the last table leaves none picked. Changing the zone clears the tables. Print is unchanged.
+5. **Nothing is chosen for the person.** Replace opens with the zone empty and **Replace codes** grey. With one zone in the list, it opens on that zone with no table picked. The drawing shows the state after choosing. It does not open on the first zone, or on the zone saved last: that would be a guess before something that cannot be undone. Letting go of the last table leaves none picked. Changing the zone clears the tables. Print is unchanged. In Replace, **Zone** and **Tables** carry the red star (lane P, 26 December 2026; the owner's rule for required fields).
 6. **Zones listed:** All zones, then every zone on the page, also those that are off or paid before sending. A zone without tables says **No tables**, with the button grey. **"All zones" now means every table the window lists.** Today it also covers tables already taken off the floor and the plan, and tables in zones that are not on this page, such as counter service. Their codes only open the menu. A zone that returns to table service is on the page again, with its old codes, and can be replaced then.
 7. **No online address:** the button is not offered, as today. When the page does not know, the window says "The public address is not ready." and stays grey, as Print does. Today Replace would go ahead; the approved design says no replacing when nothing can be printed.
 8. **The two sentences** show as soon as the chosen zone, or All zones, has tables. If they came with the first pick, the window would grow and the tables would move under the finger.
-9. **Then Print** opens on the same zone and tables. All zones gives All zones, which prints those that are on. **For a zone that is off, Print does not open:** it cannot print that zone, and offering other zones' unchanged codes would mislead. This is the rule `#reopen` already has for Print after a sign-in; use the same check for both.
-10. **Refusals.** The choices stay under the red line, and nothing is replaced until the person presses again. After `table.not_found` the window reads the tables again: the missing one goes, the other picks stay, and so does the red line. A zone deleted meanwhile leaves the zone empty and the button grey, as Print does today. A sign-in carries the use, the zone and the tables under one key, `table-codes.paper`, in place of today's two. After a sign-in, Replace opens again when its zone is still on the page, on or off, or when it was on All zones; if the zone is gone, no window opens. In Replace, a zone that is not listed never becomes All zones: the zone is left empty and the button grey.
+9. **Then Print** opens on the same zone and tables. All zones gives All zones, which prints those that are on, or the only zone that is on. **For a zone that is off, Print does not open:** it cannot print that zone, and offering other zones' unchanged codes would mislead. This is the rule `#reopen` already has for Print after a sign-in; use the same check for both.
+10. **Refusals.** The choices stay under the red line, and nothing is replaced until the person presses again. After `table.not_found` the window reads the tables again: the missing one goes, the other picks stay, and so does the red line. A zone deleted meanwhile leaves the zone empty and the button grey, as Print does today. **All** stays All: it then counts the tables as they are now, and replaces them only when pressed again. A sign-in carries the use, the zone and the tables under one key, `table-codes.paper`, in place of today's two. After a sign-in, Replace opens again when its zone is still on the page, on or off, or when it was on All zones; if the zone is gone, no window opens. In Replace, a zone that is not listed never becomes All zones: the zone is left empty and the button grey.
 
 ### Words
 They replace rows 91 to 93 of section 6. The Catalan and Galician are mine and need checking.
@@ -531,17 +534,19 @@ They replace rows 91 to 93 of section 6. The Catalan and Galician are mine and n
 | `replace_body` | The printed codes for these tables will stop working. | Los códigos impresos de estas mesas dejarán de funcionar. | Els codis impresos d’aquestes taules deixaran de funcionar. (d’estes) | Os códigos impresos destas mesas deixarán de funcionar. |
 | `replace_count_one` (new) | Replace 1 code | Sustituir 1 código | Substitueix 1 codi (Substituïx) | Substitúe 1 código |
 | `replace_count` (new) | Replace {count} codes | Sustituir {count} códigos | Substitueix {count} codis (Substituïx) | Substitúe {count} códigos |
+| `first_orders` (new) | First orders | Primeros pedidos | Primeres comandes | Primeiros pedidos |
+| `large_orders` (new) | Very large orders | Pedidos muy grandes | Comandes molt grans | Pedidos moi grandes |
 
 `replace_confirm` is deleted in every language. Basque is not needed: `staff-catalogues.test.ts` has no Basque topic for these words.
 
 ### Tasks
 One after another. Commands and test-first rules as in section 7.
 
-**Task 20. The box.** `tableCodes(tx, ring, replace)` takes `false` or a `ReadonlySet` of table ids, so the many calls with `false` stay as they are. The route checks the list inside `withVenueAuth`, and throws `table.not_found` for an id missing from the codes returned, which undoes the transaction. Files: `guest-visit.ts`, `management-floor-routes.ts`, `management-api-errors.ts`. The codes reply also loses `phonePayment`: the label always says "Order from your phone" (owner, 26 December 2026, 11:18), so nothing reads it. Its checks in `management-api.floor-plan-sets.test.ts:578, 580, 587` go with it; before deleting them, name the test that still proves phone payment is offered only when saved on with SumUp and email there, or keep that check at the function's own test.
+**Task 20. The box.** `tableCodes(tx, ring, replace)` takes `false` or a `ReadonlySet` of table ids, so the many calls with `false` stay as they are. The route checks the list inside `withVenueAuth`, and throws `table.not_found` for an id missing from the codes returned, which undoes the transaction. Files: `guest-visit.ts`, `management-floor-routes.ts`, `management-api-errors.ts`. The codes reply also loses `phonePayment`: the label always says "Order from your phone" (owner, 26 December 2026, 11:18), so nothing reads it. Its checks in `management-api.floor-plan-sets.test.ts:578, 580, 587` go with it. `customer-menu-public.test.ts` still proves that phone payment is offered only when saved on with email ready, and `guest-payment.test.ts` that it is refused when saved on without SumUp.
 - `guest-send.test.ts`, new: "ends only the waiting orders of phones that scanned a replaced table". The guests order at one table and move; the same phone sends an order that has to wait. Replacing the new table's code leaves it waiting; replacing the scanned table's ends it. Fails today: the first replacement ends it.
 - `guest-visit.test.ts:55` and `management-api.floor-plan-sets.test.ts:398`, changed as below. Both fail today: the tables not chosen get new codes.
 
-**Task 21. The window, the page and the words.** `readCodes` gives `{ id, label }` for each table, and `replace(tableIds)` replaces `replace()`. The window keeps picking by name (`dining_tables` allows a name once) and turns names into ids when Replace is pressed. Its `closed` event says what was replaced. Files: `contract.ts`; `client.ts`, `table-codes.ts` in `packages/venue-service/src/dashboard/`; `table-codes-paper-dialog.ts` (use `git mv`), `table-codes-page.ts`; the word files. Delete `table-codes-replace-dialog.ts`.
+**Task 21. The window, the page and the words.** `readCodes` gives `{ id, label }` for each table, and `replace(tableIds)` replaces `replace()`. The window remembers picked tables by id, never by name: after a refusal another table may have taken the name. Its `closed` event says what was replaced. Files: `contract.ts`; `client.ts`, `table-codes.ts` in `packages/venue-service/src/dashboard/`; `table-codes-paper-dialog.ts` (use `git mv`), `table-codes-page.ts`; the word files. Delete `table-codes-replace-dialog.ts`.
 - `table-codes-replace-dialog.test.ts`, which keeps its name and tests that use of the window:
   - "opens with no zone and no table chosen, and on the only zone when there is one" (fails: Replace is red at once);
   - "letting go of the last table leaves none picked" (fails: no tables);
@@ -581,12 +586,13 @@ The owner's answer is the reason for every row: codes are now replaced by table.
 
 Land-check:
 product: 150-260
-tests: 190-340
+tests: 190-460
 files:
 - apps/dashboard/src/dashboard-app.search-modules.test.ts
 - apps/dashboard/src/i18n/strings.ts
 - apps/dashboard/src/i18n/strings/table-codes*.ts
 - apps/dashboard/src/screens/table-codes-*
+- apps/dashboard/src/widgets/count-text.ts
 - apps/server/src/guest-*.test.ts
 - apps/server/src/guest-visit.ts
 - apps/server/src/management-api-errors.ts

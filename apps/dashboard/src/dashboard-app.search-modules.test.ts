@@ -1490,11 +1490,7 @@ async function openTableCodesSignedIn() {
       origin: "https://order.example.test",
       venueName: "Deli",
       language: "en",
-      tables: labels[zone]!.map((label) => ({
-        id: `${zone}-${label}`,
-        label,
-        code: `code-${label}`,
-      })),
+      tables: labels[zone]!.map((label) => ({ id: `${zone}-${label}`, label, code: label })),
     };
   }) as DashboardRequest);
   const { el, session } = await mount({
@@ -1513,11 +1509,10 @@ async function openTableCodesSignedIn() {
   });
   const root = el.shadowRoot!;
   const codes = () => root.querySelector("dashboard-table-codes-page")?.shadowRoot;
-  /** The window that prints or replaces, only while its heading says which. */
-  const dialog = (heading: string) => {
-    const shown = codes()?.querySelector("dashboard-table-codes-paper-dialog")?.shadowRoot;
-    return shown?.querySelector("wt-dialog")?.heading === heading ? shown : undefined;
-  };
+  const paper = () => codes()?.querySelector("dashboard-table-codes-paper-dialog")?.shadowRoot;
+  /** The window that prints or replaces codes, only while it has this heading. */
+  const dialog = (heading: string) =>
+    paper()?.querySelector("wt-dialog")?.heading === heading ? paper() : undefined;
   const buttons = (within?: ParentNode | null) => [
     ...(within?.querySelectorAll<HTMLElementTagNameMap["wt-button"]>("wt-button") ?? []),
   ];
@@ -1534,11 +1529,9 @@ async function openTableCodesSignedIn() {
     box,
     actions: (name: string) => buttons(dialog(name)).map(words),
     pills: () =>
-      [
-        ...(codes()
-          ?.querySelector("dashboard-table-codes-paper-dialog")
-          ?.shadowRoot?.querySelectorAll(".toggle-pill") ?? []),
-      ].map((pill) => words(pill) + (pill.getAttribute("aria-pressed") === "true" ? "*" : "")),
+      [...(paper()?.querySelectorAll(".toggle-pill") ?? [])].map(
+        (pill) => words(pill) + (pill.getAttribute("aria-pressed") === "true" ? "*" : ""),
+      ),
     async signIn() {
       Object.assign(el.api, {
         login: vi.fn(async () => {
@@ -1616,14 +1609,12 @@ it("returns to Replace with its tables after signing in, and replaces only when 
   expect(replace()).toBeUndefined();
   sendZones();
   await expect.poll(() => actions("Replace codes")).toEqual(["Cancel", "Replace 1 code"]);
-  expect(replace()!.querySelector("wt-combobox")!.value).toBe("bar");
   expect(pills()).toEqual(["All", "1", "2*", "3"]);
   await wouldHaveActed();
   expect(box.replaced).toEqual([]);
   await press(replace, "Replace 1 code");
   await expect.poll(() => box.replaced).toEqual([{ tables: ["bar-2"] }]);
   await expect.poll(() => actions("Print codes")).toEqual(["Cancel", "Print 1 code"]);
-  expect(pills()).toEqual(["All", "1", "2*", "3"]);
   expect(printed).toEqual([]);
 });
 

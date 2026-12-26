@@ -286,18 +286,15 @@ export interface TableCodesTable {
   label: string;
 }
 
-export interface TableCodesZoneTables {
-  zoneId: string;
-  tables: readonly TableCodesTable[];
-}
-
 export interface TableCodesProvider {
   /** Publishes null on a failed read. The returned function stops the watch and its deliveries. */
   watch(publish: (view: TableCodesView | null, error?: unknown) => void): () => void;
   /** Without `deviceId` the zone keeps the device it has; null is any till. */
   save(zoneId: string, mode: TableOrderingMode, deviceId?: string | null): Promise<void>;
   /** Each zone's tables in number order; null when the box has no online address. */
-  readCodes(zoneIds: readonly string[]): Promise<readonly TableCodesZoneTables[] | null>;
+  readCodes(
+    zoneIds: readonly string[],
+  ): Promise<readonly { zoneId: string; tables: readonly TableCodesTable[] }[] | null>;
   /** Asks the box for the codes again and prints one sheet, or nothing. `tables` names some of the
    *  zone's tables; without it, all are printed. */
   print(

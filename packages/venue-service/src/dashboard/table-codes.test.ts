@@ -72,7 +72,7 @@ it("prints the selected area's current codes each time", async () => {
       venueName: "Garden",
       language: "en",
       origin,
-      tables: [{ id: "table-door", label: "Door", code }],
+      tables: [{ label: "Door", code }],
     });
   const fetchImpl = vi
     .fn<typeof fetch>()
@@ -94,11 +94,11 @@ it("prints the selected area's current codes each time", async () => {
   );
 });
 
-const sheetOf = (...tables: { id: string; label: string; code: string }[]) => ({
+const sheetOf = (...tables: { label: string; code: string }[]) => ({
   venueName: "Garden",
   language: "en",
   origin: "https://garden.example",
-  tables,
+  tables: tables.map((table) => ({ id: `id of ${table.label}`, ...table })),
 });
 
 function sheetsApi(sheets: Record<string, TableCodeSheet | Error>) {
@@ -112,19 +112,16 @@ function sheetsApi(sheets: Record<string, TableCodeSheet | Error>) {
 }
 
 const twoZones = [{ zoneId: "room" }, { zoneId: "deck" }];
-const roomSheet = sheetOf(
-  { id: "t10", label: "Table 10", code: "A7" },
-  { id: "t2", label: "Table 2", code: "D3" },
-);
+const roomSheet = sheetOf({ label: "Table 10", code: "A7" }, { label: "Table 2", code: "D3" });
 
 it("prints two zones as one sheet, in number order", async () => {
   setLocale("en");
   const api = sheetsApi({
     room: roomSheet,
     deck: sheetOf(
-      { id: "t3", label: "Table 3", code: "B9" },
-      { id: "t1", label: "Table 1", code: "C4" },
-      { id: "t20", label: "Table 20", code: "E5" },
+      { label: "Table 3", code: "B9" },
+      { label: "Table 1", code: "C4" },
+      { label: "Table 20", code: "E5" },
     ),
   });
   const printed: (string | null)[][] = [];

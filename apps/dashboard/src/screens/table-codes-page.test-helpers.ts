@@ -138,7 +138,7 @@ export function live(...zones: TableCodesZone[]) {
   return { watch, send };
 }
 
-/** The window that prints or replaces codes, which one its heading says. */
+/** The window that prints or replaces codes; its heading says which. */
 export function paperWindow(opened: Awaited<ReturnType<typeof openPaper>>) {
   const dialog = opened.paper("dashboard-table-codes-paper-dialog");
   const zones = () => dialog.modal()!.querySelector("wt-combobox")!;

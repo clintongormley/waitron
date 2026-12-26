@@ -197,15 +197,14 @@ export class TableCodesPage extends LitElement {
     if (this.zoneGone) void this.address?.write({ orderingZone: null }, true);
   }
 
-  /** Opens again the window a sign-in took off the page. It waits for the zones, because Print reads
-   *  the codes of the zones it has when it opens, and does not read again when more arrive. */
+  /** Opens again the window a sign-in took off the page. It waits for the zones, because the window
+   *  reads the codes of the zones it has when it opens, and does not read again when more arrive. */
   #reopen() {
     const paper = this.permissionContinuation?.takeHandOver(CARRIED_PAPER) as
       CarriedPaper | undefined;
     if (paper) this.#openPaper(paper);
   }
 
-  /** Print offers only the zones that are on. */
   #offered(use: PaperUse) {
     const zones = this.view?.zones ?? [];
     return use === "print" ? zones.filter(isOn) : zones;
