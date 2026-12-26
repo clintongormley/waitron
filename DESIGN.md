@@ -1179,7 +1179,7 @@ file alone is in `docs/superpowers/specs/`.
 
 ### Page banner and notices
 
-- **Use:** `wt-banner` (`packages/ui-core/src/components/wt-banner.ts`): one message across the page, at most one action. `wt-banner tone="neutral"` is the grey status strip, used only for a kitchen device's profile change (The kitchen device header). `tone="warning"` is the amber warning strip: edge to edge on the till's orders, and with medium corners inside a Dashboard page (Sales & takings, Cloud services). `wt-notice`: a short message beside its subject that fades after a few seconds, or stays with `duration="0"`. `wt-toast`: a dismissible message for success or information, and the Undo bar, with a thin border all round and no coloured stripe; never an error, which is the red line or the floating red box (Refusal line), except a tax-office file or a backup file that could not be prepared, or whose download is refused from its notice, which stays an error toast, with the shared red edge at its start, until A2037 places it (watcher, 20 Dec 2026, A2125, #6507; the backup file, A2323; not an owner decision). On a table's order and a Counter order it sits in the order's column, above any refusal; at every width the page's colour shows behind it, and the foot's white starts at its own top line (lane P's reads of #6138 and #6155, not an owner decision). On a table's order, dishes ready to collect show only as the shared warning strip at the top of that order ("Collect from Bar" when the station is known, or "1 ready" / «1 listo» without it), which stays while they wait and shows only on its own order while it is open; a dish marked ready never brings up a timed notice or anything else that pops up, on that order or while staff are elsewhere (owner, 19 Dec 2026 19:19, removing the timed Ready notice and strip). When staff open an order whose bill has been requested, "Bill requested" («Cuenta pedida») shows as a timed `wt-toast` in the order's foot, in the Undo bar's place; a request that arrives while the order is already open shows no notice. It sits above any Undo bar and any red line, 12 px in from the column's sides, level with the buttons' edges, 12 px above an Undo bar or else 10 px above the foot's line. No dish row or course action sits under it, so its ✕ is never over Fire or Serve all. While it shows over an order whose dishes are all sent, the order opens with the cut course's heading whole, even if that leaves at most one row to scroll to. It fades after 4 seconds, and it does not show while the on-screen keyboard is up or while dishes are being selected. For 400 ms after the foot's buttons change, a tap on them does nothing; a change of amount alone does not start this. A menu tile's hover border shows only on a device with a mouse. (Ready: owner, 19 Dec 2026 19:19. The rest: the watcher, 17 Dec 2026 23:07, 23:27 and 23:32, and 18 Dec 00:09, A1984 §8.3, #6406; not an owner decision.) A successful Send on the till shows no notice (owner, 11 Dec 2026). When a refund ends a cancelled bill, its result ("Refunded €8.00 in cash.") shows in the order's message box for any refund method and stays until staff close it with ✕; so does a refund's result in the message at the top of the Counter or Tables (Refunds entry). Other results fade on their own. The till whose refund ended the bill does not also say the bill is no longer at the table; other tills still do (the watcher, 17 Dec 2026 05:02 and 06:14, A1986, #6294). Leaving a new Counter order with no name, by Back or the counter button, parks it at the device's counter, and back on the Counter's list the shared `wt-toast` says "Parked as No. 31 at Downstairs bar" («Aparcado como N.º 31 en Bar de abajo»), with its ✕ and no tick, at least 8 px above the list's New order row, never over it (A2110 spec §6, frame 1b; the shared toast in place of the frame's dark bar and tick, the owner landing #6464 with that line, 20 Dec 2026). Till: `till-notice-strip` (`apps/till/src/widgets/notice-strip.ts`), the box's staff notices as one line above the screen with "+N". On a preparation box whose restaurant has gone live on another box, it says "This restaurant now sells on another box" («Este restaurante ya vende en otro servidor») in amber, with no second half, for as long as that is so. It comes after any clock or disk notice, so it may sit behind "+N"; the PIN screen shows it too, as the last line.
+- **Use:** `wt-banner` (`packages/ui-core/src/components/wt-banner.ts`): one message across the page, at most one action. `wt-banner tone="neutral"` is the grey status strip, used only for a kitchen device's profile change (The kitchen device header). `tone="warning"` is the amber warning strip: edge to edge on the till's orders, and with medium corners inside a Dashboard page (Sales & takings, Cloud services). `wt-notice`: a short message beside its subject that fades after a few seconds, or stays with `duration="0"`. `wt-toast`: a dismissible message for success or information, and the Undo bar, with a thin border all round and no coloured stripe; never an error, which is the red line or the floating red box (Refusal line), except a tax-office file or a backup file that could not be prepared, or whose download is refused from its notice, which stays an error toast, with the shared red edge at its start, until A2037 places it (watcher, 20 Dec 2026, A2125, #6507; the backup file, A2323; not an owner decision). On a table's order and a Counter order it sits in the order's column, above any refusal; at every width the page's colour shows behind it, and the foot's white starts at its own top line (lane P's reads of #6138 and #6155, not an owner decision). On a table's order, dishes ready to collect show only as the shared warning strip at the top of that order ("Collect from Bar" when the station is known, or "1 ready" / «1 listo» without it), which stays while they wait and shows only on its own order while it is open; a dish marked ready never brings up a timed notice or anything else that pops up, on that order or while staff are elsewhere (owner, 19 Dec 2026 19:19, removing the timed Ready notice and strip). When staff open an order whose bill has been requested, "Bill requested" («Cuenta pedida») shows as a timed `wt-toast` in the order's foot, in the Undo bar's place; a request that arrives while the order is already open shows no notice. It sits above any Undo bar and any red line, 12 px in from the column's sides, level with the buttons' edges, 12 px above an Undo bar or else 10 px above the foot's line. No dish row or course action sits under it, so its ✕ is never over Fire or Serve all. While it shows over an order whose dishes are all sent, the order opens with the cut course's heading whole, even if that leaves at most one row to scroll to. It fades after 4 seconds, and it does not show while the on-screen keyboard is up or while dishes are being selected. For 400 ms after the foot's buttons change, a tap on them does nothing; a change of amount alone does not start this. A menu tile's hover border shows only on a device with a mouse. (Ready: owner, 19 Dec 2026 19:19. The rest: the watcher, 17 Dec 2026 23:07, 23:27 and 23:32, and 18 Dec 00:09, A1984 §8.3, #6406; not an owner decision.) A successful Send on the till shows no notice (owner, 11 Dec 2026). When a refund ends a cancelled bill, its result ("Refunded €8.00 in cash.") shows in the order's message box for any refund method and stays until staff close it with ✕; so does a refund's result in the message at the top of the Counter or Tables (Refunds entry). Other results fade on their own. The till whose refund ended the bill does not also say the bill is no longer at the table; other tills still do (the watcher, 17 Dec 2026 05:02 and 06:14, A1986, #6294). Leaving a new Counter order with no name, by Back or the counter button, parks it at the device's counter, and back on the Counter's list the shared `wt-toast` says "Parked as No. 31 at Downstairs bar" («Aparcado como N.º 31 en Bar de abajo»), with its ✕ and no tick, at least 8 px above the list's New order row, never over it (A2110 spec §6, frame 1b; the shared toast in place of the frame's dark bar and tick, the owner landing #6464 with that line, 20 Dec 2026). Till: `till-notice-strip` (`apps/till/src/widgets/notice-strip.ts`), the box's staff notices as one line above the screen with "+N". A guest's waiting order has its own amber line in the same strip, with its own "+N", under a red box notice and above an amber or blue one (Current drawings, "A guest's order that waits for a waiter"). On a preparation box whose restaurant has gone live on another box, it says "This restaurant now sells on another box" («Este restaurante ya vende en otro servidor») in amber, with no second half, for as long as that is so. It comes after any clock or disk notice, so it may sit behind "+N"; the PIN screen shows it too, as the last line.
 - **Cloud services, before the switch to live sales:** on the main box only, one `wt-banner tone="warning"` for each menu whose printed address will open no menu after the switch, in normal-weight words, 16 px under the card's content and 8 px apart, 16 px above Connect to Cloud (or Sign in to Waitron Cloud), and above Check connection and Connect this venue. A refusal at Connect this venue sits under it; one at Connect to Cloud stays above the card's introduction. It reads "[menu]: links and printed QR codes for /[address] will stop working when you connect." («[menu]: los enlaces y los códigos QR impresos de /[address] dejarán de funcionar al conectar.») and stops nobody (owner, 23 Dec 2026: the warning, 11:49, "Land it, add a warning"; its look at Connect this venue, 18:17, "Land it when green (Recommended)"; the main box only, lane A's, not an owner decision; A2314, #6991).
 - **Station's Changes to orders:** one row per change on the card surface, a 1 px border all round in the border colour with medium corners and no coloured edge, its kind in bold with its icon, then the dish, order and table, then the dish's note and the guest's red allergy lines, and its own Got it («Entendido») button at the row's end (below on a phone). "Allergy changed" carries the warning triangle in the label's colour, growing with the board's text size. Drawn in `apps/till/src/widgets/station-queue.ts`, not `wt-toast` (reason in shared-pieces.md). No frame; the watcher, 14 Dec 2026, after lane P's read of A1998, built in #6609; not an owner decision.
 - **The kitchen boards' Undo bar (Station and Pass):** after a whole-card move on Station (Start, Start all, Ready, All ready or Back to Preparing) or Ready or Fire on the Pass, the shared `undoBar` (`wt-toast variant="bar"`; its place and colours in `apps/till/src/screens/kitchen-undo.ts`) shows for five seconds. A newer whole-card move replaces it. It names the table by its short name, once however many of its bills moved and without their names, and joins the tables of different bills with "·"; a counter order by its name; and any other order by its number, "#3". A named counter order being taken to a table shows the table, then its name. The course follows; when there are two or more, the Pass joins them with "+" and Station leaves them out. It is centred 26 px above the bottom edge, or higher so that it clears the till's bottom bar where one shows, always above any refusal box, and at least 60 px tall. It is dark on a light board and light on a dark board, with no border and the shared 8 px corners; on a phone it keeps 12 px clear at each side. Its words are 19 px semibold, "D3 · Sharing plates moved to Preparing" («D3 · Para compartir ha pasado a Preparando») or, after Fire, "D3 · Sharing plates fired" («D3 · Para compartir en marcha»), with Undo («Deshacer») at the right in 19 px extra bold, sky blue on the dark bar and teal `#007392` on the light one; both follow the board's Text size. The board does not scroll or jump, and while the bar shows, the last card can be scrolled clear of it. The till's other Undo bars stay dark in both themes.
@@ -1812,13 +1812,13 @@ This covers what goes through the venue's own mail server: a guest's receipts, i
 - **Food on its way is grey:** its row's edge and time in the jobs list, the thin frame on its map table, and its label wherever a table's labels are drawn, "Food on its way" («Platos en camino») with a grey edge. Amber always means somebody is needed.
 - **Needs clearing or moving is dashed amber:** the row's 6 px left edge in the jobs list, the border on its map table, its swatch in the Key and its zone's dot. The row's edge always belongs to the job the row names, so a row led by Held stays grey.
 - **When:** a table shows grey Food on its way from five minutes after a dish is sent, only while every waiting dish is still inside its station's **Late after** time (owner, 26 Nov 2026, the till spec's floor table). It turns to amber Late when any dish reaches its station's **Late after** time, so a station set to five goes straight to Late, and to red Forgotten at that station's forgotten time. A table shows the minutes of its oldest dish in its most urgent group, Forgotten first. A Counter order shows its age from its oldest dish still being prepared, and turns Late at the same station time. The kitchen boards keep their own warnings. (Late at **Late after** and the Counter's order age: watcher, 14 Dec 2026 20:00 and 20:15, A2055, built in #6068; not an owner decision.)
-- **A zone's alert:** a 12 px dot in the alert's colour: green for dishes ready to collect, red for Forgotten, amber for Late and the other jobs that need somebody (a guest's call, a party that sat down by itself and an allergy alert included), purple for a table that wants to pay, blue for an order not sent or a delivery, grey for food on its way, and a dashed amber ring for a table that needs clearing or moving. In the zone list the dot stands alone and its words are for a screen reader only. On All zones the words and minutes follow it on one line, in the same colour, 15 px (`Forgotten 23 min`). When they do not fit beside the name, the whole alert goes under it.
+- **A zone's alert:** a 12 px dot in the alert's colour: green for dishes ready to collect, red for Forgotten, amber for Late and the other jobs that need somebody (a guest's call, a guest's order waiting for a waiter and an allergy alert included), purple for a table that wants to pay, blue for an order not sent or a delivery, grey for food on its way, and a dashed amber ring for a table that needs clearing or moving. In the zone list the dot stands alone and its words are for a screen reader only. On All zones the words and minutes follow it on one line, in the same colour, 15 px (`Forgotten 23 min`). When they do not fit beside the name, the whole alert goes under it.
 - **All zones (the till's home):** one boxed row for each zone (`wt-choice-tile size="row"`, at least 56 px tall, 8 px apart, 16 px from a phone's edges, three to a line on a wide till). Counters come first, then seating areas, then Parked, then Kitchen, at every width; counters sit under Counters and seating areas under Seating, those two labels only when the device has both. Within each group the zones keep the venue's order, never sorted by urgency. A row has the name in bold 17 px, then that zone's most urgent alert, then ›. On All zones' rows only, Forgotten comes first, then Late, then dishes ready to collect. The map and the zone list keep the map's own order. With no alert, a seating area says how many tables are free ("5 free") and a counter how many orders are ready ("2 ready"), in grey with no dot; a counter with none ready says nothing. A due booking shows as "Booking due at 20:30", in amber, when nothing more urgent is waiting. There is no map, card, Key or jobs list. A waiting transfer keeps its own row above the zones. Bills in the bar opens All zones' bills at every width (A2084 §8): the title line, Find a bill or booking (Find a bill while Bookings is switched off) in the shared outlined search field, then each room with an open bill under its name in the grey group label. Each bill is the room page's one-line table row: the table's or joined tables' name, then its most urgent alert in the room list's words and edge colour (Forgotten, Late, Collect), or "Nothing needed" with the seated table's blue edge. A widened window keeps the floor's list cards, with the alert on the card. Then Parked, then Preparing: counter orders sent and not yet paid, drawn as the Counter's Preparing row ("not paid", Late or Forgotten timed from sending). Rooms with no open bill are left out; with none anywhere it says "No open bills". The page dots count All zones first, a room's page is that room's list unchanged, and Tables goes back to the zone rows (owner, 17 Dec 2026 22:40, "Use the room's rows", and 22:41, "Own Preparing group (Recommended)"; built in #6338).
 - **Parked on All zones:** after the zones, under Parked, newest first, each the Counter's plain parked row, not frame 1's boxed tile: the number and the table its bill came from, then one grey line with the dishes, who parked it most recently and the minutes since, the time never cut; the amount at the right, with what is left to pay under it. Tapping the row opens the order; it has no › and no ⋮. It lists only orders parked at counters this device can use (the watcher, 17 Dec 2026 15:41; not an owner decision). Plain rows: owner, 17 Dec 2026 22:50, "Land, then rows (Recommended)" (#6338).
 - **Kitchen on All zones:** last, under the grey group label Kitchen / Cocina, shown only when there is a row. One boxed row (`wt-choice-tile size="row"`, the zone rows' piece, three to a line on a wide till) for each kitchen station this device can open or collect from: the station's name, then its status on the same line. Dishes to collect show as the collect alert, with its green dot and words ("Collect 2 min ago"); the Pass's "1 to send out" keeps its green dot. A station's cooking count is muted ink with no dot ("1 cooking"); with an alert it follows it after " · ", also muted (the tile's `hintSuffix`). A station with nothing to show keeps its row with nothing after the name. When the status does not fit beside the name, the whole status goes under it, as a zone's alert does. A row with one destination opens it directly. A station with both a collection list and a kitchen screen opens a sheet headed with the station's name, offering To collect and Kitchen screens (Para recoger, Pantallas de cocina) (`wt-step-sheet`, `wt-answer-row`). Kitchen is not shown on Bills. Owner, 19 Dec 2026 19:26, option 1, landed by the owner 20 Dec 2026 10:14 (#6420); both marks on one row and the choice sheet: the watcher, 19 Dec 2026 19:55, not an owner decision. No frame.
 - **All zones while the box can't be reached:** the notice takes its own space above the zone rows, under a waiting transfer's row. Parked rows and the transfer's row are faded and cannot be opened. Rooms and counters still open.
 - **A room's title line:** 60 px, white, across the full width at the top, the room's name 20 px in and 18 px semibold, nothing at the right, a hairline under it. On a phone held sideways it is left out while the bar names the room.
-- **One zone chosen, nothing from another zone:** no line naming another zone's job or a counter's ready orders, under the map, under the list or at the top of the jobs column. Ready orders show in the zone list, on All zones and on the Counter's own list.
+- **One zone chosen, nothing from another zone:** no line naming another zone's job or a counter's ready orders, under the map, under the list or at the top of the jobs column. The one exception is the bar for a guest's waiting order, which shows whichever zone is open. Ready orders show in the zone list, on All zones and on the Counter's own list.
 - **Owner decision:** drawings `a1`–`a7` approved 9 to 12 Dec 2026 ("Current drawings", "One alert per table"); "Grey" for food on its way, 9 Dec; the bigger dots, 9 Dec ("accept, but make the dots bigger"); "It goes", 9 Dec, and "Yes, the line goes", 12 Dec 12:07; built in #5888, landed 13 Dec 2026. The dashed edge on a Move the table row, 16 Dec 2026 09:48, "Dashed amber (Recommended)" (#6205). All zones as a short home, the venue's order within each group and "5 free": owner, 16 Dec 2026, A2084 spec §1 and §3, frames 1 and 16. Counters above Seating, then Parked, at every width, and the screens as built: owner, 17 Dec 2026 09:49, "Put counters first, then land it" (desk `done/20261216-1926-j-a2084-pr1-look.md`; #6245). Forgotten, then Late, then dishes ready to collect on All zones' rows: owner, 17 Dec 2026 09:42, "Forgotten first (Recommended)" (desk `done/20261216-1849-j-a2084-home-alert.md`). The room's title line: the same spec, §4, frame 2 without its Map/List switch. The words inside round tables as built, the 4 px ring on every table, and the dashed amber outline shared by clearing and moving: owner, 21 Dec 2026 09:23, "Right: keep both, land (Recommended)" (#6652). Not owner decisions, the watcher, 16 Dec 2026: the transfer row (12:13), no List until 2a (15:16), no title on a sideways phone (18:02), Parked for this device's counters only (18:54). The due booking's fallback and the switched-off parked rows: lane P's first read of #6245, cleared by the watcher ([receipts](docs/developers/design-decisions.md#lateness-on-the-tills-floor-till)).
 
 ### Lateness on the order screen (till)
@@ -1848,7 +1848,7 @@ This covers what goes through the venue's own mail server: a guest's receipts, i
 ### The floor map's Key (till)
 
 - **Use:** `till-floor-key` (`apps/till/src/widgets/floor-key.ts`) on every till floor map: a small **Key** button in a room map's top right corner, at every width. A list has none. On a map fitted to the screen it never covers a table or a badge: only a room with a table in that corner is drawn lower or smaller. While "Can't reach the box" sits over a room's map the Key is not shown, an open one closes, and no table moves. A refusal floats at the map's foot and leaves the Key in place.
-- **What it opens:** a till sheet, or a panel beside the button on a wide screen, titled Key; the title stays while the rows scroll. It lists every table colour under Colours, every border under Borders and, side by side under Icons, the small icons: Held, in the jobs list, and Not sent, in the jobs list and on a table's corner («En espera», «Sin enviar») (owner, 9 Dec 2026, "Bare icon + key line"; frame `a2d`; #6029). Each swatch is drawn with the map's own styles, rings included, and a row that names a job uses the words the map shows: food on its way is the 2 px grey border, Late the 4 px amber ring, Forgotten the 4 px red ring, and only Free has the 1 px grey edge. A table with nothing needed reads "Seated, nothing needed" («Ocupada, sin tareas»). "Not sent" has no second line. Needs you also names Calling, Allergy alert and Sat down.
+- **What it opens:** a till sheet, or a panel beside the button on a wide screen, titled Key; the title stays while the rows scroll. It lists every table colour under Colours, every border under Borders and, side by side under Icons, the small icons: Held, in the jobs list, and Not sent, in the jobs list and on a table's corner («En espera», «Sin enviar») (owner, 9 Dec 2026, "Bare icon + key line"; frame `a2d`; #6029). Each swatch is drawn with the map's own styles, rings included, and a row that names a job uses the words the map shows: food on its way is the 2 px grey border, Late the 4 px amber ring, Forgotten the 4 px red ring, and only Free has the 1 px grey edge. A table with nothing needed reads "Seated, nothing needed" («Ocupada, sin tareas»). "Not sent" has no second line. Needs you also names Calling, Allergy alert and Order waiting.
 - **Rows:** 44 px tall, words 14 px; a line runs the full width under each row, with none under a group's last row.
 - **A change to a table's colour, border or words on the map changes the Key in the same pull request.** `apps/till/src/state/floor-key.test.ts` fails when the map gains a colour, border or state the Key does not list; nothing checks a change of words.
 - **Owner decision:** 1 Dec 2026 (`2026-12-01-till-floor-plan-fit-swipe-design.md` §9, drawing `key.html`); asked for again 9 Dec 2026. The rings, rows and words, drawing `a2d`, approved 12 Dec 2026, built in #5888. The drawing's "Or dishes to deliver" under Not sent went when a transfer began seating the order at its table (owner, 10 Dec 2026, `docs/backlog/till.md`; #6199). The map's words, the panel beside the button and hiding under "Can't reach the box": as built, none recorded from the owner. Staying visible during a refusal: the watcher, 16 Dec 2026 01:49 (A474, #6181), because the box floats at the map's foot (frame `r10`, owner, 9 Dec 2026); not an owner decision ([receipts](docs/developers/design-decisions.md#the-floor-maps-key-till)).
@@ -1870,9 +1870,9 @@ This covers what goes through the venue's own mail server: a guest's receipts, i
 
 ### Answering a guest's call (till)
 
-- **Use:** **On my way** («Ya voy») for Calling, **OK** for Allergy alert and **OK** for Sat down, in that order: secondary buttons, 44 px tall, each under its own words, their left edges level. They are in the table's row in the jobs list, the menu that opens when a table is held, and the top of the order, also when another job leads. A free table that calls has **On my way** in its row and its menu. In the menu and the order each job is its own amber strip, with no icon. Calling gives its age, "just now" and then the minutes, in amber in the jobs list even under Forgotten; Sat down gives the number of guests. A till that cannot take orders shows the words without the buttons.
-- **What they do:** On my way ends the call and tells the guest. Each OK clears its own job only.
-- **Owner decision:** `mockups/2026-12-22-online-ordering/` `s5` 1 and 2, approved 22 Dec 2026; one row for each table with every answer in it, in place of the drawing's row for each job, and the strips on the order, 24 Dec 2026 09:45, "One row, land it (Recommended)" (#7019). Not an owner decision: Allergy alert before Sat down, the watcher, 24 Dec 2026 01:05.
+- **Use:** **On my way** («Ya voy») for Calling and **OK** for Allergy alert, in that order: secondary buttons, 44 px tall, each under its own words, their left edges level. They are in the table's row in the jobs list, the menu that opens when a table is held, and the top of the order, also when another job leads. A free table that calls has **On my way** in its row and its menu. In the menu and the order each job is its own amber strip, with no icon. Calling gives its age, "just now" and then the minutes, in amber in the jobs list even under Forgotten. Order waiting has **Review** in the jobs list only. A till that cannot take orders shows the words without the buttons.
+- **What they do:** On my way ends the call and tells the guest. OK clears the allergy alert only.
+- **Owner decision:** `mockups/2026-12-22-online-ordering/` `s5` 1 and 2, approved 22 Dec 2026; one row for each table with every answer in it, in place of the drawing's row for each job, and the strips on the order, 24 Dec 2026 09:45, "One row, land it (Recommended)" (#7019).
 
 ### Top bar and title row
 
@@ -3644,12 +3644,11 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   - **One row per table** (owner, 9 Dec 2026, "don't show multiple alerts for the same table"; frames
     `a1`, `a1b`, `a2b`; #6029). Under Jobs a table, or a joined party once, has one row: its name,
     then its most urgent job in the map's order. When several tables of a party share that job, the
-    one that has waited longest gives the minutes. Calling, Allergy alert and Sat down always show in
+    one that has waited longest gives the minutes. Calling, Allergy alert and Order waiting always show in
     words with their button, under the main job when another leads, so such a row is taller (owner, 24
     Dec 2026, "One row, land it (Recommended)"; #7019; Answering a guest's call). Its other jobs that
     have an icon, Held and Not sent, are small grey icons at the row's end and add no height. The row
-    names no total, bill number, person or zone, with one zone chosen, and no guests except the number
-    on Sat down. A late or
+    names no total, bill number, person or zone, with one zone chosen, and no guests. A late or
     forgotten row names its dish's course first ("Mains · Late 12 min"). A row's buttons sit under its
     words. To collect stays its own section, by station; a table with dishes to collect also has a row
     under Jobs when it has another job. Somebody else's order while it is being taken shows no Not
@@ -3671,6 +3670,82 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
     job or as its icon, at every width. A To collect row carries no Not sent mark. Kiosks and kitchen
     displays open the table as usual (watcher, 14 Dec 2026, from the owner's 9 Dec "it shouldn't be
     like using two different UIs"; not an owner decision; #6029).
+- **A guest's order that waits for a waiter:** `first-order`, `large-order`, and the bar's pictures
+  `k2360-counter` and `k2360-phone` (A2360, #7272; owner, 24 Dec 2026 13:48: "It shouldn't open a
+  modal over what a waiter is doing. instead it should add an alert bar to the top so they see it
+  the next time they look at their phone (a buzz and a beep would be good too)" and "we should have
+  an assigned device for it to go to, eg a counter"; drawings and the 90 seconds approved 24 Dec
+  2026 14:29, "Yes, with the 90 seconds (Recommended)"). No guest can send one yet. It covers the
+  first order a guest sends at a table no waiter has seated, and any order that takes the table past
+  its limit of items or money in ten minutes. What the guest sees is "An order that waits for a
+  waiter, on the guest's phone".
+  - **The bar:** a line of the till's notice strip in amber with the warning triangle: "Terrace ·
+    Table 12 · Order waiting" («Terraza · Mesa 12 · Pedido pendiente») and **Review** («Revisar»),
+    which goes under the words when it does not fit beside them. It shows whichever room is open and
+    pushes the page down. An open window or menu sheet stays in front of it. It has no ✕ and stays
+    until the order is answered, taken back or its guest's visit ends. It gives no waiting time.
+  - **Where it shows:** at once on the room's assigned device; after 90 seconds unanswered, or with
+    no device assigned, on every open till serving that room. The device is chosen on the Dashboard
+    ("Table QR codes"); Any till assigns none, so the order waits the 90 seconds.
+  - **With other notices:** a red box warning keeps its own line above the bar, and neither hides
+    the other. The oldest waiting order comes first; further orders are behind "+N", each with its
+    own Review. An amber or blue box notice has its own line under them, with its own "+N".
+  - **When it moves the page:** it appears, goes or changes height only when no finger is on the
+    screen, and presses do nothing for 400 ms after, except in an open window, on an amount's keypad
+    or in a text field. While someone is typing a PIN it does not change at all.
+  - **On the PIN screen** of the assigned device it says only "Table 12 is waiting" («Mesa 12 está
+    esperando»), with Review, and still beeps. No dishes, room, guests or amounts. On the names page
+    it is the first thing, edge to edge, above the device's name, and it scrolls with a long list of
+    names; the box's other notices stay under the names. Where the PIN is typed it is 44 px tall, in
+    the space for notices above the keys, so the keys never move. Review is remembered while the
+    person picks a name and types the PIN, and then the window opens if exactly one waiting order
+    has that table's name. Signing in without Review opens nothing.
+  - **Sound:** a short beep and a buzz on arrival, then every 20 seconds until answered, whatever
+    "Vibrate on button press" says, and also while the box cannot be reached. A device that cannot
+    buzz only beeps. A page nobody has touched since it loaded may stay silent until the first
+    press.
+  - **On the floor,** every till that takes orders in that zone shows Order waiting in the table's
+    one row in the jobs list, "Order waiting · 2 min" («Pedido pendiente · 2 min») with the minutes
+    in amber and Review under it; under a table's other job it is a second line of the same row. The
+    table on the map turns amber with the same words, and so does its zone's dot. All zones gives
+    the words with no minutes. It adds no strip to the table's order or its menu.
+  - **The window** opens only from Review. A press outside it or Escape closes it without answering,
+    and the bar stays. It closes everywhere once somebody answers or the guest takes the order back.
+    The next order never opens by itself. A press in it within 800 ms of it opening does nothing.
+    While the till waits for the box's answer, Close («Cerrar») takes Decline's place. After Accept,
+    Accept keeps its label with the small spinner; after Decline, Accept is greyed. Close or Escape
+    hides the window and the answer still goes; a press outside does nothing. The bar stays until
+    the order is answered, and Review opens the window again. If the answer fails after the window
+    has closed, the floating red box says so, with the table's name first: "Table 12 · Order not
+    sent. The guest has not chosen a bill." The next press of Accept, Decline or Allow online orders
+    clears that box.
+  - **What it shows:** the table as title; the zone and guests as its grey subtitle; the reason in
+    16 px bold; "Allergic to: milk" («Alergia a: leche») in bold red, only when the guest gave an
+    allergy; a line; the dishes, each with its amount in bold in a column before its name, as
+    `first-order` draws it (an exception to "the amount after the name"), its size with its name,
+    its extras and then its options in grey under it, "Contains: milk" («Contiene: leche») in bold
+    red under a dish that declares one of the guest's allergies, and its price at the right; a line;
+    "This order" («Este pedido») and its amount in 18 px bold; a line; the buttons. The window grows
+    to the shared dialog's full height. After that only the dishes scroll, and while more are below,
+    the last one showing is visibly cut.
+  - **The reasons:** "First online order" («Primer pedido en línea»); "39 items sent in 10 minutes,
+    8 more now" («39 artículos enviados en 10 minutos, 8 más ahora»), or "48 items in this order"
+    («48 artículos en este pedido») when nothing came before; the same with amounts for the money
+    limit. Two reasons are two lines.
+  - **Buttons:** Decline («Rechazar») outlined at the left edge, Accept («Aceptar») teal at the
+    right, 52 px. A failed answer is the red line above the total. When the order can no longer be
+    accepted, the window stays with the reason and only Close until the person closes it.
+  - **After Decline** no phone can order at that table until a waiter seats it or chooses "Allow
+    online orders" («Permitir pedidos en línea»), the first row under the main button in the menu
+    that opens when the table is held. On a table with guests the row has the undo arrow
+    (`menu-undo`), never a tick, which means chosen; on a free table it has no icon, like the rows
+    under it. The table is not a job and counts as free when it is free.
+  - **Not owner decisions:** red and amber together, the PIN screen and the 20 seconds, the watcher,
+    24 Dec 2026 14:04 and 14:05; no job for a declined table, its place in the menu, closing the
+    window without answering and keeping a refused order's reason, the watcher, 24 Dec 2026 23:32;
+    reminders while the box cannot be reached, 26 Dec 2026 03:17, Close while waiting, 04:04, and
+    the spinner and the red box, 04:21, the watcher; the amber, the order of lines, the 400 ms, no
+    change while a PIN is typed, the row's icon and clearing the red box, lane P's reads.
 - **Bills left from before an emergency switch:**
   `mockups/2026-11-30-a1660-bills-after-switch/a1660-light.png`. Spec:
   `2026-11-30-a1660-bills-after-emergency-switch-design.md` (its "not approved yet" is about the
@@ -4474,44 +4549,44 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   that has paid, the unanswered order, the refusals and the wide layout.
   **An order that waits for a waiter, on the guest's phone:** built in #7279 (A2360). No guest can
   use it yet. It is the first order at a table no waiter has seated, and any order that takes the
-  table past its limit of items or money in ten minutes. The till's part, where a waiter accepts or
-  declines, is not built yet. While the order waits, the page stays the table's page with **Our
-  order** open, also at a table with no bill yet. Under the tabs, "Waiting for a waiter to accept
-  your order" («Esperando a que un camarero acepte tu pedido») is in the text colour at the size of
-  the dishes. Then come the dishes, in the weight of the bill's rows, each with its amount after its
-  name ("Roast pepper × 2", one dish its name alone), and "This order" («Este pedido»). They have no
-  Change of their own. When the table has a bill, its name or number ("Bill 1", «Cuenta 1») follows
-  as a heading in the course-heading style, about 24 px under "This order", then its rows and its
-  Total. That Total leaves the waiting dishes out. **Change order** («Cambiar el pedido») is an
-  outlined button in the bar at the foot, lettered in the main colour, above Pay or Ask for the
-  bill. The table card keeps the bill's name and its list, with Call waiter under it; at a table
-  with no bill, Call waiter is in the card. **Menu** can be read but has no pluses and no View
-  order, because one order can wait per table. On a wide screen the card, the tabs, the dishes and
-  the buttons share the width of **Your order**. The phone asks the box every ten seconds, and after
-  a reload it shows the same waiting order and never sends it twice. If phone orders are switched
-  Off meanwhile, a phone with a bill also reads "Online orders are closed" under the card, and a
-  phone with no bill keeps the waiting order and Change order without the table card. When a waiter
-  accepts, **Our order** shows the dishes on the bill, with "Sent" («Enviado») under the table card
-  until the next press. After Decline, "Order declined: phone ordering is closed for this table."
-  («Pedido rechazado: ya no se puede pedir desde el móvil en esta mesa.») is the red line under the
-  table card, whose outline is pale. The dishes stay in the basket, and there are no pluses, no View
-  order and no Send until a waiter seats the table or allows online orders, when the line goes at
-  the guest's next press. Other phones at that table, and this one after a reload, say "Online
-  orders are closed". Change order takes the order back from the waiter at once and opens the menu,
-  with the dishes in the basket and View order at the foot. "Order not sent." («Pedido no
-  enviado.»), in the text colour, is under the table card until the next press, and the focus is on
-  the venue's name. When the box refuses an order as a waiter accepts it, **Your order** opens with
-  the reason in red above Send: "Order not sent: the number of guests is missing." («Pedido no
-  enviado: falta el número de comensales.»), the new total, or "Order not accepted." when it has no
-  sentence of its own. For a dish no longer sold it says "A dish in your order is no longer
-  available." («Un plato de tu pedido ya no está disponible.») until the next press, under the table
-  card when there is no Send. When the visit has ended for new orders but the phone still has its
-  bill, as after staff replace the table's code, it says "Order not sent." in red until the next
-  press. With orders closed that line is under "Online orders are closed", there is no Send, and the
-  dishes stay in the basket. When the area has closed by the time the box refuses the order, for
-  whatever reason, the menu opens with "This area is closed" («Esta zona está cerrada») and that red
-  line under it, until the next press. When the table was seated meanwhile, it asks "Which bill is
-  yours?" with no bill chosen, as in "Sending an order from a table". If the visit ends and the
+  table past its limit of items or money in ten minutes. A waiter accepts or declines it on the till
+  ("A guest's order that waits for a waiter"). While the order waits, the page stays the table's
+  page with **Our order** open, also at a table with no bill yet. Under the tabs, "Waiting for a
+  waiter to accept your order" («Esperando a que un camarero acepte tu pedido») is in the text
+  colour at the size of the dishes. Then come the dishes, in the weight of the bill's rows, each
+  with its amount after its name ("Roast pepper × 2", one dish its name alone), and "This order"
+  («Este pedido»). They have no Change of their own. When the table has a bill, its name or number
+  ("Bill 1", «Cuenta 1») follows as a heading in the course-heading style, about 24 px under "This
+  order", then its rows and its Total. That Total leaves the waiting dishes out. **Change order**
+  («Cambiar el pedido») is an outlined button in the bar at the foot, lettered in the main colour,
+  above Pay or Ask for the bill. The table card keeps the bill's name and its list, with Call waiter
+  under it; at a table with no bill, Call waiter is in the card. **Menu** can be read but has no
+  pluses and no View order, because one order can wait per table. On a wide screen the card, the
+  tabs, the dishes and the buttons share the width of **Your order**. The phone asks the box every
+  ten seconds, and after a reload it shows the same waiting order and never sends it twice. If phone
+  orders are switched Off meanwhile, a phone with a bill also reads "Online orders are closed" under
+  the card, and a phone with no bill keeps the waiting order and Change order without the table
+  card. When a waiter accepts, **Our order** shows the dishes on the bill, with "Sent" («Enviado»)
+  under the table card until the next press. After Decline, "Order declined: phone ordering is
+  closed for this table." («Pedido rechazado: ya no se puede pedir desde el móvil en esta mesa.») is
+  the red line under the table card, whose outline is pale. The dishes stay in the basket, and there
+  are no pluses, no View order and no Send until a waiter seats the table or allows online orders,
+  when the line goes at the guest's next press. Other phones at that table, and this one after a
+  reload, say "Online orders are closed". Change order takes the order back from the waiter at once
+  and opens the menu, with the dishes in the basket and View order at the foot. "Order not sent."
+  («Pedido no enviado.»), in the text colour, is under the table card until the next press, and the
+  focus is on the venue's name. When the box refuses an order as a waiter accepts it, **Your order**
+  opens with the reason in red above Send: "Order not sent: the number of guests is missing."
+  («Pedido no enviado: falta el número de comensales.»), the new total, or "Order not accepted."
+  when it has no sentence of its own. For a dish no longer sold it says "A dish in your order is no
+  longer available." («Un plato de tu pedido ya no está disponible.») until the next press, under
+  the table card when there is no Send. When the visit has ended for new orders but the phone still
+  has its bill, as after staff replace the table's code, it says "Order not sent." in red until the
+  next press. With orders closed that line is under "Online orders are closed", there is no Send,
+  and the dishes stay in the basket. When the area has closed by the time the box refuses the order,
+  for whatever reason, the menu opens with "This area is closed" («Esta zona está cerrada») and that
+  red line under it, until the next press. When the table was seated meanwhile, it asks "Which bill
+  is yours?" with no bill chosen, as in "Sending an order from a table". If the visit ends and the
   phone has no bill, the menu shows "This visit has ended." under the venue's name. A second phone
   that sends meanwhile keeps its basket and reads "Another order at this table is waiting for a
   waiter to accept it." («Otro pedido de esta mesa está esperando a que un camarero lo acepte.»)
