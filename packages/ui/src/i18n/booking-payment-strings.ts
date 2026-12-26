@@ -64,6 +64,7 @@ const eu: BookingPaymentWords = {
   "payment.state_given_back": "Eskudirutan itzulita · {date}",
   "payment.state_on_table_bill": "Mahai honen kontuan erabilita: {table}",
   "payment.state_on_bill": "Kontu batean erabilita",
+  "payment.state_refunded": "{used} · {amount} itzulita",
 };
 
 /** Valencian has no forms of its own for these words, so it shares Catalan's. */
