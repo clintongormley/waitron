@@ -232,6 +232,15 @@ describe("which fault the first line names", () => {
     expect(front({ pack: pack(older) }).line).toBe(front(STATES["new key not loaded"]).line);
   });
 
+  it("with no backup key it can use, gives that reason unless a worse fault comes first", () => {
+    const none = { pack: pack({ backupKey: null }) };
+    const tooShort = scheduled([place("bucket")], { recoveryKeyTooShort: true });
+    const short = front({ ...none, status: tooShort });
+    expect(line(front(none))).toEqual(["warning", "This box holds no backup key", "open_keys"]);
+    expect(short.line).toBe("The backup key this box holds is too short");
+    expect(front({ ...none, ...bad(LATE) }).line).toBe(front(bad(LATE)).line);
+  });
+
   it("of two places, names a late one before one with none yet, that before one that failed, and red before amber", () => {
     const empty = front(status(["bucket", EMPTY], ["primary", LATE]));
     expect(empty.line).toBe("Backups to the folder on this box are overdue");

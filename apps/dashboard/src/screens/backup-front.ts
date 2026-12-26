@@ -12,6 +12,7 @@ import "@waitron/ui/src/components/wt-menu-row.js";
 import { formatRecentMinute, subscribeLocalDay } from "@waitron/shared";
 import { LitElement, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import type { WtMenuRow } from "@waitron/ui";
 import type { DashboardApi } from "../api/client.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { guideHref } from "../help-guide.js";
@@ -99,6 +100,9 @@ export class BackupFrontPage extends LitElement {
   @property({ type: Boolean }) canManage = false;
   @property({ type: Boolean }) canDownload = false;
   @property({ attribute: false }) onboardingIntent?: "demo" | "prepare" | "live";
+  /** The page just left, whose row takes the focus; the title does while there is no such row. */
+  @property({ attribute: false }) returnedFrom: BackupPage | null = null;
+  #focus: "due" | "on_title" | "done" = "due";
   @state() private answers: Omit<BackupAnswers, "demo"> = {};
   @state() private pressed: "run" | "restart" | null = null;
   /** Why the last press was refused. */
@@ -119,6 +123,18 @@ export class BackupFrontPage extends LitElement {
   override connectedCallback(): void {
     super.connectedCallback();
     for (const read of ALL_READS) void this.#watch(read);
+  }
+
+  protected override async updated(): Promise<void> {
+    if (this.returnedFrom === null || this.#focus === "done") return;
+    const title = this.renderRoot.querySelector("h1")!;
+    // Someone who has moved on while the page loaded is left where they are.
+    const free = this.#focus === "due" || this.shadowRoot!.activeElement === title;
+    const row = this.renderRoot.querySelector<WtMenuRow>(`[data-test=row-${this.returnedFrom}]`);
+    this.#focus = row || !free ? "done" : "on_title";
+    if (!free) return;
+    await row?.updateComplete;
+    (row?.shadowRoot!.querySelector<HTMLElement>("a") ?? title).focus();
   }
 
   #watch(read: Read): Promise<void> {
@@ -374,7 +390,10 @@ export class BackupFrontPage extends LitElement {
     const { status } = this.answers;
     const exported = backupPage("export", this) !== null;
     return html`<section class="card more">
-      <wt-disclosure heading=${t("backup.front.more")}>
+      <wt-disclosure
+        heading=${t("backup.front.more")}
+        ?open=${this.returnedFrom === "keys" || this.returnedFrom === "export"}
+      >
         <nav class="rows" aria-label=${t("backup.front.more")}>
           ${this.canManage ? this.#row("keys", t("backup.page.keys")) : nothing}
           ${exported && status?.isPrimary !== false ? this.#row("export", t("backup.configuration.title")) : nothing}
@@ -391,14 +410,11 @@ export class BackupFrontPage extends LitElement {
     </section>`;
   }
 
-  override render(): TemplateResult {
-    const title = html`<h1>${t("backup.title")}</h1>`;
+  #body(): TemplateResult {
     const failure = this.#failure;
     const front = this.#front();
-    if (!this.#denied && !failure && !front)
-      return html`<div class="page">${title}${this.#read.render()}</div>`;
-    return html`<div class="page">
-      ${title}
+    if (!this.#denied && !failure && !front) return html`${this.#read.render()}`;
+    return html`
       ${
         this.#denied
           ? html`<div>${formMessage(codeMessage(DENIED))}${this.#signIn()}</div>`
@@ -409,7 +425,13 @@ export class BackupFrontPage extends LitElement {
             : this.#card(front!)
       }
       ${this.canManage ? this.#pack() : nothing} ${this.#more()}
-    </div>`;
+    `;
+  }
+
+  override render(): TemplateResult {
+    // Drawn here alone, so that it keeps the focus when the page has loaded.
+    const title = html`<h1 tabindex="-1">${t("backup.title")}</h1>`;
+    return html`<div class="page">${title}${this.#body()}</div>`;
   }
 }
 

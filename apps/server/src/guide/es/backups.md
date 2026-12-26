@@ -44,7 +44,7 @@ Si el aviso sobre los controles de las copias indica que el servidor no ha podid
 
 Si puedes elegir **Waitron Cloud**, usa la conexión del servidor con Cloud. Waitron Cloud puede leer las ventas, los datos del personal y de los clientes, las reservas y las notas de alergias de estas copias, porque guarda la clave de su base de datos. Selecciona **Todos los días** para que Cloud reciba las copias según la programación de tu local. Waitron Cloud decide cuándo caducan sus copias antiguas.
 
-Con las copias activadas, usa **Cambiar el destino o la programación** y **Guardar cambios** en la página **Copia programada** para ajustarlas. En **Copias de seguridad**, revisa la primera línea y el día y la hora de la última copia de cada destino, y atiende los fallos que se muestren.
+Con las copias activadas, usa **Cambiar el destino o la programación** y **Guardar cambios** en la página **Copia programada** para ajustarlas. En **Copias de seguridad**, revisa la primera línea y la hora de cada fila, y atiende los fallos que se muestren.
 
 Si Cloud deja de estar disponible, abre **Copia programada**, elige **Cambiar el destino o la programación** y después **Quitar Waitron Cloud**. Mantén una carpeta o almacenamiento fuera del servidor seleccionado y guarda los cambios.
 

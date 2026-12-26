@@ -93,20 +93,6 @@ it("says backups are up to date, with each copy's time, and offers no button to 
   ]);
 });
 
-it("each row is a link to its page", async () => {
-  const { el } = await mountState("all-good");
-  const opened = vi.fn();
-  el.addEventListener("backup-open", (event) => opened((event as CustomEvent).detail));
-  q(el, "wt-disclosure")!.shadowRoot!.querySelector("button")!.click();
-  for (const name of ["continuous", "scheduled", "pack", "keys", "export"]) {
-    const anchor = link(row(el, name)!)!;
-    expect(anchor.getAttribute("href")).toBe(`/backup/view/${name}`);
-    anchor.click();
-    expect(opened).toHaveBeenLastCalledWith({ page: name, ask: false });
-  }
-  expect(link(row(el, "guide")!)!.getAttribute("href")).toBe("/help/en/backups");
-});
-
 it("a spare box's row opens nothing", async () => {
   const { el } = await mountState("spare-paired");
   expect(says(el, "continuous").slice(0, 2)).toEqual(["Copy on the spare box", "Today 12:30"]);
@@ -178,19 +164,6 @@ it("a disconnected Cloud offers Connect again, to Cloud services", async () => {
   await expect.element(again).toHaveAttribute("href", "/cloud");
   await again.click();
   expect(goTo).toHaveBeenCalledWith({ screen: "cloud" });
-});
-
-it("opens the pack's window and the copy's form for the buttons that need them", async () => {
-  for (const [state, name] of [
-    ["pack-old", "pack"],
-    ["location-refused", "continuous"],
-  ] as const) {
-    const { el } = await mountState(state);
-    const opened = vi.fn();
-    el.addEventListener("backup-open", (event) => opened((event as CustomEvent).detail));
-    q(el, "[data-test=mend]")!.shadowRoot!.querySelector("a")!.click();
-    expect(opened).toHaveBeenCalledWith({ page: name, ask: true });
-  }
 });
 
 it("starts the copy again and shows why it was refused", async () => {

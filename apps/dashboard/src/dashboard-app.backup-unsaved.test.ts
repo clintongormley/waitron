@@ -1,5 +1,5 @@
 import { SUPPORTED_LOCALES } from "@waitron/shared";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, onTestFinished } from "vitest";
 import { userEvent } from "vitest/browser";
 import { LiveData } from "@waitron/dashboard-kit";
 import type { RecoveryPackStatus } from "./api/backup-api.js";
@@ -7,6 +7,8 @@ import type { DashboardApi } from "./api/client.js";
 import { DashboardApp } from "./dashboard-app.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 import { setLocale } from "./i18n/t.js";
+import { STATES, frontReads } from "./testing/backup-answers-fixture.js";
+import { deferred } from "./testing/backup-settings-evidence-fixture.js";
 
 afterEach(() => {
   cleanupWidgets();
@@ -100,10 +102,12 @@ function backup(app: DashboardApp) {
 function front(app: DashboardApp) {
   return backup(app)?.shadowRoot?.querySelector("dashboard-backup-front")?.shadowRoot;
 }
-async function openRow(app: DashboardApp, name: "pack" | "export") {
+async function openRow(app: DashboardApp, name: string) {
   const row = () => front(app)?.querySelector(`[data-test=row-${name}]`);
   await expect.poll(row).toBeTruthy();
-  row()!.shadowRoot!.querySelector("a")!.click();
+  const link = row()!.shadowRoot!.querySelector("a")!;
+  expect(link.getAttribute("href")).toBe(`/backup/view/${name}`);
+  link.click();
   await expect.poll(() => location.pathname).toBe(`/backup/view/${name}`);
 }
 
@@ -191,6 +195,7 @@ it("real Back keeps an export draft and accepted Back/Forward returns with empty
   history.back();
   await choose(app, "discard");
   await expect.poll(() => location.pathname).toBe("/backup");
+  await expect.poll(() => focused(app)).toBe("row-export");
   history.forward();
   await expect.poll(() => location.pathname).toBe("/backup/view/export");
   await expect.poll(() => field(app, "configuration-passphrase")?.value).toBe("");
@@ -240,6 +245,78 @@ it("forced expiry clears export credentials and cancels an unanswered leave deci
   const event = new Event("beforeunload", { cancelable: true });
   window.dispatchEvent(event);
   expect(event.defaultPrevented).toBe(false);
+});
+
+/** What holds the focus on Backups: a row by its test name, else a title by its words. */
+function focused(app: DashboardApp) {
+  const at = backup(app).shadowRoot!.activeElement;
+  const inner = at?.localName === "dashboard-backup-front" ? at.shadowRoot!.activeElement : at;
+  return inner?.getAttribute("data-test") ?? inner?.textContent?.trim();
+}
+const linkBack = (app: DashboardApp) =>
+  backup(app).shadowRoot!.querySelector<HTMLElement>("nav.parent-link a");
+
+it.each([
+  ["scheduled", "Scheduled backup"],
+  ["continuous", "Continuous copy"],
+  ["pack", "Recovery pack"],
+  ["keys", "Keys and backup check"],
+  ["export", "Configuration export"],
+])("a press puts the focus on the title of %s, and returning on its row", async (name, title) => {
+  const { app } = await mount("/backup", undefined, frontReads({}));
+  for (const back of [() => linkBack(app)!.click(), () => history.back()]) {
+    await openRow(app, name);
+    await expect.poll(() => focused(app)).toBe(title);
+    back();
+    await expect.poll(() => focused(app)).toBe(`row-${name}`);
+    expect(front(app)!.querySelector(`[data-test=row-${name}]`)!.checkVisibility()).toBe(true);
+  }
+});
+it.each(["/backup", "/backup/view/keys"])(
+  "opening %s by its address moves no focus",
+  async (at) => {
+    const { app } = await mount(at, undefined, frontReads({}));
+    await expect.poll(() => front(app)?.querySelector(".card") ?? packCard(app)).toBeTruthy();
+    await backup(app).updateComplete;
+    expect(document.activeElement).toBe(document.body);
+  },
+);
+it("returning focuses the Backups title when the page has no row there", async () => {
+  const listAlerts = async () => ({ visible: false, alerts: [] });
+  const reads = { ...frontReads({}), listAlerts };
+  const { app } = await mount("/backup/view/scheduled", undefined, reads);
+  linkBack(app)!.click();
+  await expect.poll(() => front(app)?.querySelector(".form-message")).toBeTruthy();
+  expect(focused(app)).toBe("Backups");
+});
+it.each([
+  ["reaches the row once it is drawn", false],
+  ["stays where the person has moved it", true],
+])("while Backups loads, its title holds the focus, which then %s", async (_what, moves) => {
+  const elsewhere = document.body.appendChild(document.createElement("button"));
+  onTestFinished(() => elsewhere.remove());
+  const pack = deferred<RecoveryPackStatus>();
+  const reads = { ...frontReads({}), getRecoveryPackStatus: () => pack.promise };
+  const { app } = await mount("/backup/view/scheduled", undefined, reads);
+  linkBack(app)!.click();
+  await expect.poll(() => focused(app)).toBe("Backups");
+  if (moves) elsewhere.focus();
+  pack.resolve(packStatus);
+  await expect.poll(() => front(app)!.querySelector("[data-test=row-scheduled]")).toBeTruthy();
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  expect(focused(app)).toBe(moves ? undefined : "row-scheduled");
+  expect(document.activeElement === elsewhere).toBe(moves);
+});
+it("Print puts the focus in its window, and closing that on the page's title", async () => {
+  const { app } = await mount("/backup", undefined, frontReads(STATES["pack-old"]));
+  await expect.poll(() => front(app)?.querySelector("[data-test=mend]")).toBeTruthy();
+  front(app)!.querySelector("[data-test=mend]")!.shadowRoot!.querySelector("a")!.click();
+  const dialog = packMaker(app);
+  await expect.poll(() => dialog()?.open).toBe(true);
+  await expect.poll(() => focused(app)).not.toBe("Recovery pack");
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => dialog()?.open).toBe(false);
+  await expect.poll(() => focused(app)).toBe("Recovery pack");
 });
 const packStatus: RecoveryPackStatus = {
   latest: null,

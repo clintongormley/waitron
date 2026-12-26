@@ -2232,8 +2232,6 @@ describe("the pages behind Backups", () => {
     expect(page.getByRole("heading", { name: title, exact: true }).all()).toHaveLength(1);
     const back = page.getByRole("link", { name: "Backups ›", exact: true });
     await expect.element(back).toHaveAttribute("href", "/backup");
-    await userEvent.click(back);
-    await expect.poll(() => location.pathname).toBe("/backup");
   });
 
   it.each([

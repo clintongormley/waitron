@@ -28,9 +28,9 @@ import {
   UrlStateController,
 } from "@waitron/ui";
 import { dashboardPath } from "../navigation.js";
-import { parentLinkStyles } from "../widgets/parent-link.js";
+import { parentLink, parentLinkStyles } from "../widgets/parent-link.js";
 import { backupScreenStyles } from "./backup-screen-styles.js";
-import { backupPage, backupPageHeading, type BackupPage } from "./backup-pages.js";
+import { BACKUP_PAGE_TITLES, backupPage, type BackupPage } from "./backup-pages.js";
 import { sameValue } from "../widgets/product-editor-model.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -176,6 +176,9 @@ export class BackupScreen extends LitElement {
   #page: BackupPage | null = null;
   /** The page the front asked to open with its window or form, until another page is shown. */
   #asked: BackupPage | null = null;
+  /** The page a press or the browser's Back has just left for the front. */
+  #left: BackupPage | null = null;
+  #titleTakesFocus = false;
 
   @state() private status?: BackupStatusView;
   @state() private actionFailure: { code: string; action: "off" } | null = null;
@@ -304,7 +307,7 @@ export class BackupScreen extends LitElement {
     if (this.#url.read("dashboard") === "backup") this.view = this.#url.read("view");
   }
 
-  protected override willUpdate(): void {
+  protected override willUpdate(changed: PropertyValues): void {
     const linkedPrint = new URL(location.href).searchParams.get("recovery-pack") === "make";
     if (linkedPrint && this.view === null && this.canManage) {
       // Before the card reads and drops the link's query, or the page would turn back into the front.
@@ -313,6 +316,9 @@ export class BackupScreen extends LitElement {
     }
     const page = backupPage(this.view, this);
     if (page === this.#page) return;
+    const moved = this.hasUpdated && changed.has("view");
+    this.#titleTakesFocus = moved && page !== null;
+    this.#left = moved ? this.#page : null;
     this.#page = page;
     if (page !== this.#asked) this.#asked = null;
     if (!this.isConnected) return;
@@ -322,6 +328,8 @@ export class BackupScreen extends LitElement {
 
   protected override updated(changed: PropertyValues): void {
     this.#trackArchive();
+    if (this.#titleTakesFocus) this.renderRoot.querySelector("h1")!.focus();
+    this.#titleTakesFocus = false;
     if (
       [
         "cloudOn",
@@ -824,6 +832,7 @@ export class BackupScreen extends LitElement {
         .canManage=${this.canManage}
         .canDownload=${this.canDownload}
         .onboardingIntent=${this.onboardingIntent}
+        .returnedFrom=${this.#left}
         @backup-open=${({ detail }: CustomEvent<BackupOpen>) => {
           this.#asked = detail.ask ? detail.page : null;
           void this.#url.write({ view: detail.page });
@@ -836,8 +845,14 @@ export class BackupScreen extends LitElement {
       keys: () => this.#renderPack("keys"),
       export: () => this.#renderConfigurationExport(),
     }[page]();
-    return html`${backupPageHeading(page, () => void this.#url.write({ view: null }))}
-    ${keyed(page, card)}`;
+    return html`${parentLink({
+        href: "/backup",
+        label: `${t("backup.title")} ›`,
+        landmark: t("backup.title"),
+        back: () => void this.#url.write({ view: null }),
+      })}
+      <h1 class="title" tabindex="-1">${t(BACKUP_PAGE_TITLES[page])}</h1>
+      ${keyed(page, card)}`;
   }
 
   #renderScheduled(): TemplateResult {
@@ -1069,10 +1084,11 @@ export class BackupScreen extends LitElement {
       return html`<span class="line stale"
         >${t("backup.destination.unreadable")} ${codeMessage(r.readErrorCode)}</span
       >`;
-    const result = r?.uploadErrorCode
-      ? html`<span class="line stale"
-          >${t("backup.destination.failed")} ${codeMessage(r.uploadErrorCode)}</span
-        >`
+    const cause = r?.keyRefused
+      ? t("backup.fault.key_refused.reason")
+      : r?.uploadErrorCode && codeMessage(r.uploadErrorCode);
+    const result = cause
+      ? html`<span class="line stale">${t("backup.destination.failed")} ${cause}</span>`
       : r?.storedUnderCurrentKey
         ? html`<span class="line">${t("backup.destination.stored")}</span>`
         : nothing;

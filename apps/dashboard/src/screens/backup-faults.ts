@@ -351,9 +351,11 @@ export function packRow({
 const onOldMasterKey = ({ masterKey, backupKey }: RecoveryPackStatus) =>
   masterKey !== null && backupKey?.fromCurrentMasterKey === false;
 
-function packFaults(pack: RecoveryPackStatus, row: PackRow): Fault[] {
+function packFaults(pack: RecoveryPackStatus, row: PackRow, keyTooShort: boolean): Fault[] {
+  const noKey = keyTooShort ? "backup.recovery_key_too_short" : "backup.recovery_key_missing";
   return [
     ...when(pack.masterKey === null, amber(first("no_master_key"), "make_master_key")),
+    ...when(pack.backupKey === null, amber(withoutStop(codeMessage(noKey)), "open_keys")),
     ...when(pack.backupsUseOlderKey, amber(first("older_key"), "open_keys")),
     ...when(
       onOldMasterKey(pack),
@@ -480,7 +482,7 @@ export function backupFaults(answers: BackupAnswers): BackupFront | undefined {
     ...none("warning", awaitingFirst),
     ...atPlace(failed, "warning", "failed"),
     ...when(onlyOnBox, amber(first("only_on_box"), null)),
-    ...packFaults(pack, packed),
+    ...packFaults(pack, packed, status.recoveryKeyTooShort),
     ...others.filter(({ tone }) => tone === "warning"),
   ];
   const worst = faults[0];

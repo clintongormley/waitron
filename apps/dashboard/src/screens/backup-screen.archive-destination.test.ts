@@ -160,6 +160,14 @@ describe("what each destination did", () => {
     expect(text(bucket)).not.toContain(t("backup.status.fresh"));
   });
 
+  it("says the storage refused the access key, as Backups does", async () => {
+    const uploadErrorCode = "backup.destination_request_failed";
+    const { el } = await mount(withOutcomes({}, { uploadErrorCode, keyRefused: true }));
+    expect(text(row(el, "bucket"))).toContain(
+      `${t("backup.destination.failed")} ${t("backup.fault.key_refused.reason")}`,
+    );
+  });
+
   it("says the bucket failed when a later upload failed after an earlier one was stored", async () => {
     const { el } = await mount(
       withOutcomes(

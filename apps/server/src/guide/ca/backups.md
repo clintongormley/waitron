@@ -44,7 +44,7 @@ Si no s’ha pogut carregar la configuració desada i veus **Activa les còpies*
 
 Si pots triar **Waitron Cloud**, les còpies fan servir la connexió del servidor a Cloud. Waitron Cloud pot llegir les vendes, les dades del personal i dels clients, les reserves i les notes d’al·lèrgies d’aquestes còpies, perquè conserva la clau de la base de dades. Tria **Cada dia** perquè Cloud pugui rebre les còpies segons l’horari del local. Waitron Cloud decideix quan caduquen les còpies antigues que conserva.
 
-Un cop activades les còpies, tria **Canvia la destinació o la programació** a la pàgina **Còpia programada** per ajustar-les i després **Desa els canvis**. A **Còpies de seguretat**, comprova la primera línia i el dia i l’hora de l’última còpia de cada destinació, i resol els errors que hi apareguin.
+Un cop activades les còpies, tria **Canvia la destinació o la programació** a la pàgina **Còpia programada** per ajustar-les i després **Desa els canvis**. A **Còpies de seguretat**, comprova la primera línia i l’hora de cada fila, i resol els errors que hi apareguin.
 
 Si Cloud deixa d’estar disponible, obre **Còpia programada**, tria **Canvia la destinació o la programació** i després **Treu Waitron Cloud**. Mantén seleccionada una carpeta o l’opció d’emmagatzematge fora del servidor i desa els canvis.
 

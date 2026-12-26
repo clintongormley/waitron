@@ -44,7 +44,7 @@ If the message above the backup controls says the box could not load the new set
 
 If you can choose **Waitron Cloud**, it uses the box’s Cloud connection. Waitron Cloud can read the sales, staff and customer details, bookings and allergy notes in these copies, because it keeps the key to their database. Select **Every day** so Cloud can receive backups on your venue's schedule. Waitron Cloud decides when its old copies expire.
 
-Once backups are on, use **Change destination or schedule** and **Save changes** on the **Scheduled backup** page to adjust them. On **Backups**, check the first line and the day and time of the last backup for each destination, and act on any failure shown there.
+Once backups are on, use **Change destination or schedule** and **Save changes** on the **Scheduled backup** page to adjust them. On **Backups**, check the first line and the time in each row, and act on any failure shown there.
 
 If Cloud becomes unavailable, open **Scheduled backup**, choose **Change destination or schedule**, then **Remove Waitron Cloud**. Keep a folder or off-box storage selected and save your changes.
 

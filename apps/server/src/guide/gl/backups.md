@@ -44,7 +44,7 @@ Se a mensaxe por riba dos controis indica que o servidor non puido cargar a conf
 
 Se podes escoller **Waitron Cloud**, esa opción usa a conexión do servidor con Cloud. Waitron Cloud pode ler as vendas, os datos do persoal e dos clientes, as reservas e as notas de alerxias destas copias, porque garda a chave da súa base de datos. Selecciona **Todos os días** para que Cloud reciba as copias segundo o horario do teu local. Waitron Cloud decide cando caducan as súas copias antigas.
 
-Coas copias activadas, usa **Cambia o destino ou o horario** e **Garda os cambios** na páxina **Copia programada** para axustalas. En **Copias de seguridade**, comproba a primeira liña e o día e a hora da última copia de cada destino, e atende os fallos que aparezan.
+Coas copias activadas, usa **Cambia o destino ou o horario** e **Garda os cambios** na páxina **Copia programada** para axustalas. En **Copias de seguridade**, comproba a primeira liña e a hora de cada fila, e atende os fallos que aparezan.
 
 Se Cloud deixa de estar dispoñible, abre **Copia programada**, escolle **Cambia o destino ou o horario** e despois **Retira Waitron Cloud**. Mantén seleccionado un cartafol ou o almacenamento fóra do servidor e garda os cambios.
 
