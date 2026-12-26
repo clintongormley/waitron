@@ -149,8 +149,7 @@ export interface PartyBill {
   overpaid?: string;
   /** All its balance says is overpaid, where more; only to show, as the box may refuse the rest. */
   wholeOverpaid?: string;
-  /** What cards still waiting hold of it, not taken off `outstanding` or `stillOwed`; absent when
-   * none are waiting. */
+  /** What waiting cards hold of it, not taken off `outstanding` or `stillOwed`; absent if none. */
   reserved?: string;
   /** A payment is pending or received on the bill, which the single payment refuses. */
   hasPayments: boolean;
