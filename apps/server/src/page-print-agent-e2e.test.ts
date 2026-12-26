@@ -9,7 +9,16 @@ import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
 import { eq } from "drizzle-orm";
 import { afterEach, describe, expect, it } from "vitest";
-import { invoiceDeliveries, invoiceSeries, printers, taxpayer, withTransaction } from "@waitron/db";
+import {
+  floorZones,
+  invoiceDeliveries,
+  invoiceSeries,
+  nodes,
+  printers,
+  taxpayer,
+  withTransaction,
+  type Database,
+} from "@waitron/db";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
@@ -44,8 +53,10 @@ import { mountDeviceApi } from "./device-api.js";
 import { devicePrinterNoticeSources } from "./box-staff-notices.js";
 import { createPageTestPages } from "./page-test-pages.js";
 import { mountNodeApi } from "./node-api.js";
+import { mountNodeEnrolApi } from "./node-enrol-api.js";
 import { createPairingMode } from "./pairing-mode.js";
 import type { TradingContext } from "./trading-context.js";
+import { goLive } from "./testing/go-live.js";
 import { createZone } from "./testing/service-zone.js";
 import { mountTillApi } from "./till-api.js";
 import { createOpenOrder } from "./working-order-open.js";
@@ -53,12 +64,20 @@ import { enrolDeviceForTest } from "./testing/enrol.js";
 import { listInvoicePrinter } from "./testing/invoice-printer.js";
 import { DEVICE_COOKIE } from "./device-session.js";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
+import { practiceVenue } from "./testing/practice-export.js";
+import { useTestProducer } from "./testing/test-producer.js";
 import "./errors.js";
+
+useTestProducer();
 
 // The A4 invoice path in one process: the real routes, the real agent loop, the real IPP client and
 // a fake IPP printer on loopback. Packages never import apps, so this proof lives here.
 
 const suite = useVenueDb({
+  migrations: migrationOptionsFor(manifestSets(), null),
+  timeoutMs: 60_000,
+});
+const practice = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
   timeoutMs: 60_000,
 });
@@ -257,6 +276,7 @@ afterEach(async () => {
   more = [];
 });
 
+type Served = ReturnType<typeof serve>;
 type Venue = Awaited<ReturnType<typeof venue>>;
 
 async function venue() {
@@ -273,15 +293,6 @@ async function venue() {
     .insert(invoiceSeries)
     .values({ nodeId, code: "F", purpose: "full" })
     .returning();
-  const backend = fiscalSlot(
-    enabledModules(ALL_MODULES, venueModuleConfig(parseModuleConfig({}, ALL_MODULES), "GB-vat")),
-    null,
-  ).makeBackend({ db: suite.db, clock, environment: "preproduction" });
-  const cfg: TradingContext = {
-    nodeId: brandNode(nodeId),
-    locale: "es-ES",
-    simplifiedInvoiceLimit: null,
-  };
   const { managerCookie, staffId, zoneId } = await withTransaction(suite.db, async (tx) => {
     const [manager] = await seedPersons(tx, {
       displayName: "The Manager",
@@ -301,6 +312,21 @@ async function venue() {
       zoneId: zone.id,
     };
   });
+  const served = serve(suite.db, { nodeId, seriesId: series!.id, zoneId });
+  return { ...served, managerCookie, ...(await tillSession(served.cfg, served.app, staffId)) };
+}
+
+/** The box's routes over `db`. */
+function serve(db: Database, held: { nodeId: string; seriesId: string; zoneId: string }) {
+  const backend = fiscalSlot(
+    enabledModules(ALL_MODULES, venueModuleConfig(parseModuleConfig({}, ALL_MODULES), "GB-vat")),
+    null,
+  ).makeBackend({ db, clock, environment: "preproduction" });
+  const cfg: TradingContext = {
+    nodeId: brandNode(held.nodeId),
+    locale: "es-ES",
+    simplifiedInvoiceLimit: null,
+  };
   // The server's clock runs ahead of the wall clock by `ahead`, so a lease can lapse without waiting.
   const serverClock = { ahead: 0 };
   const app = new Hono();
@@ -315,7 +341,7 @@ async function venue() {
   mountPrintApi(
     app,
     {
-      db: suite.db,
+      db,
       cfg,
       pairingMode,
       testPages,
@@ -327,15 +353,11 @@ async function venue() {
     },
     () => {},
   );
-  mountJoinApi(
-    app,
-    { db: suite.db, cfg, pairingMode, deviceAddress: "https://waitron.local" },
-    () => {},
-  );
+  mountJoinApi(app, { db, cfg, pairingMode, deviceAddress: "https://waitron.local" }, () => {});
   mountDeviceApi(
     app,
     {
-      db: suite.db,
+      db,
       cfg,
       pairingMode,
       secureCookies: false,
@@ -347,7 +369,7 @@ async function venue() {
     app,
     {
       admission: testTradingAdmission(),
-      db: suite.db,
+      db,
       backend,
       clock,
       cfg,
@@ -367,17 +389,7 @@ async function venue() {
     },
     () => {},
   );
-  return {
-    app,
-    cfg,
-    backend,
-    nodeId,
-    seriesId: series!.id,
-    zoneId,
-    managerCookie,
-    ...(await tillSession(cfg, app, staffId)),
-    serverClock,
-  };
+  return { app, cfg, backend, ...held, serverClock };
 }
 
 /** A staff member signed in on a till whose profile may print receipts. */
@@ -443,7 +455,7 @@ interface RunningAgent {
 }
 
 function runAgent(
-  v: Venue,
+  v: Served,
   opts: {
     printPage?: (agent: RunningAgent) => PrintPage;
     saved?: { config: Awaited<ReturnType<RunningAgent["host"]["config"]>>; token: string };
@@ -546,7 +558,7 @@ async function officePrinter(
 
 /** A synthetic F1 for working order `orderId`, written through the core as part 1's delivery
  * suites do. */
-async function fullInvoice(v: Venue, orderId: string = randomUUID()): Promise<string> {
+async function fullInvoice(v: Served, orderId: string = randomUUID()): Promise<string> {
   const sale = await withTransaction(suite.db, async (tx) => {
     await createOpenOrder(
       tx,
@@ -585,11 +597,11 @@ async function fullInvoice(v: Venue, orderId: string = randomUUID()): Promise<st
   return sale.saleId;
 }
 
-async function printOnA4(saleId: string, pagePrinterId: string) {
+async function printOnA4(saleId: string, pagePrinterId: string, personId = "staff-one") {
   return withTransaction(suite.db, (tx) =>
     reserveInvoiceDelivery(tx, saleId, {
       requestKey: randomUUID(),
-      personId: "staff-one",
+      personId,
       medium: "a4",
       pagePrinterId,
     }),
@@ -625,7 +637,7 @@ function row(id: string) {
   return readDeliveryAndClaim(suite.db, eq(invoiceDeliveries.id, id));
 }
 
-async function originalPdf(v: Venue, saleId: string): Promise<Buffer> {
+async function originalPdf(v: Served, saleId: string): Promise<Buffer> {
   const document = await withTransaction(suite.db, (tx) =>
     readInvoiceDocument(v.backend, tx, v.cfg, saleId),
   );
@@ -964,5 +976,45 @@ describe("an A4 invoice through the real agent loop and a fake IPP printer", () 
     } finally {
       running.stopped.now = true;
     }
+  });
+
+  it("prints an invoice after going live, with the print agent practice paired", async () => {
+    const box = (...venue: Parameters<typeof serve>) => {
+      const served = serve(...venue);
+      const { nodeId } = served.cfg;
+      const local = { requestProvenFromBox: () => true, isPrimary: true };
+      mountNodeEnrolApi(served.app, { db: venue[0], nodeId, ...local }, () => {});
+      return served;
+    };
+    ipp = await startFakeIppPrinter();
+    const { administrator } = await practiceVenue(practice);
+    const [zone] = await practice.db.select().from(floorZones);
+    const [node] = await practice.db.select().from(nodes);
+    const held = { nodeId: node!.id, seriesId: "", zoneId: zone!.id };
+    const paired = runAgent(box(practice.db, held));
+    await paired.agent.runOnce();
+    const token = (await paired.host.token())!;
+    const [agentId] = token.split(".");
+    const office = { host: "127.0.0.1", port: ipp!.port, agentId: agentId! };
+    const printerId = await insertA4Printer(practice.db, office);
+
+    const { nodeId } = await goLive(practice, suite, administrator, { today: "2026-12-26" });
+    const [series] = await suite.db
+      .select()
+      .from(invoiceSeries)
+      .where(eq(invoiceSeries.purpose, "full"));
+    const live = box(suite.db, { ...held, nodeId: nodeId!, seriesId: series!.id });
+    const saleId = await fullInvoice(live);
+    const delivery = await printOnA4(saleId, printerId, administrator);
+    const saved = { config: await paired.host.config(), token };
+    await pollUntilIdle(runAgent(live, { saved }));
+
+    expect(ipp!.printJobs()).toHaveLength(1);
+    expect(ipp!.printJobs()[0]!.data.equals(await originalPdf(live, saleId))).toBe(true);
+    expect(await row(delivery.id)).toMatchObject({ status: "sent", printerId });
+
+    const again = runAgent(live);
+    await again.agent.runOnce();
+    expect((await again.host.token())!.split(".")[0]).toBe(agentId);
   });
 });
