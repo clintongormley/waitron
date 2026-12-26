@@ -92,6 +92,9 @@ built from anything but the drawings below.
   full issues and files it; the day close files it).
 - An **open** bill takes any change: add or remove dishes, add or remove discounts, move dishes or
   discounts to another bill. Nothing is filed until it closes.
+  _2026-12-26 (A2369): a change by staff no longer closes a bill that has no receipt yet, even when it
+  leaves nothing to pay. Staff close it with **Close and print** or **Close and email**, or the day
+  close does. A payment, Refund or Keep as tip still closes it._
 - A **closed** bill changes only through **Reopen**. A reopened bill is open again: every change
   above is allowed, and its earlier receipt stays as it was until the bill closes again.
 - **Closing a reopened bill** (O2, O19) files exactly one document, chosen by Waitron, never by staff:
@@ -126,6 +129,9 @@ built from anything but the drawings below.
   `apps/server/src/advance-taken-off.ts`): its ⋮ offers Refund only (my call, 8 Dec).
 
 ### 2.3 When a reopened bill closes (O19, 14 Dec; the split, earlier-day and full-invoice rules are my calls of 8 Dec; rules marked "watcher-cleared, 14 Dec" are not the owner's words)
+
+_2026-12-26 (A2369): this section still holds for reopened bills. The owner has decided that a change
+by staff will stop closing them too ([plan](../plans/2026-12-24-n-a2369-close-button.md), PR 2)._
 
 A reopened bill is **settled** when no payment or refund on it is under way, no dish on it is waiting
 to be sent, and the money it has kept (its payments, less tips and what was given back) equals its

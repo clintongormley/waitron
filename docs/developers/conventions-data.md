@@ -7911,7 +7911,7 @@ change together; nothing guards that.
 For a sent Counter dish, `cancelItem` checks the kitchen state and bill revision while the order
 is still `placed`. It refuses an outstanding payment on the order or an Items split before reopening.
 It uses `withSentOrderOpen` to remove the charge or, when you keep the charge, advance the revision.
-The order is back at `placed` before the check for a fully paid bill. The cancellation preview
+The order is back at `placed` when the cancel ends, and stays open even if nothing is left to pay. The cancellation preview
 in `adjustments-api.ts` reopens the order inside a transaction that rolls back.
 
 Sending another round on a sent Counter order (`sendCounterRound`) uses the same switch.
@@ -7925,14 +7925,9 @@ The zone check applies to new dishes. Sending an unchanged saved dish still chec
 late orders. While additions remain, `assertBillHasNoUnsent` refuses `bill.unsent_dishes`,
 including on Pay, Pay for items and Pay later.
 `issueHeldBill` waits even when money has moved. `readyToIssue` skips this check when
-`moneyMoved` is true or a refund has completed on a bill with a receipt. After Send or an empty save, `issueIfFullyPaid` checks the bill once it is back at `placed`.
-If it issues the receipt, the round answers `settled` and returns the invoice. On a filing box, if the time is
-unconfirmed, the host is setting the clock or the date is before 28 October 2024, the kitchen send stands and the receipt waits.
-If the hold starts during issuance, only issuance rolls back.
-Confirming the time or ending a clock set wakes `card.follow_up`. At startup and on clock release, the payment
-pass checks placed Counter orders with received payments and no invoice. A failed check stays due
-for the next pass. It calls `issueHeldBill` under the write lock
-for orders still eligible, using the usual receipt delivery path.
+`moneyMoved` is true or a refund has completed on a bill with a receipt. Sending or saving a round
+issues no receipt (A2369): an order left with nothing to pay stays `placed` until staff press its
+closing button or the day close issues it.
 
 The same file holds the second reopen. A placed order with no sale keeps its discounts held until
 its invoice, and crystallising them (`crystalliseBillDiscounts`,

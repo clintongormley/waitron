@@ -35,7 +35,7 @@ que l’introdueixi. Aquesta persona també pot aplicar descomptes propis per so
 et torna al pas anterior sense aplicar cap descompte. Per defecte, tot el personal pot aplicar descomptes dins dels límits, i
 els supervisors, els encarregats i els administradors els poden autoritzar.
 
-Quan un descompte deixa el compte a zero, Waitron tanca el compte i emet la factura de seguida. Dona aquesta factura al client.
+Si un descompte deixa el compte sense res per pagar, el compte continua obert. [Tanca’l](table-service.md#close-paid-bill) quan els clients hagin acabat.
 
 Si canvies els extres o la variant d’un plat amb un descompte d’import fix, tria **Conserva**, **Canvia l’import**
 o **Treu**. Amb **Canvia l’import**, introdueix el nou import del descompte al teclat numèric i toca **Confirma**.
@@ -191,8 +191,7 @@ triar una altra impressora o enviar el document per correu quan l’opció estig
 Per obtenir una còpia d’un tiquet imprès, obre’l a **Cerca un compte** i tria **Torna a imprimir**.
 Si queda un altre compte pendent, prem **Cobra** amb el nom del compte o torna a la taula.
 Tria **Fes una factura completa** abans de cobrar. Per obtenir una factura completa després del cobrament, obre el tiquet des de
-**⋮** → **Factura completa** al compte pagat o des de **Cerca un compte**. Si un canvi deixa un compte liquidat, s’obre la finestra **Document per al client**. Tria **Tiquet**
-o **Factura completa** a la part superior de la finestra.
+**⋮** → **Factura completa** al compte pagat o des de **Cerca un compte**.
 
 Si no hi ha cap impressora assignada, **Cobrat** ho indica. Obre l’enllaç de lliurament per enviar el tiquet per correu si pots. Si no s’imprimeix ni s’envia, apareix a **Avisos** del tauler.
 
@@ -636,7 +635,7 @@ el treuen del compte. **Treu-lo del
 compte** i **Encara no s’ha començat** envien la cancel·lació de seguida. **Ja començat, no es cobra** pregunta **Per què?**
 i et demana un motiu. **Ja començat, es cobra** pregunta **Per què? (opcional)**. Toca un motiu o **Sense
 motiu** al final de la llista. Si el motiu requereix una nota, et demana que triïs **Afegeix unes paraules** i l’enviïs
-amb el botó. Qualsevol altre motiu envia la cancel·lació amb un sol toc. Si la finestra et mostra
+amb el botó. Qualsevol altre motiu envia la cancel·lació amb un sol toc. En un compte reobert, si la finestra et mostra
 el total del compte abans i després del canvi, toca el botó per enviar la cancel·lació. Treure el cobrament d’un plat que ja
 s’ha començat pot requerir el PIN d’algú amb **Aprova descomptes**. Llavors la finestra demana **Qui ho
 aprova** i el seu PIN. En aquest pas, **Cancel·la** et torna al pas anterior sense cancel·lar res.
@@ -918,7 +917,7 @@ ha de fer els plats. Si algun plat no es pot moure, es queden tots on eren.
 
 Per cancel·lar diversos plats enviats, selecciona’ls de la mateixa manera i toca **Cancel·la** amb el nombre
 de plats. Tria una sola opció per a tots. Si cal un motiu o el PIN d’un encarregat,
-introdueix-lo un cop. Si la cancel·lació tancaria el compte, compara els dos totals abans de confirmar.
+introdueix-lo un cop. Si la cancel·lació tancaria un compte reobert, compara els dos totals abans de confirmar.
 Si algun plat no es pot cancel·lar, tots els plats es queden com eren.
 
 Si marques un plat com a servit per error en un compte obert, toca’n la fila i tria
@@ -1330,6 +1329,7 @@ es cobra com qualsevol altra.
 Un compte de taula que continua obert al final de la jornada rep un tiquet en aquell moment, que surt per la
 [impressora de tiquets del departament](printers.md#venue-printers). Si no s’imprimeix, surt a **Avisos** al tauler. Imprimeix-lo des de **Comandes**. Cobra’l amb
 **Cobra** o registra’l com a impagat amb **Tanca sense cobrar**. Al final de la jornada, una comanda del Taulell pagada del tot també rep el tiquet.
+També el rep una comanda enviada a cuina que suma 0,00 €.
 Si el client vol un tiquet quan paga i ja s’ha imprès, obre’l a **Cerca un compte** i
 tria **Torna a imprimir** per donar-li una còpia marcada. Si hi ha plats en espera, el compte continua obert, tret que estigui pagat just pel seu import. En aquest cas rep el tiquet i aquests plats surten a **Avisos**. Envia els plats que encara vulguis servir abans que acabi la jornada.
 Quan emet el tiquet o liquida el compte al tancament de la jornada, Waitron cancel·la els plats que queden a la cistella d’aquest compte.
@@ -1495,7 +1495,7 @@ Si tries una altra taula, els plats passen a un compte nou d’aquella taula i t
 botó del peu indica quants plats es mouran i on aniran. Prem-lo per confirmar.
 **Compte nou** obre el compte nou en aquesta taula.
 Cada plat conserva el seu torn i l’estat d’enviat, enviat a la cuina o servit que tenia. Si els pagaments coincideixen amb
-el que queda, el compte queda pagat del tot i s’emet la factura.
+el que queda, [tanca el compte](table-service.md#close-paid-bill). Un compte reobert es tanca sol.
 
 Si un compte està configurat per a una factura completa i mous tots els plats a un compte que no té el mateix
 client, la caixa et pregunta abans a quin client vols facturar els plats. També pots triar **No els moguis**.
@@ -1923,7 +1923,8 @@ pot comprovar el cobrament a **Comprova els pagaments amb targeta**, dins de **V
 
 Per a una taula en una zona amb **Cobra abans d’enviar** activat, afegeix la tanda i tria **Cobra i envia**.
 La tanda es queda al compte si tornes enrere des de Cobra. La cuina rep els plats quan es paga
-el compte. Si un client paga només per uns plats concrets, la cuina només rep aquells plats.
+el compte. Si no queda res per pagar, els rep quan [tanques el compte](table-service.md#close-paid-bill).
+Si un client paga només per uns plats concrets, la cuina només rep aquells plats.
 
 ## Cobra tot un compte o una part {#pay-window}
 
@@ -2187,6 +2188,8 @@ com al Taulell. Tria com vol el client el tiquet o la factura completa: el compt
 document. **Tanca i envia per correu** demana abans l’adreça electrònica. Una caixa que
 no pot prendre comandes només mostra el botó de la manera d’enviar la factura completa que ja està
 desada, i **Tanca i envia per correu** l’envia llavors a l’adreça desada sense demanar-la.
+
+Canviar un compte que encara no té tiquet no el tanca mai, encara que no quedi res per pagar.
 
 Per a un tiquet, una caixa que no pot imprimir només mostra **Tanca i envia per correu**. Si el tiquet no es pot imprimir
 ni enviar per correu, la caixa mostra **Tanca el compte** i el tiquet apareix després a **Avisos** del

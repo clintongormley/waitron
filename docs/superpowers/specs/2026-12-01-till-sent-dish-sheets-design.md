@@ -189,6 +189,10 @@ still charge** never closes the bill and never stops (watcher 2026-12-09 06:51 a
 the owner's rule of 2026-12-07). The Discount and extra sheets keep their preview check. §6's
 refusal words are not shown for this refusal: the sheet moves to the stop instead.
 
+**2026-12-26 (A2369):** a Cancel no longer closes a bill that has no receipt yet, so this stop now
+appears only on a reopened bill. A discount or a cancelled extra no longer closes one either, but the
+Discount sheet still stops for its preview.
+
 ### 3. Discount (owner approved phones 3 and 4)
 
 - **How many**, as in Cancel;
