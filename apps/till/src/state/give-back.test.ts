@@ -214,6 +214,24 @@ it("reuses the lost return's ids when counted dishes and allocations only change
   expect(sent(api, 1).submissionIds).toEqual(sent(api, 0).submissionIds);
 });
 
+it("keeps the original cash drawer on a lost receipt refund reply", async () => {
+  const api = fakeApi();
+  api.giveBack.mockRejectedValueOnce(new TypeError("lost answer"));
+  const session = new GiveBackSession(scope, api);
+  const cash = {
+    ...ask,
+    request: { ...request, way: "cash" },
+    expected: ask.expected.map((part) => ({ ...part, way: "cash" })),
+  };
+  await expect(session.submit("sale-1", { ...cash, drawer: "bar" })).rejects.toThrow();
+  await expect(session.submit("sale-1", { ...cash, drawer: "none" })).rejects.toMatchObject({
+    kind: "locked",
+  });
+  await session.resend("sale-1");
+  expect(sent(api, 1).drawer).toBe("bar");
+  expect(sent(api, 1).submissionIds).toEqual(sent(api, 0).submissionIds);
+});
+
 it("refuses a different request while an earlier one's answer is unknown", async () => {
   const api = fakeApi();
   api.giveBack.mockRejectedValueOnce(new TypeError("lost answer"));

@@ -158,6 +158,7 @@ export interface GiveBackSubmissionIds {
 
 /** What one press holds, less its ids and any PIN. */
 export interface GiveBackAsk {
+  drawer?: string;
   request: GiveBackRequest;
   reasonId: string;
   note: string | null;
