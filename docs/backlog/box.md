@@ -81,6 +81,8 @@ installation to keep up with security updates."
   command, which an administrator starts with a button on Box status (PR B of the
   [plan](../superpowers/plans/2026-12-26-a-a2412-one-command-update.md)). It waits for lane P's drawing
   and for the installer for real machines (B3-REAL).
+- **Update a spare box's system too**, before the first restaurant with two boxes. PR B updates only
+  the main box.
 - **Do that by itself at night**, the spare box first, with an alert when an update is stuck. Waits
   for the owner.
 - **Hear about Debian's fixes to the containers' base images.** Dependabot reports only new Node

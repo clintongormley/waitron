@@ -9,7 +9,7 @@ Approved page: `~/waitron-campaign/a2412-plan.md`; its tests: `a2412-evidence.md
 | Piece | Verdict |
 | --- | --- |
 | `deploy/box/install-dev.sh`, `firmware-image.sh`, `build.sh` | **Extended.** The disk layout and start files change here |
-| `deploy/box/mkosi.conf` | **Not changed.** Its package list stays; the signed start files are only copied, so `apt` on a box never touches them |
+| `deploy/box/mkosi.conf` | **Not changed in PR A.** The signed start files are only copied, so `apt` on a box never touches them. **PR B adds `apt`:** the built system has `dpkg` but no `apt-get` (**Ran**, 26 December: listed `usr/bin` of the built system) |
 | `scripts/box/disk-start.mjs` | **Extended.** Same key, same registers (5, 7, 8, 9, 15); it accepts one chip key per system |
 | `scripts/box/disk-recovery-key.mjs` | **Used** to add the second chip key |
 | `deploy/box/dracut/95waitron/unlock.sh` | **Extended** by one case: a trial never waits for the master key |
@@ -154,6 +154,14 @@ Nobody can use it until B3's installer accepts real machines. Then a stick-insta
 - [x] **A4. Docs.** Dated pointers in the B3 design (§6, §7.4, §8, §15), `bench/box-installer/README.md`, `docs/backlog/box.md`.
 
 ### PR B: The command · `feat/a-a2412-one-command-update` · needs PR A, lane P's drawing and B3-REAL
+
+**Settle first, before any of this is built** (watcher, 26 December 19:24). The owner is being shown the drawing; nothing of PR B starts before the answer.
+
+- **Each Waitron release carries the tested date.** Nobody types it. "The tested date, in this part" and the command's argument change to match.
+- **The size counts the screen and its server part.** Over about 1,000 product lines, this becomes two pull requests: the command, then the screen.
+- **A disk opened with the master key at this start:** say what lets the box prepare again, by itself if it can (the chip enrolled again at the next good start). No new screen.
+- **A spare box** gets its updates in a later piece, before the first restaurant with two boxes. Until then its screen says nothing about them.
+- **`apt` joins the box's packages** (see the reuse table).
 
 No task below builds the button itself. Add one, and correct the Land-check, once lane P has drawn it.
 
