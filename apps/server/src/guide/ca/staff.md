@@ -14,6 +14,10 @@ La cerca i l’ordenació per columnes abasten totes les persones que coincideix
 
 ## Noms i dades de contacte {#staff-details}
 
+Quan afegeixis algú, activa **Participa en les propines** només si entra avui a la llista.
+Si hi ha diversos departaments, tria en quins participa. Necessites permís per canviar
+els ajustos del local i només apareixen els departaments on ja s’ha triat **Qui rep les propines**.
+
 Com a responsable, selecciona la fila d’una persona, o tria **Edita…** al seu menú, per canviar-ne els noms i el telèfon.
 Per no perdre el lloc a la llista, obre la fila o el seu enllaç **Edita…** en una pestanya nova amb
 Ctrl-clic (Cmd-clic en un Mac). La pestanya obre **Usuaris** amb l’editor d’aquella persona. Tanca’l

@@ -205,19 +205,28 @@ id. Whether it does for a real reader that belongs to another Stripe account is 
 
 ## A793 — tips: who a tip belongs to, how it is shared out, and what payroll gets
 
-NOT APPROVED: the owner (2026-10-18, on Q38): "Leave this for now. Back to the backlog. It needs a
-bigger brainstorm." Next: that brainstorm with the owner, before any build or further question.
-A first design is kept as input ([design](../superpowers/specs/2026-10-18-a793-tips-design.md), research in
-[compliance/research/2026-10-18-a793-tips.md](../compliance/research/2026-10-18-a793-tips.md)); not
-built. A shared pot per business day split by hours clocked (kitchen included) or each person
-keeping their own, chosen on a proposed Tips tab in Venue settings. Staff can already offer tips using
-the **Offer tips at the till** switch in Venue settings → Venue → Payments, where they can also set
-one to three **Suggested tips**. The proposal would also cover card tips paid with wages and a
-Tips page under Team by day and by pay period, frozen when a pay period closes (once the product has a step that closes one).
-The first design had six build slices (its §7). Replaces the old "Tip-collection UI" entry: card tips
-already arrive with bill payments (#956). 2026-12-04: cash tips stay outside Waitron, in the tip jar
-(owner: "drop it. tips in waitron attract tax. tips in cash that nobody knows about don't"; on a
-guest-picked tip paid in cash: "Cash: tip jar too").
+On 25 December the owner asked for the first report “on tips to the accountant” and said
+“that payment bit can come later”. On 26 December at 13:42 the owner said “yes build it” to
+lane P’s second design. See the [four changes](../superpowers/plans/2026-12-26-a793-tip-shares.md).
+
+1. In Payments, choose who takes part in each department and from which trading day.
+   Each waiter keeps their own tips or the list shares by hours or equally. Include kitchen
+   and back-room staff by adding them to the list. Until someone clocks in, show totals only.
+2. Calculate each person’s share for Sales & takings. For individual tips, use who served.
+   If nobody on the list served that bill, share by hours among listed people who served
+   in that department that day (owner, 13:43, “Those who served”).
+3. Give the accountant a monthly sheet by person that adds up to the daily totals.
+   Corrected hours can change the split. A written daily report keeps its total.
+4. Count hours by department. For time shared across departments, count only the time
+   each is open, including special days (owner, 13:42, “While it's open”). Count all hours
+   where no opening hours are set or the person works in just one department.
+
+Tips belong to staff and stay off the invoice and out of VAT and fiscal records. Cash tips
+stay in the jar (owner, 4 December, “Cash: tip jar too”). Include overpayments kept as tips
+(20 December). Payslips and pay rates come later. The [October proposal](../superpowers/specs/2026-10-18-a793-tips-design.md)
+and [research](../compliance/research/2026-10-18-a793-tips.md) are background. The
+[adviser questions](../compliance/asesor-laboral-questions.md#l6-card-collected-tips--booked-income-and-retención-on-the-nómina)
+remain open.
 
 ## Loose ends left by W102 (NFC and equipment labels)
 

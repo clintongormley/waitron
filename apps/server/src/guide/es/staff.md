@@ -14,6 +14,10 @@ La búsqueda y la ordenación por columnas abarcan a todas las personas que coin
 
 ## Nombres y datos de contacto {#staff-details}
 
+Al añadir a alguien, activa **Participa en las propinas** solo si entra hoy en la lista.
+Si hay varios departamentos, elige en cuáles participa. Necesitas permiso para cambiar
+los ajustes del local y solo aparecen los departamentos en los que ya se ha elegido **Quién recibe las propinas**.
+
 Como encargado, selecciona la fila de una persona, o elige **Editar…** en su menú, para cambiar sus nombres y teléfono.
 Para conservar tu lugar en la lista, abre la fila o su enlace **Editar…** en otra pestaña con
 Ctrl-clic (Cmd-clic en Mac). La pestaña abre **Usuarios** con la ventana de esa persona. Ciérrala

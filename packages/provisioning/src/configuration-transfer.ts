@@ -1083,7 +1083,8 @@ export async function importConfigurationTables(
   await importSettingsDocuments(tx, bundle.settings, modules);
   for (const module of modules) {
     const contribution = module.configurationTransfer;
-    if (contribution?.kind === "tables") await contribution.afterImport?.(tx);
+    if (contribution?.kind === "tables")
+      await contribution.afterImport?.(tx, box ? new Date(bundle.createdAt) : new Date());
   }
   if (productionNodeId && bundle.preparation)
     await savePreparation(tx, bundle.preparation, productionNodeId);

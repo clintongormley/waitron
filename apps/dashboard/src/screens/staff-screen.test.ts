@@ -1,3 +1,4 @@
+import { deferred } from "../testing/department-receipt-editor-fixture.js";
 import { withStaffPages } from "../testing/staff-page-fixture.js";
 import { accessRoleChoices } from "../testing/access-role-fixture.js";
 import { useLocale } from "../testing/locale-setup.js";
@@ -648,6 +649,78 @@ describe("staff-screen", () => {
     await el.updateComplete;
     expect(form(el).open).toBe(true);
   });
+
+  it("keeps Add user available while tip lists load and if they fail", async () => {
+    const read = deferred<null>();
+    const api = stubApi({ tipSharing: vi.fn().mockReturnValue(read.promise) });
+    const { el } = await mountWidget<StaffScreen>("dashboard-staff-screen", {
+      canAdminister: true,
+      viewerPermissions: ["venue.configure"],
+      api,
+    });
+    await flush(el);
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=add]")!.click();
+    await flush(el);
+    expect(form(el).open).toBe(true);
+    read.reject({ code: "server.unavailable" });
+    await flush(el);
+    expect(form(el).open).toBe(true);
+    expect(form(el).tips).toBeNull();
+  });
+
+  it.each([1, 3])(
+    "only joins selected tip lists when adding a user with %i departments",
+    async (count) => {
+      const choice = { method: "hours" as const, from: "2026-12-01", personIds: ["p1"] };
+      const api = stubApi({
+        tipSharing: vi.fn().mockResolvedValue({
+          today: "2026-12-26",
+          people,
+          departments: [
+            { id: "d", name: "Deli", choice },
+            { id: "b", name: "Bar", choice: null },
+            { id: "r", name: "Restaurant", choice },
+          ].slice(0, count),
+        }),
+      });
+      const { el } = await mountWidget<StaffScreen>("dashboard-staff-screen", {
+        canAdminister: true,
+        viewerPermissions: ["venue.configure"],
+        api,
+      });
+      await flush(el);
+      const open = async () => {
+        el.shadowRoot!.querySelector<HTMLElement>("[data-test=add]")!.click();
+        await flush(el);
+        return form(el).shadowRoot!;
+      };
+      const root = await open();
+      if (count === 1) {
+        const toggle = root.querySelector("wt-switch");
+        expect(toggle?.checked).toBe(false);
+        await userEvent.click(toggle!.shadowRoot!.querySelector("input")!);
+      } else {
+        const picker = root.querySelector(
+          'wt-combobox[name="tips"]',
+        ) as HTMLElementTagNameMap["wt-combobox"];
+        expect(picker?.values).toEqual([]);
+        expect(picker.options).toEqual([
+          { value: "d", label: "Deli" },
+          { value: "r", label: "Restaurant" },
+        ]);
+        picker.dispatchEvent(new CustomEvent("wt-change", { detail: { values: ["d"] } }));
+      }
+      await createThroughForm(el);
+      await flush(el);
+      expect(api.createPerson).toHaveBeenCalledWith({
+        ...createdThroughForm,
+        tipDepartmentIds: ["d"],
+      });
+      await open();
+      await createThroughForm(el);
+      expect(api.createPerson).toHaveBeenLastCalledWith(createdThroughForm);
+    },
+  );
 
   it("creates the person, reloads the list and closes the form on create-person", async () => {
     const api = stubApi();

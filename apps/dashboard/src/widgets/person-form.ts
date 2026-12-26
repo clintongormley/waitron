@@ -11,6 +11,8 @@ import {
   submitOnEnter,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-switch.js";
+import type { TipSharing } from "../api/payments-api.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -74,6 +76,8 @@ export class PersonForm extends LitElement {
   @property({ attribute: false }) viewerPermissions: string[] = [];
   @property({ type: Boolean }) viewerAdmin = false;
 
+  @property({ attribute: false }) tips: TipSharing | null = null;
+  @state() private tipDepartmentIds: string[] = [];
   @state() private firstNames = "";
   @state() private lastNames = "";
   @state() private displayName = "";
@@ -127,6 +131,7 @@ export class PersonForm extends LitElement {
           this.email = value.email;
           this.telephone = value.telephone ?? "";
           this.selectedRoleIds = [...value.roleIds];
+          this.tipDepartmentIds = value.tipDepartmentIds ?? [];
         },
       });
       this.#leave = coordinator;
@@ -216,6 +221,9 @@ export class PersonForm extends LitElement {
       displayName: this.displayName.trim(),
       email: this.email.trim(),
       telephone: this.telephone.trim() || null,
+      ...(this.tipDepartmentIds.length
+        ? { tipDepartmentIds: [...this.tipDepartmentIds].sort() }
+        : {}),
       roleIds: [...new Set(this.selectedRoleIds)].sort(),
     };
   }
@@ -255,6 +263,7 @@ export class PersonForm extends LitElement {
     this.email = "";
     this.telephone = "";
     this.selectedRoleIds = [];
+    this.tipDepartmentIds = [];
     this.#feedback.reset();
   }
 
@@ -265,6 +274,40 @@ export class PersonForm extends LitElement {
         (role.builtInKey !== "admin" &&
           role.permissions.every((permission) => this.viewerPermissions.includes(permission))),
     );
+  }
+
+  #tipLists() {
+    const departments = this.tips?.departments ?? [];
+    const options = departments
+      .filter((d) => d.choice)
+      .map((d) => ({ value: d.id, label: d.name }));
+    if (!options.length) return null;
+    const select = (event: Event, ids: string[]) => {
+      event.stopPropagation();
+      this.tipDepartmentIds = ids;
+      this.#scope?.changed();
+    };
+    if (departments.length === 1)
+      return html`<wt-switch
+        name="tips"
+        label=${t("person.tips")}
+        .checked=${this.tipDepartmentIds.length > 0}
+        ?disabled=${this.busy}
+        @wt-change=${(e: CustomEvent<{ checked: boolean }>) => select(e, e.detail.checked ? [options[0]!.value] : [])}
+      ></wt-switch>`;
+    return html`<wt-combobox
+      name="tips"
+      multiple
+      label=${t("person.tip_departments")}
+      placeholder=${t("person.no_department")}
+      ?disabled=${this.busy}
+      search="auto"
+      searchPlaceholder=${t("categories.combobox_search")}
+      noResultsLabel=${t("categories.combobox_no_results")}
+      .options=${options}
+      .values=${this.tipDepartmentIds}
+      @wt-change=${(e: CustomEvent<{ values: string[] }>) => select(e, e.detail.values)}
+    ></wt-combobox>`;
   }
 
   override render() {
@@ -312,6 +355,7 @@ export class PersonForm extends LitElement {
             this.#scope?.changed();
           }}
         ></wt-combobox>
+        ${this.#tipLists()}
         <wt-form-actions slot="footer" .error=${bottom}>
           <wt-button
             slot="cancel"

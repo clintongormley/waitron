@@ -1009,6 +1009,10 @@ describe("configuration transfer database path", () => {
         .select({ id: departments.id })
         .from(departments)
         .where(eq(departments.isDefault, true));
+      await tx.execute(sql`insert into tip_rules (department_id, starts_on, method) values
+        (${defaultDepartment!.id}, '2024-01-01', 'own')`);
+      await tx.execute(sql`insert into tip_members (department_id, person_id, starts_on) values
+        (${defaultDepartment!.id}, '33333333-aaaa-aaaa-aaaa-333333333333', '2024-01-01')`);
       const practiceZone = await createServiceZone(tx, {
         name: "Practice tables",
         orderStart: "table",
@@ -1112,6 +1116,12 @@ describe("configuration transfer database path", () => {
       },
     });
     await withTransaction(targetSuite.db, async (tx) => {
+      expect(
+        (
+          await tx.execute(sql`select method from tip_rules join tip_members using (department_id, starts_on)
+        where starts_on > '2024-01-01' and person_id = '33333333-aaaa-aaaa-aaaa-333333333333'`)
+        ).rows,
+      ).toEqual([{ method: "own" }]);
       const [metadata] = transferred.tables.media_images!;
       const bytes = await readImageBytes(tx, metadata!.filename as string);
       expect(bytes?.bytes).toEqual(photo.bytes);

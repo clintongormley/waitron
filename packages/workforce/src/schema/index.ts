@@ -5,6 +5,7 @@ export { timeEntries, workforceCorrectionStatus, workforceEntryKind } from "./ti
 export { rosterVersions, rosterVersionStatus } from "./roster-versions.js";
 export { shifts } from "./shifts.js";
 export { absences, absenceKind, absenceStatus } from "./absences.js";
+export { tipRules, tipMembers, tipMethod } from "./tip-sharing.js";
 export { availability } from "./availability.js";
 export { shiftTemplates } from "./shift-templates.js";
 export { shiftSwaps, shiftSwapStatus } from "./shift-swaps.js";

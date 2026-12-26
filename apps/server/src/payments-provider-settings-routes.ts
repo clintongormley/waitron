@@ -1,7 +1,15 @@
+import { isDeepStrictEqual } from "node:util";
 import "./errors.js";
 import { validatePayload, putCredential, deleteCredential } from "@waitron/credentials";
-import { type Transaction, newId, saveSettings, venueCredentials, readSettings } from "@waitron/db";
-import { requireFreshManagementSignIn, authorizeManager } from "@waitron/identity";
+import {
+  type Transaction,
+  readVenueClock,
+  newId,
+  saveSettings,
+  venueCredentials,
+  readSettings,
+} from "@waitron/db";
+import { type Permission, requireFreshManagementSignIn, authorizeManager } from "@waitron/identity";
 import {
   readPaymentsSettings,
   PAYMENTS_SETTINGS,
@@ -12,7 +20,8 @@ import {
   type OtherCardMachine,
 } from "@waitron/payments";
 import { type Logger, requireManagementSession, readJsonBody } from "@waitron/server-kit";
-import { AppError, parseSuggestedTipRates } from "@waitron/shared";
+import { tipChoiceOn, tipOptions, readTipHistory, saveTipChoice } from "@waitron/workforce";
+import { AppError, businessDayAt, parseSuggestedTipRates } from "@waitron/shared";
 import { and, eq, isNull } from "drizzle-orm";
 import type { Hono } from "hono";
 import type { PaymentsApiDeps } from "./payments-api-deps.js";
@@ -66,9 +75,73 @@ export function mountPaymentsProviderSettingsRoutes(
   gated: <T>(
     sessionId: string,
     fn: (tx: Transaction, personId: string) => Promise<T>,
+    permission?: Permission,
   ) => Promise<T>,
   requirePaymentsEnabled: (tx: Transaction) => Promise<void>,
 ): void {
+  async function visibleChoice(tx: Transaction, id: string, today: string, active: Set<string>) {
+    const choice = tipChoiceOn(await readTipHistory(tx, id), today);
+    return (
+      choice && { ...choice, personIds: choice.personIds.filter((person) => active.has(person)) }
+    );
+  }
+
+  const sharing = "/management-api/payments/tip-sharing";
+  app.get(sharing, (c) =>
+    run(c, log, async () => {
+      const result = await gated(
+        requireManagementSession(c),
+        async (tx) => {
+          const options = await tipOptions(tx);
+          if (!options) return null;
+          const today = businessDayAt(await readVenueClock(tx), new Date());
+          const active = new Set(options.people.map(({ id }) => id));
+          const departments = [];
+          for (const department of options.departments) {
+            const choice = await visibleChoice(tx, department.id, today, active);
+            departments.push({ ...department, choice });
+          }
+          return { today, people: options.people, departments };
+        },
+        "venue.configure",
+      );
+      return c.json(result);
+    }),
+  );
+
+  app.put(sharing, (c) =>
+    run(c, log, async () => {
+      const sessionId = requireManagementSession(c);
+      const { departmentId, method, from, personIds, original } =
+        await readJsonBody<Record<string, unknown>>(c);
+      const saved = await gated(
+        sessionId,
+        async (tx) => {
+          if (typeof departmentId !== "string")
+            throw new AppError("management.request_invalid", { field: "departmentId" });
+          if (method !== "own" && method !== "equal" && method !== "hours")
+            throw new AppError("management.request_invalid", { field: "method" });
+          if (typeof from !== "string")
+            throw new AppError("management.request_invalid", { field: "from" });
+          if (!Array.isArray(personIds) || personIds.some((id) => typeof id !== "string"))
+            throw new AppError("management.request_invalid", { field: "personIds" });
+          const today = businessDayAt(await readVenueClock(tx), new Date());
+          const options = await tipOptions(tx);
+          const active = new Set(options?.people.map(({ id }) => id));
+          if (!isDeepStrictEqual(original, await visibleChoice(tx, departmentId, today, active)))
+            throw new AppError("settings.out_of_date", {
+              module: PAYMENTS_SETTINGS.module,
+              revision: (await readPaymentsSettings(tx)).revision,
+            });
+          await saveTipChoice(tx, departmentId, today, { method, from, personIds });
+          return visibleChoice(tx, departmentId, today, active);
+        },
+        "venue.configure",
+      );
+      return c.json(saved);
+    }),
+  );
+
   function paymentSettingsAnswer({
     doc,
     revision,

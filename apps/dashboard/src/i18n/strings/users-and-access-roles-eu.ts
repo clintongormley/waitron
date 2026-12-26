@@ -184,6 +184,9 @@ export const basqueUsersAndAccessRoles = {
   "person.job_roles_hint":
     "Pertsona hau txanden egutegian eta rol horiek onartzen dituzten gailuetan esleitzeko balio dute.",
   "person.save_job_roles": "Gorde lan-rolak",
+  "person.tips": "Eskupekoetan parte hartzen du",
+  "person.tip_departments": "Zein sailetako eskupekoetan parte hartzen du?",
+  "person.no_department": "Sailik ez",
   "person.access_roles": "Sarbide-rolak — zer egin dezakeen",
   "person.save_access_roles": "Gorde sarbide-rolak",
   "person.reload_access_roles": "Kargatu berriro",

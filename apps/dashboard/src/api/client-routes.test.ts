@@ -1002,6 +1002,27 @@ describe("DashboardApi routes", () => {
     expect(callsOf(fetchImpl)).toEqual([["/api/backup/stream/restart", "POST", undefined]]);
   });
 
+  it("reads tip lists and saves a dated choice for one department", async () => {
+    const choice = { method: "own" as const, from: "2026-12-26", personIds: ["p"] };
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json(null))
+      .mockResolvedValueOnce(Response.json(choice));
+    const api = new DashboardApi("", fetchImpl);
+    const edit = {
+      departmentId: "d",
+      original: null,
+      ...choice,
+    };
+    await expect(api.tipSharing()).resolves.toBeNull();
+    expect(new Headers(fetchImpl.mock.calls[0]![1].headers).get("x-waitron-live")).toBe("1");
+    await expect(api.saveTipSharing(edit)).resolves.toEqual(choice);
+    expect(callsOf(fetchImpl)).toEqual([
+      ["/management-api/payments/tip-sharing", "GET", undefined],
+      ["/management-api/payments/tip-sharing", "PUT", edit],
+    ]);
+  });
+
   it("saves tips and practice settings with the revision the manager edited", async () => {
     const saved = {
       tipsEnabled: true,

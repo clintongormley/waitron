@@ -358,13 +358,28 @@ export class StaffScreen extends LitElement {
   /** The add button that opened the create form, which the closing dialog hands focus back to. */
   #addOpener: HTMLElement | null = null;
 
-  #openForm(): void {
+  #tipRead?: ReturnType<DashboardApi["tipSharing"]>;
+  @state() private tips: Awaited<ReturnType<DashboardApi["tipSharing"]>> = null;
+
+  async #openForm(): Promise<void> {
     if (!this.canAdminister) return;
     this.rowAction = null;
     this.#showError(null);
     this.invitationStatus = null;
     this.#closeEdit(); // the two dialogs are mutually exclusive (both are modal)
+    this.tips = null;
     this.formOpen = true;
+    const read = this.viewerPermissions.includes("venue.configure")
+      ? this.api.tipSharing()
+      : undefined;
+    this.#tipRead = read;
+    if (!read) return;
+    try {
+      const tips = await read;
+      if (this.formOpen && this.#tipRead === read) this.tips = tips;
+    } catch (error) {
+      if (this.formOpen && this.#tipRead === read) this.#fail(error);
+    }
   }
 
   #clearEditor(): void {
@@ -594,7 +609,7 @@ export class StaffScreen extends LitElement {
       @click=${(event: Event) => {
         this.#listRefusals.clear();
         this.#addOpener = event.currentTarget as HTMLElement;
-        this.#openForm();
+        void this.#openForm();
       }}
       >${t("staff.add_user")}</wt-button
     >`;
@@ -838,6 +853,7 @@ export class StaffScreen extends LitElement {
         </wt-form-actions>
       </wt-dialog>
       <dashboard-person-form
+        .tips=${this.tips}
         .venueCountry=${this.venueCountry}
         .accessRoles=${this.accessRoles}
         .viewerPermissions=${this.viewerPermissions}

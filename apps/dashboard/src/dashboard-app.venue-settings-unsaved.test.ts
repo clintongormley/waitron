@@ -1469,6 +1469,7 @@ it("uses one Venue connection retry for the four failed settings reads", async (
         defaultTakeawayVatRate: "10.00",
         vatRates: ["10.00"],
       }),
+    tipSharing: async () => null,
     getPaymentSettings: vi
       .fn()
       .mockRejectedValueOnce(timeout)

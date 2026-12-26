@@ -24,6 +24,12 @@ fins a tres percentatges a **Propines suggerides**. Els inicials són 5 %, 10 
 Deixa caselles buides per oferir menys opcions, però introdueix almenys un percentatge.
 Els clients també poden triar **Un altre import**. Si desactives les propines, es conserven els percentatges desats.
 
+Després del primer fitxatge, tria **Qui rep les propines** encara que no n’ofereixis a la caixa.
+Si tens diversos departaments, obre’ls un per un. Tria **Cada cambrer, les seves** o **Es reparteixen**.
+Per repartir-les, tria **Per hores** o **A parts iguals**. En tots dos casos, selecciona **Qui hi
+participa**. Quan canvies la llista o el repartiment, **S’aplica des del** mostra el dia de negoci actual. Pots triar un dia anterior.
+Només els canvis s’apliquen des d’aquell dia. Prem **Desa**.
+
 ## Desconnecta un proveïdor de targetes {#disconnect-provider}
 
 Per esborrar les dades d’accés desades, tria **Desconnecta** al menú de la fila del proveïdor

@@ -835,6 +835,8 @@ for (const locale of ["en", "es"] as const) {
     const historicalSeeded = madridWithRenamedTables(canonical.seeded, { menus: "catalogues" });
     delete historicalSeeded.tables.customer_menu_styles;
     delete historicalSeeded.tables.media_fonts;
+    delete historicalSeeded.tables.tip_members;
+    delete historicalSeeded.tables.tip_rules;
     const historicalMenus = historicalSeeded.tables.catalogues!;
     historicalMenus.foreignKeys = historicalMenus.foreignKeys.filter(
       (key) => key.from !== "customer_menu_style_id",
@@ -3786,6 +3788,34 @@ for (const locale of ["en", "es"] as const) {
         rows: {},
       };
       phases[phase]!.media_fonts = 0;
+      const tipColumn = (name: string, pk: number, notnull = 1) => ({
+        name,
+        type: "TEXT",
+        notnull,
+        dflt_value: null,
+        pk,
+      });
+      const departmentKey = (id: number) => ({
+        ...personKey("department_id", id),
+        table: "departments",
+      });
+      expected[phase].tables.tip_rules = {
+        columns: [tipColumn("department_id", 1), tipColumn("starts_on", 2), tipColumn("method", 0)],
+        foreignKeys: [departmentKey(0)],
+        rows: {},
+      };
+      expected[phase].tables.tip_members = {
+        columns: [
+          tipColumn("department_id", 1),
+          tipColumn("person_id", 2),
+          tipColumn("starts_on", 3),
+          tipColumn("ends_before", 0, 0),
+        ],
+        foreignKeys: [personKey("person_id", 0), departmentKey(1)],
+        rows: {},
+      };
+      phases[phase]!.tip_rules = 0;
+      phases[phase]!.tip_members = 0;
 
       delete phases[phase]!.menu_details;
       delete phases[phase]!.category_details;

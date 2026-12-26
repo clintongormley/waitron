@@ -121,6 +121,7 @@ function stubApi(role = "manager", permissions = ["test.use", "venue.view"]): Da
       vatRates: ["0.00", "4.00", "10.00", "21.00"],
     }),
     getVenuePrivacy: vi.fn().mockResolvedValue({ privacyNoticeUrl: null, privacyEmail: null }),
+    tipSharing: vi.fn().mockResolvedValue(null),
     getPaymentSettings: vi.fn().mockResolvedValue({
       tipsEnabled: true,
       tipRates: ["5", "10", "15"],
@@ -197,6 +198,12 @@ it.each([
       "DASHBOARD-VENUE-PAYMENTS-PANEL": "payments",
       "DASHBOARD-VENUE-PRIVACY-PANEL": "privacy",
     };
+    const payments = tab.querySelector("dashboard-venue-payments-panel");
+    if (permissions.includes("hardware.manage")) {
+      await expect.poll(() => payments?.shadowRoot?.querySelector("wt-switch")).toBeTruthy();
+      expect(payments!.api.tipSharing).not.toHaveBeenCalled();
+      expect(payments!.shadowRoot!.querySelector(".sharing")).toBeNull();
+    }
     expect([...tab.children].flatMap((child) => names[child.tagName] ?? [])).toEqual(boxes);
   },
 );
@@ -372,3 +379,13 @@ it.each(["venue-details", "kitchen"])(
     ]);
   },
 );
+
+it("shows tip sharing in Payments with both permissions", async () => {
+  const el = await mount("/venue-settings/view/venue", "manager", [
+    "venue.view",
+    "hardware.manage",
+    "venue.configure",
+  ]);
+  const panel = page(el).shadowRoot!.querySelector("dashboard-venue-payments-panel")!;
+  await expect.poll(() => panel.shadowRoot?.querySelector(".sharing")).toBeTruthy();
+});

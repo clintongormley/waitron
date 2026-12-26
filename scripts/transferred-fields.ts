@@ -105,6 +105,8 @@ export const MOVING_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   set_menu_line_courses: columns(`line_id course_id`),
   set_menu_lines: columns(`id menu_id position count`),
   set_menu_variant_exclusions: columns(`menu_item_id product_id variant_id`),
+  tip_rules: columns(`department_id starts_on method`),
+  tip_members: columns(`department_id person_id starts_on ends_before`),
   shift_templates: columns(`id label weekday starts_minute ends_minute created_at`),
   special_day_dates: columns(`id special_day_id date closed_all_day holiday_name`),
   special_days: columns(`id name repeats_yearly`),

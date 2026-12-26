@@ -19,6 +19,7 @@ it.each(cases)("Payments box: $locale / $theme", async ({ theme, locale }) => {
   setLocale(locale);
   for (const state of ["view", "changed", "saving", "save-refused", "read-error"] as const) {
     const api = {
+      tipSharing: async () => null,
       getPaymentSettings: async () => {
         if (state === "read-error") throw { code: "server.unavailable" };
         return {
@@ -34,7 +35,7 @@ it.each(cases)("Payments box: $locale / $theme", async ({ theme, locale }) => {
     } as unknown as DashboardApi;
     const { el, host } = await mountWidget<VenuePaymentsPanel>(
       "dashboard-venue-payments-panel",
-      { api },
+      { api, canConfigure: true },
       theme,
     );
     const root = el.shadowRoot!;
@@ -62,4 +63,26 @@ it.each(cases)("Payments box: $locale / $theme", async ({ theme, locale }) => {
     await expectNoA11yViolations(host);
     host.remove();
   }
+});
+
+it.each(["light", "dark"] as const)("department tip choices in %s", async (theme) => {
+  const { host } = await mountWidget<VenuePaymentsPanel>(
+    "dashboard-venue-payments-panel",
+    {
+      canConfigure: true,
+      api: {
+        getPaymentSettings: async () => ({ tipsEnabled: false, tipRates: [], revision: 1 }),
+        tipSharing: async () => ({
+          today: "2026-12-26",
+          people: [{ id: "p", displayName: "Ana" }],
+          departments: ["Bar", "Deli"].map((name) => ({ id: name, name, choice: null })),
+        }),
+      } as unknown as DashboardApi,
+    },
+    theme,
+  );
+  await page.getByRole("button", { name: /Deli/ }).click();
+  await page.getByRole("radio", { name: "Shared" }).click();
+  await expect.element(page.getByRole("combobox")).toBeVisible();
+  await expectNoA11yViolations(host);
 });

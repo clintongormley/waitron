@@ -11,13 +11,16 @@ import {
   saveActionState,
   submitOnEnter,
   type DraftScope,
+  type LeaveReason,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-modal.js";
+import "@waitron/ui/src/components/wt-menu-row.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-price-input.js";
 import type { DashboardApi } from "../api/client.js";
-import type { PaymentSettingsView } from "../api/payments-api.js";
+import type { PaymentSettingsView, TipSharing, TipChoice } from "../api/payments-api.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { codeMessage, codeOf, fieldOf } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -29,7 +32,26 @@ import {
 import { FirstListRead } from "../widgets/first-list-read.js";
 import { settingsCard, settingsCardStyles } from "../widgets/settings-card.js";
 
-type TipsDraft = Pick<PaymentSettingsView, "tipsEnabled" | "tipRates">;
+import "@waitron/ui/src/components/wt-combobox.js";
+import "@waitron/ui/src/components/wt-input.js";
+import "@waitron/ui/src/components/wt-segmented-control.js";
+import { radioChoiceStyles, renderRadioChoices } from "../widgets/radio-choice-row.js";
+
+type Department = TipSharing["departments"][number];
+type TipsDraft = Pick<PaymentSettingsView, "tipsEnabled" | "tipRates"> & {
+  choice: TipChoice | null;
+};
+
+function sameChoice(a: TipChoice | null, b: TipChoice | null) {
+  return (
+    a === b ||
+    (a !== null &&
+      b !== null &&
+      a.method === b.method &&
+      a.personIds.length === b.personIds.length &&
+      a.personIds.every((id) => b.personIds.includes(id)))
+  );
+}
 
 const fieldName = (index: number) => `tipRates.${index}`;
 const rateSlots = DEFAULT_TIP_RATES.map((_, index) => index);
@@ -39,6 +61,7 @@ const sameSlots = (a: string[], b: string[]) => a.every((value, index) => value 
 export class VenuePaymentsPanel extends LitElement {
   static override styles = [
     baseStyles,
+    radioChoiceStyles,
     settingsCardStyles,
     dashboardReadNoticeStyles,
     FirstListRead.styles,
@@ -75,6 +98,44 @@ export class VenuePaymentsPanel extends LitElement {
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
       }
+      .sharing {
+        border-block-start: 1px solid var(--wt-color-border);
+        padding-block-start: var(--wt-space-3);
+      }
+      .sharing wt-menu-row {
+        --wt-menu-row-padding-start: 0;
+        --wt-menu-row-padding-end: 0;
+        --wt-menu-row-height: calc(var(--wt-tap-min) + var(--wt-space-3));
+      }
+      .sharing wt-menu-row + wt-menu-row {
+        border-block-start: 1px solid var(--wt-color-border);
+      }
+      .tip-fields wt-input {
+        max-inline-size: var(--wt-date-field-max-width);
+      }
+      .tip-fields {
+        display: grid;
+        padding-block-start: var(--wt-space-5);
+        gap: var(--wt-space-3);
+        min-width: 0;
+      }
+      .tip-fields [role="radiogroup"]:not(:has(.tip-method)) {
+        margin-block-end: calc(-1 * var(--wt-space-3));
+      }
+      wt-modal .tip-fields {
+        padding-block-start: var(--wt-space-3);
+      }
+      .tip-method {
+        margin-block-end: var(--wt-space-3);
+        margin-block-start: calc(-1 * var(--wt-space-3));
+        margin-inline-start: calc(var(--wt-space-4) + var(--wt-space-3));
+        font-size: var(--wt-font-size-sm);
+        color: var(--wt-color-text-muted);
+      }
+      .sharing p {
+        color: var(--wt-color-text-muted);
+        margin: var(--wt-space-2) 0 0;
+      }
       .body {
         display: grid;
         gap: var(--wt-space-3);
@@ -83,13 +144,19 @@ export class VenuePaymentsPanel extends LitElement {
   ];
   @property({ attribute: false }) api!: DashboardApi;
   @property({ attribute: false }) onConnectionFailure?: VenueConnectionFailure;
+  @property({ attribute: false }) canConfigure = false;
   @state() private draft?: TipsDraft;
+  @state() private sharing?: TipSharing | null;
   @state() private latest?: PaymentSettingsView;
   @state() private saving = false;
   @state() private readError: { error: unknown } | null = null;
   @state() private saveError = "";
   @state() private fieldError?: { field: string; code: string };
   readonly #feedback = new FormFeedback(this);
+  @state() private editor?: { department: Department; choice: TipChoice | null; error: string };
+  #departmentScope?: DraftScope<TipChoice | null>;
+  #beforeClose?: (reason: LeaveReason) => Promise<boolean>;
+  #initialChoice: TipChoice | null = null;
   #read!: PaymentSettingsView;
   #scope?: DraftScope<TipsDraft>;
   #generation = 0;
@@ -111,7 +178,15 @@ export class VenuePaymentsPanel extends LitElement {
 
   #watch(): Promise<void> {
     return this.#queries
-      .watch("getPaymentSettings", [], (view) => this.#received(view))
+      .watchSent(
+        "getPaymentSettings",
+        [],
+        (read) => Promise.all([read(), this.canConfigure ? this.api.tipSharing() : undefined]),
+        ([view, sharing]) => {
+          if (!this.saving && !this.editor && !this.#scope?.isDirty()) this.sharing = sharing;
+          this.#received(view);
+        },
+      )
       .catch(() => {});
   }
 
@@ -128,6 +203,7 @@ export class VenuePaymentsPanel extends LitElement {
 
   override disconnectedCallback(): void {
     this.#generation++;
+    this.#closeDepartment();
     this.#scope?.dispose();
     this.#scope = undefined;
     this.latest = this.draft = undefined;
@@ -146,7 +222,10 @@ export class VenuePaymentsPanel extends LitElement {
 
   #resetDraft(view: PaymentSettingsView): void {
     this.#read = view;
+    this.#initialChoice =
+      this.sharing?.departments.length === 1 ? this.sharing.departments[0]!.choice : null;
     this.draft = {
+      choice: this.#initialChoice,
       tipsEnabled: view.tipsEnabled,
       tipRates: rateSlots.map((i) => view.tipRates[i] ?? ""),
     };
@@ -156,7 +235,9 @@ export class VenuePaymentsPanel extends LitElement {
         current: () => this.draft!,
         snapshot: (draft) => draft,
         equal: (a, b) =>
-          a.tipsEnabled === b.tipsEnabled && (!a.tipsEnabled || sameSlots(a.tipRates, b.tipRates)),
+          sameChoice(a.choice, b.choice) &&
+          a.tipsEnabled === b.tipsEnabled &&
+          (!a.tipsEnabled || sameSlots(a.tipRates, b.tipRates)),
         restore: (draft) => {
           this.draft = draft;
           this.#clearErrors();
@@ -181,7 +262,7 @@ export class VenuePaymentsPanel extends LitElement {
     if (!this.#scope?.isDirty() && this.latest) this.#resetDraft(this.latest);
   }
 
-  #refuseRate(field: string, code: string): void {
+  #refuseField(field: string, code: string): void {
     this.fieldError = { field, code };
     this.#feedback.newRefusal(field);
     void this.#feedback.focus(this.renderRoot);
@@ -196,12 +277,30 @@ export class VenuePaymentsPanel extends LitElement {
       : null;
     const parsed = rates === null ? null : parseSuggestedTipRates(rates);
     if (parsed?.ok === false) {
-      this.#refuseRate(fieldName(parsed.index ?? 0), parsed.code);
+      this.#refuseField(fieldName(parsed.index ?? 0), parsed.code);
       return;
     }
+    const choice = draft.choice;
+    let changeChoice = sameChoice(choice, this.#initialChoice) ? null : choice;
+    if (changeChoice && !this.#validChoice(changeChoice)) return;
     this.saving = true;
     const generation = this.#generation;
     try {
+      if (changeChoice) {
+        const department = this.sharing!.departments[0]!;
+        const savedChoice = await this.api.saveTipSharing({
+          departmentId: department.id,
+          original: this.#initialChoice,
+          ...changeChoice,
+        });
+        if (generation !== this.#generation) return;
+        changeChoice = null;
+        this.#savedChoice(department, savedChoice);
+        this.#resetDraft(this.#read);
+        this.draft = { ...draft, choice: savedChoice };
+        this.#scope?.changed();
+        if (!this.dirty) return;
+      }
       const saved = await this.api.savePaymentSettings({
         ...(rates === null ? { tipsEnabled: false } : { tipsEnabled: true, tipRates: rates }),
         revision: this.#read.revision,
@@ -214,12 +313,14 @@ export class VenuePaymentsPanel extends LitElement {
       if (generation !== this.#generation) return;
       const code = codeOf(error);
       const field = fieldOf(error);
+      if (changeChoice && this.#choiceRefusal(error)) return;
       if (draft.tipsEnabled && rateSlots.some((i) => fieldName(i) === field)) {
-        this.#refuseRate(field, code);
+        this.#refuseField(field, code);
         return;
       }
       this.saveError = code;
       if (code === "settings.out_of_date") {
+        if (changeChoice) return await this.#refreshSharing();
         try {
           const editedRates = draft.tipRates.some(
             (rate, index) => rate !== (this.#read.tipRates[index] ?? ""),
@@ -228,7 +329,11 @@ export class VenuePaymentsPanel extends LitElement {
           if (generation !== this.#generation) return;
           this.#received(view);
           this.#resetDraft(this.latest!);
-          this.draft = { ...draft, tipRates: editedRates ? draft.tipRates : this.draft!.tipRates };
+          this.draft = {
+            ...draft,
+            choice: this.#initialChoice,
+            tipRates: editedRates ? draft.tipRates : this.draft!.tipRates,
+          };
           this.#scope?.changed();
           this.saveError = "venue_settings.payments_refreshed";
         } catch (refreshError) {
@@ -255,7 +360,9 @@ export class VenuePaymentsPanel extends LitElement {
   }
 
   private renderRates(draft: TipsDraft) {
-    const error = this.fieldError;
+    const error = rateSlots.some((i) => fieldName(i) === this.fieldError?.field)
+      ? this.fieldError
+      : undefined;
     return html`<div
       class="suggested-tips"
       role="group"
@@ -304,6 +411,236 @@ export class VenuePaymentsPanel extends LitElement {
     </div>`;
   }
 
+  #choiceRefusal(error: unknown) {
+    const field = fieldOf(error);
+    if (field !== "personIds" && field !== "from") return false;
+    this.#refuseField(field, codeOf(error));
+    return true;
+  }
+
+  #validChoice(choice: TipChoice) {
+    if (!choice.personIds.length) this.#refuseField("personIds", "venue_settings.tip_empty");
+    else if (!choice.from || choice.from > this.sharing!.today)
+      this.#refuseField("from", "venue_settings.tip_invalid_date");
+    else return true;
+    return false;
+  }
+
+  async #refreshSharing() {
+    const generation = this.#generation;
+    try {
+      const sharing = await this.api.tipSharing();
+      if (generation !== this.#generation) return;
+      this.#closeDepartment();
+      this.sharing = sharing;
+      const draft = this.draft!;
+      this.#resetDraft(this.#read);
+      this.draft = { ...draft, choice: this.#initialChoice };
+      this.#scope?.changed();
+      this.saveError = "venue_settings.payments_refreshed";
+    } catch (error) {
+      if (generation !== this.#generation) return;
+      if (this.editor) this.editor = { ...this.editor, error: codeMessage(codeOf(error)) };
+      else this.saveError = codeOf(error);
+    }
+  }
+
+  #savedChoice(department: Department, choice: TipChoice) {
+    const sharing = this.sharing!;
+    this.sharing = {
+      ...sharing,
+      departments: sharing.departments.map((d) => (d.id === department.id ? { ...d, choice } : d)),
+    };
+  }
+
+  #openDepartment(department: Department) {
+    if (this.saveError === "venue_settings.payments_refreshed") this.saveError = "";
+    this.editor = { department, choice: department.choice, error: "" };
+    const { scope, coordinator } = draftScopeFor<TipChoice | null>(this, {
+      id: department,
+      current: () => this.editor!.choice,
+      snapshot: (c) => c,
+      equal: sameChoice,
+      restore: () => this.#closeDepartment(),
+    });
+    this.#departmentScope = scope;
+    scope.commit(department.choice);
+    this.#beforeClose = async (reason) =>
+      !coordinator ||
+      (await coordinator.request({ scopes: [department], reason, proceed() {} })) === "proceeded";
+  }
+
+  #closeDepartment() {
+    this.#departmentScope?.dispose();
+    this.#departmentScope = undefined;
+    this.#beforeClose = undefined;
+    this.editor = undefined;
+    this.fieldError = undefined;
+  }
+
+  async #saveDepartment() {
+    const editor = this.editor;
+    if (!editor?.choice || this.saving || !this.#validChoice(editor.choice)) return;
+    this.saving = true;
+    try {
+      const savedChoice = await this.api.saveTipSharing({
+        departmentId: editor.department.id,
+        original: editor.department.choice,
+        ...editor.choice,
+      });
+      if (this.editor !== editor) return;
+      this.#savedChoice(editor.department, savedChoice);
+      this.#departmentScope?.commit(savedChoice);
+      this.renderRoot.querySelector("wt-modal")?.closeAfter("saved");
+    } catch (error) {
+      if (this.editor !== editor) return;
+      if (this.#choiceRefusal(error)) return;
+      if (codeOf(error) === "settings.out_of_date") return await this.#refreshSharing();
+      this.editor = { ...editor, error: codeMessage(codeOf(error)) };
+    } finally {
+      if (this.isConnected) this.saving = false;
+    }
+  }
+
+  private summary(choice: TipChoice | null) {
+    if (!choice) return t("venue_settings.tip_unset");
+    const count = choice.personIds.length;
+    const people =
+      count === 1
+        ? t("venue_settings.tip_one")
+        : fill("venue_settings.tip_count", { n: String(count) });
+    return t(`venue_settings.tip_${choice.method}`) + " · " + people;
+  }
+
+  private renderDepartments(sharing: TipSharing) {
+    const editor = this.editor;
+    const action = saveActionState(this.#departmentScope);
+    return html`<div class="sharing">
+      <strong>${t("venue_settings.tip_sharing")}</strong>
+      ${sharing.departments.map((d) => html`<wt-menu-row action chevron .label=${d.name} .value=${this.summary(d.choice)} ?disabled=${this.saving} @click=${() => this.#openDepartment(d)}></wt-menu-row>`)}
+      ${
+        editor
+          ? html`<wt-modal
+              size="compact"
+              .open=${true}
+              heading=${fill("venue_settings.tip_department", { department: editor.department.name })}
+              .dismissible=${!this.saving}
+              .beforeClose=${this.#beforeClose}
+              @wt-close=${(e: Event) => {
+                if (e.target === e.currentTarget) {
+                  e.stopPropagation();
+                  this.#closeDepartment();
+                }
+              }}
+            >
+              ${this.renderChoice(sharing, editor.choice, (choice) => {
+                this.editor = { ...editor, choice, error: "" };
+                this.fieldError = undefined;
+                this.#departmentScope?.changed();
+              })}
+              <wt-form-actions slot="footer" .error=${editor.error}>
+                <wt-button
+                  slot="cancel"
+                  ?disabled=${this.saving}
+                  @click=${() => void this.renderRoot.querySelector("wt-modal")?.requestClose("cancel")}
+                  >${t("action.cancel")}</wt-button
+                >
+                <wt-button
+                  variant=${action.variant}
+                  ?disabled=${action.unchanged || this.saving}
+                  ?loading=${this.saving}
+                  @click=${() => void this.#saveDepartment()}
+                  >${t("action.save")}</wt-button
+                >
+              </wt-form-actions>
+            </wt-modal>`
+          : nothing
+      }
+    </div>`;
+  }
+
+  private renderChoice(
+    sharing: TipSharing,
+    choice: TipChoice | null,
+    change: (next: TipChoice) => void,
+  ) {
+    const original = this.editor ? this.editor.department.choice : this.#initialChoice;
+    const changed = choice && !sameChoice(choice, original);
+    const from = changed ? choice.from : sharing.today;
+    const disabled = this.saving;
+    return html`<div class="tip-fields">
+      <div role="radiogroup" aria-label=${t("venue_settings.tip_sharing")}>
+        ${renderRadioChoices({
+          name: "tipMethod",
+          disabled,
+          selected: !choice ? "" : choice.method === "own" ? "own" : "shared",
+          choices: [
+            { value: "own", label: t("venue_settings.tip_own"), hint: "" },
+            { value: "shared", label: t("venue_settings.tip_shared"), hint: "" },
+          ],
+          onChoice: (value) =>
+            change({
+              method: value === "own" ? "own" : "hours",
+              from,
+              personIds: choice?.personIds ?? [],
+            }),
+        })}
+        ${
+          choice && choice.method !== "own"
+            ? html`<div class="tip-method">
+                <wt-segmented-control
+                  name="shares"
+                  label=${t("venue_settings.tip_shares")}
+                  ?disabled=${disabled}
+                  .value=${choice.method}
+                  .options=${[
+                    { value: "hours", label: t("venue_settings.tip_hours") },
+                    { value: "equal", label: t("venue_settings.tip_equal") },
+                  ]}
+                  @wt-change=${(e: CustomEvent<{ value: "hours" | "equal" }>) => change({ ...choice, from, method: e.detail.value })}
+                ></wt-segmented-control>
+              </div>`
+            : nothing
+        }
+      </div>
+      ${
+        choice
+          ? html`
+              <wt-combobox
+                name="personIds"
+                multiple
+                required
+                search="auto"
+                ?disabled=${disabled}
+                label=${t("venue_settings.tip_people")}
+                placeholder=${t("venue_settings.tip_nobody")}
+                searchPlaceholder=${t("categories.combobox_search")}
+                noResultsLabel=${t("categories.combobox_no_results")}
+                .options=${sharing.people.filter((p) => !p.pending || original?.personIds.includes(p.id)).map((p) => ({ value: p.id, label: p.displayName }))}
+                .values=${choice.personIds}
+                .error=${this.fieldError?.field === "personIds" ? (choice.personIds.length ? codeMessage(this.fieldError.code) : t("venue_settings.tip_empty")) : ""}
+                @wt-change=${(e: CustomEvent<{ values: string[] }>) => change({ ...choice, from, personIds: e.detail.values })}
+              ></wt-combobox>
+              ${
+                changed
+                  ? html`<wt-input
+                      name="from"
+                      type="date"
+                      required
+                      ?disabled=${disabled}
+                      label=${t("venue_settings.tip_from")}
+                      .value=${choice.from}
+                      .error=${this.fieldError?.field === "from" ? t(choice.from > sharing.today ? "venue_settings.tip_future" : "venue_settings.tip_invalid_date") : ""}
+                      @wt-change=${(e: CustomEvent<{ value: string }>) => change({ ...choice, from: e.detail.value })}
+                    ></wt-input>`
+                  : nothing
+              }
+            `
+          : nothing
+      }
+    </div>`;
+  }
+
   private renderActions() {
     const action = saveActionState(this.#scope);
     const error = this.saveError;
@@ -341,7 +678,21 @@ export class VenuePaymentsPanel extends LitElement {
                 @wt-change=${(event: CustomEvent<{ checked: boolean }>) => this.#change({ ...this.draft!, tipsEnabled: event.detail.checked })}
               ></wt-switch>
               ${this.draft.tipsEnabled ? this.renderRates(this.draft) : nothing}
+              ${
+                this.sharing === null
+                  ? html`<div class="sharing">
+                      <strong>${t("venue_settings.tip_sharing")}</strong>
+                      <p>${t("venue_settings.no_clock_in")}</p>
+                    </div>`
+                  : this.sharing?.departments.length === 1
+                    ? html`<div class="sharing">
+                        <strong>${t("venue_settings.tip_sharing")}</strong>
+                        ${this.renderChoice(this.sharing, this.draft.choice, (choice) => this.#change({ ...this.draft!, choice }))}
+                      </div>`
+                    : nothing
+              }
               ${this.renderActions()}
+              ${this.sharing && this.sharing.departments.length > 1 ? this.renderDepartments(this.sharing) : nothing}
             </div>`,
           })
     }`;
