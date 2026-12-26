@@ -117,8 +117,11 @@ are the audit's, taken on `a3be14ba4`; re-find them on current `main`.
   The regional cuts' local launches refused at Mailpit's absent Docker socket; their native setup
   component views and database/media checks do not qualify those live screens.
 - **A976 — remaining test-venue defaults.** Menu-period rule samples use English names.
-  The bill venue still has "Tarjetas SL" and Spanish dish names. The party venue still has
-  "Tarta", "TINTO" and "AGUA", and the fiscal fixture still has "Local principal".
+  The bill venue still has "Tarjetas SL", "Platos" and Spanish dish names including "Tarta".
+  The party venue still has "Visitas SL", "Tarta", "TINTO", "AGUA" and the customer names
+  "Hamburguesa de la casa", "Agua mineral", "Flan de huevo" and "Tarta de queso".
+  Both use "Restaurante" for the department operation description. The fiscal fixture still
+  has "Local principal".
   The shared bill and order venues use Anna, Administrator and Sophia for staff samples.
   The shared party venue uses Administrator, including station authorizer readbacks.
   Local receipt-language, receipt-guests, till-receipt, promotion-endpoint and till-reroute
