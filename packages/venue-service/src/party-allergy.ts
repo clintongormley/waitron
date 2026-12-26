@@ -538,10 +538,21 @@ export async function moveBillAllergies(
   into: AllergyMoveTarget,
   billId: string,
   operatorId: string,
+  newParty = false,
 ): Promise<void> {
   if (from === into) return;
   const source = await readPartyAllergy(tx, from);
   if (typeof into !== "string") return copyGuestsAndBillTicks(tx, source, into, [billId], 0);
+  if (newParty && source.answer === "none")
+    await tx
+      .update(parties)
+      .set({
+        allergyAnswer: "none",
+        allergyAnsweredByCustomer: source.changedBy === null,
+        allergyAnsweredBy: source.changedBy,
+        allergyAnsweredAt: source.changedAt,
+      })
+      .where(eq(parties.id, into));
   if (source.answer !== "allergies") return;
   const target = await readPartyAllergy(tx, into);
   await tx

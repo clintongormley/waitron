@@ -344,15 +344,12 @@ async function moveBillOnce(
   let result: MoveBillResult;
   let held: string[] = [];
   const moveAllergies = async (partyId: string) => {
-    if (source !== null)
-      await VENUE_SERVICE.moveBillAllergies(tx, source.id, partyId, billId, options.operatorId);
+    const { operatorId } = options;
+    const newParty = destination.kind === "free";
+    const order = { orderId: billId, newParty };
+    if (source === null) await VENUE_SERVICE.mergePartyAllergies(tx, order, partyId, operatorId);
     else
-      await VENUE_SERVICE.mergePartyAllergies(
-        tx,
-        { orderId: billId, newParty: destination.kind === "free" },
-        partyId,
-        options.operatorId,
-      );
+      await VENUE_SERVICE.moveBillAllergies(tx, source.id, partyId, billId, operatorId, newParty);
   };
   const recordAllergy = async (partyId: string) => {
     if (options.allergy === undefined) return;

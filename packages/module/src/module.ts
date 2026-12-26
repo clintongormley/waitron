@@ -1154,6 +1154,8 @@ export interface VenueServiceContribution {
     into: AllergyMoveTarget,
     billId: string,
     operatorId: string,
+    /** `into` was opened by this move: it takes a "none" answer too, with who gave it and when. */
+    newParty?: boolean,
   ): Promise<void>;
   splitPartyAllergies(
     tx: Transaction,

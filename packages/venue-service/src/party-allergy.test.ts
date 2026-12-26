@@ -892,7 +892,7 @@ it("moving a bill copies guests without replacing the destination and moves only
 });
 
 it.each(["unanswered", "none", "same party"] as const)(
-  "a bill move keeps allergy snapshots unchanged for %s",
+  "a bill move to a party already seated keeps allergy snapshots unchanged for %s",
   async (kind) => {
     const [other] = await suite.db.insert(parties).values({ openedBy: actor }).returning();
     const lineId = await workingLine();
