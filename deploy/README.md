@@ -70,6 +70,8 @@ reports its own commit below. The installer pulls the app, print agent and tunne
 GHCR, along with the practice inbox image from Docker Hub when enabled. It starts the box once
 the images are available.
 
+On Debian, also [turn on Debian's own fixes](#debians-fixes-on-a-box-installed-by-hand).
+
 For a fresh development installation or a development `--reset install`, unless the copy you ran is inside a git checkout, `install` fetches
 `deploy/waitron.sh` itself from the ref you are installing and compares it with the copy you ran.
 When there is a `.git` in the copy's folder or a folder above it, `install` says so on stderr and
@@ -701,16 +703,27 @@ the two modes forever, so do not "simplify" it.
 
 ## Debian's fixes on a box installed by hand
 
-On a Debian box that you installed by hand, run this once. It turns on Debian's daily fixes; the
-last line should print `"1"`:
+`waitron.sh install` does not turn on Debian's own security fixes. On a Debian box that you
+installed by hand, run this once to have Debian install them daily, even if
+`/etc/apt/apt.conf.d/20auto-upgrades` switches them off:
 
 ```bash
 sudo apt-get update && sudo apt-get install -y unattended-upgrades
+printf '%s\n' 'APT::Periodic::Update-Package-Lists "1";' 'APT::Periodic::Unattended-Upgrade "1";' |
+  sudo tee /etc/apt/apt.conf.d/99-daily-fixes
 apt-config dump APT::Periodic::Unattended-Upgrade
 ```
 
-These fixes do not restart the box or update Docker. Restart the box once a month while the venue
-is closed, with `sudo systemctl reboot`. To move to Debian 14, reinstall the box.
+The last line should print `APT::Periodic::Unattended-Upgrade "1";`.
+
+By default these fixes do not restart the box, and a new Debian kernel is used only after a
+restart. So restart the box once a month while the venue is closed, with `sudo systemctl reboot`.
+They do not update the Docker that `waitron.sh` installs, because it comes from Docker's own
+repository.
+
+To move to Debian 14, you reinstall the box, which erases its disk. First copy a backup off the box
+and have its master key ready. Then reinstall the box and
+[restore the backup](../docs/operations/hour-recovery.md).
 
 ## Switching Bookings
 

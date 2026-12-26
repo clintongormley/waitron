@@ -385,7 +385,7 @@ jobs:
           docker exec "$agent" test -s /app/third-party/npm/print-agent/print-agent.js.NOTICES.txt
           docker exec "$agent" grep -q '@hono/node-server' /app/third-party/npm/print-agent/print-agent.js.NOTICES.txt
 
-      # The build's own `litestream version` ran in the full node:26 stage as root. This runs the copy
+      # The build's own `litestream version` ran in the full Node image as root. This runs the copy
       # the slim runtime carries, found on PATH the way the server's default finds it, as the user
       # the server runs as. The boot above configures no bucket, so the server never started it.
       - name: The image carries the pinned Litestream, runnable by the app user
@@ -402,7 +402,7 @@ jobs:
             && grep -q "^## Litestream" /app/third-party/README.md'
           docker exec "$app" grep -qx "Litestream version: $pinned" /app/third-party/litestream/NOTICES.txt
 
-      # The build's own `versitygw --version` ran in the full node:26 stage as root. This runs the copy
+      # The build's own `versitygw --version` ran in the full Node image as root. This runs the copy
       # the slim runtime carries, as the user the server runs as.
       - name: The image carries the pinned versitygw, runnable by the app user
         run: |

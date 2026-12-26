@@ -52,7 +52,7 @@ RUN pnpm --filter @waitron/server build \
 # sharp stays out of every server bundle (`--external:sharp`): its native addon and the libvips
 # library the addon loads cannot be bundled. This gathers sharp and what it loads at run time into
 # one plain directory, following pnpm's links, for the runtime stage to put beside the bundle. pnpm
-# also installs the musl builds; node:26-slim is glibc, so they are dropped. The last line fails the
+# also installs the musl builds; the slim image is glibc, so they are dropped. The last line fails the
 # build when no linux glibc build of the addon or of libvips was gathered, for any architecture;
 # image-smoke's sharp step is what loads sharp in the built image.
 RUN set -eux; \

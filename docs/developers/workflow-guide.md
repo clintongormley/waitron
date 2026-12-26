@@ -203,6 +203,9 @@ What still needs a person:
   dependabot-core's `update_checker.rb` and `semver_grouping_rules.rb`, 2026-12-26; not run). To stay
   on 26, comment `@dependabot ignore this major version`. `scripts/deploy-image-env.test.ts` fails on
   any major but 26, so moving to 27 is a deliberate change.
+- **Dependabot reports new Node versions only.** When the image is rebuilt with Debian's fixes under
+  the same Node version, its name does not change and nothing tells us; the next release takes the
+  rebuild. Land a Node pull request promptly: until then, releases are built on the older version.
 - **An alert whose fixed version no allowed release of its parent accepts gets no Dependabot
   PR.** Its security-update job fails with `security_update_not_possible`, as the `qs` one did on
   2026-09-27: `typed-rest-client` 2.3.1 pins `qs` 6.15.1 exactly, and `@stryker-mutator/core`

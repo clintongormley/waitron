@@ -4280,7 +4280,7 @@ SQLite was built with STAT4:
 docker run --rm --pull always "$(sed -n 's/^FROM \(.*\) AS runtime$/\1/p' deploy/Dockerfile)" node -e 'const {DatabaseSync}=require("node:sqlite");const d=new DatabaseSync(":memory:");console.log(process.version,d.prepare("select sqlite_version() v").get().v,d.prepare("select count(*) n from pragma_compile_options where compile_options = '"'"'ENABLE_STAT4'"'"'").get().n)'
 ```
 
-On 10 November 2026 it printed `v26.13.0 3.54.0 0` (image digest `sha256:5adad64f9a1f…`), and the same script under Homebrew's Node on
+On 10 November 2026, run on `node:26-slim`, the base at the time, it printed `v26.13.0 3.54.0 0` (image digest `sha256:5adad64f9a1f…`), and the same script under Homebrew's Node on
 macOS printed `v26.13.0 3.54.1 1`. The bench server matched the box image's base that day.
 
 ### When the bench runs
@@ -4371,7 +4371,9 @@ public repository by its sha. As written, the script:
    hour), copying back what exists;
 4. builds and measures inside `node:26-slim` with its hostname fixed as `waitron-bench`, because
    `bench measure` records the hostname and `bench compare` refuses two results whose machines
-   differ; it prints the latest day line every three minutes;
+   differ; that name follows the newest Node 26, so before reading a result as the box's, compare
+   its Node, SQLite and STAT4 with what the `docker run` command above prints for the box image. The
+   script prints the latest day line every three minutes;
 5. copies `volume.json`, `request-timings.jsonl`, each measure result and its log, the compare
    table (with `--measures 2` or more), the logs and `run.json` into a new folder,
    `<results>/<UTC start>-<first 10 characters of the commit>-<days>d/` (for example
