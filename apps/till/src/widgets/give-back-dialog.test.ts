@@ -1600,6 +1600,70 @@ describe("Refund method", () => {
     expect(api.previewGiveBack.mock.lastCall![1]).toMatchObject({ way: "cash", cashInstead: true });
   });
 
+  it.each(["first", "deposit", "drawer"])(
+    "Cash for a card deposit or limited by a missing drawer: %s",
+    async (mode) => {
+      const first = mode === "first";
+      const blocked = mode === "drawer";
+      const cash = first ? "49.50" : "15.00";
+      const card = blocked ? "25.00" : "22.00";
+      const amount = first ? "71.50" : blocked ? "40.00" : card;
+      const wait = first
+        ? { code: "invoice_correction.own_money_left", params: { money: cash } }
+        : null;
+      const own = mode === "deposit" ? [] : [{ ...CASH, moneyLeft: cash }];
+      const api = withView({
+        ways: [
+          ...own,
+          {
+            ...CARD,
+            extraLeft: "0.00",
+            moneyLeft: card,
+            reason: wait,
+            cashInstead: {
+              available: !first && !blocked,
+              reason: blocked ? { code: "drawer.no_printer" } : wait,
+            },
+          },
+        ],
+        refundDestinations: {
+          dishes: [],
+          extra: [],
+          goodwill: [
+            ...own.map(({ way }) => ({ way, maximum: cash, available: true, reason: null })),
+            { way: CARD.way, maximum: card, available: !first, reason: wait },
+          ],
+        },
+      });
+      const { el } = await mount(api);
+      await choose(el, "goodwill");
+      await reason(el, "complaint");
+      await type(el, amount);
+      await openRefundMethod(el);
+      expect(way(el, "cash")).toMatchObject({
+        selected: true,
+        disabled: false,
+        hint: "up to €" + (own.length ? cash : card),
+      });
+      expect(text(root(el)).split(t("refund_payout.no_drawer")).length - 1).toBe(blocked ? 1 : 0);
+      if (blocked) {
+        expect(way(el, CARD.way)).toMatchObject({ disabled: false, hint: "up to €25.00" });
+        return;
+      }
+      await vi.waitFor(() => expect(submit(el).disabled).toBe(false));
+      submit(el).click();
+      await vi.waitFor(() => expect(api.giveBack).toHaveBeenCalledOnce());
+      const request = {
+        purpose: "goodwill",
+        amount,
+        extra: "0.00",
+        ...(first ? { way: "cash" } : { way: CARD.way, cashInstead: true }),
+      };
+      expect(api.previewGiveBack.mock.lastCall![1]).toEqual(request);
+      expect(api.giveBack.mock.lastCall![1].request).toEqual(request);
+    },
+  );
+
   it("uses plain cash for a deposit after the receipt payments are exhausted", async () => {
     const api = withView({
       ways: [CASH],

@@ -1,12 +1,6 @@
 import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import {
-  compareDecimal,
-  decimal,
-  formatMoney,
-  subtractDecimal,
-  sumDecimals,
-} from "@waitron/shared";
+import { compareDecimal, decimal, formatMoney, subtractDecimal } from "@waitron/shared";
 import { UPRIGHT_PHONE } from "./chooser-styles.js";
 import { baseStyles, MediaQueryController, wayLines, type RefundWayRow } from "@waitron/ui";
 import "./supervisor-override-dialog.js";
@@ -66,7 +60,7 @@ import {
 } from "../state/tender-refund.js";
 import { refusalOf } from "../state/bill-payment.js";
 import { refundMethodName } from "./give-back-lines.js";
-import { cashPayoutRefusal, refundText } from "./refund-payout.js";
+import { cashPayoutRefusal, limitedCash, refundText } from "./refund-payout.js";
 import { ignoreEarlyPress } from "./reason-steps.js";
 
 export type GiveBackUnderWayApi = Pick<
@@ -648,27 +642,13 @@ export class TillGiveBackUnderWay extends LitElement {
   }
   @state() private selectedWay = "";
   #payout(left: string) {
-    const { now, held: deferred } = cashNow(this.tenders);
-    let held = deferred;
-    // Combined Cash can draw only on the receipt. Deposits use the plain cash route.
-    const amounts = [decimal(now)];
-    if (this.lostCard === null) {
-      for (const row of this.tenders) {
-        if (row.returned) continue;
-        if (row.method !== "card" || row.saleId !== undefined || !positive(row.appliedRemaining))
-          continue;
-        if (row.cashInsteadBlocked) {
-          held = { amount: row.appliedRemaining, reason: { code: "drawer.no_printer" } };
-          break;
-        }
-        if (row.pendingRefundId !== null || row.waiting) break;
-        amounts.push(decimal(row.appliedRemaining));
-      }
-    }
-    const available = sumDecimals(amounts);
+    const cash = cashNow(this.tenders, this.lostCard === null);
+    const { now, held, available } = cash;
     const allowed = refundMethodAllowed({ method: "cash", manual: false }, this.capabilities);
     const saved = this.#savedCash();
-    const cashInstead = saved === null ? amounts.length > 1 || undefined : saved.cashInstead;
+    const cashInstead = saved === null ? cash.combined || undefined : saved.cashInstead;
+    const tenderId = saved ? saved.tenderId : cash.tenderId;
+    const source = tenderId ? { tenderId } : cashInstead && { cashInstead };
     const amount =
       saved?.amount ??
       (positive(left) && positive(available) && allowed ? least(left, available) : null);
@@ -690,9 +670,9 @@ export class TillGiveBackUnderWay extends LitElement {
         },
         send: () =>
           void this.#run(
-            this.#giveCash(saved ?? { amount: amount!, ...(cashInstead && { cashInstead }) }),
+            this.#giveCash(saved ?? { amount: amount!, ...source }),
             "give_back.uw_unknown",
-            cashInstead,
+            tenderId ? true : cashInstead,
           ),
       });
     }
@@ -739,7 +719,12 @@ export class TillGiveBackUnderWay extends LitElement {
         ${
           rows.length === 0
             ? nothing
-            : wayLines(rows, selected?.id ?? "", currentLocale(), { busy: this.busy || barred })
+            : wayLines(rows, selected?.id ?? "", currentLocale(), {
+                busy: this.busy || barred,
+                afterCash: limitedCash(
+                  amount !== null && held?.reason.code === "drawer.no_printer",
+                ),
+              })
         }
       `,
     };

@@ -147,23 +147,29 @@ describe("Give money back on the table's ticket that took a deposit off", () => 
     });
   });
 
-  it.each(["resumed", "new"])("returns the card deposit in cash on a %s refund", async (mode) => {
-    const { saleId, advanceId } = await exampleTable("card");
-    const tenderId = await tenderOf(advanceId);
-    const first = await press(
-      saleId,
-      await pressBody(
+  it.each(["resumed", "partial", "new"])(
+    "returns the card deposit in cash on a %s refund",
+    async (mode) => {
+      const { saleId, advanceId } = await exampleTable("card");
+      const tenderId = await tenderOf(advanceId);
+      const resumed = mode !== "new";
+      const body = await pressBody(
         saleId,
-        mode === "resumed" ? "71.50" : "49.50",
+        resumed ? "71.50" : "49.50",
         "cash",
-        mode === "resumed" ? {} : { cashInstead: true },
-      ),
-    );
-    expect(first.status, JSON.stringify(first.json)).toBe(200);
-    expect(await refundsOf(saleId)).toEqual([{ appliedAmount: 4950, state: "completed" }]);
-    expect(await refundsOf(advanceId)).toEqual([]);
-    const second =
-      mode === "resumed"
+        resumed ? {} : { cashInstead: true },
+      );
+      const first = await press(saleId, body);
+      expect(first.status, JSON.stringify(first.json)).toBe(200);
+      if (resumed) {
+        expect(first.json).toMatchObject({ underWay: { left: "22.00", moneyBack: "49.50" } });
+        expectRepeated(await press(saleId, body), first);
+      }
+      expect(await refundsOf(saleId)).toEqual([{ appliedAmount: 4950, state: "completed" }]);
+      expect(await refundsOf(advanceId)).toEqual([]);
+      const partial = mode === "partial";
+      if (partial) await depositCardRefund(saleId, advanceId, "5.50");
+      const second = resumed
         ? await send(
             venue().app,
             venue().cookie,
@@ -171,15 +177,21 @@ describe("Give money back on the table's ticket that took a deposit off", () => 
             `/api/invoice-corrections/${(await openCorrectionOf(saleId)).id}/cash`,
             {
               submissionId: randomUUID(),
-              amount: "22.00",
+              amount: partial ? "16.50" : "22.00",
               tenderId,
               override: { personId: venue().adminId, pin: "1234" },
             },
           )
         : await press(saleId, await pressBody(saleId, "22.00", tenderId, { cashInstead: true }));
-    expect(second.status, JSON.stringify(second.json)).toBe(200);
-    expect(await refundsOf(advanceId)).toEqual([{ appliedAmount: 2200, state: "completed" }]);
-  });
+      expect(second.status, JSON.stringify(second.json)).toBe(200);
+      const paid = [...(await refundsOf(saleId)), ...(await refundsOf(advanceId))];
+      expect(paid.map((row) => row.appliedAmount).sort((a, b) => a - b)).toEqual(
+        partial ? [550, 1650, 4950] : [2200, 4950],
+      );
+      expect(paid.every((row) => row.state === "completed")).toBe(true);
+      expect(paid.reduce((sum, row) => sum + row.appliedAmount, 0)).toBe(7150);
+    },
+  );
 
   it("limits the combined Cash choice to the receipt without its deposit", async () => {
     const { saleId } = await exampleTable("cash");
