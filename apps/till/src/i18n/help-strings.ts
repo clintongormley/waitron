@@ -201,9 +201,9 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
     "help.floor.needs_moving":
       "Ezin da inor mahai honetan eseri hau erabaki arte. «Utzi hemen» sakatuta mahaia dagoen lekuan geratzen da hurrengo banaketara arte eta berehala erabil daiteke.",
     "help.more.profile":
-      "Gailu hau baimendutako beste profil batera aldatzen du. Lehenik, utzi zain edo hustu uneko eskaera.",
+      "Gailu hau baimendutako beste profil batera aldatzen du. Lehenik, aparkatu edo hustu uneko eskaera.",
     "help.more.equipment":
-      "Aukeratu gailu honek non inprimatzen dituen tiketak, ordainagiriak eta fakturak, zein txartel-irakurgailu erabiltzen duen eta zein kutxa-tiradera irekitzen duen. Hautatu bakoitza zerrendan. Inprimagailuaren edo txartel-irakurgailuaren eranskailua ere eskanea dezakezu.",
+      "Aukeratu gailu honek non inprimatzen dituen tiketak, ordainagiriak eta fakturak, zein txartel-irakurgailu erabiltzen duen eta zein diru-tiradera irekitzen duen. Hautatu bakoitza zerrendan. Inprimagailuaren edo txartel-irakurgailuaren eranskailua ere eskanea dezakezu.",
     "help.more.transfers":
       "Beste sail bati uneko kontua hartzeko eskatzen dio eta beste sailek bidalitako kontuak erakusten dizkizu, onartu edo bazter ditzazun. Zure sailak du kontuaren ardura besteak onartu arte.",
     "help.menu.dishes":

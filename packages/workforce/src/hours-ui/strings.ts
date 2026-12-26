@@ -820,7 +820,7 @@ export const hoursViewBasque: Record<keyof typeof hoursViewEnglish, string> = {
   "hours.mine": "Nire orduak",
   "hours.day_back": "Nire orduak",
   "hours.asked_to_add_time": "Hau gehitzeko eskatu duzu ({entry}):",
-  "hours.asked_to_change_time": "Hau aldatzeko eskatu duzu ({entry}):",
+  "hours.asked_to_change_time": "Hau eskatu duzu ordu berri gisa ({entry}):",
   "hours.quoted_reason": "«{reason}»",
   "hours.sent_to_managers": "Arduradunei bidalita ({time}).",
   "hours.added_by_waitron": "Waitronek gehituta",

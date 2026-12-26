@@ -50,5 +50,17 @@ const gl: BookingPaymentWords = {
   "payment.state_on_bill": "Usouse nunha conta",
 };
 
+const eu: BookingPaymentWords = {
+  "payment.receipt": "Tiketa",
+  "payment.full_invoice": "Faktura osoa",
+  "payment.line": line,
+  "payment.purpose_deposit": "Bermea",
+  "payment.purpose_advance": "Aurrerakina",
+  "payment.state_kept": "Jatetxeak mantendu du",
+  "payment.state_given_back": "Eskudirutan itzulita · {date}",
+  "payment.state_on_table_bill": "Mahai honen kontuan erabilita: {table}",
+  "payment.state_on_bill": "Kontu batean erabilita",
+};
+
 /** Valencian has no forms of its own for these words, so it shares Catalan's. */
-export const bookingPaymentWords = { en, es, ca, gl };
+export const bookingPaymentWords = { en, es, ca, gl, eu };

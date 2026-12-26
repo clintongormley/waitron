@@ -35,7 +35,8 @@ it.each([
   ["ca-ES", "ca"],
   ["ca-ES-valencia", "ca"],
   ["gl-ES", "gl"],
-  ["eu-ES", "en"],
+  ["eu-ES", "eu"],
+  ["fr-FR", "en"],
 ] as const)("words it in %s with its %s words", (locale, language) => {
   const said = bookingPaymentWords[language];
   expect(lines(deposit, locale)[0]).toContain(
@@ -60,4 +61,11 @@ it.each<[Partial<BookingPaymentFacts>, string]>([
     "Advance payment: Full invoice S/4 · €40.00 · 7 Dec 2026",
     state,
   ]);
+});
+
+it("identifies a deposit and an advance in the Basque booking preview", () => {
+  expect(lines(deposit, "eu-ES")[0]).toContain("Bermea: Tiketa S/4");
+  expect(lines({ ...deposit, purpose: "advance" }, "eu-ES")[0]).toContain(
+    "Aurrerakina: Tiketa S/4",
+  );
 });

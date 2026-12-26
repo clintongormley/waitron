@@ -194,7 +194,7 @@ export function billMoneyWords(locale: string) {
         "give_back.amount": "Itzultzekoa",
         "give_back.way_terminal": "Beste datafonoan",
         "give_back.change_amount": "Zenbateko hau ezin da horrela itzuli.",
-        "give_back.uw_left": "Oraindik {amount} falta da itzultzeko.",
+        "give_back.uw_left": "Oraindik {amount} falta dira itzultzeko.",
         "give_back.terminal_heading": "Itzuli dirua beste datafonoan",
         "give_back.terminal_explain":
           "Txartel honekin beste datafono batean kobratu zen. Waitronek ezin du dirua bere kabuz itzuli. Itzuli orain {amount} datafono hartan eta gero berretsi hemen.",
@@ -310,7 +310,7 @@ export const billSettlementMessages = {
     "gl-ES": "Nesta conta non se pagou nada de máis.",
   },
   "bill.overpaid_changed": {
-    "eu-ES": "Kontu honetan soberan ordaindutako zenbatekoa aldatu da.",
+    "eu-ES": "Kontu honetan gehiegi ordaindutako zenbatekoa aldatu da.",
     en: "What this bill was paid over its total has changed.",
     es: "Lo pagado de más en esta cuenta ha cambiado.",
     "ca-ES": "L’import pagat de més ha canviat.",
@@ -328,7 +328,7 @@ export const billSettlementMessages = {
   },
   "tender.refund_in_progress": {
     "eu-ES":
-      "Ordainketa honetako txartel-itzulketa bat txartel-enpresaren erantzunaren zain dago oraindik.",
+      "Ordainketa honetako txartel bidezko itzulketa bat txartel-enpresaren erantzunaren zain dago oraindik.",
     en: "A card refund of this payment is still waiting for the card company's answer.",
     es: "Una devolución a tarjeta de este pago aún espera la respuesta de la compañía de la tarjeta.",
     "ca-ES":

@@ -24,22 +24,22 @@ export const basquePay = {
   "bill_pay.quiet_edit_tip": "Aldatu eskupekoa",
   "bill_pay.way": "Nola ordainduko da?",
   "bill_pay.way_whole": "Kontu osoa",
-  "bill_pay.way_items": "Elementuak",
+  "bill_pay.way_items": "Platerak",
   "bill_pay.way_contribution": "Zenbateko bat",
   "bill_pay.amount_question": "Zenbat ordainduko du mahaikide honek?",
   "bill_pay.amount_remainder": "Ondoren ordaintzeko geratuko dena",
   "bill_pay.amount_part_payment": "Ordainketa partziala",
   "bill_pay.amount_separate_invoice": "Faktura bereizia",
-  "bill_pay.amount_separate_receipt": "Tiketa bereizita",
+  "bill_pay.amount_separate_receipt": "Tiket bereizia",
   "bill_pay.amount_subtitle": "{bill} · {amount} ordaintzeko",
   "bill_pay.way_share": "Banatu zati berdinetan",
   "bill_pay.share_back": "Banatu zati berdinetan",
-  "bill_pay.way_whole_hint": "Ordaindu falta dena",
+  "bill_pay.way_whole_hint": "Kobratu falta dena",
   "bill_pay.items": "Ordaindu beharreko elementuak",
-  "bill_pay.items_question": "Ukitu mahaikide honek ordainduko dituen platerak",
+  "bill_pay.items_question": "Sakatu mahaikide honek ordainduko dituen platerak",
   "bill_pay.items_select": "Aukeratu platerak",
-  "bill_pay.items_one": "Ordaindu plater bat",
-  "bill_pay.items_many": "Ordaindu {count} plater",
+  "bill_pay.items_one": "Kobratu plater bat",
+  "bill_pay.items_many": "Kobratu {count} plater",
   "bill_pay.items_review": "Ordainduko dituen platerak",
   "bill_pay.items_breakdown": "Platerak: {amount} + eskupekoa: {tip}",
   "bill_pay.items_none": "Kontu honetan ez dago ezer aukeratzeko.",
@@ -50,7 +50,7 @@ export const basquePay = {
   "bill_pay.items_barred_counter_prepay":
     "Prestatu aurretik ordaintzen den eremu bateko mostradoreko eskaerak ordainketa hauek onartzen ditu: «Zenbateko bat», «Banatu zati berdinetan» edo «Kontu osoa».",
   "bill_pay.items_barred_found":
-    "«Elementuak» ez dago erabilgarri «Bilatu kontu edo tiket bat» atalean.",
+    "«Platerak» ez dago erabilgarri «Bilatu kontu edo tiket bat» atalean.",
   "bill_pay.items_required": "Aukeratu gutxienez elementu bat.",
   "bill_pay.paying_portions": "Ordainduko dituen zatiak",
   "bill_pay.amount": "Zenbatekoa",
@@ -80,7 +80,7 @@ export const basquePay = {
     "Txartel bidezko ordainketa bat abian da kontu honetan. Beste bat kobratu?",
   "bill_pay.card_in_progress_take": "Kobratu beste bat",
   "bill_pay.close": "Itxi",
-  "bill_pay.applied": "Kontutik kendutakoa",
+  "bill_pay.applied": "Kontuan ordaindutakoa",
   "bill_pay.change": "Eman beharreko atzerakoa",
   "bill_pay.remove_tip": "Kendu eskupekoa",
   "bill_pay.charged": "Txartelean kobratutakoa",
@@ -92,7 +92,7 @@ export const basquePay = {
   "bill_pay.waiting_since": "Zain daraman denbora: {time}",
   "bill_pay.retry": "Saiatu berriro",
   "bill_pay.taken": "Ordainketa kobratu da.",
-  "bill_pay.taken_change": "Ordainketa kobratu da. Itzuli {amount} atzerako gisa.",
+  "bill_pay.taken_change": "Ordainketa kobratu da. Eman {amount} atzerako gisa.",
   "bill_pay.taken_on_reader": "{amount} txartelarekin · {reader}",
   "bill_pay.next": "Kobratu hurrengoari",
   "bill_pay.next_share": "Kobratu hurrengoari ({n}/{m})",
@@ -129,9 +129,9 @@ export const basquePay = {
   "bill_pay.items_set_menu_dish":
     "Deskontua dela eta, «{dishName}» platera bere menuarekin batera bakarrik ordain daiteke.",
   "bill_pay.items_own_bill_printed":
-    "Lehendik dagoen tiketa baliogabetu eta kontua berriro irekiko da.",
+    "Lehendik dagoen tiketa zuzendu eta kontua berriro irekiko da.",
   "bill_pay.items_own_bill_printed_full":
-    "Bezero honen faktura baliogabetu eta kontua berriro irekiko da: {customer}.",
+    "Bezero honen faktura zuzendu eta kontua berriro irekiko da: {customer}.",
   "bill_pay.items_invoice_save": "Erabili ordainketa honetarako",
   "bill_pay.items_recipient_invalid": "Faktura oso honetarako bezeroaren datuek ez dute balio.",
   "bill_pay.card_declined": "Txartela ukatu da.",
@@ -184,8 +184,8 @@ export const basquePay = {
   "bill_pay.take_off_more_than_owed":
     "Erreserbaren ordainketa ({advances}) kontu honetan ordaintzeko falta dena ({owed}) baino handiagoa da.",
   "bill_pay.take_off_stop": "Gelditu",
-  "bill_pay.keep": "Gorde aldea",
-  "bill_pay.keep_title": "Gorde aldea",
+  "bill_pay.keep": "Mantendu aldea",
+  "bill_pay.keep_title": "Mantendu aldea",
   "bill_pay.keep_question":
     "Kontu hau {zero} izango da eta orain itxiko da. {difference} geratuko dira {number} zenbakiko agirian. Ondoren eskatutakoa beste kontu batean sartuko da.",
   "bill_pay.keep_question_unsent":
@@ -193,7 +193,7 @@ export const basquePay = {
   "bill_pay.keep_comes_to": "Kontu honen guztizkoa",
   "bill_pay.keep_stays_full": "{number} zenbakiko faktura osoan geratuko da",
   "bill_pay.keep_stays_ticket": "{number} zenbakiko tiketean geratuko da",
-  "bill_pay.taken_off_on": "{number} zenbakiko agirian kenduta",
+  "bill_pay.taken_off_on": "{number} zenbakiko agirian aplikatuta",
   "bill_pay.given_back": "Itzulitakoa: {amount}",
   "bill_pay.refund": "Itzuli",
   "bill_pay.refund_label": "Itzuli {n}. ordainketa, {amount}",
@@ -245,7 +245,7 @@ export const basquePay = {
   "other_card.machine": "Zein datafono",
   "other_card.record": "Kobratu da · {amount}",
   "other_card.removed": "Datafono hau jada ez dago erabilgarri.",
-  "other_card.slip": "Datafonoaren frogagirian ageri da",
+  "other_card.slip": "Datafonoaren ordainagirian ageri da",
   "other_card.tap": "Ondoren, sakatu beheko botoia.",
   "other_card.type_amount": "Sartu {amount} datafonoan.",
   "other_card.wait": "Itxaron datafonoak kobrantza baieztatu arte.",
@@ -270,7 +270,7 @@ export const basquePay = {
   "split_equally.shares": "Zatiak",
   "split_equally.start": "Hasi: {guest} · {amount}",
   "split_equally.subtitle": "{bill} · {amount}",
-  "split_equally.subtitle_left": "{bill} · {amount} falta da",
+  "split_equally.subtitle_left": "{bill} · {amount} falta dira",
   "tender.card_ref": "Eragiketa-zenbakia (aukerakoa)",
   "tender.cash_at_till": "Gailu honek ez du eskudirurik onartzen.",
   "tender.nothing_owed":
@@ -295,7 +295,7 @@ export const basquePay = {
   "bill.pay_with_bill_payments": "Kontu honen zati bat ordainduta dago.",
   "bill.print": "Inprimatu kontua",
   "bill.take_rest": "Kobratu gainerakoa",
-  "deferred_close.title": "Atzeratu ordainketa",
+  "deferred_close.title": "Geroratu ordainketa",
   "equipment.card_terminal": "Txartel-irakurgailua",
   "equipment.nfc_allow": "Baimendu NFC",
   "equipment.receipt": "Tiket-inprimagailua",
@@ -309,9 +309,9 @@ export const basquePay = {
   "equipment.taken_person": "{item} beste gailu batek hartu du: {device} ({person})",
   "give_back.portion_count": "{count} / {total}",
   "guest_bill.skip": "Saltatu ›",
-  "invoice.choose_receipt": "Tiketa horren ordez",
+  "invoice.choose_receipt": "Horren ordez, tiketa",
   "invoice.full": "Faktura osoa",
-  "invoice.full_instead": "Faktura osoa horren ordez",
+  "invoice.full_instead": "Horren ordez, faktura osoa",
   "invoice.pay_change": "Aldatu",
   "invoice.pay_emailed_to": "Helbide honetara bidaliko da: {address}",
   "invoice.pay_invoice_language": "Fakturaren hizkuntza: {language}",
@@ -319,7 +319,7 @@ export const basquePay = {
   "invoice.pay_printed_on": "Hemen inprimatuko da: {printer}",
   "invoice.pay_receipt_language": "Tiketaren hizkuntza: {language}",
   "meal_end.cannot_file":
-    "Ezin da kontu honen tiketa dagoen bezala Ogasunean erregistratu. Ez da tiketik jaulki eta ez da ezer inprimatu. Eskaera bera berriro ukatuko litzateke.",
+    "Ezin da kontu honen tiketa dagoen bezala Zerga Agentzian erregistratu. Ez da tiketik jaulki eta ez da ezer inprimatu. Eskaera bera berriro ukatuko litzateke.",
   "meal_end.mark_served": "Markatu bidalitako platerak zerbitzatuta",
   "meal_end.not_admitted":
     "Gailu honen profilak ez dizu jada bertan lan egiten uzten. Ezin duzu bertan kontua inprimatu.",
@@ -362,7 +362,7 @@ export const basquePay = {
   "paid.items_paid_bill": "{bill} · ordainduta",
   "paid.items_still_on": "{bill} · ordaintzeko: {amount}",
   "paid.items_tip": "eskupekoa: {amount}",
-  "paid.not_handed_over": "Entregatu gabe",
+  "paid.not_handed_over": "Eman gabe",
   "paid.open_delivery": "Ikusi entrega-aukerak",
   "paid.owed_on_table": "Ordaintzeko: {table}",
   "paid.own_invoice_a4": "Faktura bereizia A4 inprimagailura bidaliko da",
@@ -382,7 +382,7 @@ export const basquePay = {
   "paid.pay_the_rest": "Kobratu gainerakoa · {amount}",
   "paid.receipt_at_end": "Tiketa amaieran, kontuarekin batera",
   "paid.receipt_failed": "Ezin izan da tiketa inprimatu",
-  "paid.receipt_no_printer": "Ez da tiket-inprimagailurik hautatu",
+  "paid.receipt_no_printer": "Ez dago tiket-inprimagailurik esleituta",
   "paid.receipt_not_sent": "Tiketa bidali gabe",
   "paid.receipt_options": "Tiketaren aukerak",
   "paid.receipt_printed": "Tiketa hemen inprimatu da: {printer}",
@@ -406,7 +406,7 @@ export const basquePay = {
   "pay_equipment.reader_placeholder": "Aukeratu eskuan duzun irakurgailua",
   "pay_equipment.reading": "Irakurtzen…",
   "pay_equipment.saving": "Gordetzen…",
-  "pay_equipment.scan_back": "Itzuli",
+  "pay_equipment.scan_back": "Atzera",
   "pay_equipment.take_back": "Itxi",
   "pay_equipment.ticket_at": "tiketa hemen: {printer}",
   "payment_slip.capture_failed": "Ordainketa jaso da, baina ezin izan da ordainagiria inprimatu.",
@@ -419,19 +419,19 @@ export const basquePay = {
   "presented_pay.whole_only":
     "Kontu hau aurkeztuta dago. Osorik kobratzen da, ordainketa bakarrean.",
   "receipt_language.button": "Tiketa: {language}",
-  "receipt_language.held_unsaved": "Tiketaren hizkuntza gorde gabe utzi da zain",
+  "receipt_language.held_unsaved": "Aparkatuta, tiketaren hizkuntza gorde gabe",
   "receipt_language.save_error": "Ezin izan da tiketaren hizkuntza gorde.",
   "receipt_language.title": "Tiketaren hizkuntza",
   "sale.chain_handed_over_manual_card":
     "Waitron zerbitzari hau ez da jada nagusia. Ezin du ordainketa hau erregistratu. Datafonoan kobratu bada, ez da kobrantza baliogabetu.",
   "sale.charged_clock_unconfirmed":
-    "Txartelean kobratu da, baina ordainketa ez da erregistratu. Waitron zerbitzaria ordua baieztatu zain dago. Ordainketa hau erregistratzean ez da berriro txartelean kobratuko.",
+    "Txartelean kobratu da, baina ordainketa ez da erregistratu. Waitron zerbitzaria ordua baieztatzeko zain dago. Ordainketa hau erregistratzean ez da berriro txartelean kobratuko.",
   "sale.charged_clock_unusable":
     "Txartelean kobratu da, baina ordainketa ez da erregistratu. Waitron zerbitzariaren erlojua oker dago. Ordainketa hau erregistratzean ez da berriro txartelean kobratuko.",
   "sale.charged_disk_full":
     "Txartelean kobratu da, baina salmenta ez da erregistratu. Waitron zerbitzariak ez du lekurik diskoan. Abisatu arduradun bati.",
   "sale.clock_unconfirmed":
-    "Ez da ordainketa erregistratu. Waitron zerbitzaria ordua baieztatu zain dago. Eskaerak irekita jarraitzen du.",
+    "Ez da ordainketa erregistratu. Waitron zerbitzaria ordua baieztatzeko zain dago. Eskaerak irekita jarraitzen du.",
   "sale.clock_unusable":
     "Ez da ordainketa erregistratu. Waitron zerbitzariaren erlojua oker dago ({date}). Datafonoan kobratu bada, ez da kobrantza baliogabetu.",
   "sale.clock_unusable_check":
@@ -451,6 +451,6 @@ export const basquePay = {
     "Horrela, eskaerak faktura sinplifikatuaren muga gaindituko luke ({amount}).",
   "sale.payment_in_flight": "Eskaera hau txartelarekin kobratzen ari dira.",
   "sale.refused":
-    "Ezin izan da Ogasunerako fakturazio-erregistroa gorde. Ez da salmenta erregistratu. Eskaera bera berriro ukatuko litzateke. Datafonoan kobratu bada, ez da kobrantza baliogabetu.",
+    "Ezin izan da Zerga Agentziarentzako fakturazio-erregistroa gorde. Ez da salmenta erregistratu. Eskaera bera berriro ukatuko litzateke. Datafonoan kobratu bada, ez da kobrantza baliogabetu.",
   "take_payment.not_permitted": "Ez duzu kobratzeko baimenik",
 } satisfies Partial<Record<StringKey, string>>;

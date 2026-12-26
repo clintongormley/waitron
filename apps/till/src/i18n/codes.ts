@@ -749,14 +749,14 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Esa mesa non é destes comensais.",
   },
   "group.not_held": {
-    "eu-ES": "Produktu horiek sukaldeko partidara bidali dira dagoeneko.",
+    "eu-ES": "Elementu horiek sukaldeko partidara bidali dira dagoeneko.",
     en: "Those items have already gone to the station.",
     es: "Esos artículos ya se han enviado a la estación.",
     "ca-ES": "Els plats ja s’han enviat a l’estació.",
     "gl-ES": "Eses pratos xa se enviaron á estación.",
   },
   "group.line_cancelled": {
-    "eu-ES": "Produktu hori bertan behera utzi da eta ez dago zer bidali.",
+    "eu-ES": "Elementu hori bertan behera utzi da eta ez dago zer bidali.",
     en: "That item has been cancelled, so there is nothing to send.",
     es: "Ese artículo se ha cancelado, así que no hay nada que enviar.",
     "ca-ES": "El plat s’ha cancel·lat i no es pot enviar.",
@@ -770,7 +770,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Só se pode adiar a seguinte quenda de pratos que está por enviar.",
   },
   "group.not_found": {
-    "eu-ES": "Produktu horiek jada ez daude mahai honetan.",
+    "eu-ES": "Elementu horiek jada ez daude mahai honetan.",
     en: "Those items are no longer on this table.",
     es: "Esos artículos ya no están en esta mesa.",
     "ca-ES": "Els plats ja no són en aquesta taula.",
@@ -778,7 +778,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Eses pratos xa non están nesta mesa.",
   },
   "group.held_leaves_party": {
-    "eu-ES": "Zain dauden produktuak ezin dira mostradorera eraman taldea bidali arte.",
+    "eu-ES": "Zain dauden elementuak ezin dira mostradorera eraman taldea bidali arte.",
     en: "Items still on hold cannot move to the counter until their group is fired.",
     es: "Los artículos en espera no se pueden pasar al mostrador hasta que se marche su grupo.",
     "ca-ES":
@@ -789,7 +789,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
       "Non se poden mover ao mostrador os pratos en espera ata que se envíe a súa quenda de pratos.",
   },
   "group.line_held": {
-    "eu-ES": "Produktu hau zain dago eta oraindik ezin da bidali edo zerbitzatu",
+    "eu-ES": "Elementu hau zain dago eta oraindik ezin da bidali edo zerbitzatu",
     en: "This item is on hold and cannot be sent or served yet",
     es: "Este artículo está en espera y todavía no se puede enviar ni servir",
     "ca-ES": "El plat està en espera i encara no es pot enviar ni servir.",
@@ -797,7 +797,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   },
   "deferred_close.ineligible": {
     "eu-ES":
-      "Kontu hau ezin da ordainketa atzeratu gisa itxi. Ordaindu, aldatu edo bertan behera utzi da dagoeneko, edo ez dago ezer zor",
+      "Kontu hau ezin da ordainketa geroratu gisa itxi. Ordaindu, aldatu edo baliogabetu da dagoeneko, edo ez dago ezer zor",
     en: "This bill can't be closed as a deferred payment: it has already been paid, changed or cancelled, or owes nothing",
     es: "Esta cuenta no se puede cerrar como pago aplazado: ya se ha pagado, modificado o anulado, o no debe nada",
     "ca-ES":
@@ -913,7 +913,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Este pedido supera o límite dunha factura simplificada.",
   },
   "sale.full_invoice_unavailable": {
-    "eu-ES": "Ordainketa honekin ezin da faktura osoa egin.",
+    "eu-ES": "Ordainketa honekin ezin da faktura osoa jaulki.",
     en: "This payment cannot issue a full invoice.",
     es: "Este cobro no puede emitir una factura completa.",
     "ca-ES": "No es pot emetre una factura completa per aquest pagament.",
@@ -928,7 +928,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "O tícket orixinal aínda non se acabou de imprimir.",
   },
   "receipt.no_printer": {
-    "eu-ES": "Gailu honek ez du kopia inprimatzeko tiket-inprimagailurik esleituta eta piztuta.",
+    "eu-ES": "Gailu honek ez du kopia inprimatzeko tiket-inprimagailurik esleituta eta aktibatuta.",
     en: "This device has no receipt printer assigned and switched on to print a copy.",
     es: "Este dispositivo no tiene ninguna impresora de tickets asignada y activada para imprimir la copia.",
     "ca-ES":
@@ -946,7 +946,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "A impresora de tíckets non está dispoñible.",
   },
   "fiscal.taxpayer_domicile_missing": {
-    "eu-ES": "Enpresaren helbide fiskala falta da eta ezin da faktura osorik egin edo zuzendu.",
+    "eu-ES": "Negozioaren zerga-helbidea falta da eta ezin da faktura osorik jaulki edo zuzendu.",
     en: "The business's registered address is missing, so a full invoice cannot be issued or corrected.",
     es: "Falta el domicilio fiscal del negocio, así que no se puede emitir ni corregir una factura completa.",
     "ca-ES":
@@ -962,7 +962,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Os datos de facturación do cliente non son válidos.",
   },
   "invoice_delivery.active": {
-    "eu-ES": "Faktura hau emateko zain dago dagoeneko.",
+    "eu-ES": "Faktura hau bidaltzeko zain dago dagoeneko.",
     en: "This invoice is already waiting for delivery.",
     es: "Esta factura ya está pendiente de entrega.",
     "ca-ES": "La factura ja està pendent de lliurament.",
@@ -1007,7 +1007,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Non se pode enviar esta factura por correo electrónico desde «Busca unha conta».",
   },
   "invoice_delivery.receipt_unavailable": {
-    "eu-ES": "Gailu honek ez du faktura inprimatzeko tiket-inprimagailurik esleituta eta piztuta.",
+    "eu-ES":
+      "Gailu honek ez du faktura inprimatzeko tiket-inprimagailurik esleituta eta aktibatuta.",
     en: "No receipt printer is assigned and switched on for this device to print the invoice on.",
     es: "Este dispositivo no tiene ninguna impresora de tickets asignada y activada para imprimir la factura.",
     "ca-ES":
@@ -1042,7 +1043,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   },
   "invoice.choice_locked": {
     "eu-ES":
-      "Kontu honen faktura mota ezin da jada aldatu. Tiketa egin da edo faktura osoa aukeratu da eta ordainketa bat jaso da dagoeneko.",
+      "Kontu honen faktura mota ezin da jada aldatu. Tiketa jaulki da edo faktura osoa aukeratu da eta ordainketa bat jaso da dagoeneko.",
     en: "This bill's invoice type can no longer change: its receipt has been issued, or it is set to a full invoice and has already taken a payment.",
     es: "El tipo de factura de esta cuenta ya no se puede cambiar: ya se emitió su ticket, o tiene factura completa y ya se ha cobrado un pago.",
     "ca-ES":
@@ -1172,7 +1173,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   },
   "invoice_correction.refund_pending": {
     "eu-ES":
-      "Kontu honetako txartel-itzulketa bat txartel-enpresaren erantzunaren zain dago oraindik.",
+      "Kontu honetako txartel bidezko itzulketa bat txartel-enpresaren erantzunaren zain dago oraindik.",
     en: "A card refund of this bill is still waiting for the card company's answer.",
     es: "Una devolución a tarjeta de esta cuenta aún espera la respuesta de la compañía de la tarjeta.",
     "ca-ES":
@@ -1301,8 +1302,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Esta factura corrixiuse mentres traballabas nela.",
   },
   "sale.correction_unsupported": {
-    "eu-ES":
-      "Salmenta-puntuko terminalak ezin du faktura hau horrela bertan behera utzi edo abonatu.",
+    "eu-ES": "Salmenta-puntuko terminalak ezin du faktura hau horrela baliogabetu edo abonatu.",
     en: "The till cannot cancel or credit this invoice this way.",
     es: "La caja no puede anular ni abonar esta factura de esta forma.",
     "ca-ES": "La caixa no pot anul·lar ni abonar la factura d’aquesta manera.",
@@ -1360,7 +1360,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "A conta xa está pechada.",
   },
   "bill.other_party": {
-    "eu-ES": "Kontu hori beste bezero batzuena da",
+    "eu-ES": "Kontu hori beste mahaikide batzuena da",
     en: "That bill belongs to other guests",
     es: "Esa cuenta es de otros clientes",
     "ca-ES": "El compte és d’uns altres comensals.",
@@ -1387,7 +1387,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
       "Parte desta conta pagouse co seu propio tícket ou factura ({advances}). O total non pode quedar por debaixo dese importe.",
   },
   "bill.all_items_chosen": {
-    "eu-ES": "Hauek dira kontu honetako produktu guztiak.",
+    "eu-ES": "Hauek dira kontu honetako elementu guztiak.",
     en: "These are all the items on this bill.",
     es: "Son todos los artículos de esta cuenta.",
     "ca-ES": "El compte només té aquests plats.",
@@ -1403,7 +1403,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Nesta conta pagouse de máis.",
   },
   "bill.left_unpaid": {
-    "eu-ES": "Kontu hau ordaindu gabe utzi dela erregistratu da. Bezeroak joan dira",
+    "eu-ES": "Kontu hau ordaindu gabe utzi dela erregistratu da. Mahaikideak joan dira",
     en: "This bill was recorded as left unpaid: its guests have gone",
     es: "Esta cuenta se registró como no pagada: los clientes se han ido",
     "ca-ES": "El compte s’ha registrat com a impagat perquè els clients han marxat.",
@@ -1503,7 +1503,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   },
   "fiscal.original_unanswered": {
     "eu-ES":
-      "Tiket hau ezin da oraindik bertan behera utzi. Zerga Agentziaren erantzunaren zain dago edo agentziarako bidalketa etenda dago.",
+      "Tiket hau ezin da oraindik baliogabetu. Zerga Agentziaren erantzunaren zain dago edo agentziarako bidalketa etenda dago.",
     en: "This receipt cannot be cancelled yet. It is waiting for the tax agency's answer, or sending it to the agency is on hold.",
     es: "Este ticket aún no se puede anular. Está esperando la respuesta de la Agencia Tributaria o su envío está detenido.",
     "ca-ES":
@@ -1514,7 +1514,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
       "O tícket aínda non se pode anular. Está pendente da resposta da Axencia Tributaria ou o envío está en pausa.",
   },
   "fiscal.original_refused": {
-    "eu-ES": "AEATk tiket hau baztertu du eta ezin da bertan behera utzi.",
+    "eu-ES": "Zerga Agentziak tiket hau baztertu du eta ezin da baliogabetu.",
     en: "AEAT refused this receipt, so it cannot be cancelled.",
     es: "La AEAT rechazó este ticket, así que no se puede anular.",
     "ca-ES": "L’Agència Tributària ha rebutjat el tiquet i no es pot anul·lar.",
@@ -1698,7 +1698,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   },
   "advance.correction_open": {
     "eu-ES":
-      "Kontu hau ezin da inprimatu, ordaindu edo itxi aurrerakinaren{invoiceNumber} itzulketa abian den bitartean.",
+      "Aurrerakina{invoiceNumber} itzultzen ari dira. Bitartean, ezin da kontu hau inprimatu, ordaindu edo itxi.",
     en: "This bill cannot be printed, paid or closed while a refund on the advance payment{invoiceNumber} is under way.",
     es: "La cuenta no se puede imprimir, cobrar ni cerrar mientras siga en curso una devolución del pago a cuenta{invoiceNumber}.",
     "ca-ES":
@@ -1758,7 +1758,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Non tes permiso para facer iso.",
   },
   "bill.refund_in_progress": {
-    "eu-ES": "Kontu honetako txartel-itzulketa bat txartel-hornitzailearen zain dago oraindik.",
+    "eu-ES":
+      "Kontu honetako txartel bidezko itzulketa bat ordainketa-hornitzailearen zain dago oraindik.",
     en: "A card refund on this bill is still waiting for the card provider.",
     es: "Una devolución con tarjeta de esta cuenta sigue esperando al proveedor de pagos.",
     "ca-ES":
@@ -2456,8 +2457,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
 /** A code's words when only the card reader's payment is refused and Cash takes the same payment. */
 const CASH_TAKES: Record<string, { en: string; es: string } & RegionalStaffText> = {
   "advance.correction_open": {
-    "eu-ES":
-      "Ezin da «Kobratu» erabili aurrerakinaren{invoiceNumber} itzulketa abian dagoen bitartean.",
+    "eu-ES": "Aurrerakina{invoiceNumber} itzultzen ari dira. Bitartean, ezin da «Kobratu» erabili.",
     en: "Charge is not available while a refund on the advance payment{invoiceNumber} is under way.",
     es: "No se puede usar Cobrar mientras siga en curso una devolución del pago a cuenta{invoiceNumber}.",
     "ca-ES":
@@ -2490,7 +2490,7 @@ const DEFERRED_TAKEN = {
   "gl-ES": "Esta conta xa se pagou, se pechou ou se anulou.",
 };
 const DEFERRED_CORRECTED = {
-  "eu-ES": "Kontu honen faktura zuzendu da. Ezin da kontua ordainketa atzeratuarekin itxi.",
+  "eu-ES": "Kontu honen faktura zuzendu da. Ezin da kontua ordainketa geroratuarekin itxi.",
   en: "This bill's invoice has been corrected, so it can't be closed as a deferred payment.",
   es: "La factura de esta cuenta se ha corregido, así que no se puede cerrar como pago aplazado.",
   "ca-ES":
@@ -2700,7 +2700,7 @@ const REISSUE_NOT_ADMITTED: Record<string, { en: string; es: string } & Regional
   },
   refund_pending: {
     "eu-ES":
-      "Tiket honetako txartel bidezko itzulketa bat txartel-konpainiaren erantzunaren zain dago oraindik.",
+      "Tiket honetako txartel bidezko itzulketa bat txartel-enpresaren erantzunaren zain dago oraindik.",
     en: "A card refund on this receipt is still waiting for the card company.",
     es: "Una devolución con tarjeta de este ticket aún espera a la compañía de la tarjeta.",
     "ca-ES":
@@ -2784,7 +2784,7 @@ export function freeItemAtFinishMessage(reason: unknown, locale: string = curren
 /** `advance.taken_off_final_invoice` while the bill is not fully paid. */
 const TAKEN_OFF_NOT_FULLY_PAID = {
   "eu-ES":
-    "Aurrerakin hau kontutik{invoiceNumber} kendu da eta kontua ez dago oraindik guztiz ordainduta. Tiket edo faktura honetatik ezin da plateren dirurik edo bestelako zenbatekorik itzuli.",
+    "Aurrerakin hau kontutik kendu da{invoiceNumber} eta kontua ez dago oraindik guztiz ordainduta. Tiket edo faktura honetatik ezin da plateren dirurik edo bestelako zenbatekorik itzuli.",
   en: "This advance payment was taken off the bill{invoiceNumber}, which is not fully paid yet, so dishes or goodwill cannot be refunded from this ticket or invoice.",
   es: "Este pago a cuenta se descontó de la cuenta{invoiceNumber}, que aún no está pagada del todo, así que no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
   "ca-ES":
@@ -2819,7 +2819,7 @@ const DINING_FIXED: Record<string, { en: string; es: string } & RegionalStaffTex
 
 const FINISH_BOOKING_ADVANCE = {
   "eu-ES":
-    "Erreserbaren ordainketa ({advances}) kontu honen emaitza baino handiagoa da ({mealTotal}).",
+    "Erreserbaren ordainketa ({advances}) kontu honen guztizkoa baino handiagoa da ({mealTotal}).",
   en: "The booking's payment ({advances}) is more than this bill would come to ({mealTotal}).",
   es: "El pago de la reserva ({advances}) es mayor que lo que quedaría en esta cuenta ({mealTotal}).",
   "ca-ES":
@@ -3107,7 +3107,7 @@ const GIVE_BACK_CHAIN_UNSOUND = {
   receipt: CODE_MESSAGES["invoice_correction.chain_unsound"]!,
   fullInvoice: {
     "eu-ES":
-      "Waitron zerbitzariko tiket eta fakturen erregistroak berrikusi behar dira. Orain ezin da plateren, baliogabetutako plateren edo bestelako itzulketen dirua itzuli edo erregistratu. Gehiegi ordaindutakoa itzul daiteke.",
+      "Waitron zerbitzariko tiket eta fakturen erregistroak egiaztatu behar dira. Orain ezin da plateren, bertan behera utzitako plateren edo bestelako itzulketen dirua itzuli edo erregistratu. Gehiegi ordaindutakoa itzul daiteke.",
     en: "Dishes, cancelled dishes or goodwill cannot be refunded or recorded now because the box's receipt and invoice records need checking, but the extra paid on top can be refunded.",
     es: "Ahora no se puede devolver ni registrar dinero de platos, de platos cancelados o por cortesía porque hay que revisar los registros de tickets y facturas del servidor, pero lo pagado de más sí se puede devolver.",
     "ca-ES":
@@ -3117,7 +3117,7 @@ const GIVE_BACK_CHAIN_UNSOUND = {
   },
   fullInvoiceNoExtra: {
     "eu-ES":
-      "Waitron zerbitzariko tiket eta fakturen erregistroak berrikusi behar dira. Orain ezin da plateren, baliogabetutako plateren edo bestelako itzulketen dirua itzuli edo erregistratu.",
+      "Waitron zerbitzariko tiket eta fakturen erregistroak egiaztatu behar dira. Orain ezin da plateren, bertan behera utzitako plateren edo bestelako itzulketen dirua itzuli edo erregistratu.",
     en: "Dishes, cancelled dishes or goodwill cannot be refunded or recorded now because the box's receipt and invoice records need checking.",
     es: "Ahora no se puede devolver ni registrar dinero de platos, de platos cancelados o por cortesía porque hay que revisar los registros de tickets y facturas del servidor.",
     "ca-ES":
@@ -3199,7 +3199,7 @@ const GIVE_BACK_NOT_RECORDED_BY_CODE: Record<
 const GIVE_BACK_RECORDS_NEED_CHECKING = {
   receipt: {
     "eu-ES":
-      "Oraindik ezin da itzulketa tiket honetan erregistratu. Waitron zerbitzariko tiket eta fakturen erregistroak berrikusi behar dira.",
+      "Oraindik ezin da itzulketa tiket honetan erregistratu. Waitron zerbitzariko tiket eta fakturen erregistroak egiaztatu behar dira.",
     en: "The refund cannot be recorded on this receipt yet because the box's receipt and invoice records need checking.",
     es: "El dinero devuelto aún no se puede registrar en este ticket porque hay que revisar los registros de tickets y facturas del servidor.",
     "ca-ES":
@@ -3211,7 +3211,7 @@ const GIVE_BACK_RECORDS_NEED_CHECKING = {
   },
   fullInvoice: {
     "eu-ES":
-      "Faktura oso honetan ezin da diru gehiago itzuli edo erregistratu. Waitron zerbitzariko tiket eta fakturen erregistroak berrikusi behar dira.",
+      "Faktura oso honetan ezin da diru gehiago itzuli edo erregistratu. Waitron zerbitzariko tiket eta fakturen erregistroak egiaztatu behar dira.",
     en: "No more can be refunded or recorded on this full invoice because the box's receipt and invoice records need checking.",
     es: "No se puede devolver ni registrar nada más en esta factura completa porque hay que revisar los registros de tickets y facturas del servidor.",
     "ca-ES":

@@ -70,23 +70,23 @@ export const basqueSettlement = {
   "customer_change.reissue":
     "Aurreko bezeroaren faktura ({old}) baliogabetu eta datu hauekin faktura berria jaulkiko da.",
   "customer_change.invoice_heading": "Faktura berria",
-  "customer_change.invoice_printed_a4": "Faktura berria A4 formatuan inprimatuta · {printer}",
-  "customer_change.invoice_printed_receipt": "Faktura berria tiket-inprimagailuan inprimatuta",
+  "customer_change.invoice_printed_a4": "Faktura berria A4 formatuan inprimatuko da · {printer}",
+  "customer_change.invoice_printed_receipt": "Faktura berria tiket-inprimagailuan inprimatuko da",
   "customer_change.invoice_printed_receipt_on":
-    "Faktura berria tiket-inprimagailuan inprimatuta · {printer}",
-  "customer_change.invoice_emailed": "Faktura berria posta elektronikoz bidalita · {address}",
+    "Faktura berria tiket-inprimagailuan inprimatuko da · {printer}",
+  "customer_change.invoice_emailed": "Faktura berria posta elektronikoz bidaliko da · {address}",
   "customer_change.invoice_emailed_customer":
-    "Faktura berria bezeroari posta elektronikoz bidalita",
+    "Faktura berria bezeroari posta elektronikoz bidaliko zaio",
   "customer_change.invoice_not_sent":
-    "Faktura berria bidali gabe · «Bilatu kontu edo tiket bat» atalean dago",
+    "Faktura berria ez da bidaliko · «Bilatu kontu edo tiket bat» atalean egongo da",
   "full_invoice.made":
     "Faktura osoa egin da ({number} · {name}). Hemendik inprimatu edo posta elektronikoz bidal dezakezu.",
   "customer_change.correction_unsendable":
-    "Gailu honek ezin du faktura zuzentzailea inprimatu, eta ezin da posta elektronikoz bidali.",
+    "Gailu honek ezin du fakturaren zuzenketa inprimatu, eta ezin da posta elektronikoz bidali.",
   "full_invoice.no_answer":
     "Waitron zerbitzariak ez du erantzun. Faktura osoa jaulkita badago, berriro eskatzean faktura bera irekiko da.",
   "invoice_correction.split": "BEZa % {rate} · oinarria {base}, BEZa {tax}",
-  "document.print": "Inprimatu/Berrinprimatu",
+  "document.print": "Inprimatu / Inprimatu berriro",
   "settlement.document": "Bezeroarentzako agiria",
   "settlement.full_invoice": "Faktura osoa",
   "settlement.done": "Eginda",
@@ -96,13 +96,13 @@ export const basqueSettlement = {
   "settlement.closing_switched_off":
     "{printer} desaktibatuta dago. Berriro aktibatzean inprimatuko da tiketa.",
   "settlement.closing_no_printer":
-    "Gailu honek ez du tiket-inprimagailurik. Egun baten buruan bat esleitzen bazaio, tiketa inprimatuko da.",
+    "Gailu honek ez du tiket-inprimagailurik. Egun bateko epean bat esleitzen bazaio, tiketa inprimatuko da.",
   "settlement.closing_not_allowed":
     "Gailu honek ezin du tiketik inprimatu edo posta elektronikoz bidali.",
   "settlement.replacement_unavailable": "Oraindik ezin da tiketa faktura oso batekin ordezkatu.",
   "document.receipt": "Tiketa",
   "document.invoice": "Faktura",
-  "document.taken_off_by": "{number} zenbakiko agirian kenduta",
+  "document.taken_off_by": "{number} zenbakiko agirian aplikatuta",
   "document.printer_read_failed": "Ezin izan dira tiket-inprimagailuak kargatu.",
   "document.no_printers": "Ez dago tiket-inprimagailurik erabilgarri.",
   "document.no_receipt_printer":
@@ -139,9 +139,9 @@ export const basqueSettlement = {
   "invoice.print_status_failed": "Ezin izan da jatorrizkoaren inprimatze-egoera egiaztatu.",
   "invoice.may_not_be_delivered": "Baliteke faktura osoa entregatu gabe egotea",
   "invoice.delivered": "Faktura osoa entregatuta",
-  "invoice.corrective_not_delivered": "Faktura zuzentzailea entregatu gabe",
-  "invoice.corrective_may_not_be_delivered": "Baliteke faktura zuzentzailea entregatu gabe egotea",
-  "invoice.corrective_delivered": "Faktura zuzentzailea entregatuta",
+  "invoice.corrective_not_delivered": "Fakturaren zuzenketa entregatu gabe",
+  "invoice.corrective_may_not_be_delivered": "Baliteke fakturaren zuzenketa entregatu gabe egotea",
+  "invoice.corrective_delivered": "Fakturaren zuzenketa entregatuta",
   "invoice.cancellation_not_delivered": "Baliogabetze-faktura entregatu gabe",
   "invoice.cancellation_may_not_be_delivered":
     "Baliteke baliogabetze-faktura entregatu gabe egotea",
@@ -294,9 +294,9 @@ export const basqueSettlement = {
   "deferred_close.payment_unconfirmed":
     "Ezin izan da kontu honetako ordainketa bat baieztatu. Baliteke kobratu izana.",
   "deferred_close.ticket_unread":
-    "Kontua ordainketa atzeratuarekin itxi da. Ezin izan da tiketa kargatu.",
+    "Kontua ordainketa geroratuarekin itxi da. Ezin izan da tiketa kargatu.",
   "deferred_close.already_closed":
-    "Kontu hau ordainketa atzeratuarekin itxita dago jada. Pantailako kontuan ageri da.",
+    "Kontu hau ordainketa geroratuarekin itxita dago jada. Pantailako kontuan ageri da.",
   "close_without_paying.title": "Itxi ordaindu gabe",
   "close_without_paying.receipt": "{number} tiketa · inprimatze-ordua: {time}",
   "close_without_paying.receipt_issued": "{number} tiketa · jaulkitze-ordua: {time}",
@@ -312,7 +312,7 @@ export const basqueSettlement = {
   "close_without_paying.total_paid": "Ordaindutakoa",
   "close_without_paying.total_unpaid": "Ordaindu gabea",
   "close_without_paying.total_refund": "Itzulketa",
-  "close_without_paying.record": "Erregistratu {amount} ordaindu gabe",
+  "close_without_paying.record": "Erregistratu ordaindu gabeko {amount}",
   "close_without_paying.record_nothing": "Erregistratu ordaindu gabe",
   "close_without_paying.cancel": "Baliogabetu {bill}",
   "close_without_paying.cancel_refund": "Baliogabetu eta itzuli {amount}",
@@ -332,9 +332,9 @@ export const basqueSettlement = {
   "split.scope_full":
     "Bezero honen faktura baliogabetu eta kontua berriro irekiko da: {customer}. Berriro irekitako kontua eta platerak eramaten dituzun kontu berri guztiak bezero honen izenean hasiko dira faktura oso gisa: {customer}.",
   "split.done_full":
-    "Bezero honen faktura baliogabetu eta kontua berriro ireki da: {customer}. Baliogabetze-faktura: {number}.",
+    "Bezero honen faktura zuzendu eta kontua berriro ireki da: {customer}. Baliogabetze-faktura: {number}.",
   "split.done_full_unnumbered":
-    "Bezero honen faktura baliogabetu eta kontua berriro ireki da: {customer}.",
+    "Bezero honen faktura zuzendu eta kontua berriro ireki da: {customer}.",
   "split.payment_scope": "{number} zenbakiko tiketa baliogabetu eta kontua berriro irekiko da.",
   "split.payment_scope_full":
     "Bezero honen {number} zenbakiko faktura baliogabetu eta kontua berriro irekiko da: {customer}.",
@@ -356,16 +356,16 @@ export const basqueSettlement = {
   "split.unconfirmed":
     "Kontua berriro irekitzeko eskaerak ez du erantzunik jaso. Baliteke kontua berriro ireki izana.",
   "split.refused_left_unpaid":
-    "Kontu hau ordaindu gabe utzi dela erregistratu da. Bezeroak joan dira.",
+    "Kontu hau ordaindu gabe utzi dela erregistratu da. Mahaikideak joan dira.",
   "split.refused_payments":
-    "Kontu honetan ordainketa bat dago. Ezin da kontua baliogabetu eta zenbatekoa itzuli.",
+    "Kontu honetan ordainketa bat dago. Ezin da kontua baliogabetu eta zenbatekoa abonatu.",
   "split.refused_not_at_table": "Mahai bateko kontua bakarrik ireki daiteke berriro.",
   "split.refused_not_issued": "Kontu honek oraindik ez du tiketik.",
   "split.done":
-    "Tiketa baliogabetu eta kontua berriro ireki da. Eraman bezero bakoitzaren platerak bere kontura eta inprimatu kontu bakoitza.",
+    "Tiketa baliogabetu eta kontua berriro ireki da. Eraman mahaikide bakoitzaren platerak bere kontura eta inprimatu kontu bakoitza.",
   "split.done_paid": "Tiketa baliogabetu da. Kontua ordainduta dago eta tiket berria du.",
   "split.done_paid_full":
-    "Bezero honen faktura baliogabetu da: {customer}. Kontua ordainduta dago eta faktura berria du.",
+    "Bezero honen faktura zuzendu da: {customer}. Kontua ordainduta dago eta faktura berria du.",
   "split.credited_elsewhere": "Kontu honen tiketa beste gailu batean baliogabetu da dagoeneko.",
   "split.credited_elsewhere_full":
     "Kontu honen faktura beste gailu batean baliogabetu da dagoeneko.",

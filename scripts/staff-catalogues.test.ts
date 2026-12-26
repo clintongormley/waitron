@@ -4332,3 +4332,36 @@ it("uses the Basque Find and Refund labels in settlement help", () => {
   expect(help).toContain("«" + words["find_bill.open"] + "»");
   expect(help).toContain("«" + words["give_back.title"] + "»");
 });
+
+it("distinguishes correcting a printed bill from cancelling it in Basque", () => {
+  const words = tillCatalogues["eu-ES"];
+  expect.soft(words["split.scope"]).toContain("baliogabetu");
+  expect.soft(words["split.scope_full"]).toContain("baliogabetu");
+  for (const key of [
+    "bill_pay.items_own_bill_printed",
+    "bill_pay.items_own_bill_printed_full",
+  ] as const) {
+    expect(words[key]).toContain("zuzendu");
+  }
+});
+
+it.each(["give_back.corrective", "give_back.cancellation", "customer_change.invoice"] as const)(
+  "describes %s delivery before confirmation in Basque",
+  (prefix) => {
+    const words = tillCatalogues["eu-ES"];
+    for (const suffix of ["printed_a4", "printed_receipt", "printed_receipt_on"] as const)
+      expect(words[`${prefix}_${suffix}`]).toContain("inprimatuko da");
+    expect(words[`${prefix}_emailed`]).toContain("bidaliko da");
+    expect(words[`${prefix}_emailed_customer`]).toContain("bidaliko zaio");
+    expect(words[`${prefix}_not_sent`]).toContain("ez da bidaliko");
+  },
+);
+it("keeps the Basque deferred payment name from Tables through Find", () => {
+  const words = tillCatalogues["eu-ES"];
+  expect(words["find_page.deferred"]).toBe(words["floor.deferred"]);
+  expect(words["find_page.deferred"]).toBe(words["table.bill_deferred"]);
+});
+it("keeps a proposed total and a requested time distinct from current values", () => {
+  expect.soft(tillText("adjust.bill_goes", "eu-ES")).toContain("geratuko da");
+  expect(hoursText("eu-ES", "hours.asked_to_change_time")).toContain("ordu berri");
+});

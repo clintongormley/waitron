@@ -5440,7 +5440,9 @@ it("shows a saved sale in Basque with its venue date and amount", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-10-16T08:00:00Z"));
   const { el } = await mount(
-    answering([transactionRow({ type: "sale", amount: "43.50" })]),
+    answering([
+      transactionRow({ type: "sale", amount: "43.50", issuedAt: "2026-10-14T22:30:00Z" }),
+    ]),
     "eu-ES",
   );
   await ready(el);
