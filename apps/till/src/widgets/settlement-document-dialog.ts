@@ -373,6 +373,14 @@ export class TillSettlementDocumentDialog extends TillTicketView {
   /** Until a choice is tapped, the choice follows the result's document. */
   override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
+    if (changed.has("receiptEquipment") || this.choice !== "receipt") {
+      const dialog = this.renderRoot.querySelector<WtDialog>(
+        "wt-dialog:has(> .document-actions > .open-drawer)",
+      );
+      if (dialog)
+        dialog.blockStart =
+          this.choice === "receipt" ? (dialog.blockStart ?? dialog.openBlockStart) : undefined;
+    }
     if (changed.get("undelivered"))
       [this.printed, this.deliveryBusy, this.actionError] = [false, false, ""];
     if (this.shadowRoot?.activeElement?.hasAttribute("data-check-pending"))

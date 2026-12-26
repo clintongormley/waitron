@@ -118,9 +118,13 @@ for (const [name, { props, print, others, belowChoice }] of Object.entries(cases
                 if (printer) expect(printButton.textContent).toContain(long.name.trim());
                 expect.soft(box(drawer)).toMatchObject({ top, left });
               }
+              el.invoicePrintersEnabled = true;
+              el.receiptEquipment = roleOf("receipt", { ...long, available: false }, [long]);
+              await el.updateComplete;
+              await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+              expect.soft(box(drawer)).toMatchObject({ top, left });
               const garden = { ...bar, name: "Dining room near the garden" };
               el.receiptEquipment = roleOf("receipt", garden, [garden]);
-              el.invoicePrintersEnabled = true;
               el.deliveries = {
                 current: null,
                 originalCompleted: false,
