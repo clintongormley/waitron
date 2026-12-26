@@ -85,7 +85,7 @@ importers:
     devDependencies:
       '@vitest/browser-playwright':
         specifier: ^5.1.2
-        version: 5.1.2(patch_hash=aga6s4ukaqltamkz3rphmhms2m)(playwright@1.66.0)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)
+        version: 5.1.2(patch_hash=aga6s4ukaqltamkz3rphmhms2m)(playwright@1.66.1)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)
       '@vitest/coverage-v8':
         specifier: ^5.1.2
         version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
@@ -96,8 +96,8 @@ importers:
         specifier: 6.5.438
         version: 6.5.438
       playwright:
-        specifier: 1.66.0
-        version: 1.66.0
+        specifier: 1.66.1
+        version: 1.66.1
       tsx:
         specifier: ^4.23.16
         version: 4.23.16
@@ -161,7 +161,7 @@ importers:
     devDependencies:
       '@vitest/browser-playwright':
         specifier: ^5.1.2
-        version: 5.1.2(patch_hash=aga6s4ukaqltamkz3rphmhms2m)(playwright@1.66.0)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)
+        version: 5.1.2(patch_hash=aga6s4ukaqltamkz3rphmhms2m)(playwright@1.66.1)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)
       '@vitest/coverage-v8':
         specifier: ^5.1.2
         version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
@@ -172,8 +172,8 @@ importers:
         specifier: ^1.4.0
         version: 1.4.0
       playwright:
-        specifier: 1.66.0
-        version: 1.66.0
+        specifier: 1.66.1
+        version: 1.66.1
       typescript:
         specifier: ^7.0.0
         version: 7.0.2
@@ -453,8 +453,8 @@ importers:
         specifier: ^6.5.438
         version: 6.5.438
       playwright:
-        specifier: 1.66.0
-        version: 1.66.0
+        specifier: 1.66.1
+        version: 1.66.1
       tsx:
         specifier: ^4.23.16
         version: 4.23.16
@@ -500,7 +500,7 @@ importers:
     devDependencies:
       '@vitest/browser-playwright':
         specifier: ^5.1.2
-        version: 5.1.2(patch_hash=aga6s4ukaqltamkz3rphmhms2m)(playwright@1.66.0)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)
+        version: 5.1.2(patch_hash=aga6s4ukaqltamkz3rphmhms2m)(playwright@1.66.1)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)
       '@vitest/coverage-v8':
         specifier: ^5.1.2
         version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
@@ -511,8 +511,8 @@ importers:
         specifier: 1.17.1
         version: 1.17.1
       playwright:
-        specifier: 1.66.0
-        version: 1.66.0
+        specifier: 1.66.1
+        version: 1.66.1
       typescript:
         specifier: ^7.0.0
         version: 7.0.2
@@ -564,7 +564,7 @@ importers:
         version: 26.6.12
       '@vitest/browser-playwright':
         specifier: ^5.1.2
-        version: 5.1.2(patch_hash=aga6s4ukaqltamkz3rphmhms2m)(playwright@1.66.0)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)
+        version: 5.1.2(patch_hash=aga6s4ukaqltamkz3rphmhms2m)(playwright@1.66.1)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)
       '@vitest/coverage-v8':
         specifier: ^5.1.2
         version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
@@ -572,8 +572,8 @@ importers:
         specifier: ^4.14.1
         version: 4.14.1
       playwright:
-        specifier: 1.66.0
-        version: 1.66.0
+        specifier: 1.66.1
+        version: 1.66.1
       typescript:
         specifier: ^7.0.0
         version: 7.0.2
@@ -649,13 +649,13 @@ importers:
         version: 26.6.12
       '@vitest/browser-playwright':
         specifier: ^5.1.2
-        version: 5.1.2(patch_hash=aga6s4ukaqltamkz3rphmhms2m)(playwright@1.66.0)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)
+        version: 5.1.2(patch_hash=aga6s4ukaqltamkz3rphmhms2m)(playwright@1.66.1)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)
       '@vitest/coverage-v8':
         specifier: ^5.1.2
         version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
       playwright:
-        specifier: 1.66.0
-        version: 1.66.0
+        specifier: 1.66.1
+        version: 1.66.1
       typescript:
         specifier: ^7.0.0
         version: 7.0.2
@@ -710,7 +710,7 @@ importers:
         version: 26.6.12
       '@vitest/browser-playwright':
         specifier: ^5.1.2
-        version: 5.1.2(patch_hash=aga6s4ukaqltamkz3rphmhms2m)(playwright@1.66.0)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)
+        version: 5.1.2(patch_hash=aga6s4ukaqltamkz3rphmhms2m)(playwright@1.66.1)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)
       '@vitest/coverage-v8':
         specifier: ^5.1.2
         version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
@@ -721,8 +721,8 @@ importers:
         specifier: ^0.31.11
         version: 0.31.11
       playwright:
-        specifier: 1.66.0
-        version: 1.66.0
+        specifier: 1.66.1
+        version: 1.66.1
       typescript:
         specifier: ^7.0.0
         version: 7.0.2
@@ -1287,7 +1287,7 @@ importers:
         version: 0.17.7
       '@vitest/browser-playwright':
         specifier: ^5.1.2
-        version: 5.1.2(patch_hash=aga6s4ukaqltamkz3rphmhms2m)(playwright@1.66.0)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)
+        version: 5.1.2(patch_hash=aga6s4ukaqltamkz3rphmhms2m)(playwright@1.66.1)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)
       '@vitest/coverage-v8':
         specifier: ^5.1.2
         version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
@@ -1310,8 +1310,8 @@ importers:
         specifier: ^0.28.2
         version: 0.28.2
       playwright:
-        specifier: 1.66.0
-        version: 1.66.0
+        specifier: 1.66.1
+        version: 1.66.1
       tsx:
         specifier: ^4.23.16
         version: 4.23.16
@@ -1510,7 +1510,7 @@ importers:
         version: 26.6.12
       '@vitest/browser-playwright':
         specifier: ^5.1.2
-        version: 5.1.2(patch_hash=aga6s4ukaqltamkz3rphmhms2m)(playwright@1.66.0)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)
+        version: 5.1.2(patch_hash=aga6s4ukaqltamkz3rphmhms2m)(playwright@1.66.1)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)
       '@vitest/coverage-v8':
         specifier: ^5.1.2
         version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
@@ -1518,8 +1518,8 @@ importers:
         specifier: workspace:*
         version: link:../migrations
       playwright:
-        specifier: 1.66.0
-        version: 1.66.0
+        specifier: 1.66.1
+        version: 1.66.1
       typescript:
         specifier: ^7.0.0
         version: 7.0.2
@@ -1860,7 +1860,7 @@ importers:
         version: 26.6.12
       '@vitest/browser-playwright':
         specifier: ^5.1.2
-        version: 5.1.2(patch_hash=aga6s4ukaqltamkz3rphmhms2m)(playwright@1.66.0)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)
+        version: 5.1.2(patch_hash=aga6s4ukaqltamkz3rphmhms2m)(playwright@1.66.1)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)
       '@vitest/coverage-v8':
         specifier: ^5.1.2
         version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
@@ -1868,8 +1868,8 @@ importers:
         specifier: workspace:*
         version: link:../fiscal
       playwright:
-        specifier: 1.66.0
-        version: 1.66.0
+        specifier: 1.66.1
+        version: 1.66.1
       typescript:
         specifier: ^7.0.0
         version: 7.0.2
@@ -1912,13 +1912,13 @@ importers:
         version: 26.6.12
       '@vitest/browser-playwright':
         specifier: ^5.1.2
-        version: 5.1.2(patch_hash=aga6s4ukaqltamkz3rphmhms2m)(playwright@1.66.0)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)
+        version: 5.1.2(patch_hash=aga6s4ukaqltamkz3rphmhms2m)(playwright@1.66.1)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)
       '@vitest/coverage-v8':
         specifier: ^5.1.2
         version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
       playwright:
-        specifier: 1.66.0
-        version: 1.66.0
+        specifier: 1.66.1
+        version: 1.66.1
       typescript:
         specifier: ^7.0.0
         version: 7.0.2
@@ -2268,7 +2268,7 @@ importers:
         version: 26.6.12
       '@vitest/browser-playwright':
         specifier: ^5.1.2
-        version: 5.1.2(patch_hash=aga6s4ukaqltamkz3rphmhms2m)(playwright@1.66.0)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)
+        version: 5.1.2(patch_hash=aga6s4ukaqltamkz3rphmhms2m)(playwright@1.66.1)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)
       '@vitest/coverage-v8':
         specifier: ^5.1.2
         version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
@@ -2276,8 +2276,8 @@ importers:
         specifier: workspace:*
         version: link:../menu
       playwright:
-        specifier: 1.66.0
-        version: 1.66.0
+        specifier: 1.66.1
+        version: 1.66.1
       typescript:
         specifier: ^7.0.0
         version: 7.0.2
@@ -2395,7 +2395,7 @@ importers:
         version: 10.2.0(@stryker-mutator/core@10.2.0(@types/node@26.6.12))(vitest@5.1.2)
       '@vitest/browser-playwright':
         specifier: ^5.1.2
-        version: 5.1.2(patch_hash=aga6s4ukaqltamkz3rphmhms2m)(playwright@1.66.0)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)
+        version: 5.1.2(patch_hash=aga6s4ukaqltamkz3rphmhms2m)(playwright@1.66.1)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)
       '@vitest/coverage-v8':
         specifier: ^5.1.2
         version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
@@ -2406,8 +2406,8 @@ importers:
         specifier: ^4.14.1
         version: 4.14.1
       playwright:
-        specifier: 1.66.0
-        version: 1.66.0
+        specifier: 1.66.1
+        version: 1.66.1
       typescript:
         specifier: ^7.0.0
         version: 7.0.2
@@ -2428,7 +2428,7 @@ importers:
         version: 10.2.0(@stryker-mutator/core@10.2.0(@types/node@26.6.12))(vitest@5.1.2)
       '@vitest/browser-playwright':
         specifier: ^5.1.2
-        version: 5.1.2(patch_hash=aga6s4ukaqltamkz3rphmhms2m)(playwright@1.66.0)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)
+        version: 5.1.2(patch_hash=aga6s4ukaqltamkz3rphmhms2m)(playwright@1.66.1)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)
       '@vitest/coverage-v8':
         specifier: ^5.1.2
         version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
@@ -2445,8 +2445,8 @@ importers:
         specifier: ^3.2.0
         version: 3.3.3
       playwright:
-        specifier: 1.66.0
-        version: 1.66.0
+        specifier: 1.66.1
+        version: 1.66.1
       typescript:
         specifier: ^7.0.0
         version: 7.0.2
@@ -2519,13 +2519,13 @@ importers:
         version: 26.6.12
       '@vitest/browser-playwright':
         specifier: ^5.1.2
-        version: 5.1.2(patch_hash=aga6s4ukaqltamkz3rphmhms2m)(playwright@1.66.0)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)
+        version: 5.1.2(patch_hash=aga6s4ukaqltamkz3rphmhms2m)(playwright@1.66.1)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)
       '@vitest/coverage-v8':
         specifier: ^5.1.2
         version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
       playwright:
-        specifier: 1.66.0
-        version: 1.66.0
+        specifier: 1.66.1
+        version: 1.66.1
       typescript:
         specifier: ^7.0.0
         version: 7.0.2
@@ -2577,7 +2577,7 @@ importers:
         version: 26.6.12
       '@vitest/browser-playwright':
         specifier: ^5.1.2
-        version: 5.1.2(patch_hash=aga6s4ukaqltamkz3rphmhms2m)(playwright@1.66.0)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)
+        version: 5.1.2(patch_hash=aga6s4ukaqltamkz3rphmhms2m)(playwright@1.66.1)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)
       '@vitest/coverage-v8':
         specifier: ^5.1.2
         version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
@@ -2588,8 +2588,8 @@ importers:
         specifier: ^0.31.11
         version: 0.31.11
       playwright:
-        specifier: 1.66.0
-        version: 1.66.0
+        specifier: 1.66.1
+        version: 1.66.1
       typescript:
         specifier: ^7.0.0
         version: 7.0.2
@@ -5631,13 +5631,13 @@ packages:
     resolution: {integrity: sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA==}
     engines: {node: '>=12'}
 
-  playwright-core@1.66.0:
-    resolution: {integrity: sha512-VjAtmvoI0E5oNYeas7l4sVNybr2Q0fW67YLQGdXQgYvG4YV2DivtSDRaKnVuJuRYhqE6lBs/Mbq7B0FELupSjA==}
+  playwright-core@1.66.1:
+    resolution: {integrity: sha512-lP5efAl+gYWinAxY57w9Nmrx84KG5xTxwNkMp+wygEFVXHLLjSIoVqRqW0DgJlLcTdr4qOKjyiyMb3tLHxJBAg==}
     engines: {node: '>=20'}
     hasBin: true
 
-  playwright@1.66.0:
-    resolution: {integrity: sha512-GG19jftmeefQi14e+ovv4xQP+ZSZubqV7ZMcszvP27vE9Ke2SX/RlwmToHvq+IWCTZnidHuEWgdG3j8tqgwTfg==}
+  playwright@1.66.1:
+    resolution: {integrity: sha512-dc9JMi1mUPTn0lNKkxLZQBFbFV3pU2xJjjCKx6mNi20ipII36WjWGsf+Yh/J7HrL5dxl4QtR3G892K/FLabMPw==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -7913,11 +7913,11 @@ snapshots:
   '@unrs/resolver-binding-win32-x64-msvc@1.13.0':
     optional: true
 
-  '@vitest/browser-playwright@5.1.2(patch_hash=aga6s4ukaqltamkz3rphmhms2m)(playwright@1.66.0)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)':
+  '@vitest/browser-playwright@5.1.2(patch_hash=aga6s4ukaqltamkz3rphmhms2m)(playwright@1.66.1)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)':
     dependencies:
       '@vitest/browser': 5.1.2(patch_hash=wepg2tdkabqvjaouiznrzz45zy)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)
       '@vitest/mocker': 5.1.2(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))
-      playwright: 1.66.0
+      playwright: 1.66.1
       tinyrainbow: 3.2.1
       vitest: 5.1.2(@types/node@26.6.12)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))
     transitivePeerDependencies:
@@ -9049,11 +9049,11 @@ snapshots:
 
   picomatch@4.0.7: {}
 
-  playwright-core@1.66.0: {}
+  playwright-core@1.66.1: {}
 
-  playwright@1.66.0:
+  playwright@1.66.1:
     dependencies:
-      playwright-core: 1.66.0
+      playwright-core: 1.66.1
 
   png-js@2.0.0:
     dependencies:
@@ -9606,7 +9606,7 @@ snapshots:
       why-is-node-running: 3.2.1
     optionalDependencies:
       '@types/node': 26.6.12
-      '@vitest/browser-playwright': 5.1.2(patch_hash=aga6s4ukaqltamkz3rphmhms2m)(playwright@1.66.0)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)
+      '@vitest/browser-playwright': 5.1.2(patch_hash=aga6s4ukaqltamkz3rphmhms2m)(playwright@1.66.1)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)
       '@vitest/coverage-v8': 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
       '@vitest/ui': 5.1.2(vitest@5.1.2)
     transitivePeerDependencies:

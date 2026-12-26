@@ -133,8 +133,8 @@ version updates for npm (the pnpm workspace at the root), GitHub Actions, the ba
 `deploy/Dockerfile`, and the images in `docker-compose.yml` and `deploy/compose.yml`. Version
 updates arrive like this: minor and patch bumps grouped, one PR per ecosystem, except that `vitest`
 and `@vitest/*` share a separate `vitest` group for all versions. Other major bumps come alone.
-pdfkit 0.21.0 and later is ignored until fontkit 3 is taken. The other ignores cover only fflate
-0.8.4 and Playwright 1.66.1. The npm group leaves out `@napi-rs/canvas`, so it comes alone
+pdfkit 0.21.0 and later is ignored until fontkit 3 is taken. The only other ignore covers fflate
+0.8.4. The npm group leaves out `@napi-rs/canvas`, so it comes alone
 ([decisions](../backlog/dependencies.md#decisions-and-deliberate-limits)). The compose
 entry lists two directories, and its first run still opened ONE pull request for both (#764, _"Bump the
 compose-minor-and-patch group across 2 directories with 1 update"_). Security-fix PRs are switched
