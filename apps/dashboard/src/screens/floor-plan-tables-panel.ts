@@ -45,7 +45,7 @@ export class FloorPlanTablesPanel extends LitElement {
       li:lang(eu) {
         --seat-width: calc(2 * var(--wt-space-6));
         --column-gap: var(--wt-space-1);
-        --name-share: 1.3fr;
+        --name-share: 1fr;
         --parts-share: 1fr;
       }
       .title {

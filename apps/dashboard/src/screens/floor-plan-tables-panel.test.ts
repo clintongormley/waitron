@@ -546,4 +546,6 @@ it.each([
   const text = document.createRange();
   text.selectNodeContents(row(el, "Counter 4").querySelector("[data-made-of]")!);
   expect(text.getClientRects().length).toBeLessThanOrEqual(lines);
+  el.style.setProperty("--wt-font-family", "monospace");
+  expect(text.getClientRects().length).toBeLessThanOrEqual(lines);
 });
