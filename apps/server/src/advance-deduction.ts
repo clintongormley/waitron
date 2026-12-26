@@ -74,9 +74,9 @@ function takesOf(advances: readonly AdvanceCredit[]): Take[] {
  * The rest's invoice of a bill on which advances were taken: what is left at each rate, and one
  * line per advance and rate taking it off. At each rate the rest files the meal's base and VAT less
  * each advance's own filed figures (ruling L1), unless that leaves a base and VAT of opposite signs;
- * there what is left is worked out from its gross and the largest deduction line at that rate, the
- * earlier of two equal ones, takes the difference as far as its net stays between nothing and its
- * gross, then the next; a leftover goes on the largest. Each rate's line bases then sum to its filed
+ * there what is left is worked out from its gross. Largest first, then earliest, each deduction at
+ * that rate moves as far as its net stays between nothing and its gross; the first takes the rest of
+ * the difference. Each rate's line bases then sum to its filed
  * base, and its line grosses to its base plus VAT.
  */
 export function deductAdvances(
@@ -114,14 +114,8 @@ export function deductAdvances(
     if (vatSignRefused(left.base, left.tax)) {
       const mealGross = addDecimal(meal.base, meal.tax);
       row = splitGross(subtractDecimal(mealGross, sumDecimals(at.map((t) => t.gross))), rate);
-      const mealLineBases = sumDecimals(
-        priced.lines
-          .filter((line) => sameRate(decimal(line.vatRate), rate))
-          .map((l) => decimal(l.lineTotal)),
-      );
       const bySize = [...at].sort((a, b) => compareDecimal(b.gross, a.gross));
-      let over = decimalToCents(row.base) - decimalToCents(mealLineBases);
-      for (const take of at) over += decimalToCents(take.base);
+      let over = decimalToCents(subtractDecimal(row.base, left.base));
       for (const take of bySize) {
         const want = over - decimalToCents(take.base);
         const net = over ? Math.min(0, Math.max(-decimalToCents(take.gross), want)) : want;
