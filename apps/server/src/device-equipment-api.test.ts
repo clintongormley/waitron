@@ -190,7 +190,15 @@ it("routes waiting table labels to the assigned PIN screen and widens signed-in 
     cents: 100,
     reason: "first",
     pending: {
-      visit: { tableId, phoneId, partyId: null, openedAt, joinCount: 0, departureNumber: 0 },
+      visit: {
+        generation: 0,
+        tableId,
+        phoneId,
+        partyId: null,
+        openedAt,
+        joinCount: 0,
+        departureNumber: 0,
+      },
       body: {},
       partyId: null,
       details: {
