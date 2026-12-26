@@ -20,6 +20,7 @@
 - `give-back-overpaid-close.test.ts` checks the stale €2, a fresh read, another bill, sharing between till and Dashboard, clearing and expiry. Claude separately tried a declined refund. Restart was not exercised.
 - `give-back-api.test.ts` checks access outside the zone. The device inventory checks both till routes.
 - Till and Dashboard window tests check the message and continued refund. The terminal steps check the amount and clearing.
+- The till checks again at Refund method. `terminal-notice.test.ts` checks late replies and clearing. The server test also excludes a payment refunded before closing.
 
 ```
 Land-check:
@@ -30,7 +31,7 @@ files:
 - apps/till/src/screens/find-tip-sheet.ts
 - apps/till/src/screens/till-find-bill-screen.test.ts
 - apps/till/src/widgets/bill-refund-dialog*.ts
-- packages/ui/src/bill-money/terminal-notice.ts
+- packages/ui/src/bill-money/terminal-notice*.ts
 - packages/ui/src/i18n/bill-money-strings.ts
 - packages/ui/src/index.ts
 - docs/developers/shared-pieces.md

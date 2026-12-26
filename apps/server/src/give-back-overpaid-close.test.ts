@@ -1544,3 +1544,13 @@ it("shares separate-terminal notices only with other staff on this receipt until
     vi.useRealTimers();
   }
 });
+
+it("leaves a payment returned before closing off the receipt's refund list", async () => {
+  const { tabId } = await seatedWith(venue, "Croquettes");
+  const payment = await takeContribution(venue, tabId, "5.00", { method: "cash" });
+  ok(await refundAsManager(venue, tabId, payment, "5.00"));
+  await takeContribution(venue, tabId, "10.00", { method: "cash" });
+  await inTx(venue, (tx) => serveLine(tx, venue.cfg, tabId, 1));
+  await closeBillOnNextDay(venue, tabId);
+  expect((await windowOf(await receiptOf(tabId))).refundIds).toEqual([]);
+});
