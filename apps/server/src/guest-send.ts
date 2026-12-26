@@ -711,6 +711,17 @@ async function visitOrder(
   return { state: "refused", submissionId, reason: row.reason } as const;
 }
 
+export function withdrawChangedOrder(deps: TableDeps, pass: string, id: string) {
+  return tableAnswer(() =>
+    withTransaction(deps.db, async (tx) => {
+      const { row, key } = await senderOrder(tx, deps, pass, id, deps.now());
+      if (!row.pending?.payBy || row.acceptedBillId) return;
+      await abandonUnusedSeat(tx, row.pending);
+      await tx.update(guestTableOrders).set({ pending: null, reason: "withdrawn" }).where(key);
+    }),
+  );
+}
+
 export function tableOrderStatus(deps: TableDeps, pass: string, submissionId: string) {
   return tableAnswer(() =>
     deps.db.withReadTransaction((tx) => visitOrder(tx, deps, pass, submissionId, false)),

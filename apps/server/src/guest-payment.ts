@@ -2,6 +2,9 @@ import { MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
 import { receiptOriginalJobs } from "./invoice-delivery.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { wasReopened } from "./receipt-version.js";
+import type { TablePress } from "./customer-menu-public.js";
+import type { BillPaymentsLoopDeps } from "./bill-payments-loop.js";
+import { phonePaymentAvailable } from "./table-payment.js";
 import type { KeyRing } from "@waitron/credentials";
 import { billPayments, sales, type Transaction } from "@waitron/db";
 import { payments } from "@waitron/payments";
@@ -58,4 +61,35 @@ export async function printedBillForPayment(tx: Transaction, billId: string) {
     .where(eq(sales.workingOrderId, billId))
     .limit(1);
   return !!sale && hasOriginalPrint(tx, sale.id);
+}
+
+export function paymentTarget(
+  deps: BillPaymentsLoopDeps,
+  ring: KeyRing,
+  pass: string,
+  table: TablePress["table"] | undefined,
+  workingOrderId: string | undefined,
+) {
+  if (!table) return { workingOrderId: workingOrderId! };
+  const visit = {
+    ring,
+    pass,
+    language: table.receipt.kind === "email" ? table.receipt.language : undefined,
+  };
+  if (table.orderId !== undefined) {
+    const { db, cfg, clock } = deps;
+    const order = {
+      db,
+      cfg,
+      ring,
+      now: () => clock.now().instant,
+      payFirstAvailable: (tx: Transaction) => phonePaymentAvailable(tx, deps),
+    };
+    return { visit, approvedOrder: { id: table.orderId, deps: order } };
+  }
+  return {
+    visit,
+    workingOrderId: table.billId,
+    what: table.what.kind === "dishes" ? table.what : table.what.kind,
+  };
 }

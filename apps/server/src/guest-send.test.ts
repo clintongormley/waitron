@@ -1,4 +1,4 @@
-import { reserveOnlinePayment } from "./online-payment.js";
+import { collectionPaymentWriter, reserveOnlinePayment } from "./online-payment.js";
 import { saveDraftForTest } from "./testing/draft-command-fixture.js";
 import { answer } from "./collection-send.js";
 import { FakeFiscalBackend } from "@waitron/fiscal/src/testing/fake-backend.js";
@@ -99,7 +99,7 @@ import { createOptionList, writeProductModifiers, updateProduct } from "@waitron
 import { publishWorkingMenu } from "./testing/publish-menu.js";
 
 import { serve } from "@hono/node-server";
-import { setPhonePaymentForTest } from "./testing/payment-settings.js";
+import { setPhonePaymentForTest, setTipsForTest } from "./testing/payment-settings.js";
 import { guestBuild } from "./testing/guest-build.js";
 import { createCustomerMenuApp } from "./customer-menu-public.js";
 import { createPublicMenuView } from "./customer-menu-public-view.js";
@@ -1794,6 +1794,75 @@ it("requires review when two phones together exceed the limit before either star
   expect(
     await placeTableOrder(ready, other.pass, { ...body, submissionId: randomUUID() }),
   ).toHaveProperty("state", "waiting");
+});
+
+async function approvedCheckout() {
+  const { deps, id, visit, table, v } = await waitingFirstOrder(true);
+  await accept(deps, table.id, id);
+  await db
+    .insert(invoiceSeries)
+    .values({ nodeId: deps.cfg.nodeId, code: "A", purpose: "standard" });
+  await setPhonePaymentForTest(db, true, ring);
+  await setTipsForTest(db, true);
+  const page = {
+    state: "pending" as const,
+    checkoutId: randomUUID(),
+    declined: false,
+    url: "https://example.org/pay",
+  };
+  const initiate = vi.fn(async () => page);
+  const write = collectionPaymentWriter(
+    {
+      db,
+      cfg: deps.cfg,
+      admission: testTradingAdmission(),
+      backend: new FakeFiscalBackend(db),
+      clock: clockAt(at.getTime()),
+      invoiceEmailAvailable: async () => true,
+    },
+    ring,
+    { provider: "sumup", initiate, lookup: async () => page, cancel: async () => "cancelled" },
+  );
+  const submissionId = randomUUID();
+  const pay = (pass: string) =>
+    write(
+      pass,
+      {
+        submissionId,
+        table: {
+          orderId: id,
+          what: { kind: "everything" },
+          toBill: "22.00",
+          tip: "1.00",
+          receipt: { kind: "email", email: "guest@example.org", language: "en" },
+        },
+      },
+      "https://example.org",
+    );
+  return { deps, id, visit, table, v, pay, initiate };
+}
+
+it("starts one checkout with the tip when the phone repeats Pay", async () => {
+  const { visit, pay, initiate } = await approvedCheckout();
+  const first = await pay(visit.pass);
+  expect(first).toMatchObject({
+    payment: { amount: "23.00", toBill: "22.00", tip: "1.00", payUrl: "https://example.org/pay" },
+  });
+  expect(await pay(visit.pass)).toEqual(first);
+  expect(initiate).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ amount: "23.00" }));
+});
+
+it("checks the sender and withdraws a changed order before charging", async () => {
+  const { deps, id, visit, table, v, pay, initiate } = await approvedCheckout();
+  expect(await pay((await scan(table.id)).pass)).toMatchObject({ status: 401 });
+  await inTx((tx) => updateProduct(tx, v.productId.steak, { available: false }));
+  expect(await pay(visit.pass)).toMatchObject({
+    status: 409,
+    error: { code: "order.changed", params: { differences: [{ key: "a", what: "sold_out" }] } },
+  });
+  expect(await tableOrderStatus(deps, visit.pass, id)).toMatchObject({ state: "withdrawn" });
+  expect(await db.select().from(billPayments)).toEqual([]);
+  expect(initiate).not.toHaveBeenCalled();
 });
 
 it("reserves payment and approved dishes together and replays the same checkout", async () => {
