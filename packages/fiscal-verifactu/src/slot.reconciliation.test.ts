@@ -1,16 +1,21 @@
+import { setImmediate } from "node:timers/promises";
 import { sql } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { loadKeyRing } from "@waitron/credentials";
 import { createFakeAeat } from "@waitron/verifactu/testing";
+import type { FiscalDutyDeps } from "@waitron/fiscal";
+import { listOpenIncidents } from "@waitron/core";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
-import { seedPendingEnvios } from "../test/drain-fixtures.js";
+import { deliveryColumns, seedPendingEnvios } from "../test/drain-fixtures.js";
 import { staticResolver } from "../test/write-path-fixtures.js";
 import { drain } from "./drain.js";
 import { sealAeatSecret } from "./provisioning-secret.js";
 import { mtlsFetch } from "./aeat-transport.js";
 import { FISCAL_SLOT } from "./slot.js";
+import { verifactuRecords } from "./schema/verifactu-records.js";
+import { verifactuSubmissions } from "./schema/verifactu-submissions.js";
 
 vi.mock("./aeat-transport.js", async (original) => ({
   ...(await original<typeof import("./aeat-transport.js")>()),
@@ -394,4 +399,57 @@ it("waits a full retry interval after a slow failed runtime lookup finishes", as
   await run(new Date("2026-07-21T00:11:00Z"));
   expect(mtlsFetch).toHaveBeenCalledTimes(1);
   expect(await states()).toEqual([{ estado: "pendiente" }]);
+});
+
+const noDisk = () => {
+  throw new Error("no disk");
+};
+const LATER = new Date("2026-07-21T00:00:05Z");
+const RETRY_AT = new Date("2026-07-21T00:02:05Z");
+const WAITING = { intentos: 2, incidencia: true, enviadoEn: LATER, proximoIntentoEn: RETRY_AT };
+const SENT = ["submit.tiempoesperaenvio_is_not_a_usable_wait", "submit.refexterna_is_required"];
+const LISTED = ["list.huella_is_required", "list.sistemainformatico_is_required"];
+type Report = FiscalDutyDeps["reportUnreadableReply"];
+describe.each<[string, Report]>([
+  ["absent", undefined],
+  ["that throws", noDisk],
+  ["that fails later", () => setImmediate().then(noDisk)],
+  ["that never ends", () => new Promise(() => {})],
+])("a report %s", (_, report) => {
+  it.each([
+    ["sending", SENT, "fiscal.estado_desconocido", WAITING],
+    ["monthly check", LISTED, "fiscal.reconcile_not_checked", {}],
+  ])("changes nothing about the %s", async (work, codes, alert, changed) => {
+    const { authority, deps } = await fixture();
+    const loose = vi.fn();
+    process.on("unhandledRejection", loose);
+    const fetch: typeof globalThis.fetch = async (input, init) => {
+      const text = await (await authority.fetch(input, init)).text();
+      const names = /:(RefExterna|TiempoEsperaEnvio|Huella|SistemaInformatico)>/g;
+      return new Response(text.replaceAll(names, ":Renamed>"));
+    };
+    vi.mocked(mtlsFetch).mockReturnValue({ fetch, close: async () => {} });
+    const records = await suite.db.select().from(verifactuRecords);
+    const [before] = await suite.db.select(deliveryColumns).from(verifactuSubmissions);
+    const told: string[] = [];
+    // Not `vi.fn`, which handles the promise its function returns.
+    const reportUnreadableReply: Report =
+      report && ((reply) => (told.push(reply.code), report(reply)));
+    const watched = { ...deps, reportUnreadableReply };
+    try {
+      if (work === "sending") await FISCAL_SLOT.drain(watched, LATER);
+      else await FISCAL_SLOT.createReconciliation!(watched)(NOW);
+      await setImmediate();
+      await setImmediate();
+    } finally {
+      process.off("unhandledRejection", loose);
+    }
+    expect(loose).not.toHaveBeenCalled();
+    expect(await suite.db.select().from(verifactuRecords)).toEqual(records);
+    const after = await suite.db.select(deliveryColumns).from(verifactuSubmissions);
+    expect(after).toEqual([{ ...before, ...changed }]);
+    const alerts = await withTransaction(suite.db, listOpenIncidents);
+    expect(alerts.map(({ code }) => code)).toEqual([alert]);
+    expect(told).toEqual(report ? codes.map((code) => `fiscal.unreadable_reply.${code}`) : []);
+  });
 });
