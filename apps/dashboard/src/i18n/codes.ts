@@ -1280,12 +1280,14 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "O PIN é demasiado curto.",
   },
   "pin.invalid": {
+    "eu-ES": "PINa ez da zuzena.",
     en: "Incorrect PIN",
     es: "PIN incorrecto",
     "ca-ES": "PIN incorrecte",
     "gl-ES": "PIN incorrecto",
   },
   "pin.throttled": {
+    "eu-ES": "PIN oker gehiegi sartu dira. Saiakera gehiago aldi baterako blokeatu dira.",
     en: "Too many incorrect PINs. More attempts are temporarily blocked.",
     es: "Demasiados PIN incorrectos. Los nuevos intentos están bloqueados temporalmente.",
     "ca-ES": "Massa intents amb un PIN incorrecte. Els intents nous estan bloquejats temporalment.",
@@ -3089,6 +3091,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Esas credenciais non son do mesmo contorno (de probas ou real) ca este local.",
   },
   "payment.not_stuck": {
+    "eu-ES": "Ordainketa hau jada ez dago blokeatuta.",
     en: "This payment is no longer stuck.",
     es: "Este cobro ya no está pendiente.",
     "ca-ES": "Aquest pagament ja no està pendent.",
@@ -3096,6 +3099,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Este pagamento xa non está pendente.",
   },
   "payment.hold_not_found": {
+    "eu-ES": "Ordainketa hori jada ez dago atxikita.",
     en: "That payment is no longer held.",
     es: "Ese pago ya no está retenido.",
     "ca-ES": "Aquest pagament ja no està retingut.",
@@ -3103,6 +3107,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Ese pagamento xa non está retido.",
   },
   "payment.hold_already_recorded": {
+    "eu-ES": "Norbaitek erregistratu du jada ordainketa horrekin zer egin den.",
     en: "Someone has already recorded what was done with that payment.",
     es: "Alguien ya ha registrado qué se hizo con ese pago.",
     "ca-ES": "Ja s’ha registrat què s’ha fet amb aquest pagament.",
@@ -3110,6 +3115,8 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Xa se rexistrou o que se fixo con ese pagamento.",
   },
   "payment.resolve_unsupported": {
+    "eu-ES":
+      "Waitronek ezin dio hornitzaile honi blokeatutako txartel bidezko ordainketari buruz galdetu. Eskaerak blokeatuta jarraitzen du.",
     en: "Waitron cannot ask this card provider about a stuck payment, so the order stays locked.",
     es: "Waitron no puede consultar un cobro pendiente con este proveedor de pagos, así que el pedido sigue bloqueado.",
     "ca-ES":
@@ -3120,6 +3127,8 @@ export const CODE_MESSAGES: Readonly<
       "Waitron non pode consultar un pagamento pendente con este provedor de pagamentos con tarxeta. O pedido segue bloqueado.",
   },
   "payment.outcome_unknown": {
+    "eu-ES":
+      "Txartel bidezko ordainketen hornitzaileak ezin izan du argitu ordainketa honekin zer gertatu den. Eskaerak blokeatuta jarraitzen du.",
     en: "The card provider could not say what happened to this payment. The order stays locked.",
     es: "El proveedor de pagos no pudo confirmar qué pasó con este cobro. El pedido sigue bloqueado.",
     "ca-ES":
@@ -3204,12 +3213,14 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Esa devolución xa non existe.",
   },
   "tender.refund_not_found": {
+    "eu-ES": "Ezin izan da itzulketa hori aurkitu.",
     en: "That refund could not be found.",
     es: "No se ha encontrado esa devolución.",
     "ca-ES": "No s’ha trobat la devolució.",
     "gl-ES": "Non se atopou esa devolución.",
   },
   "tender.refund_not_stuck": {
+    "eu-ES": "Itzulketa hau jada ez dago zain edo oraintxe ari dira egiaztatzen.",
     en: "This refund is no longer waiting, or it is being checked right now.",
     es: "Esta devolución ya no está pendiente, o se está comprobando ahora mismo.",
     "ca-ES": "Aquesta devolució ja no està pendent o s’està comprovant ara mateix.",
@@ -3217,6 +3228,8 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Esta devolución xa non está pendente ou estase a comprobar agora.",
   },
   "tender.refund_outcome_unconfirmed": {
+    "eu-ES":
+      "Hornitzaileak ez du itzulketa honen emaitza berretsi. Itzulketak zain jarraitzen du eta jatorrizko faktura ez da aldatu.",
     en: "The provider has not confirmed this refund's outcome. It stays pending and the original invoice is unchanged.",
     es: "El proveedor no ha confirmado el resultado de esta devolución. Sigue pendiente y la factura original no cambia.",
     "ca-ES":
@@ -3225,6 +3238,8 @@ export const CODE_MESSAGES: Readonly<
       "O provedor non confirmou o resultado desta devolución. Segue pendente e a factura orixinal non cambia.",
   },
   "tender.attestation_contradicted": {
+    "eu-ES":
+      "Waitronen erregistroen arabera, itzulketa hau ez da inoiz bidali. Ezin da egindakotzat erregistratu.",
     en: "Waitron's records show this refund was never sent, so it cannot be recorded as completed.",
     es: "Los registros de Waitron muestran que esta devolución nunca se envió, así que no se puede registrar como completada.",
     "ca-ES":
@@ -3251,6 +3266,7 @@ export const CODE_MESSAGES: Readonly<
       "O provedor de pagamentos non indica o resultado da devolución. Non se rexistrou ningún resultado e a conta segue bloqueada.",
   },
   "payment.not_refundable": {
+    "eu-ES": "Txartel bidezko ordainketa hau ezin da jada itzuli.",
     en: "This card payment can no longer be refunded.",
     es: "Este pago con tarjeta ya no se puede devolver.",
     "ca-ES": "Aquest pagament amb targeta ja no es pot retornar.",
@@ -3258,6 +3274,8 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Este pagamento con tarxeta xa non se pode devolver.",
   },
   "payment.refund_exceeds_capture": {
+    "eu-ES":
+      "Zenbateko hori txartel bidezko ordainketa honetan itzultzeko geratzen dena baino handiagoa da.",
     en: "That is more than is left to refund on this card payment.",
     es: "Es más de lo que queda por devolver de este pago con tarjeta.",
     "ca-ES": "L’import supera el que queda per retornar d’aquest pagament amb targeta.",

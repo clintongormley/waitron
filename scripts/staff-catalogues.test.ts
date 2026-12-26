@@ -2191,6 +2191,11 @@ const topics: {
     base: hardwareWords(dashboardCatalogues["eu-ES"] ?? {}),
   },
   {
+    name: "Basque Dashboard payment check refusals",
+    english: dashboardPaymentCheckCodeText("en"),
+    base: dashboardPaymentCheckCodeText("eu-ES"),
+  },
+  {
     name: "Basque Dashboard card reader refusals",
     english: dashboardCardReaderCodeText("en"),
     base: dashboardCardReaderCodeText("eu-ES"),
@@ -3293,7 +3298,7 @@ function dashboardInvoiceCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): St
 }
 
 function dashboardPaymentCheckCodeText(
-  locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES",
+  locale: "eu-ES" | "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES",
 ): Strings {
   const codes =
     /^(payment\.(not_stuck|resolve_unsupported|outcome_unknown|hold_not_found|hold_already_recorded|not_refundable|refund_exceeds_capture)|bill\.(payment_(not_found|not_stuck|outcome_unconfirmed)|refund_(not_found|not_stuck|outcome_unconfirmed)|attestation_contradicted)|tender\.(refund_(not_found|not_stuck|outcome_unconfirmed)|attestation_contradicted)|pin\.(invalid|throttled))$/;
@@ -3511,6 +3516,9 @@ function hardwareWords(strings: Strings): Strings {
     ...dashboardDevices(strings),
     ...dashboardPrinters(strings),
     ...dashboardCardReaders(strings),
+    ...Object.fromEntries(
+      Object.entries(dashboardSalesAndTax(strings)).filter(([key]) => key.startsWith("payments.")),
+    ),
   };
 }
 
@@ -4605,4 +4613,11 @@ it("explains who can download customer data in the Basque refusal", () => {
   expect(dashboardText("invoice_customer.not_permitted", "eu-ES")).toContain(
     "Administratzaileek bakarrik",
   );
+});
+
+it("distinguishes the missing record and warns before refunding in the Basque SumUp comparison", () => {
+  const words = dashboardCatalogues["eu-ES"]!;
+  expect.soft(words["payments.backup.recorded_unmatched"]).toContain("SumUpen");
+  expect.soft(words["payments.backup.unmatched"]).toContain("Waitronen");
+  expect.soft(words["payments.abandoned.unconfirmed"]).toContain("itzuli aurretik");
 });

@@ -457,6 +457,30 @@ describe("bill payment recovery on the Payments screen", () => {
     expect(q(el, "[data-test=bill-payment-bp-1]")!.textContent).toContain("Pedido 12");
   });
 
+  it("shows the Basque payment check and the reader still processing it", async () => {
+    setLocale("eu-ES");
+    const el = await mount(
+      stubApi({
+        resolveStuckBillPayment: vi.fn().mockRejectedValue({
+          code: "bill.payment_outcome_unconfirmed",
+          params: { reason: "attempting" },
+        }),
+      }),
+    );
+    expect(el.shadowRoot!.querySelector("h1")!.textContent).toBe(
+      "Egiaztatu txartel bidezko ordainketak",
+    );
+    const check = q(el, "[data-test=check-bill-payment-bp-1]")!;
+    expect(check.textContent).toContain("Egiaztatu hornitzailearekin");
+    check.click();
+    await flush(el);
+    q(el, "[data-test=confirm-bill-check]")!.click();
+    await flush(el);
+    expect(q(el, "[data-test=bill-action-result]")!.textContent).toContain(
+      "Irakurgailua ordainketa hau prozesatzen ari da oraindik.",
+    );
+  });
+
   it("shows the Galician bill section and action named in the payment alert", async () => {
     setLocale("gl-ES");
     const el = await mount();
@@ -675,7 +699,7 @@ describe("bill payment recovery on the Payments screen", () => {
     });
   });
 
-  it.each(["en", "ca-ES", "ca-ES-valencia"] as const)(
+  it.each(["en", "ca-ES", "ca-ES-valencia", "eu-ES"] as const)(
     "keeps the %s attestation form and PIN refusal visible for correction",
     async (locale) => {
       setLocale(locale);
@@ -698,7 +722,11 @@ describe("bill payment recovery on the Payments screen", () => {
       });
       expect(q(el, "[data-test=bill-attest-dialog]")).not.toBeNull();
       expect(errorOf(el, "bill-attest-pin")).toBe(
-        locale === "en" ? "Incorrect PIN" : "PIN incorrecte",
+        locale === "eu-ES"
+          ? "PINa ez da zuzena."
+          : locale === "en"
+            ? "Incorrect PIN"
+            : "PIN incorrecte",
       );
     },
   );

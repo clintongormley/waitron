@@ -66,6 +66,7 @@ import { galicianSales } from "./strings/sales-gl.js";
 import { basqueUsersAndAccessRoles } from "./strings/users-and-access-roles-eu.js";
 import { galicianUsersAndAccessRoles } from "./strings/users-and-access-roles-gl.js";
 import { basquePrinters } from "./strings/printers-eu.js";
+import { basquePaymentChecks } from "./strings/payment-checks-eu.js";
 import { basqueCardReaders } from "./strings/card-readers-eu.js";
 import { basqueDevices } from "./strings/devices-eu.js";
 import { galicianDevices } from "./strings/devices-gl.js";
@@ -11218,6 +11219,7 @@ export const regionalDashboardCatalogues = {
     ...basqueProfile,
     ...basqueDevices,
     ...basqueCardReaders,
+    ...basquePaymentChecks,
     ...basquePrinters,
     ...basqueUsersAndAccessRoles,
     ...basqueOverview,
