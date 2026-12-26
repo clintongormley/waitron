@@ -72,12 +72,14 @@ export async function saveCounterAdditions(options: CounterPlacementOptions, par
     store.markPersisted();
     options.commitBasket(options.basketPayload());
     options.counterBillBalance.refresh();
+    options.sentBalance.refresh();
     void options.refreshListsAfterWrite(session, [["waiting", "refresh.waiting_after_place"]]);
     if (saved.invoice) {
       options.setResult(saved.invoice);
       options.showTicket(id, true, { surface: "counter", cashChange: null });
       return false;
     }
+    void rereadDiscountedTotal(options, true);
     return true;
   } catch (error) {
     if (current()) options.say(counterError(error, "held.park_error"));
@@ -85,6 +87,19 @@ export async function saveCounterAdditions(options: CounterPlacementOptions, par
   } finally {
     if (!parkingHeld) options.setParking(false);
   }
+}
+
+/** Takes the box's sum for a discounted order just saved whole. Nothing staff press waits for it. */
+export async function rereadDiscountedTotal(options: CounterPlacementOptions, placed = false) {
+  const { store, billDiscounts } = options;
+  if (billDiscounts.counterFor(store.id).length === 0) return;
+  store.markPersisted();
+  const api = options.api();
+  const read = placed ? api.retrievePlacedOrder(store.id) : api.retrieveWorkingOrder(store.id);
+  const order = await read.catch(() => undefined);
+  if (order?.id !== store.id || order.revision !== store.revision) return;
+  store.holdBoxTotal(order.total);
+  billDiscounts.noteCounter(order);
 }
 
 export async function readCounterLines(

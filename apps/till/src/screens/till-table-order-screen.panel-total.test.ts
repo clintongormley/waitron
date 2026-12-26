@@ -46,7 +46,7 @@ describe("an open bill's Pay amount is the box's figure", () => {
     expect(tenderOf(el)!.store.total).toBe("0.00");
   });
 
-  it("offers the Pay sheet, not a tender charging the lines, while a zero bill's revision differs", async () => {
+  it("offers the Pay sheet, not the tender, while a zero bill's dishes are newer than its total", async () => {
     const { el } = await mountFooter({ revision: 8, bills: [zeroBill] });
     expect(tenderOf(el)).toBeNull();
     expect(el.shadowRoot!.querySelector("[data-pay-sheet]")).not.toBeNull();

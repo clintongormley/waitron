@@ -2955,6 +2955,7 @@ export class TillApp extends TillStartup {
     counterKitchenNote: this.#counterKitchenNote,
     changedDish: this.#changedDish,
     counterBillBalance: this.#counterBillBalance,
+    sentBalance: this.#sentBalance,
     menuOffers: this.#menuOffers,
     billDiscounts: this.#billDiscounts,
     rates: this.#rates,

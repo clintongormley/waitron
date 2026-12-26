@@ -25,6 +25,7 @@ import {
   askCounterDeadEnds,
   counterSaleLines,
   hasCounterAdditions,
+  rereadDiscountedTotal,
   saveCounterAdditions,
   readCounterLines,
   readPlacedAfterFirstSend,
@@ -68,6 +69,7 @@ export interface CounterPlacementOptions {
   counterKitchenNote: CounterKitchenNote;
   changedDish: ChangedDishQuestion;
   counterBillBalance: CounterBillBalanceRead;
+  sentBalance: CounterBillBalanceRead;
   menuOffers: TillMenuOffers;
   billDiscounts: BillDiscountsController;
   rates: CustomItemRatesAsk;
@@ -180,6 +182,8 @@ export interface CounterPlacementOptions {
 
 export class TillCounterPlacement {
   constructor(private readonly options: CounterPlacementOptions) {}
+
+  readonly rereadTotal = () => void rereadDiscountedTotal(this.options);
 
   askCounterDeadEnds(
     step: "pay" | "place" | "edit",
@@ -461,7 +465,10 @@ export class TillCounterPlacement {
           !risesInPlace(lineId)
         );
       });
-    return !mustReadBack || (await this.readBackSaved(id, session, visit));
+    if (mustReadBack) return this.readBackSaved(id, session, visit);
+    if (JSON.stringify(counterSaleLines(options.store)) === JSON.stringify(lines))
+      this.rereadTotal();
+    return true;
   }
 
   /** The basket takes the order `id` as stored after its own save, so a later save names every

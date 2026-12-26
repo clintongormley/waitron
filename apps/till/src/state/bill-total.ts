@@ -1,5 +1,6 @@
 import { type Decimal, addDecimal, decimal, subtractDecimal } from "@waitron/shared";
 import type { PartyBill } from "../api/floor-api.js";
+import type { WorkingOrderStore } from "./working-order.js";
 
 /**
  * What an open bill's guest owes before any payment: the box's `total`, which takes the bill's
@@ -12,11 +13,7 @@ export function openBillTotal(
   return shown?.status === "open" ? decimal(shown.total) : linesSum;
 }
 
-interface CounterBasket {
-  persisted: boolean;
-  dirty: boolean;
-  revision: number;
-}
+type CounterBasket = Pick<WorkingOrderStore, "persisted" | "dirty" | "revision">;
 
 const boxTotalHolds = (box: { revision: number } | undefined, basket: CounterBasket) =>
   box !== undefined && basket.persisted && !basket.dirty && box.revision === basket.revision;

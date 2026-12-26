@@ -10,7 +10,9 @@ import {
   balanceOf,
   bill120,
   billOf,
+  cash,
   closeBillPay,
+  emit,
   flush,
   heldTable,
   inDialog,
@@ -87,6 +89,7 @@ async function table(first: Partial<PartyBill> = {}, ...others: Stored[]) {
         outstanding,
       });
     }),
+    previewBillPayment: vi.fn(async (id: string) => cash(stored(id).row.outstanding, "0.00")),
     setOrderInvoiceChoice: vi.fn(async (id: string) => {
       const { row } = stored(id);
       Object.assign(row, { invoiceType: "F2", recipient: null, revision: row.revision + 1 });
@@ -264,31 +267,76 @@ it("never gives a new bill whose row cannot be read the sum of the bill before i
 
 const free = { total: "0.00", outstanding: "0.00" };
 
-it.each(["bills", "dishes"] as const)(
-  "keeps the closing buttons while another till's change is read with the %s last",
-  async (last) => {
-    const { el, api, change } = await table(free);
-    await expect.poll(() => closing(el).every(Boolean)).toBe(true);
-    const held = holdNext(api[reads[last]]);
-    await change(customer);
-    await held.asked;
-    expect(closing(el).every(Boolean)).toBe(true);
-    expect(pay(el)).toBeNull();
-    held.release();
-    await flush(el, 6);
-    expect(closing(el).every(Boolean)).toBe(true);
-  },
-);
+/** A bill with nothing left to pay, its closing buttons drawn. */
+async function closable(over: Partial<PartyBill> = {}) {
+  const shown = await table({ ...free, ...over });
+  await expect.poll(() => closing(shown.el).every(Boolean)).toBe(true);
+  return shown;
+}
 
-it("offers Send for a dish added while the closing buttons wait for the bill's row", async () => {
-  const { el, api, change } = await table(free);
-  await expect.poll(() => closing(el).every(Boolean)).toBe(true);
-  const held = holdNext(api[reads.bills], new Error("offline"));
+it("keeps the closing buttons while another till's change is read with the bills first", async () => {
+  const { el, api, change } = await closable();
+  const held = holdNext(api[reads.dishes]);
   await change(customer);
   await held.asked;
+  expect(closing(el).every(Boolean)).toBe(true);
+  expect(pay(el)).toBeNull();
   held.release();
   await flush(el, 6);
   expect(closing(el).every(Boolean)).toBe(true);
+});
+
+it("says Pay alone in place of the closing buttons while another till's change is read with the dishes first", async () => {
+  const { el, api, change } = await closable();
+  const held = holdNext(api[reads.bills]);
+  await change(customer);
+  await held.asked;
+  expect(closing(el)).toEqual([null, null]);
+  expect(pay(el)).toBe("Pay");
+  held.release();
+  await flush(el, 6);
+  expect(closing(el).every(Boolean)).toBe(true);
+  expect(pay(el)).toBeNull();
+});
+
+it("drops the closing buttons when another till's dish makes the bill owe and the bills cannot be read", async () => {
+  const { el, api, change } = await closable();
+  const held = holdNext(api[reads.bills], new Error("offline"));
+  await change({ total: "5.00", outstanding: "5.00" }, soup);
+  await held.asked;
+  held.release();
+  await flush(el, 6);
+  expect(closing(el)).toEqual([null, null]);
+  expect(pay(el)).toBe("Pay");
+  await openDialog(el, "rest");
+  await expect.poll(() => text(inDialog(el, "[data-quiet-pay-amount]"))).toBe("€5.00");
+});
+
+/** Receipt instead, pressed over the closing buttons, with the bill's row still to be read back. */
+async function receiptInsteadOut() {
+  const shown = await closable(customer);
+  const { el, api } = shown;
+  const held = holdNext(api[reads.bills]);
+  emit(
+    tableOrder(el).shadowRoot!.querySelector("[data-closing-invoice] till-pay-invoice-line")!,
+    "pay-receipt-instead",
+  );
+  await held.asked;
+  await flush(el, 6);
+  expect(tableOrder(el).revision).toBe(1);
+  return { ...shown, held };
+}
+
+it("keeps the closing buttons, greyed, while this till's own change is read back", async () => {
+  const { el, held } = await receiptInsteadOut();
+  expect(closing(el).map((button) => button?.disabled)).toEqual([true, true]);
+  held.release();
+  await flush(el, 6);
+  expect(closing(el).map((button) => button?.disabled)).toEqual([false, false]);
+});
+
+it("offers Send for a dish added while this till's own change is read back", async () => {
+  const { el, held } = await receiptInsteadOut();
   tableOrder(el).draftStore!.addProduct(
     {
       id: "tea",
@@ -305,4 +353,5 @@ it("offers Send for a dish added while the closing buttons wait for the bill's r
   await flush(el, 6);
   expect(footButton(el, "send")).not.toBeNull();
   expect(closing(el)).toEqual([null, null]);
+  held.release();
 });

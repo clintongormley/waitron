@@ -1182,10 +1182,11 @@ it.each<[string, Setup, string]>([
     const payment = () => el.shadowRoot!.querySelector("till-bill-pay-dialog");
     expect(payment()).toBeNull();
     expect((el as unknown as { errorKey: unknown }).errorKey).toBe("table.reread_failed");
+    const button = foot(el).find(({ dataset, disabled }) => dataset.foot === "pay" && !disabled)!;
+    expect(text(button.querySelector("[data-held-label] > span"))).toBe("Pay");
+    expect(getComputedStyle(button.querySelector(".foot-amount-held")!).visibility).toBe("hidden");
     pastEarlyPress();
-    foot(el)
-      .find((button) => button.dataset.foot === "pay" && !button.disabled)!
-      .click();
+    button.click();
     await expect
       .poll(() => payment()?.balance?.outstanding)
       .toBe(setup.balance!.outstanding ?? "0.00");

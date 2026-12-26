@@ -886,7 +886,7 @@ export class TillCounterScreen extends LitElement {
           <div class="payment-cell" ?inert=${menuUp} ?hidden=${this.#drag.dragging}>
             ${this.wide || !this.#undoInMenu ? undoBar(this.#undo, () => void this.#undoRemoval()) : nothing}
             ${
-              this.payRest !== null && !heldOverpaid && totals === nothing
+              this.payRest !== null && !heldOverpaid && !unpriced && totals === nothing
                 ? counterPayRest(this.payRest)
                 : nothing
             }<till-tender-pay

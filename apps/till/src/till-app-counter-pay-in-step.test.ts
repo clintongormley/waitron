@@ -27,6 +27,8 @@ import {
   text,
   till,
 } from "../test/bill-pay-app.js";
+import { holdNext } from "../test/clock-app.js";
+import { heldSummary } from "../test/till-app-shared.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 
@@ -43,6 +45,7 @@ afterEach(async () => {
 });
 
 const ID = "order-7";
+const screenOf = (el: TillApp) => el.shadowRoot!.querySelector("till-counter-screen")!;
 const product = {
   id: "meal",
   menuItemId: "offer-meal",
@@ -67,17 +70,24 @@ const half = {
   reasonName: "Regular",
 };
 
-/** The Counter on saved order 7, one €30.00 Lunch, which the box takes `discounts` off. */
+const served = ({ menuItemId }: { menuItemId?: string }) =>
+  menuItemId === steak.menuItemId ? steak : product;
+
+/** The Counter on saved order 7, `dishes` at €30.00 each, which the box takes `discounts` off. */
 async function counter({
   discounts = [half],
   paid = "0.00",
   sent = false,
   asksDining = false,
+  dishes = [product],
+  unplaced = false,
+  balanceUnread = false,
 } = {}) {
   const flow = sent ? ("ticket_then_pay" as const) : ("prepay" as const);
-  const box = { revision: 4, products: [product] };
+  const box = { revision: 4, products: dishes };
   const at = sent ? "2026-12-26T10:00:00.000Z" : null;
   const total = () => ((box.products.length * 30) / (discounts.length ? 2 : 1)).toFixed(2);
+  const owed = () => (Number(total()) - Number(paid)).toFixed(2);
   const read = vi.fn(async (id: string) => ({
     zoneId: null,
     id,
@@ -88,9 +98,10 @@ async function counter({
     dining: "eat_in",
     diningChoice: asksDining ? "open" : "none",
     kitchenNote: { scope: { workingOrderId: ID }, note: null, revision: 0, ownerRevision: 0 },
-    discounts,
+    discounts: discounts.map((one) => ({ ...one, takes: total() })),
     total: total(),
     serviceMode: flow,
+    unplaced,
     ...(sent && { canAddRound: true }),
     lines: box.products.map((dish, i) => ({
       workingOrderLineId: `dish-${i}`,
@@ -124,29 +135,48 @@ async function counter({
           lineNo: i + 1,
           name: dish.name,
           unitPriceGross: dish.unitPrice,
-          sentAt: at,
-          firedAt: at,
+          sentAt: i < dishes.length ? at : null,
+          firedAt: i < dishes.length ? at : null,
         }),
       ),
     })),
+    setKitchenNote: vi.fn(async (_: unknown, { note }: { note: string | null }) => ({
+      scope: { workingOrderId: ID },
+      note,
+      revision: 1,
+      ownerRevision: ++box.revision,
+    })),
+    switchDining: vi.fn(async () => ({ revision: ++box.revision })),
     updateWorkingOrder: vi.fn(
       async (...[, { lines }]: Parameters<TillApi["updateWorkingOrder"]>) => {
-        box.products = lines.map((_, i) => (i === 0 ? product : steak));
+        box.products = lines.map(served);
         return { revision: ++box.revision };
       },
     ),
+    sendCounterRound: vi.fn(
+      async (id: string, { lines }: Parameters<TillApi["sendCounterRound"]>[1]) => {
+        box.products = [...dishes, ...lines.map(served)];
+        return { id, status: "placed" as const, revision: ++box.revision };
+      },
+    ),
     previewBillPayment: vi.fn(async () => cash(total(), "0.00")),
-    getBillBalance: vi.fn(async (id: string) =>
-      balanceOf({
+    listWorkingOrders: vi.fn(async () =>
+      paid === "0.00" || sent
+        ? []
+        : [{ ...heldSummary, id: ID, outstanding: owed(), hasPayments: true }],
+    ),
+    getBillBalance: vi.fn(async (id: string) => {
+      if (balanceUnread) throw new Error("offline");
+      return balanceOf({
         workingOrderId: id,
         revision: box.revision,
         status: sent ? "placed" : "open",
         total: total(),
         received: paid,
-        outstanding: (Number(total()) - Number(paid)).toFixed(2),
+        outstanding: owed(),
         payments: paid === "0.00" ? [] : [paymentOf({ applied: paid })],
-      }),
-    ),
+      });
+    }),
   });
   const { el } = await mountWidget<TillApp>("till-app", { api });
   await flush(el);
@@ -156,7 +186,7 @@ async function counter({
     permissions: ["payment.take"],
   });
   await flush(el);
-  const screen = () => el.shadowRoot!.querySelector("till-counter-screen")!;
+  const screen = () => screenOf(el);
   emit(screen(), sent ? "pay-waiting-order" : "retrieve-order", { id: ID });
   await expect.poll(() => screen().store.id).toBe(ID);
   await flush(el, 8);
@@ -168,6 +198,7 @@ async function counter({
   return {
     el,
     api,
+    box,
     screen,
     button,
     add: async () => {
@@ -181,6 +212,13 @@ async function counter({
       const drawn = root().querySelector("[data-order-total]:not([hidden]) till-total");
       return drawn && text(drawn.shadowRoot!.querySelector(".amount"));
     },
+    discount: () =>
+      text(
+        root()
+          .querySelector("till-basket")!
+          .shadowRoot!.querySelector("till-bill-discount-row")!
+          .shadowRoot!.querySelector(".amount"),
+      ),
     totals: () => [...root().querySelectorAll("[data-bill-totals] dd")].map((cell) => text(cell)),
   };
 }
@@ -204,6 +242,151 @@ it("says Pay alone for a discounted Counter order holding a new dish, and opens 
   await closeBillPay(el);
   expect(dialog(el)).toBeNull();
   expect(pay()).toBe("Pay €30.00");
+});
+
+it("shows the box's new sum once a discounted Counter order is saved with a dish taken off", async () => {
+  const { el, api, screen, button, pay, heading } = await counter({ dishes: [product, steak] });
+  expect(pay()).toBe("Pay €30.00");
+  screen().store.removeLine(1);
+  await flush(el, 6);
+  expect(pay()).toBe("Pay");
+  pastEarlyPress();
+  button().click();
+  await expect.poll(() => dialog(el)?.balance?.outstanding).toBe("15.00");
+  expect(api.updateWorkingOrder).toHaveBeenCalledOnce();
+  await closeBillPay(el);
+  expect(pay()).toBe("Pay €15.00");
+  expect(heading()).toBe("No. 7 · €15.00");
+});
+
+it("opens Pay after a dish is taken off a discounted Counter order whose sum cannot be read back", async () => {
+  const { el, api, screen, button, pay } = await counter({ dishes: [product, steak] });
+  screen().store.removeLine(1);
+  await flush(el, 6);
+  vi.mocked(api.retrieveWorkingOrder).mockRejectedValue(new Error("offline"));
+  pastEarlyPress();
+  button().click();
+  await expect.poll(() => dialog(el)?.balance?.outstanding).toBe("15.00");
+  expect(api.updateWorkingOrder).toHaveBeenCalledOnce();
+  await closeBillPay(el);
+  expect(pay()).toBe("Pay");
+  expect(screen().store.editsLocked).toBe(false);
+});
+
+it.each(["setKitchenNote", "updateWorkingOrder"] as const)(
+  "saves a dish added while a discounted Counter order waits for %s at the next press",
+  async (call) => {
+    const { el, api, add, screen, button, pay } = await counter({ dishes: [product, steak] });
+    screen().store.removeLine(1);
+    screen().store.kitchenNote = "No salt";
+    const held = holdNext(api[call]);
+    pastEarlyPress();
+    button().click();
+    await held.asked;
+    await add();
+    held.release();
+    await expect.poll(() => dialog(el)?.balance?.outstanding).toBe("15.00");
+    await closeBillPay(el);
+    expect(screen().store.lines).toHaveLength(2);
+    expect(pay()).toBe("Pay");
+    pastEarlyPress();
+    button().click();
+    await expect.poll(() => dialog(el)?.balance?.outstanding).toBe("30.00");
+    expect(api.updateWorkingOrder).toHaveBeenCalledTimes(2);
+    await closeBillPay(el);
+  },
+);
+
+it("shows the box's sum again once a discounted Counter order is switched to takeaway", async () => {
+  const { el, api, screen, pay } = await counter();
+  emit(screen(), "dining-change", { dining: "takeaway" });
+  await expect.poll(() => vi.mocked(api.switchDining!).mock.calls.length).toBe(1);
+  await expect.poll(() => screen().store.revision).toBe(5);
+  await flush(el, 6);
+  expect(pay()).toBe("Pay €15.00");
+});
+
+it("keeps a new dish unsaved when a discounted Counter order is switched to takeaway", async () => {
+  const { el, add, screen, pay } = await counter();
+  await add();
+  emit(screen(), "dining-change", { dining: "takeaway" });
+  await expect.poll(() => screen().store.revision).toBe(5);
+  await flush(el, 6);
+  expect(screen().store.dirty).toBe(true);
+  expect(pay()).toBe("Pay");
+});
+
+it("shows the box's sum again once a sent discounted Counter order's new dish is sent", async () => {
+  const { el, api, add, button, pay, totalLine } = await counter({ sent: true });
+  await add();
+  pastEarlyPress();
+  button().click();
+  await flush(el, 6);
+  expect(dialog(el)).toBeNull();
+  expect(api.sendCounterRound).not.toHaveBeenCalled();
+  expect(pay()).toBe("Pay");
+  emit(screenOf(el), "place-order");
+  await expect.poll(pay).toBe("Pay €30.00");
+  expect(api.sendCounterRound).toHaveBeenCalledOnce();
+  expect(totalLine()).toBe("€30.00");
+});
+
+it.each([
+  ["discounted", [half], "€30.00"],
+  ["undiscounted", [], "€60.00"],
+] as const)(
+  "shows the box's sum once Move has saved a sent %s Counter order's new dish",
+  async (_, held, sum) => {
+    const { el, api, add, pay, totalLine, discount } = await counter({
+      sent: true,
+      discounts: [...held],
+    });
+    await add();
+    const move = vi.fn();
+    emit(screenOf(el), "park-order", { move });
+    await expect.poll(() => move.mock.calls.length).toBe(1);
+    expect(api.sendCounterRound).toHaveBeenCalledExactlyOnceWith(
+      ID,
+      expect.objectContaining({ saveOnly: true }),
+    );
+    await expect.poll(pay).toBe(`Pay ${sum}`);
+    expect(totalLine()).toBe(sum);
+    if (held.length > 0) expect(discount()).toBe(`−\u2060${sum}`);
+  },
+);
+
+it("keeps saying Pay alone when another till changed the sent order before its new total was read", async () => {
+  const { el, api, box, add, pay } = await counter({ sent: true });
+  await add();
+  const held = holdNext(api.retrievePlacedOrder);
+  const move = vi.fn();
+  emit(screenOf(el), "park-order", { move });
+  await held.asked;
+  await expect.poll(() => move.mock.calls.length).toBe(1);
+  Object.assign(box, { revision: box.revision + 1, products: [...box.products, steak] });
+  held.release();
+  await flush(el, 6);
+  expect(pay()).toBe("Pay");
+});
+
+it.each([
+  ["the dishes alone with a discount", [half], "2 dishes"],
+  ["the dishes and their sum with none", [], "2 dishes · €60.00"],
+] as const)("gives %s where a changed order asks where it goes", async (_, held, words) => {
+  const { el, add, screen } = await counter({ discounts: [...held], unplaced: true });
+  await add();
+  emit(screen(), "place-order");
+  const sheet = () => el.shadowRoot!.querySelector("till-order-destination")?.shadowRoot;
+  await expect.poll(() => text(sheet()?.querySelector("wt-step-sheet > p"))).toBe(words);
+});
+
+it("drops the sum left to pay on a part-paid discounted order holding a new dish, its payments unread", async () => {
+  const { add, pay, screen } = await counter({ paid: "5.00", balanceUnread: true });
+  const rest = () => text(screen().shadowRoot!.querySelector("[data-counter-bill-payments]"));
+  expect(rest()).toBe("€10.00 to pay");
+  await add();
+  expect(pay()).toBe("Pay");
+  expect(rest()).toBe("");
 });
 
 it.each([

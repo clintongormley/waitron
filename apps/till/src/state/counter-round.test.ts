@@ -2,7 +2,13 @@ import { expect, it, vi } from "vitest";
 import { TillApi } from "../api/client.js";
 import type { SaleDeadEndAnswer } from "../api/drafts-api.js";
 import type { TillProduct } from "../api/menu-api.js";
-import { askCounterDeadEnds, counterSaleLines, readCounterLines } from "./counter-round.js";
+import type { CounterPlacementOptions } from "../screens/till-counter-placement.js";
+import {
+  askCounterDeadEnds,
+  counterSaleLines,
+  readCounterLines,
+  rereadDiscountedTotal,
+} from "./counter-round.js";
 import { WorkingOrderStore } from "./working-order.js";
 
 function dish(id: string, name: string): TillProduct {
@@ -293,4 +299,25 @@ it("checks Pay once against the remaining dishes and their chosen stations", asy
   expect(check).toHaveBeenCalledExactlyOnceWith(
     expect.objectContaining({ needsPreparation: false, allergy: undefined }),
   );
+});
+
+it.each([
+  ["takes the box's sum for the order still held", "order", 5, "9.00"],
+  ["drops the sum once another order is held at the same revision", "other", 5, undefined],
+  ["drops the sum once the order has moved on", "order", 6, undefined],
+])("%s", async (_, id, revision, total) => {
+  const store = new WorkingOrderStore();
+  store.loadFrom("order", [bread], undefined, 5);
+  let answer!: (order: { id: string; revision: number; total: string }) => void;
+  const noteCounter = vi.fn();
+  const done = rereadDiscountedTotal({
+    store,
+    billDiscounts: { counterFor: () => [{}], noteCounter },
+    api: () => ({ retrieveWorkingOrder: () => new Promise((resolve) => (answer = resolve)) }),
+  } as unknown as CounterPlacementOptions);
+  store.loadFrom(id, [bread], undefined, revision);
+  answer({ id: "order", revision: 5, total: "9.00" });
+  await done;
+  expect(store.boxTotal?.total).toBe(total);
+  expect(noteCounter).toHaveBeenCalledTimes(total === undefined ? 0 : 1);
 });

@@ -159,7 +159,13 @@ export class TableOrderPaySummary {
 
   closesBill(draft: WorkingOrderStore | null): boolean {
     const id = this.options.shownBill?.workingOrderId;
-    if (id === undefined || this.#closing !== id || this.billHasUnsent() || !this.#priceBehind())
+    // Reading back this till's own save can show the dishes' new revision before the bill's.
+    if (
+      id === undefined ||
+      this.#closing !== id ||
+      this.billHasUnsent() ||
+      !this.screen.paidBill?.changing(id)
+    )
       this.#closing = this.#nothingLeft(draft) ? id : undefined;
     return id !== undefined && this.#closing === id;
   }
@@ -199,7 +205,8 @@ export class TableOrderPaySummary {
     );
   }
 
-  /** The box's total for the bill on screen was read before the dishes shown, or could not be. */
+  /** The box's total for the bill on screen was read before the dishes shown, or has not been
+   * read. */
   #priceBehind(): boolean {
     const { shownBill: bill } = this.options;
     if (bill === undefined) return this.screen.linesRead !== undefined;
@@ -503,8 +510,7 @@ export class TableOrderPaySummary {
 
   /** A retained whole payment keeps its existing confirmation. Zero-total completion uses the
    * whole-sale path rather than creating a bill payment with no money, and only while the tender
-   * would charge that zero too: its amount is the box's figure only for an open bill
-   * ({@link openBillTotal}), and holds only while that is not behind ({@link #priceBehind}). */
+   * would charge that zero too. */
   #paysOnSheet(shown: PartyBill | undefined): boolean {
     const zero = decimal("0");
     if (

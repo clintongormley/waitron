@@ -21,6 +21,7 @@ import { baseStyles, formMessage, formMessageStyles } from "@waitron/ui";
 import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
 import { fill, countText, currentLocale, t } from "../i18n/t.js";
 import { newOrderItems } from "../state/new-order-count.js";
+import { discountedTotalOut } from "../state/bill-total.js";
 import { partyActionRow, tablePartyActionStyles } from "../widgets/table-party-actions.js";
 import { pickableTables, tablePicker, tablePickerStyles } from "../widgets/table-picker.js";
 import { trackDialog } from "../widgets/track-dialog.js";
@@ -938,8 +939,7 @@ export class OrderDestination extends LitElement {
                 }`
             : html`<p>
                   ${countText(newOrderItems(store.lines), "table.move_dishes_count", "table.move_dishes_count_one")}
-                  ·
-                  ${formatMoney(counterSetMenuPrices(this.options.menuOffers.currentCounterSetMenuBill?.setMenus, store).total ?? store.total, currentLocale())}
+                  ${discountedTotalOut(store, this.options.billDiscounts.counterFor(store.id)) ? nothing : html`· ${formatMoney(counterSetMenuPrices(this.options.menuOffers.currentCounterSetMenuBill?.setMenus, store).total ?? store.total, currentLocale())}`}
                 </p>
                 ${
                   this.seating
