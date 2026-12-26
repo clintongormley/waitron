@@ -28,7 +28,6 @@ function withBoxColumns(
   return {
     ...table,
     omit: omit.filter((column) => !added.columns.includes(column)),
-    references: [...(table.references ?? []), ...(added.references ?? [])],
     jsonReferences: [...(table.jsonReferences ?? []), ...(added.jsonReferences ?? [])],
     clears: { ...table.clears, ...added.clears },
   };

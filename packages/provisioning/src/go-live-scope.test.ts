@@ -43,7 +43,6 @@ const module: WaitronModule = {
     columns: {
       zz_people: {
         columns: ["pin", "zone_id"],
-        references: ["zone_id"],
         clears: { zone_id: ["zone_id"] },
       },
     },
@@ -74,7 +73,7 @@ it("joins a module's box list to its file list", () => {
       {
         name: "zz_people",
         omit: ["seen_at"],
-        references: ["role_id", "zone_id"],
+        references: ["role_id"],
         jsonReferences: [],
         clears: { zone_id: ["zone_id"] },
       },

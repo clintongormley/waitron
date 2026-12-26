@@ -1,3 +1,5 @@
+import type { BoxTransfer } from "@waitron/module";
+
 /** The card readers going live copies inside one box: none for another tax ID, and none of
  * `stayingProvider`, whose login stays behind. */
 export const paymentsBoxTransfer = (stayingProvider: string) =>
@@ -6,8 +8,8 @@ export const paymentsBoxTransfer = (stayingProvider: string) =>
       {
         name: "card_readers",
         clears: { held_by_device_id: ["held_by_device_id"] },
-        onlyWhere: ({ sameTaxpayer }: { readonly sameTaxpayer: boolean }) =>
+        onlyWhere: ({ sameTaxpayer }) =>
           sameTaxpayer ? `provider <> '${stayingProvider}'` : "false",
       },
     ],
-  }) as const;
+  }) as const satisfies BoxTransfer;

@@ -1259,14 +1259,13 @@ export interface BoxTransferContext {
   readonly sameTaxpayer: boolean;
 }
 
-export interface BoxTransferTable extends Omit<ConfigurationTransferTable, "onlyWhere"> {
+interface BoxTransferTable extends Omit<ConfigurationTransferTable, "onlyWhere"> {
   readonly onlyWhere?: string | ((context: BoxTransferContext) => string);
 }
 
-export interface BoxTransferColumns {
+interface BoxTransferColumns {
   /** Each is in the table's `omit`. */
   readonly columns: readonly string[];
-  readonly references?: readonly string[];
   readonly jsonReferences?: readonly JsonReference[];
   readonly clears?: Readonly<Record<string, readonly string[]>>;
 }

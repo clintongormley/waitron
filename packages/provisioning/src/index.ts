@@ -169,7 +169,7 @@ export { submitFiscalReadiness, fiscalReadinessDatabaseKey } from "./fiscal-read
 export * from "./configuration-import.js";
 export { DEMO_PRINTER_KEY } from "./configuration-printers.js";
 export * from "./configuration-transfer.js";
-export { boxBundle, copyVenue, type GoLiveCopy, type GoLiveParts } from "./go-live-copy.js";
+export { boxBundle, copyVenue, type GoLiveCopy } from "./go-live-copy.js";
 export type { GoLiveDocument } from "./go-live-scope.js";
 export * from "./artifact-cipher.js";
 export * from "./backup-archive.js";
