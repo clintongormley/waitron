@@ -818,6 +818,10 @@ it.each([
   ["ca-ES", "registres nous de l’AEAT sense número de factura llegible: 3."],
   ["ca-ES-valencia", "registres nous de l’AEAT sense número de factura llegible: 3."],
   ["gl-ES", "rexistros novos da AEAT sen número de factura lexible: 3."],
+  [
+    "eu-ES",
+    "2026(e)ko abendua, faktura-zenbaki irakurgarririk gabeko AEATren erregistro berriak: 3.",
+  ],
 ])("calls AEAT's records with no invoice number new (%s)", (locale, words) => {
   const periods = [{ month: "2026-12", unplaced: true, count: 3 }];
   expect(alertMessage("fiscal.reconcile_not_checked", { periods }, locale)).toContain(words);

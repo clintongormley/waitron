@@ -990,6 +990,8 @@ export const ALERT_MESSAGES: Readonly<
     es: "Waitron no ha podido comprobar por completo las facturas con la lista de la AEAT.",
     "ca-ES":
       "Waitron no ha pogut comprovar del tot les factures amb la llista de l’Agència Tributària (AEAT).",
+    "eu-ES":
+      "Waitronek ezin izan ditu faktura guztiak egiaztatu Zerga Agentziaren (AEAT) zerrendarekin alderatuz.",
     "gl-ES":
       "Waitron non puido comprobar por completo as facturas coa lista da Axencia Tributaria (AEAT).",
     items: {
@@ -997,6 +999,7 @@ export const ALERT_MESSAGES: Readonly<
       en: "{month:month}, not checked: {numbers}.",
       es: "{month:month}, sin comprobar: {numbers}.",
       "ca-ES": "{month:month}, sense comprovar: {numbers}.",
+      "eu-ES": "{month:month}, egiaztatu gabe: {numbers}.",
       "gl-ES": "{month:month}, sen comprobar: {numbers}.",
       variants: {
         unplaced: {
@@ -1005,6 +1008,8 @@ export const ALERT_MESSAGES: Readonly<
           es: "{month:month}, registros nuevos de la AEAT sin número de factura legible: {count:count}.",
           "ca-ES":
             "{month:month}, registres nous de l’AEAT sense número de factura llegible: {count:count}.",
+          "eu-ES":
+            "{month:month}, faktura-zenbaki irakurgarririk gabeko AEATren erregistro berriak: {count:count}.",
           "gl-ES":
             "{month:month}, rexistros novos da AEAT sen número de factura lexible: {count:count}.",
         },

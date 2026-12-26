@@ -3479,6 +3479,9 @@ function dashboardAlertTopic(codes: RegExp, baseLocale: "ca-ES" | "gl-ES" | "eu-
       ...Object.entries(entry.variants ?? {}).map(
         ([name, words]) => [`${code}.${name}`, words] as const,
       ),
+      ...Object.entries(entry.items?.variants ?? {}).map(
+        ([name, words]) => [`${code}.items.${name}`, words] as const,
+      ),
     ] as const;
   });
   const lists = new Set<string>();
