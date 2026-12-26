@@ -1,3 +1,4 @@
+import { guestPaymentWords } from "../state/floor-jobs.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { decimal, formatMoney, isZeroDecimal } from "@waitron/shared";
 import type { TableState } from "../api/floor-api.js";
@@ -129,7 +130,11 @@ export function billTableRow(
       table,
       name: groupName(members),
       kind: active ? top : "nothing-needed",
-      text: active ? job.text : t("floor.nothing_needed"),
+      text: active
+        ? job.text
+        : table.guestPayment
+          ? guestPaymentWords(table)
+          : t("floor.nothing_needed"),
       time: active ? job.time : undefined,
       marks: [],
     },
@@ -163,10 +168,11 @@ export function floorListCard(table: TableState, options: CardOptions): Template
     <span class="card-head">${cardName(table)} ${seats(table)}</span>
     ${partyName(table, options.tables)} ${occupancy(table)}
     <span class="badges">
+      ${table.guestPayment ? html`<span class="calm-line">${guestPaymentWords(table)}</span>` : nothing}
       ${
         alert
           ? zoneMark(alert)
-          : calm
+          : calm && !table.guestPayment
             ? html`<span class="calm-line" data-nothing-needed
                 ><wt-icon name="floor-check" size="sm"></wt-icon>${t("floor.nothing_needed")}</span
               >`
@@ -213,7 +219,7 @@ function occupancy(table: TableState): TemplateResult {
           : html`<span class="total">${formatMoney(party.outstanding, currentLocale())}</span>`
     }
     ${
-      table.hasOpenTab
+      table.hasOpenTab && (!table.guestPayment || table.tabLineCount !== 0)
         ? html`<span class="lines"
             >${countText(table.tabLineCount!, "floor.line_count", "floor.line_count_one")}</span
           >`

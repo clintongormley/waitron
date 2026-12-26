@@ -2,7 +2,8 @@ import type { GuestOrder } from "../api/floor-api.js";
 import { compareStationNames, type ReadyAtStation } from "@waitron/shared";
 import type { FloorCueIcon } from "@waitron/ui";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
-import { t } from "../i18n/t.js";
+import { paymentStatusText } from "@waitron/ui/src/bill-money/part-paid.js";
+import { currentLocale, t } from "../i18n/t.js";
 import type { TableState } from "../api/floor-api.js";
 import {
   floorJob,
@@ -193,6 +194,12 @@ export interface OrderJobs {
   busy: string | undefined;
   choose(order: GuestOrder): void;
 }
+export function guestPaymentWords(table: TableState) {
+  return table.guestPayment === "online"
+    ? paymentStatusText(currentLocale(), false)
+    : t("table.awaiting_payment");
+}
+
 export function floorJobs(tables: readonly TableState[], now: number, jobs?: OrderJobs) {
   const orders =
     jobs?.orders.flatMap((order) => {
@@ -256,7 +263,9 @@ export function floorJobs(tables: readonly TableState[], now: number, jobs?: Ord
   const stations = floorCollectionJobs(tables).map((rows) =>
     rows.map((job) => (notSent.has(job.table) ? { ...job, notSent: true as const } : job)),
   );
-  const idle = tables.filter((table) => !orders.some((job) => job.table === table));
+  const idle = tables.filter(
+    (table) => !table.guestPayment && !orders.some((job) => job.table === table),
+  );
   const calm = idle.filter(
     (table) => table.party !== null && kinds.get(table)!.every((kind) => kind === "nothing-needed"),
   );
@@ -271,5 +280,21 @@ export function floorJobs(tables: readonly TableState[], now: number, jobs?: Ord
     nextJobMinute(other, now),
     ...stations.map((rows) => nextJobMinute(rows, now)),
   );
+  for (const table of tables) {
+    if (!table.guestPayment) continue;
+    const key = "table:" + (table.party?.id ?? table.id);
+    const row = other.find((job) => job.key === key);
+    const payment: FloorOtherJob = {
+      key,
+      table,
+      name: shownName(table),
+      kind: "nothing-needed",
+      since: now,
+      text: guestPaymentWords(table),
+      marks: [],
+    };
+    if (row) (row.guestJobs ??= []).push(payment);
+    else other.push(payment);
+  }
   return { orders, stations, other, calm, free, nextChange };
 }

@@ -30,7 +30,13 @@ import { TillApi } from "./api/client.js";
 import type { FloorBookingMoveRead, TableState } from "./api/floor-api.js";
 import type { OrderGroup } from "./api/kitchen-api.js";
 import type { CapabilityFlag } from "./layout.js";
-import { openAllZones, pageAt, panelBackButton, resetPage } from "./widgets/test-helpers.js";
+import {
+  mountWidget,
+  openAllZones,
+  pageAt,
+  panelBackButton,
+  resetPage,
+} from "./widgets/test-helpers.js";
 import { codeMessage } from "./i18n/codes.js";
 import type { TillSupervisorOverrideDialog } from "./widgets/supervisor-override-dialog.js";
 
@@ -1264,4 +1270,56 @@ describe("phone orders", () => {
       ).toBe(heading);
     },
   );
+});
+
+it("shows a quiet payment row and keeps a call alongside online payment", async () => {
+  const el = await phone({
+    getTablesState: async () => [
+      seated({ guestPayment: "waiting", tabLineCount: 0 }),
+      seated(
+        {
+          id: "t8",
+          label: "8",
+          guestPayment: "online",
+          nextReservation: { time: "13:45", due: true },
+        },
+        { id: "v8", tableIds: ["t8"] },
+      ),
+      {
+        ...table7,
+        guestPayment: "online",
+        signals: [{ kind: "calling", dueAt: new Date().toISOString() }],
+      },
+    ],
+  });
+  const list = floor(el)!.shadowRoot!;
+  await expect.element(page.getByText("Waiting for payment")).toBeVisible();
+  expect(list.querySelectorAll("[data-job-table]")).toHaveLength(3);
+  const waiting = list.querySelector('[data-job-table="t4"]')!;
+  expect(waiting.getAttribute("data-job")).toBe("nothing-needed");
+  const style = getComputedStyle(waiting);
+  expect(style.getPropertyValue("--job-color").trim()).toBe(
+    style.getPropertyValue("--wt-color-text-muted").trim(),
+  );
+  expect(waiting.querySelectorAll("button")).toHaveLength(1);
+  expect(list.querySelector('[data-job="calling"]')?.textContent).toContain("Being paid online");
+  expect(list.querySelector('[data-job="reserved"]')?.textContent).toContain("Being paid online");
+  expect(list.querySelector(".floor-job-tables")).toBeNull();
+});
+
+it("replaces the idle tick and empty item count on a wide payment card", async () => {
+  await pageAt(1100, 800);
+  const { el } = await mountWidget<HTMLElementTagNameMap["till-floor-screen"]>(
+    "till-floor-screen",
+    {
+      zones: [zone],
+      tablesAnswered: true,
+      bills: true,
+      wideFloor: true,
+      tables: [seated({ guestPayment: "waiting", tabLineCount: 0 }, { outstanding: "0.00" })],
+    },
+  );
+  const card = el.shadowRoot!.querySelector('[data-table="t4"]')!;
+  expect(card.textContent).toContain("Waiting for payment");
+  expect(card.querySelector(".lines, [data-nothing-needed]")).toBeNull();
 });
