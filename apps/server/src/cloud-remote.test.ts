@@ -212,6 +212,12 @@ it("the staff entrance forwards dashboard requests and marks their source remote
     "/help/en/staff",
     "/legal/declaration",
     "/legal/about",
+    "/legal/declaration.txt",
+    "/legal/declaration.pdf",
+    "/legal/declaration/0.1.0-alpha.1.txt",
+    "/help/gl/backups",
+    "/media/photo.jpg",
+    "/media/photo.png",
     "/media/presentations?ids=logo",
     "/media/renditions/v1/image/cover/center",
     "/media/logo.webp",
@@ -252,6 +258,21 @@ it("the staff entrance forwards dashboard requests and marks their source remote
       .status,
   ).toBe(404);
 });
+it.each([
+  "/help/en/private",
+  "/help/en/staff/more",
+  "/legal/private",
+  "/legal/declaration/file.zip",
+  "/media/private",
+  "/media/renditions/v1/image",
+])("keeps unlisted reads off the staff entrance at %s", async (path) => {
+  const app = new Hono();
+  app.get("*", (c) => c.text("forwarded"));
+  const origin = "https://staff.example.test";
+  const staff = createStaffApp(app, async () => origin);
+  expect((await staff.request(origin + path)).status).toBe(404);
+});
+
 it("keeps local network controls and unlisted box and backup operations off the staff entrance", async () => {
   const app = new Hono();
   app.all("*", (c) => c.text("forwarded"));

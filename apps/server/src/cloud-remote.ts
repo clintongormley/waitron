@@ -1,7 +1,8 @@
 import { withOutsideDashboard } from "@waitron/identity";
 import { mkdirDurable, writeFileDurable } from "@waitron/provisioning";
 import { CLOUD_DIR, CLOUD_STAFF_KEY_FILE, CLOUD_STAFF_CERT_FILE } from "@waitron/store";
-import { isDashboardAssetPath, isDashboardPath } from "@waitron/shared";
+import { GUIDE_LANGUAGES, GUIDE_PAGES } from "./guide-catalogue.js";
+import { isDashboardAssetPath, isDashboardPath, isReleaseVersion } from "@waitron/shared";
 import { mountSpa } from "./spa-api.js";
 import { Hono, type MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -148,6 +149,20 @@ export async function installStaffCertificate(
   await writeFileDurable(join(stateDir, CLOUD_STAFF_CERT_FILE), chain, 0o600);
 }
 
+const outsideGuides = new Set(
+  GUIDE_LANGUAGES.flatMap((language) => GUIDE_PAGES.map((page) => `/help/${language}/${page}`)),
+);
+
+function outsideResource(path: string): boolean {
+  const declaration = /^\/legal\/declaration\/([^/]+)\.txt$/.exec(path);
+  return (
+    outsideGuides.has(path) ||
+    /^\/legal\/(about|declaration(\.(pdf|txt))?)$/.test(path) ||
+    (declaration !== null && isReleaseVersion(declaration[1]!)) ||
+    /^\/media\/(presentations|[^/]+\.(jpg|png|webp)|renditions(\/[^/]+){4})$/.test(path)
+  );
+}
+
 function outsideBoxOrBackup(method: string, path: string): boolean {
   const operation = path.slice("/api/".length);
   if (!path.startsWith("/api/")) return false;
@@ -245,9 +260,7 @@ export function createStaffApp(
         (path === "/api/theme" ||
           path === "/api/content-languages" ||
           path === "/public/availability" ||
-          path.startsWith("/media/") ||
-          path.startsWith("/help/") ||
-          path.startsWith("/legal/")));
+          outsideResource(path)));
     if (!allowed) return c.notFound();
     return withOutsideDashboard(url.hostname, () =>
       app.fetch(c.req.raw, { ...(c.env as object), remoteStaff: true }),
