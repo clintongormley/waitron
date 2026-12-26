@@ -42,7 +42,7 @@ export class TillChangedDishDialog extends DiscountSheet {
   static override styles = [
     typedAmountEntryStyles,
     ...DiscountSheet.styles,
-    firstReadNoticeStyles,
+    ...firstReadNoticeStyles,
     css`
       section > .form-message + * {
         margin-block-start: 0;

@@ -1,3 +1,4 @@
+import { deferred } from "../../test/clock-app.js";
 import { stalledRead } from "../../test/stalled-read.js";
 import { formatRelativeDay } from "@waitron/shared";
 import { actionSheetPart, slideOf, slidIn } from "@waitron/ui/src/test-helpers.js";
@@ -2449,7 +2450,7 @@ it.each([
   },
 );
 it("shows shared shapes while waiting for the search options", async () => {
-  const options = Promise.withResolvers<Response>();
+  const options = deferred<Response>();
   const { el } = await mount(
     findBillApi(async (url) => {
       if (url.pathname.endsWith("options")) return options.promise;
