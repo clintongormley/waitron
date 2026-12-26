@@ -722,6 +722,22 @@ it("offers staff-host passkey registration and authentication separately from th
   expect(await (await register()).json()).toMatchObject({
     error: { code: "management_session.proof_required" },
   });
+  await suite.db
+    .update(dashboardSessions)
+    .set({ createdAt: new Date().toISOString() })
+    .where(eq(dashboardSessions.outsideAddress, "staff.example.test"));
+  expect((await register()).status).toBe(200);
+  const skipped = await staff.request(
+    "https://staff.example.test/management-api/session/me/passkey-offer",
+    {
+      method: "POST",
+      headers: { cookie },
+    },
+  );
+  expect(skipped.status).toBe(204);
+  expect(await (await register()).json()).toMatchObject({
+    error: { code: "management_session.proof_required" },
+  });
   const profile = await staff.request(
     "https://staff.example.test/management-api/session/me/profile",
     { headers: { cookie } },

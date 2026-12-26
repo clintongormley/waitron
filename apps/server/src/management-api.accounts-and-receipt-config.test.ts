@@ -3897,10 +3897,25 @@ async function outsideReset() {
     current: { version: 1, key: TOTP_KEY },
   });
   const sent: AccountEmail[] = [];
-  const local = mountApp(async (message) => {
-    sent.push(message);
-    return "sent";
-  });
+  const local = mountApp(
+    async (message) => {
+      sent.push(message);
+      return "sent";
+    },
+    undefined,
+    undefined,
+    noopLog,
+    undefined,
+    undefined,
+    {
+      passwordReset: createAccountActionRateLimiter(),
+      completion: {
+        check: () => {
+          throw new AppError("account_action.rate_limited", {});
+        },
+      },
+    },
+  );
   const origin = "https://staff.example.test";
   const staff = createStaffApp(local, async () => origin);
   const post = (route: string, body: object) =>

@@ -669,6 +669,7 @@ it("serves dashboard pages and assets directly, never arbitrary main-app root ha
     for (const path of [
       "/",
       "/account?token=example",
+      "/courses",
       "/orders/view/open",
       "/rota",
       "/fiscal-filing/case/123",
