@@ -128,6 +128,7 @@ export function watchAvailability(
       });
     };
   return (reason?: string) => {
+    if (page.orderOutcome === "dish.sent") table?.orderAccepted();
     refusal = reason;
     void refresh();
   };

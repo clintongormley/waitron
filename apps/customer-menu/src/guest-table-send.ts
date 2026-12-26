@@ -4,6 +4,7 @@ import { postCollection, RetryUnavailable } from "./collection-checkout.js";
 
 export type Pending = {
   waiting?: string;
+  billAtSend?: string;
   summary?: {
     table: { name: string; area: string };
     rows: { count: number; price: string; name: string; description: string }[];
@@ -32,6 +33,7 @@ export async function sendTableOrder(
     if (!input || input === "retry") return null;
     pending = {
       summary: JSON.parse(sessionStorage.getItem("table-summary") ?? "null"),
+      billAtSend: sessionStorage.getItem(billKey()) ?? undefined,
       pass: input.pass,
       language: input.language,
       body: JSON.stringify({ ...input.basket, submissionId: crypto.randomUUID() }),
@@ -63,9 +65,7 @@ export async function sendTableOrder(
         } | null;
         if (reply.status === 200 && result?.table && Array.isArray(result.lineIds)) {
           sessionStorage.removeItem(storage());
-          clearChoice();
-          if (result.table.bill)
-            sessionStorage.setItem(billKey(), pending.pass + ":" + result.table.bill.billId);
+          rememberBill(pending.pass, result.table.bill?.billId);
           return result;
         }
         if (
@@ -110,6 +110,11 @@ export async function sendTableOrder(
   }
 }
 
+function rememberBill(pass: string, billId?: string) {
+  clearChoice();
+  if (billId) sessionStorage.setItem(billKey(), pass + ":" + billId);
+}
+
 export async function tableDecision(action?: "withdraw") {
   const pending = pendingTableOrder();
   if (!pending?.waiting) throw new Error();
@@ -136,6 +141,7 @@ export async function tableDecision(action?: "withdraw") {
     submissionId: string;
     state: "waiting" | "sent" | "withdrawn" | "declined" | "refused";
     reason?: string;
+    billId?: string;
   };
   if (
     decision.submissionId !== pending.waiting ||
@@ -145,7 +151,13 @@ export async function tableDecision(action?: "withdraw") {
     throw new Error();
   if (decision.state !== "waiting") {
     sessionStorage.removeItem(storage());
-    if (decision.state === "sent") clearChoice();
+    if (decision.state === "sent") {
+      const selected = sessionStorage.getItem(billKey());
+      rememberBill(
+        pending.pass,
+        !selected || selected === pending.billAtSend ? decision.billId : undefined,
+      );
+    }
     if (decision.state === "refused" && decision.reason === "table.seated") {
       sessionStorage.removeItem(billKey());
       rememberChoice(pending.pass, pending.body);

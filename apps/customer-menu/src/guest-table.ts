@@ -95,6 +95,9 @@ export function followTable(
   return {
     refresh,
     end,
+    orderAccepted() {
+      applied = issued;
+    },
     startOwn() {
       if (current) current = { ...current, bill: undefined };
       pending = undefined;

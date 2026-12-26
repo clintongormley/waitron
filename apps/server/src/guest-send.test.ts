@@ -1622,7 +1622,8 @@ it("keeps a sent order when withdrawal and decline arrive behind Accept", async 
     inTx((tx) => declineTableOrder(tx, table.id, id)),
   ]);
   expect(sent).toHaveProperty("lineIds");
-  expect(withdrawn).toEqual({ state: "sent", submissionId: id });
+  const [placed] = await db.select().from(workingOrderLines);
+  expect(withdrawn).toEqual({ state: "sent", submissionId: id, billId: placed!.workingOrderId });
   expect(declined).toMatchObject({ error: { code: "order.not_waiting" } });
   expect(await tableOrderStatus(deps, visit.pass, id)).toEqual(withdrawn);
   expect(await db.select().from(workingOrderLines)).toHaveLength(1);
@@ -1716,6 +1717,40 @@ it("reopens a declined table when a waiter seats it", async () => {
       table: { bill: { billId: tabId }, party: { guests: 2, allergies: [] } },
     }),
   ).toMatchObject({ lineIds: [expect.any(String)] });
+});
+
+it("returns the accepted second bill only to the sending visit over HTTP", async () => {
+  const { app, headers, seat, body, deps } = await guestApp();
+  const other = await scan(seat.tableId);
+  await inTx((tx) =>
+    saveSettings(tx, TABLE_APPROVAL_SETTINGS, {
+      doc: { dishes: 40, cents: 2199 },
+      expectedRevision: 0,
+      personId: ALEX,
+    }),
+  );
+  const { submissionId } = body;
+  const bill = { newBill: { name: "Sam", knownSeated: true } };
+  const send = () =>
+    app.request("/_order/api/orders", {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({ ...body, table: { bill, party: null } }),
+    });
+  const waiting = { state: "waiting", submissionId };
+  expect(await (await send()).json()).toEqual(waiting);
+  const placed = await accept(deps, seat.tableId, submissionId);
+  expect(placed).toMatchObject({ table: { bills: [{ billId: seat.tabId }, { name: "Sam" }] } });
+  const [line] = await db.select().from(workingOrderLines);
+  const billId = line!.workingOrderId;
+  expect(billId).not.toBe(seat.tabId);
+  expect(await (await send()).json()).toEqual(waiting);
+  for (const method of ["GET", "POST"]) {
+    const url = "/_order/api/orders/" + submissionId + (method === "POST" ? "/withdraw" : "");
+    expect((await app.request(url, { method, headers: headers(other.pass) })).status).toBe(401);
+    const reply = await app.request(url, { method, headers: headers() });
+    expect(await reply.json()).toEqual({ state: "sent", submissionId, billId });
+  }
 });
 
 it("lets only the sending phone read and withdraw a waiting order over HTTP", async () => {

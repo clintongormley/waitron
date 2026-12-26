@@ -5141,6 +5141,7 @@ const decisions = [
   "search",
   "language",
   "payment",
+  "payment on another bill",
   "withdrawn",
   "sent",
   "declined",
@@ -5226,7 +5227,9 @@ it.each([...decisions, ...Object.keys(rechecks), "401", "410"])(
       }
       if (submissionId && String(url).startsWith("/_order/api/table")) {
         const view = await (await original(url, init)).json();
-        if (outcome === "payment" && view.bill) {
+        if (outcome === "payment on another bill" && view.bill)
+          view.bills.push({ billId: "second", number: 2, name: null, paid: false });
+        if (outcome.startsWith("payment") && view.bill) {
           view.phonePayment = true;
           Object.assign(view.bill, {
             total: answer ? "13.00" : "6.00",
@@ -5262,6 +5265,8 @@ it.each([...decisions, ...Object.keys(rechecks), "401", "410"])(
           if (outcome === "language refusal")
             return Response.json({ state: "refused", reason: "bill.closed", submissionId });
           if (outcome === "language") await new Promise<void>((done) => replies.push(done));
+          if (outcome === "payment on another bill")
+            return Response.json({ state: "sent", submissionId, billId: "first" });
           return Response.json({ state: "sent", submissionId });
         }
         if (reloaded && outcome === "area closed")
@@ -5402,7 +5407,7 @@ it.each([...decisions, ...Object.keys(rechecks), "401", "410"])(
       expect(sends).toHaveLength(1);
       return;
     }
-    if (outcome === "payment") {
+    if (outcome.startsWith("payment")) {
       const data = document.getElementById("customer-menu-data")!;
       const snapshot = JSON.parse(data.textContent!);
       snapshot.order.tablePay = true;
@@ -5420,6 +5425,11 @@ it.each([...decisions, ...Object.keys(rechecks), "401", "410"])(
       await userEvent.keyboard("{Escape}");
       await orderTab.click();
       const button = (name: string) => page.getByRole("button", { name, exact: true });
+      if (outcome === "payment on another bill") {
+        await page.getByRole("button", { name: /Garden.*Bill 1/ }).click();
+        await button("Bill 2").click();
+        await expect.element(page.getByRole("button", { name: /Garden.*Bill 2/ })).toBeVisible();
+      }
       await button("Pay €6.00").click();
       await button("Another amount").click();
       const amount = page.getByRole("textbox", { name: "Amount", exact: true });
@@ -5427,6 +5437,13 @@ it.each([...decisions, ...Object.keys(rechecks), "401", "410"])(
       answer = true;
       document.dispatchEvent(new Event("visibilitychange"));
       await expect.poll(() => announcement()?.textContent).toBe("Sent");
+      if (outcome === "payment on another bill") {
+        const { billKey } = await import("./guest-first-order.js");
+        expect(sessionStorage.getItem(billKey())).toBe("signed:second");
+      }
+      await expect
+        .poll(() => document.querySelector("customer-menu-page")?.table?.bill?.total)
+        .toBe("13.00");
       await expect.element(amount, { timeout: 1000 }).toHaveValue("5.00");
       await button("Back to Pay").click();
       await button("Our order").click();
@@ -5831,6 +5848,92 @@ it("checks an unnamed new order after all bills are paid", async () => {
   expect(JSON.parse(String(checks[0]!.body)).table.bill).toEqual({
     newBill: { name: null, knownSeated: true },
   });
+});
+
+it("keeps the accepted bill across a late table read on reload until the bill disappears", async () => {
+  const { billKey } = await import("./guest-first-order.js");
+  const { read, sends } = await seatedBasket({ askGuests: false });
+  await page.getByRole("button", { name: "Back to menu" }).click();
+  await page.getByRole("button", { name: /Garden/ }).click();
+  await page.getByRole("button", { name: "Start my own bill" }).click();
+  await page.getByRole("textbox", { name: "Your name" }).fill("Sam");
+  await page.getByRole("button", { name: "Start bill" }).click();
+  await page.getByRole("button", { name: /View order/ }).click();
+  const original = read.getMockImplementation()!;
+  const second = { billId: "second", number: 2, name: "Sam", paid: false };
+  const bills = [{ billId: "first", number: 1, name: null, paid: false }, second];
+  let submissionId = "";
+  let reload = false;
+  let gone = false;
+  let consumed = false;
+  let older: (() => void) | undefined;
+  let selected: (() => void) | undefined;
+  read.mockImplementation(async (url, init) => {
+    if (url === "/_order/api/orders") {
+      sends.push(init!);
+      submissionId = JSON.parse(String(init!.body)).submissionId;
+      return Response.json({ state: "waiting", submissionId });
+    }
+    if (url === "/_order/api/orders/" + submissionId)
+      return Response.json(
+        reload
+          ? { state: "sent", submissionId, billId: "second" }
+          : { state: "waiting", submissionId },
+      );
+    if (reload && (url === "/_order/api/table" || url === "/_order/api/table/second")) {
+      const view = await (await original(url, init)).json();
+      if (url === "/_order/api/table/second") {
+        if (gone) return new Response(null, { status: 400 });
+        await new Promise<void>((done) => {
+          selected = done;
+        });
+        return Response.json({ ...view, bills, bill: { ...view.bill, ...second } });
+      }
+      if (!gone)
+        await new Promise<void>((done) => {
+          older = done;
+        });
+      const response = Response.json({
+        ...view,
+        bills: gone ? [bills[0], { ...second, billId: "third", name: "Jo" }] : bills,
+      });
+      if (!gone) {
+        const json = response.json.bind(response);
+        response.json = async () => {
+          const body = await json();
+          consumed = true;
+          return body;
+        };
+      }
+      return response;
+    }
+    return original(url, init);
+  });
+  await page.getByRole("button", { name: "Send to the kitchen" }).click();
+  await expect
+    .element(page.getByRole("article").getByText("Waiting for a waiter to accept your order"))
+    .toBeVisible();
+  expect(JSON.parse(String(sends[0]!.body)).table.bill.newBill.name).toBe("Sam");
+  reload = true;
+  document
+    .querySelector("#customer-menu")!
+    .replaceWith(Object.assign(document.createElement("main"), { id: "customer-menu" }));
+  mountCustomerMenu(document);
+  await expect.poll(() => !!older && !!selected, { timeout: 1500 }).toBe(true);
+  older!();
+  await expect.poll(() => consumed).toBe(true);
+  expect(sessionStorage.getItem(billKey())).toBe("signed:second");
+  selected!();
+  await page.getByRole("button", { name: /Garden.*Sam/ }).click();
+  await expect
+    .element(page.getByRole("button", { name: /Bill 2.*Sam/ }))
+    .toHaveAttribute("aria-pressed", "true");
+  expect(sends).toHaveLength(1);
+  gone = true;
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect.element(page.getByText("Jo", { exact: true }), { timeout: 1500 }).toBeVisible();
+  await expect.element(page.getByRole("heading", { name: "Which bill is yours?" })).toBeVisible();
+  expect(sessionStorage.getItem(billKey())).toBeNull();
 });
 
 it("keeps the bill opened by Send selected for the next order", async () => {
