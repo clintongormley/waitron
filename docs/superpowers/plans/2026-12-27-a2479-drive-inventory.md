@@ -14,6 +14,15 @@
   the boot partition afterwards. Share the path rule in the already packaged notice module
   (`firmware-image.sh:12–16`). Keep the inventory out of that command.
 
+## Handoff to K
+
+Row 13 first reads the list for policy, row 14 rechecks before writing. Neither caller
+ships here. K keeps the emulator selector (virtio remains unknown) and the image recipe.
+For the installer alone, add installer-inventory, installer-drive and storage-host beside
+disk-state in box/ (all .mjs). Keep host-protocol, name-tag, wifi-boot-copy, wifi-record,
+disk-key and upgrades/contracts there as in build.sh. Leave installed storage/ alone.
+K confirmation pending on packaging, result and boot source after copying to memory.
+
 ## Build and checks
 
 Follow [B3 §§5.1–5.2, 7.6, 16](../specs/2026-10-21-b3-usb-installer-design.md).
@@ -24,11 +33,13 @@ commands. Use only regular files and links under `mktemp -d`.
 - [ ] **name-notice — Tag on the same drive's third partition.** Expect a decoded tag
   on `nvme0n1p3` and `mmcblk0p3`. The current check expects a bare 3.
   Export `partitionPath(target, number)` from `installer-name-notice.mjs`. Insert `p` for
-  NVMe and eMMC. Keep `sda3` and `vdb3`. Reject wrong nodes before either read-only
+  NVMe and eMMC. Insert p after a final digit. Keep `sda3` and `vdb3`.
+  Test occupied on unsupported return targets. Reject wrong nodes before either read-only
   `luksDump`. Retain `findNameTag` → `decodeNameTag`, absent-tag fallback and damaged-header refusal.
 - [ ] **inventory — Boot stick among two USB drives.** First fail on the missing reader.
-  Add `readInstallerInventory()` in `installer-inventory.mjs` for K, called before stick removal.
-  Resolve `/run/systemd/volatile-root` to one partition and its unique `lsblk` parent.
+  Add `readInstallerInventory({sourceRoot, byId, sysBlock, run} = {})` in `installer-inventory.mjs` for K, called before stick removal.
+  Default to /dev/disk/by-id, /sys/class/block and storageCommand (12 seconds for listing,
+  then a fresh budget per drive). Resolve sourceRoot (default `/run/systemd/volatile-root`) to one partition and its unique `lsblk` parent.
   Only that disk is `installer`. Reject missing or ambiguous ancestry. Return one
   `{path, partitionPaths, maker, model, sizeBytes, contents, observation}` per whole drive.
   Key actual children by partition number, checking `partitionPath` and preserving gaps.
@@ -39,15 +50,18 @@ commands. Use only regular files and links under `mktemp -d`.
   even with the removable flag off. Test all three `internal` cases. Require fixed media,
   no hot-plug or external evidence and matching SATA or NVMe transport or MMC type in sysfs
   for eMMC. Use `lsblk` transport and USB ancestry to detect external drives.
-  Keep missing or conflicting evidence `unknown`. Check `disk-none` for stick and external
+  Check lsblk RM and HOTPLUG and sysfs ancestry. Test SD as external and hot-plug
+  NVMe or external PCI ancestry as never internal. Keep conflicting or unclear evidence
+  unknown. Skip full blank comparisons on installer and external drives in installer-drive
+  (unproved blank stays unknown). Row 14 runs slow candidate comparisons separately. Check `disk-none` for stick and external
   only, `disk-multiple` for two internal or internal plus unknown, and `confirm-erase` for
   a lone unclear blank or Windows drive (`installer-policy.mjs:193–237`).
-- [ ] **return — One boot after 15 seconds.** Keep the real helper in the notice mock.
+- [ ] **return — One boot after 15 seconds.** Extend the existing timing cases with importOriginal for the helper.
   In `installer-return.mjs` use `partitionPath(target, 1)` for both failing `p1` cases.
   Assert silence from firmware through 14,999 ms, then exact EFI partition and loader,
   verified `BootNext`, unchanged `BootOrder` and one reboot. Wrong node means no firmware call.
 
-Rerun the three suites plus `installer-drive`, `disk-state` and `installer-policy`.
+Run one combined check with `pnpm exec vitest run --maxWorkers=2 scripts/box/{installer-{inventory,name-notice,return,drive,policy},disk-state}.test.mjs`.
 Update `docs/backlog/box.md:444–449` to leave integration open. Preserve the lost-entry test
 and row 13 rule (watcher, 27 December 00:35). Only blank and Windows including BitLocker
 qualify for unattended erase. Other systems need the word. No screen, wording, disk writes,
@@ -59,6 +73,7 @@ tests: 170-260
 files:
 - docs/backlog/box.md
 - docs/superpowers/plans/2026-12-27-a2479-drive-inventory.md
+- scripts/box/installer-drive.mjs
 - scripts/box/installer-inventory.mjs
 - scripts/box/installer-inventory.test.mjs
 - scripts/box/installer-name-notice.mjs
