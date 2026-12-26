@@ -13,7 +13,7 @@ import {
   sizeActionsAsTheTill,
   usePhoneFont,
 } from "./test-helpers.js";
-import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { clockTime, currentLocale, setLocale, t } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
 import { catalanCorrections } from "../i18n/strings/corrections.js";
 import { galicianCorrections } from "../i18n/strings/corrections-gl.js";
@@ -293,6 +293,71 @@ it("returns the whole payment including the tip to the chosen card", async () =>
   await choose(el, "twice");
   await click(el, "[data-refund-continue]");
   expect(asks).toEqual([{ appliedAmount: "40.00", tipAmount: "5.00", reason: "Charged twice" }]);
+});
+
+describe("a booking's payment", () => {
+  const booking = paymentOf({
+    method: "booking_advance",
+    applied: "10.00",
+    tendered: null,
+    change: null,
+    left: "10.00",
+    refundable: { applied: "10.00", tip: "0.00" },
+  });
+
+  it("is named, with Cash as its way back", async () => {
+    const el = await mount({ payment: booking, takesCash: true });
+    expect(text(root(el).querySelector("[data-refund-payment] dd"))).toBe("Booking payment");
+    expect([...root(el).querySelectorAll("[data-way]")].map(text)).toEqual(["Cash"]);
+    const seen = capture<RefundAsk>(el, "bill-refund-continue");
+    await choose(el, "wrong");
+    await click(el, "[data-refund-continue]");
+    expect(seen).toMatchObject([{ appliedAmount: "10.00", tipAmount: "0.00" }]);
+    expect(seen[0]).not.toHaveProperty("cashInstead");
+  });
+
+  const ticket = {
+    invoiceNumber: "A/7",
+    kind: "ticket" as const,
+    issuedOn: "2026-09-15",
+    total: "10.00",
+    vatBreakdown: [],
+  };
+  const cash = paymentOf({ id: "cash", applied: "2.00", tendered: "2.00" });
+  const listed = async (payment: BillPaymentView) => {
+    const el = await mount({
+      payment,
+      takesCash: true,
+      overpaid: { excess: "8.00", bill: "bill 1", payments: [payment, cash] },
+    });
+    return [...root(el).querySelectorAll("wt-answer-row")];
+  };
+
+  it.each([
+    ["en", "15 Sep 2026"],
+    ["es", "15 sep 2026"],
+    ["ca-ES", "15 de set. 2026"],
+    ["ca-ES-valencia", "15 de set. 2026"],
+    ["gl-ES", "15 set. 2026"],
+  ])("shows the date on its own receipt, and a guest's its time (%s)", async (locale, date) => {
+    setLocale(locale);
+    const paid = (amount: string) =>
+      t("bill_refund.payment_paid").replace("{amount}", money(amount));
+    const time = clockTime(Date.parse(cash.receivedAt!));
+    expect((await listed({ ...booking, ticket })).map((row) => row.description)).toEqual([
+      `${paid("10.00")} · ${date.replaceAll(" ", "\u00a0")}`,
+      `${paid("2.00")} · ${time}`,
+    ]);
+  });
+
+  it("is listed with its own name and icon, and only the amount where its receipt's date is missing", async () => {
+    const [row] = await listed(booking);
+    expect([row!.label, row!.paymentIcon, row!.description]).toEqual([
+      "Booking payment",
+      "calendar",
+      "Paid €10.00",
+    ]);
+  });
 });
 
 describe("the overpaid refund's main button names only the amount", () => {

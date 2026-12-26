@@ -565,6 +565,7 @@ Si està disponible, **Efectiu** ja està seleccionat. Per a retornar els diners
 Mentre el compte no té factura, o una vegada que la seua factura ha descomptat eixe pagament,
 **Fes una devolució** al costat d’un pagament que té el seu propi tiquet o factura obri
 [Retorna diners des d’un tiquet](table-service.md#give-money-back) en eixe tiquet o factura.
+Si el compte ja s’havia pagat sencer i ara suma menys del que s’ha pagat, **Fes una devolució** retorna d’eixe pagament l’import de més.
 
 Tria **Retorna** amb l’import que es mostra. Si no pots aprovar devolucions, un responsable o
 encarregat introduïx el seu PIN. En una devolució en efectiu, dona els diners al client quan
@@ -765,12 +766,12 @@ d’una reserva, **Devolució** també pot retornar el que tenen eixos pagaments
 propis del tiquet. Els seus tiquets o factures es registren aleshores a zero, i el tiquet de la
 taula es rectifica sense ells.
 
-Quan un client ha pagat part del compte amb un tiquet o factura propis, encara pots retornar eixe
-pagament després d’imprimir el compte, sempre que el compte no estiga pagat del tot. Tria
-**Devolució** en el tiquet o factura propis del pagament. Així es retornen els diners i es
-rectifiquen els dos documents, i el compte demana aleshores el nou import. Si el tiquet del compte
-és d’una jornada anterior, et cal **Emet rebuts i factures rectificatius** o el PIN d’algú que tinga
-este permís.
+Quan un client, o una empresa per la seua reserva, ha pagat part del compte amb un tiquet o factura
+propis, encara pots retornar eixe pagament després d’imprimir el compte, sempre que el compte no
+estiga pagat del tot. Tria **Devolució** en el tiquet o factura propis del pagament. Així es
+retornen els diners i es rectifiquen els dos documents, i el compte demana aleshores el nou import.
+Si el tiquet del compte és d’una jornada anterior, et cal **Emet rebuts i factures rectificatius** o
+el PIN d’algú que tinga este permís.
 
 Quan el compte ja s’ha pagat del tot, o s’ha tancat amb **Tanca sense cobrar** o **Ajorna el
 pagament**, **Devolució** en eixe document només retorna la propina del pagament. Per a retornar
@@ -2387,9 +2388,9 @@ amb **Cobra** com sempre. Quan el pagament cobrix tot el compte, Waitron emet de
 del compte, per 0,00 €, i el compte queda pagat. En tots dos casos, la factura del compte mostra els
 plats i després el pagament descomptat, amb el seu número de factura, la data i l’import.
 
-Descomptar és definitiu. El pagament es queda en este compte: cap caixa no el pot tornar a descomptar,
-se’n rebutja la devolució, i si es reobri el compte imprés, el pagament es manté en el compte reobert.
-No mou diners eixa nit, així que el tancament de caixa del dia no l’inclou.
+Descomptar és definitiu. El pagament es queda en este compte: cap caixa no el pot tornar a
+descomptar, i si es reobri el compte imprés, el pagament es manté en el compte reobert. No mou
+diners eixa nit, així que el tancament de caixa del dia no l’inclou.
 
 Quan cap altre pagament de la reserva no està pendent, la reserva passa sola a **Completada**
 ([Registra el pagament d’una reserva](modules.md#booking-payment-record)).
@@ -2399,6 +2400,15 @@ acabat, quan el pagament ja no està esperant, per exemple perquè una altra cai
 quan encara està oberta una correcció d’un pagament que ja és en el compte, i quan el pagament, junt
 amb el que el compte ja ha rebut, supera l’import del compte. Un compte pagat sencer sense este
 pagament conserva la seua factura per tot l’àpat, i el pagament ja no es pot descomptar d’eixe compte.
+
+**Retorna una part del pagament.** Quan l’empresa ha pagat més del que ha arribat a la taula, pots
+retornar la diferència en efectiu. El seu tiquet o la seua factura es rectifica automàticament.
+Mentre el compte no estiga pagat, tria **Fes una devolució** al costat del pagament en **Cobra**:
+s’obri el tiquet o la factura propis del pagament ([Retorna diners des d’un
+tiquet](table-service.md#give-money-back)). Si el compte ja està pagat, fes servir **Tanca la
+taula** per a llevar els plats que no han arribat ([Tanca una taula pagada amb plats
+pendents](table-service.md#finish-paid-table)) i retorna l’import de més. Els diners que han pagat
+els mateixos comensals es retornen primer.
 
 **Conserva la diferència.** Quan el pagament de la reserva és més del que encara es deu del compte, pot
 ser que el local haja acordat amb l’empresa quedar-se tot el pagament. Tria **Conserva la diferència**.

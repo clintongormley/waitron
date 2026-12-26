@@ -5,7 +5,7 @@ import { ALL_MODULES, enabledBookingPayments } from "../modules.js";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { expect } from "vitest";
-import { workingOrders, type Database } from "@waitron/db";
+import { devices, printers, workingOrders, type Database } from "@waitron/db";
 import { setTakeawayVatRate } from "@waitron/menu";
 import { readBillEditState } from "../bill-editing.js";
 import { readOrderRevision } from "../working-order-context.js";
@@ -182,6 +182,9 @@ export async function dailyBill(
       ),
     );
   if (booking) {
+    // Its cash refund needs a drawer.
+    await venue.db.update(printers).set({ hasCashDrawer: true });
+    await venue.db.update(devices).set({ cashDrawerPrinterId: devices.receiptPrinterId });
     const day = venueToday();
     const [row] = await inTx(venue, (tx) =>
       tx

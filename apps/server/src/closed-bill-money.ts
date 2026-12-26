@@ -12,6 +12,7 @@ import {
 import { centsToDecimal } from "@waitron/shared";
 import { listedWithoutOrder } from "./orders-list.js";
 import type { RefundRow } from "./bill-payment-rows.js";
+import { tendersOfPayments } from "./bill-payment-tenders.js";
 
 // Direct refunds can predate the close. The tender freezes the meal share,
 // even when a later refund returns some of that meal through the sale.
@@ -290,10 +291,7 @@ export async function refundsOfPayments(
     .select(columns)
     .from(refundRows)
     .where(inArray(refundRows.billPaymentId, ids));
-  const tendered = await tx
-    .select({ tenderId: tenders.id, saleId: tenders.saleId, paymentId: tenders.billPaymentId })
-    .from(tenders)
-    .where(inArray(tenders.billPaymentId, ids));
+  const tendered = await tendersOfPayments(tx, ids);
   const viaTender =
     tendered.length === 0
       ? []
@@ -307,7 +305,7 @@ export async function refundsOfPayments(
         tendered.map((t) => t.saleId),
       )
     : undefined;
-  const paymentOfTender = new Map(tendered.map((tender) => [tender.tenderId, tender.paymentId!]));
+  const paymentOfTender = new Map(tendered.map((tender) => [tender.tenderId, tender.paymentId]));
   // Two refunds can share a millisecond; a tie falls back to `rowid`, the order the rows were
   // written in.
   return [

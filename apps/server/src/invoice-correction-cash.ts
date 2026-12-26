@@ -12,7 +12,7 @@ import {
 } from "@waitron/shared";
 import { approvalOfRefunds } from "./advance-reopening.js";
 import { invalid } from "./bill-allocation.js";
-import { receiptCashSources } from "./give-back-read.js";
+import { onCashWay, receiptCashSources } from "./give-back-read.js";
 import { fillFrom, giveBackRefundOf } from "./give-back-plan.js";
 import {
   checkLegFileable,
@@ -92,7 +92,7 @@ async function cashSources(
     return {
       paying,
       payments: payments.filter(
-        (row) => row.method === "cash" && compareDecimal(decimal(row.appliedRemaining), ZERO) > 0,
+        (row) => onCashWay(row) && compareDecimal(decimal(row.appliedRemaining), ZERO) > 0,
       ),
     };
   const card = payments.find((row) => row.method === "card" && row.tenderId === tenderId);
@@ -232,7 +232,7 @@ export async function giveCorrectionCash(
               ? original.saleId === correction.originalSaleId
               : ask.tenderId !== undefined
                 ? original.method === "card" && original.id === ask.tenderId
-                : original.method === "cash"),
+                : onCashWay(original)),
         ),
     );
     if (given !== amount || !samePayment)
@@ -318,7 +318,7 @@ export async function giveCorrectionCash(
                 actor.personId,
                 authorization!,
                 printers,
-                planned.some(({ payment }) => payment.method === "card"),
+                planned.some(({ payment }) => payment.method !== "cash"),
               ),
           }
         : {},

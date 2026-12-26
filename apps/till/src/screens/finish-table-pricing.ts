@@ -65,13 +65,11 @@ export async function refundBudget(
     api.getBillBalance(consent.billId, { signal }),
   ]);
   const onAccount = paid.flatMap((payment) =>
-    payment.hasTicket &&
-    payment.method !== "booking_advance" &&
-    refundOffered(payment, status, { closed: true })
+    payment.hasTicket && refundOffered(payment, status, { closed: true })
       ? [
           {
             tenderId: payment.id,
-            method: payment.method,
+            method: payment.method === "card" ? ("card" as const) : ("cash" as const),
             manual: payment.entry === "manual",
             last4: null,
             appliedRemaining: refundableOf(payment).applied,

@@ -12,6 +12,7 @@ import {
   workingOrderLines,
   workingOrders,
 } from "@waitron/db";
+import { listAdjustmentReasons } from "@waitron/adjustments";
 import { recordCorrection } from "@waitron/core";
 import { hashSessionToken, tillSessions } from "@waitron/identity";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -26,6 +27,7 @@ import {
   subtractDecimal,
 } from "@waitron/shared";
 import { money } from "./bill-allocation.js";
+import { readBillBalance } from "./bill-balance.js";
 import { readBillEditState } from "./bill-editing.js";
 import { reversedLines } from "./cancel-credit.js";
 import { readReceiptEmailDocument } from "./invoice-document.js";
@@ -42,8 +44,11 @@ import { inTx, partyRevisionOf, send, statusOf, type BillVenue } from "./testing
 import { bookedParty, provisionBookingVenue } from "./testing/booked-party.js";
 import { saveDraftForTest } from "./testing/draft-command-fixture.js";
 import { placeGroups } from "./testing/group-submit-fixture.js";
+import { openCorrection } from "./testing/invoice-correction.js";
 import { splitPartyBill } from "./testing/serve-line.js";
 import { sessionCookieForTest } from "./testing/session-device.js";
+import { settledBillSteps } from "./testing/settled-bill-fixture.js";
+import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 import "./errors.js";
 
 // Worked example E4: Acme SL's €1,000.00 booking payment against a meal of 32 × Group menu
@@ -259,6 +264,108 @@ async function removeOne(billId: string) {
     { ...ask, quantity: "1", outcome: "remove_charge" },
   );
 }
+
+describe("A reopened bill whose booking payment kept the difference", () => {
+  const steps = settledBillSteps(() => venue);
+  const bills = advanceBills(() => at);
+  const paymentsOf = async (billId: string) =>
+    (await inTx(venue, (tx) => readBillBalance(tx, billId, { now: new Date() }))).payments;
+  const everything = () => ({
+    ...written(),
+    ...venue.db.get<Record<string, number>>(sql`select
+      (select count(*) from refunds) as refunds,
+      (select count(*) from drawer_opens) as drawers,
+      (select count(*) from print_jobs) as jobs`),
+  });
+  const refundIt = (billId: string, paymentId: string, amount: string) =>
+    steps.refund(billId, paymentId, amount, { overpaid: true });
+
+  it("refuses one dish off, then the whole meal, and offers none of the payment back, writing nothing", async () => {
+    const { billId, advanceSaleId } = await bookedParty(at, "Group menu", { quantity: "32" });
+    expect((await keep(billId, advanceSaleId)).status).toBe(200);
+    expect((await reopenInPlace(venue, billId)).status).toBe(200);
+    const [kept] = await paymentsOf(billId);
+    expect(kept).toMatchObject({
+      method: "booking_advance",
+      applied: "800.00",
+      refundable: { applied: "0.00", tip: "0.00" },
+      refundableWithoutOwing: "0.00",
+    });
+    const before = everything();
+
+    for (const [off, mealTotal] of [
+      ["25.00", "775.00"],
+      ["800.00", "0.00"],
+    ] as const)
+      expect(await steps.billDiscount(billId, off)).toMatchObject({
+        status: 409,
+        json: { code: "advance.exceeds_bill", params: { mealTotal, advances: "800.00" } },
+      });
+    expect(await refundIt(billId, kept!.id, "25.00")).toMatchObject({
+      status: 409,
+      json: { code: "advance.taken_off_final_invoice", params: { saleId: advanceSaleId } },
+    });
+    expect(everything()).toEqual(before);
+  });
+
+  it("offers no refund and no Correct invoice from the payment's own receipt while its bill waits to be issued, writing nothing", async () => {
+    const { billId, advanceSaleId } = await bookedParty(at, "Group menu", { quantity: "32" });
+    await unsentRound(billId);
+    expect((await keep(billId, advanceSaleId)).status).toBe(200);
+    expect(await statusOf(venue, billId)).toBe("open");
+    const before = everything();
+    const none = { available: false, reason: null };
+    expect(await bills.viewOf(advanceSaleId)).toMatchObject({
+      ways: [],
+      refundDestinations: { dishes: [], goodwill: [], extra: [] },
+      choices: { dishes: none, goodwill: none, extra: none },
+    });
+    const asked = { purpose: "goodwill", amount: "25.00" };
+    for (const ask of [asked, { ...asked, cashInstead: true }])
+      expect(await bills.previewGiveBack(advanceSaleId, ask)).toMatchObject({
+        status: 400,
+        json: { code: "management.request_invalid" },
+      });
+    const [reason] = await inTx(venue, (tx) => listAdjustmentReasons(tx));
+    const correction = {
+      submissionId: randomUUID(),
+      gross: "200.00",
+      reasonId: reason!.id,
+      note: "Difference asked back",
+      expectedSplit: [{ rate: "10.00", base: "181.82", tax: "18.18" }],
+      override: manager(),
+    };
+    expect(await openCorrection(venue, advanceSaleId, correction, venue.cookie)).toMatchObject({
+      json: { code: "invoice_correction.money_short", params: { moneyLeft: "0.00" } },
+    });
+    expect(everything()).toEqual(before);
+  });
+
+  it("gives the guests' own money back for a dish, never the booking's", async () => {
+    const { billId, advanceSaleId } = await bookedParty(at, "Group menu", { quantity: "32" });
+    expect((await cash(billId, "50.00")).status).toBe(200);
+    expect((await keep(billId, advanceSaleId)).status).toBe(200);
+    expect((await reopenInPlace(venue, billId)).status).toBe(200);
+    expect((await steps.billDiscount(billId, "25.00")).status).toBe(200);
+    const before = everything();
+    const [guests, booking] = await paymentsOf(billId);
+
+    expect((await refundIt(billId, booking!.id, "25.00")).json.code).toBe(
+      "advance.taken_off_final_invoice",
+    );
+    expect(everything()).toEqual(before);
+    expect(await steps.billDiscount(billId, "25.01")).toMatchObject({
+      json: { code: "advance.exceeds_bill", params: { mealTotal: "749.99", advances: "750.00" } },
+    });
+
+    expect((await refundIt(billId, guests!.id, "25.00")).status).toBe(200);
+    expect(await statusOf(venue, billId)).toBe("settled");
+    expect(await bills.correctivesAgainst(advanceSaleId)).toEqual([]);
+    // €25.00 of cash and the booking's €750.00 pay the meal; its document still says €1,000.00.
+    expect(bills.keptAndDeclared(billId)).toEqual({ kept: 77500, declared: 102500 });
+    expect(await bills.integrityIssues()).toEqual([]);
+  });
+});
 
 describe("Keep the difference on a booking's payment", () => {
   it("E4: the bill's invoice takes off only the meal, files 0.00 and closes; F/3 still declares 909.09 + 90.91", async () => {

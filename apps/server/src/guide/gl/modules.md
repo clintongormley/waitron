@@ -90,11 +90,11 @@ da operación. Se cambias a reserva de día, a liña conserva a data que tiña a
 o pagamento. Rexéitase un tícket que supere o límite da factura simplificada.
 Mentres o servidor agarda a confirmación da hora, non se rexistra nada.
 
-Na reserva ves o tipo, o número de factura, o importe e a data de cada pagamento.
-Cando deixa de estar pendente, tamén ves se o restaurante quedou cos cartos, se os devolveu
-en efectivo ou se se descontaron dunha conta. Se tes acceso a **Facturas**, abre o número
-para ver o documento sobre a lista da data de emisión. Podes abrilo noutra lapela para
-non perder o sitio en **Reservas**.
+Na reserva ves o tipo, o número de factura, o importe e a data de cada pagamento. Cando deixa de
+estar pendente, tamén ves se o restaurante quedou cos cartos, se os devolveu en efectivo ou se se
+descontaron dunha conta, coa parte devolta desde alí, por exemplo **8,00 € devoltos**. Se tes acceso
+a **Facturas**, abre o número para ver o documento sobre a lista da data de emisión. Podes abrilo
+noutra lapela para non perder o sitio en **Reservas**.
 
 Escolle **Correo electrónico** para enviar o tícket ou a factura ao enderezo que introduzas.
 Nun móbil, escolle o documento polo número no menú da fila da reserva.

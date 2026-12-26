@@ -588,6 +588,7 @@ Si está disponible, **Efectivo** ya está seleccionado. Para devolver el dinero
 Mientras la cuenta no tenga factura, o cuando su factura ya ha descontado ese pago, **Devolver**
 junto a un pago que tiene su propio ticket o factura abre [Devolución desde un ticket](table-service.md#give-money-back)
 en ese ticket o factura.
+Si la cuenta ya se pagó entera y ahora suma menos de lo que se pagó, **Devolver** devuelve de ese pago lo pagado de más.
 
 Elige **Devolver** con el importe mostrado. Si no puedes aprobar devoluciones, un supervisor o
 encargado introduce su PIN. En una devolución en efectivo, entrega el dinero al cliente cuando se
@@ -781,12 +782,12 @@ reserva, **Devolución** también puede devolver lo que tienen esos pagos, despu
 del ticket. Sus tickets o
 facturas se registran entonces a cero y el ticket de la mesa se rectifica sin ellos.
 
-Cuando un cliente ha pagado parte de la cuenta con su propio ticket o factura, aún puedes devolver
-ese pago después de imprimir la cuenta, siempre que la cuenta no esté pagada del todo. Elige
-**Devolución** en el ticket o factura propios del pago. Así se devuelve el dinero y se rectifican
-los dos documentos, y la cuenta pide entonces el nuevo importe. Si el ticket de la cuenta es de un
-día de trabajo anterior, necesitas **Emitir tickets y facturas rectificativos**, o el PIN de alguien
-que tenga ese permiso.
+Cuando un cliente, o una empresa por su reserva, ha pagado parte de la cuenta con su propio ticket o
+factura, aún puedes devolver ese pago después de imprimir la cuenta, siempre que la cuenta no esté
+pagada del todo. Elige **Devolución** en el ticket o factura propios del pago. Así se devuelve el
+dinero y se rectifican los dos documentos, y la cuenta pide entonces el nuevo importe. Si el ticket
+de la cuenta es de un día de trabajo anterior, necesitas **Emitir tickets y facturas
+rectificativos**, o el PIN de alguien que tenga ese permiso.
 
 Cuando la cuenta ya está pagada del todo, o se cerró con **Cerrar sin cobrar** o **Aplazar el
 pago**, **Devolución** en ese documento solo devuelve la propina del pago. Para devolver platos o un
@@ -2332,9 +2333,9 @@ cuenta como estaba. **Queda por pagar** baja en el importe del pago, y cobras el
 la cuenta por 0,00 € y la cuenta queda pagada. En los dos casos, la factura de la cuenta lista los
 platos y después descuenta el pago con su número de factura, su fecha y su importe.
 
-Descontarlo es definitivo. El pago se queda en esta cuenta: ninguna caja puede volver a
-descontarlo, se rechaza devolverlo y, si se reabre la cuenta impresa, sigue en la cuenta reabierta.
-Esa noche no mueve dinero, así que el arqueo del día no lo incluye.
+Descontarlo es definitivo. El pago se queda en esta cuenta: ninguna caja puede volver a descontarlo
+y, si se reabre la cuenta impresa, sigue en la cuenta reabierta. Esa noche no mueve dinero, así que
+el arqueo del día no lo incluye.
 
 Cuando ningún otro pago de la reserva sigue pendiente, la reserva pasa a **Completada** por sí sola
 ([Registrar el pago de una reserva](modules.md#booking-payment-record)).
@@ -2345,6 +2346,14 @@ descontado, cuando sigue abierta la corrección de un pago que ya está en la cu
 pago, junto con lo que la cuenta ya ha recibido, supera el total de la cuenta. Una cuenta cobrada
 entera sin descontarlo conserva su factura por toda la comida, y el pago ya no se puede descontar
 de esa cuenta.
+
+**Devolver parte del pago.** Cuando la empresa pagó más de lo que llegó a la mesa, puedes devolver
+la diferencia en efectivo. Su ticket o factura se rectifica automáticamente. Mientras la cuenta no
+esté pagada, elige **Devolver** junto al pago en **Cobrar**: se abre el ticket o la factura propios
+del pago ([Devolución desde un ticket](table-service.md#give-money-back)). Si la cuenta ya está
+pagada, usa **Cerrar mesa** para quitar los platos que no llegaron ([Cerrar una mesa pagada con
+platos aún por llegar](table-service.md#finish-paid-table)) y devuelve lo pagado de más. El dinero
+que pagaron los propios comensales se devuelve primero.
 
 **Quedarse con la diferencia.** Cuando el pago de la reserva es mayor que lo que queda por pagar de la
 cuenta, puede que el local haya acordado con la empresa quedarse con todo el pago. Elige **Quedarse con la diferencia**.

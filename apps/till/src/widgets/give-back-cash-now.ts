@@ -4,9 +4,9 @@ import type { RefundableTender } from "../api/tender-refund-types.js";
 import { positive } from "./give-back-draft.js";
 
 /**
- * The cash one press gives back now, as the box's cash route takes it: each sale's cash in the
- * order `tenders` lists the sales (the bill's own first), up to and including the first sale whose
- * other payments still hold money, since a later sale's cash waits for those. `held` is that later
+ * The cash one press gives back now, as the box's cash route takes it: each sale's cash, a booking's
+ * payment included, in the order `tenders` lists the sales (the bill's own first), up to and
+ * including the first sale whose cards still hold money, since a later sale's cash waits for those. `held` is that later
  * cash, with the reason the first of it waits.
  */
 export function cashNow(tenders: readonly RefundableTender[]): {
@@ -15,11 +15,11 @@ export function cashNow(tenders: readonly RefundableTender[]): {
 } {
   const sales = [...new Set(tenders.map((row) => row.saleId ?? ""))];
   const cashOf = (rows: readonly RefundableTender[]) =>
-    rows.filter((row) => row.method === "cash" && positive(row.appliedRemaining));
+    rows.filter((row) => row.method !== "card" && positive(row.appliedRemaining));
   const at = sales.findIndex((sale) =>
     tenders.some(
       (row) =>
-        (row.saleId ?? "") === sale && row.method !== "cash" && positive(row.appliedRemaining),
+        (row.saleId ?? "") === sale && row.method === "card" && positive(row.appliedRemaining),
     ),
   );
   const cut = at === -1 ? sales.length : at + 1;

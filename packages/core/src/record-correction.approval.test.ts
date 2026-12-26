@@ -527,8 +527,9 @@ it("refuses a suspended approver", async () => {
 
 const AT = "2026-03-01T12:30:00.000Z";
 
-/** A EUR 65.00 cash payment on the bill `workingOrderId`, or a new one, with its own receipt `saleId`. */
-async function payAdvance(saleId: SaleId, bill?: string) {
+/** A EUR 65.00 payment on the bill `workingOrderId`, or a new one, with its own receipt `saleId`:
+ * cash, or a booking's, whose tender was stored before the bill payment existed and names none. */
+async function payAdvance(saleId: SaleId, bill?: string, booking = false) {
   const origin = { source: "device" as const, deviceId };
   const workingOrderId =
     bill ??
@@ -541,9 +542,9 @@ async function payAdvance(saleId: SaleId, bill?: string) {
       submissionId: crypto.randomUUID(),
       fingerprint: "payment",
       kind: "contribution",
-      method: "cash",
+      method: booking ? "booking_advance" : "cash",
       applied: 6500,
-      tendered: 6500,
+      tendered: booking ? null : 6500,
       state: "received",
       receivedAt: AT,
       requestedBy: requesterId,
@@ -555,7 +556,13 @@ async function payAdvance(saleId: SaleId, bill?: string) {
     .values({ workingOrderId, advanceSaleId: saleId, billPaymentId });
   const [tender] = await suite.db
     .insert(tenders)
-    .values({ saleId, method: "cash", amount: 6500, settledAt: AT, billPaymentId })
+    .values({
+      saleId,
+      method: booking ? "other" : "cash",
+      amount: 6500,
+      settledAt: AT,
+      billPaymentId: booking ? null : billPaymentId,
+    })
     .returning();
   return { saleId, workingOrderId, billPaymentId, tenderId: tender!.id };
 }
@@ -705,6 +712,30 @@ describe("an advance's correction whose money came back in parts", () => {
     const id = await openCorrection({ approver: requesterId, gross: 1000 });
     await refundToward(id, paid, 505);
     await refundToward(id, other, 100);
+
+    for (const { billPaymentId } of [paid, other])
+      await expect(fileFor(id, billPaymentId)).rejects.toMatchObject(
+        approvalInvalid(id, "no_advance_refund"),
+      );
+  });
+
+  it("files on the refund of a booking's payment, which only the bill's advance joins to it", async () => {
+    const paid = await payAdvance(input.correctsSaleId, undefined, true);
+    const id = await openCorrection({ approver: requesterId });
+    await refundToward(id, paid, 605);
+
+    const { saleId } = await fileFor(id, paid.billPaymentId);
+
+    expect(await suite.db.select().from(sales).where(eq(sales.id, saleId))).toMatchObject([
+      { authorizedBy: requesterId, total: -605, correctsSaleId: input.correctsSaleId },
+    ]);
+  });
+
+  it("refuses the refund of the bill's other booking payment", async () => {
+    const paid = await payAdvance(input.correctsSaleId, undefined, true);
+    const other = await payAdvance(otherSaleId, paid.workingOrderId, true);
+    const id = await openCorrection({ approver: requesterId });
+    await refundToward(id, other, 605);
 
     for (const { billPaymentId } of [paid, other])
       await expect(fileFor(id, billPaymentId)).rejects.toMatchObject(

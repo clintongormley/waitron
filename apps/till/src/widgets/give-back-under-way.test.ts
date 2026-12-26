@@ -1911,6 +1911,15 @@ describe("an approver is asked only once the box refuses the person", () => {
     });
   });
 
+  it("gives a booking's payment back as cash, with a later sale's cash", async () => {
+    const api = fakeApi();
+    const booking: RefundableTender = { ...CASH_ROW, method: "other", appliedRemaining: "3.00" };
+    const later = { ...CASH_ROW, saleId: "deposit-1", appliedRemaining: "2.00" };
+    api.getRefundableTenders.mockResolvedValue([booking, later]);
+    const { el } = await mount(OPEN, api);
+    expect(refundLabel(el)).toBe("Refund €5.00");
+  });
+
   it("limits Cash to the payments before a pending card", async () => {
     const api = fakeApi();
     api.getRefundableTenders.mockResolvedValue([

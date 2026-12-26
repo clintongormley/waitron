@@ -563,6 +563,7 @@ When available, **Cash** is already selected. Choose the card to refund the card
 While the bill has no invoice, or once its invoice has taken that payment off, **Refund** beside a
 payment that has a receipt or invoice of its own opens [Refund from a receipt](table-service.md#give-money-back)
 on that receipt or invoice instead.
+If the bill was already paid in full and now comes to less than was paid, **Refund** gives back the extra from that payment instead.
 
 Choose **Refund** with the amount shown. If you cannot approve refunds yourself, a supervisor or
 manager enters their PIN. For a cash refund, hand the money to the guest when the drawer
@@ -754,11 +755,12 @@ On a table's receipt that took off payments with their own receipt or invoice, o
 payment, **Refund** can also refund what those payments hold, after the receipt's own payments. Their receipts or invoices are
 then filed at zero, and the table's receipt is restated without them.
 
-When a guest has paid part of a bill with a receipt or invoice of their own, you can still refund
-that payment after the bill is printed, as long as the bill is not fully paid. Choose **Refund** on
-the payment's own receipt or invoice. This refunds the money and corrects both documents, and the
-bill then asks for the new amount. If the bill's receipt is from an earlier business day, you need
-**Issue corrective receipts and invoices**, or the PIN of someone who has it.
+When a guest, or a company for its booking, has paid part of a bill with a receipt or invoice of
+their own, you can still refund that payment after the bill is printed, as long as the bill is not
+fully paid. Choose **Refund** on the payment's own receipt or invoice. This refunds the money and
+corrects both documents, and the bill then asks for the new amount. If the bill's receipt is from an
+earlier business day, you need **Issue corrective receipts and invoices**, or the PIN of someone who
+has it.
 
 Once the bill is fully paid, or closed with **Close without paying** or **Defer payment**,
 **Refund** there refunds only the payment's tip. To refund dishes or an amount once the bill is
@@ -2215,9 +2217,9 @@ usual. When the payment covers the whole bill, Waitron issues the bill's invoice
 €0.00, and the bill is paid. Either way, the bill's invoice lists the dishes, then the payment
 taken off by its invoice number, date and amount.
 
-Take off is final. The payment stays on this bill: no till can take it off again, a refund of it
-is refused, and reopening the printed bill keeps it on the reopened bill. It moves no money on the
-night, so the day's cash-up leaves it out.
+Take off is final. The payment stays on this bill: no till can take it off again, and reopening the
+printed bill keeps it on the reopened bill. It moves no money on the night, so the day's cash-up
+leaves it out.
 
 When none of the booking's other payments is still waiting, the booking becomes **Completed** by
 itself ([Record a booking's payment](modules.md#booking-payment-record)).
@@ -2227,6 +2229,14 @@ when the payment is no longer waiting, for example because another till has take
 bill is still open, and when the payment, with what the bill has already received, comes to more
 than the bill. A bill paid in full without it keeps its invoice for the whole meal, and the
 payment can no longer be taken off that bill.
+
+**Refund part of the payment.** When the company paid for more than came to the table, you can
+refund the difference in cash. Its receipt or invoice is corrected automatically. Until the bill is
+paid, choose **Refund** beside the payment in **Pay**: it opens the payment's own receipt or invoice
+([Refund from a receipt](table-service.md#give-money-back)). Once the bill is paid, use **Finish
+table** to take off the dishes that never came ([Finish a paid table with food still to
+come](table-service.md#finish-paid-table)), and refund the extra. Money the guests paid themselves
+goes back first.
 
 **Keep the difference.** When the booking's payment is more than the bill still owes, the venue may
 have agreed with the company to keep the whole payment. Choose **Keep the difference**. You need

@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import {
   adjustmentRefunds,
   findAdjustmentReason,
@@ -26,7 +26,7 @@ import { refuseReopenedBills } from "./reopened-party-guard.js";
 import type { DeviceBinding } from "./device-session.js";
 import {
   cents,
-  cardSources,
+  tenderMethods,
   partRefunds,
   giveBackRefundOf,
   orderedEntries,
@@ -207,12 +207,10 @@ async function checkResend(
     const linked = new Set(links.map((link) => link.adjustmentId));
     if (fromCancel.some((id) => !linked.has(id))) throw reused();
   }
-  const cards = ask.request.cashInstead
-    ? await cardSources(
-        tx,
-        [...stored.refund, ...stored.extra].map((row) => row.tenderId!),
-      )
-    : new Set<string>();
+  const methods = await tenderMethods(
+    tx,
+    ask.request.cashInstead ? [...stored.refund, ...stored.extra].map((row) => row.tenderId!) : [],
+  );
   for (const [index, part] of ask.expected.entries()) {
     if (!present[index] || (orderId !== undefined && part.kind === "extra")) continue;
     if (part.kind === "correction") {
@@ -274,7 +272,7 @@ async function checkResend(
           ...(splitTip(row) && { extraOf: centsToDecimal(part.amount) }),
           reason,
           ...(row.manual ? { manualConfirmed: true } : {}),
-          ...(cards.has(row.tenderId!) ? { cashInstead: true } : {}),
+          ...(methods.get(row.tenderId!) === "card" ? { cashInstead: true } : {}),
           ...(part.cancellationIds === null ? {} : { cancellationIds: part.cancellationIds }),
         },
         { requestedBy: personId, authorizedBy: row.authorizedBy! },
@@ -309,7 +307,7 @@ async function matchesPayout(
               tenders.saleId,
               paying.map((sale) => sale.saleId),
             ),
-            eq(tenders.method, "cash"),
+            ne(tenders.method, "card"),
           ),
     );
   return rows.every((row) => originals.some(({ id }) => id === row.tenderId));

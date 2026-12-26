@@ -280,7 +280,8 @@ export function billRefundFields(
     .get();
   if (payment === undefined) throw new Error(`Missing bill payment ${billPaymentId}`);
   const { method } = payment;
-  if (method === "booking_advance") throw new Error("fixture: a booking advance has no refund");
+  if (method === "booking_advance")
+    throw new Error("fixture: this helper does not write a booking payment's refund");
   const connected =
     method === "card" && payment.provider !== null && payment.provider !== MANUAL_PROVIDER;
   return {

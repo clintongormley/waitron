@@ -783,6 +783,7 @@ it.each([
   ["es-ES", "bill", "card", /Tarjeta\s15,00\s€/, /Devuelto en efectivo\s5,00\s€/],
   ["en-GB", "sale", "card", /Card\s€15\.00/, /Refunded in cash\s€5\.00/],
   ["en-GB", "bill", "cash", /Cash\s€15\.00/, /Refund\s€5\.00/],
+  ["en-GB", "bill", "booking_advance", /Booking payment\s€15\.00/, /Refunded in cash\s€5\.00/],
 ])(
   "shows a cash payout in %s for a %s paid by %s",
   async (locale, source, method, charge, payout) => {

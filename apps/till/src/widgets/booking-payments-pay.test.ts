@@ -315,12 +315,6 @@ describe("a booking payment in the payments list", () => {
     );
   });
 
-  it("a booking payment shows no Refund", async () => {
-    const el = await mount({ balance: after, quiet: false });
-    expect(root(el).querySelector("[data-payment]")).not.toBeNull();
-    expect(root(el).querySelector("[data-payment-refund]")).toBeNull();
-  });
-
   it("names the method in Spanish", async () => {
     setLocale("es");
     try {

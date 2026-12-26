@@ -14,6 +14,7 @@ import {
   MONEY_SCALE,
   compareDecimal,
   decimal,
+  formatAbsoluteDate,
   formatMoney,
   subtractDecimal,
   toScale,
@@ -21,6 +22,7 @@ import {
 import {
   baseStyles,
   FormFeedback,
+  PAYMENT_METHODS,
   submitOnEnter,
   leaveCoordinatorFor,
   type DraftScope,
@@ -730,7 +732,7 @@ export class TillBillRefundDialog extends LitElement {
     return html`<dl class="summary" data-refund-payment>
       <div>
         <dt>${t("bill_pay.method")}</dt>
-        <dd>${t(payment.method === "cash" ? "tender.cash" : "tender.card")}</dd>
+        <dd>${t(PAYMENT_METHODS[payment.method])}</dd>
       </div>
       <div>
         <dt>${t("bill_pay.applied")}</dt>
@@ -743,21 +745,31 @@ export class TillBillRefundDialog extends LitElement {
     </dl>`;
   }
 
+  /** A booking's payment was paid on the day of its own receipt, not when it came onto the bill. */
+  #paid(payment: BillPaymentView): string {
+    const day = payment.ticket?.issuedOn;
+    const when =
+      payment.method !== "booking_advance"
+        ? clockTime(Date.parse(payment.receivedAt ?? payment.createdAt))
+        : day && formatAbsoluteDate(day, currentLocale(), "UTC").replaceAll(" ", "\u00a0");
+    const amount = this.#money(moneyPlus(payment.applied, payment.tip));
+    const paid = fill(t("bill_refund.payment_paid"), { amount });
+    return when ? `${paid} · ${when}` : paid;
+  }
+
   #payments(payments: readonly BillPaymentView[]): TemplateResult {
     const row = (payment: BillPaymentView, current: boolean) =>
       html`<wt-answer-row
         data-refund-payment-choice=${payment.id}
         .current=${current}
         .disabled=${this.busy || this.terminal}
-        .paymentIcon=${payment.method}
+        .paymentIcon=${payment.method === "booking_advance" ? "calendar" : payment.method}
         .label=${
-          payment.method === "cash"
-            ? t("tender.cash")
-            : payment.cardLast4
-              ? fill(t("bill_refund.card_digits"), { last4: payment.cardLast4 })
-              : t("tender.card")
+          payment.cardLast4
+            ? fill(t("bill_refund.card_digits"), { last4: payment.cardLast4 })
+            : t(PAYMENT_METHODS[payment.method])
         }
-        .description=${fill(t("bill_refund.payment_time"), { amount: this.#money(moneyPlus(payment.applied, payment.tip)), time: clockTime(Date.parse(payment.receivedAt ?? payment.createdAt)) })}
+        .description=${this.#paid(payment)}
         @click=${() => {
           if (!current) this.#emit("bill-refund-payment", payment);
         }}
@@ -787,18 +799,11 @@ export class TillBillRefundDialog extends LitElement {
 
   #paymentMethods(most: string) {
     const destinations = this.overpaid?.destinations;
+    const here = { maximum: most, available: true, reason: null };
+    const toCard = { ...here, method: "card" as const, paymentId: this.payment.id };
     const offers: RefundDestination[] = destinations
       ? this.#offers()
-      : [
-          { method: "cash", maximum: most, available: true, reason: null },
-          {
-            method: "card",
-            paymentId: this.payment.id,
-            maximum: most,
-            available: true,
-            reason: null,
-          },
-        ];
+      : [{ ...here, method: "cash" }, ...(this.payment.method === "card" ? [toCard] : [])];
     const requested = destinations ? this.#requested() : null;
     return refundChoices(
       offers,
@@ -851,7 +856,7 @@ export class TillBillRefundDialog extends LitElement {
     const amount = this.howMuch === "part" ? this.#amountEntry(errors.get("amount")) : undefined;
     const fields = html`${this.#howMuch()} ${this.overpaid ? amount?.field : nothing} ${reason}
     ${
-      this.overpaid?.destinations || (this.takesCash && this.payment.method === "card")
+      this.overpaid?.destinations || (this.takesCash && this.payment.method !== "cash")
         ? this.#paymentMethods(giving ?? left.applied)
         : nothing
     }

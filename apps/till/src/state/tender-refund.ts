@@ -41,15 +41,20 @@ export const scopePrefix = (scope: TenderRefundScope) =>
 const keyFor = (scope: TenderRefundScope, saleId: string) =>
   `${scopePrefix(scope)}${JSON.stringify(saleId)}`;
 
+/** Whether money can go back to this payment's method: `other` is a booking's payment, which goes
+ * back in cash. */
+export const refundableMethod = ({ method }: Pick<RefundableTender, "method">): boolean =>
+  method === "cash" || method === "card" || method === "other";
+
 /** Whether a device with `capabilities` may give money back to this payment's method. */
 export function refundMethodAllowed(
   row: Pick<RefundableTender, "method" | "manual">,
   capabilities: readonly string[],
 ): boolean {
   return (
-    (row.method === "cash" || row.method === "card") &&
+    refundableMethod(row) &&
     capabilities.includes(
-      row.method === "cash"
+      row.method !== "card"
         ? "take-cash"
         : row.manual
           ? "hand-keyed-card-payment"
