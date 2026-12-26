@@ -293,7 +293,11 @@ function paymentComparison(
     settlements: tx.all<ReturnRow>(
       sql`select * from sale_settlements where sale_id = ${sale.id} order by id`,
     ),
-    refunds: tx.all<ReturnRow>(sql`select * from refunds where sale_id = ${sale.id} order by id`),
+    // The sender's failed cancellation travels separately from its invoice.
+    refunds: tx.all<ReturnRow>(sql`select * from refunds where sale_id = ${sale.id}
+      and not (state='failed' and node_id=${sourceNodeId} and method='card' and provider is 'sumup'
+        and exists (select 1 from collection_schedule c where c.order_id=${sale.working_order_id}
+          and c.cancelled_at=refunds.created_at)) order by id`),
   };
   const records = forSale(returned.records);
   const originalsMatch =
