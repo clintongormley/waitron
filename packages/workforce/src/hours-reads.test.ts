@@ -1492,6 +1492,9 @@ it("requires a forgotten shift's department and counts the chosen list after app
   expect((await read()).pending.items).toMatchObject([
     { id: sent.commandId, tipDepartment: "bar" },
   ]);
+  expect((await f.run((tx) => api.readAttendanceManagerQueue(tx))).items).toMatchObject([
+    { id: sent.commandId, tipDepartmentNames: ["Bar"] },
+  ]);
   await send({ action: "approve", itemId: sent.commandId }, f.manager);
   const count = async (departmentId: string) =>
     (

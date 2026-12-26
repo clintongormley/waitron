@@ -1,4 +1,5 @@
-import type { Transaction } from "@waitron/db";
+import { savedTipAssignments } from "./tip-assignments.js";
+import { departments, type Transaction } from "@waitron/db";
 import { holds, readPersonAuthority } from "@waitron/identity";
 import { AppError, type Origin } from "@waitron/shared";
 import type { AttendanceDayApprovalTarget, AttendanceManagerQueue } from "./attendance-contract.js";
@@ -57,6 +58,23 @@ export async function readAttendanceManagerQueue(
   totalsOptions?: { paidBreakPolicy: PaidBreakPolicy | null },
 ): Promise<AttendanceManagerQueue> {
   const { items, days, entriesByPerson } = await readManagerQueue(tx);
+  const requests = items.filter((item) => item.tipDepartment !== undefined);
+  if (requests.length) {
+    const saved = await savedTipAssignments(
+      tx,
+      requests.flatMap((item) => item.requestEntryIds),
+    );
+    const names = new Map(
+      (await tx.select({ id: departments.id, name: departments.name }).from(departments)).map(
+        ({ id, name }) => [id, name],
+      ),
+    );
+    for (const item of requests) {
+      item.tipDepartmentNames = item.requestEntryIds.flatMap(
+        (id) => saved.get(id)?.[0]?.departments?.map((dept) => names.get(dept) ?? dept) ?? [],
+      );
+    }
+  }
   const finishedDays: AttendanceManagerQueue["finishedDays"] = [];
   for (const [personId, own] of days) {
     const pending = [...own].filter(([, day]) => day.approval.status === "pending");

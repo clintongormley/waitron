@@ -10,8 +10,8 @@ import {
   businessDayAt,
   type BusinessDayClock,
 } from "@waitron/shared";
-import { and, asc, desc, sql, eq, gt, isNull, lte, or } from "drizzle-orm";
-import { readVenueClock, departments, type Transaction } from "@waitron/db";
+import { inArray, and, asc, desc, sql, eq, gt, isNull, lte, or } from "drizzle-orm";
+import { statementChunks, readVenueClock, departments, type Transaction } from "@waitron/db";
 import type { ClockEventInput } from "./clocking.js";
 
 export function rotaAssignments(shifts: readonly PersonShiftRow[], start: number) {
@@ -195,4 +195,16 @@ export async function workingTipOptions(
     .from(departments)
     .where(eq(departments.id, currentTipDepartment));
   return { ...options, currentTipDepartmentName: assigned?.name };
+}
+
+export async function savedTipAssignments(tx: Transaction, entryIds: string[]) {
+  const saved = new Map<string, (typeof tipAssignments.$inferSelect)["changes"]>();
+  for (const ids of statementChunks(tipAssignments, entryIds)) {
+    for (const row of await tx
+      .select()
+      .from(tipAssignments)
+      .where(inArray(tipAssignments.entryId, ids)))
+      saved.set(row.entryId, row.changes);
+  }
+  return saved;
 }

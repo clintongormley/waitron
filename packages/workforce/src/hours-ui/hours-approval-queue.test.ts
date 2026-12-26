@@ -771,6 +771,9 @@ it("says a request is current only while a fresh read shows what its card showed
       items,
       ...patch,
     }) as AttendanceDayView;
+  const shown = { ...requested, tipDepartment: "bar", tipDepartmentNames: ["Bar"] };
+  expect(currentItem(view([{ ...requested, tipDepartment: null }]), shown)).toBeUndefined();
+  expect(currentItem(view([{ ...requested, tipDepartment: "bar" }]), shown)).toBeDefined();
   const fresh = structuredClone(disputed);
   expect(currentItem(view([requested, fresh]), disputed)).toBe(fresh);
   const moved = { ...requested.changes[0]!, at: "2026-10-13T21:00:00.000Z" };
@@ -1003,4 +1006,20 @@ it("names a finished day's button with a space on each side of the dot after its
       .filter((node) => node.role?.value === "button" && node.name?.value.startsWith("Edit"))
       .map((node) => node.name?.value),
   ).toEqual(["Edit Javier Torres Tue 13 Oct · 20:00–01:30 (+1) 5 hours and 30 minutes"]);
+});
+
+it("shows the requested departments once alongside the forgotten clock-in", async () => {
+  const item: CorrectionItem = {
+    ...requested,
+    tipDepartment: null,
+    tipDepartmentNames: ["Bar", "Deli"],
+    changes: [
+      { target: { missingKind: "in" }, at: "2026-10-13T08:00:00Z", offsetMinutes: 120 },
+      { target: { missingKind: "out" }, at: "2026-10-13T15:00:00Z", offsetMinutes: 120 },
+    ],
+  };
+  const { root } = await mount({ items: [item], finishedDays: [] });
+  const lines = [...root.querySelectorAll("article p")].map((p) => p.textContent);
+  expect(lines[0]).toContain(" · Bar, Deli");
+  expect(lines[1]).not.toContain("Deli");
 });

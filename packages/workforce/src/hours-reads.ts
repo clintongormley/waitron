@@ -1,11 +1,11 @@
-import { forgottenShiftChoices, rotaAssignments } from "./tip-assignments.js";
-import { readVenueClock, statementChunks, departments as venueDepartments } from "@waitron/db";
+import { forgottenShiftChoices, rotaAssignments, savedTipAssignments } from "./tip-assignments.js";
+import { readVenueClock, departments as venueDepartments } from "@waitron/db";
 import { publishedShifts, type PersonShiftRow } from "./schedule-reads.js";
-import { tipMembers, tipAssignments, tipOpenings } from "./schema/tip-sharing.js";
+import { tipMembers, tipOpenings } from "./schema/tip-sharing.js";
 import { serviceMomentAt } from "@waitron/venue-service";
 import type { PaidBreakPolicy } from "./ruleset.js";
 import { attendanceDays, attendanceQuestions } from "./schema/attendance.js";
-import { inArray, and, eq, gte, lt, asc, or, gt, isNull } from "drizzle-orm";
+import { and, eq, gte, lt, asc, or, gt, isNull } from "drizzle-orm";
 import { type Transaction } from "@waitron/db";
 import { persons } from "@waitron/identity";
 import { AppError, businessDayAt, type BusinessDayClock } from "@waitron/shared";
@@ -347,19 +347,12 @@ async function tipResolver(
         or(isNull(tipMembers.until), gt(tipMembers.until, period.start)),
       ),
     );
-  const saved = new Map<string, (typeof tipAssignments.$inferSelect)["changes"]>();
-  for (const ids of statementChunks(
-    tipAssignments,
+  const saved = await savedTipAssignments(
+    tx,
     entries
       .filter((e) => e.entryKind === "in" || e.extension?.missingEntryKind === "in")
       .map((e) => e.entryId),
-  )) {
-    for (const row of await tx
-      .select()
-      .from(tipAssignments)
-      .where(inArray(tipAssignments.entryId, ids)))
-      saved.set(row.entryId, row.changes);
-  }
+  );
   const rota = new Map<string, PersonShiftRow[]>();
   for (const { personId, shift } of await publishedShifts(
     tx,
