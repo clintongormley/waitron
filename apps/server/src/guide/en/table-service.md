@@ -2189,6 +2189,10 @@ the dashboard and follow
 [A card-payment check failed](table-service.md#card-check-failed). Do not charge a card you know has
 already been charged.
 
+If you’ve already printed the bill, guests can only choose **Everything** on their phone.
+They pay the remaining balance and can add a tip. Give them the printed bill.
+The phone shows **Paid** and Waitron sends no email or second printout.
+
 If a guest wants to pay for their own dishes, they press **Pay** on their phone.
 **What I ordered** ticks the dishes ordered on that phone and only appears if it ordered
 something still to pay. **Choose dishes** starts with nothing ticked. Check the amount on

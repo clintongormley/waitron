@@ -2358,6 +2358,10 @@ registrat, obri **Comprova els pagaments amb targeta**, dins de **Vendes i impos
 seguix [Ha fallat la comprovació d’un cobrament amb targeta](table-service.md#card-check-failed). No
 cobres una targeta que saps que ja s’ha cobrat.
 
+Si ja has imprés el compte, en el mòbil només es pot triar **Tot** per a pagar el que queda
+i afegir una propina. Dona el compte imprés al client. El mòbil mostra **Pagat**
+i Waitron no envia cap correu ni imprimix cap altra còpia.
+
 Si un client vol pagar els seus plats, digues-li que prema **Paga** en el seu mòbil. **El que he demanat**
 marca els plats demanats des d’eixe mòbil i només apareix si en queda algun per pagar.
 Amb **Tria plats** comença sense cap plat marcat. Comprova amb el client

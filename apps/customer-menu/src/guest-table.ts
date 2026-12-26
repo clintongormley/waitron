@@ -33,6 +33,7 @@ export interface GuestTable {
     payments?: import("./table-checkout.js").PhonePayment[];
     tips?: { percents: number[] } | null;
     printed?: boolean;
+    payPrinted?: boolean;
     readerPending?: boolean;
     owed?: string;
     paid?: string;
@@ -253,7 +254,8 @@ export function callBar(
   withdraw?: TemplateResult,
 ) {
   const due = Number(table?.bill?.owed);
-  const printed = table?.bill?.printed && due > 0;
+  const printed =
+    table?.bill?.printed && due > 0 && !(checkout && table.phonePayment && table.bill.payPrinted);
   if (
     printed ||
     (checkout && table?.bill?.readerPending) ||

@@ -148,7 +148,11 @@ export class TableCheckout {
               this.reload();
             } else this.clear();
             this.failure = "pay." + code;
-            if (code === "payment.not_offered" || code === "invoice_delivery.email_unavailable")
+            if (
+              code === "bill.closed" ||
+              code === "payment.not_offered" ||
+              code === "invoice_delivery.email_unavailable"
+            )
               this.reload();
             return;
           }
@@ -272,9 +276,10 @@ export class TableCheckout {
       if (
         !bill ||
         bill.readerPending ||
-        bill.printed ||
+        !!bill.payPrinted !== !!previous.payPrinted ||
+        (bill.printed && !bill.payPrinted) ||
         bill.billId !== previous.billId ||
-        !Number(bill.owed)
+        !(Number(bill.owed) > 0)
       ) {
         this.clear();
       } else if (!offered) {
@@ -308,6 +313,7 @@ export class TableCheckout {
     }
     if (this.active) return;
     if (
+      (bill?.payPrinted && this.failure === "pay.bill.closed") ||
       (offered && this.failure === "pay.payment.not_offered") ||
       bill?.billId !== this.refusedBill ||
       !Number(bill?.owed) ||
@@ -327,7 +333,7 @@ export class TableCheckout {
       !this.key ||
       !bill ||
       bill.readerPending ||
-      !Number(bill.owed) ||
+      !(Number(bill.owed) > 0) ||
       this.bill ||
       this.attempt ||
       bill.payments?.some((p) => ["starting", "waiting"].includes(p.state))
@@ -394,7 +400,7 @@ export class TableCheckout {
     const remainder = amount && bill ? subtractDecimal(decimal(bill.owed!), decimal(amount)) : null;
     const valid = Number(amount) > 0 && Number(remainder) >= 0;
     const part = this.kind === "amount" && (!valid || Number(remainder) > 0);
-    const medium = part ? this.medium : "email";
+    const medium = bill?.payPrinted ? "none" : part ? this.medium : "email";
     const rate = this.rate === "other" ? null : this.rate;
     const tip =
       this.rate === "other" ? typedMoney(this.custom) : (guestTipAmount(amount, rate) ?? "0.00");
@@ -540,6 +546,7 @@ export class TableCheckout {
                         </div>`
                     : html`${title(text.pay!)}
                       ${(["everything", "mine", "dishes", "amount"] as const).map((kind) => {
+                        if (bill!.payPrinted && kind !== "everything") return nothing;
                         if ((kind === "mine" && !mine) || (kind === "dishes" && !rows.length))
                           return nothing;
                         const names = kind === "mine" ? myDishNames(rows, language) : "";
@@ -607,7 +614,7 @@ export class TableCheckout {
                               }`
                           : nothing
                       }
-                      <h2 class="subheading">${text.receipt}</h2>
+                      ${bill!.payPrinted ? nothing : html`<h2 class="subheading">${text.receipt}</h2>`}
                       ${
                         part
                           ? html`<wt-segmented-control

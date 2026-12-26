@@ -2387,6 +2387,10 @@ impostos** no panel de control e segue os pasos de
 [Fallou a comprobación dun pagamento con tarxeta](table-service.md#card-check-failed).
 Non volvas facer un cargo que sabes que xa se cobrou.
 
+Se xa imprimiches a conta, no móbil só se pode escoller **Todo** para pagar o que queda
+e engadir unha propina. Entrega a conta impresa. O móbil mostra **Pagado**
+e Waitron non envía ningún correo nin imprime outra copia.
+
 Se un cliente quere pagar os seus pratos, dille que prema **Pagar** no seu móbil. **O que pedín**
 marca os pratos pedidos desde ese móbil e só aparece se queda algún por pagar.
 Con **Escoller pratos** comeza sen ningún prato marcado. Comproba co cliente
