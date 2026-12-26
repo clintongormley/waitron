@@ -86,7 +86,7 @@ export async function correctionPaymentSales(
 export async function standingDeductions(
   tx: Transaction,
   saleId: string,
-  deductions?: Awaited<ReturnType<typeof deductionLinesOf>>,
+  deductions: Awaited<ReturnType<typeof deductionLinesOf>>,
 ) {
   const target = await correctionTargetFor(tx, brandSaleId(saleId));
   const lines = await correctionDeductions(tx, target, target === saleId ? deductions : undefined);

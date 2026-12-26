@@ -242,8 +242,8 @@ export async function recordsNeedChecking(
  * `waiting` is why. Unlike {@link checkCorrectionOpenable}, the lines are read before the pending-refund check, so a
  * ticket Correct invoice can never take does not wait on another payment's refund; and the chain
  * and clock checks run only when `stillRefused` says the caller would refuse without them. Answers
- * the payments and the lines it read: `lines` is null where it refused them. While an advance the
- * invoice took off is not yet backed out, the lines are read as a correction backing it out reads
+ * the payments and the lines it read: `lines` is null where it refused them. While `paying`
+ * holds an advance not yet backed out, the lines are read as a correction backing it out reads
  * them, without its deduction, since money beyond the invoice's own backs it out.
  */
 export async function readCorrectableNow(

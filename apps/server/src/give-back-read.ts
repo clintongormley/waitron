@@ -1,5 +1,10 @@
 import { profileAllows } from "@waitron/layouts";
-import { readCorrectableLines, refuseCreditCorrection, type CorrectableLine } from "@waitron/core";
+import {
+  deductionLinesOf,
+  readCorrectableLines,
+  refuseCreditCorrection,
+  type CorrectableLine,
+} from "@waitron/core";
 import { eq } from "drizzle-orm";
 import { sales, workingOrders, type Transaction } from "@waitron/db";
 import type { FiscalBackend, TrustedReading } from "@waitron/fiscal";
@@ -536,7 +541,7 @@ function cashGivenNow(refundable: readonly PaymentTender[]): number {
 /**
  * `correctable`'s lines, each left as a press on it can give it back, and the reason of each line
  * an advance still standing paid for in full. The lines are read as a back-out reads them while
- * an advance stands (`readCorrectableNow`). A press the invoice's own payments cover backs nothing
+ * `paying` holds one (`readCorrectableNow`). A press the invoice's own payments cover backs nothing
  * out (`withBackOut`): the check of its leg on those payments (`checkLegFileable`), and File now's
  * filing with only that money back, read the lines less the advances' shares. So while the own
  * payments hold money, a line whose share is less than they hold shows only that share. Where
@@ -552,8 +557,12 @@ async function pressableLines(
   const { lines, paying, tenders } = correctable;
   const none = { lines, paidFor: new Map<string, WaitReason>() };
   if (lines === null) return none;
+  const deductions = await deductionLinesOf(tx, saleId);
+  if (deductions.length === 0) return none;
   const leftOut = !paying.some((sale) => sale.advance?.standing === true);
-  const standing = new Set((await standingDeductions(tx, saleId)).map((line) => line.advanceId));
+  const standing = new Set(
+    (await standingDeductions(tx, saleId, deductions)).map((line) => line.advanceId),
+  );
   if (standing.size === 0) return none;
   const own = tenders
     .filter((tender) => tender.saleId === paying[0]!.saleId)
