@@ -71,7 +71,11 @@ export function counterTitles(screen: TillCounterScreen, amount: string | null) 
   return {
     title: namedOrderNumber(number, name, listing) ?? t("counter.floor_new"),
     label,
-    heading: [label, name, amount === null ? null : formatMoney(amount, currentLocale())]
+    heading: [
+      label,
+      name,
+      amount === null || !screen.store.lineCount ? null : formatMoney(amount, currentLocale()),
+    ]
       .filter(Boolean)
       .join(" · "),
   };

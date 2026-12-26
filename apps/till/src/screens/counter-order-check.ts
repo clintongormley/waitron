@@ -13,6 +13,7 @@ import type { SendCheck } from "../widgets/late-send-dialog.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { newOrderItems } from "../state/new-order-count.js";
+import { discountedTotalOut } from "../state/bill-total.js";
 import { diningShown } from "../widgets/dining-choice.js";
 
 export type RoundAnswer = { patch: AllergyPatch; preview: string };
@@ -86,9 +87,11 @@ export async function checkCounterOrder(
               ? undefined
               : closeWord
                 ? t(closeWord)
-                : fill(t("bill_pay.amount_pay"), {
-                    amount: formatMoney(store.total, currentLocale()),
-                  });
+                : discountedTotalOut(store, options.billDiscounts.counterFor(store.id))
+                  ? t("action.pay")
+                  : fill(t("bill_pay.amount_pay"), {
+                      amount: formatMoney(store.total, currentLocale()),
+                    });
           const check: SendCheck = {
             heading:
               pay ??

@@ -6,7 +6,7 @@ import { orderRefusals, type RefusalFoot } from "../widgets/refusal-box.js";
 import { orderLabelFor } from "../state/counter-paid-settlement.js";
 import { heldAsItLeaves, leavingSheet } from "../widgets/leaving-sheet.js";
 import type { BillDiscountsView } from "../widgets/bill-discount-row.js";
-import type { MenuState } from "../api/client.js";
+import type { MenuState, TillApi } from "../api/client.js";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
 import type { BillBalance } from "../api/payments-api.js";
 import { billOrderTotals, draftBillDue, retryBillBalance } from "./bill-money-notice.js";
@@ -15,7 +15,7 @@ import type { CounterPaidBill } from "./counter-paid-bill.js";
 import { counterSetMenuPrices, menuAmountOf } from "./counter-set-menu-prices.js";
 import { LitElement, type TemplateResult, type PropertyValues, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { menuGrid } from "@waitron/ui";
+import { MediaQueryController, menuGrid } from "@waitron/ui";
 import { t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { StoreChangeController } from "../state/store-controller.js";
@@ -46,9 +46,9 @@ import { OrderFootPresses, orderColumn } from "./order-column.js";
 import { menuReason, menuReasonStyles } from "../widgets/service-period.js";
 import { counterScreenStyles } from "./till-counter-screen-styles.js";
 import { counterTicketHeadHeight, KeyboardBand, lastAddedRow, newRows } from "./order-columns.js";
-import { MediaQueryController } from "@waitron/ui";
 import { POS_WIDE } from "../widgets/chooser-styles.js";
 import "../widgets/total.js";
+import { discountedTotalOut } from "../state/bill-total.js";
 import { opensCounterPay, type TillTenderPay } from "../widgets/tender-pay.js";
 import { menuSwitcher } from "../widgets/menu-switcher.js";
 import { MenuCover } from "../widgets/menu-cover.js";
@@ -60,11 +60,9 @@ import {
   type ApproverRefusal,
   type OverrideConfirmDetail,
 } from "../widgets/supervisor-override-dialog.js";
-import type { StaffMember } from "../api/device-session-api.js";
 import type { CustomItemApproval } from "../api/order-types.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import { DirectCounterBalance } from "../state/counter-owed.js";
-import type { TillApi } from "../api/client.js";
 import type { TillLiveConnection } from "../api/live-connection.js";
 import { CounterPaidOrder } from "./counter-paid-order.js";
 import { counterPayRest } from "./counter-pay-rest.js";
@@ -73,7 +71,7 @@ import { counterLastAddedView } from "./counter-last-added-view.js";
 import type { CounterWaitingOrder, HeldOrderSummary, OrderFlow } from "../api/orders-api.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
 import type { Station } from "../api/kitchen-api.js";
-import type { TillActiveReader } from "../api/device-session-api.js";
+import type { StaffMember, TillActiveReader } from "../api/device-session-api.js";
 import type {
   DiningChoice,
   ServiceZoneSummary,
@@ -684,8 +682,9 @@ export class TillCounterScreen extends LitElement {
     const payAmount = draftDue ?? (round && this.store.dirty ? paymentTotal : savedPayAmount);
     const due = draftBillDue(sent, draftTotal) ?? draftTotal ?? sent?.outstanding;
     const displayed = sent && due !== undefined ? amountToPay(due) : payAmount;
-    const figure = this.store.lineCount && sent !== null ? displayed : null;
-    const { title, heading, label } = bill.counterTitles(this, figure);
+    const unpriced = discountedTotalOut(this.store, this.discounts?.discounts);
+    const held = sent === null || unpriced;
+    const { title, heading, label } = bill.counterTitles(this, held ? null : displayed);
     const listing = storedListing(this.store, this.nutritionLines ?? this.storedLines);
     const opened = this.#openRow.line(this.store);
     const adjustable = !round
@@ -727,7 +726,7 @@ export class TillCounterScreen extends LitElement {
     const totals = billOrderTotals({
       sentBalance: sent,
       balance: balance ?? closes?.balance ?? (sendsAlone && sent ? sent : null),
-      draftTotal,
+      draftTotal: unpriced ? null : draftTotal,
       refundOutcome: this.refundOutcome,
       takesPayment: this.keepsTips,
       busy: this.overpaidBusy,
@@ -737,11 +736,12 @@ export class TillCounterScreen extends LitElement {
     const narrow = !this.wide;
     const menuUp = narrow && this.menuOpen && this.#editsDraft;
     const menuAmount =
-      menuUp && draftItems > 0
+      menuUp && draftItems > 0 && !unpriced
         ? menuAmountOf(draftLines, placedPrice, this.store.lines.length, paymentTotal)
         : null;
     const showTotal =
       this.store.lineCount !== 0 &&
+      !unpriced &&
       (round ? !sent || totals === nothing : totals === nothing && !(payOffered && hasPayWindow));
     const menusOn = this.#menusOn();
     const proceed =
@@ -903,7 +903,7 @@ export class TillCounterScreen extends LitElement {
                 payOpen: this.payOpen,
                 closes,
                 amount: closes || hasPayWindow || this.store.lineCount === 0 ? displayed : null,
-                payAmountPending: sent === null,
+                payAmountPending: held,
                 sendCount,
                 round,
                 busy: this.busy || this.orderInFlight,
