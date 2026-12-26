@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { spawnSync } from "node:child_process";
 import {
+  cpSync,
   mkdtempSync,
   mkdirSync,
   writeFileSync,
@@ -114,7 +115,7 @@ case "$name" in
   if [[ "$*" == '-a --sparse=always '* ]]; then shift 2; /bin/cp -R "$@"; else /bin/cp "$@"; fi ;;
  tar) : ;;
  blkid) echo "uuid-of-\${!#}" ;;
- grub-editenv) if [ "$2" = create ]; then : > "$1"; else printf '%s\n' "$3" > "$1"; fi ;;
+ grub-editenv) if [ "$2" = create ]; then echo '# GRUB Environment Block' > "$1"; else printf '%s\n' "$3" >> "$1"; fi ;;
  sync) : ;;
  *) echo "unexpected $name $*" >&2; exit 99 ;;
 esac
@@ -295,28 +296,68 @@ describe("the installed layout", () => {
     );
     return { ...result, root: join(work, "root") };
   }
-  /** Run the written menu as shell text, with GRUB's commands stood in for. */
-  function start(boot) {
+  /**
+   * Run the written menu as shell text, with GRUB's commands stood in for. `commands` holds each one
+   * as GRUB measures it into the disk key's registers: after its variables are filled in.
+   */
+  function run(boot, env = {}) {
     const result = spawnSync(
       "/bin/bash",
       [
         "-c",
-        `set() { eval "$1"; }
-search() { echo "search $*"; }
-load_env() { eval "$(/usr/bin/grep '^system=[ab]$' "$BOOT$3")"; }
-save_env() { echo "\${system:+system=$system}" > "$BOOT$2"; echo "saved:\${system:-blank}"; }
-linux() { echo "linux $*"; }
-initrd() { echo "initrd $*"; }
-boot() { echo boot; }
-reboot() { echo reboot; }
-source() { . "$BOOT$1"; }
+        `ran() { printf '%s\n' "$*" >&3; }
+set() { ran set "$@"; eval "$1"; }
+unset() { ran unset "$@"; builtin unset "$@"; }
+test() { ran test "$@"; builtin test "$@"; }
+[() { ran [ "$@"; builtin [ "$@"; }
+search() { ran search "$@"; echo "search $*"; }
+note() { [[ -f "$BOOT$1" && "$(/usr/bin/head -n 1 "$BOOT$1")" == "# GRUB Environment Block" ]]; }
+load_env() {
+  ran load_env "$@"
+  note "$3" || return 1
+  while IFS= read -r line; do
+    if [[ "$line" == "$4="* ]]; then printf -v "$4" '%s' "\${line#*=}"; fi
+  done < "$BOOT$3"
+}
+save_env() {
+  ran save_env "$@"
+  note "$2" && [[ "$REFUSES_WRITES" != 1 ]] || return 1
+  printf '%s\n' '# GRUB Environment Block' \${!3+"$3=\${!3}"} > "$BOOT$2"
+  echo "saved:\${!3:-blank}"
+}
+linux() { ran linux "$@"; echo "linux $*"; loaded=no; if [[ -f "$BOOT$1" ]]; then loaded=yes; fi; }
+initrd() { ran initrd "$@"; echo "initrd $*"; }
+boot() { ran boot; echo boot; if [[ "$loaded" == yes ]]; then exit 0; fi; }
+reboot() { ran reboot; echo reboot; exit 0; }
+source() { ran source "$@"; if [[ -f "$BOOT$1" ]]; then . "$BOOT$1"; fi; }
 . "$BOOT/efi/EFI/BOOT/grub.cfg"`,
       ],
-      { env: { BOOT: boot, PATH: process.env.PATH }, encoding: "utf8", timeout: 5000 },
+      {
+        env: { BOOT: boot, PATH: "", ...env },
+        encoding: "utf8",
+        timeout: 5000,
+        stdio: ["ignore", "pipe", "pipe", "pipe"],
+      },
     );
+    expect(result.error).toBeUndefined();
     expect(result.stderr).toBe("");
-    return result.stdout.trim().split("\n");
+    const lines = (text) => text.trim().split("\n");
+    return { steps: lines(result.stdout), commands: lines(result.output[3]) };
   }
+  const start = (boot, env) => run(boot, env).steps;
+  const refusesWrites = { REFUSES_WRITES: "1" };
+  /** An installed boot part holding both systems, with the given notes. */
+  function twoSystems(notes = {}) {
+    const boot = join(install().root, "boot");
+    cpSync(join(boot, "a"), join(boot, "b"), { recursive: true });
+    for (const [name, text] of Object.entries(notes)) {
+      const file = join(boot, `${name}.env`);
+      if (text === undefined) rmSync(file);
+      else writeFileSync(file, text);
+    }
+    return boot;
+  }
+  const note = (line) => `# GRUB Environment Block\n${line}\n`;
 
   it("the installer writes a menu that blanks the start-once note before it starts a system, and restarts when the kernel does not load", () => {
     const { root } = install();
@@ -337,21 +378,72 @@ source() { . "$BOOT$1"; }
       `linux /${system}/vmlinuz root=UUID=uuid-of-/dev/mapper/waitron-dev-root rootfstype=btrfs rootflags=subvol=@rootfs-${system} rw console=ttyS0,115200 console=tty1 quiet rd.shell=0 rd.emergency=reboot rd.luks=0 rd.waitron.luks.uuid=installed-luks panic=${panic} rd.waitron.system=${system}`,
       `initrd /${system}/initrd.img`,
       "boot",
-      "reboot",
     ];
     expect(start(boot)).toEqual(steps("a"));
     const options = readFileSync(join(boot, "a/start.cfg"), "utf8");
-    mkdirSync(join(boot, "b"));
+    cpSync(join(boot, "a"), join(boot, "b"), { recursive: true });
     writeFileSync(join(boot, "b/start.cfg"), options.replace("panic=30", "panic=31"));
-    writeFileSync(join(boot, "once.env"), "system=b\n");
+    writeFileSync(join(boot, "once.env"), note("once=b"));
     expect(start(boot)).toEqual(steps("b", 31));
+    expect(start(boot)).toEqual(steps("a"));
+    rmSync(join(boot, "b/vmlinuz"));
+    writeFileSync(join(boot, "once.env"), note("once=b"));
+    expect(start(boot)).toEqual([...steps("b", 31), "reboot"]);
     expect(start(boot)).toEqual(steps("a"));
   });
 
-  it("the menu starts the first system when the usual note is damaged", () => {
-    const boot = join(install().root, "boot");
-    writeFileSync(join(boot, "usual.env"), "damaged");
-    expect(start(boot)).toContain("initrd /a/initrd.img");
+  it.each([
+    ["missing", undefined],
+    ["damaged", "damaged"],
+    ["empty", note("usual=")],
+  ])("the menu starts the first system as usual when the usual note is %s", (_, usual) => {
+    const { steps, commands } = run(twoSystems({ usual }));
+    expect(steps.slice(-2)).toEqual(["initrd /a/initrd.img", "boot"]);
+    expect(commands).toEqual(run(twoSystems()).commands);
+  });
+
+  it("the menu starts the first system when the usual note names an unknown one", () => {
+    const steps = start(twoSystems({ usual: note("usual=c") }));
+    expect(steps.slice(-2)).toEqual(["initrd /a/initrd.img", "boot"]);
+  });
+
+  it.each([
+    ["missing", undefined],
+    ["damaged", "damaged"],
+    ["empty", note("once=")],
+  ])("the menu starts the usual system as usual when the start-once note is %s", (_, once) => {
+    const usual = note("usual=b");
+    const { steps, commands } = run(twoSystems({ usual, once }));
+    expect(steps.slice(-2)).toEqual(["initrd /b/initrd.img", "boot"]);
+    expect(commands).toEqual(run(twoSystems({ usual })).commands);
+  });
+
+  it("the menu returns to the usual system after a start-once note that names an unknown one", () => {
+    const boot = twoSystems({ once: note("once=c") });
+    expect(start(boot).at(-1)).toBe("reboot");
+    expect(start(boot).slice(-2)).toEqual(["initrd /a/initrd.img", "boot"]);
+  });
+
+  it("the menu starts the usual system, not the trial, while the start-once note cannot be blanked", () => {
+    const boot = twoSystems({ once: note("once=b") });
+    for (let count = 0; count < 2; count++)
+      expect(start(boot, refusesWrites).slice(-2)).toEqual(["initrd /a/initrd.img", "boot"]);
+  });
+
+  it("the menu runs the same commands however a system comes to start, so its disk key fits", () => {
+    const usual = Object.fromEntries(
+      ["a", "b"].map((system) => [
+        system,
+        run(twoSystems({ usual: note(`usual=${system}`) })).commands,
+      ]),
+    );
+    expect(usual.a).toContain("source /a/start.cfg");
+    expect(usual.b).toContain("source /b/start.cfg");
+    for (const [system, other] of ["ab", "ba"]) {
+      const notes = { usual: note(`usual=${other}`), once: note(`once=${system}`) };
+      expect(run(twoSystems(notes)).commands).toEqual(usual[system]);
+      expect(run(twoSystems(notes), refusesWrites).commands).toEqual(usual[other]);
+    }
   });
 
   it("the shared part is mounted before the disk key check", () => {

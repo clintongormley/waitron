@@ -96,21 +96,23 @@ mv "$root/boot/vmlinuz-$kernel" "$root/boot/a/vmlinuz"
 mv "$root/boot/initrd.img-$kernel" "$root/boot/a/initrd.img"
 grub-editenv "$root/boot/once.env" create
 grub-editenv "$root/boot/usual.env" create
-grub-editenv "$root/boot/usual.env" set system=a
+grub-editenv "$root/boot/usual.env" set usual=a
 mkdir -p "$root/boot/efi/EFI/BOOT"
 cp "$root/usr/local/lib/waitron/efi/"* "$root/boot/efi/EFI/BOOT/"
-# Debian's signed GRUB reads the grub.cfg beside it. The disk key covers that menu, so it stays the
-# same for the life of the box; each system's kernel options are in its own start.cfg. once.env is
-# blanked before anything starts, and the last line is reached only when the kernel does not load.
+# Debian's signed GRUB reads the grub.cfg beside it, which stays the same for the life of the box: the
+# disk key covers it, and every command GRUB runs with its variables filled in. So the commands may
+# depend only on which system starts, never on why: no `test` and no `set`. `if`, `for` and a loop's
+# own variable are not covered. once.env is blanked before the system it names starts; if that fails,
+# the usual one starts. A line after `source` is reached only when that system does not start.
 cat > "$root/boot/efi/EFI/BOOT/grub.cfg" <<CONFIG
 search --no-floppy --fs-uuid --set=root $boot_uuid
-set system=a
-load_env --skip-sig --file /usual.env system
-load_env --skip-sig --file /once.env system
-set start=\$system
-unset system
-save_env --file /once.env system
-source /\$start/start.cfg
+load_env --skip-sig --file /usual.env usual
+load_env --skip-sig --file /once.env once
+for trial in "\$once"; do unset once; done
+if save_env --file /once.env once; then
+  for start in \$trial; do source /\$start/start.cfg; reboot; done
+fi
+for start in \$usual a; do source /\$start/start.cfg; done
 reboot
 CONFIG
 cat > "$root/boot/a/start.cfg" <<CONFIG
