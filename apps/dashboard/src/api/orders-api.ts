@@ -99,7 +99,7 @@ export interface OrdersPageDto {
 }
 
 export interface OrderRefundDto {
-  method: "cash" | "card";
+  method: "cash" | "card" | "outside_waitron";
   applied: string;
   tip: string;
   state: string;

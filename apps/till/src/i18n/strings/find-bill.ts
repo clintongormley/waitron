@@ -38,6 +38,7 @@ export const catalanFindBill = {
   "find_page.voucher": "Val",
   "find_page.deferred": "Pagament ajornat",
   "find_page.other": "Altres",
+  "find_page.outside_waitron": "Fora de Waitron",
   "find_page.full-invoice": "Factura completa",
   "find_page.correction": "Correcció de tiquet",
   "find_page.full-correction": "Correcció de factura",

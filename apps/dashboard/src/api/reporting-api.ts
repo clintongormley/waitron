@@ -86,8 +86,8 @@ export interface CopiedBillRow {
   twoInvoices: { vatOld: string } | null;
 }
 
-interface PaymentFigure {
-  method: "cash" | "card" | "voucher" | "other" | "deferred";
+export interface PaymentFigure {
+  method: "cash" | "card" | "voucher" | "other" | "deferred" | "outside_waitron";
   amount: number;
   tip: number;
   at: string;
@@ -194,7 +194,7 @@ export interface VatSummaryDto {
 }
 
 export interface TenderMethodRow {
-  method: string;
+  method: PaymentFigure["method"];
   amount: string;
   tip: string;
 }

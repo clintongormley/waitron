@@ -6,7 +6,6 @@ import type {
   DailyCloseInput,
   DepartmentTakings,
   OriginCashUp,
-  TenderMethod,
   TenderMethodLine,
 } from "./types.js";
 
@@ -18,7 +17,7 @@ export async function computeCashUp(tx: Transaction, input: DailyCloseInput) {
   const { rows } = await tx.execute<{
     source: string;
     device_id: string | null;
-    method: TenderMethod;
+    method: TenderMethodLine["method"];
     department_id: string | null;
     department_name: string | null;
     active: number | null;

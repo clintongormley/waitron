@@ -241,7 +241,7 @@ export function refundFooter(actions: TemplateResult): TemplateResult {
 }
 
 export function refundMethodName(cash: boolean, last4?: string | null) {
-  return methodName(currentLocale(), cash, last4);
+  return methodName(currentLocale(), cash ? "cash" : "card", last4);
 }
 
 export { refundMaximum } from "@waitron/ui";

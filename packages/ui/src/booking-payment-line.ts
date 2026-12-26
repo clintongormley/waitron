@@ -1,5 +1,6 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import { formatAbsoluteDate, formatMoney } from "@waitron/shared";
+import { fill } from "./i18n/bill-money-strings.js";
 import { bookingPaymentWords, type BookingPaymentWords } from "./i18n/booking-payment-strings.js";
 
 /** What a booking's payment line reads of the payment. */
@@ -10,8 +11,8 @@ export interface BookingPaymentFacts {
   total: string;
   issuedOn: string;
   outcome: { kind: "kept" | "given_back"; on: string } | null;
-  /** `refunded` is what has gone back from it there. */
-  usedOn: { table: string | null; refunded?: string } | null;
+  /** What has gone back from it there: `refunded` in cash, `refundedOutside` outside Waitron. */
+  usedOn: { table: string | null; refunded?: string; refundedOutside?: string } | null;
 }
 
 /** For a shadow root that draws {@link paymentLine} or {@link paymentLines} itself. */
@@ -63,16 +64,17 @@ export function paymentLine(
 export function paymentState(payment: BookingPaymentFacts, locale: string): string | null {
   const said = words(locale);
   if (payment.usedOn !== null) {
-    const { table, refunded } = payment.usedOn;
-    const used =
+    const { table, refunded, refundedOutside } = payment.usedOn;
+    let used =
       table === null
         ? said["payment.state_on_bill"]
         : said["payment.state_on_table_bill"].replace("{table}", () => table);
-    return refunded === undefined
-      ? used
-      : said["payment.state_refunded"]
-          .replace("{used}", () => used)
-          .replace("{amount}", () => formatMoney(refunded, locale));
+    for (const [key, back] of [
+      ["payment.state_refunded_cash", refunded],
+      ["payment.state_refunded_outside", refundedOutside],
+    ] as const)
+      if (back !== undefined) used = fill(said[key], { used, amount: formatMoney(back, locale) });
+    return used;
   }
   const { outcome } = payment;
   if (outcome === null) return null;

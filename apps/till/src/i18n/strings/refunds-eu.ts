@@ -229,6 +229,7 @@ export const basqueRefunds = {
   "find_page.voucher": "Bonua",
   "find_page.deferred": "Ordainketa geroratua",
   "find_page.other": "Beste bat",
+  "find_page.outside_waitron": "Waitronetik kanpo",
   "find_page.full-invoice": "Faktura osoa",
   "find_page.correction": "Tiketaren zuzenketa",
   "find_page.full-correction": "Fakturaren zuzenketa",

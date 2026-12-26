@@ -57,7 +57,7 @@ export async function seedTenderRefund(
     state: "pending" | "completed" | "failed";
     createdAt: string;
     at: string | null;
-    payout?: "cash" | "card";
+    payout?: "cash" | "card" | "outside_waitron";
     origin?: SeededVenue;
     source?: "device" | "demo_seed";
   },

@@ -37,6 +37,7 @@ export const galicianFindBill = {
   "find_page.voucher": "Vale",
   "find_page.deferred": "Pagamento aprazado",
   "find_page.other": "Outro",
+  "find_page.outside_waitron": "Fóra de Waitron",
   "find_page.full-invoice": "Factura completa",
   "find_page.correction": "Corrección de tícket",
   "find_page.full-correction": "Corrección de factura",

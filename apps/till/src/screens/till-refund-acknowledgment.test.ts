@@ -47,6 +47,19 @@ async function mount(theme: "light" | "dark" = "light", patch = {}) {
     theme,
   );
 }
+it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"])(
+  "names money given back outside Waitron in %s",
+  async (language) => {
+    const name = t("find_page.outside_waitron", language);
+    expect(name === "Outside Waitron").toBe(language === "en-GB");
+    setLocale(language);
+    const { el } = await mount("light", {
+      acknowledgment: { ...acknowledgment, method: "outside_waitron", last4: null },
+    });
+    const said = [...el.shadowRoot!.querySelectorAll("dd")].map((dd) => dd.textContent!.trim());
+    expect(said).toContain(name);
+  },
+);
 describe.each(["light", "dark"] as const)("refund acknowledgment %s", (theme) => {
   it.each(["en-GB", "es-ES"])(
     "shows completed payment facts without fiscal document controls in %s",

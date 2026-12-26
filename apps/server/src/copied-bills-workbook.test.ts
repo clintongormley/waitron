@@ -3,6 +3,7 @@ import { expect, it } from "vitest";
 import { decimal } from "@waitron/shared";
 import type { CopiedBillRow } from "./copied-bills-report.js";
 import { renderCopiedBillsWorkbook } from "./copied-bills-workbook.js";
+import { DAILY_REPORT_EMAIL_WORDS } from "./i18n/daily-report-email.js";
 import { COPIED_BILLS_REPORT_WORDS } from "./i18n/copied-bills-report.js";
 import { row, sheetNamed, worksheetRows, worksheetText } from "./testing/xlsx-rows.js";
 
@@ -238,3 +239,25 @@ it("aligns both refund outcomes under the right box when a payment takes extra c
   expect(first![start + 4]).toBe("Refund failed");
   expect(xml).toContain("<v>5.00</v>");
 });
+
+it.each(["en", "es", "ca-ES", "gl-ES"] as const)(
+  "names a refund outside Waitron among the differences in %s",
+  async (language) => {
+    const name = DAILY_REPORT_EMAIL_WORDS[language].methods.outside_waitron;
+    expect(name === "Outside Waitron").toBe(language === "en");
+    const back = {
+      method: "outside_waitron" as const,
+      amount: 800,
+      tip: 0,
+      outcome: "completed" as const,
+      at: "2026-07-20T17:21:02.000Z",
+    };
+    const bytes = await renderCopiedBillsWorkbook([], language, "Europe/Madrid", [
+      { invoice: "A/1", sourceName: "Office", destinationName: "Bar", oldBox: [back], newBox: [] },
+    ]);
+    const [, row] = worksheetRows(
+      sheetNamed(unzipSync(bytes), COPIED_BILLS_REPORT_WORDS[language].difference[0])!,
+    );
+    expect(row).toContain(name);
+  },
+);

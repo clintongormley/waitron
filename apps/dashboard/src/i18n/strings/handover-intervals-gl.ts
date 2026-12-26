@@ -58,6 +58,7 @@ export const galicianHandoverIntervals = {
   "copied_bills.diff.refund": "Devolución",
   "copied_bills.diff.voucher": "Vale",
   "copied_bills.diff.other": "Outro",
+  "copied_bills.diff.outside_waitron": "Fóra de Waitron",
   "copied_bills.diff.deferred": "Aprazado",
   "copied_bills.diff.view": "Ve as diferenzas de pagamento",
   "copied_bills.title": "Contas anteriores a un traspaso ou a unha restauración",

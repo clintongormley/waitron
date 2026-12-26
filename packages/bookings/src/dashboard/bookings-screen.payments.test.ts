@@ -173,7 +173,7 @@ describe("a booking's payments", () => {
     saleId: "sale-s11",
     invoiceNumber: "S/11",
     total: "10.00",
-    usedOn: { table: null, refunded: "10.00" },
+    usedOn: { table: null, refundedOutside: "10.00" },
   };
 
   const wideRows = (el: BookingsScreen) =>
@@ -230,12 +230,18 @@ describe("a booking's payments", () => {
     async (language) => {
       setLocale(language);
       const el = await mount(stubApi([{ ...ACME, payments: [PART_BACK, WHOLE_BACK] }]));
-      const said = (used: string, amount: string) =>
-        t("payment.state_refunded", language).replace("{used}", used).replace("{amount}", amount);
-      expect(t("payment.state_refunded", language)).not.toBe(t("payment.state_refunded", "en"));
+      const said = (way: "cash" | "outside", used: string, amount: string) => {
+        const key = `payment.state_refunded_${way}` as const;
+        expect(t(key, language)).not.toBe(t(key, "en"));
+        return t(key, language).replace("{used}", used).replace("{amount}", amount);
+      };
       expect(wideRows(el).map((row) => row[1])).toEqual([
-        said(t("payment.state_on_table_bill", language).replace("{table}", "Terrace 3"), "8,00 €"),
-        said(t("payment.state_on_bill", language), "10,00 €"),
+        said(
+          "cash",
+          t("payment.state_on_table_bill", language).replace("{table}", "Terrace 3"),
+          "8,00 €",
+        ),
+        said("outside", t("payment.state_on_bill", language), "10,00 €"),
       ]);
     },
   );

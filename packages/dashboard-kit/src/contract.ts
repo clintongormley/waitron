@@ -358,8 +358,8 @@ export interface DashboardBookingPayment {
    * named venue printer, or go neither way (`none`); null when it is not waiting. */
   correctiveGoes: "email" | { kind: "print"; printer: string } | "none" | null;
   /** The bill that took it off, by its table's name (null when it names none), with what has gone
-   * back from it there. */
-  usedOn: { table: string | null; refunded?: string } | null;
+   * back from it there: `refunded` in cash, `refundedOutside` outside Waitron. */
+  usedOn: { table: string | null; refunded?: string; refundedOutside?: string } | null;
 }
 
 /** A booking as the server's search for a customer answers it. */

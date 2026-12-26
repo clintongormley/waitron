@@ -171,7 +171,9 @@ export function formatTenderRefundAcknowledgment(
   text(
     acknowledgment.method === "cash"
       ? labels.cash
-      : `${labels.card}${acknowledgment.last4 === null ? "" : ` **** ${acknowledgment.last4}`}`,
+      : acknowledgment.method === "outside_waitron"
+        ? labels.outsideWaitron
+        : `${labels.card}${acknowledgment.last4 === null ? "" : ` **** ${acknowledgment.last4}`}`,
   );
   row(labels.refundAmount, formatMoney(acknowledgment.refund.appliedAmount, language));
   row(labels.refundTip, formatMoney(acknowledgment.refund.tipAmount, language));

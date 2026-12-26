@@ -99,6 +99,7 @@ export const RECEIPT_LABEL_KEYS = [
   "charged",
   "refund",
   "givenBackInCash",
+  "outsideWaitron",
   "discount",
   "reduction",
   "vatIncluded",

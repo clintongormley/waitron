@@ -25,6 +25,7 @@ import {
   jobOrigin,
   localCalendarDate,
   saleId as brandSaleId,
+  type Decimal,
 } from "@waitron/shared";
 import { advancesLeftWaiting, currentDocuments } from "./booking-advance-left.js";
 import { paymentOnAccountLines } from "./bill-advances.js";
@@ -209,14 +210,25 @@ async function outcomesOf(tx: Transaction, saleIds: readonly string[]) {
   );
 }
 
-/** What has gone back in all from each of `saleIds` with a refund, whichever receipt it corrected. */
+/** What has gone back each way from each of `saleIds` with a refund, whichever receipt it
+ * corrected. */
 async function refundedOf(tx: Transaction, saleIds: readonly string[]) {
   const rows = await tx
-    .select({ saleId: refunds.saleId, amount: sum(refunds.appliedAmount).mapWith(Number) })
+    .select({
+      saleId: refunds.saleId,
+      method: refunds.method,
+      amount: sum(refunds.appliedAmount).mapWith(Number),
+    })
     .from(refunds)
     .where(and(inArray(refunds.saleId, [...saleIds]), eq(refunds.state, "completed")))
-    .groupBy(refunds.saleId);
-  return new Map(rows.map((row) => [row.saleId, centsToDecimal(row.amount)]));
+    .groupBy(refunds.saleId, refunds.method);
+  const back = new Map<string | null, { refunded?: Decimal; refundedOutside?: Decimal }>();
+  for (const { saleId, method, amount } of rows)
+    back.set(saleId, {
+      ...back.get(saleId),
+      [method === "outside_waitron" ? "refundedOutside" : "refunded"]: centsToDecimal(amount),
+    });
+  return back;
 }
 
 /** The table named by the bill that took off each of `saleIds` that a bill took off: an issued
@@ -268,7 +280,6 @@ export async function describeAdvances(
     const left = waiting.get(saleId) ?? null;
     const target = targets.get(brandSaleId(saleId));
     const used = billTables.has(saleId);
-    const back = refunded.get(saleId);
     described.push({
       saleId,
       documentSaleId: row.documentSaleId,
@@ -283,7 +294,7 @@ export async function describeAdvances(
         target === undefined
           ? null
           : await wholeCreditGoes(tx, deps, cfg, brandSaleId(saleId), target, venue),
-      usedOn: used ? { table: billTables.get(saleId)!, ...(back && { refunded: back }) } : null,
+      usedOn: used ? { table: billTables.get(saleId)!, ...refunded.get(saleId) } : null,
     });
   }
   return described;

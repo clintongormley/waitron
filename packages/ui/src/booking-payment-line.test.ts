@@ -58,9 +58,16 @@ it.each<[Partial<BookingPaymentFacts>, string]>([
   [{ usedOn: { table: null } }, "Used on a bill"],
   [
     { usedOn: { table: "Terrace 3", refunded: "8.00" } },
-    "Used on Terrace 3's bill · €8.00 refunded",
+    "Used on Terrace 3's bill · €8.00 refunded in cash",
   ],
-  [{ usedOn: { table: null, refunded: "40.00" } }, "Used on a bill · €40.00 refunded"],
+  [
+    { usedOn: { table: "Terrace 3", refunded: "3.00", refundedOutside: "5.00" } },
+    "Used on Terrace 3's bill · €3.00 refunded in cash · €5.00 refunded outside Waitron",
+  ],
+  [
+    { usedOn: { table: null, refundedOutside: "40.00" } },
+    "Used on a bill · €40.00 refunded outside Waitron",
+  ],
 ])("says what became of the payment: %o", (patch, state) => {
   expect(lines({ ...deposit, ...patch, kind: "full", purpose: "advance" }, "en-GB")).toEqual([
     "Advance payment: Full invoice S/4 · €40.00 · 7 Dec 2026",

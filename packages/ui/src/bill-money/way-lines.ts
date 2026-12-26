@@ -18,14 +18,18 @@ export function refundMaximum(maximum: string, requested?: string | null) {
     : maximum;
 }
 
-export function refundMethodName(locale: string, cash: boolean, last4?: string | null) {
+export function refundMethodName(
+  locale: string,
+  method: RefundOffer["method"],
+  last4?: string | null,
+) {
   const words = billMoneyWords(locale);
-  if (cash) return words["tender.cash"];
+  if (method !== "card") return words[`tender.${method}`];
   return last4 ? fill(words["bill_refund.card_digits"], { last4 }) : words["tender.card"];
 }
 
 export interface RefundOffer {
-  method: "cash" | "card";
+  method: "cash" | "card" | "outside_waitron";
   paymentId?: string;
   maximum: string;
   available: boolean;
@@ -50,11 +54,10 @@ export function refundChoices<
   },
 ) {
   const rows = offers.map((offer) => {
-    const cash = offer.method === "cash";
     const payment = payments.find((p) => p.id === offer.paymentId);
     return {
-      id: cash ? "cash" : offer.paymentId!,
-      name: refundMethodName(options.locale, cash, payment?.cardLast4),
+      id: offer.method === "card" ? offer.paymentId! : offer.method,
+      name: refundMethodName(options.locale, offer.method, payment?.cardLast4),
       detail: options.detail(offer, payment),
       most: refundMaximum(offer.maximum, options.requested),
       reason: offer.available ? undefined : options.reason(offer.reason?.code ?? ""),

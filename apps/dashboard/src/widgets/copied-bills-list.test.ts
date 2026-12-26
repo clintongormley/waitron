@@ -444,7 +444,10 @@ it("shows both payment figures without copied bills, keeping Invoice pinned", as
             sourceName: "Office box",
             destinationName: "Bar box",
             oldBox: [{ method: "cash", amount: 2000, tip: 200, at: AT, outcome: null }],
-            newBox: [{ method: "card", amount: 500, tip: 0, at: AT, outcome: "failed" }],
+            newBox: [
+              { method: "card", amount: 500, tip: 0, at: AT, outcome: "failed" },
+              { method: "outside_waitron", amount: 300, tip: 0, at: AT, outcome: "completed" },
+            ],
           },
         ],
       }),
@@ -461,7 +464,9 @@ it("shows both payment figures without copied bills, keeping Invoice pinned", as
   expect(cells).toEqual([
     "A/1042",
     expect.stringContaining("Office box · Cash €20.00 · Tip €2.00"),
-    expect.stringContaining("Bar box · Card · Refund €5.00 · Refund failed"),
+    expect.stringMatching(
+      /Bar box · Card · Refund €5\.00 · Refund failed.*Bar box · Outside Waitron · Refund €3\.00/s,
+    ),
   ]);
 
   expect.soft(el.shadowRoot!.querySelector("h3")?.textContent).toBe("Payment differences");

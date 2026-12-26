@@ -34,6 +34,7 @@ const catalan = {
     voucher: "Val",
     deferred: "Ajornat",
     other: "Altres",
+    outside_waitron: "Fora de Waitron",
   },
 } as const;
 
@@ -74,6 +75,7 @@ export const DAILY_REPORT_EMAIL_WORDS = {
       voucher: "Voucher",
       deferred: "Deferred",
       other: "Other",
+      outside_waitron: "Outside Waitron",
     },
   },
   "gl-ES": {
@@ -112,6 +114,7 @@ export const DAILY_REPORT_EMAIL_WORDS = {
       voucher: "Vale",
       deferred: "Aprazado",
       other: "Outro",
+      outside_waitron: "Fóra de Waitron",
     },
   },
   es: {
@@ -150,6 +153,7 @@ export const DAILY_REPORT_EMAIL_WORDS = {
       voucher: "Vale",
       deferred: "Aplazado",
       other: "Otro",
+      outside_waitron: "Fuera de Waitron",
     },
   },
   "ca-ES": catalan,

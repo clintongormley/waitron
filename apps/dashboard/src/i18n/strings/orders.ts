@@ -44,6 +44,7 @@ export const catalanOrders = {
   "orders.detail.before_invoice": "Pagat abans de la factura",
   "orders.detail.refund": "Devolució de {amount}",
   "orders.detail.refund_cash": "Retornat en efectiu: {amount}",
+  "orders.detail.refund_outside": "Retornat fora de Waitron: {amount}",
   "orders.detail.payment_state_pending": "Pagament pendent",
   "orders.detail.payment_state_received": "Pagament rebut",
   "orders.detail.payment_state_failed": "Ha fallat el pagament",

@@ -353,7 +353,9 @@ function refundLine(paymentMethod: string, refund: OrderRefundDto) {
   const key =
     paymentMethod !== "cash" && refund.method === "cash"
       ? "orders.detail.refund_cash"
-      : "orders.detail.refund";
+      : refund.method === "outside_waitron"
+        ? "orders.detail.refund_outside"
+        : "orders.detail.refund";
   return html`<div>
     ${label(key, { amount: money(refund.applied) })} ·
     ${label("orders.detail.tip_returned", { amount: money(refund.tip) })} ·

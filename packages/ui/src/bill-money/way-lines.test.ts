@@ -71,6 +71,7 @@ it("matches each refund to its card by id and caps it at the smaller of the requ
     { method: "card", paymentId: "a", maximum: "12.00", available: true },
     { method: "card", paymentId: "b", maximum: "2.50", available: true },
     { method: "cash", maximum: "9.00", available: false, reason: { code: "closed" } },
+    { method: "outside_waitron", paymentId: "b", maximum: "4.00", available: true },
   ] as const;
   const choose = vi.fn();
   render(
@@ -92,6 +93,8 @@ it("matches each refund to its card by id and caps it at the smaller of the requ
   });
   expect(tiles[1]).toMatchObject({ label: "Card", hint: "up to €2.50" });
   expect(tiles[2]).toMatchObject({ label: "Cash", disabled: true });
+  expect(tiles[3]).toMatchObject({ label: "Outside Waitron", hint: "up to €4.00" });
+  expect(tiles[3]!.dataset.way).toBe("outside_waitron");
   expect(root.querySelector("[data-way-reason=cash]")?.textContent).toBe("Refused closed");
   tiles[1]!.click();
   expect(choose).toHaveBeenCalledWith(offers[1]);

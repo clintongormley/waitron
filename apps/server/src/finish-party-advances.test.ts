@@ -1036,6 +1036,20 @@ describe("a refund of a booking's payment", () => {
     },
   );
 
+  it("names on the booking's row what went back each way", async () => {
+    const { billId, advances } = await booked(DISHES, ["10.00"]);
+    await takeOff(billId, advances[0]!);
+    await pay(billId, ["cash 18.90"]);
+    ok(await reopenInPlace(venue(), billId));
+    ok(await steps.billDiscount(billId, "8.00"));
+    const [paid] = (await balanceOf(billId)).payments;
+    ok(await refund(billId, paid!.id, "5.00", { outside: true }));
+    ok(await refund(billId, paid!.id, "3.00"));
+    expect(await shownOnBooking(advances[0]!)).toMatchObject({
+      usedOn: { refunded: "3.00", refundedOutside: "5.00" },
+    });
+  });
+
   it("no longer goes back outside Waitron once the bill has closed over it", async () => {
     const { billId, advances } = await booked(DISHES, ["10.00"]);
     await takeOff(billId, advances[0]!);
