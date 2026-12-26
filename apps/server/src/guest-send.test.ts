@@ -1811,7 +1811,7 @@ it("requires review when two phones together exceed the limit before either star
   ).toHaveProperty("state", "waiting");
 });
 
-async function approvedCheckout() {
+async function approvedCheckout(expired = false) {
   await FakeFiscalBackend.install(db);
   const { deps, id, visit, table, v } = await waitingFirstOrder(true);
   await accept(deps, table.id, id);
@@ -1838,7 +1838,8 @@ async function approvedCheckout() {
   const provider = {
     provider: "sumup" as const,
     initiate,
-    lookup: async () => page,
+    lookup: async () =>
+      expired ? { state: "expired" as const, checkoutId: page.checkoutId } : page,
     cancel: async () => "cancelled" as const,
   };
   await inTx((tx) => paymentDeps.backend.registerNode(tx, deps.cfg.nodeId));
@@ -1910,18 +1911,20 @@ for (const marking of ["restore", "emergency_switch"] as const) {
   );
 }
 
-it.each(["Back", "timeout"])(
-  "releases the unpaid bill only after confirmed cancellation on %s",
+it.each(["Back", "timeout", "provider expiry"])(
+  "releases the unpaid bill after confirmed cancellation or expiry on %s",
   async (action) => {
-    const { visit, pay, paymentDeps, provider } = await approvedCheckout();
+    const { visit, pay, paymentDeps, provider } = await approvedCheckout(
+      action === "provider expiry",
+    );
     await pay(visit.pass);
     const { workingOrderId, paymentRef, createdAt } = (await db.select().from(payments).get())!;
     const bill = () =>
       db.select().from(workingOrders).where(eq(workingOrders.id, workingOrderId)).get();
     const order = () => db.select().from(guestTableOrders).get();
     const partyId = (await bill())!.partyId!;
-    const back = action === "Back";
-    if (back) {
+    const early = action !== "timeout";
+    if (action === "Back") {
       expect(
         await refreshOnlinePayment(paymentDeps, undefined, workingOrderId, paymentRef, "back"),
       ).toBe("waiting");
@@ -1931,7 +1934,7 @@ it.each(["Back", "timeout"])(
     const result = await settlePendingBillPayments({
       ...paymentDeps,
       clock: clockAt(
-        back ? at.getTime() + 1000 : Math.max(at.getTime(), Date.parse(createdAt)) + 600000,
+        early ? at.getTime() + 1000 : Math.max(at.getTime(), Date.parse(createdAt)) + 600000,
       ),
       onlineProvider: async () => provider,
     });
@@ -1940,7 +1943,7 @@ it.each(["Back", "timeout"])(
     expect(await order()).toMatchObject({
       acceptedBillId: null,
       sentAt: null,
-      ...(back ? { pending: { partyId } } : { pending: null, reason: "expired" }),
+      ...(early ? { pending: { partyId } } : { pending: null, reason: "expired" }),
     });
     expect(await ticketsOf(partyId)).toEqual([]);
     expect(await db.select().from(sales)).toEqual([]);

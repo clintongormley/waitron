@@ -111,8 +111,7 @@ export async function settleFromProviderRow(
     provided.resolvedBy === null
   ) {
     const result = await failed();
-    if (provided.cancelRequestedAt && payment.phoneId)
-      await expireGuestApprovals(tx, now, payment.workingOrderId);
+    if (payment.phoneId) await expireGuestApprovals(tx, now, payment.workingOrderId);
     return result;
   }
   // An unaudited failure can be an uncertain charge (SumUp's not-found checkout).
