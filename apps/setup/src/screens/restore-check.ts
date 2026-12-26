@@ -371,8 +371,15 @@ export class SetupRestoreCheck extends LitElement {
     const entry = createRecoveryEntry(preview, {
       showRetry: (retry) => {
         if (!current()) return;
-        if (retry?.busy && this.shadowRoot?.activeElement?.matches("[data-test=retry]"))
-          this.#focusAfterUpdate = "[data-test=cancel]";
+        const active = this.shadowRoot?.activeElement;
+        if (retry?.action?.busy && active?.matches("[data-test=retry]"))
+          this.#focusAfterUpdate = "h1";
+        else if (
+          retry &&
+          !retry.action?.busy &&
+          (document.activeElement === document.body || active?.matches("h1"))
+        )
+          this.#focusAfterUpdate = retry.action ? "[data-test=retry]" : "[data-test=cancel]";
         this.retry = retry;
       },
       binding,
@@ -553,14 +560,14 @@ export class SetupRestoreCheck extends LitElement {
           >${t("restore.wait.cancel")}</wt-button
         >
         ${
-          this.retry
+          this.retry?.action
             ? html`<wt-button
                 variant="primary"
                 data-test="retry"
-                ?loading=${this.retry.busy}
-                ?disabled=${this.retry.busy}
-                @click=${this.retry.press}
-                >${this.retry.label}</wt-button
+                ?loading=${this.retry.action.busy}
+                ?disabled=${this.retry.action.busy}
+                @click=${this.retry.action.press}
+                >${this.retry.action.label}</wt-button
               >`
             : nothing
         }

@@ -562,6 +562,10 @@ export class ClockWait<Selected extends { status: "selected" }> {
     this.#host.requestUpdate();
   }
 
+  laterMessage(words: ClockWords): string {
+    return this.#setHere ? words.laterAfterSet : words.later;
+  }
+
   deviceError(words: ClockWords): string | undefined {
     const device = this.#device;
     return device?.status === "refused" ? deviceRefusal(words, device.reason) : undefined;
@@ -579,7 +583,7 @@ export class ClockWait<Selected extends { status: "selected" }> {
     const device = this.#device;
     const problem = renderClockProblem(
       shown.comparisonInDialog ? undefined : this.#problem,
-      this.#setHere ? { ...words, later: words.laterAfterSet } : words,
+      { ...words, later: this.laterMessage(words) },
       clock,
       {
         answered: this.#answered,

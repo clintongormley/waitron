@@ -94,6 +94,13 @@ export class RecoveryHourEntry extends LitElement {
         accent-color: var(--wt-color-primary);
         flex-shrink: 0;
       }
+      :host([restore-countdown]) [data-test="clock-wait"] ul {
+        margin: 0;
+        padding-inline-start: var(--wt-space-4);
+      }
+      :host([restore-countdown]) [data-test="clock-wait"] p {
+        margin-block: 0 var(--wt-space-2);
+      }
       :host([restore-countdown]) [data-test="remaining"] {
         display: block;
         font-size: var(--wt-font-size-xl);
@@ -514,16 +521,26 @@ export class RecoveryHourEntry extends LitElement {
         : !promote
           ? this.#wait.comparisonView(clock, words)
           : undefined;
-    this.#retry =
-      !ask && !promote && context.showRetry && action && !this.keyError
-        ? {
+    const blocked = clock?.rangeBlocked
+      ? words.rangeBlocked
+      : clock?.releaseBlocked
+        ? words.blocked
+        : "";
+    this.#retry = undefined;
+    if (!ask && !promote && context.showRetry && !this.keyError) {
+      if (problem === "in-use") this.#retry = { error: words.inUse };
+      else if (action)
+        this.#retry = {
+          error: error || (problem === "later" ? this.#wait.laterMessage(words) : blocked),
+          action: {
             label:
               action === "compareAgain" ? emergencyClockWords[locale].compareAgain : words[action],
-            error,
             busy: Boolean(sending),
             press,
-          }
-        : undefined;
+          },
+        };
+    }
+    if (this.#retry && problem !== "disagreement") return nothing;
     const selectedHour = result?.status === "selected" ? result : undefined;
     const editable = !selectedHour && !this.#confirmed && !sending;
     const clockHeading =
@@ -602,11 +619,7 @@ export class RecoveryHourEntry extends LitElement {
                   ${detailRow(words.zone, displayZone === "UTC" ? "UTC" : timeZoneLabel(locale, displayZone, Date.now()))}
                 </dl>`
         }
-        ${
-          clock
-            ? html`${clock.releaseBlocked || clock.rangeBlocked ? html`<p role="status">${clock.rangeBlocked ? words.rangeBlocked : words.blocked}</p>` : nothing}`
-            : nothing
-        }
+        ${blocked ? html`<p role="status">${blocked}</p>` : nothing}
         ${
           quiet
             ? nothing

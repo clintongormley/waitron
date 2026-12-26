@@ -23,10 +23,8 @@ export interface SetupContribution {
 }
 
 export interface ModuleRecoveryRetry {
-  label: string;
   error: string;
-  busy: boolean;
-  press(): void;
+  action?: { label: string; busy: boolean; press(): void };
 }
 
 export type ModuleRecoveryContext = {

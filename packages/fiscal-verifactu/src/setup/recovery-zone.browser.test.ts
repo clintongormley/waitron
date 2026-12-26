@@ -58,13 +58,15 @@ for (const [zoneIndex, savedZone] of ["Not/A_Zone", " Europe/Madrid", "Europe/Ma
               ),
             }) as RecoveryHourEntry;
             host.append(el);
+            const dialog = () => el.shadowRoot!.querySelector("wt-box-time-dialog")?.shadowRoot;
             const confirm = () =>
-              el.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm-time]");
+              dialog()?.querySelector<HTMLElement>("[data-box-time=yes]") ?? null;
             await vi.waitFor(() => expect(confirm()).not.toBeNull());
-            expect(el.shadowRoot!.textContent).toContain("12:30");
+            expect(dialog()?.textContent).toContain("12:30:00");
             await userEvent.click(confirm()!);
             await vi.waitFor(() => expect(confirm()).toBeNull());
             expect(el.shadowRoot!.querySelector("[data-test=venue-review]")).toBeNull();
+            expect(dialog()).toBeUndefined();
             expect(el.shadowRoot!.textContent).not.toContain("12:30");
             expect(el.shadowRoot!.textContent).not.toContain(savedZone);
             await vi.waitFor(() =>
@@ -105,12 +107,11 @@ for (const savedZone of ["Not/A_Zone", " Europe/Madrid", "Europe/Madrid "])
       }),
     }) as RecoveryHourEntry;
     host.append(el);
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[data-test=clock-times]")).not.toBeNull(),
-    );
+    const dialog = () => el.shadowRoot!.querySelector("wt-box-time-dialog")?.shadowRoot;
+    await vi.waitFor(() => expect(dialog()?.querySelectorAll("dd")).toHaveLength(2));
     expect(
-      [...el.shadowRoot!.querySelectorAll("[data-test=clock-times] dd")].map((dd) =>
-        dd.textContent?.trim(),
+      [...dialog()!.querySelectorAll("dd")].map((dd) =>
+        dd.textContent?.trim().replace(/\s+/g, " "),
       ),
-    ).toEqual(["18 Oct 2026 12:30", "18 Oct 2026 12:35"]);
+    ).toEqual(["18 Oct 2026 12:30:00", "18 Oct 2026 12:35:00"]);
   });
