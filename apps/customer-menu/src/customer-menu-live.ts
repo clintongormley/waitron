@@ -35,7 +35,7 @@ export function watchAvailability(
   page: HTMLElementTagNameMap["customer-menu-page"],
   order: NonNullable<CustomerMenuSnapshot["order"]>,
   main: HTMLElement,
-  refusal?: Response,
+  refusal?: Response | string,
 ) {
   const doc = page.ownerDocument;
   const { place, label } = order;
@@ -51,7 +51,10 @@ export function watchAvailability(
         page.menu!.language,
         (view, selected) => {
           if (page.inert) return;
-          if (page.showOrder && !page.table?.bill && view?.bill)
+          if (
+            page.showOrder &&
+            (page.withdrawAction ? !page.table && view : !page.table?.bill && view?.bill)
+          )
             requestAnimationFrame(() => focusOrder(page.renderRoot));
           if (page.seatingRefused && !page.table?.bills.length && view?.bills.length)
             requestAnimationFrame(() => {
@@ -59,6 +62,8 @@ export function watchAvailability(
               heading?.focus({ preventScroll: true });
             });
           page.checkout?.billChanged(view?.bill);
+          if (page.orderOutcome === "table.declined" && view && view.ordering.state !== "declined")
+            page.orderOutcome = undefined;
           page.table = view;
           if (selected || !view || view.movedAlone) page.chooseBill = false;
           page.place = view?.table.name;
@@ -177,7 +182,9 @@ export function watchAvailability(
       if (refusal) {
         await tableRead;
         if (signal.aborted || !refusal) return;
-        if (visit) {
+        if (typeof refusal === "string") {
+          if (!page.table) return;
+        } else if (visit) {
           const reason = await tableRefusal(refusal.clone());
           if (signal.aborted || !refusal) return;
           if (reason === "visitEnded") {
@@ -235,6 +242,10 @@ export function watchPage(
     }
   }
   function pressed(event: Event) {
+    if (page.orderOutcome === "dish.sent" || page.orderOutcome === "orderWithdrawn") {
+      page.orderOutcome = undefined;
+      if (page.orderAnnouncement) page.orderAnnouncement.textContent = "";
+    }
     page.orderRefusal = undefined;
     page.menuChanged = false;
     const choice = event

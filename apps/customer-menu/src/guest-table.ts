@@ -247,6 +247,7 @@ export function callBar(
   table: GuestTable | undefined,
   { text, language }: ReturnType<typeof guestMenuWords>,
   checkout?: import("./table-checkout.js").TableCheckout,
+  withdraw?: TemplateResult,
 ) {
   const due = Number(table?.bill?.owed);
   const printed = table?.bill?.printed && due > 0;
@@ -256,18 +257,25 @@ export function callBar(
     (due === 0 && Number(table?.bill?.waiting) > 0)
   )
     return html`<wt-foot-button-bar class="order-bar" data-bill-bar lang=${language}>
-      <span role="status">${printed ? text.billPrinted : text["pay.payment.in_progress"]}</span>
+      ${withdraw}<span role="status"
+        >${printed ? text.billPrinted : text["pay.payment.in_progress"]}</span
+      >
     </wt-foot-button-bar>`;
-  if (!table) return nothing;
+  const alone = withdraw
+    ? html`<wt-foot-button-bar class="order-bar" data-bill-bar lang=${language}
+        >${withdraw}</wt-foot-button-bar
+      >`
+    : nothing;
+  if (!table || (withdraw && !table.bill)) return alone;
   const bill = table.bill;
   const pay = checkout?.button(bill, text, language);
   const refusal = checkout?.refusal(bill, text) ?? "";
   const canAsk = !(bill && checkout) && table.call && table.call !== "not_offered";
-  if (!pay && !refusal && !canAsk) return nothing;
-  if (bill ? !(Number(bill.owed) > 0) : !waiting(table) || table.call !== "none") return nothing;
+  if (!pay && !refusal && !canAsk) return alone;
+  if (bill ? !(Number(bill.owed) > 0) : !waiting(table) || table.call !== "none") return alone;
   const what = bill ? "bill" : "waiter";
   return html`<wt-foot-button-bar class="order-bar" ?data-bill-bar=${!!bill} lang=${language}>
-    ${formMessage(table.callFailed === what ? text.checkFailed! : refusal, "message")}
+    ${withdraw}${formMessage(table.callFailed === what ? text.checkFailed! : refusal, "message")}
     ${!canAsk ? nothing : bill && table.billRequested ? html`<span>${text.requestedBill}</span>` : callButton(table, what, bill ? text.askBill! : text.waiter!, true)}${pay}
   </wt-foot-button-bar>`;
 }
@@ -297,26 +305,34 @@ export function heading(
   };
   const { text, language } = words;
   const waiter =
-    table?.call === "none" && (table.bill || !waiting(table))
+    table?.call === "none" && (page.withdrawAction || table.bill || !waiting(table))
       ? callButton(table, "waiter", text.waiter!, false)
       : nothing;
-  const error =
-    table?.callFailed === "waiter" && waiter !== nothing ? formMessage(text.checkFailed!) : nothing;
+  const outcome = page.orderOutcome;
+  const error = html`${table?.callFailed === "waiter" && waiter !== nothing ? formMessage(text.checkFailed!) : nothing}
+  ${!outcome ? nothing : outcome === "dish.sent" || outcome === "orderWithdrawn" ? html`<div>${text[outcome]}</div>` : formMessage(text[outcome] ?? text.orderRejected!)}`;
   const reply = table?.call === "calling" || table?.call === "coming" ? text[table.call] : area;
   const line = html`<span slot="detail">${reply}</span>`;
   const billLabel = (bill: BillLabel) => text.billNumber!.replace("{n}", String(bill.number));
   const state = table?.ordering.state;
   if (state === "menu_only" && !table?.bill) return nothing;
+  const showClosure = closed && outcome !== "table.declined";
   const reason =
-    state === "booked_soon"
-      ? text.bookedSoon!.replace("{time}", table!.ordering.bookedFor!)
-      : (text["table." + state] ?? text.ordersClosed);
-  const card = html`<div class="place" lang=${language} ?data-closed=${closed}>
+    state === "declined"
+      ? text.ordersClosed
+      : state === "booked_soon"
+        ? text.bookedSoon!.replace("{time}", table!.ordering.bookedFor!)
+        : (text["table." + state] ?? text.ordersClosed);
+  const card = html`<div
+      class="place"
+      lang=${language}
+      ?data-closed=${closed || outcome === "table.declined"}
+    >
       <wt-icon name="menu-map" size="lg" aria-hidden="true"></wt-icon>
       <div>
         <strong>${place}</strong>
         <div>${line}</div>
-        ${closed ? html`<div role="status">${reason}</div>` : nothing}
+        ${showClosure ? html`<div role="status">${reason}</div>` : nothing}
       </div>
       ${waiter}
     </div>
@@ -342,7 +358,7 @@ export function heading(
           : card
       }
       ${selected ? error : nothing}${selected ? waiter : nothing}
-      ${selected && closed ? html`<wt-notice duration="0">${reason}</wt-notice>` : nothing}
+      ${selected && showClosure ? html`<wt-notice duration="0">${reason}</wt-notice>` : nothing}
       ${
         !selected || choosing
           ? html`${!selected && page.seatingRefused ? formMessage(text.seatingRefused!) : nothing}
@@ -353,17 +369,40 @@ export function heading(
       }
     </div>`;
   }
-  return card;
+  return outcome ? html`<div class="bill-list" lang=${language}>${card}</div>` : card;
 }
 
 export function tableTabs(
-  table: GuestTable,
-  bill: NonNullable<GuestTable["bill"]>,
+  label: string,
+  contents: TemplateResult,
   menuLanguage: string,
   { text, language }: ReturnType<typeof guestMenuWords>,
-  money: (value: string) => string,
   menu: TemplateResult,
   page: { showOrder: boolean },
+) {
+  return html`<wt-tabs
+    .value=${page.showOrder ? "order" : "menu"}
+    ?data-showing-order=${page.showOrder}
+    @wt-tab-change=${(event: CustomEvent<{ value: string }>) => {
+      page.showOrder = event.detail.value === "order";
+      (event.currentTarget as HTMLElement).toggleAttribute("data-showing-order", page.showOrder);
+    }}
+    label=${label}
+    lang=${language}
+    .items=${[
+      { key: "menu", label: text.menu },
+      { key: "order", label: text.ourOrder },
+    ]}
+  >
+    <div slot="menu" lang=${menuLanguage}>${menu}</div>
+    <div slot="order" class="guest-order" lang=${menuLanguage}>${contents}</div>
+  </wt-tabs>`;
+}
+
+export function billRows(
+  bill: NonNullable<GuestTable["bill"]>,
+  { text, language }: ReturnType<typeof guestMenuWords>,
+  money: (value: string) => string,
   edit?: (dish: SavedDish) => TemplateResult | undefined,
 ) {
   const amountOf = (
@@ -380,75 +419,59 @@ export function tableTabs(
   const empty = !bill.setMenus.length && !bill.courses.some((course) => course.dishes.length);
   const sets = new Map(bill.setMenus.map((set) => [set.id, set.name]));
   const available = stringToCents(bill.owed ?? bill.total) + stringToCents(bill.discount);
-  return html`<wt-tabs
-    .value=${page.showOrder ? "order" : "menu"}
-    ?data-showing-order=${page.showOrder}
-    @wt-tab-change=${(event: CustomEvent<{ value: string }>) => {
-      page.showOrder = event.detail.value === "order";
-      (event.currentTarget as HTMLElement).toggleAttribute("data-showing-order", page.showOrder);
-    }}
-    label=${table.table.name}
-    lang=${language}
-    .items=${[
-      { key: "menu", label: text.menu },
-      { key: "order", label: text.ourOrder },
-    ]}
-  >
-    <div slot="menu" lang=${menuLanguage}>${menu}</div>
-    <div slot="order" class="guest-order" lang=${menuLanguage}>
-      ${bill.courses.map(
-        (course) => html`
-          ${course.name ? html`<h2 class="subheading order-summary">${course.name} ${course.after ? html`<small lang=${language}>${text.afterCourse!.replace("{course}", course.after)}</small>` : nothing}</h2>` : nothing}
-          <ul role="list">
-            ${course.dishes.map(
-              (dish) =>
-                html`<li class="order-line">
-                  <div>
-                    <span>${dishText(dish)}</span
-                    >${dish.choices.length ? html`<span class="description">${dish.choices.join(", ")}</span>` : nothing}
-                    ${dish.setMenu === null ? nothing : html`<span class="description" lang=${language}>${text.inSet!.replace("{set}", () => sets.get(dish.setMenu!)!)}</span>`}
-                    ${dish.canChange ? edit?.({ ...dish, currentCourse: course.courseId ?? null, minimumCents: stringToCents(dish.price) - available }) : nothing}
-                  </div>
-                  <div class="dish-state">
-                    ${dish.setMenu === null || dish.price !== "0.00" ? html`<span>${dish.setMenu === null ? "" : "+"}${money(dish.price)}</span>` : nothing}
-                    ${dish.cancelledQuantity > 0 ? html`<wt-lozenge lang=${language} wrap tone="neutral">${dish.cancelledQuantity === dish.quantity ? text.cancelled : text.cancelledCount!.replace("{n}", amountOf(dish.cancelledQuantity, dish).filter(Boolean).join("\u00a0"))}</wt-lozenge>` : nothing}
-                    ${dish.cancelledQuantity === dish.quantity || (dish.state === "held" && course.after) ? nothing : html`<wt-lozenge lang=${language} wrap tone=${dish.state === "ready" ? "success" : dish.state === "preparing" ? "current" : "neutral"}>${text["dish." + dish.state]}</wt-lozenge>`}
-                  </div>
-                </li>`,
-            )}
-          </ul>
-        `,
-      )}
-      ${bill.setMenus.map((set) => html`<div class="order-summary"><span>${set.name}</span><span>${money(set.price)}</span></div>`)}
-      ${bill.discount !== "0.00" ? html`<div class="order-summary"><span lang=${language}>${text.discount}</span><span>${money("-" + bill.discount)}</span></div>` : nothing}
-      ${
-        empty
-          ? html`<span lang=${language}>${text.emptyBill}</span>`
-          : bill.paid &&
-              bill.waiting &&
-              bill.owed &&
-              (Number(bill.paid) > 0 || Number(bill.waiting) > 0)
-            ? html`<section class="payments" lang=${language}>
-                ${billPayBalance(
-                  {
-                    total: bill.total,
-                    received: bill.paid,
-                    reserved: bill.waiting,
-                    outstanding: bill.owed,
-                    tips: "0.00",
-                    // This phone's rows cannot account for the whole table.
-                    payments: [],
-                  },
-                  language,
-                )}
-              </section>`
-            : html`<strong class="order-summary"
-                ><span lang=${language}>${text.orderTotal}</span
-                ><span>${money(bill.total)}</span></strong
-              >`
-      }
-    </div>
-  </wt-tabs>`;
+  return html`
+    ${bill.courses.map(
+      (course) => html`
+        ${course.name ? html`<h2 class="subheading order-summary">${course.name} ${course.after ? html`<small lang=${language}>${text.afterCourse!.replace("{course}", course.after)}</small>` : nothing}</h2>` : nothing}
+        <ul role="list">
+          ${course.dishes.map(
+            (dish) =>
+              html`<li class="order-line">
+                <div>
+                  <span>${dishText(dish)}</span
+                  >${dish.choices.length ? html`<span class="description">${dish.choices.join(", ")}</span>` : nothing}
+                  ${dish.setMenu === null ? nothing : html`<span class="description" lang=${language}>${text.inSet!.replace("{set}", () => sets.get(dish.setMenu!)!)}</span>`}
+                  ${dish.canChange ? edit?.({ ...dish, currentCourse: course.courseId ?? null, minimumCents: stringToCents(dish.price) - available }) : nothing}
+                </div>
+                <div class="dish-state">
+                  ${dish.setMenu === null || dish.price !== "0.00" ? html`<span>${dish.setMenu === null ? "" : "+"}${money(dish.price)}</span>` : nothing}
+                  ${dish.cancelledQuantity > 0 ? html`<wt-lozenge lang=${language} wrap tone="neutral">${dish.cancelledQuantity === dish.quantity ? text.cancelled : text.cancelledCount!.replace("{n}", amountOf(dish.cancelledQuantity, dish).filter(Boolean).join("\u00a0"))}</wt-lozenge>` : nothing}
+                  ${dish.cancelledQuantity === dish.quantity || (dish.state === "held" && course.after) ? nothing : html`<wt-lozenge lang=${language} wrap tone=${dish.state === "ready" ? "success" : dish.state === "preparing" ? "current" : "neutral"}>${text["dish." + dish.state]}</wt-lozenge>`}
+                </div>
+              </li>`,
+          )}
+        </ul>
+      `,
+    )}
+    ${bill.setMenus.map((set) => html`<div class="order-summary"><span>${set.name}</span><span>${money(set.price)}</span></div>`)}
+    ${bill.discount !== "0.00" ? html`<div class="order-summary"><span lang=${language}>${text.discount}</span><span>${money("-" + bill.discount)}</span></div>` : nothing}
+    ${
+      empty
+        ? html`<span lang=${language}>${text.emptyBill}</span>`
+        : bill.paid &&
+            bill.waiting &&
+            bill.owed &&
+            (Number(bill.paid) > 0 || Number(bill.waiting) > 0)
+          ? html`<section class="payments" lang=${language}>
+              ${billPayBalance(
+                {
+                  total: bill.total,
+                  received: bill.paid,
+                  reserved: bill.waiting,
+                  outstanding: bill.owed,
+                  tips: "0.00",
+                  // This phone's rows cannot account for the whole table.
+                  payments: [],
+                },
+                language,
+              )}
+            </section>`
+          : html`<strong class="order-summary"
+              ><span lang=${language}>${text.orderTotal}</span
+              ><span>${money(bill.total)}</span></strong
+            >`
+    }
+  `;
 }
 
 export function focusOrder(root: ParentNode) {

@@ -142,7 +142,7 @@ files:
 
 ## PR 2b · Waiting orders on the guest’s phone
 
-The watcher cleared up to 480 product and 460 test lines on 26 Dec at 02:01. This needs PR 1 and the Cloud contract, independently of A2373.
+The watcher cleared up to 485 product and 480 test lines on 26 Dec at 05:10. This needs PR 1 and the Cloud contract, independently of A2373.
 
 - [ ] In `guest-table.test.ts` check that a decline closes ordering across joined tables until staff allow orders again (watcher, 26 Dec 02:03). Use the same tables as Send. Keep the existing refusal on Send.
 - [ ] Keep the menu and bill available while the order waits. Show quantities after the dish as in A2394. **Change order** returns the dishes to the basket (owner, 25 Dec 11:20). Keep the basket across a menu change and let the guest choose a bill when staff have opened several.
@@ -160,8 +160,8 @@ The watcher cleared up to 480 product and 460 test lines on 26 Dec at 02:01. Thi
 - [ ] Translate screens and guides. Check EN/ES/GL at 390 and 1120 in both themes before P’s read.
 
 Land-check:
-product: 210-480
-tests: 180-460
+product: 210-485
+tests: 180-480
 files:
 - docs/superpowers/plans/2026-12-24-k-a2360-table-approval.md
 - apps/server/src/guest-send.ts

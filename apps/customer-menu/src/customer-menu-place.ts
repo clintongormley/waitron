@@ -1,16 +1,17 @@
 import { countedName } from "./customer-menu-dish.js";
-import { tableClosed, heading } from "./guest-table.js";
+import { tableClosed, heading, tableTabs, billRows } from "./guest-table.js";
 import { formMessage } from "@waitron/ui-core/components/wt-form-actions";
 import { registerIcons } from "@waitron/ui/src/components/wt-icon.js";
 import { styleMap } from "lit/directives/style-map.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
-import { html, nothing } from "lit";
+import { html, nothing, type TemplateResult } from "lit";
 import {
   calendarDateKey,
   formatDayAndMonth,
   formatClockTime,
   guestMenuWords,
+  formatMoney,
 } from "@waitron/shared";
 import type { CustomerMenuPage } from "./customer-menu-page.js";
 
@@ -191,19 +192,7 @@ export function statusPage(page: CustomerMenuPage) {
                 <div>${order.table.area}</div>
               </div>
             </div>
-            <section class="guest-order">
-              ${order.rows.map(
-                (row) =>
-                  html`<div class="order-line">
-                    <span
-                      >${countedName(row.count, row)}${row.description ? html`<span class="description">${row.description}</span>` : nothing}</span
-                    ><span>${row.price}</span>
-                  </div>`,
-              )}
-              <strong class="order-summary"
-                ><span>${text.orderTotal}</span><span>${order.total}</span></strong
-              >
-            </section>
+            <section class="guest-order">${orderRows(order, text, page.menu!.language)}</section>
           </section>`
         : html`<header class="title-row status-title">
             <h1 class="menu-title">${page.collectionVenue ?? page.menu!.name}</h1>
@@ -212,4 +201,51 @@ export function statusPage(page: CustomerMenuPage) {
     }
     <slot></slot>
   </article>`;
+}
+
+function orderRows(
+  order: NonNullable<CustomerMenuPage["waitingOrder"]>,
+  text: ReturnType<typeof guestMenuWords>["text"],
+  language: string,
+) {
+  return html`
+    ${order.rows.map(
+      (row) =>
+        html`<div class="order-line waiting-dish">
+          <strong
+            >${countedName(row.count, row)}${row.description ? html`<span class="description">${row.description}</span>` : nothing}</strong
+          ><span>${formatMoney(row.price, language)}</span>
+        </div>`,
+    )}
+    <strong class="order-summary"
+      ><span>${text.waitingOrderTotal}</span
+      ><span>${formatMoney(order.total, language)}</span></strong
+    >
+  `;
+}
+
+export function tableOrders(
+  page: CustomerMenuPage,
+  words: ReturnType<typeof guestMenuWords>,
+  money: (value: string) => string,
+  menu: TemplateResult,
+  change: Parameters<typeof billRows>[3],
+) {
+  const waiting = page.withdrawAction && page.waitingOrder;
+  const bill = page.table?.bill;
+  const contents = html`${
+    waiting
+      ? html`<div class="order-waiting" lang=${words.language}>${words.text.orderWaiting}</div>
+          ${orderRows(waiting, words.text, page.menu!.language)}
+          ${bill ? html`<h2 class="subheading order-summary" lang=${words.language}>${bill.name ?? words.text.billNumber!.replace("{n}", String(bill.number))}</h2>` : nothing}`
+      : nothing
+  }${bill ? billRows(bill, words, money, change) : nothing}`;
+  return tableTabs(
+    page.table?.table.name ?? waiting!.table.name,
+    contents,
+    page.menu!.language,
+    words,
+    menu,
+    page,
+  );
 }

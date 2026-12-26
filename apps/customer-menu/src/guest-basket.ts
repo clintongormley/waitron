@@ -1,4 +1,5 @@
 import {
+  basketKey,
   lineFor,
   savedPicks,
   orderable,
@@ -104,7 +105,7 @@ export class GuestBasket {
 
   #key(edition: string) {
     return this.standalone && location.pathname.startsWith("/_order/")
-      ? JSON.stringify(["guest-basket", location.pathname.split("/dish/")[0], edition])
+      ? basketKey(edition)
       : undefined;
   }
 
@@ -130,6 +131,10 @@ export class GuestBasket {
 
   get sending() {
     return this.#collectionAt !== undefined && this.#check?.what === "checking";
+  }
+
+  focusSend() {
+    this.refresh(false, "focusSend");
   }
 
   resumeRefusal(response: Response, body?: string, refusal?: string) {
@@ -265,7 +270,7 @@ export class GuestBasket {
     summary?: string,
     target?: ReturnType<typeof import("./guest-first-order.js").orderBill>,
     table?: GuestTable,
-    refusal?: string,
+    refusalCode?: string,
   ) {
     if (pass && table) this.#party.resume(pass);
     const { text, language } = words;
@@ -437,23 +442,13 @@ export class GuestBasket {
         }}
       ></wt-input>`;
     const warned = target && (result?.warnings ?? this.#party.remaining)?.length && table;
-    const message =
-      refusal ??
-      (result?.what === "request.invalid"
-        ? text.orderRejected
-        : result?.what === "failed"
-          ? text.checkFailed
-          : sameBasket && (result?.what === "price" || result?.priceChanged)
-            ? text.priceChanged!.replace("{price}", total)
-            : result &&
-                ((!result.key && ["sold_out", "choice"].includes(result.what)) ||
-                  (result.key && result.what === "time_closed"))
-              ? text.choiceChanged
-              : target &&
-                  result &&
-                  (result.what.startsWith("bill.") || result.what === "ordersClosed")
-                ? text[result.what]
-                : "");
+    const refusal =
+      refusalCode === "order.changed"
+        ? unavailableLines.size
+          ? text.choiceChanged
+          : undefined
+        : refusalCode && text[refusalCode];
+    const message = refusal ?? checks.basketMessage(result, sameBasket, total, !!target, text);
     const quantity = availableLines.reduce((n, line) => n + line.count, 0);
     const stepper = (
       id: string,
@@ -822,12 +817,17 @@ export class GuestBasket {
           if (target) {
             const rows = availableLines.map((line) => {
               const { count, dish, description } = line;
-              return { count, name: dish.name, description, price: money(price(line)) };
+              return { count, name: dish.name, description, price: price(line) };
             });
             if (
               !saveCollectionValue(
                 "table-summary",
-                JSON.stringify({ table: table?.table, rows, total, draftKey: this.storageKey }),
+                JSON.stringify({
+                  table: table?.table,
+                  rows,
+                  total: expectedTotal,
+                  draftKey: this.storageKey,
+                }),
               )
             ) {
               this.#check = { ...this.#check, what: "failed" };
@@ -885,6 +885,7 @@ export class GuestBasket {
       !!(pass || pay) && !closed && availableLines.length > 0 && result?.what !== "noBill";
     return {
       hasFoot,
+      refusal,
       again:
         last && repeat.length
           ? html`<button
