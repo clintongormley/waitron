@@ -1,16 +1,10 @@
 import { css, html, nothing } from "lit";
 import { centsToDecimal, formatAbsoluteDate, formatDayLength, formatMoney } from "@waitron/shared";
-import type { DataTableColumn } from "@waitron/ui";
+import { pressLinkOnSpace, type DataTableColumn } from "@waitron/ui";
 import type { TipShares } from "../api/reporting-api.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 
 export const tipShareStyles = css`
-  .tip-warning {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--wt-space-2);
-  }
   wt-data-table::part(tip-hours) {
     color: var(--wt-color-text-muted);
   }
@@ -19,11 +13,13 @@ export const tipShareStyles = css`
 type Share = TipShares["rows"][number];
 
 function warning(message: string, label: string, href: string | false) {
-  return html`<wt-banner tone="warning"
-    ><span class="tip-warning" slot="message"
-      >${message}
-      ${href ? html`<wt-button variant="primary" href=${href}>${label}</wt-button>` : nothing}
-    </span></wt-banner
+  return html`<wt-banner
+    tone="warning"
+    .actionLabel=${href ? label : ""}
+    .actionHref=${href || undefined}
+    @keydown=${pressLinkOnSpace}
+  >
+    <span slot="message">${message}</span></wt-banner
   >`;
 }
 

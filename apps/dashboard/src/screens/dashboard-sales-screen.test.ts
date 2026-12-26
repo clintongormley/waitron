@@ -159,6 +159,17 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+function bannerLinks(root: ShadowRoot) {
+  return [...root.querySelectorAll("wt-banner")].flatMap((banner) =>
+    [...banner.shadowRoot!.querySelectorAll('[part="action"]')].flatMap((action) =>
+      [...action.shadowRoot!.querySelectorAll("a[href]")].map((link) => ({
+        href: link.getAttribute("href"),
+        label: action.textContent,
+      })),
+    ),
+  );
+}
+
 describe("dashboard-sales-screen", () => {
   it.each([true, false])("tip warning links (several departments: %s)", async (multi) => {
     setLocale("en-GB");
@@ -190,16 +201,13 @@ describe("dashboard-sales-screen", () => {
       multi ? "Who gets the tips in Deli is not chosen." : "Who gets the tips is not chosen.",
     );
     expect(reportRoot(root, "tips").textContent).not.toContain("Hours");
-    const links = () =>
-      [...root.querySelectorAll("wt-banner wt-button[href]")].map((link) =>
-        link.getAttribute("href"),
-      );
+    const links = () => bannerLinks(root).map((link) => link.href);
     expect(links()).toEqual(["/hours"]);
     el.canViewHours = false;
     el.canConfigureTips = true;
-    await el.updateComplete;
+    await flush(el);
     expect(links()).toEqual(["/venue-settings/view/venue"]);
-    expect(root.querySelector("wt-banner wt-button")?.textContent).toContain("Choose");
+    expect(bannerLinks(root)[0]?.label).toContain("Choose");
     await setDate(el, "to", "2030-06-15");
     await flush(el);
     expect(root.textContent).not.toContain("Tips by person");
@@ -247,13 +255,13 @@ describe("dashboard-sales-screen", () => {
     const root = el.shadowRoot!;
     expect(root.textContent).toContain("Tips by person");
     expect(root.textContent).toContain("Tips before 5 Jun 2030 are not shared out.");
-    expect(root.querySelector("wt-banner wt-button")?.textContent).toContain("Change");
+    expect(bannerLinks(root)[0]?.label).toContain("Change");
     const figures = () => reportRoot(root, "tips").textContent!.replace(/\s+/g, " ");
     expect(figures()).toMatch(/Person.*Hours.*Tips.*Ana.*4 h 30 min.*8[.]00/);
     await setDate(el, "to", "2030-06-15");
     await flush(el);
     expect(root.textContent).toContain("Tips in Deli before 5 Jun 2030 are not shared out.");
-    expect(root.querySelector("wt-banner wt-button")).toBeNull();
+    expect(bannerLinks(root)).toHaveLength(0);
     expect(figures()).toMatch(
       /Person.*Tips.*Deli.*Restaurant.*Ana.*6[.]75.*8[.]00.*4 h 30 min.*1[.]25.*Not shared out.*2[.]00.*Total.*8[.]75.*10[.]00/,
     );
