@@ -715,13 +715,15 @@ describe("who may start one", () => {
 
   it("refuses a login by recovery code, and starts after one by the authenticator's code", async () => {
     const secret = await enrolAuthenticator(mainBox.db, personId, TOTP_KEY_RING);
-    const { codes } = await withTransaction(mainBox.db, (tx) =>
-      regenerateOwnRecoveryCodes(tx, {
+    const { codes } = await withTransaction(mainBox.db, async (tx) => {
+      // Setting up the authenticator ended this session's own confirmation.
+      await setFreshManagementSignIn(tx, cookie);
+      return regenerateOwnRecoveryCodes(tx, {
         managementSessionId: cookie.split("=")[1]!,
         totp: generateSync({ secret }),
         keyRing: TOTP_KEY_RING,
-      }),
-    );
+      });
+    });
     const login = async (second: { totp: string } | { recoveryCode: string }) => {
       const session = await withTransaction(mainBox.db, (tx) =>
         loginManagerById(tx, {
