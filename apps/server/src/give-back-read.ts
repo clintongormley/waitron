@@ -351,6 +351,7 @@ export function receiptCashSources(payments: readonly PaymentTender[]) {
     const rows = payments.filter((row) => row.saleId === id);
     sources.push(...rows.filter(onCashWay));
     for (const row of rows.filter((row) => row.method === "card")) {
+      if (row.cardOnly) return sources;
       if (row.returned) continue;
       if (row.pendingRefundId !== null) return sources.length ? sources : [row];
       sources.push(row);
@@ -428,7 +429,7 @@ function waysOf(
       pending: pending !== undefined,
       allowedHere: refused === null,
       reason,
-      ...(!combined && first.method === "card"
+      ...(!combined && first.method === "card" && !first.cardOnly
         ? { cashInstead: { available: cashReason === null, reason: cashReason } }
         : {}),
     };

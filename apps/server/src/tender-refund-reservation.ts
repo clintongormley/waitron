@@ -46,7 +46,11 @@ import {
 } from "./invoice-correction-legs.js";
 import { readCorrectableNow } from "./invoice-corrections.js";
 import { fingerprint } from "./parties.js";
-import { emergencyRefundTenders, returnedElsewhere } from "./closed-bill-money.js";
+import {
+  canRetryCollection,
+  emergencyRefundTenders,
+  returnedElsewhere,
+} from "./closed-bill-money.js";
 import { readRefundableTenders } from "./tender-refund-balance.js";
 import { matchTenderRefundCapture } from "./tender-refund-capture.js";
 import { canonicaliseUuid } from "./till-session.js";
@@ -425,7 +429,10 @@ export async function reserveTenderRefund(
     if ("authorize" in actor) await authorizeStoredTenderRefund(tx, earlier, actor.authorize);
     return { refund: earlier, replayed: true };
   }
-  if (emergencyRefundTenders(tx, [saleId]).has(tenderId))
+  if (
+    emergencyRefundTenders(tx, [saleId]).has(tenderId) &&
+    (request.cashInstead || !(await canRetryCollection(tx, tenderId)))
+  )
     throw new AppError("tender.refunded_on_another_box", { tenderId });
   const money = request.cashInstead && returnedElsewhere(tx, sql`paid.id = ${tenderId}`);
   if (money) throw new AppError("tender.refunded_elsewhere", { money });

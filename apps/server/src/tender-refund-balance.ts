@@ -1,4 +1,9 @@
-import { emergencyRefundTenders, returnedElsewhere, usedByPayment } from "./closed-bill-money.js";
+import {
+  canRetryCollection,
+  emergencyRefundTenders,
+  returnedElsewhere,
+  usedByPayment,
+} from "./closed-bill-money.js";
 import { and, eq, gte, inArray, or, sql } from "drizzle-orm";
 import {
   billAdvances,
@@ -318,7 +323,8 @@ export async function readRefundableTenders(
             );
       [applied, tip] = subtractUnmatchedProviderReturns(applied, tip, provided, accounted);
     }
-    if (blocked.has(row.id)) applied = tip = ZERO;
+    const cardOnly = blocked.has(row.id) && (await canRetryCollection(tx, row.id));
+    if (blocked.has(row.id) && !cardOnly) applied = tip = ZERO;
     if (compareDecimal(addDecimal(applied, tip), ZERO) === 0 && pending === undefined) continue;
     result.push({
       tenderId: row.id,
@@ -328,6 +334,7 @@ export async function readRefundableTenders(
       tipRemaining: tip,
       pendingRefundId: pending?.id ?? null,
       manual,
+      ...(cardOnly && { cardOnly: true }),
       ...(captures[0] && returnedElsewhere(tx, sql`paid.id = ${row.id}`) && { returned: true }),
     });
   }

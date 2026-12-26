@@ -68,13 +68,8 @@ function selectedRecords(select: string | readonly ChainRange[]) {
       and picked.secuencia > json_extract(chosen.value, '$.after'))`;
 }
 
-/**
- * Records in the order they were filed, whatever any clock said: by installation in the order the
- * installations were opened, then by position. A box takes over on a copy of the database of the box
- * before it and opens its installation there, and an identity row is never deleted, so `rowid` gives
- * that order. It says nothing of when two boxes that traded at the same time filed: one
- * installation's records come before the other's, except those a correction needs first.
- */
+// Identity rows survive takeover, so rowid orders installations even when clocks disagree.
+// This order cannot tell which of two boxes trading at once filed first.
 function inFilingOrder(tx: Transaction, records: ReturnRow[]): ReturnRow[] {
   const opened = new Map(
     tx
@@ -295,7 +290,11 @@ function paymentComparison(
     settlements: tx.all<ReturnRow>(
       sql`select * from sale_settlements where sale_id = ${sale.id} order by id`,
     ),
-    refunds: tx.all<ReturnRow>(sql`select * from refunds where sale_id = ${sale.id} order by id`),
+    // The sender's failed cancellation travels separately from its invoice.
+    refunds: tx.all<ReturnRow>(sql`select * from refunds where sale_id = ${sale.id}
+      and not (state='failed' and node_id=${sourceNodeId} and method='card' and provider is 'sumup'
+        and exists (select 1 from collection_schedule c where c.order_id=${sale.working_order_id}
+          and c.cancelled_at=refunds.created_at)) order by id`),
   };
   const records = forSale(returned.records);
   const originalsMatch =
