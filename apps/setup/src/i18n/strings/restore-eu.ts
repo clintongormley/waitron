@@ -126,10 +126,10 @@ export const restoreEu: Record<keyof typeof restoreEn, string> = {
   "cloud_restore.back": "Atzera",
   "live_source.heading": "Inportatu konfigurazio bat",
   "live_source.export": "Ezarpenen esportazioa",
-  "live_source.export_help_label": "Konfigurazioa esportatzeari buruzko laguntza",
+  "live_source.export_help_label": "Ezarpenak esportatzeari buruzko laguntza",
   "live_source.export_help":
-    "Aukeratu prestatu duzun jatetxetik edo oraingo jatetxetik esportatutako konfigurazio zifratua.",
-  "live_source.export_missing": "Aukeratu esportatutako konfigurazio bat.",
+    "Aukeratu prestatu duzun jatetxetik edo oraingo jatetxetik esportatutako ezarpen zifratuak.",
+  "live_source.export_missing": "Aukeratu esportatutako ezarpenak.",
   "live_source.passphrase": "Esportazioaren pasaesaldia",
   "live_source.passphrase_short": "Idatzi gutxienez 12 karaktereko pasaesaldia.",
   "live_source.passphrase_hint": "Esportatzean ezarritako pasaesaldia",

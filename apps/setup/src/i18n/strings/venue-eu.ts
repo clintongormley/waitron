@@ -239,7 +239,7 @@ export const venueEu: Record<keyof typeof venueEn, string> = {
   "cert_help.windows.step2":
     "Hautatu sinadura-ziurtagiria eta aukeratu Esportatu. Windowsen morroian, aukeratu gako pribatua esportatzea eta utzi esportazio-formatu lehenetsia.",
   "cert_help.windows.step3":
-    "Ezarri eta berretsi esportatzeko pasahitza, aukeratu fitxategia non gorde eta amaitu morroia. Hautatu behean sortutako .pfx edo .p12 fitxategia eta idatzi esportatzeko pasahitza.",
+    "Ezarri eta berretsi esportatzeko pasahitza, aukeratu non gorde fitxategia eta amaitu morroia. Hautatu behean sortu berri duzun .pfx edo .p12 fitxategia eta idatzi esportatzeko pasahitza.",
   "cert_help.mac.title": "macOS (Keychain Access)",
   "cert_help.mac.step1":
     "Ireki Keychain Access «Applications → Utilities» atalean. «My Certificates» atalean, hautatu sinadura-ziurtagiria.",
@@ -253,5 +253,5 @@ export const venueEu: Record<keyof typeof venueEn, string> = {
   "cert_help.firefox.step2":
     "Hautatu sinadura-ziurtagiria eta aukeratu Egin babeskopia. Aukeratu karpeta eta .p12 amaiera duen fitxategi-izena.",
   "cert_help.firefox.step3":
-    "Idatzi Firefoxen pasahitz nagusia eskatzen bazaizu. Ondoren, ezarri eta berretsi esportatutako kopiaren pasahitza. Aukeratu behean .p12 fitxategi hori eta idatzi esportatzeko pasahitza.",
+    "Eskatuz gero, idatzi Firefoxen pasahitz nagusia. Gero, ezarri eta berretsi esportatutako kopiaren pasahitza. Hautatu behean .p12 fitxategi hori eta idatzi esportatzeko pasahitza.",
 };

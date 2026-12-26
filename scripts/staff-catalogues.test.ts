@@ -1168,6 +1168,7 @@ const topics: {
   { name: "Spanish setup", english: setupEnglish, base: setupSpanish },
   {
     name: "Basque reset",
+    sameAsEnglish: [],
     english: { ...RESET_BOX.en, ...RECOVERY_RESET.en },
     base: { ...RESET_BOX.eu, ...RECOVERY_RESET.eu },
   },
