@@ -37,7 +37,7 @@ venue’s time zone. Use the date in front of the time to spot entries from earl
 event, detail or request ID. You can leave out accents or enter part of a request ID. To reproduce a problem, choose **Turn on detailed logging**. Right after
 reproducing the problem, choose **All levels (last 5 minutes)**.
 
-Under **Problem reports**, choose **Refresh reports** to see new reports from tills and the dashboard. Open a report to read the description, expand **Technical details** or choose **Download report**. **Delete…** removes the report from the box once you confirm.
+Under **Problem reports**, choose **Refresh reports** to see new reports from tills and the dashboard. Open a report to read the description, expand **Technical details** or choose **Download report**. **Delete…** removes the report from the box once you confirm. The box adds a report of its own when it cannot read all of an answer from the tax agency (AEAT). You do not need to do anything about it.
 
 As an administrator, read staff descriptions under **Problem descriptions awaiting review**.
 Choose **Send description** to share one with Waitron Cloud or **Discard description** to delete

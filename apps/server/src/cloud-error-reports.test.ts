@@ -8,7 +8,7 @@ import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { AppError } from "@waitron/shared";
 import { CLOUD_ERROR_REPORTS_FILE, VENUE_FILE } from "@waitron/store";
 import { sql } from "drizzle-orm";
-import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import type { CloudConnection } from "./cloud-client.js";
 import {
   cloudErrorReportsJob,
@@ -438,3 +438,54 @@ it("credits the manager and keeps the cutoff if switching off fails", async () =
   await sender.run(signal());
   expect(f.sendErrorReport).toHaveBeenCalledOnce();
 });
+
+const code = "fiscal.unreadable_reply.submit.refexterna_is_required";
+const build = (version: string) => vi.stubGlobal("__WAITRON_RELEASE_VERSION__", { version });
+afterEach(() => void vi.unstubAllGlobals());
+
+it("sends a waiting code once after a restart, with the example's fields", async () => {
+  build("1.12.0");
+  const f = await fixture();
+  await f.reports().setEnabled(true);
+  const before = Date.now();
+  await f.reports().queue(code);
+  await incident(1);
+  const sender = f.reports();
+  f.sendErrorReport.mockRejectedValueOnce(new AppError("cloud.unavailable", {}));
+  await expect(sender.run(signal())).rejects.toMatchObject({ code: "cloud.unavailable" });
+  while (await sender.run(signal()));
+  const [lost, again, next, ...more] = f.sendErrorReport.mock.calls;
+  expect(again!.slice(0, 3)).toEqual(lost!.slice(0, 3));
+  const { time, ...sent } = JSON.parse(lost![2]) as Record<string, unknown>;
+  expect(sent).toEqual({ code, source: "fiscal_filing", version: "1.12.0", count: 1, logs: [] });
+  expect(time).toBeGreaterThanOrEqual(before);
+  expect(time).toBeLessThanOrEqual(Date.now());
+  expect(JSON.parse(next![2]).code).toBe("storage.disk_full");
+  expect(more).toEqual([]);
+});
+
+it.each(["opt-out", "database", "registration", "not a release"])(
+  "drops the codes found before a change, and keeps the next: %s",
+  async (change) => {
+    const f = await fixture();
+    const sender = f.reports();
+    build("1.12.0");
+    await sender.queue(code); // the switch is still off
+    await sender.setEnabled(true);
+    await incident(1);
+    await sender.run(signal()); // binds the list to the registration
+    if (change === "not a release") build("1.12.0-rc.1");
+    await sender.queue(code);
+    build("1.12.0");
+    if (change === "opt-out") await sender.setEnabled(false);
+    if (change === "database") await f.replaceDatabaseFile();
+    if (change === "registration") f.registration("registration-two");
+    await sender.setEnabled(true);
+    await sender.queue("fiscal.unreadable_reply.list.html_page");
+    while (await sender.run(signal()));
+    expect(f.sendErrorReport.mock.calls.map(([, , body]) => JSON.parse(body).code)).toEqual([
+      "storage.disk_full",
+      "fiscal.unreadable_reply.list.html_page",
+    ]);
+  },
+);

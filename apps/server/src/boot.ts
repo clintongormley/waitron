@@ -54,6 +54,7 @@ import { cloudMove } from "./cloud-handover-box.js";
 import { cloudErrorReportsJob, createCloudErrorReports } from "./cloud-error-reports.js";
 import { cloudProblemReportsJob, createCloudProblemReports } from "./cloud-problem-reports.js";
 import { mountProblemReportApi } from "./problem-report-api.js";
+import { replyReporter } from "./unreadable-reply-reports.js";
 import { writeTunnelConfiguration } from "./cloud-tunnel.js";
 import { suggestionsJob } from "./content-suggestion-runner.js";
 import { loadCloudOrigin, loadCloudSignInCallback } from "./cloud-client.js";
@@ -3864,6 +3865,7 @@ async function bootServer(
       })
     : undefined;
   const saved = createProblemReportStore(config.stateDir, problemReportsWritable, now);
+  const reportUnreadableReply = replyReporter(config.stateDir, release, saved, errorReports, log);
   mountProblemReportApi(
     app,
     {
@@ -4322,6 +4324,7 @@ async function bootServer(
           skipRetryMs: timings.skipRetryMs,
           log,
           observeAuthorityTime: authorityClock.observe,
+          reportUnreadableReply,
           signal,
         },
         at,
@@ -4338,6 +4341,7 @@ async function bootServer(
     environment: config.environment,
     skipRetryMs: timings.skipRetryMs,
     log,
+    reportUnreadableReply,
   });
   if (reconciliationPass) {
     jobRunner.add(

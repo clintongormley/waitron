@@ -502,7 +502,9 @@ automatic error reports carry no log lines.
 
 Once the box is connected to Waitron Cloud, it sends error codes, their
 sources, the Waitron version, times and incident counts under this box’s Cloud
-registration. If the same open incident repeats, it counts once. The box holds
+registration. If the same open incident repeats, it counts once. The error
+code for an answer from the tax agency (AEAT) that the box cannot read is sent once
+for each Waitron version. The box holds
 reports while it cannot reach Cloud. Choose **Turn off** to discard
 the reports still waiting to be sent.
 

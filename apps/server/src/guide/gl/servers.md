@@ -243,7 +243,7 @@ O envío automático de informes de erros está activado de maneira predetermina
 para ver que comparte o servidor e, se está dispoñible, un exemplo de informe.
 A lista `logs` do exemplo sempre está baleira, porque os informes automáticos de erros non levan liñas de rexistro.
 
-Cando se conecta a Waitron Cloud, o servidor envía os códigos de erro, as súas orixes, a versión de Waitron, as datas e horas e o número de incidencias baixo o rexistro deste servidor en Cloud. Se se repite a mesma incidencia aberta, conta unha soa vez. O servidor garda os informes mentres non poida contactar con Cloud. Escolle **Desactiva** para descartar os que aínda estean pendentes de envío.
+Cando se conecta a Waitron Cloud, o servidor envía os códigos de erro, as súas orixes, a versión de Waitron, as datas e horas e o número de incidencias baixo o rexistro deste servidor en Cloud. Se se repite a mesma incidencia aberta, conta unha soa vez. O código de erro dunha resposta da AEAT que o servidor non pode ler envíase unha vez por cada versión de Waitron. O servidor garda os informes mentres non poida contactar con Cloud. Escolle **Desactiva** para descartar os que aínda estean pendentes de envío.
 
 ## Aproba a recuperación da conta propietaria de Cloud {#cloud-owner-recovery}
 

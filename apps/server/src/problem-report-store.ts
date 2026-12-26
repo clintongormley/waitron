@@ -10,6 +10,7 @@ import { draftLifetime } from "./problem-report-description.js";
 import "./errors.js";
 
 type Report = ProblemDescription & { device: string; deviceName: string; text: string };
+export const BOX_DEVICE = "box";
 export function createProblemReportStore(
   stateDir: string,
   writable: () => boolean,
@@ -50,8 +51,9 @@ export function createProblemReportStore(
           return { reportId, time: prior.time };
         }
         const same = rows.filter((row) => row.device === device);
+        const others = device === BOX_DEVICE ? [] : rows.filter((row) => row.device !== BOX_DEVICE);
         const oldest =
-          same.length >= 10 ? same.at(-1) : rows.length >= 100 ? rows.at(-1) : undefined;
+          same.length >= 10 ? same.at(-1) : others.length >= 100 ? others.at(-1) : undefined;
         check();
         if (oldest) await unlink(file(oldest.reportId));
         const time = now().getTime();
@@ -61,11 +63,12 @@ export function createProblemReportStore(
       }),
     list: () =>
       turn(async () =>
-        (await all()).map(({ reportId, description, deviceName, time }) => ({
+        (await all()).map(({ reportId, description, deviceName, time, device }) => ({
           reportId,
           description,
           deviceName,
           time,
+          ...(device === BOX_DEVICE && { fromBox: true }),
         })),
       ),
     read: (id: string) => turn(async () => (await all()).find((row) => row.reportId === id)?.text),

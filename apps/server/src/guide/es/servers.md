@@ -559,7 +559,9 @@ informes automáticos de errores no llevan líneas de registro.
 Cuando se conecta a Waitron Cloud, el servidor envía los códigos de error, sus
 orígenes, la versión de Waitron, las fechas y los recuentos de incidencias bajo
 el registro de este servidor en Cloud. Si se repite la misma incidencia abierta,
-cuenta una sola vez. El servidor guarda los informes mientras no pueda conectar
+cuenta una sola vez. El código de error de una
+respuesta de la AEAT que el servidor no puede leer se envía una vez por cada versión
+de Waitron. El servidor guarda los informes mientras no pueda conectar
 con Cloud. Elige **Desactivar** para descartar los que
 queden pendientes de envío.
 

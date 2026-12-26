@@ -53,6 +53,8 @@ export const galicianDiagnostics = {
   "problem_report.details": "Detalles técnicos",
   "problem_report.delete": "Queres eliminar este informe?",
   "problem_report.no_description": "Sen descrición",
+  "problem_report.by_box":
+    "Waitron non puido ler por completo unha resposta da AEAT. Non tes que facer nada.",
   "problem_report.heading": "Descrición",
   "problem_report.review_title": "Descricións de problemas pendentes de revisión",
   "problem_report.review_empty": "Non hai descricións pendentes de revisión.",

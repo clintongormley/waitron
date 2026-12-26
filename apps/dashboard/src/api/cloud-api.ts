@@ -9,6 +9,7 @@ export interface SavedReport {
   description: string;
   time: number;
   deviceName: string;
+  fromBox?: true;
 }
 
 interface CloudInstallation {
