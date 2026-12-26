@@ -489,3 +489,23 @@ describe("30.00 of dishes with 0.01 in cash, cut below its two advances", () => 
     ).toEqual(bases.map((base, at) => ({ base, gross: grosses[at] })));
   });
 });
+
+it("closes a 120.00 bill that needs again the advances its largest alone had covered", async () => {
+  const bill = await advances.seated("Tasting menu", "Small plate");
+  await advances.advance(bill, "24.97");
+  for (let paid = 0; paid < 19; paid++) await advances.advance(bill, "5.00");
+  await settled.pay(bill, "cash", "5.03");
+  await reopen(bill);
+  ok(await settled.discountDish(bill, "Tasting menu", "95.03"));
+  await onAdvance.cancel(bill, "Small plate");
+  expect(await dayClose(13)).toBeNull();
+  noon(13);
+  await reopen(bill);
+  await undiscount(bill);
+  await refund(bill, null, "5.00");
+
+  expect(await dayClose(14)).toBeNull();
+
+  expect(billOf(bill).status).toBe("settled");
+  expect(onAdvance.filedByRate(bill)).toEqual({ "10.00": 12000 });
+});
