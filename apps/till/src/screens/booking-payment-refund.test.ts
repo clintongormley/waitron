@@ -428,7 +428,12 @@ describe("in the payments of an unpaid bill", () => {
     const refunds = [{ ...refund, paymentId: paid, method, createdAt: at, completedAt: at }];
     const payments = [booked(), guestCash].map((p) => (p.id === paid ? { ...p, refunds } : p));
     const { el, api } = await openPayments("2.00", { payments } as Partial<BillBalance>);
-    const receipt = { parent: "sale", issuer: {}, method, refund: { ...refunds[0], saleId } };
+    const receipt = {
+      parent: "sale",
+      issuer: {},
+      method: paid === "booking" ? null : method,
+      refund: { ...refunds[0], saleId },
+    };
     api.getTenderRefundAcknowledgment = vi.fn().mockResolvedValue(receipt);
     api.reprintTenderRefund = vi.fn().mockResolvedValue(undefined);
     inDialog(el, '[data-payment-refund-ack="r-1"]')!.click();
@@ -436,7 +441,11 @@ describe("in the payments of an unpaid bill", () => {
     const errors = [...dialog(el)!.shadowRoot!.querySelectorAll("wt-form-actions")];
     const failed = "The refund acknowledgment could not be opened.";
     if (!opens) return expect.poll(() => errors.map(({ error }) => error)).toContain(failed);
-    await expect.poll(() => text(view()?.querySelector("article"))).toContain(name);
+    await expect.poll(() => text(view()?.querySelector("article"))).toContain("Total refunded");
+    const facts = [...view()!.querySelectorAll("dt, dd")].map(text);
+    const way = facts.indexOf("Original payment");
+    expect(way < 0 ? null : facts[way + 1]).toBe(paid === "booking" ? null : name);
+    expect(facts).toHaveLength(paid === "booking" ? 12 : 14);
     expect(text(view()!.querySelector("article"))).not.toContain("invoice is unchanged");
     const buttons = () => [...view()!.querySelectorAll("wt-button")];
     expect(buttons().map(text)).toEqual(["Print", "Back"]);

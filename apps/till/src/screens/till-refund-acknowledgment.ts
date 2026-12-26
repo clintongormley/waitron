@@ -105,8 +105,14 @@ export class TillRefundAcknowledgment extends LitElement {
                     >${formatAbsoluteTime(r.completedAt!, currentLocale(), { timeZone: "UTC" })}&nbsp;UTC</time
                   >
                 </dd>
-                <dt>${t("tender_refund.choose")}</dt>
-                <dd>${t(`find_page.${a.method}` as StringKey)}${a.last4 ? ` · ${a.last4}` : ""}</dd>
+                ${
+                  a.method === null
+                    ? nothing
+                    : html`<dt>${t("tender_refund.choose")}</dt>
+                        <dd>
+                          ${t(`find_page.${a.method}` as StringKey)}${a.last4 ? ` · ${a.last4}` : ""}
+                        </dd>`
+                }
                 <dt>${t("refund_ack.applied")}</dt>
                 <dd data-applied>${money(r.appliedAmount)}</dd>
                 <dt>${t("refund_ack.tip")}</dt>

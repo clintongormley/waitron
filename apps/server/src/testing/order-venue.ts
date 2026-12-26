@@ -337,6 +337,7 @@ export async function billlessSale(
     unitName,
     hardwareUnit,
     receipt,
+    paidBy = "cash",
   }: {
     origin?: SaleOrigin;
     operatorId?: string | null;
@@ -347,6 +348,7 @@ export async function billlessSale(
     unitName?: Record<string, string>;
     hardwareUnit?: HardwareUnit;
     receipt?: Parameters<typeof recordSale>[2]["receipt"];
+    paidBy?: "cash" | "other";
   } = {},
 ): Promise<string> {
   // Identical lines merge on the ticket, so each of several lines is numbered.
@@ -377,7 +379,7 @@ export async function billlessSale(
       clock: venue.clock,
       settlement: {
         kind: "immediate",
-        tenders: [{ method: "cash", amount: total, tipAmount: "0.00", settledAt: new Date() }],
+        tenders: [{ method: paidBy, amount: total, tipAmount: "0.00", settledAt: new Date() }],
       },
       ...(operatorId === null ? {} : { operatorId }),
       ...(receipt && { receipt }),

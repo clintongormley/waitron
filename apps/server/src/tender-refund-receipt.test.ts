@@ -42,21 +42,6 @@ it("names the returned tip on the Spanish refund slip", () => {
   );
   expect(text).toMatch(/Propina devuelta\s+0,56/);
 });
-it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"])(
-  "names money given back outside Waitron on the %s refund slip",
-  (language) => {
-    const name = receiptLabelsFor(language).outsideWaitron;
-    expect(name === "Outside Waitron").toBe(language === "en-GB");
-    const lines = printedLines(
-      formatTenderRefundAcknowledgment(
-        { ...acknowledgment, method: "outside_waitron", last4: null },
-        language,
-        { paperWidth: "80mm", resolution: "180dpi" },
-      ),
-    );
-    expect(lines).toContain(name);
-  },
-);
 it("prints the Valencian refund slip with Catalan headings and the returned amounts", () => {
   const text = decodeTicket(
     formatTenderRefundAcknowledgment(acknowledgment, "ca-ES-valencia", {

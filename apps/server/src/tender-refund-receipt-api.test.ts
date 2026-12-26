@@ -31,7 +31,8 @@ import {
   provisionOrderVenue,
   type OrderVenue,
 } from "./testing/order-venue.js";
-import { decodeTicket, opensDrawer, commandNames } from "./testing/decode-ticket.js";
+import { renderSavedPrintJobDocument } from "./print-job-document.js";
+import { decodeTicket, opensDrawer, commandNames, printedLines } from "./testing/decode-ticket.js";
 import { readOrderDetail } from "./orders-detail.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
@@ -364,6 +365,28 @@ it.each([null, 42, [], "", "xx-XX"])(
       json: { code: "management.request_invalid", params: { field: "language" } },
     });
     expect(await printed()).toEqual(before);
+  },
+);
+it.each([
+  { paid: "other", back: "cash", shown: null },
+  { paid: "other", back: "outside_waitron", shown: null },
+  { paid: "cash", back: "cash", shown: "cash" },
+] as const)(
+  "says a payment stored as $paid and given back by $back was paid by $shown",
+  async ({ paid, back, shown }) => {
+    venue.cfg.locale = "en-GB";
+    const { id } = await target({ method: back }, await billlessSale(venue, { paidBy: paid }));
+    expect((await get(id)).json).toMatchObject({ method: shown });
+    expect((await print(id)).status).toBe(200);
+    const { payload, reprintDocument } = (await printed()).jobs.at(-1)!;
+    const again = renderSavedPrintJobDocument(reprintDocument, {
+      paperWidth: "80mm",
+      resolution: "180dpi",
+    });
+    for (const slip of [payload, again!])
+      expect(
+        printedLines(slip).filter((line) => /^(Cash|Card|Outside Waitron|null)( |$)/.test(line)),
+      ).toEqual(shown === null ? [] : ["Cash"]);
   },
 );
 it("GET needs no payment or print capability while POST requires print-receipt", async () => {

@@ -85,7 +85,7 @@ export function renderSavedPrintJobDocument(
         return formatCategorySalesPage({ ...input, printer });
       case "tender_refund":
         if (
-          typeof input.method !== "string" ||
+          (typeof input.method !== "string" && input.method !== null) ||
           typeof (input.parent === "sale" ? input.invoiceNumber : input.paymentReference) !==
             "string"
         )

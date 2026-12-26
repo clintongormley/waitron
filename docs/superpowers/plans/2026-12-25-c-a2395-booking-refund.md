@@ -304,7 +304,7 @@ Written 26 December 2026 against `505e750b71`. PR 3 changes neither the starting
 
 **Left out:** part of the difference (Keep, then PR 4); refund to card (A2178).
 ## Landing: A2395 PR 3 difference
-**Also in PR 3 (found 26 December, 18:47):** the refund acknowledgment, on the till and on paper, labels the refund's own method "Original payment" (`apps/till/src/screens/till-refund-acknowledgment.ts`, `apps/server/src/tender-refund-receipt.ts`). For a booking's payment that is wrong. Watcher, 18:46: for a booking's payment the line says how the guest paid it (Outside Waitron, Cash, Card), never how it went back; if the box does not know, the line is left out.
+**Done in PR 2 (watcher, 26 December, 18:46 and 20:32):** the refund acknowledgment, on the till and on paper, leaves out "Original payment" for a booking's payment, however it went back, because the box does not know how the guest paid. This replaces what the tables above say about the refund slip and that screen naming Outside Waitron.
 
 Land-check:
 product: 190-340
