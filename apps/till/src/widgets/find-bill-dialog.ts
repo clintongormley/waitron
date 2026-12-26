@@ -1,3 +1,5 @@
+import { failedTillRead, type FailedReadView } from "../state/first-read.js";
+import { firstReadNotice, firstReadNoticeStyles } from "./first-read-notice.js";
 import { APPROVER_REFUSALS } from "../state/late-send.js";
 import type { TillApi } from "../api/client.js";
 import { moneyPlus } from "../state/bill-payment.js";
@@ -67,6 +69,7 @@ export interface FindBillPayDetail {
 export class TillFindBillDialog extends LitElement {
   static override styles = [
     baseStyles,
+    firstReadNoticeStyles,
     paymentRowStyles,
     approvalStepStyles,
     tablePickerStyles,
@@ -165,7 +168,7 @@ export class TillFindBillDialog extends LitElement {
   @state() private note = "";
   @state() private approval?: ApprovalAsked;
   @state() private attempted = false;
-  @state() private staffError = false;
+  @state() private staffError?: FailedReadView;
   @state() private sending = false;
   @state() private refusedPay = false;
   @state() private selected: BillLookupRow | null = null;
@@ -306,12 +309,12 @@ export class TillFindBillDialog extends LitElement {
         await focusFirstInvalid(this.shadowRoot!);
         return;
       }
-      this.staffError = false;
       this.sending = true;
       try {
         this.approval = { authorizers: await this.api.listStaff({ everyone: true }), error: null };
-      } catch {
-        this.staffError = true;
+        this.staffError = undefined;
+      } catch (error) {
+        this.staffError = failedTillRead(error, "login.load_failed");
       } finally {
         this.sending = false;
       }
@@ -380,19 +383,24 @@ export class TillFindBillDialog extends LitElement {
                   label=${t("bill_pay.confirm_note")}
                   @wt-change=${(e: CustomEvent) => (this.note = e.detail.value)}
                 ></wt-input>
+                ${this.staffError ? firstReadNotice(this.staffError, next, true, this.sending) : nothing}
               </section>
-              <wt-form-actions slot="footer" .error=${this.staffError ? t("sale.error") : ""}>
+              <wt-form-actions slot="footer">
                 <wt-button slot="cancel" variant="secondary" @click=${cancel}
                   >${t("card.cancel")}</wt-button
                 >
-                <wt-button
-                  variant="primary"
-                  data-outcome-next
-                  .loading=${this.sending}
-                  .disabled=${this.attempted && incomplete}
-                  @click=${next}
-                  >${t("bill_pay.continue")}</wt-button
-                >
+                ${
+                  this.staffError
+                    ? nothing
+                    : html`<wt-button
+                        variant="primary"
+                        data-outcome-next
+                        .loading=${this.sending}
+                        .disabled=${this.attempted && incomplete}
+                        @click=${next}
+                        >${t("bill_pay.continue")}</wt-button
+                      >`
+                }
               </wt-form-actions>`
       }
     </wt-step-sheet>`;
@@ -476,7 +484,7 @@ export class TillFindBillDialog extends LitElement {
       ${
         bill.restoredCards
           ? restoredPayments(bill.restoredCards, this.busy, (index) => {
-              this.staffError = false;
+              this.staffError = undefined;
               this.attempted = false;
               this.card = index;
               this.approval = undefined;

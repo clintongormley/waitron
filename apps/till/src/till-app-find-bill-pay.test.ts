@@ -4315,22 +4315,38 @@ it("requires a note and PIN for the selected restored card and refreshes the amo
   expect(ticket(el)).toBeNull();
 });
 
-it("reports a failed staff read and lets the operator cancel the restored card decision", async () => {
-  const { panel, api, attest, el } = await restoredCardWindow();
-  panel.querySelector<HTMLElement>("[data-record-outcome]")!.click();
-  await flush(el);
-  vi.mocked(api.listStaff).mockRejectedValueOnce(new Error("offline"));
-  emit(panel.querySelector("wt-combobox")!, "wt-change", { value: "received" });
-  emit(panel.querySelector("wt-input")!, "wt-change", { value: "Confirmed" });
-  await flush(el);
-  panel.querySelector<HTMLElement>("[data-outcome-next]")!.click();
-  await vi.waitFor(() =>
-    expect(panel.querySelector("wt-form-actions")!.error).toBe(t("sale.error")),
-  );
-  panel.querySelector<HTMLElement>('[slot="cancel"]')!.click();
-  await vi.waitFor(() => expect(panel.querySelector("[data-record-outcome]")).toBeTruthy());
-  expect(attest).not.toHaveBeenCalled();
-});
+it.each(["cancel", "retry"])(
+  "failed staff read for a restored card lets the operator %s",
+  async (action) => {
+    const { panel, api, attest, el } = await restoredCardWindow();
+    panel.querySelector<HTMLElement>("[data-record-outcome]")!.click();
+    await flush(el);
+    vi.mocked(api.listStaff).mockRejectedValueOnce(new Error("offline"));
+    emit(panel.querySelector("wt-combobox")!, "wt-change", { value: "received" });
+    emit(panel.querySelector("wt-input")!, "wt-change", { value: "Confirmed" });
+    await flush(el);
+    panel.querySelector<HTMLElement>("[data-outcome-next]")!.click();
+    await vi.waitFor(() => expect(panel.textContent).toContain(t("login.load_failed")));
+    expect(panel.querySelector("[data-outcome-next]")).toBeNull();
+    const retry = panel.querySelector<HTMLElement>("[data-first-read-retry]")!;
+    expect(retry.textContent).toContain("Try again");
+    if (action === "retry") {
+      retry.click();
+      await vi.waitFor(() =>
+        expect(
+          panel.querySelector("till-supervisor-override-dialog")?.authorizers[0]?.displayName,
+        ).toBe("Marta"),
+      );
+      emit(panel.querySelector("till-supervisor-override-dialog")!, "override-cancel", {});
+      await flush(el);
+      expect(panel.querySelector("wt-input")!.value).toBe("Confirmed");
+      expect(panel.querySelector("wt-combobox")!.value).toBe("received");
+    }
+    panel.querySelector<HTMLElement>('[slot="cancel"]')!.click();
+    await vi.waitFor(() => expect(panel.querySelector("[data-record-outcome]")).toBeTruthy());
+    expect(attest).not.toHaveBeenCalled();
+  },
+);
 
 it("closes the saved card decision and reports a load failure when the bill cannot refresh", async () => {
   const { panel, getFindBill, el, attest } = await restoredCardWindow();
