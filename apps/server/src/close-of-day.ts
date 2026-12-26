@@ -551,6 +551,7 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
     }
     const failures: unknown[] = [];
     const stuck: string[] = [];
+    const unfinished: string[] = [];
     const moving = new Map<string, number>();
     for (const billId of due) {
       let stop = stopBeforeBill(holds, signal);
@@ -569,6 +570,7 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
             deps.log,
           );
           if (outcome?.kind === "money_moving") {
+            unfinished.push(billId);
             for (const id of moneyUnderWay(deps.db, billId)) {
               const since = movingSince.get(id) ?? at;
               moving.set(id, since);
@@ -590,6 +592,7 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
           workingOrderId: billId,
           errorCode: codeOf(error),
         });
+        unfinished.push(billId);
         stuck.push(billId);
         failures.push(error);
       }
@@ -605,7 +608,7 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
     if (failures.length > 0) queryAgain = true;
     movingSince = moving;
     deps.stuckBills.current = stuck;
-    return { failures, cutShort: false };
+    return { failures, unfinished, cutShort: false };
   }
 
   function endUntilRelease(): void {
@@ -655,8 +658,9 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
       queryAgain = false;
       queriedDayStart = dayStartedAt.getTime();
       const rule = { dayStartedAt, venueClock };
-      const { failures, cutShort } = await issueDue(rule, holds, signal, reading.getTime());
-      const late = reading.getTime() - queriedDayStart >= STUCK_AFTER_MS;
+      const at = reading.getTime();
+      const { failures, cutShort, unfinished } = await issueDue(rule, holds, signal, at);
+      const late = at - queriedDayStart >= STUCK_AFTER_MS;
       const end = () => {
         if (failures.length > 0) throw failures[0];
         return { nextDueAt: null };
@@ -671,7 +675,7 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
             queryAgain = true;
             return;
           }
-          await queueDailyReportMail(tx, businessDay, reading, deps.stuckBills.current);
+          await queueDailyReportMail(tx, businessDay, reading, unfinished);
         });
       } catch (error) {
         queryAgain = true;

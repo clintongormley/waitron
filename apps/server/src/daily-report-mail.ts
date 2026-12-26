@@ -112,10 +112,8 @@ export function dailyReportMail(deps: {
           venue: (await readVenue(tx)).name,
           stuckOrders:
             typeof mail.params.stuckBills === "string"
-              ? openStuckBills(tx, mail.params.stuckBills.split(","))
-                  .filter(
-                    ({ openedAt }) => businessDayAt(clock, new Date(openedAt)) === businessDay,
-                  )
+              ? (await openStuckBills(tx, mail.params.stuckBills.split(",")))
+                  .filter((row) => businessDayAt(clock, new Date(row.openedAt)) === businessDay)
                   .map((row) => row.orderNumber)
               : [],
           facts: {
