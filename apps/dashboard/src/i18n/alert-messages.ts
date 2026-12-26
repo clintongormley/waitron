@@ -1554,6 +1554,8 @@ export const ALERT_MESSAGES: Readonly<
   "bill.corrected_twice": {
     en: "Invoice {invoice} was corrected twice for the same {amount:money} refund. Two boxes recorded that refund.",
     es: "La factura {invoice} se corrigió dos veces por la misma devolución de {amount:money}. Dos servidores registraron esa devolución.",
+    "eu-ES":
+      "{invoice} faktura bi aldiz zuzendu da itzulketa beragatik ({amount:money}). Bi Waitron zerbitzarik erregistratu dute itzulketa hori.",
     "ca-ES":
       "La factura {invoice} s’ha corregit dues vegades per la mateixa devolució de {amount:money}. Dos servidors han registrat aquesta devolució.",
     "ca-ES-valencia":
@@ -1565,6 +1567,8 @@ export const ALERT_MESSAGES: Readonly<
         mode: "replace",
         en: "Receipt {invoice} was corrected twice for the same {amount:money} refund. Two boxes recorded that refund.",
         es: "El ticket {invoice} se corrigió dos veces por la misma devolución de {amount:money}. Dos servidores registraron esa devolución.",
+        "eu-ES":
+          "{invoice} tiketa bi aldiz zuzendu da itzulketa beragatik ({amount:money}). Bi Waitron zerbitzarik erregistratu dute itzulketa hori.",
         "ca-ES":
           "El tiquet {invoice} s’ha corregit dues vegades per la mateixa devolució de {amount:money}. Dos servidors han registrat aquesta devolució.",
         "ca-ES-valencia":
