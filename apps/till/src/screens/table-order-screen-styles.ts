@@ -1,3 +1,4 @@
+import { guestApprovalStyles } from "../widgets/guest-approval.js";
 import { tableWarningBandStyles } from "../widgets/table-status.js";
 import { emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { css, unsafeCSS } from "lit";
@@ -484,6 +485,7 @@ export const tableOrderScreenStyles = css`
 `;
 
 export const tableOrderStyleSheets = [
+  guestApprovalStyles,
   orderLayoutStyles,
   orderFootStyles,
   priceWasStyles,

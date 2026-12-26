@@ -1,3 +1,4 @@
+import { guestDishes } from "../widgets/guest-approval.js";
 import { decimal, multiplyDecimal, type BillSetMenuState, type Decimal } from "@waitron/shared";
 import { html, nothing, type TemplateResult } from "lit";
 import type { TillCourse } from "../api/device-session-api.js";
@@ -68,6 +69,13 @@ export class TableOrderSentView {
           : nothing
       }
       ${host.currentOrders === null ? this.#sentFallback() : nothing}
+      ${host.currentOrders?.waitingForPayment?.map(
+        (order) =>
+          html`<section class="guest-review" data-waiting-order=${order.submissionId}>
+            <strong>${t("table.awaiting_payment")}</strong>
+            ${guestDishes(order.lines)}
+          </section>`,
+      )}
       <till-sent-orders
         .courseCompletion=${this.#courseCompletion}
         .sentPicks=${host.sentSelection.picks}

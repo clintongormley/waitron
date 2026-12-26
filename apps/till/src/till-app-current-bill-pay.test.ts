@@ -667,3 +667,44 @@ it("keeps a handheld's earlier card watched after the next guest's preview and a
   expect(dialog(el)!.asked?.choice).toEqual({ kind: "contribution", amount: "10" });
   expect(takeBillPayment).toHaveBeenCalledOnce();
 });
+
+it("shows approved phone dishes only until Current orders replaces them with bill lines", async () => {
+  const api = stubApi({
+    readCurrentOrders: vi.fn().mockResolvedValue({
+      revision: 3,
+      hasGroups: false,
+      nextDisplayNumber: 1,
+      retainedCourses: [],
+      reminder: null,
+      groups: [],
+      ungrouped: [],
+      waitingForPayment: [
+        {
+          tableId: "t4",
+          submissionId: "phone1",
+          lines: [
+            {
+              name: "Octopus",
+              variant: "Large",
+              quantity: 2,
+              options: ["Grilled"],
+              extras: [{ name: "Lemon", quantity: 1 }],
+              allergens: {},
+              price: "34.50",
+            },
+          ],
+        },
+      ],
+    }),
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  const screen = await openTable(el);
+  expect(screen.currentOrders).toMatchObject({ revision: 3 });
+  const waiting = () => screen.shadowRoot!.querySelector("[data-waiting-order]");
+  expect(waiting()?.textContent).toContain("Waiting for payment");
+  for (const word of ["2", "Octopus", "Large", "Grilled", "Lemon", money("34.50")])
+    expect(waiting()?.textContent).toContain(word);
+  screen.currentOrders = { ...screen.currentOrders!, waitingForPayment: [] };
+  await screen.updateComplete;
+  expect(waiting()).toBeNull();
+});

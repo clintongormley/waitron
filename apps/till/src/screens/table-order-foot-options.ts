@@ -26,6 +26,7 @@ export function openingTablePane(
     screen.billLinesState === "failed" ||
     (screen.embedded && screen.activeTableId === undefined) ||
     (screen.billLinesState === "ready" && screen.lines.length > 0) ||
+    screen.currentOrders?.waitingForPayment?.length ||
     hasSentDishes(screen.currentOrders, screen.orderId) ||
     (screen.billDraftReady &&
       ((draft?.lineCount ?? 0) > 0 ||
