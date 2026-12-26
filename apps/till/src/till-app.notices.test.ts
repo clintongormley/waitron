@@ -242,7 +242,7 @@ describe("the staff notices an open till keeps", () => {
     ["after", "bill.limit_reached", "The bill has reached its limit."],
     ["after", "table.not_open", "This table is closed to online orders."],
     ["after", "ordering.not_open", "Online ordering is closed."],
-    ["after", "table.seated", "Guests are already seated at this table."],
+    ["after", "table.seated", "Order not sent. The guest needs to choose a bill."],
     ["after", "table.guests_needed", "The number of guests is missing."],
     ["after", "pass.invalid", "The guest’s table link is invalid."],
   ] as const)(
