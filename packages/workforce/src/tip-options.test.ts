@@ -5,7 +5,14 @@ import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { expect, it } from "vitest";
 import { insertTimeEntry, seedFixtureVenue } from "../test/fixtures.js";
 import { WORKFORCE_MIGRATIONS } from "./migrations.js";
-import { activeTipPersonIds, tipOptions } from "./tip-options.js";
+import {
+  activeTipPersonIds,
+  tipOptions,
+  saveTipChoice,
+  readTipHistory,
+  leaveTipLists,
+} from "./tip-options.js";
+import { tipChoiceOn } from "./tip-periods.js";
 
 const venue = useVenueDb({ migrations: [CORE_MIGRATIONS, WORKFORCE_MIGRATIONS] });
 
@@ -63,4 +70,53 @@ it("refuses a department before the first clock-in and after it is switched off"
   await db.update(departments).set({ active: false });
   await db.insert(departments).values({ name: "Bar", tradingName: "Main" });
   await expect(options()).rejects.toThrow(invalid);
+});
+
+it("keeps earlier shares and other departments when someone leaves and a join is backdated", async () => {
+  const { db } = venue;
+  await seedTaxpayer(db);
+  await seedFixtureVenue(db);
+  const nodeId = await seedNode(db);
+  const [sam, alex, taylor] = await seedPersons(db, [
+    { displayName: "Sam" },
+    { displayName: "Alex" },
+    { displayName: "Taylor" },
+  ]);
+  await insertTimeEntry(db, { nodeId, personId: sam!.id, entryKind: "in" });
+  const [deli, bar] = await db
+    .insert(departments)
+    .values([
+      { name: "Deli", tradingName: "Main" },
+      { name: "Bar", tradingName: "Main" },
+    ])
+    .returning();
+  const first = "2026-12-01",
+    fifth = "2026-12-05",
+    tenth = "2026-12-10";
+  const initial = { method: "hours", from: first, personIds: [sam!.id, alex!.id].sort() } as const;
+  const read = (id: string) => withTransaction(db, (tx) => readTipHistory(tx, id));
+  await withTransaction(db, (tx) => saveTipChoice(tx, deli!.id, first, initial));
+  expect(tipChoiceOn(await read(bar!.id), first)).toBeNull();
+  await withTransaction(db, (tx) =>
+    saveTipChoice(tx, bar!.id, first, { ...initial, method: "own" }),
+  );
+  await withTransaction(db, (tx) => leaveTipLists(tx, tenth, sam!.id));
+  const changed = {
+    method: "equal",
+    from: fifth,
+    personIds: [alex!.id, taylor!.id].sort(),
+  } as const;
+  await withTransaction(db, (tx) => saveTipChoice(tx, deli!.id, tenth, changed));
+  const history = await read(deli!.id);
+  expect(tipChoiceOn(history, first)).toEqual(initial);
+  expect(tipChoiceOn(history, fifth)).toEqual({
+    ...changed,
+    personIds: [...changed.personIds, sam!.id].sort(),
+  });
+  expect(tipChoiceOn(history, tenth)).toEqual({ ...changed, from: tenth });
+  expect(tipChoiceOn(await read(bar!.id), tenth)).toEqual({
+    method: "own",
+    from: tenth,
+    personIds: [alex!.id],
+  });
 });

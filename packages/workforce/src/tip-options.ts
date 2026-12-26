@@ -1,8 +1,15 @@
 import { AppError } from "@waitron/shared";
 import { departments, type Transaction } from "@waitron/db";
 import { persons } from "@waitron/identity";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, gte, isNull } from "drizzle-orm";
 import { timeEntries } from "./schema/time-entries.js";
+import { tipRules, tipMembers } from "./schema/tip-sharing.js";
+import {
+  changeTipChoice,
+  endTipMembership,
+  type TipChoice,
+  type TipHistory,
+} from "./tip-periods.js";
 
 export async function tipOptions(tx: Transaction) {
   const [clockIn] = await tx
@@ -29,4 +36,67 @@ export async function activeTipPersonIds(tx: Transaction, departmentId: string) 
   if (!options?.departments.some(({ id }) => id === departmentId))
     throw new AppError("management.request_invalid", { field: "departmentId" });
   return options.people.map(({ id }) => id);
+}
+
+export async function readTipHistory(tx: Transaction, departmentId: string): Promise<TipHistory> {
+  const rules = await tx.select().from(tipRules).where(eq(tipRules.departmentId, departmentId));
+  const members = await tx
+    .select()
+    .from(tipMembers)
+    .where(eq(tipMembers.departmentId, departmentId));
+  return { rules, members };
+}
+
+async function writeMembers(
+  tx: Transaction,
+  departmentId: string,
+  before: TipHistory,
+  after: TipHistory,
+) {
+  const unchanged = new Set(after.members);
+  const existing = new Set(before.members);
+  for (const row of before.members) {
+    if (!unchanged.has(row))
+      await tx
+        .delete(tipMembers)
+        .where(
+          and(
+            eq(tipMembers.departmentId, departmentId),
+            eq(tipMembers.personId, row.personId),
+            eq(tipMembers.from, row.from),
+          ),
+        );
+  }
+  for (const row of after.members) {
+    if (!existing.has(row)) await tx.insert(tipMembers).values({ ...row, departmentId });
+  }
+}
+
+export async function saveTipChoice(
+  tx: Transaction,
+  departmentId: string,
+  today: string,
+  choice: TipChoice,
+) {
+  const ids = await activeTipPersonIds(tx, departmentId);
+  const before = await readTipHistory(tx, departmentId);
+  const after = changeTipChoice(before, today, choice, ids);
+  if (before.rules !== after.rules) {
+    await tx
+      .delete(tipRules)
+      .where(and(eq(tipRules.departmentId, departmentId), gte(tipRules.from, choice.from)));
+    await tx.insert(tipRules).values({ departmentId, from: choice.from, method: choice.method });
+  }
+  await writeMembers(tx, departmentId, before, after);
+}
+
+export async function leaveTipLists(tx: Transaction, today: string, personId: string) {
+  const open = await tx
+    .select()
+    .from(tipMembers)
+    .where(and(eq(tipMembers.personId, personId), isNull(tipMembers.until)));
+  for (const member of open) {
+    const before = { rules: [], members: [member] };
+    await writeMembers(tx, member.departmentId, before, endTipMembership(before, today, personId));
+  }
 }

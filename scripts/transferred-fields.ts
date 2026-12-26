@@ -130,6 +130,7 @@ export const TABLES_THAT_STAY: Readonly<Record<string, readonly string[]>> = {
     order_draft_lines order_drafts order_events order_group_hold_stations order_groups
     order_kitchen_notes parties party_allergy_guests party_tables service_commands table_merges
     ticket_item_moves working_order_lines working_orders`),
+  "dated tip choices and membership for this venue": columns(`tip_rules tip_members`),
   "working time, leave and rotas": columns(`
     absences attendance_days attendance_questions roster_versions shift_swaps shifts
     staff_activity`),
