@@ -32,7 +32,11 @@ export function cashNow(tenders: readonly RefundableTender[], includeCards: bool
       }
       if (!positive(row.appliedRemaining)) continue;
       if (row.cashInsteadBlocked) {
-        held = { amount: row.appliedRemaining, reason: { code: "drawer.no_printer" } };
+        const remaining = tenders.slice(tenders.indexOf(row)).filter((item) => !item.returned);
+        held = {
+          amount: sumDecimals(remaining.map((item) => decimal(item.appliedRemaining))),
+          reason: { code: "drawer.no_printer" },
+        };
         break sales;
       }
       combined = true;

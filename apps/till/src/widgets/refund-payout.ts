@@ -1,4 +1,3 @@
-import { html } from "lit";
 import type { RefundRight } from "../state/bill-state.js";
 import { centsToDecimal, stringToCents } from "@waitron/shared";
 import type { BillPaymentView, RefundDestination } from "../api/payments-api.js";
@@ -11,12 +10,6 @@ import { fill, t } from "../i18n/t.js";
 
 export function cashPayoutRefusal(code: string): string | undefined {
   return code === "drawer.no_printer" ? t("refund_payout.no_drawer") : undefined;
-}
-
-export function limitedCash(blocked: boolean) {
-  return blocked
-    ? html`<p data-way-reason="cash">${cashPayoutRefusal("drawer.no_printer")}</p>`
-    : undefined;
 }
 
 export function refundText(amount: string) {

@@ -1,4 +1,5 @@
 import { compareDecimal, decimal, sumDecimals } from "@waitron/shared";
+import { refundMaximum } from "@waitron/ui";
 import type {
   CorrectiveDelivery,
   GiveBackLine,
@@ -118,7 +119,6 @@ export function offeredWays(
         last4: payment?.last4 ?? null,
         manual: payment?.manual ?? false,
         pending: payment?.pending ?? false,
-        ...(payment?.cashInstead && { cashInstead: payment.cashInstead }),
         moneyLeft: offer.maximum,
         extraLeft: purpose === "extra" ? offer.maximum : (extra?.maximum ?? "0.00"),
         allowedHere: offer.available,
@@ -229,6 +229,7 @@ export function refundRequest(
   const { lines, refundDestinations } = view;
   const cash =
     draft.way === "cash" && refundDestinations?.[purpose].find((row) => row.way === "cash");
+  const amount = typedMoney(draft.amount)!;
   const portionCounts = refundsCancellationFirst(lines, draft.lineIds) ? {} : draft.portionCounts;
   const fromCancel =
     purpose === "dishes" &&
@@ -243,7 +244,7 @@ export function refundRequest(
     purpose,
     ...(purpose === "dishes" ? { lineIds: [...draft.lineIds] } : {}),
     ...(Object.keys(portionCounts).length === 0 ? {} : { portionCounts: { ...portionCounts } }),
-    amount: typedMoney(draft.amount)!,
+    amount: cash ? refundMaximum(cash.maximum, amount) : amount,
     extra,
     way: draft.way,
     ...(cash && { cashInstead: true }),

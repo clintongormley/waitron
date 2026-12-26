@@ -26,7 +26,7 @@ import {
 import { helpBadge } from "./help-badge.js";
 import { amountEntry } from "./till-amount-entry.js";
 import { codeMessage } from "../i18n/codes.js";
-import { cashPayoutRefusal, limitedCash, refundText } from "./refund-payout.js";
+import { cashPayoutRefusal, refundText } from "./refund-payout.js";
 import { reasonPicker, type ReasonPicker } from "./reason-picker.js";
 import { ignoreEarlyPress } from "./reason-steps.js";
 
@@ -377,11 +377,5 @@ export function refundWays(
         : options.reasonText(payment.reason),
     choose: () => options.onChoose(payment),
   }));
-  return wayLines(rows, options.chosen, currentLocale(), {
-    label: t("give_back.back_to"),
-    afterCash: limitedCash(
-      ways.some((row) => row.way === "cash" && usable(row)) &&
-        ways.some((row) => row.cashInstead?.reason?.code === "drawer.no_printer"),
-    ),
-  });
+  return wayLines(rows, options.chosen, currentLocale(), { label: t("give_back.back_to") });
 }

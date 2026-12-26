@@ -60,7 +60,7 @@ import {
 } from "../state/tender-refund.js";
 import { refusalOf } from "../state/bill-payment.js";
 import { refundMethodName } from "./give-back-lines.js";
-import { cashPayoutRefusal, limitedCash, refundText } from "./refund-payout.js";
+import { cashPayoutRefusal, refundText } from "./refund-payout.js";
 import { ignoreEarlyPress } from "./reason-steps.js";
 
 export type GiveBackUnderWayApi = Pick<
@@ -719,9 +719,6 @@ export class TillGiveBackUnderWay extends LitElement {
             ? nothing
             : wayLines(rows, selected?.id ?? "", currentLocale(), {
                 busy: this.busy || barred,
-                afterCash: limitedCash(
-                  amount !== null && held?.reason.code === "drawer.no_printer",
-                ),
               })
         }
       `,

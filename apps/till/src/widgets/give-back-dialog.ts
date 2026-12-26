@@ -763,7 +763,8 @@ export class TillGiveBackDialog extends LitElement {
     const refusal = this.#refusal();
     const sent = this.sendRefusal;
     const amount = typedMoney(this.draft.amount);
-    const paid = purpose === "extra" ? this.#request()?.amount : undefined;
+    const requested = this.#request()?.amount;
+    const paid = requested === amount ? undefined : requested;
     const remainder =
       paid && amount ? subtractDecimal(decimal(amount), decimal(paid)) : answer?.leftUnderWay;
     const left = remainder && positive(remainder) ? remainder : null;

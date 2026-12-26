@@ -1894,6 +1894,17 @@ describe("an approver is asked only once the box refuses the person", () => {
     expect(refundLabel(el)).toBe("Refund €6.05");
   });
 
+  it("shows both cards in disabled Cash without a drawer", async () => {
+    const api = fakeApi();
+    const card = { ...CARD_ROW, cashInsteadBlocked: true as const };
+    api.getRefundableTenders.mockResolvedValue([
+      { ...card, appliedRemaining: "10.00" },
+      { ...card, tenderId: "card-2", appliedRemaining: "15.00" },
+    ]);
+    const { el } = await mount({ ...OPEN, gross: "25.00", left: "25.00" }, api);
+    expect(root(el).querySelector("[data-way=cash]")).toMatchObject({ hint: "up to €25.00" });
+  });
+
   it("returns only the cash part without a drawer and keeps the card available", async () => {
     const api = fakeApi();
     api.getRefundableTenders.mockResolvedValue([
@@ -1902,7 +1913,7 @@ describe("an approver is asked only once the box refuses the person", () => {
     ]);
     const { el } = await mount({ ...OPEN, gross: "5.00", left: "5.00" }, api);
     expect(refundLabel(el)).toBe("Refund €2.00");
-    expect(text(root(el))).toContain(t("refund_payout.no_drawer"));
+    expect(text(root(el))).not.toContain(t("refund_payout.no_drawer"));
     expect(root(el).querySelector("[data-way=card-1]")).not.toBeNull();
     press(el, "cash");
     await vi.waitFor(() => expect(api.giveInvoiceCorrectionCash).toHaveBeenCalledOnce());
