@@ -1,4 +1,8 @@
-import { CATALAN_HOLIDAY_NAMES, GALICIAN_HOLIDAY_NAMES } from "@waitron/country-packs";
+import {
+  BASQUE_HOLIDAY_NAMES,
+  CATALAN_HOLIDAY_NAMES,
+  GALICIAN_HOLIDAY_NAMES,
+} from "@waitron/country-packs";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { setLocale } from "@waitron/dashboard-kit";
 import type { LocalDate } from "../hours-types.js";
@@ -206,6 +210,13 @@ it.each([
 });
 
 it.each([
+  [
+    "eu-ES",
+    VENUE_SERVICE_STRINGS["eu-ES"]["day.matching_zones"]
+      .replace("{zones}", "Terrace eta Dining room")
+      .replace("{department}", "Restaurant"),
+    VENUE_SERVICE_STRINGS["eu-ES"]["painter.zone_closes"].replace("{time}", "23:00"),
+  ],
   ["en", "Terrace and Dining room: as Restaurant", "closes 23:00"],
   ["es", "Terrace y Dining room: como Restaurant", "cierra a las 23:00"],
   [
@@ -264,6 +275,7 @@ it.each([
 });
 
 it.each([
+  ["eu-ES", BASQUE_HOLIDAY_NAMES],
   ["gl-ES", GALICIAN_HOLIDAY_NAMES],
   ["ca-ES-valencia", CATALAN_HOLIDAY_NAMES],
 ] as const)("recognises a special day saved in %s across languages", (locale, names) => {

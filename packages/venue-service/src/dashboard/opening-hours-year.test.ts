@@ -1066,7 +1066,7 @@ describe("Opening hours year holiday area", () => {
     },
   );
 
-  it.each(["en", "es"] as const)(
+  it.each(["en", "es", "eu-ES"] as const)(
     "%s explains unresolved area addresses and sends no write",
     async (locale) => {
       setLocale(locale);
@@ -1082,10 +1082,10 @@ describe("Opening hours year holiday area", () => {
               unsupported_country: "Holiday areas are unavailable for this country.",
             }
           : {
-              missing_city: VENUE_SERVICE_STRINGS.es["holidays.area_needs_city"],
-              unresolved_province: VENUE_SERVICE_STRINGS.es["holidays.area_needs_province"],
-              unresolved_address: VENUE_SERVICE_STRINGS.es["holidays.area_needs_address"],
-              unsupported_country: VENUE_SERVICE_STRINGS.es["holidays.area_unsupported"],
+              missing_city: VENUE_SERVICE_STRINGS[locale]["holidays.area_needs_city"],
+              unresolved_province: VENUE_SERVICE_STRINGS[locale]["holidays.area_needs_province"],
+              unresolved_address: VENUE_SERVICE_STRINGS[locale]["holidays.area_needs_address"],
+              unsupported_country: VENUE_SERVICE_STRINGS[locale]["holidays.area_unsupported"],
             };
       for (const [readiness, message] of Object.entries(explanations)) {
         const host = areaHost(async () => {

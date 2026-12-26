@@ -3,7 +3,7 @@ import { page } from "vitest/browser";
 import { chooseOption, formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { codeMessage, currentLocale, setLocale } from "@waitron/dashboard-kit";
-import { BOOKINGS_STRINGS } from "./strings.js";
+import { bookingStatusName, BOOKINGS_STRINGS } from "./strings.js";
 import { BookingForm } from "./booking-form.js";
 import type { Booking, BookingInput, DashboardTable } from "./client.js";
 
@@ -158,6 +158,7 @@ describe("booking-form", () => {
       BOOKINGS_STRINGS.es["booking.combobox_search"],
       BOOKINGS_STRINGS.es["booking.combobox_no_results"],
     ],
+    ["eu-ES", "Mahaia", "Mahairik gabe", "Bilatu", "Ez dago emaitzarik"],
     [
       "gl-ES",
       BOOKINGS_STRINGS["gl-ES"]["booking.table"],
@@ -435,3 +436,11 @@ beforeEach(() => {
   setLocale("es-ES");
 });
 afterEach(() => setLocale(previousLocale));
+
+it("names every booking status in the Basque preview", () => {
+  expect(
+    ["booked", "seated", "completed", "no_show", "cancelled"].map((value) =>
+      bookingStatusName(value, "eu-ES"),
+    ),
+  ).toEqual(["Erreserbatuta", "Mahaian", "Amaituta", "Ez da agertu", "Bertan behera utzita"]);
+});

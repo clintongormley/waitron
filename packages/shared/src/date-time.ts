@@ -430,14 +430,18 @@ export function formatDayAndMonth(day: string, locale: string): string {
 }
 
 /** An inclusive range. Keep each date together so a heading can wrap only between dates. */
-export function formatDateRange(from: string, to: string, locale: string): string {
-  if (from === to) return formatAbsoluteDate(from, locale).replace(/\s/g, "\u00a0");
+export function formatDateRange(from: string, to: string, locale: string, withYear = true): string {
+  if (from === to)
+    return shortCalendarDate(displayDay(from, undefined), locale, withYear).replace(
+      /\s/g,
+      "\u00a0",
+    );
   const language = displayLocale(locale);
   const omittedLiteral = new Intl.Locale(language).language === "gl" ? " de " : undefined;
   return dateFormat(
     language,
-    { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" },
-    "shortDateWithYear",
+    { timeZone: "UTC", day: "numeric", month: "short", year: withYear ? "numeric" : undefined },
+    withYear ? "shortDateWithYear" : "shortDate",
   )
     .formatRangeToParts(calendarDay(from), calendarDay(to))
     .map((part) => shortCalendarPart(part, language, omittedLiteral))

@@ -39,6 +39,7 @@ import { catalanMenuEditor, valencianMenuEditor } from "./strings/menu-editor.js
 import { catalanFloorPlanEditor, valencianFloorPlanEditor } from "./strings/floor-plan-editor.js";
 import { catalanTableCodes, valencianTableCodes } from "./strings/table-codes.js";
 import { galicianTableCodes } from "./strings/table-codes-gl.js";
+import { basqueFloorPlanEditor } from "./strings/floor-plan-editor-eu.js";
 import { galicianFloorPlanEditor } from "./strings/floor-plan-editor-gl.js";
 import { galicianAppearance } from "./strings/appearance-gl.js";
 import { catalanAppearance, valencianAppearance } from "./strings/appearance.js";
@@ -11494,6 +11495,7 @@ export const regionalDashboardCatalogues = {
     ...basqueLanguageSettings,
     ...basqueVenueSettings,
     ...basqueAppearance,
+    ...basqueFloorPlanEditor,
   },
   "gl-ES": {
     ...galicianSignInAndShell,

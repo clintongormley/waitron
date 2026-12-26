@@ -1,3 +1,4 @@
+import { sameMonthRange } from "./date-runs.js";
 import { formatMonthName } from "@waitron/shared";
 import { currentLocale } from "@waitron/dashboard-kit";
 import { calendarColourName } from "@waitron/dashboard-kit";
@@ -355,13 +356,13 @@ export class SeasonsWindow extends LitElement {
     const preview = seasonPreview(row, this.draft!, this.baseline!);
     if (!preview) return nothing;
     const name = row.name.trim() || t("season.column_name");
-    const formatEnd = (end: string, singleDay = false) =>
+    const formatEnd = (end: string, singleDay = false, common = formatMonthDay(end)) =>
       end === "02-28"
         ? format(singleDay ? "season.preview_single_february" : "season.preview_february", {
-            common: formatMonthDay(end),
+            common,
             leap: formatMonthDay("02-29"),
           })
-        : formatMonthDay(end);
+        : common;
     return html`<div class="preview" data-test="season-preview">
       <p>
         <strong
@@ -394,7 +395,11 @@ export class SeasonsWindow extends LitElement {
                 change.from === change.to
                   ? formatEnd(change.to, true)
                   : change.from.slice(0, 2) === change.to.slice(0, 2)
-                    ? `${Number(change.from.slice(3))}–${formatEnd(change.to)}`
+                    ? formatEnd(
+                        change.to,
+                        false,
+                        sameMonthRange(`2000-${change.from}`, `2000-${change.to}`, false),
+                      )
                     : `${formatMonthDay(change.from)} – ${formatEnd(change.to)}`,
               owner: change.owner.trim() || name,
             })}

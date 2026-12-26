@@ -8,4 +8,5 @@ export {
   SPAIN_DOCUMENT_ISSUER_NAMES,
 } from "./recipient-identifier.js";
 export { CATALAN_HOLIDAY_NAMES } from "./data/holiday-names-ca.js";
+export { BASQUE_HOLIDAY_NAMES } from "./data/holiday-names-eu.js";
 export { GALICIAN_HOLIDAY_NAMES } from "./data/holiday-names-gl.js";

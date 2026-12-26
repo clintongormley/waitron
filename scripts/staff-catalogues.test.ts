@@ -2389,6 +2389,11 @@ const topics: {
     base: { ...dashboardSalesAndTax(dashboardGalician), ...dashboardPaymentCheckCodeText("gl-ES") },
   },
   {
+    name: "Basque Dashboard floor plan editor and zone refusals",
+    english: dashboardFloor(dashboardEnglish, "en"),
+    base: dashboardFloor(dashboardCatalogues["eu-ES"] ?? {}, "eu-ES"),
+  },
+  {
     name: "Galician Dashboard floor plan editor and zone refusals",
     english: dashboardFloor(dashboardEnglish, "en"),
     base: dashboardFloor(dashboardGalician, "gl-ES"),
@@ -2399,9 +2404,24 @@ const topics: {
     base: dashboardCalendarAndFloor(VENUE_SERVICE_STRINGS["gl-ES"]),
   },
   {
+    name: "Basque Dashboard Venue Service",
+    english: VENUE_SERVICE_STRINGS.en,
+    base: VENUE_SERVICE_STRINGS["eu-ES"],
+  },
+  {
     name: "Galician Dashboard Venue Service",
     english: VENUE_SERVICE_STRINGS.en,
     base: VENUE_SERVICE_STRINGS["gl-ES"],
+  },
+  {
+    name: "Basque Dashboard Modules",
+    english: MODULE_LABELS.en,
+    base: MODULE_LABELS["eu-ES"] ?? {},
+  },
+  {
+    name: "Basque Dashboard Bookings",
+    english: { ...BOOKINGS_STRINGS.en, ...localizedCodeText(BOOKINGS_CODE_MESSAGES, "en") },
+    base: { ...BOOKINGS_STRINGS["eu-ES"], ...localizedCodeText(BOOKINGS_CODE_MESSAGES, "eu-ES") },
   },
   {
     name: "Galician Dashboard Bookings",
@@ -3055,7 +3075,7 @@ function dashboardCalendarAndFloor(strings: Strings): Strings {
 
 function dashboardFloor(
   strings: Strings,
-  locale: "ca-ES" | "ca-ES-valencia" | "en" | "gl-ES",
+  locale: "ca-ES" | "ca-ES-valencia" | "en" | "eu-ES" | "gl-ES",
 ): Strings {
   const refusals = Object.entries(dashboardCodes).filter(([key]) =>
     /^(zone|department|service_zone|table|merge|floor_plan)\.|^tab\.already_open$/.test(key),
@@ -4361,9 +4381,11 @@ function checkWords(english: Strings, localized: Strings, slots?: RegExp): void 
       const keycaps = /\{[^}]+\}/g;
       expect(source.match(keycaps)?.join("")).toBe("{Tab}{Enter}{←}{→}{↑}{↓}{Shift}{↑}{↓}{Delete}");
       expect(text.match(keycaps)?.join("")).toBe(
-        localized === VENUE_SERVICE_STRINGS["gl-ES"]
-          ? "{Tab}{Intro}{←}{→}{↑}{↓}{Maiús}{↑}{↓}{Supr}"
-          : "{Tab}{Intro}{←}{→}{↑}{↓}{Maj}{↑}{↓}{Supr}",
+        localized === VENUE_SERVICE_STRINGS["eu-ES"]
+          ? "{Tab}{Intro}{←}{→}{↑}{↓}{Maius}{↑}{↓}{Supr}"
+          : localized === VENUE_SERVICE_STRINGS["gl-ES"]
+            ? "{Tab}{Intro}{←}{→}{↑}{↓}{Maiús}{↑}{↓}{Supr}"
+            : "{Tab}{Intro}{←}{→}{↑}{↓}{Maj}{↑}{↓}{Supr}",
       );
     } else {
       expect(placeholders(text, slots), `${key} placeholders`).toEqual(placeholders(source, slots));
@@ -5064,3 +5086,12 @@ it.each([1, 3])(
     );
   },
 );
+
+it("names the Courses page and the till's clearing state in Basque department settings", () => {
+  const words = VENUE_SERVICE_STRINGS["eu-ES"];
+  expect.soft(words["venue.courses_link"]).toBe(dashboardText("nav.courses", "eu-ES"));
+  expect.soft(words["venue.needs_clearing"]).toBe(tillText("floor.needs_clearing", "eu-ES"));
+  expect(words["venue.needs_clearing_hint"]).toContain(
+    `«${tillText("floor.needs_clearing", "eu-ES")}»`,
+  );
+});

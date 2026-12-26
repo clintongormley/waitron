@@ -62,7 +62,7 @@ it.each([
   ["ca-ES", "Kitchen, Bar i Terrace"],
   ["ca-ES-valencia", "Kitchen, Bar i Terrace"],
   ["gl-ES", "Kitchen, Bar e Terrace"],
-  ["eu-ES", "Kitchen, Bar and Terrace"],
+  ["eu-ES", "Kitchen, Bar eta Terrace"],
 ])("joins the linked screen names in the delete refusal in %s", (locale, names) => {
   setLocale(locale);
   const refusal = {

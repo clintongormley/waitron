@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import { setLocale } from "@waitron/dashboard-kit";
+import { formatMonthTitle } from "@waitron/shared";
 import { applyTokens } from "@waitron/ui";
 import type { OpeningHoursMonth } from "../opening-hours-calendar.js";
 import type { LocalDate } from "../hours-types.js";
@@ -473,14 +474,24 @@ describe("Opening hours month", () => {
     const el = await mount();
     const sizers = () =>
       [...root(el).querySelectorAll(".fixed-title-sizer")].map((sizer) => text(sizer));
-    const languages = Object.keys(VENUE_SERVICE_STRINGS).length;
-    expect(sizers()).toHaveLength(12 * languages);
-    expect(sizers().every((title) => title.endsWith(" 2026"))).toBe(true);
+    const checkYear = (year: number) => {
+      const expected: string[] = [];
+      for (const locale of Object.keys(VENUE_SERVICE_STRINGS)) {
+        for (let month = 1; month <= 12; month++) {
+          const key = `${year}-${String(month).padStart(2, "0")}`;
+          const title = formatMonthTitle(key, locale).replace(/\s+/g, " ");
+          if (locale !== "eu-ES") expect(title.endsWith(` ${year}`)).toBe(true);
+          else expect(title.startsWith(String(year))).toBe(true);
+          expected.push(title);
+        }
+      }
+      expect(sizers().sort()).toEqual(expected.sort());
+    };
+    checkYear(2026);
     expect(sizers()).toContain("December 2026");
     el.month = "2027-01";
     await el.updateComplete;
-    expect(sizers()).toHaveLength(12 * languages);
-    expect(sizers().every((title) => title.endsWith(" 2027"))).toBe(true);
+    checkYear(2027);
     expect(sizers()).toContain("January 2027");
   });
 

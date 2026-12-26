@@ -125,3 +125,12 @@ it("recognises an existing special day named in Catalan", () => {
     "Nadal",
   );
 });
+
+it("shows Basque Calendar labels and recognises a special day saved under that name", () => {
+  const holiday = { ...NATIONAL, englishName: "Christmas Day" };
+  expect.soft(holidayDisplayName(holiday, "eu-ES")).toBe("Eguberri eguna");
+  expect.soft(holidayDateNames([holiday], TARGET)).toContain("Eguberri eguna");
+  expect(holidayDisplayName({ name: "Official", englishName: "Town day" }, "eu-ES")).toBe(
+    "Town day",
+  );
+});

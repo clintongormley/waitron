@@ -137,7 +137,7 @@ export class AddHours {
     if (!draft) return nothing;
     const locale = currentLocale();
     const day =
-      locale.startsWith("es") || locale === "gl-ES"
+      locale.startsWith("es") || locale === "gl-ES" || locale === "eu-ES"
         ? draft.column.label.toLocaleLowerCase(locale)
         : draft.column.label;
     const heading = t("paint.add_on_day").replace("{day}", day);

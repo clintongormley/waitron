@@ -525,3 +525,27 @@ it.each(["Arial", "Verdana"])(
     expect(text.getClientRects()).toHaveLength(1);
   },
 );
+
+it.each([288, 390])("separates the Basque Seats and Made of headings at %ipx", async (width) => {
+  setLocale("eu-ES");
+  const el = await open();
+  el.style.width = width + "px";
+  const [, seats, parts] = el.shadowRoot!.querySelectorAll("[data-head]");
+  const text = document.createRange();
+  text.selectNodeContents(seats!);
+  expect(text.getBoundingClientRect().right).toBeLessThan(parts!.getBoundingClientRect().left);
+});
+
+it.each([
+  [288, 3],
+  [390, 2],
+] as const)("keeps a short joined table name readable in Basque at %ipx", async (width, lines) => {
+  setLocale("eu-ES");
+  const el = await open({ draft: joined });
+  el.style.width = width + "px";
+  const text = document.createRange();
+  text.selectNodeContents(row(el, "Counter 4").querySelector("[data-made-of]")!);
+  expect(text.getClientRects().length).toBeLessThanOrEqual(lines);
+  el.style.setProperty("--wt-font-family", "monospace");
+  expect(text.getClientRects().length).toBeLessThanOrEqual(lines);
+});

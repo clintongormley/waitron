@@ -1392,17 +1392,20 @@ it("with no departments, another failed read shows its panel above the empty sen
   expect(panel.bottom).toBeLessThanOrEqual(sentence()!.getBoundingClientRect().top);
 });
 
-it("offers the Galician add action and staff menus column", async () => {
-  setLocale("gl-ES");
-  const el = await mount();
-  const grid = await loaded(el);
-  expect(grid.lang).toBe("gl-ES");
-  const words = VENUE_SERVICE_STRINGS["gl-ES"];
-  expect(el.shadowRoot!.querySelector("[data-test=add-period]")!.textContent!.trim()).toBe(
-    words["period.add_button"],
-  );
-  expect(grid.shadowRoot!.textContent).toContain(words["opening.staff_menus"]);
-});
+it.each(["gl-ES", "eu-ES"] as const)(
+  "offers the %s add action and staff menus column",
+  async (locale) => {
+    setLocale(locale);
+    const el = await mount();
+    const grid = await loaded(el);
+    expect(grid.lang).toBe(locale);
+    const words = VENUE_SERVICE_STRINGS[locale];
+    expect(el.shadowRoot!.querySelector("[data-test=add-period]")!.textContent!.trim()).toBe(
+      words["period.add_button"],
+    );
+    expect(grid.shadowRoot!.textContent).toContain(words["opening.staff_menus"]);
+  },
+);
 
 it("Spanish: the heading, the add button, the column headings and the not-painted note", async () => {
   setLocale("es");

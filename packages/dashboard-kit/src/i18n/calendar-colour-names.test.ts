@@ -34,6 +34,7 @@ it("uses the current Dashboard language when no locale is supplied", () => {
 it.each([
   ["ca-ES", "Vermell", "Blau"],
   ["ca-ES-valencia", "Roig", "Blau"],
+  ["eu-ES", "Gorria", "Urdina"],
   ["gl-ES", "Vermello", "Azul"],
 ] as const)("names red and blue in the shared colour picker in %s", (locale, red, blue) => {
   expect(calendarColourName("red", locale)).toBe(red);

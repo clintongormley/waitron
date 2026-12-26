@@ -28,6 +28,7 @@ import {
 } from "@waitron/shared";
 import {
   SPAIN,
+  BASQUE_HOLIDAY_NAMES,
   CATALAN_HOLIDAY_NAMES,
   GALICIAN_HOLIDAY_NAMES,
   SPAIN_DOCUMENT_ISSUER_NAMES,
@@ -47,6 +48,7 @@ export type {
   RecipientIdentifierResult,
 } from "@waitron/country";
 export {
+  BASQUE_HOLIDAY_NAMES,
   CATALAN_HOLIDAY_NAMES,
   GALICIAN_HOLIDAY_NAMES,
   SPAIN_RECIPIENT_REGION_NAMES as RECIPIENT_REGION_NAMES,

@@ -110,6 +110,48 @@ export const MODULE_LABELS = {
     "modules.workforce_es_explanation":
       "Guarda el canvi i obri Estat del servidor en Sistema. Reinicia el servidor quan pugues interrompre el servici. Amb el mòdul desactivat, no es poden fer les comprovacions de la normativa laboral espanyola ni exportar el registre horari en format espanyol. Els torns i els fitxatges continuen disponibles. La descàrrega de dades personals inclou els fitxatges en JSON, però no els fitxers PDF i Excel del registre horari en format espanyol. Les caixes es tornen a connectar. Si envies plats a una estació durant el reinici, potser els hauràs de tornar a enviar.",
   },
+  "eu-ES": {
+    "modules.loading": "Moduluak kargatzen…",
+    "modules.retry": "Saiatu berriro",
+    "nav.modules": "Moduluak",
+    "modules.workforce": "Lan-denboraren kontrola",
+    "modules.workforce_es": "Espainiako lan-arauak",
+    "modules.bookings": "Erreserbak",
+    "modules.payments": "Txartel bidezko ordainketak",
+    "modules.staffing": "Langileen plangintza",
+    "modules.add": "Gehitu modulua",
+    "modules.category": "Kategoria",
+    "modules.all_categories": "Kategoria guztiak",
+    "modules.providers": "Txartel bidezko ordainketen hornitzaileak",
+    "modules.state": "Egoera",
+    "modules.enabled": "Aktibatuta",
+    "modules.disabled": "Desaktibatuta",
+    "modules.all": "Guztiak",
+    "modules.name": "Modulua",
+    "modules.search": "Bilatu moduluak",
+    "modules.configuration": "Konfigurazioa",
+    "modules.configuration_unavailable": "Konfigurazioa ez dago erabilgarri",
+    "modules.configured": "Konfiguratuta",
+    "modules.needs_setup": "Konfiguratu gabe",
+    "modules.configure": "Konfiguratu",
+    "modules.provider_link_unavailable": "Hornitzaile honen ezarpenak jada ez daude erabilgarri.",
+    "modules.turn_on": "Aktibatu",
+    "modules.turn_off": "Desaktibatu",
+    "modules.off_explanation":
+      "Ez utzi hornitzaile honen irakurgailu gehiago gehitzen. Gordetako kredentzialak erabilgarri egongo dira aurreko ordainketetarako eta itzulketetarako.",
+    "modules.on_explanation":
+      "Utzi hornitzaile honen irakurgailuak gehitzen. Behar izanez gero, konfiguratu kredentzialak bereiz.",
+    "modules.remove_readers": "Txartel-irakurgailu hauek aktibatuta daude oraindik:",
+    "modules.open_readers": "Ireki «Txartel-irakurgailuak»",
+    "modules.restart_pending": "Berrabiarazteko zain",
+    "modules.bookings_explanation":
+      "Gorde aldaketa eta ireki «Waitron zerbitzariaren egoera» «Sistema» atalean. Zerbitzua eten dezakezunean, aukeratu «Berrabiarazi Waitron zerbitzaria». Erreserbak gordeta geratuko dira. Salmenta-puntuko terminalak berriro konektatuko dira. Baliteke berrabiarazi bitartean sukaldeko partida batera bidalitakoa berriro bidali behar izatea.",
+    "modules.payments_explanation":
+      "Lehenik, desaktibatu txartel bidezko ordainketen hornitzaile guztiak. Gorde aldaketa eta ireki «Waitron zerbitzariaren egoera» «Sistema» atalean. Berrabiarazi zerbitzua eten dezakezunean. Aurreko ordainketak eta itzulketak erabilgarri egongo dira. Berrabiarazi ondoren, ezingo duzu konektatutako irakurgailuekin kobratu. Salmenta-puntuko terminalak berriro konektatuko dira. Baliteke berrabiarazi bitartean sukaldeko partida batera bidalitakoa berriro bidali behar izatea.",
+    "modules.workforce_es_explanation":
+      "Gorde aldaketa eta ireki «Waitron zerbitzariaren egoera» «Sistema» atalean. Berrabiarazi zerbitzua eten dezakezunean. Modulua desaktibatuta dagoen bitartean, ezin dira Espainiako lan-arauak egiaztatu, ezta lanaldiaren erregistroa Espainiako formatuan esportatu ere. Ohiko txandak eta fitxaketak erabilgarri egongo dira. Datu pertsonalak deskargatzean, fitxaketak JSON formatuan jasoko dituzu, baina ez lanaldiaren erregistroaren PDF eta Excel fitxategiak Espainiako formatuan. Salmenta-puntuko terminalak berriro konektatuko dira. Baliteke berrabiarazi bitartean sukaldeko partida batera bidalitakoa berriro bidali behar izatea.",
+    "modules.guide": "Nola konfiguratu moduluak",
+  },
   "gl-ES": {
     "modules.loading": "Cargando módulos…",
     "modules.retry": "Téntao de novo",

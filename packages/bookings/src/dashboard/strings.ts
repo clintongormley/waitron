@@ -9,8 +9,6 @@ import {
   type NameTable,
 } from "@waitron/dashboard-kit";
 
-// Registers its catalogue and code messages at load, so importing `t` is enough to resolve them.
-
 /** Carries its own `action.*` labels so `t` needs nothing from the app's string table. */
 const en = {
   ...bookingPaymentWords.en,
@@ -478,6 +476,167 @@ const gl: Record<keyof typeof en, string> = {
   "action.close": "Pecha",
 };
 
+const eu: Record<keyof typeof en, string> = {
+  ...bookingPaymentWords.eu,
+  "nav.bookings": "Erreserbak",
+  "booking.title": "Erreserbak",
+  "booking.one": "Erreserba",
+  "booking.status": "Egoera",
+  "booking.find_customer": "Bilatu bezero bat",
+  "booking.actions": "Erreserbaren ekintzak",
+  "booking.guests": "{count} mahaikide",
+  "booking.one_guest": "Mahaikide bat",
+  "booking.seat_name": "Eseri taldea: {name}",
+  "booking.add": "Gehitu erreserba",
+  "booking.load_failed": "Ezin izan dira erreserbak kargatu.",
+  "booking.tables_load_failed": "Ezin izan dira mahaiak kargatu.",
+  "booking.empty": "Ez dago erreserbarik egun honetarako.",
+  "booking.date": "Data",
+  "booking.new": "Gehitu erreserba",
+  "booking.edit": "Aldatu erreserba",
+  "booking.edit_unavailable": "Ezin da jada erreserba hau aldatu.",
+  "booking.time": "Ordua",
+  "booking.party_size": "Mahaikide kopurua",
+  "booking.party_decrease": "Gutxitu mahaikide kopurua",
+  "booking.party_increase": "Handitu mahaikide kopurua",
+  "booking.contact_name": "Izena",
+  "booking.contact_phone": "Telefonoa",
+  "booking.notes": "Oharrak",
+  "booking.table": "Mahaia",
+  "booking.table_none": "Mahairik gabe",
+  "booking.table_off_layout": "{table} ez dago «{layout}» planoan.",
+  "booking.table_off_layout_unlabelled": "Mahai hori ez dago «{layout}» planoan.",
+  "booking.combobox_search": "Bilatu",
+  "booking.combobox_no_results": "Ez dago emaitzarik",
+  "booking.seat": "Eseri",
+  "booking.confirm_seat": "Berretsi mahaia",
+  "booking.complete": "Amaitu",
+  "booking.no_show": "Ez da agertu",
+  "booking.cancel": "Utzi bertan behera",
+  "booking.cancel_booking": "Utzi erreserba bertan behera",
+  "booking.date_required": "Idatzi data",
+  "booking.time_required": "Idatzi ordua",
+  "booking.name_required": "Idatzi izena",
+  "payment.record": "Erregistratu ordainketa bat",
+  "payment.record_action": "Erregistratu ordainketa",
+  "payment.amount": "Zenbatekoa",
+  "payment.received_on": "Jasotze-data",
+  "payment.guests_one": "{count} mahaikide",
+  "payment.guests_other": "{count} mahaikide",
+  "payment.purpose": "Ordainketa mota",
+  "payment.purpose_required": "Aukeratu ordainketa mota.",
+  "payment.email": "Posta elektronikoa",
+  "payment.email_heading_full": "Bidali {number} faktura osoa posta elektronikoz",
+  "payment.email_heading_ticket": "Bidali {number} tiketa posta elektronikoz",
+  "payment.email_address": "Bezeroaren helbide elektronikoa",
+  "payment.email_invalid": "Idatzi helbide elektroniko bat, adibidez izena@example.com.",
+  "payment.email_send": "Bidali",
+  "payment.amount_required": "Idatzi jasotako zenbatekoa.",
+  "payment.amount_invalid": "Zenbatekoak zerotik gorakoa izan behar du.",
+  "payment.received_on_required": "Idatzi dirua jaso zen eguna.",
+  "payment.received_on_future": "Data gaurkoa baino geroagokoa da.",
+  "payment.over_limit": "Ordainketa honek tiketaren muga gainditzen du ({limit}).",
+  "payment.already_recorded": "Ordainketa hau beste datu batzuekin erregistratu da dagoeneko.",
+  "payment.full_instead": "Faktura osoa horren ordez",
+  "payment.receipt_instead": "Tiketa horren ordez",
+  "payment.print_receipt": "Inprimatu tiketa",
+  "payment.email_receipt": "Bidali tiketa posta elektronikoz",
+  "payment.print_invoice": "Inprimatu faktura",
+  "payment.email_invoice": "Bidali faktura posta elektronikoz",
+  "payment.receipt_printer": "Tiket-inprimagailua",
+  "payment.invoice_printer": "Inprimagailua",
+  "payment.receipt_address": "Tiketa jasotzeko helbide elektronikoa",
+  "payment.invoice_address": "Faktura jasotzeko helbide elektronikoa",
+  "payment.printer_required": "Ez da inprimagailurik aukeratu.",
+  "payment.printer_unavailable": "Inprimagailu hori ez dago erabilgarri.",
+  "payment.receipt_email_unavailable": "Ezin da tiketa posta elektronikoz bidali.",
+  "payment.invoice_email_unavailable": "Ezin da faktura posta elektronikoz bidali.",
+  "payment.receipt_no_way": "Ezin da tiketa inprimatu edo posta elektronikoz bidali.",
+  "payment.invoice_no_way": "Ezin da faktura inprimatu edo posta elektronikoz bidali.",
+  "payment.ways_changed":
+    "Ez da ordainketa erregistratu, inprimagailuak edo posta elektronikoa aldatu direlako.",
+  "payment.printers_load_failed": "Ezin izan dira inprimagailuak kargatu.",
+  "invoice.tax_id": "Bezeroaren IFZ, AIZ edo IFK",
+  "invoice.document_number": "Agiriaren zenbakia",
+  "invoice.identifier_type": "Identifikatzaile mota",
+  "invoice.identifier_country": "Herrialde jaulkitzailea",
+  "invoice.identifier.tax-number": "Espainiako IFZ",
+  "invoice.identifier.vat-number": "BEZ zenbakia",
+  "invoice.identifier.passport": "Pasaportea",
+  "invoice.identifier.residence-country-id": "Bizilekuko herrialdeko nortasun-agiria",
+  "invoice.identifier.residence-certificate": "Bizileku-ziurtagiria",
+  "invoice.identifier.other-document": "Beste agiri bat",
+  "invoice.legal_name": "Bezeroaren legezko izena",
+  "invoice.country": "Bezeroaren herrialdea",
+  "invoice.address_lookup.unavailable": "Ezin izan da helbide hori bete.",
+  "invoice.address_lookup.other_country": "Helbide hori ez dago herrialde honetan: {country}.",
+  "invoice.street_address": "Bezeroaren kalea eta zenbakia",
+  "invoice.postal_code": "Bezeroaren posta-kodea",
+  "invoice.locality": "Bezeroaren udalerria",
+  "invoice.province": "Bezeroaren probintzia",
+  "invoice.identifier_required":
+    "Faktura osoak identifikatzailea behar du. Idatzi Espainiako IFZ edo aukeratu agiri mota eta herrialde jaulkitzailea eta idatzi agiriaren zenbakia.",
+  "invoice.tax_id_invalid": "Idatzi baliozko Espainiako IFZ bat.",
+  "invoice.document_number_invalid":
+    "Idatzi agiriaren zenbakia ageri den bezala, gehienez 20 karaktererekin.",
+  "invoice.document_type_invalid":
+    "Aukeratu herrialde jaulkitzailearentzat onartutako agiri mota bat. Espainiaren kasuan pasaportea onartzen da.",
+  "invoice.document_country_required": "Aukeratu agiria jaulki duen herrialdea.",
+  "invoice.country_required": "Aukeratu helbidearen herrialdea.",
+  "invoice.name_required": "Idatzi bezeroaren legezko izen osoa.",
+  "invoice.street_address_required": "Idatzi bezeroaren kalea eta zenbakia.",
+  "invoice.postal_code_invalid": "Idatzi Espainiako bost zifrako posta-kode bat.",
+  "invoice.locality_required": "Idatzi bezeroaren udalerria.",
+  "invoice.locality_comma": "Kendu koma udalerriaren izenetik.",
+  "invoice.province_required": "Idatzi bezeroaren probintzia.",
+  "invoice.province_comma": "Kendu koma probintziaren izenetik.",
+  "payment.no_show_heading": "Adierazi {name} ez dela agertu?",
+  "payment.cancel_heading": "Bertan behera utzi bezero honen erreserba ({name})?",
+  "payment.paid_deposit": "{name} bezeroak {amount} ordaindu ditu berme gisa.",
+  "payment.paid_advance": "{name} bezeroak {amount} ordaindu ditu aldez aurretik.",
+  "payment.paid_mixed": "{name} bezeroak {amount} ordaindu ditu.",
+  "payment.paid_deposit_left":
+    "{name} bezeroak {paid} ordaindu ditu berme gisa. {left} geratzen dira.",
+  "payment.paid_advance_left":
+    "{name} bezeroak {paid} ordaindu ditu aldez aurretik. {left} geratzen dira.",
+  "payment.paid_mixed_left": "{name} bezeroak {paid} ordaindu ditu. {left} geratzen dira.",
+  "payment.quiet_emailed_ticket": "Tiket zuzendua posta elektronikoz bidaliko zaio bezeroari.",
+  "payment.quiet_emailed_full": "Faktura zuzendua posta elektronikoz bidaliko zaio bezeroari.",
+  "payment.quiet_emailed_both":
+    "Tiket zuzendua eta faktura zuzendua posta elektronikoz bidaliko zaizkio bezeroari.",
+  "payment.quiet_emailed_ticket_shared":
+    "Tiket zuzendu bat posta elektronikoz bidaliko zaio bezeroari.",
+  "payment.quiet_emailed_full_shared":
+    "Faktura zuzendu bat posta elektronikoz bidaliko zaio bezeroari.",
+  "payment.quiet_emailed_both_shared":
+    "Tiket zuzendu bat eta faktura zuzendu bat posta elektronikoz bidaliko zaizkio bezeroari.",
+  "payment.quiet_emailed_both_shared_ticket":
+    "Tiket zuzendu bat eta faktura zuzendua posta elektronikoz bidaliko zaizkio bezeroari.",
+  "payment.quiet_emailed_both_shared_full":
+    "Tiket zuzendua eta faktura zuzendu bat posta elektronikoz bidaliko zaizkio bezeroari.",
+  "payment.quiet_prints_ticket": "Tiket zuzendua hemen inprimatuko da: {printer}.",
+  "payment.quiet_prints_full": "Faktura zuzendua hemen inprimatuko da: {printer}.",
+  "payment.quiet_prints_ticket_shared": "Tiket zuzendu bat hemen inprimatuko da: {printer}.",
+  "payment.quiet_prints_full_shared": "Faktura zuzendu bat hemen inprimatuko da: {printer}.",
+  "payment.keep": "Mantendu {amount}",
+  "payment.cash_refund": "Itzuli {amount} eskudirutan",
+  "payment.refund": "Itzuli",
+  "payment.refund_item_deposit": "Itzuli bermea ({amount})",
+  "payment.refund_item_advance": "Itzuli aurrerakina ({amount})",
+  "payment.refund_heading_deposit": "Itzuli bermea",
+  "payment.refund_heading_advance": "Itzuli aurrerakina",
+  "payment.refund_to": "Itzuli {left} bezero honi: {name}.",
+  "payment.not_sent": "{documents} ({name}): bidali gabe",
+  "payment.not_sent_ticket": "{number} tiket zuzendua",
+  "payment.not_sent_full": "{number} faktura zuzendua",
+  "payment.receipt_delivery_active": "Tiketa dagoeneko bidaltzeko zain dago.",
+  "action.cancel": "Utzi",
+  "action.back": "Atzera",
+  "action.save": "Gorde",
+  "action.edit": "Editatu",
+  "action.close": "Itxi",
+};
+
 const ca = {
   ...bookingPaymentWords.ca,
   "nav.bookings": "Reserves",
@@ -672,13 +831,21 @@ const valencia = {
   "action.back": "Arrere",
 } satisfies Partial<Record<keyof typeof en, string>>;
 
-export const BOOKINGS_STRINGS = { en, es, "gl-ES": gl, "ca-ES": ca, "ca-ES-valencia": valencia };
+export const BOOKINGS_STRINGS = {
+  en,
+  es,
+  "eu-ES": eu,
+  "gl-ES": gl,
+  "ca-ES": ca,
+  "ca-ES-valencia": valencia,
+};
 
 export const BOOKINGS_CODE_MESSAGES: Record<
   string,
   { en: string; es: string; "gl-ES": string } & RegionalStaffText
 > = {
   "booking.not_found": {
+    "eu-ES": "Ezin izan da erreserba hori aurkitu.",
     en: "That booking could not be found.",
     es: "No se ha encontrado esa reserva.",
     "ca-ES": "No s’ha trobat aquesta reserva.",
@@ -686,12 +853,15 @@ export const BOOKINGS_CODE_MESSAGES: Record<
     "gl-ES": "Non se atopou esa reserva.",
   },
   "booking.invalid": {
+    "eu-ES": "Mahaikide kopurua edo harremanetarako izena ez da baliozkoa.",
     en: "Check the party size, from 1 to 999, and the contact name",
     es: "Revisa el número de comensales, de 1 a 999, y el nombre de contacto",
     "ca-ES": "El nombre de comensals o el nom de contacte no són vàlids.",
     "gl-ES": "O número de comensais ou o nome de contacto non son válidos.",
   },
   "booking.invalid_transition": {
+    "eu-ES":
+      "Erreserbaren egoera aldatu da orria irekita zegoen bitartean. Ezin izan da aldaketa egin.",
     en: "This booking's status changed while this page was open, so that change can't be made.",
     es: "El estado de esta reserva ha cambiado mientras esta página estaba abierta, así que no se puede hacer ese cambio.",
     "ca-ES":
@@ -700,6 +870,7 @@ export const BOOKINGS_CODE_MESSAGES: Record<
       "O estado da reserva cambiou mentres a páxina estaba aberta. Non se puido facer o cambio.",
   },
   "booking.payments_changed": {
+    "eu-ES": "Erreserbaren ordainketak aldatu dira erakutsi zirenetik. Ezin izan da aldaketa egin.",
     en: "This booking's payments changed after they were shown, so that change can't be made.",
     es: "Los pagos de esta reserva han cambiado desde que se mostraron, así que no se puede hacer ese cambio.",
     "ca-ES":
@@ -710,6 +881,7 @@ export const BOOKINGS_CODE_MESSAGES: Record<
       "Os pagamentos desta reserva cambiaron despois de mostrarse. Non se puido facer o cambio.",
   },
   "advance.not_waiting": {
+    "eu-ES": "Ordainketa hau dagoeneko erabili, mantendu edo itzuli da.",
     en: "This payment has already been used, kept or refunded.",
     es: "Este pago ya se ha usado, retenido o devuelto.",
     "ca-ES": "Aquest pagament ja s’ha fet servir, retingut o retornat.",
@@ -717,6 +889,7 @@ export const BOOKINGS_CODE_MESSAGES: Record<
     "gl-ES": "Este pagamento xa foi usado, retido ou devolto.",
   },
   "booking.table_required": {
+    "eu-ES": "Ez dago mahairik erreserba honetako mahaikideak esertzeko.",
     en: "There is no table to seat this booking.",
     es: "No hay ninguna mesa para sentar esta reserva.",
     "ca-ES": "No hi ha cap taula per als comensals d’aquesta reserva.",
@@ -724,12 +897,14 @@ export const BOOKINGS_CODE_MESSAGES: Record<
     "gl-ES": "Falta a mesa para sentar os comensais desta reserva.",
   },
   "booking.party_invalid": {
+    "eu-ES": "Mahaikide kopuruak 1etik 999ra arteko zenbaki osoa izan behar du.",
     en: "Party size must be a whole number from 1 to 999",
     es: "Los comensales deben ser un número entero de 1 a 999",
     "ca-ES": "El nombre de comensals ha de ser un enter entre 1 i 999.",
     "gl-ES": "O número de comensais debe ser un enteiro entre 1 e 999.",
   },
   "table.not_found": {
+    "eu-ES": "Mahai hori jada ez da existitzen.",
     en: "That table no longer exists",
     es: "Esa mesa ya no existe",
     "ca-ES": "Aquesta taula ja no existeix",
@@ -737,6 +912,7 @@ export const BOOKINGS_CODE_MESSAGES: Record<
     "gl-ES": "Esa mesa xa non existe.",
   },
   "table.booked": {
+    "eu-ES": "Mahai honek erreserbak ditu.",
     en: "This table has bookings.",
     es: "Esta mesa tiene reservas.",
     "ca-ES": "Aquesta taula té una reserva pròxima.",
@@ -744,12 +920,14 @@ export const BOOKINGS_CODE_MESSAGES: Record<
     "gl-ES": "Esta mesa ten unha reserva próxima.",
   },
   "invoice.recipient_invalid": {
+    "eu-ES": "Bezeroaren fakturazio-datuak ez dira baliozkoak.",
     en: "The customer's invoice details are invalid.",
     es: "Los datos de facturación del cliente no son válidos.",
     "ca-ES": "Les dades de facturació del client no són vàlides.",
     "gl-ES": "Os datos de facturación do cliente non son válidos.",
   },
   "fiscal.taxpayer_domicile_missing": {
+    "eu-ES": "Negozioaren zerga-helbidea falta da eta ezin da faktura osorik jaulki edo zuzendu.",
     en: "The business's registered address is missing, so a full invoice cannot be issued or corrected.",
     es: "Falta el domicilio fiscal del negocio, así que no se puede emitir ni rectificar una factura completa.",
     "ca-ES":
@@ -766,30 +944,53 @@ export type BookingsKey = keyof typeof en;
 
 export const t = makeT<BookingsKey>();
 
-/** `t` with each `{name}` in the text replaced by its value. */
 export function tf(key: keyof typeof en, values: Record<string, string>, locale?: string): string {
   return t(key, locale).replace(/\{(\w+)\}/g, (whole, name: string) => values[name] ?? whole);
 }
 
 // The Spanish agrees in the feminine, with "reserva".
 const BOOKING_STATUS_NAMES: NameTable = {
-  booked: { en: "Booked", es: "Reservada", "ca-ES": "Reservada", "gl-ES": "Reservada" },
-  seated: { en: "Seated", es: "Sentada", "ca-ES": "A taula", "gl-ES": "Sentada" },
-  completed: { en: "Completed", es: "Completada", "ca-ES": "Completada", "gl-ES": "Completada" },
+  booked: {
+    "eu-ES": "Erreserbatuta",
+    en: "Booked",
+    es: "Reservada",
+    "ca-ES": "Reservada",
+    "gl-ES": "Reservada",
+  },
+  seated: {
+    "eu-ES": "Mahaian",
+    en: "Seated",
+    es: "Sentada",
+    "ca-ES": "A taula",
+    "gl-ES": "Sentada",
+  },
+  completed: {
+    "eu-ES": "Amaituta",
+    en: "Completed",
+    es: "Completada",
+    "ca-ES": "Completada",
+    "gl-ES": "Completada",
+  },
   no_show: {
+    "eu-ES": "Ez da agertu",
     en: "No-show",
     es: "No presentada",
     "ca-ES": "No s’ha presentat",
     "gl-ES": "Non se presentou",
   },
-  cancelled: { en: "Cancelled", es: "Cancelada", "ca-ES": "Cancel·lada", "gl-ES": "Cancelada" },
+  cancelled: {
+    "eu-ES": "Bertan behera utzita",
+    en: "Cancelled",
+    es: "Cancelada",
+    "ca-ES": "Cancel·lada",
+    "gl-ES": "Cancelada",
+  },
 };
 
 export function bookingStatusName(value: string, locale: string = currentLocale()): string {
   return resolveNameTable(BOOKING_STATUS_NAMES, value, locale);
 }
 
-/** A booking's party, such as "4 guests". */
 export function guestsText({ partySize }: { partySize: number }): string {
   return partySize === 1
     ? t("booking.one_guest")

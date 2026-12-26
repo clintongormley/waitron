@@ -22,7 +22,12 @@ export function clockChangeConflictText(refusal: Refusal): string | undefined {
     first.date !== undefined
       ? formatDayAndMonth(first.date)
       : weekday &&
-        pickLocale({ en: weekday, es: weekday.toLowerCase(), "gl-ES": weekday.toLowerCase() });
+        pickLocale({
+          en: weekday,
+          es: weekday.toLowerCase(),
+          "gl-ES": weekday.toLowerCase(),
+          "eu-ES": weekday.toLowerCase(),
+        });
   return format("hours.clock_change_conflict", {
     range: [
       first.specialDayName ?? first.seasonName,
