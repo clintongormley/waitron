@@ -4426,3 +4426,88 @@ it("reserves a kept card tip until retry confirms the payout in Find a bill", as
   expect(callsFor((await onlyRefundOf(card.id)).id)).toHaveLength(1);
   expect(fiscalRecordCount(venue, tabId)).toBe(0);
 });
+
+it.each(["named", "none"])(
+  "pays a split till overpayment once from %s after reassignment",
+  async (choice) => {
+    const { tabId: billId } = await seatedWith(venue, "Croquettes", "Croquettes");
+    const a = await pay(billId, "card", "8.00");
+    const b = await pay(billId, "card", "6.00");
+    await pay(billId, "card", "5.00");
+    expect((await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 1)).status).toBe(200);
+    const device = eq(devices.id, venue.deviceId);
+    const [row] = await venue.db.select().from(devices).where(device);
+    const printerId = row!.cashDrawerPrinterId!;
+    const submissionId = randomUUID();
+    const submit = (drawer: string) =>
+      send(
+        venue.app,
+        venue.cookie,
+        "POST",
+        `/api/working-orders/${billId}/payments/${a.id}/refunds`,
+        {
+          submissionId,
+          overpaid: true,
+          appliedAmount: "9.00",
+          tipAmount: "0.00",
+          reason: REASON,
+          drawer,
+          split: true,
+          cashInstead: true,
+          override: { personId: venue.adminId, pin: "1234" },
+        },
+      );
+    const selected = choice === "none" ? choice : printerId;
+    const opens = await venue.db.$count(drawerOpens);
+    const jobs = () => venue.db.$count(printJobs, eq(printJobs.kind, "drawer"));
+    const before = await jobs();
+    expect(await submit(selected)).toMatchObject({ json: { code: "drawer.assignment_changed" } });
+    await venue.db.update(devices).set({ cashDrawerPrinterId: null }).where(device);
+    try {
+      expect(await submit(randomUUID())).toMatchObject({
+        json: { code: "drawer.assignment_changed" },
+      });
+      expect(await submit(selected)).toMatchObject({
+        status: 200,
+        json: { balance: { overpaid: "0.00" } },
+      });
+    } finally {
+      await venue.db.update(devices).set({ cashDrawerPrinterId: printerId }).where(device);
+    }
+    expect(await submit(selected)).toMatchObject({ status: 200, json: { replayed: true } });
+    expect(await submit(choice === "none" ? printerId : "none")).toMatchObject({
+      json: { code: "submission.id_reused" },
+    });
+    for (const [payment, amount] of [
+      [a, -800],
+      [b, -100],
+    ] as const) {
+      const paid = await onlyRefundOf(payment.id);
+      expect(paid).toMatchObject({ method: "cash", deviceId: venue.deviceId });
+      expect(
+        await venue.db.select().from(drawerEntries).where(eq(drawerEntries.refundId, paid.id)),
+      ).toMatchObject(choice === "none" ? [] : [{ printerId, amount }]);
+      expect(providerRefundsOf(payment.id)).toEqual([]);
+    }
+    expect(await venue.db.$count(drawerOpens)).toBe(opens + Number(choice === "named"));
+    expect(await jobs()).toBe(before + Number(choice === "named"));
+  },
+);
+
+it("requires a source for an unassigned till's cash payment refund", async () => {
+  const billId = await bill("Octopus");
+  const cash = await pay(billId, "cash", "10.00");
+  const device = eq(devices.id, venue.deviceId);
+  const [row] = await venue.db.select().from(devices).where(device);
+  await venue.db.update(devices).set({ cashDrawerPrinterId: null }).where(device);
+  try {
+    const { answer } = await refund(billId, cash.id, { applied: "5.00" });
+    expect(answer).toMatchObject({ json: { code: "drawer.assignment_changed" } });
+    expect(await refundRowsOf(cash.id)).toEqual([]);
+  } finally {
+    await venue.db
+      .update(devices)
+      .set({ cashDrawerPrinterId: row!.cashDrawerPrinterId })
+      .where(device);
+  }
+});

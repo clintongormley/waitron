@@ -139,23 +139,9 @@ export function mountOrderMoneyApi(app: Hono, deps: OrdersApiDeps, log: Logger):
       const body = asObject(await readRawJsonBody<unknown>(c));
       const refund = parseRefund(body);
       if (body.drawer !== undefined) {
-        if (typeof body.drawer !== "string") throw invalid("drawer");
         const balanceSeen = optionalMoney(body.balanceSeen, "balanceSeen");
         if (balanceSeen === undefined) throw invalid("balanceSeen");
         refund.balanceSeen = balanceSeen;
-        refund.drawer = body.drawer;
-      }
-      if (body.split !== undefined) {
-        if (
-          body.split !== true ||
-          refund.drawer === undefined ||
-          refund.manualConfirmed ||
-          (refund.keptTip
-            ? refund.overpaid || Number(refund.appliedAmount)
-            : !refund.overpaid || Number(refund.tipAmount))
-        )
-          throw invalid("split");
-        refund.split = true;
       }
       const personId = await withTransaction(deps.db, (tx) =>
         visibleOrderPerson(deps.cfg.nodeId, tx, sessionId, id),

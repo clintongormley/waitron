@@ -52,6 +52,7 @@ import { invoiceEmailAvailableFor, isEmailDelivery } from "./invoice-choice-deli
 import { itemsOnFullDisk } from "./pay-for-items-full-disk.js";
 import { itemsInvoiceDelivery, parseItemsInvoice } from "./pay-for-items-invoice.js";
 import {
+  parseRefundSource,
   readRefundPayment,
   refundPayment,
   refundProvidersOf,
@@ -313,7 +314,7 @@ export function parseRefund(body: Record<string, unknown>): BillRefundRequest {
     throw invalid("cashInstead");
   if (body.keptTip !== undefined && body.keptTip !== true) throw invalid("keptTip");
   if (body.overpaid !== undefined && body.overpaid !== true) throw invalid("overpaid");
-  return {
+  return parseRefundSource(body, {
     submissionId,
     appliedAmount,
     tipAmount,
@@ -323,7 +324,7 @@ export function parseRefund(body: Record<string, unknown>): BillRefundRequest {
     ...(body.cashInstead === true ? { cashInstead: true } : {}),
     ...(body.keptTip === true ? { keptTip: true } : {}),
     ...(body.overpaid === true ? { overpaid: true } : {}),
-  };
+  });
 }
 
 /** The reader a card is charged on: the one the body names, else the device's own. */
@@ -960,9 +961,14 @@ export function mountBillPaymentsApi(
       const paymentId = c.req.param("paymentId");
       const body = asObject(await readRawJsonBody<unknown>(c));
       const paid = await readRefundPayment(deps.db, id, paymentId);
-      assertTakesTender(session.device, body.cashInstead === true ? "cash" : refundTender(paid));
+      const tender = body.cashInstead === true ? "cash" : refundTender(paid);
+      assertTakesTender(session.device, tender);
       await assertRequestDevice(deps, c, session);
       const refund = parseRefund(body);
+      const canChoose = tender === "cash" && profileAllows(session.device, "open-cash-drawer");
+      if (canChoose && !refund.cashInstead) refund.requireDrawer = true;
+      if (refund.drawer !== undefined && !canChoose)
+        throw new AppError("drawer.assignment_changed", {});
       const saleCfg = {
         ...sendingCfg(cfg, c, session.device),
         ...parseRefundReceiptWay(id, body.receipt),
