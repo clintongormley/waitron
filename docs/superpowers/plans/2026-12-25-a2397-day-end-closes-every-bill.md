@@ -235,10 +235,12 @@ files:
 - apps/server/src/bill-overpaid*.ts
 - apps/server/src/bill-refunds*.ts
 - apps/server/src/bill-reopen-change*.ts
+- apps/server/src/bill-reopen-close.ts
 - apps/server/src/close-of-day*.ts
 - apps/server/src/closed-bill-money.ts
 - apps/server/src/correction-payments.ts
 - apps/server/src/day-close-finish.ts
+- apps/server/src/errors.ts
 - apps/server/src/give-back-read.ts
 - apps/server/src/overpaid-bills*.ts
 - apps/server/src/party-bill-reopen.ts
@@ -259,8 +261,11 @@ files:
 - packages/core/src/record-correction*.ts
 - packages/ui/src/bill-money/balance*.ts
 - docs/backlog/fiscal.md
+- docs/backlog/till.md
+- docs/developers/design-system.md
 - docs/superpowers/plans/2026-11-19-adviser-advances.md
 - docs/superpowers/plans/2026-12-08-f-overpaid-advance-correction.md
+- docs/superpowers/plans/2026-12-08-one-refund-window.md
 - docs/superpowers/plans/2026-12-25-a2397-day-end-closes-every-bill.md
 ```
 

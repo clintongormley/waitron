@@ -946,6 +946,7 @@ receipt or a correction of it, "the receipt" below means the invoice that versio
   latest version's deduction rows by the advance sale they name; they are never new lines. A
   reopening does not change them: a close that would leave the bill below its advances refuses
   `bill.below_advance` until lane F's PR 3 builds the advance's own correction (spec §2.5).
+  _26 December 2026 (A2397): the day close now closes it._
 - **Set menus, free items, part quantities.** Matched as today's cancellation value matches them,
   reusing its readers rather than a second pairing: `readBillFiling` and `pairFiling`
   (`apps/server/src/cancellation-refund-value.ts`), `apps/server/src/printed-set-menu-parts.ts` for a set menu's

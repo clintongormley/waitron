@@ -1355,7 +1355,8 @@ refused (`sale.correction_breakdown_invalid`)._
   refused for it and **Refund** needs the bill reopened first, until A2397's pull request 3a offers both
   for the whole extra (owner, 26 December 2026, 13:18). An advance cut to nothing can be taken
   off again: whole at any close, and in part only by the day close, where the bill then comes to exactly
-  0.00._
+  0.00. Not every bill of a few cents closes: four Sides discounted to 0.16 in all, with an advance of 0.08,
+  reopened and cut by 0.12, stay open every night (`sale.correction_breakdown_invalid`)._
 
 **A finished day's figures stay as written (A2458; owner, 26 December: "each report should be immutable once
 written").** The daily report uses the day a thing is reported, and the bill's own list shows when it happened. The
