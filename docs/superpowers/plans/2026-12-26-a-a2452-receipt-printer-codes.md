@@ -67,17 +67,17 @@ Drawn: `~/waitron-campaign-p/designs/a2452/builder-notes.md`. Approved 13:44; la
 **Questions only the owner can answer:** none.
 ## Land-check for printing codes on receipt printers
 Land-check:
-product: 200-330
-tests: 260-430
+product: 350-460
+tests: 430-580
 files:
 - apps/dashboard/src/dashboard-app.search-modules.test.ts
 - apps/dashboard/src/i18n/strings.ts
 - apps/dashboard/src/i18n/strings/table-codes*.ts
-- apps/dashboard/src/screens/table-codes-*
 - apps/dashboard/src/screens/ways-to-order.test.ts
 - apps/dashboard/src/widgets/count-text.ts
 - apps/dashboard/src/widgets/equipment-qr-label*
-- apps/dashboard/src/widgets/menu-button-styles.ts
+- apps/dashboard/src/widgets/printer-menu.ts
+- apps/dashboard/src/screens/table-codes-*
 - apps/server/src/equipment-label*.ts
 - apps/server/src/table-label*.ts
 - .claude/rules/hardware.md
@@ -88,6 +88,12 @@ files:
 - apps/server/src/i18n/table-label*.ts
 - apps/server/src/management-*floor-*.ts
 - docs/superpowers/*
+- docs/backlog/payments.md
+- docs/developers/conventions-ui.md
+- deploy/third-party/README.md
+- deploy/third-party/noto-sans/README.md
+- apps/server/src/print-job-preview.ts
+- apps/server/src/testing/decode-ticket.ts
 - packages/dashboard-kit/src/contract.ts
 - packages/venue-service/src/dashboard/client.ts
 - packages/venue-service/src/dashboard/strings.ts
