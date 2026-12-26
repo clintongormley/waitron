@@ -1,10 +1,15 @@
 import { ensureToday } from "./floor-today-store.js";
-import { approvalTables, closeEndedOrders, recentTableOrders } from "./guest-approval.js";
+import {
+  awaitingReview,
+  approvalTables,
+  closeEndedOrders,
+  recentTableOrders,
+} from "./guest-approval.js";
 import { TABLE_APPROVAL_SETTINGS } from "@waitron/venue-service";
 import { refuseOverSimplifiedLimit } from "@waitron/core";
 import { seatGuests } from "./guest-seat.js";
 import { totalBeforeEdit, refuseOrderOverSimplifiedLimit } from "./stored-order-lines.js";
-import { inArray, and, eq, isNotNull, isNull, or } from "drizzle-orm";
+import { inArray, and, eq, isNull, or } from "drizzle-orm";
 import { refreshSharedWarnings } from "./kitchen-allergy.js";
 import { listCourses } from "./kitchen.js";
 import { readCurrentOrders, readGroups } from "./order-group-reads.js";
@@ -356,7 +361,7 @@ export function placeTableOrder(
           .where(
             and(
               inArray(guestTableOrders.tableId, approvalTables(tableId)),
-              or(isNotNull(guestTableOrders.pending), eq(guestTableOrders.reason, "declined")),
+              or(awaitingReview(), eq(guestTableOrders.reason, "declined")),
             ),
           )
           .get();
@@ -403,7 +408,7 @@ export function acceptTableOrder(
         eq(guestTableOrders.tableId, tableId),
       );
       const row = await tx.select().from(guestTableOrders).where(key).get();
-      if (!row?.pending) refuse(409, "order.not_waiting", {});
+      if (!row?.pending || row.pending.payBy !== undefined) refuse(409, "order.not_waiting", {});
       const { visit, body, partyId } = row.pending;
       const pass = await visitPass(tx, deps.ring, visit);
       const at = deps.now();
@@ -551,7 +556,7 @@ export function declineTableOrder(tx: Transaction, tableId: string, submissionId
         and(
           eq(guestTableOrders.tableId, tableId),
           eq(guestTableOrders.submissionId, submissionId),
-          isNotNull(guestTableOrders.pending),
+          awaitingReview(),
         ),
       )
       .returning({ id: guestTableOrders.submissionId });

@@ -4,6 +4,11 @@ import { endedGuestVisit } from "./guest-visit.js";
 import { diningTables, floorZones, guestTableOrders, type Transaction } from "@waitron/db";
 import { sql, inArray, and, eq, or, isNotNull } from "drizzle-orm";
 
+export function awaitingReview() {
+  const { pending } = guestTableOrders;
+  return and(isNotNull(pending), sql`${pending} ->> '$.payBy' is null`);
+}
+
 export function recentTableOrders(tx: Transaction, tableId: string, at: Date) {
   const cutoff = new Date(at.getTime() - 600000).toISOString();
   return tx.get<{ dishes: number; cents: number }>(sql`
@@ -91,7 +96,7 @@ export async function waitingTables(tx: Transaction, device: DeviceBinding, now:
     .from(guestTableOrders)
     .innerJoin(diningTables, eq(diningTables.id, guestTableOrders.tableId))
     .innerJoin(floorZones, eq(floorZones.id, diningTables.zoneId))
-    .where(and(isNotNull(guestTableOrders.pending), eq(floorZones.orderDeviceId, device.deviceId)))
+    .where(and(awaitingReview(), eq(floorZones.orderDeviceId, device.deviceId)))
     .orderBy(sql`${guestTableOrders}.rowid`);
   if (!rows.length) return [];
   const { selectedZoneIds } = await VENUE_SERVICE.readDeviceZoneSelection(tx, device.deviceId);
@@ -125,7 +130,7 @@ export async function tableGuestOrders(tx: Transaction, at: Date, deviceId?: str
     .from(orders)
     .innerJoin(diningTables, eq(diningTables.id, orders.tableId))
     .innerJoin(floorZones, eq(floorZones.id, diningTables.zoneId))
-    .where(or(isNotNull(orders.pending), eq(orders.reason, "declined")))
+    .where(or(awaitingReview(), eq(orders.reason, "declined")))
     .orderBy(sql`${orders}.rowid`);
   const selected =
     deviceId && rows.length

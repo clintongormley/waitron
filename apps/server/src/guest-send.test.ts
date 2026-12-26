@@ -2030,6 +2030,20 @@ it.each([true, false])(
   },
 );
 
+it("keeps an accepted order awaiting payment out of Review and lets another phone order", async () => {
+  const { seat, id, deps, send } = await heldAtSeat();
+  const [order] = await db.select().from(guestTableOrders);
+  const pending = { ...order!.pending!, payBy: "2026-12-23T12:10:00.000Z" };
+  await db.update(guestTableOrders).set({ pending }).where(eq(guestTableOrders.submissionId, id));
+
+  expect(await inTx((tx) => tableGuestOrders(tx, at))).toEqual([]);
+  const closed = { error: { code: "order.not_waiting" } };
+  expect(await accept(deps, seat.tableId, id)).toMatchObject(closed);
+  expect(await inTx((tx) => declineTableOrder(tx, seat.tableId, id))).toMatchObject(closed);
+  const other = await scan(seat.tableId);
+  expect(await send(other.pass, randomUUID())).toHaveProperty("state", "waiting");
+});
+
 it("shares the wait and decline across a seated party's tables", async () => {
   const { seat, id, other, send } = await heldAtSeat();
   await db.insert(partyTables).values({ partyId: seat.partyId, tableId: other.id });
