@@ -17,6 +17,7 @@ import { markDelivered, saleOf } from "./testing/full-invoice-give-back.js";
 import { placedIssuedBill, provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
 import { seedReissuedReceipt } from "./testing/reissued-receipt.js";
 import { payByCard, payInCash, printed } from "./testing/split-after-print-fixture.js";
+import { TORTE } from "./testing/venue-dessert.js";
 
 const suite = useVenueDb({ ...CUSTOMER_SEARCH_VENUE, timeoutMs: 60_000 });
 const MARTA = { name: "Marta Ruiz", phone: "612 345 678", email: "marta@example.org" };
@@ -78,7 +79,7 @@ const book = (values: Partial<typeof bookings.$inferInsert> = {}) =>
 
 /** Marta's booking, on the bill it was seated as. */
 async function seated(tabId: string, notes?: string) {
-  const { tableId } = await seatedWith(venue, "Tarta");
+  const { tableId } = await seatedWith(venue, TORTE);
   return { tableId, bookingId: await book({ status: "seated", tabId, tableId, notes }) };
 }
 
@@ -114,7 +115,7 @@ async function receiptTo(recipient: string) {
 
 /** A card payment on `orderId` as the guest's own page saves one. */
 async function paidOnline(orderId: string, receiptEmail: string, amount = 500) {
-  const table = await seatedWith(venue, "Tarta");
+  const table = await seatedWith(venue, TORTE);
   const like = await payByCard(venue, table.tabId, "5.00");
   await inTx(venue, async (tx) => {
     const id = randomUUID();
@@ -199,7 +200,7 @@ describe("the rows it is asked with", () => {
 
 describe("what the file holds", () => {
   it("holds a booking with its notes and payments", async () => {
-    const { tableId } = await seatedWith(venue, "Tarta");
+    const { tableId } = await seatedWith(venue, TORTE);
     await deposit(await book({ tableId, notes: "Nut allergy" }), tableId);
     const { response, names, customer, readme, leftOut } = await copied(MARTA.phone);
     expect(response.headers.get("cache-control")).toBe("no-store");
@@ -320,7 +321,7 @@ describe("what it leaves out, and tells the page", () => {
   });
 
   it("the receipts Bob was sent for the table Marta booked, printed under her name: his without her, hers without him", async () => {
-    const party = await seatedWith(venue, "Tarta");
+    const party = await seatedWith(venue, TORTE);
     await named(party, MARTA.name);
     const { tabId, tableId } = party;
     // The same name does not make the online guest the one who booked.
@@ -380,7 +381,7 @@ describe("what it leaves out, and tells the page", () => {
   });
 
   it("goes by the name when the row shows a number, and by the name staff gave a table", async () => {
-    const party = await seatedWith(venue, "Tarta");
+    const party = await seatedWith(venue, TORTE);
     await named(party, "Ana");
     await numbered(party.tabId);
     await paidOnline(party.tabId, BOB.email);
