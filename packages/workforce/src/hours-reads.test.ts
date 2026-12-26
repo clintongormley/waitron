@@ -2,12 +2,20 @@ import { setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
 import { sql } from "drizzle-orm";
 import { afterEach, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
-import { departments, type Transaction, newId, withFoldedPersonChanges } from "@waitron/db";
+import {
+  departments,
+  kitchenStations,
+  staffRoles,
+  type Transaction,
+  newId,
+  withFoldedPersonChanges,
+} from "@waitron/db";
 import { seedNode } from "@waitron/db/testing/seed.js";
 import { persons } from "@waitron/identity";
 import { type BusinessDayClock } from "@waitron/shared";
 import { attendanceFixture } from "../test/attendance-fixture.js";
-import { seedAttendanceDay } from "../test/fixtures.js";
+import { shifts } from "./schema/shifts.js";
+import { insertRosterVersion, seedAttendanceDay } from "../test/fixtures.js";
 import * as api from "./index.js";
 import * as attendanceReads from "./attendance-reads.js";
 import * as recordReads from "./record-reads.js";
@@ -1270,4 +1278,70 @@ it("counts both occurrences of an open half hour after midnight on the clock-in 
   ).toBe(60);
   expect(await minutes(new Map([[day, []]]))).toEqual(new Map());
   expect((await minutes(new Map())).get(day)?.get(f.personId)).toBe(300);
+});
+
+it("uses the published rota for an unsaved shift, including prep after midnight and staying late", async () => {
+  const start = await event("clockIn", "2026-01-05T22:00:00Z");
+  await event("clockOut", "2026-01-06T03:00:00Z");
+  await listWorker();
+  await f.run(async (tx) => {
+    await tx.insert(departments).values({ id: "bar", name: "Bar", tradingName: "Bar" });
+    await api.saveTipChoice(tx, "bar", "2026-01-05", {
+      method: "hours",
+      from: "2026-01-05",
+      personIds: [f.personId],
+    });
+    await tx.insert(kitchenStations).values({ id: "prep", name: "Prep" });
+    await tx.insert(staffRoles).values({ id: "cook", name: "Cook" });
+    const rosterVersionId = await insertRosterVersion(tx, {});
+    await tx.run(
+      sql`update roster_versions set status='published', published_at='2026-01-01T00:00:00Z' where id=${rosterVersionId}`,
+    );
+    const common = {
+      rosterVersionId,
+      personId: f.personId,
+      staffRoleId: "cook",
+      startsOffsetMinutes: 60,
+      endsOffsetMinutes: 60,
+    };
+    await tx.insert(shifts).values([
+      {
+        ...common,
+        departmentId: "bar",
+        startsAt: "2026-01-05T23:00:00Z",
+        endsAt: "2026-01-06T00:00:00Z",
+      },
+      {
+        ...common,
+        stationId: "prep",
+        startsAt: "2026-01-06T00:00:00Z",
+        endsAt: "2026-01-06T01:00:00Z",
+      },
+      {
+        ...common,
+        departmentId: "deli",
+        startsAt: "2026-01-06T02:00:00Z",
+        endsAt: "2026-01-06T02:30:00Z",
+      },
+    ]);
+    const count = async (
+      departmentId: string,
+      assignments = new Map<string, { at: number; departments: string[] }[]>(),
+    ) =>
+      (
+        await minutesForDepartment(
+          tx,
+          { start: "2026-01-05", end: "2026-01-06" },
+          clock,
+          null,
+          now,
+          { departmentId, assignments, openings: new Map() },
+        )
+      )
+        .get("2026-01-05")
+        ?.get(f.personId);
+    expect(await count("deli")).toBe(180);
+    expect(await count("bar")).toBe(240);
+    expect(await count("deli", new Map([[start, [{ at: 0, departments: ["deli"] }]]]))).toBe(300);
+  });
 });

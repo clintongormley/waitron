@@ -1,3 +1,5 @@
+import { shiftFor } from "./shift-for.js";
+import { publishedShifts, type PersonShiftRow } from "./schedule-reads.js";
 import { tipMembers } from "./schema/tip-sharing.js";
 import { serviceMomentAt } from "@waitron/venue-service";
 import type { PaidBreakPolicy } from "./ruleset.js";
@@ -288,6 +290,25 @@ export async function readManagerHours(
   };
 }
 
+export function rotaAssignments(
+  shifts: readonly PersonShiftRow[],
+  start: number,
+  listed: string[],
+) {
+  const current = shiftFor(shifts, start);
+  if (!current) return [];
+  return shifts.slice(shifts.indexOf(current)).flatMap((shift) => {
+    const departments = shift.departmentId
+      ? [shift.departmentId]
+      : shift.stationId
+        ? listed
+        : undefined;
+    return departments
+      ? [{ at: shift === current ? 0 : Date.parse(shift.startsAt), departments }]
+      : [];
+  });
+}
+
 interface TipDepartment {
   departmentId: string;
   assignments: ReadonlyMap<string, readonly { at: number; departments: string[] }[]>;
@@ -315,6 +336,20 @@ export async function readTipMinutes(
         or(isNull(tipMembers.until), gt(tipMembers.until, period.start)),
       ),
     );
+  const rota = new Map<string, PersonShiftRow[]>();
+  for (const { personId, shift } of await publishedShifts(
+    tx,
+    {
+      from: window.start,
+      to: window.end,
+    },
+    null,
+  )) {
+    const key = businessDayAt(clock, new Date(shift.startsAt)) + personId;
+    const dayShifts = rota.get(key) ?? [];
+    dayShifts.push(shift);
+    rota.set(key, dayShifts);
+  }
   const totals = new Map<string, Map<string, Map<string, number>>>();
   for (const department of departments) totals.set(department.departmentId, new Map());
   const moments = new Map<number, ReturnType<typeof serviceMomentAt>>();
@@ -331,10 +366,16 @@ export async function readTipMinutes(
       const listed = members
         .filter((m) => m.personId === personId && m.from <= day && (!m.until || day < m.until))
         .map((m) => m.departmentId);
+      const fallback = rotaAssignments(
+        rota.get(day + personId) ?? [],
+        Date.parse(startedAt),
+        listed,
+      );
+      if (fallback[0]?.at !== 0) fallback.unshift({ at: 0, departments: listed });
       for (const department of departments) {
         const { departmentId } = department;
         const days = totals.get(departmentId)!;
-        const changes = department.assignments.get(entryId) ?? [{ at: 0, departments: listed }];
+        const changes = department.assignments.get(entryId) ?? fallback;
         let remaining = credit;
         const ranges = department.openings.get(day);
         let index = 0;

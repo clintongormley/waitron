@@ -1,3 +1,4 @@
+import { shiftFor } from "@waitron/workforce/shift-for";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { formMessage, formMessageStyles } from "@waitron/ui/src/components/wt-form-actions.js";
 import { LitElement, css, html, nothing } from "lit";
@@ -56,20 +57,13 @@ export function renderClockInScreen(
   );
 }
 
-function shiftFor(shifts: readonly MyShift[], now: number): MyShift | undefined {
-  const today = localIsoDate(new Date(now));
-  return (
-    shifts.find((shift) => Date.parse(shift.startsAt) <= now && now < Date.parse(shift.endsAt)) ??
-    shifts.find(
-      (shift) =>
-        now < Date.parse(shift.startsAt) &&
-        storedAttendanceTime(shift.startsAt, shift.startsOffsetMinutes).slice(0, 10) === today,
-    )
-  );
-}
-
 function todayShiftLabel(shifts: readonly MyShift[], now: number): string | undefined {
-  const shift = shiftFor(shifts, now);
+  const today = localIsoDate(new Date(now));
+  const shift = shiftFor(
+    shifts,
+    now,
+    (row) => storedAttendanceTime(row.startsAt, row.startsOffsetMinutes).slice(0, 10) === today,
+  );
   if (!shift) return undefined;
   const start = storedAttendanceTime(shift.startsAt, shift.startsOffsetMinutes);
   const end = storedAttendanceTime(shift.endsAt, shift.endsOffsetMinutes);
