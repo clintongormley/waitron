@@ -553,7 +553,9 @@ describe("BackupSupervisor status, one destination at a time", () => {
     const sup = await supervisor(() => cfg, logs);
     try {
       await sup.reload();
-      await poll(() => (count(logs, "backup.destination_failed", "usb") > 0 ? true : undefined));
+      await poll(() =>
+        count(logs, "backup.destination_failed", "usb") > 0 && !sup.running ? true : undefined,
+      );
 
       holdListingA = true;
       const reading = sup.status();
