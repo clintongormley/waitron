@@ -595,6 +595,7 @@ files:
 - apps/dashboard/src/widgets/count-text.ts
 - apps/server/src/guest-*.test.ts
 - apps/server/src/guest-visit.ts
+- apps/server/src/testing/full-practice.ts
 - apps/server/src/management-api-errors.ts
 - apps/server/src/management-api.floor-plan-sets.test.ts
 - apps/server/src/management-floor-routes.ts

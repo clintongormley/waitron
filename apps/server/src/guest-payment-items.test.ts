@@ -884,7 +884,7 @@ it.each(["the room stops phone orders", "the table's code is replaced"])(
     if (change.startsWith("the room"))
       await suite.db.update(floorZones).set({ tableOrdering: "off" });
     else {
-      await inTx(venue, (tx) => tableCodes(tx, phone.ring, true));
+      await inTx(venue, (tx) => tableCodes(tx, phone.ring, new Set([tableId])));
       expect(await press(stranger, billId, one)).toMatchObject({ error: { code: "visit.ended" } });
     }
     const before = await tableSnapshot(suite.db);
