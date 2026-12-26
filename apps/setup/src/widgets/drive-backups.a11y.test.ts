@@ -1,9 +1,11 @@
 import { page } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { chooseFiles } from "@waitron/ui/src/test-helpers.js";
 import type { DriveBackupList } from "../api/client.js";
 import type { SetupDriveBackups } from "./drive-backups.js";
 import "./drive-backups.js";
 import {
+  DEVICE_BACKUP,
   DRIVE_BACKUP,
   OLDER_DRIVE_BACKUP,
   cleanupWidgets,
@@ -27,6 +29,9 @@ const FILES = [
   },
 ];
 
+const expectNoSidewaysScroll = () =>
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(375);
+
 async function mountSettled(props: Partial<SetupDriveBackups>, theme: Theme) {
   await page.viewport(375, 812);
   const mounted = await mountWidget<SetupDriveBackups>("setup-drive-backups", props, theme);
@@ -34,7 +39,7 @@ async function mountSettled(props: Partial<SetupDriveBackups>, theme: Theme) {
     expect(mounted.el.shadowRoot!.querySelector("[data-test=looking]")).toBeNull(),
   );
   await mounted.el.updateComplete;
-  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(375);
+  expectNoSidewaysScroll();
   return mounted;
 }
 
@@ -95,6 +100,47 @@ describe.each(["light", "dark"] as const)("the drive backup list at phone width 
     el.error = "Choose a backup file.";
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector("[data-test=error]")).not.toBeNull();
+    await expectNoA11yViolations(host);
+  });
+
+  it("has no axe violations with an uploaded file, while another is sent, and once that is refused", async () => {
+    let refuse!: (error: unknown) => void;
+    const { el, host } = await mountSettled(
+      {
+        list: fakeDriveList(...FILES),
+        uploads: {
+          held: async () => ({ id: "held", name: `${"copia ".repeat(20)}.enc`, size: 1.2e9 }),
+          send: () => new Promise((_, reject) => (refuse = reject)),
+        },
+        required: true,
+      },
+      theme,
+    );
+    const shows = (test: string) =>
+      vi.waitFor(() =>
+        expect(
+          el.shadowRoot!.querySelector(`[data-test=${test}]`)?.textContent?.trim(),
+        ).toBeTruthy(),
+      );
+    chooseFiles(el.shadowRoot!.querySelector("wt-file-input")!, DEVICE_BACKUP);
+    await shows("upload-status");
+    expectNoSidewaysScroll();
+    await expectNoA11yViolations(host);
+    refuse({ code: "restore.upload_no_space" });
+    await shows("upload-refusal");
+    await expectNoA11yViolations(host);
+  });
+
+  it("has no axe violations saying the reviewed file changed", async () => {
+    const { el, host } = await mountSettled(
+      {
+        list: fakeDriveList(...FILES),
+        notice: "The backup file changed after you reviewed it.",
+        required: true,
+      },
+      theme,
+    );
+    expect(el.shadowRoot!.querySelector("[data-test=notice]")).not.toBeNull();
     await expectNoA11yViolations(host);
   });
 });

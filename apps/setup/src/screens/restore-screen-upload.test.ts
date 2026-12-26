@@ -59,7 +59,7 @@ async function mount(
     reviewButton,
     send: async () => {
       chooseFiles(list().shadowRoot!.querySelector("wt-file-input")!, DEVICE_BACKUP);
-      await vi.waitFor(() => expect(inList("sending")).not.toBeNull());
+      await vi.waitFor(() => expect(inList("upload-status")!.textContent).toContain("Uploading"));
       await el.updateComplete;
     },
     arrive: (file: UploadedBackup) => arrive(file),
@@ -85,6 +85,15 @@ describe("Restore from backup with a file sent from the browser", () => {
     await vi.waitFor(() => expect(asked).toHaveBeenCalledExactlyOnceWith({ uploaded: "mine" }));
     expect(page.box.previewRestore).toHaveBeenCalledExactlyOnceWith({ uploaded: "mine" }, KEY);
     expect(page.box.stageRecovery.mock.calls[0]![0]).toEqual({ uploaded: "mine" });
+  });
+
+  it("Review pressed as soon as a file is chosen does not open the one chosen before", async () => {
+    const page = await mount(null, { files: [DRIVE_BACKUP] });
+    await typeMasterKey(page.el, KEY);
+    const sent = page.send();
+    page.reviewButton().click();
+    await sent;
+    expect(page.box.previewRestore).not.toHaveBeenCalled();
   });
 
   it.each([

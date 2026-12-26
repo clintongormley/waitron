@@ -57,7 +57,7 @@ interface BackupUploadHost extends ReactiveControllerHost, EventTarget {
 /**
  * The one file a box in setup takes from the browser: which one it holds, and sending it another.
  * `held` is told each time that answer changes, `arrived` when it is because this page sent it.
- * The host fires `backup-sending` with whether bytes are on their way.
+ * The host fires `backup-sending` with whether a chosen file is being checked or sent.
  */
 export class BackupUpload implements ReactiveController {
   readonly #host: BackupUploadHost;
@@ -65,9 +65,12 @@ export class BackupUpload implements ReactiveController {
   file: UploadedBackup | null = null;
   /** The last read of which file the box holds was refused. */
   unread = false;
-  #sending?: { stop: AbortController; sent: number; total: number };
+  #sending?: { stop: AbortController; sent: number; total: number; checked: boolean };
   #refusal?: unknown;
-  #arrived = 0;
+  /** Moves on with each read and each arrival, so an answer older than either is dropped. */
+  #latest = 0;
+  /** No answer has yet had the first read's say in what is chosen. */
+  #firstDue = false;
   /** The last send ended with the file on the box. */
   #ended = false;
 
@@ -82,25 +85,28 @@ export class BackupUpload implements ReactiveController {
   }
 
   /** Never rejects; undefined where the page offers no upload. An answer is dropped once `signal`
-   * aborts or a file sent since has arrived. */
+   * aborts, another read starts or a file sent since has arrived. */
   read(first: boolean, signal: AbortSignal): Promise<void> | undefined {
     const { uploads } = this.#host;
     return uploads && this.#read(uploads, first, signal);
   }
 
   async #read(uploads: BackupUploads, first: boolean, signal: AbortSignal): Promise<void> {
-    const arrived = this.#arrived;
+    const read = ++this.#latest;
+    this.#firstDue ||= first;
     let answer: UploadedBackup | null | undefined;
     try {
       answer = await uploads.held();
     } catch {
       answer = undefined;
     }
-    if (signal.aborted || arrived !== this.#arrived) return;
+    if (signal.aborted || read !== this.#latest) return;
+    const from = this.#firstDue ? "first-read" : "read";
+    this.#firstDue = false;
     this.unread = answer === undefined;
     if (answer !== undefined) {
       this.file = answer;
-      this.#held(first ? "first-read" : "read");
+      this.#held(from);
     }
     this.#host.requestUpdate();
   }
@@ -112,17 +118,20 @@ export class BackupUpload implements ReactiveController {
   }
 
   async #send(file: File): Promise<void> {
-    const sending = { stop: new AbortController(), sent: 0, total: file.size };
+    const { uploads } = this.#host;
+    if (!uploads || !this.#host.isConnected || this.#sending !== undefined) return;
+    const sending = { stop: new AbortController(), sent: 0, total: file.size, checked: false };
     const { signal } = sending.stop;
     this.#refusal = undefined;
     this.#ended = false;
-    this.#host.requestUpdate();
+    this.#sending = sending;
+    this.#announce();
     try {
       await assertBackupFile(file);
-      if (!this.#host.uploads || !this.#host.isConnected || this.#sending !== undefined) return;
-      this.#sending = sending;
-      this.#announce();
-      const arrived = await this.#host.uploads.send(
+      if (signal.aborted) return;
+      sending.checked = true;
+      this.#host.requestUpdate();
+      const arrived = await uploads.send(
         file,
         (sent) => {
           sending.sent = sent;
@@ -133,7 +142,7 @@ export class BackupUpload implements ReactiveController {
       if (signal.aborted) return;
       this.file = arrived;
       this.unread = false;
-      this.#arrived += 1;
+      this.#latest += 1;
       this.#ended = true;
       this.#held("arrived");
     } catch (error) {
@@ -169,10 +178,13 @@ export class BackupUpload implements ReactiveController {
   lines(): TemplateResult | typeof nothing {
     if (this.#host.uploads === undefined) return nothing;
     const sending = this.#sending;
-    // Heard once at the start and once at the end; the line with the amounts is not announced.
+    // Heard once when the send starts, so never for a file refused before it, and once at the end;
+    // the line with the amounts is not announced.
     const status =
       sending !== undefined
-        ? sendingWords(0, sending.total)
+        ? sending.checked
+          ? sendingWords(0, sending.total)
+          : ""
         : this.#ended
           ? t("restore.upload.uploaded")
           : "";

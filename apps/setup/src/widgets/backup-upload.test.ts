@@ -11,7 +11,6 @@ import {
   OLDER_DRIVE_BACKUP,
   cleanupWidgets,
   driveChoice,
-  expectNoA11yViolations,
   fakeDriveList,
   mountWidget,
   plain,
@@ -29,9 +28,16 @@ const DATED: UploadedBackup = {
 };
 const RENAMED: UploadedBackup = { id: "renamed", name: "copia (1).enc", size: 1_200_000_000 };
 
+/** Lets every answer already given reach the list. */
+const answered = () => new Promise((resolve) => setTimeout(resolve));
+
 type Updating = HTMLElement & { updateComplete: Promise<unknown> };
 
-async function mount(held: UploadedBackup | null, props: Partial<SetupDriveBackups> = {}) {
+/** Returns once the list has stopped looking, or at once when `held` is an answer still to come. */
+async function mount(
+  held: UploadedBackup | null | Promise<UploadedBackup | null>,
+  props: Partial<SetupDriveBackups> = {},
+) {
   let settle!: { resolve: (file: UploadedBackup) => void; reject: (error: unknown) => void };
   const uploads = {
     held: vi.fn<BackupUploads["held"]>(async () => held),
@@ -49,7 +55,7 @@ async function mount(held: UploadedBackup | null, props: Partial<SetupDriveBacku
   };
   document.addEventListener("drive-file-change", seen, { capture: true });
   onTestFinished(() => document.removeEventListener("drive-file-change", seen, { capture: true }));
-  const { el, host } = await mountWidget<SetupDriveBackups>("setup-drive-backups", {
+  const { el } = await mountWidget<SetupDriveBackups>("setup-drive-backups", {
     list: fakeDriveList(DRIVE_BACKUP),
     uploads,
     ...props,
@@ -68,14 +74,14 @@ async function mount(held: UploadedBackup | null, props: Partial<SetupDriveBacku
     await vi.waitFor(() => expect(find(test) !== null).toBe(there));
     await el.updateComplete;
   };
-  await shows("looking", false);
+  if (!(held instanceof Promise)) await shows("looking", false);
   return {
     el,
-    host,
     uploads,
     changes,
     sending,
     find,
+    shows,
     text: (test: string) => words(find(test)),
     rows: () => [...root.querySelectorAll("[data-test=drive-file]")].map(words),
     checked: () =>
@@ -85,15 +91,28 @@ async function mount(held: UploadedBackup | null, props: Partial<SetupDriveBacku
       [...root.querySelectorAll<HTMLInputElement>("input[type=radio]")].at(-1)!.click();
       return el.updateComplete;
     },
-    choose: (file = DEVICE_BACKUP, then = "sending") => {
+    choose: async () => {
+      const before = uploads.send.mock.calls.length;
+      chooseFiles(root.querySelector("wt-file-input")!, DEVICE_BACKUP);
+      await vi.waitFor(() => expect(uploads.send).toHaveBeenCalledTimes(before + 1));
+      await el.updateComplete;
+    },
+    /** Chooses a file whose first bytes the browser hands over only when `read` is called. */
+    chooseSlow: () => {
+      let read!: (bytes: Uint8Array) => void;
+      const file = new File([], "slow.enc");
+      const bytes = new Promise((resolve) => (read = resolve));
+      Object.defineProperty(file, "slice", { value: () => ({ arrayBuffer: () => bytes }) });
       chooseFiles(root.querySelector("wt-file-input")!, file);
-      return shows(then, true);
+      return read;
     },
     arrive: (file: UploadedBackup) => (settle.resolve(file), shows("sending", false)),
     refuse: (code: string) => (settle.reject({ code }), shows("sending", false)),
     aborted: () => uploads.send.mock.lastCall![2].aborted,
   };
 }
+
+type List = Awaited<ReturnType<typeof mount>>;
 
 describe("the uploaded backup file in the list", () => {
   it.each([
@@ -143,6 +162,67 @@ describe("the uploaded backup file in the list", () => {
     await list.lookAgain();
     expect(list.changes).toEqual(changes.map((change) => ({ automatic: false, ...change })));
     expect(list.text("refusal")).toBe(refusal);
+  });
+
+  it.each([
+    ["the uploaded file", DATED, false, [true, false, false]],
+    ["the newest on a drive when none is uploaded", null, false, [true, false]],
+    ["nothing over the row the person chose meanwhile", DATED, true, [false, false, true]],
+    ["nothing over that row when none is uploaded", null, true, [false, true]],
+  ])(
+    "lists the drives' files before the box says which uploaded file it holds, then chooses %s",
+    async (_, held, chooses, checked) => {
+      let answer!: (held: UploadedBackup | null) => void;
+      const list = await mount(new Promise((resolve) => (answer = resolve)), {
+        list: fakeDriveList(DRIVE_BACKUP, OLDER_DRIVE_BACKUP),
+      });
+      await vi.waitFor(() => expect(list.rows()).toHaveLength(2));
+      expect(list.checked()).toEqual([false, false]);
+      expect(list.find("looking")).not.toBeNull();
+      if (chooses) await list.chooseLastRow();
+      answer(held);
+      await list.shows("looking", false);
+      expect(list.checked()).toEqual(checked);
+    },
+  );
+
+  it("locked before that answer, chooses nothing until it is unlocked and reads again", async () => {
+    let answer!: (held: UploadedBackup) => void;
+    const list = await mount(new Promise((resolve) => (answer = resolve)));
+    await vi.waitFor(() => expect(list.rows()).toHaveLength(1));
+    list.el.disabled = true;
+    await list.shows("looking", false);
+    answer(DATED);
+    await answered();
+    expect(list.changes).toEqual([]);
+    expect(list.rows()).toHaveLength(1);
+    list.el.disabled = false;
+    await vi.waitFor(() => expect(list.checked()).toEqual([true, false]));
+  });
+
+  it("an older answer never replaces a newer one, which chooses in its place", async () => {
+    let older!: (held: UploadedBackup) => void;
+    const list = await mount(new Promise((resolve) => (older = resolve)), {
+      list: fakeDriveList(),
+    });
+    await list.shows("looking", false);
+    list.uploads.held.mockResolvedValue(DATED);
+    await list.lookAgain();
+    const chosen = [{ file: { uploaded: "dated" }, automatic: true }];
+    await vi.waitFor(() => expect(list.changes).toEqual(chosen));
+    older(RENAMED);
+    await answered();
+    await list.el.updateComplete;
+    expect(list.changes).toEqual(chosen);
+    expect(list.rows()).toEqual([expect.stringContaining(NAME)]);
+  });
+
+  it("Look again never chooses a file uploaded since the first answer", async () => {
+    const list = await mount(null, { list: fakeDriveList() });
+    list.uploads.held.mockResolvedValue(DATED);
+    await list.lookAgain();
+    await vi.waitFor(() => expect(list.checked()).toEqual([false]));
+    expect(list.changes).toEqual([]);
   });
 
   it("has no upload on the emergency switch, which passes none", async () => {
@@ -214,7 +294,7 @@ describe("sending a backup file", () => {
     list.find("look-again")!.click();
     await list.arrive(DATED);
     answer(null);
-    await new Promise((resolve) => setTimeout(resolve));
+    await answered();
     await list.el.updateComplete;
     expect(list.checked()).toEqual([true, false]);
   });
@@ -249,11 +329,40 @@ describe("sending a backup file", () => {
     }
   });
 
-  it("sends nothing of a file that is not a backup", async () => {
+  it("holds the page back while a file is checked, and sends nothing of one that is not a backup", async () => {
     const list = await mount(null);
-    await list.choose(new File(["WBK1\u0001"], "configuration.enc"), "upload-refusal");
+    const read = list.chooseSlow();
+    list.chooseSlow();
+    expect(list.sending).toEqual([true]);
+    await list.shows("sending", true);
+    expect(list.text("upload-status")).toBe("");
+    read(new TextEncoder().encode("WBK1\u0001"));
+    await list.shows("upload-refusal", true);
     expect(list.text("upload-refusal")).toBe("The file is not a Waitron backup.");
     expect(list.uploads.send).not.toHaveBeenCalled();
+    expect(list.sending).toEqual([true, false]);
+    expect(list.find("sending")).toBeNull();
+  });
+
+  it.each([
+    ["Cancel is pressed", (list: List) => list.find("upload")!.click()],
+    ["the list leaves the page", (list: List) => list.el.remove()],
+  ])("sends nothing when %s while the file is checked", async (_, stop) => {
+    const list = await mount(null);
+    const read = list.chooseSlow();
+    await list.shows("sending", true);
+    stop(list);
+    expect(list.sending).toEqual([true, false]);
+    read(new Uint8Array([0x57, 0x42, 0x4b, 0x31, 2]));
+    await answered();
+    expect(list.uploads.send).not.toHaveBeenCalled();
+    expect(list.sending).toEqual([true, false]);
+  });
+
+  it("starts nothing from a chooser still open when the list left the page", async () => {
+    const list = await mount(null);
+    list.el.remove();
+    list.chooseSlow();
     expect(list.sending).toEqual([]);
   });
 
@@ -267,15 +376,3 @@ describe("sending a backup file", () => {
     expect(input.disabled).toBe(true);
   });
 });
-
-it.each(["light", "dark"] as const)(
-  "has no axe violations while sending or refused (%s)",
-  async (theme) => {
-    const list = await mount(RENAMED);
-    list.host.setAttribute("data-theme", theme);
-    await list.choose();
-    await expectNoA11yViolations(list.host);
-    await list.refuse("restore.upload_no_space");
-    await expectNoA11yViolations(list.host);
-  },
-);

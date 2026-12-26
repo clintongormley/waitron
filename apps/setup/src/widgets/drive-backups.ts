@@ -216,16 +216,15 @@ export class SetupDriveBackups extends LitElement {
     try {
       const answer = await this.list!(reading.signal);
       if (reading !== this.#reading) return;
-      const newest = first && this.file === undefined ? answer.files[0] : undefined;
-      if (newest !== undefined && uploadRead !== undefined) {
-        // An uploaded file is chosen before a drive's, so its answer comes first.
-        await uploadRead;
-        if (reading !== this.#reading) return;
-      }
       this.rows = rowsOf(answer.files);
       this.refusal = undefined;
       if (this.file === undefined) {
-        if (newest !== undefined) this.#choose({ drive: newest.drive, path: newest.path }, true);
+        const newest = first ? answer.files[0] : undefined;
+        if (newest === undefined) return;
+        // An uploaded file is chosen before a drive's, so its answer comes first.
+        await uploadRead;
+        if (reading !== this.#reading || this.file !== undefined) return;
+        this.#choose({ drive: newest.drive, path: newest.path }, true);
       } else if (
         uploadedId(this.file) === undefined &&
         !answer.files.some((f) => sameBackupFile(this.file, f))
