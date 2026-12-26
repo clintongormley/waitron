@@ -2448,6 +2448,25 @@ it.each([
     expect(topBar(el).subtitle).toBe(subtitle);
   },
 );
+it("shows shared shapes while waiting for the search options", async () => {
+  const options = Promise.withResolvers<Response>();
+  const { el } = await mount(
+    findBillApi(async (url) => {
+      if (url.pathname.endsWith("options")) return options.promise;
+      if (url.pathname === "/api/bills") return json(listPage([]));
+      return json(pagedAnswer(0));
+    }),
+  );
+  await vi.waitFor(() =>
+    expect(
+      el.shadowRoot!.querySelector("[data-test=options-loading] wt-placeholder"),
+    ).not.toBeNull(),
+  );
+  options.resolve(json(billOptions));
+  await ready(el);
+  expect(el.shadowRoot!.querySelector("[data-test=options-loading]")).toBeNull();
+});
+
 it("readAgain with no rows shown says the list is loading, not that it is empty", async () => {
   let release!: (response: Response) => void;
   let fail = true;
@@ -2468,6 +2487,9 @@ it("readAgain with no rows shown says the list is loading, not that it is empty"
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector("[data-list-empty]")).toBeNull();
   expect(el.shadowRoot!.querySelector("[data-list-loading]")).not.toBeNull();
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("[data-list-loading] wt-placeholder")).not.toBeNull(),
+  );
   release(json(pagedAnswer(0)));
   await ready(el);
 });
@@ -2788,6 +2810,9 @@ it("offers no Show more when every sale is shown, and says when nothing matches"
   await vi.waitFor(() =>
     expect(words(empty.el.shadowRoot!.querySelector("[data-list-empty]"))).toBe("No results"),
   );
+  expect(
+    empty.el.shadowRoot!.querySelector("[data-list-empty] .empty-read-message[role=status]"),
+  ).not.toBeNull();
 });
 
 const noPlace = { tableName: null, orderNumber: null, zoneName: null, customerName: null };
