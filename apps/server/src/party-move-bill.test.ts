@@ -2299,7 +2299,7 @@ describe("MOVED notices", () => {
     expect(noticesOn([second])).toEqual([
       ...splitNotices,
       { working_order_id: second, kind: "moved", line_name: "BURG", moved_to: "Table notice 7" },
-      { working_order_id: second, kind: "moved", line_name: "TINTO", moved_to: "Table notice 7" },
+      { working_order_id: second, kind: "moved", line_name: "RED BTL", moved_to: "Table notice 7" },
     ]);
     expect(noticesOn([anna.tabId])).toEqual(mainNotices);
   });
@@ -2313,7 +2313,7 @@ describe("MOVED notices", () => {
     expect(noticesOn([second])).toEqual([
       ...splitNotices,
       { working_order_id: second, kind: "moved", line_name: "BURG", moved_to: null },
-      { working_order_id: second, kind: "moved", line_name: "TINTO", moved_to: null },
+      { working_order_id: second, kind: "moved", line_name: "RED BTL", moved_to: null },
     ]);
     expect(noticesOn([anna.tabId])).toEqual(mainNotices);
   });
@@ -2331,7 +2331,7 @@ describe("MOVED notices", () => {
     expect(noticesOn([second, lewis.tabId])).toEqual([
       ...notices,
       { working_order_id: second, kind: "moved", line_name: "BURG", moved_to: "Table notice 8" },
-      { working_order_id: second, kind: "moved", line_name: "TINTO", moved_to: "Table notice 8" },
+      { working_order_id: second, kind: "moved", line_name: "RED BTL", moved_to: "Table notice 8" },
     ]);
     expect(noticesOn([anna.tabId])).toEqual(mainNotices);
   });
@@ -2348,7 +2348,7 @@ describe("MOVED notices", () => {
 
     expect(noticesOn([placed])).toEqual([
       { working_order_id: placed, kind: "moved", line_name: "BURG", moved_to: "Table notice 3" },
-      { working_order_id: placed, kind: "moved", line_name: "TINTO", moved_to: "Table notice 3" },
+      { working_order_id: placed, kind: "moved", line_name: "RED BTL", moved_to: "Table notice 3" },
     ]);
     expect(noticesOn([anna.tabId])).toEqual(mainNotices);
   });

@@ -88,7 +88,7 @@ const LOCALE = "es-ES";
 const MENU: { name: string; customer: string; kitchen: string; price: string }[] = [
   { name: "Seafood rice", customer: "Valencian rice", kitchen: "RICE PAN", price: "35.00" },
   { name: "Steak", customer: "Chuletón a la brasa", kitchen: "CHULETA", price: "25.00" },
-  { name: "Red wine bottle", customer: "Rioja crianza", kitchen: "TINTO", price: "30.00" },
+  { name: "Red wine bottle", customer: "Rioja crianza", kitchen: "RED BTL", price: "30.00" },
   { name: "House salad", customer: "Ensalada de la casa", kitchen: "ENSAL", price: "12.00" },
   { name: "Tarta", customer: "Tarta de queso", kitchen: "TARTA", price: "18.00" },
   { name: "Small beer", customer: "Glass of lager", kitchen: "BEER SMALL", price: "3.00" },

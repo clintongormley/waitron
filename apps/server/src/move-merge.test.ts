@@ -480,7 +480,7 @@ describe("a table action tells the kitchen of every bill of the party", () => {
     const notices = (await noticesOf([tabId, checkId])).slice(before.length);
     expect(byDish(notices)).toEqual([
       ["BURG", tabId, "Table 9"],
-      ["TINTO", checkId, "Table 9"],
+      ["RED BTL", checkId, "Table 9"],
     ]);
   });
 

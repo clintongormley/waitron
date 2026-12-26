@@ -115,7 +115,7 @@ are the audit's, taken on `a3be14ba4`; re-find them on current `main`.
   component views and database/media checks do not qualify those live screens.
 - **A976 — remaining test-venue defaults.** Menu-period rule samples use English names.
   The bill venue still has "Tarjetas SL", "Platos" and Spanish dish names including "Tarta".
-  The party venue still has "Visitas SL", "Tarta", "TINTO", "AGUA" and the customer names
+  The party venue still has "Visitas SL", "Tarta" and the customer names
   "Hamburguesa de la casa", "Agua mineral", "Flan de huevo" and "Tarta de queso".
   Both use "Restaurante" for the department operation description. The fiscal fixture still
   has "Local principal".
@@ -444,10 +444,10 @@ also qualifies the historical operation-description references in this section.
   Other display samples in those files remain.
   The shared `setupVenue` uses Administrator, Drinks, Coffee and Water.
   BillVenue still needs English names for Tarta and for the customer and kitchen names of
-  Steak, Red wine bottle, House salad, Croquettes and Octopus. Its other Spanish venue labels
-  still need triage.
+  Steak, House salad, Croquettes and Octopus. Red wine bottle still needs an English customer
+  name. Its other Spanish venue labels still need triage.
   PartyVenue uses Red wine bottle and Water as
-  staff keys, retaining customer Rioja crianza / Agua mineral, kitchen TINTO / AGUA and the
+  staff keys, retaining customer Rioja crianza / Agua mineral and the
   independent recorded Vino.
   The main till API and table-route fixtures use Daily menu and Drinks for menu/category labels;
   their Spanish product samples (Agua mineral in both, Cerveza in the till API) remain.
@@ -692,7 +692,7 @@ also qualifies the historical operation-description references in this section.
   labels are read from its strings table, and the files that still need non-English text are held
   at their counts in `KEEPS_NON_ENGLISH`, each with its reason.
 
-The detail also lists private staff, dish and record names still to check. The shared party venue uses Administrator for its staff display sample and station authorizer readbacks. The shared bill and order venues use Anna, Administrator and Sophia for staff samples. Local receipt-language, receipt-guests, till-receipt, promotion-endpoint and till-reroute fixtures use English staff display names. Remaining local venue seeds, including email and the other sale suites, should use `Main room`, as `setupVenue` does. The till-sale suite uses English venue, staff, product, extra, option and unit samples; its Veri*Factu names, es-ES locale, street address and two units' Spanish names remain. Current-order, order-group, order-draft, served, certificate, backup-settings and backup-room fixture names use `Main room`. Local published-menu, menu-patch, current-order, integrated-sale, delivery, pay-and-dispatch and stuck-payment fixtures use Administrator, Main room and Drinks where present. PartyVenue uses Red wine bottle and Water as staff keys, with customer Rioja crianza / Agua mineral and kitchen TINTO / AGUA unchanged. Shared dish samples remain in their helpers and consumers, including party bill-action, bill-move, arriving-dish and receipt-guest suites. Till-API bill-move/groups and order-portion filing suites still use Spanish display samples; other shared-helper names and their consumers' dish selectors and screen expectations remain.
+The detail also lists private staff, dish and record names still to check. The shared party venue uses Administrator for its staff display sample and station authorizer readbacks. The shared bill and order venues use Anna, Administrator and Sophia for staff samples. Local receipt-language, receipt-guests, till-receipt, promotion-endpoint and till-reroute fixtures use English staff display names. Remaining local venue seeds, including email and the other sale suites, should use `Main room`, as `setupVenue` does. The till-sale suite uses English venue, staff, product, extra, option and unit samples; its Veri*Factu names, es-ES locale, street address and two units' Spanish names remain. Current-order, order-group, order-draft, served, certificate, backup-settings and backup-room fixture names use `Main room`. Local published-menu, menu-patch, current-order, integrated-sale, delivery, pay-and-dispatch and stuck-payment fixtures use Administrator, Main room and Drinks where present. PartyVenue uses Red wine bottle and Water as staff keys, with customer Rioja crianza / Agua mineral unchanged. Shared dish samples remain in their helpers and consumers, including party bill-action, bill-move, arriving-dish and receipt-guest suites. Till-API bill-move/groups and order-portion filing suites still use Spanish display samples; other shared-helper names and their consumers' dish selectors and screen expectations remain.
 
 ## A1308. Rationalise the tables, background jobs, environment variables and files
 
