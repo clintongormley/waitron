@@ -187,7 +187,7 @@ are the audit's, taken on `a3be14ba4`; re-find them on current `main`.
   `packages/orders-sales/src/receipt-lines.test.ts`.
   The receipt-preview suite (`apps/server/src/receipt-preview-api.test.ts`) gives English device
   and receipt-printer names to what it creates, in the same name order its tie-break cases read;
-  it keeps the Spanish header and footer text it saves under the `es-ES` key, the Galician and
+  it keeps the Galician and
   Spanish receipt labels it checks and the shared venue's operation description
   "Venta en establecimiento". The station-printers suite
   (`apps/server/src/station-printers.test.ts`) gives English location and station names to what it
@@ -547,7 +547,7 @@ also qualifies the historical operation-description references in this section.
   `packages/orders-sales/src/receipt-lines.test.ts`.
   The receipt-preview suite (`apps/server/src/receipt-preview-api.test.ts`) gives English device
   and receipt-printer names to what it creates, in the same name order its tie-break cases read;
-  it keeps the Spanish header and footer text it saves under the `es-ES` key, the Galician and
+  it keeps the Galician and
   Spanish receipt labels it checks and the shared venue's operation description
   "Venta en establecimiento". The station-printers suite
   (`apps/server/src/station-printers.test.ts`) gives English location and station names to what it
