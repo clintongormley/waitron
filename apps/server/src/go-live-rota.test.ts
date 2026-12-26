@@ -1,11 +1,12 @@
 import { expect, it } from "vitest";
+import { sql } from "drizzle-orm";
 import { newId, nodes, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { addRotaShift, createStaffRole } from "@waitron/staffing";
 import { createDepartment, deleteDepartment } from "@waitron/venue-service";
-import { attendanceAnswers, payPeriodClosures } from "@waitron/workforce";
+import { readTipHistory, attendanceAnswers, payPeriodClosures } from "@waitron/workforce";
 import {
   insertAbsence,
   insertShiftSwap,
@@ -175,4 +176,19 @@ it("hours worked, attendance answers and closed pay periods stay", async () => {
     expect(rowsIn(source.db, table), table).toHaveLength(1);
     expect(rowsIn(target.db, table), table).toEqual([]);
   }
+});
+
+it("starts the current tip list on the first live business day without practice history", async () => {
+  const { ana, luis, area } = await practiceRota();
+  await inPractice(async (tx) => {
+    await tx.execute(sql`insert into tip_rules (department_id, starts_on, method) values
+      (${area.id}, '2026-01-01', 'hours'), (${area.id}, '2026-02-01', 'equal')`);
+    await tx.execute(sql`insert into tip_members (department_id, person_id, starts_on, ends_before) values
+      (${area.id}, ${ana}, '2026-01-01', null), (${area.id}, ${luis}, '2026-01-01', '2026-02-01')`);
+  });
+  await goLive(source, target, ana, { today, now: new Date("2026-12-26T01:00:00Z") });
+  expect(await withTransaction(target.db, (tx) => readTipHistory(tx, area.id))).toMatchObject({
+    rules: [{ from: "2026-12-25", method: "equal" }],
+    members: [{ from: "2026-12-25", personId: ana, until: null }],
+  });
 });

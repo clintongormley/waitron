@@ -1315,7 +1315,7 @@ export type ModuleConfigurationTransfer =
        * in place, each module's in module order, to set what the module derives from those rows,
        * to remove imported rows the module does not keep, rather than letting a bundle carry them,
        * or to refuse an imported value the destination cannot use. */
-      readonly afterImport?: (tx: Transaction) => Promise<void>;
+      readonly afterImport?: (tx: Transaction, now: Date) => Promise<void>;
     };
 
 /**
