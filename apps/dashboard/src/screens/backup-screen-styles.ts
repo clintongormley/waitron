@@ -43,21 +43,45 @@ export const backupScreenStyles = css`
     --wt-field-max-width: none;
     color: var(--wt-color-text);
   }
-  .box p {
+  .box > p {
     margin: 0;
   }
   .box > .form-message {
     --wt-form-message-margin: 0 0 var(--wt-space-3);
   }
   .places > .rows {
-    --wt-menu-row-padding-end: var(--wt-space-4);
     margin-block-start: calc(-1 * var(--wt-space-3));
+  }
+  .places wt-menu-row {
+    --wt-menu-row-padding-end: var(--wt-space-4);
+  }
+  .places .under {
+    margin-block-start: calc(1px - var(--wt-space-2));
   }
   .rows > .entry:first-child::before {
     border: 0;
   }
+  #backup-body {
+    padding-block-end: calc(var(--wt-space-4) + var(--wt-space-3));
+  }
   .form {
     padding-block-start: var(--wt-space-1);
+    margin-block-end: calc(-1 * var(--wt-space-2));
+  }
+  /* The row's own space above its buttons stays out of the form's gap. Taken from the field, since a
+     negative margin on the row would let it be held above the form. */
+  .form > :has(+ wt-form-actions) {
+    margin-block-end: calc(-1px - var(--wt-space-2));
+  }
+  .box > .form + * {
+    margin-block-start: calc(var(--wt-space-3) * 2);
+  }
+  .form > wt-form-actions {
+    --wt-form-message-margin: calc(1px + var(--wt-space-2) + var(--wt-space-4) - var(--wt-space-3))
+      0 var(--wt-space-3);
+  }
+  .form + .form-message {
+    --wt-form-message-margin: calc(var(--wt-space-3) * 2) 0 var(--wt-space-3);
   }
   .form h2 {
     margin: var(--wt-space-2) 0 0;
@@ -88,8 +112,10 @@ export const backupScreenStyles = css`
   .turn-off-actions {
     display: flex;
     justify-content: space-between;
-    align-items: center;
-    gap: var(--wt-space-3);
+    align-items: end;
+    gap: var(--wt-space-2);
+  }
+  p + .turn-off-actions {
     margin-block-start: var(--wt-space-3);
   }
   .turn-off-actions > wt-button:only-child {
