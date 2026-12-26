@@ -12,7 +12,7 @@ export const basqueCataloguePages = {
   "courses.product_count": "{count} produktu",
   "courses.product_count_one": "{count} produktu",
   "courses.timing_help":
-    "«Hasi orain» aukerarekin, platerak eskaerarekin batera bidaltzen dira. «Zain» aukerarekin ere bai, salbu eta «Hasi orain» edo «Zain» duten aurreko platerak zerbitzatzeko badaude edo plater-talde bera zain badago. Sakatu «Hasi» zain dagoen taldea bidaltzeko. «Hasi orain, edozein unetan» aukerarekin, platerak eskaerarekin batera bidaltzen dira, zain dauden taldeak eta haien abisuak atzeratu gabe.",
+    "«Hasi orain» aukerarekin, platerak eskaerarekin batera bidaltzen dira. «Zain» aukerarekin ere bai, salbu eta «Hasi orain» edo «Zain» duten aurreko platerak zerbitzatzeko badaude edo plater-talde bera zain badago. Sakatu «Eskatu prestatzen hasteko» zain dagoen taldea bidaltzeko. «Hasi orain, edozein unetan» aukerarekin, platerak eskaerarekin batera bidaltzen dira, zain dauden taldeak eta haien abisuak atzeratu gabe.",
   "courses.warn_after":
     "Zain · abisatu aurreko plater-taldeak zerbitzatu eta {n} min igarota bidali ez bada",
   "courses.warn_at_once": "Zain · abisatu aurreko plater-taldeak zerbitzatu bezain laster",
@@ -41,7 +41,7 @@ export const basqueCataloguePages = {
   "modifiers.delete_loading": "Zerrenda hau zer produktuk erabiltzen duten egiaztatzen…",
   "action.delete_preview_error": "Ezin izan da ezabatzearen aurrebista kargatu.",
   "modifiers.delete_retry": "Saiatu berriro",
-  "modifiers.delete_warning_intro": "Ekintza hau ezin da desegin.",
+  "modifiers.delete_warning_intro": "Ezin da desegin.",
   "modifiers.disable": "Desaktibatu",
   "modifiers.edit_list": "Editatu zerrenda",
   "modifiers.edit_named": "{label}: {value}, editatu",
@@ -76,7 +76,7 @@ export const basqueCataloguePages = {
   "units.delete_in_use": "{count} produktu saltzen dira unitate honetan.",
   "units.delete_in_use_one": "Produktu bat saltzen da unitate honetan.",
   "units.delete_unused": "Ez da produkturik saltzen unitate honetan.",
-  "units.delete_irreversible": "Ekintza hau ezin da desegin.",
+  "units.delete_irreversible": "Ezin da desegin.",
   "units.delete_loading": "Unitate hau zer produktuk erabiltzen duten egiaztatzen…",
   "units.delete_refused": "Oraindik ezin da ezabatu",
   "units.delete_retry": "Saiatu berriro",

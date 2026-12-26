@@ -4763,6 +4763,9 @@ it("names each Basque bill outcome as a completed fact in both the choice and it
 
 it.each([
   "action.delete_blocked",
+  "appearance.default_colour",
+  "appearance.clear_colour",
+  "appearance.pick_colour",
   "appearance.logo",
   "appearance.typeface.serif",
   "appearance.typeface.system",
@@ -4771,6 +4774,16 @@ it.each([
   "form.invalid_colour_code",
 ] as const)("translates the shared customer menu control %s in Basque", (key) => {
   const words = dashboardCatalogues["eu-ES"][key];
-  expect(words?.trim()).toBeTruthy();
+  expect(words).toBeDefined();
+  checkWords({ [key]: dashboardEnglish[key] }, { [key]: words });
   expect(words).not.toBe(dashboardEnglish[key]);
 });
+
+it.each(["diet.invalid_contains_tag", "time_zone.unreadable", "management.request_invalid"])(
+  "names the catalogue refusal %s in Basque",
+  (code) => {
+    const words = dashboardCodes[code]["eu-ES"];
+    expect(words?.trim()).toBeTruthy();
+    expect(words).not.toBe(dashboardCodes[code].en);
+  },
+);

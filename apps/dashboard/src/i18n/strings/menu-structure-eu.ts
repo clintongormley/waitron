@@ -101,7 +101,7 @@ export const basqueMenuStructure = {
   "menu_prices.all_prices": "Prezio guztiak",
   "menu_prices.clashes_only": "Gatazkak",
   "menu_prices.range": "{low} – {high}",
-  "menu_prices.override_help": "Utzi hutsik jatorrizko prezioa erabiltzeko ({price}).",
+  "menu_prices.override_help": "Utzi hutsik heredatutako prezioa erabiltzeko ({price}).",
   "menu_prices.override_help_clash": "Hutsik utziz gero, jatorrizko prezioak ez datoz bat.",
   "menu_prices.override_label": "Prezio berezia · {name}",
   "menu_prices.clash_placeholder": "Ezarri prezioa",

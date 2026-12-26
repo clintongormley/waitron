@@ -69,7 +69,7 @@ export const basqueMenuPublishing = {
   "menu_patch.review_heading": "Berrikusi aldaketak argitaratu aurretik",
   "menu_patch.change_line": "{item}: {field} {from} → {to}",
   "menu_patch.empty": "(hutsik)",
-  "menu_patch.folder_fixed": "Erantsitako karpetak zehazten du izena.",
+  "menu_patch.folder_fixed": "Txertatutako karpetak zehazten du izena.",
   "menu_patch.no_image": "irudirik gabe",
   "menu_patch.current_image": "oraingo irudia",
   "menu_patch.new_image": "irudi berria",
@@ -111,9 +111,9 @@ export const basqueMenuPublishing = {
   "menu_patch.trimmed_one": "Aldaketa batek kendutako hizkuntza bateko testua galdu du.",
   "menu_patch.trimmed_many": "{count} aldaketak kendutako hizkuntza bateko testua galdu dute.",
   "menu_patch.refixed_one":
-    "Aldaketa batek hizkuntza bateko izena galdu du, orain erantsitako karpetak zehazten duelako izena hizkuntza horretan.",
+    "Aldaketa batek hizkuntza bateko izena galdu du, orain txertatutako karpetak zehazten duelako izena hizkuntza horretan.",
   "menu_patch.refixed_many":
-    "{count} aldaketak hizkuntza bateko izena galdu dute, orain erantsitako karpetak zehazten duelako izena hizkuntza horretan.",
+    "{count} aldaketak hizkuntza bateko izena galdu dute, orain txertatutako karpetak zehazten duelako izena hizkuntza horretan.",
   "live_declarations.live_title": "Argitaratutako kartak orain eguneratu nahi dituzu?",
   "live_declarations.scheduled_title": "Programatutako kartak orain eguneratu nahi dituzu?",
   "live_declarations.live_menus":

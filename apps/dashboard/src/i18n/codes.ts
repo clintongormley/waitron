@@ -75,6 +75,7 @@ export const CODE_MESSAGES: Readonly<
     "eu-ES": "Karta hau ez da oraindik argitaratu.",
   },
   "diet.invalid_contains_tag": {
+    "eu-ES": "Dieta-etiketa hau ez da baliozkoa.",
     "ca-ES": "L’etiqueta de dieta no és vàlida.",
     "gl-ES": "A etiqueta de contido alimentario non é válida.",
     en: "Choose a valid dietary contains tag",
@@ -559,7 +560,7 @@ export const CODE_MESSAGES: Readonly<
       "La categoria superior no pot ser esta categoria ni una de les seues subcategories.",
     "gl-ES":
       "A categoría superior non pode ser esta mesma categoría nin unha das súas subcategorías.",
-    "eu-ES": "Kategoria hau eta bere azpikategoriak ezin dira bere kategoria nagusi izan.",
+    "eu-ES": "Goragoko kategoria ezin da izan kategoria hau, ezta bere azpikategorietako bat ere.",
   },
   "category.name_taken": {
     en: "Another category in the same place already has this name.",
@@ -647,7 +648,7 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia":
       "La pantalla inicial només admet dreceres a productes i seccions d’esta carta.",
     "eu-ES":
-      "Kartako produktuak eta atalak soilik izan daitezke gailuaren hasierako orriko lasterbideak.",
+      "Kartako produktuak eta atalak soilik izan daitezke hasierako pantailako lasterbideak.",
   },
   "menu.clashes_unresolved": {
     "gl-ES": "Non se pode publicar a carta con prezos en conflito.",
@@ -670,7 +671,7 @@ export const CODE_MESSAGES: Readonly<
     es: "Otra versión se ha publicado mientras corregías la carta. Las correcciones que todavía encajan se pueden conservar.",
     "ca-ES": "S’ha publicat una altra versió mentre corregies la carta.",
     "eu-ES":
-      "Zuzenketa egiten ari zinela beste bertsio bat jarri da indarrean. Oraindik bateragarriak diren aldaketak gorde daitezke.",
+      "Zuzenketa egiten ari zinela beste bertsio bat argitaratu da. Oraindik bateragarriak diren aldaketak gorde daitezke.",
   },
   "menu_patch.declarations_changed": {
     "gl-ES":
@@ -680,7 +681,7 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES":
       "Els al·lèrgens, les dietes o les versions programades han canviat durant la revisió. No s’ha publicat cap canvi.",
     "eu-ES":
-      "Berrikusten ari zinela alergenoak, dietak edo programatutako bertsioak aldatu dira. Ez da ezer indarrean jarri.",
+      "Berrikusten ari zinela alergenoak, dietak edo programatutako bertsioak aldatu dira. Ez da ezer argitaratu.",
   },
   "menu_patch.unchanged": {
     "gl-ES": "Estes valores xa están publicados. Non se gardou nada.",
@@ -688,7 +689,7 @@ export const CODE_MESSAGES: Readonly<
     es: "Estos valores ya están publicados. No se ha guardado nada.",
     "ca-ES": "Aquests valors ja són a la carta publicada. No s’ha desat res.",
     "ca-ES-valencia": "Estos valors ja estan en la carta publicada. No s’ha guardat res.",
-    "eu-ES": "Balio hauek indarrean daude dagoeneko. Ez da ezer gorde.",
+    "eu-ES": "Balio hauek argitaratuta daude dagoeneko. Ez da ezer gorde.",
   },
   "menu_patch.not_published": {
     "gl-ES": "Esta carta nunca se publicou e non hai ningunha versión publicada que corrixir.",
@@ -696,7 +697,7 @@ export const CODE_MESSAGES: Readonly<
     es: "Esta carta no se ha publicado nunca, así que no hay nada publicado que corregir.",
     "ca-ES": "Aquesta carta encara no s’ha publicat.",
     "ca-ES-valencia": "Esta carta encara no s’ha publicat.",
-    "eu-ES": "Karta hau ez da inoiz argitaratu. Ez dago zuzentzeko bertsiorik indarrean.",
+    "eu-ES": "Karta hau ez da inoiz argitaratu. Ez dago zuzentzeko bertsio argitaraturik.",
   },
   "menu_patch.invalid": {
     "gl-ES": "Este valor non é válido.",
@@ -711,7 +712,7 @@ export const CODE_MESSAGES: Readonly<
     en: "A version that is already scheduled would go live in the wrong order.",
     es: "Una versión ya programada se publicaría en el orden equivocado.",
     "ca-ES": "Una versió programada es publicaria fora d’ordre.",
-    "eu-ES": "Programatutako bertsio bat ordenaz kanpo jarriko litzateke indarrean.",
+    "eu-ES": "Programatutako bertsio bat ordenaz kanpo argitaratuko litzateke.",
   },
   "menu_publication.not_found": {
     "gl-ES": "Esa versión programada xa non existe.",
@@ -727,8 +728,7 @@ export const CODE_MESSAGES: Readonly<
     es: "Esa versión ya no está programada: ya se ha publicado o se ha cancelado.",
     "ca-ES": "Aquesta versió ja s’ha publicat o s’ha cancel·lat.",
     "ca-ES-valencia": "Esta versió ja s’ha publicat o s’ha cancel·lat.",
-    "eu-ES":
-      "Bertsio hori jada ez dago programatuta. Indarrean jarri da edo bertan behera utzi da.",
+    "eu-ES": "Bertsio hori jada ez dago programatuta. Argitaratu da edo bertan behera utzi da.",
   },
   "menu_publication.time_past": {
     "gl-ES": "A hora de publicación debe ser posterior á actual.",
@@ -765,6 +765,7 @@ export const CODE_MESSAGES: Readonly<
       "Ordu-aldaketan erlojua atzeratzen denez, lokaleko erlojuak bi aldiz erakutsiko du ordu hori.",
   },
   "time_zone.unreadable": {
+    "eu-ES": "Ezin izan da irakurri lokaleko ordu-eremua edo laneguna hasteko ordua.",
     "ca-ES": "No s’ha pogut llegir el fus horari del local o l’hora de canvi de dia.",
     en: "The venue's time zone or day cutover cannot be read.",
     es: "No se puede leer la zona horaria o el corte del día del local.",
@@ -1003,7 +1004,7 @@ export const CODE_MESSAGES: Readonly<
     es: "Elige entre 0 y 3 decimales.",
     "ca-ES": "La unitat admet de 0 a 3 decimals.",
     "gl-ES": "A unidade admite de 0 a 3 decimais.",
-    "eu-ES": "Dezimal kopuruak 0 eta 3 artean egon behar du.",
+    "eu-ES": "Hamartar kopuruak 0 eta 3 artean egon behar du.",
   },
   "unit.not_found": {
     en: "That unit could not be found.",
@@ -1661,6 +1662,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "O servidor non puido volver tentar o envío. Non se enviou nada.",
   },
   "management.request_invalid": {
+    "eu-ES": "Eskaerako datu batzuk ez dira baliozkoak.",
     en: "The request contains invalid information.",
     es: "La solicitud contiene datos no válidos.",
     "ca-ES": "La sol·licitud conté dades no vàlides.",
@@ -2386,7 +2388,7 @@ export const CODE_MESSAGES: Readonly<
     es: "Elige un cereal o fruto de cáscara válido",
     "ca-ES": "El cereal o la fruita de closca no és vàlid.",
     "gl-ES": "O cereal ou o froito de casca non é válido.",
-    "eu-ES": "Zereala edo fruitu lehorra ez da baliozkoa.",
+    "eu-ES": "Zereala edo oskoldun fruitu lehorra ez da baliozkoa.",
   },
   "allergen.invalid_code": {
     en: "That allergen isn't valid",
@@ -2425,7 +2427,7 @@ export const CODE_MESSAGES: Readonly<
     es: "La lista de extras tiene datos no válidos.",
     "ca-ES": "La llista d’extres conté dades no vàlides.",
     "gl-ES": "A lista de extras contén datos que non son válidos.",
-    "eu-ES": "Gehigarrien zerrenda honetako datu batzuk ez dira baliozkoak.",
+    "eu-ES": "Gehigarri-zerrenda honetako datu batzuk ez dira baliozkoak.",
   },
   "extras.not_found": {
     en: "This extras list no longer exists.",
@@ -2433,7 +2435,7 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "Aquesta llista d’extres ja no existeix.",
     "ca-ES-valencia": "Esta llista d’extres ja no existix.",
     "gl-ES": "Esta lista de extras xa non existe.",
-    "eu-ES": "Gehigarrien zerrenda hau jada ez dago.",
+    "eu-ES": "Gehigarri-zerrenda hau jada ez dago.",
   },
   "extras.translation_required": {
     en: "Enter the customer-facing name in the main language.",
@@ -2464,7 +2466,7 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "És en una carta publicada o programada.",
     "ca-ES-valencia": "Està en una carta publicada o programada.",
     "gl-ES": "Está nunha carta publicada ou programada.",
-    "eu-ES": "Indarrean edo programatuta dagoen karta batean dago.",
+    "eu-ES": "Argitaratuta edo programatuta dagoen karta batean dago.",
   },
   "product.name_taken": {
     en: "Another active product or variant already has this name.",
@@ -2528,7 +2530,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES":
       "Un produto que se ofrece como extra non pode ter variantes activas. Aparece nestas listas de extras:",
     "eu-ES":
-      "Gehigarri gisa eskaintzen den produktuak ezin du aldaera aktiborik izan. Gehigarrien zerrenda hauetan agertzen da:",
+      "Gehigarri gisa eskaintzen den produktuak ezin du aldaera aktiborik izan. Gehigarri-zerrenda hauetan agertzen da:",
   },
   "media.read_failed": {
     en: "The image couldn't be read",

@@ -3,6 +3,9 @@ import type { StringKey } from "../strings.js";
 
 export const basqueMenuEditor = {
   "action.delete_blocked": "Zergatik ezin den ezabatu",
+  "appearance.default_colour": "Lehenetsia · {value}",
+  "appearance.clear_colour": "Berrezarri lehenetsia: {value}",
+  "appearance.pick_colour": "Aukeratu kolorea: {value}",
   "appearance.logo": "Logotipoa",
   "appearance.typeface.serif": "Serifaduna",
   "appearance.typeface.system": "Gailuarena",
@@ -24,7 +27,7 @@ export const basqueMenuEditor = {
   "home.missing": "Falta da: {name}",
   "home.remove": "Kendu lasterbidea",
   "home.not_shown_nothing_to_order": "Ez da ageri, atal honetan ez dagoelako zer eskatu",
-  "home.not_shown_disabled_menu": "Ez da ageri, desgaituta dagoen karta erantsi batean dagoelako",
+  "home.not_shown_disabled_menu": "Ez da ageri, txertatutako karta desgaituta dagoelako",
   "home.not_shown_extra_only": "Ez da ageri, gehigarri gisa soilik saltzen delako",
   "home.not_shown_not_on_sale": "Ez da ageri, karta honetan saltzen ez delako",
   "home.tile_section": "Atala",
@@ -106,12 +109,12 @@ export const basqueMenuEditor = {
   "menu_preview.field_direct": "karpeta gisa edo zuzenean agertzen den",
   "menu_preview.shown_directly": "{name}: zuzenean ageri da",
   "menu_preview.source_shared_product": "partekatutako produktua",
-  "menu_preview.source_included_menu": "erantsitako karta",
+  "menu_preview.source_included_menu": "txertatutako karta",
   "menu_preview.also_on": "karta hauetan ere bai: {menus}",
   "menu_preview.warnings_heading": "Oharrak",
   "menu_preview.allergens_unreviewed": "Berrikusi gabeko alergenoak",
   "menu_preview.declarations_advisory":
-    "Alergenoen edo dietaren aldaketak oraindik ez dira karta hauetan argitaratu: {names}.",
+    "Oraindik ez dira argitaratu hauen alergenoen edo dietaren aldaketak: {names}.",
   "menu_preview.document_heading": "Karta, argitaratuko den moduan",
   "menu_preview.document_heading_live": "Karta, argitaratuta dagoen moduan",
   "menu_preview.shortcut_missing_one":
@@ -124,9 +127,9 @@ export const basqueMenuEditor = {
   "menu_publications.schedule": "Argitaratu geroago",
   "menu_preview.publishing": "{menu} argitaratzen…",
   "menu_preview.includer_note":
-    "karta hau barne hartzen du. Oraingo bertsioari eutsiko dio argitaratu arte.",
+    "kartak karta hau barne hartzen du. Oraingo bertsioari eutsiko dio argitaratu arte.",
   "menu_preview.includers_note":
-    "karta hau barne hartzen dute. Bakoitzak oraingo bertsioari eutsiko dio argitaratu arte.",
+    "kartek karta hau barne hartzen dute. Bakoitzak oraingo bertsioari eutsiko dio argitaratu arte.",
   "menu_preview.published": "{menu}: {number}. bertsioa argitaratu da.",
   "menu_preview.failed_late": "Ez da {menu} argitaratu. {reason}",
   "menu_preview.failed_kept":
@@ -135,9 +138,9 @@ export const basqueMenuEditor = {
     "Ez da {menu} argitaratu. Ez da ezer berririk argitaratu. Aldaketak gordeta daude. {reason}",
   "customer_menu.view": "Edukiaren ikuspegia",
   "customer_menu.internal": "Barneko izenak (langileentzat soilik)",
-  "customer_menu.frozen_content": "Ez da adierazten produktuak une honetan eskuragarri dauden.",
+  "customer_menu.frozen_content": "Ez da adierazten produktuak une honetan erabilgarri dauden.",
   "customer_menu.missing_translation": "Izenik gabe ({language})",
-  "customer_menu.unavailable_target": "Aldaketa honetako elementua ez dago eskuragarri.",
+  "customer_menu.unavailable_target": "Aldaketa honetako elementua ez dago erabilgarri.",
   "customer_menu.preview_size": "Aurrebistaren tamaina",
   "customer_menu.phone": "Mugikorra",
   "customer_menu.computer": "Ordenagailua",
@@ -186,11 +189,11 @@ export const basqueMenuEditor = {
   "customer_menu.status_failed": "Ezin izan da egiaztatu bezeroek karta hau ireki dezaketen.",
   "customer_menu.sharing_disconnected":
     "Waitron zerbitzaria ez dago hodeira konektatuta ({cloudServices}).",
-  "customer_menu.sharing_remote_off": "Urruneko sarbidea desgaituta dago ({cloudServices}).",
+  "customer_menu.sharing_remote_off": "Urruneko sarbidea desaktibatuta dago ({cloudServices}).",
   "customer_menu.sharing_plan_required":
     "Karta publikoek urruneko sarbidea duen plana behar dute ({cloudServices}).",
   "customer_menu.sharing_waiting":
-    "Helbide publikoa ez dago eskuragarri oraindik ({cloudServices}).",
+    "Helbide publikoa ez dago erabilgarri oraindik ({cloudServices}).",
   "customer_menu.copy_link": "Kopiatu esteka",
   "customer_menu.copied_button": "Kopiatuta",
   "customer_menu.qr_for": "Helbide honen QR kodea: {address}",
@@ -218,12 +221,12 @@ export const basqueMenuEditor = {
   "customer_menu.style.open": "Estiloa",
   "customer_menu.style.change": "Aldatu…",
   "customer_menu.style.heading": "Bezeroentzako kartaren estiloa",
-  "customer_menu.style.unavailable": "Estilo hau jada ez dago eskuragarri.",
+  "customer_menu.style.unavailable": "Estilo hau jada ez dago erabilgarri.",
   "customer_menu.style.load_error": "Ezin izan da bezeroentzako kartaren estiloa kargatu.",
   "customer_menu.style.headingFont": "Izenburuen letra-tipoa",
   "customer_menu.style.textFont": "Testuaren letra-tipoa",
-  "customer_menu.style.headingFontUpload": "Igo izenburuetarako letra-tipoa",
-  "customer_menu.style.textFontUpload": "Igo testurako letra-tipoa",
+  "customer_menu.style.headingFontUpload": "Igo izenburuen letra-tipoa",
+  "customer_menu.style.textFontUpload": "Igo testuaren letra-tipoa",
   "customer_menu.style.font_format": "WOFF2, gehienez {size}",
   "customer_menu.style.font_drop": "Jaregin fitxategia hemen edo",
   "customer_menu.style.font_choose": "Aukeratu fitxategia",
@@ -235,14 +238,14 @@ export const basqueMenuEditor = {
   "customer_menu.style.font_too_large":
     "Fitxategiak {size} baino gehiago du. Oraingo letra-tipoak bere horretan dirau.",
   "customer_menu.style.font_unreadable":
-    "Arakatzaileak ezin izan du fitxategia irakurri. Oraingo letra-tipoak bere horretan dirau.",
+    "Nabigatzaileak ezin izan du fitxategia irakurri. Oraingo letra-tipoak bere horretan dirau.",
   "customer_menu.style.uppercaseNames": "Plateren izenak",
   "customer_menu.style.plain": "Arrunta",
   "customer_menu.style.capitals": "MAIUSKULAK",
   "customer_menu.style.dishLines": "Marrak",
   "customer_menu.style.no_lines": "Bat ere ez",
   "customer_menu.style.between_dishes": "Plateren artean",
-  "customer_menu.style.logo_missing": "Logotipo hau ez dago eskuragarri.",
+  "customer_menu.style.logo_missing": "Logotipo hau ez dago erabilgarri.",
   "customer_menu.style.pageColor": "Orriaren kolorea",
   "customer_menu.style.textColor": "Testuaren kolorea",
   "customer_menu.style.headingColor": "Izenburuen kolorea",
@@ -266,5 +269,5 @@ export const basqueMenuEditor = {
   "customer_menu.style.delete_staged": "{name} hautatuta dago oraindik fitxa honetan.",
   "customer_menu.style.delete_in_use": "Estiloa oraindik erabiltzen da karta hauetan: {menus}.",
   "customer_menu.style.delete_default_used":
-    "Estiloa lokaleko lehenetsia da oraindik edo karta hauetan erabiltzen da: {menus}.",
+    "Lokaleko estilo lehenetsia da eta karta hauetan erabiltzen da oraindik: {menus}.",
 } satisfies Partial<Record<StringKey, string>>;
