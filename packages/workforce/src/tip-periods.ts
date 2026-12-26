@@ -51,3 +51,11 @@ export function changeTipChoice(history: TipHistory, today: string, choice: TipC
   }
   return { rules, members };
 }
+
+export function endTipMembership(history: TipHistory, today: string, personId: string): TipHistory {
+  const members = history.members.flatMap((row) => {
+    if (row.personId !== personId || row.until !== null) return [row];
+    return row.from === today ? [] : [{ ...row, until: today }];
+  });
+  return { rules: history.rules, members };
+}

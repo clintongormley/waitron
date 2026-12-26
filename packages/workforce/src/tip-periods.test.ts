@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { changeTipChoice, tipChoiceOn } from "./tip-periods.js";
+import { changeTipChoice, endTipMembership, tipChoiceOn } from "./tip-periods.js";
 
 const first = "2026-12-01";
 const fifth = "2026-12-05";
@@ -95,4 +95,30 @@ it("undoes a mistaken removal without showing a new start for uninterrupted memb
     personIds: ["Alex", "Sam"],
   });
   expect(tipChoiceOn(restored, today)).toEqual(own);
+});
+
+it("can switch off the last participant without losing earlier shares or the department rule", () => {
+  const afterAlex = endTipMembership(start(), fifth, "Alex");
+  const afterSam = endTipMembership(afterAlex, tenth, "Sam");
+  expect(tipChoiceOn(afterSam, first)).toEqual(own);
+  expect(tipChoiceOn(afterSam, fifth)).toEqual({ from: fifth, method: "own", personIds: ["Sam"] });
+  expect(tipChoiceOn(afterSam, tenth)).toEqual({ from: tenth, method: "own", personIds: [] });
+});
+
+it("switching off a same-day addition leaves the previous list in force from its original date", () => {
+  const joined = changeTipChoice(start(), today, {
+    from: today,
+    method: "own",
+    personIds: ["Alex", "Sam", "Taylor"],
+  });
+  expect(tipChoiceOn(endTipMembership(joined, today, "Taylor"), today)).toEqual(own);
+});
+
+it("switching off a returning participant keeps the days they were away out of their shares", () => {
+  const away = endTipMembership(start(), fifth, "Sam");
+  const returned = changeTipChoice(away, tenth, { ...own, from: tenth });
+  const left = endTipMembership(returned, today, "Sam");
+  expect(tipChoiceOn(left, fifth)?.personIds).toEqual(["Alex"]);
+  expect(tipChoiceOn(left, tenth)?.personIds).toEqual(["Alex", "Sam"]);
+  expect(tipChoiceOn(left, today)?.personIds).toEqual(["Alex"]);
 });
