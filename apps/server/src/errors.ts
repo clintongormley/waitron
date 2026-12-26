@@ -931,6 +931,14 @@ declare module "@waitron/shared" {
     "bill.collection_refunded_elsewhere": { orderId: string; orderNumber: number; amount: string };
     /** An incident: two boxes each corrected `invoice` for one refund. */
     "bill.corrected_twice": { invoice: string; amount: string; receipt: boolean; orderId?: string };
+    /** An incident: refunds on `paymentId`, a bill payment or lone tender, exceed it by `amount`. */
+    "bill.excess_refund": {
+      paymentId: string;
+      invoice: string;
+      amount: string;
+      receipt: boolean;
+      orderId?: string;
+    };
     /** Moving the last dish off a bill would leave the applied money on an empty bill. */
     "bill.received_exceeds_total": { workingOrderId: string; excess: string };
     /** An answer to "Has this table paid?" for a bill that carries no copy mark, or is no longer open

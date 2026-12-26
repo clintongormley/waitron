@@ -27,6 +27,9 @@ import { liftPaymentGuard } from "@waitron/payments/src/testing/lift-payment-gua
 import { clockAtIso, closeBillOnNextDay, filedFor } from "./testing/later-sale-date-fixture.js";
 import { printOrderForTest } from "./testing/issue-order.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
+import { listOpenIncidents, markIncidentHandled } from "@waitron/core";
+import { raiseExcessRefunds } from "./bill-refund-alerts.js";
+import { excessRefunds } from "./closed-bill-money.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { parseTransactionsQuery } from "./find-bill-query.js";
 import { readFindBill } from "./find-bill-bills.js";
@@ -693,8 +696,8 @@ describe("A1515 a bill left owing less than it was paid", () => {
         });
         expect(answer.status, JSON.stringify(answer.json)).toBe(200);
       }
-      const after = await inTx(venue, (tx) => overpaidBillAlertSource().read({ tx, now }));
-      expect(after.some((alert) => alert.key === "bill.excess_refund:" + paymentId)).toBe(false);
+      const after = await inTx(venue, async (tx) => excessRefunds(tx));
+      expect(after.some((alert) => alert.paymentId === paymentId)).toBe(false);
       if (!partial)
         expect(await balanceOf(billId)).toMatchObject({
           received: separate ? "40.00" : "0.00",
@@ -1568,10 +1571,8 @@ describe("A1515 a bill left owing less than it was paid", () => {
         { amount: 500, direct: paymentId, meal: null },
         { amount: 1000, direct: null, meal: paymentId },
       ]);
-      const alerts = await inTx(venue, (tx) =>
-        overpaidBillAlertSource().read({ tx, now: new Date(at) }),
-      );
-      expect(alerts.some((alert) => alert.key === "bill.excess_refund:" + paymentId)).toBe(false);
+      const alerts = await inTx(venue, async (tx) => excessRefunds(tx));
+      expect(alerts.some((alert) => alert.paymentId === paymentId)).toBe(false);
       expect(fiscalRecordCount(venue, billId)).toBe(1);
     },
   );
@@ -2789,24 +2790,42 @@ it("alerts once for only the excess across refunds before and after settlement",
   expect(await giveBack(tabId, payment, "5.00", randomUUID(), { asManager: true })).toMatchObject({
     status: 200,
   });
-  await take(tabId, "cash", "15.00");
+  const second = await take(tabId, "cash", "15.00");
   const source = await seedNode(venue.db);
-  const alerts = () =>
-    inTx(venue, async (tx) =>
-      (await overpaidBillAlertSource().read({ tx, now: new Date() })).filter(
-        (a) => a.key === "bill.excess_refund:" + payment,
-      ),
-    );
+  const shown = async () =>
+    (await inTx(venue, listOpenIncidents)).filter((a) => a.params.orderId === tabId);
+  const alerts = async () => {
+    for (const at of [new Date(), new Date()]) await raiseExcessRefunds(venue.db, at);
+    return shown();
+  };
+  const handle = async (amount: string) => {
+    const open = await alerts();
+    expect(open.map((a) => a.params.amount)).toEqual([amount]);
+    const mark = { id: open[0]!.id, personId: venue.adminId, handledAt: new Date() };
+    await inTx(venue, (tx) => markIncidentHandled(tx, mark));
+  };
   await returnedRefund(payment, source, 1500);
   expect(await alerts()).toEqual([]);
   await returnedRefund(payment, source, 1000);
   expect(await alerts()).toMatchObject([
     {
       code: "bill.excess_refund",
-      screen: "orders",
       params: { orderId: tabId, receipt: true, invoice: expect.any(String), amount: "10.00" },
     },
   ]);
+  await handle("10.00");
+  expect(await alerts()).toEqual([]);
+  await returnedRefund(payment, source, 200);
+  expect(await alerts()).toHaveLength(1);
+  await returnedRefund(payment, source, 300);
+  venue.db.run(sql`create trigger refuse before insert on incidents
+    when new.code = 'bill.excess_refund' begin select raise(abort, 'refused'); end`);
+  await expect(alerts().finally(() => venue.db.run(sql`drop trigger refuse`))).rejects.toThrow();
+  expect((await shown()).map((a) => a.params.amount)).toEqual(["12.00"]);
+  await returnedRefund(second, source, 1600);
+  await handle("15.00");
+  await handle("1.00");
+  expect(await alerts()).toEqual([]);
 });
 
 it.each(["overpaid", "keptTip"] as const)(

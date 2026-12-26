@@ -20,6 +20,7 @@ import { openFilingCase, openAcceptedWithErrorsCase } from "./filing-cases.js";
 import { AppError } from "@waitron/shared";
 import { CLOCK_BEHIND_MARGIN_MS } from "./clock-behind.js";
 import "./errors.js";
+import { paperPerson, storePaper, withPapers } from "./returned-papers.js";
 import { canonicalize, type CanonicalValue } from "@waitron/membership";
 
 export type ReturnRow = Record<string, string | number | null>;
@@ -45,7 +46,7 @@ function refundStaffIds(refund: ReturnRow) {
 
 function staffIds(sales: ReturnRow[], voids: ReturnRow[], refunds: ReturnRow[]) {
   return new Set([
-    ...sales.flatMap((row) => [row.operator_id, row.authorized_by]),
+    ...sales.flatMap((row) => [row.operator_id, row.authorized_by, paperPerson(row)]),
     ...voids.map((row) => row.voided_by),
     ...refunds.flatMap(refundStaffIds),
   ]);
@@ -166,12 +167,13 @@ export async function readReturnedOriginals(
       )
       .map((row) => [row.sale_id, row.working_order_id]),
   );
-  const sales = tx
+  const plainSales = tx
     .all<ReturnRow>(sql`select * from sales where id in ${saleIds} order by id`)
     .map((sale) => ({
       ...sale,
       working_order_id: sale.working_order_id ?? bills.get(sale.id) ?? null,
     }));
+  const sales = withPapers(tx, plainSales);
   const devices = tx.all<ReturnRow>(sql`select * from devices where id in (
     select device_id from verifactu_records where ${chosen}
     union select device_id from sales where id in ${saleIds}
@@ -453,8 +455,8 @@ export async function receiveReturnedOriginals(
   for (const sale of ordered) {
     if (!held(tx, "sales", sale.id)) {
       const createdAt = now.toISOString();
-      await restoreStaff(tx, returned.staff, sale.operator_id, createdAt);
-      await restoreStaff(tx, returned.staff, sale.authorized_by, createdAt);
+      for (const person of [sale.operator_id, sale.authorized_by, paperPerson(sale)])
+        await restoreStaff(tx, returned.staff, person, createdAt);
       const id = sale.receipt_department_id;
       if (id !== null && !held(tx, "departments", id)) {
         const name = returned.departments.find(
@@ -471,7 +473,9 @@ export async function receiveReturnedOriginals(
           created_at: createdAt,
         });
       }
-      await insertRow(tx, "sales", { ...sale, working_order_id: null });
+      const { paper, ...stored } = sale;
+      await insertRow(tx, "sales", { ...stored, working_order_id: null });
+      if (paper) await storePaper(tx, { ...JSON.parse(String(paper)), saleId: sale.id });
       const billId = kept(tx, "working_orders", sale.working_order_id);
       if (billId !== null)
         await tx
@@ -832,7 +836,7 @@ function normalized(table: string, row: ReturnRow, pendingRefund = false): Retur
   }
   if (table === "refunds" && row.state === "completed")
     return { ...row, completed_at: null, last_lookup_at: null };
-  if (table === "sales") return { ...row, working_order_id: null };
+  if (table === "sales") return { ...row, working_order_id: null, paper: null };
   if (table === "tenders") return { ...row, bill_payment_id: null };
   if (table === "payments")
     return {

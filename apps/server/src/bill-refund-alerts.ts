@@ -11,7 +11,7 @@ import {
 import { formatInvoiceNumber, markIncidentHandled, recordIncidentOnce } from "@waitron/core";
 import { AppError, centsToDecimal, jobOrigin, readOrigin, saleId } from "@waitron/shared";
 import type { Decimal, Origin } from "@waitron/shared";
-import { collectionRefundsOwed } from "./closed-bill-money.js";
+import { collectionRefundsOwed, excessRefunds } from "./closed-bill-money.js";
 import { openAlert } from "./correction-incidents.js";
 import { correctedByBothBoxes } from "./taken-over-correction.js";
 import "./errors.js";
@@ -153,17 +153,31 @@ export async function closeCollectionReturned(db: Database, now: Date): Promise<
   });
 }
 
+type Corrected = ReturnType<typeof correctedByBothBoxes>[number];
+
+function raiseOnReceipt(tx: Transaction, row: Corrected, detectedAt: Date, paymentId?: string) {
+  const invoice = formatInvoiceNumber(row.code, row.number);
+  const facts = { invoice, amount: centsToDecimal(row.amount), receipt: Boolean(row.receipt) };
+  const params = { ...facts, ...(row.orderId ? { orderId: row.orderId } : {}) };
+  const error = paymentId
+    ? new AppError("bill.excess_refund", { ...params, paymentId })
+    : new AppError("bill.corrected_twice", params);
+  const alert = { origin: jobOrigin("payment_check"), saleId: saleId(row.filed), error };
+  return recordIncidentOnce(tx, { ...alert, severity: "error", detectedAt });
+}
+
 export async function raiseCorrectedTwice(db: Database, now: Date): Promise<void> {
-  for (const row of correctedByBothBoxes(db)) {
-    const error = new AppError("bill.corrected_twice", {
-      invoice: formatInvoiceNumber(row.code, row.number),
-      amount: centsToDecimal(row.amount),
-      receipt: Boolean(row.receipt),
-      ...(row.orderId ? { orderId: row.orderId } : {}),
+  for (const row of correctedByBothBoxes(db))
+    await withTransaction(db, (tx) => raiseOnReceipt(tx, row, now));
+}
+
+/** A payment refunded by still more ends its open alert, whose amount is too small by now. */
+export async function raiseExcessRefunds(db: Database, now: Date): Promise<void> {
+  for (const { excess: amount, paymentId, ...row } of excessRefunds(db))
+    await withTransaction(db, async (tx) => {
+      const [open] = await openAlert(tx, "bill.excess_refund", row.filed);
+      if (open?.params.paymentId === paymentId)
+        await markIncidentHandled(tx, { id: open.id, personId: null, handledAt: now });
+      await raiseOnReceipt(tx, { ...row, amount }, now, paymentId);
     });
-    const alert = { origin: jobOrigin("payment_check"), saleId: saleId(row.filed), error };
-    await withTransaction(db, (tx) =>
-      recordIncidentOnce(tx, { ...alert, severity: "error", detectedAt: now }),
-    );
-  }
 }

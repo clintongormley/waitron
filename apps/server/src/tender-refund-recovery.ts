@@ -5,6 +5,7 @@ import { codeOf } from "@waitron/server-kit";
 import {
   closeCollectionReturned,
   raiseCorrectedTwice,
+  raiseExcessRefunds,
   raisePendingRefundUnresolved,
 } from "./bill-refund-alerts.js";
 import { sweepInvoiceCorrections } from "./invoice-correction-alerts.js";
@@ -39,6 +40,7 @@ export async function recoverTenderRefunds(
     const failed = (error: unknown) => void failures.push(error);
     await closeCollectionReturned(deps.db, now).catch(failed);
     await raiseCorrectedTwice(deps.db, now).catch(failed);
+    await raiseExcessRefunds(deps.db, now).catch(failed);
     await sweepInvoiceCorrections(deps, now, { fileSettled }).catch(failed);
     return failures;
   };

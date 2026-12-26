@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -5,6 +6,7 @@ import { sql } from "drizzle-orm";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { latestVersionOf, listOpenIncidents, markIncidentHandled } from "@waitron/core";
 import { openVenueDatabase, stampDeployment, taxpayer } from "@waitron/db";
+import { seedPerson } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { VerifactuBackend } from "@waitron/fiscal-verifactu";
 import * as returns from "@waitron/fiscal-verifactu/src/handover-return.js";
@@ -13,7 +15,9 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { saleId as brandSaleId } from "@waitron/shared";
 import { parseTransactionsQuery } from "./find-bill-query.js";
 import { readFindTransactions } from "./find-bill-transactions.js";
+import { readUndeliveredInvoices } from "./alert-sources.js";
 import { latestVersionIdSql } from "./latest-version-sql.js";
+import { owedReceiptJob } from "./owed-receipts.js";
 import { listTaxOfficeInvoices } from "./tax-office-list.js";
 import { readPartyBillReopen } from "./party-bill-reopen.js";
 import { billDocumentsOf } from "./receipt-version.js";
@@ -25,6 +29,7 @@ import * as cancel from "./testing/cancel-line.js";
 import { correctCustomer } from "./testing/customer-fix.js";
 import * as sale from "./testing/full-invoice-give-back.js";
 import { openedCorrection, previewedSplit } from "./testing/invoice-correction.js";
+import { letTheTillPrintReceipts } from "./testing/receipt-printing-till.js";
 import { closeReopening, reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { takeOver as recordSuccessor } from "./testing/taken-over.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -35,16 +40,20 @@ const first = useVenueDb({ migrations, timeoutMs: 120_000 });
 const manager = (on: BillVenue) => ({ personId: on.adminId, pin: "1234" });
 const comp = (on: BillVenue) => inTx(on, (tx) => cancel.reasonIdOf(tx, cancel.GIVE_AWAY_REASON));
 
-async function sold(kind: "receipt" | "invoice", part: sale.Part = { cash: "25.00" }, salad = "") {
-  const venue = await provisionBillVenue(first.db);
+async function sold(kind: "receipt" | "invoice", part?: sale.Part, salad = "") {
+  const venue = await provisionBillVenue(first.db, { printReceipts: true });
   await stampDeployment(first.db, "preproduction");
   await inTx(venue, (tx) => tx.update(taxpayer).set({ taxpayerDomicile: "2 Main Street, Madrid" }));
-  const billId = await tabWith(venue, "Steak", ...(salad ? [salad] : []));
-  if (kind === "invoice") await sale.chooseFullInvoice(venue, billId);
-  const paid = (await sale.payPart(venue, billId, part))!;
-  const saleId = await sale.saleOf(venue, billId);
-  if (kind === "invoice") await rename(venue, saleId, "Quayside SL");
-  return { venue, saleId, billId, paid };
+  const bill = await sell(venue, kind, part, salad);
+  if (kind === "invoice") await rename(venue, bill.saleId, "Quayside SL");
+  return { venue, ...bill };
+}
+
+async function sell(on: BillVenue, kind: string, part?: sale.Part, salad = "") {
+  const billId = await tabWith(on, "Steak", ...(salad ? [salad] : []));
+  if (kind === "invoice") await sale.chooseFullInvoice(on, billId);
+  const paid = (await sale.payPart(on, billId, part ?? { cash: "25.00" }))!;
+  return { saleId: await sale.saleOf(on, billId), billId, paid };
 }
 
 function rename(on: BillVenue, saleId: string, legalName: string) {
@@ -75,9 +84,10 @@ async function refund(on: BillVenue, saleId: string, amount: string, way = "cash
   expect(answer.status, JSON.stringify(answer.json)).toBe(200);
 }
 
-async function comesBack(old: BillVenue, to: BillVenue) {
+async function comesBack(old: BillVenue, to: BillVenue, withoutPaper = false) {
   const source = old.cfg.nodeId;
   const originals = await inTx(old, (tx) => returns.readReturnedOriginals(tx, source));
+  if (withoutPaper) for (const row of originals.sales) delete row.paper;
   for (const batch of returns.makeReturnedBatches(originals))
     expect(
       await inTx(to, (tx) => returns.receiveReturnedOriginals(tx, source, batch, new Date())),
@@ -192,7 +202,7 @@ const check = (box: BillVenue) =>
 async function alerts(box: BillVenue) {
   // Twice, so that a check that raises again is seen.
   for (let pass = 0; pass < 2; pass++) await check(box);
-  return inTx(box, (tx) => listOpenIncidents(tx));
+  return (await inTx(box, listOpenIncidents)).filter((a) => a.code !== "bill.excess_refund");
 }
 
 /** `box` sends a card refund the provider makes, and never hears so until its next check. */
@@ -225,6 +235,24 @@ it.each([
   expect(await raised(second, third)).toEqual(how === "once" ? [`${invoice} ${amount}`] : []);
 });
 
+it.each([
+  ["bill.corrected_twice", "bill.excess_refund"],
+  ["bill.excess_refund", "bill.corrected_twice"],
+])("a refused %s alert still lets %s be raised", async (refused, other) => {
+  const { venue, saleId } = await sold("receipt", { reader: "25.00" });
+  await sendUnheard(venue, saleId, "5.00");
+  const spare = await takeOver(venue, "N");
+  for (const box of [venue, spare]) await check(box);
+  // Each also gives back 15.00 the other knows nothing of: 35.00 of the 25.00 paid.
+  const card = sale.tenderOf(venue, saleId, "card");
+  for (const box of [venue, spare]) await refund(box, saleId, "15.00", card);
+  await comesBack(venue, spare);
+  spare.db.run(sql`create trigger refuse before insert on incidents
+    when new.code = ${sql.raw(`'${refused}'`)} begin select raise(abort, 'refused'); end`);
+  await expect(check(spare)).rejects.toThrow("Card refund recovery failed");
+  expect(await inTx(spare, listOpenIncidents)).toMatchObject([{ code: other }]);
+});
+
 it("alerts on a deposit's money given back once, not on an equal refund of it", async () => {
   const { venue, offerFor } = await provisionAdvanceVenue(first.db);
   await stampDeployment(first.db, "preproduction");
@@ -240,6 +268,33 @@ it("alerts on a deposit's money given back once, not on an equal refund of it", 
   const third = await takeOver(second, "M");
   expect(await raised(venue, third)).toEqual([]);
   expect(await raised(second, third)).toEqual(["A/2 2.00"]);
+});
+
+it("still says its own correction of a deposit printed, once the old box's is back", async () => {
+  const { venue, offerFor } = await provisionAdvanceVenue(first.db);
+  await stampDeployment(first.db, "preproduction");
+  await letTheTillPrintReceipts(venue);
+  const table = advanceBills(() => ({ venue, offerFor }));
+  const billId = await table.seated("Burger", "Salad", "Bottle of wine", "Bottle of wine");
+  const deposit = await table.cardDeposit(billId, "22.00", "reader");
+  await table.payRest(billId, "49.50");
+  const saleId = await table.restId(billId);
+  await refund(venue, saleId, "49.50");
+  const spare = await takeOver(venue, "N");
+  const card = sale.tenderOf(venue, deposit, "card");
+  for (const box of [venue, spare]) {
+    await refund(box, saleId, "2.00", card);
+    box.db.run(sql`update print_jobs set status = 'done'`);
+  }
+  const [filed] = spare.db.all<{ id: string }>(
+    sql`select id from invoice_corrections order by rowid desc`,
+  );
+  const url = `/api/invoice-corrections/${filed!.id}`;
+  const printed = async () =>
+    (await send(spare.app, spare.cookie, "GET", url)).json.receiptPrint as unknown;
+  expect(await printed()).toEqual({ status: "done", thisDevice: true });
+  await comesBack(venue, spare);
+  expect(await printed()).toEqual({ status: "done", thisDevice: true });
 });
 
 it("alerts on a refund both corrected after the old box gave a dish's money back", async () => {
@@ -307,4 +362,126 @@ it("says once that two boxes corrected an invoice for one refund, until a person
   const later = await takeOver(last, "P");
   for (const old of [oldest, venue, spare, last]) await comesBack(old, later);
   expect(await alerts(later)).toEqual([]);
+});
+
+describe.each(["receipt", "invoice"] as const)("what the old box did with a %s's paper", (kind) => {
+  /** The old box files a document after the copy: a new sale, or the correction of an older one. */
+  async function filed(what: "sale" | "correction") {
+    const { venue, saleId } = await sold(kind);
+    const spare = await takeOver(venue, "N");
+    if (what === "sale") return { venue, spare, id: (await sell(venue, kind)).saleId };
+    await refund(venue, saleId, "5.00");
+    const [last] = venue.db.all<{ id: string }>(sql`select id from sales order by rowid desc`);
+    return { venue, spare, id: last!.id };
+  }
+
+  const papers = (box: BillVenue, id: string) =>
+    box.db.all(sql`select status, receipt_copy as copy from print_jobs where sale_id = ${id}`);
+
+  /** What the new box lists as undelivered once the records are back; it prints and sends nothing. */
+  async function listed({ venue, spare, id }: Awaited<ReturnType<typeof filed>>, strip = false) {
+    await comesBack(venue, spare, strip);
+    const owed = owedReceiptJob({
+      ...spare,
+      layOutSaleReceipt: () => Promise.reject(new Error("printed by itself")),
+      isPrimary: () => true,
+      log: () => {},
+    });
+    for (const hours of [1, 25]) {
+      const now = new Date(Date.now() + hours * 3_600_000);
+      await owed.pass({ now, signal: new AbortController().signal });
+    }
+    expect(papers(spare, id)).toEqual([]);
+    expect(spare.db.all(sql`select id from outgoing_mail`)).toEqual([]);
+    const rows = await inTx(spare, (tx) =>
+      readUndeliveredInvoices(tx, new Date(), { holdOn: () => null }),
+    );
+    return rows.filter((row) => row.sale.id === id).map((row) => row.found.kind);
+  }
+
+  /** {@link listed}, and what a person's Reprint there then prints. */
+  async function after(box: Awaited<ReturnType<typeof filed>>, strip = false) {
+    const kinds = await listed(box, strip);
+    const { spare, id } = box;
+    const cookie = await inTx(spare, (tx) => sale.adminTillCookie(tx, spare));
+    const url = `/api/transactions/${id}/reprint`;
+    expect((await send(spare.app, cookie, "POST", url, {})).status).toBe(200);
+    const [paper] = papers(spare, id) as { copy: number }[];
+    return [...kinds, paper!.copy ? "copy" : "original"];
+  }
+
+  const GUEST = "guest@example.test";
+  const deliver = (
+    box: BillVenue,
+    id: string,
+    medium: string,
+    status: string,
+    by = box.adminId,
+    round = 9,
+  ) =>
+    box.db.run(sql`insert into invoice_deliveries (id, sale_id, request_key, medium, designation,
+        status, generation, recipient, person_id, created_at)
+      values (${randomUUID()}, ${id}, ${"old" + round}, ${medium}, 'original', ${status}, ${round},
+        ${medium === "email" ? GUEST : null}, ${by}, ${new Date().toISOString()})`);
+
+  describe.each(["sale", "correction"] as const)("%s", (what) => {
+    it.each([
+      ["printed", "receipt", null],
+      ["email", "email", "active"],
+      ["a4", "a4", "active"],
+      ["email by new staff", "email", "suspended"],
+    ])("%s there prints as a copy", async (way, medium, person) => {
+      const box = await filed(what);
+      box.venue.db.run(sql`delete from invoice_deliveries where sale_id = ${box.id}`);
+      if (way === "printed") {
+        box.venue.db.run(sql`delete from print_jobs where sale_id = ${box.id}`);
+        box.venue.db
+          .run(sql`insert into print_jobs (id, printer_id, payload, receipt_copy, sale_id, status, created_at)
+          select ${randomUUID()}, id, x'00', ${Number(kind === "receipt" && what === "sale")}, ${box.id}, 'done', ${new Date().toISOString()} from printers limit 1`);
+      } else if (way === "email by new staff")
+        deliver(box.venue, box.id, "email", "sent", await inTx(box.venue, (tx) => seedPerson(tx)));
+      else {
+        if (way === "email") deliver(box.venue, box.id, way, "failed", box.venue.adminId, 8);
+        deliver(box.venue, box.id, way, "sent");
+      }
+      expect(await after(box)).toEqual(["copy"]);
+      expect(
+        box.spare.db
+          .all(sql`select d.request_key as key, d.medium, d.status, d.recipient, p.status as person
+            from invoice_deliveries d left join persons p on p.id = d.person_id
+            where d.sale_id = ${box.id} and d.generation = 1`),
+      ).toEqual([
+        {
+          key: `returned:${box.id}`,
+          medium,
+          status: "sent",
+          recipient: medium === "email" ? GUEST : null,
+          person,
+        },
+      ]);
+    });
+
+    it("never delivered there is listed as undelivered and prints as an original", async () => {
+      expect(await after(await filed(what))).toEqual(["failed", "original"]);
+    });
+
+    it("perhaps delivered there is listed as uncertain", async () => {
+      const box = await filed(what);
+      box.venue.db.run(sql`delete from invoice_deliveries where sale_id = ${box.id}`);
+      deliver(box.venue, box.id, "email", "sending");
+      expect(await listed(box)).toEqual(["uncertain"]);
+    });
+  });
+
+  it("does not list a correction the old box never tried to print or email", async () => {
+    const box = await filed("correction");
+    for (const table of ["invoice_deliveries", "print_jobs"])
+      box.venue.db.run(sql`delete from ${sql.identifier(table)} where sale_id = ${box.id}`);
+    expect(await listed(box)).toEqual([]);
+  });
+
+  it("comes back from an older box that does not say", async () => {
+    const box = await filed("correction");
+    expect(await after(box, true)).toEqual([kind === "receipt" ? "copy" : "original"]);
+  });
 });
