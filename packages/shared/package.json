@@ -14,8 +14,8 @@
   },
   "devDependencies": {
     "@napi-rs/canvas": "^1.2.1",
-    "@stryker-mutator/core": "^10.1.1",
-    "@stryker-mutator/vitest-runner": "^10.1.1",
+    "@stryker-mutator/core": "^10.2.0",
+    "@stryker-mutator/vitest-runner": "^10.2.0",
     "@types/qrcode": "^1.5.5",
     "@vitest/coverage-v8": "^5.1.2",
     "jsqr": "^1.4.0",
