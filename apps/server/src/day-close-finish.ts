@@ -1,6 +1,6 @@
-import { and, eq, exists, isNull, lt, not, sql } from "drizzle-orm";
+import { and, eq, isNull, lt, sql } from "drizzle-orm";
 import { DAY_CLOSE_REASON } from "@waitron/adjustments";
-import { nowIso, sales, unpaidDepartures, workingOrders, type Transaction } from "@waitron/db";
+import { nowIso, sales, workingOrders, type Transaction } from "@waitron/db";
 import { centsToDecimal, saleId as brandSaleId } from "@waitron/shared";
 import { reasonNameIn } from "./adjustments-apply.js";
 import { readBillEditState } from "./bill-editing.js";
@@ -21,14 +21,6 @@ import { settledBillOwing } from "./settled-bill-payable.js";
 import { holdReceiptDiscountsAgain } from "./split-after-print-discounts.js";
 import type { SaleOriginConfig } from "./trading-context.js";
 import { insertDeparture } from "./unpaid-departure.js";
-
-const LEFT_UNPAID = (tx: Transaction) =>
-  exists(
-    tx
-      .select({ id: unpaidDepartures.id })
-      .from(unpaidDepartures)
-      .where(eq(unpaidDepartures.workingOrderId, workingOrders.id)),
-  );
 
 /**
  * Marks the bill `billId`, which has its receipt, left unpaid for what it owes, naming nobody, and
@@ -73,9 +65,7 @@ async function leaveKitchen(tx: Transaction, billId: string): Promise<void> {
 }
 
 /** The printed bills still waiting for their money, opened before the business day began, or only
- * `billId`; never one left unpaid, one staff must still say was paid on the old box or not, one
- * whose receipt another installation issued ({@link thisInstallation}), or an online order wanted on
- * this business day or a later one ({@link notForLaterDay}). */
+ * `billId`; never one left unpaid, or one staff must still say was paid on the old box or not. */
 export async function dueUnpaid(
   tx: Transaction,
   rule: CloseOfDayRule,
@@ -91,7 +81,7 @@ export async function dueUnpaid(
         eq(workingOrders.status, "placed"),
         eq(workingOrders.beforeRestore, false),
         lt(workingOrders.trustedOpenedAt, rule.dayStartedAt.toISOString()),
-        not(LEFT_UNPAID(tx)),
+        sql`not exists (select 1 from unpaid_departures where working_order_id = ${workingOrders.id})`,
         thisInstallation(nodeId),
         notForLaterDay(rule),
         billId === undefined ? undefined : eq(workingOrders.id, billId),
@@ -102,10 +92,9 @@ export async function dueUnpaid(
 
 /**
  * Closes the printed bill `billId` nobody finished paying: a dish never sent comes off its receipt
- * by the correction a reopened bill's close files, naming nobody; then it settles if it is paid, at
- * the end of the business day it was opened in, or is left unpaid ({@link leaveOwing}). A cancelled one, its receipt already corrected to nothing,
- * settles with the money it holds set aside. Refuses while its money is moving. The caller undoes
- * what a refusal leaves written.
+ * by the correction a reopened bill's close files, naming nobody; then it settles if it is paid, or
+ * is left unpaid ({@link leaveOwing}). A cancelled one, its receipt already corrected to nothing,
+ * settles with the money it holds set aside. The caller undoes what a refusal leaves written.
  */
 export async function closePrintedAtClose(
   tx: Transaction,

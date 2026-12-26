@@ -363,6 +363,14 @@ files:
 - packages/fiscal/src/backend.ts
 - packages/module/src/replacement-delivery.ts
 - scripts/alert-codes.test.ts
+- .claude/rules/data.md
+- apps/server/src/day-close-reopened.ts
+- apps/server/src/find-bill*.ts
+- docs/backlog.md
+- docs/developers/conventions-data.md
+- docs/superpowers/specs/2026-12-02-overpaid-bills-simpler-design.md
+- packages/core/src/errors.ts
+- scripts/sent-order-open.test.ts
 - docs/backlog/fiscal.md
 ```
 

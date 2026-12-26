@@ -293,9 +293,8 @@ const hasDish = (tx: Transaction) =>
       .where(eq(workingOrderLines.workingOrderId, workingOrders.id)),
   );
 
-/** Every unfinished bill, with a dish or none, but an online order wanted on this business day or a
- * later one ({@link notForLaterDay}) and a bill whose receipt the box this one took over from issued
- * since the last copy. */
+/** Every unfinished bill, but an online order for a later day and a bill whose receipt the box this
+ * one took over from issued since the last copy. */
 function dueCandidate(tx: Transaction, rule: CloseOfDayRule) {
   return and(
     notForLaterDay(rule),

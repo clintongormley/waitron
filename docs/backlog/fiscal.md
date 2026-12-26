@@ -1313,6 +1313,9 @@ The [plan](../superpowers/plans/2026-12-25-a2397-day-end-closes-every-bill.md) h
 - Still left open: an online order wanted today or later, a bill waiting for **Has this table paid?**, and one with a
   payment, a refund or an advance's correction under way. The last is looked at again each minute, and holds
   back the daily report for up to an hour (A2418, below).
+- A table that cannot be freed once its bills are closed, because of an error or a refund under way on a paid bill, is
+  tried again each minute and stays taken, but no alert names it: the alert for a bill that cannot close reads bills only.
+  **Next action:** an alert that names the table; its sentence is new, so it is drawn first.
 - Also left open: a bill that had no receipt when this box took over, once the old box's records bring one back. If they
   come back only after the close, the meal has two receipts: €30.00 from the old box and €20.00 or €30.00 from this one.
 
@@ -1908,8 +1911,8 @@ or whose money was all given back. A free one never sent, closed by its button, 
 holds only a tip carries the day that payment was accepted when the day close closes it. An overpaid
 one the day close closes carries the day its business day ended, whenever it was paid. The day close
 saves an exactly paid one as settled when it was last paid, so Bills closed counts it that day, and,
-like a table bill, an overpaid one and one at 0.00 as settled at the end of the business day it was
-opened in. A dish never sent to the kitchen
+like a table bill, an overpaid one, a printed one it settles, and one at 0.00 as settled at the end of
+the business day it was opened in. A dish never sent to the kitchen
 changes none of these dates: since A2397 it comes off first. For a table bill that is the owner's choice, 24 December: "Same rule as other tables
 (Recommended)". For a Counter order it is not: the owner was asked about tables only, and the order is
 dated as the same order sent already is.) A card
