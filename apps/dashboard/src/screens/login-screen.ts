@@ -716,7 +716,7 @@ export class LoginScreen extends LitElement {
       this.secondFactor = "";
       // The emptied code is not an error the operator made, so it waits for the next Log in.
       this.#feedback.reset();
-      this.#focusField("one-time-code");
+      this.#focusField(this.password === "" ? "password" : "one-time-code");
     } else this.#focusField("password");
   }
 

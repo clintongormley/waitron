@@ -4800,6 +4800,7 @@ it("outside, spends the recovery code at login and returns to sign-in on reset r
   expect(field(el, "new-password")).toBeNull();
   expect(field(el, "password").value).toBe("");
   expect(field(el, "one-time-code").value).toBe("");
+  await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(field(el, "password")));
   input(el, "password", "012345");
   input(el, "one-time-code", "123456");
   click(el, "submit");
