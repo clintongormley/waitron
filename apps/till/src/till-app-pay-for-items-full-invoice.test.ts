@@ -14,6 +14,7 @@ import {
   openTable,
   skipGuestBill,
   press,
+  payDishRow,
   pressPayDish,
   resetBillPayDrafts,
   reviewItems,
@@ -507,7 +508,7 @@ describe("till-app: Pay for items on a printed full invoice", () => {
       );
     await expect.poll(back).toBeTruthy();
     back()!.click();
-    await flush(el);
+    await expect.poll(() => payDishRow(dialog(el)!, 3)).toBeTruthy();
     await pressPayDish(el, 3);
     await takeBillPaymentFromDialog(el);
     await flush(el, 6);
