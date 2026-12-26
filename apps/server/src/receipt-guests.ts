@@ -25,11 +25,9 @@ export async function saleReceiptFacts(
 ): Promise<NonNullable<RecordSaleInput["receipt"]>> {
   const header = await billReceiptHeader(tx, workingOrderId);
   const guestCount =
-    counterparty == null
-      ? choice === undefined
-        ? await storableDefault(tx, workingOrderId)
-        : choice
-      : null;
+    counterparty != null || choice === undefined
+      ? await storableDefault(tx, workingOrderId)
+      : choice;
   return { ...header, guestCount };
 }
 
@@ -67,13 +65,12 @@ export async function readPrintedGuests(
 ): Promise<number | undefined> {
   const [row] = await tx
     .select({
-      counterpartyTaxId: sales.counterpartyTaxId,
       tradingName: sales.receiptTradingName,
       guestCount: sales.receiptGuestCount,
     })
     .from(sales)
     .where(eq(sales.id, saleId));
-  if (row !== undefined && row.counterpartyTaxId === null && row.tradingName !== null) {
+  if (row !== undefined && row.tradingName !== null) {
     return row.guestCount ?? undefined;
   }
   return readReceiptGuests(tx, saleId);

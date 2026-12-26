@@ -10,10 +10,6 @@ their full text.
 
 ## Checks after a correction or a move to the counter
 
-- **Guest count on full invoice copies (A1033, A758-7).** Check whether a copy loses the guest
-  count when you move a paid bill to the counter. If two paid bills shared the table, check
-  whether a copy of the one left behind gains a guest count.
-
 - **A reopened bill holding goodwill, after a VAT rate change (found by A2333's review, 24 December 2026).**
   Money was given back on a dish the guest kept, the VAT rate then changed, and the bill was reopened:
   every cut and the close are refused `bill.dish_holds_goodwill`, so the bill stays open. The check

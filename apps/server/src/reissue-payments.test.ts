@@ -1,9 +1,13 @@
+import { setPartyGuestCount } from "./parties.js";
+import { issueOrderInvoice } from "./testing/issue-order.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
+import { payInCash, revisionOf } from "./testing/split-after-print-fixture.js";
 import { randomUUID } from "node:crypto";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { listAdjustmentReasons } from "@waitron/adjustments";
 import { receiptLabelsFor } from "@waitron/country-packs";
-import { taxpayer } from "@waitron/db";
+import { billAdvances, taxpayer } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { saleId as brandSaleId } from "@waitron/shared";
@@ -22,7 +26,7 @@ import * as giveBack from "./testing/full-invoice-give-back.js";
 import { addTabRound } from "./testing/order-writer-fixture.js";
 import { createTable } from "./testing/live-table.js";
 import { openPartyTab } from "./testing/serve-line.js";
-import { reissue, seedReissuedReceipt } from "./testing/reissued-receipt.js";
+import { REISSUE_CUSTOMER, reissue, seedReissuedReceipt } from "./testing/reissued-receipt.js";
 import { tillReceiptPreview } from "./till-receipt-preview.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import { readOrderDetail } from "./orders-detail.js";
@@ -344,4 +348,82 @@ it("a full invoice leaves off a payment given back whole before the swap, as a s
   };
   expect(paymentsOf(await paper(invoiceSaleId))).toEqual(swapped);
   expect(paymentsOf((await a4(invoiceSaleId)).result)).toEqual(swapped);
+});
+
+async function fourGuests() {
+  const party = await seatedWith(venue, "House salad");
+  await inTx(venue, (tx) =>
+    setPartyGuestCount(tx, {
+      partyId: party.partyId,
+      guestCount: 4,
+      expectedPartyRevision: party.revision,
+    }),
+  );
+  return party;
+}
+
+it("keeps four guests when a full invoice is printed before payment and two guests join later", async () => {
+  const party = await fourGuests();
+  await giveBack.chooseFullInvoice(venue, party.tabId);
+  await issueOrderInvoice(
+    { ...venue, admission: testTradingAdmission() },
+    venue.cfg,
+    party.tabId,
+    venue.operatorId,
+  );
+  const saleId = await giveBack.saleOf(venue, party.tabId);
+  await inTx(venue, (tx) =>
+    setPartyGuestCount(tx, {
+      partyId: party.partyId,
+      guestCount: 6,
+      expectedPartyRevision: revisionOf(venue, party.partyId),
+    }),
+  );
+  expect((await a4(saleId)).guests).toBe(4);
+});
+
+it("leaves the party count off an advance issued as a full invoice", async () => {
+  const { tabId } = await fourGuests();
+  await giveBack.chooseFullInvoice(venue, tabId);
+  await payInCash(venue, tabId, "3.00", true);
+  const [advance] = await venue.db
+    .select()
+    .from(billAdvances)
+    .where(eq(billAdvances.workingOrderId, tabId));
+  const saleId = advance!.advanceSaleId;
+  expect((await a4(saleId)).guests).toBeUndefined();
+});
+
+it("keeps the paid receipt's guests when it becomes a full invoice", async () => {
+  const { tabId } = await fourGuests();
+  await payInCash(venue, tabId, "12.00");
+  const receipt = await giveBack.saleOf(venue, tabId);
+  const { invoiceSaleId, creditSaleId } = await reissue(venue, brandSaleId(receipt));
+  expect((await a4(invoiceSaleId)).guests).toBe(4);
+  expect((await email(creditSaleId)).guests).toBe(4);
+});
+
+it("keeps the guests when a full invoice changes customer", async () => {
+  const { tabId } = await fourGuests();
+  await giveBack.chooseFullInvoice(venue, tabId);
+  await payInCash(venue, tabId, "12.00");
+  const original = await giveBack.saleOf(venue, tabId);
+  const changed = await send(
+    venue.app,
+    adminCookie,
+    "POST",
+    `/api/transactions/${original}/customer-change`,
+    {
+      submissionId: randomUUID(),
+      recipient: {
+        ...REISSUE_CUSTOMER,
+        taxId: "A58818501",
+        address: "2 Main Street, 28013 Madrid, Madrid",
+      },
+    },
+  );
+  expect(changed.status, JSON.stringify(changed.json)).toBe(200);
+  const { invoice } = changed.json as { invoice: { saleId: string } };
+  expect((await a4(invoice.saleId)).guests).toBe(4);
+  expect(await printedText(invoice.saleId)).toContain(receiptLabelsFor(venue.cfg.locale).perPerson);
 });

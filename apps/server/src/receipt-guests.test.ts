@@ -1,3 +1,4 @@
+import { readReceiptEmailDocument } from "./invoice-document.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, isNotNull } from "drizzle-orm";
@@ -427,9 +428,9 @@ describe("the guests stored when a sale is recorded", () => {
     expect(await v.db.select().from(sales).where(eq(sales.workingOrderId, tabId))).toEqual([]);
   });
 
-  it("records a header but no guest count for a full invoice", async () => {
+  it("records the default guest count for a full invoice", async () => {
     const { saleId } = await fullInvoiceOfFour("Row 6");
-    expect(await storedRows(saleId)).toEqual([{ guests: null }]);
+    expect(await storedRows(saleId)).toEqual([{ guests: 4 }]);
   });
 });
 
@@ -526,11 +527,15 @@ describe("the guests a paper receipt of a sale prints", () => {
   it("prints the stored count", async () => {
     const { saleId } = await paidPartyOfFour("Paper 2", { choice: 5 });
     expect(await printed(saleId)).toBe(5);
+    const email = await inTx(v, (tx) => readReceiptEmailDocument(v.backend, tx, v.cfg, saleId));
+    expect(email.guests).toBe(5);
   });
 
   it("prints no line when the stored choice says none", async () => {
     const { saleId } = await paidPartyOfFour("Paper 3", { choice: null });
     expect(await printed(saleId)).toBeUndefined();
+    const email = await inTx(v, (tx) => readReceiptEmailDocument(v.backend, tx, v.cfg, saleId));
+    expect(email.guests).toBeUndefined();
   });
 
   it("keeps the stored count after the party's count changes", async () => {
@@ -549,9 +554,9 @@ describe("the guests a paper receipt of a sale prints", () => {
     expect(await printed(saleId)).toBe(3);
   });
 
-  it("prints a full invoice's live party count even with a recorded header", async () => {
+  it("prints a full invoice's stored count", async () => {
     const { saleId } = await fullInvoiceOfFour("Paper 6");
-    expect(await storedRows(saleId)).toEqual([{ guests: null }]);
+    expect(await storedRows(saleId)).toEqual([{ guests: 4 }]);
     expect(await printed(saleId)).toBe(4);
   });
 });
