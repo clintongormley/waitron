@@ -3341,7 +3341,8 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   cash." («Devueltos 3,00 € en efectivo.») (words: owner, 24 Dec 2026 10:24). The foot's order is that
   sentence, what is left, the red line, the buttons. On a short phone (390 x 640) the choices and
   keys are 44 px tall and closer together, so the whole amount and the last row of keys show
-  together. Once part of an overpayment has been refunded, or while the field for an email address
+  together, also with Cash from and its red sentence when the window does not ask how the receipt
+  goes. Once part of an overpayment has been refunded, or while the field for an email address
   shows, the amount field is 44 px tall there too and the foot is tighter, so the extra lines fit.
   In Find a bill the choice is its own step, a sheet on a phone and a window
   on a wide till: the way back at the top, "Refund method", "Refund · €5.00" in small grey under it,
@@ -3357,18 +3358,30 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   choices, with "€17.00 refunded so far, of €20.00." above them. Its foot has Close at the left and
   Refund at the right, stacked on an upright phone with Close on top. What is left shows once: above the buttons when the
   chosen way cannot refund it all, otherwise only as the amount on Refund. A chosen card stays
-  chosen until its refund has an answer; then Cash is chosen again when it is available. When a card
-  could be refunded in cash but the device has no drawer, Cash stays in the list, greyed, with "This
-  device has no cash drawer assigned." («Este dispositivo no tiene un cajón asignado.») under it,
-  and the card is chosen. A booking's payment goes back only in cash, however it was paid, and needs
-  a cash drawer: without one, the red line gives the same sentence (not an owner decision; A2395,
-  #7242; no frame). When at least part of the bill itself was paid in cash, Cash on such a
-  device can be pressed, "up to" the cash that comes before the first card payment, with no sentence
-  under it, and what is left shows above Refund; after that press the rest stays open as a refund
-  under way. On a device with a drawer, one Cash refund also covers the advance payments taken off
-  the bill, however they were paid. (Lane P's read, not an owner decision; A2419, #7253. Owner, 26
-  Dec 2026 10:04, "Land it, add Cash from (Recommended)": a device with no drawer will ask which
-  drawer the cash comes from, and the limit goes; not built yet, A2448.) On a refund you come back
+  chosen until its refund has an answer; then Cash is chosen again when it is available. One Cash
+  refund also covers the advance payments taken off the bill, however they were paid, and a
+  booking's payment: the guests' own money goes back first and the booking's last, in one payout. A
+  till with no drawer of its own shows **Cash from** («Origen del efectivo») while Cash is chosen, a
+  booking's payment included, the same field as on the Dashboard (A closed bill's money): directly
+  under Cash and above the first card, or after Reason when the payment was cash and there is no
+  choice of method. The drawer last used on that device starts chosen. The chosen drawer pays the
+  whole amount and opens once; if its printer is switched off, it opens when the printer is switched
+  on again. Not from a drawer («No sale de un cajón») opens none. Refund with nothing chosen marks
+  the field, moves to it and stays greyed until a choice is made. A drawer that has gone meanwhile
+  empties the field, with "That drawer is unavailable." («Ese cajón no está disponible.») under it,
+  and moves to it. After a cash refund that got no answer, the bill's and the overpaid window keep
+  the drawer it was sent with. Nothing stands under Cash on such a till, also while a card is chosen
+  or the drawers load. A till with its own drawer is not asked, and says "From the drawer" under
+  Cash. (Owner, 26 Dec 2026 10:04, "Land it, add Cash from (Recommended)"; a booking's payment: the
+  watcher, 26 Dec 2026 17:39; the switched-off printer: the watcher, 26 Dec 2026 15:43; the field's
+  place after Reason and the greyed Refund: lane P's reads; A2448, #7358.) A device whose profile may
+  not open drawers is not asked and keeps the earlier limit (the watcher, 26 Dec 2026 11:34): when a
+  card could be refunded in cash but the device has no drawer, Cash is greyed, with "This device has
+  no cash drawer assigned." («Este dispositivo no tiene un cajón asignado.») under it, and the card
+  is chosen. When at least part of the bill itself was paid in cash, Cash can be pressed there, "up
+  to" the cash that comes before the first card payment, and the rest stays open as a refund under
+  way. A booking's payment goes back only in cash, however it was paid (not an owner decision;
+  A2395, #7242; no frame), so on such a device its red line gives the same sentence. On a refund you come back
   to, a card payment that SumUp already shows refunded is left out of the choices and of Cash's
   amount. When that covers all that is left,
   "SumUp shows €25.00 already refunded." stands in place of what is left; with no other way to
