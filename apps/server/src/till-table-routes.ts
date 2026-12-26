@@ -586,6 +586,7 @@ export function mountTillTableRoutes(
         const result = await acceptTableOrder(
           {
             db: deps.db,
+            sale: saleDepsOf(deps, log),
             cfg: deps.cfg,
             ring,
             now: () => deps.clock.now().instant,

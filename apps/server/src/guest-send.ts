@@ -23,7 +23,6 @@ import {
   addDecimal,
   decimal,
   decimalToCents,
-  decimalToCents,
   validateAllergens,
   allergenKinds,
   draftPlacementContext,
@@ -417,7 +416,7 @@ export function acceptTableOrder(
   checkRoom: (tx: Transaction) => Promise<void>,
 ) {
   return tableAnswer(() =>
-    withTransaction(deps.db, async (tx) => {
+    withIssuanceTransaction(deps.db, async (tx) => {
       await checkRoom(tx);
       const key = and(
         eq(guestTableOrders.submissionId, submissionId),

@@ -17,7 +17,7 @@ import { openedCorrection } from "./testing/invoice-correction.js";
 import { readOrderRevision } from "./working-order-context.js";
 import { readBillUnsent } from "./bill-unsent.js";
 import { saveDraftForTest } from "./testing/draft-command-fixture.js";
-import { departments } from "@waitron/venue-service";
+import { departments, TABLE_APPROVAL_SETTINGS } from "@waitron/venue-service";
 import { seedDepartmentReceipt, seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { randomUUID } from "node:crypto";
 import { expect, it, onTestFinished, vi } from "vitest";
@@ -975,7 +975,7 @@ async function coveredPhoneOrder(clockHeld = false) {
     ],
   };
   const order = () => view.ordering!.tableOrder!(pass, body, () => true, "en");
-  return { order, venue, billId, db, printer };
+  return { order, venue, billId, db, printer, ring, tableId, submissionId: body.submissionId };
 }
 
 it.each(["clock.unconfirmed", "clock.unusable", "bill.reopened"] as const)(
@@ -1050,5 +1050,27 @@ it("keeps the fiscal alert and allows retry after refusing a phone order", async
   });
   expect(await db.select({ code: incidents.code }).from(incidents)).toEqual([{ code }]);
   expect(await order()).toMatchObject({ table: { bills: [{ billId, paid: true }] } });
+  expect(fiscalRecordCount(venue, billId)).toBe(1);
+});
+
+it("issues the receipt only when staff accept a waiting phone order that covers the bill", async () => {
+  const { order, venue, billId, ring, tableId, submissionId } = await coveredPhoneOrder();
+  await inTx(venue, (tx) =>
+    saveSettings(tx, TABLE_APPROVAL_SETTINGS, {
+      doc: { dishes: 40, cents: 299 },
+      expectedRevision: 0,
+      personId: venue.adminId,
+    }),
+  );
+  expect(await order()).toMatchObject({ state: "waiting", submissionId });
+  expect(fiscalRecordCount(venue, billId)).toBe(0);
+  const answer = await send(
+    venue.appWith({ guestRing: ring }),
+    venue.cookie,
+    "POST",
+    `/api/tables/${tableId}/guest-job/answer`,
+    { kind: "accept", submissionId },
+  );
+  expect(answer.status, JSON.stringify(answer.json)).toBe(204);
   expect(fiscalRecordCount(venue, billId)).toBe(1);
 });

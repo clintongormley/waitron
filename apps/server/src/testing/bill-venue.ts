@@ -64,6 +64,7 @@ import { createTable } from "./live-table.js";
 import { floorLabelSuffix } from "./floor-label.js";
 import type { DeviceRequestConfig } from "../trading-context.js";
 import type { TradingAdmission } from "../trading-admission.js";
+import type { KeyRing } from "@waitron/credentials";
 import { mountTillApi } from "../till-api.js";
 import { systemClock } from "../till-backend.js";
 import { SESSION_COOKIE } from "../till-session.js";
@@ -119,6 +120,7 @@ export interface BillVenue {
   appAt(clock: TrustedClock): Hono;
   /** The same routes, tips on, with these deps. */
   appWith(opts: {
+    guestRing?: KeyRing;
     isPrimary?: () => boolean;
     clock?: TrustedClock;
     disk?: DiskFullState;
@@ -329,6 +331,7 @@ export async function provisionBillVenue(
   };
   await setTipsForTest(db, true);
   const mount = ({
+    guestRing,
     isPrimary = () => true,
     clock: at = clock,
     disk,
@@ -348,6 +351,7 @@ export async function provisionBillVenue(
       app,
       {
         admission,
+        ...(guestRing && { guestRing }),
         isPrimary,
         db,
         backend: seat,
