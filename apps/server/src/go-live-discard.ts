@@ -1,12 +1,14 @@
+import { basename } from "node:path";
 import type { Database } from "@waitron/db";
 import { codeOf } from "@waitron/server-kit";
+import { GO_LIVE_BUILD_DIR } from "@waitron/store";
 import type { Turns } from "./backup-turns.js";
 import type { DiskMasterSlot } from "./box-host-client.js";
 import { currentDiskKeyId } from "./disk-root.js";
 import type { Logger } from "./logger.js";
 import { deleteScratchEntries, listScratch } from "./scratch.js";
 
-export const WORK_FOLDER = "go-live";
+export const WORK_FOLDER = basename(GO_LIVE_BUILD_DIR);
 
 export interface PracticeSlotDeps {
   practice: Database;
@@ -19,9 +21,9 @@ export interface PracticeSlotDeps {
 }
 
 const slotLeft = (log: Logger, errorCode: string) =>
-  log("warn", "go_live.disk_slot_left", { errorCode });
+  log("warn", "go_live.disk_slot_retire_failed", { errorCode });
 
-/** Has the disk host remove every slot but practice's own. */
+/** Has the disk host remove every master-key slot but practice's own. */
 export async function keepPracticeSlot(deps: PracticeSlotDeps): Promise<void> {
   const { practice, practiceNodeId: boxId, turns, writeDiskMasterSlot, log } = deps;
   if (writeDiskMasterSlot === undefined) return;

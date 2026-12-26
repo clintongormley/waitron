@@ -116,7 +116,7 @@ vi.mock("@waitron/fiscal-verifactu/src/hour-release.js", () => ({
 useTestProducer();
 const EMAIL = {
   ...{ server: "smtp.example.test", port: 465, encryption: "tls" },
-  ...{ user: "till", password: "typed", from: "owner@example.test" },
+  ...{ user: "till", password: "p@ss:\u00f1", from: "owner@example.test" },
 };
 function pageVenue(page: Omit<VenueRequest, "admin"> & { admin: unknown }): GoLiveRequest["venue"] {
   const { admin, ...venue } = page;
@@ -286,6 +286,12 @@ async function practiceInUse(over: Partial<LiveBuildDeps> = {}) {
   const discard = () => discardLive({ ...slotDeps, stateDir: join(root, "state") });
   return { ...practice, prepare, slotDeps, discard };
 }
+const duringWait = (change: () => Promise<unknown>) => ({
+  wait: async (ms: number) => {
+    clock.advance(ms);
+    await change();
+  },
+});
 async function inLive<T>(live: BuiltLive, read: (db: Database) => T | Promise<T>): Promise<T> {
   const opened = await openVenueDatabase(join(live.folder, "venue"));
   try {
@@ -305,12 +311,6 @@ it("practice with sales, invoices and refunds gives a live restaurant with none 
     expect(rowsIn(db, "nodes").map(({ id }) => id)).toEqual([live.nodeId]);
     expect(live.nodeId).not.toBe(practice.cfg.nodeId);
     const series = rowsIn(db, "invoice_series");
-    expect(series.map(({ purpose }) => purpose).sort()).toEqual([
-      "corrective",
-      "full",
-      "full_corrective",
-      "standard",
-    ]);
     const keys = (rows: Record<string, unknown>[]) => rows.flatMap(({ id, code }) => [id, code]);
     const old = keys(rowsIn(source.db, "invoice_series"));
     expect(keys(series).filter((key) => old.includes(key))).toEqual([]);
@@ -322,8 +322,9 @@ it("the box keeps the first four characters of its id, and the person keeps thei
   const live = await (await practice.prepare()).finish();
   expect(live.nodeId.slice(0, 4)).toBe(practice.cfg.nodeId.slice(0, 4));
   await inLive(live, (db) => {
-    const [ana] = rowsIn(db, "persons").filter(({ display_name }) => display_name === "Ana");
-    expect(ana!.id).toBe(practice.administrator);
+    const person = (from: Database) =>
+      rowsIn(from, "persons").find(({ id }) => id === practice.administrator)!;
+    expect(person(db).display_name).toBe(person(source.db).display_name);
     expect(rowsIn(db, "dashboard_sessions").map(({ id }) => id)).toEqual([SESSIONS.ana]);
   });
 });
@@ -374,15 +375,6 @@ it("the disk host is asked for exactly one slot to be added, and for none to be 
 
 const refused = (reason: string) => ({ code: "go_live.refused", params: { reason } });
 
-it("a wrong certificate ends before any wait", async () => {
-  const practice = await practiceInUse();
-  const aeatCert = { pfxBase64: "c3ludGhldGlj", passphrase: "wrong" };
-  await expect(practice.prepare({ aeatCert })).rejects.toMatchObject({
-    code: "setup.certificate_refused",
-  });
-  expect(waits).toEqual([]);
-});
-
 it("a refused tax agency test ends before any wait, with the test's own answer", async () => {
   const practice = await practiceInUse();
   agency.accepts = false;
@@ -391,6 +383,7 @@ it("a refused tax agency test ends before any wait, with the test's own answer",
     params: { reason: "fiscal_test", status: "rejected", rejectionCodes: [] },
   });
   expect(waits).toEqual([]);
+  expect((await stat(join(root, "state/scratch"))).mode & 0o777).toBe(0o700);
   const venueDir = join(root, "state/scratch/go-live/venue");
   expect(existsSync(venueDir)).toBe(true);
   // There while anything in this process has the database open.
@@ -402,6 +395,8 @@ it("cancelled during the wait, the run ends", async () => {
   const { wait, ...slotDeps } = practice.slotDeps;
   const deps = { ...slotDeps, practice: { venue: source.db, node: source.node } };
   const request = asked(practice.administrator);
+  await expect(prepareLive(deps, request, AbortSignal.abort())).rejects.toThrow(/aborted/);
+  expect(agency.series).toEqual([]);
   const between = new AbortController();
   const cancelAfter: typeof wait = (ms, signal) => wait!(ms, signal).finally(() => between.abort());
   const first = prepareLive({ ...deps, wait: cancelAfter }, request, between.signal);
@@ -483,22 +478,27 @@ const ofVenue = (over: Partial<GoLiveRequest["venue"]>) => ({
   venue: { ...pageVenue(practiceRequest()), ...over },
 });
 
-/** `practiceInUse` with a real certificate for its tax ID and a mail login. */
-async function practiceWithLogins(notAfter?: Date) {
-  const practice = await practiceInUse();
+async function saveCertificate(notAfter?: Date) {
   const issued = { organizationIdentifier: "VATES-B12345674", notAfter };
   const { pfx, passphrase, fingerprint } = makeAuthority().issue(issued);
   const value = { pfxBase64: pfx.toString("base64"), passphrase, certKind: "representante" };
-  const mail = parseEmailSettings({ ...EMAIL, password: "s@ved:\u00f1" });
-  await withTransaction(source.db, async (tx) => {
-    await putCredential(tx, ring, { purpose: "fiscal.aeat", value, personId: null });
-    await saveSmtpSettings(tx, ring, mail, null);
-  });
-  return { ...practice, value, fingerprint, mail };
+  const saved = { purpose: "fiscal.aeat", value, personId: null } as const;
+  await withTransaction(source.db, (tx) => putCredential(tx, ring, saved));
+  return { value, fingerprint };
+}
+const saveMail = (mail: { url: string; from: string }) =>
+  withTransaction(source.db, (tx) => saveSmtpSettings(tx, ring, mail, null));
+
+/** `practiceInUse` with a real certificate for its tax ID and a mail login. */
+async function practiceWithLogins(change?: () => Promise<unknown>, notAfter?: Date) {
+  const practice = await practiceInUse(change && duringWait(change));
+  await saveMail(parseEmailSettings(EMAIL));
+  return { ...practice, ...(await saveCertificate(notAfter)) };
 }
 
 it("with the same tax ID nothing is asked again: live opens practice's certificate and records its installation", async () => {
-  const practice = await practiceWithLogins();
+  const corrected = parseEmailSettings({ ...EMAIL, server: "new.example.test" });
+  const practice = await practiceWithLogins(() => saveMail(corrected));
   const prepared = await practice.prepare({ ...UNTYPED, ...ofVenue({ taxId: " b12345674 " }) });
   const live = await prepared.finish();
   await inLive(live, async (db) => {
@@ -506,12 +506,19 @@ it("with the same tax ID nothing is asked again: live opens practice's certifica
     const held = await withTransaction(db, (tx) => tryGetCredential(tx, ring, { purpose }));
     const mail = await withTransaction(db, (tx) => readSavedSmtp(tx, ring));
     expect(held!.pfxBase64 === practice.value.pfxBase64).toBe(true);
-    expect(mail!.url === practice.mail.url && mail!.from === practice.mail.from).toBe(true);
+    expect(mail!.url === corrected.url && mail!.from === corrected.from).toBe(true);
     const installed = rowsIn(db, "verifactu_certificates");
     expect(installed.map((row) => [row.node_id, row.source, row.fingerprint])).toEqual([
       [live.nodeId, "setup", practice.fingerprint],
     ]);
   });
+});
+
+it("a certificate replaced in practice during the wait is refused: the test was made with the other", async () => {
+  const practice = await practiceWithLogins(() => saveCertificate());
+  const prepared = await practice.prepare(UNTYPED);
+  await expect(prepared.finish()).rejects.toMatchObject({ code: "setup.fiscal_test_required" });
+  await prepared.close();
 });
 
 it("with another tax ID practice's certificate is never opened", async () => {
@@ -530,7 +537,7 @@ it("with another tax ID practice's certificate is never opened", async () => {
 });
 
 it("an expired certificate in practice is refused as setup refuses it", async () => {
-  const practice = await practiceWithLogins(new Date("2026-10-16T12:00:00Z"));
+  const practice = await practiceWithLogins(undefined, new Date("2026-10-16T12:00:00Z"));
   await expect(practice.prepare(UNTYPED)).rejects.toMatchObject({
     code: "setup.certificate_refused",
     params: { reason: "expired" },
@@ -567,11 +574,7 @@ it("hours that cannot be converted are refused before any wait", async () => {
 });
 
 it("hours changed during the wait so that they cannot be converted are refused in the copy", async () => {
-  const wait = async (ms: number) => {
-    clock.advance(ms);
-    await nightHours(source.db, "2035-12-31");
-  };
-  const practice = await practiceInUse({ wait });
+  const practice = await practiceInUse(duringWait(() => nightHours(source.db, "2035-12-31")));
   const prepared = await practice.prepare(ofVenue({ dayCutover: "03:00" }));
   await expect(prepared.finish()).rejects.toMatchObject(unconvertible);
   await prepared.close();

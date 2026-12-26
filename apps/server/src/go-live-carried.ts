@@ -2,6 +2,7 @@ import { tryGetCredential, type KeyRing } from "@waitron/credentials";
 import { readTaxpayer, type Transaction } from "@waitron/db";
 import { AppError } from "@waitron/shared";
 import { readSavedSmtp } from "./email-delivery.js";
+import "./errors.js";
 import type { GoLiveRequest } from "./go-live-build.js";
 
 /** Practice's certificate, unless it is for another taxpayer: then it is not opened. */

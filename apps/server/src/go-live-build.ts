@@ -44,7 +44,7 @@ export interface LiveBuildDeps {
   config: Pick<ServerConfig, "stateDir" | "migrationsRoot" | "managementOrigin">;
   environment: Readonly<Record<string, string | undefined>>;
   build: string;
-  /** The server's own count, which its setup page restarts too. */
+  /** The server's own count. */
   nameWait: NameWait;
   timeServiceSynchronised: () => Promise<boolean>;
   writeDiskMasterKey?: WriteDiskMasterKey;
@@ -98,7 +98,7 @@ async function emptyWorkFolder(stateDir: string, log: Logger): Promise<string> {
   const folder = join(scratch, WORK_FOLDER);
   if ((await isLink(scratch)) || (await isLink(folder))) refuseGoLive("work_folder");
   await deleteScratchEntries(stateDir, [WORK_FOLDER], log);
-  await mkdir(scratch, { recursive: true });
+  await mkdir(scratch, { recursive: true, mode: 0o700 });
   await mkdir(folder, { mode: 0o700 }).catch((error: unknown) => {
     if (errnoOf(error) === "EEXIST") refuseGoLive("work_folder");
     throw error;
@@ -167,7 +167,8 @@ function setupDeps(
     writeDiskMasterKey:
       writeDiskMasterKey &&
       (async (boxId, key, retire, current) => {
-        // Setup then removes every other slot, and practice still opens the disk with its own.
+        // Setup then removes every other master-key slot, and practice still opens the disk with
+        // its own.
         if (!retire) await writeDiskMasterKey(boxId, key, retire, current);
       }),
   } satisfies SetupDeps;
@@ -220,7 +221,7 @@ export async function prepareLive(
 ): Promise<PreparedLive> {
   const { practice, practiceNodeId, config } = deps;
   deps.nameWait.restart();
-  // The disk holds three slots, and a run cut short leaves one.
+  // The disk holds three master-key slots, and a run cut short leaves one.
   await keepPracticeSlot({ ...deps, practice: practice.venue });
   const folder = await emptyWorkFolder(config.stateDir, deps.log);
   const venueDir = join(folder, "venue");
@@ -258,17 +259,19 @@ export async function prepareLive(
     const provision = firstFiscalProvisionRequest(state);
     // The claim has tidied the tax ID as setup tidied practice's.
     const asked = { ...request, venue: provision.venue };
-    const carried = await practice.venue.withReadTransaction((tx) =>
-      carriedSettings(tx, deps.ring, asked),
-    );
-    const body = { mode: "live", ...carried };
-    const { contribution, aeatCert, email } = await firstFiscalPayload(host, state, body);
+    const settings = async () => ({
+      mode: "live",
+      ...(await practice.venue.withReadTransaction((tx) => carriedSettings(tx, deps.ring, asked))),
+    });
+    const early = await firstFiscalPayload(host, state, await settings());
+    const { contribution, aeatCert, email } = early;
     if (email === undefined) throw new AppError("setup.email_required", { field: "email" });
     const copy = copyOf(deps, nodeId, request.sessionId, provision.venue.timeZone);
     await assertHoursMove(practice, copy, provision.venue.dayCutover);
     // Each try makes a new sample, whose number would otherwise repeat within a minute.
     const seriesCode = `T${randomBytes(6).toString("hex")}`;
     const sample = { ...provision, venue: { ...provision.venue, seriesCode } };
+    signal.throwIfAborted();
     const test = await setup.runFiscalTest({ request: sample, contribution, secret: aeatCert });
     if (test.status !== "accepted" && test.status !== "not-applicable") {
       const rejected = "rejections" in test ? (test.rejections ?? []) : [];
@@ -280,6 +283,8 @@ export async function prepareLive(
     return {
       ...{ folder, practiceNodeId, nodeId, close },
       async finish() {
+        // Practice may have saved others during the wait.
+        const body = await settings();
         const output: FirstSetupOutput = { log: deps.log };
         await host.coordinator.run((hold) =>
           activateFirstFiscal(host, setup, owner, body, hold, output),

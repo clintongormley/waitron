@@ -35,7 +35,7 @@ it("the host does not answer: the folder is still deleted, and the log says that
   await discardLive({ ...deps, writeDiskMasterSlot });
   expect(existsSync(folder)).toBe(false);
   expect(log.mock.calls).toEqual([
-    ["warn", "go_live.disk_slot_left", { errorCode: "box_host.busy" }],
+    ["warn", "go_live.disk_slot_retire_failed", { errorCode: "box_host.busy" }],
   ]);
 });
 
@@ -44,7 +44,9 @@ it("a practice box that saved no recovery pack has no key to name: nothing is as
   await discardLive({ ...deps, writeDiskMasterSlot });
   expect(writeDiskMasterSlot).not.toHaveBeenCalled();
   expect(existsSync(folder)).toBe(false);
-  expect(log.mock.calls).toEqual([["warn", "go_live.disk_slot_left", { errorCode: "no_key" }]]);
+  expect(log.mock.calls).toEqual([
+    ["warn", "go_live.disk_slot_retire_failed", { errorCode: "no_key" }],
+  ]);
 });
 
 it("deletes nothing through a scratch folder that is a link", async () => {
