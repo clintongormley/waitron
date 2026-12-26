@@ -40,6 +40,7 @@ import { SPACE_LOW_BYTES } from "./free-space-watch.js";
 import { readVisibleOrder } from "./orders-detail.js";
 import { optionalSearch, orderScope } from "./orders-list.js";
 import { previewA4Invoice } from "./print-job-a4.js";
+import { outgoingOf } from "./restart-after-response.js";
 import { previewTicket } from "./ticket-pdf.js";
 import {
   countTaxOfficeInvoices,
@@ -358,7 +359,11 @@ export function mountTaxOfficeApi(app: Hono, deps: TaxOfficeApiDeps, log: Logger
       };
       if (connection.aborted) closeFile();
       else connection.addEventListener("abort", closeFile);
-      // Pulled only as the reader asks, so its end means every byte was taken by the connection.
+      const ended = () => {
+        closeFile();
+        if (!connection.aborted) deps.builds.sent(personId, id);
+      };
+      // Its end is the disk's: Node may still hold the last pieces until the answer's `finish`.
       const body = new ReadableStream<Uint8Array>(
         {
           async pull(controller) {
@@ -382,9 +387,9 @@ export function mountTaxOfficeApi(app: Hono, deps: TaxOfficeApiDeps, log: Logger
               throw error;
             }
             controller.close();
-            const whole = !connection.aborted;
-            closeFile();
-            if (whole) deps.builds.sent(personId, id);
+            const outgoing = outgoingOf(c);
+            if (outgoing === undefined) ended();
+            else outgoing.once("finish", ended);
           },
           cancel: closeFile,
         },

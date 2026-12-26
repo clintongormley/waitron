@@ -40,10 +40,34 @@ export function streamFile(c: Context, file: OutgoingFile): Response | undefined
   const signal = AbortSignal.any([c.req.raw.signal, ...(file.signal ? [file.signal] : [])]);
   if (!outgoing || signal.aborted) return undefined;
   const reader = file.read();
-  const body = Readable.toWeb(reader, { strategy: { highWaterMark: 0 } });
+  const source = (
+    Readable.toWeb(reader, { strategy: { highWaterMark: 0 } }) as ReadableStream<Uint8Array>
+  ).getReader();
+  let taken = 0;
+  let whole = false;
+  // The last piece waits for the disk's own end and goes out with it: a browser may hang up as soon
+  // as it has every byte, and a file that grew must never pass for whole.
+  const body = new ReadableStream<Uint8Array>(
+    {
+      async pull(controller) {
+        const { done, value } = await source.read();
+        if (!done) taken += value.length;
+        const last = done || (taken === file.bytes && (await source.read()).done);
+        if (!last && taken >= file.bytes)
+          throw new Error("The file is longer than it was when measured");
+        if (!done) controller.enqueue(value);
+        if (last) {
+          whole = taken === file.bytes;
+          controller.close();
+        }
+      },
+    },
+    { highWaterMark: 0 },
+  );
   function close(complete: boolean): void {
     outgoing!.off("finish", sent);
     outgoing!.off("close", interrupted);
+    reader.off("close", readerClosed);
     signal.removeEventListener("abort", aborted);
     if (reader.closed) file.finish?.(complete);
     else {
@@ -53,7 +77,10 @@ export function streamFile(c: Context, file: OutgoingFile): Response | undefined
   }
   // Reading the whole file into the HTTP adapter does not prove that it wrote the response.
   function sent(): void {
-    close(!signal.aborted && reader.readableEnded && reader.bytesRead === file.bytes);
+    close(whole && !signal.aborted);
+  }
+  function readerClosed(): void {
+    if (signal.aborted || !reader.readableEnded) interrupted();
   }
   function interrupted(): void {
     close(false);
@@ -65,10 +92,8 @@ export function streamFile(c: Context, file: OutgoingFile): Response | undefined
   signal.addEventListener("abort", aborted, { once: true });
   outgoing.once("finish", sent);
   outgoing.once("close", interrupted);
-  reader.once("close", () => {
-    if (signal.aborted || !reader.readableEnded) interrupted();
-  });
-  return c.body(body as ReadableStream<Uint8Array>, 200, {
+  reader.once("close", readerClosed);
+  return c.body(body, 200, {
     "Content-Type": "application/octet-stream",
     "Content-Disposition": `attachment; filename="${file.name}"`,
     "Content-Length": String(file.bytes),

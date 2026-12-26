@@ -1,13 +1,17 @@
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
+import { getRequestListener } from "@hono/node-server";
+import { randomBytes } from "node:crypto";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
-import type { FileHandle } from "node:fs/promises";
+import { writeFile, type FileHandle } from "node:fs/promises";
+import { createServer, type ServerResponse } from "node:http";
+import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { and, eq, sql } from "drizzle-orm";
 import { unzipSync, strFromU8 } from "fflate";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { Hono } from "hono";
-import { afterAll, describe, expect, it, vi } from "vitest";
+import { afterAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
@@ -33,6 +37,7 @@ import * as receiptPrint from "./receipt-print.js";
 import { inTx } from "./testing/bill-venue.js";
 import { deviceRequestCfg } from "./testing/session-device.js";
 import { clockAt } from "./testing/deferred-close-fixture.js";
+import { retainHttpListener } from "./testing/retained-http-listener.js";
 import {
   parked,
   provisionOrderVenue,
@@ -956,6 +961,49 @@ describe("asking for the month's file and downloading it", () => {
     expect(aborted.signal.aborted).toBe(true);
     await vi.waitFor(() => expect(stillOpen()).toEqual([]));
     expect(await (await monthStatus(app)).json()).toMatchObject({ status: "ready" });
+  });
+
+  it("keeps the file until its last piece has left the box", async () => {
+    const app = mount({ render: countingRender().render });
+    expect((await requestMonth(app, "2025-06")).status).toBe(202);
+    await runBuild(app);
+    const id = await currentId(app);
+    // Larger than the connection takes while nobody reads it, so the rest waits on the box.
+    const zip = randomBytes(32 * 1024 * 1024);
+    await writeFile(join(DOWNLOADS, `${id}.zip`), zip);
+    files.opened.length = 0;
+    let outgoing!: ServerResponse;
+    const server = createServer(
+      { highWaterMark: 2 * zip.length },
+      getRequestListener((request, env) => {
+        outgoing = (env as { outgoing: ServerResponse }).outgoing;
+        return app.fetch(request, env);
+      }),
+    );
+    const held = await retainHttpListener("127.0.0.1", server);
+    onTestFinished(async () => {
+      server.closeAllConnections();
+      await held.close();
+    });
+    const path = `/management-api/tax-office/month-download/${id}/file`;
+    const socket = connect(held.port, "127.0.0.1");
+    onTestFinished(() => void socket.destroy());
+    socket.once("data", () => socket.pause());
+    socket.write(`GET ${path} HTTP/1.1\r\nHost: box\r\nCookie: ${managerDashboard}\r\n\r\n`);
+    await vi.waitFor(() => expect(outgoing?.writableEnded).toBe(true), 10_000);
+    expect(outgoing.writableFinished).toBe(false);
+    const status = async () => (await monthStatus(app)).json();
+    expect(await status()).toMatchObject({ status: "ready", fileRequestedByYou: true });
+    socket.destroy();
+    await vi.waitFor(async () => expect(await status()).not.toHaveProperty("fileRequestedByYou"));
+    expect(await status()).toMatchObject({ status: "ready" });
+    await vi.waitFor(() => expect(stillOpen()).toEqual([]));
+    const saved = await fetch(`http://127.0.0.1:${held.port}${path}`, {
+      headers: { cookie: managerDashboard },
+    });
+    expect(zip.equals(new Uint8Array(await saved.arrayBuffer()))).toBe(true);
+    await vi.waitFor(async () => expect(await status()).toEqual({ status: "none" }));
+    await vi.waitFor(() => expect(stillOpen()).toEqual([]));
   });
 
   it("refuses the file to the person who asked once they no longer hold invoice.inspect", async () => {
