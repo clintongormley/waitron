@@ -7,7 +7,7 @@ import { cleanupWidgets, expectNoA11yViolations, mountWidget, type Theme } from 
 
 import { allergenLabel } from "../i18n/domain.js";
 import { en, es } from "../i18n/strings.js";
-import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 import type { DashboardApi } from "../api/client.js";
 import type { OrderDetailDto, OrderInvoiceReferenceDto, OrderRowDto } from "../api/orders-api.js";
 import "./order-detail-dialog.js";
@@ -178,7 +178,7 @@ it.each([false, true])(
     const party = [...el.shadowRoot!.querySelectorAll("h3")].find(
       (h) => h.textContent === t("orders.detail.party"),
     )!.parentElement!;
-    expect(party.textContent).toContain("by Online; closed");
+    expect(party.textContent).toContain("by Online. Closed:");
     expect(party.textContent!.trim()).toMatch(
       dayClose ? /by The box, at the day close$/ : /by Online$/,
     );
@@ -1121,7 +1121,7 @@ it("shows a name holding another placeholder or a replacement pattern as it is",
     mayReprint: () => true,
   });
   await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Soup"));
-  expect(el.shadowRoot!.textContent).toMatch(/by \{closed\} \$& \$1; closed \S/);
+  expect(el.shadowRoot!.textContent).toMatch(/by \{closed\} \$& \$1\. Closed: \S/);
 });
 
 it("shows a departure reason holding a later placeholder or a replacement pattern as it is", async () => {
@@ -1378,7 +1378,8 @@ it("says who is unknown and leaves out what a bill never recorded", async () => 
   expect(section("orders.detail.party")).not.toContain("Table 5");
   expect(section("orders.detail.party")).not.toContain("Guests:");
   expect(section("orders.detail.party")).toContain(`by ${unknown}`);
-  expect(section("orders.detail.party")).toContain("—");
+  expect(section("orders.detail.party")).toContain("Opened: ");
+  expect(section("orders.detail.party")).not.toMatch(/closed|—/i);
   expect(section("orders.detail.departure").split(unknown).length - 1).toBe(2);
   expect(section("orders.detail.copies")).toContain(unknown);
 });
@@ -1398,9 +1399,7 @@ it("says who closed a party when the closer was not recorded", async () => {
     mayReprint: () => true,
   });
   await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Soup"));
-  expect(el.shadowRoot!.textContent).toContain(
-    fill("orders.detail.closed_by", { name: t("orders.staff_unknown") }),
-  );
+  expect(el.shadowRoot!.textContent).toContain(`14:00 by ${t("orders.staff_unknown")}`);
 });
 
 it("starts a paid bill with its balance and one payment history and clears both on switching orders", async () => {

@@ -65,8 +65,8 @@ export const catalanOrders = {
   "orders.detail.party": "Grup",
   "orders.detail.unnamed_party": "Grup sense nom",
   "orders.detail.guests": "Comensals: {count}",
-  "orders.detail.opened_closed": "Obert el {opened} per {by}. Tancat el {closed}",
-  "orders.detail.closed_by": " per {name}",
+  "orders.detail.opened": "Obertura: {opened}, per {by}",
+  "orders.detail.closed_by": ". Tancament: {closed} per {name}",
   "orders.detail.departure": "Han marxat sense pagar",
   "orders.detail.departure_line":
     "{date}: {reason}. Registre de {recorder}, amb l’autorització de {approver}. Quedaven {amount} per pagar.",

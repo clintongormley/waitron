@@ -922,7 +922,7 @@ export class OrderDetailDialog extends LitElement {
                           ${detail.party.name ?? t("orders.detail.unnamed_party")}${detail.party.tables.length ? html` · ${detail.party.tables.join(", ")}` : nothing}${detail.party.guestCount === null ? nothing : html` · ${fill("orders.detail.guests", { count: String(detail.party.guestCount) })}`}
                         </p>
                         <p>
-                          ${fill("orders.detail.opened_closed", { opened: date(detail.party.openedAt), by: detail.party.openedByCustomer ? t("customer_menu.online") : (detail.party.openedBy ?? t("orders.staff_unknown")), closed: detail.party.closedAt === null ? "—" : date(detail.party.closedAt) })}${detail.party.closedAt === null ? nothing : fill("orders.detail.closed_by", { name: partyCloser(detail) })}
+                          ${fill("orders.detail.opened", { opened: date(detail.party.openedAt), by: detail.party.openedByCustomer ? t("customer_menu.online") : (detail.party.openedBy ?? t("orders.staff_unknown")) })}${detail.party.closedAt === null ? nothing : fill("orders.detail.closed_by", { closed: date(detail.party.closedAt), name: partyCloser(detail) })}
                         </p>
                       </section>`
                     : nothing

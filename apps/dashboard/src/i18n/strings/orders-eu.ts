@@ -90,8 +90,8 @@ export const basqueOrders = {
   "orders.detail.party": "Taldea",
   "orders.detail.unnamed_party": "Izenik gabeko taldea",
   "orders.detail.guests": "Mahaikideak: {count}",
-  "orders.detail.opened_closed": "Irekiera: {opened} ({by}). Itxiera: {closed}",
-  "orders.detail.closed_by": " ({name})",
+  "orders.detail.opened": "Irekiera: {opened} ({by})",
+  "orders.detail.closed_by": ". Itxiera: {closed} ({name})",
   "orders.detail.departure": leftUnpaid,
   "orders.detail.departure_line":
     "{date}: {reason}. Erregistratu duena: {recorder}. Baimena eman duena: {approver}. Une hartan {amount} falta ziren ordaintzeko.",
