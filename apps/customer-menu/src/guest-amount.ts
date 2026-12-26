@@ -30,8 +30,7 @@ export function amountField(
   saved?: number,
   locked = false,
 ) {
-  const item = draft.dish.variants.find((v) => v.variantId === draft.picks.variant) ?? draft.dish;
-  const { measure } = item;
+  const { measure } = draft.dish;
   if (!measure) return;
   const limit = guestQuantityLimit(measure.hardwareUnit);
   const code = measure.hardwareUnit;
@@ -48,7 +47,7 @@ export function amountField(
   const maximum = Math.min(saved ?? Infinity, limit);
   let error;
   if (Number(parsed) > maximum) {
-    const amount = amountLabel(String(maximum), item, language).amount;
+    const amount = amountLabel(String(maximum), draft.dish, language).amount;
     error = weight
       ? text.maximumWeight!.replace("{amount}", amount)
       : text.maximumDish!.replace("{count}", amount);
@@ -76,7 +75,7 @@ export function amountField(
       decimal-locale=${language}
       inputmode=${!code && measure.precision ? "decimal" : "numeric"}
       label=${weight ? text.weight : text.dishAmount}
-      unit=${code ? typedUnit(code) : item.unit}
+      unit=${code ? typedUnit(code) : draft.dish.unit}
       .value=${raw}
       .error=${error}
       @wt-change=${(event: CustomEvent<{ value: string }>) => {
@@ -88,8 +87,7 @@ export function amountField(
 }
 
 export function cutLabel(dish: DishDraft["dish"], entry: DishEntry, language: string) {
-  const item = dish.variants.find((v) => v.variantId === entry.picks.variant) ?? dish;
-  const label = amountLabel(String(entry.count), item, language);
+  const label = amountLabel(String(entry.count), dish, language);
   return { ...label, name: formatNameWithQuantity(label.value, dish.name, label.unit) };
 }
 

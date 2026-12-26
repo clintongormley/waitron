@@ -87,7 +87,7 @@ export type GuestMember =
       image: string | null;
       price: { min: string; max: string };
       unit: string;
-      variants: (GuestChoice & { variantId?: string; measure?: GuestMeasure })[];
+      variants: (GuestChoice & { variantId?: string })[];
       modifiers: GuestModifier[];
     });
 export interface PublicGuestMenu {
@@ -391,7 +391,7 @@ export function publicGuestMenu(
           ...declarations(offer.allergens, offer.dietaryDeclarations),
           variants: offer.variants.map((v) => ({
             ...choice(v, text(v.customerName, v.name)),
-            ...(typeof mode === "object" && { variantId: v.id, ...measurement(v.unit) }),
+            ...(typeof mode === "object" && { variantId: v.id }),
           })),
           modifiers: modifiers(offer),
         },

@@ -426,7 +426,7 @@ it("projects set-menu choices from their published courses, supplements and decl
     },
   ]);
 });
-it("sends the selling precision and scale unit for the dish and its variants only when ordering", () => {
+it("sends the selling precision and scale unit only on the dish when ordering", () => {
   const kg = { ...unit, id: "mass", precision: 3, hardwareUnit: "kg" as const };
   const doc = document({
     ...offer,
@@ -435,7 +435,7 @@ it("sends the selling precision and scale unit for the dish and its variants onl
       {
         ...offer,
         id: "cut",
-        unit: { ...unit, id: "grams", hardwareUnit: "g" },
+        unit: kg,
         menuPrice: null,
         pricingUnit: "weight",
       },
@@ -444,7 +444,7 @@ it("sends the selling precision and scale unit for the dish and its variants onl
   const ordering = { edition: "lunch", maxQuantity: 4 };
   expect(prepareGuestMenu(doc, config, "en", eachUnitId, ordering).members[0]).toMatchObject({
     measure: { id: "mass", precision: 3, hardwareUnit: "kg" },
-    variants: [{ measure: { id: "grams", precision: 0, hardwareUnit: "g" } }],
+    variants: [expect.not.objectContaining({ measure: expect.anything() })],
   });
   expect(prepareGuestMenu(doc, config, "en", eachUnitId).members[0]).not.toHaveProperty("measure");
   expect(prepareGuestMenu(doc, config, "en", eachUnitId).members[0]).not.toHaveProperty(

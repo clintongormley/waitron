@@ -37,7 +37,7 @@ export function lineFor(dish: Dish, picks: Picks, count: number) {
       ? JSON.stringify([dish.menuItemId, picks.variant, options, extras])
       : dish.menuItemId!;
   return {
-    unitId: (variant ?? dish).measure?.id,
+    unitId: dish.measure?.id,
     selection: {
       kind: "dish",
       quantity: count,
@@ -107,7 +107,7 @@ export function restoreBasket(
       const dish = findGuestDish(menu.members, (item) => item.menuItemId === entry.offer);
       if (!dish) continue;
       const variant = dish.variants.find((v) => v.variantId === entry.picks.variant);
-      const measure = variant ? variant.measure : dish.measure;
+      const { measure } = dish;
       if (entry.unitId !== measure?.id) continue;
       if (
         repeating &&

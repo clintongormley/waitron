@@ -1052,7 +1052,7 @@ const weighedSizes = {
   counted: false,
   unit: "kg",
   measure: mass,
-  variants: choices.variants.map((v) => ({ ...v, unit: "kg", measure: mass })),
+  variants: choices.variants.map((v) => ({ ...v, unit: "kg" })),
 };
 
 it("keeps grams between sizes sold by the kilo and prices the new size", async () => {

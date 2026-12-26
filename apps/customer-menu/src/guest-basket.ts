@@ -715,7 +715,6 @@ export class GuestBasket {
             picks.variant === item.variantId,
             () => {
               picks.variant = item.variantId;
-              if (measured?.unitId !== item.measure?.id) draft.raw = "";
             },
             !!edit || soldOut(item) || !!choiceCaution(item, excluded),
           ),

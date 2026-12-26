@@ -168,7 +168,7 @@ export async function quoteGuestBasket(
         if (variant?.available === false) return refused("sold_out", key);
         if ((offer.variants.length > 0 || p.variantId !== undefined) && !variant)
           return refused("choice", key);
-        const unit = variant?.unit ?? offer.unit;
+        const { unit } = offer;
         if (takesExtras(unit)) {
           if (!Number.isInteger(quantity) || quantity > 50) invalid("quantity");
         } else {
