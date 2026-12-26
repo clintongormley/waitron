@@ -632,10 +632,9 @@ export class TillBillRefundDialog extends LitElement {
   }
 
   #bottomMessage(): string {
-    if (this.#cash() && this.#drawer.error) return this.#drawer.error;
-    return this.shownRefusal !== null && this.#refusalField() === null
-      ? this.#refusalText(this.shownRefusal)
-      : "";
+    if (this.shownRefusal !== null && this.#refusalField() === null)
+      return this.#refusalText(this.shownRefusal);
+    return this.#cash() ? this.#drawer.error : "";
   }
 
   #changed(...fields: Field[]): void {

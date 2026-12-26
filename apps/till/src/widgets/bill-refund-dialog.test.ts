@@ -295,6 +295,8 @@ it("requires Cash from before requesting approval and clears a vanished drawer",
   drawerApi.refundDrawers.mockResolvedValue(null);
   el.refusal = { code: "drawer.assignment_changed" };
   await vi.waitFor(() => expect(actions(el).error).toBe("That drawer is unavailable."));
+  el.refusal = { code: "network" };
+  await vi.waitFor(() => expect(actions(el).error).toBe(t("bill_refund.unconfirmed")));
 });
 
 it("keeps card refunds available if the drawer list fails and retries on Cash", async () => {
