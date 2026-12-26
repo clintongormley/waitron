@@ -149,13 +149,8 @@ export async function issueAdvanceIfOwed(
   if (await isCancelled(tx, workingOrderId)) return;
   await issueAdvance(tx, deps, { ...cfg, printers }, payment);
 }
-/**
- * A test of whether a received payment of `payment`'s bill was received before `payment`'s row was
- * written. A row's `rowid` is the order the database wrote it in: `bill_payments` rows are never
- * deleted. A payment received as its row was written was received by then when its `rowid` is
- * lower; a reader card, received later in {@link completeBillPayment}, when the highest `rowid` at
- * its receipt, its `received_after_row`, is lower.
- */
+// A reader payment can arrive after its row was written. Compare the highest rowid
+// at receipt in that case, and the payment's own rowid for immediate payments.
 async function receivedBefore(
   tx: Transaction,
   payment: PaymentRow,
