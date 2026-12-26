@@ -50,3 +50,9 @@ export function boundTable(seed: number, menus = 40, capped = false): SetMenuFit
   );
   return { offers, setMenus, dishes, previous: null };
 }
+
+export function checkOrdinaryTiming(check: () => void) {
+  // Coverage instrumentation adds work inside the timed interval.
+  const coverage = Reflect.get(globalThis, "__vitest_worker__")?.config?.coverage?.enabled;
+  if (coverage !== true) check();
+}
