@@ -1314,6 +1314,8 @@ The [plan](../superpowers/plans/2026-12-25-a2397-day-end-closes-every-bill.md) h
 - Still left open: an online order wanted today or later, a bill waiting for **Has this table paid?**, and one with a
   payment, a refund or an advance's correction under way. The last is looked at again each minute, and holds
   back the daily report for up to an hour (A2418, below).
+- Also left open: a bill that had no receipt when this box took over, once the old box's records bring one back. If they
+  come back only after the close, the meal has two receipts: €30.00 from the old box and €20.00 or €30.00 from this one.
 
 **A bill the day close cannot close holds back the daily report for one hour (A2418; the watcher, 25 December, 23:32).**
 That is a bill with a payment, a refund or an advance's correction under way, or one whose close is refused or fails.

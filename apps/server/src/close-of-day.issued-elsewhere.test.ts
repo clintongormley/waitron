@@ -254,3 +254,94 @@ it("still closes a bill reopened on the box that issued its receipt after taking
   await agency.file(now);
   expect(agency.holds(now)).toBe("20.00");
 });
+
+/** The totals this box issued on the bill itself, and the corrections of them. */
+const filedHereFor = ({ venue }: AdvanceVenue, billId: string) =>
+  venue.db
+    .all<{ total: number }>(
+      sql`select s.total from sales s left join sales o on o.id = s.corrects_sale_id
+        where coalesce(o.working_order_id, s.working_order_id) = ${billId} order by s.rowid`,
+    )
+    .map(({ total }) => total);
+
+/** A table's 30.00 bill with no receipt at the last copy, its Croquettes on hold when `held`; the box
+ * it was copied from then prints it, takes its 30.00 in cash, or does nothing. Staff on the box that
+ * took over answer that nobody paid. */
+async function noReceiptAtTheSwitch(held: boolean, after: "printed" | "paid" | "nothing") {
+  const old = await provisionOldBox(main.db);
+  const party = held
+    ? await seatedWithOneHeld(old.venue, ["Octopus"], "Croquettes")
+    : await seatedWith(old.venue, "Octopus", "Croquettes");
+  const now = await takeOverOnCopy(old);
+  if (after === "printed")
+    expect((await printBill(old.venue, party, party.tabId, true)).status).toBe(200);
+  if (after === "paid") await on(old).settled.pay(party.tabId, "cash", "30.00");
+  await answerNotPaid(now, party.tabId);
+  return { old, now, billId: party.tabId };
+}
+
+/** What the tax agency holds for both boxes. */
+async function agencyHolds(now: AdvanceVenue) {
+  const agency = standInAgency();
+  await agency.file(now);
+  return agency.holds(now);
+}
+
+it.each([
+  ["printed", "all sent", false],
+  ["printed", "a dish on hold", true],
+  ["paid", "all sent", false],
+  ["paid", "a dish on hold", true],
+] as const)(
+  "leaves open a bill the old box %s after the last copy, %s, once its receipt is back",
+  async (after, _, held) => {
+    const { old, now, billId } = await noReceiptAtTheSwitch(held, after);
+    await comesBack(old, now);
+    const reports = await dailyReports(now);
+    const job = await closeDay(now);
+
+    expect(await job.pass()).toBeNull();
+    expect(await job.nextMinute()).toBeNull();
+
+    expect(job.stuckBills.current).toEqual([]);
+    expect(await reports()).toBe(1);
+    expect(await statusOf(now.venue, billId)).toBe("open");
+    expect(filedHereFor(now, billId)).toEqual([]);
+    expect(await agencyHolds(now)).toBe("30.00");
+  },
+);
+
+// Nothing on this box can tell at the close that the old box issued a receipt.
+it.each([
+  ["printed", "all sent", false, 3000, "60.00"],
+  ["printed", "a dish on hold", true, 2000, "50.00"],
+  ["paid", "all sent", false, 3000, "60.00"],
+  ["paid", "a dish on hold", true, 2000, "50.00"],
+] as const)(
+  "issues a second receipt for a bill the old box %s after the last copy, %s, when the first comes back after the close",
+  async (after, _, held, filed, holds) => {
+    const { old, now, billId } = await noReceiptAtTheSwitch(held, after);
+
+    expect(await (await closeDay(now)).pass()).toBeNull();
+    await comesBack(old, now);
+
+    expect(filedHereFor(now, billId)).toEqual([filed]);
+    expect(await agencyHolds(now)).toBe(holds);
+  },
+);
+
+it.each([
+  ["all sent", false, 3000, "30.00"],
+  ["a dish on hold", true, 2000, "20.00"],
+] as const)(
+  "still closes a bill, %s, on which the old box did nothing after the last copy, its records back",
+  async (_, held, filed, holds) => {
+    const { old, now, billId } = await noReceiptAtTheSwitch(held, "nothing");
+    await comesBack(old, now);
+
+    expect(await (await closeDay(now)).pass()).toBeNull();
+
+    expect(filedHereFor(now, billId)).toEqual([filed]);
+    expect(await agencyHolds(now)).toBe(holds);
+  },
+);

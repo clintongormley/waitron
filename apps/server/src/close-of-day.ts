@@ -372,9 +372,13 @@ const hasDish = (tx: Transaction) =>
       .where(eq(workingOrderLines.workingOrderId, workingOrders.id)),
   );
 
-/** What the day close may take: {@link closeCandidate}'s and every unfinished Counter order. */
+/** What the day close may take: {@link closeCandidate}'s and every unfinished Counter order, but none
+ * whose receipt the box this one took over from issued since the last copy. */
 function dueCandidate(tx: Transaction) {
-  return or(closeCandidate(tx), and(unfinished(tx), isNull(workingOrders.partyId)));
+  return and(
+    or(closeCandidate(tx), and(unfinished(tx), isNull(workingOrders.partyId))),
+    sql`not exists (select 1 from returned_sale_bills where working_order_id = ${workingOrders.id})`,
+  );
 }
 
 function closeCandidate(tx: Transaction) {
