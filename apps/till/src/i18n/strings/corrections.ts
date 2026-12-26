@@ -245,8 +245,6 @@ export const catalanCorrections = {
   "bill_refund.part": "Una part",
   "bill_refund.reason_long": "El motiu pot tenir fins a 500 caràcters",
   "bill_refund.continue": "Retorna {amount}",
-  "bill_refund.approval_next":
-    "Si no pots fer devolucions, després ho aprova un responsable o encarregat amb el seu PIN.",
   "bill_refund.terminal_next":
     "Fes la devolució al datàfon on es va fer el pagament. Després l’aprova un responsable o encarregat amb el seu PIN.",
   "bill_refund.terminal":

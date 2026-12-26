@@ -115,6 +115,7 @@ export class InvoiceCorrectionSession {
         (typeof code === "string" &&
           (code.startsWith("invoice_correction.") ||
             code.startsWith("sale.correction_") ||
+            code === "drawer.assignment_changed" ||
             code === "tender.refunded_elsewhere")) ||
         (fresh && typeof status === "number" && status < 500)
       )

@@ -271,6 +271,8 @@ export async function giveCorrectionCash(
       replayed: true,
     };
   }
+  if (ask.drawer !== undefined && !ask.requireDrawer)
+    throw new AppError("drawer.assignment_changed", {});
   if (correction.state !== "open")
     throw new AppError("invoice_correction.not_open", { correctionId, state: correction.state });
 

@@ -229,7 +229,7 @@ it("resets the overpaid refund when changing payments, and only returns the amou
   ]);
 });
 
-it("asks for an ordinary reason and approval above the excess", async () => {
+it("asks for an ordinary reason without a PIN hint above the excess", async () => {
   const payment = paymentOf();
   const el = await mount({
     payment,
@@ -242,7 +242,7 @@ it("asks for an ordinary reason and approval above the excess", async () => {
   expect(root(el).querySelector('[slot="heading"]')?.textContent).toBe(t("bill_refund.title"));
   expect(field(el, "reason")).not.toBeNull();
   expect(text(root(el).querySelector(".body"))).not.toContain("Overpaid");
-  expect(text(root(el).querySelector("[data-refund-next]"))).toBe(t("bill_refund.approval_next"));
+  expect(root(el).querySelector("[data-refund-next]")).toBeNull();
   await click(el, "[data-refund-continue]");
   expect(requests).toEqual([]);
   await choose(el, "much");
@@ -273,6 +273,8 @@ it("requires Cash from before requesting approval and clears a vanished drawer",
   expect(asks).toEqual([]);
   const drawer = () => field(el, "drawer")!;
   expect(drawer().error).toBe("Choose where the cash comes from.");
+  await vi.waitFor(() => expect(root(el).activeElement).toBe(drawer()));
+  expect(button(el, "[data-refund-continue]").disabled).toBe(true);
   drawer().dispatchEvent(new CustomEvent("wt-change", { detail: { value: "bar" } }));
   await el.updateComplete;
   await click(el, "[data-refund-continue]");
@@ -289,6 +291,10 @@ it("requires Cash from before requesting approval and clears a vanished drawer",
   );
   expect(drawer().value).toBe("");
   expect(drawer().error).toBeTruthy();
+  await vi.waitFor(() => expect(root(el).activeElement).toBe(drawer()));
+  drawerApi.refundDrawers.mockResolvedValue(null);
+  el.refusal = { code: "drawer.assignment_changed" };
+  await vi.waitFor(() => expect(actions(el).error).toBe("That drawer is unavailable."));
 });
 
 it("keeps card refunds available if the drawer list fails and retries on Cash", async () => {
@@ -321,6 +327,41 @@ it("leaves an assigned drawer implicit", async () => {
   expect(field(el, "drawer")).toBeNull();
   await click(el, "[data-refund-continue]");
   expect(asks).toEqual([{ appliedAmount: "50.00", tipAmount: "0.00", reason: "Charged twice" }]);
+});
+
+it("shows a pending drawer read on the Cash button", async () => {
+  const el = await mount({
+    takesCash: true,
+    drawerApi: { refundDrawers: () => new Promise(() => {}) },
+  });
+  await choose(el, "twice");
+  expect(root(el).querySelector("wt-button[data-refund-continue]")?.hasAttribute("loading")).toBe(
+    true,
+  );
+});
+
+it("keeps the Cash description blank after switching to card without a drawer", async () => {
+  const el = await mount({
+    payment: cardWithTip,
+    takesCash: true,
+    drawerApi: { refundDrawers: async () => [] },
+  });
+  await click(el, '[data-way="pay-1"]');
+  expect(text(root(el).querySelector('[data-way="cash"]'))).not.toContain("From the drawer");
+});
+
+it("clears the float refusal on choosing a drawer", async () => {
+  const el = await mount({
+    takesCash: true,
+    drawerApi: { refundDrawers: async () => [{ id: "bar", name: "Bar" }] },
+  });
+  await choose(el, "twice");
+  el.refusal = { code: "waiter_float.refund_at_till" };
+  await el.updateComplete;
+  expect(actions(el).error).toBeTruthy();
+  field(el, "drawer")!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "bar" } }));
+  await el.updateComplete;
+  expect(actions(el).error).toBe("");
 });
 
 it("offers an explicit no-drawer choice for cash only", async () => {
@@ -987,15 +1028,13 @@ describe("till-bill-refund-dialog: the server's refusals", () => {
 });
 
 describe("till-bill-refund-dialog: a card keyed on a separate terminal", () => {
-  it("says before it continues that a keyed card is given back on its terminal next, and any other payment approved next", async () => {
+  it("says before it continues that a keyed card is given back on its terminal next, without a PIN hint for a reader", async () => {
     const keyed = await mount({ payment: { ...cardWithTip, entry: "manual" } });
     expect(text(root(keyed).querySelector("[data-refund-next]"))).toBe(
       t("bill_refund.terminal_next"),
     );
     const read = await mount({ payment: { ...cardWithTip, entry: "reader" } });
-    expect(text(root(read).querySelector("[data-refund-next]"))).toBe(
-      t("bill_refund.approval_next"),
-    );
+    expect(root(read).querySelector("[data-refund-next]")).toBeNull();
   });
 
   it("says to give it back on the terminal first, then confirms it with the same amounts", async () => {
@@ -1075,9 +1114,7 @@ describe.each(["en", "es"] as const)(
       );
 
       const cash = await mount({ needsApproval: lacks });
-      expect(text(root(cash).querySelector("[data-refund-next]"))).toBe(
-        words("bill_refund.approval_next"),
-      );
+      expect(root(cash).querySelector("[data-refund-next]")).toBeNull();
     });
   },
 );
@@ -1551,12 +1588,12 @@ describe("till-bill-refund-dialog: the part refund window's layout", () => {
   );
 });
 
-it("shows the PIN step for a full cash refund with a kept tip but not a meal-only part", async () => {
+it("omits the PIN hint for both a full cash refund with a kept tip and a meal-only part", async () => {
   const el = await mount({
     payment: paymentOf({ applied: "48.00", tip: "2.00" }),
     needsApproval: { card: false, cash: false, tipInCash: true },
   });
-  expect(text(root(el).querySelector("[data-refund-next]"))).toBe(t("bill_refund.approval_next"));
+  expect(root(el).querySelector("[data-refund-next]")).toBeNull();
   await pick(el, "part");
   expect(root(el).querySelector("[data-refund-next]")).toBeNull();
 });

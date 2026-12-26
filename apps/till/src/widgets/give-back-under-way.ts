@@ -163,8 +163,9 @@ export class TillGiveBackUnderWay extends LitElement {
   #printerAtFiling?: RoleEquipment;
   #focused = false;
 
-  readonly #drawer = new RefundDrawer(() => this.requestUpdate());
-  @state() private attemptedDrawer = false;
+  readonly #drawer = new RefundDrawer(this, () => {
+    if (this.refused?.code === "waiter_float.refund_at_till") this.message = "";
+  });
   override connectedCallback(): void {
     super.connectedCallback();
     if (this.capabilities.includes("take-cash")) void this.#drawer.load(this.api);
@@ -216,6 +217,7 @@ export class TillGiveBackUnderWay extends LitElement {
       ["busy", "current", "message", "refused", "terminal", "lostCard", "receiptPrinter"].some(
         (key) => changed.has(key),
       ) ||
+      (this.current.state === "open" && changed.size === 0) ||
       changed.has("selectedWay") ||
       changed.has("tenders") ||
       changed.has("approvers") ||
@@ -658,15 +660,14 @@ export class TillGiveBackUnderWay extends LitElement {
       saved?.amount ??
       (positive(left) && positive(available) && allowed ? least(left, available) : null);
     const barred = this.#barred();
-    const drawer =
-      !saved && amount ? this.#drawer.field(this.busy || barred, this.attemptedDrawer) : undefined;
+    const drawer = !saved && amount ? this.#drawer.field(this.busy || barred) : undefined;
     const rows: (RefundWayRow & { send: () => void })[] = [];
     if (amount !== null || (positive(left) && held !== null && allowed)) {
       rows.push({
         id: "cash",
         name: refundMethodName(true),
         most: amount ?? least(left, held!.amount),
-        detail: drawer ? "" : t("give_back.way_cash"),
+        detail: drawer || saved?.drawer ? "" : t("give_back.way_cash"),
         reason:
           amount === null
             ? (cashPayoutRefusal(held!.reason.code) ??
@@ -676,10 +677,7 @@ export class TillGiveBackUnderWay extends LitElement {
           this.selectedWay = "cash";
         },
         send: () => {
-          if (!saved && !this.#drawer.valid(this.api)) {
-            this.attemptedDrawer = true;
-            return;
-          }
+          if (!saved && !this.#drawer.valid(this.api)) return;
           void this.#run(
             this.#giveCash(
               saved ?? {
@@ -715,13 +713,15 @@ export class TillGiveBackUnderWay extends LitElement {
       rows.find((row) => !row.reason && row.id === this.selectedWay) ??
       rows.find((row) => !row.reason);
     const rest = selected && subtractDecimal(decimal(left), decimal(selected.most));
+    const choosing = !saved && selected?.id === "cash";
     const refund =
       selected &&
       html`${rest && positive(rest) && !this.current.returned ? html`<p slot=${this.lostCard ? "message" : "above"} data-remainder>${t("give_back.uw_left").replace("{amount}", this.#money(rest))}</p>` : nothing}<wt-button
           variant=${this.lostCard === null ? "primary" : "secondary"}
           data-choice="refund"
           ${ignoreEarlyPress()}
-          .disabled=${this.busy || (barred && saved === null)}
+          .loading=${choosing && this.#drawer.loading}
+          .disabled=${this.busy || (barred && saved === null) || (choosing && this.#drawer.blocked())}
           @click=${selected.send}
           >${refundText(this.#money(selected.most))}</wt-button
         >`;

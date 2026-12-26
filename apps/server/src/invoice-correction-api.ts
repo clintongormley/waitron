@@ -87,8 +87,6 @@ export function mountInvoiceCorrectionApi(
       const correctionId = correctionIdOf(c.req.param("id"));
       const body = asObject(await readRawJsonBody<unknown>(c));
       const canChoose = profileAllows(session.device, "open-cash-drawer");
-      if (body.drawer !== undefined && !canChoose)
-        throw new AppError("drawer.assignment_changed", {});
       const ask = parseCorrectionCash({
         drawer: body.drawer,
         requireDrawer: canChoose,

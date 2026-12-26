@@ -172,8 +172,9 @@ export class TillGiveBackDialog extends LitElement {
   @state() private preview:
     { key: string; answer: GiveBackPreview } | { key: string; refusal: Refusal } | null = null;
   @state() private active = true;
-  readonly #drawer = new RefundDrawer(() => this.requestUpdate());
-  @state() private attemptedDrawer = false;
+  readonly #drawer = new RefundDrawer(this, () => {
+    if (this.sendRefusal?.code === "waiter_float.refund_at_till") this.sendRefusal = null;
+  });
   readonly #feedback = new FormFeedback(this);
   readonly #sideways = new SidewaysFoot(this, "data-");
   @state() private confirming = false;
@@ -326,7 +327,7 @@ export class TillGiveBackDialog extends LitElement {
     this.choosingWay = false;
     this.pendingStatus = "";
     this.amountTyped = false;
-    this.attemptedDrawer = false;
+    this.#drawer.attempted = false;
     this.#feedback.reset();
     this.changedWhileChecking = false;
     this.draft = {
@@ -427,10 +428,7 @@ export class TillGiveBackDialog extends LitElement {
     this.changedWhileChecking = false;
     this.sendRefusal = null;
     const cash = this.draft.way === "cash";
-    if (cash && !this.#drawer.valid(this.api)) {
-      this.attemptedDrawer = true;
-      return;
-    }
+    if (cash && !this.#drawer.valid(this.api)) return;
     if (this.#errors().size > 0) {
       await this.#feedback.focus(this.shadowRoot!);
       return;
@@ -763,6 +761,7 @@ export class TillGiveBackDialog extends LitElement {
       paid && amount ? subtractDecimal(decimal(amount), decimal(paid)) : answer?.leftUnderWay;
     const left = remainder && positive(remainder) ? remainder : null;
     const way = this.#way();
+    const cash = this.draft.way === "cash";
     const split = purpose !== "extra" && exceedsOffer(amount, way);
     const waiting = split && !answer && !refusal;
     let total =
@@ -786,7 +785,7 @@ export class TillGiveBackDialog extends LitElement {
         purpose,
         requested: amount,
         includeExtra: positive(this.#extra()),
-        drawer: this.#drawer.field(this.confirming || this.sending, this.attemptedDrawer),
+        drawer: this.#drawer.field(this.confirming || this.sending),
         chosen: this.draft.way,
         onChoose: (way) => this.#chooseWay(way),
         reasonText: this.#waitText,
@@ -810,8 +809,8 @@ export class TillGiveBackDialog extends LitElement {
         recoveryLinkOf(sent ?? refusal),
         total === null ? null : money(total),
         answer !== null,
-        this.confirming || this.sending,
-        waiting || !this.#chosen() || invalidAmount,
+        this.confirming || this.sending || (cash && this.#drawer.loading),
+        (cash && this.#drawer.blocked()) || waiting || !this.#chosen() || invalidAmount,
         () => void this.#confirm(),
         left,
         this.cancelCollectionId,

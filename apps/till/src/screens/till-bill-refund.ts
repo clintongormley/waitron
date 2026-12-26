@@ -260,6 +260,7 @@ export function chooseRefundPayment(
 }
 
 export function renderBillRefunding(view: {
+  drawerLocked: boolean;
   api: TillApi;
   open: BillRefunding;
   balance: BillBalance | null;
@@ -309,6 +310,7 @@ export function renderBillRefunding(view: {
   return html`<till-bill-refund-dialog
       .noticeApi=${view.api}
       .drawerApi=${view.api}
+      .drawerLocked=${view.drawerLocked}
       .billId=${open.billId}
       .panelInset=${view.panelInset}
       .previous=${view.previous ?? null}
@@ -458,6 +460,7 @@ export class BillRefunds {
     if (open === null || open.live?.current() === false) return leavingSheet(nothing);
     return leavingSheet(
       renderBillRefunding({
+        drawerLocked: this.#sentFrom?.id === open.id && !!this.#unansweredRefund?.unconfirmed,
         api: this.actions.api,
         open,
         balance: this.#balanceOf(open),

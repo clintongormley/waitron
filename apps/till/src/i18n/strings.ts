@@ -2938,8 +2938,6 @@ export const en = {
   "bill_refund.part": "Part of it",
   "bill_refund.reason_long": "Keep the reason to 500 characters or fewer",
   "bill_refund.continue": "Refund {amount}",
-  "bill_refund.approval_next":
-    "If you cannot give refunds yourself, a supervisor or manager approves it with their PIN next.",
   "bill_refund.terminal_next":
     "Next, refund it on the separate card terminal it was keyed on. A supervisor or manager then approves it with their PIN.",
   "bill_refund.terminal":
@@ -6135,8 +6133,6 @@ export const es: Record<StringKey, string> = {
   "bill_refund.part": "Una parte",
   "bill_refund.reason_long": "Usa 500 caracteres como mucho para el motivo",
   "bill_refund.continue": "Devolver {amount}",
-  "bill_refund.approval_next":
-    "Si tú no puedes hacer devoluciones, a continuación lo aprueba un responsable o encargado con su PIN.",
   "bill_refund.terminal_next":
     "A continuación, devuélvelo en el datáfono aparte en el que se cobró. Después lo aprueba un responsable o encargado con su PIN.",
   "bill_refund.terminal":

@@ -261,7 +261,7 @@ export function refundChoices(
     busy,
     choose,
     requested,
-    afterCash,
+    afterCash: chosen === "cash" ? afterCash : undefined,
     reason: codeMessage,
     detail: (offer, payment) =>
       offer.method === "cash" && afterCash

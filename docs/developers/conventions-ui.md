@@ -732,7 +732,7 @@ and not by following its receipt printer, so choosing another receipt printer le
 was (W100).
 
 - **Opening the drawer by itself.** A cash sale, a hand-keyed card's slip, a collect, a bill payment
-  and a bill refund each open a drawer only through `drawerPrinter`
+  and a bill refund using the assigned drawer each open a drawer only through `drawerPrinter`
   (`apps/server/src/receipt-print.ts`), which takes the `cash_drawer` role's printer from a
   `printerLookup` (an immediate sale, and a bill payment that settles its bill, share it with their
   receipt; other paths build their own) and returns it
@@ -743,7 +743,8 @@ was (W100).
   stored list names.
 - **Cash held in a waiter's float.** Taking cash with an open float credits the signed-in waiter
   and skips the drawer entry and opening, including on a till. The till that refunds the payment
-  records the cash out of its own drawer and leaves the waiter's float balance as it was.
+  records the cash out of its assigned drawer or the one you choose in **Cash from** and leaves
+  the waiter's float balance as it was.
 - **The Open drawer button** (`POST /api/drawer/open`, `apps/server/src/till-drawer-and-reopen-routes.ts`) needs a
   signed-in session, and a session always belongs to a device. Deleting a device ends its
   sessions, so they answer `session.required`; a session left open on a device turned off outside
@@ -2850,7 +2851,7 @@ against declarations anywhere in the tree.
 
 ### Printing never opens the cash drawer, and a device opens it only when its profile allows it.
 
-For cash refunds, a till with both cash and drawer rights and no assigned drawer offers **Cash from**. The chosen drawer takes the full deduction and opens once. See the split refund cases in `apps/server/src/bill-refunds.card.test.ts` and the deposit case in `apps/server/src/give-back-advances.test.ts`.
+For cash refunds, a till with both cash and drawer rights and no assigned drawer offers **Cash from**. The chosen drawer takes the full deduction. Waitron queues one opening even when its printer is switched off, as on Dashboard. An assigned drawer with a switched-off printer records the deduction without queuing an opening. See the split refund cases in `apps/server/src/bill-refunds.card.test.ts` and the deposit case in `apps/server/src/give-back-advances.test.ts`.
 
 **Printing never opens the cash drawer, and a device opens it only when its profile allows it.** A
 cash payment, or a card hand-keyed on a machine Waitron does not talk to, enqueues a separate

@@ -775,6 +775,7 @@ export async function giveBack(
         opened.correction.id,
         {
           ...drawer,
+          requireDrawer: canChoose,
           submissionId: ask.ids.leg,
           amount: centsToDecimal(leg),
           ...(cashInstead

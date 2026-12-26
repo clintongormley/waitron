@@ -638,6 +638,7 @@ Se a conta xa se pagou enteira e agora suma menos do que se pagou, **Devolve** d
 
 Se aparece **Orixe do efectivo**, escolle o caixón do que sacarás os cartos. Ábrese unha vez e o
 efectivo previsto baixa polo importe total da devolución, aínda que o cliente pagase con tarxeta.
+Se a impresora do caixón que escolles está desactivada, o caixón pode abrirse cando a volvas activar.
 O navegador lembra o último caixón que usaches. Se os cartos veñen doutro sitio, escolle **Non sae
 dun caixón**. Os cartos cobrados no fondo de cambio dun camareiro só se poden devolver desde un
 caixón.

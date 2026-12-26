@@ -566,9 +566,11 @@ on that receipt or invoice instead.
 If the bill was already paid in full and now comes to less than was paid, **Refund** gives back the extra from that payment instead.
 
 When you see **Cash from**, choose the drawer you’ll take the money from. It opens once and its
-expected cash falls by the full refund, even if the guest paid by card. Your browser remembers the
+expected cash falls by the full refund, even if the guest paid by card.
+If the printer for the drawer you choose is switched off, the drawer can open when you switch it back on.
+Your browser remembers the
 last drawer you used. If the money comes from elsewhere, choose **Not from a drawer**. Cash taken
-into a waiter’s float must come back from a drawer.
+into a waiter’s float can only be refunded from a drawer.
 
 Choose **Refund** with the amount shown. If you cannot approve refunds yourself, a supervisor or
 manager enters their PIN.

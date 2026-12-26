@@ -11218,20 +11218,36 @@ describe("till-app: giving back a bill payment", () => {
     expect(again!.request.submissionId).toBe(first!.request.submissionId);
   });
 
-  it("says a refund that never got an answer may have been made, and gives the same id to the same refund again", async () => {
-    const refundBillPayment = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
-    const el = await askRefund({ refundBillPayment }, cashPaid);
+  it.each([true, false])(
+    "says a refund that never got an answer may have been made, and gives the same id to the same refund again (chosen drawer %s)",
+    async (chosen) => {
+      const refundBillPayment = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+      const key = "waitron-dashboard-document-printer:drawer";
+      if (chosen) {
+        localStorage.setItem(key, "bar");
+        onTestFinished(() => localStorage.removeItem(key));
+      }
+      const el = await askRefund(
+        {
+          refundBillPayment,
+          refundDrawers: async () => (chosen ? [{ id: "bar", name: "Bar" }] : null),
+        },
+        cashPaid,
+      );
 
-    await expect
-      .poll(() => inRefund(el, "wt-form-actions")?.error, { timeout: 5_000 })
-      .toBe(t("bill_refund.unconfirmed"));
-    inRefund(el, "[data-refund-continue]")!.click();
-    await flush(el);
-    await expect.poll(() => refundBillPayment.mock.calls.length, { timeout: 5_000 }).toBe(6);
+      await expect
+        .poll(() => inRefund(el, "wt-form-actions")?.error, { timeout: 5_000 })
+        .toBe(t("bill_refund.unconfirmed"));
+      if (chosen)
+        expect(inRefund(el, "wt-combobox[name=drawer]")?.hasAttribute("disabled")).toBe(true);
+      inRefund(el, "[data-refund-continue]")!.click();
+      await flush(el);
+      await expect.poll(() => refundBillPayment.mock.calls.length, { timeout: 5_000 }).toBe(6);
 
-    const ids = new Set(refunds().map(({ request }) => request.submissionId));
-    expect(ids.size).toBe(1);
-  });
+      const ids = new Set(refunds().map(({ request }) => request.submissionId));
+      expect(ids.size).toBe(1);
+    },
+  );
 
   // The server checks the approver's PIN before it looks the submission id up, so a wrong PIN says
   // nothing of whether the refund that got no answer was made.

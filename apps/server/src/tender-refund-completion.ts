@@ -98,10 +98,11 @@ async function chosenDrawer(tx: Transaction, id: string): Promise<PrinterLookup>
   if (id === "none") return async () => undefined;
   if (!(await readRefundDrawers(tx)).some((drawer) => drawer.id === id))
     throw new AppError("drawer.assignment_changed", {});
-  return async (role) =>
+  const lookup: PrinterLookup = async (role) =>
     role === "cash_drawer"
       ? { ...DEFAULT_PRINTER, id, opensDrawer: true, hasCashDrawer: true }
       : undefined;
+  return Object.assign(lookup, { whileSwitchedOff: true });
 }
 
 async function recordCashDrawerRefund(

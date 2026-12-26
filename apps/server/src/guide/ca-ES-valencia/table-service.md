@@ -569,7 +569,9 @@ Si el compte ja s’havia pagat sencer i ara suma menys del que s’ha pagat, **
 
 Si apareix **Origen de l’efectiu**, tria el calaix d’on trauràs els diners. S’obri una vegada i
 l’efectiu previst baixa per l’import total de la devolució, encara que el client haja pagat amb
-targeta. El navegador recorda l’últim calaix que has utilitzat. Si els diners venen d’un altre
+targeta.
+Si la impressora del calaix que tries està desactivada, el calaix es pot obrir quan la tornes a activar.
+El navegador recorda l’últim calaix que has utilitzat. Si els diners venen d’un altre
 lloc, tria **No ix d’un calaix**. Els diners cobrats al fons de canvi d’un cambrer només es poden
 retornar des d’un calaix.
 

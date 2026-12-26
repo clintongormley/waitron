@@ -4427,7 +4427,7 @@ it("reserves a kept card tip until retry confirms the payout in Find a bill", as
   expect(fiscalRecordCount(venue, tabId)).toBe(0);
 });
 
-it.each(["named", "none"])(
+it.each(["named", "none", "off"])(
   "pays a split till overpayment once from %s after reassignment",
   async (choice) => {
     const { tabId: billId } = await seatedWith(venue, "Croquettes", "Croquettes");
@@ -4464,6 +4464,8 @@ it.each(["named", "none"])(
     expect(await submit(selected)).toMatchObject({ json: { code: "drawer.assignment_changed" } });
     await venue.db.update(devices).set({ cashDrawerPrinterId: null }).where(device);
     try {
+      if (choice === "off")
+        await venue.db.update(printers).set({ active: false }).where(eq(printers.id, printerId));
       expect(await submit(randomUUID())).toMatchObject({
         json: { code: "drawer.assignment_changed" },
       });
@@ -4472,6 +4474,8 @@ it.each(["named", "none"])(
         json: { balance: { overpaid: "0.00" } },
       });
     } finally {
+      if (choice === "off")
+        await venue.db.update(printers).set({ active: true }).where(eq(printers.id, printerId));
       await venue.db.update(devices).set({ cashDrawerPrinterId: printerId }).where(device);
     }
     expect(await submit(selected)).toMatchObject({ status: 200, json: { replayed: true } });
@@ -4489,8 +4493,8 @@ it.each(["named", "none"])(
       ).toMatchObject(choice === "none" ? [] : [{ printerId, amount }]);
       expect(providerRefundsOf(payment.id)).toEqual([]);
     }
-    expect(await venue.db.$count(drawerOpens)).toBe(opens + Number(choice === "named"));
-    expect(await jobs()).toBe(before + Number(choice === "named"));
+    expect(await venue.db.$count(drawerOpens)).toBe(opens + Number(choice !== "none"));
+    expect(await jobs()).toBe(before + Number(choice !== "none"));
   },
 );
 

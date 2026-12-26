@@ -249,7 +249,10 @@ export class TillBillRefundDialog extends LitElement {
     "terminalRefund"
   >;
   @property({ attribute: false }) drawerApi?: DrawerRead;
-  readonly #drawer = new RefundDrawer(() => this.requestUpdate());
+  @property({ attribute: false }) drawerLocked = false;
+  readonly #drawer = new RefundDrawer(this, () => {
+    if (this.shownRefusal?.code === "waiter_float.refund_at_till") this.shownRefusal = null;
+  });
   @property() billId = "";
   @property({ type: Boolean }) terminal = false;
   @property({ type: Boolean }) takesCash = false;
@@ -570,13 +573,8 @@ export class TillBillRefundDialog extends LitElement {
       (this.takesCash && this.payment.method === "card" && this.payment.entry !== "manual")
     )
       return nothing;
-    const keyed = this.payment.entry === "manual";
-    if (!approval && !keyed) return nothing;
-    const key = !keyed
-      ? "bill_refund.approval_next"
-      : approval
-        ? "bill_refund.terminal_next"
-        : "bill_refund.terminal_next_no_pin";
+    if (this.payment.entry !== "manual") return nothing;
+    const key = approval ? "bill_refund.terminal_next" : "bill_refund.terminal_next_no_pin";
     return html`<p class="muted" data-refund-next>${t(key)}</p>`;
   }
 
@@ -864,9 +862,7 @@ export class TillBillRefundDialog extends LitElement {
             this.isConnected && this.active && !this.busy ? this.retryReasons?.() : undefined,
         });
     const amount = this.howMuch === "part" ? this.#amountEntry(errors.get("amount")) : undefined;
-    const drawer = this.#cash()
-      ? this.#drawer.field(this.busy, this.#feedback.attempted)
-      : undefined;
+    const drawer = this.#drawer.field(this.busy || this.drawerLocked, this.#feedback.attempted);
     const fields = html`${this.#howMuch()} ${this.overpaid ? amount?.field : nothing} ${reason}
     ${
       this.overpaid?.destinations || (this.takesCash && this.payment.method !== "cash")
@@ -896,8 +892,8 @@ export class TillBillRefundDialog extends LitElement {
         variant=${fixedReason || (this.#reason() && !this.reasonsLoading) ? "primary" : "secondary"}
         data-refund-continue
         ${ignoreEarlyPress()}
-        .loading=${this.busy}
-        .disabled=${noCash || this.busy || own.size > 0 || this.#delivery.blocked}
+        .loading=${this.busy || (this.#cash() && this.#drawer.loading)}
+        .disabled=${(this.#cash() && this.#drawer.blocked(this.#feedback.attempted)) || noCash || this.busy || own.size > 0 || this.#delivery.blocked}
         @click=${() => void this.#continue()}
       >
         ${

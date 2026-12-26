@@ -1,3 +1,4 @@
+import { html, type LitElement } from "lit";
 import { cashFrom, readRefundDrawer } from "@waitron/ui";
 import type { TillApi } from "../api/client.js";
 import type { RefundRight } from "../state/bill-state.js";
@@ -75,10 +76,33 @@ export class RefundDrawer {
   private failed = false;
   private value = "";
 
-  constructor(private update: () => void) {}
+  constructor(
+    private host: LitElement,
+    private changed?: () => void,
+  ) {}
+
+  get loading() {
+    return this.drawers === undefined && !this.failed;
+  }
+
+  attempted = false;
+
+  blocked(attempted = this.attempted) {
+    return this.loading || (!!this.drawers && !this.value && (attempted || this.unavailable));
+  }
+
+  private focus() {
+    const host = this.host;
+    void host.updateComplete.then(() => {
+      const field = host.shadowRoot?.querySelector<HTMLElement>("wt-combobox[name=drawer]");
+      field?.focus();
+      field?.scrollIntoView({ block: "nearest" });
+    });
+  }
 
   async load(api?: DrawerRead, unavailable = false) {
     this.read?.abort();
+    this.attempted = false;
     this.value = "";
     this.failed = false;
     this.unavailable = unavailable;
@@ -94,7 +118,8 @@ export class RefundDrawer {
       if (read.signal.aborted) return;
       this.failed = true;
     }
-    this.update();
+    this.host.requestUpdate();
+    if (unavailable && this.drawers) this.focus();
   }
 
   get request() {
@@ -102,16 +127,23 @@ export class RefundDrawer {
   }
 
   get error() {
-    return this.failed ? t("first_read.failed") : "";
+    if (this.failed) return t("first_read.failed");
+    return this.unavailable && this.drawers === null ? t("give_back.drawer_unavailable") : "";
   }
 
   valid(api?: DrawerRead) {
     if (this.failed) void this.load(api, this.unavailable);
+    if (this.drawers && !this.value) {
+      this.attempted = true;
+      this.host.requestUpdate();
+      this.focus();
+    }
     return this.drawers === null || !!this.value;
   }
 
-  field(busy: boolean, attempted: boolean) {
-    if (!this.drawers) return undefined;
+  field(busy: boolean, attempted = this.attempted) {
+    if (this.drawers === null) return undefined;
+    if (!this.drawers) return html``;
     return cashFrom({
       locale: currentLocale(),
       drawers: this.drawers,
@@ -122,7 +154,8 @@ export class RefundDrawer {
       choose: (value) => {
         this.value = value;
         this.unavailable = false;
-        this.update();
+        this.changed?.();
+        this.host.requestUpdate();
       },
     });
   }

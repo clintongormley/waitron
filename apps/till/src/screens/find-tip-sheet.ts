@@ -94,12 +94,10 @@ export class TipRefund {
   terminal?: { confirmed: boolean; attempted: boolean };
   #parts: TipPayout[] = [];
   #given: (GivenBack & { replayed: boolean })[] = [];
-  readonly drawer = new RefundDrawer(() => this.host.requestUpdate());
-  attempted = false;
+  readonly drawer: RefundDrawer;
   choice?: RefundDestination;
   choose(offer?: RefundDestination) {
     if (!this.choice && offer) {
-      this.attempted = false;
       void this.drawer.load(this.api);
     }
     this.choice = offer;
@@ -154,6 +152,7 @@ export class TipRefund {
     public refusal?: string,
     public ending?: RefundEnding,
   ) {
+    this.drawer = new RefundDrawer(host);
     signal.addEventListener("abort", () => void this.drawer.load(), { once: true });
   }
   notice(): import("lit/directive.js").DirectiveResult {
@@ -204,11 +203,7 @@ export class TipRefund {
   }
   start(parts: TipPayout[]) {
     if (this.busy) return;
-    if (parts[0]?.cash && !this.drawer.valid(this.api)) {
-      this.attempted = true;
-      this.host.requestUpdate();
-      return;
-    }
+    if (parts[0]?.cash && !this.drawer.valid(this.api)) return;
     this.#parts = parts;
     this.ending = undefined;
     this.refusal = undefined;
@@ -518,15 +513,15 @@ export function tipSheet(
         </div>
         <div class="tip-actions">
           ${refund.notice()}
-          ${refundChoices(offers, payments, selected.method === "cash" ? "cash" : selected.paymentId!, refund.busy, (o) => refund.choose(o), undefined, cash ? refund.drawer.field(refund.busy, refund.attempted) : undefined)}
+          ${refundChoices(offers, payments, selected.method === "cash" ? "cash" : selected.paymentId!, refund.busy, (o) => refund.choose(o), undefined, refund.drawer.field(refund.busy))}
         </div>
         ${refundFooter(
           html`<wt-form-actions .error=${refusal ?? (cash ? refund.drawer.error : "")}>
             ${!isZeroDecimal(left) ? html`<p slot="above" data-left>${fill(t("give_back.uw_left"), { amount: money(left) })}</p>` : nothing}
             <wt-button
               variant="primary"
-              .loading=${refund.busy}
-              ?disabled=${refund.busy}
+              .loading=${refund.busy || (cash && refund.drawer.loading)}
+              ?disabled=${refund.busy || (cash && refund.drawer.blocked())}
               ${ignoreEarlyPress()}
               @click=${() => refund.start(payouts(row, balance, selected))}
               >${fill(t("bill_refund.continue"), { amount: money(selected.maximum) })}</wt-button

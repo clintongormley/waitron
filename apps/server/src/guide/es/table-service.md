@@ -592,7 +592,9 @@ Si la cuenta ya se pagó entera y ahora suma menos de lo que se pagó, **Devolve
 
 Si aparece **Origen del efectivo**, elige el cajón del que sacarás el dinero. Se abre una vez y el
 efectivo previsto baja por el importe total de la devolución, aunque el cliente haya pagado con
-tarjeta. El navegador recuerda el último cajón que usaste. Si el dinero viene de otro sitio, elige
+tarjeta.
+Si la impresora del cajón que eliges está desactivada, el cajón puede abrirse cuando vuelvas a activarla.
+El navegador recuerda el último cajón que usaste. Si el dinero viene de otro sitio, elige
 **No sale de un cajón**. El efectivo cobrado en el fondo de cambio de un camarero solo se puede
 devolver desde un cajón.
 
