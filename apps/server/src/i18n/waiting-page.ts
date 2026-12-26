@@ -253,19 +253,19 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
     carryOn: {
       heading: "Jarraitu zerbitzari nagusi gisa",
       bucketMain:
-        "Beste zerbitzari batek jatetxe honen segurtasun-kopia sinatu berriago bat argitaratu du. Zerbitzari honek ezin du zerbitzari nagusi gisa jarraitu.",
+        "Beste zerbitzari batek lokal honen segurtasun-kopia sinatu berriago bat argitaratu du. Zerbitzari honek ezin du zerbitzari nagusi gisa jarraitu.",
       openMain: "Ireki beste zerbitzaria",
       intro: [
-        "Hau itzalita badago soilik: ",
+        "Beste zerbitzaria itzalita badago soilik: ",
         ". Zerbitzari honek berriro erregistratuko ditu salmentak, baina gelditu egingo da segurtasun-kopiak beste zerbitzari batek lekukoa hartu duela berresten badu. Berrabiarazten den hurrengoan berriro galdetuko dio beste zerbitzariari.",
       ],
       email: "Helbide elektronikoa",
       password: "Pasahitza",
       totp: "Autentifikazio-aplikazioaren kodea",
       recoveryCode: "Edo berreskuratze-kodeetako bat",
-      switchedOff: ["Itzalita dago: ", ""],
+      switchedOff: ["", " itzalita dago"],
       noOtherRecovery:
-        "Une honetan inor ez da jatetxe hau segurtasun-kopia batetik berrezartzen edo beste zerbitzari batera aldatzen ari",
+        "Une honetan inor ez da lokal hau segurtasun-kopia batetik leheneratzen edo beste zerbitzari batera aldatzen ari",
       action: "Jarraitu zerbitzari nagusi gisa",
       emailMissing: "Helbide elektronikoa falta da.",
       passwordMissing: "Pasahitza falta da.",
@@ -275,7 +275,7 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
         "Helbide elektroniko eta pasahitz horiek ez datoz bat zerbitzari honetako ezein konturekin. Ez da ezer aldatu.",
       totpRequired: "Autentifikazio-aplikazioaren kodea edo berreskuratze-kodea behar da.",
       notPermitted:
-        "Zure rolak ez dizu uzten jatetxea zein zerbitzarik kudeatuko duen aukeratzen. Ez da ezer aldatu.",
+        "Zure rolak ez dizu uzten lokala zein zerbitzarik kudeatuko duen aukeratzen. Ez da ezer aldatu.",
       throttled: (minutes) =>
         `Okerreko saiakera gehiegi. Blokeoa ${minutes === 1 ? "minutu baten" : `${minutes} minuturen`} buruan amaituko da. Ez da ezer aldatu.`,
       insecure: "Zerbitzari honek ezin du HTTP bidez zerbitzari nagusi gisa jarraitu.",
@@ -471,10 +471,10 @@ export const REPLACED_PAGE_WORDS = {
   },
   "eu-ES": {
     title: "Beste zerbitzari batek hartu du honen lekua",
-    body: "Ordezkoa da orain jatetxe honetako zerbitzari nagusia. Utzi zerbitzari hau itzalita.",
+    body: "Ordezkoa da orain lokal honetako zerbitzari nagusia. Utzi zerbitzari hau itzalita.",
     recovery:
-      "Zerbitzua hona itzultzeko, itzali ordezkoa eta berrezarri haren azken segurtasun-kopia zerbitzari honetan.",
-    guide: "Irakurri nola berrezarri ordezkoaren segurtasun-kopia",
+      "Zerbitzua hona itzultzeko, itzali ordezkoa eta leheneratu haren azken segurtasun-kopia zerbitzari honetan.",
+    guide: "Irakurri nola leheneratu ordezkoaren segurtasun-kopia",
   },
   "gl-ES": {
     title: "Este servidor foi substituído",

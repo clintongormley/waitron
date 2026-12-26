@@ -4385,7 +4385,7 @@ import * as recoveryPage from "../apps/server/src/i18n/recovery-page.js";
 import { START_AGAIN_PAGE_WORDS } from "../apps/server/src/i18n/start-again-page.js";
 import { OLD_BOX_DATA_WORDS } from "../apps/server/src/i18n/old-box-data.js";
 
-function connectionWords(lang: "en" | "es" | "ca-ES" | "ca-ES-valencia" | "gl-ES") {
+function connectionWords(lang: keyof typeof TRUST_PAGE_WORDS) {
   const trust = TRUST_PAGE_WORDS[lang];
   expect(trust, "trust page " + lang).toBeDefined();
   return {
@@ -4427,7 +4427,7 @@ it("covers Galician connection, device steps and declaration messages", () => {
   checkWords(english, words);
 });
 
-function publicWords(lang: "en" | "es" | "ca-ES" | "ca-ES-valencia") {
+function publicWords(lang: keyof typeof TRUST_PAGE_WORDS, workbook = true) {
   const print = setupPageWords[lang];
   expect(print, "print setup " + lang).toBeDefined();
   const result: Record<string, string> = {};
@@ -4445,7 +4445,7 @@ function publicWords(lang: "en" | "es" | "ca-ES" | "ca-ES-valencia") {
       resetting: print.resetting("{time}"),
     },
   });
-  collect("recovery.workbook", OLD_BOX_DATA_WORDS[lang]);
+  if (workbook && lang !== "eu-ES") collect("recovery.workbook", OLD_BOX_DATA_WORDS[lang]);
   collect("recovery", recoveryWords(lang === "en" ? "en-GB" : lang === "es" ? "es-ES" : lang));
   return result;
 }
@@ -4501,26 +4501,36 @@ it.each(["ca-ES", "ca-ES-valencia"] as const)(
   },
 );
 
-it.each([...new Set([...SUPPORTED_LOCALE_CODES, "ca-ES", "ca-ES-valencia", "gl-ES"] as const)])(
-  "covers startup and recovery messages in %s",
-  (locale) => {
-    const staged = (tag: typeof locale) => ({
-      ...startupText(tag),
-      ...Object.fromEntries(textLeaves("recovery", recoveryWords(tag))),
-      ...cloudSignInCallbackCopy[tag === "en-GB" ? "en" : tag === "es-ES" ? "es" : tag],
-    });
-    const english = staged("en-GB");
-    const words = staged(locale);
-    if (locale === "gl-ES")
-      expect(unchangedWording(english, words)).toEqual([
-        "recovery.page.changedTriggers.1",
-        "recovery.page.freeSpace.1",
-        "recovery.page.missingTriggers.1",
-      ]);
-    expect(Object.keys(words).sort()).toEqual(Object.keys(english).sort());
-    checkWords(english, words);
-  },
-);
+it("checks the Basque connection, print and recovery preview without translating downloads", () => {
+  const english = publicWords("en", false);
+  const words = publicWords("eu-ES", false);
+  expect(Object.keys(words).sort()).toEqual(Object.keys(english).sort());
+  checkWords(english, words);
+  const galician = publicWords("gl-ES", false);
+  expect(
+    unchangedWording(galician, words).filter((key) => key.startsWith("recovery.failures.")),
+  ).toEqual([]);
+});
+
+it.each([
+  ...new Set([...SUPPORTED_LOCALE_CODES, "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"] as const),
+])("covers startup and recovery messages in %s", (locale) => {
+  const staged = (tag: typeof locale) => ({
+    ...startupText(tag),
+    ...Object.fromEntries(textLeaves("recovery", recoveryWords(tag))),
+    ...cloudSignInCallbackCopy[tag === "en-GB" ? "en" : tag === "es-ES" ? "es" : tag],
+  });
+  const english = staged("en-GB");
+  const words = staged(locale);
+  if (locale === "gl-ES")
+    expect(unchangedWording(english, words)).toEqual([
+      "recovery.page.changedTriggers.1",
+      "recovery.page.freeSpace.1",
+      "recovery.page.missingTriggers.1",
+    ]);
+  expect(Object.keys(words).sort()).toEqual(Object.keys(english).sort());
+  checkWords(english, words);
+});
 it.each(SUPPORTED_LOCALE_CODES)("covers every public page offered in %s", (locale) => {
   const english = publicWords("en");
   const words = publicWords(locale === "en-GB" ? "en" : locale === "es-ES" ? "es" : locale);

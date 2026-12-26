@@ -83,7 +83,7 @@ export const START_CLOCK_WAITING_WORDS: Readonly<
   },
   "eu-ES": {
     title:
-      "Waitron zerbitzaria segurtasun-kopia berrezartzen ari da eta ordua berresteko zain dago.",
+      "Waitron zerbitzaria segurtasun-kopia leheneratzen ari da eta ordua berresteko zain dago.",
     unavailable: "Ezin izan da ordua egiaztatzeko pantaila ireki.",
     keyLabel: "Gako nagusia",
     keyRefused: "Gako nagusia okerra da.",
@@ -92,7 +92,7 @@ export const START_CLOCK_WAITING_WORDS: Readonly<
     onBox: "Pantaila hau zerbitzarian bertan dago. Beraz, haren orduak ez du balio.",
     setRefused: "Eragiketak huts egin du, saiatu berriro.",
     setReasons: {
-      later: "Gailu honen ordua berrezartzeko hautatutako ordua baino lehenagokoa da.",
+      later: "Gailu honen ordua leheneratzeko hautatutako ordua baino lehenagokoa da.",
       refused: "Zerbitzariak ezin izan du erlojua gailu honen orduarekin doitu.",
       challenge: "Zerbitzariak ezin izan du bere ordua gailu honenarekin alderatu.",
       differs: "Zerbitzariaren eta gailu honen orduak ez datoz bat.",

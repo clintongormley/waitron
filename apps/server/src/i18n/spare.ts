@@ -26,10 +26,10 @@ export const SPARE_WORDS: Record<
       "This spare cannot reach the main box, so it could not take over if the main box failed.",
   },
   "eu-ES": {
-    title: "Hau jatetxeko ordezko Waitron zerbitzaria da",
-    body: "Jatetxeko datuen kopia gordetzen du, zerbitzari nagusiak huts eginez gero hau erabil dezazun.",
+    title: "Hau lokaleko ordezko Waitron zerbitzaria da",
+    body: "Lokaleko datuen kopia gordetzen du, zerbitzari nagusiak huts eginez gero hau erabil dezazun.",
     openMain: "Ireki zerbitzari nagusia",
-    refusal: "Hau jatetxeko ordezko Waitron zerbitzaria da.",
+    refusal: "Hau lokaleko ordezko Waitron zerbitzaria da.",
     mainBack:
       "Zerbitzari nagusiak berriro erantzun du. Orria segundo gutxi barru kargatuko da berriro.",
     mainSilent: "Zerbitzari nagusiak denbora hau darama erantzun gabe: {duration}.",

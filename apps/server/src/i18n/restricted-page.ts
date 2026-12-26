@@ -41,8 +41,8 @@ export const RESTRICTED_PAGE_WORDS: Readonly<
     failed: "No s’ha pogut mostrar esta pàgina.",
   },
   "eu-ES": {
-    title: "Zerbitzari honek jada ez du jatetxea kudeatzen",
-    openDashboard: "Ireki panela zerbitzari nagusi berrian.",
+    title: "Zerbitzari honek jada ez du lokala kudeatzen",
+    openDashboard: "Ireki kontrol-panela zerbitzari nagusi berrian.",
     progress: "Aurrerapena",
     failed: "Ezin izan da orri hau erakutsi.",
   },
@@ -70,7 +70,7 @@ export const STANDING_DOWN_PAGE_WORDS: Readonly<
   },
   "eu-ES": {
     title: "Zerbitzari hau lekukoa uzten ari da",
-    body: "Orain beste zerbitzari batek kudeatzen du jatetxea.",
+    body: "Orain beste zerbitzari batek kudeatzen du lokala.",
     restarting: "Berrabiarazten…",
   },
   "gl-ES": {
@@ -125,7 +125,7 @@ export const RESTRICTED_RESET_WORDS: Readonly<
     ordered:
       "Zerbitzari nagusiak bere datuak ezabatzeko eskatu dio zerbitzari honi. Laster berrabiaraziko da, zerbitzari berri gisa.",
     setAsideRefused:
-      "Zerbitzari honi bere datuak ezabatzeko eskatu zaio, baina ezin izan ditu erregistroak bereizi. Ez da ezer aldatu. Zerbitzari nagusi berriak kudeatzen du jatetxea. Hau itzal dezakezu.",
+      "Zerbitzari honi bere datuak ezabatzeko eskatu zaio, baina ezin izan ditu erregistroak bereizi. Ez da ezer aldatu. Zerbitzari nagusi berriak kudeatzen du lokala. Hau itzal dezakezu.",
   },
   "gl-ES": {
     ordered:
@@ -390,17 +390,17 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, Restric
       planned:
         "Deskargatu zerbitzari honetan dauden eta zerbitzari nagusi berriak ez dituen fakturazio-erregistroak.",
       waiting:
-        "Zerbitzari hau itzalita edo eskuraezin zegoela beste zerbitzari batek jatetxearen kudeaketa hartu bazuen, baliteke hemen besteak ez dituen datuak egotea. Gordetzeko, deskargatu hemen zerbitzari honetako datuak ezabatu aurretik.",
+        "Zerbitzari hau itzalita edo eskuraezin zegoela beste zerbitzari batek lokalaren kudeaketa hartu bazuen, baliteke hemen besteak ez dituen datuak egotea. Gordetzeko, deskargatu hemen zerbitzari honetako datuak ezabatu aurretik.",
       action: "Deskargatu",
       insecure: "Ezin dira zerbitzari honetako datuak HTTP bidez deskargatu.",
       wipeUnderWay: "Zerbitzari honetako datuak ezabatzen ari dira eta jada ezin dira deskargatu.",
       otherPage: "Deskarga-eskaera beste orri batetik iritsi da. Ez da ezer aldatu.",
       busy: "Zerbitzari hau dagoeneko fitxategia sortzen ari da.",
       signInRefused:
-        "Helbide elektroniko eta pasahitz horiek ez datoz bat zerbitzari honetako ezein konturekin. Zerbitzari honek jatetxea azken aldiz kudeatu zueneko kontuak ezagutzen ditu. Ez da ezer aldatu.",
+        "Helbide elektroniko eta pasahitz horiek ez datoz bat zerbitzari honetako ezein konturekin. Zerbitzari honek lokala azken aldiz kudeatu zueneko kontuak ezagutzen ditu. Ez da ezer aldatu.",
       passkeyAction: "Hasi saioa sarbide-gakoarekin",
       passkeyRefused:
-        "Ezin izan da saioa hasi sarbide-gako horrekin. Zerbitzari honek jatetxea azken aldiz kudeatu zueneko sarbide-gakoak ezagutzen ditu. Ez da ezer aldatu.",
+        "Ezin izan da saioa hasi sarbide-gako horrekin. Zerbitzari honek lokala azken aldiz kudeatu zueneko sarbide-gakoak ezagutzen ditu. Ez da ezer aldatu.",
       passkeyExpired: "Sarbide-gakoaren eskaera iraungi da. Ez da ezer aldatu.",
       passkeyCancelled: "Ez da amaitu sarbide-gakoarekin saioa hastea.",
       totpRequired: "Autentifikazio-aplikazioaren kodea behar da.",

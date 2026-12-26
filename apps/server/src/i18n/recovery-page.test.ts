@@ -187,6 +187,10 @@ describe("recovery page wording", () => {
   // Reads the module's source as text; it does not observe what loads at runtime.
   it.each(["recovery-page.ts", "recovery-page-details.ts"])("%s imports only types", (file) => {
     const source = readFileSync(new URL("./" + file, import.meta.url), "utf8");
+    const forwarded = [...source.matchAll(/^export [^;]*? from "([^"]+)";/gm)].map(
+      (match) => match[1],
+    );
+    expect(forwarded).toEqual(file === "recovery-page.ts" ? ["./recovery-page-details.js"] : []);
     const imports = source.split("\n").filter((line) => /^\s*import\b/.test(line));
     expect(imports.length).toBeGreaterThan(0);
     for (const line of imports) expect(line).toMatch(/^import type\b/);

@@ -852,7 +852,7 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   "setup.start_again_kept": {
     ...regional(
       "«Hasi berriro» ez da amaitu eta zerbitzari honetan dagoen guztia gorde da.",
-      "Ez da ezer mugitu. Orrialde honek hemen jarraituko du zerbitzari honetan Waitron berriz instalatu arte. Waitron berriz instalatuz gero, zerbitzariko guztia galduko da, gordetako fitxategiak barne.",
+      "Ez da ezer mugitu. Orri honek hemen jarraituko du zerbitzari honetan Waitron berriz instalatu arte. Waitron berriz instalatuz gero, zerbitzariko guztia galduko da, gordetako fitxategiak barne.",
       "«Comeza de novo» non rematou e conservouse todo o contido do servidor.",
       "Non se moveu nada. Esta páxina seguirá aquí ata que se reinstale Waitron neste servidor. Ao reinstalar Waitron pérdese todo o contido do servidor, incluídos os ficheiros conservados.",
       "«Torna a començar» no ha acabat i s’ha conservat tot el contingut del servidor.",

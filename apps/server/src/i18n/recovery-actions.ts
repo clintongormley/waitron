@@ -194,7 +194,7 @@ export const BOOKINGS_RECOVERY_WORDS = {
     wrong: "Pasahitz hori ez da administratzaile aktibo batena.",
     unavailable: "Berreskuratzeko ekintza hau ez dago erabilgarri. Waitron ez da berrabiarazi.",
     notFinished: "Erreserbak berreskuratzeko prozesua ez da amaitu. Waitron ez da berrabiarazi.",
-    done: "«Erreserbak» modulua desaktibatuta dago. Waitron berrabiarazten ari da. Kargatu berriro orrialde hau une baten barruan.",
+    done: "«Erreserbak» modulua desaktibatuta dago. Waitron berrabiarazten ari da. Kargatu berriro orri hau une baten barruan.",
     stopped: "Ez da ezer aldatu. «Erreserbak» modulua lehen bezala dago.",
   },
   "gl-ES": {

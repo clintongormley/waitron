@@ -23,8 +23,8 @@ export const REMOVED_SPARE_WORDS: Record<WaitingUiLocale, typeof english> = {
   "eu-ES": {
     title: "Zerbitzari nagusiak zerbitzari hau kendu du",
     notice:
-      "Norbaitek «Kendu jatetxetik» aukeratu du zerbitzari nagusian, jatetxeko datuen lehen kopia iritsi aurretik. Zerbitzari hau ez dago jada zain eta ez da ordezko zerbitzaria izango.",
-    servers: "Ireki Zerbitzariak orria zerbitzari nagusian.",
+      "Norbaitek «Kendu lokaletik» aukeratu du zerbitzari nagusian, lokaleko datuen lehen kopia iritsi aurretik. Zerbitzari hau ez dago jada zain eta ez da ordezko zerbitzaria izango.",
+    servers: "Ireki «Waitron zerbitzariak» orria zerbitzari nagusian.",
     startAgain: "Hasi berriro",
     confirmHeading: "Berriro hasi?",
     confirm:
