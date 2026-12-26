@@ -36,6 +36,7 @@ type Attempt = {
   billId: string;
   amount: string;
   payment?: PhonePayment;
+  orderId?: string;
   stop?: "requested" | "sent";
 };
 type Words = ReturnType<typeof guestMenuWords>;
@@ -92,6 +93,7 @@ export class TableCheckout {
     private reload: () => void,
   ) {}
 
+  private stoppedOrder?: string;
   private order?: { id: string; total: string; withdraw?: () => void };
 
   closeOrderForm() {
@@ -103,7 +105,8 @@ export class TableCheckout {
     { total, needsWaiter }: { total: string; needsWaiter?: boolean },
     withdraw: () => void,
   ) {
-    if (this.active) return;
+    if (needsWaiter === false && this.stoppedOrder === id) return withdraw();
+    if (this.active && this.attempt?.orderId !== id) return;
     this.order = { id, total, withdraw: needsWaiter === false ? withdraw : undefined };
     this.kind = "everything";
     this.update();
@@ -113,7 +116,7 @@ export class TableCheckout {
     return !!(this.bill || this.attempt || this.order);
   }
 
-  async refresh(signal: AbortSignal) {
+  async refresh(signal: AbortSignal): Promise<void> {
     const pass = await this.visit;
     if (!pass || signal.aborted || this.busy) return;
     if (!this.key) {
@@ -184,12 +187,22 @@ export class TableCheckout {
       this.failure = "";
       const state = attempt.payment!.state;
       if (state === "stopped" || state === "refunded") {
+        if (attempt.orderId) {
+          this.stoppedOrder = attempt.orderId;
+          this.order?.withdraw?.();
+          return this.clear();
+        }
         this.clear();
         this.refusedBill = attempt.billId;
         this.failure = state === "refunded" ? "paymentRefunded" : "paymentStopped";
       } else {
         sessionStorage.setItem(this.key, JSON.stringify(attempt));
         const current = attempt.payment!;
+        if (attempt.orderId && state === "waiting" && current.declined && !attempt.stop) {
+          attempt.stop = "requested";
+          this.busy = false;
+          return await this.refresh(signal);
+        }
         if (!payment?.payUrl && current.payUrl && state === "waiting" && !attempt.stop) {
           sessionStorage.setItem(
             "guest-payment:" + current.paymentId,
@@ -478,6 +491,7 @@ export class TableCheckout {
       this.opening = true;
       this.attempt = {
         language,
+        orderId: this.order?.id,
         billId: this.order?.id ?? bill!.billId,
         amount: total!,
         body: JSON.stringify({ submissionId: crypto.randomUUID(), table }),
