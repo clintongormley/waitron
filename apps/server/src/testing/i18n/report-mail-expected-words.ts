@@ -48,4 +48,7 @@ export function regionalNotice(valencian: boolean, record: boolean, contacts: st
   ].join("\n");
 }
 
-export const valencianWarning = "Pot ser que estos totals no incloguen";
+export const regionalWarnings = [
+  ["es", "Puede que estos totales no incluyan"],
+  ["ca-ES-valencia", "Pot ser que estos totals no incloguen"],
+] as const;

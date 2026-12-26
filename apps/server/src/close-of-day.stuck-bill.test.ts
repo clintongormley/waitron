@@ -6,7 +6,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { AppError, businessDayAt, businessDayBounds, type BusinessDayClock } from "@waitron/shared";
 import { dailyReportMail } from "./daily-report-mail.js";
-import { valencianWarning } from "./testing/i18n/report-mail-expected-words.js";
+import { regionalWarnings } from "./testing/i18n/report-mail-expected-words.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { closeOfDayJob } from "./close-of-day.js";
 import { DAILY_REPORT_MAIL_SETTINGS } from "./daily-report-mail-settings.js";
@@ -166,10 +166,11 @@ describe("a bill the day close cannot close", () => {
       nodeId: venue.cfg.nodeId,
       managementOrigin: "https://box.test",
     });
-    const compose = async (row = report!, stuckOrders?: number[]) => {
+    type Overrides = Partial<Parameters<typeof owner.compose>[0]>;
+    const compose = async (row = report!, overrides: Overrides = {}) => {
       const claim = await owner.claim(venue.db, row, at);
       if (!claim || !("prepared" in claim)) throw new Error("Report not claimed");
-      return owner.compose(stuckOrders ? { ...claim.prepared, stuckOrders } : claim.prepared, row);
+      return owner.compose({ ...claim.prepared, ...overrides }, row);
     };
     const { orderNumber } = venue.db.get<{ orderNumber: number }>(
       sql`select order_number as orderNumber from working_orders where id = ${tabId}`,
@@ -178,22 +179,23 @@ describe("a bill the day close cannot close", () => {
     const before = await compose();
     for (const [stuckOrders, list] of [
       [[44, 42, 43], "42, 43 and 44"],
+      [[45, 44, 43, 42], "42, 43, 44 and 45"],
       [[46, 45, 44, 43, 42], "42, 43, 44, 45 and 1 more"],
       [[48, 47, 46, 45, 44, 43, 42], "42, 43, 44, 45 and 3 more"],
     ] as [number[], string][]) {
-      const email = await compose(report!, stuckOrders);
+      const email = await compose(report!, { stuckOrders });
       expect(email.text).toContain(`could not close orders ${list} at`);
+      expect(email.html).toContain("These totals may leave out some or all of them.");
     }
     expect(before.text).toContain(warning);
     expect(before.html).toContain(warning);
     expect(before.text).toContain("These totals may leave out some or all of it.");
-    const claim = await owner.claim(venue().db, report!, at);
-    if (!claim || !("prepared" in claim)) throw new Error("Report not claimed");
-    const regional = await owner.compose(
-      { ...claim.prepared, localLanguage: "ca-ES-valencia" },
-      report!,
-    );
-    expect(regional.text).toContain(valencianWarning);
+    for (const [localLanguage, words] of regionalWarnings) {
+      expect((await compose(report!, { localLanguage })).text).toContain(words);
+      expect((await compose(report!, { localLanguage, stuckOrders: [1, 2] })).text).toContain(
+        words,
+      );
+    }
     const next = minutesInto(2, 60);
     expect(await box.look(next)).toBeNull();
     expect(await box.alerts(next)).toEqual([alertOf(tabId, minutesInto(1, 0))]);
