@@ -17,7 +17,7 @@ import { openAcceptedWithErrorsCase } from "./filing-cases.js";
 import { keepAnswerBeforeClearing } from "./history.js";
 import { imputationMonth, toAeatDate } from "./registro-row.js";
 import { retainLookupConflict } from "./reconcile-conflicts.js";
-import { refreshNotCheckedAlert } from "./reconcile-not-checked.js";
+import { openNotCheckedMonths, refreshNotCheckedAlert } from "./reconcile-not-checked.js";
 import {
   liveLookupHeader,
   lookupSystem,
@@ -33,6 +33,8 @@ export interface ReconcileDeps {
   resolveClient: () => Promise<VerifactuClient>;
   clock: TrustedClock;
   signal?: AbortSignal;
+  /** When the alert last took in each month with nothing to compare. */
+  namedAt?: Map<string, number>;
 }
 
 export interface ReconcileScope {
@@ -271,7 +273,14 @@ export async function reconcile(
       // `reported === "AceptadoConErrores"` on a local `aceptado_con_errores` row (see `isDrift`).
     }
     const month = `${normalizedPeriod.year}-${normalizedPeriod.month}`;
-    await refreshNotCheckedAlert(tx, month, result, detectedAt);
+    // With nothing to compare it names the whole month, and every version of it is kept.
+    const daily = uncompared.size > 0 && !mayHoldAbsent;
+    const age = Math.abs(detectedAt.getTime() - (deps.namedAt?.get(month) ?? -Infinity));
+    if (!daily || age >= 86_400_000 || !(await openNotCheckedMonths(tx)).includes(month)) {
+      await refreshNotCheckedAlert(tx, month, result, detectedAt);
+      if (daily) deps.namedAt?.set(month, detectedAt.getTime());
+      else deps.namedAt?.delete(month);
+    }
     deps.signal?.throwIfAborted();
   });
 

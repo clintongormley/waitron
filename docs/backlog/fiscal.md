@@ -1786,8 +1786,8 @@ and not under 12 (test run 51833037698), and its reply states the sale's day (lo
 is listed as not checked, or only counted when it names no invoice; the other records AEAT returned
 are compared, and none is taken for missing in that month meanwhile. A page that says it holds data
 and gives no record counts as one such record. When no record in the list can be compared, for lack
-of a usable fingerprint or software block, their invoices are listed too, but one absent from the
-list is sent again as usual (A2476). One alert lists, for
+of a usable fingerprint or software block, their invoices are listed too, new ones once a day, but
+one absent from the list is sent again as usual (A2476). One alert lists, for
 each month, the first five of those invoices and how many more, and how many records name none; what
 a person marked handled is not listed again. The VAT return, modelo 303 and the corrections report do
 not change, and the accountant export still lists it under its own issue day._

@@ -6,10 +6,11 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { createClient, type VerifactuClient } from "@waitron/verifactu";
 import { createFakeAeat } from "@waitron/verifactu/testing";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
-import { seedPendingEnvios } from "../test/drain-fixtures.js";
+import { insertPendingAlta, seedPendingEnvios } from "../test/drain-fixtures.js";
 import { staticResolver } from "../test/write-path-fixtures.js";
 import { drain } from "./drain.js";
 import { createReconciliationSweep } from "./reconcile-sweep.js";
+import { verifactuSubmissions } from "./schema/verifactu-submissions.js";
 
 const suite = useVenueDb({ migrations: TEST_MIGRATIONS });
 const NOW = new Date("2026-07-21T00:01:00Z");
@@ -22,16 +23,18 @@ let authority: ReturnType<typeof createFakeAeat>;
 
 const accepted = async (consultaPageSize = 10) => {
   authority = createFakeAeat({ serverNow: NOW, consultaPageSize });
-  await drain(
+  await file();
+};
+const file = (at = NOW) =>
+  drain(
     {
       db: suite.db,
       resolveClient: staticResolver(authority.client()),
       environment: "production",
       skipRetryMs: 300_000,
     },
-    NOW,
+    at,
   );
-};
 
 beforeEach(async () => {
   seeded = await seedPendingEnvios(suite.db, { count: 3 });
@@ -68,11 +71,12 @@ const nameless = (reply: string) =>
   );
 const later = (hours: number) => new Date(NOW.getTime() + hours * 3_600_000);
 
-async function check(client: VerifactuClient, at = NOW) {
-  const sweep = createReconciliationSweep({
+let asked: { client: VerifactuClient; at: Date };
+function startBox() {
+  return createReconciliationSweep({
     db: suite.db,
-    clock: { ...seeded.clock, now: () => ({ ...seeded.clock.now(), instant: at }) },
-    resolveClient: staticResolver(client),
+    clock: { ...seeded.clock, now: () => ({ ...seeded.clock.now(), instant: asked.at }) },
+    resolveClient: () => Promise.resolve(asked.client),
     retryMs: 300_000,
     scope: {
       nodeId: seeded.nodeId,
@@ -81,7 +85,11 @@ async function check(client: VerifactuClient, at = NOW) {
       environment: "production",
     },
   });
-  const [july, ...others] = (await sweep(at)).periods;
+}
+
+async function check(client: VerifactuClient, at = NOW) {
+  asked = { client, at };
+  const [july, ...others] = (await startBox()(at)).periods;
   expect(others).toEqual([]);
   return july!;
 }
@@ -265,5 +273,63 @@ describe.each([
     expect(july.result!.deferred).toEqual([seeded.registroIds[0]]);
     expect(await queued()).toEqual(["S2/1"]);
     expect(await unchecked()).toEqual([]);
+  });
+});
+
+describe("an open alert for a list with nothing to compare", () => {
+  const bare = (...absent: string[]) =>
+    answering((reply) => renamed("Huella")(absent.reduce((all, one) => without(one)(all), reply)));
+  const july = (...all: string[]) => ({ month: "2026-07", numbers: all.join(", "), invoices: all });
+  let box: ReturnType<typeof startBox>;
+  const look = async (hours: number, client: VerifactuClient, ...periods: object[]) => {
+    asked = { client, at: later(hours) };
+    await box(asked.at);
+    expect(await unchecked()).toEqual(periods.length > 0 ? alertOf(periods) : []);
+  };
+  beforeEach(async () => {
+    await accepted();
+    box = startBox();
+  });
+
+  it("takes in a longer list once after a restart, then daily, and an absent invoice is sent at once", async () => {
+    await look(0, bare("S2/1", "S3/1"), july("S1/1"));
+    box = startBox();
+    await look(0.1, bare("S3/1"), july("S1/1", "S2/1"));
+    await look(0.2, bare("S1/1"), july("S1/1", "S2/1"));
+    expect(await queued()).toEqual(INVOICES);
+    await look(24, bare(), july("S1/1", "S2/1"));
+    await look(24.1, bare(), july(...INVOICES));
+    await look(24.2, authority.client());
+  });
+
+  it("changes at once when a record cannot be read, when it can, and when the trouble is back", async () => {
+    const unread = answering((reply) => renamed("Huella")(nameless(reply)));
+    await look(0, bare("S2/1"), july("S1/1", "S3/1"));
+    const count = { month: "2026-07", left: "unplaced", count: 1 };
+    await look(0.1, unread, july("S2/1", "S3/1"), count);
+    await look(0.2, bare(), july(...INVOICES));
+    await look(
+      0.3,
+      answering((reply) => reply.replace(/<(\S*:Huella)>.*?<\/\1>/, "")),
+    );
+    await look(0.4, bare("S3/1"), july("S1/1", "S2/1"));
+    await look(0.5, bare(), july("S1/1", "S2/1"));
+  });
+
+  it("names a second month at once", async () => {
+    await look(0, bare("S3/1"), july("S1/1", "S2/1"));
+    const june = { ...seeded, secuencia: 4, huella: "4".padStart(64, "0"), fecha: "2026-06-30" };
+    const { registroId } = await insertPendingAlta(suite.db, { ...june, entorno: "production" });
+    await suite.db.insert(verifactuSubmissions).values({ registroId });
+    await file(later(0.1));
+    await look(0.1, bare(), { ...july("S4/1"), month: "2026-06" }, july("S1/1", "S2/1"));
+  });
+
+  it("comes at the first check a day after one was handled", async () => {
+    await look(0, bare("S2/1", "S3/1"), july("S1/1"));
+    await handle(later(0.1));
+    await look(24, bare("S3/1"));
+    await look(24.1, bare("S3/1"), july("S2/1"));
+    await look(24.2, bare(), july("S2/1"));
   });
 });
