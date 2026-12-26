@@ -695,28 +695,37 @@ describe("outside password sign-in", () => {
     expect(await outside({ email, password: "correct horse" })).toBeNull();
   });
 
-  it.each([true, false])(
-    "consumes the authenticator step on either side, outside first %s",
-    async (first) => {
-      const email = "step-" + String(first) + "@x.com";
-      const personId = await seedManager(suite.db, { email });
-      const secret = await withAuthenticator(personId);
-      const input = {
-        email,
-        password: "correct horse",
-        totp: generateSync({ secret }),
-        totpKeyRing: TOTP_KEY_RING,
-      };
-      const local = () => run((tx) => loginManager(tx, input));
-      if (first) {
-        expect((await outside(input))?.personId).toBe(personId);
-        expect(await codeOf(local)).toBe("password.invalid");
-      } else {
-        expect((await local()).personId).toBe(personId);
-        expect(await outside(input)).toBeNull();
-      }
-    },
-  );
+  it.each([
+    ["authenticator", true],
+    ["authenticator", false],
+    ["recovery", true],
+    ["recovery", false],
+  ] as const)("spends a concurrent %s proof once, outside first %s", async (kind, first) => {
+    const email = kind + "-" + String(first) + "@x.com";
+    const personId = await seedManager(suite.db, { email });
+    const secret = await withAuthenticator(personId);
+    const proof =
+      kind === "authenticator"
+        ? { totp: generateSync({ secret }) }
+        : { recoveryCode: (await run((tx) => replaceRecoveryCodes(tx, personId)))[0]! };
+    const input = { email, password: "correct horse", ...proof, totpKeyRing: TOTP_KEY_RING };
+    const check = () => checkManagerPassword(suite.db, input, input.password);
+    const [home, away] = await Promise.all([check(), check()]);
+    const local = () => run((tx) => loginManager(tx, { ...input, checked: home }));
+    const remote = () =>
+      withOutsideDashboard("staff.example", () =>
+        run((tx) => loginOutsideManager(tx, { ...input, checked: away })),
+      );
+    if (first) {
+      const [winner, refusal] = await Promise.all([remote(), codeOf(local)]);
+      expect(winner?.personId).toBe(personId);
+      expect(refusal).toBe("password.invalid");
+    } else {
+      const [winner, refusal] = await Promise.all([local(), remote()]);
+      expect(winner.personId).toBe(personId);
+      expect(refusal).toBeNull();
+    }
+  });
 
   it("counts only recent second-proof failures across spellings and never prolongs a block", async () => {
     const email = "limit@x.com";

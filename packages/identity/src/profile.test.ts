@@ -8,8 +8,19 @@ import { quoteLiteral } from "@waitron/shared";
 import { and, eq, sql } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { generateSync } from "otplib";
-import { codeOf, seedManager, seedSessionDevice, TOTP_KEY_RING } from "../test/fixtures.js";
-import { startManagementSession } from "./management-session.js";
+import {
+  codeOf,
+  openFreshManagementSession,
+  seedManager,
+  seedSessionDevice,
+  TOTP_KEY_RING,
+} from "../test/fixtures.js";
+import { deactivatePerson } from "./staff.js";
+import {
+  withOutsideDashboard,
+  resolveManagementSession,
+  startManagementSession,
+} from "./management-session.js";
 import { hashSessionToken } from "./session-token.js";
 import { issueAccountAction, issueQueuedAccountAction } from "./account-action.js";
 import { loginManager } from "./manager-login.js";
@@ -1008,4 +1019,35 @@ describe("how long an authenticator enrolment lasts", () => {
   it("calls a malformed code wrong while the setup lasts", async () => {
     await expect(finishAfter(14, () => "12345")).rejects.toMatchObject({ code: "totp.invalid" });
   });
+});
+
+it.each(["suspension", "password change"])("removes the outside session on %s", async (action) => {
+  const f = await fixture();
+  const address = "staff.example";
+  const { token } = await withOutsideDashboard(address, () =>
+    withTransaction(suite.db, (tx) =>
+      startManagementSession(tx, { personId: f.personId, method: "password" }),
+    ),
+  );
+  const resolve = () =>
+    withOutsideDashboard(address, () =>
+      withTransaction(suite.db, (tx) => resolveManagementSession(tx, token)),
+    );
+  expect((await resolve()).personId).toBe(f.personId);
+  if (action === "suspension") {
+    const admin = await openFreshManagementSession(suite.db, "admin");
+    await withTransaction(suite.db, (tx) =>
+      deactivatePerson(tx, { managementSessionId: admin.token, personId: f.personId }),
+    );
+  } else {
+    await withTransaction(suite.db, (tx) =>
+      changeOwnPassword(tx, { ...f, password: "a replacement password", keyRing: TOTP_KEY_RING }),
+    );
+  }
+  expect(
+    suite.db.all(
+      sql`select id from dashboard_sessions where token_hash=${hashSessionToken(token)}`,
+    ),
+  ).toEqual([]);
+  expect(await codeOf(resolve)).toBe("management_session.required");
 });
