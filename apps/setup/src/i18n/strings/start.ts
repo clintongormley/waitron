@@ -28,6 +28,9 @@ export const startEn = {
   "emergency.permission": "Your role does not allow you to start the venue on another machine.",
   "emergency.expired": "Your sign-in has expired. Nothing was started.",
   "emergency.throttled": "Too many sign-in attempts.",
+  "emergency.copy_failed": "This copy could not be loaded.",
+  "emergency.session_failed": "This page could not check whether you are signed in.",
+  "emergency.waiting": "Still waiting for Waitron Cloud…",
   "emergency.unavailable": "Request unsuccessful, please try again.",
   "emergency.account": "Sign in to the owner’s Cloud account",
   "emergency.not_started":
@@ -240,6 +243,9 @@ export const startEs: Record<keyof typeof startEn, string> = {
   "emergency.permission": "Tu rol no permite iniciar el local en otro servidor.",
   "emergency.expired": "Tu sesión ha caducado. No se ha iniciado nada.",
   "emergency.throttled": "Demasiados intentos de acceso.",
+  "emergency.copy_failed": "No se pudo cargar esta copia.",
+  "emergency.session_failed": "Esta página no pudo comprobar si ya has iniciado sesión.",
+  "emergency.waiting": "Esperando a Waitron Cloud…",
   "emergency.unavailable": "No se pudo completar la solicitud. Inténtalo de nuevo.",
   "emergency.account": "Entrar en la cuenta del propietario en Cloud",
   "emergency.not_started":
@@ -460,6 +466,9 @@ export const startCa: Record<keyof typeof startEn, string> = {
   "emergency.permission": "El teu rol no et permet iniciar el local en un altre servidor.",
   "emergency.expired": "La sessió ha caducat. No s’ha iniciat res.",
   "emergency.throttled": "Hi ha hagut massa intents d’inici de sessió.",
+  "emergency.copy_failed": "No s’ha pogut carregar aquesta còpia.",
+  "emergency.session_failed": "Aquesta pàgina no ha pogut comprovar si ja has iniciat la sessió.",
+  "emergency.waiting": "Esperant Waitron Cloud…",
   "emergency.unavailable": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
   "emergency.account": "Inicia sessió al compte del propietari al Cloud",
   "emergency.not_started":
@@ -660,6 +669,8 @@ export const startCa: Record<keyof typeof startEn, string> = {
 };
 
 export const startValencia = {
+  "emergency.copy_failed": "No s’ha pogut carregar esta còpia.",
+  "emergency.session_failed": "Esta pàgina no ha pogut comprovar si ja has iniciat la sessió.",
   "cloud_sign_in.copy":
     "Inicia sessió o crea un compte per connectar el servidor quan guardes el local.",
   "admin.cloud_expired": "El servidor ja no conserva les credencials d’administració.",

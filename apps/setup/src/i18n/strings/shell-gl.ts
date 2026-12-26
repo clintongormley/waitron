@@ -56,7 +56,6 @@ export const shellGl: Record<keyof typeof shellEn, string> = {
   "shell.connection.server_problem": "Non se puido completar a solicitude. Téntao de novo.",
   "shell.connection.provision_secure":
     "A configuración precisa dunha conexión segura para amosarche a chave mestra.",
-  "shell.connection.unreachable": "Non puchemos contactar co servidor.",
   "shell.not_ready": "O servidor aínda non está listo.",
   "shell.operation_conflict":
     "Este servidor ten gardado un traballo de configuración que non coincide con esta solicitude, polo que non a realizou.",

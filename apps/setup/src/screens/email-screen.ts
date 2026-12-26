@@ -1,4 +1,4 @@
-import { readStyles, loadingRead, failedRead } from "../widgets/read-state.js";
+import { waitingRead, readStyles, loadingRead, failedRead } from "../widgets/read-state.js";
 import { guidePageHref } from "@waitron/ui/src/guide-page-href.js";
 import { linkAddress } from "@waitron/ui/src/passkey-sign-in.js";
 import { LitElement, html, css, nothing, type TemplateResult } from "lit";
@@ -41,7 +41,8 @@ const cloudStaffEmailMessage = {
   unavailable: "email.cloud_unavailable",
   "wrong-address": "email.cloud_wrong_address",
 } as const;
-export type CloudStaffEmailCheck = CloudStaffEmailStatus | keyof typeof cloudStaffEmailMessage;
+export type CloudStaffEmailCheck =
+  "unreachable" | CloudStaffEmailStatus | keyof typeof cloudStaffEmailMessage;
 
 @customElement("setup-email-screen")
 export class SetupEmailScreen extends LitElement {
@@ -57,6 +58,10 @@ export class SetupEmailScreen extends LitElement {
     css`
       :host {
         display: block;
+      }
+      .email-check,
+      .email-check wt-placeholder {
+        block-size: var(--wt-tap-min);
       }
       .cloud-choice {
         display: flex;
@@ -323,13 +328,20 @@ export class SetupEmailScreen extends LitElement {
       >
         ${
           cloudCheck === "checking"
-            ? html`${this.#loading.render()}
+            ? html`<div class="email-check">
+                  ${this.#loading.view === "quiet" ? nothing : html`<wt-placeholder></wt-placeholder>`}
+                </div>
+                ${waitingRead(this.#loading)}
                 <p class="cloud-detail">${t(cloudStaffEmailMessage.checking)}</p>`
-            : cloudCheck === "failed"
-              ? failedRead(t("email.cloud_failed"), () => {
-                  this.shadowRoot?.getElementById("cloud-email-status")?.focus();
-                  this.retryCloudStaffEmail?.();
-                })
+            : cloudCheck === "failed" || cloudCheck === "unreachable"
+              ? failedRead(
+                  t("email.cloud_failed"),
+                  () => {
+                    this.shadowRoot?.getElementById("cloud-email-status")?.focus();
+                    this.retryCloudStaffEmail?.();
+                  },
+                  cloudCheck === "unreachable",
+                )
               : cloudCheck && cloudCheck !== "available"
                 ? html`<p class="cloud-detail">
                     ${linkAddress(format(cloudStaffEmailMessage[cloudCheck], signIn), signIn)}

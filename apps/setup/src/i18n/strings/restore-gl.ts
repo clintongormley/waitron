@@ -63,6 +63,7 @@ export const restoreGl: Record<keyof typeof restoreEn, string> = {
   "restore.drive.busy": "Este servidor está atendendo outra petición.",
   "restore.drive.unavailable": "Este servidor non pode ler unidades USB.",
   "restore.drive.failed": "O servidor non puido ler as memorias USB.",
+  "restore.drive.load_failed": "Non se puideron cargar os ficheiros de copia.",
   "restore.drive.list_failed": "Non se puido completar a solicitude. Téntao de novo.",
   "restore.upload.action": "Sube un ficheiro",
   "restore.upload.sending": "Subindo… {sent} de {total}. Non peches esta páxina.",

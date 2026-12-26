@@ -222,8 +222,25 @@ it.each(["management_session.expired", "management_session.required"])(
   },
 );
 
+it("names Cloud during a slow first read", async () => {
+  await import("./emergency-start-screen.js");
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const { el } = await mountWidget<LitElement & { transport: typeof fetch }>(
+    "setup-emergency-start-screen",
+    { transport: () => new Promise(() => {}) },
+  );
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(el.shadowRoot!.textContent).toContain("Still waiting for Waitron Cloud…");
+});
+
 it("retries a failed session read without submitting the sign-in form", async () => {
   const { el, requests } = await mount("server.internal");
+  const panel = el.shadowRoot!.querySelector("[data-first-read-failed]")!;
+  expect(panel.textContent).toContain("This page could not check whether you are signed in.");
+  expect(
+    panel.compareDocumentPosition(el.shadowRoot!.querySelector("[name=email]")!) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
   await fill(el, "email", "nora@example.org");
   el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
   await expect
@@ -246,7 +263,7 @@ it("retries a failed initial read and loads only the emergency entry", async () 
     await import("../emergency-main.js");
     const el = app.querySelector<LitElement>("setup-emergency-start-screen")!;
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.textContent).toContain("Request unsuccessful, please try again."),
+      expect(el.shadowRoot!.textContent).toContain("This copy could not be loaded."),
     );
     el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
     await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[name=email]")).not.toBeNull());

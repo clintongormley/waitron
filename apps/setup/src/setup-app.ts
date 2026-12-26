@@ -1,4 +1,10 @@
-import { readStyles, failedRead } from "./widgets/read-state.js";
+import {
+  unreachableWords,
+  insideCardStyles,
+  loadingRead,
+  readStyles,
+  failedRead,
+} from "./widgets/read-state.js";
 import { deepMerge, sameDraftValue, switchMode } from "./setup-draft.js";
 import { SETUP_MODULES } from "@waitron/dashboard-modules/setup";
 import {
@@ -44,7 +50,7 @@ import {
   registerIcons,
 } from "@waitron/ui";
 import "./screens/role-screen.js";
-import "./screens/connection-screen.js";
+import { describeConnectionFailure, type ConnectionFailure } from "./screens/connection-screen.js";
 import "./screens/connect-screen.js";
 import "./screens/restore-screen.js";
 import "./screens/restore-bucket-screen.js";
@@ -527,28 +533,6 @@ function describeConfigurationRefusal(error: unknown): Message {
   return say("shell.configuration.failed");
 }
 
-/** Held as one value because the message and whether to offer a retry answer the same check. */
-interface ConnectionFailure {
-  unreachable?: boolean;
-  message: Message;
-  /** False when retrying is pointless, so the screen drops its Continue action entirely. */
-  canRetry: boolean;
-}
-
-/**
- * `fetch` rejects when nothing answers, and `SetupApi` rejects with a `status` when the server did,
- * so a status means an HTTP server answered. A 404 tells us the setup route was unavailable at this
- * address, including when a proxy or a different server answers.
- */
-function describeConnectionFailure(error: unknown): ConnectionFailure {
-  const status = (error as { status?: number } | null)?.status;
-  if (status === 404)
-    return { message: say("shell.connection.setup_unavailable"), canRetry: false };
-  if (status !== undefined)
-    return { message: say("shell.connection.server_problem"), canRetry: true };
-  return { message: say("shell.connection.unreachable"), canRetry: true, unreachable: true };
-}
-
 registerIcons(DROPDOWN_ICONS);
 
 /**
@@ -559,6 +543,7 @@ registerIcons(DROPDOWN_ICONS);
 export class SetupApp extends LitElement {
   static override styles = [
     readStyles,
+    insideCardStyles,
     baseStyles,
     formMessageStyles,
     pageTitleStyles,
@@ -693,7 +678,9 @@ export class SetupApp extends LitElement {
       .catch((error: ApiError | undefined): CloudStaffEmailCheck =>
         error?.code === "setup.owner_required" || error?.code === "cloud.binding_conflict"
           ? "expired"
-          : "failed",
+          : error instanceof TypeError
+            ? "unreachable"
+            : "failed",
       );
     this.#staffEmailLoad = pending;
     void pending.then((status) => {
@@ -984,7 +971,7 @@ export class SetupApp extends LitElement {
     ++this.#firstGeneration;
     void this.#firstSession?.dispose();
     this.#firstSession = undefined;
-    this.firstOwnerBusy = false;
+    this.firstOwnerBusy = this.#reconnecting = false;
     this.firstInspection = undefined;
     this.firstRestartConfirm = false;
     this.firstRetireConfirmed = false;
@@ -1424,7 +1411,7 @@ export class SetupApp extends LitElement {
 
   #goto(destination: Screen, focus?: "taxId" | "legalName"): void {
     ++this.#firstGeneration;
-    this.firstOwnerBusy = false;
+    this.firstOwnerBusy = this.#reconnecting = false;
     const frozen = this.#firstSession?.state;
     if (
       frozen &&
@@ -1838,7 +1825,8 @@ export class SetupApp extends LitElement {
     );
   }
   #readError(error: unknown, reason: FirstSetupNoReply) {
-    this.firstOwnerError = this.#describeRepairError(error, reason);
+    this.firstOwnerError =
+      error instanceof TypeError ? unreachableWords : this.#describeRepairError(error, reason);
     if ((error as ApiError | undefined)?.code !== "setup.attempt_conflict")
       this.#ownerReadFailure = this.firstOwnerError;
   }
@@ -2015,12 +2003,15 @@ export class SetupApp extends LitElement {
     this.#closeWipe();
     this.firstWipeError = undefined;
   }
+  #reconnecting = false;
+  readonly #ownerLoading = loadingRead(this, () => this.firstOwnerBusy && this.#reconnecting);
   async #reconnectFirstSetup(): Promise<void> {
     if (this.firstOwnerBusy) return;
     const waiting = this.screen === "done";
     if (waiting && this.#firstSession?.state?.status === "complete") return;
     this.firstReady = false;
     if (!waiting) this.firstOwnerError = undefined;
+    this.#reconnecting = true;
     this.firstOwnerBusy = true;
     const generation = ++this.#firstGeneration;
     try {
@@ -2081,7 +2072,8 @@ export class SetupApp extends LitElement {
       this.screen = "first-owner";
       this.#readError(error, "statusUnreadable");
     } finally {
-      if (this.isConnected && generation === this.#firstGeneration) this.firstOwnerBusy = false;
+      if (this.isConnected && generation === this.#firstGeneration)
+        this.firstOwnerBusy = this.#reconnecting = false;
     }
   }
   async #abandonFirstSetup(): Promise<void> {
@@ -2612,9 +2604,11 @@ export class SetupApp extends LitElement {
       this.screen === phase &&
       (phase === "provisioning" || Boolean(owner?.isConnected));
     let reading: typeof retry;
-    this.#retryCloudRead = undefined;
+    if (!retry) {
+      this.#retryCloudRead = undefined;
+      this.cloudRecoveryError = undefined;
+    }
     this.cloudRecoveryBusy = true;
-    this.cloudRecoveryError = undefined;
     this.cloudInvalidField = undefined;
     if (
       event.detail.action === "restore" &&
@@ -2693,6 +2687,7 @@ export class SetupApp extends LitElement {
           }
         }
         if (!current()) return;
+        this.cloudRecoveryError = undefined;
         this.cloudRecoveryView = view;
         // The server answered the old-server question for the snapshot it was sent, not for another.
         if (view.point?.id !== previous?.point?.id) {
@@ -2728,23 +2723,25 @@ export class SetupApp extends LitElement {
           if (reading && field === undefined)
             this.#retryCloudRead = () => this.#onCloudRestoreAction(event, reading);
           this.cloudRecoveryError =
-            keyRefusalMessage(
-              code,
-              params,
-              event.detail.action === "restore" && Boolean(event.detail.masterKey),
-            ) ??
-            say(
-              (field === undefined ? undefined : CLOUD_FIELD_CHECKS[field]) ??
-                (code === "setup.request_invalid" && params?.field === "pointId"
-                  ? "cloud_restore.check.point"
-                  : undefined) ??
-                manifestRefusalKey(code, params) ??
-                finishRefusalKey(error, "shell.clock_step_unsaved") ??
-                (typeof code === "string" ? CLOUD_ERROR_MESSAGES[code] : undefined) ??
-                (event.detail.action === "restore"
-                  ? "shell.cloud.restore_unavailable"
-                  : "shell.cloud.unavailable"),
-            );
+            reading && error instanceof TypeError
+              ? unreachableWords
+              : (keyRefusalMessage(
+                  code,
+                  params,
+                  event.detail.action === "restore" && Boolean(event.detail.masterKey),
+                ) ??
+                say(
+                  (field === undefined ? undefined : CLOUD_FIELD_CHECKS[field]) ??
+                    (code === "setup.request_invalid" && params?.field === "pointId"
+                      ? "cloud_restore.check.point"
+                      : undefined) ??
+                    manifestRefusalKey(code, params) ??
+                    finishRefusalKey(error, "shell.clock_step_unsaved") ??
+                    (typeof code === "string" ? CLOUD_ERROR_MESSAGES[code] : undefined) ??
+                    (event.detail.action === "restore"
+                      ? "shell.cloud.restore_unavailable"
+                      : "shell.cloud.unavailable"),
+                ));
         }
         this.screen = "cloud-restore";
       }
@@ -3057,7 +3054,11 @@ export class SetupApp extends LitElement {
     const terminal = pastActivation(state) || notCarriedOn(state) || state?.status === "complete";
     const ownerError =
       this.firstOwnerError && this.firstOwnerError === this.#ownerReadFailure
-        ? failedRead(this.firstOwnerError(), () => this.#reconnectFirstSetup())
+        ? failedRead(
+            this.firstOwnerError(),
+            () => this.#reconnectFirstSetup(),
+            this.firstOwnerError === unreachableWords,
+          )
         : html`<wt-form-actions .error=${this.firstOwnerError?.() ?? ""}></wt-form-actions>`;
     const heldError =
       (!terminal || pastActivation(state) || this.#firstSession?.recoveryRequired) &&
@@ -3169,7 +3170,7 @@ export class SetupApp extends LitElement {
       ${restarting ? html`<p role="status">${this.firstStopped ? t.stopped : t.restarting}</p>` : nothing}
       ${missing ? html`<p data-test="missing-database">${t.missingDatabase}</p>` : nothing}
       ${noLongerHeld ? html`<p data-test="owner-required">${say("shell.first_setup.owner_required")()}</p>` : nothing}
-      ${this.firstOwnerBusy ? html`<p role="status">${t.waiting}</p>` : nothing}
+      ${this.firstOwnerBusy ? (this.#reconnecting ? this.#ownerLoading.render() : html`<p role="status">${t.waiting}</p>`) : nothing}
       ${
         inspection && !restarting
           ? this.firstStopConfirm
@@ -3282,6 +3283,7 @@ export class SetupApp extends LitElement {
           .boxAddress=${this.boxAddress}
           .view=${this.cloudRecoveryView}
           .retryConfirmation=${this.cloudRetryConfirmation}
+          .unreachable=${this.cloudRecoveryError === unreachableWords}
           .retryRead=${this.cloudRecoveryError ? this.#retryCloudRead : undefined}
           .errorMessage=${this.cloudRecoveryError?.()}
           .refusal=${this.cloudRecoveryError}

@@ -500,7 +500,7 @@ it("a Reconnect that finds the setup claimed and then cannot read it still forge
   await expect.poll(() => q<WtButton>(app, "reconnect-first")?.disabled).toBe(false);
   await settled(app);
   expect(app.shadowRoot!.querySelector("[data-first-read-failed]")?.textContent).toContain(
-    "This page could not check the setup status.",
+    "Can't reach the box.",
   );
   expect(q(app, "screen-role")).toBeNull();
   box.claimedAgain = false;

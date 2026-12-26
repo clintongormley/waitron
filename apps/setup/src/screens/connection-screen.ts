@@ -1,12 +1,35 @@
-import { readStyles, failedRead } from "../widgets/read-state.js";
+import { unreachableWords, readStyles, failedRead } from "../widgets/read-state.js";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles, pageTitleStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { introStyles } from "../form-styles.js";
-import { t } from "../i18n/t.js";
+import { initialOwnerWords } from "../i18n/initial-owner-strings.js";
+import { currentLocale, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
+
+/** Held as one value because the message and whether to offer a retry answer the same check. */
+export interface ConnectionFailure {
+  unreachable?: boolean;
+  message: () => string;
+  /** False when retrying is pointless, so the screen drops its Continue action entirely. */
+  canRetry: boolean;
+}
+
+/**
+ * `fetch` rejects when nothing answers, and `SetupApi` rejects with a `status` when the server did,
+ * so a status means an HTTP server answered. A 404 tells us the setup route was unavailable at this
+ * address, including when a proxy or a different server answers.
+ */
+export function describeConnectionFailure(error: unknown): ConnectionFailure {
+  const status = (error as { status?: number } | null)?.status;
+  if (status === 404)
+    return { message: () => t("shell.connection.setup_unavailable"), canRetry: false };
+  if (status !== undefined)
+    return { message: () => initialOwnerWords(currentLocale()).statusUnreadable, canRetry: true };
+  return { message: unreachableWords, canRetry: true, unreachable: true };
+}
 
 /**
  * `isSecureContext` and a successful fetch cannot tell a trusted certificate from a warning the

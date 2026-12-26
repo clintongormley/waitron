@@ -75,6 +75,7 @@ export const restoreEu: Record<keyof typeof restoreEn, string> = {
   "restore.drive.busy": "Waitron zerbitzari hau beste eskaera bat artatzen ari da.",
   "restore.drive.unavailable": "Waitron zerbitzari honek ezin ditu USB unitateak irakurri.",
   "restore.drive.failed": "Waitron zerbitzariak ezin izan ditu USB unitateak irakurri.",
+  "restore.drive.load_failed": "Ezin izan dira babeskopia-fitxategiak kargatu.",
   "restore.drive.list_failed": "Eragiketak huts egin du, saiatu berriro.",
   "restore.master_key_missing": "Idatzi gako nagusia.",
   "restore.before": "Leheneratu aurretik",

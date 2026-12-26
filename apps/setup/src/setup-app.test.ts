@@ -564,7 +564,7 @@ describe("setup-app", () => {
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=screen-mode]")).toBeNull();
     expect(actionRefusal(await screenHost(el, "connection"))?.textContent).toContain(
-      "could not reach",
+      "Can't reach the box.",
     );
     const retry = deferred<SetupStatus>();
     getStatus.mockReturnValue(retry.promise);
@@ -587,7 +587,7 @@ describe("setup-app", () => {
     const host = await screenHost(el, "connection");
     const body = host.shadowRoot!.textContent! + actionRefusal(host)!.textContent!;
     expect(actionRefusal(host)?.textContent).toBe("Setup is unavailable at this address.");
-    expect(body).not.toContain("could not reach");
+    expect(body).not.toContain("Can't reach the box.");
     expect(body).not.toContain("power");
     expect(host.shadowRoot!.querySelector("[data-test=continue]")).toBeNull();
   });
@@ -603,7 +603,7 @@ describe("setup-app", () => {
     const host = await screenHost(el, "connection");
     const body = host.shadowRoot!.textContent!;
     expect(host.shadowRoot!.querySelector("[data-first-read-failed]")?.textContent).toContain(
-      "could not reach",
+      "Can't reach the box.",
     );
     expect(body).not.toContain("Setup is unavailable at this address.");
     expect(host.shadowRoot!.querySelector("[data-test=continue]")).not.toBeNull();
@@ -649,8 +649,8 @@ describe("setup-app", () => {
     const host = await screenHost(el, "connection");
     const body = host.shadowRoot!.textContent!;
     expect(body).not.toContain("Setup is unavailable at this address.");
-    expect(body).toContain("Request unsuccessful, please try again.");
-    expect(body).not.toContain("could not reach");
+    expect(body).toContain("This page could not check the setup status.");
+    expect(body).not.toContain("Can't reach the box.");
   });
 
   it("renders the four-choice onboarding screen on boot", async () => {
@@ -1213,7 +1213,14 @@ describe("setup-app", () => {
     cloudRecoveryAction(el, "start");
     await flush(el);
     const root = (await screenHost(el, "cloud-restore")).shadowRoot!;
+    const list = deferred<typeof view & { points: never[] }>();
+    cloudRecoveryPoints.mockReturnValueOnce(list.promise);
+    expect(root.querySelector("[data-stage=unreachable]")).not.toBeNull();
     root.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    await expect.poll(() => root.querySelector("wt-placeholder")).not.toBeNull();
+    expect(getComputedStyle(root.querySelector(".read-list-shapes")!).borderTopWidth).toBe("0px");
+    expect(root.querySelector(".empty-read-message")).toBeNull();
+    list.resolve({ ...view, points: [] });
     await flush(el);
     expect(root.querySelector(".empty-read-message")).not.toBeNull();
     expect(startCloudRecovery).toHaveBeenCalledTimes(1);
@@ -1266,7 +1273,15 @@ describe("setup-app", () => {
     cloudRecoveryAction(el, "status");
     await flush(el);
     expect(root.querySelector<HTMLInputElement>("input:checked")?.value).toBe(earlier.id);
+    const pending = deferred<typeof approved & { points: (typeof newest)[] }>();
+    cloudRecoveryPoints.mockReturnValueOnce(pending.promise);
     root.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    await flush(el);
+    expect(
+      root.querySelector<HTMLElement & { loading: boolean }>("[data-first-read-retry]")?.loading,
+    ).toBe(true);
+    expect(root.querySelector<HTMLInputElement>("input:checked")?.value).toBe(earlier.id);
+    pending.resolve({ ...approved, points: [newest, earlier] });
     await flush(el);
     expect(root.querySelectorAll("input[type=radio]")).toHaveLength(2);
     expect(selectCloudRecoveryPoint).not.toHaveBeenCalled();
@@ -6057,7 +6072,7 @@ describe("the wizard's language", () => {
       (await screenHost(el, "connection")).shadowRoot!.querySelector(
         "[data-first-read-failed] [role=alert]",
       )?.textContent,
-    ).toBe("No hemos podido contactar con el servidor.");
+    ).toBe("No se puede conectar con el servidor.");
   });
 
   it("speaks British English when the browser names no language the wizard speaks", async () => {
@@ -6084,7 +6099,7 @@ describe("the wizard's language", () => {
       (await screenHost(el, "connection")).shadowRoot!.querySelector(
         "[data-first-read-failed] [role=alert]",
       )?.textContent,
-    ).toBe("We could not reach the box.");
+    ).toBe("Can't reach the box.");
     await choose(el, "es-ES");
     expect(document.documentElement.lang).toBe("es-ES");
     expect(document.title).toBe("Waitron — configura tu servidor");
@@ -6092,7 +6107,7 @@ describe("the wizard's language", () => {
       (await screenHost(el, "connection")).shadowRoot!.querySelector(
         "[data-first-read-failed] [role=alert]",
       )?.textContent,
-    ).toBe("No hemos podido contactar con el servidor.");
+    ).toBe("No se puede conectar con el servidor.");
   });
 
   it("keeps the operator's choice when the wizard is attached again", async () => {

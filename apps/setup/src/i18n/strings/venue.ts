@@ -3,7 +3,8 @@
 export const venueEn = {
   "email.required": "Send an accepted test message before completing setup.",
   "email.heading": "Set up email",
-  "email.cloud_checking": "If you continue now, setup uses your mail server.",
+  "email.cloud_checking":
+    "Checking Cloud staff email… If you continue now, setup uses your mail server.",
   "email.cloud_expired": "Your Cloud sign-in is no longer available here.",
   "email.cloud_failed": "The box could not check Cloud staff email.",
   "email.cloud_imported": "Cloud staff email is unavailable when you import a configuration.",
@@ -263,7 +264,8 @@ export const venueEn = {
 export const venueEs: Record<keyof typeof venueEn, string> = {
   "email.required": "Envía un mensaje de prueba aceptado antes de completar la configuración.",
   "email.heading": "Configura el correo electrónico",
-  "email.cloud_checking": "Si continúas ahora, la configuración usará tu servidor de correo.",
+  "email.cloud_checking":
+    "Comprobando el correo del personal en Cloud… Si continúas ahora, la configuración usará tu servidor de correo.",
   "email.cloud_expired": "Tu sesión de Cloud ya no está disponible aquí.",
   "email.cloud_failed": "El servidor no ha podido comprobar el correo del personal en Cloud.",
   "email.cloud_imported":
@@ -528,7 +530,8 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
   "email.required":
     "Abans d’acabar la configuració, envia un missatge de prova que el servidor de correu accepti.",
   "email.heading": "Configura el correu electrònic",
-  "email.cloud_checking": "Si continues ara, es farà servir el teu servidor de correu.",
+  "email.cloud_checking":
+    "S’està comprovant el correu del personal a Cloud… Si continues ara, es farà servir el teu servidor de correu.",
   "email.cloud_expired": "La sessió de Cloud ha deixat d’estar disponible.",
   "email.cloud_failed": "El servidor no ha pogut comprovar el correu del personal a Cloud.",
   "email.cloud_imported":

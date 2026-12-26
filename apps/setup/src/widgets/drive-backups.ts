@@ -34,7 +34,7 @@ const REFUSAL_WORDS: Record<string, StringKey> = {
   "box_host.unavailable": "restore.drive.unavailable",
   "box_host.failed": "restore.drive.failed",
   "setup.not_ready": "restore.drive.unavailable",
-  "setup.drive_list_failed": "restore.drive.list_failed",
+  "setup.drive_list_failed": "restore.drive.load_failed",
   "setup.owner_required": "shell.setup_not_accepted",
 };
 
@@ -270,7 +270,7 @@ export class SetupDriveBackups extends LitElement {
   #refusalText(): string {
     const code = (this.refusal as { code?: unknown } | null)?.code;
     const key = typeof code === "string" ? REFUSAL_WORDS[code] : undefined;
-    return t(key ?? "restore.drive.list_failed");
+    return t(key ?? "restore.drive.load_failed");
   }
 
   #row({ choice, name, size, takenAt, where }: Row): TemplateResult {
@@ -346,7 +346,7 @@ export class SetupDriveBackups extends LitElement {
           ? rows.length
             ? nothing
             : this.#loading.render("looking")
-          : this.refusal !== undefined || this.#upload.unread
+          : this.refusal !== undefined || this.#upload.readFailure
             ? html`<div data-test="refusal">
                 ${failedRead(
                   this.#refusalText(),
@@ -355,6 +355,7 @@ export class SetupDriveBackups extends LitElement {
                     : () => {
                         if (!this.looking && !this.disabled) return this.#look(false);
                       },
+                  this.refusal instanceof TypeError || this.#upload.readFailure === "unreachable",
                 )}
               </div>`
             : this.rows !== undefined && rows.length === 0

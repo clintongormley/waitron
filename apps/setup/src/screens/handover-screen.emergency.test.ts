@@ -1900,7 +1900,7 @@ it("leaves the declaration form after a successful write even when progress cann
   await authenticate(el);
   await declarationFields(el);
   q(el, "[data-test=emergency-declare]").click();
-  await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain(t("handover.read_failed")));
+  await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Can't reach the box."));
   expect(q(el, "[data-first-read-retry]")).not.toBeNull();
   expect(q(el, '[name="emergency-reason"]')).toBeNull();
   expect(q(el, "[data-test=emergency-declare]")).toBeNull();
@@ -4368,7 +4368,7 @@ it("a successful start whose progress cannot be read asks for nothing until the 
   await startVenue(el);
   expect(signInDrawn(el)).toEqual([false, false, false, false, false]);
   await startVenue(el);
-  await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain(t("handover.read_failed")));
+  await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Can't reach the box."));
   expect(actions(el)).not.toContain(invalidFieldsMessage(1));
   expect(signInDrawn(el)).toEqual([false, false, false, false, false]);
   // Pressing the step again needs the password the start cleared, so the fields come back marked.

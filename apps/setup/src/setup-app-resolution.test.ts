@@ -1254,7 +1254,9 @@ it("a connection check refused storage.disk_full keeps the connection-failure wo
   });
   const { el: app } = await mountWidget<SetupApp>("setup-app", { api });
   const screen = () => q<HTMLElement & { errorMessage?: string }>(app, "screen-connection");
-  await expect.poll(() => screen()?.errorMessage).toBe(shellEn["shell.connection.server_problem"]);
+  await expect
+    .poll(() => screen()?.errorMessage)
+    .toBe("This page could not check the setup status.");
   expect(q(app, "screen-first-owner")).toBeNull();
 });
 

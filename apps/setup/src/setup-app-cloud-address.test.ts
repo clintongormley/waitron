@@ -434,6 +434,13 @@ it("omits a previously saved mail server from the next Cloud-only Provision requ
   expect(provision()).not.toHaveProperty("email");
 });
 
+it("identifies a lost box during the email check", async () => {
+  const { screen } = await openCloudEmailStep(() => Promise.reject(new TypeError()));
+  await expect
+    .poll(() => screen("email")!.shadowRoot!.querySelector("[data-stage=unreachable]"))
+    .not.toBeNull();
+});
+
 it("shows a pending Cloud email check and retries a failed answer independently of address lookup", async () => {
   let complete!: (response: Response) => void;
   const firstCheck = new Promise<Response>((resolve) => {
@@ -443,7 +450,10 @@ it("shows a pending Cloud email check and retries a failed answer independently 
   const { screen, checkbox, status, button } = await openCloudEmailStep(() => next);
   const root = screen("email")!.shadowRoot!;
   await expect.poll(() => root.querySelector("#cloud-email-status wt-placeholder")).not.toBeNull();
-  expect(status()).toContain("If you continue now, setup uses your mail server.");
+  expect(root.querySelectorAll("#cloud-email-status wt-placeholder")).toHaveLength(1);
+  expect(status()).toContain(
+    "Checking Cloud staff email… If you continue now, setup uses your mail server.",
+  );
   expect(checkbox()).toBeNull();
   complete(Response.json({}));
   await expect.poll(status).toBe("The box could not check Cloud staff email.");

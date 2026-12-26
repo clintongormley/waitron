@@ -3,7 +3,8 @@ import type { venueEn } from "./venue.js";
 export const venueGl: Record<keyof typeof venueEn, string> = {
   "email.required": "Envía unha mensaxe de proba aceptada antes de completar a configuración.",
   "email.heading": "Configura o correo electrónico",
-  "email.cloud_checking": "Se continúas agora, a configuración usará o teu servidor de correo.",
+  "email.cloud_checking":
+    "Comprobando o correo do persoal en Cloud… Se continúas agora, a configuración usará o teu servidor de correo.",
   "email.cloud_expired": "A túa sesión de Cloud xa non está dispoñible aquí.",
   "email.cloud_failed": "O servidor non puido comprobar o correo do persoal en Cloud.",
   "email.cloud_imported":

@@ -28,6 +28,9 @@ export const startGl: Record<keyof typeof startEn, string> = {
   "emergency.permission": "O teu rol non permite iniciar o local noutro servidor.",
   "emergency.expired": "A túa sesión caducou. Non se iniciou nada.",
   "emergency.throttled": "Demasiados intentos de acceso.",
+  "emergency.copy_failed": "Non se puido cargar esta copia.",
+  "emergency.session_failed": "Esta páxina non puido comprobar se xa iniciaches sesión.",
+  "emergency.waiting": "Aínda agardando por Waitron Cloud…",
   "emergency.unavailable": "Non se puido completar a solicitude. Téntao de novo.",
   "emergency.account": "Entra na conta do propietario en Cloud",
   "emergency.not_started":

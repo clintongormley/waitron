@@ -64,7 +64,7 @@ export class BackupUpload implements ReactiveController {
   readonly #held: (from: "arrived" | "first-read" | "read") => void;
   file: UploadedBackup | null = null;
   /** The last read of which file the box holds was refused. */
-  unread = false;
+  readFailure?: "unreachable" | "failed";
   #sending?: { stop: AbortController; sent: number; total: number; checked: boolean };
   #refusal?: unknown;
   /** Moves on with each read, each arrival and the host leaving the page: an older answer is
@@ -97,15 +97,16 @@ export class BackupUpload implements ReactiveController {
     const read = ++this.#latest;
     this.#firstDue ||= first;
     let answer: UploadedBackup | null | undefined;
+    let unreachable = false;
     try {
       answer = await uploads.held();
-    } catch {
-      answer = undefined;
+    } catch (error) {
+      unreachable = error instanceof TypeError;
     }
     if (signal.aborted || read !== this.#latest) return;
     const from = this.#firstDue ? "first-read" : "read";
     this.#firstDue = false;
-    this.unread = answer === undefined;
+    this.readFailure = answer !== undefined ? undefined : unreachable ? "unreachable" : "failed";
     if (answer !== undefined) {
       this.file = answer;
       this.#held(from);
@@ -143,7 +144,7 @@ export class BackupUpload implements ReactiveController {
       );
       if (signal.aborted) return;
       this.file = arrived;
-      this.unread = false;
+      this.readFailure = undefined;
       this.#latest += 1;
       this.#firstDue = false;
       this.#ended = true;

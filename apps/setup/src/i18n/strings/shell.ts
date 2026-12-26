@@ -61,7 +61,6 @@ export const shellEn = {
   "shell.connection.setup_unavailable": "Setup is unavailable at this address.",
   "shell.connection.server_problem": "Request unsuccessful, please try again.",
   "shell.connection.provision_secure": "Setup needs a secure connection to show your master key.",
-  "shell.connection.unreachable": "We could not reach the box.",
 
   "shell.not_ready": "The box isn't ready yet.",
   "shell.operation_conflict":
@@ -261,7 +260,6 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
   "shell.connection.server_problem": "No se pudo completar la solicitud. Inténtalo de nuevo.",
   "shell.connection.provision_secure":
     "La configuración necesita una conexión segura para mostrarte la clave maestra.",
-  "shell.connection.unreachable": "No hemos podido contactar con el servidor.",
 
   "shell.not_ready": "El servidor aún no está listo.",
   "shell.operation_conflict":
@@ -472,7 +470,6 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
   "shell.connection.server_problem": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
   "shell.connection.provision_secure":
     "La configuració necessita una connexió segura per mostrar-te la clau mestra.",
-  "shell.connection.unreachable": "No s’ha pogut contactar amb el servidor.",
 
   "shell.not_ready": "El servidor encara no està a punt.",
   "shell.operation_conflict":

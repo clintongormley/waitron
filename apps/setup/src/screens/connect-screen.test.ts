@@ -1060,6 +1060,8 @@ describe("setup-connect-screen: an answer that arrives after the screen moved on
     await older.promise.catch(() => {});
     await el.updateComplete;
     await expect.poll(() => q(el, "[data-test=reading] wt-placeholder")).not.toBeNull();
+    expect(getComputedStyle(q(el, ".read-list-shapes")!).borderTopWidth).toBe("0px");
+    expect(getComputedStyle(q(el, ".read-list-shapes")!).backgroundColor).toBe("rgba(0, 0, 0, 0)");
     expect(q(el, "[data-test=primaryUrl]")).toBeNull();
     expect(await bottomOf(el)).toBe("");
     current.resolve(WAITING);

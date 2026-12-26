@@ -548,10 +548,15 @@ it.each(["claimed", "consumption-intent"])(
 it.each(["claimed", "consumption-intent"])(
   "a reloaded tab reports a failed next-step read and Reconnect carries on (%s)",
   async (status) => {
+    let resume!: (reply: Response) => void;
+    const next = new Promise<Response>((resolve) => {
+      resume = resolve;
+    });
     let offeringReads = 0;
     const { app, requests } = await reloadHoldingKey(function (path, body, headers) {
       if (path.endsWith("/offerings") && ++offeringReads === 1)
         return new Response(null, { status: 503 });
+      if (path.endsWith("/offerings")) return next;
       return ownerStatus({ status })!(path, body, headers);
     });
     const owner = await screen(app, "first-owner");
@@ -559,6 +564,9 @@ it.each(["claimed", "consumption-intent"])(
     const words = owner.querySelector("[data-first-read-failed] [role=alert]")!.textContent;
     expect(words).toBe("This page could not read the next step of this setup.");
     owner.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    await expect.poll(() => owner.querySelector("wt-placeholder")).not.toBeNull();
+    expect(getComputedStyle(owner.querySelector(".read-list-shapes")!).borderTopWidth).toBe("0px");
+    resume(Response.json({ modules: [{ module: "fiscal-verifactu", version: "0.0.0" }] }));
     await screen(app, "cert");
     expect(offeringReads).toBe(2);
     expect(
@@ -1411,7 +1419,7 @@ it("returns to editable details only after reconnect confirms an offering failur
   const owner = await screen(app, "first-owner");
   await expect
     .poll(() => owner.querySelector("[data-first-read-failed] [role=alert]")?.textContent)
-    .toBe("This page could not read the next step of this setup.");
+    .toBe("Can't reach the box.");
   expect(requests.filter((r) => r.path.endsWith("/claim"))).toEqual([]);
   owner.querySelector<HTMLElement>("[data-test=reconnect-first]")!.click();
   await screen(app, "venue");

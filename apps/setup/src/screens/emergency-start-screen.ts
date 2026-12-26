@@ -1,4 +1,4 @@
-import { readStyles, loadingRead, failedRead } from "../widgets/read-state.js";
+import { waitingRead, readStyles, loadingRead, failedRead } from "../widgets/read-state.js";
 import { isValidEmail } from "@waitron/shared";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -182,7 +182,7 @@ export class EmergencyStartScreen extends LitElement {
         const code = (error as { code?: string })?.code;
         if (code === "management_session.expired") this.refuse(error);
         else if (code !== "management_session.required")
-          this.sessionFailure = t("emergency.unavailable");
+          this.sessionFailure = t("emergency.session_failed");
       }
     } catch (error) {
       this.refuse(error);
@@ -306,43 +306,43 @@ export class EmergencyStartScreen extends LitElement {
                 ></wt-form-actions
               >`
           : this.context
-            ? html`<form
-                @submit=${(e: Event) => {
-                  e.preventDefault();
-                  void this.signIn();
-                }}
-              >
-                ${this.field("email")}${this.field("password")}${this.field("code")}
-                <wt-button
-                  variant="ghost"
-                  data-action="recovery"
-                  ?disabled=${this.pending}
-                  @click=${() => {
-                    this.recovery = !this.recovery;
-                    this.values = { ...this.values, code: "" };
-                    this.feedback.reset();
+            ? html`${this.sessionFailure ? failedRead(this.sessionFailure, () => this.load()) : nothing}
+                <form
+                  @submit=${(e: Event) => {
+                    e.preventDefault();
+                    void this.signIn();
                   }}
-                  >${t(this.recovery ? "emergency.use_authenticator" : "emergency.use_recovery")}</wt-button
                 >
-                <p>${t("emergency.authenticator")}</p>
-                <p>${t("emergency.no_passkeys")}</p>
-                ${this.sessionFailure ? failedRead(this.sessionFailure, () => this.load()) : nothing}
-                <wt-form-actions
-                  .error=${this.feedback.message({ request: this.error }, this.invalid())}
-                >
+                  ${this.field("email")}${this.field("password")}${this.field("code")}
                   <wt-button
-                    data-action="sign-in"
-                    variant="primary"
-                    ?disabled=${this.pending || this.invalid().size > 0}
-                    .loading=${this.pending}
-                    @click=${() => void this.signIn()}
-                    >${t("emergency.sign_in")}</wt-button
+                    variant="ghost"
+                    data-action="recovery"
+                    ?disabled=${this.pending}
+                    @click=${() => {
+                      this.recovery = !this.recovery;
+                      this.values = { ...this.values, code: "" };
+                      this.feedback.reset();
+                    }}
+                    >${t(this.recovery ? "emergency.use_authenticator" : "emergency.use_recovery")}</wt-button
                   >
-                </wt-form-actions>
-              </form>`
+                  <p>${t("emergency.authenticator")}</p>
+                  <p>${t("emergency.no_passkeys")}</p>
+                  <wt-form-actions
+                    .error=${this.feedback.message({ request: this.error }, this.invalid())}
+                  >
+                    <wt-button
+                      data-action="sign-in"
+                      variant="primary"
+                      ?disabled=${this.pending || this.invalid().size > 0}
+                      .loading=${this.pending}
+                      @click=${() => void this.signIn()}
+                      >${t("emergency.sign_in")}</wt-button
+                    >
+                  </wt-form-actions>
+                </form>`
             : this.pending
-              ? this.#loading.render()
-              : failedRead(this.error, () => this.load())
+              ? html`${this.#loading.render("loading", false)}${waitingRead(this.#loading, t("emergency.waiting"))}`
+              : failedRead(t("emergency.copy_failed"), () => this.load())
       }
       ${this.context ? html`<p><a href=${this.context.accountUrl}>${t("emergency.account")}</a></p>` : nothing}
     </main>`;

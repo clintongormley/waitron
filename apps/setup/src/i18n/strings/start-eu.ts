@@ -28,6 +28,9 @@ export const startEu: Record<keyof typeof startEn, string> = {
   "emergency.permission": "Zure rolak ez dizu lokala beste makina batean abiarazten uzten.",
   "emergency.expired": "Saioa iraungi da. Ez da ezer abiarazi.",
   "emergency.throttled": "Saioa hasteko saiakera gehiegi egin dira.",
+  "emergency.copy_failed": "Ezin izan da kopia hau kargatu.",
+  "emergency.session_failed": "Orri honek ezin izan du egiaztatu saioa hasi duzun.",
+  "emergency.waiting": "Waitron Cloud-en erantzunaren zain…",
   "emergency.unavailable": "Eragiketak huts egin du, saiatu berriro.",
   "emergency.account": "Hasi saioa jabearen Cloud kontuan",
   "emergency.not_started":

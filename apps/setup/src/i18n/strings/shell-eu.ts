@@ -61,7 +61,6 @@ export const shellEu: Record<keyof typeof shellEn, string> = {
   "shell.connection.server_problem": "Eragiketak huts egin du, saiatu berriro.",
   "shell.connection.provision_secure":
     "Konexio segurua behar da konfigurazioan zure gako nagusia erakusteko.",
-  "shell.connection.unreachable": "Ezin izan da Waitron zerbitzariarekin konektatu.",
   "shell.not_ready": "Waitron zerbitzaria ez dago oraindik prest.",
   "shell.operation_conflict":
     "Waitron zerbitzarian gordetako konfigurazioa ez dator bat eskaera honekin. Ez da eragiketa egin.",

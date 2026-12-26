@@ -1,4 +1,4 @@
-import { readStyles, loadingRead } from "../widgets/read-state.js";
+import { insideCardStyles, readStyles, loadingRead } from "../widgets/read-state.js";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { groupedJoinCode } from "@waitron/shared";
@@ -159,6 +159,7 @@ export class SetupConnectScreen extends LitElement {
   readonly #loading = loadingRead(this, () => this.view.state === "reading");
   static override styles = [
     readStyles,
+    insideCardStyles,
     baseStyles,
     pageTitleStyles,
     helpLinkStyles,

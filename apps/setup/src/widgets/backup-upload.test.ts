@@ -144,7 +144,7 @@ describe("the uploaded backup file in the list", () => {
     expect(list.checked()).toEqual([false, true]);
   });
 
-  const failed = "Request unsuccessful, please try again.";
+  const failed = "Backup files could not be loaded.";
   it.each([
     ["is still there", async () => DATED, [], undefined],
     [
@@ -155,6 +155,7 @@ describe("the uploaded backup file in the list", () => {
     ],
     ["is gone", async () => null, [{ file: undefined }], undefined],
     ["is not told, so stays chosen", () => Promise.reject({}), [], failed],
+    ["cannot reach the box", () => Promise.reject(new TypeError()), [], "Can't reach the box."],
   ])("looks again at a chosen file that %s", async (_, held, changes, refusal) => {
     const list = await mount(DATED);
     list.uploads.held.mockImplementation(held);

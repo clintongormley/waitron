@@ -5,6 +5,15 @@ import { emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { currentLocale } from "../i18n/t.js";
 
+export const insideCardStyles = [
+  FirstListRead.insideCardStyles,
+  css`
+    .first-content-read > .read-list-shapes {
+      background: transparent;
+    }
+  `,
+];
+export const unreachableWords = () => readStateCopy(currentLocale()).unreachable;
 export const readStyles = [
   firstReadNoticeStyles,
   emptyReadMessageStyles,
@@ -20,10 +29,15 @@ export function loadingRead(host: LitElement, pending: () => boolean) {
   return new FirstListRead(host, pending, { locale: currentLocale });
 }
 
+export function waitingRead(read: FirstListRead, waiting?: string) {
+  const copy = readStateCopy(currentLocale());
+  return firstReadNotice(read.view, { ...copy, waiting: waiting ?? copy.waiting }, undefined, true);
+}
+
 export function failedRead(message: string, retry?: () => unknown, unreachable = false) {
   return firstReadNotice(
     unreachable ? "unreachable" : { failed: message },
-    { ...readStateCopy(currentLocale()), unreachable: message },
+    readStateCopy(currentLocale()),
     retry,
     true,
   );

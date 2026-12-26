@@ -1,4 +1,4 @@
-import { readStyles, loadingRead, failedRead } from "../widgets/read-state.js";
+import { insideCardStyles, readStyles, loadingRead, failedRead } from "../widgets/read-state.js";
 import { guidePageHref } from "@waitron/ui/src/guide-page-href.js";
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -140,6 +140,7 @@ export class SetupHandoverScreen extends LitElement {
   );
   static override styles = [
     readStyles,
+    insideCardStyles,
     baseStyles,
     autofillUsernameStyles,
     pageTitleStyles,
@@ -384,7 +385,7 @@ export class SetupHandoverScreen extends LitElement {
     return !this.copyPreview || this.signInOpen || (this.attempted && !this.#valid());
   }
   @state() private status?: HandoverStatus;
-  @state() private readFailed = false;
+  @state() private readFailed?: "unreachable" | "failed";
   @state() private restarting = false;
   /** How the clock step confirmed the time for the start that was sent, kept once the step is gone. */
   @state() private timeConfirmedBy?: "internet" | "person";
@@ -570,10 +571,10 @@ export class SetupHandoverScreen extends LitElement {
         this.password = this.code = "";
         this.attempted = false;
       }
-      this.readFailed = false;
-    } catch {
+      this.readFailed = undefined;
+    } catch (error) {
       if (controller.signal.aborted) return;
-      this.readFailed = true;
+      this.readFailed = error instanceof TypeError ? "unreachable" : "failed";
     }
     if (!controller.signal.aborted && !activated(this.status) && !closed(this.status)) {
       this.#pollRetry.schedule(() => void this.#poll(controller));
@@ -1091,9 +1092,10 @@ export class SetupHandoverScreen extends LitElement {
         this.password = this.code = "";
         this.attempted = false;
       }
-      this.readFailed = false;
-    } catch {
-      if (!controller?.signal.aborted) this.readFailed = true;
+      this.readFailed = undefined;
+    } catch (error) {
+      if (!controller?.signal.aborted)
+        this.readFailed = error instanceof TypeError ? "unreachable" : "failed";
     }
     if (!controller?.signal.aborted) this.#restartPolling();
   }
@@ -2114,7 +2116,11 @@ export class SetupHandoverScreen extends LitElement {
       ${status?.waitingReason === "handover.copy_check_failed" ? html`<p><a href=${guidePageHref({ page: "servers", section: "emergency" }, currentLocale())}>${t("handover.check_help")}</a></p>` : nothing}
       ${
         this.readFailed && !this.restarting
-          ? failedRead(t("handover.read_failed"), () => this.#restartPolling())
+          ? failedRead(
+              t("handover.read_failed"),
+              this.busy ? undefined : () => this.#restartPolling(),
+              this.readFailed === "unreachable",
+            )
           : nothing
       }
     </main>`;

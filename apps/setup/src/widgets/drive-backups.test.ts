@@ -186,8 +186,8 @@ describe("setup-drive-backups", () => {
     ["box_host.unavailable", "This box cannot read USB drives."],
     ["box_host.failed", "The box could not read its USB drives."],
     ["setup.not_ready", "This box cannot read USB drives."],
-    ["setup.drive_list_failed", "Request unsuccessful, please try again."],
-    ["server.internal", "Request unsuccessful, please try again."],
+    ["setup.drive_list_failed", "Backup files could not be loaded."],
+    ["server.internal", "Backup files could not be loaded."],
     [
       "setup.owner_required",
       "This box did not accept this request from this page, so nothing changed. Reload starts setup again from its first screen; what you typed on this page is not kept.",
@@ -206,6 +206,15 @@ describe("setup-drive-backups", () => {
     expect(rows(el)).toHaveLength(1);
     // Look again never chooses by itself.
     expect(changes).toEqual([]);
+  });
+
+  it("identifies a disconnected box when reading files", async () => {
+    const { el } = await mount({
+      list: async () => {
+        throw new TypeError();
+      },
+    });
+    expect(root(el).querySelector("[data-stage=unreachable]")).not.toBeNull();
   });
 
   it("a refused Look again keeps the files already listed and the choice", async () => {
