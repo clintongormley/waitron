@@ -1033,7 +1033,7 @@ consultat. Les accions de taula esperen fins que s’hagin actualitzat les dades
 ## Pren una comanda abans de triar taula {#order-first}
 
 Si comences a **Carta** sense haver triat taula, toca **Envia** quan sàpigues on va la comanda.
-Si tries un plat d’un menú tancat, la taula o el taulell ha d’oferir el plat en el mateix menú tancat.
+Un plat triat d’un menú tancat només pot anar a una taula, un compte o un taulell que el tingui al mateix menú tancat.
 
 - Tria **Una taula** i toca una taula lliure. Introdueix el nombre de comensals i toca **Envia**
   o **Fes-los seure**, segons el botó que aparegui. Toca **Sense comensals** per saltar-te el recompte.

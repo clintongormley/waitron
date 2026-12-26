@@ -216,7 +216,9 @@ export const catalanFloor = {
     "En passar aquesta comanda a una taula es perdria el descompte d’un plat.",
   "floor.counter_missing": "{dish} no és a la carta d’aquest taulell.",
   "floor.destination_missing": "{dish} no és a la carta d’aquesta taula.",
-  "floor.destination_set_menu": "{dish} forma part d’un menú i no es pot moure.",
+  "floor.counter_set_missing": "{set} amb {dish} no és a la carta d’aquest taulell.",
+  "floor.table_set_missing": "{set} amb {dish} no és a la carta d’aquesta taula.",
+  "floor.destination_set_menu": "El menú tancat amb {dish} ja no és a la carta.",
   "floor.destination_ambiguous": "Hi ha diverses coincidències per a {dish} a la carta.",
   "floor.destination_allergens": "Les cartes indiquen al·lèrgens diferents per a {dish}.",
   "floor.destination_extra": "{extra} no s’ofereix amb {dish} a la carta d’aquesta taula.",
@@ -378,6 +380,8 @@ export const catalanFloor = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianFloor = {
+  "floor.counter_set_missing": "{set} amb {dish} no és a la carta d’este taulell.",
+  "floor.table_set_missing": "{set} amb {dish} no és a la carta d’esta taula.",
   "copied_bill.answer_late": "La comanda ha canviat. La teua resposta ha arribat massa tard.",
   "bill_pay.items_own_bill_printed": "Es corregix el tiquet i es torna a obrir el compte.",
   "bill_pay.items_own_bill_printed_full":
@@ -623,7 +627,9 @@ export const galicianFloor = {
   "floor.destination_discount": "Ao pasar este pedido a unha mesa perderíase o desconto dun prato.",
   "floor.counter_missing": "{dish} non está na carta deste mostrador.",
   "floor.destination_missing": "{dish} non está na carta desta mesa.",
-  "floor.destination_set_menu": "{dish} forma parte dun menú pechado e non se pode mover.",
+  "floor.counter_set_missing": "{set} con {dish} non está na carta deste mostrador.",
+  "floor.table_set_missing": "{set} con {dish} non está na carta desta mesa.",
+  "floor.destination_set_menu": "O menú pechado con {dish} xa non está na carta.",
   "floor.destination_ambiguous": "Hai varias coincidencias para {dish} na carta.",
   "floor.destination_allergens": "As cartas indican alérxenos distintos para {dish}.",
   "floor.destination_extra": "{extra} non se ofrece con {dish} na carta desta mesa.",

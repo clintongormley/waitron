@@ -8,6 +8,7 @@ import { priceWasStyles } from "../widgets/price-was.js";
 import { billPicker, openBills, type OpenBills, type OpenBill } from "./open-bill-picker.js";
 import { draftRow, draftRowStyles } from "../widgets/draft-row.js";
 import { lineGross } from "../state/order-line.js";
+import { counterSetMenuPrices } from "./counter-set-menu-prices.js";
 import { setMenuLineOf } from "../state/set-menus.js";
 import type { PartyBill } from "../api/floor-api.js";
 import { placementOffer, placementSetOffer } from "@waitron/menu/src/placement-offer.js";
@@ -49,6 +50,8 @@ import { firstReadNotice, firstReadNoticeStyles } from "../widgets/first-read-no
 import { tableWriteError } from "../state/refusal-errors.js";
 import type { TillCounterPlacement, CounterPlacementOptions } from "./till-counter-placement.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
+
+type Comparison = OrderLine & { setPrice?: NonNullable<OrderLine["placementReview"]>["setPrice"] };
 
 @customElement("till-order-destination")
 export class OrderDestination extends LitElement {
@@ -172,7 +175,7 @@ export class OrderDestination extends LitElement {
     );
   }
 
-  #unchanged(before: OrderLine[], after: readonly OrderLine[]) {
+  #unchanged(before: Comparison[], after: readonly OrderLine[]) {
     return (
       before.length === after.length &&
       after.every((line, i) => {
@@ -180,6 +183,7 @@ export class OrderDestination extends LitElement {
         return (
           !line.notOffered &&
           !line.earlierPriceUnknown &&
+          !was.setPrice?.before &&
           this.#sameDish(was, line) &&
           (line.setMenuId === undefined || compareDecimal(lineGross(was), lineGross(line)) === 0) &&
           compareDecimal(draftLinePrice(was), draftLinePrice(line)) === 0
@@ -191,7 +195,30 @@ export class OrderDestination extends LitElement {
 
   #comparison?: OrderLine[];
 
+  #sourceSet(line: OrderLine) {
+    const menus = this.options.menuOffers;
+    if (!line.setMenuId) return;
+    const source = menus.ownCounterSetMenuOffer(setMenuLineOf(line));
+    const copies = [
+      ...(menus.currentCounterSetMenuBill?.setMenuCopies ?? []),
+      ...menus.counterOffers.setMenus,
+    ];
+    return (
+      copies.find(
+        (copy) => copy.menuId === line.setMenuId && copy.offers.some((offer) => offer === source),
+      ) ?? copies.find((copy) => copy.menuId === line.setMenuId)
+    );
+  }
+
   #offerError(line: OrderLine, e: { reason?: string; extraId?: string }, tableId = false) {
+    const set = this.#sourceSet(line);
+    const name = lineProductName(line.product);
+    const dish = set ? set.name + " · " + name : name;
+    if (set && (e.reason === "missing" || e.reason === "set_menu"))
+      return fill(t(tableId ? "floor.table_set_missing" : "floor.counter_set_missing"), {
+        set: set.name,
+        dish: name,
+      });
     if (e.reason === "extra") {
       const extra = this.options.store.lines
         .flatMap((l) => l.extras ?? [])
@@ -199,17 +226,10 @@ export class OrderDestination extends LitElement {
       return extra
         ? fill(t(tableId ? "floor.destination_extra" : "floor.counter_extra"), {
             extra: extra.name,
-            dish: lineProductName(line.product),
+            dish,
           })
         : t("place.error");
     }
-    const menus = this.options.menuOffers;
-    const set =
-      line.setMenuId &&
-      (menus.currentCounterSetMenuBill?.setMenuCopies?.find(
-        (copy) => copy.menuId === line.setMenuId,
-      ) ??
-        menus.counterOffers.setMenus.find((copy) => copy.menuId === line.setMenuId));
     const key =
       e.reason === "set_menu" && !set
         ? "floor.destination_set_menu"
@@ -220,8 +240,7 @@ export class OrderDestination extends LitElement {
             : tableId
               ? "floor.destination_missing"
               : "floor.counter_missing";
-    const dish = lineProductName(line.product);
-    return fill(t(key), { dish: set ? set.name + " · " + dish : dish });
+    return fill(t(key), { dish });
   }
   async #preview(
     zoneId: string,
@@ -236,7 +255,7 @@ export class OrderDestination extends LitElement {
     const mainMenuId = pricingMenu(destination.menus);
     const versions = offers.versions;
     const lookup = offers.setMenuLookup(bill);
-    const before: OrderLine[] = [];
+    const before: Comparison[] = [];
     const after: OrderLine[] = [];
     for (const line of lines) {
       const entry = setMenuLineOf(line);
@@ -252,6 +271,10 @@ export class OrderDestination extends LitElement {
         return;
       }
       const selected = set ? lookup({ ...entry, menuVersionId: null }) : undefined;
+      if (named && selected && lineBlock(line, selected.offer)?.reason === "unavailable") {
+        this.refusal = fill(t(REASON_WORDS.unavailable), { name: lineProductName(line.product) });
+        return;
+      }
       const match = set
         ? placementSetOffer(
             source,
@@ -285,7 +308,23 @@ export class OrderDestination extends LitElement {
         return;
       }
       // Compare the same selling identity on both sides while keeping the original price.
-      before.push({ ...line, product: { ...line.product, ...match } });
+      const was: Comparison = { ...line, product: { ...line.product, ...match } };
+      if (set) {
+        const old = this.#sourceSet(line);
+        const next = offers
+          .ordering(bill)
+          .find(({ copy }) => copy.menuId === entry.setMenuId)?.copy;
+        if (!old || !next) return;
+        const changed =
+          !before.some((row) => row.setMenuId === entry.setMenuId) &&
+          compareDecimal(decimal(old.terms.price), decimal(next.terms.price)) !== 0;
+        was.setPrice = {
+          name: next.name,
+          now: next.terms.price,
+          before: changed ? old.terms.price : undefined,
+        };
+      }
+      before.push(was);
       after.push(
         fromDraftLine(
           { ...toDraftLineInput(line), ...match, unavailable: false },
@@ -408,31 +447,13 @@ export class OrderDestination extends LitElement {
     o.setPlacing(false);
   }
 
-  #priceStep({ bill, before, lines, send }: NonNullable<OrderDestination["named"]>) {
+  #priceStep({ bill, lines, send }: NonNullable<OrderDestination["named"]>) {
     return html`<wt-banner
         tone="warning"
         .message=${fill(t("floor.named_check"), { name: bill.name })}
       ></wt-banner>
       <div class="order-lines">
-        ${lines.map((line, index) => {
-          const was = before[index]!;
-          const supplement =
-            line.setMenuId !== undefined && compareDecimal(lineGross(was), lineGross(line)) !== 0;
-          return draftRow({
-            line,
-            index,
-            price: supplement ? lineGross(line) : draftLinePrice(line),
-            priceBefore: supplement ? lineGross(was) : undefined,
-            nutrition: nothing,
-            extraNutrition: () => undefined,
-            lastAdded: false,
-            opened: false,
-            dragging: false,
-            plain: true,
-            disabled: true,
-            open: () => {},
-          });
-        })}
+        ${lines.map((line, index) => draftRow({ line, index, price: draftLinePrice(line), coursePrice: line.placementReview?.setPrice ? { amount: lineGross(line), covered: true, names: [line.placementReview.setPrice.name] } : undefined, nutrition: nothing, extraNutrition: () => undefined, lastAdded: false, opened: false, dragging: false, plain: true, disabled: true, open: () => {} }))}
       </div>
       <wt-foot-button-bar layout="row">
         <wt-button disabled variant="secondary">${t("action.pay")}</wt-button>
@@ -731,10 +752,10 @@ export class OrderDestination extends LitElement {
     if (!immediate) draft.emit("changed");
   }
 
-  #review(placed: OrderLine[], lines: readonly OrderLine[], place: string, zone: string) {
+  #review(placed: Comparison[], lines: readonly OrderLine[], place: string, zone: string) {
     for (const [i, line] of lines.entries()) {
       const was = placed[i];
-      line.placementReview = { place, zone };
+      line.placementReview = { place, zone, setPrice: was?.setPrice };
       if (!was) continue;
       // A republish prevents automatic Send, but the row compares prices under the reopened version.
       const before = {
@@ -744,7 +765,9 @@ export class OrderDestination extends LitElement {
       };
       if (
         this.#sameDish(before, line) &&
-        compareDecimal(draftLinePrice(before), draftLinePrice(line)) !== 0
+        (compareDecimal(draftLinePrice(before), draftLinePrice(line)) !== 0 ||
+          (line.setMenuId !== undefined &&
+            compareDecimal(lineGross(before), lineGross(line)) !== 0))
       )
         line.placementReview.before = before;
     }
@@ -920,7 +943,8 @@ export class OrderDestination extends LitElement {
                 }`
             : html`<p>
                   ${countText(newOrderItems(store.lines), "table.move_dishes_count", "table.move_dishes_count_one")}
-                  · ${formatMoney(store.total, currentLocale())}
+                  ·
+                  ${formatMoney(counterSetMenuPrices(this.options.menuOffers.currentCounterSetMenuBill?.setMenus, store).total ?? store.total, currentLocale())}
                 </p>
                 ${
                   this.seating

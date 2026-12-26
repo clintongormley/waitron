@@ -1,5 +1,6 @@
 import type { ProductAllergens } from "@waitron/shared";
-import { type Decimal, formatMoney } from "@waitron/shared";
+import { lineGross } from "../state/order-line.js";
+import { type Decimal, decimal, compareDecimal, formatMoney } from "@waitron/shared";
 import {
   DROPDOWN_ICONS,
   currentContentLanguages,
@@ -196,6 +197,9 @@ export function draftRow(view: DraftRowView): TemplateResult {
     before && lineKey(toDraftLineInput(before)) === lineKey(toDraftLineInput(line))
       ? line.placementReview
       : undefined;
+  const set = line.placementReview?.setPrice;
+  const old = review?.before && { ...review.before, quantity: line.quantity };
+  const supplement = old && set && compareDecimal(lineGross(old), lineGross(line)) !== 0;
   const splittable = view.portion === "splittable";
   const name = lineProductName(line.product);
   const label =
@@ -258,20 +262,41 @@ export function draftRow(view: DraftRowView): TemplateResult {
       >${review?.before !== undefined ? html`<span class="place-reason">${fill(t("floor.destination_price"), { zone: review.zone })}</span>` : nothing}${more}${splittable ? nothing : rowNote(line.note)}</span
     >${endedMark(line) === undefined ? nothing : periodEndedMarker(endedMark(line)!)}
     ${
-      review?.before !== undefined
+      supplement
         ? lineTotal(
-            draftLinePrice({ ...review.before, quantity: line.quantity }),
-            view.coursePrice?.amount ?? view.price,
+            lineGross(old),
+            lineGross(line),
             "row-price place-price",
-            price,
-            inMenu,
+            coursePriceText({ amount: lineGross(line), covered: true, names: [set.name] }),
+            false,
+            "+",
           )
-        : view.priceBefore === undefined
-          ? html`<span class="row-price" ?data-in-menu=${inMenu}>${price}</span>`
-          : lineTotal(view.priceBefore, view.price, "row-price")
+        : old
+          ? lineTotal(
+              draftLinePrice(old),
+              set ? draftLinePrice(line) : (view.coursePrice?.amount ?? view.price),
+              "row-price place-price",
+              set ? formatMoney(draftLinePrice(line), currentLocale()) : price,
+              !set && inMenu,
+            )
+          : view.priceBefore === undefined
+            ? html`<span class="row-price" ?data-in-menu=${inMenu}>${price}</span>`
+            : lineTotal(view.priceBefore, view.price, "row-price")
     }
   </button>`;
-  return html`<slot name=${`before-${index}`}></slot>
+  return html`${
+      set?.before
+        ? html`<div class="draft-row">
+            <div class="draft-row-open">
+              <span class="row-text"
+                >${set.name}<span class="place-reason"
+                  >${fill(t("floor.destination_price"), { zone: line.placementReview!.zone })}</span
+                ></span
+              >${lineTotal(decimal(set.before), decimal(set.now), "row-price place-price")}
+            </div>
+          </div>`
+        : nothing
+    }<slot name=${`before-${index}`}></slot>
     <div
       class=${`entry draft-row${ended ? " period-ended-entry" : ""}${view.sent ? " sent-row" : ""}`}
       part=${view.opened && !view.sheet ? "entry opened-entry" : "entry"}

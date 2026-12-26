@@ -1143,7 +1143,7 @@ lista e cando se leu. Para actuar nas mesas tes que agardar a que se actualicen 
 ## Tomar nota antes de escoller mesa {#order-first}
 
 Se empezas en **Carta** sen mesa, toca **Envía** cando saibas a onde vai o pedido.
-Se escolles un prato dun menú pechado, a mesa ou o mostrador debe ofrecer ese prato no mesmo menú pechado.
+Un prato escollido dun menú pechado só pode ir a unha mesa, unha conta ou un mostrador que o teña no mesmo menú pechado.
 
 - Escolle **Unha mesa** e toca unha mesa libre. Indica o número de comensais e toca **Envía** ou
   **Senta o grupo**, segundo o que apareza. Toca **Sen comensais** para omitir o reconto. Nunha

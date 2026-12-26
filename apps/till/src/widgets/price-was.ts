@@ -21,12 +21,13 @@ export function lineTotal(
   className = "line-total",
   text = formatMoney(now, currentLocale()),
   inMenu = false,
+  prefix = "",
 ): TemplateResult {
   if (compareDecimal(before, now) === 0)
     return html`<span class=${className} ?data-in-menu=${inMenu}>${text}</span>`;
   return html`<span class=${className} ?data-in-menu=${inMenu}
     ><span class="visually-hidden" data-price-was>${t("table.price_was")} </span
-    ><s class="list-total">${formatMoney(before, currentLocale())}</s> ${text}</span
+    ><s class="list-total">${prefix}${formatMoney(before, currentLocale())}</s> ${text}</span
   >`;
 }
 

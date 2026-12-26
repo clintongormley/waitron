@@ -495,7 +495,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   **An open bill** adds dishes to a table bill or a named order already
   sent for collection. Earlier unsent dishes stay on the table bill. A named order’s
   changed price needs a second Send before the dishes move.
-  A dish picked from a set menu moves with the order when the destination offers it in that set.
+  A dish picked from a set menu moves with the order when the table, bill or counter has it in that set.
   You can add a custom item only on the [Counter](superpowers/specs/2026-11-21-counter-custom-item-design.md).
   A pay-first table with earlier unsent dishes still
   refuses the addition, as does a named order with an allergy answer when the parked

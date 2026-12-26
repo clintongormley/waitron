@@ -647,7 +647,9 @@ export class TillBasket extends LitElement {
               : undefined;
           if (
             line.custom === undefined &&
-            (!this.counterTicket || line.setMenuId === undefined) &&
+            (!this.counterTicket ||
+              line.setMenuId === undefined ||
+              line.placementReview !== undefined) &&
             ((this.compactRows && !sent && !counterSent) || compactSent)
           ) {
             const previousUnit = listed?.listUnitPriceGross;
