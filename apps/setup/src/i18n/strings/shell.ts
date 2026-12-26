@@ -65,7 +65,10 @@ export const shellEn = {
   "shell.venue_error.territory_country_mismatch": "The country must match the fiscal territory.",
   "shell.venue_error.invalid_locales": "Choose the default receipt language.",
   "shell.venue_error.regime_not_implemented": "That fiscal territory isn't supported yet.",
-  "shell.venue_error.import_hours": "Opening hours for {day} don’t fit the new business day.",
+  "shell.venue_error.import_hours":
+    "Opening hours for {day} don’t fit the new business day cutover.",
+  "shell.venue_error.import_week":
+    "Opening hours for {weekday} ({season}) don’t fit the new business day cutover.",
   "shell.venue_error.other": "The venue details were rejected. ({code})",
 
   "shell.review.request_invalid": "The box rejected the details.",
@@ -264,7 +267,9 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
   "shell.venue_error.invalid_locales": "Elige el idioma predeterminado del recibo.",
   "shell.venue_error.regime_not_implemented": "Ese territorio fiscal aún no está disponible.",
   "shell.venue_error.import_hours":
-    "El horario de apertura de {day} no encaja en el nuevo día comercial.",
+    "El horario de apertura del {day} no encaja con la nueva hora de cambio de día comercial.",
+  "shell.venue_error.import_week":
+    "El horario de apertura del {weekday} ({season}) no encaja con la nueva hora de cambio de día comercial.",
   "shell.venue_error.other": "Se han rechazado los datos del local. ({code})",
 
   "shell.review.request_invalid": "El servidor ha rechazado los datos.",
@@ -474,7 +479,9 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
   "shell.venue_error.regime_not_implemented":
     "El territori fiscal indicat encara no és compatible.",
   "shell.venue_error.import_hours":
-    "L’horari d’obertura de {day} no encaixa en el nou dia comercial.",
+    "L’horari d’obertura del {day} no encaixa amb la nova hora de canvi de dia comercial.",
+  "shell.venue_error.import_week":
+    "L’horari d’obertura de {weekday} ({season}) no encaixa amb la nova hora de canvi de dia comercial.",
   "shell.venue_error.other": "S’han rebutjat les dades del local. ({code})",
 
   "shell.review.request_invalid": "El servidor ha rebutjat les dades.",

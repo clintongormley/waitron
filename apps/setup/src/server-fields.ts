@@ -2,7 +2,7 @@
  * VENUE_SERVER_FIELDS adds setup API paths for the shell and venue form.
  */
 
-import { formatWeekday, formatWeekdayDate } from "@waitron/shared";
+import { formatDayAndMonth, formatWeekday, formatWeekdayDate } from "@waitron/shared";
 import { DEFAULT_SERIES_CODES } from "./default-series-codes.js";
 import { say, sayWith, type Message } from "./restore-refusal.js";
 import type { StringKey } from "./i18n/strings.js";
@@ -71,18 +71,22 @@ export function venueRefusal(error: unknown): { field: string } | { message: Mes
   if (code === "setup.import_hours" && params) {
     return {
       message: () => {
-        const day =
-          typeof params.date === "string"
-            ? formatWeekdayDate(params.date, currentLocale())
-            : [
-                params.seasonName,
-                formatWeekday(
-                  new Date(Date.UTC(2023, 0, 1 + Number(params.weekday))),
-                  currentLocale(),
-                  "long",
-                ),
-              ].join(", ");
-        return sayWith("shell.venue_error.import_hours", { day })();
+        if (typeof params.date === "string") {
+          const day = (params.repeats ? formatDayAndMonth : formatWeekdayDate)(
+            params.date,
+            currentLocale(),
+          );
+          return sayWith("shell.venue_error.import_hours", { day })();
+        }
+        const weekday = formatWeekday(
+          new Date(Date.UTC(2023, 0, 1 + Number(params.weekday))),
+          currentLocale(),
+          "long",
+        );
+        return sayWith("shell.venue_error.import_week", {
+          weekday,
+          season: String(params.seasonName),
+        })();
       },
     };
   }

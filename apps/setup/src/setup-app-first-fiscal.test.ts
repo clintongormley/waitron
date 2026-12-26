@@ -2634,16 +2634,22 @@ it("keeps the same waiting page while completed Setup still answers", async () =
   expect(done.isConnected).toBe(true);
 });
 
-it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
+const dated = { date: "2030-12-20" };
+const weekly = { seasonName: "Summer", weekday: 1 };
+it.each([
+  ...["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"].map(
+    (locale) => [locale, dated, "2030"] as const,
+  ),
+  ["en-GB", { ...dated, repeats: true }, "20 Dec don’t fit the new business day cutover"],
+  ["es-ES", weekly, "lunes (Summer)"],
+  ["ca-ES", weekly, "dilluns (Summer)"],
+] as const)(
   "keeps the imported venue and names the refused day in %s",
-  async (locale) => {
+  async (locale, params, expected) => {
     const { app, requests } = await mount({
       intercept(path) {
         if (path.endsWith("/claim"))
-          return Response.json(
-            { error: { code: "setup.import_hours", params: { date: "2030-12-20" } } },
-            { status: 400 },
-          );
+          return Response.json({ error: { code: "setup.import_hours", params } }, { status: 400 });
       },
     });
     await screen(app, "mode");
@@ -2652,7 +2658,7 @@ it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
       await importShop(app);
       await expect.poll(() => claims(requests)).toHaveLength(1);
       const form = await screen(app, "venue");
-      await expect.poll(() => actionRefusal(form)?.textContent).toContain("2030");
+      await expect.poll(() => actionRefusal(form)?.textContent).toContain(expected);
       expect(form.shadowRoot!.querySelector("[data-test=dayCutover]")).toHaveProperty(
         "value",
         venue.dayCutover,

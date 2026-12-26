@@ -28,7 +28,7 @@ it("keeps Monday closed and Tuesday morning open when the business day starts at
   expect(new Set(rows.map((row) => row.id)).size).toBe(12);
 });
 
-it("keeps a whole Sunday beside a closed Monday on its named day, including zone closures", () => {
+it("keeps a whole Sunday open without opening Monday morning, including zone closures", () => {
   const block = hours(0, "04:00", "04:00");
   const zone = {
     ...block,
@@ -38,9 +38,12 @@ it("keeps a whole Sunday beside a closed Monday on its named day, including zone
     kind: "closed",
     period_id: null,
   };
-  expect(importHours({ opening_hours: [block, zone] }, "04:00", "06:00")).toEqual(
-    [block, zone].map((row) => ({ ...row, starts_at: "06:00:00", ends_at: "06:00:00" })),
-  );
+  const rows = importHours({ opening_hours: [block, zone] }, "04:00", "06:00");
+  expect(rows).toEqual([
+    ...[block, zone].map((row) => ({ ...row, id: expect.any(String), starts_at: "06:00:00" })),
+    ...[block, zone].map((row) => ({ ...row, weekday: 6, ends_at: "06:00:00" })),
+  ]);
+  expect(new Set(rows.map((r) => r.id)).size).toBe(4);
 });
 
 it("joins Saturday night to Sunday morning across a redundant 04:07 edge", () => {
@@ -67,6 +70,10 @@ it("moves dated paint only to its neighbouring date and names a missing destinat
   const first = { id: "first", date: "2030-12-19" };
   const second = { id: "second", date: "2030-12-20" };
   const tables = { opening_hours: [row], special_day_dates: [second] };
+  const at = (createdAt: string) =>
+    importHours(tables, "04:00", "12:00", { timeZone: "Europe/Madrid", createdAt });
+  expect(at("2030-12-21T04:00Z")).toEqual([]);
+  expect(() => at("2030-12-21T01:00Z")).toThrow();
   expect(() => importHours(tables, "04:00", "12:00")).toThrow(
     expect.objectContaining({ code: "setup.import_hours", params: { date: second.date } }),
   );
@@ -76,28 +83,81 @@ it("moves dated paint only to its neighbouring date and names a missing destinat
   ]);
 });
 
-it("names an interior edge off the quarter hour or a clash with another period", () => {
+it("names the original weekday of a lone 04:07 edge and allows adjacent different periods", () => {
   const seasons = [{ id: "summer", name: "Summer" }];
-  for (const opening_hours of [
-    [hours(1, "04:07", "10:00")],
-    [hours(0, "04:07", "04:07"), { ...hours(1, "05:00", "10:00"), period_id: "other" }],
-  ])
-    expect(() => importHours({ seasons, opening_hours }, "04:07", "06:00")).toThrow(
-      expect.objectContaining({
-        code: "setup.import_hours",
-        params: expect.objectContaining({ seasonName: "Summer", weekday: 0 }),
-      }),
-    );
+  const opening_hours = [hours(1, "04:07", "10:00")];
+  expect(() => importHours({ seasons, opening_hours }, "04:07", "06:00")).toThrow(
+    expect.objectContaining({
+      code: "setup.import_hours",
+      params: { seasonName: "Summer", weekday: 1 },
+    }),
+  );
+  const sunday = hours(0, "04:00", "04:00");
+  const monday = { ...hours(1, "04:00", "10:00"), period_id: "other" };
+  expect(
+    importHours({ seasons, opening_hours: [sunday, monday] }, "04:00", "06:00")
+      .filter((r) => r.weekday === 0)
+      .map((r) => r.period_id),
+  ).toEqual(["service", "other"]);
 });
 
-it("refuses a morning that would use different hours at a season boundary", () => {
-  const seasons = [
-    { id: "summer", name: "Summer" },
-    { id: "winter", name: "Winter" },
-  ];
-  expect(() => importHours({ seasons, opening_hours: [hours(1)] }, "04:00", "12:00")).toThrow(
-    expect.objectContaining({ code: "setup.import_hours" }),
+it.each([0, 1])(
+  "refuses only a closure affected by moved service (yearly %i)",
+  (repeats_yearly) => {
+    const date = "2026-12-25";
+    const tables = {
+      special_days: [{ id: "x", repeats_yearly }],
+      special_day_dates: [{ id: "day", date, special_day_id: "x", closed_all_day: 1 }],
+      opening_hours: [hours(5)],
+    };
+    expect(() => importHours(tables, "04:00", "12:00")).toThrow(
+      expect.objectContaining({
+        code: "setup.import_hours",
+        params: { date, ...(repeats_yearly ? { repeats: true } : {}) },
+      }),
+    );
+    expect(importHours(tables, "04:00", "08:00")).toEqual(tables.opening_hours);
+  },
+);
+
+it("does not move yearly hours to a date starting two years later", () => {
+  const row = { ...hours(1), season_id: null, weekday: null, special_day_date_id: "second" };
+  const tables = {
+    special_days: [{ id: "x", repeats_yearly: 1 }],
+    opening_hours: [row],
+    special_day_dates: [
+      { id: "second", date: "2027-12-24", special_day_id: "x" },
+      { id: "first", date: "2029-12-23", special_day_id: "x" },
+    ],
+  };
+  expect(() => importHours(tables, "04:00", "12:00")).toThrow(
+    expect.objectContaining({
+      code: "setup.import_hours",
+      params: { date: "2027-12-24", repeats: true },
+    }),
   );
+});
+
+const seasons = [
+  { id: "summer", name: "Summer" },
+  { id: "winter", name: "Winter" },
+];
+it("refuses a morning that would use different hours at a season boundary", () => {
+  expect(() => importHours({ seasons, opening_hours: [hours(1)] }, "04:00", "12:00")).toThrow(
+    expect.objectContaining({
+      code: "setup.import_hours",
+      params: { seasonName: "Summer", weekday: 1 },
+    }),
+  );
+});
+
+it("compares the hours of seasons after joining like periods", () => {
+  const opening_hours = [
+    hours(1, "08:00", "10:00"),
+    { ...hours(1, "10:00", "12:00"), id: "extra" },
+    { ...hours(1, "08:00", "12:00"), id: "winter", season_id: "winter" },
+  ];
+  expect(importHours({ seasons, opening_hours }, "04:00", "12:00")).toHaveLength(2);
 });
 
 it("names a date when its old end becomes a skipped interior time", () => {
