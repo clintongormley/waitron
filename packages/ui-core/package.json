@@ -62,7 +62,8 @@
     "./components/wt-banner": "./src/components/wt-banner.ts",
     "./components/wt-icon-button": "./src/components/wt-icon-button.ts",
     "./icon-button": "./src/icon-button.ts",
-    "./danger-panel": "./src/danger-panel.ts"
+    "./danger-panel": "./src/danger-panel.ts",
+    "./tick-box": "./src/tick-box.ts"
   },
   "peerDependencies": {
     "lit": "^3.2.0"
@@ -204,6 +205,10 @@
       "./danger-panel": {
         "types": "./dist/types/danger-panel.d.ts",
         "import": "./dist/danger-panel.js"
+      },
+      "./tick-box": {
+        "types": "./dist/types/tick-box.d.ts",
+        "import": "./dist/tick-box.js"
       }
     }
   }

@@ -1378,8 +1378,8 @@ What each element sends, and what its code does not show at a glance:
 - `wt-count-row`: it shows only the `value` its page sets. `error` marks the host `aria-invalid`, so
   `focusFirstInvalid` finds it. `wt-count-change` — `{ value }`; the stepper's own `wt-change` is
   stopped.
-- In [row-selection.ts](../../apps/till/src/widgets/row-selection.ts), `draftSelectBox` draws a mark
-  for `true`, `false` or `"mixed"`. Give the row button its own accessible name and checked state.
+- In [row-selection.ts](../../apps/till/src/widgets/row-selection.ts), `draftSelectBox` draws the shared
+  `tickBox` for `true`, `false` or `"mixed"`. Give the row button its own accessible name and checked state.
   Pass the course name, selected count, total, disabled state and change handler to `courseSelectBox`.
   It supplies the native checkbox. Include `rowSelectionStyles` in the host.
 - `wt-selecting-header`: it always holds a `role="status"` region, so keep it on the page while
@@ -2081,11 +2081,18 @@ mode. It does not cancel a Delete you have already requested.
 Use the dashboard layout of `wt-selecting-header` directly below Search. Keep the header mounted and
 open it when you enter Select mode. Pass the count, Cancel and More actions labels in the current
 language. Use `cancel-accessible-label` when another Cancel on the page has a different purpose.
+Cancel is at the left and a destructive action at the right edge.
 Pass action IDs, labels and any destructive, disabled or loading states. Set `empty-selection` at
 zero so an unavailable destructive action keeps its danger colour. Handle `wt-selecting-action`
 using its `detail.action` ID. `focusAction(id)` focuses that action's button; Units calls it before
 opening its destination picker so the dialog can return focus to Move to… on browsers that leave
 focus where it was after a click.
+Where the list has no heading row with its own box, set `select-all-label` to show a tick box before
+the count. The label is spoken only. Pass `selected-count` and `selectable-count`: the box is empty at
+none, a dash for some and ticked at all. Leave greyed rows out of both counts and include rows that
+are not loaded yet. `wt-selecting-all` sends `{ all }`: `true` asks the page to tick every row, `false`
+to clear them. On a narrow bar the box and the count go under Cancel and the actions.
+
 A table counts as narrow when the bar above it has 640 px or less inside its side padding. The bar
 measures it when it opens, or when it takes the dashboard layout while open; a later width change
 takes effect a frame after it. Guard: the opening, hidden-pane, reopening and layout-switch cases in
