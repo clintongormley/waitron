@@ -31,6 +31,7 @@ import {
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   seedDevice,
+  seedDeviceProfiles,
   seedTaxpayer,
   seedVenueSettings,
   seedBusinessDay,
@@ -4287,7 +4288,7 @@ describe("table ordering", () => {
     expect(
       (await send(app, "PUT", url + "/" + zoneId, managerCookie, { mode: "off" })).status,
     ).toBe(204);
-    const devices = [{ id: deviceId, name: "Bar" }];
+    const devices = [{ id: deviceId, name: "Bar", profile: expect.any(String) }];
     expect(await read()).toMatchObject([{ mode: "off", deviceId, devices }]);
     expect((await save(null)).status).toBe(204);
     expect(await read()).toMatchObject([{ mode: "once_seated", deviceId: null, devices }]);
@@ -4307,6 +4308,25 @@ describe("table ordering", () => {
       ]),
     );
     expect((await save(deviceId)).status).toBe(400);
+  });
+
+  it("names each device's profile", async () => {
+    const { app, managerCookie } = await settingsFixture();
+    const profile = async (name: string) =>
+      (await seedDeviceProfiles(db, { name, formFactor: "pos", capabilities: ["take-orders"] }))[0]!
+        .id;
+    const [counter, handheld] = [await profile("Counter tills"), await profile("Handhelds")];
+    await seedDevice(db, { label: "Bar", profileId: counter });
+    await seedDevice(db, { label: "Hall", profileId: handheld });
+    await seedDevice(db, { label: "Terrace", profileId: handheld });
+    const [area] = await (await send(app, "GET", url, managerCookie)).json();
+    expect(
+      area.devices.map(({ name, profile }: Record<string, string>) => [name, profile]),
+    ).toEqual([
+      ["Bar", "Counter tills"],
+      ["Hall", "Handhelds"],
+      ["Terrace", "Handhelds"],
+    ]);
   });
 
   it("clears ordering when an area switches to counter service directly or through its department", async () => {

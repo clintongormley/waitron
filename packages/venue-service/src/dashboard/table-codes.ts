@@ -63,7 +63,7 @@ async function readView(api: VenueServiceApi, request: DashboardRequest): Promis
   );
   return {
     address,
-    zones: areas.flatMap(({ id, name, mode, tablePayFirst }) => {
+    zones: areas.flatMap(({ id, name, mode, tablePayFirst, devices, deviceId }) => {
       // A zone added between the two reads is listed by the next one.
       const place = placed.get(id);
       if (!place) return [];
@@ -76,6 +76,8 @@ async function readView(api: VenueServiceApi, request: DashboardRequest): Promis
         paidBeforeSending: tablePayFirst,
         tableCount,
         hours: zoneHours(day, department.id, id),
+        devices,
+        deviceId,
         settingsHref: zonePath(department.id, id),
         floorPlanHref: plan ? layoutPath(plan.id, id, PAGE) : "/floor-plans",
       };
@@ -99,8 +101,8 @@ export const tableCodes: NonNullable<DashboardContribution["tableCodes"]> = {
           (error) => publish(null, error),
           () => {},
         ),
-      async save(zoneId, mode) {
-        await api.saveTableOrdering(zoneId, mode);
+      async save(zoneId, mode, deviceId) {
+        await api.saveTableOrdering(zoneId, mode, deviceId);
         watches.reread(["floor_zones"]);
       },
       async readCodes(zoneIds) {

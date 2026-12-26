@@ -1361,7 +1361,16 @@ it("opens table codes from its row, and Back stays true after leaving a zone's w
     request: (async (path, method, body, options) => {
       if (path.endsWith("/customer-menu")) return { status: "ready" };
       if (path.endsWith("/table-ordering"))
-        return [{ id: "bar", name: "Bar", mode: "once_seated", tablePayFirst: false }];
+        return [
+          {
+            id: "bar",
+            name: "Bar",
+            mode: "once_seated",
+            tablePayFirst: false,
+            devices: [],
+            deviceId: null,
+          },
+        ];
       if (path.endsWith("/floor-plan-sets"))
         return {
           departments: [

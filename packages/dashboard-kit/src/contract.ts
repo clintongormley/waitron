@@ -226,7 +226,15 @@ export interface CollectionProvider {
 /** `unknown` when the address may not be read, or its read fails. */
 export type TableCodesAddress = "ready" | "disconnected" | "not_ready" | "unknown";
 
-export type TableOrderingMode = "off" | "once_seated";
+export type TableOrderingMode = "off" | "on_their_own" | "once_seated";
+
+/** A till or handheld that takes orders and serves the zone. */
+export interface TableCodesDevice {
+  id: string;
+  name: string;
+  /** Its device profile's name. */
+  profile: string;
+}
 
 export interface TableCodesZone {
   id: string;
@@ -238,6 +246,10 @@ export interface TableCodesZone {
   tableCount: number;
   /** The zone's hours on the current business day, in day order; empty when it is closed. */
   hours: readonly { startsAt: string; endsAt: string }[];
+  /** The devices that can accept this zone's orders. */
+  devices: readonly TableCodesDevice[];
+  /** The one of `devices` chosen to accept them, kept while the zone is off; null is any till. */
+  deviceId: string | null;
   settingsHref: string;
   /** Its Back returns to the Table QR codes page. */
   floorPlanHref: string;
@@ -251,7 +263,8 @@ export interface TableCodesView {
 export interface TableCodesProvider {
   /** Publishes null on a failed read. The returned function stops the watch and its deliveries. */
   watch(publish: (view: TableCodesView | null, error?: unknown) => void): () => void;
-  save(zoneId: string, mode: TableOrderingMode): Promise<void>;
+  /** Without `deviceId` the zone keeps the device it has; null is any till. */
+  save(zoneId: string, mode: TableOrderingMode, deviceId?: string | null): Promise<void>;
   /** Each zone's table names in number order; null when the box has no online address. */
   readCodes(
     zoneIds: readonly string[],

@@ -17,6 +17,8 @@ export const zone = (name: string, more: Partial<TableCodesZone> = {}): TableCod
   paidBeforeSending: false,
   tableCount: 3,
   hours: [],
+  devices: [],
+  deviceId: null,
   settingsHref: "/venue-operations",
   floorPlanHref: "/floor-plans",
   ...more,

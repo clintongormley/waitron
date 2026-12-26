@@ -14,7 +14,12 @@ import { effectiveOrderStart } from "./zone-order-start.js";
 
 async function orderTills(tx: Transaction, deviceId?: string) {
   const rows = await tx
-    .select({ id: devices.id, name: devices.label, capabilities: deviceProfiles.capabilities })
+    .select({
+      id: devices.id,
+      name: devices.label,
+      profile: deviceProfiles.name,
+      capabilities: deviceProfiles.capabilities,
+    })
     .from(devices)
     .innerJoin(deviceProfiles, eq(deviceProfiles.id, devices.deviceProfileId))
     .where(
@@ -28,10 +33,10 @@ async function orderTills(tx: Transaction, deviceId?: string) {
     )
     .orderBy(devices.label, devices.id);
   const tills = [];
-  for (const { id, name, capabilities } of rows) {
+  for (const { id, name, profile, capabilities } of rows) {
     if (!(capabilities as string[]).includes("take-orders")) continue;
     const { selectedZoneIds } = await readDeviceZoneSelection(tx, id);
-    tills.push({ id, name, selectedZoneIds });
+    tills.push({ id, name, profile, selectedZoneIds });
   }
   return tills;
 }
@@ -43,7 +48,7 @@ export async function tableOrderingAreas(tx: Transaction) {
     .map(({ id, name, tablePayFirst, tableOrdering, orderDeviceId }) => {
       const choices = tills
         .filter((till) => till.selectedZoneIds.includes(id))
-        .map(({ id, name }) => ({ id, name }));
+        .map(({ id, name, profile }) => ({ id, name, profile }));
       return {
         id,
         name,
