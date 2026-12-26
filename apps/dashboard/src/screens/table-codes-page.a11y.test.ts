@@ -45,6 +45,17 @@ const choose = (label: string) => async (opened: Opened) => {
   const options = [...control.shadowRoot!.querySelectorAll("button")];
   await userEvent.click(options.find((option) => words(option) === label)!);
 };
+const devices = (opened: Opened) =>
+  opened.paper(ZONE).modal()!.querySelector("wt-combobox")!.shadowRoot!;
+const TWO_TILLS = zones([
+  zone("Garden", {
+    mode: "off",
+    devices: [
+      { id: "counter", name: "Counter till", profile: "Restaurant till" },
+      { id: "waiter", name: "Waiter tablet", profile: "Waiter" },
+    ],
+  }),
+]);
 const open = (label: string) => (opened: Opened) => userEvent.click(opened.pageButton(label));
 const print = open("Print codes…");
 const replace = open("Replace all codes…");
@@ -115,6 +126,26 @@ const states: Record<string, [Options, ...((opened: Opened) => unknown)[]]> = {
     choose("Once a waiter seats them"),
     press(ZONE, "Save"),
     shows(ZONE, "Sign in for this action"),
+  ],
+  "with the list of devices open": [
+    { ...TWO_TILLS, zoneId: "garden" },
+    choose("On their own"),
+    async (opened) => {
+      await expect
+        .poll(() => opened.paper(ZONE).modal()!.querySelector("wt-combobox"))
+        .toBeTruthy();
+      await userEvent.click(devices(opened).querySelector(".field")!);
+      await expect.poll(() => devices(opened).querySelectorAll("[role=option]").length).toBe(3);
+    },
+  ],
+  "with no device chosen": [
+    { ...TWO_TILLS, zoneId: "garden" },
+    choose("On their own"),
+    press(ZONE, "Save"),
+    (opened) =>
+      expect
+        .poll(() => devices(opened).querySelector("[data-error]")?.textContent)
+        .toBe("Choose where orders are accepted."),
   ],
   "in the window of a zone paid first": [
     { zoneId: "kiosk" },

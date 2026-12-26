@@ -13,7 +13,7 @@ export const catalanTableCodes = {
   "table_codes.accept": "Comandes per acceptar",
   "table_codes.first_orders_on": "Les primeres comandes s’accepten a",
   "table_codes.large_orders_on": "Les comandes molt grans s’accepten a",
-  "table_codes.any_till": "Qualsevol caixa, avís als 90 s",
+  "table_codes.any_till": "Qualsevol caixa, avís als 90\u00a0s",
   "table_codes.choose_device": "Tria on s’accepten les comandes.",
   "table_codes.on": "Sí",
   "table_codes.needs_cloud": "Falta Cloud",

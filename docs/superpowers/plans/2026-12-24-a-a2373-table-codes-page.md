@@ -100,7 +100,7 @@ Catalan and Galician are mine and need checking; Valencian differs only where sh
 | On their own / Orders to accept | Por su cuenta / Pedidos por aceptar | Pel seu compte / Comandes per acceptar | Pola súa conta / Pedidos por aceptar |
 | First orders are accepted on | Los primeros pedidos se aceptan en | Les primeres comandes s’accepten a | Os primeiros pedidos acéptanse en |
 | Very large orders are accepted on | Los pedidos muy grandes se aceptan en | Les comandes molt grans s’accepten a | Os pedidos moi grandes acéptanse en |
-| Any till, alert after 90 seconds | Cualquier caja, aviso a los 90 s | Qualsevol caixa, avís als 90 s | Calquera punto de venda, aviso aos 90 s |
+| Any till, alert after 90 seconds | Cualquier caja, aviso a los 90 s | Qualsevol caixa, avís als 90 s | Calquera punto, aviso aos 90 s |
 | Choose where orders are accepted. (new, not in the design) | Elige dónde se aceptan los pedidos. | Tria on s’accepten les comandes. | Escolle onde se aceptan os pedidos. |
 | In every zone | En todas las zonas | A totes les zones | En todas as zonas |
 | To let guests pay from their phones | Para que los clientes paguen desde el móvil | Perquè els clients paguin des del mòbil (paguen) | Para que os clientes paguen desde o móbil |

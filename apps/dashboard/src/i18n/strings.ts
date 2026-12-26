@@ -7342,7 +7342,7 @@ export const es: Record<StringKey, string> = {
   "table_codes.accept": "Pedidos por aceptar",
   "table_codes.first_orders_on": "Los primeros pedidos se aceptan en",
   "table_codes.large_orders_on": "Los pedidos muy grandes se aceptan en",
-  "table_codes.any_till": "Cualquier caja, aviso a los 90 s",
+  "table_codes.any_till": "Cualquier caja, aviso a los 90\u00a0s",
   "table_codes.choose_device": "Elige dónde se aceptan los pedidos.",
   "table_codes.on": "Sí",
   "table_codes.needs_cloud": "Falta Cloud",
