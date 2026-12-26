@@ -114,7 +114,7 @@ export function signReleaseList(release, privateKey) {
   return signPayload(releasePayload(release), privateKey);
 }
 
-function readSignedPayload(bytes, trustedPublicKeys) {
+export function readSignedPayload(bytes, trustedPublicKeys) {
   const envelope = JSON.parse(utf8.decode(bytes));
   if (!exactRecord(envelope, ["payload", "signature"])) throw new Error("Invalid release envelope");
   const payload = decodeField(envelope.payload);
