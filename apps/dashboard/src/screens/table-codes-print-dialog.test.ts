@@ -368,6 +368,31 @@ it("can be closed once the print is answered, while the codes are still being re
   await expect.poll(printing.modal).toBeFalsy();
 });
 
+it("keeps the newest codes and the pick made on them when an older read answers last", async () => {
+  const answers: ((codes: Awaited<ReturnType<ReadCodes>>) => void)[] = [];
+  const readCodes = vi
+    .fn<ReadCodes>(() => new Promise((resolve) => answers.push(resolve)))
+    .mockResolvedValueOnce([tablesOf("bar", ["1", "2"])]);
+  const { pills, pick, press, buttons, button } = await openPrint({
+    readCodes,
+    print: async () => "printed",
+    lastSavedZoneId: "bar",
+  });
+  for (const open of [1, 2]) {
+    await expect.poll(() => button("Print 2 codes")?.disabled).toBe(false);
+    await press("Print 2 codes");
+    await expect.poll(() => answers.length).toBe(open);
+  }
+  answers[1]!([tablesOf("bar", ["1", "2", "3"])]);
+  await expect.poll(pills).toEqual(["All*", "1+", "2+", "3+"]);
+  await pick("3");
+  await expect.poll(pills).toEqual(["All", "1", "2", "3*"]);
+  answers[0]!([tablesOf("bar", ["1", "2"])]);
+  await new Promise(requestAnimationFrame);
+  expect(pills()).toEqual(["All", "1", "2", "3*"]);
+  expect(buttons()).toContain("Print 1 code");
+});
+
 it("keeps the refusal and the keyboard's place while a gone printer's list is read again", async () => {
   let answer!: (printers: Awaited<ReturnType<typeof readPrinters>>) => void;
   const both = await readPrinters();

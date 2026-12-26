@@ -95,8 +95,10 @@ it("keeps a letter the receipt alphabet lacks, and prints ? for one the font lac
   expect(await picture("A\0B\rC\x7fD")).toBe(await picture("A B C D"));
 });
 
-it("prints accents whole and in place, above and below a line", async () => {
-  const tall = "\u1eaa\u1e01x\u030c";
+it.each([
+  ["above and below a line", "\u1eaa\u1e01x\u030c"],
+  ["on a capital with no accented letter of its own", "\u1e01X\u030c"],
+])("prints accents whole and in place, %s", async (_, tall) => {
   const { pictures } = await draw(NARROW, tall, tall);
   for (const [picture, capital] of [
     [pictures[0]!, 18],

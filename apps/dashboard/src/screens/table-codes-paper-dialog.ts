@@ -101,6 +101,7 @@ export class TableCodesPaperDialog extends LitElement {
   /** The permission a refusal named, which the next press signs in for. */
   @state() private refused?: string;
   #replaced?: CarriedPaper;
+  #reads = 0;
   readonly #firstRead = new FirstListRead(this, () => this.reading);
   readonly #printerRead = new FirstListRead(this, () => this.readingPrinters);
 
@@ -167,9 +168,9 @@ export class TableCodesPaperDialog extends LitElement {
     void this.#firstPrinters();
   }
 
-  async #readCodes(): Promise<boolean> {
+  async #readCodes(turn = ++this.#reads): Promise<boolean> {
     const read = await this.provider.readCodes(this.zones.map(({ id }) => id));
-    if (!read) return false;
+    if (!read || turn !== this.#reads) return !!read;
     this.codes = new Map(read.map(({ zoneId, tables }) => [zoneId, tables]));
     this.picked = this.picked && new Set(this.#chosen.map(({ id }) => id));
     return true;
@@ -344,9 +345,8 @@ export class TableCodesPaperDialog extends LitElement {
 
   /** The codes' own notice comes first: without them there is nothing to print. */
   #printerNotice() {
-    if (!this.codes) return nothing;
-    if (this.readingPrinters) return this.#stillWaiting(this.#printerRead);
-    if (!this.printersFailure) return nothing;
+    if (this.codes && this.readingPrinters) return this.#stillWaiting(this.#printerRead);
+    if (!this.codes || !this.printersFailure) return nothing;
     return dashboardReadNotice(
       this.printersFailure.error,
       () => this.#retryPrinters(),

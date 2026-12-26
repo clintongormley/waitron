@@ -56,9 +56,8 @@ async function drawText(
   const lines = wrapInvoiceText(drawable(text), safeWidthDots(printer.paperWidth), size, "bold");
   const runs = (lines.length ? lines : [""]).map((line) => font.layout(line));
   // Most text fits its lines; stacked accents and deep tails need more rows above and below.
-  const inkAbove = Math.round(runs[0]!.bbox.maxY * scale);
   const inkBelow = Math.round(-runs.at(-1)!.bbox.minY * scale);
-  const firstBaseline = Math.max(above + baseline, inkAbove);
+  const firstBaseline = Math.max(above + baseline, Math.round(runs[0]!.bbox.maxY * scale));
   const lastBaseline = firstBaseline + (runs.length - 1) * height;
   const heightDots = lastBaseline + Math.max(height - baseline + below, inkBelow);
   const drawn = runs.map(({ glyphs, positions, advanceWidth }, row) => {
