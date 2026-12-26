@@ -28,7 +28,7 @@ export function clockDepartment(
       data-tip-department
       data-keep-open
       .label=${t("clock.department")}
-      .value=${value ?? ""}
+      .value=${value ?? clock.currentTipDepartmentName ?? ""}
       .disabled=${busy}
       @click=${() => {
         dialog.value!.open = true;

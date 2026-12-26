@@ -22,6 +22,7 @@ export interface TillClockState {
   lastEntryId: string | null;
   firstClockIn: boolean;
   tipDepartments?: { id: string; name: string }[];
+  currentTipDepartmentName?: string;
   currentTipDepartment?: string | null;
   lastTipDepartment?: string | null;
   shiftStart: { eventAt: string; offsetMinutes: number } | null;

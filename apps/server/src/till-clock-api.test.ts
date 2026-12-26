@@ -543,3 +543,23 @@ it("moves tip minutes without clocking out and allows a change on break", async 
   expect(totals.get("bar")?.get("2026-01-06")?.get(venue.personId)).toBe(20);
   expect(totals.get("deli")?.get("2026-01-06")?.get(venue.personId)).toBe(40);
 });
+
+it("names an assignment outside the remaining lists without offering it as a choice", async () => {
+  await twoLists();
+  instant = new Date("2026-01-06T09:00:00Z");
+  await request("in", { expectedEntryId: (await state()).lastEntryId, tipDepartment: "bar" });
+  await withTransaction(suite.db, async (tx) => {
+    await tx.insert(departments).values({ id: "cafe", name: "Cafe", tradingName: "Cafe" });
+    await saveTipChoice(tx, "cafe", "2026-01-06", {
+      method: "hours",
+      from: "2026-01-06",
+      personIds: [venue.personId],
+    });
+    await tx.update(departments).set({ active: false }).where(eq(departments.id, "bar"));
+  });
+  expect(await state()).toMatchObject({
+    currentTipDepartment: "bar",
+    currentTipDepartmentName: "Bar",
+    tipDepartments: [{ id: "cafe" }, { id: "deli" }],
+  });
+});

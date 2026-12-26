@@ -1057,26 +1057,32 @@ describe("till-lock-screen", () => {
     await expect.element(page.getByRole("button", { name: "Start break" })).toBeVisible();
     return { el, requests };
   }
-  it("changes the visitor's department without ending the shift", async () => {
-    const shift = {
-      ...clockState("working", "entry", "p2"),
-      tipDepartments: [
-        { id: "bar", name: "Bar" },
-        { id: "deli", name: "Deli" },
-      ],
-    };
-    const { requests } = await visitWhileWorking({
-      "/api/clock/state": () => Response.json({ ...shift, currentTipDepartment: "bar" }),
-      "/api/clock/department": () => Response.json({ ...shift, currentTipDepartment: "deli" }),
-    });
-    await page.getByRole("button", { name: /Department.*Bar/ }).click({ timeout: 2000 });
-    await page.getByText("Deli", { exact: true }).click();
-    await expect.element(page.getByRole("button", { name: /Department.*Deli/ })).toBeVisible();
-    expect(requests).toContainEqual([
-      "/api/clock/department",
-      { expectedEntryId: "entry", tipDepartment: "deli" },
-    ]);
-  });
+  it.each([
+    [{ currentTipDepartment: "bar" }, /Department.*Bar/],
+    [{ currentTipDepartment: "cafe", currentTipDepartmentName: "Cafe" }, /Department.*Cafe/],
+  ] as const)(
+    "changes the visitor's department without ending the shift from %j",
+    async (assignment, name) => {
+      const shift = {
+        ...clockState("working", "entry", "p2"),
+        tipDepartments: [
+          { id: "bar", name: "Bar" },
+          { id: "deli", name: "Deli" },
+        ],
+      };
+      const { requests } = await visitWhileWorking({
+        "/api/clock/state": () => Response.json({ ...shift, ...assignment }),
+        "/api/clock/department": () => Response.json({ ...shift, currentTipDepartment: "deli" }),
+      });
+      await page.getByRole("button", { name }).click({ timeout: 2000 });
+      await page.getByText("Deli", { exact: true }).click();
+      await expect.element(page.getByRole("button", { name: /Department.*Deli/ })).toBeVisible();
+      expect(requests).toContainEqual([
+        "/api/clock/department",
+        { expectedEntryId: "entry", tipDepartment: "deli" },
+      ]);
+    },
+  );
 
   it("starts a break from the visit", async () => {
     const { requests } = await visitWhileWorking({

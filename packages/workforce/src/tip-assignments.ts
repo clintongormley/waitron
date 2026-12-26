@@ -150,5 +150,13 @@ export async function workingTipOptions(
       .onConflictDoUpdate({ target: tipAssignments.entryId, set: { changes } });
   }
   const ids = changes.filter((c) => c.at <= at.getTime()).at(-1)?.departments;
-  return { tipDepartments: lists, currentTipDepartment: ids?.length === 1 ? ids[0]! : null };
+  const currentTipDepartment = ids?.length === 1 ? ids[0]! : null;
+  const options = { tipDepartments: lists, currentTipDepartment };
+  if (currentTipDepartment === null || lists.some((d) => d.id === currentTipDepartment))
+    return options;
+  const [assigned] = await tx
+    .select({ name: departments.name })
+    .from(departments)
+    .where(eq(departments.id, currentTipDepartment));
+  return { ...options, currentTipDepartmentName: assigned?.name };
 }
