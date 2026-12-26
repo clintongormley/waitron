@@ -178,6 +178,24 @@ export function mountManagementFloorRoutes(app: Hono, deps: ManagementApiDeps, l
     }),
   );
 
+  async function tableMenu() {
+    const cloud = deps.tableCodeCloud;
+    if (!cloud?.isPrimary()) return undefined;
+    const menu = await cloud.status();
+    return cloud.isPrimary() ? menu : undefined;
+  }
+
+  app.get("/management-api/table-codes/address", (c) =>
+    run(c, log, async () => {
+      await withVenueAuth(deps, requireManagementSession(c), async () => {});
+      c.header("Cache-Control", "no-store");
+      const status = (await tableMenu())?.status;
+      return c.json({
+        status: status === "ready" || status === "disconnected" ? status : "not_ready",
+      });
+    }),
+  );
+
   app.post("/management-api/zones/:id/table-codes", (c) =>
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
@@ -200,12 +218,9 @@ export function mountManagementFloorRoutes(app: Hono, deps: ManagementApiDeps, l
         };
       });
       c.header("Cache-Control", "no-store");
-      const cloud = deps.tableCodeCloud;
-      const menu = cloud?.isPrimary() ? await cloud.status() : undefined;
+      const menu = await tableMenu();
       return c.json(
-        menu?.status === "ready" && cloud?.isPrimary()
-          ? { origin: menu.origin, ...sheet }
-          : { origin: null, tables: [] },
+        menu?.status === "ready" ? { origin: menu.origin, ...sheet } : { origin: null, tables: [] },
       );
     }),
   );

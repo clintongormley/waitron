@@ -1,5 +1,5 @@
 import { fixturePasswordHash, fixturePinHash } from "./testing/known-secret-hashes.js";
-import { seedPersons } from "@waitron/identity/test/person-rows.js";
+import { removeBuiltInPermissionForTest, seedPersons } from "@waitron/identity/test/person-rows.js";
 import { randomUUID } from "node:crypto";
 import { asc, eq, inArray } from "drizzle-orm";
 import { Hono } from "hono";
@@ -83,6 +83,7 @@ async function provisionVenue(): Promise<TradingContext> {
         role,
       });
     }
+    await removeBuiltInPermissionForTest(tx, "manager", "menu.manage");
   });
   return {
     nodeId: nodeId(venue.nodeId),
@@ -369,6 +370,25 @@ describe("/management-api/floor-plan-sets/:setId/zones/:zoneId/floor-plan", () =
     expect(put.status).toBe(403);
     expect(await put.json()).toEqual(refused);
   });
+});
+
+it("reports table address readiness without sharing the hostname or requiring menu access", async () => {
+  const read = (cookie = managerCookie) =>
+    app.request("/management-api/table-codes/address", { headers: { cookie } });
+  const denied = await read(staffCookie);
+  expect(denied.status).toBe(403);
+  expect(await denied.json()).toMatchObject({
+    error: { code: "authorization.not_permitted", params: { permission: "venue.configure" } },
+  });
+  customerMenuStatus.mockResolvedValueOnce({ status: "disconnected" });
+  expect(await (await read()).json()).toEqual({ status: "disconnected" });
+  customerMenuStatus.mockResolvedValueOnce({ status: "remote_off" });
+  expect(await (await read()).json()).toEqual({ status: "not_ready" });
+  customerMenuStatus.mockResolvedValue({ status: "ready", origin: "https://garden.example" });
+  expect(await (await read()).json()).toEqual({ status: "ready" });
+  isPrimary.mockReturnValueOnce(true).mockReturnValueOnce(false);
+  expect(await (await read()).json()).toEqual({ status: "not_ready" });
+  customerMenuStatus.mockClear();
 });
 
 it("prints one area's table codes and replaces every area's codes with venue.configure", async () => {

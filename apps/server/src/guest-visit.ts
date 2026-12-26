@@ -66,6 +66,7 @@ interface Visit {
   partyId: string | null;
   phoneId: string;
   openedAt: number;
+  generation: number;
   joinCount: number;
   departureNumber: number;
 }
@@ -132,6 +133,7 @@ export async function openVisit(tx: Transaction, ring: KeyRing, code: string, no
     .select({
       tableId: diningTables.id,
       partyId: partyTables.partyId,
+      generation: diningTables.orderCodeGeneration,
       joinCount: diningTables.joinCount,
       departureNumber: sql<number>`(select coalesce(max(number), 0) from bill_departures)`,
     })
@@ -170,6 +172,33 @@ export async function resolveVisit(
 ) {
   const visit = await verifyVisit(tx, ring, pass, now);
   if ("error" in visit) return visit;
+  const resolved = await resolveParty(tx, visit, billId);
+  if (resolved.error) return resolved;
+  const table = tx.get<{ generation: number }>(sql`
+    select order_code_generation as generation from dining_tables where id = ${visit.tableId}`);
+  if (table && table.generation === visit.generation) return { ...resolved, replaced: false };
+
+  const ended = { status: 410, error: "visit.ended" } as const;
+  if (resolved.tableId !== visit.tableId || !resolved.partyId) return ended;
+  // Paying for selected dishes moves their lines onto a separate bill, even after settlement.
+  const own = tx.all<{ id: string }>(sql`
+    select id from working_orders w
+    where party_id = ${resolved.partyId} and exists (
+      select 1 from working_order_lines l where l.phone_id = ${visit.phoneId}
+        and l.working_order_id in (
+          select w.id union all
+          select child.id from working_orders child join bill_payments p on p.working_order_id = child.id
+          where child.items_paid_from = w.id and p.state in ('pending', 'received')
+        )
+    )`);
+  const bills = resolved.bills.filter((bill) => own.some(({ id }) => id === bill.billId));
+  if (!bills.length) return ended;
+  if (billId !== undefined && !bills.some((bill) => bill.billId === resolved.billId))
+    return { status: 400, error: "request.invalid", field: "billId" } as const;
+  return { ...resolved, bills, replaced: true };
+}
+
+async function resolveParty(tx: Transaction, visit: Visit, billId?: string) {
   const invalid = { status: 400, error: "request.invalid", field: "billId" } as const;
   const ended = { status: 410, error: "visit.ended" } as const;
   let first = visit.partyId;
@@ -361,6 +390,7 @@ export function tableSummary(
     const visit = await resolveVisit(tx, ring, pass, at.getTime(), billId);
     if (visit.error !== undefined) return visit;
     const header = await guestTableHeader(tx, visit, at, undefined, booking);
+    if (visit.replaced) header.ordering = { state: "closed", bookedFor: null };
     const menuOnly = header.ordering.state === "menu_only";
     const chosen =
       "billId" in visit ? visit.bills.find((b) => b.billId === visit.billId) : undefined;
@@ -389,7 +419,16 @@ export function tableSummary(
     return {
       table: {
         ...(chosen && {
-          bill: await guestBillBalance(tx, chosen, at, header.place, language, visit.phoneId, db),
+          bill: await guestBillBalance(
+            tx,
+            chosen,
+            at,
+            header.place,
+            language,
+            visit.phoneId,
+            db,
+            !visit.replaced,
+          ),
         }),
         version: 1,
         at: at.toISOString(),

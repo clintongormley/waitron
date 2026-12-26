@@ -15,7 +15,7 @@ import { guestBuild } from "./testing/guest-build.js";
 import { closePartyTables } from "./party-close.js";
 
 import { randomUUID } from "node:crypto";
-import { openVisit, tableCodes } from "./guest-visit.js";
+import { openVisit, tableCodes, tableSummary, verifyVisit } from "./guest-visit.js";
 import { changeGuestDish } from "./guest-dish.js";
 
 import { eq } from "drizzle-orm";
@@ -101,6 +101,25 @@ async function cancellation(held = true, ...more: string[]) {
     code,
   };
 }
+
+it("withdraws Change after code replacement while the dish stays on the phone's bill", async () => {
+  const db = suite.db;
+  const { billId, pass, ring, lineId, now, send } = await cancellation();
+  const visit = await verifyVisit(db, ring, pass, now().getTime());
+  if ("error" in visit) throw new Error(visit.error);
+  await db
+    .update(workingOrderLines)
+    .set({ phoneId: visit.phoneId })
+    .where(eq(workingOrderLines.id, lineId));
+  const read = () => withTransaction(db, (tx) => tableSummary(ring)(tx, pass, now(), billId));
+  const expected = (canChange: boolean) => ({
+    table: { bill: { courses: [{ dishes: [{ lineId, canChange }] }] } },
+  });
+  expect(await read()).toMatchObject(expected(true));
+  await withTransaction(db, (tx) => tableCodes(tx, ring, true));
+  expect(await read()).toMatchObject(expected(false));
+  expect(await send()).toMatchObject({ status: 410, error: { code: "visit.ended" } });
+});
 
 it("returns the saved bill after cancellation only for the same dish path", async () => {
   const db = suite.db;

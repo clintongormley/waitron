@@ -5,7 +5,7 @@ import { resolveZoneContext } from "./operations.js";
 
 export async function saveTableOrdering(tx: Transaction, zoneId: string, mode: unknown) {
   if (
-    (mode !== "off" && mode !== "once_seated") ||
+    (mode !== "off" && mode !== "once_seated" && mode !== "on_their_own") ||
     (await resolveZoneContext(tx, zoneId)).serviceMode !== "table_tab"
   )
     throw new AppError("management.request_invalid", { field: "mode" });

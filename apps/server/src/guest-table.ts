@@ -161,6 +161,7 @@ export async function guestBillBalance(
   language?: string,
   phoneId?: string,
   db?: Database,
+  canChangeDishes = true,
 ) {
   const { total, received, reserved, outstanding, payments, status, saleId } =
     await readBillBalance(tx, billId, {
@@ -173,7 +174,8 @@ export async function guestBillBalance(
     now,
     zoneId,
     Number(outstanding) > 0 ? "owed" : Number(reserved) > 0 ? "being_paid" : "paid",
-    status === "open" &&
+    canChangeDishes &&
+      status === "open" &&
       !payments.some(
         (p) =>
           (p.state === "pending" && (p.entry !== "online" || p.kind !== "contribution")) ||

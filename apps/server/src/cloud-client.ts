@@ -765,9 +765,13 @@ export function createCloudConnection(options: CloudConnectionOptions) {
       const state = await read();
       return customerMenuAdmitted(state, options.customerMenuTls?.());
     },
-    async customerMenuStatus() {
+    async customerMenuStatus(forPage?: "table-codes") {
       const state = await read();
-      if (options.environment === "production" && (!state || !remoteAccessEnabledFor(state)))
+      if (
+        forPage !== "table-codes" &&
+        options.environment === "production" &&
+        (!state || !remoteAccessEnabledFor(state))
+      )
         return { status: "unavailable" } as const;
       return projectCustomerMenuCloudStatus(
         state,

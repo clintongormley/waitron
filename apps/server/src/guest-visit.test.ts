@@ -67,7 +67,7 @@ it("replaces codes in every area and rejects every old link", async () => {
   }
 });
 
-it("binds a seated scan to one phone and party for twelve hours despite code replacement", async () => {
+it("verifies the signed phone and party for twelve hours even after code replacement", async () => {
   const db = suite.db;
   const tableId = "inside";
   const partyId = "first";
@@ -96,6 +96,7 @@ it("binds a seated scan to one phone and party for twelve hours despite code rep
     partyId,
     openedAt: now,
     phoneId: first.phoneId,
+    generation: 0,
     joinCount: 1,
     departureNumber: 0,
   });

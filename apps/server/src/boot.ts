@@ -2836,7 +2836,7 @@ async function bootServer(
       tableRemovals,
       tableCodeCloud: cloudConnection && {
         isPrimary: cloudPrimary,
-        status: cloudConnection.customerMenuStatus,
+        status: () => cloudConnection.customerMenuStatus("table-codes"),
       },
       accountMailMode,
       assertAccountMailPrimary,
