@@ -8,6 +8,7 @@ import { seedNode } from "@waitron/db/testing/seed.js";
 import {
   billDiscounts,
   copiedBillAnswers,
+  devices,
   invoiceSeries,
   saleSettlements,
   sales,
@@ -970,6 +971,11 @@ describe("closeBillsSoldOnOldBox", () => {
     const billId = await copiedBill();
     await soldOnOldBox(billId);
     expect(await close(await found())).toContain(billId);
+    // Session checks refresh a device unseen for over a minute, even on refusal.
+    await venue.db
+      .update(devices)
+      .set({ lastSeenAt: new Date().toISOString() })
+      .where(eq(devices.id, venue.deviceId));
     const before = await tableSnapshot(venue.db);
 
     const paid = await cashPayment(venue, venue.cookie, billId, "35.00");
