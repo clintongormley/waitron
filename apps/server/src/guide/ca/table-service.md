@@ -721,7 +721,7 @@ Si només n’hi ha un, la finestra de devolució s’obre directament.
 Si part de la diferència és en un pagament amb el seu propi tiquet o factura, només la pots retornar.
 La taula continua oberta fins que ho fas; si hi ha diversos comptes, la llista surt a **Tanca la taula**.
 Si el pagament d’una reserva ha cobert part del compte, la taula també continua oberta
-fins que retornes la diferència o la conserves com a propina. Si no es tanca sola després de la devolució, torna a triar
+fins que retornes la diferència o, si s’ofereix, la conserves com a propina. Si no es tanca sola després de la devolució, torna a triar
 **Tanca la taula**.
 
 Si els clients s’esperaran i recolliran el menjar al taulell, tria **⋮ → Mou aquest compte → El
@@ -2320,7 +2320,7 @@ demanin més tard s’hi afegeix. La diferència es queda a la factura de l’em
 retorna. Es rebutja Conserva la diferència mentre un altre compte del mateix grup sigui obert o estigui imprès, o
 quan els diners que ja has cobrat del compte cobreixen l’àpat.
 
-**Retornar la diferència.** Tria **Retornar la diferència** si prefereixes retornar el que el compte
+**Retorna la diferència.** Tria **Retorna la diferència** si prefereixes retornar el que el compte
 no necessita. Tria **Fora de Waitron** si envies tu els diners, o **Efectiu**. Et cal **Fes
 devolucions en efectiu**; si no tens el permís, tria algú que el tingui i demana-li que introdueixi
 el seu PIN. Waitron corregeix el rebut o la factura del pagament, emet la factura del compte i tanca

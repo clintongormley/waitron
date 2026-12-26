@@ -722,7 +722,7 @@ each bill now paid over; choose one to refund the difference. When there is only
 straight away. If part of the difference is in a payment with its own receipt or invoice, you can
 only refund it. The table stays open until you do; if there are several bills, the list is in **Finish table**.
 If a booking's payment paid part of the bill, the table also stays open until you refund the
-difference or keep it as a tip. If it does not close by itself after the refund,
+difference or, where offered, keep it as a tip. If it does not close by itself after the refund,
 choose **Finish table** again.
 
 When the guests will wait and take their food from the counter, choose **⋮ → Move this bill → The

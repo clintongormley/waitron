@@ -800,7 +800,7 @@ Se só hai unha, a xanela de devolución ábrese directamente.
 Se parte da diferenza está nun pagamento co seu propio tícket ou factura, só a podes devolver.
 A mesa segue aberta ata que o fas; se hai varias contas, a lista aparece en **Pecha a mesa**.
 Se o pagamento dunha reserva cubriu parte da conta, a mesa tamén segue aberta
-ata que devolves a diferenza ou a conservas como propina. Se
+ata que devolves a diferenza ou, se se ofrece, a conservas como propina. Se
 non se pecha soa despois da devolución, escolle de novo **Pecha a mesa**.
 
 Se os clientes van agardar e recoller a comida no mostrador, escolle **⋮ → Move esta conta → O
@@ -2514,7 +2514,7 @@ segue aberta e o que se pida despois vai nela. A diferenza queda na factura da e
 Waitron non a devolve. Non podes conservar a diferenza se hai outra conta aberta ou impresa do
 mesmo grupo ou se o que xa se cobrou na conta cobre a comida.
 
-**Devolver a diferenza.** Escolle **Devolver a diferenza** se prefires devolver o que a conta non
+**Devolve a diferenza.** Escolle **Devolve a diferenza** se prefires devolver o que a conta non
 precisa. Escolle **Fóra de Waitron** se envías ti os cartos, ou **Efectivo**. Precisas o permiso
 **Fai devolucións en efectivo**. Se non o tes, escolle alguén que o teña e pídelle que introduza o
 PIN. Waitron corrixe o tícket ou a factura do pagamento, emite a factura da conta e pecha a conta.

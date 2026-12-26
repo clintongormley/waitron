@@ -196,9 +196,9 @@ export const basquePay = {
   "bill_pay.keep_stays_ticket": "{number} zenbakiko tiketean geratuko da",
   "bill_pay.refund_difference": "Itzuli aldea",
   "bill_pay.refund_question":
-    "{difference} itzuliko da eta {number} {left}-ra zuzenduko da. Kontu hau {zero}-an geratuko da eta orain itxiko da.",
+    "{difference} itzuliko da eta {number} zenbakiko agiria zuzenduko da: {left}. Kontu hau {zero} izango da eta orain itxiko da.",
   "bill_pay.refund_question_unsent":
-    "{difference} itzuliko da eta {number} {left}-ra zuzenduko da. Kontu hau {zero}-an geratuko da.",
+    "{difference} itzuliko da eta {number} zenbakiko agiria zuzenduko da: {left}. Kontu hau {zero} izango da.",
   "bill_pay.taken_off_on": "{number} zenbakiko agirian aplikatuta",
   "bill_pay.given_back": "Itzulitakoa: {amount}",
   "bill_pay.refund": "Itzuli",

@@ -749,7 +749,7 @@ pagada de más; elige una para devolver la diferencia. Si solo hay una, se abre 
 de la diferencia está en un pago con su propio ticket o factura, solo puedes devolverla. La mesa sigue
 abierta hasta que lo haces; si hay varias cuentas, la lista aparece en **Cerrar mesa**.
 Si el pago de una reserva cubrió parte de la cuenta, la mesa también sigue abierta
-hasta que devuelves la diferencia o la dejas como propina. Si
+hasta que devuelves la diferencia o, si se ofrece, la dejas como propina. Si
 no se cierra sola después de la devolución, elige **Cerrar mesa** de nuevo.
 
 Si los clientes van a esperar y recoger la comida en el mostrador, elige **⋮ → Mover esta cuenta →
