@@ -180,13 +180,21 @@ export async function resolveVisit(
 
   const ended = { status: 410, error: "visit.ended" } as const;
   if (resolved.tableId !== visit.tableId || !resolved.partyId) return ended;
+  // A pending payment for selected dishes temporarily holds those lines on a separate bill.
   const own = tx.all<{ id: string }>(sql`
-    select id from working_orders w where party_id = ${resolved.partyId} and status = 'open'
-      and exists (select 1 from working_order_lines l
-                  where l.working_order_id = w.id and l.phone_id = ${visit.phoneId})`);
+    select id from working_orders w
+    where party_id = ${resolved.partyId} and status in ('open', 'placed') and exists (
+      select 1 from working_order_lines l where l.phone_id = ${visit.phoneId}
+        and l.working_order_id in (
+          select w.id union all
+          select child.id from working_orders child join bill_payments p on p.working_order_id = child.id
+          where child.items_paid_from = w.id and p.state = 'pending'
+        )
+    )`);
   const bills = resolved.bills.filter((bill) => own.some(({ id }) => id === bill.billId));
-  if (!bills.length || (billId !== undefined && !bills.some((bill) => bill.billId === billId)))
-    return ended;
+  if (!bills.length) return ended;
+  if (billId !== undefined && !bills.some((bill) => bill.billId === resolved.billId))
+    return { status: 400, error: "request.invalid", field: "billId" } as const;
   return { ...resolved, bills, replaced: true };
 }
 
@@ -382,10 +390,7 @@ export function tableSummary(
     const visit = await resolveVisit(tx, ring, pass, at.getTime(), billId);
     if (visit.error !== undefined) return visit;
     const header = await guestTableHeader(tx, visit, at, undefined, booking);
-    if (visit.replaced) {
-      header.ordering = { state: "closed", bookedFor: null };
-      header.call = "not_offered";
-    }
+    if (visit.replaced) header.ordering = { state: "closed", bookedFor: null };
     const menuOnly = header.ordering.state === "menu_only";
     const chosen =
       !menuOnly && "billId" in visit

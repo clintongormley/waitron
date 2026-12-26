@@ -221,7 +221,11 @@ it("ends old scans on replacement but keeps the ordering phone's open bill payab
   expect((await resolveVisit(db, ring, visit.pass, at.getTime())).bills).toHaveLength(2);
   await inTx((tx) => tableCodes(tx, ring, true));
   const ended = { status: 410, error: "visit.ended" };
-  expect(await resolveVisit(db, ring, visit.pass, at.getTime(), billId)).toEqual(ended);
+  expect.soft(await resolveVisit(db, ring, visit.pass, at.getTime(), billId)).toEqual({
+    status: 400,
+    error: "request.invalid",
+    field: "billId",
+  });
   expect(await resolveVisit(db, ring, visit.pass, at.getTime())).toMatchObject({
     bills: [{ billId: seat.tabId }],
   });
@@ -234,7 +238,44 @@ it("ends old scans on replacement but keeps the ordering phone's open bill payab
   expect(
     await inTx((tx) => payingPhone(tx, { ring, pass: visit.pass, language: "en" }, at, seat.tabId)),
   ).toBe(visit.phoneId);
+  const call = (what: "waiter" | "bill") =>
+    inTx((tx) => tableSummary(ring)(tx, visit.pass, at, seat.tabId, "en", what));
+  expect.soft(await call("waiter")).toMatchObject({ table: { call: "calling" } });
+  expect.soft(await call("bill")).toMatchObject({ table: { billRequested: true } });
   expect(await send((await scan(seat.tableId)).pass)).toHaveProperty("lineIds");
+  await db
+    .update(workingOrders)
+    .set({ status: "abandoned", mergedIntoBillId: seat.tabId })
+    .where(eq(workingOrders.id, billId));
+  expect
+    .soft(await resolveVisit(db, ring, visit.pass, at.getTime(), billId))
+    .toMatchObject({ billId: seat.tabId });
+  await db.update(workingOrders).set({ status: "placed" }).where(eq(workingOrders.id, seat.tabId));
+  expect
+    .soft(await resolveVisit(db, ring, visit.pass, at.getTime(), seat.tabId))
+    .toMatchObject({ billId: seat.tabId });
+  await db
+    .update(workingOrders)
+    .set({ status: "settled", settledAt: at.toISOString() })
+    .where(eq(workingOrders.id, seat.tabId));
+  expect(await resolveVisit(db, ring, visit.pass, at.getTime())).toEqual(ended);
+});
+
+it("keeps a moved bill on a current scan but ends a replaced scan at the old table", async () => {
+  const { v, seat, visit, body, deps } = await orderFixture();
+  expect(await placeTableOrder({ ...deps, serving: () => true }, visit.pass, body)).toHaveProperty(
+    "lineIds",
+  );
+  const destination = await inTx((tx) => createTable(tx, { label: "Door", zoneId: v.zoneId }));
+  await db
+    .update(partyTables)
+    .set({ leftAt: at.toISOString() })
+    .where(eq(partyTables.partyId, seat.partyId));
+  await db.insert(partyTables).values({ partyId: seat.partyId, tableId: destination.id });
+  const read = () => resolveVisit(db, ring, visit.pass, at.getTime(), seat.tabId);
+  expect(await read()).toMatchObject({ tableId: destination.id, billId: seat.tabId });
+  await inTx((tx) => tableCodes(tx, ring, true));
+  expect(await read()).toEqual({ status: 410, error: "visit.ended" });
 });
 
 it("quotes without a submission id, refuses a stale total on send and hides refund details", async () => {

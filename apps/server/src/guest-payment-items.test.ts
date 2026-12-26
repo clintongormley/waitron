@@ -23,7 +23,7 @@ import {
 import { observedMoveBillBody } from "./testing/move-bill-fixture.js";
 import { lineIdOf } from "./testing/adjustment-venue.js";
 import { readBillEditState } from "./bill-editing.js";
-import { tableSummary } from "./guest-visit.js";
+import { tableCodes, tableSummary } from "./guest-visit.js";
 import { randomUUID } from "node:crypto";
 import { expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
@@ -132,6 +132,16 @@ it("returns a dish to another phone after a confirmed first refusal", async () =
   );
   expect(reply).toEqual({ state: "cancelled" });
   await expect(pay(right)).resolves.toMatchObject({ created: true });
+});
+
+it("keeps the original bill visible while the phone's only dish is being paid after code replacement", async () => {
+  const { db, venue, tabId, lineId, left, pay } = await table();
+  const phoneId = await left.payer(tabId);
+  await db.update(workingOrderLines).set({ phoneId }).where(eq(workingOrderLines.id, lineId));
+  await inTx(venue, (tx) => tableCodes(tx, left.ring, true));
+  expect(await left(tabId)).toMatchObject({ billId: tabId });
+  await expect(pay(left)).resolves.toMatchObject({ created: true });
+  expect(await left(tabId)).toMatchObject({ billId: tabId });
 });
 
 it("two phones choose the same portion", async () => {

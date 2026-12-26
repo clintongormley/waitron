@@ -1,5 +1,5 @@
 import { fixturePasswordHash, fixturePinHash } from "./testing/known-secret-hashes.js";
-import { seedPersons } from "@waitron/identity/test/person-rows.js";
+import { removeBuiltInPermissionForTest, seedPersons } from "@waitron/identity/test/person-rows.js";
 import { randomUUID } from "node:crypto";
 import { asc, eq, inArray } from "drizzle-orm";
 import { Hono } from "hono";
@@ -83,6 +83,7 @@ async function provisionVenue(): Promise<TradingContext> {
         role,
       });
     }
+    await removeBuiltInPermissionForTest(tx, "manager", "menu.manage");
   });
   return {
     nodeId: nodeId(venue.nodeId),

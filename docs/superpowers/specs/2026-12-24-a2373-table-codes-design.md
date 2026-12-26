@@ -1,5 +1,9 @@
 # Table QR codes: the Dashboard screen (A2373)
 
+**26 December 2026, A2376.** See `operations-table-ordering.ts` for saving **On their own**
+and `guest-visit.ts` for access after replacement. The page reads address readiness from
+`GET /management-api/table-codes/address` separately from payment settings.
+
 Status: the owner approved the drawings on 24 December 2026, 16:11. The page's first part is built and hidden; the plan lists what waits. It replaces drawing d2 of the
 [online ordering design](2026-12-22-online-ordering-design.md) and lane K's window in A2359.
 Drawings: `~/waitron-campaign/receipts/a2373/draw/`, named `<language>-<theme>-<width>-<state>.png`.
