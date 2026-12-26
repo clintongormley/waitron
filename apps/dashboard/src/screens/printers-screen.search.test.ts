@@ -73,6 +73,17 @@ it.each([
       ?.getAttribute("description"),
   ).toBe(description);
 });
+
+it("names the printer editor in the Basque preview", async () => {
+  await mountPrinterApp({ path: path("p1") });
+  setLocale("eu-ES");
+  await expect
+    .element(
+      page.getByRole("dialog", { name: basquePrinters["printers.edit_printer"], exact: true }),
+    )
+    .toBeVisible();
+});
+
 it.each(["en-GB", "es-ES"])(
   "declarations equal mounted controls and labels in %s",
   async (locale) => {
