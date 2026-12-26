@@ -103,6 +103,7 @@ export const customerMenuPageStyles = [
       font-size: var(--wt-font-size-sm);
     }
     .detail .menu-title + button.place,
+    .detail wt-price-input,
     .order-summary + wt-input {
       margin-block-start: var(--wt-space-4);
     }
@@ -664,7 +665,7 @@ export const customerMenuPageStyles = [
     }
     :host([standalone])
       article:has(> .detail > .order-bar, > div:not([hidden]) > .table-foot > .order-bar) {
-      padding-block-end: 0;
+      padding-block-end: var(--wt-keyboard-inset, 0px);
     }
     :host([standalone]) article > div:not([hidden]):has(> .order-bar, > .table-foot > .order-bar) {
       display: flex;
@@ -676,6 +677,7 @@ export const customerMenuPageStyles = [
       display: none;
     }
     .detail .order-bar {
+      inset-block-end: var(--wt-keyboard-inset, 0px);
       padding-block-start: var(--wt-space-4);
     }
     [slot="order"] .order-line wt-button {

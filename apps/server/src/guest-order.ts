@@ -1,9 +1,10 @@
 import { refuseOverSimplifiedLimit } from "@waitron/core";
 import { groupCollectionPrices } from "./collection-grouping.js";
 import { newId, type Database, type Transaction } from "@waitron/db";
-import { readExtraSelections, readOptionSelections } from "@waitron/menu";
+import { assertQuantityPrecision, readExtraSelections, readOptionSelections } from "@waitron/menu";
 import { takesExtras } from "@waitron/menu/src/unit-extras.js";
 import {
+  guestQuantityLimit,
   allergyClashes,
   canonicalAllergens,
   type AllergenMap,
@@ -50,12 +51,7 @@ export function guestBasket(value: unknown) {
     keys.add(key);
     if (row.kind === "dish") {
       only(row, ["kind", "key", "quantity", ...pickFields]);
-      if (
-        typeof quantity !== "number" ||
-        !Number.isInteger(quantity) ||
-        quantity < 1 ||
-        quantity > 50
-      )
+      if (typeof quantity !== "number" || !Number.isFinite(quantity) || quantity <= 0)
         invalid("quantity");
       count++;
       return { key, quantity, setMenuId: null, picks: [pick(row)] };
@@ -133,6 +129,7 @@ export async function quoteGuestBasket(
   const collection = order === true;
   const { menuVersionId, expectedTotal, lines } = input;
   const courses: { courseId: string | null }[] = [];
+  let dishCount = 0;
   const staffLines: {
     name: string;
     variant: string | null;
@@ -144,7 +141,13 @@ export async function quoteGuestBasket(
   }[] = [];
   const basketLines: TabRoundLine[] = [];
   if (!offers.menus.some((m) => m.id === menuId && m.versionId === menuVersionId))
-    return { quote: refused("not_on_menu"), requested: [], staffLines: [], courses: [] };
+    return {
+      quote: refused("not_on_menu"),
+      requested: [],
+      staffLines: [],
+      dishCount: 0,
+      courses: [],
+    };
 
   async function price(lines: typeof input.lines, requested: TabRoundLine[] = [], group = false) {
     const amounts = lines.map(() => 0);
@@ -172,7 +175,20 @@ export async function quoteGuestBasket(
         if (variant?.available === false) return refused("sold_out", key);
         if ((offer.variants.length > 0 || p.variantId !== undefined) && !variant)
           return refused("choice", key);
-        if (!takesExtras(variant?.unit ?? offer.unit)) return refused("choice", key);
+        const { unit } = offer;
+        if (takesExtras(unit)) {
+          if (!Number.isInteger(quantity) || quantity > 50) invalid("quantity");
+        } else {
+          if (copy || p.extras.length || quantity > guestQuantityLimit(unit.hardwareUnit))
+            return refused("choice", key);
+          try {
+            assertQuantityPrecision(String(quantity), unit.precision, { positive: true });
+          } catch (error) {
+            if (error instanceof AppError && error.code === "quantity.invalid")
+              return refused("choice", key);
+            throw error;
+          }
+        }
         const start = declarations.length;
         declarations.push(variant ? variant.allergens : offer.allergens);
         const extras = [];
@@ -186,7 +202,8 @@ export async function quoteGuestBasket(
             if (extra?.available === false) return refused("sold_out", key);
           }
         }
-        if (requested === basketLines && order && !collection)
+        if (requested === basketLines && order && !collection) {
+          dishCount += takesExtras(unit) ? quantity : 1;
           staffLines.push({
             name: offer.name,
             variant: variant?.name ?? null,
@@ -201,6 +218,7 @@ export async function quoteGuestBasket(
             quantity,
             allergens: canonicalAllergens(declarations.slice(start)),
           });
+        }
         dishes.push({
           id: String(dishes.length),
           productId: offer.productId,
@@ -338,7 +356,7 @@ export async function quoteGuestBasket(
 
   const quote = await price(lines, basketLines, order !== undefined);
   if (!order || !quote.differences.some((d) => d.what !== "price"))
-    return { quote, requested: basketLines, staffLines, courses };
+    return { quote, requested: basketLines, staffLines, dishCount, courses };
 
   const differences: ReturnType<typeof refused>["differences"] = [];
   let remaining = lines;
@@ -359,5 +377,11 @@ export async function quoteGuestBasket(
     if (remaining.length < 1 || keys.has(null)) break;
     result = await price(remaining, [], true);
   }
-  return { quote: { ...result, differences }, requested: [], staffLines: [], courses: [] };
+  return {
+    quote: { ...result, differences },
+    requested: [],
+    staffLines: [],
+    dishCount: 0,
+    courses: [],
+  };
 }

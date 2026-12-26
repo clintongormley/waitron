@@ -1,11 +1,15 @@
+import { cutLabel, cutButton, removeCut, amountField, type DishDraft } from "./guest-amount.js";
 import {
   basketKey,
   lineFor,
+  currentLine,
+  dishPrompt,
   savedPicks,
   orderable,
   restoreBasket,
   type DishEntry,
   type SavedEntry,
+  type BasketLine,
 } from "./customer-menu-basket.js";
 import {
   collectionValue,
@@ -30,7 +34,7 @@ import * as checks from "./customer-menu-page-basket.js";
 import { findSet, SetSelection, type GuestSet } from "./guest-set-menu.js";
 import { countedName, courseLabel, choiceRadio, choiceControls } from "./customer-menu-dish.js";
 import { choiceCaution, extraCaution } from "./customer-menu-filters.js";
-import { defaults, pickKey, type Picks, type Group } from "./guest-modifiers.js";
+import { defaults, availability, jump, type Picks } from "./guest-modifiers.js";
 import {
   decimal,
   decimalToCents,
@@ -52,9 +56,10 @@ type Dish = Extract<GuestMember, { kind: "product" }>;
 
 export class GuestBasket {
   readonly #counts = new Map<string, DishEntry | SetSelection>();
+  isEmpty = () => !this.#counts.size;
   #nextSet = 0;
   #selection?: SetSelection;
-  #draft?: { dish: Dish; picks: Picks; count: number };
+  #draft?: DishDraft;
   #editing?: string;
   #inOrder = false;
   constructor(
@@ -248,7 +253,7 @@ export class GuestBasket {
       this.#editing = undefined;
     }
     this.#save();
-    this.refresh(this.#counts.size === 0);
+    this.refresh(this.isEmpty());
   }
 
   #party = new TableParty();
@@ -279,51 +284,9 @@ export class GuestBasket {
       if (!this.#check?.lines?.length) this.#check = undefined;
       if (collectionAt !== undefined) this.#rejected.clear();
     }
-    const soldOut = (item: { productId?: string; variantId?: string | null }) =>
-      !!menu.ordering!.soldOut?.some((id) => id === item.productId || id === item.variantId);
-    const labelSoldOut = (id: string) => !!menu.ordering!.soldOutLabels?.includes(id);
-    const exhausted = (groups: Group[]) =>
-      groups.some((group) =>
-        group.kind === "options"
-          ? group.labelIds?.every(labelSoldOut)
-          : group.items.reduce(
-              (n, item) => n + (soldOut(item) ? 0 : (item.maxQuantity ?? Infinity)),
-              0,
-            ) < (group.minPicks ?? 0),
-      );
-    const dishSoldOut = (dish: Dish) =>
-      soldOut(dish) ||
-      (dish.variants.length > 0 && dish.variants.every(soldOut)) ||
-      exhausted(dish.modifiers);
-    const unavailable = (groups: Group[], picks: Picks, clear = false) => {
-      const names: string[] = [];
-      for (const group of groups) {
-        if (group.kind === "options") {
-          const id = group.listId!;
-          if (picks.answers[id] && labelSoldOut(picks.answers[id])) {
-            names.push(group.labels[group.labelIds!.indexOf(picks.answers[id])]!);
-            if (clear) delete picks.answers[id];
-          }
-        } else
-          for (const item of group.items) {
-            const key = pickKey(group, item.productId!);
-            if (picks.extras[key] && soldOut(item)) {
-              names.push(item.name);
-              if (clear) delete picks.extras[key];
-            }
-          }
-      }
-      return names;
-    };
+    const { soldOut, labelSoldOut, exhausted, dishSoldOut, unavailable } = availability(menu);
     const unavailableLines = new Map<string, string[]>();
-    const lines: {
-      id: string;
-      selection: object;
-      dish: Dish | GuestSet;
-      count: number;
-      description: string;
-      amount: ReturnType<typeof sumDecimals>;
-    }[] = [];
+    const lines: BasketLine[] = [];
     const last =
       collectionAt !== undefined && !closed && !this.#counts.size && !this.#removed
         ? this.#last
@@ -360,14 +323,18 @@ export class GuestBasket {
         }
       } else {
         const dish = findGuestDish(menu.members, (d) => d.menuItemId === entry.offer);
-        const current = dish && orderable(dish) && lineFor(dish, entry.picks, entry.count);
-        if (dish && current && !current.missing && current.id === id) {
-          lines.push(current);
+        const current = dish && currentLine(dish, entry, id);
+        if (dish && current) {
           const names = unavailable(dish.modifiers, entry.picks);
           const variant = dish.variants.find((v) => v.variantId === entry.picks.variant);
           if (variant && soldOut(variant)) names.push(variant.name);
           if (names.length)
             current.description = current.names.filter((name) => !names.includes(name)).join(", ");
+          lines.push(
+            entry.unitId
+              ? { ...current, count: 1, cut: cutLabel(dish, entry, language).name }
+              : current,
+          );
           if (soldOut(dish) || names.length) unavailableLines.set(id, names);
         }
       }
@@ -491,6 +458,21 @@ export class GuestBasket {
       const inOrder = lineId !== undefined;
       const id = dish.kind === "set_menu" ? lineId! : (lineId ?? dish.menuItemId!);
       const count = dish.kind === "set_menu" ? 1 : this.#counts.get(id)?.count;
+      const entry = this.#counts.get(id);
+      if (dish.kind === "product" && entry && !(entry instanceof SetSelection) && entry.unitId) {
+        return cutButton(
+          dish,
+          entry,
+          language,
+          name,
+          closed || unavailableLines.has(id) ? text.removeDish : undefined,
+          (event, draft) => {
+            this.#draft = { ...draft, id };
+            openDish(dish, event);
+          },
+          () => this.#set(id, 0),
+        );
+      }
       if (count && id === this.#editing && inOrder === this.#inOrder)
         return html`<span class="adjust"
           >${stepper(
@@ -514,7 +496,7 @@ export class GuestBasket {
           if (
             !inOrder &&
             dish.kind === "product" &&
-            (dish.variants.length || dish.modifiers.length)
+            (dish.measure || dish.variants.length || dish.modifiers.length)
           )
             return openDish(dish, event);
           this.#inOrder = inOrder;
@@ -529,13 +511,6 @@ export class GuestBasket {
       >`;
     };
     const radio = choiceRadio(this.refresh);
-    const jump = (event: MouseEvent) => {
-      const group = (event.currentTarget as HTMLElement)
-        .closest(".detail")!
-        .querySelector<HTMLElement>(".choices[tabindex]")!;
-      group.focus({ preventScroll: true });
-      group.scrollIntoView({ block: "center" });
-    };
     const controls = choiceControls(words, radio, stepper, soldOut, labelSoldOut, this.refresh);
     type SetChoice = GuestSet["lines"][number]["choices"][number];
     const choiceSoldOut = (item: SetChoice) => soldOut(item) || exhausted(item.modifiers ?? []);
@@ -690,20 +665,24 @@ export class GuestBasket {
         unavailable(dish.modifiers, picks, true);
         if (soldOut({ variantId: picks.variant })) delete picks.variant;
       }
-      const line = lineFor(dish, picks, draft.count);
+      const pending = editLocked(edit);
+      const measured = amountField(draft, language, text, this.refresh, edit?.quantity, pending);
+      const count = measured?.value ?? draft.count;
+      const line = lineFor(dish, picks, count);
       const price =
         edit &&
         editPrice(
           edit,
           line.selection,
-          draft.count,
+          count,
           decimalToCents(line.amount) -
-            decimalToCents(lineFor(dish, savedPicks(edit), draft.count).amount),
+            decimalToCents(lineFor(dish, savedPicks(edit), count).amount),
         );
       if (price) line.amount = price.amount;
+      const revised = !!price?.revised && !measured?.prompt;
+      const editTotal = measured?.prompt ? "\u00a0" : money(line.amount);
       const current = this.#counts.get(line.id)?.count ?? 0;
       const remaining = edit?.quantity ?? menu.ordering!.maxQuantity - current;
-      const pending = editLocked(edit);
       const submit = (change: DishRequest["change"]) => {
         if (!edit || pending) return;
         edit.result = "pending";
@@ -713,26 +692,21 @@ export class GuestBasket {
       };
       const missingVariant = dish.variants.length > 0 && !picks.variant;
       const blocked = line.excess !== undefined || (!line.missing && draft.count > remaining);
-      const prompt = missingVariant
-        ? text["modifier.rule_one"]
-        : line.excess !== undefined
-          ? text.maximumDish!.replace("{count}", String(line.excess))
-          : line.missing
-            ? line.missing.name.trimEnd().endsWith("?")
-              ? line.missing.name
-              : text.chooseDish!.replace("{dish}", line.missing.name)
-            : draft.count > remaining
-              ? text.maximumDish!.replace("{count}", String(menu.ordering!.maxQuantity))
-              : undefined;
+      const prompt =
+        measured?.prompt ??
+        dishPrompt(text, line, missingVariant, draft.count, remaining, menu.ordering!.maxQuantity);
       const setCount = (n: number) => {
         draft.count = n;
         this.refresh();
       };
-      const counter = stepper(line.id, dish.name, draft.count, setCount, 1, remaining, pending);
+      const counter = measured
+        ? undefined
+        : stepper(line.id, dish.name, draft.count, setCount, 1, remaining, pending);
       return {
+        field: measured?.field,
         warning: edit && table && editWarning(edit, table, dish.name, text, this.refresh),
         courses: courseChoices(edit, radio, text, language),
-        editTotal: price && money(price.amount),
+        editTotal: price && editTotal,
         missingVariant,
         missing: line.missing,
         variant: (item: Dish["variants"][number]) =>
@@ -750,14 +724,26 @@ export class GuestBasket {
           edit?.result === "retry"
             ? edit.progress?.notice(text)
             : html`<wt-foot-button-bar class="order-bar" layout="row" lang=${language}>
-                ${edit ? editControls(edit, text, counter, money(line.amount), !!price?.revised, () => submit({ kind: "cancel" })) : counter}
+                ${
+                  edit
+                    ? editControls(edit, text, counter, editTotal, revised, () =>
+                        submit({ kind: "cancel" }),
+                      )
+                    : measured
+                      ? removeCut(draft, text, (id) => {
+                          this.#set(id, 0);
+                          close();
+                        })
+                      : counter
+                }
                 <wt-button
                   variant="primary"
                   aria-label=${edit && !prompt ? text.save + " " + money(line.amount) : nothing}
                   ?loading=${edit?.progress?.busy && edit.progress.request.change.kind === "edit"}
-                  ?disabled=${blocked || pending || decimalToCents(line.amount) < (edit?.minimumCents ?? 0)}
+                  ?disabled=${measured?.invalid || blocked || pending || decimalToCents(line.amount) < (edit?.minimumCents ?? 0)}
                   @click=${(event: MouseEvent) => {
                     if (blocked) return;
+                    if (measured && !measured.value) return measured.focus(event);
                     if (missingVariant || line.missing) {
                       jump(event);
                       return;
@@ -765,17 +751,27 @@ export class GuestBasket {
                     if (edit)
                       return submit({
                         kind: "edit",
-                        quantity: draft.count,
+                        quantity: count,
                         options: line.selection.options,
                         extras: line.selection.extras,
                         expectedPrice: line.amount,
                         courseId: edit?.selectedCourse ?? null,
                       });
-                    this.#set(line.id, current + draft.count, dish.menuItemId, picks);
+                    if (measured) {
+                      this.#counts.set(draft.id ?? crypto.randomUUID(), {
+                        offer: dish.menuItemId!,
+                        picks,
+                        count: measured.value!,
+                        unitId: measured.unitId,
+                      });
+                      this.#save();
+                      this.refresh();
+                    } else this.#set(line.id, current + draft.count, dish.menuItemId, picks);
+
                     this.#draft = undefined;
                     close();
                   }}
-                  >${prompt ?? (edit ? text.save : html`<span class="order-summary"><span>${text.add}</span> <span>${money(line.amount)}</span></span>`)}</wt-button
+                  >${prompt ?? (edit ? text.save : html`<span class="order-summary"><span>${draft.id ? text.save : text.add}</span> <span>${money(line.amount)}</span></span>`)}</wt-button
                 >
               </wt-foot-button-bar>`,
       };
@@ -817,7 +813,7 @@ export class GuestBasket {
           if (target) {
             const rows = availableLines.map((line) => {
               const { count, dish, description } = line;
-              return { count, name: dish.name, description, price: price(line) };
+              return { count, name: line.cut ?? dish.name, description, price: price(line) };
             });
             if (
               !saveCollectionValue(
@@ -858,8 +854,8 @@ export class GuestBasket {
                       entry: entry instanceof SetSelection ? { picks: entry.picks } : entry,
                     } satisfies checks.SubmittedRow;
                   }),
-                  dishes: availableLines.map(({ count, dish, description }) =>
-                    [countedName(count, dish), description].filter(Boolean).join(" · "),
+                  dishes: availableLines.map(({ count, dish, description, cut }) =>
+                    [cut ?? countedName(count, dish), description].filter(Boolean).join(" · "),
                   ),
                 }),
               )
@@ -904,7 +900,7 @@ export class GuestBasket {
               <span
                 ><strong>${text.orderAgain}</strong
                 ><span class="description"
-                  >${repeat.map(({ count, dish }) => countedName(count, dish)).join(", ")}</span
+                  >${repeat.map(({ count, dish, cut }) => cut ?? countedName(count, dish)).join(", ")}</span
                 ></span
               >
               <strong class="set-price"
@@ -957,7 +953,7 @@ export class GuestBasket {
             const missing = unavailableLines.get(id);
             return html`<div class="order-line basket-line" ?data-sold-out=${!!missing}>
               <span
-                >${this.sending ? countedName(line.count, dish) : dish.name}${description ? html`<span class="description">${description}</span>` : nothing}
+                >${this.sending ? (line.cut ?? countedName(line.count, dish)) : dish.name}${description ? html`<span class="description">${description}</span>` : nothing}
                 ${missing?.length ? html`<span class="description">${[...new Set(missing)].join(", ")}: ${text.soldOut}</span>` : nothing}</span
               >${this.sending ? nothing : control(dish, id, description)}${missing ? html`<strong class="line-price" lang=${language}>${text.soldOut}</strong>` : html`<span class="line-price">${money(price(line))}</span>`}
               ${missing && result?.key === String(i) ? html`<span class="order-announcement" role="status">${dish.name}: ${text.soldOut}</span>` : nothing}

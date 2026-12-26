@@ -1,6 +1,11 @@
 import { choiceCaution, type extraCaution } from "./customer-menu-filters.js";
 import { html as staticHtml, type StaticValue } from "lit/static-html.js";
-import type { GuestDeclarations, guestMenuWords } from "@waitron/shared";
+import {
+  ALLERGEN_CODES,
+  DIETARY_LABELS,
+  type GuestDeclarations,
+  type guestMenuWords,
+} from "@waitron/shared";
 import { html, nothing, type TemplateResult } from "lit";
 import { allergenLabels, declarationLabels } from "./customer-menu-dish.js";
 type Words = ReturnType<typeof guestMenuWords>;
@@ -102,4 +107,15 @@ export function detailDeclarations(
         </div>
       </div>`
     : nothing;
+}
+
+export function legend(tag: StaticValue, { language, text }: Words) {
+  const key = (codes: readonly string[], prefix: string) =>
+    html` <ul class="key">
+      ${codes.map((code) => html`<li><wt-icon name=${`${prefix}-${code}`}></wt-icon>${text[code]}</li>`)}
+    </ul>`;
+  return html`<footer lang=${language}>
+    ${subheading(tag, text.key!)} ${key(ALLERGEN_CODES, "allergen")} ${subheading(tag, text.diet!)}
+    ${key(DIETARY_LABELS, "diet")}
+  </footer>`;
 }

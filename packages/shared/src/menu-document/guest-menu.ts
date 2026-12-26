@@ -15,6 +15,13 @@ export interface GuestDeclarations {
   allergens: ProductAllergens | null;
   dietary: DietaryLabel[];
 }
+type GuestMeasure = Pick<FrozenOffer["unit"], "id" | "precision" | "hardwareUnit">;
+
+function measurement(unit: FrozenOffer["unit"]) {
+  const { id, precision, hardwareUnit } = unit;
+  return takesExtras(unit) ? {} : { measure: { id, precision, hardwareUnit } };
+}
+
 export interface GuestChoice extends GuestDeclarations {
   name: string;
   price: string;
@@ -74,6 +81,7 @@ export type GuestMember =
       menuItemId?: string;
       productId?: string;
       counted?: boolean;
+      measure?: GuestMeasure;
       name: string;
       description: string;
       image: string | null;
@@ -373,6 +381,7 @@ export function publicGuestMenu(
             menuItemId: member.menuItemId,
             productId: member.productId,
             counted: takesExtras(offer.unit),
+            ...measurement(offer.unit),
           }),
           name: text(offer.customerName, offer.name),
           description: text(offer.description, null),

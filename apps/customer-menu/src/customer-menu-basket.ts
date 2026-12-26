@@ -1,15 +1,27 @@
 import type { DishEdit } from "./guest-dish.js";
+import { assertQuantityPrecision } from "@waitron/menu/src/unit-validation.js";
 import {
   findGuestDish,
   grossOf,
+  guestQuantityLimit,
   sumDecimals,
   type GuestMember,
   type PublicGuestMenu,
 } from "@waitron/shared";
-import { findSet, SetSelection } from "./guest-set-menu.js";
+import { findSet, SetSelection, type GuestSet } from "./guest-set-menu.js";
 import { evaluate, type Picks } from "./guest-modifiers.js";
 
 type Dish = Extract<GuestMember, { kind: "product" }>;
+
+export type BasketLine = {
+  id: string;
+  cut?: string;
+  selection: object;
+  dish: Dish | GuestSet;
+  count: number;
+  description: string;
+  amount: ReturnType<typeof sumDecimals>;
+};
 
 export function lineFor(dish: Dish, picks: Picks, count: number) {
   const variant = dish.variants.find((v) => v.variantId === picks.variant);
@@ -25,6 +37,7 @@ export function lineFor(dish: Dish, picks: Picks, count: number) {
       ? JSON.stringify([dish.menuItemId, picks.variant, options, extras])
       : dish.menuItemId!;
   return {
+    unitId: dish.measure?.id,
     selection: {
       kind: "dish",
       quantity: count,
@@ -47,14 +60,32 @@ export function lineFor(dish: Dish, picks: Picks, count: number) {
 export function orderable(dish: Dish) {
   return (
     dish.menuItemId &&
-    dish.counted &&
+    (dish.counted || dish.measure) &&
     dish.variants.every((v) => v.variantId) &&
     dish.modifiers.every((g) => g.listId)
   );
 }
 
-export type DishEntry = { offer: string; count: number; picks: Picks };
+export type DishEntry = { offer: string; count: number; unitId?: string; picks: Picks };
 export type SavedEntry = DishEntry | { set: string; picks: SetSelection["picks"] };
+
+export function currentLine(dish: Dish, entry: DishEntry, id: string) {
+  if (!orderable(dish)) return;
+  const line = lineFor(dish, entry.picks, entry.count);
+  if (line.missing || line.unitId !== entry.unitId || (!entry.unitId && line.id !== id)) return;
+  line.id = id;
+  return line;
+}
+
+export function validAmount(count: number, measure: NonNullable<Dish["measure"]>) {
+  if (typeof count !== "number" || count > guestQuantityLimit(measure.hardwareUnit)) return false;
+  try {
+    assertQuantityPrecision(String(count), measure.precision, { positive: true });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export function restoreBasket(
   menu: PublicGuestMenu,
@@ -74,20 +105,25 @@ export function restoreBasket(
       }
     } else {
       const dish = findGuestDish(menu.members, (item) => item.menuItemId === entry.offer);
+      if (!dish) continue;
+      const variant = dish.variants.find((v) => v.variantId === entry.picks.variant);
+      const { measure } = dish;
+      if (entry.unitId !== measure?.id) continue;
       if (
-        dish &&
-        (!repeating ||
-          (orderable(dish) &&
-            (dish.variants.length
-              ? dish.variants.some((v) => v.variantId === entry.picks.variant)
-              : !entry.picks.variant))) &&
-        Number.isInteger(entry.count) &&
-        entry.count > 0 &&
-        entry.count <= menu.ordering!.maxQuantity
+        repeating &&
+        (!orderable(dish) || (dish.variants.length ? !variant : entry.picks.variant))
+      )
+        continue;
+      if (
+        measure
+          ? validAmount(entry.count, measure)
+          : Number.isInteger(entry.count) &&
+            entry.count > 0 &&
+            entry.count <= menu.ordering!.maxQuantity
       ) {
         const line = lineFor(dish, entry.picks, entry.count);
         if (!line.missing && (!repeating || line.excess === undefined)) {
-          counts.set(line.id, entry);
+          counts.set(measure ? crypto.randomUUID() : line.id, entry);
         }
       }
     }
@@ -107,4 +143,25 @@ export function savedPicks(edit: DishEdit): Picks {
 
 export function basketKey(edition: string) {
   return JSON.stringify(["guest-basket", location.pathname.split("/dish/")[0], edition]);
+}
+
+export function dishPrompt(
+  text: Record<string, string>,
+  line: ReturnType<typeof lineFor>,
+  missingVariant: boolean,
+  count: number,
+  remaining: number,
+  maximum: number,
+) {
+  return missingVariant
+    ? text["modifier.rule_one"]
+    : line.excess !== undefined
+      ? text.maximumDish!.replace("{count}", String(line.excess))
+      : line.missing
+        ? line.missing.name.trimEnd().endsWith("?")
+          ? line.missing.name
+          : text.chooseDish!.replace("{dish}", line.missing.name)
+        : count > remaining
+          ? text.maximumDish!.replace("{count}", String(maximum))
+          : undefined;
 }

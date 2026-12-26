@@ -3,6 +3,7 @@ import { billSheet } from "./guest-bill-choice.js";
 import { orderBill } from "./guest-first-order.js";
 import { formMessage } from "@waitron/ui-core/components/wt-form-actions";
 import {
+  legend,
   subheading,
   detailDeclarations,
   declarations,
@@ -234,7 +235,7 @@ function detailContent(
             </ul>`
         : nothing
     }
-    ${modifierRows(member.modifiers, choices)}
+    ${choices?.field} ${modifierRows(member.modifiers, choices)}
     ${choices?.courses ? html`${subheading(tag, words.text.bringWith!, words.language)}${choices.courses}` : nothing}
     ${detailDeclarations(tag, words.text.allergens!, [...allergens, ...extraAllergens(member.modifiers)], words.language)}
     ${detailDeclarations(tag, words.text.diet!, diets, words.language)}
@@ -242,17 +243,6 @@ function detailContent(
       ${words.text.askAboutAllergens}
     </p>
   `;
-}
-
-function legend(tag: StaticValue, { language, text }: Words) {
-  const key = (codes: readonly string[], prefix: string) =>
-    html` <ul class="key">
-      ${codes.map((code) => html`<li><wt-icon name=${`${prefix}-${code}`}></wt-icon>${text[code]}</li>`)}
-    </ul>`;
-  return html`<footer lang=${language}>
-    ${subheading(tag, text.key!)} ${key(ALLERGEN_CODES, "allergen")} ${subheading(tag, text.diet!)}
-    ${key(DIETARY_LABELS, "diet")}
-  </footer>`;
 }
 
 @customElement("customer-menu-page")
@@ -431,6 +421,7 @@ export class CustomerMenuPage extends LitElement {
     if (this.sendingCollection) return;
     const path = location.pathname + (this.publicMenuPath?.includes("#") ? location.hash : "");
     const prefix = `${this.publicMenuPath}/dish/`;
+    const basket = history.state?.customerMenuBasket;
     if (path.startsWith(prefix) && this.menu) {
       const dishId = path.slice(prefix.length);
       const dish = findGuestDish(this.menu.members, (item) => item.dishId === dishId);
@@ -441,6 +432,10 @@ export class CustomerMenuPage extends LitElement {
       }
       history.replaceState(null, "", this.publicMenuPath);
       void this.#closeDetail();
+    } else if (basket && this.menu && this.detail?.member.kind === "product") {
+      if (this.#basket?.isEmpty()) return history.back();
+      const { text } = guestMenuWords(this.menu.language, this.defaultLanguage);
+      void this.#showDetail({ kind: "basket", name: text.yourOrder! });
     } else if (this.detail) void this.#closeDetail(this.detail);
   };
 
@@ -450,7 +445,8 @@ export class CustomerMenuPage extends LitElement {
       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
         return;
       event.preventDefault();
-      history.pushState({ customerMenuDish: path }, "", path);
+      const fromOrder = history.state?.customerMenuBasket;
+      history.pushState({ customerMenuDish: path, fromOrder }, "", path);
       this.#dishOpener = button;
     } else if (this.publicMenuPath && this.edit) {
       history.pushState({ customerMenuEdit: true }, "");
@@ -609,7 +605,7 @@ export class CustomerMenuPage extends LitElement {
     if (guest.showNoticeAtTop(this, changed)) this.#scroller()?.scrollTo(0, 0);
     const root = this.renderRoot.querySelector<HTMLElement>("article");
     if (root && !root.hasAttribute("data-wt-theme-root")) applyTokens(root);
-    if (root && this.billDraft !== undefined)
+    if (root && (this.billDraft !== undefined || root.querySelector(".detail wt-price-input")))
       this.#stopKeyboard ??= watchKeyboardInsets(window, root);
     else if (this.#stopKeyboard) {
       this.#stopKeyboard();
@@ -830,7 +826,7 @@ export class CustomerMenuPage extends LitElement {
                     ${member.description ? html`<p class="description">${member.description}</p>` : nothing}
                     ${hasCautionedChoice(member, this.excluded) ? html`<p class="description" lang=${words.language}>${words.text.checkChoices}</p>` : nothing}
                     <p class="price">${dishPrice(member, menu.language)}</p>
-                    ${dishWarning(words, soldOut, basket && member.counted === false)}
+                    ${dishWarning(words, soldOut, basket && member.counted === false && !member.measure)}
                   </div>
                   ${onPhoto ? nothing : control}
                 </div>
@@ -851,6 +847,8 @@ export class CustomerMenuPage extends LitElement {
           }
         })}
       </div>`;
+    const fromOrder = history.state?.fromOrder;
+    const back = this.edit ? words.text.ourOrder : fromOrder ? words.text.yourOrder : undefined;
     const choices = basket?.detail(
       detail?.member.kind === "product" ? detail.member : undefined,
       this.excluded,
@@ -951,9 +949,9 @@ export class CustomerMenuPage extends LitElement {
                     variant=${detailImage ? "secondary" : "ghost"}
                     icon="chevron-left"
                     lang=${words.language}
-                    aria-label=${this.edit ? words.text.ourOrder! : words.text.backToMenu!}
+                    aria-label=${back ?? words.text.backToMenu!}
                     @click=${() => this.#returnToMenu(detail)}
-                    >${this.edit ? words.text.ourOrder : words.text.menu}</wt-button
+                    >${back ?? words.text.menu}</wt-button
                   >
                   ${
                     detail.member.kind === "product" && detail.member.dishId
@@ -964,7 +962,7 @@ export class CustomerMenuPage extends LitElement {
                 ${detailImage ? html`<img src=${detailImage} alt="" />` : nothing}
               </div>
               ${staticHtml`<${titleTag} class="menu-title" tabindex="-1">${detail.member.name}</${titleTag}>`}
-              ${detail.member.kind === "basket" ? html`${place}${notice}${order?.order}${placeCard.timeFoot(this, words)}` : html`${this.orderState === "closed" ? place : nothing}${notice}${detailContent(subtitleTag, detail.member, words, menu.language, this.excluded, filtered, choices, dishWarning(words, detailSoldOut, basket && detail.member.kind === "product" && detail.member.counted === false), setChoices)}${this.#reportLink(words, detail.member)}`}
+              ${detail.member.kind === "basket" ? html`${place}${notice}${order?.order}${placeCard.timeFoot(this, words)}` : html`${this.orderState === "closed" ? place : nothing}${notice}${detailContent(subtitleTag, detail.member, words, menu.language, this.excluded, filtered, choices, dishWarning(words, detailSoldOut, basket && detail.member.kind === "product" && detail.member.counted === false && !detail.member.measure), setChoices)}${this.#reportLink(words, detail.member)}`}
               ${choices?.foot ?? setChoices?.foot}${choices?.warning}
             </div>`
           : nothing

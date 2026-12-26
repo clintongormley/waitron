@@ -101,6 +101,9 @@ dun quilogramo ou dun litro, por exemplo 250 ml, e quilogramos ou litros a parti
 1,25 kg. Debaixo dun prato que se vende nunha das unidades integradas de
 Waitron imprímese o prezo por unidade, por exemplo 90,00 € / kg. Un produto que introduces por cantidade non admite extras.
 
+Nos pedidos para recoller e na mesa, prepara cada corte por separado. A 90 €/kg, o cliente
+escribe 200 para pedir 200 g e ve 18 € antes de engadilos. Dous cortes iguais aparecen en dúas liñas.
+
 Se cambias o nome dunha das túas propias unidades que usa un extra, na vista previa da carta verás o nome anterior
 e o novo aínda que non cambie a abreviatura. Se a etiqueta visible e os decimais seguen iguais,
 a vista previa indica que cambiaron os datos da unidade. Publica a carta para usalos nos novos pedidos.

@@ -1,6 +1,12 @@
 import { validateOptionSelections } from "@waitron/menu/src/option-contract.js";
 import { validateExtraSelections } from "@waitron/menu/src/extra-contract.js";
-import { AppError, formatNameWithQuantity, grossOf, type GuestMember } from "@waitron/shared";
+import {
+  AppError,
+  formatNameWithQuantity,
+  grossOf,
+  type PublicGuestMenu,
+  type GuestMember,
+} from "@waitron/shared";
 type Dish = Extract<GuestMember, { kind: "product" }>;
 export type Group = Dish["modifiers"][number];
 export type Picks = {
@@ -88,3 +94,51 @@ export function evaluate(groups: Group[], picks: Picks, count = 1) {
   }
   return { names, amounts, options, extras, missing, excess };
 }
+
+export function availability(menu: PublicGuestMenu) {
+  const soldOut = (item: { productId?: string; variantId?: string | null }) =>
+    !!menu.ordering!.soldOut?.some((id) => id === item.productId || id === item.variantId);
+  const labelSoldOut = (id: string) => !!menu.ordering!.soldOutLabels?.includes(id);
+  const exhausted = (groups: Group[]) =>
+    groups.some((group) =>
+      group.kind === "options"
+        ? group.labelIds?.every(labelSoldOut)
+        : group.items.reduce(
+            (n, item) => n + (soldOut(item) ? 0 : (item.maxQuantity ?? Infinity)),
+            0,
+          ) < (group.minPicks ?? 0),
+    );
+  const dishSoldOut = (dish: Dish) =>
+    soldOut(dish) ||
+    (dish.variants.length > 0 && dish.variants.every(soldOut)) ||
+    exhausted(dish.modifiers);
+  const unavailable = (groups: Group[], picks: Picks, clear = false) => {
+    const names: string[] = [];
+    for (const group of groups) {
+      if (group.kind === "options") {
+        const id = group.listId!;
+        if (picks.answers[id] && labelSoldOut(picks.answers[id])) {
+          names.push(group.labels[group.labelIds!.indexOf(picks.answers[id])]!);
+          if (clear) delete picks.answers[id];
+        }
+      } else
+        for (const item of group.items) {
+          const key = pickKey(group, item.productId!);
+          if (picks.extras[key] && soldOut(item)) {
+            names.push(item.name);
+            if (clear) delete picks.extras[key];
+          }
+        }
+    }
+    return names;
+  };
+  return { soldOut, labelSoldOut, exhausted, dishSoldOut, unavailable };
+}
+
+export const jump = (event: MouseEvent) => {
+  const group = (event.currentTarget as HTMLElement)
+    .closest(".detail")!
+    .querySelector<HTMLElement>(".choices[tabindex]")!;
+  group.focus({ preventScroll: true });
+  group.scrollIntoView({ block: "center" });
+};

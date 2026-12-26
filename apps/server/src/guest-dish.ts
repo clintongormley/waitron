@@ -114,8 +114,8 @@ export function changeGuestDish(
             const { quantity, expectedPrice } = change;
             if (
               typeof quantity !== "number" ||
-              !Number.isInteger(quantity) ||
-              quantity < 1 ||
+              !Number.isFinite(quantity) ||
+              quantity <= 0 ||
               quantity > dish.quantity
             )
               invalid("quantity");
@@ -182,12 +182,14 @@ export function changeGuestDish(
             const order = await readEditableOrder(tx, billId);
             const parent = order.parents.find((p) => p.id === lineId);
             if (!parent) refuse(409, "dish.gone", {});
+            if (parent.unitPrecision === null && !Number.isInteger(quantity)) invalid("quantity");
             const sending = now &&
               waiting && { groupId: parent.groupId!, workingOrderId: billId, lineIds: [lineId] };
             // Once, before the choices change: the ticket that sends the dish carries the final ones.
             if (sending) await takeOffHoldPaper(tx, deps.cfg, partyId!, sending);
             const refuseChoice = (error: unknown): never => {
               if (error instanceof AppError) {
+                if (error.code === "quantity.invalid") invalid("quantity");
                 if (error.code === "bill.below_advances") refuse(409, "bill.covered", {});
                 if (error.code === "allergy.unanswered") refuse(409, "dish.change_failed", {});
                 const difference = guestChoiceDifference(error, lineId);

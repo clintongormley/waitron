@@ -106,6 +106,7 @@ export async function collectionOrderView<Payment>(
   const [owing] = order.cancelledAt ? collectionRefundsOwed(tx, orderId) : [];
   const refundDeclined = owing?.returned === null ? await collectionContact(tx, orderId) : null;
   const { doc } = await readVenueSettings(tx);
+  const guest = await readGuestLanguage(tx, language);
   return {
     version: 1,
     at: now.toISOString(),
@@ -120,11 +121,15 @@ export async function collectionOrderView<Payment>(
             : await kitchenProgress(tx, orderId, order.readyAt, now),
         }
       : {}),
-    dishes: (await readDishes(tx, orderId, { language })).map(
-      ({ name, choices, quantity, cents }) => ({
+    dishes: (await readDishes(tx, orderId, guest)).map(
+      ({ name, choices, quantity, cents, unit }) => ({
         name,
         choices: choices.map(choiceText),
         quantity,
+        ...(unit.unitName && {
+          unit: resolveSnapshotText(unit.unitName, guest.locale, guest.fallback),
+          hardwareUnit: unit.hardwareUnit,
+        }),
         price: centsToDecimal(cents),
       }),
     ),
@@ -212,12 +217,13 @@ const staffLineNames: LineNames = (line, extras) => ({
   extras: extras.map(staffPresentationName),
 });
 
+type GuestLanguage = Awaited<ReturnType<typeof readGuestLanguage>>;
+
 async function guestNamesOf(
   tx: Transaction,
   lines: readonly Line[],
-  language: string | undefined,
+  guest: GuestLanguage,
 ): Promise<LineNames> {
-  const guest = await readGuestLanguage(tx, language);
   const documents = await readRecordedDocuments(
     tx,
     lines.flatMap((line) => line.menuVersionId ?? line.setMenuVersionId ?? []),
@@ -251,18 +257,13 @@ async function guestNamesOf(
   };
 }
 
-async function readDishes(
-  tx: Transaction,
-  orderId: string,
-  reader: "staff" | { language: string | undefined },
-) {
+async function readDishes(tx: Transaction, orderId: string, reader: "staff" | GuestLanguage) {
   const lines = await tx
     .select()
     .from(workingOrderLines)
     .where(eq(workingOrderLines.workingOrderId, orderId))
     .orderBy(workingOrderLines.lineNo);
-  const namesOf =
-    reader === "staff" ? staffLineNames : await guestNamesOf(tx, lines, reader.language);
+  const namesOf = reader === "staff" ? staffLineNames : await guestNamesOf(tx, lines, reader);
   const read = (line: Line): Dish => {
     const { id, quantity } = line;
     const extras = lines.filter((part) => part.parentLineId === id);
@@ -303,10 +304,11 @@ async function readDishes(
   for (const line of lines) {
     if (line.parentLineId || line.setMenuLineId) continue;
     const dish = read(line);
-    const key =
-      reader !== "staff"
+    const key = dish.unit.unitName
+      ? line.id
+      : reader !== "staff"
         ? keyOf(line)
-        : JSON.stringify([dish.name, dish.choices, dish.unit.unitName ? line.id : null]);
+        : JSON.stringify([dish.name, dish.choices]);
     const same = dishes.get(key);
     if (same) {
       same.quantity += dish.quantity;

@@ -2135,7 +2135,7 @@ it("shows the paid order in venue time when payment clears after returning", asy
                 number: 24,
                 readyAt: "2026-12-23T12:00:00Z",
                 venue: { name: "Cafe", address: "12 Hill & Park" },
-                dishes: [{ quantity: 2 }, { quantity: 1 }],
+                dishes: [{ quantity: 2 }, { quantity: 0.2, unit: "kg" }],
                 paid: "23.00",
               }
             : {
@@ -3802,6 +3802,8 @@ it("keeps the unpaid refund on the menu when the newer order expires", async () 
 });
 
 const sharedEdits = [
+  ["1.60", ""],
+  ["3.74", ""],
   ["13.00", "", "main"],
   ["13.00", "", "none"],
   ["13.00", "", "last"],
@@ -3822,7 +3824,9 @@ const sharedEdits = [
   ["13.00", "option"],
 ] as const;
 it.each(sharedEdits)("edits a shared dish %s %s %s", async (owed, sold, initial = undefined) => {
-  const single = owed.startsWith("7.");
+  const rounded = owed === "3.74";
+  const weighed = rounded || owed === "1.60";
+  const single = weighed || owed.startsWith("7.");
   const extras =
     sold === "egg" ? [{ listId: "side", picks: [{ productId: "egg", quantity: 1 }] }] : [];
   const code = crypto.randomUUID();
@@ -3835,7 +3839,11 @@ it.each(sharedEdits)("edits a shared dish %s %s %s", async (owed, sold, initial 
   });
   const dish = {
     ...shareableDish,
-    counted: true,
+    counted: !weighed,
+    ...(weighed && {
+      unit: "kg",
+      measure: { id: "mass", precision: 3, hardwareUnit: "kg" as const },
+    }),
     price: { min: "8.00", max: "8.00" },
     productId: "pepper",
     menuItemId: "roast",
@@ -3891,7 +3899,8 @@ it.each(sharedEdits)("edits a shared dish %s %s %s", async (owed, sold, initial 
     options: [{ listId: "heat", labelId: "b" }],
     extras,
     choices: ["Hot"],
-    quantity: single ? 1 : 2,
+    quantity: rounded ? 0.15 : weighed ? 0.2 : single ? 1 : 2,
+    ...(weighed && { unitPriceGross: rounded ? "24.95" : "8.00" }),
     cancelledQuantity: 0,
     state: initial && initial !== "sent" ? "held" : "not_started",
     price: single ? owed : extras.length ? "15.00" : "13.00",
@@ -3926,7 +3935,7 @@ it.each(sharedEdits)("edits a shared dish %s %s %s", async (owed, sold, initial 
         const params = { differences: [], warnings: [{ key: "line", allergens: ["eggs"] }] };
         return Response.json({ error: { code: "order.changed", params } }, { status: 409 });
       }
-      if (owed === "12.00") {
+      if (owed === "12.00" || (weighed && writes.length === 1)) {
         const params = {
           total: "7.25",
           lines: [{ key: "line", price: "7.25" }],
@@ -4002,6 +4011,30 @@ it.each(sharedEdits)("edits a shared dish %s %s %s", async (owed, sold, initial 
   await expect.element(button("Change Roast pepper"), { timeout: 1500 }).toBeVisible();
   const push = vi.spyOn(history, "pushState");
   await button("Change Roast pepper").click();
+  if (weighed) {
+    const input = page.getByRole("textbox", { name: /Weight/ });
+    const maximum = rounded ? "150" : "200";
+    expect(input.element()).toHaveValue(maximum);
+    const root = document.querySelector("customer-menu-page")!.shadowRoot!;
+    expect(button("Cancel dish").query()).toBeTruthy();
+    await button("Save €" + owed).click();
+    await expect.element(page.getByText("The total has changed to €7.25.")).toBeVisible();
+    for (const raw of ["", "201", "5001"]) {
+      await input.fill(raw);
+      expect(root.querySelector(".detail")!.textContent).not.toContain("The total has changed");
+      expect(root.querySelector(".detail")!.textContent).not.toContain("€");
+      if (!raw) continue;
+      expect(page.getByText("Maximum weight is " + maximum + " g").query()).toBeTruthy();
+      await expect.element(button("Save")).toBeDisabled();
+    }
+    const expectedPrice = rounded ? "2.50" : "1.20";
+    await input.fill(rounded ? "100" : "150");
+    await button("Save €" + expectedPrice).click({ timeout: 1500 });
+    const quantity = rounded ? 0.1 : 0.15;
+    const change = { quantity, expectedPrice, saved: { quantity: line.quantity } };
+    await expect.poll(() => writes[1]).toMatchObject({ change });
+    return;
+  }
   if (initial) {
     const dessert = page.getByRole("radio", { name: "Dessert" });
     const main = page.getByRole("radio", { name: "Main" });

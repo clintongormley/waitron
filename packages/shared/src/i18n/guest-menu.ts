@@ -159,6 +159,13 @@ bill.payment_in_progress|A card payment is in progress on this bill.|Hay un pago
 bill.refund_in_progress|A refund is in progress on this bill.|Hay un reembolso en curso en esta cuenta.|Hi ha un reemborsament en curs en aquest compte.|Hai un reembolso en curso nesta conta.
 ordersClosed|Online orders are closed|Los pedidos en línea están cerrados|Les comandes en línia estan tancades|Os pedidos en liña están pechados
 soldOut|Sold out|Agotado|Esgotat|Esgotado
+weight|Weight|Peso|Pes|Peso
+dishAmount|Amount|Cantidad|Quantitat|Cantidade
+enterWeight|Enter the weight|Introduce el peso|Introdueix el pes|Introduce o peso
+enterAmount|Enter the amount|Introduce la cantidad|Introdueix la quantitat|Introduce a cantidade
+maximumWeight|Maximum weight is {amount}|El peso máximo es de {amount}|El pes màxim és de {amount}|O peso máximo é de {amount}
+wholeDishAmount|The amount must be a whole number over 0.|La cantidad debe ser un número entero mayor que 0.|La quantitat ha de ser un nombre enter superior a 0.|A cantidade debe ser un número enteiro maior que 0.
+invalidDishAmount|The amount must be over 0 and fit this dish’s unit.|La cantidad debe ser mayor que 0 y ajustarse a la unidad de este plato.|La quantitat ha de ser superior a 0 i ajustar-se a la unitat del plat.|A cantidade debe ser maior que 0 e axustarse á unidade do prato.
 measuredUnavailable|Not available online|No disponible en línea|No disponible en línia|Non dispoñible en liña
 maximumDish|Maximum {count}|Máximo {count}|Màxim {count}|Máximo {count}
 chooseDish|Choose {dish}|Elige {dish}|Tria {dish}|Escolle {dish}
