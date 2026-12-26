@@ -23,6 +23,7 @@ import {
   bootstrapSucceeded,
   dockerStarted,
   bootHasOrderingCycle,
+  bootMeasurement,
 } from "../../scripts/box/recipe-setup.mjs";
 
 import {
@@ -496,7 +497,7 @@ async function installedDiskRun(stick, tpmRoot, startTpm) {
       .map((file) => `/boot/efi/EFI/BOOT/${file}`)
       .join(" ");
   const pcrRead = "echo B3_PCRS:$(tpm2_pcrread sha256:5,7,8,9,15 | base64 -w0)";
-  const bootRead = `echo B3_MEASURED:$(sha256sum ${measuredFiles} | sha256sum | cut -d" " -f1)`;
+  const bootRead = bootMeasurement(measuredFiles);
   const serialOutput = "\n[Service]\nTTYPath=/dev/ttyS0\n";
   async function boot(name, source, marker, deadline, returnHash, upgrade) {
     const returning = returnHash !== undefined;

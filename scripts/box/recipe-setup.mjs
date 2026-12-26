@@ -137,6 +137,12 @@ export function rigLine(serial, prefix) {
     ?.slice(prefix.length);
 }
 
+/** Shell text that prints one digest over `files`, or no marker when any of them cannot be read.
+ * It goes into a systemd unit, so it uses no shell variables. */
+export function bootMeasurement(files) {
+  return `if sha256sum ${files} >/dev/null; then echo B3_MEASURED:$(sha256sum ${files} | sha256sum | cut -d" " -f1); fi`;
+}
+
 export function installSucceeded(serial) {
   return /unit=waitron-dev-install [^\r\n]*res=success(?:'|\s)/.test(serial);
 }

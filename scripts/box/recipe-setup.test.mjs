@@ -425,6 +425,28 @@ it.each(["installed-setup", "installed-refusals"])(
   },
 );
 
+it("prints no boot measurement when one of the measured files is missing", async () => {
+  const { bootMeasurement, rigLine } = await import("./recipe-setup.mjs");
+  const root = mkdtempSync(join(tmpdir(), "b3-measured-"));
+  try {
+    const kernel = join(root, "vmlinuz");
+    const menu = join(root, "grub.cfg");
+    const measure = () =>
+      spawnSync("sh", ["-ec", bootMeasurement(`${kernel} ${menu}`)], { encoding: "utf8" });
+    writeFileSync(kernel, "kernel");
+    const missing = measure();
+    expect(missing.stderr).toContain("grub.cfg");
+    expect(missing.stdout).toBe("");
+    writeFileSync(menu, "menu");
+    const digest = rigLine(measure().stdout, "B3_MEASURED:");
+    expect(digest).toMatch(/^[a-f0-9]{64}$/);
+    writeFileSync(menu, "changed menu");
+    expect(rigLine(measure().stdout, "B3_MEASURED:")).not.toBe(digest);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 it("waits for a complete serial record before parsing its JSON", async () => {
   const { rigLine } = await import("./recipe-setup.mjs");
   expect(rigLine('kernel boot\nB3_INSTALLED:{"uuid":"ro', "B3_INSTALLED:")).toBeUndefined();
