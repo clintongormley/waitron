@@ -111,8 +111,8 @@ export class TableCodesZoneDialog extends LitElement {
     return this.zone.devices.some((device) => device.id === id);
   }
 
-  /** On their own starts on any till only where that is what the zone saved with it: a first order
-   *  would otherwise go to no device in particular without anybody having chosen so. */
+  /** On their own starts on any till only where the zone is already on that way, saved so or because
+   *  its device is gone: otherwise nobody chose it. */
   #startsOn(mode: TableOrderingMode): string | null | undefined {
     const { mode: saved, deviceId } = this.#opened;
     const { devices } = this.zone;

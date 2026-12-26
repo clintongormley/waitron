@@ -13,7 +13,7 @@ export const galicianTableCodes = {
   "table_codes.accept": "Pedidos por aceptar",
   "table_codes.first_orders_on": "Os primeiros pedidos acéptanse en",
   "table_codes.large_orders_on": "Os pedidos moi grandes acéptanse en",
-  "table_codes.any_till": "Calquera punto, aviso aos 90\u00a0s",
+  "table_codes.any_till": "Calquera TPV, aviso aos 90\u00a0s",
   "table_codes.choose_device": "Escolle onde se aceptan os pedidos.",
   "table_codes.on": "Si",
   "table_codes.needs_cloud": "Falta Cloud",
