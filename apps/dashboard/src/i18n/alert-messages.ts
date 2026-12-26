@@ -131,7 +131,12 @@ export const ALERT_MESSAGES: Readonly<
   Record<
     string,
     Words & {
-      readonly items?: Words & { readonly param: string };
+      readonly items?: Words & {
+        readonly param: string;
+        readonly variants?: Readonly<
+          Record<string, Words & { readonly mode: "replace" | "append" }>
+        >;
+      };
       readonly one?: Words & { readonly param: string };
       readonly variants?: Readonly<Record<string, Words & { readonly mode: "replace" | "append" }>>;
     }
@@ -979,6 +984,32 @@ export const ALERT_MESSAGES: Readonly<
       "Zerga Agentziaren (AEAT) erantzuneko lerro kopurua ez dator bat bidalitako fakturazio-erregistroen kopuruarekin. Waitronek ez du lerro bakar bat ere aplikatu eta erregistroak berriz bidaltzeko ilaran jarri ditu. Atxikitakoek atxikita jarraitzen dute. Bidalitako erregistroak eta AEATren lerroak «AEATri bidaltzea» orrian daude.",
     "gl-ES":
       "A Axencia Tributaria (AEAT) respondeu cun número de liñas distinto do de rexistros de facturación que Waitron enviou. Waitron non aplicou ningunha das respostas e deixou os rexistros pendentes de enviar de novo, agás os que xa estaban retidos. Os rexistros enviados e as liñas da resposta están en «Envío á AEAT».",
+  },
+  "fiscal.reconcile_not_checked": {
+    en: "The tax agency's (AEAT) list has records Waitron could not compare.",
+    es: "La lista de la Agencia Tributaria (AEAT) tiene registros que Waitron no ha podido comparar.",
+    "ca-ES":
+      "La llista de l’Agència Tributària (AEAT) té registres que Waitron no ha pogut comparar.",
+    "gl-ES": "A lista da Axencia Tributaria (AEAT) ten rexistros que Waitron non puido comparar.",
+    items: {
+      param: "periods",
+      en: "{month:month}: these invoices are not checked: {numbers}.",
+      es: "{month:month}: estas facturas están sin comprobar: {numbers}.",
+      "ca-ES": "{month:month}: aquestes factures estan sense comprovar: {numbers}.",
+      "ca-ES-valencia": "{month:month}: estes factures estan sense comprovar: {numbers}.",
+      "gl-ES": "{month:month}: estas facturas están sen comprobar: {numbers}.",
+      variants: {
+        unplaced: {
+          mode: "replace",
+          en: "{month:month}: it is not known which invoices some records are for ({count:count}).",
+          es: "{month:month}: no se sabe de qué facturas son algunos registros ({count:count}).",
+          "ca-ES":
+            "{month:month}: no se sap de quines factures són alguns registres ({count:count}).",
+          "gl-ES":
+            "{month:month}: non se sabe de que facturas son algúns rexistros ({count:count}).",
+        },
+      },
+    },
   },
   "fiscal.duplicado_anulado": {
     en: "The tax agency (AEAT) already holds this invoice record as cancelled. The record and AEAT's answer are on Fiscal filing.",

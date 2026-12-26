@@ -320,6 +320,7 @@ const UNMARKED_SLOTS: readonly string[] = [
   "minutes",
   "newNumber",
   "number",
+  "numbers",
   "numSerieFactura",
   "orderNumber",
   "paymentRef",
@@ -796,6 +797,23 @@ describe("an invoice the office printer is holding", () => {
   });
 });
 
+it.each([
+  [
+    "en",
+    "The tax agency's (AEAT) list has records Waitron could not compare. December 2026: these invoices are not checked: A/1, A/2. January 2027: it is not known which invoices some records are for (1,050).",
+  ],
+  [
+    "es",
+    "La lista de la Agencia Tributaria (AEAT) tiene registros que Waitron no ha podido comparar. Diciembre de 2026: estas facturas están sin comprobar: A/1, A/2. Enero de 2027: no se sabe de qué facturas son algunos registros (1.050).",
+  ],
+])("names every month the check with AEAT left open, in one alert (%s)", (locale, words) => {
+  const periods = [
+    { month: "2026-12", numbers: "A/1, A/2" },
+    { month: "2027-01", unplaced: true, count: 1050 },
+  ];
+  expect(alertMessage("fiscal.reconcile_not_checked", { periods }, locale)).toBe(words);
+});
+
 it("names only registered word lists in its word-list slots, variants and words for one included", () => {
   const unknown = Object.entries(ALERT_MESSAGES).flatMap(([code, entry]) =>
     [entry, entry.one, entry.items, ...Object.values(entry.variants ?? {})]
@@ -806,6 +824,7 @@ it("names only registered word lists in its word-list slots, variants and words 
             (m) =>
               m[1] !== "money" &&
               m[1] !== "date" &&
+              m[1] !== "month" &&
               m[1] !== "bytes" &&
               m[1] !== "percent" &&
               m[1] !== "minute" &&

@@ -44,6 +44,12 @@ it("claims fiscal. incidents for the fiscal area under fiscal.view, links the re
         screen: "fiscal-filing",
       },
       {
+        prefix: "fiscal.reconcile_not_checked",
+        area: "fiscal",
+        permission: "fiscal.view",
+        screen: "fiscal-filing",
+      },
+      {
         prefix: "fiscal.record_flagged",
         area: "fiscal",
         permission: "fiscal.view",

@@ -233,6 +233,13 @@ describe("formatBytes", () => {
   });
 });
 
+it("writes a month to start a sentence with, and a dash for anything else", () => {
+  const words = { en: "{when:month}: closed.", es: "{when:month}: ES." };
+  expect(alertWords(words, { when: "2026-12" }, "es")).toBe("Diciembre de 2026: ES.");
+  for (const when of ["2026-13", "2026-12-01", 202612, undefined])
+    expect(alertWords(words, { when }, "en")).toBe("—: closed.");
+});
+
 registerAlertMessages({ "test.dated": { en: "On {when:date}.", es: "ES {when:date}." } });
 
 describe("a date placeholder", () => {

@@ -160,7 +160,10 @@ describe("reconciliation requires a complete paged lookup", () => {
       expect(result.notChecked).toHaveLength(3);
       expect(result.deferred?.sort()).toEqual([...seeded.registroIds].sort());
       expect(result).toMatchObject({ lostAck: [], noTrace: [], drift: [], incidentsRaised: 0 });
-      expect(await snapshot()).toEqual(before);
+      expect(await snapshot()).toEqual({
+        ...before,
+        incidents: [expect.objectContaining({ code: "fiscal.reconcile_not_checked" })],
+      });
     },
   );
 

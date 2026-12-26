@@ -246,6 +246,7 @@ export interface ReconcileResult {
   noTrace: ReconcileMismatch[];
   /** `acknowledged` locally, but the regime's own report for it disagrees. */
   drift: ReconcileMismatch[];
+  /** Alerts about particular records; the one for a period not fully compared is not counted. */
   incidentsRaised: number;
   /** Records not classified or corrected, omitted when there were none: still being filed, changed
    * here during the lookup, matched by a record that could not be checked, or acknowledged here but

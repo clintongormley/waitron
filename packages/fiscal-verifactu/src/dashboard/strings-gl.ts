@@ -223,6 +223,11 @@ export const gl: Record<AeatCertificateKey, string> = {
   "fiscal_filing.warnings.record.flagged_unknown":
     "Unha factura contén datos que a AEAT admite, pero pode sinalar. Rexistro da comprobación ({time}).",
   "fiscal_filing.warnings.record.fields": "Campos e códigos de comprobación",
+  "fiscal_filing.warnings.not_checked": "Meses sen comprobar de todo coa lista da AEAT",
+  "fiscal_filing.warnings.not_checked.named":
+    "{month}: a lista da AEAT ten rexistros que Waitron non puido comparar, así que estas facturas están sen comprobar: {numbers}.",
+  "fiscal_filing.warnings.not_checked.unplaced":
+    "{month}: a lista da AEAT ten rexistros que Waitron non puido comparar ({count}) e non pode saber de que facturas son.",
   "fiscal_filing.history": "Posibles lagoas no historial",
   "fiscal_filing.history.not_issued": "Facturas que ten a AEAT e que non emitiu este servidor",
   "fiscal_filing.history.not_issued.line":

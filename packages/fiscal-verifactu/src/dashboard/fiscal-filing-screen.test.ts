@@ -614,6 +614,40 @@ describe("vf-fiscal-filing-screen", () => {
     );
   });
 
+  it("lists each month not fully checked against AEAT's list", async () => {
+    const answer = () =>
+      Promise.resolve(
+        overview({
+          warnings: {
+            replyMismatches: [],
+            recordWarnings: [],
+            notChecked: [
+              { month: "2026-11", numbers: "T1/44, T1/45" },
+              { month: "2026-12", unplaced: true, count: 1050 },
+            ],
+            total: 2,
+          },
+        }),
+      );
+    const lines = (screen: Element) =>
+      [...screen.shadowRoot!.querySelectorAll("[data-test=not-checked] li")].map(flat);
+    const { screen } = await mount(vi.fn(answer));
+    expect(text(screen, "[data-test=not-checked] h3")).toBe(
+      "Months not fully checked against AEAT's list",
+    );
+    expect(lines(screen)).toEqual([
+      "November 2026: AEAT's list has records Waitron could not compare, so these invoices are not checked: T1/44, T1/45.",
+      "December 2026: AEAT's list has records Waitron could not compare (1,050), and it cannot tell which invoices they are.",
+    ]);
+    expect(screen.shadowRoot!.querySelector("[data-test=bounded]")).toBeNull();
+
+    setLocale("es");
+    const spanish = await mount(vi.fn(answer));
+    expect(lines(spanish.screen)[0]).toBe(
+      "Noviembre de 2026: la lista de la AEAT tiene registros que Waitron no ha podido comparar, así que estas facturas están sin comprobar: T1/44, T1/45.",
+    );
+  });
+
   it("says there are no open warnings, and draws no list, when there are none", async () => {
     const answer = () =>
       Promise.resolve(

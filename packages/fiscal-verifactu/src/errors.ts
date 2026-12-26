@@ -2,6 +2,7 @@
 // declare a fresh ambient module of the same name.
 import "@waitron/shared";
 import type { CreditAdmission } from "@waitron/fiscal";
+import type { NotCheckedEntry } from "./filing-overview-types.js";
 
 export type Operacion = "Alta" | "Anulacion";
 
@@ -300,6 +301,9 @@ declare module "@waitron/shared" {
       numSerieFactura: string;
       fechaExpedicionFactura: string;
     };
+
+    /** `./reconcile-not-checked.ts`: AEAT's list held records Waitron could not read or place. */
+    "fiscal.reconcile_not_checked": { periods: NotCheckedEntry[] };
 
     /**
      * `./drain.ts`'s `claimBatch`: a registro's own stamped `entorno` disagrees with the draining

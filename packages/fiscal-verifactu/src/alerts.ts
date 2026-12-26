@@ -46,6 +46,12 @@ export const FISCAL_ALERTS: ModuleAlerts = {
       screen: "fiscal-filing",
     },
     {
+      prefix: "fiscal.reconcile_not_checked",
+      area: "fiscal",
+      permission: "fiscal.view",
+      screen: "fiscal-filing",
+    },
+    {
       prefix: "fiscal.record_flagged",
       area: "fiscal",
       permission: "fiscal.view",

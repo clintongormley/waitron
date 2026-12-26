@@ -217,9 +217,18 @@ export interface RecordWarningView {
   record: WarnedRecordView | null;
 }
 
+/** What one month's check left not checked; `month` is `YYYY-MM`. */
+export type NotCheckedEntry =
+  /** The invoices named, cut at 20 with how many more. */
+  | { month: string; numbers: string }
+  /** How many records name no invoice. */
+  | { month: string; unplaced: true; count: number };
+
 export interface FilingWarnings {
   replyMismatches: ReplyMismatchView[];
   recordWarnings: RecordWarningView[];
-  /** Open alerts of these three codes, listed or not. */
+  /** Omitted when every month was checked in full. */
+  notChecked?: NotCheckedEntry[];
+  /** Open alerts of the other three codes, listed or not, and every `notChecked` line. */
   total: number;
 }

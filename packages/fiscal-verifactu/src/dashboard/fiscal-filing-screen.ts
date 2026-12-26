@@ -68,6 +68,7 @@ import {
   type PutRight,
 } from "../put-right.js";
 import type { FiscalFilingClient, PutRightAnswer } from "./fiscal-filing-client.js";
+import { notCheckedLine } from "./fiscal-filing-not-checked.js";
 import { filingCaseHref, filingCasePath, filingScreenId } from "./filing-case-address.js";
 import { calendarDay, minute, storedDate } from "./dates.js";
 import { aeatWords, conflictLine, field } from "./filing-evidence-view.js";
@@ -417,8 +418,9 @@ function recordWarningLine(warning: RecordWarningView): TemplateResult {
   </li>`;
 }
 
-function warnings({ replyMismatches, recordWarnings, total }: FilingWarnings): TemplateResult {
-  const shown = replyMismatches.length + recordWarnings.length;
+function warnings(open: FilingWarnings): TemplateResult {
+  const { replyMismatches, recordWarnings, notChecked = [], total } = open;
+  const shown = replyMismatches.length + recordWarnings.length + notChecked.length;
   return html`<section aria-labelledby="fiscal-filing-warnings" data-test="warnings">
     <h2 id="fiscal-filing-warnings">${t("fiscal_filing.warnings")}</h2>
     ${
@@ -455,6 +457,17 @@ function warnings({ replyMismatches, recordWarnings, total }: FilingWarnings): T
                   "record-warnings",
                   recordWarnings,
                   recordWarningLine,
+                  "",
+                )
+          }
+          ${
+            notChecked.length === 0
+              ? nothing
+              : historyList(
+                  t("fiscal_filing.warnings.not_checked"),
+                  "not-checked",
+                  notChecked,
+                  notCheckedLine,
                   "",
                 )
           }`
