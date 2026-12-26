@@ -1,6 +1,6 @@
 import "../widgets/drive-backups.js";
 import { formatBytes } from "@waitron/shared";
-import { currentLocale, format } from "../i18n/t.js";
+import type { StringKey } from "../i18n/strings.js";
 import type { StorageBackup } from "../api/restore-storage.js";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -42,7 +42,7 @@ import "./recovery-copy.js";
 import type { RestoreCheckConfirmedDetail } from "./restore-check.js";
 import { RestoreReturn } from "./restore-return.js";
 import { oldBoxLiveAnswer, type OldBoxLive } from "../restore-refusal.js";
-import { invalidFieldsMessage, passwordVisibility, t } from "../i18n/t.js";
+import { currentLocale, format, invalidFieldsMessage, passwordVisibility, t } from "../i18n/t.js";
 import { masterKeyFieldWords, refusedKeyName } from "../i18n/master-key-words.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import {
@@ -119,11 +119,7 @@ export class SetupRestoreBucketScreen extends LitElement {
   @state() private results?: Awaited<ReturnType<SetupApi["findStorageBackups"]>>;
   @state() private search?: AbortController;
   @state() private progress?: { done: number; size: number };
-  @state() private searchError?:
-    | "restore_bucket.gone"
-    | "restore.drive.list_failed"
-    | "restore_bucket.empty"
-    | "shell.bucket.request_failed";
+  @state() private searchError?: StringKey;
   private reviewBucket?: RecoveryBucket;
 
   #previous?: typeof this.results;
@@ -394,19 +390,14 @@ export class SetupRestoreBucketScreen extends LitElement {
     if (!selected) return;
     this.searchError = undefined;
     this.progress = undefined;
-    void this.#return.copy?.review(
-      selected.kind === "file"
-        ? {
-            download: {
-              bucket: this.bucket,
-              selected,
-              progress: (done, size) => {
-                this.progress = { done, size };
-              },
-            },
-          }
-        : { skipLiveCheck: this.#skipsLiveCheck },
-    );
+    if (selected.kind === "live") {
+      void this.#return.copy?.review({ skipLiveCheck: this.#skipsLiveCheck });
+      return;
+    }
+    const progress = (done: number, size: number) => {
+      this.progress = { done, size };
+    };
+    void this.#return.copy?.review({ download: { bucket: this.bucket, selected, progress } });
   }
 
   #back(): void {

@@ -69,7 +69,7 @@ export const startEu: Record<keyof typeof startEn, string> = {
   "role.restore.heading": "Leheneratu segurtasun-kopia batetik",
   "role.restore.copy": "Segurtasun-kopiaren fitxategi bat edo Waitron Cloud zerbitzuko kopia bat.",
   "role.bucket.heading": "Leheneratu nire segurtasun-kopiaren kokalekutik",
-  "role.bucket.copy": "Zure biltegiko etengabeko kopia.",
+  "role.bucket.copy": "Zure biltegiko segurtasun-kopiak.",
   "role.back": "Atzera",
   "connect.heading": "Egin bat Waitron zerbitzari nagusiarekin",
   "connect.intro":

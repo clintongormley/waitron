@@ -35,6 +35,7 @@ export const restoreEn = {
   "restore.review.alone_why": "Two invoices could get the same number.",
   "restore.review.alone_missing":
     "Confirm that nobody else is setting up or restoring a box for this business.",
+  "restore.review.newer_live_copy": "The live backup is newer than this backup.",
   "restore.review.live_newer": "The live backup was updated after this file was made.",
   "restore.review.use_live": "Use the live backup instead",
   "restore.review.other_key": "This backup needs another master key",
@@ -202,6 +203,7 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore.review.alone_why": "Dos facturas podrían tener el mismo número.",
   "restore.review.alone_missing":
     "Confirma que nadie más está configurando ni restaurando un servidor de esta empresa.",
+  "restore.review.newer_live_copy": "La copia en directo es más reciente que esta copia.",
   "restore.review.live_newer": "La copia en directo se actualizó después de crear este archivo.",
   "restore.review.use_live": "Usar la copia en directo",
   "restore.review.other_key": "Esta copia necesita otra clave maestra",
@@ -372,6 +374,7 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore.review.alone_why": "Dues factures podrien tenir el mateix número.",
   "restore.review.alone_missing":
     "Confirma que ningú més està configurant ni restaurant un servidor d’aquesta empresa.",
+  "restore.review.newer_live_copy": "La còpia en directe és més recent que aquesta còpia.",
   "restore.review.live_newer":
     "La còpia en directe es va actualitzar després de crear aquest fitxer.",
   "restore.review.use_live": "Fes servir la còpia en directe",
@@ -553,6 +556,7 @@ export const restoreValencia = {
   "restore.review.alone": "Ningú més està configurant ni restaurant un servidor d’esta empresa.",
   "restore.review.alone_missing":
     "Confirma que ningú més està configurant ni restaurant un servidor d’esta empresa.",
+  "restore.review.newer_live_copy": "La còpia en directe és més recent que esta còpia.",
   "restore.review.live_newer":
     "La còpia en directe es va actualitzar després de crear este fitxer.",
   "restore.review.other_key": "Esta còpia necessita una altra clau mestra",

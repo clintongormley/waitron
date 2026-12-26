@@ -37,6 +37,7 @@ export const restoreGl: Record<keyof typeof restoreEn, string> = {
   "restore.review.alone_why": "Duas facturas poderían ter o mesmo número.",
   "restore.review.alone_missing":
     "Confirma que ninguén máis está configurando nin restaurando un servidor desta empresa.",
+  "restore.review.newer_live_copy": "A copia en directo é máis recente ca esta copia.",
   "restore.review.live_newer": "A copia en directo actualizouse despois de crear este ficheiro.",
   "restore.review.use_live": "Usa a copia en directo",
   "restore.review.other_key": "Esta copia necesita outra chave mestra",

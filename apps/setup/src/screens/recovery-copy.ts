@@ -545,6 +545,7 @@ export class SetupRecoveryCopy extends LitElement {
       ? nothing
       : html`<setup-restore-check
           .preview=${preview}
+          .fromStorage=${!!this.#downloaded}
           source=${this.#fileSource ? "file" : this.bucket !== undefined ? "location" : "cloud"}
           .masterKey=${this.masterKey}
           .prepare=${this.#prepare}
