@@ -35,7 +35,7 @@ beforeEach(async () => {
   instant = new Date("2026-01-05T09:00:00Z");
   venue = await createClockVenue(suite.db, () => instant);
 });
-const paths = ["state", "in", "out", "break-start", "break-end"] as const;
+const paths = ["state", "in", "out", "break-start", "break-end", "department"] as const;
 function request(
   path: (typeof paths)[number],
   body: unknown = { expectedEntryId: null },
@@ -440,23 +440,7 @@ describe("signed-in own till clock routes", () => {
 });
 
 it("requires a listed department or all at an unscheduled clock-in and counts the choice", async () => {
-  await request("in");
-  instant = new Date("2026-01-05T09:10:00Z");
-  await request("out", { expectedEntryId: (await state()).lastEntryId });
-  const options = [
-    { id: "bar", name: "Bar" },
-    { id: "deli", name: "Deli" },
-  ];
-  await withTransaction(suite.db, async (tx) => {
-    for (const option of [...options].reverse()) {
-      await tx.insert(departments).values({ ...option, tradingName: option.name });
-      await saveTipChoice(tx, option.id, "2026-01-06", {
-        method: "hours",
-        from: "2026-01-06",
-        personIds: [venue.personId],
-      });
-    }
-  });
+  const options = await twoLists();
   expect(await state()).not.toHaveProperty("tipDepartments");
   instant = new Date("2026-01-06T09:00:00Z");
   const before = await state();
@@ -499,4 +483,63 @@ it("requires a listed department or all at an unscheduled clock-in and counts th
   const changed = await state();
   expect(changed.tipDepartments).toHaveLength(3);
   expect(changed).not.toHaveProperty("lastTipDepartment");
+});
+
+async function twoLists() {
+  await request("in");
+  instant = new Date("2026-01-05T09:10:00Z");
+  await request("out", { expectedEntryId: (await state()).lastEntryId });
+  const options = [
+    { id: "bar", name: "Bar" },
+    { id: "deli", name: "Deli" },
+  ];
+  await withTransaction(suite.db, async (tx) => {
+    for (const option of [...options].reverse()) {
+      await tx.insert(departments).values({ ...option, tradingName: option.name });
+      await saveTipChoice(tx, option.id, "2026-01-06", {
+        method: "hours",
+        from: "2026-01-06",
+        personIds: [venue.personId],
+      });
+    }
+  });
+  return options;
+}
+
+it("moves tip minutes without clocking out and allows a change on break", async () => {
+  const options = await twoLists();
+  instant = new Date("2026-01-06T09:00:00Z");
+  const move = async (tipDepartment: string | null) =>
+    request("department", { expectedEntryId: (await state()).lastEntryId, tipDepartment });
+  expect((await move("bar")).status).toBe(409);
+  await request("in", { expectedEntryId: (await state()).lastEntryId, tipDepartment: "bar" });
+  const start = await state();
+  expect(start).toMatchObject({ tipDepartments: options, currentTipDepartment: "bar" });
+  instant = new Date("2026-01-06T09:20:50Z");
+  expect((await move("other")).status).toBe(409);
+  expect(await (await move("deli")).json()).toMatchObject({
+    lastEntryId: start.lastEntryId,
+    currentTipDepartment: "deli",
+    state: "working",
+  });
+  expect(await count()).toBe(3);
+  instant = new Date("2026-01-06T10:00:00Z");
+  await request("break-start", { expectedEntryId: start.lastEntryId });
+  expect(await state()).toMatchObject({ state: "on_break", currentTipDepartment: "deli" });
+  expect(await (await move(null)).json()).toMatchObject({
+    state: "on_break",
+    currentTipDepartment: null,
+  });
+  await request("out", { expectedEntryId: (await state()).lastEntryId });
+  const totals = await withTransaction(suite.db, async (tx) =>
+    readTipMinutes(
+      tx,
+      { start: "2026-01-06", end: "2026-01-07" },
+      await readVenueClock(tx),
+      null,
+      options.map(({ id }) => ({ departmentId: id, assignments: new Map(), openings: new Map() })),
+    ),
+  );
+  expect(totals.get("bar")?.get("2026-01-06")?.get(venue.personId)).toBe(20);
+  expect(totals.get("deli")?.get("2026-01-06")?.get(venue.personId)).toBe(40);
 });

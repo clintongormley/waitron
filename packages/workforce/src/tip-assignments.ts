@@ -1,3 +1,4 @@
+import { readLatestLiveEntry } from "./record-reads.js";
 import { timeEntries } from "./schema/time-entries.js";
 import { shiftFor } from "./shift-for.js";
 import { listShiftsForPerson, type PersonShiftRow } from "./schedule-reads.js";
@@ -5,7 +6,7 @@ import { tipAssignments, tipMembers } from "./schema/tip-sharing.js";
 import { nextDate } from "./record-dates.js";
 import { AppError, businessDayAt, type BusinessDayClock } from "@waitron/shared";
 import { and, asc, desc, sql, eq, gt, isNull, lte, or } from "drizzle-orm";
-import { departments, type Transaction } from "@waitron/db";
+import { readVenueClock, departments, type Transaction } from "@waitron/db";
 import type { ClockEventInput } from "./clocking.js";
 
 export function rotaAssignments(shifts: readonly PersonShiftRow[], start: number) {
@@ -41,19 +42,7 @@ export async function clockTipOptions(
   );
 
   if (assignments[0]?.at === 0) return { assignments };
-  const lists = await tx
-    .select({ id: departments.id, name: departments.name })
-    .from(tipMembers)
-    .innerJoin(departments, eq(departments.id, tipMembers.departmentId))
-    .where(
-      and(
-        eq(departments.active, true),
-        eq(tipMembers.personId, personId),
-        lte(tipMembers.from, from),
-        or(isNull(tipMembers.until), gt(tipMembers.until, from)),
-      ),
-    )
-    .orderBy(asc(departments.name), asc(departments.id));
+  const lists = await listedDepartments(tx, personId, from);
   if (lists.length < 2) return { assignments };
   const [last] = await tx
     .select({ changes: tipAssignments.changes })
@@ -109,4 +98,57 @@ export async function saveTipAssignments(
         recordedAt: input.at,
       })),
     });
+}
+
+function listedDepartments(tx: Transaction, personId: string, from: string) {
+  return tx
+    .select({ id: departments.id, name: departments.name })
+    .from(tipMembers)
+    .innerJoin(departments, eq(departments.id, tipMembers.departmentId))
+    .where(
+      and(
+        eq(departments.active, true),
+        eq(tipMembers.personId, personId),
+        lte(tipMembers.from, from),
+        or(isNull(tipMembers.until), gt(tipMembers.until, from)),
+      ),
+    )
+    .orderBy(asc(departments.name), asc(departments.id));
+}
+
+export async function workingTipOptions(
+  tx: Transaction,
+  personId: string,
+  start: string,
+  at: Date,
+  choice?: string | null,
+) {
+  const entry = await readLatestLiveEntry(tx, personId, { kind: "in" });
+  if (!entry || entry.eventAt !== start) return;
+  const lists = await listedDepartments(
+    tx,
+    personId,
+    businessDayAt(await readVenueClock(tx), new Date(start)),
+  );
+  if (lists.length < 2) return;
+  const entryId = entry.entryId;
+  const [saved] = await tx.select().from(tipAssignments).where(eq(tipAssignments.entryId, entryId));
+  const changes = saved?.changes ?? [];
+  if (choice !== undefined) {
+    if (choice !== null && !lists.some((d) => d.id === choice)) return;
+    const minute = Math.floor(at.getTime() / 60000) * 60000;
+    changes.push({
+      at: minute,
+      departments: choice === null ? lists.map((d) => d.id) : [choice],
+      by: personId,
+      recordedAt: at.toISOString(),
+    });
+    changes.sort((a, b) => a.at - b.at);
+    await tx
+      .insert(tipAssignments)
+      .values({ entryId, changes })
+      .onConflictDoUpdate({ target: tipAssignments.entryId, set: { changes } });
+  }
+  const ids = changes.filter((c) => c.at <= at.getTime()).at(-1)?.departments;
+  return { tipDepartments: lists, currentTipDepartment: ids?.length === 1 ? ids[0]! : null };
 }

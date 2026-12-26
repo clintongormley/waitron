@@ -420,6 +420,7 @@ const actionRoutes = [
   ["POST", "/api/clock/out", 403],
   ["POST", "/api/clock/break-start", 403],
   ["POST", "/api/clock/break-end", 403],
+  ["POST", "/api/clock/department", 403],
   ["GET", "/api/attendance/hours", 403],
   ["GET", "/api/attendance/inbox", 403],
   ["GET", "/api/attendance/day", 403],

@@ -1,4 +1,4 @@
-export { clockTipOptions } from "./tip-assignments.js";
+export { clockTipOptions, workingTipOptions } from "./tip-assignments.js";
 export { isFirstTipChoice, tipChoiceOn } from "./tip-periods.js";
 export {
   hasClockIn,

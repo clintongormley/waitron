@@ -13,7 +13,7 @@ import { canUseDeviceProfile } from "@waitron/identity";
 import { AppError, deviceOrigin, isUuid } from "@waitron/shared";
 import { createErrorBoundary } from "@waitron/server-kit";
 import { offsetMinutes } from "@waitron/venue-service";
-import { clockTipOptions, WorkforceBackend } from "@waitron/workforce";
+import { clockTipOptions, workingTipOptions, WorkforceBackend } from "@waitron/workforce";
 import type { Logger } from "./logger.js";
 import { deviceBindingColumns, deviceProfileJoin, toDeviceBinding } from "./device-session.js";
 import {
@@ -48,7 +48,7 @@ const run = createErrorBoundary(
   "workforce.failed",
 );
 const backend = new WorkforceBackend();
-type ClockAction = "in" | "out" | "break-start" | "break-end";
+type ClockAction = "in" | "out" | "break-start" | "break-end" | "department";
 type SignedIn = Awaited<ReturnType<typeof requireSession>>;
 
 function invalid(): never {
@@ -62,7 +62,9 @@ async function clockRequest(c: Context, action: ClockAction) {
     typeof body !== "object" ||
     Array.isArray(body) ||
     Object.keys(body).some(
-      (k) => k !== "expectedEntryId" && !(action === "in" && k === "tipDepartment"),
+      (k) =>
+        k !== "expectedEntryId" &&
+        !((action === "in" || action === "department") && k === "tipDepartment"),
     ) ||
     !Object.hasOwn(body, "expectedEntryId")
   )
@@ -88,7 +90,13 @@ async function admit(tx: Transaction, session: SignedIn): Promise<void> {
 }
 
 async function clockResponse(tx: Transaction, state: TillClockState, at: Date) {
-  if (state.state !== "out") return state;
+  if (state.state !== "out")
+    return state.shiftStart
+      ? {
+          ...state,
+          ...(await workingTipOptions(tx, state.personId, state.shiftStart.eventAt, at)),
+        }
+      : state;
   const { tipDepartments, lastTipDepartment } = await clockTipOptions(
     tx,
     state.personId,
@@ -131,7 +139,7 @@ export function mountTillClockApi(app: Hono, deps: TillClockApiDeps, log: Logger
     }),
   );
 
-  for (const action of ["in", "out", "break-start", "break-end"] as const) {
+  for (const action of ["in", "out", "break-start", "break-end", "department"] as const) {
     app.post(`/api/clock/${action}`, (c) =>
       run(c, log, async () => {
         const session = await requireSession(deps, c, { action: "clock-in", allowVisit: true });
@@ -167,6 +175,14 @@ async function writeClock(
   at: Date,
   tipDepartment: string | null | undefined,
 ): Promise<TillClockState> {
+  if (action === "department") {
+    const options =
+      before.shiftStart &&
+      tipDepartment !== undefined &&
+      (await workingTipOptions(tx, session.personId, before.shiftStart.eventAt, at, tipDepartment));
+    if (!options) throw new AppError("attendance.state_changed", {});
+    return { ...before, ...options };
+  }
   const clock = await readVenueClock(tx);
   const input = {
     nodeId: deps.cfg.nodeId,
