@@ -102,7 +102,7 @@ Prepare update runs steps 1 to 6, and Update and restart runs step 7, each in a 
 | 3. Fetch | In the copy: sources for that date, then `apt-get update` and `apt-get -y --download-only dist-upgrade`, bounded as `apt_get` is: three tries, 5 minutes for the lists, 30 for the packages | No internet, or Debian's store of past versions is down | Records "download", stops |
 | 4. Install | `apt-get -y dist-upgrade` without internet and with `--force-confold`, so a changed settings file never stops on a question; `dpkg --audit`, `apt-get -y autoremove` | A package fails, or hangs (30 minute limit) | The package's name goes to the log. Stops |
 | 5. Start-up files | One `dracut --force --no-hostonly` that names the copy's newest kernel version, as `build.sh` does (without it, dracut builds for the running kernel); if the copy installed no kernel, use the running system's. Then copy the newest kernel and image to `/boot/b`, write `/boot/b/start.cfg` with the copy's own options, and empty the journal; change the system name in the copy's `fstab`; write the date in its `/etc/waitron-system` | Boot part full | Stops |
-| 6. Disk key | Work out registers 8 and 9 for the copy, add its chip key | This start cannot be reproduced from its own record | Stops. No weaker key is made. A key change cut off by a power cut is finished at the next start: "The disk key" |
+| 6. Disk key | Work out registers 8 and 9 for the copy, add its chip key | This start cannot be reproduced from its own record | Stops. No weaker key is made. A key change cut off by a power cut is undone at the next start: "The disk key". The copy then has no key, so it is not ready |
 | 7. Restart | Take the lock again. First what can fail: write `usual.env` with the running system, which repairs a damaged one; copy Wi-Fi and Bluetooth settings again, because days may have passed; note which checks pass now. Then the trial's mark; `once.env` holds `once=b`; `sync`; `systemctl reboot` | A command fails | Clears `once.env`, removes the mark, records the failure |
 | | | Power cut | Before `once.env`: old system. After it: the trial runs |
 | 8. Trial | `waitron-system-trial.service`, ten minutes | Does not start; or starts, but Waitron does not | Restarts into the old system (below) |
@@ -175,8 +175,8 @@ The chip opens the disk only if the start looks exactly as recorded. The box wor
 
 **A power cut half-way through either would leave a box that restarts for ever.** `systemd-cryptenroll` writes the key's slot, then its token, and removes them in that order (Read: its source, version 257). The disk check refuses both half-done states (**Ran**), and `waitron-disk-start.service` then restarts the box, every time. So PR B1 does this:
 
-- **Before a change, the box writes down** in `/var/lib/waitron-host` the running system's slot and the slots that *stay*. The wiped slot is not among them, because `systemd-cryptenroll` may give its number to the new key (**Ran**), and a list with it would hide the half-done one. It cannot reserve a number, as the master key's code does: `systemd-cryptenroll` picks the slot itself. With one chip key, that is the running system's, because the chip has just opened the disk with it. With two, it is the one whose stored policy hash fits the registers of this start; exactly one must fit.
-- **At the next start, before the disk check,** the box removes the half-done key: a slot without a token that is not on the list, or a token without its slot.
+- **Before a change, the box writes down** in `/var/lib/waitron-host` the running system's slot and the slots that *stay*. The wiped slot is not among them, because `systemd-cryptenroll` may give its number to the new key (**Ran**), and a list with it would hide the half-done one. It cannot reserve a number, as the master key's code does: `systemd-cryptenroll` picks the slot itself. The running system's key is the one whose stored policy hash fits the registers of this start; exactly one must fit.
+- **At the next start, before the disk check,** the box removes the half-done key: a slot without a token that is not on the list, or a token without its slot. If that fails, the disk check judges the disk as it is.
 - **This never weakens the start.** It runs only when the chip opened the disk. It never touches the running system's key, the installer's slot or a master-key slot, and adds no key. If the chip refused as well, the start is refused as today, even with the master key.
 - It holds the lock that a master-key change holds (`tag.lock`), so the two never change the disk's key list together.
 
@@ -279,8 +279,9 @@ After it, a manager or administrator can prepare and start an update on a box in
 | **Ran** | Packages of a chosen date; the store over https, at the start and the end of a day |
 | **Ran** | In an emulated PC, the whole Lenovo evening from its USB stick, twice: both passes each time, a working emulated timer, and with an emulated chip and Secure Boot on, a start exactly as worked out |
 | **Ran** | 27 December, in an emulated PC: whole Waitron boxes installed and started with the new layout (PR A, "A3, the runs") |
+| **Ran** | The key change and its repair with Debian's real tools, an emulated chip and a file as the disk: cut off at every write, then started again (builder and reviewer). Cuts during the repair itself were tried only in part |
 | **Read only** | The rest of our own scripts, the host service, the server and the Dashboard. Line numbers are from this branch at `39d3556639`; those in PR A's tasks, from `origin/main` at `598c579f1e` |
-| **Assumed** | The requests, the state file, the settle service and the repair of a half-done key change: designed here, not tried |
+| **Assumed** | The requests, the state file and the settle service: designed here, not tried |
 | **Not proven** | Our own menu and disk layout on a real machine, and a disk that loses its last writes at a real power cut (killing the emulator does not). A whole Waitron box through this update. An old system running a newer Waitron (B2.5, case 5). How long steps 3 to 5 take while a restaurant sells. That 6 GB is enough |
 
 ## What the Lenovo showed
