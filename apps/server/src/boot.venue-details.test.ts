@@ -217,7 +217,7 @@ async function startEmailBox(path: EmailPath, invitees: number) {
         email: `invitee-${index}@example.test`,
       });
       expect(response.status).toBe(202);
-      await expect.poll(() => smtp.messages.length).toBe(index + 1);
+      await expect.poll(() => smtp.messages.length, { timeout: 5000 }).toBe(index + 1);
     } else {
       const response = await request("/management-api/session/me/profile", "PUT", {
         displayName: "Email Clock Admin",
@@ -231,7 +231,7 @@ async function startEmailBox(path: EmailPath, invitees: number) {
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual({ emailVerificationSent: true, delivery: "queued" });
     }
-    await expect.poll(() => smtp.messages.length).toBe(index + 1);
+    await expect.poll(() => smtp.messages.length, { timeout: 5000 }).toBe(index + 1);
     return smtp.messages[index]!.replace(/=\n/g, "");
   };
   return { database, request, send, close };

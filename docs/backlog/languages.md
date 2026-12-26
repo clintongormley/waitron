@@ -73,8 +73,7 @@ their full text.
   Check the built-in role notice in Access roles and both administrator-role refusals.
   Ask a Basque reader to check “Integratua” beside a same-name custom role and the distinction between “Gainbegiralea” and “Arduraduna” in the role picker.
 
-- **Basque content-language names (A419 review, 2026-10-08):** give Valencian its own Basque
-  display name and check the picker before offering the Basque interface.
+- **Basque venue settings preview (A2236).** Check Venue settings, Languages, Translations, the receipt editor and Appearance locally. The regional legal explanations still appear in English. Ask a Basque reader to check “Izkinak” for corners, “Plater-taldea” for a course, “Serifaduna” and “Gailuarena” for typefaces, “legezko izena”, “zerga-helbidea”, “negozio-eguna”, “noiztik” and the page count. Compare “Salmentak” with the till’s “Zerbitzua” in the time zone message and “Posta elektronikoa” with “Helbide elektronikoa” on address fields.
 
 ### Decisions and deliberate limits
 

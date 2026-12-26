@@ -2093,6 +2093,53 @@ const topics: {
     base: { ...dashboardTaxWords(dashboardGalician), ...dashboardTaxCodeText("gl-ES") },
   },
   {
+    name: "Basque Dashboard Venue settings",
+    sameAsEnglish: [
+      "business_day.conflict_in_season",
+      "business_day.conflict_on_special_day",
+      "venue_details.iban",
+    ],
+    english: {
+      ...dashboardVenueSettings(dashboardEnglish),
+      ...dashboardVenueBatchWords(dashboardEnglish),
+      ...dashboardVenueCodeText("en"),
+    },
+    base: {
+      ...dashboardVenueSettings(dashboardCatalogues["eu-ES"] ?? {}),
+      ...dashboardVenueBatchWords(dashboardCatalogues["eu-ES"] ?? {}),
+      ...dashboardVenueCodeText("eu-ES"),
+    },
+  },
+  {
+    name: "Basque Dashboard Languages, Receipts and Translations",
+    sameAsEnglish: [],
+    english: {
+      ...dashboardLanguageSettings(dashboardEnglish),
+      ...dashboardReceiptEditorWords(dashboardEnglish),
+      ...dashboardLanguageCodeText("en"),
+    },
+    base: {
+      ...dashboardLanguageSettings(dashboardCatalogues["eu-ES"] ?? {}),
+      ...dashboardReceiptEditorWords(dashboardCatalogues["eu-ES"] ?? {}),
+      ...dashboardLanguageCodeText("eu-ES"),
+    },
+  },
+  {
+    name: "Basque Dashboard Appearance",
+    sameAsEnglish: [
+      "appearance.calculated_colour_value",
+      "appearance.hand_action",
+      "appearance.hand_item",
+      "appearance.hand_value",
+      "appearance.px",
+    ],
+    english: { ...dashboardAppearance(dashboardEnglish), ...dashboardThemeCodeText("en") },
+    base: {
+      ...dashboardAppearance(dashboardCatalogues["eu-ES"] ?? {}),
+      ...dashboardThemeCodeText("eu-ES"),
+    },
+  },
+  {
     name: "Galician Dashboard Venue settings",
     sameAsEnglish: [
       "business_day.conflict_in_season",
@@ -3605,7 +3652,9 @@ function dashboardAppearance(strings: Strings): Strings {
   );
 }
 
-function dashboardThemeCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings {
+function dashboardThemeCodeText(
+  locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES" | "eu-ES",
+): Strings {
   return Object.fromEntries(
     Object.entries(dashboardCodes).flatMap(([code, words]) =>
       code.startsWith("theme.") && words[locale] !== undefined ? [[code, words[locale]]] : [],
@@ -3631,7 +3680,9 @@ function dashboardLanguageSettings(strings: Strings): Strings {
   );
 }
 
-function dashboardLanguageCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings {
+function dashboardLanguageCodeText(
+  locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES" | "eu-ES",
+): Strings {
   const contentOrReceipt = /^(content\.|receipt\.language_)/;
   const translationService = new Set([
     "cloud.state_invalid",
@@ -3653,7 +3704,7 @@ function dashboardReceiptEditorWords(strings: Strings): Strings {
   );
 }
 
-function dashboardVenueCodeText(locale: "en" | "gl-ES"): Strings {
+function dashboardVenueCodeText(locale: "en" | "gl-ES" | "eu-ES"): Strings {
   const messages = Object.fromEntries(
     Object.entries(dashboardCodes).filter(([code]) =>
       /^(venue|business_day)\.|^receipt\.invalid$/.test(code),
@@ -4907,3 +4958,27 @@ it("distinguishes the Waitron box, emergency switch and technical logs in Basque
   expect(words["copied_bills.marked_by.emergency_switch"]).toBe("Larrialdiko aldaketa");
   expect(words["box_status.disk.logs"]).toContain("teknikoak");
 });
+
+it.each([1, 3])(
+  "says the receipt language cannot change with %i open orders in Basque",
+  (count) => {
+    expect(dashboardCodeMessage("receipt.language_orders_open", "eu-ES", { count })).toContain(
+      "Oraingoz ezin da hizkuntza aldatu.",
+    );
+  },
+);
+
+it("names the issuer's tax address in Basque on the order", () => {
+  expect(dashboardText("orders.detail.issuer_address", "eu-ES")).toBe(
+    "Jaulkitzailearen zerga-helbidea",
+  );
+});
+
+it.each([1, 3])(
+  "says the receipt language cannot change with %i open orders in Galician",
+  (count) => {
+    expect(dashboardCodeMessage("receipt.language_orders_open", "gl-ES", { count })).toContain(
+      "Aínda non se pode cambiar o idioma.",
+    );
+  },
+);

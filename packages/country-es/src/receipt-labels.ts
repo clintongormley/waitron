@@ -457,7 +457,7 @@ const SHARED_RECEIPT_LABELS = {
     taxTotalColumn: "Guztira",
     vatSummaryBaseColumn: "Zerga-oinarria",
     vatSummaryAmountColumn: "BEZ kuota",
-    registeredAddress: "Helbide fiskala",
+    registeredAddress: "Zerga-helbidea",
     guest: "mahaikide",
     guests: "mahaikide",
     perPerson: "pertsonako",

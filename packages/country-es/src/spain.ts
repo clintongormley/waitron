@@ -139,6 +139,7 @@ const CATALONIA: LanguageRules = {
   requiredContentLanguageNote: {
     area: {
       en: "Catalonia",
+      "eu-ES": "Katalunia",
       es: "Cataluña",
       "ca-ES": "Catalunya",
       "ca-ES-valencia": "Catalunya",
@@ -179,6 +180,7 @@ const VALENCIAN_COMMUNITY: LanguageRules = {
   requiredContentLanguageNote: {
     area: {
       en: "the Valencian Community",
+      "eu-ES": "Valentziako Erkidegoa",
       es: "la Comunitat Valenciana",
       "ca-ES": "la Comunitat Valenciana",
       "ca-ES-valencia": "la Comunitat Valenciana",
@@ -219,6 +221,7 @@ const GALICIA: LanguageRules = {
   requiredContentLanguageNote: {
     area: {
       en: "Galicia",
+      "eu-ES": "Galizia",
       es: "Galicia",
       "ca-ES": "Galícia",
       "ca-ES-valencia": "Galícia",
@@ -259,6 +262,7 @@ const BALEARIC_ISLANDS: LanguageRules = {
   requiredContentLanguageNote: {
     area: {
       en: "the Balearic Islands",
+      "eu-ES": "Balear Uharteak",
       es: "las Illes Balears",
       "ca-ES": "les Illes Balears",
       "ca-ES-valencia": "les Illes Balears",
@@ -285,6 +289,7 @@ const SPANISH: LanguageRules = {
   requiredContentLanguageNote: {
     area: {
       en: "Spain",
+      "eu-ES": "Espainia",
       es: "España",
       "ca-ES": "Espanya",
       "ca-ES-valencia": "Espanya",

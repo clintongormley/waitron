@@ -2972,7 +2972,7 @@ describe("the receipt's fixed words follow its language", () => {
         heading: "FAKTURA A/1",
         customer: "Bezeroa",
         header: "Kop. Kontzeptua Prezioa Zenbatekoa",
-        registeredAddress: "Helbide fiskala: Calle Fiscal 27, Madrid",
+        registeredAddress: "Zerga-helbidea: Calle Fiscal 27, Madrid",
         comp: "Deskontua % 100 -12,00",
         discount: "Deskontua % 12,5 -1,50",
         taxHeader: "Tasa Oinarria BEZ Guztira",

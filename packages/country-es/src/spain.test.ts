@@ -176,6 +176,16 @@ describe("regional content languages", () => {
     },
   );
 
+  it.each([
+    ["08", "Katalunia"],
+    ["46", "Valentziako Erkidegoa"],
+    ["15", "Galizia"],
+    ["07", "Balear Uharteak"],
+    ["28", "Espainia"],
+  ])("names the required language area in Basque for %s", (code, name) => {
+    expect(area(code).requiredContentLanguageNote!.area["eu-ES"]).toBe(name);
+  });
+
   it("names Spain's official languages", () => {
     expect(SPAIN.officialLocales).toEqual(["es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"]);
   });
@@ -719,5 +729,13 @@ it("supplies Galician names for French, English and German", () => {
     fr: { gl: "francés" },
     en: { gl: "inglés" },
     de: { gl: "alemán" },
+  });
+});
+
+it("distinguishes Valencian from Catalan in Basque", () => {
+  expect(SPAIN.contentLanguageNames).toMatchObject({
+    ca: { eu: "katalana" },
+    "ca-ES-valencia": { eu: "valentziera" },
+    de: { eu: "alemana" },
   });
 });

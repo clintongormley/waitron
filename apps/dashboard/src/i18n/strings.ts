@@ -1,3 +1,6 @@
+import { basqueLanguageSettings } from "./strings/language-settings-eu.js";
+import { basqueVenueSettings } from "./strings/venue-settings-eu.js";
+import { basqueAppearance } from "./strings/appearance-eu.js";
 import { catalanHours, valencianHours } from "./strings/hours.js";
 import {
   catalanReceiptsAndPurchases,
@@ -11440,6 +11443,9 @@ export const regionalDashboardCatalogues = {
     ...basqueEmail,
     ...basqueTax,
     ...basqueDiagnostics,
+    ...basqueLanguageSettings,
+    ...basqueVenueSettings,
+    ...basqueAppearance,
   },
   "gl-ES": {
     ...galicianSignInAndShell,
