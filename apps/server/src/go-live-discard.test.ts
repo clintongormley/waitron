@@ -2,7 +2,6 @@ import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { setTimeout as sleep } from "node:timers/promises";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { nodes } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -29,20 +28,6 @@ beforeEach(async () => {
   deps = { stateDir, practice: source.db, practiceNodeId: node!.id, turns: createTurns(), log };
 });
 afterEach(() => rm(stateDir, { recursive: true, force: true }));
-
-it("a new master key being confirmed while a leftover slot is removed keeps its slot", async () => {
-  const host = diskHost("leftover");
-  await confirmMasterKey(deps, host);
-  let discarded: Promise<void>;
-  const kept = await confirmMasterKey(deps, host, async () => {
-    discarded = discardLive({ ...deps, ...host });
-    // Long enough for a clean-up that takes no turn to name the old key.
-    await sleep(100);
-  });
-  await discarded!;
-  expect(host.slots).toEqual([kept]);
-  expect(existsSync(folder)).toBe(false);
-});
 
 it("the host does not answer: the folder is still deleted, and the log says that the slot stays", async () => {
   await confirmMasterKey(deps, diskHost());

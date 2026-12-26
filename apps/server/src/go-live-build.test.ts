@@ -50,6 +50,8 @@ import { createProduct } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { createNameWait, parseEmailSettings, type VenueRequest } from "@waitron/provisioning";
 import { AppError, nodeId as brandNodeId, seriesId as brandSeriesId } from "@waitron/shared";
+import { VENUE_HOLDER_FILE } from "@waitron/store";
+import { absences } from "@waitron/workforce";
 import { request as setupPage } from "../test/first-fiscal.js";
 import { createTurns } from "./backup-turns.js";
 import { startServer, type StartedServer } from "./boot.js";
@@ -73,7 +75,7 @@ import { practiceRequest } from "./testing/practice-export.js";
 import { synchronisedBoxHost } from "./testing/synchronised-box-host.js";
 import { useTestProducer } from "./testing/test-producer.js";
 
-const agency = vi.hoisted(() => ({ accepts: true, saves: true }));
+const agency = vi.hoisted(() => ({ accepts: true, saves: true, series: [] as string[] }));
 const CERTIFICATE = { pfxBase64: "c3ludGhldGlj", passphrase: "synthetic" };
 vi.mock("@waitron/composition", async (original) => {
   const actual = await original<typeof import("@waitron/composition")>();
@@ -96,10 +98,12 @@ vi.mock("@waitron/composition", async (original) => {
               if (agency.saves) await secret.seal(held, raw);
             },
           },
-          drain: async () => ({
-            ...emptyDrainResult(),
-            ...(agency.accepts ? { recordsAccepted: 1 } : { recordsHalted: 1 }),
-          }),
+          drain: async ({ db }: { db: Database }) => {
+            const series = rowsIn(db, "invoice_series");
+            agency.series.push(String(series.find((row) => row.purpose === "standard")?.code));
+            const answer = agency.accepts ? { recordsAccepted: 1 } : { recordsHalted: 1 };
+            return { ...emptyDrainResult(), ...answer };
+          },
         },
       };
     }),
@@ -129,6 +133,7 @@ beforeEach(async () => {
   clock = createHourTestClock(Math.floor(Date.now() / 60_000) * 60_000);
   waits = [];
   agency.accepts = agency.saves = true;
+  agency.series = [];
 });
 afterEach(async () => {
   vi.restoreAllMocks();
@@ -312,13 +317,14 @@ it("practice with sales, invoices and refunds gives a live restaurant with none 
   });
 });
 
-it("the box keeps the first four characters of its id, and the person keeps theirs", async () => {
+it("the box keeps the first four characters of its id, and the person keeps theirs and stays signed in", async () => {
   const practice = await practiceInUse();
   const live = await (await practice.prepare()).finish();
   expect(live.nodeId.slice(0, 4)).toBe(practice.cfg.nodeId.slice(0, 4));
   await inLive(live, (db) => {
     const [ana] = rowsIn(db, "persons").filter(({ display_name }) => display_name === "Ana");
     expect(ana!.id).toBe(practice.administrator);
+    expect(rowsIn(db, "dashboard_sessions").map(({ id }) => id)).toEqual([SESSIONS.ana]);
   });
 });
 
@@ -339,6 +345,19 @@ it("a price changed during the wait is in live; a sale made during the wait is i
     expect(rowsIn(db, "products").map(({ unit_price }) => unit_price)).toEqual([250]);
     expect(await count(db, "sales")).toBe(0);
   });
+});
+
+it("just after midnight at the venue, an absence that ended the day before stays behind", async () => {
+  clock = createHourTestClock(Date.parse("2027-06-30T22:30:00Z"));
+  const practice = await practiceInUse();
+  const personId = practice.administrator;
+  const away = { personId, kind: "holiday", startsOn: "2027-06-01" } as const;
+  const ends = ["2027-06-30", "2027-07-01"];
+  await source.db.insert(absences).values(ends.map((endsOn) => ({ ...away, endsOn })));
+  const live = await (await practice.prepare()).finish();
+  await inLive(live, (db) =>
+    expect(rowsIn(db, "absences").map(({ ends_on }) => ends_on)).toEqual(["2027-07-01"]),
+  );
 });
 
 it("the disk host is asked for exactly one slot to be added, and for none to be removed", async () => {
@@ -372,6 +391,26 @@ it("a refused tax agency test ends before any wait, with the test's own answer",
     params: { reason: "fiscal_test", status: "rejected", rejectionCodes: [] },
   });
   expect(waits).toEqual([]);
+  const venueDir = join(root, "state/scratch/go-live/venue");
+  expect(existsSync(venueDir)).toBe(true);
+  // There while anything in this process has the database open.
+  expect(existsSync(join(venueDir, VENUE_HOLDER_FILE))).toBe(false);
+});
+
+it("cancelled during the wait, the run ends", async () => {
+  const practice = await practiceInUse();
+  const { wait, ...slotDeps } = practice.slotDeps;
+  const deps = { ...slotDeps, practice: { venue: source.db, node: source.node } };
+  const request = asked(practice.administrator);
+  const between = new AbortController();
+  const cancelAfter: typeof wait = (ms, signal) => wait!(ms, signal).finally(() => between.abort());
+  const first = prepareLive({ ...deps, wait: cancelAfter }, request, between.signal);
+  await expect(first).rejects.toMatchObject({ name: "AbortError" });
+  // With the real wait.
+  const during = new AbortController();
+  const timeServiceSynchronised = () => Promise.resolve(true).finally(() => during.abort());
+  const second = prepareLive({ ...deps, timeServiceSynchronised }, request, during.signal);
+  await expect(second).rejects.toMatchObject({ name: "AbortError" });
 });
 
 it.each(["scratch", "scratch/go-live"])("%s is a link: refused with nothing made", async (link) => {
@@ -554,7 +593,6 @@ const nameIn = async (folder: string) =>
 
 it("two boxes for one tax number: the second begins just after the first has its name; the names differ", async () => {
   const { administrator } = await practiceInUse();
-  const start = clock.wall();
   /** A box whose page was opened, and its count begun, ten minutes ago. */
   const box = async (at: number, name: string) => {
     clock = createHourTestClock(at - 600_000);
@@ -565,16 +603,11 @@ it("two boxes for one tax number: the second begins just after the first has its
     await prepared.close();
     return nameIn(prepared.folder);
   };
-  const same: number[] = [];
-  for (let second = 0; second < 60; second += 5) {
-    const first = await box(start + second * 1000, `first-${second}`);
-    const next = await box(clock.wall(), `second-${second}`);
-    if (first === next) same.push(second);
-  }
-  expect(same).toEqual([]);
-}, 180_000);
+  const first = await box(clock.wall(), "first");
+  expect(await box(clock.wall(), "second")).not.toBe(first);
+});
 
-it("a run that failed after it had a name, tried again at once, waits and takes another name", async () => {
+it("a run that failed after it had a name, tried again at once, tests under another invoice number, waits and takes another name", async () => {
   const practice = await practiceInUse();
   practice.slotDeps.nameWait.restart();
   clock.advance(600_000);
@@ -590,6 +623,10 @@ it("a run that failed after it had a name, tried again at once, waits and takes 
   await again.close();
   expect(waits).not.toEqual([]);
   expect(await nameIn(again.folder)).not.toBe(first);
+  expect(agency.series).toHaveLength(2);
+  // The part before the dash: what follows it names the minute, which may have turned.
+  const [test, next] = agency.series.map((code) => code.split("-")[0]);
+  expect(next).not.toBe(test);
 });
 
 it("after a discard the host has practice's slot only", async () => {

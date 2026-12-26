@@ -189,7 +189,7 @@ async function chooseNames(
       // A comparison is stale after 30 seconds, so each round takes its own.
       const compare = { action: "compare-clocks", browser: null };
       const compared = await prepare(owner, module, compare, { onBox: false });
-      const proposal = { comparisonId: (compared as { id: string }).id, confirmed: true };
+      const proposal = { comparisonId: (compared as { id: string }).id };
       const { state, preparation: waiting } = await select(
         owner,
         module,
@@ -266,7 +266,10 @@ export async function prepareLive(
     if (email === undefined) throw new AppError("setup.email_required", { field: "email" });
     const copy = copyOf(deps, nodeId, request.sessionId, provision.venue.timeZone);
     await assertHoursMove(practice, copy, provision.venue.dayCutover);
-    const test = await setup.runFiscalTest({ request: provision, contribution, secret: aeatCert });
+    // Each try makes a new sample, whose number would otherwise repeat within a minute.
+    const seriesCode = `T${randomBytes(6).toString("hex")}`;
+    const sample = { ...provision, venue: { ...provision.venue, seriesCode } };
+    const test = await setup.runFiscalTest({ request: sample, contribution, secret: aeatCert });
     if (test.status !== "accepted" && test.status !== "not-applicable") {
       const rejected = "rejections" in test ? (test.rejections ?? []) : [];
       const rejectionCodes = rejected.map(({ code }) => code);

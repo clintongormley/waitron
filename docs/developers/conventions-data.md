@@ -7840,6 +7840,9 @@ only this copy brings is listed as `box` in `scripts/transferred-fields.ts`.
 - Each run restarts the count that a new installation name waits for. With an older count, two boxes
   of one tax number took the same name. Test: "two boxes for one tax number: the second begins just
   after the first has its name; the names differ".
+- Each try's tax agency test files under a random series code, so tries within one minute do not
+  repeat an invoice number. Test: "a run that failed after it had a name, tried again at once, tests
+  under another invoice number, waits and takes another name".
 - The mail login comes from practice unless typed, and so does the certificate if country and tax ID
   match. Opening hours move to live's start of day. Tests: "with another tax ID practice's
   certificate is never opened" and "hours that cannot be converted are refused before any wait".
