@@ -52,6 +52,7 @@ async function seedJob(t: {
   status?: "queued" | "printing" | "done" | "failed";
   attempts?: number;
   lastError?: string;
+  printoutKind?: "equipment_label";
 }): Promise<string> {
   const [row] = await suite.db
     .insert(printJobs)
@@ -62,6 +63,7 @@ async function seedJob(t: {
       status: t.status ?? "queued",
       attempts: t.attempts ?? 0,
       lastError: t.lastError ?? null,
+      printoutKind: t.printoutKind ?? null,
       createdAt: t.createdAt,
     })
     .returning({ id: printJobs.id });
@@ -128,6 +130,18 @@ describe("printersInTrouble", () => {
     await seedJob({ printerId: id, createdAt: minsAgo(3), status: "printing" });
 
     expect(await read()).toMatchObject([{ id, count: 1, oldest: minsAgo(3) }]);
+  });
+
+  it("a label waiting three minutes is not trouble, one waiting eleven is, and one given up is at once", async () => {
+    await prepareVenue();
+    const printerId = await seedPrinter({ name: "Bar" });
+    const label = { printerId, printoutKind: "equipment_label" } as const;
+    await seedJob({ ...label, createdAt: minsAgo(3) });
+    expect(await read()).toEqual([]);
+    await seedJob({ ...label, createdAt: minsAgo(11) });
+    expect(await read()).toMatchObject([{ count: 1, oldest: minsAgo(11), givenUp: false }]);
+    await seedJob({ ...label, createdAt: minsAgo(0), ...exhausted });
+    expect(await read()).toMatchObject([{ count: 2, givenUp: true }]);
   });
 
   it("names nothing for a young job, a drawer pulse, or a switched-off printer", async () => {

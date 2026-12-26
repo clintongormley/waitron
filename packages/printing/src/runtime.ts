@@ -162,10 +162,11 @@ export async function claimPrintJobs(
         where w.printer_id = j.printer_id and w.kind = 'document' and w.status = 'failed'
           and w.attempts < ${MAX_DELIVERY_ATTEMPTS}
           and w.next_attempt_at > ${claimedAt} and w.next_attempt_at <= ${retryAhead}
+          and (w.printout_kind is not 'equipment_label' or j.printout_kind is 'equipment_label')
           and (w.created_at < j.created_at or (w.created_at = j.created_at and w.rowid < j.rowid))
           and ${invoiceDue(sql`w.id`, sql`w.created_at`)}
       ))`,
-    order: sql`case when j.status = 'failed' or exists (
+    order: sql`j.printout_kind is 'equipment_label', case when j.status = 'failed' or exists (
         select 1 from print_jobs f indexed by print_jobs_pull_idx
         where f.printer_id = j.printer_id and f.kind = 'document'
           and f.status = 'failed' and f.attempts < ${MAX_DELIVERY_ATTEMPTS}
