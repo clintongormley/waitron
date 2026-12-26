@@ -31,7 +31,6 @@ import {
   type PastLimitWording,
 } from "./past-limit-words.js";
 
-/** The bill a Remove acts on, as the screen showing it held it when Remove was pressed. */
 export interface DiscountRemoval {
   api: Pick<TillApi, "removeDiscount" | "listApprovers">;
   orderId: string;
@@ -41,6 +40,9 @@ export interface DiscountRemoval {
   current: () => boolean;
   /** Reads the bill again, as after a comp. */
   reread: () => Promise<unknown>;
+  lockEdits?: () => () => void;
+  /** Saves the bill's changes, reads it again, then runs `saved`; unset when it has none. */
+  save?: ((saved: () => void) => Promise<void>) | undefined;
 }
 
 type RemoveAnswer = Awaited<ReturnType<TillApi["removeDiscount"]>>;
@@ -412,7 +414,6 @@ export class BillDiscountsController implements ReactiveController {
     );
   }
 
-  /** One Remove at a time: `removing` stays set from the tap through its PIN step's answer. */
   async #send(
     { discountId, counter }: RemoveDiscountDetail,
     refused: (error: RemoveRefusal) => void = (error) => this.#ports.refused(error),
@@ -423,6 +424,16 @@ export class BillDiscountsController implements ReactiveController {
     const removal = { ...shown };
     this.#setRemoving(discountId);
     try {
+      if (shown.save) {
+        const save = { out: true, stored: false };
+        await shown.save(() => {
+          if (save.out) save.stored = true;
+          else if (shown.current()) void this.#send({ discountId, counter }, refused);
+        });
+        save.out = false;
+        if (!save.stored || !shown.current()) return false;
+        Object.assign(removal, this.#ports.removal(counter));
+      }
       const sent = await this.#attempt(counter, removal, discountId);
       if (typeof sent === "boolean") return sent;
       const past = refusedPastLimits(sent.error);
@@ -431,6 +442,7 @@ export class BillDiscountsController implements ReactiveController {
         return false;
       }
       const limit = limited(TABLE_REQUEST_LIMIT_MS);
+      const unlock = removal.lockEdits?.();
       let authorizers: StaffMember[];
       try {
         authorizers = await removal.api.listApprovers("adjustment.approve", {
@@ -441,6 +453,7 @@ export class BillDiscountsController implements ReactiveController {
         return false;
       } finally {
         limit.done();
+        unlock?.();
       }
       if (!removal.current()) return false;
       return await new Promise<boolean>((settle) => {
@@ -572,6 +585,7 @@ export class BillDiscountsController implements ReactiveController {
     approver?: { personId: string; pin: string },
   ): Promise<boolean | { error: unknown }> {
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
+    const unlock = removal.lockEdits?.();
     try {
       const observed = {
         expectedRevision: removal.revision,
@@ -607,6 +621,7 @@ export class BillDiscountsController implements ReactiveController {
       return { error };
     } finally {
       limit.done();
+      unlock?.();
     }
   }
 

@@ -226,8 +226,7 @@ export class WorkingOrderStore {
     return this.#dirty;
   }
 
-  /** Set by the app while this basket is being sent: every staff edit is refused until the answer,
-   * so what the server was sent is what the screen still shows. */
+  /** Set by the app while this basket is sent or saved: every staff edit is refused. */
   get sending(): boolean {
     return this.#sending;
   }
@@ -903,10 +902,10 @@ export class WorkingOrderStore {
     this.emit("changed");
   }
 
-  /** Mints a FRESH {@link id}: a cleared basket is a new working order, so its next park or pay does
-   * not collide with the settled one. */
+  /** Mints a fresh {@link id}, so the next park or pay does not collide with the settled order. */
   clear(): void {
     this.#loadGeneration++;
+    this.#sending = false;
     this.#editLock = null;
     this.#heldFor = null;
     this.#lines.length = 0;
@@ -948,6 +947,7 @@ export class WorkingOrderStore {
     this.unplaced = unplaced;
     const last = id === this.#id ? this.lastAdded : undefined;
     this.#lastAdded = last === undefined ? undefined : reloadedLine(last, this.#lines, lines);
+    if (id !== this.#id) this.#sending = false;
     this.#id = id;
     this.#revision = revision;
     this.#boxTotal = undefined;

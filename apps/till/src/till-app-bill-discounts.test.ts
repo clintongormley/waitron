@@ -17,10 +17,12 @@ import {
   line,
   lock,
   openTable,
+  orderTakingTill,
   resetBillPayDrafts,
   stubApi,
 } from "../test/bill-pay-app.js";
 import { menu } from "../test/allergy-app-fixture.js";
+import { retrievedCounterOrder } from "../test/invoice-choice-requests-app.js";
 
 import { expectPinInMiddle } from "./till-app-discounts.test-helpers.js";
 
@@ -367,4 +369,155 @@ it.each([true, false])("Remove past a limit, approved: %s", async (allowed) => {
   }
   expect(footRows(order.shadowRoot!)).toHaveLength(1);
   expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
+});
+
+type Asked = { expectedEdit: unknown; revision?: number; expectedRevision?: number };
+async function savedOrder(held = tenPercent, placed = false) {
+  const [calls, waiting]: [string[], ((reply: unknown) => void)[]] = [[], []];
+  const answered = () => new Promise((reply) => waiting.push(reply));
+  const dish = { workingOrderLineId: "l-steak", menuItemId: "offer-steak", quantity: "1.000" };
+  const beers = { workingOrderLineId: "l-beer", menuItemId: "offer-beer", quantity: "2.000" };
+  let [revision, lines] = [4, [dish, beers]];
+  const edit = () => ({ billId: "wo-1", editorVersion: revision, draftId: null, draftRevision: 0 });
+  const write = async (name: string, { expectedEdit, ...asked }: Asked, sent = lines) => {
+    await answered();
+    expect([asked.revision ?? asked.expectedRevision, expectedEdit]).toEqual([revision, edit()]);
+    calls.push(name);
+    lines = sent.map((one) => ({ ...{ workingOrderLineId: "l-flan" }, ...one }));
+    return { revision: ++revision, party: null, id: "wo-1", status: "placed" };
+  };
+  const save = vi.fn((_id: string, asked: Asked & { lines: typeof lines }) =>
+    write("save", asked, [...(placed ? lines : []), ...asked.lines]),
+  );
+  const read = vi.fn(async () => ({
+    ...{ id: "wo-1", kitchenNote: { scope: { workingOrderId: "wo-1" }, note: null, revision: 0 } },
+    ...{ orderNumber: 9, zoneId: null, revision, expectedEdit: edit(), canAddRound: placed, lines },
+    discounts: calls.includes("remove") ? [] : [held],
+  }));
+  const listed = ({ workingOrderLineId: id }: typeof dish, at: number) =>
+    line({ id, lineNo: at + 1, ...(placed ? {} : { sentAt: null, firedAt: null }) });
+  const { el, api } = await retrievedCounterOrder(null, {
+    ...{ getTill: async () => orderTakingTill, listDefaultZoneOffers: async () => menu("v1") },
+    listWorkingOrders: vi.fn(async () => (calls.length > 0 && (await answered()), [])),
+    ...{ retrieveWorkingOrder: read, retrievePlacedOrder: read },
+    getTabLines: vi.fn(async () => ({ revision, lines: lines.map(listed) })),
+    ...{ updateWorkingOrder: save, sendCounterRound: save },
+    removeDiscount: vi.fn((_id: string, _d: string, asked: Asked) => write("remove", asked)),
+  });
+  const counter = el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!;
+  if (placed) emit(counter, "pay-waiting-order", { id: "wo-1" });
+  await flush(el, 8);
+  const [{ store }, basket] = [counter, counter.shadowRoot!.querySelector("till-basket")!];
+  const row = () => basket.shadowRoot!.querySelector<TillBillDiscountRow>("till-bill-discount-row");
+  const press = () => (removeOf(row()!).click(), flush(el, 12));
+  const answer = (reply?: unknown) => (waiting.splice(0).forEach((go) => go(reply)), flush(el, 12));
+  const shown = () => store.lines.map((one) => [one.product.name, +one.quantity, one.note].join());
+  const flan = { id: "product-offer-flan", menuItemId: "offer-flan", name: "Flan" };
+  const add = () => store.addProduct({ ...store.lines[0]!.product, ...flan }, "1");
+  const drop = () => emit(basket, "remove-draft-line", { line: store.lines[1]! });
+  return { el, api, calls, waiting, counter, row, press, answer, shown, store, add, drop };
+}
+type Saved = Awaited<ReturnType<typeof savedOrder>>;
+const onBeer = { kind: "line", lineId: "l-beer" } as const;
+const free = { ...tenPercent, action: "comp", percentBp: null, target: onBeer } as const;
+const [steak, beer, flan] = ["Steak,1,", "Beer,2,", "Flan,1,"];
+it.each([
+  ["nothing", () => {}, [steak, beer]],
+  ["an added dish", (o: Saved) => o.add(), [steak, beer, flan]],
+  ["a dish added beside Free", (o: Saved) => o.add(), [steak, beer, flan], free],
+  ["a dish added once sent", (o: Saved) => o.add(), [steak, beer, flan], tenPercent, true],
+  ["a removed dish", (o: Saved) => o.drop(), [steak]],
+  ["a count", (o: Saved) => o.store.setLineQuantity(1, "5"), [steak, "Beer,5,"]],
+  ["a note", (o: Saved) => o.store.setLineExtras(1, { note: "ice" }), [steak, "Beer,2,ice"]],
+] as const)("Remove saves %s, and takes no dish", async (what, change, after, held?, placed?) => {
+  const order = await savedOrder(held, placed);
+  change(order);
+  await order.press();
+  for (; order.waiting.length > 0 && !order.calls.includes("remove"); await order.answer()) {
+    order.add();
+    expect(order.shown()).toEqual(after);
+  }
+  expect(order.calls).toEqual(what === "nothing" ? ["remove"] : ["save", "remove"]);
+  order.add();
+  expect([order.shown(), order.row()]).toEqual([[...after, flan], null]);
+});
+
+it.each(["refused", "left", "left late", "sent"])("Remove sends nothing: save %s", async (how) => {
+  const order = await savedOrder();
+  order.add();
+  if (how === "sent") emit(order.counter, "place-order");
+  await order.press();
+  expect(order.api.updateWorkingOrder).toHaveBeenCalledOnce();
+  expect(removeOf(order.row()!).disabled).toBe(how !== "sent");
+  if (how === "left late") await order.answer();
+  if (how.startsWith("left")) order.store.clear();
+  await order.answer(how === "refused" ? Promise.reject({ code: "sale.x" }) : undefined);
+  expect(order.calls).toEqual(how === "refused" ? [] : ["save"]);
+  if (how.startsWith("left")) return expect(order.api.removeDiscount).not.toHaveBeenCalled();
+  expect([order.shown(), removeOf(order.row()!).disabled]).toEqual([[steak, beer, flan], false]);
+  if (how === "refused")
+    expect(appRefusal(order.el)).toMatchTextContent("Request unsuccessful, please try again.");
+});
+
+it("Remove keeps a dish added while the kitchen note is being saved", async () => {
+  const order = await savedOrder();
+  let noted!: (note: object) => void;
+  order.api.setKitchenNote = vi.fn(() => new Promise<never>((go) => (noted = go as never)));
+  order.store.kitchenNote = "no nuts";
+  order.drop();
+  await order.press();
+  order.add();
+  noted({ scope: { workingOrderId: "wo-1" }, note: "no nuts", revision: 1, ownerRevision: 4 });
+  for (await flush(order.el, 12); order.waiting.length > 0;) await order.answer();
+  expect([order.calls, order.shown()]).toEqual([
+    ["save", "remove"],
+    [steak, flan],
+  ]);
+});
+
+it("Remove takes no dish while the managers who may approve it are read", async () => {
+  const order = await savedOrder();
+  let managers!: (list: never[]) => void;
+  order.api.listApprovers = vi.fn(() => new Promise<never[]>((go) => (managers = go)));
+  await order.press();
+  await order.answer(
+    Promise.reject({
+      code: "adjustment.approval_required",
+      approval: "limit",
+      discounts: [{ discountId: "d-50", reasonId: "r", takes: "50.00", over: "20.00" }],
+    }),
+  );
+  expect(order.api.listApprovers).toHaveBeenCalledOnce();
+  order.add();
+  expect(order.shown()).toEqual([steak, beer]);
+  managers([]);
+  await flush(order.el, 12);
+  order.add();
+  expect(order.shown()).toEqual([steak, beer, flan]);
+});
+
+it.each(["new", "saved"])("Leaving for a %s order mid-Remove, it takes dishes", async (how) => {
+  const order = await savedOrder();
+  const [first] = order.store.lines;
+  order.add();
+  await order.press();
+  if (how === "new") order.store.clear();
+  else order.store.loadFrom("wo-2", []);
+  order.store.addProduct(first!.product, "1");
+  expect(order.shown()).toEqual([steak]);
+});
+
+it.each(["cancelled", "agreed"])("Remove whose save asks of a late send, %s", async (how) => {
+  const order = await savedOrder();
+  order.add();
+  await order.press();
+  const menus = [{ menuId: "m-1", periodName: "Lunch" }];
+  const late = { menus, menuItemIds: ["offer-flan"], timeZone: "Europe/Madrid" };
+  await order.answer(Promise.reject({ code: "menu_period.ended", ...late }));
+  const dialog = order.el.shadowRoot!.querySelector("till-late-send-dialog")!;
+  expect(removeOf(order.row()!).disabled).toBe(false);
+  dialog.dispatchEvent(new CustomEvent(`wt-late-send-${how}`, { bubbles: true, composed: true }));
+  for (await flush(order.el, 12); order.waiting.length > 0;) await order.answer();
+  expect(order.calls).toEqual(how === "cancelled" ? [] : ["save", "remove"]);
+  expect(order.shown()).toEqual([steak, beer, flan]);
 });
