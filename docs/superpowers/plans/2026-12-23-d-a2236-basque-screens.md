@@ -211,9 +211,13 @@ invoices, allergens and diets. Keep each key in one place.
 
 ### 06 D3 + D9 · Hardware
 
+The extra tests distinguish pending requests from confirmed payments and refunds,
+match each choice to its confirmation, and check provider refusals, pairing expiry
+with one second left and the last-seen time on a phone.
+
     Land-check:
     product: 1270-1795
-    tests: 80-175
+    tests: 80-245
     files:
     - scripts/staff-catalogues.test.ts
     - apps/dashboard/src/i18n/strings.ts
