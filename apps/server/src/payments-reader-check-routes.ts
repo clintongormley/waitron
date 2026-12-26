@@ -22,7 +22,9 @@ import type { PaymentsApiDeps } from "./payments-api-deps.js";
 import { run } from "./payments-api-errors.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 
-type ReaderCheck = { state: "running" } | ({ state: "finished" } & ReaderCheckResult);
+type ReaderCheck = { startedAt: string } & (
+  { state: "running"; charged?: true } | ({ state: "finished" } & ReaderCheckResult)
+);
 
 export function mountPaymentsReaderCheckRoutes(
   app: Hono,
@@ -87,7 +89,9 @@ export function mountPaymentsReaderCheckRoutes(
 
       if (checks.get(id)?.state === "running")
         throw new AppError("reader.payment_in_progress", { readerId: id });
-      checks.set(id, { state: "running" });
+      const startedAt = deps.clock.now().instant.toISOString();
+      const running = { state: "running", startedAt } as const;
+      checks.set(id, running);
       const reference = randomUUID();
       const admitMoney = () =>
         withIssuanceTransaction(
@@ -102,12 +106,16 @@ export function mountPaymentsReaderCheckRoutes(
         providerRef,
         reference,
         admitMoney,
+        onCharged: () => {
+          checks.set(id, { ...running, charged: true });
+        },
         ...(deps.readerCheckStopping ? { stopping: deps.readerCheckStopping } : {}),
       }).then(
-        (result) => checks.set(id, { state: "finished", ...result }),
+        (result) => checks.set(id, { state: "finished", startedAt, ...result }),
         (error: unknown) => {
           checks.set(id, {
             state: "finished",
+            startedAt,
             charge: "refused",
             refund: "not_attempted",
             reference,
@@ -119,7 +127,7 @@ export function mountPaymentsReaderCheckRoutes(
           });
         },
       );
-      return c.json({ state: "running" }, 202, { "Cache-Control": "no-store" });
+      return c.json(running, 202, { "Cache-Control": "no-store" });
     }),
   );
 }

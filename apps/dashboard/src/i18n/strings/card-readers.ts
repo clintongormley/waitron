@@ -7,6 +7,8 @@ export const catalanCardReaders = {
   "payments.readers_search_hint": "Cerca lectors",
   "payments.filter_provider_all": "Qualsevol proveïdor",
   "payments.filter_status_all": "Qualsevol estat",
+  "payments.reader_test_banner":
+    "Els pagaments de les comandes són simulats. Quan proves un lector, es fa un càrrec en una targeta real.",
   "payments.simulator_banner":
     "Els pagaments amb targeta són simulats. No es cobra cap targeta real.",
   "payments.add_reader": "Afegeix un lector de targetes",
@@ -25,6 +27,27 @@ export const catalanCardReaders = {
   "payments.reader_tills_load_failed": "No s’han pogut carregar les caixes dels lectors.",
   "payments.readers_no_answer": "El servidor no ha respost.",
   "payments.details": "Detalls",
+  "payments.test_reader": "Prova…",
+  "payments.test_ask": "Vols provar {reader}?",
+  "payments.test_warning":
+    "Es cobraran {amount} a la targeta que acostis a {reader} i després es tornaran. SumUp es pot quedar una comissió.",
+  "payments.test_confirm": "Cobra {amount}",
+  "payments.test_title": "Prova de {reader}",
+  "payments.test_running": "S’està provant {reader}",
+  "payments.test_failed": "No s’ha pogut carregar la prova del lector.",
+  "payments.test_tap": "Acosta la targeta a {reader}.",
+  "payments.test_refunding": "S’estan tornant {amount}…",
+  "payments.test_works": "{reader} funciona.",
+  "payments.test_no_refund": "SumUp no ha confirmat la devolució.",
+  "payments.test_unknown":
+    "SumUp no ha confirmat el cobrament de {amount}. Si s’ha fet, no s’ha tornat.",
+  "payments.test_refused": "No s’ha cobrat res.",
+  "payments.test_unreachable": "No s’ha pogut contactar amb SumUp.",
+  "payments.test_charged": "Cobrament",
+  "payments.test_refunded": "Devolució",
+  "payments.test_number": "Transacció de SumUp",
+  "payments.test_time": "Hora",
+  "payments.test_again": "Torna-ho a provar…",
   "payments.edit_named": "Edita {name}",
   "payments.remove_refused":
     "{provider} no ha confirmat la retirada i {name} ha quedat desactivat.",
@@ -116,6 +139,8 @@ export const catalanCardReaders = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianCardReaders = {
+  "payments.test_warning":
+    "Es cobraran {amount} a la targeta que acostes a {reader} i després es tornaran. SumUp es pot quedar una comissió.",
   "payments.disconnect_confirm": "Vols desconnectar este proveïdor?",
   "payments.readers_search": "Busca lectors de targetes",
   "payments.readers_search_hint": "Busca lectors",

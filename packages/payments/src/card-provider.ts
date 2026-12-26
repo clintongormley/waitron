@@ -39,8 +39,14 @@ export interface AddReaderResult {
 }
 
 export type ReaderCheckResult =
-  | { charge: "refused" | "not_confirmed"; refund: "not_attempted"; reference: string }
-  | { charge: "confirmed"; refund: "confirmed" | "not_confirmed"; reference: string };
+  | { charge: "refused"; cause?: "unreachable"; refund: "not_attempted"; reference: string }
+  | { charge: "not_confirmed"; refund: "not_attempted"; reference: string }
+  | {
+      charge: "confirmed";
+      refund: "confirmed" | "not_confirmed";
+      reference: string;
+      transactionCode?: string;
+    };
 
 export interface CardProviderContribution {
   readonly providerId: string;
@@ -83,6 +89,7 @@ export interface CardProviderContribution {
         providerRef: string;
         reference: string;
         admitMoney: () => Promise<void>;
+        onCharged?: () => void;
         stopping?: AbortSignal;
       },
     ): Promise<ReaderCheckResult>;

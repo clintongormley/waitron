@@ -37,6 +37,17 @@ El servidor simula el pagament. Tria **Cancel·la el pagament** per a tornar a C
 Per a practicar la comprovació d’un pagament sense resposta, tria **Sense resposta**. A **Pagaments**
 del tauler, tria **Comprova amb el proveïdor** i confirma. La prova s’acaba sense registrar cap càrrec.
 
+## Prova un lector SumUp {#test-sumup}
+
+En un servidor de preparació, tria **Prova…** al menú **⋮** del lector. **Cobra 1,00 €** fa un
+cobrament real quan acostes la targeta. Tot seguit, Waitron demana la devolució. SumUp es pot
+quedar una comissió.
+
+La prova continua si tanques la finestra. Torna a triar **Prova…** per a vore el resultat.
+Espera que et tornen els diners abans de reiniciar el servidor. El reinici esborra el resultat
+i pot interrompre la devolució. Si dubtes del cobrament o de la devolució, comprova el compte
+de SumUp abans de repetir la prova.
+
 ## Afig un lector {#add-reader}
 
 Tria **Afig un lector de targetes** al costat del títol. Si tens més d’un proveïdor connectat,

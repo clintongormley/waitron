@@ -171,6 +171,8 @@ async function refundRefusalReason(
   }
 }
 
+export class ReaderUnreachableError extends Error {}
+
 /**
  * `SumUpClient` over SumUp's REST API (paths and shapes from SumUp's OpenAPI file —
  * docs/research/2026-09-10-sumup-solo-experiments.md, Provenance). Every request is
@@ -204,6 +206,7 @@ export function sumupClient(
     method: "GET" | "POST",
     path: string,
     body?: unknown,
+    readerLookup = false,
   ): Promise<{ status: number; json: unknown }> => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -211,7 +214,14 @@ export function sumupClient(
     // after the headers arrive, so the timer stays alive until the body is read (CLAUDE.md §5:
     // nothing external may freeze a sale).
     try {
-      const res = await send(method, path, controller.signal, body);
+      const res = await send(method, path, controller.signal, body).catch((error: unknown) => {
+        if (
+          readerLookup &&
+          (error instanceof TypeError || (error instanceof Error && error.name === "AbortError"))
+        )
+          throw new ReaderUnreachableError("SumUp reader lookup failed", { cause: error });
+        throw error;
+      });
       if ((res.status >= 300 && res.status < 400) || res.status >= 500) {
         res.body?.cancel().catch(() => undefined);
         throw new Error(`sumup ${method} ${path}: HTTP ${res.status}`);
@@ -403,7 +413,12 @@ export function sumupClient(
       return { id: data.id, status: data.status };
     },
     async getReader(readerId: string) {
-      const r = await call("GET", `/v0.1/merchants/${mc}/readers/${encodeURIComponent(readerId)}`);
+      const r = await call(
+        "GET",
+        `/v0.1/merchants/${mc}/readers/${encodeURIComponent(readerId)}`,
+        undefined,
+        true,
+      );
       // 404 (and any other 4xx: an unknown/removed reader) → null, never an object with undefined
       // fields — the seat treats null as "cannot confirm pairing" and leaves `pairingStatus` unset.
       if (r.status >= 400) return null;

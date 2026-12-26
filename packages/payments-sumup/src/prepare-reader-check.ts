@@ -2,6 +2,8 @@ import type { ReaderCheckResult } from "@waitron/payments";
 import { decimal } from "@waitron/shared";
 import { refundOutcomeOf, type SumUpClient, type SumUpTransaction } from "./client.js";
 
+import { ReaderUnreachableError } from "./sumup-client.js";
+
 const AMOUNT = decimal("1.00");
 const CURRENCY = "EUR";
 const CHARGE_WAIT_MS = 120_000;
@@ -58,17 +60,23 @@ export async function checkReader(
     providerRef,
     reference,
     admitMoney,
+    onCharged,
     stopping,
   }: {
     providerRef: string;
     reference: string;
     admitMoney: () => Promise<void>;
+    onCharged?: () => void;
     stopping?: AbortSignal;
   },
 ): Promise<ReaderCheckResult> {
   const refused = { charge: "refused", refund: "not_attempted", reference } as const;
   const unknown = { charge: "not_confirmed", refund: "not_attempted", reference } as const;
-  const reader = await client.getReader(providerRef);
+  const reader = await client.getReader(providerRef).catch((error: unknown) => {
+    if (error instanceof ReaderUnreachableError) return error;
+    throw error;
+  });
+  if (reader instanceof ReaderUnreachableError) return { ...refused, cause: "unreachable" };
   if (reader?.id !== providerRef || reader.status !== "paired") return refused;
   await admitMoney();
   if (stopping?.aborted) return refused;
@@ -113,11 +121,13 @@ export async function checkReader(
   );
   if (charge === null) return unknown;
   if (charge.status === "FAILED" || charge.status === "CANCELLED") return refused;
+  onCharged?.();
   const transactionId = charge.id;
   const unconfirmed = {
     charge: "confirmed",
     refund: "not_confirmed",
     reference: transactionId,
+    ...(charge.transactionCode ? { transactionCode: charge.transactionCode } : {}),
   } as const;
   const confirmed = { ...unconfirmed, refund: "confirmed" } as const;
   const evidence = refundEvidence(charge, transactionId);

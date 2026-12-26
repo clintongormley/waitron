@@ -3809,6 +3809,7 @@ export class DashboardApp extends LitElement {
       case "payments":
         return html`<dashboard-payments-screen
           .surface=${"readers"}
+          .onboardingIntent=${this.onboardingIntent}
           .api=${this.api}
           .request=${this.request}
           .simulatedCardPayments=${this.simulatedCardPayments}

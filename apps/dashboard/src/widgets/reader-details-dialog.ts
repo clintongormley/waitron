@@ -1,3 +1,4 @@
+import { detailRow, detailListStyles } from "@waitron/ui/src/detail-list.js";
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, query } from "lit/decorators.js";
 import { baseStyles, type WtDialog } from "@waitron/ui";
@@ -37,6 +38,7 @@ function reason(
 export class ReaderDetailsDialog extends LitElement {
   static override styles = [
     baseStyles,
+    detailListStyles,
     css`
       p {
         margin: 0;
@@ -45,19 +47,12 @@ export class ReaderDetailsDialog extends LitElement {
         display: flex;
         align-items: center;
       }
-      dl {
-        display: grid;
-        grid-template-columns: auto 1fr;
-        gap: var(--wt-space-2) var(--wt-space-6);
+      dl.details {
+        column-gap: var(--wt-space-6);
         margin: 0;
       }
-      dt,
       .muted {
         color: var(--wt-color-text-muted);
-      }
-      dd {
-        margin: 0;
-        overflow-wrap: anywhere;
       }
       .body {
         display: grid;
@@ -89,14 +84,11 @@ export class ReaderDetailsDialog extends LitElement {
 
   #facts(): TemplateResult[] {
     const status = this.status;
-    const fact = (label: string, value: string | TemplateResult) =>
-      html`<dt>${label}</dt>
-        <dd>${value}</dd>`;
     const facts: TemplateResult[] = [];
     if (status?.lastSeenAt)
-      facts.push(fact(t("payments.last_seen"), formatRecentMinute(status.lastSeenAt)));
+      facts.push(detailRow(t("payments.last_seen"), formatRecentMinute(status.lastSeenAt)));
     facts.push(
-      fact(
+      detailRow(
         t("payments.reader_holder"),
         html`<span data-test="reader-holder" class=${this.holder === null ? "muted" : ""}
           >${holderText(this.holder)}</span
@@ -104,10 +96,11 @@ export class ReaderDetailsDialog extends LitElement {
       ),
     );
     if (status?.connection)
-      facts.push(fact(t("payments.connection"), connectionName(status.connection)));
-    if (status?.model) facts.push(fact(t("payments.model"), modelName(status.model)));
-    if (status?.serial) facts.push(fact(t("payments.serial"), status.serial));
-    if (status?.firmwareVersion) facts.push(fact(t("payments.software"), status.firmwareVersion));
+      facts.push(detailRow(t("payments.connection"), connectionName(status.connection)));
+    if (status?.model) facts.push(detailRow(t("payments.model"), modelName(status.model)));
+    if (status?.serial) facts.push(detailRow(t("payments.serial"), status.serial));
+    if (status?.firmwareVersion)
+      facts.push(detailRow(t("payments.software"), status.firmwareVersion));
     return facts;
   }
 
@@ -130,7 +123,7 @@ export class ReaderDetailsDialog extends LitElement {
           ><span>${readerStatusLabel(key)}</span>
         </p>
         ${why === undefined ? nothing : html`<p data-test="reader-details-reason">${why}</p>`}
-        <dl>${this.#facts()}</dl>
+        <dl class="details">${this.#facts()}</dl>
       </div>
       <wt-form-actions slot="footer">
         <wt-button

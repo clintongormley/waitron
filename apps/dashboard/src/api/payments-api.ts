@@ -66,6 +66,15 @@ export interface AvailableReader {
   status: "available" | "disabled" | "added";
 }
 
+export type ReaderCheck =
+  | { state: "idle" }
+  | { state: "running"; startedAt: string; charged?: true }
+  | ({ state: "finished"; startedAt: string } & (
+      | { charge: "confirmed"; refund: "confirmed" | "not_confirmed"; transactionCode?: string }
+      | { charge: "refused"; cause?: "unreachable" }
+      | { charge: "not_confirmed" }
+    ));
+
 export interface ReaderStatusView {
   printsOwnSlipAutomatically: boolean;
   online: boolean;
@@ -205,6 +214,17 @@ export class PaymentsApi extends ServersApi {
   }
   listReaders(): Promise<ReaderRow[]> {
     return this.#request<ReaderRow[]>("/management-api/payments/readers", "GET");
+  }
+  readerCheck(id: string, passive = false): Promise<ReaderCheck> {
+    const route = `/management-api/payments/readers/${id}/check`;
+    return passive
+      ? this.#request(route, "GET", undefined, { passive: true })
+      : this.#request(route, "GET");
+  }
+  startReaderCheck(id: string): Promise<ReaderCheck> {
+    return this.#request(`/management-api/payments/readers/${id}/check`, "POST", {
+      confirmed: true,
+    });
   }
   readerStatus(id: string): Promise<ReaderStatusView> {
     return this.#request<ReaderStatusView>(

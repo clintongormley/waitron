@@ -61,6 +61,27 @@ export const basqueCardReaders = {
   "payments.delete_unknown": "{names} ({count})",
   "payments.deleted": "{name} ezabatu da",
   "payments.details": "Xehetasunak",
+  "payments.test_reader": "Probatu…",
+  "payments.test_ask": "{reader} probatu?",
+  "payments.test_warning":
+    "{reader} irakurgailura hurbiltzen duzun txartelean {amount} kobratuko dira, eta gero itzuli. Baliteke SumUpek komisio bat hartzea.",
+  "payments.test_confirm": "Kobratu {amount}",
+  "payments.test_title": "{reader} irakurgailuaren proba",
+  "payments.test_running": "{reader} probatzen",
+  "payments.test_failed": "Ezin izan da irakurgailuaren proba kargatu.",
+  "payments.test_tap": "Hurbildu txartela {reader} irakurgailura.",
+  "payments.test_refunding": "{amount} itzultzen…",
+  "payments.test_works": "{reader} irakurgailuak funtzionatzen du.",
+  "payments.test_no_refund": "SumUpek ez du itzulketa baieztatu.",
+  "payments.test_unknown":
+    "SumUpek ez du {amount} kobratu direnik baieztatu. Kobratu bada, ez da itzuli.",
+  "payments.test_refused": "Ez da ezer kobratu.",
+  "payments.test_unreachable": "Ezin izan da SumUpekin harremanetan jarri.",
+  "payments.test_charged": "Kobrantza",
+  "payments.test_refunded": "Itzulketa",
+  "payments.test_number": "SumUp transakzioa",
+  "payments.test_time": "Ordua",
+  "payments.test_again": "Probatu berriro…",
   "payments.disconnect": "Deskonektatu",
   "payments.disconnect_confirm": "Deskonektatu hornitzaile hau?",
   "payments.discovery_empty": "Oraindik ez dago irakurgailurik zure {provider} kontuan.",
@@ -116,6 +137,8 @@ export const basqueCardReaders = {
   "payments.remove_refused":
     "{provider} hornitzaileak ez du ezabaketa baieztatu, eta {name} desaktibatuta dago.",
   "payments.serial": "Serie-zenbakia",
+  "payments.reader_test_banner":
+    "Eskaeren ordainketak simulatuak dira. Txartel-irakurgailua probatzean, benetako txartel batean egiten da kobrantza.",
   "payments.simulator_banner":
     "Txartel bidezko ordainketak simulatuak dira. Ez da benetako txarteletan ezer kobratzen.",
   "payments.software": "Softwarea",
