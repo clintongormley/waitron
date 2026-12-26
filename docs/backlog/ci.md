@@ -187,6 +187,8 @@ at that head. On 16 Dec the same picker intercepted “Cuentas y efectivo” in 
 cash-out case with no drawer opening, `apps/till/src/screens/till-drawer-cash.test.ts:93`
 ([#6170, till job 3](https://github.com/clintongormley/waitron/actions/runs/49760341302/job/153299147120),
 `70a0471981`). The button then stayed hidden until the click timed out after 14.6 seconds.
+On 26 December all three cases passed 20 times each in Linux Chromium under load at `c26377c0fa`.
+#5987 moved the saved bill click to the ticket menu and #6216 changed the cash button. The cause remains unknown.
 
 **The stream supervisor's "stops its own leftover configured with an absolute path" case has failed
 once on CI (2026-12-04): `packages/stream/src/supervisor.test.ts`.** On PR #4961, run
