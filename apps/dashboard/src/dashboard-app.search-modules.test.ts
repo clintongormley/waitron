@@ -1474,7 +1474,12 @@ async function openTableCodesSignedIn() {
         });
     append(...nodes);
   });
-  const box = { allowed: true, replacements: 0, zonesRead: Promise.resolve() };
+  const box = {
+    allowed: true,
+    replacements: 0,
+    savedLimits: [] as unknown[],
+    zonesRead: Promise.resolve(),
+  };
   const answer = withZonesOn(["Bar", "Terrace"], (async (path, method, body, options) => {
     const zone = /\/zones\/(\w+)\/table-codes$/.exec(path)?.[1];
     if (!zone && !path.endsWith("/table-codes/replace"))
@@ -1491,7 +1496,13 @@ async function openTableCodesSignedIn() {
   const { el, session } = await mount({
     path: TABLE_CODES,
     request: (async (...args) => {
-      if (args[0].endsWith("/table-ordering")) await box.zonesRead;
+      const [path, method, body] = args;
+      if (path.endsWith("/table-ordering")) await box.zonesRead;
+      if (path.endsWith("/table-codes/approval") && method === "PUT") {
+        if (!box.allowed) throw NOT_PERMITTED;
+        box.savedLimits.push(body);
+        return body;
+      }
       return answer(...args);
     }) as DashboardRequest,
     waitForScreen: "dashboard-table-codes-page",
@@ -1595,4 +1606,23 @@ it("returns to Replace after signing in, and replaces only when pressed again", 
   await expect.poll(() => box.replacements).toBe(1);
   await expect.poll(() => actions("print")).toContain("Print 5 codes");
   expect(printed).toEqual([]);
+});
+
+it("returns to the card with its changes after signing in", async () => {
+  const { codes, press, box, signIn } = await openTableCodesSignedIn();
+  const card = () => codes()?.querySelector("dashboard-table-codes-limits-card")?.shadowRoot;
+  const dishes = () => card()?.querySelector("wt-number-stepper");
+  await expect.poll(() => dishes()?.value).toBe("40");
+  await userEvent.fill(dishes()!.shadowRoot!.querySelector("input")!, "30");
+  box.allowed = false;
+  await press(card, "Save");
+  await press(card, "Sign in for this action");
+  const before = codes();
+  await signIn();
+  await expect.poll(() => dishes()?.value).toBe("30");
+  expect(codes()).not.toBe(before);
+  await wouldHaveActed();
+  expect(box.savedLimits).toEqual([]);
+  await press(card, "Save");
+  await expect.poll(() => box.savedLimits).toEqual([{ dishes: 30, cents: 40000, revision: 0 }]);
 });

@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type {
+  DashboardPermissionContinuation,
   TableCodesPayment,
   TableCodesProvider,
   TableCodesSettings,
@@ -8,6 +9,7 @@ import type {
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import type { TableCodesLimitsCard } from "./table-codes-limits-card.js";
 import "./table-codes-limits-card.js";
+import { lostRight, NOT_PERMITTED } from "./table-codes-page.test-helpers.js";
 
 afterEach(cleanupWidgets);
 
@@ -25,7 +27,10 @@ const withPayment = (payment: Partial<TableCodesPayment>) => settings(40, 40000,
 
 type Publish = Parameters<TableCodesProvider["watchSettings"]>[0];
 
-async function openCard(calls: Partial<TableCodesProvider> = {}) {
+async function openCard(
+  calls: Partial<TableCodesProvider> = {},
+  permissionContinuation?: DashboardPermissionContinuation,
+) {
   let publish!: Publish;
   const watchSettings = vi.fn((send: Publish) => {
     publish = send;
@@ -47,11 +52,13 @@ async function openCard(calls: Partial<TableCodesProvider> = {}) {
   } as unknown as TableCodesProvider;
   const { el } = await mountWidget<TableCodesLimitsCard>("dashboard-table-codes-limits-card", {
     provider,
+    permissionContinuation,
   });
   const root = el.shadowRoot!;
   const error = (name: string) =>
     root.querySelector(`[name=${name}]`)?.shadowRoot!.querySelector("[data-error]")?.textContent;
   return {
+    el,
     watchSettings,
     saveLimits,
     savePayment,
@@ -62,6 +69,7 @@ async function openCard(calls: Partial<TableCodesProvider> = {}) {
     dishes: page.getByRole("textbox", { name: "Dishes and drinks" }),
     amount: page.getByRole("textbox", { name: "Amount" }),
     save: page.getByRole("button", { name: "Save" }),
+    signIn: page.getByRole("button", { name: "Sign in for this action" }),
     phones: page.getByRole("switch", { name: "Guests can pay from their phones" }),
     sumUp: page.getByRole("link", { name: "Connect SumUp" }),
     email: page.getByRole("link", { name: "Set up email" }),
@@ -220,4 +228,43 @@ it("shows Set up email when email goes missing while a limit is unsaved, and kee
   await expect.element(save).toBeDisabled();
   expect(saveLimits).toHaveBeenCalledWith({ dishes: 30, cents: 40000, revision: 3 });
   expect(savePayment).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["with the page redrawn", true],
+  ["with the page left as it was", false],
+])("keeps my changes through a sign-in %s, and saves nothing by itself", async (_, redrawn) => {
+  const right = lostRight(redrawn);
+  const saveLimits = vi
+    .fn<TableCodesProvider["saveLimits"]>(async (limits) => limits)
+    .mockRejectedValueOnce(NOT_PERMITTED);
+  const open = () => openCard({ saveLimits }, right.continuation);
+  const first = await open();
+  await first.send(settings());
+  await first.dishes.fill("30");
+  await first.phones.click();
+  await first.save.click();
+  await expect.poll(first.refusal).toBe("You don't have permission to do that.");
+  await first.signIn.click();
+  expect(right.signIn).toHaveBeenCalledWith(
+    expect.objectContaining({
+      permission: "venue.configure",
+      handOver: expect.objectContaining({ draft: first.el }),
+    }),
+  );
+  await expect.element(first.signIn).toBeEnabled();
+  await expect.element(first.dishes).toHaveValue("30");
+  right.let();
+  await first.signIn.click();
+  const card = redrawn ? await open() : first;
+  if (redrawn) await card.send(settings(40, 60000, 4));
+  await expect.element(card.save).toBeEnabled();
+  await expect.element(card.dishes).toHaveValue("30");
+  await expect.element(card.amount).toHaveValue(redrawn ? "600.00" : "400.00");
+  await expect.element(card.phones).toBeChecked();
+  expect(card.refusal()).toBeUndefined();
+  expect(saveLimits).toHaveBeenCalledOnce();
+  await card.save.click();
+  await expect.element(card.save).toBeDisabled();
+  expect(card.savePayment).toHaveBeenCalledWith({ phonePayment: true, revision: 0 });
 });

@@ -378,6 +378,7 @@ export class TableCodesPage extends LitElement {
           ? html`<dashboard-table-codes-limits-card
               .provider=${this.provider!}
               .openPage=${this.#openPage}
+              .permissionContinuation=${this.permissionContinuation}
             ></dashboard-table-codes-limits-card>`
           : nothing
       }${

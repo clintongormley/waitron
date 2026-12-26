@@ -2,6 +2,8 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   makeT,
+  signInInPlace,
+  type DashboardPermissionContinuation,
   type TableCodesPayment,
   type TableCodesProvider,
   type TableCodesSettings,
@@ -20,7 +22,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-number-stepper.js";
 import "@waitron/ui/src/components/wt-switch.js";
-import { codeMessage, codeOf } from "../i18n/codes.js";
+import { codeMessage, codeOf, refusedPermission } from "../i18n/codes.js";
 import { fill, t } from "../i18n/t.js";
 import {
   dashboardReadNotice,
@@ -30,6 +32,9 @@ import { FirstListRead } from "../widgets/first-list-read.js";
 import { priceField, wholeWithin } from "../widgets/form-fields.js";
 import { settingsCard, settingsCardStyles } from "../widgets/settings-card.js";
 import { CARD_PROVIDERS_PATH } from "./modules-screen.js";
+
+/** A signed-in account change can redraw the page, so the unsaved changes cross it as a hand-over. */
+const CARRIED_CHANGES = "table-codes.limits-changes";
 
 /** What the fields hold, as typed. */
 interface Draft {
@@ -101,6 +106,7 @@ export class TableCodesLimitsCard extends LitElement {
       .pair {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: start;
         gap: var(--wt-space-4);
         max-width: calc(var(--wt-modal-compact-width) - 2 * var(--wt-space-4));
       }
@@ -117,11 +123,14 @@ export class TableCodesLimitsCard extends LitElement {
     path: string,
     permission: string,
   ) => void;
+  @property({ attribute: false }) permissionContinuation?: DashboardPermissionContinuation;
 
   @state() private draft?: Draft;
   @state() private readError?: { error: unknown };
   @state() private saving = false;
   @state() private error = "";
+  /** The permission a refusal named, which the next press signs in for. */
+  @state() private refused?: string;
   readonly #feedback = new FormFeedback(this);
   readonly #firstRead = new FirstListRead(this, () => !this.draft && !this.readError);
   /** What each half of the draft started from. */
@@ -135,7 +144,8 @@ export class TableCodesLimitsCard extends LitElement {
 
   override willUpdate(changed: PropertyValues) {
     if (changed.has("provider")) this.#forget();
-    if (!this.#stop) this.#watch();
+    // Forgetting on removal asks for one more update, which must not start reading again.
+    if (!this.#stop && this.isConnected) this.#watch();
   }
 
   override disconnectedCallback() {
@@ -149,8 +159,18 @@ export class TableCodesLimitsCard extends LitElement {
     this.#scope?.dispose();
     this.#stop = this.#scope = this.#read = this.latest = this.draft = this.readError = undefined;
     this.saving = false;
-    this.error = "";
+    this.#clearRefusal();
     this.#feedback.reset();
+  }
+
+  #clearRefusal() {
+    this.error = "";
+    this.refused = undefined;
+  }
+
+  #refuse(error: unknown) {
+    this.error = codeMessage(codeOf(error));
+    this.refused = this.permissionContinuation && refusedPermission(error);
   }
 
   readonly #watch = () => {
@@ -173,6 +193,22 @@ export class TableCodesLimitsCard extends LitElement {
     };
     if (!canOffer(this.latest.payment)) this.#take("payment");
     if (!this.saving && !this.#scope?.isDirty()) this.#showLatest();
+    if (!last) this.#takeCarried();
+  }
+
+  #takeCarried() {
+    const carried = this.permissionContinuation?.takeHandOver(CARRIED_CHANGES) as
+      Partial<Draft> | undefined;
+    if (!carried) return;
+    this.#clearRefusal();
+    this.#keep(carried);
+  }
+
+  /** Puts a person's changes back over the newest values. */
+  #keep(mine: Partial<Draft>) {
+    this.draft = { ...this.draft!, ...mine };
+    if (!canOffer(this.latest!.payment)) this.#take("payment");
+    this.#scope!.changed();
   }
 
   #showLatest() {
@@ -194,7 +230,7 @@ export class TableCodesLimitsCard extends LitElement {
       snapshot: (draft) => draft,
       equal: (a, b) => Object.keys(changes(a, b)).length === 0,
       restore: () => {
-        this.error = "";
+        this.#clearRefusal();
         HALVES.forEach((each) => this.#take(each));
       },
     }).scope;
@@ -204,7 +240,7 @@ export class TableCodesLimitsCard extends LitElement {
   #edit(patch: Partial<Draft>) {
     if (!this.draft || this.saving) return;
     this.draft = { ...this.draft, ...patch };
-    this.error = "";
+    this.#clearRefusal();
     this.#scope!.changed();
     if (!this.#scope!.isDirty()) this.#showLatest();
   }
@@ -218,7 +254,7 @@ export class TableCodesLimitsCard extends LitElement {
 
   async #save() {
     const { draft } = this;
-    if (!draft || this.saving || saveActionState(this.#scope).unchanged) return;
+    if (!draft || saveActionState(this.#scope).unchanged) return;
     this.#feedback.press();
     const dishes = wholeDishes(draft.dishes);
     const cents = centsAboveZero(draft.amount);
@@ -227,7 +263,7 @@ export class TableCodesLimitsCard extends LitElement {
       return;
     }
     this.saving = true;
-    this.error = "";
+    this.#clearRefusal();
     const visit = this.#visit;
     const { provider } = this;
     const send = {
@@ -256,10 +292,28 @@ export class TableCodesLimitsCard extends LitElement {
       const code = codeOf(error);
       if (code === "settings.out_of_date" || code === "payment.not_offered")
         await this.#readAgain(code, visit);
-      else this.error = codeMessage(code);
+      else this.#refuse(error);
     } finally {
       if (visit === this.#visit) this.saving = false;
     }
+  }
+
+  async #signIn(continuation: DashboardPermissionContinuation, permission: string) {
+    this.saving = true;
+    const visit = this.#visit;
+    const handOver = { key: CARRIED_CHANGES, value: this.#mine(), draft: this };
+    await signInInPlace(continuation, permission, handOver);
+    if (visit !== this.#visit) return;
+    this.saving = false;
+    this.#takeCarried();
+    if (!this.#scope!.isDirty()) this.#showLatest();
+  }
+
+  #press() {
+    if (this.saving) return;
+    const { permissionContinuation, refused } = this;
+    if (permissionContinuation && refused) void this.#signIn(permissionContinuation, refused);
+    else void this.#save();
   }
 
   /** What this person changed and has not saved. */
@@ -275,11 +329,10 @@ export class TableCodesLimitsCard extends LitElement {
       this.#received(settings);
       const mine = code === "payment.not_offered" ? {} : this.#mine();
       HALVES.forEach((half) => this.#take(half));
-      this.draft = { ...this.draft!, ...mine };
-      this.#scope!.changed();
+      this.#keep(mine);
       this.error = code === "payment.not_offered" ? codeMessage(code) : t("printers.venue_stale");
     } catch (failure) {
-      if (visit === this.#visit) this.error = codeMessage(codeOf(failure));
+      if (visit === this.#visit) this.#refuse(failure);
     }
   }
 
@@ -370,8 +423,8 @@ export class TableCodesLimitsCard extends LitElement {
           variant=${action.variant}
           ?loading=${this.saving}
           ?disabled=${this.saving || action.unchanged || Object.keys(errors).length > 0}
-          @click=${() => void this.#save()}
-          >${t("action.save")}</wt-button
+          @click=${() => this.#press()}
+          >${t(this.refused ? "permission_sign_in.heading" : "action.save")}</wt-button
         >
       </wt-form-actions>
     </div>`;
