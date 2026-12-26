@@ -1,3 +1,6 @@
+import { VENUE_SERVICE } from "./modules.js";
+import { placeTableOrder, tableOrderStatus } from "./guest-send.js";
+import { settlePendingBillPayments } from "./bill-payments-loop.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { requirePartyClosingEdits } from "./party-close.js";
 import { listAdjustmentReasons } from "@waitron/adjustments";
@@ -23,7 +26,16 @@ import { randomUUID } from "node:crypto";
 import { expect, it, vi } from "vitest";
 import { createPublicMenuView } from "./customer-menu-public-view.js";
 import { eq } from "drizzle-orm";
-import { billPayments, deviceProfiles, floorZones, products, workingOrderLines } from "@waitron/db";
+import {
+  ticketItems,
+  sales,
+  printJobs,
+  billPayments,
+  deviceProfiles,
+  floorZones,
+  products,
+  workingOrderLines,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { payments } from "@waitron/payments";
@@ -52,6 +64,88 @@ import "./errors.js";
 const suite = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
   timeoutMs: 60_000,
+});
+
+it("staff cash after stopping checkout finishes the phone order only on full payment", async () => {
+  const db = suite.db;
+  const venue = await provisionBillVenue(db, { printReceipts: true });
+  await db.update(floorZones).set({ tableOrdering: "once_seated", tablePayFirst: true });
+  const { tableId, tabId: billId } = await seatedWith(venue);
+  const { ring, pass } = await scanTable(db, tableId);
+  await setPhonePaymentForTest(db, true, ring);
+  const { menus } = await inTx(venue, (tx) => VENUE_SERVICE.listZoneOffers(tx, venue.zoneId));
+  const orderId = randomUUID();
+  const deps = {
+    db,
+    cfg: venue.cfg,
+    ring,
+    now: () => new Date(),
+    serving: () => true,
+    payFirstAvailable: async () => true,
+    clock: venue.clock,
+    backend: venue.backend,
+    admission: testTradingAdmission(),
+    invoiceEmailAvailable: async () => true,
+  };
+  expect(
+    await placeTableOrder(deps, pass, {
+      submissionId: orderId,
+      table: { bill: { billId }, party: null },
+      menuVersionId: menus[0]!.versionId,
+      expectedTotal: "20.00",
+      dishes: [
+        {
+          key: "a",
+          kind: "dish",
+          menuItemId: venue.offerFor("Octopus"),
+          quantity: 1,
+          variantId: null,
+          options: [],
+          extras: [],
+        },
+      ],
+    }),
+  ).toEqual({ state: "pay", submissionId: orderId });
+  const { write, provider, origin, press } = phoneCheckout(
+    venue,
+    ring,
+    { orderId },
+    "20.00",
+    "1.00",
+  );
+  const { submissionId } = press;
+  await write(pass, press, origin);
+  const stop = await venue.app.request(
+    `/api/working-orders/${billId}/payments/${submissionId}/cancel`,
+    { method: "POST", headers: { cookie: venue.cookie } },
+  );
+  expect(await stop.json()).toEqual({ outcome: "requested" });
+  expect(
+    await settlePendingBillPayments({ ...deps, onlineProvider: async () => provider }),
+  ).toMatchObject({ failed: 1, errors: [] });
+  await takeCashContribution(venue, billId, "5.00");
+  expect(await db.select().from(ticketItems)).toEqual([]);
+  expect(await db.select().from(sales)).toEqual([]);
+  expect(await cashPayment(venue, venue.cookie, billId, "15.00")).toMatchObject({ status: 200 });
+  const issued = await db.select().from(sales);
+  expect(issued).toMatchObject([{ workingOrderId: billId, total: 2000 }]);
+  expect(
+    await send(venue.app, venue.cookie, "POST", `/api/sales/${billId}/receipt`, {}),
+  ).toMatchObject({ status: 200 });
+  expect(await db.select().from(printJobs).where(eq(printJobs.saleId, issued[0]!.id))).toHaveLength(
+    1,
+  );
+  expect(await db.select().from(ticketItems)).toMatchObject([
+    {
+      workingOrderLineId: (await db.select().from(workingOrderLines).get())!.id,
+      firedAt: expect.any(String),
+    },
+  ]);
+  expect(await tableOrderStatus(deps, pass, orderId)).toEqual({
+    state: "sent",
+    submissionId: orderId,
+    billId,
+  });
 });
 
 it("two phones press Everything after a waiter takes cash", async () => {
@@ -144,6 +238,24 @@ async function checkout(toBill = "20.00", tip = "0.00", ...extra: string[]) {
   const payer = await scanTable(db, tableId);
   await setPhonePaymentForTest(db, true, payer.ring);
 
+  return {
+    db,
+    venue,
+    tableId,
+    billId,
+    partyId,
+    payer,
+    ...phoneCheckout(venue, payer.ring, { billId }, toBill, tip),
+  };
+}
+
+function phoneCheckout<T extends { billId: string } | { orderId: string }>(
+  venue: Awaited<ReturnType<typeof provisionBillVenue>>,
+  ring: Awaited<ReturnType<typeof scanTable>>["ring"],
+  target: T,
+  toBill: string,
+  tip: string,
+) {
   const page = {
     state: "pending" as const,
     checkoutId: randomUUID(),
@@ -152,48 +264,36 @@ async function checkout(toBill = "20.00", tip = "0.00", ...extra: string[]) {
   };
   const initiate = vi.fn(async () => page);
   const emailReady = vi.fn(async () => true);
+  const provider = {
+    provider: "sumup" as const,
+    initiate,
+    lookup: async () => page,
+    cancel: async () => "cancelled" as const,
+  };
   const write = collectionPaymentWriter(
     {
-      db,
+      db: venue.db,
       cfg: venue.cfg,
       backend: venue.backend,
       clock: venue.clock,
       admission: testTradingAdmission(),
       invoiceEmailAvailable: emailReady,
     },
-    payer.ring,
-    {
-      provider: "sumup",
-      initiate,
-      lookup: async () => page,
-      cancel: async () => "cancelled",
-    },
+    ring,
+    provider,
   );
   const origin = "https://example.org";
   const press = {
     submissionId: randomUUID(),
     table: {
-      billId,
+      ...target,
       what: { kind: "everything" },
       toBill,
       tip,
       receipt: { kind: "email", email: "first@example.org", language: "en" },
     },
   } as const;
-  return {
-    db,
-    venue,
-    tableId,
-    billId,
-    partyId,
-    payer,
-    write,
-    origin,
-    press,
-    page,
-    initiate,
-    emailReady,
-  };
+  return { write, origin, press, page, initiate, emailReady, provider };
 }
 
 it.each([

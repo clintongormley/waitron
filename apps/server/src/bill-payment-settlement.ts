@@ -534,11 +534,11 @@ async function issueOrSettleWhenFullyPaid(
   await linkSaleDishes(tx, saleId, stored.identities);
   await settleSale(tx, { saleId, tenders: tendersOfBill });
   await linkCardBillPayments(tx, received, saleId, advancePayments);
-
   const notSent = await fireDishesAtPayment(tx, cfg, workingOrderId, order.partyId);
   await storePrepayMadeHere(tx, workingOrderId, [...(cfg.madeHereSink ?? [])]);
   const settledAt = zero ? clock.now().instant.toISOString() : lastReceipt!;
-  if (phone) await completePaidGuestOrder(tx, workingOrderId, notSent === null ? settledAt : null);
+  if (phone || order.partyId !== null)
+    await completePaidGuestOrder(tx, workingOrderId, notSent === null ? settledAt : null);
   const receiptOrder = await readReceiptOrder(tx, workingOrderId, { atIssuance: true });
   await tx
     .update(workingOrders)
