@@ -210,15 +210,19 @@ On 25 December the owner asked for the first report “on tips to the accountant
 “that payment bit can come later”. On 26 December at 13:42 the owner said “yes build it” to
 lane P’s second design. See the [four changes](../superpowers/plans/2026-12-26-a793-tip-shares.md).
 
-1. In Payments, choose who takes part in each department and from which trading day.
-   Each waiter keeps their own tips or the list shares by hours or equally. Include kitchen
-   and back-room staff by adding them to the list. Until someone clocks in, show totals only.
-2. Calculate each person’s share for Sales & takings. For individual tips, use who served.
-   If nobody on the list served that bill, share by hours among listed people who served
-   in that department that day (owner, 13:43, “Those who served”).
-3. Give the accountant a monthly sheet by person that adds up to the daily totals.
+In Payments you choose who takes part in each department and from which trading day.
+Each waiter keeps their own tips or the list shares by hours or equally. You can include
+kitchen and back-room staff. Until someone clocks in, Sales & takings shows totals only.
+
+Sales & takings shows each person’s share. Individual tips follow who served the bill.
+If nobody on the list served it, the listed people who served in that department that
+day share by hours (owner, 13:43, “Those who served”).
+
+Still to do
+
+1. Give the accountant a monthly sheet by person that adds up to the daily totals.
    Corrected hours can change the split. A written daily report keeps its total.
-4. Count hours by department. For time shared across departments, count only the time
+2. Count hours by department. For time shared across departments, count only the time
    each is open, including special days (owner, 13:42, “While it's open”). Count all hours
    where no opening hours are set or the person works in just one department.
 
