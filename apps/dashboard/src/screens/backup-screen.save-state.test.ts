@@ -694,8 +694,226 @@ describe("the always-open form", () => {
     await vi.waitFor(() => expect(reloadFailed(el)).toBe(true));
     await read(el, api, ENABLED);
     expect(limits(el)).toEqual(["5", "90"]);
-    await read(el, api, { ...STORED_OFF, retention: { count: 4, days: 40 } });
+    await read(el, api, {
+      ...STORED_OFF,
+      revision: REVISION(1),
+      retention: { count: 4, days: 40 },
+    });
     expect(limits(el), "turned off on another device").toEqual(["4", "40"]);
     expect(await state(el, "apply")).toEqual(ready);
+  });
+
+  const REVISION = (n: number) => `${n}${n}${n}${n}${n}${n}${n}${n}-2222-4333-8444-555555555555`;
+  const NOT_LOADED = { reloadErrorCode: "backup.reload_in_progress" };
+  const error = (el: BackupScreen, test: string) =>
+    q<HTMLElement & { error: string }>(el, `[data-test=${test}]`)!.error;
+  const BUCKET = {
+    id: "bucket",
+    kind: "s3",
+    endpoint: null,
+    region: "eu-north-1",
+    bucket: "held-bucket",
+    prefix: "",
+    accessKeyId: "AKIAHELD",
+    namespace: "waitron/",
+    credentialPresent: true,
+  } as const;
+  const IN_BUCKET: BackupStatusView = { ...ENABLED, destinations: [BUCKET] };
+  const refuseNext = (api: DashboardApi, code: string, params: object) =>
+    vi.mocked(api.applyBackup).mockRejectedValueOnce({ code, params });
+
+  it("a save the box could not load gives way once the box has loaded something newer", async () => {
+    const { el, api } = await mount(ENABLED);
+    vi.mocked(api.applyBackup).mockResolvedValueOnce({ ...ENABLED, ...NOT_LOADED });
+    await typeInto("retain-days", "20")(el);
+    await press(el, "save-settings");
+    await vi.waitFor(() => expect(reloadFailed(el)).toBe(true));
+    await read(el, api, { ...ENABLED, revision: null });
+    expect(limits(el), "nothing loaded").toEqual(["5", "20"]);
+    expect(reloadFailed(el), "nothing loaded").toBe(true);
+    await read(el, api, {
+      ...ENABLED,
+      revision: REVISION(1),
+      retention: { count: 5, days: 20 },
+    });
+    expect(reloadFailed(el), "the save itself loaded").toBe(false);
+    await read(el, api, {
+      ...ENABLED,
+      revision: REVISION(2),
+      retention: { count: 60, days: 90 },
+    });
+    expect(limits(el), "raised on another device").toEqual(["60", "90"]);
+    expect(await state(el, "save-settings")).toEqual(quiet);
+  });
+
+  it("a Turn off the box could not load stops saying so once the box has loaded it", async () => {
+    const { el, api } = await mount(ENABLED);
+    api.disableBackup = vi.fn().mockResolvedValue({ ...ENABLED, ...NOT_LOADED });
+    await press(el, "turn-off");
+    await press(el, "turn-off");
+    await vi.waitFor(() => expect(reloadFailed(el)).toBe(true));
+    await read(el, api, ENABLED);
+    expect(reloadFailed(el)).toBe(true);
+    await read(el, api, { ...STORED_OFF, revision: REVISION(1) });
+    expect(reloadFailed(el)).toBe(false);
+  });
+
+  it.each([
+    ["one the box has since replaced", ENABLED.destinations, "/mnt/usb/moved", ""],
+    ["one typed here", undefined, "/mnt/usb/typed", t("backup.destination.folder_refused")],
+  ] as const)("a refused folder, %s, after a later read", async (_, held, folder, message) => {
+    const { el, api } = await mount(ENABLED);
+    if (held === undefined) await typeInto("destination", "/mnt/usb/typed")(el);
+    else await typeInto("retain-days", "90")(el);
+    refuseNext(api, "backup.request_invalid", { field: "dir" });
+    await press(el, "save-settings");
+    await vi.waitFor(() =>
+      expect(error(el, "destination")).toBe(t("backup.destination.folder_refused")),
+    );
+    await read(el, api, {
+      ...ENABLED,
+      destinations: [{ id: "primary", kind: "local-fs", dir: "/mnt/usb/moved" }],
+      retention: { count: 8, days: 14 },
+    });
+    expect(value(el, "destination")).toBe(folder);
+    expect(error(el, "destination")).toBe(message);
+  });
+
+  it("refused limits keep the message on the one typed here, and lose it on the one the box replaced", async () => {
+    const { el, api } = await mount(ENABLED);
+    await typeInto("retain-days", "90")(el);
+    refuseNext(api, "backup.request_invalid", { field: "retention" });
+    await press(el, "save-settings");
+    await vi.waitFor(() => expect(error(el, "retain-count")).not.toBe(""));
+    await read(el, api, { ...ENABLED, retention: { count: 8, days: 20 } });
+    expect(limits(el)).toEqual(["8", "90"]);
+    expect(error(el, "retain-count")).toBe("");
+    expect(error(el, "retain-days")).toBe(t("backup.retention_invalid"));
+  });
+
+  it("limits a read empties are not marked until the next press", async () => {
+    const { el, api } = await mount(ENABLED);
+    const typed = typeInto("destination", "");
+    await typed(el);
+    await press(el, "save-settings");
+    expect(error(el, "destination")).not.toBe("");
+    await read(el, api, UNUSABLE);
+    expect(limits(el)).toEqual(["", ""]);
+    expect([error(el, "retain-count"), error(el, "retain-days")]).toEqual(["", ""]);
+    expect(error(el, "destination"), "typed here").not.toBe("");
+    await typeInto("destination", "/mnt/usb/other")(el);
+    expect(await state(el, "apply")).toEqual(ready);
+    await press(el, "apply");
+    expect([error(el, "retain-count"), error(el, "retain-days")]).toEqual([
+      t("backup.retention_invalid"),
+      t("backup.retention_invalid"),
+    ]);
+    expect(api.applyBackup).not.toHaveBeenCalled();
+  });
+
+  it("a secret the box asked for stays asked for while the bucket stays, and not once the box names another", async () => {
+    const { el, api } = await mount(IN_BUCKET);
+    const secret = () =>
+      q<HTMLElementTagNameMap["wt-input"]>(el, "[data-test=archive-bucket-secret-access-key]")!;
+    await typeInto("retain-days", "90")(el);
+    refuseNext(api, "backup.request_invalid", { field: "secretAccessKey" });
+    await press(el, "save-settings");
+    await vi.waitFor(() => expect(secret().error).not.toBe(""));
+    await read(el, api, { ...IN_BUCKET, retention: { count: 8, days: 14 } });
+    expect(limits(el)).toEqual(["8", "90"]);
+    expect([secret().required, secret().error]).toEqual([
+      true,
+      t("stream.form.secret_access_key_required"),
+    ]);
+    await read(el, api, { ...IN_BUCKET, destinations: [{ ...BUCKET, bucket: "moved" }] });
+    expect(value(el, "archive-bucket-name")).toBe("moved");
+    expect([secret().required, secret().error]).toEqual([false, ""]);
+  });
+
+  it("days refused because Cloud needs every day are no longer refused once the box has Cloud off", async () => {
+    const on = { ...ENABLED, cloud: true, cloudBackups: "available" } as const;
+    const { el, api } = await mount(on);
+    await toggleWeekday(5)(el);
+    refuseNext(api, "backup.cloud_needs_daily", { field: "schedule" });
+    await press(el, "save-settings");
+    await vi.waitFor(() => expect(error(el, "days-mode")).not.toBe(""));
+    await read(el, api, { ...on, retention: { count: 8, days: 14 } });
+    expect(error(el, "days-mode")).not.toBe("");
+    await read(el, api, { ...on, cloud: false });
+    expect(error(el, "days-mode")).toBe("");
+    expect(q<HTMLInputElement>(el, "[data-test=weekday-5]")!.checked).toBe(true);
+  });
+
+  it("a secret typed while a save is out stays as an unsaved change", async () => {
+    const { el, api } = await mount(IN_BUCKET);
+    let finish!: (status: BackupStatusView) => void;
+    vi.mocked(api.applyBackup).mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    await typeInto("archive-bucket-secret-access-key", "SECRET-1")(el);
+    await press(el, "save-settings");
+    await typeInto("archive-bucket-secret-access-key", "SECRET-2")(el);
+    finish(IN_BUCKET);
+    await vi.waitFor(async () => expect(await state(el, "save-settings")).toEqual(ready));
+    expect(value(el, "archive-bucket-secret-access-key")).toBe("SECRET-2");
+  });
+
+  it("Cancel shows the limits last sent where the box names none, after the page is left and opened again", async () => {
+    const { el, api } = await mount(OFF_WITH_KEY);
+    vi.mocked(api.applyBackup).mockResolvedValueOnce({ ...OFF_WITH_KEY, ...NOT_LOADED });
+    await typeInto("retain-count", "60")(el);
+    await typeInto("retain-days", "90")(el);
+    await press(el, "apply");
+    await vi.waitFor(() => expect(reloadFailed(el)).toBe(true));
+    const host = el.parentElement!;
+    el.remove();
+    host.append(el);
+    await vi.waitFor(() => expect(reloadFailed(el)).toBe(false));
+    await typeInto("destination", "/mnt/usb/other")(el);
+    await press(el, "cancel-edit");
+    expect(value(el, "destination")).toBe(SUGGESTED);
+    expect(limits(el)).toEqual(["60", "90"]);
+  });
+
+  describe("a Cloud choice while Cloud cannot be reached", () => {
+    const REACHED = { ...ENABLED, cloudBackups: "available" } as const;
+    const UNREACHED = { ...ENABLED, cloudBackups: "unavailable" } as const;
+    const cloud = (el: BackupScreen) =>
+      q<HTMLElementTagNameMap["wt-switch"]>(el, "[data-test=archive-cloud]");
+    const switchCloudOn: Edit = async (el) => {
+      await userEvent.click(page.elementLocator(cloud(el)!.shadowRoot!.querySelector("input")!), {
+        force: true,
+      });
+      await el.updateComplete;
+    };
+
+    it("saved but not loaded, is not an unsaved change", async () => {
+      const { el, api } = await mount(REACHED);
+      vi.mocked(api.applyBackup).mockResolvedValueOnce({ ...REACHED, ...NOT_LOADED });
+      await switchCloudOn(el);
+      await press(el, "save-settings");
+      await vi.waitFor(() => expect(reloadFailed(el)).toBe(true));
+      await read(el, api, UNREACHED);
+      expect(await state(el, "save-settings")).toEqual(quiet);
+      expect(q(el, "[data-test=cancel-edit]")).toBeNull();
+    });
+
+    it("made here, comes back unsaved when Cloud does, though other settings were followed and saved meanwhile", async () => {
+      const { el, api } = await mount(REACHED);
+      await switchCloudOn(el);
+      await read(el, api, { ...UNREACHED, retention: { count: 8, days: 20 } });
+      expect(cloud(el)).toBeNull();
+      expect(limits(el)).toEqual(["8", "20"]);
+      expect(await state(el, "save-settings")).toEqual(quiet);
+      const saved = { ...UNREACHED, retention: { count: 8, days: 21 } };
+      vi.mocked(api.applyBackup).mockResolvedValueOnce(saved);
+      await typeInto("retain-days", "21")(el);
+      await press(el, "save-settings");
+      await vi.waitFor(() => expect(api.applyBackup).toHaveBeenCalledOnce());
+      expect(vi.mocked(api.applyBackup).mock.calls[0]![0]).not.toHaveProperty("cloud");
+      await read(el, api, saved);
+      expect(await state(el, "save-settings")).toEqual(quiet);
+      await read(el, api, { ...saved, cloudBackups: "available" });
+      expect(cloud(el)!.checked).toBe(true);
+      expect(await state(el, "save-settings")).toEqual(ready);
+    });
   });
 });

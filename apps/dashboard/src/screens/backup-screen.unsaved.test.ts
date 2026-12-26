@@ -668,3 +668,28 @@ it("a stored-settings read keeps what the person changed in a Turn on backups dr
   expect(field(screen, "archive-bucket-name").value).toBe("typed");
   expect(field(screen, "retain-count").value).toBe("9");
 });
+
+it("a status read leaves an open unsaved-changes question open, and the next one after Keep is taken", async () => {
+  const getBackupStatus = vi.fn().mockResolvedValue(on);
+  const { app, screen, api } = await mount(on, { getBackupStatus });
+  await change(screen, "destination", "/mnt/changed");
+  const pending = leave(app);
+  const warning = app.shadowRoot!.querySelector("wt-unsaved-changes")!;
+  await expect.poll(() => warning.open).toBe(true);
+  const readAgain = async () => {
+    const reads = getBackupStatus.mock.calls.length;
+    api.liveData.invalidate([{ type: "backup_status" }]);
+    await expect.poll(() => getBackupStatus.mock.calls.length).toBeGreaterThan(reads);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await screen.updateComplete;
+    await app.updateComplete;
+  };
+  getBackupStatus.mockResolvedValue({ ...on, retention: { count: 9, days: 40 } });
+  await readAgain();
+  expect(warning.open).toBe(true);
+  await choose(app, "keep");
+  expect(await pending).toBe("kept");
+  await readAgain();
+  expect(field(screen, "retain-count").value).toBe("9");
+  expect(field(screen, "destination").value).toBe("/mnt/changed");
+});

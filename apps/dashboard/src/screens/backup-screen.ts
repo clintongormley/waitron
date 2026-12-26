@@ -16,6 +16,7 @@ import {
   fieldFeedbackStyles,
   pageTitleStyles,
   draftScopeFor,
+  leaveCoordinatorFor,
   FormFeedback,
   formMessage,
   formMessageStyles,
@@ -118,6 +119,9 @@ const DRAFT_UNITS: readonly (readonly (keyof ArchiveDraft)[])[] = [
   ["retainDays"],
 ];
 type DraftUnit = (typeof DRAFT_UNITS)[number];
+
+const LIMITS = ["retainCount", "retainDays"] as const;
+type Limit = (typeof LIMITS)[number];
 
 const withUnits = (
   draft: ArchiveDraft,
@@ -259,6 +263,8 @@ export class BackupScreen extends LitElement {
   @state() private reloadErrorCode: string | null = null;
   /** What the last save sent, when the box could not load it: the status then names older settings. */
   #unloaded: ArchiveDraft | null = null;
+  /** The revision the last write's answer named: a read naming another has loaded something newer. */
+  #answeredRevision: string | null = null;
   /** A box that names no settings of its own is offered the form as it stands, ready to be sent. */
   #suggesting = false;
   @state() private evidenceOpen = false;
@@ -279,7 +285,7 @@ export class BackupScreen extends LitElement {
   @state() private turnOffArmed = false;
 
   #archiveScope?: DraftScope<ArchiveDraft>;
-  /** The draft scope's baseline: a unit of the form that differs from it was changed by the person. */
+  /** What the draft scope measures the form against, and what Cancel puts back. */
   #baseline?: ArchiveDraft;
   /** A status read that arrived while a write was out, for when the write is refused. */
   #heldRead?: () => void;
@@ -287,7 +293,7 @@ export class BackupScreen extends LitElement {
 
   #archiveValue(): ArchiveDraft {
     return {
-      cloudOn: this.cloudOn && this.#cloudOffered,
+      cloudOn: this.cloudOn,
       folderOn: this.folderOn,
       bucket: this.bucket,
       folder: this.folder,
@@ -311,11 +317,14 @@ export class BackupScreen extends LitElement {
     }
     if (this.#archiveScope !== undefined) return;
     this.#baseline = withoutSecret(this.#archiveValue());
+    // A Cloud choice the form does not show is no unsaved change.
+    const compared = (draft: ArchiveDraft) =>
+      archivePayload({ ...draft, cloudOn: draft.cloudOn && this.#cloudOffered });
     this.#archiveScope = draftScopeFor<ArchiveDraft>(this, {
       id: this,
       current: () => this.#archiveValue(),
       snapshot: withoutSecret,
-      equal: (a, b) => sameValue(archivePayload(a), archivePayload(b)),
+      equal: (a, b) => sameValue(compared(a), compared(b)),
       restore: (value) => this.#fill(value),
     }).scope;
   }
@@ -413,9 +422,12 @@ export class BackupScreen extends LitElement {
         },
         async ({ writeAnswers, value }) => {
           this.refreshError = null;
+          // Filling in would close an open "unsaved changes" question; the next read comes in seconds.
+          if (leaveCoordinatorFor(this)?.isAsking()) return;
           const take = () => {
             if (writeAnswers !== this.#writeAnswers) return;
-            if (this.#canRetryReload && value.enabled) {
+            // Null while the box has loaded nothing.
+            if (value.revision !== null && value.revision !== this.#answeredRevision) {
               this.reloadErrorCode = null;
               this.#unloaded = null;
             }
@@ -440,7 +452,10 @@ export class BackupScreen extends LitElement {
   }
 
   get #policyHeld(): boolean {
-    return this.#feedback.attempted && (this.#retentionInvalid || this.#timeMissing);
+    return (
+      this.#feedback.attempted &&
+      (this.#timeMissing || LIMITS.some((limit) => this.#limitInvalid(limit)))
+    );
   }
 
   get #folderMissing(): boolean {
@@ -501,6 +516,7 @@ export class BackupScreen extends LitElement {
 
   #checkForm(): boolean {
     this.#feedback.press();
+    this.#feedback.newRefusal(...LIMITS);
     this.#clearRefusals();
     if (!this.#retentionInvalid && !this.#timeMissing && !this.#destinationInvalid) return true;
     this.#focusFirstInvalidBox();
@@ -587,11 +603,16 @@ export class BackupScreen extends LitElement {
       ?.maskPassword();
   }
 
-  #afterApply(status: BackupWriteAnswer, submitted: ArchiveDraft): void {
+  #forgetSentSecret(sent: string): void {
+    this.secretDemanded = false;
+    if (this.custom.secretAccessKey !== sent) return;
     this.custom = { ...this.custom, secretAccessKey: "" };
     this.#maskArchiveSecret();
-    this.secretDemanded = false;
-    this.reloadErrorCode = status.reloadErrorCode ?? null;
+  }
+
+  #noteReload(answer: BackupWriteAnswer, submitted = this.#unloaded): void {
+    this.reloadErrorCode = answer.reloadErrorCode ?? null;
+    this.#answeredRevision = answer.revision;
     this.#unloaded = this.reloadErrorCode === null ? null : submitted;
   }
 
@@ -603,13 +624,15 @@ export class BackupScreen extends LitElement {
     this.refreshError = null;
     this.submitting = true;
     const body = this.#applyBody();
-    const submitted = withoutSecret(this.#archiveValue());
+    const sent = this.#archiveValue();
+    const submitted = withoutSecret({ ...sent, cloudOn: sent.cloudOn && this.#cloudOffered });
     const generation = this.#generation;
     const scope = this.#archiveScope;
     try {
       const status = await this.api.applyBackup(body);
       if (generation !== this.#generation) return;
-      this.#afterApply(status, submitted);
+      this.#forgetSentSecret(sent.custom.secretAccessKey);
+      this.#noteReload(status, submitted);
       this.#suggesting = false;
       this.#rebase(submitted);
       this.#takeWriteAnswer(status);
@@ -641,7 +664,7 @@ export class BackupScreen extends LitElement {
     try {
       const status = await this.api.disableBackup();
       if (generation !== this.#generation) return;
-      this.reloadErrorCode = status.reloadErrorCode ?? null;
+      this.#noteReload(status);
       this.#takeWriteAnswer(status);
       this.api.liveData.invalidate([{ type: "backup_status" }]);
       this.turnOffArmed = false;
@@ -654,16 +677,15 @@ export class BackupScreen extends LitElement {
     }
   }
 
-  /** Takes a new status, and fills in from it everything the person has not changed. */
+  /** Takes a new status. One that names settings fills in each part of the form nobody has changed. */
   #follow(s: BackupStatusView): void {
     const before = this.status;
     const turned = before?.enabled !== s.enabled;
-    const shown = { ...this.#archiveValue(), cloudOn: this.cloudOn };
+    const shown = this.#archiveValue();
     const baseline = this.#baseline;
     this.status = s;
-    if (s.storedDisabled) this.#unloaded = null;
     if (before !== undefined && !namesSettings(s)) return;
-    const next = this.#savedFields(s);
+    const next = this.#unloaded ?? this.#fieldsFrom(s);
     const followed = DRAFT_UNITS.filter(
       (unit) =>
         (turned || !sameUnit(unit, shown, next)) && (!baseline || sameUnit(unit, shown, baseline)),
@@ -674,9 +696,22 @@ export class BackupScreen extends LitElement {
       sameValue(archivePayload(next), archivePayload(baseline))
     )
       return;
-    const demanded = this.secretDemanded && !followed.some((unit) => unit.includes("custom"));
+    const demanded = this.secretDemanded;
     this.#open(withUnits(shown, next, followed), next);
     this.secretDemanded = demanded;
+    this.#dropRefusalsOf(followed.flat());
+  }
+
+  /** Which refusal belongs to which part of the form. */
+  #dropRefusalsOf(names: readonly (keyof ArchiveDraft)[]): void {
+    if (names.includes("folder")) this.folderRefused = false;
+    if (names.includes("custom")) {
+      this.customRefused = null;
+      this.secretDemanded = false;
+    }
+    if (names.includes("cloudOn")) this.cloudRefused = null;
+    if (names.includes("weekdays") && this.cloudRefused === "schedule") this.cloudRefused = null;
+    this.#feedback.dismiss(...LIMITS.filter((limit) => names.includes(limit)));
   }
 
   #open(fields: ArchiveDraft, saved = fields): void {
@@ -686,10 +721,7 @@ export class BackupScreen extends LitElement {
   }
 
   #rebase(saved: ArchiveDraft): void {
-    this.#baseline = withoutSecret({
-      ...saved,
-      cloudOn: saved.cloudOn && this.#cloudOffered,
-    });
+    this.#baseline = withoutSecret(saved);
     this.#archiveScope?.commit(this.#baseline);
   }
 
@@ -702,16 +734,12 @@ export class BackupScreen extends LitElement {
     this.actionFailure = null;
     this.#feedback.reset();
     this.#clearRefusals();
-    this.#open(this.#savedFields(this.status!));
+    this.#open(this.#baseline!);
     this.#maskArchiveSecret();
     // Cancel goes with the change, so the keyboard would be left nowhere.
     this.renderRoot
       .querySelector<HTMLElement>("[data-test=archive-destination]")!
       .focus({ preventScroll: true });
-  }
-
-  #savedFields(s: BackupStatusView): ArchiveDraft {
-    return this.#unloaded ?? this.#fieldsFrom(s);
   }
 
   #fill(f: ArchiveDraft): void {
@@ -1247,9 +1275,17 @@ export class BackupScreen extends LitElement {
     `;
   }
 
-  #retentionMessage(text: string): string | null {
-    const invalid = this.#feedback.attempted && parseRetention(text) === null;
-    return invalid || this.retentionRefused ? t("backup.retention_invalid") : null;
+  #limitInvalid(limit: Limit): boolean {
+    return (
+      this.#feedback.attempted &&
+      this.#feedback.shows(limit) &&
+      parseRetention(this[limit]) === null
+    );
+  }
+
+  #retentionMessage(limit: Limit): string | null {
+    const refused = this.retentionRefused && this.#feedback.shows(limit);
+    return refused || this.#limitInvalid(limit) ? t("backup.retention_invalid") : null;
   }
 
   #policyBottom(): string {
@@ -1258,8 +1294,7 @@ export class BackupScreen extends LitElement {
     const marked = [
       this.cloudRefused === "schedule",
       cloudChoiceRefused && this.#cloudAvailable,
-      this.#retentionMessage(this.retainCount) !== null,
-      this.#retentionMessage(this.retainDays) !== null,
+      ...LIMITS.map((limit) => this.#retentionMessage(limit) !== null),
       attempted && this.#timeMissing,
       attempted && this.#nothingChosen,
       this.folderOn && (this.folderRefused || (attempted && this.#folderMissing)),
@@ -1282,8 +1317,7 @@ export class BackupScreen extends LitElement {
   }
 
   #renderRetentionBox(box: "count" | "days"): TemplateResult {
-    const text = box === "count" ? this.retainCount : this.retainDays;
-    const message = this.#retentionMessage(text);
+    const limit = box === "count" ? "retainCount" : "retainDays";
     return html`
       <wt-number-stepper
         name="retention-${box}"
@@ -1293,12 +1327,12 @@ export class BackupScreen extends LitElement {
         .min=${1}
         .decreaseLabel=${decreaseLabel}
         .increaseLabel=${increaseLabel}
-        .value=${text}
-        .error=${message ?? ""}
+        .value=${this[limit]}
+        .error=${this.#retentionMessage(limit) ?? ""}
         @keydown=${(event: KeyboardEvent) => this.#submitOnEnter(event)}
         @wt-change=${(e: CustomEvent<{ value: string }>) => {
-          if (box === "count") this.retainCount = e.detail.value;
-          else this.retainDays = e.detail.value;
+          this[limit] = e.detail.value;
+          this.#feedback.newRefusal(limit);
           this.retentionRefused = false;
         }}
       ></wt-number-stepper>
