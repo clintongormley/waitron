@@ -311,6 +311,22 @@ it("leaves the email of a live restaurant unmarked", async () => {
   }
 });
 
+it("keeps the practice word beside the title and out of the restaurant's own message", async () => {
+  const message = await composeInvoiceEmail({
+    document: {
+      ...fixture,
+      result: { ...fixture.result, invoiceType: "F2" },
+      invoiceLocale: "en-GB",
+      simulated: true,
+    },
+    receipt: { "en-GB": "Thanks for {number}" },
+  });
+  expect(message.subject).toBe("Simplified invoice FF/1 · TEST DOCUMENT");
+  expect(message.text).toBe(
+    "La Buena\nSimplified invoice FF/1 · TEST DOCUMENT\nTotal\n€19.69\n\nThanks for FF/1",
+  );
+});
+
 it("keeps the Basque receipt link in Basque and escapes the venue name", async () => {
   const message = await composeInvoiceEmail({
     document: {
