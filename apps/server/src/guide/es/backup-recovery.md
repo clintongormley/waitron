@@ -125,13 +125,14 @@ restauración.
 Para un archivo de copia, elige **Subir un archivo** y busca el archivo en el móvil u ordenador que
 estás usando. No cierres la página hasta que el archivo aparezca como **Subido**, el primero de la
 lista de **Archivo de copia de seguridad**. También puedes conectar al servidor una memoria USB o un
-disco que contenga el archivo y elegirlo en la misma lista. Un archivo de más de 4 GB necesita una
-memoria USB o un disco. Después, escribe la clave maestra del archivo en **Clave maestra** o elige el
-paquete de recuperación que la contiene.
+disco que contenga el archivo, pulsar **Buscar de nuevo** y elegirlo en la misma lista. Un archivo
+de más de 4 GB necesita una memoria USB o un disco. Después, escribe la clave maestra del archivo en
+**Clave maestra** o elige el paquete de recuperación que la contiene.
 
-Si tienes una copia programada en el almacenamiento fuera del servidor, entra en la cuenta de tu proveedor desde
-el mismo móvil u ordenador. Abre la carpeta que elegiste para las copias programadas y descarga
-el archivo más reciente cuyo nombre empiece por `waitron-` y termine en `.backup.enc`. Después, elige **Subir un archivo** para enviarlo al servidor.
+Si tienes una copia programada en el almacenamiento fuera del servidor, entra en la cuenta de tu
+proveedor desde el móvil u ordenador que estás usando. Abre la carpeta que elegiste para las copias
+programadas y descarga el archivo más reciente cuyo nombre empiece por `waitron-` y termine en
+`.backup.enc`. Después, elige **Subir un archivo** para enviarlo al servidor.
 
 Para tu ubicación de la copia de seguridad, introduce el nombre del bucket, la región, la carpeta y las dos claves de acceso que te indica
 el proveedor. Introduce la dirección de almacenamiento si usas un proveedor distinto de Amazon S3.

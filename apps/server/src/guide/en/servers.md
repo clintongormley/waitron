@@ -143,12 +143,12 @@ this copy** in the venue’s time zone. Anything newer may be missing. Then choo
 
 If automatic preparation fails, you can use an encrypted backup. On **Preparing the venue**,
 choose **Use a backup file instead**. Plug the USB stick or drive with the backup into the spare,
-choose the file in **Backup file** and select **Use this backup**. If the
+choose **Look again**, choose the file in **Backup file** and select **Use this backup**. If the
 spare's own key does not open it, the page says "This backup needs the master key dated …": type
 that master key or choose its recovery pack, then select **Use this backup** again, or choose
-**Choose another file**. Keep this page open while the spare restarts, then
-check **Selected backup** and its latest sale or order before you choose **Proceed**. Choose a
-backup made after this spare joined its current main box.
+**Choose another file**. Keep this page open while the spare restarts, then check
+**Selected backup** and its latest sale or order before you choose **Proceed**. Choose a backup made
+after this spare joined its current main box.
 
 If the page says the box cannot copy or open the backup within its size and free-space limits,
 free disk space on the spare before choosing the backup again.

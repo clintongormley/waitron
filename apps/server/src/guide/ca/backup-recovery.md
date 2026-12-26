@@ -143,12 +143,14 @@ troba diverses, tria la carpeta que feia servir el servidor anterior i torna a r
 Per a un fitxer, tria **Restaura des d’una còpia de seguretat**. Prem **Puja un fitxer** i tria el fitxer al
 telèfon o a l’ordinador que fas servir. No tanquis la pàgina fins que el fitxer aparegui com a **Pujat**, el primer de la
 llista de **Fitxer de còpia de seguretat**. També pots connectar al servidor una memòria USB o una unitat que
-contingui el fitxer i triar-lo a la mateixa llista. Un fitxer de més de 4 GB necessita una memòria USB o una unitat.
-Després, escriu la clau mestra del fitxer a **Clau mestra** o tria el paquet de recuperació que la conté.
+contingui el fitxer, prémer **Torna a cercar** i triar-lo a la mateixa llista. Un fitxer de més de 4 GB necessita
+una memòria USB o una unitat. Després, escriu la clau mestra del fitxer a **Clau mestra** o tria el paquet de
+recuperació que la conté.
 
-Si tens una còpia programada a l’emmagatzematge fora del servidor, entra al compte del proveïdor des del mateix telèfon o ordinador. Obre la
-carpeta que vas triar per a les còpies programades i baixa el fitxer més recent amb un nom que
-comenci per `waitron-` i acabi en `.backup.enc`. Després, prem **Puja un fitxer** per enviar-lo al servidor.
+Si tens una còpia programada a l’emmagatzematge fora del servidor, entra al compte del proveïdor des del telèfon o
+l’ordinador que fas servir. Obre la carpeta que vas triar per a les còpies programades i baixa el fitxer més recent
+amb un nom que comenci per `waitron-` i acabi en `.backup.enc`. Després, prem **Puja un fitxer** per enviar-lo al
+servidor.
 
 Per a Waitron Cloud, tria **Restaura des d’una còpia de seguretat** i després **Restaura des de Waitron Cloud**. Tria
 **Inicia la recuperació de Cloud**. Amb **Obre Waitron Cloud**, introdueix al compte de Waitron Cloud el codi que

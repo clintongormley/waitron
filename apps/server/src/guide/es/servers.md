@@ -159,13 +159,13 @@ del local. Puede faltar lo posterior. Después elige **Seguir**.
 
 Si falla la preparación automática, puedes usar una copia de seguridad cifrada. En **Preparando
 el local**, elige **Usar un archivo de copia de seguridad en su lugar**. Conecta al servidor de
-reserva la memoria USB o el disco con la copia, elige el archivo en **Archivo de copia de
-seguridad** y pulsa **Usar esta copia**. Si la clave propia del servidor de reserva no la abre, la página dice «Esta
-copia necesita la clave maestra del …»: escribe esa clave maestra o elige su paquete de
-recuperación y vuelve a pulsar **Usar esta copia**, o elige **Elegir otro archivo**.
-Mantén la página abierta mientras se reinicia y revisa **Copia de seguridad seleccionada** y su
-última venta o pedido antes de elegir **Seguir**. Elige una copia hecha después de que este
-servidor de reserva se uniera a su principal actual.
+reserva la memoria USB o el disco con la copia, pulsa **Buscar de nuevo**, elige el archivo en
+**Archivo de copia de seguridad** y pulsa **Usar esta copia**. Si la clave propia del servidor de
+reserva no la abre, la página dice «Esta copia necesita la clave maestra del …»: escribe esa clave
+maestra o elige su paquete de recuperación y vuelve a pulsar **Usar esta copia**, o elige
+**Elegir otro archivo**. Mantén la página abierta mientras se reinicia y revisa
+**Copia de seguridad seleccionada** y su última venta o pedido antes de elegir **Seguir**. Elige una
+copia hecha después de que este servidor de reserva se uniera a su principal actual.
 
 Si la página indica que el servidor no puede copiar o abrir la copia dentro de sus límites de
 tamaño y espacio libre, libera espacio en el disco del servidor de reserva antes de volver a
