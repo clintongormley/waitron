@@ -749,6 +749,7 @@ describe("till-floor-screen's details sheet", () => {
       const sheet = await askDetails(el, "t4");
       await slidIn(actionSheetPart(sheet.shadowRoot!.querySelector("wt-row-actions")!.shadowRoot!));
       expect(drawnTable(), "while the sheet is open").toEqual(resting);
+      el.style.setProperty("--wt-duration-move", "9s");
       await userEvent.keyboard("{Escape}");
       await el.updateComplete;
       await expectSlidesAway(sheet);
