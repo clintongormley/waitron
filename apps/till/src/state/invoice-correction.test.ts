@@ -352,3 +352,15 @@ it("sends the box no receipt id", async () => {
   expect(h.sent).toEqual([request, request]);
   expect(h.session.savedCashOn("sale-1")).toBeUndefined();
 });
+
+it("locks a lost cash refund to its drawer across reopening", async () => {
+  const h = harness([lost(), ok]);
+  const ask = { amount: "5.00", drawer: "bar" };
+  await expect(h.session.giveCash("correction-1", ask)).rejects.toThrow("Failed to fetch");
+  const reopened = h.reopen();
+  await expect(reopened.giveCash("correction-1", { ...ask, drawer: "none" })).rejects.toMatchObject(
+    { kind: "locked" },
+  );
+  await reopened.giveCash("correction-1", ask);
+  expect(h.sent).toEqual([{ ...ask, submissionId: expect.any(String) }, h.sent[0]]);
+});

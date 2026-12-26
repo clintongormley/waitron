@@ -17,7 +17,10 @@ import {
 } from "./tender-refund.js";
 
 type Override = InvoiceCorrectionCashRequest["override"];
-export type CashAsk = Pick<InvoiceCorrectionCashRequest, "amount" | "tenderId" | "cashInstead">;
+export type CashAsk = Pick<
+  InvoiceCorrectionCashRequest,
+  "amount" | "tenderId" | "cashInstead" | "drawer"
+>;
 type CorrectionApi = Pick<TillApi, "giveInvoiceCorrectionCash">;
 type Saved<T> = T & { submissionId: string };
 const CASH_ENTRY = "invoice-correction-cash";
@@ -29,7 +32,7 @@ const statusOf = (error: unknown) =>
 
 const money = (value: string) => tenderRefundAmount(value) ?? value;
 const cashFingerprint = (ask: CashAsk) =>
-  JSON.stringify([money(ask.amount), ask.tenderId, ask.cashInstead]);
+  JSON.stringify([money(ask.amount), ask.tenderId, ask.cashInstead, ask.drawer]);
 
 /**
  * Saves each request's submission id in the refund journal before sending, so an unknown answer is
