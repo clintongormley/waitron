@@ -2302,7 +2302,6 @@ async function bootServer(
   const clockService = sharedClockServiceReading(boxHost, now);
   const readClockService = clockService.read;
   const recordHeads = (tx: Transaction) => nodeBackend.recordHeads?.(tx) ?? Promise.resolve({});
-  // Before the tills' routes, which set the clock through it.
   const correction = clockCorrection({
     host: boxHost,
     backend: nodeBackend,
