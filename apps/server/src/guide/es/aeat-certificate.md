@@ -41,7 +41,7 @@ Si la configuración se detuvo durante la activación, pulsa **Reconectar** y de
 
 ## Repite una comprobación en Ajustes del local {#dashboard-check}
 
-Abre **Ajustes del local → Negocio** para sustituir el certificado. Al instalarlo se pide la [confirmación de identidad compartida](staff.md#account-access).
+Abre **Ajustes del local → Negocio** para sustituir el certificado. Si se te pide al instalarlo, [confirma tu identidad](staff.md#account-access).
 
 Si no se cargan los datos del certificado tras sustituirlo, pulsa **Reintentar** para consultar el certificado guardado sin volver a instalarlo.
 

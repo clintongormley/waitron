@@ -6,7 +6,7 @@ Use **Backups** in the dashboard to choose where you keep copies and to prepare 
 
 If you missed the pack during setup, sign in to the dashboard as an administrator. If the box has no record of anyone saving the pack, choose **Make a new master key**. Download or print the pack, or copy the key. If you choose **Stop**, you stay signed in and the offer returns at the next administrator sign-in.
 
-In **Backups**, open **Recovery pack** and choose **Print the recovery pack**. Type your master key, then choose **Print the recovery pack** and complete the sign-in it asks for. Use **Download PDF** or **Open to print**, and print the pack twice. Keep each one locked away in a different place, off the box: if the box and one pack are lost, the other still opens your backups.
+In **Backups**, open **Recovery pack** and choose **Print the recovery pack**. Type your master key, then choose **Print the recovery pack** and sign in again if asked. Use **Download PDF** or **Open to print**, and print the pack twice. Keep each one locked away in a different place, off the box: if the box and one pack are lost, the other still opens your backups.
 
 The first page holds the master key, five short steps for when the box has failed or is lost, and where each of your copies was on the day you made the pack. If the box could not read or print those places, the page says so. It never holds your storage password or access keys, so keep those somewhere safe too, away from the box.
 

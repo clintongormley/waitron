@@ -4,7 +4,7 @@ Abans de confiar en el servidor de correu, envia una prova amb la configuració 
 Des del tauler, la prova s’envia a l’adreça del teu compte. Durant la configuració inicial,
 s’envia a l’adreça de l’administrador que has introduït.
 
-Abans de desar o treure un servidor de correu, confirma l’inici de sessió a la finestra compartida.
+Abans de desar o treure un servidor de correu, confirma l’inici de sessió a la finestra compartida si se’t demana.
 [La confirmació](staff.md#account-access) dura 15 minuts o fins que s’acaba la sessió.
 
 ## Configura un servidor de correu {#set-up}

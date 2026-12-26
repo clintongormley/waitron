@@ -498,7 +498,7 @@ Inicia la prova gratuïta del local a **Facturació** per obrir l’adreça assi
 la prova per accedir-hi a distància. Una vegada iniciada, actualitza l’estat per comprovar
 la connexió.
 
-Per activar l’accés remot cal [confirmar l’inici de sessió](staff.md#account-access).
+Si se’t demana en activar l’accés remot, [confirma l’inici de sessió](staff.md#account-access).
 Per desactivar-lo no cal tornar-lo a confirmar.
 
 Si **Serveis al núvol** diu que una carta importada està sense publicar, tria

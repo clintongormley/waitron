@@ -213,7 +213,7 @@ Se Waitron che pide que comprobes os datos da conexión, abre **Axustes do local
 
 Inicia a proba gratuíta do local en **Facturación** para abrir o enderezo que se lle asignou ao persoal. **Servizos na nube** avisa cando o acceso remoto precisa a proba. Despois de iniciala, escolle **Actualiza o estado** para volver comprobar a conexión.
 
-Para activar o acceso remoto, pídeche a [confirmación de identidade compartida](staff.md#account-access). Podes desactivalo sen volver confirmar a identidade.
+Se se che pide ao activar o acceso remoto, [confirma a túa identidade](staff.md#account-access). Podes desactivalo sen volver confirmar a identidade.
 
 Se **Servizos na nube** di que unha carta importada está sen publicar, escolle **Revisa e publica**, despois **Publica agora**, e volve conectar. Se hai unha versión programada, cancélaa antes en **Versións programadas**. Despois do paso a vendas reais, o enderezo impreso da carta abre a versión que publicaches. Se as ligazóns e os códigos QR impresos dunha carta importada van deixar de funcionar porque a eliminaches ou cambiaches o seu enderezo, **Servizos na nube** avísate antes de conectar, e nomea a carta despois do paso. Para volver usar o seu enderezo impreso, escríbeo en **Carta para a clientela** dunha carta publicada, activa **En liña** e garda. Se se perde a resposta ao paso, escolle **Comproba a conexión**.
 

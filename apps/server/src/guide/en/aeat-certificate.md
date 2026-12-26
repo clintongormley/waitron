@@ -39,7 +39,7 @@ If setup stopped during activation, choose **Reconnect**, then **Start again**. 
 
 ## Retry a check in Venue settings {#dashboard-check}
 
-Open **Venue settings → Business** to replace the certificate. Installing a replacement asks for the [shared sign-in confirmation](staff.md#account-access).
+Open **Venue settings → Business** to replace the certificate. If asked when you install a replacement, [confirm your sign-in](staff.md#account-access).
 
 If the certificate details fail to load after a replacement, select **Try again** to read the saved certificate without installing it again.
 

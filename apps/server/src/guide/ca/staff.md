@@ -95,6 +95,9 @@ connexió amb Cloud, activar l’accés remot, preparar un servidor de substituc
 certificat fiscal, canviar la raó social, el domicili social o el compte bancari i eliminar un servidor. Fes servir la contrasenya o la clau d’accés, més un
 codi de l’autenticador o de recuperació si el teu compte en fa servir. La
 confirmació cobreix aquestes accions en aquest navegador durant 15 minuts, o fins que acabi la sessió.
+Iniciar la sessió al tauler amb la contrasenya o la clau d’accés també val durant 15 minuts. Amb
+Google no val, ni tampoc amb una clau d’accés si el teu compte fa servir una aplicació d’autenticació.
+En canviar les teves dades d’inici de sessió a **Configuració del compte** i en crear una clau mestra nova se’t continua demanant la confirmació encara que acabis d’iniciar la sessió.
 Tria **Cancel·la** per deixar l’acció sense fer. Si el disc és ple, obre **Estat del servidor** i fes servir
 **Allibera** per fer espai abans de confirmar. Consulta [Com alliberar espai al servidor](box-status.md#free-space).
 

@@ -5,7 +5,7 @@ Desde o panel, a proba chega ao enderezo da túa conta. Durante a configuración
 chega ao enderezo que introduciches para a persoa administradora.
 
 Antes de gardar ou retirar un servidor de correo, confirma o inicio de sesión na xanela
-compartida. A [confirmación](staff.md#account-access) dura 15 minutos ou ata que remate
+compartida se se che pide. A [confirmación](staff.md#account-access) dura 15 minutos ou ata que remate
 a sesión se remata antes.
 
 ## Configura un servidor de correo {#set-up}

@@ -90,6 +90,9 @@ connection, turning on remote access, preparing a replacement box, installing a 
 changing the legal name, registered address or bank account and removing a box. Use your password or passkey, plus an
 authenticator or recovery code if your account uses one. The
 confirmation covers these actions in this browser for 15 minutes, or until your session ends.
+Signing in to the Dashboard with your password or passkey also counts for 15 minutes. Google
+doesn’t, nor does a passkey if your account uses an authenticator app.
+Changing your sign-in details in **Account settings** and making a new master key still ask after you sign in.
 Choose **Cancel** to leave the action undone. If the disk is full, open **Box status** and use
 **Free** to make room before confirming. See [Free space on the box](box-status.md#free-space).
 

@@ -96,6 +96,9 @@ sustituto, instalar el certificado fiscal, cambiar la razón social, el domicili
 Usa tu contraseña o llave de acceso y, si tienes
 verificación en dos pasos, un código del autenticador o de recuperación. La confirmación cubre
 estas acciones en este navegador durante 15 minutos o hasta que termine tu sesión.
+Iniciar sesión en el panel con tu contraseña o llave de acceso también vale durante 15 minutos. Con
+Google no vale, ni tampoco con una llave de acceso si tu cuenta usa una aplicación de autenticación.
+Al cambiar tus datos de acceso en **Configuración de la cuenta** y al crear una clave maestra nueva se te sigue pidiendo confirmación aunque acabes de iniciar sesión.
 Elige **Cancelar** para dejar la acción sin realizar. Si el disco está lleno, abre **Estado del
 servidor** y usa **Liberar** para dejar espacio antes de confirmar. Consulta
 [Liberar espacio en el servidor](box-status.md#free-space).
