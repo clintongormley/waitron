@@ -23,6 +23,11 @@ export interface ReceiptPrinterNoteState {
   read: () => void;
 }
 
+export const paidLoading = (view: FirstReadView) =>
+  view === "waiting"
+    ? firstReadNotice(view, readStateCopy(currentLocale()), undefined, true)
+    : fieldLoading(view);
+
 export const printerReadFailure = (message: string, loading: boolean, read: () => void) =>
   firstReadNotice({ failed: message }, readStateCopy(currentLocale()), read, true, loading);
 

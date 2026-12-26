@@ -352,3 +352,18 @@ export const tillTicketViewStyles = css`
     flex: 1;
   }
 `;
+
+export const paidReadStyles = css`
+  .paid-receipt[slot="receipt"]:has(> .field-loading, > .first-read-notice) {
+    margin: var(--wt-space-3) var(--wt-space-5) 0;
+  }
+  .paid-receipt .field-loading.first-content-read,
+  .paid-receipt .field-loading wt-placeholder {
+    min-block-size: calc(var(--wt-tap-min) - var(--wt-space-3));
+    block-size: calc(var(--wt-tap-min) - var(--wt-space-3));
+  }
+  .bill-check {
+    display: grid;
+    gap: var(--wt-space-2);
+  }
+`;

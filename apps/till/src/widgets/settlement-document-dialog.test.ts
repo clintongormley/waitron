@@ -2426,11 +2426,22 @@ it("shows a timed wait on Paid and retries only the delivery read", async () => 
     el.originalReceiptBusy = true;
     await el.updateComplete;
     const receipt = () => el.shadowRoot!.querySelector('[slot="receipt"]')!;
-    await vi.advanceTimersByTimeAsync(5000);
+    await vi.advanceTimersByTimeAsync(1000);
+    const facts = () => el.shadowRoot!.querySelector(".paid-facts")!.getBoundingClientRect();
+    const bar = receipt().querySelector("wt-placeholder")!.getBoundingClientRect();
+    const amount = el
+      .shadowRoot!.querySelector("till-paid-screen")!
+      .shadowRoot!.querySelector("wt-amount-block")!
+      .getBoundingClientRect();
+    expect.soft(bar.left).toBe(facts().left);
+    expect.soft(bar.top - amount.bottom).toBeGreaterThanOrEqual(12);
+    const before = facts().top;
+    await vi.advanceTimersByTimeAsync(4000);
     expect(receipt().querySelector('[data-stage="waiting"]')).toBeTruthy();
     el.originalReceiptBusy = false;
     el.deliveriesReadFailed = true;
     await el.updateComplete;
+    expect.soft(receipt().getBoundingClientRect().left).toBe(facts().left);
     const read = vi.fn();
     el.addEventListener("refresh-receipt", read);
     receipt().querySelector<HTMLElement>("[data-first-read-retry]")!.click();
@@ -2438,6 +2449,10 @@ it("shows a timed wait on Paid and retries only the delivery read", async () => 
     el.canPrintReceipt = false;
     await el.updateComplete;
     expect(receipt().textContent).not.toContain(t("paid.open_delivery"));
+    el.deliveriesReadFailed = false;
+    el.canPrintReceipt = true;
+    await el.updateComplete;
+    expect(facts().top).toBe(before);
   } finally {
     vi.useRealTimers();
   }
@@ -2459,6 +2474,7 @@ it("shows a timed wait on Paid until the remaining bills arrive", async () => {
     expect(message()?.querySelector("wt-placeholder")).toBeNull();
     await vi.advanceTimersByTimeAsync(5000);
     expect(message()?.querySelector('[data-stage="waiting"]')).toBeTruthy();
+    expect(message()?.querySelector("wt-placeholder")).toBeNull();
     el.paidTable = { ...el.paidTable, checking: false };
     await el.updateComplete;
     expect(message()).toBeNull();

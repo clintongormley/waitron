@@ -1,11 +1,12 @@
-import { printerReadFailure, retryStatus } from "../screens/receipt-printer-note.js";
+import { paidReadStyles } from "../screens/till-ticket-view-styles.js";
+import { paidLoading, printerReadFailure, retryStatus } from "../screens/receipt-printer-note.js";
 import { renderOpenInvoiceEmailDialog } from "./invoice-email-dialog.js";
 import { css, html, nothing, unsafeCSS, type TemplateResult, type PropertyValues } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { bottomMessage, formMessage, formMessageStyles, type WtDialog } from "@waitron/ui";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
-import { failedReadPanel, fieldLoading } from "./first-read-notice.js";
+import { failedReadPanel } from "./first-read-notice.js";
 import {
   deliveryWords,
   deliversAsFullInvoice,
@@ -87,6 +88,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
   static override styles = [
     ...TillTicketView.styles,
     formMessageStyles,
+    paidReadStyles,
     css`
       wt-amount-block[slot="result"]::part(amount) {
         font-size: calc(var(--wt-font-size-xl) + var(--wt-space-2));
@@ -199,11 +201,6 @@ export class TillSettlementDocumentDialog extends TillTicketView {
 
       .paid-receipt p.receipt-status {
         font-size: var(--wt-font-size-md);
-      }
-
-      .bill-check {
-        display: grid;
-        gap: var(--wt-space-2);
       }
 
       .paid-delivery {
@@ -501,7 +498,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     const { text, state } = this.#paidReceiptStatus();
     if (state === "loading")
       return html`<div slot="receipt" class="paid-receipt">
-        ${fieldLoading(this.#deliveryRead.view)}
+        ${paidLoading(this.#deliveryRead.view)}
       </div>`;
     return html`<div
       slot="receipt"
@@ -754,7 +751,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       }
       ${
         loading
-          ? html`<div slot="message" class="bill-check">${fieldLoading(this.#billsRead.view)}</div>`
+          ? html`<div slot="message" class="bill-check">${paidLoading(this.#billsRead.view)}</div>`
           : retryRead === undefined
             ? nothing
             : html`<div slot="message" class="bill-check">
