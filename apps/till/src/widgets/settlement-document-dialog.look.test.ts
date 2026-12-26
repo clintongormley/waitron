@@ -107,6 +107,18 @@ for (const [name, { props, print, others, belowChoice }] of Object.entries(cases
               const button = root.querySelector<HTMLElement>(`[data-test=${below}]`)!;
               expect(box(button).top - box(choice).bottom).toBeCloseTo(gap, 1);
             }
+            if (print === "print-receipt") {
+              const drawer = root.querySelector<HTMLElement>(".open-drawer")!;
+              const { top, left } = box(drawer);
+              const long = { ...bar, name: "Dining room near the garden entrance ".repeat(3) };
+              for (const printer of [long, { ...long, available: false }, null]) {
+                el.receiptEquipment = roleOf("receipt", printer, [long]);
+                await el.updateComplete;
+                await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+                if (printer) expect(printButton.textContent).toContain(long.name.trim());
+                expect.soft(box(drawer)).toMatchObject({ top, left });
+              }
+            }
           } finally {
             await page.viewport(incoming.width, incoming.height);
           }

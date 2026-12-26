@@ -226,7 +226,23 @@ export class TillSettlementDocumentDialog extends TillTicketView {
         margin-block-end: var(--wt-space-2);
       }
 
+      .document-actions:has(> .open-drawer) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: start;
+        gap: var(--wt-space-2);
+      }
+
+      .document-actions:has(> .open-drawer) > .delivery {
+        block-size: calc(4 * var(--wt-tap-min));
+        overflow: auto;
+        overflow-wrap: anywhere;
+        padding: var(--wt-space-1);
+        margin: calc(-1 * var(--wt-space-1));
+      }
+
       .payment-slip {
+        grid-column: 1 / -1;
         margin-block: var(--wt-space-2);
       }
 
@@ -934,16 +950,15 @@ export class TillSettlementDocumentDialog extends TillTicketView {
             </p>`
           : nothing
       }
-      <div>
-        ${this.#deliveryControls()}
+      <div class=${this.choice === "receipt" ? "document-actions" : nothing}>
+        <div class="delivery">${this.#deliveryControls()} ${this.#closingLine()}</div>
+        ${this.renderDrawer("md")}
         ${
           this.paymentSlip === undefined
             ? nothing
             : html`<div class="payment-slip">${paymentSlipButton(this.paymentSlip)}</div>`
         }
-        ${this.renderDrawer("md")}
       </div>
-      ${this.#closingLine()}
       ${
         this.captureMessage
           ? html`<div class="settlement-footer" slot="footer">
