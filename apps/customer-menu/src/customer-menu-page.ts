@@ -275,6 +275,7 @@ export class CustomerMenuPage extends LitElement {
   onVisitEnded?: () => void;
   onTableChange?: (showOrder: boolean, startOwn?: boolean) => void;
   waitingOrder?: import("./guest-table-send.js").Pending["summary"];
+  resolveOrder?: (message?: string, refusal?: string) => void;
   @state() withdrawAction?: TemplateResult;
   @state() seatingRefused = false;
   showOrder = false;
@@ -584,7 +585,8 @@ export class CustomerMenuPage extends LitElement {
     </${tag}>`;
   }
 
-  protected override willUpdate() {
+  protected override willUpdate(changed: Map<PropertyKey, unknown>) {
+    if (changed.get("withdrawAction") && !this.withdrawAction) this.#basket = undefined;
     if (this.seatingRefused && orderBill(this.table, this.orderPass) && this.table?.bills.length)
       this.seatingRefused = false;
     if (!this.detail || !this.#basket) return;

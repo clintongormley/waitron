@@ -5090,7 +5090,16 @@ const rechecks: Record<string, [string, string]> = {
   "live change": ["order.changed", "The total has changed to €14.00."],
   unknown: ["request.invalid", "Order not accepted."],
 };
-const decisions = ["withdrawn", "sent", "declined", "first decline", "reopened", "area closed"];
+const decisions = [
+  "language",
+  "payment",
+  "withdrawn",
+  "sent",
+  "declined",
+  "first decline",
+  "reopened",
+  "area closed",
+];
 it.each([...decisions, ...Object.keys(rechecks), "401", "410"])(
   "waits for staff without resending (%s)",
   async (outcome) => {
@@ -5117,6 +5126,8 @@ it.each([...decisions, ...Object.keys(rechecks), "401", "410"])(
     const original = read.getMockImplementation()!;
     let submissionId = "";
     let reloaded = false;
+    let answer = false;
+    const replies: (() => void)[] = [];
     let supper: unknown;
     read.mockImplementation(async (url, init) => {
       if (url === "/_order/api/orders") {
@@ -5125,6 +5136,11 @@ it.each([...decisions, ...Object.keys(rechecks), "401", "410"])(
           return new Response(null, { status: 429, headers: { "Retry-After": "61" } });
         submissionId = JSON.parse(String(init!.body)).submissionId;
         return Response.json({ state: "waiting", submissionId });
+      }
+      if (url === "/_order/api/menu/lunch/es") {
+        const data = JSON.parse(document.getElementById("customer-menu-data")!.textContent!);
+        data.menu.language = "es";
+        return Response.json(data);
       }
       if (supper && url === "/_order/api/menu/dinner/en") return Response.json(supper);
       if (supper && url === "/_order/api/live/garden")
@@ -5161,6 +5177,14 @@ it.each([...decisions, ...Object.keys(rechecks), "401", "410"])(
       }
       if (submissionId && String(url).startsWith("/_order/api/table")) {
         const view = await (await original(url, init)).json();
+        if (outcome === "payment" && view.bill)
+          Object.assign(view.bill, {
+            total: "6.00",
+            owed: "6.00",
+            paid: "0.00",
+            waiting: "0.00",
+            payments: [],
+          });
         if (reloaded && outcome === "area closed")
           return Response.json({ ...view, ordering: { state: "area_closed" } });
         if (reloaded && outcome.startsWith("replaced"))
@@ -5182,6 +5206,10 @@ it.each([...decisions, ...Object.keys(rechecks), "401", "410"])(
       }
       const check = "/_order/api/orders/" + submissionId;
       if (url === check) {
+        if (answer) {
+          if (outcome === "language") await new Promise<void>((done) => replies.push(done));
+          return Response.json({ state: "sent", submissionId });
+        }
         if (reloaded && outcome === "area closed")
           return Response.json({ state: "refused", submissionId, reason: "table.not_open" });
         if (reloaded && outcome === "reopened")
@@ -5200,7 +5228,13 @@ it.each([...decisions, ...Object.keys(rechecks), "401", "410"])(
           reason: rechecks[outcome]?.[0],
         });
       }
-      if (url === check + "/withdraw") return Response.json({ state: "withdrawn", submissionId });
+      if (url === check + "/withdraw") {
+        if (!replies.length) {
+          await new Promise<void>((done) => replies.push(done));
+          return new Response(null, { status: 503 });
+        }
+        return Response.json({ state: "withdrawn", submissionId });
+      }
       return original(url, init);
     });
     const send = page.getByRole("button", { name: "Send to the kitchen" });
@@ -5276,6 +5310,61 @@ it.each([...decisions, ...Object.keys(rechecks), "401", "410"])(
       await orderTab.click();
     }
     expect(send.query()).toBeNull();
+    if (outcome === "language") {
+      document.querySelector("details.menu-languages")!.setAttribute("open", "");
+      answer = true;
+      await page.getByRole("link", { name: contentLanguageDisplayName("es", "es") }).click();
+      await expect.poll(() => document.documentElement.lang).toBe("es");
+      await expect.poll(() => replies.length).toBeGreaterThanOrEqual(2);
+      for (const reply of replies) {
+        reply();
+        await new Promise((done) => setTimeout(done, 0));
+      }
+      await expect
+        .poll(() => announcement()?.textContent)
+        .toBe(guestMenuWords("es", "en").text["dish.sent"]);
+      expect(document.documentElement.lang).toBe("es");
+      expect(sends).toHaveLength(1);
+      return;
+    }
+    if (outcome === "payment") {
+      const data = document.getElementById("customer-menu-data")!;
+      const snapshot = JSON.parse(data.textContent!);
+      snapshot.order.tablePay = true;
+      data.textContent = JSON.stringify(snapshot);
+      mountCustomerMenu(document);
+      const menuTab = page.getByRole("tab", { name: "Menu", exact: true });
+      await menuTab.click();
+      const search = page.getByRole("searchbox", { name: "Search dishes" });
+      await search.fill("pepper");
+      const filters = page.getByRole("button", { name: "Allergies and diets" });
+      await filters.click();
+      await page.getByRole("combobox", { name: "Exclude allergens" }).click();
+      await page.getByRole("option", { name: "Fish", exact: true }).click();
+      await userEvent.keyboard("{Escape}");
+      await userEvent.keyboard("{Escape}");
+      await orderTab.click();
+      const button = (name: string) => page.getByRole("button", { name, exact: true });
+      await button("Pay €6.00").click();
+      await button("Another amount").click();
+      const amount = page.getByRole("textbox", { name: "Amount", exact: true });
+      await amount.fill("5.00");
+      answer = true;
+      document.dispatchEvent(new Event("visibilitychange"));
+      await expect.poll(() => announcement()?.textContent).toBe("Sent");
+      await expect.element(amount, { timeout: 1000 }).toHaveValue("5.00");
+      await button("Back to Pay").click();
+      await button("Our order").click();
+      await expect.element(orderTab).toHaveAttribute("aria-selected", "true");
+      await menuTab.click();
+      await expect.element(search).toHaveValue("pepper");
+      await filters.click();
+      await expect
+        .element(page.getByRole("combobox", { name: "Exclude allergens Fish" }))
+        .toBeVisible();
+      expect(sends).toHaveLength(1);
+      return;
+    }
     if (outcome === "changed" || outcome === "live change") {
       const data = document.getElementById("customer-menu-data")!;
       const dinner = JSON.parse(data.textContent!);
@@ -5318,11 +5407,14 @@ it.each([...decisions, ...Object.keys(rechecks), "401", "410"])(
       await expect.element(menuPage().getByText("Order not sent.")).toBeVisible();
     } else if (outcome === "reopened") {
       const view = page.getByRole("button", { name: /View order/ });
-      await expect.element(view).toBeVisible();
       const message = menuPage().getByText(
         "Order declined: phone ordering is closed for this table.",
       );
-      expect(message.query()).toBeVisible();
+      await expect.element(message).toBeVisible();
+      await expect.element(orderTab).toHaveAttribute("aria-selected", "true");
+      await page.getByRole("tab", { name: "Menu", exact: true }).click();
+      expect(message.query()).toBeNull();
+      await expect.element(view).toBeVisible();
       await view.click();
       await expect.element(send).toBeEnabled();
       expect(message.query()).toBeNull();
@@ -5414,7 +5506,17 @@ it.each([...decisions, ...Object.keys(rechecks), "401", "410"])(
         menuPage().getByText("This order", { exact: true }).element().parentElement,
       ).toHaveTextContent("This order€7.00");
       const beforeWithdrawal = announcement();
-      await page.getByRole("button", { name: "Change order" }).click();
+      const change = page.getByRole("button", { name: "Change order" });
+      await change.click();
+      await expect.poll(() => replies.length).toBe(1);
+      const checks = () =>
+        read.mock.calls.filter(([url]) => url === "/_order/api/orders/" + submissionId).length;
+      const before = checks();
+      document.dispatchEvent(new Event("visibilitychange"));
+      expect(checks()).toBe(before);
+      replies[0]!();
+      await expect.element(page.getByText("Request unsuccessful, please try again.")).toBeVisible();
+      await change.click();
       const takenBack = () => menuPage().getByText("Order not sent.");
       await expect.poll(() => takenBack().query()).toBeVisible();
       expect(beforeWithdrawal).toHaveTextContent("Order not sent.");

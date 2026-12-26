@@ -127,6 +127,11 @@ export function watchAvailability(
         if (sequence === issued && page.orderState === "pending") page.orderState = "failed";
       });
     };
+  return (reason?: string) => {
+    refusal = reason;
+    void refresh();
+  };
+
   async function read(signal: AbortSignal, selection?: string, what?: string, dish?: DishRequest) {
     const tableRead = table?.refresh(signal, selection, what, dish);
     const sequence = ++issued;

@@ -213,3 +213,15 @@ it.each(["withdrawn", "declined", "refused", "sent"])(
     expect(orders.pendingTableOrder()).toBeNull();
   },
 );
+
+it("ignores an earlier check when a new order is waiting", async () => {
+  const key = "guest-send:" + location.pathname;
+  sessionStorage.setItem(key, JSON.stringify({ waiting: "first" }));
+  vi.spyOn(window, "fetch").mockResolvedValue(
+    Response.json({ state: "sent", submissionId: "first" }),
+  );
+  const late = orders.tableDecision();
+  sessionStorage.setItem(key, JSON.stringify({ waiting: "second" }));
+  await expect(late).rejects.toThrow();
+  expect(orders.pendingTableOrder()?.waiting).toBe("second");
+});
