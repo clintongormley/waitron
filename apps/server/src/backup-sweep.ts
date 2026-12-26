@@ -372,12 +372,8 @@ async function stageBackup(
           onDeleted: reportDeleted,
         });
       const boxCiphertext = downloadPath || delivery?.backends.length ? estimate : 0;
-      await room(
-        estimate +
-          boxCiphertext +
-          estimate * copies +
-          ((await delivery?.cloud?.target.roomNeeded(estimate)) ?? 0),
-      );
+      // Cloud gets a separate space check after local writes. Its copy cannot evict local history.
+      await room(estimate + boxCiphertext + estimate * copies);
     }
     if (delivery?.cloud) {
       cloudCopyDir = await mkdtemp(join(deps.stateDir, SCRATCH_DIR, "cloud-copy-"));

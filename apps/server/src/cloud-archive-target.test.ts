@@ -1,3 +1,4 @@
+import { AppError } from "@waitron/shared";
 import { gunzipSync } from "node:zlib";
 import { afterEach, expect, it, vi } from "vitest";
 import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
@@ -183,6 +184,22 @@ it("keeps exact encrypted bytes across a failed upload and restart, without pers
   );
   expect(await readdir(join(f.root, "cloud/snapshots"))).toEqual(["state.json"]);
 });
+it("discards a refused oversized file without packing again on the same retry", async () => {
+  const f = await fixture();
+  f.deps.upload = async () => {
+    throw Error("offline");
+  };
+  const target = createCloudArchiveTarget(f.deps);
+  await target.store(f.input());
+  f.deps.upload = async () => {
+    throw new AppError("cloud.unavailable", {}, { reason: "archive_too_large" });
+  };
+  expect(await target.store(f.input())).toEqual(unavailable);
+  expect(f.captures()).toBe(1);
+  expect(await readdir(join(f.root, "cloud/snapshots"))).toEqual(["state.json"]);
+  expect(await target.readCaptureState?.()).toMatchObject({ pending: false });
+});
+
 it("reconciles a lost publication reply after expiry without requesting another grant", async () => {
   const f = await fixture();
   f.loseReply();
@@ -234,12 +251,12 @@ it("refuses a Cloud Demo even if its snapshot service is ready", async () => {
   expect(f.reservations).toEqual([]);
 });
 
-it("refuses an archive whose expanded size is over 4 GiB before reserving", async () => {
+it("refuses an archive whose expanded size is over 20 GiB before reserving", async () => {
   const f = await fixture();
   await expect(
     createCloudArchiveTarget(f.deps).store({
       ...f.input(),
-      plaintextBytes: 4_294_967_297,
+      plaintextBytes: 21_474_836_481,
     }),
   ).resolves.toEqual({ stored: false, errorCode: "cloud.unavailable" });
   expect(f.captures()).toBe(0);
@@ -260,6 +277,8 @@ it("counts the fixed overhead and a waiting ciphertext in the space needed", asy
     throw Error("offline");
   };
   const target = createCloudArchiveTarget(f.deps);
+  await expect(target.roomNeeded(20 * 1024 ** 3)).resolves.toBe(5 * 1024 ** 3);
+  await expect(target.roomNeeded(20 * 1024 ** 3 + 1)).resolves.toBe(0);
   await expect(target.roomNeeded(10)).resolves.toBe(92);
   await target.store(f.input());
   const waiting = await readFile(join(f.root, "cloud/snapshots/archive.enc"));

@@ -13,12 +13,13 @@ import {
   CLOUD_GRANT_MARGIN_MS,
   MAX_CLOUD_ARCHIVE_BYTES,
   MAX_CLOUD_EXPANDED_BYTES,
-  MAX_CLOUD_TRANSFER_MS,
 } from "./cloud-backup-limits.js";
 import type { CloudCaptureGrant, CloudCaptureMetadata } from "./cloud-backup.js";
 import type { CloudConnection, CloudConnectionStatus } from "./cloud-client.js";
 import { digestFile } from "./handover-capture.js";
 import "./errors.js";
+
+const RENEW_GRANT_BELOW_MS = 14 * 60_000 + CLOUD_GRANT_MARGIN_MS;
 
 interface Pending {
   id: string;
@@ -308,14 +309,17 @@ export function createCloudArchiveTarget(deps: CloudArchiveDeps): CloudArchiveTa
             };
             pending.metadata = metadata;
             await save();
-            if (
-              Date.parse(grant.expiresAt) - now().getTime() <
-              MAX_CLOUD_TRANSFER_MS + CLOUD_GRANT_MARGIN_MS
-            )
+            if (Date.parse(grant.expiresAt) - now().getTime() < RENEW_GRANT_BELOW_MS)
               grant = await reserve(pending);
           }
           allowed();
-          await deps.upload(grant, file, metadata, signal);
+          try {
+            await deps.upload(grant, file, metadata, signal);
+          } catch (error) {
+            if (error instanceof AppError && error.reason === "archive_too_large")
+              await clearPending();
+            throw error;
+          }
           allowed();
           pending.uploaded = true;
           await save();

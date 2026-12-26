@@ -62,7 +62,7 @@ it.each(["bucket", "cloud"])(
         { ...body, environment: "copy" },
         expect.any(AbortSignal),
       );
-    else expect(f.readCloud).toHaveBeenCalledWith(pointId, masterKey);
+    else expect(f.readCloud).toHaveBeenCalledWith(pointId, masterKey, expect.any(AbortSignal));
     expect(f.stage).not.toHaveBeenCalled();
     expect(f.restart).not.toHaveBeenCalled();
     for (const secret of [bucket.secretAccessKey, masterKey])

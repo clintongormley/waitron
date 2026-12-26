@@ -159,8 +159,8 @@ describe("Cloud recovery target", () => {
     expect(JSON.stringify(view)).not.toContain("store.example.test");
   });
 
-  it("refuses a version-1 point over 2 GiB before requesting a download grant", async () => {
-    const f = await fixture({ ...point, size: 2_147_483_649 });
+  it("refuses a version-1 point over 5 GiB before requesting a download grant", async () => {
+    const f = await fixture({ ...point, size: 5_368_709_121 });
     const client = createCloudRecoveryClient(f.options);
     await expect(client.start()).rejects.toMatchObject(cloudUnavailable);
     await expect(client.restore(async () => {}, point.id)).rejects.toMatchObject(cloudUnavailable);
@@ -507,6 +507,8 @@ describe("Cloud recovery target", () => {
     });
     let requests = 0;
     let stall = true;
+    let grantMs = 1000;
+    const closed = new AbortController();
     const paths: string[] = [];
     const server = createServer({ key: tls.serverKeyPem, cert: tls.serverCertPem }, (req, res) => {
       requests++;
@@ -516,6 +518,7 @@ describe("Cloud recovery target", () => {
       expect(req.headers["x-amz-security-token"]).toBe("session");
       res.writeHead(200, { "content-length": "7", "content-type": "application/octet-stream" });
       if (stall) res.write("a");
+      else if (requests === 2) res.write("a", () => closed.abort());
       else res.end("archive");
     });
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -537,7 +540,7 @@ describe("Cloud recovery target", () => {
                   sessionToken: "session",
                 },
                 recoveryKey: "archive-key",
-                expiresAt: new Date(Date.now() + 5_300).toISOString(),
+                expiresAt: new Date(Date.now() + grantMs).toISOString(),
                 operationExpiresAt: new Date(Date.now() + 60 * 60_000).toISOString(),
               }),
             )
@@ -545,21 +548,35 @@ describe("Cloud recovery target", () => {
       ) as typeof fetch,
     };
     const stage = vi.fn(async () => {});
+    const originalTimeout = AbortSignal.timeout.bind(AbortSignal);
+    const timeout = vi
+      .spyOn(AbortSignal, "timeout")
+      .mockImplementation((ms) => originalTimeout(stall && ms > 60_000 ? 500 : ms));
     try {
+      await expect(
+        createCloudRecoveryClient(options).preview(stage, point.id),
+      ).rejects.toMatchObject(cloudUnavailable);
+      expect(requests).toBe(0);
+      grantMs = 15 * 60_000;
       await expect(
         createCloudRecoveryClient(options).restore(stage, point.id),
       ).rejects.toMatchObject(cloudUnavailable);
       expect(requests).toBe(1);
       expect(stage).not.toHaveBeenCalled();
+      expect(timeout).toHaveBeenCalledWith(80 * 60_000);
       stall = false;
-      await createCloudRecoveryClient(options).restore(stage, point.id);
+      await expect(
+        createCloudRecoveryClient(options).preview(stage, point.id, closed.signal),
+      ).rejects.toMatchObject(cloudUnavailable);
       expect(requests).toBe(2);
-      expect(paths.map((path) => new URL(path, endpoint).pathname)).toEqual([
-        `/backup/${point.objectKey}`,
-        `/backup/${point.objectKey}`,
-      ]);
+      await createCloudRecoveryClient(options).restore(stage, point.id);
+      expect(requests).toBe(3);
+      expect(paths.map((path) => new URL(path, endpoint).pathname)).toEqual(
+        Array(3).fill(`/backup/${point.objectKey}`),
+      );
       expect(stage).toHaveBeenCalledOnce();
     } finally {
+      timeout.mockRestore();
       server.closeAllConnections();
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
@@ -796,6 +813,30 @@ describe("Cloud recovery target", () => {
     expect(JSON.parse(await readFile(join(f.stateDir, "cloud/recovery.json"), "utf8")).phase).toBe(
       "staged",
     );
+  });
+
+  it("restores a download that keeps moving for more than two minutes", async () => {
+    const f = await fixture();
+    const client = createCloudRecoveryClient({ ...f.options, download: undefined });
+    await expect(client.start()).rejects.toMatchObject(cloudUnavailable);
+    const send = vi.spyOn(S3Client.prototype, "send").mockResolvedValue({
+      ContentLength: point.size,
+      Body: (async function* () {
+        vi.advanceTimersByTime(75_000);
+        yield Buffer.from("arch");
+        vi.advanceTimersByTime(75_000);
+        yield Buffer.from("ive");
+      })(),
+    } as never);
+    const stage = vi.fn(async () => {});
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      await client.restore(stage, point.id);
+      expect(stage).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+      send.mockRestore();
+    }
   });
 
   it("rejects a mismatched declared object length before reading its body", async () => {

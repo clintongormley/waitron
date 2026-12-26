@@ -161,7 +161,7 @@ describe("private backup request", () => {
   });
   it.each([
     ["archive.bytes", 0],
-    ["archive.bytes", 2147483649],
+    ["archive.bytes", 5_368_709_121],
     ["archive.bytes", 1.5],
     ["archive.bytes", Number.MAX_SAFE_INTEGER + 1],
     ["archive.manifestVersion", 0],
@@ -275,14 +275,14 @@ describe("private backup request", () => {
 });
 
 describe("private backup result admission", () => {
-  it("binds a 2 GiB archive to a matching measured result", () => {
+  it("binds a 5 GiB archive to a matching measured result", () => {
     const input = request();
-    input.archive.bytes = 2147483648;
+    input.archive.bytes = 5_368_709_120;
     const admitted = readBackupVerificationRequest(JSON.stringify(input));
     const output = {
       ...result(),
       requestDigest: backupVerificationRequestDigest(admitted),
-      measuredArchive: { sha256: input.archive.sha256, bytes: 2147483648 },
+      measuredArchive: { sha256: input.archive.sha256, bytes: 5_368_709_120 },
     };
     expect(readBackupVerificationResult(JSON.stringify(output), admitted)).toEqual(output);
     output.measuredArchive.bytes += 1;

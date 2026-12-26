@@ -258,7 +258,7 @@ export function mountSetupRoutes({
       previewCloudRestore:
         cloudRecovery === undefined
           ? undefined
-          : (pointId, masterKey) =>
+          : (pointId, masterKey, signal) =>
               cloudRecovery.preview(
                 (request) =>
                   previewRecoveryArchive({
@@ -270,6 +270,7 @@ export function mountSetupRoutes({
                     modules: availableModules,
                   }),
                 pointId,
+                signal,
               ),
       previewBucketRestore: async (source, signal) =>
         previewRecoveryStream({

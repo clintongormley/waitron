@@ -62,8 +62,8 @@ class Refusal extends Error {
 function refuse(status: Verdict["status"], reason: BackupVerificationReason): never {
   throw new Refusal({ status, reason });
 }
-const SCRATCH_BYTES = 16 * 1024 ** 3;
-const MAX_ATTEMPT_MS = 5 * 60_000;
+const SCRATCH_BYTES = 64 * 1024 ** 3;
+const MAX_ATTEMPT_MS = 30 * 60_000;
 
 async function scratchBytes(path: string): Promise<number> {
   let total = 0;

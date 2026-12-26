@@ -470,28 +470,37 @@ describe("runOnce (fan-out)", () => {
     });
   });
 
-  it("makes room for a new Cloud ciphertext plus the waiting one before copying", async () => {
+  it("checks space for new and waiting Cloud files after storing locally", async () => {
     const archive = archiveSpy();
     const roomNeeded = vi.fn(async (estimate: number) => estimate + 49 + 200);
     const outcomes: BackupOutcomeHolder = { failed: new Map() };
-    await expect(
-      runOnce({
-        ...deps([new FakeBackend("local")]),
-        archive,
-        outcomes,
-        stagingEstimateBytes: async () => 100,
-        spaceFloorBytes: 0,
-        spaceAimBytes: 0,
-        statfs: async () => ({ bavail: 548, frsize: 1 }),
-        cloud: {
-          target: { id: "cloud", roomNeeded, store: vi.fn() },
-          readClock: async () => cloudClock,
-        },
+    const local = new FakeBackend("local");
+    const onDestinationResult = vi.fn();
+    await runOnce({
+      ...deps([local]),
+      onDestinationResult,
+      archive,
+      outcomes,
+      stagingEstimateBytes: async () => 100,
+      spaceFloorBytes: 0,
+      spaceAimBytes: 0,
+      statfs: async () => ({ bavail: 548, frsize: 1 }),
+      cloud: {
+        target: { id: "cloud", roomNeeded, store: vi.fn() },
+        readClock: async () => cloudClock,
+      },
+    });
+    expect(roomNeeded).toHaveBeenCalledOnce();
+    expect(archive).toHaveBeenCalledOnce();
+    expect(local.objects.size).toBe(1);
+    expect(outcomes.runStopped).toBeUndefined();
+    expect(onDestinationResult).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: "cloud",
+        stored: false,
+        uploadErrorCode: "backup.staging_space_low",
       }),
-    ).rejects.toMatchObject({ code: "backup.staging_space_low" });
-    expect(roomNeeded).toHaveBeenCalledWith(100);
-    expect(archive).not.toHaveBeenCalled();
-    expect(outcomes.runStopped?.sizes).toEqual({ neededBytes: 549, availableBytes: 548 });
+    );
   });
 
   it("waits for the node copy when the backup manifest fails", async () => {
@@ -739,6 +748,52 @@ describe("runOnce (fan-out)", () => {
     });
     expect(local.objects.size).toBe(1);
     expect(store).toHaveBeenCalledTimes(1);
+  });
+
+  it("defers a nightly copy during a slow Cloud upload and runs it once the upload finishes", async () => {
+    const day = 86_400_000;
+    const start = Date.parse(FIXED_MANIFEST.createdAt);
+    let elapsed = day - 60_000;
+    const now = () => new Date(start + elapsed);
+    let release!: () => void;
+    const waiting = new Promise<void>((resolve) => (release = resolve));
+    const copies: string[] = [];
+    const schedule = createBackupSchedule({
+      ...deps([]),
+      now,
+      steadyNow: () => elapsed,
+      schedule: { kind: "interval", ms: day },
+      jitterSeed: BACKUP_NODE_ID,
+      readClock: async () => cloudClock,
+      cloud: {
+        readClock: async () => cloudClock,
+        target: {
+          id: "cloud",
+          roomNeeded: async () => 0,
+          readCaptureState: async () => ({ storedAt: start, pending: false }),
+          async store(input) {
+            copies.push(input.at.toISOString());
+            await waiting;
+            return { stored: true, errorCode: null };
+          },
+        },
+      },
+    });
+    const signal = new AbortController().signal;
+    const pass = () => schedule.pass(now(), signal);
+    expect((await pass()).nextDueAt).toEqual(new Date(start + day));
+    const manual = schedule.start("manual", signal);
+    try {
+      await vi.waitFor(() => expect(copies).toHaveLength(1), { timeout: 10_000 });
+      elapsed = day;
+      expect((await pass()).nextDueAt).toEqual(new Date(start + day + 60_000));
+    } finally {
+      release();
+      await manual;
+    }
+    elapsed += 60_000;
+    expect((await pass()).nextDueAt).toEqual(new Date(start + elapsed + day));
+    expect(copies).toEqual(["2026-09-05T23:59:00.000Z", "2026-09-06T00:01:00.000Z"]);
   });
 
   it("takes the resumed Cloud deadline after its remaining steady time when the clock steps back 400 days", async () => {

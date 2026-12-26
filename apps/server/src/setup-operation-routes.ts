@@ -740,7 +740,11 @@ export function mountSetupOperationRoutes(
         const body = await readJsonBody<{ pointId?: unknown; masterKey?: unknown }>(c);
         const pointId = cloudRestorePointId(body.pointId);
         c.header("Cache-Control", "no-store");
-        const answer = await preview(pointId, asMasterKey(body.masterKey, "masterKey"));
+        const answer = await preview(
+          pointId,
+          asMasterKey(body.masterKey, "masterKey"),
+          c.req.raw.signal,
+        );
         // This route does not check who asks, so a location's storage keys never leave by it.
         return c.json({ ...answer, liveLocation: undefined }, 200);
       } finally {

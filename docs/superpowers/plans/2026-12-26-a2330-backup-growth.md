@@ -34,11 +34,15 @@ files:
 
 ## PR 2 · Cloud
 
-Raise streamed venue files, proof readers and proxy to 5 GiB in this PR. Allow 80 minutes in capture, storage, recovery and proxy. Renew short access grants during transfer if supported, otherwise use 81-minute grants. Test expiry and renewal. Keep one file. Use multipart transport from `packages/stream/src/s3-file-store.ts` if single PUT fails at the cap.
+Raise streamed venue files, proof readers and proxy to 5 GiB in this PR. Allow 80 minutes in capture, storage, recovery and proxy. Keep 15-minute grants (watcher, 26 December 21:03). Test an upload and a download through the local proxy whose grants expire mid-transfer. Each restore attempt gets temporary credentials for one GET and rechecks approval afterwards. A retry requests fresh credentials. For PR 2, keep the download for Review and restore using #7369’s slot in `recovery-preparation.ts`. Budget 150 minutes of approval from selection for one 80-minute transfer, 60 minutes of review and 10 minutes for checks. Measure the checks before rollout and require fresh approval on expiry. Keep one file. Use multipart transport from `packages/stream/src/s3-file-store.ts` if single PUT fails at the cap.
 
 **Cloud’s 4 GiB test machine cannot fit this on its 20 GiB disk** (`docs/test-cloud-amazon-access.md:16`, `docs/test-cloud.md:492–504,741–746`). Select the private disk volume instead of 256 MiB memory scratch. Bound it and its controller at 64 GiB (three compressed copies plus two expanded and margin), publication retries at 12 GiB and worker downloads at 6 GiB ($7.22/month shared for 82 GiB gp3). File recovery took 281 s against 270 s usable, plus an estimated 140 s for the chain. Trial 30/31-minute attempt/lease including watchdog and 30 s cleanup to bound stalled work. Full integrity checks, chain memory and one CPU/1 GiB RAM remain unproved.
 
 Before merge the Cloud implementer runs the existing local upload, publication retry, retained check and replacement restore on isolated Linux with those limits and valid five-year-sized data. Check both PUTs, throttled transfer, publication within 45 s (client 50 s, proof 55 s), peak disk/RAM, approval and failure cleanup. Adjust from failures before enabling. No live service.
+
+Owner’s live check, still unrun. With a fresh 15-minute signed test URL for an unused object and a disposable 16 MiB file, expect HTTP success after about 17 minutes. Keep the URL private.
+
+`curl --fail --show-error --limit-rate 16K --max-time 1200 --header 'If-None-Match: *' --upload-file "$TEST_FILE" --write-out '%{http_code} %{time_total}' "$SIGNED_TEST_URL"`
 
 Replace the 256 MiB alarm in `backup-alarm.ts` and `account-mail.ts`. Require an operator address before rollout. Email Waitron daily at 90% of size, transfer or check time. Test crossing and clearing. At measured growth that leaves about 26 weeks for size. Operators contact the venue about bandwidth and increase capacity or arrange retention work (A664). Faster growth, better than 4:1 compression or sudden slowdowns can defeat notice. Keep the last verified copy.
 

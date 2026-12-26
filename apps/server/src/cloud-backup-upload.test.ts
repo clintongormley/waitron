@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { mintSelfSignedServerCert } from "./self-signed-cert.js";
 import { uploadCloudCapture, uploadCloudCaptureFile } from "./cloud-backup-upload.js";
 import type { CloudCaptureGrant } from "./cloud-backup.js";
-it("sends a signed conditional PUT for bytes and reopens the full file after an upload failure", async () => {
+it("sends a signed conditional PUT for bytes and retries the full file through two minutes of upload progress", async () => {
   const certificate = () =>
     mintSelfSignedServerCert({
       hostnames: ["localhost"],
@@ -43,7 +43,7 @@ it("sends a signed conditional PUT for bytes and reopens the full file after an 
         req.headers["if-none-match"],
         req.headers.authorization,
       ]);
-      if (status === 412 || status === 307) {
+      if (status === 413 || status === 412 || status === 307) {
         if (status === 412) {
           req.on("data", (chunk: Buffer) => {
             earlyBytes += chunk.length;
@@ -56,7 +56,9 @@ it("sends a signed conditional PUT for bytes and reopens the full file after an 
         return;
       }
       const hash = createHash("sha256");
+      if (status === 201) vi.advanceTimersByTime(75_000);
       for await (const chunk of req) hash.update(chunk);
+      if (status === 201) vi.advanceTimersByTime(75_000);
       digests.push(hash.digest("hex"));
       if (stall) received(res);
       else res.writeHead(status).end();
@@ -85,7 +87,12 @@ it("sends a signed conditional PUT for bytes and reopens the full file after an 
     status = 503;
     await refuse(uploadCloudCaptureFile(grant, file, receipt, options));
     status = 201;
-    await expect(uploadCloudCaptureFile(grant, file, receipt, options)).resolves.toEqual(receipt);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      await expect(uploadCloudCaptureFile(grant, file, receipt, options)).resolves.toEqual(receipt);
+    } finally {
+      vi.useRealTimers();
+    }
     expect(digests).toEqual(Array(3).fill(receipt.digest));
     status = 412;
     await expect(uploadCloudCaptureFile(grant, file, receipt, options)).resolves.toEqual(receipt);
@@ -103,6 +110,12 @@ it("sends a signed conditional PUT for bytes and reopens the full file after an 
       Array.from({ length: 5 }, () => ["PUT", target, host, String(bytes.length), "*", undefined]),
     );
 
+    status = 413;
+    await expect(uploadCloudCaptureFile(grant, file, receipt, options)).rejects.toMatchObject({
+      code: "cloud.unavailable",
+      reason: "archive_too_large",
+    });
+    status = 200;
     stall = true;
     const controller = new AbortController();
     const upload = uploadCloudCaptureFile(grant, file, receipt, {
@@ -193,6 +206,11 @@ it("uploads with capture credentials and a conditional PUT; retries need no read
     status = 412;
     expect(await uploadCloudCapture(g, bytes, { ca: tls.caCertPem })).toEqual(result);
     expect(seen.map((v) => v.method)).toEqual(["PUT", "PUT"]);
+    status = 413;
+    await expect(uploadCloudCapture(g, bytes, { ca: tls.caCertPem })).rejects.toMatchObject({
+      code: "cloud.unavailable",
+      reason: "archive_too_large",
+    });
     status = 403;
     await expect(uploadCloudCapture(g, bytes, { ca: tls.caCertPem })).rejects.toMatchObject({
       code: "cloud.unavailable",
@@ -352,9 +370,15 @@ it.each(fileSizesMiB)("streams a %i MiB file", { timeout: 60_000 }, async (sizeM
     expiresAt: new Date(Date.now() + 900000).toISOString(),
   };
   try {
-    expect(await uploadCloudCaptureFile(grant, path, receipt, { ca: tls.caCertPem })).toEqual(
-      receipt,
-    );
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    try {
+      expect(await uploadCloudCaptureFile(grant, path, receipt, { ca: tls.caCertPem })).toEqual(
+        receipt,
+      );
+      expect(timeout).toHaveBeenCalledWith(80 * 60_000);
+    } finally {
+      timeout.mockRestore();
+    }
     expect(bodies[0]).toEqual(receipt);
     await expect(
       uploadCloudCaptureFile(
@@ -456,3 +480,20 @@ it("allows a throttled upload acknowledgement beyond the old thirty-second deadl
     await rm(root, { recursive: true, force: true });
   }
 }, 45000);
+
+it("gives a moving transfer two minutes after its last progress", async () => {
+  const { watchCloudTransfer } = await import("./cloud-backup-limits.js");
+  vi.useFakeTimers();
+  try {
+    const transfer = watchCloudTransfer();
+    vi.advanceTimersByTime(119_999);
+    transfer.progress();
+    vi.advanceTimersByTime(119_999);
+    expect(transfer.signal.aborted).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect(transfer.signal.aborted).toBe(true);
+    transfer.close();
+  } finally {
+    vi.useRealTimers();
+  }
+});

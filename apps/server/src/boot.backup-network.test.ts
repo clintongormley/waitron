@@ -9,6 +9,7 @@ import {
 } from "./testing/recovery-key.js";
 import { mintMasterKey } from "./testing/master-key.js";
 import { backupKeyEnv } from "./testing/backup-key.js";
+import * as cloudArchive from "./cloud-archive-target.js";
 import { keyFingerprint } from "./backup-supervisor.js";
 import { parseEnvFile } from "./env-file.js";
 import { ensureStreamId } from "@waitron/db";
@@ -340,6 +341,46 @@ it("starts, completes a decryptable backup with venue data, sells and answers he
 }, 60_000);
 
 describe("trading with an archive destination the box cannot use", () => {
+  it("serves the till menu and takes cash while the Cloud destination is waiting", async () => {
+    let release!: () => void;
+    const waiting = new Promise<void>((resolve) => (release = resolve));
+    let pending = false;
+    const target = vi.spyOn(cloudArchive, "createCloudArchiveTarget").mockReturnValue({
+      id: "cloud",
+      roomNeeded: async () => 0,
+      async store({ signal }) {
+        pending = true;
+        signal.addEventListener("abort", () => release(), { once: true });
+        await waiting;
+        pending = false;
+        return { stored: true, errorCode: null };
+      },
+    });
+    try {
+      await bootAndTrade(
+        async () => {
+          await storeArchiveRecord(boxRing(), undefined);
+          return backupKeyEnv(HELD_BACKUP_KEY);
+        },
+        async (_lines, { base, via }) => {
+          await vi.waitFor(() => expect(pending).toBe(true), { timeout: 30_000 });
+          const menu = await fetch(base + "/api/menu-state?zoneId=" + counter.zoneId, {
+            ...via,
+            headers: { cookie: venue.cookie },
+          });
+          expect(menu.status, await menu.text()).toBe(200);
+          return async () => {
+            expect(pending).toBe(true);
+            release();
+          };
+        },
+      );
+    } finally {
+      release();
+      target.mockRestore();
+    }
+  }, 60_000);
+
   // Unavailability: the destination path is a regular file, so the folder cannot be created there.
   it("starts, sells and answers /health while every backup tick fails", async () => {
     await bootAndTrade(
@@ -434,7 +475,7 @@ it.each([
 /** Seals an archive record into the venue database under `ring`. */
 async function storeArchiveRecord(
   ring: KeyRing,
-  dir: string,
+  dir: string | undefined,
   schedule: BackupSchedule = { kind: "interval", ms: 60 * 60 * 1000 },
 ): Promise<void> {
   beforeServerStarts();
@@ -444,7 +485,8 @@ async function storeArchiveRecord(
       ring,
       {
         enabled: true,
-        destinations: [{ kind: "local-fs", id: "primary", dir }],
+        cloud: dir === undefined,
+        destinations: dir === undefined ? [] : [{ kind: "local-fs", id: "primary", dir }],
         schedule,
         retention: { count: 7, days: 30 },
         destinationTimeoutMs: 15 * 60 * 1000,

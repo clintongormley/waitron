@@ -24,7 +24,11 @@ import {
   type SavedCloudRecoveryState as SavedState,
   type SnapshotRecoveryVerification,
 } from "./cloud-recovery-v2.js";
-import { MAX_CLOUD_ARCHIVE_BYTES } from "./cloud-backup-limits.js";
+import {
+  MAX_CLOUD_ARCHIVE_BYTES,
+  CLOUD_GRANT_MARGIN_MS,
+  watchCloudTransfer,
+} from "./cloud-backup-limits.js";
 import { errnoOf } from "./errno.js";
 import { freeBytes } from "./free-bytes.js";
 import { recoveryArchiveFileSourceId } from "./recovery-source.js";
@@ -143,8 +147,14 @@ function point(value: unknown): CloudRecoveryPoint {
     unavailable();
   return value as unknown as CloudRecoveryPoint;
 }
-async function downloadArchive(grant: Grant, artifactPath: string, ca?: string): Promise<void> {
+async function downloadArchive(
+  grant: Grant,
+  artifactPath: string,
+  ca?: string,
+  stop?: AbortSignal,
+): Promise<void> {
   let client: S3Client | undefined;
+  const transfer = watchCloudTransfer(stop);
   let file: FileHandle | undefined;
   // Only this box's own file sets it: errors from storage carry errno codes too.
   let localFailure: unknown;
@@ -168,8 +178,7 @@ async function downloadArchive(grant: Grant, artifactPath: string, ca?: string):
       !grant.credentials.sessionToken
     )
       unavailable();
-    const remaining = Math.min(14 * 60_000, Date.parse(grant.expiresAt) - Date.now() - 5000);
-    if (!Number.isFinite(remaining) || remaining <= 0) unavailable();
+    if (Date.parse(grant.expiresAt) - Date.now() <= CLOUD_GRANT_MARGIN_MS) unavailable();
     client = new S3Client({
       endpoint: grant.location.endpoint,
       region: grant.location.region,
@@ -178,7 +187,8 @@ async function downloadArchive(grant: Grant, artifactPath: string, ca?: string):
       maxAttempts: 1,
       requestHandler: { httpsAgent: new Agent({ ca, rejectUnauthorized: true }) },
     });
-    const signal = AbortSignal.timeout(remaining);
+    const { signal } = transfer;
+    signal.throwIfAborted();
     const response = await client.send(
       new GetObjectCommand({ Bucket: grant.location.bucket, Key: grant.point.objectKey }),
       { abortSignal: signal },
@@ -190,6 +200,7 @@ async function downloadArchive(grant: Grant, artifactPath: string, ca?: string):
       async function (chunks: AsyncIterable<Uint8Array>) {
         let size = 0;
         for await (const chunk of chunks) {
+          transfer.progress();
           size += chunk.length;
           if (size > grant.point.size) unavailable();
           for (let offset = 0; offset < chunk.length;)
@@ -206,6 +217,7 @@ async function downloadArchive(grant: Grant, artifactPath: string, ca?: string):
       throw new AppError("restore.archive_resource_limit", {});
     return refuseLocally();
   } finally {
+    transfer.close();
     await file?.close().catch(() => undefined);
     client?.destroy();
   }
@@ -535,6 +547,7 @@ export function createCloudRecoveryClient(options: CloudRecoveryOptions) {
   async function withSelectedArchive<T>(
     expectedPointId: string,
     use: (request: ArchiveFileRestoreRequest, state: SavedState) => Promise<T>,
+    stop?: AbortSignal,
   ): Promise<T> {
     const state = await readForSetup();
     if (!state || state.phase) refuseLocally();
@@ -586,7 +599,7 @@ export function createCloudRecoveryClient(options: CloudRecoveryOptions) {
       }
       const artifactPath = join(scratch, "archive");
       if (options.download) await options.download(grant, artifactPath);
-      else await downloadArchive(grant, artifactPath, options.storageCa);
+      else await downloadArchive(grant, artifactPath, options.storageCa, stop);
       if (
         (await stat(artifactPath)).size !== p.size ||
         (await recoveryArchiveFileSourceId(artifactPath)) !== p.digest
@@ -723,8 +736,9 @@ export function createCloudRecoveryClient(options: CloudRecoveryOptions) {
     async preview<T>(
       review: (request: ArchiveFileRestoreRequest) => Promise<T>,
       expectedPointId: string,
+      stop?: AbortSignal,
     ): Promise<T> {
-      return locked(() => withSelectedArchive(expectedPointId, (request) => review(request)));
+      return locked(() => withSelectedArchive(expectedPointId, (request) => review(request), stop));
     },
     async restore(
       stage: (request: ArchiveFileRestoreRequest) => Promise<void>,

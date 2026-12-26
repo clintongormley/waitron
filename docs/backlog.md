@@ -1284,8 +1284,8 @@ _Formerly entries spread across the old sections._
   [Detail and audit](backlog/data-protection.md#a664--archive-or-delete-a-venues-old-data-once-it-no-longer-has-to-be-kept)
 
 - **A2330 — a restaurant's Cloud backups stop at two sizes it never chose.** Cloud takes at most
-  512 MiB compressed (about 6 months at 250 bills a day) and the box at most 4 GiB uncompressed
-  (about 15 months); past either, new backups there fail. Cloud emails Waitron at 256 MB, where an operator account is set (waitron-cloud #1729).
+  512 MiB compressed (about 6 months at 250 bills a day). The box now allows 5 GiB encrypted
+  and 20 GiB before compression. Cloud emails Waitron at 256 MB, where an operator account is set (waitron-cloud #1729).
   [Detail](backlog/data-protection.md#a2330--a-restaurants-cloud-backups-stop-at-two-sizes-it-never-chose)
 
 

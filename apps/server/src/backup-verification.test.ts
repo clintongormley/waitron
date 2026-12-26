@@ -1,3 +1,4 @@
+import * as compression from "./backup-compression.js";
 import { AppError } from "@waitron/shared";
 import { seedModuleSettings } from "../test/module-settings.js";
 import { nodeDumpEntry } from "./testing/node-copy.js";
@@ -221,7 +222,9 @@ describe("complete backup verification", () => {
   it("independently measures consumed encrypted bytes and completes every owner without activation", async () => {
     const f = await fixture();
     const bytes = await seal(f);
+    const decode = vi.spyOn(compression, "decodeArchiveFile");
     const result = await verify(f);
+    expect(decode.mock.calls[0]?.[2]?.maxBytes).toBe(20 * 1024 ** 3);
     expect(result).toEqual({
       protocol: "backup-data-restore/v1",
       requestDigest: backupVerificationRequestDigest(f.request),
@@ -509,16 +512,33 @@ describe("complete backup verification", () => {
       modules: [],
     });
   });
-  it("refuses a sealed file past 2 GiB before copying it", async () => {
+  it.each([17, 64])("checks the scratch budget with %i GiB beside the archive", async (gib) => {
+    const f = await fixture();
+    await seal(f);
+    const validate = archiveReaders.validateBackupArtifactFile;
+    vi.spyOn(archiveReaders, "validateBackupArtifactFile").mockImplementation(async (input) => {
+      const result = await validate(input);
+      const sparse = join(input.stagingDir, "extra-copy");
+      await writeFile(sparse, "");
+      await fs.truncate(sparse, gib * 1024 ** 3);
+      return result;
+    });
+    expect(await verify(f)).toMatchObject(
+      gib === 17
+        ? { status: "passed", reason: "none" }
+        : { status: "unavailable", reason: "resource_limit" },
+    );
+  });
+  it("refuses a sealed file past 5 GiB before copying it", async () => {
     const f = await fixture();
     await seal(f);
     const handle = await fs.open(f.deps.artifactPath, "r+");
     try {
-      await handle.truncate(2 * 1024 ** 3 + 1);
+      await handle.truncate(5 * 1024 ** 3 + 1);
     } finally {
       await handle.close();
     }
-    f.request.archive.bytes = 2 * 1024 ** 3;
+    f.request.archive.bytes = 5 * 1024 ** 3;
     expect(await verify(f)).toMatchObject({
       status: "unavailable",
       reason: "resource_limit",
@@ -784,7 +804,8 @@ insert into bookings
   });
   it.each([
     [30_001, { status: "passed", reason: "none" }],
-    [300_000, { status: "unavailable", reason: "deadline", measuredArchive: null, modules: [] }],
+    [1_799_999, { status: "passed", reason: "none" }],
+    [1_800_000, { status: "unavailable", reason: "deadline", measuredArchive: null, modules: [] }],
   ])("checks elapsed %i ms independently of the signed clock", async (elapsed, expected) => {
     const f = await fixture();
     await seal(f);

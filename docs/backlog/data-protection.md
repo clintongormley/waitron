@@ -45,24 +45,21 @@ compliance”.
 
 ## A2330 — a restaurant's Cloud backups stop at two sizes it never chose
 
-- A Cloud backup fails once it passes either of two limits, although the restaurant did nothing
-  wrong. The watcher asked for this entry on 23 December 2026.
-  - **512 MiB compressed, in Cloud** (`MAX_OBJECT_BYTES`, `packages/backups/src/object-transfer.ts`
-    in the Cloud repository): after about 6 months. The box's own limit on the compressed file is
-    2 GiB (`apps/server/src/cloud-backup-limits.ts:1`, enforced at `cloud-archive-target.ts:283`).
-  - **4 GiB uncompressed, on the box** (`apps/server/src/cloud-backup-limits.ts:2`, enforced at
-    `cloud-archive-target.ts:334`): after about 15 months. The program Cloud runs
-    to check a copy has the same limit (`backup-verification-archive.ts:56`), but by default Cloud
-    gives it only 256 MiB of working space (`packages/backups/src/bound-container-verifier.ts` in
-    the Cloud repository), so a smaller copy can be stored and still not pass its check.
+- Cloud still refuses a backup above 512 MiB compressed, about six months of trading
+  (`MAX_OBJECT_BYTES` in Cloud’s `packages/backups/src/object-transfer.ts`). Even a smaller copy
+  can fail verification because Cloud gives the checker 256 MiB of working space by default
+  (`packages/backups/src/bound-container-verifier.ts`).
+  The box and checker now allow 5 GiB encrypted and 20 GiB before compression
+  (`apps/server/src/cloud-backup-limits.ts`). Qualify the larger files in Cloud and give
+  operators advance warning as described in the
+  [backup growth plan](../superpowers/plans/2026-12-26-a2330-backup-growth.md).
 
   The months are an estimate for about 250 bills a day. They assume the backup grows evenly from
   nothing to the size of the synthetic representative year in
   [the measurements](setup.md#qualify-year-sized-cloud-backups-and-revisit-incremental-copies-with-venue-measurements):
   3,305,828,352 bytes compacted and 1,001,932,236 after gzip. No real venue has been measured.
   Cloud emails Waitron when a backup passes 256 MB, where an operator account is set
-  (waitron-cloud #1729). What happens at
-  the limits is not decided. A664 above is what would stop the data growing.
+  (waitron-cloud #1729). A664 above covers data retention.
 
 ## libvips is LGPL-3.0-or-later
 

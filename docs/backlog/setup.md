@@ -212,7 +212,7 @@ Detail: A1127's design, "Open, not measured".
 
 Pair the box and Cloud release candidates on near-cap publication and on capture, verification,
 preview and staging of the representative year. Check an older raw archive on the same pair. The
-box refuses ciphertext above 2 GiB or expanded archives above 4 GiB with `cloud.unavailable`.
+box refuses ciphertext above 5 GiB or expanded archives above 20 GiB with `cloud.unavailable`.
 A timed-out upload keeps its pending ciphertext for retries during the capture's first day.
 In the paired run, check grant renewal, publication within the trial deadline and the deployed
 verifier's time, peak memory and scratch on the representative capture.
