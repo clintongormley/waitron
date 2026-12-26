@@ -1520,6 +1520,7 @@ describe("the box's clock was stepped", () => {
       es: "cambiado",
       "ca-ES": "ajustat",
       "gl-ES": "axustado",
+      "eu-ES": "aldaketa",
     });
     expect(both({ ...base, direction: "sideways" }).english).toContain(
       ": moved 2 days and 3 hours (before:",
@@ -2525,4 +2526,14 @@ it.each([
       locale,
     ).replaceAll("\u00a0", " "),
   ).toBe(sentence);
+});
+
+it("shows a Basque fallback for an unknown alert", () => {
+  expect(alertMessage("test.unknown_alert", {}, "eu-ES")).toBe("Zerbaitek arreta behar du");
+});
+
+it("formats the archive date in a Basque backup alert", () => {
+  const day = "2026-10-25";
+  const words = alertMessage("backup.archives_deleted", { count: 1, date: day }, "eu-ES");
+  expect(words).toContain(formatAbsoluteDate(day, "eu-ES"));
 });

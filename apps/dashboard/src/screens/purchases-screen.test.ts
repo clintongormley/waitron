@@ -64,20 +64,23 @@ async function flush(el: PurchasesScreen): Promise<void> {
 
 const list = (el: PurchasesScreen): PurchaseList | null =>
   el.shadowRoot!.querySelector("dashboard-purchase-list");
-it("shows the purchase tax regime in Galician on a phone", async () => {
-  await page.viewport(390, 844);
-  setLocale("gl-ES");
-  const { el } = await mountWidget<PurchasesScreen>("dashboard-purchases-screen", {
-    api: stubApi(),
-  });
-  const regimes = () =>
-    list(el)
-      ?.shadowRoot?.querySelector("wt-data-table")
-      ?.shadowRoot?.querySelector("[data-test=regime]")
-      ?.textContent?.trim();
-  await expect.poll(regimes).toBe(regimeName("general", "gl-ES"));
-  expect(regimes()).not.toBe(regimeName("general", "en-GB"));
-});
+it.each(["gl-ES", "eu-ES"] as const)(
+  "shows the purchase tax regime in %s on a phone",
+  async (locale) => {
+    await page.viewport(390, 844);
+    setLocale(locale);
+    const { el } = await mountWidget<PurchasesScreen>("dashboard-purchases-screen", {
+      api: stubApi(),
+    });
+    const regimes = () =>
+      list(el)
+        ?.shadowRoot?.querySelector("wt-data-table")
+        ?.shadowRoot?.querySelector("[data-test=regime]")
+        ?.textContent?.trim();
+    await expect.poll(regimes).toBe(regimeName("general", locale));
+    expect(regimes()).not.toBe(regimeName("general", "en-GB"));
+  },
+);
 
 it("returns lost list focus to Add purchase and respects focus moved elsewhere", async () => {
   const { el, host } = await mountWidget<PurchasesScreen>("dashboard-purchases-screen", {

@@ -332,3 +332,10 @@ it("names printer connections and queue states in Basque", () => {
   expect(jobStatusName("done", "eu-ES")).toBe("Eginda");
   expect(jobStatusName("failed", "eu-ES")).toBe("Huts egin du");
 });
+
+it("names purchase tax regimes and VAT line types in the Basque preview", () => {
+  expect(regimeName("general", "eu-ES")).toBe("Araubide orokorra");
+  expect(regimeName("equivalence_surcharge", "eu-ES")).toBe("Baliokidetasun-errekargua");
+  expect(vatKindName("ordinary", "eu-ES")).toBe("Eragiketa arrunta");
+  expect(vatKindName("capital", "eu-ES")).toBe("Inbertsio-ondasuna");
+});

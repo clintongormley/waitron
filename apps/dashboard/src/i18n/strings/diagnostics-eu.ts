@@ -1,0 +1,73 @@
+import type { StringKey } from "../strings.js";
+import { basqueSignInAndShell } from "./sign-in-shell-eu.js";
+
+export const basqueDiagnostics = {
+  "diagnostics.title": basqueSignInAndShell["nav.diagnostics"],
+  "diagnostics.verbosity.on": "Erregistro xehatua aktibatuta dago",
+  "diagnostics.verbosity.raise": "Aktibatu erregistro xehatua",
+  "diagnostics.verbosity.window": "Aurreko mailara itzuliko da ordu honetan: {time}",
+  "diagnostics.action.pause": "Pausatu",
+  "diagnostics.action.resume": "Jarraitu",
+  "diagnostics.action.clear": "Garbitu",
+  "diagnostics.empty": "Oraindik ez dago lerrorik erregistroan.",
+  "diagnostics.no_matches": "Erregistroko ezein lerro ez dator bat bilaketarekin.",
+  "diagnostics.load_error": "Ezin izan da erregistroa kargatu.",
+  "diagnostics.searched_since":
+    "Bat datozen {limit} lerro gehienez. Erregistroa une honetatik aurrera bilatu da: {time}.",
+  "diagnostics.request_id": "Eskaera",
+  "diagnostics.filter.level": "Maila",
+  "diagnostics.filter.error": "Erroreak",
+  "diagnostics.filter.warn": "Ohartarazpenak eta erroreak",
+  "diagnostics.filter.info": "Informazioa, ohartarazpenak eta erroreak",
+  "diagnostics.filter.all": "Maila guztiak (azken 5 minutuak)",
+  "diagnostics.filter.search": "Bilatu erregistroan",
+  "problem_report.description": "Zer gertatu da?",
+  "problem_report.scope":
+    "Nabigatzaile honen jarduera soilik gordetzen du fitxategi batean. Ez da ezer gordetzen zerbitzarian, ezta inora bidaltzen ere.",
+  "problem_report.warning":
+    "Zure deskribapenak norbait identifika dezake. Ez sartu pasahitzik, ordainketa-daturik edo datu pertsonalik.",
+  "problem_report.preview": "Txostenaren aurrebista",
+  "problem_report.description_invalid":
+    "Deskribapenak 2000 karaktere baino gehiago edo onartu gabeko karaktereak ditu.",
+  "problem_report.download": "Deskargatu txostena",
+  "problem_report.download_failed": "Ezin izan da deskarga prestatu.",
+  "problem_report.description_review":
+    "Gorde ondoren, laburpen hau Waitron Cloudera bidal dezakezu. Administratzaile batek zure deskribapena berrikusiko du bidali aurretik.",
+  "problem_report.local_scope":
+    "«Jakinarazi arazo bat» aukerak txosten hau Waitron zerbitzarian gordetzen du.",
+  "problem_report.readers": "Arduradunek eta administratzaileek irakur dezakete.",
+  "problem_report.saved_title": "Txostena gordeta",
+  "problem_report.description_direct":
+    "Gorde ondoren, laburpen hau eta zure deskribapena Waitron Cloudera bidal ditzakezu.",
+  "problem_report.description_waiting":
+    "Administratzaile batek bidaltzeko zain dago zure deskribapena.",
+  "problem_report.description_queued": "Zure deskribapena bidaltzeko ilaran dago.",
+  "problem_report.list": "Arazoen txostenak",
+  "problem_report.refresh": "Eguneratu txostenak",
+  "problem_report.empty": "Oraindik ez dago arazoen txostenik.",
+  "problem_report.file_failed": "Ezin izan da txosten hau kargatu.",
+  "problem_report.failed": "Ezin izan dira arazoen txostenak kargatu.",
+  "problem_report.single": "Arazoaren txostena",
+  "problem_report.missing": "Txosten hau jada ez dago erabilgarri.",
+  "problem_report.device": "Gailua",
+  "problem_report.saved": "Gordeta",
+  "problem_report.details": "Xehetasun teknikoak",
+  "problem_report.delete": "Txosten hau ezabatu nahi duzu?",
+  "problem_report.no_description": "Deskribapenik gabe",
+  "problem_report.heading": "Deskribapena",
+  "problem_report.review_title": "Berrikusteko dauden arazoen deskribapenak",
+  "problem_report.review_empty": "Ez dago berrikusteko deskribapenik.",
+  "problem_report.review_refresh": "Eguneratu deskribapenak",
+  "problem_report.review_send": "Bidali deskribapena",
+  "problem_report.review_discard": "Baztertu deskribapena",
+  "problem_report.review_queued": "Deskribapena Waitron Cloudera bidaltzeko ilaran dago.",
+  "problem_report.review_discarded": "Deskribapena baztertu da.",
+  "problem_report.descriptions_load_failed": "Ezin izan dira arazoen deskribapenak kargatu.",
+  "problem_report.review_failed": "Eragiketak huts egin du, saiatu berriro.",
+  "problem_report.cloud_preview": "Cloud zerbitzurako txosten erantsia",
+  "problem_report.send": "Bidali Waitron Cloudera",
+  "problem_report.sent": "Waitron Cloudera bidali da.",
+  "problem_report.queued": "Zerbitzari honetan gorde da. Berriro bidaltzen saiatuko da.",
+  "problem_report.refused": "Ezin izan da txostena bidali.",
+  "problem_report.description_refused": "Ezin izan da txostena deskribapenarekin bidali.",
+} satisfies Partial<Record<StringKey, string>>;

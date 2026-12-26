@@ -6,6 +6,7 @@ describe("formatBytes", () => {
     expect(formatBytes(1_800_000_000, "es")).toBe("1,8 GB");
     expect(formatBytes(1_800_000_000, "en")).toBe("1.8 GB");
     expect(formatBytes(1_800_000_000, "es-ES")).toBe("1,8 GB");
+    expect(formatBytes(1_800_000_000, "eu-ES")).toBe("1,8 GB");
   });
 
   it("writes megabytes as a whole number", () => {

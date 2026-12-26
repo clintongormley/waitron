@@ -1,0 +1,130 @@
+import { basqueSignInAndShell } from "./sign-in-shell-eu.js";
+
+export const basqueEmail = {
+  "email.title": basqueSignInAndShell["nav.email"],
+  "email.local_capture":
+    "Mezuak zerbitzari honetan gordetzen dira. Ez da mezurik bidaltzen Internet publikotik.",
+  "email.smtp": "Posta-zerbitzaria kontuen mezuak bidaltzeko konfiguratuta dago.",
+  "email.cloud": "Waitron Cloud-ek gonbidapenak eta pasahitza berrezartzeko mezuak bidaltzen ditu.",
+
+  "email.empty": "Oraindik ez dago jasotako mezurik.",
+  "email.load_failed": "Ezin izan da posta kargatu.",
+  "email.daily_report.load_error": "Ezin izan da eguneroko txostenaren konfigurazioa kargatu.",
+  "email.message_load_failed": "Ezin izan da mezua kargatu.",
+  "email.pause.notice":
+    "Waitron Cloud-ek ordainpeko posta eten du azkenaldian mezu gehiegi itzuli edo zabor-postatzat markatu direlako. Etenaldiak dirauen bitartean ezin du ordainpeko mezurik bidali, hala nola fakturak eta eguneroko salmenta-txostenak.",
+  "email.pause.review":
+    "Berrikusi beheko entrega-hutsak eta hautatu «Jarraitu bidaltzen». Blokeatutako helbideek blokeatuta jarraituko dute.",
+  "email.pause.operator":
+    "Cloud-ek lokalaren jabeari eta Waitron-i jakinarazten die. Waitron-ek bakarrik amaitu dezake etenaldi berri hau, berrikusi ondoren.",
+  "email.pause.resume": "Jarraitu bidaltzen",
+  "email.pause.resumed": "Waitron Cloud berriro hasi da bidaltzen.",
+  "email.pause.failed": "Waitron Cloud-ek ezin izan dio bidalketari berriro ekin.",
+  "email.retry.paused": "Waitron Cloud-ek ordainpeko posta eten du. Ez da mezua bidali.",
+  "email.failures.title": "Ezin izan da entregatu",
+  "email.failures.no_address": "Helbidea ez dago erabilgarri",
+  "email.failures.empty": "Ez da entrega-hutsik izan azken 31 egunetan.",
+  "email.failures.load_failed": "Ezin izan dira entrega-hutsak kargatu.",
+  "email.failures.more": "Beste {count} azken 31 egunetan.",
+  "email.failures.invoice": "Faktura",
+  "email.failures.collection_ready": "Eskaera prest",
+  "email.failures.daily_report": "Eguneroko salmenta-txostena",
+  "email.failures.attendance_question": "Sarrera edo irteera fitxatu gabe",
+  "email.failures.monthly_hours_reminder": "Orduen hileko abisua",
+  "email.failures.box_alert": "Zerbitzariaren abisua",
+  "email.failures.hard_bounce": "Hartzailearen posta-zerbitzariak helbidea baztertu du",
+  "email.failures.complaint": "Hartzaileak mezua zabor-postatzat markatu du",
+  "email.failures.provider_suppressed":
+    "Posta-hornitzaileak helbide honetarako bidalketak blokeatu ditu",
+  "email.retry.open": "Saiatu berriro bidaltzen",
+  "email.retry.address": "Idatzi helbide elektroniko osoa",
+  "email.retry.send": "Bidali berriro",
+  "email.retry.check_send": "Egiaztatu eta bidali",
+  "email.retry.sending": "Bidaltzen…",
+  "email.retry.invalid": "Idatzi helbide elektroniko osoa.",
+  "email.retry.queued": "Waitron Cloud-ek mezua bidaltzeko ilaran jarri du.",
+  "email.retry.already_queued": "Waitron Cloud-ek mezua bidaltzeko ilaran jarria zuen dagoeneko.",
+  "email.retry.refused": "Waitron Cloud-ek ez du mezua bidaltzeko ilaran jarri.",
+  "email.retry.blocked":
+    "Waitron Cloud-ek helbide hau blokeatuta mantendu du. Saiakera honek ez du agortu 30 egunean behin desblokeatzeko aukera.",
+  "email.retry.unknown":
+    "Waitron Cloud-ek ezin izan du baieztatu mezua ilaran jarri duen. Berrespenik gabe, Waitron-ek 24 ordu itxaroten ditu aurreko saiakeratik beste kopia bat bidali ahal izateko.",
+  "email.retry.allowance_exhausted": "Lokalak Waitron Cloud-eko posta-kuota agortu du.",
+  "email.retry.cooldown_until":
+    "Waitron Cloud-ek 30 egunean behin desblokea dezake helbide bat. Hurrengo aukera data honetatik aurrera egongo da erabilgarri — {date}.",
+  "email.refresh": "Eguneratu sarrera-ontzia",
+  "email.from": "Nork",
+  "email.to": "Nori",
+  "email.open_link": "Ireki kontuaren esteka",
+  "email.settings.heading": "Posta-zerbitzaria",
+  "email.settings.load_error": "Ezin izan da posta-zerbitzariaren konfigurazioa kargatu.",
+  "email.cloud.enable": "Aktibatu langileen posta Cloud-en",
+  "email.cloud.check": "Egiaztatu langileen posta Cloud-en",
+  "email.cloud.approve":
+    "Onartu langileen posta Cloud-en. Itzuli hona eta hautatu «Egiaztatu langileen posta Cloud-en».",
+  "email.cloud.on": "Langileen posta aktibo dago Cloud-en.",
+  "email.cloud.last_on":
+    "Azken berrespenean langileen posta aktibo zegoen Cloud-en. Egiaztatu oraingo egoera.",
+  "email.cloud.admin_sign_out":
+    "Administratzaile gisa saioa hasten baduzu, uneko saioa amaituko da.",
+  "email.cloud.smtp":
+    "Langileen posta aktibo dago Cloud-en. Zure posta-zerbitzaria erabiltzen ari da.",
+  "email.cloud.off": "Langileen posta desaktibatuta dago oraindik Cloud-en.",
+  "email.cloud.blocked": "Arakatzaileak ez du Waitron Cloud-eko fitxa ireki.",
+  "email.cloud.unsupported":
+    "Cloud-ek ez du zerbitzari honetarako langileen posta onartzeko aukerarik eskaintzen.",
+  "email.cloud.failed": "Ezin izan da Cloud-ekin harremanetan jarri edo langileen posta berretsi.",
+  "email.daily_report.heading": `${basqueSignInAndShell["nav.sales"]} — eguneroko mezua`,
+  "email.daily_report.hint": `Itxiera automatikoaren ondoren, mezuak eguneko guztizkoak eta «${basqueSignInAndShell["nav.sales"]}» ataleko txosten osorako esteka erakusten ditu.`,
+  "email.daily_report.enabled": "Bidali eguneroko txostena posta elektronikoz",
+  "email.daily_report.recipients": "Hartzaileak (nahitaezkoa)",
+  "email.daily_report.pick_recipient":
+    "Hautatu gutxienez «Salmentak eta kobrantzak» atalerako sarbidea duen pertsona bat.",
+  "email.daily_report.stale": "Ezarpen hauek beste nonbait aldatu dira.",
+  "email.settings.guide": "Posta konfiguratzeko laguntza",
+  "email.settings.remove_help": "Zer gertatzen den posta-zerbitzaria kentzean",
+  "email.settings.remove": "Kendu posta-zerbitzaria",
+  "email.settings.remove_question": "Posta-zerbitzaria kendu nahi duzu?",
+  "email.settings.remove_confirm": "Kendu",
+  "email.settings.prepare_save":
+    "Posta-zerbitzari bat gordetzean, gonbidapenak eta pasahitza berrezartzeko mezuak hartzaileen sarrera-ontzietara bidaliko dira.",
+  "email.settings.remove_capture":
+    "Posta berriro gordeko da zerbitzari honetako probako sarrera-ontzian.",
+  "email.settings.remove_live":
+    "Ezin izango da kontuen mezurik edo fakturarik bidali beste posta-zerbitzari bat konfiguratu arte. Lokalak martxan jarraituko du.",
+  "email.settings.change": "Aldatu posta-zerbitzaria",
+  "email.settings.set_up": "Konfiguratu posta-zerbitzaria",
+  "email.settings.cloud_invoices": "Waitron Cloud fakturak bidaltzeko konfiguratuta dago.",
+  "email.settings.unavailable":
+    "Ezin da fakturarik posta elektronikoz bidali posta-zerbitzaririk konfiguratu gabe.",
+  "email.settings.invalid_sender":
+    "Fakturetarako gordetako bidaltzailearen helbidea ez da baliozkoa.",
+  "email.settings.captured":
+    "Fakturen mezuak zerbitzari honetan gordetzen dira. Ez dira kanpora bidaltzen.",
+  "email.settings.gateway":
+    "Fakturak posta-zerbitzari honen bidez bidaltzen dira posta elektronikoz.",
+  "email.settings.authentication": "Erabili autentifikazioa",
+  "email.settings.server": "Posta-zerbitzaria",
+  "email.settings.port": "Ataka",
+  "email.settings.port_hint": "Adibidez, {port}",
+  "email.settings.encryption": "Zifratzea",
+  "email.settings.user": "Erabiltzailea",
+  "email.settings.password": "Pasahitza",
+  "email.settings.password_help_label": "Postako pasahitzerako laguntza",
+  "email.settings.password_help":
+    "Google Workspace erabiltzeko, aktibatu bi urratseko egiaztapena Google-ko kontuan eta sortu aplikazio-pasahitz bat. Aktibatu «Erabili autentifikazioa» eta itsatsi aplikazio-pasahitza «Pasahitza» eremuan. Baliteke zure erakundearen ezarpenek aplikazio-pasahitzak blokeatzea.",
+  "email.settings.password_help_guide": "Erabili Google Workspace-ko aplikazio-pasahitza",
+  "email.settings.from": "Bidaltzailearen helbidea",
+  "email.settings.server_error": "Idatzi posta-zerbitzariaren izena.",
+  "email.settings.port_error": "Idatzi 1 eta 65535 arteko zenbaki osoa atakarako.",
+  "email.settings.encryption_error": "Hautatu TLS edo STARTTLS.",
+  "email.settings.user_error": "Idatzi posta-zerbitzariaren erabiltzailea.",
+  "email.settings.password_error": "Idatzi posta-zerbitzariaren pasahitza.",
+  "email.settings.from_error": "Idatzi baliozko helbide elektroniko bat bidaltzailearentzat.",
+  "email.settings.fresh_authentication":
+    "Idatzi berriro erabiltzailea eta pasahitza autentifikazioa duen posta-zerbitzari hau aldatzeko.",
+  "email.settings.test": "Bidali proba zure helbide elektronikora",
+  "email.settings.testing": "Proba bidaltzen…",
+  "email.settings.test_help": "Probaren emaitzari buruzko laguntza",
+  "email.settings.accepted": "Posta-zerbitzariak proba-mezua onartu du. Begiratu sarrera-ontzia.",
+};

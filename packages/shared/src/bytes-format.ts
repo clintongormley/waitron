@@ -11,7 +11,9 @@ function unitFormat(locale: string, unit: "kilobyte" | "megabyte" | "gigabyte") 
 function sizeLocale(l: string): string {
   const dash = l.indexOf("-");
   const language = dash === -1 ? l : l.slice(0, dash);
-  return language === "es" || language === "ca" || language === "gl" ? `${language}-ES` : "en-GB";
+  return language === "es" || language === "ca" || language === "gl" || language === "eu"
+    ? `${language}-ES`
+    : "en-GB";
 }
 
 /** Use at least one kilobyte for a positive size that would otherwise display as zero. */

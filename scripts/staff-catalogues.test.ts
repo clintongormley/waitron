@@ -2029,6 +2029,41 @@ const topics: {
     base: localizedCodeText(sharedEquipmentRefusals, "gl-ES"),
   },
   {
+    name: "Basque dashboard Servers, Handover intervals, Backups, Cloud services and Email",
+    english: dashboardBoxAndCloudWords(dashboardEnglish),
+    base: dashboardBoxAndCloudWords(dashboardCatalogues["eu-ES"]),
+  },
+  {
+    name: "Basque dashboard Servers, Backups, Cloud services and Email refusals",
+    english: dashboardBoxAndCloudCodeText("en"),
+    base: dashboardBoxAndCloudCodeText("eu-ES"),
+  },
+  {
+    name: "Basque Dashboard Box status and refusals",
+    english: { ...boxStatusWords(dashboardEnglish), ...dashboardBoxStatusCodeText("en") },
+    base: {
+      ...boxStatusWords(dashboardCatalogues["eu-ES"]),
+      ...dashboardBoxStatusCodeText("eu-ES"),
+    },
+  },
+  {
+    name: "Basque Dashboard Alerts and Diagnostics",
+    english: { ...dashboardAlerts(dashboardEnglish), ...dashboardDiagnostics(dashboardEnglish) },
+    base: {
+      ...dashboardAlerts(dashboardCatalogues["eu-ES"]),
+      ...dashboardDiagnostics(dashboardCatalogues["eu-ES"]),
+    },
+  },
+  {
+    name: "Basque Dashboard alert sentences and substitutions",
+    ...dashboardAlertTopic(/./, "eu-ES"),
+  },
+  {
+    name: "Basque Dashboard Invoices, VAT and Purchases",
+    english: { ...dashboardTaxWords(dashboardEnglish), ...dashboardTaxCodeText("en") },
+    base: { ...dashboardTaxWords(dashboardCatalogues["eu-ES"]), ...dashboardTaxCodeText("eu-ES") },
+  },
+  {
     name: "Galician dashboard Servers, Handover intervals, Backups, Cloud services and Email",
     english: dashboardBoxAndCloudWords(dashboardEnglish),
     base: dashboardBoxAndCloudWords(dashboardGalician),
@@ -3261,7 +3296,7 @@ function dashboardTaxWords(strings: Strings): Strings {
   );
 }
 
-function dashboardTaxCodeText(locale: "en" | "gl-ES"): Strings {
+function dashboardTaxCodeText(locale: "en" | "gl-ES" | "eu-ES"): Strings {
   return localizedCodeText(
     Object.fromEntries(
       Object.entries(dashboardCodes).filter(([key]) =>
@@ -3284,7 +3319,7 @@ function dashboardDiagnostics(strings: Strings): Strings {
   );
 }
 
-function dashboardAlertTopic(codes: RegExp, baseLocale: "ca-ES" | "gl-ES" = "ca-ES") {
+function dashboardAlertTopic(codes: RegExp, baseLocale: "ca-ES" | "gl-ES" | "eu-ES" = "ca-ES") {
   const slots = /\{\w+(?::(\w+))?\}/g;
   const entries = Object.entries(ALERT_MESSAGES).flatMap(([code, entry]) => {
     if (!codes.test(code)) return [];
@@ -3313,7 +3348,7 @@ function dashboardAlertTopic(codes: RegExp, baseLocale: "ca-ES" | "gl-ES" = "ca-
     if (list !== "bucket_copy_stop" && list !== "online_reference")
       entries.push([`${list}.otherwise`, otherwise]);
   }
-  const localized = (locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings =>
+  const localized = (locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES" | "eu-ES"): Strings =>
     Object.fromEntries(
       entries.flatMap(([key, words]) => {
         const text = words?.[locale];
@@ -3729,7 +3764,7 @@ function dashboardBoxAndCloudWords(strings: Strings): Strings {
   );
 }
 
-function dashboardBoxAndCloudCodeText(locale: "en" | "gl-ES"): Strings {
+function dashboardBoxAndCloudCodeText(locale: "en" | "gl-ES" | "eu-ES"): Strings {
   const sections =
     /^(handover|membership|mirror|backup|cloud|email)\.|^recovery\.pack_|^(management\.(origin_refused|request_invalid)|node\.operation_page_required)$/;
   return localizedCodeText(
@@ -3744,7 +3779,9 @@ function dashboardCloudAndEmail(strings: Strings): Strings {
   );
 }
 
-function dashboardBoxStatusCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings {
+function dashboardBoxStatusCodeText(
+  locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES" | "eu-ES",
+): Strings {
   const messages = Object.fromEntries(
     Object.entries(dashboardCodes).filter(([code]) =>
       /^(box_network\.|box_host\.(busy|unavailable)$|box\.shutdown_|clock\.(check_expired|set_refused|set_failed)$|fiscal\.(not_filing|awaiting_certificate)$|storage\.disk_full$)/.test(
