@@ -125,3 +125,24 @@ export function savedPicks(edit: DishEdit): Picks {
 export function basketKey(edition: string) {
   return JSON.stringify(["guest-basket", location.pathname.split("/dish/")[0], edition]);
 }
+
+export function dishPrompt(
+  text: Record<string, string>,
+  line: ReturnType<typeof lineFor>,
+  missingVariant: boolean,
+  count: number,
+  remaining: number,
+  maximum: number,
+) {
+  return missingVariant
+    ? text["modifier.rule_one"]
+    : line.excess !== undefined
+      ? text.maximumDish!.replace("{count}", String(line.excess))
+      : line.missing
+        ? line.missing.name.trimEnd().endsWith("?")
+          ? line.missing.name
+          : text.chooseDish!.replace("{dish}", line.missing.name)
+        : count > remaining
+          ? text.maximumDish!.replace("{count}", String(maximum))
+          : undefined;
+}

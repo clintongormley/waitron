@@ -1,8 +1,8 @@
-import { amountField, type DishDraft } from "./guest-amount.js";
-import { formatDecimalInput } from "@waitron/ui-core/decimal-input";
+import { cutButton, removeCut, amountField, type DishDraft } from "./guest-amount.js";
 import {
   basketKey,
   lineFor,
+  dishPrompt,
   savedPicks,
   orderable,
   restoreBasket,
@@ -32,7 +32,7 @@ import * as checks from "./customer-menu-page-basket.js";
 import { findSet, SetSelection, type GuestSet } from "./guest-set-menu.js";
 import { countedName, courseLabel, choiceRadio, choiceControls } from "./customer-menu-dish.js";
 import { choiceCaution, extraCaution } from "./customer-menu-filters.js";
-import { defaults, pickKey, type Picks, type Group } from "./guest-modifiers.js";
+import { defaults, availability, jump, type Picks } from "./guest-modifiers.js";
 import {
   decimal,
   decimalToCents,
@@ -281,42 +281,7 @@ export class GuestBasket {
       if (!this.#check?.lines?.length) this.#check = undefined;
       if (collectionAt !== undefined) this.#rejected.clear();
     }
-    const soldOut = (item: { productId?: string; variantId?: string | null }) =>
-      !!menu.ordering!.soldOut?.some((id) => id === item.productId || id === item.variantId);
-    const labelSoldOut = (id: string) => !!menu.ordering!.soldOutLabels?.includes(id);
-    const exhausted = (groups: Group[]) =>
-      groups.some((group) =>
-        group.kind === "options"
-          ? group.labelIds?.every(labelSoldOut)
-          : group.items.reduce(
-              (n, item) => n + (soldOut(item) ? 0 : (item.maxQuantity ?? Infinity)),
-              0,
-            ) < (group.minPicks ?? 0),
-      );
-    const dishSoldOut = (dish: Dish) =>
-      soldOut(dish) ||
-      (dish.variants.length > 0 && dish.variants.every(soldOut)) ||
-      exhausted(dish.modifiers);
-    const unavailable = (groups: Group[], picks: Picks, clear = false) => {
-      const names: string[] = [];
-      for (const group of groups) {
-        if (group.kind === "options") {
-          const id = group.listId!;
-          if (picks.answers[id] && labelSoldOut(picks.answers[id])) {
-            names.push(group.labels[group.labelIds!.indexOf(picks.answers[id])]!);
-            if (clear) delete picks.answers[id];
-          }
-        } else
-          for (const item of group.items) {
-            const key = pickKey(group, item.productId!);
-            if (picks.extras[key] && soldOut(item)) {
-              names.push(item.name);
-              if (clear) delete picks.extras[key];
-            }
-          }
-      }
-      return names;
-    };
+    const { soldOut, labelSoldOut, exhausted, dishSoldOut, unavailable } = availability(menu);
     const unavailableLines = new Map<string, string[]>();
     const lines: {
       id: string;
@@ -497,27 +462,18 @@ export class GuestBasket {
       const count = dish.kind === "set_menu" ? 1 : this.#counts.get(id)?.count;
       const entry = this.#counts.get(id);
       if (dish.kind === "product" && entry && !(entry instanceof SetSelection) && entry.unitId) {
-        const unit =
-          dish.variants.find((v) => v.variantId === entry.picks.variant)?.unit ?? dish.unit;
-        const amount = formatDecimalInput(String(entry.count), language) + " " + unit;
-        const remove = closed || unavailableLines.has(id);
-        return html`<wt-button
-          class="add-dish"
-          variant="secondary"
-          aria-label=${remove ? text.removeDish!.replace("{dish}", name) : name + " (" + amount + ")"}
-          @click=${(event: MouseEvent) => {
-            if (remove) return this.#set(id, 0);
-            this.#draft = {
-              dish,
-              picks: structuredClone(entry.picks),
-              count: 1,
-              raw: String(entry.count),
-              id,
-            };
+        return cutButton(
+          dish,
+          entry,
+          language,
+          name,
+          closed || unavailableLines.has(id) ? text.removeDish : undefined,
+          (event, draft) => {
+            this.#draft = { ...draft, id };
             openDish(dish, event);
-          }}
-          >${remove ? text.removeDish!.replace("{dish}", dish.name) : amount}</wt-button
-        >`;
+          },
+          () => this.#set(id, 0),
+        );
       }
       if (count && id === this.#editing && inOrder === this.#inOrder)
         return html`<span class="adjust"
@@ -557,13 +513,6 @@ export class GuestBasket {
       >`;
     };
     const radio = choiceRadio(this.refresh);
-    const jump = (event: MouseEvent) => {
-      const group = (event.currentTarget as HTMLElement)
-        .closest(".detail")!
-        .querySelector<HTMLElement>(".choices[tabindex]")!;
-      group.focus({ preventScroll: true });
-      group.scrollIntoView({ block: "center" });
-    };
     const controls = choiceControls(words, radio, stepper, soldOut, labelSoldOut, this.refresh);
     type SetChoice = GuestSet["lines"][number]["choices"][number];
     const choiceSoldOut = (item: SetChoice) => soldOut(item) || exhausted(item.modifiers ?? []);
@@ -742,17 +691,9 @@ export class GuestBasket {
       };
       const missingVariant = dish.variants.length > 0 && !picks.variant;
       const blocked = line.excess !== undefined || (!line.missing && draft.count > remaining);
-      const prompt = measured?.prompt ?? (missingVariant
-        ? text["modifier.rule_one"]
-        : line.excess !== undefined
-          ? text.maximumDish!.replace("{count}", String(line.excess))
-          : line.missing
-            ? line.missing.name.trimEnd().endsWith("?")
-              ? line.missing.name
-              : text.chooseDish!.replace("{dish}", line.missing.name)
-            : draft.count > remaining
-              ? text.maximumDish!.replace("{count}", String(menu.ordering!.maxQuantity))
-              : undefined);
+      const prompt =
+        measured?.prompt ??
+        dishPrompt(text, line, missingVariant, draft.count, remaining, menu.ordering!.maxQuantity);
       const setCount = (n: number) => {
         draft.count = n;
         this.refresh();
@@ -781,18 +722,18 @@ export class GuestBasket {
           edit?.result === "retry"
             ? edit.progress?.notice(text)
             : html`<wt-foot-button-bar class="order-bar" layout="row" lang=${language}>
-                ${edit ? editControls(edit, text, counter, money(line.amount), !!price?.revised, () => submit({ kind: "cancel" })) : draft.id
-              ? html`<wt-button
-                  variant="secondary"
-                  @click=${() => {
-                    this.#set(draft.id!, 0);
-                    close();
-                  }}
-                  >${text.removeDish!.replace("{dish}", dish.name)}</wt-button
-                >`
-              : measured
-                ? nothing
-                : counter}
+                ${
+                  edit
+                    ? editControls(edit, text, counter, money(line.amount), !!price?.revised, () =>
+                        submit({ kind: "cancel" }),
+                      )
+                    : measured
+                      ? removeCut(draft, text, (id) => {
+                          this.#set(id, 0);
+                          close();
+                        })
+                      : counter
+                }
                 <wt-button
                   variant="primary"
                   aria-label=${edit && !prompt ? text.save + " " + money(line.amount) : nothing}
@@ -801,13 +742,13 @@ export class GuestBasket {
                   @click=${(event: MouseEvent) => {
                     if (blocked) return;
                     if (measured && !measured.value) {
-                (event.currentTarget as HTMLElement)
-                  .closest(".detail")
-                  ?.querySelector("wt-price-input")
-                  ?.focus();
-                return;
-              }
-              if (missingVariant || line.missing) {
+                      (event.currentTarget as HTMLElement)
+                        .closest(".detail")
+                        ?.querySelector("wt-price-input")
+                        ?.focus();
+                      return;
+                    }
+                    if (missingVariant || line.missing) {
                       jump(event);
                       return;
                     }
@@ -821,20 +762,20 @@ export class GuestBasket {
                         courseId: edit?.selectedCourse ?? null,
                       });
                     if (measured) {
-                this.#counts.set(draft.id ?? crypto.randomUUID(), {
-                  offer: dish.menuItemId!,
-                  picks,
-                  count: measured.value!,
-                  unitId: measured.unitId,
-                });
-                this.#save();
-                this.refresh();
-              } else this.#set(line.id, current + draft.count, dish.menuItemId, picks);
-              
+                      this.#counts.set(draft.id ?? crypto.randomUUID(), {
+                        offer: dish.menuItemId!,
+                        picks,
+                        count: measured.value!,
+                        unitId: measured.unitId,
+                      });
+                      this.#save();
+                      this.refresh();
+                    } else this.#set(line.id, current + draft.count, dish.menuItemId, picks);
+
                     this.#draft = undefined;
                     close();
                   }}
-                  >${prompt ?? (edit ? text.save : html`<span class="order-summary"><span>${draft.id ? text.saveDish : text.add}</span> <span>${money(line.amount)}</span></span>`)}</wt-button
+                  >${prompt ?? (edit ? text.save : html`<span class="order-summary"><span>${draft.id ? text.save : text.add}</span> <span>${money(line.amount)}</span></span>`)}</wt-button
                 >
               </wt-foot-button-bar>`,
       };

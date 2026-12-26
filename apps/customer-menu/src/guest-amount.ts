@@ -1,8 +1,16 @@
-import { guestQuantityLimit, type GuestMember } from "@waitron/shared";
-import { parseDecimalInput } from "@waitron/ui-core/decimal-input";
+import {
+  isTypedAmount,
+  storedFromTyped,
+  typedUnit,
+  typedFromStored,
+  readableQuantity,
+  guestQuantityLimit,
+  type GuestMember,
+} from "@waitron/shared";
+import { formatDecimalInput, parseDecimalInput } from "@waitron/ui-core/decimal-input";
 import "@waitron/ui/src/components/wt-price-input.js";
 import { html } from "lit";
-import { validAmount } from "./customer-menu-basket.js";
+import { validAmount, type DishEntry } from "./customer-menu-basket.js";
 import type { Picks } from "./guest-modifiers.js";
 
 export interface DishDraft {
@@ -25,10 +33,15 @@ export function amountField(
   const limit = guestQuantityLimit(measure.hardwareUnit);
   const weight = Number.isFinite(limit);
   const raw = draft.raw ?? "";
-  const parsed = parseDecimalInput(raw);
+  const code = measure.hardwareUnit;
+  const parsed = code
+    ? isTypedAmount(raw)
+      ? storedFromTyped(raw, code)
+      : undefined
+    : parseDecimalInput(raw);
   const value = parsed && validAmount(Number(parsed), measure) ? Number(parsed) : undefined;
   const error =
-    !raw || value ? "" : Number(parsed) > limit ? text.maximumWeight : text.invalidAmount;
+    !raw || value ? "" : Number(parsed) > limit ? text.maximumWeight : text.invalidDishAmount;
   return {
     unitId: measure.id,
     value,
@@ -38,9 +51,9 @@ export function amountField(
       required
       lang=${language}
       decimal-locale=${language}
-      inputmode=${measure.precision ? "decimal" : "numeric"}
-      label=${weight ? text.weight : text.amount}
-      unit=${item.unit}
+      inputmode=${!code && measure.precision ? "decimal" : "numeric"}
+      label=${weight ? text.weight : text.dishAmount}
+      unit=${code ? typedUnit(code) : item.unit}
       .value=${raw}
       .error=${error}
       @wt-change=${(event: CustomEvent<{ value: string }>) => {
@@ -49,4 +62,47 @@ export function amountField(
       }}
     ></wt-price-input>`,
   };
+}
+
+export function cutButton(
+  dish: DishDraft["dish"],
+  entry: DishEntry,
+  language: string,
+  name: string,
+  remove: string | undefined,
+  edit: (event: MouseEvent, draft: DishDraft) => void,
+  cancel: () => void,
+) {
+  const item = dish.variants.find((v) => v.variantId === entry.picks.variant) ?? dish;
+  const code = item.measure?.hardwareUnit;
+  const stored = String(entry.count);
+  const read = readableQuantity(stored, code);
+  const amount = formatDecimalInput(read.quantity, language) + " " + (read.unit ?? item.unit);
+  return html`<wt-button
+    class="add-dish"
+    variant="secondary"
+    aria-label=${remove ? remove.replace("{dish}", name) : name + " (" + amount + ")"}
+    @click=${(event: MouseEvent) => {
+      if (remove) return cancel();
+      edit(event, {
+        dish,
+        picks: structuredClone(entry.picks),
+        count: 1,
+        raw: code ? typedFromStored(stored, code) : stored,
+      });
+    }}
+    >${remove ? remove.replace("{dish}", dish.name) : amount}</wt-button
+  >`;
+}
+
+export function removeCut(
+  { id, dish }: DishDraft,
+  text: Record<string, string>,
+  remove: (id: string) => void,
+) {
+  return id
+    ? html`<wt-button variant="secondary" @click=${() => remove(id)}
+        >${text.removeDish!.replace("{dish}", dish.name)}</wt-button
+      >`
+    : undefined;
 }

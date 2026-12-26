@@ -1032,3 +1032,30 @@ it("prices a cut sold in grams before adding and counts each cut once", async ()
   await expect.element(button("Ham (100 g)")).toBeVisible();
   expect(button("Ham (200 g)").query()).toBeNull();
 });
+
+it("prices grams at the kilogram rate and reopens a kilo and a quarter in grams", async () => {
+  const ham = {
+    ...soup,
+    name: "Ham",
+    menuItemId: "ham",
+    counted: false,
+    unit: "kg",
+    measure: { id: "mass", precision: 3, hardwareUnit: "kg" as const },
+    price: { min: "90.00", max: "90.00" },
+  };
+  customer.menu = { ...menu, members: [ham], ordering: { edition: "lunch", maxQuantity: 50 } };
+  customer.place = "Garden";
+  document.body.append(customer);
+  await customer.updateComplete;
+  await button("Add Ham").click();
+  const input = page.getByRole("textbox", { name: /Weight/ });
+  await input.fill("200");
+  await button("Add €18.00").click();
+  await button("View order (1) €18.00").click();
+  await button("Ham (200 g)").click();
+  await input.fill("1250");
+  await button("Save €112.50").click();
+  await button("View order (1) €112.50").click();
+  await button("Ham (1.25 kg)").click();
+  await expect.element(input).toHaveValue("1250");
+});

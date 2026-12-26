@@ -121,10 +121,14 @@ export async function collectionOrderView<Payment>(
         }
       : {}),
     dishes: (await readDishes(tx, orderId, { language })).map(
-      ({ name, choices, quantity, cents }) => ({
+      ({ name, choices, quantity, cents, unit }) => ({
         name,
         choices: choices.map(choiceText),
         quantity,
+        ...(unit.unitName && {
+          unit: Object.values(unit.unitName)[0]!,
+          hardwareUnit: unit.hardwareUnit,
+        }),
         price: centsToDecimal(cents),
       }),
     ),
@@ -303,10 +307,11 @@ async function readDishes(
   for (const line of lines) {
     if (line.parentLineId || line.setMenuLineId) continue;
     const dish = read(line);
-    const key =
-      reader !== "staff"
+    const key = dish.unit.unitName
+      ? line.id
+      : reader !== "staff"
         ? keyOf(line)
-        : JSON.stringify([dish.name, dish.choices, dish.unit.unitName ? line.id : null]);
+        : JSON.stringify([dish.name, dish.choices]);
     const same = dishes.get(key);
     if (same) {
       same.quantity += dish.quantity;
