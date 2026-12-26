@@ -4773,6 +4773,30 @@ it.each([
   await expect.element(page.getByRole("button", { name: "Roast pepper (1)" })).toBeVisible();
 });
 
+it("Back from direct checkout withdraws the order and keeps the basket", async () => {
+  const { read, release, quote } = await seatedBasket({ askGuests: false, payFirst: true });
+  const original = read.getMockImplementation()!;
+  const key = "guest-send:" + location.pathname;
+  onTestFinished(() => sessionStorage.removeItem(key));
+  let submissionId = "";
+  const payBy = "2026-12-26T14:05:00Z";
+  read.mockImplementation(async (url, init) => {
+    if (url === "/_order/api/orders") submissionId = JSON.parse(String(init!.body)).submissionId;
+    const order = "/_order/api/orders/" + submissionId;
+    if (url === "/_order/api/orders" || url === order)
+      return Response.json({ state: "pay", submissionId, payBy });
+    if (url === order + "/withdraw?payBy=" + encodeURIComponent(payBy))
+      return Response.json({ state: "withdrawn", submissionId });
+    return original(url, init);
+  });
+  release(Response.json({ ...(await quote("7.00").json()), needsWaiter: false }));
+  await page.getByRole("button", { name: "Pay €7.00" }).click();
+  await expect.element(page.getByRole("textbox")).toBeVisible();
+  await page.getByRole("button", { name: "Your order", exact: true }).click();
+  await expect.element(page.getByRole("button", { name: "Roast pepper (1)" })).toBeVisible();
+  expect(sessionStorage.getItem(key)).toBeNull();
+});
+
 it("opens direct checkout for the submitted order and waits for Sent before clearing the basket", async () => {
   const { read, release, quote } = await seatedBasket({ askGuests: false, payFirst: true });
   const original = read.getMockImplementation()!;

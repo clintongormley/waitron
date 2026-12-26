@@ -92,15 +92,19 @@ export class TableCheckout {
     private reload: () => void,
   ) {}
 
-  private order?: { id: string; total: string };
+  private order?: { id: string; total: string; withdraw?: () => void };
 
   closeOrderForm() {
     if (this.order && !this.attempt) this.clear();
   }
 
-  payOrder(id: string, total: string) {
+  payOrder(
+    id: string,
+    { total, needsWaiter }: { total: string; needsWaiter?: boolean },
+    withdraw: () => void,
+  ) {
     if (this.active) return;
-    this.order = { id, total };
+    this.order = { id, total, withdraw: needsWaiter === false ? withdraw : undefined };
     this.kind = "everything";
     this.update();
   }
@@ -488,6 +492,7 @@ export class TableCheckout {
         <h1 class="menu-title" tabindex="-1" ${ref(this.focusTitle)}>${name}</h1>
         <span>${text.toPay!.replace("{price}", money(bill!.owed!))}</span>
       </div>`;
+    const destination = this.order?.withdraw ? text.yourOrder : text.ourOrder;
     const back = () => {
       if (backToDishes) {
         this.picking = true;
@@ -502,6 +507,7 @@ export class TableCheckout {
         this.returnChoice = choice;
         return;
       }
+      if (!attempt) this.order?.withdraw?.();
       if (!attempt || paid) return this.clear();
       attempt.stop = "requested";
       this.update();
@@ -520,10 +526,10 @@ export class TableCheckout {
                     class="back"
                     variant="ghost"
                     icon="chevron-left"
-                    aria-label=${backToDishes ? text.chooseDishes : backToPay ? text.backToPay : text.ourOrder}
+                    aria-label=${backToDishes ? text.chooseDishes : backToPay ? text.backToPay : destination}
                     ?disabled=${!!attempt && (!payment || this.busy || !!attempt.stop)}
                     @click=${back}
-                    >${backToDishes ? text.chooseDishes : backToPay ? text.pay : text.ourOrder}</wt-button
+                    >${backToDishes ? text.chooseDishes : backToPay ? text.pay : destination}</wt-button
                   >`
             }
             ${

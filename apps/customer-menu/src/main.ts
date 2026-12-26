@@ -838,14 +838,14 @@ function showMenu(
         if (pending && pending.waiting) {
           let withdrawing = false;
           let ended = false;
+          const withdraw = () => decide("withdraw");
+          const { waiting, summary } = pending;
+          const pay = () => page.checkout?.payOrder(waiting, summary!, withdraw);
           const display = (failed = false) => {
             page.withdrawAction = html`${failed ? formMessage(text.checkFailed!, "message") : ""}
-              <wt-button
-                variant="secondary"
-                ?loading=${withdrawing}
-                @click=${() => decide("withdraw")}
+              <wt-button variant="secondary" ?loading=${withdrawing} @click=${withdraw}
                 >${text.changeOrder}</wt-button
-              >${page.payBy && pending.summary ? html`<wt-button variant="primary" @click=${() => page.checkout?.payOrder(pending.waiting!, pending.summary!.total)}>${text.payTotal!.replace("{price}", formatMoney(pending.summary.total, language))}</wt-button>` : ""}`;
+              >${page.payBy && summary ? html`<wt-button variant="primary" @click=${pay}>${text.payTotal!.replace("{price}", formatMoney(summary.total, language))}</wt-button>` : ""}`;
           };
           page.resolveOrder = (message, reason) => {
             ended = true;
@@ -885,8 +885,7 @@ function showMenu(
               const decision = await tableDecision(action, page.payBy);
               if (decision.state === "waiting") return;
               if (decision.state === "pay") {
-                if (!page.payBy && pending.summary?.needsWaiter === false)
-                  page.checkout?.payOrder(pending.waiting!, pending.summary.total);
+                if (!page.payBy && summary?.needsWaiter === false) pay();
                 page.payBy = decision.payBy;
                 display();
                 return;
