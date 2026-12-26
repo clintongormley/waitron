@@ -1,17 +1,19 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtempDisposable, readFile, realpath, writeFile } from "node:fs/promises";
 import { TLSSocket } from "node:tls";
 import { Socket } from "node:net";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { expect, it, vi } from "vitest";
+import { recoveryResetStatus } from "./recovery-reset.js";
 import { runEntry } from "./node-entry.js";
 import { loadBoxEnv } from "./box-env.js";
-import { readRecoveryState, writeRecoveryState } from "./recovery-state.js";
+import { FRESH, readRecoveryState, writeRecoveryState } from "./recovery-state.js";
 import { withRecoveryLock } from "./recovery-lock.js";
 import { readReplacedResetMarker } from "./replaced-reset.js";
 import { ensureBoxSecrets } from "./box-secrets.js";
 import { leafHostnamesFor } from "./box-name.js";
-import { copyMigrationsRoot, httpsVia } from "./testing/boot-harness.js";
+import { copyMigrationsRoot, httpsVia, provisionVenueBody } from "./testing/boot-harness.js";
 import { ephemeralServerFixture } from "./testing/ephemeral-server-fixture.js";
 import { confirmReset, useFailedBox } from "./testing/recovery-reset.js";
 
@@ -114,3 +116,54 @@ it("takes failed Preparation through reset to Setup with the certificate and set
     await server?.close();
   }
 });
+
+it.each(["demo", "prepare"])(
+  "offers the reset on a %s box made by a real first setup",
+  async (mode) => {
+    await using dir = await mkdtempDisposable(join(tmpdir(), "reset-setup-"));
+    const root = await realpath(dir.path);
+    const stateDir = join(root, "state"),
+      venueDir = join(root, "venue"),
+      migrations = join(root, "migrations");
+    await mkdir(stateDir);
+    await copyMigrationsRoot(migrations);
+    const baseEnv = {
+      WAITRON_ENV: "dev",
+      WAITRON_HTTP_HOST: "127.0.0.1",
+      WAITRON_HTTP_PORT: "3000",
+      WAITRON_HTTP_LANDING_PORT: "0",
+      WAITRON_STATE_DIR: stateDir,
+      WAITRON_VENUE_DIR: venueDir,
+      WAITRON_MIGRATIONS_DIR: migrations,
+    };
+    const restart = vi.fn();
+    const setup = await startServer(await loadBoxEnv(baseEnv, stateDir), baseEnv, { restart });
+    try {
+      const transport = httpsVia(await readFile(join(stateDir, "tls/ca.crt")));
+      try {
+        const response = await fetch(`https://127.0.0.1:${httpPort()}/setup-api/provision`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ mode, venue: provisionVenueBody("60000010W") }),
+          ...transport.via,
+        });
+        expect(response.status, await response.text()).toBe(200);
+        await vi.waitFor(() => expect(restart).toHaveBeenCalledOnce());
+      } finally {
+        await transport.close();
+      }
+    } finally {
+      await setup.close();
+    }
+    await (await startServer(await loadBoxEnv(baseEnv, stateDir), baseEnv)).close();
+    await writeRecoveryState(stateDir, {
+      ...FRESH,
+      level: "recovery",
+      failures: 3,
+      lastErrorCode: "server.internal",
+    });
+    expect(
+      await recoveryResetStatus({ roots: { stateDir, venueDir }, baseEnv, onFinished: vi.fn() }),
+    ).toBe("available");
+  },
+);
