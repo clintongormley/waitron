@@ -170,6 +170,11 @@ export class TillSupervisorOverrideDialog extends LitElement {
         padding-block-end: var(--wt-space-2);
       }
 
+      .sheet-content:has(> [data-first-read-failed]) {
+        padding-inline: var(--wt-space-4);
+        padding-block-end: var(--wt-space-3);
+      }
+
       .sheet-content wt-combobox {
         display: block;
         inline-size: min(calc(100% - 2 * var(--wt-space-1)), var(--wt-till-form-column-width));

@@ -3804,7 +3804,7 @@ it("reaches Show more and Retry from the keyboard, keeping the sheet open and fo
   expect(words(focused()!)).toBe("Try again");
   expect(menuOpen(strip)).toBe(true);
   expect(words(el.shadowRoot!.querySelector('[role="alert"]'))).toBe(
-    "The list could not be loaded.",
+    "More results could not be loaded.",
   );
   await userEvent.keyboard("{Home}");
   expect(focused()?.dataset.bill).toBe("counter-1");

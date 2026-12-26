@@ -433,15 +433,13 @@ describe("the question about an amount off a dish whose price changed", () => {
 
     const originalRefusal = question.view!.refusal;
     fire("changed-dish-approve");
-    await expect
-      .poll(() => question.view?.approversFailure)
-      .toBe("Could not read who can approve this.");
+    await expect.poll(() => question.view?.approversFailure?.view).toBe("box-unreachable");
     expect(question.view?.refusal).toBe(originalRefusal);
     expect(question.view?.approval).toBeNull();
     fire("changed-dish-pin", { personId: "p-m", pin: "7777" });
     expect(sent).toHaveLength(1);
 
-    fire("changed-dish-approve");
+    await question.view!.approversFailure!.retry();
     await expect.poll(() => question.view?.approval?.authorizers).toEqual([martha]);
     expect(sent).toHaveLength(1);
     fire("changed-dish-pin", { personId: "p-m", pin: "7777" });

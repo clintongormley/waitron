@@ -597,20 +597,21 @@ describe("till-changed-dish-dialog", () => {
   });
 
   it("retries the staff read separately from the discount refusal", async () => {
+    const retry = vi.fn(async () => {});
     const { el } = await mountWidget<TillChangedDishDialog>("till-changed-dish-dialog", {
       view: viewOf({
         refusal: "Why.",
         approve: "Ask for approval",
-        approversFailure: "Could not read who can approve this.",
+        approversFailure: { view: { failed: "discount_check.approvers_failed" }, retry },
       }),
     });
-    const retry = vi.fn();
-    el.addEventListener("changed-dish-approve", retry);
+
     expect(text(one(el, ".form-message"))).toBe("Why.");
     expect(all(el, "[data-changed-approve]")).toEqual([]);
     const button = one(el, "[data-first-read-retry]");
     expect(text(button)).toBe("Try again");
     button.click();
+    expect((button as HTMLElement & { loading: boolean }).loading).toBe(true);
     expect(retry).toHaveBeenCalledOnce();
   });
 

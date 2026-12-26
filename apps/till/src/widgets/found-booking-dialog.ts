@@ -196,7 +196,6 @@ export class TillFoundBookingDialog extends LitElement {
     if (this.busy) return;
     this.busy = true;
     this.refusal = "";
-    this.tableError = undefined;
     try {
       const tables = (await this.api.getTablesState()).map(({ id, label }) => ({
         value: id,
@@ -207,6 +206,7 @@ export class TillFoundBookingDialog extends LitElement {
       if (tableId !== null && !tables.some(({ value }) => value === tableId))
         tables.unshift({ value: tableId, label: tableName ?? "" });
       this.tables = [{ value: NO_TABLE, label: t("department_transfer.no_table") }, ...tables];
+      this.tableError = undefined;
       this.draft = draftOf(booking);
       const { coordinator, scope } = draftScopeFor<Draft>(this, {
         id: this,
@@ -410,14 +410,18 @@ export class TillFoundBookingDialog extends LitElement {
                     );
                 }}
                 >${t("found_booking.cancel")}</wt-button
-              ><wt-button
-                data-booking-change
-                variant="primary"
-                ?disabled=${this.busy}
-                ${ignoreEarlyPress()}
-                @click=${() => void this.#startChange(booking)}
-                >${t("found_booking.change")}</wt-button
-              >`
+              >${
+                this.tableError
+                  ? nothing
+                  : html`<wt-button
+                      data-booking-change
+                      variant="primary"
+                      ?disabled=${this.busy}
+                      ${ignoreEarlyPress()}
+                      @click=${() => void this.#startChange(booking)}
+                      >${t("found_booking.change")}</wt-button
+                    >`
+              }`
       }
     </wt-form-actions>`;
   }

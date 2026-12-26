@@ -12,7 +12,7 @@ import type {
   ChangedDishItem,
   ChangedDishView,
 } from "../state/changed-dish-question.js";
-import { failedReadPanel, firstReadNoticeStyles } from "./first-read-notice.js";
+import { firstReadNotice, firstReadNoticeStyles } from "./first-read-notice.js";
 import { approverPinStep, DiscountSheet } from "./discounts-check-dialog.js";
 import { amountEntry, AmountFeedback, typedAmountEntryStyles } from "./till-amount-entry.js";
 
@@ -221,7 +221,7 @@ export class TillChangedDishDialog extends DiscountSheet {
       ${formMessage(refusal ?? "")}
       ${
         approversFailure
-          ? failedReadPanel(approversFailure, () => this.emit("changed-dish-approve"))
+          ? firstReadNotice(approversFailure.view, approversFailure.retry, true)
           : approve === null
             ? nothing
             : html`<wt-button

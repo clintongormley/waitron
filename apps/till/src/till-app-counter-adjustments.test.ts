@@ -7199,7 +7199,7 @@ describe("till-app: a dish tapped on a locked Counter order", () => {
     const el = await phoneCounter();
     const unlock = counter(el).store.lockEdits();
     await tap(el, "Croquettes");
-    emit(counter(el), "custom-item-error", "custom_item.order_sending");
+    Object.assign(el, { errorKey: "custom_item.order_sending" });
     await flush(el);
     unlock();
     await flush(el);
@@ -7211,7 +7211,7 @@ describe("till-app: a dish tapped on a locked Counter order", () => {
     counter(el).store.holdEditsUntilLoad();
     await tap(el, "Croquettes");
     expect(banner(el)?.textContent).toContain(t("held.reread_failed"));
-    emit(counter(el), "custom-item-error", "held.reread_failed");
+    Object.assign(el, { errorKey: "held.reread_failed" });
     counter(el).store.endEditsHold();
     await flush(el);
     expect(banner(el)?.textContent).toContain(t("held.reread_failed"));
@@ -7232,7 +7232,7 @@ describe("till-app: a dish tapped on a locked Counter order", () => {
 
   it("leaves a banner already showing when the lock ends", async () => {
     const el = await phoneCounter();
-    emit(counter(el), "custom-item-error", "custom_item.order_sending");
+    Object.assign(el, { errorKey: "custom_item.order_sending" });
     await flush(el);
     const unlock = counter(el).store.lockEdits();
     emit(counter(el), "order-edit-refused");

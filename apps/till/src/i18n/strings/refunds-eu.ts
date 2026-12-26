@@ -264,6 +264,7 @@ export const basqueRefunds = {
   "find_page.to": "Amaiera",
   "find_page.invalid_dates": "Data-tartea ez da baliozkoa.",
   "find_page.load_failed": "Ezin izan da zerrenda kargatu.",
+  "find_page.more_failed": "Ezin izan dira emaitza gehiago kargatu.",
   "find_page.loading": "Kargatzen",
   "find_page.none": "Emaitzarik ez",
   "find_page.transaction_search": "Izena, tel., zk., mahaia edo zenbatekoa",

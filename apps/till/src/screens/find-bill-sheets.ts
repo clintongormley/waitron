@@ -1,3 +1,4 @@
+import { menuPanelButtonStyles } from "../widgets/menu-panel-button-styles.js";
 import { css, html, type TemplateResult } from "lit";
 import { ifDefined } from "lit/directives/if-defined.js";
 import {
@@ -28,6 +29,9 @@ export const findBillSheetStyles = css`
     padding: calc(var(--wt-space-2) + var(--wt-space-1) / 2)
       calc(var(--wt-space-3) + var(--find-bill-edge)) 0;
   }
+  .sections:not(:has(> *)) {
+    display: none;
+  }
   .strip-group {
     position: relative;
     display: grid;
@@ -42,6 +46,8 @@ export const findBillSheetStyles = css`
     font-size: var(--wt-font-size-md);
   }
   .sheet-more {
+    ${menuPanelButtonStyles}
+    --wt-button-justify: initial;
     padding: var(--wt-space-2) var(--wt-menu-row-padding-start) 0;
   }
   .strip {

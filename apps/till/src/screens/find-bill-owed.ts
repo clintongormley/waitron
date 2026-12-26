@@ -80,7 +80,10 @@ export class FindBillOwed {
       const nothingShown = !more && read.length === 0;
       this.#error = {
         page: nothingShown ? "list" : "more",
-        view: failedTillRead(error, "find_page.load_failed"),
+        view: failedTillRead(
+          error,
+          nothingShown ? "find_page.load_failed" : "find_page.more_failed",
+        ),
         through: this.#asking!,
       };
       if (nothingShown) {

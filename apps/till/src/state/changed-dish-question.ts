@@ -1,3 +1,4 @@
+import { failedTillRead, type FailedReadView } from "./first-read.js";
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 import {
   capitaliseFirst,
@@ -63,7 +64,7 @@ export interface ChangedDishView {
   ready: boolean;
   /** Why the box refused the answers as a whole. */
   refusal: string | null;
-  approversFailure?: string;
+  approversFailure?: { view: FailedReadView; retry: () => Promise<void> };
   /** The button that asks for an approver's PIN, while the refusal is one an approver lifts. */
   approve: string | null;
   /** The approver's PIN step, while it is open. */
@@ -118,9 +119,10 @@ interface Asked extends ChangedDishRequest {
   discounts: readonly ChangedDish[];
   drafts: Map<string, Draft>;
   refusal: Refusal | null;
-  /** The approver's PIN step, open over the sheet, or "unread" when who may approve could not be
-   * read. */
-  approval: { authorizers: StaffMember[]; error: ApproverRefusal | null } | "unread" | null;
+  approval:
+    | { authorizers: StaffMember[]; error: ApproverRefusal | null }
+    | { failed: FailedReadView }
+    | null;
 }
 
 const PAST_WORDING: PastLimitWording = {
@@ -297,7 +299,7 @@ export class ChangedDishQuestion implements ReactiveController {
     if (
       approver !== undefined &&
       carried.approval !== null &&
-      carried.approval !== "unread" &&
+      "authorizers" in carried.approval &&
       (permission === "adjustment.approve" ||
         permission === "adjustment.apply" ||
         code === "adjustment.approval_required")
@@ -401,15 +403,15 @@ export class ChangedDishQuestion implements ReactiveController {
       confirm: !single || items[0]!.choice === "edit",
       ready: this.#answersOf(asked) !== null,
       refusal: asked.refusal === null ? null : whyRefused(asked.refusal),
-      ...(asked.approval === "unread"
-        ? { approversFailure: t("discount_check.approvers_failed") }
+      ...(asked.approval && "failed" in asked.approval
+        ? { approversFailure: { view: asked.approval.failed, retry: () => this.#askApprover() } }
         : {}),
       approve:
         asked.refusal === null || "exceeds" in asked.refusal
           ? null
           : t("discount_check.ask_approval"),
       approval:
-        asked.approval === null || asked.approval === "unread" || asked.refusal === null
+        asked.approval === null || "failed" in asked.approval || asked.refusal === null
           ? null
           : { ...asked.approval, prompt: whyRefused(asked.refusal) },
     };
@@ -461,13 +463,18 @@ export class ChangedDishQuestion implements ReactiveController {
   async #askApprover(): Promise<void> {
     const asked = this.#asked;
     const api = this.#host.api;
-    if (asked === null || (asked.approval ?? "unread") !== "unread" || api === undefined) return;
+    if (asked === null || (asked.approval && "authorizers" in asked.approval) || api === undefined)
+      return;
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
     let authorizers: StaffMember[];
     try {
       authorizers = await api.listApprovers("adjustment.approve", { signal: limit.signal });
-    } catch {
-      if (this.#asked === asked) this.#open({ ...asked, approval: "unread" });
+    } catch (error) {
+      if (this.#asked === asked)
+        this.#open({
+          ...asked,
+          approval: { failed: failedTillRead(error, "discount_check.approvers_failed") },
+        });
       return;
     } finally {
       limit.done();
@@ -483,7 +490,7 @@ export class ChangedDishQuestion implements ReactiveController {
   /** Sends the same answers again with `approver`'s PIN. */
   #approve(approver: DiscountApprover): void {
     const approval = this.#asked?.approval;
-    if (approval == null || approval === "unread") return;
+    if (approval == null || "failed" in approval) return;
     this.#confirm(approver);
   }
 

@@ -134,6 +134,8 @@ export class TillFindBillScreen extends LitElement {
         font-size: var(--wt-font-size-sm);
         font-weight: var(--wt-font-weight-bold);
       }
+      [data-test="options-loading"],
+      [data-list-loading],
       .read-error {
         margin: var(--wt-space-3) calc(var(--wt-space-4) + var(--find-bill-edge));
       }

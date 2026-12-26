@@ -6,7 +6,6 @@ import { shownRefundOutcome } from "./screens/refund-outcome.js";
 import { type BuiltInScreen } from "./built-in-screens.js";
 import type { Draft as PartyDraft } from "./api/drafts-api.js";
 import { counterPaymentWindow, overpaidOf } from "./state/bill-state.js";
-import type { StringKey } from "./i18n/strings.js";
 import { billNoticeText } from "./state/reopened-bill.js";
 import { canRequestTransfer } from "./state/department-transfer-monitor.js";
 import { t, fill, currentLocale } from "./i18n/t.js";
@@ -193,7 +192,6 @@ export class TillScreenBodies {
         .makeAtStations=${this.options.stations()}
         .customItem=${this.options.deviceSettings().deviceZoneAllows(this.options.bill.counterServiceZoneId)}
         .customItemAsks=${!this.options.bill.permissions.includes("order.custom_item")}
-        @custom-item-error=${(event: CustomEvent<StringKey>) => (this.options.bill.errorKey = event.detail)}
         @order-edit-refused=${() => this.options.editRefusal().raise()}
         .takeawayVatRates=${this.options.takeawayVatRates()}
         .orderInFlight=${this.options.counterOrderInFlight()}
