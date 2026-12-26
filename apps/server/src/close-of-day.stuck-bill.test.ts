@@ -165,20 +165,33 @@ describe("a bill the day close cannot close", () => {
       nodeId: venue.cfg.nodeId,
       managementOrigin: "https://box.test",
     });
-    const compose = async () => {
-      const claim = await owner.claim(venue.db, report!, at);
+    const compose = async (row = report!, stuckOrders?: number[]) => {
+      const claim = await owner.claim(venue.db, row, at);
       if (!claim || !("prepared" in claim)) throw new Error("Report not claimed");
-      return owner.compose(claim.prepared, report!);
+      return owner.compose(stuckOrders ? { ...claim.prepared, stuckOrders } : claim.prepared, row);
     };
     const { orderNumber } = venue.db.get<{ orderNumber: number }>(
       sql`select order_number as orderNumber from working_orders where id = ${tabId}`,
     )!;
-    const warning = `Order ${orderNumber} was still open`;
+    const warning = `The box could not close order ${orderNumber} at the end of the day.`;
     const before = await compose();
+    for (const [stuckOrders, list] of [
+      [[44, 42, 43], "42, 43 and 44"],
+      [[48, 47, 46, 45, 44, 43, 42], "42, 43, 44, 45 and 3 more"],
+    ] as [number[], string][]) {
+      const email = await compose(report!, stuckOrders);
+      expect(email.text).toContain(`could not close orders ${list} at`);
+    }
     expect(before.text).toContain(warning);
     expect(before.html).toContain(warning);
+    const next = minutesInto(2, 60);
+    expect(await box.look(next)).toBeNull();
+    expect(await box.alerts(next)).toEqual([alertOf(tabId, minutesInto(1, 0))]);
+    const second = await compose((await reportRows())[1]!);
+    expect(second.text).not.toContain("totals may leave out");
+    expect(second.html).not.toContain(warning);
     endMoney(tabId);
-    expect(await box.look(minutesInto(1, 61))).toBeNull();
+    expect(await box.look(minutesInto(2, 61))).toBeNull();
     const after = await compose();
     expect(after.text).not.toContain(warning);
     expect(after.html).not.toContain(warning);

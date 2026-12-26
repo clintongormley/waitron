@@ -12,7 +12,14 @@ import {
   type Transaction,
 } from "@waitron/db";
 import { computeDailyClose, resolveVenueClock } from "@waitron/reporting";
-import { formatAbsoluteDate, formatMoney, nodeId, type OutputLanguage } from "@waitron/shared";
+import {
+  businessDayAt,
+  conjunctionList,
+  formatAbsoluteDate,
+  formatMoney,
+  nodeId,
+  type OutputLanguage,
+} from "@waitron/shared";
 import { DAILY_REPORT_MAIL_SETTINGS } from "./daily-report-mail-settings.js";
 import { readStaffEmailRecipients } from "./manager-email-recipients.js";
 import { openStuckBills } from "./overpaid-bills.js";
@@ -105,7 +112,11 @@ export function dailyReportMail(deps: {
           venue: (await readVenue(tx)).name,
           stuckOrders:
             typeof mail.params.stuckBills === "string"
-              ? openStuckBills(tx, mail.params.stuckBills.split(",")).map((row) => row.orderNumber)
+              ? openStuckBills(tx, mail.params.stuckBills.split(","))
+                  .filter(
+                    ({ openedAt }) => businessDayAt(clock, new Date(openedAt)) === businessDay,
+                  )
+                  .map((row) => row.orderNumber)
               : [],
           facts: {
             businessDay,
@@ -122,6 +133,9 @@ export function dailyReportMail(deps: {
     async compose({ logo, language, localLanguage, venue, timeZone, stuckOrders, facts }, mail) {
       const { businessDay, salesUrl, totals } = facts;
       const copy = DAILY_REPORT_EMAIL_WORDS[localLanguage];
+      const orders = [...stuckOrders].sort((a, b) => a - b);
+      const names = orders.slice(0, 4).map(String);
+      if (orders.length > 4) names.push(copy.more(orders.length - 4));
       const money = (amount: string) =>
         moneySpacing(formatMoney(amount, localLanguage), localLanguage);
       const day = formatAbsoluteDate(businessDay, localLanguage);
@@ -144,7 +158,12 @@ export function dailyReportMail(deps: {
           subtitle: day,
           ...(image && { logo: image.size }),
           highlight: { label: copy.gross, value: money(totals.gross) },
-          body: stuckOrders.map(copy.stuckOrder).join("\n"),
+          body:
+            orders.length > 1
+              ? copy.stuckOrders(
+                  conjunctionList(names, localLanguage === "en" ? "en-GB" : localLanguage),
+                )
+              : orders.map(copy.stuckOrder).join(""),
           rows: [
             [copy.billsClosed, `${totals.billsClosed.count} · ${money(totals.billsClosed.total)}`],
             [copy.received, money(totals.received)],
