@@ -264,7 +264,7 @@ export const catalanCloudAndEmail = {
   "email.guest.unknown": "No es reconeix {name}.",
   "email.guest.url": "El missatge conté una adreça web.",
   "email.guest.long": "El missatge supera els 300 caràcters.",
-  "email.guest.control": "El missatge conté un caràcter de control.",
+  "email.guest.control": "El missatge conté un caràcter ocult.",
   "email.guest.line": "El missatge conté un salt de línia.",
   "email.guest.load": "No s’han pogut carregar els correus als clients.",
   "email.daily_report.heading": "Correu diari de Vendes i cobraments",
