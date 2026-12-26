@@ -14,7 +14,7 @@ lists what it checks and what it does not.
 ## Shared package boundary
 
 `@waitron/ui-core` owns the button, input, textarea, card, icon, spinner, icon button, banner, status badge, status dot, disclosure,
-form actions, error summary, dialog, modal, delete dialog, top bar, placeholder and failed-read notice, plus theme tokens, common styles (the filled field box,
+form actions, error summary, dialog, modal, delete dialog, placeholder and failed-read notice, plus theme tokens, common styles (the filled field box,
 `fieldStyles`, among them) and keyboard helpers.
 Waitron's `@waitron/ui` keeps its existing root and deep component imports as re-exports.
 For a date and time in Cloud, import `formatRecentMinute` from `@waitron/ui-core`. It calls the shared formatter with your locale, time zone and optional reference time.
@@ -71,9 +71,10 @@ controls that query the missing API can fail during updates or interaction. Relo
 the fallback. Keep open-state CSS in the forgiving selector
 `:is(:popover-open, .\:popover-open)`, escaping the backslash in a Lit CSS string.
 Lit replaces the shadow-root styles the polyfill injects, so components keep `popoverVisibilityStyles`
-in their own styles (`baseStyles` includes it). A host that uses neither must include that fragment.
-The fragment also keeps open fallback surfaces above the following field. The fallback has no native
-top layer. Pinned cells with an open fallback row menu need their own stacking rule. Check real
+in their own styles (`@waitron/ui`'s `baseStyles` includes it; inside `packages/ui-core`, use
+`popoverBaseStyles`, which `@waitron/ui` exports as `baseStyles`). A host that uses neither must
+include that fragment. The fragment also keeps open fallback surfaces above the following field. The
+fallback has no native top layer. Pinned cells with an open fallback row menu need their own stacking rule. Check real
 pointer hit-testing in containing tables and dialogs.
 
 ## Setting up a theme root
@@ -3554,6 +3555,9 @@ A Delete window for a named record titles itself with the question naming it, "D
 stops the dialog drawing the name again under the title (a summary copy never draws that line). The
 image library's photo question, "Delete this photo?" with its thumbnail and usage line, is the one
 plain copy that keeps the name line.
+
+In Cloud, import `@waitron-io/ui-core/components/wt-delete-dialog`, and the `DeleteImpact` type from
+`@waitron-io/ui-core`.
 
 The guard in `scripts/shared-delete-dialog.test.ts` reads written modal markup in product
 TypeScript files under `apps/` and `packages/`. It counts button labels of exactly `Delete` or

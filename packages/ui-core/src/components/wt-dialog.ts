@@ -2,13 +2,12 @@ import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { popoverBaseStyles as baseStyles } from "../base-styles.js";
-import { focusAsHeading } from "../heading-focus.js";
+import { focusAsHeading, type HeadingHolder } from "../heading-focus.js";
 import { uniqueId } from "../interactive.js";
 import { windowOpening } from "../leaving-layer.js";
 import { modalClosed, modalOpened, openSurfaces } from "../modal-layer.js";
 import { syncScrollTabStop } from "../scroll-tab-stop.js";
 import { headingBack, headingBackStyles } from "./dialog-heading-back.js";
-import type { WtTopBar } from "./wt-top-bar.js";
 import "./wt-button.js";
 import "./wt-icon.js";
 import {
@@ -645,7 +644,7 @@ export class WtDialog extends LitElement {
     const heading =
       (this.heading ? this.renderRoot.querySelector<HTMLElement>("h2") : null) ??
       this.querySelector<HTMLElement>("wt-top-bar, h1, h2, h3");
-    if (heading?.localName === "wt-top-bar") (heading as WtTopBar).focusHeading();
+    if (heading?.localName === "wt-top-bar") (heading as HeadingHolder).focusHeading();
     else if (heading) focusAsHeading(heading);
   }
 

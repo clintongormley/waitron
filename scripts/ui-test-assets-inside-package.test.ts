@@ -3,19 +3,19 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * Contract: no file under `packages/ui/src` or `packages/ui/test` names a file outside
- * `packages/ui` by a relative path written as one string literal in `new URL(…, import.meta.url)`,
+ * Contract: no file under `src` or `test` in `packages/ui` or `packages/ui-core` names a file outside
+ * its own package by a relative path written as one string literal in `new URL(…, import.meta.url)`,
  * a static `import … from`, a bare `import`, an `export … from` or an `import(…)`; a query such
- * as `?url`, `?raw` or `?inline` is dropped before the path is resolved. Stryker runs the ui tests in a
- * copy of the package under `.stryker-tmp/`, where such a path names nothing and the nightly
- * mutation run's first test run fails.
+ * as `?url`, `?raw` or `?inline` is dropped before the path is resolved. Stryker runs each package's
+ * tests in a copy of the package under `.stryker-tmp/`, where such a path names nothing and the
+ * nightly mutation run's first test run fails.
  *
- * Weaker than its name: it reads `.ts` files under `packages/ui/src` and `packages/ui/test` only,
- * so the package's root files (`vite.config.ts`, `vitest.config.ts`), `packages/ui/demo` and every
- * other package go unread. A path held in a variable, a `fetch(…)`, an `import.meta.glob(…)`, an
+ * Weaker than its name: it reads `.ts` files under those two packages' `src` and `test` only, so
+ * their root files (such as `vitest.config.ts`), `packages/ui/demo`, `.mjs` files and every other
+ * package go unread. A path held in a variable, a `fetch(…)`, an `import.meta.glob(…)`, an
  * `import(…)` with a second argument, `vi.mock`, `vi.importActual`, `import.meta.resolve` and a
- * path that climbs out and back in under `ui/` are invisible to it. It also refuses such a path
- * written in a comment, in a string, or in an `import type`.
+ * path that climbs out and back in under the package's own folder are invisible to it. It also
+ * refuses such a path written in a comment, in a string, or in an `import type`.
  */
 
 const repoRoot = join(import.meta.dirname, "..");
@@ -55,7 +55,7 @@ function tsFilesIn(dir: string): string[] {
   });
 }
 
-describe("ui test assets stay inside packages/ui", () => {
+describe("ui and ui-core test assets stay inside their own package", () => {
   it("refuses a relative URL that climbs out of the package", () => {
     const file = join(packageRoot, "src/test-helpers.ts");
     const source =
@@ -110,11 +110,15 @@ describe("ui test assets stay inside packages/ui", () => {
     expect(escapingTargets(file, source, packageRoot)).toEqual([]);
   });
 
-  it("finds no file under src or test that reaches outside the package", () => {
-    const files = ROOTS.flatMap((root) => tsFilesIn(join(packageRoot, root)));
-    expect(files.length).toBeGreaterThan(100);
+  it.each([
+    ["packages/ui", 400],
+    ["packages/ui-core", 100],
+  ])("finds no file under src or test in %s that reaches outside it", (dir, floor) => {
+    const root = join(repoRoot, dir);
+    const files = ROOTS.flatMap((folder) => tsFilesIn(join(root, folder)));
+    expect(files.length).toBeGreaterThan(floor);
     const escaping = files.flatMap((file) =>
-      escapingTargets(file, readFileSync(file, "utf8"), packageRoot).map(
+      escapingTargets(file, readFileSync(file, "utf8"), root).map(
         (target) => `${relative(repoRoot, file)}: ${target}`,
       ),
     );

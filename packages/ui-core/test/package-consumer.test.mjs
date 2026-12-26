@@ -25,6 +25,7 @@ import { chromium } from "playwright";
 import axe from "axe-core";
 
 const run = promisify(execFile);
+const browserEntries = ["main.ts", "input-only.ts", "confirm-window-only.ts"];
 const uiRoot = dirname(import.meta.dirname);
 const test =
   process.argv[1] && (await realpath(process.argv[1])) === fileURLToPath(import.meta.url)
@@ -169,7 +170,7 @@ export async function verifyPackage(
         );
     await cp(join(root, "test/consumer"), dir, { recursive: true });
     if (variant === "registry") {
-      for (const file of node ? ["main.ts"] : ["main.ts", "input-only.ts"]) {
+      for (const file of node ? ["main.ts"] : browserEntries) {
         const path = join(dir, file);
         await writeFile(path, (await readFile(path, "utf8")).replaceAll(source.name, packageName));
       }
@@ -218,7 +219,7 @@ export async function verifyPackage(
     }
     const options = {
       absWorkingDir: dir,
-      entryPoints: ["main.ts", "input-only.ts"],
+      entryPoints: browserEntries,
       outdir: join(dir, "out"),
       bundle: true,
       format: "esm",
@@ -231,16 +232,13 @@ export async function verifyPackage(
       assert(!path.includes(root), `workspace import: ${path}`);
     const assets = new Map([
       ["/", ["text/html", await readFile(join(dir, "index.html"))]],
-      [
-        "/input-only",
-        [
-          "text/html",
-          (await readFile(join(dir, "index.html"), "utf8")).replace("/main.js", "/input-only.js"),
-        ],
-      ],
       ["/main.js", ["text/javascript", await readFile(join(dir, "out/main.js"))]],
-      ["/input-only.js", ["text/javascript", await readFile(join(dir, "out/input-only.js"))]],
     ]);
+    for (const name of ["input-only", "confirm-window-only"]) {
+      const html = await readFile(join(dir, "index.html"), "utf8");
+      assets.set(`/${name}`, ["text/html", html.replace("/main.js", `/${name}.js`)]);
+      assets.set(`/${name}.js`, ["text/javascript", await readFile(join(dir, `out/${name}.js`))]);
+    }
     server = createServer((req, res) => {
       const asset = assets.get(req.url);
       res.writeHead(asset ? 200 : 404, { "Content-Type": asset?.[0] ?? "text/plain" });
@@ -266,7 +264,6 @@ export async function verifyPackage(
     );
     assert.equal(await page.getAttribute("body", "data-theme-primary"), "#007392");
     assert.equal(await page.getAttribute("body", "data-leave-outcomes"), "kept/proceeded/1");
-    assert.equal(await page.getAttribute("body", "data-confirmed"), "backups");
     const email = page.locator("#email input");
     const password = page.locator("#password input");
     assert.equal(await email.getAttribute("name"), "email");
@@ -365,6 +362,32 @@ export async function verifyPackage(
     assert.equal(await field.getAttribute("type"), "text");
     assert.equal(await field.inputValue(), "consumer password");
     await isolated.close();
+    const confirming = await browser.newContext();
+    const confirm = await confirming.newPage();
+    confirm.setDefaultTimeout(10000);
+    const confirmErrors = [];
+    confirm.on("pageerror", (error) => confirmErrors.push(error.message));
+    await confirm.goto(`${origin}/confirm-window-only`);
+    // The open window is all this page draws, so its body has no height and never counts as visible.
+    await confirm.waitForSelector('body[data-ready="true"]', { state: "attached" });
+    const nativeWindow = confirm.locator("wt-delete-dialog wt-modal dialog");
+    assert(await nativeWindow.evaluate((el) => el.matches(":modal")));
+    await confirm.getByRole("button", { name: "Cancel", exact: true }).click();
+    await confirm.waitForSelector('body[data-closes="1"]', { state: "attached" });
+    await nativeWindow.waitFor({ state: "hidden" });
+    assert.equal(await nativeWindow.evaluate((el) => el.open), false);
+    assert.equal(await confirm.getAttribute("body", "data-confirmed"), null);
+    await confirm.locator("wt-delete-dialog").evaluate((el) => {
+      el.open = true;
+    });
+    await confirm.getByRole("button", { name: "Delete", exact: true }).click();
+    assert(await nativeWindow.evaluate((el) => el.matches(":modal")));
+    assert.equal(await confirm.getAttribute("body", "data-confirmed"), "backups");
+    assert.equal(await confirm.getAttribute("body", "data-closes"), "1");
+    for (const tag of ["wt-top-bar", "wt-input"])
+      assert.equal(await confirm.evaluate((tag) => !!customElements.get(tag), tag), false, tag);
+    assert.deepEqual(confirmErrors, []);
+    await confirming.close();
     await rm(join(installed, "dist/components/wt-input.js"));
     await assert.rejects(build(options), /Could not resolve/);
   } finally {

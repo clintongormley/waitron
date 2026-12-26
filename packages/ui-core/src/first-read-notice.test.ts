@@ -5,7 +5,6 @@ import { userEvent } from "vitest/browser";
 import { mountThemed } from "./a11y-helpers.js";
 import { popoverBaseStyles as baseStyles } from "./base-styles.js";
 import "./components/wt-modal.js";
-import "./components/wt-top-bar.js";
 import { dangerIcon } from "./danger-panel.js";
 import {
   firstReadNotice,
@@ -298,7 +297,7 @@ class RetryScreen extends LitElement {
   };
   failed = true;
   loading = false;
-  chrome: "h1" | "top-bar" | "h1-then-top-bar" | "dialog" = "h1";
+  chrome: "h1" | "h1-then-top-bar" | "dialog" = "h1";
   read: Read = async () => {};
   onUpdate?: () => void;
 
@@ -316,9 +315,8 @@ class RetryScreen extends LitElement {
       return html`<wt-modal heading="Tables" open
         >${panel}<button slot="footer">Close</button></wt-modal
       >`;
-    const bar = html`<wt-top-bar heading="Tables"></wt-top-bar>`;
-    return html`${this.chrome === "top-bar" ? bar : html`<h1>Tables</h1>`}
-      ${this.chrome === "h1-then-top-bar" ? bar : nothing}
+    return html`<h1>Tables</h1>
+      ${this.chrome === "h1-then-top-bar" ? html`<wt-top-bar></wt-top-bar>` : nothing}
       <button data-test="other">Other</button>${panel}`;
   }
 }
@@ -359,12 +357,16 @@ it("moves keyboard focus from Try again to the screen's heading once the retried
   expect(heading.hasAttribute("tabindex")).toBe(false);
 });
 
-it("moves focus to a till screen's top bar heading once the retried read loads", async () => {
-  const screen = await retryScreen("top-bar", loads);
-  const bar = screen.shadowRoot!.querySelector("wt-top-bar")!;
-  await vi.waitFor(() =>
-    expect(bar.shadowRoot!.activeElement).toBe(bar.shadowRoot!.querySelector("h2")),
+it("asks a top bar to focus its own heading, before an h1, once the retried read loads", async () => {
+  const focusHeading = vi.fn();
+  customElements.define(
+    "wt-top-bar",
+    class extends HTMLElement {
+      focusHeading = focusHeading;
+    },
   );
+  await retryScreen("h1-then-top-bar", loads);
+  await vi.waitFor(() => expect(focusHeading).toHaveBeenCalledOnce());
 });
 
 it("moves focus to the window's heading once a read retried inside it loads", async () => {
@@ -547,25 +549,6 @@ it("moves focus to the heading, not a failed panel the retried read brought in",
     screen.second = "loaded";
   }, "[data-options]");
   await vi.waitFor(() => expect(root.activeElement).toBe(root.querySelector("h1")));
-});
-
-it("prefers a till screen's top bar to an h1 drawn before it", async () => {
-  const screen = await retryScreen("h1-then-top-bar", loads);
-  const bar = screen.shadowRoot!.querySelector("wt-top-bar")!;
-  await vi.waitFor(() =>
-    expect(bar.shadowRoot!.activeElement).toBe(bar.shadowRoot!.querySelector("h2")),
-  );
-});
-
-it("uses the replacement top bar returned when a retry replaces the loading screen", async () => {
-  const screen = await retryScreen("h1", async (host) => {
-    host.failed = false;
-    host.chrome = "top-bar";
-    await host.updateComplete;
-    return host.shadowRoot!.querySelector("wt-top-bar");
-  });
-  const bar = screen.shadowRoot!.querySelector("wt-top-bar")!;
-  await vi.waitFor(() => expect(bar.shadowRoot!.activeElement?.localName).toBe("h2"));
 });
 
 it("refocuses a redrawn retry inside a notice that stayed mounted", async () => {

@@ -132,3 +132,15 @@ test("aligns a table with the surrounding dialog content", async () => {
   expect(rows.left).toBe(text.left);
   expect(rows.right).toBe(text.right);
 });
+
+test("focusHeading focuses a top bar's heading inside it, with none of its own", async () => {
+  const el = (await mount(
+    `<wt-dialog><wt-top-bar heading="Inside"></wt-top-bar><h1>Later</h1></wt-dialog>`,
+  )) as WtDialog;
+  el.open = true;
+  await el.updateComplete;
+  el.focusHeading();
+  const heading = el.querySelector("wt-top-bar")!.shadowRoot!.querySelector("h2");
+  expect(heading).not.toBeNull();
+  expect(deepActiveElement()).toBe(heading);
+});

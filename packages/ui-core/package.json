@@ -67,7 +67,6 @@
     "./components/wt-modal": "./src/components/wt-modal.ts",
     "./components/wt-dialog": "./src/components/wt-dialog.ts",
     "./components/wt-placeholder": "./src/components/wt-placeholder.ts",
-    "./components/wt-top-bar": "./src/components/wt-top-bar.ts",
     "./first-read-notice": "./src/first-read-notice.ts",
     "./first-read": "./src/first-read.ts",
     "./heading-focus": "./src/heading-focus.ts",
@@ -233,10 +232,6 @@
       "./components/wt-placeholder": {
         "types": "./dist/types/components/wt-placeholder.d.ts",
         "import": "./dist/components/wt-placeholder.js"
-      },
-      "./components/wt-top-bar": {
-        "types": "./dist/types/components/wt-top-bar.d.ts",
-        "import": "./dist/components/wt-top-bar.js"
       },
       "./first-read-notice": {
         "types": "./dist/types/first-read-notice.d.ts",

@@ -25,7 +25,6 @@ export * from "./components/wt-dialog.js";
 export * from "./components/wt-modal.js";
 export * from "./components/wt-delete-dialog.js";
 export * from "./components/wt-placeholder.js";
-export * from "./components/wt-top-bar.js";
 export * from "./first-read-notice.js";
 export * from "./first-read.js";
 export type {

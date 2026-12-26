@@ -14,6 +14,10 @@ import * as icon from "./components/wt-icon.js";
 import * as spinner from "./components/wt-spinner.js";
 import * as form_actions from "./components/wt-form-actions.js";
 import * as form_error_summary from "./components/wt-form-error-summary.js";
+import * as delete_dialog from "./components/wt-delete-dialog.js";
+import * as modal from "./components/wt-modal.js";
+import * as dialog from "./components/wt-dialog.js";
+import * as placeholder from "./components/wt-placeholder.js";
 
 afterEach(cleanup);
 
@@ -101,12 +105,12 @@ test("wt-icon-button has one implementation across entry points", () => {
 });
 
 test.each([
-  ["wt-delete-dialog", core.WtDeleteDialog, legacy.WtDeleteDialog],
-  ["wt-modal", core.WtModal, legacy.WtModal],
-  ["wt-dialog", core.WtDialog, legacy.WtDialog],
-  ["wt-top-bar", core.WtTopBar, legacy.WtTopBar],
-  ["wt-placeholder", core.WtPlaceholder, legacy.WtPlaceholder],
-])("%s has one implementation across entry points", (tag, shared, facade) => {
+  ["wt-delete-dialog", core.WtDeleteDialog, legacy.WtDeleteDialog, delete_dialog.WtDeleteDialog],
+  ["wt-modal", core.WtModal, legacy.WtModal, modal.WtModal],
+  ["wt-dialog", core.WtDialog, legacy.WtDialog, dialog.WtDialog],
+  ["wt-placeholder", core.WtPlaceholder, legacy.WtPlaceholder, placeholder.WtPlaceholder],
+])("%s has one implementation across entry points", (tag, shared, facade, deep) => {
   expect(shared).toBe(facade);
+  expect(shared).toBe(deep);
   expect(customElements.get(tag)).toBe(shared);
 });

@@ -15,7 +15,6 @@ import "./wt-button.js";
 import "./wt-form-actions.js";
 import "./wt-input.js";
 import "./wt-modal.js";
-import "./wt-top-bar.js";
 
 afterEach(cleanup);
 
@@ -3853,21 +3852,29 @@ test("a window leaves the line of a row in a window nested in it to that window"
 test.each([
   ["its own heading", `<wt-dialog heading="Tables"><h1>Inside</h1></wt-dialog>`, "own"],
   ["a heading inside it, with none of its own", `<wt-dialog><h1>Inside</h1></wt-dialog>`, "h1"],
-  [
-    "a top bar's heading inside it, with none of its own",
-    `<wt-dialog><wt-top-bar heading="Inside"></wt-top-bar><h1>Later</h1></wt-dialog>`,
-    "bar",
-  ],
 ])("focusHeading focuses %s", async (_case, markup, expected) => {
   const el = (await mount(markup)) as WtDialog;
   el.open = true;
   await el.updateComplete;
   el.focusHeading();
-  const heading =
-    expected === "own"
-      ? el.shadowRoot!.querySelector("h2")
-      : expected === "h1"
-        ? el.querySelector("h1")
-        : el.querySelector("wt-top-bar")!.shadowRoot!.querySelector("h2");
+  const heading = expected === "own" ? el.shadowRoot!.querySelector("h2") : el.querySelector("h1");
   expect(deepActiveElement()).toBe(heading);
+});
+
+test("focusHeading asks a top bar inside it to focus its own heading", async () => {
+  const focusHeading = vi.fn();
+  customElements.define(
+    "wt-top-bar",
+    class extends HTMLElement {
+      focusHeading = focusHeading;
+    },
+  );
+  const el = (await mount(
+    `<wt-dialog><wt-top-bar></wt-top-bar><h1>Later</h1></wt-dialog>`,
+  )) as WtDialog;
+  el.open = true;
+  await el.updateComplete;
+  focusHeading.mockClear();
+  el.focusHeading();
+  expect(focusHeading).toHaveBeenCalledOnce();
 });

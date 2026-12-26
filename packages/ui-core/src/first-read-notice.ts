@@ -6,8 +6,7 @@ import { css, html, nothing } from "lit";
 import { dangerIcon, dangerPanelStyles } from "./danger-panel.js";
 import type { FirstReadView } from "./first-read.js";
 import { WtDialog } from "./components/wt-dialog.js";
-import type { WtTopBar } from "./components/wt-top-bar.js";
-import { focusAsHeading } from "./heading-focus.js";
+import { focusAsHeading, type HeadingHolder } from "./heading-focus.js";
 import { composedContains, deepActiveElement } from "./tabbable.js";
 
 export const firstReadNoticeBaseStyles = css`
@@ -197,7 +196,7 @@ export function firstReadNotice(
   </div>`;
 }
 
-type Heading = WtDialog | WtTopBar | HTMLElement;
+type Heading = WtDialog | HeadingHolder | HTMLElement;
 
 /** Called as a retry button is pressed. When it holds focus, returns what to call once the read
  * has settled: a keyboard user whose button went away lands on the same panel's Try again drawn
@@ -283,7 +282,7 @@ async function placeFocusAfterRetry(
   if (retry) retry.focus();
   else if (heading?.isConnected !== true) return;
   else if (heading instanceof WtDialog || heading.localName === "wt-top-bar")
-    (heading as WtDialog | WtTopBar).focusHeading();
+    (heading as WtDialog | HeadingHolder).focusHeading();
   else focusAsHeading(heading);
 }
 

@@ -2582,6 +2582,7 @@ The printer modal close test stalled on its own paused `requestAnimationFrame`; 
 native dialog's closed state avoids mixing that clock with the browser's queued close event
 (`apps/dashboard/src/screens/printers-screen.test.ts`, "closing Add printer…").
 In [the 5 December mutation run](https://github.com/clintongormley/waitron/actions/runs/47481990867), the UI mutation setup's `afterEach` waited on a fake timer. Moving the table test's restore into its own `afterEach` passed all 606 cases in the isolated dry run.
+`packages/ui-core` has the same hook since 26 December 2026 (D780).
 
 ## Wait for an opening section before clicking a choice inside it
 
@@ -2946,14 +2947,14 @@ finished its first pass with the 25 "A network error occurred." failures in
 `wt-course-heading.test.ts` that the nightly mutation-ui run had shown; with the package's own copy
 of the font it printed "Initial test run succeeded. Ran 4360 tests", with no network errors.
 
-`scripts/ui-test-assets-inside-package.test.ts` refuses a relative path that resolves outside
-`packages/ui` when it is one string literal in `new URL(…, import.meta.url)`, a static or bare
-`import`, an `export … from` or an `import(…)`, dropping any `?url`, `?raw` or `?inline` query
-first. It reads only `.ts` files under `packages/ui/src` and `packages/ui/test`: not the package's
-root files (`vite.config.ts`, `vitest.config.ts`), not `packages/ui/demo`, and no other package. A
-path held in a variable, a `fetch(…)`, an `import.meta.glob(…)`, an `import(…)` with a second
-argument, `vi.mock`, `vi.importActual`, `import.meta.resolve` and a path that climbs out and back in
-under `ui/` pass it. It also refuses such a path written in a comment, in a string, or in an
+`scripts/ui-test-assets-inside-package.test.ts` refuses a relative path in `packages/ui` or
+`packages/ui-core` that resolves outside its own package when it is one string literal in
+`new URL(…, import.meta.url)`, a static or bare `import`, an `export … from` or an `import(…)`,
+dropping any `?url`, `?raw` or `?inline` query first. It reads only `.ts` files under those two
+packages' `src` and `test`: not their root files (such as `vitest.config.ts`), not
+`packages/ui/demo`, not `.mjs` files, and no other package. A path held in a variable, a `fetch(…)`,
+an `import.meta.glob(…)`, an `import(…)` with a second argument, `vi.mock`, `vi.importActual`,
+`import.meta.resolve` and a path that climbs out and back in under the package's own folder pass it. It also refuses such a path written in a comment, in a string, or in an
 `import type`.
 
 ## A check of what an observer's first report does polls for it, never counts frames

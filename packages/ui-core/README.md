@@ -2,8 +2,8 @@
 
 Use `@waitron/ui-core` for controls that Waitron and Waitron Cloud share.
 It includes the button, icon button, input, textarea, card, icon, spinner, status dot,
-status badge (`wt-lozenge`), banner, disclosure, form actions, error summary, dialogs,
-top bar and placeholder.
+status badge (`wt-lozenge`), banner, disclosure, form actions, error summary, dialogs
+and placeholder.
 You can also use its theme tokens, field and danger panel styles and keyboard helpers.
 Keep authentication and validation in your application.
 
@@ -56,6 +56,10 @@ runs the build and switches the packed manifest to built exports.
 pnpm --filter @waitron/ui-core test
 pnpm --filter @waitron/ui-core test:package
 ```
+
+Some tests of the dialog, modal, failed-read notice and window layers use parts only `packages/ui`
+has, and stay there under the same file names. A pull request that changes only this package does
+not run them, so run `pnpm --filter @waitron/ui test` too.
 
 The package test exercises both the workspace tarball and a separately staged
 `@waitron-io/ui-core@0.2.0` artifact. It installs each tarball and Lit into a temporary directory,

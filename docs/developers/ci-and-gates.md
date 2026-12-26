@@ -1229,7 +1229,7 @@ is not a package-wide one. The db mutation run leaves out `src/english-only*.ts`
 `packages/db/stryker.config.json`.
 `scripts/mutation-shard.mjs` reads each sharded package's `mutate` list from that config rather than
 keeping its own copy, and `scripts/mutation-shard.test.mjs` checks that db leaves out exactly the
-non-test files matching `src/english-only*.ts`. UI and Shared use line ranges. A mutant spanning a `HEAVY_FILES` boundary belongs to no shard.
+non-test files matching `src/english-only*.ts`. UI, UI Core and Shared use line ranges. A mutant spanning a `HEAVY_FILES` boundary belongs to no shard.
 The 2026-10-12 comparison counted 26 such ui mutants and two db mutants. Since 13 November,
 db mutates whole files, including `sales.ts`, instead of ranges. And `scripts/mutation-break-thresholds.test.mjs`, which pins which
 package holds which bar, is weaker than its name: it reads the local reusable workflow as TEXT for its literal floor and upload path,
@@ -1784,7 +1784,8 @@ reach them there: `tabbable.ts` recorded 50 seconds, against 3,591 in `packages/
 22m32s for `wt-dialog.ts`, which now has three ranges. UI Core has 11 jobs: those three and eight
 groups of whole files. UI has 68 jobs: 45 ranges and the same 23 groups. How many jobs run at once
 is unchanged. The first nightly checks the elapsed times.
-`packages/ui-core/test/stryker-dry-run-settle.ts` is the same hold as UI's, described below.
+`packages/ui-core/test/stryker-dry-run-settle.ts` is the same hold as UI's, described below, and
+`packages/ui-core/stryker.config.json` sets the same 15-minute `dryRunTimeoutMinutes`.
 
 **UI and UI Core, 24 December 2026 (D772).** UI Core checks the whole icon button file once. UI has 51 ranges and 23 groups of whole files. The five moved files use initial estimates from a local UI Core run with four runners. Both packages keep a floor of 90 on the merged score.
 
