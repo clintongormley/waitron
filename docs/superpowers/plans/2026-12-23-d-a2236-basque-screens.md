@@ -250,6 +250,7 @@ with one second left and the last-seen time on a phone.
     - apps/dashboard/src/i18n/domain.test.ts
     - apps/dashboard/src/i18n/alert*.ts
     - apps/dashboard/src/screens/servers-screen.joins.test.ts
+    - apps/dashboard/src/screens/backup-configuration-export.test.ts
     - apps/dashboard/src/screens/backup-screen.test.ts
     - apps/dashboard/src/screens/email-screen.test.ts
     - apps/dashboard/src/screens/box-status-screen.test.ts
