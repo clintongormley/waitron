@@ -37,6 +37,7 @@ before requesting the compressed disk. Stop on a bad release without trying an o
   Test a future extra field with minimum 2 and with 1 (strict refusal). All other document or key errors,
   including oversize, invalid encoding, JSON or version length, give `signature`. Piece 8 adds `kind: "release-checked"`,
   `atMs` and the original `requestId` to the final `{outcome, releaseVersion}`. Stream errors give `unavailable`.
+  Piece 8 handles a rejected disk buffer allocation separately from network retries.
   Piece 8 packages both keys from `deploy/box/release-keys/`.
 - [ ] **Only the checked bytes reach the writer.** On success give piece 8 the signed asset name
   and a one-use `checkDisk(chunks)`. Copy incoming bytes into one private buffer of the signed

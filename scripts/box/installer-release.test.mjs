@@ -1,6 +1,6 @@
 import { Buffer } from "node:buffer";
 import { generateKeyPairSync, sign } from "node:crypto";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { signReleaseList } from "./release-list.mjs";
 import {
   buildInstallerRelease,
@@ -261,6 +261,9 @@ it("reports an old stick even if the signed release adds another image", () => {
   const check = (bytes) =>
     checkInstallerRelease("v1.2.3", bytes, document({ minimumInstaller: 2 }), keys);
   expect(check(list)).toEqual({ outcome: "installer-too-old", releaseVersion: "1.2.3" });
+  expect(check(signed({ ...future, platform: "linux/arm64" }, current.privateKey))).toEqual(
+    refusal,
+  );
   expect(check(signed({ ...future, kind: "offer" }, current.privateKey))).toEqual(refusal);
   expect(check(signed(future, pair().privateKey))).toEqual(refusal);
   expect(checkInstallerRelease("v1.2.3", list, document(), keys)).toEqual(refusal);
@@ -276,4 +279,17 @@ it("stops counting at 2 GiB before hashing the excess", async () => {
   await expect(buildInstallerRelease(release, [{ byteLength: 2 ** 31 }], 1)).rejects.toThrow(
     "Installer disk too large",
   );
+});
+
+it("leaves allocation failure to the caller instead of requesting a network retry", async () => {
+  const { checkDisk } = fixture().check();
+  const failure = new RangeError("disk buffer");
+  const allocate = vi.spyOn(Buffer, "alloc").mockImplementationOnce(() => {
+    throw failure;
+  });
+  try {
+    await expect(checkDisk([])).rejects.toBe(failure);
+  } finally {
+    allocate.mockRestore();
+  }
 });
