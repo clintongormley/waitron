@@ -1,3 +1,4 @@
+import { encodeMasterKeyCode } from "@waitron/shared";
 import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
@@ -180,8 +181,8 @@ it("while the box reads the live backup the page is filled in and Review shows i
     .poll(() => inside<HTMLElement & { loading: boolean }>(locationScreen(app), "review")?.loading)
     .toBe(true);
   const page = locationScreen(app)!;
-  for (const field of FIELDS)
-    expect(inside<HTMLInputElement>(page, field)!.value, field).toBe(BUCKET[field]);
+  expect(page.request?.bucket).toEqual(BUCKET);
+  expect(page.shadowRoot!.querySelector("setup-drive-backups")).not.toBeNull();
   expect(page.fromFile).toMatchObject({ bucket: BUCKET, masterKey: KEY });
   answer(structuredClone(RESTORABLE_PREVIEW));
   await locationCheck(app);
@@ -257,12 +258,12 @@ async function expectStartsAgain(app: SetupApp, cannot: SetupRestoreCheck): Prom
   await expect.poll(() => shown(app)).toBe("role");
   await app.updateComplete;
   await choose("choose-restore-bucket");
-  await expect.poll(() => inside(locationScreen(app), "review")).not.toBeNull();
+  await expect.poll(() => inside(locationScreen(app), "find")).not.toBeNull();
   const page = locationScreen(app)!;
   await page.updateComplete;
   for (const field of FIELDS)
     expect(inside(page, field)!.shadowRoot!.querySelector("input")!.value, field).toBe("");
-  expect(keyShown(page)).toBe("");
+  expect(inside(page, "master-key")).toBeNull();
   expect(page.fromFile).toBeUndefined();
 }
 
@@ -332,8 +333,8 @@ it("a refused Review lands on the live backup's own page, filled in, and Back re
   api.previewBucketRestore.mockRejectedValueOnce({ code: "backup.stream_request_failed" });
   await userEvent.click(inside(check, "use-live")!);
   const page = await refusedLocation(app);
-  for (const field of FIELDS)
-    expect(inside<HTMLInputElement>(page, field)!.value, field).toBe(BUCKET[field]);
+  expect(page.request?.bucket).toEqual(BUCKET);
+  expect(page.shadowRoot!.querySelector("setup-drive-backups")).not.toBeNull();
   expect(keyShown(page)).toBe(KEY);
   expect(await redLine(page)).not.toBe("");
   expect(checkOn(page)).toBeNull();
@@ -348,7 +349,7 @@ it("a Review refused because the old box wrote asks its question there, and the 
   await userEvent.click(inside(check, "use-live")!);
   const page = await refusedLocation(app);
   await expect.poll(() => inside(page, "old-box-heading")).not.toBeNull();
-  expect(inside<HTMLInputElement>(page, "bucket")!.value).toBe(BUCKET.bucket);
+  expect(page.request?.bucket).toEqual(BUCKET);
   await userEvent.click(inside(page, "old-box-gone")!);
   await userEvent.click(inside(page, "review")!);
   const live = await locationCheck(app);
@@ -358,13 +359,12 @@ it("a Review refused because the old box wrote asks its question there, and the 
   await expectFileCheck(app);
 });
 
-it("Back asks only about location details the person changed", async () => {
+it("Back asks only about a master key the person changed", async () => {
   const { app, api, check } = await mountNewer();
   api.previewBucketRestore.mockRejectedValueOnce({ code: "backup.stream_request_failed" });
   await userEvent.click(inside(check, "use-live")!);
   const page = await refusedLocation(app);
-  const region = inside(page, "region")!.shadowRoot!.querySelector("input")!;
-  await userEvent.fill(region, "eu-south-2");
+  await typeMasterKey(page, encodeMasterKeyCode(new Uint8Array(16).fill(7)));
   await page.updateComplete;
   expect(closingAsks()).toBe(true);
   await userEvent.click(inside(page, "back")!);
@@ -375,20 +375,20 @@ it("Back asks only about location details the person changed", async () => {
   await expectFileCheck(app);
 });
 
-it("Back on the check page of changed location details keeps them on their page", async () => {
+it("Back on the check page of a changed master key keeps it on their page", async () => {
   const { app, api, check } = await mountNewer();
   api.previewBucketRestore.mockRejectedValueOnce({ code: "backup.stream_request_failed" });
   await userEvent.click(inside(check, "use-live")!);
   const page = await refusedLocation(app);
-  const region = () => inside(page, "region")!.shadowRoot!.querySelector("input")!;
-  await userEvent.fill(region(), "eu-south-2");
+  const edited = encodeMasterKeyCode(new Uint8Array(16).fill(7));
+  await typeMasterKey(page, edited);
   await userEvent.click(inside(page, "review")!);
   const changed = await locationCheck(app);
   const left = vi.fn();
   app.shadowRoot!.addEventListener("setup-goto", left, { capture: true });
   await userEvent.click(inside(changed, "back")!);
   await expect.poll(() => inside(page, "review")).not.toBeNull();
-  await expect.poll(() => region().value).toBe("eu-south-2");
+  await expect.poll(() => keyShown(page)).toBe(edited);
   expect(left).not.toHaveBeenCalled();
   expect(shown(app)).toBe("restore-bucket");
   await userEvent.click(inside(page, "back")!);
@@ -479,6 +479,19 @@ async function openTypedLocation(app: SetupApp): Promise<SetupRestoreBucketScree
   await page.updateComplete;
   for (const field of FIELDS)
     await userEvent.fill(inside(page, field)!.shadowRoot!.querySelector("input")!, BUCKET[field]);
+  const selected = {
+    kind: "live" as const,
+    prefix: BUCKET.prefix,
+    nodeId: "box",
+    takenAt: WRITTEN,
+  };
+  page.api.findStorageBackups = vi.fn(async () => ({
+    backups: [selected],
+    selected,
+    incomplete: false,
+  }));
+  await userEvent.click(inside(page, "find")!);
+  await expect.poll(() => inside(page, "master-key")).not.toBeNull();
   await typeMasterKey(page, KEY);
   await userEvent.click(inside(page, "review")!);
   return page;

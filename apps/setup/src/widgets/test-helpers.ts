@@ -230,12 +230,37 @@ export const REVIEWED_BUCKET = {
   selectedSourceId: REVIEWED_PREVIEW.sourceId,
 };
 
-export function enterBucket(screen: HTMLElement, bucket = REVIEWED_BUCKET.bucket): void {
+export function enterLocation(screen: HTMLElement, bucket = REVIEWED_BUCKET.bucket): void {
   const root = screen.shadowRoot!;
   for (const [field, value] of Object.entries(bucket))
     root
       .querySelector(`[data-test=${field}]`)!
       .dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
+}
+export async function enterBucket(
+  screen: HTMLElement,
+  bucket = REVIEWED_BUCKET.bucket,
+): Promise<void> {
+  if (screen.shadowRoot!.querySelector("setup-drive-backups")) {
+    screen.shadowRoot!.querySelector<HTMLElement>("[data-test=back]")!.click();
+    await (screen as Updating).updateComplete;
+  }
+  const selected = {
+    kind: "live" as const,
+    prefix: bucket.prefix,
+    nodeId: "saved-box",
+    takenAt: REVIEWED_PREVIEW.createdAt,
+  };
+  const api = (screen as HTMLElement & { api: SetupApi }).api;
+  api.findStorageBackups = vi.fn(async () => ({
+    backups: [selected],
+    selected,
+    incomplete: false,
+  }));
+  enterLocation(screen, bucket);
+  const root = screen.shadowRoot!;
+  root.querySelector<HTMLElement>("[data-test=find]")!.click();
+  await vi.waitFor(() => expect(root.querySelector("wt-master-key-input")).not.toBeNull());
   root
     .querySelector("wt-master-key-input")!
     .dispatchEvent(

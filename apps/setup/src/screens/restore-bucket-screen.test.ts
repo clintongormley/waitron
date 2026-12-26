@@ -6,7 +6,9 @@ import { encodeMasterKeyCode } from "@waitron/shared";
 import {
   cleanupWidgets,
   confirmCheckPage,
+  confirmRestore,
   enterBucket,
+  enterLocation,
   expectRestoreReveals,
   fakeFileRestoreApi,
   RESTORABLE_PREVIEW,
@@ -30,8 +32,11 @@ afterEach(() => {
 type KeyField = HTMLElement & { value: string };
 const q = <T extends HTMLElement>(el: SetupRestoreBucketScreen, selector: string): T | null =>
   el.shadowRoot!.querySelector<T>(selector);
-function fillBucket(el: SetupRestoreBucketScreen, name = REVIEWED_BUCKET.bucket.bucket): void {
-  enterBucket(el, { ...REVIEWED_BUCKET.bucket, bucket: name });
+async function fillBucket(
+  el: SetupRestoreBucketScreen,
+  name = REVIEWED_BUCKET.bucket.bucket,
+): Promise<void> {
+  await enterBucket(el, { ...REVIEWED_BUCKET.bucket, bucket: name });
 }
 /** The screen with every request answered by `fakeFileRestoreApi`, and what it sends. */
 async function mount(props: Partial<SetupRestoreBucketScreen> = {}) {
@@ -48,11 +53,12 @@ async function mount(props: Partial<SetupRestoreBucketScreen> = {}) {
 }
 async function mountFilled(props: Partial<SetupRestoreBucketScreen> = {}) {
   const mounted = await mount(props);
-  fillBucket(mounted.el);
+  await fillBucket(mounted.el);
   await mounted.el.updateComplete;
   return mounted;
 }
-const press = (el: SetupRestoreBucketScreen) => q(el, "[data-test=review]")!.click();
+const press = (el: SetupRestoreBucketScreen) =>
+  q(el, "[data-test=review],[data-test=find]")!.click();
 const checkOf = (el: SetupRestoreBucketScreen) =>
   q(el, "setup-recovery-copy")!.shadowRoot!.querySelector<SetupRestoreCheck>("setup-restore-check");
 const inCheck = <T extends HTMLElement = HTMLElement>(
@@ -116,6 +122,118 @@ function controlOf(el: SetupRestoreBucketScreen, field: "bucket"): HTMLElement {
 }
 
 describe("the backup location's page before", () => {
+  async function readyFile() {
+    const mounted = await mount();
+    const { el, api } = mounted;
+    const selected = {
+      kind: "file" as const,
+      prefix: "restaurant/box/archive",
+      key: "saved",
+      nodeId: "box",
+      takenAt: LAST_WRITE,
+      size: 500,
+    };
+    const find = vi
+      .spyOn(api, "findStorageBackups")
+      .mockResolvedValue({ backups: [selected], selected, incomplete: false });
+    const download = vi
+      .spyOn(api, "downloadStorageBackup")
+      .mockResolvedValue({ downloaded: "chosen" });
+    enterLocation(el);
+    expect(q(el, "wt-master-key-input")).toBeNull();
+    expect(text(q(el, "[data-test=find]"))).toBe("Find backups");
+    q(el, "[data-test=find]")!.click();
+    await vi.waitFor(() => expect(q(el, "setup-drive-backups")).not.toBeNull());
+    expect(find).toHaveBeenCalledWith(REVIEWED_BUCKET.bucket, expect.any(AbortSignal));
+    await typeMasterKey(el, REVIEWED_BUCKET.masterKey);
+    await el.updateComplete;
+    return { ...mounted, download, find, selected };
+  }
+
+  it("Back stops a download and leaves the location ready for a fresh search", async () => {
+    const { el, download, discardStagedRecovery } = await readyFile();
+    let done!: (value: { downloaded: string }) => void;
+    download.mockImplementationOnce(async (_bucket, _file, _signal, progress) => {
+      progress(250, 500);
+      return new Promise((resolve) => {
+        done = resolve;
+      });
+    });
+    press(el);
+    await vi.waitFor(() => expect(text(el.shadowRoot)).toContain("Downloading backup:"));
+    expect(q<WtMasterKeyInput>(el, "wt-master-key-input")!.disabled).toBe(true);
+    q(el, "[data-test=back]")!.click();
+    await el.updateComplete;
+    expect(download.mock.calls[0]![2].aborted).toBe(true);
+    expect(q<HTMLInputElement>(el, "[data-test=prefix]")!.value).toBe(
+      REVIEWED_BUCKET.bucket.prefix,
+    );
+    done({ downloaded: "late" });
+    await vi.waitFor(() => expect(discardStagedRecovery).toHaveBeenCalledWith("late"));
+  });
+
+  it("refreshes the list when a scheduled file disappears", async () => {
+    const { el, download, find } = await readyFile();
+    download.mockRejectedValueOnce({ code: "restore.copy_changed" });
+    press(el);
+    await vi.waitFor(async () =>
+      expect(await bottomOf(el)).toBe("The selected backup is no longer available."),
+    );
+    expect(find).toHaveBeenCalledTimes(2);
+  });
+
+  it("reviews the file’s saved live location and returns to the list", async () => {
+    const { el, previewRestore, previewBucketRestore, download } = await readyFile();
+    const bucket = { ...REVIEWED_BUCKET.bucket, prefix: "different/live" };
+    previewRestore.mockResolvedValueOnce({
+      ...RESTORABLE_PREVIEW,
+      liveLocation: { bucket, writtenAt: LAST_WRITE },
+    });
+    press(el);
+    await checkShown(el);
+    inCheck(el, "[data-test=use-live]")!.click();
+    await vi.waitFor(() =>
+      expect(previewBucketRestore).toHaveBeenCalledWith(
+        { bucket, masterKey: REVIEWED_BUCKET.masterKey },
+        false,
+      ),
+    );
+    await checkShown(el);
+    inCheck(el, "[data-test=back]")!.click();
+    await vi.waitFor(() => expect(q(el, "setup-drive-backups")).not.toBeNull());
+    expect(q<KeyField>(el, "wt-master-key-input")!.value).toBe(REVIEWED_BUCKET.masterKey);
+    press(el);
+    await checkShown(el);
+    expect(download).toHaveBeenCalledTimes(2);
+  });
+
+  it("Find backups then Review backup opens the selected scheduled file", async () => {
+    const { el, download, selected, previewRestore, previewBucketRestore, host } =
+      await readyFile();
+    const sent = vi.fn();
+    host.addEventListener("restore-requested", sent);
+    press(el);
+    await checkShown(el);
+    expect(download).toHaveBeenCalledWith(
+      REVIEWED_BUCKET.bucket,
+      selected,
+      expect.any(AbortSignal),
+      expect.any(Function),
+    );
+    expect(previewRestore).toHaveBeenCalledWith(
+      { downloaded: "chosen" },
+      REVIEWED_BUCKET.masterKey,
+    );
+    expect(previewBucketRestore).not.toHaveBeenCalled();
+    await confirmRestore(checkOf(el)!);
+    await vi.waitFor(() => expect(sent).toHaveBeenCalledOnce());
+    expect(sent.mock.calls[0]![0].detail.request).toMatchObject({
+      file: { downloaded: "chosen" },
+      masterKey: REVIEWED_BUCKET.masterKey,
+      selectedSourceId: RESTORABLE_PREVIEW.sourceId,
+    });
+  });
+
   it("has the details, the master key, Back and a filled Review backup, and no tick", async () => {
     const { el } = await mountFilled();
     expect(el.shadowRoot!.querySelectorAll("input[type=checkbox]")).toHaveLength(0);
@@ -141,26 +259,26 @@ describe("the backup location's page before", () => {
     await el.updateComplete;
     expect(previewBucketRestore).not.toHaveBeenCalled();
     expect(sent).toEqual([]);
-    expect(await bottomOf(el)).toBe("5 fields are not valid.");
-    expect(q<WtMasterKeyInput>(el, "wt-master-key-input")!.error).toBe("Enter the master key.");
-    expect(el.shadowRoot!.querySelectorAll("[required]")).toHaveLength(5);
+    expect(await bottomOf(el)).toBe("4 fields are not valid.");
+    expect(q(el, "wt-master-key-input")).toBeNull();
+    expect(el.shadowRoot!.querySelectorAll("[required]")).toHaveLength(4);
     expect(fieldMessages(el)).toEqual(
       Array<string>(4).fill("The backup location details are incomplete or invalid."),
     );
-    expect(q<WtButton>(el, "[data-test=review]")!.disabled).toBe(true);
+    expect(q<WtButton>(el, "[data-test=find]")!.disabled).toBe(true);
     await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=bucket]")));
   });
 
-  it("gives Review backup back when the entries it marked are discarded", async () => {
+  it("gives Find backups back when the entries it marked are discarded", async () => {
     const { el, discard } = await mountWithLeave<SetupRestoreBucketScreen>(
       "setup-restore-bucket-screen",
       {},
     );
-    fillBucket(el, " ");
+    enterLocation(el, { ...REVIEWED_BUCKET.bucket, bucket: " " });
     await el.updateComplete;
     press(el);
     await el.updateComplete;
-    const review = q<WtButton>(el, "[data-test=review]")!;
+    const review = q<WtButton>(el, "[data-test=find]")!;
     expect(review.disabled).toBe(true);
     await discard();
     await vi.waitFor(async () => expect(await bottomOf(el)).toBe(""));
@@ -171,15 +289,15 @@ describe("the backup location's page before", () => {
     const { el } = await mount();
     press(el);
     await el.updateComplete;
-    fillBucket(el);
+    enterLocation(el);
     await el.updateComplete;
     expect(fieldMessages(el)).toEqual([]);
     expect(await bottomOf(el)).toBe("");
-    expect(q<WtButton>(el, "[data-test=review]")!.disabled).toBe(false);
-    fillBucket(el, " ");
+    expect(q<WtButton>(el, "[data-test=find]")!.disabled).toBe(false);
+    enterLocation(el, { ...REVIEWED_BUCKET.bucket, bucket: " " });
     await el.updateComplete;
     expect(fieldMessages(el)).toEqual(["The backup location details are incomplete or invalid."]);
-    expect(q<WtButton>(el, "[data-test=review]")!.disabled).toBe(true);
+    expect(q<WtButton>(el, "[data-test=find]")!.disabled).toBe(true);
   });
 
   it("steps back to the role screen", async () => {
@@ -228,36 +346,39 @@ describe("the backup location's page before", () => {
     );
   });
 
-  it("offers the folders the box found, and reviews the one chosen", async () => {
-    const { el, previewBucketRestore } = await mountFilled();
-    previewBucketRestore.mockRejectedValueOnce({
-      code: "restore.stream_folder_required",
-      params: { folders: ["restaurant/old", "restaurant/new"] },
+  it("reviews the exact live folder chosen from several backups", async () => {
+    const { el, api, previewBucketRestore } = await mount();
+    const backups = ["restaurant/old", "restaurant/new"].map((prefix) => ({
+      kind: "live" as const,
+      prefix,
+      nodeId: prefix,
+      takenAt: LAST_WRITE,
+    }));
+    vi.spyOn(api, "findStorageBackups").mockResolvedValue({
+      backups,
+      incomplete: false,
+      selected: undefined,
     });
+    enterLocation(el);
     press(el);
-    const choice = () => q(el, "[data-test=folder-choice]");
-    await vi.waitFor(() => expect(choice()).not.toBeNull());
-    expect(fieldMessages(el)).toEqual(["This folder holds several copies."]);
-    expect(await bottomOf(el)).toBe("1 field is not valid.");
+    await vi.waitFor(() => expect(q(el, "setup-drive-backups")).not.toBeNull());
     expect(q<WtButton>(el, "[data-test=review]")!.disabled).toBe(true);
-    press(el);
-    await el.updateComplete;
-    expect(previewBucketRestore).toHaveBeenCalledOnce();
-    choice()!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "restaurant/new" } }));
+    q(el, "setup-drive-backups")!
+      .shadowRoot!.querySelectorAll<HTMLInputElement>("input")[1]!
+      .click();
+    await typeMasterKey(el, REVIEWED_BUCKET.masterKey);
     await el.updateComplete;
     press(el);
     await checkShown(el);
-    expect(previewBucketRestore.mock.calls[1]![0].bucket.prefix).toBe("restaurant/new");
+    expect(previewBucketRestore.mock.calls[0]![0].bucket.prefix).toBe("restaurant/new");
   });
 
-  it("drops the folder message once another Review is refused for something else", async () => {
-    const { el, previewBucketRestore } = await mountFilled();
-    previewBucketRestore
-      .mockRejectedValueOnce({
-        code: "restore.stream_folder_required",
-        params: { folders: [] },
-      })
-      .mockRejectedValueOnce({ code: "restore.connection_interrupted" });
+  it("drops the exact folder message when the next search finds no backups", async () => {
+    const { el, api } = await mount();
+    vi.spyOn(api, "findStorageBackups")
+      .mockRejectedValueOnce({ code: "restore.stream_folder_required" })
+      .mockResolvedValueOnce({ backups: [], incomplete: false, selected: undefined });
+    enterLocation(el);
     press(el);
     await vi.waitFor(() =>
       expect(fieldMessages(el)).toEqual([
@@ -266,18 +387,12 @@ describe("the backup location's page before", () => {
     );
     press(el);
     await vi.waitFor(async () =>
-      expect(await bottomOf(el)).toBe("The connection to the box dropped before it finished."),
+      expect(await bottomOf(el)).toBe("No backups were found at this location."),
     );
     expect(fieldMessages(el)).toEqual([]);
   });
 
-  it.each([
-    [
-      "restore.stream_only_backup_files",
-      "This location holds backup files, not a continuous copy.",
-    ],
-    ["restore.stream_pointer_missing", "No copy was found at this location."],
-  ])(
+  it.each([["restore.stream_pointer_missing", "No copy was found at this location."]])(
     "says above Review backup why the location has no copy to review (%s)",
     async (code, words) => {
       const { el, previewBucketRestore } = await mountFilled();
@@ -292,14 +407,15 @@ describe("the backup location's page before", () => {
   it("shows the server's refusal above Review backup until the next press", async () => {
     const { el } = await mount({ errorMessage: "No copy was found here." });
     expect(await bottomOf(el)).toBe("No copy was found here.");
-    expect(q<WtButton>(el, "[data-test=review]")!.disabled).toBe(false);
+    expect(q<WtButton>(el, "[data-test=find]")!.disabled).toBe(false);
     press(el);
     await el.updateComplete;
-    expect(await bottomOf(el)).toBe("5 fields are not valid.");
+    expect(await bottomOf(el)).toBe("4 fields are not valid.");
   });
 
   it("switches language live, keeping the bucket already entered", async () => {
     const { el } = await mountFilled();
+    q(el, "[data-test=back]")!.click();
     setLocale("es-ES");
     await el.updateComplete;
     expect(text(q(el, "h1"))).toBe("Restaurar desde mi ubicación de la copia de seguridad");
@@ -328,8 +444,8 @@ describe("the backup location's page before", () => {
         "Los datos de la ubicación de la copia de seguridad están incompletos o no son válidos.",
       ),
     );
-    expect(q<WtMasterKeyInput>(el, "wt-master-key-input")!.attempted).toBe(true);
-    expect(await bottomOf(el)).toBe("5 campos no son válidos.");
+    expect(q(el, "wt-master-key-input")).toBeNull();
+    expect(await bottomOf(el)).toBe("4 campos no son válidos.");
   });
 });
 
@@ -414,10 +530,7 @@ describe("the old-box question on the page before", () => {
       await answer(el);
       if (changed === "master key")
         await typeMasterKey(el, encodeMasterKeyCode(new Uint8Array(16).fill(5)));
-      else
-        q(el, `[data-test=${changed}]`)!.dispatchEvent(
-          new CustomEvent("wt-change", { detail: { value: "another" } }),
-        );
+      else await enterBucket(el, { ...REVIEWED_BUCKET.bucket, [changed]: "another" });
       await el.updateComplete;
       expect(q(el, "[data-test=old-box-heading]")).toBeNull();
       await confirmCheckPage(el);
@@ -431,9 +544,9 @@ describe("the old-box question on the page before", () => {
   it("asks again, unanswered, when the bucket is changed and then changed back", async () => {
     const { el, previewBucketRestore } = await mountAsked();
     await answer(el);
-    fillBucket(el, "second");
+    await fillBucket(el, "second");
     await el.updateComplete;
-    fillBucket(el);
+    await fillBucket(el);
     await el.updateComplete;
     previewBucketRestore.mockRejectedValueOnce(LIVE);
     press(el);
@@ -528,9 +641,7 @@ describe("the backup location's check page", () => {
     await vi.waitFor(() => expect(q(el, "[data-test=review]")).not.toBeNull());
     await el.updateComplete;
     expect(left).not.toHaveBeenCalled();
-    expect(q<HTMLInputElement>(el, "[data-test=bucket]")!.value).toBe(
-      REVIEWED_BUCKET.bucket.bucket,
-    );
+    expect(q(el, "setup-drive-backups")).not.toBeNull();
     expect(q<KeyField>(el, "wt-master-key-input")!.value).toBe(REVIEWED_BUCKET.masterKey);
     await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=review]")));
     press(el);
@@ -583,9 +694,7 @@ describe("the backup location's check page", () => {
     expect(checkOf(el)).toBeNull();
     expect(previewBucketRestore).toHaveBeenCalledOnce();
     expect(sent).toEqual([]);
-    expect(q<HTMLInputElement>(el, "[data-test=bucket]")!.value).toBe(
-      REVIEWED_BUCKET.bucket.bucket,
-    );
+    expect(q(el, "setup-drive-backups")).not.toBeNull();
     press(el);
     const check = await checkShown(el);
     expect(await bottomIn(check)).toBe("");
@@ -645,7 +754,7 @@ describe("a refused send back on the location's page", () => {
       request: REQUEST,
       errorMessage: "No copy was found here.",
     });
-    expect(q<HTMLInputElement>(el, "[data-test=bucket]")!.value).toBe(REQUEST.bucket.bucket);
+    expect(q(el, "setup-drive-backups")).not.toBeNull();
     await vi.waitFor(() =>
       expect(q<KeyField>(el, "wt-master-key-input")!.value).toBe(REQUEST.masterKey),
     );
@@ -706,8 +815,8 @@ describe("a refused send back on the location's page", () => {
     expect(fieldMessages(el)).toEqual([REFUSAL]);
     expect(controlOf(el, "bucket").getAttribute("aria-invalid")).toBe("true");
     expect(await bottomOf(el)).toBe("1 field is not valid.");
-    expect(q<WtButton>(el, "[data-test=review]")!.disabled).toBe(false);
-    fillBucket(el, "def");
+    expect(q<WtButton>(el, "[data-test=find]")!.disabled).toBe(false);
+    enterLocation(el, { ...REVIEWED_BUCKET.bucket, bucket: "def" });
     await el.updateComplete;
     expect(fieldMessages(el)).toEqual([]);
     expect(await bottomOf(el)).toBe("");
@@ -718,6 +827,7 @@ describe("a refused send back on the location's page", () => {
 
   it("drops a field's refusal on the next press, which reviews again", async () => {
     const { el } = await mount({ request: REQUEST, errorMessage: REFUSAL, invalidField: "bucket" });
+    await fillBucket(el);
     press(el);
     const check = await checkShown(el);
     expect(await bottomIn(check)).toBe("");
@@ -733,7 +843,7 @@ describe("a refused send back on the location's page", () => {
     press(el);
     await el.updateComplete;
     const pressed = fieldMessages(el);
-    expect(await bottomOf(el)).toBe("5 fields are not valid.");
+    expect(await bottomOf(el)).toBe("4 fields are not valid.");
     el.invalidField = "bucket";
     await el.updateComplete;
     expect(fieldMessages(el)).toEqual(pressed);
@@ -752,13 +862,13 @@ describe("a refused send back on the location's page", () => {
       expect(fieldMessages(el)).toEqual([NOT_ACCEPTED]);
       expect(q(el, "[data-test=old-box-gone]")!.getAttribute("aria-invalid")).toBe("true");
       if (change === "tick") await answer(el);
-      else fillBucket(el, "def");
+      else await fillBucket(el, "def");
       await el.updateComplete;
       expect(q(el, "[data-test=old-box-gone]") === null).toBe(change === "bucket");
       expect(fieldMessages(el)).toEqual([]);
       expect(await bottomOf(el)).toBe("");
       expect(q(el, "[aria-invalid=true]")).toBeNull();
-      expect(controlOf(el, "bucket").getAttribute("aria-invalid")).toBe("false");
+      expect(q(el, "setup-drive-backups")).not.toBeNull();
     }
   });
 
@@ -769,7 +879,7 @@ describe("a refused send back on the location's page", () => {
       invalidField: "oldBoxGone",
     });
     expect(await bottomOf(el)).toBe(NOT_ACCEPTED);
-    fillBucket(el, "def");
+    await fillBucket(el, "def");
     await el.updateComplete;
     expect(await bottomOf(el)).toBe("");
     expect(q(el, "[aria-invalid=true]")).toBeNull();

@@ -1147,7 +1147,7 @@ async function mountLocationRestore() {
   await app.updateComplete;
   const form = locationScreen(app)!;
   await form.updateComplete;
-  enterBucket(form);
+  await enterBucket(form);
   await form.updateComplete;
   return { app, form, api };
 }

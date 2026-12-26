@@ -1,3 +1,7 @@
+import "../widgets/drive-backups.js";
+import { formatBytes } from "@waitron/shared";
+import { currentLocale, format } from "../i18n/t.js";
+import type { StorageBackup } from "../api/restore-storage.js";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -13,7 +17,7 @@ import {
   type WtMasterKeyInput,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
-import "@waitron/ui/src/components/wt-combobox.js";
+
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-master-key-input.js";
 import { MAX_PACK_PDF } from "@waitron/recovery-pack/src/pack-file.js";
@@ -23,6 +27,7 @@ import { actionsStyles, errorStyles, fieldStyles } from "../form-styles.js";
 import {
   type KeptBucketRestoreRequest,
   dispatchBucketRestoreRequested,
+  dispatchRestoreRequested,
   dispatchSetupGoto,
 } from "../events.js";
 import {
@@ -111,6 +116,82 @@ export class SetupRestoreBucketScreen extends LitElement {
   /** The backup file's page filled this one in, and Back returns there. */
   @property({ attribute: false }) fromFile?: BucketCopy;
   @state() private bucket: RecoveryBucket = initialBucket;
+  @state() private results?: Awaited<ReturnType<SetupApi["findStorageBackups"]>>;
+  @state() private search?: AbortController;
+  @state() private progress?: { done: number; size: number };
+  @state() private searchError?:
+    | "restore_bucket.gone"
+    | "restore.drive.list_failed"
+    | "restore_bucket.empty"
+    | "shell.bucket.request_failed";
+  private reviewBucket?: RecoveryBucket;
+
+  #previous?: typeof this.results;
+
+  #showLive(bucket: RecoveryBucket, takenAt: string | null) {
+    const selected = { kind: "live" as const, prefix: bucket.prefix ?? "", nodeId: "", takenAt };
+    this.results = { backups: [selected], selected, incomplete: false };
+    this.reviewBucket = bucket;
+  }
+
+  #returnToFiles() {
+    if (!this.#previous) return false;
+    this.results = this.#previous;
+    this.#previous = undefined;
+    this.#choose(this.results.selected);
+    return true;
+  }
+
+  #choose(selected?: StorageBackup) {
+    this.results = { ...this.results!, selected };
+    this.reviewBucket =
+      selected?.kind === "live" ? { ...this.bucket, prefix: selected.prefix } : undefined;
+    this.#setQuestion();
+    this.previewField = undefined;
+    this.previewKeyName = undefined;
+    this.#return.edited();
+  }
+
+  async #find(refresh = false) {
+    this.feedback.press("refusal");
+    if (requiredBucketFields.some((field) => this.#missing(field))) {
+      await this.feedback.focus(this.shadowRoot!);
+      return;
+    }
+    const search = (this.search = new AbortController());
+    this.searchError = refresh ? "restore_bucket.gone" : undefined;
+    this.previewField = undefined;
+    this.folderRequired = false;
+    try {
+      const result = await this.api.findStorageBackups(this.bucket, search.signal);
+      if (search.signal.aborted) return;
+      if (!result.backups.length) {
+        this.results = undefined;
+        this.masterKey = "";
+        if (!refresh) this.searchError = "restore_bucket.empty";
+        return;
+      }
+      this.feedback.attempted = false;
+      this.results = result;
+      this.#choose(result.selected);
+    } catch (error) {
+      if (search.signal.aborted) return;
+      if ((error as ApiError)?.code === "restore.stream_folder_required")
+        this.folderRequired = true;
+      else {
+        const cause = error as ApiError;
+        this.previewField = bucketFields.find((field) => field === cause?.params?.field);
+        if (!this.previewField)
+          this.searchError =
+            cause?.code === "backup.stream_request_failed"
+              ? "shell.bucket.request_failed"
+              : "restore.drive.list_failed";
+      }
+    } finally {
+      if (this.search === search) this.search = undefined;
+    }
+  }
+
   @state() private masterKey = "";
   /** What Review was refused for: this page asks its question while set. */
   @state() private asked?: OldBoxLive;
@@ -125,7 +206,7 @@ export class SetupRestoreBucketScreen extends LitElement {
 
   @state() private previewField?: BucketLocationField | "masterKey";
   @state() private previewKeyName?: string | null;
-  @state() private folders?: string[];
+  @state() private folderRequired = false;
   private readonly feedback = new FormFeedback(this);
   readonly #oldBoxPrompt = new OldBoxPrompt();
   readonly #return = new RestoreReturn(this, {
@@ -146,6 +227,7 @@ export class SetupRestoreBucketScreen extends LitElement {
   }
 
   override disconnectedCallback(): void {
+    this.search?.abort();
     this.#scope?.dispose();
     this.#scope = undefined;
     super.disconnectedCallback();
@@ -166,7 +248,7 @@ export class SetupRestoreBucketScreen extends LitElement {
           ?.fill(this.masterKey, { openedWith: true });
         this.#setQuestion();
         this.feedback.attempted = false;
-        this.folders = undefined;
+        this.folderRequired = false;
         this.requestUpdate();
       },
     });
@@ -187,6 +269,8 @@ export class SetupRestoreBucketScreen extends LitElement {
     if (changed.has("request") && this.request !== undefined) {
       this.bucket = this.request.bucket;
       this.masterKey = this.request.masterKey;
+      if (!bucketFields.some((field) => field === this.invalidField))
+        this.#showLive(this.bucket, this.liveSince ?? null);
       this.asked = this.answered;
       this.#answeredSourceId = this.asked && this.request.selectedSourceId;
       this.oldBoxGone = this.asked !== undefined && this.request.oldBoxGone;
@@ -258,7 +342,7 @@ export class SetupRestoreBucketScreen extends LitElement {
     if (field === "masterKey" || bucketFields.some((name) => name === field)) {
       this.#scope?.changed();
       this.#return.edited();
-      this.folders = undefined;
+      this.folderRequired = false;
       this.#setQuestion();
       if (this.invalidField === "oldBoxGone") this.feedback.dismiss("field");
     }
@@ -294,7 +378,6 @@ export class SetupRestoreBucketScreen extends LitElement {
     return (
       requiredBucketFields.some((field) => this.#missing(field)) ||
       this.masterKey === "" ||
-      Boolean(this.folders?.length) ||
       this.#oldBoxMarked
     );
   }
@@ -302,27 +385,66 @@ export class SetupRestoreBucketScreen extends LitElement {
   #review(): void {
     this.feedback.press("refusal");
     this.#oldBoxPrompt.press();
-    if (this.#incomplete()) {
+    if (this.search || this.#incomplete()) {
       void this.feedback.focus(this.shadowRoot!).then(() => revealUnansweredTick(this.shadowRoot!));
       return;
     }
-    this.folders = undefined;
-    void this.#return.copy?.review({ skipLiveCheck: this.#skipsLiveCheck });
+    this.folderRequired = false;
+    const selected = this.results?.selected;
+    if (!selected) return;
+    this.searchError = undefined;
+    this.progress = undefined;
+    void this.#return.copy?.review(
+      selected.kind === "file"
+        ? {
+            download: {
+              bucket: this.bucket,
+              selected,
+              progress: (done, size) => {
+                this.progress = { done, size };
+              },
+            },
+          }
+        : { skipLiveCheck: this.#skipsLiveCheck },
+    );
   }
 
   #back(): void {
+    this.search?.abort();
+    this.searchError = undefined;
+    if (this.results && !this.fromFile) {
+      this.#return.copy?.back();
+      if (this.#returnToFiles()) return;
+      this.results = undefined;
+      this.reviewBucket = undefined;
+      this.masterKey = "";
+      this.#edited("masterKey");
+      this.feedback.attempted = false;
+      return;
+    }
     dispatchSetupGoto(this, this.fromFile === undefined ? "role" : "restore");
   }
 
   #confirmed({ credentials, oldBoxGone }: RestoreCheckConfirmedDetail): void {
     const { preview } = this.#return;
     if (preview === undefined) return;
+    const file = this.#return.copy?.downloadedFile;
+    if (file)
+      return dispatchRestoreRequested(this, {
+        ...credentials,
+        file,
+        masterKey: this.masterKey,
+        selectedSourceId: preview.sourceId,
+        oldBoxGone,
+      });
+    if (!this.reviewBucket) return;
     const answered = this.#answeredOldBox;
     dispatchBucketRestoreRequested(
       this,
       {
         ...credentials,
-        ...this.#form(),
+        bucket: this.reviewBucket,
+        masterKey: this.masterKey,
         selectedSourceId: preview.sourceId,
         oldBoxGone: oldBoxGone || answered,
         venueConfirmed: preview.taxpayer.taxId || null,
@@ -332,12 +454,8 @@ export class SetupRestoreBucketScreen extends LitElement {
   }
 
   #bucketFieldError(field: BucketLocationField, refused: BucketField | undefined) {
-    return field === "prefix" && this.folders !== undefined
-      ? t(
-          this.folders.length === 0
-            ? "restore_bucket.folder_required"
-            : "restore_bucket.choose_folder",
-        )
+    return field === "prefix" && this.folderRequired
+      ? t("restore_bucket.folder_required")
       : refused === field
         ? this.errorMessage
         : this.previewField === field || (this.feedback.attempted && this.#missing(field))
@@ -346,18 +464,6 @@ export class SetupRestoreBucketScreen extends LitElement {
   }
 
   #renderBucketField(field: BucketLocationField, error: string | undefined) {
-    if (field === "prefix" && this.folders?.length) {
-      return html`<wt-combobox
-        class="field"
-        name="bucket-folder"
-        data-test="folder-choice"
-        required
-        label=${t("restore_bucket.field.prefix")}
-        error=${error ?? ""}
-        .options=${this.folders.map((value) => ({ value, label: value }))}
-        @wt-change=${(event: CustomEvent<{ value: string }>) => this.#bucketChanged(field, event)}
-      ></wt-combobox>`;
-    }
     return html`<wt-input
       class="field"
       name=${field}
@@ -366,6 +472,7 @@ export class SetupRestoreBucketScreen extends LitElement {
       type=${field === "secretAccessKey" ? "password" : "text"}
       .passwordVisibility=${field === "secretAccessKey" ? { ...passwordVisibility(), show: t("restore_bucket.show_secret"), hide: t("restore_bucket.hide_secret") } : undefined}
       ?required=${requiredBucketFields.some((name) => name === field)}
+      ?disabled=${!!this.search}
       autocomplete="off"
       autocapitalize="none"
       .spellcheck=${false}
@@ -394,61 +501,84 @@ export class SetupRestoreBucketScreen extends LitElement {
     );
     const marked = [
       ...fieldErrors.values(),
-      keyError,
+      this.results && keyError,
       refused === "oldBoxGone" || this.#oldBoxMarked,
     ].filter(Boolean).length;
     const refusal = refused === undefined ? (shownRefusal ?? null) : null;
     const bottom = bottomMessage(
-      refusal,
+      this.searchError ? t(this.searchError) : refusal,
       // The field the review's refusal names says it.
-      this.previewField === undefined && this.folders === undefined
+      this.previewField === undefined && !this.folderRequired
         ? this.#return.reviewRefusal(refusal)
         : null,
       invalidFieldsMessage(marked),
     );
     const pageBefore = html`
       <h1>${t("restore_bucket.heading")}</h1>
-      ${bucketFields.map((field) => this.#renderBucketField(field, fieldErrors.get(field)))}
-      <wt-master-key-input
-        class="field"
-        data-test="master-key"
-        required
-        .draftParent=${this}
-        .copy=${masterKeyFieldWords()}
-        .readPack=${loadRecoveryPackReader}
-        .maxPdfBytes=${MAX_PACK_PDF}
-        .attempted=${this.feedback.attempted}
-        .error=${keyError ?? ""}
-        @wt-change=${(event: CustomEvent<MasterKeyChangeDetail>) => {
-          event.stopPropagation();
-          if (this.#return.emptiedByCheckPage(event)) return;
-          this.masterKey = event.detail.masterKey ?? "";
-          this.#edited("masterKey");
-        }}
-      ></wt-master-key-input>
-      ${oldBoxQuestion({
-        liveSince: this.asked?.liveSince,
-        liveUnknown: this.asked?.liveUnknown ?? false,
-        checked: this.oldBoxGone,
-        invalid: this.#oldBoxMarked,
-        refusal: refused === "oldBoxGone" ? this.errorMessage : undefined,
-        onChange: (checked) => {
-          this.oldBoxGone = checked;
-          this.#edited("oldBoxGone");
-        },
-      })}
+      ${
+        !this.results
+          ? bucketFields.map((field) => this.#renderBucketField(field, fieldErrors.get(field)))
+          : html`
+              <setup-drive-backups
+                .storage=${{ ...this.results, choose: (row: StorageBackup) => this.#choose(row) }}
+                .disabled=${this.#return.reviewing || !!this.search}
+                required
+              ></setup-drive-backups>
+              <wt-master-key-input
+                class="field"
+                data-test="master-key"
+                required
+                .disabled=${this.#return.reviewing || !!this.search}
+                .draftParent=${this}
+                .copy=${masterKeyFieldWords()}
+                .readPack=${loadRecoveryPackReader}
+                .maxPdfBytes=${MAX_PACK_PDF}
+                .attempted=${this.feedback.attempted}
+                .error=${keyError ?? ""}
+                @wt-change=${(event: CustomEvent<MasterKeyChangeDetail>) => {
+                  event.stopPropagation();
+                  if (this.#return.emptiedByCheckPage(event)) return;
+                  this.masterKey = event.detail.masterKey ?? "";
+                  this.#edited("masterKey");
+                }}
+              ></wt-master-key-input>
+              ${oldBoxQuestion({
+                liveSince: this.asked?.liveSince,
+                liveUnknown: this.asked?.liveUnknown ?? false,
+                checked: this.oldBoxGone,
+                invalid: this.#oldBoxMarked,
+                refusal: refused === "oldBoxGone" ? this.errorMessage : undefined,
+                onChange: (checked) => {
+                  this.oldBoxGone = checked;
+                  this.#edited("oldBoxGone");
+                },
+              })}
+            `
+      }
+      ${this.#return.reviewing ? html`<p role="status">${this.progress ? format("restore_bucket.progress", { done: formatBytes(this.progress.done, currentLocale()), size: formatBytes(this.progress.size, currentLocale()) }) : t("restore_bucket.downloading")}</p>` : nothing}
       <wt-form-actions .error=${bottom}>
         <wt-button variant="ghost" slot="cancel" data-test="back" @click=${() => this.#back()}
           >${t("restore_bucket.back")}</wt-button
         >
-        <wt-button
-          variant="primary"
-          data-test="review"
-          ?disabled=${this.feedback.attempted && this.#incomplete()}
-          ?loading=${this.#return.reviewing}
-          @click=${() => this.#review()}
-          >${t("restore.preview_action")}</wt-button
-        >
+        ${
+          !this.results
+            ? html`<wt-button
+                variant="primary"
+                data-test="find"
+                ?loading=${!!this.search}
+                ?disabled=${this.feedback.attempted && requiredBucketFields.some((field) => this.#missing(field))}
+                @click=${() => void this.#find()}
+                >${t("restore_bucket.find")}</wt-button
+              >`
+            : html`<wt-button
+                variant="primary"
+                data-test="review"
+                ?disabled=${!this.results.selected || (this.feedback.attempted && this.#incomplete())}
+                ?loading=${this.#return.reviewing}
+                @click=${() => this.#review()}
+                >${t("restore.preview_action")}</wt-button
+              > `
+        }
       </wt-form-actions>
     `;
     return html`
@@ -464,7 +594,8 @@ export class SetupRestoreBucketScreen extends LitElement {
         .refusedSourceId=${this.request?.selectedSourceId}
         .api=${this.api}
         .boxAddress=${this.boxAddress}
-        .bucket=${this.bucket}
+        .bucket=${this.reviewBucket}
+        .selectionId=${this.results?.selected?.kind === "file" ? this.results.selected.key : undefined}
         .masterKey=${this.masterKey}
         .oldBoxGone=${this.#answeredOldBox}
         .answeredLastWriteAt=${this.asked?.liveSince}
@@ -479,7 +610,16 @@ export class SetupRestoreBucketScreen extends LitElement {
           }
           this.#return.announced(event);
         }}
+        @use-live-backup=${() => {
+          const live = this.#return.preview?.liveLocation;
+          if (!live?.bucket) return;
+          this.#previous = this.results;
+          this.#return.copy?.back();
+          this.#showLive(live.bucket, live.writtenAt);
+          this.#return.arrive(true);
+        }}
         @restore-check-back=${() => {
+          this.#returnToFiles();
           // Location details the person changed stay on this page, where Back asks about them.
           if (this.fromFile !== undefined && !this.#scope?.isDirty()) this.#back();
         }}
@@ -490,17 +630,23 @@ export class SetupRestoreBucketScreen extends LitElement {
         @preview-refusal=${(event: CustomEvent<{ cause?: ApiError; field?: string }>) => {
           event.stopPropagation();
           const { cause, field } = event.detail;
+          if (!this.results && !cause) return;
+          if (cause?.code === "restore.copy_changed" && this.results?.selected?.kind === "file") {
+            void this.#find(true);
+            return;
+          }
           this.previewKeyName =
             field === "masterKey" ? refusedKeyName(cause, Boolean(this.masterKey)) : undefined;
           this.previewField =
             field === "masterKey" ? field : bucketFields.find((name) => name === field);
           if (
-            cause?.code === "restore.stream_folder_required" &&
-            Array.isArray(cause.params?.folders)
+            cause?.code === "restore.stream_folder_required" ||
+            (this.previewField && this.previewField !== "masterKey")
           ) {
-            this.folders = cause.params.folders.filter(
-              (folder): folder is string => typeof folder === "string",
-            );
+            this.results = undefined;
+            this.reviewBucket = undefined;
+            this.masterKey = "";
+            this.folderRequired = cause?.code === "restore.stream_folder_required";
           }
           const live = oldBoxLiveAnswer(cause);
           if (live !== undefined || cause?.code === "restore.copy_changed") this.#setQuestion(live);

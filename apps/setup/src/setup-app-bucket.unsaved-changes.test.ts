@@ -70,7 +70,7 @@ function unload() {
   return event.defaultPrevented;
 }
 async function fill(form: SetupRestoreBucketScreen) {
-  enterBucket(form, { ...REVIEWED_BUCKET.bucket, prefix: "restaurant/new-folder" });
+  await enterBucket(form, { ...REVIEWED_BUCKET.bucket, prefix: "restaurant/new-folder" });
   await form.updateComplete;
 }
 
@@ -133,6 +133,8 @@ describe("setup bucket restore unsaved changes", () => {
     expect(tick.checked).toBe(true);
     await form.updateComplete;
     expect(unload()).toBe(false);
+    back(form);
+    await form.updateComplete;
     back(form);
     await expect.poll(() => screen(el)).toBe("role");
     expect(warning(el).open).toBe(false);
@@ -225,6 +227,8 @@ describe("setup bucket restore unsaved changes", () => {
     await returned.updateComplete;
     expect(unload()).toBe(true);
     back(returned);
+    await returned.updateComplete;
+    back(returned);
     await expect.poll(() => warning(el).open).toBe(true);
     await choose(el, "keep");
     expect(folder(returned).value).toBe("restaurant/new-folder");
@@ -232,7 +236,7 @@ describe("setup bucket restore unsaved changes", () => {
   it("invalid submission retains typed folder", async () => {
     const { el, form, api } = await mount();
     await edit(form);
-    q(form, "[data-test=review]").click();
+    q(form, "[data-test=find]").click();
     await form.updateComplete;
     expect(api.restoreFromBucket).not.toHaveBeenCalled();
     back(form);
@@ -260,6 +264,8 @@ describe("setup bucket restore unsaved changes", () => {
     expect(unload()).toBe(false);
     host.append(el);
     await el.updateComplete;
+    back(form);
+    await form.updateComplete;
     expect(folder(form).value).toBe("restaurant/new-folder");
     expect(unload()).toBe(true);
   });
@@ -317,6 +323,8 @@ describe("setup bucket restore unsaved changes", () => {
         ).toBe(retained);
         if (lifetime === "departed") {
           expect((retained as SetupRestoreBucketScreen).request).toBeUndefined();
+          back(retained as SetupRestoreBucketScreen);
+          await (retained as SetupRestoreBucketScreen).updateComplete;
           expect(folder(retained as SetupRestoreBucketScreen).value).toBe("restaurant/new-folder");
         }
         if (lifetime === "superseded") {
