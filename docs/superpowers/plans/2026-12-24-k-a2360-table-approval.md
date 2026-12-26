@@ -142,24 +142,31 @@ files:
 
 ## PR 2b · Waiting orders on the guest’s phone
 
-Estimate 300 product and 250 test lines. This needs PR 1 and the Cloud contract, independently of A2373.
+The watcher cleared up to 480 product and 460 test lines on 26 Dec at 02:01. This needs PR 1 and the Cloud contract, independently of A2373.
 
-- [ ] In `guest-table-send.test.ts` and `customer-menu-app.test.ts` reload the waiting order without resending. Use ordinary text for waiting and outline **Take back**. After a decline, give the table card a pale outline and show the shared red warning line below it on both tabs. Keep one divider above **This order**. Show **Sent** only on placement. Keep unsent baskets. Check the guest’s messages below.
+- [ ] In `guest-table.test.ts` check that a decline closes ordering across joined tables until staff allow orders again (watcher, 26 Dec 02:03). Use the same tables as Send. Keep the existing refusal on Send.
+- [ ] Keep the menu and bill available while the order waits. Show quantities after the dish as in A2394. **Change order** returns the dishes to the basket (owner, 25 Dec 11:20). Keep the basket across a menu change and let the guest choose a bill when staff have opened several.
+- [ ] In `guest-table-send.test.ts` and `customer-menu-app.test.ts` reload the waiting order without resending. Use ordinary text for waiting and outline **Change order**. After a decline, give the table card a pale outline and show the shared red warning line below it on both tabs. Keep one divider above **This order**. Show **Sent** only on placement. Keep unsent baskets. Check the guest’s messages below.
 
   | When | What the guest reads |
   | --- | --- |
   | Sent | Sent |
+  | Code replaced while waiting | Order not sent. With no bill, keep “This visit has ended.” (watcher, 26 Dec 04:33) |
   | Failed recheck | Show the reason returned by the box. Show a closed table only for a staff decline. |
   | Waiting | Waiting for a waiter to accept your order |
   | Refused by a waiter | Order declined: phone ordering is closed for this table. |
-  | After a successful **Take back** | Order taken back |
+  | After a successful **Change order** | Order taken back |
 
 - [ ] Translate screens and guides. Check EN/ES/GL at 390 and 1120 in both themes before P’s read.
 
 Land-check:
-product: 210-300
-tests: 180-250
+product: 210-480
+tests: 180-460
 files:
+- docs/superpowers/plans/2026-12-24-k-a2360-table-approval.md
+- apps/server/src/guest-send.ts
+- apps/server/src/guest-table.ts
+- apps/server/src/guest-table.test.ts
 - apps/customer-menu/src/guest-*.ts
 - apps/customer-menu/src/main.ts
 - apps/customer-menu/src/customer-menu-*.ts
