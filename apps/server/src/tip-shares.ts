@@ -1,7 +1,9 @@
+import type { ModuleTimeRecordExport } from "@waitron/module";
+import { inArray } from "drizzle-orm";
 import { groupBy } from "./group-by.js";
 import { businessDayAt } from "@waitron/shared";
 import { keptTipShares } from "./kept-tip-shares.js";
-import { departments, type Transaction } from "@waitron/db";
+import { persons, departments, type Transaction } from "@waitron/db";
 import {
   dailyTipShares,
   servedValues,
@@ -108,4 +110,36 @@ export function tipTotals(rows: readonly DailyTips[]) {
     }
     return [...people].map(([personId, total]) => ({ departmentId, personId, ...total }));
   });
+}
+
+export async function namedTipShares(
+  tx: Transaction,
+  input: DailyCloseInput,
+  exporter: ModuleTimeRecordExport | undefined,
+  to = input.businessDay,
+) {
+  const totals = tipTotals(
+    await readDailyTips(tx, input, (await exporter?.paidBreakPolicy?.(tx)) ?? null, to),
+  );
+  if (!totals.length) return undefined;
+  const ids = totals.flatMap((row) => (row.personId ? [row.personId] : []));
+  const names = new Map(
+    (
+      await tx
+        .select({ id: persons.id, name: persons.displayName })
+        .from(persons)
+        .where(inArray(persons.id, ids))
+    ).map((p) => [p.id, p.name]),
+  );
+  const labels = new Map(
+    (await tx.select({ id: departments.id, name: departments.name }).from(departments)).map((d) => [
+      d.id,
+      d.name,
+    ]),
+  );
+  return totals.map((row) => ({
+    ...row,
+    name: row.personId && names.get(row.personId),
+    department: row.departmentId && labels.get(row.departmentId),
+  }));
 }

@@ -1,3 +1,8 @@
+import { Hono } from "hono";
+import { seedPersons } from "@waitron/identity/test/person-rows.js";
+import { startManagementSession } from "@waitron/identity";
+import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
+import { mountReportApi } from "./report-api.js";
 import { attendanceEntry } from "@waitron/workforce/test/attendance-questions.js";
 import { jobOrigin } from "@waitron/shared";
 import { expect, it } from "vitest";
@@ -148,4 +153,34 @@ it("returns the payment tip and kept excess to their separate trading days' list
       ).cash.tipTotal,
     ).toBe("-9.00");
   });
+
+  const app = new Hono();
+  mountReportApi(app, { db, cfg: venue, venueLocale: "es-ES", workforceEnabled: true }, () => {});
+  for (const role of ["manager", "supervisor"] as const) {
+    const session = await withTransaction(db, async (tx) => {
+      const [person] = await seedPersons(tx, { displayName: role, role });
+      return startManagementSession(tx, { method: "password", personId: person!.id });
+    });
+    const report = async (query: string) => {
+      const res = await app.request("/management-api/reports/" + query, {
+        headers: { cookie: MANAGEMENT_COOKIE + "=" + session.token },
+      });
+      expect(res.status).toBe(200);
+      return res.json();
+    };
+    for (const [query, cents, minutes] of [
+      ["daily-close?businessDay=" + first, 200, 60],
+      ["period?from=" + first + "&to=" + second, 500, 240],
+    ] as const) {
+      const body = await report(query);
+      if (role === "supervisor") expect(body).not.toHaveProperty("tipShares");
+      else
+        expect(body).toMatchObject({
+          tipShares: expect.arrayContaining([
+            expect.objectContaining({ name: "Marc", cents, minutes, department: "Deli" }),
+          ]),
+        });
+    }
+    expect(await report("daily-close?businessDay=2026-08-03")).not.toHaveProperty("tipShares");
+  }
 });
