@@ -110,16 +110,31 @@ describe("SumUp Prepare reader check", () => {
       lookup: () =>
         ++lookups === 1
           ? new Response(null, { status: 404 })
-          : Response.json(refundSent && lookups > 3 ? refunded : charge),
+          : Response.json(
+              refundSent && lookups > 3 ? refunded : { ...charge, transaction_code: "T123" },
+            ),
       refund: () => {
         refundSent = true;
         throw new Error("Refund reply lost");
       },
     });
-    const result = run();
+    const result = run({ onCharged: () => calls.push("charged") });
     await vi.runAllTimersAsync();
-    expect(await result).toEqual({ charge: "confirmed", refund: "confirmed", reference: "charge" });
-    expect(calls).toEqual(["checkout", "lookup", "lookup", "refund", "lookup", "lookup"]);
+    expect(calls).toEqual([
+      "checkout",
+      "lookup",
+      "lookup",
+      "charged",
+      "refund",
+      "lookup",
+      "lookup",
+    ]);
+    expect(await result).toEqual({
+      charge: "confirmed",
+      refund: "confirmed",
+      reference: "charge",
+      transactionCode: "T123",
+    });
   });
 
   it("ends an affiliate refusal without trying an unreferenced checkout", async () => {
@@ -222,6 +237,33 @@ describe("SumUp Prepare reader check", () => {
     });
     expect(calls).toEqual(["checkout", "lookup"]);
   });
+
+  it.each([new TypeError("fetch failed"), new DOMException("timeout", "AbortError")])(
+    "reports unreachable before checkout for %s",
+    async (error) => {
+      const { run, calls } = setup({
+        reader: () => {
+          throw error;
+        },
+      });
+      expect(await run()).toEqual({
+        charge: "refused",
+        refund: "not_attempted",
+        reference: REFERENCE,
+        cause: "unreachable",
+      });
+      expect(calls).toEqual([]);
+    },
+  );
+
+  it.each([new Response(null, { status: 503 }), new Response("{")])(
+    "keeps an invalid reader response distinct from a network failure",
+    async (response) => {
+      const { run, calls } = setup({ reader: () => response });
+      await expect(run()).rejects.toThrow();
+      expect(calls).toEqual([]);
+    },
+  );
 
   it("refuses without charging a reader that is not paired", async () => {
     const { run, calls } = setup({

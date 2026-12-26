@@ -3820,6 +3820,10 @@ describe("Prepare reader check", () => {
     const checkout = new Promise<void>((resolve) => {
       releaseCheckout = resolve;
     });
+    let releaseRefund!: () => void;
+    const refund = new Promise<void>((resolve) => {
+      releaseRefund = resolve;
+    });
     let reference = "";
     let refunded = false;
     const sent: { path: string; body: Record<string, unknown> }[] = [];
@@ -3837,6 +3841,7 @@ describe("Prepare reader check", () => {
           );
         }
         if (path === "/v1.0/merchants/MC/payments/charge/refunds") {
+          await refund;
           refunded = true;
           return Response.json({}, { status: 201 });
         }
@@ -3868,17 +3873,25 @@ describe("Prepare reader check", () => {
       throw new Error(`Unexpected SumUp request: ${init?.method} ${path}`);
     });
     const status = async () => (await check.read()).json();
+    let startedAt: string;
     try {
-      expect((await check.start()).status).toBe(202);
-      expect(await status()).toMatchObject({ state: "running" });
+      const start = await check.start();
+      expect(start.status).toBe(202);
+      startedAt = (await start.json()).startedAt;
+      expect(Number.isFinite(Date.parse(startedAt))).toBe(true);
+      expect(await status()).toEqual({ state: "running", startedAt });
       const busy = await check.start();
       expect(busy.status).toBe(409);
       expect(await busy.json()).toMatchObject({ error: { code: "reader.payment_in_progress" } });
+      releaseCheckout();
+      await expect.poll(status).toEqual({ state: "running", startedAt, charged: true });
     } finally {
       releaseCheckout();
+      releaseRefund();
     }
     await expect.poll(status).toEqual({
       state: "finished",
+      startedAt,
       charge: "confirmed",
       refund: "confirmed",
       reference: "charge",
