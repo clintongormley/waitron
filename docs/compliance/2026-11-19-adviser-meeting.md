@@ -471,6 +471,13 @@ Unless an example names the document it starts from, it starts from one ticket, 
 
   *Is anything more owed once both corrections are filed, and with which figures? How is the ticket corrected twice for one refund put right?*
 
+- **Added on 26 December, two invoices for one meal.** The guest pays €25.00 once. The spare box takes over from a copy that lacks the first box’s last few records. When the first box hands them over, we see what both boxes issued. In each of these separate cases, *which document should we use for any further refund, and what should we send to the tax agency?*
+
+  - Each box credits ticket A/1 in full and issues a full invoice for €25.00, F/1 on the first box and NX/1 on the spare. *Must we cancel one invoice and its credit? Which pair? What if the two boxes instead each credited the same full invoice to change the customer, and the new invoices name different customers?*
+  - Suppose staff already refunded €5.00 against F/1 and €20.00 against NX/1. The guest has all €25.00 back, but the corrections leave €20.00 on F/1 and €5.00 on NX/1. *Is anything still owed, and how do we show that the meal was refunded in full?*
+  - The tax agency refused A/1. Each box issued a replacement for €25.00. *If the agency now has €50.00 on record, do we declare €25.00 and how do we cancel the extra replacement?*
+  - The tax agency refused a correction that reduced the ticket from €25.00 to €20.00. Each box issued the correction again for €20.00. *How do we show that the guest received just one €5.00 refund?*
+
 **16. A counter bill that comes to €0.00** (added 1 December)
 
 - **What Waitron does.** At the counter a bill can come to €0.00, for example a member of staff's meal given free in full. Waitron then issues a simplified invoice (ticket) for €0.00 and files it with the tax agency like any other; no money is taken. Staff are not offered a full invoice for such a bill, and if they chose one before the bill fell to €0.00 (by taking items off or giving them free), the bill is issued as a €0.00 ticket instead. One case is still different: a counter order sent to the kitchen to be paid later, with a full invoice already chosen, and then given free in full, is issued as a full invoice for €0.00 to that customer, unless staff choose **Receipt instead** on the payment screen. *Is a €0.00 ticket the right document for a bill given free in full? Is the €0.00 full invoice in the last case acceptable, or should it also be a ticket? If the customer asks for a full invoice for a €0.00 bill, should Waitron issue one?*
@@ -828,6 +835,13 @@ Salvo que un ejemplo indique el documento del que parte, parte de un mismo tique
 
   *¿Queda algo más por presentar una vez registradas ambas rectificativas, y con qué importes? ¿Cómo se corrige el tique rectificado dos veces por una sola devolución?*
 
+- **Añadido el 26 de diciembre, dos facturas por una comida.** El cliente paga 25,00 € una sola vez. El servidor de reserva toma el relevo con una copia en la que faltan los últimos registros del primer servidor. Cuando este los entrega, vemos lo que expidieron ambos. En cada uno de estos casos independientes, *¿qué documento debemos rectificar si hay otra devolución y qué debemos remitir a la AEAT?*
+
+  - Cada servidor abona íntegramente el tique A/1 y expide una factura completa de 25,00 €, F/1 en el primero y NX/1 en el de reserva. *¿Debemos anular una factura y su abono? ¿Qué pareja? ¿Y si ambos servidores hubieran abonado la misma factura completa para cambiar el destinatario y las nuevas facturas identificaran a clientes distintos?*
+  - Supongamos que el personal ya ha devuelto 5,00 € contra F/1 y 20,00 € contra NX/1. El cliente ha recuperado los 25,00 €, pero las rectificativas dejan 20,00 € en F/1 y 5,00 € en NX/1. *¿Queda algo por pagar y cómo reflejamos que se ha devuelto el importe íntegro de la comida?*
+  - La AEAT rechazó A/1. Cada servidor expidió una factura de 25,00 € en su lugar. *Si a la AEAT le constan ahora 50,00 €, ¿declaramos 25,00 € y cómo anulamos la factura de más?*
+  - La AEAT rechazó una rectificativa que reducía el importe del tique de 25,00 € a 20,00 €. Cada servidor volvió a expedir la rectificativa por 20,00 €. *¿Cómo reflejamos que el cliente recibió una sola devolución de 5,00 €?*
+
 Nota: ____
 
 **16. Una cuenta de barra que suma 0,00 €** (añadida el 1 de diciembre)
@@ -1133,3 +1147,8 @@ Question 15's last point, two boxes that each corrected the same ticket, was add
 ([plan](../superpowers/plans/2026-12-25-a2409-accept-old-box.md)). Its figures are worked by hand at
 10%; the tax agency's test service has not been asked. Copy it into the shared Google Doc before
 sending.
+
+On 26 December we added the two-invoice examples to question 15 in both languages, after the
+25 December point. The figures come from the [A2420 examples](../superpowers/plans/2026-12-26-i-a2420-return-invoices.md).
+The questions leave the choice of invoice and any further filing open. Copy them into the shared
+Google Doc before sending.

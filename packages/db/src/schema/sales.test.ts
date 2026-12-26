@@ -1614,7 +1614,10 @@ describe("sales — a credit of a receipt", () => {
     );
     // SQLite names the column, not the index; the index's name and partiality are pinned below.
     expect(
-      refusalOn(error, UNIQUE_VIOLATION, { table: "sales", columns: ["credits_sale_id"] }),
+      refusalOn(error, UNIQUE_VIOLATION, {
+        table: "sales",
+        columns: ["credits_sale_id", "node_id"],
+      }),
     ).toBe(true);
     const [index] = suite.db.all<{ name: string; unique: number; partial: number }>(
       sql`select name, "unique", partial from pragma_index_list('sales')

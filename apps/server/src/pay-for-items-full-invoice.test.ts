@@ -435,7 +435,7 @@ describe("Pay for items on a printed full invoice", () => {
       try {
         await inTx(venue, (tx) => readPartyBills(tx, partyId));
         return prepare.mock.calls.filter(([text]) =>
-          String(text).includes(`"sale_reissues"."original_sale_id" = case when`),
+          String(text).includes("link.original_sale_id = coalesce((select prior.original_sale_id"),
         ).length;
       } finally {
         prepare.mockRestore();

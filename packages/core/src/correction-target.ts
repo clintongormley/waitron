@@ -1,9 +1,18 @@
 import { and, asc, eq, gt, gte, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
-import { correctivesOf, firstOfRepeatsSql, saleLines, saleReissues, sales } from "@waitron/db";
+import {
+  correctivesOf,
+  firstOfRepeatsSql,
+  saleLines,
+  newestVersionFirst,
+  standingDocumentId,
+  sales,
+} from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { AppError, saleId as brandSaleId } from "@waitron/shared";
 import type { SaleId } from "@waitron/shared";
 import { versionFigureColumns } from "./restatement-figures.js";
+
+export { newestVersionFirst };
 
 /**
  * The invoice a correction of `saleId` is filed against. A link's original (`sale_reissues`:
@@ -22,19 +31,18 @@ export async function correctionTargetsFor(
   saleIds: readonly SaleId[],
 ): Promise<Map<SaleId, SaleId>> {
   if (saleIds.length === 0) return new Map();
-  const reissues = await tx
-    .select({ id: sales.id, invoiceSaleId: saleReissues.invoiceSaleId })
+  const base = sql`case when ${sales.replacesOriginal} = 1 then ${sales.correctsSaleId} else ${sales.id} end`;
+  const original = sql`coalesce((select prior.original_sale_id from sale_reissues prior
+    where prior.invoice_sale_id = ${base}), ${base})`;
+  const rows = await tx
+    .select({
+      id: sales.id,
+      target: sql<string>`coalesce(${standingDocumentId(original, "invoice")}, ${base})`,
+    })
     .from(sales)
-    .innerJoin(
-      saleReissues,
-      eq(
-        saleReissues.originalSaleId,
-        sql`case when ${sales.replacesOriginal} = 1 then ${sales.correctsSaleId} else ${sales.id} end`,
-      ),
-    )
     .where(inArray(sales.id, [...saleIds]));
-  const invoiceOf = new Map(reissues.map((row) => [row.id, brandSaleId(row.invoiceSaleId)]));
-  const standing = new Map(saleIds.map((saleId) => [saleId, invoiceOf.get(saleId) ?? saleId]));
+  const standing = new Map(saleIds.map((id) => [id, id]));
+  for (const row of rows) standing.set(brandSaleId(row.id), brandSaleId(row.target));
   const replaced = await replacementsOf(tx, [...standing.values()]);
   return new Map([...standing].map(([saleId, target]) => [saleId, replaced.get(target) ?? target]));
 }
@@ -53,8 +61,7 @@ export async function firstOfRepeats(
   return first;
 }
 
-/** `saleId`'s replacement when it has one, else `saleId`. A sale has at most one replacement
- * (`sale.replacement_not_first`). */
+/** `saleId`'s replacement when it has one, else `saleId`. */
 export async function replacementOrSelf(tx: Transaction, saleId: SaleId): Promise<SaleId> {
   return (await replacementsOf(tx, [saleId])).get(saleId) ?? saleId;
 }
@@ -65,10 +72,14 @@ async function replacementsOf(
   saleIds: readonly SaleId[],
 ): Promise<Map<SaleId, SaleId>> {
   const rows = await tx
-    .select({ id: sales.id, replaces: sales.correctsSaleId })
+    .select({ id: sales.id, replacement: standingDocumentId(sql`${sales.id}`, "replacement") })
     .from(sales)
-    .where(and(inArray(sales.correctsSaleId, [...saleIds]), eq(sales.replacesOriginal, true)));
-  return new Map(rows.map((row) => [brandSaleId(row.replaces!), brandSaleId(row.id)]));
+    .where(inArray(sales.id, [...saleIds]));
+  const replacements = new Map<SaleId, SaleId>();
+  for (const { id, replacement } of rows) {
+    if (replacement !== null) replacements.set(brandSaleId(id), brandSaleId(replacement));
+  }
+  return replacements;
 }
 
 /**
@@ -244,13 +255,6 @@ export async function rowsAddedByCorrections(
     .orderBy(sql`${sales}.rowid`, asc(saleLines.lineNo));
   return rows.map(({ line }) => line);
 }
-
-/**
- * Puts first the version `version` filed by the box in charge, then by the one last taken over, and
- * of one box's the version stored last: a box taken over returns its own after its successors'.
- */
-export const newestVersionFirst = sql`(select max(taken.rowid) from handover_activations taken
-  where taken.source_node_id = version.node_id) desc nulls first, version.rowid desc`;
 
 /**
  * The latest version of the invoice `targetId`: the sale at the end of its line of restatements,

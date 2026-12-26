@@ -4,10 +4,12 @@ import { SQLiteSyncDialect } from "drizzle-orm/sqlite-core";
 import { CORE_MIGRATIONS, withTransaction } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { seedPerson } from "@waitron/db/testing/seed.js";
 import type { SaleId } from "@waitron/shared";
 import {
   at,
   seedBeerAndChipsReceipt,
+  seedNodeAndSeries,
   seedSale,
   seedVenueWithSeries,
   seedVoid,
@@ -188,6 +190,28 @@ describe("vatMovements", () => {
   });
 
   describe("a replacement", () => {
+    it("moves VAT once to the successor's supply day when the old box returns another replacement", async () => {
+      const current = await seedNodeAndSeries(suite.db);
+      const operator = await seedPerson(suite.db, { displayName: "Operator" });
+      const meal = { total: "25.00", lines: [{ vatRate: "10.00", lineTotal: "22.73" }] };
+      const original = await sale("2026-12-01", meal);
+      suite.db
+        .run(sql`insert into handover_activations values ('switch', 'emergency', ${venue.nodeId},
+        ${current.nodeId}, '{}', ${operator}, '2026-12-02T11:00:00.000Z')`);
+      const issue = { ...meal, correctsSaleId: original, replacesOriginal: true } as const;
+      const successor = ticketSeller(suite.db, { ...venue, ...current });
+      const chosen = await successor("2026-12-03", { ...issue, supplyDay: "2026-11-15" });
+      await sale("2026-11-30", { ...issue, supplyDay: "2026-11-10" });
+
+      const rows = await movements({ kind: "quarter", quarter: 4 });
+      expect(rows[0]?.madeDay).toBe("2026-12-01");
+      expect(rows.map((r) => [r.saleId, r.kind, r.belongsDay, r.base, r.tax])).toEqual([
+        [original, "invoice", "2026-12-01", "22.73", "2.27"],
+        [chosen, "date_moved_out", "2026-12-01", "-22.73", "-2.27"],
+        [chosen, "date_moved_in", "2026-11-15", "22.73", "2.27"],
+      ]);
+    });
+
     it("with a supply day moves the split out of the original's day and into its own", async () => {
       const original = await sale("2026-04-01");
       const repl = await replacement("2026-04-10", original, "2026-03-31");

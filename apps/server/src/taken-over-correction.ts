@@ -1,5 +1,5 @@
 import { sql, type SQL } from "drizzle-orm";
-import { correctivesOf, type Transaction } from "@waitron/db";
+import { correctivesOf, newestVersionFirst, type Transaction } from "@waitron/db";
 import { listedWithoutOrder } from "./orders-list.js";
 
 type Corrected = Record<"filed" | "code", string> & Record<"number" | "receipt" | "amount", number>;
@@ -18,8 +18,8 @@ type Corrected = Record<"filed" | "code", string> & Record<"number" | "receipt" 
  * `since` says which do: a later box's, or its own box's filed after it was asked for. Two boxes'
  * times are never compared.
  *
- * One that ever had its alert is left out, or handling it would raise it again. The first condition
- * spares a box with no takeover the scan; `+` keeps SQLite on the sale's index.
+ * One that ever had its alert is left out, or handling it would raise it again.
+ * `+` keeps SQLite on the sale's index.
  */
 export const correctedByBothBoxes = (tx: Transaction) => {
   const paying = sql`(select s.id as id union
@@ -55,8 +55,7 @@ export const correctedByBothBoxes = (tx: Transaction) => {
         from bill_reopenings k join sales o on o.working_order_id = k.working_order_id) c
     join sales s on s.id = c.sale join sales filed on filed.id = c.filed join sales n on n.id = filed.corrects_sale_id
     join invoice_series i on i.id = n.series_id
-    where exists (select 1 from handover_activations)
-      and exists (select 1 from ${request} and r.node_id <> filed.node_id)
+    where exists (select 1 from ${request} and r.node_id <> filed.node_id)
       and not exists (select 1 from incidents a where a.code = 'bill.corrected_twice' and a.sale_id = filed.id)
       and exists (select 1 ${returned}
         group by k.node_id having c.bill is not null or max(k.total = filed.total) and -sum(k.total) >
@@ -65,3 +64,53 @@ export const correctedByBothBoxes = (tx: Transaction) => {
             and p.id not in (${linked})
             and not exists (select 1 from ${request} and r.node_id = p.node_id and r.rowid > p.rowid)))`);
 };
+
+/** A credit and its invoice are one issue. Rank before excluding handled alerts so
+ * handling one document cannot change which invoice the others name. */
+export function issuedByBothBoxes(tx: Transaction) {
+  return tx.all<{
+    filed: string;
+    orderId: string | null;
+    event:
+      | "invoiceReceipt"
+      | "invoiceInvoice"
+      | "replaceReceipt"
+      | "replaceInvoice"
+      | "repeatCorrection";
+    originalCode: string;
+    originalNumber: number;
+    returnedCode: string;
+    returnedNumber: number;
+    standingCode: string;
+    standingNumber: number;
+  }>(sql`
+    with issues(original, kind, id) as (
+      select original_sale_id, 'invoice', invoice_sale_id from sale_reissues
+      union all select corrects_sale_id, 'replacement', id from sales where replaces_original = 1
+      union all select repeats_sale_id, 'repeat', id from sales where repeats_sale_id is not null
+    ), ranked as (
+      select issues.*, first_value(version.id) over (
+        partition by original, kind order by ${newestVersionFirst}) as standing
+      from issues join sales version on version.id = issues.id
+    )
+    select r.id as filed, a.code as originalCode, o.invoice_number as originalNumber,
+      case when r.kind = 'repeat' then 'repeatCorrection'
+        when r.kind = 'invoice' then iif(o.counterparty_tax_id is null, 'invoiceReceipt', 'invoiceInvoice')
+        else iif(o.counterparty_tax_id is null, 'replaceReceipt', 'replaceInvoice') end as event,
+      (with recursive originals(id) as (
+        select o.id union
+        select coalesce(link.original_sale_id, doc.corrects_sale_id) from originals
+        join sales doc on doc.id = originals.id
+        left join sale_reissues link on link.invoice_sale_id = doc.id
+      ) select case when ${listedWithoutOrder(sql`root`)} then root.id else root.working_order_id end
+        from originals join sales root on root.id = originals.id
+        where root.working_order_id is not null or ${listedWithoutOrder(sql`root`)} limit 1) as orderId,
+      b.code as returnedCode, f.invoice_number as returnedNumber,
+      c.code as standingCode, s.invoice_number as standingNumber
+    from ranked r
+    join sales o on o.id = r.original join invoice_series a on a.id = o.series_id
+    join sales f on f.id = r.id join invoice_series b on b.id = f.series_id
+    join sales s on s.id = r.standing join invoice_series c on c.id = s.series_id
+    where r.id <> r.standing and not exists (
+      select 1 from incidents i where i.code = 'bill.corrected_twice' and i.sale_id = r.id)`);
+}

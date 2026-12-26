@@ -1,9 +1,9 @@
 import { readBillAdjustments } from "@waitron/adjustments";
 import type { Transaction } from "@waitron/db";
-import { invoiceSeries, saleReissues, sales, saleLines } from "@waitron/db";
+import { invoiceSeries, saleReissues, standingDocumentId, sales, saleLines } from "@waitron/db";
 import { formatInvoiceNumber, receiptGrosses } from "@waitron/core";
 import { splitGross } from "@waitron/menu";
-import { and, eq, or } from "drizzle-orm";
+import { and, eq, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import {
   addDecimal,
@@ -151,7 +151,6 @@ export async function receiptLines(
 const reversedLine = alias(saleLines, "reversed_line");
 const advanceSales = alias(sales, "advance_sales");
 const advanceSeries = alias(invoiceSeries, "advance_series");
-const advanceReissues = alias(saleReissues, "advance_reissues");
 const advanceInvoices = alias(sales, "advance_invoices");
 const advanceInvoiceSeries = alias(invoiceSeries, "advance_invoice_series");
 
@@ -206,8 +205,10 @@ async function readFiledLines(tx: Transaction, saleId: string) {
     .leftJoin(reversedLine, eq(reversedLine.id, saleLines.correctsLineId))
     .leftJoin(advanceSales, eq(advanceSales.id, saleLines.deductsSaleId))
     .leftJoin(advanceSeries, eq(advanceSeries.id, advanceSales.seriesId))
-    .leftJoin(advanceReissues, eq(advanceReissues.originalSaleId, saleLines.deductsSaleId))
-    .leftJoin(advanceInvoices, eq(advanceInvoices.id, advanceReissues.invoiceSaleId))
+    .leftJoin(
+      advanceInvoices,
+      eq(advanceInvoices.id, standingDocumentId(sql`${saleLines.deductsSaleId}`, "invoice")),
+    )
     .leftJoin(advanceInvoiceSeries, eq(advanceInvoiceSeries.id, advanceInvoices.seriesId))
     .where(eq(sales.id, saleId))
     .orderBy(saleLines.lineNo);

@@ -5,8 +5,15 @@ import { refusalOn, triggerRaised } from "../constraint-target.js";
 import { CORE_MIGRATIONS } from "../migrations.js";
 import { UNIQUE_VIOLATION } from "../sql-state.js";
 import { captureError } from "../testing/errors.js";
-import { correctionReasonFor, seedDevice, seedNode, seedVenue } from "../testing/seed.js";
+import {
+  correctionReasonFor,
+  seedDevice,
+  seedNode,
+  seedPerson,
+  seedVenue,
+} from "../testing/seed.js";
 import { useVenueDb } from "../testing/venue-db.js";
+import { RETURNED_ISSUE_REFUSAL, RETURNED_REISSUE_REFUSAL } from "../trigger-refusals.js";
 import { sales } from "./sales.js";
 import { invoiceSeries } from "./series.js";
 
@@ -79,6 +86,58 @@ function insertReissue(row: { receipt: string; credit: string; invoice: string }
   );
 }
 
+async function takeOver(source: string, destination: string) {
+  const person = await seedPerson(suite.db, { displayName: source });
+  suite.db.run(sql`insert into handover_activations values
+    (${randomUUID()}, 'emergency', ${source}, ${destination}, '{}', ${person}, ${AT})`);
+}
+
+it.each([
+  ["credit", "credits_sale_id"],
+  ["replacement", "corrects_sale_id"],
+  ["repeat", "repeats_sale_id"],
+])("accepts another box's %s only while that box is taken over", async (kind, column) => {
+  const old = await seedNode(suite.db);
+  const unrelated = await seedNode(suite.db);
+  const receipt = await insertSale();
+  const action =
+    kind === "credit"
+      ? { creditsSaleId: receipt, total: -600 }
+      : kind === "replacement"
+        ? { correctsSaleId: receipt, replacesOriginal: true }
+        : {
+            correctsSaleId: receipt,
+            total: 0,
+            repeatsSaleId: await insertSale({ correctsSaleId: receipt, total: -100 }),
+          };
+  const issue = (issuer: string) => insertSale({ ...action, nodeId: issuer });
+  const refused = async (issuer: string) => {
+    const error = await captureError(() => issue(issuer));
+    expect(triggerRaised(error, RETURNED_ISSUE_REFUSAL)).toBe(true);
+  };
+  await takeOver(old, nodeId);
+  await issue(old);
+  await refused(nodeId);
+  await refused(unrelated);
+  await takeOver(nodeId, old);
+  await issue(nodeId);
+  const duplicate = await captureError(() => issue(nodeId));
+  expect(
+    refusalOn(duplicate, UNIQUE_VIOLATION, { table: "sales", columns: [column, "node_id"] }),
+  ).toBe(true);
+});
+
+it("refuses a second credit by a box back in charge", async () => {
+  const old = await seedNode(suite.db);
+  await takeOver(old, nodeId);
+  await takeOver(nodeId, old);
+  const another = await insertSale();
+  const returned = { creditsSaleId: another, total: -600 };
+  await insertSale(returned);
+  const back = await captureError(() => insertSale({ ...returned, nodeId: old }));
+  expect(triggerRaised(back, RETURNED_ISSUE_REFUSAL)).toBe(true);
+});
+
 describe("sale_reissues — schema shape", () => {
   it("carries the append-only guards and the pair check, and nothing else", () => {
     const triggers = suite.db.all<{ name: string }>(
@@ -92,16 +151,16 @@ describe("sale_reissues — schema shape", () => {
     ]);
   });
 
-  it("names its three unique indexes, one per column", () => {
-    const indexes = suite.db.all<{ name: string; column: string }>(
-      sql`select il.name as name, ii.name as "column"
+  it("indexes the original and keeps each credit and invoice unique", () => {
+    const indexes = suite.db.all<{ name: string; column: string; isUnique: number }>(
+      sql`select il.name as name, ii.name as "column", il."unique" as isUnique
             from pragma_index_list('sale_reissues') il, pragma_index_info(il.name) ii
-            where il."unique" = 1 and il.origin = 'c' order by il.name`,
+            where il.origin = 'c' order by il.name`,
     );
     expect(indexes).toEqual([
-      { name: "sale_reissues_credit_key", column: "credit_sale_id" },
-      { name: "sale_reissues_invoice_key", column: "invoice_sale_id" },
-      { name: "sale_reissues_original_key", column: "original_sale_id" },
+      { name: "sale_reissues_credit_key", column: "credit_sale_id", isUnique: 1 },
+      { name: "sale_reissues_invoice_key", column: "invoice_sale_id", isUnique: 1 },
+      { name: "sale_reissues_original_key", column: "original_sale_id", isUnique: 0 },
     ]);
   });
 
@@ -207,9 +266,6 @@ describe("sale_reissues — the pair check", () => {
     const triple = await wellFormedTriple();
     insertReissue(triple);
     const secondInvoice = await insertSale(CUSTOMER);
-    // A receipt has one credit (`sales_one_credit_uq`) and the pair check needs that credit, so a
-    // second row for one receipt repeats its credit as well. Both keys refuse it; SQLite reports
-    // the credit's. That `sale_reissues_original_key` exists on its own is pinned above.
     const error = await captureError(() => insertReissue({ ...triple, invoice: secondInvoice }));
     expect(
       refusalOn(error, UNIQUE_VIOLATION, {
@@ -260,6 +316,54 @@ describe("sale_reissues — the pair check on a full invoice moved to another cu
     const triple = await movedTriple();
     const [row] = insertReissue(triple);
     expect(row!.id).toEqual(expect.any(String));
+  });
+
+  it("admits a second customer change only from one taken-over issuer, once", async () => {
+    const first = await movedTriple();
+    insertReissue(first);
+    const old = await seedNode(suite.db);
+    const change = async (issuer: string) => ({
+      receipt: first.receipt,
+      credit: await insertSale({
+        ...CUSTOMER,
+        nodeId: issuer,
+        total: -600,
+        correctsSaleId: first.receipt,
+        correctionReason: "other",
+      }),
+      invoice: await insertSale({ ...OTHER_CUSTOMER, nodeId: issuer }),
+    });
+    const second = await change(old);
+    const refused = async (row: typeof second) => {
+      const error = await captureError(() => insertReissue(row));
+      expect(triggerRaised(error, RETURNED_REISSUE_REFUSAL)).toBe(true);
+    };
+    await refused(second);
+    await takeOver(old, nodeId);
+    await refused({ ...second, invoice: await insertSale(OTHER_CUSTOMER) });
+    expect(insertReissue(second)).toHaveLength(1);
+    await refused(await change(old));
+  });
+
+  it("refuses two moves from one taken-over box in a single insert", async () => {
+    const current = await seedNode(suite.db);
+    await takeOver(nodeId, current);
+    const { receipt, credit, invoice } = await movedTriple();
+    const otherCredit = await insertSale({
+      ...CUSTOMER,
+      total: -600,
+      correctsSaleId: receipt,
+      correctionReason: "other",
+    });
+    const otherInvoice = await insertSale(OTHER_CUSTOMER);
+    const error = await captureError(() =>
+      suite.db.run(sql`insert into sale_reissues
+      (id, original_sale_id, credit_sale_id, invoice_sale_id, created_at) values
+      (${randomUUID()}, ${receipt}, ${credit}, ${invoice}, ${AT}),
+      (${randomUUID()}, ${receipt}, ${otherCredit}, ${otherInvoice}, ${AT})`),
+    );
+    expect(triggerRaised(error, RETURNED_REISSUE_REFUSAL)).toBe(true);
+    expect(suite.db.all(sql`select id from sale_reissues`)).toEqual([]);
   });
 
   it("accepts a credit of the original's replacement", async () => {

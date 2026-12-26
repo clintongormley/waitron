@@ -1589,6 +1589,7 @@ it("gives a second writer on the same receipt already_reissued and no number", a
  * as a writer the write lock did not hold out would. */
 class LinkingBackend extends FakeFiscalBackend {
   otherInvoice: SaleId | undefined;
+  refusePair = false;
 
   override async recordSale(tx: Transaction, sale: SaleForFiscalRecord) {
     const filed = await super.recordSale(tx, sale);
@@ -1602,12 +1603,15 @@ class LinkingBackend extends FakeFiscalBackend {
         creditSaleId: credit!.id,
         invoiceSaleId: this.otherInvoice,
       });
+      if (this.refusePair)
+        await tx.run(sql`create temp trigger refuse_pair before insert on sale_reissues
+          begin select raise(abort, 'only a taken-over box can return another reissue'); end`);
     }
     return filed;
   }
 }
 
-it("translates a link refused because the receipt is already linked into already_reissued", async () => {
+it.each([false, true])("names the invoice (pair trigger: %s)", async (refusePair) => {
   const receipt = await sell();
   const linking = new LinkingBackend(suite.db);
   const { saleId: otherInvoice } = await withTransaction(suite.db, (tx) =>
@@ -1627,6 +1631,7 @@ it("translates a link refused because the receipt is already linked into already
     }),
   );
   linking.otherInvoice = otherInvoice;
+  linking.refusePair = refusePair;
   await expect(swap(receipt, linking)).rejects.toMatchObject({
     code: "sale.reissue_not_admitted",
     params: { saleId: receipt, reason: "already_reissued", invoiceSaleId: otherInvoice },

@@ -1008,12 +1008,11 @@ Not in any track until the standalone primary is done.
   refund reference once per payment (`refunds_provider_event_key`). A power cut while SumUp's list is
   read after its refusal still leaves that refund pending; an ordinary stop saves the refusal first.
   Sale lines, reprints and real-box qualification remain open. Two boxes' corrections of one receipt
-  both arrive now (A2409), except as A2420 below says, and Alerts says so when they are for one
-  refund ([limits](backlog/fiscal.md#decisions-and-deliberate-limits)); what else is owed then is
-  question 15's last point on the [19 November sheet](compliance/2026-11-19-adviser-meeting.md).
-  Still open there: a return still fails (A2420), and keeps back everything the old box sold afterwards, when
-  both boxes made the same receipt a full invoice, both replaced it or both issued again a correction
-  AEAT had refused (`sales.repeats_sale_id`). Left open by A2467: later invoices are also kept back when
+  both arrive now (A2409), and Alerts says so when they are for one
+  refund ([limits](backlog/fiscal.md#decisions-and-deliberate-limits)).
+  Question 15 on the [19 November sheet](compliance/2026-11-19-adviser-meeting.md) asks what
+  is still owed and which invoice to correct when both boxes issued one.
+  Left open by A2467: later invoices are also kept back when
   both took money for a bill printed before the copy while a card refund of the old box waited; and no
   invoice arrives at all when one sale has too many payments for a batch. Also open: an alert when an old box's records have been
   refused for an hour
@@ -1021,7 +1020,8 @@ Not in any track until the standalone primary is done.
   made before the new box's copy but printed after it stays waiting to print in that copy (run,
   26 December 2026), so the new box can print a second original.
   Returning sales omits the dishes, bill payments and tip history. Without the dishes the receiving
-  box cannot correct the receipt or give a plain meal refund.
+  box cannot correct the receipt or give a plain meal refund. Even the first refund fails when
+  only the old box made the full invoice or replaced the receipt (A2443).
   [Detail](backlog/replication-cloud.md#a1342-return-a-stopped-boxs-records-before-reset)
 
 - **A1660 piece 5: cancelling an old receipt after an emergency switch.** Not built: filing a

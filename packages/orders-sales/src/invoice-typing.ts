@@ -6,6 +6,7 @@ import {
   saleLines,
   saleReissues,
   sales,
+  standingDocumentId,
   workingOrders,
   type Transaction,
 } from "@waitron/db";
@@ -143,7 +144,12 @@ async function standingAtReissue(
         eq(sales.replacesOriginal, true),
         sql`${sales}.rowid < (select credit.rowid from sales credit where credit.id = ${creditId})`,
       ),
-    );
+    )
+    // Prefer the issuer's own replacement. A credit can also inherit a replacement before takeover.
+    .orderBy(
+      sql`(${sales.nodeId} = (select node_id from sales where id = ${creditId})) desc, ${sales}.rowid`,
+    )
+    .limit(1);
   return namedInvoice(tx, replacement?.id ?? receiptId);
 }
 
@@ -298,10 +304,9 @@ async function backsOutIn(tx: Transaction, sale: TypedSale): Promise<{ backsOut?
       gross: saleLines.lineGross,
       corrects: saleLines.correctsLineId,
       advanceId: saleLines.deductsSaleId,
-      fullInvoiceId: saleReissues.invoiceSaleId,
+      fullInvoiceId: standingDocumentId(sql`${saleLines.deductsSaleId}`, "invoice"),
     })
     .from(saleLines)
-    .leftJoin(saleReissues, eq(saleReissues.originalSaleId, saleLines.deductsSaleId))
     .where(and(eq(saleLines.saleId, sale.id), eq(saleLines.advanceRole, "deduction")))
     .orderBy(saleLines.lineNo);
   if (deductions.length === 0 || deductions.some((row) => row.corrects === null)) return {};

@@ -14,6 +14,7 @@ import {
   invoiceSeries,
   correctivesOf,
   saleReissues,
+  standingDocumentId,
   tenders,
   billPayments,
   refunds as refundRows,
@@ -607,7 +608,7 @@ async function readReissue(tx: Transaction, saleId: string): Promise<OrderReissu
   const [link] = await tx
     .select({ creditId: saleReissues.creditSaleId, invoiceId: saleReissues.invoiceSaleId })
     .from(saleReissues)
-    .where(eq(saleReissues.originalSaleId, saleId));
+    .where(eq(saleReissues.invoiceSaleId, standingDocumentId(sql`${saleId}`, "invoice")));
   if (link === undefined) return null;
   const documents = await tx
     .select({

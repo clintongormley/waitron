@@ -160,7 +160,7 @@ export const sales = table(
     }).onDelete("restrict"),
     index("sales_corrects_idx").on(t.correctsSaleId),
     uniqueIndex("sales_one_replacement_uq")
-      .on(t.correctsSaleId)
+      .on(t.correctsSaleId, t.nodeId)
       .where(sql`${t.replacesOriginal} = 1`),
     check(
       "sales_replaces_original_ck",
@@ -179,7 +179,7 @@ export const sales = table(
       foreignColumns: [t.id],
       name: "sales_credits_fk",
     }).onDelete("restrict"),
-    uniqueIndex("sales_one_credit_uq").on(t.creditsSaleId),
+    uniqueIndex("sales_one_credit_uq").on(t.creditsSaleId, t.nodeId),
     check(
       "sales_credit_ck",
       sql`${t.creditsSaleId} is null or (${t.correctsSaleId} is null and ${t.replacesOriginal} = 0
@@ -201,7 +201,7 @@ export const sales = table(
       name: "sales_repeats_fk",
     }).onDelete("restrict"),
     uniqueIndex("sales_one_repeat_uq")
-      .on(t.repeatsSaleId)
+      .on(t.repeatsSaleId, t.nodeId)
       .where(sql`${t.repeatsSaleId} is not null`),
     check(
       "sales_repeats_ck",
@@ -501,7 +501,7 @@ export const saleReissues = table(
       foreignColumns: [sales.id],
       name: "sale_reissues_invoice_fk",
     }).onDelete("restrict"),
-    uniqueIndex("sale_reissues_original_key").on(t.originalSaleId),
+    index("sale_reissues_original_key").on(t.originalSaleId),
     uniqueIndex("sale_reissues_credit_key").on(t.creditSaleId),
     uniqueIndex("sale_reissues_invoice_key").on(t.invoiceSaleId),
   ],

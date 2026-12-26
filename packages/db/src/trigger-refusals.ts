@@ -209,3 +209,6 @@ export const REOPENED_BILL_DOCUMENT_REFUSAL =
  * settlement for the sale of a bill with an open reopening.
  */
 export const REOPENED_BILL_PAYMENT_REFUSAL = "a reopened bill's sale takes no tender or settlement";
+
+export const RETURNED_ISSUE_REFUSAL = "only a taken-over box can return another issue";
+export const RETURNED_REISSUE_REFUSAL = "only a taken-over box can return another reissue";

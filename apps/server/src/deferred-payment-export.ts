@@ -1,9 +1,9 @@
-import { and, asc, between, eq, or, sql } from "drizzle-orm";
+import { asc, between, eq, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import {
   correctivesOf,
   invoiceSeries,
-  saleReissues,
+  standingDocumentId,
   sales,
   deferredClosures,
   tenders,
@@ -92,10 +92,7 @@ export async function listDeferredPaymentInvoices(
       correction,
       or(
         correctivesOf(sql`${correction}`, sql`${deferredClosures.saleId}`),
-        and(
-          eq(correction.correctsSaleId, deferredClosures.saleId),
-          eq(correction.replacesOriginal, true),
-        ),
+        eq(correction.id, standingDocumentId(sql`${deferredClosures.saleId}`, "replacement")),
       ),
     )
     .innerJoin(correctionSeries, eq(correctionSeries.id, correction.seriesId))
@@ -117,14 +114,13 @@ export async function listDeferredPaymentInvoices(
       number: sql<number>`coalesce(${fullReplacement.invoiceNumber}, ${fullInvoice.invoiceNumber})`,
     })
     .from(deferredClosures)
-    .innerJoin(saleReissues, eq(saleReissues.originalSaleId, deferredClosures.saleId))
-    .innerJoin(fullInvoice, eq(fullInvoice.id, saleReissues.invoiceSaleId))
+    .innerJoin(
+      fullInvoice,
+      eq(fullInvoice.id, standingDocumentId(sql`${deferredClosures.saleId}`, "invoice")),
+    )
     .leftJoin(
       fullReplacement,
-      and(
-        eq(fullReplacement.correctsSaleId, fullInvoice.id),
-        eq(fullReplacement.replacesOriginal, true),
-      ),
+      eq(fullReplacement.id, standingDocumentId(sql`${fullInvoice.id}`, "replacement")),
     )
     .innerJoin(
       fullSeries,

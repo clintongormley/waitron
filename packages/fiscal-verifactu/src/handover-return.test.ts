@@ -349,6 +349,29 @@ const receive = (returned: ReturnedOriginals) =>
     receiveReturnedOriginals(tx, String(returned.records[0]!.node_id), returned, receiveAt),
   );
 
+it.each([
+  ["sales", "only a taken-over box can return another issue"],
+  ["sale_reissues", "only a taken-over box can return another reissue"],
+])("leaves a refused %s batch incomplete without storing part of it", async (table, reason) => {
+  const source = await original("Source", 1, copyBase);
+  await reissue(source.saleId, source, 2);
+  const returned = await withTransaction(suite.db, (tx) =>
+    readReturnedOriginals(tx, source.nodeId),
+  );
+  await receiver.db.run(
+    sql.raw(`create temp trigger refuse_issue before insert on ${table}
+    ${table === "sales" ? "when new.credits_sale_id is not null" : ""}
+    begin select raise(abort, '${reason}'); end`),
+  );
+  try {
+    expect(await receive(returned)).toEqual({ complete: false });
+    expect(receiver.db.all(sql`select id from sales`)).toEqual([]);
+    expect(receiver.db.all(sql`select id from verifactu_records`)).toEqual([]);
+  } finally {
+    await receiver.db.run(sql`drop trigger temp.refuse_issue`);
+  }
+});
+
 it("returns a receipt made a full invoice with its credit, its full invoice and their row", async () => {
   const source = await original("Source", 1, copyBase);
   const { invoiceId, row } = await reissue(source.saleId, source, 2);
@@ -414,7 +437,7 @@ it("returns a full invoice made on this box from a receipt another box sold, to 
     readReturnedOriginals(tx, source.nodeId),
   );
   expect(returned.records.map((record) => record.sale_id)).toEqual([creditId, invoiceId]);
-  // The batches a return too large for one would send: the credit's alone, then the invoice's.
+  // A receiver that already has the credit still needs the invoice and its link.
   const [creditUnit, ...afterCredit] = makeReturnedBatches({
     ...returned,
     records: returned.records.filter((record) => record.sale_id === creditId),

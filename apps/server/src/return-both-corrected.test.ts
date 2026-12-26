@@ -4,21 +4,37 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sql } from "drizzle-orm";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
-import { latestVersionOf, listOpenIncidents, markIncidentHandled } from "@waitron/core";
-import { openVenueDatabase, stampDeployment, taxpayer } from "@waitron/db";
 import { seedPerson } from "@waitron/db/testing/seed.js";
+import {
+  correctionTargetsFor,
+  latestVersionOf,
+  listOpenIncidents,
+  markIncidentHandled,
+} from "@waitron/core";
+import { invoiceSeries, openVenueDatabase, stampDeployment, taxpayer } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { VerifactuBackend } from "@waitron/fiscal-verifactu";
 import * as returns from "@waitron/fiscal-verifactu/src/handover-return.js";
 import * as records from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { recordFailedRefund } from "@waitron/payments";
+import { computeVatReturn } from "@waitron/reporting";
 import { decimal, saleId as brandSaleId } from "@waitron/shared";
-import { parseTransactionsQuery } from "./find-bill-query.js";
+import { partPaymentsAmong, readAccountantInvoices } from "./accountant-export.js";
+import { advancesTakenOff } from "./advance-taken-off.js";
+import { readBillAdvances } from "./bill-advances.js";
+import { currentDocuments } from "./booking-advance-left.js";
+import { copiedRowSources } from "./copied-row-dishes.js";
+import { listDeferredPaymentInvoices } from "./deferred-payment-export.js";
+import { deferredCloseVenue } from "./testing/deferred-close-fixture.js";
+import { readFindBills } from "./find-bill-bills.js";
+import { parseBillsQuery, parseTransactionsQuery } from "./find-bill-query.js";
 import { readBillEditState } from "./bill-editing.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { readFindTransactions } from "./find-bill-transactions.js";
 import { readUndeliveredInvoices } from "./alert-sources.js";
+import { newestCustomerJoin } from "./newest-customer.js";
+import { readOrderDetail } from "./orders-detail.js";
 import { latestVersionIdSql } from "./latest-version-sql.js";
 import { owedReceiptJob } from "./owed-receipts.js";
 import { listTaxOfficeInvoices } from "./tax-office-list.js";
@@ -38,8 +54,9 @@ import {
 } from "./testing/bill-venue.js";
 import { refundAsManager } from "./testing/bill-venue.js";
 import * as cancel from "./testing/cancel-line.js";
-import { correctCustomer } from "./testing/customer-fix.js";
+import { correctCustomer, repeatRefused, replaceRefused } from "./testing/customer-fix.js";
 import * as sale from "./testing/full-invoice-give-back.js";
+import { printOrderForTest } from "./testing/issue-order.js";
 import { openedCorrection, previewedSplit } from "./testing/invoice-correction.js";
 import { letTheTillPrintReceipts } from "./testing/receipt-printing-till.js";
 import {
@@ -59,10 +76,15 @@ const first = useVenueDb({ migrations, timeoutMs: 120_000 });
 const manager = (on: BillVenue) => ({ personId: on.adminId, pin: "1234" });
 const comp = (on: BillVenue) => inTx(on, (tx) => cancel.reasonIdOf(tx, cancel.GIVE_AWAY_REASON));
 
-async function sold(kind: "receipt" | "invoice", part?: sale.Part, salad = "") {
+async function preparedVenue() {
   const venue = await provisionBillVenue(first.db, { printReceipts: true });
   await stampDeployment(first.db, "preproduction");
   await inTx(venue, (tx) => tx.update(taxpayer).set({ taxpayerDomicile: "2 Main Street, Madrid" }));
+  return venue;
+}
+
+async function sold(kind: "receipt" | "invoice", part?: sale.Part, salad = "") {
+  const venue = await preparedVenue();
   const bill = await sell(venue, kind, part, salad);
   if (kind === "invoice") await rename(venue, bill.saleId, "Quayside SL");
   return { venue, ...bill };
@@ -82,7 +104,12 @@ function rename(on: BillVenue, saleId: string, legalName: string) {
 
 /** The box that takes over from `from`, on a copy made before `from` does `last`; `from` can go on
  * alone. */
-async function takeOver(from: BillVenue, code: string, last = async () => {}): Promise<BillVenue> {
+async function takeOver(
+  from: BillVenue,
+  code: string,
+  last = async () => {},
+  standard = false,
+): Promise<BillVenue> {
   const folder = await mkdtemp(join(tmpdir(), "both-corrected-"));
   onTestFinished(() => rm(folder, { recursive: true }));
   from.db.run(sql`vacuum into ${join(folder, "venue.db")}`);
@@ -90,7 +117,7 @@ async function takeOver(from: BillVenue, code: string, last = async () => {}): P
   onTestFinished(close);
   const cfg = { ...from.cfg };
   await last();
-  await recordSuccessor({ ...from, db, cfg }, { series: code });
+  await recordSuccessor({ ...from, db, cfg }, { series: code, standard });
   const environment = "preproduction";
   const seat = { clock: from.clock, db, environment, deploymentEnvironment: environment } as const;
   const backend = new VerifactuBackend(seat);
@@ -138,6 +165,551 @@ async function named(box: BillVenue, saleId: string) {
     return rows.map((row) => `${row.number} corrects ${row.corrects[0]!.number}`);
   });
 }
+
+it("names the serving invoice once on the deferred payment sheet", async () => {
+  const kit = await deferredCloseVenue(first.db);
+  const { venue } = kit;
+  await stampDeployment(first.db, "preproduction");
+  const bill = await kit.counterOrder("placed", true);
+  await kit.close(await kit.requestFor(bill, "18.00", null));
+  const id = await sale.saleOf(venue, bill);
+  const spare = await takeOver(venue, "N", undefined, true);
+  await inTx(spare, (tx) =>
+    tx.insert(invoiceSeries).values({ nodeId: spare.cfg.nodeId, code: "NX", purpose: "full" }),
+  );
+  await replaceRefused(spare, id, "corrective");
+  await replaceRefused(venue, id, "corrective");
+  const oldPair = await sale.makeFullInvoice(venue.app, venue.cookie, id);
+  await sale.makeFullInvoice(spare.app, spare.cookie, id);
+  await comesBack(venue, spare);
+  for (const order of [
+    sql`pragma reverse_unordered_selects = off`,
+    sql`pragma reverse_unordered_selects = on`,
+  ]) {
+    spare.db.run(order);
+    for (const doc of [oldPair.invoiceSaleId, oldPair.creditSaleId]) {
+      const read = async (box: BillVenue) => {
+        const { replaces, credits } = await inTx(box, (tx) =>
+          readTransactionReceipt(box.backend, tx, box.cfg, doc),
+        );
+        return replaces ?? credits;
+      };
+      const original = await read(venue);
+      expect(original).toMatchObject({ invoiceNumber: "R/1" });
+      expect(await read(spare)).toEqual(original);
+    }
+    expect(
+      await inTx(spare, (tx) =>
+        listDeferredPaymentInvoices(tx, { from: "2000-01-01", to: "2099-12-31" }),
+      ),
+    ).toMatchObject([
+      { invoiceNumber: "A/1", owed: "18.00", replacedBy: "NR/1", reissuedAs: "NX/1" },
+    ]);
+  }
+});
+
+it("names the last box’s full invoice for a deposit when the older invoice returns first", async () => {
+  const { venue, offerFor } = await provisionAdvanceVenue(first.db);
+  await stampDeployment(first.db, "preproduction");
+  const { saleId, advanceId } = await advanceBills(() => ({ venue, offerFor })).exampleTable(
+    "cash",
+  );
+  const spare = await takeOver(venue, "N", undefined, true);
+  await inTx(spare, (tx) =>
+    tx.insert(invoiceSeries).values({ nodeId: spare.cfg.nodeId, code: "NX", purpose: "full" }),
+  );
+  const third = await takeOver(spare, "M");
+  await sale.makeFullInvoice(venue.app, venue.cookie, saleId);
+  const { invoiceSaleId } = await sale.makeFullInvoice(spare.app, spare.cookie, saleId);
+  await comesBack(venue, third);
+  await comesBack(spare, third);
+  const taken = await inTx(third, (tx) => advancesTakenOff(tx, [advanceId]));
+  expect(taken.get(advanceId)).toEqual({
+    saleId,
+    invoiceNumber: "NX/1",
+    reissuedAs: invoiceSaleId,
+  });
+});
+
+it.each(["before", "after"])(
+  "deducts one deposit when paid %s the other full invoice returns",
+  async (when) => {
+    const { venue, offerFor } = await provisionAdvanceVenue(first.db);
+    await stampDeployment(first.db, "preproduction");
+    const table = advanceBills(() => ({ venue, offerFor }));
+    const billId = await table.seated("Burger", "Salad", "Bottle of wine", "Bottle of wine");
+    const deposit = await table.advance(billId, "22.00");
+    const spare = await takeOver(venue, "N", undefined, true);
+    await inTx(spare, (tx) =>
+      tx.insert(invoiceSeries).values({ nodeId: spare.cfg.nodeId, code: "NX", purpose: "full" }),
+    );
+    await sale.makeFullInvoice(venue.app, venue.cookie, deposit);
+    const { invoiceSaleId } = await sale.makeFullInvoice(spare.app, spare.cookie, deposit);
+    const serving = advanceBills(() => ({ venue: spare, offerFor }));
+    if (when === "before") await serving.payRest(billId, "49.50");
+    await comesBack(venue, spare);
+    await inTx(spare, async (tx) => {
+      const { credits } = await readBillAdvances(tx, [billId]);
+      expect(credits.get(billId)).toMatchObject([{ invoiceNumber: "NX/1", gross: "22.00" }]);
+      expect((await currentDocuments(tx, [deposit])).get(deposit)?.documentSaleId).toBe(
+        invoiceSaleId,
+      );
+    });
+    if (when === "after") await serving.payRest(billId, "49.50");
+    const final = await serving.restId(billId);
+    const copy = await serving.readTicket(final);
+    expect(copy.total).toBe("49.50");
+    expect(copy.lines.filter((line) => line.advance)).toMatchObject([
+      { gross: "-22.00", advance: { invoiceNumber: "NX/1" } },
+    ]);
+    expect(serving.recordBreakdown(invoiceSaleId)).toEqual([["10.00", "20.00", "2.00"]]);
+    const parts = await inTx(spare, (tx) => partPaymentsAmong(tx, [final]));
+    expect(parts).toMatchObject([{ saleId: deposit, fullInvoice: { saleId: invoiceSaleId } }]);
+    expect(serving.recordBreakdown(final)).toEqual([["10.00", "45.00", "4.50"]]);
+    await serving.giveBack(final, "55.00");
+    const [change] = await serving.correctivesAgainst(final);
+    expect((await serving.readTicket(change!.id)).corrects?.backsOut).toEqual({
+      reduction: "-55.00",
+      advances: [{ invoiceNumber: "NX/1", amount: "22.00" }],
+    });
+  },
+);
+
+it("traces the full invoice’s steak to the receipt after both boxes replaced it", async () => {
+  const { venue, saleId } = await sold("receipt");
+  const spare = await takeOver(venue, "N", undefined, true);
+  await replaceRefused(venue, saleId, "corrective");
+  await replaceRefused(spare, saleId, "corrective");
+  await inTx(spare, (tx) =>
+    tx.insert(invoiceSeries).values({ nodeId: spare.cfg.nodeId, code: "NX", purpose: "full" }),
+  );
+  const { invoiceSaleId } = await sale.makeFullInvoice(spare.app, spare.cookie, saleId);
+  await comesBack(venue, spare);
+  const steak = (id: string) =>
+    spare.db.get<{ id: string }>(sql`select id from sale_lines where sale_id = ${id}`)!.id;
+  const row = steak(invoiceSaleId);
+  for (const order of [
+    sql`pragma reverse_unordered_selects = off`,
+    sql`pragma reverse_unordered_selects = on`,
+  ]) {
+    spare.db.run(order);
+    const sources = await inTx(spare, (tx) => copiedRowSources(tx, brandSaleId(saleId), [row]));
+    expect(sources.get(row)).toBe(steak(saleId));
+  }
+});
+
+it("keeps both reissues of a refused correction and refunds against the serving box’s version", async () => {
+  const { venue, saleId, billId } = await sold("receipt");
+  await refund(venue, saleId, "5.00");
+  const [refused] = venue.db.all<{ id: string }>(
+    sql`select id from sales where corrects_sale_id = ${saleId}`,
+  );
+  const spare = await takeOver(venue, "N");
+  const old = await repeatRefused(venue, refused!.id);
+  const current = await repeatRefused(spare, refused!.id);
+  const filings = (box: BillVenue, source: BillVenue) =>
+    inTx(box, async (tx) => {
+      const { records, deliveries } = await returns.readReturnedOriginals(tx, source.cfg.nodeId);
+      return { records, deliveries };
+    });
+  const before = [await filings(venue, venue), await filings(spare, spare)];
+  await comesBack(venue, spare);
+  await comesBack(venue, spare);
+  expect(await alerts(spare)).toMatchObject([
+    {
+      params: {
+        repeatCorrection: true,
+        orderId: billId,
+        original: "R/1",
+        returned: "R/2",
+        standing: "NR/1",
+      },
+    },
+  ]);
+  expect([await filings(spare, venue), await filings(spare, spare)]).toEqual(before);
+  await inTx(spare, async (tx) => {
+    const range = { from: "2026-01-01", to: "2099-12-31" };
+    const list = await listTaxOfficeInvoices(tx, {
+      issued: { ...range, timeZone: "Europe/Madrid" },
+      limit: 50,
+    });
+    const workbook = await readAccountantInvoices(tx, { range });
+    const transactions = await readFindTransactions(
+      tx,
+      parseTransactionsQuery(new URLSearchParams({ preset: "any" })),
+    );
+    for (const id of [old, current]) {
+      expect(transactions.rows.filter((row) => row.saleId === id)).toMatchObject([
+        { amount: "0.00" },
+      ]);
+      expect(list.rows.filter((row) => row.id === id)).toMatchObject([
+        { total: "20.00", corrects: ["R/1"] },
+      ]);
+      expect(workbook.filter((row) => row.id === id)).toMatchObject([{ total: "0.00" }]);
+    }
+  });
+  await refund(spare, saleId, "3.00");
+  const [last] = spare.db.all<{ id: string }>(
+    sql`select id from sales order by rowid desc limit 1`,
+  );
+  expect(records.filedInvoiceOf(spare.db, last!.id)).toMatchObject({
+    total: "17.00",
+    corrects: [{ number: "NR/1" }],
+  });
+});
+
+function rejectReopening(box: BillVenue, billId: string, wrong: string) {
+  expect(() =>
+    box.db.run(sql`insert into bill_reopenings
+        (id, working_order_id, reopened_at, reopened_by, status_before, settled_at_before, reopened_version_id)
+        select ${randomUUID()}, id, settled_at, ${box.operatorId}, status, settled_at, ${wrong}
+        from working_orders where id = ${billId}`),
+  ).toThrow(
+    expect.objectContaining({
+      cause: expect.objectContaining({
+        message: "a bill reopening records the closed bill and the invoice that stands for it",
+      }),
+    }),
+  );
+}
+
+it("lists a replaced receipt once and follows the refund on the second box’s replacement after a third takes over", async () => {
+  const { venue, saleId, billId } = await sold("receipt");
+  const spare = await takeOver(venue, "N");
+  const old = await replaceRefused(venue, saleId, "corrective");
+  const current = await replaceRefused(spare, saleId, "corrective");
+  await refund(spare, saleId, "5.00");
+  const third = await takeOver(spare, "M");
+  await comesBack(venue, third);
+  rejectReopening(third, billId, old);
+  expect(await alerts(third)).toMatchObject([
+    {
+      params: {
+        replaceReceipt: true,
+        orderId: billId,
+        original: "A/1",
+        returned: "R/1",
+        standing: "NR/1",
+      },
+    },
+  ]);
+  await inTx(third, async (tx) => {
+    const rows = await readAccountantInvoices(tx, {
+      range: { from: "2026-01-01", to: "2099-12-31" },
+    });
+    const latest = await latestVersionOf(tx, brandSaleId(current));
+    expect(rows.map((row) => row.id).sort()).toEqual([saleId, old, current, latest].sort());
+    expect(tx.all(sql`select ${latestVersionIdSql(sql`${saleId}`)} as id`)).toEqual([
+      { id: latest },
+    ]);
+  });
+});
+
+it("leaves nothing to refund after F/1 gave back 5 and NX/1 gave back 20", async () => {
+  const { venue, saleId } = await sold("receipt");
+  const spare = await takeOver(venue, "N", undefined, true);
+  await inTx(spare, (tx) =>
+    tx.insert(invoiceSeries).values({ nodeId: spare.cfg.nodeId, code: "NX", purpose: "full" }),
+  );
+  for (const [box, amount] of [
+    [venue, "5.00"],
+    [spare, "20.00"],
+  ] as const) {
+    await sale.makeFullInvoice(box.app, box.cookie, saleId);
+    await refund(box, saleId, amount);
+  }
+  const url = `/api/transactions/${saleId}/give-back`;
+  const preview = () =>
+    send(spare.app, spare.cookie, "POST", `${url}/preview`, sale.ask("goodwill", "5.00"));
+  expect((await preview()).status).toBe(200);
+  await comesBack(venue, spare);
+  await comesBack(venue, spare);
+  const view = await send(spare.app, spare.cookie, "GET", url);
+  expect(view).toMatchObject({
+    status: 200,
+    json: {
+      lines: [{ left: "5.00", credited: "20.00", available: false }],
+      ways: [],
+      choices: { dishes: { available: false }, goodwill: { available: false } },
+    },
+  });
+  expect(await preview()).toMatchObject({
+    status: 400,
+    json: { code: "management.request_invalid", params: { field: "amount" } },
+  });
+  expect(await vatForYear(spare, saleId)).toMatchObject({ baseTotal: "0.00", taxTotal: "0.00" });
+});
+
+function vatForYear(spare: BillVenue, saleId: string) {
+  const year = spare.db.get<{ year: number }>(
+    sql`select cast(strftime('%Y', issued_at, issued_offset_minutes || ' minutes') as integer) as year from sales where id = ${saleId}`,
+  )!.year;
+  return inTx(spare, (tx) => computeVatReturn(tx, { year, period: { kind: "year" } }));
+}
+
+it("names the order when both boxes replace a full invoice", async () => {
+  const { venue, saleId, billId } = await sold("invoice");
+  const spare = await takeOver(venue, "N");
+  await replaceRefused(venue, saleId);
+  await replaceRefused(spare, saleId);
+  await comesBack(venue, spare);
+  const numbers = { original: "F/1", returned: "FR/2", standing: "NF/1" };
+  expect(await alerts(spare)).toMatchObject([
+    { params: { replaceInvoice: true, orderId: billId, ...numbers } },
+  ]);
+});
+
+it.each(["Lighthouse SA", "Harbour SL"])(
+  "keeps both names and counts one meal when both boxes change the customer, the old one to %s",
+  async (oldName) => {
+    const venue = await preparedVenue();
+    const billId = await tabWith(venue, "Steak");
+    await sale.chooseFullInvoice(venue, billId);
+    await sale.payPart(venue, billId, { cash: "25.00" });
+    const saleId = await sale.saleOf(venue, billId);
+    const spare = await takeOver(venue, "N", undefined, true);
+    await inTx(spare, (tx) =>
+      tx.insert(invoiceSeries).values({ nodeId: spare.cfg.nodeId, code: "NX", purpose: "full" }),
+    );
+    const change = async (box: BillVenue, legalName: string) => {
+      const cookie = await inTx(box, (tx) => sale.adminTillCookie(tx, box));
+      const answer = await send(
+        box.app,
+        cookie,
+        "POST",
+        `/api/transactions/${saleId}/customer-change`,
+        {
+          submissionId: randomUUID(),
+          recipient: {
+            taxId: legalName === "Lighthouse SA" ? "A58818501" : "B65410011",
+            legalName,
+            address: "9 Quay Street, 08001 Barcelona, Barcelona",
+            countryCode: "ES",
+          },
+        },
+      );
+      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+      return (answer.json.invoice as { saleId: string }).saleId;
+    };
+    const old = await change(venue, oldName);
+    const current = await change(spare, "Lighthouse SA");
+    const source = venue.cfg.nodeId;
+    const snapshot = await inTx(venue, (tx) => returns.readReturnedOriginals(tx, source));
+    // Force the invoice over the byte limit with the original, but not with its credit.
+    const padding = "x".repeat(130 * 1024);
+    snapshot.records[0]!.padding = padding;
+    snapshot.records.at(-1)!.padding = padding;
+    const batches = returns.makeReturnedBatches(snapshot);
+    expect(batches).toHaveLength(2);
+    for (const batch of batches) {
+      for (const record of batch.records) delete record.padding;
+      expect(
+        await inTx(spare, (tx) => returns.receiveReturnedOriginals(tx, source, batch, new Date())),
+      ).toMatchObject({ complete: true });
+      expect(await vatForYear(spare, saleId)).toMatchObject({
+        baseTotal: "22.73",
+        taxTotal: "2.27",
+      });
+    }
+    snapshot.records.at(-2)!.padding = padding;
+    snapshot.records.at(-1)!.padding = padding;
+    expect(() => returns.makeReturnedBatches(snapshot)).toThrowError(
+      expect.objectContaining({
+        code: "fiscal.return_invalid",
+        params: { reason: "credit and invoice exceed batch bounds" },
+      }),
+    );
+    await comesBack(venue, spare);
+    await comesBack(venue, spare);
+    const numbers = { original: "F/1", returned: "F/2", standing: "NX/1" };
+    expect(await alerts(spare)).toMatchObject([
+      { params: { invoiceInvoice: true, orderId: billId, ...numbers } },
+    ]);
+    expect(records.filedRecipientsOf(spare.db, old)).toMatchObject([{ name: oldName }]);
+    expect(records.filedRecipientsOf(spare.db, current)).toMatchObject([{ name: "Lighthouse SA" }]);
+    const ids = [saleId, old, current].map(brandSaleId);
+    const targets = await inTx(spare, (tx) => correctionTargetsFor(tx, ids));
+    expect(ids.map((id) => targets.get(id))).toEqual([current, current, current]);
+    expect(await vatForYear(spare, saleId)).toMatchObject({ baseTotal: "22.73", taxTotal: "2.27" });
+  },
+);
+
+it("changes the second box’s invoice on the third but cannot refund without its dish lines", async () => {
+  const { venue, saleId } = await sold("receipt");
+  const second = await takeOver(venue, "N", undefined, true);
+  await inTx(second, (tx) =>
+    tx.insert(invoiceSeries).values({ nodeId: second.cfg.nodeId, code: "NX", purpose: "full" }),
+  );
+  const third = await takeOver(second, "M");
+  const old = await sale.makeFullInvoice(venue.app, venue.cookie, saleId);
+  await sale.makeFullInvoice(second.app, second.cookie, saleId);
+  await comesBack(second, third);
+  await comesBack(venue, third);
+  const changed = await rename(third, old.invoiceSaleId, "Dock SL");
+  expect(records.filedInvoiceOf(third.db, changed).corrects).toMatchObject([{ number: "NX/1" }]);
+  const url = `/api/transactions/${saleId}/give-back/preview`;
+  const preview = await send(third.app, third.cookie, "POST", url, sale.ask("goodwill", "5.00"));
+  expect(preview).toMatchObject({
+    status: 409,
+    json: { code: "sale.correction_history_unusable" },
+  });
+});
+
+it.each(["old box only", "both boxes", "both boxes before payment"])(
+  "takes back the later sale and picks one full invoice when issued by %s",
+  async (issuers) => {
+    const unpaid = issuers === "both boxes before payment";
+    const venue = await preparedVenue();
+    const billId = await tabWith(venue, "Steak");
+    if (unpaid)
+      await printOrderForTest(
+        { ...venue, admission: testTradingAdmission() },
+        venue.cfg,
+        billId,
+        venue.operatorId,
+      );
+    else await sale.payPart(venue, billId, { cash: "25.00" });
+    const saleId = await sale.saleOf(venue, billId);
+    const spare = await takeOver(venue, "N", undefined, true);
+    const old = await sale.makeFullInvoice(venue.app, venue.cookie, saleId);
+    const later = await tabWith(venue, "Steak");
+    await sale.payPart(venue, later, { cash: "25.00" });
+    const laterId = await sale.saleOf(venue, later);
+    const ids = [saleId, old.invoiceSaleId];
+    let selected = old;
+    if (issuers !== "old box only") {
+      await inTx(spare, (tx) =>
+        tx.insert(invoiceSeries).values({ nodeId: spare.cfg.nodeId, code: "NX", purpose: "full" }),
+      );
+      const current = await sale.makeFullInvoice(spare.app, spare.cookie, saleId);
+      ids.push(current.invoiceSaleId);
+      selected = current;
+    }
+    const figures = () => vatForYear(spare, saleId);
+    if (issuers === "both boxes") {
+      const source = venue.cfg.nodeId;
+      const snapshot = await inTx(venue, (tx) => returns.readReturnedOriginals(tx, source));
+      const cut = snapshot.records.findIndex((row) => row.sale_id === old.invoiceSaleId);
+      expect(snapshot.records[cut - 1]?.sale_id).toBe(old.creditSaleId);
+      for (const batch of returns.makeReturnedBatches({
+        ...snapshot,
+        records: snapshot.records.slice(0, cut),
+      })) {
+        expect(
+          await inTx(spare, (tx) =>
+            returns.receiveReturnedOriginals(tx, source, batch, new Date()),
+          ),
+        ).toMatchObject({ complete: true });
+      }
+      expect(await figures()).toMatchObject({ baseTotal: "22.73", taxTotal: "2.27" });
+    }
+    await comesBack(venue, spare);
+    await comesBack(venue, spare);
+    if (issuers === "both boxes")
+      expect(await figures()).toMatchObject({ baseTotal: "45.46", taxTotal: "4.54" });
+    expect(spare.db.all(sql`select total from sales where id = ${laterId}`)).toEqual([
+      { total: 2500 },
+    ]);
+    if (!unpaid) {
+      const open = await alerts(spare);
+      if (issuers === "old box only") expect(open).toEqual([]);
+      else {
+        expect(open).toMatchObject([
+          {
+            code: "bill.corrected_twice",
+            params: {
+              invoiceReceipt: true,
+              orderId: billId,
+              original: "A/1",
+              returned: "F/1",
+              standing: "NX/1",
+            },
+          },
+        ]);
+        await inTx(spare, (tx) =>
+          markIncidentHandled(tx, {
+            id: open[0]!.id,
+            personId: spare.adminId,
+            handledAt: new Date(),
+          }),
+        );
+        await comesBack(venue, spare);
+        expect(await alerts(spare)).toEqual([]);
+      }
+    }
+    if (unpaid)
+      for (const q of ["F/1", "NX/1"]) {
+        const page = await inTx(spare, (tx) =>
+          readFindBills(tx, parseBillsQuery(new URLSearchParams({ q }))),
+        );
+        expect
+          .soft(
+            page.rows.map((row) => row.workingOrderId),
+            q,
+          )
+          .toEqual([billId]);
+      }
+    const targets = await inTx(spare, (tx) => correctionTargetsFor(tx, ids.map(brandSaleId)));
+    expect(ids.map((id) => targets.get(brandSaleId(id)))).toEqual(
+      ids.map(() => selected.invoiceSaleId),
+    );
+    expect
+      .soft(
+        spare.db.all(sql`select newest_customer.id from sales own
+      ${newestCustomerJoin(sql`own`)} where own.id = ${saleId}`),
+      )
+      .toEqual([{ id: selected.invoiceSaleId }]);
+    spare.db.run(sql`pragma reverse_unordered_selects = on`);
+    try {
+      const detail = await inTx(spare, (tx) => readOrderDetail(tx, billId, "all", false));
+      expect(detail.reissue).toMatchObject({
+        invoice: { saleId: selected.invoiceSaleId, customer: "Acme SL" },
+        credit: { saleId: selected.creditSaleId },
+      });
+    } finally {
+      spare.db.run(sql`pragma reverse_unordered_selects = off`);
+    }
+    if (issuers === "both boxes") {
+      const filed = () => spare.db.all(sql`select id from verifactu_records order by rowid`);
+      const before = filed();
+      rejectReopening(spare, billId, old.invoiceSaleId);
+      const reopened = await reopenInPlace(spare, billId);
+      expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
+      expect(
+        spare.db.all(
+          sql`select reopened_version_id from bill_reopenings where working_order_id = ${billId}`,
+        ),
+      ).toEqual([{ reopened_version_id: selected.invoiceSaleId }]);
+      const closed = await send(
+        spare.app,
+        spare.cookie,
+        "POST",
+        `/api/working-orders/${billId}/close-reopened`,
+        {
+          how: "unchanged",
+          expectedRevision: await billRevisionOf(spare, billId),
+        },
+      );
+      expect(closed.status, JSON.stringify(closed.json)).toBe(200);
+      expect(filed()).toEqual(before);
+      const changed = await rename(spare, old.invoiceSaleId, "Dock SL");
+      expect(records.filedInvoiceOf(spare.db, changed).corrects).toMatchObject([
+        { number: "NX/1" },
+      ]);
+      await refund(spare, saleId, "5.00");
+      const [last] = spare.db.all<{ id: string }>(sql`select id from sales order by rowid desc`);
+      expect(records.filedInvoiceOf(spare.db, last!.id)).toMatchObject({
+        correctionKind: "S",
+        total: "20.00",
+        corrects: [{ number: "NF/1" }],
+      });
+      expect(
+        spare.db.all(sql`select applied_amount from refunds where state = 'completed'`),
+      ).toEqual([{ applied_amount: 500 }]);
+      expect(records.filedRecipientsOf(spare.db, last!.id)).toMatchObject([{ name: "Dock SL" }]);
+    }
+  },
+);
 
 describe.each(["receipt", "invoice"] as const)("one %s both boxes corrected", (kind) => {
   it.each([

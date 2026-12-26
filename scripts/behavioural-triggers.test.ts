@@ -184,6 +184,7 @@ const EXPECTED_TRIGGERS = [
   "sales_restatement_names_latest",
   "sales_corrects_an_invoice",
   "sales_repeats_a_correction",
+  "sales_returned_issue",
   "invoice_series_guard_update",
   "refunds_guard_update",
   "adjustment_refunds_require_sale_refund",
@@ -1055,7 +1056,7 @@ describe("a correction issued again", () => {
         connection,
         repeatOf("repeats-twice", "repeats-twice-billed", "repeats-twice-refused"),
       ),
-    ).toBe("UNIQUE constraint failed: sales.repeats_sale_id");
+    ).toBe("UNIQUE constraint failed: sales.repeats_sale_id, sales.node_id");
   });
 
   it("refuses one carrying money", () => {

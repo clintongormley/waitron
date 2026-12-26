@@ -64,29 +64,9 @@ const ALLOWED: readonly { file: string; fragment: string; lines: number; reason:
   },
   {
     file: "apps/server/src/latest-version-sql.ts",
-    fragment:
-      "on replacement.corrects_sale_id = ${invoiceId} and replacement.replaces_original = 1",
-    lines: 1,
-    reason: "finds the invoice's replacement itself, whose restatements carry its newest customer",
-  },
-  {
-    file: "apps/server/src/latest-version-sql.ts",
     fragment: "on version.corrects_sale_id = coalesce(replacement.id, ${invoiceId})",
     lines: 1,
     reason: "finds the newest restatement of the invoice or its replacement, to read its customer",
-  },
-  {
-    file: "apps/server/src/deferred-payment-export.ts",
-    fragment: "eq(correction.correctsSaleId, deferredClosures.saleId)",
-    lines: 1,
-    reason: "finds the replacement itself (joined with replacesOriginal), to name it",
-  },
-  {
-    file: "apps/server/src/deferred-payment-export.ts",
-    fragment: "eq(fullReplacement.correctsSaleId, fullInvoice.id)",
-    lines: 1,
-    reason:
-      "finds the full invoice's replacement itself (joined with replacesOriginal), to name it as Invoiced again as; it sums nothing",
   },
   {
     file: "apps/server/src/find-bill-bills.ts",
@@ -154,13 +134,6 @@ const ALLOWED: readonly { file: string; fragment: string; lines: number; reason:
     reason: "finds the invoice a movement's invoice corrects, to name it on the corrections list",
   },
   {
-    file: "apps/server/src/accountant-export.ts",
-    fragment: "eq(replacement.correctsSaleId, sales.id), eq(replacement.replacesOriginal, true)",
-    lines: 1,
-    reason:
-      "looks up a replaced sale's supply day to list the sale under that day; it totals nothing a sale owes",
-  },
-  {
     file: "apps/server/src/taken-over-correction.ts",
     fragment: "join sales n on n.id = filed.corrects_sale_id",
     lines: 1,
@@ -174,8 +147,8 @@ const ALLOWED: readonly { file: string; fragment: string; lines: number; reason:
     reason: "finds the version a correction was filed against, to name it; it sums nothing",
   },
   {
-    file: "packages/core/src/correction-target.ts",
-    fragment: "inArray(sales.correctsSaleId, [...saleIds]), eq(sales.replacesOriginal, true)",
+    file: "packages/db/src/standing-document.ts",
+    fragment: "where version.corrects_sale_id = ${original} and version.replaces_original = 1",
     lines: 1,
     reason: "finds the replacement itself, the invoice a later correction is filed against",
   },
@@ -255,12 +228,6 @@ const ALLOWED: readonly { file: string; fragment: string; lines: number; reason:
     lines: 1,
     reason:
       "finds the money given back on the bill's own receipt before it was reissued, row by row, to keep it at the close",
-  },
-  {
-    file: "apps/server/src/copied-row-dishes.ts",
-    fragment: "eq(sales.correctsSaleId, link.originalId), eq(sales.replacesOriginal, true)",
-    lines: 1,
-    reason: "finds the replacement itself, to read the rows a full invoice copied from it",
   },
   {
     file: "apps/server/src/customer-search-visits.ts",

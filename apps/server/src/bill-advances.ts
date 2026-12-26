@@ -15,7 +15,7 @@ import {
   invoiceCorrectionRefunds,
   invoiceCorrections,
   invoiceSeries,
-  saleReissues,
+  standingDocumentId,
   sales,
   refunds,
   workingOrders,
@@ -316,8 +316,10 @@ export async function readBillAdvances(
     .innerJoin(billAdvances, eq(billAdvances.billPaymentId, billPayments.id))
     .innerJoin(sales, eq(sales.id, billAdvances.advanceSaleId))
     .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
-    .leftJoin(saleReissues, eq(saleReissues.originalSaleId, sales.id))
-    .leftJoin(fullInvoiceSales, eq(fullInvoiceSales.id, saleReissues.invoiceSaleId))
+    .leftJoin(
+      fullInvoiceSales,
+      eq(fullInvoiceSales.id, standingDocumentId(sql`${sales.id}`, "invoice")),
+    )
     .leftJoin(fullInvoiceSeries, eq(fullInvoiceSeries.id, fullInvoiceSales.seriesId))
     .where(inArray(billPayments.workingOrderId, [...workingOrderIds]))
     .orderBy(sales.issuedAt, sales.invoiceNumber);

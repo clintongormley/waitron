@@ -1,5 +1,5 @@
 import { sql, type SQL } from "drizzle-orm";
-import type { Transaction } from "@waitron/db";
+import { standingDocumentId, type Transaction } from "@waitron/db";
 import { latestVersionIdSql } from "./latest-version-sql.js";
 
 /**
@@ -8,7 +8,7 @@ import { latestVersionIdSql } from "./latest-version-sql.js";
  * else its own full invoice once corrected. No row while neither.
  */
 export function newestCustomerJoin(own: SQL): SQL {
-  return sql`left join sale_reissues newest_move on newest_move.original_sale_id = ${own}.id
+  return sql`left join sale_reissues newest_move on newest_move.invoice_sale_id = ${standingDocumentId(sql`${own}.id`, "invoice")}
     left join sales newest_customer
       on newest_customer.id = ${latestVersionIdSql(sql`coalesce(newest_move.invoice_sale_id, ${own}.id)`)}
       and (newest_move.id is not null
