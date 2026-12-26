@@ -1,3 +1,6 @@
+import { bodyId } from "./menu-request-fields.js";
+import { allowTableOrders, tableGuestOrders } from "./guest-approval.js";
+import { acceptTableOrder, declineTableOrder } from "./guest-send.js";
 import { previewFinish } from "./finish-party-pricing.js";
 import { bookingsInWindow } from "./floor-booking-warnings.js";
 import { seatBookingWindow } from "@waitron/venue-service";
@@ -556,14 +559,52 @@ export function mountTillTableRoutes(
     }),
   );
 
+  app.get("/api/tables/guest-orders", (c) =>
+    run(c, log, async () => {
+      const { device } = await requireSession(deps, c, { action: "take-orders" });
+      return withTransaction(deps.db, async (tx) => {
+        const scope = await readZoneScope(tx, device.deviceProfileId);
+        return c.json(
+          (await tableGuestOrders(tx, deps.clock.now().instant)).filter((row) =>
+            inScope(scope, row.zoneId),
+          ),
+        );
+      });
+    }),
+  );
+
   app.post("/api/tables/:id/guest-job/answer", (c) =>
     run(c, log, async () => {
       const session = await requireSession(deps, c, { action: "take-orders" });
       const tableId = requireTargetTable(c.req.param("id"), "tableId");
       const body = asObject(await readRawJsonBody<unknown>(c));
-      const { kind } = body;
-      await withTransaction(deps.db, async (tx) => {
-        await checkZones(tx, session, [{ tableId }]);
+      const { kind, submissionId } = body;
+      const checkRoom = (tx: Transaction) => checkZones(tx, session, [{ tableId }]);
+      if (kind === "accept") {
+        const ring = deps.guestRing;
+        if (!ring) throw invalid("kind");
+        const result = await acceptTableOrder(
+          {
+            db: deps.db,
+            cfg: deps.cfg,
+            ring,
+            now: () => deps.clock.now().instant,
+            booking: bookingSeating?.read,
+            removals: deps.tableRemovals,
+          },
+          tableId,
+          bodyId(submissionId, "submissionId"),
+          checkRoom,
+        );
+        if ("error" in result) return c.json({ error: result.error }, result.status);
+        return c.body(null, 204);
+      }
+      const result = await withTransaction(deps.db, async (tx) => {
+        await checkRoom(tx);
+        if (kind === "allow")
+          return allowTableOrders(tx, tableId, bodyId(submissionId, "submissionId"));
+        if (kind === "decline")
+          return declineTableOrder(tx, tableId, bodyId(submissionId, "submissionId"));
         if (kind === "calling") {
           const at = new Date(requireShownDueAt(body.dueAt)).toISOString();
           await tx
@@ -581,6 +622,7 @@ export function mountTillTableRoutes(
           .set({ [field]: null })
           .where(and(eq(parties.id, partyId), eq(parties[field], dueAt)));
       });
+      if (result && "error" in result) return c.json({ error: result.error }, result.status);
       return c.body(null, 204);
     }),
   );

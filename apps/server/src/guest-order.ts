@@ -133,9 +133,18 @@ export async function quoteGuestBasket(
   const collection = order === true;
   const { menuVersionId, expectedTotal, lines } = input;
   const courses: { courseId: string | null }[] = [];
+  const staffLines: {
+    name: string;
+    variant: string | null;
+    quantity: number;
+    price: string | null;
+    options: string[];
+    extras: { name: string; quantity: number }[];
+    allergens: AllergenMap;
+  }[] = [];
   const basketLines: TabRoundLine[] = [];
   if (!offers.menus.some((m) => m.id === menuId && m.versionId === menuVersionId))
-    return { quote: refused("not_on_menu"), requested: [], courses: [] };
+    return { quote: refused("not_on_menu"), requested: [], staffLines: [], courses: [] };
 
   async function price(lines: typeof input.lines, requested: TabRoundLine[] = [], group = false) {
     const amounts = lines.map(() => 0);
@@ -164,16 +173,34 @@ export async function quoteGuestBasket(
         if ((offer.variants.length > 0 || p.variantId !== undefined) && !variant)
           return refused("choice", key);
         if (!takesExtras(variant?.unit ?? offer.unit)) return refused("choice", key);
+        const start = declarations.length;
         declarations.push(variant ? variant.allergens : offer.allergens);
+        const extras = [];
         for (const { listId, picks } of p.extras) {
           const list = offer.offeredModifiers.find((entry) => entry.id === listId);
           if (list?.kind !== "extras") continue;
-          for (const { productId } of picks) {
+          for (const { productId, quantity } of picks) {
             const extra = list.items.find((item) => item.productId === productId);
             declarations.push(extra?.addAllergens);
+            if (extra) extras.push({ name: extra.name, quantity });
             if (extra?.available === false) return refused("sold_out", key);
           }
         }
+        if (requested === basketLines && order && !collection)
+          staffLines.push({
+            name: offer.name,
+            variant: variant?.name ?? null,
+            price: null,
+            extras,
+            options: p.options.flatMap(({ listId, labelId }) => {
+              const list = offer.offeredModifiers.find((entry) => entry.id === listId);
+              if (list?.kind !== "options") return [];
+              const label = list.labels.find((entry) => entry.id === labelId);
+              return label ? [label.name] : [];
+            }),
+            quantity,
+            allergens: canonicalAllergens(declarations.slice(start)),
+          });
         dishes.push({
           id: String(dishes.length),
           productId: offer.productId,
@@ -257,6 +284,12 @@ export async function quoteGuestBasket(
           amounts[i] = amounts[i]! + row.lineTotal;
       }
       if (group) await groupCollectionPrices(tx, billId, priced, parents, amounts);
+      // A set has one quoted price for all its picks.
+      if (requested === basketLines)
+        staffLines.forEach((line, index) => {
+          const parent = parents[index]!;
+          if (parent !== parents[index - 1]) line.price = centsToDecimal(amounts[parent]!);
+        });
     } catch (error) {
       if (error instanceof AppError) {
         const { menuItemId, menuItemIds, productId, optionListId, extraListId } = error.params;
@@ -305,7 +338,7 @@ export async function quoteGuestBasket(
 
   const quote = await price(lines, basketLines, order !== undefined);
   if (!order || !quote.differences.some((d) => d.what !== "price"))
-    return { quote, requested: basketLines, courses };
+    return { quote, requested: basketLines, staffLines, courses };
 
   const differences: ReturnType<typeof refused>["differences"] = [];
   let remaining = lines;
@@ -326,5 +359,5 @@ export async function quoteGuestBasket(
     if (remaining.length < 1 || keys.has(null)) break;
     result = await price(remaining, [], true);
   }
-  return { quote: { ...result, differences }, requested: [], courses: [] };
+  return { quote: { ...result, differences }, requested: [], staffLines: [], courses: [] };
 }

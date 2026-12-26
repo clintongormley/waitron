@@ -1,3 +1,4 @@
+import { waitingAt } from "./guest-approval.js";
 import { and, eq, inArray, or } from "drizzle-orm";
 import {
   diningTables,
@@ -118,7 +119,15 @@ async function refusalsFor(
     delivered.map((row) => row.id),
   );
   const refusals: DeleteImpactRefusal[] = [];
+  const waiting = await waitingAt(tx, ids, now);
   for (const table of tables) {
+    const submissionId = waiting.get(table.id);
+    if (submissionId)
+      refusals.push({
+        code: "zone.order_in_progress",
+        params: { zoneId: table.zoneId, submissionId },
+        targets: [],
+      });
     for (const target of sorted(
       held
         .filter((row) => row.tableId === table.id)

@@ -9,6 +9,7 @@ import {
   json,
   label,
   labelList,
+  money,
   newId,
   nowIso,
   table,
@@ -147,5 +148,57 @@ export const serviceCommands = table(
   (t) => [
     unique("service_commands_scope_submission_key").on(t.scopeKind, t.scopeId, t.submissionId),
     check("service_commands_scope_kind_ck", enumCheck(t.scopeKind)),
+  ],
+);
+
+export interface GuestTableVisit {
+  generation: number;
+  tableId: string;
+  partyId: string | null;
+  phoneId: string;
+  openedAt: number;
+  joinCount: number;
+  departureNumber: number;
+}
+
+export const guestTableOrders = table(
+  "guest_table_orders",
+  {
+    submissionId: label("submission_id").primaryKey(),
+    tableId: id("table_id").notNull(),
+    dishes: count("dishes").notNull(),
+    cents: money("cents").notNull(),
+    sentAt: tsString("sent_at"),
+    phoneId: label("phone_id").notNull(),
+    reason: label("reason"),
+    pending: json<{
+      details: {
+        arrivedAt: string;
+        reasons: string[];
+        previous: { dishes: number; cents: number };
+        guests: number | null;
+        allergies: string[] | null;
+        lines: {
+          name: string;
+          variant: string | null;
+          quantity: number;
+          price: string | null;
+          options: string[];
+          extras: { name: string; quantity: number }[];
+          allergens: import("@waitron/shared").AllergenMap;
+        }[];
+      };
+      visit: GuestTableVisit;
+      body: Record<string, unknown>;
+      partyId: string | null;
+    }>("pending"),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.tableId],
+      foreignColumns: [diningTables.id],
+      name: "guest_table_orders_table_fk",
+    }).onDelete("cascade"),
+    index("guest_table_orders_recent_idx").on(t.tableId, t.sentAt),
   ],
 );

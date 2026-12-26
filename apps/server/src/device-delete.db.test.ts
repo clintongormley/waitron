@@ -13,6 +13,7 @@ import {
   devices,
   diningTables,
   drawerOpens,
+  floorZones,
   installChangeFeed,
   joinRequests,
   kitchenStations,
@@ -626,6 +627,37 @@ describe("the device delete impact", () => {
       expect(before[table], table).toBeDefined();
       expect(after[table], table).toEqual(before[table]);
     }
+  });
+
+  it("releases every room assigned to the deleted till and keeps the other till's rooms", async () => {
+    const { cfg, barTill, pass } = await seed();
+    const [zone] = await suite.db.select().from(floorZones).limit(1);
+    const rooms = await suite.db
+      .insert(floorZones)
+      .values(
+        [barTill, pass, barTill].map((orderDeviceId, i) => ({
+          name: "Dining room " + i,
+          departmentId: zone!.departmentId,
+          orderDeviceId,
+        })),
+      )
+      .returning({ id: floorZones.id });
+    const assignments = async () =>
+      (
+        await suite.db
+          .select()
+          .from(floorZones)
+          .where(
+            inArray(
+              floorZones.id,
+              rooms.map((room) => room.id),
+            ),
+          )
+          .orderBy(floorZones.name)
+      ).map((room) => room.orderDeviceId);
+    expect(await assignments()).toEqual([barTill, pass, barTill]);
+    await inTx((tx) => deleteDevice(tx, cfg, barTill));
+    expect(await assignments()).toEqual([null, pass, null]);
   });
 
   it("lets a new device take the deleted device's name at the same venue", async () => {

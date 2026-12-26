@@ -30,6 +30,7 @@ import {
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
+  seedDevice,
   seedTaxpayer,
   seedVenueSettings,
   seedBusinessDay,
@@ -42,10 +43,12 @@ import { MANAGEMENT_COOKIE, type Logger } from "@waitron/server-kit";
 import {
   configureZone,
   createDepartment,
+  createServiceZone,
   listServiceZones,
   recordOrderServiceContext,
 } from "./operations.js";
 import { replaceMenuWeek, saveMenuPeriod } from "./menu-timetable.js";
+import { setProfileServiceAccess } from "./profile-access.js";
 import { setRoutingCell } from "./routing-store.js";
 import { offerMenuThroughZone } from "./testing/zone-menus.js";
 import { VENUE_SERVICE_PERMISSIONS } from "./permissions.js";
@@ -4254,7 +4257,7 @@ describe("table ordering", () => {
     expect((await send(app, "GET", url, staffCookie)).status).toBe(403);
     expect((await save("once_seated", staffCookie)).status).toBe(403);
     expect((await save("unknown")).status).toBe(400);
-    const area = { id: zoneId, name: "Terrace", tablePayFirst: false };
+    const area = { id: zoneId, name: "Terrace", tablePayFirst: false, deviceId: null, devices: [] };
     expect(await read()).toEqual([{ ...area, mode: "off" }]);
     expect((await save("on_their_own")).status).toBe(204);
     expect(await read()).toEqual([{ ...area, mode: "on_their_own" }]);
@@ -4262,6 +4265,48 @@ describe("table ordering", () => {
     expect(await read()).toEqual([{ ...area, mode: "once_seated" }]);
     expect((await save("off")).status).toBe(204);
     expect(await read()).toEqual([{ ...area, mode: "off" }]);
+  });
+
+  it("keeps an optional order till across mode edits and checks its room on every read and save", async () => {
+    const { app, managerCookie, staffCookie, zoneId, departmentId } = await settingsFixture();
+    const { deviceId, profileId } = await seedDevice(db, {
+      label: "Bar",
+      capabilities: ["take-orders"],
+    });
+    const other = await seedDevice(db, { label: "Clock" });
+    const read = async () => (await send(app, "GET", url, managerCookie)).json();
+    const save = (id: string | null, cookie = managerCookie) =>
+      send(app, "PUT", url + "/" + zoneId, cookie, { mode: "once_seated", deviceId: id });
+    expect((await save(deviceId, staffCookie)).status).toBe(403);
+    expect((await save(deviceId)).status).toBe(204);
+    const invalid = await save(other.deviceId);
+    expect(invalid.status).toBe(400);
+    expect(await invalid.json()).toMatchObject({
+      error: { code: "management.request_invalid", params: { field: "deviceId" } },
+    });
+    expect(
+      (await send(app, "PUT", url + "/" + zoneId, managerCookie, { mode: "off" })).status,
+    ).toBe(204);
+    const devices = [{ id: deviceId, name: "Bar" }];
+    expect(await read()).toMatchObject([{ mode: "off", deviceId, devices }]);
+    expect((await save(null)).status).toBe(204);
+    expect(await read()).toMatchObject([{ mode: "once_seated", deviceId: null, devices }]);
+    expect((await save(deviceId)).status).toBe(204);
+    await withTransaction(db, async (tx) => {
+      const room = await createServiceZone(tx, { name: "Dining room", departmentId });
+      await setProfileServiceAccess(tx, profileId, {
+        departmentId,
+        allowedZoneIds: [room.id],
+        startingZoneId: room.id,
+      });
+    });
+    expect(await read()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: zoneId, deviceId: null, devices: [] }),
+        expect.objectContaining({ name: "Dining room", deviceId: null, devices }),
+      ]),
+    );
+    expect((await save(deviceId)).status).toBe(400);
   });
 
   it("clears ordering when an area switches to counter service directly or through its department", async () => {

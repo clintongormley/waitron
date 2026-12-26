@@ -218,6 +218,11 @@ export const CORE_OWN_CLASSIFICATION: readonly ClassifiedTable[] = [
     "which tables a seated party holds; copied to a standby, never drained back",
   ),
   classify(
+    "guest_table_orders",
+    "state",
+    "original phone order totals follow the table to a standby for waiter approval",
+  ),
+  classify(
     "service_commands",
     "state",
     "the recorded result of each service command and a bill's server-written made_here replay row; copied to a standby with the parties and bills they answer for, never drained back",

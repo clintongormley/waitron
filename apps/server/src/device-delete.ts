@@ -6,6 +6,7 @@ import {
   billPayments,
   deviceNotDeleted,
   devices,
+  floorZones,
   isReceiptPrinter,
   nowIso,
   printers,
@@ -134,6 +135,7 @@ export async function deleteDevice(
   const impact = await deviceDeleteRules(tx, cfg, id);
   if (impact.refusals.length > 0) throw new AppError("device.payment_in_progress", {});
   await disableDevice(tx, id);
+  await tx.update(floorZones).set({ orderDeviceId: null }).where(eq(floorZones.orderDeviceId, id));
   await endReturningRequest(tx, cfg, id);
   return impact;
 }

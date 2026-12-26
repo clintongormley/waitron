@@ -470,6 +470,7 @@ const SET_MENU_TABLES = [
 ] as const;
 
 const ADDED_TABLES = [
+  "guest_table_orders",
   "bill_departures",
   "collection_schedule",
   "bill_ordered_periods",
@@ -2791,6 +2792,16 @@ for (const locale of ["en", "es"] as const) {
       expected[phase].tables.floor_zones!.foreignKeys = expected[phase].tables
         .floor_zones!.foreignKeys.reverse()
         .map((key, id) => ({ ...key, id }));
+      expected[phase].tables.floor_zones!.foreignKeys.push({
+        id: 2,
+        seq: 0,
+        table: "devices",
+        from: "order_device_id",
+        to: "id",
+        on_update: "NO ACTION",
+        on_delete: "NO ACTION",
+        match: "NONE",
+      });
       const stations = expected[phase].tables.kitchen_stations!;
       stations.columns.push({
         name: "when_closed_sends_to_station_id",
@@ -3451,6 +3462,7 @@ for (const locale of ["en", "es"] as const) {
           null,
         ],
         ["floor_zones", "today_business_day", ["table_ordering"], "off"],
+        ["floor_zones", "table_ordering", ["order_device_id"], null],
         ["parties", "bill_requested_at", ["sat_down_at", "allergy_job_at"], null],
         ["parties", "allergy_answer", ["table_joins"], null],
         ["party_tables", "joined_at", ["join_number"], 0],

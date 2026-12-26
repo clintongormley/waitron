@@ -1348,7 +1348,7 @@ it.each(["start", "return"])(
 it.each([false, true])("staff take cash for a phone bill (moved to counter: %s)", async (move) => {
   const id = await inTx(venue, async (tx) => {
     const table = await createTable(tx, { label: "Door", zoneId: venue.zoneId });
-    const { partyId, billId } = await seatGuests(tx, venue.cfg, table.id, undefined, 2, new Date());
+    const { partyId, billId } = await seatGuests(tx, venue.cfg, table.id, undefined, 2);
     await VENUE_SERVICE.writePartyAllergy(
       tx,
       partyId,

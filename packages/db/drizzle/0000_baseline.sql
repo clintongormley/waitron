@@ -573,6 +573,19 @@ CREATE TABLE `table_merges` (
 );
 --> statement-breakpoint
 CREATE INDEX `table_merges_zone_idx` ON `table_merges` (`zone_id`);--> statement-breakpoint
+CREATE TABLE `guest_table_orders` (
+	`submission_id` text PRIMARY KEY NOT NULL,
+	`table_id` text NOT NULL,
+	`dishes` integer NOT NULL,
+	`cents` integer NOT NULL,
+	`sent_at` text,
+	`phone_id` text NOT NULL,
+	`reason` text,
+	`pending` text,
+	FOREIGN KEY (`table_id`) REFERENCES `dining_tables`(`id`) ON UPDATE no action ON DELETE cascade
+);
+--> statement-breakpoint
+CREATE INDEX `guest_table_orders_recent_idx` ON `guest_table_orders` (`table_id`,`sent_at`);--> statement-breakpoint
 CREATE TABLE `parties` (
 	`id` text PRIMARY KEY NOT NULL,
 	`guest_count` integer,
@@ -758,12 +771,14 @@ CREATE TABLE `floor_zones` (
 	`paid_when` text,
 	`collection_number` text,
 	`table_pay_first` integer DEFAULT false NOT NULL,
+	`order_device_id` text,
 	`table_ordering` text DEFAULT 'off' NOT NULL,
 	`today_business_day` text,
 	`today_revision` integer DEFAULT 0 NOT NULL,
 	`today_set_id` text,
 	`today_layout_revision` integer DEFAULT 0 NOT NULL,
 	`today_occurrence` text,
+	FOREIGN KEY (`order_device_id`) REFERENCES `devices`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`today_set_id`) REFERENCES `floor_plan_sets`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`department_id`) REFERENCES `departments`(`id`) ON UPDATE no action ON DELETE no action,
 	CONSTRAINT "floor_zones_order_start_ck" CHECK("floor_zones"."order_start" in ('table', 'counter')),

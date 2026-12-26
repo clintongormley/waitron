@@ -1,8 +1,10 @@
+import { defaultLayout } from "./testing/floor-sets.js";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { seedDeviceProfiles } from "@waitron/db/testing/seed.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { floorLabelSuffix } from "./testing/floor-label.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
+import { orderingSecret } from "./guest-visit.js";
 import { randomUUID } from "node:crypto";
 import { readBillEditState } from "./bill-editing.js";
 import { Hono } from "hono";
@@ -10,6 +12,8 @@ import { sql, eq, inArray } from "drizzle-orm";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import {
   diningTables,
+  guestTableOrders,
+  floorPlans,
   parties,
   billPayments,
   invoiceDeliveries,
@@ -50,6 +54,7 @@ import {
   ALL_MODULES,
   enabledCustomerBookings,
   enabledFloorAnnotators,
+  enabledTableRemovals,
   VENUE_SERVICE,
 } from "./modules.js";
 import type { Logger } from "./logger.js";
@@ -416,6 +421,7 @@ async function park(zoneId: string, menuItemId: string): Promise<string> {
   return id;
 }
 
+const guestRing = { current: { version: 1, key: Buffer.alloc(32, 7) } };
 beforeAll(async () => {
   v = await setupPartyVenue(suite.db);
   app = new Hono();
@@ -426,6 +432,8 @@ beforeAll(async () => {
       db: suite.db,
       backend: v.backend,
       clock: v.clock,
+      guestRing,
+      tableRemovals: enabledTableRemovals(ALL_MODULES),
       cfg: v.cfg,
       floorAnnotators: enabledFloorAnnotators(ALL_MODULES),
       customerBookings: enabledCustomerBookings(ALL_MODULES),
@@ -2212,6 +2220,167 @@ describe("a Restaurant profile in its own zones", () => {
       .find((row) => row.id === id)!
       .signals.filter((signal) => ["calling", "sat_down", "allergy"].includes(signal.kind));
   }
+
+  it("declines and reopens only the shown phone order in the waiter's room", async () => {
+    const tableId = f.restFreeTable;
+    const submissionId = randomUUID();
+    const phoneId = randomUUID();
+    const visit = {
+      tableId,
+      phoneId,
+      partyId: null,
+      openedAt: Date.now(),
+      joinCount: 0,
+      generation: 0,
+      departureNumber: 0,
+    };
+    const details = {
+      arrivedAt: new Date(visit.openedAt).toISOString(),
+      reasons: ["first"],
+      previous: { dishes: 0, cents: 0 },
+      guests: 2,
+      allergies: ["milk"],
+      lines: [
+        {
+          name: "Soup",
+          quantity: 1,
+          variant: null,
+          price: "1.00",
+          options: [],
+          extras: [],
+          allergens: { milk: {} },
+        },
+      ],
+    };
+    const held = {
+      submissionId,
+      tableId,
+      phoneId,
+      dishes: 1,
+      cents: 100,
+      reason: "first",
+      pending: { visit, body: {}, partyId: null, details },
+    };
+    await suite.db
+      .insert(guestTableOrders)
+      .values([held, { ...held, submissionId: randomUUID(), tableId: f.deliTable }]);
+    const list = () => send(restaurant, "GET", "/api/tables/guest-orders");
+    expect(await list()).toMatchObject({ status: 200 });
+    expect((await list()).body).toEqual([
+      {
+        tableId,
+        submissionId,
+        zoneId: f.restTables,
+        room: expect.any(String),
+        table: expect.any(String),
+        dishes: 1,
+        cents: 100,
+        reason: "first",
+        ...details,
+      },
+    ]);
+    const answer = (table: string, kind: string, id: string = submissionId) =>
+      send(restaurant, "POST", `/api/tables/${table}/guest-job/answer`, { kind, submissionId: id });
+    const read = () =>
+      suite.db
+        .select()
+        .from(guestTableOrders)
+        .where(eq(guestTableOrders.submissionId, submissionId))
+        .get();
+    for (const kind of ["accept", "decline", "allow"]) {
+      expect(await answer(f.deliTable, kind)).toEqual(notAllowed(f.deliTables));
+    }
+    expect(await answer(f.restTable, "accept")).toMatchObject({
+      status: 409,
+      body: { error: { code: "order.not_waiting" } },
+    });
+    expect((await answer(f.restTable, "decline")).status).toBe(409);
+    expect((await read())?.pending?.visit).toEqual(visit);
+    expect((await answer(tableId, "decline")).status).toBe(204);
+    expect(await read()).toMatchObject({ pending: null, reason: "declined" });
+    expect((await list()).body).toEqual([
+      { tableId, submissionId, zoneId: f.restTables, reason: "declined" },
+    ]);
+    await answer(tableId, "allow", randomUUID());
+    expect((await read())?.reason).toBe("declined");
+    expect((await answer(tableId, "allow")).status).toBe(204);
+    expect((await read())?.reason).toBe("declined_reopened");
+    expect((await list()).body).toEqual([]);
+  });
+
+  it("closes the shown order when Accept finds the visit has expired", async () => {
+    const tableId = f.restFreeTable;
+    const submissionId = randomUUID();
+    const phoneId = randomUUID();
+    const visit = {
+      tableId,
+      phoneId,
+      partyId: null,
+      openedAt: 0,
+      joinCount: 0,
+      generation: 0,
+      departureNumber: 0,
+    };
+    const body = { submissionId, table: { bill: { newBill: { name: null, knownSeated: false } } } };
+    await inTx(v, (tx) => orderingSecret(tx, guestRing));
+    await suite.db.insert(guestTableOrders).values({
+      submissionId,
+      tableId,
+      phoneId,
+      dishes: 1,
+      cents: 100,
+      reason: "first",
+      pending: {
+        visit,
+        body,
+        partyId: null,
+        details: {
+          arrivedAt: new Date(visit.openedAt).toISOString(),
+          reasons: ["first"],
+          previous: { dishes: 0, cents: 0 },
+          guests: null,
+          allergies: null,
+          lines: [],
+        },
+      },
+    });
+    const past = await inTx(v, async (tx) => {
+      const departmentId = await departmentOf(tx, f.restTables);
+      const { id: zoneId } = await createServiceZone(tx, { name: "Garden", departmentId });
+      await configureZone(tx, { zoneId, departmentId, orderStart: "table" });
+      const old = await createTable(tx, { label: "Garden 1", zoneId });
+      const { setId } = await defaultLayout(tx, zoneId);
+      await tx.insert(floorPlans).values({ zoneId, setId, savedAt: new Date().toISOString() });
+      return tx
+        .insert(bookings)
+        .values({
+          bookingDate: "2025-01-08",
+          bookingTime: "21:00:00",
+          partySize: 2,
+          contactName: "Alex",
+          tableId: old.id,
+          createdBy: OPERATOR,
+        })
+        .returning({ id: bookings.id })
+        .get();
+    });
+    expect(
+      await send(restaurant, "POST", `/api/tables/${tableId}/guest-job/answer`, {
+        kind: "accept",
+        submissionId,
+      }),
+    ).toMatchObject({ status: 410, body: { error: { code: "visit.ended" } } });
+    expect(
+      await suite.db
+        .select()
+        .from(guestTableOrders)
+        .where(eq(guestTableOrders.submissionId, submissionId))
+        .get(),
+    ).toMatchObject({ pending: null, reason: "visit.ended", sentAt: null });
+    expect(
+      await suite.db.select().from(bookings).where(eq(bookings.id, past.id)).get(),
+    ).toMatchObject({ tableId: null, tableLabel: "Garden 1" });
+  });
 
   it("answers only the call shown, even at a free table", async () => {
     const dueAt = new Date().toISOString();

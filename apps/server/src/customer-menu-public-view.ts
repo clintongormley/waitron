@@ -1,7 +1,12 @@
 import type { TillSaleDeps } from "./working-order-context.js";
 import { withTransaction } from "@waitron/db";
 import { changeGuestDish } from "./guest-dish.js";
-import { checkTableOrder, placeTableOrder } from "./guest-send.js";
+import {
+  checkTableOrder,
+  placeTableOrder,
+  tableOrderStatus,
+  withdrawTableOrder,
+} from "./guest-send.js";
 import { answer, checkCollection, placeCollectionOrder } from "./collection-send.js";
 import { addressLines } from "./venue-address.js";
 import { verifyOrderKey } from "./collection-key.js";
@@ -468,6 +473,15 @@ export function createPublicMenuView(
             db.withReadTransaction((tx) =>
               verifiedPassBody(tx, area.tables!.ring, "table-visit", token),
             )),
+        visitOrder:
+          area.tables && cfg
+            ? (pass: string, id: string, withdraw: boolean) =>
+                (withdraw ? withdrawTableOrder : tableOrderStatus)(
+                  { db, cfg, now: area.now, ring: area.tables!.ring, booking },
+                  pass,
+                  id,
+                )
+            : undefined,
         tableOrder:
           area.tables && cfg
             ? (

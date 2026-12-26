@@ -65,7 +65,8 @@ declare module "@waitron/shared" {
     "bill.refund_in_progress": { workingOrderId: string };
     "department.not_found": { departmentId: string };
     "department.last_active": { departmentId: string };
-    "zone.order_in_progress": { zoneId: string; workingOrderId: string };
+    "zone.order_in_progress":
+      { zoneId: string; workingOrderId: string } | { zoneId: string; submissionId: string };
     "zone.transfer_pending": { zoneId: string; requestId: string };
     "zone.profile_in_use": { zoneId: string; profileId: string };
     "department.order_in_progress": { departmentId: string; workingOrderId: string };

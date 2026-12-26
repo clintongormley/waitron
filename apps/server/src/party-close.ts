@@ -1,3 +1,4 @@
+import { releaseTableOrders } from "./guest-approval.js";
 import {
   type Transaction,
   diningTables,
@@ -60,8 +61,9 @@ export async function leaveForClearing(
   at: string,
   keepCallsAfter?: string,
 ): Promise<void> {
-  await leaveTables(tx, tableIds, at);
   if (tableIds.length === 0) return;
+  await releaseTableOrders(tx, tableIds);
+  await leaveTables(tx, tableIds, at);
   await tx
     .update(diningTables)
     .set({ callingAt: null, onMyWayAt: null })

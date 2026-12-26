@@ -14,10 +14,12 @@ import {
 } from "@waitron/credentials";
 import {
   diningTables,
+  guestTableOrders,
   parties,
   partyTables,
   workingOrders,
   type Database,
+  type GuestTableVisit as Visit,
   type Transaction,
 } from "@waitron/db";
 import { sha256Hex } from "@waitron/handover";
@@ -56,20 +58,15 @@ export async function tableCodes(tx: Transaction, ring: KeyRing, replace: boolea
     }
     codes.set(table.id, code);
   }
+  if (replace)
+    await tx
+      .update(guestTableOrders)
+      .set({ pending: null, reason: "visit.ended" })
+      .where(isNotNull(guestTableOrders.pending));
   return codes;
 }
 
 const lifetime = 12 * 60 * 60 * 1000;
-
-interface Visit {
-  tableId: string;
-  partyId: string | null;
-  phoneId: string;
-  openedAt: number;
-  generation: number;
-  joinCount: number;
-  departureNumber: number;
-}
 
 type PassKind = "table-visit" | "order-key";
 
@@ -146,12 +143,17 @@ export async function openVisit(tx: Transaction, ring: KeyRing, code: string, no
   if (!table) return { status: 404, error: "table.code_unknown" } as const;
   const visit: Visit = { ...table, phoneId: randomUUID(), openedAt: now };
   if (visit.partyId && (await freeForScan(tx, visit.partyId, visit.phoneId))) visit.partyId = null;
-  const body = Buffer.from(JSON.stringify(visit)).toString("base64url");
+
   return {
     ...visit,
-    pass: signPass(await getCredential(tx, ring, ref), "table-visit", body),
+    pass: await visitPass(tx, ring, visit),
     endsAt: new Date(now + lifetime).toISOString(),
   };
+}
+
+export async function visitPass(tx: Transaction, ring: KeyRing, visit: Visit) {
+  const body = Buffer.from(JSON.stringify(visit)).toString("base64url");
+  return signPass(await getCredential(tx, ring, ref), "table-visit", body);
 }
 
 // The signature authenticates the scan. The party may have moved or finished since then.
@@ -159,7 +161,7 @@ export async function verifyVisit(tx: Transaction, ring: KeyRing, pass: string, 
   const body = await verifiedPassBody(tx, ring, "table-visit", pass);
   if (!body) return { status: 401, error: "pass.invalid" } as const;
   const visit = JSON.parse(Buffer.from(body, "base64url").toString()) as Visit;
-  if (now >= visit.openedAt + lifetime) return { status: 410, error: "visit.ended" } as const;
+  if (visitExpired(visit, now)) return { status: 410, error: "visit.ended" } as const;
   return visit;
 }
 
@@ -196,6 +198,16 @@ export async function resolveVisit(
   if (billId !== undefined && !bills.some((bill) => bill.billId === resolved.billId))
     return { status: 400, error: "request.invalid", field: "billId" } as const;
   return { ...resolved, bills, replaced: true };
+}
+
+function visitExpired(visit: Visit, now: number) {
+  return now >= visit.openedAt + lifetime;
+}
+
+export async function endedGuestVisit(tx: Transaction, visit: Visit, now: number) {
+  if (visitExpired(visit, now)) return true;
+  const current = await resolveParty(tx, visit);
+  return "error" in current && current.error === "visit.ended";
 }
 
 async function resolveParty(tx: Transaction, visit: Visit, billId?: string) {

@@ -16,6 +16,7 @@ export function activeServiceZones(tx: Transaction, affected?: SQL) {
       departmentPaidWhen: departments.paidWhen,
       tablePayFirst: floorZones.tablePayFirst,
       tableOrdering: floorZones.tableOrdering,
+      orderDeviceId: floorZones.orderDeviceId,
       active: floorZones.active,
     })
     .from(floorZones)

@@ -1,5 +1,5 @@
-import { diningTables, parties, type Transaction } from "@waitron/db";
-import { eq, inArray } from "drizzle-orm";
+import { diningTables, type Transaction } from "@waitron/db";
+import { inArray } from "drizzle-orm";
 import { readBillEditState, readPartyBillIds } from "./bill-editing.js";
 import { memberTables, partyFamily, partyRevision, seatTable } from "./parties.js";
 import { finishTable } from "./party-close.js";
@@ -12,7 +12,6 @@ export async function seatGuests(
   tableId: string,
   previous: { id: string; scannedAt: string } | undefined,
   guestCount: number,
-  at: Date,
 ) {
   const tables = previous ? await memberTables(tx, previous.id) : [];
   if (previous) {
@@ -41,6 +40,5 @@ export async function seatGuests(
     const seated = await memberTables(tx, partyId);
     for (const id of tables) if (!seated.includes(id)) await addTable(tx, partyId, id);
   }
-  await tx.update(parties).set({ satDownAt: at.toISOString() }).where(eq(parties.id, partyId));
   return { partyId, billId: tabId };
 }
