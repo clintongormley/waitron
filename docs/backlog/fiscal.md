@@ -1783,8 +1783,8 @@ sale's month: its test service found a refund issued in December for a November 
 and not under 12 (test run 51833037698), and its reply states the sale's day (lookup run
 51851507755). A record the monthly check cannot read (A2415) or place no longer stops that month: it
 is listed as not checked, or only counted when it names no invoice; the other records AEAT returned
-are compared, and none is taken for missing in that month meanwhile. Only the box's log says so until
-A2415's second part adds an alert. The VAT return, modelo 303 and the corrections report do
+are compared, and none is taken for missing in that month meanwhile. One alert names, month by
+month, what is not checked. The VAT return, modelo 303 and the corrections report do
 not change, and the accountant export still lists it under its own issue day._
 _2026-11-20 (LATER-SALE-DATE): an invoice an order issues on a later calendar day than the moment
 its meal ended files that day as `FechaOperacion`, uses its VAT rates, prints it as the date of the
