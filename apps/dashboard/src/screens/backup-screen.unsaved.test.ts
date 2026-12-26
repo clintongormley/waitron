@@ -369,7 +369,10 @@ it("accepted setup retains newer policy input and commits the submitted setup ba
   await change(screen, "destination", "/mnt/submitted");
   await click(screen, "apply");
   await change(screen, "destination", "/mnt/newer");
-  write.resolve(on);
+  write.resolve({
+    ...on,
+    destinations: [{ id: "primary", kind: "local-fs", dir: "/mnt/submitted" }],
+  });
   await expect.poll(() => field(screen, "destination")?.value).toBe("/mnt/newer");
   await new Promise((resolve) => setTimeout(resolve, 0));
   await screen.updateComplete;

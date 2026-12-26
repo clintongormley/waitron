@@ -348,22 +348,7 @@ export class BackupScreen extends LitElement {
     this.#trackArchive();
     if (this.#titleTakesFocus) this.renderRoot.querySelector("h1")!.focus();
     this.#titleTakesFocus = false;
-    if (
-      [
-        "cloudOn",
-        "folderOn",
-        "bucket",
-        "folder",
-        "custom",
-        "daysMode",
-        "weekdays",
-        "timeMode",
-        "atTime",
-        "retainCount",
-        "retainDays",
-      ].some((name) => changed.has(name))
-    )
-      this.#archiveScope?.changed();
+    if (DRAFT_UNITS.flat().some((name) => changed.has(name))) this.#archiveScope?.changed();
   }
 
   override connectedCallback(): void {
@@ -627,7 +612,7 @@ export class BackupScreen extends LitElement {
       this.#afterApply(status, submitted);
       this.#suggesting = false;
       this.#rebase(submitted);
-      this.#takeWriteAnswer(status, scope?.isDirty() ? submitted : undefined);
+      this.#takeWriteAnswer(status);
       if (!scope?.isDirty()) this.#feedback.reset();
     } catch (error) {
       if (generation === this.#generation) this.#onApplyRefused(error, body.destinations);
@@ -670,7 +655,7 @@ export class BackupScreen extends LitElement {
   }
 
   /** Takes a new status, and fills in from it everything the person has not changed. */
-  #follow(s: BackupStatusView, saved?: ArchiveDraft): void {
+  #follow(s: BackupStatusView): void {
     const before = this.status;
     const turned = before?.enabled !== s.enabled;
     const shown = { ...this.#archiveValue(), cloudOn: this.cloudOn };
@@ -678,21 +663,19 @@ export class BackupScreen extends LitElement {
     this.status = s;
     if (s.storedDisabled) this.#unloaded = null;
     if (before !== undefined && !namesSettings(s)) return;
-    const next = saved ?? this.#savedFields(s);
-    // Kept as typed: a switched-off folder's text, for one, never makes the draft differ.
-    const same = turned ? [] : DRAFT_UNITS.filter((unit) => sameUnit(unit, shown, next));
+    const next = this.#savedFields(s);
     const followed = DRAFT_UNITS.filter(
-      (unit) => !same.includes(unit) && (!baseline || sameUnit(unit, shown, baseline)),
+      (unit) =>
+        (turned || !sameUnit(unit, shown, next)) && (!baseline || sameUnit(unit, shown, baseline)),
     );
-    const settled = withUnits(next, shown, same);
     if (
       followed.length === 0 &&
       baseline &&
-      sameValue(archivePayload(settled), archivePayload(baseline))
+      sameValue(archivePayload(next), archivePayload(baseline))
     )
       return;
     const demanded = this.secretDemanded && !followed.some((unit) => unit.includes("custom"));
-    this.#open(withUnits(shown, next, followed), settled);
+    this.#open(withUnits(shown, next, followed), next);
     this.secretDemanded = demanded;
   }
 
@@ -710,10 +693,9 @@ export class BackupScreen extends LitElement {
     this.#archiveScope?.commit(this.#baseline);
   }
 
-  /** `saved` is what the form was sent as, where it has been changed again since. */
-  #takeWriteAnswer(status: BackupStatusView, saved?: ArchiveDraft): void {
+  #takeWriteAnswer(status: BackupStatusView): void {
     this.#writeAnswers++;
-    this.#follow(status, saved);
+    this.#follow(status);
   }
 
   #cancel(): void {
