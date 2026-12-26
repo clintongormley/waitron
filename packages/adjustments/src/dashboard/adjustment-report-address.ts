@@ -70,7 +70,7 @@ export class AdjustmentReportAddress {
     if (this.entry !== null) void this.#url.write(dateWords(range), true);
   }
 
-  close(id: string) {
+  close(id: string): ReturnType<DialogEntryHistory["close"]> {
     return this.#history.close(id, fields);
   }
 
