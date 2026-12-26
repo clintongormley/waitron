@@ -1041,7 +1041,9 @@ describe("till-app: Pay for items on a bill of their own", () => {
     const ticket = el.shadowRoot!.querySelector("till-settlement-document-dialog")!;
     const screen = () => ticket.shadowRoot!.querySelector("till-paid-screen");
     const retry = () =>
-      screen()?.querySelector<HTMLElement>("[data-first-read-failed] [data-first-read-retry]");
+      screen()?.querySelector<HTMLElement>(
+        ".bill-check [data-first-read-failed] [data-first-read-retry]",
+      );
     await expect.poll(retry).toBeTruthy();
     expect(screen()!.shadowRoot!.querySelector(button)).toBeNull();
     expect(tableOrder(el).orderId).toBe("wo-4");
@@ -1646,9 +1648,8 @@ describe("till-app: Pay for items on a bill of their own", () => {
     };
     await pay.updateComplete;
     expect(inDialog(el, priced)).toBeNull();
-    const amount = inDialog(el, "[data-quiet-pay-amount]");
-    expect(text(amount)).toBe("");
-    expect(amount?.closest("wt-amount-block")?.checkVisibility()).toBe(false);
+    expect(inDialog(el, "[data-quiet-pay-amount]")).toBeNull();
+    expect(inDialog(el, ".quiet-pay-content > wt-amount-block")?.checkVisibility()).toBe(false);
     const row = payDishRow(pay, 4);
     expect(row).toMatchObject({ label: "Tarta", amount: "" });
   });
