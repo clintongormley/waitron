@@ -61,7 +61,7 @@ export const CONNECTION_TEXT = {
       "Leku gehiago dagoenean, aukeratu «Egiaztatu berriro» eta konfiguratu konexio segurua.",
     spaceCheckAgain: "Leku gehiago dagoenean, aukeratu «Egiaztatu berriro».",
     spaceAction:
-      "Waitronek ezin du bere kabuz leku gehiago egin. Diskoaren gainerako zatian lokaleko datuak, zerbitzari honetan gordetako segurtasun-kopiak eta Waitronenak ez diren fitxategiak daude. {retry} Waitron berriro instalatzen baduzu, zerbitzaria hutsetik hasiko da eta bertan dagoen guztia galduko duzu, salmentak barne, gero segurtasun-kopia bat leheneratu ezean.",
+      "Waitronek ezin du bere kabuz leku gehiago egin. Diskoaren gainerako zatian lokaleko datuak, Waitron zerbitzari honetan gordetako segurtasun-kopiak eta Waitronenak ez diren fitxategiak daude. {retry} Waitron berriro instalatzen baduzu, zerbitzaria hutsetik hasiko da eta bertan dagoen guztia galduko duzu, salmentak barne, gero segurtasun-kopia bat leheneratu ezean.",
     busy: "Konexioa konfiguratzen…",
     ready: "Ziurtagiria prest dago.",
     certificateReady: "Ziurtagiria prest dago. Jarraitu argibideei eta konektatu berriro.",
@@ -69,9 +69,9 @@ export const CONNECTION_TEXT = {
     failed:
       "Ezin izan da konexioa konfiguratu. Orri honek ezin ditu ziurtagirien arazo guztiak konpondu.",
     operator:
-      "Zerbitzari honek aparte instalatutako ziurtagiri bat erabiltzen du eta orri honek ezin du ordeztu.",
+      "Waitron zerbitzari honek aparte instalatutako ziurtagiri bat erabiltzen du eta orri honek ezin du ordeztu.",
     serverOnly:
-      "Orri honek ezin du ordezko zerbitzari baten konexio segurua konpondu. Itzali ordezko zerbitzaria eta piztu berriro. Abiatzean, ziurtagiria berritzen du zerbitzariaren izenarekin edo helbidearekin bat ez badator.",
+      "Orri honek ezin du ordezko Waitron zerbitzari baten konexio segurua konpondu. Itzali ordezko zerbitzaria eta piztu berriro. Abiatzean, ziurtagiria berritzen du zerbitzariaren izenarekin edo helbidearekin bat ez badator.",
     javascript:
       "Aukera hauek erabiltzeko, gaitu JavaScript nabigatzailean eta kargatu berriro orri hau.",
     check: "Egiaztatu berriro",
@@ -79,7 +79,7 @@ export const CONNECTION_TEXT = {
     stopped: "Saiakera gelditu da. Fitxa hau itxi edo konexioa berriro egiazta dezakezu.",
     choiceHelp:
       "«Egiaztatu berriro» aukerak konexioa egiaztatzen du, konpondu gabe. «Gelditu» aukerak saiakera hau amaitzen du.",
-    retained: "Gorde zerbitzari honen uneko ziurtagiria.",
+    retained: "Gorde Waitron zerbitzari honen uneko ziurtagiria.",
     retainedHelp:
       "Gailu honek ziurtagiria fidagarritzat jotzen badu dagoeneko, jarraitu behean. Bestela, deskargatu eta instalatu gailu honetan.",
     newTrust: "Instalatu Waitronen ziurtagiri berria gailu bakoitzean.",

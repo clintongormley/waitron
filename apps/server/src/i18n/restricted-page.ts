@@ -41,8 +41,8 @@ export const RESTRICTED_PAGE_WORDS: Readonly<
     failed: "No s’ha pogut mostrar esta pàgina.",
   },
   "eu-ES": {
-    title: "Zerbitzari honek jada ez du lokala kudeatzen",
-    openDashboard: "Ireki kontrol-panela zerbitzari nagusi berrian.",
+    title: "Waitron zerbitzari honek jada ez du lokala kudeatzen",
+    openDashboard: "Ireki kontrol-panela Waitron zerbitzari nagusi berrian.",
     progress: "Aurrerapena",
     failed: "Ezin izan da orri hau erakutsi.",
   },
@@ -69,8 +69,8 @@ export const STANDING_DOWN_PAGE_WORDS: Readonly<
     restarting: "Reiniciando…",
   },
   "eu-ES": {
-    title: "Zerbitzari hau lekukoa uzten ari da",
-    body: "Orain beste zerbitzari batek kudeatzen du lokala.",
+    title: "Waitron zerbitzari hau lekukoa uzten ari da",
+    body: "Orain beste Waitron zerbitzari batek kudeatzen du lokala.",
     restarting: "Berrabiarazten…",
   },
   "gl-ES": {
@@ -123,9 +123,9 @@ export const RESTRICTED_RESET_WORDS: Readonly<
   },
   "eu-ES": {
     ordered:
-      "Zerbitzari nagusiak bere datuak ezabatzeko eskatu dio zerbitzari honi. Laster berrabiaraziko da, zerbitzari berri gisa.",
+      "Waitron zerbitzari nagusiak zerbitzari honetako datuak ezabatzeko eskatu du. Zerbitzari hau laster berrabiaraziko da, zerbitzari berri gisa.",
     setAsideRefused:
-      "Zerbitzari honi bere datuak ezabatzeko eskatu zaio, baina ezin izan ditu erregistroak bereizi. Ez da ezer aldatu. Zerbitzari nagusi berriak kudeatzen du lokala. Hau itzal dezakezu.",
+      "Waitron zerbitzari honetako datuak ezabatzeko eskatu da, baina zerbitzariak ezin izan ditu erregistroak bereizi. Ez da ezer aldatu. Zerbitzari nagusi berriak kudeatzen du lokala. Zerbitzari hau itzal dezakezu.",
   },
   "gl-ES": {
     ordered:
@@ -150,7 +150,7 @@ const catalanSending =
 const valencianSending =
   "Este servidor encara envia els registres de facturació i les hores treballades al servidor principal. Mantín-lo encés i connectat. Ho torna a provar automàticament.";
 const basqueSending =
-  "Zerbitzari hau fakturazio-erregistroak eta lanorduak zerbitzari nagusira bidaltzen ari da oraindik. Utzi piztuta eta konektatuta. Bere kabuz jarraituko du saiatzen.";
+  "Waitron zerbitzari hau fakturazio-erregistroak eta lanorduak zerbitzari nagusira bidaltzen ari da oraindik. Utzi piztuta eta konektatuta. Bere kabuz jarraituko du saiatzen.";
 const galicianSending =
   "Este servidor aínda está a enviar os rexistros de facturación e as horas traballadas ao servidor principal. Manteno acendido e conectado. Vólveo intentar automaticamente.";
 const catalanReturn = {
@@ -219,14 +219,14 @@ export const RESTRICTED_RETURN_WORDS: Readonly<
     waiting: basqueSending,
     sending: basqueSending,
     "needs-attention":
-      "Zerbitzari honek oraindik ezin du berretsi zerbitzari nagusiak hemengo fakturazio-erregistro eta lanordu guztiak dituenik. Utzi zerbitzari hau piztuta. Bere kabuz saiatuko da berriro.",
+      "Waitron zerbitzari honek oraindik ezin du berretsi zerbitzari nagusiak hemengo fakturazio-erregistro eta lanordu guztiak dituenik. Utzi zerbitzari hau piztuta. Bere kabuz saiatuko da berriro.",
     clock:
-      "Zerbitzari nagusiaren erlojua hemengo fakturazio-erregistro batzuen aldean atzeratuta dago. Egiaztatu bi zerbitzarien ordua. Datuak berriro bidaltzen saiatuko da bere kabuz.",
-    clash: "Zerbitzari nagusiak ezin izan du datuen itzulera berretsi.",
+      "Waitron zerbitzari nagusiaren erlojua hemengo fakturazio-erregistro batzuen aldean atzeratuta dago. Egiaztatu bi zerbitzarien ordua. Datuak berriro bidaltzen saiatuko da bere kabuz.",
+    clash: "Waitron zerbitzari nagusiak ezin izan du datuen itzulera berretsi.",
     "record-clash":
-      "Itzulera eten da, hemengo fakturazio-erregistro bat zerbitzari nagusiko batekin gatazkan dagoelako. Zerbitzari nagusian saltzen jarrai dezakezu. Hemengo erregistroa hemen bakarrik dago. Gorde zerbitzari honetako datuak.",
+      "Itzulera eten da, hemengo fakturazio-erregistro bat Waitron zerbitzari nagusiko batekin gatazkan dagoelako. Zerbitzari nagusian saltzen jarrai dezakezu. Hemengo erregistroa hemen bakarrik dago. Gorde zerbitzari honetako datuak.",
     "hours-refused":
-      "Zerbitzari nagusiak hemengo fakturazio-erregistroak jaso ditu, baina ezin izan ditu lanordu batzuk gorde. Ordu horiek hemen bakarrik daude. Zerbitzari honetako datuak ezabatzen badira, ordu horiek hemen bereizita gordeko dira eta ez dira ezabatuko.",
+      "Waitron zerbitzari nagusiak hemengo fakturazio-erregistroak jaso ditu, baina ezin izan ditu lanordu batzuk gorde. Jarraitu zerbitzari nagusiarekin. Ordu horiek hemen bakarrik daude. Zerbitzari honetako datuak ezabatzen badira, ordu horiek hemen bereizita gordeko dira eta ez dira ezabatuko.",
   },
   "gl-ES": {
     waiting: galicianSending,
@@ -384,28 +384,29 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, Restric
       emailMissing: "Helbide elektronikoa falta da.",
       passwordMissing: "Pasahitza falta da.",
       failed: "Eragiketak huts egin du, saiatu berriro.",
-      heading: "Deskargatu zerbitzari honen datuak",
+      heading: "Deskargatu Waitron zerbitzari honen datuak",
       emergency:
-        "Baliteke zerbitzari honek zerbitzari nagusi berriak ez dituen datuak izatea. Gordetzeko, deskargatu hemen zerbitzari honetako datuak ezabatu aurretik.",
+        "Baliteke Waitron zerbitzari honek zerbitzari nagusi berriak ez dituen datuak izatea. Gordetzeko, deskargatu hemen, zerbitzari honetako datuak ezabatu aurretik.",
       planned:
-        "Deskargatu zerbitzari honetan dauden eta zerbitzari nagusi berriak ez dituen fakturazio-erregistroak.",
+        "Deskargatu Waitron zerbitzari honetan dauden eta zerbitzari nagusi berriak ez dituen fakturazio-erregistroak.",
       waiting:
-        "Zerbitzari hau itzalita edo eskuraezin zegoela beste zerbitzari batek lokalaren kudeaketa hartu bazuen, baliteke hemen besteak ez dituen datuak egotea. Gordetzeko, deskargatu hemen zerbitzari honetako datuak ezabatu aurretik.",
+        "Waitron zerbitzari hau itzalita edo eskuraezin zegoela beste zerbitzari batek lokalaren kudeaketa hartu bazuen, baliteke hemen besteak ez dituen datuak egotea. Gordetzeko, deskargatu hemen, zerbitzari honetako datuak ezabatu aurretik.",
       action: "Deskargatu",
-      insecure: "Ezin dira zerbitzari honetako datuak HTTP bidez deskargatu.",
-      wipeUnderWay: "Zerbitzari honetako datuak ezabatzen ari dira eta jada ezin dira deskargatu.",
+      insecure: "Ezin dira Waitron zerbitzari honetako datuak HTTP bidez deskargatu.",
+      wipeUnderWay:
+        "Waitron zerbitzari honetako datuak ezabatzen ari dira eta jada ezin dira deskargatu.",
       otherPage: "Deskarga-eskaera beste orri batetik iritsi da. Ez da ezer aldatu.",
-      busy: "Zerbitzari hau dagoeneko fitxategia sortzen ari da.",
+      busy: "Waitron zerbitzari hau dagoeneko fitxategia sortzen ari da.",
       signInRefused:
-        "Helbide elektroniko eta pasahitz horiek ez datoz bat zerbitzari honetako ezein konturekin. Zerbitzari honek lokala azken aldiz kudeatu zueneko kontuak ezagutzen ditu. Ez da ezer aldatu.",
+        "Helbide elektroniko eta pasahitz horiek ez datoz bat Waitron zerbitzari honetako ezein konturekin. Zerbitzari honek lokala azken aldiz kudeatu zueneko kontuak ezagutzen ditu. Ez da ezer aldatu.",
       passkeyAction: "Hasi saioa sarbide-gakoarekin",
       passkeyRefused:
-        "Ezin izan da saioa hasi sarbide-gako horrekin. Zerbitzari honek lokala azken aldiz kudeatu zueneko sarbide-gakoak ezagutzen ditu. Ez da ezer aldatu.",
+        "Ezin izan da saioa hasi sarbide-gako horrekin. Waitron zerbitzari honek lokala azken aldiz kudeatu zueneko sarbide-gakoak ezagutzen ditu. Ez da ezer aldatu.",
       passkeyExpired: "Sarbide-gakoaren eskaera iraungi da. Ez da ezer aldatu.",
       passkeyCancelled: "Ez da amaitu sarbide-gakoarekin saioa hastea.",
       totpRequired: "Autentifikazio-aplikazioaren kodea behar da.",
       notPermitted:
-        "Kontu honek ezin ditu zerbitzari honetako datuak deskargatu. Ez da ezer aldatu.",
+        "Kontu honek ezin ditu Waitron zerbitzari honetako datuak deskargatu. Ez da ezer aldatu.",
     },
     "gl-ES": {
       email: "Correo electrónico",

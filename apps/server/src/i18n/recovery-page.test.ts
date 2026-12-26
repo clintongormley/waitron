@@ -80,7 +80,7 @@ describe("recovery page wording", () => {
         title:
           "Waitron zerbitzari honen datu-basea instalatutako bertsioaz bestelako batekin konfiguratu zen.",
         action:
-          "Waitron berriz instalatzen baduzu, zerbitzaria hutsetik hasiko da eta bertan dagoen guztia galduko da, salmentak barne, gero segurtasun-kopia bat leheneratu ezean.",
+          "Waitron berriz instalatzen baduzu, Waitron zerbitzaria hutsetik hasiko da eta bertan dagoen guztia galduko da, salmentak barne, gero segurtasun-kopia bat leheneratu ezean.",
       },
       "gl-ES": {
         title:

@@ -132,32 +132,32 @@ export const START_AGAIN_PAGE_WORDS: Readonly<Record<WaitingUiLocale, StartAgain
     choiceLegend: "Zer egin behar du Waitron zerbitzariak?",
     keepTitle: "Gorde dena eta gelditu.",
     keepDetail:
-      "Ez da ezer mugituko. Orri honek hemen jarraituko du zerbitzari honetan Waitron berriz instalatu arte.",
+      "Ez da ezer mugituko. Orri honek hemen jarraituko du Waitron zerbitzari honetan Waitron berriz instalatu arte.",
     moveTitle: "Bereizi fitxategi hauek eta amaitu «Hasi berriro».",
     moveDetail:
-      "Fitxategiak aldatu gabe eramango dira zerbitzariko karpeta berri batera eta etendako konfigurazioaren gainerakoa kenduko da. Ondoren, zerbitzariak hasierako konfigurazio berri bat abiaraziko du. Bertan segurtasun-kopia batetik berreskuratu edo berriz konfiguratu ahal izango duzu.",
+      "Fitxategiak aldatu gabe eramango dira Waitron zerbitzariko karpeta berri batera eta etendako konfigurazioaren gainerakoa kenduko da. Ondoren, zerbitzariak hasierako konfigurazio berri bat abiaraziko du. Bertan segurtasun-kopia batetik berreskuratu edo berriz konfiguratu ahal izango duzu.",
     moveUnsent:
-      "Fitxategi hauek salmentak egin dituen lokal batenak badira, AEATi oraindik bidali gabeko faktura-erregistroak bidali gabe geratuko dira. Zerbitzariak ez du ezer bidaltzen bereizitako fitxategietatik.",
+      "Fitxategi hauek salmentak egin dituen lokal batenak badira, AEATri oraindik bidali gabeko fakturazio-erregistroak bidali gabe geratuko dira. Waitron zerbitzariak ez du ezer bidaltzen bereizitako fitxategietatik.",
     continue: "Jarraitu",
     insecureForm: "Ezin da aukera hau HTTP bidez egin.",
     choiceMissing: "Ez da aukerarik hautatu.",
     wrongPassword:
       "Hori ez da etendako konfigurazioaren administratzailearen pasahitza. Ez da ezer aldatu.",
     forgotten:
-      "Pasahitza ahaztuz gero, ezin da orri honetan aurrera egin. Waitron berriz instalatzen baduzu, zerbitzaria hutsetik hasiko da eta bertan dagoen guztia galduko da, fitxategi hauek barne, gero segurtasun-kopia bat leheneratu ezean.",
+      "Pasahitza ahaztuz gero, ezin da orri honetan aurrera egin. Waitron berriz instalatzen baduzu, Waitron zerbitzaria hutsetik hasiko da eta bertan dagoen guztia galduko da, fitxategi hauek barne, gero segurtasun-kopia bat leheneratu ezean.",
     throttled: (n) =>
       `Pasahitz oker gehiegi. Administratzailearen pasahitza behar duten berreskuratze-aukerak blokeatuta daude ${n === 1 ? "minutu batez" : `${n} minutuz`}. Ez da ezer aldatu.`,
     filesChanged:
-      "Orri hau ireki zenetik zerbitzariko fitxategiak aldatu egin dira. Ez da ezer aldatu.",
+      "Orri hau ireki zenetik Waitron zerbitzariko fitxategiak aldatu egin dira. Ez da ezer aldatu.",
     notOffered: "Aukera hau jada ez dago erabilgarri. Ez da ezer aldatu.",
     insecure: "Aukera konexio ez-seguru baten bidez bidali da. Ez da ezer aldatu.",
     otherPage: "Aukera orri honetatik kanpo bidali da. Ez da ezer aldatu.",
-    busy: "Waitronen beste programa bat zerbitzariko fitxategiak erabiltzen ari da. Ez da ezer aldatu.",
+    busy: "Waitronen beste programa bat Waitron zerbitzariko fitxategiak erabiltzen ari da. Ez da ezer aldatu.",
     diskFull:
-      "Zerbitzariaren diskoa beteta dago eta ezin izan da aukera gorde. Ez da ezer mugitu. Waitron berriz instalatzen baduzu, zerbitzaria hutsetik hasiko da eta bertan dagoen guztia galduko da, fitxategi hauek barne, gero segurtasun-kopia bat leheneratu ezean.",
+      "Waitron zerbitzariaren diskoa beteta dago eta ezin izan da aukera gorde. Ez da ezer mugitu. Waitron berriz instalatzen baduzu, zerbitzaria hutsetik hasiko da eta bertan dagoen guztia galduko da, fitxategi hauek barne, gero segurtasun-kopia bat leheneratu ezean.",
     moveUnavailable:
-      "Ezin dira fitxategi hauek bereizi zerbitzari honetan. Sistemak disko desberdintzat hartzen ditu fitxategiak dauden karpeta eta zerbitzariak bereizitako fitxategietarako duen karpeta. «Hasi berriro» aukerak ez ditu inoiz fitxategi hauek kopiatzen. Ez da ezer aldatu.",
-    notSaved: "Zerbitzariak ezin izan du aukera gorde. Ez da ezer mugitu.",
+      "Ezin dira fitxategi hauek bereizi Waitron zerbitzari honetan. Sistemak disko desberdintzat hartzen ditu fitxategiak dauden karpeta eta zerbitzariak bereizitako fitxategietarako duen karpeta. «Hasi berriro» aukerak ez ditu inoiz fitxategi hauek kopiatzen. Ez da ezer aldatu.",
+    notSaved: "Waitron zerbitzariak ezin izan du aukera gorde. Ez da ezer mugitu.",
     notFinished: "«Hasi berriro» ezin izan da amaitu. Aurkitutako fitxategiak ez dira aldatu.",
     moved: (folder) =>
       `«Hasi berriro» amaitu da. Hemen daude fitxategiak: ${folder}. Waitron berrabiarazten ari da hasierako konfigurazio berri batekin. Kargatu berriro orri hau minutu baten barruan.`,

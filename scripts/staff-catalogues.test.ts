@@ -4506,10 +4506,13 @@ it("checks the Basque connection, print and recovery preview without translating
   const words = publicWords("eu-ES", false);
   expect(Object.keys(words).sort()).toEqual(Object.keys(english).sort());
   checkWords(english, words);
-  const galician = publicWords("gl-ES", false);
-  expect(
-    unchangedWording(galician, words).filter((key) => key.startsWith("recovery.failures.")),
-  ).toEqual([]);
+  for (const language of ["gl-ES", "ca-ES"] as const) {
+    const other = publicWords(language, false);
+    expect(
+      unchangedWording(other, words).filter((key) => key.startsWith("recovery.failures.")),
+    ).toEqual([]);
+  }
+  expect(REMOVED_SPARE_WORDS["eu-ES"].servers).toContain(dashboardText("nav.servers", "eu-ES"));
 });
 
 it.each([

@@ -370,6 +370,9 @@ with one second left and the last-seen time on a phone.
     product: 910-1535
     tests: 75-195
     files:
+    - docs/superpowers/plans/2026-12-23-d-a2236-basque-screens.md
+    - apps/print-agent/src/setup-page.ts
+    - apps/server/src/waiting-start.test.ts
     - scripts/staff-catalogues.test.ts
     - apps/server/src/i18n/trust-page.ts
     - apps/server/src/i18n/connection-bootstrap-page.ts

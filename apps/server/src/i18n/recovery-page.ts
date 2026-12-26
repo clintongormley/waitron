@@ -35,7 +35,7 @@ const HOLDER_NAMES: Readonly<Record<VenueHolderKind, Readonly<Record<"en-GB" | "
 const holderEu: Record<VenueHolderKind, string> = {
   server: "Waitronen programa nagusia",
   restore: "segurtasun-kopia bat leheneratzeko prozesua",
-  rejoin: "zerbitzaria lokalarekin berriz lotzeko prozesua",
+  rejoin: "Waitron zerbitzariak lokalarekin berriz bat egiteko prozesua",
   provisioning: "Waitron konfiguratzeko komandoa",
   script: "Waitronen beste programa bat",
 };
@@ -66,7 +66,7 @@ export function holderStalledText(kind: VenueHolderKind | undefined): OperatorWo
   return {
     ...regional(
       `Prozesu hau Waitron zerbitzariaren datu-basea erabiltzen ari da eta badirudi ez duela erantzuten: ${holderEu[kind ?? "script"]}.`,
-      "Bere programetako batek erantzuteari uzten dionean, Waitronek bi minutuan itxi ohi du. Zerbitzaria itzaltzean, datu-basea erabiltzen ari den edozein programa ixten da.",
+      "Bere programetako batek erantzuteari uzten dionean, Waitronek bi minutuan itxi ohi du. Waitron zerbitzaria itzaltzean, datu-basea erabiltzen ari den edozein programa ixten da.",
       "A base de datos do servidor está ocupada por " +
         holderGl[kind ?? "script"] +
         ", que semella que deixou de responder.",
@@ -132,7 +132,7 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   "provisioning.database_ahead": {
     ...regional(
       "Waitron zerbitzari honen datu-basea instalatutako bertsioaz bestelako batekin konfiguratu zen.",
-      "Waitron berriz instalatzen baduzu, zerbitzaria hutsetik hasiko da eta bertan dagoen guztia galduko da, salmentak barne, gero segurtasun-kopia bat leheneratu ezean.",
+      "Waitron berriz instalatzen baduzu, Waitron zerbitzaria hutsetik hasiko da eta bertan dagoen guztia galduko da, salmentak barne, gero segurtasun-kopia bat leheneratu ezean.",
       "Unha versión de Waitron distinta da instalada configurou a base de datos deste servidor.",
       "Se reinstalas Waitron, o servidor comeza de cero e pérdese todo, incluídas as vendas, salvo que despois restaures unha copia de seguridade.",
       "Una versió de Waitron diferent de la instal·lada va configurar la base de dades del servidor.",
@@ -158,7 +158,7 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   "provisioning.schema_mismatch": {
     ...regional(
       "Waitron zerbitzariaren datu-basea ez dator bat instalatutako softwarearekin.",
-      "Waitron berriz instalatzen baduzu, zerbitzaria hutsetik hasiko da eta bertan dagoen guztia galduko da, salmentak barne, gero segurtasun-kopia bat leheneratu ezean.",
+      "Waitron berriz instalatzen baduzu, Waitron zerbitzaria hutsetik hasiko da eta bertan dagoen guztia galduko da, salmentak barne, gero segurtasun-kopia bat leheneratu ezean.",
       "A base de datos do servidor non corresponde ao software instalado.",
       "Se reinstalas Waitron, o servidor comeza de cero e pérdese todo, incluídas as vendas, salvo que despois restaures unha copia de seguridade.",
       "La base de dades del servidor no correspon al programari instal·lat.",
@@ -182,8 +182,8 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   "provisioning.database_unreachable": {
     // The engine could not open the file (`boot-failure.ts`, SQLITE_CANTOPEN).
     ...regional(
-      "Waitronek ezin izan du zerbitzariaren datu-basea ireki.",
-      "Waitronek ezin izan du zerbitzari honen diskoko datu-basearen fitxategia ireki.",
+      "Waitronek ezin izan du Waitron zerbitzariaren datu-basea ireki.",
+      "Waitronek ezin izan du Waitron zerbitzari honen diskoko datu-basearen fitxategia ireki.",
       "Waitron non puido abrir a base de datos do servidor.",
       "Waitron non puido abrir o ficheiro da base de datos no disco deste servidor.",
       "Waitron no ha pogut obrir la base de dades del servidor.",
@@ -239,7 +239,7 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   "storage.disk_full": {
     ...regional(
       "Waitron zerbitzariaren diskoa beteta dago eta Waitronek ezin du ezer gorde.",
-      "Zerbitzariak behar ez dituen fitxategiak kendu ditu, baina diskoak beteta jarraitzen du. Zure salmentak eta lokalaren datu-basea bere horretan daude. Waitronek ezin du bere kabuz leku gehiago egin. Diskoaren gainerakoan lokalaren datuak, zerbitzarian gordetako segurtasun-kopiak eta Waitronenak ez diren fitxategiak daude. Waitron berriz instalatzen baduzu, zerbitzaria hutsetik hasiko da eta bertan dagoen guztia galduko da, salmentak barne, gero segurtasun-kopia bat leheneratu ezean.",
+      "Waitron zerbitzariak behar ez dituen fitxategiak kendu ditu, baina diskoak beteta jarraitzen du. Zure salmentak eta lokalaren datu-basea bere horretan daude. Waitronek ezin du bere kabuz leku gehiago egin. Diskoaren gainerakoan lokalaren datuak, zerbitzarian gordetako segurtasun-kopiak eta Waitronenak ez diren fitxategiak daude. Waitron berriz instalatzen baduzu, zerbitzaria hutsetik hasiko da eta bertan dagoen guztia galduko da, salmentak barne, gero segurtasun-kopia bat leheneratu ezean.",
       "O disco do servidor está cheo e Waitron non pode gardar nada.",
       "O servidor borrou os ficheiros que xa non necesita e o disco segue cheo. As vendas e a base de datos do local seguen intactas. Waitron non pode liberar máis espazo por si só. O resto do disco contén os datos do local, as copias de seguridade gardadas neste servidor e ficheiros alleos a Waitron. Se reinstalas Waitron, o servidor comeza de cero e pérdese todo, incluídas as vendas, salvo que despois restaures unha copia de seguridade.",
       "El disc del servidor és ple i Waitron no pot desar res.",
@@ -289,7 +289,7 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   "setup.environment_move_unfinished": {
     ...regional(
       "«Hasi berriro» ez da amaitu.",
-      "Baliteke fitxategi batzuk dagoeneko bereizita egotea. Abiarazten den bakoitzean, zerbitzaria erregistratutako lekualdaketa amaitzen saiatzen da hasierako konfigurazioaren aurretik.",
+      "Baliteke fitxategi batzuk dagoeneko bereizita egotea. Abiarazten den bakoitzean, Waitron zerbitzaria erregistratutako lekualdaketa amaitzen saiatzen da hasierako konfigurazioaren aurretik.",
       "«Comeza de novo» aínda non rematou.",
       "Pode que xa se apartasen algúns ficheiros. Cada vez que se inicia, o servidor tenta rematar o traslado rexistrado antes da configuración inicial.",
       "«Torna a començar» no ha acabat.",
@@ -309,7 +309,7 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   "deployment.environment_mismatch": {
     ...regional(
       "Waitron zerbitzari hau eta bere datu-basea ez dira sistema berekoak. Bata benetako salmentetarako konfiguratuta dago eta bestea probetarako.",
-      "Zerbitzari hau ez da saltzen hasi.",
+      "Waitron zerbitzari hau ez da saltzen hasi.",
       "O servidor e a súa base de datos pertencen a sistemas distintos. Un está configurado para vendas reais e o outro para probas.",
       "Este servidor non comezou a vender.",
       "El servidor i la base de dades pertanyen a sistemes diferents. Un està configurat per a vendes reals i l’altre per a proves.",
@@ -329,7 +329,7 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   "sif.producer_unset": {
     ...regional(
       "Waitronen kopia hau ekoizlearen izenik, IFZrik eta helbiderik gabe sortu zen. Ezin da benetako salmentetarako erabili.",
-      "Zerbitzari hau ez da saltzen hasi.",
+      "Waitron zerbitzari hau ez da saltzen hasi.",
       "Esta copia de Waitron creouse sen o nome, o número de identificación fiscal e o enderezo do produtor, polo que non se pode usar para vendas reais.",
       "Este servidor non comezou a vender.",
       "La còpia de Waitron instal·lada es va crear sense el nom, el NIF i l’adreça del productor i no es pot fer servir per a vendes reals.",
@@ -349,7 +349,7 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   "software_producer.invalid": {
     ...regional(
       "Waitronen kopia hau ekoizlearen datuak osatu gabe edo formatu okerrean zituela sortu zen eta ezin da erabili.",
-      "Zerbitzari hau ez da saltzen hasi.",
+      "Waitron zerbitzari hau ez da saltzen hasi.",
       "Esta copia de Waitron creouse cos datos do produtor incompletos ou cun formato incorrecto e non se pode usar.",
       "Este servidor non comezou a vender.",
       "La còpia de Waitron instal·lada es va crear amb dades del productor incompletes o en un format incorrecte i no es pot fer servir.",
@@ -361,7 +361,7 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   "sif.producer_invalid": {
     ...regional(
       "Waitronen kopia hau ekoizlearen datuak osatu gabe edo formatu okerrean zituela sortu zen eta ezin da erabili.",
-      "Zerbitzari hau ez da saltzen hasi.",
+      "Waitron zerbitzari hau ez da saltzen hasi.",
       "Esta copia de Waitron creouse cos datos do produtor incompletos ou cun formato incorrecto e non se pode usar.",
       "Este servidor non comezou a vender.",
       "La còpia de Waitron instal·lada es va crear amb dades del productor incompletes o en un format incorrecte i no es pot fer servir.",
@@ -372,7 +372,7 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   },
   "sif.producer_changed": {
     ...regional(
-      "Zerbitzari honetako softwarearen ekoizlea ez dator bat erregistratutako fakturetakoarekin. Ez da instalatu ekoizle berriaren instalazio fiskala irekitzen duen eguneratzea eta zerbitzariak ez du salmentarik egingo.",
+      "Waitron zerbitzari honetako softwarearen ekoizlea ez dator bat erregistratutako fakturetakoarekin. Ez da instalatu ekoizle berriaren instalazio fiskala irekitzen duen eguneratzea eta zerbitzariak ez du salmentarik egingo.",
       "Ekoizle berria duen bertsioak instalazio fiskal berria irekitzen du eguneratze gisa instalatzen denean.",
       "O produtor do software deste servidor é distinto do que figura nas facturas rexistradas. Non se instalou a actualización que abre unha nova instalación fiscal para el, polo que o servidor non venderá.",
       "Unha versión cun produtor novo abre a súa nova instalación fiscal cando se instala como actualización.",
@@ -395,7 +395,7 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   "node.membership_missing": {
     ...regional(
       "Waitron zerbitzari honek zerbitzarien zerrenda galdu du",
-      "Zerrenda falta izateak Waitronen edo zerbitzari honen biltegiratze-sisteman akats bat dagoela adierazten du. Zerrenda falta den bitartean, zerbitzariak ez du salmentarik izapidetuko eta ez dio erregistrorik bidaliko Zerga Agentziari.",
+      "Zerrenda falta izateak Waitronen edo Waitron zerbitzari honen biltegiratze-sisteman akats bat dagoela adierazten du. Zerrenda falta den bitartean, zerbitzariak ez du salmentarik izapidetuko eta ez dio erregistrorik bidaliko Zerga Agentziari.",
       "Este servidor perdeu a lista de servidores",
       "A falta da lista indica un fallo de Waitron ou do almacenamento deste servidor. Mentres falte, o servidor non vende nin envía rexistros á Axencia Tributaria.",
       "El servidor ha perdut la llista de servidors",
@@ -415,7 +415,7 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   "node.state_missing": {
     ...regional(
       "Waitron zerbitzari honek bere identitatearen erregistroa galdu du",
-      "Zerbitzari honek lokalaren datuak ditu, baina bere eginkizuna galdu du. Ezin du salmentarik egin, ezta Zerga Agentziari erregistrorik bidali ere.",
+      "Waitron zerbitzari honek lokalaren datuak ditu, baina bere eginkizuna galdu du. Ezin du salmentarik egin, ezta Zerga Agentziari erregistrorik bidali ere.",
       "Este servidor perdeu o rexistro que o identifica",
       "O servidor conserva os datos do local pero perdeu a súa función. Non pode vender nin enviar rexistros á Axencia Tributaria.",
       "El servidor ha perdut el registre que l’identifica",
@@ -435,7 +435,7 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   "node.emergency_copy_unactivated": {
     ...regional(
       "Waitron zerbitzari honek lokalaren larrialdiko kopia bat dauka eta ezin du abio honetan erabili",
-      "Kopia oraindik ez da aktibatu edo abio honek ez du kopiaren berezko identitatea erabiltzen. Zerbitzariak ez du salmentarik egiten eta ez dio ezer bidaltzen Zerga Agentziari. «Saiatu berriro normal abiarazten» aukerak zerbitzaria berrabiarazten du. Hemen geldituko da berriro, kopia aktibatu eta bere identitatearekin abiarazi arte.",
+      "Kopia oraindik ez da aktibatu edo abio honek ez du kopiaren berezko identitatea erabiltzen. Waitron zerbitzariak ez du salmentarik egiten eta ez dio ezer bidaltzen Zerga Agentziari. «Saiatu berriro normal abiarazten» aukerak zerbitzaria berrabiarazten du. Hemen geldituko da berriro, kopia aktibatu eta bere identitatearekin abiarazi arte.",
       "Este servidor contén unha copia de emerxencia do local que non pode usar neste inicio",
       "A copia aínda non se activou ou este inicio non usa a identidade propia da copia. O servidor non vende nin envía nada á Axencia Tributaria. «Volve tentar un arranque normal» volve iniciar o servidor, que se detén aquí ata que a copia se active e se inicie coa súa propia identidade.",
       "El servidor té una còpia d’emergència del local que no pot fer servir en iniciar-se",
@@ -463,7 +463,7 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
     // (`renderRestoreDiscard`).
     ...regional(
       "Waitron zerbitzariak ezin izan du fakturazioa konfiguratu.",
-      "Zerbitzariak ezin du abioa amaitu.",
+      "Waitron zerbitzariak ezin du abioa amaitu.",
       "O servidor non puido configurar a facturación.",
       "O servidor non pode rematar de iniciarse.",
       "El servidor no ha pogut configurar la facturació.",
@@ -481,7 +481,7 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   "server.config_missing": {
     ...regional(
       "Waitron zerbitzariaren konfigurazioa osatu gabe dago.",
-      "Zerbitzari honetako Waitronen instalazioak akats bat du. Zerbitzariak behar duen ezarpen bat falta da.",
+      "Waitron zerbitzari honetako Waitronen instalazioak akats bat du. Zerbitzariak behar duen ezarpen bat falta da.",
       "A configuración do servidor está incompleta.",
       "Hai un fallo na instalación de Waitron. Falta un axuste que o servidor necesita.",
       "La configuració del servidor és incompleta.",
@@ -519,7 +519,7 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   "server.config_invalid": {
     ...regional(
       "Waitron zerbitzariaren konfigurazioa ez da baliozkoa.",
-      "Zerbitzari honetako Waitronen instalazioak akats bat du. Zerbitzariak behar duen ezarpen bat ez da baliozkoa.",
+      "Waitron zerbitzari honetako Waitronen instalazioak akats bat du. Zerbitzariak behar duen ezarpen bat ez da baliozkoa.",
       "A configuración do servidor non é válida.",
       "Hai un fallo na instalación de Waitron. Un axuste que o servidor necesita non é válido.",
       "La configuració del servidor no és vàlida.",
@@ -557,8 +557,8 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   // These four name no next step beyond the retry: Waitron's own steps should not produce them.
   "handover.accepted_copy_missing": {
     ...regional(
-      "Zerbitzari honek onartu zuen lokalaren kopia jada ez dago bere diskoan.",
-      "Waitronen edo zerbitzari honen diskoaren akatsa da. Zerbitzari honek ezin du ardura hartu kopia hori gabe. Zerbitzari zaharrak erregistroak bidaltzeko ardura utzi du eta geldirik jarraitzen du.",
+      "Waitron zerbitzari honek onartu zuen lokalaren kopia jada ez dago bere diskoan.",
+      "Waitronen edo Waitron zerbitzari honen diskoaren akatsa da. Zerbitzari honek ezin du lekukoa hartu kopia hori gabe. Zerbitzari zaharrak erregistroak bidaltzeko ardura utzi du eta geldirik jarraitzen du.",
       "A copia do local que este servidor aceptou xa non está no disco.",
       "Hai un fallo en Waitron ou no disco deste servidor. Sen a copia, o servidor non pode tomar o relevo. O servidor anterior renunciou a enviar rexistros á Axencia Tributaria e segue detido.",
       "La còpia del local que el servidor va acceptar ja no és al disc.",
@@ -577,8 +577,8 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   },
   "handover.copy_mismatch": {
     ...regional(
-      "Zerbitzari honek onartu zuen lokalaren kopia aldatu egin da diskoan.",
-      "Waitronen edo zerbitzari honen diskoaren akatsa da. Zerbitzari honek ez du kopia bere lekuan jarri eta bere datu-basea ez da aldatu. Zerbitzari zaharrak erregistroak bidaltzeko ardura utzi du eta geldirik jarraitzen du.",
+      "Waitron zerbitzari honek onartu zuen lokalaren kopia aldatu egin da diskoan.",
+      "Waitronen edo Waitron zerbitzari honen diskoaren akatsa da. Zerbitzari honek ez du kopia bere lekuan jarri eta bere datu-basea ez da aldatu. Zerbitzari zaharrak erregistroak bidaltzeko ardura utzi du eta geldirik jarraitzen du.",
       "A copia do local que este servidor aceptou cambiou no disco.",
       "Hai un fallo en Waitron ou no disco deste servidor. O servidor non colocou a copia no seu sitio e a súa base de datos segue intacta. O servidor anterior renunciou a enviar rexistros á Axencia Tributaria e segue detido.",
       "La còpia del local que el servidor va acceptar ha canviat al disc.",
@@ -597,8 +597,8 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   },
   "handover.preparation_state_unusable": {
     ...regional(
-      "Zerbitzari honek ezin ditu zerbitzari zaharraren aukerak gorde eta ez du ardura hartu.",
-      "Waitronen edo zerbitzari honen diskoaren akatsa da. Moduluak prestatzeko fitxategia ezin da irakurri edo beteegia dago. Aukera horiek gabe, zerbitzari honek zerbitzari zaharrak erabilitako izen bat errepika lezake. Zerbitzari zaharrak erregistroak bidaltzeko ardura utzi du eta geldirik jarraitzen du.",
+      "Waitron zerbitzari honek ezin ditu zerbitzari zaharraren aukerak gorde eta ez du lekukoa hartu.",
+      "Waitronen edo Waitron zerbitzari honen diskoaren akatsa da. Moduluak prestatzeko fitxategia ezin da irakurri edo beteegia dago. Aukera horiek gabe, zerbitzari honek zerbitzari zaharrak erabilitako izen bat errepika lezake. Zerbitzari zaharrak erregistroak bidaltzeko ardura utzi du eta geldirik jarraitzen du.",
       "Este servidor non pode rexistrar as seleccións do servidor anterior, polo que non tomou o relevo.",
       "Hai un fallo en Waitron ou no disco deste servidor. O ficheiro de preparación de módulos non se pode ler ou está demasiado cheo. Sen esas seleccións, o servidor podería reutilizar un nome que xa usou o anterior. O servidor anterior renunciou a enviar rexistros á Axencia Tributaria e segue detido.",
       "El servidor no pot registrar les opcions del servidor anterior i no ha agafat el relleu.",
@@ -618,8 +618,8 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   },
   "handover.placement_failed": {
     ...regional(
-      "Zerbitzari honek ezin izan du onartutako lokalaren kopia bere lekuan jarri.",
-      "Waitronen edo zerbitzari honen diskoaren akatsa da. Kopia gorde da. Zerbitzari zaharrak erregistroak bidaltzeko ardura utzi du eta geldirik jarraitzen du.",
+      "Waitron zerbitzari honek ezin izan du onartutako lokalaren kopia bere lekuan jarri.",
+      "Waitronen edo Waitron zerbitzari honen diskoaren akatsa da. Kopia gorde da. Zerbitzari zaharrak erregistroak bidaltzeko ardura utzi du eta geldirik jarraitzen du.",
       "Este servidor non puido colocar no seu sitio a copia do local que aceptou.",
       "Hai un fallo en Waitron ou no disco deste servidor. Consérvase a copia. O servidor anterior renunciou a enviar rexistros á Axencia Tributaria e segue detido.",
       "El servidor no ha pogut col·locar la còpia del local que va acceptar.",
@@ -638,8 +638,8 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   },
   "handover.placement_no_room": {
     ...regional(
-      "Zerbitzari honen diskoan ez dago lekurik onartutako lokalaren kopiarako.",
-      "Lokalaren beste kopia oso baterako lekua behar da. Beheko xehetasunetan ageri da zenbat byte behar diren. Waitronek ezin du bere kabuz leku gehiago egin. Kopia gorde da. Zerbitzari zaharrak erregistroak bidaltzeko ardura utzi du eta geldirik jarraitzen du.",
+      "Waitron zerbitzari honen diskoan ez dago lekurik onartutako lokalaren kopiarako.",
+      "Lokalaren beste kopia oso baterako lekua behar da. Beheko xehetasunetan ageri da zenbat byte behar diren. Waitronek ezin du bere kabuz leku gehiago egin. Kopia gorde da. Waitron zerbitzari zaharrak erregistroak bidaltzeko ardura utzi du eta geldirik jarraitzen du.",
       "Non hai espazo no disco deste servidor para a copia do local que aceptou.",
       "Cómpre espazo para outra copia completa do local. Os detalles de abaixo indican cantos bytes fan falta. Waitron non pode liberar máis espazo por si só. Consérvase a copia. O servidor anterior renunciou a enviar rexistros á Axencia Tributaria e segue detido.",
       "Al disc del servidor no hi ha espai per a la còpia del local que va acceptar.",
@@ -677,7 +677,7 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   "restore.placement_failed": {
     ...regional(
       "Ezin izan da leheneratutako datu-basea bere lekuan jarri.",
-      "Waitronen edo zerbitzari honen diskoaren akatsa da. Beheko «Zergatik huts egin duen azken abioak» atalean ageri da zein urratsek egin duen huts.",
+      "Waitronen edo Waitron zerbitzari honen diskoaren akatsa da. Beheko «Zergatik huts egin duen azken abioak» atalean ageri da zein urratsek egin duen huts.",
       "A restauración non puido colocar a base de datos restaurada no seu sitio.",
       "Hai un fallo en Waitron ou no disco deste servidor. Os detalles de «Por que fallou o último inicio» describen o paso que fallou.",
       "No s’ha pogut col·locar la base de dades restaurada.",
@@ -696,8 +696,8 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   },
   "restore.database_set_aside": {
     ...regional(
-      "Amaitu gabeko leheneratze batek zerbitzari honen datu-basea bereizi du.",
-      "Waitronen edo zerbitzari honen diskoaren akatsa da. Datu-basea lokalaren karpetaren barruko karpeta batean dago. Karpetaren izena beheko «Zergatik huts egin duen azken abioak» atalean eta zerbitzariaren irteeran ageri da. Zerbitzari hau ezin da abiarazi datu-basea bereizita dagoen bitartean.",
+      "Amaitu gabeko leheneratze batek Waitron zerbitzari honen datu-basea bereizi du.",
+      "Waitronen edo Waitron zerbitzari honen diskoaren akatsa da. Datu-basea lokalaren karpetaren barruko karpeta batean dago. Karpetaren izena beheko «Zergatik huts egin duen azken abioak» atalean eta zerbitzariaren irteeran ageri da. Zerbitzari hau ezin da abiarazi datu-basea bereizita dagoen bitartean.",
       "Unha restauración que non rematou apartou a base de datos deste servidor.",
       "Hai un fallo en Waitron ou no disco deste servidor. A base de datos está nun cartafol dentro do cartafol do local. O nome figura en «Por que fallou o último inicio» e na saída do servidor. O servidor non pode iniciarse coa base de datos apartada.",
       "Una restauració inacabada ha apartat la base de dades del servidor.",
@@ -717,8 +717,8 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   },
   "append_only.triggers_changed": {
     ...regional(
-      "Zerbitzariaren erregistro iraunkorren babes bat kendu edo aldatu da.",
-      "Waitronen edo zerbitzari honen diskoaren akatsa da, edo Waitronena ez den programa batek zerbitzariaren datu-basea aldatu du.",
+      "Waitron zerbitzariaren erregistro iraunkorren babes bat kendu edo aldatu da.",
+      "Waitronen edo Waitron zerbitzari honen diskoaren akatsa da, edo Waitronena ez den programa batek zerbitzariaren datu-basea aldatu du.",
       "Eliminouse ou modificouse unha protección dos rexistros permanentes do servidor.",
       "Hai un fallo en Waitron ou no disco deste servidor, ou un programa alleo a Waitron modificou a base de datos do servidor.",
       "S’ha eliminat o modificat una protecció dels registres permanents del servidor.",
@@ -737,8 +737,8 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   },
   "restore.membership_invalid": {
     ...regional(
-      "Gordetako zerbitzarien zerrenda hondatuta dago edo sinadura ez da baliozkoa.",
-      "Berriro saiatuz gero, zerbitzariak zerrenda bera irakurriko du. Baliteke gorde ondoren zerrenda aldatu izana edo Waitronen edo zerbitzari honen diskoan akats bat egotea.",
+      "Gordetako Waitron zerbitzarien zerrenda hondatuta dago edo sinadura ez da baliozkoa.",
+      "Berriro saiatuz gero, Waitron zerbitzariak zerrenda bera irakurriko du. Baliteke gorde ondoren zerrenda aldatu izana edo Waitronen edo zerbitzari honen diskoan akats bat egotea.",
       "A lista de servidores gardada está danada ou a sinatura non é válida.",
       "Ao tentalo de novo lese a mesma lista. Pode que cambiase despois de gardala ou que haxa un fallo en Waitron ou no disco deste servidor.",
       "La llista de servidors desada està malmesa o té una signatura no vàlida.",
@@ -764,8 +764,8 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
     // "Undone" and "can start again": `packages/migrations/src/apply-failed.test.ts`. Only the
     // refused set is undone; a set that finished earlier in the same start stays applied.
     ...regional(
-      "Ezin izan da zerbitzariaren datu-basea eguneratu instalatutako Waitron bertsiorako.",
-      "Waitronen akatsa da. Huts egin duen urratsa desegin da. Akatsa zuzentzen duen Waitron bertsio bat instalatzen denean, zerbitzaria abiarazi ahal izango da. Baliteke segurtasun-kopia bat leheneratzeak ezertarako ez balio izatea, eguneratze bera egiten baita eta puntu berean huts egin baitezake.",
+      "Ezin izan da Waitron zerbitzariaren datu-basea eguneratu instalatutako Waitron bertsiorako.",
+      "Waitronen akatsa da. Huts egin duen urratsa desegin da. Akatsa zuzentzen duen Waitron bertsio bat instalatzen denean, Waitron zerbitzaria abiarazi ahal izango da. Baliteke segurtasun-kopia bat leheneratzeak ezertarako ez balio izatea, eguneratze bera egiten baita eta puntu berean huts egin baitezake.",
       "Non se puido actualizar a base de datos do servidor para a versión instalada de Waitron.",
       "É un fallo de Waitron. Desfíxose o paso que fallou, polo que o servidor poderá iniciarse cando se instale unha versión que o corrixa. Restaurar unha copia de seguridade pode non servir de axuda porque a restauración executa a mesma actualización e pode fallar no mesmo punto.",
       "No s’ha pogut actualitzar la base de dades del servidor per a la versió de Waitron instal·lada.",
@@ -790,7 +790,7 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   "migrations.set_missing": {
     ...regional(
       "Instalatutako softwarea osatu gabe dago.",
-      "Zerbitzari honetako Waitronen instalazioak akats bat du. Datu-basearen eguneratzeak falta dira.",
+      "Waitron zerbitzari honetako Waitronen instalazioak akats bat du. Datu-basearen eguneratzeak falta dira.",
       "O software instalado está incompleto.",
       "Hai un fallo na instalación de Waitron. Faltan as actualizacións da base de datos.",
       "El programari instal·lat és incomplet.",
@@ -809,8 +809,8 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   },
   "setup.start_again_incomplete": {
     ...regional(
-      "«Hasi berriro» ez da amaitu. Zerbitzariak espero ez zituen fitxategiak aurkitu ditu edo ezin izan du fitxategi bat irakurri edo ezabatu.",
-      "Zerbitzariak ez ditu aldatu espero ez zituen fitxategiak, segurtasun-kopia batetik leheneratutako lokal batenak izan baitaitezke. Waitron berriz instalatzen baduzu, zerbitzaria hutsetik hasiko da eta bertan dagoen guztia galduko da.",
+      "«Hasi berriro» ez da amaitu. Waitron zerbitzariak espero ez zituen fitxategiak aurkitu ditu edo ezin izan du fitxategi bat irakurri edo ezabatu.",
+      "Waitron zerbitzariak ez ditu aldatu espero ez zituen fitxategiak, segurtasun-kopia batetik leheneratutako lokal batenak izan baitaitezke. Waitron berriz instalatzen baduzu, zerbitzaria hutsetik hasiko da eta bertan dagoen guztia galduko da.",
       "«Comeza de novo» non rematou. O servidor atopou ficheiros inesperados ou non puido ler ou borrar algún deles.",
       "O servidor non modificou os ficheiros inesperados porque poden corresponder a un local restaurado desde unha copia de seguridade. Se reinstalas Waitron, o servidor comeza de cero e pérdese todo.",
       "«Torna a començar» no ha acabat. El servidor ha trobat fitxers inesperats o no ha pogut llegir o eliminar un fitxer.",
@@ -831,8 +831,8 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   },
   "setup.start_again_files_found": {
     ...regional(
-      "«Hasi berriro» ez da amaitu eta zerbitzariak espero ez zituen fitxategiak aurkitu ditu.",
-      "«Hasi berriro» aurreko batean eten zen. Ordutik, «Hasi berriro» aukerak sortu ez dituen fitxategiak agertu dira zerbitzari honetan. Segurtasun-kopia batetik leheneratutako lokal batenak izan daitezke. Zerbitzariak ez ditu aldatu.",
+      "«Hasi berriro» ez da amaitu eta Waitron zerbitzariak espero ez zituen fitxategiak aurkitu ditu.",
+      "Aurreko «Hasi berriro» bat eten egin zen. Ordutik, «Hasi berriro» aukerak sortu ez dituen fitxategiak agertu dira Waitron zerbitzari honetan. Segurtasun-kopia batetik leheneratutako lokal batenak izan daitezke. Zerbitzariak ez ditu aldatu.",
       "«Comeza de novo» non rematou e o servidor atopou ficheiros inesperados.",
       "Interrompeuse un intento anterior de «Comeza de novo». Desde entón apareceron ficheiros que non creou «Comeza de novo». Poden corresponder a un local restaurado desde unha copia de seguridade. O servidor non os modificou.",
       "«Torna a començar» no ha acabat i el servidor ha trobat fitxers inesperats.",
@@ -851,8 +851,8 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   },
   "setup.start_again_kept": {
     ...regional(
-      "«Hasi berriro» ez da amaitu eta zerbitzari honetan dagoen guztia gorde da.",
-      "Ez da ezer mugitu. Orri honek hemen jarraituko du zerbitzari honetan Waitron berriz instalatu arte. Waitron berriz instalatuz gero, zerbitzariko guztia galduko da, gordetako fitxategiak barne.",
+      "«Hasi berriro» ez da amaitu eta Waitron zerbitzari honetan dagoen guztia gorde da.",
+      "Ez da ezer mugitu. Orri honek hemen jarraituko du Waitron zerbitzari honetan Waitron berriz instalatu arte. Waitron berriz instalatuz gero, zerbitzariko guztia galduko da, gordetako fitxategiak barne.",
       "«Comeza de novo» non rematou e conservouse todo o contido do servidor.",
       "Non se moveu nada. Esta páxina seguirá aquí ata que se reinstale Waitron neste servidor. Ao reinstalar Waitron pérdese todo o contido do servidor, incluídos os ficheiros conservados.",
       "«Torna a començar» no ha acabat i s’ha conservat tot el contingut del servidor.",
@@ -872,7 +872,7 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   "setup.start_again_move_unfinished": {
     ...regional(
       "«Hasi berriro» fitxategiak bereizten ari zen eta ez du amaitu.",
-      "Baliteke fitxategi batzuk dagoeneko aparteko karpetan egotea. Guztiek zerbitzarian jarraitzen dute. «Saiatu berriro normal abiarazten» aukerak fitxategiak mugitzen amaituko du eta hasierako konfigurazio berri bat abiaraziko du. Waitron berriz instalatuz gero, zerbitzariko guztia galduko da, bereizitako fitxategiak barne.",
+      "Baliteke fitxategi batzuk dagoeneko aparteko karpetan egotea. Guztiek Waitron zerbitzarian jarraitzen dute. «Saiatu berriro normal abiarazten» aukerak fitxategiak mugitzen amaituko du eta hasierako konfigurazio berri bat abiaraziko du. Waitron berriz instalatuz gero, zerbitzariko guztia galduko da, bereizitako fitxategiak barne.",
       "«Comeza de novo» non rematou de apartar os ficheiros.",
       "Pode que algúns ficheiros xa estean no cartafol de ficheiros apartados. Non se borrou ningún. «Volve tentar un arranque normal» remata de mover os ficheiros e inicia unha nova configuración inicial. Ao reinstalar Waitron pérdese todo o contido do servidor, incluídos os ficheiros apartados.",
       "«Torna a començar» no ha acabat d’apartar els fitxers.",

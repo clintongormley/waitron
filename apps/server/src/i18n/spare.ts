@@ -27,15 +27,15 @@ export const SPARE_WORDS: Record<
   },
   "eu-ES": {
     title: "Hau lokaleko ordezko Waitron zerbitzaria da",
-    body: "Lokaleko datuen kopia gordetzen du, zerbitzari nagusiak huts eginez gero hau erabil dezazun.",
-    openMain: "Ireki zerbitzari nagusia",
+    body: "Lokaleko datuen kopia gordetzen du, Waitron zerbitzari nagusiak huts eginez gero hau erabil dezazun.",
+    openMain: "Ireki Waitron zerbitzari nagusia",
     refusal: "Hau lokaleko ordezko Waitron zerbitzaria da.",
     mainBack:
-      "Zerbitzari nagusiak berriro erantzun du. Orria segundo gutxi barru kargatuko da berriro.",
-    mainSilent: "Zerbitzari nagusiak denbora hau darama erantzun gabe: {duration}.",
-    openSwitch: "Ireki zerbitzariz aldatzeko orria",
+      "Waitron zerbitzari nagusiak berriro erantzun du. Orria segundo gutxi barru kargatuko da berriro.",
+    mainSilent: "Waitron zerbitzari nagusiak denbora hau darama erantzun gabe: {duration}.",
+    openSwitch: "Ireki larrialdiko aldaketaren orria",
     mainUnreached:
-      "Ordezko zerbitzari honek ezin du zerbitzari nagusiarekin konektatu. Nagusiak huts egingo balu, ezingo luke haren lekua hartu.",
+      "Ordezko Waitron zerbitzari honek ezin du zerbitzari nagusiarekin konektatu. Nagusiak huts egingo balu, ezingo luke haren lekua hartu.",
   },
   "gl-ES": {
     title: "Este é o servidor de reserva do local",

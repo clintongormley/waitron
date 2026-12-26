@@ -14,7 +14,7 @@ export const BUCKET_WAIT_WORDS = {
   },
   "eu-ES": {
     title: "Segurtasun-kopiaren kokalekuaren zain",
-    body: "Zerbitzari hau segurtasun-kopia egiaztatzen ari da, salmentak erregistratu edo Zerga Agentziari erregistroak bidali aurretik. Minutu bat ere behar izan dezake.",
+    body: "Waitron zerbitzari hau segurtasun-kopia egiaztatzen ari da, salmentak erregistratu edo Zerga Agentziari erregistroak bidali aurretik. Minutu bat ere behar izan dezake.",
   },
   "gl-ES": {
     title: "Agardando pola localización das copias de seguridade",
@@ -48,11 +48,11 @@ export const SHUTDOWN_WAIT_WORDS = {
     kept: "This box will stay stopped.",
   },
   "eu-ES": {
-    title: "Zerbitzari hau geldituta dago",
-    body: "Administratzaile batek zerbitzari hau itzali du. Hasi saioa hemen saltzen jarraitzeko edo zerbitzaria geldituta uzteko. Beste zerbitzari batek haren lekua hartu badu, utzi hau geldituta, salmentak eta zerga-erregistroak batera egon daitezen.",
-    carry: "Jarraitu zerbitzari honetan saltzen",
+    title: "Waitron zerbitzari hau geldituta dago",
+    body: "Administratzaile batek Waitron zerbitzari hau itzali du. Hasi saioa hemen saltzen jarraitzeko edo zerbitzaria geldituta uzteko. Beste zerbitzari batek haren lekua hartu badu, utzi hau geldituta, salmentak eta zerga-erregistroak batera egon daitezen.",
+    carry: "Jarraitu Waitron zerbitzari honetan saltzen",
     keep: "Utzi geldituta",
-    kept: "Zerbitzari hau geldituta geratuko da.",
+    kept: "Waitron zerbitzari hau geldituta geratuko da.",
   },
   "gl-ES": {
     title: "Este servidor está detido",
@@ -244,19 +244,19 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
     },
   },
   "eu-ES": {
-    title: ["Zerbitzari hau erantzunaren zain dago: ", ""],
+    title: ["Waitron zerbitzari hau beste honen zain dago: ", ""],
     body: [
       "Ez du salmentarik erregistratuko eta ez dio ezer bidaliko Zerga Agentziari, honako honek lekukoa hartu duen jakin arte: ",
       ". 15 segundoan behin egiaztatzen du.",
     ],
-    otherBox: "beste zerbitzaria",
+    otherBox: "beste Waitron zerbitzaria",
     carryOn: {
-      heading: "Jarraitu zerbitzari nagusi gisa",
+      heading: "Jarraitu Waitron zerbitzari nagusi gisa",
       bucketMain:
-        "Beste zerbitzari batek lokal honen segurtasun-kopia sinatu berriago bat argitaratu du. Zerbitzari honek ezin du zerbitzari nagusi gisa jarraitu.",
-      openMain: "Ireki beste zerbitzaria",
+        "Beste Waitron zerbitzari batek lokal honen segurtasun-kopia sinatu berriago bat argitaratu du. Zerbitzari honek ezin du zerbitzari nagusi gisa jarraitu.",
+      openMain: "Ireki beste Waitron zerbitzaria",
       intro: [
-        "Beste zerbitzaria itzalita badago soilik: ",
+        "Beste Waitron zerbitzaria itzalita badago soilik: ",
         ". Zerbitzari honek berriro erregistratuko ditu salmentak, baina gelditu egingo da segurtasun-kopiak beste zerbitzari batek lekukoa hartu duela berresten badu. Berrabiarazten den hurrengoan berriro galdetuko dio beste zerbitzariari.",
       ],
       email: "Helbide elektronikoa",
@@ -265,37 +265,37 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
       recoveryCode: "Edo berreskuratze-kodeetako bat",
       switchedOff: ["", " itzalita dago"],
       noOtherRecovery:
-        "Une honetan inor ez da lokal hau segurtasun-kopia batetik leheneratzen edo beste zerbitzari batera aldatzen ari",
-      action: "Jarraitu zerbitzari nagusi gisa",
+        "Une honetan inor ez da lokal hau segurtasun-kopia batetik leheneratzen edo beste Waitron zerbitzari batera aldatzen ari",
+      action: "Jarraitu Waitron zerbitzari nagusi gisa",
       emailMissing: "Helbide elektronikoa falta da.",
       passwordMissing: "Pasahitza falta da.",
       totpMissing: "Autentifikazio-aplikazioaren kodea edo berreskuratze-kodea behar da.",
       statementMissing: "Ez da adierazpen hau berretsi.",
       signInRefused:
-        "Helbide elektroniko eta pasahitz horiek ez datoz bat zerbitzari honetako ezein konturekin. Ez da ezer aldatu.",
+        "Helbide elektroniko eta pasahitz horiek ez datoz bat Waitron zerbitzari honetako ezein konturekin. Ez da ezer aldatu.",
       totpRequired: "Autentifikazio-aplikazioaren kodea edo berreskuratze-kodea behar da.",
       notPermitted:
-        "Zure rolak ez dizu uzten lokala zein zerbitzarik kudeatuko duen aukeratzen. Ez da ezer aldatu.",
+        "Zure rolak ez dizu uzten lokala zein Waitron zerbitzarik kudeatuko duen aukeratzen. Ez da ezer aldatu.",
       throttled: (minutes) =>
         `Okerreko saiakera gehiegi. Blokeoa ${minutes === 1 ? "minutu baten" : `${minutes} minuturen`} buruan amaituko da. Ez da ezer aldatu.`,
-      insecure: "Zerbitzari honek ezin du HTTP bidez zerbitzari nagusi gisa jarraitu.",
-      unavailable: "Ezin izan da zerbitzari nagusi gisa jarraitzeko inprimakia erakutsi.",
+      insecure: "Waitron zerbitzari honek ezin du HTTP bidez zerbitzari nagusi gisa jarraitu.",
+      unavailable: "Ezin izan da Waitron zerbitzari nagusi gisa jarraitzeko inprimakia erakutsi.",
       failed: "Eragiketak huts egin du, saiatu berriro.",
       knownHandover: [
-        "Zerbitzari honek dagoeneko eman dio lekukoa beste honi: ",
+        "Waitron zerbitzari honek dagoeneko eskualdatu dio lokala beste honi: ",
         ". Ezin du zerbitzari nagusi gisa jarraitu.",
       ],
-      back: "Itzuli zerbitzari honen egoerara",
-      knownTitle: "Zerbitzari honek dagoeneko eman du lekukoa",
-      restartingTitle: "Zerbitzaria berrabiarazten ari da",
+      back: "Itzuli Waitron zerbitzari honen egoerara",
+      knownTitle: "Waitron zerbitzari honek dagoeneko eskualdatu du lokala",
+      restartingTitle: "Waitron zerbitzaria berrabiarazten ari da",
       restarting:
-        "Beste zerbitzari batek lekukoa hartu du edo hau itzaltzen ari da. Horregatik, ez du jarraitu. Ez da ezer erregistratu.",
+        "Beste Waitron zerbitzari batek lekukoa hartu du edo hau itzaltzen ari da. Horregatik, ez du jarraitu. Ez da ezer erregistratu.",
       restartingAfterRecord:
-        "Zure erabakia erregistratu da, baina beste zerbitzari batek lekukoa hartu du edo hau itzaltzen ari da. Horregatik, ez du jarraitu.",
-      peerAnsweredTitle: "Beste zerbitzariak erantzun du",
+        "Zure erabakia erregistratu da, baina beste Waitron zerbitzari batek lekukoa hartu du edo hau itzaltzen ari da. Horregatik, ez du jarraitu.",
+      peerAnsweredTitle: "Beste Waitron zerbitzariak erantzun du",
       peerAnswered:
-        "Jarraitu aurretik erantzun du. Beraz, zerbitzari hau normaltasunez abiarazten ari da. Ez da ezer erregistratu. Orria segundo gutxi barru kargatuko da berriro.",
-      carriedOnTitle: "Zerbitzari honek zerbitzari nagusi gisa jarraituko du",
+        "Jarraitu aurretik erantzun du. Beraz, Waitron zerbitzari hau normaltasunez abiarazten ari da. Ez da ezer erregistratu. Orria segundo gutxi barru kargatuko da berriro.",
+      carriedOnTitle: "Waitron zerbitzari honek zerbitzari nagusi gisa jarraituko du",
       carriedOnBody:
         "Salmentak berriro erregistratzen hasi da. Orria segundo gutxi barru kargatuko da berriro.",
     },
@@ -470,11 +470,11 @@ export const REPLACED_PAGE_WORDS = {
     guide: "Read how to restore the replacement’s backup",
   },
   "eu-ES": {
-    title: "Beste zerbitzari batek hartu du honen lekua",
-    body: "Ordezkoa da orain lokal honetako zerbitzari nagusia. Utzi zerbitzari hau itzalita.",
+    title: "Beste Waitron zerbitzari batek ordeztu du hau",
+    body: "Waitron zerbitzari berria da orain lokal honetako zerbitzari nagusia. Utzi zerbitzari hau itzalita.",
     recovery:
-      "Zerbitzua hona itzultzeko, itzali ordezkoa eta leheneratu haren azken segurtasun-kopia zerbitzari honetan.",
-    guide: "Irakurri nola leheneratu ordezkoaren segurtasun-kopia",
+      "Zerbitzua hona itzultzeko, itzali Waitron zerbitzari berria eta leheneratu haren azken segurtasun-kopia zerbitzari honetan.",
+    guide: "Irakurri nola leheneratu Waitron zerbitzari berriaren segurtasun-kopia",
   },
   "gl-ES": {
     title: "Este servidor foi substituído",

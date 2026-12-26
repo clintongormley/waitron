@@ -56,7 +56,7 @@ export const CERTIFICATE_WORDS = {
     previous: "Aurreko ziurtagiria (SHA-256 hatz-marka)",
     match: "Ezabatu aurreko ziurtagiria izena eta hatz-marka biak bat badatoz soilik.",
     shared:
-      "Ordezko zerbitzariak edo beste zerbitzariren batek aurreko ziurtagiria erabiltzen badu oraindik, gorde ezazu zerbitzari horrek berria izan arte. Ordezkoa bada, itxaron berrezarri eta berriro lokalera lotu arte. Ondoren, ezabatu aurreko ziurtagiria.",
+      "Ordezko Waitron zerbitzariak edo beste zerbitzariren batek aurreko ziurtagiria erabiltzen badu oraindik, gorde ezazu zerbitzari horrek berria izan arte. Ordezkoa bada, itxaron berrezarri eta berriro lokalarekin bat egin arte. Ondoren, ezabatu aurreko ziurtagiria.",
     unavailable:
       "Utzi instalatutako ziurtagiriak dauden bezala. Deskargatu eta instalatu hemen ageri den ziurtagiria.",
     thumbprint: "Windowsen, ireki «Detalles» eta alderatu hatz-marka, «Huella digital» (SHA-1).",
@@ -105,13 +105,13 @@ export const CERTIFICATE_WORDS = {
 
 export const TRUST_PAGE_WORDS = {
   "eu-ES": {
-    title: "Waitron. Konektatu zerbitzari honetara",
+    title: "Waitron. Konektatu Waitron zerbitzari honetara",
     heading: 'Konektatu <span class="accent">modu seguruan</span> Waitron zerbitzari honetara',
     spareLead: (link: string) =>
-      `Ordezko zerbitzari bat gehitu nahi duzu? Ez duzu zerbitzari honen ziurtagiririk behar. Ireki helbide hau (${link}) eta onartu nabigatzailearen abisua.`,
+      `Ordezko Waitron zerbitzari bat gehitu nahi duzu? Ez duzu zerbitzari honen ziurtagiririk behar. Ireki helbide hau (${link}) eta onartu nabigatzailearen abisua.`,
     intro: (spare: boolean) =>
       `${spare ? "Bestela, instalatu" : "Instalatu"} Waitronen ziurtagiria webgune honetan pasahitzak edo isilpeko datuak sartu aurretik.`,
-    remove: "Ezabatu zerbitzari honen aurreko ziurtagiria",
+    remove: "Ezabatu Waitron zerbitzari honen aurreko ziurtagiria",
     removeIntro:
       "Gailu honetan Waitronen ziurtagiri bat instalatu baduzu, alderatu behean ageri den aurreko ziurtagiriarekin. Izena edo hatz-marka bat ez badator, ez ezabatu.",
     findDevice:
@@ -127,7 +127,7 @@ export const TRUST_PAGE_WORDS = {
     downloadHelp: (filename: string) =>
       `Nabigatzaileak deskarga berresteko eskatzen badizu, aukeratu <strong>Gorde</strong> edo <strong>Deskargatu</strong> fitxategia gordetzeko. Deskarga hasten ez bada, ezabatu aurreko <code>${filename}</code> fitxategia deskargetatik eta saiatu berriro.`,
     unavailable:
-      "Zerbitzari honetan ez dago deskargatzeko ziurtagiririk. Ziurtagiriaren abisuak esan nahi du ezin izan dela konexioa egiaztatu. Orri honek ezin du aparte instalatutako ziurtagiri bat ordeztu. Zerbitzaria berriro instalatu aurretik deskargatu bazenuen ziurtagiria, baliteke jada baliozkoa ez izatea.",
+      "Waitron zerbitzari honetan ez dago deskargatzeko ziurtagiririk. Ziurtagiriaren abisuak esan nahi du ezin izan dela konexioa egiaztatu. Orri honek ezin du aparte instalatutako ziurtagiri bat ordeztu. Zerbitzaria berriro instalatu aurretik deskargatu bazenuen ziurtagiria, baliteke jada baliozkoa ez izatea.",
     open: "Ireki Waitron",
     openHelp:
       'Ireki Waitron beheko estekaren bidez eta begiratu helbide-barrari. Oraindik <span class="warning-words">Ez da segurua</span> ageri bada, itzuli hona eta hasi berriro 1. urratsetik.',

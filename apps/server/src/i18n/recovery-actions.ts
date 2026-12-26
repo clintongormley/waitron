@@ -37,12 +37,12 @@ export const ENVIRONMENT_RECOVERY_WORDS: Readonly<
     wrong: "The administrator password could not be verified. Nothing was moved.",
   },
   "eu-ES": {
-    unavailable: "Ezin dira fitxategi hauek bereizi zerbitzari honetan. Ez da ezer aldatu.",
+    unavailable: "Ezin dira fitxategi hauek bereizi Waitron zerbitzari honetan. Ez da ezer aldatu.",
     move: "Hasi berriro",
     stop: "Gelditu",
     stopped: "Ez da ezer aldatu.",
     detail:
-      "Bereizi lokal honetako fitxategiak aldatu gabe. Zerbitzariak hasierako konfigurazioa abiaraziko du. Bertan hutsetik hasi edo beste segurtasun-kopia bat aukeratu ahal izango duzu.",
+      "Bereizi lokal honetako fitxategiak aldatu gabe. Waitron zerbitzariak hasierako konfigurazioa abiaraziko du. Bertan hutsetik hasi edo beste segurtasun-kopia bat aukeratu ahal izango duzu.",
     wrong: "Ezin izan da administratzailearen pasahitza egiaztatu. Ez da ezer mugitu.",
   },
   "gl-ES": {
@@ -107,13 +107,14 @@ export const RESTORE_DISCARD_WORDS = {
     move: "Baztertu leheneratze hau",
     stop: "Gelditu",
     before:
-      "Oraindik ez da kopiatzen hasi. Leheneratze hau baztertuz gero, zerbitzari honetan dagoen datu-basea mantenduko da.",
+      "Oraindik ez da kopiatzen hasi. Leheneratze hau baztertuz gero, Waitron zerbitzari honetan dagoen datu-basea mantenduko da.",
     after:
-      "Leheneratze hau baztertuz gero, helburuko datu-basea ezabatuko da, baita huts egindako saiakera baten ondoren bere lekura itzulitako aurreko datu-basea ere. Ez dira aurreko datuak berreskuratuko. Beste kopia bat leheneratu edo zerbitzari hau konfiguratu ahal izango duzu.",
+      "Leheneratze hau baztertuz gero, helburuko datu-basea ezabatuko da, baita huts egindako saiakera baten ondoren bere lekura itzulitako aurreko datu-basea ere. Ez dira aurreko datuak berreskuratuko. Beste kopia bat leheneratu edo Waitron zerbitzari hau konfiguratu ahal izango duzu.",
     wrong: "Pasahitza ez dator bat hautatutako kopiako administratzaile aktibo batenarekin.",
     unavailable: "Orain ezin da leheneratze hau baztertu.",
-    notFinished: "Ezin izan da leheneratzea guztiz baztertu. Zerbitzariak geldirik jarraitzen du.",
-    done: "Leheneratze hau baztertu da. Beste kopia bat leheneratu edo zerbitzari hau konfigura dezakezu.",
+    notFinished:
+      "Ezin izan da leheneratzea guztiz baztertu. Waitron zerbitzariak geldirik jarraitzen du.",
+    done: "Leheneratze hau baztertu da. Beste kopia bat leheneratu edo Waitron zerbitzari hau konfigura dezakezu.",
     stopped: "Ez da ezer aldatu. Leheneratze hau egiteke dago oraindik.",
   },
   "gl-ES": {
@@ -186,7 +187,7 @@ export const BOOKINGS_RECOVERY_WORDS = {
   },
   "eu-ES": {
     detail:
-      "Erreserbak desaktibatu eta Waitron berriro abiarazten saia zaitezke. Gordetako erreserbek zerbitzari honetan jarraituko dute.",
+      "Erreserbak desaktibatu eta Waitron berriro abiarazten saia zaitezke. Gordetako erreserbek Waitron zerbitzari honetan jarraituko dute.",
     secureDetail:
       "Erabili administratzaile aktibo baten pasahitza. Pasahitzik gabeko administratzaile batek ezin du ekintza hau egin.",
     move: "Desaktibatu Erreserbak eta berrabiarazi",

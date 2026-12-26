@@ -107,7 +107,7 @@ export const setupPageWords: Record<SetupPageWords["lang"], SetupPageWords> = {
     matchCode: "Kontrol-panelean, sakatu Parekatu agente honen ondoan eta gero sakatu zenbaki hau.",
     pairingClosed: "Ezin izan da inprimatze-agentea parekatu. Saiatzen jarraituko du.",
     connected: "Konektatuta eta inprimatzeko prest.",
-    following: "Konektatutako zerbitzaria",
+    following: "Konektatutako Waitron zerbitzaria",
     lastJob: "Azken lana",
     noJobs: "Oraindik ez da lanik inprimatu",
     lastError: "Azken errorea",
@@ -118,7 +118,7 @@ export const setupPageWords: Record<SetupPageWords["lang"], SetupPageWords> = {
       "Hau lokaleko ordezko Waitron zerbitzaria da eta ezin da zerbitzari nagusiarekin komunikatu. Konexioa berreskuratzean edo ordezko zerbitzaria nagusi bihurtzean, agenteak berriro inprimatuko du.",
     resetTitle: "Konektatu beste lokal bateko Waitron zerbitzarira",
     resetExplanation:
-      "Agente hau ezin da bere lokalera konektatu. Sareko konexioa berrezartzen baduzu, uneko zerbitzariak bost minutu izango ditu bere onera itzultzeko agenteak baimena galdu aurretik.",
+      "Agente hau ezin da bere lokalera konektatu. Sareko konexioa berrezartzen baduzu, uneko Waitron zerbitzariak bost minutu izango ditu bere onera itzultzeko agenteak baimena galdu aurretik.",
     joinNetwork: "Konektatu beste sare batera",
     resetPending: "Sarea berrezartzeko zain",
     resetting: (remaining) => `Berrezartzeko falta den denbora: ${remaining}.`,

@@ -21,23 +21,23 @@ const english = {
 export const REMOVED_SPARE_WORDS: Record<WaitingUiLocale, typeof english> = {
   "en-GB": english,
   "eu-ES": {
-    title: "Zerbitzari nagusiak zerbitzari hau kendu du",
+    title: "Waitron zerbitzari nagusiak zerbitzari hau kendu du",
     notice:
-      "Norbaitek «Kendu lokaletik» aukeratu du zerbitzari nagusian, lokaleko datuen lehen kopia iritsi aurretik. Zerbitzari hau ez dago jada zain eta ez da ordezko zerbitzaria izango.",
+      "Norbaitek «Kendu lokaletik» aukeratu du Waitron zerbitzari nagusian, lokaleko datuen lehen kopia iritsi aurretik. Zerbitzari hau ez dago jada zain eta ez da ordezko zerbitzaria izango.",
     servers: "Ireki «Waitron zerbitzariak» orria zerbitzari nagusian.",
     startAgain: "Hasi berriro",
     confirmHeading: "Berriro hasi?",
     confirm:
-      "Zerbitzari honek lotura hau ahaztu eta berrabiarazi egingo da, lotzeko beste kode bat jasotzeko prest. Zerbitzari nagusian ez da ezer aldatuko.",
+      "Waitron zerbitzari honek bat egiteko eskaera hau ahaztuko du eta berrabiarazi egingo da, bat egiteko beste kode bat jasotzeko prest. Zerbitzari nagusian ez da ezer aldatuko.",
     stop: "Gelditu",
     stopHelp: "Gelditu sakatuz gero, ez da ezer aldatuko eta oharrera itzuliko zara.",
-    connectionRefused: "Berriro hasteko, konexio segurua behar da zerbitzari honekin.",
-    openSecure: "Ireki zerbitzari honen helbide segurua.",
+    connectionRefused: "Berriro hasteko, konexio segurua behar da Waitron zerbitzari honekin.",
+    openSecure: "Ireki Waitron zerbitzari honen helbide segurua.",
     unavailable:
-      "Ez da ezer aldatu. Hemen berriro hasteko, zerbitzaria lehen kopia jaso aurretik kendu behar izan da.",
-    saveFailed: "Zerbitzari honek ezin izan du berriro hasi. Ez da ezer aldatu.",
+      "Ez da ezer aldatu. Hemen berriro hasteko, Waitron zerbitzaria lehen kopia jaso aurretik kendu behar izan da.",
+    saveFailed: "Waitron zerbitzari honek ezin izan du berriro hasi. Ez da ezer aldatu.",
     restarting:
-      "Zerbitzaria berrabiarazten ari da. Ireki berriro konfigurazio-orria beste kode bat eskatzeko.",
+      "Waitron zerbitzaria berrabiarazten ari da. Ireki berriro konfigurazio-orria beste kode bat eskatzeko.",
   },
   "gl-ES": {
     title: "O servidor principal retirou este servidor",
