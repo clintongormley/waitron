@@ -16,9 +16,7 @@ test("isValidEmail accepts and refuses these address shapes", () => {
     "  padded@x.com \n",
     "ñandú@dominio.es",
     "!@!.!",
-    "a@.b.c",
-    "a@b..c",
-    "a@b.c.",
+    "guest@my-example.test",
   ])
     expect(isValidEmail(address), address).toBe(true);
   for (const address of [
@@ -28,6 +26,10 @@ test("isValidEmail accepts and refuses these address shapes", () => {
     "a@b",
     "a@example",
     "@b.c",
+    "guest@example..test",
+    "a@.b.c",
+    "a@b..c",
+    "a@b.c.",
     "a@.c",
     "a@c.",
     "a@.",
