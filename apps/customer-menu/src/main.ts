@@ -67,7 +67,7 @@ function paymentReturn(
 ) {
   const id = payment.paymentId;
   const table = !fresh && sessionStorage.getItem("guest-payment:" + id);
-  if (table && table.startsWith("/_order/t/")) {
+  if (table && /^\/_order\/[ot]\//.test(table)) {
     location.replace(table);
     return;
   }

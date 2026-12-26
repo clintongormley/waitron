@@ -4,7 +4,7 @@ import { collectionValue, saveCollectionValue } from "./collection-send.js";
 import type { CollectionAvailability } from "./customer-menu-place.js";
 import { focusOrder, followTable, type DishRequest } from "./guest-table.js";
 import { tableRefusal } from "./customer-menu-page-basket.js";
-import { guestVisit } from "./guest-visit.js";
+import { guestVisit, linkRefusal } from "./guest-visit.js";
 import { addMenuFont } from "./customer-menu-page.js";
 import type { CustomerMenuSnapshot } from "./customer-menu-snapshot.js";
 
@@ -44,6 +44,7 @@ export function watchAvailability(
   if (visit)
     void visit.then((pass) => {
       page.orderPass = pass ?? undefined;
+      if (!pass && page.isConnected) page.orderRefusal = linkRefusal(main);
     });
   let sawDecline = false;
   page.addEventListener(

@@ -73,3 +73,37 @@ it("keeps the original pass through reload, even after expiry, until a fresh sca
   expect(await guestVisit(main)).toBeNull();
   expect(sessionStorage.getItem(key)).toBeNull();
 });
+
+it("keeps its visit on reload and starts again from the link", async () => {
+  const link = "k".repeat(88) + "." + "s".repeat(43);
+  const url = location.href;
+  history.replaceState(null, "", "/_order/o/" + link);
+  const navigation = vi
+    .spyOn(PerformanceNavigationTiming.prototype, "type", "get")
+    .mockReturnValue("navigate");
+  const opened = (pass: string, billId: string) =>
+    Response.json({ pass, table: { bill: { billId } } });
+  const post = vi.spyOn(window, "fetch").mockResolvedValueOnce(opened("first.pass", "first"));
+  const saved = () =>
+    ["visit", "bill"].map((kind) => sessionStorage.getItem(`guest-${kind}:${link}`));
+  onTestFinished(() => {
+    vi.restoreAllMocks();
+    for (const kind of ["visit", "bill"]) sessionStorage.removeItem(`guest-${kind}:${link}`);
+    history.replaceState(null, "", url);
+  });
+  const open = () => guestVisit(document.createElement("main"));
+  expect(await open()).toBe("first.pass");
+  expect(post).toHaveBeenCalledExactlyOnceWith("/_order/api/visits", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ billLink: link }),
+  });
+  navigation.mockReturnValue("reload");
+  expect(await open()).toBe("first.pass");
+  expect(post).toHaveBeenCalledOnce();
+  expect(saved()).toEqual(["first.pass", "first.pass:first"]);
+  navigation.mockReturnValue("navigate");
+  post.mockResolvedValueOnce(opened("second.pass", "joined"));
+  expect(await open()).toBe("second.pass");
+  expect(saved()).toEqual(["second.pass", "second.pass:joined"]);
+});

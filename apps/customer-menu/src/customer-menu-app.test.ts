@@ -7153,3 +7153,110 @@ it("still opens the menu when the browser refuses storage", async () => {
   open("production");
   await readyToOrder();
 });
+
+function sharedBill(visit: () => Response | Promise<Response>) {
+  const link = crypto.randomUUID().replaceAll("-", "").padEnd(88, "k") + "." + "s".repeat(43);
+  atPath("/_order/o/" + link);
+  vi.spyOn(PerformanceNavigationTiming.prototype, "type", "get").mockReturnValue("navigate");
+  onTestFinished(() => {
+    vi.restoreAllMocks();
+    for (const kind of ["visit", "bill"]) sessionStorage.removeItem(`guest-${kind}:${link}`);
+  });
+  const bills = [
+    { billId: "first", number: 1, name: "Alex" },
+    { billId: "second", number: 2, name: "Sam" },
+  ];
+  const calls: string[] = [];
+  vi.spyOn(window, "fetch").mockImplementation(async (url) => {
+    calls.push(String(url));
+    if (url === "/_order/api/visits") return visit();
+    if (/\/(live|menu)\//.test(String(url))) return new Response(null, { status: 503 });
+    const bill = bills.find((b) => url === "/_order/api/table/" + b.billId);
+    return Response.json({
+      table: { name: "Patio", area: "Garden" },
+      ordering: { state: "open" },
+      call: "none",
+      bills,
+      ...(bill && { bill: { ...bill, ...emptyBill } }),
+    });
+  });
+  const order = { place: "garden", label: "Patio", visit: true };
+  const lunch = { ...menu, ordering: { edition: "lunch", maxQuantity: 4 } };
+  const open = () => openMenu("none", {}, lunch, undefined, undefined, { order });
+  return { link, calls, open };
+}
+const sharedCard = () => page.getByRole("button", { name: /Patio.*Sam/ });
+const linkEnded = () => page.getByText("This link is no longer valid.");
+const linkFailed = () => page.getByText("Request unsuccessful, please try again.");
+
+it("opens the shared bill without asking which, at a table with two open bills", async () => {
+  const { calls, open } = sharedBill(() =>
+    Response.json({ pass: "shared", table: { bill: { billId: "second" } } }),
+  );
+  open();
+  await expect.element(sharedCard()).toBeVisible();
+  expect(page.getByText("Which bill is yours?").query()).toBeNull();
+  expect(calls.filter((url) => url.startsWith("/_order/api/table"))).toEqual([
+    "/_order/api/table/second",
+  ]);
+});
+
+it("says the link is no longer valid until the next press", async () => {
+  let answer: (reply: Response) => void = () => {};
+  const { open } = sharedBill(() => new Promise((resolve) => (answer = resolve)));
+  const main = open();
+  const redraw = async (hash: string) => {
+    const shown = main.querySelector("customer-menu-page");
+    location.hash = hash;
+    await expect.poll(() => main.querySelector("customer-menu-page")).not.toBe(shown);
+  };
+  await redraw("es");
+  answer(Response.json({ error: { code: "pass.invalid", params: {} } }, { status: 401 }));
+  await expect.element(linkEnded()).toBeVisible();
+  await expect.element(page.getByText("Roast pepper")).toBeVisible();
+  await page.getByRole("heading", { name: menu.name }).click();
+  await expect.poll(() => linkEnded().query()).toBeNull();
+  await redraw("es/again");
+  await expect.element(page.getByText("Roast pepper")).toBeVisible();
+  expect(linkEnded().query()).toBeNull();
+});
+
+it.each(["no answer", 429, 503])("does not call the link dead on %s", async (answer) => {
+  const { open } = sharedBill(() => {
+    if (typeof answer === "string") throw new TypeError("Offline");
+    return new Response(null, { status: answer });
+  });
+  open();
+  await expect.element(linkFailed()).toBeVisible();
+  expect(linkEnded().query()).toBeNull();
+});
+
+it("returns from the payment page to a shared bill", async () => {
+  const { link, calls, open } = sharedBill(() => new Response(null, { status: 401 }));
+  const paymentId = crypto.randomUUID();
+  const back = "#en/payment/" + paymentId;
+  const saved = {
+    ["guest-visit:" + link]: "shared",
+    ["guest-bill:" + link]: "shared:second",
+    "guest-pay:shared": JSON.stringify({ payment: { paymentId } }),
+    ["guest-payment:" + paymentId]: location.pathname + back,
+  };
+  for (const [key, value] of Object.entries(saved)) sessionStorage.setItem(key, value);
+  onTestFinished(() => {
+    for (const key of Object.keys(saved)) sessionStorage.removeItem(key);
+  });
+  const main = document.createElement("main");
+  main.id = "customer-menu";
+  const data = document.createElement("script");
+  data.type = "application/json";
+  data.id = "customer-menu-data";
+  data.textContent = JSON.stringify({ payment: { paymentId, state: "paid" } });
+  document.body.append(data, main);
+  mountCustomerMenu(document);
+  await expect.poll(() => location.hash).toBe(back);
+  main.remove();
+  data.remove();
+  open();
+  await expect.element(sharedCard()).toBeVisible();
+  expect(calls).not.toContain("/_order/api/visits");
+});
