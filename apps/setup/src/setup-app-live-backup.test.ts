@@ -544,8 +544,21 @@ it.each(["file", "live"] as const)(
     await confirmRestore(check);
     await expect.poll(() => locationScreen(app) !== form).toBe(true);
     await expect.poll(() => shown(app)).toBe("restore-bucket");
-    const returned = await locationCheck(app);
+    let returned = await locationCheck(app);
     expect(inside(returned, "old-box-heading")).not.toBeNull();
+    if (kind === "file") {
+      expect(api.discardStagedRecovery).toHaveBeenCalledWith("chosen");
+      const before = locationScreen(app);
+      api.restore.mockRejectedValueOnce({
+        code: "setup.request_invalid",
+        params: { field: "recoveryOperation" },
+      });
+      await userEvent.click(inside(returned, "old-box-gone")!);
+      await userEvent.click(inside(returned, "restore")!);
+      await expect.poll(() => locationScreen(app) !== before).toBe(true);
+      returned = await locationCheck(app);
+      expect(inside(returned, "old-box-heading")).not.toBeNull();
+    }
     await userEvent.click(inside(returned, "back")!);
     const page = locationScreen(app)!;
     const rows = page.shadowRoot!.querySelector("setup-drive-backups")!.shadowRoot!;
@@ -558,3 +571,17 @@ it.each(["file", "live"] as const)(
     expect(inside<HTMLInputElement>(page, "prefix")!.value).toBe(BUCKET.prefix);
   },
 );
+
+it("shows refused saved storage details without marking a hidden field", async () => {
+  const { app, api } = await useLive();
+  api.restoreFromBucket.mockRejectedValueOnce({
+    code: "setup.request_invalid",
+    params: { field: "region" },
+  });
+  const before = locationScreen(app);
+  await confirmRestore(await locationCheck(app));
+  await expect.poll(() => locationScreen(app) !== before).toBe(true);
+  const page = await refusedLocation(app);
+  expect(inside(page, "region")).toBeNull();
+  expect(await redLine(page)).toBe("The backup location details are incomplete or invalid.");
+});

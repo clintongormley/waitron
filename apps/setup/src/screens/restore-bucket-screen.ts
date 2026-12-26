@@ -274,7 +274,7 @@ export class SetupRestoreBucketScreen extends LitElement {
         this.#previous = storage.previous;
         this.reviewBucket =
           storage.results.selected?.kind === "live" ? this.request.bucket : undefined;
-      } else if (!bucketFields.some((field) => field === this.invalidField))
+      } else if (this.fromFile || !bucketFields.some((field) => field === this.invalidField))
         this.#showLive(this.bucket, this.liveSince ?? null);
       this.asked = this.answered;
       this.#answeredSourceId = this.asked && this.request.selectedSourceId;
@@ -316,7 +316,7 @@ export class SetupRestoreBucketScreen extends LitElement {
   /** Whether `field` is on the screen. */
   #shows(field: BucketField | undefined): boolean {
     if (field === "oldBoxGone") return this.asked !== undefined;
-    return field === "masterKey" || bucketFields.some((name) => name === field);
+    return field === "masterKey" || (!this.results && bucketFields.some((name) => name === field));
   }
 
   /** Every other refused send stays on this page: a Review downloads the whole copy again. */
@@ -521,7 +521,7 @@ export class SetupRestoreBucketScreen extends LitElement {
     const bottom = bottomMessage(
       this.searchError ? t(this.searchError) : refusal,
       // The field the review's refusal names says it.
-      this.previewField === undefined && !this.folderRequired
+      this.previewField === undefined && !this.folderRequired && !this.searchError
         ? this.#return.reviewRefusal(refusal)
         : null,
       invalidFieldsMessage(marked),
@@ -658,10 +658,7 @@ export class SetupRestoreBucketScreen extends LitElement {
           ) {
             if (this.#previous || this.fromFile) {
               this.previewField = undefined;
-              this.searchError =
-                cause?.code === "restore.stream_folder_required"
-                  ? "restore_bucket.folder_required"
-                  : "shell.bucket.request_failed";
+              this.searchError = "restore_bucket.check.bucket";
               return;
             }
             this.results = undefined;

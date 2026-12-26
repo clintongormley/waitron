@@ -2447,7 +2447,8 @@ export class SetupApp extends LitElement {
     this.#clearProvisionOutcome();
     this.screen = "provisioning";
     const request = event.detail.request;
-    if (request.selectedSourceId !== this.restoreRequest?.selectedSourceId) {
+    const previous = event.detail.storage ? this.bucketRequest : this.restoreRequest;
+    if (request.selectedSourceId !== previous?.selectedSourceId) {
       this.restoreLiveSince = undefined;
       this.restoreLiveUnknown = false;
     }

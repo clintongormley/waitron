@@ -242,7 +242,9 @@ describe("the backup location's page before", () => {
     press(el);
     await checkShown(el);
     inCheck(el, "[data-test=use-live]")!.click();
-    await vi.waitFor(async () => expect(await bottomOf(el)).not.toBe(""));
+    await vi.waitFor(async () =>
+      expect(await bottomOf(el)).toBe("The backup location details are incomplete or invalid."),
+    );
     expect(q(el, "[data-test=prefix]")).toBeNull();
     q(el, "[data-test=back]")!.click();
     await el.updateComplete;
