@@ -312,6 +312,7 @@ with one second left and the last-seen time on a phone.
     product: 1910-2865
     tests: 125-305
     files:
+    - docs/superpowers/plans/2026-12-23-d-a2236-basque-screens.md
     - scripts/staff-catalogues.test.ts
     - apps/dashboard/src/i18n/strings.ts
     - apps/dashboard/src/i18n/strings/floor-plan-editor-eu.ts
@@ -332,10 +333,14 @@ with one second left and the last-seen time on a phone.
     - packages/bookings/src/dashboard/strings.ts
     - packages/bookings/src/dashboard/booking-form.test.ts
     - packages/venue-service/src/dashboard/strings.ts
+    - packages/venue-service/src/dashboard/hours-view.ts
+    - packages/venue-service/src/dashboard/opening-hours-day.test.ts
+    - packages/venue-service/src/dashboard/opening-hours-year.test.ts
     - packages/venue-service/src/dashboard/opening-hours-day.ts
     - packages/venue-service/src/dashboard/special-day-painter*.ts
     - packages/venue-service/src/dashboard/clock-change-conflict*.ts
     - packages/venue-service/src/dashboard/paint-grid-add-hours.ts
+    - packages/venue-service/src/dashboard/paint-grid.keyboard.test.ts
     - packages/venue-service/src/dashboard/periods-list.test.ts
     - packages/venue-service/src/holiday-naming*.ts
     - packages/country-es/src/data/holiday-names-eu.ts
