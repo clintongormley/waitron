@@ -4,10 +4,11 @@ export function guestEmailIssue(text: string, ready: boolean) {
   if (ready && /[\n\u2028\u2029]/u.test(text)) return "line";
   if (/\p{Cc}/u.test(text.replaceAll("\n", ""))) return "control";
   if (/https?:|www\.|(?:\d{1,3}\.){3}\d{1,3}/i.test(text)) return "url";
-  for (const [, host, suffix] of text.matchAll(/([\p{L}\d-]+)\.([\p{L}]{2,})(?![\p{L}\d-])/gu)) {
+  const words = text.replace(/(?:^|\s)(?:\p{Lu}{2}\.\p{Lu}{2}|\p{L}\.\p{L}{2,4})\.(?=\s|$)/gu, " ");
+  for (const [, host, suffix] of words.matchAll(/([\p{L}\d-]+)\.([\p{L}]{2,})(?![\p{L}\d-])/gu)) {
     if (/^\d+$/.test(host!) && /^(er|os|as)$/i.test(suffix!)) continue;
-    if (/^\p{Lu}\p{Ll}/u.test(suffix!) && !/^(com|org|net|es)$/i.test(suffix!)) continue;
-    if (host === "EE" && suffix === "UU") continue;
+    if (/^\p{Lu}\p{Ll}/u.test(suffix!) && !/^(com|org|net|es|cat|eus|gal|info)$/i.test(suffix!))
+      continue;
     return "url";
   }
 }

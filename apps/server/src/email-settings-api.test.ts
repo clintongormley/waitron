@@ -1289,7 +1289,7 @@ describe("guest email settings", () => {
 
   it("accepts pickup directions with ordinals and abbreviations", async () => {
     const { manager } = await setupVenue();
-    const ready = { en: "1.er floor, EE.UU. S.Coop. Ready.Come now" };
+    const ready = { en: "1.er floor, EE.UU. S.Coop. Ready.Come now p.ej. RR.HH." };
     expect((await put(mount(), manager, { ...words, ready })).status).toBe(200);
   });
 
@@ -1304,7 +1304,7 @@ describe("guest email settings", () => {
       "a}",
       "go\nnow",
       "https://example.org",
-      "example.org",
+      ...["org", "Cat", "Eus", "Gal", "Info"].map((suffix) => "example." + suffix),
       "192.168.1.1/x",
       "Bar\tnow",
       "a".repeat(301),

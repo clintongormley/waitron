@@ -40,6 +40,8 @@ files:
 
 ## Box · Edit and send through your mail server
 
+Watcher decisions, 26 Dec 02:01, 02:04 and 02:09. Transfer both messages at go-live with the collection settings. Keep the receipt language the guest controls used. Show the editor for a saved mail server or local capture outside Demo until Cloud carries the words. The watcher cleared 411 test lines after review.
+
 Expect 500 product and 270 test lines. This can proceed while Cloud lands. If it grows, split Ready from receipts.
 
 - [ ] Follow `email-settings-api.ts:115–155` for revision-checked GET/PUT `/management-api/email/settings/guest` (`system.manage`, outside Demo). Keep `guest_mail` separate from the server settings reset at line 225. Save both emails across languages together. Limit each message to 300 characters and each detail to one use. Reject web addresses, broken or unknown fields and Ready line breaks. Substitute once. Leave HTML escaping to `renderEmail`.
@@ -72,7 +74,16 @@ files:
 - apps/customer-menu/src/customer-menu-app.test.ts
 - apps/server/src/email-settings-api.ts
 - apps/server/src/email-settings-api.test.ts
-- apps/server/src/guest-mail-settings.ts
+- packages/venue-service/src/guest-mail-settings.ts
+- packages/venue-service/src/index.ts
+- packages/composition/src/modules.ts
+- packages/shared/src/guest-email.ts
+- packages/shared/src/index.ts
+- apps/server/src/collection-order.ts
+- apps/server/src/configuration-transfer.test.ts
+- apps/dashboard/src/screens/email-screen.ts
+- apps/dashboard/src/screens/email-screen.test.ts
+- docs/backlog.md
 - scripts/transferred-fields.ts
 - apps/server/src/collection-ready-mail.ts
 - apps/server/src/bill-payments-loop.test.ts
@@ -91,7 +102,7 @@ files:
 
 Expect 25 product and 40 test lines. Wait for both preceding changes.
 
-- [ ] Send the finished string with paid collection requests. **Maximum message** sends a 300-character receipt through the real request builder (`cloud-email.ts:633–677`). Keep the oversized refusal. Check Ready and omitted blank text too.
+- [ ] Lift the local delivery restriction in the Dashboard. Send the finished string with paid collection requests. **Maximum message** sends a 300-character receipt through the real request builder (`cloud-email.ts:633–677`). Keep the oversized refusal. Check Ready and omitted blank text too.
 
 ```
 Land-check:
