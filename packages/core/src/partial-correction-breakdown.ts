@@ -55,15 +55,15 @@ interface Group {
  * The supplied split, checked against the correction's own total and lines, at the cent and
  * sorted by rate. Every amount is signed as filed. A line naming a line is a dish row,
  * its gross below zero and its base at or below it, or a deduction reversed: gross above zero, its
- * base at or above zero, even above that gross, and its unit price at or below zero
- * (`checkDeductionReversals` checks one naming a deduction is its exact opposite;
- * `checkPartialCorrectionHistory` refuses one naming a dish). A line naming none is a dish added,
- * its quantity, unit price and gross above zero and its base within nothing and that gross, a dish
- * row as above, or a reopened bill’s replacement deduction. The total is below zero unless the
- * correction holds a reversal or a line naming none. Only a correction closing a reopened bill may
- * hold deductions reversed and nothing else. With `closesReopening`, a line naming a line may also
- * be 0.00, base and gross, but not a deduction (a dish that left a row charged 0.00, which
- * `checkPartialCorrectionHistory` checks), and the total 0.00 when every line is one.
+ * base within nothing and that gross and its unit price at or below zero (`checkDeductionReversals`
+ * checks one naming a deduction reverses it whole; `checkPartialCorrectionHistory` refuses one
+ * naming a dish). A line naming none is a dish added, its quantity, unit price and gross above
+ * zero and its base within nothing and that gross, a dish row as above, or a reopened bill’s
+ * replacement deduction. The total is below zero unless the correction holds a reversal or a line
+ * naming none. Only a correction closing a reopened bill may hold deductions reversed and nothing
+ * else. With `closesReopening`, a line naming a line may also be 0.00, base and gross, but not a
+ * deduction (a dish that left a row charged 0.00, which `checkPartialCorrectionHistory` checks),
+ * and the total 0.00 when every line is one.
  */
 export function checkPartialCorrectionBreakdown(
   total: string,
@@ -107,7 +107,7 @@ export function checkPartialCorrectionBreakdown(
     if (
       (raises
         ? base < 0 ||
-          (addition && base > gross) ||
+          base > gross ||
           (addition ? cents(line.unitPrice) <= 0 : cents(line.unitPrice) > 0)
         : base > 0 ||
           (gross === 0 && !leftAtZero) ||

@@ -894,12 +894,12 @@ describe("what closing a reopened bill may file that no other correction may (A1
         expect(await filedAsReopening(bill, change)).toMatchObject({ total: -500 });
       });
 
-      describe("no longer taking off a 0.01 advance the receipt took off at a base of 0.02", () => {
+      describe("no longer taking off a 1.00 advance the receipt took off at a base of 0.90", () => {
         /** Its line given back at `base` and `gross`, the bill still coming to nothing. */
         async function givenBack(base: string, gross: string, meal: Takes) {
           const kept = await paidOnAccount("18.18", "1.82", "20.00");
-          const small = { ...(await paidOnAccount("0.01", "0.00", "0.01")), base: "0.02" };
-          const extra = { base: "8.20", gross: "9.01" };
+          const small = { ...(await paidOnAccount("0.91", "0.09", "1.00")), base: "0.90" };
+          const extra = { base: "9.08", gross: "10.00" };
           const { bill, change } = await dayClose([kept, small], extra, [meal, null]);
           const lines = change.lines.map((line) =>
             line.deductsSaleId === small.saleId
@@ -910,19 +910,27 @@ describe("what closing a reopened bill may file that no other correction may (A1
         }
 
         it("files the exact opposite of that line", async () => {
-          const { bill, change } = await givenBack("0.02", "0.01", MEAL);
+          const { bill, change } = await givenBack("0.90", "1.00", MEAL);
           expect(await filedAsReopening(bill, change)).toMatchObject(FILED);
         });
 
         it.each<[string, string, string, Takes]>([
-          ["a base a cent more", "0.03", "0.01", MEAL],
-          ["a base a cent less", "0.01", "0.01", MEAL],
+          ["its own base, a cent more", "0.91", "1.00", MEAL],
+          ["a base a cent less", "0.89", "1.00", MEAL],
           // The other advance takes the cent, so that only this line is wrong.
-          ["a gross a cent more", "0.02", "0.02", { base: "14.55", gross: "16.01" }],
+          ["a gross a cent more", "0.90", "1.01", { base: "14.55", gross: "16.01" }],
         ])("refuses %s", async (_name, base, gross, meal) => {
           const { bill, change } = await givenBack(base, gross, meal);
           expect(await refusedAsReopening(bill, change)).toMatchObject(INVALID);
         });
+      });
+
+      it("refuses to put back a line filed at a base above its gross", async () => {
+        const kept = await paidOnAccount("18.18", "1.82", "20.00");
+        const small = { ...(await paidOnAccount("0.01", "0.00", "0.01")), base: "0.02" };
+        const extra = { base: "8.20", gross: "9.01" };
+        const { bill, change } = await dayClose([kept, small], extra, [MEAL, null]);
+        expect(await refusedAsReopening(bill, change)).toMatchObject(INVALID);
       });
     });
 
