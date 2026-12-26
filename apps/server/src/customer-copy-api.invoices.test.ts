@@ -72,9 +72,9 @@ const stubPdf = () => Promise.resolve(new Uint8Array([0x25, 0x50, 0x44, 0x46]));
 const ask = (visits: unknown, patch: Partial<CustomerCopyDeps> = {}, cookie?: string) =>
   askCopy(fixture.venue, visits, { venueLocale: "es-ES", now: () => at, ...patch }, cookie);
 
-const guest = { name: "Marta Ruiz", detail: "marta@example.org" };
+const guest = { name: "Marcy Reed", detail: "marcy@example.org" };
 
-/** The row of a bill of its own with a full invoice like Jordi's first and Marta as its guest, the
+/** The row of a bill of its own with a full invoice like Jordi's first and Marcy as its guest, the
  * row showing her. */
 async function sharedInvoicedAs(values: Partial<typeof sales.$inferInsert>) {
   const [template] = await suite.db.select().from(sales).where(eq(sales.id, fixture.sales.j1));
@@ -169,9 +169,9 @@ describe("whose invoice it is", () => {
 
   it("is not in the file of a guest found by name and the first digits of the invoice's number", async () => {
     const { id } = await sharedInvoicedAs({ invoiceNumber: 1234 });
-    const [name, detail] = ["Rosa Gil", "rosa@example.org"];
+    const [name, detail] = ["Rose Fox", "rose@example.org"];
     await changeGuest(suite.db, id, { name, email: detail });
-    const rows = await rowsFor(fixture.venue, "rosa 12");
+    const rows = await rowsFor(fixture.venue, "rose 12");
     expect.soft(rows).toEqual([{ id, name, detail }]);
     const texts = await textsOf(await ask(rows));
     expect(Object.keys(texts).sort()).toEqual(["README.txt", "customer.json"]);
