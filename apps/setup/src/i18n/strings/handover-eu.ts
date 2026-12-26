@@ -167,7 +167,7 @@ export const handoverEu: Record<keyof typeof handoverEn, string> = {
   "handover.emergency.done_old_box":
     "Baliteke aurreko Waitron zerbitzariak honek oraindik behar dituen datuak izatea. Berriro piztean, fakturazio-erregistroak eta lanorduak zerbitzari honetara bidaliko ditu eta gero nagusi izateari utziko dio.",
   "handover.emergency.done_afterwards":
-    "Ondoren, aukeratu «{action}» kontrol-paneleko orri honetan: {page}.",
+    "Ondoren, «{action}» aukera dezakezu kontrol-paneleko orri honetan: {page}.",
   "handover.emergency.done_action": "Ezabatu eta kendu",
   "handover.emergency.done_servers": "Waitron zerbitzariak orria",
   "handover.emergency.open_till": "Ireki salmenta-puntua",

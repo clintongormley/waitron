@@ -717,7 +717,7 @@ it("previews Review in Basque with the venue's chosen receipt languages", async 
     const { el } = await mountWidget<SetupReviewScreen>("setup-review-screen", { draft });
     expect(text(el, "h1")).toBe("Berrikusi eta konfiguratu");
     expect(text(el, "[data-test=summary-invoiceLocales]")).toBe(
-      "Valentziera (Valencià), " + t("venue.locale.es_es"),
+      t("venue.locale.ca_es_valencia") + ", " + t("venue.locale.es_es"),
     );
     expect(draft.venue!.invoiceLocales).toEqual(["ca-ES-valencia", "es-ES"]);
   } finally {

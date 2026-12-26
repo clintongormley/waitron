@@ -1167,6 +1167,11 @@ const topics: {
   },
   { name: "Spanish setup", english: setupEnglish, base: setupSpanish },
   {
+    name: "Basque reset",
+    english: { ...RESET_BOX.en, ...RECOVERY_RESET.en },
+    base: { ...RESET_BOX.eu, ...RECOVERY_RESET.eu },
+  },
+  {
     name: "Basque setup",
     english: setupEnglish,
     base: setupCatalogues["eu-ES"] ?? {},

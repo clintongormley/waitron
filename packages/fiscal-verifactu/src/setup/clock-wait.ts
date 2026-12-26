@@ -752,7 +752,7 @@ export const middle = (reading: { lowerMs: number; upperMs: number }) =>
 export function renderClockRows(
   clock: HourClockDecision,
   words: ClockRowWords,
-  locale: FiscalSetupLocale | "eu-ES",
+  locale: FiscalSetupLocale,
   timeZone: string,
   named: ZoneNaming = false,
 ) {

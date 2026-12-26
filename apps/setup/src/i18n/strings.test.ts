@@ -1,3 +1,4 @@
+import { masterKeyFieldWords as sharedKeyWords } from "@waitron/recovery-pack/src/i18n/master-key-field.js";
 import { describe, expect, it } from "vitest";
 import { en, es } from "./strings.js";
 import { finishEn } from "./strings/finish.js";
@@ -163,6 +164,7 @@ it("previews the Basque key field without changing the pack or declaration langu
   try {
     setLocale("eu-ES");
     const words = masterKeyFieldWords();
+    expect(words).toBe(sharedKeyWords("eu-ES"));
     expect(words.label).toBe("Gako nagusia");
     expect(words.wrongKey("2026-12-25")).toContain("2026-12-25");
     expect(words.elsewhere(42)).toContain("42");
@@ -202,4 +204,8 @@ it("distinguishes the replacement box from a spare in Basque restore confirmatio
     expect(t(key, "eu-ES")).toMatch(/lekua hartu duen Waitron zerbitzaria/i);
   }
   expect(t("mode.join_spare.heading", "eu-ES")).toBe("Egin bat ordezko gisa");
+});
+
+it("keeps wiping the old box optional after an emergency switch", () => {
+  expect(t("handover.emergency.done_afterwards", "eu-ES")).toContain("aukera dezakezu");
 });

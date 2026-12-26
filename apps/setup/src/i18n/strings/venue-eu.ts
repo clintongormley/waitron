@@ -65,7 +65,7 @@ export const venueEu: Record<keyof typeof venueEn, string> = {
   "venue.other_cloud_account": "Erabili beste kontu bat",
   "venue.intro_demo":
     "Waitronek asmatutako enpresa-datuak eta fakturazio-ezarpenak ematen ditu. Konfiguratu aurretik berrikus ditzakezu.",
-  "venue.section.business": "Enpresa",
+  "venue.section.business": "Negozioa",
   "venue.section.venue": "Lokala",
   "venue.label.country": "Herrialdea",
   "venue.label.tax_id": "IFZ",
@@ -95,7 +95,7 @@ export const venueEu: Record<keyof typeof venueEn, string> = {
   "venue.label.address_line1": "Helbidearen 1. lerroa",
   "venue.label.address_line2": "Helbidearen 2. lerroa (aukerakoa)",
   "venue.label.postal_code": "Posta-kodea",
-  "venue.label.city": "Hiria",
+  "venue.label.city": "Herria",
   "venue.label.province": "Probintzia",
   "venue.label.province_region": "Probintzia / eskualdea",
   "venue.label.day_cutover": "Negozio-eguna aldatzeko ordua",
@@ -166,7 +166,7 @@ export const venueEu: Record<keyof typeof venueEn, string> = {
   "review.address": "Helbidea",
   "review.invoice_locales": "Tiketen hizkuntza lehenetsia",
   "review.day_cutover": "Negozio-eguna aldatzeko ordua",
-  "review.group.business": "Enpresa",
+  "review.group.business": "Negozioa",
   "review.group.venue": "Lokala",
   "review.group.account": "Zure kontua",
   "review.edit": "Editatu",
@@ -228,30 +228,30 @@ export const venueEu: Record<keyof typeof venueEn, string> = {
   "cert_help.aria_label": "Esportatu sinadura-ziurtagiria",
   "cert_help.heading": "Lortu ziurtagiriaren fitxategia",
   "cert_help.intro": "Esportatu sinadura-ziurtagiria instalatuta dagoen ordenagailuan.",
-  "cert_help.choose": "Aukeratu behean ordenagailu edo nabigatzaile horri dagozkion argibideak.",
+  "cert_help.choose": "Aukeratu behean ordenagailu edo nabigatzaile horri dagozkion jarraibideak.",
   "cert_help.transfer":
-    "Ziurtagiria beste ordenagailu batean badago, esportatu han eta eraman fitxategia gailu honetara.",
+    "Ziurtagiria beste ordenagailu batean badago, esportatu han eta ekarri fitxategia gailu honetara.",
   "cert_help.other_guides": "Beste ordenagailu edo nabigatzaile batetik esportatu nahi duzu?",
-  "cert_help.fnmt_link": "FNMTren esportatzeko argibideak",
+  "cert_help.fnmt_link": "FNMTren jarraibideak ziurtagiria esportatzeko",
   "cert_help.windows.title": "Windows (Chrome)",
   "cert_help.windows.step1":
-    "Chrome-ren ezarpenetan, ireki Pribatutasuna eta segurtasuna, ondoren Segurtasuna, Kudeatu ziurtagiriak eta Kudeatu Windowsetik inportatutako ziurtagiriak.",
+    "Chromeren ezarpenetan, ireki Pribatutasuna eta segurtasuna. Ondoren, aukeratu Segurtasuna, Kudeatu ziurtagiriak eta Kudeatu Windowsetik inportatutako ziurtagiriak.",
   "cert_help.windows.step2":
-    "Hautatu sinadura-ziurtagiria eta aukeratu Esportatu. Windowsen morroian, aukeratu gako pribatua esportatzea eta mantendu esportazio-formatu lehenetsia.",
+    "Hautatu sinadura-ziurtagiria eta aukeratu Esportatu. Windowsen morroian, aukeratu gako pribatua esportatzea eta utzi esportazio-formatu lehenetsia.",
   "cert_help.windows.step3":
     "Ezarri eta berretsi esportatzeko pasahitza, aukeratu fitxategia non gorde eta amaitu morroia. Hautatu behean sortutako .pfx edo .p12 fitxategia eta idatzi esportatzeko pasahitza.",
   "cert_help.mac.title": "macOS (Keychain Access)",
   "cert_help.mac.step1":
-    "Ireki Keychain Access (Applications → Utilities). «My Certificates» atalean, hautatu sinadura-ziurtagiria.",
+    "Ireki Keychain Access «Applications → Utilities» atalean. «My Certificates» atalean, hautatu sinadura-ziurtagiria.",
   "cert_help.mac.step2":
-    "Aukeratu File → Export Items. Aukeratu .p12 fitxategiaren izena eta karpeta.",
+    "Aukeratu «File → Export Items». Aukeratu .p12 fitxategiaren izena eta karpeta.",
   "cert_help.mac.step3":
     "Ezarri eta berretsi esportatzeko pasahitza. Hautatu behean gordetako .p12 fitxategia eta idatzi pasahitz hori.",
   "cert_help.firefox.title": "Firefox",
   "cert_help.firefox.step1":
-    "Ireki Firefoxen ezarpenak eta bilatu Ziurtagiriak. Ireki ziurtagirien kudeatzailea eta haren Zure ziurtagiriak fitxa.",
+    "Firefoxen ezarpenetan, bilatu Ziurtagiriak. Ireki ziurtagirien kudeatzailea eta gero Zure ziurtagiriak fitxa.",
   "cert_help.firefox.step2":
-    "Hautatu sinadura-ziurtagiria eta aukeratu Egin segurtasun-kopia. Aukeratu karpeta bat eta .p12 luzapeneko fitxategi-izen bat.",
+    "Hautatu sinadura-ziurtagiria eta aukeratu Egin babeskopia. Aukeratu karpeta eta .p12 amaiera duen fitxategi-izena.",
   "cert_help.firefox.step3":
     "Idatzi Firefoxen pasahitz nagusia eskatzen bazaizu. Ondoren, ezarri eta berretsi esportatutako kopiaren pasahitza. Aukeratu behean .p12 fitxategi hori eta idatzi esportatzeko pasahitza.",
 };
