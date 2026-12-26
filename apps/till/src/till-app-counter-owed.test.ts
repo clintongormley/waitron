@@ -693,7 +693,7 @@ it("keeps a confirmed card separate from an unreadable receipt and retries witho
   expect(tender.shadowRoot!.textContent).toContain(t("bill_pay.ticket_unread"));
   expect(tender.directBalance?.outstanding).toBe("0.00");
   expect(tender.shadowRoot!.textContent).not.toContain(t("card.payment_unconfirmed"));
-  button("[data-check-pending]")!.click();
+  button("[data-first-read-retry]")!.click();
   await flush(el);
   expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).not.toBeNull();
   expect(el.api.checkBillReaderPayment).toHaveBeenCalledTimes(1);
@@ -792,7 +792,7 @@ it.each(["decline", "charged", "unread", "covered", "logout"] as const)(
       if (answer === "unread") {
         expect(tender.shadowRoot!.textContent).toContain(t("bill_pay.counted_pending"));
         expect(tender.shadowRoot!.textContent).not.toContain(t("bill_pay.ticket_unread"));
-        button("[data-check-pending]")!.click();
+        button("[data-first-read-retry]")!.click();
         await flush(el, 10);
       }
       const receipt = () => el.shadowRoot!.querySelector("till-settlement-document-dialog");

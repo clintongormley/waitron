@@ -9,7 +9,8 @@ import { secondCardQuestion } from "./card-waiting.js";
 import { moneyPlus, refusalOf } from "../state/bill-payment.js";
 import { refusalText } from "./pay-refusal.js";
 import { countedPaid, pendingRows } from "./bill-payments-list.js";
-import { paymentTaken, pendingCheck } from "./payment-taken.js";
+import { firstReadNotice } from "./first-read-notice.js";
+import { paymentTaken } from "./payment-taken.js";
 import type { TillTenderPay } from "./tender-pay.js";
 
 export class TenderPayPending {
@@ -91,13 +92,19 @@ export class TenderPayPending {
   #unread?: { bill: BillBalance; retry: () => Promise<void> };
   receiptRetry() {
     const unread = this.#unread;
-    if (unread && unread.bill === this.host.directBalance)
-      return html`<wt-foot-button-bar class="direct-foot"
-        ><div slot="message">
-          ${countedPaid(unread.bill) ? html`${t("bill_pay.counted_pending")}${formMessage(t("paid.receipt_read_failed"))}` : formMessage(t("bill_pay.ticket_unread"))}
-        </div>
-        ${pendingCheck(unread.retry, this.host.busy)}</wt-foot-button-bar
-      >`;
+    if (!unread || unread.bill !== this.host.directBalance) return;
+    const counted = countedPaid(unread.bill);
+    return html`<wt-foot-button-bar class="direct-foot">
+      <div slot="message">
+        ${counted ? t("bill_pay.counted_pending") : nothing}
+        ${firstReadNotice(
+          { failed: counted ? "paid.receipt_read_failed" : "bill_pay.ticket_unread" },
+          unread.retry,
+          true,
+          this.host.busy,
+        )}
+      </div>
+    </wt-foot-button-bar>`;
   }
 
   checking = false;

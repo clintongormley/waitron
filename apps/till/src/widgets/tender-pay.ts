@@ -1,3 +1,4 @@
+import { firstReadNoticeStyles } from "./first-read-notice.js";
 import { watchReaderChoice } from "../state/pending-card-watch.js";
 import { TenderPayPending } from "./tender-pay-pending.js";
 import { paymentTakenStyles } from "./payment-taken.js";
@@ -149,6 +150,7 @@ export class TillTenderPay extends LitElement {
     quietTipStyles,
     tenderPayStyles,
     paymentTakenStyles,
+    firstReadNoticeStyles,
     tenderCashStyles,
     cardWaitingStyles,
   ];
