@@ -27,8 +27,8 @@ are relative to this file.
   reaches a file outside its package by a relative path finds nothing there, and the mutation run
   fails before it mutates anything.** Cost: six shards of the 2026-11-29 nightly mutation-ui run
   failed, each with 25 "A network error occurred." failures in `wt-course-heading.test.ts`. Guard:
-  `scripts/ui-test-assets-inside-package.test.ts`, weaker than its name: ui only, string-literal
-  paths in `.ts` files only.
+  `scripts/ui-test-assets-inside-package.test.ts`, weaker than its name: ui and ui-core only,
+  string-literal paths in `.ts` files only.
   [Receipt and limits](../../docs/developers/testing-guide.md#a-mutation-tested-packages-tests-reach-only-files-inside-it).
 
 ## From §4: Testing
@@ -122,7 +122,7 @@ are relative to this file.
   property.
 - **A browser test using fake timers must advance an awaited animation frame or restore real timers
   first**, or it stalls on its own paused `requestAnimationFrame`.
-  In `packages/ui`, restore the clock before the [mutation setup hook](../../docs/developers/testing-guide.md#a-browser-test-using-fake-timers-must-advance-an-awaited-animation-frame-or-restore-real-timers-first). `onTestFinished` runs later.
+  In `packages/ui` and `packages/ui-core`, restore the clock before the [mutation setup hook](../../docs/developers/testing-guide.md#a-browser-test-using-fake-timers-must-advance-an-awaited-animation-frame-or-restore-real-timers-first). `onTestFinished` runs later.
 - **A test that pins `Date` while it waits on real I/O and asserts an exact time pins it with
   `vi.setSystemTime` alone, never under `vi.useFakeTimers`: there `expect.poll` moves the pinned
   instant on by its interval (50 ms by default) after each failed attempt, and `vi.waitFor` at every

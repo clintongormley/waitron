@@ -1,4 +1,4 @@
-import { belongsToComposition } from "@waitron/ui-core/submit-on-enter";
+import { belongsToComposition } from "../submit-on-enter.js";
 import { dialogSheet } from "./dialog-slide-away.js";
 import type { WtDialog } from "./wt-dialog.js";
 

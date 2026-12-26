@@ -1,3 +1,4 @@
+import { WtDeleteDialog } from "@waitron/ui-core/components/wt-delete-dialog";
 import { WtLozenge } from "@waitron/ui-core/components/wt-lozenge";
 import { WtBanner } from "@waitron/ui-core/components/wt-banner";
 import { WtIconButton } from "@waitron/ui-core/components/wt-icon-button";
@@ -31,6 +32,13 @@ if (chevron.shadowRoot!.querySelector("path")?.getAttribute("d") !== core.CHEVRO
   throw new Error("Missing disclosure arrow");
 }
 disclosure.remove();
+
+if (
+  WtDeleteDialog !== core.WtDeleteDialog ||
+  customElements.get("wt-delete-dialog") !== WtDeleteDialog
+) {
+  throw new Error("Confirm window entry points disagree");
+}
 
 if (createLeaveCoordinator !== core.createLeaveCoordinator) {
   throw new Error("Entry points have distinct leave coordinators");

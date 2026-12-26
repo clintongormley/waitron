@@ -62,7 +62,19 @@
     "./components/wt-banner": "./src/components/wt-banner.ts",
     "./components/wt-icon-button": "./src/components/wt-icon-button.ts",
     "./icon-button": "./src/icon-button.ts",
-    "./danger-panel": "./src/danger-panel.ts"
+    "./danger-panel": "./src/danger-panel.ts",
+    "./components/wt-delete-dialog": "./src/components/wt-delete-dialog.ts",
+    "./components/wt-modal": "./src/components/wt-modal.ts",
+    "./components/wt-dialog": "./src/components/wt-dialog.ts",
+    "./components/wt-placeholder": "./src/components/wt-placeholder.ts",
+    "./first-read-notice": "./src/first-read-notice.ts",
+    "./first-read": "./src/first-read.ts",
+    "./heading-focus": "./src/heading-focus.ts",
+    "./leaving-layer": "./src/leaving-layer.ts",
+    "./modal-layer": "./src/modal-layer.ts",
+    "./scroll-tab-stop": "./src/scroll-tab-stop.ts",
+    "./tabbable": "./src/tabbable.ts",
+    "./components/dialog-heading-back": "./src/components/dialog-heading-back.ts"
   },
   "peerDependencies": {
     "lit": "^3.2.0"
@@ -204,6 +216,54 @@
       "./danger-panel": {
         "types": "./dist/types/danger-panel.d.ts",
         "import": "./dist/danger-panel.js"
+      },
+      "./components/wt-delete-dialog": {
+        "types": "./dist/types/components/wt-delete-dialog.d.ts",
+        "import": "./dist/components/wt-delete-dialog.js"
+      },
+      "./components/wt-modal": {
+        "types": "./dist/types/components/wt-modal.d.ts",
+        "import": "./dist/components/wt-modal.js"
+      },
+      "./components/wt-dialog": {
+        "types": "./dist/types/components/wt-dialog.d.ts",
+        "import": "./dist/components/wt-dialog.js"
+      },
+      "./components/wt-placeholder": {
+        "types": "./dist/types/components/wt-placeholder.d.ts",
+        "import": "./dist/components/wt-placeholder.js"
+      },
+      "./first-read-notice": {
+        "types": "./dist/types/first-read-notice.d.ts",
+        "import": "./dist/first-read-notice.js"
+      },
+      "./first-read": {
+        "types": "./dist/types/first-read.d.ts",
+        "import": "./dist/first-read.js"
+      },
+      "./heading-focus": {
+        "types": "./dist/types/heading-focus.d.ts",
+        "import": "./dist/heading-focus.js"
+      },
+      "./leaving-layer": {
+        "types": "./dist/types/leaving-layer.d.ts",
+        "import": "./dist/leaving-layer.js"
+      },
+      "./modal-layer": {
+        "types": "./dist/types/modal-layer.d.ts",
+        "import": "./dist/modal-layer.js"
+      },
+      "./scroll-tab-stop": {
+        "types": "./dist/types/scroll-tab-stop.d.ts",
+        "import": "./dist/scroll-tab-stop.js"
+      },
+      "./tabbable": {
+        "types": "./dist/types/tabbable.d.ts",
+        "import": "./dist/tabbable.js"
+      },
+      "./components/dialog-heading-back": {
+        "types": "./dist/types/components/dialog-heading-back.d.ts",
+        "import": "./dist/components/dialog-heading-back.js"
       }
     }
   }

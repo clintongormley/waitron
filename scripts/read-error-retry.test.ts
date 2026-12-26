@@ -11,7 +11,7 @@ import { expect, test } from "vitest";
 import { sourceFilesIn } from "./no-till-as-issuer.mjs";
 
 const ROOT = join(import.meta.dirname, "..");
-const sharedRenderers = new Set(["packages/ui/src/first-read-notice.ts"]);
+const sharedRenderers = new Set(["packages/ui-core/src/first-read-notice.ts"]);
 const otherRetries = new Map([
   // Check a command whose answer was lost, retry a write, or repeat a non-failed read.
   ["apps/dashboard/src/screens/attendance-corrections-screen.ts", "data-retry-read"],
@@ -28,7 +28,7 @@ const otherRetries = new Map([
   ["apps/till/src/widgets/finish-table-dialog.ts", "data-retry"],
   ["apps/till/src/widgets/main-server-strip.ts", "data-try-now"],
   ["packages/payments-sumup/src/dashboard/sumup-add-reader.ts", 'data-test="try-again"'],
-  ["packages/ui/src/components/wt-delete-dialog.ts", 'data-test="delete-refused-retry"'],
+  ["packages/ui-core/src/components/wt-delete-dialog.ts", 'data-test="delete-refused-retry"'],
   ["packages/workforce/src/hours-ui/attendance-correction-dialog.ts", "data-retry-read"],
   ["packages/workforce/src/hours-ui/attendance-questions.ts", "data-retry"],
   ["packages/workforce/src/hours-ui/hours-approval-queue.ts", "data-retry-read"],
@@ -43,7 +43,7 @@ const retryWord = /\b(?:retry|try[_. -](?:again|now)|retry_read|reintentar)\b/i;
 const retryLabel =
   /\b(?:try[_. -](?:again|now)|retry[_.-]read|(?:find_page|clock|menus|action|equipment)\.retry|reintentar)\b|\bt\(\s*["'`]retry["'`]|>\s*retry\s*</i;
 const retryLabelScope =
-  /^(?:apps\/(?:dashboard|till)\/src\/|packages\/[^/]+\/src\/(?:dashboard\/|hours-ui\/)|packages\/(?:ui|dashboard-kit|dashboard-modules)\/src\/).*\.ts$/;
+  /^(?:apps\/(?:dashboard|till)\/src\/|packages\/[^/]+\/src\/(?:dashboard\/|hours-ui\/)|packages\/(?:ui|ui-core|dashboard-kit|dashboard-modules)\/src\/).*\.ts$/;
 
 function retryLines(file: string, source: string): number[] {
   const lines = new Set<number>();
