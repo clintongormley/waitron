@@ -2409,6 +2409,11 @@ const topics: {
     base: VENUE_SERVICE_STRINGS["gl-ES"],
   },
   {
+    name: "Basque Dashboard Modules",
+    english: MODULE_LABELS.en,
+    base: MODULE_LABELS["eu-ES"] ?? {},
+  },
+  {
     name: "Basque Dashboard Bookings",
     english: { ...BOOKINGS_STRINGS.en, ...localizedCodeText(BOOKINGS_CODE_MESSAGES, "en") },
     base: { ...BOOKINGS_STRINGS["eu-ES"], ...localizedCodeText(BOOKINGS_CODE_MESSAGES, "eu-ES") },

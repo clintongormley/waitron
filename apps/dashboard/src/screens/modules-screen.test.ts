@@ -37,13 +37,16 @@ function change(el: ModulesScreen, name: string, value: string) {
     new CustomEvent("wt-change", { detail: { value } }),
   );
 }
-it("names enabled and available modules in Galician", async () => {
-  setLocale("gl-ES");
+it.each([
+  ["gl-ES", "Pagamentos con tarxeta", "Reservas"],
+  ["eu-ES", "Txartel bidezko ordainketak", "Erreserbak"],
+] as const)("names enabled and available modules in %s", async (locale, payments, bookings) => {
+  setLocale(locale);
   const el = await mount();
-  expect(rows(el).join()).toContain("Pagamentos con tarxeta");
+  expect(rows(el).join()).toContain(payments);
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=add-module]")!.click();
   await el.updateComplete;
-  expect(rows(el).join()).toContain("Reservas");
+  expect(rows(el).join()).toContain(bookings);
 });
 
 it("opens Enabled, and Add discovers Disabled without changing the independent category", async () => {
