@@ -81,9 +81,10 @@ above the simplified-invoice limit is refused, and nothing is recorded
 while the box waits for its time to be confirmed.
 
 The booking lists each payment with its kind, invoice number, amount and date and, once it is no
-longer waiting, what became of it: kept by the restaurant, refunded in cash, or used on a bill. If you have access to
-**Invoices**, open the number to see the document over the list for its issue date. You can open
-it in a new tab to keep your place in **Bookings**.
+longer waiting, what became of it: kept by the restaurant, refunded in cash, or used on a bill, with
+any part refunded from there, for example **€8.00 refunded**. If you have access to **Invoices**,
+open the number to see the document over the list for its issue date. You can open it in a new tab
+to keep your place in **Bookings**.
 
 Choose **Email** to send the receipt or invoice to the address you enter. On a phone, choose the
 document by number in the booking's row menu.

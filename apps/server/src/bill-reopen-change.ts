@@ -159,11 +159,7 @@ export async function changeSinceLastClose(
     offSaleToo: options.dishesOnly,
     advances,
   }).catch((error: unknown) => {
-    if (
-      isAppError(error) &&
-      error.code === "advance.exceeds_bill" &&
-      !advances.credits.get(billId)?.some((c) => c.booking)
-    )
+    if (isAppError(error) && error.code === "advance.exceeds_bill")
       throw new AppError("bill.overpaid", { workingOrderId: billId });
     throw error;
   });

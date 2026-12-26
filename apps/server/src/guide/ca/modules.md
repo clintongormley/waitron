@@ -87,11 +87,11 @@ indica aquell dia com a data de l’operació. Si després canvies la reserva de
 la data que tenia quan vas registrar el pagament. Si l’import supera el límit de la factura
 simplificada, es rebutja el tiquet. Mentre el servidor espera que es confirmi l’hora, no es registra res.
 
-La reserva mostra cada pagament amb el tipus, el número de factura, l’import i la data i, quan ja
-no està pendent, què se n’ha fet: es queda al restaurant, s’ha retornat en efectiu o s’ha fet
-servir en un compte. Si tens accés a
-**Factures**, obre el número per veure el document sobre la llista del dia d’emissió.
-Pots obrir-lo en una pestanya nova per no perdre el lloc a **Reserves**.
+La reserva mostra cada pagament amb el tipus, el número de factura, l’import i la data i, quan ja no
+està pendent, què se n’ha fet: es queda al restaurant, s’ha retornat en efectiu o s’ha fet servir en
+un compte, amb la part retornada des d’allí, per exemple **8,00 € retornats**. Si tens accés a
+**Factures**, obre el número per veure el document sobre la llista del dia d’emissió. Pots obrir-lo
+en una pestanya nova per no perdre el lloc a **Reserves**.
 
 Tria **Envia per correu** per enviar el tiquet o la factura a l’adreça que indiquis.
 Al mòbil, tria el número del document al menú de la fila de la reserva.

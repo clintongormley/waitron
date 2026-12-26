@@ -1,4 +1,4 @@
-import { moneyPlus } from "@waitron/ui";
+import { moneyPlus, overpaidOf } from "@waitron/ui";
 export { moneyPlus, paymentTotal, paidOnBill, cancelledRefundAmount } from "@waitron/ui";
 import { t } from "../i18n/t.js";
 import { billUnsentOf } from "./bill-unsent.js";
@@ -393,9 +393,48 @@ export function refundSubmissionFor(
   return sentAs(JSON.stringify([billId, paymentId, ask]), ask, unanswered, mint);
 }
 
-/** What is left to give back of a payment: what it took less its completed refunds, or, for one
- * that paid an advance, what the server says is left of it less what plain refunds gave back. */
+/** What is left to give back of a payment. None of a booking's payment with a kept part can go
+ * back, though it still pays its bill. */
 export function refundableOf(payment: BillPaymentView): { applied: string; tip: string } {
+  if (payment.method === "booking_advance")
+    return payment.refundable ?? { applied: "0.00", tip: "0.00" };
+  return leftOf(payment);
+}
+
+/** The window gives back only an issued bill's excess; a cancelled one waiting for its money gives
+ * each payment back whole, its tip included. */
+export function issuedRefund(balance: BillBalance | null): boolean {
+  return (
+    balance !== null &&
+    balance.cancelled !== true &&
+    (balance.saleId !== undefined || balance.dayClosed === true)
+  );
+}
+
+/** All that is left of a payment to refund, its tip included. */
+export function allLeft(payment: BillPaymentView): string {
+  const left = refundableOf(payment);
+  return moneyPlus(left.applied, left.tip);
+}
+
+/** The most Refund offers of a payment: all that is left of it, and on an overpaid bill never more
+ * than the excess the box says it can give back. */
+export function mostToRefund(payment: BillPaymentView, balance: BillBalance): string {
+  const whole = allLeft(payment);
+  const excess = overpaidOf(balance);
+  if (excess === null || balance.cancelled) return whole;
+  const tip = decimal(issuedRefund(balance) ? refundableOf(payment).tip : "0.00");
+  return [whole, payment.refundableWithoutOwing ?? whole]
+    .map((amount) => toScale(subtractDecimal(decimal(amount), tip), MONEY_SCALE))
+    .reduce(
+      (least, amount) => (compareDecimal(decimal(amount), decimal(least)) < 0 ? amount : least),
+      excess,
+    );
+}
+
+/** What a payment still pays of its bill: what it took less its completed refunds, or, for one
+ * that paid an advance, what the server says is left of it less what plain refunds gave back. */
+export function leftOf(payment: BillPaymentView): { applied: string; tip: string } {
   if (payment.left !== undefined && payment.tipLeft !== undefined)
     return {
       applied: toScale(
@@ -433,7 +472,6 @@ export function refundOffered(
 ): boolean {
   if (status !== "open" && status !== "placed" && !(closed && status === "settled")) return false;
   if (payment.state !== "received") return false;
-  if (payment.method === "booking_advance") return false;
   if (payment.refunds.some((refund) => refund.state === "pending")) return false;
   const left = refundableOf(payment);
   return compareDecimal(moneyPlus(left.applied, left.tip), decimal("0")) > 0;

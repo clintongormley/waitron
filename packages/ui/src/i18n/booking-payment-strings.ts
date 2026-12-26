@@ -10,6 +10,7 @@ const en = {
   "payment.state_given_back": "Refunded in cash · {date}",
   "payment.state_on_table_bill": "Used on {table}'s bill",
   "payment.state_on_bill": "Used on a bill",
+  "payment.state_refunded": "{used} · {amount} refunded",
 };
 
 export type BookingPaymentWords = typeof en;
@@ -24,6 +25,7 @@ const es: BookingPaymentWords = {
   "payment.state_given_back": "Devolución en efectivo · {date}",
   "payment.state_on_table_bill": "Se usó en la cuenta de {table}",
   "payment.state_on_bill": "Se usó en una cuenta",
+  "payment.state_refunded": "{used} · {amount} devueltos",
 };
 
 const ca: BookingPaymentWords = {
@@ -36,6 +38,7 @@ const ca: BookingPaymentWords = {
   "payment.state_given_back": "Devolució en efectiu · {date}",
   "payment.state_on_table_bill": "Es va fer servir al compte de {table}",
   "payment.state_on_bill": "Es va fer servir en un compte",
+  "payment.state_refunded": "{used} · {amount} retornats",
 };
 
 const gl: BookingPaymentWords = {
@@ -48,6 +51,7 @@ const gl: BookingPaymentWords = {
   "payment.state_given_back": "Devolución en efectivo · {date}",
   "payment.state_on_table_bill": "Usouse na conta de {table}",
   "payment.state_on_bill": "Usouse nunha conta",
+  "payment.state_refunded": "{used} · {amount} devoltos",
 };
 
 const eu: BookingPaymentWords = {

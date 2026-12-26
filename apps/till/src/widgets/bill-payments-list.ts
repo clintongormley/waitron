@@ -13,10 +13,11 @@ export { PAYMENT_METHODS };
 import type { AdvanceTicket, BillBalance, BillPaymentView } from "../api/payments-api.js";
 import {
   PAYMENT_STATES,
+  allLeft,
+  mostToRefund,
   moneyPlus,
   paymentTotal,
   refundOffered,
-  refundableOf,
 } from "../state/bill-payment.js";
 import { billNumberLabel, overpaidOf } from "../state/bill-state.js";
 import type { PayWay, TillBillPayDialog } from "./bill-pay-dialog.js";
@@ -280,11 +281,11 @@ function paymentRow(
   bill?: string,
   timeout?: string,
   history?: TemplateResult,
+  receiptRefuses = false,
+  most = allLeft(payment),
 ): TemplateResult {
   const method = t(PAYMENT_METHODS[payment.method]);
-  const left = refundableOf(payment);
-  const leftTotal = moneyPlus(left.applied, left.tip);
-  const canRefund = refundOffered(payment, status);
+  const canRefund = !receiptRefuses && refundOffered(payment, status);
   const amounts =
     payment.state === "pending" || payment.state === "declined" || payment.state === "failed"
       ? `${t("bill_pay.amount")} ${money(moneyPlus(payment.applied, payment.tip))}`
@@ -311,7 +312,7 @@ function paymentRow(
       ${
         choosingRefund && canRefund
           ? html`<p class="muted" data-refund-limit>
-              ${fill(t("give_back.method_limit"), { amount: money(leftTotal) })}
+              ${fill(t("give_back.method_limit"), { amount: money(most) })}
             </p>`
           : nothing
       }
@@ -395,7 +396,7 @@ function paymentRow(
             data-payment-refund=${payment.id}
             aria-label=${t("bill_pay.refund_label")
               .replace("{n}", String(n))
-              .replace("{amount}", () => money(leftTotal))}
+              .replace("{amount}", () => money(most))}
             .disabled=${host.busy}
             @click=${() => host.emit?.("bill-refund", { paymentId: payment.id })}
           >
@@ -445,6 +446,17 @@ export function closedBillHistory(api: TillApi, id: string | undefined) {
   };
 }
 
+/** Whether the receipt Refund opens for a booking's payment refuses it: a receipt took the payment
+ * off, and its bill was reopened without being over. */
+function bookingReceiptRefuses(payment: BillPaymentView, balance: BillBalance): boolean {
+  return (
+    payment.method === "booking_advance" &&
+    payment.takenOffBy !== undefined &&
+    balance.status === "open" &&
+    overpaidOf(balance) === null
+  );
+}
+
 export function paymentHistory(
   balance: BillBalance,
   timeZone?: string,
@@ -470,6 +482,8 @@ export function paymentHistory(
               undefined,
               undefined,
               summary,
+              bookingReceiptRefuses(payment, balance),
+              mostToRefund(payment, balance),
             ),
           refund: (payment, refund, summary) =>
             html`<li data-payment-refunded=${payment.id}>

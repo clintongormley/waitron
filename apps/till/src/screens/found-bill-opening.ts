@@ -58,6 +58,7 @@ import type { GiveBackCloseDetail, GiveBackFill } from "../widgets/give-back-dia
 import { GiveBackSession } from "../state/give-back.js";
 import type { RefundableTender } from "../api/tender-refund-types.js";
 import {
+  refundableMethod,
   TenderRefundAttempts,
   TenderRefundSession,
   type TenderRefundScope,
@@ -370,7 +371,7 @@ export class FoundBillOpening {
       .refundableTenders()
       .some(
         (row) =>
-          (row.method === "cash" || row.method === "card") &&
+          refundableMethod(row) &&
           (row.pendingRefundId !== null ||
             (this.host.refundMethodAllowed(row) &&
               compareDecimal(moneyPlus(row.appliedRemaining, row.tipRemaining), decimal("0")) > 0)),

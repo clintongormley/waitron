@@ -25,6 +25,9 @@ export function missingRefundRight(
   );
 }
 
+/** Cash, then a guest's cards, then a booking's payments: the guests' own money goes back first. */
+const PAYOUT_ORDER = { cash: 0, card: 1, booking_advance: 2 };
+
 export function payoutParts(
   payments: BillPaymentView[],
   offer: RefundDestination,
@@ -37,7 +40,7 @@ export function payoutParts(
       payment: payments.find((p) => p.id === share.paymentId)!,
       amount: share.amount,
     }))
-    .sort((a, b) => Number(a.payment.method === "card") - Number(b.payment.method === "card"))
+    .sort((a, b) => PAYOUT_ORDER[a.payment.method] - PAYOUT_ORDER[b.payment.method])
     .flatMap(({ payment, amount }) => {
       const cents = Math.min(left, stringToCents(amount));
       left -= cents;

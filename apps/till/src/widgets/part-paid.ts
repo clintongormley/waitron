@@ -5,7 +5,7 @@ import { compareDecimal, decimal, formatMoney, negateDecimal } from "@waitron/sh
 import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { receivedContribution, takenPayment } from "../state/items-paid.js";
-import { refundableOf } from "../state/bill-payment.js";
+import { leftOf } from "../state/bill-payment.js";
 import { paidPayment } from "../state/paid-payment.js";
 import type { PayPrinter } from "../state/pay-equipment.js";
 import type { PayInvoice } from "./pay-invoice-line.js";
@@ -109,7 +109,7 @@ export function partPaidScreen(paid: PartPaid): TemplateResult | null {
 function deduction(payment: BillPaymentView): TemplateResult | typeof nothing {
   const pending = payment.state === "pending";
   if (!pending && payment.state !== "received") return nothing;
-  const applied = pending ? payment.applied : refundableOf(payment).applied;
+  const applied = pending ? payment.applied : leftOf(payment).applied;
   if (compareDecimal(decimal(applied), decimal("0")) <= 0) return nothing;
   const way = t(payment.kind === "share" ? "bill_pay.way_share" : "bill_pay.way_contribution");
   const method = t(PAYMENT_METHODS[payment.method]).toLocaleLowerCase(currentLocale());

@@ -1,6 +1,7 @@
 import "./errors.js";
 import { correctionTargetFor } from "@waitron/core";
-import { advanceOutcomes, type Transaction } from "@waitron/db";
+import { and, eq } from "drizzle-orm";
+import { advanceOutcomes, billAdvances, billPayments, type Transaction } from "@waitron/db";
 import type {
   ConfirmedAdvance,
   CreditBookingAdvancesRequest,
@@ -120,6 +121,26 @@ export async function creditBookingAdvances(
       emailed: current?.medium === "email" && current.status !== "failed",
     };
   });
+}
+
+/**
+ * Records in the booking's history the `amount`, in cents, that `correctiveSaleId` gave back from
+ * the payment `saleId` after a bill took it off. Does nothing for any other sale.
+ */
+export async function recordGivenBackOnBill(
+  tx: Transaction,
+  saleId: string,
+  given: { correctiveSaleId: string; amount: number; recordedBy: string },
+): Promise<void> {
+  const [booked] = await tx
+    .select({ id: billPayments.id })
+    .from(billAdvances)
+    .innerJoin(billPayments, eq(billPayments.id, billAdvances.billPaymentId))
+    .where(and(eq(billAdvances.advanceSaleId, saleId), eq(billPayments.method, "booking_advance")));
+  if (booked === undefined) return;
+  await tx
+    .insert(advanceOutcomes)
+    .values({ ...given, advanceSaleId: saleId, outcome: "given_back" });
 }
 
 /**

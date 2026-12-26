@@ -13,7 +13,7 @@ import {
 } from "./acting-person.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import { and, eq } from "drizzle-orm";
-import { billAdvances, refunds, billPayments, withTransaction } from "@waitron/db";
+import { billAdvances, refunds, billPayments, sales, withTransaction } from "@waitron/db";
 import { refuseAdvanceRefund } from "./advance-taken-off.js";
 import type { Transaction } from "@waitron/db";
 import { authorize, type PinAttempts, type SecretCheck } from "@waitron/identity";
@@ -72,7 +72,8 @@ import { enqueueRefundDrawer } from "./receipt-print.js";
 import type { TenderKind } from "./device-session.js";
 import { isDeviceConfig, type TradingContext } from "./trading-context.js";
 import { fingerprint } from "./parties.js";
-import { movesMoney } from "./bill-payment-method.js";
+import { tookLessThanPaid } from "./bill-advances.js";
+import type { BillPaymentMethod } from "./bill-payment-method.js";
 import { OVERPAID_REFUND_REASON } from "./i18n/bill-refund.js";
 import {
   refusePaymentInFlight,
@@ -180,7 +181,7 @@ async function resultOf(
   { workingOrderId, paymentId }: { workingOrderId: string; paymentId: string },
   now: Date,
   replayed: boolean,
-  originalMethod?: "cash" | "card",
+  originalMethod?: BillPaymentMethod,
 ): Promise<BillRefundResult> {
   const receipt = await readRefundReceipt(tx, workingOrderId, refund.completedAt);
   return {
@@ -202,9 +203,14 @@ export async function readRefundPayment(
   paymentId: string,
 ): Promise<RefundPayment> {
   const [found] = await tx
-    .select({ payment: billPayments, advanceSaleId: billAdvances.advanceSaleId })
+    .select({
+      payment: billPayments,
+      advanceSaleId: billAdvances.advanceSaleId,
+      advanceTotal: sales.total,
+    })
     .from(billPayments)
     .leftJoin(billAdvances, eq(billAdvances.billPaymentId, billPayments.id))
+    .leftJoin(sales, eq(sales.id, billAdvances.advanceSaleId))
     .where(and(eq(billPayments.id, paymentId), eq(billPayments.workingOrderId, workingOrderId)));
   const provided =
     found?.payment.method === "card" ? await findPaymentByBillPayment(tx, paymentId) : undefined;
@@ -212,22 +218,27 @@ export async function readRefundPayment(
 }
 
 export interface RefundPayment {
-  found: { payment: typeof billPayments.$inferSelect; advanceSaleId: string | null } | undefined;
+  found:
+    | {
+        payment: typeof billPayments.$inferSelect;
+        advanceSaleId: string | null;
+        /** What the advance it paid was issued for, in cents. */
+        advanceTotal: number | null;
+      }
+    | undefined;
   provided: Awaited<ReturnType<typeof findPaymentByBillPayment>> | undefined;
 }
 
 /**
- * How the payment was taken, for the profile check a refund makes before its transaction: cash, a
- * card keyed on a separate terminal (a `manual` provider row), or a card on a connected reader.
- * `undefined` when the bill has no such payment, or for a booking payment, which moves no money: the
- * refund itself then refuses both. No update in the tree sets a payment's `method` or its provider
+ * How the payment goes back, for the profile check a refund makes before its transaction: in cash,
+ * a booking's payment too, to a card keyed on a separate terminal (a `manual` provider row), or to a
+ * card on a connected reader. `undefined` when the bill has no such payment, which the refund itself
+ * then refuses. No update in the tree sets a payment's `method` or its provider
  * row's `provider`.
  */
 export function refundTender({ found, provided }: RefundPayment): TenderKind | undefined {
   if (found === undefined) return undefined;
-  const { method } = found.payment;
-  if (method === "cash") return "cash";
-  if (!movesMoney(method)) return undefined;
+  if (found.payment.method !== "card") return "cash";
   return provided?.provider === MANUAL_PROVIDER ? "hand-keyed-card" : "reader-card";
 }
 
@@ -297,11 +308,12 @@ async function readRefundSubject(
     payment === undefined
       ? undefined
       : refundNeedsOf(
+          // A booking may have paid by any means, so its cash back needs what a card's does.
           payment.method === "cash" ? "cash" : "card",
           provided?.provider === MANUAL_PROVIDER,
           payment.receivedAt !== null && (await receivedOnEarlierDay(tx, payment.receivedAt, at)),
           decimalToCents(decimal(req.tipAmount)) > 0,
-        )[cashInstead || payment.method === "cash" ? "inCash" : "toCard"];
+        )[cashInstead || payment.method !== "card" ? "inCash" : "toCard"];
   return { found, provided, print, earlier, permission, advanceCorrectionId };
 }
 
@@ -363,7 +375,7 @@ export async function refundPayment(
           await readRefundSubject(tx, workingOrderId, paymentId, req, reading.instant, cfg.locale);
         if (found === undefined || permission === undefined)
           throw new AppError("bill.payment_not_found", { paymentId });
-        const { payment, advanceSaleId } = found;
+        const { payment, advanceSaleId, advanceTotal } = found;
         if (dashboard) {
           requireDashboardPermission(dashboard, permission);
           const allowed = req.keptTip ? !req.overpaid && applied === 0 : req.overpaid && tip === 0;
@@ -389,7 +401,7 @@ export async function refundPayment(
                 { sessionId: operator.sessionId, permission, override },
                 operator.attempts,
               );
-        if (!movesMoney(payment.method))
+        if (advanceTotal !== null && tookLessThanPaid({ ...payment, total: advanceTotal }))
           return refuseAdvanceRefund(tx, advanceSaleId!, "bill.refund_of_advance", { paymentId });
         const advanceExcess = advanceSaleId !== null && req.overpaid && !req.keptTip && tip === 0;
         const advanceBalance =
@@ -564,6 +576,8 @@ export async function refundPayment(
               reading,
             },
             backedOutExcess,
+            // A booking may have paid by any means, so as with a card this till's drawer never held it.
+            cashInstead || payment.method === "booking_advance",
             correction,
           );
           if (refund.state === "completed") {
@@ -640,7 +654,7 @@ export async function refundPayment(
         }
         const reserved = await insertRefundReservation(tx, cfg, {
           billPaymentId: paymentId,
-          method: cashInstead ? "cash" : payment.method,
+          method: payment.method === "card" && !cashInstead ? "card" : "cash",
           submissionId: req.submissionId,
           fingerprint: print,
           appliedAmount: applied,
@@ -831,6 +845,7 @@ async function refundThroughTender(
     reading: ReturnType<BillRefundDeps["clock"]["now"]>;
   },
   backedOutExcess: boolean,
+  needsDrawer: boolean,
   correction?: CorrectionRead,
 ): Promise<{ refund: RefundRow; replayed: boolean }> {
   const cashInstead = req.cashInstead === true;
@@ -881,7 +896,7 @@ async function refundThroughTender(
             by.requestedBy,
             { authorizedBy: by.authorizedBy, viaOverride: by.viaOverride },
             printers,
-            cashInstead,
+            needsDrawer,
           ),
   });
   return { refund, replayed: false };

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { bookingAdvances, bookings } from "@waitron/bookings";
-import { deviceProfiles, taxpayer, type Database } from "@waitron/db";
+import { deviceProfiles, taxpayer, workingOrders, type Database } from "@waitron/db";
 import { validateCapabilities } from "@waitron/layouts";
 import { createCategory, createProduct } from "@waitron/menu";
 import { addDay, decimal, localCalendarDate, timeZoneOffsetMinutes } from "@waitron/shared";
@@ -69,14 +69,16 @@ export interface BookedParty {
 }
 
 /** A party of 40 at a fresh table booked for `daysAgo` days before the venue's day, `dinner` ×
- * `quantity` sent, and the booking's payment of `amount` (€1,000.00 unless given) issued as a full
- * invoice to Acme SL (or a ticket) and linked to it, as the bookings module's
- * `recordBookingAdvance` does. */
+ * `quantity` (or one of each of `dishes`) sent, and the booking's payment of `amount` (€1,000.00
+ * unless given) issued as a full invoice to Acme SL (or a ticket) and linked to it, as the bookings
+ * module's `recordBookingAdvance` does. */
 export async function bookedParty(
   at: AdvanceVenue,
   dinner: GroupDinner,
   opts: {
     quantity?: string;
+    dishes?: readonly string[];
+    dining?: "takeaway";
     daysAgo?: number;
     invoice?: "full" | "ticket";
     contactName?: string;
@@ -103,8 +105,15 @@ export async function bookedParty(
       .returning({ id: bookings.id });
     const { tabId } = await openPartyTab(tx, venue.cfg, {
       tableId: table.id,
-      lines: [{ menuItemId: at.offerFor(dinner), quantity: opts.quantity ?? "40" }],
+      lines: opts.dishes?.map((dish) => ({ menuItemId: at.offerFor(dish), quantity: "1" })) ?? [
+        { menuItemId: at.offerFor(dinner), quantity: opts.quantity ?? "40" },
+      ],
     });
+    if (opts.dining !== undefined)
+      await tx
+        .update(workingOrders)
+        .set({ dining: opts.dining })
+        .where(eq(workingOrders.id, tabId));
     await fireAll(tx, venue.cfg, tabId);
     return { tableId: table.id, bookingId: booking!.id, billId: tabId };
   });

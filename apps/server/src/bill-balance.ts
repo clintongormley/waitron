@@ -75,7 +75,8 @@ export interface BillRefundView {
   dashboard?: true;
   by?: string;
   keptTipAmount?: Decimal;
-  method?: "cash";
+  /** How it went back, where that is not how the payment was made. */
+  method?: RefundRow["method"];
   refusalReason?: RefundRefusalReason;
   id: string;
   paymentId: string;
@@ -130,7 +131,8 @@ export interface BillPaymentView extends OutsideCardDetails {
   refundNeeds?: RefundNeeds;
   /** Its refunds, those given back from the tender it became included. */
   refunds: BillRefundView[];
-  /** What is left of it to refund: its applied money and its tip, less every refund not failed. */
+  /** What is left of it to refund: its applied money and its tip, less every refund not failed;
+   * nothing for a booking's payment that kept the difference. */
   refundable: { applied: Decimal; tip: Decimal };
   /** Includes the remaining tip. A payment can return its own held share plus later excess. */
   refundableWithoutOwing: Decimal;
@@ -251,9 +253,7 @@ async function refundDestinations(
   reopened: boolean,
 ): Promise<BillBalance["refundDestinations"]> {
   if (refunds.some((r) => r.state === "pending")) return undefined;
-  const payable = held.filter(
-    ({ row }) => row.state === "received" && (row.method === "card" || row.method === "cash"),
-  );
+  const payable = held.filter(({ row }) => row.state === "received");
   let sources = payable.filter(({ row }) => !advanced.has(row.id));
   const kept = new Map<string, number>();
   if (sources.some(({ row }) => row.tip > 0)) {
@@ -267,13 +267,17 @@ async function refundDestinations(
     [...applied.values()].reduce((sum, cents) => sum + cents, 0);
   if (reopened && short > 0) {
     const advances = payable.filter(({ row }) => advanced.has(row.id));
-    let back = excessShares(advances, refunds, centsToDecimal(mealExtra));
+    const booked = advances.filter(({ row }) => row.method === "booking_advance");
+    const guests = advances.filter(({ row }) => row.method !== "booking_advance");
+    let back = excessShares(guests, refunds, centsToDecimal(mealExtra));
     // One payment holds the whole excess; the day close's extra stays with its own payment.
     if (back.length === 1 && back[0]!.cents === mealExtra)
       applied = new Map(undecided.map(({ row, cents }) => [row.id, cents]));
-    else back = excessShares(advances, refunds, centsToDecimal(short));
+    else back = excessShares(guests, refunds, centsToDecimal(short));
+    const left = short - back.reduce((sum, { cents }) => sum + cents, 0);
+    if (left > 0) back = [...back, ...excessShares(booked, refunds, centsToDecimal(left))];
     for (const { row, cents } of back) applied.set(row.id, cents);
-    sources = [...sources, ...advances];
+    sources = [...sources, ...guests, ...booked];
   }
   for (const { row } of sources) {
     const card = cards.get(row.id);
@@ -340,7 +344,9 @@ export function toRefundView(
   originalMethod?: BillPaymentMethod,
 ): BillRefundView {
   return {
-    ...(originalMethod === "card" && refund.method === "cash" ? { method: "cash" } : {}),
+    ...(originalMethod !== undefined && refund.method !== originalMethod
+      ? { method: refund.method }
+      : {}),
     id: refund.id,
     paymentId: "paymentId" in refund ? refund.paymentId : refund.billPaymentId!,
     submissionId: refund.submissionId,
@@ -367,7 +373,10 @@ function toView(
     | undefined,
   advance:
     | (PaymentMoney &
-        Pick<AdvancePaymentMoney, "saleId" | "fullInvoiceSaleId" | "ticket" | "givenBack"> & {
+        Pick<
+          AdvancePaymentMoney,
+          "saleId" | "keptPart" | "fullInvoiceSaleId" | "ticket" | "givenBack"
+        > & {
           takenOffBy: TakenOffBy | undefined;
         })
     | undefined,
@@ -382,9 +391,10 @@ function toView(
   },
 ): BillPaymentView {
   const own = refunds.filter((refund) => refund.paymentId === payment.id);
-  const refundable = own.some((r) => r.emergencySource)
-    ? { applied: ZERO, tip: ZERO }
-    : refundableOf(payment, own, advance);
+  const refundable =
+    advance?.keptPart || own.some((r) => r.emergencySource)
+      ? { applied: ZERO, tip: ZERO }
+      : refundableOf(payment, own, advance);
   const manual = card?.provider === MANUAL_PROVIDER ? card : undefined;
   const cardLast4 = manual === undefined && payment.state === "received" ? card?.cardLast4 : null;
   return {
@@ -597,6 +607,7 @@ export async function readBillBalance(
       : {
           ...payment,
           saleId: advance.saleId,
+          keptPart: advance.keptPart,
           fullInvoiceSaleId: advance.fullInvoiceSaleId,
           ticket: advance.ticket,
           givenBack: advance.givenBack,
@@ -630,7 +641,7 @@ export async function readBillBalance(
   const destinations = await refundDestinations(
     tx,
     workingOrderId,
-    held,
+    held.filter(({ row }) => !advances.payments.get(row.id)?.keptPart),
     cards,
     refunds,
     advanced,

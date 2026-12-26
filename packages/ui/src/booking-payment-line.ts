@@ -10,7 +10,8 @@ export interface BookingPaymentFacts {
   total: string;
   issuedOn: string;
   outcome: { kind: "kept" | "given_back"; on: string } | null;
-  usedOn: { table: string | null } | null;
+  /** `refunded` is what has gone back from it there. */
+  usedOn: { table: string | null; refunded?: string } | null;
 }
 
 /** For a shadow root that draws {@link paymentLine} or {@link paymentLines} itself. */
@@ -62,10 +63,16 @@ export function paymentLine(
 export function paymentState(payment: BookingPaymentFacts, locale: string): string | null {
   const said = words(locale);
   if (payment.usedOn !== null) {
-    const { table } = payment.usedOn;
-    return table === null
-      ? said["payment.state_on_bill"]
-      : said["payment.state_on_table_bill"].replace("{table}", () => table);
+    const { table, refunded } = payment.usedOn;
+    const used =
+      table === null
+        ? said["payment.state_on_bill"]
+        : said["payment.state_on_table_bill"].replace("{table}", () => table);
+    return refunded === undefined
+      ? used
+      : said["payment.state_refunded"]
+          .replace("{used}", () => used)
+          .replace("{amount}", () => formatMoney(refunded, locale));
   }
   const { outcome } = payment;
   if (outcome === null) return null;

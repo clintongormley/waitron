@@ -26,6 +26,7 @@ import { readReceiptPayments } from "./receipt-payments.js";
 import { advanceBills, type AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send, type BillVenue } from "./testing/bill-venue.js";
 import { addTabRound } from "./testing/order-writer-fixture.js";
+import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 import {
   bookedParty as bookedPartyAt,
@@ -56,7 +57,17 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const { giveBack, previewGiveBack, tenderOf, viewOf } = advanceBills(() => at);
+const {
+  backOutFiled,
+  giveBack,
+  integrityIssues,
+  keptAndDeclared,
+  numberOf,
+  previewGiveBack,
+  tenderOf,
+  viewOf,
+} = advanceBills(() => at);
+const steps = settledBillSteps(() => venue);
 
 function bookedParty(dinner: GroupDinner, quantity = "40") {
   return bookedPartyAt(at, dinner, { quantity });
@@ -286,19 +297,50 @@ describe("Take off a booking's payment", () => {
     expect(written()).toEqual(before);
   });
 
-  it("keeps a reopened €1,015 meal above its €1,000 booking payment", async () => {
+  it("cancels a €35 dish of a reopened €1,015 meal, giving back the guests' 15.00 and then 20.00 of the booking's 1,000.00", async () => {
     const { billId, advanceSaleId } = await bookedParty("Set dinner", "29");
     expect((await takeOff(billId, advanceSaleId)).status).toBe(200);
     expect((await pay(billId, "cash", "15.00")).status).toBe(200);
     expect((await reopenInPlace(venue, billId)).status).toBe(200);
-    const refused = await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 1, "1", {
+    const before = written();
+    const cancelled = await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 1, "1", {
       reasonId: await inTx(venue, cancelReasonId),
       approver: { personId: venue.adminId, pin: "1234" },
     });
-    expect(refused).toMatchObject({
-      status: 409,
-      json: { code: "advance.exceeds_bill", params: { mealTotal: "980.00", advances: "1000.00" } },
+    expect(cancelled.status, JSON.stringify(cancelled.json)).toBe(200);
+    expect(written()).toEqual(before);
+    const over = await getBillBalance(venue, billId, { now: new Date() });
+    expect(over).toMatchObject({ status: "open", total: "980.00", overpaid: "35.00" });
+    const booking = over.payments.find(({ method }) => method === "booking_advance")!;
+    const guests = over.payments.find(({ method }) => method === "cash")!;
+    const shares = [
+      { paymentId: guests.id, amount: "15.00" },
+      { paymentId: booking.id, amount: "20.00" },
+    ];
+    expect(over.refundDestinations?.overpaid).toEqual([
+      expect.objectContaining({ method: "cash", maximum: "35.00", shares }),
+    ]);
+
+    for (const { paymentId, amount } of shares) {
+      const refunded = await steps.refund(billId, paymentId, amount, { overpaid: true });
+      expect(refunded.status, JSON.stringify(refunded.json)).toBe(200);
+      expect(refunded.json.refund).toMatchObject({ appliedAmount: amount, state: "completed" });
+    }
+
+    const rest = (await restOf(billId))!;
+    const filed = await backOutFiled(rest.id, [advanceSaleId]);
+    expect(filed).toEqual({
+      table: [{ kind: "R5 I", total: "-15.00", names: [await numberOf(rest.id)] }],
+      advances: [[{ kind: "R1 S", total: "980.00", names: [await numberOf(advanceSaleId)] }]],
     });
+    expect(await getBillBalance(venue, billId, { now: new Date() })).toMatchObject({
+      status: "settled",
+      total: "980.00",
+      received: "980.00",
+      overpaid: "0.00",
+    });
+    expect(keptAndDeclared(billId)).toEqual({ kept: 98000, declared: 98000 });
+    expect(await integrityIssues()).toEqual([]);
   });
 
   it("a meal below the payment is refused advance.exceeds_bill and writes nothing", async () => {

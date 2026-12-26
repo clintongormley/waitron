@@ -396,8 +396,12 @@ export async function toFloor(
   return floor(el)!;
 }
 
-export async function openPartyTable(el: TillApp, tableId = "t4"): Promise<TillTableOrderScreen> {
-  const screen = await toFloor(el);
+export async function openPartyTable(
+  el: TillApp,
+  tableId = "t4",
+  permissions?: string[],
+): Promise<TillTableOrderScreen> {
+  const screen = await toFloor(el, permissions);
   emit(screen, "open-table", { tableId, seated: true });
   await flush(el);
   return tableOrder(el)!;

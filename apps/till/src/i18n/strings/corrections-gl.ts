@@ -34,7 +34,7 @@ export const galicianCorrections = {
   "bill_refund.no_eligible_payment": "Non se pode devolver ningún pagamento desta conta.",
   "bill_refund.overpaid_title": "Devolve {amount} que se pagaron de máis · {bill}",
   "bill_refund.part": "Unha parte",
-  "bill_refund.payment_time": "Pagamento de {amount} · {time}",
+  "bill_refund.payment_paid": "Pagamento de {amount}",
   "bill_refund.pending":
     "A devolución de {amount} á tarxeta está pendente de resposta do provedor. Mentres tanto, non se pode cobrar, devolver cartos nin cambiar o importe desta conta. Pódense seguir enviando pratos á cociña e pedindo que os preparen.",
   "bill_refund.reason_long": "O motivo pode ter ata 500 caracteres",

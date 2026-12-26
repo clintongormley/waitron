@@ -2,7 +2,7 @@ import { page, userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { chooseOption, formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { codeMessage, currentLocale, setLocale } from "@waitron/dashboard-kit";
-import { BOOKINGS_STRINGS } from "./strings.js";
+import { BOOKINGS_STRINGS, t } from "./strings.js";
 import { cleanupWidgets, mountWidget, paymentWays } from "./test-helpers.js";
 import type { Booking, BookingApi } from "./client.js";
 import type { BookingsScreen } from "./bookings-screen.js";
@@ -160,6 +160,22 @@ describe("a booking's payments", () => {
   };
   const ROWS = [KEPT, CASH, ON_TABLE, ON_BILL, S118];
 
+  const PART_BACK = {
+    ...ON_TABLE,
+    saleId: "sale-s10",
+    invoiceNumber: "S/10",
+    kind: "ticket" as const,
+    total: "10.00",
+    usedOn: { table: "Terrace 3", refunded: "8.00" },
+  };
+  const WHOLE_BACK = {
+    ...ON_BILL,
+    saleId: "sale-s11",
+    invoiceNumber: "S/11",
+    total: "10.00",
+    usedOn: { table: null, refunded: "10.00" },
+  };
+
   const wideRows = (el: BookingsScreen) =>
     [...el.shadowRoot!.querySelectorAll(".payment")].map((row) =>
       [...row.querySelectorAll("[data-test=payment-line], [data-test=payment-state]")].map((line) =>
@@ -206,6 +222,21 @@ describe("a booking's payments", () => {
       setLocale(language);
       const el = await mount(stubApi([{ ...ACME, payments: ROWS }]));
       expect(wideRows(el)).toEqual(expected);
+    },
+  );
+
+  it.each(["es", "ca-ES", "ca-ES-valencia", "gl-ES"])(
+    "says how much has gone back in the screen's own words (%s)",
+    async (language) => {
+      setLocale(language);
+      const el = await mount(stubApi([{ ...ACME, payments: [PART_BACK, WHOLE_BACK] }]));
+      const said = (used: string, amount: string) =>
+        t("payment.state_refunded", language).replace("{used}", used).replace("{amount}", amount);
+      expect(t("payment.state_refunded", language)).not.toBe(t("payment.state_refunded", "en"));
+      expect(wideRows(el).map((row) => row[1])).toEqual([
+        said(t("payment.state_on_table_bill", language).replace("{table}", "Terrace 3"), "8,00 €"),
+        said(t("payment.state_on_bill", language), "10,00 €"),
+      ]);
     },
   );
 

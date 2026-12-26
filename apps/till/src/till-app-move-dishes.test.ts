@@ -834,6 +834,18 @@ describe("A803 move dishes app:", () => {
       .toBe("The booking's payment (€10.00) is more than this bill would come to (€5.00).");
   });
 
+  it("says a payment has its own receipt when a move would leave the bill below it", async () => {
+    const refused = { code: "bill.below_advances", advances: "10.00", mealTotal: "2.00" };
+    const { el, order } = await open({ moveDishes: vi.fn().mockRejectedValue(refused) });
+    emit(order, "move-dishes", { lineIds: ["line-1"], toBillId: null });
+    await expect
+      .poll(() => bannerText(el))
+      .toBe(
+        "Part of this bill was paid with its own receipt or invoice (€10.00), so it cannot come to less than that.",
+      );
+    expect(tableOrder(el)!.orderId).toBe("wo-4");
+  });
+
   it("bill.received_exceeds_total shows the approved sentence with Refund {amount}", async () => {
     const { el, order } = await open({
       moveDishes: vi.fn().mockRejectedValue({
