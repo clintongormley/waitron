@@ -432,6 +432,21 @@ describe("a booking's payment", () => {
     refundable: { applied: "10.00", tip: "0.00" },
   });
 
+  it("sends the source of a booking refund without treating it as a card", async () => {
+    const el = await mount({
+      payment: booking,
+      takesCash: true,
+      drawerApi: { refundDrawers: async () => [] },
+    });
+    const seen = capture<RefundAsk>(el, "bill-refund-continue");
+    await choose(el, "wrong");
+    expect(field(el, "drawer")?.label).toBe("Cash from");
+    field(el, "drawer")!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "none" } }));
+    await click(el, "[data-refund-continue]");
+    expect(seen).toMatchObject([{ appliedAmount: "10.00", drawer: "none" }]);
+    expect(seen[0]).not.toHaveProperty("cashInstead");
+  });
+
   it("is named, with Cash as its way back", async () => {
     const el = await mount({ payment: booking, takesCash: true });
     expect(text(root(el).querySelector("[data-refund-payment] dd"))).toBe("Booking payment");

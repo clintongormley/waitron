@@ -814,7 +814,7 @@ export class TillBillRefundDialog extends LitElement {
     return refundChoices(
       offers,
       this.overpaid?.payments ?? [this.payment],
-      this.cashInstead && this.takesCash ? "cash" : this.payment.id,
+      this.#cash() ? "cash" : this.payment.id,
       this.busy,
       (offer) => {
         this.cashInstead = offer.method === "cash";

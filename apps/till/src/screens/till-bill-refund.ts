@@ -344,7 +344,7 @@ export function renderBillRefunding(view: {
         ? null
         : html`<till-supervisor-override-dialog
             data-refund-approval
-            .reason=${open.asked?.cashInstead || refundParts(open).some(({ payment }) => payment.method === "booking_advance") ? t("refund_payout.pin") : undefined}
+            .reason=${open.asked?.cashInstead || refundParts(open, "approval").some(({ payment }) => payment.method === "booking_advance") ? t("refund_payout.pin") : undefined}
             .authorizers=${view.approvers}
             .error=${view.approverError}
             @override-confirm=${view.approve}

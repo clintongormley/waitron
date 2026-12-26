@@ -214,7 +214,9 @@ async function checkResend(
   }
   const methods = await tenderMethods(
     tx,
-    ask.request.cashInstead ? [...stored.refund, ...stored.extra, ...legs].map((row) => row.tenderId!) : [],
+    ask.request.cashInstead
+      ? [...stored.refund, ...stored.extra, ...legs].map((row) => row.tenderId!)
+      : [],
   );
   for (const [index, part] of ask.expected.entries()) {
     if (!present[index] || (orderId !== undefined && part.kind === "extra")) continue;

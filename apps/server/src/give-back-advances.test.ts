@@ -1573,7 +1573,7 @@ describe("Refund from a booking's payment's own receipt", () => {
     expect(await written()).toEqual(before);
   });
 
-  it("is refused on a device with no cash drawer, or that takes no cash, writing nothing", async () => {
+  it("is refused without a cash source or the right to take cash, writing nothing", async () => {
     const { bookingId } = await bookedBill();
     const asks = [{ cashInstead: true }, {}];
     const bodies = await Promise.all(asks.map((ask) => pressBody(bookingId, "8.00", "cash", ask)));
@@ -1583,12 +1583,11 @@ describe("Refund from a booking's payment's own receipt", () => {
         expect(await press(bookingId, body)).toMatchObject({ status, json: { code } });
     };
     await tillWithout(venue(), "drawer", async () => {
-      const reason = { code: "drawer.no_printer" };
       expect(await viewOf(bookingId)).toMatchObject({
-        refundDestinations: { goodwill: [{ way: "cash", available: false, reason }] },
-        choices: { goodwill: { available: false, reason } },
+        refundDestinations: { goodwill: [{ way: "cash", available: true, reason: null }] },
+        choices: { goodwill: { available: true, reason: null } },
       });
-      await refusedWith(400, "drawer.no_printer");
+      await refusedWith(409, "drawer.assignment_changed");
     });
     await tillWithout(venue(), "cash", () => refusedWith(403, "device.cash_not_allowed"));
     expect(await written()).toEqual(before);
@@ -1656,8 +1655,8 @@ describe("Refund from a booking's payment's own receipt", () => {
       });
       await tillWithout(venue(), "drawer", async () =>
         expect(await giveCash(ask)).toMatchObject({
-          status: 400,
-          json: { code: "drawer.no_printer" },
+          status: 409,
+          json: { code: "drawer.assignment_changed" },
         }),
       );
       expect(await written()).toEqual(before);

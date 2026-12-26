@@ -936,7 +936,7 @@ async function refundThroughTender(
             by.requestedBy,
             { authorizedBy: by.authorizedBy, viaOverride: by.viaOverride },
             printers,
-            needsDrawer,
+            needsDrawer && req.drawer === undefined,
           ),
   });
   return { refund, replayed: false };
