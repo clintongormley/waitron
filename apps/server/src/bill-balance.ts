@@ -48,6 +48,7 @@ import { type OutsideCardDetails, outsideCardDetails } from "./outside-card.js";
 import {
   type PaymentMove,
   type PaymentRefund,
+  advanceExcessCents,
   closedBillMoney,
   failedRefundReturned,
   paymentMove,
@@ -170,8 +171,10 @@ export interface BillBalance {
   /** The total less received and reserved, negative when overpaid; zero once the bill is
    * abandoned. */
   outstanding: Decimal;
-  /** Money still undecided after day close plus any later excess. */
+  /** Money still undecided after day close plus any later excess, `overpaidInAdvances` included. */
   overpaid: Decimal;
+  /** The part of `overpaid` a closed bill's advances hold, neither given back nor kept as a tip. */
+  overpaidInAdvances?: Decimal;
   /** The net tips of the received payments. */
   tips: Decimal;
   refundDestinations?: { overpaid: RefundDestination[]; keptTip: RefundDestination[] };
@@ -583,7 +586,9 @@ export async function readBillBalance(
     rows.filter((row) => row.method === "card").map((row) => row.id),
   );
   const { meal, due, issued } = await readBillFigures(tx, workingOrderId, advances, total);
-  const funds = fundsOf(workingOrderId, meal, held);
+  const inAdvances = advanced.size ? advanceExcessCents(tx, workingOrderId) : 0;
+  const inAdvance = centsToDecimal(inAdvances);
+  const funds = fundsOf(workingOrderId, issued ? subtractDecimal(meal, inAdvance) : meal, held);
   const reopened =
     order.status === "open" &&
     issued !== undefined &&
@@ -598,7 +603,7 @@ export async function readBillBalance(
   const received =
     owed === undefined ? funds.received : subtractDecimal(funds.total, centsToDecimal(owed));
   const outstanding = subtractDecimal(subtractDecimal(funds.total, received), funds.reserved);
-  const liveExcess = Math.max(0, -decimalToCents(outstanding));
+  const liveExcess = Math.max(0, -decimalToCents(outstanding) - (issued ? 0 : inAdvances));
   const undecided =
     rows.some((row) => row.held > 0) && (order.status === "settled" || order.status === "open")
       ? await undecidedPayments(
@@ -686,7 +691,8 @@ export async function readBillBalance(
     received: money(received),
     reserved: money(funds.reserved),
     outstanding: order.status === "abandoned" ? ZERO : money(outstanding),
-    overpaid,
+    overpaid: addDecimal(overpaid, inAdvance),
+    ...(inAdvances && { overpaidInAdvances: inAdvance }),
     tips: money(sumDecimals(tipsHeld(held))),
     ...(dashboard && { billNumber: order.billNumber, billName: order.billName }),
     ...(showTimeZone && clock && { timeZone: clock.timeZone }),
@@ -714,6 +720,11 @@ export async function readBillBalance(
     ),
     ...(bookingPaymentsWaiting === undefined ? {} : { bookingPaymentsWaiting }),
   };
+}
+
+/** What the bill's own payments hold over its total. */
+export function ownOverpaid(balance: Pick<BillBalance, "overpaid" | "overpaidInAdvances">) {
+  return subtractDecimal(balance.overpaid, balance.overpaidInAdvances ?? ZERO);
 }
 
 async function itemsBeingPaidOn(

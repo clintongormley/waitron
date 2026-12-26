@@ -591,7 +591,7 @@ export class OrderDetailDialog extends LitElement {
         void this.#settle({
           id: this.orderId!,
           submissionId: crypto.randomUUID(),
-          overpaid: balance.overpaid,
+          overpaid: orderMoney.target(balance).amount,
         }),
     );
   }

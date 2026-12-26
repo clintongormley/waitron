@@ -45,6 +45,13 @@ it("shows the balance in order with the outstanding amount last", () => {
   expect(root.querySelector("[data-pay-outstanding][data-last] dd")?.textContent).toBe("€10.00");
 });
 
+it("shows the whole overpaid amount, and offers only what its advances do not hold", () => {
+  const over = { ...bill, outstanding: "-5.00", overpaid: "9.00", overpaidInAdvances: "4.00" };
+  expect(show(over).querySelector("[data-pay-overpaid] dd")?.textContent).toBe("€9.00");
+  expect(ui.overpaidOf(over)).toBe("5.00");
+  expect(ui.overpaidOf({ ...over, overpaidInAdvances: "9.00" })).toBeNull();
+});
+
 it("counts received money including held money and tips, less completed refunds only", () => {
   const refund = { appliedAmount: "2.00", tipAmount: "0.50" };
   const root = show({

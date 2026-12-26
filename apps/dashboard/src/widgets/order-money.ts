@@ -39,7 +39,8 @@ interface RefundTarget {
 }
 
 export function target(balance: OrderMoney): RefundTarget {
-  if (Number(balance.overpaid) > 0) return { kind: "overpaid", amount: balance.overpaid };
+  const own = ui.overpaidOf(balance);
+  if (own) return { kind: "overpaid", amount: own };
   // The cash offer counts every share, less those SumUp returned unless only those are left.
   const total = balance.refundDestinations?.keptTip?.find((o) => o.method === "cash");
   return { kind: "keptTip", amount: total?.maximum ?? "0.00" };
@@ -54,7 +55,7 @@ export function stale(request: Settlement, balance: OrderMoney | null) {
   if ("refundId" in request) return false;
   return "target" in request
     ? changed(request.target, balance)
-    : request.overpaid !== balance?.overpaid;
+    : request.overpaid !== ui.overpaidOf(balance);
 }
 
 export function refundFields(

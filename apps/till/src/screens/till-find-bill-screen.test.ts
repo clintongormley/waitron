@@ -5289,6 +5289,8 @@ it("says only Not decided for an open overpaid bill whose receipt the day close 
 const decisionCases = [
   "Keep €5.00 as tip",
   "Refund €2.00",
+  "beside an advance",
+  "all in advances",
   "refused",
   "already refunded",
   "lost",
@@ -5301,6 +5303,7 @@ it.each(decisionCases)(
   "decides a day-closed overpayment separately from an ordinary tip: %s",
   async (label) => {
     const partial = label === "partial" || label === "no cash";
+    const inAdvances = { "beside an advance": "4.00", "all in advances": "9.00" }[label];
     let gone = false;
     let kept = false;
     let answer!: (response: Response) => void;
@@ -5314,8 +5317,9 @@ it.each(decisionCases)(
             status: "settled",
             saleId: "sale-1",
             total: "10.00",
-            overpaid: partial ? "3.00" : "5.00",
-            refundDestinations: {
+            overpaid: partial ? "3.00" : inAdvances ? "9.00" : "5.00",
+            ...(inAdvances && { overpaidInAdvances: inAdvances }),
+            refundDestinations: inAdvances !== "9.00" && {
               keptTip: [],
               overpaid: partial
                 ? [
@@ -5435,6 +5439,13 @@ it.each(decisionCases)(
     expect(words(sheet())).toContain("Mon 30 Nov");
     const keepButton = () =>
       sheet()?.querySelector<HTMLElement & { loading: boolean }>("[data-keep-as-tip]");
+    if (inAdvances) {
+      expect(totals).toContain("Overpaid €9.00");
+      expect([...sheet()!.querySelectorAll(".tip-actions wt-button")].map(words)).toEqual(
+        inAdvances === "4.00" ? ["Refund €5.00", "Keep €5.00 as tip"] : [],
+      );
+      return;
+    }
     if (label === "no permission" || label === "on account") {
       expect(keepButton()).toBeNull();
       expect(words(sheet())).toContain("Refund €5.00");

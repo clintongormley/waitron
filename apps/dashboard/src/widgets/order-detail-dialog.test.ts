@@ -1601,12 +1601,19 @@ it("clears a failed balance read when a kept tip arrives without a new order rea
   expect(failure()).toBeNull();
 });
 
-it.each(["allowed", "sign in", "remount", "stop", "changed"])(
+it.each(["allowed", "own part", "sign in", "remount", "stop", "changed"])(
   "keeps the displayed excess once with payment.take: %s",
   async (mode) => {
     setLocale("en");
-    const balance = { ...paidOrder().balance, payments: [], refundDestinations: undefined };
-    const settled = { ...balance, received: "30.00", tips: "5.00", overpaid: "0.00" };
+    const direct = mode === "allowed" || mode === "own part";
+    const balance = {
+      ...paidOrder().balance,
+      ...(mode === "own part" && { overpaid: "9.00", overpaidInAdvances: "4.00" }),
+      payments: [],
+      refundDestinations: undefined,
+    };
+    const inAdvances = mode === "own part" ? "4.00" : "0.00";
+    const settled = { ...balance, received: "30.00", tips: "5.00", overpaid: inAdvances };
     const keepOrderOverpayment = vi.fn(async () => {
       if (mode === "changed") throw Object.assign(new Error(), { code: "bill.overpaid_changed" });
       return settled;
@@ -1617,7 +1624,7 @@ it.each(["allowed", "sign in", "remount", "stop", "changed"])(
       getOrderMoney: async () => (keepOrderOverpayment.mock.calls.length ? settled : balance),
       keepOrderOverpayment,
     } as unknown as DashboardApi;
-    let allowed = mode === "allowed";
+    let allowed = direct;
     let saved: unknown;
     const signIn = vi.fn(async ({ handOver }: { handOver: { value: unknown } }) => {
       if (mode === "stop") return "stopped";
@@ -1651,7 +1658,7 @@ it.each(["allowed", "sign in", "remount", "stop", "changed"])(
     expect(actions()).toHaveLength(2);
     button()!.click();
     await el.updateComplete;
-    if (mode === "allowed") expect(signIn).not.toHaveBeenCalled();
+    if (direct) expect(signIn).not.toHaveBeenCalled();
     else
       expect(signIn).toHaveBeenCalledWith(expect.objectContaining({ permission: "payment.take" }));
     if (mode === "stop") {
@@ -1677,7 +1684,7 @@ it.each(["allowed", "sign in", "remount", "stop", "changed"])(
       expect.any(String),
       "5.00",
     );
-    if (mode !== "allowed")
+    if (!direct)
       expect(keepOrderOverpayment.mock.calls[0]).toContain(
         (signIn.mock.calls[0]![0].handOver.value as { submissionId: string }).submissionId,
       );

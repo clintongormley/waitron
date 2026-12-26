@@ -7,6 +7,7 @@ import { loginWithPin } from "@waitron/identity";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { saleId as brandSaleId } from "@waitron/shared";
+import { readBillAdvances } from "./bill-advances.js";
 import { readBillEditState } from "./bill-editing.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { creditToZero } from "./cancel-credit.js";
@@ -122,6 +123,28 @@ async function askRefund(bill: string, sale: string | null, amount: string) {
 const refund = async (bill: string, sale: string | null, amount: string) =>
   ok(await askRefund(bill, sale, amount));
 
+// First, while both series are at their first number.
+it("reads two advances of one instant and one number, in two series, by their receipts' ids", async () => {
+  const booked = { quantity: "4", amount: "20.00" };
+  const at = { ...advanceVenue, offerFor: () => advanceVenue.offerFor("Salad bowl") };
+  const { billId, advanceSaleId: booking } = await bookedParty(at, "Set dinner", booked);
+  const advance = await advances.advance(billId, "20.00");
+  const path = `/api/working-orders/${billId}/booking-payments`;
+  // Left to itself the database reads a bill's payments by submission id: the opposite order.
+  const digit = booking < advance ? "f" : "0";
+  const submissionId = `${digit.repeat(8)}-0000-4000-8000-000000000000`;
+  const taking = { submissionId, advanceSaleId: booking };
+  ok(await send(venue().app, venue().cookie, "POST", path, taking));
+  const issued = venue().db.all(sql`select s.id, s.issued_at as at, s.invoice_number as number
+    from sales s join bill_advances b on b.advance_sale_id = s.id order by b.rowid`);
+  const same = { at: new Date().toISOString(), number: 1 };
+  expect(issued).toEqual([advance, booking].map((id) => ({ id, ...same })));
+
+  const { credits } = await inTx(venue(), (tx) => readBillAdvances(tx, [billId]));
+  const read = credits.get(billId)!.map(({ saleId }) => saleId);
+  expect(read).toEqual([booking, advance].sort());
+});
+
 describe("money given back on a bill the day close left below its advances", () => {
   it("files the return of an advance taken off for nothing", async () => {
     const bill = await reopenedAfterClose(["20.00"], "25.00");
@@ -138,40 +161,17 @@ describe("money given back on a bill the day close left below its advances", () 
 
   // 25.00 of dishes less 16.00: 9.00 is owed, so 16.00 goes back, 5.00 of it from the cash.
   it.each([
-    [
-      "the second whole, then the first in part",
-      [
-        [1, "10.00"],
-        [0, "1.00"],
-      ],
-    ],
-    [
-      "the first in part, then the second whole",
-      [
-        [0, "1.00"],
-        [1, "10.00"],
-      ],
-    ],
-    [
-      "the second in part, then the first whole",
-      [
-        [1, "1.00"],
-        [0, "10.00"],
-      ],
-    ],
-    [
-      "the second nearly whole, then the first in part",
-      [
-        [1, "9.00"],
-        [0, "2.00"],
-      ],
-    ],
-  ] as [string, [number, string][]][])("leaves 9.00 filed refunding %s", async (_, parts) => {
+    ["the second whole, then the first in part", 1, "10.00", "1.00"],
+    ["the first in part, then the second whole", 0, "1.00", "10.00"],
+    ["the second in part, then the first whole", 1, "1.00", "10.00"],
+    ["the second nearly whole, then the first in part", 1, "9.00", "2.00"],
+  ])("leaves 9.00 filed refunding %s", async (_, which, amount, rest) => {
     const bill = await reopenedAfterClose(["10.00", "10.00"], "16.00");
     const paid = await advances.advancesOf(bill);
 
     await refund(bill, null, "5.00");
-    for (const [which, amount] of parts) await refund(bill, paid[which]!, amount);
+    await refund(bill, paid[which]!, amount);
+    await refund(bill, paid[1 - which]!, rest);
 
     expect(onAdvance.filedByRate(bill)).toEqual({ "10.00": 900 });
     expect(billOf(bill).status).toBe("settled");
@@ -508,4 +508,39 @@ it("closes a 120.00 bill that needs again the advances its largest alone had cov
 
   expect(billOf(bill).status).toBe("settled");
   expect(onAdvance.filedByRate(bill)).toEqual({ "10.00": 12000 });
+});
+
+it("opens a closed bill at all it is overpaid, offering only what its advance does not hold", async () => {
+  const { app, cookie } = venue();
+  const bill = await advances.seated("Salad bowl", "Small plate", "Snack");
+  await advances.advance(bill, "20.00");
+  await settled.pay(bill, "cash", "8.00");
+  await onAdvance.cancel(bill, "Snack");
+  expect(await dayClose(13)).toBeNull();
+  noon(13);
+  await reopen(bill);
+  ok(await settled.discountDish(bill, "Salad bowl", "9.00"));
+  expect(await dayClose(14)).toBeNull();
+  noon(14);
+  const keep = (overpaid: string) =>
+    send(app, cookie, "POST", `/api/working-orders/${bill}/overpaid/keep-as-tip`, {
+      submissionId: randomUUID(),
+      overpaid,
+    });
+
+  expect(await listed(bill)).toEqual([1200]);
+  expect(await onAdvance.balance(bill)).toMatchObject({
+    total: "16.00",
+    overpaid: "12.00",
+    overpaidInAdvances: "4.00",
+    refundDestinations: { overpaid: [{ method: "cash", maximum: "8.00" }] },
+  });
+  const giveBack = `/api/transactions/${await receipts.ownSale(bill)}/give-back`;
+  const { billExtra } = (await send(app, cookie, "GET", giveBack)).json;
+  expect(billExtra).toMatchObject({ held: "3.00", overpaid: "8.00" });
+  expect(await keep("12.00")).toMatchObject({ json: { code: "bill.below_advances" } });
+  ok(await keep("8.00"));
+  const opened = await onAdvance.balance(bill);
+  expect(opened).toMatchObject({ outstanding: "0.00", overpaid: "4.00" });
+  expect(opened.refundDestinations?.overpaid ?? []).toEqual([]);
 });

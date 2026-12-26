@@ -697,10 +697,10 @@ it("lists what an advance holds over its bill, with cash held beside it, and dro
   await dayCloses();
   expect(closes(billId)).toEqual({ how: ["day_close"], filed: 1 });
 
-  expect(await shown(billId)).toEqual({ ...everywhere("14.00"), till: "6.00" });
+  expect(await shown(billId)).toEqual(everywhere("14.00"));
 
   expectOk(await refund(billId, cash!, "6.00"));
-  expect(await shown(billId)).toEqual({ ...everywhere("8.00"), till: "0.00" });
+  expect(await shown(billId)).toEqual(everywhere("8.00"));
 
   expectOk(await fixture.reopenInPlace(venue, billId, adminPin()));
   expectOk(await refund(billId, advance!, "8.00"));

@@ -2,12 +2,7 @@ import { randomUUID } from "node:crypto";
 import { correctionPaymentSales } from "./correction-payments.js";
 import { type CorrectionRead, refuseWhileCorrectionOpen } from "./invoice-correction-legs.js";
 import { openReopenedAdvanceCorrection } from "./reopened-advance-correction.js";
-import {
-  advanceExcessCents,
-  failedRefundReturned,
-  paymentReturned,
-  usedByPayment,
-} from "./closed-bill-money.js";
+import { failedRefundReturned, paymentReturned, usedByPayment } from "./closed-bill-money.js";
 import { remainingKeptTip } from "./kept-tip-shares.js";
 import {
   checkBillActor,
@@ -45,7 +40,7 @@ import { refuseStoppingPendingPayment } from "./bill-reopen-close.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
 import { refuseGoodwillGivenAway } from "./bill-reopen-goodwill.js";
 import { reopenedOverpaid } from "./reopened-bill-money.js";
-import { readBillBalance, toRefundView } from "./bill-balance.js";
+import { ownOverpaid, readBillBalance, toRefundView } from "./bill-balance.js";
 import { readBillExcess, readOnePaymentMoney } from "./bill-payment-rows.js";
 import type { BillBalance, BillRefundView } from "./bill-balance.js";
 import {
@@ -467,11 +462,7 @@ export async function refundPayment(
           !backedOutExcess
         ) {
           // Another till gave the excess back, which closed the bill.
-          if (
-            advanceBalance !== undefined &&
-            applied > decimalToCents(advanceBalance.overpaid) &&
-            advanceExcessCents(tx, workingOrderId) === 0
-          )
+          if (advanceBalance !== undefined && applied > decimalToCents(advanceBalance.overpaid))
             throw new AppError("bill.overpaid_changed", {
               workingOrderId,
               overpaid: advanceBalance.overpaid,
@@ -542,7 +533,7 @@ export async function refundPayment(
           const current = req.keptTip
             ? balance!.refundDestinations?.keptTip.find((choice) => choice.method === "cash")
                 ?.maximum
-            : balance!.overpaid;
+            : ownOverpaid(balance!);
           if (
             current === undefined ||
             decimalToCents(current) !== decimalToCents(decimal(req.balanceSeen!))
@@ -880,7 +871,7 @@ export async function refundPayment(
 }
 
 function overpaidOf(balance: BillBalance) {
-  const overpaid = decimal(balance.overpaid);
+  const overpaid = ownOverpaid(balance);
   return decimalToCents(overpaid) > 0 ? overpaid : undefined;
 }
 
