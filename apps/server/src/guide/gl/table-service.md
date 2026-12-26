@@ -1485,8 +1485,8 @@ ou unha mesa libre ou ocupada. A conta reábrese alí. No Mostrador ábrese como
 e cóbrase coma calquera outro.
 
 Ao rematar o día de actividade, Waitron pecha as contas abertas ese día e deixa libres as súas mesas. Fai o mesmo cos
-pedidos de Mostrador. Un prato que segue en espera non se enviou á cociña, así que se retira da conta, aínda que
-os clientes xa o pagasen. Envía antes os pratos que aínda queiras servir, porque a unha conta dun día anterior
+pedidos de Mostrador. Un prato que segue en espera non se enviou á cociña, así que se retira da conta.
+Pero se nunha caixa xa se cobrou todo o importe, o tícket emitiuse nese momento e o prato segue nel. Envía antes os pratos que aínda queiras servir, porque a unha conta dun día anterior
 non se lle poden engadir máis.
 
 O que pasa despois depende da conta:

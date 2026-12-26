@@ -1368,8 +1368,8 @@ a **Reobre a**. El compte es torna a obrir allà. Al taulell s’obre com una co
 es cobra com qualsevol altra.
 
 Al final de la jornada, Waitron tanca els comptes oberts aquell dia i deixa lliures les taules. Fa el mateix amb les
-comandes del Taulell. Un plat que encara està en espera no s’ha enviat a la cuina, així que es treu del compte, encara que
-els clients ja l’hagin pagat. Envia abans els plats que encara vulguis servir, perquè a un compte d’un dia anterior
+comandes del Taulell. Un plat que encara està en espera no s’ha enviat a la cuina, així que es treu del compte.
+Però si en una caixa ja s’ha cobrat tot l’import, el tiquet es va emetre en aquell moment i el plat hi continua. Envia abans els plats que encara vulguis servir, perquè a un compte d’un dia anterior
 no s’hi poden afegir més plats.
 
 El que passa després depèn del compte:

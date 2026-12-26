@@ -1436,8 +1436,8 @@ després tria **El taulell** o una taula lliure o ocupada en **Reobri a**: el co
 En el taulell s’obri com a comanda del Taulell i es cobra allí com qualsevol altra.
 
 Quan acaba el dia de treball, Waitron tanca els comptes oberts eixe dia i deixa lliures les taules. Fa el mateix amb les
-comandes del Taulell. Un plat que encara està en espera no s’ha enviat a la cuina, així que es lleva del compte, encara que
-els clients ja l’hagen pagat. Envia abans els plats que encara vulgues servir, perquè a un compte d’un dia anterior
+comandes del Taulell. Un plat que encara està en espera no s’ha enviat a la cuina, així que es lleva del compte.
+Però si en una caixa ja s’ha cobrat tot l’import, el tiquet es va emetre en eixe moment i el plat hi continua. Envia abans els plats que encara vulgues servir, perquè a un compte d’un dia anterior
 no s’hi poden afegir més plats.
 
 El que passa després depén del compte:

@@ -1366,8 +1366,8 @@ table under **Reopen at**: the reopened bill goes there. On the counter it opens
 and is paid there like any other.
 
 At day end, Waitron closes the bills opened that day and frees their tables. It does the same with
-Counter orders. A dish still on hold was never sent to the kitchen, so it comes off, even if the guests have already
-paid for it. Send any dishes you still want before then, because a bill from an earlier day takes no more dishes.
+Counter orders. A dish still on hold was never sent to the kitchen, so it comes off. If a till has already
+taken the full amount, though, the receipt was issued then, and the dish stays on it. Send any dishes you still want before then, because a bill from an earlier day takes no more dishes.
 
 What happens next depends on the bill:
 

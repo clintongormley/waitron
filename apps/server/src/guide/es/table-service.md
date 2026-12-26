@@ -1426,8 +1426,8 @@ una mesa libre u ocupada en **Reabrir en**: la cuenta reabierta pasa allí. En e
 como pedido de mostrador y se cobra allí como cualquier otro.
 
 Al terminar el día de trabajo, Waitron cierra las cuentas abiertas ese día y deja libres sus mesas. Hace lo mismo
-con los pedidos de mostrador. Un plato que sigue en espera no se envió a la cocina, así que se quita de la cuenta, aunque
-los clientes ya lo hayan pagado. Envía antes los platos que aún quieras servir, porque a una cuenta de un día anterior
+con los pedidos de mostrador. Un plato que sigue en espera no se envió a la cocina, así que se quita de la cuenta.
+Pero si en una caja ya se cobró todo el importe, el ticket se emitió en ese momento y el plato sigue en él. Envía antes los platos que aún quieras servir, porque a una cuenta de un día anterior
 no se le pueden añadir más.
 
 Lo que pasa después depende de la cuenta:

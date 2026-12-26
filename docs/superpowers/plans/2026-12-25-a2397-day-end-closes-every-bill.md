@@ -274,11 +274,13 @@ files:
 
 ## Land-check: PR 2
 
-Product is 458 lines in the prototype, plus about 120 to 175 for the alert and the send refusal. The generated files add about 80 more, not counted here.
+The watcher approved up to 875 product lines (850 on 25 December, 875 on 26 December for the alert's button, amounts and
+words), counting this pull request's own added lines and leaving out the generated files. The files below are the ones it
+changes. The tests stand at about 3,820 lines; no figure for them was approved, so the plan's first range is left as it was.
 
 ```
 Land-check:
-product: 560-690
+product: 560-875
 tests: 900-1250
 files:
 - apps/server/src/by-day-close.ts
@@ -309,6 +311,54 @@ files:
 - packages/db/drizzle/meta/0000_snapshot.json
 - packages/db/drizzle/meta/_journal.json
 - scripts/migration-baseline-epoch.json
+- apps/dashboard/src/api/orders-api.ts
+- apps/dashboard/src/dashboard-app.test.ts
+- apps/dashboard/src/widgets/alert-format.ts
+- apps/dashboard/src/widgets/order-detail-dialog.test.ts
+- apps/dashboard/src/widgets/order-detail-dialog.ts
+- apps/server/scripts/demo-seed/seed.madrid-baseline.test.ts
+- apps/server/src/advance-final.test.ts
+- apps/server/src/alert-sources.ts
+- apps/server/src/by-day-close.test.ts
+- apps/server/src/guest-dish.ts
+- apps/server/src/line-cancel.test.ts
+- apps/server/src/line-service-removal.test.ts
+- apps/server/src/line-service-state.test.ts
+- apps/server/src/order-group-submission.ts
+- apps/server/src/orders-list.test.ts
+- apps/server/src/orders-list.ts
+- apps/server/src/owed-receipts.ts
+- apps/server/src/receipt-undelivered.test.ts
+- apps/server/src/receipt-undelivered.ts
+- apps/server/src/refused-correction.e2e.test.ts
+- apps/server/src/replacement-delivery.ts
+- apps/server/src/reports.best-sellers.test.ts
+- apps/server/src/testing/added-dish.ts
+- apps/server/src/testing/day-close-reopened-steps.ts
+- apps/server/src/testing/exactly-paid-fixture.ts
+- apps/server/src/till-api.service-periods.test.ts
+- apps/server/src/till-draft-routes.ts
+- apps/server/src/venue-zone-repair.test.ts
+- docs/backlog/till.md
+- docs/superpowers/plans/2026-12-25-a2397-day-end-closes-every-bill.md
+- packages/core/src/record-correction.reopening.test.ts
+- packages/core/src/record-correction.ts
+- packages/db/src/alerts.test.ts
+- packages/db/src/alerts.ts
+- packages/fiscal-verifactu/drizzle/0000_baseline.sql
+- packages/fiscal-verifactu/drizzle/meta/0000_snapshot.json
+- packages/fiscal-verifactu/drizzle/meta/_journal.json
+- packages/fiscal-verifactu/src/filing-cases.ts
+- packages/fiscal-verifactu/src/record-remedy-corrective.ts
+- packages/fiscal-verifactu/src/record-remedy-replacement.test.ts
+- packages/fiscal-verifactu/src/refused-correction.test.ts
+- packages/fiscal-verifactu/src/refused-correction.ts
+- packages/fiscal-verifactu/src/schema/verifactu-submissions.test.ts
+- packages/fiscal-verifactu/src/schema/verifactu-submissions.ts
+- packages/fiscal-verifactu/src/testing/reopened-bill-fixture.ts
+- packages/fiscal/src/backend.ts
+- packages/module/src/replacement-delivery.ts
+- scripts/alert-codes.test.ts
 - docs/backlog.md
 - docs/backlog/fiscal.md
 - DESIGN.md

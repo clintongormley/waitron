@@ -1298,6 +1298,8 @@ own certificate instead ([later.md](later.md#waitron-files-with-its-own-certific
 The [plan](../superpowers/plans/2026-12-25-a2397-day-end-closes-every-bill.md) has a table of each case.
 
 - A dish never sent to the kitchen comes off, on a bill paid in full too: the owner, 25 December, 14:48, "Take it off".
+  Not yet so when a till took the full amount: the receipt was issued then, with the dish on it, and the day close only
+  frees the table.
   This replaces "Issue it, add an alert" of 24 December. A dish waiting at the pass was sent, and stays.
 - The bill then gets its receipt. A printed one is corrected. What is still owed is recorded as left unpaid, naming nobody.
   What was paid over is on the Overpaid bills list. A bill with no dish left ends and files nothing.
