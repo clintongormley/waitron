@@ -3697,7 +3697,7 @@ describe("the test shards", () => {
       "@waitron/ui",
       "@waitron/ui-core",
     ]);
-    expect(body).toContain('pnpm "$@" --workspace-concurrency=1 test:coverage');
+    expect(body).toContain("--workspace-concurrency=1 test:coverage");
     expect(body.split("\n").map((line) => line.trim())).toContain(
       "- run: pnpm --filter @waitron/ui-core test:package",
     );
@@ -4013,6 +4013,17 @@ describe("the test shards", () => {
     for (const id of ["test-light-a", "test-light-b"]) {
       expect(job(id).body.join("\n")).toContain("--workspace-concurrency=2");
     }
+  });
+
+  it("runs every selected package's tests after one package fails", () => {
+    const several = jobs.flatMap(({ id, body }) =>
+      body
+        .map((line) => /\bpnpm (.*"\$@".*?) test:(?:coverage|shard)\b/.exec(line)?.[1])
+        .filter((options) => options !== undefined)
+        .map((options) => ({ id, options: options.split(" ") })),
+    );
+    expect(several.map(({ id }) => id).sort()).toEqual(["test-light-a", "test-light-b", "test-ui"]);
+    for (const { id, options } of several) expect(options, id).toContain("--no-bail");
   });
 
   it("gives every browser package its own shard and installs Chromium there", () => {

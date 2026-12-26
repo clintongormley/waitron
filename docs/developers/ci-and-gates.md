@@ -2143,6 +2143,42 @@ The extra counts came from `venue-operations-loader.ts`. The untested copy ended
 one line earlier and gave different end columns for a conditional. The first wrapped comparison
 differed from the unsharded report in three files for reasons we did not establish.
 
+### Shared's set-menu time limits are checked only without coverage
+
+`checkOrdinaryTiming` in `packages/shared/src/set-menu-fit.fixtures.ts` skips the check it is given
+when the Vitest worker's settings have coverage on. `set-menu-fit.bound.test.ts` and one case in
+`set-menu-grouping.test.ts` pass it only their time checks, so their result checks run either way.
+The limits are 500 ms of elapsed time in `set-menu-fit.bound.test.ts`, 1,000 ms for one of its cases,
+and 500 ms of processor time in `set-menu-grouping.test.ts`. The nightly and other full runs record
+coverage, so they do not check these limits. A pull request that selects shared does, because CI
+runs it with `--coverage.enabled=false`. Nothing guards this.
+
+On the nightly of 25 November 2026, `test-light-a` in run 45532039292 failed on the
+`set-menu-grouping.test.ts` case with "expected 679526 to be less than 500000", in microseconds of
+processor time; #4295 added the helper. On the nightly of 17 December 2026, `test-light-a` in run
+49957775801 failed on `set-menu-fit.bound.test.ts` with "fit seed 7: expected 520.1955130000001 to be
+less than 500". On a Mac on 26 December 2026, the ten cases that each fit and refit a table took
+59–85 ms without coverage and 248–326 ms with it in one run, and 66–106 ms and 244–405 ms in another.
+
+### One package's failure does not hide the others' results
+
+A CI step that runs several packages' tests in one `pnpm` command passes `--no-bail`: the UI shard
+and both light shards. Without it pnpm stops at the first package that fails. On 23 and 25 December
+2026, `payments` fell under its coverage bar in `test-light-a` (runs 51226283076 and 51707955542).
+Shared was part-way through its files, store had only just been started and stream had not started,
+so neither log has a final result for any of the three.
+
+Measured on 26 December 2026 with pnpm 9.15.0, in a scratch workspace of three packages whose first
+one fails, with the light shards' `--no-sort --workspace-concurrency=2`. Without `--no-bail`, the
+other two started and neither finished; with it, both finished. The command exited 1 each time,
+directly and through `scripts/run-with-deadline.mjs`. With all three passing, `--no-bail` exited 0.
+
+The time limits are unchanged: after a failure the step still runs the packages a passing run would.
+Guard: "runs every selected package's tests after one package fails" in
+`scripts/ci-workflow.test.mjs`, weaker than its name: it reads the workflow's text and sees only
+commands with `"$@"` and the script name on one line. It accepts `--no-bail` before or after
+`"$@"`, but not after the script name, where pnpm passes it to the script.
+
 ### A file-only Vitest list does not apply shard selection
 
 Measured on Vitest 4.1.11, 2026-10-20: `pnpm --filter @waitron/server exec vitest list

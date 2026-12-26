@@ -69,6 +69,11 @@ are relative to this file.
 - **A test of an exact cutoff calculated by subtracting steady-clock readings pins them to whole
   milliseconds.** Rounding made a printer report disappear at the inclusive Pair limit. Nothing
   guards it. [Receipt](../../docs/developers/testing-guide.md#exact-elapsed-cutoffs-use-whole-milliseconds).
+- **When recording coverage can push a heavy calculation past its test's time limit, skip only the
+  time check while coverage is recorded, as `checkOrdinaryTiming`
+  (`packages/shared/src/set-menu-fit.fixtures.ts`) does, or count the work.** Cost: the nightlies of
+  25 November and 17 December 2026 failed on shared's set-menu limits. Nothing guards it.
+  [Receipt](../../docs/developers/ci-and-gates.md#shareds-set-menu-time-limits-are-checked-only-without-coverage).
 - **A test child process that freezes `Date` freezes `performance.now` with it**. Guard: the
   one-time 1.1-second holds in the hour test children, weaker than the rule: those children only.
   [Receipt and paths](../../docs/developers/testing-guide.md#root-receipts-moved-on-2026-10-31).

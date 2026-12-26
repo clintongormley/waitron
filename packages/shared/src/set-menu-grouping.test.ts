@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
 
 import * as shared from "./index.js";
-import { boundTable } from "./set-menu-fit.fixtures.js";
+import { boundTable, checkOrdinaryTiming } from "./set-menu-fit.fixtures.js";
 import type { SetMenuOffer } from "./set-menu-fit.js";
 import type { SetMenuGroupingDish, SetMenuGroupingInput } from "./set-menu-grouping.js";
 import * as placement from "./set-menu-placement.js";
@@ -68,12 +68,6 @@ function group(
 ) {
   expect(typeof shared.groupSetMenus, "shared calculation export").toBe("function");
   return shared.groupSetMenus({ discounts: [], previous: null, ...input });
-}
-
-function checkOrdinaryTiming(check: () => void) {
-  // Coverage instrumentation adds work inside the timed interval.
-  const coverage = Reflect.get(globalThis, "__vitest_worker__")?.config?.coverage?.enabled;
-  if (coverage !== true) check();
 }
 
 it("selects a partly filled menu and charges separately for a dish with an expensive supplement", () => {
