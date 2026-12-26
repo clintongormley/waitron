@@ -127,11 +127,9 @@ describe("the Spanish guide", () => {
 });
 
 describe("the words at the top", () => {
-  it("marks the word securely, and says what the certificate is for", () => {
+  it("keeps the heading plain, and says what the certificate is for", () => {
     const html = renderTrustPage(base);
-    expect(html).toMatch(
-      /<h1>Connect <span class="accent">securely<\/span> to this Waitron box<\/h1>/,
-    );
+    expect(html).toContain("<h1>Connect securely to this Waitron box</h1>");
     expect(html).toContain(
       "You need to install the Waitron secure certificate before entering passwords and sensitive information into this website:",
     );

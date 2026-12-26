@@ -37,13 +37,13 @@ it("underlines only the other languages on the connection page", () =>
 const TOUCH: BrowserContextOptions = { hasTouch: true, isMobile: true };
 const DESKTOP: BrowserContextOptions = { hasTouch: false, isMobile: false };
 
-it("emphasises “securely” in italics in the certificate heading colour", () =>
+it("keeps the entire certificate heading in the page text colour", () =>
   withPage(DESKTOP, base, async (page) => {
     const heading = page.locator("h1");
-    const color = await heading.evaluate((element) => getComputedStyle(element).color);
-    const word = heading.locator(".accent");
-    expect(await word.evaluate((element) => getComputedStyle(element).color)).toBe(color);
-    expect(await word.evaluate((element) => getComputedStyle(element).fontStyle)).toBe("italic");
+    expect(await heading.evaluate((element) => element.childElementCount)).toBe(0);
+    expect(await heading.evaluate((element) => getComputedStyle(element).color)).toBe(
+      await page.locator("body").evaluate((element) => getComputedStyle(element).color),
+    );
   }));
 
 it("identifies the exact Windows certificate to remove", () =>
