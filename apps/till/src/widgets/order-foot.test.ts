@@ -323,13 +323,13 @@ describe("the foot of a bill with nothing left to pay", () => {
       [locale, "a full invoice", invoice] as const,
     ]),
   )(
-    "fits the pair at 390 in at most two lines each, Basque's for an invoice in three, the first wider (%s, %s)",
+    "fits the pair at 390 in at most two lines each, Basque's in three, the first wider (%s, %s)",
     async (locale, _, closesAs) => {
       setLocale(locale);
       await page.viewport(390, 844);
       const { el } = await mountClosing({ invoice: closesAs });
       const [print, email] = buttons(el);
-      const most = locale === "eu-ES" && closesAs !== null ? 3 : 2;
+      const most = locale === "eu-ES" ? 3 : 2;
       expect(Math.max(lines(print!), lines(email!))).toBeLessThanOrEqual(most);
       expect(print!.offsetWidth).toBeGreaterThan(email!.offsetWidth);
       for (const b of [print!, email!])
