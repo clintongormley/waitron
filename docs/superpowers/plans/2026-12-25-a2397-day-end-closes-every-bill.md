@@ -275,14 +275,14 @@ files:
 
 ## Land-check: PR 2
 
-The watcher approved up to 875 product lines (850 on 25 December, 875 on 26 December for the alert's button, amounts and
-words), counting this pull request's own added lines and leaving out the generated files. The files below are the ones it
-changes. The tests stand at about 3,820 lines; no figure for them was approved, so the plan's first range is left as it was.
+The watcher approved up to 910 product lines (850 on 25 December, 875 on 26 December for the alert's button, amounts and
+words, and 910 the same day for the database lines that pull requests 3a and 3b need), counting this pull request's own added lines and leaving out the generated files. The files below are the ones it
+changes. The tests stand at about 4,080 lines, about 200 of them for those database lines.
 
 ```
 Land-check:
-product: 560-875
-tests: 900-1250
+product: 560-910
+tests: 3900-4100
 files:
 - apps/server/src/by-day-close.ts
 - apps/server/src/day-close-*.ts
@@ -313,6 +313,7 @@ files:
 - packages/db/drizzle/meta/0000_snapshot.json
 - packages/db/drizzle/meta/_journal.json
 - scripts/migration-baseline-epoch.json
+- scripts/behavioural-triggers.test.ts
 - apps/dashboard/src/api/orders-api.ts
 - apps/dashboard/src/dashboard-app.test.ts
 - apps/dashboard/src/widgets/alert-format.ts

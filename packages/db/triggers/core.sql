@@ -173,18 +173,37 @@ BEGIN
       OR (old.state = 'received' AND new.state = 'received'
         AND new.applied + new.tip + new.held = old.applied + old.tip + old.held
         AND ((new.tip > old.tip AND new.held = old.held)
-          OR (new.held > old.held AND new.tip = old.tip))
+          OR (new.held > old.held AND (new.tip = old.tip
+            -- A cancelled bill's tip goes back to the guest with the rest of its money.
+            OR (new.tip < old.tip AND new.applied = old.applied
+              AND exists (SELECT 1 FROM order_amendments
+                WHERE working_order_id = old.working_order_id AND kind = 'order_cancelled')
+              AND new.tip >= (SELECT coalesce(sum(tip_amount - kept_tip_amount), 0) FROM refunds
+                  WHERE state IN ('pending', 'completed')
+                    AND (bill_payment_id = old.id OR tender_id IN
+                      (SELECT id FROM tenders WHERE bill_payment_id = old.id)))
+                + (SELECT coalesce(sum(amount), 0) FROM bill_kept_tips
+                  WHERE bill_payment_id = old.id)))))
         AND new.applied + CASE WHEN new.held = old.held THEN new.held ELSE 0 END >= (SELECT coalesce(sum(applied_amount), 0) FROM refunds
           WHERE state IN ('pending', 'completed')
             AND (bill_payment_id = old.id OR tender_id IN
               (SELECT id FROM tenders WHERE bill_payment_id = old.id)))
-        AND NOT exists (SELECT 1 FROM tenders JOIN sales ON sales.id = tenders.sale_id
+        AND (exists (SELECT 1 FROM bill_kept_tips k
+            -- An advance's money becomes a tip only beside the correction that takes it off its receipt.
+            JOIN invoice_corrections c ON c.id = k.invoice_correction_id AND c.state = 'open'
+            JOIN bill_advances a ON a.advance_sale_id = c.original_sale_id
+              AND a.bill_payment_id = k.bill_payment_id
+            WHERE k.bill_payment_id = old.id AND k.amount = new.tip - old.tip
+              -- Each kept tip moves its money once.
+              AND new.tip = (SELECT coalesce(sum(tip_amount), 0) FROM tenders WHERE sale_id = a.advance_sale_id)
+                + (SELECT sum(amount) FROM bill_kept_tips WHERE bill_payment_id = old.id))
+          OR (NOT exists (SELECT 1 FROM tenders JOIN sales ON sales.id = tenders.sale_id
           WHERE tenders.bill_payment_id = old.id AND sales.working_order_id IS NOT old.working_order_id)
         AND exists (SELECT 1 FROM working_orders WHERE id = old.working_order_id
           AND (status IN ('open', 'placed')
             OR (status = 'settled' AND new.tip > old.tip AND old.method IN ('cash', 'card')
               AND exists (SELECT 1 FROM bill_reopenings
-                WHERE working_order_id = old.working_order_id AND closed_at IS NOT NULL))))))
+                WHERE working_order_id = old.working_order_id AND closed_at IS NOT NULL))))))))
     AND (new.remaining_after IS old.remaining_after
       OR (old.state = 'pending' AND new.state = 'received' AND old.method = 'card'))
     AND (new.received_after_row IS old.received_after_row
