@@ -443,6 +443,7 @@ export class CustomerMenuPage extends LitElement {
       history.replaceState(null, "", this.publicMenuPath);
       void this.#closeDetail();
     } else if (basket && this.menu && this.detail?.member.kind === "product") {
+      if (this.#basket?.isEmpty()) return history.back();
       const { text } = guestMenuWords(this.menu.language, this.defaultLanguage);
       void this.#showDetail({ kind: "basket", name: text.yourOrder! });
     } else if (this.detail) void this.#closeDetail(this.detail);
@@ -861,7 +862,7 @@ export class CustomerMenuPage extends LitElement {
     const choices = basket?.detail(
       detail?.member.kind === "product" ? detail.member : undefined,
       this.excluded,
-      (empty) => (empty && fromOrder ? history.go(-2) : this.#returnToMenu(detail!)),
+      () => this.#returnToMenu(detail!),
       this.edit,
     );
     const setChoices = basket?.setDetail(

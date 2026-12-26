@@ -56,6 +56,7 @@ type Dish = Extract<GuestMember, { kind: "product" }>;
 
 export class GuestBasket {
   readonly #counts = new Map<string, DishEntry | SetSelection>();
+  isEmpty = () => !this.#counts.size;
   #nextSet = 0;
   #selection?: SetSelection;
   #draft?: DishDraft;
@@ -252,7 +253,7 @@ export class GuestBasket {
       this.#editing = undefined;
     }
     this.#save();
-    this.refresh(this.#counts.size === 0);
+    this.refresh(this.isEmpty());
   }
 
   #party = new TableParty();
@@ -640,7 +641,7 @@ export class GuestBasket {
     const detail = (
       dish: Dish | undefined,
       excluded: readonly string[],
-      close: (empty?: boolean) => void,
+      close: () => void,
       edit?: DishEdit,
     ) => {
       if (!dish || !orderable(dish) || (!edit && dishSoldOut(dish))) {
@@ -731,7 +732,7 @@ export class GuestBasket {
                     : measured
                       ? removeCut(draft, text, (id) => {
                           this.#set(id, 0);
-                          close(!this.#counts.size);
+                          close();
                         })
                       : counter
                 }
