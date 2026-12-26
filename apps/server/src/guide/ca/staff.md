@@ -393,6 +393,10 @@ tria **No estic treballant** per obrir la caixa sense fitxar l’entrada; aquest
 ús de la caixa. Si inicies la sessió durant un descans, tria **Acaba el descans** per reprendre la feina, o **Ara no** per obrir
 la caixa; aquest inici de sessió compta com a ús de la caixa.
 
+Si en fitxar l’entrada Waitron et pregunta on treballes, tria el teu departament. Tria **Tots dos**
+o **Tots** si treballes a tots els de la llista. Si canvies de departament durant el torn,
+obre **Tu** i tria **Departament**. El canvi compta per al repartiment de propines des d’aquell minut.
+
 Si Waitron té preguntes sobre les teves hores, apareix **Comprova les teves hores** quan tries
 **Fitxa l’entrada**. Tria **És correcte** si la sortida que ha afegit Waitron és correcta, o **Corregeix les meves hores** per
 canviar o afegir una hora. Si Waitron pregunta per una estona en què vas fer servir la caixa fora de les hores fitxades,

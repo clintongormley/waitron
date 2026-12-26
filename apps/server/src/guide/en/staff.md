@@ -384,6 +384,10 @@ choose **I'm not working** to open the till without clocking in; that sign-in do
 using the till. If you sign in during a break, choose **End break** to resume, or **Not now** to open
 the till; that sign-in counts as using the till.
 
+If Waitron asks where you’re working when you clock in, choose your department. Choose **Both**
+or **All** if you’re working in all the departments listed. If you move during your shift, open
+**You** and choose **Department**. Your new choice counts towards tips from that minute.
+
 If Waitron has questions about your times, **Check your times** appears when you choose
 **Clock in**. Choose **That's right** if the clock-out Waitron added is right, or **Fix my hours** to
 change or add a time. If Waitron asks about a time you used the till outside your clocked hours,

@@ -222,6 +222,10 @@ Mentres se edita calquera das dúas semanas, **O meu horario** avisa baixo a dat
 
 Ao iniciar sesión, revisa a quenda se aparece baixo o teu nome. Para comezar a traballar, escolle **Ficha a entrada**. Para abrir o punto de venda sen fichar, escolle **Non estou a traballar**. Neste último caso, o inicio de sesión non conta como uso do punto de venda. Se entras durante un descanso, escolle **Remata o descanso** para retomar o traballo ou **Agora non** para abrir o punto de venda. Nese caso, o inicio de sesión si conta como uso.
 
+Se ao fichar a entrada Waitron che pregunta onde traballas, escolle o teu departamento. Escolle
+**Ambos** ou **Todos** se traballas en todos os da lista. Se cambias de departamento durante a quenda,
+abre **Ti** e escolle **Departamento**. O cambio conta para a repartición das propinas desde ese minuto.
+
 Se Waitron ten preguntas sobre as túas horas, aparece **Comproba as túas horas** ao escoller **Ficha a entrada**. Escolle **Así é** se a saída que engadiu Waitron é correcta ou **Corrixe as miñas horas** para cambiar ou engadir unha hora.
 
 Se Waitron pregunta por un uso do punto de venda fóra da xornada rexistrada ou por unha quenda prevista sen entrada nin saída e non traballabas, escolle **Non estaba a traballar**. A pregunta péchase e as horas quedan como estaban. Se traballabas cando usaches o punto de venda, **Corrixe as miñas horas** mantén esa hora arriba e ofrece só os cambios compatibles con ela. Podes cambiar a entrada ou a saída dunha quenda, rexistrar outra quenda por separado ou engadir unha nun día sen quendas.
