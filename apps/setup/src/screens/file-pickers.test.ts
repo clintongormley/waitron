@@ -4,7 +4,7 @@ import { setLocale, t } from "../i18n/t.js";
 import { chooseFiles } from "@waitron/ui/src/test-helpers.js";
 import type { WtMasterKeyInput } from "@waitron/ui";
 import { MASTER_KEY_FIELD_WORDS } from "@waitron/recovery-pack/src/i18n/master-key-field.js";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, enterBucket } from "../widgets/test-helpers.js";
 import "./cert-screen.js";
 import "./restore-bucket-screen.js";
 import "./live-source-screen.js";
@@ -49,6 +49,7 @@ it.each(["setup-cert-screen", "setup-live-source-screen"])(
 it("shows the bucket recovery pack chooser and its refusal in the setup language", async () => {
   setLocale("en-GB");
   const { el } = await mountWidget<LitElement>("setup-restore-bucket-screen", {});
+  await enterBucket(el);
   setLocale("es-ES");
   await el.updateComplete;
   const key = el.shadowRoot!.querySelector<WtMasterKeyInput>("wt-master-key-input")!;

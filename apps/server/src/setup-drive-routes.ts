@@ -7,12 +7,15 @@ import {
   listHostDriveBackups,
   readingReceived,
   readDriveJson,
+  SETUP_DRIVE_BODY_MAX,
   SETUP_DRIVE_LIST_BODY_MAX,
 } from "./drive-backup-files.js";
+import { readBucketConfig } from "@waitron/stream";
+import { downloadStorageBackup, findStorageBackups } from "./restore-storage.js";
 import type { SetupDeps } from "./setup-api-deps.js";
-import { directError, runRestore } from "./setup-api-errors.js";
+import { directError, runBucketRestore, runRestore } from "./setup-api-errors.js";
 import { assertOwnerTransport, hasOwnerTransport } from "./setup-recovery-preparation-api.js";
-import { asMasterKey, invalidRequest } from "./setup-request-fields.js";
+import { asMasterKey, asObject, asString, invalidRequest } from "./setup-request-fields.js";
 import "./errors.js";
 
 const runDriveList = createErrorBoundary(
@@ -27,13 +30,74 @@ const runDriveList = createErrorBoundary(
   "setup.drive_list_failed",
 );
 
-/** `POST /setup-api/restore/preview` and `POST /setup-api/recovery/drives`. */
 export function mountSetupDriveRoutes(
   app: Hono,
   deps: SetupDeps,
   log: Logger,
   options: { busy(): boolean; setBusy(value: boolean): void },
 ): void {
+  app.post("/setup-api/recovery/storage", (c) =>
+    runBucketRestore(c, log, async () => {
+      c.header("Cache-Control", "no-store");
+      assertOwnerTransport(c);
+      const request = c.req.raw;
+      if (!isJsonRequest(request)) invalidRequest("body");
+      const body = asObject(await readDriveJson(request, SETUP_DRIVE_BODY_MAX), "body");
+      const bucket = readBucketConfig(body.bucket, invalidRequest);
+      return c.json(await findStorageBackups(bucket, request.signal), 200);
+    }),
+  );
+
+  app.post("/setup-api/recovery/storage/download", (c) =>
+    runBucketRestore(c, log, async () => {
+      assertOwnerTransport(c);
+      const recovery = deps.storageRecovery;
+      if (!recovery) throw new AppError("setup.not_ready", {});
+      const request = c.req.raw;
+      if (!isJsonRequest(request)) invalidRequest("body");
+      const body = asObject(await readDriveJson(request, SETUP_DRIVE_BODY_MAX), "body");
+      const bucket = readBucketConfig(body.bucket, invalidRequest);
+      const choice = {
+        prefix: body.prefix === "" ? "" : asString(body.prefix, "prefix"),
+        key: asString(body.key, "key"),
+      };
+      if (options.busy()) throw new AppError("setup.already_provisioning", {});
+      options.setBusy(true);
+      const stop = new AbortController();
+      const signal = AbortSignal.any([request.signal, stop.signal]);
+      let finished: Promise<void>;
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          const send = (value: unknown) => {
+            if (!signal.aborted) controller.enqueue(Buffer.from(JSON.stringify(value) + "\n"));
+          };
+          finished = runBucketRestore(c, log, async () => {
+            const file = await downloadStorageBackup(
+              bucket,
+              choice,
+              recovery.stagingDir,
+              signal,
+              (bytes, total) => send({ bytes, total }),
+            );
+            return c.json({ downloaded: await recovery.keepDownload(file) });
+          })
+            .then(async (answer) => send(await answer.json()))
+            .finally(() => {
+              options.setBusy(false);
+              if (!stop.signal.aborted) controller.close();
+            });
+        },
+        cancel() {
+          stop.abort();
+          return finished;
+        },
+      });
+      return new Response(stream, {
+        headers: { "Cache-Control": "no-store", "Content-Type": "application/x-ndjson" },
+      });
+    }),
+  );
+
   app.post("/setup-api/recovery/drives", (c) =>
     runDriveList(c, log, async () => {
       c.header("Cache-Control", "no-store");

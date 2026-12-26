@@ -1,5 +1,5 @@
 import { LitElement } from "lit";
-import { chooseOption } from "@waitron/ui/src/test-helpers.js";
+
 import { afterEach, expect, it, vi } from "vitest";
 import { SetupApi } from "../api/client.js";
 import { localTime, setLocale } from "../i18n/t.js";
@@ -62,7 +62,7 @@ async function backFromCheckPage(screen: Screen) {
   );
 }
 async function folder(screen: Screen, text = "private-folder") {
-  enterBucket(screen, { ...REVIEWED_BUCKET.bucket, prefix: text });
+  await enterBucket(screen, { ...REVIEWED_BUCKET.bucket, prefix: text });
   await screen.updateComplete;
   await child(screen).updateComplete;
 }
@@ -210,17 +210,6 @@ it("explains when review needs an exact folder and reviews a selected copy", asy
         { status: 409 },
       ),
     )
-    .mockResolvedValueOnce(
-      Response.json(
-        {
-          error: {
-            code: "restore.stream_folder_required",
-            params: { folders: ["restaurant/old-box", "restaurant/other-box"] },
-          },
-        },
-        { status: 409 },
-      ),
-    )
     .mockImplementation(async () => Response.json(restorable));
   const { el } = await mount("bucket", transport);
   click(el);
@@ -239,24 +228,9 @@ it("explains when review needs an exact folder and reviews a selected copy", asy
   setLocale("en-GB");
   await folder(el, "restaurant");
   click(el);
-  const choice = () => el.shadowRoot!.querySelector<HTMLElement>("[data-test=folder-choice]")!;
-  const refusal = () => choice()?.shadowRoot?.querySelector("[data-error]")?.textContent;
-  await vi.waitFor(() => expect(refusal()).toBe("This folder holds several copies."));
-  setLocale("es-ES");
-  await vi.waitFor(() => expect(refusal()).toBe("Esta carpeta contiene varias copias."));
-  setLocale("en-GB");
-  await el.updateComplete;
-  expect(transport).toHaveBeenCalledTimes(2);
+  await vi.waitFor(() => expect(shown(el)).toContain("Amber Hill"));
   expect(JSON.parse(transport.mock.calls[1]![1].body)).toMatchObject({
     bucket: { prefix: "restaurant" },
-  });
-  await chooseOption(choice(), "restaurant/old-box");
-  await el.updateComplete;
-  await child(el).updateComplete;
-  click(el);
-  await vi.waitFor(() => expect(shown(el)).toContain("Amber Hill"));
-  expect(JSON.parse(transport.mock.calls[2]![1].body)).toMatchObject({
-    bucket: { prefix: "restaurant/old-box" },
     masterKey: REVIEWED_BUCKET.masterKey,
   });
 });

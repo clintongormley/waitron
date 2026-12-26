@@ -35,6 +35,7 @@ export const restoreEn = {
   "restore.review.alone_why": "Two invoices could get the same number.",
   "restore.review.alone_missing":
     "Confirm that nobody else is setting up or restoring a box for this business.",
+  "restore.review.newer_live_copy": "The live backup is newer than this backup.",
   "restore.review.live_newer": "The live backup was updated after this file was made.",
   "restore.review.use_live": "Use the live backup instead",
   "restore.review.other_key": "This backup needs another master key",
@@ -51,8 +52,10 @@ export const restoreEn = {
   "restore.backup_file": "Backup file",
   "restore.backup_file_help_label": "Help with backup file",
   "restore.backup_file_help":
-    "The list shows the backup files on USB sticks or drives plugged into this box, and the file you upload. Choose the backup from the box you are recovering. If the backup is in off-box storage, download the file first. A file over 4\u00a0GB needs a USB stick.",
+    "The list shows the backup files on USB sticks or drives plugged into this box, and the file you upload. Choose the backup from the box you are recovering. A file over 4\u00a0GB needs a USB stick.",
   "restore.backup_file_missing": "Choose a backup file.",
+  "restore.backup": "Backup",
+  "restore.show_more": "Show more",
   "restore.drive.look_again": "Look again",
   "restore.drive.none_found":
     "No backup files found on USB sticks or drives plugged into this box.",
@@ -79,6 +82,13 @@ export const restoreEn = {
   "restore.back": "Back",
   "restore.submit": "Restore backup",
 
+  "restore_bucket.find": "Find backups",
+  "restore_bucket.empty": "No backups were found at this location.",
+  "restore_bucket.progress": "Downloading backup: {done} of {size}",
+  "restore_bucket.downloading": "Downloading backup…",
+  "restore_bucket.choose": "Choose a backup.",
+  "restore_bucket.incomplete": "Newer backups may be missing from this list.",
+  "restore_bucket.gone": "The selected backup is no longer available.",
   "restore_bucket.heading": "Restore from my backup location",
   "restore_bucket.field.endpoint": "Storage address",
   "restore_bucket.field.bucket": "Bucket name",
@@ -89,7 +99,6 @@ export const restoreEn = {
   "restore_bucket.show_secret": "Show secret access key",
   "restore_bucket.hide_secret": "Hide secret access key",
   "restore_bucket.endpoint_hint": "For storage other than Amazon S3",
-  "restore_bucket.choose_folder": "This folder holds several copies.",
   "restore_bucket.folder_required":
     "The box could not identify the backup without its exact folder.",
   "restore_bucket.check.bucket": "The backup location details are incomplete or invalid.",
@@ -195,6 +204,7 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore.review.alone_why": "Dos facturas podrían tener el mismo número.",
   "restore.review.alone_missing":
     "Confirma que nadie más está configurando ni restaurando un servidor de esta empresa.",
+  "restore.review.newer_live_copy": "La copia en directo es más reciente que esta copia.",
   "restore.review.live_newer": "La copia en directo se actualizó después de crear este archivo.",
   "restore.review.use_live": "Usar la copia en directo",
   "restore.review.other_key": "Esta copia necesita otra clave maestra",
@@ -212,8 +222,10 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore.backup_file": "Archivo de copia de seguridad",
   "restore.backup_file_help_label": "Ayuda sobre el archivo de copia de seguridad",
   "restore.backup_file_help":
-    "La lista muestra los archivos de copia de seguridad de las memorias USB o discos conectados a este servidor, y el archivo que subas. Elige la copia del servidor que estás recuperando. Si la copia está en el almacenamiento fuera del servidor, descarga antes el archivo. Un archivo de más de 4\u00a0GB necesita una memoria USB.",
+    "La lista muestra los archivos de copia de seguridad de las memorias USB o discos conectados a este servidor, y el archivo que subas. Elige la copia del servidor que estás recuperando. Un archivo de más de 4\u00a0GB necesita una memoria USB.",
   "restore.backup_file_missing": "Elige un archivo de copia de seguridad.",
+  "restore.backup": "Copia de seguridad",
+  "restore.show_more": "Mostrar más",
   "restore.drive.look_again": "Buscar de nuevo",
   "restore.drive.none_found":
     "No se ha encontrado ningún archivo de copia en las memorias USB o discos conectados a este servidor.",
@@ -241,6 +253,13 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore.back": "Volver",
   "restore.submit": "Restaurar la copia",
 
+  "restore_bucket.find": "Buscar copias",
+  "restore_bucket.empty": "No se ha encontrado ninguna copia de seguridad en esta ubicación.",
+  "restore_bucket.progress": "Descargando la copia: {done} de {size}",
+  "restore_bucket.downloading": "Descargando la copia…",
+  "restore_bucket.choose": "Elige una copia de seguridad.",
+  "restore_bucket.incomplete": "Pueden faltar copias más recientes en esta lista.",
+  "restore_bucket.gone": "La copia de seguridad seleccionada ya no está disponible.",
   "restore_bucket.heading": "Restaurar desde mi ubicación de la copia de seguridad",
   "restore_bucket.field.endpoint": "Dirección de almacenamiento",
   "restore_bucket.field.bucket": "Nombre del bucket",
@@ -251,7 +270,6 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.show_secret": "Mostrar clave secreta",
   "restore_bucket.hide_secret": "Ocultar clave secreta",
   "restore_bucket.endpoint_hint": "Para proveedores distintos de Amazon S3",
-  "restore_bucket.choose_folder": "Esta carpeta contiene varias copias.",
   "restore_bucket.folder_required":
     "El servidor no pudo identificar la copia de seguridad sin su carpeta exacta.",
   "restore_bucket.check.bucket":
@@ -358,6 +376,7 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore.review.alone_why": "Dues factures podrien tenir el mateix número.",
   "restore.review.alone_missing":
     "Confirma que ningú més està configurant ni restaurant un servidor d’aquesta empresa.",
+  "restore.review.newer_live_copy": "La còpia en directe és més recent que aquesta còpia.",
   "restore.review.live_newer":
     "La còpia en directe es va actualitzar després de crear aquest fitxer.",
   "restore.review.use_live": "Fes servir la còpia en directe",
@@ -376,8 +395,10 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore.backup_file": "Fitxer de còpia de seguretat",
   "restore.backup_file_help_label": "Ajuda sobre el fitxer de còpia de seguretat",
   "restore.backup_file_help":
-    "La llista mostra les còpies de les memòries USB o les unitats connectades a aquest servidor, i el fitxer que pugis. Tria la còpia del servidor que vols recuperar. Si la còpia és a l’emmagatzematge fora del servidor, baixa abans el fitxer. Un fitxer de més de 4\u00a0GB necessita una memòria USB.",
+    "La llista mostra les còpies de les memòries USB o les unitats connectades a aquest servidor, i el fitxer que pugis. Tria la còpia del servidor que vols recuperar. Un fitxer de més de 4\u00a0GB necessita una memòria USB.",
   "restore.backup_file_missing": "Tria un fitxer de còpia de seguretat.",
+  "restore.backup": "Còpia de seguretat",
+  "restore.show_more": "Mostra’n més",
   "restore.drive.look_again": "Torna a cercar",
   "restore.drive.none_found":
     "No s’ha trobat cap fitxer de còpia de seguretat a les memòries USB o les unitats connectades a aquest servidor.",
@@ -405,6 +426,13 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore.back": "Enrere",
   "restore.submit": "Restaura la còpia",
 
+  "restore_bucket.find": "Cerca còpies",
+  "restore_bucket.empty": "No s’ha trobat cap còpia de seguretat en aquesta ubicació.",
+  "restore_bucket.progress": "S’està baixant la còpia: {done} de {size}",
+  "restore_bucket.downloading": "S’està baixant la còpia…",
+  "restore_bucket.choose": "Tria una còpia de seguretat.",
+  "restore_bucket.incomplete": "En aquesta llista hi poden faltar còpies més recents.",
+  "restore_bucket.gone": "La còpia de seguretat seleccionada ja no està disponible.",
   "restore_bucket.heading": "Restaura des de la meva ubicació de la còpia de seguretat",
   "restore_bucket.field.endpoint": "Adreça d’emmagatzematge",
   "restore_bucket.field.bucket": "Nom del contenidor",
@@ -415,7 +443,6 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.show_secret": "Mostra la clau secreta",
   "restore_bucket.hide_secret": "Amaga la clau secreta",
   "restore_bucket.endpoint_hint": "Per a serveis diferents d’Amazon S3",
-  "restore_bucket.choose_folder": "Aquesta carpeta conté diverses còpies.",
   "restore_bucket.folder_required":
     "El servidor no ha pogut identificar la còpia de seguretat sense la seva carpeta exacta.",
   "restore_bucket.check.bucket":
@@ -487,6 +514,7 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
 };
 
 export const restoreValencia = {
+  "restore_bucket.incomplete": "En esta llista hi poden faltar còpies més recents.",
   "restore.facts.missing": "Les vendes i els canvis posteriors al {time} no estan en esta còpia.",
   "restore.facts.keep":
     "Potser l’AEAT tampoc no té estes vendes. Conserva els tiquets en paper i els diners del calaix.",
@@ -497,7 +525,7 @@ export const restoreValencia = {
   "restore.preview_no_master_key": "Esta còpia no conté cap clau mestra.",
   "restore.replace_warning": "La restauració substituïx la base de dades que ja hi ha al servidor.",
   "restore.backup_file_help":
-    "La llista mostra les còpies de les memòries USB o les unitats connectades a este servidor, i el fitxer que puges. Tria la còpia del servidor que vols recuperar. Si la còpia és a l’emmagatzematge fora del servidor, baixa abans el fitxer. Un fitxer de més de 4\u00a0GB necessita una memòria USB.",
+    "La llista mostra les còpies de les memòries USB o les unitats connectades a este servidor, i el fitxer que puges. Tria la còpia del servidor que vols recuperar. Un fitxer de més de 4\u00a0GB necessita una memòria USB.",
   "restore.drive.none_found":
     "No s’ha trobat cap fitxer de còpia de seguretat a les memòries USB o les unitats connectades a este servidor.",
   "restore.drive.none_found_spare":
@@ -507,9 +535,10 @@ export const restoreValencia = {
   "restore.master_key_missing": "Introduïx la clau mestra.",
   "restore.acknowledge_help":
     "Un servidor encara en funcionament pot tindre dades més recents que la còpia.",
-  "restore_bucket.choose_folder": "Esta carpeta conté diverses còpies.",
   "restore_bucket.folder_required":
     "El servidor no ha pogut identificar la còpia de seguretat sense la seua carpeta exacta.",
+  "restore_bucket.find": "Cerca còpies",
+  "restore_bucket.empty": "No s’ha trobat cap còpia de seguretat en esta ubicació.",
   "restore_bucket.heading": "Restaura des de la meua ubicació de la còpia de seguretat",
   "cloud_restore.enter_code": "Introduïx este codi en el compte de Waitron Cloud:",
   "cloud_restore.open_cloud": "Obri Waitron Cloud",
@@ -530,6 +559,7 @@ export const restoreValencia = {
   "restore.review.alone": "Ningú més està configurant ni restaurant un servidor d’esta empresa.",
   "restore.review.alone_missing":
     "Confirma que ningú més està configurant ni restaurant un servidor d’esta empresa.",
+  "restore.review.newer_live_copy": "La còpia en directe és més recent que esta còpia.",
   "restore.review.live_newer":
     "La còpia en directe es va actualitzar després de crear este fitxer.",
   "restore.review.other_key": "Esta còpia necessita una altra clau mestra",

@@ -42,6 +42,7 @@ export const restoreEu: Record<keyof typeof restoreEn, string> = {
   "restore.review.alone_why": "Bi fakturak zenbaki bera jaso lezakete.",
   "restore.review.alone_missing":
     "Berretsi beste inor ez dela ari enpresa honetarako Waitron zerbitzari bat konfiguratzen edo leheneratzen.",
+  "restore.review.newer_live_copy": "Zuzeneko kopia hau baino berriagoa da.",
   "restore.review.live_newer": "Zuzeneko kopia fitxategi hau sortu ondoren eguneratu zen.",
   "restore.review.use_live": "Erabili zuzeneko kopia honen ordez",
   "restore.review.other_key": "Kopia honek beste gako nagusi bat behar du",
@@ -55,10 +56,19 @@ export const restoreEu: Record<keyof typeof restoreEn, string> = {
   "restore.heading": "Leheneratu segurtasun-kopia batetik",
   "restore.replace_warning": "Leheneratzean, Waitron zerbitzari honetako datu-basea ordeztuko da.",
   "restore.cloud_restore": "Leheneratu Waitron Cloudetik",
+  "restore.backup": "Segurtasun-kopia",
+  "restore.show_more": "Erakutsi gehiago",
+  "restore_bucket.find": "Bilatu segurtasun-kopiak",
+  "restore_bucket.empty": "Ez da segurtasun-kopiarik aurkitu kokaleku honetan.",
+  "restore_bucket.progress": "Segurtasun-kopia deskargatzen: {done} / {size}",
+  "restore_bucket.downloading": "Segurtasun-kopia deskargatzen…",
+  "restore_bucket.choose": "Aukeratu segurtasun-kopia bat.",
+  "restore_bucket.incomplete": "Baliteke zerrenda honetan kopia berriagoak falta izatea.",
+  "restore_bucket.gone": "Aukeratutako segurtasun-kopia jada ez dago erabilgarri.",
   "restore.backup_file": "Segurtasun-kopiaren fitxategia",
   "restore.backup_file_help_label": "Segurtasun-kopiaren fitxategiari buruzko laguntza",
   "restore.backup_file_help":
-    "Zerrendan Waitron zerbitzari honetara konektatutako USB memorietako edo diskoetako segurtasun-kopiak eta igotzen duzun fitxategia ageri dira. Aukeratu berreskuratzen ari zaren Waitron zerbitzariaren kopia. Kopia kanpoko biltegian badago, deskargatu fitxategia lehenik. 4\u00a0GB baino gehiagoko fitxategietarako USB memoria behar da.",
+    "Zerrendan Waitron zerbitzari honetara konektatutako USB memorietako edo diskoetako segurtasun-kopiak eta igotzen duzun fitxategia ageri dira. Aukeratu berreskuratzen ari zaren Waitron zerbitzariaren kopia. 4\u00a0GB baino gehiagoko fitxategietarako USB memoria behar da.",
   "restore.backup_file_missing": "Aukeratu segurtasun-kopiaren fitxategi bat.",
   "restore.drive.look_again": "Bilatu berriro",
   "restore.upload.action": "Igo fitxategi bat",
@@ -96,7 +106,6 @@ export const restoreEu: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.show_secret": "Erakutsi sarbide-gako sekretua",
   "restore_bucket.hide_secret": "Ezkutatu sarbide-gako sekretua",
   "restore_bucket.endpoint_hint": "Amazon S3 ez den beste biltegi baterako",
-  "restore_bucket.choose_folder": "Karpeta honetan hainbat kopia daude.",
   "restore_bucket.folder_required":
     "Waitron zerbitzariak ezin izan du segurtasun-kopia identifikatu karpeta zehatza jakin gabe.",
   "restore_bucket.check.bucket":

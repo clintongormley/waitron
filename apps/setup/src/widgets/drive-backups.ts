@@ -5,7 +5,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import { baseStyles, uniqueId } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
-import { formatBytes } from "@waitron/shared";
+import { formatBytes, shortNodeId } from "@waitron/shared";
 import {
   type BackupFileChoice,
   type DriveBackupFile,
@@ -14,6 +14,7 @@ import {
   sameBackupFile,
   uploadedId,
 } from "../api/client.js";
+import type { StorageBackup } from "../api/restore-storage.js";
 import { backupChoiceStyles, errorStyles } from "../form-styles.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -42,6 +43,8 @@ function location(file: DriveFileChoice): string {
   const folder = file.path.split("/").slice(0, -1).join("/");
   return folder === "" ? file.drive : `${file.drive}/${folder}`;
 }
+
+const pageSize = 5;
 
 interface Row {
   choice: BackupFileChoice;
@@ -86,6 +89,10 @@ export class SetupDriveBackups extends LitElement {
       fieldset:focus-visible {
         outline: var(--wt-focus-ring);
         outline-offset: var(--wt-focus-offset);
+      }
+      .more {
+        display: block;
+        margin-block-end: var(--wt-space-2);
       }
       .required {
         color: var(--wt-color-danger);
@@ -138,6 +145,11 @@ export class SetupDriveBackups extends LitElement {
    * list drops the read, after which its outcome changes nothing here.
    */
   @property({ attribute: false }) list?: (signal: AbortSignal) => Promise<DriveBackupList>;
+  @property({ attribute: false }) storage?: {
+    backups: readonly StorageBackup[];
+    selected?: StorageBackup;
+    choose: (backup: StorageBackup) => void;
+  };
   @property({ attribute: false }) file?: BackupFileChoice;
   /** Offers Upload a file; without it, as on the switch, the list is the drives' alone. */
   @property({ attribute: false }) uploads?: BackupUploads;
@@ -153,6 +165,7 @@ export class SetupDriveBackups extends LitElement {
   /** A sentence about the list that marks nothing invalid. */
   @property() notice = "";
 
+  #limit = pageSize;
   @state() private rows?: Row[];
   @state() private looking = false;
   @state() private refusal?: unknown;
@@ -204,6 +217,7 @@ export class SetupDriveBackups extends LitElement {
   }
 
   protected override firstUpdated(): void {
+    if (this.storage) return;
     if (this.disabled) this.#firstWaiting = true;
     else void this.#look(true);
   }
@@ -273,34 +287,59 @@ export class SetupDriveBackups extends LitElement {
     return t(key ?? "restore.drive.load_failed");
   }
 
-  #row({ choice, name, size, takenAt, where }: Row): TemplateResult {
-    const uploaded = uploadedId(choice) !== undefined;
-    const when = takenAt === undefined ? undefined : (localTime(takenAt) ?? takenAt);
-    const bytes = formatBytes(size, currentLocale());
-    const under = uploaded ? t("restore.upload.uploaded") : where;
+  #checked(row: Row | StorageBackup): boolean {
+    return "choice" in row ? sameBackupFile(this.file, row.choice) : this.storage?.selected === row;
+  }
+
+  #row(row: Row | StorageBackup, showBox: boolean): TemplateResult {
+    const { takenAt } = row;
+    const name = "name" in row ? row.name : undefined;
+    const uploaded = "choice" in row && uploadedId(row.choice) !== undefined;
+    const when =
+      takenAt === null
+        ? t("restore.facts.date_unknown")
+        : takenAt === undefined
+          ? undefined
+          : (localTime(takenAt) ?? takenAt);
+    const bytes = "size" in row ? formatBytes(row.size, currentLocale()) : undefined;
+    const under =
+      "choice" in row
+        ? uploaded
+          ? t("restore.upload.uploaded")
+          : row.where
+        : [
+            row.kind === "live" && t("restore.facts.live_backup"),
+            showBox && `${t("restore.preview_node")} ${shortNodeId(row.nodeId)}`,
+          ]
+            .filter(Boolean)
+            .join(" · ") || undefined;
     return html`<li>
-      <label data-test="drive-file" title=${name}>
+      <label data-test="drive-file" title=${name ?? nothing}>
         <input
           type="radio"
           name="drive-file"
           aria-label=${[name, under, when, bytes].filter((part) => part !== undefined).join(", ")}
           ?required=${this.required}
           ?disabled=${this.disabled}
-          .checked=${live(sameBackupFile(this.file, choice))}
+          .checked=${live(this.#checked(row))}
           @change=${() => {
-            this.#upload.dropRefusal();
-            this.#choose(choice, false);
+            if ("choice" in row) {
+              this.#upload.dropRefusal();
+              this.#choose(row.choice, false);
+            } else this.storage!.choose(row);
           }}
         />
         <span class="first">
           ${
-            when === undefined
-              ? html`<span data-test="name">${name}</span>`
-              : html`<time datetime=${takenAt!}>${when}</time>`
+            takenAt === null
+              ? html`<span>${when}</span>`
+              : when === undefined
+                ? html`<span data-test="name">${name}</span>`
+                : html`<time datetime=${takenAt!}>${when}</time>`
           }
-          <span data-test="size">${bytes}</span>
+          ${bytes === undefined ? nothing : html`<span data-test="size">${bytes}</span>`}
         </span>
-        ${when === undefined ? nothing : html`<span class="name" data-test="name">${name}</span>`}
+        ${name === undefined || when === undefined ? nothing : html`<span class="name" data-test="name">${name}</span>`}
         ${
           under === undefined
             ? nothing
@@ -314,10 +353,14 @@ export class SetupDriveBackups extends LitElement {
 
   override render(): TemplateResult {
     const uploaded = this.#upload.file;
-    const rows: Row[] = [
+    const showBox = new Set(this.storage?.backups.map((b) => b.nodeId)).size > 1;
+    const rows = this.storage?.backups ?? [
       ...(uploaded === null ? [] : [{ ...uploaded, choice: { uploaded: uploaded.id } }]),
       ...(this.rows ?? []),
     ];
+    const selected = rows.findIndex((row) => this.#checked(row));
+    this.#limit = Math.max(this.#limit, Math.ceil((selected + 1) / pageSize) * pageSize);
+    const visible = this.spare ? rows.length : this.#limit;
     return html`<fieldset
       class="backup-choices"
       tabindex="-1"
@@ -325,7 +368,7 @@ export class SetupDriveBackups extends LitElement {
       aria-describedby=${this.error === "" ? nothing : this.#errorId}
     >
       <legend data-test="label">
-        <span>${t("restore.backup_file")}</span>${
+        <span>${t(this.storage ? "restore.backup" : "restore.backup_file")}</span>${
           this.required
             ? html`<span class="required" data-required aria-hidden="true">*</span>`
             : nothing
@@ -338,8 +381,28 @@ export class SetupDriveBackups extends LitElement {
               data-test=${this.looking ? "looking" : nothing}
               aria-busy=${String(this.looking)}
             >
-              ${rows.map((row) => this.#row(row))}
+              ${rows.slice(0, visible).map((row) => this.#row(row, showBox))}
             </ul>`
+      }
+      ${
+        rows.length > visible
+          ? html`<wt-button
+              class="more"
+              data-test="show-more"
+              variant="ghost"
+              size="sm"
+              ?disabled=${this.disabled}
+              @click=${async () => {
+                this.#limit = visible + pageSize;
+                this.requestUpdate();
+                await this.updateComplete;
+                this.renderRoot
+                  .querySelectorAll<HTMLInputElement>("input[type=radio]")
+                  [visible]?.focus();
+              }}
+              >${t("restore.show_more")}</wt-button
+            >`
+          : nothing
       }
       ${
         this.looking
@@ -370,22 +433,26 @@ export class SetupDriveBackups extends LitElement {
           ? nothing
           : html`<p class="error" role="alert" data-test="notice">${this.notice}</p>`
       }
-      ${this.#upload.lines()}
-      <div class="actions">
-        <wt-button
-          variant="secondary"
-          data-test="look-again"
-          ?disabled=${this.disabled}
-          ?loading=${this.looking}
-          @click=${() => {
-            if (this.looking || this.disabled) return;
-            this.#upload.dropRefusal();
-            void this.#look(false);
-          }}
-          >${t("restore.drive.look_again")}</wt-button
-        >
-        ${this.#upload.button(this.disabled || this.reviewing)}
-      </div>
+      ${
+        this.storage
+          ? nothing
+          : html`${this.#upload.lines()}
+              <div class="actions">
+                <wt-button
+                  variant="secondary"
+                  data-test="look-again"
+                  ?disabled=${this.disabled}
+                  ?loading=${this.looking}
+                  @click=${() => {
+                    if (this.looking || this.disabled) return;
+                    this.#upload.dropRefusal();
+                    void this.#look(false);
+                  }}
+                  >${t("restore.drive.look_again")}</wt-button
+                >
+                ${this.#upload.button(this.disabled || this.reviewing)}
+              </div>`
+      }
     </fieldset>`;
   }
 }

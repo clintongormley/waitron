@@ -362,7 +362,10 @@ function messageUnder(screen: HTMLElement, name: string): string | null {
 }
 
 /** A shared field marks its own control inside its shadow root. */
-async function expectBucketSharedFieldsUnmarked(screen: HTMLElement): Promise<void> {
+async function expectBucketSharedFieldsUnmarked(screen: SetupRestoreBucketScreen): Promise<void> {
+  expect(screen.shadowRoot!.querySelector("wt-master-key-input")!.error).toBe("");
+  screen.shadowRoot!.querySelector<HTMLElement>("[data-test=back]")!.click();
+  await screen.updateComplete;
   for (const [field, control] of [["prefix", "input"]] as const) {
     const box = screen.shadowRoot!.querySelector<
       HTMLElement & { error: string; invalid: boolean; updateComplete: Promise<unknown> }
@@ -4345,6 +4348,8 @@ describe("restore from my bucket", () => {
       oldBoxGone: true,
       venueConfirmed: null,
     });
+    screen.shadowRoot!.querySelector<HTMLElement>("[data-test=back]")!.click();
+    await screen.updateComplete;
     expect(screen.shadowRoot!.querySelector<HTMLInputElement>("[data-test=prefix]")!.value).toBe(
       REVIEWED_BUCKET.bucket.prefix,
     );
@@ -4378,11 +4383,6 @@ describe("restore from my bucket", () => {
   };
   it.each([
     ["restore.stream_pointer_missing", undefined, "No copy was found at this location."],
-    [
-      "restore.stream_only_backup_files",
-      undefined,
-      "This location holds backup files, not a continuous copy.",
-    ],
     ["restore.manifest_invalid", undefined, shellEn["shell.restore.manifest_invalid"]],
     ["box_host.unavailable", undefined, shellEn["shell.disk_master_key.unavailable"]],
     [
@@ -4475,7 +4475,9 @@ describe("restore from my bucket", () => {
     } else {
       expect(messageUnder(screen, field)).toBe(message);
       expect(await bottomOf(screen)).toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);
-      const button = screen.shadowRoot!.querySelector("[data-test=review]") as HTMLElement & {
+      const button = screen.shadowRoot!.querySelector(
+        field === "prefix" ? "[data-test=find]" : "[data-test=review]",
+      ) as HTMLElement & {
         disabled: boolean;
       };
       expect(button.disabled).toBe(false);
@@ -6646,7 +6648,7 @@ describe("a recovery request refused because another setup holds the server", ()
     if (source === "archive") {
       host.file = driveChoice(DRIVE_BACKUP);
       host.masterKey = "archive password";
-    } else if (source === "bucket") enterBucket(host);
+    } else if (source === "bucket") await enterBucket(host);
     else await typeMasterKey(host, MASTER_KEY);
     await (host as unknown as LitElement).updateComplete;
     const copy = host.shadowRoot!.querySelector<LitElement>("setup-recovery-copy")!;

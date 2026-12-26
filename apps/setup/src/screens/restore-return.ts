@@ -74,7 +74,7 @@ export class RestoreReturn implements ReactiveController {
     return refusal && refusal !== shown ? refusal : null;
   }
 
-  #fillKey(): void {
+  fillKey(): void {
     const masterKey = this.#options.masterKey();
     this.#host
       .shadowRoot!.querySelector<WtMasterKeyInput>("wt-master-key-input")
@@ -86,7 +86,7 @@ export class RestoreReturn implements ReactiveController {
     const arrived = this.#arrived;
     this.#drawn = this.preview;
     this.#arrived = false;
-    if (arrived || back) this.#fillKey();
+    if (arrived || back) this.fillKey();
     if (back) void this.#focusBack();
     if (arrived && this.#returned) void this.#reviewAgain();
   }

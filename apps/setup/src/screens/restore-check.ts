@@ -134,6 +134,7 @@ export class SetupRestoreCheck extends LitElement {
   ];
 
   @property({ attribute: false }) preview?: RecoveryBackupPreview;
+  @property({ type: Boolean }) fromStorage = false;
   @property() source: RestoreCheckSource = "file";
   /** The master key the backup was opened with on the page before. */
   @property({ attribute: false }) masterKey = "";
@@ -512,7 +513,8 @@ export class SetupRestoreCheck extends LitElement {
   #redLine(answer: string): string {
     const questioned = this.#askingOldBox || this.preview?.successorNodeId !== undefined;
     if (this.#liveBackup === undefined || questioned) return answer;
-    return answer !== "" && !this.answeredSince ? answer : t("restore.review.live_newer");
+    if (answer && !this.answeredSince) return answer;
+    return t(this.fromStorage ? "restore.review.newer_live_copy" : "restore.review.live_newer");
   }
 
   #facts(preview: RecoveryBackupPreview, checkPage: boolean): TemplateResult {

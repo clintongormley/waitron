@@ -47,11 +47,19 @@ export type ReceiveArchive = (
 export async function receiveSetupArchive(
   request: Pick<Request, "headers" | "body" | "signal">,
   stagingDir: string,
-  options: ArchiveUploadOptions = {},
+  options: ArchiveUploadOptions & {
+    storage?: { size: number; progress(bytes: number, total: number): void };
+  } = {},
 ): Promise<ArchiveUpload> {
-  const max = options.maxBytes ?? MAX_ARCHIVE_UPLOAD_BYTES;
+  const { storage } = options;
+  const max = storage?.size ?? options.maxBytes ?? MAX_ARCHIVE_UPLOAD_BYTES;
   const declared = Number(request.headers.get("content-length"));
-  const oversize = () => (options.oversizeIsInvalid ? invalid() : capacity());
+  const oversize = () =>
+    storage
+      ? new AppError("restore.copy_changed", {})
+      : options.oversizeIsInvalid
+        ? invalid()
+        : capacity();
   if (declared > max) {
     await request.body?.cancel();
     throw oversize();
@@ -71,19 +79,25 @@ export async function receiveSetupArchive(
       transform(chunk: Buffer, _encoding, done) {
         byteLength += chunk.length;
         if (byteLength > max) return done(oversize());
-        freeBytes(dir!).then((free) => {
-          if (
-            free === null ||
-            free - chunk.length < (options.reserveBytes ?? START_FREE_SPACE_FLOOR)
-          )
-            done(capacity());
-          else done(null, chunk);
-        }, done);
+        freeBytes(dir!)
+          .then((free) => {
+            if (
+              free === null ||
+              free - chunk.length < (options.reserveBytes ?? START_FREE_SPACE_FLOOR)
+            )
+              done(capacity());
+            else {
+              storage?.progress(byteLength, storage.size);
+              done(null, chunk);
+            }
+          })
+          .catch(done);
       },
     });
     await pipeline(input, bound, createWriteStream(artifactPath, { flags: "wx", mode: 0o600 }), {
       signal: request.signal,
     });
+    if (storage && byteLength !== storage.size) throw new AppError("restore.copy_changed", {});
     if (byteLength === 0) throw invalid();
     request.signal.throwIfAborted();
     return { artifactPath, byteLength, fields: new Map(), dispose };

@@ -112,8 +112,8 @@ Apaga el servidor anterior y coordínate con los otros locales: solo una persona
 
 En un servidor nuevo no hace falta instalar su certificado: acepta el aviso del navegador
 y elige **Unirse o recuperar** en la primera pantalla. En «Unirse a un restaurante existente o
-recuperarlo», elige **Restaurar desde mi ubicación de la copia de seguridad** para la copia continua en tu
-propio almacenamiento, o **Restaurar desde una copia de seguridad** para un archivo de copia. Para una copia de Waitron Cloud, elige **Restaurar desde una copia
+recuperarlo», elige **Restaurar desde mi ubicación de la copia de seguridad** para una copia programada o la copia continua en tu
+propio almacenamiento, o **Restaurar desde una copia de seguridad** para un archivo local. Para una copia de Waitron Cloud, elige **Restaurar desde una copia
 de seguridad** y después **Restaurar desde Waitron Cloud**.
 
 **Añadir un nodo réplica**: este servidor se une al principal y guarda una copia de los datos del
@@ -125,20 +125,15 @@ restauración.
 Para un archivo de copia, elige **Subir un archivo** y busca el archivo en el móvil u ordenador que
 estás usando. No cierres la página hasta que el archivo aparezca como **Subido**, el primero de la
 lista de **Archivo de copia de seguridad**. También puedes conectar al servidor una memoria USB o un
-disco que contenga el archivo, pulsar **Buscar de nuevo** y elegirlo en la misma lista. Un archivo
+disco que contenga el archivo, pulsar **Buscar de nuevo** y elegirlo en la misma lista. Un archivo local
 de más de 4 GB necesita una memoria USB o un disco. Después, escribe la clave maestra del archivo en
 **Clave maestra** o elige el paquete de recuperación que la contiene.
 
-Si tienes una copia programada en el almacenamiento fuera del servidor, entra en la cuenta de tu
-proveedor desde el móvil u ordenador que estás usando. Abre la carpeta que elegiste para las copias
-programadas y descarga el archivo más reciente cuyo nombre empiece por `waitron-` y termine en
-`.backup.enc`. Después, elige **Subir un archivo** para enviarlo al servidor.
-
-Para tu ubicación de la copia de seguridad, introduce el nombre del bucket, la región, la carpeta y las dos claves de acceso que te indica
-el proveedor. Introduce la dirección de almacenamiento si usas un proveedor distinto de Amazon S3.
-Introduce la **Clave maestra** de la copia o elige su paquete de recuperación. Si la carpeta que indicas no tiene ninguna copia, al revisarla
-se buscan copias en las carpetas que contiene directamente. Si aparecen varias copias, elige la carpeta que
-usaba el servidor anterior y vuelve a revisar la copia.
+Para una copia en tu propio almacenamiento, introduce el **Nombre del bucket**, la región, la carpeta
+y las dos claves de acceso. Si usas un proveedor distinto de Amazon S3, introduce también la dirección
+de almacenamiento. Elige **Buscar copias**. Comprueba la fecha y, si hay copias de varios servidores,
+el número del servidor. Elige la copia e introduce su **Clave maestra** o selecciona su paquete de
+recuperación. Mantén la página abierta mientras el servidor descarga el archivo.
 
 Para Waitron Cloud, elige **Iniciar la recuperación desde Cloud**, introduce el código que
 muestra la página en tu cuenta de Waitron Cloud (**Abrir Waitron Cloud**) y aprueba allí la

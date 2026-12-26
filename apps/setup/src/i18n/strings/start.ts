@@ -66,7 +66,7 @@ export const startEn = {
   "role.restore.heading": "Restore from backup",
   "role.restore.copy": "A backup file, or a copy in Waitron Cloud.",
   "role.bucket.heading": "Restore from my backup location",
-  "role.bucket.copy": "The continuous copy in your own storage.",
+  "role.bucket.copy": "The backups in your own storage.",
   "role.back": "Back",
 
   "connect.heading": "Join the main box",
@@ -283,7 +283,7 @@ export const startEs: Record<keyof typeof startEn, string> = {
   "role.restore.heading": "Restaurar desde una copia de seguridad",
   "role.restore.copy": "Un archivo de copia o una copia de Waitron Cloud.",
   "role.bucket.heading": "Restaurar desde mi ubicación de la copia de seguridad",
-  "role.bucket.copy": "La copia continua de tu propio almacenamiento.",
+  "role.bucket.copy": "Las copias de seguridad de tu propio almacenamiento.",
   "role.back": "Volver",
 
   "connect.heading": "Unirse al servidor principal",
@@ -508,7 +508,7 @@ export const startCa: Record<keyof typeof startEn, string> = {
   "role.restore.heading": "Restaura des d’una còpia de seguretat",
   "role.restore.copy": "Un fitxer de còpia de seguretat o una còpia de Waitron Cloud.",
   "role.bucket.heading": "Restaura des de la meva ubicació de la còpia de seguretat",
-  "role.bucket.copy": "La còpia contínua del teu emmagatzematge.",
+  "role.bucket.copy": "Les còpies de seguretat del teu emmagatzematge.",
   "role.back": "Enrere",
 
   "connect.heading": "Uneix-te al servidor principal",

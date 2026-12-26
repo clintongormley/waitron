@@ -1,5 +1,7 @@
 import type {
   BucketRestoreBody,
+  SetupApi,
+  RecoveryBucket,
   BackupFileChoice,
   RecoveryRestoreCredentials,
 } from "./api/client.js";
@@ -79,16 +81,52 @@ export interface RestoreRequestDetail extends RecoveryRestoreCredentials {
  */
 export type KeptRestoreRequest = Kept<RestoreRequestDetail>;
 
+export function withoutRecoveryCredentials<T extends RecoveryRestoreCredentials>(
+  request: T,
+): Omit<T, keyof RecoveryRestoreCredentials> {
+  const kept: Partial<T> = { ...request };
+  delete kept.nodeRecoverySecret;
+  delete kept.recoveryOperation;
+  delete kept.recoveryContext;
+  return kept as Omit<T, keyof RecoveryRestoreCredentials>;
+}
+
+export function recoveryCredentials({
+  recoveryOperation,
+  nodeRecoverySecret,
+  recoveryContext,
+}: RecoveryRestoreCredentials): RecoveryRestoreCredentials {
+  return {
+    recoveryOperation,
+    nodeRecoverySecret,
+    ...(recoveryContext === undefined ? {} : { recoveryContext }),
+  };
+}
+
 type Kept<T extends RecoveryRestoreCredentials & { selectedSourceId: string }> = Omit<
   T,
   keyof RecoveryRestoreCredentials | "selectedSourceId"
 > &
   Partial<Pick<T, "selectedSourceId">>;
 
-export function dispatchRestoreRequested(el: EventTarget, request: RestoreRequestDetail): void {
+export interface StorageSelection {
+  bucket: RecoveryBucket;
+  results: Awaited<ReturnType<SetupApi["findStorageBackups"]>>;
+  previous?: StorageSelection["results"];
+}
+export interface RestoreRequested {
+  request: RestoreRequestDetail;
+  storage?: StorageSelection;
+}
+
+export function dispatchRestoreRequested(
+  el: EventTarget,
+  request: RestoreRequestDetail,
+  storage?: StorageSelection,
+): void {
   el.dispatchEvent(
-    new CustomEvent("restore-requested", {
-      detail: { request },
+    new CustomEvent<RestoreRequested>("restore-requested", {
+      detail: { request, ...(storage && { storage }) },
       bubbles: true,
       composed: true,
     }),
@@ -98,10 +136,13 @@ export function dispatchRestoreRequested(el: EventTarget, request: RestoreReques
 export type BucketRestoreRequestDetail = BucketRestoreBody;
 
 /** Kept only in page memory. The separate proof for authorising placement is entered again. */
-export type KeptBucketRestoreRequest = Kept<BucketRestoreRequestDetail>;
+export type KeptBucketRestoreRequest = Kept<BucketRestoreRequestDetail> & {
+  storage?: StorageSelection;
+};
 
 export interface BucketRestoreRequested {
   request: BucketRestoreRequestDetail;
+  storage?: StorageSelection;
   /** What Review was refused for, when `request.oldBoxGone` answers it. Never sent to the box. */
   answered?: OldBoxLive;
 }
@@ -110,10 +151,15 @@ export function dispatchBucketRestoreRequested(
   el: EventTarget,
   request: BucketRestoreRequestDetail,
   answered?: OldBoxLive,
+  storage?: StorageSelection,
 ): void {
   el.dispatchEvent(
     new CustomEvent<BucketRestoreRequested>("bucket-restore-requested", {
-      detail: { request, ...(answered === undefined ? {} : { answered }) },
+      detail: {
+        request,
+        ...(storage && { storage }),
+        ...(answered === undefined ? {} : { answered }),
+      },
       bubbles: true,
       composed: true,
     }),

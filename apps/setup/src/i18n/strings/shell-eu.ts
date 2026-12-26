@@ -129,8 +129,6 @@ export const shellEu: Record<keyof typeof shellEn, string> = {
   "shell.remote.copy_changed": "Segurtasun-kopia aldatu egin da berrikusi duzunetik.",
   "shell.bucket.key_or_access": "Segurtasun-kopiaren kokalekuak ez du kopia hau onartu.",
   "shell.bucket.pointer_missing": "Ez da kopiarik aurkitu kokaleku honetan.",
-  "shell.bucket.only_backup_files":
-    "Kokaleku honetan segurtasun-kopien fitxategiak daude, baina ez dago etengabeko kopiarik.",
   "shell.bucket.pointer_unverified": "Ezin izan da kopiaren sinadura egiaztatu.",
   "shell.bucket.venue_unconfirmed":
     "Segurtasun-kopiaren kokalekuko kopiak ez du enpresaren IFZrik adierazten. Ezin da berretsi edo leheneratu.",

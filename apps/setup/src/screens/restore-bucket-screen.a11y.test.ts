@@ -42,7 +42,7 @@ describe.each(["light", "dark"] as const)(
         {},
         theme,
       );
-      el.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")!.click();
+      el.shadowRoot!.querySelector<HTMLElement>("[data-test=find]")!.click();
       await el.updateComplete;
       expect(await bottomOf(el)).toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);
       await expectNoA11yViolations(host);
@@ -64,7 +64,7 @@ describe.each(["light", "dark"] as const)(
           { api },
           theme,
         );
-        enterBucket(el);
+        await enterBucket(el);
         await el.updateComplete;
         const review = () => el.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")!;
         review().click();
@@ -113,7 +113,7 @@ describe.each(["light", "dark"] as const)(
           { api: fakeFileRestoreApi({ preview: checkPreview(overrides) }).api },
           theme,
         );
-        enterBucket(el);
+        await enterBucket(el);
         await el.updateComplete;
         el.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")!.click();
         const copy = el.shadowRoot!.querySelector("setup-recovery-copy")!;

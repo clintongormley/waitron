@@ -1,6 +1,17 @@
+import { stageRestoreRequest } from "./restore-request.js";
+import { attachmentPath } from "./restore-flow.js";
+import { createSetupRecoveryPreparation } from "./recovery-preparation.js";
+import { Readable } from "node:stream";
+import { downloadStorageBackup } from "./restore-storage.js";
+
+import { AppError } from "@waitron/shared";
+import * as stream from "@waitron/stream";
+import { createMemoryObjectStore } from "@waitron/stream/testing/memory-store.js";
+import { BACKUP_NODE_ID } from "./testing/backup-node.js";
+import { backupArchiveKey } from "./backup-keys.js";
 import { Socket } from "node:net";
 import { TLSSocket } from "node:tls";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, readFile, readdir, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createFirstSetupCoordinator } from "@waitron/provisioning";
@@ -142,7 +153,7 @@ it("is unavailable when the box has no host requests", async () => {
   expect(await response.json()).toEqual({ error: { code: "setup.not_ready", params: {} } });
 });
 
-it("the drive list answers while setup's one-at-a-time queue is held", async () => {
+it("the drive and storage lists answer while setup's one-at-a-time queue is held", async () => {
   const { root, host, places } = await fixture();
   const coordinator = createFirstSetupCoordinator();
   const app = new Hono();
@@ -158,11 +169,15 @@ it("the drive list answers while setup's one-at-a-time queue is held", async () 
   let release!: () => void;
   const held = coordinator.run(() => new Promise<void>((resolve) => (release = resolve)));
   try {
-    const answer = await Promise.race([
-      Promise.resolve(app.request(PATH, LIST, tls())).then((response) => response.status),
+    storageFixture();
+    const answers = await Promise.race([
+      Promise.all([
+        app.request(PATH, LIST, tls()),
+        app.request(storagePath, { ...LIST, body: JSON.stringify({ bucket }) }, tls()),
+      ]).then((responses) => responses.map((response) => response.status)),
       new Promise((resolve) => setTimeout(() => resolve("waited"), 2000)),
     ]);
-    expect(answer).toBe(200);
+    expect(answers).toEqual([200, 200]);
     expect(host.storageList).toHaveBeenCalledOnce();
   } finally {
     release();
@@ -257,4 +272,247 @@ it("with no newer location the answer holds no storage key", async () => {
   const body = await previewed(PREVIEW, "https://box.test", { origin: "https://box.test" }, tls());
   expect(JSON.parse(body)).toEqual(PREVIEW);
   expect(body).not.toContain("secretAccessKey");
+});
+
+const storagePath = "/setup-api/recovery/storage";
+const bucket = { ...LIVE_LOCATION.bucket, prefix: "venue" };
+const takenAt = "2026-09-24T11:00:00.000Z";
+const key = backupArchiveKey(new Date(takenAt), { nodeId: BACKUP_NODE_ID });
+
+function storageFixture() {
+  onTestFinished(() => {
+    vi.restoreAllMocks();
+  });
+  const open = vi.spyOn(stream, "createS3FolderStore").mockReturnValue({
+    ...createMemoryObjectStore(),
+    listFolders: async () => [],
+  });
+  const close = vi.fn();
+  const files = {
+    list: async () =>
+      [key, "nested/" + key].map((name) => ({
+        key: name,
+        size: 301,
+        lastModified: new Date(0),
+      })),
+    close,
+    putFile: vi.fn(),
+    putBytes: vi.fn(),
+    getFile: vi.fn(),
+    readStream: vi.fn(),
+    deleteMany: vi.fn(),
+  };
+  vi.spyOn(stream, "createS3FileStore").mockReturnValue(files);
+  return { open, files };
+}
+
+it("lists storage backups over the owner's transport before asking for a master key", async () => {
+  const { app } = await fixture();
+  const { open, files } = storageFixture();
+  const request = { ...LIST, body: JSON.stringify({ bucket }) };
+  expect((await app.request(storagePath, request)).status).toBe(403);
+  expect((await app.request(storagePath, LIST, tls())).status).toBe(400);
+  expect(open).not.toHaveBeenCalled();
+  const answer = await app.request(storagePath, request, tls());
+  expect(answer.status).toBe(200);
+  expect(answer.headers.get("cache-control")).toBe("no-store");
+  expect(await answer.json()).toEqual({
+    backups: [{ kind: "file", prefix: "venue", nodeId: BACKUP_NODE_ID, takenAt, key, size: 301 }],
+    incomplete: false,
+  });
+  expect(open).toHaveBeenCalledWith(bucket);
+  expect(files.close).toHaveBeenCalledOnce();
+});
+
+it("reports a refused file listing like a refused live backup request", async () => {
+  const { app } = await fixture();
+  const { files } = storageFixture();
+  const params = { operation: "list", key: "waitron-", status: 403, name: "AccessDenied" } as const;
+  vi.spyOn(files, "list").mockRejectedValue(
+    new AppError("backup.destination_request_failed", params),
+  );
+  const answer = await app.request(
+    storagePath,
+    { ...LIST, body: JSON.stringify({ bucket }) },
+    tls(),
+  );
+  expect(answer.status).toBe(502);
+  expect(await answer.json()).toEqual({ error: { code: "backup.stream_request_failed", params } });
+  expect(files.close).toHaveBeenCalledOnce();
+});
+
+async function downloadFixture() {
+  const { files, open } = storageFixture();
+  const dir = await mkdtemp(join(tmpdir(), "restore-storage-"));
+  onTestFinished(() => rm(dir, { recursive: true, force: true }));
+  const controller = new AbortController();
+  const progress = vi.fn();
+  const download = (prefix = "venue", name = key) =>
+    downloadStorageBackup(bucket, { prefix, key: name }, dir, controller.signal, progress);
+  return { open, files, dir, controller, progress, download };
+}
+
+it("rejects unlisted files and folders before downloading", async () => {
+  const { files, download } = await downloadFixture();
+  for (const [prefix, name] of [
+    ["venue", "nested/" + key],
+    ["venue/other", key],
+    ["venue", backupArchiveKey(new Date(0), { nodeId: BACKUP_NODE_ID })],
+  ] as const) {
+    await expect(download(prefix, name)).rejects.toMatchObject({ code: "restore.copy_changed" });
+  }
+  expect(files.readStream).not.toHaveBeenCalled();
+});
+
+it("streams a listed backup into disposable staging with byte counts", async () => {
+  const { open, files, dir, progress, download } = await downloadFixture();
+  open.mockReturnValue({ ...createMemoryObjectStore(), listFolders: async () => ["scheduled"] });
+  vi.mocked(stream.createS3FileStore).mockImplementation(({ prefix }) =>
+    prefix === "venue/scheduled"
+      ? files
+      : { ...files, readStream: async () => Readable.from([Buffer.alloc(301)]) },
+  );
+  const bytes = Buffer.alloc(301, 42);
+  files.readStream.mockResolvedValue(Readable.from([bytes.subarray(0, 100), bytes.subarray(100)]));
+  const file = await download("venue/scheduled");
+  expect(await readFile(file.artifactPath)).toEqual(bytes);
+  expect(progress.mock.calls).toEqual([
+    [100, 301],
+    [301, 301],
+  ]);
+  await file.dispose();
+  expect(await readdir(dir)).toEqual([]);
+});
+
+it("drops a partial backup on disconnect or short read", async () => {
+  const { files, dir, controller, progress, download } = await downloadFixture();
+  files.readStream.mockImplementation(async () => Readable.from([Buffer.alloc(100)]));
+  await expect(download()).rejects.toMatchObject({ code: "restore.copy_changed" });
+  progress.mockImplementation(() => controller.abort());
+  await expect(download()).rejects.toThrow();
+  expect(controller.signal.aborted).toBe(true);
+  expect(await readdir(dir)).toEqual([]);
+});
+
+it("refuses a larger replacement as a changed copy and removes it", async () => {
+  const { files, dir, download } = await downloadFixture();
+  files.readStream.mockResolvedValue(Readable.from([Buffer.alloc(302)]));
+  await expect(download()).rejects.toMatchObject({ code: "restore.copy_changed" });
+  expect(await readdir(dir)).toEqual([]);
+});
+
+it("reserves startup space before opening the file", async () => {
+  const { files, download } = await downloadFixture();
+  vi.spyOn(files, "list").mockResolvedValue([
+    { key, size: Number.MAX_SAFE_INTEGER, lastModified: new Date() },
+  ]);
+  await expect(download()).rejects.toMatchObject({ code: "restore.archive_resource_limit" });
+  expect(files.readStream).not.toHaveBeenCalled();
+});
+
+async function storageRoute() {
+  const { dir, files } = await downloadFixture();
+  const coordinator = createFirstSetupCoordinator();
+  const recovery = createSetupRecoveryPreparation({
+    stateDir: dir,
+    venueDir: dir,
+    stagingDir: dir,
+    modules: [],
+    migrationsRoot: null,
+    coordinator,
+    bucket: { litestreamBin: "/unused", now: () => new Date(), log: () => {} },
+  });
+  const app = new Hono();
+  const reads: Buffer[] = [];
+  const inodes: number[] = [];
+  mountSetup(
+    app,
+    {
+      environment: "preproduction",
+      firstSetup: { coordinator, assertOtherAllowed: async () => {} },
+      storageRecovery: recovery,
+      receiveArchive: receiveRestoreArchive(dir, undefined, undefined, recovery),
+      previewRestore: async (source) => {
+        if (source.kind === "archive-file") reads.push(await readFile(source.artifactPath));
+        if (source.kind === "archive-file") inodes.push((await stat(source.artifactPath)).ino);
+        return PREVIEW;
+      },
+      stageRestore: async (source) => {
+        if (source.kind === "archive-file") reads.push(await readFile(source.artifactPath));
+        await stageRestoreRequest(dir, source, async () => ({
+          environment: "preproduction" as const,
+          adminVerifiers: [],
+          masterKeyName: null,
+        }));
+      },
+      clearStagedRecovery: recovery.clearStaged,
+      requestRestart: () => {},
+      recoveryOperationPath: "/run/recovery-operation.json",
+    },
+    () => {},
+  );
+  const download = (name = key) =>
+    app.request(
+      storagePath + "/download",
+      { ...LIST, body: JSON.stringify({ bucket, prefix: "venue", key: name }) },
+      tls(),
+    );
+  return { app, download, reads, files, dir, inodes };
+}
+
+it("streams progress to the owner and restores the reviewed bytes without another download", async () => {
+  const { app, download, reads, files, dir, inodes } = await storageRoute();
+  const bytes = Buffer.from(masterKeyArchiveBytes(Uint8Array.from([42]), HELD_MASTER_KEY));
+  vi.spyOn(files, "list").mockResolvedValue([
+    { key, size: bytes.length, lastModified: new Date() },
+  ]);
+  files.readStream.mockResolvedValue(Readable.from([bytes]));
+  const plain = await app.request(storagePath + "/download", LIST);
+  expect(plain.status).toBe(403);
+  const response = await download();
+  expect(response.status).toBe(200);
+  const lines = (await response.text())
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line) as Record<string, unknown>);
+  expect(lines).toEqual([
+    { bytes: bytes.length, total: bytes.length },
+    { downloaded: expect.any(String) },
+  ]);
+  const body = { file: lines[1], masterKey: HELD_MASTER_KEY_TEXT };
+  const preview = await app.request(
+    "/setup-api/restore/preview",
+    { ...LIST, body: JSON.stringify(body) },
+    tls(),
+  );
+  expect(await preview.json()).toEqual(PREVIEW);
+  const restore = await app.request(
+    "/setup-api/restore",
+    { ...LIST, body: JSON.stringify({ ...body, selectedSourceId: "source" }) },
+    tls(),
+  );
+  expect(restore.status).toBe(202);
+  expect(reads).toEqual([bytes, bytes]);
+  expect(files.readStream).toHaveBeenCalledOnce();
+  const saved = attachmentPath(dir, "artifact");
+  expect(await readFile(saved)).toEqual(bytes);
+  expect(inodes).toEqual([(await stat(saved)).ino]);
+  await expect(stat(join(dir, "staged-recovery"))).rejects.toMatchObject({ code: "ENOENT" });
+});
+
+it("releases Setup when the progress reader disconnects", async () => {
+  const { download, files } = await storageRoute();
+  const source = new Readable({ read() {} });
+  files.readStream.mockResolvedValue(source);
+  const answer = await download();
+  expect(answer.status).toBe(200);
+  const reader = answer.body!.getReader();
+  source.push(Buffer.alloc(10));
+  expect((await reader.read()).done).toBe(false);
+  expect((await download()).status).toBe(409);
+  await reader.cancel();
+  expect(source.destroyed).toBe(true);
+  expect(await (await download("missing")).json()).toEqual({
+    error: { code: "restore.copy_changed", params: {} },
+  });
 });

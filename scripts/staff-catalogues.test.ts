@@ -1087,7 +1087,7 @@ it.each([
       [steps[1]!, [setup["connection.join"]!]],
       [steps[4]!, [setup["restore.preview_action"]!, setup["restore.submit"]!]],
       [continuous.say, [setup["role.bucket.heading"]!]],
-      [scheduled.say, [setup["role.restore.heading"]!]],
+      [scheduled.say, [setup["role.bucket.heading"]!]],
       [cloud.say, [setup["role.restore.heading"]!, setup["restore.cloud_restore"]!]],
       [none, [dashboard["nav.backup"]!]],
     ];

@@ -7,6 +7,8 @@ import {
   OLDER_DRIVE_BACKUP,
   REVIEWED_BUCKET,
   cleanupWidgets,
+  confirmRestore,
+  fakeFileRestoreApi,
   driveChoice,
   mountWidget,
 } from "../widgets/test-helpers.js";
@@ -294,6 +296,91 @@ const discarded = (calls: { path: string; init: RequestInit }[]) =>
   at(calls, "/setup-api/recovery/stage/discard").map(
     ({ init }) => (JSON.parse(init.body as string) as { stagedId: string }).stagedId,
   );
+
+it.each(["review", "back"])("downloads the selected storage file for review (%s)", async (step) => {
+  const box = fakeFileRestoreApi();
+  const { bucket, masterKey } = REVIEWED_BUCKET;
+  const selected = { prefix: "venue/child", key: "chosen" };
+  const file = { downloaded: "chosen-id" };
+  const progress = vi.fn();
+  const downloadStorageBackup = vi.fn<SetupApi["downloadStorageBackup"]>(
+    async (_bucket, _selected, _signal, report) => {
+      await Promise.resolve();
+      report(40, 100);
+      return file;
+    },
+  );
+  const { el } = await mountWidget<SetupRecoveryCopy>("setup-recovery-copy", {
+    api: Object.assign(box.api, { downloadStorageBackup }),
+    masterKey,
+  });
+  const pending = el.review({ download: { bucket, selected, progress } });
+  if (step === "back") el.back();
+  await pending;
+  expect(downloadStorageBackup).toHaveBeenCalledWith(
+    bucket,
+    selected,
+    expect.any(AbortSignal),
+    expect.any(Function),
+  );
+  if (step === "back") {
+    expect(downloadStorageBackup.mock.calls[0]![2].aborted).toBe(true);
+    expect(box.discardStagedRecovery).toHaveBeenCalledWith(file.downloaded);
+    expect(progress).not.toHaveBeenCalled();
+    expect(el.downloadedFile).toBeUndefined();
+    expect(box.previewRestore).not.toHaveBeenCalled();
+  } else {
+    expect(progress).toHaveBeenCalledWith(40, 100);
+    expect(el.downloadedFile).toEqual(file);
+    expect(box.previewRestore).toHaveBeenCalledWith(file, masterKey);
+    const check = el.shadowRoot!.querySelector<SetupRestoreCheck>("setup-restore-check")!;
+    await check.prepare!(request(), () => true);
+    expect(box.stageRecovery).toHaveBeenCalledWith(file, masterKey, "event-1");
+  }
+});
+
+it.each(["before staging", "after staging", "staging interrupted", "confirmed"])(
+  "releases a storage download only on abandoning review (%s)",
+  async (step) => {
+    const box = fakeFileRestoreApi();
+    const file = { downloaded: "saved-archive" };
+    const { el } = await mountWidget<SetupRecoveryCopy>("setup-recovery-copy", {
+      api: box.api,
+      file,
+      masterKey: REVIEWED_BUCKET.masterKey,
+    });
+    await el.review();
+    await el.updateComplete;
+    const check = el.shadowRoot!.querySelector<SetupRestoreCheck>("setup-restore-check")!;
+    expect(check).not.toBeNull();
+    if (step === "confirmed") {
+      el.addEventListener("restore-check-confirmed", () => el.remove());
+      await confirmRestore(check);
+      await vi.waitFor(() => expect(el.isConnected).toBe(false));
+      expect(box.stageRecovery).toHaveBeenCalledWith(
+        file,
+        REVIEWED_BUCKET.masterKey,
+        expect.any(String),
+      );
+      expect(box.discardStagedRecovery).not.toHaveBeenCalled();
+    } else {
+      if (step === "after staging") await check.prepare!(request(), () => true);
+      if (step === "staging interrupted") {
+        const lost = { code: "restore.connection_interrupted" };
+        box.stageRecovery.mockRejectedValueOnce(lost);
+        const pending = check.prepare!(request(), () => true);
+        el.back();
+        await expect(pending).rejects.toEqual(lost);
+      } else el.back();
+      await vi.waitFor(() =>
+        expect(box.discardStagedRecovery).toHaveBeenCalledWith(
+          step === "after staging" ? "staged-event-1" : file.downloaded,
+        ),
+      );
+      expect(box.discardStagedRecovery).toHaveBeenCalledOnce();
+    }
+  },
+);
 
 it("sends nothing once the chosen copy has changed before a clock request", async () => {
   const { el, calls, prepare } = await mounted();

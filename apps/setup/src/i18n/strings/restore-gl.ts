@@ -37,6 +37,7 @@ export const restoreGl: Record<keyof typeof restoreEn, string> = {
   "restore.review.alone_why": "Duas facturas poderían ter o mesmo número.",
   "restore.review.alone_missing":
     "Confirma que ninguén máis está configurando nin restaurando un servidor desta empresa.",
+  "restore.review.newer_live_copy": "A copia en directo é máis recente ca esta copia.",
   "restore.review.live_newer": "A copia en directo actualizouse despois de crear este ficheiro.",
   "restore.review.use_live": "Usa a copia en directo",
   "restore.review.other_key": "Esta copia necesita outra chave mestra",
@@ -53,8 +54,10 @@ export const restoreGl: Record<keyof typeof restoreEn, string> = {
   "restore.backup_file": "Ficheiro de copia de seguridade",
   "restore.backup_file_help_label": "Axuda sobre o ficheiro de copia de seguridade",
   "restore.backup_file_help":
-    "A lista amosa os ficheiros de copia de seguridade das memorias USB ou discos conectados a este servidor, e o ficheiro que subas. Escolle a copia do servidor que estás recuperando. Se a copia está no almacenamento fóra do servidor, descarga antes o ficheiro. Un ficheiro de máis de 4\u00a0GB necesita unha memoria USB.",
+    "A lista amosa os ficheiros de copia de seguridade das memorias USB ou discos conectados a este servidor, e o ficheiro que subas. Escolle a copia do servidor que estás recuperando. Un ficheiro de máis de 4\u00a0GB necesita unha memoria USB.",
   "restore.backup_file_missing": "Escolle un ficheiro de copia de seguridade.",
+  "restore.backup": "Copia de seguridade",
+  "restore.show_more": "Amosa máis",
   "restore.drive.look_again": "Busca de novo",
   "restore.drive.none_found":
     "Non se atopou ningún ficheiro de copia nas memorias USB ou discos conectados a este servidor.",
@@ -81,6 +84,13 @@ export const restoreGl: Record<keyof typeof restoreEn, string> = {
   "restore.check.master_key": "Non se aceptou a chave mestra.",
   "restore.back": "Volve",
   "restore.submit": "Restaura a copia",
+  "restore_bucket.find": "Busca copias",
+  "restore_bucket.empty": "Non se atopou ningunha copia de seguridade nesta localización.",
+  "restore_bucket.progress": "Descargando a copia: {done} de {size}",
+  "restore_bucket.downloading": "Descargando a copia…",
+  "restore_bucket.choose": "Escolle unha copia de seguridade.",
+  "restore_bucket.incomplete": "Poden faltar copias máis recentes nesta lista.",
+  "restore_bucket.gone": "A copia de seguridade seleccionada xa non está dispoñible.",
   "restore_bucket.heading": "Restaura desde a miña localización das copias de seguridade",
   "restore_bucket.field.endpoint": "Enderezo de almacenamento",
   "restore_bucket.field.bucket": "Nome do depósito",
@@ -91,7 +101,6 @@ export const restoreGl: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.show_secret": "Mostra a chave secreta",
   "restore_bucket.hide_secret": "Oculta a chave secreta",
   "restore_bucket.endpoint_hint": "Para provedores distintos de Amazon S3",
-  "restore_bucket.choose_folder": "Este cartafol contén varias copias.",
   "restore_bucket.folder_required":
     "O servidor non puido identificar a copia de seguridade sen o seu cartafol exacto.",
   "restore_bucket.check.bucket":

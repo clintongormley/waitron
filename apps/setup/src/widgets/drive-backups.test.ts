@@ -76,6 +76,66 @@ async function lookAgain(el: SetupDriveBackups) {
 }
 
 describe("setup-drive-backups", () => {
+  const files = Array.from({ length: 11 }, (_, i) => ({ ...NEWEST, path: String(i) }));
+
+  it("shows five at a time and focuses the first added backup without changing the choice", async () => {
+    const { el } = await mount({ list: lists(files) });
+    const more = () => root(el).querySelector<HTMLElement>("wt-button[data-test=show-more]");
+    expect(rows(el)).toHaveLength(5);
+    for (const index of [5, 10]) {
+      more()!.click();
+      await el.updateComplete;
+      expect(root(el).activeElement).toBe(radios(el)[index]);
+      expect(radios(el)[0]!.checked).toBe(true);
+    }
+    expect(rows(el)).toHaveLength(11);
+    expect(more()).toBeNull();
+  });
+
+  it("keeps a later choice visible on return and leaves the emergency switch list whole", async () => {
+    const { el } = await mount({ list: lists(files), file: files[7] });
+    expect(radios(el)[7]?.checked).toBe(true);
+    radios(el)[0]!.click();
+    await el.updateComplete;
+    expect(rows(el)).toHaveLength(10);
+    const spare = await mount({ list: lists(files), spare: true });
+    expect(rows(spare.el)).toHaveLength(11);
+  });
+
+  it("shows storage dates, sizes and box IDs without exposing names or reading USB", async () => {
+    const list = lists([NEWEST]);
+    const choose = vi.fn();
+    const backups = [
+      { kind: "live", prefix: "hidden-folder", nodeId: "7c21e09d", takenAt: null },
+      {
+        kind: "file",
+        prefix: "hidden-folder",
+        nodeId: "1234abcd",
+        takenAt: OLDER.takenAt,
+        key: "secret",
+        size: OLDER.size,
+      },
+    ] as const;
+    const { el } = await mount({ list, storage: { backups, choose } });
+    expect(list).not.toHaveBeenCalled();
+    expect(text(el, "label")).toBe("Backup");
+    expect(rows(el).map((row) => row.textContent!.replace(/\s+/g, " ").trim())).toEqual([
+      "Unknown Live backup · Box 7C21 E09D",
+      `${localTime(OLDER.takenAt)} 512 MB Box 1234 ABCD`,
+    ]);
+    expect(root(el).querySelector("[data-test=look-again]")).toBeNull();
+    expect(radios(el).some((r) => r.checked)).toBe(false);
+    radios(el)[1]!.click();
+    expect(choose).toHaveBeenCalledWith(backups[1]);
+    el.storage = { backups: [backups[1]], choose, selected: backups[1] };
+    el.disabled = true;
+    await el.updateComplete;
+    expect(radios(el)[0]!.checked).toBe(true);
+    expect(radios(el)[0]!.disabled).toBe(true);
+    expect(radios(el)[0]!.getAttribute("aria-label")).toBe(`${localTime(OLDER.takenAt)}, 512 MB`);
+    expect(root(el).innerHTML).not.toMatch(/hidden-folder|secret|1234 ABCD/);
+  });
+
   it("lists the drive's files in the order the box sent, with date and size", async () => {
     const { el } = await mount({ list: lists([NEWEST, OLDER]), file: OLDER });
     expect(rows(el).map((row) => row.textContent!.replace(/\s+/g, " ").trim())).toEqual([

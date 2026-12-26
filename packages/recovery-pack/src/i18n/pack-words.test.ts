@@ -41,7 +41,7 @@ it("says these recovery words, and no others, in Spanish", () => {
     },
     scheduled: {
       label: "Copias programadas, almacenamiento fuera del servidor",
-      say: "Descarga el archivo más reciente a una memoria USB, conéctala al servidor nuevo y elige Restaurar desde una copia de seguridad.",
+      say: "Elige Restaurar desde mi ubicación de la copia de seguridad. También necesitas las claves de acceso de tu proveedor de almacenamiento.",
     },
     cloud: {
       label: "Copias programadas, Waitron Cloud",

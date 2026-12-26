@@ -82,7 +82,6 @@ import "./problem-report.js";
 import "./about-sheet.js";
 import "@waitron/ui/src/components/wt-waitron-lockup.js";
 import type {
-  RecoveryRestoreCredentials,
   AeatCertDraft,
   CertificateIdentity,
   FiscalReadinessResult,
@@ -98,15 +97,15 @@ import type {
 import { PREVIEW_NULLABLE_VENUE_FIELDS, type VenueNameState } from "./api/client.js";
 import { setupCloudAddressProvider } from "./api/cloud-address-provider.js";
 import { readSetupCloudReturn, saveSetupCloudReturn } from "./setup-cloud-return.js";
-import { dispatchSetupGoto } from "./events.js";
+import { dispatchSetupGoto, recoveryCredentials, withoutRecoveryCredentials } from "./events.js";
 import { serversPageOf } from "./servers-page.js";
 import type {
   BucketRestoreRequested,
+  RestoreRequested,
   CloudRestoreActionDetail,
   ConfigurationRequestDetail,
   KeptBucketRestoreRequest,
   KeptRestoreRequest,
-  RestoreRequestDetail,
 } from "./events.js";
 import { describeBucketRefusal } from "./bucket-errors.js";
 import { fileToReview, locationToReview, type LiveBackup } from "./live-backup.js";
@@ -336,28 +335,6 @@ function refusedField<F extends string>(
     return typeof path === "string" && Object.hasOwn(byPath, path) ? byPath[path] : undefined;
   }
   return typeof code === "string" && Object.hasOwn(byCode, code) ? byCode[code] : undefined;
-}
-
-function withoutRecoveryCredentials<T extends RecoveryRestoreCredentials>(
-  request: T,
-): Omit<T, keyof RecoveryRestoreCredentials> {
-  const kept: Partial<T> = { ...request };
-  delete kept.nodeRecoverySecret;
-  delete kept.recoveryOperation;
-  delete kept.recoveryContext;
-  return kept as Omit<T, keyof RecoveryRestoreCredentials>;
-}
-
-function recoveryCredentials({
-  recoveryOperation,
-  nodeRecoverySecret,
-  recoveryContext,
-}: RecoveryRestoreCredentials): RecoveryRestoreCredentials {
-  return {
-    recoveryOperation,
-    nodeRecoverySecret,
-    ...(recoveryContext === undefined ? {} : { recoveryContext }),
-  };
 }
 
 const RESTORE_FIELD_CODES: Record<string, RestoreField> = {
@@ -2431,7 +2408,7 @@ export class SetupApp extends LitElement {
     }
   }
 
-  async #onRestoreRequested(event: CustomEvent<{ request: RestoreRequestDetail }>): Promise<void> {
+  async #onRestoreRequested(event: CustomEvent<RestoreRequested>): Promise<void> {
     event.stopPropagation();
     const attempt = ++this.#archiveRestoreAttempt;
     const generation = this.#rootGeneration;
@@ -2447,7 +2424,8 @@ export class SetupApp extends LitElement {
     this.#clearProvisionOutcome();
     this.screen = "provisioning";
     const request = event.detail.request;
-    if (request.selectedSourceId !== this.restoreRequest?.selectedSourceId) {
+    const previous = event.detail.storage ? this.bucketRequest : this.restoreRequest;
+    if (request.selectedSourceId !== previous?.selectedSourceId) {
       this.restoreLiveSince = undefined;
       this.restoreLiveUnknown = false;
     }
@@ -2493,7 +2471,26 @@ export class SetupApp extends LitElement {
           Boolean(request.masterKey),
         );
       }
-      this.screen = "restore";
+      const { storage } = event.detail;
+      if (storage && "downloaded" in request.file) {
+        this.bucketRequest = {
+          storage,
+          bucket: storage.bucket,
+          masterKey: request.masterKey,
+          selectedSourceId: request.selectedSourceId,
+          oldBoxGone: request.oldBoxGone,
+          venueConfirmed: null,
+        };
+        this.bucketRestoreError = this.restoreError;
+        this.bucketInvalidField =
+          this.restoreInvalidField === "file" ? undefined : this.restoreInvalidField;
+        this.bucketLiveSince = this.restoreLiveSince;
+        this.bucketLiveUnknown = this.restoreLiveUnknown;
+        this.bucketAnswered = undefined;
+        this.restoreRequest = undefined;
+        void this.api.discardStagedRecovery(request.file.downloaded).catch(() => {});
+        this.screen = "restore-bucket";
+      } else this.screen = "restore";
     }
   }
 
@@ -2559,7 +2556,10 @@ export class SetupApp extends LitElement {
         this.#endAtReload(held);
         return;
       }
-      this.bucketRequest = withoutRecoveryCredentials(request);
+      this.bucketRequest = {
+        ...withoutRecoveryCredentials(request),
+        storage: event.detail.storage,
+      };
       const live = oldBoxLiveAnswer(error);
       if (live !== undefined) {
         this.bucketLiveSince = live.liveSince;
@@ -2981,8 +2981,7 @@ export class SetupApp extends LitElement {
         @provision-requested=${(e: CustomEvent) => void this.#onProvisionRequested(e)}
         @join-handle=${(e: CustomEvent<{ handle?: string }>) => this.#onJoinHandle(e)}
         @join-finish-requested=${(e: Event) => void this.#onJoinFinishRequested(e)}
-        @restore-requested=${(e: CustomEvent<{ request: RestoreRequestDetail }>) =>
-          void this.#onRestoreRequested(e)}
+        @restore-requested=${(e: CustomEvent<RestoreRequested>) => void this.#onRestoreRequested(e)}
         @bucket-restore-requested=${(e: CustomEvent<BucketRestoreRequested>) =>
           void this.#onBucketRestoreRequested(e)}
         @live-backup-requested=${(e: CustomEvent<LiveBackup>) => this.#onLiveBackupRequested(e)}

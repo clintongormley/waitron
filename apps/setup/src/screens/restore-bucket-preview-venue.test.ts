@@ -7,6 +7,7 @@ import {
   cleanupWidgets,
   confirmCheckPage,
   enterBucket,
+  REVIEWED_BUCKET,
   fakeFileRestoreApi,
   mountWidget,
 } from "../widgets/test-helpers.js";
@@ -26,11 +27,6 @@ const check = (el: SetupRestoreBucketScreen) =>
 const ticks = (el: SetupRestoreBucketScreen) => [
   ...check(el)!.shadowRoot!.querySelectorAll<HTMLInputElement>("input[type=checkbox]"),
 ];
-function change(el: SetupRestoreBucketScreen, field: string, value: string) {
-  el.shadowRoot!.querySelector(`[data-test=${field}]`)!.dispatchEvent(
-    new CustomEvent("wt-change", { detail: { value } }),
-  );
-}
 async function review(el: SetupRestoreBucketScreen) {
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")!.click();
   await vi.waitFor(() => expect(check(el)).not.toBeNull());
@@ -41,7 +37,7 @@ async function mount() {
   const { el, host } = await mountWidget<SetupRestoreBucketScreen>("setup-restore-bucket-screen", {
     api: box.api,
   });
-  enterBucket(el);
+  await enterBucket(el);
   await el.updateComplete;
   const requests: BucketRestoreRequestDetail[] = [];
   host.addEventListener("bucket-restore-requested", (event) => {
@@ -85,7 +81,8 @@ it.each(["prefix", "api", "review"])(
       expect(el.shadowRoot!.querySelector("[data-test=review]")).not.toBeNull(),
     );
     expect(check(el)).toBeNull();
-    if (field === "prefix") change(el, field, "restaurant/different");
+    if (field === "prefix")
+      await enterBucket(el, { ...REVIEWED_BUCKET.bucket, prefix: "restaurant/different" });
     await el.updateComplete;
     await review(el);
     expect(ticks(el).map((tick) => tick.checked)).toEqual([false, false, false]);
@@ -104,11 +101,11 @@ it("opens no check page from a late response for the previous folder", async () 
         }),
     ),
   });
-  enterBucket(el);
+  await enterBucket(el);
   await el.updateComplete;
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")!.click();
   await vi.waitFor(() => expect(finish).toBeDefined());
-  change(el, "prefix", "restaurant/replacement");
+  await enterBucket(el, { ...REVIEWED_BUCKET.bucket, prefix: "restaurant/replacement" });
   await el.updateComplete;
   await copy(el).updateComplete;
   const response = Response.json(preview);

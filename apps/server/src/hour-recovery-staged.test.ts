@@ -179,7 +179,7 @@ async function stagedHost(older = false, openStore?: () => ObjectStore) {
       environment: "preproduction",
       firstSetup: { coordinator, assertOtherAllowed: async () => {} },
       prepareRecovery: recovery,
-      receiveArchive: receiveRestoreArchive(stagingDir, join(root, "drives")),
+      receiveArchive: receiveRestoreArchive(stagingDir, join(root, "drives"), undefined, recovery),
       stageRecovery: recovery.stage,
       discardStagedRecovery: recovery.discard,
     },
@@ -240,6 +240,7 @@ async function stagedHost(older = false, openStore?: () => ObjectStore) {
   };
   return {
     f,
+    call,
     recovery,
     stagingDir,
     artifact,
@@ -628,5 +629,40 @@ describe("the old-box check on a staged copy or a Cloud backup", () => {
     await expect(
       h.recovery.checkSource({ kind: "staged", stagedId: "5c1d6c43-4f61-4c4a-9e0b-0a8f2f8d9a11" }),
     ).rejects.toMatchObject({ code: "restore.staged_copy_missing" });
+  });
+});
+
+it("keeps a download through clock preparation and removes it on discard", async () => {
+  const h = await stagedHost();
+  const artifactPath = join(h.stagingDir, "encrypted");
+  await mkdir(h.stagingDir, { recursive: true });
+  await writeFile(artifactPath, h.artifact);
+  const downloaded = await h.recovery.keepDownload({
+    artifactPath,
+    byteLength: h.artifact.length,
+    fields: new Map(),
+    dispose: async () => {
+      rmSync(artifactPath);
+    },
+  });
+  const { stagedId } = await h.ok(
+    h.call("/setup-api/recovery/stage", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        file: { downloaded },
+        request: { eventId: "browser-http", source: { kind: "archive", masterKey: key.secret } },
+      }),
+    }),
+  );
+  await h.ok(h.send(stagedId, { action: "clock-challenge" }));
+  const held = await h.recovery.takeDownload(downloaded);
+  expect(await readFile(held.artifactPath)).toEqual(Buffer.from(h.artifact));
+  await h.recovery.discard(String(stagedId));
+  expect(await readFile(held.artifactPath)).toEqual(Buffer.from(h.artifact));
+  await held.dispose();
+  await expect(stat(artifactPath)).rejects.toMatchObject({ code: "ENOENT" });
+  await expect(h.recovery.takeDownload(downloaded)).rejects.toMatchObject({
+    code: "restore.copy_changed",
   });
 });

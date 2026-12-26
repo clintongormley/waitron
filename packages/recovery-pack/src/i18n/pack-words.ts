@@ -107,7 +107,7 @@ const shippedPackWords: Record<PackLocale, Words> = {
       },
       scheduled: {
         label: "Scheduled backups, off-box storage",
-        say: "Download the newest file to a USB stick, plug it into the new box and choose Restore from backup.",
+        say: "Choose Restore from my backup location. You also need the access keys from your storage provider.",
       },
       cloud: {
         label: "Scheduled backups, Waitron Cloud",
@@ -163,7 +163,7 @@ const shippedPackWords: Record<PackLocale, Words> = {
       },
       scheduled: {
         label: "Copias programadas, almacenamiento fuera del servidor",
-        say: "Descarga el archivo más reciente a una memoria USB, conéctala al servidor nuevo y elige Restaurar desde una copia de seguridad.",
+        say: "Elige Restaurar desde mi ubicación de la copia de seguridad. También necesitas las claves de acceso de tu proveedor de almacenamiento.",
       },
       cloud: {
         label: "Copias programadas, Waitron Cloud",
@@ -216,7 +216,7 @@ const packCa: Words = {
     },
     scheduled: {
       label: "Còpies programades, emmagatzematge fora del servidor",
-      say: "Descarrega el fitxer més recent en una memòria USB, connecta-la al servidor nou i tria Restaura des d’una còpia de seguretat.",
+      say: "Tria Restaura des de la meva ubicació de la còpia de seguretat. També necessites les claus d’accés del teu proveïdor d’emmagatzematge.",
     },
     cloud: {
       label: "Còpies programades, Waitron Cloud",
@@ -270,7 +270,7 @@ export const PACK_WORDS = {
       },
       scheduled: {
         label: "Copias programadas, almacenamento fóra do servidor",
-        say: "Descarga o ficheiro máis recente nunha memoria USB, conéctaa ao servidor novo e escolle Restaura desde unha copia de seguridade.",
+        say: "Escolle Restaura desde a miña localización das copias de seguridade. Tamén necesitas as chaves de acceso do teu provedor de almacenamento.",
       },
       cloud: {
         label: "Copias programadas, Waitron Cloud",
@@ -312,6 +312,10 @@ export const PACK_WORDS = {
       places: (day: string) => `On estaven les teues còpies el ${day}`,
       continuous: {
         label: "Còpia contínua",
+        say: "Tria Restaura des de la meua ubicació de la còpia de seguretat. També necessites les claus d’accés del teu proveïdor d’emmagatzematge.",
+      },
+      scheduled: {
+        label: "Còpies programades, emmagatzematge fora del servidor",
         say: "Tria Restaura des de la meua ubicació de la còpia de seguretat. També necessites les claus d’accés del teu proveïdor d’emmagatzematge.",
       },
       cloud: {

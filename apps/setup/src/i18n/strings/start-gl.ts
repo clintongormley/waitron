@@ -66,7 +66,7 @@ export const startGl: Record<keyof typeof startEn, string> = {
   "role.restore.heading": "Restaura desde unha copia de seguridade",
   "role.restore.copy": "Un ficheiro de copia de seguridade ou unha copia de Waitron Cloud.",
   "role.bucket.heading": "Restaura desde a miña localización das copias de seguridade",
-  "role.bucket.copy": "A copia continua do teu propio almacenamento.",
+  "role.bucket.copy": "As copias de seguridade do teu propio almacenamento.",
   "role.back": "Volve",
   "connect.heading": "Incorpórate ao servidor principal",
   "connect.intro":

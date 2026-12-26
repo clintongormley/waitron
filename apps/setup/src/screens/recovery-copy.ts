@@ -15,8 +15,14 @@ import { refusedKeyName } from "../i18n/master-key-words.js";
 import { fileRefusal, sameBackupFile } from "../api/client.js";
 import "./restore-check.js";
 
+interface StorageDownload {
+  bucket: RecoveryBucket;
+  selected: { prefix: string; key: string };
+  progress: (bytes: number, total: number) => void;
+}
+
 interface StagedCopy {
-  eventId: string;
+  eventId?: string;
   api: SetupApi;
   id: Promise<string>;
 }
@@ -84,7 +90,6 @@ export class SetupRecoveryCopy extends LitElement {
     | "unsupported"
     | "version"
     | "changed"
-    | "onlyFiles"
     | "noCopy"
     | "failed";
   /** The check page opened on a file that changed after the person reviewed it. */
@@ -92,6 +97,14 @@ export class SetupRecoveryCopy extends LitElement {
   #attempt = 0;
   #previewCurrent?: () => boolean;
   #staged?: StagedCopy;
+  #transfer?: AbortController;
+  #downloaded?: { downloaded: string };
+  get downloadedFile() {
+    return this.preview ? this.#downloaded : undefined;
+  }
+  get #chosenFile() {
+    return this.#downloaded ?? this.file;
+  }
   /** `pressCurrent` is the check page's: false once the press that sent `request` was cancelled or left. */
   #prepare = async (
     request: RecoveryPreparationRequest,
@@ -187,7 +200,7 @@ export class SetupRecoveryCopy extends LitElement {
    */
   #leavesCheckPage(cause: unknown): boolean {
     if ((cause as ApiError | undefined)?.code === "restore.copy_changed") {
-      if (this.#fileSource) {
+      if (this.#fileSource && !this.#downloaded) {
         this.#discardStaged();
         void this.#review({ fileChanged: true });
       } else {
@@ -233,16 +246,20 @@ export class SetupRecoveryCopy extends LitElement {
   }
   #stage(eventId: string): StagedCopy {
     if (this.#staged?.eventId !== eventId) {
-      this.#discardStaged();
+      // Staging transfers the encrypted download to the new slot. Keep it until that succeeds.
+      const previous =
+        this.#chosenFile && "downloaded" in this.#chosenFile ? this.#staged : undefined;
+      if (!previous) this.#discardStaged();
       const staged: StagedCopy = {
         eventId,
         api: this.api,
         id: this.api
-          .stageRecovery(this.file!, this.masterKey, eventId)
+          .stageRecovery(this.#chosenFile!, this.masterKey, eventId)
           .then(({ stagedId }) => stagedId),
       };
       staged.id.catch(() => {
-        if (this.#staged === staged) this.#staged = undefined;
+        if (this.#staged === staged) this.#staged = previous;
+        else if (previous) this.#discard(previous);
       });
       this.#staged = staged;
     }
@@ -251,7 +268,10 @@ export class SetupRecoveryCopy extends LitElement {
   #discardStaged(): void {
     const staged = this.#staged;
     this.#staged = undefined;
-    void staged?.id
+    if (staged) this.#discard(staged);
+  }
+  #discard(staged: StagedCopy): void {
+    void staged.id
       .then(
         (stagedId) => staged.api.discardStagedRecovery(stagedId),
         () => {},
@@ -285,6 +305,9 @@ export class SetupRecoveryCopy extends LitElement {
     super.disconnectedCallback();
   }
   #invalidate(): void {
+    this.#transfer?.abort();
+    this.#transfer = undefined;
+    this.#downloaded = undefined;
     this.#discardStaged();
     this.#attempt += 1;
     this.preview = undefined;
@@ -343,8 +366,8 @@ export class SetupRecoveryCopy extends LitElement {
    * As the Review backup button does. `skipLiveCheck` only keeps the box from refusing this read
    * while the old box still writes; it answers nothing for the restore.
    */
-  review({ skipLiveCheck = this.oldBoxGone } = {}): Promise<void> {
-    return this.#review({ skipLiveCheck });
+  review(options: { skipLiveCheck?: boolean; download?: StorageDownload } = {}): Promise<void> {
+    return this.#review(options);
   }
 
   /** Leaves the check page for the page before, which still holds its entries. */
@@ -365,14 +388,25 @@ export class SetupRecoveryCopy extends LitElement {
     return this.preview === undefined ? this.#refusalText() : "";
   }
 
-  async #review({ skipLiveCheck = this.oldBoxGone, fileChanged = false } = {}): Promise<void> {
-    if (!this.#canReview || this.busy || this.reviewDisabled) return;
+  async #review({
+    skipLiveCheck = this.oldBoxGone,
+    fileChanged = false,
+    download,
+  }: {
+    skipLiveCheck?: boolean;
+    fileChanged?: boolean;
+    download?: StorageDownload;
+  }): Promise<void> {
+    if (this.busy || this.reviewDisabled) return;
+    if (download ? !this.#fileSource || !this.masterKey || this.file : !this.#canReview) return;
     const file = this.file;
     const bucket = this.bucket;
     const cloudPointId = this.cloudPointId;
     const selectionId = this.selectionId;
     const api = this.api;
     const masterKey = this.masterKey;
+    if (file && "downloaded" in file)
+      this.#staged ??= { api, id: Promise.resolve(file.downloaded) };
     const attempt = ++this.#attempt;
     const current = () =>
       this.isConnected &&
@@ -390,12 +424,30 @@ export class SetupRecoveryCopy extends LitElement {
     this.#notifyPreview();
     this.#notifyRefusal();
     try {
+      if (download) {
+        this.#discardStaged();
+        this.#downloaded = undefined;
+        const transfer = new AbortController();
+        this.#transfer = transfer;
+        const result = await api.downloadStorageBackup(
+          download.bucket,
+          download.selected,
+          transfer.signal,
+          (bytes, total) => {
+            if (current()) download.progress(bytes, total);
+          },
+        );
+        const staged = { api, id: Promise.resolve(result.downloaded) };
+        if (!current()) return this.#discard(staged);
+        this.#downloaded = result;
+        this.#staged = staged;
+      }
       const preview =
         bucket !== undefined
           ? await api.previewBucketRestore({ bucket, masterKey }, skipLiveCheck)
           : cloudPointId !== undefined
             ? await api.previewCloudRestore(cloudPointId, masterKey)
-            : await api.previewRestore(file!, masterKey);
+            : await api.previewRestore(this.#chosenFile!, masterKey);
       if (current()) {
         this.preview = preview;
         this.#previewCurrent = current;
@@ -440,15 +492,14 @@ export class SetupRecoveryCopy extends LitElement {
                             : error?.code === "provisioning.database_ahead" ||
                                 error?.code === "restore.schema_too_new"
                               ? "version"
-                              : error?.code === "restore.stream_only_backup_files"
-                                ? "onlyFiles"
-                                : error?.code === "restore.stream_pointer_missing"
-                                  ? "noCopy"
-                                  : "failed";
+                              : error?.code === "restore.stream_pointer_missing"
+                                ? "noCopy"
+                                : "failed";
         this.#notifyRefusal(error);
       }
     } finally {
       if (current()) {
+        this.#transfer = undefined;
         this.busy = false;
         this.#notifyPreview();
       }
@@ -464,7 +515,6 @@ export class SetupRecoveryCopy extends LitElement {
       file: "restore.preview_file_error",
       failed: "shell.provision.failed",
       changed: this.#changedKey,
-      onlyFiles: "shell.bucket.only_backup_files",
       noCopy: "shell.bucket.pointer_missing",
       capacity: "shell.restore.archive_resource_limit",
       interrupted: "shell.restore.connection_interrupted",
@@ -480,7 +530,9 @@ export class SetupRecoveryCopy extends LitElement {
     return this.error === undefined ||
       this.error === "namedKey" ||
       this.error === "key" ||
-      ((this.error === "file" || this.error === "changed") && this.#fileSource)
+      ((this.error === "file" || this.error === "changed") &&
+        this.#fileSource &&
+        this.selectionId === undefined)
       ? ""
       : t(errors[this.error]);
   }
@@ -495,6 +547,7 @@ export class SetupRecoveryCopy extends LitElement {
       ? nothing
       : html`<setup-restore-check
           .preview=${preview}
+          .fromStorage=${!!this.#downloaded}
           source=${this.#fileSource ? "file" : this.bucket !== undefined ? "location" : "cloud"}
           .masterKey=${this.masterKey}
           .prepare=${this.#prepare}
@@ -513,6 +566,10 @@ export class SetupRecoveryCopy extends LitElement {
           }
           .liveSince=${this.#asksOldBox ? liveSince : undefined}
           .liveUnknown=${this.#asksOldBox && this.liveUnknown}
+          @restore-check-confirmed=${() => {
+            // The final restore still needs the encrypted file when this page disconnects.
+            if (this.#chosenFile && "downloaded" in this.#chosenFile) this.#staged = undefined;
+          }}
           @restore-check-back=${() => this.back()}
         ></setup-restore-check>`;
   }
