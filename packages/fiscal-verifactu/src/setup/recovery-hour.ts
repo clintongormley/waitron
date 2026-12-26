@@ -113,6 +113,7 @@ export class RecoveryHourEntry extends LitElement {
   @state() private comparison?: ClockComparison;
   @state() private error = false;
   #failure: unknown;
+  #pendingQuestion?: ReturnType<ClockWait<Selected>["comparisonView"]>;
   #retry?: ModuleRecoveryRetry;
   @state() private keyError = false;
   #generation = 0;
@@ -172,7 +173,17 @@ export class RecoveryHourEntry extends LitElement {
     const clockShown = `${this.#wait.problem?.kind}:${answered}`;
     const fallen = focusFallen();
     const removed = this.#focused !== undefined && !this.#focused.isConnected;
-    if (heading && !this.#clockAsked) focusNewAsk(this, root, heading);
+    const dialog = root.querySelector("wt-box-time-dialog");
+    if (dialog && clockShown !== this.#clockShown) {
+      void dialog.updateComplete.then(() => {
+        if (focusFallen())
+          dialog.shadowRoot
+            ?.querySelector<HTMLElement>(
+              "[autofocus], [data-box-time=check-again], [data-box-time=yes], [data-box-time=server]",
+            )
+            ?.focus();
+      });
+    } else if (heading && !this.#clockAsked) focusNewAsk(this, root, heading);
     else if (answered && !this.#clockAnswered) focusNewScreen(root, compare);
     // A change that removed what had focus in the step hands focus to what the step now offers.
     else if (
@@ -241,6 +252,7 @@ export class RecoveryHourEntry extends LitElement {
     this.#timeConfirmedBy = undefined;
     this.busy = false;
     this.sending = undefined;
+    this.#pendingQuestion = undefined;
     this.comparison = undefined;
     this.error = false;
     this.keyError = false;
@@ -417,6 +429,7 @@ export class RecoveryHourEntry extends LitElement {
     } finally {
       if (current()) {
         this.busy = false;
+        this.#pendingQuestion = undefined;
         this.sending = undefined;
         if (ready)
           this.dispatchEvent(new CustomEvent("recovery-ready", { bubbles: true, composed: true }));
@@ -437,6 +450,7 @@ export class RecoveryHourEntry extends LitElement {
       if (current()) this.busy = false;
     }
     if (again && current()) await this.#run(true);
+    else if (current()) this.#pendingQuestion = undefined;
   }
   override render() {
     const locale = fiscalSetupLocale(this.locale);
@@ -494,8 +508,14 @@ export class RecoveryHourEntry extends LitElement {
       this.sending = this.busy ? action : undefined;
     };
     const error = this.error ? (promote ? this.#refusal(this.#failure) : words.failed) : "";
+    const ask =
+      this.busy && this.#pendingQuestion
+        ? this.#pendingQuestion
+        : !promote
+          ? this.#wait.comparisonView(clock, words)
+          : undefined;
     this.#retry =
-      !promote && context.showRetry && action && !this.keyError
+      !ask && !promote && context.showRetry && action && !this.keyError
         ? {
             label:
               action === "compareAgain" ? emergencyClockWords[locale].compareAgain : words[action],
@@ -520,7 +540,8 @@ export class RecoveryHourEntry extends LitElement {
     }
     // An automatic restore leaves a refused key to its page, which asked for it.
     if (
-      (quiet && (selectedHour || (this.busy && !sending && !problem && !this.#wait.counting))) ||
+      (quiet &&
+        (selectedHour || (this.busy && !sending && !ask && !problem && !this.#wait.counting))) ||
       (!isPromotion(context) && this.keyError)
     )
       return nothing;
@@ -541,15 +562,30 @@ export class RecoveryHourEntry extends LitElement {
           }
         : undefined,
     );
-    if (!promote && problem === "second-clock")
+    if (!promote && (ask || problem === "second-clock"))
       return clockWindow(
         locale,
         displayZone,
-        { kind: "waiting" },
+        ask ?? { kind: "waiting" },
         (event) => {
-          if (event.detail.action === "close") this.dispatchEvent(new Event("recovery-cancel"));
+          event.stopPropagation();
+          const choice = event.detail.action;
+          if (choice === "close") {
+            this.dispatchEvent(new Event("recovery-cancel"));
+            return;
+          }
+          if (this.busy || !ask) return;
+          if (choice === "correct") {
+            this.#wait.showDeviceCorrection();
+            return;
+          }
+          if (choice === "device" || choice === "yes" || choice === "check-again") {
+            this.#pendingQuestion = { ...ask, sending: choice, error: undefined };
+            if (choice === "device") void this.#setClock();
+            else void this.#run(false, choice === "yes");
+          }
         },
-        clockProblem,
+        ask ? nothing : clockProblem,
       );
     const title = words.promotionHeading;
     return html`${quiet ? nothing : selectedHour ? html`<div role="status"><h3 tabindex="-1">${title}</h3></div>` : html`<h3>${title}</h3>`}

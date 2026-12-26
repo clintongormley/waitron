@@ -10,7 +10,6 @@ import {
   clockProblem,
   clockRowStrings,
   clockWaitValencia,
-  middle,
   readClocks,
   record,
   validWait,
@@ -242,21 +241,7 @@ export class FirstSetupHour extends LitElement {
       (sending === "yes" || sending === "device" || sending === "check-again")
     )
       return { ...this.#clockInFlight, sending, error: undefined };
-    const problem = this.#wait.problem?.kind;
-    if (problem !== "confirm" && problem !== "disagreement") return;
-    const readings = this.comparison?.clock.usable;
-    const box = readings?.find((reading) => reading.source === "box");
-    const device = readings?.find((reading) => reading.source === "browser");
-    if (!box || (!device && problem === "disagreement")) return;
-    return {
-      kind: "ask",
-      boxAt: middle(box),
-      deviceAt: device && middle(device),
-      differs: problem === "disagreement",
-      correcting: this.#wait.answered,
-      checkAgain: true,
-      error: this.#wait.deviceError(words),
-    };
+    return this.#wait.comparisonView(this.comparison?.clock, words);
   }
   #clockAction(event: CustomEvent<{ action: BoxTimeAction }>, view: ClockView): void {
     event.stopPropagation();
@@ -312,7 +297,7 @@ export class FirstSetupHour extends LitElement {
             () => void this.#setClock(),
           )
         : nothing,
-      !!clockView,
+      { required: !!clockView },
     );
   }
 }

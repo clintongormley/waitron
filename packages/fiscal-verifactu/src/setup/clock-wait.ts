@@ -15,11 +15,11 @@ export function clockWindow(
   view: BoxTimeView,
   onAction: (event: CustomEvent<{ action: BoxTimeAction }>) => void,
   message: unknown,
-  required = false,
+  firstSetup?: { required: boolean },
 ) {
   const language = locale === "en" ? "en-GB" : locale === "es" ? "es-ES" : locale;
   return html`<wt-box-time-dialog
-    ?required=${required}
+    ?required=${firstSetup?.required}
     seconds
     .locale=${language}
     .timeZone=${timeZone}
@@ -27,7 +27,7 @@ export function clockWindow(
     .view=${view}
     @wt-box-time-action=${onAction}
   >
-    <wt-language-chooser slot="help" .active=${language} below-only></wt-language-chooser>
+    ${firstSetup ? html`<wt-language-chooser slot="help" .active=${language} below-only></wt-language-chooser>` : nothing}
     ${message}
   </wt-box-time-dialog>`;
 }
@@ -534,6 +534,27 @@ export class ClockWait<Selected extends { status: "selected" }> {
 
   renderWait(words: ClockWords) {
     return renderWait(words, this.#countdown, this.#minuteTaken);
+  }
+
+  comparisonView(
+    clock: HourClockDecision | undefined,
+    words: ClockWords,
+  ): Extract<BoxTimeView, { kind: "ask" }> | undefined {
+    const problem = this.problem?.kind;
+    if (problem !== "confirm" && problem !== "disagreement") return;
+    const readings = clock?.usable;
+    const box = readings?.find((reading) => reading.source === "box");
+    const device = readings?.find((reading) => reading.source === "browser");
+    if (!box || (!device && problem === "disagreement")) return;
+    return {
+      kind: "ask",
+      boxAt: middle(box),
+      deviceAt: device && middle(device),
+      differs: problem === "disagreement",
+      correcting: this.answered,
+      checkAgain: true,
+      error: this.deviceError(words),
+    };
   }
 
   showDeviceCorrection(): void {

@@ -824,10 +824,12 @@ it.each([
   expect(entryOf(el)!.shadowRoot!.querySelector("wt-button")).toBeNull();
   expect(await bottomOf(el)).toBe(failure);
   expect(text(el.shadowRoot)).not.toContain("Keep this page open.");
+  q(el, "[data-test=retry]")!.focus();
   await press(el, "retry");
   await vi.waitFor(async () => expect(await timerOf(el)).toBe("1:32"));
   expect(new Set(eventIdsOf(prepare)).size).toBe(1);
   expect(buttons(el)).toEqual(["Cancel"]);
+  await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=cancel]")));
   expect(await bottomOf(el)).toBe("");
   expect(text(el.shadowRoot)).toContain("Keep this page open.");
 });

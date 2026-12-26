@@ -370,7 +370,10 @@ export class SetupRestoreCheck extends LitElement {
     const otherKey = this.#askingKey ? this.draft.otherKey : "";
     const entry = createRecoveryEntry(preview, {
       showRetry: (retry) => {
-        if (current()) this.retry = retry;
+        if (!current()) return;
+        if (retry?.busy && this.shadowRoot?.activeElement?.matches("[data-test=retry]"))
+          this.#focusAfterUpdate = "[data-test=cancel]";
+        this.retry = retry;
       },
       binding,
       prepare: (request) => this.prepare!(request, current),

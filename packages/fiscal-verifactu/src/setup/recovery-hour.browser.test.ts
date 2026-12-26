@@ -80,7 +80,11 @@ function button(el: LitElement, name: string) {
   expect(value, `${name} action`).not.toBeNull();
   return value!;
 }
-const text = (el: LitElement) => el.shadowRoot!.textContent!.replace(/\s+/g, " ");
+const dialog = (el: LitElement) => el.shadowRoot!.querySelector("wt-box-time-dialog")?.shadowRoot;
+const choiceOf = (el: LitElement, name: string) =>
+  dialog(el)?.querySelector<HTMLElementTagNameMap["wt-button"]>(`[data-box-time=${name}]`);
+const text = (el: LitElement) =>
+  (el.shadowRoot!.textContent! + " " + (dialog(el)?.textContent ?? "")).replace(/\s+/g, " ");
 const remaining = (el: LitElement) =>
   el.shadowRoot!.querySelector("[data-test=remaining]")?.textContent?.trim();
 const actionsOf = (prepare: Mock<(request: { proposal: unknown }) => Promise<unknown>>) =>
@@ -102,7 +106,7 @@ const choicesOf = (el: Entry) =>
     li.textContent!.replace(/\s+/g, " ").trim(),
   );
 const WHY_REFUSED = "No invoice series is created without a confirmed time";
-const DIFFER = "It is very important that the box's time is set correctly. Which time is correct:";
+const DIFFER = "Which is correct:";
 const noSecondClock = {
   ...clock,
   usable: clock.usable.filter((r) => r.source === "box"),
@@ -447,13 +451,13 @@ it("clocks that differ explain the refusal, not a failure", async () => {
     expect(text(el)).not.toContain(WHY_REFUSED);
     expect(text(el)).not.toMatch(/ask for help/);
     expect(
-      (el.shadowRoot!.querySelector("wt-form-actions") as HTMLElement & { error: string }).error,
+      (dialog(el)!.querySelector("wt-form-actions") as HTMLElement & { error: string }).error,
     ).toBe("");
     const before = prepare.mock.calls.length;
     vi.advanceTimersByTime(60_000);
     await el.updateComplete;
     expect(prepare.mock.calls).toHaveLength(before);
-    expect(quiet(el)).toEqual({ disabled: false, variant: "primary" });
+    expect(choiceOf(el, "server")).toMatchObject({ disabled: false, variant: "primary" });
   } finally {
     vi.useRealTimers();
   }
@@ -557,8 +561,8 @@ it("a clock refusal shows each clock's reading and no countdown, and waits for C
     expect(text(el)).not.toContain(WHY_REFUSED);
     expect(text(el)).not.toMatch(/ask for help/);
     expect(detailRows(el, "clock-times")).toEqual([
-      ["Box time", "18 Oct 2026 14:30:00"],
-      ["This device", "18 Oct 2026 14:30:45"],
+      ["The box's clock says the current date and time is:", "18 Oct 2026 14:30:00"],
+      ["This device's clock says the current date and time is:", "18 Oct 2026 14:30:45"],
     ]);
     expect(text(el)).not.toContain(new Date(instant).toISOString());
     expect(text(el)).not.toContain(new Date(instant + 45_000).toISOString());
@@ -568,8 +572,9 @@ it("a clock refusal shows each clock's reading and no countdown, and waits for C
     vi.advanceTimersByTime(60_000);
     await el.updateComplete;
     expect(prepare.mock.calls).toHaveLength(before);
-    expect(button(el, "compare").textContent?.trim()).toBe("Compare the clocks again");
-    await userEvent.click(button(el, "compare"));
+    await userEvent.click(choiceOf(el, "both-wrong")!);
+    expect(choiceOf(el, "check-again")?.textContent?.trim()).toBe("Check again");
+    await userEvent.click(choiceOf(el, "check-again")!);
     await vi.waitFor(() => expect(prepare.mock.calls.length).toBeGreaterThan(before));
     expect(actionsOf(prepare).slice(before)).toEqual(
       expect.arrayContaining(["clock-challenge", "compare-clocks"]),
@@ -890,16 +895,13 @@ it("explains each wait in Spanish with the restore page's words", async () => {
       disagreement: true,
     };
     vi.advanceTimersByTime(15_000);
-    await vi.waitFor(() =>
-      expect(text(el)).toContain(
-        "Es muy importante que la hora del servidor sea correcta. ¿Cuál es la correcta?",
-      ),
-    );
+    await vi.waitFor(() => expect(text(el)).toContain("¿Cuál es la correcta?"));
     expect(text(el)).not.toMatch(/pide ayuda/);
     expect(text(el)).not.toContain("Sin una hora confirmada");
-    expect(button(el, "compare").textContent?.trim()).toBe("Volver a comparar los relojes");
+    await userEvent.click(choiceOf(el, "server")!);
+    expect(choiceOf(el, "check-again")?.textContent?.trim()).toBe("Comprobar otra vez");
     state.decision = clock;
-    await userEvent.click(button(el, "compare"));
+    await userEvent.click(choiceOf(el, "check-again")!);
     await vi.waitFor(() => expect(remaining(el)).toBeDefined());
     expect(text(el)).toContain(
       "El servidor necesita una breve espera para crear los números de factura nuevos.",
@@ -1089,13 +1091,12 @@ it("names the box's own clock reading «Servidor» in Spanish, apart from a till
   const { el } = await mountRestore(fakeBox([selected], { ...clock, disagreement: true }));
   el.locale = "es";
   await el.updateComplete;
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("[data-test=clock-times]")).not.toBeNull(),
-  );
-  const labels = [...el.shadowRoot!.querySelectorAll("[data-test=clock-times] dt")].map((dt) =>
-    dt.textContent!.trim(),
-  );
-  expect(labels).toEqual(["Hora del servidor", "Este dispositivo"]);
+  await vi.waitFor(() => expect(dialog(el)?.querySelector("dl")).toBeTruthy());
+  const labels = [...dialog(el)!.querySelectorAll("dl dt")].map((dt) => dt.textContent!.trim());
+  expect(labels).toEqual([
+    "El reloj del servidor dice que la fecha y la hora actuales son:",
+    "El reloj de este dispositivo dice que la fecha y la hora actuales son:",
+  ]);
 });
 
 type Promotion = LitElement & ModulePromotionEntry;
@@ -1574,7 +1575,7 @@ const waitingAnswer = { status: "waiting", targetMs: instant + 61_000, remaining
 it.each<[string, string | undefined, () => Promise<Entry>]>([
   [
     "the clocks differ",
-    "Compare the clocks again",
+    undefined,
     async () => {
       const { el } = await startRestore(undefined, differing);
       await vi.waitFor(() => expect(text(el)).toContain(DIFFER));
@@ -1668,9 +1669,7 @@ it.each<[string, string | undefined, () => Promise<Entry>]>([
     undefined,
     async () => {
       const { el } = await startRestore(undefined, deviceOnly);
-      await vi.waitFor(() =>
-        expect(button(el, "confirm-time").textContent?.trim()).toBe("Confirm the time"),
-      );
+      await vi.waitFor(() => expect(choiceOf(el, "yes")?.textContent?.trim()).toBe("Yes"));
       expect(detailRows(el, "clock-times")).toHaveLength(2);
       return el;
     },
@@ -1696,9 +1695,10 @@ it("names the restore page's buttons in Spanish", async () => {
   const { el } = await mountRestore(prepare);
   el.locale = "es";
   await el.updateComplete;
-  await vi.waitFor(() => expect(action(el)).toBe("Volver a comparar los relojes"));
+  await vi.waitFor(() => expect(choiceOf(el, "server")).toBeTruthy());
   state.decision = clock;
-  await userEvent.click(button(el, "compare"));
+  await userEvent.click(choiceOf(el, "both-wrong")!);
+  await userEvent.click(choiceOf(el, "check-again")!);
   await vi.waitFor(() => expect(action(el)).toBe("Volver a intentarlo"));
   expect(formError(el)).toBe("No se pudo completar la solicitud. Inténtalo de nuevo.");
 });
@@ -1710,10 +1710,11 @@ it("Compare the clocks again carries on to the series once the clocks agree", as
   const { state, prepare } = scripted();
   state.decision = differing;
   const { el } = await mountRestore(prepare);
-  await vi.waitFor(() => expect(action(el)).toBe("Compare the clocks again"));
+  await vi.waitFor(() => expect(choiceOf(el, "server")).toBeTruthy());
   expect(selects(prepare)).toEqual([]);
   state.decision = clock;
-  await userEvent.click(button(el, "compare"));
+  await userEvent.click(choiceOf(el, "both-wrong")!);
+  await userEvent.click(choiceOf(el, "check-again")!);
   await vi.waitFor(() => expect(selects(prepare)).toHaveLength(1));
   await vi.waitFor(() => expect(el.readCredentials()).not.toBeNull());
 });
@@ -1741,7 +1742,10 @@ it.each([
   await vi.waitFor(() => expect(text(el)).toContain(words));
 });
 const detailRows = (el: LitElement, list: string) =>
-  [...el.shadowRoot!.querySelectorAll(`[data-test=${list}] > div`)].map((row) => [
+  [
+    ...(dialog(el)?.querySelectorAll("dl > div") ??
+      el.shadowRoot!.querySelectorAll(`[data-test=${list}] > div`)),
+  ].map((row) => [
     row.querySelector("dt")?.textContent?.trim(),
     row.querySelector("dd")?.textContent?.replace(/\s+/g, " ").trim(),
   ]);
@@ -1759,7 +1763,7 @@ it("clocks that differ show one time per clock and ask which is correct; The box
     const { state, prepare } = scripted();
     state.decision = decision;
     const { el } = await mountRestore(prepare);
-    await vi.waitFor(() => expect(text(el)).toContain(DIFFER));
+    await vi.waitFor(() => expect(text(el)).toContain("Which time is correct:"));
     expect(detailRows(el, "clock-times")).toEqual([
       ["Box time", "18 Oct 2026 14:30"],
       ["This device", "Unavailable"],
@@ -1772,7 +1776,7 @@ it("clocks that differ show one time per clock and ask which is correct; The box
     expect(text(el)).toContain(
       "Please correct the time on this device and then reconnect to the box.",
     );
-    expect(text(el)).not.toContain(DIFFER);
+    expect(text(el)).not.toContain("Which time is correct:");
     expect(action(el)).toBe("Compare the clocks again");
   }
 });
@@ -1780,14 +1784,10 @@ it("in Spanish the restore page asks which clock is correct, never pide ayuda", 
   const { el } = await startRestore(undefined, differing);
   el.locale = "es";
   await el.updateComplete;
-  await vi.waitFor(() =>
-    expect(text(el)).toContain(
-      "Es muy importante que la hora del servidor sea correcta. ¿Cuál es la correcta?",
-    ),
-  );
-  expect(text(el)).toContain("Hora del servidor");
+  await vi.waitFor(() => expect(text(el)).toContain("¿Cuál es la correcta?"));
+  expect(text(el)).toContain("El reloj del servidor");
   expect(text(el)).not.toMatch(/pide ayuda/);
-  await userEvent.click(button(el, "server-correct"));
+  await userEvent.click(choiceOf(el, "server")!);
   await el.updateComplete;
   expect(text(el)).toContain(
     "Corrige la hora de este dispositivo y vuelve a conectarte al servidor.",
@@ -1860,10 +1860,12 @@ function settable(answer: unknown, selectWith: () => unknown = () => selected) {
   };
 }
 const choices = (el: LitElement) =>
-  [...el.shadowRoot!.querySelectorAll("[data-test=clock-refused] wt-button")].map((b) =>
-    b.textContent!.trim(),
-  );
+  [
+    ...(dialog(el)?.querySelectorAll("wt-button:not([data-box-time=close])") ??
+      el.shadowRoot!.querySelectorAll("[data-test=clock-refused] wt-button")),
+  ].map((b) => b.textContent!.trim());
 const deviceLine = (el: LitElement) =>
+  dialog(el)?.querySelector("wt-form-actions")?.error ??
   el.shadowRoot!.querySelector("[data-test=device-clock]")?.textContent?.trim();
 it("a restore on clocks that differ sets the box's clock from This device and makes the series with nobody pressing", async () => {
   const answer = settable({ status: "set" });
@@ -1872,7 +1874,7 @@ it("a restore on clocks that differ sets the box's clock from This device and ma
   await vi.waitFor(() => expect(text(el)).toContain(DIFFER));
   expect(choices(el)).toEqual(["The box", "This device", "Both times are wrong"]);
   const before = prepare.mock.calls.length;
-  await userEvent.click(button(el, "device-correct"));
+  await userEvent.click(choiceOf(el, "device")!);
   await vi.waitFor(() =>
     expect(el.readCredentials()?.recoveryOperation.input).toEqual(selected.input),
   );
@@ -1905,11 +1907,12 @@ it.each([
   const { el } = await mountRestore(prepare);
   await vi.waitFor(() => expect(choices(el)).toHaveLength(3));
   const before = prepare.mock.calls.length;
-  await userEvent.click(button(el, "device-correct"));
+  await userEvent.click(choiceOf(el, "device")!);
   await vi.waitFor(() => expect(deviceLine(el)).toBe(line));
   expect(actionsOf(prepare).slice(before)).toEqual(["clock-challenge", "set-clock"]);
   expect(choices(el)).toHaveLength(3);
-  expect(action(el)).toBe("Compare the clocks again");
+  expect(action(el)).toBeUndefined();
+  expect(choiceOf(el, "close")?.disabled).toBe(false);
 });
 it("a restore's later minute after the set says this device's time is probably wrong", async () => {
   const answer = settable({ status: "set" }, () => {
@@ -1918,7 +1921,7 @@ it("a restore's later minute after the set says this device's time is probably w
   const prepare = vi.fn(async (request: { proposal: unknown }) => answer(request.proposal));
   const { el } = await mountRestore(prepare);
   await vi.waitFor(() => expect(choices(el)).toHaveLength(3));
-  await userEvent.click(button(el, "device-correct"));
+  await userEvent.click(choiceOf(el, "device")!);
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("[data-test=minute-not-later]")?.textContent?.trim()).toBe(
       "The venue cannot start: the box's time is now earlier than a time this venue has already used, so this device's time is probably wrong.",
@@ -1953,13 +1956,11 @@ it("when only this device agrees, Confirm the time compares again and selects wi
   const { state, prepare } = scripted();
   state.decision = deviceOnly;
   const { el } = await mountRestore(prepare);
-  await vi.waitFor(() =>
-    expect(button(el, "confirm-time").textContent?.trim()).toBe("Confirm the time"),
-  );
+  await vi.waitFor(() => expect(choiceOf(el, "yes")?.textContent?.trim()).toBe("Yes"));
   expect(detailRows(el, "clock-times")).toHaveLength(2);
   expect(action(el)).toBeUndefined();
   expect(selects(prepare)).toHaveLength(0);
-  await userEvent.click(button(el, "confirm-time"));
+  await userEvent.click(choiceOf(el, "yes")!);
   await vi.waitFor(() =>
     expect(selects(prepare)).toEqual([
       { action: "select", comparisonId: "comparison-2", confirmed: true },
@@ -1971,22 +1972,35 @@ it("Compare the clocks again with no internet time, once the clocks agree, offer
   const { state, prepare } = scripted();
   state.decision = differing;
   const { el } = await mountRestore(prepare);
-  await vi.waitFor(() => expect(action(el)).toBe("Compare the clocks again"));
+  await vi.waitFor(() => expect(choiceOf(el, "server")).toBeTruthy());
   state.decision = deviceOnly;
-  await userEvent.click(button(el, "compare"));
-  await vi.waitFor(() =>
-    expect(button(el, "confirm-time").textContent?.trim()).toBe("Confirm the time"),
-  );
+  await userEvent.click(choiceOf(el, "server")!);
+  await userEvent.click(choiceOf(el, "check-again")!);
+  await vi.waitFor(() => expect(choiceOf(el, "yes")?.textContent?.trim()).toBe("Yes"));
   expect(detailRows(el, "clock-times")).toHaveLength(2);
   expect(action(el)).toBeUndefined();
   expect(selects(prepare)).toHaveLength(0);
-  await userEvent.click(button(el, "confirm-time"));
+  await userEvent.click(choiceOf(el, "yes")!);
   await vi.waitFor(() =>
     expect(selects(prepare)).toEqual([
       { action: "select", comparisonId: "comparison-3", confirmed: true },
     ]),
   );
   await vi.waitFor(() => expect(el.readCredentials()).not.toBeNull());
+});
+it("asks again if the clocks differed after Yes and the device was corrected", async () => {
+  const { state, prepare } = scripted();
+  state.decision = deviceOnly;
+  const { el } = await mountRestore(prepare);
+  await vi.waitFor(() => expect(choiceOf(el, "yes")).toBeTruthy());
+  state.decision = differing;
+  await userEvent.click(choiceOf(el, "yes")!);
+  await vi.waitFor(() => expect(choiceOf(el, "server")).toBeTruthy());
+  await userEvent.click(choiceOf(el, "server")!);
+  state.decision = deviceOnly;
+  await userEvent.click(choiceOf(el, "check-again")!);
+  await vi.waitFor(() => expect(choiceOf(el, "yes")).toBeTruthy());
+  expect(selects(prepare)).toEqual([]);
 });
 it("a wait that starts with the internet's time that ends with only this device agreeing shows both times and stops for Confirm the time", async () => {
   const { state, prepare } = scripted([
@@ -2003,15 +2017,13 @@ it("a wait that starts with the internet's time that ends with only this device 
     expect(selects(prepare)).toEqual([{ action: "select", comparisonId: "comparison-1" }]);
     state.decision = deviceOnly;
     vi.advanceTimersByTime(90_000);
-    await vi.waitFor(() =>
-      expect(button(el, "confirm-time").textContent?.trim()).toBe("Confirm the time"),
-    );
+    await vi.waitFor(() => expect(choiceOf(el, "yes")?.textContent?.trim()).toBe("Yes"));
     expect(detailRows(el, "clock-times")).toHaveLength(2);
     expect(action(el)).toBeUndefined();
     expect(actionsOf(prepare).filter((a) => a === "compare-clocks")).toHaveLength(2);
     expect(selects(prepare)).toHaveLength(1);
     expect(el.readCredentials()).toBeNull();
-    await userEvent.click(button(el, "confirm-time"));
+    await userEvent.click(choiceOf(el, "yes")!);
     await vi.waitFor(() =>
       expect(selects(prepare)).toEqual([
         { action: "select", comparisonId: "comparison-1" },
@@ -2222,9 +2234,10 @@ it.each([
     expect(el.shadowRoot!.querySelector("[data-test=clock-heading]")).not.toBeNull();
     expect(el.shadowRoot!.querySelector("#which-correct")?.textContent?.trim()).toBe(lead);
     expect(
-      [...el.shadowRoot!.querySelectorAll("[data-test=clock-refused] wt-button")].map((b) =>
-        b.getAttribute("data-test"),
-      ),
+      [
+        ...(dialog(el)?.querySelectorAll("wt-button:not([data-box-time=close])") ??
+          el.shadowRoot!.querySelectorAll("[data-test=clock-refused] wt-button")),
+      ].map((b) => b.getAttribute("data-test")),
     ).toEqual(["server-correct", "device-correct", "both-wrong"]);
     for (const [, value] of detailRows(el, "clock-times")) expect(value).toMatch(zone);
     await userEvent.click(button(el, locale === "en" ? "server-correct" : "both-wrong"));

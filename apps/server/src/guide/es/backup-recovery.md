@@ -269,16 +269,16 @@ La restauración empieza sola al terminar la cuenta atrás. **Cancelar** te devu
 «¿Restaurar esta copia de seguridad?» con las casillas marcadas. Si vuelves a elegir
 **Restaurar la copia**, empieza otra espera.
 
-Si el servidor no puede comprobar la hora por internet, compara las dos horas que aparecen
-en la página. Elige **Confirmar la hora** solo si ambas son correctas.
+Si el servidor no puede comprobar la hora por internet, se abre **Comprobar la hora**.
+Compara los dos relojes. Elige **Sí** solo si ambos marcan la hora correcta. Si coinciden
+pero la hora es incorrecta, elige **No**.
 
-Una clave que abre la copia no evita las comprobaciones del historial y del reloj. Si la comprobación
-del reloj lo impide, resuelve la causa y elige **Volver a comparar los relojes**. Si el servidor no puede comprobar su
-hora por internet y los relojes no coinciden, la página muestra la hora del servidor y la de este dispositivo y
-pregunta cuál es la correcta: **El servidor**, **Este dispositivo** o **Las dos horas están mal**.
-**Este dispositivo** pone la hora del servidor con la del dispositivo que estás usando, y la página
-sigue sola. Después de cualquiera de las otras dos, corrige la hora de este dispositivo, vuelve a
-conectarte al servidor y elige **Volver a comparar los relojes**.
+Si no coinciden, elige **Este dispositivo** para poner el servidor en hora con este dispositivo.
+La página sigue sola. Si eliges **El servidor**, **Las dos horas están mal** o **No**, corrige
+la hora de este dispositivo, vuelve a conectarte al servidor y elige **Comprobar otra vez**.
+
+El servidor comprueba el historial y la hora aunque la clave abra la copia. Si la comprobación
+de la hora impide la restauración, resuelve la causa y elige **Volver a comprobar** junto a **Cancelar**.
 
 Si, después de elegir el botón de restaurar, el servidor necesita que vuelvas a confirmar su hora,
 la página donde lo elegiste muestra la hora del servidor y la de este dispositivo: comprueba que las
