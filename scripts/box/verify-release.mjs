@@ -8,7 +8,7 @@ import {
   verifyReleaseList,
 } from "./release-list.mjs";
 
-function versionFromTag(tag) {
+export function versionFromTag(tag) {
   const version = typeof tag === "string" && tag.startsWith("v") ? tag.slice(1) : null;
   if (!isNumberedVersion(version)) throw new Error("Expected a numbered release tag");
   return version;
