@@ -20,7 +20,13 @@ import {
   strandedPending,
   type BillVenue,
 } from "./testing/bill-venue.js";
-import { payInCash } from "./testing/split-after-print-fixture.js";
+import { printOrderForTest } from "./testing/issue-order.js";
+import {
+  closeReopening,
+  payInCash,
+  reopenInPlace,
+  serve,
+} from "./testing/split-after-print-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import "./errors.js";
 
@@ -32,6 +38,17 @@ vi.mock("./till-sale.js", async (importOriginal) => {
     refuseBillPaymentInFlight: (...args: Parameters<typeof original.refuseBillPaymentInFlight>) => {
       const refusal = refused.get(args[1]);
       return refusal ? Promise.reject(refusal) : original.refuseBillPaymentInFlight(...args);
+    },
+  };
+});
+
+vi.mock("./day-close-reopened.js", async (importOriginal) => {
+  const original = await importOriginal<typeof import("./day-close-reopened.js")>();
+  return {
+    ...original,
+    readyForDayClose: (...args: Parameters<typeof original.readyForDayClose>) => {
+      const refusal = refused.get(args[1]);
+      return refusal ? Promise.reject(refusal) : original.readyForDayClose(...args);
     },
   };
 });
@@ -151,6 +168,18 @@ const pendingRefund = (billId: string) =>
     select ${randomUUID()}, ${randomUUID()}, id, ${venue.cfg.nodeId}, 'stranded',
       100, 'error', requested_by, requested_by, source, method, 'pending', created_at
     from bill_payments where working_order_id = ${billId}`);
+
+const approver = () => ({ personId: venue.adminId, pin: "1234" });
+
+/** A table's bill, its receipt issued, then reopened. */
+async function reopenedBill(...names: string[]): Promise<string> {
+  const party = await seatedWith(venue, ...names);
+  expect((await serve(venue, party, party.tabId)).status).toBe(200);
+  const till = { ...venue, admission: testTradingAdmission() };
+  await printOrderForTest(till, venue.cfg, party.tabId, venue.operatorId);
+  expect((await reopenInPlace(venue, party.tabId, { approver: approver() })).status).toBe(200);
+  return party.tabId;
+}
 
 describe("a bill the day close cannot close", () => {
   it("names the stuck order in both email formats only while it is still open", async () => {
@@ -297,6 +326,24 @@ describe("a bill the day close cannot close", () => {
     await payInCash(venue, billId, "20.00");
     expect(billOf(billId).status).toBe("settled");
     expect(await box.alerts(at)).toEqual([]);
+  });
+
+  it("is named an hour after the day it was last reopened in, not at once for being opened long before", async () => {
+    const billId = await reopenedBill("Octopus");
+    closeReopening(venue, billId);
+    expect((await reopenInPlace(venue, billId, { approver: approver() })).status).toBe(200);
+    venue.db.run(sql`update working_orders
+      set trusted_opened_at = ${minutesInto(-3, 600).toISOString()} where id = ${billId}`);
+    refused.set(billId, new TypeError("boom"));
+    const box = startedBox();
+
+    for (const minutes of [1, 59, 60]) {
+      const at = minutesInto(1, minutes);
+      expect(await box.look(at)).toBeInstanceOf(TypeError);
+      expect(await box.alerts(at)).toEqual(
+        minutes < 60 ? [] : [alertOf(billId, minutesInto(1, 0))],
+      );
+    }
   });
 
   it("stays named, and sends no report, at a look the box's unconfirmed time cuts short", async () => {

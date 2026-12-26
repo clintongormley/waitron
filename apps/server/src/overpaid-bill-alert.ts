@@ -7,7 +7,7 @@ import { STUCK_AFTER_MS } from "./close-of-day.js";
 import { outstandingBills, overpaidWarning } from "./overpaid-bills.js";
 
 /** `stuckBills` is the bills the day close last found stuck: each is named from an hour after the end
- * of the day it was opened in, while it stays open. */
+ * of the day it was opened or reopened in, while it stays open. */
 export function overpaidBillAlertSource(
   stuckBills: { readonly current: readonly string[] } = { current: [] },
 ): AlertSource {
@@ -44,9 +44,11 @@ export function overpaidBillAlertSource(
         });
       }
       const stuck = tx.all<{ orderId: string; orderNumber: number; openedAt: string }>(sql`
-        select id as orderId, order_number as orderNumber, trusted_opened_at as openedAt
-        from working_orders
-        where status in ('open', 'placed') and id in ${[...stuckBills.current]}`);
+        select w.id as orderId, w.order_number as orderNumber,
+          coalesce(r.reopened_at, w.trusted_opened_at) as openedAt
+        from working_orders w
+        left join bill_reopenings r on r.working_order_id = w.id and r.closed_at is null
+        where w.status in ('open', 'placed') and w.id in ${[...stuckBills.current]}`);
       for (const { orderId, orderNumber, openedAt } of stuck) {
         const since = businessDayBounds(clock, businessDayAt(clock, new Date(openedAt))).endAt;
         if (now.getTime() - Date.parse(since) < STUCK_AFTER_MS) continue;
