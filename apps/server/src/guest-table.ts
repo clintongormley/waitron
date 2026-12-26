@@ -1,3 +1,4 @@
+import { approvalTables } from "./guest-approval.js";
 import { readGroups } from "./order-group-reads.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
 import { phonePayments } from "./online-payment.js";
@@ -9,6 +10,7 @@ import { readBillBalance } from "./bill-balance.js";
 import { memberTables } from "./parties.js";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import {
+  guestTableOrders,
   billPayments,
   kitchenCourses,
   workingOrders,
@@ -57,7 +59,7 @@ export async function currentGuestMenu(tx: Transaction, zoneId: string, at: Date
   return { running, current, state } as const;
 }
 
-export async function guestTableHeader(
+export async function tableServiceHeader(
   tx: Transaction,
   visit: {
     tableId: string;
@@ -151,6 +153,24 @@ export async function guestTableHeader(
   }
   if (times.length) return header("booked_soon", times.sort()[0]);
   return header(row.mode === "once_seated" && visit.partyId === null ? "not_seated" : "open");
+}
+
+export async function guestTableHeader(...args: Parameters<typeof tableServiceHeader>) {
+  const header = await tableServiceHeader(...args);
+  if (header.ordering.state !== "open") return header;
+  const [tx, visit] = args;
+  const declined = await tx
+    .select({ id: guestTableOrders.submissionId })
+    .from(guestTableOrders)
+    .where(
+      and(
+        inArray(guestTableOrders.tableId, approvalTables(visit.tableId)),
+        eq(guestTableOrders.reason, "declined"),
+      ),
+    )
+    .get();
+  if (declined) header.ordering.state = "declined";
+  return header;
 }
 
 export async function guestBillBalance(

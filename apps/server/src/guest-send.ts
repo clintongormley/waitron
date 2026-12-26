@@ -37,7 +37,7 @@ import { bodyId, invalid, object } from "./menu-request-fields.js";
 import { insertPartyBill, requireBillOfParty, runServiceCommand } from "./parties.js";
 import type { KeyRing } from "@waitron/credentials";
 import { answer, refuse, type CollectionDeps } from "./collection-send.js";
-import { currentGuestMenu, guestTableHeader } from "./guest-table.js";
+import { currentGuestMenu, tableServiceHeader } from "./guest-table.js";
 import { resolveVisit, tableSummary, verifyVisit, visitPass } from "./guest-visit.js";
 import { refuseRefundInProgress, refusePendingPartPayment } from "./working-order-edit-state.js";
 import { guestBasket, only, quoteGuestBasket, refused } from "./guest-order.js";
@@ -87,7 +87,7 @@ export async function tableOrderTarget(
   }
   if (visit.replaced) refuse(410, "visit.ended", {});
   const selection: { menu: string | null } = { menu: null };
-  const header = await guestTableHeader(
+  const header = await tableServiceHeader(
     tx,
     visit,
     at,

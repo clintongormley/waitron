@@ -3,6 +3,7 @@ import { collectionValue } from "./collection-send.js";
 import { postCollection, RetryUnavailable } from "./collection-checkout.js";
 
 export type Pending = {
+  waiting?: string;
   summary?: {
     table: { name: string; area: string };
     rows: { count: number; price: string; name: string; description: string }[];
@@ -26,6 +27,7 @@ export async function sendTableOrder(
 ) {
   if (sending) return null;
   let pending = pendingTableOrder();
+  if (pending?.waiting) return null;
   if (!pending) {
     if (!input || input === "retry") return null;
     pending = {
@@ -53,6 +55,8 @@ export async function sendTableOrder(
           .clone()
           .json()
           .catch(() => null)) as {
+          state?: string;
+          submissionId?: string;
           table?: { bill?: { billId: string } };
           lineIds?: string[];
           error?: { code?: string; params?: { field?: string } };
@@ -63,6 +67,19 @@ export async function sendTableOrder(
           if (result.table.bill)
             sessionStorage.setItem(billKey(), pending.pass + ":" + result.table.bill.billId);
           return result;
+        }
+        if (
+          reply.ok &&
+          result?.state === "waiting" &&
+          result.submissionId &&
+          result.submissionId ===
+            (JSON.parse(pending.body) as { submissionId: string }).submissionId
+        ) {
+          sessionStorage.setItem(
+            storage(),
+            JSON.stringify({ ...pending, waiting: result.submissionId }),
+          );
+          return null;
         }
         const error = result?.error;
         if (
@@ -91,4 +108,48 @@ export async function sendTableOrder(
   } finally {
     sending = false;
   }
+}
+
+export async function tableDecision(action?: "withdraw") {
+  const pending = pendingTableOrder();
+  if (!pending?.waiting) throw new Error();
+  const url = "/_order/api/orders/" + encodeURIComponent(pending.waiting);
+  const reply = action
+    ? await postCollection(url + "/withdraw", "{}", pending.pass, {
+        language: pending.language,
+        retryUntil: Date.now() + 30000,
+      })
+    : await fetch(url, {
+        headers: { Authorization: "Bearer " + pending.pass, "Accept-Language": pending.language },
+        signal: AbortSignal.timeout(10000),
+        cache: "no-store",
+      });
+  if (!reply.ok) {
+    if (
+      (reply.status === 401 || reply.status === 410) &&
+      pendingTableOrder()?.waiting === pending.waiting
+    )
+      sessionStorage.removeItem(storage());
+    throw reply;
+  }
+  const decision = (await reply.json()) as {
+    submissionId: string;
+    state: "waiting" | "sent" | "withdrawn" | "declined" | "refused";
+    reason?: string;
+  };
+  if (
+    decision.submissionId !== pending.waiting ||
+    !["waiting", "sent", "withdrawn", "declined", "refused"].includes(decision.state) ||
+    pendingTableOrder()?.waiting !== pending.waiting
+  )
+    throw new Error();
+  if (decision.state !== "waiting") {
+    sessionStorage.removeItem(storage());
+    if (decision.state === "sent") clearChoice();
+    if (decision.state === "refused" && decision.reason === "table.seated") {
+      sessionStorage.removeItem(billKey());
+      rememberChoice(pending.pass, pending.body);
+    }
+  }
+  return decision;
 }

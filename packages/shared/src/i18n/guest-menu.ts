@@ -146,6 +146,7 @@ collectionOpens|Open {day} at {time}|Abren el {day} a las {time}|Obren el {day} 
 anotherTime|Choose another time|Elige otra hora|Tria una altra hora|Escolle outra hora
 timeFull|{time} is now full|Ya no quedan plazas para las {time}|Ja no queden places per a les {time}|Xa non quedan prazas para as {time}
 collectionTimeUnavailable|That collection time is no longer available.|Esa hora de recogida ya no está disponible.|Aquesta hora de recollida ja no està disponible.|Esa hora de recollida xa non está dispoñible.
+orderNotSent|Order not sent.|Pedido no enviado.|Comanda no enviada.|Pedido non enviado.
 orderRejected|Order not accepted.|Pedido no aceptado.|Comanda no acceptada.|Pedido non aceptado.
 ordersPaused|No online orders right now|Ahora no se aceptan pedidos en línea|Ara no s’accepten comandes en línia|Agora non se aceptan pedidos en liña
 collectionBack|Back at {time}|De nuevo a las {time}|De nou a les {time}|De novo ás {time}
@@ -174,6 +175,11 @@ partyCount|How many are you?|¿Cuántos sois?|Quants sou?|Cantos sodes?
 anyAllergies|Any allergies?|¿Alguna alergia?|Alguna al·lèrgia?|Algunha alerxia?
 partyNo|No|No|No|Non
 partyYes|Yes|Sí|Sí|Si
+orderWaiting|Waiting for a waiter to accept your order|Esperando a que un camarero acepte tu pedido|Esperant que un cambrer accepti la teva comanda|Agardando a que un camareiro acepte o teu pedido
+changeOrder|Change order|Cambiar el pedido|Canvia la comanda|Cambiar o pedido
+table.waiting|Another order at this table is waiting for a waiter to accept it.|Otro pedido de esta mesa está esperando a que un camarero lo acepte.|Una altra comanda d’aquesta taula està esperant que un cambrer l’accepti.|Outro pedido desta mesa está agardando a que un camareiro o acepte.
+table.guests_needed|Order not sent: the number of guests is missing.|Pedido no enviado: falta el número de comensales.|Comanda no enviada: falta el nombre de comensals.|Pedido non enviado: falta o número de comensais.
+table.declined|Order declined: phone ordering is closed for this table.|Pedido rechazado: ya no se puede pedir desde el móvil en esta mesa.|Comanda rebutjada: ja no es pot demanar des del mòbil en aquesta taula.|Pedido rexeitado: xa non se pode pedir desde o móbil nesta mesa.
 sendKitchen|Send to the kitchen|Enviar a cocina|Envia a la cuina|Enviar á cociña
 checkOrder|Check order|Comprobar pedido|Comprova la comanda|Comprobar pedido
 orderChecked|Order checked|Pedido comprobado|Comanda comprovada|Pedido comprobado
@@ -181,6 +187,7 @@ priceChanged|The total has changed to {price}.|El total ha cambiado a {price}.|E
 choiceChanged|A dish in your order is no longer available.|Un plato de tu pedido ya no está disponible.|Un plat de la teva comanda ja no està disponible.|Un prato do teu pedido xa non está dispoñible.
 checkFailed|Request unsuccessful, please try again.|No se pudo completar la solicitud. Inténtalo de nuevo.|No s’ha pogut completar la sol·licitud. Torna-ho a provar.|Non se puido completar a solicitude. Téntao de novo.
 orderTotal|Total|Total|Total|Total
+waitingOrderTotal|This order|Este pedido|Aquesta comanda|Este pedido
 languages|Languages|Idiomas|Idiomes|Idiomas
 searchDishes|Search dishes|Buscar platos|Cerca plats|Buscar pratos
 clearSearch|Clear search|Borrar búsqueda|Esborra la cerca|Borrar a busca

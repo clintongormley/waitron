@@ -1,3 +1,4 @@
+import { visuallyHiddenStyles } from "@waitron/ui/src/base-styles.js";
 import "@waitron/ui/src/components/wt-placeholder.js";
 import { watchFirstRead } from "@waitron/ui/src/first-read.js";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
@@ -28,8 +29,9 @@ import {
 } from "./collection-checkout.js";
 import type { CollectionAvailability } from "./customer-menu-place.js";
 import { formatMoney, contentLanguageDisplayName, guestMenuWords } from "@waitron/shared";
+import { basketKey } from "./customer-menu-basket.js";
 import { tableRefusal } from "./customer-menu-page-basket.js";
-import { pendingTableOrder, sendTableOrder } from "./guest-table-send.js";
+import { pendingTableOrder, sendTableOrder, tableDecision } from "./guest-table-send.js";
 import { applySnapshot, watchAvailability, watchPage } from "./customer-menu-live.js";
 import { guestVisit } from "./guest-visit.js";
 import type { CustomerMenuSnapshot } from "./customer-menu-snapshot.js";
@@ -147,7 +149,20 @@ export function mountCustomerMenu(doc: Document, previousOrder?: string): void {
       .then((selected) => {
         if (!main.isConnected) return;
         if (hash !== location.hash) mountCustomerMenu(doc, previousOrder);
-        else showMenu(doc, main, selected, false, undefined, previousOrder);
+        else {
+          const previous = main.querySelector("customer-menu-page");
+          showMenu(
+            doc,
+            main,
+            selected,
+            false,
+            previous?.waitingRefusal,
+            previousOrder,
+            previous?.showOrder,
+            undefined,
+            previous?.orderOutcome,
+          );
+        }
       });
     return;
   }
@@ -159,10 +174,11 @@ function showMenu(
   main: HTMLElement,
   snapshot: CustomerMenuSnapshot,
   unanswered = false,
-  refusal?: Response,
+  refusal?: Response | string,
   previousOrder?: string,
   sent = false,
   recoveredBody?: string,
+  outcome?: string,
 ) {
   const { address, order, menu, defaultLanguage, cloudOrigin } = snapshot;
   const page = doc.createElement("customer-menu-page");
@@ -174,11 +190,13 @@ function showMenu(
   page.publicMenuPath = languagePath(menu.language);
   page.cloudOrigin = cloudOrigin;
   applySnapshot(page, snapshot);
+  const pending = order?.visit && pendingTableOrder();
   if (order && menu.ordering && location.pathname.startsWith("/_order/")) {
-    page.showOrder = sent;
+    let refreshOrder: ReturnType<typeof watchAvailability> | undefined;
+    page.showOrder = sent || !!(pending && pending.waiting);
+    page.orderOutcome = outcome;
     page.recoveredBody = recoveredBody;
     page.orderPass = order.pass;
-    const pending = order.visit && pendingTableOrder();
     if (pending) page.waitingOrder = pending.summary;
     if (order.visit) page.onCollectionSent = () => showMenu(doc, main, snapshot, true);
     if (pending || (order.place === "collect" && !order.pass)) {
@@ -736,7 +754,7 @@ function showMenu(
         page.onCollectionSent = (state) => showMenu(doc, main, snapshot, state === "unanswered");
       if (pending || (!key && collectionValue("collection-pending"))) {
         panel.className = pending ? "collection-status table-retry" : "collection-status";
-        page.append(panel);
+        if (!(pending && pending.waiting)) page.append(panel);
         const saved = (
           pending ? pending.summary : JSON.parse(collectionValue("collection-contact") ?? "{}")
         ) as {
@@ -768,6 +786,7 @@ function showMenu(
           if (pending) {
             void sendTableOrder(manual ? "retry" : undefined).then(
               (accepted) => {
+                if (pendingTableOrder()?.waiting) return showMenu(doc, main, snapshot);
                 if (!accepted) return unansweredOrder();
                 sessionStorage.removeItem(saved.draftKey);
                 showMenu(doc, main, snapshot, false, undefined, undefined, true);
@@ -801,11 +820,95 @@ function showMenu(
             },
           );
         };
-        if (unanswered || (!pending && !(Date.now() < saved.until))) unansweredOrder();
+        if (pending && pending.waiting) {
+          let withdrawing = false;
+          let ended = false;
+          const display = (failed = false) => {
+            page.withdrawAction = html`${failed ? formMessage(text.checkFailed!, "message") : ""}
+              <wt-button
+                variant="secondary"
+                ?loading=${withdrawing}
+                @click=${() => decide("withdraw")}
+                >${text.changeOrder}</wt-button
+              >`;
+          };
+          page.resolveOrder = (message, reason) => {
+            ended = true;
+            page.waitingOrder = undefined;
+            page.withdrawAction = undefined;
+            page.waitingRefusal = reason;
+            page.orderOutcome = message;
+            if (page.orderAnnouncement)
+              page.orderAnnouncement.textContent =
+                message === "dish.sent" || message === "orderNotSent" ? text[message]! : "";
+            if (message === "pay.visit.ended") {
+              page.orderRefusal = message;
+              page.onVisitEnded?.();
+              return;
+            }
+            if (reason || message === "orderNotSent") page.showOrder = false;
+            refreshOrder?.(reason);
+            if (
+              (message === "orderNotSent" || message === "table.declined") &&
+              !page.checkout?.active &&
+              !page.renderRoot.querySelector("search:focus-within")
+            )
+              void page.updateComplete.then(() => {
+                page.renderRoot.querySelector<HTMLElement>("header .menu-title")?.focus();
+              });
+          };
+          const current = () => main.querySelector("customer-menu-page");
+          const decide = async (action?: "withdraw") => {
+            if (ended || withdrawing) return;
+            if (action) {
+              withdrawing = true;
+              display();
+            }
+            try {
+              const decision = await tableDecision(action);
+              if (decision.state === "waiting") return;
+              const edition = current()?.menu?.ordering?.edition;
+              const key = edition && basketKey(edition);
+              if (decision.state !== "sent" && key && saved.draftKey !== key) {
+                const draft = collectionValue(saved.draftKey);
+                if (draft && saveCollectionValue(key, draft))
+                  sessionStorage.removeItem(saved.draftKey);
+              }
+              if (decision.state === "refused") {
+                current()?.resolveOrder?.(undefined, decision.reason ?? "orderRejected");
+                return;
+              }
+              const sent = decision.state === "sent";
+              if (sent) sessionStorage.removeItem(saved.draftKey);
+              const message = sent
+                ? "dish.sent"
+                : decision.state === "withdrawn"
+                  ? "orderNotSent"
+                  : "table.declined";
+              current()?.resolveOrder?.(message);
+            } catch (error) {
+              if (error instanceof Response && (error.status === 401 || error.status === 410)) {
+                ended = true;
+                current()?.resolveOrder?.("pay.visit.ended");
+              }
+            } finally {
+              if (action) {
+                withdrawing = false;
+                if (!ended && page.isConnected) display(true);
+              }
+            }
+          };
+          display();
+          watchPage(page, async (_, event) => {
+            if (!event) await decide();
+          });
+        } else if (unanswered || (!pending && !(Date.now() < saved.until))) unansweredOrder();
         else retry();
       }
     }
-    if (!page.querySelector(".collection-status")) watchAvailability(page, order, main, refusal);
+    if (outcome === "pay.visit.ended") page.orderRefusal = outcome;
+    else if (!page.querySelector(".collection-status"))
+      refreshOrder = watchAvailability(page, order, main, refusal);
     const changeLanguage = () => {
       const language = location.hash.slice(1).split("/")[0] || defaultLanguage;
       if (language !== menu.language) mountCustomerMenu(doc, previousOrder);
@@ -815,7 +918,7 @@ function showMenu(
       hostDisconnected: () => window.removeEventListener("hashchange", changeLanguage),
     });
   }
-  if (menu.languages.length > 1 && !(order?.visit && pendingTableOrder())) {
+  if (menu.languages.length > 1 && (!pending || pending.waiting)) {
     const words = guestMenuWords(menu.language, defaultLanguage);
     const chooser = doc.createElement("nav");
     chooser.lang = words.language;
@@ -846,7 +949,27 @@ function showMenu(
     };
     page.append(languages);
   }
-  main.replaceChildren(page);
+  if (order?.visit) {
+    const { text, language } = guestMenuWords(menu.language, defaultLanguage);
+    const line =
+      main.querySelector<HTMLElement>(':scope > [role="status"]') ?? doc.createElement("span");
+    if (!line.isConnected || !main.querySelector("customer-menu-page")) {
+      line.setAttribute("role", "status");
+      line.style.cssText = visuallyHiddenStyles.cssText;
+      main.replaceChildren(page, line);
+    } else main.querySelector("customer-menu-page")!.replaceWith(page);
+    page.orderAnnouncement = line;
+    line.lang = language;
+    const message = pending && pending.waiting ? "orderWaiting" : outcome;
+    line.textContent =
+      message === "orderWaiting" || message === "dish.sent" || message === "orderNotSent"
+        ? text[message]!
+        : "";
+  } else main.replaceChildren(page);
+  if (outcome === "orderNotSent" || outcome === "table.declined")
+    void page.updateComplete.then(() => {
+      page.renderRoot.querySelector<HTMLElement>("header .menu-title")?.focus();
+    });
 }
 
 mountCustomerMenu(document);

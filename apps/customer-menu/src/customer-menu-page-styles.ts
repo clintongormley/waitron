@@ -434,6 +434,13 @@ export const customerMenuPageStyles = [
     section.guest-order .order-summary {
       font-size: var(--wt-font-size-lg);
     }
+    .order-line.waiting-dish {
+      grid-auto-rows: auto;
+      align-items: baseline;
+    }
+    .order-waiting {
+      font-size: var(--wt-text-control-font-size);
+    }
     wt-step-sheet .guest-order[slot="footer"] {
       width: 100%;
       margin-block-start: var(--wt-space-2);
@@ -855,6 +862,15 @@ export const customerMenuPageStyles = [
             44%
           );
         align-items: center;
+      }
+      header:has(+ wt-tabs .order-waiting),
+      wt-tabs:has(.order-waiting) {
+        inline-size: 100%;
+        max-inline-size: var(--wt-dialog-max-width);
+        margin-inline: auto;
+      }
+      header:has(+ wt-tabs .order-waiting) {
+        grid-template-columns: minmax(0, 1fr);
       }
       header > :is(.place, .bill-list) {
         grid-column: 1;

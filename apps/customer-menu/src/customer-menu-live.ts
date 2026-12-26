@@ -35,7 +35,7 @@ export function watchAvailability(
   page: HTMLElementTagNameMap["customer-menu-page"],
   order: NonNullable<CustomerMenuSnapshot["order"]>,
   main: HTMLElement,
-  refusal?: Response,
+  refusal?: Response | string,
 ) {
   const doc = page.ownerDocument;
   const { place, label } = order;
@@ -45,13 +45,25 @@ export function watchAvailability(
     void visit.then((pass) => {
       page.orderPass = pass ?? undefined;
     });
+  let sawDecline = false;
+  page.addEventListener(
+    "click",
+    () => {
+      sawDecline = page.orderOutcome === "table.declined";
+      if (sawDecline && page.table?.ordering.state === "open") page.orderOutcome = undefined;
+    },
+    true,
+  );
   const table = visit
     ? followTable(
         visit,
         page.menu!.language,
         (view, selected) => {
           if (page.inert) return;
-          if (page.showOrder && !page.table?.bill && view?.bill)
+          if (
+            page.showOrder &&
+            (page.withdrawAction ? !page.table && view : !page.table?.bill && view?.bill)
+          )
             requestAnimationFrame(() => focusOrder(page.renderRoot));
           if (page.seatingRefused && !page.table?.bills.length && view?.bills.length)
             requestAnimationFrame(() => {
@@ -59,6 +71,12 @@ export function watchAvailability(
               heading?.focus({ preventScroll: true });
             });
           page.checkout?.billChanged(view?.bill);
+          if (
+            sawDecline &&
+            page.orderOutcome === "table.declined" &&
+            view?.ordering.state === "open"
+          )
+            page.orderOutcome = undefined;
           page.table = view;
           if (selected || !view || view.movedAlone) page.chooseBill = false;
           page.place = view?.table.name;
@@ -109,6 +127,11 @@ export function watchAvailability(
         if (sequence === issued && page.orderState === "pending") page.orderState = "failed";
       });
     };
+  return (reason?: string) => {
+    refusal = reason;
+    void refresh();
+  };
+
   async function read(signal: AbortSignal, selection?: string, what?: string, dish?: DishRequest) {
     const tableRead = table?.refresh(signal, selection, what, dish);
     const sequence = ++issued;
@@ -177,7 +200,9 @@ export function watchAvailability(
       if (refusal) {
         await tableRead;
         if (signal.aborted || !refusal) return;
-        if (visit) {
+        if (typeof refusal === "string") {
+          if (!page.table) return;
+        } else if (visit) {
           const reason = await tableRefusal(refusal.clone());
           if (signal.aborted || !refusal) return;
           if (reason === "visitEnded") {
@@ -194,7 +219,10 @@ export function watchAvailability(
         const response = refusal;
         refusal = undefined;
         await page.updateComplete;
-        if (!signal.aborted) page.showRefusal(response);
+        if (signal.aborted) return;
+        if (page.orderState === "closed" && typeof response === "string")
+          page.orderRefusal = "orderNotSent";
+        else page.showRefusal(response);
       }
     }
   }
@@ -235,6 +263,11 @@ export function watchPage(
     }
   }
   function pressed(event: Event) {
+    if (page.orderOutcome === "dish.sent" || page.orderOutcome === "orderNotSent") {
+      page.orderOutcome = undefined;
+      if (page.orderAnnouncement) page.orderAnnouncement.textContent = "";
+    }
+    page.waitingRefusal = undefined;
     page.orderRefusal = undefined;
     page.menuChanged = false;
     const choice = event

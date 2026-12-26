@@ -32,7 +32,7 @@ The watcher cleared up to 900 product and 950 test lines, excluding generated fi
 - [ ] In `guest-approval.ts` use one state table for pending baskets, verified visit details without passes, the guest’s allergy answer, outcomes and original sent totals. Lines can change quantities and lose their group (working-order-line-edits.ts:376, working-order-transfer.ts:715). Return the allergy answer and what each dish contains to the waiter. Register limits as in `collection-settings.ts`. Regenerate core, disclose reset and run migration guards. Report generated lines separately from the estimates.
 - [ ] In `guest-send.test.ts` add this order to the table’s previous ten minutes across all phones and bills, including joined tables. Count quoted cents and dishes once at send. Include drinks and each set dish, exclude extras and set headers, count each weighed portion once. **Accept** keeps the rolling total. Test concurrent sends and the ten-minute cutoff. At the defaults, exactly 40 dishes and €400.00 pass the size check. One extra dish or cent makes the order wait.
 - [ ] In `guest-approval.test.ts` hold an unseated table’s first **On their own** order. Staff seating or acceptance lets ordinary orders through until Finish. Keep **Once seated** closed while free. Assert no seating, bill change, kitchen work, print job, stock change or charge while waiting, refused or withdrawn. Keep pay-before-send areas disabled until their checkout waits for approval and verified payment before sending.
-- [ ] Allow one waiting order per table. Keep another phone’s basket unsent. After **Accept** or **Take back**, check any fresh send against the usual rules. After **Decline**, block new orders from every phone at that table until a waiter seats it or presses **Allow online orders**. Test both ways to reopen ordering and that time alone never reopens it. Otherwise a copied code could keep interrupting service.
+- [ ] Allow one waiting order per table. Keep another phone’s basket unsent. After **Accept** or **Change order**, check any fresh send against the usual rules. After **Decline**, block new orders from every phone at that table until a waiter seats it or presses **Allow online orders**. Test both ways to reopen ordering and that time alone never reopens it. Otherwise a copied code could keep interrupting service.
 - [ ] Race Accept against Accept, Refuse and withdrawal. Only the first answer counts. In one transaction recheck waiting status, visit, seating, bill, payment and quote, seat if needed and send once. No automatic acceptance or timeout. If the visit ends, table changes party, area closes or quote fails, close as refused with the reason on both screens. A fresh send checks seating again. Drop Sat down in `guest-seat.ts`, retain allergy jobs. Test list, answer and **Allow online orders** permissions in `till-api.profile-{actions,zones}.test.ts`.
 
 Report generated lines separately.
@@ -142,24 +142,33 @@ files:
 
 ## PR 2b · Waiting orders on the guest’s phone
 
-Estimate 300 product and 250 test lines. This needs PR 1 and the Cloud contract, independently of A2373.
+The watcher cleared up to 620 product and 650 test lines on 26 Dec at 06:05. This needs PR 1 and the Cloud contract, independently of A2373.
 
-- [ ] In `guest-table-send.test.ts` and `customer-menu-app.test.ts` reload the waiting order without resending. Use ordinary text for waiting and outline **Take back**. After a decline, give the table card a pale outline and show the shared red warning line below it on both tabs. Keep one divider above **This order**. Show **Sent** only on placement. Keep unsent baskets. Check the guest’s messages below.
+- [ ] In `guest-table.test.ts` check that a decline closes ordering across joined tables until staff allow orders again (watcher, 26 Dec 02:03). Use the same tables as Send. Keep the existing refusal on Send.
+- [ ] In `customer-menu-app.test.ts`, check a language change during a status read, a decline followed by reopening, an answer during payment and a refusal after ordering closes. Keep the same page, payment amount, filter, search and tab when the waiter answers. Keep a decline until the guest next acts. If ordering closed, show both the closure and “Order not sent.” (watcher, 26 Dec 06:05).
+- [ ] Keep the menu and bill available while the order waits. Show quantities after the dish as in A2394. **Change order** returns the dishes to the basket (owner, 25 Dec 11:20). Keep the basket across a menu change and let the guest choose a bill when staff have opened several.
+- [ ] In `guest-table-send.test.ts` and `customer-menu-app.test.ts` reload the waiting order without resending. Use ordinary text for waiting and outline **Change order**. After a decline, give the table card a pale outline and show the shared red warning line below it on both tabs. Keep one divider above **This order**. Show **Sent** only on placement. Keep unsent baskets. Check the guest’s messages below.
 
   | When | What the guest reads |
   | --- | --- |
   | Sent | Sent |
+  | Code replaced while waiting | Order not sent. With no bill, keep “This visit has ended.” (watcher, 26 Dec 04:33) |
   | Failed recheck | Show the reason returned by the box. Show a closed table only for a staff decline. |
   | Waiting | Waiting for a waiter to accept your order |
   | Refused by a waiter | Order declined: phone ordering is closed for this table. |
-  | After a successful **Take back** | Order taken back |
+  | After a successful **Change order** | Order not sent. |
 
-- [ ] Translate screens and guides. Check EN/ES/GL at 390 and 1120 in both themes before P’s read.
+- [ ] Translate the guest screen. The staff guides go with 2a and the settings guides with A2373 8b. Check EN/ES/GL at 390 and 1120 in both themes before P’s read.
 
 Land-check:
-product: 210-300
-tests: 180-250
+product: 210-620
+tests: 180-650
 files:
+- docs/superpowers/plans/2026-12-24-a-a2373-table-codes-page.md
+- docs/superpowers/plans/2026-12-24-k-a2360-table-approval.md
+- apps/server/src/guest-send.ts
+- apps/server/src/guest-table.ts
+- apps/server/src/guest-table.test.ts
 - apps/customer-menu/src/guest-*.ts
 - apps/customer-menu/src/main.ts
 - apps/customer-menu/src/customer-menu-*.ts

@@ -104,3 +104,7 @@ export function savedPicks(edit: DishEdit): Picks {
     ),
   };
 }
+
+export function basketKey(edition: string) {
+  return JSON.stringify(["guest-basket", location.pathname.split("/dish/")[0], edition]);
+}

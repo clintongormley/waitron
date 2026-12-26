@@ -3,9 +3,10 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { ALL_MODULES, enabledFloorAnnotators } from "./modules.js";
 import { eq, sql } from "drizzle-orm";
 import { beforeEach, expect, it } from "vitest";
-import { diningTables, floorZones, tableMerges } from "@waitron/db";
+import { diningTables, floorZones, guestTableOrders, tableMerges } from "@waitron/db";
 import { seedZone, seedPerson, seedVenue } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { allowTableOrders } from "./guest-approval.js";
 import { guestTableHeader } from "./guest-table.js";
 
 const suite = useVenueDb({
@@ -53,7 +54,7 @@ it("keeps the menu available and distinguishes seating, service hours and cleari
   await expect(read()).rejects.toMatchObject({ code: "service_zone.not_found" });
 });
 
-it("shows only the booking time when another member of a joined table is due", async () => {
+async function joinTables() {
   const db = suite.db;
   await db.update(floorZones).set({ tableOrdering: "on_their_own" });
   await db.insert(tableMerges).values({ id: "pair", zoneId: "room", name: "Corner", seats: 4 });
@@ -65,6 +66,31 @@ it("shows only the booking time when another member of a joined table is due", a
     mergeBeforeY: 1,
     mergeBeforeRotation: 0,
   });
+}
+
+it("reports a declined table to every phone until staff allow orders again", async () => {
+  const db = suite.db;
+  await db.update(floorZones).set({ tableOrdering: "on_their_own" });
+  await db.insert(guestTableOrders).values({
+    submissionId: "order",
+    tableId: visit.tableId,
+    phoneId: "phone",
+    dishes: 1,
+    cents: 700,
+    reason: "declined",
+  });
+  expect((await read()).ordering.state).toBe("declined");
+  await joinTables();
+  const neighbour = () => guestTableHeader(db, { ...visit, tableId: "b" }, now, async () => "open");
+  expect((await neighbour()).ordering.state).toBe("declined");
+  await allowTableOrders(db, visit.tableId);
+  expect((await neighbour()).ordering.state).toBe("open");
+  expect((await read()).ordering.state).toBe("open");
+});
+
+it("shows only the booking time when another member of a joined table is due", async () => {
+  const db = suite.db;
+  await joinTables();
   const writes = () => db.get(sql`select total_changes() as n`);
   const before = writes();
   const header = await guestTableHeader(

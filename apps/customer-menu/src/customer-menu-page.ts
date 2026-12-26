@@ -13,6 +13,7 @@ import type { TableCheckout } from "./table-checkout.js";
 import * as guest from "./guest-table.js";
 import * as placeCard from "./customer-menu-place.js";
 import "@waitron/ui/src/components/wt-notice.js";
+import { applyRefusal } from "./customer-menu-refusal.js";
 import { basketRefresh } from "./customer-menu-page-basket.js";
 import { GuestBasket } from "./guest-basket.js";
 import { scrollSource, jumpToMenuHeading } from "@waitron/ui/src/menu-jump.js";
@@ -274,8 +275,15 @@ export class CustomerMenuPage extends LitElement {
   onVisitEnded?: () => void;
   onTableChange?: (showOrder: boolean, startOwn?: boolean) => void;
   waitingOrder?: import("./guest-table-send.js").Pending["summary"];
+  waitingRefusal?: string;
+  resolveOrder?: (message?: string, refusal?: string) => void;
+  @state() withdrawAction?: TemplateResult;
   @state() seatingRefused = false;
   showOrder = false;
+  orderAnnouncement?: HTMLElement;
+  @state() orderOutcome?: string;
+  @state() orderRefusal?: string;
+  recoveredBody?: string;
   onCollectionSent?: (state: "submitted" | "unanswered") => void;
   lostTime?: "full" | "closed";
   collectionVenue?: string;
@@ -298,14 +306,10 @@ export class CustomerMenuPage extends LitElement {
   get sendingCollection() {
     return this.#basket?.sending ?? false;
   }
-
-  @state() orderRefusal?: string;
-  recoveredBody?: string;
-  showRefusal(response: Response) {
+  showRefusal(response: Response | string) {
     if (!this.#basket || this.orderState !== "open") return;
-    if (!this.seatingRefused)
-      this.#basket.resumeRefusal(response, this.recoveredBody, this.orderRefusal);
     const { text } = guestMenuWords(this.menu!.language, this.defaultLanguage);
+    applyRefusal(this, this.#basket, response, text);
     void this.#showDetail({ kind: "basket", name: text.yourOrder! });
   }
 
@@ -582,7 +586,8 @@ export class CustomerMenuPage extends LitElement {
     </${tag}>`;
   }
 
-  protected override willUpdate() {
+  protected override willUpdate(changed: Map<PropertyKey, unknown>) {
+    if (changed.get("withdrawAction") && !this.withdrawAction) this.#basket = undefined;
     if (this.seatingRefused && orderBill(this.table, this.orderPass) && this.table?.bills.length)
       this.seatingRefused = false;
     if (!this.detail || !this.#basket) return;
@@ -683,7 +688,7 @@ export class CustomerMenuPage extends LitElement {
   }
 
   protected override render() {
-    const { menu, detail } = this;
+    const { menu, detail, menuChanged, waitingOrder } = this;
     if (!menu) return nothing;
     if (this.querySelector(".collection-status")) return placeCard.statusPage(this);
     const table = detail && this.table ? { ...this.table, call: undefined } : this.table;
@@ -692,7 +697,8 @@ export class CustomerMenuPage extends LitElement {
     const words = guestMenuWords(menu.language, this.defaultLanguage);
     if (!this.place || !menu.ordering) this.#basket = undefined;
     else if (this.#basket?.edition !== menu.ordering.edition) {
-      if (this.#basket && this.menuChanged) this.#basket.changeEdition(menu.ordering.edition);
+      if (this.#basket && menuChanged && !waitingOrder)
+        this.#basket.changeEdition(menu.ordering.edition);
       else
         this.#basket = new GuestBasket(
           menu.ordering.edition,
@@ -705,7 +711,7 @@ export class CustomerMenuPage extends LitElement {
         );
     }
     const closed = this.orderState === "closed" || guest.tableClosed(this.table);
-    const available = !closed && this.orderState === "open";
+    const available = !this.withdrawAction && !closed && this.orderState === "open";
     const timing = placeCard.collectionLabel(this, words);
     const choice = available ? orderBill(table, this.orderPass) : undefined;
     const target = this.orderRefusal === "orderRejected" && choice?.newBill ? undefined : choice;
@@ -721,14 +727,15 @@ export class CustomerMenuPage extends LitElement {
       timing.summary,
       this.isConnected && detail?.member.kind === "basket" ? target : undefined,
       this.table,
-      this.orderRefusal && words.text[this.orderRefusal],
+      this.orderRefusal,
     );
     const basket = available ? order : undefined;
     const hasQuery = this.query.trim() !== "";
+    const refusal = order ? order.refusal : this.orderRefusal && words.text[this.orderRefusal];
     const notice =
-      this.orderRefusal && !(detail?.member.kind === "basket" && order?.hasFoot)
-        ? formMessage(words.text[this.orderRefusal]!)
-        : this.menuChanged
+      refusal && !(detail?.member.kind === "basket" && order?.hasFoot)
+        ? formMessage(refusal)
+        : menuChanged
           ? html`<wt-notice duration="0" lang=${words.language}
               >${words.text.menuChanged}</wt-notice
             >`
@@ -867,6 +874,7 @@ export class CustomerMenuPage extends LitElement {
       ? html`<img class="menu-logo" src=${logo} alt=${menu.name} fetchpriority="high" />`
       : menu.name;
     const bill = this.table?.bill;
+    const waiting = this.withdrawAction && waitingOrder;
     const change =
       bill && basket && this.sendDish
         ? basket.changeButton((dish, event, line) => {
@@ -969,11 +977,11 @@ export class CustomerMenuPage extends LitElement {
             }</${titleTag}>`}
             ${detail || this.checkout?.paid ? nothing : html`<slot name="header-actions"></slot>`}
           </div>
-          ${place}${detail ? nothing : notice} ${bill ? nothing : search}
+          ${place}${detail ? nothing : notice} ${bill || waiting ? nothing : search}
         </header>
-        ${bill ? guest.tableTabs(this.table!, bill, menu.language, words, money, html`${search}${list}`, this, change) : list}
+        ${bill || waiting ? placeCard.tableOrders(this, words, money, html`${search}${list}`, change) : list}
         <div class="table-foot">
-          ${order?.bar}${guest.callBar(this.table, words, this.checkout)}
+          ${waiting || this.table?.ordering.state === "declined" ? nothing : order?.bar}${guest.callBar(this.table, words, this.checkout, this.withdrawAction)}
           ${detail ? nothing : this.progress?.notice(words.text, () => (this.progress = undefined), money)}
         </div>
       </div>

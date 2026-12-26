@@ -9,6 +9,7 @@ export function basketRefresh(
     | "renderRoot"
     | "inert"
     | "seatingRefused"
+    | "orderOutcome"
     | "onTableChange"
     | "onVisitEnded"
     | "orderRefusal"
@@ -25,6 +26,7 @@ export function basketRefresh(
   return (empty?: boolean, change?: string | Pause) => {
     const sent = page.inert;
     page.inert = change === "sendingTable";
+    if (page.inert) page.orderOutcome = undefined;
     if (typeof change === "object" && page.collection) {
       page.collection = { ...page.collection, ordering: change };
       page.orderState = "closed";
@@ -44,7 +46,7 @@ export function basketRefresh(
     page.requestUpdate();
     if (sent && !page.inert && change !== "showTableOrder" && change !== "table.seated")
       restoreSend = true;
-    if (restoreSend || change === "dismissSheet")
+    if (restoreSend || change === "dismissSheet" || change === "focusSend")
       requestAnimationFrame(() => {
         const selector = ".dish-warning wt-button, .order-bar wt-button[variant=primary]";
         const button = page.renderRoot.querySelector<HTMLElement>(selector);
@@ -82,6 +84,37 @@ export async function changedOrder(error: unknown): Promise<Quote | Pause> {
   return params;
 }
 
+export function basketMessage(
+  result: BasketCheck | undefined,
+  sameBasket: boolean,
+  total: string,
+  atTable: boolean,
+  text: Record<string, string | undefined>,
+) {
+  return result?.what === "request.invalid"
+    ? text.orderRejected
+    : result?.what === "failed"
+      ? text.checkFailed
+      : sameBasket && (result?.what === "price" || result?.priceChanged)
+        ? text.priceChanged!.replace("{price}", total)
+        : result &&
+            ((!result.key && ["sold_out", "choice"].includes(result.what)) ||
+              (result.key && result.what === "time_closed"))
+          ? text.choiceChanged
+          : atTable && result
+            ? tableMessage(result.what, text)
+            : "";
+}
+
+function tableMessage(code: string, text: Record<string, string | undefined>) {
+  return code.startsWith("bill.") ||
+    code === "ordersClosed" ||
+    code === "table.declined" ||
+    code === "table.waiting"
+    ? text[code]
+    : "";
+}
+
 export async function tableRefusal(error: unknown) {
   if (error instanceof Response && (error.status === 401 || error.status === 410))
     return "visitEnded";
@@ -96,7 +129,7 @@ export async function tableRefusal(error: unknown) {
       : "failed";
   if (code === "bill.closed" && reply?.error?.params?.reason === "bill.presented")
     return "bill.presented";
-  if (code === "table.seated") return code;
+  if (code === "table.seated" || code === "table.declined" || code === "table.waiting") return code;
   if (code === "submission.id_reused") return "showTableOrder";
   if (code === "bill.closed" || code === "table.not_open" || code === "table.guests_needed")
     return "refreshTable";

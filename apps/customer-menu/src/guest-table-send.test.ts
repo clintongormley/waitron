@@ -154,3 +154,74 @@ it("sends nothing on a retry with no order waiting", async () => {
   expect(await orders.sendTableOrder("retry")).toBeNull();
   expect(post).not.toHaveBeenCalled();
 });
+
+it("keeps a waiting order and checks its saved decision after the retry window instead of sending again", async () => {
+  vi.useFakeTimers();
+  const submissionId = crypto.randomUUID();
+  vi.spyOn(crypto, "randomUUID").mockReturnValue(submissionId);
+  const request = vi
+    .spyOn(window, "fetch")
+    .mockResolvedValueOnce(Response.json({ state: "waiting", submissionId }))
+    .mockResolvedValueOnce(Response.json({ state: "sent", submissionId }));
+  const first = orders.sendTableOrder(input);
+  await vi.advanceTimersByTimeAsync(31000);
+  expect(await first).toBeNull();
+  expect(request).toHaveBeenCalledTimes(1);
+  const saved = orders.pendingTableOrder();
+  expect(saved?.waiting).toBe(submissionId);
+  expect(JSON.parse(saved!.body)).toEqual({ ...input.basket, submissionId });
+  await vi.advanceTimersByTimeAsync(300000);
+  expect(await orders.sendTableOrder("retry")).toBeNull();
+  expect(request).toHaveBeenCalledTimes(1);
+  expect(await orders.tableDecision()).toEqual({ state: "sent", submissionId });
+  const [url, init] = request.mock.calls[1]!;
+  expect(url).toBe("/_order/api/orders/" + submissionId);
+  expect(init?.method ?? "GET").toBe("GET");
+  expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer original");
+  expect(orders.pendingTableOrder()).toBeNull();
+});
+
+it.each(["withdrawn", "declined", "refused", "sent"])(
+  "takes back only the saved order and honours the box's %s answer",
+  async (state) => {
+    const submissionId = crypto.randomUUID();
+    sessionStorage.setItem(
+      "guest-send:" + location.pathname,
+      JSON.stringify({
+        waiting: submissionId,
+        pass: input.pass,
+        language: input.language,
+        body: JSON.stringify({ ...input.basket, submissionId }),
+      }),
+    );
+    const answer = {
+      state,
+      submissionId,
+      ...(state === "refused" ? { reason: "order.changed" } : {}),
+    };
+    const request = vi
+      .spyOn(window, "fetch")
+      .mockResolvedValueOnce(Response.json({ ...answer, submissionId: "other" }))
+      .mockResolvedValueOnce(Response.json(answer));
+    await expect(orders.tableDecision()).rejects.toThrow();
+    expect(orders.pendingTableOrder()?.waiting).toBe(submissionId);
+    expect(await orders.tableDecision("withdraw")).toEqual(answer);
+    const [url, init] = request.mock.calls[1]!;
+    expect(url).toBe("/_order/api/orders/" + submissionId + "/withdraw");
+    expect(init).toMatchObject({ method: "POST", body: "{}" });
+    expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer original");
+    expect(orders.pendingTableOrder()).toBeNull();
+  },
+);
+
+it("ignores an earlier check when a new order is waiting", async () => {
+  const key = "guest-send:" + location.pathname;
+  sessionStorage.setItem(key, JSON.stringify({ waiting: "first" }));
+  vi.spyOn(window, "fetch").mockResolvedValue(
+    Response.json({ state: "sent", submissionId: "first" }),
+  );
+  const late = orders.tableDecision();
+  sessionStorage.setItem(key, JSON.stringify({ waiting: "second" }));
+  await expect(late).rejects.toThrow();
+  expect(orders.pendingTableOrder()?.waiting).toBe("second");
+});
