@@ -5091,6 +5091,8 @@ const rechecks: Record<string, [string, string]> = {
   unknown: ["request.invalid", "Order not accepted."],
 };
 const decisions = [
+  "language refusal",
+  "search",
   "language",
   "payment",
   "withdrawn",
@@ -5138,6 +5140,7 @@ it.each([...decisions, ...Object.keys(rechecks), "401", "410"])(
         return Response.json({ state: "waiting", submissionId });
       }
       if (url === "/_order/api/menu/lunch/es") {
+        if (outcome === "language refusal") await new Promise<void>((done) => replies.push(done));
         const data = JSON.parse(document.getElementById("customer-menu-data")!.textContent!);
         data.menu.language = "es";
         return Response.json(data);
@@ -5179,8 +5182,8 @@ it.each([...decisions, ...Object.keys(rechecks), "401", "410"])(
         const view = await (await original(url, init)).json();
         if (outcome === "payment" && view.bill)
           Object.assign(view.bill, {
-            total: "6.00",
-            owed: "6.00",
+            total: answer ? "13.00" : "6.00",
+            owed: answer ? "13.00" : "6.00",
             paid: "0.00",
             waiting: "0.00",
             payments: [],
@@ -5207,6 +5210,9 @@ it.each([...decisions, ...Object.keys(rechecks), "401", "410"])(
       const check = "/_order/api/orders/" + submissionId;
       if (url === check) {
         if (answer) {
+          if (outcome === "search") return Response.json({ state: "declined", submissionId });
+          if (outcome === "language refusal")
+            return Response.json({ state: "refused", reason: "bill.closed", submissionId });
           if (outcome === "language") await new Promise<void>((done) => replies.push(done));
           return Response.json({ state: "sent", submissionId });
         }
@@ -5310,10 +5316,31 @@ it.each([...decisions, ...Object.keys(rechecks), "401", "410"])(
       await orderTab.click();
     }
     expect(send.query()).toBeNull();
-    if (outcome === "language") {
+    if (outcome === "search") {
+      await page.getByRole("tab", { name: "Menu", exact: true }).click();
+      const search = page.getByRole("searchbox");
+      await search.fill("pep");
+      answer = true;
+      document.dispatchEvent(new Event("visibilitychange"));
+      await expect.element(menuPage().getByRole("alert")).toBeVisible();
+      expect(search.element().matches(":focus")).toBe(true);
+      return;
+    }
+    if (outcome.startsWith("language")) {
       document.querySelector("details.menu-languages")!.setAttribute("open", "");
       answer = true;
       await page.getByRole("link", { name: contentLanguageDisplayName("es", "es") }).click();
+      if (outcome === "language refusal") {
+        await expect.element(page.getByText("This bill is closed.")).toBeVisible();
+        await expect.poll(() => replies.length).toBe(1);
+        replies[0]!();
+        await expect
+          .element(page.getByText(guestMenuWords("es", "en").text["pay.bill.closed"]!), {
+            timeout: 1200,
+          })
+          .toBeVisible();
+        return;
+      }
       await expect.poll(() => document.documentElement.lang).toBe("es");
       await expect.poll(() => replies.length).toBeGreaterThanOrEqual(2);
       for (const reply of replies) {
@@ -5405,6 +5432,9 @@ it.each([...decisions, ...Object.keys(rechecks), "401", "410"])(
     } else if (outcome === "area closed") {
       await expect.element(menuPage().getByText("This area is closed")).toBeVisible();
       await expect.element(menuPage().getByText("Order not sent.")).toBeVisible();
+      await expect
+        .element(menuPage().getByRole("alert"), { timeout: 1000 })
+        .toHaveTextContent("Order not sent.");
     } else if (outcome === "reopened") {
       const view = page.getByRole("button", { name: /View order/ });
       const message = menuPage().getByText(

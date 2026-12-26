@@ -156,7 +156,7 @@ export function mountCustomerMenu(doc: Document, previousOrder?: string): void {
             main,
             selected,
             false,
-            undefined,
+            previous?.waitingRefusal,
             previousOrder,
             previous?.showOrder,
             undefined,
@@ -836,6 +836,7 @@ function showMenu(
             ended = true;
             page.waitingOrder = undefined;
             page.withdrawAction = undefined;
+            page.waitingRefusal = reason;
             page.orderOutcome = message;
             if (page.orderAnnouncement)
               page.orderAnnouncement.textContent =
@@ -849,7 +850,8 @@ function showMenu(
             refreshOrder?.(reason);
             if (
               (message === "orderNotSent" || message === "table.declined") &&
-              !page.checkout?.active
+              !page.checkout?.active &&
+              !page.renderRoot.querySelector("search:focus-within")
             )
               void page.updateComplete.then(() => {
                 page.renderRoot.querySelector<HTMLElement>("header .menu-title")?.focus();

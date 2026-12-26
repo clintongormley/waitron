@@ -221,7 +221,7 @@ export function watchAvailability(
         await page.updateComplete;
         if (signal.aborted) return;
         if (page.orderState === "closed" && typeof response === "string")
-          page.orderOutcome = "orderNotSent";
+          page.orderRefusal = "orderNotSent";
         else page.showRefusal(response);
       }
     }
@@ -267,6 +267,7 @@ export function watchPage(
       page.orderOutcome = undefined;
       if (page.orderAnnouncement) page.orderAnnouncement.textContent = "";
     }
+    page.waitingRefusal = undefined;
     page.orderRefusal = undefined;
     page.menuChanged = false;
     const choice = event
