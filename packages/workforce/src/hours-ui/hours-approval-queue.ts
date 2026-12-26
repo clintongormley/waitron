@@ -177,7 +177,11 @@ export function settleCommand(
 export function proposalCommand(
   view: AttendanceDayView,
   item: CorrectionItem | undefined,
-  { changes, reason }: { changes: AttendanceChange[]; reason: string },
+  {
+    changes,
+    reason,
+    tipEdits,
+  }: Pick<Extract<AttendanceCommand, { action: "propose" }>, "changes" | "reason" | "tipEdits">,
 ): AttendanceCommand {
   return {
     action: "propose",
@@ -185,7 +189,8 @@ export function proposalCommand(
     expectedRevision: view.revision,
     personId: view.personId,
     date: view.date,
-    ...(item && { replaces: item.id }),
+    ...(tipEdits && { tipEdits }),
+    ...(item && changes.length > 0 && { replaces: item.id }),
     changes,
     reason,
   };

@@ -816,6 +816,15 @@ it("says a request is current only while a fresh read shows what its card showed
     ...detail,
   });
   expect(proposalCommand(view([]), undefined, detail)).not.toHaveProperty("replaces");
+  const tipEdits = [{ entryId: "in", changes: [{ at: 0, departments: ["bar"] }] }];
+  const departments = proposalCommand(view([]), requested, { changes: [], reason: "", tipEdits });
+  expect(departments).not.toHaveProperty("replaces");
+  expect(departments).toMatchObject({ tipEdits, changes: [], reason: "" });
+  expect(proposalCommand(view([]), requested, { ...detail, tipEdits })).toMatchObject({
+    ...detail,
+    tipEdits,
+    replaces: requested.id,
+  });
 });
 
 it("re-reads the queue for a finished day only when its fresh read holds a request", async () => {
