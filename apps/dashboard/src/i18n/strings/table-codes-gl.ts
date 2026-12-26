@@ -36,4 +36,10 @@ export const galicianTableCodes = {
   "table_codes.table_menu": "A carta da mesa",
   "table_codes.opening_hours": "Horario de apertura",
   "table_codes.at_end": "Ao final",
+  "table_codes.every_zone": "En todas as zonas",
+  "table_codes.limits":
+    "Se unha mesa supera un destes límites en 10 minutos, un camareiro acepta antes o pedido",
+  "table_codes.dishes": "Pratos e bebidas",
+  "table_codes.amount": "Importe",
+  "table_codes.amount_invalid": "Escribe un importe maior ca 0 cun máximo de dous decimais.",
 } satisfies Partial<Record<StringKey, string>>;

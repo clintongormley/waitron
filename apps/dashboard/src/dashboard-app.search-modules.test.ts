@@ -1323,6 +1323,9 @@ const TABLE_CODES = "/ways-to-order/way/tables";
 const withZonesOn = (names: string[], other = request) =>
   (async (path, method, body, options) => {
     if (path.endsWith("/table-codes/address")) return { status: "ready" };
+    if (path.endsWith("/table-codes/approval")) return { dishes: 40, cents: 40000, revision: 0 };
+    if (path.endsWith("/table-codes/payment"))
+      return { phonePayment: false, card: true, email: true, revision: 0 };
     if (path.endsWith("/table-ordering"))
       return names.map((name) => ({
         id: name.toLowerCase(),

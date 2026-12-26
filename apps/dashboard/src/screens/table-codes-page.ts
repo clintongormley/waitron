@@ -36,6 +36,7 @@ import { parentLink, parentLinkStyles } from "../widgets/parent-link.js";
 import "../widgets/status-dot.js";
 import type { StatusDotTone } from "../widgets/status-dot.js";
 import { titleRowStyles } from "../widgets/title-row.js";
+import "./table-codes-limits-card.js";
 import { CARRIED_PRINT, type CarriedPrint } from "./table-codes-print-dialog.js";
 import { CARRIED_REPLACE } from "./table-codes-replace-dialog.js";
 import "./table-codes-zone-dialog.js";
@@ -93,6 +94,9 @@ export class TableCodesPage extends LitElement {
         padding-inline-start: var(--wt-space-4);
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
+      }
+      dashboard-table-codes-limits-card {
+        margin-block-start: var(--wt-space-5);
       }
       .foot {
         display: flex;
@@ -367,6 +371,12 @@ export class TableCodesPage extends LitElement {
       </div>
       <h2>${t("table_codes.from_phones")}</h2>
       ${this.#zones()}${
+        this.view?.zones.some(isOn)
+          ? html`<dashboard-table-codes-limits-card
+              .provider=${this.provider!}
+            ></dashboard-table-codes-limits-card>`
+          : nothing
+      }${
         this.view?.zones.some(isOn) && !this.#needsCloud
           ? html`<div class="foot">
               <wt-button variant="secondary" @click=${this.#openReplace}

@@ -254,6 +254,16 @@ it.each<[string, TableCodesView, string | null, string | null]>([
   expect(toPrint).toBe(title === "Connect to Cloud" || title === "Cloud services");
 });
 
+it("shows the card only when a zone is on, also without Cloud", async () => {
+  const { root, send } = await openPage(view([off, paidFirst]));
+  const card = () => root.querySelector("dashboard-table-codes-limits-card");
+  expect(card()).toBeNull();
+  await send(view([on]));
+  expect(card()).toBeTruthy();
+  await send(view([on], "disconnected"));
+  expect(card()).toBeTruthy();
+});
+
 it("waits for the zones, names a failed read, and Try again reads them", async () => {
   const { table, root, watch, send, rows } = await openPage(null);
   expect(table.loading).toBe(true);

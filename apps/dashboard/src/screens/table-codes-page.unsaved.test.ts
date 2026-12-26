@@ -1,7 +1,7 @@
 import { LitElement, html } from "lit";
 import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import type { TableCodesProvider } from "@waitron/dashboard-kit";
+import type { TableCodesProvider, TableOrderingMode } from "@waitron/dashboard-kit";
 import { LeaveController, UrlStateController } from "@waitron/ui";
 import { t } from "../i18n/t.js";
 import { dashboardPath } from "../navigation.js";
@@ -10,9 +10,17 @@ import { zone } from "./table-codes-page.test-helpers.js";
 
 const PAGE = "/ways-to-order/way/tables";
 const ZONE = `${PAGE}/zone/terrace`;
+let mode: TableOrderingMode = "off";
 const provider = {
   watch: (publish: Parameters<TableCodesProvider["watch"]>[0]) => {
-    publish({ address: "ready", zones: [zone("Terrace", { mode: "off" })] });
+    publish({ address: "ready", zones: [zone("Terrace", { mode })] });
+    return () => {};
+  },
+  watchSettings: (publish: Parameters<TableCodesProvider["watchSettings"]>[0]) => {
+    publish({
+      limits: { dishes: 40, cents: 40000, revision: 0 },
+      payment: { phonePayment: false, card: true, email: true, revision: 0 },
+    });
     return () => {};
   },
   save: vi.fn(async () => {}),
@@ -37,7 +45,10 @@ class TableCodesHost extends LitElement {
   }
 }
 customElements.define("table-codes-leave-host", TableCodesHost);
-afterEach(cleanupWidgets);
+afterEach(() => {
+  cleanupWidgets();
+  mode = "off";
+});
 
 it("asks before Escape or the browser's Back drops a choice, and Cancel saves nothing", async () => {
   history.replaceState(null, "", PAGE);
@@ -78,4 +89,35 @@ it("asks before Escape or the browser's Back drops a choice, and Cancel saves no
   expect(warning.open).toBe(false);
   await expect.poll(choice).toBeFalsy();
   expect(provider.save).not.toHaveBeenCalled();
+});
+
+it("asks before opening a zone while the limits are unsaved", async () => {
+  mode = "once_seated";
+  history.replaceState(null, "", PAGE);
+  const { el } = await mountWidget<TableCodesHost>("table-codes-leave-host", {});
+  const codes = el.shadowRoot!.querySelector("dashboard-table-codes-page")!.shadowRoot!;
+  const dishes = () =>
+    codes
+      .querySelector("dashboard-table-codes-limits-card")
+      ?.shadowRoot!.querySelector("wt-number-stepper");
+  const editor = () => codes.querySelector("dashboard-table-codes-zone-dialog");
+  const warning = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
+  const openZone = () =>
+    userEvent.click(codes.querySelector("wt-data-table")!.shadowRoot!.querySelector("tbody a")!);
+  const increase = () => dishes()?.shadowRoot!.querySelector("[data-step='1']");
+  await expect.poll(increase).toBeTruthy();
+  await userEvent.click(increase()!);
+
+  await openZone();
+  await expect.poll(() => warning.open).toBe(true);
+  await userEvent.click(warning.shadowRoot!.querySelector("[data-choice=keep]")!);
+  await expect.poll(() => warning.open).toBe(false);
+  expect(editor()).toBeNull();
+  expect(dishes()!.value).toBe("41");
+
+  await openZone();
+  await expect.poll(() => warning.open).toBe(true);
+  await userEvent.click(warning.shadowRoot!.querySelector("[data-choice=discard]")!);
+  await expect.poll(editor).toBeTruthy();
+  expect(dishes()!.value).toBe("40");
 });
