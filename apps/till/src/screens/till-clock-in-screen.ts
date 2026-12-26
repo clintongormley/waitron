@@ -1,3 +1,5 @@
+import type { TillOwnTime } from "./till-own-time.js";
+import { departmentChoice } from "@waitron/workforce/department-choice";
 import { shiftFor } from "@waitron/workforce/shift-for";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { formMessage, formMessageStyles } from "@waitron/ui/src/components/wt-form-actions.js";
@@ -36,7 +38,7 @@ export function renderClockInScreen(
   action: SignInClockAction,
   snapshot: ClockingSnapshot,
   canSkip: boolean,
-  retryRead: () => Promise<void>,
+  time: TillOwnTime,
 ) {
   return keyed(
     signIn,
@@ -46,13 +48,21 @@ export function renderClockInScreen(
       .busy=${snapshot.busy}
       .reading=${snapshot.reading}
       .action=${action}
+      .clockState=${snapshot.state}
       .breakStart=${snapshot.state?.breakStart ?? null}
       .canAct=${snapshot.state?.state === (action === "in" ? "out" : "on_break")}
       .error=${clockMessage(snapshot)}
       .readFailure=${snapshot.error === "read"}
       .readUnreachable=${snapshot.readUnreachable === true}
       .canSkip=${canSkip}
-      .retryRead=${retryRead}
+      .retryRead=${() => time.refreshClock()}
+      @clock-in=${(event: CustomEvent<{ tipDepartment: string | null } | null>) => void time.onClockAction(new CustomEvent("clock-action", { detail: { action: "in" as const, ...event.detail } }))}
+      @cancel-clock-in=${() => void time.cancelClockIn()}
+      @skip-clock-in=${() => void time.cancelClockIn(true)}
+      @retry-clock-read=${(event: Event) => {
+        event.stopPropagation();
+        void time.refreshClock();
+      }}
     ></till-clock-in-screen>`,
   );
 }
@@ -156,6 +166,13 @@ export class TillClockInScreen extends LitElement {
         border-radius: var(--wt-radius-lg);
         background: var(--wt-color-surface);
       }
+      .departments {
+        display: grid;
+        gap: var(--wt-space-2);
+        inline-size: min(100%, calc(var(--wt-till-clock-in-width) * 0.8));
+        text-align: start;
+        color: var(--wt-color-text-muted);
+      }
       .details p {
         font-size: var(--wt-font-size-md);
         color: var(--wt-color-text-muted);
@@ -175,6 +192,8 @@ export class TillClockInScreen extends LitElement {
   ];
 
   @property({ attribute: false }) api?: Pick<TillApi, "listMyShifts">;
+  @property({ attribute: false }) clockState?: TillClockState | null;
+  @state() private choice?: string | null;
   @property() action: SignInClockAction = "in";
   @property() displayName = "";
   @property({ attribute: false }) breakStart: TillClockState["breakStart"] = null;
@@ -233,7 +252,12 @@ export class TillClockInScreen extends LitElement {
   });
 
   override render() {
-    const ready = !this.reading && this.canAct;
+    const departments = this.action === "in" && this.clockState?.tipDepartments;
+    const choice = this.choice === undefined ? this.clockState?.lastTipDepartment : this.choice;
+    const ready =
+      !this.reading &&
+      this.canAct &&
+      (!departments || choice === null || departments.some((d) => d.id === choice));
     const endingBreak = this.action === "break-end";
     const action = t(endingBreak ? "clock.break_end" : "clock.in");
     const name = this.displayName.trim().split(/\s+/u, 1)[0] ?? "";
@@ -242,7 +266,14 @@ export class TillClockInScreen extends LitElement {
         <h1>
           ${name ? fill(t(endingBreak ? "clock.welcome_back" : "clock.hello"), { name }) : action}
         </h1>
-        ${this.#details()}
+        ${
+          departments
+            ? html`<div class="departments" role="group" aria-label=${t("clock.department")}>
+                ${t("clock.department")}
+                ${departmentChoice(departments, t(departments.length === 2 ? "clock.both" : "clock.all"), choice, (id) => (this.choice = id), this.busy)}
+              </div>`
+            : this.#details()
+        }
         ${
           this.error && this.readFailure
             ? firstReadNotice(
@@ -267,7 +298,7 @@ export class TillClockInScreen extends LitElement {
           variant=${ready || this.busy ? "primary" : "secondary"}
           .loading=${this.busy}
           .disabled=${!ready || this.busy}
-          @click=${() => (endingBreak ? this.#emit("clock-action", { action: "break-end" }) : this.#emit("clock-in"))}
+          @click=${() => (endingBreak ? this.#emit("clock-action", { action: "break-end" }) : this.#emit("clock-in", departments ? { tipDepartment: choice } : null))}
           >${action} · ${clockTime(this.#clock.now)}</wt-button
         >
         ${this.error && !this.readFailure ? html`<wt-button data-check-clock-response variant="secondary" .disabled=${this.busy || this.reading} @click=${() => this.#emit("retry-clock-read")}>${t("clock.retry")}</wt-button>` : nothing}

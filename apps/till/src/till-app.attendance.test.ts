@@ -105,6 +105,50 @@ describe("till attendance at sign-in and Clock in", () => {
     expect(f.api.clockIn).not.toHaveBeenCalled();
   });
 
+  const tipDepartments = [
+    { id: "bar", name: "Bar" },
+    { id: "deli", name: "Deli" },
+  ];
+  it("keeps the chosen tip department through Answer later", async () => {
+    const f = await clockApp({ state: { ...clockState(), tipDepartments } });
+    f.api.getAttendanceInbox.mockResolvedValue(inbox());
+    await signIn(f.el);
+    await vi.waitFor(() =>
+      expect(clockPage(f.el)?.shadowRoot?.querySelectorAll("wt-choice-tile")).toHaveLength(3),
+    );
+    const root = clockPage(f.el)!.shadowRoot!;
+    expect(root.querySelector("wt-button")!.disabled).toBe(true);
+    await userEvent.click(root.querySelectorAll("wt-choice-tile")[1]!);
+    await askAtClockIn(f);
+    await questionButton(f.el, "[data-cancel]");
+    await working(f.el);
+    expect(f.api.clockIn).toHaveBeenCalledWith(
+      null,
+      expect.objectContaining({ tipDepartment: "deli" }),
+    );
+  });
+
+  it("opens the department question from the menu and remembers Both", async () => {
+    const f = await clockApp({
+      state: { ...clockState(), tipDepartments, lastTipDepartment: null },
+    });
+    await signIn(f.el);
+    await pageButton(f.el, "[data-cancel]");
+    await working(f.el);
+    await shellAction(f.el, '[data-clock-action="in"]');
+    await vi.waitFor(() =>
+      expect(clockPage(f.el)?.shadowRoot?.querySelectorAll("wt-choice-tile")[2]?.selected).toBe(
+        true,
+      ),
+    );
+    await pageButton(f.el, "[data-clock-in]");
+    await working(f.el);
+    expect(f.api.clockIn).toHaveBeenCalledWith(
+      null,
+      expect.objectContaining({ tipDepartment: null }),
+    );
+  });
+
   it("Clock in on the sign-in prompt asks first, and Answer later goes on to the clock-in", async () => {
     const f = await clockApp();
     f.api.getAttendanceInbox.mockResolvedValue(inbox());

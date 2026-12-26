@@ -6231,9 +6231,6 @@ export class TillApp extends TillStartup {
           this.#requestLeave(() => this.#ownTime.openHours());
         }}
         @clock-action=${(event: CustomEvent<{ action: TillClockAction }>) => void this.#ownTime.onClockAction(event)}
-        @clock-in=${() => void this.#ownTime.onClockAction(new CustomEvent("clock-action", { detail: { action: "in" } }))}
-        @cancel-clock-in=${() => void this.#ownTime.cancelClockIn()}
-        @skip-clock-in=${() => void this.#ownTime.cancelClockIn(true)}
         @retry-clock-read=${() => void this.#ownTime.refreshClock()}
         @save-kitchen-note=${(event: CustomEvent<SaveKitchenNoteDetail>) => void this.#onCounterKitchenNote(event)}
         @close-kitchen-note=${(event: CustomEvent<{ scopeKey: string; visit: number }>) => {

@@ -972,12 +972,16 @@ describe("till-lock-screen", () => {
     await vi.waitFor(() => expect(visit().shadowRoot!.activeElement).toBe(heading));
   });
 
-  async function openVisitWithQuestions(questions: number) {
+  async function openVisitWithQuestions(
+    questions: number,
+    tipDepartments?: { id: string; name: string }[],
+  ) {
     const locale = currentLocale();
     setLocale("en-GB");
     reloadVisitor();
     onTestFinished(() => setLocale(locale));
     let clock = {
+      tipDepartments,
       personId: "p2",
       businessDay: "2026-10-12",
       state: "out",
@@ -1009,7 +1013,7 @@ describe("till-lock-screen", () => {
         return Response.json({ ...attendanceInbox(prompts), personId: "p2" });
       }
       if (url === "/api/clock/in" && init?.method === "POST") {
-        clockIn();
+        clockIn(JSON.parse(String(init.body)));
         await clockInHeld;
         return Response.json((clock = { ...clock, state: "working", lastEntryId: "entry" }));
       }
@@ -1106,6 +1110,21 @@ describe("till-lock-screen", () => {
     const schedule = visit().activeElement!.shadowRoot!.activeElement!;
     expect(schedule.matches(":focus-visible")).toBe(true);
     expect(offset).toBe(getComputedStyle(schedule).outlineOffset);
+  });
+
+  it("asks the visitor for a department and sends All", async () => {
+    const { clockIn, releaseClockIn } = await openVisitWithQuestions(
+      0,
+      ["Bar", "Deli", "Room"].map((name) => ({ id: name, name })),
+    );
+    await page.getByRole("button", { name: /^Clock in/ }).click();
+    await page.getByRole("button", { name: "All", exact: true }).click({ timeout: 2000 });
+    releaseClockIn();
+    await page.getByRole("button", { name: /^Clock in/ }).click();
+    await vi.waitFor(() =>
+      expect(clockIn).toHaveBeenCalledWith({ expectedEntryId: null, tipDepartment: null }),
+    );
+    await expect.element(page.getByRole("button", { name: "Start break" })).toBeVisible();
   });
 
   it("with nothing open, My hours rests while the visit's Clock in is made, then counts nothing", async () => {

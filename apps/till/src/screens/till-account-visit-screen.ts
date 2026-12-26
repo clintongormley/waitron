@@ -63,6 +63,10 @@ export class TillAccountVisit extends LitElement {
       :host {
         display: block;
       }
+      till-clock-in-screen {
+        block-size: 100dvh;
+        background: var(--wt-color-surface);
+      }
       wt-full-screen-panel::part(body) {
         grid-row: 2;
       }
@@ -157,7 +161,7 @@ export class TillAccountVisit extends LitElement {
   @property({ type: Boolean }) clockingAvailable = true;
   @state() private view: View = "you";
   @state() private attendancePage = false;
-  #clockPage: SignInClockAction | false = false;
+  @state() private clockPage: SignInClockAction | false = false;
   @state() private shifts: readonly MyShift[] = [];
   @state() private telephone: string | null = null;
   #previousLocale = "";
@@ -175,8 +179,8 @@ export class TillAccountVisit extends LitElement {
     hoursAllowed: () => this.clockingAvailable,
     router: () => undefined,
     staff: () => this.staff,
-    clockPage: () => this.#clockPage,
-    setClockPage: (page) => (this.#clockPage = page),
+    clockPage: () => this.clockPage,
+    setClockPage: (page) => (this.clockPage = page),
     setAttendancePage: (page) => (this.attendancePage = page),
     logout: async () => this.done(),
     openHours: () => (this.view = "hours"),
@@ -338,6 +342,7 @@ export class TillAccountVisit extends LitElement {
   #content() {
     switch (this.view) {
       case "you":
+        if (this.clockPage && !this.attendancePage) return this.#time.renderClockIn(this.clockPage);
         return this.#panel(
           this.attendancePage
             ? html`${this.#time.renderAttendanceEditors()}${this.#time.renderQuestions(this.#time.attendanceMessage(true))}`
