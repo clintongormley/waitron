@@ -39,12 +39,12 @@ export const startEu: Record<keyof typeof startEn, string> = {
   "emergency.loading": "Kopia hau irakurtzen…",
   "emergency.retry": "Saiatu berriro",
   "emergency.source_contact":
-    "Cloud zerbitzuak Waitron zerbitzari zaharraren berri azkenekoz izan zuen unea",
+    "Cloud zerbitzuak aurreko Waitron zerbitzariaren berri azkenekoz izan zuen unea",
   "emergency.source_contact_unknown":
-    "Cloud zerbitzuak ez daki noiz izan zuen azkenekoz Waitron zerbitzari zaharraren berri.",
+    "Cloud zerbitzuak ez daki noiz izan zuen azkenekoz aurreko Waitron zerbitzariaren berri.",
   "emergency.status_unavailable": "Cloud zerbitzuaren egoera ez dago eskuragarri.",
   "emergency.status_source_recent":
-    "Cloud zerbitzuak jakinarazi du duela gutxi izan duela Waitron zerbitzari zaharraren berri.",
+    "Cloud zerbitzuak jakinarazi du duela gutxi izan duela aurreko Waitron zerbitzariaren berri.",
   "emergency.status_setting_off": "Larrialdiko abioa desaktibatuta dago.",
   "emergency.status_level_inactive": "Larrialdiko abiorako Connected plan aktibo bat behar da.",
   "emergency.status_no_payment_method": "Larrialdiko abiorako ordainketa-metodo bat behar da.",
@@ -206,14 +206,14 @@ export const startEu: Record<keyof typeof startEn, string> = {
     "Waitron zerbitzari honek eskualdatze bat erregistratu du. Segurtasun-kopia hau leheneratuz gero, ondorengo lan guztia galduko da.",
   "successor.gone": "Ordezko Waitron zerbitzaria{id} behin betiko itzalita dago.",
   "successor.problem": "Berretsi ordezko Waitron zerbitzaria behin betiko itzalita dagoela.",
-  "old_box.heading": "Baliteke Waitron zerbitzari zaharra oraindik martxan egotea",
-  "old_box.problem": "Berretsi Waitron zerbitzari zaharra behin betiko itzalita dagoela.",
+  "old_box.heading": "Baliteke aurreko Waitron zerbitzaria oraindik martxan egotea",
+  "old_box.problem": "Berretsi aurreko Waitron zerbitzaria behin betiko itzalita dagoela.",
   "old_box.wrote_at":
-    "Waitron zerbitzari zaharrak segurtasun-kopiaren kokalekuan idatzi du une honetan: {time}.",
+    "Aurreko Waitron zerbitzariak segurtasun-kopiaren kokalekuan idatzi du une honetan: {time}.",
   "old_box.unchecked":
-    "Waitron zerbitzariak ezin izan du egiaztatu zerbitzari zaharrak segurtasun-kopiaren kokalekuan idazten jarraitzen duen.",
+    "Waitron zerbitzariak ezin izan du egiaztatu aurreko zerbitzariak segurtasun-kopiaren kokalekuan idazten jarraitzen duen.",
   "old_box.consequence": "Bi Waitron zerbitzarik saltzen badute, ezingo da atzera egin.",
-  "old_box.gone": "Waitron zerbitzari zaharra behin betiko itzalita dago.",
+  "old_box.gone": "Aurreko Waitron zerbitzaria behin betiko itzalita dago.",
   "server_fields.legal_name":
     "Izenak gehienez 120 karaktere izan behar ditu. Kendu Zerga Agentziaren erregistroek onartzen ez dituzten ezkutuko karaktereak. Izena itsatsi ordez eskuz idatzita kendu ohi dira.",
   "server_fields.tax_id": "Egiaztatu IFZ. Enpresa berri batek berea behar du.",

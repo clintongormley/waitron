@@ -135,7 +135,7 @@ export const shellEu: Record<keyof typeof shellEn, string> = {
   "shell.bucket.integrity_failed":
     "Deskargatutako kopiak ez ditu egiaztapenak gainditu. Ez da ezer aldatu Waitron zerbitzari honetan.",
   "shell.bucket.state_missing":
-    "Segurtasun-kopien kokalekuko kopiak ez ditu Waitron zerbitzari zaharraren ezarpen blokeatuak. Ezin da kopia horretatik berreraiki.",
+    "Segurtasun-kopien kokalekuko kopiak ez ditu aurreko Waitron zerbitzariaren ezarpen blokeatuak. Ezin da kopia horretatik berreraiki.",
   "shell.bucket.identity_unknown":
     "Segurtasun-kopien kokalekuko kopiak ez du adierazten zein enpresarena den eta ezin da leheneratu. Ez da ezer aldatu Waitron zerbitzari honetan.",
   "shell.bucket.restore_failed": "Ezin izan da kopia segurtasun-kopien kokalekutik deskargatu.",

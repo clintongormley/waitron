@@ -178,3 +178,17 @@ it("identifies the Waitron box in the Basque setup heading and reset action", ()
   expect(t("provisioning.heading", "eu-ES")).toBe("Waitron zerbitzari hau konfiguratzen");
   expect(t("provisioning.reset", "eu-ES")).toBe("Berrezarri Waitron zerbitzari hau");
 });
+
+it.each([
+  "emergency.source_contact",
+  "emergency.source_contact_unknown",
+  "emergency.status_source_recent",
+  "old_box.heading",
+  "old_box.problem",
+  "old_box.wrote_at",
+  "old_box.unchecked",
+  "old_box.gone",
+  "shell.bucket.state_missing",
+] as const)("identifies the previous box in Basque for %s", (key) => {
+  expect(t(key, "eu-ES")).toMatch(/aurreko (Waitron )?zerbitzaria/i);
+});
