@@ -316,9 +316,10 @@ it("shows one panel when neither the zones nor the card can reach the box, and o
   await new Promise((resolve) => setTimeout(resolve, 50));
   await expect.element(again).toHaveAttribute("aria-busy", "true");
   await send(view([on]));
-  expect(panels.elements()).toHaveLength(0);
+  expect(panels.elements()).toHaveLength(1);
   publish(settings());
   await expect.element(page.getByRole("textbox", { name: "Amount" })).toBeVisible();
+  expect(panels.elements()).toHaveLength(0);
   await expect.poll(() => root.querySelector("h1")!.matches(":focus")).toBe(true);
   publish(null, { code: "server.internal" });
   await send(null, offline);
@@ -328,7 +329,43 @@ it("shows one panel when neither the zones nor the card can reach the box, and o
   expect(panels.elements()).toHaveLength(1);
   await expect.element(page.getByRole("textbox", { name: "Amount" })).toBeVisible();
   await send(null, { code: "server.internal" });
-  await expect.poll(() => card.shadowRoot!.textContent).toContain("Can't reach the box.");
+  await expect.element(again).toBeVisible();
+  expect(panels.elements()).toHaveLength(1);
+  expect(card.shadowRoot!.textContent).not.toContain("Can't reach the box.");
+});
+
+it("shows the page's panel when only the card cannot reach the box, reads only the card again, and keeps what was typed", async () => {
+  const offline = { code: "connection.failed" };
+  let publish!: Parameters<TableCodesProvider["watchSettings"]>[0];
+  const watchSettings = vi.fn<TableCodesProvider["watchSettings"]>((send) => {
+    publish = send;
+    return () => {};
+  });
+  const { root, table, watch, send } = await openPage(view([on]), { watchSettings });
+  const card = () => root.querySelector("dashboard-table-codes-limits-card");
+  const panel = page.getByText("Can't reach the box.");
+  const again = page.getByRole("button", { name: "Try again" });
+  const dishes = page.getByRole("textbox", { name: "Dishes and drinks" });
+  publish(settings());
+  await dishes.fill("30");
+  publish(null, offline);
+  await expect.element(panel).toBeVisible();
+  expect(card()!.shadowRoot!.textContent).not.toContain("Can't reach the box.");
+  expect(table.readError).toBeUndefined();
+  await expect.element(dishes).toHaveValue("30");
+  await again.click();
+  expect(watchSettings).toHaveBeenCalledTimes(2);
+  expect(watch).toHaveBeenCalledOnce();
+  await expect.element(again).toHaveAttribute("aria-busy", "true");
+  publish(settings());
+  await expect.poll(() => panel.query()).toBeNull();
+  await expect.element(dishes).toHaveValue("30");
+  await dishes.fill("40");
+  publish(null, offline);
+  await expect.element(panel).toBeVisible();
+  await send(view([off]));
+  await expect.poll(card).toBeNull();
+  await expect.poll(() => panel.query()).toBeNull();
 });
 
 it("waits for the zones, names a failed read, and Try again reads them", async () => {

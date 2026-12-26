@@ -219,7 +219,7 @@ const states: Record<string, [Options, ...((opened: Opened) => unknown)[]]> = {
         return () => {};
       },
     },
-    reads("Table QR codes could not be loaded."),
+    reads("These settings could not be loaded."),
   ],
 };
 

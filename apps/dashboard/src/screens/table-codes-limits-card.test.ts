@@ -40,6 +40,7 @@ async function openCard(
   const { el } = await mountWidget<TableCodesLimitsCard>("dashboard-table-codes-limits-card", {
     provider,
     permissionContinuation,
+    onConnectionFailure: () => {},
   });
   const root = el.shadowRoot!;
   const error = (name: string) =>
@@ -141,7 +142,7 @@ it("takes a newer value when nothing is unsaved", async () => {
 it("shows Try again when it cannot be read, and keeps the keyboard on it", async () => {
   const { send, text, dishes, watchSettings } = await openCard();
   await send(null, { code: "server.internal" });
-  expect(text()).toContain("Table QR codes could not be loaded.");
+  expect(text()).toContain("These settings could not be loaded.");
   const again = page.getByRole("button", { name: "Try again" });
   await again.click();
   expect(watchSettings).toHaveBeenCalledTimes(2);

@@ -22,6 +22,7 @@ export const galicianTableCodes = {
   "table_codes.to_print": "Para imprimir os códigos",
   "table_codes.replace": "Substitúe todos os códigos…",
   "table_codes.load_failed": "Non se puideron cargar os códigos QR das mesas.",
+  "table_codes.settings_load_failed": "Non se puido cargar esta configuración.",
   "table_codes.link_unavailable": "Esta zona xa non está dispoñible.",
   "table_codes.menu_only": "Os códigos destas mesas só abren a carta.",
   "table_codes.zone_paid_first": "En {zone} cóbrase antes de enviar o pedido.",

@@ -8,6 +8,7 @@ import {
   type TableCodesPayment,
   type TableCodesProvider,
   type TableCodesSettings,
+  type VenueConnectionFailure,
 } from "@waitron/dashboard-kit";
 import { centsToDecimal, stringToCents } from "@waitron/shared";
 import {
@@ -123,8 +124,8 @@ export class TableCodesLimitsCard extends LitElement {
     path: string,
     ...permissions: string[]
   ) => void;
-  /** The page already says the box cannot be reached, and its Try again calls `retryConnectionRead`. */
-  @property({ attribute: false }) connectionShown = false;
+  /** The page says when the box cannot be reached, and its Try again reads this card again. */
+  @property({ attribute: false }) onConnectionFailure!: VenueConnectionFailure;
   @property({ attribute: false }) permissionContinuation?: DashboardPermissionContinuation;
 
   @state() private draft?: Draft;
@@ -164,10 +165,16 @@ export class TableCodesLimitsCard extends LitElement {
   #forget() {
     this.#stop?.();
     this.#scope?.dispose();
-    this.#stop = this.#scope = this.#read = this.latest = this.draft = this.readError = undefined;
+    this.#stop = this.#scope = this.#read = this.latest = this.draft = undefined;
+    this.#setReadError();
     this.saving = false;
     this.#clearRefusal();
     this.#feedback.reset();
+  }
+
+  #setReadError(failure?: { error: unknown }) {
+    this.readError = failure;
+    this.onConnectionFailure(isUnreachableReadError(failure?.error), this.#watch);
   }
 
   #clearRefusal() {
@@ -185,7 +192,7 @@ export class TableCodesLimitsCard extends LitElement {
     this.#stop?.();
     return new Promise((settle) => {
       const stop = this.provider.watchSettings((settings, error) => {
-        this.readError = settings ? undefined : { error };
+        this.#setReadError(settings ? undefined : { error });
         if (settings) this.#received(settings);
         settle();
       });
@@ -195,13 +202,6 @@ export class TableCodesLimitsCard extends LitElement {
       };
     });
   };
-
-  retryConnectionRead(): Promise<void> | undefined {
-    if (!isUnreachableReadError(this.readError?.error)) return undefined;
-    // Else this card would draw its own panel if the page's read answered first.
-    this.readError = undefined;
-    return this.#watch();
-  }
 
   #received(settings: Partial<TableCodesSettings>) {
     const last = this.latest;
@@ -450,8 +450,7 @@ export class TableCodesLimitsCard extends LitElement {
 
   override render() {
     const { draft, readError } = this;
-    const shownByPage =
-      this.connectionShown && (!readError || isUnreachableReadError(readError.error));
+    const shownByPage = isUnreachableReadError(readError?.error);
     if (shownByPage && !draft) return nothing;
     return settingsCard({
       id: "every-zone",
@@ -460,7 +459,7 @@ export class TableCodesLimitsCard extends LitElement {
       editing: this.#scope?.isDirty() ?? false,
       body: html`${
         readError && !shownByPage
-          ? dashboardReadNotice(readError.error, this.#watch, t("table_codes.load_failed"))
+          ? dashboardReadNotice(readError.error, this.#watch, t("table_codes.settings_load_failed"))
           : nothing
       }${draft ? this.#form(draft) : readError ? nothing : this.#firstRead.render()}`,
     });

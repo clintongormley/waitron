@@ -18,9 +18,9 @@ import {
   phoneRowJoined,
   phoneRowLabelled,
 } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
-import type { TableReadError } from "@waitron/ui/src/components/wt-data-table-message.js";
 import {
   makeT,
+  panelReadFailure,
   signInInPlace,
   type DashboardPermissionContinuation,
   type TableCodesAddress,
@@ -28,14 +28,20 @@ import {
   type TableCodesView,
   type TableCodesZone,
   type TableOrderingMode,
+  type VenueConnectionFailure,
 } from "@waitron/dashboard-kit";
 import { t } from "../i18n/t.js";
 import { clearedWay, leftToBrowser } from "../navigation.js";
-import { dashboardReadError } from "../widgets/dashboard-read-notice.js";
+import {
+  dashboardReadError,
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
 import { parentLink, parentLinkStyles } from "../widgets/parent-link.js";
 import "../widgets/status-dot.js";
 import type { StatusDotTone } from "../widgets/status-dot.js";
 import { titleRowStyles } from "../widgets/title-row.js";
+import { PanelRetry } from "./panel-retry.js";
 import "./table-codes-limits-card.js";
 import { CARRIED_PRINT, type CarriedPrint } from "./table-codes-print-dialog.js";
 import { CARRIED_REPLACE } from "./table-codes-replace-dialog.js";
@@ -73,10 +79,14 @@ export class TableCodesPage extends LitElement {
     pageTitleStyles,
     parentLinkStyles,
     titleRowStyles,
+    dashboardReadNoticeStyles,
     ListRefusalActions.styles,
     css`
       :host {
         display: block;
+      }
+      .read-failure {
+        margin-block-end: var(--wt-space-3);
       }
       h2 {
         margin: 0 0 var(--wt-space-3);
@@ -119,7 +129,9 @@ export class TableCodesPage extends LitElement {
   lastSavedZoneId: string | null = null;
 
   @state() private view: TableCodesView | null = null;
-  @state() private readError?: TableReadError;
+  @state() private readError?: { error: unknown };
+  /** Reads the card again. Set only while the card cannot reach the box. */
+  @state() private retryCard?: () => Promise<unknown>;
   @state() private limitsUnsaved = false;
   /** The Print window, and what it opens on: null for All zones, without tables for All. */
   @state() private printing?: CarriedPrint;
@@ -128,6 +140,9 @@ export class TableCodesPage extends LitElement {
   readonly #zoneNote = new ListRefusalActions(this, "wt-data-table", () => {
     this.zoneGone = false;
   });
+  readonly #retry = new PanelRetry(this, "wt-data-table, .read-failure", () =>
+    Promise.all([this.readError && this.#watch(), this.retryCard?.()]),
+  );
   #replaced = false;
   #stop?: () => void;
 
@@ -147,9 +162,7 @@ export class TableCodesPage extends LitElement {
           this.view = view;
           if (first) this.#reopen();
         }
-        this.readError = view
-          ? undefined
-          : { ...dashboardReadError(error, t("table_codes.load_failed")), retry: this.#retry };
+        this.readError = view ? undefined : { error };
         settle();
       });
       this.#stop = () => {
@@ -159,10 +172,17 @@ export class TableCodesPage extends LitElement {
     });
   }
 
-  readonly #retry = () => {
-    const card = this.renderRoot.querySelector("dashboard-table-codes-limits-card");
-    return Promise.all([this.readError?.unreachable && card?.retryConnectionRead(), this.#watch()]);
+  readonly #cardConnection: VenueConnectionFailure = (failed, retry) => {
+    this.retryCard = failed ? retry : undefined;
   };
+
+  /** One panel speaks for the zones and for a card that cannot reach the box. */
+  #failure() {
+    return panelReadFailure(
+      this.readError && dashboardReadError(this.readError.error, t("table_codes.load_failed")),
+      this.retryCard && dashboardReadError({ code: "connection.failed" }),
+    );
+  }
 
   override willUpdate(changed: PropertyValues) {
     if (changed.has("provider")) {
@@ -293,7 +313,7 @@ export class TableCodesPage extends LitElement {
       .rows=${view?.zones ?? []}
       .columns=${columns}
       .loading=${!view && !this.readError}
-      .readError=${this.readError}
+      .readError=${this.readError && { ...this.#failure()!, retry: this.#retry.start }}
       .rowKey=${({ id }: TableCodesZone) => id}
       .phoneRow=${(zone: TableCodesZone) => ({
         title: zone.name,
@@ -389,13 +409,14 @@ export class TableCodesPage extends LitElement {
         <h1>${t("table_codes.title")}</h1>
         ${this.#paper()}
       </div>
+      ${this.retryCard && !this.readError ? html`<div class="read-failure">${dashboardReadNotice({ code: "connection.failed" }, this.#retry.start, undefined, this.#retry.out)}</div>` : nothing}
       <h2>${t("table_codes.from_phones")}</h2>
       ${this.#zones()}${
         this.view?.zones.some(isOn) || this.limitsUnsaved
           ? html`<dashboard-table-codes-limits-card
               .provider=${this.provider!}
               .openPage=${this.#openPage}
-              .connectionShown=${this.readError?.unreachable ?? false}
+              .onConnectionFailure=${this.#cardConnection}
               @unsaved-change=${(event: CustomEvent<boolean>) => {
                 this.limitsUnsaved = event.detail;
               }}
