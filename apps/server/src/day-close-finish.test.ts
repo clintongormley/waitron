@@ -44,6 +44,7 @@ import {
 } from "./testing/exactly-paid-fixture.js";
 import { openedCorrection, previewedSplit } from "./testing/invoice-correction.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
+import { recordDates } from "./testing/later-sale-date-fixture.js";
 import { setTipsForTest } from "./testing/payment-settings.js";
 import { setStationsWaitForPass } from "./testing/pass-waiting.js";
 import { payInCash, printBill, reopenInPlace } from "./testing/split-after-print-fixture.js";
@@ -547,13 +548,13 @@ describe("a printed bill the day close settles counts in the business day it was
 
   /** The dates of the bill's receipt and corrections, as stored and as filed. */
   const datesOf = (billId: string) =>
-    venue().db.all<{ issued: string; supplied: string | null; filed: string; of: string | null }>(
-      sql`select s.issued_at as issued, s.supply_day as supplied,
-          v.fecha_expedicion_factura as filed, v.fecha_operacion as "of"
-        from sales s join verifactu_records v on v.sale_id = s.id
-        where s.working_order_id = ${billId} or s.corrects_sale_id in
-          (select id from sales where working_order_id = ${billId}) order by s.rowid`,
-    );
+    venue()
+      .db.all<{ id: string; issued: string; supplied: string | null }>(
+        sql`select id, issued_at as issued, supply_day as supplied from sales
+          where working_order_id = ${billId} or corrects_sale_id in
+            (select id from sales where working_order_id = ${billId}) order by rowid`,
+      )
+      .map(({ id, ...stored }) => ({ ...stored, ...recordDates(venue(), id) }));
 
   it.each<[string, () => Promise<string>, number]>([
     [
@@ -591,13 +592,13 @@ describe("a printed bill the day close settles counts in the business day it was
     expect(await closedCounts()).toEqual([before[0]! + 1, before[1]!]);
     const after = datesOf(billId);
     expect(after.slice(0, dates.length)).toEqual(dates);
-    const soldOn = dates[0]!.of ?? dates[0]!.filed;
+    const soldOn = dates[0]!.operationDate ?? dates[0]!.issueDate;
     expect(after.slice(dates.length)).toEqual(
       Array.from({ length: corrections }, () => ({
         issued: at.toISOString(),
         supplied: soldOn,
-        filed: at.toISOString().slice(0, 10),
-        of: soldOn,
+        issueDate: at.toISOString().slice(0, 10),
+        operationDate: soldOn,
       })),
     );
   });
