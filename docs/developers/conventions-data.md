@@ -7714,6 +7714,12 @@ file is refused as outdated; nothing converts it. The "export with editable buil
 
 ### Same ids and configuration format 73 (2026-12-24, A2370)
 
+**Opening hours (A2441, 2026-12-26).** If you choose a different business day start in Live setup,
+a whole day follows the new start. A shorter range can split across two business days. Each
+exported opening-hours id can be used once. An extra piece gets a new id and joined pieces
+keep one id. See `import-hours.test.ts` in venue-service and `configuration-transfer.hours.test.ts`
+in the server.
+
 An import keeps the ids in the file, so the venue's and departments' chosen printers and the
 collection settings now cross. The new `bankAccount` field crosses with them, and is saved only when
 the file's country and tax ID are the new venue's. A format-72 file lacks those choices and is

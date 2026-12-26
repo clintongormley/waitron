@@ -24,7 +24,6 @@ import { boxNameTagJob } from "./box-name-tag.js";
 import { createNodeOperationPreparation } from "./node-operation-preparation.js";
 import { createLiveModuleOperation } from "./live-module-operation.js";
 import type { WaitronModule } from "@waitron/module";
-import { createHash } from "node:crypto";
 import { reconcileFirstSetupBeforeMode } from "./first-fiscal-mode.js";
 import { createFirstSetupModuleHost } from "./module-operation-host.js";
 import {
@@ -350,6 +349,7 @@ import {
   type PreviousStop,
 } from "./stop-mark.js";
 import { mountReplacementHold } from "./replacement-hold.js";
+import { freezeImportedHours } from "./configuration-transfer.js";
 import { readStagedConfigurationImport } from "./configuration-import.js";
 import { bookingAdvanceServices } from "./booking-advance.js";
 import { refuseLostNodeState } from "./node-state-missing.js";
@@ -827,7 +827,7 @@ async function bootServer(
         throw new AppError("setup.request_invalid", { field: "configurationImport" });
       if (newTaxpayer && staged.bundle.venue.taxId === request.taxId)
         throw new AppError("setup.request_invalid", { field: "taxId" });
-      return { digest: createHash("sha256").update(staged.artifact).digest("hex"), newTaxpayer };
+      return freezeImportedHours(staged, request.dayCutover, newTaxpayer);
     },
     assertClaimAllowed: async () => {
       if ((await readTaxpayerIdentities(db)).length > 0 || (await hasOperationalVenue(db)))

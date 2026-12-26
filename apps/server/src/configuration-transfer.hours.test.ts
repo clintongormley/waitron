@@ -1,0 +1,85 @@
+import { expect, it } from "vitest";
+import { floorZones, menuPeriods, saveSettings, withTransaction } from "@waitron/db";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { planVenue } from "@waitron/provisioning";
+import { applyHistoricalTestVenue } from "@waitron/provisioning/testing/allocated-venue";
+import {
+  COLLECTION_SETTINGS,
+  readBusinessDayScheduleRevision,
+  readCollectionTimes,
+  replaceMenuWeek,
+  resolveDepartmentService,
+} from "@waitron/venue-service";
+import { configurationImport } from "./configuration-transfer.js";
+import { currentGuestMenu } from "./guest-table.js";
+import { ALL_MODULES } from "./modules.js";
+import { practiceRequest, practiceVenue } from "./testing/practice-export.js";
+import { buildMenuDocument, menuDocumentHash, publishMenu } from "@waitron/menu";
+import { useTestProducer } from "./testing/test-producer.js";
+
+useTestProducer();
+const source = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
+const target = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
+
+it.each(["08:00", "12:00"])(
+  "keeps staff, guests and pickup hours at a %s start",
+  async (dayCutover) => {
+    const practice = await practiceVenue(source);
+    const whole = dayCutover === "08:00";
+    const { zoneId, departmentId } = await withTransaction(source.db, async (tx) => {
+      const [period] = await tx.select().from(menuPeriods);
+      const { id: zoneId } = (await tx.select().from(floorZones)).find(
+        (z) => z.departmentId === period!.departmentId && z.isCounterDefault,
+      )!;
+      const menuId = period!.menuId!;
+      const { document } = await buildMenuDocument(tx, menuId);
+      await publishMenu(tx, menuId, menuDocumentHash(document), practice.administrator);
+      const startsAt = whole ? "06:00" : "10:00";
+      const slots = [{ periodId: period!.id, startsAt, endsAt: whole ? startsAt : "00:00" }];
+      await replaceMenuWeek(
+        tx,
+        period!.departmentId,
+        [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, slots })),
+        new Date("2026-12-28T12:00Z"),
+        await readBusinessDayScheduleRevision(tx),
+      );
+      await saveSettings(tx, COLLECTION_SETTINGS, {
+        personId: null,
+        expectedRevision: 0,
+        doc: { enabled: true, zoneId, preparationMinutes: 15, intervalMinutes: 15, limit: 6 },
+      });
+      return { zoneId, departmentId: period!.departmentId };
+    });
+    const check = (suite: typeof source) =>
+      withTransaction(suite.db, async (tx) => {
+        for (const time of ["11:00", "13:00", "23:30", "00:00"]) {
+          const at = new Date("2026-12-28T" + time + ":00+01:00");
+          const open = whole || time !== "00:00";
+          expect((await resolveDepartmentService(tx, departmentId, at)).open, time).toBe(open);
+          expect((await currentGuestMenu(tx, zoneId, at)).state, time).toBe(
+            open ? "open" : "outside_hours",
+          );
+          if (open)
+            expect((await readCollectionTimes(tx, at, { live: false })).times[0]?.wantedAt).toBe(
+              new Date(at.getTime() + 900000).toISOString(),
+            );
+        }
+      });
+    await check(source);
+    const bundle = await practice.exported();
+    const venue = { ...practiceRequest(), dayCutover };
+    const deps = await configurationImport(
+      { bundle },
+      { venue: target.db, node: target.node },
+      ALL_MODULES,
+      { venue, environment: "preproduction" },
+    );
+    await applyHistoricalTestVenue(planVenue(venue, ALL_MODULES), {
+      db: target.db,
+      modules: ALL_MODULES,
+      ...deps,
+    });
+    await check(target);
+  },
+);

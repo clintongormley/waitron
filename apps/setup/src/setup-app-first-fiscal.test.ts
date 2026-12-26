@@ -2633,3 +2633,32 @@ it("keeps the same waiting page while completed Setup still answers", async () =
   await expect.poll(() => !done.isConnected || checks >= before + 2).toBe(true);
   expect(done.isConnected).toBe(true);
 });
+
+it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
+  "keeps the imported venue and names the refused day in %s",
+  async (locale) => {
+    const { app, requests } = await mount({
+      intercept(path) {
+        if (path.endsWith("/claim"))
+          return Response.json(
+            { error: { code: "setup.import_hours", params: { date: "2030-12-20" } } },
+            { status: 400 },
+          );
+      },
+    });
+    await screen(app, "mode");
+    setLocale(locale);
+    try {
+      await importShop(app);
+      await expect.poll(() => claims(requests)).toHaveLength(1);
+      const form = await screen(app, "venue");
+      await expect.poll(() => actionRefusal(form)?.textContent).toContain("2030");
+      expect(form.shadowRoot!.querySelector("[data-test=dayCutover]")).toHaveProperty(
+        "value",
+        venue.dayCutover,
+      );
+    } finally {
+      setLocale("en-GB");
+    }
+  },
+);

@@ -46,6 +46,17 @@ interface Placement {
   endsAt: string;
 }
 
+export function scheduleDay(
+  { weekday, date }: Pick<Placement, "weekday" | "date">,
+  seasonName?: string,
+) {
+  return {
+    ...(weekday === null ? {} : { weekday }),
+    ...(date === null ? {} : { date }),
+    ...(seasonName === undefined ? {} : { seasonName }),
+  };
+}
+
 export async function businessDayClockConflicts(
   tx: Transaction,
   before: BusinessDayClock,
@@ -263,13 +274,11 @@ export async function businessDayClockConflicts(
           startsAt,
           endsAt,
           ...(p.zoneId === undefined ? {} : { zoneId: p.zoneId }),
-          ...(p.weekday === null ? {} : { weekday: p.weekday }),
+          ...scheduleDay(p, seasonName),
           ...(p.seasonId === null ? {} : { seasonId: p.seasonId }),
-          ...(seasonName === undefined ? {} : { seasonName }),
           ...(p.specialDayId === null
             ? {}
             : { specialDayId: p.specialDayId, specialDayName: p.specialDayName! }),
-          ...(p.date === null ? {} : { date: p.date }),
           ...(p.periodId === undefined ? {} : { periodId: p.periodId }),
           rangeIndex,
           reason,

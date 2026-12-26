@@ -2,7 +2,11 @@
  * VENUE_SERVER_FIELDS adds setup API paths for the shell and venue form.
  */
 
-import { t } from "./i18n/t.js";
+import { formatWeekday, formatWeekdayDate } from "@waitron/shared";
+import { DEFAULT_SERIES_CODES } from "./default-series-codes.js";
+import { say, sayWith, type Message } from "./restore-refusal.js";
+import type { StringKey } from "./i18n/strings.js";
+import { currentLocale, t } from "./i18n/t.js";
 
 export type ServerFieldKey =
   "taxId" | "legalName" | "taxpayerDomicile" | "staffLanguage" | "dayCutover";
@@ -50,3 +54,51 @@ export const VENUE_SERVER_FIELDS: Readonly<Record<string, ServerField | undefine
     },
   },
 };
+
+const VENUE_ERROR_MESSAGES: Record<string, StringKey> = {
+  "provisioning.territory_country_mismatch": "shell.venue_error.territory_country_mismatch",
+  "provisioning.invalid_locales": "shell.venue_error.invalid_locales",
+  "fiscal.regime_not_implemented": "shell.venue_error.regime_not_implemented",
+};
+
+/**
+ * A refusal of the venue details, as the venue form shows it: under a field the form shows when the
+ * refusal names one, otherwise above Next. Undefined for a refusal that is not about those details.
+ */
+export function venueRefusal(error: unknown): { field: string } | { message: Message } | undefined {
+  const { code, params } = (error ?? {}) as { code?: unknown; params?: Record<string, unknown> };
+  if (typeof code !== "string") return undefined;
+  if (code === "setup.import_hours" && params) {
+    return {
+      message: () => {
+        const day =
+          typeof params.date === "string"
+            ? formatWeekdayDate(params.date, currentLocale())
+            : [
+                params.seasonName,
+                formatWeekday(
+                  new Date(Date.UTC(2023, 0, 1 + Number(params.weekday))),
+                  currentLocale(),
+                  "long",
+                ),
+              ].join(", ");
+        return sayWith("shell.venue_error.import_hours", { day })();
+      },
+    };
+  }
+  const field = typeof params?.field === "string" ? params.field : undefined;
+  if (field !== undefined && Object.hasOwn(DEFAULT_SERIES_CODES, field))
+    return { message: say("shell.review.request_invalid") };
+  const venueData = code.startsWith("provisioning.") || code.startsWith("fiscal.");
+  // The same list the venue form marks and explains from, so a path can never route back to a form
+  // that has nothing to say about it.
+  if (
+    (venueData || code === "setup.request_invalid" || code === "venue.detail_invalid") &&
+    field !== undefined &&
+    Object.hasOwn(VENUE_SERVER_FIELDS, field)
+  )
+    return { field };
+  if (!venueData) return undefined;
+  const key = VENUE_ERROR_MESSAGES[code];
+  return { message: key === undefined ? sayWith("shell.venue_error.other", { code }) : say(key) };
+}

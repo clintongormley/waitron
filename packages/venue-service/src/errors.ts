@@ -243,6 +243,7 @@ declare module "@waitron/shared" {
     };
     "station.always_open": { stationId: string };
     "holiday.invalid": { field: string };
+    "setup.import_hours": { date?: string; weekday?: number; seasonName?: string };
     /** A configuration import's hours or holiday row holds a value a save would refuse; `field` is
      * the table or `<table>.<column>`. */
     "setup.request_invalid": { field: string };
