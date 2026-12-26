@@ -231,13 +231,18 @@ describe("the backup location's page before", () => {
     q(el, "setup-drive-backups")!.shadowRoot!.querySelectorAll("input")[1]!.click();
     await el.updateComplete;
     await reviewAndBack(el);
-    const held = Promise.withResolvers<never>();
-    previewRestore.mockReturnValueOnce(held.promise);
+    let expire!: () => void;
+    previewRestore.mockImplementationOnce(
+      () =>
+        new Promise((_, reject) => {
+          expire = () => reject({ code: "restore.copy_changed" });
+        }),
+    );
     press(el);
     await vi.waitFor(() => expect(previewRestore).toHaveBeenCalledTimes(2));
     await el.updateComplete;
     expect.soft(q(el, "[role=status]")).toBeNull();
-    held.reject({ code: "restore.copy_changed" });
+    expire();
     await vi.waitFor(() => expect(download).toHaveBeenCalledTimes(2));
     await checkShown(el);
     expect(download.mock.calls[0]![1].prefix).toBe("restaurant/box/other");
