@@ -4646,6 +4646,7 @@ it("clears a vanished drawer when refunding an overpayment", async () => {
     const field = () =>
       sheet().querySelector<HTMLElementTagNameMap["wt-combobox"]>("wt-combobox[name=drawer]");
     await vi.waitFor(() => expect(field()?.error).toBe("That drawer is unavailable."));
+    await vi.waitFor(() => expect(field()?.matches(":focus-within")).toBe(true));
     expect(field()?.value).toBe("");
     expect(field()?.options.map((o) => o.value)).toEqual(["none"]);
   } finally {

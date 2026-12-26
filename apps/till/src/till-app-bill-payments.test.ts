@@ -11218,6 +11218,18 @@ describe("till-app: giving back a bill payment", () => {
     expect(again!.request.submissionId).toBe(first!.request.submissionId);
   });
 
+  it("allows Cash from after an unanswered card refund", async () => {
+    const refundBillPayment = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+    const el = await askRefund({ refundBillPayment, refundDrawers: async () => [] }, readerCard);
+    await expect
+      .poll(() => inRefund(el, "wt-form-actions")?.error, { timeout: 5000 })
+      .toBe(t("bill_refund.unconfirmed"));
+    inRefund(el, '[data-way="cash"]')!.click();
+    await expect
+      .poll(() => inRefund(el, "wt-combobox[name=drawer]")?.hasAttribute("disabled"))
+      .toBe(false);
+  });
+
   it.each([true, false])(
     "says a refund that never got an answer may have been made, and gives the same id to the same refund again (chosen drawer %s)",
     async (chosen) => {

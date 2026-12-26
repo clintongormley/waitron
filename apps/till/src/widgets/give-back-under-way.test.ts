@@ -4131,6 +4131,7 @@ it("clears a vanished drawer before retrying an open correction", async () => {
   await vi.waitFor(() => expect(drawer()?.options.map((o) => o.value)).toEqual(["none"]));
   expect(drawer()?.value).toBe("");
   expect(drawer()?.error).toBeTruthy();
+  await vi.waitFor(() => expect(drawer()?.matches(":focus-within")).toBe(true));
   press(el, "refund");
   await el.updateComplete;
   expect(api.giveInvoiceCorrectionCash).toHaveBeenCalledOnce();

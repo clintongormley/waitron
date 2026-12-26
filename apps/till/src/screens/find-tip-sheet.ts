@@ -410,7 +410,7 @@ export class TipRefund {
         if (refusal.code === "drawer.assignment_changed") {
           this.approval = undefined;
           this.#lost = false;
-          return this.drawer.load(this.api, true);
+          return void this.drawer.load(this.api, true);
         }
         if (refusal.code === "bill.refund_exceeds_payment")
           return this.#finish(

@@ -393,7 +393,6 @@ export interface RefundHost {
   billPayingNow(id: number): BillPaying | null;
   closeBillPaying(): void;
   holdingReload<T>(work: () => Promise<T>): Promise<T>;
-  /** Whether the refund let Finish table close the table. */
   refundClosed(id: string, payId: number | undefined, left: BillBalance | null): Promise<boolean>;
   /** With `showDocument`, closing that document starts the sale. */
   newSaleAfterSettled(showDocument?: () => void): Promise<void>;
@@ -458,9 +457,11 @@ export class BillRefunds {
   renderBillRefunding(): ReturnType<typeof leavingSheet> {
     const open = this.app.billRefunding;
     if (open === null || open.live?.current() === false) return leavingSheet(nothing);
+    const pending = this.#unansweredRefund;
     return leavingSheet(
       renderBillRefunding({
-        drawerLocked: this.#sentFrom?.id === open.id && !!this.#unansweredRefund?.unconfirmed,
+        drawerLocked:
+          this.#sentFrom?.id === open.id && !!pending?.unconfirmed && !!pending.request.drawer,
         api: this.actions.api,
         open,
         balance: this.#balanceOf(open),

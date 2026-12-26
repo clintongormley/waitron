@@ -456,7 +456,7 @@ export class TillGiveBackUnderWay extends LitElement {
         this.message = t(this.#asked && !this.#endedLost ? "give_back.uw_unknown" : retry.lost);
       return;
     }
-    if (refusal.code === "drawer.assignment_changed") return this.#drawer.load(this.api, true);
+    if (refusal.code === "drawer.assignment_changed") return void this.#drawer.load(this.api, true);
     this.refused = refusal;
     this.message =
       recoveryText(refusal) ??
