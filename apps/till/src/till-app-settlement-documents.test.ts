@@ -118,6 +118,7 @@ it.each([
         invoiceType: "F2",
         payment: paymentOf({ applied: "120.00", tendered: "120.00" }),
       }),
+      getReceiptEmailDeliveries: vi.fn().mockResolvedValue(null),
       getReceiptPrintStatus: vi.fn().mockResolvedValue({
         status,
         jobId: "print-1",
