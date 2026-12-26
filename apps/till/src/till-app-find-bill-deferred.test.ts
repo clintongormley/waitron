@@ -326,6 +326,85 @@ it.each(["changed", "refused", "not offered"])(
   },
 );
 
+const toInvoice: FoundRow = {
+  ...left,
+  invoiceNumber: null,
+  saleId: undefined,
+  close: {
+    ...left.close,
+    invoiceType: "F1",
+    recipient: { ...SPANISH_CUSTOMER, countryCode: "ES" },
+  },
+};
+const byEmail = { medium: "email" as const, recipient: "ana@example.org" };
+
+async function confirmByEmail(el: TillApp): Promise<void> {
+  const root = closing(el)!.shadowRoot!;
+  await userEvent.click(segmentedButton(root, 'wt-segmented-control[name="delivery"]', "email")!);
+  await userEvent.fill(
+    root.querySelector('wt-input[name="email"]')!.shadowRoot!.querySelector("input")!,
+    byEmail.recipient,
+  );
+  await confirm(el);
+}
+
+/** Confirms the close with the invoice to go by email, the box not answering that change; the
+ * bill's next read answers `reread`. */
+async function emailUnanswered(reread: () => Promise<FoundRow>) {
+  const opened = await closeFromFindBill(
+    {
+      getFindBill: vi.fn(reread).mockResolvedValueOnce(toInvoice),
+      getTill: vi.fn().mockResolvedValue({
+        ...till,
+        capabilities: [...till.capabilities, "close-deferred", "take-orders"],
+      }),
+      getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({ printers: [], emailAvailable: true }),
+      setOrderInvoiceChoice: vi
+        .fn()
+        .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+        .mockResolvedValue({ revision: 9 }),
+    },
+    toInvoice,
+  );
+  await confirmByEmail(opened.el);
+  return opened;
+}
+
+it.each([true, false])(
+  "the bill's window says the invoice change got no answer and defers it as read again (changed: %s)",
+  async (changed) => {
+    const close = { ...toInvoice.close, revision: 9, invoiceDelivery: byEmail };
+    const { el, api } = await emailUnanswered(() =>
+      Promise.resolve(changed ? { ...toInvoice, close } : toInvoice),
+    );
+    await vi.waitFor(() =>
+      expect(collection(el)?.querySelector("wt-form-actions")).toHaveProperty(
+        "error",
+        t("bill_pay.invoice_unanswered"),
+      ),
+    );
+    expect(api.getFindBill).toHaveBeenCalledTimes(2);
+    collection(el)!.querySelector<HTMLElement>("[data-close-deferred]")!.click();
+    await vi.waitFor(() => expect(closing(el)?.open).toBe(true));
+    await flush(el, 4);
+    await (changed ? confirm(el) : confirmByEmail(el));
+    const choices = vi.mocked(api.setOrderInvoiceChoice).mock.calls.map((call) => call[1].revision);
+    expect(choices).toEqual(changed ? [8] : [8, 8]);
+    expect(api.closeDeferred).toHaveBeenCalledExactlyOnceWith(
+      "wo-9",
+      expect.objectContaining({ expectedRevision: 9, delivery: byEmail }),
+    );
+  },
+);
+
+it("a bill that cannot be read after an unanswered invoice change stays closed and the page says so", async () => {
+  const { el, api } = await emailUnanswered(() => Promise.reject(new TypeError("Failed to fetch")));
+  await expectRefusal(el, t("bill_pay.invoice_unanswered"));
+  expect(api.getFindBill).toHaveBeenCalledTimes(2);
+  expect(collection(el)).toBeNull();
+  expect(closing(el)).toBeNull();
+});
+
 it("a confirm on a bill whose invoice has a newer version opens that version, not the bill's documents", async () => {
   const { el, api } = await closeFromFindBill({
     getFiledTicket: vi.fn().mockResolvedValue({

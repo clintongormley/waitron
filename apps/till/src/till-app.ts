@@ -2038,6 +2038,7 @@ export class TillApp extends TillStartup {
     setResult: (ticket) => (this.result = ticket),
     redraw: () => this.requestUpdate(),
     reopenFound: (id) => this.#opening.onFindBillOpen(id),
+    sayFound: (...args) => this.#opening.sayFound(...args),
     openHistoricalReceipt: (row, current) => this.#opening.openHistoricalReceipt(row, current),
     showTicket: (id, issued, settlement) => this.#showTicket(id, issued, settlement),
   });

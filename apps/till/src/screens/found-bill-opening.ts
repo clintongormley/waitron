@@ -38,6 +38,7 @@ import type { BillRow, TransactionOpen } from "../api/find-bill-types.js";
 import type { TransactionReceipt } from "../api/payments-api.js";
 import type { DeviceEquipment, EquipmentChange } from "../api/device-session-api.js";
 import type { CapabilityFlag } from "../layout.js";
+import type { StringKey } from "../i18n/strings.js";
 import type { CounterError } from "../state/counter-error.js";
 import type { Drill, WholePayment } from "../state/till-app-types.js";
 import type { TillNavigation } from "../till-navigation.js";
@@ -805,6 +806,12 @@ export class FoundBillOpening {
   foundWindowError(): FoundBillError | undefined {
     const h = this.host;
     return h.foundBillPay().windowError(h.findBillError(), h.unknownCardOutcome, h.paymentChecks());
+  }
+
+  sayFound(billId: string, error: StringKey): void {
+    const h = this.host;
+    if (h.findingBill() && h.collectionBill()?.workingOrderId === billId) h.setFindBillError(error);
+    else h.setErrorKey(error);
   }
 
   async openReceiptFromPay(open: BillPaying, saleId: string, giveBack?: false): Promise<void> {

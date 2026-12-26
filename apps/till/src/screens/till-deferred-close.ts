@@ -103,6 +103,8 @@ interface DeferredCloseOptions extends DeviceSheetSource {
   openPresented(billId: string): Promise<void>;
   closePresented(id: number): void;
   reopenFound(billId: string): Promise<void>;
+  /** Says `error` on Find a bill's window when it shows the bill, otherwise on the page. */
+  sayFound(billId: string, error: StringKey): void;
   flushDraft(): Promise<boolean>;
   loadPartyBills(): Promise<ReadBills>;
   onTableClosed(partyId: string, visit: number, sent: Sent): Promise<void>;
@@ -447,7 +449,9 @@ export class TillDeferredClose {
             if (!send.live()) return;
             if (counter) await this.#rereadCounterDeferred(open, send);
             else await this.options.reopenFound(billId);
-            if (send.same()) this.options.say("bill_pay.invoice_unanswered");
+            if (!send.same()) return;
+            if (counter) this.options.say("bill_pay.invoice_unanswered");
+            else this.options.sayFound(billId, "bill_pay.invoice_unanswered");
             return;
           }
           this.#setDeferred(id, { busy: false, refusal: invoiceRefusalOf(error).message });
