@@ -206,12 +206,13 @@ describe("A669 allergy client", () => {
       );
     const api = new TillApi("", fetcher);
     const abort = new AbortController();
-    expect(await api.savePartyAllergy("party-1", command, { signal: abort.signal })).toEqual(view);
+    const payment = { ...command, paymentOrderId: "bill-1" };
+    expect(await api.savePartyAllergy("party-1", payment, { signal: abort.signal })).toEqual(view);
     expect(fetcher).toHaveBeenNthCalledWith(1, "/api/parties/party-1/allergy", {
       method: "PUT",
       credentials: "include",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(command),
+      body: JSON.stringify(payment),
       signal: abort.signal,
     });
     await expect(api.savePartyAllergy("party-1", command)).rejects.toEqual({

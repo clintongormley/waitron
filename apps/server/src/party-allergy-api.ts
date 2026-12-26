@@ -143,7 +143,8 @@ export function mountPartyAllergyApi(app: Hono, deps: TillApiDeps, log: Logger, 
                 !isUuid(bill) ||
                 (await partyOfOrder(tx, bill)) !== partyId ||
                 !(await paymentSendsDishes(tx, bill, partyId)) ||
-                (await VENUE_SERVICE.readPartyAllergy(tx, partyId)).answer !== null
+                (method === "post" &&
+                  (await VENUE_SERVICE.readPartyAllergy(tx, partyId)).answer !== null)
               )
                 assertProfileAction(device, "take-orders");
             }
@@ -164,6 +165,8 @@ export function mountPartyAllergyApi(app: Hono, deps: TillApiDeps, log: Logger, 
               async () => {
                 await checkAndBumpParty(tx, partyId, parsed.expectedPartyRevision, "open");
                 const view = await readPartyAllergyView(tx, partyId);
+                if (payment && view.snapshot.answer !== null)
+                  assertProfileAction(device, "take-orders");
                 if (parsed.allergy !== undefined) {
                   const changes = await applyPartyAllergyPatch(
                     tx,
