@@ -1,3 +1,4 @@
+import { expireGuestApprovals } from "./guest-approval.js";
 import { clockUnusableAt } from "./clock-unusable.js";
 import { IssuanceRefusal, withIssuanceTransaction } from "@waitron/core";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
@@ -134,14 +135,11 @@ export async function settlePendingBillPayments(
 ): Promise<BillPaymentsPass> {
   deps.admission.require();
   const pending = await withTransaction(deps.db, async (tx) => {
-    if (
-      passKind !== "online" &&
-      deps.onlineProvider &&
-      !stopSignal?.aborted &&
-      !deps.clockUnconfirmed?.()
-    ) {
+    if (passKind !== "online" && !deps.clockUnconfirmed?.() && !stopSignal?.aborted) {
       await requireEconomicWrite(tx, deps.cfg, deps.admission);
-      await abandonExpiredOrders(tx, deps.clock.now().instant);
+      const now = deps.clock.now().instant;
+      await expireGuestApprovals(tx, now);
+      if (deps.onlineProvider) await abandonExpiredOrders(tx, now);
     }
     return tx
       .select({ id: billPayments.id, source: billPayments.source })

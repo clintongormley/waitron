@@ -1,3 +1,7 @@
+import { FakeFiscalBackend } from "@waitron/fiscal/src/testing/fake-backend.js";
+import { clockAt } from "./testing/deferred-close-fixture.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
+import { settlePendingBillPayments } from "./bill-payments-loop.js";
 import { seedZone } from "@waitron/db/testing/seed.js";
 import { mergeCheckedBills } from "./bill-actions.js";
 import { readBillEditState } from "./bill-editing.js";
@@ -1648,6 +1652,34 @@ async function waitingFirstOrder(payFirst = false) {
   expect(await send(visit.pass, id)).toEqual({ state: "waiting", submissionId: id });
   return { deps, id, visit, send, table, v, body };
 }
+
+it("expires an unattended approval and its unused seating bill without a provider", async () => {
+  const { deps, table, id } = await waitingFirstOrder(true);
+  expect(await accept(deps, table.id, id)).toHaveProperty("state", "pay");
+  const order = () =>
+    db.select().from(guestTableOrders).where(eq(guestTableOrders.submissionId, id)).get();
+  const partyId = (await order())!.pending!.partyId!;
+  const bill = () =>
+    db.select().from(workingOrders).where(eq(workingOrders.partyId, partyId)).get();
+  const pass = (elapsed: number) =>
+    settlePendingBillPayments(
+      {
+        ...deps,
+        admission: testTradingAdmission(),
+        backend: new FakeFiscalBackend(db),
+        clock: clockAt(at.getTime() + elapsed),
+      },
+      undefined,
+      "local",
+    );
+  const before = await revisionOf(partyId);
+  await pass(599999);
+  expect(await bill()).toMatchObject({ status: "open" });
+  await pass(600000);
+  expect(await order()).toMatchObject({ pending: null, reason: "expired", sentAt: null });
+  expect(await bill()).toMatchObject({ status: "abandoned" });
+  expect(await revisionOf(partyId)).toBe(before + 1);
+});
 
 it("seats a pay-first party on Accept and returns Pay only to the sender without sending dishes", async () => {
   const { deps, id, visit, table, v } = await waitingFirstOrder(true);

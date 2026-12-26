@@ -1,8 +1,17 @@
+import { bumpPartyRevision } from "./parties.js";
 import { VENUE_SERVICE } from "./modules.js";
 import type { DeviceBinding } from "./device-session.js";
 import { endedGuestVisit } from "./guest-visit.js";
-import { diningTables, floorZones, guestTableOrders, type Transaction } from "@waitron/db";
-import { sql, inArray, and, eq, or, isNotNull } from "drizzle-orm";
+import {
+  workingOrders,
+  workingOrderLines,
+  billPayments,
+  diningTables,
+  floorZones,
+  guestTableOrders,
+  type Transaction,
+} from "@waitron/db";
+import { isNull, notExists, sql, inArray, and, eq, or, isNotNull } from "drizzle-orm";
 
 export function awaitingReview() {
   const { pending } = guestTableOrders;
@@ -153,4 +162,48 @@ export async function tableGuestOrders(tx: Transaction, at: Date, deviceId?: str
           zoneId: row.zoneId,
         },
   );
+}
+
+export async function expireGuestApprovals(tx: Transaction, now: Date) {
+  const { pending, acceptedBillId } = guestTableOrders;
+  const due = await tx
+    .select()
+    .from(guestTableOrders)
+    .where(
+      and(
+        isNull(acceptedBillId),
+        isNotNull(pending),
+        sql`${pending} ->> '$.payBy' <= ${now.toISOString()}`,
+      ),
+    );
+  for (const row of due) {
+    await tx
+      .update(guestTableOrders)
+      .set({ pending: null, reason: "expired" })
+      .where(eq(guestTableOrders.submissionId, row.submissionId));
+    const partyId = row.pending?.partyId;
+    if (!partyId || row.pending?.visit.partyId) continue;
+    const bill = workingOrders;
+    const abandoned = await tx
+      .update(bill)
+      .set({ status: "abandoned" })
+      .where(
+        and(
+          eq(bill.partyId, partyId),
+          eq(bill.billNumber, 1),
+          eq(bill.source, "customer"),
+          eq(bill.status, "open"),
+          notExists(
+            tx
+              .select()
+              .from(workingOrderLines)
+              .where(eq(workingOrderLines.workingOrderId, bill.id)),
+          ),
+          notExists(tx.select().from(billPayments).where(eq(billPayments.workingOrderId, bill.id))),
+        ),
+      )
+      .returning({ id: bill.id })
+      .get();
+    if (abandoned) await bumpPartyRevision(tx, partyId);
+  }
 }
