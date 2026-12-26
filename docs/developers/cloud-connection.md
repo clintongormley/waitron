@@ -212,7 +212,8 @@ its state file `setup-box-name`. Saving a Prepare or Demo venue makes a node ide
 with them, then removes the file (`apps/server/src/setup-box-name.ts`). A development Live venue and
 a box that joins another get a different name. They, and a box that restores, keep the file until a
 reset. If the file cannot be written, the name lasts until the next restart. The link to Cloud
-carries the short name and the administrator's email after its `#`, as `box` and `email`.
+carries the short name, the administrator's email and the setup page's language after its `#`, as
+`box`, `email` and `lang`. `lang` is `en` when setup is in English and `es` otherwise.
 
 The file never holds a whole identifier. Prepare or Demo boxes set up from a disk copied before its
 venue was saved therefore get different identifiers. If the setup page had already chosen a name

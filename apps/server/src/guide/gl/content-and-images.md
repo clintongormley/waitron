@@ -14,7 +14,7 @@ vexa os nomes de exemplo en inglés ou en castelán. As fotos escóllense e subs
 
 ## Escolle o idioma de traballo {#working-language}
 
-Na configuración inicial, escolle o **Idioma de traballo** en **A túa tenda**. Determina os nomes
+Na configuración inicial, escolle o **Idioma de traballo** en **O teu local**. Determina os nomes
 da primeira carta, das quendas de pratos e dos demais elementos iniciais. Para o teu local podes
 escoller inglés, castelán, catalán, valenciano, galego ou éuscaro. Na demostración, escolle inglés
 ou castelán para os nomes de exemplo que ve o persoal. Escolle por separado o idioma da pantalla,

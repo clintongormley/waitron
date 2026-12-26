@@ -14,7 +14,7 @@ o en castellà. Pots triar i substituir les fotos de la mateixa manera.
 
 ## Tria l’idioma de treball {#working-language}
 
-Durant la configuració, tria **Llengua de treball** a **La teua botiga**. Determina els noms de la
+Durant la configuració, tria **Llengua de treball** a **El teu local**. Determina els noms de la
 primera carta, dels passos del menú i dels altres elements inicials. Quan configures el local
 pots triar anglés, castellà, català, valencià, gallec o basc. A la demostració, tria anglés o
 castellà per als noms d’exemple que veurà el personal. Tria per separat els idiomes de la

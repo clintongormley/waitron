@@ -83,7 +83,7 @@ it.each([
   ],
   ["file_input.drop", "Arrossega un fitxer aquí", "Arrossega un fitxer ací"],
   ["connection.heading", "És segura aquesta pàgina?", "És segura esta pàgina?"],
-  ["venue.heading", "La teva botiga", "La teua botiga"],
+  ["venue.heading", "El teu local", "El teu local"],
   [
     "restore.heading",
     "Restaura des d’una còpia de seguretat",

@@ -60,7 +60,7 @@ export const venueGl: Record<keyof typeof venueEn, string> = {
   "email.test": "Envía unha mensaxe de proba",
   "email.testing": "Enviando a proba…",
   "email.test_help": "Axuda co resultado da proba",
-  "venue.heading": "A túa tenda",
+  "venue.heading": "O teu local",
   "venue.cloud_account": "Sesión iniciada en Waitron Cloud como {email}.",
   "venue.other_cloud_account": "Usa outra conta",
   "venue.intro_demo":
