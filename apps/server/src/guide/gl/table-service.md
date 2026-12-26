@@ -1475,8 +1475,7 @@ tamén pode pecharse soa cando volva o servidor anterior.
 
 Se o servidor emite un tícket ao peche da xornada sen o nome de ninguén do persoal, **Amosa os detalles**, en **Pedidos**, mostra **O servidor, ao peche da xornada** a carón do tícket.
 
-En **Grupo**, consulta a hora de peche. Se a mesa se pechou ao rematar a xornada, verás **O servidor, ao peche da xornada**. Se a pechaches ti, verás o teu nome.
-En **Grupo** verás **En liña** cando un pedido desde o móbil sente o grupo.
+En **Grupo**, se a mesa se pechou ao final da xornada, verás **ao pechar a xornada** despois da hora de peche. Se a pechou alguén do persoal, verás o seu nome. Verás **En liña** cando un pedido desde o móbil sente o grupo.
 
 Para atopar unha conta emitida ao rematar o día, escolle o día en que se abriu en **Vendas e
 cobramentos**. Para declarar os impostos, usa a [declaración do IVE (modelo 303)](invoices.md#vat-return).

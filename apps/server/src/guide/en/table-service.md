@@ -1353,8 +1353,7 @@ emergency switch, it can also close by itself when the old box returns.
 
 If the box issues a receipt at day end without a staff name, **View details** in **Orders** shows **The box, at the day close** beside it.
 
-Under **Party**, check the closing time. If day close finished the table, you’ll see **The box, at the day close**. If you finished it yourself, you’ll see your name.
-In **Party**, you’ll see **Online** when a phone order seats the guests.
+Under **Party**, a table finished at day end says **when the day closed** after the closing time. If a member of staff finished it, you’ll see their name. You’ll see **Online** when a phone order seats the guests.
 
 To find a bill issued when the business day ended, choose the day it opened in **Sales & takings**.
 For tax reporting, use [VAT return (modelo 303)](invoices.md#vat-return). The dates recorded on invoices can place a
