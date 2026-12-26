@@ -14,7 +14,7 @@ export async function leaveOpenBillsForStaffTx(
   tx: Transaction,
   marking: "restore" | "emergency_switch",
 ): Promise<void> {
-  await releaseGuestReservations(tx);
+  await releaseGuestReservations(tx, marking);
   const unmarked = and(
     inArray(workingOrders.status, ["open", "placed"]),
     eq(workingOrders.beforeRestore, false),

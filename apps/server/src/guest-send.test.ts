@@ -1907,16 +1907,41 @@ async function approvedCheckout(expired = false) {
 }
 
 for (const marking of ["restore", "emergency_switch"] as const) {
-  it.each(["approved", "paying", "paid"])(
-    marking + " keeps only paid rounds of a copied phone order (%s)",
+  it.each(["approved", "paying", "paid", ...(marking === "emergency_switch" ? ["expired"] : [])])(
+    marking + " resolves a copied phone order (%s)",
     async (stage) => {
-      const { deps, id, visit, pay, recover } = await approvedCheckout();
+      const { deps, id, visit, pay, recover, paymentDeps, provider } = await approvedCheckout(
+        stage === "expired",
+      );
       if (stage !== "approved") await pay(visit.pass);
       const order = (await db.select().from(guestTableOrders).get())!;
       const partyId = order.pending!.partyId!;
-      const paid = stage === "paid";
+      let paid = stage === "paid";
       if (paid) expect(await recover()).toMatchObject({ received: 1 });
       await inTx((tx) => leaveOpenBillsForStaffTx(tx, marking));
+      if (marking === "emergency_switch" && (stage === "paying" || stage === "expired")) {
+        expect(await ticketsOf(partyId)).toEqual([]);
+        expect(await db.select().from(sales)).toEqual([]);
+        expect(
+          await db.select().from(workingOrders).where(eq(workingOrders.id, order.acceptedBillId!)),
+        ).toMatchObject([{ status: "open", beforeRestore: true }]);
+      }
+      if (marking === "emergency_switch" && stage === "paying") {
+        expect(await recover()).toMatchObject({ received: 1, errors: [] });
+        expect(await recover()).toMatchObject({ received: 0, errors: [] });
+        expect(await db.select().from(invoiceDeliveries)).toMatchObject([
+          { medium: "email", status: "queued", recipient: "guest@example.org" },
+        ]);
+        expect(await db.select().from(sales)).toMatchObject([
+          { workingOrderId: order.acceptedBillId, total: 2200 },
+        ]);
+        paid = true;
+      }
+      if (stage === "expired") {
+        expect(
+          await settlePendingBillPayments({ ...paymentDeps, onlineProvider: async () => provider }),
+        ).toMatchObject({ failed: 1, errors: [] });
+      }
       expect(await tableOrderStatus(deps, visit.pass, id)).toMatchObject({
         state: paid ? "sent" : "withdrawn",
       });

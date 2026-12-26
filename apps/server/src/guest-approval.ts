@@ -175,7 +175,11 @@ export async function tableGuestOrders(tx: Transaction, at: Date, deviceId?: str
   );
 }
 
-export async function releaseGuestReservations(tx: Transaction, cancelledBill?: string) {
+export async function releaseGuestReservations(
+  tx: Transaction,
+  cause: "restore" | "emergency_switch" | { cancelledBill: string },
+) {
+  const cancelledBill = typeof cause === "string" ? undefined : cause.cancelledBill;
   const { pending, acceptedBillId } = guestTableOrders;
   const due = await tx
     .select()
@@ -196,7 +200,10 @@ export async function releaseGuestReservations(tx: Transaction, cancelledBill?: 
           and(
             eq(bill.id, row.acceptedBillId),
             eq(bill.status, "open"),
-            eq(bill.beforeRestore, false),
+            or(
+              eq(bill.beforeRestore, false),
+              cancelledBill ? isNotNull(bill.copiedFingerprint) : undefined,
+            ),
             notExists(
               tx
                 .select()
@@ -206,7 +213,7 @@ export async function releaseGuestReservations(tx: Transaction, cancelledBill?: 
                     eq(billPayments.workingOrderId, bill.id),
                     or(
                       isNull(billPayments.phoneId),
-                      !cancelledBill
+                      cause === "restore"
                         ? eq(billPayments.state, "received")
                         : inArray(billPayments.state, ["received", "pending"]),
                     ),
@@ -215,7 +222,7 @@ export async function releaseGuestReservations(tx: Transaction, cancelledBill?: 
             ),
           ),
         )
-        .returning({ partyId: bill.partyId })
+        .returning({ partyId: bill.partyId, copied: bill.beforeRestore })
         .get();
       if (!ended) continue;
       if (ended.partyId) await bumpPartyRevision(tx, ended.partyId);
@@ -223,7 +230,7 @@ export async function releaseGuestReservations(tx: Transaction, cancelledBill?: 
         .update(guestTableOrders)
         .set({ acceptedBillId: null })
         .where(eq(guestTableOrders.submissionId, row.submissionId));
-      if (cancelledBill) continue;
+      if (cancelledBill && !ended.copied) continue;
     }
     await tx
       .update(guestTableOrders)
