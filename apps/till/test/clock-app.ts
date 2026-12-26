@@ -55,6 +55,7 @@ type ClockTestApi = {
     K in
       | "getTill"
       | "getClockState"
+      | "changeClockDepartment"
       | "clockIn"
       | "clockOut"
       | "startBreak"
@@ -214,6 +215,7 @@ export async function clockApp(
       replayed: false,
     })),
     getClockState: vi.fn().mockImplementation(async () => state),
+    changeClockDepartment: vi.fn(),
     clockIn: vi.fn().mockImplementation(async () => write("working")),
     clockOut: vi.fn().mockImplementation(async () => write("out")),
     startBreak: vi.fn().mockImplementation(async () => write("on_break")),

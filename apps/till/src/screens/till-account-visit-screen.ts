@@ -1,3 +1,4 @@
+import { clockDepartment } from "../widgets/clock-department.js";
 import { baseStyles, TickingClock } from "@waitron/ui";
 import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-count-badge.js";
@@ -190,8 +191,10 @@ export class TillAccountVisit extends LitElement {
     loadFloorAfterClockPrompt: () => undefined,
   });
 
-  #clockAction(action: TillClockAction): void {
-    void this.#time.onClockAction(new CustomEvent("clock-action", { detail: { action } }));
+  #clockAction(action: TillClockAction, tipDepartment?: string | null): void {
+    void this.#time.onClockAction(
+      new CustomEvent("clock-action", { detail: { action, tipDepartment } }),
+    );
   }
 
   constructor() {
@@ -302,6 +305,7 @@ export class TillAccountVisit extends LitElement {
             )
           : nothing
       }
+      ${clockDepartment(clock, this.#time.clockActionBusy, (id) => this.#clockAction("department", id))}
       ${accountTimeRows(
         this.clockingAvailable
           ? floorHoursRows(this.#time.hoursBusy, this.#time.checkTimesCount, () =>

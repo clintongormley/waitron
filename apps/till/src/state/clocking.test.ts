@@ -33,6 +33,7 @@ const controllers: ClockingController[] = [];
 function fixture(connection?: TillLiveConnection) {
   const api = {
     getClockState: vi.fn().mockResolvedValue(clock()),
+    changeClockDepartment: vi.fn(),
     clockIn: vi.fn().mockResolvedValue(clock("working", "in")),
     clockOut: vi.fn().mockResolvedValue(clock("out", "out")),
     startBreak: vi.fn().mockResolvedValue(clock("on_break", "break")),

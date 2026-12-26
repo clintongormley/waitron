@@ -22,6 +22,7 @@ export interface TillClockState {
   lastEntryId: string | null;
   firstClockIn: boolean;
   tipDepartments?: { id: string; name: string }[];
+  currentTipDepartment?: string | null;
   lastTipDepartment?: string | null;
   shiftStart: { eventAt: string; offsetMinutes: number } | null;
   breakStart: { eventAt: string; offsetMinutes: number } | null;
@@ -146,6 +147,17 @@ export class AttendanceApi extends DepartmentTransfersApi {
   ): Promise<TillClockState> {
     return this.#request(
       "/api/clock/in",
+      "POST",
+      { expectedEntryId, tipDepartment: options.tipDepartment },
+      options.signal,
+    );
+  }
+  changeClockDepartment(
+    expectedEntryId: string | null,
+    options: ReadOptions & { tipDepartment?: string | null } = {},
+  ): Promise<TillClockState> {
+    return this.#request(
+      "/api/clock/department",
       "POST",
       { expectedEntryId, tipDepartment: options.tipDepartment },
       options.signal,

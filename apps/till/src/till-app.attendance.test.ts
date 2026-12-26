@@ -109,6 +109,24 @@ describe("till attendance at sign-in and Clock in", () => {
     { id: "bar", name: "Bar" },
     { id: "deli", name: "Deli" },
   ];
+  it("changes to Both in the signed-in You menu", async () => {
+    const state = { ...clockState("working", "in"), tipDepartments, currentTipDepartment: "bar" };
+    const f = await clockApp({ state });
+    f.api.changeClockDepartment.mockResolvedValue({ ...state, currentTipDepartment: null });
+    await signIn(f.el);
+    await working(f.el);
+    const menu = await openTillMore(f.el.shadowRoot!.querySelector("till-shell")!, "you");
+    const row = menu.querySelector<HTMLElementTagNameMap["wt-menu-row"]>(
+      "wt-menu-row[data-tip-department]",
+    );
+    expect(row?.value).toBe("Bar");
+    await userEvent.click(row!);
+    const choices = menu.querySelectorAll("wt-choice-tile");
+    expect(choices[0]?.selected).toBe(true);
+    await userEvent.click(choices[2]!);
+    await vi.waitFor(() => expect(row?.value).toBe("Both"));
+  });
+
   it("keeps the chosen tip department through Answer later", async () => {
     const f = await clockApp({ state: { ...clockState(), tipDepartments } });
     f.api.getAttendanceInbox.mockResolvedValue(inbox());

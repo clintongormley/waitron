@@ -3,7 +3,7 @@ import { liveGate } from "./live-gate.js";
 import { isBoxUnreachable, isNetworkFailure, type TillApi } from "../api/client.js";
 import type { TillClockState } from "../api/attendance-api.js";
 
-export type TillClockAction = "in" | "out" | "break-start" | "break-end";
+export type TillClockAction = "in" | "out" | "break-start" | "break-end" | "department";
 export interface ClockingSnapshot {
   state: TillClockState | null;
   reading: boolean;
@@ -12,8 +12,12 @@ export interface ClockingSnapshot {
   readUnreachable?: boolean;
   refusal: { code: string } | null;
 }
-type ClockApi = Pick<TillApi, "getClockState" | "clockIn" | "clockOut" | "startBreak" | "endBreak">;
+type ClockApi = Pick<
+  TillApi,
+  "getClockState" | "clockIn" | "clockOut" | "startBreak" | "endBreak" | "changeClockDepartment"
+>;
 const methods = {
+  department: "changeClockDepartment",
   in: "clockIn",
   out: "clockOut",
   "break-start": "startBreak",
@@ -50,7 +54,11 @@ export class ClockingController {
   #readRequest?: AbortController;
   #poll?: { stop(): void };
   readonly #requests = new Set<AbortController>();
-  #pending: { action: TillClockAction; beforeId: string | null } | null = null;
+  #pending: {
+    action: TillClockAction;
+    beforeId: string | null;
+    tipDepartment: string | null | undefined;
+  } | null = null;
 
   constructor(
     api: ClockApi,
@@ -161,11 +169,14 @@ export class ClockingController {
       this.#publish();
       if (generation !== this.#generation || version !== this.#readVersion) return null;
       if (pending !== null) {
-        // A new matching row confirms the current state, not which request wrote that row.
+        // Changing department leaves the clock entry in place.
         const confirmed =
-          state.state === afterAction[pending.action] &&
-          state.lastEntryId !== null &&
-          state.lastEntryId !== pending.beforeId;
+          pending.action === "department"
+            ? state.lastEntryId === pending.beforeId &&
+              state.currentTipDepartment === pending.tipDepartment
+            : state.state === afterAction[pending.action] &&
+              state.lastEntryId !== null &&
+              state.lastEntryId !== pending.beforeId;
         this.#settled(pending.action, confirmed ? state : null);
         return confirmed ? state : null;
       }
@@ -225,7 +236,7 @@ export class ClockingController {
       if (generation !== this.#generation) return null;
       this.#snapshot = { ...this.#snapshot, busy: false };
       if (isNetworkFailure(error)) {
-        this.#pending = { action, beforeId };
+        this.#pending = { action, beforeId, tipDepartment };
         this.#snapshot = { ...this.#snapshot, state: null, error: "uncertain", refusal: null };
         this.#publish();
         if (generation !== this.#generation) return null;
