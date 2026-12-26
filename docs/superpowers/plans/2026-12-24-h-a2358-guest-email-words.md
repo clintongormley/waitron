@@ -11,7 +11,7 @@
 - **Current design** · [Guest drawings](../../../DESIGN.md#guest-box-and-form-pages) `receipt-light/dark`, `copy-light/dark` and [Emails](../../../DESIGN.md#emails) including Ready, approved 24 Dec 2026. [Field spec §§2–4](../specs/2026-11-29-field-look-design.md#2-decisions-owner-2026-11-29), `1-underlines` b and `2-fill-variants` 3, approved 29 Nov. Start from System → Email as built.
 - **Pieces used** · `email-settings-panel.ts`, `daily-report-mail-form.ts` for loading, retry and save. `ui/src/leave-controller.ts` for drafts. `ui-core/src/components/wt-{input,textarea,button,form-actions}.ts` for fields, errors and actions.
 
-In System → Email, put Guest emails after Mail server. Show Order ready and Collection receipt together, each with a growing two-line box per language (`optionalTextFields`). Keep Ready on one logical line. Show its default with ↳. Leave blank receipts empty. Use one Save at the right, sticky on phones, disabled until changed and valid. No Cancel. See Lane H’s `receipts/a2358/drawings-3/index.html`.
+In System → Email, put Guest emails after Mail server. Use drawings-4 with the owner’s change of 25 Dec 11:13, “Yes, but make each email collapsible.” Order ready and Collection receipt each use `wt-disclosure` (`ui-core/src/components/wt-disclosure.ts`). Both start closed and open on a field error. Each language has a growing two-line box (`optionalTextFields`). Keep Ready on one logical line. Show its default with ↳. Leave blank receipts empty. Use one Save at the right, sticky on phones, disabled until changed and valid. No Cancel. See Lane H’s `receipts/a2358/drawings-4/index.html`.
 
 Insert at the cursor. Show the same Dashboard-language names on links and inside braces. Use Order number or Receipt number, Venue name and receipt Total. Keep fixed codes in storage. Disable used links until removed. Name each link’s email and language for screen readers. Report errors under the box and count invalid fields above Save. Examples include “Order number appears more than once.”, “Message contains a web address.”, “Message is longer than 300 characters.” and “{nombre} is not recognised.”
 
@@ -73,6 +73,7 @@ files:
 - apps/server/src/email-settings-api.ts
 - apps/server/src/email-settings-api.test.ts
 - apps/server/src/guest-mail-settings.ts
+- scripts/transferred-fields.ts
 - apps/server/src/collection-ready-mail.ts
 - apps/server/src/bill-payments-loop.test.ts
 - apps/server/src/collection-send.test.ts
