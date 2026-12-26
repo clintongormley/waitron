@@ -12,8 +12,8 @@
 
 ## Pieces used
 
-- `dashboard-app.ts` passes `onboardingIntent` to `screens/payments-screen.ts`. In `widgets/reader-list-columns.ts`, add **Test…** (`menu-check`) after Details in `wt-row-actions` only in Prepare on active, paired SumUp readers with connected accounts. Grey it offline. Wherever Test… appears, change only the words of `payments.simulator_banner` to “Order payments are simulated. Testing a card reader charges a real card.”
-- `widgets/reader-check-dialog.ts` uses `wt-dialog`, `wt-form-actions` with `formMessage` and `wt-button` from `packages/ui/src/components/`, plus `widgets/status-dot.ts` and `widgets/dashboard-read-notice.ts`. Extract `reader-details-dialog.ts`’s rows and styles into sibling `reader-facts.ts`. Use `formatMoney` (`packages/shared/src/money-format.ts`) and `formatRecentMinute` (`date-utils.ts`).
+- `dashboard-app.ts` passes `onboardingIntent` to `screens/payments-screen.ts`. In `widgets/reader-list-columns.ts`, add **Test…** (`menu-check`) after Details in `wt-row-actions` only in Prepare on active, paired SumUp readers with connected accounts. Grey it offline. Keep `payments.simulator_banner` for Demo and Prepare without eligible readers. When any reader offers Test… (even greyed), select a separate key for “Order payments are simulated. Testing a card reader charges a real card.”
+- `widgets/reader-check-dialog.ts` uses `wt-dialog`, `wt-form-actions` with `formMessage` and `wt-button` from `packages/ui/src/components/`, plus `widgets/status-dot.ts` and `widgets/dashboard-read-notice.ts`. Use `detailRow` and `detailListStyles` in `packages/ui/src/detail-list.ts` for both windows, replacing the local rows in `reader-details-dialog.ts`. Check Details spacing and accessibility too. Use `formatMoney` (`packages/shared/src/money-format.ts`) and `formatRecentMinute` (`date-utils.ts`).
 
 ## One window, one PR
 
@@ -30,9 +30,9 @@
 
 ## Checks for the build · failing first, then passing · no real payments
 
-- [ ] Watcher 02:26, J’s `questions.md`, “all three yes”. Extend `card-provider.ts` and `prepare-reader-check.ts`. In `prepare-reader-check.test.ts` verify one confirmation before refund, optional `transactionCode` separate from `reference`, and that only a known pre-charge connection failure in `sumup-client.ts` adds the cause. In `payments-api.test.ts` verify `payments-reader-check-routes.ts` keeps `startedAt` in memory through completion and reports confirmation during the refund wait.
+- [ ] Watcher 02:26, J’s `questions.md`, “all three yes”. In `card-provider.ts` add an optional `onCharged()` callback and optional result fields `transactionCode` for a confirmed charge and `cause: "unreachable"` for refusal. In `prepare-reader-check.ts` signal once on verified payment before refund. Mark only known network failure or timeout before `getReader` receives a response. Distinguish it at `sumup-client.ts`’s `send` boundary because `getReader` can also throw on HTTP or malformed data. In `prepare-reader-check.test.ts` verify those distinctions, lost checkout replies, short code separate from `reference`, one checkout and unchanged refund sends including the balance retry. In `payments-api.test.ts` check the route’s running answer adds `startedAt` and then `charged: true` during the refund wait. Finished keeps that start time.
 - [ ] `dashboard-app.test.ts` checks Prepare reaches Card readers. `payments-screen.test.ts` checks exclusions, offline and notice. `reader-check-dialog.test.ts` intercepts requests, checks both phases, four results, missing number and refusals, and counts POSTs across Cancel, reopening, lost replies and retries. Run singly with `--maxWorkers=2`.
-- [ ] Write screens and guides in English, Spanish, Catalan, Valencian and Galician. Explain in guides that restarting clears results and may interrupt a refund. Keep Stripe separate in `docs/backlog.md`. PR `Design rule change:` covers Test…, window and notice words. Obtain lane P’s pass on phone, desktop, both themes, long names and Galician before requesting landing.
+- [ ] Write screens and guides in English, Spanish, Catalan, Valencian and Galician. Include Basque preview screen words. Explain in guides that restarting clears results and may interrupt a refund. Keep Stripe separate in `docs/backlog.md`. PR `Design rule change:` covers Test…, window and notice words. Obtain lane P’s pass on phone, desktop, both themes, long names and Galician before requesting landing.
 
 Land-check:
 product: 300-480
@@ -45,11 +45,12 @@ files:
 - apps/dashboard/src/screens/payments-screen.test.ts
 - apps/dashboard/src/widgets/reader-list-columns.ts
 - apps/dashboard/src/widgets/reader-details-dialog.ts
-- apps/dashboard/src/widgets/reader-facts.ts
+- apps/dashboard/src/widgets/reader-details-dialog*.test.ts
 - apps/dashboard/src/widgets/reader-check-dialog*.ts
 - apps/dashboard/src/i18n/strings.ts
 - apps/dashboard/src/i18n/strings/card-readers.ts
 - apps/dashboard/src/i18n/strings/card-readers-gl.ts
+- apps/dashboard/src/i18n/strings/card-readers-eu.ts
 - apps/server/src/guide/*/card-readers.md
 - apps/server/src/payments-reader-check-routes.ts
 - apps/server/src/payments-api.test.ts
