@@ -1008,10 +1008,9 @@ Not in any track until the standalone primary is done.
   refund reference once per payment (`refunds_provider_event_key`). A power cut while SumUp's list is
   read after its refusal still leaves that refund pending; an ordinary stop saves the refusal first.
   Sale lines, reprints and real-box qualification remain open. Two boxes' corrections of one receipt
-  both arrive now (A2409), except as A2420 below says, and Alerts says so when they are for one Give
-  back refund; what else is owed then is question 15's last point on the
-  [19 November sheet](compliance/2026-11-19-adviser-meeting.md). When the refund belongs to a reopened
-  bill, each box files its correction as it closes the bill and Alerts says nothing (A2428).
+  both arrive now (A2409), except as A2420 below says, and Alerts says so when they are for one
+  refund ([limits](backlog/fiscal.md#decisions-and-deliberate-limits)); what else is owed then is
+  question 15's last point on the [19 November sheet](compliance/2026-11-19-adviser-meeting.md).
   Still open there: a return still fails (A2420), and keeps back everything the old box sold afterwards, when
   both boxes made the same receipt a full invoice, both replaced it or both issued again a correction
   AEAT had refused (`sales.repeats_sale_id`); an alert when an old box's records have been refused for an hour

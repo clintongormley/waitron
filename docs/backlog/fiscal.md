@@ -1201,6 +1201,22 @@ review of #5763):
 €4.42 change. The [29 September question about replacing the invoice](../compliance/asesor-questions.md)
 is separate.
 
+**What the "corrected twice" alert leaves out on a reopened bill (A2428, lane L's choice, not an owner
+decision, 26 December 2026).** Nothing is said when:
+
+- both boxes corrected the same dish but shared no refund: the alert's words would be false;
+- the shared part went back in cash, or by a card refund recorded by hand. The alert counts a refund only
+  when this box's `payment_refunds` has a row for it, matched by the card payment and the provider's
+  reference, if it has one, and neither names a provider payment;
+- a person confirmed by hand, on the same card payment, both the shared refund and one the old box sent alone;
+- the old box sold the dish again before it closed the bill, so its correction came to 0.00;
+- the old box's clock went back between asking for the refund and filing its correction. Times are compared
+  only where one box wrote both.
+
+It is wrong in one case: a person on the old box recorded the shared refund as failed, though the provider had
+made it, and sent another. Two refunds were then given back and each corrected once, but the alert says one was
+corrected twice.
+
 **The box issues a refused correction again by itself (owner, 2026-12-22, "By itself
 (Recommended)").** Once for each correction AEAT refused for a future date
 (`apps/server/src/refused-correction-job.ts`). A person presses Send when AEAT refuses the new one
