@@ -146,7 +146,7 @@ function readView(value: unknown, state: SavedCloudState): CloudPairingView {
     throw new AppError("cloud.unavailable", {});
   return view;
 }
-async function readPrivateCloudState(path: string): Promise<unknown> {
+export async function readPrivateCloudState(path: string): Promise<unknown> {
   const info = await lstat(path);
   if (!info.isFile() || info.size > 65536 || (info.mode & 0o077) !== 0)
     throw new AppError("cloud.state_invalid", {});

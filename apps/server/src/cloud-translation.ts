@@ -12,6 +12,7 @@ import "./errors.js";
 
 export type MachineServiceAction =
   | TranslationAction
+  | "release-held"
   | "address-lookup"
   | "error-report"
   | "staff-report"
@@ -97,6 +98,7 @@ export type OnRefusal = (
   publicKey: string,
 ) => Promise<void>;
 const LIMITS: Record<MachineServiceAction, { reply: number; ms: number }> = {
+  "release-held": { reply: 4096, ms: 3000 },
   "address-lookup": { reply: 16384, ms: 8000 },
   "error-report": { reply: 4096, ms: 8000 },
   "staff-report": { reply: 4096, ms: 8000 },

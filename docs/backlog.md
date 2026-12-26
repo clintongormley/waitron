@@ -902,10 +902,6 @@ The owner accepts the [quiet-box backup read limits](backlog/box.md#quiet-box-ba
   Debian, and hearing about Debian's fixes to the containers. Belongs with A1016.
   [Detail](backlog/box.md#a2412-security-fixes-for-the-boxs-own-system)
 
-- **A1049. The updater honours a version Waitron Cloud marks held (2026-10-24).**
-  Belongs with A1016.
-  [Detail](backlog/box.md#a1049-the-updater-honours-a-version-waitron-cloud-marks-held-2026-10-24)
-
 - **A1050. A "can this venue trade?" check for a hosted server (2026-10-24).** Cloud's outside
   monitor calls it every minute (design section 5). It must exercise the server, not only its
   front door, and must not write fiscal records. Defined jointly with Waitron Cloud.

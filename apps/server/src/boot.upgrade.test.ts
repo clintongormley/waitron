@@ -3,8 +3,10 @@ import { dirname, join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { Socket } from "node:net";
 import * as childProcess from "node:child_process";
-import { get as httpsGet } from "node:https";
-import { mkdtemp, mkdir, writeFile, rm, readdir, symlink } from "node:fs/promises";
+import { installationFixture } from "../test/cloud-installation-fixture.js";
+import { createPublicKey, verify } from "node:crypto";
+import { createServer, get as httpsGet } from "node:https";
+import { mkdtemp, mkdir, readFile, writeFile, rm, readdir, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { promisify } from "node:util";
 import { pathToFileURL } from "node:url";
@@ -372,6 +374,83 @@ describe("contained upgrade data checks", () => {
     );
     await execute(process.execPath, ["scripts/copy-migrations.mjs", artifact], { timeout: 30_000 });
     await symlink(resolve("node_modules/sharp"), join(artifact, "node_modules/sharp"));
+    const cloud = await installationFixture();
+    const material = mintMtlsMaterial();
+    const requests: string[] = [];
+    let reply: unknown;
+    const server = createServer(
+      { cert: material.serverCertPem, key: material.serverKeyPem },
+      async (req, res) => {
+        const chunks = [];
+        for await (const chunk of req) chunks.push(chunk);
+        const { payload, signature } = JSON.parse(Buffer.concat(chunks).toString());
+        const bytes = Buffer.from(payload, "base64url");
+        const values = JSON.parse(bytes.toString());
+        const saved = JSON.parse(await readFile(join(root, "cloud/connection.json"), "utf8"));
+        expect(
+          verify(
+            null,
+            bytes,
+            createPublicKey({
+              key: Buffer.from(saved.publicKey, "base64url"),
+              format: "der",
+              type: "spki",
+            }),
+            Buffer.from(signature, "base64url"),
+          ),
+        ).toBe(true);
+        expect(req.url).toBe("/api/installations/release-held");
+        expect(values.slice(1, 4)).toEqual([saved.origin, "release-held", cloud.installationId]);
+        expect(JSON.parse(values[6])).toEqual(saved.lifecycle.lease);
+        requests.push(values[7]);
+        if (reply !== undefined) res.end(JSON.stringify(reply));
+      },
+    );
+    try {
+      await cloud.client.refresh();
+      await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+      const address = server.address();
+      if (!address || typeof address === "string") throw new Error("address");
+      const origin = "https://127.0.0.1:" + address.port;
+      const ca = join(root, "cloud.pem");
+      await writeFile(ca, material.caPem);
+      const ask = async (version: string, url = origin) => {
+        const result = await execute(process.execPath, [entry, "release-held", version], {
+          env: { ...env, NODE_EXTRA_CA_CERTS: ca, WAITRON_CLOUD_ORIGIN: url },
+          timeout: 8000,
+        });
+        return JSON.parse(result.stdout)[0].details;
+      };
+      expect(await ask("1.10.0")).toBe(false);
+      const db = new DatabaseSync(join(root, "venue/venue.db"));
+      db.prepare(
+        "UPDATE settings SET doc=json_set(doc,'$.cloudVenueId',?) WHERE module='venue'",
+      ).run(cloud.venueId);
+      db.close();
+      await mkdir(join(root, "cloud"));
+      const file = join(root, "cloud/connection.json");
+      const original = await readFile(join(cloud.stateDir, "cloud/connection.json"), "utf8");
+      await writeFile(file, original, { mode: 0o600 });
+      expect(await ask("1.10.0", cloud.options.origin)).toBe(false);
+      const credentials = JSON.stringify({ ...JSON.parse(original), origin });
+      await writeFile(file, credentials);
+      reply = { version: "1.10.0", held: true };
+      expect(await ask("1.10.0")).toBe(true);
+      expect(await ask("1.11.0")).toBe(false);
+      expect(requests).toEqual(['{"version":"1.10.0"}', '{"version":"1.11.0"}']);
+      for (const held of [false, "true", 1]) {
+        reply = { version: "1.10.0", held };
+        expect(await ask("1.10.0")).toBe(false);
+      }
+      reply = undefined;
+      expect(await ask("1.10.0")).toBe(false);
+      expect(requests).toHaveLength(6);
+      expect(await readFile(file, "utf8")).toBe(credentials);
+    } finally {
+      server.closeAllConnections();
+      server.close();
+      await cloud.close();
+    }
     const cold = await execute(process.execPath, [entry], {
       env: {
         PATH: process.env.PATH,
