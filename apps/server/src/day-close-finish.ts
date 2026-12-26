@@ -1,13 +1,6 @@
 import { and, eq, exists, isNull, lt, not, sql } from "drizzle-orm";
 import { DAY_CLOSE_REASON } from "@waitron/adjustments";
-import {
-  collectionSchedule,
-  nowIso,
-  sales,
-  unpaidDepartures,
-  workingOrders,
-  type Transaction,
-} from "@waitron/db";
+import { nowIso, sales, unpaidDepartures, workingOrders, type Transaction } from "@waitron/db";
 import { centsToDecimal, saleId as brandSaleId } from "@waitron/shared";
 import { reasonNameIn } from "./adjustments-apply.js";
 import { readBillEditState } from "./bill-editing.js";
@@ -19,12 +12,8 @@ import { BY_DAY_CLOSE } from "./by-day-close.js";
 import type { CloseOfDayDeps, CloseOfDayOutcome, CloseOfDayRule } from "./close-of-day.js";
 import { raiseClosedAtDayEnd } from "./day-close-alert.js";
 import { discardDayCloseDraft } from "./day-close-draft.js";
-import { heldDishes } from "./day-close-held.js";
-import {
-  readyForDayClose,
-  refuseMoneyMoving,
-  settleClosedWithNoTill,
-} from "./day-close-reopened.js";
+import { cancelHeldDishes, heldDishes } from "./day-close-held.js";
+import { notForLaterDay, refuseMoneyMoving, settleClosedWithNoTill } from "./day-close-reopened.js";
 import { thisInstallation } from "./owed-receipts.js";
 import { partyFamily, partyRevision } from "./parties.js";
 import { finishTable, readFamilyBills } from "./party-close.js";
@@ -32,20 +21,6 @@ import { settledBillOwing } from "./settled-bill-payable.js";
 import { holdReceiptDiscountsAgain } from "./split-after-print-discounts.js";
 import type { SaleOriginConfig } from "./trading-context.js";
 import { insertDeparture } from "./unpaid-departure.js";
-
-/** Whether the bill is an online order wanted on this business day or a later one, which the day
- * close leaves alone. */
-export async function isForLaterDay(
-  tx: Transaction,
-  billId: string,
-  rule: CloseOfDayRule,
-): Promise<boolean> {
-  const [order] = await tx
-    .select({ wantedAt: collectionSchedule.wantedAt })
-    .from(collectionSchedule)
-    .where(eq(collectionSchedule.orderId, billId));
-  return order !== undefined && Date.parse(order.wantedAt) >= rule.dayStartedAt.getTime();
-}
 
 const LEFT_UNPAID = (tx: Transaction) =>
   exists(
@@ -57,20 +32,19 @@ const LEFT_UNPAID = (tx: Transaction) =>
 
 /**
  * Marks the bill `billId`, which has its receipt, left unpaid for what it owes, naming nobody, and
- * takes its dishes off the kitchen's screens. Does nothing for one that owes nothing. Its kitchen
- * work is not cancelled, or those dishes could not come off the bill afterwards. Raises the alert
- * on it, and on one that owes nothing when given `takenOff`, the names of dishes just taken off.
+ * takes its dishes off the kitchen's screens. Its kitchen work is not cancelled, or those dishes
+ * could not come off the bill afterwards. Raises the alert on it. For one that owes nothing it does
+ * no more than raise the alert, when `takenOff` names dishes just taken off.
  */
 export async function leaveOwing(
   tx: Transaction,
   deps: CloseOfDayDeps,
   cfg: SaleOriginConfig,
   billId: string,
-  takenOff?: readonly string[],
+  takenOff: readonly string[] = [],
 ): Promise<void> {
   const owed = await settledBillOwing(tx, billId);
-  if (owed !== undefined || takenOff !== undefined)
-    await raiseClosedAtDayEnd(tx, deps, cfg, billId, takenOff ?? [], owed);
+  await raiseClosedAtDayEnd(tx, deps, cfg, billId, takenOff, owed);
   if (owed === undefined) return;
   const [bill] = await tx
     .select({ partyId: workingOrders.partyId, saleId: sales.id })
@@ -99,8 +73,9 @@ async function leaveKitchen(tx: Transaction, billId: string): Promise<void> {
 }
 
 /** The printed bills still waiting for their money, opened before the business day began, or only
- * `billId`; never one left unpaid, one staff must still say was paid on the old box or not, or one
- * whose receipt another installation issued ({@link thisInstallation}). */
+ * `billId`; never one left unpaid, one staff must still say was paid on the old box or not, one
+ * whose receipt another installation issued ({@link thisInstallation}), or an online order wanted on
+ * this business day or a later one ({@link notForLaterDay}). */
 export async function dueUnpaid(
   tx: Transaction,
   rule: CloseOfDayRule,
@@ -118,6 +93,7 @@ export async function dueUnpaid(
         lt(workingOrders.trustedOpenedAt, rule.dayStartedAt.toISOString()),
         not(LEFT_UNPAID(tx)),
         thisInstallation(nodeId),
+        notForLaterDay(rule),
         billId === undefined ? undefined : eq(workingOrders.id, billId),
       ),
     );
@@ -128,8 +104,8 @@ export async function dueUnpaid(
  * Closes the printed bill `billId` nobody finished paying: a dish never sent comes off its receipt
  * by the correction a reopened bill's close files, naming nobody; then it settles if it is paid, or
  * is left unpaid ({@link leaveOwing}). A cancelled one, its receipt already corrected to nothing,
- * settles with the money it holds set aside. An online order wanted on a later day is left alone.
- * Refuses while its money is moving. The caller undoes what a refusal leaves written.
+ * settles with the money it holds set aside. Refuses while its money is moving. The caller undoes
+ * what a refusal leaves written.
  */
 export async function closePrintedAtClose(
   tx: Transaction,
@@ -139,7 +115,6 @@ export async function closePrintedAtClose(
   rule: CloseOfDayRule,
 ): Promise<CloseOfDayOutcome> {
   if ((await dueUnpaid(tx, rule, cfg.nodeId, billId)).length === 0) return { kind: "not_due" };
-  if (await isForLaterDay(tx, billId, rule)) return { kind: "not_due" };
   const reading = deps.clock.now();
   await deps.backend.refuseUntilRecordable(tx, reading);
   await refuseMoneyMoving(tx, billId);
@@ -148,7 +123,8 @@ export async function closePrintedAtClose(
   if ((await heldDishes(tx, billId)).size > 0) {
     await reopenForAdvance(tx, deps, billId, BY_DAY_CLOSE);
     await holdReceiptDiscountsAgain(tx, billId);
-    takenOff = await readyForDayClose(tx, cfg, billId);
+    takenOff = await cancelHeldDishes(tx, cfg, billId);
+    await discardDayCloseDraft(tx, billId);
     await closeAndDeliverReopenedBill(tx, deps, cfg, billId, null, () => "day_close", undefined, {
       asked: false,
     });

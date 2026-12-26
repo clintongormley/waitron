@@ -1476,9 +1476,12 @@ describe("issueBillAtClose", () => {
     });
   });
 
-  it("leaves a paid order for a later day, and issues it once its day has passed", async () => {
+  it.each([
+    ["a paid", "18.00"],
+    ["an unpaid", undefined],
+  ])("leaves %s order for a later day, and issues it once its day has passed", async (_, cash) => {
     const id = await sentCounterOrder(venue, sendFirst, [TORTE]);
-    await storeCash(venue, id, "18.00");
+    if (cash !== undefined) await storeCash(venue, id, cash);
     const wanted = rule.dayStartedAt.toISOString();
     await venue.db.insert(collectionSchedule).values({
       orderId: id,

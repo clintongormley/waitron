@@ -1001,8 +1001,6 @@ describe("the day close on dishes moved off a reopened bill", () => {
   });
 
   it.each<[string, (empty: string) => unknown]>([
-    ["has an unsent basket", (empty) => unsentBasket(empty)],
-    ["still holds a tip", (empty) => storeTip(empty)],
     ["has a card payment under way", (empty) => strandedPending(venue(), empty, 500)],
     [
       "has a card payment whose answer never came",
@@ -1044,6 +1042,27 @@ describe("the day close on dishes moved off a reopened bill", () => {
     await dayClose();
 
     expect(await statusOf(venue(), empty)).toBe("open");
+  });
+
+  it("ends an empty bill in a finished table, dropping its unsent basket", async () => {
+    const { empty } = await emptyBillLeftAlone(unsentBasket);
+
+    await dayClose();
+
+    expect(await statusOf(venue(), empty)).toBe("abandoned");
+    expect(
+      venue().db.all(sql`select 1 from order_drafts where bill_id = ${empty}
+      and state = 'open'`),
+    ).toEqual([]);
+  });
+
+  it("settles an empty bill in a finished table that holds only a tip", async () => {
+    const { empty } = await emptyBillLeftAlone(storeTip);
+
+    await dayClose();
+
+    expect(await statusOf(venue(), empty)).toBe("settled");
+    expect(ownReceipts(empty)).toEqual([]);
   });
 
   it("settles an empty bill in a finished table that holds money", async () => {

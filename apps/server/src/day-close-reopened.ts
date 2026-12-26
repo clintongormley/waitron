@@ -8,14 +8,20 @@ import {
   workingOrders,
   type Transaction,
 } from "@waitron/db";
-import { AppError, businessDayAt, businessDayBounds, compareDecimal } from "@waitron/shared";
+import {
+  AppError,
+  businessDayAt,
+  businessDayBounds,
+  compareDecimal,
+  type BusinessDayClock,
+} from "@waitron/shared";
 import { ZERO } from "./bill-allocation.js";
 import { excessOnIssuedSale, excessPayments } from "./bill-overpaid.js";
 import { linkCardBillPayments, readHeld, receivedHoldsMoney } from "./bill-payment-rows.js";
 import { partPaymentTenders, readyToIssue } from "./bill-payment-settlement.js";
 import { raiseClosedAtDayEnd } from "./day-close-alert.js";
 import { discardDayCloseDraft } from "./day-close-draft.js";
-import { isForLaterDay } from "./day-close-finish.js";
+import type { CloseOfDayRule } from "./close-of-day.js";
 import { cancelHeldDishes } from "./day-close-held.js";
 import { thisInstallation } from "./owed-receipts.js";
 import { refreshWaitingOriginals } from "./receipt-print.js";
@@ -55,6 +61,42 @@ export async function readyForDayClose(
   return takenOff;
 }
 
+/** Leaves out an online order wanted on this business day or a later one. Compares the times as text:
+ * `saveCollection` stores `wanted_at` as `toISOString` spells it. */
+export const notForLaterDay = (rule: CloseOfDayRule) =>
+  sql`not exists (select 1 from collection_schedule
+    where order_id = ${workingOrders.id} and wanted_at >= ${rule.dayStartedAt.toISOString()})`;
+
+/** The bills still reopened that were reopened before the business day began, oldest reopening
+ * first, or only `billId`; never one still waiting for staff to answer whether it was paid on the
+ * old box, or an online order wanted on this business day or a later one ({@link notForLaterDay}). */
+export async function dueReopenings(
+  tx: Transaction,
+  rule: CloseOfDayRule,
+  billId?: string,
+): Promise<string[]> {
+  const rows = await tx
+    .select({ id: billReopenings.workingOrderId })
+    .from(billReopenings)
+    .innerJoin(workingOrders, eq(workingOrders.id, billReopenings.workingOrderId))
+    .where(
+      and(
+        isNull(billReopenings.closedAt),
+        lt(billReopenings.reopenedAt, rule.dayStartedAt.toISOString()),
+        eq(workingOrders.beforeRestore, false),
+        notForLaterDay(rule),
+        billId === undefined ? undefined : eq(workingOrders.id, billId),
+      ),
+    )
+    .orderBy(sql`${billReopenings}.rowid`);
+  return rows.map(({ id }) => id);
+}
+
+/** The start of the business day `at` falls in. */
+export function dayStartAt(venueClock: BusinessDayClock, at: Date): Date {
+  return new Date(businessDayBounds(venueClock, businessDayAt(venueClock, at)).startAt);
+}
+
 /**
  * {@link readyForDayClose} for a reopened bill closed only because a bill the day close is issuing
  * holds one of its dishes. One the day close would leave open by itself, reopened since the business
@@ -68,21 +110,9 @@ export async function readySourceForDayClose(
   billId: string,
 ): Promise<void> {
   const venueClock = await readVenueClock(tx);
-  const day = businessDayAt(venueClock, deps.clock.now().instant);
-  const { startAt } = businessDayBounds(venueClock, day);
-  const [due] = await tx
-    .select({ id: billReopenings.id })
-    .from(billReopenings)
-    .where(
-      and(
-        eq(billReopenings.workingOrderId, billId),
-        isNull(billReopenings.closedAt),
-        lt(billReopenings.reopenedAt, startAt),
-      ),
-    );
-  const rule = { dayStartedAt: new Date(startAt), venueClock };
+  const rule = { dayStartedAt: dayStartAt(venueClock, deps.clock.now().instant), venueClock };
   if (
-    (due === undefined || (await isForLaterDay(tx, billId, rule))) &&
+    (await dueReopenings(tx, rule, billId)).length === 0 &&
     (await ordersWithUnfiredDish(tx, [billId])).has(billId)
   )
     throw new AppError("bill.dish_not_made", { workingOrderId: billId });

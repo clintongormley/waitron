@@ -775,6 +775,19 @@ describe("the table of a bill the day close is done with", () => {
     expect(steps.billOf(tabId).status).toBe("settled");
   });
 
+  it("is freed when a bill with nothing on it only ever held a 5.00 card tip", async () => {
+    const { partyId, tabId } = await seatedWith(venue());
+    const payment = await strandedPending(venue(), tabId, 0, 500);
+    venue().db.run(sql`update bill_payments set state = 'received',
+      received_at = ${new Date().toISOString()} where id = ${payment}`);
+
+    await closeDay();
+
+    expect(partyRow(partyId)).toEqual(FREED);
+    expect(steps.billOf(tabId).status).toBe("settled");
+    expect(filed(tabId)).toEqual([]);
+  });
+
   it.each<[string, (tabId: string) => Promise<string>]>([
     ["for a card on it whose answer never came", (tabId) => strandedPending(venue(), tabId, 500)],
     [
