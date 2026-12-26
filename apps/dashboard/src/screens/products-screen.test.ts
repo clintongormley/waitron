@@ -356,6 +356,7 @@ it.each([
   ["ca-ES", "Productes", "Afegeix un producte"],
   ["ca-ES-valencia", "Productes", "Afig un producte"],
   ["gl-ES", "Produtos", "Engade un produto"],
+  ["eu-ES", "Produktuak", "Gehitu produktua"],
 ])("shows the staged Products action in %s", async (locale, title, addProduct) => {
   const previous = currentLocale();
   onTestFinished(() => setLocale(previous));

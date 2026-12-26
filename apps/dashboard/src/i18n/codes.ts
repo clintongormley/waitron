@@ -32,6 +32,8 @@ export const CODE_MESSAGES: Readonly<
       "Aquesta adreça no és vàlida. Admet entre 1 i 63 lletres minúscules, xifres o guionets, amb una lletra o xifra a cada extrem.",
     "ca-ES-valencia":
       "Esta adreça no és vàlida. Admet entre 1 i 63 lletres minúscules, xifres o guionets, amb una lletra o xifra en cada extrem.",
+    "eu-ES":
+      "Helbideak 1 eta 63 karaktere artean izan behar ditu: letra xeheak, zenbakiak edo marratxoak. Lehen eta azken karaktereek letrak edo zenbakiak izan behar dute.",
   },
   "customer_menu.address_taken": {
     "gl-ES": "Outra carta xa usa este enderezo.",
@@ -39,6 +41,7 @@ export const CODE_MESSAGES: Readonly<
     es: "Otra carta ya usa esta dirección.",
     "ca-ES": "Una altra carta ja fa servir aquesta adreça.",
     "ca-ES-valencia": "Una altra carta ja usa esta adreça.",
+    "eu-ES": "Beste karta batek erabiltzen du helbide hau.",
   },
   "customer_menu.style_is_default": {
     "gl-ES": "Este é o estilo predeterminado do local e non se pode eliminar.",
@@ -46,6 +49,7 @@ export const CODE_MESSAGES: Readonly<
     es: "Este es el estilo predeterminado del local.",
     "ca-ES": "Aquest estil és el del local per defecte.",
     "ca-ES-valencia": "Este estil és el del local per defecte.",
+    "eu-ES": "Hau da lokaleko estilo lehenetsia.",
   },
   "customer_menu.style_in_use": {
     "gl-ES": "Hai cartas que usan este estilo e non se pode eliminar.",
@@ -53,6 +57,7 @@ export const CODE_MESSAGES: Readonly<
     es: "Hay cartas que aún usan este estilo.",
     "ca-ES": "Encara hi ha cartes que fan servir aquest estil.",
     "ca-ES-valencia": "Encara hi ha cartes que usen este estil.",
+    "eu-ES": "Karta batzuek estilo hau erabiltzen dute oraindik.",
   },
   "customer_menu.style_name_taken": {
     "gl-ES": "Outro estilo xa usa este nome.",
@@ -60,14 +65,17 @@ export const CODE_MESSAGES: Readonly<
     es: "Otro estilo ya usa este nombre.",
     "ca-ES": "Un altre estil ja té aquest nom.",
     "ca-ES-valencia": "Un altre estil ja té este nom.",
+    "eu-ES": "Beste estilo batek izen hau du dagoeneko.",
   },
   "customer_menu.not_published": {
     "gl-ES": "Non se pode activar a carta porque aínda non se publicou.",
     en: "This menu has not been published yet.",
     es: "Esta carta aún no se ha publicado.",
     "ca-ES": "La carta encara no s’ha publicat.",
+    "eu-ES": "Karta hau ez da oraindik argitaratu.",
   },
   "diet.invalid_contains_tag": {
+    "eu-ES": "Dieta-etiketa hau ez da baliozkoa.",
     "ca-ES": "L’etiqueta de dieta no és vàlida.",
     "gl-ES": "A etiqueta de contido alimentario non é válida.",
     en: "Choose a valid dietary contains tag",
@@ -534,12 +542,14 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "Aquesta categoria ja no existeix.",
     "ca-ES-valencia": "Esta categoria ja no existix.",
     "gl-ES": "Esta categoría xa non existe.",
+    "eu-ES": "Kategoria hau jada ez dago.",
   },
   "category.invalid": {
     en: "Enter a name for the category.",
     es: "Introduce un nombre para la categoría.",
     "ca-ES": "Cal un nom per a la categoria.",
     "gl-ES": "Falta o nome da categoría.",
+    "eu-ES": "Kategoriaren izena falta da.",
   },
   "category.parent_cycle": {
     en: "The parent category cannot be this category or one of its subcategories.",
@@ -550,6 +560,7 @@ export const CODE_MESSAGES: Readonly<
       "La categoria superior no pot ser esta categoria ni una de les seues subcategories.",
     "gl-ES":
       "A categoría superior non pode ser esta mesma categoría nin unha das súas subcategorías.",
+    "eu-ES": "Goragoko kategoria ezin da izan kategoria hau, ezta bere azpikategorietako bat ere.",
   },
   "category.name_taken": {
     en: "Another category in the same place already has this name.",
@@ -557,12 +568,14 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "Ja hi ha una altra categoria amb aquest nom al mateix lloc.",
     "ca-ES-valencia": "Ja hi ha una altra categoria amb este nom al mateix lloc.",
     "gl-ES": "Xa hai outra categoría con este nome no mesmo lugar.",
+    "eu-ES": "Leku bereko beste kategoria batek izen hau du dagoeneko.",
   },
   "category.contents_changed": {
     en: "What these categories hold has changed, so nothing was deleted.",
     es: "Lo que contienen estas categorías ha cambiado, así que no se ha eliminado nada.",
     "ca-ES": "El contingut de les categories ha canviat i no s’ha eliminat res.",
     "gl-ES": "O contido das categorías cambiou e non se eliminou nada.",
+    "eu-ES": "Kategoria hauen edukia aldatu da eta ez da ezer ezabatu.",
   },
   "menu_section.not_found": {
     "gl-ES": "Esta sección ou o elemento que contén xa non existe.",
@@ -570,6 +583,7 @@ export const CODE_MESSAGES: Readonly<
     es: "Esta sección, o el elemento que contiene, ya no existe.",
     "ca-ES": "Aquesta secció o l’element que conté ja no existeix.",
     "ca-ES-valencia": "Esta secció o l’element que conté ja no existix.",
+    "eu-ES": "Atal hau edo bertako elementua jada ez dago.",
   },
   "menu_section.invalid": {
     "gl-ES": "Non se puideron gardar os datos da sección ou a súa posición.",
@@ -577,12 +591,14 @@ export const CODE_MESSAGES: Readonly<
     es: "No se pudieron guardar los datos de la sección o su posición.",
     "ca-ES": "No s’han pogut desar les dades de la secció o la seva posició.",
     "ca-ES-valencia": "No s’han pogut guardar les dades de la secció o la seua posició.",
+    "eu-ES": "Ezin izan dira atalaren datuak edo kokapena gorde.",
   },
   "menu_section.translation_required": {
     "gl-ES": "Falta o nome da sección para a clientela no idioma principal.",
     en: "Add the section's customer-facing name in the main language, or remove the customer-facing names.",
     es: "Añade el nombre de la sección para el cliente en el idioma principal, o quita los nombres para el cliente.",
     "ca-ES": "Falta el nom de la secció per als clients en l’idioma principal.",
+    "eu-ES": "Atalaren bezeroentzako izena falta da hizkuntza nagusian.",
   },
   "menu_section.member_cycle": {
     "gl-ES":
@@ -591,6 +607,7 @@ export const CODE_MESSAGES: Readonly<
     es: "Una sección no puede contenerse a sí misma, ni directamente ni a través de otra sección.",
     "ca-ES":
       "Una secció no es pot contenir a si mateixa, ni directament ni a través d’una altra secció.",
+    "eu-ES": "Atal batek ezin du bere burua barne hartu, ez zuzenean, ez beste atal baten bidez.",
   },
   "menu_section.member_duplicate": {
     "gl-ES": "Esta lista xa contén ese elemento.",
@@ -598,6 +615,7 @@ export const CODE_MESSAGES: Readonly<
     es: "Esta lista ya contiene ese elemento.",
     "ca-ES": "Aquesta llista ja conté l’element.",
     "ca-ES-valencia": "Esta llista ja conté l’element.",
+    "eu-ES": "Elementu hori dagoeneko zerrenda honetan dago.",
   },
   "menu_section.wrong_role": {
     "gl-ES": "A lista propia dunha carta non se pode usar así.",
@@ -605,12 +623,14 @@ export const CODE_MESSAGES: Readonly<
     es: "La lista propia de una carta no se puede usar de esta forma.",
     "ca-ES": "La llista pròpia d’una carta no es pot fer servir així.",
     "ca-ES-valencia": "La llista pròpia d’una carta no es pot usar així.",
+    "eu-ES": "Kartaren berezko zerrenda ezin da horrela erabili.",
   },
   "menu_section.membership_invalid": {
     "gl-ES": "Non se poden usar algúns dos elementos escollidos.",
     en: "Some of the chosen items cannot be used.",
     es: "Algunos de los elementos elegidos no se pueden usar.",
     "ca-ES": "Alguns dels elements triats no es poden incloure.",
+    "eu-ES": "Aukeratutako elementu batzuk ezin dira erabili.",
   },
   "menu.reset_required": {
     "gl-ES": "Este local ten unha carta cun formato non compatible.",
@@ -618,6 +638,7 @@ export const CODE_MESSAGES: Readonly<
     es: "Este local tiene una carta en un formato no compatible.",
     "ca-ES": "Aquest local té una carta en un format incompatible.",
     "ca-ES-valencia": "Este local té una carta en un format incompatible.",
+    "eu-ES": "Lokal honek onartzen ez den formatu bateko karta du.",
   },
   "menu.shortcut_unreachable": {
     "gl-ES": "A pantalla de inicio só admite accesos directos a produtos e seccións desta carta.",
@@ -626,6 +647,8 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "La pantalla inicial només admet dreceres a productes i seccions d’aquesta carta.",
     "ca-ES-valencia":
       "La pantalla inicial només admet dreceres a productes i seccions d’esta carta.",
+    "eu-ES":
+      "Kartako produktuak eta atalak soilik izan daitezke hasierako pantailako lasterbideak.",
   },
   "menu.clashes_unresolved": {
     "gl-ES": "Non se pode publicar a carta con prezos en conflito.",
@@ -633,18 +656,22 @@ export const CODE_MESSAGES: Readonly<
     es: "La carta no se puede publicar con precios en conflicto.",
     "ca-ES": "La carta no es pot publicar mentre hi hagi preus en conflicte.",
     "ca-ES-valencia": "La carta no es pot publicar mentres hi haja preus en conflicte.",
+    "eu-ES": "Ezin da karta argitaratu prezioak bat ez badatoz.",
   },
   "menu.changed_since_preview": {
     "gl-ES": "A carta cambiou despois da vista previa e non se publicou.",
     en: "This menu changed after the preview was shown, so it was not published.",
     es: "Esta carta ha cambiado después de mostrar la vista previa, así que no se ha publicado.",
     "ca-ES": "La carta ha canviat després de la previsualització i no s’ha publicat.",
+    "eu-ES": "Karta hau aurrebista erakutsi ondoren aldatu da eta ez da argitaratu.",
   },
   "menu_patch.base_changed": {
     "gl-ES": "Publicouse outra versión mentres facías a corrección.",
     en: "Another version went live while you were patching. Changes that still fit can be kept.",
     es: "Otra versión se ha publicado mientras corregías la carta. Las correcciones que todavía encajan se pueden conservar.",
     "ca-ES": "S’ha publicat una altra versió mentre corregies la carta.",
+    "eu-ES":
+      "Zuzenketa egiten ari zinela beste bertsio bat argitaratu da. Oraindik bateragarriak diren aldaketak gorde daitezke.",
   },
   "menu_patch.declarations_changed": {
     "gl-ES":
@@ -653,6 +680,8 @@ export const CODE_MESSAGES: Readonly<
     es: "Los alérgenos, las dietas o las versiones programadas han cambiado mientras revisabas. No se ha publicado nada.",
     "ca-ES":
       "Els al·lèrgens, les dietes o les versions programades han canviat durant la revisió. No s’ha publicat cap canvi.",
+    "eu-ES":
+      "Berrikusten ari zinela alergenoak, dietak edo programatutako bertsioak aldatu dira. Ez da ezer argitaratu.",
   },
   "menu_patch.unchanged": {
     "gl-ES": "Estes valores xa están publicados. Non se gardou nada.",
@@ -660,6 +689,7 @@ export const CODE_MESSAGES: Readonly<
     es: "Estos valores ya están publicados. No se ha guardado nada.",
     "ca-ES": "Aquests valors ja són a la carta publicada. No s’ha desat res.",
     "ca-ES-valencia": "Estos valors ja estan en la carta publicada. No s’ha guardat res.",
+    "eu-ES": "Balio hauek argitaratuta daude dagoeneko. Ez da ezer gorde.",
   },
   "menu_patch.not_published": {
     "gl-ES": "Esta carta nunca se publicou e non hai ningunha versión publicada que corrixir.",
@@ -667,6 +697,7 @@ export const CODE_MESSAGES: Readonly<
     es: "Esta carta no se ha publicado nunca, así que no hay nada publicado que corregir.",
     "ca-ES": "Aquesta carta encara no s’ha publicat.",
     "ca-ES-valencia": "Esta carta encara no s’ha publicat.",
+    "eu-ES": "Karta hau ez da inoiz argitaratu. Ez dago zuzentzeko bertsio argitaraturik.",
   },
   "menu_patch.invalid": {
     "gl-ES": "Este valor non é válido.",
@@ -674,12 +705,14 @@ export const CODE_MESSAGES: Readonly<
     es: "Revisa este valor.",
     "ca-ES": "Aquest valor no és vàlid.",
     "ca-ES-valencia": "Este valor no és vàlid.",
+    "eu-ES": "Balio hau ez da baliozkoa.",
   },
   "menu_publication.overtakes_queued": {
     "gl-ES": "Unha versión xa programada publicaríase fóra de orde.",
     en: "A version that is already scheduled would go live in the wrong order.",
     es: "Una versión ya programada se publicaría en el orden equivocado.",
     "ca-ES": "Una versió programada es publicaria fora d’ordre.",
+    "eu-ES": "Programatutako bertsio bat ordenaz kanpo argitaratuko litzateke.",
   },
   "menu_publication.not_found": {
     "gl-ES": "Esa versión programada xa non existe.",
@@ -687,6 +720,7 @@ export const CODE_MESSAGES: Readonly<
     es: "Esa versión programada ya no existe.",
     "ca-ES": "Aquesta versió programada ja no existeix.",
     "ca-ES-valencia": "Esta versió programada ja no existix.",
+    "eu-ES": "Programatutako bertsio hori jada ez dago.",
   },
   "menu_publication.not_queued": {
     "gl-ES": "Esa versión xa non está programada porque se publicou ou se cancelou.",
@@ -694,12 +728,14 @@ export const CODE_MESSAGES: Readonly<
     es: "Esa versión ya no está programada: ya se ha publicado o se ha cancelado.",
     "ca-ES": "Aquesta versió ja s’ha publicat o s’ha cancel·lat.",
     "ca-ES-valencia": "Esta versió ja s’ha publicat o s’ha cancel·lat.",
+    "eu-ES": "Bertsio hori jada ez dago programatuta. Argitaratu da edo bertan behera utzi da.",
   },
   "menu_publication.time_past": {
     "gl-ES": "A hora de publicación debe ser posterior á actual.",
     en: "Choose a time later than now.",
     es: "Elige una hora posterior a la actual.",
     "ca-ES": "L’hora indicada ja ha passat.",
+    "eu-ES": "Orduak oraingoa baino geroagokoa izan behar du.",
   },
   "menu_publication.unchanged": {
     "gl-ES": "Non se programou a publicación porque a carta é idéntica á versión que a precedería.",
@@ -707,6 +743,7 @@ export const CODE_MESSAGES: Readonly<
     es: "No hay nada que programar: esta carta es igual que la versión a la que seguiría.",
     "ca-ES":
       "No s’ha programat cap publicació. La carta té el mateix contingut que la versió que la precediria.",
+    "eu-ES": "Ez dago zer programatu. Karta hau aurreko bertsioaren berdina da.",
   },
   "menu_publication.time_skipped": {
     "gl-ES": "O reloxo do local non marca esa hora porque se adianta co cambio de hora.",
@@ -715,6 +752,8 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "El rellotge del local no marca aquesta hora perquè s’avança amb el canvi d’hora.",
     "ca-ES-valencia":
       "El rellotge del local no marca esta hora perquè s’avança amb el canvi d’hora.",
+    "eu-ES":
+      "Ordu-aldaketan erlojua aurreratzen denez, lokaleko erlojuak ez du ordu hori erakutsiko.",
   },
   "menu_publication.time_repeated": {
     "gl-ES": "O reloxo do local marca esa hora dúas veces porque se atrasa co cambio de hora.",
@@ -722,8 +761,11 @@ export const CODE_MESSAGES: Readonly<
     es: "El reloj del local marca esa hora dos veces, porque se atrasa al cambiar la hora.",
     "ca-ES": "El rellotge del local marca aquesta hora dues vegades perquè s’endarrereix.",
     "ca-ES-valencia": "El rellotge del local marca esta hora dos vegades perquè es retarda.",
+    "eu-ES":
+      "Ordu-aldaketan erlojua atzeratzen denez, lokaleko erlojuak bi aldiz erakutsiko du ordu hori.",
   },
   "time_zone.unreadable": {
+    "eu-ES": "Ezin izan da irakurri lokaleko ordu-eremua edo laneguna hasteko ordua.",
     "ca-ES": "No s’ha pogut llegir el fus horari del local o l’hora de canvi de dia.",
     en: "The venue's time zone or day cutover cannot be read.",
     es: "No se puede leer la zona horaria o el corte del día del local.",
@@ -955,12 +997,14 @@ export const CODE_MESSAGES: Readonly<
     es: "Introduce el nombre y la abreviatura de la unidad para el personal.",
     "ca-ES": "Hi falta el nom de la unitat o l’abreviatura per al personal.",
     "gl-ES": "Falta o nome ou a abreviatura da unidade para o persoal.",
+    "eu-ES": "Langileentzako unitatearen izena edo laburdura falta da.",
   },
   "unit.precision_invalid": {
     en: "Choose between 0 and 3 decimal places.",
     es: "Elige entre 0 y 3 decimales.",
     "ca-ES": "La unitat admet de 0 a 3 decimals.",
     "gl-ES": "A unidade admite de 0 a 3 decimais.",
+    "eu-ES": "Hamartar kopuruak 0 eta 3 artean egon behar du.",
   },
   "unit.not_found": {
     en: "That unit could not be found.",
@@ -968,6 +1012,7 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "No s’ha trobat aquesta unitat.",
     "ca-ES-valencia": "No s’ha trobat esta unitat.",
     "gl-ES": "Non se atopou a unidade.",
+    "eu-ES": "Ez da unitate hori aurkitu.",
   },
   "unit.target_not_found": {
     en: "The unit you chose no longer exists.",
@@ -975,18 +1020,21 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "La unitat que heu triat ja no existeix.",
     "ca-ES-valencia": "La unitat que heu triat ja no existix.",
     "gl-ES": "A unidade que escolliches xa non existe.",
+    "eu-ES": "Aukeratutako unitatea jada ez dago.",
   },
   "unit.name_taken": {
     en: "Another unit already uses that name.",
     es: "Ya hay otra unidad con ese nombre.",
     "ca-ES": "Ja hi ha una altra unitat amb el mateix nom.",
     "gl-ES": "Xa hai outra unidade con ese nome.",
+    "eu-ES": "Beste unitate batek izen hori du dagoeneko.",
   },
   "unit.built_in": {
     en: "Built-in units can't be edited or deleted.",
     es: "Las unidades integradas no se pueden editar ni eliminar.",
     "ca-ES": "Les unitats integrades no es poden editar ni eliminar.",
     "gl-ES": "As unidades integradas non se poden editar nin eliminar.",
+    "eu-ES": "Unitate integratuak ezin dira editatu edo ezabatu.",
   },
   "unit.in_use": {
     en: "That unit can't be deleted because products are still using it.",
@@ -995,12 +1043,14 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia":
       "No es pot eliminar esta unitat perquè encara hi ha productes que la fan servir.",
     "gl-ES": "Non se pode eliminar a unidade porque aínda hai produtos que a usan.",
+    "eu-ES": "Ezin da unitate hori ezabatu. Produktu batzuek erabiltzen dute oraindik.",
   },
   "unit.translation_required": {
     en: "Enter the unit's name and abbreviation in the main language.",
     es: "Introduce el nombre y la abreviatura de la unidad en el idioma principal.",
     "ca-ES": "Hi falta el nom de la unitat o l’abreviatura en l’idioma principal.",
     "gl-ES": "Falta o nome ou a abreviatura da unidade no idioma principal.",
+    "eu-ES": "Unitatearen izena edo laburdura falta da hizkuntza nagusian.",
   },
   "management_session.required": {
     "eu-ES": "Ez duzu saioa hasi.",
@@ -1180,6 +1230,7 @@ export const CODE_MESSAGES: Readonly<
     es: "Se ha eliminado esta carta o este menú.",
     "ca-ES": "S’ha eliminat aquesta carta o aquest menú tancat.",
     "ca-ES-valencia": "S’ha eliminat esta carta o este menú tancat.",
+    "eu-ES": "Karta hau ezabatu da.",
   },
   "menu.delete_default": {
     "gl-ES": "A carta predeterminada do local cambiou ou a súa substituta xa non está dispoñible.",
@@ -1189,12 +1240,14 @@ export const CODE_MESSAGES: Readonly<
       "La carta per defecte del local ha canviat o la seva substituta ja no està disponible.",
     "ca-ES-valencia":
       "La carta per defecte del local ha canviat o la seua substituta ja no està disponible.",
+    "eu-ES": "Lokaleko karta lehenetsia aldatu da edo ordezkoa jada ez dago erabilgarri.",
   },
   "menu_period.delete_replacement": {
     "gl-ES": "Cambiou o período ou cambiaron as cartas dispoñibles.",
     en: "The period or the available menus changed.",
     es: "El periodo o las cartas disponibles han cambiado.",
     "ca-ES": "El període o les cartes disponibles han canviat.",
+    "eu-ES": "Tartea edo erabilgarri dauden kartak aldatu dira.",
   },
   "menu.not_found": {
     "gl-ES": "Non se atopou esa carta.",
@@ -1202,6 +1255,7 @@ export const CODE_MESSAGES: Readonly<
     es: "No se ha encontrado esa carta",
     "ca-ES": "No s’ha trobat aquesta carta",
     "ca-ES-valencia": "No s’ha trobat esta carta",
+    "eu-ES": "Ez da karta hori aurkitu.",
   },
   "menu_item.not_found": {
     "gl-ES": "Este elemento xa non está na carta.",
@@ -1209,42 +1263,49 @@ export const CODE_MESSAGES: Readonly<
     es: "Este artículo ya no está en la carta.",
     "ca-ES": "Aquest element ja no és a la carta.",
     "ca-ES-valencia": "Este element ja no està en la carta.",
+    "eu-ES": "Elementu hau jada ez dago kartan.",
   },
   "menu_item.has_variants": {
     "gl-ES": "Nun produto con variantes, cada variante ten o seu prezo.",
     en: "A product with variants is priced on its variants.",
     es: "Un producto con variantes se cobra por sus variantes.",
     "ca-ES": "Un producte amb variants es cobra al preu de la variant.",
+    "eu-ES": "Aldaerak dituen produktu baten prezioa aldaera bakoitzean ezartzen da.",
   },
   "set_menu.not_found": {
     "gl-ES": "Non se atopou ese menú pechado.",
     en: "That set menu could not be found.",
     es: "No se ha encontrado ese menú.",
     "ca-ES": "No s’ha trobat el menú tancat.",
+    "eu-ES": "Ez da menu itxi hori aurkitu.",
   },
   "set_menu.invalid": {
     "gl-ES": "Non se aceptaron os datos do menú pechado.",
     en: "The set-menu details were not accepted.",
     es: "No se han aceptado los datos del menú.",
     "ca-ES": "No s’han acceptat les dades del menú tancat.",
+    "eu-ES": "Ez dira menu itxiaren datuak onartu.",
   },
   "set_menu.dishes_only": {
     "gl-ES": "Un menú pechado só admite pratos.",
     en: "A set menu lists dishes only.",
     es: "Un menú solo admite platos.",
     "ca-ES": "Un menú tancat només admet plats.",
+    "eu-ES": "Menu itxiak platerak soilik izan ditzake.",
   },
   "set_menu.not_publishable": {
     "gl-ES": "Non se puido publicar a carta porque hai problemas nun menú pechado.",
     en: "The menu could not be published because a set menu has problems.",
     es: "No se pudo publicar la carta porque hay problemas en un menú.",
     "ca-ES": "No s’ha pogut publicar la carta perquè hi ha problemes en un menú tancat.",
+    "eu-ES": "Ezin izan da karta argitaratu menu itxi batek arazoak dituelako.",
   },
   "set_menu.wrong_place": {
     "gl-ES": "Un menú pechado só se pode vender como parte dunha carta.",
     en: "A set menu can only be sold as part of a menu.",
     es: "Un menú solo se puede vender como parte de una carta.",
     "ca-ES": "Un menú tancat només es pot vendre com a part d’una carta.",
+    "eu-ES": "Menu itxi bat karta baten barruan soilik sal daiteke.",
   },
   "node.operation_page_required": {
     en: "This operation needs an encrypted connection (HTTPS) from this box's own page.",
@@ -1601,6 +1662,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "O servidor non puido volver tentar o envío. Non se enviou nada.",
   },
   "management.request_invalid": {
+    "eu-ES": "Eskaerako datu batzuk ez dira baliozkoak.",
     en: "The request contains invalid information.",
     es: "La solicitud contiene datos no válidos.",
     "ca-ES": "La sol·licitud conté dades no vàlides.",
@@ -1889,6 +1951,7 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "Ja hi ha un ordre de plat amb aquest nom",
     "ca-ES-valencia": "Ja hi ha un ordre de plat amb este nom",
     "gl-ES": "Xa hai unha quenda de pratos con ese nome.",
+    "eu-ES": "Badago izen hori duen plater-talde bat.",
   },
   "course.not_found": {
     en: "That course no longer exists",
@@ -1896,6 +1959,7 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "Aquest ordre de plat ja no existeix",
     "ca-ES-valencia": "Este ordre de plat ja no existix",
     "gl-ES": "Esa quenda de pratos xa non existe.",
+    "eu-ES": "Plater-talde hori jada ez dago.",
   },
   "device.not_found": {
     "eu-ES": "Gailu hori jada ez dago.",
@@ -2317,12 +2381,14 @@ export const CODE_MESSAGES: Readonly<
     es: "Elige los cereales",
     "ca-ES": "Cal indicar quins cereals conté.",
     "gl-ES": "Falta indicar que cereais contén.",
+    "eu-ES": "Zereal motak falta dira.",
   },
   "allergen.invalid_kind": {
     en: "Choose a valid cereal or nut",
     es: "Elige un cereal o fruto de cáscara válido",
     "ca-ES": "El cereal o la fruita de closca no és vàlid.",
     "gl-ES": "O cereal ou o froito de casca non é válido.",
+    "eu-ES": "Zereala edo oskoldun fruitu lehorra ez da baliozkoa.",
   },
   "allergen.invalid_code": {
     en: "That allergen isn't valid",
@@ -2330,6 +2396,7 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "Aquest al·lergen no és vàlid.",
     "ca-ES-valencia": "Este al·lergen no és vàlid.",
     "gl-ES": "Este alérxeno non é válido.",
+    "eu-ES": "Alergeno hori ez da baliozkoa.",
   },
   // `options.label_required` and `extras.limit_exceeded` are deliberately absent: only the order
   // path's selection validators throw them, never a management route.
@@ -2338,6 +2405,7 @@ export const CODE_MESSAGES: Readonly<
     es: "La lista de opciones tiene datos no válidos.",
     "ca-ES": "La llista d’opcions conté dades no vàlides.",
     "gl-ES": "A lista de opcións contén datos que non son válidos.",
+    "eu-ES": "Aukera-zerrenda honetako datu batzuk ez dira baliozkoak.",
   },
   "options.not_found": {
     en: "This options list no longer exists.",
@@ -2345,18 +2413,21 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "Aquesta llista d’opcions ja no existeix.",
     "ca-ES-valencia": "Esta llista d’opcions ja no existix.",
     "gl-ES": "Esta lista de opcións xa non existe.",
+    "eu-ES": "Aukera-zerrenda hau jada ez dago.",
   },
   "options.translation_required": {
     en: "Enter the customer-facing name in the main language.",
     es: "Introduce el nombre para el cliente en el idioma principal.",
     "ca-ES": "Hi falta el nom per als clients en l’idioma principal.",
     "gl-ES": "Falta o nome para a clientela no idioma principal.",
+    "eu-ES": "Bezeroentzako izena falta da hizkuntza nagusian.",
   },
   "extras.invalid": {
     en: "This extras list has invalid details.",
     es: "La lista de extras tiene datos no válidos.",
     "ca-ES": "La llista d’extres conté dades no vàlides.",
     "gl-ES": "A lista de extras contén datos que non son válidos.",
+    "eu-ES": "Gehigarri-zerrenda honetako datu batzuk ez dira baliozkoak.",
   },
   "extras.not_found": {
     en: "This extras list no longer exists.",
@@ -2364,12 +2435,14 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "Aquesta llista d’extres ja no existeix.",
     "ca-ES-valencia": "Esta llista d’extres ja no existix.",
     "gl-ES": "Esta lista de extras xa non existe.",
+    "eu-ES": "Gehigarri-zerrenda hau jada ez dago.",
   },
   "extras.translation_required": {
     en: "Enter the customer-facing name in the main language.",
     es: "Introduce el nombre para el cliente en el idioma principal.",
     "ca-ES": "Hi falta el nom per als clients en l’idioma principal.",
     "gl-ES": "Falta o nome para a clientela no idioma principal.",
+    "eu-ES": "Bezeroentzako izena falta da hizkuntza nagusian.",
   },
   "extras.product_has_variants": {
     en: "This product has active variants, so it can't be offered as an extra.",
@@ -2377,6 +2450,7 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "Aquest producte té variants actives i no es pot oferir com a extra.",
     "ca-ES-valencia": "Este producte té variants actives i no es pot oferir com a extra.",
     "gl-ES": "Este produto ten variantes activas e non se pode ofrecer como extra.",
+    "eu-ES": "Produktu honek aldaera aktiboak ditu eta ezin da gehigarri gisa eskaini.",
   },
   "product.deleted": {
     en: "This product was deleted and can no longer be changed.",
@@ -2384,6 +2458,7 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "Aquest producte s’ha eliminat i ja no es pot canviar.",
     "ca-ES-valencia": "Este producte s’ha eliminat i ja no es pot canviar.",
     "gl-ES": "Eliminouse este produto e xa non se pode modificar.",
+    "eu-ES": "Produktu hau ezabatu da eta jada ezin da aldatu.",
   },
   "product.on_live_menu": {
     en: "It is on a live or scheduled menu.",
@@ -2391,6 +2466,7 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "És en una carta publicada o programada.",
     "ca-ES-valencia": "Està en una carta publicada o programada.",
     "gl-ES": "Está nunha carta publicada ou programada.",
+    "eu-ES": "Argitaratuta edo programatuta dagoen karta batean dago.",
   },
   "product.name_taken": {
     en: "Another active product or variant already has this name.",
@@ -2398,6 +2474,7 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "Ja hi ha un altre producte o variant actius amb aquest nom.",
     "ca-ES-valencia": "Ja hi ha un altre producte o variant actius amb este nom.",
     "gl-ES": "Xa hai un produto ou unha variante en activo con este nome.",
+    "eu-ES": "Beste produktu edo aldaera aktibo batek izen hau du dagoeneko.",
   },
   "product.not_found": {
     en: "This product no longer exists.",
@@ -2405,6 +2482,7 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "Aquest producte ja no existeix.",
     "ca-ES-valencia": "Este producte ja no existix.",
     "gl-ES": "Este produto xa non existe.",
+    "eu-ES": "Produktu hau jada ez dago.",
   },
   "product.variant_not_found": {
     en: "This variant can no longer be used here.",
@@ -2412,6 +2490,7 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "Aquesta variant ja no es pot fer servir aquí.",
     "ca-ES-valencia": "Esta variant ja no es pot usar ací.",
     "gl-ES": "Esta variante xa non se pode usar aquí.",
+    "eu-ES": "Aldaera hau jada ezin da hemen erabili.",
   },
   // `codeMessage` names the rate when the refusal carries one.
   "product.takeaway_vat_changed": {
@@ -2420,6 +2499,7 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "L’IVA per emportar ha canviat mentre editaves el producte.",
     "ca-ES-valencia": "L’IVA per a emportar ha canviat mentres editaves el producte.",
     "gl-ES": "O IVE para levar cambiou mentres editabas o produto.",
+    "eu-ES": "Editatzen ari zinela eramateko BEZa aldatu da.",
   },
   // `codeMessage` words the `started` reason.
   "product.takeaway_vat_change_gone": {
@@ -2428,6 +2508,7 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "L’IVA per emportar d’aquell dia ha canviat mentrestant.",
     "ca-ES-valencia": "L’IVA per a emportar d’aquell dia ha canviat mentrestant.",
     "gl-ES": "O IVE para levar dese día cambiou mentres tanto.",
+    "eu-ES": "Bitartean, egun horretako eramateko BEZa aldatu da.",
   },
   // `codeMessage` words each reason the refusal carries.
   "product.takeaway_vat_history": {
@@ -2436,6 +2517,7 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "Aquesta variant conserva un IVA per emportar propi.",
     "ca-ES-valencia": "Esta variant conserva un IVA per a emportar propi.",
     "gl-ES": "Esta variante conserva un tipo de IVE propio para levar.",
+    "eu-ES": "Aldaera honek berezko BEZ-tasa mantentzen du eramateko.",
   },
   // The screen shows the names of the lists after this sentence.
   "product.offered_as_extra": {
@@ -2447,18 +2529,22 @@ export const CODE_MESSAGES: Readonly<
       "Un producte que s’oferix com a extra no pot tindre variants actives. Llistes d’extres on apareix:",
     "gl-ES":
       "Un produto que se ofrece como extra non pode ter variantes activas. Aparece nestas listas de extras:",
+    "eu-ES":
+      "Gehigarri gisa eskaintzen den produktuak ezin du aldaera aktiborik izan. Gehigarri-zerrenda hauetan agertzen da:",
   },
   "media.read_failed": {
     en: "The image couldn't be read",
     es: "No se pudo leer la imagen",
     "ca-ES": "No s’ha pogut llegir la imatge",
     "gl-ES": "Non se puido ler a imaxe.",
+    "eu-ES": "Ezin izan da irudia irakurri.",
   },
   "media.unsupported_type": {
     en: "That image type isn't supported",
     es: "Ese tipo de imagen no es compatible",
     "ca-ES": "El tipus d’imatge no és compatible",
     "gl-ES": "Este tipo de imaxe non é compatible.",
+    "eu-ES": "Irudi mota hori ez da onartzen.",
   },
   "roster.draft_exists": {
     "eu-ES": "Aste horretarako zirriborro bat badago jada.",
@@ -4179,6 +4265,7 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "No s’ha registrat: el servidor espera que es confirmi l’hora.",
     "ca-ES-valencia": "No s’ha registrat: el servidor espera que es confirme l’hora.",
     "gl-ES": "Non se rexistrou porque o servidor agarda a que se confirme a súa hora.",
+    "eu-ES": "Ez da erregistratu. Waitron zerbitzaria ordua berresteko zain dago.",
   },
   "clock.check_expired": {
     en: "The check took too long.",
@@ -4230,6 +4317,7 @@ export const UNIT_NAME_TAKEN = {
     es: "Ya hay otra unidad llamada {name}.",
     "ca-ES": "Ja hi ha una altra unitat amb el nom «{name}».",
     "gl-ES": "Xa hai outra unidade co nome «{name}».",
+    "eu-ES": "Beste unitate batek «{name}» izena du dagoeneko.",
   },
 } satisfies Readonly<NameTable>;
 
@@ -4239,24 +4327,28 @@ export const SET_MENU_FIELDS: Readonly<NameTable> = {
     en: "Enter a set-menu price from 0.00 to 10,000.00.",
     es: "Indica un precio entre 0,00 y 10.000,00 para el menú.",
     "ca-ES": "El preu del menú tancat ha d’estar entre 0,00 i 10.000,00.",
+    "eu-ES": "Menu itxiaren prezioak 0,00 eta 10.000,00 artean egon behar du.",
   },
   surcharge: {
     "gl-ES": "O suplemento debe estar entre 0,00 e 10 000,00.",
     en: "Enter a surcharge from 0.00 to 10,000.00.",
     es: "Indica un suplemento de 0,00 a 10.000,00.",
     "ca-ES": "El suplement ha d’estar entre 0,00 i 10.000,00.",
+    "eu-ES": "Gainordainak 0,00 eta 10.000,00 artean egon behar du.",
   },
   lines: {
     "gl-ES": "Un menú pechado admite ata 20 liñas.",
     en: "A set menu can have up to 20 inclusion lines. Combine courses in one line or remove a line.",
     es: "Un menú puede tener hasta 20 líneas. Combina varios órdenes de plato en una línea o elimina una.",
     "ca-ES": "Un menú tancat admet com a màxim 20 línies.",
+    "eu-ES": "Menu itxi batek 20 lerro izan ditzake gehienez.",
   },
   count: {
     "gl-ES": "A cantidade de pratos debe ser un número enteiro entre 1 e 99.",
     en: "Enter a whole number from 1 to 99.",
     es: "Indica un número entero del 1 al 99.",
     "ca-ES": "La quantitat de plats ha de ser un nombre enter entre 1 i 99.",
+    "eu-ES": "Plater kopuruak 1 eta 99 arteko zenbaki osoa izan behar du.",
   },
   courseId: {
     "gl-ES": "Esta quenda de pratos xa non está dispoñible.",
@@ -4264,6 +4356,7 @@ export const SET_MENU_FIELDS: Readonly<NameTable> = {
     es: "Elige un orden de plato que siga disponible.",
     "ca-ES": "Aquest ordre de plat ja no està disponible.",
     "ca-ES-valencia": "Este ordre de plat ja no està disponible.",
+    "eu-ES": "Plater-talde hau jada ez dago erabilgarri.",
   },
   courseIds: {
     "gl-ES":
@@ -4271,6 +4364,8 @@ export const SET_MENU_FIELDS: Readonly<NameTable> = {
     en: "Choose at least one available course and select each course only once per line.",
     es: "Elige al menos un orden de plato disponible. Selecciona cada uno solo una vez por línea.",
     "ca-ES": "Cada línia ha de tenir com a mínim un ordre de plat disponible i sense repetir.",
+    "eu-ES":
+      "Lerro bakoitzak gutxienez plater-talde erabilgarri bat izan behar du, eta ezin du talderik errepikatu.",
   },
   variants: {
     "gl-ES": "As opcións xa non coinciden coas variantes actuais do prato.",
@@ -4278,6 +4373,7 @@ export const SET_MENU_FIELDS: Readonly<NameTable> = {
     es: "Las opciones ya no corresponden a las variantes actuales del plato.",
     "ca-ES": "Les opcions enviades no coincideixen amb les variants actuals del plat.",
     "ca-ES-valencia": "Les opcions enviades no coincidixen amb les variants actuals del plat.",
+    "eu-ES": "Aukerak jada ez datoz bat plateraren egungo aldaerekin.",
   },
 };
 
@@ -4290,6 +4386,7 @@ export const TAKEAWAY_VAT_WORDS: Readonly<NameTable> = {
     "gl-ES": "O IVE para levar cambiou ao {rate} mentres editabas.",
     "ca-ES": "L’IVA per emportar ha canviat a {rate} mentre l’editaves.",
     "ca-ES-valencia": "L’IVA per a emportar ha canviat a {rate} mentres l’editaves.",
+    "eu-ES": "Editatzen ari zinela eramateko BEZa aldatu da. Tasa berria: {rate}.",
   },
   changed_to_product: {
     en: "Its takeaway VAT changed to its product's rate while you were editing.",
@@ -4297,6 +4394,7 @@ export const TAKEAWAY_VAT_WORDS: Readonly<NameTable> = {
     "gl-ES": "O IVE para levar pasou a ser o do produto mentres editabas.",
     "ca-ES": "L’IVA per emportar ha passat a ser el del producte mentre l’editaves.",
     "ca-ES-valencia": "L’IVA per a emportar ha passat a ser el del producte mentres l’editaves.",
+    "eu-ES": "Editatzen ari zinela eramateko BEZa aldatu da. Orain produktuaren tasa du.",
   },
   own_rate_before_today: {
     en: "This variant had a takeaway VAT rate of its own before today, so it keeps one. Its product's current rate is {rate}.",
@@ -4307,6 +4405,8 @@ export const TAKEAWAY_VAT_WORDS: Readonly<NameTable> = {
       "La variant conserva l’IVA per emportar propi perquè ja el tenia abans d’avui. L’IVA actual del seu producte és {rate}.",
     "ca-ES-valencia":
       "La variant conserva l’IVA per a emportar propi perquè ja el tenia abans de hui. L’IVA actual del seu producte és {rate}.",
+    "eu-ES":
+      "Aldaera honek eramateko berezko BEZ-tasa zuen gaur baino lehen eta mantendu egin du. Produktuaren egungo tasa: {rate}.",
   },
   change_started: {
     en: "That change has already started, so it can no longer be removed.",
@@ -4314,6 +4414,7 @@ export const TAKEAWAY_VAT_WORDS: Readonly<NameTable> = {
     "gl-ES": "O cambio xa comezou e non se pode quitar.",
     "ca-ES": "El canvi ja ha començat i no es pot treure.",
     "ca-ES-valencia": "El canvi ja ha començat i no es pot traure.",
+    "eu-ES": "Aldaketa hori indarrean jarri da eta jada ezin da kendu.",
   },
   scheduled_changes: {
     en: "This variant has takeaway VAT changes scheduled, so it keeps a rate of its own.",
@@ -4322,6 +4423,8 @@ export const TAKEAWAY_VAT_WORDS: Readonly<NameTable> = {
     "ca-ES": "La variant conserva un IVA per emportar propi perquè té canvis programats.",
     "ca-ES-valencia":
       "La variant conserva un IVA per a emportar propi perquè té canvis programats.",
+    "eu-ES":
+      "Aldaera honek eramateko BEZ aldaketak programatuta ditu eta berezko tasa mantentzen du.",
   },
 };
 

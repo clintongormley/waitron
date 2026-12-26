@@ -2072,6 +2072,94 @@ const topics: {
     base: { ...dashboardAppearance(dashboardGalician), ...dashboardThemeCodeText("gl-ES") },
   },
   {
+    name: "Basque dashboard products and options",
+    sameAsEnglish: [
+      "diet.halal",
+      "diet.kosher",
+      "editor.diet.halal",
+      "editor.diet.kosher",
+      "product.price_per",
+    ],
+    english: {
+      ...dashboardProducts(dashboardEnglish),
+      ...dashboardProductDialogs(dashboardEnglish),
+      ...dashboardCataloguePages(dashboardEnglish),
+    },
+    base: {
+      ...dashboardProducts(dashboardCatalogues["eu-ES"]),
+      ...dashboardProductDialogs(dashboardCatalogues["eu-ES"]),
+      ...dashboardCataloguePages(dashboardCatalogues["eu-ES"]),
+    },
+  },
+  {
+    name: "Basque dashboard menus and publishing",
+    sameAsEnglish: [
+      "menu_patch.change_line",
+      "menu_preview.changed_fields",
+      "menu_preview.price_changed",
+      "menu_preview.product_moved",
+      "menu_prices.range",
+      "menu_prices.variant_clash",
+      "menu_publications.in_the_way_item",
+      "menu_publications.repeated_time",
+      "menu_publications.time",
+    ],
+    english: {
+      ...dashboardMenuStructure(dashboardEnglish),
+      ...dashboardMenuEditor(dashboardEnglish),
+      ...dashboardMenuPublishing(dashboardEnglish),
+      ...dashboardSetMenus(dashboardEnglish),
+    },
+    base: {
+      ...dashboardMenuStructure(dashboardCatalogues["eu-ES"]),
+      ...dashboardMenuEditor(dashboardCatalogues["eu-ES"]),
+      ...dashboardMenuPublishing(dashboardCatalogues["eu-ES"]),
+      ...dashboardSetMenus(dashboardCatalogues["eu-ES"]),
+    },
+  },
+  {
+    name: "Basque dashboard catalogue refusals",
+    sameAsEnglish: [],
+    english: {
+      ...customerMenuCodeText("en"),
+      ...menuCodeText("en"),
+      ...setMenuCodeText("en"),
+      ...productCodeText("en"),
+      ...productDialogCodeText("en"),
+      ...cataloguePageCodeText("en"),
+    },
+    base: {
+      ...customerMenuCodeText("eu-ES"),
+      ...menuCodeText("eu-ES"),
+      ...setMenuCodeText("eu-ES"),
+      ...productCodeText("eu-ES"),
+      ...productDialogCodeText("eu-ES"),
+      ...cataloguePageCodeText("eu-ES"),
+    },
+  },
+  {
+    name: "Basque dashboard catalogue field messages",
+    sameAsEnglish: [],
+    english: {
+      ...localizedCodeText(SET_MENU_FIELDS, "en"),
+      ...localizedCodeText(UNIT_NAME_TAKEN, "en"),
+      ...localizedCodeText(TAKEAWAY_VAT_WORDS, "en"),
+      ...localizedCodeText(MEDIA_CODE_MESSAGES, "en"),
+    },
+    base: {
+      ...localizedCodeText(SET_MENU_FIELDS, "eu-ES"),
+      ...localizedCodeText(UNIT_NAME_TAKEN, "eu-ES"),
+      ...localizedCodeText(TAKEAWAY_VAT_WORDS, "eu-ES"),
+      ...localizedCodeText(MEDIA_CODE_MESSAGES, "eu-ES"),
+    },
+  },
+  {
+    name: "Basque dashboard image library",
+    sameAsEnglish: ["image.name_ascending", "image.name_descending"],
+    english: MEDIA_STRINGS.en,
+    base: MEDIA_STRINGS["eu-ES"],
+  },
+  {
     name: "Galician Dashboard menu structure and prices",
     english: dashboardMenuStructure(dashboardEnglish),
     base: dashboardMenuStructure(dashboardGalician),
@@ -2817,7 +2905,9 @@ function dashboardMenuEditor(strings: Strings): Strings {
   );
 }
 
-function customerMenuCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings {
+function customerMenuCodeText(
+  locale: "eu-ES" | "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES",
+): Strings {
   const messages = Object.fromEntries(
     Object.entries(dashboardCodes).filter(([code]) => code.startsWith("customer_menu.")),
   );
@@ -2834,7 +2924,7 @@ function dashboardMenuPublishing(strings: Strings): Strings {
   );
 }
 
-function menuCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings {
+function menuCodeText(locale: "eu-ES" | "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings {
   const messages = Object.fromEntries(
     Object.entries(dashboardCodes).filter(([code]) =>
       /^(menu|menu_item|menu_section|menu_publication|menu_patch)\.|^menu_period\.delete_replacement$/.test(
@@ -2851,7 +2941,7 @@ function dashboardSetMenus(strings: Strings): Strings {
   );
 }
 
-function setMenuCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings {
+function setMenuCodeText(locale: "eu-ES" | "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings {
   const messages = Object.fromEntries(
     Object.entries(dashboardCodes).filter(([code]) => code.startsWith("set_menu.")),
   );
@@ -3370,7 +3460,9 @@ function dashboardOrderCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Stri
   );
 }
 
-function cataloguePageCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings {
+function cataloguePageCodeText(
+  locale: "eu-ES" | "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES",
+): Strings {
   return localizedCodeText(
     {
       "unit.built_in": dashboardCodes["unit.built_in"],
@@ -3381,7 +3473,9 @@ function cataloguePageCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-E
   );
 }
 
-function productDialogCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings {
+function productDialogCodeText(
+  locale: "eu-ES" | "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES",
+): Strings {
   const messages = Object.fromEntries(
     Object.entries(dashboardCodes).filter(([code]) =>
       /^(options|extras)\.|^(unit\.(invalid|precision_invalid|name_taken|translation_required)|course\.name_taken)$/.test(
@@ -3424,10 +3518,10 @@ function localizedCodeText(
   );
 }
 
-function productCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings {
+function productCodeText(locale: "eu-ES" | "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings {
   const messages = Object.fromEntries(
     Object.entries(dashboardCodes).filter(([code]) =>
-      /^(category|allergen|product|media)\.|^(clock\.unconfirmed|course\.not_found|unit\.not_found)$/.test(
+      /^(category|allergen|diet|product|media)\.|^(clock\.unconfirmed|course\.not_found|unit\.not_found)$/.test(
         code,
       ),
     ),
@@ -4666,3 +4760,30 @@ it("names each Basque bill outcome as a completed fact in both the choice and it
     expect(words[`payments.bill.${choice}`]).toBe(words[`payments.bill.${result}`]?.split(".")[0]);
   }
 });
+
+it.each([
+  "action.delete_blocked",
+  "appearance.default_colour",
+  "appearance.clear_colour",
+  "appearance.pick_colour",
+  "appearance.logo",
+  "appearance.typeface.serif",
+  "appearance.typeface.system",
+  "content_languages.language",
+  "equipment.print",
+  "form.invalid_colour_code",
+] as const)("translates the shared customer menu control %s in Basque", (key) => {
+  const words = dashboardCatalogues["eu-ES"][key];
+  expect(words).toBeDefined();
+  checkWords({ [key]: dashboardEnglish[key] }, { [key]: words });
+  expect(words).not.toBe(dashboardEnglish[key]);
+});
+
+it.each(["time_zone.unreadable", "management.request_invalid"])(
+  "names the catalogue refusal %s in Basque",
+  (code) => {
+    const words = dashboardCodes[code]["eu-ES"];
+    expect(words?.trim()).toBeTruthy();
+    expect(words).not.toBe(dashboardCodes[code].en);
+  },
+);

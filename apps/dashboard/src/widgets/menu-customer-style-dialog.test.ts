@@ -347,7 +347,7 @@ it("uses the same Spanish term for fonts in the selectors, uploads and licence n
   );
 });
 
-it.each(["ca-ES-valencia", "gl-ES"] as const)(
+it.each(["ca-ES-valencia", "gl-ES", "eu-ES"] as const)(
   "uses the same save verb for a style and the menu in %s",
   async (locale) => {
     setLocale(locale);
@@ -359,6 +359,25 @@ it.each(["ca-ES-valencia", "gl-ES"] as const)(
     expect(button.textContent?.trim().split(" ")[0]).toBe(t("action.save"));
   },
 );
+
+it("names the font and colour controls in the Basque style editor", async () => {
+  setLocale("eu-ES");
+  const { el } = await mount();
+  await page.getByRole("link", { name: t("customer_menu.style.change"), exact: true }).click();
+  const heading = el.shadowRoot!.querySelector("wt-combobox[name=headingFont]")!;
+  expect(heading.shadowRoot!.textContent).toContain("Gailuarena");
+  for (const name of [
+    "Aukeratu kolorea: Orriaren kolorea",
+    "Berrezarri lehenetsia: Orriaren kolorea",
+  ]) {
+    await expect.element(page.getByRole("button", { name, exact: true })).toBeVisible();
+  }
+  expect(
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
+      'wt-input[name="headingColor"]',
+    )!.hint,
+  ).toContain("Lehenetsia");
+});
 
 it("leaves room around the Catalan Style action row when it wraps", async () => {
   setLocale("ca-ES");
