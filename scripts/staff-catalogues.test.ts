@@ -5086,3 +5086,11 @@ it.each([1, 3])(
     );
   },
 );
+
+it("names the Courses page and the till's clearing state in Basque department settings", () => {
+  const words = VENUE_SERVICE_STRINGS["eu-ES"];
+  expect.soft(words["venue.courses_link"]).toBe(dashboardText("nav.courses", "eu-ES"));
+  expect(words["venue.needs_clearing_hint"]).toContain(
+    `«${tillText("floor.needs_clearing", "eu-ES")}»`,
+  );
+});

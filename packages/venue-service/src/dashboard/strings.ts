@@ -4711,7 +4711,7 @@ const eu = {
   "venue.floor_warnings": "Abisuak aretoaren planoan",
   "venue.floor_warnings_hint":
     "Mahaian jarduerarik ez dagoenean soilik agertzen da abisua. Zain dauden plateren abisuak hemen ezartzen dira:",
-  "venue.courses_link": "Platerak",
+  "venue.courses_link": "Plateren ordena",
   "venue.late_dishes_hint": "berandu dabiltzan platerenak, berriz, hemen:",
   "venue.no_order_warn": "Oraindik eskaerarik ez",
   "venue.no_order_warn_hint":
@@ -4723,9 +4723,9 @@ const eu = {
   "venue.warning_after": "Zenbat denbora igarota",
   "venue.warning_off": "Desaktibatuta",
   "venue.warning_minutes": "{n} minutu",
-  "venue.needs_clearing": "Garbitu beharrekoa",
+  "venue.needs_clearing": "Garbitu behar da",
   "venue.needs_clearing_hint":
-    "Taldea joandakoan, mahaia «Garbitu beharrekoa» egoeran geratzen da, garbituta dagoela markatu arte.",
+    "Taldea joandakoan, mahaia «Garbitu behar da» egoeran geratzen da, garbituta dagoela markatu arte.",
   "venue.late_send_needs_manager": "Arduradunaren PINa azken eskaeren ordutik aurrera bidaltzeko",
   "venue.late_send_needs_manager_hint":
     "Desaktibatuta badago, bidaltzeko baimena duenak partidarekin baieztatzen du.",

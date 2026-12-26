@@ -43,7 +43,10 @@ export class FloorPlanTablesPanel extends LitElement {
       }
       .heads:lang(eu),
       li:lang(eu) {
-        --seat-width: 4.5rem;
+        --seat-width: calc(2 * var(--wt-space-6));
+        --column-gap: var(--wt-space-1);
+        --name-share: 1.3fr;
+        --parts-share: 1fr;
       }
       .title {
         display: flex;
@@ -75,9 +78,9 @@ export class FloorPlanTablesPanel extends LitElement {
       .columns,
       .row {
         display: grid;
-        grid-template-columns: var(--wt-tap-min) minmax(0, var(--name-share, 2.5fr)) var(
-            --seat-width
-          ) minmax(0, var(--parts-share, 1fr));
+        grid-template-columns:
+          var(--wt-tap-min) minmax(0, var(--name-share, 2.5fr)) var(--seat-width)
+          minmax(0, var(--parts-share, 1fr));
         align-items: center;
         column-gap: var(--column-gap);
       }

@@ -353,12 +353,13 @@ it("can leave out the year for one or more days", () => {
   expect(formatDateRange("2026-12-07", "2026-12-13", "eu-ES", false)).toBe(kept("abe._7–13"));
 });
 
-it("omits the season placeholder year only for a yearless Basque range without browser locale data", () => {
-  const range = (pattern: "shortDate" | "shortDateWithYear") =>
-    fallbackDateFormat("eu", pattern, { month: "short" })
+it("omits the season placeholder year for yearless Basque and Galician ranges without browser locale data", () => {
+  const range = (pattern: "shortDate" | "shortDateWithYear", locale: "eu" | "gl" = "eu") =>
+    fallbackDateFormat(locale, pattern, { month: "short" })
       .formatRangeToParts(new Date("2000-09-01"), new Date("2000-09-30"))
       .map(({ value }) => value)
       .join("");
   expect(range("shortDateWithYear")).toBe("2000(e)ko ira. 1–30");
   expect(range("shortDate")).toBe("ira. 1–30");
+  expect(range("shortDate", "gl")).toBe("1–30 de set.");
 });

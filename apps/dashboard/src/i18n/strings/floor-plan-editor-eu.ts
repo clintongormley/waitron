@@ -28,7 +28,7 @@ export const basqueFloorPlanEditor = {
   "floor_plan_editor.add_tables": "Gehitu mahaiak",
   "floor_plan_editor.add_joined_table": "Gehitu mahai elkartua",
   "floor_plan_editor.made_of": "Osagaiak",
-  "floor_plan_editor.in_named": "Mahai elkartua: {name}",
+  "floor_plan_editor.in_named": "{name} taldean",
   "floor_plan_editor.delete_part_text":
     "Mahai-zerrendatik eta «{name}» mahai elkartutik desagertuko da.",
   "floor_plan_editor.joined_seats_invalid": "Eserleku kopuruak 1 eta 999 artekoa izan behar du.",

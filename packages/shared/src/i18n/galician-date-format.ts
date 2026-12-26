@@ -139,11 +139,11 @@ function rangeParts(
   const sameMonth = sameYear && from.getUTCMonth() === to.getUTCMonth();
   const short = data.patterns.shortDate;
   const full =
-    data !== basque
-      ? data.patterns.shortDateWithYear
-      : pattern === "shortDate"
-        ? short
-        : "{year}(e)ko {month} {day}(a)";
+    pattern === "shortDate"
+      ? short
+      : data === basque
+        ? "{year}(e)ko {month} {day}(a)"
+        : data.patterns.shortDateWithYear;
   const basqueStart = pattern === "shortDate" ? "{month} {day}" : "{year}(e)ko {month} {day}";
   const [start, end] =
     data === basque
