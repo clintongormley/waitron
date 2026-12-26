@@ -7,7 +7,7 @@ import {
   statementChunks,
   type Transaction,
 } from "@waitron/db";
-import { saveRotaAssignments } from "./tip-assignments.js";
+import { saveTipAssignments } from "./tip-assignments.js";
 import { AppError, type BusinessDayClock } from "@waitron/shared";
 import type { Origin } from "@waitron/shared";
 import { assertPersonExists } from "./body-ids.js";
@@ -180,12 +180,12 @@ const STATE_AFTER: Record<LiveEntryKind, ShiftState> = {
 export class WorkforceBackend {
   async clockIn(
     tx: Transaction,
-    input: ClockEventInput & { clock?: BusinessDayClock },
+    input: ClockEventInput & { clock?: BusinessDayClock; tipDepartment?: string | null },
   ): Promise<void> {
     const state = await this.currentState(tx, input.personId);
     if (state !== "out") throw this.alreadyOpen(input);
     const { id } = await this.append(tx, input, "in");
-    if (input.clock) await saveRotaAssignments(tx, id, input, input.clock);
+    if (input.clock) await saveTipAssignments(tx, id, input, input.clock);
   }
 
   async clockOut(tx: Transaction, input: ClockEventInput): Promise<void> {

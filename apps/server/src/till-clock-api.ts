@@ -13,7 +13,7 @@ import { canUseDeviceProfile } from "@waitron/identity";
 import { AppError, deviceOrigin, isUuid } from "@waitron/shared";
 import { createErrorBoundary } from "@waitron/server-kit";
 import { offsetMinutes } from "@waitron/venue-service";
-import { WorkforceBackend } from "@waitron/workforce";
+import { clockTipOptions, WorkforceBackend } from "@waitron/workforce";
 import type { Logger } from "./logger.js";
 import { deviceBindingColumns, deviceProfileJoin, toDeviceBinding } from "./device-session.js";
 import {
@@ -55,19 +55,23 @@ function invalid(): never {
   throw new AppError("attendance.invalid", { reason: "clock_request" });
 }
 
-async function expectedEntry(c: Context): Promise<string | null> {
+async function clockRequest(c: Context, action: ClockAction) {
   const body: unknown = await c.req.json().catch(() => invalid());
   if (
     body === null ||
     typeof body !== "object" ||
     Array.isArray(body) ||
-    Object.keys(body).length !== 1 ||
+    Object.keys(body).some(
+      (k) => k !== "expectedEntryId" && !(action === "in" && k === "tipDepartment"),
+    ) ||
     !Object.hasOwn(body, "expectedEntryId")
   )
     invalid();
   const value: unknown = (body as Record<string, unknown>).expectedEntryId;
   if (value !== null && (typeof value !== "string" || !isUuid(value))) invalid();
-  return value;
+  const choice = (body as Record<string, unknown>).tipDepartment;
+  if (choice !== undefined && choice !== null && (typeof choice !== "string" || !choice)) invalid();
+  return { expectedEntryId: value, tipDepartment: choice };
 }
 
 async function admit(tx: Transaction, session: SignedIn): Promise<void> {
@@ -81,6 +85,17 @@ async function admit(tx: Transaction, session: SignedIn): Promise<void> {
   await assertClockAccess(tx, toDeviceBinding(session.deviceId, current), session.visit);
   if (!session.visit && !(await canUseDeviceProfile(tx, current.deviceProfileId, session.personId)))
     throw new AppError("attendance.not_permitted", { personId: session.personId });
+}
+
+async function clockResponse(tx: Transaction, state: TillClockState, at: Date) {
+  if (state.state !== "out") return state;
+  const { tipDepartments } = await clockTipOptions(
+    tx,
+    state.personId,
+    at,
+    await readVenueClock(tx),
+  );
+  return tipDepartments ? { ...state, tipDepartments } : state;
 }
 
 export function mountTillClockApi(app: Hono, deps: TillClockApiDeps, log: Logger): void {
@@ -100,7 +115,11 @@ export function mountTillClockApi(app: Hono, deps: TillClockApiDeps, log: Logger
           { nodeId: deps.cfg.nodeId, personId: session.personId },
           at,
         );
-        return read ?? (await readTillClockState(tx, { personId: session.personId }, at)).state;
+        return clockResponse(
+          tx,
+          read ?? (await readTillClockState(tx, { personId: session.personId }, at)).state,
+          at,
+        );
       });
       return c.json(state);
     }),
@@ -110,7 +129,7 @@ export function mountTillClockApi(app: Hono, deps: TillClockApiDeps, log: Logger
     app.post(`/api/clock/${action}`, (c) =>
       run(c, log, async () => {
         const session = await requireSession(deps, c, { action: "clock-in", allowVisit: true });
-        const expectedEntryId = await expectedEntry(c);
+        const { expectedEntryId, tipDepartment } = await clockRequest(c, action);
         // Admission may change after authentication while this write waits for the venue lock.
         const result = await withTransaction(deps.db, async (tx) => {
           await admit(tx, session);
@@ -124,7 +143,7 @@ export function mountTillClockApi(app: Hono, deps: TillClockApiDeps, log: Logger
           if (before.lastEntryId !== expectedEntryId)
             // Commit reconciliation even when its new end makes the submitted action stale.
             return { error: new AppError("attendance.state_changed", {}) };
-          return { state: await writeClock(tx, deps, session, action, before, at) };
+          return { state: await writeClock(tx, deps, session, action, before, at, tipDepartment) };
         });
         if (result.error !== undefined) throw result.error;
         return c.json(result.state);
@@ -140,6 +159,7 @@ async function writeClock(
   action: ClockAction,
   before: TillClockState,
   at: Date,
+  tipDepartment: string | null | undefined,
 ): Promise<TillClockState> {
   const clock = await readVenueClock(tx);
   const input = {
@@ -150,12 +170,21 @@ async function writeClock(
     offsetMinutes: offsetMinutes(at.getTime(), clock.timeZone),
     origin: deviceOrigin(session.deviceId),
   };
-  if (action === "in") await backend.clockIn(tx, { ...input, clock });
+  if (action === "in")
+    await backend.clockIn(tx, {
+      ...input,
+      clock,
+      ...(tipDepartment !== undefined ? { tipDepartment } : {}),
+    });
   else if (action === "break-start") await backend.breakStart(tx, input);
   else if (action === "break-end") await backend.breakEnd(tx, input);
   else {
     if (before.state === "on_break") await backend.breakEnd(tx, input);
     await backend.clockOut(tx, input);
   }
-  return (await readTillClockState(tx, { personId: session.personId }, at)).state;
+  return clockResponse(
+    tx,
+    (await readTillClockState(tx, { personId: session.personId }, at)).state,
+    at,
+  );
 }

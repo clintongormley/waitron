@@ -1,11 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { eq, sql } from "drizzle-orm";
-import { deviceProfiles, devices, withTransaction, withFoldedPersonChanges } from "@waitron/db";
+import {
+  departments,
+  readVenueClock,
+  deviceProfiles,
+  devices,
+  withTransaction,
+  withFoldedPersonChanges,
+} from "@waitron/db";
 import { seedNode } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { loginWithPin, persons, tillSessions } from "@waitron/identity";
 import {
+  readTipMinutes,
+  saveTipChoice,
   readChain,
   readChainHead,
   timeEntries,
@@ -428,4 +437,53 @@ describe("signed-in own till clock routes", () => {
     expect(await ended.json()).toMatchObject({ error: { code: "session.required" } });
     expect(await count()).toBe(0);
   });
+});
+
+it("requires a listed department or all at an unscheduled clock-in and counts the choice", async () => {
+  await request("in");
+  instant = new Date("2026-01-05T09:10:00Z");
+  await request("out", { expectedEntryId: (await state()).lastEntryId });
+  const options = [
+    { id: "bar", name: "Bar" },
+    { id: "deli", name: "Deli" },
+  ];
+  await withTransaction(suite.db, async (tx) => {
+    for (const option of [...options].reverse()) {
+      await tx.insert(departments).values({ ...option, tradingName: option.name });
+      await saveTipChoice(tx, option.id, "2026-01-06", {
+        method: "hours",
+        from: "2026-01-06",
+        personIds: [venue.personId],
+      });
+    }
+  });
+  expect(await state()).not.toHaveProperty("tipDepartments");
+  instant = new Date("2026-01-06T09:00:00Z");
+  const before = await state();
+  expect(before).toMatchObject({ tipDepartments: options });
+  const input = { expectedEntryId: before.lastEntryId };
+  expect((await request("in", input)).status).toBe(409);
+  expect((await request("in", { ...input, tipDepartment: "other" })).status).toBe(409);
+  expect(await count()).toBe(2);
+  expect((await request("in", { ...input, tipDepartment: "bar" })).status).toBe(200);
+  instant = new Date("2026-01-06T10:00:00Z");
+  expect((await request("out", { expectedEntryId: (await state()).lastEntryId })).status).toBe(200);
+  expect(
+    (await request("in", { expectedEntryId: (await state()).lastEntryId, tipDepartment: null }))
+      .status,
+  ).toBe(200);
+  instant = new Date("2026-01-06T10:30:00Z");
+  expect((await request("out", { expectedEntryId: (await state()).lastEntryId })).status).toBe(200);
+  const totals = await withTransaction(suite.db, async (tx) =>
+    readTipMinutes(
+      tx,
+      { start: "2026-01-06", end: "2026-01-07" },
+      await readVenueClock(tx),
+      null,
+      options.map(({ id }) => ({ departmentId: id, assignments: new Map(), openings: new Map() })),
+      instant,
+    ),
+  );
+  expect(totals.get("bar")?.get("2026-01-06")?.get(venue.personId)).toBe(90);
+  expect(totals.get("deli")?.get("2026-01-06")?.get(venue.personId)).toBe(30);
 });
