@@ -4837,3 +4837,20 @@ it("outside, adds the offered passkey using only the signed-in session", async (
   expect(api.confirmFreshSignIn).not.toHaveBeenCalled();
   expect(api.passkeyRegisterOptions).toHaveBeenCalledExactlyOnceWith({});
 });
+
+it("retries a failed configuration read before sending an outside password", async () => {
+  const api = stubApi({
+    getGoogleConfig: vi
+      .fn()
+      .mockRejectedValueOnce({ code: "connection.failed" })
+      .mockResolvedValue({ configured: false, outside: true }),
+  });
+  const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api });
+  await continueWithEmail(el);
+  input(el, "password", "correct horse");
+  click(el, "submit");
+  await flush(el);
+  expect(api.login).not.toHaveBeenCalled();
+  expect(field(el, "one-time-code").error).toBe(t("form.factor_required"));
+  expect(field(el, "password").value).toBe("correct horse");
+});

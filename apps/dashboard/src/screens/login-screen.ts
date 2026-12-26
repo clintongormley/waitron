@@ -322,6 +322,7 @@ export class LoginScreen extends LitElement {
   @state() private refusalField: string | null = null;
   readonly #feedback = new FormFeedback(this);
   @state() private outside = false;
+  #configuration?: Promise<void>;
   @state() private googleConfigured = false;
   @state() private privacyNoticeUrl = "";
 
@@ -378,17 +379,26 @@ export class LoginScreen extends LitElement {
   #prepareWaysToSignIn(): void {
     if (this.noticeCode === "node.reset") return;
     if (this.rememberedLogin === null) void this.#conditionalPasskeyLogin();
-    void this.api
-      .getGoogleConfig()
-      .then(({ configured, outside, privacyNoticeUrl }) => {
-        if (this.isConnected) {
-          this.outside = outside === true;
-          this.googleConfigured = configured;
-          if (!configured && this.step === "google") this.#showPasswordStep();
-          this.privacyNoticeUrl = privacyNoticeUrl ?? "";
+    void this.#readConfiguration().catch(() => undefined);
+  }
+
+  #readConfiguration(): Promise<void> {
+    return (this.#configuration ??= this.api.getGoogleConfig().then(
+      ({ configured, outside, privacyNoticeUrl }) => {
+        if (!this.isConnected) {
+          this.#configuration = undefined;
+          return;
         }
-      })
-      .catch(() => undefined);
+        this.outside = outside === true;
+        this.googleConfigured = configured;
+        if (!configured && this.step === "google") this.#showPasswordStep();
+        this.privacyNoticeUrl = privacyNoticeUrl ?? "";
+      },
+      (error: unknown) => {
+        this.#configuration = undefined;
+        throw error;
+      },
+    ));
   }
 
   override disconnectedCallback(): void {
@@ -647,6 +657,8 @@ export class LoginScreen extends LitElement {
     const mode = this.factorMode;
     this.busy = true;
     try {
+      await this.#readConfiguration();
+      if (!this.#current(generation) || !this.#check()) return;
       const authentication = this.api.login({
         email: this.email,
         password: submittedPassword,
