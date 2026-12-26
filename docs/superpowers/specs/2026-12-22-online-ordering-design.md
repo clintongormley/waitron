@@ -201,6 +201,10 @@ and **Resume collection orders**. Guests at tables can still order from their ph
 - A bill made only because a guest paid for chosen dishes is not in the list while it is being paid or once paid.
 - A phone stays with its bill when the bill moves, joins or merges. It ends when the bill is paid and the
   table is finished.
+- **26 December 2026 · A2457.** A guest with an unpaid bill open can share it by QR code or link. Another phone opens
+  that bill without being asked which is theirs. How long the link works:
+  [conventions-data.md](../../developers/conventions-data.md#one-database-per-environment). A waiter's code for one
+  bill is part 2.
 
 ### The shared order
 
@@ -376,7 +380,9 @@ by 30€, so the next person doesn't take the 20€ of tip and use it to pay the
 - Every send carries a number of its own, so a repeat after a lost reply never orders twice.
 - **When the box can't be reached** Cloud shows a plain page with the venue's phone number. No order is taken and none
   is kept for later. The till is unaffected.
-- A table's code opens only that table and its bills, and an order's link only that order, and never anything staff can do.
+- A table's code opens only that table and its bills, a shared bill's link opens that bill and then, until
+  the table's code is replaced, what the phone that shared it can reach (watcher, 2026-12-26), and an order's link only
+  that order, and never anything staff can do.
 - Names, emails and phone numbers follow the venue's data rules (A980); they are kept no longer than the order's
   documents need.
 

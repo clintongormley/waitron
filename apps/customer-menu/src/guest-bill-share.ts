@@ -37,7 +37,7 @@ export class GuestBillShare extends LitElement {
       .shared {
         justify-items: center;
         gap: var(--wt-space-3);
-        margin-block-start: var(--wt-space-4);
+        margin-block: var(--wt-space-4) var(--wt-space-2);
         text-align: center;
       }
       strong {
@@ -47,7 +47,7 @@ export class GuestBillShare extends LitElement {
       .code {
         display: grid;
         place-items: center;
-        inline-size: min(272px, 100%, 100dvh - 224px);
+        inline-size: min(272px, 100%, max(96px, 100dvh - 224px));
         aspect-ratio: 1;
         border-radius: var(--wt-radius-md);
         overflow: hidden;
@@ -58,7 +58,6 @@ export class GuestBillShare extends LitElement {
       .foot {
         gap: var(--wt-space-3);
         inline-size: 100%;
-        margin-block-start: var(--wt-space-2);
       }
       .copied {
         ${visuallyHiddenStyles}

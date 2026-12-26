@@ -113,12 +113,19 @@ it("closes when the bill closes or another opens, and returns the focus", async 
 });
 
 it("fits the whole code on a phone held sideways", async () => {
-  await page.viewport(667, 375);
+  vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("denied"));
+  await page.viewport(844, 390);
   await openSharedBill();
   await share.click();
   await expect.element(code).toBeInViewport({ ratio: 1 });
-  await page.viewport(844, 390);
+  await page.viewport(667, 375);
   await expect.element(code).toBeInViewport({ ratio: 1 });
+  await page.getByRole("button", { name: "Copy link" }).click();
+  await expect.element(page.getByText("Could not copy.")).toBeInViewport({ ratio: 1 });
+  code.element().scrollIntoView({ block: "center" });
+  await expect.element(code).toBeInViewport({ ratio: 1 });
+  await page.viewport(480, 224);
+  await expect.poll(() => code.element().clientWidth).toBe(96);
 });
 
 it("gives the button its own line for a bill moved alone", async () => {

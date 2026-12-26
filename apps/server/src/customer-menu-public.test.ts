@@ -1915,7 +1915,7 @@ it("exchanges a code and refreshes only the current party summary without taking
   expect(refreshed.status).toBe(200);
   expect(await refreshed.json()).toMatchObject({
     ordering: { state: "menu_only" },
-    bill: { billId, owed: "0.00" },
+    bill: { billId, owed: "0.00", link: expect.any(String) },
     bills: [{ billId }, { billId: second }],
     call: "none",
     askGuests: false,

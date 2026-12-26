@@ -7187,7 +7187,6 @@ function sharedBill(visit: () => Response | Promise<Response>) {
 }
 const sharedCard = () => page.getByRole("button", { name: /Patio.*Sam/ });
 const linkEnded = () => page.getByText("This link is no longer valid.");
-const linkFailed = () => page.getByText("Request unsuccessful, please try again.");
 
 it("opens the shared bill without asking which, at a table with two open bills", async () => {
   const { calls, open } = sharedBill(() =>
@@ -7227,7 +7226,7 @@ it.each(["no answer", 429, 503])("does not call the link dead on %s", async (ans
     return new Response(null, { status: answer });
   });
   open();
-  await expect.element(linkFailed()).toBeVisible();
+  await expect.element(page.getByText("Request unsuccessful, please try again.")).toBeVisible();
   expect(linkEnded().query()).toBeNull();
 });
 
