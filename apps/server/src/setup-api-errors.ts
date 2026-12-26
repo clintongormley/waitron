@@ -9,6 +9,14 @@ import { JOIN_STATUS } from "./box-join-api.js";
 const CLOCK_STEP_STATUS: Record<string, ContentfulStatusCode> = {
   "setup.clock_step_unsaved": 500,
 };
+/** What refuses a request while a new restaurant is being set up. */
+export const FIRST_SETUP_STATUS: Record<string, ContentfulStatusCode> = {
+  "setup.owner_required": 403,
+  "setup.attempt_conflict": 409,
+  "setup.attempt_uncertain": 409,
+  "setup.attempt_invalid": 409,
+  "setup.start_again_incomplete": 409,
+};
 /**
  * The status of AppError codes the provision, fiscal-test and configuration routes throw inside
  * their error boundaries. A code not listed gets the boundary's default 400.

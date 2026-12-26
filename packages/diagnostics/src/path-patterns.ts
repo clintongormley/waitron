@@ -214,6 +214,7 @@ export const PATH_PATTERNS = [
   "/setup-api/recovery/source-check",
   "/setup-api/recovery/stage",
   "/setup-api/recovery/stage/discard",
+  "/setup-api/recovery/upload",
   "/setup-api/reset-incomplete-adopt",
   "/setup-api/restore",
   "/setup-api/restore-bucket",

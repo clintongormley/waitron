@@ -32,6 +32,7 @@ import type {
   CheckRecoverySource,
 } from "./setup-recovery-preparation-api.js";
 import type { sendSmtpTestMessage } from "./smtp-test-message.js";
+import type { UploadedBackupStore } from "./setup-uploaded-backup.js";
 import type { TradingConfig } from "./trading-config.js";
 
 export interface BucketRestoreSource {
@@ -109,6 +110,7 @@ export interface SetupDeps {
   firstFiscal?: FirstFiscalHost;
   firstSetup?: { coordinator: FirstSetupCoordinator; assertOtherAllowed(): Promise<void> };
   receiveArchive?: ReceiveArchive;
+  uploadedBackup?: UploadedBackupStore;
   stageRestore?: (
     request: ArchiveRequest<RestoreTarget>,
     options: { oldBoxGone: boolean; masterKey?: string },

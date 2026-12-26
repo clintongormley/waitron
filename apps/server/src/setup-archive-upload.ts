@@ -42,7 +42,7 @@ export type ReceiveArchive = (
   options?: ArchiveUploadOptions,
 ) => Promise<ArchiveUpload>;
 export async function receiveSetupArchive(
-  request: Request,
+  request: Pick<Request, "headers" | "body" | "signal">,
   stagingDir: string,
   options: ArchiveUploadOptions = {},
 ): Promise<ArchiveUpload> {

@@ -694,6 +694,22 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
     }
   });
 
+  it("a box in setup keeps an uploaded backup file in its restore scratch folder", async () => {
+    beforeServerStarts();
+    const venue = await freshVenue();
+    await withSetupBoot(venue.directory, {}, async ({ post, get, stateDir }) => {
+      const sent = await post("/setup-api/recovery/upload?name=mine.enc", {
+        method: "POST",
+        headers: { "content-type": "application/octet-stream" },
+        body: Buffer.from("WBK1\x02rest"),
+      });
+      const about = await sent.json();
+      expect(about).toEqual({ id: expect.any(String), name: "mine.enc", size: 9 });
+      expect(await (await get("/setup-api/recovery/upload")).json()).toEqual(about);
+      expect(await readdir(join(stateDir, "scratch/restore"))).toHaveLength(1);
+    });
+  });
+
   it("while setup mode runs, another process cannot take the venue lock", async () => {
     const venue = await freshVenue();
     const directory = venue.directory;
@@ -1467,7 +1483,7 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
     }
   }, 120_000);
 
-  it("the setup HTTPS listener gives every request the ordinary receive window", async () => {
+  it("the setup HTTPS listener gives an ordinary request the ordinary receive window", async () => {
     beforeServerStarts();
     receiveTiming.scaleOrdinary = 1 / 1000;
     const venue = await freshVenue();
@@ -1475,13 +1491,16 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
       await withSetupBoot(venue.directory, {}, async ({ get, post }) => {
         const raw = listener.current;
         expect(raw).toBeInstanceOf(HttpsServer);
-        // The ordinary 300 s, scaled down by this file's receive-limit mock.
-        expect((raw as import("node:https").Server).requestTimeout).toBe(300);
+        // Node's own limit is the upload's 12 hours; the ordinary one is ours.
+        expect((raw as import("node:https").Server).requestTimeout).toBe(43_200_000);
         expect((raw as import("node:https").Server).headersTimeout).toBe(60_000);
         expect(SETUP_RECEIVE_LIMITS).toEqual({
           ordinaryMs: 300_000,
+          uploadMs: 43_200_000,
           headersMs: 60_000,
+          idleMs: 120_000,
           checkMs: 1000,
+          minProgressBytes: 65_536,
         });
         expect((await get("/setup-api/status")).status).toBe(200);
         const body = new ReadableStream({

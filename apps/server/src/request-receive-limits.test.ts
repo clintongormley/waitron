@@ -5,6 +5,7 @@ import { once } from "node:events";
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Readable } from "node:stream";
 import { getRequestListener } from "@hono/node-server";
 import { mintMtlsMaterial } from "@waitron/server-kit/testing/mtls.js";
 import { afterEach, expect, it } from "vitest";
@@ -15,9 +16,13 @@ import { retainHttpListener } from "./testing/retained-http-listener.js";
 const material = mintMtlsMaterial();
 const SHORT = {
   ordinaryMs: 120,
+  uploadMs: 700,
   headersMs: 500,
+  idleMs: 180,
   checkMs: 5,
+  minProgressBytes: 1024,
 };
+const UPLOAD = "/setup-api/recovery/upload";
 const closes: (() => Promise<void> | void)[] = [];
 afterEach(async () => {
   for (const close of closes.splice(0).reverse()) await close();
@@ -114,16 +119,36 @@ async function paced(
   return { ...(await answer), sent: Buffer.concat(chunks) };
 }
 
-it.each(["/setup-api/restore/preview", "/setup-api/recovery/stage", "/setup-api/restore"])(
-  "a POST to %s gets the ordinary receive limit",
-  async (path) => {
-    const f = await fixture(async (request) => {
-      await delay(50);
-      return new Response(await request.arrayBuffer());
-    });
-    expect((await paced(f, path)).status).toBe(408);
-  },
-);
+it.each([
+  ["POST", UPLOAD, 200],
+  ["POST", `${UPLOAD}?name=a.enc`, 200],
+  ["PUT", UPLOAD, 408],
+  ["POST", `${UPLOAD}/other`, 408],
+  ["POST", "/setup-api/restore/preview", 408],
+  ["POST", "/setup-api/recovery/stage", 408],
+  ["POST", "/setup-api/restore", 408],
+] as const)("only the upload outlasts the ordinary limit: %s %s", async (method, path, status) => {
+  const f = await fixture(async (request) => {
+    await delay(50);
+    return new Response(await request.arrayBuffer());
+  });
+  const result = await paced(f, path, method);
+  expect(result.status).toBe(status);
+  if (status === 200) expect(result.bytes).toEqual(result.sent);
+});
+
+it("cuts an upload when almost nothing arrives", async () => {
+  expect((await paced(await fixture(), UPLOAD, "POST", 1, 40)).status).toBe(408);
+});
+
+it("cuts an upload that keeps arriving at its own ceiling", async () => {
+  const f = await fixture(undefined, { uploadMs: 100, headersMs: 50 });
+  const outcome = await paced(f, UPLOAD).then(
+    ({ status }) => status,
+    (error: NodeJS.ErrnoException) => error.code,
+  );
+  expect([408, "ECONNRESET", "EPIPE"]).toContain(outcome);
+});
 
 it("stalled uploads abort the receiver and remove partial staging", async () => {
   let finished!: () => void;
@@ -152,18 +177,16 @@ it("stalled uploads abort the receiver and remove partial staging", async () => 
   expect(await readdir(f.dir)).toEqual([]);
 });
 
-it("requestTimeout is the ordinary limit", async () => {
-  const f = await fixture(undefined, { ordinaryMs: 100 });
-  expect(f.server.requestTimeout).toBe(100);
-});
-
-it("an early response does not remove protection from its incomplete body", async () => {
-  const f = await fixture(undefined, {}, (_request, response) => {
+it.each([
+  ["leaves", false],
+  ["cancels", true],
+])("an answer that %s an incomplete body keeps the ordinary limit", async (_label, cancels) => {
+  // Node's own limit is pushed out of reach, so only the receive check can close the socket.
+  const f = await fixture(undefined, { uploadMs: 60_000 }, (request, response) => {
     response.writeHead(409);
     response.end();
+    if (cancels) setImmediate(() => void Readable.toWeb(request).cancel());
   });
-  // Node's own limit is pushed out of reach, so only the receive check can close the socket.
-  f.server.requestTimeout = 60_000;
   const { client, answer } = f.start("/ordinary");
   client.write("partial");
   expect((await answer).status).toBe(409);
