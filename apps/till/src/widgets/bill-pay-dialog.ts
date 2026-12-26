@@ -1271,7 +1271,7 @@ export class TillBillPayDialog extends LitElement {
     phase: PayChild,
     proceed: () => void | Promise<void>,
     signal?: AbortSignal,
-  ) {
+  ): ReturnType<typeof leavePaymentDraft> {
     if (!this.isConnected || !this.#active || this.busy || this.confirmationLocked)
       return "kept" as const;
     if (this.#previewBlocksBack(phase)) {

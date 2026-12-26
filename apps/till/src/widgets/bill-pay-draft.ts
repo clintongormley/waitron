@@ -83,7 +83,7 @@ export async function leavePaymentDraft(
   draft: { id: object } | undefined,
   proceed: () => void | Promise<void>,
   signal?: AbortSignal,
-) {
+): ReturnType<LeaveCoordinator["request"]> {
   if (leave && draft)
     return leave.request({ scopes: [draft.id], reason: "navigation", proceed, signal });
   await proceed();

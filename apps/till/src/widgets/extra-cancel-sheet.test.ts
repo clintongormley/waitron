@@ -286,7 +286,12 @@ it("Back from the stop returns to the reasons, or to few words for a reason need
   expect(events).toEqual([]);
 });
 
-const booked = { code: "", advances: "10.00", mealTotal: "5.00", reason: "finish" };
+const booked = {
+  code: "advance.exceeds_bill" as const,
+  advances: "10.00",
+  mealTotal: "5.00",
+  reason: "finish",
+};
 it.each([
   [
     "adjustment.action_not_allowed",
