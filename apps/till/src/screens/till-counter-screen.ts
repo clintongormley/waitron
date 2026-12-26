@@ -683,8 +683,8 @@ export class TillCounterScreen extends LitElement {
     const due = draftBillDue(sent, draftTotal) ?? draftTotal ?? sent?.outstanding;
     const displayed = sent && due !== undefined ? amountToPay(due) : payAmount;
     const unpriced = discountedTotalOut(this.store, this.discounts?.discounts);
-    const held = sent === null || unpriced;
-    const { title, heading, label } = bill.counterTitles(this, held ? null : displayed);
+    const figure = this.store.lineCount && sent !== null && !unpriced ? displayed : null;
+    const { title, heading, label } = bill.counterTitles(this, figure);
     const listing = storedListing(this.store, this.nutritionLines ?? this.storedLines);
     const opened = this.#openRow.line(this.store);
     const adjustable = !round
@@ -903,7 +903,7 @@ export class TillCounterScreen extends LitElement {
                 payOpen: this.payOpen,
                 closes,
                 amount: closes || hasPayWindow || this.store.lineCount === 0 ? displayed : null,
-                payAmountPending: held,
+                payAmountPending: sent === null || unpriced,
                 sendCount,
                 round,
                 busy: this.busy || this.orderInFlight,

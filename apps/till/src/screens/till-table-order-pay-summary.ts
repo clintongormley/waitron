@@ -205,8 +205,7 @@ export class TableOrderPaySummary {
     );
   }
 
-  /** The box's total for the bill on screen was read before the dishes shown, or has not been
-   * read. */
+  /** The shown bill's total was read before the dishes shown, or has not been read. */
   #priceBehind(): boolean {
     const { shownBill: bill } = this.options;
     if (bill === undefined) return this.screen.linesRead !== undefined;

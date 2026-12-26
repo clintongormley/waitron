@@ -79,7 +79,7 @@ export async function saveCounterAdditions(options: CounterPlacementOptions, par
       options.showTicket(id, true, { surface: "counter", cashChange: null });
       return false;
     }
-    void rereadDiscountedTotal(options, true);
+    void rereadDiscountedTotal(options, undefined, true);
     return true;
   } catch (error) {
     if (current()) options.say(counterError(error, "held.park_error"));
@@ -89,10 +89,16 @@ export async function saveCounterAdditions(options: CounterPlacementOptions, par
   }
 }
 
-/** Takes the box's sum for a discounted order just saved whole. Nothing staff press waits for it. */
-export async function rereadDiscountedTotal(options: CounterPlacementOptions, placed = false) {
+/** Takes the box's sum for a discounted order just saved, unless its dishes are no longer the
+ * `saved` ones. Nothing staff press waits for it. */
+export async function rereadDiscountedTotal(
+  options: CounterPlacementOptions,
+  saved?: SaleLine[],
+  placed = false,
+) {
   const { store, billDiscounts } = options;
   if (billDiscounts.counterFor(store.id).length === 0) return;
+  if (saved && JSON.stringify(counterSaleLines(store)) !== JSON.stringify(saved)) return;
   store.markPersisted();
   const api = options.api();
   const read = placed ? api.retrievePlacedOrder(store.id) : api.retrieveWorkingOrder(store.id);
