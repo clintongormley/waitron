@@ -4873,6 +4873,11 @@ for (const exit of ["Back", "Decline", "Reload", "offline withdrawal"]) {
       }
       await expect.element(page.getByText("The payment didn't go through")).toBeVisible();
       await expect.element(page.getByText("Order not sent.", { exact: true })).toBeVisible();
+      expect(
+        Number(
+          getComputedStyle(page.getByText("Order not sent.", { exact: true }).element()).fontWeight,
+        ),
+      ).toBeGreaterThanOrEqual(600);
       await expect
         .element(page.getByRole("link", { name: "Pay", exact: true }))
         .toHaveAttribute("href", "#en/card");

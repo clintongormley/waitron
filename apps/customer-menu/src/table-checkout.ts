@@ -599,7 +599,7 @@ export class TableCheckout {
                           >${declined ? text.cardDeclined : paymentStatusText(language, paid, attempt.stop === "sent")}</span
                         >
                       </h1>
-                      ${declined && attempt.orderId ? html`<span>${text.orderNotSent}</span>` : nothing}
+                      ${declined && attempt.orderId ? html`<strong>${text.orderNotSent}</strong>` : nothing}
                       <span>${money(attempt.amount)}</span>`
                 : !this.kind || this.picking
                   ? picks
