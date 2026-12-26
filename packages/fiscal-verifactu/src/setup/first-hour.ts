@@ -50,7 +50,8 @@ function setupWords(locale: FiscalSetupLocale, rangeBlocked: string) {
       "ca-ES": "Per continuar, mantén aquesta pantalla oberta i connecta el servidor a internet.",
       "ca-ES-valencia":
         "Per a continuar, mantín esta pantalla oberta i connecta el servidor a internet.",
-      "eu-ES": "Jarraitzeko, utzi pantaila hau irekita eta konektatu zerbitzaria Internetera.",
+      "eu-ES":
+        "Jarraitzeko, utzi pantaila hau irekita eta konektatu Waitron zerbitzaria Internetera.",
       "gl-ES": "Para continuar, mantén esta pantalla aberta e conecta o servidor a internet.",
     }[locale],
     whySecondClock: internetCheckByLocale[locale],

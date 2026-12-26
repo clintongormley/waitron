@@ -6,7 +6,7 @@ export const finishEu: Record<keyof typeof finishEn, string> = {
   "mode_pill.prepare": "Prestaketa",
   "mode_pill.live": "Zerbitzuan",
   "mode_pill.not_live": "Prestaketa edo erakustaldia",
-  "provisioning.heading": "Zerbitzari hau konfiguratzen",
+  "provisioning.heading": "Waitron zerbitzari hau konfiguratzen",
   "provisioning.setting_up": "{legalName} konfiguratzen",
   "provisioning.keep_open": "Eduki orri hau irekita.",
   "provisioning.busy": "Konfiguratzen…",
@@ -14,22 +14,22 @@ export const finishEu: Record<keyof typeof finishEn, string> = {
   "provisioning.trust_help_link": "Ziurtagiriari eta konexioari buruzko laguntza",
   "provisioning.trust_help_after":
     "fitxa berri batean irekiko da. Sartutako datuak fitxa honetan geratuko dira itxi edo berriro kargatu arte.",
-  "provisioning.reset": "Berrezarri zerbitzari hau",
+  "provisioning.reset": "Berrezarri Waitron zerbitzari hau",
   "provisioning.retry": "Saiatu berriro",
-  "reset.heading": "Berrezarri zerbitzari hau",
-  "reset.heading_resetting": "Zerbitzari hau berrezartzen",
+  "reset.heading": "Berrezarri Waitron zerbitzari hau",
+  "reset.heading_resetting": "Waitron zerbitzari hau berrezartzen",
   "reset.explanation":
-    "Zerbitzari hau bakarrik berrezarriko da. Erdibidean geratutako loturaren aztarnak ezabatu eta zerbitzaria berrabiaraziko da, konfigurazioa hutsetik hasteko. Baliteke zerbitzari nagusiaren zerrendan agertzen jarraitzea.",
+    "Waitron zerbitzari hau bakarrik berrezarriko da. Erdibidean geratutako loturaren aztarnak ezabatu eta zerbitzaria berrabiaraziko da, konfigurazioa hutsetik hasteko. Baliteke zerbitzari nagusiaren zerrendan agertzen jarraitzea.",
   "reset.remove_plain":
-    "Zerrenda horretatik kentzeko, ireki zerbitzari nagusiaren kontrol-panela eta joan Sistema → Zerbitzariak atalera. Ireki zerbitzari honen errenkadako menua eta aukeratu «Kendu lokaletik». Ireki berriro menua eta aukeratu «Kendu zerrendatik». Errenkadan «Kenduta» badio, «Kendu zerrendatik» aukeratzea nahikoa da. Egin hori zerbitzari hau berriro lotu aurretik. Bestela, bereizten zaila den bigarren errenkada bat gehituko da edo, zerrenda beteta badago, lotura ukatuko da.",
-  "reset.remove_before": "Zerrenda horretatik kentzeko, ireki zerbitzari nagusiko",
-  "reset.servers_link": "Zerbitzariak orria",
+    "Zerrenda horretatik kentzeko, ireki Waitron zerbitzari nagusiaren kontrol-panela eta joan Sistema → Zerbitzariak atalera. Ireki zerbitzari honen errenkadako menua eta aukeratu «Kendu lokaletik». Ireki berriro menua eta aukeratu «Kendu zerrendatik». Errenkadan «Kenduta» badio, «Kendu zerrendatik» aukeratzea nahikoa da. Egin hori zerbitzari hau berriro lotu aurretik. Bestela, bereizten zaila den bigarren errenkada bat gehituko da edo, zerrenda beteta badago, lotura ukatuko da.",
+  "reset.remove_before": "Zerrenda horretatik kentzeko, ireki Waitron zerbitzari nagusiko",
+  "reset.servers_link": "Waitron zerbitzariak orria",
   "reset.remove_after":
-    "eta, zerbitzari honen errenkadako menuan, aukeratu «Kendu lokaletik» eta gero «Kendu zerrendatik» (azken hori bakarrik errenkadan «Kenduta» badio). Egin hori zerbitzari hau berriro lotu aurretik. Bestela, bereizten zaila den bigarren errenkada bat gehituko da edo, zerrenda beteta badago, lotura ukatuko da.",
+    "eta, Waitron zerbitzari honen errenkadako menuan, aukeratu «Kendu lokaletik» eta gero «Kendu zerrendatik» (azken hori bakarrik errenkadan «Kenduta» badio). Egin hori zerbitzari hau berriro lotu aurretik. Bestela, bereizten zaila den bigarren errenkada bat gehituko da edo, zerrenda beteta badago, lotura ukatuko da.",
   "reset.find_address":
-    "Zerbitzari nagusiko Zerbitzariak orrian, zerbitzari honen errenkadak helbide hau erakusten du:",
+    "Waitron zerbitzari nagusiko Zerbitzariak orrian, zerbitzari honen errenkadak helbide hau erakusten du:",
   "reset.back": "Atzera",
-  "reset.submit": "Berrezarri zerbitzari hau",
+  "reset.submit": "Berrezarri Waitron zerbitzari hau",
   "reset.busy": "Berrezartzen…",
   "reset.reload": "Kargatu berriro",
   "done.heading": "Konfigurazioa amaitu da",
@@ -41,39 +41,39 @@ export const finishEu: Record<keyof typeof finishEn, string> = {
   "done.heading_rebuilt": "Zure segurtasun-kopiatik berreraikita",
   "done.heading_restored": "Zure segurtasun-kopiatik leheneratuta",
   "done.restored_open":
-    "Baliteke zerbitzaria prest egotea dagoeneko. Ireki hemen. Baliteke nabigatzaileak berriz abisatzea. Irekitzen ez bada, saiatu berriro minutu batzuk barru.",
+    "Baliteke Waitron zerbitzaria prest egotea dagoeneko. Ireki hemen. Baliteke nabigatzaileak berriz abisatzea. Irekitzen ez bada, saiatu berriro minutu batzuk barru.",
   "done.restored_not_found":
-    "Orri honek oraindik ez du zerbitzaria aurkitzen. Ireki hemen. Irekitzen ez bada, egiaztatu piztuta eta sarera konektatuta dagoela.",
+    "Orri honek oraindik ez du Waitron zerbitzaria aurkitzen. Ireki hemen. Irekitzen ez bada, egiaztatu piztuta eta sarera konektatuta dagoela.",
   "done.new_tab": NEW_TAB_LINK_LABELS.eu,
   "done.restarting":
-    "Zerbitzaria berrabiarazten ari da. Orri honek zerbitzaria bilatzen jarraituko du eta, berriro erabilgarri dagoenean, kontrol-panela eta salmenta-puntua erakutsiko ditu. Eduki orria irekita.",
+    "Waitron zerbitzaria berrabiarazten ari da. Orri honek zerbitzaria bilatzen jarraituko du eta, berriro erabilgarri dagoenean, kontrol-panela eta salmenta-puntua erakutsiko ditu. Eduki orria irekita.",
   "provisioning.slow":
     "Ohi baino gehiago luzatzen ari da. Eduki orri hau irekita, egiaztatzen jarrai dezan.",
   "provisioning.attention":
-    "Zerbitzaria berriz martxan dago, baina oraindik ezin du salmentarik erregistratu. Eduki orri hau irekita.",
+    "Waitron zerbitzaria berriz martxan dago, baina oraindik ezin du salmentarik erregistratu. Eduki orri hau irekita.",
   "done.slow_restart":
     "Ohi baino gehiago luzatzen ari da. Segurtasun-kopia handi bat leheneratzeak hainbat minutu behar izan ditzake. Eduki orri hau irekita, egiaztatzen jarrai dezan.",
   "done.extended_restart":
-    "Zerbitzaria ez dago oraindik berriz martxan. Egiaztatu piztuta eta sarera konektatuta dagoela. Ondoren, ireki {address} fitxa berri batean. Orri honek egiaztatzen jarraituko du.",
+    "Waitron zerbitzaria ez dago oraindik berriz martxan. Egiaztatu piztuta eta sarera konektatuta dagoela. Ondoren, ireki {address} fitxa berri batean. Orri honek egiaztatzen jarraituko du.",
   "done.needs_attention":
-    "Zerbitzaria berriz martxan dago, baina oraindik ezin du salmentarik erregistratu. Orri honek egiaztatzen jarraituko du eta, ahal duenean, kontrol-panela eta salmenta-puntua erakutsiko ditu.",
-  "done.ready": "Zerbitzaria prest dago. Ireki hemen:",
-  "done.start_failed": "Zerbitzaria ez da abiarazi.",
-  "done.clock_needed": "Zerbitzariaren ordua berriro berretsi behar duzu.",
+    "Waitron zerbitzaria berriz martxan dago, baina oraindik ezin du salmentarik erregistratu. Orri honek egiaztatzen jarraituko du eta, ahal duenean, kontrol-panela eta salmenta-puntua erakutsiko ditu.",
+  "done.ready": "Waitron zerbitzaria prest dago. Ireki hemen:",
+  "done.start_failed": "Waitron zerbitzaria ez da abiarazi.",
+  "done.clock_needed": "Waitron zerbitzariaren ordua berriro berretsi behar duzu.",
   "done.waiting_for_clock":
-    "Zerbitzariaren ordua berriro berretsi behar duzu. Egiaztatu beheko bi orduak zuzenak direla eta sakatu «Berretsi ordua». Zerbitzariaren ordua okerra bada, sakatu «Gailu hau» gailu honen ordua ezartzeko.",
+    "Waitron zerbitzariaren ordua berriro berretsi behar duzu. Egiaztatu beheko bi orduak zuzenak direla eta sakatu «Berretsi ordua». Zerbitzariaren ordua okerra bada, sakatu «Gailu hau» gailu honen ordua ezartzeko.",
   "done.clock_confirmed":
-    "Ordua berretsi da. Orri honek adieraziko dizu zerbitzaria prest dagoenean.",
-  "done.clock.server_time": "Zerbitzariaren ordua:",
+    "Ordua berretsi da. Orri honek adieraziko dizu Waitron zerbitzaria prest dagoenean.",
+  "done.clock.server_time": "Waitron zerbitzariaren ordua:",
   "done.clock.device_time": "Gailu honen ordua:",
   "done.clock.confirm": "Berretsi ordua",
   "done.clock.this_device": "Gailu hau",
   "done.clock.on_box":
-    "Pantaila hau zerbitzarian bertan dago eta haren ordua ez da kontuan hartzen.",
-  "done.clock.set_refused": "Zerbitzariak ezin izan du erlojua gailu honetatik doitu.",
-  "done.clock.key_refused": "Zerbitzariak ez du onartu orri honek duen gako nagusia.",
+    "Pantaila hau Waitron zerbitzarian bertan dago eta haren ordua ez da kontuan hartzen.",
+  "done.clock.set_refused": "Waitron zerbitzariak ezin izan du erlojua gailu honetatik doitu.",
+  "done.clock.key_refused": "Waitron zerbitzariak ez du onartu orri honek duen gako nagusia.",
   "done.clock.unanswered":
-    "Orri honek ezin izan ditu bi orduak zerbitzaritik eskuratu. «Berretsi ordua» eta «Gailu hau» desgaituta daude. Orriak automatikoki egiaztatuko du berriro.",
+    "Orri honek ezin izan ditu bi orduak Waitron zerbitzaritik eskuratu. «Berretsi ordua» eta «Gailu hau» desgaituta daude. Orriak automatikoki egiaztatuko du berriro.",
   "done.link.till": "Salmenta-puntua",
   "done.link.dashboard": DASHBOARD_NAMES.eu,
   "done.link.server": "Waitron zerbitzaria",
@@ -82,9 +82,9 @@ export const finishEu: Record<keyof typeof finishEn, string> = {
   "done.devices.local":
     "https://waitron.local helbidean irekitako salmenta-puntuko gailuak eta lanpostuetako pantailak berez konektatuko dira berriro.",
   "done.devices.ip":
-    "IP helbide batean irekitakoak (adibidez, QR kode bat eskaneatuta) berriro ireki behar dira. Joan zerbitzari honetako {trust} helbidera, eskaneatu QR kodea eta konfiguratu berriro gailua.",
+    "IP helbide batean irekitakoak (adibidez, QR kode bat eskaneatuta) berriro ireki behar dira. Joan Waitron zerbitzari honetako {trust} helbidera, eskaneatu QR kodea eta konfiguratu berriro gailua.",
   "done.devices.print_agent":
-    "Zerbitzari honetako inprimatze-agentea berez konektatuko da berriro. Beste ordenagailu bateko agente bati IP helbide bat eman badiozu, aldatu zerbitzariaren helbidea ordenagailu horretako agentearen orrian, 9110 atakan.",
+    "Waitron zerbitzari honetako inprimatze-agentea berez konektatuko da berriro. Beste ordenagailu bateko agente bati IP helbide bat eman badiozu, aldatu zerbitzariaren helbidea ordenagailu horretako agentearen orrian, 9110 atakan.",
   "done.pack.replace":
     "Erabili {email} helbideko kontuaren pasahitza gako nagusi eta berreskuratze-pakete berriak sortzeko.",
   "done.pack.make": "Sortu berreskuratze-paketea",
@@ -94,7 +94,7 @@ export const finishEu: Record<keyof typeof finishEn, string> = {
   "done.pack.permission": "Ez duzu berreskuratze-paketea sortzeko baimenik.",
   "done.pack.heading": "Berreskuratze-paketea",
   "done.pack.lead":
-    "Deskargatu, inprimatu edo kopiatu gako nagusia eta gorde leku seguru batean, zerbitzari honetatik urrun.",
+    "Deskargatu, inprimatu edo kopiatu gako nagusia eta gorde leku seguru batean, Waitron zerbitzari honetatik urrun.",
   "done.pack.warning": "Oraingo hau da gako nagusia erakutsiko den aldi bakarra.",
   "done.pack.key_name": "Gako nagusia · {name}",
   "done.pack.download": "Deskargatu",
@@ -104,33 +104,35 @@ export const finishEu: Record<keyof typeof finishEn, string> = {
   "done.pack.copy_failed": "Ezin izan da kopiatu.",
   "done.pack.print_failed": "Nabigatzaileak inprimatzea blokeatu du.",
   "done.pack.continue": "Jarraitu",
-  "done.joining.heading": "Zerbitzari hau lotzen ari da",
-  "done.joined.heading": "Zerbitzari hau lotu da",
+  "done.joining.heading": "Waitron zerbitzari hau lotzen ari da",
+  "done.joined.heading": "Waitron zerbitzari hau lotu da",
   "done.joining.status": "Lotzen. Minutu batzuk behar izan ditzake.",
-  "done.joining.copy_waiting": "Lotzen. Zerbitzari nagusiak jatetxearen datuen kopia bidali zain.",
+  "done.joining.copy_waiting":
+    "Lotzen. Waitron zerbitzari nagusiak jatetxearen datuen kopia bidali zain.",
   "done.joining.copy_restoring":
-    "Lotzen. Jatetxearen datuak zerbitzari nagusitik kopiatzen. Zerbitzari nagusiak saltzen jarraitzen du.",
-  "done.joining.copy_ready": "Lotzen. Kopia osatu da eta zerbitzari hau berrabiarazten ari da.",
-  "done.joining.ended_heading": "Zerbitzari nagusiak zerbitzari hau kendu du",
+    "Lotzen. Jatetxearen datuak Waitron zerbitzari nagusitik kopiatzen. Zerbitzari nagusiak saltzen jarraitzen du.",
+  "done.joining.copy_ready":
+    "Lotzen. Kopia osatu da eta Waitron zerbitzari hau berrabiarazten ari da.",
+  "done.joining.ended_heading": "Waitron zerbitzari nagusiak zerbitzari hau kendu du",
   "done.joining.ended_status":
-    "Norbaitek «Kendu lokaletik» aukeratu du zerbitzari nagusian jatetxearen datuen lehen kopia iritsi aurretik. Zerbitzari honek itxaroteari utzi dio eta ez da ordezko zerbitzari bihurtuko.",
-  "done.joining.ended_help": "Ireki Zerbitzariak orria zerbitzari nagusian.",
+    "Norbaitek «Kendu lokaletik» aukeratu du Waitron zerbitzari nagusian jatetxearen datuen lehen kopia iritsi aurretik. Zerbitzari honek itxaroteari utzi dio eta ez da ordezko zerbitzari bihurtuko.",
+  "done.joining.ended_help": "Ireki Waitron zerbitzariak orria zerbitzari nagusian.",
   "done.joining.lost_before":
-    "Orri honek ezin du jada zerbitzari honekin konektatu. Lotzeko berrabiarazi ondoren gertatu ohi da hori. Orduan jatetxearen segurtasun-ziurtagiria erabiltzen du, eta nabigatzaile honek ez du onartu. Ireki zerbitzari nagusiko",
-  "done.joining.lost_link": "Zerbitzariak orria",
-  "done.joining.lost_after": "zerbitzari honen egoera ikusteko, zerrendan badago.",
+    "Orri honek ezin du jada Waitron zerbitzari honekin konektatu. Lotzeko berrabiarazi ondoren gertatu ohi da hori. Orduan jatetxearen segurtasun-ziurtagiria erabiltzen du, eta nabigatzaile honek ez du onartu. Ireki zerbitzari nagusiko",
+  "done.joining.lost_link": "Waitron zerbitzariak orria",
+  "done.joining.lost_after": "Waitron zerbitzari honen egoera ikusteko, zerrendan badago.",
   "done.task.done": "Eginda",
   "done.task.in_progress": "Abian",
   "done.task.ended": "Amaituta",
   "done.task.to_do": "Egiteko",
   "done.task.join": "Lotu jatetxeari",
-  "done.task.label": "Inprimatu zerbitzari honen QR kodea",
+  "done.task.label": "Inprimatu Waitron zerbitzari honen QR kodea",
   "done.task.label_why":
-    "Inprimatu QR kodea eta itsatsi zerbitzari honetan. Zerbitzari nagusiak huts egiten badu, eskaneatu QR kodea lokalaren sarera konektatutako salmenta-puntuko terminal edo telefono batekin, ordezko zerbitzari hau zerbitzari nagusi bihurtzeko.",
+    "Inprimatu QR kodea eta itsatsi Waitron zerbitzari honetan. Zerbitzari nagusiak huts egiten badu, eskaneatu QR kodea lokalaren sarera konektatutako salmenta-puntuko terminal edo telefono batekin, ordezko zerbitzari hau zerbitzari nagusi bihurtzeko.",
   "done.label.why":
-    "Inprimatu QR kodea eta itsatsi zerbitzari honetan. Jatetxeko zerbitzari bakoitzak berea du. Nagusiak huts egiten badu, eskaneatu ordezko zerbitzari baten QR kodea lokalaren sarera konektatutako salmenta-puntuko terminal edo telefono batekin, ordezko horretara aldatzeko.",
+    "Inprimatu QR kodea eta itsatsi Waitron zerbitzari honetan. Jatetxeko zerbitzari bakoitzak berea du. Nagusiak huts egiten badu, eskaneatu ordezko zerbitzari baten QR kodea lokalaren sarera konektatutako salmenta-puntuko terminal edo telefono batekin, ordezko horretara aldatzeko.",
   "done.label.print": "Inprimatu QR kodea",
   "done.label.words":
-    "Zerbitzari nagusiak huts egiten badu, eskaneatu hau lokalaren sarera konektatutako edozein salmenta-puntuko terminal edo telefonorekin",
-  "done.label.qr_alt": "Zerbitzari honetara aldatzeko orria irekitzen duen QR kodea",
+    "Waitron zerbitzari nagusiak huts egiten badu, eskaneatu hau lokalaren sarera konektatutako edozein salmenta-puntuko terminal edo telefonorekin",
+  "done.label.qr_alt": "Waitron zerbitzari honetara aldatzeko orria irekitzen duen QR kodea",
 };

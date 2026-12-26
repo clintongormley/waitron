@@ -59,9 +59,9 @@ export const promotionWords = {
     },
     "eu-ES": {
       secondClockDo:
-        "Ireki orri hau lokaleko sareko salmenta-puntuko terminal batean edo mugikor batean, hasi saioa eta sakatu «Saiatu berriro», edo utzi zerbitzariari erlojua Internet bidez doitzen.",
+        "Ireki orri hau lokaleko sareko salmenta-puntuko terminal batean edo mugikor batean, hasi saioa eta sakatu «Saiatu berriro», edo utzi Waitron zerbitzariari erlojua Internet bidez doitzen.",
       secondClockEnds:
-        "Zerbitzariak erlojua Internet bidez doitzen duenean, orriak berez jarraituko du irekita badago.",
+        "Waitron zerbitzariak erlojua Internet bidez doitzen duenean, orriak berez jarraituko du irekita badago.",
     },
     "ca-ES": emergencyWaitCa,
     "ca-ES-valencia": { ...emergencyWaitCa, ...emergencyWaitValencia },
@@ -84,7 +84,7 @@ export const promotionWords = {
     },
     "eu-ES": {
       secondClockDo:
-        "Utzi zerbitzariari erlojua Internet bidez doitzen edo ireki eskualdatze-orri hau beste mugikor edo ordenagailu eramangarri batean.",
+        "Utzi Waitron zerbitzariari erlojua Internet bidez doitzen edo ireki eskualdatze-orri hau beste mugikor edo ordenagailu eramangarri batean.",
       secondClockEnds: "Utzi orri hau irekita edo jarraitu beste gailuan.",
     },
     "ca-ES": controlledWaitCa,
@@ -250,18 +250,18 @@ export const emergencyClockWords = {
   },
   "eu-ES": {
     clockHeading: "Egiaztatu ordua",
-    whyWait: "Zerbitzariaren ordua berretsi zain gaude lokala ireki aurretik.",
+    whyWait: "Waitron zerbitzariaren ordua berretsi zain gaude lokala ireki aurretik.",
     whySecondClock:
-      "Lokala hemen ireki aurretik, zerbitzariak Internet bidez egiaztatzen du ordua edo zuk berresten duzu gailu honen orduarekin.",
+      "Lokala hemen ireki aurretik, Waitron zerbitzariak Internet bidez egiaztatzen du ordua edo zuk berresten duzu gailu honen orduarekin.",
     minuteTaken:
-      "Zerbitzariak pixka bat itxaron behar du lokala ireki aurretik. Atzerako kontaketa amaitzean jarraituko du.",
+      "Waitron zerbitzariak pixka bat itxaron behar du lokala ireki aurretik. Atzerako kontaketa amaitzean jarraituko du.",
     newCodeIn: "Hasteko falta den denbora",
     whichCorrect: internetCheckEu + " Zein gailuk du ordu zuzena?",
     confirmWhy:
       internetCheckEu + " Egiaztatu bi orduak zuzenak direla eta sakatu «Berretsi ordua».",
-    serverTime: "Zerbitzari hau",
+    serverTime: "Waitron zerbitzari hau",
     thisDevice: "Zure gailua",
-    theServer: "Zerbitzariaren ordua zuzena da",
+    theServer: "Waitron zerbitzariaren ordua zuzena da",
     deviceCorrect: "Zure gailuaren ordua zuzena da",
     bothWrong: clockWaitEu.bothWrong,
     correctDevice: "Zuzendu gailu honen ordua eta sakatu «Egiaztatu berriro».",
@@ -269,14 +269,14 @@ export const emergencyClockWords = {
     deviceFailed: clockWaitEu.deviceFailed,
     deviceSynchronised: clockWaitEu.deviceSynchronised,
     deviceLater:
-      "Zerbitzariaren ordua ez da aldatu. Gailu honen ordua lokalean erabilitako ordu bat baino lehenagokoa da eta ziurrenik oker dago.",
+      "Waitron zerbitzariaren ordua ez da aldatu. Gailu honen ordua lokalean erabilitako ordu bat baino lehenagokoa da eta ziurrenik oker dago.",
     laterAfterSet:
-      "Ezin da lokala ireki. Zerbitzariaren oraingo ordua lokalean erabilitako ordu bat baino lehenagokoa da. Ziurrenik gailu honen ordua oker dago.",
+      "Ezin da lokala ireki. Waitron zerbitzariaren oraingo ordua lokalean erabilitako ordu bat baino lehenagokoa da. Ziurrenik gailu honen ordua oker dago.",
     later:
-      "Oraindik ezin da lokala ireki. Zerbitzariaren ordua lokalean erabilitako ordu bat baino lehenagokoa da.",
+      "Oraindik ezin da lokala ireki. Waitron zerbitzariaren ordua lokalean erabilitako ordu bat baino lehenagokoa da.",
     inUse: "Waitronen akats baten ondorioz ezin da lokala ireki.",
     staleTwice:
-      "Bi saiakeratan jarraian denbora gehiegi igaro da zerbitzariaren ordua egiaztatzetik lokala abiarazi arte. Lokala oraindik ez da ireki.",
+      "Bi saiakeratan jarraian denbora gehiegi igaro da Waitron zerbitzariaren ordua egiaztatzetik lokala abiarazi arte. Lokala oraindik ez da ireki.",
     zoneNote: (zone) =>
       "Zure gailuaren ordu-eremua: " + zone + ". Bi orduak lokaleko ordu-eremuan ageri dira.",
   },
@@ -429,16 +429,16 @@ export const recoveryHourStrings = {
     ...clockWaitEu,
     ...recoveryVenue(checkVenueEu),
     ...recoveryClock(emergencyClockWords["eu-ES"]),
-    whyWait: "Zerbitzariaren ordua berretsi zain.",
+    whyWait: "Waitron zerbitzariaren ordua berretsi zain.",
     minuteTaken:
       "Minutu hau erabilita dago. Waitron berriro saiatuko da atzerako kontaketa amaitzean.",
     newCodeIn: "Berriro saiatzeko falta den denbora",
     rangeBlocked: "Data Waitronek onartzen duen tartetik kanpo dago.",
-    restoreInUse: "Waitronek ezin izan du zerbitzari hau leheneratu. Waitronen akatsa da.",
-    promotionHeading: "Ireki lokala zerbitzari honetan",
+    restoreInUse: "Waitronek ezin izan du Waitron zerbitzari hau leheneratu. Waitronen akatsa da.",
+    promotionHeading: "Ireki lokala Waitron zerbitzari honetan",
     promotionCredentials: "Helbide elektronikoa, pasahitza edo kodea okerra da.",
     promotionConnection:
-      "Eragiketa honek konexio zifratua behar du zerbitzariaren orritik bertatik.",
+      "Eragiketa honek konexio zifratua behar du Waitron zerbitzariaren orritik bertatik.",
     promotionThrottled: "Saioa hasteko saiakera gehiegi egin dira.",
     promotionPermission: "Kontu honek ezin du lokala eskualdatu.",
     promotionClock: "Orduaren egiaztapena iraungi da.",
@@ -505,7 +505,7 @@ export const restoreWaitWords = {
     continuesIn: "La restauración empieza sola en",
   }),
   "eu-ES": restoreWait({
-    whyWait: "Zerbitzariak pixka bat itxaron behar du faktura-zenbaki berriak sortzeko.",
+    whyWait: "Waitron zerbitzariak pixka bat itxaron behar du faktura-zenbaki berriak sortzeko.",
     continuesIn: "Leheneratzea berez hasteko falta den denbora",
   }),
   "gl-ES": restoreWait({

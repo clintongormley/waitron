@@ -11,7 +11,7 @@ export const handoverEu: Record<keyof typeof handoverEn, string> = {
   "handover.check_failed":
     "Kopiaren egiaztapenak huts egin du. Waitron zerbitzari honek ez du lokalaren ardura hartu. Automatikoki saiatuko da berriro.",
   "handover.check_help":
-    "Egiaztapenek huts egiten jarraitzen badute, irakurri nola aldatu ordezko zerbitzarira",
+    "Egiaztapenek huts egiten jarraitzen badute, irakurri nola aldatu ordezko Waitron zerbitzarira",
   "handover.space":
     "Azken saiakeran ez zegoen nahikoa leku Waitron zerbitzari honetan. Orri honek automatikoki egiaztatuko du berriro.",
   "handover.source": "Azken saiakeran ezin izan da eskualdatzearen urrats hau osatu.",
@@ -32,7 +32,7 @@ export const handoverEu: Record<keyof typeof handoverEn, string> = {
   "handover.required": "Bete eremu hau.",
   "handover.email_invalid": "Idatzi baliozko helbide elektroniko bat.",
   "handover.zone": "Beheko orduak lokalaren ordu-eremukoak dira.",
-  "handover.emergency.sign_in_heading": "Hasi saioa zerbitzariz aldatzeko",
+  "handover.emergency.sign_in_heading": "Hasi saioa Waitron zerbitzariz aldatzeko",
   "handover.emergency.sign_in": "Administratzaile batek hasi behar du saioa.",
   "handover.emergency.change_email": "Aldatu",
   "handover.emergency.change_email_label": "Aldatu helbide elektronikoa",
@@ -46,14 +46,14 @@ export const handoverEu: Record<keyof typeof handoverEn, string> = {
   "handover.emergency.passkey_again":
     "Berriro egiaztatu behar da sarbide-gakoarekin hasitako saioa.",
   "handover.emergency.passkey_lapsed":
-    "Ordezko zerbitzarian sarbide-gakoarekin hasi duzun saioa iraungi da.",
+    "Ordezko Waitron zerbitzarian sarbide-gakoarekin hasi duzun saioa iraungi da.",
   "handover.emergency.held_passkey_refused":
-    "Ordezko zerbitzari honen kopiak ez du zure sarbide-gakoa onartu.",
-  "handover.emergency.copy": "Ordezko zerbitzari honetan gordetako kopia",
+    "Ordezko Waitron zerbitzari honen kopiak ez du zure sarbide-gakoa onartu.",
+  "handover.emergency.copy": "Ordezko Waitron zerbitzari honetan gordetako kopia",
   "handover.emergency.selected_backup": "Hautatutako segurtasun-kopia",
   "handover.emergency.followed": "Waitron zerbitzari nagusiaren azken kopia",
   "handover.emergency.still_catching_up":
-    "Baliteke luze jotzea. Jarraitu itxaroten, erabili ordezko zerbitzari honetako kopia edo aukeratu segurtasun-kopia bat.",
+    "Baliteke luze jotzea. Jarraitu itxaroten, erabili ordezko Waitron zerbitzari honetako kopia edo aukeratu segurtasun-kopia bat.",
   "handover.emergency.followed_restarting":
     "Kopia eguneratua ezartzen. Eduki orri hau zabalik Waitron zerbitzaria berrabiarazi arte.",
   "handover.emergency.followed_not_admitted":
@@ -62,16 +62,16 @@ export const handoverEu: Record<keyof typeof handoverEn, string> = {
     "Waitron zerbitzari nagusiaren azken kopiak ordezko honek darabilena baino software berriagoa behar du.",
   "handover.emergency.followed_failed":
     "Waitron zerbitzari nagusiaren azken kopiak ez ditu ordezko honen egiaztapenak gainditu.",
-  "handover.emergency.use_held": "Erabili ordezko zerbitzari honetako kopia",
+  "handover.emergency.use_held": "Erabili ordezko Waitron zerbitzari honetako kopia",
   "handover.emergency.held_waiting":
-    "Ordezko zerbitzari hau berrabiarazten ari da. Eduki orri hau zabalik.",
+    "Ordezko Waitron zerbitzari hau berrabiarazten ari da. Eduki orri hau zabalik.",
   "handover.emergency.held_joined":
-    "Ordezko zerbitzari hau gehitu zeneko kopia da ({joined}). Ez du datu berriagorik.",
+    "Ordezko Waitron zerbitzari hau gehitu zeneko kopia da ({joined}). Ez du datu berriagorik.",
   "handover.emergency.held_undated":
-    "Ordezko zerbitzari hau gehitu zeneko kopia da. Ez du datu berriagorik.",
-  "handover.emergency.spare_joined": "Ordezko zerbitzari hau gehitu zen eguna: {joined}.",
+    "Ordezko Waitron zerbitzari hau gehitu zeneko kopia da. Ez du datu berriagorik.",
+  "handover.emergency.spare_joined": "Ordezko Waitron zerbitzari hau gehitu zen eguna: {joined}.",
   "handover.emergency.backup_intro":
-    "Konektatu segurtasun-kopia duen USB memoria edo diskoa ordezko zerbitzari honetara eta aukeratu fitxategia. Ordezkoaren kopia ordeztuko du eta zerbitzaria berrabiaraziko da aurrera egin aurretik.",
+    "Konektatu segurtasun-kopia duen USB memoria edo diskoa ordezko Waitron zerbitzari honetara eta aukeratu fitxategia. Ordezkoaren kopia ordeztuko du eta zerbitzaria berrabiaraziko da aurrera egin aurretik.",
   "handover.emergency.use_backup": "Erabili kopia hau",
   "handover.emergency.choose_another_file": "Aukeratu beste fitxategi bat",
   "handover.emergency.backup_needs_master_key":
@@ -79,7 +79,7 @@ export const handoverEu: Record<keyof typeof handoverEn, string> = {
   "handover.emergency.backup_restarting":
     "Hautatutako segurtasun-kopia ezartzen. Eduki orri hau zabalik Waitron zerbitzaria berrabiarazi arte.",
   "handover.emergency.backup_too_old":
-    "Kopia honek ez du ordezko zerbitzari hau onartzen oraingo zerbitzari nagusiarekin.",
+    "Kopia honek ez du ordezko Waitron zerbitzari hau onartzen oraingo zerbitzari nagusiarekin.",
   "handover.emergency.backup_invalid": "Ezin izan da segurtasun-kopia ireki.",
   "handover.emergency.copy_changed": "Kopia aldatu egin da irakurtzen ari zinela.",
   "handover.emergency.latest_activity": "Kopia honetako azken salmenta edo eskaera",
@@ -89,7 +89,7 @@ export const handoverEu: Record<keyof typeof handoverEn, string> = {
   "handover.emergency.noParallelRecovery":
     "Une honetan beste inor ez da ari lokala Waitron zerbitzari nagusi berri batera aldatzen.",
   "handover.emergency.missingTailAccepted": "Onartzen dut azken jarduera falta daitekeela.",
-  "handover.emergency.reason": "Zergatik aldatuko duzu zerbitzaria?",
+  "handover.emergency.reason": "Zergatik aldatuko duzu Waitron zerbitzaria?",
   "handover.emergency.reason_long": "Erabili gehienez 500 karaktere.",
   "handover.emergency.continue": "Jarraitu",
   "handover.emergency.declare": "Aldatu Waitron zerbitzari honetara",
@@ -115,11 +115,11 @@ export const handoverEu: Record<keyof typeof handoverEn, string> = {
   "handover.emergency.failed": "Eragiketak huts egin du, saiatu berriro.",
   "handover.emergency.checking_heading": "Waitron zerbitzari nagusia egiaztatzen",
   "handover.emergency.spare_intro":
-    "Hau lokalaren ordezko zerbitzaria da. Lokalaren kopia gordetzen du eta zerbitzari nagusiaren lekua har dezake hark huts egiten badu.",
+    "Hau lokalaren ordezko Waitron zerbitzaria da. Lokalaren kopia gordetzen du eta zerbitzari nagusiaren lekua har dezake hark huts egiten badu.",
   "handover.emergency.main_checking": "Waitron zerbitzari nagusiak erantzuten duen egiaztatzen…",
   "handover.emergency.main_answering": "Waitron zerbitzari nagusiak erantzuten du",
   "handover.emergency.main_answering_body":
-    "Gailu honi erantzun dio. Ez dago zerbitzariz aldatu beharrik. Sakatu «Atzera» eta jarraitu lanean.",
+    "Gailu honi erantzun dio. Ez dago Waitron zerbitzariz aldatu beharrik. Sakatu «Atzera» eta jarraitu lanean.",
   "handover.emergency.still_move": "Hala ere, lokala Waitron zerbitzari honetara aldatu behar dut",
   "handover.emergency.still_move_body":
     "Ireki Waitron zerbitzari nagusiko Zerbitzariak orria lokala eskualdatzeko. Matxuratuta badago, itzali eta egiaztatu berriro.",
@@ -128,13 +128,13 @@ export const handoverEu: Record<keyof typeof handoverEn, string> = {
   "handover.emergency.silent_heading": "Waitron zerbitzari nagusiak ez du erantzuten",
   "handover.emergency.silent_for": "{duration} darama erantzun gabe.",
   "handover.emergency.silent_copy":
-    "Ordezko zerbitzari honek lokalaren kopia gordetzen du eta aurreko zerbitzariaren lekua har dezake.",
+    "Ordezko Waitron zerbitzari honek lokalaren kopia gordetzen du eta aurreko zerbitzariaren lekua har dezake.",
   "handover.emergency.before_heading": "Aldatu aurretik",
   "handover.emergency.before_body":
     "Egiaztatu Waitron zerbitzari nagusia entxufatuta dagoela eta sareko kablea konektatuta dagoela. Berriro martxan jartzen bada, erabili berriz zerbitzari nagusi gisa.",
   "handover.emergency.what_heading": "Zer dakar aldaketak?",
   "handover.emergency.what_body":
-    "Ordezko zerbitzari hau izango da nagusi berria. Itzali aurreko zerbitzari nagusia aldaketa egin aurretik. Ezin da atzera egin.",
+    "Ordezko Waitron zerbitzari hau izango da nagusi berria. Itzali aurreko zerbitzari nagusia aldaketa egin aurretik. Ezin da atzera egin.",
   "handover.emergency.start": "Hasi aldaketa",
   "handover.emergency.preparing_heading": "Lokala prestatzen",
   "handover.emergency.step_follow":
@@ -148,7 +148,7 @@ export const handoverEu: Record<keyof typeof handoverEn, string> = {
   "handover.emergency.keep_open":
     "Eduki orri hau zabalik. Baliteke Waitron zerbitzaria berrabiaraztea. Orriak berez jarraituko du.",
   "handover.emergency.ready_heading": "Aldatzeko prest",
-  "handover.emergency.switching_heading": "Ordezko zerbitzari hau nagusi bihurtzen ari da",
+  "handover.emergency.switching_heading": "Ordezko Waitron zerbitzari hau nagusi bihurtzen ari da",
   "handover.emergency.switching_body":
     "Aldaketa erregistratu da, baina ez da amaitu. Hasi saioa amaitzeko.",
   "handover.emergency.switching_to": "Waitron zerbitzari honetara aldatzen",
@@ -167,6 +167,6 @@ export const handoverEu: Record<keyof typeof handoverEn, string> = {
   "handover.emergency.done_afterwards":
     "Ondoren, aukeratu «{action}» kontrol-paneleko orri honetan: {page}.",
   "handover.emergency.done_action": "Ezabatu eta kendu",
-  "handover.emergency.done_servers": "Zerbitzariak orria",
+  "handover.emergency.done_servers": "Waitron zerbitzariak orria",
   "handover.emergency.open_till": "Ireki salmenta-puntua",
 };

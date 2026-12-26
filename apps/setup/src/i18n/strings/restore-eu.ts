@@ -28,7 +28,8 @@ export const restoreEu: Record<keyof typeof restoreEn, string> = {
     "Waitron zerbitzari honetan kopiako kartak, langileak, ezarpenak eta salmentak jarriko dira. Hemen dagoen guztia ordeztuko da.",
   "restore.review.newer":
     "Martxan dagoen beste ezein Waitron zerbitzarik ez du salmenta berriagorik.",
-  "restore.review.newer_why": "Baliteke ordezko zerbitzari batek izatea. Galdu egingo lirateke.",
+  "restore.review.newer_why":
+    "Baliteke ordezko Waitron zerbitzari batek izatea. Galdu egingo lirateke.",
   "restore.review.newer_missing":
     "Berretsi martxan dagoen beste ezein Waitron zerbitzarik ez duela salmenta berriagorik.",
   "restore.review.off": "Aurreko Waitron zerbitzaria eta ordezko guztiak itzalita daude.",
@@ -64,7 +65,7 @@ export const restoreEu: Record<keyof typeof restoreEn, string> = {
   "restore.drive.none_found":
     "Ez da segurtasun-kopiarik aurkitu Waitron zerbitzari honetara konektatutako USB memorietan edo diskoetan.",
   "restore.drive.none_found_spare":
-    "Ez da segurtasun-kopiarik aurkitu ordezko zerbitzari honetara konektatutako USB memorietan edo diskoetan.",
+    "Ez da segurtasun-kopiarik aurkitu ordezko Waitron zerbitzari honetara konektatutako USB memorietan edo diskoetan.",
   "restore.drive.busy": "Waitron zerbitzari hau beste eskaera bat artatzen ari da.",
   "restore.drive.unavailable": "Waitron zerbitzari honek ezin ditu USB unitateak irakurri.",
   "restore.drive.failed": "Waitron zerbitzariak ezin izan ditu USB unitateak irakurri.",

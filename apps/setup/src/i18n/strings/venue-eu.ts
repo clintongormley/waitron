@@ -7,14 +7,14 @@ export const venueEu: Record<keyof typeof venueEn, string> = {
   "email.cloud_checking":
     "Langileentzako Cloud posta egiaztatzen… Orain jarraituz gero, zure posta-zerbitzaria erabiliko da.",
   "email.cloud_expired": "Cloud zerbitzuko saioa jada ez dago erabilgarri hemen.",
-  "email.cloud_failed": "Zerbitzariak ezin izan du langileentzako Cloud posta egiaztatu.",
+  "email.cloud_failed": "Waitron zerbitzariak ezin izan du langileentzako Cloud posta egiaztatu.",
   "email.cloud_imported": "Konfigurazioa inportatzean ezin da langileentzako Cloud posta erabili.",
-  "email.cloud_not_configured": "Zerbitzari honetan ezin da saioa hasi Cloud zerbitzuan.",
+  "email.cloud_not_configured": "Waitron zerbitzari honetan ezin da saioa hasi Cloud zerbitzuan.",
   "email.cloud_signed_out":
     "Hasi saioa Waitron Cloud zerbitzuak langileei mezuak bidal diezazkiekeen ikusteko, edo konfiguratu zure posta-zerbitzaria behean. Cloud zerbitzuan saioa hasteko urratsak lokalaren datuetara eramango zaitu berriro.",
   "email.cloud_unavailable": "Langileentzako Cloud posta ez dago erabilgarri konfigurazio honetan.",
   "email.cloud_wrong_address":
-    "Ezin da hemen erabili {address} helbideko zerbitzariaren Cloud saioa.",
+    "Ezin da hemen erabili {address} helbideko Waitron zerbitzariaren Cloud saioa.",
   "email.cloud_retry": "Saiatu berriro",
   "email.cloud_sign_in": "Hasi saioa Waitron Cloud zerbitzuan",
   "email.cloud_staff_email": "Bidali langileentzako mezuak Waitron Cloud bidez",
@@ -152,7 +152,7 @@ export const venueEu: Record<keyof typeof venueEn, string> = {
   "venue.next": "Hurrengoa",
   "review.error_reports": "Bidali errore-txostenak automatikoki Waitron Cloud zerbitzura",
   "review.error_reports_detail":
-    "Lagundu Waitron hobetzen errore-kodeak, jatorriak, Waitronen bertsioa, orduak eta kopuruak bidalita. Txostenak zerbitzari honek Cloud zerbitzuan duen erregistroari lotuta daude. Aukera hau Cloud zerbitzuetan alda dezakezu.",
+    "Lagundu Waitron hobetzen errore-kodeak, jatorriak, Waitronen bertsioa, orduak eta kopuruak bidalita. Txostenak Waitron zerbitzari honek Cloud zerbitzuan duen erregistroari lotuta daude. Aukera hau Cloud zerbitzuetan alda dezakezu.",
   "review.error_reports_example": "Txostenaren adibidea",
   "review.error_reports_no_example": "Ez dago txostenaren adibiderik Waitronen bertsio honetarako.",
   "review.heading": "Berrikusi eta konfiguratu",
@@ -183,10 +183,10 @@ export const venueEu: Record<keyof typeof venueEn, string> = {
   "review.aeat_certificate":
     "Ziurtagiri honekin ezin dira {taxId} IFZri dagozkion erregistroak aurkeztu.",
   "review.aeat_incorrect_id": "AEATen arabera, {taxId} IFZ ez da zuzena.",
-  "review.aeat_unreachable": "Zerbitzaria ezin izan da AEATekin harremanetan jarri.",
+  "review.aeat_unreachable": "Waitron zerbitzaria ezin izan da AEATekin harremanetan jarri.",
   "review.aeat_unreadable": "Ezin izan da AEATen erantzuna irakurri.",
   "review.aeat_reply": "AEATen erantzuna",
-  "review.provision": "Konfiguratu zerbitzari hau",
+  "review.provision": "Konfiguratu Waitron zerbitzari hau",
   "cert.heading": "AEATen ziurtagiria",
   "cert.before_venue":
     "Waitronek ziurtagiria erabiltzen du zure IFZ eta sozietatearen izena betetzeko, eskuragarri badaude.",
@@ -195,7 +195,7 @@ export const venueEu: Record<keyof typeof venueEn, string> = {
   "cert.file_label": "Ziurtagiriaren fitxategia (.pfx edo .p12)",
   "cert.file_help_label": "Ziurtagiriaren fitxategiari buruzko laguntza",
   "cert.file_help":
-    "Aukeratu esportatutako sinadura-ziurtagiria, gako pribatua barne, zerbitzari honek zerga-erregistroak sina ditzan.",
+    "Aukeratu esportatutako sinadura-ziurtagiria, gako pribatua barne, Waitron zerbitzari honek zerga-erregistroak sina ditzan.",
   "cert.file_required": "Aukeratu ziurtagiriaren fitxategia.",
   "cert.loaded": "Ziurtagiria kargatu da.",
   "cert.loaded_named": "Ziurtagiria kargatu da — {name}.",
@@ -208,18 +208,18 @@ export const venueEu: Record<keyof typeof venueEn, string> = {
   "cert.refusal.passphrase_wrong": "Ziurtagiriaren pasahitza ez da zuzena.",
   "cert.refusal.unreadable": "Aukeratu baliozko .pfx edo .p12 ziurtagiri-fitxategi bat.",
   "cert.refusal.too_large": "Fitxategi hau handiegia da ziurtagiria izateko.",
-  "cert.refusal.unavailable": "Zerbitzariak ezin izan du ziurtagiri hau egiaztatu.",
-  "cert.refusal.busy": "Zerbitzaria beste ziurtagiri bat egiaztatzen ari da.",
+  "cert.refusal.unavailable": "Waitron zerbitzariak ezin izan du ziurtagiri hau egiaztatu.",
+  "cert.refusal.busy": "Waitron zerbitzaria beste ziurtagiri bat egiaztatzen ari da.",
   "cert.checking": "Ziurtagiria egiaztatzen…",
   "venue.hint.certificate_tax_id": "IFZ hau zure ziurtagiritik dator.",
   "cert.refusal.setup_stopped": "Konfigurazioa gelditu da. Ez da fakturarik jaulki.",
   "cert.refusal.old_encryption":
-    "Zerbitzariak ezin izan du ziurtagiri-fitxategi hau ireki, zifratze zaharra erabiltzen baitu.",
+    "Waitron zerbitzariak ezin izan du ziurtagiri-fitxategi hau ireki, zifratze zaharra erabiltzen baitu.",
   "cert.refusal.no_private_key": "Ziurtagiri-fitxategi honek ez du gako pribatu erabilgarririk.",
   "cert.refusal.expired": "Ziurtagiri hau iraungi da.",
   "cert.refusal.invalid_tax_id": "Ziurtagiri honek baliozkoa ez den IFZ bat du.",
   "cert.refusal.not_yet_valid":
-    "Zerbitzariaren erlojuaren arabera, ziurtagiri honek oraindik ez du balio.",
+    "Waitron zerbitzariaren erlojuaren arabera, ziurtagiri honek oraindik ez du balio.",
   "cert.refusal.other_taxpayer":
     "Ziurtagiri hau {certificateTaxId} IFZri dagokio, baina lokalaren IFZ {taxId} da.",
   "cert.guide": "Ziurtagiriari buruzko laguntza",

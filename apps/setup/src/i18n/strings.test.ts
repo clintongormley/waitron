@@ -173,3 +173,8 @@ it("previews the Basque key field without changing the pack or declaration langu
     setLocale(previous);
   }
 });
+
+it("identifies the Waitron box in the Basque setup heading and reset action", () => {
+  expect(t("provisioning.heading", "eu-ES")).toBe("Waitron zerbitzari hau konfiguratzen");
+  expect(t("provisioning.reset", "eu-ES")).toBe("Berrezarri Waitron zerbitzari hau");
+});

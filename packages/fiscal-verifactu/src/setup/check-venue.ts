@@ -91,7 +91,7 @@ export const checkVenueEu: typeof checkVenueCa = {
   tryAgain: "Saiatu berriro",
   failed: "Eragiketak huts egin du, saiatu berriro.",
   chosen: "Faktura-serie hauek sortu ditugu:",
-  blocked: "Zerbitzariaren ordua Waitronen bertsio honen data baino lehenagokoa da.",
+  blocked: "Waitron zerbitzariaren ordua Waitronen bertsio honen data baino lehenagokoa da.",
   rangeBlocked:
     "Waitronek ezin du data honetarako faktura-serierik sortu, serie-kodeek hartzen duten tartetik kanpo dagoelako.",
 };
