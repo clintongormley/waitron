@@ -1139,6 +1139,8 @@ it.each([
   },
 );
 
+const basqueCalendar = dashboardPeriodsAndCalendar(VENUE_SERVICE_STRINGS["eu-ES"] ?? {});
+
 const topics: {
   name: string;
   english: Strings;
@@ -2406,7 +2408,7 @@ const topics: {
   {
     name: "Basque Dashboard service periods, hours and Calendar",
     english: dashboardPeriodsAndCalendar(VENUE_SERVICE_STRINGS.en),
-    base: dashboardPeriodsAndCalendar(VENUE_SERVICE_STRINGS["eu-ES"] ?? {}),
+    base: basqueCalendar,
   },
   {
     name: "Galician Dashboard Venue Service",
@@ -3544,8 +3546,9 @@ function dashboardPeriodsAndCalendar(strings: Strings): Strings {
   return Object.fromEntries(
     Object.entries(strings).filter(
       ([key]) =>
-        /^(period|calendar|hours|holidays|paint|special|season|year|month|week|day)\./.test(key) ||
-        key === "opening.staff_menus",
+        /^(period|calendar|hours|holidays|paint|painter|special|season|year|month|week|day)\./.test(
+          key,
+        ) || key === "opening.staff_menus",
     ),
   );
 }
@@ -4391,9 +4394,11 @@ function checkWords(english: Strings, localized: Strings, slots?: RegExp): void 
       const keycaps = /\{[^}]+\}/g;
       expect(source.match(keycaps)?.join("")).toBe("{Tab}{Enter}{←}{→}{↑}{↓}{Shift}{↑}{↓}{Delete}");
       expect(text.match(keycaps)?.join("")).toBe(
-        localized === VENUE_SERVICE_STRINGS["gl-ES"]
-          ? "{Tab}{Intro}{←}{→}{↑}{↓}{Maiús}{↑}{↓}{Supr}"
-          : "{Tab}{Intro}{←}{→}{↑}{↓}{Maj}{↑}{↓}{Supr}",
+        localized === basqueCalendar
+          ? "{Tab}{Intro}{←}{→}{↑}{↓}{Maius}{↑}{↓}{Supr}"
+          : localized === VENUE_SERVICE_STRINGS["gl-ES"]
+            ? "{Tab}{Intro}{←}{→}{↑}{↓}{Maiús}{↑}{↓}{Supr}"
+            : "{Tab}{Intro}{←}{→}{↑}{↓}{Maj}{↑}{↓}{Supr}",
       );
     } else {
       expect(placeholders(text, slots), `${key} placeholders`).toEqual(placeholders(source, slots));

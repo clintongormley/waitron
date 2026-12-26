@@ -4719,6 +4719,45 @@ const eu = {
   "paint.copy_crosses_start":
     "{date} · Kopiatutako ordutegia ez dator bat negozio-egunaren hasierarekin.",
   "paint.clear": "Garbitu",
+  "painter.week": "{season} · Ohiko astea",
+  "painter.special_day": "{name} · Egun berezia ({dates})",
+  "painter.special_day_undated": "{name} · Egun berezia",
+  "painter.department_closed": "{department} egun osoan itxita",
+  "painter.week_shows":
+    "{from} – {to} · Astero ordutegi honetan irekita, egun berezietan izan ezik.",
+  "painter.week_covers": "{from} – {to} · Aldaketek aste guztiei eragiten diete ({owners}).",
+  "painter.previous_season": "Aurreko sasoia",
+  "painter.next_season": "Hurrengo sasoia",
+  "painter.department": "Saila",
+  "painter.zone": "Eremua",
+  "painter.zone_same": "«{department}» sailaren ordutegi bera",
+  "painter.zone_own": "bere ordutegia",
+  "painter.zone_opens": "irekiera: {time}",
+  "painter.zone_closes": "itxiera: {time}",
+  "painter.zone_hint":
+    "Eremua sailarekin batera irekitzen da. Margotu «{closed}» eremua lehenago ixten edo geroago irekitzen den tarteetan.",
+  "painter.zone_shorter":
+    "«{zone}» eremuaren ordutegia «{department}» sailarena baino laburragoa soilik izan daiteke.",
+  "painter.paint": "Margotu:",
+  "painter.new_period": "Gehitu zerbitzu-tartea",
+  "painter.edit_period": "Editatu {name}",
+  "painter.hint": "Arrastatu bloke baten gainean hura ordezteko",
+  "painter.keyboard_keys":
+    "Teklatua: {Tab} egun batera joateko, {Intro} orduak gehitzeko, {←}{→}{↑}{↓} bloke batetik bestera joateko, {Maius} + {↑}{↓} amaiera mugitzeko eta {Supr} ezabatzeko.",
+  "painter.help": "Laguntza: ordutegia margotzea",
+  "painter.guide": "Ordutegien gida",
+  "painter.explain":
+    "Aukeratu zerbitzu-tartea eta arrastatu beherantz egunaren gainean ordutegia margotzeko. Arrastatu bloke baten gainean hura ordezteko. Margotu «Itxita» orduak kentzeko.",
+  "painter.zone_explain":
+    "Sailaren ordutegia lausotuta ageri da. Hautatu «Itxita» eta arrastatu beherantz egunaren zati bat ixteko.",
+  "painter.add_and_paint": "Gehitu eta margotu horrekin",
+  "painter.removed_one": "«{names}» kendu da eta haren aldaketak baztertu dira.",
+  "painter.removed_many": "Hauek kendu dira eta haien aldaketak baztertu dira: {names}.",
+  "painter.inactive_one": "«{names}» jada ez dago aktibo eta haren aldaketak baztertu dira.",
+  "painter.inactive_many": "Hauek jada ez daude aktibo eta haien aldaketak baztertu dira: {names}.",
+  "painter.refused_in": "{name}: {message}",
+  "painter.refused_on": "{name}, {day}: {message}",
+  "painter.close": "Itxi",
   "hours.clock_change_conflict":
     "{range} ez dator bat negozio-egunaren hasiera berriarekin ({when} unetik aurrera). {reason}.",
   "hours.conflict.range": "Tarteak hasiera berria zeharkatzen du",
