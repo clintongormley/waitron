@@ -15,7 +15,6 @@ export const venueEu: Record<keyof typeof venueEn, string> = {
   "email.cloud_unavailable": "Langileentzako Cloud posta ez dago erabilgarri konfigurazio honetan.",
   "email.cloud_wrong_address":
     "Ezin da hemen erabili {address} helbideko Waitron zerbitzariaren Cloud saioa.",
-  "email.cloud_retry": "Saiatu berriro",
   "email.cloud_sign_in": "Hasi saioa Waitron Cloud zerbitzuan",
   "email.cloud_staff_email": "Bidali langileentzako mezuak Waitron Cloud bidez",
   "email.cloud_staff_email_detail":

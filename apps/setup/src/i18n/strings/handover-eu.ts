@@ -2,7 +2,6 @@ import type { handoverEn } from "./handover.js";
 
 export const handoverEu: Record<keyof typeof handoverEn, string> = {
   "handover.heading": "Eskualdatu lokala",
-  "handover.loading": "Eskualdatzearen egoera irakurtzen…",
   "handover.copy":
     "Waitron zerbitzari nagusitik azken kopia eskuratzen. Eduki bi zerbitzariak konektatuta. Salmentek etenda jarraituko dute berria prest egon arte.",
   "handover.read_failed": "Ezin izan da eskualdatzearen egoera irakurri.",

@@ -134,7 +134,7 @@ describe("the uploaded backup file in the list", () => {
   ])("is listed and chosen when the USB drives %s", async (_, drives, refusal) => {
     const list = await mount(DATED, { list: drives });
     expect(list.checked()).toEqual([true]);
-    expect(list.text("refusal")).toBe(refusal);
+    expect(list.find("refusal")?.querySelector("[role=alert]")?.textContent).toBe(refusal);
     expect(list.text("none-found")).toBeUndefined();
   });
 
@@ -144,7 +144,7 @@ describe("the uploaded backup file in the list", () => {
     expect(list.checked()).toEqual([false, true]);
   });
 
-  const failed = "Request unsuccessful, please try again.";
+  const failed = "Backup files could not be loaded.";
   it.each([
     ["is still there", async () => DATED, [], undefined],
     [
@@ -155,13 +155,14 @@ describe("the uploaded backup file in the list", () => {
     ],
     ["is gone", async () => null, [{ file: undefined }], undefined],
     ["is not told, so stays chosen", () => Promise.reject({}), [], failed],
+    ["cannot reach the box", () => Promise.reject(new TypeError()), [], "Can't reach the box."],
   ])("looks again at a chosen file that %s", async (_, held, changes, refusal) => {
     const list = await mount(DATED);
     list.uploads.held.mockImplementation(held);
     list.changes.length = 0;
     await list.lookAgain();
     expect(list.changes).toEqual(changes.map((change) => ({ automatic: false, ...change })));
-    expect(list.text("refusal")).toBe(refusal);
+    expect(list.find("refusal")?.querySelector("[role=alert]")?.textContent).toBe(refusal);
   });
 
   it.each([

@@ -222,6 +222,33 @@ it.each(["management_session.expired", "management_session.required"])(
   },
 );
 
+it("names Cloud during a slow first read", async () => {
+  await import("./emergency-start-screen.js");
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const { el } = await mountWidget<LitElement & { transport: typeof fetch }>(
+    "setup-emergency-start-screen",
+    { transport: () => new Promise(() => {}) },
+  );
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(el.shadowRoot!.textContent).toContain("Still waiting for Waitron Cloud…");
+});
+
+it("retries a failed session read without submitting the sign-in form", async () => {
+  const { el, requests } = await mount("server.internal");
+  const panel = el.shadowRoot!.querySelector("[data-first-read-failed]")!;
+  expect(panel.textContent).toContain("This page could not check whether you are signed in.");
+  expect(
+    panel.compareDocumentPosition(el.shadowRoot!.querySelector("[name=email]")!) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  await fill(el, "email", "nora@example.org");
+  el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+  await expect
+    .poll(() => requests.map((r) => r.path))
+    .toEqual(["/locked-api/context", "/locked-api/session", "/locked-api/session"]);
+  expect(requests[2]!.init?.method).toBeUndefined();
+});
+
 it("retries a failed initial read and loads only the emergency entry", async () => {
   const app = document.createElement("div");
   app.id = "app";
@@ -236,9 +263,9 @@ it("retries a failed initial read and loads only the emergency entry", async () 
     await import("../emergency-main.js");
     const el = app.querySelector<LitElement>("setup-emergency-start-screen")!;
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.textContent).toContain("Request unsuccessful, please try again."),
+      expect(el.shadowRoot!.textContent).toContain("This copy could not be loaded."),
     );
-    el.shadowRoot!.querySelector<HTMLElement>("wt-button")!.click();
+    el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
     await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[name=email]")).not.toBeNull());
     await fill(el, "email", "nora");
     await click(el, "sign-in");
@@ -260,8 +287,10 @@ it("shows the source contact and reason after retrying an unavailable status rea
     .mockReturnValueOnce(Response.json({ error: { code: "cloud.unavailable" } }, { status: 503 }))
     .mockReturnValueOnce(Response.json({ sourceLastHeardAt: contact, reason: "source_recent" }));
   const { el } = await mount("management_session.required", true, status);
-  await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Check again"));
-  await click(el, "check-status");
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("[data-first-read-retry]")).not.toBeNull(),
+  );
+  el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
   await vi.waitFor(() => {
     const time = el.shadowRoot!.querySelector("[data-source-contact]");
     expect(time?.getAttribute("datetime")).toBe(contact);

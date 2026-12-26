@@ -14,7 +14,6 @@ export const venueEn = {
   "email.cloud_unavailable": "Cloud staff email is unavailable for this setup.",
   "email.cloud_wrong_address":
     "Cloud sign-in for the box at {address} cannot be used at this address.",
-  "email.cloud_retry": "Try again",
   "email.cloud_sign_in": "Sign in to Waitron Cloud",
   "email.cloud_staff_email": "Send staff email through Waitron Cloud",
   "email.cloud_staff_email_detail":
@@ -278,7 +277,6 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
     "El correo del personal en Cloud no está disponible durante esta configuración.",
   "email.cloud_wrong_address":
     "El inicio de sesión en Cloud del servidor en {address} no se puede usar en esta dirección.",
-  "email.cloud_retry": "Volver a intentar",
   "email.cloud_sign_in": "Iniciar sesión en Waitron Cloud",
   "email.cloud_staff_email": "Enviar el correo del personal a través de Waitron Cloud",
   "email.cloud_staff_email_detail":
@@ -545,7 +543,6 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
     "El correu del personal a Cloud no està disponible durant la configuració.",
   "email.cloud_wrong_address":
     "L’inici de sessió a Cloud del servidor a {address} no es pot fer servir en aquesta adreça.",
-  "email.cloud_retry": "Torna-ho a provar",
   "email.cloud_sign_in": "Inicia sessió a Waitron Cloud",
   "email.cloud_staff_email": "Envia el correu del personal a través de Waitron Cloud",
   "email.cloud_staff_email_detail":

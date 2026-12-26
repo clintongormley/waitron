@@ -68,7 +68,6 @@ export const restoreEu: Record<keyof typeof restoreEn, string> = {
   "restore.upload.not_backup": "Fitxategia ez da Waitronen segurtasun-kopia bat.",
   "restore.upload.no_space": "Waitron zerbitzariak ez du nahikoa leku libre fitxategi honetarako.",
   "restore.upload.in_progress": "Waitron zerbitzaria dagoeneko fitxategi bat jasotzen ari da.",
-  "restore.drive.looking": "Segurtasun-kopien fitxategiak bilatzen…",
   "restore.drive.none_found":
     "Ez da segurtasun-kopiarik aurkitu Waitron zerbitzari honetara konektatutako USB memorietan edo diskoetan.",
   "restore.drive.none_found_spare":
@@ -76,6 +75,7 @@ export const restoreEu: Record<keyof typeof restoreEn, string> = {
   "restore.drive.busy": "Waitron zerbitzari hau beste eskaera bat artatzen ari da.",
   "restore.drive.unavailable": "Waitron zerbitzari honek ezin ditu USB unitateak irakurri.",
   "restore.drive.failed": "Waitron zerbitzariak ezin izan ditu USB unitateak irakurri.",
+  "restore.drive.load_failed": "Ezin izan dira babeskopia-fitxategiak kargatu.",
   "restore.drive.list_failed": "Eragiketak huts egin du, saiatu berriro.",
   "restore.master_key_missing": "Idatzi gako nagusia.",
   "restore.before": "Leheneratu aurretik",

@@ -28,6 +28,9 @@ export const startEn = {
   "emergency.permission": "Your role does not allow you to start the venue on another machine.",
   "emergency.expired": "Your sign-in has expired. Nothing was started.",
   "emergency.throttled": "Too many sign-in attempts.",
+  "emergency.copy_failed": "This copy could not be loaded.",
+  "emergency.session_failed": "This page could not check whether you are signed in.",
+  "emergency.waiting": "Still waiting for Waitron Cloud…",
   "emergency.unavailable": "Request unsuccessful, please try again.",
   "emergency.account": "Sign in to the owner’s Cloud account",
   "emergency.not_started":
@@ -36,8 +39,6 @@ export const startEn = {
   "emergency.stops": "This copy stops by",
   "emergency.sign_out": "Sign out",
   "emergency.required": "Enter this value.",
-  "emergency.loading": "Reading this copy…",
-  "emergency.retry": "Try again",
   "emergency.source_contact": "Cloud last heard from the old box at",
   "emergency.source_contact_unknown": "Cloud does not know when it last heard from the old box.",
   "emergency.status_unavailable": "Cloud status is unavailable.",
@@ -85,7 +86,6 @@ export const startEn = {
     "This box could not get a copy from the main box that checks out, so nothing was installed.",
   "connect.confirm.bundle_fetch_failed":
     "This box got no usable answer from the main box to its Join.",
-  "connect.reading": "Checking this box's join…",
   "connect.waiting.open_link": "Open the Servers page on the main box",
   "connect.waiting.open_after": " and choose Check beside this box's request.",
   "connect.waiting.lead": "Does the main box show this code?",
@@ -243,6 +243,9 @@ export const startEs: Record<keyof typeof startEn, string> = {
   "emergency.permission": "Tu rol no permite iniciar el local en otro servidor.",
   "emergency.expired": "Tu sesión ha caducado. No se ha iniciado nada.",
   "emergency.throttled": "Demasiados intentos de acceso.",
+  "emergency.copy_failed": "No se pudo cargar esta copia.",
+  "emergency.session_failed": "Esta página no pudo comprobar si ya has iniciado sesión.",
+  "emergency.waiting": "Esperando a Waitron Cloud…",
   "emergency.unavailable": "No se pudo completar la solicitud. Inténtalo de nuevo.",
   "emergency.account": "Entrar en la cuenta del propietario en Cloud",
   "emergency.not_started":
@@ -251,8 +254,6 @@ export const startEs: Record<keyof typeof startEn, string> = {
   "emergency.stops": "Esta copia se detiene como máximo el",
   "emergency.sign_out": "Cerrar sesión",
   "emergency.required": "Introduce este valor.",
-  "emergency.loading": "Leyendo esta copia…",
-  "emergency.retry": "Volver a intentar",
   "emergency.source_contact": "Último contacto de Cloud con el servidor anterior:",
   "emergency.source_contact_unknown": "Se desconoce el último contacto con el servidor anterior.",
   "emergency.status_unavailable": "No se pudo consultar el estado en Cloud.",
@@ -302,7 +303,6 @@ export const startEs: Record<keyof typeof startEn, string> = {
     "Este servidor no ha podido obtener del servidor principal una copia que supere la comprobación, así que no se ha instalado nada.",
   "connect.confirm.bundle_fetch_failed":
     "Este servidor no ha recibido una respuesta útil del servidor principal a su Unirse.",
-  "connect.reading": "Comprobando la unión de este servidor…",
   "connect.waiting.open_link": "Abre la página Servidores del servidor principal",
   "connect.waiting.open_after": " y elige Comprobar junto a la solicitud de este servidor.",
   "connect.waiting.lead": "¿El servidor principal muestra este código?",
@@ -466,6 +466,9 @@ export const startCa: Record<keyof typeof startEn, string> = {
   "emergency.permission": "El teu rol no et permet iniciar el local en un altre servidor.",
   "emergency.expired": "La sessió ha caducat. No s’ha iniciat res.",
   "emergency.throttled": "Hi ha hagut massa intents d’inici de sessió.",
+  "emergency.copy_failed": "No s’ha pogut carregar aquesta còpia.",
+  "emergency.session_failed": "Aquesta pàgina no ha pogut comprovar si ja has iniciat la sessió.",
+  "emergency.waiting": "Esperant Waitron Cloud…",
   "emergency.unavailable": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
   "emergency.account": "Inicia sessió al compte del propietari al Cloud",
   "emergency.not_started":
@@ -474,8 +477,6 @@ export const startCa: Record<keyof typeof startEn, string> = {
   "emergency.stops": "Data i hora límit de funcionament de la còpia:",
   "emergency.sign_out": "Tanca la sessió",
   "emergency.required": "El camp és obligatori.",
-  "emergency.loading": "S’està llegint la còpia…",
-  "emergency.retry": "Torna-ho a provar",
   "emergency.source_contact": "Últim contacte del Cloud amb el servidor anterior:",
   "emergency.source_contact_unknown":
     "El Cloud no sap quan va ser l’últim contacte amb el servidor anterior.",
@@ -527,7 +528,6 @@ export const startCa: Record<keyof typeof startEn, string> = {
     "El servidor de reserva no ha pogut obtenir una còpia vàlida del servidor principal. No s’ha instal·lat res.",
   "connect.confirm.bundle_fetch_failed":
     "El servidor de reserva no ha rebut una resposta vàlida del servidor principal a la sol·licitud d’incorporació.",
-  "connect.reading": "S’està comprovant la incorporació del servidor de reserva…",
   "connect.waiting.open_link": "Obre la pàgina Servidors del servidor principal",
   "connect.waiting.open_after":
     " i tria Comprova al costat de la sol·licitud del servidor de reserva.",
@@ -669,6 +669,8 @@ export const startCa: Record<keyof typeof startEn, string> = {
 };
 
 export const startValencia = {
+  "emergency.copy_failed": "No s’ha pogut carregar esta còpia.",
+  "emergency.session_failed": "Esta pàgina no ha pogut comprovar si ja has iniciat la sessió.",
   "cloud_sign_in.copy":
     "Inicia sessió o crea un compte per connectar el servidor quan guardes el local.",
   "admin.cloud_expired": "El servidor ja no conserva les credencials d’administració.",

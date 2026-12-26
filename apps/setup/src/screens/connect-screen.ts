@@ -1,3 +1,4 @@
+import { insideCardStyles, readStyles, loadingRead } from "../widgets/read-state.js";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { groupedJoinCode } from "@waitron/shared";
@@ -155,7 +156,10 @@ const isJoinNotApproved = ({ code, params }: Refusal) =>
  */
 @customElement("setup-connect-screen")
 export class SetupConnectScreen extends LitElement {
+  readonly #loading = loadingRead(this, () => this.view.state === "reading");
   static override styles = [
+    readStyles,
+    insideCardStyles,
     baseStyles,
     pageTitleStyles,
     helpLinkStyles,
@@ -628,7 +632,7 @@ export class SetupConnectScreen extends LitElement {
       <h1>${t("connect.heading")}</h1>
       ${
         view === "reading"
-          ? html`<p data-test="reading" role="status">${t("connect.reading")}</p>`
+          ? this.#loading.render("reading")
           : view === "address"
             ? this.#address()
             : html`<p data-test="state" role="status">${this.#stateWords()}</p>

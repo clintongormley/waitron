@@ -2,7 +2,6 @@ import type { handoverEn } from "./handover.js";
 
 export const handoverGl: Record<keyof typeof handoverEn, string> = {
   "handover.heading": "Traspasa o local",
-  "handover.loading": "Consultando o progreso do traspaso…",
   "handover.copy":
     "Obtendo a copia máis recente do servidor principal. Mantén os dous servidores conectados. As vendas seguirán detidas ata que o novo servidor estea listo.",
   "handover.read_failed": "Non se puido consultar o progreso do traspaso.",

@@ -293,11 +293,16 @@ it("removes the clock entry and the secrets when the administrator's email chang
   expect(requests.some((row) => row.path.endsWith("/activate"))).toBe(false);
 });
 it("starts the venue once, showing that it is starting, when the series report ready again", async () => {
-  const { el, requests, release } = await mount({ holdActivation: true });
+  const { el, requests, release, fetcher } = await mount({ holdActivation: true });
   await select(el);
   await continueOn(el);
   await vi.waitFor(() => expect(activations(requests)).toHaveLength(1));
   expect(q(el, '[role="status"]').textContent).toBe("Starting the venue on this box…");
+  fetcher.mockRejectedValueOnce(new TypeError());
+  await vi.waitFor(() => expect(q(el, "[data-first-read-failed]")).not.toBeNull(), {
+    timeout: 4000,
+  });
+  expect(q(el, "[data-first-read-retry]")).toBeNull();
   for (const name of ["handover-email", "handover-password", "handover-code"])
     expect(q<HTMLElement & { disabled: boolean }>(el, `[name="${name}"]`).disabled).toBe(true);
   expect(q(el, "wt-form-actions wt-button")).toBeNull();

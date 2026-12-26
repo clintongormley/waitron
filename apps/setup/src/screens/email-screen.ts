@@ -1,3 +1,4 @@
+import { waitingRead, readStyles, loadingRead, failedRead } from "../widgets/read-state.js";
 import { guidePageHref } from "@waitron/ui/src/guide-page-href.js";
 import { linkAddress } from "@waitron/ui/src/passkey-sign-in.js";
 import { LitElement, html, css, nothing, type TemplateResult } from "lit";
@@ -40,11 +41,14 @@ const cloudStaffEmailMessage = {
   unavailable: "email.cloud_unavailable",
   "wrong-address": "email.cloud_wrong_address",
 } as const;
-export type CloudStaffEmailCheck = CloudStaffEmailStatus | keyof typeof cloudStaffEmailMessage;
+export type CloudStaffEmailCheck =
+  "unreachable" | CloudStaffEmailStatus | keyof typeof cloudStaffEmailMessage;
 
 @customElement("setup-email-screen")
 export class SetupEmailScreen extends LitElement {
+  readonly #loading = loadingRead(this, () => this.cloudStaffEmailCheck === "checking");
   static override styles = [
+    readStyles,
     baseStyles,
     pageTitleStyles,
     fieldStyles,
@@ -54,6 +58,13 @@ export class SetupEmailScreen extends LitElement {
     css`
       :host {
         display: block;
+      }
+      .email-check {
+        margin-block-end: var(--wt-space-2);
+      }
+      .email-check,
+      .email-check wt-placeholder {
+        block-size: var(--wt-tap-min);
       }
       .cloud-choice {
         display: flex;
@@ -318,29 +329,39 @@ export class SetupEmailScreen extends LitElement {
         tabindex="-1"
         data-test="cloud-staff-email-status"
       >
-        ${cloudCheck && cloudCheck !== "available" ? html`<p class="cloud-detail">${linkAddress(format(cloudStaffEmailMessage[cloudCheck], signIn), signIn)}</p>` : nothing}
+        ${
+          cloudCheck === "checking"
+            ? html`<div class="email-check">
+                  ${this.#loading.view === "quiet" ? nothing : html`<wt-placeholder></wt-placeholder>`}
+                </div>
+                ${waitingRead(this.#loading)}
+                <p class="cloud-detail">${t(cloudStaffEmailMessage.checking)}</p>`
+            : cloudCheck === "failed" || cloudCheck === "unreachable"
+              ? failedRead(
+                  t("email.cloud_failed"),
+                  () => {
+                    this.shadowRoot?.getElementById("cloud-email-status")?.focus();
+                    this.retryCloudStaffEmail?.();
+                  },
+                  cloudCheck === "unreachable",
+                )
+              : cloudCheck && cloudCheck !== "available"
+                ? html`<p class="cloud-detail">
+                    ${linkAddress(format(cloudStaffEmailMessage[cloudCheck], signIn), signIn)}
+                  </p>`
+                : nothing
+        }
       </div>
       ${
-        cloudCheck === "failed"
+        cloudCheck === "expired" || cloudCheck === "signed-out"
           ? html`<wt-button
               class="cloud-detail"
               variant="secondary"
-              data-test="retry-cloud-staff-email"
-              @click=${() => {
-                this.shadowRoot?.getElementById("cloud-email-status")?.focus();
-                this.retryCloudStaffEmail?.();
-              }}
-              >${t("email.cloud_retry")}</wt-button
+              data-test="sign-in-cloud-staff-email"
+              @click=${() => dispatchSetupGoto(this, "cloud-sign-in")}
+              >${t("email.cloud_sign_in")}</wt-button
             >`
-          : cloudCheck === "expired" || cloudCheck === "signed-out"
-            ? html`<wt-button
-                class="cloud-detail"
-                variant="secondary"
-                data-test="sign-in-cloud-staff-email"
-                @click=${() => dispatchSetupGoto(this, "cloud-sign-in")}
-                >${t("email.cloud_sign_in")}</wt-button
-              >`
-            : nothing
+          : nothing
       }
       ${
         cloudCheck === "available"

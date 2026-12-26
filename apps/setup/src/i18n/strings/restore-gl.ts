@@ -56,7 +56,6 @@ export const restoreGl: Record<keyof typeof restoreEn, string> = {
     "A lista amosa os ficheiros de copia de seguridade das memorias USB ou discos conectados a este servidor, e o ficheiro que subas. Escolle a copia do servidor que estás recuperando. Se a copia está no almacenamento fóra do servidor, descarga antes o ficheiro. Un ficheiro de máis de 4\u00a0GB necesita unha memoria USB.",
   "restore.backup_file_missing": "Escolle un ficheiro de copia de seguridade.",
   "restore.drive.look_again": "Busca de novo",
-  "restore.drive.looking": "Buscando ficheiros de copia…",
   "restore.drive.none_found":
     "Non se atopou ningún ficheiro de copia nas memorias USB ou discos conectados a este servidor.",
   "restore.drive.none_found_spare":
@@ -64,6 +63,7 @@ export const restoreGl: Record<keyof typeof restoreEn, string> = {
   "restore.drive.busy": "Este servidor está atendendo outra petición.",
   "restore.drive.unavailable": "Este servidor non pode ler unidades USB.",
   "restore.drive.failed": "O servidor non puido ler as memorias USB.",
+  "restore.drive.load_failed": "Non se puideron cargar os ficheiros de copia.",
   "restore.drive.list_failed": "Non se puido completar a solicitude. Téntao de novo.",
   "restore.upload.action": "Sube un ficheiro",
   "restore.upload.sending": "Subindo… {sent} de {total}. Non peches esta páxina.",

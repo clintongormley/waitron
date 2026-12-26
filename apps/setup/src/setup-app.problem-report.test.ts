@@ -53,7 +53,7 @@ it.each(["pending", "refused", "offline"])(
               }
             ).errorMessage,
         )
-        .toBe("Request unsuccessful, please try again.");
+        .toBe("This page could not check the setup status.");
     if (state === "offline")
       await expect.poll(() => app.shadowRoot!.querySelector("setup-mode-screen")).not.toBeNull();
     if (state === "offline") vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);

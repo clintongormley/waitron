@@ -1,3 +1,4 @@
+import { insideCardStyles, readStyles, loadingRead, failedRead } from "../widgets/read-state.js";
 import { guidePageHref } from "@waitron/ui/src/guide-page-href.js";
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -133,7 +134,13 @@ type Unlock = "prompt" | "ask" | "none";
 
 @customElement("setup-handover-screen")
 export class SetupHandoverScreen extends LitElement {
+  readonly #loading = loadingRead(
+    this,
+    () => !!this.operationId && !this.status && !this.readFailed,
+  );
   static override styles = [
+    readStyles,
+    insideCardStyles,
     baseStyles,
     autofillUsernameStyles,
     pageTitleStyles,
@@ -378,7 +385,7 @@ export class SetupHandoverScreen extends LitElement {
     return !this.copyPreview || this.signInOpen || (this.attempted && !this.#valid());
   }
   @state() private status?: HandoverStatus;
-  @state() private readFailed = false;
+  @state() private readFailed?: "unreachable" | "failed";
   @state() private restarting = false;
   /** How the clock step confirmed the time for the start that was sent, kept once the step is gone. */
   @state() private timeConfirmedBy?: "internet" | "person";
@@ -507,14 +514,14 @@ export class SetupHandoverScreen extends LitElement {
     if (this.#autofillWaiting) cancelPasskeyAuthentication();
     this.#autofillWaiting = false;
   }
-  #restartPolling(): void {
+  #restartPolling(): Promise<void> | undefined {
     this.#controller?.abort();
     this.#pollRetry.stop();
     this.#copyRetry.stop();
     clearTimeout(this.#heldTimer);
     const controller = new AbortController();
     this.#controller = controller;
-    if (this.operationId) void this.#poll(controller);
+    if (this.operationId) return this.#poll(controller);
     else if (this.backupRestarting || this.followRestarting) void this.#waitForPlaced(controller);
   }
   override disconnectedCallback(): void {
@@ -564,10 +571,10 @@ export class SetupHandoverScreen extends LitElement {
         this.password = this.code = "";
         this.attempted = false;
       }
-      this.readFailed = false;
-    } catch {
+      this.readFailed = undefined;
+    } catch (error) {
       if (controller.signal.aborted) return;
-      this.readFailed = true;
+      this.readFailed = error instanceof TypeError ? "unreachable" : "failed";
     }
     if (!controller.signal.aborted && !activated(this.status) && !closed(this.status)) {
       this.#pollRetry.schedule(() => void this.#poll(controller));
@@ -1085,9 +1092,10 @@ export class SetupHandoverScreen extends LitElement {
         this.password = this.code = "";
         this.attempted = false;
       }
-      this.readFailed = false;
-    } catch {
-      if (!controller?.signal.aborted) this.readFailed = true;
+      this.readFailed = undefined;
+    } catch (error) {
+      if (!controller?.signal.aborted)
+        this.readFailed = error instanceof TypeError ? "unreachable" : "failed";
     }
     if (!controller?.signal.aborted) this.#restartPolling();
   }
@@ -2081,7 +2089,8 @@ export class SetupHandoverScreen extends LitElement {
       (status?.role === "destination" && status.copyPlaced && status.scenario === "controlled")
     )
       return this.#fields();
-    return html`<p role="status">${t(status ? "handover.copy" : "handover.loading")}</p>`;
+    if (!status) return this.readFailed ? nothing : this.#loading.render();
+    return html`<p role="status">${t("handover.copy")}</p>`;
   }
   override willUpdate(): void {
     if (this.entry) this.entry.locale = currentLocale();
@@ -2105,7 +2114,15 @@ export class SetupHandoverScreen extends LitElement {
       ${this.#content()}
       ${status?.waitingReason ? html`<p role="status">${t(status.waitingReason === "storage.disk_full" || status.waitingReason === "handover.no_room_to_place" ? "handover.space" : status.waitingReason === "handover.source_unreachable" ? "handover.source" : status.waitingReason === "handover.copy_check_failed" ? "handover.check_failed" : "handover.wait")}</p>` : nothing}
       ${status?.waitingReason === "handover.copy_check_failed" ? html`<p><a href=${guidePageHref({ page: "servers", section: "emergency" }, currentLocale())}>${t("handover.check_help")}</a></p>` : nothing}
-      ${this.readFailed && !this.restarting ? html`<p role="status">${t("handover.read_failed")}</p>` : nothing}
+      ${
+        this.readFailed && !this.restarting
+          ? failedRead(
+              t("handover.read_failed"),
+              this.busy ? undefined : () => this.#restartPolling(),
+              this.readFailed === "unreachable",
+            )
+          : nothing
+      }
     </main>`;
   }
 }

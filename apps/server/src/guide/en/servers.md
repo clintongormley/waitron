@@ -534,4 +534,4 @@ Have the master key (in the recovery pack), your Waitron password and an authent
 
 When emergency start in Cloud is available, the recovery pack's first page also carries a QR code for the Cloud address, with the address printed under it. Keep the pack locked away off the box. If **Backups** says a pack has no Waitron Cloud QR code, [print a new pack](backups.md#recovery-pack) before you need it. **Print the recovery pack** on the Cloud card opens **Backups**.
 
-On the locked copy, sign in with your Waitron email, password and authenticator code, or choose **Use a recovery code**. After signing in, check your name, the copy’s stop time and when Cloud last heard from the old box. If Cloud status is unavailable, choose **Check again**. This page does not yet offer the declaration or start the venue.
+On the locked copy, sign in with your Waitron email, password and authenticator code, or choose **Use a recovery code**. After signing in, check your name, the copy’s stop time and when Cloud last heard from the old box. If Cloud status is unavailable, choose **Try again**. This page does not yet offer the declaration or start the venue.

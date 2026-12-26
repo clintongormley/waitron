@@ -1,5 +1,5 @@
 import { afterEach, expect, it } from "vitest";
-import type { WtAddressLookup } from "@waitron/ui";
+import { applyTokens, type WtAddressLookup } from "@waitron/ui";
 import { userEvent } from "vitest/browser";
 import { venue, wizardApi } from "../test/first-setup-browser.js";
 import { es } from "./i18n/strings.js";
@@ -399,7 +399,10 @@ async function openCloudEmailStep(
   const checkbox = () =>
     emailRoot().querySelector<HTMLInputElement>('input[name="cloud-staff-email"]');
   const status = () =>
-    emailRoot().querySelector("[data-test=cloud-staff-email-status]")?.textContent?.trim() ?? "";
+    (
+      emailRoot().querySelector("#cloud-email-status [data-first-read-failed] [role=alert]") ??
+      emailRoot().querySelector("[data-test=cloud-staff-email-status]")
+    )?.textContent?.trim() ?? "";
   const button = (name: string, step = "email") =>
     screen(step)!
       .shadowRoot!.querySelector(`[data-test=${name}]`)!
@@ -431,6 +434,13 @@ it("omits a previously saved mail server from the next Cloud-only Provision requ
   expect(provision()).not.toHaveProperty("email");
 });
 
+it("identifies a lost box during the email check", async () => {
+  const { screen } = await openCloudEmailStep(() => Promise.reject(new TypeError()));
+  await expect
+    .poll(() => screen("email")!.shadowRoot!.querySelector("[data-stage=unreachable]"))
+    .not.toBeNull();
+});
+
 it("shows a pending Cloud email check and retries a failed answer independently of address lookup", async () => {
   let complete!: (response: Response) => void;
   const firstCheck = new Promise<Response>((resolve) => {
@@ -438,12 +448,21 @@ it("shows a pending Cloud email check and retries a failed answer independently 
   });
   let next = firstCheck;
   const { screen, checkbox, status, button } = await openCloudEmailStep(() => next);
-  await expect.poll(status).toContain("Checking Cloud staff email");
+  const root = screen("email")!.shadowRoot!;
+  await expect.poll(() => root.querySelector("#cloud-email-status wt-placeholder")).not.toBeNull();
+  expect(root.querySelectorAll("#cloud-email-status wt-placeholder")).toHaveLength(1);
+  applyTokens(app!);
+  const shape = root.querySelector("#cloud-email-status wt-placeholder")!;
+  const sentence = root.querySelector("#cloud-email-status .cloud-detail")!;
+  expect(sentence.getBoundingClientRect().top - shape.getBoundingClientRect().bottom).toBe(8);
+  expect(status()).toContain(
+    "Checking Cloud staff email… If you continue now, setup uses your mail server.",
+  );
   expect(checkbox()).toBeNull();
   complete(Response.json({}));
   await expect.poll(status).toBe("The box could not check Cloud staff email.");
   next = Promise.resolve(Response.json({ status: "available" }));
-  button("retry-cloud-staff-email").focus();
+  root.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
   await userEvent.keyboard("{Enter}");
   expect(screen("email")!.shadowRoot!.activeElement).toBe(
     screen("email")!.shadowRoot!.querySelector("[data-test=cloud-staff-email-status]"),

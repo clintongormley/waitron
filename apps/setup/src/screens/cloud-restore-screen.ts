@@ -1,3 +1,5 @@
+import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
+import { insideCardStyles, loadingRead, readStyles, failedRead } from "../widgets/read-state.js";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
@@ -44,6 +46,8 @@ export interface CloudRestoreRetry extends CloudRestoreConfirmation {
 @customElement("setup-cloud-restore-screen")
 export class SetupCloudRestoreScreen extends LitElement {
   static override styles = [
+    readStyles,
+    insideCardStyles,
     baseStyles,
     pageTitleStyles,
     fieldStyles,
@@ -79,6 +83,12 @@ export class SetupCloudRestoreScreen extends LitElement {
   @property({ attribute: false }) boxAddress?: string;
   @property({ attribute: false }) view?: CloudRecoveryView;
   @property({ attribute: false }) retryConfirmation?: CloudRestoreRetry;
+  @property({ type: Boolean }) unreachable = false;
+  get #loadingCopies() {
+    return this.busy && !!this.retryRead && !this.view?.points?.length && !this.view?.point;
+  }
+  readonly #loading = loadingRead(this, () => this.#loadingCopies);
+  @property({ attribute: false }) retryRead?: () => Promise<void>;
   @property() errorMessage?: string;
   /** A new value means a new refusal: it shows `errorMessage` again after the person pressed it away. A language change rewords `errorMessage` without changing this. */
   @property({ attribute: false }) refusal?: unknown;
@@ -378,8 +388,8 @@ export class SetupCloudRestoreScreen extends LitElement {
                           )}
                         </ul>
                       </fieldset>`
-                    : choices
-                      ? html`<p>${t("cloud_restore.no_checked_copies")}</p>`
+                    : choices && !this.retryRead
+                      ? emptyReadMessage(t("cloud_restore.no_checked_copies"))
                       : nothing
                 }
                 ${
@@ -418,7 +428,8 @@ export class SetupCloudRestoreScreen extends LitElement {
                 }
               `
       }
-      <wt-form-actions .error=${bottom}
+      ${this.#loadingCopies ? this.#loading.render() : this.retryRead && this.#shownRefusal ? failedRead(this.#shownRefusal, this.retryRead, this.unreachable) : nothing}
+      <wt-form-actions .error=${this.retryRead && this.#shownRefusal ? "" : bottom}
         ><wt-button
           slot="cancel"
           variant="ghost"

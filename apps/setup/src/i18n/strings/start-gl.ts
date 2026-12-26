@@ -28,6 +28,9 @@ export const startGl: Record<keyof typeof startEn, string> = {
   "emergency.permission": "O teu rol non permite iniciar o local noutro servidor.",
   "emergency.expired": "A túa sesión caducou. Non se iniciou nada.",
   "emergency.throttled": "Demasiados intentos de acceso.",
+  "emergency.copy_failed": "Non se puido cargar esta copia.",
+  "emergency.session_failed": "Esta páxina non puido comprobar se xa iniciaches sesión.",
+  "emergency.waiting": "Aínda agardando por Waitron Cloud…",
   "emergency.unavailable": "Non se puido completar a solicitude. Téntao de novo.",
   "emergency.account": "Entra na conta do propietario en Cloud",
   "emergency.not_started":
@@ -36,8 +39,6 @@ export const startGl: Record<keyof typeof startEn, string> = {
   "emergency.stops": "Esta copia detense como máximo o",
   "emergency.sign_out": "Pecha sesión",
   "emergency.required": "Introduce este valor.",
-  "emergency.loading": "Lendo esta copia…",
-  "emergency.retry": "Téntao de novo",
   "emergency.source_contact": "Último contacto de Cloud co servidor anterior:",
   "emergency.source_contact_unknown": "Descoñécese o último contacto co servidor anterior.",
   "emergency.status_unavailable": "Non se puido consultar o estado en Cloud.",
@@ -84,7 +85,6 @@ export const startGl: Record<keyof typeof startEn, string> = {
     "Este servidor non puido obter do servidor principal unha copia que supere a comprobación, polo que non se instalou nada.",
   "connect.confirm.bundle_fetch_failed":
     "Este servidor non recibiu unha resposta útil do servidor principal ao solicitar a súa incorporación.",
-  "connect.reading": "Comprobando a incorporación deste servidor…",
   "connect.waiting.open_link": "Abre a páxina Servidores do servidor principal",
   "connect.waiting.open_after": " e escolle «Comproba» xunto á solicitude deste servidor.",
   "connect.waiting.lead": "O servidor principal amosa este código?",

@@ -86,6 +86,26 @@ async function liveVenue(app: SetupApp, mode = "live") {
   emit(app, "setup-advance");
 }
 
+it("a refused Provision stays a form refusal", async () => {
+  const { app } = await mountLive({
+    intercept(path) {
+      if (path.endsWith("/fiscal-test"))
+        return Response.json({ error: { code: "server.internal", params: {} } }, { status: 500 });
+    },
+  });
+  await liveVenue(app);
+  await screen(app, "cert");
+  emit(app, "setup-patch", {
+    patch: { aeatCert: { pfxBase64: "certificate", passphrase: "password" } },
+  });
+  emit(app, "setup-goto", { screen: "email" });
+  await screen(app, "email");
+  emit(app, "setup-goto", { screen: "review" });
+  clickStep(await screen(app, "review"), "provision");
+  const owner = await screen(app, "first-owner");
+  await expect.poll(() => owner.querySelector("wt-form-actions")?.error).toBeTruthy();
+  expect(owner.querySelector("[data-first-read-failed]")).toBeNull();
+});
 it("retries a refused passphrase on the same claimed Live setup from Review", async () => {
   let attempts = 0;
   const { app, requests } = await mountLive({
@@ -528,17 +548,25 @@ it.each(["claimed", "consumption-intent"])(
 it.each(["claimed", "consumption-intent"])(
   "a reloaded tab reports a failed next-step read and Reconnect carries on (%s)",
   async (status) => {
+    let resume!: (reply: Response) => void;
+    const next = new Promise<Response>((resolve) => {
+      resume = resolve;
+    });
     let offeringReads = 0;
     const { app, requests } = await reloadHoldingKey(function (path, body, headers) {
       if (path.endsWith("/offerings") && ++offeringReads === 1)
         return new Response(null, { status: 503 });
+      if (path.endsWith("/offerings")) return next;
       return ownerStatus({ status })!(path, body, headers);
     });
     const owner = await screen(app, "first-owner");
     await expect.poll(() => enabled(owner, "reconnect-first")).toBe(true);
-    const words = owner.querySelector<HTMLElement & { error: string }>("wt-form-actions")!.error;
+    const words = owner.querySelector("[data-first-read-failed] [role=alert]")!.textContent;
     expect(words).toBe("This page could not read the next step of this setup.");
-    owner.querySelector<HTMLElement>("[data-test=reconnect-first]")!.click();
+    owner.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    await expect.poll(() => owner.querySelector("wt-placeholder")).not.toBeNull();
+    expect(getComputedStyle(owner.querySelector(".read-list-shapes")!).borderTopWidth).toBe("0px");
+    resume(Response.json({ modules: [{ module: "fiscal-verifactu", version: "0.0.0" }] }));
     await screen(app, "cert");
     expect(offeringReads).toBe(2);
     expect(
@@ -570,7 +598,7 @@ it("the words for a reloaded tab whose next-step read fails, and for frozen deta
     const owner = await screen(app, "first-owner");
     await expect.poll(() => enabled(owner, "reconnect-first")).toBe(true);
     await app.updateComplete;
-    expect(owner.querySelector<HTMLElement & { error: string }>("wt-form-actions")!.error).toBe(
+    expect(owner.querySelector("[data-first-read-failed] [role=alert]")!.textContent).toBe(
       "Esta página no pudo leer el siguiente paso de esta configuración.",
     );
     owner.querySelector<HTMLElement>("[data-test=reconnect-first]")!.click();
@@ -1390,11 +1418,8 @@ it("returns to editable details only after reconnect confirms an offering failur
   await liveVenue(app);
   const owner = await screen(app, "first-owner");
   await expect
-    .poll(
-      () =>
-        (owner.querySelector("wt-form-actions") as (HTMLElement & { error: string }) | null)?.error,
-    )
-    .toBe("This page could not read the next step of this setup.");
+    .poll(() => owner.querySelector("[data-first-read-failed] [role=alert]")?.textContent)
+    .toBe("Can't reach the box.");
   expect(requests.filter((r) => r.path.endsWith("/claim"))).toEqual([]);
   owner.querySelector<HTMLElement>("[data-test=reconnect-first]")!.click();
   await screen(app, "venue");

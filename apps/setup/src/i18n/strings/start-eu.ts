@@ -28,6 +28,9 @@ export const startEu: Record<keyof typeof startEn, string> = {
   "emergency.permission": "Zure rolak ez dizu lokala beste makina batean abiarazten uzten.",
   "emergency.expired": "Saioa iraungi da. Ez da ezer abiarazi.",
   "emergency.throttled": "Saioa hasteko saiakera gehiegi egin dira.",
+  "emergency.copy_failed": "Ezin izan da kopia hau kargatu.",
+  "emergency.session_failed": "Orri honek ezin izan du egiaztatu saioa hasi duzun.",
+  "emergency.waiting": "Waitron Cloud-en erantzunaren zain…",
   "emergency.unavailable": "Eragiketak huts egin du, saiatu berriro.",
   "emergency.account": "Hasi saioa jabearen Cloud kontuan",
   "emergency.not_started":
@@ -36,8 +39,6 @@ export const startEu: Record<keyof typeof startEn, string> = {
   "emergency.stops": "Kopia hau beranduenez une honetan geldituko da",
   "emergency.sign_out": "Amaitu saioa",
   "emergency.required": "Idatzi balio hau.",
-  "emergency.loading": "Kopia hau irakurtzen…",
-  "emergency.retry": "Saiatu berriro",
   "emergency.source_contact":
     "Cloud zerbitzuak aurreko Waitron zerbitzariaren berri azkenekoz izan zuen unea",
   "emergency.source_contact_unknown":
@@ -87,7 +88,6 @@ export const startEu: Record<keyof typeof startEn, string> = {
     "Waitron zerbitzari honek ezin izan du zerbitzari nagusitik egiaztapena gainditzen duen kopiarik lortu. Ez da ezer instalatu.",
   "connect.confirm.bundle_fetch_failed":
     "Waitron zerbitzari nagusiak ez dio erantzun erabilgarririk eman zerbitzari honen bat egiteko eskaerari.",
-  "connect.reading": "Waitron zerbitzari honen bat egiteko eskaera egiaztatzen…",
   "connect.waiting.open_link": "Ireki Waitron zerbitzariak orria zerbitzari nagusian",
   "connect.waiting.open_after":
     " eta aukeratu «Egiaztatu» Waitron zerbitzari honen eskaeraren ondoan.",

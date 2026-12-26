@@ -1,3 +1,5 @@
+import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
+import { readStyles, loadingRead, failedRead } from "./read-state.js";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
@@ -32,7 +34,7 @@ const REFUSAL_WORDS: Record<string, StringKey> = {
   "box_host.unavailable": "restore.drive.unavailable",
   "box_host.failed": "restore.drive.failed",
   "setup.not_ready": "restore.drive.unavailable",
-  "setup.drive_list_failed": "restore.drive.list_failed",
+  "setup.drive_list_failed": "restore.drive.load_failed",
   "setup.owner_required": "shell.setup_not_accepted",
 };
 
@@ -70,7 +72,9 @@ function rowsOf(files: readonly DriveBackupFile[]): Row[] {
  */
 @customElement("setup-drive-backups")
 export class SetupDriveBackups extends LitElement {
+  readonly #loading = loadingRead(this, () => this.looking);
   static override styles = [
+    readStyles,
     baseStyles,
     errorStyles,
     backupChoiceStyles,
@@ -121,9 +125,6 @@ export class SetupDriveBackups extends LitElement {
       }
       p {
         margin: 0 0 var(--wt-space-2);
-      }
-      .looking {
-        color: var(--wt-color-text-muted);
       }
       .error {
         margin: 0 0 var(--wt-space-2);
@@ -269,7 +270,7 @@ export class SetupDriveBackups extends LitElement {
   #refusalText(): string {
     const code = (this.refusal as { code?: unknown } | null)?.code;
     const key = typeof code === "string" ? REFUSAL_WORDS[code] : undefined;
-    return t(key ?? "restore.drive.list_failed");
+    return t(key ?? "restore.drive.load_failed");
   }
 
   #row({ choice, name, size, takenAt, where }: Row): TemplateResult {
@@ -333,21 +334,34 @@ export class SetupDriveBackups extends LitElement {
       ${
         rows.length === 0
           ? nothing
-          : html`<ul>
+          : html`<ul
+              data-test=${this.looking ? "looking" : nothing}
+              aria-busy=${String(this.looking)}
+            >
               ${rows.map((row) => this.#row(row))}
             </ul>`
       }
       ${
         this.looking
-          ? html`<p class="looking" role="status" data-test="looking">
-              ${t("restore.drive.looking")}
-            </p>`
-          : this.refusal !== undefined || this.#upload.unread
-            ? html`<p class="error" role="alert" data-test="refusal">${this.#refusalText()}</p>`
+          ? rows.length
+            ? nothing
+            : this.#loading.render("looking")
+          : this.refusal !== undefined || this.#upload.readFailure
+            ? html`<div data-test="refusal">
+                ${failedRead(
+                  this.#refusalText(),
+                  this.disabled
+                    ? undefined
+                    : () => {
+                        if (!this.looking && !this.disabled) return this.#look(false);
+                      },
+                  this.refusal instanceof TypeError || this.#upload.readFailure === "unreachable",
+                )}
+              </div>`
             : this.rows !== undefined && rows.length === 0
-              ? html`<p data-test="none-found">
-                  ${t(this.spare ? "restore.drive.none_found_spare" : "restore.drive.none_found")}
-                </p>`
+              ? html`<div data-test="none-found">
+                  ${emptyReadMessage(t(this.spare ? "restore.drive.none_found_spare" : "restore.drive.none_found"))}
+                </div>`
               : nothing
       }
       ${this.error === "" ? nothing : html`<p class="error" id=${this.#errorId} data-test="error">${this.error}</p>`}
