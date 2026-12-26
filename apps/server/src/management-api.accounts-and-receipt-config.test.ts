@@ -1,5 +1,5 @@
-import { generateSync } from "otplib";
-import { enrolAuthenticator } from "./testing/authenticator.js";
+import { generateSync, verifySync } from "otplib";
+import { enrolAuthenticator, enrolWithRecoveryCodes } from "./testing/authenticator.js";
 import { sealText } from "@waitron/credentials";
 import { fixturePasswordHash, fixturePinHash } from "./testing/known-secret-hashes.js";
 import {
@@ -3888,9 +3888,9 @@ describe("queued account requests", () => {
   });
 });
 
-it("checks the outside code at preview and again at Save without spending it at preview", async () => {
+async function outsideReset() {
   const { managerId } = await setupVenue();
-  const secret = await enrolAuthenticator(suite.db, managerId, {
+  const { secret, codes } = await enrolWithRecoveryCodes(suite.db, managerId, {
     current: { version: 1, key: TOTP_KEY },
   });
   const sent: AccountEmail[] = [];
@@ -3910,16 +3910,55 @@ it("checks the outside code at preview and again at Save without spending it at 
   await local.settle();
   await local.flushMail();
   const code = sent[0]!.code!;
-  const save = (totp?: string) =>
-    post("account-actions/complete", { purpose: "password_reset", password: PASSWORD, code, totp });
+  const preview = async (proof: object) => {
+    expect(await (await post("session", { password: code, ...proof })).json()).toEqual({
+      changeRequired: "password_reset",
+    });
+  };
+  const save = (proof: object = {}) =>
+    post("account-actions/complete", {
+      purpose: "password_reset",
+      password: PASSWORD,
+      code,
+      ...proof,
+    });
+  return { preview, save, secret, recoveryCode: codes[0]! };
+}
+
+it("checks the outside code at preview and again at Save without spending it at preview", async () => {
+  const { preview, save, secret } = await outsideReset();
   const refused = await save();
   expect(await refused.json()).toMatchObject({ error: { code: "password.invalid" } });
   expect(refused.headers.has("set-cookie")).toBe(false);
   const totp = generateSync({ secret });
-  expect(await (await post("session", { password: code, totp })).json()).toEqual({
-    changeRequired: "password_reset",
-  });
-  expect((await save(totp)).status).toBe(200);
+  await preview({ totp });
+  expect((await save({ totp })).status).toBe(200);
+}, 10000);
+
+it("accepts the same outside recovery code at preview and Save", async () => {
+  const { preview, save, recoveryCode } = await outsideReset();
+  await preview({ recoveryCode });
+  expect((await save({ recoveryCode })).status).toBe(200);
+});
+
+it("refuses an outside code that expired after preview and accepts a fresh one", async () => {
+  const { preview, save, secret } = await outsideReset();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    const totp = generateSync({ secret });
+    await preview({ totp });
+    // A later time step can repeat the same six digits.
+    do {
+      vi.setSystemTime(Date.now() + 60_000);
+    } while (verifySync({ secret, token: totp, epochTolerance: 30 }).valid);
+    const expired = await save({ totp });
+    expect(expired.status).toBe(401);
+    expect(await expired.json()).toMatchObject({ error: { code: "password.invalid" } });
+    expect(expired.headers.has("set-cookie")).toBe(false);
+    expect((await save({ totp: generateSync({ secret }) })).status).toBe(200);
+  } finally {
+    vi.useRealTimers();
+  }
 }, 10000);
 
 it("shares the outside refusal queue across addresses and closes only the overflow reply", async () => {

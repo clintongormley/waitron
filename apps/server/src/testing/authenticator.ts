@@ -14,6 +14,10 @@ export async function enrolAuthenticator(
   personId: string,
   keyRing: KeyRing,
 ): Promise<string> {
+  return (await enrolWithRecoveryCodes(db, personId, keyRing)).secret;
+}
+
+export async function enrolWithRecoveryCodes(db: Database, personId: string, keyRing: KeyRing) {
   return withTransaction(db, async (tx) => {
     const { token } = await startManagementSession(tx, { method: "password", personId });
     await setFreshManagementSignIn(tx, token);
@@ -21,13 +25,13 @@ export async function enrolAuthenticator(
       managementSessionId: token,
       keyRing,
     });
-    await finishOwnTotpEnrollment(tx, {
+    const { codes } = await finishOwnTotpEnrollment(tx, {
       managementSessionId: token,
       enrollmentId,
       code: generateSync({ secret }),
       keyRing,
     });
-    return secret;
+    return { secret, codes };
   });
 }
 
