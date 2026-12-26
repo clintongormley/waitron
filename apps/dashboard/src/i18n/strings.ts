@@ -5640,7 +5640,7 @@ export const en = {
   "box_status.shutdown.what":
     "Waitron pauses selling and staff clocking while it saves and checks a full backup at every saved destination. You need the backup and the master key to restore. An administrator must choose whether to sell here again when this box starts.",
   "box_status.shutdown.password_reason":
-    "Use your password to confirm. You can use that password to sign back in and cancel, or to carry on when the box starts again. If you haven’t set a password, set one in Account settings before you continue.",
+    "You can use your password to sign back in and cancel, or to carry on when the box starts again. If you haven’t set a password, set one in Account settings before you continue.",
   "box_status.shutdown.add_password": "You need a password to shut down this box.",
   "box_status.shutdown.checking":
     "Waiting for work to finish and checking the final backup. Leave the box on.",
@@ -11362,7 +11362,7 @@ export const es: Record<StringKey, string> = {
   "box_status.shutdown.what":
     "Waitron pausa las ventas y los fichajes mientras guarda y comprueba una copia de seguridad completa en cada destino guardado. Necesitas la copia de seguridad y la clave maestra para restaurarla. Al arrancar, un administrador deberá decidir si se vuelve a vender aquí.",
   "box_status.shutdown.password_reason":
-    "Usa tu contraseña para confirmar. Podrás usarla para volver a iniciar sesión y cancelar, o para continuar cuando el servidor vuelva a arrancar. Si aún no tienes contraseña, créala en Configuración de la cuenta antes de continuar.",
+    "Podrás usar tu contraseña para volver a iniciar sesión y cancelar, o para continuar cuando el servidor vuelva a arrancar. Si aún no tienes contraseña, créala en Configuración de la cuenta antes de continuar.",
   "box_status.shutdown.add_password": "Necesitas una contraseña para apagar este servidor.",
   "box_status.shutdown.checking":
     "Esperando a que termine el trabajo y comprobando la copia final. Deja el servidor encendido.",

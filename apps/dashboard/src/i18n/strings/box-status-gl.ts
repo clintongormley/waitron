@@ -259,7 +259,7 @@ export const galicianBoxStatus = {
   "box_status.shutdown.working": "Traballando",
   "box_status.shutdown.what":
     "Waitron pon en pausa as vendas e os rexistros de xornada mentres garda e comproba unha copia de seguridade completa en cada destino gardado. Para restaurala, precisas a copia e a chave mestra. Cando o servidor arranque, unha persoa administradora debe decidir se se volve vender aquí.",
-  "box_status.shutdown.password_reason": `Confirma co teu contrasinal. Podes usalo para volver iniciar sesión e cancelar, ou para continuar cando o servidor volva arrancar. Se aínda non tes contrasinal, configura un en «${galicianSignInAndShell["action.account_settings"]}» antes de continuar.`,
+  "box_status.shutdown.password_reason": `Podes usar o teu contrasinal para volver iniciar sesión e cancelar, ou para continuar cando o servidor volva arrancar. Se aínda non tes contrasinal, configura un en «${galicianSignInAndShell["action.account_settings"]}» antes de continuar.`,
   "box_status.shutdown.add_password": "Precisas un contrasinal para apagar este servidor.",
   "box_status.shutdown.checking":
     "Waitron agarda a que remate o traballo para comprobar a copia de seguridade final. Deixa o servidor acendido.",
