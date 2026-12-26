@@ -1,3 +1,4 @@
+import { BASQUE_HOLIDAY_NAMES } from "./data/holiday-names-eu.js";
 import { CATALAN_HOLIDAY_NAMES } from "./data/holiday-names-ca.js";
 import { GALICIAN_HOLIDAY_NAMES } from "./data/holiday-names-gl.js";
 import { createHash } from "node:crypto";
@@ -585,14 +586,16 @@ describe("one name per holiday in each place", () => {
   });
 });
 
-it("has Catalan and Galician labels for each shipped holiday and area", () => {
+it("has Basque, Catalan and Galician labels for each shipped holiday and area", () => {
   for (const { englishName } of [
     ...SPAIN_HOLIDAY_YEARS.flatMap((year) => year.rows),
     ...HOLIDAY_AREAS,
   ]) {
+    expect(BASQUE_HOLIDAY_NAMES.get(englishName!), englishName).toMatch(/\S/);
     expect(GALICIAN_HOLIDAY_NAMES.get(englishName!), englishName).toMatch(/\S/);
     expect(CATALAN_HOLIDAY_NAMES.get(englishName!), englishName).toMatch(/\S/);
   }
+  expect(BASQUE_HOLIDAY_NAMES.get("Lleida, outside Aran")).toBe("Lleida, Aranetik kanpo");
   expect(GALICIAN_HOLIDAY_NAMES.get("Galician Literature Day")).toBe("Día das Letras Galegas");
   expect(GALICIAN_HOLIDAY_NAMES.get("Lleida, outside Aran")).toBe("Lleida, fóra de Arán");
 });
