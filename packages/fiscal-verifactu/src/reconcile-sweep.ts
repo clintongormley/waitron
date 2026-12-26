@@ -93,7 +93,9 @@ export function createReconciliationSweep(
       try {
         const result = await reconcile({ ...deps, signal }, period);
         const outcome =
-          (result.checked > 0 || hasLiveSeries) && (result.deferred?.length ?? 0) === 0
+          (result.checked > 0 || hasLiveSeries) &&
+          (result.deferred?.length ?? 0) === 0 &&
+          result.notChecked === undefined
             ? "observed"
             : "unknown";
         periods.push({ ...period, outcome, result });

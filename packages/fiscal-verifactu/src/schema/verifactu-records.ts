@@ -68,7 +68,7 @@ export const verifactuRecords = table(
     facturasRectificadas: json("facturas_rectificadas"),
     facturasSustituidas: json("facturas_sustituidas"),
     importeRectificacion: json("importe_rectificacion"),
-    // AEAT's FechaOperacion, written only on an F1/F2 or a replacement corrective whose sale
+    // AEAT's FechaOperacion, written only on an F1/F2 or a corrective whose sale
     // happened on a day other than its own issue date. Not a huella input.
     fechaOperacion: day("fecha_operacion"),
     // RegistroAlta["Destinatarios"]: NULL on a simplified F2 alta and on an anulación. Not a huella

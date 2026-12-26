@@ -6,6 +6,10 @@
 Status: written 2026-11-28 for lane L; revised the same day after one fresh-context review; cleared by the watcher 2026-11-28 11:07
 (lane L `questions.md`). FISCAL: the owner lands every pull request, the verifactu library's included.
 
+_2026-12-25 (A2400): a correction by differences issued on a later day than its sale now stores, files and
+prints the sale's day too, and `sales_supply_day_ck` is gone
+([plan](2026-12-25-a2400-sale-date-on-corrections.md))._
+
 **PR 0's answers (AEAT's test service, 2026-11-28 22:53 UTC, run
 [46198869219](https://github.com/waitron-io/verifactu/actions/runs/46198869219) on verifactu `main`
 `09184b4`, exit 0).** A, B, D, E, F and G: every record `Correcto`. C: the F1 and its R1 "S" carrying

@@ -153,13 +153,53 @@ describe("reconciliation requires a complete paged lookup", () => {
         },
       };
 
-      await expect(
-        reconcile(
-          { db: suite.db, resolveClient: staticResolver(mismatched), clock: seeded.clock },
-          PERIOD,
-        ),
-      ).rejects.toThrow("consulta identity does not match stored record");
+      const result = await reconcile(
+        { db: suite.db, resolveClient: staticResolver(mismatched), clock: seeded.clock },
+        PERIOD,
+      );
+      expect(result.notChecked).toHaveLength(3);
+      expect(result.deferred?.sort()).toEqual([...seeded.registroIds].sort());
+      expect(result).toMatchObject({ lostAck: [], noTrace: [], drift: [], incidentsRaised: 0 });
       expect(await snapshot()).toEqual(before);
+    },
+  );
+
+  it.each(["accepted", "pending"] as const)(
+    "sets one misnamed record aside and checks the other two, all %s here",
+    async (state) => {
+      const { seeded, client } = await submitted();
+      if (state === "pending") await loseAcknowledgements();
+      const [misnamed, ...others] = seeded.registroIds;
+      const transport: VerifactuClient = {
+        submit: client.submit.bind(client),
+        consultar: async (header, filter) => {
+          const response = await client.consultar(header, filter);
+          return {
+            ...response,
+            registros: response.registros.map((record) =>
+              record.DatosRegistroFacturacion.RefExterna === misnamed
+                ? { ...record, IDFactura: { ...record.IDFactura, NumSerieFactura: "OTHER/1" } }
+                : record,
+            ),
+          };
+        },
+      };
+
+      const result = await reconcile(
+        { db: suite.db, resolveClient: staticResolver(transport), clock: seeded.clock },
+        PERIOD,
+      );
+
+      expect(result).toMatchObject({
+        checked: 3,
+        notChecked: ["OTHER/1"],
+        deferred: [misnamed],
+        noTrace: [],
+        incidentsRaised: 0,
+      });
+      expect(result.lostAck.map((row) => row.recordId).sort()).toEqual(
+        state === "pending" ? others.sort() : [],
+      );
     },
   );
 

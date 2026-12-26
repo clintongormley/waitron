@@ -247,9 +247,13 @@ export interface ReconcileResult {
   /** `acknowledged` locally, but the regime's own report for it disagrees. */
   drift: ReconcileMismatch[];
   incidentsRaised: number;
-  /** Records still being filed or whose local snapshot changed during the lookup, omitted when
-   * none were deferred. They were not classified or corrected from the older observation. */
+  /** Records not classified or corrected, omitted when there were none: still being filed, changed
+   * here during the lookup, matched by a record that could not be checked, or acknowledged here but
+   * absent from a reply with `notChecked` entries. */
   deferred?: string[];
+  /** Invoice numbers in the regime's reply that could not be placed, omitted when there were none.
+   * While any is listed the period was not fully compared and nothing is put in `noTrace`. */
+  notChecked?: string[];
   /** Confirmed conflicting invoice contents retained for the administrator procedure. */
   conflicts?: ReconcileMismatch[];
 }
@@ -592,17 +596,15 @@ export interface FiscalBackend {
    * Records a corrective invoice of a prior sale. `sale` is the corrective invoice's OWN data — its
    * own number and its own signed total and breakdown — while `correction.correctsSaleId` names
    * the sale being corrected. With `replaces`, the corrective is by replacement: `sale` carries the
-   * invoice's full, correct amounts in place of the original's rather than a change to them, and
-   * `operationDate` (a calendar day, `YYYY-MM-DD`) is the day the original sale really happened.
+   * invoice's full, correct amounts in place of the original's rather than a change to them.
+   * `operationDate` (a calendar day, `YYYY-MM-DD`), on any correction, is the day the original sale
+   * really happened; the Veri*Factu backend refuses a malformed one.
    * `rectifiesSaleId` is the version of the invoice the record names as the one it rectifies, on
    * any corrective, by differences or by restatement; absent, the record names `correctsSaleId`.
    * With `repeats`, the record names that refused correction, and `replaced` is the invoice
    * without its change.
    * With `restatement`, `sale` still carries the change, while the record files `restated`, the
-   * invoice's figures after the change, in place of `replaced`, those of the version it names;
-   * `operationDate` is the original sale's day as with `replaces`. `operationDate` is read only
-   * with `replaces` or `restatement`; the Veri*Factu backend refuses a malformed one on any
-   * correction.
+   * invoice's figures after the change, in place of `replaced`, those of the version it names.
    */
   recordCorrection(
     tx: Transaction,

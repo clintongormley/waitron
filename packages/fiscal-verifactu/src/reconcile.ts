@@ -3,7 +3,7 @@ import { withTransaction } from "@waitron/db";
 import type { Database, DeploymentEnvironment, Transaction } from "@waitron/db";
 import { recordIncident, recordIncidentOnce } from "@waitron/core";
 import type { IncidentSeverity } from "@waitron/core";
-import { AppError, jobOrigin } from "@waitron/shared";
+import { AppError, isCalendarDate, jobOrigin } from "@waitron/shared";
 import type { SaleId } from "@waitron/shared";
 import type { ReconcileMismatch, ReconcileResult, TrustedClock } from "@waitron/fiscal";
 import type {
@@ -150,7 +150,7 @@ export async function reconcile(
       : await withTransaction(deps.db, (tx) => liveLookupHeader(tx, deps.scope!));
   deps.signal?.throwIfAborted();
   const client = await deps.resolveClient();
-  const { authority, conflicts, unknown, observed } = await fetchAuthority(
+  const { authority, conflicts, unknown, observed, notChecked } = await fetchAuthority(
     client,
     cabecera,
     normalizedPeriod,
@@ -158,6 +158,8 @@ export async function reconcile(
     deps.scope !== undefined,
     deps.signal,
   );
+
+  if (notChecked.length > 0) result.notChecked = notChecked;
 
   const detectedAt = deps.clock.now().instant;
   await withTransaction(deps.db, async (tx) => {
@@ -211,6 +213,11 @@ export async function reconcile(
       if (!ACEPTADO.has(row.estado)) continue; // rechazado/detenido — neither case, skip.
 
       if (reported === null) {
+        // An unplaced record may be this one, so its absence proves nothing.
+        if (result.notChecked !== undefined) {
+          (result.deferred ??= []).push(row.id);
+          continue;
+        }
         result.noTrace.push(mismatchOf(row, null));
         if (row.reconciled_resubmit_at === null) {
           // First detection — remediate silently: re-submit (reset to pendiente) and drop the stale
@@ -362,11 +369,14 @@ async function fetchAuthority(
   conflicts: Map<string, LookupConflictEvidence>;
   unknown: Set<string>;
   observed: RegistroConsultado[];
+  notChecked: string[];
 }> {
   const expected = new Map(rows.map((row) => [row.id, row]));
   const authority = new Map<string, Reported>();
   const visited = new Set<string>();
   const observed: RegistroConsultado[] = [];
+  const unknown = new Set<string>();
+  const notChecked: string[] = [];
   const records = new Map<string, RegistroConsultado[]>();
   let clave: ConsultaFiltro["ClavePaginacion"];
   do {
@@ -381,32 +391,31 @@ async function fetchAuthority(
     });
     signal?.throwIfAborted();
     for (const r of resp.registros) {
+      const ref = (r.DatosRegistroFacturacion as { RefExterna?: string }).RefExterna;
+      const named = ref === undefined ? undefined : expected.get(ref);
+      const operation = r.DatosRegistroFacturacion.FechaOperacion;
+      const date = typeof operation === "string" ? operation : r.IDFactura.FechaExpedicionFactura;
+      const isoDate = date.split("-").reverse().join("-");
+      if (
+        (compareContents &&
+          !(isCalendarDate(isoDate) && isoDate.startsWith(`${period.year}-${period.month}-`))) ||
+        (named !== undefined &&
+          (r.IDFactura.IDEmisorFactura !== named.id_emisor_factura ||
+            r.IDFactura.NumSerieFactura !== named.num_serie_factura ||
+            r.IDFactura.FechaExpedicionFactura !== named.fecha_expedicion_factura))
+      ) {
+        notChecked.push(r.IDFactura.NumSerieFactura);
+        if (named !== undefined) unknown.add(named.id);
+        continue;
+      }
       if (compareContents) {
-        const operation = r.DatosRegistroFacturacion.FechaOperacion;
-        const date = typeof operation === "string" ? operation : r.IDFactura.FechaExpedicionFactura;
-        if (
-          !/^\d{2}-\d{2}-\d{4}$/.test(date) ||
-          date.slice(6) !== period.year ||
-          date.slice(3, 5) !== period.month
-        )
-          throw new Error("consulta returned an invoice outside the requested period");
         observed.push(r);
         const key = JSON.stringify([r.IDFactura.IDEmisorFactura, r.IDFactura.NumSerieFactura]);
         const group = records.get(key) ?? [];
         group.push(r);
         records.set(key, group);
       }
-      const ref = (r.DatosRegistroFacturacion as { RefExterna?: string }).RefExterna;
       if (ref !== undefined) {
-        const row = expected.get(ref);
-        if (
-          row !== undefined &&
-          (r.IDFactura.IDEmisorFactura !== row.id_emisor_factura ||
-            r.IDFactura.NumSerieFactura !== row.num_serie_factura ||
-            r.IDFactura.FechaExpedicionFactura !== row.fecha_expedicion_factura)
-        ) {
-          throw new Error("consulta identity does not match stored record");
-        }
         authority.set(ref, {
           estado: r.EstadoRegistro,
           codigo: r.CodigoErrorRegistro ?? null,
@@ -433,7 +442,6 @@ async function fetchAuthority(
     }
   } while (clave !== undefined);
   const conflicts = new Map<string, LookupConflictEvidence>();
-  const unknown = new Set<string>();
   if (compareContents) {
     for (const row of rows) {
       const key = JSON.stringify([row.id_emisor_factura, row.num_serie_factura]);
@@ -492,7 +500,7 @@ async function fetchAuthority(
       }
     }
   }
-  return { authority, conflicts, unknown, observed };
+  return { authority, conflicts, unknown, observed, notChecked };
 }
 
 function mismatchOf(row: PeriodRow, reported: EstadoRegistroConsulta | null): ReconcileMismatch {

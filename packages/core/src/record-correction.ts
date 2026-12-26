@@ -550,13 +550,11 @@ export async function recordCorrection(
     pending.push({ error: now.warning, severity: "warning" });
   }
 
-  let supplyDay: string | null = null;
-  if (restatement !== undefined) {
-    const operationDay =
-      original.supplyDay ??
-      localCalendarDate(new Date(original.issuedAt), original.issuedOffsetMinutes);
-    if (operationDay < localCalendarDate(now.instant, now.offsetMinutes)) supplyDay = operationDay;
-  }
+  const operationDay =
+    original.supplyDay ??
+    localCalendarDate(new Date(original.issuedAt), original.issuedOffsetMinutes);
+  const supplyDay =
+    operationDay < localCalendarDate(now.instant, now.offsetMinutes) ? operationDay : null;
 
   const invoiceNumber = await allocateInvoiceNumber(tx, input.seriesId);
 
@@ -582,8 +580,8 @@ export async function recordCorrection(
       restatesSaleId: rectifiesSaleId,
       restatedTotal: decimalToCents(restatement.restated.total),
       restatedVatBreakdown: restatement.restated.vatBreakdown,
-      supplyDay,
     }),
+    supplyDay,
     ...(customer !== null && { ...customer, taxpayerDomicile }),
     // Written at insert: `sales` is append-only, so the authorizer cannot be added later.
     authorizedBy: authorization.authorizedBy,
@@ -612,6 +610,7 @@ export async function recordCorrection(
     reason,
     rectifiesSaleId: input.repeats ?? rectifiesSaleId,
     ...(input.repeats !== undefined && { repeats: input.repeats }),
+    ...(supplyDay !== null && { operationDate: supplyDay }),
   };
 
   const fiscal = await backend.recordCorrection(
@@ -630,13 +629,7 @@ export async function recordCorrection(
       vatBreakdown: change?.vatBreakdown ?? vatBreakdown,
       counterparty,
     },
-    restatement === undefined
-      ? named
-      : {
-          ...named,
-          restatement,
-          ...(supplyDay !== null && { operationDate: supplyDay }),
-        },
+    restatement === undefined ? named : { ...named, restatement },
   );
 
   return { saleId, fiscal };

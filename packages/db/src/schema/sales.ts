@@ -117,8 +117,8 @@ export const sales = table(
     repeatsSaleId: id("repeats_sale_id"),
     // Set on a credit: a negative sale that cancels a receipt so a full invoice can replace it.
     creditsSaleId: id("credits_sale_id"),
-    // The day the sale really happened, when earlier than the invoice's issue day: on an
-    // ordinary sale, a replacement or a restatement, never on a corrective by differences.
+    // The day the sale really happened, when earlier than the invoice's issue day. A corrective
+    // carries the day of the sale it corrects.
     supplyDay: day("supply_day"),
     // The recipient of a full invoice, NULL when the sale names none. Kept here as well as in the
     // fiscal record because it is a reprint/Z-report fact. Mirrors `Counterparty`
@@ -184,11 +184,6 @@ export const sales = table(
       "sales_credit_ck",
       sql`${t.creditsSaleId} is null or (${t.correctsSaleId} is null and ${t.replacesOriginal} = 0
         and ${t.counterpartyTaxId} is null and ${t.total} < 0)`,
-    ),
-    check(
-      "sales_supply_day_ck",
-      sql`${t.supplyDay} is null or ${t.replacesOriginal} = 1 or ${t.correctsSaleId} is null
-        or ${t.restatesSaleId} is not null`,
     ),
     foreignKey({
       columns: [t.restatesSaleId],

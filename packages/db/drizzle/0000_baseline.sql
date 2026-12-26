@@ -1804,8 +1804,6 @@ CREATE TABLE `sales` (
 	CONSTRAINT "sales_correction_reason_value_ck" CHECK("sales"."correction_reason" in ('article_80', 'other')),
 	CONSTRAINT "sales_credit_ck" CHECK("sales"."credits_sale_id" is null or ("sales"."corrects_sale_id" is null and "sales"."replaces_original" = 0
         and "sales"."counterparty_tax_id" is null and "sales"."total" < 0)),
-	CONSTRAINT "sales_supply_day_ck" CHECK("sales"."supply_day" is null or "sales"."replaces_original" = 1 or "sales"."corrects_sale_id" is null
-        or "sales"."restates_sale_id" is not null),
 	CONSTRAINT "sales_repeats_ck" CHECK("sales"."repeats_sale_id" is null or ("sales"."corrects_sale_id" is not null and "sales"."replaces_original" = 0
         and "sales"."total" = 0 and "sales"."repeats_sale_id" <> "sales"."id")),
 	CONSTRAINT "sales_restates_other_ck" CHECK("sales"."restates_sale_id" <> "sales"."id"),

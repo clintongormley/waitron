@@ -1184,6 +1184,46 @@ describe("accountant period selection", () => {
     }
   });
 
+  it("lists a correction by differences under its own issue day, with the earlier sale day it files beside it", async () => {
+    const receipt = await seedSale(suite.db, venue, {
+      invoiceNumber: 1,
+      issuedAt: "2026-09-30T20:00:00.000Z",
+      total: "25.95",
+      lines: [{ vatRate: "10.00", lineTotal: "23.59" }],
+    });
+    const [series] = await suite.db
+      .insert(invoiceSeries)
+      .values({ nodeId: venue.nodeId, code: "R", purpose: "corrective" })
+      .returning({ id: invoiceSeries.id });
+    const correctives = { ...venue, seriesId: series!.id as SeededVenue["seriesId"] };
+    const refund = await seedSale(suite.db, correctives, {
+      invoiceNumber: 1,
+      issuedAt: "2026-10-01T10:00:00.000Z",
+      total: "-25.95",
+      correctsSaleId: receipt,
+      supplyDay: "2026-09-30",
+      lines: [{ vatRate: "10.00", lineTotal: "-23.59" }],
+    });
+
+    const listed = async (from: string, to: string) =>
+      (await list(from, to)).invoices.map((row) => [row.id, row.saleDate]);
+    expect(await listed("2026-07-01", "2026-09-30")).toEqual([[receipt, undefined]]);
+    expect(await listed("2026-10-01", "2026-12-31")).toEqual([[refund, "2026-09-30"]]);
+
+    const words = ACCOUNTANT_EXPORT_WORDS.en;
+    const xml = worksheetText(
+      await renderAccountantWorkbook(await list("2026-10-01", "2026-12-31"), "en"),
+    );
+    const [headings, cells] = [row(xml, 1), row(xml, 2)];
+    const note = headings.indexOf(words.invoiceNotesColumn);
+    expect(cells.slice(3, 5)).toEqual([words.corrective.receipt, "2026-10-01"]);
+    expect(headings[note]).toMatch(
+      /listed under that day, except a corrective whose amounts are the change, listed under its own issue day$/,
+    );
+    for (const { invoiceNotesColumn } of Object.values(ACCOUNTANT_EXPORT_WORDS))
+      expect(invoiceNotesColumn).not.toMatch(/sub?stitu/i);
+  });
+
   it("exports a replaced full invoice's replacement under the replacement type, naming the original's customer", async () => {
     await FakeFiscalBackend.install(suite.db);
     const backend = new FakeFiscalBackend(suite.db);

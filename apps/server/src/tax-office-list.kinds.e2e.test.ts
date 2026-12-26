@@ -380,7 +380,9 @@ async function restatedReceipt() {
     restated: [["10.00", "4.55", "0.45"]],
     supplyDay: "2026-03-01",
   });
-  const toZero = await corrective("2026-03-02T12:02:00.000Z", [["10.00", "-4.55", "-0.45"]]);
+  const toZero = await corrective("2026-03-02T12:02:00.000Z", [["10.00", "-4.55", "-0.45"]], {
+    supplyDay: "2026-03-01",
+  });
   return { receipt, lessDrink, lessFood, toZero };
 }
 
@@ -508,7 +510,7 @@ it("pages through the receipt and its restatement found by one filed amount, one
   expect(second.next).toBeNull();
 });
 
-it("finds a restatement of yesterday's receipt by yesterday's operation date, and a correction by differences by today's", async () => {
+it("finds each correction of yesterday's receipt, restating it or by differences, by yesterday's operation date", async () => {
   const { receipt, lessDrink, lessFood, toZero } = await restatedReceipt();
 
   const page = await listed();
@@ -516,10 +518,10 @@ it("finds a restatement of yesterday's receipt by yesterday's operation date, an
   expect([lessDrink, lessFood, toZero].map((id) => operationDates.get(id))).toEqual([
     "2026-03-01",
     "2026-03-01",
-    null,
+    "2026-03-01",
   ]);
   const onDay = async (day: string) =>
     (await listed({ operation: { from: day, to: day } })).rows.map((row) => row.id);
-  expect(await onDay("2026-03-01")).toEqual([lessFood, lessDrink, receipt]);
-  expect(await onDay("2026-03-02")).toEqual([toZero]);
+  expect(await onDay("2026-03-01")).toEqual([toZero, lessFood, lessDrink, receipt]);
+  expect(await onDay("2026-03-02")).toEqual([]);
 });

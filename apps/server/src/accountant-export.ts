@@ -567,8 +567,8 @@ export async function readAccountantInvoices(
   const voidDay = stampDate(saleVoids.voidedAt, sales.issuedOffsetMinutes);
   // A receipt's credit (`credits_sale_id`) names the receipt in the original-invoice columns.
   const originalId = sql<string | null>`coalesce(${sales.correctsSaleId}, ${sales.creditsSaleId})`;
-  // The day the workbook lists the sale under: a replacement goes with the original it repeats; a
-  // restatement lists its change on its own issue day, as a correction by differences does.
+  // The day the workbook lists the sale under: a replacement goes with the original it repeats; any
+  // other correction lists its change on its own issue day, whatever its `supply_day`.
   // A correction issued again goes under the earliest issue day among it and its repeats (`filed`).
   const periodDay = sql<string>`case when ${sales.replacesOriginal} = 1
     then ${saleVatDay({
@@ -579,7 +579,7 @@ export async function readAccountantInvoices(
     })}
     else ${saleVatDay({
       replacementSupplyDay: replacement.supplyDay,
-      supplyDay: sql`case when ${sales.restatesSaleId} is null then ${sales.supplyDay} end`,
+      supplyDay: sql`case when ${sales.correctsSaleId} is null then ${sales.supplyDay} end`,
       issuedAt: sql`coalesce(${filed.issuedAt}, ${sales.issuedAt})`,
       issuedOffsetMinutes: sql`coalesce(${filed.issuedOffsetMinutes}, ${sales.issuedOffsetMinutes})`,
     })} end`;

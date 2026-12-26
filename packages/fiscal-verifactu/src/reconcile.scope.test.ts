@@ -205,7 +205,7 @@ describe("a replacement whose sale was made the month before its issue date", ()
         environment: "production" as const,
       },
     };
-    return { seeded, replacement, deps };
+    return { seeded, replacement, real, deps };
   }
 
   it("is checked in the sale's month, where AEAT holds it, and found held", async () => {
@@ -225,6 +225,37 @@ describe("a replacement whose sale was made the month before its issue date", ()
     expect(before.deliveries.find((row) => row.registro_id === replacement)).toMatchObject({
       estado: "aceptado",
     });
+  });
+
+  it.each([
+    ["its operation date", true],
+    ["its operation date and our reference", false],
+  ])("is not checked, and not counted missing, when AEAT leaves out %s", async (_, referenced) => {
+    const { seeded, replacement, real, deps } = await filedReplacement();
+    const before = await snapshot();
+    const undated = {
+      ...deps,
+      resolveClient: staticResolver({
+        submit: real.submit.bind(real),
+        consultar: async (header, filter) => {
+          const response = await real.consultar(header, filter);
+          if (!referenced)
+            for (const record of response.registros)
+              delete record.DatosRegistroFacturacion.RefExterna;
+          return response;
+        },
+      }),
+    };
+
+    const result = await reconcile(undated, { year: "2026", month: "06" });
+
+    expect(result).toMatchObject({ checked: 1, noTrace: [], lostAck: [], drift: [] });
+    expect(result.deferred).toEqual([replacement]);
+    expect(result.notChecked).toHaveLength(1);
+    expect(await withTransaction(suite.db, (tx) => readActiveConflicts(tx, seeded.nodeId))).toEqual(
+      [],
+    );
+    expect((await snapshot()).deliveries).toEqual(before.deliveries);
   });
 
   it("is not counted missing from its issue month", async () => {

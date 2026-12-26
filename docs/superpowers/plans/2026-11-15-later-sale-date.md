@@ -44,6 +44,8 @@ invoice date should be distinct.» The 2026-11-12 rule stays for the ordinary ca
 ## Global constraints
 
 - Credit notes and every corrective (R1–R5, by differences or by replacement) keep their own rules.
+  _2026-12-25 (A2400): a corrective by differences issued on a later day than its sale now stores,
+  files and prints the sale's day too ([plan](2026-12-25-a2400-sale-date-on-corrections.md))._
 - Never edited: `computeHuella`, the chain (`appendToChain`), `allocateInvoiceNumber`, the
   `registros_facturacion` schema and triggers. `write-path.e2e.test.ts` (golden fingerprint) and
   `inmutabilidad.test.ts` pass **unedited** after every task; if either needs a change, **STOP**,
