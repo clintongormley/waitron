@@ -1089,6 +1089,8 @@ with coverage). Reading the click's path
 (`wt-switch`, the screen's capability toggle, the draft scope, `wt-dialog`) found
 no loop.
 
+On 26 December all 67 cases in the clock and product editor variant-focus files passed at both `b0aa3502d` and `2672fa75e5` on Linux with coverage and two CPUs shared with `yes`.
+The November replay ran the files in sequence. At the newer commit the switch click overlapped a variant Save click. In the failed job Playwright started looking for Cancel 2 ms after it started looking for Clock in.
 On the next stall, read the `[file-progress] stack:` lines first
 ([how they are taken](../developers/ci-and-gates.md#a-browser-file-silent-past-its-time-limits-gets-a-stack-sample)).
 They show where the page's JavaScript was when paused, or that nothing paused and
