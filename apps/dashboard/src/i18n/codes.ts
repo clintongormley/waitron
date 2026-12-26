@@ -1686,7 +1686,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "A túa conta non ten un enderezo de correo ao que enviar a proba.",
   },
   "email.settings_not_allowed": {
-    "eu-ES": "Ezin dituzu posta-ezarpenak aldatu demo edo prestaketa moduan.",
+    "eu-ES": "Ezin dituzu posta-ezarpenak aldatu erakustaldi edo prestaketa moduan.",
     "ca-ES": "No es pot canviar la configuració del correu en mode de demostració o de preparació.",
     en: "You cannot change mail settings in Demo or Prepare mode.",
     es: "No puedes cambiar el correo en modo Demo o Preparación.",

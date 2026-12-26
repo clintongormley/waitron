@@ -23,7 +23,7 @@ const ca = {
 export const RESET_BOX = {
   eu: {
     "servers.self_reset_environment":
-      "Hemen demo edo prestaketa moduko Waitron zerbitzariak soilik berrezar daitezke.",
+      "Hemen erakustaldi edo prestaketa moduko Waitron zerbitzariak soilik berrezar daitezke.",
     "servers.self_reset_local": "Ezin da Waitron zerbitzaria helbide honetatik berrezarri.",
     "servers.self_reset_joined":
       "Ezin da Waitron zerbitzari hau hemen berrezarri beste zerbitzari batekin bat egin zuelako.",

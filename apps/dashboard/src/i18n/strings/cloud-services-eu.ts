@@ -54,8 +54,8 @@ export const basqueCloudServices = {
   "cloud.menu_links_end":
     "{menu} — Konektatzean, /{address} helbideko estekek eta inprimatutako QR kodeek funtzionatzeari utziko diote.",
   "cloud.skipped_menu": "Benetako salmentetara igarotzean, {menu} ez da sarean jarri.",
-  "cloud.demo_expired": "Clouden demoa iraungi da.",
-  "cloud.demo_ended": "Demo honen Clouderako sarbidea amaitu da.",
+  "cloud.demo_expired": "Clouden erakustaldia iraungi da.",
+  "cloud.demo_ended": "Erakustaldi honen Clouderako sarbidea amaitu da.",
   "cloud.went_live":
     "Jatetxe honek beste Waitron zerbitzari batean saltzen du dagoeneko. Zerbitzari honen Clouderako sarbidea amaitu da.",
   "cloud.ended":
@@ -87,7 +87,7 @@ export const basqueCloudServices = {
   "cloud.confirm_stop": "Berretsi etetea",
   "cloud.cancel_stop": "Mantendu Clouderako sarbidea",
   "cloud.demo_stop_help":
-    "Demo honen Clouderako sarbidea behin betiko amaituko da. Demoa Waitron zerbitzarian erabiltzen jarrai dezakezu.",
+    "Erakustaldi honen Clouderako sarbidea behin betiko amaituko da. Erakustaldia Waitron zerbitzarian erabiltzen jarrai dezakezu.",
   "cloud.stop_help":
     "Waitron zerbitzari honen oraingo Cloud konexioa amaituko da, urruneko sarbidea eta segurtasun-kopia berriak barne. Lokalak martxan jarraituko du. Gordetako kopiak eta harpidetzak Waitron Cloudeko lokal honetan geratuko dira. Fakturazioak jarraituko du. Berriro konektatuz gero, lokal berri gisa gehituko da Waitron Clouden.",
   "cloud.stop_help_live":

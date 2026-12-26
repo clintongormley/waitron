@@ -187,7 +187,7 @@ export const basqueBackups = {
     "Waitron zerbitzariak aldaketa bakoitza segundo gutxitan bidaltzen du zure segurtasun-kopien kokapenera, hau da, zurea den eta S3rekin bateragarria den biltegi batera. Zerbitzaria galduz gero, beste batean berregin dezakezu berreskuratze-paketearekin.",
   "stream.not_primary":
     "Waitron zerbitzari nagusiak soilik bidaltzen du kopia zure segurtasun-kopien kokapenera.",
-  "stream.demo": "Demo lokaletan ez dago kopiarik zure segurtasun-kopien kokapenean.",
+  "stream.demo": "Erakustaldiko lokaletan ez dago kopiarik zure segurtasun-kopien kokapenean.",
   "stream.settings_incomplete":
     "Segurtasun-kopien kokapenerako gordetako ezarpenak osatu gabe daude.",
   "stream.status.state": "Etengabeko kopia",
