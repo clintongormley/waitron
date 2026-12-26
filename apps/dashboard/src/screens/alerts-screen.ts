@@ -308,10 +308,10 @@ export class AlertsScreen extends LitElement {
   }
 
   #handledText(a: AlertView, time = formatAlertTime): string {
-    return fill("alerts.handled_by", {
-      time: time(a.handledAt ?? null),
-      person: a.handledBy ?? t("alerts.someone"),
-    });
+    const when = time(a.handledAt ?? null);
+    return a.handledBy == null
+      ? fill("alerts.handled_by_box", { time: when })
+      : fill("alerts.handled_by", { time: when, person: a.handledBy });
   }
 
   #handledColumns(): DataTableColumn<AlertView>[] {

@@ -1012,7 +1012,7 @@ describe("dashboard-alerts-screen", () => {
     },
   );
 
-  it("says someone handled an alert when the server records neither who nor when", async () => {
+  it("says the box handled an alert when the server records neither who nor when", async () => {
     await widePage();
     const anonymous: AlertView = { ...handled, handledAt: undefined, handledBy: undefined };
     const api = stubApi({
@@ -1022,7 +1022,7 @@ describe("dashboard-alerts-screen", () => {
     const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", { api });
     await flush(el);
     const cells = rows(el, "handled-alerts-table")[0]!.querySelectorAll("td");
-    expect(cells[cells.length - 1]!.textContent!.trim()).toBe("by someone");
+    expect(cells[cells.length - 1]!.textContent!.trim()).toBe("by the box");
   });
 
   it("keeps its tab when a change event bubbles up from inside a tab's content", async () => {
@@ -1250,10 +1250,11 @@ describe("the alerts at phone width", () => {
       [
         { ...handled, source: "device", deviceId: "d1", deviceName: "Bar 1" },
         { ...handled, key: "incident:i5", handledAt: undefined, handledBy: undefined },
+        { ...handled, key: "incident:i6", handledBy: null },
       ],
       { tab: "handled" },
     );
-    const [named, anonymous] = shown;
+    const [named, anonymous, automatic] = shown;
     expect(shownText(rowPart(named!, "words"))).toContain(
       "A card refund of €12.50 has been waiting",
     );
@@ -1267,7 +1268,8 @@ describe("the alerts at phone width", () => {
     expect(brokenWords(details)).toEqual([]);
     expect(brokenWords(who)).toEqual([]);
     expect(shownText(rowPart(anonymous!, "details"))).toBe("Problem · Card payments · Today 12:00");
-    expect(shownText(rowPart(anonymous!, "handled"))).toBe("Handled: by someone");
+    expect(shownText(rowPart(anonymous!, "handled"))).toBe("Handled: by the box");
+    expect(shownText(rowPart(automatic!, "handled"))).toBe("Handled: Today 13:00 by the box");
     expect(named!.children).toHaveLength(1);
     expect(inRow(named!, "wt-button")).toBeNull();
     expect(scroll.scrollWidth).toBe(scroll.clientWidth);
