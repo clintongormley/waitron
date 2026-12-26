@@ -248,6 +248,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       :is(
         [data-settlement-choice],
         [data-print-undelivered],
+        .document-actions > .delivery > :is(.invoice-printer, wt-button),
         wt-dialog[form-width] > .invoice-printer,
         wt-dialog[form-width] > .invoice-printer + [data-test="print-invoice"]
       ) {

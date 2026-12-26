@@ -141,9 +141,15 @@ for (const [name, { props, print, others, belowChoice }] of Object.entries(cases
                 await el.updateComplete;
                 await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
                 expect(root.querySelector("wt-combobox") !== null).toBe(expanded);
-                expect(root.querySelector("[data-test=email-invoice]")).not.toBeNull();
+                const currentPrint = delivery.querySelector("[data-test=print-receipt]")!;
+                const email = root.querySelector("[data-test=email-invoice]")!;
+                const controls = delivery.querySelector(".invoice-printer")!;
+                expect.soft(box(currentPrint).top - box(controls).bottom).toBeCloseTo(gap, 1);
+                if (width === 390)
+                  expect.soft(box(email).top - box(currentPrint).bottom).toBeCloseTo(gap, 1);
+                else expect(email).not.toBeNull();
                 const closing = root.querySelector("[data-settlement-closing]")!;
-                expect(box(printButton).bottom).toBeLessThanOrEqual(box(delivery).bottom);
+                expect(box(currentPrint).bottom).toBeLessThanOrEqual(box(delivery).bottom);
                 expect(box(closing).bottom).toBeLessThanOrEqual(box(delivery).bottom);
                 expect.soft(delivery.scrollHeight).toBe(delivery.clientHeight);
               }
