@@ -699,6 +699,19 @@ not trading-healthy — and `GET /setup-api/status` exists **only** in setup mod
 healthcheck therefore passes when EITHER returns 200. A probe on one alone would restart-loop one of
 the two modes forever, so do not "simplify" it.
 
+## Debian's fixes on a box installed by hand
+
+On a Debian box that you installed by hand, run this once. It turns on Debian's daily fixes; the
+last line should print `"1"`:
+
+```bash
+sudo apt-get update && sudo apt-get install -y unattended-upgrades
+apt-config dump APT::Periodic::Unattended-Upgrade
+```
+
+These fixes do not restart the box or update Docker. Restart the box once a month while the venue
+is closed, with `sudo systemctl reboot`. To move to Debian 14, reinstall the box.
+
 ## Switching Bookings
 
 On **Modules**, an administrator can turn Bookings on or off, then open **Box status** in System

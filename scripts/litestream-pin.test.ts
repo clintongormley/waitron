@@ -23,7 +23,7 @@ function one(text: string, pattern: RegExp, what: string): string {
 
 /** The `litestream` stage alone, so no other stage's line is read as this pin. */
 function litestreamStage(): string {
-  const start = DOCKERFILE.indexOf("FROM node:26 AS litestream");
+  const start = DOCKERFILE.search(/^FROM \S+ AS litestream$/m);
   if (start < 0) throw new Error("no litestream stage in deploy/Dockerfile");
   const end = DOCKERFILE.indexOf("\nFROM ", start + 1);
   return DOCKERFILE.slice(start, end < 0 ? undefined : end);

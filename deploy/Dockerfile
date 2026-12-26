@@ -8,7 +8,7 @@ ARG WAITRON_IMAGE_REF
 # ---------------------------------------------------------------------------
 # Build stage — install the workspace and run the builds that already exist.
 # ---------------------------------------------------------------------------
-FROM node:26 AS build
+FROM node:26.15.1 AS build
 
 # pnpm is installed by npm rather than corepack: corepack is no longer shipped in the node image
 # (measured on node:26 — `corepack: not found`). The version is the root package.json's
@@ -101,7 +101,7 @@ RUN set -eu; \
 # by python3-minimal, whose socket module has them.
 # Runs as the unprivileged `node` user the base image already ships (uid 1000).
 # ---------------------------------------------------------------------------
-FROM node:26-slim AS print-agent
+FROM node:26.15.1-slim AS print-agent
 # python3-minimal goes in alone and first, so the packages it adds to the base image can be listed:
 # their Debian copyright files ship in /app/third-party/python3-minimal (deploy/third-party/README.md).
 # apt's own read timeout did not end a wait on a mirror sending a byte every 5 s, so each apt-get runs
@@ -161,7 +161,7 @@ LABEL org.opencontainers.image.revision="${WAITRON_BUILD_ID}" \
 # sets TARGETARCH; the classic builder leaves it empty, which `*)` refuses.
 # A new version also needs its notice file regenerated (deploy/third-party/README.md).
 # ---------------------------------------------------------------------------
-FROM node:26 AS litestream
+FROM node:26.15.1 AS litestream
 ARG TARGETARCH
 RUN set -eux; \
   version=0.5.18; \
@@ -185,7 +185,7 @@ RUN set -eux; \
 # apps/server/src/testing/s3-test-server.ts and apps/server/src/spare-store.ts.
 # A new version also needs both notice files regenerated (deploy/third-party/README.md).
 # ---------------------------------------------------------------------------
-FROM node:26 AS versitygw
+FROM node:26.15.1 AS versitygw
 ARG TARGETARCH
 RUN set -eux; \
   version=1.8.0; \
@@ -204,7 +204,7 @@ RUN set -eux; \
 # ---------------------------------------------------------------------------
 # Runtime stage — the build outputs and a non-root user.
 # ---------------------------------------------------------------------------
-FROM node:26-slim AS runtime
+FROM node:26.15.1-slim AS runtime
 
 # libcap2-bin is here for the setcap below. apt-get is bounded as in the print-agent stage.
 RUN set -eux; \

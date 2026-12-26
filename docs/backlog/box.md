@@ -62,6 +62,12 @@ Three parts:
   one-step choice, a bucket of the owner's as the other), and how loudly a box with no copy, or a
   stale one, says so.
 
+**A2412. Fixes to the box's own system.** Two parts are left, and the plan waits for the owner:
+
+- Renew the Node that the box's own tools run on. It is fixed at 26.7.0, separately from the
+  container's.
+- Update Debian on a second copy of the system, so that a bad update can go back to the old one.
+
 <a id="automatic-upgrades-that-can-be-undone-until-the-first-order"></a>
 
 ## Automatic upgrades with rollback until a clean, running restart

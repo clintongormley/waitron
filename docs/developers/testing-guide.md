@@ -4273,11 +4273,11 @@ day timings side by side.
 
 The same Node version can carry a different SQLite, so a claim about how SQLite plans a query, or
 what it was built with, is measured where `node:sqlite` reports the same SQLite and STAT4 as the box
-image's base, `node:26-slim`, not with a Mac's Homebrew Node, which links its own SQLite. This prints Node's version, SQLite's version and `1` when
+image's base, which `deploy/Dockerfile`'s `runtime` stage names, not with a Mac's Homebrew Node, which links its own SQLite. From the repository root, this prints Node's version, SQLite's version and `1` when
 SQLite was built with STAT4:
 
 ```sh
-docker run --rm --pull always node:26-slim node -e 'const {DatabaseSync}=require("node:sqlite");const d=new DatabaseSync(":memory:");console.log(process.version,d.prepare("select sqlite_version() v").get().v,d.prepare("select count(*) n from pragma_compile_options where compile_options = '"'"'ENABLE_STAT4'"'"'").get().n)'
+docker run --rm --pull always "$(sed -n 's/^FROM \(.*\) AS runtime$/\1/p' deploy/Dockerfile)" node -e 'const {DatabaseSync}=require("node:sqlite");const d=new DatabaseSync(":memory:");console.log(process.version,d.prepare("select sqlite_version() v").get().v,d.prepare("select count(*) n from pragma_compile_options where compile_options = '"'"'ENABLE_STAT4'"'"'").get().n)'
 ```
 
 On 10 November 2026 it printed `v26.13.0 3.54.0 0` (image digest `sha256:5adad64f9a1f…`), and the same script under Homebrew's Node on
