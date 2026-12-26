@@ -220,6 +220,22 @@ describe("the alert for a month not fully checked", () => {
     expect(await periods()).toEqual([[{ month: "2026-07", numbers: "S2/1" }]]);
   });
 
+  it("raises a new alert, for that month alone, when a month is found after one was handled", async () => {
+    await run(unread("S1/1"));
+    const [first] = await alerts();
+    await handle();
+    await run(naming("S1/3"), "08");
+    const [second, ...others] = await alerts();
+    expect(others).toEqual([]);
+    expect(second!.id).not.toBe(first!.id);
+    expect(second!.params.periods).toEqual([{ month: "2026-08", numbers: "S1/3" }]);
+  });
+
+  it("lists the invoices in number order", async () => {
+    await run(naming("A/10", "A/2", "A/1"));
+    expect(await periods()).toEqual([[{ month: "2026-07", numbers: "A/1, A/2, A/10" }]]);
+  });
+
   it("comes back when only an invoice it does not name changed", async () => {
     const first = ["X/1", "X/2", "X/3", "X/4", "X/5"];
     await run(naming(...first, "X/6"));

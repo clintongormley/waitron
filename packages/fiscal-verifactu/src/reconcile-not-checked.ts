@@ -34,7 +34,9 @@ export async function refreshNotCheckedAlert(
 ): Promise<void> {
   const { open } = await currentIncidentsOf(tx, { origin: ORIGIN, code: NOT_CHECKED });
   const before = open === null ? [] : notCheckedEntries(open.params);
-  const invoices = [...new Set(notChecked)].sort();
+  const invoices = [...new Set(notChecked)].sort((a, b) =>
+    a.localeCompare(b, "en", { numeric: true }),
+  );
   const rest = invoices.slice(NAMED);
   const found: NotCheckedEntry[] = [];
   if (invoices.length > 0)
