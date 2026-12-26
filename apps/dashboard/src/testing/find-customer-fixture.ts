@@ -133,7 +133,7 @@ export async function mountFind(
     api = {},
   }: { bookings?: boolean; canCopy?: boolean; theme?: Theme; api?: object } = {},
 ) {
-  const request = vi.fn(async (path: string) => {
+  const request = vi.fn(async (path: string): Promise<unknown> => {
     if (path === "/management-api/tables")
       return [{ id: "t5", label: "Terrace 5", zoneId: "z", planTableId: null, createdAt: "" }];
     throw Object.assign(new Error(path), { code: "booking.not_found" });

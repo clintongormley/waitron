@@ -1016,6 +1016,20 @@ describe("saved till reports", () => {
     expect(await (blob.mock.calls[0]![0] as Blob).text()).toBe("file for r1");
   });
 
+  it("shows shapes while the saved file loads, then its details", async () => {
+    visit("/diagnostics/report/r1");
+    const file = deferredRead<{ text: string }>();
+    const api = stubApi({
+      getSavedReports: async () => [report],
+      getSavedReport: () => file.promise,
+    });
+    const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", { api });
+    await expect.poll(() => q(el, "wt-modal .read-list-shapes")).not.toBeNull();
+    file.resolve({ text: "Saved file" });
+    await expect.poll(() => q(el, "wt-modal wt-disclosure")).not.toBeNull();
+    expect(q(el, "wt-modal .read-list-shapes")).toBeNull();
+  });
+
   it("names the single report when only its file fails", async () => {
     visit("/diagnostics/report/r1");
     const api = stubApi({

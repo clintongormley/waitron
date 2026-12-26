@@ -161,6 +161,7 @@ export class ProductBrowser extends LitElement {
   @state() private summaryFailed: false | "failed" | "unreachable" = false;
   @state() private liveMenuBlockedChoice: FolderContents | null = null;
   @state() private affectedMenuCount: number | null = null;
+  #summaryRead = 0;
   #deleteImpactRead = 0;
   #productsToDelete: string[] = [];
   @state() private operationBusy = false;
@@ -199,7 +200,6 @@ export class ProductBrowser extends LitElement {
   readonly #beforeOperationClose = async (reason: LeaveReason): Promise<boolean> =>
     this.isConnected &&
     !this.operationBusy &&
-    !this.summaryLoading &&
     (await this.#operationLeave!.request({
       scopes: [this.#operationOwner],
       reason,
@@ -539,11 +539,13 @@ export class ProductBrowser extends LitElement {
     this.summaryFailed = false;
     this.liveMenuBlockedChoice = null;
     this.operationError = "";
-    if (selection.productIds.length) this.operation = "delete";
+    this.operation = "delete";
     if (!selection.categoryIds.length) return;
+    const read = ++this.#summaryRead;
     this.summaryLoading = true;
     try {
       const summaries = await this.api.summariseFolders(selection.categoryIds);
+      if (read !== this.#summaryRead) return;
       const current = this.operationSelection;
       if (!current.productIds.length && !current.categoryIds.length) return;
       if (current.categoryIds.some((id) => !summaries.some((summary) => summary.id === id)))
@@ -551,14 +553,13 @@ export class ProductBrowser extends LitElement {
       this.summaries = current.categoryIds.map((id) =>
         summaries.find((summary) => summary.id === id)!,
       );
-      this.operation = "delete";
     } catch (error) {
+      if (read !== this.#summaryRead) return;
       if (!this.operationSelection.productIds.length && !this.operationSelection.categoryIds.length)
         return;
-      this.operation = "delete";
       this.summaryFailed = isUnreachableReadError(error) ? "unreachable" : "failed";
     } finally {
-      this.summaryLoading = false;
+      if (read === this.#summaryRead) this.summaryLoading = false;
     }
   }
   #syncDeleteImpact(): void {
@@ -741,7 +742,10 @@ export class ProductBrowser extends LitElement {
     event.stopPropagation();
     if (event.target !== event.currentTarget || !(event.currentTarget as HTMLElement).isConnected)
       return;
-    if (!this.operationBusy && !this.summaryLoading) this.operation = null;
+    if (this.operationBusy) return;
+    this.#summaryRead++;
+    this.summaryLoading = false;
+    this.operation = null;
   }
 
   #operationDialog() {
@@ -888,7 +892,6 @@ export class ProductBrowser extends LitElement {
         refusal: () => "",
       }}
       .loading=${this.summaryLoading}
-      .dismissible=${!this.summaryLoading}
       .readError=${this.summaryFailed === "unreachable" ? copy.unreachable : this.summaryFailed ? t("action.delete_preview_error") : ""}
       .readUnreachable=${this.summaryFailed === "unreachable"}
       @wt-delete-retry=${() => void this.#openDelete(selection)}
@@ -1153,7 +1156,6 @@ export class ProductBrowser extends LitElement {
         ${productSelectionBar({
           selecting: this.selecting,
           busy: this.summaryLoading || this.operationBusy,
-          showSpinner: !this.operation,
           count: this.selected.length,
           hidden: this.hiddenSelected,
           deleteWaiting: this.#deleteWaiting,

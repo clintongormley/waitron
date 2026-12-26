@@ -404,6 +404,8 @@ export interface CustomerBookingsView {
   /** What the page says of the last action, or null. */
   refusal(): string | null;
   clearRefusal(): void;
+  loadFailure(): string;
+  tableFailure(): { error: unknown; subject: string; retry: () => Promise<void> } | undefined;
   /** Everything the bookings open, drawn once in the page. */
   windows(): TemplateResult;
 }

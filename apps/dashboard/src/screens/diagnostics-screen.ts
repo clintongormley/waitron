@@ -7,7 +7,6 @@ import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-disclosure.js";
 import "@waitron/ui/src/components/wt-text-preview.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
-import "@waitron/ui/src/components/wt-spinner.js";
 import { holdRetryFocus } from "@waitron/ui/src/first-read-notice.js";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -324,6 +323,10 @@ export class DiagnosticsScreen extends LitElement {
   readonly #url = new UrlStateController(this, () => this.#restoreReport(), dashboardPath);
   readonly #address = new ItemAddress(this.#url, "diagnostics", "report");
   #listRequest?: AbortController;
+  readonly #fileRead = new FirstListRead(
+    this,
+    () => !!this.selected && this.file === undefined && !this.fileFailure,
+  );
   #fileRequest?: AbortController;
   @state() private selected?: SavedReport;
   @state() private file?: string;
@@ -469,7 +472,7 @@ export class DiagnosticsScreen extends LitElement {
                 t("problem_report.file_failed"),
               )
             : this.file === undefined
-              ? html`<wt-spinner></wt-spinner>`
+              ? this.#fileRead.render("file-loading")
               : html`<wt-disclosure .heading=${t("problem_report.details")}
                   ><wt-text-preview
                     .label=${t("problem_report.preview")}

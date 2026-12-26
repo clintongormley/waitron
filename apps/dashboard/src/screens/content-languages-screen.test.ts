@@ -256,6 +256,8 @@ describe("content languages after the server comes back", () => {
     await vi.waitFor(() =>
       expect(connection()?.textContent?.trim()).toBe(readStateCopy("es-ES").unreachable),
     );
+    expect(el.shadowRoot!.querySelectorAll("[data-first-read-failed]")).toHaveLength(1);
+    for (const row of rows(el)) expect(row.textContent).not.toContain(t("content_gaps.load_error"));
     vi.mocked(client.getContentTranslationGaps).mockResolvedValue([]);
     client.liveData.refresh();
     await vi.waitFor(() => expect(connection()).toBeNull());
@@ -468,7 +470,13 @@ it("shows completeness only from a successful report and refreshes the language 
   expect(completeness()).toBe(t("content_gaps.count").replace("{count}", "1"));
   vi.mocked(client.getContentTranslationGaps).mockRejectedValueOnce(new Error("offline"));
   liveData.invalidate([{ type: "products" }]);
-  await vi.waitFor(() => expect(completeness()).toBe(t("content_gaps.load_error")));
+  await vi.waitFor(() =>
+    expect(q(el, "[data-test=gaps-error]")?.textContent).toContain(t("content_gaps.load_error")),
+  );
+  expect(completeness()).toBe("");
+  expect(q(el, "[data-test=gaps-error]")!.getBoundingClientRect().bottom).toBeLessThan(
+    q(el, "wt-data-table")!.getBoundingClientRect().top,
+  );
   vi.mocked(client.getContentTranslationGaps).mockResolvedValue([{ language: "en", count: 0 }]);
   liveData.invalidate([{ type: "products" }]);
   await vi.waitFor(() => expect(completeness()).toBe(t("content_gaps.none")));
@@ -715,6 +723,9 @@ it("opens the chosen language's target read while completeness is still loading"
   ).toBeGreaterThan(0);
   await vi.advanceTimersByTimeAsync(4700);
   expect(q(el, "[data-stage=waiting]")?.textContent).toContain(readStateCopy("es-ES").waiting);
+  expect(q(el, "[data-stage=waiting]")!.getBoundingClientRect().bottom).toBeLessThan(
+    q(el, "wt-data-table")!.getBoundingClientRect().top,
+  );
   vi.useRealTimers();
   rowLink(el, "de").click();
   await flush(el);
@@ -1140,6 +1151,20 @@ it("keeps an address until a fresh language list can resolve it", async () => {
   q(el, "[data-first-read-retry]")!.click();
   await vi.waitFor(() => expect(translations(el).open).toBe(true));
   expect(translations(el).language).toBe("fr");
+});
+
+it("separates failed suggestions from failed missing names", async () => {
+  const liveData = new LiveData();
+  const client = api({ liveData });
+  const el = await mount(client);
+  vi.mocked(client.getContentSuggestions).mockRejectedValue(new Error("suggestions"));
+  vi.mocked(client.getContentTranslationGaps).mockRejectedValue(new Error("gaps"));
+  liveData.refresh();
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelectorAll("[data-first-read-failed]")).toHaveLength(2),
+  );
+  const [first, second] = el.shadowRoot!.querySelectorAll("[data-first-read-failed]");
+  expect(second!.getBoundingClientRect().top - first!.getBoundingClientRect().bottom).toBe(12);
 });
 
 it("retries settings, counts and suggestions from the one visible connection panel", async () => {

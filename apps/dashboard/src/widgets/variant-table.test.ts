@@ -546,6 +546,9 @@ it("says so when every variant was archived before and keeps those rows hidden",
   el.deletedIds = new Set(el.variants.map((variant) => variant.id!));
   await el.updateComplete;
   expect(rows(el)).toHaveLength(0);
+  expect(
+    el.shadowRoot!.querySelector('[data-test="no-variants"] .empty-read-message[role=status]'),
+  ).not.toBeNull();
   expect(el.shadowRoot!.querySelector('[data-test="no-variants"]')!.textContent!.trim()).toBe(
     t("editor.variants_all_deleted"),
   );

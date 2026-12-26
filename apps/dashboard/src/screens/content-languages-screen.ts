@@ -85,6 +85,9 @@ export class ContentLanguagesScreen extends LitElement {
       .settings a {
         color: var(--wt-color-primary-text);
       }
+      [data-first-read-failed] + [data-test="gaps-error"] {
+        margin-block-start: var(--wt-space-3);
+      }
       wt-data-table {
         margin-block: var(--wt-space-4);
       }
@@ -404,6 +407,18 @@ export class ContentLanguagesScreen extends LitElement {
       .map((code) => ({ code, name: contentName(code) }))
       .sort((a, b) => warning(b.code) - warning(a.code) || collator.compare(a.name, b.name));
     return html` ${this.#warning(config, rules)}
+      ${
+        this.gapsFailed && !isUnreachableReadError(this.gapsFailed.error)
+          ? html`<div data-test="gaps-error">
+              ${dashboardReadNotice(this.gapsFailed.error, () => this.#loadGaps(), t("content_gaps.load_error"))}
+            </div>`
+          : nothing
+      }
+      ${
+        this.#gapRead.view === "waiting"
+          ? firstReadNotice("waiting", readStateCopy(currentLocale()), undefined, true)
+          : nothing
+      }
       <wt-data-table
         data-test="languages"
         wrap-to-fit
@@ -428,18 +443,6 @@ export class ContentLanguagesScreen extends LitElement {
           "row-refusal",
         )}</wt-data-table
       >
-      ${
-        this.gapsFailed && !isUnreachableReadError(this.gapsFailed.error)
-          ? html`<div data-test="gaps-error">
-              ${dashboardReadNotice(this.gapsFailed.error, () => this.#loadGaps(), t("content_gaps.load_error"))}
-            </div>`
-          : nothing
-      }
-      ${
-        this.#gapRead.view === "waiting"
-          ? firstReadNotice("waiting", readStateCopy(currentLocale()), undefined, true)
-          : nothing
-      }
       <p class="settings">
         ${t("content_languages.settings_hint")}
         ${
@@ -464,7 +467,6 @@ export class ContentLanguagesScreen extends LitElement {
       return fill("content_languages.inherits", {
         language: baseName(code),
       });
-    if (this.gapsFailed) return t("content_gaps.load_error");
     const count = this.gaps?.find((entry) => entry.language === code)?.count;
     return count === undefined
       ? t("content_gaps.loading")
@@ -496,7 +498,8 @@ export class ContentLanguagesScreen extends LitElement {
   }
 
   #names(code: string, rules: TranslationLanguageRules) {
-    if (!this.gaps && !this.gapsFailed && !isRegionalContentLanguage(code))
+    if (this.gapsFailed && !isRegionalContentLanguage(code)) return nothing;
+    if (!this.gaps && !isRegionalContentLanguage(code))
       return this.#gapRead.view === "quiet"
         ? nothing
         : html`<wt-placeholder part="gaps-loading"></wt-placeholder>`;
