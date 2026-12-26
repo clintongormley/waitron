@@ -272,7 +272,7 @@ async function shift(nodeId: string, personId: string, day: string, until: strin
     ]);
 }
 
-it("shares an unserved bill with the waiter who served a free dish, excluding a removed dish", async () => {
+it.each([false, true])("only service here counts (bar: %s)", async (multiple) => {
   const { db } = suite;
   const venue = await seedVenueWithSeries(db);
   const ana = await seedPerson(db, { displayName: "Ana" });
@@ -281,6 +281,14 @@ it("shares an unserved bill with the waiter who served a free dish, excluding a 
     .insert(departments)
     .values({ name: "Deli", tradingName: "Main" })
     .returning();
+  const [bar] = multiple
+    ? await db.insert(departments).values({ name: "Bar", tradingName: "Bar" }).returning()
+    : [];
+  const receipt = (department: NonNullable<typeof dept>) => ({
+    receiptDepartmentId: department.id,
+    receiptTradingName: department.tradingName,
+    receiptPrintsTradingName: false,
+  });
   const day = "2026-08-04",
     at = day + "T11:00:00.000Z";
   for (const person of [ana, marc]) await shift(venue.nodeId, person, day, "12:00");
@@ -304,6 +312,7 @@ it("shares an unserved bill with the waiter who served a free dish, excluding a 
   const saleLineId = crypto.randomUUID();
   await seedSale(db, venue, {
     invoiceNumber: 1,
+    ...(bar && { receipt: receipt(dept!) }),
     issuedAt: at,
     workingOrderId: orderId,
     total: "1.00",
@@ -334,6 +343,35 @@ it("shares an unserved bill with the waiter who served a free dish, excluding a 
     { workingOrderId: other.orderId, deviceId: venue.deviceId },
     { method: "card", applied: "10.00", tip: "6.00", state: "received", at },
   );
+  if (bar) {
+    const third = await seedOpenOrder(db, venue, 3);
+    await db
+      .insert(workingOrderLines)
+      .values({
+        ...dish,
+        workingOrderId: third.orderId,
+        lineNo: 1,
+        creditedTo: marc,
+        lineTotal: 1000,
+      });
+    await seedBillPayment(
+      db,
+      { workingOrderId: third.orderId, deviceId: venue.deviceId },
+      { method: "card", applied: "10.00", tip: "0.00", state: "received", at },
+    );
+    for (const [order, department, invoiceNumber] of [
+      [other, dept, 2],
+      [third, bar, 3],
+    ] as const)
+      await seedSale(db, venue, {
+        invoiceNumber,
+        issuedAt: at,
+        workingOrderId: order.orderId,
+        receipt: receipt(department!),
+        total: "10.00",
+        lines: [{ vatRate: "10.00", lineTotal: "10.00" }],
+      });
+  }
   await withTransaction(db, async (tx) => {
     await saveTipChoice(tx, dept!.id, day, { method: "own", from: day, personIds: [ana, marc] });
     const rows = await tips.readDailyTips(
