@@ -25,8 +25,8 @@ export const ring = loadKeyRing({
 });
 const at = "2026-12-20T10:00:00.000Z";
 const [id, hash] = [randomUUID, hashDeviceToken];
-export const PEOPLE = { luis: id(), eva: id() };
-export const SESSIONS = { ana: id(), luis: id() };
+export const PEOPLE = { lewis: id(), eva: id() };
+export const SESSIONS = { ann: id(), lewis: id() };
 /** `old` is deleted, and so is `gone`, whose profile is deleted too. */
 export const TILLS = { bar: id(), hall: id(), old: id(), gone: id() };
 export const PROFILES = { bar: id(), gone: id() };
@@ -36,7 +36,7 @@ export const AGENTS = { here: id(), secondBox: id() };
 /** Secrets as typed or held by whoever uses them. */
 export const TYPED = {
   ...{ pin: "73918264", password: "another password", totp: "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP" },
-  ...{ recovery: "ABCD-1234-EF56-7890", session: id(), luisSession: id() },
+  ...{ recovery: "ABCD-1234-EF56-7890", session: id(), lewisSession: id() },
   ...{ till: "typed-till-key", agent: "typed agent key", poll: "typed poll key" },
 };
 export const LOGINS = Object.entries(PURPOSES).map(([purpose, fields]) => ({
@@ -60,8 +60,8 @@ export async function fullPractice(source: ReturnType<typeof useVenueDb>) {
     const cfg = { nodeId, locale: "en", invoiceLocales: ["es-ES"], simplifiedInvoiceLimit: null };
     await seedPersons(tx, [
       {
-        ...{ id: PEOPLE.luis, displayName: "Luis", role: "manager", email: "luis@example.test" },
-        ...{ pendingEmail: "luis.new@example.test", googleSubject: "google subject of Luis" },
+        ...{ id: PEOPLE.lewis, displayName: "Lewis", role: "manager", email: "lewis@example.test" },
+        ...{ pendingEmail: "lewis.new@example.test", googleSubject: "google subject of Lewis" },
         ...{
           pinHash: fixturePinHash(TYPED.pin),
           passwordHash: fixturePasswordHash(TYPED.password),
@@ -108,18 +108,18 @@ export async function fullPractice(source: ReturnType<typeof useVenueDb>) {
     ]);
 
     for (const login of LOGINS) await putCredential(tx, ring, { ...login, personId: null });
-    const luis = { personId: PEOPLE.luis };
+    const lewis = { personId: PEOPLE.lewis };
     await tx.insert(db.webauthnCredentials).values({
-      ...luis,
-      ...{ credentialId: "passkey id of Luis", publicKey: "passkey key of Luis" },
+      ...lewis,
+      ...{ credentialId: "passkey id of Lewis", publicKey: "passkey key of Lewis" },
     });
     const codeHash = sha256Hex(TYPED.recovery.replaceAll("-", ""));
-    await tx.insert(db.recoveryCodes).values({ ...luis, codeHash });
+    await tx.insert(db.recoveryCodes).values({ ...lewis, codeHash });
     await tx.insert(db.dashboardSessions).values([
-      { id: SESSIONS.ana, personId: administrator, tokenHash: sha256Hex(TYPED.session) },
-      { id: SESSIONS.luis, ...luis, tokenHash: sha256Hex(TYPED.luisSession) },
+      { id: SESSIONS.ann, personId: administrator, tokenHash: sha256Hex(TYPED.session) },
+      { id: SESSIONS.lewis, ...lewis, tokenHash: sha256Hex(TYPED.lewisSession) },
     ]);
-    await issueAccountAction(tx, { ...luis, purpose: "password_reset", keyRing: ring });
+    await issueAccountAction(tx, { ...lewis, purpose: "password_reset", keyRing: ring });
     const eva = { personId: PEOPLE.eva, purpose: "invitation", keyRing: ring } as const;
     const { code: invitation } = await issueAccountAction(tx, eva);
     const tableId = id();
@@ -135,15 +135,15 @@ export async function fullPractice(source: ReturnType<typeof useVenueDb>) {
     });
     await tx.insert(bookings).values({
       ...{ bookingDate: "2026-12-31", bookingTime: "20:00:00", contactName: "Guest" },
-      ...{ partySize: 2, createdBy: PEOPLE.luis },
+      ...{ partySize: 2, createdBy: PEOPLE.lewis },
     });
     const printerId = PRINTERS.polling;
     await tx.insert(db.printJobs).values({ printerId, payload: new Uint8Array([1]) });
     await tx.insert(db.outgoingMail).values({
-      ...{ ...luis, seq: 1, kind: "box_alert", dedupeKey: "practice" },
+      ...{ ...lewis, seq: 1, kind: "box_alert", dedupeKey: "practice" },
       ...{ nextAttemptAt: at, notAfter: "9999-01-01T00:00:00.000Z" },
     });
-    await loginWithPin(tx, { ...luis, deviceId: TILLS.bar, pin: TYPED.pin });
+    await loginWithPin(tx, { ...lewis, deviceId: TILLS.bar, pin: TYPED.pin });
     const cloud = { venueId: id(), installationId: id(), origin: "https://cloud.example.test" };
     const box = {
       ...{ cloudVenueId: cloud.venueId, streamId: id() },

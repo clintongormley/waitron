@@ -73,7 +73,7 @@ async function entries(personId: string) {
 
 it("exports the subject’s recorded service actions and only their roles", async () => {
   const { order, fromStation, toStation } = await withTransaction(suite.db, async (tx) => {
-    await seedPerson(tx, { id: "ana", displayName: "Ann Canary" });
+    await seedPerson(tx, { id: "ann", displayName: "Ann Canary" });
     await seedPerson(tx, { id: "bea", displayName: "Bea Canary" });
     await seedPerson(tx, { id: "clara", displayName: "Clara Canary" });
     await seedVenue(tx, { invoiceLocales: ["en"] });
@@ -81,7 +81,7 @@ it("exports the subject’s recorded service actions and only their roles", asyn
     const order = await seedWorkingOrder(tx, { orderNumber: 42, label: "Private bill name" });
     await tx
       .update(workingOrders)
-      .set({ allergyAnswer: "none", allergyAnsweredAt: AT, allergyAnsweredBy: "ana" })
+      .set({ allergyAnswer: "none", allergyAnsweredAt: AT, allergyAnsweredBy: "ann" })
       .where(eq(workingOrders.id, order.id));
     const fromStation = await seedKitchenStation(tx, { name: "Private station A" });
     const toStation = await seedKitchenStation(tx, { name: "Private station B", isDefault: false });
@@ -104,7 +104,7 @@ it("exports the subject’s recorded service actions and only their roles", asyn
       name: "Private party",
       tableNames: ["Private table"],
       allergyAnswer: "allergies",
-      allergyAnsweredBy: "ana",
+      allergyAnsweredBy: "ann",
       allergyAnsweredAt: LATER,
     });
     await tx.insert(orderGroups).values({
@@ -112,7 +112,7 @@ it("exports the subject’s recorded service actions and only their roles", asyn
       partyId: "party",
       position: 1,
       state: "fired",
-      submittedBy: "ana",
+      submittedBy: "ann",
       createdAt: AT,
       firedBy: "bea",
       firedAt: LATER,
@@ -122,7 +122,7 @@ it("exports the subject’s recorded service actions and only their roles", asyn
       {
         id: "event-a",
         kind: "group.submitted",
-        actorId: "ana",
+        actorId: "ann",
         at: AT,
         partyId: "party",
         groupId: "group",
@@ -130,7 +130,7 @@ it("exports the subject’s recorded service actions and only their roles", asyn
       {
         kind: "draft.taken_over",
         actorId: "bea",
-        fromPerson: "ana",
+        fromPerson: "ann",
         toPerson: "bea",
         at: LATER,
         draftId: "draft",
@@ -139,7 +139,7 @@ it("exports the subject’s recorded service actions and only their roles", asyn
       {
         id: "event-b",
         kind: "dish.moved",
-        actorId: "ana",
+        actorId: "ann",
         at: AT,
         lineId: "prior-line",
         fromOrderId: "removed-bill",
@@ -156,20 +156,20 @@ it("exports the subject’s recorded service actions and only their roles", asyn
     };
     await tx.insert(workingOrderLines).values([
       { ...line, id: "served-line", lineNo: 1, lateConfirmedBy: "bea", sentAt: AT },
-      { ...line, id: "held-line", lineNo: 2, lateConfirmedBy: "ana" },
+      { ...line, id: "held-line", lineNo: 2, lateConfirmedBy: "ann" },
     ]);
     await tx.insert(ticketItemMoves).values({
       workingOrderLineId: "served-line",
       fromStationId: fromStation,
       toStationId: toStation,
       movedAt: LATER,
-      movedByPersonId: "ana",
+      movedByPersonId: "ann",
     });
     await tx.insert(orderAmendments).values({
       workingOrderId: order.id,
       sequenceNo: 1,
       kind: "order_placed",
-      actorId: "ana",
+      actorId: "ann",
       capturedBySource: "dashboard",
       capturedByNodeId: nodeId,
       eventAt: AT,
@@ -182,7 +182,7 @@ it("exports the subject’s recorded service actions and only their roles", asyn
       quantity: 1000,
       cancelledAt: AT,
       wasStarted: false,
-      actorId: "ana",
+      actorId: "ann",
     });
     await tx
       .update(lineServiceCancellations)
@@ -203,7 +203,7 @@ it("exports the subject’s recorded service actions and only their roles", asyn
     fromOrderNumber: null,
     toOrderNumber: null,
   };
-  expect(await entries("ana")).toEqual({
+  expect(await entries("ann")).toEqual({
     ...empty,
     orderEvents: [
       {
@@ -265,24 +265,24 @@ it("exports the subject’s recorded service actions and only their roles", asyn
 
 it("reads later pages after a concurrent edit and leaves out rows above the captured boundary", async () => {
   await withTransaction(suite.db, async (tx) => {
-    await seedPerson(tx, { id: "ana", displayName: "Ann" });
+    await seedPerson(tx, { id: "ann", displayName: "Ann" });
     await seedPerson(tx, { id: "bea", displayName: "Bea" });
     await tx.run(sql`
       with recursive history(n) as (select 1 union all select n + 1 from history where n < 302)
       insert into parties (id, opened_at, opened_by)
-      select printf('party-%03d', n), ${AT}, case when n <= 100 then 'ana' else 'bea' end
+      select printf('party-%03d', n), ${AT}, case when n <= 100 then 'ann' else 'bea' end
       from history
     `);
   });
 
-  const build = await buildFor("ana");
+  const build = await buildFor("ann");
   const write = turn().then(() =>
     withTransaction(suite.db, async (tx) => {
       await tx
         .update(parties)
-        .set({ state: "closed", closedBy: "ana", closedAt: LATER })
+        .set({ state: "closed", closedBy: "ann", closedAt: LATER })
         .where(eq(parties.id, "party-302"));
-      await tx.insert(parties).values({ id: "new-party", openedAt: LATER, openedBy: "ana" });
+      await tx.insert(parties).values({ id: "new-party", openedAt: LATER, openedBy: "ann" });
     }),
   );
   const [files] = await Promise.all([build(), write]);
@@ -302,26 +302,26 @@ it("reads later pages after a concurrent edit and leaves out rows above the capt
 
 it("lists an order only for whoever parked it last", async () => {
   const db = suite.db;
-  const ana = await seedPerson(db, { displayName: "Ann" });
+  const ann = await seedPerson(db, { displayName: "Ann" });
   const bea = await seedPerson(db, { displayName: "Bea" });
   await seedVenue(db);
   const order = await seedWorkingOrder(db, { orderNumber: 41 });
   await db
     .update(workingOrders)
     .set({
-      allergyAnsweredBy: ana,
+      allergyAnsweredBy: ann,
       allergyAnswer: "none",
       allergyAnsweredAt: AT,
-      parkedBy: ana,
+      parkedBy: ann,
       parkedAt: AT,
     })
     .where(eq(workingOrders.id, order.id));
-  expect((await entries(ana)).parkedOrders).toEqual([{ order: 41, at: AT }]);
+  expect((await entries(ann)).parkedOrders).toEqual([{ order: 41, at: AT }]);
   await db
     .update(workingOrders)
     .set({ parkedBy: bea, parkedAt: LATER })
     .where(eq(workingOrders.id, order.id));
-  expect(await entries(ana)).toEqual({ ...empty, counterAllergyAnswers: [{ order: 41, at: AT }] });
+  expect(await entries(ann)).toEqual({ ...empty, counterAllergyAnswers: [{ order: 41, at: AT }] });
   expect(await entries(bea)).toEqual({ ...empty, parkedOrders: [{ order: 41, at: LATER }] });
 });
 
@@ -331,9 +331,9 @@ it("keeps each reopening role separate, including a close by a different person"
   await bills.run((tx) => seedWorkingOrder(tx, { orderNumber: 40 }));
   const { billId } = await bills.taken("Toast");
   const sale = await bills.print(billId);
-  const build = await buildFor("ana");
+  const build = await buildFor("ann");
   const order = await bills.run(async (tx) => {
-    for (const id of ["ana", "bea", "clara"]) await seedPerson(tx, { id, displayName: id });
+    for (const id of ["ann", "bea", "clara"]) await seedPerson(tx, { id, displayName: id });
     const [bill] = await tx.select().from(workingOrders).where(eq(workingOrders.id, billId));
     const [receipt] = await tx
       .select({ number: sales.invoiceNumber })
@@ -348,7 +348,7 @@ it("keeps each reopening role separate, including a close by a different person"
     };
     await tx
       .insert(billReopenings)
-      .values({ ...base, id: "first", reopenedBy: "ana", authorizedBy: "bea" });
+      .values({ ...base, id: "first", reopenedBy: "ann", authorizedBy: "bea" });
     await tx
       .update(billReopenings)
       .set({ closedAt: LATER, closedBy: "clara", closedHow: "unchanged" })
@@ -383,9 +383,9 @@ it("keeps each reopening role separate, including a close by a different person"
 });
 
 it("lists only the person's walk-out roles and copied answers", async () => {
-  const build = await buildFor("ana");
+  const build = await buildFor("ann");
   await withTransaction(suite.db, async (tx) => {
-    for (const id of ["ana", "bea"]) await seedPerson(tx, { id, displayName: id });
+    for (const id of ["ann", "bea"]) await seedPerson(tx, { id, displayName: id });
     const { saleId } = await seedCashSale(tx);
     const { id: workingOrderId } = await seedWorkingOrder(tx, { orderNumber: 42 });
     await tx.insert(unpaidDepartures).values({
@@ -393,7 +393,7 @@ it("lists only the person's walk-out roles and copied answers", async () => {
       saleId,
       amount: 1000,
       reason: "private",
-      recordedBy: "ana",
+      recordedBy: "ann",
       authorizedBy: "bea",
       source: "dashboard",
       recordedAt: AT,
@@ -404,7 +404,7 @@ it("lists only the person's walk-out roles and copied answers", async () => {
         workingOrderId: copy.id,
         billRevision: 1,
         answer: "paid_on_old_box",
-        personId: "ana",
+        personId: "ann",
         oldInvoiceNumber: "Private-123",
         answeredAt: LATER,
       },
@@ -419,7 +419,7 @@ it("lists only the person's walk-out roles and copied answers", async () => {
         workingOrderId: copy.id,
         billRevision: 2,
         answer: "normal",
-        personId: "ana",
+        personId: "ann",
         answeredAt: AT,
       },
       { workingOrderId, billRevision: 2, answer: "sold_on_old_box", saleId, answeredAt: AT },
@@ -443,16 +443,16 @@ it("lists only the person's walk-out roles and copied answers", async () => {
 });
 
 it("reports a pay-later close without the saved answer", async () => {
-  const build = await buildFor("ana");
+  const build = await buildFor("ann");
   await withTransaction(suite.db, async (tx) => {
-    await seedPerson(tx, { id: "ana" });
+    await seedPerson(tx, { id: "ann" });
     const { saleId, nodeId } = await seedCashSale(tx);
     const { id: workingOrderId } = await seedWorkingOrder(tx, { orderNumber: 44 });
     const details = { workingOrderId, saleId, closedAt: LATER, businessDay: "2026-11-21" };
     await tx.insert(deferredClosures).values({
       ...details,
       id: "close",
-      actorId: "ana",
+      actorId: "ann",
       source: "dashboard",
       nodeId,
       fingerprint: "private",

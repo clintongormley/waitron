@@ -31,17 +31,17 @@ async function prepare(personId: string, off?: string) {
 
 async function setup() {
   const db = suite.db;
-  const ana = await seedPerson(db, { displayName: "Ann" });
+  const ann = await seedPerson(db, { displayName: "Ann" });
   const bea = await seedPerson(db, { displayName: "Bea" });
   await seedVenue(db);
   const { id: workingOrderId } = await seedWorkingOrder(db, { orderNumber: 42 });
-  return { db, ana, bea, workingOrderId };
+  return { db, ann, bea, workingOrderId };
 }
 
 it("keeps each person's payment roles separate", async () => {
-  const { db, ana, bea, workingOrderId } = await setup();
+  const { db, ann, bea, workingOrderId } = await setup();
   const { deviceId } = await seedDevice(db);
-  const build = await prepare(ana, "adjustments");
+  const build = await prepare(ann, "adjustments");
   const base = {
     workingOrderId,
     deviceId,
@@ -53,7 +53,7 @@ it("keeps each person's payment roles separate", async () => {
   } as const;
   const resolved = {
     ...base,
-    resolvedBy: ana,
+    resolvedBy: ann,
     resolvedAt: LATER,
     resolutionCancelledAtProvider: false,
   };
@@ -62,7 +62,7 @@ it("keeps each person's payment roles separate", async () => {
       ...resolved,
       id: "first",
       paymentRef: "private",
-      requestedBy: ana,
+      requestedBy: ann,
       requestedAmount: 1500,
       resolutionOutcome: "captured",
       state: "partially_refunded",
@@ -76,7 +76,7 @@ it("keeps each person's payment roles separate", async () => {
       amount: 700,
       resolvedAt: AT,
     },
-    { ...base, paymentRef: "other", requestedBy: ana, amount: 900, createdAt: LATER },
+    { ...base, paymentRef: "other", requestedBy: ann, amount: 900, createdAt: LATER },
     { ...base, paymentRef: "automatic" },
     {
       ...base,
@@ -89,12 +89,12 @@ it("keeps each person's payment roles separate", async () => {
   await db.insert(paymentRefunds).values([
     {
       paymentId: "colleague",
-      authorizedBy: ana,
+      authorizedBy: ann,
       state: "succeeded",
       amount: 300,
       createdAt: LATER,
     },
-    { paymentId: "first", authorizedBy: ana, state: "failed", amount: 200, createdAt: AT },
+    { paymentId: "first", authorizedBy: ann, state: "failed", amount: 200, createdAt: AT },
     { paymentId: "first", authorizedBy: bea, state: "failed", amount: 100, createdAt: AT },
   ]);
   const files = await build();
@@ -113,13 +113,13 @@ it("keeps each person's payment roles separate", async () => {
       { order: 42, amount: "3.00", at: LATER, state: "succeeded" },
     ],
   });
-  expect(await (await prepare(ana, "payments"))()).toEqual([]);
+  expect(await (await prepare(ann, "payments"))()).toEqual([]);
   expect(await (await prepare("nobody"))()).toEqual([]);
 });
 
 it("keeps credit when the dish is gone", async () => {
-  const { db, ana, bea, workingOrderId } = await setup();
-  const build = await prepare(ana, "payments");
+  const { db, ann, bea, workingOrderId } = await setup();
+  const build = await prepare(ann, "payments");
   await db.insert(adjustments).values({
     workingOrderId,
     createdAt: AT,
@@ -138,7 +138,7 @@ it("keeps credit when the dish is gone", async () => {
       noteRequired: false,
     },
     splits: [],
-    creditedTo: ana,
+    creditedTo: ann,
     requestedBy: bea,
     action: "cancel",
     quantity: 1000,
@@ -157,5 +157,5 @@ it("keeps credit when the dish is gone", async () => {
     entries: [{ order: 42, listValue: "12.00", takenOff: "9.00", at: AT }],
   });
   expect(await (await prepare(bea))()).toEqual([]);
-  expect(await (await prepare(ana, "adjustments"))()).toEqual([]);
+  expect(await (await prepare(ann, "adjustments"))()).toEqual([]);
 });

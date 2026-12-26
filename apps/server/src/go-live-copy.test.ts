@@ -82,7 +82,7 @@ const goLive = (administrator: string, sessionId?: string, taxId?: string) =>
 
 async function wentLive(taxId?: string) {
   const practice = await fullPractice(source);
-  const { nodeId } = await goLive(practice.administrator, SESSIONS.ana, taxId);
+  const { nodeId } = await goLive(practice.administrator, SESSIONS.ann, taxId);
   return { ...practice, liveNodeId: brandNodeId(nodeId!) };
 }
 
@@ -193,20 +193,20 @@ it("keeps every till paired, and its reader and portable printer in hand", async
 
 it("everyone signs in as before, and only the person going live is still signed in", async () => {
   const { administrator } = await wentLive();
-  const luis = { personId: PEOPLE.luis };
+  const lewis = { personId: PEOPLE.lewis };
   await withTransaction(target.db, async (tx) => {
     await verifyPersonCredential(tx, administrator, "1234");
-    await loginWithPin(tx, { ...luis, deviceId: TILLS.bar, pin: TYPED.pin });
-    const login = { email: "luis@example.test", password: TYPED.password, totpKeyRing: ring };
+    await loginWithPin(tx, { ...lewis, deviceId: TILLS.bar, pin: TYPED.pin });
+    const login = { email: "lewis@example.test", password: TYPED.password, totpKeyRing: ring };
     for (const factor of [
       { totp: generateSync({ secret: TYPED.totp }) },
       { recoveryCode: TYPED.recovery },
     ])
-      expect(await loginManager(tx, { ...login, ...factor })).toMatchObject(luis);
-    const ana = await resolveManagementSession(tx, TYPED.session);
-    expect(ana.personId).toBe(administrator);
+      expect(await loginManager(tx, { ...login, ...factor })).toMatchObject(lewis);
+    const ann = await resolveManagementSession(tx, TYPED.session);
+    expect(ann.personId).toBe(administrator);
     const required = { code: "management_session.required" };
-    await expect(resolveManagementSession(tx, TYPED.luisSession)).rejects.toMatchObject(required);
+    await expect(resolveManagementSession(tx, TYPED.lewisSession)).rejects.toMatchObject(required);
   });
   const passkeys = rowsIn(source.db, "webauthn_credentials");
   expect(passkeys).toHaveLength(1);
@@ -280,7 +280,7 @@ it("leaves sales, bookings, queues and the box's own identity behind", async () 
   }
   const own = async (db: Database) => {
     const { cloudVenueId, streamId, preparation } = (await readVenueSettings(db)).doc;
-    const { pending_email: pending } = row(db, "persons", PEOPLE.luis);
+    const { pending_email: pending } = row(db, "persons", PEOPLE.lewis);
     return [cloudVenueId, streamId, preparation ?? null, pending];
   };
   expect(await own(source.db)).not.toContain(null);
@@ -337,7 +337,7 @@ it("only reads practice, and leaves no id naming a row that did not come", async
   const tables = migratedTableNames(source.db);
   const everything = () => tables.map((table) => [table, rowsIn(source.db, table)]);
   const before = everything();
-  await goLive(administrator, SESSIONS.ana);
+  await goLive(administrator, SESSIONS.ann);
   expect(everything()).toEqual(before);
   expect(target.db.all(sql`pragma foreign_key_check`)).toEqual([]);
   expect(missingIds(tables, source.db, target.db)).toEqual([]);
@@ -399,14 +399,14 @@ it("a file from a box holding one of every secret contains none of them", async 
   expect(response.status).toBe(200);
   const download = new Uint8Array(await response.arrayBuffer());
   const file = JSON.stringify(decodeConfigurationBundle(download, "a strong passphrase"));
-  expect(file).toContain("luis@example.test");
+  expect(file).toContain("lewis@example.test");
   expect(missing(file)).toEqual(stored);
   // Six digits could turn up inside an id, so the invitation's code is looked for as a whole value.
   const typed = [...Object.values(TYPED), tableCode, `"${invitation}"`];
   for (const secret of [...typed, ...LOGINS.flatMap(({ value }) => Object.values(value))])
     expect(file).not.toContain(secret);
 
-  const ids = { practiceNodeId: cfg.nodeId, liveNodeId: randomUUID(), sessionId: SESSIONS.ana };
+  const ids = { practiceNodeId: cfg.nodeId, liveNodeId: randomUUID(), sessionId: SESSIONS.ann };
   const parts = { modules: ALL_MODULES, documents: GO_LIVE_DOCUMENTS, versions };
   const box = JSON.stringify(await boxBundle(source.db, { ...ids, ...today }, true, parts));
   expect(missing(box).map(({ name }) => name)).toEqual([
