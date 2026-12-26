@@ -388,13 +388,12 @@ describe("a closed gate's page for a person", () => {
   it.each(previewLocales)(
     "shows the %s standing-down page and names a known successor",
     async (locale) => {
-      const lang = locale === "eu-ES" ? "en-GB" : locale;
-      const words = STANDING_DOWN_PAGE_WORDS[lang];
+      const words = STANDING_DOWN_PAGE_WORDS[locale];
       const headers = { "Accept-Language": locale };
       const known = await closedApp().request("/app/", { headers });
       expect(known.status).toBe(503);
       const html = await known.text();
-      expect(html).toContain(`<html lang="${locale === "eu-ES" ? "en" : locale}">`);
+      expect(html).toContain(`<html lang="${locale}">`);
       expect(html).toContain(`<h1>${words.title}</h1>`);
       expect(html).toContain(`<p>${words.body}</p>`);
       const unknown = await closedApp({ successorKnown: false }).request("/app/", { headers });
