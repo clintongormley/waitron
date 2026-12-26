@@ -7828,6 +7828,34 @@ only this copy brings is listed as `box` in `scripts/transferred-fields.ts`.
   "prints an invoice after going live, with the print agent practice paired" in
   `apps/server/src/page-print-agent-e2e.test.ts`.
 
+### The live restaurant is made beside practice (2026-12-26, A2370)
+
+`prepareLive` (`apps/server/src/go-live-build.ts`) makes it; only tests call it yet. Tests:
+`go-live-build.test.ts`.
+
+- It is made in `scratch/go-live`: a start empties `scratch/` (exceptions: `start-space.ts`),
+  clearing a run cut short. Test: "the folder starts empty and is readable by its owner only".
+- Practice's database is only read (no test checks all of it) and its disk key stays. Test: "the
+  disk host is asked for exactly one slot to be added, and for none to be removed".
+- Each run restarts the count that a new installation name waits for. With an older count, two boxes
+  of one tax number took the same name. Test: "two boxes for one tax number: the second begins just
+  after the first has its name; the names differ".
+- The mail login comes from practice unless typed, and so does the certificate if country and tax ID
+  match. Opening hours move to live's start of day. Tests: "with another tax ID practice's
+  certificate is never opened" and "hours that cannot be converted are refused before any wait".
+- Sales, payments, refunds, invoice records, series and the Cloud connection never come; the box id
+  is new after its first four characters. Tests: "practice with sales, invoices and refunds gives a
+  live restaurant with none of them, a new box id and new series" and "nothing of practice's Cloud
+  connection is in live's files".
+- `checkLive` ends the run: production, one box, none of those four kinds of row, four series, and a
+  certificate login the box's key decrypts; it does not open the certificate file again. Test: "a
+  live restaurant %s is refused" in `go-live-check.test.ts`.
+- After a failed `finish()` the caller runs `close()`, then `discardLive`; nothing guards that
+  order. The disk has three key slots, so a new try first removes all but practice's. Tests: "after
+  a discard the host has practice's slot only" and "the host does not answer: a new try is refused
+  and nothing is made".
+- Nothing here looks for an unfinished ordinary upgrade, so one does not stop it.
+
 ## Archive keys and certificate opening
 
 Runtime artifact decryption uses `decryptArtifactAsync`; synchronous cipher and configuration
