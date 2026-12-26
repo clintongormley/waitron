@@ -45,7 +45,7 @@ const OFF: BackupStatusView = {
   recoveryKeyTooShort: false,
 };
 
-it.each(["gl-ES", "ca-ES", "ca-ES-valencia"] as const)(
+it.each(["gl-ES", "eu-ES", "ca-ES", "ca-ES-valencia"] as const)(
   "shows the Backups heading from navigation in %s",
   async (locale) => {
     history.replaceState(null, "", "/backup");
@@ -56,7 +56,7 @@ it.each(["gl-ES", "ca-ES", "ca-ES-valencia"] as const)(
     });
     await flush(el);
     expect(front(el, "h1")?.textContent?.trim()).toBe(
-      locale === "gl-ES"
+      locale === "gl-ES" || locale === "eu-ES"
         ? regionalDashboardCatalogues[locale]["nav.backup"]
         : "Còpies de seguretat",
     );

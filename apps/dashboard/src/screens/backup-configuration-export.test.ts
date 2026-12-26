@@ -4,6 +4,7 @@ import { formatMoney } from "@waitron/shared";
 import type { WtInput } from "@waitron/ui";
 import type { DashboardApi } from "../api/client.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { regionalDashboardCatalogues } from "../i18n/strings.js";
 import { useLocale } from "../testing/locale-setup.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import type { BackupConfigurationExport } from "./backup-configuration-export.js";
@@ -292,21 +293,29 @@ describe("configuration export at phone width", () => {
     await page.viewport(viewport.width, viewport.height);
   });
 
-  it("fits both Galician export passphrase labels at 390 px", async () => {
-    setLocale("gl-ES");
-    await page.viewport(390, 844);
-    const el = await mountLoaded();
-    await flush(el);
-    await document.fonts.ready;
+  it.each(["gl-ES", "eu-ES"] as const)(
+    "fits both %s export passphrase labels at 390 px",
+    async (locale) => {
+      setLocale(locale);
+      await page.viewport(390, 844);
+      const el = await mountLoaded();
+      await flush(el);
+      await document.fonts.ready;
 
-    for (const id of ["configuration-passphrase", "configuration-confirm"]) {
-      const field = q(el, `[data-test=${id}]`) as WtInput;
-      await field.updateComplete;
-      const label = field.shadowRoot!.querySelector<HTMLElement>(".field-label-text")!;
-      expect(label.clientWidth, id).toBeGreaterThan(0);
-      expect(label.scrollWidth, id).toBeLessThanOrEqual(label.clientWidth);
-    }
-  });
+      for (const id of ["configuration-passphrase", "configuration-confirm"]) {
+        const field = q(el, `[data-test=${id}]`) as WtInput;
+        await field.updateComplete;
+        const label = field.shadowRoot!.querySelector<HTMLElement>(".field-label-text")!;
+        const key =
+          id === "configuration-passphrase"
+            ? "backup.configuration.passphrase"
+            : "backup.configuration.confirm";
+        expect(label.textContent?.trim()).toBe(regionalDashboardCatalogues[locale][key]);
+        expect(label.clientWidth, id).toBeGreaterThan(0);
+        expect(label.scrollWidth, id).toBeLessThanOrEqual(label.clientWidth);
+      }
+    },
+  );
 
   it.each(["en-GB", "es-ES"])(
     "keeps each passphrase label clear of its show button at 390 px (%s)",

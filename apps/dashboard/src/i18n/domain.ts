@@ -182,12 +182,14 @@ const PURCHASE_REGIME_NAMES: NameTable = {
     "ca-ES": "Règim general",
     es: "Régimen general",
     "gl-ES": "Réxime xeral",
+    "eu-ES": "Araubide orokorra",
   },
   equivalence_surcharge: {
     en: "Equivalence surcharge",
     "ca-ES": "Recàrrec d’equivalència",
     es: "Recargo de equivalencia",
     "gl-ES": "Recarga de equivalencia",
+    "eu-ES": "Baliokidetasun-errekargua",
   },
 };
 
@@ -197,12 +199,14 @@ const PURCHASE_VAT_KIND_NAMES: NameTable = {
     "ca-ES": "Corrent",
     es: "Corriente",
     "gl-ES": "Operación corrente",
+    "eu-ES": "Eragiketa arrunta",
   },
   capital: {
     en: "Capital goods",
     "ca-ES": "Bé d’inversió",
     es: "Bien de inversión",
     "gl-ES": "Ben de investimento",
+    "eu-ES": "Inbertsio-ondasuna",
   },
 };
 

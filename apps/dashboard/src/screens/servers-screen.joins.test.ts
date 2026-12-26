@@ -141,24 +141,27 @@ describe("a box asking to join, on the Servers screen", () => {
     expect(joinDialog(el).textContent).not.toMatch(/wrong tap|ends the request/);
   });
 
-  it("shows the request address and code confirmation in Galician", async () => {
-    const previous = currentLocale();
-    setLocale("gl-ES");
-    try {
-      const words: Partial<Record<StringKey, string>> = regionalDashboardCatalogues["gl-ES"];
-      const el = await mount();
-      expect(el.shadowRoot?.querySelector("h1")?.textContent?.trim()).toBe(words["nav.servers"]);
-      expect(find(el, `join-row-${REQUEST}`)?.textContent).toContain(
-        words["servers.join_asking"]?.replace("{address}", "192.168.1.23"),
-      );
-      await check(el);
-      const prompt = find(el, "join-question")?.textContent?.trim();
-      expect(prompt).toBe(words["servers.join_match_prompt"]);
-      expect(find(el, "join-code")?.textContent?.trim()).toBe("482\u00a0913");
-    } finally {
-      setLocale(previous);
-    }
-  });
+  it.each(["gl-ES", "eu-ES"] as const)(
+    "shows the request address and code confirmation in %s",
+    async (locale) => {
+      const previous = currentLocale();
+      setLocale(locale);
+      try {
+        const words: Partial<Record<StringKey, string>> = regionalDashboardCatalogues[locale];
+        const el = await mount();
+        expect(el.shadowRoot?.querySelector("h1")?.textContent?.trim()).toBe(words["nav.servers"]);
+        expect(find(el, `join-row-${REQUEST}`)?.textContent).toContain(
+          words["servers.join_asking"]?.replace("{address}", "192.168.1.23"),
+        );
+        await check(el);
+        const prompt = find(el, "join-question")?.textContent?.trim();
+        expect(prompt).toBe(words["servers.join_match_prompt"]);
+        expect(find(el, "join-code")?.textContent?.trim()).toBe("482\u00a0913");
+      } finally {
+        setLocale(previous);
+      }
+    },
+  );
 
   it("No in the dialog ends the request, closes the dialog and reads the list again", async () => {
     const listServers = vi.fn().mockResolvedValueOnce(listing()).mockResolvedValue(listing([]));

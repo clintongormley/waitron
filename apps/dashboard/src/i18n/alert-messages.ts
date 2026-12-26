@@ -13,6 +13,10 @@ const NOT_FIXED_EN = " Marking it handled does not fix it.";
 const NOT_FIXED_ES = " Marcarla como resuelta no lo soluciona.";
 const NOT_FIXED_CA = " Marcar l’avís com a resolt no resol la incidència.";
 
+const MORE_EU =
+  " Abisu hau irekita dagoen bitartean ondorengo egiaztapenek ez dute kasu berririk gehitzen. Baliteke gehiago egotea.";
+const NOT_FIXED_EU = " Abisua artatutzat markatzeak ez du arazoa konpontzen.";
+
 const MORE_GL =
   " As comprobacións posteriores non engaden novos casos mentres o aviso está aberto. Pode haber máis.";
 const NOT_FIXED_GL = " Marcar o aviso como atendido non resolve o problema.";
@@ -20,6 +24,8 @@ const NOT_FIXED_GL = " Marcar o aviso como atendido non resolve o problema.";
 const SUBMISSION_DELAYED_WORDS = {
   en: "{count} fiscal record(s) have been waiting {hours} hours to reach the tax agency. If this persists, check that the fiscal certificate is valid.",
   es: "{count} registro(s) fiscal(es) llevan {hours} horas esperando para llegar a la Agencia Tributaria. Si continúa, comprueba que el certificado fiscal sea válido.",
+  "eu-ES":
+    "Duela {hours} ordutik Zerga Agentziara bidaltzeko zain dauden zerga-erregistroak: {count}. Horrela jarraituz gero, egiaztatu zerga-ziurtagiria indarrean dagoen.",
   "gl-ES":
     "Rexistros fiscais pendentes de enviar á Axencia Tributaria desde hai {hours} horas: {count}. Se a espera continúa, comproba que o certificado fiscal segue sendo válido.",
 };
@@ -27,6 +33,7 @@ const SUBMISSION_DELAYED_WORDS = {
 const SUBMISSION_STOPPED_WORDS = {
   en: "{count} fiscal record(s) have stopped submitting and need attention.",
   es: "{count} registro(s) fiscal(es) han detenido su envío y requieren atención.",
+  "eu-ES": "Zerga-erregistroen bidalketa eten da. Arreta behar duten erregistroak: {count}.",
   "gl-ES": "Detívose o envío de rexistros fiscais. Rexistros que precisan atención: {count}.",
 };
 
@@ -34,6 +41,7 @@ type Words = {
   readonly en: string;
   readonly es: string;
   readonly "gl-ES"?: string;
+  readonly "eu-ES"?: string;
   readonly "ca-ES"?: string;
   readonly "ca-ES-valencia"?: string;
 };
@@ -41,6 +49,8 @@ type Words = {
 const COPY_NEWER_CLAIM: Words = {
   en: "The destination shows that another box may have taken over the copy. Restarting this box will not resume it.",
   es: "El destino indica que otro servidor puede haber tomado el relevo de la copia. La copia seguirá detenida aunque reinicies el servidor.",
+  "eu-ES":
+    "Helmugaren arabera, baliteke beste Waitron zerbitzari batek kopiaren ardura hartu izana. Zerbitzari hau berrabiarazita ere, kopiak etenda jarraituko du.",
   "gl-ES":
     "O destino indica que outro servidor puido facerse cargo da copia. Reiniciar este servidor non retomará a copia.",
   "ca-ES":
@@ -51,6 +61,7 @@ const COPY_NEWER_CLAIM: Words = {
 const COPY_REFUSED: Words = {
   en: "No new changes from this box are reaching it.",
   es: "No le llegan cambios nuevos de este servidor.",
+  "eu-ES": "Ez zaio Waitron zerbitzari honetako aldaketa berririk iristen.",
   "gl-ES": "Non chegan cambios novos deste servidor.",
   "ca-ES": "No hi arriben canvis nous d’aquest servidor.",
   "ca-ES-valencia": "No hi arriben canvis nous d’este servidor.",
@@ -59,6 +70,8 @@ const COPY_REFUSED: Words = {
 const HOST_SILENT_AFTER_START: Words = {
   en: "It cannot see its internet time, because the part of the box that reads it is not answering, and its clock cannot be corrected from Waitron until that part answers.",
   es: "No puede ver su hora de internet porque la parte del servidor que la lee no responde, y su reloj no se puede corregir desde Waitron hasta que esa parte responda.",
+  "eu-ES":
+    "Interneteko ordua irakurtzen duen osagaiak ez du erantzuten. Horregatik, Waitron zerbitzariak ezin du ordu hori ikusi, eta osagaiak erantzun arte ezin da erlojua Waitronetik doitu.",
   "gl-ES":
     "O servidor non pode consultar a hora de internet porque o compoñente que a le non responde. Waitron non pode poñer en hora o reloxo ata que responda.",
   "ca-ES":
@@ -68,35 +81,43 @@ const HOST_SILENT_AFTER_START: Words = {
 };
 
 /** Each receipt document by the variant that marks it, named as Find a bill and Orders name it. */
-const RECEIPT_DOCUMENTS: Readonly<Record<string, readonly [string, string, string, string]>> = {
-  receipt: ["Receipt", "El ticket", "El tiquet", "O tícket"],
+const RECEIPT_DOCUMENTS: Readonly<
+  Record<string, readonly [string, string, string, string, string]>
+> = {
+  receipt: ["Receipt", "El ticket", "El tiquet", "O tícket", "Tiketa"],
   receiptCorrection: [
     "Receipt correction",
     "La corrección de ticket",
     "La correcció de tiquet",
     "A corrección de tícket",
+    "Tiketaren zuzenketa",
   ],
   receiptCancellation: [
     "Cancellation receipt",
     "El ticket de anulación",
     "El tiquet d’anul·lació",
     "O tícket de anulación",
+    "Baliogabetze-tiketa",
   ],
   receiptReplacement: [
     "Replacement receipt correction",
     "La corrección de ticket por sustitución",
     "La correcció de tiquet per substitució",
     "A corrección de tícket por substitución",
+    "Tiketaren zuzenketa ordezkapen bidez",
   ],
   receiptCredit: [
     "Credit of a receipt",
     "El abono de un ticket",
     "L’abonament d’un tiquet",
     "O abono dun tícket",
+    "Tiketaren abonua",
   ],
 };
 
-const receiptVariants = (words: (en: string, es: string, ca: string, gl: string) => Words) =>
+const receiptVariants = (
+  words: (en: string, es: string, ca: string, gl: string, eu: string) => Words,
+) =>
   Object.fromEntries(
     Object.entries(RECEIPT_DOCUMENTS).map(([variant, names]) => [
       variant,
@@ -120,6 +141,7 @@ export const ALERT_MESSAGES: Readonly<
     en: "A manager confirmed the venue time zone: {timeZone:zone}.",
     es: "Un responsable ha confirmado la zona horaria del local: {timeZone:zone}.",
     "ca-ES": "Un responsable ha confirmat el fus horari del local: {timeZone:zone}.",
+    "eu-ES": "Arduradun batek lokalaren ordu-eremua berretsi du: {timeZone:zone}.",
     "gl-ES": "Unha persoa responsable confirmou o fuso horario do local: {timeZone:zone}.",
   },
   "fiscal.clock_drift": {
@@ -127,6 +149,8 @@ export const ALERT_MESSAGES: Readonly<
     es: "La última comparación del reloj del servidor con la AEAT mostró una diferencia de {seconds} segundos. Comprueba su fecha y hora.",
     "ca-ES":
       "L’última comparació entre el rellotge del servidor i el de l’AEAT ha mostrat una diferència de {seconds} segons. Comprova la data i l’hora del servidor.",
+    "eu-ES":
+      "Azken alderaketan, {seconds} segundoko aldea zegoen Waitron zerbitzariaren erlojuaren eta AEATrenaren artean. Egiaztatu data eta ordua.",
     "gl-ES":
       "Na última comparación, o reloxo do servidor e o da AEAT diferían en {seconds} segundos. Comproba a data e a hora do servidor. Podes seguir vendendo.",
   },
@@ -137,6 +161,8 @@ export const ALERT_MESSAGES: Readonly<
       "Aquesta tasca del servidor falla repetidament: {job:job_name}. El servidor ho continua intentant automàticament.",
     "ca-ES-valencia":
       "Esta tasca del servidor falla repetidament: {job:job_name}. El servidor ho continua intentant automàticament.",
+    "eu-ES":
+      "Waitron zerbitzariak behin eta berriro huts egiten du zeregin honetan: {job:job_name}. Bere kabuz saiatzen jarraitzen du.",
     "gl-ES":
       "Segue fallando unha tarefa do servidor: {job:job_name}. O servidor téntao de novo automaticamente.",
   },
@@ -145,6 +171,8 @@ export const ALERT_MESSAGES: Readonly<
     es: "Hay correos sin enviar. El más antiguo lleva más de una hora esperando.",
     "ca-ES": "Hi ha correus sense enviar. El més antic fa més d’una hora que espera.",
     "ca-ES-valencia": "Hi ha correus sense enviar. El més antic fa més d’una hora que espera.",
+    "eu-ES":
+      "Mezu elektroniko batzuk bidali gabe daude. Zaharrenak ordubete baino gehiago darama zain.",
     "gl-ES": "Hai correos sen enviar. O máis antigo leva máis dunha hora agardando.",
   },
   "alert.source_unavailable": {
@@ -154,6 +182,7 @@ export const ALERT_MESSAGES: Readonly<
       "Waitron no ha pogut fer una de les comprovacions. Ho tornarà a provar d’aquí a un minut.",
     "ca-ES-valencia":
       "Waitron no ha pogut fer una de les comprovacions. Ho tornarà a provar d’ací a un minut.",
+    "eu-ES": "Waitronek ezin izan du egiaztapen bat egin. Minutu barru berriro saiatuko da.",
     "gl-ES": "Non se puido facer unha das comprobacións de Waitron. Tentarase de novo nun minuto.",
   },
   "fiscal.taxpayer_domicile_missing": {
@@ -161,12 +190,15 @@ export const ALERT_MESSAGES: Readonly<
     es: "No se ha podido emitir una factura completa porque falta el domicilio fiscal del negocio.",
     "ca-ES":
       "No s’ha pogut emetre una factura completa perquè falta el domicili fiscal del negoci.",
+    "eu-ES": "Ezin izan da faktura osoa jaulki, enpresaren zerga-helbidea falta delako.",
     "gl-ES":
       "Non se puido emitir unha factura completa porque falta o domicilio fiscal do negocio.",
   },
   "station.printer_down": {
     en: "{station}'s printer {printer} has printed nothing since something sent to it got stuck, so {station}'s tickets may not be reaching it. Fix the printer; while {station} is open, closing it on the Prep stations page sends its new work elsewhere (the page shows where).",
     es: "La impresora {printer} de {station} no ha impreso nada desde que se atascó algo que se le envió, así que puede que las comandas de {station} no le lleguen. Arregla la impresora; mientras {station} esté abierta, cerrarla en la página de Estaciones de preparación envía su trabajo nuevo a otro sitio (la página indica adónde).",
+    "eu-ES":
+      "«{station}» partidako «{printer}» inprimagailuak ez du ezer inprimatu lan bat trabatu zaionetik. Baliteke «{station}» partidako tiketak ez iristea. Konpondu inprimagailua. «{station}» irekita badago eta partiden orrian ixten baduzu, lan berriak orrian adierazitako tokira joango dira.",
     "gl-ES":
       "A impresora {printer} de {station} non volveu imprimir desde que quedou un traballo atrancado. Pode que os tíckets de {station} non cheguen á impresora. Repara a impresora. Se {station} está aberta, ao pechala en «Estacións de preparación» os pedidos novos irán ao destino que indica esa páxina.",
     "ca-ES":
@@ -177,6 +209,8 @@ export const ALERT_MESSAGES: Readonly<
   "station.default_printer_down": {
     en: "{printer}, the printer of the default station {station}, has printed nothing since something sent to it got stuck. The default station cannot be closed: fix the printer, and until then read {station}'s tickets on its station screen or on the till's station view.",
     es: "La impresora {printer} de la estación predeterminada {station} no ha impreso nada desde que se atascó algo que se le envió. La estación predeterminada no se puede cerrar: arregla la impresora y, mientras tanto, consulta las comandas de {station} en su pantalla de estación o en la vista de estación del TPV.",
+    "eu-ES":
+      "Partida lehenetsiaren («{station}») inprimagailuak («{printer}») ez du ezer inprimatu lan bat trabatu zaionetik. Ezin da partida lehenetsia itxi. Konpondu inprimagailua. Bitartean, irakurri «{station}» partidako tiketak partidaren pantailan edo terminaleko partiden ikuspegian.",
     "gl-ES":
       "A impresora {printer} da estación predeterminada {station} non volveu imprimir desde que quedou un traballo atrancado. A estación predeterminada non se pode pechar. Repara a impresora. Mentres tanto, consulta os tíckets de {station} na pantalla da estación ou na vista da estación do punto de venda.",
     "ca-ES":
@@ -187,6 +221,7 @@ export const ALERT_MESSAGES: Readonly<
   "station.no_output": {
     en: "{station} has no printer or station screen in use.",
     es: "{station} no tiene impresora ni pantalla de estación en uso.",
+    "eu-ES": "«{station}» partidak ez du inprimagailurik edo partidako pantailarik erabiltzen.",
     "gl-ES": "{station} non ten impresora nin pantalla de estación en uso.",
     "ca-ES": "{station} no té cap impressora ni pantalla d’estació en ús.",
     "ca-ES-valencia": "{station} no té cap impressora ni pantalla d’estació en ús.",
@@ -194,6 +229,8 @@ export const ALERT_MESSAGES: Readonly<
   "station.screens_dark": {
     en: "{station} has dishes waiting and no active kitchen display is controlling it.",
     es: "{station} tiene platos pendientes y ninguna pantalla de cocina activa la controla.",
+    "eu-ES":
+      "«{station}» partidak platerak ditu zain, eta ez du sukaldeko pantaila aktiborik hura kontrolatzeko.",
     "gl-ES": "{station} ten pratos pendentes e ningunha pantalla de cociña activa os controla.",
     "ca-ES": "{station} té plats pendents i cap pantalla de cuina activa la controla.",
     "ca-ES-valencia": "{station} té plats pendents i cap pantalla de cuina activa la controla.",
@@ -201,6 +238,8 @@ export const ALERT_MESSAGES: Readonly<
   "station.default_screens_dark": {
     en: "{station}, the default station, has dishes waiting and no active kitchen display is controlling it.",
     es: "{station}, la estación predeterminada, tiene platos pendientes y ninguna pantalla de cocina activa la controla.",
+    "eu-ES":
+      "«{station}» partida lehenetsiak platerak ditu zain, eta ez du sukaldeko pantaila aktiborik hura kontrolatzeko.",
     "gl-ES":
       "{station}, a estación predeterminada, ten pratos pendentes e ningunha pantalla de cociña activa os controla.",
     "ca-ES":
@@ -211,6 +250,8 @@ export const ALERT_MESSAGES: Readonly<
   "kitchen_screen.pass_dark": {
     en: "Pass {device} has dishes waiting and has not checked in for over three minutes. Check it; until then, use the till's Pass view.",
     es: "El pase {device} tiene platos pendientes y lleva más de tres minutos sin conectarse. Revísalo; mientras tanto, usa la vista de pase del TPV.",
+    "eu-ES":
+      "«{device}» paseak platerak ditu zain eta hiru minutu baino gehiago daramatza seinalerik eman gabe. Egiaztatu gailua. Bitartean, erabili terminaleko pasearen ikuspegia.",
     "gl-ES":
       "O pase {device} ten pratos pendentes e leva máis de tres minutos sen se conectar. Revísao. Mentres tanto, usa a vista do pase do punto de venda.",
     "ca-ES":
@@ -221,6 +262,8 @@ export const ALERT_MESSAGES: Readonly<
   "kitchen_screen.pass_monitor_dark": {
     en: "Pass display (view only) {device} has dishes waiting and has not checked in for over three minutes. Check it; until then, use the till's Pass view.",
     es: "La pantalla de pase (solo lectura) {device} tiene platos pendientes y lleva más de tres minutos sin conectarse. Revísala; mientras tanto, usa la vista de pase del TPV.",
+    "eu-ES":
+      "«{device}» pase-pantailak (ikusteko soilik) platerak ditu zain eta hiru minutu baino gehiago daramatza seinalerik eman gabe. Egiaztatu gailua. Bitartean, erabili terminaleko pasearen ikuspegia.",
     "gl-ES":
       "A pantalla do pase (só lectura) {device} ten pratos pendentes e leva máis de tres minutos sen se conectar. Revísaa. Mentres tanto, usa a vista do pase do punto de venda.",
     "ca-ES":
@@ -233,11 +276,14 @@ export const ALERT_MESSAGES: Readonly<
     es: "Los servidores registraron pagos distintos tras un traspaso.",
     "ca-ES": "Els servidors han registrat pagaments diferents després d’un traspàs.",
     "ca-ES-valencia": "Els servidors han registrat pagaments diferents després d’un traspàs.",
+    "eu-ES":
+      "Waitron zerbitzaria aldatu ondoren, zerbitzariek ordainketa desberdinak erregistratu zituzten.",
     "gl-ES": "Os servidores rexistraron pagamentos distintos tras un traspaso.",
   },
   "backup.destination_overdue": {
     en: "Backups {destination:backup_destination} are overdue.",
     es: "Las copias de seguridad {destination:backup_destination} están atrasadas.",
+    "eu-ES": "Atzeratuta daude {destination:backup_destination} bidaltzeko segurtasun-kopiak.",
     "gl-ES": "As copias de seguridade {destination:backup_destination} van con atraso.",
     "ca-ES": "Les còpies de seguretat {destination:backup_destination} van amb retard.",
     variants: {
@@ -245,6 +291,8 @@ export const ALERT_MESSAGES: Readonly<
         mode: "replace",
         en: "Backups {destination:backup_destination} could not be checked.",
         es: "No se han podido comprobar las copias de seguridad {destination:backup_destination}.",
+        "eu-ES":
+          "Ezin izan dira egiaztatu {destination:backup_destination} bidalitako segurtasun-kopiak.",
         "gl-ES":
           "Non se puideron comprobar as copias de seguridade {destination:backup_destination}.",
         "ca-ES":
@@ -254,6 +302,7 @@ export const ALERT_MESSAGES: Readonly<
         mode: "replace",
         en: "No backup {destination:backup_destination} yet.",
         es: "Todavía no hay copias de seguridad {destination:backup_destination}.",
+        "eu-ES": "Oraindik ez da segurtasun-kopiarik bidali {destination:backup_destination}.",
         "gl-ES": "Aínda non hai copias de seguridade {destination:backup_destination}.",
         "ca-ES": "Encara no hi ha còpies de seguretat {destination:backup_destination}.",
       },
@@ -261,6 +310,7 @@ export const ALERT_MESSAGES: Readonly<
         mode: "replace",
         en: "This box is no longer connected to Waitron Cloud.",
         es: "Este servidor ya no está conectado a Waitron Cloud.",
+        "eu-ES": "Waitron zerbitzari hau jada ez dago Waitron Cloudera konektatuta.",
         "gl-ES": "Este servidor xa non está conectado a Waitron Cloud.",
         "ca-ES": "Aquest servidor ja no està connectat a Waitron Cloud.",
         "ca-ES-valencia": "Este servidor ja no està connectat a Waitron Cloud.",
@@ -270,12 +320,15 @@ export const ALERT_MESSAGES: Readonly<
   "backup.destination_failed": {
     en: "The last backup {destination:backup_destination} failed.",
     es: "La última copia de seguridad {destination:backup_destination} falló.",
+    "eu-ES": "Huts egin du azken segurtasun-kopia {destination:backup_destination} bidaltzeak.",
     "gl-ES": "Fallou a última copia de seguridade {destination:backup_destination}.",
     "ca-ES": "Ha fallat l’última còpia de seguretat {destination:backup_destination}.",
   },
   "backup.run_stopped": {
     en: "The last backup stopped before reaching any destination, so no new copy was saved. Sales continue. {errorCode:backup_stop}",
     es: "La última copia de seguridad se detuvo antes de llegar a ningún destino, así que no se ha guardado ninguna copia nueva. Las ventas continúan. {errorCode:backup_stop}",
+    "eu-ES":
+      "Azken segurtasun-kopia helmuga batera iritsi baino lehen gelditu da. Ez da kopia berririk gorde. Salmentek aurrera jarraitzen dute. {errorCode:backup_stop}",
     "gl-ES":
       "A última copia de seguridade detívose antes de chegar a ningún destino. Non se gardou ningunha copia nova. As vendas continúan. {errorCode:backup_stop}",
     "ca-ES":
@@ -287,6 +340,8 @@ export const ALERT_MESSAGES: Readonly<
         mode: "replace",
         en: "Backup not made: it needs {neededBytes:bytes} free and the disk has {availableBytes:bytes}.",
         es: "Copia no hecha: necesita {neededBytes:bytes} libres y el disco tiene {availableBytes:bytes}.",
+        "eu-ES":
+          "Ez da segurtasun-kopiarik egin. {neededBytes:bytes} behar dira libre eta diskoan {availableBytes:bytes} daude libre.",
         "gl-ES":
           "Non se fixo a copia de seguridade. Precisa {neededBytes:bytes} de espazo libre e no disco quedan {availableBytes:bytes}.",
         "ca-ES":
@@ -297,18 +352,21 @@ export const ALERT_MESSAGES: Readonly<
   "start.shutdown_paused": {
     en: "The final backup check failed during shutdown.",
     es: "Falló la comprobación de la última copia durante el apagado.",
+    "eu-ES": "Itzaltzean, segurtasun-kopiaren azken egiaztapenak huts egin du.",
     "gl-ES": "Fallou a comprobación da última copia de seguridade durante o apagado.",
     "ca-ES": "Ha fallat la comprovació de l’última còpia mentre s’apagava el servidor.",
   },
   "start.shutdown_upload_stalled": {
     en: "The final backup upload timed out.",
     es: "Se agotó el tiempo de espera al enviar la última copia de seguridad.",
+    "eu-ES": "Azken segurtasun-kopia igotzeko denbora agortu da.",
     "gl-ES": "O envío da última copia de seguridade superou o tempo de espera.",
     "ca-ES": "S’ha esgotat el temps d’espera en enviar l’última còpia de seguretat.",
   },
   "start.unplanned_stop": {
     en: "The box stopped without warning.",
     es: "El servidor se detuvo sin aviso.",
+    "eu-ES": "Waitron zerbitzaria ustekabean gelditu da.",
     "gl-ES": "O servidor detívose sen aviso.",
     "ca-ES": "El servidor es va aturar sense avís.",
     "ca-ES-valencia": "El servidor es va parar sense avís.",
@@ -316,6 +374,8 @@ export const ALERT_MESSAGES: Readonly<
   "start.selling_unconfirmed": {
     en: "The box started without confirming from its backup that it was still the main box.",
     es: "El servidor arrancó sin confirmar en su copia de seguridad que seguía siendo el principal.",
+    "eu-ES":
+      "Waitron zerbitzaria abiatu da segurtasun-kopiaren bidez oraindik zerbitzari nagusia den egiaztatu gabe.",
     "gl-ES":
       "O servidor arrancou sen confirmar coa súa copia de seguridade que seguía sendo o principal.",
     "ca-ES":
@@ -326,6 +386,7 @@ export const ALERT_MESSAGES: Readonly<
   "start.replaced": {
     en: "This box has been replaced. Leave it switched off.",
     es: "Este servidor se ha sustituido. Déjalo apagado.",
+    "eu-ES": "Beste Waitron zerbitzari batek ordeztu du hau. Utzi hau itzalita.",
     "gl-ES": "Este servidor foi substituído. Déixao apagado.",
     "ca-ES": "Aquest servidor s’ha substituït. Deixa’l apagat.",
     "ca-ES-valencia": "Este servidor s’ha substituït. Deixa’l apagat.",
@@ -333,6 +394,8 @@ export const ALERT_MESSAGES: Readonly<
   "backup.archives_deleted": {
     en: "Low disk space: the box deleted its {count} oldest backups ({date:date}).",
     es: "Poco espacio en disco: el servidor borró sus {count} copias más antiguas ({date:date}).",
+    "eu-ES":
+      "Diskoan leku gutxi zegoenez, Waitron zerbitzariak {count} segurtasun-kopia zaharrenak ezabatu ditu ({date:date}).",
     "gl-ES":
       "Por falta de espazo no disco, o servidor eliminou as {count} copias de seguridade máis antigas ({date:date}).",
     "ca-ES":
@@ -341,6 +404,8 @@ export const ALERT_MESSAGES: Readonly<
       param: "count",
       en: "Low disk space: the box deleted its oldest backup ({date:date}).",
       es: "Poco espacio en disco: el servidor borró su copia de seguridad más antigua ({date:date}).",
+      "eu-ES":
+        "Diskoan leku gutxi zegoenez, Waitron zerbitzariak segurtasun-kopia zaharrena ezabatu du ({date:date}).",
       "gl-ES":
         "Por falta de espazo no disco, o servidor eliminou a copia de seguridade máis antiga ({date:date}).",
       "ca-ES":
@@ -351,6 +416,8 @@ export const ALERT_MESSAGES: Readonly<
         mode: "replace",
         en: "Low disk space: the box deleted its {count} oldest backups ({date:date} to {lastDate:date}).",
         es: "Poco espacio en disco: el servidor borró sus {count} copias más antiguas (del {date:date} al {lastDate:date}).",
+        "eu-ES":
+          "Diskoan leku gutxi zegoenez, Waitron zerbitzariak {count} segurtasun-kopia zaharrenak ezabatu ditu ({date:date} – {lastDate:date}).",
         "gl-ES":
           "Por falta de espazo no disco, o servidor eliminou as {count} copias de seguridade máis antigas (do {date:date} ao {lastDate:date}).",
         "ca-ES":
@@ -361,6 +428,8 @@ export const ALERT_MESSAGES: Readonly<
   "backup.disabled": {
     en: "No copy of your data is being kept: there are no scheduled backups, and the continuous copy is off or not up to date.",
     es: "No se está guardando ninguna copia de tus datos: no hay copias de seguridad programadas, y la copia continua está desactivada o no está al día.",
+    "eu-ES":
+      "Ez da zure datuen kopiarik gordetzen. Ez dago segurtasun-kopia programaturik eta etengabeko kopia desaktibatuta edo eguneratu gabe dago.",
     "gl-ES":
       "Non se está a gardar ningunha copia dos teus datos. Non hai copias de seguridade programadas e a copia continua está desactivada ou sen actualizar.",
     "ca-ES":
@@ -372,6 +441,8 @@ export const ALERT_MESSAGES: Readonly<
         mode: "replace",
         en: "No up-to-date copy of your data is being kept: there are no scheduled backups, and the spare box is not receiving the restaurant's data.",
         es: "No se está guardando ninguna copia al día de tus datos: no hay copias de seguridad programadas, y el servidor de reserva no está recibiendo los datos del restaurante.",
+        "eu-ES":
+          "Ez da zure datuen kopia eguneraturik gordetzen. Ez dago segurtasun-kopia programaturik eta ordezko Waitron zerbitzariak ez ditu jatetxeko datuak jasotzen.",
         "gl-ES":
           "Non se está a gardar ningunha copia actualizada dos teus datos. Non hai copias de seguridade programadas e o servidor de reserva non recibe os datos do local.",
         "ca-ES":
@@ -384,6 +455,8 @@ export const ALERT_MESSAGES: Readonly<
   "backup.archive_settings_unusable": {
     en: "Scheduled backups are off because their saved settings could not be used. Sales continue.",
     es: "Las copias programadas están desactivadas porque no se han podido usar sus ajustes guardados. Las ventas continúan.",
+    "eu-ES":
+      "Ezin izan dira gordetako ezarpenak erabili eta segurtasun-kopia programatuak desaktibatuta daude. Salmentek aurrera jarraitzen dute.",
     "gl-ES":
       "As copias de seguridade programadas están desactivadas porque non se puideron usar os axustes gardados. As vendas continúan.",
     "ca-ES":
@@ -394,6 +467,8 @@ export const ALERT_MESSAGES: Readonly<
   "backup.stream_behind": {
     en: "The continuous copy is {minutes} minutes behind: your most recent sales are not in it yet. Sales continue.",
     es: "La copia continua lleva {minutes} minutos de retraso: tus ventas más recientes aún no están en ella. Las ventas continúan.",
+    "eu-ES":
+      "Etengabeko kopiak {minutes} minutuko atzerapena du. Azken salmentak oraindik ez daude bertan. Salmentek aurrera jarraitzen dute.",
     "gl-ES":
       "A copia continua leva {minutes} minutos de atraso e aínda non inclúe as vendas máis recentes. As vendas continúan.",
     "ca-ES":
@@ -403,6 +478,8 @@ export const ALERT_MESSAGES: Readonly<
         mode: "replace",
         en: "The copy on the spare box is {seconds} seconds behind while {phase:spare_copy_phase}. Sales continue.",
         es: "La copia en el servidor de reserva lleva {seconds} segundos de retraso mientras {phase:spare_copy_phase}. Las ventas continúan.",
+        "eu-ES":
+          "Ordezko Waitron zerbitzariko kopiak {seconds} segundoko atzerapena du. Une honetan, {phase:spare_copy_phase}. Salmentek aurrera jarraitzen dute.",
         "gl-ES":
           "A copia no servidor de reserva leva {seconds} segundos de atraso mentres {phase:spare_copy_phase}. As vendas continúan.",
         "ca-ES":
@@ -413,6 +490,8 @@ export const ALERT_MESSAGES: Readonly<
   "backup.stream_retention_blocked": {
     en: "Your backup location is not being tidied: its marker could not be found, so old copies are being kept. Waitron tries again daily while the copy is running normally.",
     es: "No se está limpiando la ubicación de la copia de seguridad: no se ha encontrado su marcador, así que se conservan las copias antiguas. Waitron lo intenta de nuevo cada día mientras la copia funciona con normalidad.",
+    "eu-ES":
+      "Ez da segurtasun-kopien kokapeneko markatzailea aurkitu. Horregatik, kopia zaharrak ez dira ezabatzen. Kopiak normal funtzionatzen duen bitartean, Waitron egunero saiatzen da berriro.",
     "gl-ES":
       "Consérvanse as copias antigas na localización das copias de seguridade porque non se atopou o marcador. Waitron volve tentalo cada día mentres funcione a copia continua.",
     "ca-ES":
@@ -422,6 +501,8 @@ export const ALERT_MESSAGES: Readonly<
         mode: "replace",
         en: "Old copies on the spare box are not being tidied because their marker could not be found. Waitron tries again daily while the copy is running normally.",
         es: "No se están limpiando las copias antiguas del servidor de reserva porque no se ha encontrado su marcador. Waitron lo intenta de nuevo cada día mientras la copia funciona con normalidad.",
+        "eu-ES":
+          "Ez da ordezko Waitron zerbitzariko kopien markatzailea aurkitu. Horregatik, kopia zaharrak ez dira ezabatzen. Kopiak normal funtzionatzen duen bitartean, Waitron egunero saiatzen da berriro.",
         "gl-ES":
           "Consérvanse as copias antigas no servidor de reserva porque non se atopou o seu marcador. Waitron volve tentalo cada día mentres funcione a copia continua.",
         "ca-ES":
@@ -432,6 +513,8 @@ export const ALERT_MESSAGES: Readonly<
   "backup.stream_paused": {
     en: "The continuous copy is paused: your backup location could not be reached for so long that the box stopped copying to protect its disk. Sales continue.",
     es: "La copia continua está en pausa: no se ha podido contactar con la ubicación de la copia de seguridad durante tanto tiempo que el servidor ha dejado de copiar para proteger su disco. Las ventas continúan.",
+    "eu-ES":
+      "Etengabeko kopia eten da. Waitron zerbitzariak denbora gehiegi eman du segurtasun-kopien kokapenera konektatu ezinik eta kopia eten du diskoa babesteko. Salmentek aurrera jarraitzen dute.",
     "gl-ES":
       "A copia continua está en pausa. O servidor leva tanto tempo sen poder acceder á localización das copias de seguridade que deixou de copiar para protexer o seu disco. As vendas continúan.",
     "ca-ES":
@@ -441,6 +524,8 @@ export const ALERT_MESSAGES: Readonly<
         mode: "replace",
         en: "The copy to the spare box is paused: this box could not reach the spare for so long that it stopped copying to protect its disk. Sales continue.",
         es: "La copia en el servidor de reserva está en pausa: este servidor no ha podido contactar con él durante tanto tiempo que ha dejado de copiar para proteger su disco. Las ventas continúan.",
+        "eu-ES":
+          "Ordezko Waitron zerbitzarirako kopia eten da. Zerbitzari honek denbora gehiegi eman du ordezkoarekin konektatu ezinik eta kopia eten du diskoa babesteko. Salmentek aurrera jarraitzen dute.",
         "gl-ES":
           "A copia no servidor de reserva está en pausa. Este servidor leva tanto tempo sen poder contactar co de reserva que deixou de copiar para protexer o seu disco. As vendas continúan.",
         "ca-ES":
@@ -453,6 +538,8 @@ export const ALERT_MESSAGES: Readonly<
   "backup.stream_refused": {
     en: "The continuous copy was refused. {reason:bucket_copy_refusal} If another box replaced this one, switch this box off.",
     es: "Se ha rechazado la copia continua. {reason:bucket_copy_refusal} Si otro servidor sustituyó a este, apaga este servidor.",
+    "eu-ES":
+      "Etengabeko kopia ukatu da. {reason:bucket_copy_refusal} Beste Waitron zerbitzari batek hau ordeztu badu, itzali hau.",
     "gl-ES":
       "Rexeitouse a copia continua. {reason:bucket_copy_refusal} Se outro servidor substituíu este, apágao.",
     "ca-ES":
@@ -464,6 +551,7 @@ export const ALERT_MESSAGES: Readonly<
         mode: "replace",
         en: "The copy to the spare box was refused. {reason:standby_copy_refusal}",
         es: "Se ha rechazado la copia en el servidor de reserva. {reason:standby_copy_refusal}",
+        "eu-ES": "Ordezko Waitron zerbitzarirako kopia ukatu da. {reason:standby_copy_refusal}",
         "gl-ES": "Rexeitouse a copia no servidor de reserva. {reason:standby_copy_refusal}",
         "ca-ES": "S’ha rebutjat la còpia al servidor de reserva. {reason:standby_copy_refusal}",
       },
@@ -472,6 +560,7 @@ export const ALERT_MESSAGES: Readonly<
   "backup.stream_settings_unusable": {
     en: "{reason:bucket_copy_settings}",
     es: "{reason:bucket_copy_settings}",
+    "eu-ES": "{reason:bucket_copy_settings}",
     "gl-ES": "{reason:bucket_copy_settings}",
     "ca-ES": "{reason:bucket_copy_settings}",
     variants: {
@@ -479,6 +568,8 @@ export const ALERT_MESSAGES: Readonly<
         mode: "replace",
         en: "The copy to the spare box has not started because this box's own configuration could not be used safely. Sales continue. This is a fault in Waitron or this box's installation, and restarting the box does not change it.",
         es: "La copia en el servidor de reserva no se ha iniciado porque no se ha podido usar de forma segura la configuración del propio servidor. Las ventas continúan. Es un fallo de Waitron o de la instalación de este servidor, y reiniciar el servidor no lo cambia.",
+        "eu-ES":
+          "Ordezko Waitron zerbitzarirako kopia ez da hasi, ezin izan delako zerbitzari honen konfigurazioa modu seguruan erabili. Salmentek aurrera jarraitzen dute. Akatsa Waitronen edo zerbitzari honen instalazioan dago eta zerbitzaria berrabiarazteak ez du konpontzen.",
         "gl-ES":
           "A copia no servidor de reserva non se iniciou porque non se puido usar con seguridade a configuración deste servidor. As vendas continúan. É un fallo de Waitron ou da instalación deste servidor. Reinicialo non resolve o fallo.",
         "ca-ES":
@@ -491,6 +582,8 @@ export const ALERT_MESSAGES: Readonly<
   "backup.stream_bucket_unusable": {
     en: "Your backup location is refusing this box: its access key may no longer work, or it may no longer support the check Waitron uses to stop two boxes overwriting each other's copy.",
     es: "Tu ubicación de la copia de seguridad está rechazando este servidor: puede que su clave de acceso ya no funcione, o que ya no admita la comprobación que usa Waitron para evitar que dos servidores sobrescriban la copia del otro.",
+    "eu-ES":
+      "Segurtasun-kopien kokapenak Waitron zerbitzari honi sarbidea ukatzen dio. Baliteke sarbide-gakoak jada ez funtzionatzea edo kokapenak bi zerbitzarik elkarren kopiak gainidaztea eragozteko Waitronek egiten duen egiaztapena jada ez onartzea.",
     "gl-ES":
       "A localización das copias de seguridade está a rexeitar este servidor. Pode que a súa chave de acceso xa non funcione ou que a localización xa non admita a comprobación coa que Waitron impide que dous servidores sobrescriban as súas copias.",
     "ca-ES":
@@ -502,6 +595,8 @@ export const ALERT_MESSAGES: Readonly<
         mode: "replace",
         en: "The spare box is not receiving the restaurant's data: this box cannot reach it, or the spare is refusing this box. Sales continue.",
         es: "El servidor de reserva no está recibiendo los datos del restaurante: este servidor no consigue contactar con él, o el servidor de reserva está rechazando este servidor. Las ventas continúan.",
+        "eu-ES":
+          "Ordezko Waitron zerbitzariak ez ditu jatetxeko datuak jasotzen. Zerbitzari hau ezin da harekin konektatu edo ordezkoak sarbidea ukatzen dio. Salmentek aurrera jarraitzen dute.",
         "gl-ES":
           "O servidor de reserva non recibe os datos do local porque este servidor non pode contactar con el ou porque o de reserva o rexeita. As vendas continúan.",
         "ca-ES":
@@ -514,6 +609,8 @@ export const ALERT_MESSAGES: Readonly<
   "backup.stream_stopped": {
     en: "The continuous copy is stopped. New changes are not reaching it. Sales continue.{reason:bucket_copy_stop}",
     es: "La copia continua está detenida. Los cambios nuevos no llegan a la ubicación de la copia de seguridad. Las ventas continúan.{reason:bucket_copy_stop}",
+    "eu-ES":
+      "Etengabeko kopia geldituta dago. Ez zaio aldaketa berririk iristen. Salmentek aurrera jarraitzen dute.{reason:bucket_copy_stop}",
     "gl-ES":
       "A copia continua está detida. Os cambios novos non chegan á localización das copias de seguridade. As vendas continúan.{reason:bucket_copy_stop}",
     "ca-ES":
@@ -525,6 +622,7 @@ export const ALERT_MESSAGES: Readonly<
         mode: "replace",
         en: "The continuous copy needs a new backup key.",
         es: "La copia continua necesita una nueva clave de las copias.",
+        "eu-ES": "Etengabeko kopiak segurtasun-kopietarako gako berri bat behar du.",
         "gl-ES": "A copia continua precisa unha nova chave de copia de seguridade.",
         "ca-ES": "La còpia contínua necessita una clau nova de les còpies.",
       },
@@ -532,6 +630,8 @@ export const ALERT_MESSAGES: Readonly<
         mode: "replace",
         en: "The copy to the spare box is not running, so new changes are not reaching the spare box. Sales continue.{reason:bucket_copy_stop}",
         es: "La copia en el servidor de reserva no está en marcha, así que los cambios nuevos no llegan al servidor de reserva. Las ventas continúan.{reason:bucket_copy_stop}",
+        "eu-ES":
+          "Ordezko Waitron zerbitzarirako kopia ez dabil eta ordezkoari ez zaio aldaketa berririk iristen. Salmentek aurrera jarraitzen dute.{reason:bucket_copy_stop}",
         "gl-ES":
           "A copia no servidor de reserva non funciona e non lle chegan cambios novos. As vendas continúan.{reason:bucket_copy_stop}",
         "ca-ES":
@@ -542,6 +642,8 @@ export const ALERT_MESSAGES: Readonly<
   "backup.sealed_state_failed": {
     en: "The box could not update the locked copy of its own keys and settings that it keeps with your data. A box rebuilt from your backup location might come back with out-of-date keys and settings, or without them if none were ever saved. {errorCode:sealed_state}",
     es: "El servidor no ha podido actualizar la copia cifrada de sus propias claves y ajustes que guarda junto con tus datos. Un servidor reconstruido desde tu ubicación de la copia de seguridad podría volver con claves y ajustes desactualizados, o sin ellos si nunca se llegaron a guardar. {errorCode:sealed_state}",
+    "eu-ES":
+      "Waitron zerbitzariak ezin izan du zure datuekin batera gordetzen duen gakoen eta ezarpenen kopia babestua eguneratu. Segurtasun-kopien kokapenetik leheneratuz gero, baliteke zerbitzariak gako eta ezarpen zaharrak izatea edo, inoiz gorde ez badira, halakorik ez izatea. {errorCode:sealed_state}",
     "gl-ES":
       "O servidor non puido actualizar a copia cifrada das súas chaves e dos seus axustes que garda cos teus datos. Un servidor reconstruído desde a localización das copias de seguridade podería quedar con chaves e axustes antigos ou sen eles, se nunca se gardaron. {errorCode:sealed_state}",
     "ca-ES":
@@ -552,6 +654,8 @@ export const ALERT_MESSAGES: Readonly<
   "storage.space_low": {
     en: "The box has {freeBytes:bytes} of disk space left. Everything still works, but if it fills up nothing can be saved. See what is using it on the Box status page.",
     es: "Al servidor le quedan {freeBytes:bytes} de espacio en disco. Todo sigue funcionando, pero si se llena no se podrá guardar nada. Mira qué ocupa espacio en Estado del servidor.",
+    "eu-ES":
+      "Waitron zerbitzariak {freeBytes:bytes} ditu libre diskoan. Dena dabil oraindik, baina diskoa betez gero ezin izango da ezer gorde. «Waitron zerbitzariaren egoera» orrian ikus dezakezu zerk hartzen duen lekua.",
     "gl-ES":
       "Ao servidor quédanlle {freeBytes:bytes} libres no disco. Todo segue funcionando. Se o disco se enche, non se poderá gardar nada. «Estado do servidor» amosa que ocupa o espazo.",
     "ca-ES":
@@ -562,6 +666,7 @@ export const ALERT_MESSAGES: Readonly<
   "storage.disk_full": {
     en: "The box is out of disk space: nothing can be saved.",
     es: "El servidor no tiene espacio en disco: no se puede guardar nada.",
+    "eu-ES": "Waitron zerbitzariaren diskoa beteta dago. Ezin da ezer gorde.",
     "gl-ES": "O disco do servidor está cheo. Non se pode gardar nada.",
     "ca-ES": "El disc del servidor és ple: no es pot desar res.",
     "ca-ES-valencia": "El disc del servidor està ple: no es pot guardar res.",
@@ -572,11 +677,14 @@ export const ALERT_MESSAGES: Readonly<
     "ca-ES": "En engegar-se el servidor, faltava una protecció dels registres i s’ha restablert.",
     "ca-ES-valencia":
       "En arrancar el servidor, faltava una protecció dels registres i s’ha restablit.",
+    "eu-ES": "Abiatzean erregistroen babes bat falta zen eta berrezarri egin da.",
     "gl-ES": "No arranque faltaba unha protección dos rexistros e restableceuse.",
   },
   "restore.first_start_failed": {
     en: "This box could not finish setting itself up after the restore. Sales continue, but it will not copy to your backup location until it does. Each start tries again.",
     es: "Este servidor no ha podido terminar de configurarse después de la restauración. Las ventas continúan, pero no copiará a la ubicación de la copia de seguridad hasta que lo consiga. Cada arranque lo vuelve a intentar.",
+    "eu-ES":
+      "Waitron zerbitzariak ezin izan du konfigurazioa amaitu datuak leheneratu ondoren. Salmentek aurrera jarraitzen dute, baina konfigurazioa amaitu arte ez da kopiarik bidaliko segurtasun-kopien kokapenera. Abiatzen den bakoitzean saiatuko da berriro.",
     "gl-ES":
       "Este servidor non puido acabar de se configurar despois da restauración. As vendas continúan, pero non se copiará nada á localización das copias de seguridade ata que remate. O servidor volve tentalo cada vez que arranca.",
     "ca-ES":
@@ -589,6 +697,8 @@ export const ALERT_MESSAGES: Readonly<
     es: "Al escribir un registro de facturación, la comprobación de Waitron del registro anterior ha encontrado un problema. El registro nuevo se ha escrito igualmente, y las ventas y los envíos a la AEAT continúan. Mantén el servidor encendido y anota cuándo ha aparecido esto.",
     "ca-ES":
       "En escriure un registre de facturació, la comprovació de Waitron ha detectat un problema en el registre anterior. El registre nou s’ha escrit igualment. Les vendes i els enviaments a l’AEAT continuen. Deixa el servidor en funcionament i anota quan ha aparegut l’avís.",
+    "eu-ES":
+      "Fakturazio-erregistro bat idaztean, Waitronek arazo bat aurkitu du aurreko erregistroa egiaztatzean. Erregistro berria idatzi da hala ere. Salmentek eta Zerga Agentziarako (AEAT) bidalketek aurrera jarraitzen dute. Utzi Waitron zerbitzaria martxan eta jaso noiz agertu den abisua.",
     "gl-ES":
       "Ao escribir un rexistro de facturación, Waitron detectou un problema no rexistro anterior. Gardouse o novo rexistro e continúan as vendas e os envíos á Axencia Tributaria (AEAT). Mantén o servidor acendido e anota cando apareceu este aviso.",
   },
@@ -599,6 +709,8 @@ export const ALERT_MESSAGES: Readonly<
       "El servidor principal anterior té registres de facturació o hores treballades que no coincideixen amb els d’aquest servidor. Se li ha indicat que, quan s’esborri, aparti les seves bases de dades en lloc d’eliminar-les. Conserva aquell servidor. Després de l’esborrament ja no podràs descarregar les dades des de la seva pàgina.",
     "ca-ES-valencia":
       "El servidor principal anterior té registres de facturació o hores treballades que no coincidixen amb els d’este servidor. Se li ha indicat que, quan s’esborre, aparte les seues bases de dades en lloc d’eliminar-les. Conserva aquell servidor. Després de l’esborrament ja no podràs descarregar les dades des de la seua pàgina.",
+    "eu-ES":
+      "Aurreko Waitron zerbitzari nagusiko fakturazio-erregistro edo lanordu batzuk ez datoz bat hemengoekin. Horregatik, datuak ezabatzean datu-baseak ezabatu beharrean aparte gordetzeko agindu zaio. Gorde zerbitzari hori, ez bota. Datuak ezabatu ondoren, ezin izango dira haren orritik deskargatu.",
     "gl-ES":
       "O servidor principal anterior ten rexistros de facturación ou horas de traballo que non coinciden cos deste servidor. En lugar de eliminar as súas bases de datos ao borrarse, gardaraas por separado. Conserva ese servidor. Tras o borrado xa non poderás descargar os seus datos desde a súa páxina.",
     variants: {
@@ -610,6 +722,8 @@ export const ALERT_MESSAGES: Readonly<
           "El servidor principal anterior té registres de facturació o hores treballades que aquest servidor no té. Se li ha indicat que, quan s’esborri, aparti les seves bases de dades en lloc d’eliminar-les. Es queden en aquell servidor, però es deixen de fer servir i se n’eliminen les còpies de seguretat locals. Conserva aquell servidor. Després de l’esborrament ja no podràs descarregar les dades des de la seva pàgina.",
         "ca-ES-valencia":
           "El servidor principal anterior té registres de facturació o hores treballades que este servidor no té. Se li ha indicat que, quan s’esborre, aparte les seues bases de dades en lloc d’eliminar-les. Es queden en aquell servidor, però es deixen de fer servir i se n’eliminen les còpies de seguretat locals. Conserva aquell servidor. Després de l’esborrament ja no podràs descarregar les dades des de la seua pàgina.",
+        "eu-ES":
+          "Aurreko Waitron zerbitzari nagusiak hemen ez dauden fakturazio-erregistroak edo lanorduak ditu. Horregatik, datuak ezabatzean datu-baseak ezabatu beharrean aparte gordetzeko agindu zaio. Han geratuko dira, baina ez dira erabiliko. Tokiko segurtasun-kopiak ezabatuko dira. Gorde zerbitzari hori, ez bota. Datuak ezabatu ondoren, ezin izango dira haren orritik deskargatu.",
         "gl-ES":
           "O servidor principal anterior ten rexistros de facturación ou horas de traballo que faltan neste servidor. En lugar de eliminar as súas bases de datos ao borrarse, gardaraas por separado. Seguirán nese servidor, pero deixarán de usarse, e eliminaranse as súas copias de seguridade locais. Conserva ese servidor. Tras o borrado xa non poderás descargar os seus datos desde a súa páxina.",
       },
@@ -618,6 +732,8 @@ export const ALERT_MESSAGES: Readonly<
   "clock.degraded": {
     en: "This device's clock has not been checked against a trusted time source for {anchorAgeSeconds} seconds.",
     es: "La hora de este servidor no se ha comprobado con una fuente de hora fiable desde hace {anchorAgeSeconds} segundos.",
+    "eu-ES":
+      "Duela {anchorAgeSeconds} segundotik ez da gailu honen erlojua ordu-iturri fidagarri batekin alderatu.",
     "gl-ES":
       "Hai {anchorAgeSeconds} segundos que non se comproba o reloxo deste servidor cunha fonte de hora fiable.",
     "ca-ES":
@@ -628,6 +744,8 @@ export const ALERT_MESSAGES: Readonly<
   "clock.corrected": {
     en: "The box's clock was set from {person}'s device: {direction:clock_step_direction} {stepMs:duration} (before: {before:minute}, after: {after:minute}).",
     es: "El reloj del servidor se puso con la hora del dispositivo de {person}: {direction:clock_step_direction} {stepMs:duration} (antes: {before:minute}, después: {after:minute}).",
+    "eu-ES":
+      "Waitron zerbitzariaren erlojua pertsona honen gailutik doitu da: {person}. Aldaketa: {direction:clock_step_direction} {stepMs:duration} (lehen: {before:minute}, orain: {after:minute}).",
     "gl-ES":
       "O reloxo do servidor púxose en hora coa do dispositivo de {person}: {direction:clock_step_direction} {stepMs:duration} (antes: {before:minute}, despois: {after:minute}).",
     "ca-ES":
@@ -637,6 +755,8 @@ export const ALERT_MESSAGES: Readonly<
         mode: "replace",
         en: "The box tried to set its clock but could not confirm the change took. Before: {before:minute}. After: {after:minute} ({direction:clock_step_direction} {stepMs:duration}).",
         es: "El servidor intentó poner su reloj, pero no ha podido confirmar que el cambio se aplicara. Antes: {before:minute}. Después: {after:minute} ({direction:clock_step_direction} {stepMs:duration}).",
+        "eu-ES":
+          "Waitron zerbitzaria erlojua doitzen saiatu da, baina ezin izan du aldaketa baieztatu. Lehen: {before:minute}. Orain: {after:minute} ({direction:clock_step_direction} {stepMs:duration}).",
         "gl-ES":
           "O servidor tentou poñer en hora o seu reloxo, pero non puido confirmar o cambio. Antes: {before:minute}. Despois: {after:minute} ({direction:clock_step_direction} {stepMs:duration}).",
         "ca-ES":
@@ -648,6 +768,8 @@ export const ALERT_MESSAGES: Readonly<
         mode: "replace",
         en: "The box's clock was set from till {device}, confirmed by {person}: {direction:clock_step_direction} {stepMs:duration} (before: {before:minute}, after: {after:minute}).",
         es: "El reloj del servidor se puso con la hora de la caja {device}, confirmada por {person}: {direction:clock_step_direction} {stepMs:duration} (antes: {before:minute}, después: {after:minute}).",
+        "eu-ES":
+          "Waitron zerbitzariaren erlojua «{device}» terminaletik doitu da. Nork berretsi du: {person}. Aldaketa: {direction:clock_step_direction} {stepMs:duration} (lehen: {before:minute}, orain: {after:minute}).",
         "gl-ES":
           "O reloxo do servidor púxose en hora coa do punto de venda {device}, confirmada por {person}: {direction:clock_step_direction} {stepMs:duration} (antes: {before:minute}, despois: {after:minute}).",
         "ca-ES":
@@ -657,6 +779,8 @@ export const ALERT_MESSAGES: Readonly<
         mode: "replace",
         en: "The box's clock was set from the device showing the setup or restore page, by {person}: {direction:clock_step_direction} {stepMs:duration} (before: {before:minute}, after: {after:minute}).",
         es: "El reloj del servidor se puso en hora con el dispositivo que mostraba la página de configuración o restauración, por {person}: {direction:clock_step_direction} {stepMs:duration} (antes: {before:minute}, después: {after:minute}).",
+        "eu-ES":
+          "Waitron zerbitzariaren erlojua konfigurazio- edo leheneratze-orria erakusten duen gailutik doitu da. Nork: {person}. Aldaketa: {direction:clock_step_direction} {stepMs:duration} (lehen: {before:minute}, orain: {after:minute}).",
         "gl-ES":
           "{person} puxo en hora o reloxo do servidor coa do dispositivo que amosaba a páxina de configuración ou de restauración: {direction:clock_step_direction} {stepMs:duration} (antes: {before:minute}, despois: {after:minute}).",
         "ca-ES":
@@ -666,6 +790,8 @@ export const ALERT_MESSAGES: Readonly<
         mode: "replace",
         en: "The box's clock was set from the device showing the setup or restore page: {direction:clock_step_direction} {stepMs:duration} (before: {before:minute}, after: {after:minute}).",
         es: "El reloj del servidor se puso en hora con el dispositivo que mostraba la página de configuración o restauración: {direction:clock_step_direction} {stepMs:duration} (antes: {before:minute}, después: {after:minute}).",
+        "eu-ES":
+          "Waitron zerbitzariaren erlojua konfigurazio- edo leheneratze-orria erakusten duen gailutik doitu da. Aldaketa: {direction:clock_step_direction} {stepMs:duration} (lehen: {before:minute}, orain: {after:minute}).",
         "gl-ES":
           "O reloxo do servidor púxose en hora coa do dispositivo que amosaba a páxina de configuración ou de restauración: {direction:clock_step_direction} {stepMs:duration} (antes: {before:minute}, despois: {after:minute}).",
         "ca-ES":
@@ -676,6 +802,8 @@ export const ALERT_MESSAGES: Readonly<
   "clock.unusable": {
     en: "The box's clock reads {clockAt:minute}, before 28 October 2024, so no sale can be recorded for the tax agency. If the box's time service is running, it puts the clock right by itself once it reaches a time server over the internet. Until then, or if the service is not running, an administrator can usually set it on the Box status page.",
     es: "El servidor marca {clockAt:minute}, antes del 28 de octubre de 2024, así que no se puede registrar ninguna venta en Hacienda. Si el servicio de hora del servidor funciona, corrige la hora solo en cuanto contacta con un servidor de hora por internet. Mientras tanto, o si el servicio no funciona, un administrador normalmente puede ponerla en hora en Estado del servidor.",
+    "eu-ES":
+      "Waitron zerbitzariaren erlojuak {clockAt:minute} erakusten du, 2024ko urriaren 28a baino lehenagoko data. Ezin da salmentarik erregistratu Zerga Agentziarako. Ordu-zerbitzua martxan badago, bere kabuz doituko du erlojua Interneteko ordu-zerbitzari batekin konektatzean. Ordura arte, edo zerbitzua martxan ez badago, administratzaile batek «Waitron zerbitzariaren egoera» orrian doitu ohi dezake.",
     "gl-ES":
       "O reloxo do servidor marca {clockAt:minute}, unha data anterior ao 28 de outubro de 2024. Non se pode rexistrar ningunha venda para a Axencia Tributaria. Se o servizo de hora funciona, pon o reloxo en hora por si só en canto contacta cun servidor de hora por internet. Mentres tanto, ou se o servizo non funciona, unha persoa administradora normalmente pode poñelo en hora en «Estado do servidor».",
     "ca-ES":
@@ -686,6 +814,8 @@ export const ALERT_MESSAGES: Readonly<
   "clock.peer_disagrees": {
     en: "A connected device's clock and this box's clock differ by {differenceMs:duration}. Check the date and time on this box and the connected devices.",
     es: "El reloj de un dispositivo conectado y el reloj de este servidor difieren en {differenceMs:duration}. Comprueba la fecha y la hora de este servidor y de los dispositivos conectados.",
+    "eu-ES":
+      "Konektatutako gailu baten eta Waitron zerbitzari honen erlojuen arteko aldea: {differenceMs:duration}. Egiaztatu data eta ordua zerbitzari honetan eta konektatutako gailuetan.",
     "gl-ES":
       "Hai unha diferenza de {differenceMs:duration} entre o reloxo dun dispositivo conectado e o deste servidor. Comproba a data e a hora do servidor e dos dispositivos conectados.",
     "ca-ES":
@@ -697,6 +827,8 @@ export const ALERT_MESSAGES: Readonly<
         mode: "replace",
         en: "The spare box's clock and this box's clock differ by {differenceMs:duration}. Check the date and time on both boxes.",
         es: "El reloj del servidor de reserva y el reloj de este servidor difieren en {differenceMs:duration}. Comprueba la fecha y la hora de ambos servidores.",
+        "eu-ES":
+          "Ordezko Waitron zerbitzariaren eta zerbitzari honen erlojuen arteko aldea: {differenceMs:duration}. Egiaztatu data eta ordua bi zerbitzarietan.",
         "gl-ES":
           "Hai unha diferenza de {differenceMs:duration} entre o reloxo do servidor de reserva e o deste servidor. Comproba a data e a hora dos dous servidores.",
         "ca-ES":
@@ -709,6 +841,8 @@ export const ALERT_MESSAGES: Readonly<
   "clock.disagrees": {
     en: "{count} devices agree that the time is {deviceAt:minute}, but the box's clock reads {boxAt:minute}. Check the box's date and time on the Box status page.",
     es: "{count} dispositivos coinciden en que marcan {deviceAt:minute}, pero el servidor marca {boxAt:minute}. Comprueba la fecha y la hora del servidor en Estado del servidor.",
+    "eu-ES":
+      "{count} gailuk ordu bera erakusten dute ({deviceAt:minute}), baina Waitron zerbitzariaren erlojuak {boxAt:minute} dio. Egiaztatu data eta ordua «Waitron zerbitzariaren egoera» orrian.",
     "gl-ES":
       "{count} dispositivos coinciden na hora ({deviceAt:minute}), pero o servidor marca {boxAt:minute}. Comproba a data e a hora en «Estado do servidor».",
     "ca-ES":
@@ -719,6 +853,7 @@ export const ALERT_MESSAGES: Readonly<
   "clock.unconfirmed": {
     en: "{cause:clock_unconfirmed}",
     es: "{cause:clock_unconfirmed}",
+    "eu-ES": "{cause:clock_unconfirmed}",
     "gl-ES": "{cause:clock_unconfirmed}",
     "ca-ES": "{cause:clock_unconfirmed}",
     variants: {
@@ -726,6 +861,7 @@ export const ALERT_MESSAGES: Readonly<
         mode: "append",
         en: "{cause:clock_unconfirmed_host_silent}",
         es: "{cause:clock_unconfirmed_host_silent}",
+        "eu-ES": "{cause:clock_unconfirmed_host_silent}",
         "gl-ES": "{cause:clock_unconfirmed_host_silent}",
         "ca-ES": "{cause:clock_unconfirmed_host_silent}",
       },
@@ -736,18 +872,22 @@ export const ALERT_MESSAGES: Readonly<
     es: "El servidor no ha podido abrir su nueva instalación fiscal para el productor del software nuevo, así que no acepta cobros. Lo sigue intentando.",
     "ca-ES":
       "El servidor no ha pogut obrir la nova instal·lació fiscal del nou productor del programari. Els cobraments estan en espera. Ho continua intentant.",
+    "eu-ES":
+      "Waitron zerbitzariak ezin izan du software-ekoizle berriarentzako zerga-instalazio berria ireki eta ez du ordainketarik onartzen. Saiatzen jarraitzen du.",
     "gl-ES":
       "O servidor non puido abrir a nova instalación fiscal para o novo produtor do programa. Os cobramentos están en pausa e o servidor segue a tentalo.",
   },
   "clock.sync_off": {
     en: "{reason:clock_sync_off}",
     es: "{reason:clock_sync_off}",
+    "eu-ES": "{reason:clock_sync_off}",
     "gl-ES": "{reason:clock_sync_off}",
     "ca-ES": "{reason:clock_sync_off}",
   },
   "customer_menu.unreachable": {
     en: "Customers may be unable to open your online menu.",
     es: "Es posible que los clientes no puedan abrir tu carta en línea.",
+    "eu-ES": "Baliteke bezeroek zure lineako karta ireki ezin izatea.",
     "gl-ES": "É posible que a clientela non poida abrir a túa carta en liña.",
     "ca-ES": "Pot ser que els clients no puguin obrir la teva carta en línia.",
     "ca-ES-valencia": "Pot ser que els clients no puguen obrir la teua carta en línia.",
@@ -756,6 +896,8 @@ export const ALERT_MESSAGES: Readonly<
   "customer_menu.cloud_ended": {
     en: "Cloud access for this box has ended. It was stopped here or in Waitron Cloud.",
     es: "El acceso a Cloud de este servidor ha terminado. Se detuvo aquí o en Waitron Cloud.",
+    "eu-ES":
+      "Waitron zerbitzari honen Clouderako sarbidea amaitu da. Hemen edo Waitron Clouden eten da.",
     "gl-ES": "Rematou o acceso deste servidor a Cloud. Detívose aquí ou en Waitron Cloud.",
     "ca-ES": "S’ha acabat l’accés a Cloud d’aquest servidor. S’ha aturat aquí o a Waitron Cloud.",
     "ca-ES-valencia":
@@ -765,6 +907,7 @@ export const ALERT_MESSAGES: Readonly<
   "customer_menu.box_replaced": {
     en: "Another box has replaced this one in Waitron Cloud.",
     es: "Otro servidor ha sustituido a este en Waitron Cloud.",
+    "eu-ES": "Beste Waitron zerbitzari batek hau ordeztu du Waitron Clouden.",
     "gl-ES": "Outro servidor substituíu este en Waitron Cloud.",
     "ca-ES": "Un altre servidor ha substituït aquest a Waitron Cloud.",
     "ca-ES-valencia": "Un altre servidor ha substituït este a Waitron Cloud.",
@@ -772,6 +915,8 @@ export const ALERT_MESSAGES: Readonly<
   "clock.jump_detected": {
     en: "This device's clock went backwards: it changed by {wallClockDeltaSeconds} seconds. Check its date and time.",
     es: "La hora de este servidor ha retrocedido: ha cambiado {wallClockDeltaSeconds} segundos. Revisa su fecha y hora.",
+    "eu-ES":
+      "Gailu honen erlojuak atzera egin du. Aldaketa segundotan: {wallClockDeltaSeconds}. Egiaztatu data eta ordua.",
     "gl-ES":
       "O reloxo deste servidor foi cara atrás. A hora cambiou {wallClockDeltaSeconds} segundos. Comproba a súa data e hora.",
     "ca-ES":
@@ -786,6 +931,8 @@ export const ALERT_MESSAGES: Readonly<
       "L’Agència Tributària (AEAT) ha rebutjat un registre de facturació: {mensaje} (codi {codigo}). El registre i la resposta de l’AEAT són a «Enviament fiscal». Waitron continua enviant els registres posteriors, tret que l’AEAT en rebutgi uns quants de seguits amb el mateix codi per un motiu diferent d’una data futura.",
     "ca-ES-valencia":
       "L’Agència Tributària (AEAT) ha rebutjat un registre de facturació: {mensaje} (codi {codigo}). El registre i la resposta de l’AEAT estan en «Enviament fiscal». Waitron continua enviant els registres posteriors, tret que l’AEAT en rebutge uns quants de seguits amb el mateix codi per un motiu diferent d’una data futura.",
+    "eu-ES":
+      "Zerga Agentziak (AEAT) fakturazio-erregistro bat baztertu du: {mensaje} ({codigo} kodea). Erregistroa eta AEATren erantzuna «AEATri bidaltzea» orrian daude. Waitronek hurrengo erregistroak bidaltzen jarraituko du, salbu eta AEATk hainbat jarraian kode berarekin baztertzen baditu. Etorkizuneko daten kasuan bidalketak ez dira eteten.",
     "gl-ES":
       "A Axencia Tributaria (AEAT) rexeitou un rexistro de facturación: {mensaje} (código {codigo}). O rexistro e a resposta están en «Envío á AEAT». Waitron segue a enviar os rexistros posteriores, agás se a AEAT rexeita varios seguidos co mesmo código por un motivo distinto dunha data futura.",
   },
@@ -794,6 +941,8 @@ export const ALERT_MESSAGES: Readonly<
     es: "La AEAT rechazó la rectificación {number} por tener una fecha futura. Waitron la ha emitido de nuevo como {newNumber}.",
     "ca-ES":
       "L’Agència Tributària (AEAT) ha rebutjat la rectificació {number} perquè tenia una data futura. Waitron l’ha tornada a emetre com a {newNumber}.",
+    "eu-ES":
+      "Zerga Agentziak (AEAT) {number} zuzenketa baztertu du, etorkizuneko data zuelako. Waitronek berriro jaulki du, {newNumber} zenbakiarekin.",
     "gl-ES":
       "A Axencia Tributaria (AEAT) rexeitou a rectificación {number} porque tiña unha data futura. Waitron volveu emitila como {newNumber}.",
   },
@@ -802,6 +951,8 @@ export const ALERT_MESSAGES: Readonly<
     es: "La AEAT ha aceptado un registro de facturación, pero ha indicado un problema: {mensaje} (código {codigo}).",
     "ca-ES":
       "L’Agència Tributària (AEAT) ha acceptat un registre de facturació, però ha indicat un problema: {mensaje} (codi {codigo}).",
+    "eu-ES":
+      "Zerga Agentziak (AEAT) fakturazio-erregistro bat onartu du, baina arazo baten berri eman du: {mensaje} ({codigo} kodea).",
     "gl-ES":
       "A Axencia Tributaria (AEAT) aceptou un rexistro de facturación, pero sinalou un problema: {mensaje} (código {codigo}).",
   },
@@ -812,6 +963,8 @@ export const ALERT_MESSAGES: Readonly<
       "No se sap si l’Agència Tributària (AEAT) ha desat el registre de facturació. L’AEAT ha respost amb un estat que Waitron no reconeix, ha indicat que ja té un registre per a la factura sense que Waitron hagi pogut confirmar que és el mateix, o no ha donat cap resposta que es pugui atribuir amb certesa al registre. Waitron el tornarà a enviar si no hi ha cap registre anterior de la cadena retingut. Missatge de l’AEAT, si n’hi ha: {mensaje} (codi {codigo}).",
     "ca-ES-valencia":
       "No se sap si l’Agència Tributària (AEAT) ha guardat el registre de facturació. L’AEAT ha respost amb un estat que Waitron no reconeix, ha indicat que ja té un registre per a la factura sense que Waitron haja pogut confirmar que és el mateix, o no ha donat cap resposta que es puga atribuir amb certesa al registre. Waitron el tornarà a enviar si no hi ha cap registre anterior de la cadena retingut. Missatge de l’AEAT, si n’hi ha: {mensaje} (codi {codigo}).",
+    "eu-ES":
+      "Ez dakigu Zerga Agentziak (AEAT) fakturazio-erregistroa gorde duen. Baliteke Waitronek erantzuneko egoera ez ezagutzea, AEATk lehendik duen erregistroa hau dela baieztatu ezin izatea edo erantzuna erregistro honi dagokiola ziurtatu ezin izatea. Waitronek berriro bidaliko du, kateko aurreko erregistroren bat atxikita ez badago. AEATren mezua, halakorik bada: {mensaje} ({codigo} kodea).",
     "gl-ES":
       "Non se sabe se a Axencia Tributaria (AEAT) gardou o rexistro de facturación. Pode que respondese cun estado que Waitron non recoñece, que indicase que xa ten un rexistro para esta factura que Waitron non puido confirmar como este mesmo, ou que non dese unha resposta que Waitron poida asociar con certeza a este rexistro. Waitron volverá envialo, agás se hai un rexistro anterior da cadea retido. Mensaxe da AEAT, se a hai: {mensaje} (código {codigo}).",
   },
@@ -822,6 +975,8 @@ export const ALERT_MESSAGES: Readonly<
       "El nombre de línies de la resposta de l’Agència Tributària (AEAT) no coincideix amb el de registres de facturació enviats. No s’ha aplicat cap resposta. Els registres tornen a estar pendents d’enviament, excepte els que ja estaven retinguts, que continuen retinguts. Els registres enviats i les línies de la resposta són a «Enviament fiscal».",
     "ca-ES-valencia":
       "El nombre de línies de la resposta de l’Agència Tributària (AEAT) no coincidix amb el de registres de facturació enviats. No s’ha aplicat cap resposta. Els registres tornen a estar pendents d’enviament, excepte els que ja estaven retinguts, que continuen retinguts. Els registres enviats i les línies de la resposta estan en «Enviament fiscal».",
+    "eu-ES":
+      "Zerga Agentziaren (AEAT) erantzuneko lerro kopurua ez dator bat bidalitako fakturazio-erregistroen kopuruarekin. Waitronek ez du lerro bakar bat ere aplikatu eta erregistroak berriz bidaltzeko ilaran jarri ditu. Atxikitakoek atxikita jarraitzen dute. Bidalitako erregistroak eta AEATren lerroak «AEATri bidaltzea» orrian daude.",
     "gl-ES":
       "A Axencia Tributaria (AEAT) respondeu cun número de liñas distinto do de rexistros de facturación que Waitron enviou. Waitron non aplicou ningunha das respostas e deixou os rexistros pendentes de enviar de novo, agás os que xa estaban retidos. Os rexistros enviados e as liñas da resposta están en «Envío á AEAT».",
   },
@@ -832,6 +987,8 @@ export const ALERT_MESSAGES: Readonly<
       "L’Agència Tributària (AEAT) ja té aquest registre de facturació com a anul·lat. El registre i la resposta de l’AEAT són a «Enviament fiscal».",
     "ca-ES-valencia":
       "L’Agència Tributària (AEAT) ja té este registre de facturació com a anul·lat. El registre i la resposta de l’AEAT estan en «Enviament fiscal».",
+    "eu-ES":
+      "Zerga Agentziak (AEAT) baliogabetuta dauka dagoeneko fakturazio-erregistro hau. Erregistroa eta AEATren erantzuna «AEATri bidaltzea» orrian daude.",
     "gl-ES":
       "A Axencia Tributaria (AEAT) xa ten este rexistro de facturación como anulado. O rexistro e a resposta están en «Envío á AEAT».",
   },
@@ -842,6 +999,8 @@ export const ALERT_MESSAGES: Readonly<
       "No s’ha enviat una anul·lació perquè l’Agència Tributària (AEAT) va rebutjar la factura original. L’anul·lació és a «Enviament fiscal». Waitron continua enviant els registres posteriors.",
     "ca-ES-valencia":
       "No s’ha enviat una anul·lació perquè l’Agència Tributària (AEAT) va rebutjar la factura original. L’anul·lació està en «Enviament fiscal». Waitron continua enviant els registres posteriors.",
+    "eu-ES":
+      "Ez da baliogabetzea bidali, Zerga Agentziak (AEAT) jatorrizko faktura baztertu duelako. Baliogabetzea «AEATri bidaltzea» orrian dago eta Waitronek hurrengo erregistroak bidaltzen jarraitzen du.",
     "gl-ES":
       "Non se enviou unha anulación porque a Axencia Tributaria (AEAT) rexeitou a factura orixinal. A anulación está en «Envío á AEAT». Waitron segue a enviar os rexistros posteriores.",
   },
@@ -852,6 +1011,8 @@ export const ALERT_MESSAGES: Readonly<
       "L’empremta d’un registre de facturació no coincideix amb la de la còpia que té l’Agència Tributària (AEAT). El registre i la resposta de l’AEAT són a «Enviament fiscal».",
     "ca-ES-valencia":
       "L’empremta d’un registre de facturació no coincidix amb la de la còpia que té l’Agència Tributària (AEAT). El registre i la resposta de l’AEAT estan en «Enviament fiscal».",
+    "eu-ES":
+      "Fakturazio-erregistro baten hatz-marka ez dator bat Zerga Agentziak (AEAT) duen kopiarekin. Erregistroa eta AEATren erantzuna «AEATri bidaltzea» orrian daude.",
     "gl-ES":
       "A pegada dun rexistro de facturación non coincide coa da copia que ten a Axencia Tributaria (AEAT). O rexistro e a resposta están en «Envío á AEAT».",
   },
@@ -860,6 +1021,8 @@ export const ALERT_MESSAGES: Readonly<
     es: "Un registro de facturación se creó para el servicio de {recordEnvironment:filing_service} de la AEAT, pero este servidor envía a {hostEnvironment:filing_service}. Ese registro y los posteriores de su cadena se guardan en este servidor y no se envían; las ventas continúan. Mantén el servidor encendido y anota cuándo ha aparecido esto.",
     "ca-ES":
       "S’ha creat un registre de facturació per al servei de {recordEnvironment:filing_service} de l’AEAT, però el servidor envia els registres al de {hostEnvironment:filing_service}. El servidor conserva el registre i els posteriors de la mateixa cadena sense enviar-los. Les vendes continuen. Deixa el servidor en funcionament i anota quan ha aparegut l’avís.",
+    "eu-ES":
+      "Fakturazio-erregistro bat Zerga Agentziaren zerbitzu honetarako sortu da: {recordEnvironment:filing_service}. Waitron zerbitzari honen helmuga, ordea, hau da: {hostEnvironment:filing_service}. Erregistro hori eta kateko hurrengoak hemen gordetzen dira bidali gabe. Salmentek aurrera jarraitzen dute. Utzi zerbitzaria martxan eta jaso noiz agertu den abisua.",
     "gl-ES":
       "Creouse un rexistro de facturación para o servizo de {recordEnvironment:filing_service} da Axencia Tributaria, pero este servidor envía a {hostEnvironment:filing_service}. O servidor garda ese rexistro e os posteriores da súa cadea sen envialos. As vendas continúan. Mantén o servidor acendido e anota cando apareceu este aviso.",
   },
@@ -868,6 +1031,8 @@ export const ALERT_MESSAGES: Readonly<
     es: "Un registro de facturación no indica para qué servicio de la AEAT se creó. Ese registro y los posteriores de su cadena se guardan en este servidor y no se envían; las ventas continúan. Mantén el servidor encendido y anota cuándo ha aparecido esto.",
     "ca-ES":
       "Un registre de facturació no indica per a quin servei de l’AEAT es va crear. El servidor conserva el registre i els posteriors de la mateixa cadena sense enviar-los. Les vendes continuen. Deixa el servidor en funcionament i anota quan ha aparegut l’avís.",
+    "eu-ES":
+      "Fakturazio-erregistro batek ez du adierazten Zerga Agentziaren zer zerbitzutarako sortu den. Erregistro hori eta kateko hurrengoak hemen gordetzen dira bidali gabe. Salmentek aurrera jarraitzen dute. Utzi Waitron zerbitzaria martxan eta jaso noiz agertu den abisua.",
     "gl-ES":
       "Un rexistro de facturación non indica para que servizo da Axencia Tributaria se creou. O servidor garda ese rexistro e os posteriores da súa cadea sen envialos. As vendas continúan. Mantén o servidor acendido e anota cando apareceu este aviso.",
   },
@@ -878,6 +1043,8 @@ export const ALERT_MESSAGES: Readonly<
       "Els totals d’una factura no coincideixen amb les línies d’impostos. L’AEAT l’accepta, però revisa els preus de la venda. La factura és a «Enviament fiscal».",
     "ca-ES-valencia":
       "Els totals d’una factura no coincidixen amb les línies d’impostos. L’AEAT l’accepta, però revisa els preus de la venda. La factura està en «Enviament fiscal».",
+    "eu-ES":
+      "Faktura baten guztizkoak ez datoz bat zerga-lerroekin. Zerga Agentziak onartzen du, baina egiaztatu salmentaren prezioak. Faktura «AEATri bidaltzea» orrian dago.",
     "gl-ES":
       "Os totais dunha factura non coinciden coas súas liñas de impostos. A Axencia Tributaria acéptaa, pero convén comprobar os prezos desa venda. A factura está en «Envío á AEAT».",
   },
@@ -886,6 +1053,7 @@ export const ALERT_MESSAGES: Readonly<
     es: "Operación de factura rechazada: ha fallado la comprobación de la huella.",
     "ca-ES":
       "S’ha rebutjat l’operació sobre la factura perquè ha fallat la comprovació de l’empremta.",
+    "eu-ES": "Fakturaren eragiketa ukatu da. Hatz-markaren egiaztapenak huts egin du.",
     "gl-ES": "Non se puido realizar a acción na factura porque fallou a comprobación da pegada.",
   },
   "fiscal.record_already_corrected": {
@@ -893,6 +1061,7 @@ export const ALERT_MESSAGES: Readonly<
     es: "Este registro de facturación ya tiene una subsanación.",
     "ca-ES": "Aquest registre de facturació ja té una correcció.",
     "ca-ES-valencia": "Este registre de facturació ja té una correcció.",
+    "eu-ES": "Fakturazio-erregistro honek badu zuzenketa bat.",
     "gl-ES": "Este rexistro de facturación xa ten unha corrección.",
   },
   "fiscal.remedy_invalid": {
@@ -900,6 +1069,8 @@ export const ALERT_MESSAGES: Readonly<
     es: "La subsanación se ha rechazado porque la referencia de la factura o la marca de subsanación no es válida.",
     "ca-ES":
       "S’ha rebutjat la correcció perquè la referència de la factura o la marca de correcció no és vàlida.",
+    "eu-ES":
+      "Zuzenketa baztertu da, fakturaren erreferentzia edo zuzenketa-adierazlea baliogabea delako.",
     "gl-ES":
       "Rexeitouse a corrección porque a referencia á factura ou o indicador de corrección non é válido.",
   },
@@ -910,6 +1081,8 @@ export const ALERT_MESSAGES: Readonly<
       "Un registre de facturació conté dades que l’Agència Tributària (AEAT) accepta, tot i que pot assenyalar-les. S’envia a l’AEAT com qualsevol altre registre. La factura i els camps afectats són a «Enviament fiscal».",
     "ca-ES-valencia":
       "Un registre de facturació conté dades que l’Agència Tributària (AEAT) accepta, tot i que pot assenyalar-les. S’envia a l’AEAT com qualsevol altre registre. La factura i els camps afectats estan en «Enviament fiscal».",
+    "eu-ES":
+      "Fakturazio-erregistro batek Zerga Agentziak (AEAT) onartzen duen zerbait du, nahiz eta balitekeen Agentziak ohartarazpena egitea. Beste edozein erregistro bezala bidaltzen zaio AEATri. Faktura eta dagozkion eremuak «AEATri bidaltzea» orrian daude.",
     "gl-ES":
       "Un rexistro de facturación contén datos que a Axencia Tributaria (AEAT) admite, aínda que pode sinalalos. Waitron envíao coma calquera outro rexistro. A factura e os campos afectados están en «Envío á AEAT».",
   },
@@ -920,6 +1093,8 @@ export const ALERT_MESSAGES: Readonly<
       "S’ha enviat la factura {numSerieFactura}, però l’Agència Tributària (AEAT) no en té constància. Waitron ja l’ha posada a la cua per a un únic reenviament. No la tornarà a enviar automàticament. Cada dia en consulta l’estat a l’AEAT. Deixa el servidor en funcionament i anota quan ha aparegut l’avís.",
     "ca-ES-valencia":
       "S’ha enviat la factura {numSerieFactura}, però l’Agència Tributària (AEAT) no en té constància. Waitron ja l’ha posada en la cua per a un únic reenviament. No la tornarà a enviar automàticament. Cada dia en consulta l’estat a l’AEAT. Deixa el servidor en funcionament i anota quan ha aparegut l’avís.",
+    "eu-ES":
+      "{numSerieFactura} faktura bidali da, baina Zerga Agentziak (AEAT) ez du haren erregistrorik. Waitronek behin jarri du jada berriro bidaltzeko ilaran eta ez du berriz bidaliko bere kabuz. Egunero galdetuko dio AEATri. Utzi Waitron zerbitzaria martxan eta jaso noiz agertu den abisua.",
     "gl-ES":
       "Enviouse a factura {numSerieFactura}, pero a Axencia Tributaria (AEAT) non ten constancia dela. Waitron xa a puxo na cola para un único reenvío e non volverá enviala por si só. Cada día volverá preguntar pola factura á AEAT. Mantén o servidor acendido e anota cando apareceu este aviso.",
   },
@@ -930,6 +1105,8 @@ export const ALERT_MESSAGES: Readonly<
       "L’Agència Tributària (AEAT) ara mostra la factura {numSerieFactura} com a acceptada amb errors. Aquí constava com a acceptada. Waitron ha actualitzat el registre per fer-lo coincidir amb el de l’AEAT.",
     "ca-ES-valencia":
       "L’Agència Tributària (AEAT) ara mostra la factura {numSerieFactura} com a acceptada amb errors. Ací constava com a acceptada. Waitron ha actualitzat el registre per fer-lo coincidir amb el de l’AEAT.",
+    "eu-ES":
+      "Zerga Agentziak (AEAT) orain {numSerieFactura} faktura erroreekin onartutzat dauka. Hemen onartutzat zegoen. Waitronek bere erregistroa eguneratu du biak bat etor daitezen.",
     "gl-ES":
       "A Axencia Tributaria (AEAT) amosa agora a factura {numSerieFactura} como aceptada con erros. Aquí figuraba como aceptada. Waitron actualizou o seu rexistro para que coincida co da AEAT.",
   },
@@ -940,6 +1117,8 @@ export const ALERT_MESSAGES: Readonly<
       "La factura {numSerieFactura} consta com a anul·lada a l’Agència Tributària (AEAT), però aquí no es va anul·lar. Waitron manté el registre sense canvis i cada dia en consulta l’estat a l’AEAT. Deixa el servidor en funcionament i anota quan ha aparegut l’avís.",
     "ca-ES-valencia":
       "La factura {numSerieFactura} consta com a anul·lada a l’Agència Tributària (AEAT), però ací no es va anul·lar. Waitron manté el registre sense canvis i cada dia en consulta l’estat a l’AEAT. Deixa el servidor en funcionament i anota quan ha aparegut l’avís.",
+    "eu-ES":
+      "Zerga Agentziak (AEAT) {numSerieFactura} faktura baliogabetutzat dauka, baina hemen ez da baliogabetu. Waitronek bere erregistroa bere horretan utzi du eta egunero galdetuko dio AEATri. Utzi Waitron zerbitzaria martxan eta jaso noiz agertu den abisua.",
     "gl-ES":
       "A Axencia Tributaria (AEAT) ten a factura {numSerieFactura} como anulada, pero aquí non se anulou. Waitron conserva o seu rexistro tal como está e volve preguntar cada día á AEAT. Mantén o servidor acendido e anota cando apareceu este aviso.",
   },
@@ -968,6 +1147,8 @@ export const ALERT_MESSAGES: Readonly<
   "fiscal.filing_cases_open": {
     en: "{count} fiscal records need someone to decide what to do. They are on Fiscal filing, with any answer from AEAT.",
     es: "{count} registros fiscales necesitan que alguien decida qué hacer. Están en Remisión a la AEAT, con la respuesta de la AEAT si la hay.",
+    "eu-ES":
+      "{count} zerga-erregistrorekin zer egin erabaki behar da. «AEATri bidaltzea» orrian daude, AEATren erantzunekin batera, halakorik bada.",
     "gl-ES":
       "Hai {count} rexistros fiscais que precisan unha decisión. Están en «Envío á AEAT», coa resposta da AEAT se a hai.",
     "ca-ES":
@@ -978,6 +1159,8 @@ export const ALERT_MESSAGES: Readonly<
       param: "count",
       en: "1 fiscal record needs someone to decide what to do. It is on Fiscal filing, with any answer from AEAT.",
       es: "1 registro fiscal necesita que alguien decida qué hacer. Está en Remisión a la AEAT, con la respuesta de la AEAT si la hay.",
+      "eu-ES":
+        "Zerga-erregistro batekin zer egin erabaki behar da. «AEATri bidaltzea» orrian dago, AEATren erantzunarekin batera, halakorik bada.",
       "gl-ES":
         "Hai 1 rexistro fiscal que precisa unha decisión. Está en «Envío á AEAT», coa resposta da AEAT se a hai.",
       "ca-ES":
@@ -993,6 +1176,8 @@ export const ALERT_MESSAGES: Readonly<
       "L’AEAT ha rebutjat {count} registres fiscals seguits amb el codi {codigo}. Waitron torna a intentar enviar cada hora el primer registre retingut que es pot enviar. Una acceptació o un rebuig diferent pot reprendre l’enviament. Els registres i les respostes de l’AEAT són a «Enviament fiscal».",
     "ca-ES-valencia":
       "L’AEAT ha rebutjat {count} registres fiscals seguits amb el codi {codigo}. Waitron torna a intentar enviar cada hora el primer registre retingut que es pot enviar. Una acceptació o un rebuig diferent pot reprendre l’enviament. Els registres i les respostes de l’AEAT estan en «Enviament fiscal».",
+    "eu-ES":
+      "AEATk {count} zerga-erregistro baztertu ditu jarraian {codigo} kodearekin. Waitron orduro saiatzen da berriz bidal daitekeen lehen erregistro geldia bidaltzen. Onarpen batek edo bestelako uko batek bidalketa berrabiaraz dezake. Erregistroak eta AEATren erantzunak «AEATri bidaltzea» orrian daude.",
     "gl-ES":
       "A AEAT rexeitou {count} rexistros fiscais seguidos co código {codigo}. Waitron tenta enviar cada hora o primeiro rexistro retido que se pode enviar. Unha aceptación ou un rexeitamento distinto pode retomar o envío. Os rexistros e as respostas están en «Envío á AEAT».",
   },
@@ -1001,12 +1186,16 @@ export const ALERT_MESSAGES: Readonly<
     es: "Hay registros fiscales en espera porque no hay ningún certificado de la AEAT instalado. Instálalo en Ajustes del local.",
     "ca-ES":
       "Hi ha registres fiscals en espera perquè no hi ha cap certificat de l’AEAT instal·lat. Instal·la’l a «Ajustos del local».",
+    "eu-ES":
+      "Zerga-erregistroak zain daude, ez dagoelako AEATren ziurtagiririk instalatuta. Instalatu «Lokalaren ezarpenak» atalean.",
     "gl-ES":
       "Os rexistros fiscais están en espera porque non hai ningún certificado da AEAT instalado. Instálao en «Axustes do local».",
   },
   "fiscal.certificate_expiring": {
     en: "The AEAT certificate expires on {date:date}, in {days} days. Install the new one in Venue settings before then, or fiscal records will wait.",
     es: "El certificado de la AEAT caduca el {date:date}, dentro de {days} días. Instala el nuevo en Ajustes del local antes de esa fecha o los registros fiscales quedarán en espera.",
+    "eu-ES":
+      "AEATren ziurtagiria {days} egun barru iraungiko da ({date:date}). Instalatu berria ordurako «Lokalaren ezarpenak» atalean. Bestela, zerga-erregistroak zain geratuko dira.",
     "gl-ES":
       "O certificado da AEAT caduca o {date:date} (días que quedan: {days}). Se non instalas o novo en «Axustes do local» antes desa data, os rexistros fiscais quedarán en espera.",
     "ca-ES":
@@ -1017,6 +1206,8 @@ export const ALERT_MESSAGES: Readonly<
       param: "days",
       en: "The AEAT certificate expires on {date:date}, in {days} day. Install the new one in Venue settings before then, or fiscal records will wait.",
       es: "El certificado de la AEAT caduca el {date:date}, dentro de {days} día. Instala el nuevo en Ajustes del local antes de esa fecha o los registros fiscales quedarán en espera.",
+      "eu-ES":
+        "Egun {days} falta da AEATren ziurtagiria iraungitzeko ({date:date}). Instalatu berria ordurako «Lokalaren ezarpenak» atalean. Bestela, zerga-erregistroak zain geratuko dira.",
       "gl-ES":
         "O certificado da AEAT caduca o {date:date} (días que quedan: {days}). Se non instalas o novo en «Axustes do local» antes desa data, os rexistros fiscais quedarán en espera.",
       "ca-ES":
@@ -1030,6 +1221,8 @@ export const ALERT_MESSAGES: Readonly<
     es: "La AEAT no aceptó el certificado de la AEAT instalado el {date:date}. Las ventas continúan, pero los registros fiscales esperan. Instala uno nuevo en Ajustes del local.",
     "ca-ES":
       "El {date:date} l’AEAT no va acceptar el certificat instal·lat. Les vendes continuen, però els registres fiscals queden en espera. Instal·la’n un de nou a «Ajustos del local».",
+    "eu-ES":
+      "AEATk ez du instalatutako ziurtagiria onartu ({date:date}). Salmentek aurrera jarraitzen dute, baina zerga-erregistroak zain daude. Instalatu ziurtagiri berria «Lokalaren ezarpenak» atalean.",
     "gl-ES":
       "A AEAT non aceptou o certificado instalado o {date:date}. As vendas continúan, pero os rexistros fiscais quedan en espera. Instala un novo en «Axustes do local».",
   },
@@ -1040,6 +1233,8 @@ export const ALERT_MESSAGES: Readonly<
       "El certificat de l’AEAT va caducar el {date:date}. Les vendes continuen, però els registres fiscals queden en espera fins que n’instal·lis un de nou a «Ajustos del local».",
     "ca-ES-valencia":
       "El certificat de l’AEAT va caducar el {date:date}. Les vendes continuen, però els registres fiscals queden en espera fins que n’instal·les un de nou a «Ajustos del local».",
+    "eu-ES":
+      "AEATren ziurtagiria iraungi da ({date:date}). Salmentek aurrera jarraitzen dute, baina zerga-erregistroak zain geratuko dira «Lokalaren ezarpenak» atalean ziurtagiri berria instalatu arte.",
     "gl-ES":
       "O certificado da AEAT caducou o {date:date}. As vendas continúan, pero os rexistros fiscais quedan en espera ata que instales un novo en «Axustes do local».",
   },
@@ -1048,6 +1243,7 @@ export const ALERT_MESSAGES: Readonly<
     es: "Pagos en línea —",
     "ca-ES": "Pagaments en línia —",
     "ca-ES-valencia": "Pagaments en línia —",
+    "eu-ES": "Lineako ordainketak —",
     "gl-ES": "Pagamentos en liña —",
     items: {
       param: "payments",
@@ -1056,12 +1252,14 @@ export const ALERT_MESSAGES: Readonly<
       "ca-ES": "La comanda {orderNumber}{reference:online_reference} {outcome:online_payment}",
       "ca-ES-valencia":
         "La comanda {orderNumber}{reference:online_reference} {outcome:online_payment}",
+      "eu-ES": "{orderNumber}. eskaera{reference:online_reference} {outcome:online_payment}",
       "gl-ES": "O pedido {orderNumber}{reference:online_reference} {outcome:online_payment}",
     },
   },
   "payment.capture_mismatch": {
     en: "The card amount differs.",
     es: "El importe de la tarjeta no coincide.",
+    "eu-ES": "Txartelaren zenbatekoa ez dator bat.",
     "gl-ES": "O importe da tarxeta non coincide.",
     "ca-ES": "L’import de la targeta no coincideix.",
     "ca-ES-valencia": "L’import de la targeta no coincidix.",
@@ -1069,6 +1267,8 @@ export const ALERT_MESSAGES: Readonly<
       param: "payments",
       en: "Order {orderNumber}, {provider:card_provider} {externalRef} (Waitron {paymentRef}): Waitron requested {requestedAmount:money}; the card provider reported {reportedAmount:money}.",
       es: "Pedido {orderNumber}, {provider:card_provider} {externalRef} (Waitron {paymentRef}): Waitron solicitó {requestedAmount:money}; el proveedor de pagos indicó {reportedAmount:money}.",
+      "eu-ES":
+        "{orderNumber}. eskaera, {provider:card_provider} {externalRef} (Waitron {paymentRef}). Waitronek {requestedAmount:money} eskatu ditu eta txartel-hornitzaileak {reportedAmount:money} jakinarazi ditu.",
       "gl-ES":
         "Pedido {orderNumber}, {provider:card_provider} {externalRef} (Waitron {paymentRef}): Waitron solicitou {requestedAmount:money} e o provedor de pagamentos indicou {reportedAmount:money}.",
       "ca-ES":
@@ -1078,6 +1278,8 @@ export const ALERT_MESSAGES: Readonly<
   "payment.affiliate_rejected": {
     en: "SumUp rejected Waitron's partner key for payment {paymentRef}. Waitron retried without it.",
     es: "SumUp rechazó la clave de socio de Waitron para el pago {paymentRef}. Waitron volvió a intentarlo sin ella.",
+    "eu-ES":
+      "SumUpek Waitronen bazkide-gakoa baztertu du {paymentRef} ordainketan. Waitron berriro saiatu da gakorik gabe.",
     "gl-ES":
       "SumUp rexeitou a chave de socio de Waitron para o pagamento {paymentRef}. Waitron volveu tentalo sen esa chave.",
     "ca-ES":
@@ -1086,12 +1288,14 @@ export const ALERT_MESSAGES: Readonly<
   "payment.pending_outcome_unactionable": {
     en: `Check card payment {paymentRef} and any refunds in the provider's own dashboard before charging again. If it is listed on Check card payments in Sales and tax, review it there.${MORE_EN}`,
     es: `Comprueba el pago con tarjeta {paymentRef} y sus devoluciones en el panel del proveedor antes de volver a cobrar. Si aparece en Comprobar pagos con tarjeta, en Ventas e impuestos, revísalo allí.${MORE_ES}`,
+    "eu-ES": `Berriz kobratu aurretik, egiaztatu {paymentRef} txartel-ordainketa eta itzulketak hornitzailearen panelean. «Salmentak eta zergak» ataleko «Egiaztatu txartel bidezko ordainketak» orrian agertzen bada, berrikusi han.${MORE_EU}`,
     "gl-ES": `Comproba o pagamento con tarxeta {paymentRef} e as súas devolucións no panel do provedor antes de volver cobrar. Se aparece en «Comproba os pagamentos con tarxeta», dentro de «Vendas e impostos», revísao alí.${MORE_GL}`,
     "ca-ES": `Comprova el pagament amb targeta {paymentRef} i les possibles devolucions al tauler del proveïdor abans de tornar a cobrar. Si apareix a «Comprova els pagaments amb targeta», dins de «Vendes i impostos», revisa’l allà.${MORE_CA}`,
   },
   "payment.bill_settle_failed": {
     en: `A card payment of {amount:money} towards a bill was charged, but Waitron could not record it or issue the bill's invoice. Until it is recorded, the bill cannot be invoiced and what it charges cannot be changed. Waitron tries again by itself; to try now, open Check card payments in Sales and tax and, under Bill payments and refunds awaiting a card provider, press Check with provider. If recording keeps failing, this is a fault in Waitron or this box. Keep the order and payment details. Do not charge the card again.${MORE_EN}`,
     es: `Se cobró con tarjeta un pago de {amount:money} a cuenta de una cuenta, pero Waitron no ha podido registrarlo ni emitir la factura de la cuenta. Hasta que se registre, la cuenta no se puede facturar y no se puede cambiar su importe. Waitron lo vuelve a intentar por sí solo; para intentarlo ya, abre Comprobar pagos con tarjeta en Ventas e impuestos y, en Pagos de cuentas y devoluciones pendientes del proveedor de tarjetas, pulsa Consultar al proveedor. Si el registro sigue fallando, es un fallo de Waitron o de este servidor. Conserva los datos del pedido y del cobro. No vuelvas a cobrar la tarjeta.${MORE_ES}`,
+    "eu-ES": `Kontu baterako {amount:money} kobratu dira txartelarekin, baina Waitronek ezin izan du ordainketa erregistratu edo faktura jaulki. Erregistratu arte, ezin da kontua fakturatu edo haren zenbatekoa aldatu. Waitron bere kabuz saiatuko da berriro. Orain saiatzeko, ireki «Salmentak eta zergak» ataleko «Egiaztatu txartel bidezko ordainketak» orria eta sakatu «Egiaztatu hornitzailearekin» hornitzailearen zain dauden kontuen ordainketa eta itzulketetan. Huts egiten jarraituz gero, arazoa Waitronen edo Waitron zerbitzari honetan dago. Gorde eskaeraren eta ordainketaren datuak. Ez kobratu berriz txartelarekin.${MORE_EU}`,
     "gl-ES": `Fíxose un pagamento con tarxeta de {amount:money}, pero Waitron non puido rexistralo na conta nin emitir a factura. Ata que se rexistre o pagamento, a conta non se pode facturar nin se pode cambiar o seu importe. Waitron volverá tentalo automaticamente. Para tentalo agora, abre «Comproba os pagamentos con tarxeta» en «Vendas e impostos» e preme «Comproba co provedor» na sección «Pagamentos e devolucións de contas pendentes do provedor». Se segue fallando, hai un problema con Waitron ou con este servidor. Conserva os datos do pedido e do pagamento. Non volvas cobrar na tarxeta.${MORE_GL}`,
     "ca-ES": `S’ha fet un cobrament amb targeta de {amount:money} per pagar un compte, però Waitron no ha pogut registrar el pagament ni emetre la factura del compte. Fins que es registri, no es pot facturar el compte ni canviar-ne l’import. Waitron ho torna a intentar automàticament. Per tornar-ho a intentar ara, obre «Comprova els pagaments amb targeta» dins de «Vendes i impostos» i prem «Comprova amb el proveïdor» a «Pagaments i devolucions de comptes pendents del proveïdor». Si el registre continua fallant, hi ha un problema amb Waitron o amb aquest servidor. Conserva les dades de la comanda i del pagament. No tornis a cobrar la targeta.${MORE_CA}`,
     "ca-ES-valencia": `S’ha fet un cobrament amb targeta de {amount:money} per pagar un compte, però Waitron no ha pogut registrar el pagament ni emetre la factura del compte. Fins que es registre, no es pot facturar el compte ni canviar-ne l’import. Waitron ho torna a intentar automàticament. Per tornar-ho a intentar ara, obri «Comprova els pagaments amb targeta» dins de «Vendes i impostos» i prem «Comprova amb el proveïdor» a «Pagaments i devolucions de comptes pendents del proveïdor». Si el registre continua fallant, hi ha un problema amb Waitron o amb este servidor. Conserva les dades de la comanda i del pagament. No tornes a cobrar la targeta.${MORE_CA}`,
@@ -1099,6 +1303,7 @@ export const ALERT_MESSAGES: Readonly<
   "payment.tender_refund_unresolved": {
     en: `A card refund of {amount:money} has been waiting for over an hour for the card provider to show what happened. Check the refund in the provider's own dashboard, and record the outcome it confirms. The original invoice is unchanged.${MORE_EN}`,
     es: `Una devolución de {amount:money} lleva más de una hora esperando a que el proveedor de pagos muestre qué pasó. Comprueba la devolución en el panel del proveedor y registra el resultado que confirme. La factura original no cambia.${MORE_ES}`,
+    "eu-ES": `Txartelera egindako {amount:money} itzulketak ordubete baino gehiago darama hornitzailearen erantzunaren zain. Egiaztatu itzulketa hornitzailearen panelean eta erregistratu baieztatutako emaitza. Jatorrizko faktura ez da aldatu.${MORE_EU}`,
     "gl-ES": `Unha devolución de {amount:money} á tarxeta leva máis dunha hora pendente de resposta do provedor. Comproba a devolución no panel do provedor e rexistra o resultado que confirme. A factura orixinal mantense.${MORE_GL}`,
     "ca-ES": `Fa més d’una hora que una devolució amb targeta de {amount:money} espera que el proveïdor n’indiqui el resultat. Comprova la devolució al tauler del proveïdor i registra el resultat que et confirmi. La factura original es manté.${MORE_CA}`,
     "ca-ES-valencia": `Fa més d’una hora que una devolució amb targeta de {amount:money} espera que el proveïdor n’indique el resultat. Comprova la devolució al tauler del proveïdor i registra el resultat que et confirme. La factura original es manté.${MORE_CA}`,
@@ -1106,18 +1311,21 @@ export const ALERT_MESSAGES: Readonly<
   "payment.tender_refund_outcome_conflict": {
     en: `The card provider's evidence for a refund of {amount:money} conflicts with a refund already recorded here. Check the payment and refund in the provider's own dashboard before resolving it.${MORE_EN}`,
     es: `La información del proveedor sobre una devolución de {amount:money} contradice una devolución ya registrada aquí. Comprueba el pago y la devolución en el panel del proveedor antes de resolverla.${MORE_ES}`,
+    "eu-ES": `Txartel-hornitzaileak {amount:money} itzulketari buruz emandako datuak ez datoz bat hemen erregistratutako itzulketarekin. Egiaztatu ordainketa eta itzulketa hornitzailearen panelean arazoa konpondu aurretik.${MORE_EU}`,
     "gl-ES": `A información do provedor de pagamentos sobre unha devolución de {amount:money} contradí a que xa está rexistrada aquí. Comproba o pagamento e a devolución no panel do provedor antes de resolver a incidencia.${MORE_GL}`,
     "ca-ES": `Les dades del proveïdor sobre una devolució de {amount:money} contradiuen una devolució que Waitron ja té registrada. Comprova el pagament i la devolució al tauler del proveïdor abans de resoldre el cas.${MORE_CA}`,
   },
   "payment.refund_outcome_conflict": {
     en: `The card provider shows a refund of {amount:money} as made, which Waitron had already recorded as not made. Waitron has changed nothing: the money was refunded to the payer, so check the bill's payments against the provider's own dashboard.${MORE_EN}`,
     es: `El proveedor de pagos muestra como hecha una devolución de {amount:money} que Waitron ya había registrado como no hecha. Waitron no ha cambiado nada: el dinero se devolvió al cliente, así que revisa los pagos de la cuenta en el panel del proveedor.${MORE_ES}`,
+    "eu-ES": `Txartel-hornitzailearen arabera, {amount:money} itzuli dira. Waitronek itzuli gabetzat erregistratuta zituen eta ez du ezer aldatu. Ordaindu zuenak dirua jaso du. Alderatu kontuaren ordainketak hornitzailearen panelekoekin.${MORE_EU}`,
     "gl-ES": `O provedor de pagamentos indica que se devolveron {amount:money} que Waitron xa rexistrara como non devoltos. Waitron non mudou ningún dato. Os cartos devolvéronse a quen pagou. Compara os pagamentos da conta cos do panel do provedor.${MORE_GL}`,
     "ca-ES": `El proveïdor indica que s’ha fet una devolució de {amount:money} que Waitron ja havia registrat com a no feta. Waitron no ha canviat res. Els diners s’han retornat a qui va pagar. Compara els pagaments del compte amb els del tauler del proveïdor.${MORE_CA}`,
   },
   "payment.refund_unresolved": {
     en: `A card refund of {amount:money} has been waiting for over an hour for the card provider to show what happened. Until then its bill cannot take payments or be invoiced, and what it charges cannot be changed.${MORE_EN}`,
     es: `Una devolución con tarjeta de {amount:money} lleva más de una hora esperando a que el proveedor de pagos muestre qué pasó. Hasta entonces, su cuenta no admite cobros ni se puede facturar, y no se puede cambiar su importe.${MORE_ES}`,
+    "eu-ES": `Txartelera egindako {amount:money} itzulketak ordubete baino gehiago darama hornitzailearen erantzunaren zain. Bitartean, kontuak ez du ordainketarik onartzen eta ezin da fakturatu edo haren zenbatekoa aldatu.${MORE_EU}`,
     "gl-ES": `Unha devolución de {amount:money} á tarxeta leva máis dunha hora pendente de resposta do provedor. Mentres tanto, a conta non admite cobramentos, non se pode facturar nin se pode cambiar o seu importe.${MORE_GL}`,
     "ca-ES": `Fa més d’una hora que una devolució amb targeta de {amount:money} espera que el proveïdor n’indiqui el resultat. Fins aleshores, el compte no admet cobraments, no es pot facturar i no se’n pot canviar l’import.${MORE_CA}`,
     "ca-ES-valencia": `Fa més d’una hora que una devolució amb targeta de {amount:money} espera que el proveïdor n’indique el resultat. Fins aleshores, el compte no admet cobraments, no es pot facturar i no se’n pot canviar l’import.${MORE_CA}`,
@@ -1125,18 +1333,21 @@ export const ALERT_MESSAGES: Readonly<
   "payment.reconcile_unsettled": {
     en: `A check found {count} card payments not confirmed in the card provider's records.${MORE_EN}${NOT_FIXED_EN}`,
     es: `Una comprobación encontró {count} pagos con tarjeta que no constan en los registros del proveedor.${MORE_ES}${NOT_FIXED_ES}`,
+    "eu-ES": `Egiaztapen batean hornitzailearen erregistroetan baieztatu gabeko {count} txartel-ordainketa aurkitu dira.${MORE_EU}${NOT_FIXED_EU}`,
     "gl-ES": `Nunha comprobación atopáronse {count} pagamentos con tarxeta sen confirmar nos rexistros do provedor.${MORE_GL}${NOT_FIXED_GL}`,
     "ca-ES": `Una comprovació ha trobat {count} pagaments amb targeta que el proveïdor no té confirmats als seus registres.${MORE_CA}${NOT_FIXED_CA}`,
   },
   "payment.reconcile_lost_settlement": {
     en: `A check found {count} payments the card provider says were paid, but that never finished here. Check those orders.${MORE_EN}${NOT_FIXED_EN}`,
     es: `Una comprobación encontró {count} pagos que el proveedor de pagos indica como cobrados, pero que aquí no se completaron. Revisa esos pedidos.${MORE_ES}${NOT_FIXED_ES}`,
+    "eu-ES": `Egiaztapen batean hornitzaileak kobratutzat dituen baina hemen amaitu ez diren {count} ordainketa aurkitu dira. Berrikusi eskaera horiek.${MORE_EU}${NOT_FIXED_EU}`,
     "gl-ES": `Nunha comprobación atopáronse {count} pagamentos que o provedor dá por cobrados, pero que aquí non se completaron. Revisa eses pedidos.${MORE_GL}${NOT_FIXED_GL}`,
     "ca-ES": `Una comprovació ha trobat {count} pagaments que el proveïdor dona per cobrats però que no s’han completat a Waitron. Revisa les comandes corresponents.${MORE_CA}${NOT_FIXED_CA}`,
   },
   "payment.reconcile_orphan": {
     en: `A check found {count} card payments taken for orders that were already closed or abandoned. Some may not be refunded automatically; check each payment.${MORE_EN}${NOT_FIXED_EN}`,
     es: `Una comprobación encontró {count} pagos con tarjeta de pedidos ya cerrados o abandonados. Algunos pueden no devolverse automáticamente; revisa cada pago.${MORE_ES}${NOT_FIXED_ES}`,
+    "eu-ES": `Egiaztapen batean itxita edo bertan behera utzita zeuden eskaerengatik kobratutako {count} txartel-ordainketa aurkitu dira. Baliteke batzuk automatikoki ez itzultzea. Egiaztatu ordainketa bakoitza.${MORE_EU}${NOT_FIXED_EU}`,
     "gl-ES": `Nunha comprobación atopáronse {count} pagamentos con tarxeta cobrados por pedidos que xa estaban pechados ou abandonados. Pode que algúns non se devolvan automaticamente. Revisa cada pagamento.${MORE_GL}${NOT_FIXED_GL}`,
     "ca-ES": `Una comprovació ha trobat {count} pagaments amb targeta de comandes que ja estaven tancades o abandonades quan es van cobrar. Pot ser que alguns no es retornin automàticament. Revisa cada pagament.${MORE_CA}${NOT_FIXED_CA}`,
     "ca-ES-valencia": `Una comprovació ha trobat {count} pagaments amb targeta de comandes que ja estaven tancades o abandonades quan es van cobrar. Pot ser que alguns no es retornen automàticament. Revisa cada pagament.${MORE_CA}${NOT_FIXED_CA}`,
@@ -1144,6 +1355,7 @@ export const ALERT_MESSAGES: Readonly<
   "payment.reconcile_missing_local": {
     en: `A check found {count} payments reported by the card provider with no matching completed payment here.${MORE_EN}${NOT_FIXED_EN}`,
     es: `Una comprobación encontró {count} pagos indicados por el proveedor sin un pago completado correspondiente aquí.${MORE_ES}${NOT_FIXED_ES}`,
+    "eu-ES": `Egiaztapen batean hornitzaileak jakinarazitako {count} ordainketa aurkitu dira, hemen amaitutako ezein ordainketarekin bat ez datozenak.${MORE_EU}${NOT_FIXED_EU}`,
     "gl-ES": `Nunha comprobación atopáronse {count} pagamentos dos que informou o provedor e que non corresponden a ningún pagamento completado aquí.${MORE_GL}${NOT_FIXED_GL}`,
     "ca-ES": `Una comprovació ha trobat {count} pagaments indicats pel proveïdor sense cap pagament completat que hi correspongui aquí.${MORE_CA}${NOT_FIXED_CA}`,
     "ca-ES-valencia": `Una comprovació ha trobat {count} pagaments indicats pel proveïdor sense cap pagament completat que hi corresponga ací.${MORE_CA}${NOT_FIXED_CA}`,
@@ -1151,6 +1363,7 @@ export const ALERT_MESSAGES: Readonly<
   "payment.reconcile_drift": {
     en: `A check found {count} card payments with a different amount in the card provider's records than recorded here.${MORE_EN}${NOT_FIXED_EN}`,
     es: `Una comprobación encontró {count} pagos con tarjeta con un importe distinto en los registros del proveedor y aquí.${MORE_ES}${NOT_FIXED_ES}`,
+    "eu-ES": `Egiaztapen batean {count} txartel-ordainketa aurkitu dira, hemen eta hornitzailearen erregistroetan zenbateko desberdinak dituztenak.${MORE_EU}${NOT_FIXED_EU}`,
     "gl-ES": `Nunha comprobación atopáronse {count} pagamentos con tarxeta cuxo importe nos rexistros do provedor é distinto do rexistrado aquí.${MORE_GL}${NOT_FIXED_GL}`,
     "ca-ES": `Una comprovació ha trobat {count} pagaments amb targeta amb un import diferent als registres del proveïdor i als de Waitron.${MORE_CA}${NOT_FIXED_CA}`,
   },
@@ -1159,6 +1372,8 @@ export const ALERT_MESSAGES: Readonly<
       param: "count",
       en: "1 card payment for a closed order has a different amount in the card provider's records than recorded here. Waitron will not refund it. Record what was done on Check card payments in Sales and tax.",
       es: "1 pago con tarjeta de un pedido cerrado tiene un importe distinto en los registros del proveedor y aquí. Waitron no lo devolverá. Registra qué se hizo en Comprobar pagos con tarjeta, en Ventas e impuestos.",
+      "eu-ES":
+        "Itxitako eskaera baten txartel-ordainketa batek zenbateko desberdina du hemen eta hornitzailearen erregistroetan. Waitronek ez du itzuliko. Jaso egindakoa «Salmentak eta zergak» ataleko «Egiaztatu txartel bidezko ordainketak» orrian.",
       "gl-ES":
         "O importe de 1 pagamento con tarxeta dun pedido pechado é distinto nos rexistros do provedor e aquí. Waitron non o devolverá. Rexistra o que se fixo en «Comproba os pagamentos con tarxeta», dentro de «Vendas e impostos».",
       "ca-ES":
@@ -1166,6 +1381,8 @@ export const ALERT_MESSAGES: Readonly<
     },
     en: "{count} card payments for closed orders have a different amount in the card provider's records than recorded here. Waitron will not refund them. Record what was done with each on Check card payments in Sales and tax.",
     es: "{count} pagos con tarjeta de pedidos cerrados tienen un importe distinto en los registros del proveedor y aquí. Waitron no los devolverá. Registra qué se hizo con cada uno en Comprobar pagos con tarjeta, en Ventas e impuestos.",
+    "eu-ES":
+      "Itxitako eskaeren {count} txartel-ordainketak zenbateko desberdinak dituzte hemen eta hornitzailearen erregistroetan. Waitronek ez ditu itzuliko. Jaso bakoitzarekin egindakoa «Salmentak eta zergak» ataleko «Egiaztatu txartel bidezko ordainketak» orrian.",
     "gl-ES":
       "O importe de {count} pagamentos con tarxeta de pedidos pechados é distinto nos rexistros do provedor e aquí. Waitron non os devolverá. Rexistra o que se fixo con cada un en «Comproba os pagamentos con tarxeta», dentro de «Vendas e impostos».",
     "ca-ES":
@@ -1174,6 +1391,7 @@ export const ALERT_MESSAGES: Readonly<
   "payment.reconcile_remediation_failed": {
     en: `Automatic refunds failed for {count} card payments. Waitron will not try them again; refund them in the card provider's own dashboard.${MORE_EN}`,
     es: `Las devoluciones automáticas han fallado en {count} pagos con tarjeta. Waitron no las volverá a intentar; devuélvelos desde el panel del proveedor.${MORE_ES}`,
+    "eu-ES": `Huts egin du {count} txartel-ordainketa automatikoki itzultzeak. Waitron ez da berriro saiatuko. Egin itzulketak hornitzailearen panelean.${MORE_EU}`,
     "gl-ES": `Fallaron as devolucións automáticas de {count} pagamentos con tarxeta. Waitron non volverá tentalo. Fai as devolucións no panel do provedor.${MORE_GL}`,
     "ca-ES": `Han fallat les devolucions automàtiques de {count} pagaments amb targeta. Waitron no les tornarà a intentar. Fes les devolucions al tauler del proveïdor.${MORE_CA}`,
   },
@@ -1182,6 +1400,7 @@ export const ALERT_MESSAGES: Readonly<
     es: `Hace más de una hora se devolvieron {moneyBack:money} a un cliente, pero esa devolución no está terminada, así que no se ha emitido el documento de esa devolución. En una caja, abre Buscar cuenta, toca la franja de devoluciones de arriba y elígela: devuelve el resto, o pulsa Parar aquí o Terminar. Si no se puede pulsar ninguna de estas opciones, sigue lo que indica y pulsa allí Comprobar de nuevo.${MORE_ES}`,
     "ca-ES": `Fa més d’una hora que s’han retornat {moneyBack:money} a un client, però la devolució encara no s’ha acabat i no se n’ha emès cap document. En una caixa, obre «Cerca un compte», toca la franja de devolucions en curs de la part superior i tria la devolució. Retorna la resta o prem «Atura’t aquí» o «Acaba». Si no pots prémer cap d’aquestes opcions, segueix les indicacions i prem «Comprova-ho de nou» allà.${MORE_CA}`,
     "ca-ES-valencia": `Fa més d’una hora que s’han retornat {moneyBack:money} a un client, però la devolució encara no s’ha acabat i no se n’ha emés cap document. En una caixa, obri «Busca un compte», toca la franja de devolucions en curs de la part superior i tria la devolució. Retorna la resta o prem «Para ací» o «Acaba». Si no pots prémer cap d’estes opcions, seguix les indicacions i prem «Comprova-ho de nou» allí.${MORE_CA}`,
+    "eu-ES": `Duela ordubete baino gehiago {moneyBack:money} itzuli zaizkio bezero bati. Itzulketa amaitu gabe dago eta ez da agiririk jaulki. Terminal batean, ireki «Bilatu kontu edo tiket bat», sakatu goiko itzulketen zerrenda eta hautatu itzulketa. Itzuli gainerakoa edo sakatu «Gelditu hemen» edo «Amaitu». Ezin bada, jarraitu argibideei eta sakatu «Egiaztatu berriro».${MORE_EU}`,
     "gl-ES": `Hai máis dunha hora que se lle devolveron {moneyBack:money} a un cliente, pero a devolución segue sen rematar e aínda non se emitiu o seu documento. Nun punto de venda, abre «Busca unha conta», toca a franxa de devolucións e escolle a devolución. Devolve o resto, ou preme «Para aquí» ou «Remata». Se ningunha destas opcións está dispoñible, segue o que se indica e preme alí «Comproba de novo».${MORE_GL}`,
   },
   "invoice_correction.filing_refused": {
@@ -1189,11 +1408,14 @@ export const ALERT_MESSAGES: Readonly<
     es: `Se devolvieron {moneyBack:money} a un cliente, pero no se ha podido emitir el documento de esa devolución. No vuelvas a devolver el dinero. En una caja, abre Buscar cuenta, toca la franja de devoluciones de arriba y elígela. Si ofrece Terminar, púlsalo. Si no, sigue lo que indica y pulsa allí Comprobar de nuevo.${MORE_ES}`,
     "ca-ES": `S’han retornat {moneyBack:money} a un client, però no se n’ha pogut emetre el document. No tornis a retornar els diners. En una caixa, obre «Cerca un compte», toca la franja de devolucions en curs de la part superior i tria la devolució. Si apareix «Acaba», prem-lo. Si no, segueix les indicacions i prem «Comprova-ho de nou» allà.${MORE_CA}`,
     "ca-ES-valencia": `S’han retornat {moneyBack:money} a un client, però no se n’ha pogut emetre el document. No tornes a retornar els diners. En una caixa, obri «Busca un compte», toca la franja de devolucions en curs de la part superior i tria la devolució. Si apareix «Acaba», prem-lo. Si no, seguix les indicacions i prem «Comprova-ho de nou» allí.${MORE_CA}`,
+    "eu-ES": `Bezero bati {moneyBack:money} itzuli zaizkio, baina ezin izan da agiria jaulki. Ez itzuli dirua berriz. Terminal batean, ireki «Bilatu kontu edo tiket bat», sakatu goiko itzulketen zerrenda eta hautatu itzulketa. «Amaitu» agertzen bada, sakatu. Bestela, jarraitu argibideei eta sakatu «Egiaztatu berriro».${MORE_EU}`,
     "gl-ES": `Devolvéronse {moneyBack:money} a un cliente, pero non se puido emitir o documento. Non volvas devolver os cartos. Nun punto de venda, abre «Busca unha conta», toca a franxa de devolucións e escolle a devolución. Se aparece «Remata», prémeo. Se non, segue o que se indica e preme alí «Comproba de novo».${MORE_GL}`,
   },
   "route.dish_not_sent": {
     en: "Dishes from paid order {orderNumber} could not be sent to a prep station: {dishes}. Dishes can be left without a destination if a station is closed without a replacement or no default station is active.",
     es: "No se pudieron enviar a una estación de preparación estos platos del pedido pagado {orderNumber}: {dishes}. Los platos pueden quedarse sin destino si una estación está cerrada sin sustituta o no hay ninguna estación predeterminada activa.",
+    "eu-ES":
+      "Ordaindutako {orderNumber}. eskaerako plater hauek ezin izan dira partidara bidali: {dishes}. Platerak helmugarik gabe gera daitezke partida bat ordezkorik gabe ixten bada edo partida lehenetsi aktiborik ez badago.",
     "gl-ES":
       "Non se puideron enviar a ningunha estación de preparación os seguintes pratos do pedido pagado {orderNumber}: {dishes}. Os pratos poden quedar sen destino cando unha estación está pechada e non ten substituta ou cando a estación predeterminada non está activa.",
     "ca-ES":
@@ -1205,6 +1427,8 @@ export const ALERT_MESSAGES: Readonly<
         mode: "replace",
         en: "The dishes on paid order {orderNumber} were held because the table's allergy question was unanswered: {dishes}.",
         es: "Los platos del pedido pagado {orderNumber} quedaron pendientes porque faltaba responder a la pregunta sobre alergias de la mesa: {dishes}.",
+        "eu-ES":
+          "Ordaindutako {orderNumber}. eskaerako plater hauek zain geratu dira, mahaiaren alergiei buruzko galderari erantzun ez zaiolako: {dishes}.",
         "gl-ES":
           "Os seguintes pratos do pedido pagado {orderNumber} quedaron en espera porque non se respondeu á pregunta sobre alerxias da mesa: {dishes}.",
         "ca-ES":
@@ -1214,6 +1438,8 @@ export const ALERT_MESSAGES: Readonly<
         mode: "replace",
         en: "Paid order {orderNumber} was closed at the end of the day, but the kitchen was never told to prepare these dishes: {dishes}.",
         es: "El pedido pagado {orderNumber} se cerró al final del día sin que se diera a la cocina la orden de preparar estos platos: {dishes}.",
+        "eu-ES":
+          "Ordaindutako {orderNumber}. eskaera eguna amaitzean itxi da, baina sukaldeari ez zaio inoiz esan plater hauek prestatzeko: {dishes}.",
         "gl-ES":
           "O pedido pagado {orderNumber} pechouse ao final do día sen que se lle dese á cociña a orde de preparar estes pratos: {dishes}.",
         "ca-ES":
@@ -1226,6 +1452,8 @@ export const ALERT_MESSAGES: Readonly<
   "route.released_at_closed_station": {
     en: "Order {orderNumber}: Waitron sent {dishes} to {station}, which is closed or disabled. Later affected dishes may be missing from this alert.",
     es: "Pedido {orderNumber}: Waitron envió {dishes} a {station}, que está cerrada o deshabilitada. Puede haber más platos afectados que no aparezcan en esta alerta.",
+    "eu-ES":
+      "{orderNumber}. eskaera. Waitronek plater hauek bidali ditu itxita edo desaktibatuta dagoen «{station}» partidara: {dishes}. Baliteke ondorengo plater batzuk abisu honetan ez agertzea.",
     "gl-ES":
       "Pedido {orderNumber}: Waitron enviou {dishes} a {station}, que está pechada ou desactivada. Pode haber máis pratos afectados que non figuren neste aviso.",
     "ca-ES":
@@ -1236,6 +1464,8 @@ export const ALERT_MESSAGES: Readonly<
   "route.waiting_at_closed_station": {
     en: "Order {orderNumber}: the pass is still waiting to send {dishes} to {station}, which is closed or disabled. Later affected dishes may be missing from this alert. The pass’s Fire sends side dishes to {station}.",
     es: "Pedido {orderNumber}: el pase aún tiene pendiente enviar {dishes} a {station}, que está cerrada o deshabilitada. Puede haber más platos afectados que no aparezcan en esta alerta. La acción «Marchar» del pase envía las guarniciones a {station}.",
+    "eu-ES":
+      "{orderNumber}. eskaera. Pasea oraindik zain dago plater hauek itxita edo desaktibatuta dagoen «{station}» partidara bidaltzeko: {dishes}. Baliteke ondorengo plater batzuk abisu honetan ez agertzea. Pasean prestatzen hasteko agintzean, osagarriak «{station}» partidara bidaltzen dira.",
     "gl-ES":
       "Pedido {orderNumber}: o pase aínda ten que enviar {dishes} a {station}, que está pechada ou desactivada. Pode haber máis pratos afectados que non figuren neste aviso. No pase, «Envía agora» envía as gornicións a {station}.",
     "ca-ES":
@@ -1246,6 +1476,8 @@ export const ALERT_MESSAGES: Readonly<
   "agent.silent": {
     en: "Print agent “{agent}” has gone quiet — it has not checked in for several minutes. Printing may be affected.",
     es: "El agente de impresión «{agent}» está en silencio: lleva varios minutos sin dar señales. La impresión puede verse afectada.",
+    "eu-ES":
+      "«{agent}» inprimaketa-agenteak hainbat minutu daramatza seinalerik eman gabe. Baliteke inprimatzeko arazoak egotea.",
     "gl-ES":
       "O axente de impresión «{agent}» leva varios minutos sen se conectar. Pode afectar á impresión.",
     "ca-ES":
@@ -1256,6 +1488,7 @@ export const ALERT_MESSAGES: Readonly<
     es: "{count:count} cuentas se pagaron de más y aún no se han resuelto.",
     "ca-ES": "S’ha pagat de més en {count:count} comptes i encara no s’han resolt.",
     "ca-ES-valencia": "S’ha pagat de més en {count:count} comptes i encara no s’han resolt.",
+    "eu-ES": "{count:count} kontutan gehiegi ordaindu da eta oraindik konpondu gabe daude.",
     "gl-ES": "Pagouse de máis en {count:count} contas e aínda non se resolveron.",
     one: {
       param: "count",
@@ -1263,10 +1496,12 @@ export const ALERT_MESSAGES: Readonly<
       es: "1 cuenta se pagó de más y aún no se ha resuelto.",
       "ca-ES": "S’ha pagat de més en 1 compte i encara no s’ha resolt.",
       "ca-ES-valencia": "S’ha pagat de més en 1 compte i encara no s’ha resolt.",
+      "eu-ES": "Kontu batean gehiegi ordaindu da eta oraindik konpondu gabe dago.",
       "gl-ES": "Pagouse de máis en 1 conta e aínda non se resolveu.",
     },
   },
   "bill.day_close_stuck": {
+    "eu-ES": "Waitron zerbitzariak ezin izan du {orderNumber}. eskaera itxi egunaren amaieran.",
     en: "The box could not close order {orderNumber} at the end of the day.",
     es: "El servidor no pudo cerrar el pedido {orderNumber} al final del día.",
     "ca-ES": "El servidor no ha pogut tancar la comanda {orderNumber} al final de la jornada.",
@@ -1275,6 +1510,7 @@ export const ALERT_MESSAGES: Readonly<
   "bill.collection_refund_owed": {
     en: "Order {orderNumber} was cancelled. {amount:money} left to refund.",
     es: "Se canceló el pedido {orderNumber}. Quedan {amount:money} por devolver.",
+    "eu-ES": "{orderNumber}. eskaera bertan behera utzi da. Itzultzeko falta da: {amount:money}.",
     "gl-ES": "Cancelouse o pedido {orderNumber}. Quedan {amount:money} por devolver.",
     "ca-ES": "S’ha cancel·lat la comanda {orderNumber}. Queden {amount:money} per retornar.",
     "ca-ES-valencia":
@@ -1287,12 +1523,16 @@ export const ALERT_MESSAGES: Readonly<
       "S’ha cancel·lat la comanda {orderNumber}. A SumUp ja consten {amount:money} retornats. Aquest servidor no té registrada aquesta devolució.",
     "ca-ES-valencia":
       "S’ha cancel·lat la comanda {orderNumber}. En SumUp ja consten {amount:money} retornats. Este servidor no té registrada esta devolució.",
+    "eu-ES":
+      "{orderNumber}. eskaera bertan behera utzi da. SumUpen arabera, {amount:money} itzuli dira dagoeneko. Waitron zerbitzari honek ez du itzulketa horren erregistrorik.",
     "gl-ES":
       "Cancelouse o pedido {orderNumber}. En SumUp xa constan devoltos {amount:money}. Este servidor non ten rexistrada esa devolución.",
   },
   "bill.excess_refund": {
     en: "Refunds on a payment for invoice {invoice} exceeded the payment by {amount:money}.",
     es: "Se devolvieron {amount:money} de más en un pago de la factura {invoice}.",
+    "eu-ES":
+      "{invoice} fakturaren ordainketa batean ordaindutakoa baino {amount:money} gehiago itzuli dira.",
     "gl-ES": "Devolvéronse {amount:money} de máis nun pagamento da factura {invoice}.",
     "ca-ES": "S’han retornat {amount:money} de més en un pagament de la factura {invoice}.",
     "ca-ES-valencia":
@@ -1305,6 +1545,8 @@ export const ALERT_MESSAGES: Readonly<
         "ca-ES": "S’han retornat {amount:money} de més en un pagament del tiquet {invoice}.",
         "ca-ES-valencia":
           "S’han retornat {amount:money} de més en un pagament del tiquet {invoice}.",
+        "eu-ES":
+          "{invoice} tiketaren ordainketa batean ordaindutakoa baino {amount:money} gehiago itzuli dira.",
         "gl-ES": "Devolvéronse {amount:money} de máis nun pagamento do tícket {invoice}.",
       },
     },
@@ -1338,6 +1580,7 @@ export const ALERT_MESSAGES: Readonly<
     "ca-ES": "Cal tancar el calaix «{drawer}». Tria «Tanca el calaix» a la caixa corresponent.",
     "ca-ES-valencia":
       "Cal tancar el calaix «{drawer}». Tria «Tanca el calaix» en la caixa corresponent.",
+    "eu-ES": "«{drawer}» tiradera itxi behar da. Hautatu «Itxi tiradera» dagokion terminalean.",
     "gl-ES":
       "O caixón «{drawer}» precisa un peche. Escolle «Pecha o caixón» no seu punto de venda.",
   },
@@ -1348,18 +1591,22 @@ export const ALERT_MESSAGES: Readonly<
       "Cal tancar el calaix «{drawer}». A «Dispositius», assigna’l a una caixa perquè el personal el pugui tancar.",
     "ca-ES-valencia":
       "Cal tancar el calaix «{drawer}». En «Dispositius», assigna’l a una caixa perquè el personal el puga tancar.",
+    "eu-ES":
+      "«{drawer}» tiradera itxi behar da. Esleitu terminal bati Gailuak atalean, langileek itxi ahal izateko.",
     "gl-ES":
       "O caixón «{drawer}» precisa un peche. Asígnao a un punto de venda en «Dispositivos» para que o persoal poida pechalo.",
   },
   "printer.jobs_waiting": {
     en: "{count:count} print jobs are stuck at “{printer}”.",
     es: "{count:count} trabajos de impresión atascados en «{printer}».",
+    "eu-ES": "«{printer}» inprimagailuan {count:count} inprimaketa-lan trabatu dira.",
     "gl-ES": "{count:count} traballos de impresión atrancados en «{printer}».",
     "ca-ES": "Treballs d’impressió encallats a «{printer}»: {count:count}.",
     one: {
       param: "count",
       en: "1 print job is stuck at “{printer}”.",
       es: "1 trabajo de impresión atascado en «{printer}».",
+      "eu-ES": "«{printer}» inprimagailuan inprimaketa-lan bat trabatu da.",
       "gl-ES": "1 traballo de impresión atrancado en «{printer}».",
       "ca-ES": "1 treball d’impressió encallat a «{printer}».",
     },
@@ -1371,10 +1618,13 @@ export const ALERT_MESSAGES: Readonly<
       "La factura completa {invoice} no ha arribat al client: no s’ha enviat per correu electrònic ni s’ha imprès.",
     "ca-ES-valencia":
       "La factura completa {invoice} no ha arribat al client: no s’ha enviat per correu electrònic ni s’ha imprés.",
+    "eu-ES":
+      "Faktura osoa ({invoice}): ez zaio bezeroari iritsi. Ez da posta elektronikoz bidali eta ez da inprimatu.",
     "gl-ES":
       "A factura completa {invoice} non chegou ao cliente. Non se enviou por correo nin se imprimiu.",
     variants: {
-      ...receiptVariants((en, es, ca, gl) => ({
+      ...receiptVariants((en, es, ca, gl, eu) => ({
+        "eu-ES": `${eu} ({invoice}): ez zaio bezeroari iritsi. Ez da posta elektronikoz bidali eta ez da inprimatu.`,
         "gl-ES": `${gl} {invoice} non chegou ao cliente. Non se enviou por correo nin se imprimiu.`,
         en: `${en} {invoice} has not reached its customer: it has not been emailed or printed.`,
         es: `${es} {invoice} no ha llegado a su cliente: no se ha enviado por correo ni impreso.`,
@@ -1389,6 +1639,8 @@ export const ALERT_MESSAGES: Readonly<
           "La correcció de factura {invoice} no ha arribat al client: no s’ha enviat per correu electrònic ni s’ha imprès.",
         "ca-ES-valencia":
           "La correcció de factura {invoice} no ha arribat al client: no s’ha enviat per correu electrònic ni s’ha imprés.",
+        "eu-ES":
+          "Fakturaren zuzenketa ({invoice}): ez zaio bezeroari iritsi. Ez da posta elektronikoz bidali eta ez da inprimatu.",
         "gl-ES":
           "A factura rectificativa {invoice} non chegou ao cliente. Non se enviou por correo nin se imprimiu.",
       },
@@ -1400,6 +1652,8 @@ export const ALERT_MESSAGES: Readonly<
           "La correcció de factura per substitució {invoice} no ha arribat al client: no s’ha enviat per correu electrònic ni s’ha imprès.",
         "ca-ES-valencia":
           "La correcció de factura per substitució {invoice} no ha arribat al client: no s’ha enviat per correu electrònic ni s’ha imprés.",
+        "eu-ES":
+          "Fakturaren zuzenketa ordezkapen bidez ({invoice}): ez zaio bezeroari iritsi. Ez da posta elektronikoz bidali eta ez da inprimatu.",
         "gl-ES":
           "A factura rectificativa por substitución {invoice} non chegou ao cliente. Non se enviou por correo nin se imprimiu.",
       },
@@ -1411,6 +1665,8 @@ export const ALERT_MESSAGES: Readonly<
           "La factura d’anul·lació {invoice} no ha arribat al client: no s’ha enviat per correu electrònic ni s’ha imprès.",
         "ca-ES-valencia":
           "La factura d’anul·lació {invoice} no ha arribat al client: no s’ha enviat per correu electrònic ni s’ha imprés.",
+        "eu-ES":
+          "Baliogabetze-faktura ({invoice}): ez zaio bezeroari iritsi. Ez da posta elektronikoz bidali eta ez da inprimatu.",
         "gl-ES":
           "A factura de anulación {invoice} non chegou ao cliente. Non se enviou por correo nin se imprimiu.",
       },
@@ -1423,10 +1679,13 @@ export const ALERT_MESSAGES: Readonly<
       "Pot ser que la factura completa {invoice} no hagi arribat al client. Comprova-ho abans de tornar-la a enviar.",
     "ca-ES-valencia":
       "Pot ser que la factura completa {invoice} no haja arribat al client. Comprova-ho abans de tornar-la a enviar.",
+    "eu-ES":
+      "Faktura osoa ({invoice}): baliteke bezeroari iritsi ez izana. Egiaztatu berriz bidali aurretik.",
     "gl-ES":
       "Pode que a factura completa {invoice} non chegase ao cliente. Compróbao antes de volver enviala.",
     variants: {
-      ...receiptVariants((en, es, ca, gl) => ({
+      ...receiptVariants((en, es, ca, gl, eu) => ({
+        "eu-ES": `${eu} ({invoice}): baliteke bezeroari iritsi ez izana.`,
         "gl-ES": `Pode que ${lowerFirst(gl)} {invoice} non chegase ao cliente.`,
         en: `${en} {invoice} may not have reached its customer.`,
         es: `Puede que ${lowerFirst(es)} {invoice} no haya llegado a su cliente.`,
@@ -1441,6 +1700,8 @@ export const ALERT_MESSAGES: Readonly<
           "Pot ser que la correcció de factura {invoice} no hagi arribat al client. Comprova-ho abans de tornar-la a enviar.",
         "ca-ES-valencia":
           "Pot ser que la correcció de factura {invoice} no haja arribat al client. Comprova-ho abans de tornar-la a enviar.",
+        "eu-ES":
+          "Fakturaren zuzenketa ({invoice}): baliteke bezeroari iritsi ez izana. Egiaztatu berriz bidali aurretik.",
         "gl-ES":
           "Pode que a factura rectificativa {invoice} non chegase ao cliente. Compróbao antes de volver enviala.",
       },
@@ -1452,6 +1713,8 @@ export const ALERT_MESSAGES: Readonly<
           "Pot ser que la correcció de factura per substitució {invoice} no hagi arribat al client. Comprova-ho abans de tornar-la a enviar.",
         "ca-ES-valencia":
           "Pot ser que la correcció de factura per substitució {invoice} no haja arribat al client. Comprova-ho abans de tornar-la a enviar.",
+        "eu-ES":
+          "Fakturaren zuzenketa ordezkapen bidez ({invoice}): baliteke bezeroari iritsi ez izana. Egiaztatu berriz bidali aurretik.",
         "gl-ES":
           "Pode que a factura rectificativa por substitución {invoice} non chegase ao cliente. Compróbao antes de volver enviala.",
       },
@@ -1463,6 +1726,8 @@ export const ALERT_MESSAGES: Readonly<
           "Pot ser que la factura d’anul·lació {invoice} no hagi arribat al client. Comprova-ho abans de tornar-la a enviar.",
         "ca-ES-valencia":
           "Pot ser que la factura d’anul·lació {invoice} no haja arribat al client. Comprova-ho abans de tornar-la a enviar.",
+        "eu-ES":
+          "Baliogabetze-faktura ({invoice}): baliteke bezeroari iritsi ez izana. Egiaztatu berriz bidali aurretik.",
         "gl-ES":
           "Pode que a factura de anulación {invoice} non chegase ao cliente. Compróbao antes de volver enviala.",
       },
@@ -1475,6 +1740,8 @@ export const ALERT_MESSAGES: Readonly<
       "La factura completa {invoice} espera a la impressora d’oficina «{printer}» i cap agent d’impressió se n’ha fet càrrec. Un responsable pot obrir «Afegeix una impressora» a «Impressores» i triar «Fes servir aquest agent» a la fila de la impressora d’oficina.",
     "ca-ES-valencia":
       "La factura completa {invoice} espera a la impressora d’oficina «{printer}» i cap agent d’impressió se n’ha fet càrrec. Un responsable pot obrir «Afig una impressora» en «Impressores» i triar «Usa este agent» en la fila de la impressora d’oficina.",
+    "eu-ES":
+      "Faktura osoa ({invoice}): «{printer}» bulegoko inprimagailuaren zain dago eta inprimaketa-agente batek ere ez du hartu. Arduradun batek «Gehitu inprimagailua» ireki dezake Inprimagailuak orrian eta «Erabili agente hau» hautatu bulegoko inprimagailuaren lerroan.",
     "gl-ES":
       "A factura completa {invoice} está pendente de imprimir en «{printer}», unha impresora de oficina, e ningún axente de impresión a recolleu. Unha persoa responsable pode abrir «Engade unha impresora» en «Impresoras» e escoller «Usa este axente» na fila da impresora de oficina.",
     variants: {
@@ -1486,6 +1753,8 @@ export const ALERT_MESSAGES: Readonly<
           "La correcció de factura {invoice} espera a la impressora d’oficina «{printer}» i cap agent d’impressió se n’ha fet càrrec. Un responsable pot obrir «Afegeix una impressora» a «Impressores» i triar «Fes servir aquest agent» a la fila de la impressora d’oficina.",
         "ca-ES-valencia":
           "La correcció de factura {invoice} espera a la impressora d’oficina «{printer}» i cap agent d’impressió se n’ha fet càrrec. Un responsable pot obrir «Afig una impressora» en «Impressores» i triar «Usa este agent» en la fila de la impressora d’oficina.",
+        "eu-ES":
+          "Fakturaren zuzenketa ({invoice}): «{printer}» bulegoko inprimagailuaren zain dago eta inprimaketa-agente batek ere ez du hartu. Arduradun batek «Gehitu inprimagailua» ireki dezake Inprimagailuak orrian eta «Erabili agente hau» hautatu bulegoko inprimagailuaren lerroan.",
         "gl-ES":
           "A factura rectificativa {invoice} está pendente de imprimir en «{printer}», unha impresora de oficina, e ningún axente de impresión a recolleu. Unha persoa responsable pode abrir «Engade unha impresora» en «Impresoras» e escoller «Usa este axente» na fila da impresora de oficina.",
       },
@@ -1497,6 +1766,8 @@ export const ALERT_MESSAGES: Readonly<
           "La correcció de factura per substitució {invoice} espera a la impressora d’oficina «{printer}» i cap agent d’impressió se n’ha fet càrrec. Un responsable pot obrir «Afegeix una impressora» a «Impressores» i triar «Fes servir aquest agent» a la fila de la impressora d’oficina.",
         "ca-ES-valencia":
           "La correcció de factura per substitució {invoice} espera a la impressora d’oficina «{printer}» i cap agent d’impressió se n’ha fet càrrec. Un responsable pot obrir «Afig una impressora» en «Impressores» i triar «Usa este agent» en la fila de la impressora d’oficina.",
+        "eu-ES":
+          "Fakturaren zuzenketa ordezkapen bidez ({invoice}): «{printer}» bulegoko inprimagailuaren zain dago eta inprimaketa-agente batek ere ez du hartu. Arduradun batek «Gehitu inprimagailua» ireki dezake Inprimagailuak orrian eta «Erabili agente hau» hautatu bulegoko inprimagailuaren lerroan.",
         "gl-ES":
           "A factura rectificativa por substitución {invoice} está pendente de imprimir en «{printer}», unha impresora de oficina, e ningún axente de impresión a recolleu. Unha persoa responsable pode abrir «Engade unha impresora» en «Impresoras» e escoller «Usa este axente» na fila da impresora de oficina.",
       },
@@ -1508,6 +1779,8 @@ export const ALERT_MESSAGES: Readonly<
           "La factura d’anul·lació {invoice} espera a la impressora d’oficina «{printer}» i cap agent d’impressió se n’ha fet càrrec. Un responsable pot obrir «Afegeix una impressora» a «Impressores» i triar «Fes servir aquest agent» a la fila de la impressora d’oficina.",
         "ca-ES-valencia":
           "La factura d’anul·lació {invoice} espera a la impressora d’oficina «{printer}» i cap agent d’impressió se n’ha fet càrrec. Un responsable pot obrir «Afig una impressora» en «Impressores» i triar «Usa este agent» en la fila de la impressora d’oficina.",
+        "eu-ES":
+          "Baliogabetze-faktura ({invoice}): «{printer}» bulegoko inprimagailuaren zain dago eta inprimaketa-agente batek ere ez du hartu. Arduradun batek «Gehitu inprimagailua» ireki dezake Inprimagailuak orrian eta «Erabili agente hau» hautatu bulegoko inprimagailuaren lerroan.",
         "gl-ES":
           "A factura de anulación {invoice} está pendente de imprimir en «{printer}», unha impresora de oficina, e ningún axente de impresión a recolleu. Unha persoa responsable pode abrir «Engade unha impresora» en «Impresoras» e escoller «Usa este axente» na fila da impresora de oficina.",
       },
@@ -1520,6 +1793,8 @@ export const ALERT_MESSAGES: Readonly<
       "La factura completa {invoice} espera a la impressora d’oficina «{printer}». {hold:printer_hold} Després s’imprimirà automàticament. No la tornis a imprimir.",
     "ca-ES-valencia":
       "La factura completa {invoice} espera a la impressora d’oficina «{printer}». {hold:printer_hold} Després s’imprimirà automàticament. No la tornes a imprimir.",
+    "eu-ES":
+      "Faktura osoa ({invoice}): «{printer}» bulegoko inprimagailuan zain dago. {hold:printer_hold} Gero berez inprimatuko da. Ez inprimatu berriz.",
     "gl-ES":
       "A factura completa {invoice} está en espera na impresora de oficina «{printer}». {hold:printer_hold} A factura imprimirase automaticamente. Non volvas imprimila.",
     variants: {
@@ -1531,6 +1806,8 @@ export const ALERT_MESSAGES: Readonly<
           "La correcció de factura {invoice} espera a la impressora d’oficina «{printer}». {hold:printer_hold} Després s’imprimirà automàticament. No la tornis a imprimir.",
         "ca-ES-valencia":
           "La correcció de factura {invoice} espera a la impressora d’oficina «{printer}». {hold:printer_hold} Després s’imprimirà automàticament. No la tornes a imprimir.",
+        "eu-ES":
+          "Fakturaren zuzenketa ({invoice}): «{printer}» bulegoko inprimagailuan zain dago. {hold:printer_hold} Gero berez inprimatuko da. Ez inprimatu berriz.",
         "gl-ES":
           "A factura rectificativa {invoice} está en espera na impresora de oficina «{printer}». {hold:printer_hold} A factura imprimirase automaticamente. Non volvas imprimila.",
       },
@@ -1542,6 +1819,8 @@ export const ALERT_MESSAGES: Readonly<
           "La correcció de factura per substitució {invoice} espera a la impressora d’oficina «{printer}». {hold:printer_hold} Després s’imprimirà automàticament. No la tornis a imprimir.",
         "ca-ES-valencia":
           "La correcció de factura per substitució {invoice} espera a la impressora d’oficina «{printer}». {hold:printer_hold} Després s’imprimirà automàticament. No la tornes a imprimir.",
+        "eu-ES":
+          "Fakturaren zuzenketa ordezkapen bidez ({invoice}): «{printer}» bulegoko inprimagailuan zain dago. {hold:printer_hold} Gero berez inprimatuko da. Ez inprimatu berriz.",
         "gl-ES":
           "A factura rectificativa por substitución {invoice} está en espera na impresora de oficina «{printer}». {hold:printer_hold} A factura imprimirase automaticamente. Non volvas imprimila.",
       },
@@ -1553,6 +1832,8 @@ export const ALERT_MESSAGES: Readonly<
           "La factura d’anul·lació {invoice} espera a la impressora d’oficina «{printer}». {hold:printer_hold} Després s’imprimirà automàticament. No la tornis a imprimir.",
         "ca-ES-valencia":
           "La factura d’anul·lació {invoice} espera a la impressora d’oficina «{printer}». {hold:printer_hold} Després s’imprimirà automàticament. No la tornes a imprimir.",
+        "eu-ES":
+          "Baliogabetze-faktura ({invoice}): «{printer}» bulegoko inprimagailuan zain dago. {hold:printer_hold} Gero berez inprimatuko da. Ez inprimatu berriz.",
         "gl-ES":
           "A factura de anulación {invoice} está en espera na impresora de oficina «{printer}». {hold:printer_hold} A factura imprimirase automaticamente. Non volvas imprimila.",
       },
@@ -1563,6 +1844,8 @@ export const ALERT_MESSAGES: Readonly<
     es: "Puede que la factura completa {invoice} aún se imprima en la impresora de oficina «{printer}»: la impresora la tenía retenida cuando Waitron perdió su rastro.",
     "ca-ES":
       "La impressora d’oficina «{printer}» encara pot imprimir la factura completa {invoice}. La tenia retinguda quan Waitron en va perdre el rastre.",
+    "eu-ES":
+      "Faktura osoa ({invoice}): baliteke oraindik «{printer}» bulegoko inprimagailuan inprimatzea. Inprimagailuak atxikita zeukan Waitronek haren arrastoa galdu zuenean.",
     "gl-ES":
       "Pode que a factura completa {invoice} aínda se imprima na impresora de oficina «{printer}». A impresora tíñaa en espera cando Waitron lle perdeu o rastro.",
     variants: {
@@ -1572,6 +1855,8 @@ export const ALERT_MESSAGES: Readonly<
         es: "Puede que la corrección de factura {invoice} aún se imprima en la impresora de oficina «{printer}»: la impresora la tenía retenida cuando Waitron perdió su rastro.",
         "ca-ES":
           "La impressora d’oficina «{printer}» encara pot imprimir la correcció de factura {invoice}. La tenia retinguda quan Waitron en va perdre el rastre.",
+        "eu-ES":
+          "Fakturaren zuzenketa ({invoice}): baliteke oraindik «{printer}» bulegoko inprimagailuan inprimatzea. Inprimagailuak atxikita zeukan Waitronek haren arrastoa galdu zuenean.",
         "gl-ES":
           "Pode que a factura rectificativa {invoice} aínda se imprima na impresora de oficina «{printer}». A impresora tíñaa en espera cando Waitron lle perdeu o rastro.",
       },
@@ -1581,6 +1866,8 @@ export const ALERT_MESSAGES: Readonly<
         es: "Puede que la corrección de factura por sustitución {invoice} aún se imprima en la impresora de oficina «{printer}»: la impresora la tenía retenida cuando Waitron perdió su rastro.",
         "ca-ES":
           "La impressora d’oficina «{printer}» encara pot imprimir la correcció de factura per substitució {invoice}. La tenia retinguda quan Waitron en va perdre el rastre.",
+        "eu-ES":
+          "Fakturaren zuzenketa ordezkapen bidez ({invoice}): baliteke oraindik «{printer}» bulegoko inprimagailuan inprimatzea. Inprimagailuak atxikita zeukan Waitronek haren arrastoa galdu zuenean.",
         "gl-ES":
           "Pode que a factura rectificativa por substitución {invoice} aínda se imprima na impresora de oficina «{printer}». A impresora tíñaa en espera cando Waitron lle perdeu o rastro.",
       },
@@ -1590,6 +1877,8 @@ export const ALERT_MESSAGES: Readonly<
         es: "Puede que la factura de anulación {invoice} aún se imprima en la impresora de oficina «{printer}»: la impresora la tenía retenida cuando Waitron perdió su rastro.",
         "ca-ES":
           "La impressora d’oficina «{printer}» encara pot imprimir la factura d’anul·lació {invoice}. La tenia retinguda quan Waitron en va perdre el rastre.",
+        "eu-ES":
+          "Baliogabetze-faktura ({invoice}): baliteke oraindik «{printer}» bulegoko inprimagailuan inprimatzea. Inprimagailuak atxikita zeukan Waitronek haren arrastoa galdu zuenean.",
         "gl-ES":
           "Pode que a factura de anulación {invoice} aínda se imprima na impresora de oficina «{printer}». A impresora tíñaa en espera cando Waitron lle perdeu o rastro.",
       },
@@ -1602,6 +1891,8 @@ export const ALERT_MESSAGES: Readonly<
       "La factura completa {invoice} espera a la impressora d’oficina «{printer}», que té un treball anterior retingut. {hold:printer_hold} La factura s’imprimirà després d’aquell treball. Per donar al client la factura impresa a la impressora de tiquets, obre la comanda a la caixa.",
     "ca-ES-valencia":
       "La factura completa {invoice} espera a la impressora d’oficina «{printer}», que té un treball anterior retingut. {hold:printer_hold} La factura s’imprimirà després d’aquell treball. Per a donar al client la factura impresa a la impressora de tiquets, obri la comanda en la caixa.",
+    "eu-ES":
+      "Faktura osoa ({invoice}): «{printer}» bulegoko inprimagailuaren zain dago, aurreko lan bat atxikita duelako. {hold:printer_hold} Faktura haren ondoren inprimatuko da. Bezeroari faktura tiketen inprimagailuan emateko, ireki eskaera terminalean.",
     "gl-ES":
       "A factura completa {invoice} está pendente da impresora de oficina «{printer}», que ten un traballo anterior en espera. {hold:printer_hold} A factura imprimirase despois dese traballo. Para entregarlle ao cliente a factura pola impresora de tíckets, abre o pedido no punto de venda.",
     variants: {
@@ -1613,6 +1904,8 @@ export const ALERT_MESSAGES: Readonly<
           "La correcció de factura {invoice} espera a la impressora d’oficina «{printer}», que té un treball anterior retingut. {hold:printer_hold} La factura s’imprimirà després d’aquell treball. Per donar al client la factura impresa a la impressora de tiquets, obre-la a «Cerca un compte» en una caixa.",
         "ca-ES-valencia":
           "La correcció de factura {invoice} espera a la impressora d’oficina «{printer}», que té un treball anterior retingut. {hold:printer_hold} La factura s’imprimirà després d’aquell treball. Per a donar al client la factura impresa a la impressora de tiquets, obri-la en «Busca un compte» en una caixa.",
+        "eu-ES":
+          "Fakturaren zuzenketa ({invoice}): «{printer}» bulegoko inprimagailuaren zain dago, aurreko lan bat atxikita duelako. {hold:printer_hold} Faktura haren ondoren inprimatuko da. Bezeroari faktura tiketen inprimagailuan emateko, ireki terminal bateko «Bilatu kontu edo tiket bat» atalean.",
         "gl-ES":
           "A factura rectificativa {invoice} está pendente da impresora de oficina «{printer}», que ten un traballo anterior en espera. {hold:printer_hold} A factura imprimirase despois dese traballo. Para entregarlle ao cliente a factura pola impresora de tíckets, ábrea en «Busca unha conta» nun punto de venda.",
       },
@@ -1624,6 +1917,8 @@ export const ALERT_MESSAGES: Readonly<
           "La correcció de factura per substitució {invoice} espera a la impressora d’oficina «{printer}», que té un treball anterior retingut. {hold:printer_hold} La factura s’imprimirà després d’aquell treball. Per donar al client la factura impresa a la impressora de tiquets, obre-la a «Cerca un compte» en una caixa.",
         "ca-ES-valencia":
           "La correcció de factura per substitució {invoice} espera a la impressora d’oficina «{printer}», que té un treball anterior retingut. {hold:printer_hold} La factura s’imprimirà després d’aquell treball. Per a donar al client la factura impresa a la impressora de tiquets, obri-la en «Busca un compte» en una caixa.",
+        "eu-ES":
+          "Fakturaren zuzenketa ordezkapen bidez ({invoice}): «{printer}» bulegoko inprimagailuaren zain dago, aurreko lan bat atxikita duelako. {hold:printer_hold} Faktura haren ondoren inprimatuko da. Bezeroari faktura tiketen inprimagailuan emateko, ireki terminal bateko «Bilatu kontu edo tiket bat» atalean.",
         "gl-ES":
           "A factura rectificativa por substitución {invoice} está pendente da impresora de oficina «{printer}», que ten un traballo anterior en espera. {hold:printer_hold} A factura imprimirase despois dese traballo. Para entregarlle ao cliente a factura pola impresora de tíckets, ábrea en «Busca unha conta» nun punto de venda.",
       },
@@ -1635,6 +1930,8 @@ export const ALERT_MESSAGES: Readonly<
           "La factura d’anul·lació {invoice} espera a la impressora d’oficina «{printer}», que té un treball anterior retingut. {hold:printer_hold} La factura s’imprimirà després d’aquell treball. Per donar al client la factura impresa a la impressora de tiquets, obre-la a «Cerca un compte» en una caixa.",
         "ca-ES-valencia":
           "La factura d’anul·lació {invoice} espera a la impressora d’oficina «{printer}», que té un treball anterior retingut. {hold:printer_hold} La factura s’imprimirà després d’aquell treball. Per a donar al client la factura impresa a la impressora de tiquets, obri-la en «Busca un compte» en una caixa.",
+        "eu-ES":
+          "Baliogabetze-faktura ({invoice}): «{printer}» bulegoko inprimagailuaren zain dago, aurreko lan bat atxikita duelako. {hold:printer_hold} Faktura haren ondoren inprimatuko da. Bezeroari faktura tiketen inprimagailuan emateko, ireki terminal bateko «Bilatu kontu edo tiket bat» atalean.",
         "gl-ES":
           "A factura de anulación {invoice} está pendente da impresora de oficina «{printer}», que ten un traballo anterior en espera. {hold:printer_hold} A factura imprimirase despois dese traballo. Para entregarlle ao cliente a factura pola impresora de tíckets, ábrea en «Busca unha conta» nun punto de venda.",
       },
@@ -1644,6 +1941,8 @@ export const ALERT_MESSAGES: Readonly<
     en: "Device “{device}” battery is low ({percent:percent}). Charge it.",
     es: "La batería del dispositivo «{device}» está baja ({percent:percent}). Cárgalo.",
     "ca-ES": "Queda poca bateria al dispositiu «{device}» ({percent:percent}). Carrega’l.",
+    "eu-ES":
+      "«{device}» gailuari bateria gutxi geratzen zaio ({percent:percent}). Jarri kargatzen.",
     "gl-ES": "Ao dispositivo «{device}» quédalle pouca batería ({percent:percent}). Cárgao.",
   },
   "reader.battery_low": {
@@ -1653,6 +1952,8 @@ export const ALERT_MESSAGES: Readonly<
       "Queda poca bateria al lector de targetes «{reader}» ({percent:percent}). Carrega’l per evitar interrupcions a la caixa.",
     "ca-ES-valencia":
       "Queda poca bateria al lector de targetes «{reader}» ({percent:percent}). Carrega’l per a evitar interrupcions en la caixa.",
+    "eu-ES":
+      "«{reader}» txartel-irakurgailuari bateria gutxi geratzen zaio ({percent:percent}). Jarri kargatzen terminalean etenik ez izateko.",
     "gl-ES":
       "Ao lector de tarxetas «{reader}» quédalle pouca batería ({percent:percent}). Cárgao para evitar interrupcións no punto de venda.",
   },
@@ -1660,18 +1961,21 @@ export const ALERT_MESSAGES: Readonly<
     en: "Waitron could not check card reader “{reader}”.",
     es: "Waitron no ha podido comprobar el lector de tarjetas «{reader}».",
     "ca-ES": "Waitron no ha pogut comprovar el lector de targetes «{reader}».",
+    "eu-ES": "Waitronek ezin izan du «{reader}» txartel-irakurgailua egiaztatu.",
     "gl-ES": "Waitron non puido comprobar o lector de tarxetas «{reader}».",
   },
   "reader.offline": {
     en: "“{reader}” is offline.",
     es: "«{reader}» está sin conexión.",
     "ca-ES": "«{reader}» està sense connexió.",
+    "eu-ES": "«{reader}» konexiorik gabe dago.",
     "gl-ES": "«{reader}» está sen conexión.",
   },
   "content.suggestions_ready": {
     en: "Translations ready: {count:count} suggestions are waiting for review.",
     es: "Traducciones listas: {count:count} sugerencias pendientes de revisar.",
     "ca-ES": "Traduccions a punt. Suggeriments pendents de revisió: {count:count}.",
+    "eu-ES": "Itzulpenak prest. Berrikusteko iradokizunak: {count:count}.",
     "gl-ES": "Traducións listas. Suxestións pendentes de revisar: {count:count}.",
   },
   "content.suggestions_ready_partly": {
@@ -1681,6 +1985,8 @@ export const ALERT_MESSAGES: Readonly<
       "Traduccions a punt. Suggeriments pendents de revisió: {count:count}. Aquest cop no se n’han pogut fer {failed:count}.",
     "ca-ES-valencia":
       "Traduccions a punt. Suggeriments pendents de revisió: {count:count}. Esta vegada no se n’han pogut fer {failed:count}.",
+    "eu-ES":
+      "Itzulpenak prest. Berrikusteko iradokizunak: {count:count}. Oraingoan egin ezin izan direnak: {failed:count}.",
     "gl-ES":
       "Traducións listas. Suxestións pendentes de revisar: {count:count}. Suxestións que non se puideron preparar desta vez: {failed:count}.",
   },
@@ -1702,6 +2008,7 @@ export const ALERT_WORDS: Readonly<
         es: " (transacción {transactionCode})",
         "ca-ES": " (transacció {transactionCode})",
         "ca-ES-valencia": " (transacció {transactionCode})",
+        "eu-ES": " (transakzioa: {transactionCode})",
         "gl-ES": " (transacción {transactionCode})",
       },
       start: {
@@ -1709,10 +2016,18 @@ export const ALERT_WORDS: Readonly<
         es: " (inicio del pago · {startedAt:minute})",
         "ca-ES": " (inici del pagament · {startedAt:minute})",
         "ca-ES-valencia": " (inici del pagament · {startedAt:minute})",
+        "eu-ES": " (ordainketaren hasiera: {startedAt:minute})",
         "gl-ES": " (inicio do pagamento · {startedAt:minute})",
       },
     },
-    otherwise: { en: "", es: "", "ca-ES": "", "ca-ES-valencia": "", "gl-ES": "" },
+    otherwise: {
+      en: "",
+      es: "",
+      "ca-ES": "",
+      "ca-ES-valencia": "",
+      "eu-ES": "",
+      "gl-ES": "",
+    },
   },
   online_payment: {
     words: {
@@ -1723,6 +2038,7 @@ export const ALERT_WORDS: Readonly<
           "va quedar oberta en acabar el pagament en línia perquè ja s’havia rebut un pagament.",
         "ca-ES-valencia":
           "va quedar oberta en acabar el pagament en línia perquè ja s’havia rebut un pagament.",
+        "eu-ES": "irekita geratu da lineako ordainketa amaitzean, ordainketa bat jada jaso zelako.",
         "gl-ES": "quedou aberto ao rematar o pagamento en liña porque xa se recibira un pagamento.",
       },
       refused: {
@@ -1732,6 +2048,8 @@ export const ALERT_WORDS: Readonly<
           "es va cobrar a SumUp quan el pagament en línia ja havia acabat. Fes la devolució dels {amount:money} pendents al tauler de SumUp.",
         "ca-ES-valencia":
           "es va cobrar a SumUp quan el pagament en línia ja havia acabat. Fes la devolució dels {amount:money} pendents al tauler de SumUp.",
+        "eu-ES":
+          "SumUpek kobratu du lineako ordainketa amaitu ondoren. Itzuli falta diren {amount:money} SumUpen.",
         "gl-ES":
           "cobrouse en SumUp cando o pagamento en liña xa rematara. Devolve os {amount:money} pendentes en SumUp.",
       },
@@ -1742,6 +2060,8 @@ export const ALERT_WORDS: Readonly<
           "es va cobrar a SumUp quan el pagament en línia ja havia acabat. Després d’una hora encara no s’ha confirmat la devolució de {amount:money}. Si no apareix a SumUp, fes-la allà.",
         "ca-ES-valencia":
           "es va cobrar a SumUp quan el pagament en línia ja havia acabat. Després d’una hora encara no s’ha confirmat la devolució de {amount:money}. Si no apareix a SumUp, fes-la allí.",
+        "eu-ES":
+          "SumUpek kobratu du lineako ordainketa amaitu ondoren. Ordubete igaro da eta {amount:money} itzulketa baieztatu gabe dago. SumUpen agertzen ez bada, egin itzulketa han.",
         "gl-ES":
           "cobrouse en SumUp cando o pagamento en liña xa rematara. Tras unha hora segue sen confirmarse a devolución de {amount:money}. Se non aparece en SumUp, faina alí.",
       },
@@ -1752,6 +2072,8 @@ export const ALERT_WORDS: Readonly<
           "es va cobrar a SumUp per {amount:money} quan el pagament en línia ja havia acabat. El servidor continua comprovant si s’han tornat els diners.",
         "ca-ES-valencia":
           "es va cobrar a SumUp per {amount:money} quan el pagament en línia ja havia acabat. El servidor continua comprovant si s’han tornat els diners.",
+        "eu-ES":
+          "dela eta, SumUpek {amount:money} kobratu ditu lineako ordainketa amaitu ondoren. Waitron zerbitzariak itzulketarik badagoen egiaztatzen jarraitzen du.",
         "gl-ES":
           "cobrouse en SumUp por {amount:money} cando o pagamento en liña xa rematara. O servidor segue comprobando se se devolveron os cartos.",
       },
@@ -1761,6 +2083,7 @@ export const ALERT_WORDS: Readonly<
       es: "requiere atención.",
       "ca-ES": "requereix atenció.",
       "ca-ES-valencia": "requerix atenció.",
+      "eu-ES": "arreta behar du.",
       "gl-ES": "require atención.",
     },
   },
@@ -1769,6 +2092,8 @@ export const ALERT_WORDS: Readonly<
       pointer_changed: {
         en: "Another box may be writing this venue's copy to the same backup location. Use “Change backup location” in Backups only if you know this box is serving the venue.",
         es: "Puede que otro servidor esté guardando la copia de este local en la misma ubicación de la copia de seguridad. Usa «Cambiar la ubicación de la copia de seguridad» en Copias de seguridad solo si sabes que este servidor atiende al local.",
+        "eu-ES":
+          "Baliteke beste Waitron zerbitzari bat lokal honetako kopia segurtasun-kopien kokapen berean idazten aritzea. Erabili «Aldatu segurtasun-kopien kokapena» Segurtasun-kopiak atalean soilik ziur bazaude lokalak zerbitzari hau erabiltzen duela.",
         "gl-ES":
           "Pode que outro servidor estea a gardar a copia deste local na mesma localización das copias de seguridade. Usa «Cambia a localización das copias de seguridade», en «Copias de seguridade», só se sabes que este servidor é o que atende o local.",
         "ca-ES":
@@ -1785,6 +2110,8 @@ export const ALERT_WORDS: Readonly<
       pointer_changed: {
         en: "Another box may be writing the copy to the spare. If this box restarts, it can take over the copy from the other box.",
         es: "Puede que otro servidor esté copiando los datos al servidor de reserva. Si este servidor se reinicia, puede tomar el relevo de la copia del otro servidor.",
+        "eu-ES":
+          "Baliteke beste Waitron zerbitzari bat kopia ordezko zerbitzarian idazten aritzea. Zerbitzari hau berrabiaraziz gero, bestearen ordez har dezake kopiaren ardura.",
         "gl-ES":
           "Pode que outro servidor estea a copiar os datos ao servidor de reserva. Este servidor pode facerse cargo da copia do outro ao reiniciarse.",
         "ca-ES":
@@ -1801,6 +2128,8 @@ export const ALERT_WORDS: Readonly<
       folder_in_use: {
         en: "The continuous copy has not started because this folder in your backup location holds a copy Waitron cannot use.",
         es: "La copia continua no se ha iniciado porque esta carpeta de la ubicación de la copia de seguridad contiene una copia que Waitron no puede usar.",
+        "eu-ES":
+          "Etengabeko kopia ez da hasi. Segurtasun-kopien kokapeneko karpeta honetan Waitronek erabili ezin duen kopia bat dago.",
         "gl-ES":
           "A copia continua non se iniciou porque este cartafol da localización das copias de seguridade contén unha copia que Waitron non pode usar.",
         "ca-ES":
@@ -1812,6 +2141,8 @@ export const ALERT_WORDS: Readonly<
     otherwise: {
       en: "The continuous copy has not started because its settings could not be used safely.",
       es: "La copia continua no se ha iniciado porque no se han podido usar sus ajustes de forma segura.",
+      "eu-ES":
+        "Etengabeko kopia ez da hasi, ezin izan direlako haren ezarpenak modu seguruan erabili.",
       "gl-ES":
         "A copia continua non se iniciou porque non se puideron usar con seguridade os seus axustes.",
       "ca-ES":
@@ -1824,30 +2155,35 @@ export const ALERT_WORDS: Readonly<
       supervisor_failed: {
         en: " The copy service failed.",
         es: " Ha fallado el servicio de copia.",
+        "eu-ES": " Kopia-zerbitzuak huts egin du.",
         "gl-ES": " Fallou o servizo de copia.",
         "ca-ES": " Ha fallat el servei de còpia.",
       },
       start_failed: {
         en: " The box could not start the copy.",
         es: " El servidor no ha podido iniciar la copia.",
+        "eu-ES": " Waitron zerbitzariak ezin izan du kopia hasi.",
         "gl-ES": " O servidor non puido iniciar a copia.",
         "ca-ES": " El servidor no ha pogut iniciar la còpia.",
       },
       litestream_unavailable: {
         en: " The box could not run the copy program.",
         es: " El servidor no ha podido ejecutar el programa de copia.",
+        "eu-ES": " Waitron zerbitzariak ezin izan du kopiak egiteko programa abiarazi.",
         "gl-ES": " O servidor non puido executar o programa de copia.",
         "ca-ES": " El servidor no ha pogut executar el programa de còpia.",
       },
       reseal_required: {
         en: " The box could not prepare the recovery data.",
         es: " El servidor no ha podido preparar los datos de recuperación.",
+        "eu-ES": " Waitron zerbitzariak ezin izan ditu berreskuratzeko datuak prestatu.",
         "gl-ES": " O servidor non puido preparar os datos de recuperación.",
         "ca-ES": " El servidor no ha pogut preparar les dades de recuperació.",
       },
       no_membership: {
         en: " The box has no record linking it to this venue.",
         es: " El servidor no tiene un registro que lo vincule a este local.",
+        "eu-ES": " Waitron zerbitzariak ez du lokal honekin lotzen duen erregistrorik.",
         "gl-ES": " O servidor non ten ningún rexistro que o vincule con este local.",
         "ca-ES": " El servidor no té cap registre que el vinculi amb aquest local.",
         "ca-ES-valencia": " El servidor no té cap registre que el vincule amb este local.",
@@ -1855,23 +2191,26 @@ export const ALERT_WORDS: Readonly<
       pointer_missing: {
         en: " The box could not find or create the copy marker.",
         es: " El servidor no ha podido encontrar ni crear el marcador de la copia.",
+        "eu-ES": " Waitron zerbitzariak ezin izan du kopiaren markatzailea aurkitu edo sortu.",
         "gl-ES": " O servidor non puido atopar nin crear o marcador da copia.",
         "ca-ES": " El servidor no ha pogut trobar ni crear el marcador de la còpia.",
       },
     },
-    otherwise: { en: "", es: "", "gl-ES": "" },
+    otherwise: { en: "", es: "", "eu-ES": "", "gl-ES": "" },
   },
   spare_copy_phase: {
     words: {
       upload: {
         en: "changes wait to be sent to the spare",
         es: "hay cambios pendientes de enviar al servidor de reserva",
+        "eu-ES": "aldaketak ordezko Waitron zerbitzarira bidaltzeko zain daude",
         "gl-ES": "hai cambios pendentes de enviar ao servidor de reserva",
         "ca-ES": "hi ha canvis pendents d’enviar al servidor de reserva",
       },
       apply: {
         en: "received changes wait to be applied",
         es: "hay cambios recibidos pendientes de aplicar",
+        "eu-ES": "jasotako aldaketak aplikatzeko zain daude",
         "gl-ES": "hai cambios recibidos pendentes de aplicar",
         "ca-ES": "hi ha canvis rebuts pendents d’aplicar",
       },
@@ -1879,6 +2218,7 @@ export const ALERT_WORDS: Readonly<
     otherwise: {
       en: "the copy is pending",
       es: "la copia está pendiente",
+      "eu-ES": "kopia zain dago",
       "gl-ES": "a copia está pendente",
       "ca-ES": "la còpia està pendent",
     },
@@ -1889,54 +2229,63 @@ export const ALERT_WORDS: Readonly<
         en: "sending invoices to the tax agency",
         es: "el envío de facturas a la Agencia Tributaria",
         "ca-ES": "enviament de factures a l’Agència Tributària",
+        "eu-ES": "fakturak Zerga Agentziara bidaltzea",
         "gl-ES": "o envío de facturas á Axencia Tributaria",
       },
       "payments.reconcile": {
         en: "checking card provider records",
         es: "la comprobación de los registros del proveedor de pagos",
         "ca-ES": "comprovació dels registres del proveïdor de pagaments",
+        "eu-ES": "txartel-hornitzailearen erregistroak egiaztatzea",
         "gl-ES": "a comprobación dos rexistros do provedor de pagamentos",
       },
       "card.follow_up": {
         en: "following up card payments and refunds",
         es: "el seguimiento de pagos y devoluciones con tarjeta",
         "ca-ES": "seguiment dels pagaments i les devolucions amb targeta",
+        "eu-ES": "txartel bidezko ordainketen eta itzulketen jarraipena egitea",
         "gl-ES": "o seguimento de pagamentos e devolucións con tarxeta",
       },
       "attendance.end_of_day": {
         en: "closing staff working days",
         es: "el cierre de las jornadas del personal",
         "ca-ES": "tancament de les jornades laborals del personal",
+        "eu-ES": "langileen lanaldiak ixtea",
         "gl-ES": "o peche das xornadas do persoal",
       },
       "mail.send": {
         en: "sending emails",
         es: "el envío de correos",
         "ca-ES": "enviament de correus electrònics",
+        "eu-ES": "mezu elektronikoak bidaltzea",
         "gl-ES": "o envío de correos electrónicos",
       },
       "fiscal.certificate_reminders": {
         en: "reminders about the tax certificate",
         es: "los avisos sobre el certificado digital",
         "ca-ES": "recordatoris del certificat fiscal",
+        "eu-ES": "zerga-ziurtagiriari buruzko oroigarriak",
         "gl-ES": "os avisos sobre o certificado dixital",
       },
       "box.alert_mail": {
         en: "alert emails to managers",
         es: "los correos de aviso a los responsables",
         "ca-ES": "enviament d’avisos per correu electrònic als responsables",
+        "eu-ES": "arduradunei abisuak posta elektronikoz bidaltzea",
         "gl-ES": "os avisos por correo ás persoas responsables",
       },
       "box.name_tag": {
         en: "updating the venue name on the disk",
         es: "la actualización del nombre del local en el disco",
         "ca-ES": "actualització del nom del local al disc",
+        "eu-ES": "lokalaren izena diskoan eguneratzea",
         "gl-ES": "a actualización do nome do local no disco",
       },
       "menu.activation": {
         en: "putting scheduled menus live",
         es: "la publicación de las cartas programadas",
         "ca-ES": "activació dels menús programats",
+        "eu-ES": "programatutako kartak argitaratzea",
         "gl-ES": "a publicación das cartas programadas",
       },
       "receipt.owed": {
@@ -1944,6 +2293,7 @@ export const ALERT_WORDS: Readonly<
         es: "el reintento de los tickets que no se imprimieron",
         "ca-ES": "reintent d’impressió dels tiquets que no s’han imprès",
         "ca-ES-valencia": "reintent d’impressió dels tiquets que no s’han imprés",
+        "eu-ES": "inprimatu ez diren tiketak berriro inprimatzen saiatzea",
         "gl-ES": "os novos intentos de imprimir os tíckets que non se imprimiron",
       },
       "collection.release": {
@@ -1951,12 +2301,14 @@ export const ALERT_WORDS: Readonly<
         es: "el envío a cocina de los pedidos para recoger",
         "ca-ES": "enviament a la cuina de les comandes per recollir",
         "ca-ES-valencia": "enviament a la cuina de les comandes per a arreplegar",
+        "eu-ES": "jasotzeko eskaerak sukaldera bidaltzea",
         "gl-ES": "o envío á cociña dos pedidos para recoller",
       },
       "bills.close_of_day": {
         en: "issuing the receipts of bills left open at the end of the business day",
         es: "la emisión de los tickets de las cuentas abiertas al terminar el día de trabajo",
         "ca-ES": "emissió dels tiquets dels comptes que han quedat oberts en tancar la jornada",
+        "eu-ES": "lanegunaren amaieran irekita geratu diren kontuen tiketak jaulkitzea",
         "gl-ES": "a emisión dos tíckets das contas abertas ao pechar a xornada",
       },
       "fiscal.refused_corrections": {
@@ -1964,102 +2316,119 @@ export const ALERT_WORDS: Readonly<
         es: "la nueva emisión de las rectificaciones que la AEAT rechazó por tener una fecha futura",
         "ca-ES":
           "nova emissió de les rectificacions que l’AEAT ha rebutjat perquè tenien una data futura",
+        "eu-ES": "AEATk etorkizuneko data izateagatik baztertutako zuzenketak berriz jaulkitzea",
         "gl-ES": "a nova emisión das rectificacións que a AEAT rexeitou por teren unha data futura",
       },
       "fiscal.tamper_watch": {
         en: "checking the invoice record's protections",
         es: "la comprobación de las protecciones del registro de facturas",
         "ca-ES": "comprovació de les proteccions del registre de facturació",
+        "eu-ES": "fakturazio-erregistroaren babesak egiaztatzea",
         "gl-ES": "a comprobación das proteccións dos rexistros de facturación",
       },
       "clock.watch": {
         en: "checking the box's clock",
         es: "la comprobación del reloj del servidor",
         "ca-ES": "comprovació del rellotge del servidor",
+        "eu-ES": "Waitron zerbitzariaren erlojua egiaztatzea",
         "gl-ES": "a comprobación do reloxo do servidor",
       },
       "storage.free_space": {
         en: "checking disk space",
         es: "la comprobación del espacio en disco",
         "ca-ES": "comprovació de l’espai al disc",
+        "eu-ES": "diskoko lekua egiaztatzea",
         "gl-ES": "a comprobación do espazo no disco",
       },
       "backups.scheduled": {
         en: "scheduled backups",
         es: "las copias de seguridad programadas",
         "ca-ES": "còpies de seguretat programades",
+        "eu-ES": "segurtasun-kopia programatuak",
         "gl-ES": "as copias de seguridade programadas",
       },
       "backups.download": {
         en: "preparing a backup to download",
         es: "la preparación de una copia de seguridad para descargar",
         "ca-ES": "preparació d’una còpia de seguretat per descarregar",
+        "eu-ES": "deskargatzeko segurtasun-kopia prestatzea",
         "gl-ES": "a preparación dunha copia de seguridade para descargar",
       },
       "backups.sealed_state": {
         en: "saving the box's locked keys with its data",
         es: "el guardado de las claves cifradas del servidor con sus datos",
         "ca-ES": "còpia xifrada de les claus del servidor amb les dades",
+        "eu-ES": "Waitron zerbitzariaren gako babestuak datuekin gordetzea",
         "gl-ES": "o gardado das chaves cifradas do servidor xunto cos seus datos",
       },
       "spare.disk_slot": {
         en: "updating the spare box's disk recovery key",
         es: "la actualización de la clave de recuperación del disco del servidor de reserva",
         "ca-ES": "actualització de la clau de recuperació del disc del servidor de reserva",
+        "eu-ES": "ordezko Waitron zerbitzariaren diskoa berreskuratzeko gakoa eguneratzea",
         "gl-ES": "a actualización da chave de recuperación do disco do servidor de reserva",
       },
       stream: {
         en: "the continuous copy",
         es: "la copia continua",
         "ca-ES": "còpia contínua",
+        "eu-ES": "etengabeko kopia",
         "gl-ES": "a copia continua",
       },
       "cloud.connection": {
         en: "the connection to Waitron Cloud",
         es: "la conexión con Waitron Cloud",
         "ca-ES": "connexió a Waitron Cloud",
+        "eu-ES": "Waitron Clouderekiko konexioa",
         "gl-ES": "a conexión con Waitron Cloud",
       },
       housekeeping: {
         en: "the daily tidy-up",
         es: "la limpieza diaria",
         "ca-ES": "neteja diària",
+        "eu-ES": "eguneroko garbiketa",
         "gl-ES": "a limpeza diaria",
       },
       "cloud.error_reports": {
         en: "sending automatic error reports",
         es: "el envío de informes automáticos de errores",
         "ca-ES": "enviament automàtic d’informes d’errors",
+        "eu-ES": "errore-txosten automatikoak bidaltzea",
         "gl-ES": "o envío automático de informes de erros",
       },
       "cloud.problem_reports": {
         en: "sending problem reports",
         es: "el envío de informes de problemas",
         "ca-ES": "enviament d’informes de problemes",
+        "eu-ES": "arazoen txostenak bidaltzea",
         "gl-ES": "o envío de informes de problemas",
       },
       "cloud.suggestions": {
         en: "translation suggestions from Waitron Cloud",
         es: "las sugerencias de traducción de Waitron Cloud",
         "ca-ES": "suggeriments de traducció de Waitron Cloud",
+        "eu-ES": "Waitron Clouden itzulpen-iradokizunak",
         "gl-ES": "as suxestións de tradución de Waitron Cloud",
       },
       "demo.printer": {
         en: "the practice printer",
         es: "la impresora de prácticas",
         "ca-ES": "impressora de pràctiques",
+        "eu-ES": "praktiketako inprimagailua",
         "gl-ES": "a impresora de prácticas",
       },
       "fiscal.reconciliation": {
         en: "checking what the tax agency holds",
         es: "la comprobación de lo que tiene la Agencia Tributaria",
         "ca-ES": "comprovació dels registres que té l’Agència Tributària",
+        "eu-ES": "Zerga Agentziak zer datu dituen egiaztatzea",
         "gl-ES": "a comprobación dos rexistros da Axencia Tributaria",
       },
       "tax_office.month_zip": {
         en: "preparing invoice downloads",
         es: "la preparación de descargas de facturas",
         "ca-ES": "preparació de les descàrregues de factures",
+        "eu-ES": "fakturen deskargak prestatzea",
         "gl-ES": "a preparación de descargas de facturas",
       },
       "customer.search": {
@@ -2067,6 +2436,7 @@ export const ALERT_WORDS: Readonly<
         es: "la preparación de la búsqueda de clientes",
         "ca-ES": "preparació de la cerca de clients",
         "ca-ES-valencia": "preparació de la busca de clients",
+        "eu-ES": "bezeroen bilaketa prestatzea",
         "gl-ES": "a preparación da busca de clientes",
       },
     },
@@ -2074,17 +2444,24 @@ export const ALERT_WORDS: Readonly<
       en: "one of its background tasks",
       es: "una de sus tareas de fondo",
       "ca-ES": "nom no disponible",
+      "eu-ES": "atzeko planoko zeregin bat",
       "gl-ES": "unha das tarefas que se executan en segundo plano",
     },
   },
   card_provider: {
     words: {
-      stripe: { en: "Stripe", es: "Stripe", "gl-ES": "Stripe" },
-      sumup: { en: "SumUp", es: "SumUp", "gl-ES": "SumUp" },
+      stripe: {
+        en: "Stripe",
+        es: "Stripe",
+        "eu-ES": "Stripe",
+        "gl-ES": "Stripe",
+      },
+      sumup: { en: "SumUp", es: "SumUp", "eu-ES": "SumUp", "gl-ES": "SumUp" },
     },
     otherwise: {
       en: "Card provider",
       es: "Proveedor de pagos",
+      "eu-ES": "Txartel-hornitzailea",
       "gl-ES": "Provedor de pagamentos",
       "ca-ES": "Proveïdor de pagaments",
     },
@@ -2098,30 +2475,35 @@ export const ALERT_WORDS: Readonly<
         en: "It is out of paper: load paper.",
         es: "No tiene papel: carga papel.",
         "ca-ES": "S’ha acabat el paper. Posa-n’hi.",
+        "eu-ES": "Papera agortu da. Jarri papera.",
         "gl-ES": "Quedou sen papel. Carga papel.",
       },
       paper_jam: {
         en: "Paper is jammed in it: clear the jam.",
         es: "Tiene un atasco de papel: retira el papel atascado.",
         "ca-ES": "S’hi ha encallat paper. Retira’l.",
+        "eu-ES": "Papera trabatu da. Kendu trabatutako papera.",
         "gl-ES": "Ten papel atrancado. Retira ese papel.",
       },
       cover_open: {
         en: "A cover or door is open: close it.",
         es: "Tiene una tapa o una puerta abierta: ciérrala.",
         "ca-ES": "Hi ha una tapa o una porta oberta. Tanca-la.",
+        "eu-ES": "Estalki edo ate bat irekita dago. Itxi.",
         "gl-ES": "Ten unha tapa ou unha porta aberta. Péchaa.",
       },
       tray_missing: {
         en: "A paper tray is missing: put it back.",
         es: "Le falta una bandeja de papel: vuelve a colocarla.",
         "ca-ES": "Falta una safata de paper. Torna-la a posar.",
+        "eu-ES": "Paper-erretilu bat falta da. Jarri berriro.",
         "gl-ES": "Falta unha bandexa de papel. Volve colocala.",
       },
       ink_or_toner_out: {
         en: "It is out of ink or toner: replace the cartridge.",
         es: "Se ha quedado sin tinta o sin tóner: cambia el cartucho.",
         "ca-ES": "S’ha acabat la tinta o el tòner. Canvia el cartutx.",
+        "eu-ES": "Tinta edo tonerra agortu da. Aldatu kartutxoa.",
         "gl-ES": "Quedou sen tinta ou tóner. Cambia o cartucho.",
       },
       output_full: {
@@ -2129,6 +2511,7 @@ export const ALERT_WORDS: Readonly<
         es: "Su bandeja de salida está llena o no está puesta: vacíala o vuelve a colocarla.",
         "ca-ES": "La safata de sortida és plena o no hi és. Buida-la o torna-la a posar.",
         "ca-ES-valencia": "La safata d’eixida està plena o no hi és. Buida-la o torna-la a posar.",
+        "eu-ES": "Irteerako erretilua beteta dago edo falta da. Hustu edo jarri berriro.",
         "gl-ES": "A bandexa de saída está chea ou falta. Baléiraa ou volve colocala.",
       },
       paused: {
@@ -2136,6 +2519,7 @@ export const ALERT_WORDS: Readonly<
         es: "Está en pausa: reanúdala en la propia impresora.",
         "ca-ES": "Està en pausa. Reprèn la impressió a la mateixa impressora.",
         "ca-ES-valencia": "Està en pausa. Reprén la impressió en la mateixa impressora.",
+        "eu-ES": "Pausatuta dago. Berrekin inprimagailuan bertan.",
         "gl-ES": "Está en pausa. Retómaa na propia impresora.",
       },
       stopped: {
@@ -2143,6 +2527,7 @@ export const ALERT_WORDS: Readonly<
         es: "Se ha detenido: revisa qué necesita la impresora.",
         "ca-ES": "S’ha aturat. Mira què indica la impressora.",
         "ca-ES-valencia": "S’ha parat. Mira què indica la impressora.",
+        "eu-ES": "Geldituta dago. Begiratu inprimagailuan zer behar duen.",
         "gl-ES": "Detívose. Comproba que precisa na propia impresora.",
       },
     },
@@ -2150,6 +2535,7 @@ export const ALERT_WORDS: Readonly<
       en: "It is waiting for something: check the printer for what it needs.",
       es: "Está esperando algo: revisa qué necesita la impresora.",
       "ca-ES": "Està en espera. Mira què indica la impressora.",
+      "eu-ES": "Zain dago. Begiratu inprimagailuan zer behar duen.",
       "gl-ES": "Está en espera. Comproba que precisa na propia impresora.",
     },
   },
@@ -2158,6 +2544,7 @@ export const ALERT_WORDS: Readonly<
       primary: {
         en: "to the folder on this box",
         es: "en la carpeta de este servidor",
+        "eu-ES": "zerbitzari honetako karpetara",
         "gl-ES": "no cartafol neste servidor",
         "ca-ES": "a la carpeta d’aquest servidor",
         "ca-ES-valencia": "a la carpeta d’este servidor",
@@ -2165,12 +2552,14 @@ export const ALERT_WORDS: Readonly<
       bucket: {
         en: "to off-box storage",
         es: "en el almacenamiento fuera del servidor",
+        "eu-ES": "zerbitzaritik kanpoko biltegira",
         "gl-ES": "no almacenamento fóra do servidor",
         "ca-ES": "a l’emmagatzematge fora del servidor",
       },
       cloud: {
         en: "to Waitron Cloud",
         es: "en Waitron Cloud",
+        "eu-ES": "Waitron Cloudera",
         "gl-ES": "en Waitron Cloud",
         "ca-ES": "a Waitron Cloud",
       },
@@ -2178,6 +2567,7 @@ export const ALERT_WORDS: Readonly<
     otherwise: {
       en: "to another destination",
       es: "en otro destino",
+      "eu-ES": "beste helmuga batera",
       "gl-ES": "noutro destino",
       "ca-ES": "a una altra destinació",
     },
@@ -2187,6 +2577,8 @@ export const ALERT_WORDS: Readonly<
       "recovery.state_incomplete": {
         en: "Some of the box's own files that every backup must include are missing. This is a fault in Waitron or this box's disk, or a program other than Waitron removed them.",
         es: "Faltan algunos archivos propios del servidor que toda copia debe incluir. Es un fallo de Waitron o del disco de este servidor, o un programa que no es Waitron los ha quitado.",
+        "eu-ES":
+          "Segurtasun-kopia guztietan sartu beharreko Waitron zerbitzariaren fitxategi batzuk falta dira. Akatsa Waitronen edo zerbitzariaren diskoan dago, edo beste programa batek ezabatu ditu.",
         "gl-ES":
           "Faltan ficheiros do servidor que deben incluírse en todas as copias de seguridade. É un fallo de Waitron ou do disco deste servidor, ou ben os eliminou outro programa.",
         "ca-ES":
@@ -2198,6 +2590,8 @@ export const ALERT_WORDS: Readonly<
     otherwise: {
       en: "Waitron tries again at the next scheduled backup. If this message stays, this is a fault in Waitron or this box.",
       es: "Waitron lo vuelve a intentar en la próxima copia programada. Si el mensaje sigue, es un fallo de Waitron o de este servidor.",
+      "eu-ES":
+        "Waitron hurrengo segurtasun-kopia programatuan saiatuko da berriro. Mezuak hor jarraitzen badu, akatsa Waitronen edo Waitron zerbitzari honetan dago.",
       "gl-ES":
         "Waitron volve tentalo na próxima copia programada. Se o aviso continúa, é un fallo de Waitron ou deste servidor.",
       "ca-ES":
@@ -2211,6 +2605,7 @@ export const ALERT_WORDS: Readonly<
       "storage.disk_full": {
         en: "The box's disk is full.",
         es: "El disco del servidor está lleno.",
+        "eu-ES": "Waitron zerbitzariaren diskoa beteta dago.",
         "gl-ES": "O disco do servidor está cheo.",
         "ca-ES": "El disc del servidor és ple.",
         "ca-ES-valencia": "El disc del servidor està ple.",
@@ -2218,6 +2613,8 @@ export const ALERT_WORDS: Readonly<
       "recovery.state_incomplete": {
         en: "Sales continue. Some of the box's own files that the copy must include are missing. This is a fault in Waitron or this box's disk, or a program other than Waitron removed them.",
         es: "Las ventas continúan. Faltan algunos archivos propios del servidor que la copia debe incluir. Es un fallo de Waitron o del disco de este servidor, o un programa que no es Waitron los ha quitado.",
+        "eu-ES":
+          "Salmentek aurrera jarraitzen dute. Kopian sartu beharreko Waitron zerbitzariaren fitxategi batzuk falta dira. Akatsa Waitronen edo zerbitzariaren diskoan dago, edo beste programa batek ezabatu ditu.",
         "gl-ES":
           "As vendas continúan. Faltan ficheiros do servidor que deben incluírse na copia. É un fallo de Waitron ou do disco deste servidor, ou ben os eliminou outro programa.",
         "ca-ES":
@@ -2229,6 +2626,7 @@ export const ALERT_WORDS: Readonly<
     otherwise: {
       en: "Sales continue. Each start tries again.",
       es: "Las ventas continúan. Cada arranque lo vuelve a intentar.",
+      "eu-ES": "Salmentek aurrera jarraitzen dute. Abiatzen den bakoitzean saiatuko da berriro.",
       "gl-ES": "As vendas continúan. O servidor volve tentalo cada vez que arranca.",
       "ca-ES": "Les vendes continuen. El servidor ho torna a provar cada cop que s’engega.",
       "ca-ES-valencia":
@@ -2242,6 +2640,8 @@ export const ALERT_WORDS: Readonly<
       off: {
         en: "The box's time service is switched off, so nothing keeps its clock right.",
         es: "El servicio de hora del servidor está desactivado, así que nada mantiene su reloj en hora.",
+        "eu-ES":
+          "Waitron zerbitzariaren ordu-zerbitzua desaktibatuta dago eta ezerk ez du erlojua orduan mantentzen.",
         "gl-ES": "O servizo de hora do servidor está desactivado. Nada mantén o reloxo en hora.",
         "ca-ES": "El servei d’hora del servidor està desactivat. Res no manté el rellotge en hora.",
         "ca-ES-valencia":
@@ -2250,6 +2650,8 @@ export const ALERT_WORDS: Readonly<
       stopped: {
         en: "The box's time service is on but not running, so nothing keeps its clock right.",
         es: "El servicio de hora del servidor está activado pero no funciona, así que nada mantiene su reloj en hora.",
+        "eu-ES":
+          "Waitron zerbitzariaren ordu-zerbitzua aktibatuta dago, baina ez dabil eta ezerk ez du erlojua orduan mantentzen.",
         "gl-ES":
           "O servizo de hora do servidor está activado, pero non funciona. Nada mantén o reloxo en hora.",
         "ca-ES":
@@ -2260,6 +2662,8 @@ export const ALERT_WORDS: Readonly<
       unsynchronised: {
         en: "The box's time service has not reached a time server, so its clock may drift.",
         es: "El servicio de hora del servidor no ha contactado con ningún servidor de hora, así que su reloj puede desviarse.",
+        "eu-ES":
+          "Waitron zerbitzariaren ordu-zerbitzua ez da ordu-zerbitzari batekin konektatu eta baliteke erlojua aurreratzea edo atzeratzea.",
         "gl-ES":
           "O servizo de hora non contactou con ningún servidor de hora. O reloxo pode desaxustarse.",
         "ca-ES":
@@ -2270,6 +2674,8 @@ export const ALERT_WORDS: Readonly<
       unreachable: {
         en: "This box cannot see or control its time service: the part of the box that does that is not answering. If the box can reach the internet, its time service may still keep the clock right by itself.",
         es: "Este servidor no puede ver ni controlar su servicio de hora: la parte del servidor que lo hace no responde. Si el servidor tiene conexión a internet, puede que su servicio de hora aún mantenga el reloj en hora por sí solo.",
+        "eu-ES":
+          "Waitron zerbitzari honek ezin du ordu-zerbitzua ikusi edo kontrolatu, horretaz arduratzen den osagaiak ez duelako erantzuten. Interneteko konexioa badu, baliteke ordu-zerbitzuak erlojua bere kabuz orduan mantentzea.",
         "gl-ES":
           "Este servidor non pode consultar nin controlar o servizo de hora porque o compoñente que o fai non responde. Se ten conexión a internet, é posible que o servizo aínda manteña o reloxo en hora por si só.",
         "ca-ES":
@@ -2281,6 +2687,7 @@ export const ALERT_WORDS: Readonly<
     otherwise: {
       en: "The box's clock is not being kept right.",
       es: "El reloj del servidor no se mantiene en hora.",
+      "eu-ES": "Waitron zerbitzariaren erlojua ez da orduan mantentzen ari.",
       "gl-ES": "O reloxo do servidor non se mantén en hora.",
       "ca-ES": "El rellotge del servidor no es manté en hora.",
     },
@@ -2290,6 +2697,8 @@ export const ALERT_WORDS: Readonly<
       clock_jumped: {
         en: "The box's clock jumped and it cannot check the time over the internet, so it is not taking payments. It is waiting for tills or handhelds to connect and agree with its time ({agreed} of 2 so far), and confirms by itself once two do or once its time service reaches a time server over the internet.",
         es: "El reloj del servidor ha saltado y no puede comprobar la hora por internet, así que no acepta cobros. Está esperando a que se conecten cajas o terminales y coincidan con su hora ({agreed} de 2 por ahora), y la confirma por sí solo en cuanto lo hacen dos o en cuanto su servicio de hora contacta con un servidor de hora por internet.",
+        "eu-ES":
+          "Waitron zerbitzariaren erlojuak jauzi egin du eta ezin du ordua Internet bidez egiaztatu. Ez du ordainketarik onartzen. Terminalak edo eskuko gailuak konektatu eta haien ordua berearekin bat etorri zain dago (oraingoz {agreed}/2). Bi bat datozenean edo ordu-zerbitzua Interneteko ordu-zerbitzari batera konektatzen denean, bere kabuz berretsiko du ordua.",
         "gl-ES":
           "O reloxo do servidor cambiou de golpe e non se pode comprobar a hora por internet. Os cobramentos están en pausa. O servidor agarda a que se conecten dispositivos que coincidan coa súa hora ({agreed} de 2 polo de agora). Confirmará a hora por si só en canto coincidan dous ou en canto o seu servizo de hora contacte cun servidor de hora por internet.",
         "ca-ES":
@@ -2300,6 +2709,8 @@ export const ALERT_WORDS: Readonly<
       future_date_refused: {
         en: "The tax agency refused a sale dated {refusedOn:date} because that date was in the future when it was sent, so the box has stopped taking payments until its time is checked.",
         es: "Hacienda rechazó una venta con fecha {refusedOn:date} porque esa fecha era futura cuando se envió, así que el servidor ha dejado de aceptar cobros hasta que se compruebe su hora.",
+        "eu-ES":
+          "Zerga Agentziak salmenta bat baztertu du, bidali zenean etorkizuneko data zuelako ({refusedOn:date}). Waitron zerbitzariak ez du ordainketarik onartuko ordua egiaztatu arte.",
         "gl-ES":
           "A Axencia Tributaria rexeitou unha venda con data do {refusedOn:date} porque esa data aínda non chegara no momento do envío. Os cobramentos están en pausa ata que se comprobe a hora do servidor.",
         "ca-ES":
@@ -2310,6 +2721,8 @@ export const ALERT_WORDS: Readonly<
       identity_change: {
         en: "This version of Waitron has a new software producer, so the box opens a new fiscal installation, with new invoice numbers, as soon as its time is confirmed. Until then it is not taking payments. It confirms by itself once its time service reaches a time server over the internet; tills and handhelds agreeing with its time are not enough for this.",
         es: "Esta versión de Waitron tiene un productor del software nuevo, así que el servidor abre una nueva instalación fiscal, con una numeración de facturas nueva, en cuanto se confirme su hora. Hasta entonces no acepta cobros. La confirma por sí solo en cuanto su servicio de hora contacta con un servidor de hora por internet; para esto no basta con que las cajas o terminales coincidan con su hora.",
+        "eu-ES":
+          "Waitronen bertsio honek beste software-ekoizle bat du. Ordua berretsi bezain laster, Waitron zerbitzariak zerga-instalazio berria irekiko du fakturen zenbaketa berriarekin. Ordura arte ez du ordainketarik onartuko. Ordu-zerbitzua Interneteko ordu-zerbitzari batera konektatzean bere kabuz berretsiko du ordua. Ez da nahikoa terminalen eta eskuko gailuen ordua bat etortzea.",
         "gl-ES":
           "Cambiou o produtor do programa nesta versión de Waitron. O servidor abrirá unha nova instalación fiscal cunha numeración de facturas nova en canto se confirme a súa hora. Os cobramentos están en pausa mentres tanto. O servidor confirmará a hora por si só en canto o seu servizo de hora contacte cun servidor de hora por internet. Que coincidan as horas dos dispositivos non abonda.",
         "ca-ES":
@@ -2321,6 +2734,8 @@ export const ALERT_WORDS: Readonly<
     otherwise: {
       en: "The box has not confirmed its time since it started, so it is not taking payments. It is waiting for tills or handhelds to connect and agree with its time ({agreed} of 2 so far), and confirms by itself once two do or once its time service reaches a time server over the internet.",
       es: "El servidor no ha confirmado su hora desde que arrancó, así que no acepta cobros. Está esperando a que se conecten cajas o terminales y coincidan con su hora ({agreed} de 2 por ahora), y la confirma por sí solo en cuanto lo hacen dos o en cuanto su servicio de hora contacta con un servidor de hora por internet.",
+      "eu-ES":
+        "Waitron zerbitzariak ez du ordua berretsi abiatu denetik eta ez du ordainketarik onartzen. Terminalak edo eskuko gailuak konektatu eta haien ordua berearekin bat etorri zain dago (oraingoz {agreed}/2). Bi bat datozenean edo ordu-zerbitzua Interneteko ordu-zerbitzari batera konektatzen denean, bere kabuz berretsiko du ordua.",
       "gl-ES":
         "O servidor aínda non confirmou a súa hora desde que arrancou. Os cobramentos están en pausa. O servidor agarda a que se conecten dispositivos que coincidan coa súa hora ({agreed} de 2 polo de agora). Confirmará a hora por si só en canto coincidan dous ou en canto o seu servizo de hora contacte cun servidor de hora por internet.",
       "ca-ES":
@@ -2338,6 +2753,8 @@ export const ALERT_WORDS: Readonly<
     otherwise: {
       en: "It cannot see its internet time, because the part of the box that reads it is not answering, so it waits like this at every start, and its clock cannot be corrected from Waitron until that part answers.",
       es: "No puede ver su hora de internet porque la parte del servidor que la lee no responde, así que espera así en cada arranque, y su reloj no se puede corregir desde Waitron hasta que esa parte responda.",
+      "eu-ES":
+        "Interneteko ordua irakurtzen duen osagaiak ez du erantzuten. Waitron zerbitzariak ezin du ordu hori ikusi eta abiatzen den bakoitzean horrela geratzen da zain. Osagaiak erantzun arte ezin da erlojua Waitronetik doitu.",
       "gl-ES":
         "O servidor non pode consultar a hora de internet porque o compoñente que a le non responde. Por iso agarda así cada vez que arranca. Waitron non pode poñer en hora o reloxo ata que ese compoñente responda.",
       "ca-ES":
@@ -2351,31 +2768,46 @@ export const ALERT_WORDS: Readonly<
       production: {
         en: "production",
         es: "producción",
+        "eu-ES": "produkzioa",
         "gl-ES": "produción",
         "ca-ES": "producció",
       },
       preproduction: {
         en: "preproduction",
         es: "preproducción",
+        "eu-ES": "aurreprodukzioa",
         "gl-ES": "preprodución",
         "ca-ES": "preproducció",
       },
     },
-    otherwise: { en: "—", es: "—", "gl-ES": "—", "ca-ES": "—" },
+    otherwise: { en: "—", es: "—", "eu-ES": "—", "gl-ES": "—", "ca-ES": "—" },
   },
   // `clock.corrected`'s direction; the reloj (masculine) is what moved, in Spanish.
   clock_step_direction: {
     words: {
-      forward: { en: "moved forward", es: "adelantado", "gl-ES": "adiantado", "ca-ES": "avançat" },
+      forward: {
+        en: "moved forward",
+        es: "adelantado",
+        "eu-ES": "aurrera",
+        "gl-ES": "adiantado",
+        "ca-ES": "avançat",
+      },
       back: {
         en: "moved back",
         es: "atrasado",
+        "eu-ES": "atzera",
         "gl-ES": "atrasado",
         "ca-ES": "endarrerit",
         "ca-ES-valencia": "retardat",
       },
     },
-    otherwise: { en: "moved", es: "cambiado", "gl-ES": "axustado", "ca-ES": "ajustat" },
+    otherwise: {
+      en: "moved",
+      es: "cambiado",
+      "eu-ES": "noranzko ezezaguna",
+      "gl-ES": "axustado",
+      "ca-ES": "ajustat",
+    },
   },
 };
 
@@ -2384,6 +2816,7 @@ export const OVERPAID_RECEIPTS = {
   es: "Sus tickets se emitieron al cerrar el día.",
   "ca-ES": "Els tiquets es van emetre en tancar la jornada.",
   "ca-ES-valencia": "Els tiquets es van emetre en tancar la jornada.",
+  "eu-ES": "Eguna ixtean jaulki ziren haien tiketak.",
   "gl-ES": "Os tíckets emitíronse ao pechar a xornada.",
   one: {
     param: "count",
@@ -2391,6 +2824,7 @@ export const OVERPAID_RECEIPTS = {
     es: "Su ticket se emitió al cerrar el día.",
     "ca-ES": "El tiquet es va emetre en tancar la jornada.",
     "ca-ES-valencia": "El tiquet es va emetre en tancar la jornada.",
+    "eu-ES": "Eguna ixtean jaulki zen haren tiketa.",
     "gl-ES": "O tícket emitiuse ao pechar a xornada.",
   },
 };
@@ -2400,6 +2834,7 @@ export const SETTLE_OVERPAID = {
   es: "Resuélvelas en Buscar cuenta en una caja.",
   "ca-ES": "Resol-los a «Cerca un compte» en una caixa.",
   "ca-ES-valencia": "Resol-los a «Busca un compte» en una caixa.",
+  "eu-ES": "Kitatu terminal bateko «Bilatu kontu edo tiket bat» atalean.",
   "gl-ES": "Resólveas en «Busca unha conta» nun punto de venda.",
   one: {
     param: "count",
@@ -2407,6 +2842,7 @@ export const SETTLE_OVERPAID = {
     es: "Resuélvela en Buscar cuenta en una caja.",
     "ca-ES": "Resol-lo a «Cerca un compte» en una caixa.",
     "ca-ES-valencia": "Resol-lo a «Busca un compte» en una caixa.",
+    "eu-ES": "Kitatu terminal bateko «Bilatu kontu edo tiket bat» atalean.",
     "gl-ES": "Resólvea en «Busca unha conta» nun punto de venda.",
   },
 };

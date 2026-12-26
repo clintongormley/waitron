@@ -21,6 +21,27 @@ const ca = {
   "servers.self_reset_confirm": "Escriu «{word}» per confirmar-ho",
 } as const;
 export const RESET_BOX = {
+  eu: {
+    "servers.self_reset_environment":
+      "Hemen erakustaldi edo prestaketa moduko Waitron zerbitzariak soilik berrezar daitezke.",
+    "servers.self_reset_local": "Ezin da Waitron zerbitzaria helbide honetatik berrezarri.",
+    "servers.self_reset_joined":
+      "Ezin da Waitron zerbitzari hau hemen berrezarri beste zerbitzari batekin bat egin zuelako.",
+    "servers.self_reset_other_boxes":
+      "Ezin da Waitron zerbitzari hau berrezarri oraingo eginkizuna duen bitartean edo beste zerbitzari batzuei lotuta dagoen bitartean.",
+    "servers.self_reset_wait":
+      "Waitron zerbitzaria berrabiarazten ari da. Prest dagoenean hasierako konfigurazioa irekiko da.",
+    "servers.self_reset_open": "Ireki hasierako konfigurazioa",
+    "servers.self_reset_timeout": "Waitron zerbitzaria espero baino gehiago luzatzen ari da.",
+    "servers.handover_stop": "Gelditu",
+    "servers.self_reset": "Berrezarri Waitron zerbitzari hau",
+    "servers.self_reset_loss":
+      "Lokalaren datuak, tokiko segurtasun-kopiak eta Waitron Cloud-erako konexioa ezabatuko dira.",
+    "servers.self_reset_keeps":
+      "Waitron zerbitzariak ziurtagiria gordeko du. Berrabiarazi eta hasierako konfigurazioa irekiko du.",
+    "servers.self_reset_word": "berrezarri",
+    "servers.self_reset_confirm": "Idatzi «{word}» berresteko",
+  },
   ca,
   en: {
     "servers.self_reset_environment": "Only Demo or Preparation boxes can be reset here.",

@@ -19,6 +19,7 @@ export const GENERIC_ALERT = {
   "ca-ES": "Alguna cosa requereix atenció",
   "ca-ES-valencia": "Alguna cosa requerix atenció",
   "gl-ES": "Algo precisa atención",
+  "eu-ES": "Zerbaitek arreta behar du",
 };
 
 export const TABLE_NO_MATCHES = {

@@ -1514,12 +1514,20 @@ describe("the box's clock was stepped", () => {
     }
   });
 
+  it("distinguishes both directions of the Basque clock adjustment", () => {
+    expect(alertMessage("clock.corrected", base, "eu-ES")).toContain("Aldaketa: aurrera");
+    expect(alertMessage("clock.corrected", { ...base, direction: "back" }, "eu-ES")).toContain(
+      "Aldaketa: atzera",
+    );
+  });
+
   it("words a direction it does not know neutrally", () => {
     expect(ALERT_WORDS["clock_step_direction"]!.otherwise).toEqual({
       en: "moved",
       es: "cambiado",
       "ca-ES": "ajustat",
       "gl-ES": "axustado",
+      "eu-ES": "noranzko ezezaguna",
     });
     expect(both({ ...base, direction: "sideways" }).english).toContain(
       ": moved 2 days and 3 hours (before:",
@@ -2374,15 +2382,16 @@ describe.each(["ca-ES", "ca-ES-valencia"] as const)("filing and handover in %s",
   });
 });
 
-it("names the till search in Galician refund and print alerts", () => {
+it.each([
+  ["gl-ES", "«Busca unha conta»"],
+  ["eu-ES", "«Bilatu kontu edo tiket bat»"],
+])("names the till search in %s refund and print alerts", (locale, label) => {
   for (const code of ["invoice_correction.unfinished", "invoice_correction.filing_refused"]) {
-    expect(alertMessage(code, { moneyBack: "24.20" }, "gl-ES")).toContain("«Busca unha conta»");
+    expect(alertMessage(code, { moneyBack: "24.20" }, locale)).toContain(label);
   }
   for (const kind of ["corrective", "replacement", "cancellation"]) {
     const params = { invoice: "R1A/3", printer: "Office", hold: "paper_out", [kind]: true };
-    expect(alertMessage("invoice_delivery.queued_behind_hold", params, "gl-ES")).toContain(
-      "«Busca unha conta»",
-    );
+    expect(alertMessage("invoice_delivery.queued_behind_hold", params, locale)).toContain(label);
   }
 });
 
@@ -2534,4 +2543,30 @@ it.each([
       locale,
     ).replaceAll("\u00a0", " "),
   ).toBe(sentence);
+});
+
+it("shows a Basque fallback for an unknown alert", () => {
+  expect(alertMessage("test.unknown_alert", {}, "eu-ES")).toBe("Zerbaitek arreta behar du");
+});
+
+it("formats the archive date in a Basque backup alert", () => {
+  const day = "2026-10-25";
+  const words = alertMessage("backup.archives_deleted", { count: 1, date: day }, "eu-ES");
+  expect(words).toContain(formatAbsoluteDate(day, "eu-ES"));
+});
+
+it("names the Basque backup location control in the refusal", () => {
+  const message = alertMessage("backup.stream_refused", { reason: "pointer_changed" }, "eu-ES");
+  expect(message).toContain(t("stream.change", "eu-ES"));
+  expect(message).toContain(t("nav.backup", "eu-ES"));
+});
+
+it("names the same missing tax address as the Basque till", () => {
+  expect(alertMessage("fiscal.taxpayer_domicile_missing", {}, "eu-ES")).toContain("zerga-helbidea");
+});
+
+it("starts the Basque overdue backup sentence before the destination", () => {
+  expect(alertMessage("backup.destination_overdue", { destination: "primary" }, "eu-ES")).toBe(
+    "Atzeratuta daude zerbitzari honetako karpetara bidaltzeko segurtasun-kopiak.",
+  );
 });

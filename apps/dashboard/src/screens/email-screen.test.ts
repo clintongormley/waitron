@@ -81,13 +81,16 @@ describe("email-screen", () => {
     setLocale("es");
     await vi.waitFor(() => expect(el.shadowRoot!.querySelector("h1")!.textContent).toBe("Correo"));
   });
-  it("shows the Galician Email heading and Cloud delivery explanation", async () => {
-    const words: Partial<Record<StringKey, string>> = regionalDashboardCatalogues["gl-ES"];
-    setLocale("gl-ES");
-    const { el } = await mount({ mode: "cloud", count: 0, messages: [] });
-    expect(q(el, "h1")?.textContent?.trim()).toBe(words["nav.email"]);
-    expect(q(el, "[data-test=cloud]")?.textContent?.trim()).toBe(words["email.cloud"]);
-  });
+  it.each(["gl-ES", "eu-ES"] as const)(
+    "shows the %s Email heading and Cloud delivery explanation",
+    async (locale) => {
+      const words: Partial<Record<StringKey, string>> = regionalDashboardCatalogues[locale];
+      setLocale(locale);
+      const { el } = await mount({ mode: "cloud", count: 0, messages: [] });
+      expect(q(el, "h1")?.textContent?.trim()).toBe(words["nav.email"]);
+      expect(q(el, "[data-test=cloud]")?.textContent?.trim()).toBe(words["email.cloud"]);
+    },
+  );
   it("shows delivery-failure loading shapes only until the box says there is no feed", async () => {
     const client = api({ mode: "smtp", count: 0, messages: [] });
     let answer!: (value: null) => void;

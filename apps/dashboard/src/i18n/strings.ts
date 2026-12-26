@@ -79,15 +79,25 @@ import { basqueDevices } from "./strings/devices-eu.js";
 import { galicianDevices } from "./strings/devices-gl.js";
 import { galicianPrinters } from "./strings/printers-gl.js";
 import { galicianServers } from "./strings/servers-gl.js";
+import { basqueServers } from "./strings/servers-eu.js";
 import { galicianBoxStatus } from "./strings/box-status-gl.js";
+import { basqueBoxStatus } from "./strings/box-status-eu.js";
 import { galicianAlerts } from "./strings/alerts-gl.js";
+import { basqueAlerts } from "./strings/alerts-eu.js";
 import { galicianDiagnostics } from "./strings/diagnostics-gl.js";
+import { basqueDiagnostics } from "./strings/diagnostics-eu.js";
 import { galicianTax } from "./strings/tax-gl.js";
+import { basqueTax } from "./strings/tax-eu.js";
 import { galicianHandoverIntervals } from "./strings/handover-intervals-gl.js";
+import { basqueHandoverIntervals } from "./strings/handover-intervals-eu.js";
 import { galicianBackups } from "./strings/backups-gl.js";
+import { basqueBackups } from "./strings/backups-eu.js";
 import { galicianBackupRecovery } from "./strings/backup-recovery-gl.js";
+import { basqueBackupRecovery } from "./strings/backup-recovery-eu.js";
 import { galicianCloudServices } from "./strings/cloud-services-gl.js";
+import { basqueCloudServices } from "./strings/cloud-services-eu.js";
 import { galicianEmail } from "./strings/email-gl.js";
+import { basqueEmail } from "./strings/email-eu.js";
 import {
   catalanUsersAndAccessRoles,
   valencianUsersAndAccessRoles,
@@ -11471,6 +11481,16 @@ export const regionalDashboardCatalogues = {
     ...basqueMenuStructure,
     ...basqueSetMenus,
     ...basqueMenuPublishing,
+    ...basqueBackupRecovery,
+    ...basqueHandoverIntervals,
+    ...basqueBackups,
+    ...basqueBoxStatus,
+    ...basqueCloudServices,
+    ...basqueAlerts,
+    ...basqueServers,
+    ...basqueEmail,
+    ...basqueTax,
+    ...basqueDiagnostics,
   },
   "gl-ES": {
     ...galicianSignInAndShell,

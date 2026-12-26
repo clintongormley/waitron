@@ -247,8 +247,10 @@ with one second left and the last-seen time on a phone.
     - apps/dashboard/src/i18n/strings/*-eu.ts
     - apps/dashboard/src/i18n/codes.ts
     - apps/dashboard/src/i18n/domain.ts
+    - apps/dashboard/src/i18n/domain.test.ts
     - apps/dashboard/src/i18n/alert*.ts
     - apps/dashboard/src/screens/servers-screen.joins.test.ts
+    - apps/dashboard/src/screens/backup-configuration-export.test.ts
     - apps/dashboard/src/screens/backup-screen.test.ts
     - apps/dashboard/src/screens/email-screen.test.ts
     - apps/dashboard/src/screens/box-status-screen.test.ts
@@ -259,6 +261,7 @@ with one second left and the last-seen time on a phone.
     - packages/shared/src/i18n/reset-box.ts
     - packages/shared/src/bytes-format*.ts
     - docs/backlog/languages.md
+    - docs/superpowers/plans/2026-12-23-d-a2236-basque-screens.md
 
 ### 08 D6 · Venue settings
 
