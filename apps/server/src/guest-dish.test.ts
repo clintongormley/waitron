@@ -37,14 +37,21 @@ import {
   floorZones,
   orderEvents,
   orderGroups,
+  products,
   withTransaction,
 } from "@waitron/db";
+import { createExtraList, createProduct, writeProductModifiers } from "@waitron/menu";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { readRows } from "./adjustment-rows.js";
+import { readBillEditState } from "./bill-editing.js";
+import { printed, reopenInPlace } from "./testing/split-after-print-fixture.js";
 import {
   send as tillRequest,
   fiscalRecordCount,
+  inTx,
+  partyRevisionOf,
+  send,
   takeCashContribution,
   seatedWith,
   provisionBillVenue,
@@ -164,6 +171,125 @@ it("refuses a dish change in the wrong shape by its field, keeping the dish", as
   }
   expect(await rows()).toEqual(before);
 });
+
+const CUT_BY_WEIGHT = { unitName: { en: "kg" }, soldInEach: false, countAsPortions: false };
+
+/** An Octopus on hold on a bill printed and reopened yesterday, ordered with or without the bread the
+ * dish offers, or 0.2 kg of it sold by weight, and a guest's change of it. */
+async function heldOnReopenedBill(withBread: boolean, weighed = false) {
+  const { db } = suite;
+  const venue = await provisionBillVenue(db, { printReceipts: true });
+  const { app, cookie } = venue;
+  const bread = await inTx(venue, async (tx) => {
+    const [octopus] = await tx.select().from(products).where(eq(products.name, "Octopus"));
+    const { id: productId } = await createProduct(tx, {
+      categoryId: octopus!.categoryId,
+      name: "Bread",
+      customerName: { es: "Bread (customer)" },
+      kitchenName: "BREAD",
+      pricingUnit: "each",
+      unitPrice: "0.50",
+    });
+    const { id: listId } = await createExtraList(
+      tx,
+      {
+        name: "Sides",
+        customerName: null,
+        kitchenName: null,
+        minPicks: 0,
+        maxPicks: 1,
+        active: true,
+        items: [{ productId, maxQuantity: 1, preselected: false, price: "0.50" }],
+      },
+      venue.cfg.locale,
+    );
+    await writeProductModifiers(tx, octopus!.id, [{ kind: "extras", id: listId }]);
+    await republishMenus(tx);
+    return [{ listId, picks: [{ productId, quantity: 1 }] }];
+  });
+  const extras = withBread ? bread : [];
+  onTestFinished(() => void vi.useRealTimers());
+  vi.setSystemTime(new Date(Date.now() - 86_400_000));
+  const { partyId, tableId, tabId } = await printed(venue, await seatedWith(venue, "Octopus"));
+  expect(await reopenInPlace(venue, tabId)).toMatchObject({ status: 200 });
+  const ordered = await send(app, cookie, "POST", `/api/parties/${partyId}/groups`, {
+    billId: tabId,
+    expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, tabId)),
+    submissionId: randomUUID(),
+    expectedPartyRevision: await partyRevisionOf(venue, tabId),
+    groups: [
+      {
+        lines: [{ menuItemId: venue.offerFor("Octopus"), quantity: "1", extras }],
+        release: "hold",
+      },
+    ],
+  });
+  expect(ordered).toMatchObject({ status: 200 });
+  vi.useRealTimers();
+  await db.update(floorZones).set({ tableOrdering: "once_seated" });
+  const ring = { current: { version: 1, key: Buffer.alloc(32, 7) } };
+  const now = () => new Date();
+  const code = (await inTx(venue, (tx) => tableCodes(tx, ring, false))).get(tableId)!;
+  const visit = await openVisit(db, ring, code, now().getTime());
+  if ("error" in visit) throw new Error(visit.error);
+  const stored = () => inTx(venue, (tx) => readRows(tx, tabId));
+  const held = (await stored()).filter(({ parentLineId }) => parentLineId === null).at(-1)!;
+  if (weighed)
+    await db
+      .update(workingOrderLines)
+      .set({ ...CUT_BY_WEIGHT, quantity: 200, unitPrecision: 2, lineTotal: 400 })
+      .where(eq(workingOrderLines.id, held.id));
+  const ask = (change: object) =>
+    changeGuestDish({ db, ring, now, cfg: venue.cfg, serving: () => true }, visit.pass, held.id, {
+      submissionId: randomUUID(),
+      billId: tabId,
+      change: { saved: { quantity: weighed ? 0.2 : 1, options: [], extras }, ...change },
+    });
+  const edit = (extras: object[], expectedPrice: string) =>
+    ask({ kind: "edit", quantity: 1, options: [], extras, expectedPrice, courseId: null });
+  return { tabId, bread, stored, ask, edit };
+}
+
+it("cancels a dish on hold on a reopened bill whose receipt is from an earlier day", async () => {
+  const { tabId, stored, ask } = await heldOnReopenedBill(false);
+
+  expect(await ask({ kind: "cancel" })).toMatchObject({ table: { bill: { billId: tabId } } });
+  expect(await stored()).toHaveLength(1);
+});
+
+it("adds no extra to a dish on hold on a reopened bill whose receipt is from an earlier day", async () => {
+  const { tabId, bread, stored, edit } = await heldOnReopenedBill(false);
+  const before = await stored();
+
+  expect(await edit(bread, "20.50")).toEqual({
+    status: 409,
+    error: { code: "bill.closed", params: { billId: tabId, reason: "bill.reopened_away" } },
+  });
+  expect(await stored()).toEqual(before);
+});
+
+it("takes an extra off a dish on hold on a reopened bill whose receipt is from an earlier day", async () => {
+  const { tabId, stored, edit } = await heldOnReopenedBill(true);
+  expect(await stored()).toHaveLength(3);
+
+  expect(await edit([], "20.00")).toMatchObject({ table: { bill: { billId: tabId } } });
+  expect(await stored()).toHaveLength(2);
+});
+
+it.each([0.0001, 1e-7])(
+  "refuses %s kg of a held cut on a reopened bill whose receipt is from an earlier day by its quantity",
+  async (quantity) => {
+    const { stored, ask } = await heldOnReopenedBill(false, true);
+    const before = await stored();
+    const change = { options: [], extras: [], expectedPrice: "0.00", courseId: null };
+
+    expect(await ask({ kind: "edit", quantity, ...change })).toEqual({
+      status: 400,
+      error: { code: "request.invalid", params: { field: "quantity" } },
+    });
+    expect(await stored()).toEqual(before);
+  },
+);
 
 it("rechecks dispatch without a kitchen screen", async () => {
   const { send } = await cancellation(false);
@@ -487,10 +613,9 @@ it("allows cancellation beside a dish still invoiced on a reopened bill", async 
 
 it("reduces a held cut only at its saved precision", async () => {
   const { send, lineId, body } = await cancellation();
-  const unit = { unitName: { en: "kg" }, soldInEach: false, countAsPortions: false };
   await suite.db
     .update(workingOrderLines)
-    .set({ ...unit, quantity: 200, unitPrecision: 2, lineTotal: 400 })
+    .set({ ...CUT_BY_WEIGHT, quantity: 200, unitPrecision: 2, lineTotal: 400 })
     .where(eq(workingOrderLines.id, lineId));
   const reduce = (quantity: number) =>
     send(lineId, {

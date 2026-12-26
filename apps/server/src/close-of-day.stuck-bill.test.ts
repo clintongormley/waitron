@@ -11,16 +11,26 @@ import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { closeOfDayJob } from "./close-of-day.js";
 import { DAILY_REPORT_MAIL_SETTINGS } from "./daily-report-mail-settings.js";
 import { overpaidBillAlertSource } from "./overpaid-bill-alert.js";
+import { lineIdOf } from "./testing/adjustment-venue.js";
+import { observedBillActionBody } from "./testing/bill-action-fixture.js";
 import { seedCashWithTip } from "./testing/bill-payment-fixture.js";
 import {
   inTx,
+  partyRevisionOf,
   provisionBillVenue,
   seatedHeldWith,
   seatedWith,
+  send,
   strandedPending,
   type BillVenue,
 } from "./testing/bill-venue.js";
-import { payInCash } from "./testing/split-after-print-fixture.js";
+import { printOrderForTest } from "./testing/issue-order.js";
+import {
+  closeReopening,
+  payInCash,
+  reopenInPlace,
+  serve,
+} from "./testing/split-after-print-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import "./errors.js";
 
@@ -32,6 +42,17 @@ vi.mock("./till-sale.js", async (importOriginal) => {
     refuseBillPaymentInFlight: (...args: Parameters<typeof original.refuseBillPaymentInFlight>) => {
       const refusal = refused.get(args[1]);
       return refusal ? Promise.reject(refusal) : original.refuseBillPaymentInFlight(...args);
+    },
+  };
+});
+
+vi.mock("./day-close-reopened.js", async (importOriginal) => {
+  const original = await importOriginal<typeof import("./day-close-reopened.js")>();
+  return {
+    ...original,
+    readyForDayClose: (...args: Parameters<typeof original.readyForDayClose>) => {
+      const refusal = refused.get(args[1]);
+      return refusal ? Promise.reject(refusal) : original.readyForDayClose(...args);
     },
   };
 });
@@ -129,7 +150,7 @@ const billOf = (billId: string) =>
 const alertOf = (orderId: string, since: Date) => ({
   key: `bill.day_close_stuck:${orderId}`,
   code: "bill.day_close_stuck",
-  params: venue.db.get(
+  params: venue.db.get<{ orderId: string; orderNumber: number }>(
     sql`select id as orderId, order_number as orderNumber from working_orders where id = ${orderId}`,
   ),
   severity: "error",
@@ -151,6 +172,34 @@ const pendingRefund = (billId: string) =>
     select ${randomUUID()}, ${randomUUID()}, id, ${venue.cfg.nodeId}, 'stranded',
       100, 'error', requested_by, requested_by, source, method, 'pending', created_at
     from bill_payments where working_order_id = ${billId}`);
+
+const approver = () => ({ personId: venue.adminId, pin: "1234" });
+
+/** A table's bill, its receipt issued, then reopened. */
+async function reopenedBill(...names: string[]): Promise<string> {
+  const party = await seatedWith(venue, ...names);
+  expect((await serve(venue, party, party.tabId)).status).toBe(200);
+  const till = { ...venue, admission: testTradingAdmission() };
+  await printOrderForTest(till, venue.cfg, party.tabId, venue.operatorId);
+  expect((await reopenInPlace(venue, party.tabId, { approver: approver() })).status).toBe(200);
+  return party.tabId;
+}
+
+/** Fails the first `times` reads of the money moving on a bill. */
+function unreadMovingMoney(times: number) {
+  const failure = new Error("moving money unread");
+  const all = venue.db.all.bind(venue.db);
+  let reads = 0;
+  const spy = vi.spyOn(venue.db, "all").mockImplementation(((query: Parameters<typeof all>[0]) => {
+    const { queryChunks = [] } = query as unknown as { queryChunks?: { value?: unknown }[] };
+    const text = queryChunks
+      .map(({ value }) => (Array.isArray(value) ? value.join("") : ""))
+      .join("");
+    if (text.includes("from refunds where state = 'pending'") && ++reads <= times) throw failure;
+    return all(query);
+  }) as typeof venue.db.all);
+  return { failure, reads: () => reads, spy };
+}
 
 describe("a bill the day close cannot close", () => {
   it("names the stuck order in both email formats only while it is still open", async () => {
@@ -299,6 +348,86 @@ describe("a bill the day close cannot close", () => {
     expect(await box.alerts(at)).toEqual([]);
   });
 
+  it("is named an hour after the day it was last reopened in, not at once for being opened long before", async () => {
+    const billId = await reopenedBill("Octopus");
+    closeReopening(venue, billId);
+    expect((await reopenInPlace(venue, billId, { approver: approver() })).status).toBe(200);
+    venue.db.run(sql`update working_orders
+      set trusted_opened_at = ${minutesInto(-3, 600).toISOString()} where id = ${billId}`);
+    refused.set(billId, new TypeError("boom"));
+    const box = startedBox();
+
+    for (const minutes of [1, 59, 60]) {
+      const at = minutesInto(1, minutes);
+      expect(await box.look(at)).toBeInstanceOf(TypeError);
+      expect(await box.alerts(at)).toEqual(
+        minutes < 60 ? [] : [alertOf(billId, minutesInto(1, 0))],
+      );
+    }
+  });
+
+  it("closes the bills after one whose moving money it fails to read, and reads that again the next minute", async () => {
+    const billId = await reopenedBill("Octopus");
+    const { tabId: later } = await seatedWith(venue, "Octopus");
+    await seedCashWithTip(venue.db, billId, venue.operatorId);
+    await strandedPending(venue, billId, 1000);
+    const box = startedBox();
+    const { failure, reads, spy } = unreadMovingMoney(1);
+    try {
+      expect(await box.look(minutesInto(1, 1))).toBe(failure);
+      expect(billOf(later).sales).toBe(1);
+      expect(await box.look(minutesInto(1, 2))).toBeNull();
+      expect(reads()).toBe(2);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("is named after the hour, and holds the report no longer, while its moving money still cannot be read", async () => {
+    const billId = await reopenedBill("Octopus");
+    await seedCashWithTip(venue.db, billId, venue.operatorId);
+    await strandedPending(venue, billId, 1000);
+    const box = startedBox();
+    const { failure, spy } = unreadMovingMoney(Infinity);
+    try {
+      for (const minutes of [1, 59, 60]) {
+        const at = minutesInto(1, minutes);
+        expect(await box.look(at)).toBe(failure);
+        expect(await reportedDays()).toEqual(minutes < 60 ? [] : [name(0)]);
+        expect(await box.alerts(at)).toEqual(
+          minutes < 60 ? [] : [alertOf(billId, minutesInto(1, 0))],
+        );
+      }
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("is left out of the report's email when it is a reopened one, whose receipt the totals count", async () => {
+    const reopened = await reopenedBill("Octopus");
+    const { tabId: unissued } = await seatedWith(venue, "Octopus");
+    for (const id of [reopened, unissued]) refused.set(id, new TypeError("boom"));
+    const at = minutesInto(1, 60);
+    const box = startedBox();
+    await box.look(at);
+    expect((await box.alerts(at)).map(({ params }) => params.orderId)).toEqual([
+      reopened,
+      unissued,
+    ]);
+
+    const [report] = await reportRows();
+    const claim = await dailyReportMail({
+      venueLanguage: "en",
+      nodeId: venue.cfg.nodeId,
+      managementOrigin: "https://box.test",
+    }).claim(venue.db, report!, at);
+
+    expect(report!.params.stuckBills).toBe(`${reopened},${unissued}`);
+    expect(claim).toMatchObject({
+      prepared: { stuckOrders: [alertOf(unissued, at).params!.orderNumber] },
+    });
+  });
+
   it("stays named, and sends no report, at a look the box's unconfirmed time cuts short", async () => {
     const { tabId } = await seatedWith(venue, "Octopus");
     refused.set(tabId, new TypeError("boom"));
@@ -373,5 +502,40 @@ describe("a bill left open because a dish is on hold", () => {
     expect(await box.named(minutesInto(1, 61))).toEqual([control]);
     expect(await box.named(minutesInto(1, 120))).toEqual([control]);
     expect(await box.named(minutesInto(1, 121))).toEqual([billId, control]);
+  });
+});
+
+describe("a new bill that waits for money moving on the reopened bill its dish came from", () => {
+  /** Moves the bill's second dish to a new bill of its table; the new bill's id. */
+  async function moveToNewBill(billId: string): Promise<string> {
+    const path = `/api/bills/${billId}/move-dishes`;
+    const body = await observedBillActionBody(venue.db, path, {
+      lineIds: [await lineIdOf(venue, billId, 2)],
+      toBillId: null,
+      expectedPartyRevision: await partyRevisionOf(venue, billId),
+    });
+    const moved = await send(venue.app, venue.cookie, "POST", path, body);
+    expect(moved.status).toBe(200);
+    return moved.json.billId as string;
+  }
+
+  it.each([
+    ["card", (billId: string) => strandedPending(venue, billId, 100)],
+    ["refund", pendingRefund],
+  ])("gives a %s started there just after another its own hour", async (_, start) => {
+    const source = await reopenedBill("Octopus", "Croquettes");
+    const waiting = await moveToNewBill(source);
+    const { tabId: control } = await seatedWith(venue, "Octopus");
+    for (const id of [source, control]) {
+      await seedCashWithTip(venue.db, id, venue.operatorId);
+      await start(id);
+    }
+    const box = startedBox();
+    for (const minute of [1, 60]) expect(await box.named(minutesInto(1, minute))).toEqual([]);
+    endMoney(source);
+    await start(source);
+    expect(await box.named(minutesInto(1, 61))).toEqual([control]);
+    expect(await box.named(minutesInto(1, 120))).toEqual([control]);
+    expect(await box.named(minutesInto(1, 121))).toEqual([source, waiting, control]);
   });
 });

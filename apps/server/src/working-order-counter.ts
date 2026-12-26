@@ -108,6 +108,7 @@ export async function placeOrder(
         if (locked === undefined || locked.status !== "open") {
           throw new AppError("working_order.not_open", { workingOrderId: id });
         }
+        await refuseReopenedBills(tx, [id]);
         await requireOrderBillEditor(tx, id, { operatorId, expectedEdit });
         await refusePaymentInFlight(tx, [id]);
         await refuseBillWithPayments(tx, id);

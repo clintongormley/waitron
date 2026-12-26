@@ -1249,7 +1249,7 @@ expensive." A853 would have let the box make a seal's private key and the reques
 files with its customer's representative certificate; a cloud box would later file with Waitron's
 own certificate instead ([later.md](later.md#waitron-files-with-its-own-certificate-for-cloud-failover-customers)).
 
-**When a table's ticket is issued (owner, 2026-11-17 and 2026-11-19).** Moved here from the deleted MEAL-END-TICKET and ADVISER-CLOSE-OF-DAY-TICKET plans. Print the bill issues the ticket, paid or not. Dishes not yet served do not hold it back: "Warn, let staff print". "once a bill is printed (its invoice issued), neither invoice switch may happen". A bill still open when the business day ends is issued then: D1 "Calendar day it ended (Recommended)" for its date, D2 "New: close of business day (Recommended)" for what the record names as having issued it, and D3–D6 "Accept all four (Recommended)": nothing prints at the close, a bill with dishes the kitchen is not making is left open, table bills only, and bills a restored box found open are left for staff to review, never issued automatically (since A1620, 2026-11-28, so are the bills an emergency switch's copy held; since A1660 piece 2a, 2026-11-30, a bill answered `normal` loses its mark, and the close of day then treats it like any other bill). (2026-11-19, while building: D3 went back to the owner, because a bill then recorded as a walkout gets no printed ticket. 2026-12-12, A2011: the close still prints nothing and now lists its bill as not delivered; an unpaid departure prints a receipt it issues, or a paid bill's receipt not yet queued, emailed or printed as a copy, on the device that recorded it, or lists it. 2026-12-22, A2011: both now print a receipt on the department's receipt printer, a departure only when its own device cannot, and list it when there is none; a full invoice set for A4 or email goes that way, and day end lists one it cannot queue; the owner, relayed by the watcher: "a per department main printer which inherits from the venue main printer".) The adviser's confirmation is still awaited ([the 19 November sheet](../compliance/2026-11-19-adviser-meeting.md)). (2026-12-24, A2369: wider than "table bills only" above; cleared by the watcher, for the owner to confirm at landing. The day close already issued an overpaid Counter order (A2209). It now also issues one its payments cover exactly, and one at 0.00 that an advance covers or that holds only a tip. One that still owes is left open, and so is one at 0.00 that holds no money, because none was taken or all of it was given back.) (2026-12-24, A2369: a bill paid exactly, table or Counter, now gets its receipt at the day close although a dish was never sent to the kitchen, and that dish is listed under Alerts; the owner, asked whether the receipt should go out when a guest has paid the whole bill but one dish was never made: "Issue it, add an alert (Recommended)". A bill its advances cover whole counts as paid too, though its own invoice comes to 0.00. For all these bills this replaces D3–D6's "left open". One that owes, is overpaid, or comes to 0.00 with no advance taken off it, is still left open with such a dish.)
+**When a table's ticket is issued (owner, 2026-11-17 and 2026-11-19).** Moved here from the deleted MEAL-END-TICKET and ADVISER-CLOSE-OF-DAY-TICKET plans. Print the bill issues the ticket, paid or not. Dishes not yet served do not hold it back: "Warn, let staff print". "once a bill is printed (its invoice issued), neither invoice switch may happen". A bill still open when the business day ends is issued then: D1 "Calendar day it ended (Recommended)" for its date, D2 "New: close of business day (Recommended)" for what the record names as having issued it, and D3–D6 "Accept all four (Recommended)": nothing prints at the close, a bill with dishes the kitchen is not making is left open, table bills only, and bills a restored box found open are left for staff to review, never issued automatically (since A1620, 2026-11-28, so are the bills an emergency switch's copy held; since A1660 piece 2a, 2026-11-30, a bill answered `normal` loses its mark, and the close of day then treats it like any other bill, except a reopened one whose receipt was issued before the switch or restore, which stays open: see below). (2026-11-19, while building: D3 went back to the owner, because a bill then recorded as a walkout gets no printed ticket. 2026-12-12, A2011: the close still prints nothing and now lists its bill as not delivered; an unpaid departure prints a receipt it issues, or a paid bill's receipt not yet queued, emailed or printed as a copy, on the device that recorded it, or lists it. 2026-12-22, A2011: both now print a receipt on the department's receipt printer, a departure only when its own device cannot, and list it when there is none; a full invoice set for A4 or email goes that way, and day end lists one it cannot queue; the owner, relayed by the watcher: "a per department main printer which inherits from the venue main printer".) The adviser's confirmation is still awaited ([the 19 November sheet](../compliance/2026-11-19-adviser-meeting.md)). (2026-12-24, A2369: wider than "table bills only" above; cleared by the watcher, for the owner to confirm at landing. The day close already issued an overpaid Counter order (A2209). It now also issues one its payments cover exactly, and one at 0.00 that an advance covers or that holds only a tip. One that still owes is left open, and so is one at 0.00 that holds no money, because none was taken or all of it was given back.) (2026-12-24, A2369: a bill paid exactly, table or Counter, now gets its receipt at the day close although a dish was never sent to the kitchen, and that dish is listed under Alerts; the owner, asked whether the receipt should go out when a guest has paid the whole bill but one dish was never made: "Issue it, add an alert (Recommended)". A bill its advances cover whole counts as paid too, though its own invoice comes to 0.00. For all these bills this replaces D3–D6's "left open". One that owes, is overpaid, or comes to 0.00 with no advance taken off it, is still left open with such a dish.)
 
 **A bill the day close cannot close holds back the daily report for one hour (A2418; the watcher, 25 December, 23:32).**
 That is a bill with a payment, a refund or an advance's correction under way, or one whose close is refused or fails.
@@ -1259,13 +1259,54 @@ That is a bill with a payment, a refund or an advance's correction under way, or
   and that still lack a receipt when it prepares the email. You see the list when you use your own mail server
   or when both your box and Waitron Cloud support it.
   The box does not send the report again when the bill closes.
+- A stuck reopened bill already has a receipt, so the sales total of a night it was issued and reopened on counts it
+  at its last receipt's amount. The email does not name it; only Alerts does.
 - An alert names the bill. One whose close is refused or fails is named from the first look after that hour. One with money
   under way is named once every look for an hour has found the same payment, refund or correction under way: about a
   minute after the report, or an hour after the box starts again. The wait is there because a bill the day close leaves
   open on purpose can be taking an ordinary card payment the next day.
 - Bills left open on purpose are not named and do not hold back the report: one with a dish on hold, a Counter order that
-  still owes, a printed bill, a reopened one. A payment under way on one that has no receipt yet can hold the report within
-  that hour.
+  still owes, a printed bill, a reopened one the day close leaves open (below). A payment under way on one that has no
+  receipt yet, or on a reopened one, can hold the report within that hour. A bill that waits for a reopened
+  one the day close leaves open for staff, because a dish on it came from there, is named under Alerts and holds back
+  the report like a refused one, whether it has no receipt yet or is itself reopened; one that waits for money under way
+  on a reopened one is named like a bill with money under way. The email names it only if it has no receipt.
+
+_2026-12-25 (A1950 PR 2b-ii; fiscal, for the owner to confirm at landing): the day close also closes a
+bill left reopened since before the business day began, at a table or the Counter. It discards the unsent
+basket, files what changed as one correction, naming nobody as the closer, and emails or prints the
+corrected receipt, or lists it as not delivered. An unchanged bill closes and files nothing. It leaves
+open a bill with a held dish, one a restore marked and staff have not answered for, and one with a card
+payment or refund under way, which it looks at again each minute. It also leaves open a reopened bill whose
+first receipt was issued before a switch to another box (planned or emergency), a restore or a change of
+producer, whatever staff answered about it: after an emergency switch the old box may have filed the same
+correction, and the same check catches the others. Such a bill does not hold back the report, even with a
+payment under way, and has no alert of its own. The other ways to close it, such as a payment,
+a refund, a full invoice, a change of customer, **Close without paying** or the server's close route, have no such check: before the old box's records are back they can file the correction a second time, and after they are back they can be
+refused (`sale.correction_breakdown_invalid`, A2463)._
+
+- _**A ticket from the old box counts even after a full invoice from this one.** A reopened bill whose ticket the
+  old box issued stays open although this box has since made it a full invoice: the check reads the ticket._
+- _**One refund corrected on both boxes, on `main` too (A2469).** Finish table leaves a 25.00 bill open for a 20.00
+  card refund, still unanswered at the spare's last copy. The old box then completes it, corrects the bill and
+  dies; the spare completes it too, and corrects the bill again once staff answer "Has this table paid?". When the old box's
+  records come back late the agency holds −15.00 where 5.00 is right. The alert
+  `bill.corrected_twice` names the invoice and the 20.00._
+- _**One dish taken off on both boxes, on `main` too: the correction is filed twice and no alert says so.** To cover before PR 3-i-a of A1950 adds the
+  button that reopens a bill in place, but staff can meet it today: a card declined, or cancelled, in **Pay for items** leaves a printed bill
+  reopened (run on `main`, 26 December 2026). Both boxes then take the same 10.00 dish off that 30.00 bill, and the old
+  box's records come back late. Taking 20.00 in cash, or refunding 10.00, on this box leaves the agency with 10.00
+  instead of 20.00._
+- _**Which day the correction counts on.** Sales & takings counts it on the day the bill was reopened; the
+  VAT return and the accountant's files count it on the day it was filed, usually the next morning. After
+  the last night of a month or quarter it is therefore on the new period's list of corrections to earlier
+  periods. A correction to an advance's own receipt counts on the day it was filed everywhere._
+- _**A day already emailed can change.** A reopened bill the day close leaves open one night and closes on a
+  later one takes its change off the day it was reopened, after that day's report was emailed. Ordinary
+  bills left open already do the same._
+- _**A reopened bill that comes to less than an advance on it stays reopened**, and is on the Overpaid bills
+  list until staff refund the extra. The day close will correct it once lane F's
+  [advance corrections](../superpowers/plans/2026-12-08-f-overpaid-advance-correction.md) piece 3c lands._
 
 **The recovery pack's paper-block check compares no venue id (owner, 2026-11-09).** The box's recovery key is what counts; the venue name printed on the sheet is for the person to check by eye, though the signed block still carries `recipientVenueId`. The owner's words: "There is only one venue so there is no point comparing the ID. We have the name on the sheet that the user can check, but the important bit for us is the recovery key." (2026-11-24: the node recovery pack this named was removed in A1323 PR 2c; the check itself, `verifyPaperBlockSnapshot`, remains and compares no venue id.)
 

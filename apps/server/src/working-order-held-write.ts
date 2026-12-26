@@ -1,6 +1,6 @@
 import "./errors.js";
 import { mainMenuOffers } from "@waitron/venue-service";
-import { refuseReopenedBills } from "./reopened-party-guard.js";
+import { refuseAddedFood, refuseReopenedBills } from "./reopened-party-guard.js";
 import { deleteDiscountsHeldOn } from "@waitron/adjustments";
 import { giveAmountSharesBack } from "./bill-discounts-moves.js";
 import { withIssuanceTransaction } from "@waitron/core";
@@ -178,12 +178,14 @@ export async function saveHeldOrderIn(
   const order = await readEditableOrder(tx, id);
   if (req.lines.length === 0) throw new AppError("sale.empty_basket", {});
   if (req.allergy !== undefined && partyId !== null) throw invalid("allergy");
+  const plan = await matchBasketLines(tx, id, order.parents, req);
+  await refuseAddedFood(tx, id, plan);
   const { changed, chargesUnchanged, at } = await applyLineEdits(
     tx,
     cfg,
     id,
     order,
-    await matchBasketLines(tx, id, order.parents, req),
+    plan,
     req.operatorId,
     attendance,
     req.lateSend,
@@ -404,27 +406,29 @@ export async function updateOrderLine(
   const portions = rowPortions(order, parent, patch.portionLineNos);
   const row = [parent, ...portions];
   const rise = patch.quantity === undefined ? null : rowRise(patch.quantity, row);
+  const plan: LineEditPlan = {
+    edits: row.map((dish, index) => ({
+      parent: dish,
+      intent: {
+        quantity: index > 0 || rise === null ? dish.quantity : addDecimal(dish.quantity, rise),
+        note: Object.hasOwn(patch, "note") ? screenNote(patch.note) : dish.note,
+        options: patch.options === undefined ? null : { set: patch.options },
+        extras: patch.extras === undefined ? null : { set: patch.extras },
+        makeAt: patch.makeAt,
+      },
+    })),
+    removed: [],
+    fresh: [],
+    changedDishes,
+    ...(kitchenAgreed ? { kitchenAgreed: true as const } : {}),
+  };
+  await refuseAddedFood(tx, orderId, plan);
   const { changed, chargesUnchanged, at } = await applyLineEdits(
     tx,
     cfg,
     orderId,
     order,
-    {
-      edits: row.map((dish, index) => ({
-        parent: dish,
-        intent: {
-          quantity: index > 0 || rise === null ? dish.quantity : addDecimal(dish.quantity, rise),
-          note: Object.hasOwn(patch, "note") ? screenNote(patch.note) : dish.note,
-          options: patch.options === undefined ? null : { set: patch.options },
-          extras: patch.extras === undefined ? null : { set: patch.extras },
-          makeAt: patch.makeAt,
-        },
-      })),
-      removed: [],
-      fresh: [],
-      changedDishes,
-      ...(kitchenAgreed ? { kitchenAgreed: true as const } : {}),
-    },
+    plan,
     operatorId,
     attendance,
     lateSend,

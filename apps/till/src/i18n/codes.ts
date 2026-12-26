@@ -1424,6 +1424,13 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES": "El compte s’ha reobert.",
     "gl-ES": "Reabriuse esta conta.",
   },
+  "bill.reopened_away": {
+    "eu-ES": "Kontu hau aurreko egun batekoa da eta ezin zaio plater edo gehigarririk gehitu.",
+    en: "This bill is from an earlier day, so no dishes or extras can be added to it.",
+    es: "Esta cuenta es de un día anterior, así que no se le pueden añadir platos ni extras.",
+    "ca-ES": "El compte és d’un dia anterior i no s’hi poden afegir plats ni extres.",
+    "gl-ES": "Esta conta é dun día anterior e non se lle poden engadir pratos nin extras.",
+  },
   "bill.collection_cancelled": {
     en: en["counter.collection_cancelled"],
     es: es["counter.collection_cancelled"],

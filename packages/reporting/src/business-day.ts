@@ -240,6 +240,10 @@ function saleInTradingWindow(window: WindowClause, leaveOutCredits = false): SQL
     select automatic.id from working_orders wo indexed by working_orders_trusted_opened_at_idx
     cross join sales automatic on automatic.working_order_id = wo.id
     where ${window(sql`wo.trusted_opened_at`)} and automatic.source = 'business_day_close'
+    union all
+    select correction.id from bill_reopenings re
+    cross join sales correction on correction.id = re.corrective_sale_id
+    where ${window(sql`re.reopened_at`)} and correction.source = 'business_day_close'
   )`;
 }
 
