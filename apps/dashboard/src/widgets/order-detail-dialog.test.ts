@@ -1106,7 +1106,7 @@ for (const locale of ["en-GB", "es-ES"]) {
   }
 }
 
-it("shows a name holding another placeholder or a replacement pattern as it is", async () => {
+it("shows a name holding a replacement pattern as it is", async () => {
   setLocale("en-GB");
   const api = {
     getOrder: vi.fn().mockResolvedValue({
