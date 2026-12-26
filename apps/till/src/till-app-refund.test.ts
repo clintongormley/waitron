@@ -97,6 +97,7 @@ describe("A737 post-invoice refund integration", () => {
     const getRefundableTenders = vi.fn().mockResolvedValue([cash]);
     if (signIn === "restored") loadedAs("reload");
     const mounted = await mountApp({
+      refundDrawers: async () => null,
       getTransactionReceipt: vi.fn().mockResolvedValue({ ...saleResult, invoiceType }),
       getRefundableTenders,
       listAdjustmentReasons: vi.fn().mockResolvedValue(REASONS),

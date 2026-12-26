@@ -300,6 +300,7 @@ async function giveBack(saleId: string, amount: string, cookie = venue().cookie,
   const [reason] = await inTx(venue(), (tx) => listAdjustmentReasons(tx));
   return send(venue().app, cookie, "POST", `/api/transactions/${saleId}/give-back`, {
     ...request,
+    ...(cookie === zonedTill && { drawer: "none" }),
     reasonId: reason!.id,
     note: "Money given back",
     expected: (shown.json as unknown as GiveBackPlan).parts,
