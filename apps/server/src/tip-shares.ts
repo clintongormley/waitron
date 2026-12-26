@@ -43,6 +43,7 @@ export async function readDailyTips(
     .where(eq(departments.active, true))
     .limit(2);
   const sole = active.length === 1 ? active[0]!.id : null;
+  const histories = new Map<string, Awaited<ReturnType<typeof readTipHistory>>>();
   const rows = [];
   const refundedOrders = movements.flatMap((m) => (m.refundId && m.orderId ? [m.orderId] : []));
   const kept = await keptTipShares(tx, [...new Set(refundedOrders)]);
@@ -76,8 +77,12 @@ export async function readDailyTips(
       const original = { ...input, businessDay: day ?? businessDay };
       const minutes = (day && hours.get(day)) || new Map<string, number>();
       for (const [departmentId, bills] of groupBy(group, (m) => m.departmentId ?? sole)) {
-        const choice =
-          departmentId && day ? tipChoiceOn(await readTipHistory(tx, departmentId), day) : null;
+        let choice = null;
+        if (departmentId && day) {
+          const history = histories.get(departmentId) ?? (await readTipHistory(tx, departmentId));
+          histories.set(departmentId, history);
+          choice = tipChoiceOn(history, day);
+        }
 
         const credits =
           choice?.method === "own"

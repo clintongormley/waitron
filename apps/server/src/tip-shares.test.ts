@@ -126,9 +126,11 @@ it("returns the payment tip and kept excess to their separate trading days' list
     expect((await read(second)).map((r) => Object.fromEntries(r.shares))).toEqual([
       { [marc]: 300 },
     ]);
+    using history = vi.spyOn(workforce, "readTipHistory");
     using hours = vi.spyOn(workforce, "readTipMinutes");
     const period = await read(first, returned);
     expect(hours).toHaveBeenCalledTimes(1);
+    expect(history).toHaveBeenCalledTimes(1);
     expect(period.map((row) => row.businessDay).sort()).toEqual([
       first,
       second,
