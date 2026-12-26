@@ -426,7 +426,7 @@ const eu: typeof en = {
   printCare:
     "Erabili Waitron zerbitzaritik kanpoko tokiko inprimagailu bat. Begiratu inprimaketa-ilara eta bildu orri guztiak. Egiaztatu zer gertatu den huts egin duten edo hondatu diren orriekin. Suntsitu hondakin sekretuak modu seguruan. Baliteke sistema eragilean eta inprimagailuan kopiak geratzea.",
   separation:
-    "Gorde babestutako fitxategia eta paper sekretua Waitron zerbitzaritik eta lokalaren babeskopietatik kanpo, jatorrizko agiri publikotik bereizita. Sinadura zaintzen dutenek soilik izan behar dute sarbidea.",
+    "Gorde babestutako fitxategia eta paper sekretua Waitron zerbitzaritik eta lokalaren segurtasun-kopietatik kanpo, jatorrizko agiri publikotik bereizita. Sinadura zaintzen dutenek soilik izan behar dute sarbidea.",
   recovery:
     "Leheneratu gako bera. Jarraitu papereko jatorrizko agiri indarreko bera erabiltzen. Berreskuratutako gakoak edo kopiak ez du adierazten zein sarrera dauden libre.",
   exhaustion:

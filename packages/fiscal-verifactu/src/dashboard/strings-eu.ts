@@ -43,7 +43,7 @@ export const eu: Record<AeatCertificateKey, string> = {
   "aeat_certificate.diagnosis.unavailable": "Eragiketak huts egin du, saiatu berriro.",
   "aeat_certificate.diagnosis.copy": "Kopiatu behatutako datuak",
   "aeat_certificate.diagnosis.copied": "Datuak kopiatu dira.",
-  "aeat_certificate.diagnosis.copy_failed": "Arakatzaileak ezin izan ditu datuak kopiatu.",
+  "aeat_certificate.diagnosis.copy_failed": "Nabigatzaileak ezin izan ditu datuak kopiatu.",
   "aeat_certificate.diagnosis.preproduction": "Aurreprodukzioa",
   "aeat_certificate.diagnosis.production": "Produkzioa",
   "aeat_certificate.diagnosis.no_candidate":
@@ -81,10 +81,10 @@ export const eu: Record<AeatCertificateKey, string> = {
   "aeat_certificate.does_not_match": "ez dator bat enpresarenarekin",
   "aeat_certificate.no_tax_id": "ez da ziurtagirian ageri",
   "aeat_certificate.days_left": "{days} egun falta dira",
-  "aeat_certificate.not_accepted_on": "AEATk ez zuen ziurtagiri hau onartu ({date}).",
+  "aeat_certificate.not_accepted_on": "AEATk ez zuen ziurtagiri hau onartu. Data: {date}.",
   "aeat_certificate.expires_tomorrow": "Bihar iraungiko da ({time})",
   "aeat_certificate.expires_today": "Gaur iraungiko da ({time})",
-  "aeat_certificate.expired_on": "Iraungita ({date})",
+  "aeat_certificate.expired_on": "Iraungita · {date}",
   "aeat_certificate.during_setup": "konfigurazioan",
   "aeat_certificate.not_recorded": "erregistratu gabe",
   "aeat_certificate.none_since_installed": "Bat ere ez instalatu zenetik",
@@ -95,7 +95,7 @@ export const eu: Record<AeatCertificateKey, string> = {
   "aeat_certificate.not_filing":
     "Waitron zerbitzari honek ez dio erregistrorik bidaltzen AEATri, eta ez du ziurtagiririk behar.",
   "aeat_certificate.warning_sello":
-    "Ziurtagiri hau iraungitzear dago ({date}). Eskatu orain berria FNMTri, zigilu elektroniko berria lortzeko asteak behar izan baitaitezke.",
+    "Ziurtagiri hau iraungitzear dago. Iraungitze-data: {date}. Eskatu orain berria FNMTri, zigilu elektroniko berria lortzeko asteak behar izan baitaitezke.",
   "aeat_certificate.warning_representante":
     "Ziurtagiri honen iraungitze-data {date} da. Eskuratu berria FNMTn ordurako.",
   "aeat_certificate.urgent":
@@ -105,7 +105,7 @@ export const eu: Record<AeatCertificateKey, string> = {
   "aeat_certificate.urgent_today":
     "Ziurtagiri hau gaur iraungiko da ({time}). Hortik aurrera, zerga-erregistroak zain geratuko dira ziurtagiri berri bat instalatu arte. Salmentek bere horretan jarraituko dute.",
   "aeat_certificate.expired":
-    "Ziurtagiri hau iraungita dago ({date}). Salmentek aurrera jarraitzen dute, baina zerga-erregistroak zain geratuko dira ziurtagiri berri bat instalatu arte.",
+    "Ziurtagiri hau iraungita dago. Iraungitze-data: {date}. Salmentek aurrera jarraitzen dute, baina zerga-erregistroak zain geratuko dira ziurtagiri berri bat instalatu arte.",
   "aeat_certificate.installed_line":
     "Ziurtagiria instalatu da. AEATk ziurtagiri honekin egindako egiaztapenari erantzun dio ({time}). Hurrengo bidalketan ziurtagiri hau erabiliko da.",
   "aeat_certificate.kind.sello": "Enpresaren zigilu elektronikoa (sello)",
@@ -134,7 +134,7 @@ export const eu: Record<AeatCertificateKey, string> = {
   "aeat_certificate.refused.old_encryption": "Fitxategi honek zifratze zaharra erabiltzen du.",
   "aeat_certificate.refused.no_private_key": "Fitxategi honek ez du gako pribaturik.",
   "aeat_certificate.refused.passphrase_wrong": "Pasahitz honek ez du fitxategia irekitzen.",
-  "aeat_certificate.refused.expired": "Ziurtagiri hau iraungita dago ({date}).",
+  "aeat_certificate.refused.expired": "Ziurtagiri hau iraungita dago. Iraungitze-data: {date}.",
   "aeat_certificate.refused.not_yet_valid":
     "Ziurtagiri honen balioaldia ez da hasi. Hasiera-data {date} da.",
   "aeat_certificate.refused.same": "Ziurtagiri hau instalatuta dago jada.",

@@ -136,7 +136,7 @@ export const EXPORT_GUIDE_STRINGS = {
   },
   "cert_help.mac.step1": {
     "eu-ES":
-      "Aplikazioak atalean, ireki Utilitateak eta gero Keychain Access. Nire ziurtagiriak atalean, hautatu sinadura-ziurtagiria.",
+      "Ireki Keychain Access «Applications → Utilities» atalean. «My Certificates» atalean, hautatu sinadura-ziurtagiria.",
     "gl-ES":
       "Abre Keychain Access en Applications → Utilities. En «My Certificates», selecciona o certificado de sinatura.",
     "ca-ES":
@@ -147,8 +147,7 @@ export const EXPORT_GUIDE_STRINGS = {
     es: "Abre Acceso a Llaveros desde Aplicaciones, Utilidades. En Mis certificados, selecciona tu certificado de firma.",
   },
   "cert_help.mac.step2": {
-    "eu-ES":
-      "Aukeratu Fitxategia eta gero Esportatu elementuak. Aukeratu .p12 fitxategiaren izena eta karpeta.",
+    "eu-ES": "Aukeratu «File → Export Items». Aukeratu .p12 fitxategiaren izena eta karpeta.",
     "gl-ES": "Escolle File → Export Items. Escolle un nome e un cartafol para o ficheiro .p12.",
     "ca-ES":
       "Al menú Arxiu, tria l’opció d’exportació. Tria un nom i una carpeta per al fitxer .p12.",
