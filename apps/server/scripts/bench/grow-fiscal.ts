@@ -27,29 +27,27 @@ const identifier = (name: string) => sql.raw(quoteIdent(name));
 const commas = (parts: SQL[]) => sql.join(parts, sql`, `);
 
 function walkUpColumns(tx: Transaction) {
-  const uniqueColumns = new Set<string>();
+  const columns = tx.all<{ name: string; required: number }>(
+    sql`select name, "notnull" as required from pragma_table_info('sales')`,
+  );
+  const required = new Set(columns.flatMap(({ name, required }) => (required ? [name] : [])));
+  const cleared = new Set<string>();
   for (const index of tx.all<{ name: string; origin: string }>(
     sql`select name, origin from pragma_index_list('sales') where "unique" = 1`,
   )) {
     if (index.origin === "pk") continue;
-    const columns = tx.all<{ name: string }>(
-      sql`select name from pragma_index_info(${index.name}) order by seqno`,
-    );
-    const names = columns.map((column) => column.name);
+    const names = tx
+      .all<{ name: string }>(sql`select name from pragma_index_info(${index.name}) order by seqno`)
+      .map((column) => column.name);
     if (names.length === 2 && names.includes("series_id") && names.includes("invoice_number"))
       continue;
-    for (const name of names) uniqueColumns.add(name);
+    // One null in a unique index's columns lets the copy past it.
+    const nullable = names.filter((name) => !required.has(name));
+    if (nullable.length === 0)
+      throw new Error(`bench: cannot copy a walk-up sale past the unique index ${index.name}`);
+    for (const name of nullable) cleared.add(name);
   }
-  return tx
-    .all<{ name: string; required: number }>(
-      sql`select name, "notnull" as required from pragma_table_info('sales')`,
-    )
-    .map(({ name, required }) => {
-      const clear = uniqueColumns.has(name);
-      if (clear && required)
-        throw new Error(`bench: cannot copy a walk-up sale with a required unique column ${name}`);
-      return { name, clear };
-    });
+  return columns.map(({ name }) => ({ name, clear: cleared.has(name) }));
 }
 
 function totals(tx: Transaction) {

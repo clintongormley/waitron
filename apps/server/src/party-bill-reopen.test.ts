@@ -212,7 +212,7 @@ async function closedWithOctopus(): Promise<Party> {
 
 /** The newest document filed for sale `saleId` worked out the long way, from core's own reads: the
  * last of its correction target's latest version and each correction filed after that version, in
- * the order the box wrote them. */
+ * the order the box wrote them, which `newestVersionFirst` follows where no box was taken over. */
 async function newestTheLongWay(tx: Transaction, saleId: string) {
   const target = await correctionTargetFor(tx, brandSaleId(saleId));
   const version = await latestVersionOf(tx, target);

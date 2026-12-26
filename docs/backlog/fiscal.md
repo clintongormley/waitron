@@ -437,7 +437,7 @@ check: "that sounds like a bad rule - remove that constraint"; the watcher clear
 sales, D11 of the [advances plan](../superpowers/plans/2026-11-19-adviser-advances.md), under it)._
 _2026-12-03: A1642 PR 2c makes the **Invoices** page (Sales and tax) and its month download show a restatement as
 filed (its corrected total and VAT split, naming the version it replaces) and name the latest version on a
-correction by differences; the accountant sheet keeps the change and labels it a corrective by substitution._
+correction by differences (since A2409, the version it was filed against); the accountant sheet keeps the change and labels it a corrective by substitution._
 _2026-12-05: a receipt made a full invoice keeps a dish whose money was all given back, at 0.00 under its list price,
 on the full invoice and its credit (the owner's rule of 2 December 18:20 for the bill, applied here as the watcher
 cleared on 5 December 04:07); a rate held only by such a dish files no 0.00 group._

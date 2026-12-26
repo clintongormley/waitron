@@ -2,7 +2,11 @@ import { and, eq, or, sql } from "drizzle-orm";
 import { requireEconomicWrite } from "./trading-admission.js";
 import { refunds, withTransaction } from "@waitron/db";
 import { codeOf } from "@waitron/server-kit";
-import { closeCollectionReturned, raisePendingRefundUnresolved } from "./bill-refund-alerts.js";
+import {
+  closeCollectionReturned,
+  raiseCorrectedTwice,
+  raisePendingRefundUnresolved,
+} from "./bill-refund-alerts.js";
 import { sweepInvoiceCorrections } from "./invoice-correction-alerts.js";
 import { recoverCardRefund, refundsPaused, tenderRefundIsLive } from "./tender-refund-sends.js";
 import type { TenderRefundDeps } from "./tender-refunds.js";
@@ -34,6 +38,7 @@ export async function recoverTenderRefunds(
     const failures: unknown[] = [];
     const failed = (error: unknown) => void failures.push(error);
     await closeCollectionReturned(deps.db, now).catch(failed);
+    await raiseCorrectedTwice(deps.db, now).catch(failed);
     await sweepInvoiceCorrections(deps, now, { fileSettled }).catch(failed);
     return failures;
   };

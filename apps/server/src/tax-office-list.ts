@@ -1,6 +1,6 @@
 import { sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
-import { formatInvoiceNumber } from "@waitron/core";
+import { formatInvoiceNumber, versionNamedBySql } from "@waitron/core";
 import { firstOfRepeatsSql, originalIsReceipt, sales, type Transaction } from "@waitron/db";
 import { validatedRangeWindow } from "@waitron/reporting";
 import { rawCentsToDecimal, type Decimal } from "@waitron/shared";
@@ -129,15 +129,15 @@ export function taxOfficeInvoicesSql(filter: TaxOfficeFilter): SQL {
       ${ISSUE_TIME} as issue_time, s.supply_day as supply_day,
       s.counterparty_legal_name as customer_name, s.counterparty_tax_id as customer_tax_id,
       ${FILED_SPLIT} as vat_breakdown, cast(${FILED_TOTAL} as text) as total, ${KIND} as kind,
-      case when s.restates_sale_id is null and s.replaces_original = 0
-        and s.repeats_sale_id is null then s.corrects_sale_id end as differences_of,
       cs.code as corrected_series, c.invoice_number as corrected_number,
       rs.code as reissued_series, r.invoice_number as reissued_number,
       sv.voided_at as cancelled_at
     from sales s
     join invoice_series sr on sr.id = s.series_id
     left join sale_voids sv on sv.sale_id = s.id
-    left join sales c on c.id = coalesce(s.repeats_sale_id, s.restates_sale_id, s.corrects_sale_id)
+    left join sales c on c.id = coalesce(s.repeats_sale_id, s.restates_sale_id,
+      case when s.replaces_original = 0
+        then ${versionNamedBySql(sql`s.id`, sql`s.corrects_sale_id`)} else s.corrects_sale_id end)
     left join invoice_series cs on cs.id = c.series_id
     left join sale_reissues ri on ri.invoice_sale_id = s.id
       and ${originalIsReceipt(sql`ri.original_sale_id`)}
@@ -161,8 +161,6 @@ interface RawRow extends Record<string, unknown> {
   vat_breakdown: string;
   total: string;
   kind: TaxOfficeKind;
-  /** On a correction by differences, the invoice it corrects; null on one issued again. */
-  differences_of: string | null;
   corrected_series: string | null;
   corrected_number: number | null;
   reissued_series: string | null;
@@ -200,53 +198,13 @@ function toInvoice(row: RawRow): TaxOfficeInvoice {
   };
 }
 
-/**
- * The number of the latest version of each invoice in `targets` that a restatement has replaced:
- * the restatement of it that no sale restates. Every restatement of an invoice corrects that
- * invoice (`sales_restatement_names_latest` admits one only naming the invoice or a restatement
- * correcting it), and a correction by differences names its invoice's latest version: the same
- * trigger refuses a restatement once the invoice holds one, so the version found is the one it
- * named when filed.
- */
-async function latestVersionNumbers(
-  tx: Transaction,
-  targets: readonly string[],
-): Promise<Map<string, string>> {
-  if (targets.length === 0) return new Map();
-  const { rows } = await tx.execute<{ target: string; code: string; invoice_number: number }>(sql`
-    select r.corrects_sale_id as target, rs.code as code, r.invoice_number as invoice_number
-    from sales r join invoice_series rs on rs.id = r.series_id
-    where r.restates_sale_id is not null
-      and r.corrects_sale_id in (${sql.join(
-        [...new Set(targets)].map((id) => sql`${id}`),
-        sql`, `,
-      )})
-      and not exists (select 1 from sales later where later.restates_sale_id = r.id)`);
-  const latest = new Map<string, string>();
-  for (const row of rows) {
-    if (latest.has(row.target)) {
-      throw new Error(`sales: the restatements of ${row.target} do not end in one version`);
-    }
-    latest.set(row.target, formatInvoiceNumber(row.code, row.invoice_number));
-  }
-  return latest;
-}
-
 export async function listTaxOfficeInvoices(
   tx: Transaction,
   filter: TaxOfficeFilter,
 ): Promise<TaxOfficePage> {
   const { rows: read } = await tx.execute<RawRow>(taxOfficeInvoicesSql(filter));
   const page = read.slice(0, filter.limit);
-  const latest = await latestVersionNumbers(
-    tx,
-    page.flatMap((row) => (row.differences_of === null ? [] : [row.differences_of])),
-  );
-  const rows = page.map((row) => {
-    const invoice = toInvoice(row);
-    const named = row.differences_of === null ? undefined : latest.get(row.differences_of);
-    return named === undefined ? invoice : { ...invoice, corrects: [named] };
-  });
+  const rows = page.map(toInvoice);
   const last = rows.at(-1);
   return {
     rows,

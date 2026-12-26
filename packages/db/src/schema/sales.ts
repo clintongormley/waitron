@@ -190,8 +190,10 @@ export const sales = table(
       foreignColumns: [t.id],
       name: "sales_restates_fk",
     }).onDelete("restrict"),
+    // One box restates a version once; `sales_restatement_names_latest` refuses another box's unless
+    // that box was taken over.
     uniqueIndex("sales_one_restatement_uq")
-      .on(t.restatesSaleId)
+      .on(t.restatesSaleId, t.nodeId)
       .where(sql`${t.restatesSaleId} is not null`),
     foreignKey({
       columns: [t.repeatsSaleId],

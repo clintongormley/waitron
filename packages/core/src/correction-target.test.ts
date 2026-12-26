@@ -1,5 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { decimal, deviceOrigin } from "@waitron/shared";
 import type { DeviceId, NodeId, SaleId, SeriesId } from "@waitron/shared";
@@ -8,7 +8,7 @@ import type { TrustedClock } from "@waitron/fiscal";
 import { CORE_MIGRATIONS, captureError, saleReissues, sales, withTransaction } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { seedDevice } from "@waitron/db/testing/seed.js";
+import { seedDevice, seedNode, seedPerson } from "@waitron/db/testing/seed.js";
 import { hashPin, loginWithPin } from "@waitron/identity";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { previewCorrectionAmounts } from "./correction-history.js";
@@ -18,6 +18,7 @@ import {
   earlierCorrectionTotalsOf,
   earlierCorrectionsOf,
   latestVersionOf,
+  versionNamedBySql,
 } from "./correction-target.js";
 import { recordCorrection } from "./record-correction.js";
 import { figuresOfVersion } from "./restatement-figures.js";
@@ -405,9 +406,9 @@ describe("latestVersionOf", () => {
     return withTransaction(suite.db, (tx) => latestVersionOf(tx, saleId));
   }
 
-  function restatement(target: SaleId, restates: SaleId, total: string): Promise<SaleId> {
+  function restatement(target: SaleId, restates: SaleId, total: string, change = "-3.00") {
     return sale({
-      total: "-3.00",
+      total: change,
       correctsSaleId: target,
       restatesSaleId: restates,
       restatedTotal: total,
@@ -436,6 +437,23 @@ describe("latestVersionOf", () => {
     });
     const r1 = await restatement(replacement, replacement, "6.00");
     expect(await latestOf(replacement)).toBe(r1);
+  });
+
+  it("answers the version of the box in charge, and names each correction's own, after a return", async () => {
+    const old = seed.nodeId;
+    seed = { ...seed, nodeId: await seedNode(suite.db) };
+    suite.db.run(sql`insert into handover_activations values ('takeover', 'emergency', ${old},
+      ${seed.nodeId}, '{}', ${await seedPerson(suite.db, { displayName: "Operator" })}, '2026-10-05T11:00:00.000Z')`);
+    const target = await sale({ total: "9.00" });
+    const own = await restatement(target, target, "9.00", "0.00");
+    const byDifferences = await sale({ total: "-6.00", correctsSaleId: target });
+    seed = { ...seed, nodeId: old };
+    const back = await restatement(target, target, "5.00");
+    const backByDifferences = await sale({ total: "-5.00", correctsSaleId: target });
+    expect(await latestOf(target)).toBe(own);
+    const named = (id: SaleId) =>
+      suite.db.all(sql`select ${versionNamedBySql(sql`${id}`, sql`${target}`)} as id`);
+    expect([byDifferences, backByDifferences].flatMap(named)).toEqual([{ id: own }, { id: back }]);
   });
 
   // The database refuses a cycle of restatements, so only a query answering no row reaches this.

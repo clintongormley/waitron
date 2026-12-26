@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "ddce61f2-6270-4543-bfb3-aa86a2d05079",
+  "id": "82ad241e-418e-4b48-9856-fd8c35f5e0b1",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -11692,7 +11692,8 @@
         "sales_one_restatement_uq": {
           "name": "sales_one_restatement_uq",
           "columns": [
-            "restates_sale_id"
+            "restates_sale_id",
+            "node_id"
           ],
           "isUnique": true,
           "where": "\"sales\".\"restates_sale_id\" is not null"

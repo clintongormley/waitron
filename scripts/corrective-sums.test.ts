@@ -161,6 +161,19 @@ const ALLOWED: readonly { file: string; fragment: string; lines: number; reason:
       "looks up a replaced sale's supply day to list the sale under that day; it totals nothing a sale owes",
   },
   {
+    file: "apps/server/src/taken-over-correction.ts",
+    fragment: "join sales n on n.id = filed.corrects_sale_id",
+    lines: 1,
+    reason: "finds the invoice a request's correction was filed against, to name it",
+  },
+  {
+    file: "packages/core/src/correction-target.ts",
+    fragment:
+      "where version.corrects_sale_id = ${targetId} and version.restates_sale_id is not null",
+    lines: 1,
+    reason: "finds the version a correction was filed against, to name it; it sums nothing",
+  },
+  {
     file: "packages/core/src/correction-target.ts",
     fragment: "inArray(sales.correctsSaleId, [...saleIds]), eq(sales.replacesOriginal, true)",
     lines: 1,

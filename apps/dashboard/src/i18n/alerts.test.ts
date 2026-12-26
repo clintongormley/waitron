@@ -2408,6 +2408,15 @@ it("names the document whose payment was over-refunded", () => {
   expect(message(true)).toContain("receipt A/12");
 });
 
+it("says a receipt or an invoice was corrected twice for one refund", () => {
+  const params = { invoice: "A/12", amount: "25.00" };
+  const rest =
+    "A/12 was corrected twice for the same €25.00 refund. Two boxes recorded that refund.";
+  const code = "bill.corrected_twice";
+  expect(alertMessage(code, params, "en")).toBe(`Invoice ${rest}`);
+  expect(alertMessage(code, { ...params, receipt: true }, "en")).toBe(`Receipt ${rest}`);
+});
+
 it("names a station with no output", () => {
   expect(alertMessage("station.no_output", { station: "Bar" }, "en")).toBe(
     "Bar has no printer or station screen in use.",

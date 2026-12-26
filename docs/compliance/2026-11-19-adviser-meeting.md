@@ -467,6 +467,10 @@ Unless an example names the document it starts from, it starts from one ticket, 
 
   *Is each of these right? May Waitron allow a new invoice to customer B to take off a payment on account invoiced to customer A, and may a payment on account's own full invoice go to another customer, before or after the final invoice takes it off?*
 
+- **Added on 25 December, two boxes that each corrected the same ticket (our best guess).** The venue's box breaks down and its spare box takes over, working from a copy a few minutes old. On 1 December ticket S/500 is €25.00 (base €22.73, VAT €2.27). Just before breaking down, the first box gives back €5.00 and files R/1, R5 "S", naming S/500: €20.00 (base €18.18, VAT €1.82). The spare's copy does not show that. A guest at the same table then gets €8.00 back, and the spare files NR/1, R5 "S", also naming S/500: €17.00 (base €15.45, VAT €1.55). Later the first box is switched on again and hands over its records. Waitron now sends both to the tax agency as each box filed them. Neither shows the €12.00 left after both refunds. In a rarer case both boxes file a correction for one and the same refund: a €25.00 ticket given back once has two corrections of −€25.00. Waitron then warns the manager and changes nothing.
+
+  *Is anything more owed once both corrections are filed, and with which figures? How is the ticket corrected twice for one refund put right?*
+
 **16. A counter bill that comes to €0.00** (added 1 December)
 
 - **What Waitron does.** At the counter a bill can come to €0.00, for example a member of staff's meal given free in full. Waitron then issues a simplified invoice (ticket) for €0.00 and files it with the tax agency like any other; no money is taken. Staff are not offered a full invoice for such a bill, and if they chose one before the bill fell to €0.00 (by taking items off or giving them free), the bill is issued as a €0.00 ticket instead. One case is still different: a counter order sent to the kitchen to be paid later, with a full invoice already chosen, and then given free in full, is issued as a full invoice for €0.00 to that customer, unless staff choose **Receipt instead** on the payment screen. *Is a €0.00 ticket the right document for a bill given free in full? Is the €0.00 full invoice in the last case acceptable, or should it also be a ticket? If the customer asks for a full invoice for a €0.00 bill, should Waitron issue one?*
@@ -820,6 +824,10 @@ Salvo que un ejemplo indique el documento del que parte, parte de un mismo tique
 
   *¿Es correcto cada uno de estos puntos? ¿Puede Waitron permitir que una nueva factura al cliente B descuente un pago a cuenta facturado al cliente A, y que la propia factura completa de un pago a cuenta pase a otro cliente, antes o después de que la factura final lo descuente?*
 
+- **Añadido el 25 de diciembre, dos servidores que rectificaron cada uno el mismo tique (nuestra mejor interpretación).** El servidor del local se avería y el servidor de reserva toma el relevo con una copia de hace unos minutos. El 1 de diciembre el tique S/500 es de 25,00 € (base 22,73 €, cuota 2,27 €). Justo antes de averiarse, el primer servidor devuelve 5,00 € y registra R/1, R5 "S", que identifica S/500: 20,00 € (base 18,18 €, cuota 1,82 €). La copia del servidor de reserva no lo recoge. Después se devuelven 8,00 € a un cliente de la misma mesa y el servidor de reserva registra NR/1, R5 "S", que también identifica S/500: 17,00 € (base 15,45 €, cuota 1,55 €). Más tarde se vuelve a encender el primer servidor y entrega sus registros. Waitron envía entonces ambos a la AEAT tal como los registró cada servidor. Ninguno refleja los 12,00 € que quedan tras las dos devoluciones. En un caso más raro, los dos servidores registran una rectificativa por una misma devolución: un tique de 25,00 € devuelto una sola vez tiene dos rectificativas de −25,00 €. Waitron avisa entonces al encargado y no cambia nada.
+
+  *¿Queda algo más por presentar una vez registradas ambas rectificativas, y con qué importes? ¿Cómo se corrige el tique rectificado dos veces por una sola devolución?*
+
 Nota: ____
 
 **16. Una cuenta de barra que suma 0,00 €** (añadida el 1 de diciembre)
@@ -1119,3 +1127,9 @@ refund dated 25 December, of a ticket of 30 November, under month 11 and not und
 records up, showed that the reply states 30-11-2026. What it says about the VAT return was run
 through Waitron's own reports on 25 December, by month and by quarter. Copy it into the shared
 Google Doc before sending.
+
+Question 15's last point, two boxes that each corrected the same ticket, was added in both parts on
+25 December, when Waitron began to accept an earlier box's correction after a spare box took over
+([plan](../superpowers/plans/2026-12-25-a2409-accept-old-box.md)). Its figures are worked by hand at
+10%; the tax agency's test service has not been asked. Copy it into the shared Google Doc before
+sending.

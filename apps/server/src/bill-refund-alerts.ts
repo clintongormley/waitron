@@ -8,11 +8,12 @@ import {
   type refunds,
   type Transaction,
 } from "@waitron/db";
-import { markIncidentHandled, recordIncidentOnce } from "@waitron/core";
+import { formatInvoiceNumber, markIncidentHandled, recordIncidentOnce } from "@waitron/core";
 import { AppError, centsToDecimal, jobOrigin, readOrigin, saleId } from "@waitron/shared";
 import type { Decimal, Origin } from "@waitron/shared";
 import { collectionRefundsOwed } from "./closed-bill-money.js";
 import { openAlert } from "./correction-incidents.js";
+import { correctedByBothBoxes } from "./taken-over-correction.js";
 import "./errors.js";
 
 type RefundRow = typeof refunds.$inferSelect;
@@ -150,4 +151,19 @@ export async function closeCollectionReturned(db: Database, now: Date): Promise<
     for (const { id } of await settled(tx))
       await markIncidentHandled(tx, { id, personId: null, handledAt: now });
   });
+}
+
+export async function raiseCorrectedTwice(db: Database, now: Date): Promise<void> {
+  for (const row of correctedByBothBoxes(db)) {
+    const error = new AppError("bill.corrected_twice", {
+      invoice: formatInvoiceNumber(row.code, row.number),
+      amount: centsToDecimal(row.amount),
+      receipt: Boolean(row.receipt),
+      ...(row.orderId ? { orderId: row.orderId } : {}),
+    });
+    const alert = { origin: jobOrigin("payment_check"), saleId: saleId(row.filed), error };
+    await withTransaction(db, (tx) =>
+      recordIncidentOnce(tx, { ...alert, severity: "error", detectedAt: now }),
+    );
+  }
 }
