@@ -9,13 +9,13 @@ export const handoverEu: Record<keyof typeof handoverEn, string> = {
   "handover.wait":
     "Azken saiakeran ezin izan da aurrera egin. Orri honek automatikoki egiaztatuko du berriro.",
   "handover.check_failed":
-    "Kopiaren egiaztapenak huts egin du. Waitron zerbitzari honek ez du lokalaren ardura hartu. Automatikoki saiatuko da berriro.",
+    "Kopiaren egiaztapenak huts egin du. Waitron zerbitzari honek ez du lekukoa hartu. Automatikoki saiatuko da berriro.",
   "handover.check_help":
     "Egiaztapenek huts egiten jarraitzen badute, irakurri nola aldatu ordezko Waitron zerbitzarira",
   "handover.space":
     "Azken saiakeran ez zegoen nahikoa leku Waitron zerbitzari honetan. Orri honek automatikoki egiaztatuko du berriro.",
   "handover.source": "Azken saiakeran ezin izan da eskualdatzearen urrats hau osatu.",
-  "handover.done": "Waitron zerbitzari honek hartu du lokalaren ardura.",
+  "handover.done": "Waitron zerbitzari honek lekukoa hartu du.",
   "handover.restarting": "Lokala hemen abiarazi da. Waitron zerbitzari hau berrabiarazten ari da.",
   "handover.continue": "Jarraitu Waitron zerbitzari honetan",
   "handover.closed": "Eskualdatzea Waitron zerbitzari hau aktibatu gabe amaitu da.",
@@ -84,7 +84,8 @@ export const handoverEu: Record<keyof typeof handoverEn, string> = {
   "handover.emergency.copy_changed": "Kopia aldatu egin da irakurtzen ari zinela.",
   "handover.emergency.latest_activity": "Kopia honetako azken salmenta edo eskaera",
   "handover.emergency.no_date": "Kopia honetan ez dago data duen salmentarik edo eskaerarik.",
-  "handover.emergency.servers": "Ireki aurreko Waitron zerbitzari nagusiko Zerbitzariak orria",
+  "handover.emergency.servers":
+    "Ireki aurreko Waitron zerbitzari nagusiko «Waitron zerbitzariak» orria",
   "handover.emergency.sourceSwitchedOff": "Aurreko Waitron zerbitzari nagusia itzalita dago.",
   "handover.emergency.noParallelRecovery":
     "Une honetan beste inor ez da ari lokala Waitron zerbitzari nagusi berri batera aldatzen.",
@@ -122,8 +123,9 @@ export const handoverEu: Record<keyof typeof handoverEn, string> = {
     "Gailu honi erantzun dio. Ez dago Waitron zerbitzariz aldatu beharrik. Sakatu «Atzera» eta jarraitu lanean.",
   "handover.emergency.still_move": "Hala ere, lokala Waitron zerbitzari honetara aldatu behar dut",
   "handover.emergency.still_move_body":
-    "Ireki Waitron zerbitzari nagusiko Zerbitzariak orria lokala eskualdatzeko. Matxuratuta badago, itzali eta egiaztatu berriro.",
-  "handover.emergency.main_servers": "Ireki Waitron zerbitzari nagusiko Zerbitzariak orria",
+    "Ireki Waitron zerbitzari nagusiko «Waitron zerbitzariak» orria lokala eskualdatzeko. Matxuratuta badago, itzali eta egiaztatu berriro.",
+  "handover.emergency.main_servers":
+    "Ireki Waitron zerbitzari nagusiko «Waitron zerbitzariak» orria",
   "handover.emergency.main_check_again": "Egiaztatu berriro",
   "handover.emergency.silent_heading": "Waitron zerbitzari nagusiak ez du erantzuten",
   "handover.emergency.silent_for": "{duration} darama erantzun gabe.",
@@ -153,7 +155,7 @@ export const handoverEu: Record<keyof typeof handoverEn, string> = {
     "Aldaketa erregistratu da, baina ez da amaitu. Hasi saioa amaitzeko.",
   "handover.emergency.switching_to": "Waitron zerbitzari honetara aldatzen",
   "handover.emergency.step_switch":
-    "Aldaketa erregistratu da. Waitron zerbitzari honek hartu du lokalaren ardura",
+    "Aldaketa erregistratu da: Waitron zerbitzari honek hartzen du orain lekukoa",
   "handover.emergency.step_clock": "Waitron zerbitzari honen ordua egiaztatzen",
   "handover.emergency.step_clock_internet":
     "Waitron zerbitzariaren erlojua Interneteko orduarekin sinkronizatuta dago",
@@ -163,7 +165,7 @@ export const handoverEu: Record<keyof typeof handoverEn, string> = {
   "handover.emergency.done_heading": "Waitron zerbitzari honek kudeatzen du orain lokala",
   "handover.emergency.done_warning": "Ez berrezarri aurreko Waitron zerbitzari nagusia!",
   "handover.emergency.done_old_box":
-    "Baliteke Waitron zerbitzari honek oraindik behar dituen datuak izatea. Berriro piztean, faktura-erregistroak eta lanorduak zerbitzari honetara bidaliko ditu eta gero nagusi izateari utziko dio.",
+    "Baliteke aurreko Waitron zerbitzariak honek oraindik behar dituen datuak izatea. Berriro piztean, fakturazio-erregistroak eta lanorduak zerbitzari honetara bidaliko ditu eta gero nagusi izateari utziko dio.",
   "handover.emergency.done_afterwards":
     "Ondoren, aukeratu «{action}» kontrol-paneleko orri honetan: {page}.",
   "handover.emergency.done_action": "Ezabatu eta kendu",

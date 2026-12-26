@@ -46,7 +46,7 @@ export const startEu: Record<keyof typeof startEn, string> = {
   "emergency.status_source_recent":
     "Cloud zerbitzuak jakinarazi du duela gutxi izan duela aurreko Waitron zerbitzariaren berri.",
   "emergency.status_setting_off": "Larrialdiko abioa desaktibatuta dago.",
-  "emergency.status_level_inactive": "Larrialdiko abiorako Connected plan aktibo bat behar da.",
+  "emergency.status_level_inactive": "Larrialdiko abiorako «Konektatuta» plan aktiboa behar da.",
   "emergency.status_no_payment_method": "Larrialdiko abiorako ordainketa-metodo bat behar da.",
   "emergency.status_not_provisioned": "Cloud zerbitzuak ezin du oraindik lokal hau abiarazi.",
   "emergency.status_state_not_ready":
@@ -60,9 +60,9 @@ export const startEu: Record<keyof typeof startEn, string> = {
   "connection.install_certificate": "Instalatu ziurtagiria",
   "connection.checking": "Konexioa egiaztatzen…",
   "connection.continue": "Jarraitu konfigurazioarekin",
-  "connection.join": "Elkartu edo berreskuratu",
-  "connection.join_hint": "Elkartzeko edo berreskuratzeko ez da ziurtagiririk behar.",
-  "role.heading": "Elkartu lehendik dagoen jatetxe batekin edo berreskuratu",
+  "connection.join": "Egin bat edo berreskuratu",
+  "connection.join_hint": "Bat egiteko edo berreskuratzeko ez da ziurtagiririk behar.",
+  "role.heading": "Egin bat lehendik dagoen jatetxe batekin edo berreskuratu",
   "role.mirror.heading": "Gehitu ispilu-nodo bat",
   "role.mirror.copy": "Waitron zerbitzari nagusia oraindik martxan duen jatetxe baterako.",
   "role.restore.heading": "Leheneratu segurtasun-kopia batetik",
@@ -70,38 +70,38 @@ export const startEu: Record<keyof typeof startEn, string> = {
   "role.bucket.heading": "Leheneratu nire segurtasun-kopiaren kokalekutik",
   "role.bucket.copy": "Zure biltegiko etengabeko kopia.",
   "role.back": "Atzera",
-  "connect.heading": "Elkartu Waitron zerbitzari nagusiarekin",
+  "connect.heading": "Egin bat Waitron zerbitzari nagusiarekin",
   "connect.intro":
-    "Waitron zerbitzari hau ordezko gisa elkartuko da zerbitzari nagusiarekin. Lokalaren datuen kopia eguneratua gordeko du, zerbitzari nagusiak huts egiten badu edo aurrez prestatutako eskualdatzea aukeratzen baduzu haren lekua hartzeko.",
+    "Waitron zerbitzari honek ordezko gisa bat egingo du zerbitzari nagusiarekin. Lokalaren datuen kopia eguneratua gordeko du, zerbitzari nagusiak huts egiten badu edo aurrez prestatutako eskualdatzea aukeratzen baduzu haren lekua hartzeko.",
   "connect.primary_url.label": "Waitron zerbitzari nagusiaren helbidea",
   "connect.primary_url.error": "Idatzi Waitron zerbitzari nagusiaren helbidea.",
   "connect.primary_url.refused":
     "Ezin da helbide hau erabili. Waitron zerbitzari nagusiaren helbideak haren izena eta https:// behar ditu, adibidez https://waitron.local. Ez da sare lokaleko IP helbiderik onartzen, hala nola https://192.168.1.10.",
   "connect.primary_url.hint": "https://waitron.local",
   "connect.back": "Atzera",
-  "connect.join": "Elkartu",
+  "connect.join": "Egin bat",
   "connect.start_again": "Hasi berriro",
   "connect.no": "Ez",
   "connect.try_again": "Saiatu berriro",
   "connect.finish.bundle_fetch_failed":
     "Waitron zerbitzari honek ezin izan du zerbitzari nagusitik egiaztapena gainditzen duen kopiarik lortu. Ez da ezer instalatu.",
   "connect.confirm.bundle_fetch_failed":
-    "Waitron zerbitzari nagusiak ez dio erantzun erabilgarririk eman zerbitzari honen elkartze-eskaerari.",
-  "connect.reading": "Waitron zerbitzari honen elkartze-eskaera egiaztatzen…",
+    "Waitron zerbitzari nagusiak ez dio erantzun erabilgarririk eman zerbitzari honen bat egiteko eskaerari.",
+  "connect.reading": "Waitron zerbitzari honen bat egiteko eskaera egiaztatzen…",
   "connect.waiting.open_link": "Ireki Waitron zerbitzariak orria zerbitzari nagusian",
   "connect.waiting.open_after":
-    " eta aukeratu Egiaztatu Waitron zerbitzari honen eskaeraren ondoan.",
+    " eta aukeratu «Egiaztatu» Waitron zerbitzari honen eskaeraren ondoan.",
   "connect.waiting.lead": "Waitron zerbitzari nagusiak kode hau erakusten al du?",
-  "connect.waiting.confirmed": "Orain aukeratu Gehitu ordezko gisa Waitron zerbitzari nagusian.",
+  "connect.waiting.confirmed": "Orain aukeratu «Gehitu ordezko gisa» Waitron zerbitzari nagusian.",
   "connect.waiting.time_left": "Geratzen den denbora: {minutes} min",
   "connect.approved": "Waitron zerbitzari nagusiak zerbitzari hau gehitu du.",
-  "connect.approved.finishing": "Waitron zerbitzari hau elkartzen amaitzen ari da…",
+  "connect.approved.finishing": "Waitron zerbitzari hau bat egiten amaitzen ari da…",
   "connect.elsewhere":
-    "Beste orri edo gailu batetik hasi da elkartzea. Orri honek ezin du haren kodea erakutsi.",
+    "Beste orri edo gailu batetik hasi da bat egiteko prozesua. Orri honek ezin du haren kodea erakutsi.",
   "connect.replaced":
-    "Beste orri edo gailu batetik amaitu da orri honetako elkartzea. Kodeak ez du jada balio.",
+    "Beste orri edo gailu batetik amaitu da orri honetako bat egiteko prozesua. Kodeak ez du jada balio.",
   "connect.ended.dismissed":
-    "Waitron zerbitzari nagusian eskaera hau baztertu dute edo Ez erantzun diote.",
+    "Waitron zerbitzari nagusian eskaera hau baztertu dute edo «Ez» erantzun diote.",
   "connect.ended.cancelled":
     "Eskaera hau bertan behera utzi da. Kodeak ez du jada balio eta ez da ezer bidali.",
   "connect.ended.stopped":
@@ -109,10 +109,11 @@ export const startEu: Record<keyof typeof startEn, string> = {
   "connect.ended.membership_full": "Waitron zerbitzari nagusiaren zerbitzari-zerrenda beteta dago.",
   "connect.ended.unknown":
     "Waitron zerbitzari nagusiak eskaera hau amaitu du. Kodeak ez du jada balio eta ez da ezer bidali.",
-  "connect.ended.code_taken": "Elkartzeko kodea dagoeneko erabiltzen ari da.",
+  "connect.ended.code_taken": "Bat egiteko kodea dagoeneko erabiltzen ari da.",
   "connect.ended.invalid":
     "Waitron zerbitzari nagusiak ezin izan du zerbitzari honen eskaera irakurri.",
-  "connect.failed": "Elkartzea gelditu da. Kodeak ez du jada balio eta ez da ezer bidali.",
+  "connect.failed":
+    "Bat egiteko prozesua gelditu da. Kodeak ez du jada balio eta ez da ezer bidali.",
   "connect.failed.not_found":
     "Waitron zerbitzari nagusiak jada ez dauka eskaera hau. Epea amaitu da edo zerbitzari nagusia berrabiarazi da.",
   "connect.failed.copy_invalid":
@@ -123,23 +124,23 @@ export const startEu: Record<keyof typeof startEn, string> = {
     "Waitron zerbitzari nagusiak jada ez dauka eskaera hau. Epea amaitu da edo zerbitzari nagusia berrabiarazi da.",
   "connect.refusal.join_address_mismatch":
     "Waitron zerbitzari nagusiak zerbitzari honek ez duen sare-helbide batetik jaso du haren eskaera. Baliteke sareko zerbaitek birbidaltzea.",
-  "connect.refusal.join_code_taken": "Elkartzeko kodea dagoeneko erabiltzen ari da.",
+  "connect.refusal.join_code_taken": "Bat egiteko kodea dagoeneko erabiltzen ari da.",
   "connect.refusal.join_full_address":
     "Waitron zerbitzari nagusiak eskaera gehiegi jaso ditu zerbitzari honen helbidetik azken minutuan.",
   "connect.refusal.join_full_network":
-    "Waitron zerbitzari nagusiak elkartze-eskaera gehiegi jaso ditu saretik azken minutuan.",
+    "Waitron zerbitzari nagusiak bat egiteko eskaera gehiegi jaso ditu saretik azken minutuan.",
   "connect.refusal.join_full_listed":
-    "Beste {max} Waitron zerbitzarik eskatu diote dagoeneko zerbitzari nagusiari elkartzea.",
+    "Beste {max} Waitron zerbitzarik eskatu diote dagoeneko zerbitzari nagusiari bat egitea.",
   "connect.refusal.join_full_recent":
-    "Waitron zerbitzari nagusiak {max} elkartze-eskaera jaso ditu azken {minutes} minutuetan, Ez edo Hasi berriro aukeratuta amaitu direnak barne. Horiek ez dira jada Zerbitzariak orrian agertzen. Muga beranduenez une honetan kenduko da: {retryAt}.",
+    "Waitron zerbitzari nagusiak bat egiteko {max} eskaera jaso ditu azken {minutes} minutuetan, «Ez» edo «Hasi berriro» aukeratuta amaitu direnak barne. Horiek ez dira jada «Waitron zerbitzariak» orrian agertzen. Muga beranduenez une honetan kenduko da: {retryAt}.",
   "connect.refusal.join_waiting":
-    "Waitron zerbitzari hau elkartzeko zain dago edo oraindik azken eskaera amaitzen ari da.",
+    "Waitron zerbitzari hau bat egiteko zain dago edo oraindik azken eskaera amaitzen ari da.",
   "connect.refusal.join_approving":
     "Waitron zerbitzari nagusia zerbitzari hau gehitzen ari da dagoeneko. Ezin da eskaera hemendik amaitu.",
   "connect.refusal.join_in_use":
-    "Waitron zerbitzari honen elkartze-eskaera beste orri edo gailu batean dago irekita orain.",
+    "Waitron zerbitzari honen bat egiteko eskaera beste orri edo gailu batean dago irekita orain.",
   "connect.refusal.join_handle_invalid":
-    "Elkartzea beste orri edo gailu batean hasi da eta ezin da orri honetan amaitu.",
+    "Bat egiteko prozesua beste orri edo gailu batean hasi da eta ezin da orri honetan amaitu.",
   "connect.refusal.unreachable":
     "Waitron zerbitzari honek ez du erantzun erabilgarririk jaso helbide horretako zerbitzari nagusitik.",
   "connect.refusal.clocks_apart":
@@ -147,13 +148,13 @@ export const startEu: Record<keyof typeof startEn, string> = {
   "connect.refusal.name_taken":
     "Waitron zerbitzari honek lokaleko beste zerbitzari batek darabilen izena aukeratu du. Ez da ezer aldatu.",
   "connect.refusal.insecure":
-    "Orri honek ez du konexio segururik erabiltzen. Waitron zerbitzari hau ez da hemendik elkartuko.",
+    "Orri honek ez du konexio segururik erabiltzen. Waitron zerbitzari honek ez du hemendik bat egingo.",
   "connect.refusal.adopt_incomplete":
-    "Waitron zerbitzari honen aurreko elkartze bat erdibidean gelditu da.",
+    "Waitron zerbitzari honen bat egiteko aurreko saiakera erdibidean gelditu da.",
   "connect.refusal.generic": "Eragiketak huts egin du, saiatu berriro.",
   "mode.heading": "Konfiguratu Waitron zerbitzari hau",
   "mode.other_box": "Beste Waitron zerbitzari batek jatetxe bat du martxan sare honetan.",
-  "mode.join_spare.heading": "Elkartu ordezko gisa",
+  "mode.join_spare.heading": "Egin bat ordezko gisa",
   "mode.join_spare.copy":
     "Gehitu Waitron zerbitzari hau martxan dagoen jatetxearen ordezko zerbitzari gisa. Zerbitzari nagusiak huts egiten badu, haren lekua har dezake.",
   "mode.others.heading": "Beste aukera batzuk",
@@ -162,11 +163,11 @@ export const startEu: Record<keyof typeof startEn, string> = {
     "Praktikatzeko Waitron zerbitzaria. Ez zaio ezer bidaltzen Zerga Agentziari, lasai probatu eta gero baztertu dezakezu.",
   "mode.prepare.heading": "Prestatu zure jatetxea",
   "mode.prepare.copy":
-    "Sartu benetako menuak, langileak eta planoak, eta praktikatu probako ordainketekin. Ez zaio ezer bidaltzen Zerga Agentziari.",
+    "Sartu benetako kartak, langileak eta planoak, eta praktikatu probako ordainketekin. Ez zaio ezer bidaltzen Zerga Agentziari.",
   "mode.live.heading": "Abiarazi jatetxe berri bat",
   "mode.live.copy":
     "Salmenta bakoitza Zerga Agentziari (AEAT) bidaltzen zaio. Gero ezin izango duzu aldatu.",
-  "mode.existing.heading": "Elkartu jatetxe batekin edo berreskuratu",
+  "mode.existing.heading": "Egin bat jatetxe batekin edo berreskuratu",
   "mode.recover.heading": "Berreskuratu jatetxe bat",
   "mode.confirm.heading": "Hau behin betikoa da",
   "mode.confirm.warning":
@@ -204,8 +205,9 @@ export const startEu: Record<keyof typeof startEn, string> = {
   "successor.heading": "Baliteke beste Waitron zerbitzari batek lekua hartu izana",
   "successor.reason":
     "Waitron zerbitzari honek eskualdatze bat erregistratu du. Segurtasun-kopia hau leheneratuz gero, ondorengo lan guztia galduko da.",
-  "successor.gone": "Ordezko Waitron zerbitzaria{id} behin betiko itzalita dago.",
-  "successor.problem": "Berretsi ordezko Waitron zerbitzaria behin betiko itzalita dagoela.",
+  "successor.gone": "Lekua hartu duen Waitron zerbitzaria{id} behin betiko itzalita dago.",
+  "successor.problem":
+    "Berretsi lekua hartu duen Waitron zerbitzaria behin betiko itzalita dagoela.",
   "old_box.heading": "Baliteke aurreko Waitron zerbitzaria oraindik martxan egotea",
   "old_box.problem": "Berretsi aurreko Waitron zerbitzaria behin betiko itzalita dagoela.",
   "old_box.wrote_at":
@@ -217,7 +219,7 @@ export const startEu: Record<keyof typeof startEn, string> = {
   "server_fields.legal_name":
     "Izenak gehienez 120 karaktere izan behar ditu. Kendu Zerga Agentziaren erregistroek onartzen ez dituzten ezkutuko karaktereak. Izena itsatsi ordez eskuz idatzita kendu ohi dira.",
   "server_fields.tax_id": "Egiaztatu IFZ. Enpresa berri batek berea behar du.",
-  "server_fields.taxpayer_domicile": "Idatzi enpresaren helbide sozial osoa.",
+  "server_fields.taxpayer_domicile": "Idatzi enpresaren zerga-helbide osoa.",
   "server_fields.day_cutover":
     "Ordu hori ez da baliozkoa. Idatzi 00:00 eta 23:59 arteko ordu bat, adibidez 04:00.",
 };

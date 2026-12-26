@@ -350,12 +350,12 @@ const basqueOwnerWords: typeof initialOwnerCa = {
   interrupted: "Hasierako konfigurazioa eten egin da",
   missingDatabase: "Konfigurazioaren datu-basea falta da.",
   missingAsk:
-    "Waitron zerbitzari honek ezin du egiaztatu konfigurazio honetan AEATera ezer bidali edo salmentarik egin den. Erregistroaren arabera:",
+    "Waitron zerbitzari honek ezin du egiaztatu konfigurazio honetan AEATri ezer bidali edo salmentarik egin den. Erregistroaren arabera:",
   reachedNotStarted: "aktibazioa ez da hasi",
   reachedFiscalStarted: "aktibazioa hasi da, baina ez dago amaitu den berririk",
   reachedFiscalFinished: "aktibazioa amaitu da",
   missingBackup: "Segurtasun-kopia baduzu, leheneratu hortik.",
-  missingConfirm: "Ez da ezer bidali AEATera eta ez da ezer saldu.",
+  missingConfirm: "Ez da ezer bidali AEATri eta ez da ezer saldu.",
   startAgain: "Hasi berriro",
   setupRecordDamaged:
     "Konfigurazioaren erregistroa hondatuta dago. Waitronek ezin du jakin datuak AEATera iritsi diren. Konfigurazioa ezabatzean, datu-basea ere ezabatuko da, karta eta langileen datuak barne. Utzi sakatuz gero, dena bere horretan geratuko da.",
@@ -381,7 +381,7 @@ const basqueOwnerWords: typeof initialOwnerCa = {
     "Waitron zerbitzariak ez du ezabatzea berretsi. Ez dago argi konfigurazioa ezabatu den.",
   heldLost:
     "«Hasi berriro» aukerak erdibidean etendako konfigurazioan sartutako datuak ezabatuko ditu.",
-  noInvoiceSent: "Ez da fakturarik bidali AEATera.",
+  noInvoiceSent: "Ez da fakturarik bidali AEATri.",
   recoverDeletes:
     "«Leheneratu segurtasun-kopiatik» aukerak erdibidean etendako konfigurazioan sartutako datuak ezabatuko ditu lehenik.",
   recoverThen: "Ondoren, aukeratu segurtasun-kopia.",
@@ -392,7 +392,7 @@ const basqueOwnerWords: typeof initialOwnerCa = {
   wipeUnavailable:
     "Waitron zerbitzariak ezin du ziurtatu konfigurazio hau ezabatzea segurua denik. Ezin da ezabatu.",
   wipeMayHaveFiled:
-    "Waitron zerbitzariak ezin du frogatu konfigurazio honek AEATera ezer bidali ez duenik. Ezin da ezabatu.",
+    "Waitron zerbitzariak ezin du frogatu konfigurazio honek AEATri ezer bidali ez duenik. Ezin da ezabatu.",
   wipeUnexpected:
     "Waitron zerbitzariak ustekabeko fitxategiak edo datuak aurkitu ditu. Ezin da konfigurazio hau ezabatu.",
   wipeTooLarge:

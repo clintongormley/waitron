@@ -192,3 +192,14 @@ it.each([
 ] as const)("identifies the previous box in Basque for %s", (key) => {
   expect(t(key, "eu-ES")).toMatch(/aurreko (Waitron )?zerbitzaria/i);
 });
+
+it("distinguishes the replacement box from a spare in Basque restore confirmations", () => {
+  for (const key of [
+    "successor.gone",
+    "successor.problem",
+    "shell.restore.successor_unconfirmed",
+  ] as const) {
+    expect(t(key, "eu-ES")).toMatch(/lekua hartu duen Waitron zerbitzaria/i);
+  }
+  expect(t("mode.join_spare.heading", "eu-ES")).toBe("Egin bat ordezko gisa");
+});

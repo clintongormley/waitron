@@ -15,24 +15,25 @@ export const shellEu: Record<keyof typeof shellEn, string> = {
   "shell.problem_report.download_failed": "Ezin izan da deskargatzeko fitxategia sortu.",
   "shell.first_setup.owner_required":
     "Waitron zerbitzariak jada ez du uzten konfigurazio honekin orri honetatik jarraitzen.",
-  "shell.first_setup.attempt_conflict": "Beste konfigurazio-saio batek du lokal honen kontrola.",
+  "shell.first_setup.attempt_conflict":
+    "Beste konfigurazio-saiakera batek du lokal honen kontrola.",
   "shell.first_setup.attempt_uncertain": "Konfigurazioa eten egin da.",
   "shell.setup_not_accepted":
     "Waitron zerbitzari honek ez du orri honetako eskaera onartu. Ez da ezer aldatu. Berriro kargatuz gero, konfigurazioa lehen pantailatik hasiko da eta orri honetan idatzitakoa galduko da.",
   "shell.setup_conflict":
     "Waitron zerbitzari honetan beste konfigurazio bat dago abian eta ezin izan da eragiketa hau egin.",
   "shell.provisioning.first_setup_held":
-    "Lehen konfigurazioa amaitu gabe dago Waitron zerbitzari honetan. Bitartean, ezin da beste ezer konfiguratu.",
+    "Hasierako konfigurazioa amaitu gabe dago Waitron zerbitzari honetan. Bitartean, ezin da beste ezer konfiguratu.",
   "shell.restore.first_setup_held":
-    "Lehen konfigurazioa amaitu gabe dago Waitron zerbitzari honetan. Bitartean, ezin da kopiarik leheneratu.",
+    "Hasierako konfigurazioa amaitu gabe dago Waitron zerbitzari honetan. Bitartean, ezin da kopiarik leheneratu.",
   "shell.reset.first_setup_held":
-    "Lehen konfigurazioa amaitu gabe dago Waitron zerbitzari honetan. Bitartean, ezin da ezer berrezarri.",
+    "Hasierako konfigurazioa amaitu gabe dago Waitron zerbitzari honetan. Bitartean, ezin da ezer berrezarri.",
   "shell.first_setup.attempt_invalid":
     "Waitronek ezin ditu konfigurazio honen datu batzuk irakurri edo gorde. Ezin da urrats honekin jarraitu.",
   "shell.first_setup.start_again_incomplete":
     "Ezabatzea eten egin da. Kargatu berriro orria jarraitzeko.",
   "shell.first_setup.disk_full":
-    "Waitron zerbitzariaren diskoa beteta dago eta Waitronek ezin du ezer gorde. Berrabiaraztean, zerbitzariak erregistro zaharrak eta hutsegite-txostenak ezaba ditzake. Ondoren diskoak beteta jarraitzen badu, Waitronek ezin du bere kabuz leku gehiago egin. Waitron berriz instalatzeak zerbitzariko datuak ezabatzen ditu, salmentak barne. Ondoren, segurtasun-kopian dauden datuak soilik leheneratu ahal izango dira.",
+    "Waitron zerbitzariaren diskoa beteta dago eta Waitronek ezin du ezer gorde. Berrabiaraztean, zerbitzariak erregistro tekniko zaharrak eta hutsegite-txostenak ezaba ditzake. Ondoren diskoak beteta jarraitzen badu, Waitronek ezin du bere kabuz leku gehiago egin. Waitron berriz instalatzeak zerbitzariko datuak ezabatzen ditu, salmentak barne. Ondoren, segurtasun-kopian dauden datuak soilik leheneratu ahal izango dira.",
   "shell.first_setup.disk_full_restart_unknown":
     "Waitron zerbitzariaren diskoa beteta dago eta Waitronek ezin du ezer gorde. Waitron berriz instalatzeak zerbitzariko datuak ezabatzen ditu, salmentak barne. Ondoren, segurtasun-kopian dauden datuak soilik leheneratu ahal izango dira.",
   "shell.first_setup.series_minute_taken":
@@ -83,23 +84,23 @@ export const shellEu: Record<keyof typeof shellEn, string> = {
   "shell.provision.failed": "Eragiketak huts egin du, saiatu berriro.",
   "shell.provision.no_reply": "Konfigurazioan ez da Waitron zerbitzariaren erantzunik jaso.",
   "shell.adopt.vault_not_empty":
-    "Waitron zerbitzari honek beste zerbitzu batzuen gakoak gordetzen ditu dagoeneko. Lotuz gero, betiko galduko litzateke gako horiek irakurtzeko aukera. Ez da ezer aldatu.",
+    "Waitron zerbitzari honek beste zerbitzu batzuen gakoak gordetzen ditu dagoeneko. Bat eginez gero, betiko galduko litzateke gako horiek irakurtzeko aukera. Ez da ezer aldatu.",
   "shell.adopt.vault_key_differs":
-    "Waitron zerbitzari honen WAITRON_CREDENTIALS_KEY ezarpenaren balioa ez dator bat zerbitzari nagusiarenarekin. Lotu ondoren ezingo lituzke gordetako gakoak ireki. Ez da ezer aldatu.",
+    "Waitron zerbitzari honen WAITRON_CREDENTIALS_KEY ezarpenaren balioa ez dator bat zerbitzari nagusiarenarekin. Bat egin ondoren ezingo lituzke gordetako gakoak ireki. Ez da ezer aldatu.",
   "shell.adopt.setting_missing":
-    "Waitron zerbitzari honen ezarpenetan {variable} falta da. Beharrezkoa da zerbitzari nagusi honi lotu ondoren abiarazteko. Ez da ezer aldatu.",
+    "Waitron zerbitzari honen ezarpenetan {variable} falta da. Beharrezkoa da zerbitzari nagusi honekin bat egin ondoren abiarazteko. Ez da ezer aldatu.",
   "shell.adopt.setting_unusable":
-    "Waitron zerbitzari honen {variable} ezarpenaren balioarekin ezin izango litzateke abiarazi zerbitzari nagusi honi lotu ondoren. Ez da ezer aldatu.",
+    "Waitron zerbitzari honen {variable} ezarpenaren balioarekin ezin izango litzateke abiarazi zerbitzari nagusi honekin bat egin ondoren. Ez da ezer aldatu.",
   "shell.adopt.unreleased_build":
     "Waitronen bertsio hau argitaratu gabe dago eta ezin da benetako salmentetarako erabili. Waitron zerbitzari nagusi hau benetako salmentetarako da. Ez da ezer aldatu.",
   "shell.adopt.environment_mismatch":
     "Waitron zerbitzari honen WAITRON_ENV ezarpenak eta zerbitzari nagusiarenak modu desberdinak adierazten dituzte. Bata benetako salmentetarako da, bestea probetarako. Ez da ezer aldatu.",
   "shell.adopt.incomplete":
-    "Waitron zerbitzari hau jatetxe bati lotzeko aurreko saioa erdibidean eten zen. Konfigurazioa erdizka geratu da eta ezin da amaitu.",
+    "Waitron zerbitzari honek jatetxe batekin bat egiteko aurreko saiakera erdibidean eten zen. Konfigurazioa erdizka geratu da eta ezin da amaitu.",
   "shell.reset.resetting":
-    "Waitron zerbitzaria berrezartzen ari da eta berrabiarazi egingo da. Itxaron minutu bat eta kargatu berriro orria konfigurazioa berriz hasteko. Berriro lotzean aurreko saioa erdizka geratu zela adierazten badu, ez da berrezarri. Sakatu berriro «Berrezarri Waitron zerbitzari hau».",
+    "Waitron zerbitzaria berrezartzen ari da eta berrabiarazi egingo da. Itxaron minutu bat eta kargatu berriro orria konfigurazioa berriz hasteko. Berriro bat egitean, aurreko saiakera erdizka geratu zela adierazten badu, ez da berrezarri. Sakatu berriro «Berrezarri Waitron zerbitzari hau».",
   "shell.reset.unavailable":
-    "Waitron zerbitzari honetan ez dago erdizka geratutako loturarik berrezartzeko.",
+    "Waitron zerbitzari honetan ez dago erdizka geratutako bat egiteko prozesurik berrezartzeko.",
   "shell.restore.connection_interrupted":
     "Eragiketa amaitu aurretik eten da Waitron zerbitzariarekiko konexioa.",
   "shell.restore.archive_resource_limit":
@@ -107,7 +108,7 @@ export const shellEu: Record<keyof typeof shellEn, string> = {
   "shell.restore.copy_changed":
     "Segurtasun-kopiaren fitxategia aldatu egin da berrikusi duzunetik.",
   "shell.restore.successor_unconfirmed":
-    "Ez dago baieztatuta ordezko Waitron zerbitzaria behin betiko itzalita dagoenik.",
+    "Ez dago baieztatuta lekua hartu duen Waitron zerbitzaria behin betiko itzalita dagoenik.",
   "shell.restore.drive_file_unreadable": "Ezin izan da segurtasun-kopiaren fitxategia irakurri.",
   "shell.restore.administrator_password_missing":
     "Segurtasun-kopia honetan ez dago pasahitza duen administratzaile aktiborik.",
@@ -121,26 +122,26 @@ export const shellEu: Record<keyof typeof shellEn, string> = {
     "Ezin izan da kopia leheneratu. ({code}) Aurreko leheneratze-aukera bat gordeta badago oraindik, Waitron zerbitzaria abiaraztean gauzatuko da.",
   "shell.bucket.unopenable": "Ezin izan da etengabeko kopia ireki.",
   "shell.bucket.other_version":
-    "Waitronen beste bertsio batek sortu zuen segurtasun-kopien kokalekuko kopia. Waitron zerbitzari honetako bertsioak ezin du leheneratu.",
+    "Waitronen beste bertsio batek sortu zuen segurtasun-kopiaren kokalekuko kopia. Waitron zerbitzari honetako bertsioak ezin du leheneratu.",
   "shell.remote.copy_changed": "Segurtasun-kopia aldatu egin da berrikusi duzunetik.",
-  "shell.bucket.key_or_access": "Segurtasun-kopien kokalekuak ez du kopia hau onartu.",
+  "shell.bucket.key_or_access": "Segurtasun-kopiaren kokalekuak ez du kopia hau onartu.",
   "shell.bucket.pointer_missing": "Ez da kopiarik aurkitu kokaleku honetan.",
   "shell.bucket.only_backup_files":
     "Kokaleku honetan segurtasun-kopien fitxategiak daude, baina ez dago etengabeko kopiarik.",
   "shell.bucket.pointer_unverified": "Ezin izan da kopiaren sinadura egiaztatu.",
   "shell.bucket.venue_unconfirmed":
-    "Segurtasun-kopien kokalekuko kopiak ez du enpresaren IFZrik adierazten. Ezin da berretsi edo leheneratu.",
+    "Segurtasun-kopiaren kokalekuko kopiak ez du enpresaren IFZrik adierazten. Ezin da berretsi edo leheneratu.",
   "shell.bucket.pointer_invalid":
-    "Segurtasun-kopien kokalekuan azken kopiaren erregistroa hondatuta dago eta ezin da handik berreraiki. Ez da ezer aldatu.",
+    "Segurtasun-kopiaren kokalekuan azken kopiaren erregistroa hondatuta dago eta ezin da handik berreraiki. Ez da ezer aldatu.",
   "shell.bucket.integrity_failed":
     "Deskargatutako kopiak ez ditu egiaztapenak gainditu. Ez da ezer aldatu Waitron zerbitzari honetan.",
   "shell.bucket.state_missing":
-    "Segurtasun-kopien kokalekuko kopiak ez ditu aurreko Waitron zerbitzariaren ezarpen blokeatuak. Ezin da kopia horretatik berreraiki.",
+    "Segurtasun-kopiaren kokalekuko kopiak ez ditu aurreko Waitron zerbitzariaren ezarpen blokeatuak. Ezin da kopia horretatik berreraiki.",
   "shell.bucket.identity_unknown":
-    "Segurtasun-kopien kokalekuko kopiak ez du adierazten zein enpresarena den eta ezin da leheneratu. Ez da ezer aldatu Waitron zerbitzari honetan.",
-  "shell.bucket.restore_failed": "Ezin izan da kopia segurtasun-kopien kokalekutik deskargatu.",
+    "Segurtasun-kopiaren kokalekuko kopiak ez du adierazten zein enpresarena den eta ezin da leheneratu. Ez da ezer aldatu Waitron zerbitzari honetan.",
+  "shell.bucket.restore_failed": "Ezin izan da kopia segurtasun-kopiaren kokalekutik deskargatu.",
   "shell.bucket.request_failed":
-    "Segurtasun-kopien kokalekuak ez du erantzun edo sarbidea ukatu du.",
+    "Segurtasun-kopiaren kokalekuak ez du erantzun edo sarbidea ukatu du.",
   "shell.bucket.disk_full":
     "Waitron zerbitzari honen diskoa bete egin da kopia deskargatzean. Ez da ezer aldatu zerbitzari honetan.",
   "shell.bucket.already_provisioning":
@@ -152,9 +153,9 @@ export const shellEu: Record<keyof typeof shellEn, string> = {
     "Ezin izan da segurtasun-kopia hau ireki. Hondatuta dago edo Waitron Cloudek kopia honetarako gordetzen duen zifratze-gakoak ez du irekitzen.",
   "shell.cloud.environment_mismatch":
     "Segurtasun-kopia hau beste modu batean dagoen lokal batekoa da.",
-  "shell.cloud.unavailable": "Hodeitik berreskuratzea ez dago erabilgarri.",
+  "shell.cloud.unavailable": "Cloudetik berreskuratzea ez dago erabilgarri.",
   "shell.cloud.restore_unavailable":
-    "Hodeitik berreskuratzea ez dago erabilgarri. Aurreko leheneratze-aukera bat gordeta badago oraindik, Waitron zerbitzaria abiaraztean gauzatuko da.",
+    "Cloudetik berreskuratzea ez dago erabilgarri. Aurreko leheneratze-aukera bat gordeta badago oraindik, Waitron zerbitzaria abiaraztean gauzatuko da.",
   "shell.cloud.request_invalid": "Waitron zerbitzariak ez ditu datuak onartu.",
   "shell.configuration.outdated": "Esportatutako konfigurazio honek formatu zaharragoa du.",
   "shell.configuration.newer": "Esportazio hau Waitronen bertsio berriago batekoa da.",

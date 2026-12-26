@@ -54,7 +54,7 @@ export const restoreEu: Record<keyof typeof restoreEn, string> = {
   "restore.preview_file_error": "Ez da segurtasun-kopiaren fitxategia onartu.",
   "restore.heading": "Leheneratu segurtasun-kopia batetik",
   "restore.replace_warning": "Leheneratzean, Waitron zerbitzari honetako datu-basea ordeztuko da.",
-  "restore.cloud_restore": "Leheneratu Waitron Cloud-etik",
+  "restore.cloud_restore": "Leheneratu Waitron Cloudetik",
   "restore.backup_file": "Segurtasun-kopiaren fitxategia",
   "restore.backup_file_help_label": "Segurtasun-kopiaren fitxategiari buruzko laguntza",
   "restore.backup_file_help":
@@ -97,8 +97,8 @@ export const restoreEu: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.check.old_box":
     "Ez da aurreko Waitron zerbitzariari buruz eman duzun erantzuna onartu.",
   "restore_bucket.back": "Atzera",
-  "cloud_restore.heading": "Leheneratu Waitron Cloud-etik",
-  "cloud_restore.start": "Hasi berreskuratzea Cloud-etik",
+  "cloud_restore.heading": "Leheneratu Waitron Cloudetik",
+  "cloud_restore.start": "Hasi berreskuratzea Cloudetik",
   "cloud_restore.expired": "Berreskuratze-eskaera hau iraungi da.",
   "cloud_restore.start_again": "Hasi beste eskaera bat",
   "cloud_restore.enter_code": "Idatzi kode hau zure Waitron Cloud kontuan:",
@@ -107,12 +107,12 @@ export const restoreEu: Record<keyof typeof restoreEn, string> = {
   "cloud_restore.check": "Egiaztatu onarpena",
   "cloud_restore.choose_copy": "Aukeratu leheneratu nahi duzun kopia",
   "cloud_restore.no_checked_copies":
-    "Waitron Cloud-ek ez du oraindik lokal honen kopia egiaztaturik.",
+    "Waitron Cloudek ez du oraindik lokal honen kopia egiaztaturik.",
   "cloud_restore.selection.stale": "Kopia-hautaketa zaharkituta dago.",
   "cloud_restore.selection.fixed":
     "Ezin da berreskuratze-eskaera honetarako hautatutako kopia aldatu.",
   "cloud_restore.selection.approve_again":
-    "Eskaera hau onartu zuen Waitron Cloud-eko saioak jada ez du horretarako baimenik ematen.",
+    "Eskaera hau onartu zuen Waitron Cloudeko saioak jada ez du horretarako baimenik ematen.",
   "cloud_restore.check.point": "Ez da onetsitako segurtasun-kopia onartu.",
   "cloud_restore.check.old_box":
     "Ez da aurreko Waitron zerbitzariari buruz eman duzun erantzuna onartu.",
@@ -123,11 +123,11 @@ export const restoreEu: Record<keyof typeof restoreEn, string> = {
   "live_source.export_help":
     "Aukeratu prestatu duzun jatetxetik edo oraingo jatetxetik esportatutako konfigurazio zifratua.",
   "live_source.export_missing": "Aukeratu esportatutako konfigurazio bat.",
-  "live_source.passphrase": "Esportazioaren pasahitza",
-  "live_source.passphrase_short": "Idatzi gutxienez 12 karaktereko pasahitza.",
-  "live_source.passphrase_hint": "Esportatzean ezarritako pasahitza",
-  "live_source.show_passphrase": "Erakutsi esportazioaren pasahitza",
-  "live_source.hide_passphrase": "Ezkutatu esportazioaren pasahitza",
+  "live_source.passphrase": "Esportazioaren pasaesaldia",
+  "live_source.passphrase_short": "Idatzi gutxienez 12 karaktereko pasaesaldia.",
+  "live_source.passphrase_hint": "Esportatzean ezarritako pasaesaldia",
+  "live_source.show_passphrase": "Erakutsi esportazioaren pasaesaldia",
+  "live_source.hide_passphrase": "Ezkutatu esportazioaren pasaesaldia",
   "live_source.import": "Berrikusi konfigurazioa",
   "live_source.start_empty": "Hasi hutsetik",
   "live_source.back": "Atzera",
