@@ -45,7 +45,7 @@ export function amountField(
     : parseDecimalInput(raw);
   const value = parsed && validAmount(Number(parsed), measure) ? Number(parsed) : undefined;
   const maximum = Math.min(saved ?? Infinity, limit);
-  let error;
+  let error = "";
   if (Number(parsed) > maximum) {
     const amount = amountLabel(String(maximum), draft.dish, language).amount;
     error = weight

@@ -1120,12 +1120,8 @@ it("shows each weight when repeating a collection and paying for it", async () =
 });
 
 it("limits a dish priced per litre to five litres", async () => {
-  await showDish({
-    ...soup,
-    counted: false,
-    unit: "l",
-    measure: { id: "volume", hardwareUnit: "l", precision: 3 },
-  });
+  const measure = { id: "volume", hardwareUnit: "l" as const, precision: 3 };
+  await showDish({ ...soup, counted: false, unit: "l", measure });
   const input = page.getByRole("textbox", { name: /Amount/ });
   await input.fill("5000");
   await expect.element(button("Add €20.75")).toBeEnabled();
@@ -1161,11 +1157,14 @@ it("returns to the order on Back from a cut with a dish address", async () => {
   customer.publicMenuPath = "/table/en";
   history.replaceState(null, "", customer.publicMenuPath);
   await showDish({ ...soup, counted: false, dishId: "soup", unit: "kg", measure: mass });
-  await page.getByRole("textbox", { name: /Weight/ }).fill("200");
+  const input = page.getByRole("textbox", { name: /Weight/ });
+  expect.soft(input.element()).toHaveAttribute("aria-invalid", "false");
+  await input.fill("200");
+  expect.soft(input.element()).toHaveAttribute("aria-invalid", "false");
   await button("Add €0.83").click();
   await button("View order (1) €0.83").click();
   await button("Soup (200 g)").click();
-  await expect.element(page.getByRole("textbox", { name: /Weight/ })).toBeVisible();
+  await expect.element(input).toBeVisible();
   expect.soft(button("Your order").query()).toBeTruthy();
   history.back();
   await expect.element(page.getByRole("heading", { name: "Your order" })).toBeVisible();
