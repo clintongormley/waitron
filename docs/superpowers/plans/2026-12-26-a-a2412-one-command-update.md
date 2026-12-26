@@ -46,23 +46,30 @@ On a box installed from the USB stick, in our emulator until point 1 is lifted, 
 
 - Two system parts, `@rootfs-a` and `@rootfs-b`, on the encrypted disk. One runs; the other is the copy or the old one. Sales data, Docker's store, logs and host state are already on parts of their own.
 - **A new shared part, `@opt`, mounted at `/opt`.** It holds Waitron's version setting, its upgrade folder and lock, and the box's Node, at today's paths. The copy leaves it out by itself, because a btrfs copy stops at another part. So an old system reads today's version setting.
-- `/boot/a` and `/boot/b` each hold one `vmlinuz` and one `initrd.img` (the start-up image). Only this command writes them. Today an ordinary package can rewrite the start-up image and break the disk key (E7); that ends.
-- One start menu, written once by the installer:
+- `/boot/a` and `/boot/b` each hold one `vmlinuz`, one `initrd.img` (the start-up image) and one `start.cfg` (that system's kernel options). Only this command writes them. Today an ordinary package can rewrite the start-up image and break the disk key (E7); that ends.
+- One start menu, `grub.cfg`, written once by the installer. The disk key covers it, so it stays the same for the life of the box:
 
 ```
 search --no-floppy --fs-uuid --set=root <boot part>
+set system=a
 load_env --skip-sig --file /usual.env system
 load_env --skip-sig --file /once.env system
 set start=$system
 unset system
 save_env --file /once.env system
-linux /$start/vmlinuz … rootflags=subvol=@rootfs-$start … panic=30 rd.waitron.system=$start
-initrd /$start/initrd.img
-boot
+source /$start/start.cfg
 reboot
 ```
 
-`once.env` says what to start now. The menu blanks it **before** it starts anything, so a power cut or a freeze always leads to the usual system. "On trial" means the running system is not the one in `usual.env`. A blank or damaged `once.env` counts as missing. `usual.env` decides who won: if the running system is the one the open trial names and is also the usual one, the update was accepted; otherwise it failed. The last line, `reboot`, is for a copy whose kernel does not load. **Ran** (reader): without it the menu sat there until stopped after 70 seconds; with it the old system was running after 34.
+- Each system's `start.cfg`. It says `$start`, not a letter, so a copy of it is right for the other system. An update can still give its copy other kernel options:
+
+```
+linux /$start/vmlinuz … rootflags=subvol=@rootfs-$start … panic=30 rd.waitron.system=$start
+initrd /$start/initrd.img
+boot
+```
+
+`once.env` says what to start now. The menu blanks it **before** it starts anything, so a power cut or a freeze always leads to the usual system. "On trial" means the running system is not the one in `usual.env`. A blank or damaged `once.env` counts as missing. With a damaged `usual.env` the menu starts system `a`, and the box counts as *not* on trial, so it can still ask for the master key. **Ran** (reviewer, emulated PC): without `set system=a`, a damaged `usual.env` made the box restart for ever before it could ask. `usual.env` decides who won: if the running system is the one the open trial names and is also the usual one, the update was accepted; otherwise it failed. The last line, `reboot`, is for a copy whose kernel does not load. **Ran** (reader): without it the menu sat there until stopped after 70 seconds; with it the old system was running after 34.
 
 **Ran**, in an emulated PC with Secure Boot on and an emulated chip, using Debian's own signed files: the second system started once; the power was cut; the first came back. Made usual and cut again, the second came back. With a damaged `once.env` the usual system still started, with its disk opened by the chip.
 
@@ -78,7 +85,7 @@ All in one script on the host; the ordinary work of a sale is never touched. A s
 | 2. Copy | Delete the old spare system, its chip key and boot folder, then `btrfs subvolume snapshot /@rootfs-a /@rootfs-b` | Power cut | The running system starts, and the next run deletes the half copy. A cut while the old chip key is being wiped may stop the start: see B2 |
 | 3. Fetch | In the copy: sources for that date, then `apt-get update` and `apt-get -y --download-only dist-upgrade`; three tries, 20 minutes each | No internet, or Debian's store of past versions is down | `Could not download the update.` Stops |
 | 4. Install | `apt-get -y dist-upgrade` without internet, `dpkg --audit`, `apt-get -y autoremove` | A package fails, or hangs (30 minute limit) | `<package> could not be installed.` Stops |
-| 5. Start-up files | One `dracut --force --no-hostonly` that names the copy's newest kernel version, as `build.sh` does (without it, dracut builds for the running kernel); if the copy installed no kernel, use the running system's. Then copy the newest kernel and image to `/boot/b` and empty the journal; change the system name in the copy's `fstab`; write the date | Boot part full | Stops |
+| 5. Start-up files | One `dracut --force --no-hostonly` that names the copy's newest kernel version, as `build.sh` does (without it, dracut builds for the running kernel); if the copy installed no kernel, use the running system's. Then copy the newest kernel and image to `/boot/b`, write `/boot/b/start.cfg` with the copy's own options, and empty the journal; change the system name in the copy's `fstab`; write the date | Boot part full | Stops |
 | 6. Disk key | Work out registers 8 and 9 for the copy, add its chip key | This start cannot be reproduced from its own record | Stops. No weaker key is made |
 | 7. Ask, restart | `Type yes`; copy Wi-Fi and Bluetooth settings again; `once.env` = b; `sync`; `reboot` | Power cut | Before `once.env`: old system. After it: the trial runs |
 | 8. Trial | `waitron-system-trial.service`, ten minutes | Does not start; or starts, but Waitron does not | Restarts into the old system (below) |
@@ -109,7 +116,7 @@ A person types it. The box writes two package sources into the copy: Debian's or
 The chip opens the disk only if the start looks exactly as recorded. The box works the copy's key out beforehand:
 
 1. It reads this start's own record (`/sys/kernel/security/tpm0/binary_bios_measurements`) and replays registers 8 and 9 from the files and commands. The result must equal the chip's real registers. If not, it stops at step 6.
-2. It replays again with the copy's kernel, start-up image and name. Registers 5, 7 and 15 stay as they are.
+2. It replays again with the copy's kernel, start-up image, `start.cfg` and name. `start.cfg` counts twice: the file itself, and each command in it. Registers 5, 7 and 15 stay as they are.
 3. It adds that as a second chip key. Two entries are easy to miss, because Linux itself adds them to register 9: a hash of its command line as two-byte text (UTF-16, starting `BOOT_IMAGE=`), and a hash of the start-up image.
 
 **Ran**, with Debian's real signed start program: the replay of the running start equalled the chip's registers 8 and 9. The values worked out for the second system equalled its real ones when it then started. With both keys on one test disk, each system opened it, before and after the power cuts. Refused, as it should be: the second system with a changed start-up image, and any opening after the closing step (register 15).
@@ -134,11 +141,14 @@ Nobody can use it until B3's installer accepts real machines. Then a stick-insta
 
 - [x] **A1. One chip key per system.** `scripts/box/disk-start.mjs`, `disk-start.test.mjs`. Accept one or two chip keys (`keySlots = 1 + chip keys + master keys`) and `/@rootfs-a` or `/@rootfs-b`; keep refusing the rest. Failing tests first:
   - `starts with a second chip key for the other system`: today this is refused, and the box restarts for ever.
-  - `starts from the second system part`.
+  - `checks the encrypted host-state binding: on-b` (the second system part starts), and `on-c`, which is refused.
+  - `reports the registers of every chip key`: a second key bound to fewer registers must not go unnoticed. The emulator's checks require all five for each key.
   - `refuses three chip keys` and `refuses two chip keys while the empty password still opens the disk`: the check is still a check.
   - `changing the master key keeps both chip keys`: otherwise the other system can no longer start.
 - [x] **A2. The layout.** `install-dev.sh`, `firmware-image.sh`, `build.sh`, `installed-start.test.mjs`, `installer-presentation.test.mjs`. Five parts become six (`@rootfs-a`, `@opt`); `/boot/a`; the menu above beside Debian's `shimx64.efi` (as `BOOTX64.EFI`), `grubx64.efi` and `mmx64.efi`, which `build.sh` takes out of `shim-signed`, `shim-helpers-amd64-signed` and `grub-efi-amd64-signed`; the stick starts the same way. `RequiresMountsFor=/opt` on the two disk services, which run Node from there. Copy shim's licence into `/app/third-party/`. Tests, run against the real script text with stub commands: `the installer writes a menu that blanks the start-once note before it starts a system, and restarts when the kernel does not load`; `the shared part is mounted before the disk key check`.
   - As built: `once.env` starts blank and `usual.env` names system `a`. The kernel and start-up image are moved into `/boot/a`, not copied, because the boot part has to hold two systems' files.
+  - As built, after review: the kernel options are in `/boot/a/start.cfg`, not in the menu, and the menu starts system `a` when `usual.env` is damaged (`the menu starts the first system when the usual note is damaged`).
+  - As built, after review: `build.sh` asks `apt` for amd64 packages with package lists of its own, so it also works on an ARM machine, and adds the versions of Debian's signed start files to `packages.txt`.
 - [x] **A3. The emulator.** `bench/box-installer/run.mjs`, `scripts/box/recipe-setup.mjs`, `recipe-setup.test.mjs`. Switch to the firmware with Microsoft's keys and Secure Boot on (`OVMF_CODE_4M.secboot.fd`, `OVMF_VARS_4M.ms.fd`, both in the `ovmf` package already used); new paths at `run.mjs:492` and `:586`; six areas; one or two chip keys.
 - [ ] **A3, the runs.** Run the existing install, power-cut and Waitron-upgrade cases, and put their results in the PR.
 - [x] **A4. Docs.** Dated pointers in the B3 design (§6, §7.4, §8, §15), `bench/box-installer/README.md`, `docs/backlog/box.md`.
@@ -147,11 +157,13 @@ Nobody can use it until B3's installer accepts real machines. Then a stick-insta
 
 No task below builds the button itself. Add one, and correct the Land-check, once lane P has drawn it.
 
-- [ ] **B1. Work out the key.** New `scripts/box/system/start-record.mjs` and test, with a real recorded start from the emulator as fixture. `reproduces the running start's registers from its own record`; `works out the other system's registers` (expected values taken from the chip after that system really started, not from our own sum); `refuses a record with an entry it does not know`; `refuses when a file changed since the start`.
+- [ ] **B1. Work out the key.** New `scripts/box/system/start-record.mjs` and test, with a real recorded start from the emulator as fixture. `reproduces the running start's registers from its own record`; `works out the other system's registers` (expected values taken from the chip after that system really started, not from our own sum); `the sum covers /boot/b/start.cfg` (a changed option changes the result); `refuses a record with an entry it does not know`; `refuses when a file changed since the start`.
 - [ ] **B2. The other system's key.** In `disk-start.mjs`: add the key, record its slot. `wipes only keys that are not the running system's`; `a cut between adding and recording leaves the running system's key`; `refuses when the master key opened the disk`.
   - **A power cut half-way through a key change.** `diskStartupAction` refuses 3 key slots with 1 chip token, and 2 key slots with 2 chip tokens (**Ran**, with no master key and the empty password gone). Not tested: whether a cut during `systemd-cryptenroll` can leave either state. Test it here. If it can, the system the chip has just opened must repair the state before the disk check refuses it; otherwise the box is refused at every start.
-- [ ] **B3. Make the copy.** New `scripts/box/system/copy.sh` and `update.mjs`, steps 1 to 6. `a package that fails leaves the running system and deletes the copy`; `no internet is reported as a download failure`; `refuses without enough free space`; `refuses while a Waitron upgrade waits`; `refuses a date older than the system's`; `the copy's package sources name the date and rank the ordinary servers below it` (emulator case 1 shows the real choice); `an update without a new kernel uses the running system's`; `the start-up image is built for the copy's kernel, not the running one`.
-- [ ] **B4. Try, accept, return.** New `trial.mjs` and `deploy/box/waitron-system-trial.service`; `unlock.sh`; `build.sh`. `a trial with a failing mount returns` (the service's start-up order, run in systemd in a container); `accepts only when every check that passed before passes again`; `a check that already failed before does not fail the trial`; `changes the start notes in place` (same file, same length: a rename is what GRUB does not see); `recreates a damaged once.env`; `the old system reports the trial's reason`; `a refused disk on a trial restarts and never asks for the master key`; and its opposite, `a refused disk on the usual system still asks for the master key`.
+  - **A chip token with no key slot must not count as a chip key.** A cut while a key is being removed can leave one (**Ran**, reviewer: `cryptsetup luksKillSlot` leaves the token). `diskStartupAction` and the master-key change count tokens today. `a chip token without a slot is not a chip key`.
+- [ ] **B3. Make the copy.** New `scripts/box/system/copy.sh` and `update.mjs`, steps 1 to 6. `a package that fails leaves the running system and deletes the copy`; `no internet is reported as a download failure`; `refuses without enough free space`; `refuses while a Waitron upgrade waits`; `refuses a date older than the system's`; `the copy's package sources name the date and rank the ordinary servers below it` (emulator case 1 shows the real choice); `an update without a new kernel uses the running system's`; `the start-up image is built for the copy's kernel, not the running one`; `writes the copy's own start.cfg`.
+- [ ] **B4. Try, accept, return.** New `trial.mjs` and `deploy/box/waitron-system-trial.service`; `unlock.sh`; `build.sh`. `a trial with a failing mount returns` (the service's start-up order, run in systemd in a container); `accepts only when every check that passed before passes again`; `a check that already failed before does not fail the trial`; `changes the start notes in place` (same file, same length: a rename is what GRUB does not see); `recreates a damaged once.env`; `a damaged usual.env is not a trial, so a refused disk asks for the master key`; `the old system reports the trial's reason`; `a refused disk on a trial restarts and never asks for the master key`; and its opposite, `a refused disk on the usual system still asks for the master key`.
+  - **A Wi-Fi change made during a trial that then fails** is saved only in the copy, so the old system comes back without it. Step 7 copies settings the other way, before the restart. Recommended: refuse Wi-Fi changes while a trial is open, at most ten minutes. `a Wi-Fi change is refused during a trial`.
 - [ ] **B5. The verb.** The Box status button runs it through the host service. `deploy/waitron.sh`: `update-system <date>`, `update-system back`, a line in `status`, refusals during a trial, and the new files in `fetch_upgrade_driver` and `install_upgrade_driver` (a file missing there never reaches a box). `scripts/waitron-sh.test.mjs`.
 - [ ] **B6. The emulator cases** in `run.mjs` and a new `bench/box-installer/system-update.mjs`, each on a box holding one sale:
   1. Update to a newer date: accepted, and the sale and its fiscal record are unchanged.
@@ -203,6 +215,7 @@ files:
 - deploy/box/waitron-disk-start.service
 - deploy/box/waitron-disk-ready.service
 - deploy/third-party/README.md
+- deploy/README.md
 - bench/box-installer/run.mjs
 - bench/box-installer/Containerfile
 - bench/box-installer/README.md

@@ -55,6 +55,11 @@ function bootFailures(expected, observed) {
   return failures;
 }
 
+/** Whether every chip key is bound to all five start registers. */
+export const chipKeysSealed = ({ tpmSlots, tpmPcrs }) =>
+  tpmPcrs?.length === tpmSlots &&
+  tpmPcrs.every((registers) => JSON.stringify(registers) === "[5,7,8,9,15]");
+
 export function installedFailures(expected, installedUuid, first, again) {
   const failures = [];
   for (const boot of [first, again]) {
@@ -101,7 +106,7 @@ export function installedFailures(expected, installedUuid, first, again) {
       disk.emptyPassword !== false ||
       ![1, 2].includes(disk.tpmSlots) ||
       disk.keySlots !== disk.tpmSlots + 1 ||
-      JSON.stringify(disk.tpmPcrs) !== "[5,7,8,9,15]"
+      !chipKeysSealed(disk)
     )
       failures.push("disk-startup");
     const sizes = boot.partitionBytes;

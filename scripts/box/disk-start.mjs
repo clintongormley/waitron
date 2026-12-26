@@ -235,7 +235,7 @@ export async function startDisk({
       masterSlots: masterSlots.size,
       emptyPassword: status === 0,
       openedBy: await openedBy(),
-      tpmPcrs: chipTokens[0]?.["tpm2-pcrs"] ?? [],
+      tpmPcrs: chipTokens.map((token) => token["tpm2-pcrs"]),
     };
   };
   const store = createDiskRecoveryStore({ hostRoot, ownerUid, inspectHostState: inspect });

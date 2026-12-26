@@ -17,6 +17,7 @@ import { parseRigArgs } from "../../scripts/box/rig-contract.mjs";
 import {
   recipeFailures,
   installedFailures,
+  chipKeysSealed,
   rigLine,
   installSucceeded,
   bootstrapSucceeded,
@@ -490,7 +491,7 @@ async function installedDiskRun(stick, tpmRoot, startTpm) {
   }
   let usbDrive;
   const measuredFiles =
-    "/boot/a/vmlinuz /boot/a/initrd.img " +
+    "/boot/a/vmlinuz /boot/a/initrd.img /boot/a/start.cfg " +
     ["BOOTX64.EFI", "grubx64.efi", "mmx64.efi", "grub.cfg"]
       .map((file) => `/boot/efi/EFI/BOOT/${file}`)
       .join(" ");
@@ -1135,7 +1136,7 @@ console.log("B3_NETWORK_RECONCILE:"+JSON.stringify({savedCopy,forgotten,startupC
           disk?.action !== "ready" ||
           disk.openedBy !== "chip" ||
           disk.emptyPassword !== false ||
-          JSON.stringify(disk.tpmPcrs) !== "[5,7,8,9,15]"
+          !chipKeysSealed(disk)
         )
           throw new Error("unchanged chip seal did not open returned disk");
         if (

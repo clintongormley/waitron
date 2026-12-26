@@ -99,19 +99,24 @@ grub-editenv "$root/boot/usual.env" create
 grub-editenv "$root/boot/usual.env" set system=a
 mkdir -p "$root/boot/efi/EFI/BOOT"
 cp "$root/usr/local/lib/waitron/efi/"* "$root/boot/efi/EFI/BOOT/"
-# Debian's signed GRUB reads the grub.cfg beside it. once.env is blanked before anything starts, and
-# the last line is reached only when the kernel does not load.
+# Debian's signed GRUB reads the grub.cfg beside it. The disk key covers that menu, so it stays the
+# same for the life of the box; each system's kernel options are in its own start.cfg. once.env is
+# blanked before anything starts, and the last line is reached only when the kernel does not load.
 cat > "$root/boot/efi/EFI/BOOT/grub.cfg" <<CONFIG
 search --no-floppy --fs-uuid --set=root $boot_uuid
+set system=a
 load_env --skip-sig --file /usual.env system
 load_env --skip-sig --file /once.env system
 set start=\$system
 unset system
 save_env --file /once.env system
+source /\$start/start.cfg
+reboot
+CONFIG
+cat > "$root/boot/a/start.cfg" <<CONFIG
 linux /\$start/vmlinuz root=UUID=$uuid rootfstype=btrfs rootflags=subvol=@rootfs-\$start rw console=ttyS0,115200 console=tty1 quiet rd.shell=0 rd.emergency=reboot rd.luks=0 rd.waitron.luks.uuid=$luks_uuid panic=30 rd.waitron.system=\$start
 initrd /\$start/initrd.img
 boot
-reboot
 CONFIG
 sync
 cleanup

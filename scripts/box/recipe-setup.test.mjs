@@ -231,6 +231,8 @@ describe("recipe boot evidence", () => {
 });
 
 describe("installed boot evidence", () => {
+  const SEAL = [5, 7, 8, 9, 15];
+  const TWO_KEYS = { keySlots: 3, tpmSlots: 2, tpmPcrs: [SEAL, SEAL] };
   const first = {
     ...complete,
     uuid: "installed-root",
@@ -248,7 +250,7 @@ describe("installed boot evidence", () => {
       emptyPassword: false,
       keySlots: 2,
       tpmSlots: 1,
-      tpmPcrs: [5, 7, 8, 9, 15],
+      tpmPcrs: [SEAL],
     },
     areas: ["@rootfs-a", "@opt", "@images", "@volumes", "@logs", "@host-state"],
     network: {
@@ -278,7 +280,7 @@ describe("installed boot evidence", () => {
   });
   it("accepts one chip key for each of the two systems", async () => {
     const { installedFailures } = await import("./recipe-setup.mjs");
-    const both = { ...first, disk: { ...first.disk, keySlots: 3, tpmSlots: 2 } };
+    const both = { ...first, disk: { ...first.disk, ...TWO_KEYS } };
     expect(installedFailures(expected, "installed-root", both, both)).toEqual([]);
   });
   it("refuses missing or failed live network-copy evidence on either boot", async () => {
@@ -352,9 +354,11 @@ describe("installed boot evidence", () => {
       { openedBy: "bootstrap" },
       { tpmSlots: 0 },
       { keySlots: 3 },
-      { tpmSlots: 2 },
-      { keySlots: 4, tpmSlots: 3 },
-      { tpmPcrs: [5, 7, 15] },
+      { ...TWO_KEYS, keySlots: 2 },
+      { keySlots: 4, tpmSlots: 3, tpmPcrs: [SEAL, SEAL, SEAL] },
+      { tpmPcrs: [[5, 7, 15]] },
+      { ...TWO_KEYS, tpmPcrs: [SEAL, [7]] },
+      { ...TWO_KEYS, tpmPcrs: [SEAL] },
     ].map((patch) => ["disk proof", { disk: { ...first.disk, ...patch } }, "disk-startup"]),
     ["writer", { writerAbsent: false }, "installer-present"],
     ["areas", { areas: ["@rootfs-a"] }, "areas"],

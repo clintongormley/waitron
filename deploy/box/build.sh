@@ -32,11 +32,14 @@ install -d -m 0755 "$root/app/third-party"
 chroot "$root" sh -c 'tar -chf - /usr/share/doc/*/copyright /usr/share/common-licenses/*' \
   | tar -xf - -C "$root/app/third-party"
 # Debian's signed start files are copied, never installed: apt on a box would replace them and break
-# the disk key. shim-unsigned is here only for shim's full licence text.
-mkdir "$output/start-files"
+# the disk key. shim-unsigned is here only for shim's full licence text. The box is amd64 whatever
+# machine builds it, so apt gets lists of its own.
+mkdir -p "$output/start-files/apt/lists/partial" "$output/start-files/apt/cache/archives/partial"
 (
   cd "$output/start-files"
-  apt=(-o Acquire::Retries=3 -o Acquire::http::Timeout=20)
+  apt=(-o Acquire::Retries=3 -o Acquire::http::Timeout=20
+    -o APT::Architecture=amd64 -o APT::Architectures=amd64
+    -o Dir::State::lists="$PWD/apt/lists" -o Dir::Cache="$PWD/apt/cache")
   timeout -k 10 180 apt-get "${apt[@]}" update
   timeout -k 10 180 apt-get "${apt[@]}" download \
     shim-signed shim-unsigned shim-helpers-amd64-signed grub-efi-amd64-signed
@@ -151,4 +154,5 @@ B3_RECIPE_IMAGE="$output/waitron-box-dev.img" B3_POPULATE=1 \
 bash "$repo/deploy/box/firmware-image.sh" "$root" "$output/waitron-box-dev.img" "$output/waitron-install-dev.img"
 sha256sum "$output/waitron-install-dev.img" "$output/waitron-box-dev.img" "$output/kernel" "$output/initrd" > "$output/SHA256SUMS"
 chroot "$root" dpkg-query -W > "$output/packages.txt"
+for package in "$output"/start-files/*.deb; do dpkg-deb -W "$package"; done >> "$output/packages.txt"
 printf 'Recipe assembled at %s\n' "$output"

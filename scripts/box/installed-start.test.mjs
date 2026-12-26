@@ -72,7 +72,7 @@ case "$name" in
   fi
   [ "$1" = /opt/waitron-host/box/disk-start.mjs ] || exit 99
   [ "\${DISK_CHECK_EXIT:-0}" = 0 ] || exit 1
-  echo '{"action":"ready","diskUuid":"installed-luks","openedBy":"chip","emptyPassword":false,"keySlots":2,"tpmSlots":1,"tpmPcrs":[5,7,8,9,15]}' ;;
+  echo '{"action":"ready","diskUuid":"installed-luks","openedBy":"chip","emptyPassword":false,"keySlots":2,"tpmSlots":1,"tpmPcrs":[[5,7,8,9,15]]}' ;;
  docker)
   echo "docker $* profile=$WAITRON_PRINT_AGENT_APPARMOR" >> "$WRITES"
   [ "\${DOCKER_EXIT:-43}" = 0 ] || exit "\${DOCKER_EXIT:-43}"
@@ -309,6 +309,7 @@ linux() { echo "linux $*"; }
 initrd() { echo "initrd $*"; }
 boot() { echo boot; }
 reboot() { echo reboot; }
+source() { . "$BOOT$1"; }
 . "$BOOT/efi/EFI/BOOT/grub.cfg"`,
       ],
       { env: { BOOT: boot, PATH: process.env.PATH }, encoding: "utf8", timeout: 5000 },
@@ -330,18 +331,27 @@ reboot() { echo reboot; }
       "grubx64.efi",
       "mmx64.efi",
     ]);
-    const steps = (system) => [
+    const steps = (system, panic = 30) => [
       "search --no-floppy --fs-uuid --set=root uuid-of-/dev/vdb2",
       "saved:blank",
-      `linux /${system}/vmlinuz root=UUID=uuid-of-/dev/mapper/waitron-dev-root rootfstype=btrfs rootflags=subvol=@rootfs-${system} rw console=ttyS0,115200 console=tty1 quiet rd.shell=0 rd.emergency=reboot rd.luks=0 rd.waitron.luks.uuid=installed-luks panic=30 rd.waitron.system=${system}`,
+      `linux /${system}/vmlinuz root=UUID=uuid-of-/dev/mapper/waitron-dev-root rootfstype=btrfs rootflags=subvol=@rootfs-${system} rw console=ttyS0,115200 console=tty1 quiet rd.shell=0 rd.emergency=reboot rd.luks=0 rd.waitron.luks.uuid=installed-luks panic=${panic} rd.waitron.system=${system}`,
       `initrd /${system}/initrd.img`,
       "boot",
       "reboot",
     ];
     expect(start(boot)).toEqual(steps("a"));
+    const options = readFileSync(join(boot, "a/start.cfg"), "utf8");
+    mkdirSync(join(boot, "b"));
+    writeFileSync(join(boot, "b/start.cfg"), options.replace("panic=30", "panic=31"));
     writeFileSync(join(boot, "once.env"), "system=b\n");
-    expect(start(boot)).toEqual(steps("b"));
+    expect(start(boot)).toEqual(steps("b", 31));
     expect(start(boot)).toEqual(steps("a"));
+  });
+
+  it("the menu starts the first system when the usual note is damaged", () => {
+    const boot = join(install().root, "boot");
+    writeFileSync(join(boot, "usual.env"), "damaged");
+    expect(start(boot)).toContain("initrd /a/initrd.img");
   });
 
   it("the shared part is mounted before the disk key check", () => {
