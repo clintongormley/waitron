@@ -1,4 +1,5 @@
-import { readOriginalReceiptPrint } from "./receipt-print.js";
+import { MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
+import { receiptOriginalJobs } from "./invoice-delivery.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { wasReopened } from "./receipt-version.js";
 import type { KeyRing } from "@waitron/credentials";
@@ -40,8 +41,8 @@ export async function refusePendingPhonePayment(tx: Transaction, phoneId: string
 }
 
 export async function hasOriginalPrint(tx: Transaction, saleId: string) {
-  const print = await readOriginalReceiptPrint(tx, saleId);
-  return print.status !== "not_queued" && print.status !== "failed";
+  const jobs = await receiptOriginalJobs(tx, saleId);
+  return jobs.some((job) => job.status !== "failed" || job.attempts < MAX_DELIVERY_ATTEMPTS);
 }
 
 export async function canPayPrintedBill(tx: Transaction, billId: string) {

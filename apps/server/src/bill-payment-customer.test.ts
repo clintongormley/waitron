@@ -1,3 +1,4 @@
+import { MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
 import { decodeTicket } from "./testing/decode-ticket.js";
 import { closeBillOnNextDay } from "./testing/later-sale-date-fixture.js";
 import { setOrderInvoiceChoice } from "./testing/order-writer-fixture.js";
@@ -976,7 +977,7 @@ it.each(["no printer at day close", "failed original"])(
       const [sale] = await db.select().from(sales);
       const failed = await db
         .update(printJobs)
-        .set({ status: "failed" })
+        .set({ status: "failed", attempts: MAX_DELIVERY_ATTEMPTS })
         .where(eq(printJobs.saleId, sale!.id))
         .returning({ id: printJobs.id });
       expect(failed).toHaveLength(1);
@@ -994,3 +995,23 @@ it.each(["no printer at day close", "failed original"])(
     expect(await db.select().from(payments)).toEqual([]);
   },
 );
+
+it("keeps Pay and settles while the printer still has an automatic retry", async () => {
+  const { db, venue, partyId, workingOrderId, request, pay } = await checkout({
+    printReceipts: true,
+  });
+  await printed(venue, { partyId, tabId: workingOrderId });
+  const [sale] = await db.select().from(sales);
+  await db
+    .update(printJobs)
+    .set({ status: "failed", attempts: MAX_DELIVERY_ATTEMPTS - 1 })
+    .where(eq(printJobs.saleId, sale!.id));
+  await db.update(floorZones).set({ tableOrdering: "once_seated" });
+  const read = tableSummary(request.visit.ring, undefined, db);
+  expect(
+    await inTx(venue, (tx) =>
+      read(tx, request.visit.pass, venue.clock.now().instant, workingOrderId),
+    ),
+  ).toMatchObject({ table: { bill: { payPrinted: true } } });
+  expect(await pay(undefined, { ...request, receiptEmail: null })).toEqual({ state: "paid" });
+});

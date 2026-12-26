@@ -267,7 +267,7 @@ export async function takeOverReceiptDelivery(
   return true;
 }
 
-function receiptOriginalJobs(tx: Transaction, saleId: string) {
+export function receiptOriginalJobs(tx: Transaction, saleId: string) {
   return tx
     .select({ id: printJobs.id, status: printJobs.status, attempts: printJobs.attempts })
     .from(printJobs)

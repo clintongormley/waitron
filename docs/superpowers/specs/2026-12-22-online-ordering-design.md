@@ -270,7 +270,7 @@ The table code always prints with **Order from your phone**, in the menu languag
 - **Printed bill (owner, 26 December 2026, 13:15).** “The printed bill is enough.” After staff print a pay-later
   table bill, **Pay** opens the remaining balance and optional tip directly. The phone shows **Paid**
   after payment. Keep the printed receipt. Payment sends no email and prints no further copy.
-  **Watcher, 16:47.** Offer Pay only when the original receipt has a print job waiting, printing or done.
+  **Watcher, 16:47.** Offer Pay only when the original receipt has a print job waiting, printing or done. Waiting includes automatic retries (watcher, 17:02).
   Check again before charging. Once staff reopen a bill, payment stays on the till even after another print.
 - **The same choices as at the till** (`s3`): **Everything**, **What I ordered** (only on a phone that ordered something), **Choose dishes**,
   **Split equally** and **Another amount**. What I ordered is Choose dishes with the guest's own already ticked. Ticking every

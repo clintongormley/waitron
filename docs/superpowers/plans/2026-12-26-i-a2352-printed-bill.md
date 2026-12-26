@@ -9,7 +9,7 @@
 
 - [Online ordering §§6–7](../specs/2026-12-22-online-ordering-design.md#paying) and `s3` 1, 3, 4 approved 22 Dec 2026, built pages 24 Dec (#7155, `DESIGN.md:4520–4574`).
 - Owner, 26 December 2026 at 13:15, “The printed bill is enough (Recommended)” (desk answer 20261226-0220-i-a2352-printed-bill-phone, [spec](../specs/2026-12-22-online-ordering-design.md#paying)). The phone shows **Paid**. Payment prints nothing more and sends no email.
-- Watcher, 16:47. Offer **Pay** only when the bill’s own original receipt has a print job waiting, printing or done. Check again before charging. A reopened bill stays till-only even after another print. Lane P’s 16:34 read takes Pay straight to the balance and optional tip. Leave partial phone payments on printed bills, equal splits, pay before sending, collection and publication out.
+- Watcher, 16:47. Offer **Pay** only when the bill’s own original receipt has a print job waiting, printing or done. Waiting includes automatic retries (watcher, 17:02). Check again before charging. A reopened bill stays till-only even after another print. Lane P’s 16:34 read takes Pay straight to the balance and optional tip. Leave partial phone payments on printed bills, equal splits, pay before sending, collection and publication out.
 
 ## Pieces used
 
