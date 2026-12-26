@@ -31,13 +31,8 @@ import type { OrdersApiDeps } from "./orders-api.js";
 import { visibleOrderPerson } from "./orders-api-visibility.js";
 import { invalid } from "./bill-allocation.js";
 import { refundPayment } from "./bill-refunds.js";
-import {
-  asObject,
-  requireBillParam,
-  parseRefund,
-  optionalMoney,
-  submissionIdOf,
-} from "./bill-payments-api.js";
+import { parseRefund } from "./bill-refund-request.js";
+import { asObject, requireBillParam, optionalMoney, submissionIdOf } from "./bill-payments-api.js";
 import { keepOverpaidAsTip } from "./bill-overpaid.js";
 import { STATUS } from "./till-api-errors.js";
 

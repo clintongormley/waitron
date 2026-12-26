@@ -3,7 +3,7 @@ import type { PinThrottle, PinAttempts } from "@waitron/identity";
 import { requireBodyUuid, requireUuidParam } from "@waitron/server-kit";
 import { isUuid, AppError, isValidEmail, isValidGuestCount, int4InRange } from "@waitron/shared";
 import type { BillCommand } from "./bill-actions.js";
-import { invalid } from "./bill-allocation.js";
+import { invalid, MONEY } from "./bill-allocation.js";
 import type { OriginalDiscounts } from "./bill-discounts-moves.js";
 import { parseBillEditExpecteds } from "./bill-editing.js";
 import type { MoveTarget, OtherPartyRead, MoveBillOptions } from "./move-bill.js";
@@ -62,6 +62,23 @@ export function parseDrawerOverride(
   }
   return { personId: raw.personId, pin: raw.pin };
 }
+
+export function moneyField(value: unknown, field: string): string {
+  if (typeof value !== "string" || !MONEY.test(value)) throw invalid(field);
+  return value;
+}
+
+export function submissionIdOf(body: Record<string, unknown>): string {
+  if (
+    typeof body.submissionId !== "string" ||
+    body.submissionId.length === 0 ||
+    body.submissionId.length > 200
+  ) {
+    throw invalid("submissionId");
+  }
+  return body.submissionId;
+}
+
 const REASON_LIMIT = 500;
 /** A reason, trimmed, refused as `reason` when it is not text, is blank or is too long. */
 export function parseReason(value: unknown): string {

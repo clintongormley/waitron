@@ -194,7 +194,7 @@ export async function checkCorrectionLeg(
   saleId: string,
   link: { id: string; cashRoute?: true },
   leg: {
-    method: "cash" | "card";
+    method: "cash" | "card" | "outside_waitron";
     appliedCents: number;
     tipCents: number;
     collectionCancellation: boolean;
@@ -226,7 +226,7 @@ export async function checkCorrectionLeg(
         money: held.money,
       });
   }
-  if (leg.method === "cash" && link.cashRoute !== true)
+  if (leg.method !== "card" && link.cashRoute !== true)
     throw new AppError("invoice_correction.cash_route_only", { correctionId: correction.id });
   if (leg.tipCents !== 0 && !leg.collectionCancellation) throw invalid("tipAmount");
   if (leg.cancellationIds !== undefined) throw invalid("cancellationIds");

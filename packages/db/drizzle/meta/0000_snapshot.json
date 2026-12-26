@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "1382fd0a-ecd2-4a4b-8127-7f7b367c824a",
+  "id": "7cc25671-dcf1-4e51-8571-1460e8f1baa6",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -13658,7 +13658,7 @@
         },
         "refunds_method_ck": {
           "name": "refunds_method_ck",
-          "value": "\"refunds\".\"method\" in ('cash', 'card')"
+          "value": "\"refunds\".\"method\" in ('cash', 'card', 'outside_waitron')"
         },
         "refunds_amounts_ck": {
           "name": "refunds_amounts_ck",
@@ -13682,7 +13682,7 @@
         },
         "refunds_provider_ck": {
           "name": "refunds_provider_ck",
-          "value": "(\"refunds\".\"manual\" in (0, 1)) and (\"refunds\".\"method\" = 'card' or \"refunds\".\"manual\" = 0) and ((\"refunds\".\"method\" = 'card' and \"refunds\".\"manual\" = 0 and coalesce(length(trim(\"refunds\".\"provider\")), 0) > 0 and coalesce(length(trim(\"refunds\".\"provider_payment_ref\")), 0) > 0) or ((\"refunds\".\"method\" = 'cash' or \"refunds\".\"manual\" = 1) and \"refunds\".\"provider\" is null and \"refunds\".\"provider_payment_ref\" is null))"
+          "value": "(\"refunds\".\"manual\" in (0, 1)) and (\"refunds\".\"method\" = 'card' or \"refunds\".\"manual\" = 0) and ((\"refunds\".\"method\" = 'card' and \"refunds\".\"manual\" = 0 and coalesce(length(trim(\"refunds\".\"provider\")), 0) > 0 and coalesce(length(trim(\"refunds\".\"provider_payment_ref\")), 0) > 0) or ((\"refunds\".\"method\" <> 'card' or \"refunds\".\"manual\" = 1) and \"refunds\".\"provider\" is null and \"refunds\".\"provider_payment_ref\" is null))"
         },
         "refunds_provider_status_ck": {
           "name": "refunds_provider_status_ck",

@@ -23,7 +23,7 @@ import {
   parseDiscountApprover,
 } from "./changed-dish-approver.js";
 import { requireDining } from "./order-dining.js";
-import { invalid, MONEY, ZERO } from "./bill-allocation.js";
+import { invalid, ZERO } from "./bill-allocation.js";
 import {
   closeZeroBill,
   findSubmission,
@@ -52,7 +52,6 @@ import { invoiceEmailAvailableFor, isEmailDelivery } from "./invoice-choice-deli
 import { itemsOnFullDisk } from "./pay-for-items-full-disk.js";
 import { itemsInvoiceDelivery, parseItemsInvoice } from "./pay-for-items-invoice.js";
 import {
-  parseRefundSource,
   readRefundPayment,
   refundPayment,
   refundProvidersOf,
@@ -62,7 +61,7 @@ import { parseRefundReceiptWay } from "./refund-receipt-way.js";
 import { keepOverpaidAsTip } from "./bill-overpaid.js";
 import { takeOffBookingAdvance } from "./booking-advance-take-off.js";
 import { overrideToCheck, withCheck, withPinCheckAhead } from "./pin-check-ahead.js";
-import type { BillRefundRequest } from "./bill-refunds.js";
+import { parseRefund } from "./bill-refund-request.js";
 import { assertTakesRequest, closesOrMayPay, requirePaymentTaker } from "./close-bill-access.js";
 import { assertProfileAction, assertTakesTender, takesPayments } from "./device-session.js";
 import { readGuestCountChoice } from "./receipt-guests.js";
@@ -70,11 +69,12 @@ import type { Logger } from "./logger.js";
 import { resolveCardCollector } from "./till-card-collector.js";
 import { resolveHttpOrderZone } from "./till-order-zones.js";
 import {
+  moneyField,
   overridePinAttempts,
   parseClosedZoneConfirmation,
   parseOverrideField,
-  parseReason,
   requireRevision,
+  submissionIdOf,
 } from "./till-request-fields.js";
 import { runBodyIds } from "./till-api-errors.js";
 import type { Run } from "./till-api-errors.js";
@@ -98,10 +98,7 @@ import type { CustomItemConfirmation } from "./custom-item.js";
 import { gateZones } from "./zone-access.js";
 import { parseShownInvoice } from "./merge-invoice.js";
 
-function moneyField(value: unknown, field: string): string {
-  if (typeof value !== "string" || !MONEY.test(value)) throw invalid(field);
-  return value;
-}
+export { submissionIdOf };
 
 export function optionalMoney(value: unknown, field: string): string | undefined {
   return value === undefined ? undefined : moneyField(value, field);
@@ -141,17 +138,6 @@ function parseAsk(body: Record<string, unknown>): BillPaymentAsk {
   const addedTip = optionalMoney(body.addedTip, "addedTip");
   if (addedTip !== undefined) ask.addedTip = addedTip;
   return ask;
-}
-
-export function submissionIdOf(body: Record<string, unknown>): string {
-  if (
-    typeof body.submissionId !== "string" ||
-    body.submissionId.length === 0 ||
-    body.submissionId.length > 200
-  ) {
-    throw invalid("submissionId");
-  }
-  return body.submissionId;
 }
 
 function receiptChoice(body: Record<string, unknown>) {
@@ -298,33 +284,6 @@ function parseItemsPayment(body: Record<string, unknown>): PayForItemsRequest {
   const handKeyed = request.method === "card" && request.entry === undefined;
   Object.assign(request, readCardEntry(body, handKeyed, request.entry === "reader"));
   return request;
-}
-
-export function parseRefund(body: Record<string, unknown>): BillRefundRequest {
-  const submissionId = submissionIdOf(body);
-  const appliedAmount = moneyField(body.appliedAmount, "appliedAmount");
-  const tipAmount = moneyField(body.tipAmount, "tipAmount");
-  if (!/[1-9]/.test(appliedAmount) && !/[1-9]/.test(tipAmount)) throw invalid("appliedAmount");
-  const reason = parseReason(body.reason);
-  const override = parseOverrideField(body.override);
-  if (body.manualConfirmed !== undefined && typeof body.manualConfirmed !== "boolean") {
-    throw invalid("manualConfirmed");
-  }
-  if (body.cashInstead !== undefined && typeof body.cashInstead !== "boolean")
-    throw invalid("cashInstead");
-  if (body.keptTip !== undefined && body.keptTip !== true) throw invalid("keptTip");
-  if (body.overpaid !== undefined && body.overpaid !== true) throw invalid("overpaid");
-  return parseRefundSource(body, {
-    submissionId,
-    appliedAmount,
-    tipAmount,
-    reason,
-    ...(override === undefined ? {} : { override }),
-    ...(body.manualConfirmed === undefined ? {} : { manualConfirmed: body.manualConfirmed }),
-    ...(body.cashInstead === true ? { cashInstead: true } : {}),
-    ...(body.keptTip === true ? { keptTip: true } : {}),
-    ...(body.overpaid === true ? { overpaid: true } : {}),
-  });
 }
 
 /** The reader a card is charged on: the one the body names, else the device's own. */
@@ -965,7 +924,7 @@ export function mountBillPaymentsApi(
       assertTakesTender(session.device, tender);
       await assertRequestDevice(deps, c, session);
       const refund = parseRefund(body);
-      if (tender === "cash" && profileAllows(session.device, "open-cash-drawer"))
+      if (tender === "cash" && !refund.outside && profileAllows(session.device, "open-cash-drawer"))
         refund.requireDrawer = true;
       const saleCfg = {
         ...sendingCfg(cfg, c, session.device),

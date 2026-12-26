@@ -22,7 +22,7 @@ import { originChecks, customerSaleSourceColumn } from "./origin.js";
 import { sales, tenders } from "./sales.js";
 
 export const refundState = enumType(["pending", "completed", "failed"]);
-const refundMethod = enumType(["cash", "card"]);
+const refundMethod = enumType(["cash", "card", "outside_waitron"]);
 
 export const refunds = table(
   "refunds",
@@ -146,7 +146,7 @@ export const refunds = table(
     ),
     check(
       "refunds_provider_ck",
-      sql`(${t.manual} in (0, 1)) and (${t.method} = 'card' or ${t.manual} = 0) and ((${t.method} = 'card' and ${t.manual} = 0 and coalesce(length(trim(${t.provider})), 0) > 0 and coalesce(length(trim(${t.providerPaymentRef})), 0) > 0) or ((${t.method} = 'cash' or ${t.manual} = 1) and ${t.provider} is null and ${t.providerPaymentRef} is null))`,
+      sql`(${t.manual} in (0, 1)) and (${t.method} = 'card' or ${t.manual} = 0) and ((${t.method} = 'card' and ${t.manual} = 0 and coalesce(length(trim(${t.provider})), 0) > 0 and coalesce(length(trim(${t.providerPaymentRef})), 0) > 0) or ((${t.method} <> 'card' or ${t.manual} = 1) and ${t.provider} is null and ${t.providerPaymentRef} is null))`,
     ),
     check("refunds_provider_status_ck", enumCheck(t.providerStatus)),
     check(

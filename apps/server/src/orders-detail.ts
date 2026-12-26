@@ -119,7 +119,7 @@ export interface OrderTender {
 }
 
 interface OrderRefund {
-  method: "cash" | "card";
+  method: "cash" | "card" | "outside_waitron";
   applied: Decimal;
   tip: Decimal;
   state: string;
