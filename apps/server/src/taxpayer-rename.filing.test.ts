@@ -22,7 +22,7 @@ import {
   type OrderVenue,
 } from "./testing/order-venue.js";
 
-const OLD_NAME = "Tarjetas SL";
+const OLD_NAME = "Cards SL";
 const NEW_NAME = "Harbour Payments SL";
 
 let venue: OrderVenue;

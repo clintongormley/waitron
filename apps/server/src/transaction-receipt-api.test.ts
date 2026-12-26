@@ -147,7 +147,7 @@ it("reads the filed invoice before collection without settling or enqueuing anyt
   expect(JSON.stringify(result.receiptPreview)).toContain("Croquetas de jamón");
   expect(JSON.stringify(result.receiptPreview)).not.toContain("Train at 14:30");
   expect(result.qr).not.toBe("");
-  expect(result.issuer).toMatchObject({ venueName: "Tarjetas SL", nif: "61000002T" });
+  expect(result.issuer).toMatchObject({ venueName: "Cards SL", nif: "61000002T" });
   expect(await snapshot()).toEqual(before);
   expect(await jobs()).toEqual(printed);
 });
@@ -250,7 +250,7 @@ it("shows the saved guests in the preview and on the paper copy", async () => {
   expect(answer.json).toMatchObject({
     receiptPreview: expect.arrayContaining([
       expect.objectContaining({ kind: "amount", caption: "5 comensales · por persona" }),
-      expect.objectContaining({ kind: "text", text: "Tarjetas SL" }),
+      expect.objectContaining({ kind: "text", text: "Cards SL" }),
     ]),
   });
   const printed = (await jobs()).prints.length;

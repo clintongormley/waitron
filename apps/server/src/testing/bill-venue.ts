@@ -195,7 +195,7 @@ export async function provisionBillVenue(
       {
         country: "ES",
         taxId: "61000002T",
-        legalName: "Tarjetas SL",
+        legalName: "Cards SL",
         name: "Main room",
         fiscalTerritory: "ES-common",
         invoiceLocales: [LOCALE],

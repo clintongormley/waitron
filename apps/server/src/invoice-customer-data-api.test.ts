@@ -369,7 +369,7 @@ describe("the invoice customer download", () => {
         await ask(withTaxId(DOWNLOAD, "12345678Z"), fixture.venue.adminDashboard, { venueLocale }),
       );
       expect(text.split("\n")[0]).toBe(
-        PERSONAL_DATA_README_WORDS[language].title.replace("{venue}", "Tarjetas SL"),
+        PERSONAL_DATA_README_WORDS[language].title.replace("{venue}", "Cards SL"),
       );
     });
   }
@@ -381,7 +381,7 @@ describe("the invoice customer download", () => {
       }),
     );
     expect(text.split("\n")[0]).toBe(
-      PERSONAL_DATA_README_WORDS.en.title.replace("{venue}", "Tarjetas SL"),
+      PERSONAL_DATA_README_WORDS.en.title.replace("{venue}", "Cards SL"),
     );
   });
 
