@@ -80,7 +80,8 @@ cobramentos**. En **Propinas por persoa**, consulta **Sen repartir** para ver as
 recibiu ninguén. Se corrixes fichaxes, a repartición pode cambiar co informe aberto.
 As propinas repártense cando remata a xornada.
 
-Para enviar as cifras do mes, escolle o mes e preme **Descarga para a asesoría (XLSX)**.
+Escolle **Desde / Ata** e introduce o primeiro e o último día do mes. Preme
+**Descarga para a asesoría (XLSX)**.
 A folla **Propinas** amosa a repartición por persoa e departamento e as propinas sen
 repartir. Se corrixes fichaxes, volve descargar o ficheiro para incluír os cambios.
 

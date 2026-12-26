@@ -88,7 +88,8 @@ A **Propines per persona**, consulta **Sense repartir** per veure les propines q
 ningú. Si corregeixes fitxatges, el repartiment pot canviar amb l’informe obert.
 Les propines es reparteixen quan acaba la jornada.
 
-Per enviar les xifres del mes, tria el mes i prem **Descarrega per a la gestoria (XLSX)**.
+Tria **Des de / Fins a** i introdueix el primer i l’últim dia del mes. Prem
+**Descarrega per a la gestoria (XLSX)**.
 El full **Propines** mostra el repartiment per persona i departament i les propines sense
 repartir. Si corregeixes fitxatges, torna a descarregar el fitxer per incloure els canvis.
 

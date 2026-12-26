@@ -16,12 +16,7 @@ export function monthlyTips(daily: Daily, from: string, to: string) {
     const { businessDay, history, choice } = row;
     const month = businessDay.slice(0, 7) + "-01";
     const nextMonth = addDays(month, 31).slice(0, 7) + "-01";
-    const changes = history
-      ? [
-          ...history.rules.map((r) => r.from),
-          ...history.members.flatMap((m) => (m.until ? [m.from, m.until] : [m.from])),
-        ]
-      : [];
+    const changes = history?.rules.map((rule) => rule.from) ?? [];
     const first = [month, from, ...changes.filter((day) => day <= businessDay)].sort().at(-1)!;
     const next = [nextMonth, ...changes.filter((day) => day > businessDay)].sort()[0]!;
     const last = to < next ? to : addDays(next, -1);
@@ -48,7 +43,8 @@ export async function accountantTips(
   const daily = await readDailyTips(tx, input, (await exporter?.paidBreakPolicy?.(tx)) ?? null, to);
   const totals = monthlyTips(daily, input.businessDay, to);
   if (!totals.length) return;
-  const { names, labels, multipleDepartments: many } = await tipLabels(tx, totals);
+  const { names, labels, multipleDepartments } = await tipLabels(tx, totals);
+  const many = multipleDepartments || new Set(totals.map((row) => row.departmentId)).size > 1;
   const w = tipSheetWords[language];
   const rows: Cell[][] = [
     [
@@ -66,7 +62,10 @@ export async function accountantTips(
     (a, b) =>
       Number(!a.personId) - Number(!b.personId) ||
       a.first.localeCompare(b.first) ||
-      (names.get(a.personId ?? "") ?? "").localeCompare(names.get(b.personId ?? "") ?? ""),
+      (names.get(a.personId ?? "") ?? "").localeCompare(names.get(b.personId ?? "") ?? "") ||
+      (labels.get(a.departmentId ?? "") ?? "").localeCompare(
+        labels.get(b.departmentId ?? "") ?? "",
+      ),
   )) {
     sum += row.cents;
     rows.push([
@@ -84,11 +83,11 @@ export async function accountantTips(
   rows.push([
     input.businessDay,
     to,
-    "Total",
+    { text: "Total", bold: true },
     ...(many ? [null] : []),
     null,
     null,
-    numeric(centsToDecimal(sum)),
+    { number: centsToDecimal(sum), bold: true },
   ]);
   return { name: w.title, rows };
 }

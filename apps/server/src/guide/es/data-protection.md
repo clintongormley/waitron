@@ -338,6 +338,7 @@ registro diario de jornada que exige la ley.
   fichó una entrada o una salida. La ley dice que el registro permanece a disposición de las
   personas trabajadoras, de sus representantes legales y de la Inspección de Trabajo y Seguridad
   Social.
+  Si compartes el archivo con tu gestor, la hoja **Propinas** incluye los nombres del personal, las propinas y las horas que cuentan para el reparto.
 - Plazo de conservación: cuatro años, que fija la ley.
 - Seguridad: Waitron se niega a cambiar o borrar un fichaje una vez escrito. La copia de los propios
   datos de cada persona incluye su registro de jornada en PDF y Excel cuando está activado el

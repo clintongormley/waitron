@@ -9,7 +9,10 @@ it("splits a refund from sales across a change of rule, on the day money went ba
       { from: first, method: "hours" },
       { from: change, method: "equal" },
     ],
-    members: [{ personId: "ana", from: first, until: null }],
+    members: [
+      { personId: "ana", from: first, until: null },
+      { personId: "marc", from: "2026-02-08", until: null },
+    ],
   } as const;
   const sale = {
     departmentId: "deli",
@@ -27,9 +30,11 @@ it("splits a refund from sales across a change of rule, on the day money went ba
     day: "2026-03-02",
     businessDay: "2026-03-02",
   };
-  expect(monthlyTips([sale, refund, march], first, "2026-03-09")).toMatchObject([
+  const february = { ...march, day: "2026-02-22", businessDay: "2026-02-22" };
+  expect(monthlyTips([sale, refund, february, march], first, "2026-03-09")).toMatchObject([
     { first, last: "2026-02-14", method: "hours", cents: 350, minutes: 90 },
     { first: change, last: "2026-02-28", method: "hours", cents: -100, minutes: 0 },
+    { first: change, last: "2026-02-28", method: "equal", cents: 350, minutes: 90 },
     { first: "2026-03-01", last: "2026-03-09", method: "equal", cents: 350, minutes: 90 },
   ]);
 });

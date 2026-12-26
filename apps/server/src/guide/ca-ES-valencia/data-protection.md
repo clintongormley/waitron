@@ -316,6 +316,7 @@ el registre diari de jornada que exigix la llei.
 - Destinataris — el proveïdor de correu que lliura els recordatoris a qui no ha fitxat l’entrada o
   la eixida. Per llei el registre ha d’estar a disposició dels treballadors, els seus representants
   legals i la Inspecció de Treball.
+  Si compartixes el fitxer amb la gestoria, el full **Propines** inclou els noms del personal, les propines i les hores que compten per al repartiment.
 - Conservació — quatre anys, per llei.
 - Seguretat — Waitron rebutja els canvis i les supressions d’anotacions guardades. Amb el mòdul
   laboral espanyol activat, la còpia de dades de cada persona inclou el registre de jornada en PDF i

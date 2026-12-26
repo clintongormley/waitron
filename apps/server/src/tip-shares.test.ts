@@ -98,6 +98,7 @@ it("returns the payment tip and kept excess to their separate trading days' list
     cutoverChanges: [],
   };
   expect(await tips.namedTipShares(db, firstDay, undefined)).toBeUndefined();
+  expect(await accountantTips(db, firstDay, first, undefined, "en")).toBeUndefined();
   await shift(venue.nodeId, ana, first, "12:00");
   await shift(venue.nodeId, marc, first, "11:00");
   await shift(venue.nodeId, marc, second, "13:00");
@@ -107,7 +108,11 @@ it("returns the payment tip and kept excess to their separate trading days' list
       unchosen: [{ department: "Deli", from: null }],
       rows: [{ personId: null, cents: 600 }],
     });
-    expect((await accountantTips(tx, firstDay, first, undefined, "en"))?.rows[1]).toEqual([
+    const unshared = await accountantTips(tx, firstDay, first, undefined, "en");
+    expect(unshared?.rows.at(-1)?.at(-1)).toMatchObject({
+      number: (await computeDailyClose(tx, firstDay)).cash.tipTotal,
+    });
+    expect(unshared?.rows[1]).toEqual([
       first,
       first,
       "Not shared out",
@@ -512,7 +517,7 @@ it.each([false, true])("only service here counts (bar: %s)", async (multiple) =>
           "Tips (EUR)",
         ],
         [day, day, "Ana", "Deli", "Each waiter keeps their own", null, { number: "6.00" }],
-        [day, day, "Total", null, null, null, { number: "6.00" }],
+        [day, day, { text: "Total", bold: true }, null, null, null, { number: "6.00", bold: true }],
       ]);
     }
     expect(tips.tipTotals(rows)).toEqual([
@@ -635,3 +640,51 @@ it.each([
     });
   },
 );
+
+it("keeps the departments and their hours distinct after one closes", async () => {
+  const { db } = suite;
+  const venue = await seedVenueWithSeries(db);
+  const ana = await seedPerson(db, { displayName: "Ana" });
+  const day = "2026-08-04";
+  const input = {
+    businessDay: day,
+    timeZone: "Europe/Madrid",
+    dayCutover: "05:00",
+    cutoverChanges: [],
+  };
+  await shift(venue.nodeId, ana, day, "12:00");
+  for (const [index, name] of ["Restaurant", "Deli"].entries()) {
+    const [dept] = await db.insert(departments).values({ name, tradingName: name }).returning();
+    await withTransaction(db, (tx) =>
+      saveTipChoice(tx, dept!.id, day, { method: "hours", from: day, personIds: [ana] }),
+    );
+    const { orderId } = await seedOpenOrder(db, venue, index + 1);
+    const at = day + "T1" + (index + 1) + ":00:00.000Z";
+    await seedBillPayment(
+      db,
+      { workingOrderId: orderId, deviceId: venue.deviceId },
+      { method: "card", applied: "10.00", tip: index ? "3.00" : "5.00", state: "received", at },
+    );
+    await seedSale(db, venue, {
+      invoiceNumber: index + 1,
+      issuedAt: at,
+      workingOrderId: orderId,
+      receipt: {
+        receiptDepartmentId: dept!.id,
+        receiptTradingName: name,
+        receiptPrintsTradingName: false,
+      },
+      total: "10.00",
+      lines: [{ vatRate: "10.00", lineTotal: "10.00" }],
+    });
+  }
+  const read = () => accountantTips(db, input, day, undefined, "en");
+  const before = await read();
+  await db.update(departments).set({ active: false }).where(eq(departments.name, "Deli"));
+  const after = await read();
+  expect(after).toEqual(before);
+  expect(after?.rows.slice(1, 3)).toEqual([
+    [day, day, "Ana", "Deli", "By hours", { number: "2.00" }, { number: "3.00" }],
+    [day, day, "Ana", "Restaurant", "By hours", { number: "2.00" }, { number: "5.00" }],
+  ]);
+});

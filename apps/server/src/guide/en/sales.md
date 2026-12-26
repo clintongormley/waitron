@@ -80,7 +80,8 @@ Under **Tips by person**, check **Not shared out** for tips nobody received. Cor
 times can change the shares in an open report.
 Tips are shared only after the business day ends.
 
-To send the monthly figures, select the month and choose **Download for accountant (XLSX)**.
+Choose **From / To** and enter the first and last dates of the month. Select
+**Download for accountant (XLSX)**.
 The **Tips** sheet shows each person’s share by department and any tips left unshared.
 If you correct clock times, download the file again to include the changes.
 
