@@ -4001,7 +4001,7 @@ it("binds outside reset to the browser and spends the recovery code at login", a
 
   const cookie = await preview({ recoveryCode });
   expect((await login({ recoveryCode })).status).toBe(401);
-  for (const other of ["", cookie + "x"]) {
+  for (const other of ["", cookie.slice(0, -1) + (cookie.endsWith("x") ? "y" : "x")]) {
     const refused = await save(other);
     expect(await refused.json()).toMatchObject({ error: { code: "password.invalid" } });
     expect(refused.headers.has("set-cookie")).toBe(false);
@@ -4027,7 +4027,7 @@ it("accepts outside reset after the authenticator changes only in the same brows
   }
 }, 10000);
 
-it.each(["expired", "blocked"])("refuses outside reset when %s after login", async (reason) => {
+it.each(["expired", "blocked", "suspended", "unenrolled"])("outside reset: %s", async (reason) => {
   const { preview, save, recoveryCode, managerId } = await outsideReset();
   vi.useFakeTimers({ toFake: ["Date"] });
   try {
@@ -4037,7 +4037,13 @@ it.each(["expired", "blocked"])("refuses outside reset when %s after login", asy
     else
       await suite.db
         .update(persons)
-        .set({ outsideFailures: { until: Date.now() + 900_000 } })
+        .set(
+          reason === "blocked"
+            ? { outsideFailures: { until: Date.now() + 900_000 } }
+            : reason === "suspended"
+              ? { status: "suspended" }
+              : { totpSecret: null },
+        )
         .where(eq(persons.id, managerId));
     expect((await save(cookie)).status).toBe(401);
   } finally {

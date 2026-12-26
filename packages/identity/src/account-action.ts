@@ -535,8 +535,7 @@ async function outsideTemporaryPassword(tx: Transaction, input: ResetInput, savi
       : undefined,
   );
   if (!accepted || !proof) return null;
-  if (!saving) input.issueCookie?.(expected, new Date(proof.action.codeExpiresAt));
-  return proof;
+  return { ...proof, resetCookie: expected };
 }
 
 export function completeInvitationByCode(
@@ -578,6 +577,8 @@ export async function checkTemporaryPassword(
         ? findRecoveryCode(tx, input)
         : outsideTemporaryPassword(tx, input, false),
     );
+    if (proof && "resetCookie" in proof && typeof proof.resetCookie === "string")
+      input.issueCookie?.(proof.resetCookie, new Date(proof.action.codeExpiresAt));
     return proof?.dashboardPurpose ?? null;
   } catch (error) {
     if (isAppError(error) && error.code === "account_action.rate_limited") return null;

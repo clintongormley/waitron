@@ -301,7 +301,7 @@ async function outsideProof(
   const now = Date.now();
   const failures = person.outsideFailures ?? [];
   if (outsideLoginBlocked(failures, now)) return refuse("outside_blocked");
-  if (resetAccepted !== undefined) return resetAccepted || refuse("temporary_password_invalid");
+  if (resetAccepted !== undefined) return resetAccepted || refuse("reset_cookie_invalid");
   if (
     !input.recoveryCode &&
     secret &&
