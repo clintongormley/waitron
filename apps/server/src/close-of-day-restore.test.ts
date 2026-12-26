@@ -232,6 +232,7 @@ it.each([
       clockUnconfirmed: () => false,
       clockHoldsBegun: () => 1,
       clockReleasedAt: () => null,
+      stuckBills: { current: [] },
     });
     const look = () => definition.pass({ now: new Date(at), signal: new AbortController().signal });
     await look();
@@ -273,6 +274,7 @@ it("leaves a bill from before a restore that replaced no series for staff", asyn
     clockUnconfirmed: () => false,
     clockHoldsBegun: () => 1,
     clockReleasedAt: () => null,
+    stuckBills: { current: [] },
   });
   await definition.pass({ now: new Date(at), signal: new AbortController().signal });
 

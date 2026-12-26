@@ -5,14 +5,20 @@ import { emailsWaitingAlertSource } from "./emails-waiting-alert.js";
 import type { JobView } from "./job-runner.js";
 import { ALL_ALERT_CLAIMS, enabledAlertSources } from "./modules.js";
 import { alertSourcesFor, type FiscalDrainPolicy } from "./onboarding-policy.js";
+import { overpaidBillAlertSource } from "./overpaid-bill-alert.js";
 import { ZONE_REPAIR_ALERT_CLAIM } from "./venue-zone-repair.js";
 
-/** The alerts read from the state of the box's background jobs. */
-export function jobAlertSources(
+/** The alerts about the box's background jobs, and those about bills. */
+export function jobAndBillAlertSources(
   views: () => Readonly<Record<string, JobView>>,
   now: () => Date,
+  stuckBills: { readonly current: readonly string[] },
 ): readonly AlertSource[] {
-  return [jobFailingAlertSource({ views, now }), emailsWaitingAlertSource(views, now)];
+  return [
+    jobFailingAlertSource({ views, now }),
+    emailsWaitingAlertSource(views, now),
+    overpaidBillAlertSource(stuckBills),
+  ];
 }
 
 export function venueAlertRegistry(

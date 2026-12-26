@@ -1,11 +1,17 @@
 import { formatInvoiceNumber } from "@waitron/core";
+import { sql } from "drizzle-orm";
 import { readVenueClock } from "@waitron/db";
 import type { AlertSource, OngoingAlert } from "@waitron/module";
 import { businessDayAt, businessDayBounds, centsToDecimal } from "@waitron/shared";
 import { collectionRefundsOwed, excessRefunds } from "./closed-bill-money.js";
+import { STUCK_AFTER_MS } from "./close-of-day.js";
 import { outstandingBills, overpaidWarning } from "./overpaid-bills.js";
 
-export function overpaidBillAlertSource(): AlertSource {
+/** `stuckBills` is the bills the day close last found stuck: each is named from an hour after the end
+ * of the day it was opened in, while it stays open. */
+export function overpaidBillAlertSource(
+  stuckBills: { readonly current: readonly string[] } = { current: [] },
+): AlertSource {
   return {
     area: "bills",
     permission: "report.view",
@@ -51,6 +57,22 @@ export function overpaidBillAlertSource(): AlertSource {
           screen: "orders",
           since,
           params: { orderId, orderNumber, amount: centsToDecimal(owed) },
+        });
+      }
+      const stuck = tx.all<{ orderId: string; orderNumber: number; openedAt: string }>(sql`
+        select id as orderId, order_number as orderNumber, trusted_opened_at as openedAt
+        from working_orders
+        where status in ('open', 'placed') and id in ${[...stuckBills.current]}`);
+      for (const { orderId, orderNumber, openedAt } of stuck) {
+        const since = businessDayBounds(clock, businessDayAt(clock, new Date(openedAt))).endAt;
+        if (now.getTime() - Date.parse(since) < STUCK_AFTER_MS) continue;
+        alerts.push({
+          key: `bill.day_close_stuck:${orderId}`,
+          severity: "error",
+          code: "bill.day_close_stuck",
+          screen: "orders",
+          since,
+          params: { orderId, orderNumber },
         });
       }
       return alerts;

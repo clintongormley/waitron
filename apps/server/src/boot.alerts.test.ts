@@ -12,7 +12,7 @@ import {
 import { hashDeviceToken } from "@waitron/identity";
 import { cardReaders } from "@waitron/payments";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { seedPerson } from "@waitron/db/testing/seed.js";
+import { seedPerson, seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { seedWaitingRecords, stopRecord } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { Alert } from "@waitron/module";
@@ -24,6 +24,7 @@ import { setupVenue } from "./testing/venue-fixtures.js";
 import { recordSyntheticInvoice } from "./testing/synthetic-invoice.js";
 import { kitchenScreenDevice, profile } from "./testing/kitchen-screen-device.js";
 import { waitingDish } from "./testing/waiting-dish.js";
+import { seedCashWithTip } from "./testing/bill-payment-fixture.js";
 
 vi.mock("@hono/node-server", async () => {
   const { ephemeralHttpMock } = await import("./testing/ephemeral-listener.js");
@@ -45,6 +46,18 @@ vi.mock("./management-api.js", async (original) => {
       });
       return actual.mountManagementApi(...args);
     },
+  };
+});
+
+const billThatFails = vi.hoisted(() => ({ id: "" }));
+vi.mock("./till-sale.js", async (importOriginal) => {
+  const original = await importOriginal<typeof import("./till-sale.js")>();
+  return {
+    ...original,
+    refuseBillPaymentInFlight: (...args: Parameters<typeof original.refuseBillPaymentInFlight>) =>
+      args[1] === billThatFails.id
+        ? Promise.reject(new TypeError("boom"))
+        : original.refuseBillPaymentInFlight(...args),
   };
 });
 
@@ -113,6 +126,26 @@ it("the running server lists emails that have waited over an hour", async () => 
       { timeout: 10_000, interval: 100 },
     );
   });
+});
+
+it("the running server names a bill its day close could not close", async () => {
+  const venue = await setupVenue(suite.db);
+  beforeServerStarts();
+  const { id: orderId } = await seedWorkingOrder(suite.db, {
+    nodeId: venue.cfg.nodeId,
+    trustedOpenedAt: instant.toISOString(),
+  });
+  await seedCashWithTip(suite.db, orderId, await seedPerson(suite.db, { id: "staff-one" }));
+  billThatFails.id = orderId;
+  await withServer(venue, (base) =>
+    vi.waitFor(
+      async () =>
+        expect(await alertsIn(base, venue, "bills")).toContainEqual(
+          expect.objectContaining({ key: `bill.day_close_stuck:${orderId}`, screen: "orders" }),
+        ),
+      { timeout: 10_000, interval: 100 },
+    ),
+  );
 });
 
 describe("the running server's undelivered invoice alert", () => {

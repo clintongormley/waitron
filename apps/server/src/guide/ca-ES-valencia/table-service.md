@@ -1406,7 +1406,9 @@ tria **Torna a imprimir** per a donar-li una còpia marcada. Si hi ha plats en e
 Quan emet el tiquet o liquida el compte al tancament de la jornada, Waitron cancel·la els plats que queden a la cistella d’este compte.
 Un compte amb una devolució en curs
 d’un pagament que té el seu propi tiquet o factura continua obert fins que eixa devolució s’acaba o
-es cancel·la. Un compte que este servidor va trobar obert després d’un canvi d’emergència o d’una
+es cancel·la. Més o menys una hora després del final de la jornada, **Avisos** indica el compte
+que no es pot tancar per un error, o per un cobrament o una devolució encara en curs.
+Un compte que este servidor va trobar obert després d’un canvi d’emergència o d’una
 restauració continua obert fins que [respongues **La taula ja ha pagat?**](table-service.md#copied-bill)
 per a eixe compte. Després d’un canvi d’emergència, també es pot tancar sol quan torne el servidor
 anterior.

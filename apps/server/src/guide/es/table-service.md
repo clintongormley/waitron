@@ -1395,7 +1395,9 @@ Si el cliente quiere un ticket al pagar y ya se ha impreso, ábrelo en **Buscar 
 elige **Imprimir otra vez** para darle una copia marcada. Si hay platos en espera, la cuenta sigue abierta, salvo si está pagada justo por su importe. En ese caso recibe su ticket y esos platos aparecen en **Avisos**. Envía los platos que aún quieras servir antes de que termine el día.
 Al emitir el ticket o liquidar la cuenta al cierre del día, Waitron cancela los platos que quedan en la cesta de esa cuenta.
 Una cuenta con una devolución en curso de un pago que tiene su propio
-ticket o factura sigue abierta hasta que esa devolución se termine o se anule. Una cuenta que este servidor
+ticket o factura sigue abierta hasta que esa devolución se termine o se anule. Más o menos una hora después de terminar el día, **Avisos** indica la cuenta
+que no se puede cerrar por un error, o por un cobro o una devolución aún en curso.
+Una cuenta que este servidor
 encontró abierta tras un traspaso de emergencia o una restauración sigue abierta hasta que
 [respondas **¿Ha pagado esta mesa?**](table-service.md#copied-bill) para ella. Tras un traspaso de
 emergencia, también puede cerrarse sola al volver el servidor anterior.

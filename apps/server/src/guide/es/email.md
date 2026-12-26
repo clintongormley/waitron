@@ -54,6 +54,9 @@ recaudación**. Configura un servidor de correo en la misma página o usa el cor
 servidor vinculado a Cloud de prueba.
 
 Después del cierre automático, el correo muestra los totales del último día de actividad terminado.
+Si una cuenta no se puede cerrar, el correo sale igualmente, más o menos una hora después de terminar el
+día. Puede que los totales no incluyan una parte de esa cuenta o la cuenta entera.
+**Avisos** indica la cuenta hasta que se cierre, y el correo no se vuelve a enviar.
 Abre el enlace y pulsa **Descargar informe diario** para guardar el informe completo del servidor.
 También puedes recibir este correo tras un reinicio del servidor.
 

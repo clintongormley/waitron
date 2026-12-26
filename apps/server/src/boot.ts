@@ -195,7 +195,7 @@ import { requireManagementChangeFromOwnPage } from "./own-page.js";
 import { corsForVenue } from "./cors.js";
 import { mountDiagnosticsApi } from "./diagnostics-api.js";
 import { mountAlertsApi } from "./alerts-api.js";
-import { jobAlertSources, venueAlertRegistry } from "./boot-alerts.js";
+import { jobAndBillAlertSources, venueAlertRegistry } from "./boot-alerts.js";
 import {
   appendOnlyRestoredAlertSource,
   awaitingCertAlertSource,
@@ -210,7 +210,6 @@ import {
   passScreenAlertSource,
   printingAlertSource,
   drawerCloseAlertSource,
-  overpaidBillAlertSource,
   contentSuggestionsAlertSource,
   stationOutputAlertSource,
   storageAlertSource,
@@ -3573,8 +3572,9 @@ async function bootServer(
     modules: enabledAtStart,
   });
   const menuAlert = createCustomerMenuAlert(config, db, cloudConnection, cloudPrimary, now);
+  const stuckBills = { current: [] };
   const serverAlertSources: AlertSource[] = [
-    ...jobAlertSources(() => jobRunner.views(), now),
+    ...jobAndBillAlertSources(() => jobRunner.views(), now, stuckBills),
     clockSyncAlertSource({
       status: readClockService,
       production: config.environment === "production",
@@ -3601,7 +3601,6 @@ async function bootServer(
     identityChangeBlockedAlertSource(identityChangeIsBlocked),
     printingAlertSource(tradingContext.nodeId),
     drawerCloseAlertSource(),
-    overpaidBillAlertSource(),
     contentSuggestionsAlertSource(translationContext),
     invoiceDeliveryAlertSource({
       testPages,
@@ -4307,6 +4306,7 @@ async function bootServer(
       // A set with the host holds from its step on (`clockCorrection`'s `steps`).
       clockHoldsBegun: () => startClock.waitsBegun() + correction.steps(),
       clockReleasedAt: () => clockReleasedAt,
+      stuckBills,
     }),
   );
 

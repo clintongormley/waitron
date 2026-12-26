@@ -1334,7 +1334,9 @@ If the guest wants a receipt when they pay and it has already printed, open it i
 choose **Print again** for a marked copy. A bill with held dishes stays open unless it is paid exactly. Then it gets its receipt, and **Alerts** lists those dishes. Send any dishes you still want before day end.
 When Waitron issues or settles the bill at day end, it cancels any dishes left in its basket.
 A bill with a refund under way on a payment that has its own receipt or invoice stays
-open until that refund is finished or cancelled. A bill this box found open after an emergency switch or a restore
+open until that refund is finished or cancelled. About an hour after the day ends, **Alerts** names a bill
+that cannot close because of an error, or a payment or refund still under way.
+A bill this box found open after an emergency switch or a restore
 stays open until you [answer **Has this table paid?**](table-service.md#copied-bill) for it. After an
 emergency switch, it can also close by itself when the old box returns.
 

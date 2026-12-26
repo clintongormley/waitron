@@ -541,6 +541,7 @@ describe("a takeaway rate changed in the product editor after a meal, before its
       clockUnconfirmed: () => waiting,
       clockHoldsBegun: () => 1,
       clockReleasedAt: () => null,
+      stuckBills: { current: [] },
     });
     const look = () =>
       close.pass({ now: new Date(TUE_0510), signal: new AbortController().signal });

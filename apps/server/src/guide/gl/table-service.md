@@ -1455,7 +1455,9 @@ Se o cliente quere un tícket ao pagar e xa se imprimiu, ábreo en **Busca unha 
 escolle **Imprime de novo** para darlle unha copia marcada. Se hai pratos en espera, a conta segue aberta, agás se está pagada xusto polo seu importe. Nese caso recibe o tícket e eses pratos aparecen en **Avisos**. Envía os pratos que aínda queiras servir antes de que remate a xornada.
 Ao emitir o tícket ou liquidar a conta ao peche da xornada, Waitron cancela os pratos que quedan na cesta desa conta.
 Se estás a devolver un pagamento con tícket ou factura
-de seu, a conta segue aberta ata que remates ou canceles a devolución. Se o servidor atopou a
+de seu, a conta segue aberta ata que remates ou canceles a devolución. Máis ou menos unha hora despois de rematar a xornada, **Avisos** indica a conta
+que non se pode pechar por un erro, ou por un cobro ou unha devolución aínda en curso.
+Se o servidor atopou a
 conta aberta tras un cambio de emerxencia ou unha restauración, seguirá aberta ata que
 [respondas a **Pagou esta mesa?**](table-service.md#copied-bill). Tras un cambio de emerxencia,
 tamén pode pecharse soa cando volva o servidor anterior.

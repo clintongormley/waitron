@@ -48,8 +48,10 @@ In **System → Email**, turn on **Email the daily report**, choose recipients a
 recipient needs an account email address and access to **Sales & takings**. Set up a mail server
 on the same page, or use paid email on a box paired with test Cloud.
 
-After the automatic close, the email shows the most recently ended trading day's totals. Open the
-link and choose **Download daily report** to save the full report from the box. You may also receive
+After the automatic close, the email shows the most recently ended trading day's totals. If a bill
+cannot be closed, the email still goes, about an hour after the day ends. Its totals may leave out
+some or all of that bill. **Alerts** names the bill until it closes, and the email is not sent again.
+Open the link and choose **Download daily report** to save the full report from the box. You may also receive
 this email after the box restarts.
 
 To see an earlier day, open **Sales & takings** and select the day. Choose a printer and select

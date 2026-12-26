@@ -469,7 +469,28 @@ async function stampReleasedBills(tx: Transaction, nodeId: string, releasedAt: D
     .where(UNTRUSTED(nodeId));
 }
 
+/** The ids of what a `money_moving` bill waits for: its pending payments and refunds and its advances'
+ * open corrections. A bill with none of these, such as one with a charge no sale records, answers
+ * its own id. */
+function moneyUnderWay(db: Database, billId: string): string[] {
+  const paid = sql`(select id from bill_payments where working_order_id = ${billId})`;
+  const rows = db.all<{ id: string }>(sql`
+    select id from bill_payments where working_order_id = ${billId} and state = 'pending'
+    union all select id from refunds where state = 'pending' and (bill_payment_id in ${paid}
+      or tender_id in (select id from tenders where bill_payment_id in ${paid}))
+    union all select c.id from invoice_corrections c join bill_advances a
+      on a.advance_sale_id = c.original_sale_id where c.state = 'open' and a.bill_payment_id in ${paid}`);
+  return rows.length > 0 ? rows.map(({ id }) => id) : [billId];
+}
+
+/** How long after each day's end a bill that cannot be closed holds back that day's report, and how
+ * long every look must find the same money under way on a bill before it is called stuck. */
+export const STUCK_AFTER_MS = 3_600_000;
+
 export interface CloseOfDayJobDeps extends CloseOfDayDeps {
+  /** Set by each look that tries every bill: the ids of those whose close failed, or where one
+   * payment, refund or correction has been under way for `STUCK_AFTER_MS` of looks. */
+  stuckBills: { current: readonly string[] };
   cfg: TradingContext;
   log: Logger;
   selling: { mode: () => string; role: () => string; fenced: () => boolean };
@@ -499,6 +520,9 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
   let scannedUpTo = 0;
   let queryAgain = true;
   let queriedDayStart = 0;
+  /** Since when each look has found a payment, refund or correction under way, by its own id: a bill
+   * left open on purpose may take one ordinary payment after another. */
+  let movingSince = new Map<string, number>();
 
   function applies(): boolean {
     return (
@@ -516,7 +540,8 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
     return undefined;
   }
 
-  async function issueDue(rule: CloseOfDayRule, holds: number, signal: AbortSignal): Promise<void> {
+  /** What failed, and whether the look ended before trying every bill. */
+  async function issueDue(rule: CloseOfDayRule, holds: number, signal: AbortSignal, at: number) {
     let due: string[];
     try {
       due = await withTransaction(deps.db, (tx) => dueBills(tx, rule));
@@ -525,6 +550,8 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
       throw error;
     }
     const failures: unknown[] = [];
+    const stuck: string[] = [];
+    const moving = new Map<string, number>();
     for (const billId of due) {
       let stop = stopBeforeBill(holds, signal);
       try {
@@ -541,36 +568,44 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
             },
             deps.log,
           );
-          if (outcome?.kind === "money_moving") queryAgain = true;
+          if (outcome?.kind === "money_moving") {
+            for (const id of moneyUnderWay(deps.db, billId)) {
+              const since = movingSince.get(id) ?? at;
+              moving.set(id, since);
+              if (at - since >= STUCK_AFTER_MS) stuck.push(billId);
+            }
+            queryAgain = true;
+          }
         }
       } catch (error) {
         if (clockUnconfirmedRefusal(error)) {
           endUntilRelease();
-          break;
+          return { failures, cutShort: true };
         }
         if (codeOf(error) === "venue.time_zone_not_ready") {
           queryAgain = true;
-          break;
+          return { failures, cutShort: true };
         }
         deps.log("warn", "close_of_day.issue_failed", {
           workingOrderId: billId,
           errorCode: codeOf(error),
         });
+        stuck.push(billId);
         failures.push(error);
       }
       if (stop === "hold") {
         endUntilRelease();
-        break;
+        return { failures, cutShort: true };
       }
       if (stop === "stepdown") {
         queryAgain = true;
-        break;
+        return { failures, cutShort: true };
       }
     }
-    if (failures.length > 0) {
-      queryAgain = true;
-      throw failures[0];
-    }
+    if (failures.length > 0) queryAgain = true;
+    movingSince = moving;
+    deps.stuckBills.current = stuck;
+    return { failures, cutShort: false };
   }
 
   function endUntilRelease(): void {
@@ -619,11 +654,17 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
       if (!queryAgain && dayStartedAt.getTime() <= queriedDayStart) return { nextDueAt: null };
       queryAgain = false;
       queriedDayStart = dayStartedAt.getTime();
-      await issueDue({ dayStartedAt, venueClock }, holds, signal);
-      if (queryAgain) return { nextDueAt: null };
+      const rule = { dayStartedAt, venueClock };
+      const { failures, cutShort } = await issueDue(rule, holds, signal, reading.getTime());
+      const late = reading.getTime() - queriedDayStart >= STUCK_AFTER_MS;
+      const end = () => {
+        if (failures.length > 0) throw failures[0];
+        return { nextDueAt: null };
+      };
+      if (cutShort || (queryAgain && !late)) return end();
       try {
         const { doc } = await readSettings(deps.db, DAILY_REPORT_MAIL_SETTINGS);
-        if (!doc.enabled) return { nextDueAt: null };
+        if (!doc.enabled) return end();
         const businessDay = businessDayAt(venueClock, new Date(queriedDayStart - 1));
         await withTransaction(deps.db, async (tx) => {
           if (stopBeforeBill(holds, signal) !== undefined) {
@@ -636,7 +677,7 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
         queryAgain = true;
         throw error;
       }
-      return { nextDueAt: null };
+      return end();
     },
   };
 }
