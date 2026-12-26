@@ -703,9 +703,9 @@ async function visitOrder(
     return { state: "withdrawn", submissionId } as const;
   }
   if (row.pending) return { state: "waiting", submissionId } as const;
-  if (row.sentAt)
+  if (row.sentAt || row.reason === "route.dish_not_sent")
     return {
-      state: "sent",
+      state: row.sentAt ? "sent" : "paid",
       submissionId,
       ...(row.acceptedBillId ? { billId: row.acceptedBillId } : {}),
     } as const;

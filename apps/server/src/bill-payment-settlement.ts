@@ -538,7 +538,7 @@ async function issueOrSettleWhenFullyPaid(
   const notSent = await fireDishesAtPayment(tx, cfg, workingOrderId, order.partyId);
   await storePrepayMadeHere(tx, workingOrderId, [...(cfg.madeHereSink ?? [])]);
   const settledAt = zero ? clock.now().instant.toISOString() : lastReceipt!;
-  if (phone) await completePaidGuestOrder(tx, workingOrderId, settledAt);
+  if (phone) await completePaidGuestOrder(tx, workingOrderId, notSent === null ? settledAt : null);
   const receiptOrder = await readReceiptOrder(tx, workingOrderId, { atIssuance: true });
   await tx
     .update(workingOrders)

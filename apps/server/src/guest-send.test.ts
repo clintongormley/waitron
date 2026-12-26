@@ -1947,27 +1947,31 @@ it.each(["Back", "timeout"])(
   },
 );
 
-it("recovery sends a paid phone round once and late Change order returns the paid bill", async () => {
-  const { deps, id, visit, pay, recover } = await approvedCheckout();
-  await pay(visit.pass);
-  const order = (await db.select().from(guestTableOrders).get())!;
-  const partyId = order.pending!.partyId!;
-  expect(await ticketsOf(partyId)).toEqual([]);
-  expect(await recover()).toMatchObject({ received: 1, errors: [] });
-  expect(await recover()).toMatchObject({ received: 0, errors: [] });
-  expect(await firedTicketLineIds(partyId)).toEqual([
-    (await db.select().from(workingOrderLines).get())!.id,
-  ]);
-  expect(await db.select().from(sales)).toMatchObject([{ workingOrderId: order.acceptedBillId }]);
-  expect(await db.select().from(invoiceDeliveries)).toMatchObject([
-    { medium: "email", status: "queued", recipient: "guest@example.org" },
-  ]);
-  expect(await withdrawTableOrder(deps, visit.pass, id, order.pending!.payBy)).toEqual({
-    state: "sent",
-    submissionId: id,
-    billId: order.acceptedBillId,
-  });
-});
+it.each([true, false])(
+  "recovery returns the paid bill on late Change order (station open %s)",
+  async (open) => {
+    const { deps, id, visit, pay, recover } = await approvedCheckout();
+    await pay(visit.pass);
+    const order = (await db.select().from(guestTableOrders).get())!;
+    const partyId = order.pending!.partyId!;
+    expect(await ticketsOf(partyId)).toEqual([]);
+    if (!open) await db.update(kitchenStations).set({ active: false });
+    expect(await recover()).toMatchObject({ received: 1, errors: [] });
+    expect(await recover()).toMatchObject({ received: 0, errors: [] });
+    expect(await firedTicketLineIds(partyId)).toEqual(
+      open ? [(await db.select().from(workingOrderLines).get())!.id] : [],
+    );
+    expect(await db.select().from(sales)).toMatchObject([{ workingOrderId: order.acceptedBillId }]);
+    expect(await db.select().from(invoiceDeliveries)).toMatchObject([
+      { medium: "email", status: "queued", recipient: "guest@example.org" },
+    ]);
+    expect(await withdrawTableOrder(deps, visit.pass, id, order.pending!.payBy)).toEqual({
+      state: open ? "sent" : "paid",
+      submissionId: id,
+      billId: order.acceptedBillId,
+    });
+  },
+);
 
 it("starts one checkout with the tip when the phone repeats Pay", async () => {
   const { visit, pay, initiate } = await approvedCheckout();
@@ -1993,32 +1997,17 @@ it("checks the sender and withdraws a changed order before charging", async () =
 });
 
 it("reserves payment and approved dishes together and replays the same checkout", async () => {
-  const { deps, id, visit, table } = await waitingFirstOrder(true);
-  await accept(deps, table.id, id);
-  await db
-    .insert(invoiceSeries)
-    .values({ nodeId: deps.cfg.nodeId, code: "A", purpose: "standard" });
-  await setPhonePaymentForTest(db, true, ring);
+  const { deps, id, visit, paymentDeps } = await approvedCheckout();
   const submissionId = randomUUID();
   const pay = (amount: string) =>
-    reserveOnlinePayment(
-      {
-        db,
-        admission: testTradingAdmission(),
-        backend: new FakeFiscalBackend(db),
-        clock: clockAt(at.getTime()),
-        invoiceEmailAvailable: async () => true,
-      },
-      deps.cfg,
-      {
-        approvedOrder: { deps, id },
-        visit: { ring, pass: visit.pass, language: "en" },
-        submissionId,
-        applied: decimal(amount),
-        tip: decimal("0.00"),
-        receiptEmail: "guest@example.org",
-      },
-    );
+    reserveOnlinePayment(paymentDeps, deps.cfg, {
+      approvedOrder: { deps, id },
+      visit: { ring, pass: visit.pass, language: "en" },
+      submissionId,
+      applied: decimal(amount),
+      tip: decimal("0.00"),
+      receiptEmail: "guest@example.org",
+    });
   await expect(pay("21.00")).rejects.toMatchObject({ code: "payment.amount_changed" });
   expect(await db.select().from(workingOrderLines)).toEqual([]);
   expect(await db.select().from(billPayments)).toEqual([]);
