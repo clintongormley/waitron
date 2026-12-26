@@ -865,9 +865,10 @@ forms before release.
     alone, with no dash (the watcher, 26 Dec 2026 10:43; not an owner decision; A2449, #7312). Each
     name is the person's, or `Unknown person` / `Persona desconocida` when it cannot be found. A party seated by a
     phone order says `by Online` / `por En línea`, and so does one that the next guests' phone order
-    finished by itself. One closed with no staff name says `by The box, at the day close` /
-    `por El servidor, al cierre del día` only when the box issued a receipt for that bill at the day
-    close (the watcher, 24 Dec 2026 05:02 and 05:20; not an owner decision; A2276).
+    finished by itself. When the day close finishes the table, show
+    `Closed: Today 05:00 when the day closed` / `Cierre: Hoy 05:00 al cerrar el día`,
+    using the actual closing time even if a staff name is saved. The receipt does not decide
+    who closed the table (watcher, 26 Dec 2026, A2442).
   - Fire's window: `It goes to the station now: Grilled sea bass 375 g, Bread × 2`
   - the Counter's order preview, and the Counter list's folded summary. A folded summary too long
     for its line is shortened only between dishes, never inside one, so every dish it shows keeps
@@ -3841,7 +3842,7 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
 - **Shell (sidebar and account menu):** `shots/nav-a1606-1-…` to `-10-…`. Spec:
   `2026-11-26-dashboard-sidebar-and-account-menu-design.md`. Approved 26 Nov.
 - **A closed bill (View details, Refund, Keep as tip):** `~/waitron-campaign-o/receipts/a2313/` `02`,
-  `03a`–`03c`, `03d`, `03d-two-drawers-refused`, `03e`–`03j`, `03l`–`03o`. Approved as built 24 Dec 2026. "The box did not answer." has no frame. Not built yet: "when the day closed". See "A closed
+  `03a`–`03c`, `03d`, `03d-two-drawers-refused`, `03e`–`03j`, `03l`–`03o`. Approved as built 24 Dec 2026. "The box did not answer." has no frame. See "A closed
   bill's money (Dashboard)".
 - **Who an order was for (View details):**
   `~/waitron-campaign/receipts/a2374/draw/dash-*-order.png`. Owner, 24 Dec 2026 17:37, "Yes, build

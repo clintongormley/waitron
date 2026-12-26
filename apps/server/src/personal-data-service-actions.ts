@@ -116,6 +116,7 @@ async function serviceActions(db: Database, personId: string) {
         openedBy: parties.openedBy,
         openedAt: parties.openedAt,
         closedBy: parties.closedBy,
+        closedAtDayClose: parties.closedAtDayClose,
         closedAt: parties.closedAt,
         allergyAnsweredBy: parties.allergyAnsweredBy,
         allergyAnsweredAt: parties.allergyAnsweredAt,
@@ -335,7 +336,7 @@ async function serviceActions(db: Database, personId: string) {
       .flatMap((row) =>
         actionTimes(personId, [
           ["opened", row.openedBy, row.openedAt],
-          ["closed", row.closedBy, row.closedAt],
+          ["closed", row.closedAtDayClose ? null : row.closedBy, row.closedAt],
           ["answeredAllergyQuestion", row.allergyAnsweredBy, row.allergyAnsweredAt],
         ]).map((action) => ({ id: row.id, ...action })),
       )
