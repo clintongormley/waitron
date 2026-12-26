@@ -99,8 +99,8 @@ export function installedFailures(expected, installedUuid, first, again) {
       disk?.action !== "ready" ||
       disk.openedBy !== "chip" ||
       disk.emptyPassword !== false ||
-      disk.keySlots !== 2 ||
-      disk.tpmSlots !== 1 ||
+      ![1, 2].includes(disk.tpmSlots) ||
+      disk.keySlots !== disk.tpmSlots + 1 ||
       JSON.stringify(disk.tpmPcrs) !== "[5,7,8,9,15]"
     )
       failures.push("disk-startup");
@@ -115,7 +115,7 @@ export function installedFailures(expected, installedUuid, first, again) {
     if (boot.writerAbsent !== true) failures.push("installer-present");
     if (
       JSON.stringify([...boot.areas].sort()) !==
-      '["@host-state","@images","@logs","@rootfs","@volumes"]'
+      '["@host-state","@images","@logs","@opt","@rootfs-a","@volumes"]'
     )
       failures.push("areas");
   }

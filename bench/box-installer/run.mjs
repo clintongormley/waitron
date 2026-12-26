@@ -342,7 +342,9 @@ async function installedDiskRun(stick, tpmRoot, startTpm) {
   };
   const common = [
     "-machine",
-    "q35,accel=tcg",
+    "q35,smm=on,accel=tcg",
+    "-global",
+    "driver=cfi.pflash01,property=secure,value=on",
     "-cpu",
     "max",
     "-m",
@@ -357,7 +359,7 @@ async function installedDiskRun(stick, tpmRoot, startTpm) {
     "type=1,product=Waitron-B3-dev",
   ];
   const vars = join(runDir, "persistent-vars.fd");
-  await copyFile("/usr/share/OVMF/OVMF_VARS_4M.fd", vars);
+  await copyFile("/usr/share/OVMF/OVMF_VARS_4M.ms.fd", vars);
   async function retainedKeyProof(target, proof, root, diskUuid) {
     const mounted = join(root, "read-proof");
     const unlocked = join(root, "unlocked");
@@ -487,9 +489,13 @@ async function installedDiskRun(stick, tpmRoot, startTpm) {
     ]);
   }
   let usbDrive;
+  const measuredFiles =
+    "/boot/a/vmlinuz /boot/a/initrd.img " +
+    ["BOOTX64.EFI", "grubx64.efi", "mmx64.efi", "grub.cfg"]
+      .map((file) => `/boot/efi/EFI/BOOT/${file}`)
+      .join(" ");
   const pcrRead = "echo B3_PCRS:$(tpm2_pcrread sha256:5,7,8,9,15 | base64 -w0)";
-  const bootRead =
-    'echo B3_MEASURED:$(sha256sum /boot/vmlinuz-* /boot/initrd.img-* /boot/efi/EFI/BOOT/BOOTX64.EFI | sha256sum | cut -d" " -f1)';
+  const bootRead = `echo B3_MEASURED:$(sha256sum ${measuredFiles} | sha256sum | cut -d" " -f1)`;
   const serialOutput = "\n[Service]\nTTYPath=/dev/ttyS0\n";
   async function boot(name, source, marker, deadline, returnHash, upgrade) {
     const returning = returnHash !== undefined;
@@ -507,7 +513,7 @@ async function installedDiskRun(stick, tpmRoot, startTpm) {
       "-monitor",
       `unix:${monitor},server=on,wait=off`,
       "-drive",
-      "if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd",
+      "if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.secboot.fd",
       "-drive",
       `if=pflash,format=raw,file=${vars}`,
     ];
@@ -583,7 +589,7 @@ async function installedDiskRun(stick, tpmRoot, startTpm) {
       const reconcile = `
 const fs=require("node:fs"),cp=require("node:child_process"),net=require("node:net");
 const profile="/etc/NetworkManager/system-connections/b3-rehearsal.nmconnection",copy="/boot/waitron-recovery/wifi.json";
-const measured=()=>cp.execFileSync("sh",["-ec",'sha256sum /boot/vmlinuz-* /boot/initrd.img-* /boot/efi/EFI/BOOT/BOOTX64.EFI'],{encoding:"utf8"});
+const measured=()=>cp.execFileSync("sh",["-ec",'sha256sum ${measuredFiles}'],{encoding:"utf8"});
 const before=measured(),startupCopy=${name === "again" ? 'JSON.parse(fs.readFileSync(copy)).psk==="startup-password"' : "true"};
 const load=password=>{fs.writeFileSync(profile,"[connection]\\nid=B3 rehearsal\\nuuid=22222222-2222-4222-8222-222222222222\\ntype=wifi\\nautoconnect=true\\ninterface-name=wlan-missing\\n[wifi]\\nmode=infrastructure\\nssid=65;\\n[wifi-security]\\nkey-mgmt=wpa-psk\\npsk="+password+"\\n[ipv4]\\nmethod=auto\\n",{mode:384});cp.execFileSync("nmcli",["connection","load",profile]);};
 const readStatus=()=>new Promise((resolve,reject)=>{

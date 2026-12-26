@@ -250,7 +250,7 @@ describe("installed boot evidence", () => {
       tpmSlots: 1,
       tpmPcrs: [5, 7, 8, 9, 15],
     },
-    areas: ["@rootfs", "@images", "@volumes", "@logs", "@host-state"],
+    areas: ["@rootfs-a", "@opt", "@images", "@volumes", "@logs", "@host-state"],
     network: {
       ok: true,
       wired: { connected: true, address: "192.0.2.8" },
@@ -275,6 +275,11 @@ describe("installed boot evidence", () => {
   it("accepts the installed services and a second boot keeping identity", async () => {
     const { installedFailures } = await import("./recipe-setup.mjs");
     expect(installedFailures(expected, "installed-root", first, first)).toEqual([]);
+  });
+  it("accepts one chip key for each of the two systems", async () => {
+    const { installedFailures } = await import("./recipe-setup.mjs");
+    const both = { ...first, disk: { ...first.disk, keySlots: 3, tpmSlots: 2 } };
+    expect(installedFailures(expected, "installed-root", both, both)).toEqual([]);
   });
   it("refuses missing or failed live network-copy evidence on either boot", async () => {
     const { installedFailures } = await import("./recipe-setup.mjs");
@@ -347,10 +352,17 @@ describe("installed boot evidence", () => {
       { openedBy: "bootstrap" },
       { tpmSlots: 0 },
       { keySlots: 3 },
+      { tpmSlots: 2 },
+      { keySlots: 4, tpmSlots: 3 },
       { tpmPcrs: [5, 7, 15] },
     ].map((patch) => ["disk proof", { disk: { ...first.disk, ...patch } }, "disk-startup"]),
     ["writer", { writerAbsent: false }, "installer-present"],
-    ["areas", { areas: ["@rootfs"] }, "areas"],
+    ["areas", { areas: ["@rootfs-a"] }, "areas"],
+    [
+      "areas without the shared part",
+      { areas: first.areas.filter((area) => area !== "@opt") },
+      "areas",
+    ],
     ["identity", { machineId: "another" }, "machine-id"],
     ["CA", { ca: "another" }, "ca"],
     ["app", { images: { ...first.images, app: "another" } }, "image:app"],
@@ -458,7 +470,7 @@ net.createServer().listen(ctrl.split("path=")[1]);
       `import fs from "node:fs/promises";
 import {syncBuiltinESMExports} from "node:module";
 const copy = fs.copyFile;
-fs.copyFile = (source, ...rest) => copy(source === "/usr/share/OVMF/OVMF_VARS_4M.fd" ? new URL("./vars.fd", import.meta.url) : source, ...rest);
+fs.copyFile = (source, ...rest) => copy(source === "/usr/share/OVMF/OVMF_VARS_4M.ms.fd" ? new URL("./vars.fd", import.meta.url) : source, ...rest);
 syncBuiltinESMExports();
 `,
     );
