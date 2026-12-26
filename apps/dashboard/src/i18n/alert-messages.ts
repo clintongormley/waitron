@@ -1001,11 +1001,12 @@ export const ALERT_MESSAGES: Readonly<
       variants: {
         unplaced: {
           mode: "replace",
-          en: "{month:month}, AEAT records with no readable invoice number: {count:count}.",
-          es: "{month:month}, registros de la AEAT sin número de factura legible: {count:count}.",
+          en: "{month:month}, new AEAT records with no readable invoice number: {count:count}.",
+          es: "{month:month}, registros nuevos de la AEAT sin número de factura legible: {count:count}.",
           "ca-ES":
-            "{month:month}, registres de l’AEAT sense número de factura llegible: {count:count}.",
-          "gl-ES": "{month:month}, rexistros da AEAT sen número de factura lexible: {count:count}.",
+            "{month:month}, registres nous de l’AEAT sense número de factura llegible: {count:count}.",
+          "gl-ES":
+            "{month:month}, rexistros novos da AEAT sen número de factura lexible: {count:count}.",
         },
       },
     },
