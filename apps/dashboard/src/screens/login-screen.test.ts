@@ -4766,7 +4766,7 @@ it("outside, asks for both proofs together and keeps just the password on refusa
   await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(field(el, "one-time-code")));
 });
 
-it("outside, carries the recovery code to Save and accepts a fresh code after refusal", async () => {
+it("outside, spends the recovery code at login and returns to sign-in on reset refusal", async () => {
   const api = stubApi({
     getGoogleConfig: vi.fn().mockResolvedValue({ configured: false, outside: true }),
     login: vi.fn().mockResolvedValue({ changeRequired: "password_reset" }),
@@ -4789,28 +4789,26 @@ it("outside, carries the recovery code to Save and accepts a fresh code after re
     password: "012345",
     recoveryCode: "my-recovery-code",
   });
+  expect(field(el, "one-time-code")).toBeNull();
   input(el, "new-password", "replacement");
   input(el, "repeat-password", "replacement");
   click(el, "save-reset-password");
   await flush(el);
   const credentials = { email: "owner@x.com", code: "012345", password: "replacement" };
-  expect(api.completePasswordResetByCode).toHaveBeenCalledExactlyOnceWith({
-    ...credentials,
-    recoveryCode: "my-recovery-code",
-  });
+  expect(api.completePasswordResetByCode).toHaveBeenCalledExactlyOnceWith(credentials);
   expect(await bottomOf(el)).toBe(t("login.failed"));
-  expect(field(el, "new-password").value).toBe("replacement");
+  expect(field(el, "new-password")).toBeNull();
+  expect(field(el, "password").value).toBe("");
   expect(field(el, "one-time-code").value).toBe("");
-  await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(field(el, "one-time-code")));
-  click(el, "switch-factor");
-  await flush(el);
+  input(el, "password", "012345");
   input(el, "one-time-code", "123456");
-  pressEnter(el, "one-time-code");
+  click(el, "submit");
   await flush(el);
-  expect(api.completePasswordResetByCode).toHaveBeenLastCalledWith({
-    ...credentials,
-    totp: "123456",
-  });
+  input(el, "new-password", "replacement");
+  input(el, "repeat-password", "replacement");
+  click(el, "save-reset-password");
+  await flush(el);
+  expect(api.completePasswordResetByCode).toHaveBeenLastCalledWith(credentials);
   expect(field(el, "one-time-code").value).toBe("");
   vi.mocked(api.login).mockResolvedValueOnce({ personId: "p1", offerPasskey: false });
   input(el, "password", "replacement");

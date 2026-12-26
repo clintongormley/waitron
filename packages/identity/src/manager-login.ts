@@ -250,7 +250,7 @@ export async function loginOutsideManager(
     input.password,
     person?.passwordHash ?? DUMMY,
   );
-  if (!(await outsideProof(tx, person, input, matches === true, true)) || !person) return null;
+  if (!(await outsideProof(tx, person, input, matches === true)) || !person) return null;
   return startManagementSession(tx, { method: "password", personId: person.id });
 }
 
@@ -265,7 +265,7 @@ export async function outsideResetProof(
   tx: Transaction,
   input: OutsideProof & { email: string },
   matchedId: string | undefined,
-  consume: boolean,
+  resetAccepted?: boolean,
 ) {
   const person = await findPersonLogin(tx, { email: input.email });
   return outsideProof(
@@ -273,7 +273,7 @@ export async function outsideResetProof(
     person,
     input,
     matchedId !== undefined && person?.id === matchedId,
-    consume,
+    resetAccepted,
   );
 }
 
@@ -282,7 +282,7 @@ async function outsideProof(
   person: PersonLoginRow | undefined,
   input: OutsideProof,
   matches: boolean,
-  consume: boolean,
+  resetAccepted?: boolean,
 ) {
   const secret = person?.totpSecret ? openText(input.totpKeyRing, "totp", person.totpSecret) : null;
   const token = input.totp ?? "";
@@ -301,6 +301,7 @@ async function outsideProof(
   const now = Date.now();
   const failures = person.outsideFailures ?? [];
   if (outsideLoginBlocked(failures, now)) return refuse("outside_blocked");
+  if (resetAccepted !== undefined) return resetAccepted || refuse("temporary_password_invalid");
   if (
     !input.recoveryCode &&
     secret &&
@@ -308,12 +309,12 @@ async function outsideProof(
     step !== null &&
     step > (person.lastLoginStep ?? -1)
   ) {
-    if (consume) await recordStep(tx, person.id, step);
+    await recordStep(tx, person.id, step);
   } else if (
     token !== "" ||
     !recovery ||
     !input.recoveryCode ||
-    (consume && !(await consumeRecoveryCode(tx, person.id, input.recoveryCode)))
+    !(await consumeRecoveryCode(tx, person.id, input.recoveryCode))
   ) {
     const recent = Array.isArray(failures)
       ? failures.filter((time) => time > now - WINDOW_MS && time <= now)

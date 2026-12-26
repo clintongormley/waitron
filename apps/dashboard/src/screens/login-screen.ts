@@ -505,11 +505,7 @@ export class LoginScreen extends LitElement {
       // On the code step the password is not shown, so this reaches the message above the action.
       if (this.password === "") errors.password = t("form.password_required");
     }
-    if (
-      this.outside &&
-      (this.step === "password" || this.step === "reset-password") &&
-      !this.secondFactor
-    )
+    if (this.outside && this.step === "password" && !this.secondFactor)
       errors["one-time-code"] = t("form.factor_required");
     if (this.#changingCredentials()) {
       if (this.password === "") errors["new-password"] = t("form.password_required");
@@ -664,8 +660,6 @@ export class LoginScreen extends LitElement {
     this.#cancelPasskeyCeremony();
     const generation = this.#generation;
     const submittedPassword = this.password;
-    const submittedFactor = this.secondFactor;
-    const mode = this.factorMode;
     this.#submitting = true;
     this.busy = true;
     try {
@@ -682,10 +676,6 @@ export class LoginScreen extends LitElement {
       if ("changeRequired" in result) {
         this.#clearSecrets();
         this.temporaryPassword = submittedPassword;
-        if (this.outside) {
-          this.secondFactor = submittedFactor;
-          this.factorMode = mode;
-        }
         this.step = result.changeRequired === "invitation" ? "setup-account" : "reset-password";
         this.#focusField("new-password");
         return;
@@ -780,7 +770,7 @@ export class LoginScreen extends LitElement {
       };
       const completion = invitation
         ? this.api.completeInvitationByCode({ ...credentials, pin: this.pin })
-        : this.api.completePasswordResetByCode({ ...credentials, ...this.#proof() });
+        : this.api.completePasswordResetByCode(credentials);
       if (invitation) this.authenticationSubmitted?.(completion);
       const out = await completion;
       if (!this.#current(generation)) return;
@@ -805,8 +795,10 @@ export class LoginScreen extends LitElement {
     } catch (error) {
       if (!this.#current(generation)) return;
       const code = codeOf(error);
-      if (this.outside && code === "password.invalid") this.#loginFailed();
-      else if (code === "account_action.invalid") {
+      if (this.outside && code === "password.invalid") {
+        this.#showPasswordStep();
+        this.#loginFailed();
+      } else if (code === "account_action.invalid") {
         this.#showPasswordStep();
         this.recovery ??= "resend";
         this.#loginFailed();
@@ -1535,14 +1527,6 @@ export class LoginScreen extends LitElement {
                                 "new-password": this.password,
                                 "repeat-password": this.repeatPassword,
                               },
-                              ...(this.outside
-                                ? {
-                                    factor: this.#factorField(
-                                      fieldError("one-time-code"),
-                                      "save-reset-password",
-                                    ),
-                                  }
-                                : {}),
                               errors: form.fields,
                               error: form.bottom,
                               busy: this.busy,

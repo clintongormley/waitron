@@ -1,3 +1,4 @@
+import { getCookie, setCookie } from "hono/cookie";
 import { setTimeout as delay } from "node:timers/promises";
 import type { KeyRing } from "@waitron/credentials";
 import { withTransaction } from "@waitron/db";
@@ -52,6 +53,7 @@ export function mountManagementAccountRoutes(
   completionRateLimiter: AccountActionRateLimiter,
   outside: ReturnType<typeof createOutsidePasswordQueue>,
 ): void {
+  const resetCookie = "__Host-waitron-reset";
   const acceptOutsideReset = createPasswordResetCooldown();
   const outsideReset = createAccountActionRateLimiter();
   async function refuseOutside(c: Context, reason = "malformed"): Promise<never> {
@@ -103,6 +105,14 @@ export function mountManagementAccountRoutes(
               keyRing: credentialKeyRing,
               totp,
               recoveryCode,
+              issueCookie: (value, expires) =>
+                setCookie(c, resetCookie, value, {
+                  expires,
+                  secure: true,
+                  httpOnly: true,
+                  path: "/",
+                  sameSite: "Strict",
+                }),
               onRefusal,
             }),
           );
@@ -244,8 +254,7 @@ export function mountManagementAccountRoutes(
         ? await outside.check(() =>
             completeDashboardPasswordReset(deps.db, {
               ...credentials,
-              totp,
-              recoveryCode,
+              resetCookie: getCookie(c, resetCookie) ?? "",
               onRefusal: (cause) => {
                 reason = cause;
               },

@@ -178,8 +178,6 @@ export class AccountApi extends VenueApi {
     );
   }
   completePasswordResetByCode(input: {
-    totp?: string;
-    recoveryCode?: string;
     email: string;
     code: string;
     password: string;

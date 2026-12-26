@@ -3955,66 +3955,95 @@ async function outsideReset() {
   );
   const origin = "https://staff.example.test";
   const staff = createStaffApp(local, async () => origin);
-  const post = (route: string, body: object) =>
+  const post = (route: string, body: object, cookie = "") =>
     staff.request(origin + "/management-api/" + route, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { cookie, "content-type": "application/json" },
       body: JSON.stringify({ email: MANAGER_EMAIL, ...body }),
     });
   expect((await post("password-reset", {})).status).toBe(202);
   await local.settle();
   await local.flushMail();
   const code = sent[0]!.code!;
+  const login = (proof: object) => post("session", { password: code, ...proof });
   const preview = async (proof: object) => {
-    expect(await (await post("session", { password: code, ...proof })).json()).toEqual({
-      changeRequired: "password_reset",
-    });
+    const response = await login(proof);
+    expect(await response.json()).toEqual({ changeRequired: "password_reset" });
+    const header = response.headers.get("set-cookie");
+    expect(header).toMatch(/^__Host-.*Secure.*HttpOnly|^__Host-.*HttpOnly.*Secure/);
+    return header!.split(";")[0]!;
   };
-  const save = (proof: object = {}) =>
-    post("account-actions/complete", {
-      purpose: "password_reset",
-      password: PASSWORD,
-      code,
-      ...proof,
-    });
-  return { preview, save, secret, recoveryCode: codes[0]! };
+  const save = (cookie = "", proof: object = {}) =>
+    post(
+      "account-actions/complete",
+      {
+        purpose: "password_reset",
+        password: PASSWORD,
+        code,
+        ...proof,
+      },
+      cookie,
+    );
+  return { preview, login, save, secret, managerId, recoveryCode: codes[0]! };
 }
 
-it("checks the outside code at preview and again at Save without spending it at preview", async () => {
-  const { preview, save, secret } = await outsideReset();
-  const refused = await save();
-  expect(await refused.json()).toMatchObject({ error: { code: "password.invalid" } });
-  expect(refused.headers.has("set-cookie")).toBe(false);
-  const totp = generateSync({ secret });
-  await preview({ totp });
-  expect((await save({ totp })).status).toBe(200);
+it("refuses outside reset with a missing or wrong second code", async () => {
+  const { login } = await outsideReset();
+  for (const proof of [{}, { recoveryCode: "incorrect" }]) {
+    const response = await login(proof);
+    expect(response.status).toBe(401);
+    expect(response.headers.has("set-cookie")).toBe(false);
+  }
 }, 10000);
 
-it("accepts the same outside recovery code at preview and Save", async () => {
-  const { preview, save, recoveryCode } = await outsideReset();
-  await preview({ recoveryCode });
-  expect((await save({ recoveryCode })).status).toBe(200);
-});
+it("binds outside reset to the browser and spends the recovery code at login", async () => {
+  const { preview, login, save, recoveryCode } = await outsideReset();
 
-it("refuses an outside code that expired after preview and accepts a fresh one", async () => {
-  const { preview, save, secret } = await outsideReset();
+  const cookie = await preview({ recoveryCode });
+  expect((await login({ recoveryCode })).status).toBe(401);
+  for (const other of ["", cookie + "x"]) {
+    const refused = await save(other);
+    expect(await refused.json()).toMatchObject({ error: { code: "password.invalid" } });
+    expect(refused.headers.has("set-cookie")).toBe(false);
+  }
+  expect((await save(cookie)).status).toBe(200);
+  expect((await save(cookie)).status).toBe(401);
+}, 10000);
+
+it("accepts outside reset after the authenticator changes only in the same browser", async () => {
+  const { preview, save, secret, login } = await outsideReset();
   vi.useFakeTimers({ toFake: ["Date"] });
   try {
     const totp = generateSync({ secret });
-    await preview({ totp });
-    // A later time step can repeat the same six digits.
+    const cookie = await preview({ totp });
+    expect((await login({ totp })).status).toBe(401);
     do {
       vi.setSystemTime(Date.now() + 60_000);
     } while (verifySync({ secret, token: totp, epochTolerance: 30 }).valid);
-    const expired = await save({ totp });
-    expect(expired.status).toBe(401);
-    expect(await expired.json()).toMatchObject({ error: { code: "password.invalid" } });
-    expect(expired.headers.has("set-cookie")).toBe(false);
-    expect((await save({ totp: generateSync({ secret }) })).status).toBe(200);
+    expect((await save("", { totp: generateSync({ secret }) })).status).toBe(401);
+    expect((await save(cookie)).status).toBe(200);
   } finally {
     vi.useRealTimers();
   }
 }, 10000);
+
+it.each(["expired", "blocked"])("refuses outside reset when %s after login", async (reason) => {
+  const { preview, save, recoveryCode, managerId } = await outsideReset();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    vi.setSystemTime(Date.now() + 5 * 60_000);
+    const cookie = await preview({ recoveryCode });
+    if (reason === "expired") vi.setSystemTime(Date.now() + 5 * 60_000);
+    else
+      await suite.db
+        .update(persons)
+        .set({ outsideFailures: { until: Date.now() + 900_000 } })
+        .where(eq(persons.id, managerId));
+    expect((await save(cookie)).status).toBe(401);
+  } finally {
+    vi.useRealTimers();
+  }
+});
 
 it("shares the outside refusal queue across addresses and closes only the overflow reply", async () => {
   await setupVenue();
