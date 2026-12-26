@@ -96,6 +96,7 @@ import { readerUsedBy, readerUsedByStyles } from "../widgets/reader-used-by.js";
 import { readerOwnSlip } from "../widgets/reader-own-slip.js";
 import { switchHintStyles } from "../widgets/switch-hint.js";
 import "../widgets/reader-details-dialog.js";
+import "../widgets/reader-check-dialog.js";
 import { modelName } from "../widgets/reader-model.js";
 import { HardwareDeleteDialog } from "../widgets/hardware-delete-dialog.js";
 import { readerDeleteCopy } from "../widgets/reader-delete-copy.js";
@@ -234,6 +235,7 @@ export class PaymentsScreen extends LitElement {
   @state() private attemptedNames = new Set<string>();
   @state() private editor: { reader: ReaderRow } | null = null;
   @state() private detailsReader: ReaderRow | null = null;
+  @state() private readerTest?: { reader: ReaderRow; opener?: HTMLElement };
   #detailsOpener?: HTMLElement;
   @state() private checkingReaders = new Set<string>();
   @state() private editName = "";
@@ -565,6 +567,7 @@ export class PaymentsScreen extends LitElement {
     this.#disposeDiscoveryDrafts();
     this.#discoveryVersion++;
     this.editor = null;
+    this.readerTest = undefined;
     this.detailsReader = null;
     this.#detailsOpener = undefined;
     this.discoveringId = this.addingId = null;
@@ -2140,6 +2143,10 @@ export class PaymentsScreen extends LitElement {
       providerName: (providerId) => this.#providerName(providerId),
       href: this.#readerHref,
       onEdit: (reader, link) => void this.#openFromList(reader, rowMenuTrigger(link)),
+      canTest: this.#canTestReader,
+      onTest: (reader, button) => {
+        this.readerTest = { reader, opener: rowMenuTrigger(button) };
+      },
       onDetails: (reader, link) => void this.#openFromList(reader, rowMenuTrigger(link), true),
       onLabel: (reader, window, opener) => {
         this.#labelWindow = window;
@@ -2523,6 +2530,21 @@ export class PaymentsScreen extends LitElement {
             )
       }
       ${keyed(this.editor, this.#renderEditor())}
+      ${
+        this.readerTest
+          ? keyed(
+              this.readerTest,
+              html`<dashboard-reader-check-dialog
+                .reader=${this.readerTest.reader}
+                .opener=${this.readerTest.opener ?? null}
+                .api=${this.api}
+                @reader-check-close=${() => {
+                  this.readerTest = undefined;
+                }}
+              ></dashboard-reader-check-dialog>`,
+            )
+          : nothing
+      }
       ${keyed(this.detailsReader, this.#renderDetails())}
       ${this.#deleteDialog.render("delete-reader-dialog", this.#readerDeleteCopy())}
       ${readerDeletedNotice(this.deletedReader, () => {

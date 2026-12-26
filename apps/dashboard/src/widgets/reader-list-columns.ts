@@ -84,6 +84,8 @@ interface ReaderListContext {
   providerName: (providerId: string) => string;
   href: (reader: ReaderRow, editor?: "details") => string;
   onEdit: (reader: ReaderRow, link: HTMLAnchorElement) => void;
+  canTest: (reader: ReaderRow) => boolean;
+  onTest: (reader: ReaderRow, button: HTMLElement) => void;
   onDetails: (reader: ReaderRow, link: HTMLAnchorElement) => void;
   onLabel: (reader: ReaderRow, window: EquipmentLabelWindow, opener: HTMLElement) => void;
   onRemove: (reader: ReaderRow, event: Event) => void;
@@ -193,6 +195,18 @@ function actionsColumn(context: ReaderListContext): DataTableColumn<ReaderRow> {
           content: t("payments.details"),
           open: (link) => context.onDetails(reader, link),
         })}
+        ${
+          context.canTest(reader)
+            ? html`<wt-button
+                icon="menu-check"
+                variant="secondary"
+                data-test=${`test-${reader.id}`}
+                ?disabled=${context.busy || context.statusKey(reader) !== "online"}
+                @click=${(event: Event) => context.onTest(reader, event.currentTarget as HTMLElement)}
+                >${t("payments.test_reader")}</wt-button
+              >`
+            : nothing
+        }
         ${equipmentLabelItems(reader.id, (window, opener) =>
           context.onLabel(reader, window, opener),
         )}

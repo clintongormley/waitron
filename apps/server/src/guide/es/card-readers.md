@@ -40,6 +40,17 @@ Para practicar la comprobación de un cobro sin respuesta, elige **Sin respuesta
 del panel, elige **Consultar al proveedor** y confirma. Así termina el intento de práctica sin
 registrar un cobro.
 
+## Probar un lector SumUp {#test-sumup}
+
+En un servidor en modo Preparación, elige **Probar…** en el menú **⋮** del lector. **Cobrar 1,00 €**
+hace un cobro real al acercar la tarjeta. Waitron solicita la devolución a continuación. SumUp
+puede quedarse con una comisión.
+
+La prueba continúa si cierras la ventana. Vuelve a elegir **Probar…** para ver el resultado.
+Espera a que se devuelva el dinero antes de reiniciar el servidor. El reinicio borra el resultado
+y puede interrumpir la devolución. Si dudas del cobro o de la devolución, comprueba tu cuenta de
+SumUp antes de repetir la prueba.
+
 ## Añadir un lector {#add-reader}
 
 Elige **Añadir un lector de tarjetas** junto al título. Si hay más de un proveedor conectado, elige

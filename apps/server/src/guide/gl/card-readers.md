@@ -40,6 +40,17 @@ Para practicar como comprobar un pagamento sen resposta, escolle **Sen resposta*
 **Pagamentos** no panel, escolle **Comproba co provedor** e confirma. Así remata a práctica
 sen rexistrar ningún cobramento.
 
+## Proba un lector SumUp {#test-sumup}
+
+Nun servidor de preparación, escolle **Probar…** no menú **⋮** do lector. **Cobrar 1,00 €** fai
+un cobro real ao achegar a tarxeta. Deseguido, Waitron solicita a devolución. SumUp pode quedar
+cunha comisión.
+
+A proba continúa se pechas a ventá. Volve escoller **Probar…** para ver o resultado. Agarda a
+que che devolvan os cartos antes de reiniciar o servidor. O reinicio borra o resultado e pode
+interromper a devolución. Se dubidas do cobro ou da devolución, comproba a túa conta de SumUp
+antes de repetir a proba.
+
 ## Engade un lector {#add-reader}
 
 Escolle **Engade un lector de tarxetas** xunto ao título. Se hai varios provedores conectados,

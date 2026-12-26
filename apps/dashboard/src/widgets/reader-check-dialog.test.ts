@@ -1,0 +1,147 @@
+import { afterEach, expect, it, vi, describe } from "vitest";
+import { PaymentsApi } from "../api/payments-api.js";
+import { setLocale } from "../i18n/t.js";
+import { codeMessage } from "../i18n/codes.js";
+import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import type { ReaderCheckDialog } from "./reader-check-dialog.js";
+import "./reader-check-dialog.js";
+
+const route = "/management-api/payments/readers/r-1/check";
+const running = { state: "running", startedAt: "2026-12-26T14:00:00Z" };
+const finished = { ...running, state: "finished", charge: "confirmed", refund: "confirmed" };
+const idle = { state: "idle" };
+
+async function open(request: ConstructorParameters<typeof PaymentsApi>[0]) {
+  setLocale("en-GB");
+  const { el } = await mountWidget<ReaderCheckDialog>("dashboard-reader-check-dialog", {
+    api: new PaymentsApi(request),
+    reader: { id: "r-1", name: "Bar" },
+  });
+  const button = (key: string) =>
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=" + key + "]");
+  const shows = (words: string) =>
+    vi.waitFor(() => expect(el.shadowRoot?.textContent).toContain(words), { timeout: 3500 });
+  return { el, button, shows };
+}
+
+describe("Prepare reader", () => {
+  afterEach(cleanupWidgets);
+
+  it("only reads on open and cancel", async () => {
+    const request = vi.fn().mockResolvedValue(idle);
+    const { button, shows } = await open(request);
+    await shows(
+      "This charges €1.00 to the card you tap on Bar, then refunds it. SumUp may keep a fee.",
+    );
+    button("close")!.click();
+    expect(request.mock.calls).toEqual([[route, "GET"]]);
+  });
+
+  it("ignores a late response from a closed window when reopened", async () => {
+    let reply!: (result: typeof running) => void;
+    const pending = new Promise<typeof running>((resolve) => {
+      reply = resolve;
+    });
+    const request = vi.fn().mockReturnValueOnce(pending).mockResolvedValue(finished);
+    const first = await open(request);
+    const closed = new Promise<void>((resolve) =>
+      first.el.addEventListener("reader-check-close", () => resolve(), { once: true }),
+    );
+    first.button("close")!.click();
+    await closed;
+    first.el.remove();
+    const second = await open(request);
+    await second.shows("Bar works.");
+    reply(running);
+    await pending;
+    await first.el.updateComplete;
+    expect(first.el.shadowRoot!.textContent).not.toContain("Tap your card");
+    expect(request.mock.calls).toEqual([
+      [route, "GET"],
+      [route, "GET"],
+    ]);
+  });
+
+  it("sends one confirmation and follows the charge and refund", async () => {
+    const request = vi
+      .fn()
+      .mockResolvedValueOnce(idle)
+      .mockResolvedValueOnce(running)
+      .mockResolvedValueOnce({ ...running, charged: true })
+      .mockResolvedValue(finished);
+    const { button, shows } = await open(request);
+    await shows("Charge €1.00");
+    button("charge")!.click();
+    button("charge")!.click();
+    await shows("Tap your card on Bar.");
+    await shows("Refunding €1.00…");
+    await shows("Bar works.");
+    expect(request.mock.calls).toEqual([
+      [route, "GET"],
+      [route, "POST", { confirmed: true }],
+      [route, "GET"],
+      [route, "GET"],
+    ]);
+    button("again")!.click();
+    await shows("Charge €1.00");
+    expect(request).toHaveBeenCalledTimes(4);
+  });
+
+  it.each([
+    [
+      { ...finished, refund: "not_confirmed", transactionCode: "ABC123" },
+      "SumUp has not confirmed the refund.",
+      ["€1.00", "ABC123"],
+    ],
+    [{ ...finished, refund: "not_confirmed" }, "SumUp has not confirmed the refund.", ["€1.00"]],
+    [
+      { ...finished, charge: "not_confirmed", refund: "not_attempted" },
+      "If it went through, it has not been refunded.",
+      [],
+    ],
+    [{ ...finished, charge: "refused", refund: "not_attempted" }, "Nothing was charged.", []],
+    [
+      { ...finished, charge: "refused", refund: "not_attempted", cause: "unreachable" },
+      "SumUp could not be reached.",
+      [],
+    ],
+    [finished, "Bar works.", ["€1.00", "€1.00"]],
+  ] as const)("reopens %s without another charge", async (result, words, values) => {
+    const request = vi.fn().mockResolvedValue(result);
+    const { el, shows } = await open(request);
+    await shows(words);
+    const rows = [...el.shadowRoot!.querySelectorAll("dd")].map((row) => row.textContent?.trim());
+    expect(rows.slice(0, -1)).toEqual(values);
+    expect(rows.at(-1)).toBeTruthy();
+    expect(request.mock.calls).toEqual([[route, "GET"]]);
+  });
+
+  it("reads after a lost response and retries only the read", async () => {
+    const request = vi
+      .fn()
+      .mockResolvedValueOnce(idle)
+      .mockRejectedValueOnce({ code: "connection.failed" })
+      .mockRejectedValueOnce({ code: "connection.failed" })
+      .mockResolvedValue(finished);
+    const { el, shows, button } = await open(request);
+    await shows("Charge €1.00");
+    button("charge")!.click();
+    await shows("Try again");
+    el.shadowRoot!.querySelector<HTMLElement>(".first-read-notice wt-button")!.click();
+    await shows("Bar works.");
+    expect(request.mock.calls.map((call) => call[1])).toEqual(["GET", "POST", "GET", "GET"]);
+  });
+
+  it("shows a refusal without posting again", async () => {
+    const code = "reader.payment_in_progress";
+    const request = vi
+      .fn()
+      .mockResolvedValueOnce(idle)
+      .mockRejectedValueOnce({ code, status: 409 });
+    const { button, shows } = await open(request);
+    await shows("Charge €1.00");
+    button("charge")!.click();
+    await shows(codeMessage(code));
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+});

@@ -34,6 +34,15 @@ to return to Pay before sending anything.
 To practise checking an unanswered payment, choose **No answer**. In the Dashboard's **Payments**,
 choose **Check with provider** and confirm. This ends the practice attempt without recording a charge.
 
+## Test a SumUp reader {#test-sumup}
+
+On a Prepare box, choose **Test…** in the reader’s **⋮** menu. **Charge €1.00** takes real money
+when you tap your card. Waitron then requests a refund. SumUp may keep a fee.
+
+Closing the window leaves the test running. Choose **Test…** again to see the result. Wait for
+the refund before restarting the box. A restart clears the result and can interrupt the refund.
+If the charge or refund is uncertain, check your SumUp account before testing again.
+
 ## Add a reader {#add-reader}
 
 Choose **Add a card reader** beside the title. If more than one provider is connected, choose one

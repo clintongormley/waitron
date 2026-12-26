@@ -623,6 +623,7 @@ describe("payments-screen", () => {
     async (onboardingIntent, provider, active, canEnable, state, eligible) => {
       const { el } = await mount(
         stubApi({
+          readerCheck: vi.fn().mockResolvedValue({ state: "idle" }),
           listReaders: vi.fn().mockResolvedValue([{ ...READERS[0], provider, active, canEnable }]),
           listPaymentProviders: vi.fn().mockResolvedValue([{ providerId: provider, state }]),
         }),
@@ -632,6 +633,16 @@ describe("payments-screen", () => {
           panels: [fakePanel(provider, "test.acme.name")],
         },
       );
+      const action = qCell(el, "[data-test=test-r-1]");
+      expect(Boolean(action)).toBe(eligible);
+      if (eligible) {
+        expect(action!.textContent?.trim()).toBe("Test…");
+        expect(action!.previousElementSibling?.getAttribute("data-test")).toBe("details-r-1");
+        expect(action!.hasAttribute("disabled")).toBe(false);
+        action!.click();
+        await el.updateComplete;
+        expect(q(el, "dashboard-reader-check-dialog")).not.toBeNull();
+      }
       expect(q(el, "[data-test=simulator-banner]")?.textContent?.trim()).toBe(
         eligible
           ? "Order payments are simulated. Testing a card reader charges a real card."
@@ -639,6 +650,29 @@ describe("payments-screen", () => {
       );
     },
   );
+
+  it("keeps an offline reader test visible but disabled", async () => {
+    const { el } = await mount(
+      stubApi({
+        listReaders: vi
+          .fn()
+          .mockResolvedValue([{ ...READERS[0], provider: "sumup", active: true, canEnable: true }]),
+        listPaymentProviders: vi
+          .fn()
+          .mockResolvedValue([{ providerId: "sumup", state: "connected" }]),
+        readerStatus: vi
+          .fn()
+          .mockResolvedValue({ printsOwnSlipAutomatically: false, online: false }),
+      }),
+      {
+        onboardingIntent: "prepare",
+        simulatedCardPayments: true,
+        panels: [fakePanel("sumup", "test.acme.name")],
+      },
+    );
+    expect(qCell(el, "[data-test=test-r-1]")?.hasAttribute("disabled")).toBe(true);
+    expect(q(el, "[data-test=simulator-banner]")?.textContent).toContain("charges a real card");
+  });
 
   it("shows the banner when card payments use the simulator", async () => {
     const { el } = await mount(stubApi(), { simulatedCardPayments: true });

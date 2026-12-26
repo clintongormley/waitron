@@ -1,0 +1,163 @@
+import { LitElement, html, nothing, css } from "lit";
+import { customElement, property, state, query } from "lit/decorators.js";
+import { formatMoney } from "@waitron/shared";
+import { isUnreachableReadError } from "@waitron/dashboard-kit";
+import { baseStyles, formMessage, formMessageStyles, type WtDialog } from "@waitron/ui";
+import { TickingClock } from "@waitron/ui/src/ticking-clock.js";
+import { detailRow, detailListStyles } from "@waitron/ui/src/detail-list.js";
+import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-dialog.js";
+import "@waitron/ui/src/components/wt-form-actions.js";
+import type { PaymentsApi, ReaderCheck, ReaderRow } from "../api/payments-api.js";
+import { codeMessage, codeOf } from "../i18n/codes.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
+import { formatRecentMinute } from "../date-utils.js";
+import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
+import "./status-dot.js";
+
+@customElement("dashboard-reader-check-dialog")
+export class ReaderCheckDialog extends LitElement {
+  static override styles = [
+    baseStyles,
+    formMessageStyles,
+    dashboardReadNoticeStyles,
+    detailListStyles,
+    css`
+      p {
+        margin: 0;
+      }
+      .status {
+        display: flex;
+        align-items: center;
+        gap: var(--wt-space-2);
+      }
+    `,
+  ];
+  @property({ attribute: false }) api!: PaymentsApi;
+  @property({ attribute: false }) reader!: Pick<ReaderRow, "id" | "name">;
+  @property({ attribute: false }) opener: HTMLElement | null = null;
+  @query("wt-dialog") private dialog!: WtDialog;
+  @state() private check?: ReaderCheck;
+  @state() private refusal = "";
+  @state() private sending = false;
+  @state() private failure?: unknown;
+  readonly #clock = new TickingClock(this, 1000, () => false, { startOnConnect: false });
+  override firstUpdated() {
+    void this.#read();
+  }
+
+  async #read() {
+    this.failure = undefined;
+    try {
+      const check = await this.api.readerCheck(this.reader.id);
+      if (!this.isConnected) return;
+      this.#show(check);
+    } catch (error) {
+      this.failure = error;
+    }
+  }
+  #show(check: ReaderCheck) {
+    this.check = check;
+    if (check.state === "running") this.#clock.schedule(() => void this.#read());
+  }
+  async #charge() {
+    if (this.sending || this.check?.state !== "idle") return;
+    this.sending = true;
+    this.refusal = "";
+    try {
+      this.#show(await this.api.startReaderCheck(this.reader.id));
+    } catch (error) {
+      if (!this.isConnected) return;
+      if (isUnreachableReadError(error) || codeOf(error) === "server.internal") {
+        this.check = undefined;
+        await this.#read();
+      } else this.refusal = codeMessage(codeOf(error));
+    } finally {
+      this.sending = false;
+    }
+  }
+  #result(check: Extract<ReaderCheck, { state: "finished" }>, reader: string, amount: string) {
+    const charged = check.charge === "confirmed";
+    const success = charged && check.refund === "confirmed";
+    const message = success
+      ? fill("payments.test_works", { reader })
+      : charged
+        ? t("payments.test_no_refund")
+        : check.charge === "not_confirmed"
+          ? fill("payments.test_unknown", { amount })
+          : [
+              t("payments.test_refused"),
+              check.cause === "unreachable" ? t("payments.test_unreachable") : "",
+            ]
+              .join(" ")
+              .trim();
+    return html`<p class="status">
+        <dashboard-status-dot tone=${success ? "success" : "warning"}></dashboard-status-dot
+        ><span>${message}</span>
+      </p>
+      <dl class="details">
+        ${charged ? detailRow(t("payments.test_charged"), amount) : nothing}
+        ${success ? detailRow(t("payments.test_refunded"), amount) : charged && check.transactionCode ? detailRow(t("payments.test_number"), check.transactionCode) : nothing}
+        ${detailRow(t("payments.test_time"), formatRecentMinute(check.startedAt))}
+      </dl>`;
+  }
+  override render() {
+    const reader = this.reader.name;
+    const amount = formatMoney("1.00", currentLocale());
+    const check = this.check;
+    const ask = check?.state === "idle";
+    const body = () => {
+      if (this.failure) return dashboardReadNotice(this.failure, () => this.#read());
+      if (!check) return nothing;
+      if (check.state === "idle") return fill("payments.test_warning", { reader, amount });
+      if (check.state === "finished") return this.#result(check, reader, amount);
+      return html`<p class="status">
+        <dashboard-status-dot tone="busy"></dashboard-status-dot
+        >${check.charged ? fill("payments.test_refunding", { amount }) : fill("payments.test_tap", { reader })}
+      </p>`;
+    };
+    return html`<wt-dialog
+      form-width
+      .open=${true}
+      .opener=${this.opener}
+      heading=${fill(ask ? "payments.test_ask" : "payments.test_title", { reader })}
+      @wt-close=${(event: Event) => {
+        event.stopPropagation();
+        this.#clock.stop();
+        this.dispatchEvent(new CustomEvent("reader-check-close"));
+      }}
+    >
+      <div aria-live="polite">${body()}</div>
+      <wt-form-actions slot="footer">
+        ${this.refusal ? formMessage(this.refusal) : nothing}
+        <wt-button
+          slot="cancel"
+          variant="secondary"
+          data-test="close"
+          @click=${() => void this.dialog.requestClose("cancel")}
+          >${t(ask ? "action.cancel" : "action.close")}</wt-button
+        >
+        ${
+          ask
+            ? html`<wt-button
+                variant="primary"
+                data-test="charge"
+                ?disabled=${this.sending}
+                @click=${() => void this.#charge()}
+                >${fill("payments.test_confirm", { amount })}</wt-button
+              >`
+            : check?.state === "finished"
+              ? html`<wt-button
+                  variant=${check.charge === "refused" ? "primary" : "secondary"}
+                  data-test="again"
+                  @click=${() => {
+                    this.check = { state: "idle" };
+                  }}
+                  >${t("payments.test_again")}</wt-button
+                >`
+              : nothing
+        }
+      </wt-form-actions>
+    </wt-dialog>`;
+  }
+}
