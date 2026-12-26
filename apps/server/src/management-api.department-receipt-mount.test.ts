@@ -56,7 +56,7 @@ it("management mounts the department receipt and policy without global defaults"
     operationDescriptionRequired: true,
     languages: ["es-ES"],
     warningLanguages: [],
-    venueAddress: ["Calle Mayor 1", "28013 Madrid"],
+    venueAddress: ["1 High Street", "28013 Madrid"],
     receiptPrinter: { id: null, choices: [], venue: null },
   });
 });

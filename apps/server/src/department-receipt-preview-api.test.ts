@@ -102,7 +102,7 @@ describe("replacement department receipt preview", () => {
     const printed = lines(answer).join("\n");
     expect(printed).toContain("Benvinguts");
     expect(printed).toContain("Gràcies");
-    expect(printed).toContain("Calle Mayor 1");
+    expect(printed).toContain("1 High Street");
     expect(printed).toContain("Deli Test SL");
     for (const absent of [
       "Deli counter",

@@ -187,11 +187,9 @@ are the audit's, taken on `a3be14ba4`; re-find them on current `main`.
   `packages/orders-sales/src/receipt-lines.test.ts`.
   The receipt-preview suite (`apps/server/src/receipt-preview-api.test.ts`) gives English device
   and receipt-printer names to what it creates, in the same name order its tie-break cases read;
-  it keeps the Spanish header and footer text it saves under the `es-ES` key, the Galician and
-  Spanish receipt labels it checks, and what its shared venue
-  (`apps/server/src/testing/venue-fixtures.ts`) creates: Spanish names, among them "Sala
-  principal", "Administradora", "Bebidas", "Café", "Agua" and "Venta en establecimiento", the
-  street address "Calle Mayor 1" and the legal name "Deli Test SL". The station-printers suite
+  it keeps the Galician and
+  Spanish receipt labels it checks and the shared venue's operation description
+  "Venta en establecimiento". The station-printers suite
   (`apps/server/src/station-printers.test.ts`) gives English location and station names to what it
   creates; it keeps its es-ES locale and the operation description "Venta en establecimiento".
   The management API suites (`apps/server/src/management-api.test.ts` and its
@@ -385,8 +383,6 @@ also qualifies the historical operation-description references in this section.
 
 - **A976. Finish the server's English test-venue defaults.**
   Keep "Ajustes SL" in the adjustment venue because changing it changes the XML digest checked in `full-comp.fiscal-identity.test.ts` (`files the full comps' sale with these figures`).
-  When you translate `addressLine1` in `apps/server/src/testing/venue-fixtures.ts`, update the matching
-  negative address check in `apps/server/src/receipt-preview-drafts.test.ts` in the same change.
   The issue-rate, line-transfer and move/merge filing suites use Administrator for their staff sample; the line-transfer and move/merge location and dish samples remain.
   Local invoice-correction and fiscal-sale route staff samples use Martha, Administrator, Cashier and Supervisor.
   Local workforce-export staff use Martha Canary, Colleague Green, Anna Admin and Lewis Manager;
@@ -551,11 +547,9 @@ also qualifies the historical operation-description references in this section.
   `packages/orders-sales/src/receipt-lines.test.ts`.
   The receipt-preview suite (`apps/server/src/receipt-preview-api.test.ts`) gives English device
   and receipt-printer names to what it creates, in the same name order its tie-break cases read;
-  it keeps the Spanish header and footer text it saves under the `es-ES` key, the Galician and
-  Spanish receipt labels it checks, and what its shared venue
-  (`apps/server/src/testing/venue-fixtures.ts`) creates: Spanish names, among them "Sala
-  principal", "Administradora", "Bebidas", "Café", "Agua" and "Venta en establecimiento", the
-  street address "Calle Mayor 1" and the legal name "Deli Test SL". The station-printers suite
+  it keeps the Galician and
+  Spanish receipt labels it checks and the shared venue's operation description
+  "Venta en establecimiento". The station-printers suite
   (`apps/server/src/station-printers.test.ts`) gives English location and station names to what it
   creates; it keeps its es-ES locale and the operation description "Venta en establecimiento".
   The management API suites (`apps/server/src/management-api.test.ts` and its

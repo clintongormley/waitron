@@ -71,7 +71,7 @@ describe("POST receipt draft preview", () => {
     expect(printed).toContain("Gràcies");
     expect(printed).not.toContain("Bar español");
     expect(printed).not.toContain("Venue subtitle");
-    expect(printed).not.toContain("Calle Mayor 1");
+    expect(printed).not.toContain("1 High Street");
     expect(answer.marks.headerSubtitle).not.toBeNull();
     expect(answer.marks.footerMessage).not.toBeNull();
     expect(answer.marks.address).toBeNull();

@@ -201,7 +201,7 @@ describe("POST /management-api/receipt-preview", () => {
     expect(printedLines(answer)).toContain("Authored department");
     expect(printedLines(answer)).toContain(LEGAL);
     expect(printedLines(answer)).toContain(nif());
-    expect(printedLines(answer)).toContain("Calle Mayor 1");
+    expect(printedLines(answer)).toContain("1 High Street");
     expect(answer.marks.headerSubtitle).not.toBeNull();
     expect(answer.marks.address).not.toBeNull();
   });
@@ -249,7 +249,7 @@ describe("POST /management-api/receipt-preview", () => {
       const name = lines.indexOf(LEGAL);
       expect(lines.slice(name + 1, name + 5)).toEqual([
         nif(),
-        "Calle Mayor 1",
+        "1 High Street",
         "03001 Alicante",
         RULE,
       ]);
@@ -264,14 +264,14 @@ describe("POST /management-api/receipt-preview", () => {
 
   it("draws the sample sale with the venue's legal name and tax ID, and the unsaved trim where a receipt prints it", async () => {
     const result = await rendered({
-      headerSubtitle: "Calle Mayor 1, Madrid",
+      headerSubtitle: "1 High Street, Madrid",
       footerMessage: "Thank you for visiting",
     });
     const lines = printedLines(result);
     const name = lines.indexOf(LEGAL);
     expect(name).toBeGreaterThanOrEqual(0);
-    expect(lines[name - 1]).toBe("Calle Mayor 1, Madrid");
-    expect(lines.slice(name + 1, name + 5)).toEqual([nif(), "Calle Mayor 1", "28013 Madrid", RULE]);
+    expect(lines[name - 1]).toBe("1 High Street, Madrid");
+    expect(lines.slice(name + 1, name + 5)).toEqual([nif(), "1 High Street", "28013 Madrid", RULE]);
     expect(lines.some((line) => line.startsWith("Café y tostada"))).toBe(true);
     const change = lines.findIndex((line) => line.startsWith("Cambio"));
     expect(lines.slice(change + 1).filter(Boolean)).toEqual([RULE, "Thank you for visiting"]);
@@ -407,7 +407,7 @@ describe("POST /management-api/receipt-preview", () => {
       address: { start: name + 2, end: name + 4 },
       logo: null,
     });
-    expect(lines.slice(name + 1, name + 5)).toEqual([nif(), "Calle Mayor 1", "28013 Madrid", RULE]);
+    expect(lines.slice(name + 1, name + 5)).toEqual([nif(), "1 High Street", "28013 Madrid", RULE]);
   });
 
   it("is drawn 512 dots wide (80 mm at 180 dpi) when the venue has no active receipt printer", async () => {
@@ -442,7 +442,7 @@ describe("POST /management-api/receipt-preview", () => {
     await withPrinters(
       [{ device: "Till 1", paperWidth: "58mm", resolution: "203dpi" }],
       async () => {
-        const result = await rendered({ headerSubtitle: "Calle Mayor 1" });
+        const result = await rendered({ headerSubtitle: "1 High Street" });
         expect([result.preview.widthDots, result.preview.columns]).toEqual([384, 30]);
         for (const block of result.preview.blocks) {
           if (block.kind === "image" && block.text !== undefined) expect(block.width).toBe(384);
@@ -892,7 +892,7 @@ describe("the receipt preview's top block", () => {
       "Since 1990",
       LEGAL,
       nif(),
-      "Calle Mayor 1",
+      "1 High Street",
       "28013 Madrid",
       "Tel. 910 000 000",
       "hello@deli.test",
@@ -900,7 +900,7 @@ describe("the receipt preview's top block", () => {
     ]);
     const { address, phone, email, logo } = result.marks;
     expect(linesOf(result, address!.start, address!.end)).toEqual([
-      "Calle Mayor 1",
+      "1 High Street",
       "28013 Madrid",
     ]);
     expect(linesOf(result, phone!.start, phone!.end)).toEqual(["Tel. 910 000 000"]);
