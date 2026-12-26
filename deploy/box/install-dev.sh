@@ -20,6 +20,12 @@ if ! cmp -n "$size" "$target" /dev/zero >/dev/null 2>&1; then
   node /opt/waitron-host/box/installer-return.mjs "$target"
   exit 0
 fi
+hardware="$(node /opt/waitron-host/box/installer-hardware.mjs)" || refuse hardware
+case "$hardware" in
+  ready) ;;
+  no-tpm|secure-boot-off) refuse "$hardware" ;;
+  *) refuse hardware ;;
+esac
 [ "$(blockdev --getsize64 "$target")" = "$size" ] || refuse size
 [ "$(lsblk -nro SERIAL "$target")" = waitron-dev-target ] || refuse serial
 sfdisk "$target" <<'LAYOUT'

@@ -68,6 +68,9 @@ case "$name" in
  systemctl) echo "systemctl $*" >> "$WRITES"; exit "\${APP_START_EXIT:-0}" ;;
  apparmor_parser) echo apparmor >> "$WRITES"; exit "\${APPARMOR_EXIT:-0}" ;;
  node)
+  if [ "$1" = /opt/waitron-host/box/installer-hardware.mjs ]; then
+   echo "\${HARDWARE-ready}"; exit "\${PROBE_EXIT:-0}"
+  fi
   if [ "$1" = /opt/waitron-host/box/installer-return.mjs ]; then
    [ "\${NOTICE:-}" != "" ] || { echo install.refused:occupied >&2; exit 1; }
    printf '%s\n' "$NOTICE"; exit "\${RETURN_EXIT:-0}"
@@ -205,6 +208,12 @@ describe("development disk writer", () => {
     ["size", { FINAL_SIZE: "12884901889" }],
     ["serial", { SERIAL: "replacement-disk" }],
     ["mounted", { MOUNTED: "/personal" }],
+    ["no-tpm", { HARDWARE: "no-tpm" }],
+    ["secure-boot-off", { HARDWARE: "secure-boot-off" }],
+    ["hardware", { PROBE_EXIT: "127", HARDWARE: "" }],
+    ["hardware", { PROBE_EXIT: "1" }],
+    ["hardware", { HARDWARE: "" }],
+    ["hardware", { HARDWARE: "ready later" }],
     ["holders", { HOLDERS: "dm-0" }],
   ])("refuses %s before any partition write", (reason, env, args = []) => {
     const result = writer(env, args);
@@ -215,6 +224,7 @@ describe("development disk writer", () => {
   it("returns to an occupied Waitron target without falling through to the disk writer", () => {
     const result = writer({
       OCCUPIED: "1",
+      HARDWARE: "secure-boot-off",
       NOTICE: "This box already has Waitron (Harbour Restaurant Ltd).",
     });
     expect(result.status).toBe(0);

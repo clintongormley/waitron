@@ -113,7 +113,11 @@ docker exec waitron-b3-rehearsal sh -c 'cd /work/installed && tar -cf /work/inst
 docker cp waitron-b3-rehearsal:/work/installed-evidence.tar "$inputs/results/"
 ```
 
-The first case checks that an occupied virtual target stays byte-for-byte unchanged.
+The first case uses a read-only virtual target and fresh firmware settings for each boot.
+With both protections on, it runs the packaged reader alone and expects `ready`.
+On a blank target the installer must refuse a missing chip (`no-tpm`) and firmware
+in setup mode (`secure-boot-off`). It must still refuse an occupied test disk.
+Compare the before and after hashes in each JSON file with the serial log for that boot.
 The second creates a blank 12 GiB virtual disk, firmware-boots the installer, installs,
 then detaches the source image. The first disk boot retains a recovery key, seals a key to the virtual
 TPM and requests its own restart while Docker stays stopped. Two subsequent boots must open

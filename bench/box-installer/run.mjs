@@ -538,16 +538,24 @@ async function installedDiskRun(stick, tpmRoot, startTpm) {
   const serialOutput = "\n[Service]\nTTYPath=/dev/ttyS0\n";
   async function boot(name, source, marker, deadline, returnHash, upgrade) {
     const returning = returnHash !== undefined;
-    const chipArgs = notLockedCase
-      ? []
-      : [
-          "-chardev",
-          `socket,id=chrtpm,path=${await startTpm(name === "keyboard")}`,
-          "-tpmdev",
-          "emulator,id=tpm0,chardev=chrtpm",
-          "-device",
-          "tpm-crb,tpmdev=tpm0",
-        ];
+    const chipless = name === "no-tpm";
+    const chipArgs =
+      notLockedCase || chipless
+        ? []
+        : [
+            "-chardev",
+            `socket,id=chrtpm,path=${await startTpm(name === "keyboard")}`,
+            "-tpmdev",
+            "emulator,id=tpm0,chardev=chrtpm",
+            "-device",
+            "tpm-crb,tpmdev=tpm0",
+          ];
+    const checking = caseName === "installed-refusals";
+    const bootVars = checking ? join(runDir, name + "-vars.fd") : vars;
+    if (checking) {
+      const template = name === "secure-boot-off" ? "OVMF_VARS_4M.fd" : "OVMF_VARS_4M.ms.fd";
+      await copyFile(join("/usr/share/OVMF", template), bootVars);
+    }
     const phaseStarted = Date.now();
     const monitor = join(runDir, `${name}-monitor.sock`);
     const args = [
@@ -558,7 +566,7 @@ async function installedDiskRun(stick, tpmRoot, startTpm) {
       "-drive",
       "if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.secboot.fd",
       "-drive",
-      `if=pflash,format=raw,file=${vars}`,
+      `if=pflash,format=raw,file=${bootVars}`,
     ];
     const qmpPath = join(runDir, `${name}-qmp.sock`);
     if (returning) args.push("-qmp", `unix:${qmpPath},server=on,wait=off`);
@@ -574,7 +582,7 @@ async function installedDiskRun(stick, tpmRoot, startTpm) {
     else if (caseName === "installed-usb-drive") args.push("-device", "qemu-xhci,id=usb");
     args.push(
       "-drive",
-      `file=${target},format=raw,if=none,id=target`,
+      `file=${target},format=raw,if=none,id=target${checking ? ",readonly=on" : ""}`,
       "-device",
       `virtio-blk-pci,drive=target,serial=waitron-dev-target,bootindex=${source ? 2 : 1}`,
       "-nic",
@@ -587,7 +595,12 @@ async function installedDiskRun(stick, tpmRoot, startTpm) {
       new URL(`../../deploy/box/${unitName}.service`, import.meta.url),
       "utf8",
     );
-    observedUnit += `${serialOutput}ExecStartPre=/bin/sh -ec '${pcrRead}${source ? "; stty -F /dev/ttyS0 115200" : `; ${bootRead}`}'\n`;
+    if (name === "healthy") {
+      observedUnit += `${serialOutput}ExecStart=\nExecStart=/usr/bin/node /opt/waitron-host/box/installer-hardware.mjs\n`;
+    } else {
+      const observer = chipless ? "" : `${pcrRead}; `;
+      observedUnit += `${serialOutput}ExecStartPre=/bin/sh -ec '${observer}${source ? "stty -F /dev/ttyS0 115200" : bootRead}'\n`;
+    }
     if (name === "enrol") {
       // The public groupedMaster fixture in disk-start.test.mjs, for this virtual disk only.
       const parsed = parseDiskRecoveryKey(
@@ -907,24 +920,35 @@ console.log("B3_NETWORK_RECONCILE:"+JSON.stringify({savedCopy,forgotten,startupC
     }
   }
   if (caseName === "installed-refusals") {
+    async function unchanged(name, marker, expected) {
+      const before = await diskHash(target);
+      let failure;
+      try {
+        const guest = await boot(name, true, marker, 300000);
+        await guest.stop();
+        if (rigLine(guest.serial, marker)?.trim() !== expected)
+          throw new Error(`${name}: expected ${marker}${expected}`);
+      } catch (error) {
+        failure = error;
+      }
+      const after = await diskHash(target);
+      await writeFile(
+        join(runDir, name === "refused" ? "refusal.json" : name + ".json"),
+        JSON.stringify({ before, after }),
+      );
+      if (before !== after) throw new Error(`${name}: target changed`);
+      if (failure) throw failure;
+    }
+    await unchanged("healthy", "ready", "");
+    await unchanged("no-tpm", "install.refused:", "no-tpm");
+    await unchanged("secure-boot-off", "install.refused:", "secure-boot-off");
     const handle = await open(target, "r+");
     try {
       await handle.write("occupied");
     } finally {
       await handle.close();
     }
-    const before = await diskHash(target);
-    let failure;
-    try {
-      const guest = await boot("refused", true, "install.refused:occupied", 1500000);
-      await guest.stop();
-    } catch (error) {
-      failure = error;
-    }
-    const after = await diskHash(target);
-    if (before !== after) throw new Error("refused target changed");
-    if (failure) throw failure;
-    await writeFile(join(runDir, "refusal.json"), JSON.stringify({ before, after }));
+    await unchanged("refused", "install.refused:", "occupied");
   } else {
     const install = await boot("install", true, "B3_INSTALL_OK:", 4500000);
     const installedUuid = rigLine(install.serial, "B3_INSTALL_OK:").trim();
