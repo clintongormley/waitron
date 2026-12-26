@@ -530,7 +530,9 @@ export class SetupRecoveryCopy extends LitElement {
     return this.error === undefined ||
       this.error === "namedKey" ||
       this.error === "key" ||
-      ((this.error === "file" || this.error === "changed") && this.#fileSource)
+      ((this.error === "file" || this.error === "changed") &&
+        this.#fileSource &&
+        this.selectionId === undefined)
       ? ""
       : t(errors[this.error]);
   }

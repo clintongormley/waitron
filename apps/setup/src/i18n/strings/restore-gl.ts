@@ -88,6 +88,8 @@ export const restoreGl: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.empty": "Non se atopou ningunha copia de seguridade nesta localización.",
   "restore_bucket.progress": "Descargando a copia: {done} de {size}",
   "restore_bucket.downloading": "Descargando a copia…",
+  "restore_bucket.choose": "Escolle unha copia de seguridade.",
+  "restore_bucket.incomplete": "Poden faltar copias máis recentes nesta lista.",
   "restore_bucket.gone": "A copia de seguridade seleccionada xa non está dispoñible.",
   "restore_bucket.heading": "Restaura desde a miña localización das copias de seguridade",
   "restore_bucket.field.endpoint": "Enderezo de almacenamento",

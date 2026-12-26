@@ -118,7 +118,7 @@ const HEADING = "Where your copies were on 23 Dec 2026";
 const CONTINUOUS =
   "Continuous copy Choose Restore from my backup location. You also need the access keys from your storage provider.";
 const SCHEDULED =
-  "Scheduled backups, off-box storage Download the newest file to a USB stick, plug it into the new box and choose Restore from backup.";
+  "Scheduled backups, off-box storage Choose Restore from my backup location. You also need the access keys from your storage provider.";
 const CLOUD =
   "Scheduled backups, Waitron Cloud Choose Restore from backup, then Restore from Waitron Cloud. You need to sign in to Waitron Cloud.";
 const FOLDER =
@@ -239,6 +239,7 @@ describe("places that are long", () => {
       ].join(""),
     );
     const { continuous, scheduled, cloud, boxFolder } = PACK_WORDS[locale].recovery;
+    expect(scheduled.say).toBe(continuous.say);
     for (const { label, say } of [continuous, scheduled, cloud, boxFolder]) {
       expect(squash(page.text)).toContain(squash(label));
       expect(squash(page.text)).toContain(squash(say));

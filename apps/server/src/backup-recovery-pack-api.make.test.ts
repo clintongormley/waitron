@@ -398,7 +398,7 @@ const STEPS_AND_PLACES = [
   "Where your copies were on 30 Oct 2026",
   "Continuous copy Choose Restore from my backup location. You also need the access keys from your storage provider.",
   "Storage: Amazon S3 Bucket name: venue-bucket Region: eu-west-1 Folder: shop",
-  "Scheduled backups, off-box storage Download the newest file to a USB stick, plug it into the new box and choose Restore from backup.",
+  "Scheduled backups, off-box storage Choose Restore from my backup location. You also need the access keys from your storage provider.",
   "Storage: Amazon S3 Bucket name: venue-bucket Region: eu-west-1 Folder: archives",
 ].join(" ");
 

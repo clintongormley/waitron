@@ -62,6 +62,8 @@ export const restoreEu: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.empty": "Ez da segurtasun-kopiarik aurkitu kokaleku honetan.",
   "restore_bucket.progress": "Segurtasun-kopia deskargatzen: {done} / {size}",
   "restore_bucket.downloading": "Segurtasun-kopia deskargatzen…",
+  "restore_bucket.choose": "Aukeratu segurtasun-kopia bat.",
+  "restore_bucket.incomplete": "Baliteke zerrenda honetan kopia berriagoak falta izatea.",
   "restore_bucket.gone": "Aukeratutako segurtasun-kopia jada ez dago erabilgarri.",
   "restore.backup_file": "Segurtasun-kopiaren fitxategia",
   "restore.backup_file_help_label": "Segurtasun-kopiaren fitxategiari buruzko laguntza",

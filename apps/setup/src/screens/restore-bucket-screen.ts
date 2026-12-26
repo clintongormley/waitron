@@ -163,13 +163,21 @@ export class SetupRestoreBucketScreen extends LitElement {
       if (search.signal.aborted) return;
       if (!result.backups.length) {
         this.results = undefined;
-        this.masterKey = "";
         if (!refresh) this.searchError = "restore_bucket.empty";
         return;
       }
       this.feedback.attempted = false;
       this.results = result;
       this.#choose(result.selected);
+      if (!refresh && this.masterKey) {
+        await this.updateComplete;
+        this.shadowRoot!.querySelector<WtMasterKeyInput>("wt-master-key-input")?.fill(
+          this.masterKey,
+          {
+            openedWith: this.masterKey === this.#baseline?.masterKey,
+          },
+        );
+      }
     } catch (error) {
       if (search.signal.aborted) return;
       if ((error as ApiError)?.code === "restore.stream_folder_required")
@@ -381,6 +389,7 @@ export class SetupRestoreBucketScreen extends LitElement {
   /** The old-box question counts only once Review was pressed while it showed. */
   #incomplete(): boolean {
     return (
+      !this.results?.selected ||
       requiredBucketFields.some((field) => this.#missing(field)) ||
       this.masterKey === "" ||
       this.#oldBoxMarked
@@ -421,7 +430,6 @@ export class SetupRestoreBucketScreen extends LitElement {
       if (this.#returnToFiles()) return;
       this.results = undefined;
       this.reviewBucket = undefined;
-      this.masterKey = "";
       this.#edited("masterKey");
       this.feedback.attempted = false;
       return;
@@ -512,7 +520,9 @@ export class SetupRestoreBucketScreen extends LitElement {
     const fieldErrors = new Map(
       bucketFields.map((field) => [field, this.#bucketFieldError(field, refused)]),
     );
+    const missingChoice = this.results && !this.results.selected && this.feedback.attempted;
     const marked = [
+      missingChoice,
       ...fieldErrors.values(),
       this.results && keyError,
       refused === "oldBoxGone" || this.#oldBoxMarked,
@@ -533,6 +543,8 @@ export class SetupRestoreBucketScreen extends LitElement {
           ? bucketFields.map((field) => this.#renderBucketField(field, fieldErrors.get(field)))
           : html`
               <setup-drive-backups
+                .error=${missingChoice ? t("restore_bucket.choose") : ""}
+                .notice=${this.results.incomplete ? t("restore_bucket.incomplete") : ""}
                 .storage=${{ ...this.results, choose: (row: StorageBackup) => this.#choose(row) }}
                 .disabled=${this.#return.reviewing || !!this.search}
                 required
@@ -586,7 +598,7 @@ export class SetupRestoreBucketScreen extends LitElement {
             : html`<wt-button
                 variant="primary"
                 data-test="review"
-                ?disabled=${!this.results.selected || (this.feedback.attempted && this.#incomplete())}
+                ?disabled=${this.feedback.attempted && this.#incomplete()}
                 ?loading=${this.#return.reviewing}
                 @click=${() => this.#review()}
                 >${t("restore.preview_action")}</wt-button
@@ -663,7 +675,6 @@ export class SetupRestoreBucketScreen extends LitElement {
             }
             this.results = undefined;
             this.reviewBucket = undefined;
-            this.masterKey = "";
             this.folderRequired = cause?.code === "restore.stream_folder_required";
           }
           const live = oldBoxLiveAnswer(cause);

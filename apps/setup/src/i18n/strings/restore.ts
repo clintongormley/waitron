@@ -86,6 +86,8 @@ export const restoreEn = {
   "restore_bucket.empty": "No backups were found at this location.",
   "restore_bucket.progress": "Downloading backup: {done} of {size}",
   "restore_bucket.downloading": "Downloading backup…",
+  "restore_bucket.choose": "Choose a backup.",
+  "restore_bucket.incomplete": "Newer backups may be missing from this list.",
   "restore_bucket.gone": "The selected backup is no longer available.",
   "restore_bucket.heading": "Restore from my backup location",
   "restore_bucket.field.endpoint": "Storage address",
@@ -255,6 +257,8 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.empty": "No se ha encontrado ninguna copia de seguridad en esta ubicación.",
   "restore_bucket.progress": "Descargando la copia: {done} de {size}",
   "restore_bucket.downloading": "Descargando la copia…",
+  "restore_bucket.choose": "Elige una copia de seguridad.",
+  "restore_bucket.incomplete": "Pueden faltar copias más recientes en esta lista.",
   "restore_bucket.gone": "La copia de seguridad seleccionada ya no está disponible.",
   "restore_bucket.heading": "Restaurar desde mi ubicación de la copia de seguridad",
   "restore_bucket.field.endpoint": "Dirección de almacenamiento",
@@ -426,6 +430,8 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.empty": "No s’ha trobat cap còpia de seguretat en aquesta ubicació.",
   "restore_bucket.progress": "S’està baixant la còpia: {done} de {size}",
   "restore_bucket.downloading": "S’està baixant la còpia…",
+  "restore_bucket.choose": "Tria una còpia de seguretat.",
+  "restore_bucket.incomplete": "En aquesta llista hi poden faltar còpies més recents.",
   "restore_bucket.gone": "La còpia de seguretat seleccionada ja no està disponible.",
   "restore_bucket.heading": "Restaura des de la meva ubicació de la còpia de seguretat",
   "restore_bucket.field.endpoint": "Adreça d’emmagatzematge",
@@ -508,6 +514,7 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
 };
 
 export const restoreValencia = {
+  "restore_bucket.incomplete": "En esta llista hi poden faltar còpies més recents.",
   "restore.facts.missing": "Les vendes i els canvis posteriors al {time} no estan en esta còpia.",
   "restore.facts.keep":
     "Potser l’AEAT tampoc no té estes vendes. Conserva els tiquets en paper i els diners del calaix.",

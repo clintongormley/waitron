@@ -171,6 +171,34 @@ describe("the backup location's page before", () => {
     );
     done({ downloaded: "late" });
     await vi.waitFor(() => expect(discardStagedRecovery).toHaveBeenCalledWith("late"));
+    press(el);
+    await vi.waitFor(() =>
+      expect(q<KeyField>(el, "wt-master-key-input")?.value).toBe(REVIEWED_BUCKET.masterKey),
+    );
+  });
+
+  it("explains a refused scheduled file on the storage list", async () => {
+    const { el, previewRestore } = await readyFile();
+    previewRestore.mockRejectedValueOnce({ code: "backup.archive_invalid" });
+    press(el);
+    await vi.waitFor(async () =>
+      expect(await bottomOf(el)).toBe("The backup file was not accepted."),
+    );
+  });
+
+  it("keeps the warning about missing backups after a choice", async () => {
+    const { el, find, selected } = await readyFile();
+    q(el, "[data-test=back]")!.click();
+    await el.updateComplete;
+    find.mockResolvedValueOnce({ backups: [selected], incomplete: true, selected: undefined });
+    press(el);
+    await vi.waitFor(() => expect(q(el, "setup-drive-backups")).not.toBeNull());
+    const list = q(el, "setup-drive-backups")!.shadowRoot!;
+    list.querySelector("input")!.click();
+    await el.updateComplete;
+    expect(text(list.querySelector("[data-test=notice]"))).toBe(
+      "Newer backups may be missing from this list.",
+    );
   });
 
   it("refreshes the list when a scheduled file disappears", async () => {
@@ -407,12 +435,18 @@ describe("the backup location's page before", () => {
     enterLocation(el);
     press(el);
     await vi.waitFor(() => expect(q(el, "setup-drive-backups")).not.toBeNull());
-    expect(q<WtButton>(el, "[data-test=review]")!.disabled).toBe(true);
-    q(el, "setup-drive-backups")!
-      .shadowRoot!.querySelectorAll<HTMLInputElement>("input")[1]!
-      .click();
+    const button = q<WtButton>(el, "[data-test=review]")!;
+    expect(button.disabled).toBe(false);
     await typeMasterKey(el, REVIEWED_BUCKET.masterKey);
+    press(el);
+    const list = q(el, "setup-drive-backups")!;
+    await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(list));
+    expect(text(list.shadowRoot!.querySelector("[data-test=error]"))).toBe("Choose a backup.");
+    expect(await bottomOf(el)).toBe("1 field is not valid.");
+    expect(button.disabled).toBe(true);
+    list.shadowRoot!.querySelectorAll<HTMLInputElement>("input")[1]!.click();
     await el.updateComplete;
+    expect(button.disabled).toBe(false);
     press(el);
     await checkShown(el);
     expect(previewBucketRestore.mock.calls[0]![0].bucket.prefix).toBe("restaurant/new");
