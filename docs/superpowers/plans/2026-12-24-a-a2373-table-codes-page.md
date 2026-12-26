@@ -57,13 +57,13 @@ Searched main with `git grep` in `apps`, `packages`, `scripts`, `docs` for `tabl
 | `cloud.connect`, `nav.cloud`, `collection.active`, `action.*`, `printers.venue_stale`, `printers.delete_irreversible` | Words as they are |
 
 **Current design:** the A2373 design and its drawings in `~/waitron-campaign/receipts/a2373/draw/`, approved 24 December 2026, 16:11; the printed label, `s1` 1, 22 December. Set aside: `d2`.
-**Pieces used:** `wt-data-table` with its phone row and no column choice (the approved drawings show none), `rowLinkColumn`, `wt-dialog`, `wt-modal`, `wt-form-actions`, `wt-segmented-control`, `wt-combobox`, `togglePill` (pale `derived` look), `wt-button`, `FirstListRead`, `emptyReadMessage`; in the second, `wt-switch`, `wt-number-stepper`, `wt-price-input`. **New shared pieces:** none.
+**Pieces used:** `wt-data-table` with its phone row and no column choice (the approved drawings show none), `rowLinkColumn`, `wt-dialog`, `wt-modal`, `wt-form-actions`, `wt-segmented-control`, `wt-combobox`, `togglePill` (pale `derived` look), `wt-button`, `FirstListRead`, `emptyReadMessage`; in the second, `wt-switch`, `wt-number-stepper`, `priceField`. **New shared pieces:** none.
 
 ## 5. What the page assumes from A2359, A2360 and A2376 (second pull request)
 1. `GET …/table-ordering`: each zone has `mode`, `deviceId` (or null) and `devices: { id, name, profile }[]`. **`profile`, the device profile's name, is missing from K60. Please add it.**
 2. `PUT …/table-ordering/:zoneId`: `{ mode, deviceId? }`, answers 204. No `deviceId` keeps the saved one, null means Any till, and an unsuitable one is refused with `management.request_invalid`, field `deviceId`. K60 does this. A2376 lets `mode` be `on_their_own`.
 3. `GET`, `PUT …/table-codes/approval`: `{ dishes, cents, revision }`. K60 does this.
-4. `GET`, `PUT …/table-codes/payment`: `{ phonePayment, revision, card, email }`, refusing `payment.not_offered`. #7255 does this. Whether there is an online address has its own read (section 2), not this one.
+4. `GET`, `PUT …/table-codes/payment`: `{ phonePayment, revision, card, email }`, refusing `payment.not_offered`. Main does this. Whether there is an online address has its own read (section 2), not this one.
 5. The codes reply says `phonePayment` (K59).
 
 A stale `revision` is refused with `settings.out_of_date`, as in Collection.
@@ -107,7 +107,7 @@ Catalan and Galician are mine and need checking; Valencian differs only where sh
 | In every zone | En todas las zonas | A totes les zones | En todas as zonas |
 | Guests can pay from their phones | Los clientes pueden pagar desde el móvil | Els clients poden pagar des del mòbil | Os clientes poden pagar desde o móbil |
 | To let guests pay from their phones | Para que los clientes paguen desde el móvil | Perquè els clients paguin des del mòbil (paguen) | Para que os clientes paguen desde o móbil |
-| Connect SumUp / Set up email | Conectar SumUp / Configurar el correo | Connecta SumUp / Configura el correu | Conecta SumUp / Configura o correo |
+| Set up email | Configurar el correo | Configura el correu | Configura o correo |
 | If a table passes either limit in 10 minutes, a waiter accepts the order first | Si una mesa supera uno de estos límites en 10 minutos, un camarero acepta antes el pedido | Si una taula supera un d’aquests límits en 10 minuts, un cambrer accepta abans la comanda (d’estos) | Se unha mesa supera un destes límites en 10 minutos, un camareiro acepta antes o pedido |
 | Dishes and drinks / Amount | Platos y bebidas / Importe | Plats i begudes / Import | Pratos e bebidas / Importe |
 | Enter an amount above 0 with up to two decimals. (new, not in the design) | Introduce un importe mayor que 0 con un máximo de dos decimales. | Escriu un import superior a 0 amb un màxim de dos decimals. | Escribe un importe maior ca 0 cun máximo de dous decimais. |
@@ -170,7 +170,7 @@ Root guards: `staff-catalogues`, `english-only`, `product-file-size`, `live-subs
 **26 December: the second pull request is now two. Section 14 is the plan for 2a.** This section is now the plan for 2b.
 
 ### Pull request 2b: the "In every zone" card and the label
-It starts when 2a (#7295) and #7255 are on main; it is written against both, with #7255 at `9db5005faa`. If #7255 changes before it lands, read its two routes again first. The page stays hidden. Until 2b lands, the box applies its own start values, 40 dishes and €400. **Code facts are read, not run.**
+It starts when 2a (#7295) is on main, and is written against it. The two routes below are on main (#7255, `b7f22ad2e2`). The page stays hidden. Until 2b lands, the box applies its own start values, 40 dishes and €400. **Code facts are read, not run.**
 
 **What the box gives** (`apps/server/src/management-floor-routes.ts`; both need `venue.configure`):
 
@@ -186,31 +186,33 @@ It starts when 2a (#7295) and #7255 are on main; it is written against both, wit
 - **Live names:** `settings.table_approval`, `settings.payments` and `settings.modules`. Nothing announces that SumUp was connected or that email was set up. The page sees those when it is opened, and once a minute while it stays open.
 - The codes reply carries `phonePayment`, true only when it is saved on and both SumUp and email are there. With no online address the reply has no such field.
 
-**Reuse search:** `git grep` in `apps`, `packages` and `scripts` for `settingsCard(`, `connectProviderButton`, `CARD_PROVIDERS_PATH`, `"/email"`, `takeHandOver`, `amountField(`, `typedMoney`, `settings.out_of_date`, `payment.not_offered`.
+**Reuse search:** `git grep` in `apps`, `packages` and `scripts` for `settingsCard(`, `connectProviderButton`, `CARD_PROVIDERS_PATH`, `"/email"`, `takeHandOver`, `amountField(`, `priceField(`, `wholeWithin(`, `payments.sumup.connect_heading`, `typedMoney`, `settings.out_of_date`, `payment.not_offered`.
 
 | Found | Use |
 | --- | --- |
 | `settingsCard` with its own Save (`venue-payments-panel.ts`: reading 103-168, Save 307-321) | Yes: the frame, the first read, Try again, and a newer value shown only while nothing is unsaved |
-| `ways-to-order-dialog.ts`, `#invalid` and `#submit` | Yes: the number field, errors beside fields, and somebody else saving first |
+| `ways-to-order-dialog.ts`, `#invalid` and `#submit` | Yes: the number field, errors beside fields, and somebody else saving first. Not its own whole-number check: `wholeWithin` does that |
 | `#openCloud` (`table-codes-page.ts:195-206`): sign in if needed, then open the page | Yes: given a path and a right, it serves Cloud, SumUp and Email |
 | The zone window's choice carried through a sign-in (`table-codes-zone-dialog.ts`, `#takeCarried`, `#signIn`) | Yes, the same way |
 | `CARD_PROVIDERS_PATH` (`modules-screen.ts:53`) and `/email` | Yes, as the two places the buttons lead |
 | `typedMoney` (`packages/ui/src/bill-money/amount-field.ts`), `stringToCents`, `centsToDecimal` (`packages/shared/src/cents.ts`) | Yes. `typedMoney` accepts 0, so refuse it here |
 | `connectProviderButton` (`card-provider-needed.ts`) | No: it says "Connect a card provider" and comes back to **Card readers** |
-| `amountField` (same file as `typedMoney`) | No: it is for payment entry and sets the amount at the right. The drawing uses `wt-price-input` itself |
+| `priceField` and `wholeWithin` (`apps/dashboard/src/widgets/form-fields.ts:138, 32`) | Yes: the Amount field, and the whole-number check for Dishes with `Number.MAX_SAFE_INTEGER` as its maximum |
+| `payments.sumup.connect_heading` | Yes, for **Connect SumUp**, read as the page reads venue-service's words (`venueWord`). No new key |
+| `amountField` (same file as `typedMoney`) | No: it is for payment entry and sets the amount at the right |
 
-**Current design:** `on`, `missing`, `pay-off`, `no-cloud` and `first`, at 390 and 1280. **Pieces used:** `wt-switch`, `wt-number-stepper`, `wt-price-input` (with `fixed-unit`, `locale` and `decimal-locale`), `wt-button`, `wt-form-actions`, `FirstListRead`, `dashboardReadNotice`, `FormFeedback`, `draftScopeFor`, `saveActionState`. **New shared pieces:** none.
-**Words as they are:** `backup.retention_invalid` for Dishes, `printers.venue_stale`, `table_codes.load_failed`, `action.save`, `action.decrease`, `action.increase`, `permission_sign_in.heading`. The new ones are in section 6.
+**Current design:** `on`, `missing`, `pay-off`, `no-cloud` and `first`, at 390 and 1280. **Pieces used:** `wt-switch`, `wt-number-stepper`, `priceField`, `wt-button`, `wt-form-actions`, `FirstListRead`, `dashboardReadNotice`, `FormFeedback`, `draftScopeFor`, `saveActionState`. **New shared pieces:** none.
+**Words as they are:** `backup.retention_invalid` for Dishes, `printers.venue_stale`, `table_codes.load_failed`, `action.save`, `action.decrease`, `action.increase`, `permission_sign_in.heading`, `payments.sumup.connect_heading`. The new ones are in section 6.
 
 #### How the card behaves
 1. **When it shows.** Between the zones and **Replace all codes…**, whenever a zone is on, also without Cloud. Both halves are read together, apart from the zones, so Ways to order never asks for them. A failed first read shows "Table QR codes could not be loaded." and **Try again** in the card, and the zones still work.
-2. **SumUp or email missing.** "To let guests pay from their phones" and the missing buttons, plain rather than teal, stand where the switch would be. **Connect SumUp** opens the list of card providers, where all three reasons can be put right; **Set up email** opens **Email**. The browser's Back returns here.
+2. **SumUp or email missing.** "To let guests pay from their phones" and the missing buttons, plain rather than teal, stand where the switch would be. **Connect SumUp** opens the list of card providers, where SumUp can be connected or switched on; **Set up email** opens **Email**. The browser's Back returns here.
 3. **Without the right to open those pages,** the button first offers the same sign-in as **Connect to Cloud**: `hardware.manage` for SumUp, `system.manage` for Email. Stopping it leaves the person on this page.
-4. **On is saved, then SumUp or email goes.** The box keeps On. The buttons take the switch's place, and when both are back the switch shows On again. While the switch is away, Save covers the two limits only.
-5. **The fields.** Dishes: a whole number of at least 1. Amount: above 0, up to two decimals. Each error is beside its field. `400` and `400.00` are the same amount, so Save stays grey. The two fields sit side by side at every width, 26rem at most for the pair: `calc(var(--wt-modal-compact-width) - 2 * var(--wt-space-4))`, because a style here may not say `rem`.
+4. **On is saved, then SumUp or email goes.** The box keeps On. The buttons take the switch's place, and when both are back the switch shows On again. While the switch is away, Save covers the two limits only. `card` and `email` always follow the newest read, also while something is unsaved. Only the switch and the two limits wait. An answer with an older revision than the half already shown is ignored.
+5. **The fields.** Dishes: a whole number of at least 1 (`wholeWithin`). Amount (`priceField`): above 0, up to two decimals. Each error is beside its field. `400` and `400.00` are the same amount, so Save stays grey. The two fields sit side by side at every width, 26rem at most for the pair: `calc(var(--wt-modal-compact-width) - 2 * var(--wt-space-4))`, because a style here may not say `rem`.
 6. **One Save, two places.** Send only what changed: the limits first, then phone payment. Stop at the first refusal. A half that was saved is no longer unsaved, so the next Save sends only the other.
 7. **Somebody else saved first, in either half.** Read both again, keep what this person changed, let the rest take the new values, and show "These settings changed elsewhere." above Save. Save can then be pressed again. There is no separate behaviour for one half.
-8. **`payment.not_offered`.** Read again, so the missing button takes the switch's place, and show "Phone payment is unavailable." above Save. Changes to the limits stay.
+8. **`payment.not_offered`.** Read again, so the missing button takes the switch's place, and show "Phone payment is unavailable." above Save. The change to the switch is dropped, so nothing is left unsaved: by point 6 the limits were saved first.
 9. **The right to save is lost.** The red line and **Sign in for this action**, as in the zone's window. What the person changed is carried across, and taken back once the card has read its settings, or at once if the page was not redrawn. Nothing saves by itself.
 10. **Leaving, or opening a zone, with unsaved changes** asks the usual question, because the shell asks for the whole screen. **Print codes…** prints what is saved.
 
@@ -222,13 +224,13 @@ Commands and test-first rules as in section 7. One after another: each builds on
 - The sample providers gain the four calls; without them the type check fails: `table-codes-page.test-helpers.ts:44`, `table-codes-page.test.ts:78` and `ways-to-order.test.ts:246`.
 
 **Task 15a. The card with the two limits.** New `screens/table-codes-limits-card.ts`, drawn by `table-codes-page.ts`: points 1, 5 and 10, and 7 for the limits. Its words.
-- New `table-codes-limits-card.test.ts`. Add the empty element first, so that each test fails on its own check: "saves €400.50 as 40050 cents with the revision, and keeps Save grey for 400 instead of 400.00"; "refuses 0 and 1.5 dishes and an amount of 0 beside their fields, and sends nothing"; "keeps my change and shows the other new value when someone else saved first"; "takes a newer value when nothing is unsaved"; "shows Try again when it cannot be read".
+- New `table-codes-limits-card.test.ts`. Add the empty element first, so that each test fails on its own check: "saves €400.50 as 40050 cents with the revision, and a second Save sends the new one; Save stays grey for 400 instead of 400.00"; "refuses 0 and 1.5 dishes and an amount of 0 beside their fields, and sends nothing"; "keeps my change and shows the other new value when someone else saved first"; "takes a newer value when nothing is unsaved"; "shows Try again when it cannot be read".
 - `table-codes-page.test.ts`: "shows the card only when a zone is on, also without Cloud". Fails: no card.
 - `table-codes-page.unsaved.test.ts`: "asks before opening a zone while the limits are unsaved". Fails: the zone opens at once. Its sample provider gains `watchSettings`, and its zone starts on for this case.
 - `dashboard-app.search-modules.test.ts`, `withZonesOn` (1323): it must now answer the two new reads, because its zones are on and so the card appears.
 
 **Task 15b. Phone payment.** Points 2, 3, 4, 6 and 8. `#openCloud` takes a path and a right, and the page hands it to the card. `payment.not_offered` goes in `i18n/codes.ts`, in the guest page's words (`packages/shared/src/i18n/guest-menu.ts:50`); today it would show only the general failure.
-- `table-codes-limits-card.test.ts`: "offers only what is missing in the switch's place, and shows On again when it is back"; "sends only the half that changed, and after a refusal only the half that is left"; "puts the missing button in the switch's place when the box refuses, and keeps the limits". All fail: no switch.
+- `table-codes-limits-card.test.ts`: "offers only what is missing in the switch's place, and shows On again when it is back"; "sends only the half that changed, and after a refusal only the half that is left"; "puts the missing button in the switch's place when the box refuses, with the limits saved and Save grey". All fail: no switch.
 - `table-codes-page.test.ts`: the existing "Connect to Cloud %s" cases (324-341) gain **Connect SumUp** and **Set up email**, each with its right and its page. Fail: no such button. The Cloud cases stay as they are.
 
 **Task 15c. Sign-in, words and pictures.** Point 9. Check the five languages.
@@ -237,12 +239,14 @@ Commands and test-first rules as in section 7. One after another: each builds on
 - `table-codes-page.a11y.test.ts`, both themes: the card, both buttons, both field errors, a refused save, a failed read.
 - Pictures at 390 and 1280 beside the drawings, with Galician at 390, where the two field names are most likely to wrap.
 - Root guards, all in `scripts/`: `staff-catalogues`, `english-only`, `product-file-size`, `live-subscriptions`, `live-today-wake`, `shared-ui-users`, `shared-refusal-lines`, `dashboard-form-refusal-wording`, `read-error-retry`, `read-state-pieces`, `native-form-fields`, `no-hardcoded-chrome-views`, `style-token-names`, `dashboard-table-customisation`. None should need a new exception.
+- Correct the status line of the A2373 design and line 4 of the online ordering design. For the pull request text: `Design rule change:` the **Table QR codes** entry no longer says that the card is not built.
 
 **Task 12. The label's line. Last, and in its own commit.** The owner has been asked whether the label should always say "Order from your phone", and has not answered. **A yes removes this commit and nothing else.** So everything that depends on the longer line is here:
 - `TableCodeSheet` in `client.ts` gains `phonePayment`, and `tableLabels` (`table-codes-print.ts:10`) uses the new `table_codes.order_pay` in `strings.ts` when it is true. It follows the codes reply, never the switch.
 - Under the switch, while Off is chosen but not saved: "Codes already printed say “Order and pay from your phone”."
 - `table-codes.test.ts`: "says Order and pay only when guests can pay from their phones". Fails: the short line. Its two typed samples (45 and 97) gain `phonePayment: false`, for the type check; their checks stay.
 - `table-codes-limits-card.test.ts`: "says what printed codes promise while turning phone payment off". Fails: no such sentence. One more picture, beside `pay-off`.
+- Line 264 of the online ordering design and the label's part of the status line change in this commit.
 
 "Terrace will stop taking orders from phones." in that drawing is A2375's, not built here.
 
@@ -250,7 +254,8 @@ Commands and test-first rules as in section 7. One after another: each builds on
 - Someone whose own role has `system.manage` but not `person.manage` cannot open **Email**, so **Set up email** takes them to their first page. A Manager has both.
 - `hardware.manage` lets a person connect SumUp, but switching a provider back on needs `payments.providers.manage`. Without it the list shows no switch, as it does today.
 - If two zones are printed while phone payment changes, the sheet follows the first zone's reply, as its venue name already does.
-- That a switched-off Payments module does not stop the live read is taken from `boot.ts:2192`, not run.
+- With the Payments module off, that list shows neither the module nor a switch for SumUp until the person picks **All categories**. Left as it is.
+- A switched-off Payments module does not stop the live read: `boot.payments-off-alerts.test.ts:191` opens the live feed for `settings.modules` and `settings.payments` with Payments off.
 - **Basque is not needed yet:** `staff-catalogues` on main has no Basque topic for these words, and venue-service has no Basque words. If one arrives before 2b lands, add them, marked for a speaker to check.
 - **No guide names this page,** so no guide or guide test changes.
 
