@@ -516,18 +516,35 @@ async function mountPassword(endAction = "") {
 }
 
 test("a long password stops before a caller's text button on a phone", async () => {
-  const { field, input } = await mountPassword(
-    '<wt-button slot="end" variant="ghost">Show current password</wt-button>',
-  );
+  const { field, input } = await mountPassword();
   host.style.width = "390px";
   field.value = "long password ".repeat(6);
   await field.updateComplete;
   input.focus();
-  const button = field.querySelector("wt-button")!;
-  expect(input.scrollWidth).toBeGreaterThan(input.clientWidth);
-  await vi.waitFor(() => {
-    expect(textArea(input).right).toBeLessThan(button.getBoundingClientRect().left);
-  });
+  const original = textArea(input).right;
+  const button = document.createElement("wt-button");
+  button.slot = "end";
+  button.setAttribute("variant", "ghost");
+  button.textContent = "Show password";
+  field.append(button);
+  const checkSpace = async () => {
+    await vi.waitFor(() => {
+      const text = textArea(input);
+      expect(text.right - text.left).toBeGreaterThan(40);
+      expect(button.getBoundingClientRect().height).toBeLessThanOrEqual(
+        input.getBoundingClientRect().height,
+      );
+      expect(text.right).toBeLessThan(button.getBoundingClientRect().left);
+      expect(input.scrollWidth).toBeGreaterThan(input.clientWidth);
+    });
+  };
+  await checkSpace();
+  button.textContent = "Show current password";
+  await checkSpace();
+  button.style.fontSize = "32px";
+  await checkSpace();
+  button.remove();
+  await vi.waitFor(() => expect(textArea(input).right).toBe(original));
 });
 
 test("reveals and masks the same password by pointer and keyboard without editing or submitting", async () => {

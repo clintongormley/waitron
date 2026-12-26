@@ -93,6 +93,17 @@ export class WtInput extends LitElement {
 
       .field.has-end .end {
         display: flex;
+        max-width: calc(100% - var(--wt-tap-min) - 2 * var(--wt-space-3));
+        height: max-content;
+        margin-block: auto;
+      }
+
+      .field.has-end[data-compact] {
+        --end-min-height: var(--wt-tap-min);
+      }
+
+      .field.has-end:not([data-boxed]) .field-control {
+        min-height: max(var(--end-min-height, var(--wt-field-height)), var(--end-height, 0px));
       }
 
       .end wt-button:not(:defined) {
@@ -317,11 +328,10 @@ export class WtInput extends LitElement {
   private onEndSlotChange(event: Event): void {
     const slot = event.target as HTMLSlotElement;
     this.hasEnd = slot.assignedElements().length > 0;
-    this.endObserver?.disconnect();
-    const field = slot.closest<HTMLElement>(".field")!;
-    field.style.removeProperty("--end-width");
-    if (this.hasEnd && slot.classList.contains("end")) {
+    if (this.hasEnd && !this.endObserver && slot.classList.contains("end")) {
+      const field = slot.closest<HTMLElement>(".field")!;
       this.endObserver = new ResizeObserver(([entry]) => {
+        field.style.setProperty("--end-height", `${entry.contentRect.height}px`);
         field.style.setProperty("--end-width", `${entry.contentRect.width}px`);
       });
       this.endObserver.observe(slot);
