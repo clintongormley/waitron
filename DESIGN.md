@@ -2380,8 +2380,12 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   - **The sheet:** one till sheet, rising from the bottom on a phone and inside the order
     column on a tablet or till. Over Pay on a wide till it sits in Pay's column, also when Pay was
     opened from Find a bill. Saving the answer carries on with the same payment; Cancel returns to
-    Pay with nothing taken or sent. A table that left without paying and has since been closed is
-    not asked. Accepting a transfer with a table chosen asks the same question
+    Pay with nothing taken or sent. At a table that pays first, with dishes still to send and no
+    answer yet, Take off and Keep the difference ask too, even when the booking's payment covers
+    only part of the bill; the dishes still wait until the bill is paid. The question and the
+    approval for Keep the difference are never open together: the question comes first. A table that
+    left without paying and has since been closed is not asked (the watcher, 26 Dec 2026, A2466 and
+    A2472; not an owner decision). Accepting a transfer with a table chosen asks the same question
     before saving; the sheet rises over the Transfers window, centred at the foot of the screen on
     a tablet or till. With no table chosen, nothing is asked. If the box refuses the allergy
     details, does not answer, or finds the same party changed, the sheet stays open with its
@@ -3504,7 +3508,7 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   `docs/superpowers/plans/2026-12-05-adviser-advances-piece4.md`. Approved 7 Dec. Later words win, same answer: the date uses the
   browser's own box, the till says «Aplicar», Record a payment has no Receipt / Full invoice bar: "Full invoice instead" opens the company
   details in place (owner, 13 Dec, point 4, and 22 Dec;
-  `~/waitron-campaign-l/receipts/a2011/drawings/` `d4-booking-*`), Pay is teal when nothing is unsent, and `B2b`'s refusal names €3,000.00.
+  `~/waitron-campaign-l/receipts/a2011/drawings/` `d4-booking-*`), Pay is teal when nothing is unsent, and `B2b`'s refusal names €3,000.00. Take off and Keep the difference may first open the allergy window (the watcher, 26 Dec 2026, A2472; see "The allergy window").
 - **No-show, Cancel, Refund… and Record a payment on a booking with a payment (dashboard):**
   `mockups/2026-12-20-bookings-deposit-dialogs/proposal/`, drawing 2, frames R1, P1, P2, P5 to P8,
   P10, P11, P14 and P15, with `money-buttons/` M1 to M3 and A1 for the buttons. Answered by the owner 20 Dec; the built look landed 21 Dec.
@@ -4651,7 +4655,8 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   and the bill stays. That includes a zone switched Off while guests are eating. A phone with a bill
   open keeps, until its visit ends, the table card with the party's list of bills, **Our order**,
   **Call waiter** when it is normally offered, and **Pay** or **Ask for the bill** while something
-  is owed. A bill moved on its own keeps its card without a list, as with ordering on. A phone with
+  is owed, except on a printed or reopened bill, where "Paying a table's bill by phone" below says
+  what shows. A bill moved on its own keeps its card without a list, as with ordering on. A phone with
   no bill open sees the menu only. That covers a phone that scans while the zone is Off, one whose
   emptied bill staff have closed, and one whose guest has started their own bill but not sent an
   order (A2417; lane P's reads and the watcher, 26 Dec 2026 01:52 and 02:48; not an owner decision).
@@ -4904,69 +4909,84 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   `2026-12-22-online-ordering-design.md` §§6 and 7. Design approved 22 Dec 2026; the built pages
   approved by the owner 24 Dec 2026 12:55, "Yes, land it (Recommended)" (#7155). No guest can use it
   yet. A guest who pays online at a table enters their email address to receive the receipt, and it
-  is not printed (owner, 24 Dec 2026, about 10:07); this replaces the frame's Printed. When the day
-  closes a bill with money still owed, its final receipt goes to the email of the guest who made the
-  last phone payment, and is not printed (owner, 25 Dec 2026 09:36, "Guest's email (Recommended)");
-  a delivery staff chose comes first, and a full invoice, or a last phone payment with no email,
-  prints as before. Where guests can pay by phone, **Pay** («Pagar») takes the place of **Ask for
-  the bill** (owner, 24 Dec 2026 10:00). On **Our order**, under the table card with its bill
-  chooser, **Pay** is the one filled button, in the bar at the foot, with what is owed on the open
-  bill at its right; picking another bill changes the dishes and the amount together. **Call
-  waiter** stays under the table card. **Pay** opens a page with "‹ Our order" at the top left, the
-  title in the menu's heading face with "€53.30 to pay" beside it, and a row each for
+  is not printed (owner, 24 Dec 2026, about 10:07); this replaces the frame's Printed. When staff
+  have already printed the bill, that paper is the receipt: the phone asks for no email, and nothing
+  more is emailed or printed (owner, 26 Dec 2026 13:15, "The printed bill is enough (Recommended)").
+  When the day closes a bill with money still owed, its final receipt goes to the email of the guest
+  who made the last phone payment, and is not printed (owner, 25 Dec 2026 09:36, "Guest's email
+  (Recommended)"); a delivery staff chose comes first, and a full invoice, or a last phone payment
+  with no email, prints as before. Where guests can pay by phone, **Pay** («Pagar») takes the place
+  of **Ask for the bill** (owner, 24 Dec 2026 10:00). On **Our order**, under the table card with
+  its bill chooser, **Pay** is the one filled button, in the bar at the foot, with what is owed on
+  the open bill at its right; picking another bill changes the dishes and the amount together.
+  **Call waiter** stays under the table card. **Pay** opens a page with "‹ Our order" at the top
+  left, the title in the menu's heading face with "€53.30 to pay" beside it, and a row each for
   **Everything**, with its price, and **Another amount**, with the rows for chosen dishes between
   them (below). The venue's name, the table card and the bill chooser are not on the paying pages.
-  The next page has "‹ Pay", the sum as its title (for an amount, "Another amount", then the field
-  and "Still to pay after this"), **Add a tip?** and **Your receipt**, and one button at the foot,
-  **Pay** with the total. The fields take the menu's own field colour, sand on a cream menu. The tip
-  is one wrapping row of pills, No, the venue's percentages and Other, the chosen one filled in the
-  text colour, with no sums; it is left out when the venue takes no tips. For Everything, for chosen
-  dishes, and for an amount that is all that is owed, **Your receipt** is one required field,
-  "Email, for your receipt" («Correo electrónico para el recibo»), with its star and no choice above
-  it. For a smaller amount it is the full-width bar "No receipt | By email" («Sin recibo | Por
-  correo»), starting on No receipt; By email opens the same required field (the question the owner
-  answered 24 Dec 2026 12:55). When a typed amount becomes all that is owed, the bar gives way to
-  the field, and the amount, tip and any email already typed stay. A missing amount says "Amount is
-  required.", a missing email "Email is required."; these, and one that is not valid or an amount
-  above what is owed, are said under the field after a press, and Pay is greyed until it is put
-  right. An amount that becomes too much because the bill fell says so at once. When the bill
-  changes, an amount, tip, way of receipt and email already chosen stay, also when the box refuses
-  the press for that reason. "The amount due has changed." then shows above Pay, for Everything with
-  the new sum, and for an amount only after such a refusal. If the bill is closed, moved, printed or
-  has nothing left to pay, or a waiter starts a card reader payment on it, **Our order** shows
-  again. While one guest pays, the others are offered what is still owed after that. When nothing is
-  left, "Another payment is in progress." takes Pay's place in the bar at the foot of **Our order**;
-  once staff have printed the bill, "The bill has been printed." does. Neither shows on the Menu
-  tab. While a waiter's card reader payment is in progress on the bill, Pay is not offered (the
-  watcher, 25 Dec 2026 00:20; not an owner decision); the totals show Card payment in progress, and
-  "Another payment is in progress." takes Pay's place. After a refused card the waiting page's title
-  is "The payment didn't go through", with Pay below. When the box refuses the press as not valid,
-  because this phone already has a payment under way, or, for chosen dishes, because another payment
-  is in progress on the bill, the guest stays on these pages with their choices, and the red line
-  says "Request unsuccessful, please try again." or "Another payment is in progress." For another
-  reason it knows, **Our order** shows again with that reason as the red line above Pay, and the
-  amount, tip and email are emptied: "The restaurant’s clock hasn’t been confirmed.", "The
-  restaurant’s clock is wrong.", "A payment on this bill is being corrected.", "This bill exceeds
-  the limit for a simplified invoice." or "A discount on this bill no longer applies." Whether
-  guests can pay by phone is one choice for the whole restaurant. It starts off, and needs SumUp
-  connected and enabled and a box that can email receipts (the watcher, 24 Dec 2026 10:55 and 26 Dec
-  2026 03:11; not an owner decision). When it stops being available, a guest who has not started a
-  payment goes back to **Our order**, which says "Phone payment is unavailable." («El pago por móvil
-  no está disponible.») in red above **Ask for the bill**, and the amount, tip and email are
-  emptied. When the box cannot send email and the guest presses Pay with an address typed, that line
-  is "We can’t email the receipt." («No podemos enviar el recibo por correo electrónico.») A payment
-  already started can still be finished (built in #7255, A2359). Any other reason it knows, such as
-  a full disk or a reopened bill, says "Request unsuccessful, please try again." A payment that was
-  cancelled or ran out of time says "Payment cancelled" there, and one that was returned says
-  "Payment refunded", collection's words. When the box cannot tell what became of a payment, the
-  waiting page stays (the watcher, 25 Dec 2026 00:20; not an owner decision). **Paid** shows the
-  menu's own name or logo in the heading face, "Paid €25.50", where an emailed receipt went, nothing
-  about a receipt when none was asked for, "Still to pay at Table 7" while money is owed, and **Back
-  to our order** in the bar at the foot, outlined and worded in the main colour. Not shown to the
-  owner, and not owner decisions: the errors, the refusals, phone payment that becomes unavailable,
-  the cancelled and refunded lines, the greyed Pay, the changed sum, the two lines in place of Pay,
-  Pay left out during a card reader payment, the waiting page and its refused card, the rows on
-  **Our order** after a part payment, and the wide layout.
+  On a bill whose receipt is waiting for a receipt printer, printing or printed there, a print that
+  will be tried again by itself included, and which staff have never reopened, where guests pay
+  after ordering, the phone takes only everything still owed, with a tip if the guest likes (the
+  watcher, 26 Dec 2026 02:20, 16:47 and 17:02; not an owner decision). **Pay** then opens the next
+  page at once, with the sum as its title, "‹ Our order" at its top and no **Your receipt** (lane
+  P's read; not an owner decision). The next page has "‹ Pay", the sum as its title (for an amount,
+  "Another amount", then the field and "Still to pay after this"), **Add a tip?** and **Your
+  receipt**, and one button at the foot, **Pay** with the total. The fields take the menu's own
+  field colour, sand on a cream menu. The tip is one wrapping row of pills, No, the venue's
+  percentages and Other, the chosen one filled in the text colour, with no sums; it is left out when
+  the venue takes no tips. On a bill not yet printed, for Everything, for chosen dishes, and for an
+  amount that is all that is owed, **Your receipt** is one required field, "Email, for your receipt"
+  («Correo electrónico para el recibo»), with its star and no choice above it. For a smaller amount
+  it is the full-width bar "No receipt | By email" («Sin recibo | Por correo»), starting on No
+  receipt; By email opens the same required field (the question the owner answered 24 Dec 2026
+  12:55). When a typed amount becomes all that is owed, the bar gives way to the field, and the
+  amount, tip and any email already typed stay. A missing amount says "Amount is required.", a
+  missing email "Email is required."; these, and one that is not valid or an amount above what is
+  owed, are said under the field after a press, and Pay is greyed until it is put right. An amount
+  that becomes too much because the bill fell says so at once. When the bill changes, an amount,
+  tip, way of receipt and email already chosen stay, also when the box refuses the press for that
+  reason. "The amount due has changed." then shows above Pay, for Everything with the new sum, and
+  for an amount only after such a refusal. If the bill is closed, moved, printed, reopened or has
+  nothing left to pay, or a waiter starts a card reader payment on it, **Our order** shows again,
+  and the amount, tip, email and chosen dishes are emptied. After a print, **Pay** is there again
+  for what is still owed, when the phone can pay that bill. While one guest pays, the others are
+  offered what is still owed after that. When nothing is left, "Another payment is in progress."
+  takes Pay's place in the bar at the foot of **Our order**. "The bill has been printed." does on a
+  printed bill the phone cannot pay: one reopened and printed again, one where guests pay before
+  sending, or any while phone payment is unavailable. Neither shows on the Menu tab. While a bill is
+  reopened, and when its receipt was made without paper from a receipt printer (none was sent, an A4
+  printer was used, or the print has given up), the foot has no **Pay**, no **Ask for the bill** and
+  no line; **Call waiter** stays when it is normally offered (the watcher, 26 Dec 2026 16:38, 16:47
+  and 17:02; not an owner decision). While a waiter's card reader payment is in progress on the
+  bill, Pay is not offered (the watcher, 25 Dec 2026 00:20; not an owner decision); the totals show
+  Card payment in progress, and "Another payment is in progress." takes Pay's place. After a refused
+  card the waiting page's title is "The payment didn't go through", with Pay below. When the box
+  refuses the press as not valid, because this phone already has a payment under way, or, for chosen
+  dishes, because another payment is in progress on the bill, the guest stays on these pages with
+  their choices, and the red line says "Request unsuccessful, please try again." or "Another payment
+  is in progress." For another reason it knows, **Our order** shows again with that reason as the
+  red line above Pay, and the amount, tip and email are emptied: "The restaurant’s clock hasn’t been
+  confirmed.", "The restaurant’s clock is wrong.", "A payment on this bill is being corrected.",
+  "This bill exceeds the limit for a simplified invoice." or "A discount on this bill no longer
+  applies." Whether guests can pay by phone is one choice for the whole restaurant. It starts off,
+  and needs SumUp connected and enabled and a box that can email receipts (the watcher, 24 Dec 2026
+  10:55 and 26 Dec 2026 03:11; not an owner decision). When it stops being available, a guest who
+  has not started a payment goes back to **Our order**, which says "Phone payment is unavailable."
+  («El pago por móvil no está disponible.») in red above **Ask for the bill**, or above "The bill
+  has been printed." on a printed bill, and the amount, tip and email are emptied. When the box
+  cannot send email and the guest presses Pay with an address typed, that line is "We can’t email
+  the receipt." («No podemos enviar el recibo por correo electrónico.») A payment already started
+  can still be finished (built in #7255, A2359). Any other reason it knows, such as a full disk,
+  says "Request unsuccessful, please try again." A payment that was cancelled or ran out of time
+  says "Payment cancelled" there, and one that was returned says "Payment refunded", collection's
+  words. When the box cannot tell what became of a payment, the waiting page stays (the watcher, 25
+  Dec 2026 00:20; not an owner decision). **Paid** shows the menu's own name or logo in the heading
+  face, "Paid €25.50", where an emailed receipt went, nothing about a receipt when none was asked
+  for, "Still to pay at Table 7" while money is owed, and **Back to our order** in the bar at the
+  foot, outlined and worded in the main colour. Not shown to the owner, and not owner decisions: the
+  errors, the refusals, phone payment that becomes unavailable, the cancelled and refunded lines,
+  the greyed Pay, the changed sum, the two lines in place of Pay, Pay left out during a card reader
+  payment, the waiting page and its refused card, the rows on **Our order** after a part payment,
+  and the wide layout.
   **Paying for chosen dishes by phone:** `mockups/2026-12-22-online-ordering/` `s3` 1 and 2. Spec:
   `2026-12-22-online-ordering-design.md` §6. Design approved by the owner 22 Dec 2026; the built
   pages 24 Dec 2026 16:50, "Yes, land in its turn (Recommended)", and four changes to them 26 Dec
