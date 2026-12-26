@@ -654,7 +654,6 @@ describe("the day close on a reopened bill below its advances", () => {
       },
       -500,
       [1000, 600],
-      1,
     ],
     [
       "below two advances, the later taking off nothing",
@@ -671,7 +670,6 @@ describe("the day close on a reopened bill below its advances", () => {
       reopenedBelowBookingPayment,
       -10000,
       [100000, 5000],
-      1,
     ],
     [
       "with every dish cancelled",
