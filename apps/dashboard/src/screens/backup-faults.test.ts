@@ -241,6 +241,31 @@ describe("which fault the first line names", () => {
     expect(front({ ...none, ...bad(LATE) }).line).toBe(front(bad(LATE)).line);
   });
 
+  const NO_KEY = { pack: pack({ backupKey: null }) };
+
+  it("once the continuous copy has stopped for want of a backup key, names the key in red", () => {
+    const copy = stopped("reseal_required");
+    const found = front({ ...NO_KEY, ...copy });
+    expect(line(found)).toEqual(["danger", "This box holds no backup key", "open_keys"]);
+    expect(found.button?.filled).toBe(false);
+    expect(found.continuous).toEqual(front(copy).continuous);
+    expect(front(copy).line).toBe("The continuous copy is stopped");
+  });
+
+  it.each([
+    ["backup.recovery_key_missing", false, "This box holds no backup key"],
+    ["backup.recovery_key_too_short", true, "The backup key this box holds is too short"],
+  ])("once scheduled backups were not loaded for %s, names the key in red", (...given) => {
+    const [loadErrorCode, recoveryKeyTooShort, says] = given;
+    const status = notScheduled({ loadErrorCode, recoveryKeyTooShort });
+    const found = front({ ...NO_KEY, status });
+    expect(line(found)).toEqual(["danger", says, "open_keys"]);
+    expect(found.scheduled?.word).toBe("off");
+    // A copy that needs a numbered key has a key, so "holds no backup key" would be untrue.
+    const unnumbered = front({ ...NO_KEY, status, ...STATES["copy needs a new backup key"] });
+    expect(unnumbered.line).toBe("The continuous copy needs a new backup key");
+  });
+
   it("of two places, names a late one before one with none yet, that before one that failed, and red before amber", () => {
     const empty = front(status(["bucket", EMPTY], ["primary", LATE]));
     expect(empty.line).toBe("Backups to the folder on this box are overdue");

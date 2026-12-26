@@ -351,11 +351,26 @@ export function packRow({
 const onOldMasterKey = ({ masterKey, backupKey }: RecoveryPackStatus) =>
   masterKey !== null && backupKey?.fromCurrentMasterKey === false;
 
-function packFaults(pack: RecoveryPackStatus, row: PackRow, keyTooShort: boolean): Fault[] {
-  const noKey = keyTooShort ? "backup.recovery_key_too_short" : "backup.recovery_key_missing";
+const NO_KEY_CODES = ["backup.recovery_key_missing", "backup.recovery_key_too_short"];
+const noKeyLine = ({ recoveryKeyTooShort }: BackupStatusView) =>
+  withoutStop(codeMessage(NO_KEY_CODES[recoveryKeyTooShort ? 1 : 0]!));
+
+/** Whether a copy has stopped for want of a backup key, which a restart brings about. */
+function stoppedWithoutKey(
+  { loadErrorCode }: BackupStatusView,
+  { status }: StreamSettingsView,
+  { backupKey }: RecoveryPackStatus,
+): boolean {
+  const reason = "reason" in status ? status.reason : null;
+  // The box then holds a key, but one with no number.
+  if (backupKey !== null || reason === "numbered_key_required") return false;
+  return reason === "reseal_required" || NO_KEY_CODES.includes(loadErrorCode ?? "");
+}
+
+function packFaults(pack: RecoveryPackStatus, row: PackRow, noKey: string): Fault[] {
   return [
     ...when(pack.masterKey === null, amber(first("no_master_key"), "make_master_key")),
-    ...when(pack.backupKey === null, amber(withoutStop(codeMessage(noKey)), "open_keys")),
+    ...when(pack.backupKey === null, amber(noKey, "open_keys")),
     ...when(pack.backupsUseOlderKey, amber(first("older_key"), "open_keys")),
     ...when(
       onOldMasterKey(pack),
@@ -462,6 +477,7 @@ export function backupFaults(answers: BackupAnswers): BackupFront | undefined {
 
   // Red comes before amber; within each, this order is the page's.
   const faults: Fault[] = [
+    ...when(stoppedWithoutKey(status, stream, pack), red(noKeyLine(status), "open_keys")),
     ...fromStream("stopped", "failed"),
     ...when(
       cloud,
@@ -482,7 +498,7 @@ export function backupFaults(answers: BackupAnswers): BackupFront | undefined {
     ...none("warning", awaitingFirst),
     ...atPlace(failed, "warning", "failed"),
     ...when(onlyOnBox, amber(first("only_on_box"), null)),
-    ...packFaults(pack, packed, status.recoveryKeyTooShort),
+    ...packFaults(pack, packed, noKeyLine(status)),
     ...others.filter(({ tone }) => tone === "warning"),
   ];
   const worst = faults[0];
