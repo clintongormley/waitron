@@ -285,7 +285,7 @@ export class StreamSettingsPanel extends LitElement {
   }
 
   /** Reads the settings again after a failed read; with none, does nothing. */
-  retryRead(): Promise<void> {
+  #retryRead(): Promise<void> {
     return this.readFailure === null ? Promise.resolve() : this.#load();
   }
 
@@ -498,7 +498,7 @@ export class StreamSettingsPanel extends LitElement {
         ${
           failure && !denied
             ? html`<div data-test=${s ? "read-failure" : nothing}>
-                ${dashboardReadNotice(failure.error, () => this.retryRead(), t("stream.settings_load_error"))}
+                ${dashboardReadNotice(failure.error, () => this.#retryRead(), t("stream.settings_load_error"))}
               </div>`
             : nothing
         }

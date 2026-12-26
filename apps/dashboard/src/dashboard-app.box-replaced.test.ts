@@ -498,7 +498,7 @@ describe("dashboard: a planned handover started from this page", () => {
       expect(screen.shadowRoot!.querySelector("dashboard-reset-this-box-dialog")).not.toBeNull(),
     );
     const root = screen.shadowRoot!.querySelector("dashboard-reset-this-box-dialog")!.shadowRoot!;
-    expect(Boolean(root.querySelector('a[href="/backup"]'))).toBe(exportShown);
+    expect(Boolean(root.querySelector('a[href="/backup/view/export"]'))).toBe(exportShown);
     root
       .querySelector("wt-input")!
       .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "reset" } }));

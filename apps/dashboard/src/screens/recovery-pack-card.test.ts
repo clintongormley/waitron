@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page } from "vitest/browser";
 import { encodeMasterKeyCode } from "@waitron/shared";
-import type { WtDialog, WtMasterKeyInput } from "@waitron/ui";
+import { LeaveController, type WtDialog, type WtMasterKeyInput } from "@waitron/ui";
 import { DashboardApi } from "../api/client.js";
 import type { OwnProfile } from "../api/account-api.js";
 import type { MadeRecoveryPack, RecoveryPackStatus } from "../api/backup-api.js";
@@ -10,6 +10,7 @@ import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { en, es } from "../i18n/strings.js";
 import { packReadyExpectedText } from "../i18n/backup-expected-words.js";
+import { deferred } from "../testing/backup-settings-evidence-fixture.js";
 import { cleanupWidgets, dialogClosed, mountWidget } from "../widgets/test-helpers.js";
 import type { RecoveryPackDialog } from "../widgets/recovery-pack-dialog.js";
 import type { RecoveryPackCard } from "./recovery-pack-card.js";
@@ -286,16 +287,6 @@ async function typeKey(
   );
   await field.updateComplete;
   await dialog.updateComplete;
-}
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (reason: unknown) => void;
-  const promise = new Promise<T>((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
 }
 
 const DAYS = {
@@ -1362,6 +1353,20 @@ it("waits for the status before opening the linked maker", async () => {
   el.reload();
   await settle(el);
   expect(dialog.isOpen).toBe(false);
+});
+
+it("does not open the linked maker when the status arrives during a leave question", async () => {
+  const [api, read] = [stubApi(), deferred<RecoveryPackStatus>()];
+  api.getRecoveryPackStatus.mockReturnValue(read.promise);
+  const el = await mount(api);
+  el.openRequested = true;
+  const { coordinator } = new LeaveController(el);
+  const draft = { id: {}, current: () => 0, snapshot: () => 0, restore() {}, equal: () => false };
+  coordinator.register(draft);
+  void coordinator.request({ scopes: "all", reason: "signout", proceed() {} });
+  read.resolve(status());
+  await expect.poll(() => line(el)).not.toBe("");
+  expect(dialogOf(el).isOpen).toBe(false);
 });
 
 it("opens the linked maker after the initial status read fails", async () => {

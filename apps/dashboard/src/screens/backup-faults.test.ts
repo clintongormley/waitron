@@ -238,11 +238,7 @@ describe("which fault the first line names", () => {
     const none = front(status(["bucket", FIRST], ["primary", FAILED]));
     expect(none.line).toBe(`No backup to ${OFF_BOX} yet`);
     const late = front(status(["bucket", FAILED], ["primary", LATE]));
-    expect(line(late)).toEqual([
-      "danger",
-      "Backups to the folder on this box are overdue",
-      "run_now",
-    ]);
+    expect(line(late)).toEqual(["danger", empty.line, "run_now"]);
   });
 
   it("every faulty row keeps its badge, whatever the first line says", () => {
@@ -286,6 +282,20 @@ describe("what it does not say", () => {
     expect(front({ alerts }).tone).toBe("success");
   });
 
+  it("is not green over a fault the status or the copy tells before the bell does", () => {
+    const run = (runStoppedCode: string) =>
+      front({ status: scheduled([place("bucket"), place("primary")], { runStoppedCode }) });
+    expect(front({ stream: stoppedStream("start_failed") })).toEqual(front(stopped()));
+    expect(run("unknown")).toEqual(front(STATES["a backup stopped for another reason"]));
+    const full = run("backup.staging_space_low");
+    expect(line(full)).toEqual(line(front(STATES["disk-low"])));
+    expect(full.scheduled).toMatchObject({ badge: "failed", reason: null });
+    expect(run("backup.settings_changed")).toEqual(front());
+    const copy = (over: Parameters<typeof running>[0]) => front({ stream: stream(running(over)) });
+    expect(copy({ state: "paused" }).tone).toBe("danger");
+    expect(copy({ bucketProblem: { reason: "denied", since: NIGHT } }).tone).toBe("danger");
+  });
+
   it("Demo is not amber for a folder on the box", () => {
     const found = front(STATES.demo);
     expect(found).toMatchObject({ tone: "success", scheduled: { time: NIGHT, places: [] } });
@@ -307,6 +317,7 @@ describe("what it does not say", () => {
       "new key not loaded",
       "not-main-box",
     ]);
+    expect(front({ pack: pack({ backupKey: null }) }).canDownload).toBe(false);
   });
 });
 
@@ -407,9 +418,10 @@ describe("the continuous copy's row", () => {
   });
 
   it("a copy to a spare box offers no Change location", () => {
+    const off = stoppedStream("start_failed", { toSpare: true });
     const toSpare = (code: string, params: Record<string, unknown> = {}) => {
       const found = front({
-        stream: stoppedStream("start_failed", { toSpare: true }),
+        stream: code.endsWith("_stopped") ? off : STATES["spare-paired"].stream,
         alerts: [alert(code, { ...params, toSpare: true })],
       });
       expect(found.continuous?.toSpare).toBe(true);

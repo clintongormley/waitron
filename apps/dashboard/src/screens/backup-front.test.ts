@@ -1,4 +1,3 @@
-import { LiveData } from "@waitron/dashboard-kit";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import type { WtButton, WtMenuRow } from "@waitron/ui";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
@@ -8,17 +7,16 @@ import type { DashboardApi } from "../api/client.js";
 import { codeMessage } from "../i18n/codes.js";
 import { setLocale, t } from "../i18n/t.js";
 import {
-  ACTIVE,
   NOW,
   STATES,
   answers,
+  frontReads,
   pack,
   place,
   scheduled,
   type Given,
   type State,
 } from "../testing/backup-answers-fixture.js";
-import { idle } from "../testing/backup-download-fixture.js";
 import { deferred } from "../testing/backup-settings-evidence-fixture.js";
 import { useLocale } from "../testing/locale-setup.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
@@ -37,21 +35,12 @@ async function mount(
   overrides: Partial<DashboardApi> = {},
   props: Partial<BackupFrontPage> = {},
 ) {
-  const { status, stream, pack, alerts, demo } = answers(given);
-  const api = {
-    getBackupStatus: vi.fn().mockResolvedValue(status),
-    getStreamSettings: vi.fn().mockResolvedValue(stream),
-    getRecoveryPackStatus: vi.fn().mockResolvedValue(pack),
-    listAlerts: vi.fn().mockResolvedValue(alerts),
-    getBackupDownload: vi.fn().mockResolvedValue(idle),
-    liveData: new LiveData(),
-    ...overrides,
-  } as unknown as DashboardApi;
+  const api = { ...frontReads(given), ...overrides } as unknown as DashboardApi;
   const { el, host } = await mountWidget<BackupFrontPage>("dashboard-backup-front", {
     api,
     canManage: true,
     canDownload: true,
-    onboardingIntent: demo ? "demo" : "live",
+    onboardingIntent: given.demo ? "demo" : "live",
     ...props,
   });
   return { el, host, api };
@@ -245,11 +234,12 @@ it("Back up now turns to Backing up, with when it started, until the backup ends
   expect(words(run())).toBe("Back up now");
 });
 
-it("a refused Back up now is the red line above the buttons", async () => {
-  const runBackupNow = vi.fn().mockRejectedValue({ code: "backup.run_in_progress" });
+it("a refused Back up now is the red line above the buttons, with an administrator's sign-in for want of rights", async () => {
+  const runBackupNow = vi.fn().mockRejectedValue({ code: "authorization.not_permitted" });
   const { el } = await mount(STATES["pack-old"], { runBackupNow });
   await page.getByRole("button", { name: "Back up now", exact: true }).click();
-  await vi.waitFor(() => expect(refusal(el)).toBe(codeMessage("backup.run_in_progress")));
+  await vi.waitFor(() => expect(refusal(el)).toBe(codeMessage("authorization.not_permitted")));
+  expect(q(el, "[data-test=backup-admin-sign-in]")).not.toBeNull();
   const line = q(el, ".form-message")!.getBoundingClientRect();
   expect(line.top).toBeGreaterThan(
     q(el, "[data-test=backup-first-line]")!.getBoundingClientRect().top,
@@ -357,14 +347,6 @@ it.each<[string, Partial<DashboardApi>]>([
   expect(heard).toHaveBeenCalledOnce();
 });
 
-it("offers an administrator's sign-in beside a Back up now refused for want of rights", async () => {
-  const runBackupNow = vi.fn().mockRejectedValue({ code: "authorization.not_permitted" });
-  const { el } = await mount({}, { runBackupNow });
-  await page.getByRole("button", { name: "Back up now", exact: true }).click();
-  await vi.waitFor(() => expect(q(el, "[data-test=backup-admin-sign-in]")).not.toBeNull());
-  expect(first(el)).toBe("Backups up to date");
-});
-
 it("fits at 390 in Galician", async () => {
   await onPhone();
   setLocale("gl-ES");
@@ -403,10 +385,7 @@ it("on a phone the button that mends takes a whole line above two halves, and sh
 });
 
 it("says under a place that its old backups were not deleted", async () => {
-  const status = scheduled(
-    [place("bucket", { pruneErrorCode: "unknown" }), place("primary")],
-    ACTIVE,
-  );
+  const status = scheduled([place("bucket", { pruneErrorCode: "unknown" }), place("primary")]);
   const { el } = await mount({ status });
   await vi.waitFor(() => expect(first(el)).toBe("Backups up to date"));
   expect(says(el, "scheduled")[2]).toContain("Old backups here could not be removed.");

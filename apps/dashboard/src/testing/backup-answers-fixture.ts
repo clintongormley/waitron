@@ -1,3 +1,5 @@
+import { LiveData } from "@waitron/dashboard-kit";
+import { vi } from "vitest";
 import type {
   BackupDestinationStatus,
   BackupStatusView,
@@ -5,8 +7,10 @@ import type {
   StreamSettingsView,
   StreamStatusView,
 } from "../api/backup-api.js";
+import type { DashboardApi } from "../api/client.js";
 import type { AlertView } from "../api/servers-api.js";
 import type { BackupAnswers } from "../screens/backup-faults.js";
+import { idle } from "./backup-download-fixture.js";
 
 /** What the box answers the Backups front, at 13:31 in Madrid on 24 December 2026. */
 export const NOW = "2026-12-24T12:31:00.000Z";
@@ -127,6 +131,19 @@ export const answers = ({ alerts = [], ...given }: Given = {}): BackupAnswers =>
   demo: false,
   ...given,
 });
+
+/** The front's reads, answering `given`. */
+export const frontReads = (given: Given): Partial<DashboardApi> => {
+  const { status, stream, pack, alerts } = answers(given);
+  return {
+    getBackupStatus: vi.fn().mockResolvedValue(status),
+    getStreamSettings: vi.fn().mockResolvedValue(stream),
+    getRecoveryPackStatus: vi.fn().mockResolvedValue(pack),
+    listAlerts: vi.fn().mockResolvedValue(alerts),
+    getBackupDownload: vi.fn().mockResolvedValue(idle),
+    liveData: new LiveData(),
+  };
+};
 
 /** Off-box storage in some state, beside a good folder on the box. */
 export const bad = (over: Partial<BackupDestinationStatus>) => ({

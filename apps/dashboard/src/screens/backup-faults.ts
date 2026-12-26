@@ -11,7 +11,7 @@ import { alertMessage } from "../i18n/alerts.js";
 import "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import { canRetryStream } from "./stream-status-guidance.js";
+import { canRetryStream, streamFailureAlert } from "./stream-status-guidance.js";
 
 /** The page's four reads, each `undefined` until it has answered. */
 export interface BackupAnswers {
@@ -254,17 +254,41 @@ function oldBackups({ pruneErrorCode }: BackupDestinationStatus): string | null 
   return `${t("backup.destination.prune_failed")}.${cause === null ? "" : ` ${cause}`}`;
 }
 
-/** Why no backup was made at all, from the bell, which alone holds the sizes. */
-function runStopped(alert: AlertView): { fault: Fault; reason: string } {
-  const { errorCode, spaceLow, neededBytes, availableBytes } = alert.params;
+type Told = Pick<AlertView, "code" | "params" | "severity">;
+/** Faults the status and the copy tell themselves, in the bell's codes: its answer can be older. */
+function ownFaults({ runStoppedCode: errorCode }: BackupStatusView, copy: StreamSettingsView) {
+  const { status } = copy;
+  const { toSpare } = status;
+  return [
+    streamFailureAlert(status),
+    // The server raises no alert for changed settings.
+    errorCode !== undefined &&
+      errorCode !== "backup.settings_changed" && {
+        code: "backup.run_stopped",
+        params: { errorCode },
+      },
+    status.state === "paused" && { code: "backup.stream_paused", params: { toSpare } },
+    // The server waits before it tells of a spare's.
+    "bucketProblem" in status &&
+      status.bucketProblem !== null &&
+      !toSpare && { code: "backup.stream_bucket_unusable", params: {} },
+  ].flatMap((fault): Told[] => (fault ? [{ ...fault, severity: "error" }] : []));
+}
+
+/** Why no backup was made at all; only the bell holds the sizes. */
+function runStopped({ params }: Told): { fault: Fault; reason: string | null } {
+  const { errorCode, neededBytes, availableBytes } = params;
   const locale = currentLocale();
-  if (spaceLow === true)
+  if (errorCode === "backup.staging_space_low")
     return {
       fault: red(first("disk_low"), "open_box_status"),
-      reason: why("disk_low", {
-        needed: formatBytes(neededBytes, locale),
-        available: formatBytes(availableBytes, locale),
-      }),
+      reason:
+        neededBytes === undefined
+          ? null
+          : why("disk_low", {
+              needed: formatBytes(neededBytes, locale),
+              available: formatBytes(availableBytes, locale),
+            }),
     };
   return {
     // Another backup would find the same files missing.
@@ -277,12 +301,9 @@ function scheduledRow(
   status: BackupStatusView,
   places: BackupDestinationStatus[],
   onlyOnBox: boolean,
-  stoppedReason: string | null,
+  run: { reason: string | null } | undefined,
 ): ScheduledRow {
-  const stopped = {
-    badge: stoppedReason === null ? null : ("failed" as const),
-    reason: stoppedReason,
-  };
+  const stopped = { badge: run ? ("failed" as const) : null, reason: run?.reason ?? null };
   if (places.length === 0)
     return {
       ...stopped,
@@ -348,7 +369,7 @@ const OTHER_ALERTS: Partial<Record<string, "sealed_state" | "first_start_failed"
   "restore.first_start_failed": "first_start_failed",
 };
 /** An alert no row on this page is about. */
-function otherAlert({ code, params, severity }: AlertView): Fault {
+function otherAlert({ code, params, severity }: Told): Fault {
   const name =
     code === "backup.stream_retention_blocked"
       ? (`old_copies_kept${spareOf(params)}` as const)
@@ -375,9 +396,14 @@ export function backupFaults(answers: BackupAnswers): BackupFront | undefined {
       canDownload: false,
     };
 
-  const ongoing = alerts.alerts.filter(
-    ({ kind, area, code }) => kind === "ongoing" && area === "backup" && !TOLD_BY_STATUS.has(code),
-  );
+  // The bell's first: only they hold the sizes.
+  const ongoing: Told[] = [
+    ...alerts.alerts.filter(
+      ({ kind, area, code }) =>
+        kind === "ongoing" && area === "backup" && !TOLD_BY_STATUS.has(code),
+    ),
+    ...ownFaults(status, stream),
+  ];
   const canRetry = canRetryStream(stream.status);
   const streamFaults = Object.entries(STREAM_FAULTS).flatMap(([code, says]) =>
     ongoing
@@ -464,12 +490,11 @@ export function backupFaults(answers: BackupAnswers): BackupFront | undefined {
     tone: worst?.tone ?? "success",
     button: worst?.action ? { action: worst.action, filled: !OUTLINED.has(worst.action) } : null,
     ...(demo ? {} : { continuous: continuousRow(stream, streamFaults[0]) }),
-    scheduled: scheduledRow(status, places, onlyOnBox, stopped?.reason ?? null),
+    scheduled: scheduledRow(status, places, onlyOnBox, stopped),
     pack: packed,
     canDownload:
-      pack.masterKey !== null &&
       !pack.backupsUseOlderKey &&
-      !onOldMasterKey(pack) &&
+      pack.backupKey?.fromCurrentMasterKey === true &&
       !ongoing.some(({ params }) => params["numberedKeyRequired"] === true),
   };
 }

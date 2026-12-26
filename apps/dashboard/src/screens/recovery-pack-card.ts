@@ -219,13 +219,13 @@ export class RecoveryPackCard extends LitElement {
     this.made = null;
   }
 
-  /** Reads the status again, after any read in flight; the Backups screen calls it after its writes. */
+  /** Reads the status again, after any read in flight. */
   reload(): void {
     this.api.liveData.invalidate([{ type: "settings.recovery_pack" }]);
   }
 
   /** Reads the status again after a failed read; with none, does nothing. */
-  retryRead(): Promise<void> {
+  #retryRead(): Promise<void> {
     return this.readError === null ? Promise.resolve() : this.#watch();
   }
 
@@ -318,7 +318,7 @@ export class RecoveryPackCard extends LitElement {
       ${
         this.readError
           ? html`<div data-test="pack-load-failed">
-              ${dashboardReadNotice(this.readError.error, () => this.retryRead(), t("recovery_pack.load_failed"))}
+              ${dashboardReadNotice(this.readError.error, () => this.#retryRead(), t("recovery_pack.load_failed"))}
             </div>`
           : nothing
       }

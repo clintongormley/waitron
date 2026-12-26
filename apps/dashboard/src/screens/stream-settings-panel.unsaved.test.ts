@@ -6,6 +6,7 @@ import { LeaveController } from "@waitron/ui";
 import { LiveData } from "@waitron/dashboard-kit";
 import type { DashboardApi } from "../api/client.js";
 import type { StreamBucketBody, StreamSettingsView } from "../api/backup-api.js";
+import { deferred } from "../testing/backup-settings-evidence-fixture.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import "./stream-settings-panel.js";
@@ -51,15 +52,6 @@ const on: StreamSettingsView = {
   recoveryKeySet: true,
   keyFingerprint: "abcd1234",
 };
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (error: unknown) => void;
-  const promise = new Promise<T>((yes, no) => {
-    resolve = yes;
-    reject = no;
-  });
-  return { promise, resolve, reject };
-}
 async function mount(
   settings = on,
   overrides: Partial<DashboardApi> = {},
