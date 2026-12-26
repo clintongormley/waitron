@@ -58,7 +58,7 @@ En un local nou, **Queixa**, **Invitació** i **Descompte general** comencen en 
 
 ## Pausa les comandes per recollir {#counter-pause-online}
 
-Al taulell que accepta comandes per recollir, **⋮** apareix a dalt a la dreta de la llista. Si la cuina necessita temps per posar-se al dia, obre’l i tria 15 minuts, 30 minuts, 1 hora o **Fins que les torni a activar**. Les comandes ja rebudes continuen en curs. Els clients de les taules poden continuar demanant des del mòbil. Per tornar a acceptar comandes per recollir en qualsevol moment, obre **⋮** i tria **Reprèn les comandes per recollir**.
+Al taulell que accepta comandes en línia per recollir, **⋮** apareix a dalt a la dreta de la llista. Si la cuina necessita temps per posar-se al dia, obre’l i tria 15 minuts, 30 minuts, 1 hora o **Fins que les torni a activar**. Les comandes ja rebudes continuen en curs. Els clients de les taules poden continuar demanant des del mòbil. Per tornar a acceptar comandes per recollir en qualsevol moment, obre **⋮** i tria **Reprèn les comandes per recollir**.
 
 ## Reparteix un compte del Taulell {#counter-part-payments}
 

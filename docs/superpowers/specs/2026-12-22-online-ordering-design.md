@@ -151,6 +151,9 @@ seat.
   taken carry on.
 - A slip for the bag prints when the order goes to the kitchen, at the counter's receipt printer: number, name, time, dishes.
 
+**26 December 2026 · A2453.** The owner chose “Only collection”. The counter now says **Pause collection orders**
+and **Resume collection orders**. Guests at tables can still order from their phones during a pause.
+
 **The sale**
 
 - The receipt is issued when the money is confirmed, as at a paid-first counter, and emailed at once. Dining is

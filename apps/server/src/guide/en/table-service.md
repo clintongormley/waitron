@@ -58,7 +58,7 @@ At a new venue, **Complaint**, **On the house** and **General discount** start o
 
 ## Pause collection orders {#counter-pause-online}
 
-On the counter that takes collection orders, **⋮** shows at the top right of its list. If the kitchen needs time to catch up, open it and choose 15 minutes, 30 minutes, 1 hour or **Until I turn it back on**. Orders already placed carry on. Guests at tables can still order from their phones. To take collection orders again at any time, open **⋮** and choose **Resume collection orders**.
+On the counter that takes online orders for collection, **⋮** shows at the top right of its list. If the kitchen needs time to catch up, open it and choose 15 minutes, 30 minutes, 1 hour or **Until I turn it back on**. Orders already placed carry on. Guests at tables can still order from their phones. To take collection orders again at any time, open **⋮** and choose **Resume collection orders**.
 
 ## Share a Counter bill {#counter-part-payments}
 

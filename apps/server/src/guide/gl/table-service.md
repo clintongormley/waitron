@@ -65,7 +65,7 @@ límite do 50 % por artigo.
 
 ## Pausa os pedidos para recoller {#counter-pause-online}
 
-No mostrador que acepta pedidos para recoller, **⋮** aparece arriba á dereita da lista. Se a cociña necesita tempo para poñerse ao día, ábreo e escolle 15 minutos, 30 minutos, 1 hora ou **Ata que os reactive**. Os pedidos xa recibidos seguen en curso. Os clientes das mesas poden seguir pedindo desde o móbil. Para volver aceptar pedidos para recoller en calquera momento, abre **⋮** e escolle **Retoma os pedidos para recoller**.
+No mostrador que acepta pedidos en liña para recoller, **⋮** aparece arriba á dereita da lista. Se a cociña necesita tempo para poñerse ao día, ábreo e escolle 15 minutos, 30 minutos, 1 hora ou **Ata que os reactive**. Os pedidos xa recibidos seguen en curso. Os clientes das mesas poden seguir pedindo desde o móbil. Para volver aceptar pedidos para recoller en calquera momento, abre **⋮** e escolle **Retoma os pedidos para recoller**.
 
 ## Compartir unha conta de Mostrador {#counter-part-payments}
 
