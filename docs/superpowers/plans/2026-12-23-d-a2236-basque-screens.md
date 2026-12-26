@@ -380,6 +380,7 @@ with one second left and the last-seen time on a phone.
     - apps/server/src/i18n/declaration-page.ts
     - apps/server/src/guide-pages.ts
     - apps/server/src/trust-page.test.ts
+    - apps/server/src/handover-gate.test.ts
     - apps/server/src/public-languages.test.ts
     - apps/server/src/connection-bootstrap-page.test.ts
     - apps/print-agent/src/i18n/setup-page.ts

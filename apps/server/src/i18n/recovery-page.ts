@@ -558,7 +558,7 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   "handover.accepted_copy_missing": {
     ...regional(
       "Waitron zerbitzari honek onartu zuen lokalaren kopia jada ez dago bere diskoan.",
-      "Waitronen edo Waitron zerbitzari honen diskoaren akatsa da. Zerbitzari honek ezin du lekukoa hartu kopia hori gabe. Zerbitzari zaharrak erregistroak bidaltzeko ardura utzi du eta geldirik jarraitzen du.",
+      "Waitronen edo Waitron zerbitzari honen diskoaren akatsa da. Zerbitzari honek ezin du lekukoa hartu kopia hori gabe. Aurreko Waitron zerbitzariak erregistroak bidaltzeko ardura utzi du eta geldirik jarraitzen du.",
       "A copia do local que este servidor aceptou xa non está no disco.",
       "Hai un fallo en Waitron ou no disco deste servidor. Sen a copia, o servidor non pode tomar o relevo. O servidor anterior renunciou a enviar rexistros á Axencia Tributaria e segue detido.",
       "La còpia del local que el servidor va acceptar ja no és al disc.",
@@ -578,7 +578,7 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   "handover.copy_mismatch": {
     ...regional(
       "Waitron zerbitzari honek onartu zuen lokalaren kopia aldatu egin da diskoan.",
-      "Waitronen edo Waitron zerbitzari honen diskoaren akatsa da. Zerbitzari honek ez du kopia bere lekuan jarri eta bere datu-basea ez da aldatu. Zerbitzari zaharrak erregistroak bidaltzeko ardura utzi du eta geldirik jarraitzen du.",
+      "Waitronen edo Waitron zerbitzari honen diskoaren akatsa da. Zerbitzari honek ez du kopia bere lekuan jarri eta bere datu-basea ez da aldatu. Aurreko Waitron zerbitzariak erregistroak bidaltzeko ardura utzi du eta geldirik jarraitzen du.",
       "A copia do local que este servidor aceptou cambiou no disco.",
       "Hai un fallo en Waitron ou no disco deste servidor. O servidor non colocou a copia no seu sitio e a súa base de datos segue intacta. O servidor anterior renunciou a enviar rexistros á Axencia Tributaria e segue detido.",
       "La còpia del local que el servidor va acceptar ha canviat al disc.",
@@ -597,8 +597,8 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   },
   "handover.preparation_state_unusable": {
     ...regional(
-      "Waitron zerbitzari honek ezin ditu zerbitzari zaharraren aukerak gorde eta ez du lekukoa hartu.",
-      "Waitronen edo Waitron zerbitzari honen diskoaren akatsa da. Moduluak prestatzeko fitxategia ezin da irakurri edo beteegia dago. Aukera horiek gabe, zerbitzari honek zerbitzari zaharrak erabilitako izen bat errepika lezake. Zerbitzari zaharrak erregistroak bidaltzeko ardura utzi du eta geldirik jarraitzen du.",
+      "Waitron zerbitzari honek ezin ditu aurreko Waitron zerbitzariaren aukerak gorde eta ez du lekukoa hartu.",
+      "Waitronen edo Waitron zerbitzari honen diskoaren akatsa da. Moduluak prestatzeko fitxategia ezin da irakurri edo beteegia dago. Aukera horiek gabe, zerbitzari honek aurreko Waitron zerbitzariak erabilitako izen bat errepika lezake. Aurreko Waitron zerbitzariak erregistroak bidaltzeko ardura utzi du eta geldirik jarraitzen du.",
       "Este servidor non pode rexistrar as seleccións do servidor anterior, polo que non tomou o relevo.",
       "Hai un fallo en Waitron ou no disco deste servidor. O ficheiro de preparación de módulos non se pode ler ou está demasiado cheo. Sen esas seleccións, o servidor podería reutilizar un nome que xa usou o anterior. O servidor anterior renunciou a enviar rexistros á Axencia Tributaria e segue detido.",
       "El servidor no pot registrar les opcions del servidor anterior i no ha agafat el relleu.",
@@ -619,7 +619,7 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   "handover.placement_failed": {
     ...regional(
       "Waitron zerbitzari honek ezin izan du onartutako lokalaren kopia bere lekuan jarri.",
-      "Waitronen edo Waitron zerbitzari honen diskoaren akatsa da. Kopia gorde da. Zerbitzari zaharrak erregistroak bidaltzeko ardura utzi du eta geldirik jarraitzen du.",
+      "Waitronen edo Waitron zerbitzari honen diskoaren akatsa da. Kopia gorde da. Aurreko Waitron zerbitzariak erregistroak bidaltzeko ardura utzi du eta geldirik jarraitzen du.",
       "Este servidor non puido colocar no seu sitio a copia do local que aceptou.",
       "Hai un fallo en Waitron ou no disco deste servidor. Consérvase a copia. O servidor anterior renunciou a enviar rexistros á Axencia Tributaria e segue detido.",
       "El servidor no ha pogut col·locar la còpia del local que va acceptar.",
@@ -639,7 +639,7 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   "handover.placement_no_room": {
     ...regional(
       "Waitron zerbitzari honen diskoan ez dago lekurik onartutako lokalaren kopiarako.",
-      "Lokalaren beste kopia oso baterako lekua behar da. Beheko xehetasunetan ageri da zenbat byte behar diren. Waitronek ezin du bere kabuz leku gehiago egin. Kopia gorde da. Waitron zerbitzari zaharrak erregistroak bidaltzeko ardura utzi du eta geldirik jarraitzen du.",
+      "Lokalaren beste kopia oso baterako lekua behar da. Beheko xehetasunetan ageri da zenbat byte behar diren. Waitronek ezin du bere kabuz leku gehiago egin. Kopia gorde da. Aurreko Waitron zerbitzariak erregistroak bidaltzeko ardura utzi du eta geldirik jarraitzen du.",
       "Non hai espazo no disco deste servidor para a copia do local que aceptou.",
       "Cómpre espazo para outra copia completa do local. Os detalles de abaixo indican cantos bytes fan falta. Waitron non pode liberar máis espazo por si só. Consérvase a copia. O servidor anterior renunciou a enviar rexistros á Axencia Tributaria e segue detido.",
       "Al disc del servidor no hi ha espai per a la còpia del local que va acceptar.",
