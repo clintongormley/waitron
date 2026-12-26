@@ -7,6 +7,7 @@ import type {
   TableCodesDevice,
   TableCodesLimits,
   TableCodesPayment,
+  TableCodesPrinter,
   TableCodesSettings,
   TableOrderingMode,
 } from "@waitron/dashboard-kit";
@@ -146,7 +147,8 @@ export type TableCodeSheet =
   | {
       origin: string;
       venueName: string;
-      language: string;
+      /** The words under each code. */
+      note: string;
       tables: { id: string; label: string; code: string }[];
     };
 
@@ -311,6 +313,21 @@ export class VenueServiceApi {
 
   tableCodeSheet(id: string): Promise<TableCodeSheet> {
     return this.request("/management-api/zones/" + encodeURIComponent(id) + "/table-codes", "POST");
+  }
+
+  tableCodePrinters(): Promise<TableCodesPrinter[]> {
+    return this.request("/management-api/table-codes/printers", "GET", undefined, {
+      passive: true,
+    });
+  }
+
+  async printTableCodesOn(printerId: string, tables: readonly string[]): Promise<number> {
+    const { queued } = await this.request<{ queued: number }>(
+      "/management-api/table-codes/print",
+      "POST",
+      { printerId, tables },
+    );
+    return queued;
   }
 
   replaceTableCodes(tables: readonly string[]): Promise<void> {

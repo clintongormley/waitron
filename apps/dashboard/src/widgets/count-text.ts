@@ -25,6 +25,7 @@ export function countOf(
     | "appearance.text_size_count"
     | "overview.overdue_count"
     | "table_codes.print_count"
+    | "table_codes.queued_count"
     | "table_codes.replace_count",
   count: number,
 ): string {

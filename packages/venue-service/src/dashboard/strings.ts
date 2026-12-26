@@ -10,7 +10,6 @@ export const CHANGES_LABELS = {
 
 const en = {
   "table_codes.ordering_active": "Guests can order from their phones in this zone.",
-  "table_codes.order": "Order from your phone",
   "calendar.selection": "Selected days",
   "calendar.selection_count": "{count} days selected",
   "calendar.selection_count_one": "1 day selected",
@@ -1066,7 +1065,6 @@ const en = {
 
 const es: Record<keyof typeof en, string> = {
   "table_codes.ordering_active": "En esta zona los clientes pueden pedir desde el móvil.",
-  "table_codes.order": "Pide desde tu móvil",
   "calendar.selection": "Días seleccionados",
   "calendar.selection_count": "{count} días seleccionados",
   "calendar.selection_count_one": "1 día seleccionado",
@@ -2155,7 +2153,6 @@ const es: Record<keyof typeof en, string> = {
 
 const ca = {
   "table_codes.ordering_active": "En aquesta zona els clients poden demanar des del mòbil.",
-  "table_codes.order": "Demana des del mòbil",
   "floor_plans.default_period_name": "«{period}»",
   "venue.delete_zone_heading": "Vols eliminar {name}?",
   "venue.delete_department_heading": "Vols eliminar {name}?",
@@ -3235,7 +3232,6 @@ const ca = {
 
 const valencian = {
   "table_codes.ordering_active": "En esta zona els clients poden demanar des del mòbil.",
-  "table_codes.order": "Demana des del mòbil",
   "venue.readiness.date_shared": "{otherLink} i {nameLink} coincidixen el {date}. S’aplica {name}.",
   "venue.delete_counter_empty":
     "El Taulell es queda sense zona predeterminada. Cap de les zones restants la substituïx.",
@@ -3581,7 +3577,6 @@ const valencian = {
 
 const gl = {
   "table_codes.ordering_active": "Nesta zona os clientes poden pedir desde o móbil.",
-  "table_codes.order": "Pide desde o móbil",
   "opening.title": "Horario de apertura",
   "opening.all_departments": "Todos os departamentos",
   "opening.show_all": "Amosa todo",
