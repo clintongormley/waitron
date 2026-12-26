@@ -2629,11 +2629,11 @@ describe("portable printers", () => {
   it("names the device holding a portable printer and who is signed in on it", async () => {
     const app = mountApp();
     const id = await addPrinter(app, { host: "10.0.0.63", portable: true });
-    const deviceId = await seedHolder("Ana's handheld");
+    const deviceId = await seedHolder("Ann's handheld");
     await holdPrinterForTest(suite.db, id, deviceId);
     expect((await listed(app, id)).holder).toEqual({
       deviceId,
-      deviceName: "Ana's handheld",
+      deviceName: "Ann's handheld",
       personName: null,
     });
   });

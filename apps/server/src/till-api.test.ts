@@ -809,8 +809,8 @@ async function park(
 
 describe("/api/working-orders (session-guarded park & retrieve)", () => {
   it.each([
-    ["stale", "working_order.out_of_date", 409, "Ana"],
-    ["closed", "working_order.not_open", 409, "Ana"],
+    ["stale", "working_order.out_of_date", 409, "Ann"],
+    ["closed", "working_order.not_open", 409, "Ann"],
     // A rename goes through while paying; one that changes nothing is still refused.
     ["paying", "order.payment_in_flight", 409, "Table 7"],
   ])(
@@ -858,14 +858,14 @@ describe("/api/working-orders (session-guarded park & retrieve)", () => {
     const response = await app.request(`/api/working-orders/${id}/label`, {
       method: "PUT",
       headers: { "content-type": "application/json", cookie },
-      body: JSON.stringify({ label: "Ana", revision: 0 }),
+      body: JSON.stringify({ label: "Ann", revision: 0 }),
     });
     expect(response.status, await response.clone().text()).toBe(200);
     expect(await response.json()).toEqual({ revision: 1 });
     expect(
       (await suite.db.execute(sql`select label, revision from working_orders where id = ${id}`))
         .rows,
-    ).toEqual([{ label: "Ana", revision: 1 }]);
+    ).toEqual([{ label: "Ann", revision: 1 }]);
     expect(suite.db.all(sql`select state from bill_payments where id = ${paymentId}`)).toEqual([
       { state: "pending" },
     ]);
@@ -893,7 +893,7 @@ describe("/api/working-orders (session-guarded park & retrieve)", () => {
     const storedLines = await suite.db.execute(
       sql`select * from working_order_lines where working_order_id = ${id} order by line_no`,
     );
-    const renamed = await save({ label: "Ana", revision: 0 });
+    const renamed = await save({ label: "Ann", revision: 0 });
     expect(renamed.status).toBe(200);
     expect(await renamed.json()).toEqual({ revision: 1 });
     const after = await (
@@ -901,8 +901,8 @@ describe("/api/working-orders (session-guarded park & retrieve)", () => {
     ).json();
     expect(after).toEqual({
       ...before,
-      label: "Ana",
-      billName: "Ana",
+      label: "Ann",
+      billName: "Ann",
       revision: 1,
       kitchenNote: { ...before.kitchenNote, ownerRevision: 1 },
     });
@@ -913,7 +913,7 @@ describe("/api/working-orders (session-guarded park & retrieve)", () => {
         )
       ).rows,
     ).toEqual(storedLines.rows);
-    const replay = await save({ label: "Ana", revision: 1 });
+    const replay = await save({ label: "Ann", revision: 1 });
     expect(replay.status).toBe(200);
     expect(await replay.json()).toEqual({ revision: 1 });
     const stale = await save({ label: "Old copy", revision: 0 });

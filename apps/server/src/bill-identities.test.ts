@@ -506,8 +506,8 @@ describe("A803 bill numbers: tables", () => {
   });
 
   it("moving guests onto a seated table gives our bills that table's next numbers, including a paid bill that moves to the surviving party", async () => {
-    const anna = await seat(v, await v.table("S4 ana"));
-    const lewisTable = await v.table("S4 luis");
+    const anna = await seat(v, await v.table("S4 ann"));
+    const lewisTable = await v.table("S4 luke");
     const lewis = await seat(v, lewisTable);
     await order(v, anna.tabId, "Burger", "Red wine bottle");
     await order(v, lewis.tabId, "Water");
@@ -728,10 +728,10 @@ describe("A803 bill list", () => {
   });
 
   it("a bill that arrived shows its new number and is listed after the party's own Bill 1", async () => {
-    const anna = await seat(v, await v.table("L3 ana"));
+    const anna = await seat(v, await v.table("L3 ann"));
     await order(v, anna.tabId, "Water", "Flan");
     const annaSecond = await split(v, anna.partyId, anna.tabId, [1]);
-    const lewis = await seat(v, await v.table("L3 luis"));
+    const lewis = await seat(v, await v.table("L3 luke"));
     await order(v, lewis.tabId, "Water");
     const lewisTable = (await activeTablesOf(v, lewis.partyId))[0]!;
 
@@ -744,10 +744,10 @@ describe("A803 bill list", () => {
   });
 
   it("the floor lists unsent orders in number order", async () => {
-    const anna = await seat(v, await v.table("L4 ana"));
+    const anna = await seat(v, await v.table("L4 ann"));
     await order(v, anna.tabId, "Water", "Flan");
     const annaSecond = await split(v, anna.partyId, anna.tabId, [1]);
-    const lewis = await seat(v, await v.table("L4 luis"));
+    const lewis = await seat(v, await v.table("L4 luke"));
     await order(v, lewis.tabId, "Water");
     const lewisTable = (await activeTablesOf(v, lewis.partyId))[0]!;
     await moveTo(annaSecond, { tableId: lewisTable });
@@ -969,19 +969,19 @@ describe("A803 rename", () => {
     const seated = await tableWithBills("R1", 2);
     const revision = await revisionOf(v, seated.partyId);
 
-    const answer = await rename(seated.bills[1]!, "  Ana  ", seated.partyId);
+    const answer = await rename(seated.bills[1]!, "  Ann  ", seated.partyId);
 
-    expect(answer).toEqual({ revision: revision + 1, billNumber: 2, billName: "Ana" });
+    expect(answer).toEqual({ revision: revision + 1, billNumber: 2, billName: "Ann" });
     const bills = await inTx(v, (tx) => readPartyBills(tx, seated.partyId));
     expect(bills.map((bill) => [bill.billNumber, bill.billName])).toEqual([
       [1, null],
-      [2, "Ana"],
+      [2, "Ann"],
     ]);
   });
 
   it.each([[""], ["   "], [null]])("the name %j clears it", async (cleared) => {
     const seated = await tableWithBills(`R2 ${randomUUID()}`, 1);
-    await rename(seated.tabId, "Ana", seated.partyId);
+    await rename(seated.tabId, "Ann", seated.partyId);
 
     const answer = await rename(seated.tabId, cleared, seated.partyId);
 
@@ -1002,7 +1002,7 @@ describe("A803 rename", () => {
     );
   });
 
-  it.each([[7], [{ name: "Ana" }]])("a name of %j is refused naming the field", async (name) => {
+  it.each([[7], [{ name: "Ann" }]])("a name of %j is refused naming the field", async (name) => {
     const seated = await tableWithBills(`R4 ${randomUUID()}`, 1);
 
     await refusedRename(
@@ -1012,12 +1012,12 @@ describe("A803 rename", () => {
     );
   });
 
-  it("a name like <b>Ana</b> is stored as typed", async () => {
+  it("a name like <b>Ann</b> is stored as typed", async () => {
     const seated = await tableWithBills("R5", 1);
 
-    await rename(seated.tabId, "<b>Ana</b>", seated.partyId);
+    await rename(seated.tabId, "<b>Ann</b>", seated.partyId);
 
-    expect(await numbersOf(v, seated.partyId)).toEqual([[seated.tabId, 1, "<b>Ana</b>"]]);
+    expect(await numbersOf(v, seated.partyId)).toEqual([[seated.tabId, 1, "<b>Ann</b>"]]);
   });
 
   it("a stale party revision is party.out_of_date with nothing changed", async () => {
@@ -1025,7 +1025,7 @@ describe("A803 rename", () => {
     const stale = (await revisionOf(v, seated.partyId)) - 1;
 
     await refusedRename(
-      () => rename(seated.tabId, "Ana", seated.partyId, { expectedPartyRevision: stale }),
+      () => rename(seated.tabId, "Ann", seated.partyId, { expectedPartyRevision: stale }),
       "party.out_of_date",
       { partyId: seated.partyId },
     );
@@ -1036,7 +1036,7 @@ describe("A803 rename", () => {
     const command = await commandFor(v, seated.partyId);
     await inTx(v, (tx) => mergeBills(tx, v.cfg, seated.bills[0]!, seated.bills[1]!, command));
 
-    await refusedRename(() => rename(seated.bills[1]!, "Ana", seated.partyId), "tab.not_open", {
+    await refusedRename(() => rename(seated.bills[1]!, "Ann", seated.partyId), "tab.not_open", {
       tabId: seated.bills[1],
     });
   });
@@ -1047,7 +1047,7 @@ describe("A803 rename", () => {
     await refusedRename(
       () =>
         inTx(v, async (tx) =>
-          setBillName(tx, orderId, "Ana", {
+          setBillName(tx, orderId, "Ann", {
             operatorId: OPERATOR,
             expectedEdit: await readBillEditState(tx, orderId),
           }),
@@ -1062,14 +1062,14 @@ describe("A803 rename", () => {
     await pay(v, seated.bills[1]!, "2.00");
     expect(await statusOf(v, seated.bills[1]!)).toBe("settled");
 
-    const answer = await rename(seated.bills[1]!, "Ana", seated.partyId);
+    const answer = await rename(seated.bills[1]!, "Ann", seated.partyId);
 
-    expect(answer).toMatchObject({ billNumber: 2, billName: "Ana" });
+    expect(answer).toMatchObject({ billNumber: 2, billName: "Ann" });
   });
 
   it("naming a paid bill after a merge", async () => {
-    const anna = await seat(v, await v.table("R10 ana"));
-    const lewisTable = await v.table("R10 luis");
+    const anna = await seat(v, await v.table("R10 ann"));
+    const lewisTable = await v.table("R10 luke");
     const lewis = await seat(v, lewisTable);
     await order(v, anna.tabId, "Burger", "Red wine bottle");
     await order(v, lewis.tabId, "Water");
@@ -1078,14 +1078,14 @@ describe("A803 rename", () => {
     const options = await tableOptions(anna.partyId, lewis.partyId);
     await inTx(v, (tx) => moveGuests(tx, v.cfg, anna.partyId, lewisTable, options));
     expect(await billRow(v, anna.tabId)).toMatchObject({ partyId: lewis.partyId });
-    await nameParty(v, lewis.partyId, "Luis");
-    await nameParty(v, lewis.partyId, "Luis y Ana");
+    await nameParty(v, lewis.partyId, "Luke");
+    await nameParty(v, lewis.partyId, "Luke and Ann");
     const revision = await revisionOf(v, lewis.partyId);
     expect(revision).not.toBe(await revisionOf(v, anna.partyId));
 
-    const answer = await rename(anna.tabId, "Ana", lewis.partyId);
+    const answer = await rename(anna.tabId, "Ann", lewis.partyId);
 
-    expect(answer).toEqual({ revision: revision + 1, billNumber: 2, billName: "Ana" });
+    expect(answer).toEqual({ revision: revision + 1, billNumber: 2, billName: "Ann" });
     await refusedRename(() => rename(anna.tabId, "Otra", anna.partyId), "party.out_of_date", {
       partyId: anna.partyId,
     });
@@ -1100,7 +1100,7 @@ describe("A803 rename", () => {
     expect(await partyRow(v, first.partyId)).toMatchObject({ state: "closed" });
     expect(await numbersOf(v, first.partyId)).toEqual([[first.tabId, 1, null]]);
 
-    await refusedRename(() => rename(first.tabId, "Ana", first.partyId), "party.not_open", {
+    await refusedRename(() => rename(first.tabId, "Ann", first.partyId), "party.not_open", {
       partyId: first.partyId,
     });
   });
@@ -1109,7 +1109,7 @@ describe("A803 rename", () => {
     const seated = await tableWithBills("R12", 2);
     const before = await renameRows();
 
-    await rename(seated.bills[1]!, "Ana", seated.partyId);
+    await rename(seated.bills[1]!, "Ann", seated.partyId);
 
     const after = await renameRows();
     expect(after.bills).toEqual(before.bills);
@@ -1139,7 +1139,7 @@ describe("A803 rename", () => {
 
     try {
       const before = await renameRows();
-      const failure = await captureError(() => rename(seated.tabId, "Ana", seated.partyId));
+      const failure = await captureError(() => rename(seated.tabId, "Ann", seated.partyId));
       expect(failure).not.toBeInstanceOf(AppError);
       expect((failure as Error).message).toContain(seated.tabId);
       expect(await renameRows()).toEqual(before);

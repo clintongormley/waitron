@@ -478,12 +478,12 @@ describe("PUT /api/parties/:id/name", () => {
   it("names the party, trimmed, and answers its revision and name", async () => {
     const { partyId, revision } = await seat();
     const res = await put(`/api/parties/${partyId}/name`, {
-      name: "  Ana ",
+      name: "  Ann ",
       expectedPartyRevision: revision,
     });
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ revision: revision + 1, name: "Ana" });
-    expect(await partyRow(partyId)).toMatchObject({ name: "Ana", revision: revision + 1 });
+    expect(await res.json()).toEqual({ revision: revision + 1, name: "Ann" });
+    expect(await partyRow(partyId)).toMatchObject({ name: "Ann", revision: revision + 1 });
   });
 
   it("refuses a 41-character name as a bad field, changing nothing", async () => {
@@ -515,7 +515,7 @@ describe("PUT /api/parties/:id/name", () => {
   it("answers 409 party.out_of_date for a stale revision, changing nothing", async () => {
     const { partyId, revision } = await seat();
     const res = await put(`/api/parties/${partyId}/name`, {
-      name: "Ana",
+      name: "Ann",
       expectedPartyRevision: revision + 4,
     });
     expect(res.status).toBe(409);
@@ -529,7 +529,7 @@ describe("PUT /api/parties/:id/name", () => {
     "refuses the revision %j as a bad field, changing nothing",
     async (expectedPartyRevision) => {
       const { partyId, revision } = await seat();
-      const res = await put(`/api/parties/${partyId}/name`, { name: "Ana", expectedPartyRevision });
+      const res = await put(`/api/parties/${partyId}/name`, { name: "Ann", expectedPartyRevision });
       expect(res.status).toBe(400);
       expect(await res.json()).toMatchObject({
         error: { code: "management.request_invalid", params: { field: "expectedPartyRevision" } },
@@ -540,7 +540,7 @@ describe("PUT /api/parties/:id/name", () => {
 
   it("answers 409 party.not_open for a malformed or unknown party", async () => {
     for (const id of ["not-a-uuid", randomUUID()]) {
-      const res = await put(`/api/parties/${id}/name`, { name: "Ana", expectedPartyRevision: 0 });
+      const res = await put(`/api/parties/${id}/name`, { name: "Ann", expectedPartyRevision: 0 });
       expect(res.status).toBe(409);
       expect(await res.json()).toMatchObject({
         error: { code: "party.not_open", params: { partyId: id } },
@@ -552,7 +552,7 @@ describe("PUT /api/parties/:id/name", () => {
     const { partyId, revision } = await seat();
     const res = await put(
       `/api/parties/${partyId}/name`,
-      { name: "Ana", expectedPartyRevision: revision },
+      { name: "Ann", expectedPartyRevision: revision },
       false,
     );
     expect(res.status).toBe(401);

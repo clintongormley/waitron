@@ -134,8 +134,7 @@ are the audit's, taken on `a3be14ba4`; re-find them on current `main`.
   customer-facing and kitchen names to its dishes and wine-glass variant, and English category,
   printer, device, location and administrator names. Its legal name and operation description
   remain; it keeps its street address, its es-ES locale, its reasons' Spanish translations, setup's default station
-  "Cocina" and the Spanish ticket and receipt words its es-ES venue prints. The receipt and portions suites keep
-  the customer "Cliente SL".
+  "Cocina" and the Spanish ticket and receipt words its es-ES venue prints.
   The kitchen-ticket renderer suite (`apps/server/src/kitchen-ticket.test.ts`) uses English
   station, table, dish, note and place names; it keeps the Spanish ticket words its es-ES cases
   print, the accented samples its wrapping and character checks read ("Jalapeños
@@ -217,7 +216,7 @@ are the audit's, taken on `a3be14ba4`; re-find them on current `main`.
   shared party venue (`apps/server/src/testing/party-venue.ts`) creates.
   The device-api suite (`apps/server/src/device-api.test.ts`) gives English names to what it
   creates; two of its comments still name the shared helper's default station "Cocina" and one its
-  products (café, agua), names no check in it reads. Review remaining station-alert and party samples. The
+  products (café, agua), names no check in it reads. The
   configuration-transfer suite (`apps/server/src/configuration-transfer.test.ts`) gives English
   names to what it creates; it still reads the default kitchen station setup names "Cocina" for a
   Spanish venue (`packages/provisioning/src/starter-content.ts`), and keeps its accented product key, official holiday
@@ -417,7 +416,7 @@ also qualifies the historical operation-description references in this section.
   Account-invitation and box-alert-email duty staff samples use Anna; so do the two-role invitation
   and personal-data README literal-replacement examples.
   Local former-number station and today-name counter-group samples use English.
-  The floor name comparison cases keep accented names. The Ana party name remains.
+  The floor name comparison cases keep accented names.
   Other local and shared staff-name samples still need triage; preserve deliberate name and locale cases.
   Logger personal-name samples use English names, except the deliberate accented `Àngel` cases
   and short-email `ana@bo.es` sample;

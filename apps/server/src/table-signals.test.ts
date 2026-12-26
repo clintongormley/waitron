@@ -1332,12 +1332,12 @@ describe("a ready dish a cook puts back to Preparing", () => {
 });
 
 describe("the counter's tab list", () => {
-  it("shows a counter tab without a table, labelled Ana, with its ready and long-wait signals", async () => {
+  it("shows a counter tab without a table, labelled Ann, with its ready and long-wait signals", async () => {
     const v = await setupPartyVenue(suite.db);
     const bar = await withBar(v);
     const table5 = await v.table("Table 5");
     const { partyId, tabId } = await seat(v, table5);
-    await nameParty(v, partyId, "Ana");
+    await nameParty(v, partyId, "Ann");
     await order(v, tabId, "Burger", BEER);
     const counterBill = await split(v, partyId, tabId, [2]);
     const moving = { ...(await commandFor(v, partyId)), partyId };
@@ -1375,7 +1375,7 @@ describe("the counter's tab list", () => {
     const listed = await listHeldOrders({ db: v.db });
     const counterTab = listed.find((row) => row.id === counterBill)!;
 
-    expect(counterTab).toMatchObject({ label: "Ana", partyId: null });
+    expect(counterTab).toMatchObject({ label: "Ann", partyId: null });
     expect(counterTab).not.toHaveProperty("preparationTiming");
     expect(counterTab.signals).toEqual([
       {

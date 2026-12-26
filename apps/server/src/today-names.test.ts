@@ -334,13 +334,13 @@ describe("a group renamed for today, on its bills and receipts", () => {
     expect(await receiptLabel(guests.tabId)).toBe(name);
   });
 
-  it("the receipt of a party named Ana reads Ana · the group's name", async () => {
+  it("the receipt of a party named Ann reads Ann · the group's name", async () => {
     const { table, guests } = await seatedGroup();
     const name = suffixed(GROUP_NAME);
     await rename(table.c4!, name);
-    await nameParty(v, guests.partyId, "Ana");
+    await nameParty(v, guests.partyId, "Ann");
 
-    expect(await receiptLabel(guests.tabId)).toBe(`Ana · ${name}`);
+    expect(await receiptLabel(guests.tabId)).toBe(`Ann · ${name}`);
   });
 
   it("a bill paid under the name keeps it on its receipt when the group is renamed again", async () => {

@@ -5,13 +5,13 @@ describe("current order labels", () => {
   it("names each table group and typed name once, in the order staff read them", () => {
     const place = {
       names: ["Terrace 4", "Terrace 5", "Terrace 4"],
-      partyName: "Ana",
-      billName: "Ana",
+      partyName: "Ann",
+      billName: "Ann",
       counter: false,
     };
-    expect(currentOrderLabel(place, "Former table")).toBe("Terrace 4, Terrace 5 · Ana");
+    expect(currentOrderLabel(place, "Former table")).toBe("Terrace 4, Terrace 5 · Ann");
     expect(refusalOrderName(12, { ...place, billName: "Riley" })).toBe(
-      "#12 · Terrace 4, Terrace 5 · Ana · Riley",
+      "#12 · Terrace 4, Terrace 5 · Ann · Riley",
     );
   });
 
@@ -22,12 +22,12 @@ describe("current order labels", () => {
   });
 
   it("keeps the saved clue for a departed party in payment queues", () => {
-    const place = { names: [], partyName: "Ana", billName: null, counter: false };
+    const place = { names: [], partyName: "Ann", billName: null, counter: false };
     expect(currentOrderLabel(place, "Recorded terrace")).toBe("Recorded terrace");
     expect(currentOrderLabel(place, null)).toBeNull();
-    expect(currentOrderLabel({ ...place, billName: "Ana" }, "Ana · Recorded terrace")).toBe(
-      "Ana · Recorded terrace",
+    expect(currentOrderLabel({ ...place, billName: "Ann" }, "Ann · Recorded terrace")).toBe(
+      "Ann · Recorded terrace",
     );
-    expect(refusalOrderName(12, place)).toBe("#12 · Ana");
+    expect(refusalOrderName(12, place)).toBe("#12 · Ann");
   });
 });
