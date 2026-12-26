@@ -305,10 +305,11 @@ it.each([
   ["takes the box's sum for the order still held", "order", 5, "9.00"],
   ["drops the sum once another order is held at the same revision", "other", 5, undefined],
   ["drops the sum once the order has moved on", "order", 6, undefined],
-])("%s", async (_, id, revision, total) => {
+  ["leaves the sum out when the box cannot be read", "order", 5, undefined, true],
+])("%s", async (_, id, revision, total, fails = false) => {
   const store = new WorkingOrderStore();
   store.loadFrom("order", [bread], undefined, 5);
-  let answer!: (order: { id: string; revision: number; total: string }) => void;
+  let answer!: (order: object) => void;
   const noteCounter = vi.fn();
   const done = rereadDiscountedTotal({
     store,
@@ -316,7 +317,9 @@ it.each([
     api: () => ({ retrieveWorkingOrder: () => new Promise((resolve) => (answer = resolve)) }),
   } as unknown as CounterPlacementOptions);
   store.loadFrom(id, [bread], undefined, revision);
-  answer({ id: "order", revision: 5, total: "9.00" });
+  answer(
+    fails ? Promise.reject(new Error("offline")) : { id: "order", revision: 5, total: "9.00" },
+  );
   await done;
   expect(store.boxTotal?.total).toBe(total);
   expect(noteCounter).toHaveBeenCalledTimes(total === undefined ? 0 : 1);

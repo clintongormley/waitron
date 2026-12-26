@@ -7,6 +7,7 @@ import type { CounterWaitingOrder } from "../api/orders-api.js";
 import type { TillProduct } from "../api/menu-api.js";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { cleanupWidgets, mountWidget, servedMenus } from "../widgets/test-helpers.js";
+import { heldMenu } from "../till-app-discounts.test-helpers.js";
 import type { TillCounterScreen } from "./till-counter-screen.js";
 import "./till-counter-screen.js";
 import { pastEarlyPress, usePressClock } from "../widgets/early-press.test-helpers.js";
@@ -319,6 +320,35 @@ it("keeps a saved discount in the edited Counter total", async () => {
   const tender = root.querySelector("till-tender-pay")!;
   await tender.updateComplete;
   expect(tender.shadowRoot!.querySelector("[data-counter-pay]")).toBeNull();
+});
+
+it("leaves the sums a changed discounted order's payments and phone menu show to the box", async () => {
+  const store = new WorkingOrderStore();
+  store.addProduct(dish, "1");
+  store.markPersisted();
+  store.markSaved(3);
+  store.holdBoxTotal("3.90");
+  const { el } = await mount({
+    store,
+    payRest: "2.90",
+    discounts: {
+      discounts: [{ ...heldMenu, holds: "yes" }],
+      nameOf: () => undefined,
+      removing: null,
+      counter: true,
+    },
+  });
+  const root = el.shadowRoot!;
+  expect(root.querySelector("[data-counter-bill-payments]")).not.toBeNull();
+  store.addProduct({ ...dish, id: "extra" }, "1");
+  await el.updateComplete;
+  expect(root.querySelector("[data-counter-bill-payments]")).toBeNull();
+  el.openOrderMenu();
+  await el.updateComplete;
+  expect(root.querySelector("[data-menu-foot-new]")!.textContent).not.toContain("€");
+  el.overpaidBalance = balanceOf({ total: "3.90", received: "1.00", outstanding: "2.90" });
+  await el.updateComplete;
+  expect(root.querySelectorAll("[data-bill-totals] dd")).toHaveLength(1);
 });
 
 it("offers Pay when the current balance supersedes a held list that said the order was overpaid", async () => {

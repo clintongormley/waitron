@@ -42,7 +42,9 @@ import {
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 import { allergyView } from "../test/allergy-app-fixture.js";
 import { answeredPartyAllergy } from "../test/answered-party-allergy.js";
-import { deferred } from "../test/clock-app.js";
+import { deferred, holdNext } from "../test/clock-app.js";
+import { liveReadFixture } from "../test/live-connection.js";
+import { heldMenu } from "./till-app-discounts.test-helpers.js";
 import { BAR_PRINTER, noPrinter, receiptPrinterEquipment } from "../test/pay-equipment-fixtures.js";
 
 const originalLocale = currentLocale();
@@ -1260,5 +1262,76 @@ describe("the closing buttons and headings at a table that pays before sending",
     );
     expect(words(el)).toEqual(["Pay €20.00", "Send"]);
     expect(headings()).toEqual([expect.stringContaining("Waiting for payment")]);
+  });
+});
+
+describe("while the dishes shown are newer than the bill's total", () => {
+  const payWord = (el: TillApp) =>
+    text(tableOrder(el).shadowRoot!.querySelector('[data-foot="pay"] [data-held-label] > span'));
+
+  /** Another till changes the bill; the read of its dishes is answered, that of its total is held. */
+  async function changedElsewhere(
+    before: Partial<PartyBill>,
+    after: Partial<PartyBill>,
+    failure?: Error,
+  ) {
+    const stream = liveReadFixture();
+    const opened = await openPaid({ bill: before, api: { readLiveEvents: stream.read } });
+    const { el, api, box } = opened;
+    stream.event("ready");
+    await flush(el, 6);
+    const drawn = words(el);
+    const held = holdNext(api.getPartyBills, failure);
+    Object.assign(box, { ...after, revision: 1 });
+    stream.event("change", '[{"type":"working_orders"}]');
+    await held.asked;
+    await flush(el, 6);
+    return { ...opened, held, drawn };
+  }
+
+  it("leaves the sum out of Pay and a percentage's Discount row until the total is read", async () => {
+    const at = (sum: string) => ({
+      total: sum,
+      outstanding: sum,
+      hasPayments: false,
+      discounts: [
+        { ...heldMenu, target: { kind: "bill" as const }, holds: "yes" as const, takes: sum },
+      ],
+    });
+    const { el, held, drawn } = await changedElsewhere(at("60.00"), at("65.00"));
+    const off = () =>
+      text(
+        tableOrder(el)
+          .shadowRoot!.querySelector("[data-bill-discounts] till-bill-discount-row")!
+          .shadowRoot!.querySelector("[data-discount-amount]"),
+      );
+    expect(drawn).toContain("Pay €60.00");
+    expect([payWord(el), off()]).toEqual(["Pay", ""]);
+    held.release();
+    await expect.poll(() => words(el)).toContain("Pay €65.00");
+    expect(off()).toBe("−\u2060€65.00");
+  });
+
+  it("offers Pay, not the ways to close, on a bill another till's dish makes owe, its total unread", async () => {
+    const owes = { total: "125.00", outstanding: "5.00" };
+    const { el, held, drawn } = await changedElsewhere({}, owes, new Error("offline"));
+    expect(drawn).toEqual(["Print receipt", "Email receipt"]);
+    held.release();
+    await flush(el, 6);
+    expect(foot(el).map(({ dataset }) => dataset.foot)).toEqual(["pay", "send"]);
+    expect(payWord(el)).toBe("Pay");
+  });
+
+  it("keeps the ways to close, greyed, while this till's own change is read back, but offers Send for a new dish", async () => {
+    const { el, api } = await openPaid({ bill: { ...free, ...acme } });
+    const held = holdNext(api.getPartyBills);
+    choose(el, "receipt-instead");
+    await held.asked;
+    await flush(el, 6);
+    expect(tableOrder(el).revision).toBe(1);
+    expect([words(el), off(el)]).toEqual([INVOICE_PAIR, [true, true]]);
+    tableOrder(el).draftStore!.addProduct(tea, "1");
+    await expect.poll(() => foot(el).map(({ dataset }) => dataset.foot)).toContain("send");
+    held.release();
   });
 });
