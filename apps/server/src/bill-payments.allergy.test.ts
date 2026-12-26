@@ -6,6 +6,14 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { insertTabRound, priceTabRound } from "./working-order-open.js";
 import { createTable } from "./testing/live-table.js";
+import { COMP_BILL_REASON, reasonIdOf, cancelLine } from "./testing/cancel-line.js";
+import { holdDiscount } from "./testing/bill-discounts.js";
+import { partyBillEditsForTest } from "./testing/table-action-fixture.js";
+import { readBillEditState } from "./bill-editing.js";
+import { startGroup } from "./order-group-records.js";
+import { offerProducts } from "./testing/zone-offers.js";
+import { seedBillSetMenu, setMenuOnFullMenu } from "./testing/set-menu-bill-fixture.js";
+import { unsentDishLines } from "./working-order-kitchen-fire.js";
 import {
   inTx,
   paymentRows,
@@ -23,7 +31,7 @@ useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
   timeoutMs: 60_000,
   setup: async (db) => {
-    venue = await provisionBillVenue(db);
+    venue = await provisionBillVenue(db, { printReceipts: true });
   },
 });
 
@@ -38,8 +46,10 @@ async function unanswered() {
   const seat = await post(`/api/tables/${tableId}/seat`, {});
   expect(seat.status).toBe(200);
   return {
+    tableId,
     partyId: seat.json.partyId as string,
     tabId: seat.json.tabId as string,
+    revision: seat.json.revision as number,
   };
 }
 
@@ -154,4 +164,99 @@ it("takes the refused share once after an answer and sends only at full payment"
       { sent_at: expect.anything() },
       { sent_at: expect.anything() },
     ]);
+  }));
+
+it.each(["free", "printed", "joined"])("checks an unanswered %s bill before settlement", (kind) =>
+  withTablePayFirst(venue, async () => {
+    const { partyId, tabId, revision } = await unanswered();
+    await addRound(tabId);
+    if (kind === "free")
+      await inTx(venue, async (tx) =>
+        holdDiscount(
+          tx,
+          {
+            staffId: venue.operatorId,
+            reasonId: { complaint: await reasonIdOf(tx, COMP_BILL_REASON) },
+          },
+          { workingOrderId: tabId, percentBp: 10_000 },
+        ),
+      );
+    if (kind === "printed") {
+      const printed = await post(`/api/parties/${partyId}/end-meal`, {
+        billId: tabId,
+        expectedPartyRevision: revision,
+        expectedEdits: [await inTx(venue, (tx) => readBillEditState(tx, tabId))],
+        printAnyway: true,
+        submissionId: randomUUID(),
+      });
+      expect(printed.status, JSON.stringify(printed.json)).toBe(200);
+    }
+    if (kind === "joined") {
+      const other = await unanswered();
+      const joined = await post(`/api/parties/${partyId}/join`, {
+        tableId: other.tableId,
+        expectedEdits: await inTx(venue, (tx) =>
+          partyBillEditsForTest(tx, [partyId, other.partyId]),
+        ),
+        expectedPartyRevision: revision,
+        otherPartyId: other.partyId,
+        expectedOtherPartyRevision: other.revision,
+      });
+      expect(joined.status, JSON.stringify(joined.json)).toBe(200);
+    }
+    expect(
+      await post(`/api/working-orders/${tabId}/payments`, cash(kind === "free" ? "0.00" : "28.00")),
+    ).toMatchObject({
+      status: 409,
+      json: { code: "allergy.unanswered", params: { partyId } },
+    });
+    expect(await paymentRows(venue, tabId)).toEqual([]);
+  }),
+);
+
+it.each(["sent", "cancelled"])(
+  "settles without asking when the remaining unsent dishes are %s",
+  (kind) =>
+    withTablePayFirst(venue, async () => {
+      const { tabId } = await unanswered();
+      await addRound(tabId);
+      venue.db.run(
+        sql`update working_order_lines set sent_at = '2026-01-01T00:00:00.000Z' where working_order_id = ${tabId} and (line_no = 1 or ${kind} = 'sent')`,
+      );
+      if (kind === "cancelled") {
+        await inTx(venue, async (tx) => {
+          await cancelLine(tx, venue.cfg, tabId, 2);
+        });
+      }
+      expect(
+        await post(
+          `/api/working-orders/${tabId}/payments`,
+          cash(kind === "sent" ? "28.00" : "10.00"),
+        ),
+      ).toMatchObject({
+        status: 200,
+        json: { balance: { status: "settled" } },
+      });
+    }),
+);
+
+it("leaves held dishes and the set menu heading out of the payment send", () =>
+  withTablePayFirst(venue, async () => {
+    const { tabId, partyId } = await unanswered();
+    await addRound(tabId);
+    await inTx(venue, async (tx) => {
+      const group = await startGroup(tx, partyId, "hold", venue.operatorId, "next_course");
+      tx.run(
+        sql`update working_order_lines set group_id = ${group} where working_order_id = ${tabId}`,
+      );
+      const { menuId } = await offerProducts(tx);
+      const [rice] = tx.all<{ id: string }>(sql`select id from products where name='Seafood rice'`);
+      const menu = await setMenuOnFullMenu(tx, menuId, rice!.id);
+      const header = await seedBillSetMenu(tx, tabId, menu, 3);
+      tx.run(
+        sql`update working_order_lines set sent_at = null, served_at = null, served_quantity = 0 where id = ${header}`,
+      );
+      expect(await unsentDishLines(tx, tabId)).toHaveLength(3);
+      expect(await unsentDishLines(tx, tabId, "payment")).toEqual([]);
+    });
   }));
