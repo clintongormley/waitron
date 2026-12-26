@@ -49,10 +49,10 @@ const otherCustom = {
 };
 
 describe("openingDestinations", () => {
-  it("opens a fresh box with the folder on, empty, and no bucket", () => {
+  it("opens a fresh box with the folder on, a folder suggested, and no bucket", () => {
     expect(openingDestinations(status([]))).toEqual({
       folderOn: true,
-      folder: "",
+      folder: "/var/lib/waitron/backups",
       bucket: "none",
       custom: EMPTY_CUSTOM,
     });

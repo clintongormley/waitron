@@ -417,7 +417,6 @@ describe("backup-screen", () => {
     const invalidate = vi.spyOn(api.liveData, "invalidate");
     const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", { api });
     await flush(el);
-    expect((q(el, "[data-test=apply]") as HTMLElement & { disabled: boolean }).disabled).toBe(true);
     setInput(el, "[data-test=destination]", "/mnt/usb/waitron");
     await el.updateComplete;
     q(el, "[data-test=apply]")!.click();
@@ -589,11 +588,6 @@ describe("backup-screen", () => {
     const api = stubApi({}, rotatedEnabled);
     const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", { api });
     await flush(el);
-    // The configure form is not shown outright on an enabled box; an edit affordance is.
-    expect(q(el, "[data-test=destination]")).toBeNull();
-    q(el, "[data-test=edit-settings]")!.click();
-    await flush(el);
-    // Editing prefills the destination.
     expect((q(el, "[data-test=destination]") as HTMLElement & { value: string }).value).toBe(
       "/mnt/usb/waitron",
     );
@@ -826,7 +820,7 @@ describe("the status watcher's read alerts", () => {
         t("backup.status_load_error"),
       ),
     );
-    expect(q(el, "[data-test=edit-settings]")).not.toBeNull();
+    expect(q(el, "[data-test=save-settings]")).not.toBeNull();
     q(el, "[data-first-read-retry]")!.click();
     await vi.waitFor(() => expect(q(el, "[data-first-read-failed]")).toBeNull());
   });
@@ -923,17 +917,9 @@ describe("the status watcher's read alerts", () => {
     expect(alertText(el)?.trim()).toBe(readStateCopy(currentLocale()).unreachable);
   });
 
-  async function enterEditAfterAFailedRead(api: DashboardApi): Promise<BackupScreen> {
-    const el = await mountThenFailARead(api);
-    q(el, "[data-test=edit-settings]")!.click();
-    await vi.waitFor(() => expect(q(el, "[data-test=save-settings]")).not.toBeNull());
-    expect(alertText(el)?.trim()).toBe(readStateCopy(currentLocale()).unreachable);
-    return el;
-  }
-
   it("clears the failed-read alert when Save settings starts", async () => {
     const api = stubApi({ applyBackup: vi.fn().mockReturnValue(new Promise(() => {})) }, ENABLED);
-    const el = await enterEditAfterAFailedRead(api);
+    const el = await mountThenFailARead(api);
     await editDestination(el);
 
     q(el, "[data-test=save-settings]")!.click();
@@ -944,7 +930,7 @@ describe("the status watcher's read alerts", () => {
 
   it("raises the failed-read alert again when a read after Save settings fails", async () => {
     const api = stubApi({}, ENABLED);
-    const el = await enterEditAfterAFailedRead(api);
+    const el = await mountThenFailARead(api);
     const readsBeforeSave = vi.mocked(api.getBackupStatus).mock.calls.length;
     await editDestination(el);
 
@@ -958,9 +944,10 @@ describe("the status watcher's read alerts", () => {
     expect(alertText(el)?.trim()).toBe(readStateCopy(currentLocale()).unreachable);
   });
 
-  it("keeps the failed-read alert through Edit and Cancel edit", async () => {
+  it("keeps the failed-read alert through an edit and Cancel", async () => {
     const api = stubApi({}, ENABLED);
-    const el = await enterEditAfterAFailedRead(api);
+    const el = await mountThenFailARead(api);
+    await editDestination(el);
 
     q(el, "[data-test=cancel-edit]")!.click();
     await el.updateComplete;
@@ -981,9 +968,6 @@ describe("backup-screen failures and edit-mode prefill", () => {
   async function enterEdit(status: BackupStatusView) {
     const api = stubApi({}, status);
     const el = await mountLoaded(api);
-    await vi.waitFor(() => expect(q(el, "[data-test=edit-settings]")).not.toBeNull());
-    q(el, "[data-test=edit-settings]")!.click();
-    await vi.waitFor(() => expect(q(el, "[data-test=save-settings]")).not.toBeNull());
     return { el, api };
   }
 
@@ -1120,7 +1104,7 @@ describe("backup-screen failures and edit-mode prefill", () => {
     await vi.waitFor(() =>
       expect(archiveAlertText(el)).toBe(codeMessage("backup.recovery_key_missing")),
     );
-    expect(q(el, "[data-test=edit-title]")).not.toBeNull();
+    expect(q(el, "[data-test=save-settings]")).not.toBeNull();
   });
 
   it("keeps the edit form open with a localized alert when saving settings is rejected", async () => {
@@ -1131,7 +1115,7 @@ describe("backup-screen failures and edit-mode prefill", () => {
     q(el, "[data-test=save-settings]")!.click();
 
     await vi.waitFor(() => expect(archiveAlertText(el)).toBe(codeMessage("connection.failed")));
-    expect(q(el, "[data-test=edit-title]")).not.toBeNull();
+    expect(q(el, "[data-test=save-settings]")).not.toBeNull();
   });
 
   it("does not save settings while the destination is blank", async () => {
@@ -1147,7 +1131,7 @@ describe("backup-screen failures and edit-mode prefill", () => {
     expect(q(el, "[data-test=save-settings]")!.hasAttribute("disabled")).toBe(true);
   });
 
-  it("cancels edit mode back to the status view, clearing the banner", async () => {
+  it("Cancel after a refused save puts the saved folder back and clears the refusal", async () => {
     const { el, api } = await enterEdit(ENABLED);
     vi.mocked(api.applyBackup).mockRejectedValueOnce({ code: "connection.failed" });
     await editDestination(el);
@@ -1157,11 +1141,9 @@ describe("backup-screen failures and edit-mode prefill", () => {
     q(el, "[data-test=cancel-edit]")!.click();
     await el.updateComplete;
 
-    expect(q(el, "[data-test=edit-title]")).toBeNull();
-    expect(q(el, "[data-test=edit-settings]")).not.toBeNull();
+    expect((q(el, "[data-test=destination]") as WtInput).value).toBe("/mnt/usb/waitron");
+    expect(archiveAlertText(el)).toBeUndefined();
     expect(alertText(el)).toBeUndefined();
-    q(el, "[data-test=edit-settings]")!.click();
-    await vi.waitFor(() => expect(q(el, "[data-test=save-settings]")).not.toBeNull());
     await editDestination(el);
     q(el, "[data-test=save-settings]")!.click();
     await vi.waitFor(() => expect(api.applyBackup).toHaveBeenCalledTimes(2));
@@ -1368,8 +1350,6 @@ describe("backup-screen retention boxes", () => {
     const api = stubApi({}, ENABLED);
     const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", { api });
     await flush(el);
-    q(el, "[data-test=edit-settings]")!.click();
-    await flush(el);
     setInput(el, "[data-test=retain-days]", "");
     await el.updateComplete;
 
@@ -1395,8 +1375,6 @@ describe("backup-screen retention boxes", () => {
     );
     const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", { api });
     await flush(el);
-    q(el, "[data-test=edit-settings]")!.click();
-    await flush(el);
     await editDestination(el);
     q(el, "[data-test=save-settings]")!.click();
     await flush(el);
@@ -1404,8 +1382,6 @@ describe("backup-screen retention boxes", () => {
 
     q(el, "[data-test=cancel-edit]")!.click();
     await el.updateComplete;
-    q(el, "[data-test=edit-settings]")!.click();
-    await flush(el);
 
     expect(boxError(el, "days")).toBeNull();
     expect(await bottomOf(el, "settings-actions")).toBeNull();
@@ -1456,8 +1432,6 @@ describe("backup-screen retention boxes", () => {
     );
     const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", { api });
     await flush(el);
-    q(el, "[data-test=edit-settings]")!.click();
-    await flush(el);
     await editDestination(el);
 
     q(el, "[data-test=save-settings]")!.click();
@@ -1491,8 +1465,6 @@ describe("backup-screen retention boxes", () => {
   it("a whole number written as 7.0 or 1e2 is sent as 7 and 100 from the settings editor", async () => {
     const api = stubApi({}, ENABLED);
     const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", { api });
-    await flush(el);
-    q(el, "[data-test=edit-settings]")!.click();
     await flush(el);
     setInput(el, "[data-test=retain-count]", "7.0");
     setInput(el, "[data-test=retain-days]", "1e2");
@@ -1654,6 +1626,8 @@ describe("A1089 unreadable archive settings choices", () => {
           codeMessage("backup.archive_settings_invalid"),
         );
         expect(api.applyBackup).not.toHaveBeenCalled();
+        setInput(el, "[data-test=retain-count]", "7");
+        setInput(el, "[data-test=retain-days]", "30");
         setInput(el, "[data-test=destination]", "/mnt/usb/unavailable");
         await el.updateComplete;
         apply().click();
@@ -2002,29 +1976,23 @@ describe("an archive form's action row in a short scroller", () => {
     {
       form: "turning backups on",
       status: OFF,
-      edit: false,
       first: "[data-test=archive-folder-on]",
       row: "[data-test=apply]",
     },
     {
       form: "editing the settings",
       status: ENABLED,
-      edit: true,
-      first: "[data-test=edit-title]",
+      first: "[data-test=archive-folder-on]",
       row: "[data-test=save-settings]",
     },
   ])(
     "stays out of view beside the status panel until its form for $form scrolls in",
-    async ({ status, edit, first, row }) => {
+    async ({ status, first, row }) => {
       const { el, host } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
         api: stubApi({}, status),
         canManage: true,
       });
       await flush(el);
-      if (edit) {
-        q(el, "[data-test=edit-settings]")!.click();
-        await flush(el);
-      }
       host.style.height = "200px";
       host.style.overflow = "auto";
       q(el, "[data-test=status]")!.scrollIntoView({ block: "end" });
@@ -2126,10 +2094,6 @@ it.each(["turn-on", "settings"] as const)(
     );
     const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", { api });
     await flush(el);
-    if (source === "settings") {
-      q(el, "[data-test=edit-settings]")!.click();
-      await vi.waitFor(() => expect(q(el, "[data-test=save-settings]")).not.toBeNull());
-    }
     await editDestination(el);
     q(el, source === "settings" ? "[data-test=save-settings]" : "[data-test=apply]")!.click();
     await vi.waitFor(() =>
@@ -2164,10 +2128,6 @@ it.each(["settings", "turn-on"])(
     );
     const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", { api });
     await flush(el);
-    if (source === "settings") {
-      q(el, "[data-test=edit-settings]")!.click();
-      await vi.waitFor(() => expect(q(el, "[data-test=save-settings]")).not.toBeNull());
-    }
     const action = source === "settings" ? "save-settings" : "apply";
     const actions = source === "settings" ? "settings-actions" : "apply-actions";
     await editDestination(el);
@@ -2283,25 +2243,18 @@ describe("the pages behind Backups", () => {
     expect(secret().value).toBe("");
   });
 
-  it("closes the settings form and forgets its refusals when the page changes", async () => {
+  it("forgets the settings form's refusals when the page changes", async () => {
     const el = await mountAt("/backup/view/scheduled", {
       api: stubApi(
         { applyBackup: vi.fn().mockRejectedValue({ code: "backup.archive_test_failed" }) },
         ENABLED,
       ),
     });
-    const open = async () => {
-      q(el, "[data-test=edit-settings]")!.click();
-      await vi.waitFor(() => expect(q(el, "[data-test=save-settings]")).not.toBeNull());
-    };
-    await open();
     await editDestination(el);
     q(el, "[data-test=save-settings]")!.click();
     const refusal = () => (q(el, "[data-test=settings-actions]") as WtFormActions).error;
     await vi.waitFor(() => expect(refusal()).not.toBe(""));
     await leaveAndReturn(el);
-    expect(q(el, "[data-test=save-settings]")).toBeNull();
-    await open();
     expect(refusal()).toBe("");
   });
 
@@ -2376,12 +2329,10 @@ describe("the pages behind Backups", () => {
     await expect.poll(() => front(el, "[data-test=row-pack]")).not.toBeNull();
     expect(packRow()).not.toContain(t("backup.front.pack_out_of_date"));
     goTo("/backup/view/scheduled");
-    await expect.poll(() => q(el, "[data-test=edit-settings]")).not.toBeNull();
-    q(el, "[data-test=edit-settings]")!.click();
     await expect.poll(() => q(el, "[data-test=save-settings]")).not.toBeNull();
     await editDestination(el);
     q(el, "[data-test=save-settings]")!.click();
-    await expect.poll(() => q(el, "[data-test=save-settings]")).toBeNull();
+    await expect.poll(() => vi.mocked(api.applyBackup).mock.calls.length).toBe(1);
     goTo("/backup");
     await expect.poll(packRow).toContain(t("backup.front.pack_out_of_date"));
   });

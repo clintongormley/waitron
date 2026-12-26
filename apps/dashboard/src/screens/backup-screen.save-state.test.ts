@@ -76,8 +76,6 @@ const q = <T extends HTMLElement = HTMLElement>(el: BackupScreen, selector: stri
 async function openSettings(status: BackupStatusView = ENABLED) {
   const api = stubApi(status);
   const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", { api });
-  await vi.waitFor(() => expect(q(el, "[data-test=edit-settings]")).not.toBeNull());
-  q(el, "[data-test=edit-settings]")!.click();
   await vi.waitFor(() => expect(q(el, "[data-test=save-settings]")).not.toBeNull());
   return { el, api };
 }
@@ -140,7 +138,7 @@ function pick(test: string, value: string): Edit {
 }
 
 describe("the backup settings editor's Save", () => {
-  it("opens on the running settings with Save quiet, and a press sends nothing", async () => {
+  it("shows the running settings with no button to open them, Save quiet and no Cancel, and a press sends nothing", async () => {
     const { el, api } = await openSettings();
     expect(q<HTMLElementTagNameMap["wt-input"]>(el, "[data-test=at-time]")!.value).toBe("02:05");
     expect(q<HTMLInputElement>(el, "[data-test=weekday-3]")!.checked).toBe(true);
@@ -148,7 +146,8 @@ describe("the backup settings editor's Save", () => {
     await press(el, "save-settings");
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(api.applyBackup).not.toHaveBeenCalled();
-    expect(q(el, "[data-test=edit-title]")).not.toBeNull();
+    for (const gone of ["edit-settings", "cancel-edit"])
+      expect(q(el, `[data-test=${gone}]`), gone).toBeNull();
   });
 
   it.each<[string, Edit, Edit]>([
@@ -195,7 +194,7 @@ describe("the backup settings editor's Save", () => {
     expect(api.applyBackup).not.toHaveBeenCalled();
   });
 
-  it("an edit made while the save is in flight keeps the editor open, measured from what was sent", async () => {
+  it("an edit made while the save is in flight stays in the form, measured from what was sent", async () => {
     const { el, api } = await openSettings();
     let finish!: (status: BackupStatusView) => void;
     vi.mocked(api.applyBackup).mockReturnValueOnce(
@@ -212,7 +211,6 @@ describe("the backup settings editor's Save", () => {
     });
     await vi.waitFor(() => expect(api.applyBackup).toHaveBeenCalledOnce());
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(q(el, "[data-test=edit-title]")).not.toBeNull();
     expect(await state(el, "save-settings")).toEqual(ready);
     await typeInto("destination", "/mnt/usb/second")(el);
     expect(await state(el, "save-settings")).toEqual(quiet);
@@ -237,15 +235,13 @@ describe("the settings editor over a stored policy the form cannot write", () =>
       { ...STORED_BODY, retention: { count: 7, days: 30 } },
     ],
   ])(
-    "over %s opens with Save ready, sends the defaults it shows, and opens quiet once saved",
+    "over %s opens with Save ready, sends the defaults it shows, and is quiet once saved",
     async (_, status, body) => {
       const { el, api } = await openSettings(status);
       expect(await state(el, "save-settings")).toEqual(ready);
       await press(el, "save-settings");
       await vi.waitFor(() => expect(api.applyBackup).toHaveBeenCalledExactlyOnceWith(body));
-      await vi.waitFor(() => expect(q(el, "[data-test=edit-title]")).toBeNull());
-      q(el, "[data-test=edit-settings]")!.click();
-      await vi.waitFor(() => expect(q(el, "[data-test=save-settings]")).not.toBeNull());
+      await new Promise((resolve) => setTimeout(resolve, 0));
       expect(await state(el, "save-settings")).toEqual(quiet);
     },
   );
@@ -266,7 +262,6 @@ describe("the settings editor over a stored policy the form cannot write", () =>
     finish(ENABLED);
     await vi.waitFor(() => expect(api.applyBackup).toHaveBeenCalledOnce());
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(q(el, "[data-test=edit-title]")).not.toBeNull();
     expect(await state(el, "save-settings")).toEqual(ready);
     await typeInto("destination", "/mnt/usb/waitron")(el);
     expect(await state(el, "save-settings")).toEqual(quiet);
@@ -274,16 +269,7 @@ describe("the settings editor over a stored policy the form cannot write", () =>
 });
 
 describe("turning archives on: Apply", () => {
-  it("opens quiet, and wakes once a destination is typed", async () => {
-    const { el } = await openConfigure();
-    expect(await state(el, "apply")).toEqual(quiet);
-    await typeInto("destination", "/mnt/usb/waitron")(el);
-    expect(await state(el, "apply")).toEqual(ready);
-    await typeInto("destination", "")(el);
-    expect(await state(el, "apply")).toEqual(quiet);
-  });
-
-  it("after an apply the person kept editing through, Apply quiets once the applied values are back", async () => {
+  it("after an apply the person kept editing through, Save quiets once the applied values are back", async () => {
     const { el, api } = await openConfigure();
     let finish!: (status: BackupStatusView) => void;
     vi.mocked(api.applyBackup).mockReturnValueOnce(
@@ -300,11 +286,11 @@ describe("turning archives on: Apply", () => {
     });
     await vi.waitFor(() => expect(api.applyBackup).toHaveBeenCalledOnce());
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(await state(el, "apply")).toEqual(ready);
+    expect(await state(el, "save-settings")).toEqual(ready);
     await typeInto("destination", "/mnt/usb/first")(el);
-    expect(await state(el, "apply")).toEqual(quiet);
-    await press(el, "apply");
-    action(el, "apply").click();
+    expect(await state(el, "save-settings")).toEqual(quiet);
+    await press(el, "save-settings");
+    action(el, "save-settings").click();
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(api.applyBackup).toHaveBeenCalledOnce();
     await typeInto("destination", "/mnt/usb/second")(el);
@@ -390,3 +376,195 @@ it.each(["running", "reopened"] as const)(
     expect(q(el, "[data-test=reload-failed]")).toBeNull();
   },
 );
+
+describe("the always-open form", () => {
+  const SUGGESTED = "/var/lib/waitron/backups";
+  const UNUSABLE: BackupStatusView = {
+    ...OFF_WITH_KEY,
+    loadErrorCode: "backup.archive_settings_invalid",
+    backupStatus: { configured: false, loadErrorCode: "backup.archive_settings_invalid" },
+  };
+  const STORED_OFF: BackupStatusView = {
+    ...ENABLED,
+    enabled: false,
+    storedDisabled: true,
+    backupStatus: { configured: false },
+  };
+
+  async function mount(status: BackupStatusView) {
+    const api = stubApi(status);
+    const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", { api });
+    await vi.waitFor(() => expect(q(el, "#backup-body")).not.toBeNull());
+    await el.updateComplete;
+    return { el, api };
+  }
+
+  /** The next read of the status, as the box answers it to the page while it is open. */
+  async function read(el: BackupScreen, api: DashboardApi, status: BackupStatusView) {
+    const reads = vi.mocked(api.getBackupStatus).mock.calls.length;
+    vi.mocked(api.getBackupStatus).mockResolvedValue(status);
+    api.liveData.invalidate([{ type: "backup_status" }]);
+    await vi.waitFor(() =>
+      expect(vi.mocked(api.getBackupStatus).mock.calls.length).toBeGreaterThan(reads),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await el.updateComplete;
+  }
+
+  const value = (el: BackupScreen, test: string) =>
+    q<HTMLElement & { value: string }>(el, `[data-test=${test}]`)?.value;
+  const limits = (el: BackupScreen) => [value(el, "retain-count"), value(el, "retain-days")];
+  const folderIsOn = (el: BackupScreen) =>
+    q<HTMLElementTagNameMap["wt-switch"]>(el, "[data-test=archive-folder-on]")!.checked;
+
+  it("Cancel appears with a change, puts the saved values back and goes, keeping the keyboard in the form", async () => {
+    const { el, api } = await mount(ENABLED);
+    await typeInto("retain-days", "90")(el);
+    await pick("archive-destination", "custom-s3")(el);
+    await typeInto("archive-bucket-secret-access-key", "SECRET-1")(el);
+    await press(el, "save-settings");
+    expect(q(el, "[data-test=settings-actions]")).toHaveProperty(
+      "error",
+      "3 fields are not valid.",
+    );
+    await press(el, "cancel-edit");
+    expect(limits(el)).toEqual(["5", "14"]);
+    expect(value(el, "archive-destination")).toBe("none");
+    expect(await state(el, "save-settings")).toEqual(quiet);
+    expect(q(el, "[data-test=settings-actions]")).toHaveProperty("error", "");
+    expect(q(el, "[data-test=cancel-edit]")).toBeNull();
+    expect(q(el, "#backup-body :focus")).not.toBeNull();
+    await pick("archive-destination", "custom-s3")(el);
+    expect(value(el, "archive-bucket-secret-access-key")).toBe("");
+    expect(api.applyBackup).not.toHaveBeenCalled();
+  });
+
+  it("a box never set up opens with a folder and limits filled in, and sends them only when pressed", async () => {
+    const { el, api } = await mount(OFF_WITH_KEY);
+    expect(value(el, "destination")).toBe(SUGGESTED);
+    expect(limits(el)).toEqual(["7", "30"]);
+    expect(await state(el, "apply")).toEqual(ready);
+    expect(q(el, "[data-test=cancel-edit]")).toBeNull();
+    expect(api.applyBackup).not.toHaveBeenCalled();
+    await press(el, "apply");
+    await vi.waitFor(() =>
+      expect(api.applyBackup).toHaveBeenCalledExactlyOnceWith({
+        destinations: [{ kind: "local-fs", dir: SUGGESTED }],
+        schedule: { kind: "wall-clock", days: "daily", at: "auto" },
+        retention: { count: 7, days: 30 },
+      }),
+    );
+  });
+
+  it("settings that cannot be used open with both limits empty, and nothing is sent until both are typed", async () => {
+    const { el, api } = await mount(UNUSABLE);
+    expect(value(el, "destination")).toBe(SUGGESTED);
+    expect(limits(el)).toEqual(["", ""]);
+    const errors = () =>
+      ["retain-count", "retain-days"].map(
+        (test) =>
+          q<HTMLElementTagNameMap["wt-number-stepper"]>(el, `[data-test=${test}]`)!.error !== "",
+      );
+    await press(el, "apply");
+    expect(errors()).toEqual([true, true]);
+    await typeInto("retain-count", "60")(el);
+    expect(errors()).toEqual([false, true]);
+    action(el, "apply").click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(api.applyBackup).not.toHaveBeenCalled();
+    await typeInto("retain-days", "90")(el);
+    await press(el, "apply");
+    await vi.waitFor(() =>
+      expect(api.applyBackup).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ retention: { count: 60, days: 90 } }),
+      ),
+    );
+  });
+
+  it("settings that stop being usable while the page is open take the limits away", async () => {
+    const { el, api } = await mount(ENABLED);
+    await read(el, api, UNUSABLE);
+    expect(limits(el)).toEqual(["", ""]);
+    expect(value(el, "destination")).toBe(SUGGESTED);
+  });
+
+  it("a live read fills in an untouched form, and leaves a change being typed until Cancel", async () => {
+    const { el, api } = await mount(ENABLED);
+    await read(el, api, { ...ENABLED, retention: { count: 6, days: 15 } });
+    expect(limits(el)).toEqual(["6", "15"]);
+    await typeInto("retain-days", "90")(el);
+    await read(el, api, { ...ENABLED, retention: { count: 8, days: 20 } });
+    expect(limits(el)).toEqual(["6", "90"]);
+    await press(el, "cancel-edit");
+    expect(limits(el)).toEqual(["8", "20"]);
+    expect(await state(el, "save-settings")).toEqual(quiet);
+  });
+
+  it("cannot be sent while Turn off is asking, and can once it is answered", async () => {
+    const { el, api } = await mount(ENABLED);
+    await typeInto("destination", "/mnt/usb/other")(el);
+    await press(el, "turn-off");
+    expect((await state(el, "save-settings")).disabled).toBe(true);
+    action(el, "save-settings").click();
+    await typeInto("destination", "/mnt/usb/third")(el);
+    await userEvent.keyboard("{Enter}");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(api.applyBackup).not.toHaveBeenCalled();
+    await press(el, "turn-off-cancel");
+    expect(await state(el, "save-settings")).toEqual(ready);
+  });
+
+  it("keeps a typed change across Turn off, Cancel then shows what the box kept, and Turn on brings Turn off back", async () => {
+    const { el, api } = await mount(ENABLED);
+    api.disableBackup = vi.fn(async () => {
+      vi.mocked(api.getBackupStatus).mockResolvedValue(STORED_OFF);
+      return STORED_OFF;
+    });
+    await typeInto("destination", "/mnt/usb/other")(el);
+    await press(el, "turn-off");
+    await press(el, "turn-off");
+    await vi.waitFor(() => expect(q(el, "[data-test=apply]")).not.toBeNull());
+    expect(value(el, "destination")).toBe("/mnt/usb/other");
+    await press(el, "cancel-edit");
+    expect(value(el, "destination")).toBe("/mnt/usb/waitron");
+    expect(await state(el, "apply")).toEqual(ready);
+    await press(el, "apply");
+    await vi.waitFor(() => expect(q(el, "[data-test=turn-off]")).not.toBeNull());
+    expect(await state(el, "save-settings")).toEqual(quiet);
+  });
+
+  it("backups that go only to Waitron Cloud open with the folder off, so a save adds none", async () => {
+    const { el, api } = await mount({
+      ...ENABLED,
+      destinations: [],
+      cloud: true,
+      cloudBackups: "available",
+    });
+    expect(folderIsOn(el)).toBe(false);
+    await typeInto("retain-days", "21")(el);
+    await press(el, "save-settings");
+    await vi.waitFor(() =>
+      expect(api.applyBackup).toHaveBeenCalledExactlyOnceWith({
+        ...STORED_BODY,
+        destinations: [],
+        retention: { count: 5, days: 21 },
+      }),
+    );
+  });
+
+  it("a save the box could not load keeps what was saved in the form, through later reads", async () => {
+    const { el, api } = await mount(ENABLED);
+    vi.mocked(api.applyBackup).mockResolvedValueOnce({
+      ...ENABLED,
+      reloadErrorCode: "backup.reload_in_progress",
+    });
+    await typeInto("retain-days", "90")(el);
+    await press(el, "save-settings");
+    await vi.waitFor(() => expect(q(el, "[data-test=reload-failed]")).not.toBeNull());
+    await read(el, api, ENABLED);
+    expect(limits(el)).toEqual(["5", "90"]);
+    await read(el, api, { ...STORED_OFF, retention: { count: 4, days: 40 } });
+    expect(limits(el), "turned off on another device").toEqual(["4", "40"]);
+    expect(await state(el, "apply")).toEqual(ready);
+  });
+});

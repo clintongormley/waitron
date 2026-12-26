@@ -20,11 +20,9 @@ import {
   formMessage,
   formMessageStyles,
   bottomMessage,
-  leaveCoordinatorFor,
   saveActionState,
   submitOnEnter,
   type DraftScope,
-  type LeaveCoordinator,
   UrlStateController,
 } from "@waitron/ui";
 import { dashboardPath } from "../navigation.js";
@@ -57,6 +55,7 @@ import type {
 } from "../api/backup-api.js";
 import {
   EMPTY_CUSTOM,
+  SUGGESTED_FOLDER,
   destinationsBody,
   hasUnusableFolder,
   heldBucket,
@@ -74,7 +73,6 @@ import {
 } from "../widgets/dashboard-read-notice.js";
 
 interface ArchiveDraft {
-  mode: "configure" | "settings";
   cloudOn: boolean;
   folderOn: boolean;
   bucket: BucketChoice;
@@ -87,7 +85,16 @@ interface ArchiveDraft {
   retainCount: string;
   retainDays: string;
 }
-type FormFields = Omit<ArchiveDraft, "mode">;
+
+/** What the form shows where the status names no schedule or limits of its own. */
+const DEFAULT_POLICY = {
+  daysMode: "daily",
+  weekdays: [1, 2, 3, 4, 5],
+  timeMode: "auto",
+  atTime: "03:00",
+  retainCount: "7",
+  retainDays: "30",
+} as const;
 
 function archivePayload(value: ArchiveDraft): unknown {
   return {
@@ -98,6 +105,17 @@ function archivePayload(value: ArchiveDraft): unknown {
     count: parseRetention(value.retainCount) ?? value.retainCount,
     daysRetained: parseRetention(value.retainDays) ?? value.retainDays,
   };
+}
+
+/** A box never set up names none; nor does one whose saved settings are still to be loaded. */
+function namesSettings(s: BackupStatusView): boolean {
+  return (
+    s.enabled ||
+    s.storedDisabled ||
+    s.loadErrorCode !== null ||
+    s.cloud === true ||
+    s.destinations.length > 0
+  );
 }
 
 function parseRetention(text: string): number | null {
@@ -211,14 +229,18 @@ export class BackupScreen extends LitElement {
   } | null = null;
   @state() private reloadErrorCode: string | null = null;
   #savedBucket: BucketPlace | null = null;
+  /** What the last save sent, when the box could not load it: the status then names older settings. */
+  #unloaded: ArchiveDraft | null = null;
+  /** The form holds the settings a box never set up is offered, ready to be sent as they are. */
+  #suggesting = false;
   @state() private evidenceOpen = false;
 
-  @state() private daysMode: "daily" | "weekdays" = "daily";
-  @state() private weekdays: number[] = [1, 2, 3, 4, 5];
-  @state() private timeMode: "auto" | "fixed" = "auto";
-  @state() private atTime = "03:00";
-  @state() private retainCount = "7";
-  @state() private retainDays = "30";
+  @state() private daysMode: ArchiveDraft["daysMode"] = DEFAULT_POLICY.daysMode;
+  @state() private weekdays: number[] = [...DEFAULT_POLICY.weekdays];
+  @state() private timeMode: ArchiveDraft["timeMode"] = DEFAULT_POLICY.timeMode;
+  @state() private atTime: string = DEFAULT_POLICY.atTime;
+  @state() private retainCount: string = DEFAULT_POLICY.retainCount;
+  @state() private retainDays: string = DEFAULT_POLICY.retainDays;
   readonly #feedback = new FormFeedback(this);
   @state() private retentionRefused = false;
 
@@ -228,27 +250,10 @@ export class BackupScreen extends LitElement {
   @state() private streamPermissionRefused = false;
   @state() private turnOffArmed = false;
 
-  @state() private editSettings = false;
-  /** A Turn off takes the next number, so an editor opening begun before it never opens. */
-  #editOpenings = 0;
-  @state() private configureAfterApply = false;
-  /** The stored policy is one the form cannot write, so the editor shows defaults in its place and
-   * saving it as shown changes the box. */
-  #policyReplaced = false;
-  #leave?: LeaveCoordinator;
   #archiveScope?: DraftScope<ArchiveDraft>;
-  #archiveMode?: ArchiveDraft["mode"];
   #generation = 0;
 
   #archiveValue(): ArchiveDraft {
-    return { mode: this.editSettings ? "settings" : "configure", ...this.#fields() };
-  }
-
-  get #formShown(): boolean {
-    return this.editSettings || this.configureAfterApply || !this.status?.enabled;
-  }
-
-  #fields(): FormFields {
     return {
       cloudOn: this.cloudOn && (this.#cloudAvailable || this.status?.cloud === true),
       folderOn: this.folderOn,
@@ -266,17 +271,12 @@ export class BackupScreen extends LitElement {
 
   #trackArchive(): void {
     if (!this.isConnected) return;
-    const mode = this.#archiveValue().mode;
-    if (!this.status?.isPrimary || !this.#formShown) {
+    if (!this.status?.isPrimary) {
       this.#archiveScope?.dispose();
       this.#archiveScope = undefined;
-      this.#archiveMode = undefined;
       return;
     }
-    if (this.#archiveMode === mode) return;
-    this.#archiveScope?.dispose();
-    this.#archiveMode = mode;
-    this.#archiveScope = draftScopeFor<ArchiveDraft>(this, {
+    this.#archiveScope ??= draftScopeFor<ArchiveDraft>(this, {
       id: this,
       current: () => this.#archiveValue(),
       // A secret is never a baseline: a saved one is held by the box, and Discard never restores one.
@@ -286,19 +286,7 @@ export class BackupScreen extends LitElement {
         weekdays: [...value.weekdays],
       }),
       equal: (a, b) => sameValue(archivePayload(a), archivePayload(b)),
-      restore: (value) => {
-        this.cloudOn = value.cloudOn;
-        this.folderOn = value.folderOn;
-        this.bucket = value.bucket;
-        this.folder = value.folder;
-        this.custom = { ...value.custom };
-        this.daysMode = value.daysMode;
-        this.weekdays = [...value.weekdays];
-        this.timeMode = value.timeMode;
-        this.atTime = value.atTime;
-        this.retainCount = value.retainCount;
-        this.retainDays = value.retainDays;
-      },
+      restore: (value) => this.#fill(value),
     }).scope;
   }
 
@@ -355,7 +343,6 @@ export class BackupScreen extends LitElement {
   }
 
   #start(): void {
-    this.#leave = leaveCoordinatorFor(this);
     this.#trackArchive();
     this.actionFailure = null;
     if (this.#page !== null) void this.#load();
@@ -371,20 +358,17 @@ export class BackupScreen extends LitElement {
     this.#generation++;
     this.#archiveScope?.dispose();
     this.#archiveScope = undefined;
-    this.#archiveMode = undefined;
-    this.#leave = undefined;
     this.turnOffArmed = false;
     this.secretDemanded = false;
     this.evidenceOpen = false;
     this.#feedback.reset();
     this.#clearRefusals();
-    this.custom = { ...this.custom, secretAccessKey: "" };
-    this.#maskArchiveSecret();
-    this.editSettings = false;
     this.submitting = false;
-    this.configureAfterApply = false;
     this.reloadErrorCode = null;
     this.#savedBucket = null;
+    this.#unloaded = null;
+    this.custom = { ...this.custom, secretAccessKey: "" };
+    this.#maskArchiveSecret();
     this.streamPermissionRefused = false;
   }
 
@@ -413,15 +397,13 @@ export class BackupScreen extends LitElement {
         async ({ writeAnswers, value }) => {
           this.refreshError = null;
           if (writeAnswers !== this.#writeAnswers) return;
-          if (this.#archiveMode === "configure" && this.#archiveScope?.isDirty() && value.enabled)
-            this.configureAfterApply = true;
           if (this.#canRetryReload && value.enabled) {
             this.reloadErrorCode = null;
             this.#savedBucket = null;
+            this.#unloaded = null;
           }
-          this.status = value;
+          this.#follow(value);
           if (!value.enabled) this.turnOffArmed = false;
-          await this.#openStoredOff(false);
         },
       );
     } catch (error) {
@@ -488,7 +470,7 @@ export class BackupScreen extends LitElement {
   }
 
   get #saveDisabled(): boolean {
-    return this.submitting || this.#destinationHeld || this.#policyHeld;
+    return this.submitting || this.turnOffArmed || this.#destinationHeld || this.#policyHeld;
   }
 
   #checkForm(): boolean {
@@ -599,8 +581,8 @@ export class BackupScreen extends LitElement {
     }
   }
 
-  async #apply(): Promise<void> {
-    if (this.#applyAction().unchanged) return;
+  async #save(): Promise<void> {
+    if (this.#saveAction().unchanged) return;
     if (this.#saveDisabled) return;
     if (!this.#checkForm()) return;
     this.actionFailure = null;
@@ -614,10 +596,11 @@ export class BackupScreen extends LitElement {
       const status = await this.api.applyBackup(body);
       if (generation !== this.#generation) return;
       this.#afterApply(status, body);
+      this.#unloaded = this.reloadErrorCode === null ? null : submitted;
+      this.#suggesting = false;
       scope?.commit(submitted);
-      this.configureAfterApply = scope?.isDirty() ?? false;
       this.#takeWriteAnswer(status);
-      if (!this.configureAfterApply) this.#feedback.reset();
+      if (!scope?.isDirty()) this.#feedback.reset();
     } catch (error) {
       if (generation === this.#generation) this.#onApplyRefused(error, body.destinations);
     } finally {
@@ -634,7 +617,6 @@ export class BackupScreen extends LitElement {
     this.actionFailure = null;
     this.refreshError = null;
     this.submitting = true;
-    this.#editOpenings++;
     const generation = this.#generation;
     try {
       const status = await this.api.disableBackup();
@@ -643,8 +625,6 @@ export class BackupScreen extends LitElement {
       this.#takeWriteAnswer(status);
       this.api.liveData.invalidate([{ type: "backup_status" }]);
       this.turnOffArmed = false;
-      this.editSettings = false;
-      await this.#openStoredOff(true);
     } catch (error) {
       if (generation !== this.#generation) return;
       this.actionFailure = { code: codeOf(error), action: "off" };
@@ -654,139 +634,76 @@ export class BackupScreen extends LitElement {
     }
   }
 
-  async #openStoredOff(afterTurnOff: boolean): Promise<void> {
-    const generation = this.#generation;
-    const s = this.status;
-    if (generation !== this.#generation || s === undefined) return;
-    if (!s.storedDisabled || s.enabled || !s.isPrimary) return;
-    // A scope tracked for another form, or none yet, says nothing about a Turn on draft: another
-    // form's baseline can read as changed though nothing was typed.
-    const freshForm = afterTurnOff || this.#archiveMode !== this.#archiveValue().mode;
-    if (!freshForm) {
-      if (this.#archiveScope?.isDirty()) return;
-      const current = this.#archiveValue();
-      if (
-        sameValue(archivePayload({ ...current, ...this.#fieldsFrom(s) }), archivePayload(current))
-      )
-        return;
-    }
-    this.#prefillAndCommit(s, !freshForm);
+  /** Takes a new status, and fills the form in from it unless something typed is waiting there. */
+  #follow(s: BackupStatusView): void {
+    const before = this.status;
+    const turned = before?.enabled !== s.enabled;
+    this.status = s;
+    if (s.storedDisabled) this.#unloaded = null;
+    if (this.#archiveScope?.isDirty()) return;
+    if (before !== undefined && !namesSettings(s)) return;
+    const current = this.#archiveValue();
+    const next = this.#savedFields(s);
+    if (!turned && sameValue(archivePayload(next), archivePayload(current))) return;
+    // A switched-off folder's text never makes the draft differ, so the check above cannot keep it.
+    if (!turned && !current.folderOn && !next.folderOn) next.folder = current.folder;
+    this.#open(next);
   }
 
-  /** A refill of the Turn on form already showing keeps a switched-off folder's text when the
-   * refilled folder is off too: that text never makes the draft differ, so the unchanged-draft
-   * check before a refill cannot protect it. */
-  #prefillAndCommit(s: BackupStatusView, keepHiddenFolder: boolean): void {
-    const hidden = this.folderOn ? null : this.folder;
-    this.#prefillFromStatus(s);
+  #open(fields: ArchiveDraft): void {
+    this.#fill(fields);
+    this.#suggesting = !namesSettings(this.status!) && this.#unloaded === null;
     this.#archiveScope?.commit(this.#archiveValue());
-    if (keepHiddenFolder && hidden !== null && !this.folderOn) this.folder = hidden;
   }
 
   #takeWriteAnswer(status: BackupStatusView): void {
     this.#writeAnswers++;
-    this.status = status;
+    this.#follow(status);
   }
 
-  #disarmTurnOff(): void {
-    if (!this.submitting) this.turnOffArmed = false;
-  }
-
-  async #startEdit(): Promise<void> {
-    if (this.submitting) return;
-    this.#disarmTurnOff();
-    const generation = this.#generation;
-    const openings = this.#editOpenings;
-    if (
-      this.#leave &&
-      (await this.#leave.request({ scopes: [this], reason: "navigation", proceed() {} })) !==
-        "proceeded"
-    )
-      return;
-    if (generation === this.#generation && openings === this.#editOpenings) this.#openSettings();
-  }
-
-  #openSettings(): void {
+  #cancel(): void {
     this.actionFailure = null;
     this.#feedback.reset();
     this.#clearRefusals();
-    if (this.status) this.#prefillFromStatus(this.status);
-    this.editSettings = true;
+    this.#open(this.#savedFields(this.status!));
+    this.#maskArchiveSecret();
+    // Cancel goes with the change, so the keyboard would be left nowhere.
+    this.renderRoot
+      .querySelector<HTMLElement>("[data-test=archive-destination]")!
+      .focus({ preventScroll: true });
   }
 
-  async #saveSettings(): Promise<void> {
-    if (this.#settingsAction().unchanged) return;
-    if (this.#saveDisabled) return;
-    if (!this.#checkForm()) return;
-    this.actionFailure = null;
-    this.refreshError = null;
-    this.submitting = true;
-    const body = this.#applyBody();
-    const submitted = this.#archiveValue();
-    const generation = this.#generation;
-    const scope = this.#archiveScope;
-    try {
-      const status = await this.api.applyBackup(body);
-      if (generation !== this.#generation) return;
-      this.#afterApply(status, body);
-      this.#takeWriteAnswer(status);
-      scope?.commit(submitted);
-      this.#policyReplaced = false;
-      if (!scope?.isDirty()) {
-        this.editSettings = false;
-      }
-    } catch (error) {
-      if (generation === this.#generation) this.#onApplyRefused(error, body.destinations);
-    } finally {
-      if (generation === this.#generation) this.submitting = false;
-    }
+  #savedFields(s: BackupStatusView): ArchiveDraft {
+    if (this.#unloaded === null) return this.#fieldsFrom(s);
+    return { ...this.#unloaded, custom: { ...this.#unloaded.custom, secretAccessKey: "" } };
   }
 
-  async #leaveSettings(reason: "cancel" | "navigation"): Promise<void> {
-    const proceed = () => {
-      this.editSettings = false;
-      this.actionFailure = null;
-      this.formRefusal = null;
-    };
-    if (this.#leave) await this.#leave.request({ scopes: [this], reason, proceed });
-    else proceed();
-  }
-
-  #prefillFromStatus(s: BackupStatusView): void {
-    this.#policyReplaced = s.schedule?.kind !== "wall-clock" || !s.retention;
+  #fill(f: ArchiveDraft): void {
     this.secretDemanded = false;
-    const f = this.#fieldsFrom(s);
     this.cloudOn = f.cloudOn;
     this.folderOn = f.folderOn;
     this.bucket = f.bucket;
     this.folder = f.folder;
-    this.custom = f.custom;
+    this.custom = { ...f.custom };
     this.daysMode = f.daysMode;
-    this.weekdays = f.weekdays;
+    this.weekdays = [...f.weekdays];
     this.timeMode = f.timeMode;
     this.atTime = f.atTime;
     this.retainCount = f.retainCount;
     this.retainDays = f.retainDays;
   }
 
-  /** What the form holds once filled from `s`. A non-`wall-clock` running schedule (the box-image
-   * `interval` form the UI cannot author) leaves the schedule controls as they are. */
-  #fieldsFrom(s: BackupStatusView): FormFields {
-    const opened = openingDestinations(s);
-    const fields: FormFields = {
-      ...this.#fields(),
+  #fieldsFrom(s: BackupStatusView): ArchiveDraft {
+    const fields: ArchiveDraft = {
+      ...DEFAULT_POLICY,
+      weekdays: [...DEFAULT_POLICY.weekdays],
       cloudOn: s.cloud ?? false,
-      folderOn: opened.folderOn,
-      bucket: opened.bucket,
-      folder: opened.folder,
-      custom: opened.custom,
+      ...openingDestinations(s),
     };
     if (s.schedule?.kind === "wall-clock") {
       fields.daysMode = s.schedule.days === "daily" ? "daily" : "weekdays";
       if (Array.isArray(s.schedule.days)) fields.weekdays = [...s.schedule.days];
-      if (s.schedule.at === "auto") {
-        fields.timeMode = "auto";
-      } else {
+      if (s.schedule.at !== "auto") {
         fields.timeMode = "fixed";
         const pad = (n: number) => String(n).padStart(2, "0");
         fields.atTime = `${pad(s.schedule.at.hour)}:${pad(s.schedule.at.minute)}`;
@@ -795,6 +712,10 @@ export class BackupScreen extends LitElement {
     if (s.retention) {
       fields.retainCount = String(s.retention.count);
       fields.retainDays = String(s.retention.days);
+    } else if (s.loadErrorCode !== null) {
+      // Limits nobody can read are typed again: a guess would delete backups the venue kept.
+      fields.retainCount = "";
+      fields.retainDays = "";
     }
     return fields;
   }
@@ -929,8 +850,8 @@ export class BackupScreen extends LitElement {
 
   #renderBody(s: BackupStatusView, feedback: TemplateResult | typeof nothing): TemplateResult {
     const writable = s.isPrimary;
-    const showActions = writable && s.enabled && !this.editSettings && !this.configureAfterApply;
-    const atTurnOff = showActions && this.actionFailure?.action === "off";
+    const running = writable && s.enabled;
+    const atTurnOff = running && this.actionFailure?.action === "off";
     return html`
       <div class="card" id="backup-body">
         ${this.#renderStatus(s)}
@@ -947,20 +868,8 @@ export class BackupScreen extends LitElement {
             ? html`<p class="hint" data-test="not-primary">${t("backup.status.not_primary")}</p>`
             : nothing
         }
-        ${writable && (!s.enabled || this.configureAfterApply) ? this.#renderConfigure() : nothing}
-        ${writable && s.enabled && this.editSettings ? this.#renderEditSettings() : nothing}
-        ${
-          showActions
-            ? html`<wt-button
-                  variant="secondary"
-                  data-test="edit-settings"
-                  ?disabled=${this.submitting}
-                  @click=${() => void this.#startEdit()}
-                  >${t("backup.edit.button")}</wt-button
-                >
-                ${atTurnOff ? feedback : nothing} ${this.#renderTurnOff()}`
-            : nothing
-        }
+        ${writable ? this.#renderForm(s) : nothing}
+        ${running ? html`${atTurnOff ? feedback : nothing} ${this.#renderTurnOff()}` : nothing}
       </div>
     `;
   }
@@ -1148,7 +1057,7 @@ export class BackupScreen extends LitElement {
                 spellcheck="false"
                 required
                 label=${t("backup.destination.label")}
-                hint="/var/lib/waitron/backups"
+                hint=${SUGGESTED_FOLDER}
                 error=${folderMessage}
                 .value=${this.folder}
                 @keydown=${(e: KeyboardEvent) => this.#submitOnEnter(e)}
@@ -1298,60 +1207,50 @@ export class BackupScreen extends LitElement {
     );
   }
 
-  #applyAction() {
-    const s = this.status;
+  #saveAction(s = this.status!) {
     return saveActionState(this.#archiveScope, {
-      savableAtOpen: (s?.storedDisabled === true && !s.enabled) || this.#canRetryReload,
+      savableAtOpen: s.enabled
+        ? this.#policyReplaced(s)
+        : this.#canRetryReload || this.#suggesting || (namesSettings(s) && this.#unloaded === null),
     });
   }
 
-  #renderConfigure(): TemplateResult {
-    const s = this.#applyAction();
+  /** The stored policy is one the form cannot write, so it shows defaults in its place and saving
+   * it as shown changes the box. */
+  #policyReplaced(s: BackupStatusView): boolean {
+    return s.schedule?.kind !== "wall-clock" || !s.retention;
+  }
+
+  #renderForm(s: BackupStatusView): TemplateResult {
+    const action = this.#saveAction(s);
     return html`<div class="form">
       ${this.#renderDestinationField()}
 
       <h2>${t("backup.schedule.title")}</h2>
       ${this.#renderPolicy()}
-      <wt-form-actions data-test="apply-actions" .error=${this.#policyBottom()}>
+      <wt-form-actions
+        data-test=${s.enabled ? "settings-actions" : "apply-actions"}
+        .error=${this.#policyBottom()}
+      >
         ${this.#formNeedsAdmin ? this.#adminAction() : nothing}
+        ${
+          this.#archiveScope?.isDirty()
+            ? html`<wt-button
+                slot="cancel"
+                variant="ghost"
+                data-test="cancel-edit"
+                ?disabled=${this.submitting}
+                @click=${() => this.#cancel()}
+                >${t("backup.edit.cancel")}</wt-button
+              >`
+            : nothing
+        }
         <wt-button
-          variant=${s.variant}
-          data-test="apply"
-          ?disabled=${s.unchanged || this.#saveDisabled}
-          @click=${() => void this.#apply()}
-          >${t("backup.apply")}</wt-button
-        >
-      </wt-form-actions>
-    </div>`;
-  }
-
-  #settingsAction() {
-    return saveActionState(this.#archiveScope, { savableAtOpen: this.#policyReplaced });
-  }
-
-  #renderEditSettings(): TemplateResult {
-    const s = this.#settingsAction();
-    return html`<div class="form">
-      <h2 data-test="edit-title">${t("backup.edit.title")}</h2>
-      ${this.#renderDestinationField()}
-
-      <h2>${t("backup.schedule.title")}</h2>
-      ${this.#renderPolicy()}
-      <wt-form-actions data-test="settings-actions" .error=${this.#policyBottom()}>
-        ${this.#formNeedsAdmin ? this.#adminAction() : nothing}
-        <wt-button
-          slot="cancel"
-          variant="ghost"
-          data-test="cancel-edit"
-          @click=${() => this.#leaveSettings("cancel")}
-          >${t("backup.edit.cancel")}</wt-button
-        >
-        <wt-button
-          variant=${s.variant}
-          data-test="save-settings"
-          ?disabled=${s.unchanged || this.#saveDisabled}
-          @click=${() => void this.#saveSettings()}
-          >${t("backup.edit.save")}</wt-button
+          variant=${action.variant}
+          data-test=${s.enabled ? "save-settings" : "apply"}
+          ?disabled=${action.unchanged || this.#saveDisabled}
+          @click=${() => void this.#save()}
+          >${t(s.enabled ? "backup.edit.save" : "backup.apply")}</wt-button
         >
       </wt-form-actions>
     </div>`;

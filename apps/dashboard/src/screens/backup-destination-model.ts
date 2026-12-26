@@ -5,6 +5,8 @@ export type BucketChoice = "none" | "custom-s3";
 
 type HeldBucket = Extract<BackupDestinationView, { kind: "s3" }>;
 
+export const SUGGESTED_FOLDER = "/var/lib/waitron/backups";
+
 /** The fields of another bucket, as typed; `secretAccessKey` is write-only and never prefilled. */
 export interface CustomBucket {
   endpoint: string;
@@ -86,8 +88,9 @@ export function openingDestinations(status: BackupStatusView): {
 } {
   const stored = status.destinations.find((d) => d.kind === "local-fs");
   const held = heldBucket(status);
-  const folderOn = stored !== undefined || held === null;
-  const folder = stored?.dir ?? "";
+  const nowhere = stored === undefined && held === null && !status.cloud;
+  const folderOn = stored !== undefined || nowhere;
+  const folder = stored?.dir ?? (nowhere && !status.enabled ? SUGGESTED_FOLDER : "");
   if (held === null) return { folderOn, folder, bucket: "none", custom: { ...EMPTY_CUSTOM } };
   return {
     folderOn,

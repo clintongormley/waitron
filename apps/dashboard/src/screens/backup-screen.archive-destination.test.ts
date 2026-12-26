@@ -268,12 +268,10 @@ describe("a write whose reload failed", () => {
     reloadErrorCode: "backup.archive_settings_invalid",
   });
 
-  it("closes the editor, keeps the saved draft, and says the box could not load the settings", async () => {
+  it("keeps the saved draft with Save quiet, and says the box could not load the settings", async () => {
     const { el, api } = await mount(LOCAL_ONLY, {
       applyBackup: vi.fn().mockResolvedValue(reloadFailed(LOCAL_ONLY)),
     });
-    q(el, "[data-test=edit-settings]")!.click();
-    await vi.waitFor(() => expect(q(el, "[data-test=save-settings]")).not.toBeNull());
     q(el, "[data-test=destination]")!.dispatchEvent(
       new CustomEvent("wt-change", {
         detail: { value: "/mnt/usb/other" },
@@ -283,16 +281,17 @@ describe("a write whose reload failed", () => {
     );
     await el.updateComplete;
     q(el, "[data-test=save-settings]")!.click();
-    await vi.waitFor(() => expect(q(el, "[data-test=save-settings]")).toBeNull());
+    await vi.waitFor(() => expect(q(el, "[data-test=reload-failed]")).not.toBeNull());
     expect(api.applyBackup).toHaveBeenCalledOnce();
+    expect((q(el, "[data-test=destination]") as Field).value).toBe("/mnt/usb/other");
+    expect(await buttonState(el, "save-settings")).toEqual(["secondary", true]);
     const notice = q(el, "[data-test=reload-failed]");
     expect(notice).not.toBeNull();
     expect(notice!.querySelector("[data-error]")).not.toBeNull();
-    expect(notice!.nextElementSibling).toBe(q(el, "[data-test=edit-settings]"));
+    expect(notice!.nextElementSibling).toBe(q(el, ".form"));
     expect(text(notice!)).toContain(t("backup.reload_failed_after_save"));
     expect(text(notice!)).toContain(codeMessage("backup.archive_settings_invalid"));
     expect(q(el, "[role=alert]:not([data-test=reload-failed] *)")).toBeNull();
-    expect(q(el, "[data-test=edit-settings]")).not.toBeNull();
   });
 
   it("after a first Apply, does not offer Apply again", async () => {
@@ -359,7 +358,7 @@ describe("a write whose reload failed", () => {
     expect([apply.variant, apply.disabled]).toEqual(["secondary", true]);
   });
 
-  it("after saving settings that can't be used, closes the editor and leaves Apply quiet with the folder kept", async () => {
+  it("after saving settings that can't be used, leaves Apply quiet with the folder kept", async () => {
     const unusable: BackupWriteAnswer = {
       ...LOCAL_ONLY,
       enabled: false,
@@ -369,8 +368,6 @@ describe("a write whose reload failed", () => {
       reloadErrorCode: "backup.archive_settings_invalid",
     };
     const { el } = await mount(LOCAL_ONLY, { applyBackup: vi.fn().mockResolvedValue(unusable) });
-    q(el, "[data-test=edit-settings]")!.click();
-    await vi.waitFor(() => expect(q(el, "[data-test=save-settings]")).not.toBeNull());
     q(el, "[data-test=destination]")!.dispatchEvent(
       new CustomEvent("wt-change", {
         detail: { value: "/mnt/usb/other" },
@@ -505,8 +502,6 @@ async function openEdit(status: BackupStatusView, overrides: Partial<DashboardAp
     ...overrides,
   });
   await new Promise((resolve) => setTimeout(resolve, 0));
-  q(el, "[data-test=edit-settings]")!.click();
-  await vi.waitFor(() => expect(q(el, "[data-test=save-settings]")).not.toBeNull());
   return { el, api };
 }
 
@@ -533,14 +528,13 @@ describe("choosing where backups go", () => {
     expect(q(el, "[data-test=destination]")).toBeNull();
   });
 
-  it("offers the on-box folder as an example without filling or saving it", async () => {
+  it("fills in the on-box folder without saving it", async () => {
     const { el, api } = await openConfigure();
     const folder = q(el, "[data-test=destination]") as Field;
     await folder.updateComplete;
     const input = folder.shadowRoot!.querySelector("input")!;
-    expect(input.placeholder).toBe("/var/lib/waitron/backups");
-    expect(input.value).toBe("");
-    expect(await buttonState(el, "apply")).toEqual(["secondary", true]);
+    expect(input.value).toBe("/var/lib/waitron/backups");
+    expect(await buttonState(el, "apply")).toEqual(["primary", false]);
     expect(api.applyBackup).not.toHaveBeenCalled();
   });
 
@@ -567,14 +561,14 @@ describe("choosing where backups go", () => {
     }
   });
 
-  it("Apply opens quiet, wakes on a choice change, and quiets when changed back; a forced press while unchanged sends nothing", async () => {
-    const { el, api } = await openConfigure();
-    expect(await buttonState(el, "apply")).toEqual(["secondary", true]);
+  it("Save opens quiet, wakes on a choice change, and quiets when changed back; a forced press while unchanged sends nothing", async () => {
+    const { el, api } = await openEdit(LOCAL_ONLY);
+    expect(await buttonState(el, "save-settings")).toEqual(["secondary", true]);
     await choose(el, "custom-s3");
-    expect(await buttonState(el, "apply")).toEqual(["primary", false]);
+    expect(await buttonState(el, "save-settings")).toEqual(["primary", false]);
     await choose(el, "none");
-    expect(await buttonState(el, "apply")).toEqual(["secondary", true]);
-    q(el, "[data-test=apply]")!.click();
+    expect(await buttonState(el, "save-settings")).toEqual(["secondary", true]);
+    q(el, "[data-test=save-settings]")!.click();
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(api.applyBackup).not.toHaveBeenCalled();
   });
@@ -1221,19 +1215,18 @@ describe("another S3-compatible bucket", () => {
     expect(await buttonState(el, "apply")).toEqual(["primary", false]);
   });
 
-  it("after a save with a new secret the editor closes clean, and reopening shows the secret empty with Save quiet", async () => {
+  it("after a save with a new secret the form shows the secret empty with Save quiet", async () => {
     const { el, api } = await openEdit(ON_CUSTOM);
     await typeCustom(el, "secret-access-key", "SECRET-NEW");
     expect(await buttonState(el, "save-settings")).toEqual(["primary", false]);
     q(el, "[data-test=save-settings]")!.click();
-    await vi.waitFor(() => expect(q(el, "[data-test=save-settings]")).toBeNull());
+    await vi.waitFor(() => expect(api.applyBackup).toHaveBeenCalledOnce());
+    await settle();
     expect(vi.mocked(api.applyBackup).mock.calls[0]![0].destinations).toMatchObject([
       {
         secretAccessKey: "SECRET-NEW",
       },
     ]);
-    q(el, "[data-test=edit-settings]")!.click();
-    await vi.waitFor(() => expect(q(el, "[data-test=save-settings]")).not.toBeNull());
     expect(customField(el, "secret-access-key").value).toBe("");
     expect(await buttonState(el, "save-settings")).toEqual(["secondary", true]);
   });
@@ -1395,7 +1388,7 @@ describe("another S3-compatible bucket", () => {
     expect(await buttonState(el, "apply")).toEqual(["secondary", true]);
   });
 
-  it("reopening the editor after the server refused to keep the saved secret lets it be kept again", async () => {
+  it("Cancel after the server refused to keep the saved secret lets it be kept again", async () => {
     const { el } = await openEdit(ON_CUSTOM, {
       applyBackup: vi.fn().mockRejectedValue({
         code: "backup.request_invalid",
@@ -1405,10 +1398,7 @@ describe("another S3-compatible bucket", () => {
     await setRetainCount(el, "9");
     q(el, "[data-test=save-settings]")!.click();
     await vi.waitFor(() => expect(customField(el, "secret-access-key").required).toBe(true));
-    q(el, "[data-test=cancel-edit]")!.click();
-    await vi.waitFor(() => expect(q(el, "[data-test=save-settings]")).toBeNull());
-    q(el, "[data-test=edit-settings]")!.click();
-    await vi.waitFor(() => expect(q(el, "[data-test=save-settings]")).not.toBeNull());
+    await press(el, "cancel-edit");
     expect(customField(el, "secret-access-key").required).toBe(false);
     expect(customField(el, "secret-access-key").hint).toBe(t("backup.destination.secret_keep"));
   });
@@ -1528,42 +1518,13 @@ describe("switching off", () => {
     expect(await buttonState(el, "turn-off")).toEqual(["danger", true]);
   });
 
-  it("while its request is out, Edit settings cannot be pressed", async () => {
+  it("while its request is out, Save cannot be pressed", async () => {
     const { el } = await mount(LOCAL_ONLY, {
       disableBackup: vi.fn().mockReturnValue(new Promise(() => undefined)),
     });
     await press(el, "turn-off");
     await press(el, "turn-off");
-    expect(await buttonState(el, "edit-settings")).toEqual(["secondary", true]);
-  });
-
-  it("keeps its own colour while its own request is sent, whatever else is pressed", async () => {
-    const { el } = await mount(TWO, {
-      disableBackup: vi.fn().mockReturnValue(new Promise(() => undefined)),
-    });
-    await press(el, "turn-off");
-    await press(el, "turn-off");
-    await press(el, "edit-settings");
-    expect(await buttonState(el, "turn-off")).toEqual(["danger", true]);
-  });
-
-  it("an Edit pressed while the turn-off is out does not open the settings editor once backups are back on", async () => {
-    let answer!: (value: BackupStatusView) => void;
-    const { el, api } = await mount(
-      LOCAL_ONLY,
-      turnsOff(LOCAL_ONLY, new Promise<BackupStatusView>((resolve) => (answer = resolve))),
-    );
-    await press(el, "turn-off");
-    await press(el, "turn-off");
-    await press(el, "edit-settings");
-    answer(storedOff(LOCAL_ONLY));
-    await vi.waitFor(() => expect(q(el, "[data-test=apply]")).not.toBeNull());
-    await settle();
-    await el.updateComplete;
-    q(el, "[data-test=apply]")!.click();
-    await vi.waitFor(() => expect(api.applyBackup).toHaveBeenCalledOnce());
-    await vi.waitFor(() => expect(q(el, "[data-test=edit-settings]")).not.toBeNull());
-    expect(q(el, "[data-test=edit-title]")).toBeNull();
+    expect(await buttonState(el, "save-settings")).toEqual(["secondary", true]);
   });
 
   it("an answer whose reload failed says the box could not load the settings", async () => {
@@ -1609,7 +1570,7 @@ describe("switching off", () => {
   });
 
   for (const locale of ["en-GB", "es-ES"] as const) {
-    it(`a refused Turn off for unreadable settings leaves the settings editor available (${locale})`, async () => {
+    it(`a refused Turn off for unreadable settings leaves the form there (${locale})`, async () => {
       const previous = currentLocale();
       setLocale(locale);
       try {
@@ -1620,11 +1581,7 @@ describe("switching off", () => {
         await press(el, "turn-off");
         const message = codeMessage("backup.archive_settings_unreadable");
         await vi.waitFor(() => expect(text(banner(el)!)).toContain(message));
-        const edit = q(el, "[data-test=edit-settings]")!.textContent!.trim();
-        expect(edit).not.toBe("");
-        expect(text(banner(el)!)).not.toContain(edit);
         expect(message).not.toContain(t("backup.apply"));
-        await press(el, "edit-settings");
         expect(q(el, "[data-test=save-settings]")?.textContent?.trim()).toBe(t("backup.edit.save"));
         expect(message).not.toMatch(/Save them again|Vuelve a guardarlos/);
       } finally {
@@ -1637,7 +1594,7 @@ describe("switching off", () => {
     const { el } = await mount({ ...TWO, isPrimary: false });
     expect(q(el, "[data-test=not-primary]")).not.toBeNull();
     expect(q(el, "[data-test=turn-off]")).toBeNull();
-    expect(q(el, "[data-test=edit-settings]")).toBeNull();
+    expect(q(el, "[data-test=save-settings]")).toBeNull();
   });
 });
 
@@ -1809,44 +1766,10 @@ describe("a status read that began before a write answers after it", () => {
     const answerOldRead = await heldRead(api);
     await typeFolder(el, "/mnt/usb/new");
     await press(el, "save-settings");
-    await vi.waitFor(() => expect(q(el, "[data-test=edit-settings]")).not.toBeNull());
-    expect(text(row(el, "primary"))).toContain("/mnt/usb/new");
+    await vi.waitFor(() => expect(text(row(el, "primary"))).toContain("/mnt/usb/new"));
     answerOldRead(LOCAL_ONLY);
     await arrive(el);
     expect(text(row(el, "primary")), "the save's answer").toContain("/mnt/usb/new");
-  });
-});
-
-describe("Turn off after leaving settings", () => {
-  it("does not open the editor, and the usual actions are back once backups are turned on again", async () => {
-    let answerOff!: (value: BackupStatusView) => void;
-    const getBackupStatus = vi.fn().mockResolvedValue(LOCAL_ONLY);
-    const { el, api } = await mount(LOCAL_ONLY, {
-      getBackupStatus,
-      disableBackup: vi.fn().mockReturnValue(new Promise((r) => (answerOff = r))),
-      applyBackup: vi.fn(() => {
-        getBackupStatus.mockResolvedValue(LOCAL_ONLY);
-        return Promise.resolve(LOCAL_ONLY);
-      }),
-    });
-    await press(el, "edit-settings");
-    await vi.waitFor(() => expect(q(el, "[data-test=save-settings]")).not.toBeNull());
-    await press(el, "cancel-edit");
-    await press(el, "turn-off");
-    await press(el, "turn-off");
-    await vi.waitFor(() => expect(api.disableBackup).toHaveBeenCalledOnce());
-    await arrive(el);
-    expect(q(el, "[data-test=edit-title]"), "the editor, while the turn-off is out").toBeNull();
-    getBackupStatus.mockResolvedValue(storedOff(LOCAL_ONLY));
-    answerOff(storedOff(LOCAL_ONLY));
-    await vi.waitFor(() => expect(q(el, "[data-test=apply]")).not.toBeNull());
-    await arrive(el);
-    await press(el, "apply");
-    await vi.waitFor(() => expect(api.applyBackup).toHaveBeenCalledOnce());
-    await arrive(el);
-    expect(q(el, "[data-test=edit-title]")).toBeNull();
-    expect(q(el, "[data-test=edit-settings]"), "Edit settings").not.toBeNull();
-    expect(q(el, "[data-test=turn-off]"), "Turn off").not.toBeNull();
   });
 });
 
@@ -1961,7 +1884,7 @@ describe("a field refusal that answers after its field was hidden", () => {
 });
 
 describe("the secret's reveal button", () => {
-  it("is back to hidden when the editor is opened again after Cancel", async () => {
+  it("is back to hidden after Cancel", async () => {
     const { el } = await openEdit(ON_CUSTOM);
     const secret = customField(el, "secret-access-key");
     secret.shadowRoot!.querySelector<Button>("wt-button")!.click();
@@ -1969,17 +1892,15 @@ describe("the secret's reveal button", () => {
     expect(customField(el, "secret-access-key").shadowRoot!.querySelector("input")!.type).toBe(
       "text",
     );
+    await typeCustom(el, "secret-access-key", "NEW-SECRET-1");
     await press(el, "cancel-edit");
-    await vi.waitFor(() => expect(q(el, "[data-test=edit-settings]")).not.toBeNull());
-    await press(el, "edit-settings");
-    await vi.waitFor(() => expect(q(el, "[data-test=save-settings]")).not.toBeNull());
     await typeCustom(el, "secret-access-key", "NEW-SECRET-2");
     expect(customField(el, "secret-access-key").shadowRoot!.querySelector("input")!.type).toBe(
       "password",
     );
   });
 
-  it("is back to hidden when the editor is opened again after a save", async () => {
+  it("is back to hidden after a save", async () => {
     const { el, api } = await openEdit(ON_CUSTOM);
     const secret = customField(el, "secret-access-key");
     secret.shadowRoot!.querySelector<Button>("wt-button")!.click();
@@ -1987,9 +1908,6 @@ describe("the secret's reveal button", () => {
     await typeCustom(el, "secret-access-key", "NEW-SECRET-1");
     await press(el, "save-settings");
     await vi.waitFor(() => expect(api.applyBackup).toHaveBeenCalledOnce());
-    await vi.waitFor(() => expect(q(el, "[data-test=edit-settings]")).not.toBeNull());
-    await press(el, "edit-settings");
-    await vi.waitFor(() => expect(q(el, "[data-test=save-settings]")).not.toBeNull());
     await typeCustom(el, "secret-access-key", "NEW-SECRET-2");
     expect(customField(el, "secret-access-key").shadowRoot!.querySelector("input")!.type).toBe(
       "password",
@@ -2101,8 +2019,6 @@ describe("a folder on this box and a bucket together", () => {
     expect(await buttonState(el, "apply")).toEqual(["primary", true]);
     await setFolder(el, true);
     expect(choice(el)!.error).toBe("");
-    expect(await buttonState(el, "apply")).toEqual(["secondary", true]);
-    await typeFolder(el, "/mnt/usb/waitron");
     expect(await buttonState(el, "apply")).toEqual(["primary", false]);
   });
 

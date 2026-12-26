@@ -329,26 +329,12 @@ describe.each(["light", "dark"] as const)("backup-screen a11y (%s theme)", (them
     await expectNoA11yViolations(host);
   });
 
-  it("renders the enabled edit-settings form accessibly", async () => {
-    const { el, host } = await mountWidget<BackupScreen>(
-      "dashboard-backup-screen",
-      { onboardingIntent: "live", api: stubApi(ENABLED) },
-      theme,
-    );
-    await flush(el);
-    q(el, "[data-test=edit-settings]")!.click();
-    await flush(el);
-    await expectNoA11yViolations(host);
-  });
-
   it("renders the settings editor accessibly with Save quiet, then with Save ready after an edit", async () => {
     const { el, host } = await mountWidget<BackupScreen>(
       "dashboard-backup-screen",
       { onboardingIntent: "live", api: stubApi(ENABLED) },
       theme,
     );
-    await flush(el);
-    q(el, "[data-test=edit-settings]")!.click();
     await flush(el);
     const save = q(el, "[data-test=save-settings]") as HTMLElementTagNameMap["wt-button"];
     expect([save.variant, save.disabled]).toEqual(["secondary", true]);
@@ -366,7 +352,7 @@ describe.each(["light", "dark"] as const)("backup-screen a11y (%s theme)", (them
     await expectNoA11yViolations(host);
   });
 
-  it("renders turning archives on accessibly with Apply quiet, then with Apply ready after an edit", async () => {
+  it("renders turning archives on accessibly with Apply ready, then with Cancel after an edit", async () => {
     const { el, host } = await mountWidget<BackupScreen>(
       "dashboard-backup-screen",
       { onboardingIntent: "live", api: stubApi({ ...OFF, recoveryKeySet: true }) },
@@ -374,7 +360,8 @@ describe.each(["light", "dark"] as const)("backup-screen a11y (%s theme)", (them
     );
     await flush(el);
     const apply = q(el, "[data-test=apply]") as HTMLElementTagNameMap["wt-button"];
-    expect([apply.variant, apply.disabled]).toEqual(["secondary", true]);
+    expect([apply.variant, apply.disabled]).toEqual(["primary", false]);
+    expect(q(el, "[data-test=cancel-edit]")).toBeNull();
     await expectNoA11yViolations(host);
     q(el, "[data-test=destination]")!.dispatchEvent(
       new CustomEvent("wt-change", {
@@ -384,8 +371,7 @@ describe.each(["light", "dark"] as const)("backup-screen a11y (%s theme)", (them
       }),
     );
     await el.updateComplete;
-    await apply.updateComplete;
-    expect([apply.variant, apply.disabled]).toEqual(["primary", false]);
+    expect(q(el, "[data-test=cancel-edit]")).not.toBeNull();
     await expectNoA11yViolations(host);
   });
 
@@ -405,8 +391,6 @@ describe.each(["light", "dark"] as const)("backup-screen a11y (%s theme)", (them
       theme,
     );
     await flush(el);
-    q(el, "[data-test=edit-settings]")!.click();
-    await flush(el);
     await chooseOption(q(el, "[data-test=days-mode]")!, "weekdays");
     q(el, "[data-test=weekday-1]")!.click();
     await el.updateComplete;
@@ -422,8 +406,6 @@ describe.each(["light", "dark"] as const)("backup-screen a11y (%s theme)", (them
       { onboardingIntent: "live", api: stubApi(ENABLED) },
       theme,
     );
-    await flush(el);
-    q(el, "[data-test=edit-settings]")!.click();
     await flush(el);
     q(el, "[data-test=retain-count]")!.dispatchEvent(
       new CustomEvent("wt-change", { detail: { value: "" }, bubbles: true, composed: true }),
@@ -502,6 +484,7 @@ describe.each(["light", "dark"] as const)("backup-screen a11y (%s theme)", (them
       expect(actions().error).toContain(codeMessage("backup.archive_test_failed")),
     );
     await setFolder(el, true);
+    change(el, "[data-test=destination]", "");
     await chooseOption(q(el, "[data-test=archive-destination]")!, "none");
     await el.updateComplete;
     const folder = q(el, "[data-test=destination]") as HTMLElementTagNameMap["wt-input"];
