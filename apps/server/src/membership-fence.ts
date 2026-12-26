@@ -20,3 +20,10 @@ export function shouldFenceRestart(
 ): boolean {
   return !bootFenced && isFenced(document, nodeId);
 }
+
+export function hasOnlyPrimary(held: SignedMembershipDocument, nodeId: string): boolean {
+  return (
+    held.body.nodes.some((node) => node.nodeId === nodeId && node.standing === "serving-primary") &&
+    held.body.nodes.every((node) => node.nodeId === nodeId || node.standing === "evicted")
+  );
+}

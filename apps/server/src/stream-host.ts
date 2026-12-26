@@ -49,6 +49,7 @@ import { boundObjectStore } from "./bounded-store.js";
 import { caCertPath } from "./box-secrets.js";
 import { startStorePipe, type StorePipe, type StorePipeDeps } from "./spare-pipe.js";
 import { spareStoreBucket } from "./spare-store.js";
+import { hasOnlyPrimary } from "./membership-fence.js";
 import type { Logger } from "./logger.js";
 import { credentialField } from "./credentials.js";
 import { readNodeIdentityKey } from "./node-identity.js";
@@ -236,15 +237,6 @@ async function ownSignedPointer(deps: BucketMainDeps, pointer: SignedPointer): P
   if (pointer.body.nodeId !== deps.nodeId) return false;
   const own = nodeSigningPublicKey(await readNodeIdentityKey(deps.node, deps.ring, deps.nodeId));
   return verifyPointer(pointer, own);
-}
-
-type HeldMembership = NonNullable<Awaited<ReturnType<typeof readNodeMembership>>>;
-
-function hasOnlyPrimary(held: HeldMembership, nodeId: string): boolean {
-  return (
-    held.body.nodes.some((node) => node.nodeId === nodeId && node.standing === "serving-primary") &&
-    held.body.nodes.every((node) => node.nodeId === nodeId || node.standing === "evicted")
-  );
 }
 
 export type StartupBucketAnswer = "unconfigured" | "clear" | "silent" | BucketReplacement;

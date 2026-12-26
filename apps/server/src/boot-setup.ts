@@ -32,8 +32,7 @@ import {
   stageConfigurationImportFile,
 } from "./configuration-import.js";
 import { configurationImport, validateConfigurationBundle } from "./configuration-transfer.js";
-import { createFiscalReadinessStore } from "./fiscal-readiness.js";
-import { fiscalReadinessInput, submitFiscalReadiness } from "./fiscal-readiness-runner.js";
+import { createFiscalReadinessChecks } from "./fiscal-readiness-checks.js";
 import { mountSetup } from "./setup-api.js";
 import { createUploadedBackupStore } from "./setup-uploaded-backup.js";
 import { createSetupBoxName } from "./setup-box-name.js";
@@ -333,52 +332,14 @@ export function mountSetupRoutes({
           signal,
         ),
       clearConfiguration: () => clearStagedConfigurationImport(config.stateDir),
-      runFiscalTest: async ({ request, contribution, secret, captureReply }) => {
-        const resolvedConfig = venueModuleConfig(moduleConfig, request.venue.fiscalTerritory);
-        const modules = enabledModules(availableModules, resolvedConfig);
-        const moduleVersions = await schemaVersionsByModule(store, modules);
-        const input = fiscalReadinessInput({
-          venue: request.venue,
-          contribution,
-          secret,
-          moduleVersions,
-          applicationVersion: build,
-        });
-        return createFiscalReadinessStore(
-          config.stateDir,
-          () =>
-            submitFiscalReadiness({
-              captureReply,
-              stateDir: config.stateDir,
-              migrationsRoot: config.migrationsRoot,
-              modules,
-              venue: request.venue,
-              contribution,
-              secret,
-              ring,
-              readinessInput: input,
-            }),
-          ring.current.key,
-        ).run(input);
-      },
-      assertFiscalReady: async ({ request, contribution, secret }) => {
-        const resolvedConfig = venueModuleConfig(moduleConfig, request.venue.fiscalTerritory);
-        const modules = enabledModules(availableModules, resolvedConfig);
-        const moduleVersions = await schemaVersionsByModule(store, modules);
-        await createFiscalReadinessStore(
-          config.stateDir,
-          async () => ({ status: "uncertain" }),
-          ring.current.key,
-        ).assertReady(
-          fiscalReadinessInput({
-            venue: request.venue,
-            contribution,
-            secret,
-            moduleVersions,
-            applicationVersion: build,
-          }),
-        );
-      },
+      ...createFiscalReadinessChecks({
+        store,
+        ring,
+        config,
+        build,
+        moduleConfig,
+        availableModules,
+      }),
       // The fiscal slot comes from the REQUEST's territory: the box's `moduleConfig` base is
       // default-on, which with two fiscal-slot members would be ambiguous.
       provision: async (req, beforeTransaction) => {
