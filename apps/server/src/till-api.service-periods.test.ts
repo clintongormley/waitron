@@ -3321,6 +3321,8 @@ describe("a dish whose period ended earlier today", () => {
       async (_, weekdays) => {
         const { v, printerId, id } = await parkedAtLunch(undefined, undefined, weekdays);
         at(new Date("2026-10-06T10:00:00+02:00"));
+        // Only a box whose time is not confirmed still sends an order opened on an earlier day.
+        v.cfg.clockUnconfirmed = () => true;
         expect(await place(v, id)).toEqual({ status: 200, body: { id, status: "placed" } });
         expect(await marksOf(id)).toEqual([
           { unitPriceGross: 400, latePeriodName: null, lateConfirmedBy: null },
