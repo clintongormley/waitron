@@ -895,7 +895,7 @@ async function setRetainCount(el: BackupScreen, value: string) {
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe("another S3-compatible bucket", () => {
-  it.each(["ca-ES", "ca-ES-valencia"])(
+  it.each(["ca-ES", "ca-ES-valencia", "gl-ES"])(
     "shows the full endpoint label for off-box storage at 390 px in %s",
     async (locale) => {
       const previousLocale = currentLocale();
@@ -908,6 +908,7 @@ describe("another S3-compatible bucket", () => {
       await page.viewport(390, 850);
       await expect.poll(() => innerWidth).toBe(390);
       const { el } = await openConfigure();
+      el.parentElement!.style.padding = "0 var(--wt-space-4)"; // The Dashboard's own edge.
       await choose(el, "custom-s3");
       const endpoint = customField(el, "endpoint");
       await endpoint.updateComplete;

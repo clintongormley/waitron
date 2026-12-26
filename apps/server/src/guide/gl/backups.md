@@ -36,7 +36,7 @@ Para abrir o restaurante de verdade coa configuración coa que practicaches, seg
 
 En **Copias de seguridade**, abre **Copia programada** para escoller onde e cando se fan as copias. Nun servidor novo, a páxina propón **Un cartafol neste servidor** con `/var/lib/waitron/backups`, o cartafol de copias do propio servidor. Para usar outro cartafol, introduce a súa ruta completa. Se falla o disco do servidor, perderás a copia gardada nel. Escolle almacenamento fóra do servidor ou Waitron Cloud para gardar unha copia fóra do servidor.
 
-Para usar **Almacenamento compatible con S3**, cubre os campos **Nome do depósito**, **Rexión**, **Identificador da chave de acceso** e **Chave de acceso secreta** cos datos do teu provedor. Indica o **Enderezo de conexión (en branco para Amazon S3)** ou o **Cartafol (opcional)** se cómpre. Podes escoller só o almacenamento ou gardar as copias tanto no cartafol coma no almacenamento.
+Para usar **Almacenamento compatible con S3**, cubre os campos **Nome do depósito**, **Rexión**, **Identificador da chave de acceso** e **Chave de acceso secreta** cos datos do teu provedor. Indica o **Enderezo (en branco para Amazon S3)** ou o **Cartafol (opcional)** se cómpre. Podes escoller só o almacenamento ou gardar as copias tanto no cartafol coma no almacenamento.
 
 Escolle os días e a hora, cantas copias queres conservar e que antigüidade máxima poden ter. Deixa seleccionada a opción **Tras o peche** se queres facer as copias despois do peche e dos informes do día. Despois escolle **Activa as copias de seguridade**.
 

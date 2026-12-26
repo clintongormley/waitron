@@ -256,7 +256,7 @@ export const galicianBackups = {
   "stream.status.last": "Última copia confirmada",
   "stream.status.never": "Aínda ningunha",
   "stream.status.bucket_check": "Comprobación da localización das copias de seguridade",
-  "stream.form.endpoint": "Enderezo de conexión (en branco para Amazon S3)",
+  "stream.form.endpoint": "Enderezo (en branco para Amazon S3)",
   "stream.form.region": "Rexión",
   "stream.form.bucket": "Nome do depósito",
   "stream.form.prefix": "Cartafol (opcional)",
