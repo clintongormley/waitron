@@ -5437,17 +5437,17 @@ const eu = {
     "{subject} ({date}): erlojua atzeratzean, {time} bi aldiz izango da. Ordutegi hau bietan aplikatuko da.",
   "hours.duplicate_skipped": "Egun horretan erlojuak ordutegi honetako ordu bat saltatzen du.",
   "hours.date_moved_clash":
-    "Data hau {date} egunetik kenduz gero, ohiko ordutegia ondoko egun batekoarekin gainjarriko litzateke.",
+    "Data hau {date} egunetik beste egun batera eramanez gero, ohiko ordutegia ondoko egun batekoarekin gainjarriko litzateke.",
   "hours.delete_clash":
     "Data hau ezabatuz gero, ohiko ordutegia {date} egunekoarekin gainjarriko litzateke.",
   "hours.menu_clash":
-    "{department}: menuen ordutegia ondoko egun batekoarekin gainjarriko litzateke edo erlojuak saltatzen duen ordu bat erabiliko luke.",
+    "{department}: karten ordutegia ondoko egun batekoarekin gainjarriko litzateke edo erlojuak saltatzen duen ordu bat erabiliko luke.",
   "hours.menu_overlap":
-    "{department}: menuen ordutegia ondoko egun batekoarekin gainjarriko litzateke.",
+    "{department}: karten ordutegia ondoko egun batekoarekin gainjarriko litzateke.",
   "hours.menu_clock_skips":
-    "{department}: menuen ordutegiak egun horretan erlojuak saltatzen duen ordu bat erabiltzen du.",
+    "{department}: karten ordutegiak egun horretan erlojuak saltatzen duen ordu bat erabiltzen du.",
   "hours.menu_delete_clash":
-    "Data hau ezabatuz gero, ohiko asteko menuen ordutegia ({department}) {date} eguneko menuen ordutegiarekin gainjarriko litzateke.",
+    "Data hau ezabatuz gero, ohiko asteko karten ordutegia ({department}) {date} eguneko karten ordutegiarekin gainjarriko litzateke.",
   "hours.field_refused": "Balio hau ez da baliozkoa.",
   "hours.period_unsaved": "Ezin izan da tarte horietako bat bidali bezala gorde.",
   "hours.subject_gone": "Ordutegi hau dagokion sukaldeko partidetako bat ez da jada existitzen.",
@@ -5709,8 +5709,7 @@ const eu = {
   "period.delete_special_days": "{count} egun berezitan",
   "period.delete_open_in": "{name} irekita dago {where}.",
   "period.delete_only_period": "«{department}» sailaren zerbitzu-tarte bakarra «{name}» da.",
-  "period.delete_only_closes":
-    "Ezabatuz gero, «{department}» urtaro guztietako egun guztietan itxiko da",
+  "period.delete_only_closes": "Ezabatuz gero, «{department}» urteko egun guztietan itxiko da",
   "period.delete_only_where": ", {where}.",
   "period.delete_only_hint":
     "«{department}» irekita mantentzeko, gehitu beste zerbitzu-tarte bat lehenik.",
