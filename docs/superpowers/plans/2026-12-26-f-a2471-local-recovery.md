@@ -14,19 +14,9 @@
 
 - `unlock-master.sh` prints the warning and wait, then repeats the visible `systemd-ask-password --echo=yes` prompt on `/dev/tty1` only. Check the shell label and refusal against `packages/recovery-pack/src/i18n/master-key-field.ts`.
 
-```text
-Waitron · Disco bloqueado / Disk locked
-El chip de seguridad no ha desbloqueado el disco.
-The security chip did not unlock the disk.
-No se pueden comprobar los archivos de arranque.
-The startup files cannot be checked.
-La imagen de arranque no está firmada. / The startup image is unsigned.
+**Proposals for the owner, 26 December.** We propose waits of 2, 4, 8, 16, 32 and then 60 seconds after failed attempts. The owner did not choose those numbers (B3 §7, lines 820–824). Lane P proposes dropping B3’s two startup warnings (lines 843–846) because neither changes the choices on this screen. A modified startup image could still capture the key. If the owner agrees, add a dated note to B3 in the implementation change.
 
-0 + Intro para apagar / 0 + Enter to power off
-Clave maestra / Master key
-```
-
-Show the key as typed, including spaces. On refusal show “Clave maestra incorrecta. / Wrong master key.” and “Nuevo intento en 2 s / Retry in 2 s” with the actual wait. Redraw the prompt after the wait.
+Use the seven states in lane F’s `receipts/a2471/drawing.md`. Show the key as typed, spaces included. Clear the screen on each redraw and hide tool output. Check both in the emulator. Keep the refusal until the next Enter. Count down the wait, discard input during it and restore the empty prompt afterwards. Empty Enter redraws without a penalty. Clear the key before showing success or shutdown.
 
 ## Build and checks · one pull request
 
@@ -50,5 +40,6 @@ files:
 - apps/server/src/guide/*/backup-recovery.md
 - docs/backlog.md
 - docs/backlog/box.md
+- docs/superpowers/specs/2026-10-21-b3-usb-installer-design.md
 - docs/superpowers/plans/2026-12-26-f-a2471-local-recovery.md
 ```
