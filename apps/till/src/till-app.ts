@@ -6634,7 +6634,7 @@ export class TillApp extends TillStartup {
                           .drillEdge=${drillReachesEdges({ signingIn, deviceMode: this.deviceMode, drill: this.drill, historicalReceipt: this.historicalReceipt })}
                           .operatorName=${signingIn ? (this.signInRead?.displayName ?? this.operatorName) : this.operatorName}
                           .dashboardHref=${!signingIn && this.dashboardEnrolled ? new URL("/", this.#serverOrigin()).href : undefined}
-                          .ownAccount=${signingIn || this.deviceMode ? undefined : { api: this.api, personId: this.operatorPersonId, session: this.#operatorSession, confirmPinChange: (open: () => void) => this.#requestLeave(open, "signout"), pinChanged: () => void this.#onLogout({ endServerSession: false, pinChanged: true }) }}
+                          .ownAccount=${signingIn || this.deviceMode ? undefined : { time: this.#ownTime, api: this.api, personId: this.operatorPersonId, session: this.#operatorSession, confirmPinChange: (open: () => void) => this.#requestLeave(open, "signout"), pinChanged: () => void this.#onLogout({ endServerSession: false, pinChanged: true }) }}
                           .managerPin=${
                             !signingIn &&
                             this.permissions.includes("person.manage") &&

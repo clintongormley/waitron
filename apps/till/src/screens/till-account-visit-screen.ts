@@ -194,10 +194,8 @@ export class TillAccountVisit extends LitElement {
     loadFloorAfterClockPrompt: () => undefined,
   });
 
-  #clockAction(action: TillClockAction, tipDepartment?: string | null): void {
-    void this.#time.onClockAction(
-      new CustomEvent("clock-action", { detail: { action, tipDepartment } }),
-    );
+  #clockAction(action: TillClockAction): void {
+    void this.#time.onClockAction(new CustomEvent("clock-action", { detail: { action } }));
   }
 
   constructor() {
@@ -247,6 +245,13 @@ export class TillAccountVisit extends LitElement {
 
   #open(view: View): void {
     this.#time.stopHours();
+    if (this.view === "department" && view === "you")
+      requestAnimationFrame(() =>
+        this.renderRoot
+          .querySelector("[data-tip-department]")
+          ?.shadowRoot?.querySelector("button")
+          ?.focus(),
+      );
     this.view = view;
     if (view === "hours") this.#time.openHours();
     if (view === "schedule" || view === "hours")
@@ -308,7 +313,7 @@ export class TillAccountVisit extends LitElement {
             )
           : nothing
       }
-      ${clockDepartment(clock, this.#time.clockActionBusy, (id) => this.#clockAction("department", id))}
+      ${clockDepartment(clock, this.#time.clockActionBusy, () => this.#open("department"))}
       ${accountTimeRows(
         this.clockingAvailable
           ? floorHoursRows(this.#time.hoursBusy, this.#time.checkTimesCount, () =>
@@ -379,6 +384,7 @@ export class TillAccountVisit extends LitElement {
         );
       default:
         return html`<till-own-account-editor
+          .time=${this.#time}
           .api=${this.api}
           .view=${this.view}
           .visitLocale=${this.visitLocale}

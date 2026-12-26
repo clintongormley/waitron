@@ -1,4 +1,3 @@
-import { clockDepartment } from "./clock-department.js";
 import { refusalBox } from "./refusal-box.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { createRef, ref } from "lit/directives/ref.js";
@@ -199,12 +198,7 @@ export function floorMenu(
   const hours = shell.clockAvailable
     ? floorHoursRows(shell.hoursBusy, shell.checkTimesCount, () => emit("my-hours"))
     : nothing;
-  const department = shell.clockAvailable
-    ? clockDepartment(shell.clockState, shell.clockBusy, (tipDepartment) =>
-        emit("clock-action", { action: "department", tipDepartment }),
-      )
-    : nothing;
-  const rows = html`${department}${accountTimeRows(hours, schedule)}`;
+  const rows = accountTimeRows(hours, schedule);
   const actions = floor?.moreActions();
   return floorMoreSheet(
     shell.transferCount,
@@ -222,6 +216,7 @@ export function floorMenu(
             rows: shell.ownAccount
               ? html`<till-signed-in-account
                   .account=${shell.ownAccount}
+                  .clock=${shell.clockAvailable ? shell.clockState : null}
                   .displayName=${shell.operatorName}
                   .rows=${rows}
                   .openPin=${context.openPin}

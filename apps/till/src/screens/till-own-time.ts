@@ -148,11 +148,15 @@ export class TillOwnTime {
   }
 
   get canClockOut(): boolean {
-    return (
-      this.clockAvailable &&
-      this.clockSnapshot.state !== null &&
-      this.clockSnapshot.state.state !== "out"
-    );
+    return this.clockAvailable && this.clockState !== null && this.clockState.state !== "out";
+  }
+
+  async changeDepartment(id: string | null) {
+    if (!this.clockState) await this.refreshClock();
+    if (this.clockActionBusy) return "server.none_answering";
+    if (await this.#clocking?.act("department", id)) return;
+    this.#clocking?.forgetFailedWrite();
+    return this.clockState ? "first_read.failed" : "server.none_answering";
   }
 
   get clockActionBusy(): boolean {
@@ -798,11 +802,7 @@ export class TillOwnTime {
   async onClockAction(
     event: CustomEvent<{ action: TillClockAction; tipDepartment?: string | null }>,
   ): Promise<void> {
-    if (
-      this.#clocking === undefined ||
-      clockActionUnavailable(this.clockSnapshot, this.attendanceSnapshot)
-    )
-      return;
+    if (!this.#clocking || this.clockActionBusy) return;
     const { action, tipDepartment } = event.detail;
     if (
       action === "in" &&

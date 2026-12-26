@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, openTillMore } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { en } from "./i18n/strings.js";
@@ -109,6 +109,28 @@ describe("till attendance at sign-in and Clock in", () => {
     { id: "bar", name: "Bar" },
     { id: "deli", name: "Deli" },
   ];
+  it("keeps the assigned department visible after refusal and lets staff retry", async () => {
+    const state = { ...clockState("working", "in"), tipDepartments, currentTipDepartment: "bar" };
+    const f = await clockApp({ state });
+    f.api.changeClockDepartment
+      .mockRejectedValueOnce(new Error())
+      .mockResolvedValue({ ...state, currentTipDepartment: "deli" });
+    await signIn(f.el);
+    await working(f.el);
+    const menu = await openTillMore(f.el.shadowRoot!.querySelector("till-shell")!, "you");
+    const row = menu.querySelector<HTMLElementTagNameMap["wt-menu-row"]>(
+      "wt-menu-row[data-tip-department]",
+    )!;
+    await userEvent.click(row);
+    const deli = page.getByText("Deli", { exact: true });
+    await deli.click();
+    await expect.element(page.getByText(en["first_read.failed"]), { timeout: 1500 }).toBeVisible();
+    await expect.element(deli).toBeVisible();
+    expect(row.value).toBe("Bar");
+    await deli.click();
+    await vi.waitFor(() => expect(row.value).toBe("Deli"));
+  });
+
   it("changes to Both in the signed-in You menu", async () => {
     const state = { ...clockState("working", "in"), tipDepartments, currentTipDepartment: "bar" };
     const f = await clockApp({ state });
@@ -121,10 +143,13 @@ describe("till attendance at sign-in and Clock in", () => {
     );
     expect(row?.value).toBe("Bar");
     await userEvent.click(row!);
-    const choices = menu.querySelectorAll("wt-choice-tile");
+    const choices = menu
+      .querySelector("till-own-account-editor")!
+      .shadowRoot!.querySelectorAll("wt-choice-tile");
     expect(choices[0]?.selected).toBe(true);
     await userEvent.click(choices[2]!);
     await vi.waitFor(() => expect(row?.value).toBe("Both"));
+    await vi.waitFor(() => expect(row!.matches(":focus-within")).toBe(true));
   });
 
   it("keeps the chosen tip department through Answer later", async () => {

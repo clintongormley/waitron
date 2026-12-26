@@ -1076,13 +1076,41 @@ describe("till-lock-screen", () => {
       });
       await page.getByRole("button", { name }).click({ timeout: 2000 });
       await page.getByText("Deli", { exact: true }).click();
-      await expect.element(page.getByRole("button", { name: /Department.*Deli/ })).toBeVisible();
+      const changed = page.getByRole("button", { name: /Department.*Deli/ });
+      await expect.element(changed).toBeVisible();
+      await vi.waitFor(() => {
+        const button = changed.element();
+        expect(button.matches(":focus")).toBe(true);
+      });
       expect(requests).toContainEqual([
         "/api/clock/department",
         { expectedEntryId: "entry", tipDepartment: "deli" },
       ]);
     },
   );
+
+  it("keeps the department page open when the box cannot confirm the change", async () => {
+    const shift = {
+      ...clockState("working", "entry", "p2"),
+      tipDepartments: ["Bar", "Deli", "Cafe"].map((name) => ({ id: name, name })),
+      currentTipDepartment: "Bar",
+    };
+    let offline = false;
+    await visitWhileWorking({
+      "/api/clock/state": () => {
+        if (offline) throw new TypeError();
+        return Response.json(shift);
+      },
+      "/api/clock/department": () => {
+        offline = true;
+        throw new TypeError();
+      },
+    });
+    await page.getByRole("button", { name: /Department.*Bar/ }).click();
+    await page.getByText("All", { exact: true }).click();
+    await expect.element(page.getByText("Can't reach the box.")).toBeVisible();
+    await expect.element(page.getByText("Deli", { exact: true })).toBeVisible();
+  });
 
   it("starts a break from the visit", async () => {
     const { requests } = await visitWhileWorking({
