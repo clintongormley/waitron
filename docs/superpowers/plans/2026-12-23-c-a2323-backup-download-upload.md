@@ -133,7 +133,7 @@ files:
 
 ## PR 2: the upload (branch `feat/c-a2323-upload`; the owner lands it, and its description says so)
 
-**26 December 2026, as built:** the page sends the file as a raw body to `POST /setup-api/recovery/upload?name=…`, and `GET` on the same address says which file the box holds. The 120 seconds in point 6 count as silent when under 65,536 more bytes arrive. Up to the build's commit `7c02ef6ff7` the branch adds 875 lines outside test files and test helpers and 1,269 inside them, against the numbers under "Land-check" below.
+**26 December 2026, as built:** the page sends the file as a raw body to `POST /setup-api/recovery/upload?name=…`, and `GET` on the same address says which file the box holds. The 120 seconds in point 6 count as silent when under 65,536 more bytes arrive. Before sending, the page asks the same address with `?size=…` whether the box would take a file of that size. The numbers under "Land-check" below were raised by the watcher on 26 December.
 
 1. **"Upload a file"** sits beside **Look again**, under the stick's list. The page checks the size and the first five bytes before sending anything; the box checks both again by itself.
 2. **Sent once, then a row in the list,** marked "Uploaded". From there **nothing differs from a stick**: the master key, the check page, the old box, a newer live backup, the identity. All of those read the opened file (read).
@@ -168,10 +168,14 @@ files:
 - **Changed test checks, expected:** `setup-api.upload-refused.test.ts` stays, since the three old addresses still refuse a file; the receive-limit tests gain one address; tests that pin the help. **`Design rule change:`** Restore from backup can take an uploaded file, and progress is a line of text.
 
 Land-check:
-product: 450-800
-tests: 550-950
+product: 450-880
+tests: 550-1150
 files:
 - apps/server/src/setup-*.ts
+- apps/server/src/boot-setup.ts
+- apps/server/src/cloud-email.ts
+- apps/server/src/testing/setup-archive-upload.ts
+- apps/server/src/guide/*/servers.md
 - apps/server/src/drive-backup-files*.ts
 - apps/server/src/request-receive-limits*.ts
 - apps/server/src/boot.ts

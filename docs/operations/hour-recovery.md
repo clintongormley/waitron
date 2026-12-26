@@ -157,7 +157,10 @@ When the box cannot use or read the file after **Restore backup** is pressed, th
 choosing the file, with "The backup file was not accepted." under the list, and restores nothing
 (`restore-screen.test.ts`, "a drive file %o refused while the box copies it at Restore goes back to
 the list and says so under it" and "a drive file refused %s for the countdown, the old box confirmed
-off, goes back to the list and says so under it (%o)"). If the USB stick has been pulled out, the
+off, goes back to the list and says so under it (%o)"). If another file was uploaded meanwhile, the
+page also goes back to choosing the file, chooses the newer one and says "The backup file changed
+after you reviewed it." under the list (`restore-screen-upload.test.ts`, "says once, under the list,
+that the file was replaced before %s"). If the USB stick has been pulled out, the
 file is no longer listed: the line under the list can say "Choose a backup file." instead, and the
 line above the buttons says "The backup file could not be read." until another file is chosen or the
 master key changes (the same file's "a file that could not be read because its stick is gone says so

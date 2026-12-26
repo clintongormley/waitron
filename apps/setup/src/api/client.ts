@@ -402,7 +402,7 @@ async function apiError(res: Response): Promise<ApiError> {
 
 const UPLOAD_PATH = "/setup-api/recovery/upload";
 
-/** The box copies or reads the drive file while the request stays open, so a dropped connection
+/** The box copies or reads the backup file while the request stays open, so a dropped connection
  * is answered as its own code. Each other field is a string or an object, as the box's drive
  * parser takes them. */
 async function sendDriveRequest(

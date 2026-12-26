@@ -29,7 +29,8 @@ export type SetupArchiveReceiver = ReceiveArchive & {
 };
 
 /** Setup's receiver over a drives folder of the test's own: a drive route takes a JSON body
- * naming a file {@link SetupArchiveReceiver.onDrive} placed; any other request is an upload. */
+ * naming a file {@link SetupArchiveReceiver.onDrive} placed or
+ * {@link SetupArchiveReceiver.uploaded} sent; any other request is an upload. */
 export function useSetupArchiveUpload(): SetupArchiveReceiver {
   let dir: Promise<string> | undefined;
   const testDir = () => (dir ??= mkdtemp(join(tmpdir(), "setup-route-archive-")));

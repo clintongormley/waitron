@@ -2120,7 +2120,8 @@ declare module "@waitron/shared" {
     "restore.stream_only_backup_files": Record<string, never>;
     "restore.stream_folder_required": { folders: string[] };
     /** The file or bucket copy a restore found is not the one the person reviewed (setup sends
-     * the reviewed copy's `selectedSourceId`); nothing was staged. */
+     * the reviewed copy's `selectedSourceId`), or the uploaded file a request names is no longer the
+     * one the box holds; nothing was staged. */
     "restore.copy_changed": Record<string, never>;
     "restore.successor_unconfirmed": { successorNodeId: string | null };
     "restore.stream_pointer_unverified": {
