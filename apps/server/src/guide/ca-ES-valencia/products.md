@@ -777,6 +777,7 @@ Si a la teua sala els plats s’envien a cuina quan cobres, el punt de venda com
 respost la pregunta sobre al·lèrgies abans de cobrar els plats pendents d’enviar. Si falta la
 resposta, te la demana. Respon per a continuar amb el mateix cobrament. Si cancel·les, tornes a la
 pantalla de cobrament sense haver cobrat res.
+Després de triar els plats, l’últim botó és **Continua**, o **Continua igualment** després d’una alerta d’al·lèrgia.
 
 A la pàgina de cada comensal, tria els seus plats. Una elecció abasta tota la línia de la comanda, encara que
 tinga dues racions. Un plat sense triar és per a la taula. El punt de venda el comprova amb tots els comensals

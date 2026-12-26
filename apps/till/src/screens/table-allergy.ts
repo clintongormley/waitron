@@ -40,6 +40,7 @@ interface TableAllergyDialogState {
   combined?: { prompt: LateSendPrompt; check: SendCheck };
   key: string;
   view: PartyAllergyRead;
+  payment?: boolean;
   mode?: "send" | "edit";
   busy: boolean;
   refusal?: string;
@@ -54,6 +55,7 @@ interface TableAllergyDialogState {
 }
 
 interface TableAllergyCallbacks {
+  payInsets(): TillPartyAllergyDialog["insets"];
   api(): TillApi;
   operatorSession(): number;
   orderVisit(): number;
@@ -476,6 +478,7 @@ export class TableAllergy {
         this.allergyDialog = {
           key,
           view,
+          payment,
           current,
           busy: false,
           resolve: (result) => resolve(result.kind === "ready" && ready ? ready : result),
@@ -644,6 +647,8 @@ export class TableAllergy {
     }
     return html`<till-party-allergy-dialog
       .view=${open.view}
+      .payment=${!!open.payment}
+      .insets=${open.payment ? this.callbacks.payInsets() : undefined}
       .mode=${open.mode ?? "send"}
       .backLabel=${order?.tableHeading ?? ""}
       .scopeKey=${open.key}

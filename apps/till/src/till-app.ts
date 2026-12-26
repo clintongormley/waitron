@@ -2530,6 +2530,8 @@ export class TillApp extends TillStartup {
   });
 
   readonly #tableAllergy = new TableAllergy(this, {
+    payInsets: () =>
+      this.#payOrderPanePlacement(this.billPaying?.found ? "find-bill" : this.billPaying),
     api: () => this.api,
     operatorSession: () => this.#operatorSession,
     orderVisit: () => this.#orderVisit,

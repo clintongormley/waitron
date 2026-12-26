@@ -1,7 +1,7 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { onTestFinished, afterEach, beforeEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { TillApp } from "./till-app.js";
-import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, pageAt, resetPage } from "./widgets/test-helpers.js";
 import { usePressClock } from "./widgets/early-press.test-helpers.js";
 import { allergyView } from "../test/allergy-app-fixture.js";
 import {
@@ -21,12 +21,18 @@ usePressClock();
 beforeEach(() => resetBillPayDrafts());
 afterEach(cleanupWidgets);
 
-it.each(["table", "found", "other party", "lost reply", "save refused"])(
+it.each(["table", "alert", "found", "other party", "lost reply", "save refused"])(
   "asks before resuming the same cash payment from %s",
   async (source) => {
     const target = { kind: "lines" as const, orderId: "wo-4", lineNos: [] };
     const partyId = source === "other party" ? "v2" : "v1";
     const view = allergyView(null, target);
+    if (source === "other party") {
+      await pageAt(1280, 800);
+      onTestFinished(resetPage);
+    }
+    if (source === "alert")
+      Object.assign(view.dishes[0]!, { offeredBefore: false, allergens: { milk: {} } });
     view.partyId = partyId;
     if (source === "other party") view.snapshot.revision = 1;
     const previewPartyAllergy = vi.fn().mockResolvedValue(view);
@@ -57,7 +63,29 @@ it.each(["table", "found", "other party", "lost reply", "save refused"])(
     const question = () => el.shadowRoot!.querySelector("till-party-allergy-dialog");
     await expect.poll(question).not.toBeNull();
     expect(previewPartyAllergy.mock.calls[0]!.slice(0, 2)).toEqual([partyId, target]);
-    await userEvent.click(question()!.shadowRoot!.querySelector<HTMLElement>("[data-none]")!);
+    const root = question()!.shadowRoot!;
+    if (source === "other party")
+      expect(
+        root
+          .querySelector("wt-step-sheet")!
+          .style.getPropertyValue("--wt-row-actions-sheet-inline-inset"),
+      ).toBe("860px 0px");
+    if (source === "alert") {
+      const click = (key: string) => userEvent.click(root.querySelector<HTMLElement>(key)!);
+      await click("[data-allergies]");
+      await userEvent.fill(
+        root.querySelector('wt-input[name="guest-0-who"]')!.shadowRoot!.querySelector("input")!,
+        "Blue shirt",
+      );
+      await click('[data-code="milk"]');
+      await click("[data-primary]");
+      expect.soft(root.querySelector("[data-primary]")!.textContent).toContain("Continue");
+      await click('[data-tick="0:0"]');
+      await click("[data-primary]");
+      expect(root.querySelector("[data-primary]")!.textContent).toContain("Continue anyway");
+      return;
+    }
+    await userEvent.click(root.querySelector<HTMLElement>("[data-none]")!);
     if (source === "save refused") {
       await expect.poll(() => question()?.refusal).toBeTruthy();
       await userEvent.click(question()!.shadowRoot!.querySelector<HTMLElement>("[data-cancel]")!);

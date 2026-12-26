@@ -781,6 +781,7 @@ Se na túa sala os pratos se envían á cociña ao cobrar, o punto de venda comp
 respondiches á pregunta sobre as alerxias antes de cobrar os pratos pendentes de enviar. Se falta
 a resposta, pídecha. Responde para continuar co mesmo cobramento. Se cancelas, volves á pantalla
 de cobramento sen cobrar nada.
+Despois de escoller os pratos, o último botón é **Continúa**, ou **Continúa igualmente** tras unha alerta de alerxia.
 
 Na páxina de cada comensal, escolle os seus pratos. A selección abrangue toda a liña do pedido,
 mesmo se ten dúas racións. Un prato sen asignar é para a mesa. O punto de venda compróbao

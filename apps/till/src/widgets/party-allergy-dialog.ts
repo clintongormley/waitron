@@ -128,6 +128,7 @@ export class TillPartyAllergyDialog extends LitElement {
   @property({ attribute: false }) view!:
     AllergyMoveRead | Pick<AllergyMoveRead, "partyId" | "snapshot" | "dishes">;
   @property({ attribute: false }) staged?: AllergyPatch;
+  @property({ type: Boolean }) payment = false;
   @property() mode: "send" | "edit" | "check" = "send";
   @property({ attribute: false }) checkHeading?: string;
   @property({ attribute: false }) insets?: OrderSheetInsets;
@@ -520,7 +521,7 @@ export class TillPartyAllergyDialog extends LitElement {
   #deleteQuestion(index: number, opener: HTMLElement) {
     const name = allergyGuestName(this.draft.guests[index]?.who?.trim() ?? "", currentLocale());
     const staged =
-      this.mode === "check"
+      this.mode === "check" || this.payment
         ? ""
         : t(this.mode === "edit" ? "allergy.delete_on_save" : "allergy.delete_on_send");
     const assigned = Object.values(this.draft.ticks).includes(index);
@@ -840,7 +841,7 @@ export class TillPartyAllergyDialog extends LitElement {
         ? t("allergy.next")
         : editing
           ? t("allergy.save")
-          : checking
+          : checking || this.payment
             ? t(alert ? "allergy.continue_anyway" : "bill_pay.continue")
             : t(alert ? "allergy.anyway" : "allergy.send");
     const cancel = () => void this.#dismiss("cancel");
