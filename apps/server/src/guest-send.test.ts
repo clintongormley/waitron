@@ -99,7 +99,7 @@ import { guestBuild } from "./testing/guest-build.js";
 import { createCustomerMenuApp } from "./customer-menu-public.js";
 import { createPublicMenuView } from "./customer-menu-public-view.js";
 import { readOrderDetail } from "./orders-detail.js";
-import { createPartyBill, seatTable } from "./parties.js";
+import { createPartyBill, insertPartyBill, seatTable } from "./parties.js";
 
 it("fires a phone dish once, credits no waiter and keeps the phone off the staff view", async () => {
   const v = await setupVenue();
@@ -1632,8 +1632,8 @@ it.each(["visit.ended", "order.changed"])(
   },
 );
 
-async function waitingFirstOrder(payFirst = false) {
-  const { v, body, deps: base } = await orderFixture();
+async function waitingFirstOrder(payFirst = false, fixture = orderFixture()) {
+  const { v, body, deps: base } = await fixture;
   const deps = { ...base, payFirstAvailable: async () => payFirst };
   if (payFirst) await db.update(floorZones).set({ tablePayFirst: true });
   await db.update(floorZones).set({ tableOrdering: "on_their_own" });
@@ -1654,13 +1654,19 @@ async function waitingFirstOrder(payFirst = false) {
 }
 
 it("expires an unattended approval and its unused seating bill without a provider", async () => {
-  const { deps, table, id } = await waitingFirstOrder(true);
+  const { deps, table, id, v, visit } = await waitingFirstOrder(true);
   expect(await accept(deps, table.id, id)).toHaveProperty("state", "pay");
   const order = () =>
     db.select().from(guestTableOrders).where(eq(guestTableOrders.submissionId, id)).get();
-  const partyId = (await order())!.pending!.partyId!;
+  const approval = (await order())!;
+  const partyId = approval.pending!.partyId!;
   const bill = () =>
-    db.select().from(workingOrders).where(eq(workingOrders.partyId, partyId)).get();
+    db
+      .select()
+      .from(workingOrders)
+      .where(eq(workingOrders.partyId, partyId))
+      .orderBy(workingOrders.billNumber)
+      .get();
   const pass = (elapsed: number) =>
     settlePendingBillPayments(
       {
@@ -1672,6 +1678,28 @@ it("expires an unattended approval and its unused seating bill without a provide
       undefined,
       "local",
     );
+  for (const payment of ["pending", "received"]) {
+    const billId = await inTx((tx) =>
+      insertPartyBill(tx, { ...v.cfg, origin: { source: "customer", deviceId: null } }, partyId),
+    );
+    await inTx((tx) =>
+      placeGuestGroups(
+        tx,
+        v.cfg,
+        partyId,
+        billId,
+        approval.phoneId,
+        [{ release: "fire", lines: [line(v, "steak")] }],
+        "pay-and-send",
+      ),
+    );
+    const submissionId = randomUUID();
+    await db.insert(guestTableOrders).values({ ...approval, submissionId, acceptedBillId: billId });
+    if (payment === "pending") await seedPendingCardPayment(db, billId);
+    else await seedCashWithTip(db, billId, ALEX);
+    await withdrawTableOrder(deps, visit.pass, submissionId, approval.pending!.payBy);
+  }
+  expect(await firedTicketLineIds(partyId)).toEqual([]);
   const before = await revisionOf(partyId);
   await pass(599999);
   expect(await bill()).toMatchObject({ status: "open" });
@@ -1679,6 +1707,34 @@ it("expires an unattended approval and its unused seating bill without a provide
   expect(await order()).toMatchObject({ pending: null, reason: "expired", sentAt: null });
   expect(await bill()).toMatchObject({ status: "abandoned" });
   expect(await revisionOf(partyId)).toBe(before + 1);
+  const rows = await db.select().from(guestTableOrders);
+  expect(rows.filter((row) => row.pending && row.acceptedBillId)).toHaveLength(2);
+  expect(
+    await inTx(async (tx) => recentTableOrders(tx, table.id, new Date(at.getTime() + 600000))),
+  ).toEqual({ dishes: 2, cents: 4400 });
+});
+
+it("withdraws an approved order only when the sender changes it from the current Pay page", async () => {
+  const fixture = guestApp();
+  const { deps, table, id, visit } = await waitingFirstOrder(true, fixture);
+  const { app, headers } = await fixture;
+  const pay = await accept(deps, table.id, id);
+  const payBy = "2026-12-23T12:10:00.000Z";
+  expect(pay).toMatchObject({ state: "pay", payBy });
+  const change = (pass: string, deadline: string) =>
+    app.request("/_order/api/orders/" + id + "/withdraw?payBy=" + deadline, {
+      method: "POST",
+      headers: headers(pass),
+    });
+  const other = await scan(table.id);
+  expect((await change(other.pass, payBy)).status).toBe(401);
+  expect(await (await change(visit.pass, "2026-12-23T12:09:00.000Z")).json()).toEqual(pay);
+  const withdrawn = { state: "withdrawn", submissionId: id };
+  expect(await (await change(visit.pass, payBy)).json()).toEqual(withdrawn);
+  expect(await tableOrderStatus(deps, visit.pass, id)).toEqual(withdrawn);
+  expect(
+    await db.select().from(workingOrders).where(eq(workingOrders.partyId, other.partyId!)),
+  ).toMatchObject([{ status: "abandoned" }]);
 });
 
 it("seats a pay-first party on Accept and returns Pay only to the sender without sending dishes", async () => {

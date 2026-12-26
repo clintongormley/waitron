@@ -1,6 +1,7 @@
 import { ONLINE_PAYMENT_HOLD_MS } from "./online-payment-result.js";
 import { ensureToday } from "./floor-today-store.js";
 import {
+  abandonUnusedSeat,
   awaitingReview,
   approvalTables,
   closeEndedOrders,
@@ -595,6 +596,7 @@ async function visitOrder(
   pass: string,
   submissionId: string,
   withdraw: boolean,
+  payBy?: string,
 ) {
   const now = deps.now();
   const visit = await resolveVisit(tx, deps.ring, pass, now.getTime());
@@ -608,7 +610,9 @@ async function visitOrder(
   if (row.pending?.payBy) {
     if (row.pending.payBy <= now.toISOString() && !row.acceptedBillId)
       return { state: "refused", submissionId, reason: "expired" } as const;
-    return { state: "pay", submissionId, payBy: row.pending.payBy } as const;
+    if (!withdraw || payBy !== row.pending.payBy || row.acceptedBillId)
+      return { state: "pay", submissionId, payBy: row.pending.payBy } as const;
+    await abandonUnusedSeat(tx, row.pending);
   }
   if (row.pending && withdraw) {
     await tx.update(guestTableOrders).set({ pending: null, reason: "withdrawn" }).where(key);
@@ -633,8 +637,13 @@ export function tableOrderStatus(deps: TableDeps, pass: string, submissionId: st
   );
 }
 
-export function withdrawTableOrder(deps: TableDeps, pass: string, submissionId: string) {
+export function withdrawTableOrder(
+  deps: TableDeps,
+  pass: string,
+  submissionId: string,
+  payBy?: string,
+) {
   return tableAnswer(() =>
-    withTransaction(deps.db, (tx) => visitOrder(tx, deps, pass, submissionId, true)),
+    withTransaction(deps.db, (tx) => visitOrder(tx, deps, pass, submissionId, true, payBy)),
   );
 }

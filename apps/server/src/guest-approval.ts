@@ -23,7 +23,8 @@ export function recentTableOrders(tx: Transaction, tableId: string, at: Date) {
   return tx.get<{ dishes: number; cents: number }>(sql`
     select coalesce(sum(dishes), 0) as dishes, coalesce(sum(cents), 0) as cents
     from guest_table_orders
-    where sent_at > ${cutoff} and sent_at <= ${at.toISOString()}
+    where ((sent_at > ${cutoff} and sent_at <= ${at.toISOString()})
+           or (sent_at is null and accepted_bill_id is not null and pending is not null))
       and table_id in ${approvalTables(tableId)}`)!;
 }
 
@@ -181,29 +182,33 @@ export async function expireGuestApprovals(tx: Transaction, now: Date) {
       .update(guestTableOrders)
       .set({ pending: null, reason: "expired" })
       .where(eq(guestTableOrders.submissionId, row.submissionId));
-    const partyId = row.pending?.partyId;
-    if (!partyId || row.pending?.visit.partyId) continue;
-    const bill = workingOrders;
-    const abandoned = await tx
-      .update(bill)
-      .set({ status: "abandoned" })
-      .where(
-        and(
-          eq(bill.partyId, partyId),
-          eq(bill.billNumber, 1),
-          eq(bill.source, "customer"),
-          eq(bill.status, "open"),
-          notExists(
-            tx
-              .select()
-              .from(workingOrderLines)
-              .where(eq(workingOrderLines.workingOrderId, bill.id)),
-          ),
-          notExists(tx.select().from(billPayments).where(eq(billPayments.workingOrderId, bill.id))),
-        ),
-      )
-      .returning({ id: bill.id })
-      .get();
-    if (abandoned) await bumpPartyRevision(tx, partyId);
+    await abandonUnusedSeat(tx, row.pending);
   }
+}
+
+export async function abandonUnusedSeat(
+  tx: Transaction,
+  pending: typeof guestTableOrders.$inferSelect.pending,
+) {
+  const partyId = pending?.partyId;
+  if (!partyId || pending.visit.partyId) return;
+  const bill = workingOrders;
+  const abandoned = await tx
+    .update(bill)
+    .set({ status: "abandoned" })
+    .where(
+      and(
+        eq(bill.partyId, partyId),
+        eq(bill.billNumber, 1),
+        eq(bill.source, "customer"),
+        eq(bill.status, "open"),
+        notExists(
+          tx.select().from(workingOrderLines).where(eq(workingOrderLines.workingOrderId, bill.id)),
+        ),
+        notExists(tx.select().from(billPayments).where(eq(billPayments.workingOrderId, bill.id))),
+      ),
+    )
+    .returning({ id: bill.id })
+    .get();
+  if (abandoned) await bumpPartyRevision(tx, partyId);
 }
