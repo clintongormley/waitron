@@ -208,8 +208,8 @@ declare module "@waitron/shared" {
      * settle whose record AEAT holds; or the reply gave no line that can be trusted to be this
      * record's. A warning: the record waits for a later send. `estado` is the line's raw status
      * text; `csv` is the envío's, kept because AEAT never returns it again. `lookupFailed` is
-     * present only when a duplicate lookup ran: `true` when it failed, `false` when it answered
-     * without settling it.
+     * present only when a duplicate lookup ran: `true` when it failed or its answer held a record
+     * that could not be read, `false` when it answered without settling it.
      *
      * Lines are paired with records by position. `operacionEnviada` and `identidadEnviada` (the
      * operation and invoice this record was sent as) are present only for the third cause, and

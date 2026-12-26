@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { makeAuthority, SIN_DATOS_BODY, SOAP_FAULT_BODY } from "../test/certificate-fixtures.js";
+import {
+  makeAuthority,
+  SIN_DATOS_BODY,
+  SOAP_FAULT_BODY,
+  UNREAD_RECORD_BODY,
+} from "../test/certificate-fixtures.js";
 import { startDiagnosticServer } from "../test/certificate-diagnosis-fixtures.js";
 import {
   MAC_ACCENTED_CANDIDATE,
@@ -127,6 +132,12 @@ describe("isolated certificate work", () => {
       expect(server.openConnections()).toBe(0);
     },
   );
+
+  it("completes the query when the only record in the answer cannot be read", async () => {
+    const server = await serve(200, UNREAD_RECORD_BODY);
+    const result = await run(input, localTransport(server.origin));
+    expect(result).toMatchObject({ stage: "complete", category: "query-completed" });
+  });
 
   it.each([
     [

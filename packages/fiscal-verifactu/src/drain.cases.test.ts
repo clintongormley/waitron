@@ -6,7 +6,12 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { AppError, nodeId as brandNodeId } from "@waitron/shared";
 import { createFakeAeat } from "@waitron/verifactu/testing";
 import { createClient } from "@waitron/verifactu";
-import type { IDFactura, RespuestaLinea, VerifactuClient } from "@waitron/verifactu";
+import type {
+  IDFactura,
+  RespuestaConsulta,
+  RespuestaLinea,
+  VerifactuClient,
+} from "@waitron/verifactu";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
 import {
   consultaNames,
@@ -1349,6 +1354,70 @@ describe("drain — an unknown outcome says whether a duplicate lookup failed", 
     for (const positionalOnly of POSITIONAL_ONLY_PARAMS) {
       expect(params[0]).not.toHaveProperty(positionalOnly);
     }
+  });
+
+  const UNREAD = { registros: [], registrosNoLeidos: [{ motivo: "unreadable" }] };
+  const SAME_PAGE = {
+    IndicadorPaginacion: "S",
+    ClavePaginacion: {
+      IDEmisorFactura: "89890001K",
+      NumSerieFactura: "S1/1",
+      FechaExpedicionFactura: "21-07-2026",
+    },
+  } as const;
+
+  it.each<[string, (answer: RespuestaConsulta) => RespuestaConsulta[]]>([
+    ["alone", (answer) => [{ ...answer, ...UNREAD }]],
+    [
+      "beside a readable copy with another fingerprint",
+      (answer) => [
+        {
+          ...answer,
+          ...UNREAD,
+          registros: answer.registros.map((record) => ({
+            ...record,
+            DatosRegistroFacturacion: {
+              ...record.DatosRegistroFacturacion,
+              Huella: "0".repeat(64),
+            },
+          })),
+        },
+      ],
+    ],
+    [
+      "on a first page whose key the next page repeats",
+      (answer) => [
+        { ...answer, ...UNREAD, ...SAME_PAGE },
+        { ...answer, registros: [], ...SAME_PAGE },
+      ],
+    ],
+  ])("says lookupFailed true for an unread record %s", async (_, pagesOf) => {
+    const aeat = fakeAeat();
+    const seeded = await seedPendingEnvios(suite.db, { count: 1 });
+    const [duplicate] = seeded.registroIds;
+    await drain(deps(aeat.client()), FIRST);
+    await suite.db.execute(sql`
+      update verifactu_submissions set estado = 'pendiente', csv = null, proximo_intento_en = ${FIRST.toISOString()}
+      where registro_id = ${duplicate}
+    `);
+    const real = aeat.client();
+    let lookups = 0;
+    const unread: VerifactuClient = {
+      submit: (cabecera, registros) => real.submit(cabecera, registros),
+      consultar: async (...args) => pagesOf(await real.consultar(...args))[lookups++]!,
+    };
+
+    await drain(deps(unread), SECOND);
+
+    expect({
+      estado: (await envioOf(duplicate!)).estado,
+      incidents: await incidentCodes(),
+      params: await unknownParams(),
+    }).toEqual({
+      estado: "pendiente",
+      incidents: ["fiscal.estado_desconocido"],
+      params: [expect.objectContaining({ lookupFailed: true })],
+    });
   });
 });
 

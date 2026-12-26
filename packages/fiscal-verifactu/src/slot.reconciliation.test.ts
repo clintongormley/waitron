@@ -262,6 +262,35 @@ it.each([
   expect(await states()).toEqual([{ estado: "pendiente" }]);
 });
 
+it("logs how many unread records name no invoice, naming at most 20 reasons", async () => {
+  const { authority, deps } = await fixture();
+  const log = vi.fn();
+  vi.mocked(mtlsFetch).mockReturnValue({
+    fetch: async (input, init) => {
+      const response = await authority.fetch(input, init);
+      const text = (await response.text()).replace(/>Correct[ao]</, ">Raro<");
+      return new Response(
+        text
+          .replaceAll(/<([^<>]*:)?(RefExterna|NumSerieFactura)>[^<]*<[^>]*>/g, "")
+          .replace(/<(\S*:RegistroRespuestaConsulta\w*)>.*<\/\1>/s, (record) => record.repeat(21)),
+        response,
+      );
+    },
+    close: async () => {},
+  });
+  await FISCAL_SLOT.createReconciliation!({ ...deps, log })(NOW);
+  expect(log).toHaveBeenCalledWith(
+    "warn",
+    "fiscal.reconciliation_observed",
+    expect.objectContaining({
+      outcome: "unknown",
+      notChecked: 0,
+      unplaced: 21,
+      unreadReasons: Array(20).fill(expect.any(String)),
+    }),
+  );
+});
+
 it("restarts the scoped schedule if the venue taxpayer changes", async () => {
   const { authority, deps } = await fixture();
   vi.mocked(mtlsFetch).mockReturnValue({ fetch: authority.fetch, close: async () => {} });

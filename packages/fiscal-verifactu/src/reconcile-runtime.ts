@@ -105,6 +105,8 @@ export const createRuntimeReconciliation: NonNullable<
             deferred: period.result?.deferred?.length ?? 0,
             notChecked: period.result?.notChecked?.length ?? 0,
             notCheckedInvoices: period.result?.notChecked?.slice(0, 20),
+            unplaced: period.result?.unplaced ?? 0,
+            unreadReasons: period.result?.unreadReasons?.slice(0, 20),
           },
         );
       }

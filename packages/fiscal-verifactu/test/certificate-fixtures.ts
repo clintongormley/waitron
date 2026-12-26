@@ -326,3 +326,9 @@ export const SIN_DATOS_BODY =
 
 export const SOAP_FAULT_BODY =
   '<?xml version="1.0"?><env:Envelope xmlns:env="http://schemas.xmlsoap.org/soap/envelope/"><env:Body><env:Fault><faultcode>env:Client</faultcode><faultstring>Test fault</faultstring></env:Fault></env:Body></env:Envelope>';
+
+/** A lookup answer whose only record is in a state the library cannot read. */
+export const UNREAD_RECORD_BODY = SIN_DATOS_BODY.replace(
+  "<tikR:ResultadoConsulta>SinDatos</tikR:ResultadoConsulta>",
+  "<tikR:ResultadoConsulta>ConDatos</tikR:ResultadoConsulta><tikR:RegistroRespuestaConsultaFactuSistemaFacturacion><tikR:IDFactura><tikR:IDEmisorFactura>89890001K</tikR:IDEmisorFactura><tikR:NumSerieFactura>S1/1</tikR:NumSerieFactura><tikR:FechaExpedicionFactura>01-10-2026</tikR:FechaExpedicionFactura></tikR:IDFactura><tikR:DatosRegistroFacturacion/><tikR:EstadoRegistro><tikR:TimestampUltimaModificacion>2026-10-01T10:00:00Z</tikR:TimestampUltimaModificacion><tikR:EstadoRegistro>Raro</tikR:EstadoRegistro></tikR:EstadoRegistro></tikR:RegistroRespuestaConsultaFactuSistemaFacturacion>",
+);
