@@ -31,7 +31,7 @@ const catalan = {
   refundColumns: [
     "Id. de devolució",
     "Retornat el (UTC)",
-    "Import retornat (EUR)",
+    "Pendent de rectificar (EUR)",
     "Propina retornada (EUR)",
     "Efectiu o targeta",
     "Motiu",
@@ -154,7 +154,7 @@ export const ACCOUNTANT_EXPORT_WORDS = {
     refundColumns: [
       "Refund id",
       "Refunded at (UTC)",
-      "Amount refunded (EUR)",
+      "Left to correct (EUR)",
       "Tip refunded (EUR)",
       "Cash or card",
       "Reason",
@@ -278,7 +278,7 @@ export const ACCOUNTANT_EXPORT_WORDS = {
     refundColumns: [
       "Id. de devolución",
       "Devolto o (UTC)",
-      "Importe devolto (EUR)",
+      "Pendente de rectificar (EUR)",
       "Propina devolta (EUR)",
       "Efectivo ou tarxeta",
       "Motivo",
@@ -402,7 +402,7 @@ export const ACCOUNTANT_EXPORT_WORDS = {
     refundColumns: [
       "Id. de reembolso",
       "Reembolsado el (UTC)",
-      "Importe devuelto (EUR)",
+      "Pendiente de rectificar (EUR)",
       "Propina devuelta (EUR)",
       "Efectivo o tarjeta",
       "Motivo",

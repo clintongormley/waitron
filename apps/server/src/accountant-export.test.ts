@@ -2303,6 +2303,15 @@ describe("refunds without a corrective", () => {
     expect(await ids("2026-12-01", "2026-12-31")).toEqual([intoDecember]);
   });
 
+  it("names the refund amount as what is left to correct in every language", () => {
+    expect(ACCOUNTANT_EXPORT_WORDS.en.refundColumns[2]).toBe("Left to correct (EUR)");
+    // The other languages use the word their correcting documents are named with.
+    for (const language of ["es", "ca-ES", "ca-ES-valencia", "gl-ES"] as const)
+      expect(ACCOUNTANT_EXPORT_WORDS[language].refundColumns[2], language).toMatch(
+        /rectific.* \(EUR\)$/,
+      );
+  });
+
   it.each(["en", "es"] as const)(
     "writes one row per VAT rate under a note that the VAT stays declared (%s)",
     async (language) => {
