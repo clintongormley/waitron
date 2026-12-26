@@ -110,6 +110,7 @@ type Kept<T extends RecoveryRestoreCredentials & { selectedSourceId: string }> =
   Partial<Pick<T, "selectedSourceId">>;
 
 export interface StorageSelection {
+  retained?: { downloaded: string; stagedId: Promise<string> };
   bucket: RecoveryBucket;
   results: Awaited<ReturnType<SetupApi["findStorageBackups"]>>;
   previous?: StorageSelection["results"];

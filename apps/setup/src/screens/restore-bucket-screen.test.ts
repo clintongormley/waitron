@@ -123,7 +123,7 @@ function controlOf(el: SetupRestoreBucketScreen, field: "bucket"): HTMLElement {
 
 describe("the backup location's page before", () => {
   const keyOf = (el: SetupRestoreBucketScreen) => q<KeyField>(el, "wt-master-key-input")?.value;
-  async function readyFile() {
+  async function readyFile(secondFolder = false) {
     const mounted = await mount();
     const { el, api } = mounted;
     const selected = {
@@ -134,9 +134,13 @@ describe("the backup location's page before", () => {
       takenAt: LAST_WRITE,
       size: 500,
     };
-    const find = vi
-      .spyOn(api, "findStorageBackups")
-      .mockResolvedValue({ backups: [selected], selected, incomplete: false });
+    const find = vi.spyOn(api, "findStorageBackups").mockResolvedValue({
+      backups: secondFolder
+        ? [selected, { ...selected, prefix: "restaurant/box/other" }]
+        : [selected],
+      selected,
+      incomplete: false,
+    });
     const download = vi
       .spyOn(api, "downloadStorageBackup")
       .mockResolvedValue({ downloaded: "chosen" });
@@ -150,6 +154,110 @@ describe("the backup location's page before", () => {
     await el.updateComplete;
     return { ...mounted, download, find, selected };
   }
+
+  async function reviewAndBack(el: SetupRestoreBucketScreen) {
+    press(el);
+    await checkShown(el);
+    inCheck(el, "[data-test=back]")!.click();
+    await vi.waitFor(() => expect(q(el, "setup-drive-backups")).not.toBeNull());
+  }
+
+  it("Back keeps the selected download until leaving the list", async () => {
+    const { el, download, discardStagedRecovery } = await readyFile();
+    await reviewAndBack(el);
+    await reviewAndBack(el);
+    expect(download).toHaveBeenCalledOnce();
+    expect(discardStagedRecovery).not.toHaveBeenCalled();
+    q(el, "[data-test=back]")!.click();
+    await vi.waitFor(() => expect(discardStagedRecovery).toHaveBeenCalledExactlyOnceWith("chosen"));
+  });
+
+  it("downloads the same filename separately in another folder", async () => {
+    const { el, download, discardStagedRecovery } = await readyFile(true);
+    await reviewAndBack(el);
+    expect(discardStagedRecovery).not.toHaveBeenCalled();
+    q(el, "setup-drive-backups")!.shadowRoot!.querySelectorAll("input")[1]!.click();
+    await vi.waitFor(() => expect(discardStagedRecovery).toHaveBeenCalledWith("chosen"));
+    press(el);
+    await checkShown(el);
+    expect(download.mock.calls.map((call) => call[1].prefix)).toEqual([
+      "restaurant/box/archive",
+      "restaurant/box/other",
+    ]);
+  });
+
+  it("releases a matching filename and folder when the storage location changes", async () => {
+    const { el, selected, download, discardStagedRecovery } = await readyFile();
+    await reviewAndBack(el);
+    const bucket = { ...REVIEWED_BUCKET.bucket, bucket: "another-location" };
+    el.request = {
+      ...REVIEWED_BUCKET,
+      bucket,
+      selectedSourceId: RESTORABLE_PREVIEW.sourceId,
+      storage: { bucket, results: { selected, backups: [selected], incomplete: false } },
+      oldBoxGone: false,
+      venueConfirmed: null,
+    };
+    await el.updateComplete;
+    press(el);
+    await checkShown(el);
+    expect(download).toHaveBeenCalledTimes(2);
+    expect(discardStagedRecovery).toHaveBeenCalledExactlyOnceWith("chosen");
+  });
+
+  it.each([
+    "restore.copy_changed",
+    "backup.archive_invalid",
+    "backup.artifact_invalid",
+    "restore.drive_file_unreadable",
+  ])("replaces a freshly refused file on Review (%s)", async (code) => {
+    const { el, download, find, previewRestore, discardStagedRecovery } = await readyFile();
+    previewRestore.mockRejectedValueOnce({ code });
+    press(el);
+    await vi.waitFor(() => expect(discardStagedRecovery).toHaveBeenCalledWith("chosen"));
+    expect(find).toHaveBeenCalledTimes(code === "restore.copy_changed" ? 2 : 1);
+    const replacement = { downloaded: "replacement" };
+    download.mockResolvedValueOnce(replacement);
+    press(el);
+    await checkShown(el);
+    expect(download).toHaveBeenCalledTimes(2);
+    expect(previewRestore).toHaveBeenLastCalledWith(replacement, REVIEWED_BUCKET.masterKey);
+  });
+
+  it("downloads the chosen older file once more on expiry without searching again", async () => {
+    const { el, download, previewRestore, find } = await readyFile(true);
+    q(el, "setup-drive-backups")!.shadowRoot!.querySelectorAll("input")[1]!.click();
+    await el.updateComplete;
+    await reviewAndBack(el);
+    let reject!: (error: unknown) => void;
+    const held = new Promise<never>((_, fail) => {
+      reject = fail;
+    });
+    previewRestore.mockReturnValueOnce(held);
+    press(el);
+    await vi.waitFor(() => expect(previewRestore).toHaveBeenCalledTimes(2));
+    await el.updateComplete;
+    expect.soft(q(el, "[role=status]")).toBeNull();
+    reject({ code: "restore.copy_changed" });
+    await vi.waitFor(() => expect(download).toHaveBeenCalledTimes(2));
+    await checkShown(el);
+    expect(download.mock.calls[0]![1].prefix).toBe("restaurant/box/other");
+    expect(download.mock.calls[1]![1]).toEqual(download.mock.calls[0]![1]);
+    expect(find).toHaveBeenCalledOnce();
+  });
+
+  it("rechecks the same selection when it expires on the check page", async () => {
+    const { el, download, find, stageRecovery } = await readyFile();
+    press(el);
+    const check = await checkShown(el);
+    stageRecovery.mockRejectedValueOnce({ code: "restore.copy_changed" });
+    await expect(check.checkSource!("event", () => true)).rejects.toMatchObject({
+      code: "restore.copy_changed",
+    });
+    await vi.waitFor(() => expect(download).toHaveBeenCalledTimes(2));
+    expect(download.mock.calls[1]![1]).toEqual(download.mock.calls[0]![1]);
+    expect(find).toHaveBeenCalledOnce();
+  });
 
   it("Back stops a download and leaves the location ready for a fresh search", async () => {
     const { el, download, discardStagedRecovery } = await readyFile();

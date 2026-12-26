@@ -512,7 +512,7 @@ it("Back on the check page of a location the person entered returns to that loca
   expect(warning(app).open).toBe(false);
 });
 
-it.each(["file", "live"] as const)(
+it.each(["file", "live", "expired"] as const)(
   "keeps the storage list after a refused %s restore",
   async (kind) => {
     const { app, api } = await mountApp();
@@ -527,7 +527,7 @@ it.each(["file", "live"] as const)(
       takenAt: WRITTEN,
     };
     const file = { ...live, kind: "file" as const, key: "scheduled", size: 500 };
-    const selected = kind === "file" ? file : live;
+    const selected = kind === "live" ? live : file;
     api.findStorageBackups = vi.fn(async () => ({
       backups: [live, file],
       selected,
@@ -540,6 +540,16 @@ it.each(["file", "live"] as const)(
     await typeMasterKey(form, KEY);
     await userEvent.click(inside(form, "review")!);
     const check = await locationCheck(app);
+    if (kind === "expired") {
+      api.restore.mockRejectedValueOnce({ code: "restore.copy_changed" });
+      await confirmRestore(check);
+      const page = await refusedLocation(app);
+      await userEvent.click(inside(page, "review")!);
+      await locationCheck(app);
+      expect(api.downloadStorageBackup).toHaveBeenCalledTimes(2);
+      expect(api.findStorageBackups).toHaveBeenCalledOnce();
+      return;
+    }
     (kind === "file" ? api.restore : api.restoreFromBucket).mockRejectedValueOnce(LIVE_REFUSAL);
     await confirmRestore(check);
     await expect.poll(() => locationScreen(app) !== form).toBe(true);
@@ -547,7 +557,7 @@ it.each(["file", "live"] as const)(
     let returned = await locationCheck(app);
     expect(inside(returned, "old-box-heading")).not.toBeNull();
     if (kind === "file") {
-      expect(api.discardStagedRecovery).toHaveBeenCalledWith("chosen");
+      expect(api.discardStagedRecovery).not.toHaveBeenCalled();
       const before = locationScreen(app);
       api.restore.mockRejectedValueOnce({
         code: "setup.request_invalid",
@@ -567,7 +577,22 @@ it.each(["file", "live"] as const)(
       kind === "file",
     ]);
     expect(keyShown(page)).toBe(KEY);
+    if (kind === "file") {
+      const corrected = encodeMasterKeyCode(new Uint8Array(16).fill(7));
+      await typeMasterKey(page, corrected);
+      await userEvent.click(inside(page, "review")!);
+      await locationCheck(app);
+      expect(api.previewRestore).toHaveBeenLastCalledWith({ downloaded: "chosen" }, corrected);
+      expect(api.downloadStorageBackup).toHaveBeenCalledOnce();
+      expect(api.discardStagedRecovery).not.toHaveBeenCalled();
+      await userEvent.click(inside(await locationCheck(app), "back")!);
+      await expect.poll(() => inside(page, "review")).not.toBeNull();
+    }
     await userEvent.click(inside(page, "back")!);
+    if (kind === "file") {
+      const staged = await api.stageRecovery.mock.results.at(-1)!.value;
+      await expect.poll(() => api.discardStagedRecovery.mock.calls).toEqual([[staged.stagedId]]);
+    }
     expect(inside<HTMLInputElement>(page, "prefix")!.value).toBe(BUCKET.prefix);
   },
 );

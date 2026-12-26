@@ -297,6 +297,36 @@ const discarded = (calls: { path: string; init: RequestInit }[]) =>
     ({ init }) => (JSON.parse(init.body as string) as { stagedId: string }).stagedId,
   );
 
+it.each(["corrected key", "interrupted preview"])(
+  "retries with one download after %s",
+  async (step) => {
+    const box = fakeFileRestoreApi();
+    const { bucket, masterKey } = REVIEWED_BUCKET;
+    const file = { downloaded: "chosen-id" };
+    const downloadStorageBackup = vi.fn(async () => file);
+    const { el } = await mountWidget<SetupRecoveryCopy>("setup-recovery-copy", {
+      api: Object.assign(box.api, { downloadStorageBackup }),
+      masterKey: step === "corrected key" ? "wrong" : masterKey,
+    });
+    const download = { bucket, selected: { prefix: "venue", key: "chosen" }, progress: vi.fn() };
+    box.previewRestore.mockRejectedValueOnce({
+      code:
+        step === "corrected key"
+          ? "promotion.break_glass_invalid"
+          : "restore.connection_interrupted",
+    });
+    await el.review({ download });
+    el.masterKey = masterKey;
+    await el.updateComplete;
+    await el.review({ download });
+    expect(box.previewRestore).toHaveBeenCalledTimes(2);
+    expect(box.previewRestore).toHaveBeenLastCalledWith(file, masterKey);
+    expect(el.downloadedFile).toEqual(file);
+    expect(downloadStorageBackup).toHaveBeenCalledOnce();
+    expect(box.discardStagedRecovery).not.toHaveBeenCalled();
+  },
+);
+
 it.each(["review", "back"])("downloads the selected storage file for review (%s)", async (step) => {
   const box = fakeFileRestoreApi();
   const { bucket, masterKey } = REVIEWED_BUCKET;

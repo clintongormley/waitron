@@ -40,6 +40,30 @@ async function listFiles(bucket: BucketConfig, signal: AbortSignal) {
   }
 }
 
+async function children(root: S3ObjectStore, signal: AbortSignal) {
+  const listed = await root.listFolders("", { signal, limit: LIST_LIMIT });
+  const folders = restoreFolders(listed);
+  const incomplete = listed.length >= LIST_LIMIT || folders.length > DISCOVERY_LIMIT;
+  return { folders, incomplete };
+}
+
+function scheduledFiles(prefix: string, files: Awaited<ReturnType<typeof listFiles>>) {
+  const scheduled: Extract<Backup, { kind: "file" }>[] = [];
+  for (const { key, size } of files) {
+    const parsed = parseBackupArchiveKey(key);
+    if (parsed)
+      scheduled.push({
+        kind: "file",
+        prefix,
+        key,
+        size,
+        nodeId: parsed.nodeId,
+        takenAt: parsed.timestamp.toISOString(),
+      });
+  }
+  return scheduled;
+}
+
 export async function findStorageBackups(
   input: BucketConfig,
   signal: AbortSignal,
@@ -59,18 +83,7 @@ export async function findStorageBackups(
       failure ??= error;
       return [];
     });
-    for (const { key, size } of files) {
-      const parsed = parseBackupArchiveKey(key);
-      if (parsed)
-        backups.push({
-          kind: "file",
-          prefix,
-          key,
-          size,
-          nodeId: parsed.nodeId,
-          takenAt: parsed.timestamp.toISOString(),
-        });
-    }
+    for (const file of scheduledFiles(prefix, files)) backups.push(file);
     try {
       const read = await readPointer(store, undefined, { signal, requireRecovery: true });
       if (read) {
@@ -85,9 +98,7 @@ export async function findStorageBackups(
   }
   const root = open(bucket);
   await collect(bucket, root);
-  const listed = await root.listFolders("", { signal, limit: LIST_LIMIT });
-  const folders = restoreFolders(listed);
-  const incomplete = listed.length >= LIST_LIMIT || folders.length > DISCOVERY_LIMIT;
+  const { folders, incomplete } = await children(root, signal);
   if (incomplete && !backups.length)
     throw new AppError("restore.stream_folder_required", { folders: [] });
   if (!incomplete) {
@@ -129,17 +140,24 @@ export async function downloadStorageBackup(
   signal: AbortSignal,
   progress: (bytes: number, total: number) => void,
 ) {
-  const { backups } = await findStorageBackups(bucket, signal);
-  const selected = backups.find(
-    (item) => item.kind === "file" && item.prefix === choice.prefix && item.key === choice.key,
+  const root = checkedRestoreBucket(bucket);
+  const { prefix, key } = choice;
+  if (prefix !== root.prefix) {
+    const { folders, incomplete } = await children(createS3FolderStore(root), signal);
+    if (incomplete || !folders.some((name) => normalisePrefix(root.prefix) + name === prefix))
+      throw new AppError("restore.copy_changed", {});
+  }
+  const folder = checkedRestoreBucket({ ...root, prefix });
+  const selected = scheduledFiles(prefix, await listFiles(folder, signal)).find(
+    (item) => item.key === key,
   );
-  if (selected?.kind !== "file" || !selected.size) throw new AppError("restore.copy_changed", {});
-  const { size, key, prefix } = selected;
+  if (!selected || !(selected.size > 0)) throw new AppError("restore.copy_changed", {});
+  const { size } = selected;
   await mkdir(stagingDir, { recursive: true, mode: 0o700 });
   const free = await freeBytes(stagingDir);
   if (free === null || free - size < START_FREE_SPACE_FLOOR) throw capacity();
   signal.throwIfAborted();
-  const files = createS3FileStore(checkedRestoreBucket({ ...bucket, prefix }));
+  const files = createS3FileStore(folder);
   try {
     const source = await files.readStream(key, { signal });
     try {
