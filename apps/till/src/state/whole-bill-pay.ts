@@ -209,8 +209,18 @@ export class WholeBillPay {
         });
       }
       this.shared.unanswered.set(key, payment);
-      const result = await this.shared.send(api, id, payment);
+      const result = await this.shared.send(
+        api,
+        id,
+        payment,
+        () =>
+          session === this.actions.operatorSession &&
+          visit === this.actions.orderVisit &&
+          api === this.actions.api &&
+          id === this.actions.activeTabId,
+      );
       if (this.shared.unanswered.get(key) === payment) this.shared.unanswered.delete(key);
+      if (!result) return false;
       if (
         session !== this.actions.operatorSession ||
         visit !== this.actions.orderVisit ||

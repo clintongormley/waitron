@@ -774,6 +774,11 @@ al·lergen. Per als cereals amb gluten o la fruita seca, tria també els tipus. 
 l’estació i indicar diversos comensals. La resposta és de les persones de la taula i la comparteixen
 els seus comptes.
 
+Si a la teva sala els plats s’envien a cuina quan cobres, el punt de venda comprova si ja has
+respost la pregunta sobre al·lèrgies abans de cobrar els plats pendents d’enviar. Si falta la
+resposta, te la demana. Respon per continuar amb el mateix cobrament. Si cancel·les, tornes a la
+pantalla de cobrament sense haver cobrat res.
+
 A la pàgina de cada comensal, tria els seus plats. Una elecció abasta tota la línia de la comanda, encara que
 tingui dues racions. Un plat sense triar és per a la taula. El punt de venda el comprova amb tots els comensals
 que has indicat. Un plat triat el comprova amb les al·lèrgies del seu comensal.

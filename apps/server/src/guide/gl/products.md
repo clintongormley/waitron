@@ -777,6 +777,11 @@ Antes do primeiro envío, responde a **Hai alerxias nesta mesa?**. Escolle **Sen
 froitos de casca, escolle tamén os tipos. Podes engadir unha nota para a estación e indicar varios
 comensais. A resposta corresponde aos comensais da mesa e compártese entre as súas contas.
 
+Se na túa sala os pratos se envían á cociña ao cobrar, o punto de venda comproba se xa
+respondiches á pregunta sobre as alerxias antes de cobrar os pratos pendentes de enviar. Se falta
+a resposta, pídecha. Responde para continuar co mesmo cobramento. Se cancelas, volves á pantalla
+de cobramento sen cobrar nada.
+
 Na páxina de cada comensal, escolle os seus pratos. A selección abrangue toda a liña do pedido,
 mesmo se ten dúas racións. Un prato sen asignar é para a mesa. O punto de venda compróbao
 coas alerxias de todos os comensais que indicaches. Se lle asignas un prato a un comensal,

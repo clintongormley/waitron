@@ -7,8 +7,9 @@ import type { CounterPaidSettlement } from "./counter-paid-settlement.js";
 import type { CounterHandOver } from "./counter-hand-over.js";
 import type { TableActionChecks } from "./table-action-checks.js";
 import type { BillPaymentChecks } from "./bill-payment-checks.js";
-import { listedMachineName } from "../widgets/outside-card.js";
-import { readyPayReader, type FixedReader } from "./pay-equipment.js";
+import { confirmedPayment } from "./bill-payment-confirmation.js";
+import { answerPaymentAllergy } from "./payment-allergy.js";
+import type { FixedReader } from "./pay-equipment.js";
 import {
   reportCheckedCard,
   countedReceipt,
@@ -18,17 +19,8 @@ import {
 import * as cards from "./settled-cards.js";
 import * as payInvoice from "./pay-invoice-choice.js";
 import * as tillStorage from "./local-storage.js";
-import { shownInvoiceOf } from "./held-invoice.js";
 import { unansweredBillPayment } from "./unanswered-bill-payment.js";
-import {
-  cardRefusal,
-  confirmationOf,
-  refusalOf,
-  isLatestSend,
-  moneyPlus,
-  paymentAsk,
-  submissionFor,
-} from "./bill-payment.js";
+import { cardRefusal, refusalOf, isLatestSend, moneyPlus } from "./bill-payment.js";
 import { requestBillReaderStop, type BillReaderStop } from "./bill-reader-stop.js";
 import type { TillLiveConnection } from "../api/live-connection.js";
 import type { TillDocumentDelivery } from "../screens/till-document-delivery.js";
@@ -42,7 +34,6 @@ import {
   stoppedOnReader,
 } from "../till-app-helpers.js";
 import {
-  paidDishes,
   paymentTaken,
   readPendingTicket,
   receivedContribution,
@@ -85,6 +76,7 @@ import type {
 } from "./till-app-types.js";
 
 export interface PaymentHost {
+  allergy(): import("../screens/table-allergy.js").TableAllergy;
   api(): TillApi;
   live(): TillLiveConnection | undefined;
   shadowRoot(): ShadowRoot | null;
@@ -769,8 +761,9 @@ export class BillPaymentResults {
   async onBillPayConfirm(event: Event, onReceipt: NonNullable<PendingBillPayment["onReceipt"]>) {
     let open = this.app.billPaying!;
     if (open.busy) return;
-    const { readerId, quote, manualCard, simulationOutcome, ...detail }: BillPayConfirmDetail =
+    const confirmation: BillPayConfirmDetail =
       (event as CustomEvent<BillPayConfirmDetail | null>).detail ?? {};
+    const { quote } = confirmation;
     if (quote !== undefined) {
       if (
         open.quote !== quote ||
@@ -782,58 +775,16 @@ export class BillPaymentResults {
       if (checked?.asked !== quote.request.asked || checked.preview === null) return;
       open = checked;
     }
-    const { asked: original, preview, billId: key } = open;
+    const { asked: original, preview } = open;
     if (!original || !preview) return;
-    const asked = manualCard === undefined ? original : { ...original, card: manualCard };
-    const confirmation = items.withItems(
-      confirmationOf(
-        paymentAsk(asked.choice, asked.pay, open.expectedEdit),
-        preview,
-        asked.card?.entry === "reader"
-          ? {
-              ...asked.card,
-              ...(readerId === undefined ? {} : { readerId }),
-              ...(simulationOutcome === undefined ? {} : { simulationOutcome }),
-            }
-          : asked.card,
-      ),
-      asked,
-      open.expectedEdit,
-      quote?.revisions ?? (open.surface === "table" ? this.app.billRevisions() : {}),
-    );
-    // A tap while the card is out can change the phone’s reader before the answer.
-    const ready = this.app.handheldMode()
-      ? readyPayReader(this.app.deviceEquipment(), this.app.fixedPayReader())
-      : null;
-    const readerName =
-      (ready?.id === readerId ? ready?.name : null) ?? this.app.readerName(readerId);
-    const readerMakesSlip =
-      asked.card?.entry === "reader" && this.app.readerMakesSlip(readerId ?? asked.card.readerId);
+    const submission = confirmedPayment(this.app, open, original, confirmation, onReceipt);
+    return this.#sendPayment(open, submission, true);
+  }
+
+  async #sendPayment(open: BillPaying, submission: PendingBillPayment, canAsk: boolean) {
+    const key = open.billId;
+    const asked = submission.shown.asked;
     const previous = this.app.unansweredPayments.get(key);
-    const shownInvoice = shownInvoiceOf(
-      payInvoice.payHeldInvoice(open, this.app.payInvoiceFacts()),
-    );
-    const body = { ...confirmation, ...detail, shownInvoice };
-    const keyed = submissionFor(open.billId, body, previous ?? null);
-    const submission: PendingBillPayment =
-      keyed === previous
-        ? { ...previous, onReceipt }
-        : {
-            ...keyed,
-            onReceipt,
-            readerName,
-            readerMakesSlip,
-            dishes: paidDishes(asked, open.lines),
-            shown: structuredClone({
-              ...(open.found && open.printed ? { printed: true as const } : {}),
-              asked: {
-                ...asked,
-                machineName: listedMachineName(asked.card, this.app.otherCardMachines()),
-              },
-              preview,
-              expectedEdit: open.expectedEdit,
-            }),
-          };
     if (previous?.unconfirmed !== true && this.app.paymentChecks().refusedUnsent(open)) return;
     this.app.started();
     this.app.closeItems();
@@ -881,6 +832,7 @@ export class BillPaymentResults {
         : undefined;
     const out = { dialogId: open.id, shown, readerStop, checking };
     this.app.paymentsOut.set(key, out);
+    let question: unknown;
     await this.app.box.holdingReload(async () => {
       try {
         const result = await this.app.withReaderPayment(asked.card?.entry === "reader", () =>
@@ -911,7 +863,7 @@ export class BillPaymentResults {
         const cancelled = stoppedOnReader(stopOutcome, stripeReader, result);
         settle(undefined, result.payment.state === "pending");
         if (result.payment.state === "received" && (result.invoice || result.payment.hasTicket))
-          onReceipt(result.payment, result.paidOn);
+          submission.onReceipt?.(result.payment, result.paidOn);
         this.app.taken(open.billId, asked.choice.kind === "items", result);
         if (result.payment.state === "received" && asked.card?.entry === "manual")
           tillStorage.rememberOtherCardMachine(this.app.issuerNif(), asked.card.otherCardMachineId);
@@ -928,20 +880,36 @@ export class BillPaymentResults {
         const error = replaced() ? disconnected : cause;
         const code = (error as { code?: unknown } | null)?.code;
         const notChecked =
-          (keyed.request.submissionId === previous?.request.submissionId || noAnswer) &&
+          (request.submissionId === previous?.request.submissionId || noAnswer) &&
           READER_REFUSED_BEFORE_LOOKUP.has(code);
+        if (canAsk && code === "allergy.unanswered" && !checking) {
+          settle();
+          question = error;
+          return;
+        }
         const missing = reader.missingCharge(out.checking, code, submission.pendingRefusal);
         if (missing) reader.clearMissing(marks, key, request.submissionId);
         else if (card && (noAnswer || previous?.unconfirmed === true))
           markUnknown(reader.refusedCause(error));
         settle(missing ? undefined : error);
         const refusal = notChecked ? { code: "not_checked" } : error;
-        await this.app.paymentChecks().onBillPayRefused(open.id, refusal, original, "take");
+        await this.app.paymentChecks().onBillPayRefused(open.id, refusal, open.asked!, "take");
       } finally {
         limit.done();
         release();
       }
     });
+    if (
+      question &&
+      (await answerPaymentAllergy(
+        this.app,
+        open,
+        submission,
+        question,
+        () => api === this.app.api() && session === this.app.placement().operatorSession(),
+      ))
+    )
+      await this.#sendPayment(open, submission, false);
   }
 
   // Counter's visit is the operator session. A found bill can settle before it appears on the list.

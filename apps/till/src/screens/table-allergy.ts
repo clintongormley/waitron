@@ -346,8 +346,12 @@ export class TableAllergy {
     detail: AllergyConfirmDetail,
   ): Promise<void> {
     const shown = Math.max(
-      this.callbacks.orderParty()?.revision ?? 0,
-      this.tableAllergyView?.snapshot.revision ?? 0,
+      (this.callbacks.orderParty()?.id === open.view.partyId
+        ? this.callbacks.orderParty()?.revision
+        : 0) ?? 0,
+      this.tableAllergyView?.partyId === open.view.partyId
+        ? this.tableAllergyView.snapshot.revision
+        : 0,
       open.view.snapshot.revision,
     );
     if ((detail.expectedPartyRevision !== shown || open.needsReview) && open.review) {
@@ -372,8 +376,12 @@ export class TableAllergy {
         view.snapshot.revision <
           Math.max(
             open.view.snapshot.revision,
-            this.tableAllergyView?.snapshot.revision ?? 0,
-            this.callbacks.orderParty()?.revision ?? 0,
+            this.tableAllergyView?.partyId === open.view.partyId
+              ? this.tableAllergyView.snapshot.revision
+              : 0,
+            (this.callbacks.orderParty()?.id === open.view.partyId
+              ? this.callbacks.orderParty()?.revision
+              : 0) ?? 0,
           )
       )
         throw { code: "party.out_of_date" };
@@ -420,6 +428,7 @@ export class TableAllergy {
     live: () => boolean,
     answered?: AnsweredAllergy,
     marked?: { prompt: LateSendPrompt; count: number },
+    payment = false,
   ): Promise<PreparedTableAllergy | null> {
     if (this.allergyDialog !== null) return null;
     const generation = ++this.#allergyGeneration;
@@ -433,9 +442,10 @@ export class TableAllergy {
       live() &&
       api === this.callbacks.api() &&
       session === this.callbacks.operatorSession() &&
-      visit === this.callbacks.orderVisit() &&
-      billId === this.callbacks.activeTabId() &&
-      this.callbacks.orderParty()?.id === partyId;
+      (payment ||
+        (visit === this.callbacks.orderVisit() &&
+          billId === this.callbacks.activeTabId() &&
+          this.callbacks.orderParty()?.id === partyId));
     let preview: PartyAllergyRead | undefined;
     const previewApi = {
       previewPartyAllergy: async (id: string, candidate: AllergySendTarget) => {
@@ -443,6 +453,7 @@ export class TableAllergy {
           api.previewPartyAllergy(id, candidate, { signal }),
         );
         if (
+          !payment &&
           current() &&
           view.partyId === partyId &&
           view.snapshot.revision !== this.callbacks.orderParty()?.revision

@@ -127,7 +127,12 @@ export interface FoundBillPayHost {
   hasDraft(): boolean;
   flushDraft(): Promise<boolean>;
   collectionBill(): BillLookupRow | null;
-  send(api: TillApi, billId: string, payment: WholePayment): Promise<TillSaleResult>;
+  send(
+    api: TillApi,
+    billId: string,
+    payment: WholePayment,
+    current: () => boolean,
+  ): Promise<TillSaleResult | null>;
   paid(billId: string, result: TillSaleResult, invoiced: boolean, paid: SettlementDocument): void;
   paidLate(billId: string): void;
   /** Says, once the window has closed, that the payment it was given was not recorded. */
@@ -152,7 +157,7 @@ export interface FoundBillPayHost {
       checkSubmissionId?: string;
       onSubmission: (submissionId: string) => void;
     },
-  ): Promise<ReaderAnswer>;
+  ): Promise<ReaderAnswer | null>;
   readerAnswers(id: number, here: () => boolean): PresentedReaderHost;
   reader(readerId: string | undefined): { name: string | undefined; printsSlip: boolean };
   offerSlip(billId: string, slipPaymentId: string | undefined): void;
@@ -395,8 +400,17 @@ export class FoundBillPay {
       }
       if (payment !== undefined) {
         host.unanswered.set(workingOrderId, payment);
-        const result = await host.send(api, workingOrderId, payment);
+        const result = await host.send(
+          api,
+          workingOrderId,
+          payment,
+          () =>
+            current() &&
+            host.collectionBill()?.workingOrderId === workingOrderId &&
+            (payId === undefined || host.payOpen(payId)),
+        );
         if (host.unanswered.get(workingOrderId) === payment) host.unanswered.delete(workingOrderId);
+        if (!result) return;
         if (!current()) return host.paidLate(workingOrderId);
         if (payId !== undefined) host.closePay(payId);
         ended = { end: "paid", ticket: result };
