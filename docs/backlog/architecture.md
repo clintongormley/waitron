@@ -8,9 +8,6 @@ their full text.
 Owner, 2026-12-02. Grey shapes while loading on every app (the till's first read, timer and notice), a pale red notice box
 with Try again for a failed load, a grey sentence centred in the list's frame for nothing here.
 
-**Paid.** Keep Back, Open drawer and New sale in place when a printer name or message
-wraps, no printer is selected, the printer is off or missing, or the list fails to load.
-
 A missing order keeps its own message.
 Shared tables and the Menus and Set menus lists show the loading shapes. Servers and the alerts
 popup offer Try again after a failed list read.

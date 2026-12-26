@@ -2792,6 +2792,56 @@ describe("A790 recorded document then printer", () => {
       part(el, "open-drawer")!,
       el.shadowRoot!.querySelector(".new-sale")!,
     ].map((button) => button.getBoundingClientRect().top);
+
+  it.each([390, 1120])(
+    "keeps Back, Open drawer and New sale still for each printer result at %i px",
+    async (width) => {
+      const previous = [innerWidth, innerHeight] as const;
+      await page.viewport(width, 844);
+      try {
+        const { el } = await mountChoice(
+          {
+            originalReceiptPrint: done,
+            originalReceiptAvailable: false,
+            receiptEquipment: undefined,
+            invoicePrinterLoading: true,
+          },
+          "F2",
+        );
+        await press(el, "document-print-toggle");
+        await document.fonts.ready;
+        const long = { ...bar, name: "Dining room beside the entrance to the garden terrace" };
+        for (const open of [true, false]) {
+          if (!open) await press(el, "invoice-printer-toggle");
+          const before = positions(el);
+          for (const [name, printer, choices] of [
+            ["wrapped", long, [long]],
+            ["unselected", null, [bar]],
+            ["off", { ...bar, available: false }, []],
+            ["wrapped message", { ...long, available: false }, []],
+            ["missing", null, []],
+            ["failed", null, []],
+          ] as const) {
+            el.receiptEquipment =
+              name === "failed" ? undefined : roleOf("receipt", printer, [...choices]);
+            el.invoicePrinterLoading = false;
+            el.invoicePrinterReadFailed = name === "failed";
+            await el.updateComplete;
+            expect.soft(positions(el), name).toEqual(before);
+            const area = el.shadowRoot!.querySelector(".receipt-options")!;
+            expect.soft(area.scrollHeight, name).toBe(area.clientHeight);
+          }
+          el.receiptEquipment = undefined;
+          el.invoicePrinterLoading = true;
+          el.invoicePrinterReadFailed = false;
+          await el.updateComplete;
+        }
+      } finally {
+        await page.viewport(...previous);
+      }
+    },
+  );
+
   it("keeps actions still while refreshing an empty receipt printer list", async () => {
     const { el } = await mountChoice(
       {

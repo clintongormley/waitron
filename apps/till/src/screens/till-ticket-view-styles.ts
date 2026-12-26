@@ -325,8 +325,22 @@ export const tillTicketViewStyles = css`
     gap: var(--wt-space-2);
   }
 
-  .receipt-print-space {
-    min-block-size: var(--wt-tap-min);
+  .receipt-options {
+    display: grid;
+    align-content: start;
+    gap: var(--wt-space-2);
+    block-size: calc(4 * var(--wt-tap-min));
+    overflow: auto;
+    overflow-wrap: anywhere;
+  }
+
+  .receipt-options p {
+    margin: 0;
+    padding-block: 0;
+  }
+
+  .receipt-options[data-expanded] {
+    block-size: calc(7 * var(--wt-tap-min) + var(--wt-space-6));
   }
 
   .receipt-actions wt-button {
