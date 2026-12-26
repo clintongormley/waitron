@@ -143,7 +143,7 @@ that bundle's heading in the area's file: take a bundle as one pull request.
 
 ### Fiscal records, invoices and the asesor
 
-- **Check corrected totals, card tips and guest counts on invoice copies** (C50, C67 and A1033).
+- **Guest counts on invoice copies (A1033) and reopening a bill with goodwill after a VAT change.**
   [Detail](backlog/fiscal.md#checks-after-a-correction-or-a-move-to-the-counter)
 
 - **A setup page left open can take the invoice code another box of the company just took** (fiscal,

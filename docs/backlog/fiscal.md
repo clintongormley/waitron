@@ -10,13 +10,6 @@ their full text.
 
 ## Checks after a correction or a move to the counter
 
-- **Collection after a correction (Task 6, #818, C50, #847).** Check whether the ticket and its reprint
-  still show the original invoice total when you collect a reduced bill. The cash line could show
-  more than the customer handed over (the owner parked this on 29 September 2026 until Waitron
-  could issue a corrective invoice, see the R5 decision).
-- **Card payment on a bill corrected to zero (C67).** An earlier recovery check recorded the
-  entire card payment as a tip when there was no sale yet. Check what happens at zero and below
-  zero before relying on that result.
 - **Guest count on full invoice copies (A1033, A758-7).** Check whether a copy loses the guest
   count when you move a paid bill to the counter. If two paid bills shared the table, check
   whether a copy of the one left behind gains a guest count.
@@ -1200,6 +1193,9 @@ review of #5763):
   the splits (`till-draft-routes.ts`) and Pay for items on a bill not yet printed.
 
 ## Decisions and deliberate limits
+
+**Collection after a correction (C50, watcher, 26 Dec 2026).** After a separate €2.42 credit, the ticket
+and reprint kept the €18 total and showed €15.58 cash or €20 cash with €4.42 change.
 
 **The box issues a refused correction again by itself (owner, 2026-12-22, "By itself
 (Recommended)").** Once for each correction AEAT refused for a future date
