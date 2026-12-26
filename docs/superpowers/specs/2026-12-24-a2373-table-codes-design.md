@@ -97,7 +97,7 @@ Not drawn:
 ## Paper already on the tables
 
 - **A zone goes off:** its codes keep working and open the menu only. Turned on again, the same paper takes orders again.
-  - **26 Dec, [A2417](../plans/2026-12-26-a2417-room-off.md)**. A phone with a selected bill keeps the usual bill list, Pay where available and Call waiter during service. A bill moved alone stays on its own.
+  - **Watcher clarification, 26 Dec 01:52 and 02:48, [A2417](../plans/2026-12-26-a2417-room-off.md)**. A phone with a selected bill keeps the usual bill list, Pay where available and Call waiter during service. A bill moved alone stays on its own.
 - **Phone payment changes:** the codes still work, but the line under them is wrong ("Order and pay from your phone" or "Order from your phone"). The page says so when turning it off. Turning it on says nothing, since the old paper then promises too little, not too much.
 - **Printing again** gives the same code for the same table (K59 `guest-visit.ts:40`), so reprinting one lost code leaves the others alone.
 - **Replace all codes** ends every printed code in every zone, including zones that are off. The Print window then opens on All zones, or on the only zone that is on.

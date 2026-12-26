@@ -5730,18 +5730,20 @@ it("keeps Our order, Pay and Call waiter through Off and reload", async () => {
         soldOut: { products: [], optionLabels: [] },
       });
     loaded = true;
-    const selected = url === "/_order/api/table/ours" || url === "/_order/api/call";
+    const other = { billId: "second", number: 2, name: null };
+    const switching = url === "/_order/api/table/second";
+    const selected = switching || url === "/_order/api/table/ours" || url === "/_order/api/call";
     const table = {
       table: { name: "Patio", area: "Garden" },
       ordering: { state },
       call: selected ? "none" : "not_offered",
-      bills: selected || state === "open" ? [label] : [],
+      bills: selected && state === "menu_only" ? [label, other] : state === "open" ? [label] : [],
       bill: selected
         ? {
-            ...label,
+            ...(switching ? other : label),
             ...emptyBill,
-            paid: "0.00",
-            owed: "6.00",
+            paid: switching ? "3.00" : "0.00",
+            owed: switching ? "3.00" : "6.00",
             waiting: "0.00",
             total: "6.00",
             payments: [],
@@ -5787,8 +5789,11 @@ it("keeps Our order, Pay and Call waiter through Off and reload", async () => {
   navigation.mockReturnValue("reload");
   const second = open();
   await tab.click();
-  await button("Pay €6.00").click();
-  await expect.element(button("Everything €6.00")).toBeVisible();
+  await expect.element(button("Pay €6.00")).toBeVisible();
+  await page.getByRole("button", { name: /Garden.*Bill 1/ }).click();
+  await button("Bill 2").click();
+  await button("Pay €3.00").click();
+  await expect.element(button("Everything €3.00")).toBeVisible();
   second.remove();
   document.querySelector("#customer-menu-data")!.remove();
   open(false);
