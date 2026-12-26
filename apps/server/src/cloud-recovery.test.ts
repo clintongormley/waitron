@@ -508,6 +508,7 @@ describe("Cloud recovery target", () => {
     let requests = 0;
     let stall = true;
     let grantMs = 1000;
+    const closed = new AbortController();
     const paths: string[] = [];
     const server = createServer({ key: tls.serverKeyPem, cert: tls.serverCertPem }, (req, res) => {
       requests++;
@@ -517,6 +518,7 @@ describe("Cloud recovery target", () => {
       expect(req.headers["x-amz-security-token"]).toBe("session");
       res.writeHead(200, { "content-length": "7", "content-type": "application/octet-stream" });
       if (stall) res.write("a");
+      else if (requests === 2) res.write("a", () => closed.abort());
       else res.end("archive");
     });
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -562,19 +564,16 @@ describe("Cloud recovery target", () => {
       expect(requests).toBe(1);
       expect(stage).not.toHaveBeenCalled();
       expect(timeout).toHaveBeenCalledWith(80 * 60_000);
-      const closed = new AbortController();
-      closed.abort();
+      stall = false;
       await expect(
         createCloudRecoveryClient(options).preview(stage, point.id, closed.signal),
       ).rejects.toMatchObject(cloudUnavailable);
-      expect(requests).toBe(1);
-      stall = false;
-      await createCloudRecoveryClient(options).restore(stage, point.id);
       expect(requests).toBe(2);
-      expect(paths.map((path) => new URL(path, endpoint).pathname)).toEqual([
-        `/backup/${point.objectKey}`,
-        `/backup/${point.objectKey}`,
-      ]);
+      await createCloudRecoveryClient(options).restore(stage, point.id);
+      expect(requests).toBe(3);
+      expect(paths.map((path) => new URL(path, endpoint).pathname)).toEqual(
+        Array(3).fill(`/backup/${point.objectKey}`),
+      );
       expect(stage).toHaveBeenCalledOnce();
     } finally {
       timeout.mockRestore();

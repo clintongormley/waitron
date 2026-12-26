@@ -43,7 +43,7 @@ it("sends a signed conditional PUT for bytes and reopens the full file after an 
         req.headers["if-none-match"],
         req.headers.authorization,
       ]);
-      if (status === 412 || status === 307) {
+      if (status === 413 || status === 412 || status === 307) {
         if (status === 412) {
           req.on("data", (chunk: Buffer) => {
             earlyBytes += chunk.length;
