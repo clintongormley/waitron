@@ -1,9 +1,10 @@
 export const seriesPurposes = ["standard", "full", "corrective", "full_corrective"] as const;
 
-export type FiscalSetupLocale = "en" | "es" | "ca-ES" | "ca-ES-valencia" | "gl-ES";
+export type FiscalSetupLocale = "en" | "es" | "ca-ES" | "ca-ES-valencia" | "gl-ES" | "eu-ES";
 
 export function fiscalSetupLocale(locale: string): FiscalSetupLocale {
-  if (locale === "gl-ES" || locale === "ca-ES" || locale === "ca-ES-valencia") return locale;
+  if (locale === "eu-ES" || locale === "gl-ES" || locale === "ca-ES" || locale === "ca-ES-valencia")
+    return locale;
   return locale.startsWith("es") ? "es" : "en";
 }
 
@@ -12,6 +13,13 @@ export const seriesPurposeCa: Record<(typeof seriesPurposes)[number], string> = 
   full: "Factures completes",
   corrective: "Tiquets rectificatius",
   full_corrective: "Factures rectificatives",
+};
+
+const seriesPurposeEu: typeof seriesPurposeCa = {
+  standard: "Faktura sinplifikatuak (tiketak)",
+  full: "Faktura osoak",
+  corrective: "Tiket zuzentzaileak",
+  full_corrective: "Faktura zuzentzaileak",
 };
 
 const seriesPurposeGl: typeof seriesPurposeCa = {
@@ -24,6 +32,7 @@ const seriesPurposeGl: typeof seriesPurposeCa = {
 export function seriesPurposeLabel(purpose: string, locale: FiscalSetupLocale): string {
   const known = seriesPurposes.find((item) => item === purpose);
   if (known === undefined) return purpose;
+  if (locale === "eu-ES") return seriesPurposeEu[known];
   if (locale === "gl-ES") return seriesPurposeGl[known];
   return locale === "en" || locale === "es"
     ? fiscalSetupStrings[locale][known]

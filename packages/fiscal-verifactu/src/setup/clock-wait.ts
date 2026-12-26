@@ -198,6 +198,40 @@ export const clockWaitCa: Record<keyof typeof clockWaitStrings.en, string> = {
   confirm: "Confirma l’hora",
 };
 
+export const clockWaitEu: typeof clockWaitCa = {
+  serverTime: "Waitron zerbitzariaren ordua",
+  thisDevice: "Gailu hau",
+  unavailable: "Ez dago erabilgarri",
+  whyWait: "Ordua berretsi zain, faktura-serierik ez errepikatzeko.",
+  nothingToDo: "Utzi orri hau irekita.",
+  continuesIn: "Jarraitzeko falta den denbora",
+  whySecondClock:
+    "Faktura-serierik ez errepikatzeko, Waitron zerbitzariak Internet bidez egiaztatzen du ordua edo zuk berresten duzu gailu honen orduarekin.",
+  onBox: "Pantaila hau Waitron zerbitzariarena da eta ezin da erabili ordua berresteko.",
+  whichCorrect:
+    "Oso garrantzitsua da Waitron zerbitzariaren ordua zuzena izatea. Zein da ordu zuzena?",
+  theServer: "Waitron zerbitzaria",
+  bothWrong: "Bi orduak oker daude",
+  correctDevice: "Zuzendu gailu honen ordua eta konektatu berriro Waitron zerbitzariarekin.",
+  later:
+    "Oraindik ezin dira faktura-serieak sortu. Waitron zerbitzariaren ordua serieak sortzeko erabilitako ordu bat baino lehenagokoa da.",
+  inUse: "Waitronen akats baten ondorioz ezin dira faktura-serieak sortu.",
+  minuteTaken:
+    "Serie-kode hau erabilita dago. Waitronek beste bat sortuko du atzerako kontaketa amaitzean.",
+  newCodeIn: "Faktura-serie berria sortzeko falta den denbora",
+  deviceSet: "Waitron zerbitzariaren erlojua gailu honen ordura doitu da.",
+  deviceSynchronised: "Waitron zerbitzariak Internet bidez doitzen du erlojua eta ordua zuzena da.",
+  deviceSameMachine: "Pantaila hau Waitron zerbitzariarena da eta ezin du haren erlojua doitu.",
+  deviceLater:
+    "Waitron zerbitzariaren ordua ez da aldatu. Gailu honen ordua lokaleko faktura-serieak sortzeko erabilitako ordu bat baino lehenagokoa da eta ziurrenik oker dago.",
+  deviceFailed: "Waitron zerbitzariak ezin izan du erlojua gailu honen ordura doitu.",
+  laterAfterSet:
+    "Ezin dira faktura-serieak sortu. Waitron zerbitzariaren oraingo ordua lokaleko serieak sortzeko erabilitako ordu bat baino lehenagokoa da. Ziurrenik gailu honen ordua oker dago.",
+  confirmWhy:
+    "Waitron zerbitzariak ezin izan du ordua Internet bidez egiaztatu. Egiaztatu bi orduak zuzenak direla eta sakatu «Berretsi ordua».",
+  confirm: "Berretsi ordua",
+};
+
 export const clockWaitGl: typeof clockWaitCa = {
   serverTime: "Hora do servidor",
   thisDevice: "Este dispositivo",
@@ -261,12 +295,8 @@ export const clockRowStrings = {
   es: clockWaitStrings.es,
   "ca-ES": clockWaitCa,
   "ca-ES-valencia": { ...clockWaitCa, ...clockWaitValencia },
+  "eu-ES": clockWaitEu,
   "gl-ES": clockWaitGl,
-  "eu-ES": {
-    serverTime: "Waitron zerbitzariaren ordua",
-    thisDevice: "Gailu hau",
-    unavailable: "Ez dago erabilgarri",
-  },
 } satisfies Record<string, ClockRowWords>;
 
 /** "02:30": the taken-minute wait's figure, `formatRemaining` with two-digit minutes. */
@@ -722,7 +752,7 @@ export const middle = (reading: { lowerMs: number; upperMs: number }) =>
 export function renderClockRows(
   clock: HourClockDecision,
   words: ClockRowWords,
-  locale: FiscalSetupLocale | "eu-ES",
+  locale: FiscalSetupLocale,
   timeZone: string,
   named: ZoneNaming = false,
 ) {

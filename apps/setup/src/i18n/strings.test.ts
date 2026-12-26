@@ -1,3 +1,4 @@
+import { masterKeyFieldWords as sharedKeyWords } from "@waitron/recovery-pack/src/i18n/master-key-field.js";
 import { describe, expect, it } from "vitest";
 import { en, es } from "./strings.js";
 import { finishEn } from "./strings/finish.js";
@@ -6,7 +7,7 @@ import { shellEn } from "./strings/shell.js";
 import { startEn } from "./strings/start.js";
 import { venueEn } from "./strings/venue.js";
 import { currentLocale, setLocale, t } from "./t.js";
-import { masterKeyFieldWords } from "./master-key-words.js";
+import { masterKeyFieldWords, wordsLanguage } from "./master-key-words.js";
 
 it("names the master key in the Galician preview", () => {
   const previous = currentLocale();
@@ -103,7 +104,7 @@ it.each([
   expect(t(key, "ca-ES-valencia")).toBe(valencian);
 });
 
-it.each(["ca-ES", "ca-ES-valencia"])(
+it.each(["ca-ES", "ca-ES-valencia", "eu-ES"])(
   "names the available reset and restore actions in %s",
   (locale) => {
     expect(t("shell.reset.resetting", locale)).toContain(t("provisioning.reset", locale));
@@ -135,7 +136,7 @@ it.each([
   },
 );
 
-it.each(["ca-ES", "ca-ES-valencia"])(
+it.each(["ca-ES", "ca-ES-valencia", "eu-ES"])(
   "names the action to go back when the main box answers in %s",
   (locale) => {
     expect(t("handover.emergency.main_answering_body", locale)).toContain(
@@ -157,3 +158,54 @@ it.each([
     expect(t("done.joining.lost_link", locale)).toBe("pàgina Servidors");
   },
 );
+
+it("previews the Basque key field without changing the pack or declaration language", () => {
+  const previous = currentLocale();
+  try {
+    setLocale("eu-ES");
+    const words = masterKeyFieldWords();
+    expect(words).toBe(sharedKeyWords("eu-ES"));
+    expect(words.label).toBe("Gako nagusia");
+    expect(words.wrongKey("2026-12-25")).toContain("2026-12-25");
+    expect(words.elsewhere(42)).toContain("42");
+    expect(wordsLanguage()).toBe("en");
+    setLocale("gl-ES");
+    expect(wordsLanguage()).toBe("gl-ES");
+  } finally {
+    setLocale(previous);
+  }
+});
+
+it("identifies the Waitron box in the Basque setup heading and reset action", () => {
+  expect(t("provisioning.heading", "eu-ES")).toBe("Waitron zerbitzari hau konfiguratzen");
+  expect(t("provisioning.reset", "eu-ES")).toBe("Berrezarri Waitron zerbitzari hau");
+});
+
+it.each([
+  "emergency.source_contact",
+  "emergency.source_contact_unknown",
+  "emergency.status_source_recent",
+  "old_box.heading",
+  "old_box.problem",
+  "old_box.wrote_at",
+  "old_box.unchecked",
+  "old_box.gone",
+  "shell.bucket.state_missing",
+] as const)("identifies the previous box in Basque for %s", (key) => {
+  expect(t(key, "eu-ES")).toMatch(/aurreko (Waitron )?zerbitzaria/i);
+});
+
+it("distinguishes the replacement box from a spare in Basque restore confirmations", () => {
+  for (const key of [
+    "successor.gone",
+    "successor.problem",
+    "shell.restore.successor_unconfirmed",
+  ] as const) {
+    expect(t(key, "eu-ES")).toMatch(/lekua hartu duen Waitron zerbitzaria/i);
+  }
+  expect(t("mode.join_spare.heading", "eu-ES")).toBe("Egin bat ordezko gisa");
+});
+
+it("keeps wiping the old box optional after an emergency switch", () => {
+  expect(t("handover.emergency.done_afterwards", "eu-ES")).toContain("aukera dezakezu");
+});

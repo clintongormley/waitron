@@ -128,6 +128,11 @@ export const RESET_BOX = {
 } as const;
 
 export const RECOVERY_RESET = {
+  eu: {
+    full: "Ez dago nahikoa leku diskoan Waitron zerbitzari hau berrezartzeko.",
+    reset_pending:
+      "Ezin da Waitron zerbitzari hau berrezarri beste eragiketa bat zain dagoen bitartean.",
+  },
   gl: {
     full: "Non hai espazo suficiente no disco para restablecer este servidor.",
     reset_pending: "Non se pode restablecer este servidor mentres haxa outra operación pendente.",

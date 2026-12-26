@@ -645,6 +645,7 @@ it.each([
   [{ locale: "ca" }, "handover.request_invalid"],
   [{ locale: "es-ES" }, "handover.request_invalid"],
   [{ locale: "gl" }, "handover.request_invalid"],
+  [{ locale: "eu-ES" }, "handover.request_invalid"],
   [{ locale: "ca-ES-unknown" }, "handover.request_invalid"],
   [{ provider: "cloud" }, "handover.request_invalid"],
 ] as const)("refuses invalid input %j before any operation is recorded", async (change, code) => {

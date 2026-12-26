@@ -1,3 +1,4 @@
+import { handoverEu } from "../i18n/strings/handover-eu.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
@@ -1470,6 +1471,7 @@ it.each([
   ["ca-ES", "ca-ES"],
   ["ca-ES-valencia", "ca-ES-valencia"],
   ["gl-ES", "gl-ES"],
+  ["eu-ES", "en"],
 ])(
   "requires all emergency declarations and explains the one-way choice in %s",
   async (locale, expectedLocale) => {
@@ -1480,9 +1482,10 @@ it.each([
     await proceed(el);
     const action = q<HTMLElement & { disabled: boolean }>(el, "[data-test=emergency-declare]");
     expect(action.disabled).toBe(true);
-    if (locale === "gl-ES") {
+    if (locale === "gl-ES" || locale === "eu-ES") {
+      const statements = locale === "eu-ES" ? handoverEu : handoverGl;
       for (const key of ["sourceSwitchedOff", "noParallelRecovery", "missingTailAccepted"] as const)
-        expect(el.shadowRoot!.textContent).toContain(handoverGl[`handover.emergency.${key}`]);
+        expect(el.shadowRoot!.textContent).toContain(statements[`handover.emergency.${key}`]);
     }
     await edit(el, "emergency-reason", "x".repeat(501));
     expect(action.shadowRoot!.querySelector("button")!.disabled).toBe(true);

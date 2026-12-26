@@ -22,6 +22,7 @@ const galician: typeof initialSetupCa = {
 const valencian = { ...initialSetupCa, ...initialSetupValencia };
 
 export function initialSetupWords(locale: string): typeof initialSetupCa {
+  if (locale === "eu-ES") return { unavailable: "Konfigurazio-pantaila hau ez dago erabilgarri." };
   if (locale === "gl-ES") return galician;
   if (locale === "ca-ES-valencia") return valencian;
   if (locale === "ca-ES") return initialSetupCa;

@@ -386,3 +386,14 @@ it("explains why the password needs a secure connection and links to it", async 
     "Setup needs a secure connection to show your master key.",
   );
 });
+
+it("previews the Basque recovery pack controls with the issued key and its name", async () => {
+  setLocale("eu-ES");
+  const el = await mountStep();
+  expect(text(el, "h1")).toBe("Berreskuratze-paketea");
+  expect(text(el, "[data-test=master-key-name]")).toBe("Gako nagusia · " + KEY_NAME);
+  expect(text(el, "[data-test=master-key]")).toBe(KEY);
+  expect(text(el, "[data-test=download]")).toBe("Deskargatu");
+  expect(text(el, "[data-test=print]")).toBe("Inprimatu");
+  expect(text(el, "[data-test=copy]")).toBe("Kopiatu");
+});
