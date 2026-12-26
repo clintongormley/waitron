@@ -196,9 +196,13 @@ export class PaymentsApi extends ServersApi {
     this.#request = request;
   }
   tipSharing(): Promise<TipSharing | null> {
-    return this.#request("/management-api/payments/tip-sharing", "GET");
+    return this.#request("/management-api/payments/tip-sharing", "GET", undefined, {
+      passive: true,
+    });
   }
-  saveTipSharing(edit: TipChoice & { departmentId: string }): Promise<{ ok: true }> {
+  saveTipSharing(
+    edit: TipChoice & { departmentId: string; original: TipChoice | null },
+  ): Promise<TipChoice> {
     return this.#request("/management-api/payments/tip-sharing", "PUT", edit);
   }
   getPaymentSettings(): Promise<PaymentSettingsView> {

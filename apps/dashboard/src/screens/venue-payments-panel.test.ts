@@ -1,3 +1,4 @@
+import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import type { DashboardApi } from "../api/client.js";
@@ -59,7 +60,12 @@ it("omits the clock-in notice once someone has clocked in", async () => {
 });
 
 it("saves an equal split with offers off and starts the next edit today", async () => {
-  const saveTipSharing = vi.fn();
+  const saved = { method: "equal", from: "2026-12-01", personIds: ["p"] };
+  const saveTipSharing = vi
+    .fn()
+    .mockResolvedValue({ ...saved, method: "hours" })
+    .mockResolvedValueOnce(saved)
+    .mockResolvedValueOnce({ ...saved, method: "own" });
   const { el } = await mountWidget<VenuePaymentsPanel>("dashboard-venue-payments-panel", {
     api: {
       getPaymentSettings: async () => initial,
@@ -91,6 +97,7 @@ it("saves an equal split with offers off and starts the next edit today", async 
   await save.click();
   expect(saveTipSharing).toHaveBeenCalledWith({
     departmentId: "d",
+    original: null,
     method: "equal",
     from: "2026-12-01",
     personIds: ["p"],
@@ -99,6 +106,11 @@ it("saves an equal split with offers off and starts the next edit today", async 
   await page.getByRole("radio", { name: "Each waiter keeps their own" }).click();
   expect(date.value).toBe("2026-12-26");
   expect(el.shadowRoot!.querySelector("wt-segmented-control")).toBeNull();
+  date.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "2026-11-30" } }));
+  await save.click();
+  await page.getByRole("radio", { name: "Shared" }).click();
+  await save.click();
+  expect(saveTipSharing.mock.calls[2]![0].original).toEqual({ ...saved, method: "own" });
 });
 
 it("draws the Payments box with the tips switch alone and keeps Save quiet until it changes", async () => {
@@ -336,4 +348,43 @@ it("uses the Spanish catalogue's words", async () => {
     .element(page.getByRole("switch", { name: t("venue_settings.tips_label") }))
     .toBeVisible();
   await expect.element(page.getByRole("switch")).toHaveAccessibleDescription("");
+});
+
+it("keeps an open edit on Deli when Bar appears and reloads a refused list", async () => {
+  const liveData = new LiveData();
+  const original = { method: "own", personIds: ["p"], from: "2026-12-01" };
+  const deli = { id: "d", name: "Deli", choice: original };
+  const view = { today: "2026-12-26", people: [{ id: "p", displayName: "Ana" }] };
+  const tipSharing = vi
+    .fn()
+    .mockResolvedValueOnce({ ...view, departments: [deli] })
+    .mockResolvedValueOnce({ ...view, departments: [{ id: "b", name: "Bar", choice: null }, deli] })
+    .mockResolvedValue({
+      ...view,
+      departments: [{ ...deli, choice: { ...original, method: "equal" } }],
+    });
+  const saveTipSharing = vi.fn().mockRejectedValue({ code: "settings.out_of_date" });
+  await mountWidget<VenuePaymentsPanel>("dashboard-venue-payments-panel", {
+    api: {
+      liveData,
+      getPaymentSettings: async () => initial,
+      tipSharing,
+      saveTipSharing,
+    } as unknown as DashboardApi,
+  });
+  await page.getByRole("radio", { name: "Shared" }).click();
+  liveData.invalidate([{ type: "settings.payments" }]);
+  await expect.poll(() => tipSharing.mock.calls.length).toBe(2);
+  const save = page.getByRole("button", { name: "Save" });
+  await save.click();
+  expect(saveTipSharing).toHaveBeenCalledWith({
+    departmentId: "d",
+    original,
+    method: "hours",
+    from: view.today,
+    personIds: ["p"],
+  });
+  await expect.element(page.getByRole("radio", { name: "Equal" })).toBeChecked();
+  await expect.element(save).toBeDisabled();
+  await expect.element(page.getByText(t("venue_settings.payments_refreshed"))).toBeVisible();
 });

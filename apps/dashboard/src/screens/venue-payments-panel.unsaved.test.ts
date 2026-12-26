@@ -96,7 +96,10 @@ it("keeps the department edit on Escape and saves only that department", async (
           },
         ],
       }),
-      saveTipSharing: async (edit: unknown) => saved.push(edit),
+      saveTipSharing: async (edit: unknown) => {
+        saved.push(edit);
+        return { method: "hours", from: "2026-12-26", personIds: ["p"] };
+      },
     } as unknown as DashboardApi,
   });
   await page.getByRole("switch").click();
@@ -113,7 +116,13 @@ it("keeps the department edit on Escape and saves only that department", async (
     .element(page.getByRole("button", { name: /Deli.*By hours · 1 person/ }))
     .toBeVisible();
   expect(saved).toEqual([
-    { departmentId: "d", method: "hours", from: "2026-12-26", personIds: ["p"] },
+    {
+      departmentId: "d",
+      original: { method: "own", personIds: ["p"], from: "2026-12-01" },
+      method: "hours",
+      from: "2026-12-26",
+      personIds: ["p"],
+    },
   ]);
   await expect.element(page.getByRole("button", { name: /Cafe.*Not chosen/ })).toBeVisible();
   await expect.element(page.getByRole("button", { name: "Save" })).toBeEnabled();

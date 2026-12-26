@@ -166,7 +166,7 @@ export class VenuePaymentsPanel extends LitElement {
         [],
         (read) => Promise.all([read(), this.api.tipSharing()]),
         ([view, sharing]) => {
-          this.sharing = sharing;
+          if (!this.saving && !this.editor && !this.#scope?.isDirty()) this.sharing = sharing;
           this.#received(view);
         },
       )
@@ -264,18 +264,23 @@ export class VenuePaymentsPanel extends LitElement {
       return;
     }
     const choice = draft.choice;
-    const changeChoice = choice && !sameChoice(choice, this.#initialChoice);
-    if (changeChoice && !this.#validChoice(choice)) return;
+    let changeChoice = sameChoice(choice, this.#initialChoice) ? null : choice;
+    if (changeChoice && !this.#validChoice(changeChoice)) return;
     this.saving = true;
     const generation = this.#generation;
     try {
       if (changeChoice) {
         const department = this.sharing!.departments[0]!;
-        await this.api.saveTipSharing({ departmentId: department.id, ...choice });
+        const savedChoice = await this.api.saveTipSharing({
+          departmentId: department.id,
+          original: this.#initialChoice,
+          ...changeChoice,
+        });
         if (generation !== this.#generation) return;
-        this.#savedChoice(department, choice);
+        changeChoice = null;
+        this.#savedChoice(department, savedChoice);
         this.#resetDraft(this.#read);
-        this.draft = draft;
+        this.draft = { ...draft, choice: savedChoice };
         this.#scope?.changed();
         if (!this.dirty) return;
       }
@@ -297,6 +302,7 @@ export class VenuePaymentsPanel extends LitElement {
       }
       this.saveError = code;
       if (code === "settings.out_of_date") {
+        if (changeChoice) return await this.#refreshSharing();
         try {
           const editedRates = draft.tipRates.some(
             (rate, index) => rate !== (this.#read.tipRates[index] ?? ""),
@@ -305,7 +311,11 @@ export class VenuePaymentsPanel extends LitElement {
           if (generation !== this.#generation) return;
           this.#received(view);
           this.#resetDraft(this.latest!);
-          this.draft = { ...draft, tipRates: editedRates ? draft.tipRates : this.draft!.tipRates };
+          this.draft = {
+            ...draft,
+            choice: this.#initialChoice,
+            tipRates: editedRates ? draft.tipRates : this.draft!.tipRates,
+          };
           this.#scope?.changed();
           this.saveError = "venue_settings.payments_refreshed";
         } catch (refreshError) {
@@ -389,6 +399,25 @@ export class VenuePaymentsPanel extends LitElement {
     return false;
   }
 
+  async #refreshSharing() {
+    const generation = this.#generation;
+    try {
+      const sharing = await this.api.tipSharing();
+      if (generation !== this.#generation) return;
+      this.#closeDepartment();
+      this.sharing = sharing;
+      const draft = this.draft!;
+      this.#resetDraft(this.#read);
+      this.draft = { ...draft, choice: this.#initialChoice };
+      this.#scope?.changed();
+      this.saveError = "venue_settings.payments_refreshed";
+    } catch (error) {
+      if (generation !== this.#generation) return;
+      if (this.editor) this.editor = { ...this.editor, error: codeMessage(codeOf(error)) };
+      else this.saveError = codeOf(error);
+    }
+  }
+
   #savedChoice(department: Department, choice: TipChoice) {
     const sharing = this.sharing!;
     this.sharing = {
@@ -426,13 +455,19 @@ export class VenuePaymentsPanel extends LitElement {
     if (!editor?.choice || this.saving || !this.#validChoice(editor.choice)) return;
     this.saving = true;
     try {
-      await this.api.saveTipSharing({ departmentId: editor.department.id, ...editor.choice });
+      const savedChoice = await this.api.saveTipSharing({
+        departmentId: editor.department.id,
+        original: editor.department.choice,
+        ...editor.choice,
+      });
       if (this.editor !== editor) return;
-      this.#savedChoice(editor.department, editor.choice);
-      this.#departmentScope?.commit(editor.choice);
+      this.#savedChoice(editor.department, savedChoice);
+      this.#departmentScope?.commit(savedChoice);
       this.renderRoot.querySelector("wt-modal")?.closeAfter("saved");
     } catch (error) {
-      if (this.editor === editor) this.editor = { ...editor, error: codeMessage(codeOf(error)) };
+      if (this.editor !== editor) return;
+      if (codeOf(error) === "settings.out_of_date") return await this.#refreshSharing();
+      this.editor = { ...editor, error: codeMessage(codeOf(error)) };
     } finally {
       if (this.isConnected) this.saving = false;
     }

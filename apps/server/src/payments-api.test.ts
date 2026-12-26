@@ -3247,8 +3247,20 @@ describe("payments settings", () => {
       departments: [{ id: bar!.id, name: "Bar", choice: null }],
     });
     const choice = { method: "equal", from: settings.today, personIds: [clerk!.id] };
-    const body = { departmentId: bar!.id, ...choice };
-    expect((await save(body)).status).toBe(200);
+    const body = { departmentId: bar!.id, original: null, ...choice };
+    const created = await save(body);
+    expect(created.status).toBe(200);
+    expect(await created.json()).toEqual(choice);
+    const stale = await save({ ...body, method: "hours" });
+    expect(stale.status).toBe(409);
+    expect(await stale.json()).toMatchObject({ error: { code: "settings.out_of_date" } });
+    expect((await save({ ...body, original: choice, method: "hours" })).status).toBe(200);
+    const lostMember = await save({
+      ...body,
+      original: { ...choice, method: "hours", personIds: [] },
+    });
+    expect(lostMember.status).toBe(409);
+    expect((await save({ ...body, original: { ...choice, method: "hours" } })).status).toBe(200);
     for (const field of ["method", "from", "personIds", "departmentId"]) {
       const bad = await save({ ...body, [field]: field === "method" ? "house" : null });
       expect(await bad.json()).toMatchObject({

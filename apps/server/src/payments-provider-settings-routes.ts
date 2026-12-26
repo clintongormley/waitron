@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import "./errors.js";
 import { validatePayload, putCredential, deleteCredential } from "@waitron/credentials";
 import {
@@ -78,6 +79,13 @@ export function mountPaymentsProviderSettingsRoutes(
   ) => Promise<T>,
   requirePaymentsEnabled: (tx: Transaction) => Promise<void>,
 ): void {
+  async function visibleChoice(tx: Transaction, id: string, today: string, active: Set<string>) {
+    const choice = tipChoiceOn(await readTipHistory(tx, id), today);
+    return (
+      choice && { ...choice, personIds: choice.personIds.filter((person) => active.has(person)) }
+    );
+  }
+
   const sharing = "/management-api/payments/tip-sharing";
   app.get(sharing, (c) =>
     run(c, log, async () => {
@@ -90,14 +98,8 @@ export function mountPaymentsProviderSettingsRoutes(
           const active = new Set(options.people.map(({ id }) => id));
           const departments = [];
           for (const department of options.departments) {
-            const choice = tipChoiceOn(await readTipHistory(tx, department.id), today);
-            departments.push({
-              ...department,
-              choice: choice && {
-                ...choice,
-                personIds: choice.personIds.filter((id) => active.has(id)),
-              },
-            });
+            const choice = await visibleChoice(tx, department.id, today, active);
+            departments.push({ ...department, choice });
           }
           return { today, people: options.people, departments };
         },
@@ -110,9 +112,9 @@ export function mountPaymentsProviderSettingsRoutes(
   app.put(sharing, (c) =>
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
-      const { departmentId, method, from, personIds } =
+      const { departmentId, method, from, personIds, original } =
         await readJsonBody<Record<string, unknown>>(c);
-      await gated(
+      const saved = await gated(
         sessionId,
         async (tx) => {
           if (typeof departmentId !== "string")
@@ -123,16 +125,20 @@ export function mountPaymentsProviderSettingsRoutes(
             throw new AppError("management.request_invalid", { field: "from" });
           if (!Array.isArray(personIds) || personIds.some((id) => typeof id !== "string"))
             throw new AppError("management.request_invalid", { field: "personIds" });
-          await saveTipChoice(
-            tx,
-            departmentId,
-            businessDayAt(await readVenueClock(tx), new Date()),
-            { method, from, personIds },
-          );
+          const today = businessDayAt(await readVenueClock(tx), new Date());
+          const options = await tipOptions(tx);
+          const active = new Set(options?.people.map(({ id }) => id));
+          if (!isDeepStrictEqual(original, await visibleChoice(tx, departmentId, today, active)))
+            throw new AppError("settings.out_of_date", {
+              module: PAYMENTS_SETTINGS.module,
+              revision: (await readPaymentsSettings(tx)).revision,
+            });
+          await saveTipChoice(tx, departmentId, today, { method, from, personIds });
+          return visibleChoice(tx, departmentId, today, active);
         },
         "venue.configure",
       );
-      return c.json({ ok: true });
+      return c.json(saved);
     }),
   );
 
