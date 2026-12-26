@@ -112,13 +112,12 @@ for trial in "\$once"; do unset once; done
 if save_env --file /once.env once; then
   for start in \$trial; do source /\$start/start.cfg; reboot; done
 fi
-for start in \$usual a; do source /\$start/start.cfg; done
+for start in \$usual a b; do source /\$start/start.cfg; done
 reboot
 CONFIG
 cat > "$root/boot/a/start.cfg" <<CONFIG
 linux /\$start/vmlinuz root=UUID=$uuid rootfstype=btrfs rootflags=subvol=@rootfs-\$start rw console=ttyS0,115200 console=tty1 quiet rd.shell=0 rd.emergency=reboot rd.luks=0 rd.waitron.luks.uuid=$luks_uuid panic=30 rd.waitron.system=\$start
-initrd /\$start/initrd.img
-boot
+if initrd /\$start/initrd.img; then boot; fi
 CONFIG
 sync
 cleanup

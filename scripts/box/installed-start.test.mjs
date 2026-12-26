@@ -326,7 +326,7 @@ save_env() {
   echo "saved:\${!3:-blank}"
 }
 linux() { ran linux "$@"; echo "linux $*"; loaded=no; if [[ -f "$BOOT$1" ]]; then loaded=yes; fi; }
-initrd() { ran initrd "$@"; echo "initrd $*"; }
+initrd() { ran initrd "$@"; echo "initrd $*"; [[ -f "$BOOT$1" ]]; }
 boot() { ran boot; echo boot; if [[ "$loaded" == yes ]]; then exit 0; fi; }
 reboot() { ran reboot; echo reboot; exit 0; }
 source() { ran source "$@"; if [[ -f "$BOOT$1" ]]; then . "$BOOT$1"; fi; }
@@ -428,6 +428,32 @@ source() { ran source "$@"; if [[ -f "$BOOT$1" ]]; then . "$BOOT$1"; fi; }
     const boot = twoSystems({ once: note("once=b") });
     for (let count = 0; count < 2; count++)
       expect(start(boot, refusesWrites).slice(-2)).toEqual(["initrd /a/initrd.img", "boot"]);
+  });
+
+  it.each([
+    ["a", "vmlinuz"],
+    ["b", "vmlinuz"],
+    ["a", "initrd.img"],
+    ["b", "initrd.img"],
+    ["a", "start.cfg"],
+  ])("the menu starts the other system when usual system %s has no %s", (system, file) => {
+    const boot = twoSystems({ usual: note(`usual=${system}`) });
+    rmSync(join(boot, system, file));
+    const other = system === "a" ? "b" : "a";
+    expect(start(boot).slice(-2)).toEqual([`initrd /${other}/initrd.img`, "boot"]);
+  });
+
+  it("the menu returns to the usual system after a trial without its start-up image", () => {
+    const boot = twoSystems({ once: note("once=b") });
+    rmSync(join(boot, "b/initrd.img"));
+    expect(start(boot).slice(-2)).toEqual(["initrd /b/initrd.img", "reboot"]);
+    expect(start(boot).slice(-2)).toEqual(["initrd /a/initrd.img", "boot"]);
+  });
+
+  it("the menu restarts the box when neither system has a kernel", () => {
+    const boot = twoSystems();
+    for (const system of ["a", "b"]) rmSync(join(boot, system, "vmlinuz"));
+    expect(start(boot).at(-1)).toBe("reboot");
   });
 
   it("the menu runs the same commands however a system comes to start, so its disk key fits", () => {

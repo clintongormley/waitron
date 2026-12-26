@@ -57,7 +57,7 @@ for trial in "$once"; do unset once; done
 if save_env --file /once.env once; then
   for start in $trial; do source /$start/start.cfg; reboot; done
 fi
-for start in $usual a; do source /$start/start.cfg; done
+for start in $usual a b; do source /$start/start.cfg; done
 reboot
 ```
 
@@ -65,11 +65,10 @@ reboot
 
 ```
 linux /$start/vmlinuz … rootflags=subvol=@rootfs-$start … panic=30 rd.waitron.system=$start
-initrd /$start/initrd.img
-boot
+if initrd /$start/initrd.img; then boot; fi
 ```
 
-`usual.env` holds `usual=a` or `usual=b`. `once.env` is blank, or holds `once=b` to start that system one time. The menu blanks it **before** it starts that system, so a power cut or a freeze always leads back to the usual one.
+`usual.env` holds `usual=a` or `usual=b`. `once.env` is blank, or holds `once=b` to start that system one time. The menu blanks it **before** it starts that system, so a power cut or a freeze leads back to the usual one, provided the disk kept that write (not proven on a real machine).
 
 **Why the menu is written this way.** GRUB adds the text of each command it runs to register 8, with the variables filled in. Each system has one key, which must fit whether that system is on trial or is the usual one. So the commands may depend only on which system starts, never on why. A `test` or a `set` would break that; `if`, `for` and a loop's own variable are not recorded. **Ran:** read from the chip's own record of these starts.
 
@@ -80,18 +79,19 @@ What the menu does when something is wrong:
 | `once.env` cannot be blanked, because the disk refuses writes | The usual system, at every start | Yes |
 | `once.env` is missing, damaged or has an empty value | The usual system | Yes |
 | `once.env` names an unknown system | Nothing; the PC restarts, and then the usual system starts | Yes |
-| The trial's kernel is missing | Nothing; the PC restarts, and then the usual system starts | Yes |
-| `usual.env` is missing, damaged or has an empty value | System `a` | Yes |
+| The trial's kernel or start-up image is missing | Nothing; the PC restarts, and then the usual system starts | Yes |
+| `usual.env` is missing, damaged or has an empty value | System `a`; or `b`, if `a` has no start files | `a`: yes, if it has a key. `b`: no, the box asks for the master key |
 | `usual.env` names an unknown system | System `a` | No: the box asks for the master key |
-| System `b` is the usual one and its kernel is missing | System `a` | No: the box asks for the master key |
+| The usual system's kernel, start-up image or `start.cfg` is missing | The other system | No: the box asks for the master key |
+| Neither system's files can be loaded | Nothing; the PC restarts again and again | |
 
-**Ran**, 26 December, every row, in an emulated PC with Secure Boot on, an emulated chip and Debian's signed files. "Fits" means that registers 8 and 9 equalled those of an ordinary start of that system; no disk was opened in these runs. Each system also had the same two registers on trial as when it was the usual one. That the box then asks for the master key is **Read**, from `unlock.sh`.
+**Ran**, 26 December, in an emulated PC with Secure Boot on, an emulated chip and Debian's signed files. The rows about notes ran before two late changes: the last loop also tries `b`, and `start.cfg` checks that the start-up image loads. With both changes, the rows about missing start files ran, and an ordinary start kept its register 8. A damaged start-up image that still loads was not tried. "Fits" means that registers 8 and 9 equalled those of an ordinary start of that system; no disk was opened in these runs. Each system also had the same two registers on trial as when it was the usual one. That the box then asks for the master key is **Read**, from `unlock.sh`.
 
 **What "on trial" means.** The running system is not the one in `usual.env`. That still holds for an ordinary trial, and when `once.env` could not be blanked: the usual system runs, so it is not on trial. PR B must handle three cases:
 
 - **The note could not be blanked.** The usual system runs while `once.env` still names the copy. **Ran:** once the disk accepted writes again, the next start was the trial. So the usual system blanks `once.env` itself before it calls the trial failed.
-- **`usual.env` does not hold `a` or `b`.** System `a` runs, and the box counts as *not* on trial, so it can still ask for the master key.
-- **System `b` is the usual one but its kernel does not load.** System `a` runs while `usual.env` names `b`, which looks like a trial but is not one. A box that took it for a trial would restart for ever instead of asking for the master key. So comparing with `usual.env` is not enough: `unlock.sh` also needs a mark on the boot part that says which system is on trial, written before `once.env` and removed when the trial ends.
+- **`usual.env` does not hold `a` or `b`.** System `a` runs, or `b` if `a` has no start files, and the box counts as *not* on trial, so it can still ask for the master key.
+- **The usual system does not load.** The other one runs while `usual.env` names the first, which looks like a trial but is not one. A box that took it for a trial would restart for ever instead of asking for the master key. So comparing with `usual.env` is not enough: `unlock.sh` also needs a mark on the boot part that says which system is on trial, written before `once.env` and removed when the trial ends.
 
 `usual.env` decides who won: if the running system is the one the open trial names and is also the usual one, the update was accepted; otherwise it failed.
 
@@ -194,7 +194,7 @@ No task below builds the button itself. Add one, and correct the Land-check, onc
   - **A power cut half-way through a key change.** `diskStartupAction` refuses 3 key slots with 1 chip token, and 2 key slots with 2 chip tokens (**Ran**, with no master key and the empty password gone). Not tested: whether a cut during `systemd-cryptenroll` can leave either state. Test it here. If it can, the system the chip has just opened must repair the state before the disk check refuses it; otherwise the box is refused at every start.
   - **A chip token with no key slot must not count as a chip key.** A cut while a key is being removed can leave one (**Ran**, reviewer: `cryptsetup luksKillSlot` leaves the token). `diskStartupAction` and the master-key change count tokens today. `a chip token without a slot is not a chip key`.
 - [ ] **B3. Make the copy.** New `scripts/box/system/copy.sh` and `update.mjs`, steps 1 to 6. `a package that fails leaves the running system and deletes the copy`; `no internet is reported as a download failure`; `refuses without enough free space`; `refuses while a Waitron upgrade waits`; `refuses a date older than the system's`; `the copy's package sources name the date and rank the ordinary servers below it` (emulator case 1 shows the real choice); `an update without a new kernel uses the running system's`; `the start-up image is built for the copy's kernel, not the running one`; `writes the copy's own start.cfg`.
-- [ ] **B4. Try, accept, return.** New `trial.mjs` and `deploy/box/waitron-system-trial.service`; `unlock.sh`; `build.sh`. `a trial with a failing mount returns` (the service's start-up order, run in systemd in a container); `accepts only when every check that passed before passes again`; `a check that already failed before does not fail the trial`; `changes the start notes in place` (same file, same length: a rename is what GRUB does not see); `recreates a damaged once.env`; `a usual.env that is damaged or names an unknown system is not a trial, so a refused disk asks for the master key`; `system a started because usual system b has no kernel is not a trial, so a refused disk asks for the master key`; `the usual system blanks a once.env that the menu could not`; `the old system reports the trial's reason`; `a refused disk on a trial restarts and never asks for the master key`; and its opposite, `a refused disk on the usual system still asks for the master key`.
+- [ ] **B4. Try, accept, return.** New `trial.mjs` and `deploy/box/waitron-system-trial.service`; `unlock.sh`; `build.sh`. `a trial with a failing mount returns` (the service's start-up order, run in systemd in a container); `accepts only when every check that passed before passes again`; `a check that already failed before does not fail the trial`; `changes the start notes in place` (same file, same length: a rename is what GRUB does not see); `recreates a damaged once.env`; `a usual.env that is damaged or names an unknown system is not a trial, so a refused disk asks for the master key`; `a system started because the usual one does not load is not a trial, so a refused disk asks for the master key`; `the usual system blanks a once.env that the menu could not`; `the old system reports the trial's reason`; `a refused disk on a trial restarts and never asks for the master key`; and its opposite, `a refused disk on the usual system still asks for the master key`.
   - **A Wi-Fi change made during a trial that then fails** is saved only in the copy, so the old system comes back without it. Step 7 copies settings the other way, before the restart. Recommended: refuse Wi-Fi changes while a trial is open, at most ten minutes. `a Wi-Fi change is refused during a trial`.
 - [ ] **B5. The verb.** The Box status button runs it through the host service. `deploy/waitron.sh`: `update-system <date>`, `update-system back`, a line in `status`, refusals during a trial, and the new files in `fetch_upgrade_driver` and `install_upgrade_driver` (a file missing there never reaches a box). `scripts/waitron-sh.test.mjs`.
 - [ ] **B6. The emulator cases** in `run.mjs` and a new `bench/box-installer/system-update.mjs`, each on a box holding one sale:
@@ -275,6 +275,7 @@ files:
 - deploy/waitron.sh
 - deploy/README.md
 - deploy/box/build.sh
+- deploy/box/mkosi.conf
 - deploy/box/waitron-system-trial.service
 - deploy/box/dracut/95waitron/unlock.sh
 - deploy/box/dracut/95waitron/module-setup.sh
