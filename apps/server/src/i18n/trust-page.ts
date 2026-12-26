@@ -106,7 +106,7 @@ export const CERTIFICATE_WORDS = {
 export const TRUST_PAGE_WORDS = {
   "eu-ES": {
     title: "Waitron. Konektatu Waitron zerbitzari honetara",
-    heading: 'Konektatu <span class="accent">modu seguruan</span> Waitron zerbitzari honetara',
+    heading: "Konektatu modu seguruan Waitron zerbitzari honetara",
     spareLead: (link: string) =>
       `Ordezko Waitron zerbitzari bat gehitu nahi duzu? Ez duzu zerbitzari honen ziurtagiririk behar. Ireki helbide hau (${link}) eta onartu nabigatzailearen abisua.`,
     intro: (spare: boolean) =>
