@@ -42,7 +42,7 @@ const keyFor = (scope: TenderRefundScope, saleId: string) =>
   `${scopePrefix(scope)}${JSON.stringify(saleId)}`;
 
 /** Whether money can go back to this payment's method: `other` is a booking's payment, which goes
- * back in cash. */
+ * back in cash or outside Waitron. */
 export const refundableMethod = ({ method }: Pick<RefundableTender, "method">): boolean =>
   method === "cash" || method === "card" || method === "other";
 
@@ -52,14 +52,15 @@ export function refundMethodAllowed(
   capabilities: readonly string[],
 ): boolean {
   return (
-    refundableMethod(row) &&
-    capabilities.includes(
-      row.method !== "card"
-        ? "take-cash"
-        : row.manual
-          ? "hand-keyed-card-payment"
-          : "integrated-card-payment",
-    )
+    row.method === "other" ||
+    (refundableMethod(row) &&
+      capabilities.includes(
+        row.method !== "card"
+          ? "take-cash"
+          : row.manual
+            ? "hand-keyed-card-payment"
+            : "integrated-card-payment",
+      ))
   );
 }
 
