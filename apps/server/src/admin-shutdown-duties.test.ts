@@ -19,6 +19,7 @@ import { establishNodeIdentity, readNodeIdentityKey } from "./node-identity.js";
 import type { SpareFollowView } from "./spare-follow.js";
 import * as stopAlert from "./stop-alert.js";
 import type { StreamHost } from "./stream-host.js";
+import * as refundSends from "./tender-refund-sends.js";
 import { TRADING_BOOT_KEY_ENV } from "./testing/boot-trading-fixture.js";
 import { synchronisedBoxHost } from "./testing/synchronised-box-host.js";
 import { setupVenue } from "./testing/venue-fixtures.js";
@@ -306,4 +307,50 @@ it("removes a hold mark a failed save left behind when the shutdown is cancelled
   await duties.cancel();
   await expect(stat(mark)).rejects.toMatchObject({ code: "ENOENT" });
   expect(duties.status()).toEqual({ phase: "idle" });
+});
+
+it("cancel after a failed check runs its clear, then practice's jobs and refunds go on", async () => {
+  const resumeRefunds = vi.spyOn(refundSends, "startTenderRefundResolvers");
+  onTestFinished(() => resumeRefunds.mockRestore());
+  const { duties, runner, runForShutdown } = await fixture();
+  const pass = vi.fn(async () => ({ nextDueAt: null }));
+  const everyMs = { minSleepMs: 1, maxSleepMs: 1, backoff: { firstMs: 1, maxMs: 1 } };
+  runner.add({ name: "menu.activation", applies: () => true, ...everyMs, pass });
+  onTestFinished(() => runner.stopJobs());
+  await vi.waitFor(() => expect(pass).toHaveBeenCalled());
+  let passesAtClear: number | undefined;
+  const stop = duties.stopFor({
+    check: async () => {
+      pass.mockClear();
+      throw new Error("The live restaurant is not whole");
+    },
+    save: async () => {},
+    clear: async () => {
+      expect(resumeRefunds).not.toHaveBeenCalled();
+      passesAtClear = pass.mock.calls.length;
+    },
+  });
+  expect(await stop.done).toMatchObject({ result: "failed" });
+  expect(await stop.cancel()).toBe(true);
+  expect(passesAtClear).toBe(0);
+  expect(resumeRefunds).toHaveBeenCalledOnce();
+  await vi.waitFor(() => expect(pass).toHaveBeenCalled());
+  expect(runForShutdown).not.toHaveBeenCalled();
+});
+
+it("the shutdown page's own stop still makes its backup", async () => {
+  const { stateDir, duties, runForShutdown } = await fixture();
+  const stop = duties.stopFor({
+    check: async () => {
+      throw new Error("The live restaurant is not whole");
+    },
+    save: async () => {},
+    clear: async () => {},
+  });
+  await stop.done;
+  await stop.cancel();
+  await duties.start(actor);
+  await vi.waitFor(() => expect(duties.status().phase).toBe("ready"));
+  expect(runForShutdown).toHaveBeenCalledOnce();
+  expect((await stat(join(stateDir, "admin-shutdown.json"))).isFile()).toBe(true);
 });

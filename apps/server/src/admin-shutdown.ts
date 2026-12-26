@@ -29,6 +29,21 @@ type ShutdownCheck = {
   checkReplica?: (signal: AbortSignal) => Promise<void>;
 };
 
+export interface ShutdownWork {
+  check(signal: AbortSignal): Promise<void>;
+  save(): Promise<void>;
+  clear(): Promise<void>;
+}
+
+type ShutdownOutcome =
+  { result: "saved" } | { result: "failed"; error: unknown } | { result: "cancelled" };
+
+export interface GoLiveStop {
+  done: Promise<ShutdownOutcome>;
+  /** True when this stop is over; false when the closing server left it unfinished. */
+  cancel(): Promise<boolean>;
+}
+
 export type ShutdownDecision = "retry" | "keep-waiting" | "shut-down-anyway";
 
 type ShutdownRun = {
@@ -74,6 +89,8 @@ export function createAdminShutdown(deps: {
     failedDestination?: string;
     mode: ShutdownMode;
     actor?: PersonActor;
+    work?: ShutdownWork;
+    outcome: ShutdownOutcome;
     controller: AbortController;
     settled: Promise<void>;
     run?: ShutdownRun;
@@ -149,6 +166,7 @@ export function createAdminShutdown(deps: {
     const active: ShutdownRun = { controller: new AbortController() };
     current.run = active;
     const attemptSignal = current.controller.signal;
+    const work: Pick<typeof deps, "check" | "save"> = current.work ?? deps;
     const signal = AbortSignal.any([attemptSignal, active.controller.signal]);
     let failedDestination: string | undefined;
     async function waitForUpload(uploadSignal: AbortSignal): Promise<void> {
@@ -188,7 +206,7 @@ export function createAdminShutdown(deps: {
         signal.throwIfAborted();
         if (action === "check" && !current.replicaCheckPending) {
           current.checked = false;
-          const result = await deps.check(signal, {
+          const result = await work.check(signal, {
             attemptSignal,
             waitForUpload,
             reportFailedDestination: (location) => (failedDestination = location),
@@ -211,18 +229,20 @@ export function createAdminShutdown(deps: {
         signal.throwIfAborted();
         current.saving = true;
         current.markMayExist = true;
-        await deps.save();
+        await work.save();
         await current.archive?.remove();
         current.archive = undefined;
         current.state =
           current.checked && !current.replicaCheckPending
             ? { phase: "ready" }
             : { phase: "ready", checked: false };
+        current.outcome = { result: "saved" };
         // The host can signal the server to stop before it replies.
         void requestPowerOff(current, current.state);
       } catch (error) {
         if (current.run !== active) return;
         const errorCode = codeOf(error);
+        if (current.saving || !attemptSignal.aborted) current.outcome = { result: "failed", error };
         current.failedDestination = failedDestination;
         current.state =
           current.archive && !current.replicaCheckPending
@@ -236,6 +256,25 @@ export function createAdminShutdown(deps: {
         }
       }
     })();
+  }
+
+  function begin(options: Pick<Attempt, "mode" | "actor" | "work">): Attempt {
+    if (attempt !== undefined || closing) throw new AppError("box.shutdown_in_progress", {});
+    const current: Attempt = {
+      state: { phase: "checking" },
+      ...options,
+      outcome: { result: "cancelled" },
+      controller: new AbortController(),
+      settled: Promise.resolve(),
+      drained: false,
+      checked: false,
+      saving: false,
+      markMayExist: false,
+      delivered: false,
+    };
+    attempt = current;
+    run(current, "check");
+    return current;
   }
 
   function beginClose(): void {
@@ -255,7 +294,7 @@ export function createAdminShutdown(deps: {
     return { current, archive };
   }
 
-  return {
+  const controls = {
     middleware,
     status: (): ShutdownStatus => attempt?.state ?? { phase: "idle" },
     view: (): ShutdownView =>
@@ -269,25 +308,27 @@ export function createAdminShutdown(deps: {
               : undefined),
           },
     start(actor?: PersonActor, mode: ShutdownMode = {}): void {
-      if (attempt !== undefined || closing) throw new AppError("box.shutdown_in_progress", {});
-      const current: Attempt = {
-        state: { phase: "checking" },
-        mode,
-        actor,
-        controller: new AbortController(),
-        settled: Promise.resolve(),
-        drained: false,
-        checked: false,
-        saving: false,
-        markMayExist: false,
-        delivered: false,
+      begin({ mode, actor });
+    },
+    stopFor(work: ShutdownWork): GoLiveStop {
+      const current = begin({ mode: {}, work });
+      return {
+        done: current.settled.then(() => current.outcome),
+        async cancel() {
+          if (attempt !== current) return true;
+          await controls.cancel();
+          return attempt !== current;
+        },
       };
-      attempt = current;
-      run(current, "check");
     },
     resolvePaused(decision: ShutdownDecision): void {
       const current = attempt;
-      if (closing || current === undefined || current.cancelling !== undefined)
+      if (
+        closing ||
+        current === undefined ||
+        current.work !== undefined ||
+        current.cancelling !== undefined
+      )
         throw new AppError("box.shutdown_in_progress", {});
       const phase = current.state.phase;
       if (phase === "paused" && decision === "retry") return run(current, "check");
@@ -357,7 +398,8 @@ export function createAdminShutdown(deps: {
         if (closing) return;
         await current.archive?.remove();
         current.archive = undefined;
-        if (current.markMayExist) await deps.clear();
+        if (current.work !== undefined) await current.work.clear();
+        else if (current.markMayExist) await deps.clear();
         if (closing) return;
         current.duties?.resume();
         attempt = undefined;
@@ -376,6 +418,7 @@ export function createAdminShutdown(deps: {
       await attempt?.archive?.remove();
     },
   };
+  return controls;
 }
 
 export type AdminShutdown = ReturnType<typeof createAdminShutdown>;
