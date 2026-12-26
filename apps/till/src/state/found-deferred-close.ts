@@ -1,5 +1,6 @@
 import type { BillLookupRow } from "../api/find-bill-api.js";
 import type { TillSaleResult } from "../api/payments-api.js";
+import type { StringKey } from "../i18n/strings.js";
 import { sentClosure, type DeferredClosing } from "./deferred-close.js";
 import type { DeferredSend } from "./till-app-types.js";
 
@@ -11,7 +12,7 @@ export interface FoundDeferredPorts {
   /** The closed bill's documents window, or its invoice's newest version. */
   show(ticket: TillSaleResult, open: DeferredClosing): Promise<void>;
   /** Reads the bill again into Find a bill's collection window. */
-  reopen(billId: string): Promise<void>;
+  reopen(billId: string, unanswered?: StringKey): Promise<void>;
   say(error: "deferred_close.ticket_unread"): void;
 }
 
@@ -57,6 +58,10 @@ export class FoundDeferredClose {
       return;
     }
     if (send.same() && this.#current(open)) await this.#ports.show(ticket, open);
+  }
+
+  async reopen(open: DeferredClosing, send: DeferredSend, unanswered: StringKey): Promise<void> {
+    if (send.live() && this.#current(open)) await this.#ports.reopen(open.billId, unanswered);
   }
 
   /** Back to the collection window. After a send with no answer the closure is read first, since

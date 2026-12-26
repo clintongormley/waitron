@@ -1,3 +1,4 @@
+import { modalOpen } from "@waitron/ui/src/modal-layer.js";
 import { userEvent } from "vitest/browser";
 import { SPANISH_CUSTOMER } from "../test/invoice-choice-requests-app.js";
 import type { FoundBillClose } from "./api/find-bill-api.js";
@@ -13,13 +14,14 @@ import {
   till,
 } from "../test/bill-pay-app.js";
 import { billOptions, billRow, listPage, transactionRow } from "../test/find-bill-fixtures.js";
-import { expectRefusal } from "../test/order-refusal.js";
+import { appRefusals, expectRefusal } from "../test/order-refusal.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { cleanupWidgets, mountWidget, segmentedButton } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import { catalanCorrections } from "./i18n/strings/corrections.js";
 import type { TillApp } from "./till-app.js";
+import type { StringKey } from "./i18n/strings.js";
 import type { CapabilityFlag } from "./layout.js";
 import type { CloseDeferredResult } from "./api/deferred-close-types.js";
 import type { TillDeferredCloseDialog } from "./widgets/deferred-close-dialog.js";
@@ -208,22 +210,25 @@ it.each(["ca-ES", "ca-ES-valencia"])(
   },
 );
 
+/** A placed bill not yet invoiced, as a device without the Counter finds it. */
+const placedCounter: FoundRow = {
+  ...left,
+  ...billRow({
+    workingOrderId: "wo-9",
+    partyId: null,
+    orderStatus: "placed",
+    collectionStatus: null,
+    invoiceNumber: null,
+    saleId: undefined,
+    state: "unpaid",
+    paid: "0.00",
+    stillOwed: "120.00",
+    total: "120.00",
+  }),
+  edit: null,
+};
+
 it("offers the close on a placed Counter bill not yet invoiced that a device without the Counter collects", async () => {
-  const placedCounter = {
-    ...left,
-    ...billRow({
-      workingOrderId: "wo-9",
-      partyId: null,
-      orderStatus: "placed",
-      collectionStatus: null,
-      invoiceNumber: null,
-      saleId: undefined,
-      state: "unpaid",
-      paid: "0.00",
-      stillOwed: "120.00",
-      total: "120.00",
-    }),
-  };
   const { el, api } = await closeFromFindBill(
     {
       getTill: vi.fn().mockResolvedValue({
@@ -233,7 +238,7 @@ it("offers the close on a placed Counter bill not yet invoiced that a device wit
       }),
       getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture([], ["z1"])),
     },
-    { ...placedCounter, edit: null },
+    placedCounter,
   );
   expect(closing(el)!.bill).toMatchObject({ total: "120.00", issued: false });
   await confirm(el);
@@ -244,11 +249,31 @@ it("offers the close on a placed Counter bill not yet invoiced that a device wit
   });
 });
 
+const toInvoice: FoundRow = {
+  ...placedCounter,
+  close: {
+    ...left.close,
+    invoiceType: "F1",
+    recipient: { ...SPANISH_CUSTOMER, countryCode: "ES" },
+  },
+};
+const byEmail = { medium: "email" as const, recipient: "ana@example.org" };
+
+async function confirmByEmail(el: TillApp): Promise<void> {
+  const root = closing(el)!.shadowRoot!;
+  await userEvent.click(segmentedButton(root, 'wt-segmented-control[name="delivery"]', "email")!);
+  await userEvent.fill(
+    root.querySelector('wt-input[name="email"]')!.shadowRoot!.querySelector("input")!,
+    byEmail.recipient,
+  );
+  await confirm(el);
+}
+
 it.each(["changed", "refused", "not offered"])(
   "Find a bill changes delivery only with order taking: %s",
   async (outcome) => {
     const orders = outcome !== "not offered";
-    const recipient = { ...SPANISH_CUSTOMER, countryCode: "ES" };
+    const { recipient } = toInvoice.close;
     const { el, api } = await closeFromFindBill(
       {
         getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture([], ["z1"])),
@@ -269,23 +294,7 @@ it.each(["changed", "refused", "not offered"])(
             ? vi.fn().mockRejectedValue({ code: "invoice_delivery.email_unavailable" })
             : vi.fn().mockResolvedValue({ revision: 9 }),
       },
-      {
-        ...left,
-        ...billRow({
-          workingOrderId: "wo-9",
-          partyId: null,
-          orderStatus: "placed",
-          collectionStatus: null,
-          invoiceNumber: null,
-          saleId: undefined,
-          state: "unpaid",
-          paid: "0.00",
-          stillOwed: "120.00",
-          total: "120.00",
-        }),
-        edit: null,
-        close: { ...left.close, invoiceType: "F1", recipient },
-      },
+      toInvoice,
     );
     const root = closing(el)!.shadowRoot!;
     const email = segmentedButton(root, 'wt-segmented-control[name="delivery"]', "email");
@@ -299,12 +308,7 @@ it.each(["changed", "refused", "not offered"])(
       return;
     }
     expect(root.querySelector("wt-form-actions")).toHaveProperty("error", "");
-    await userEvent.click(email!);
-    await userEvent.fill(
-      root.querySelector('wt-input[name="email"]')!.shadowRoot!.querySelector("input")!,
-      "ana@example.org",
-    );
-    await confirm(el);
+    await confirmByEmail(el);
     if (outcome === "refused") {
       expect(root.querySelector("wt-form-actions")).toHaveProperty(
         "error",
@@ -320,49 +324,38 @@ it.each(["changed", "refused", "not offered"])(
       expect.objectContaining({
         expectedRevision: 9,
         recipient,
-        delivery: { medium: "email", recipient: "ana@example.org" },
+        delivery: byEmail,
       }),
     );
   },
 );
 
-const toInvoice: FoundRow = {
-  ...left,
-  invoiceNumber: null,
-  saleId: undefined,
-  close: {
-    ...left.close,
-    invoiceType: "F1",
-    recipient: { ...SPANISH_CUSTOMER, countryCode: "ES" },
-  },
-};
-const byEmail = { medium: "email" as const, recipient: "ana@example.org" };
-
-async function confirmByEmail(el: TillApp): Promise<void> {
-  const root = closing(el)!.shadowRoot!;
-  await userEvent.click(segmentedButton(root, 'wt-segmented-control[name="delivery"]', "email")!);
-  await userEvent.fill(
-    root.querySelector('wt-input[name="email"]')!.shadowRoot!.querySelector("input")!,
-    byEmail.recipient,
-  );
-  await confirm(el);
-}
+const windowSays = (el: TillApp) =>
+  collection(el)
+    ?.querySelector("wt-form-actions")
+    ?.shadowRoot!.querySelector(".form-message")
+    ?.textContent?.trim();
+const pageSays = (el: TillApp) => appRefusals(el).map((line) => line.textContent!.trim());
 
 /** Confirms the close with the invoice to go by email, the box not answering that change; the
  * bill's next read answers `reread`. */
-async function emailUnanswered(reread: () => Promise<FoundRow>) {
+async function emailUnanswered(
+  reread: (id: string) => Promise<unknown>,
+  setOrderInvoiceChoice = vi
+    .fn()
+    .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+    .mockResolvedValue({ revision: 9 }),
+) {
   const opened = await closeFromFindBill(
     {
+      getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture([], ["z1"])),
       getFindBill: vi.fn(reread).mockResolvedValueOnce(toInvoice),
       getTill: vi.fn().mockResolvedValue({
         ...till,
         capabilities: [...till.capabilities, "close-deferred", "take-orders"],
       }),
       getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({ printers: [], emailAvailable: true }),
-      setOrderInvoiceChoice: vi
-        .fn()
-        .mockRejectedValueOnce(new TypeError("Failed to fetch"))
-        .mockResolvedValue({ revision: 9 }),
+      setOrderInvoiceChoice,
     },
     toInvoice,
   );
@@ -377,12 +370,7 @@ it.each([true, false])(
     const { el, api } = await emailUnanswered(() =>
       Promise.resolve(changed ? { ...toInvoice, close } : toInvoice),
     );
-    await vi.waitFor(() =>
-      expect(collection(el)?.querySelector("wt-form-actions")).toHaveProperty(
-        "error",
-        t("bill_pay.invoice_unanswered"),
-      ),
-    );
+    await vi.waitFor(() => expect(windowSays(el)).toBe(t("bill_pay.invoice_unanswered")));
     expect(api.getFindBill).toHaveBeenCalledTimes(2);
     collection(el)!.querySelector<HTMLElement>("[data-close-deferred]")!.click();
     await vi.waitFor(() => expect(closing(el)?.open).toBe(true));
@@ -397,12 +385,98 @@ it.each([true, false])(
   },
 );
 
-it("a bill that cannot be read after an unanswered invoice change stays closed and the page says so", async () => {
-  const { el, api } = await emailUnanswered(() => Promise.reject(new TypeError("Failed to fetch")));
+const paid = {
+  ...toInvoice,
+  orderStatus: "settled",
+  state: "paid-not-handed-over",
+  paid: "120.00",
+  stillOwed: "0.00",
+  close: null,
+};
+const findBill = "till-find-bill-screen:not([hidden])";
+
+/** Leaves Find a bill, comes back and opens the other bill. */
+async function leaveForOther(el: TillApp): Promise<void> {
+  emit(el.shadowRoot!.querySelector(findBill)!, "find-bill-back");
+  await flush(el);
+  emit(shell(el), "find-bill");
+  await flush(el);
+  await openOther(el);
+}
+
+it.each<{
+  when: string;
+  meanwhile?: (el: TillApp) => Promise<void>;
+  answer?: () => Promise<unknown>;
+  shows?: string;
+  inWindow?: StringKey;
+  onPage?: StringKey;
+}>([
+  { when: "finds it still unpaid", inWindow: "bill_pay.invoice_unanswered" },
+  {
+    when: "gets no answer",
+    answer: () => Promise.reject(new TypeError("Failed to fetch")),
+    onPage: "bill_pay.invoice_unanswered",
+  },
+  {
+    when: "is aborted as the person leaves for another bill",
+    meanwhile: leaveForOther,
+    answer: () => Promise.reject(new DOMException("Aborted", "AbortError")),
+  },
+  { when: "finds it paid", answer: () => Promise.resolve(paid), shows: "till-ticket-view" },
+  {
+    when: "finds it gone",
+    answer: () => Promise.reject({ code: "working_order.not_found" }),
+    onPage: "held.stale",
+  },
+])(
+  "after an unanswered invoice change, the bill's next read $when",
+  async ({
+    meanwhile,
+    answer = () => Promise.resolve(toInvoice),
+    shows = findBill,
+    inWindow,
+    onPage,
+  }) => {
+    let release!: () => void;
+    const held = new Promise<void>((done) => (release = done));
+    const { el } = await emailUnanswered((id) =>
+      id === "wo-10" ? Promise.resolve(other) : held.then(answer),
+    );
+    await meanwhile?.(el);
+    release();
+    await flush(el, 8);
+    await vi.waitFor(() => expect(el.shadowRoot!.querySelector(shows)).not.toBeNull());
+    expect(windowSays(el)).toBe(inWindow && t(inWindow));
+    // The page holds its refusals back while a window covers it.
+    collection(el)?.querySelector<HTMLElement>('wt-form-actions > [slot="cancel"]')!.click();
+    await vi.waitFor(() => expect(modalOpen()).toBe(false));
+    await flush(el);
+    expect(pageSays(el)).toEqual(onPage ? [t(onPage)] : []);
+  },
+);
+
+it("an invoice change that fails after the person has opened another bill leaves that bill's window", async () => {
+  let fail!: (error: unknown) => void;
+  const { el, api } = await emailUnanswered(
+    () => Promise.resolve(other),
+    vi.fn(() => new Promise((_, reject) => (fail = reject))),
+  );
+  await leaveForOther(el);
+  fail(new TypeError("Failed to fetch"));
+  await flush(el, 8);
+  expect(vi.mocked(api.getFindBill).mock.calls.map(([id]) => id)).toEqual(["wo-9", "wo-10"]);
+  expect(windowSays(el)).toBeUndefined();
+});
+
+it("the page says an invoice change got no answer when the bill's next read opens Pay on its reader", async () => {
+  const { el } = await emailUnanswered(() =>
+    Promise.resolve({ ...toInvoice, pendingReader: true, close: null }),
+  );
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("till-bill-pay-dialog")).not.toBeNull(),
+  );
   await expectRefusal(el, t("bill_pay.invoice_unanswered"));
-  expect(api.getFindBill).toHaveBeenCalledTimes(2);
-  expect(collection(el)).toBeNull();
-  expect(closing(el)).toBeNull();
 });
 
 it("a confirm on a bill whose invoice has a newer version opens that version, not the bill's documents", async () => {
