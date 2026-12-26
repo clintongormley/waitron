@@ -10,7 +10,7 @@ import {
   loginManager,
   shouldOfferPasskey,
   queueAccountRecovery,
-  completePasswordResetByCode,
+  completeDashboardPasswordReset,
   completeInvitationByCode,
   assertPasswordResetAttemptAvailable,
   endManagementSession,
@@ -180,11 +180,12 @@ export function mountManagementAccountRoutes(
       // The refusal deadline runs outside the database write lock.
       const refusalReady = delay(20);
       const credentials = { email, code, password, keyRing: credentialKeyRing };
-      const completion = await withTransaction(deps.db, (tx) =>
+      const completion =
         typeof pin === "string" && purpose === "invitation"
-          ? completeInvitationByCode(tx, { ...credentials, pin })
-          : completePasswordResetByCode(tx, credentials),
-      );
+          ? await withTransaction(deps.db, (tx) =>
+              completeInvitationByCode(tx, { ...credentials, pin }),
+            )
+          : await completeDashboardPasswordReset(deps.db, credentials);
       if (completion === null) {
         await refusalReady;
         throw new AppError("account_action.invalid", {});

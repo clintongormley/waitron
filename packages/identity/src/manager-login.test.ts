@@ -2,7 +2,7 @@ import { scrypt, timingSafeEqual } from "node:crypto";
 import { verifySync } from "otplib";
 import {
   checkTemporaryPassword,
-  completePasswordResetByCode,
+  completeDashboardPasswordReset,
   completeInvitationByCode,
   issueAccountAction,
 } from "./account-action.js";
@@ -809,9 +809,11 @@ async function temporary(email: string) {
   const input = { email, code, keyRing };
   const save = (proof: { totp?: string; recoveryCode?: string }) =>
     withOutsideDashboard("staff.example", () =>
-      run((tx) =>
-        completePasswordResetByCode(tx, { ...input, ...proof, password: "replacement password" }),
-      ),
+      completeDashboardPasswordReset(suite.db, {
+        ...input,
+        ...proof,
+        password: "replacement password",
+      }),
     );
   return { personId, secret, recoveryCode, input, save };
 }
@@ -869,4 +871,28 @@ it("leaves invitations for local use", async () => {
     ).toBeNull();
   });
   expect(await checkTemporaryPassword(suite.db, input)).toBe("invitation");
+});
+
+it("lets a local write through while four outside reset passwords are hashing", async () => {
+  const personId = await seedManager(suite.db, { email: "local-write@x.com" });
+  vi.mocked(scrypt).mockClear();
+  const attempts = Array.from({ length: 4 }, (_, i) =>
+    withOutsideDashboard("staff.example", () =>
+      completeDashboardPasswordReset(suite.db, {
+        email: "unknown-" + i + "@x.com",
+        code: "000000",
+        password: "replacement password",
+        keyRing: TOTP_KEY_RING,
+      }),
+    ),
+  );
+  expect(scrypt).toHaveBeenCalledTimes(4);
+  const local = run(async (tx) => {
+    await tx.update(persons).set({ status: "suspended" }).where(eq(persons.id, personId));
+    return "local";
+  });
+  const first = await Promise.race([local, ...attempts]);
+  await local;
+  expect(await Promise.all(attempts)).toEqual([null, null, null, null]);
+  expect(first).toBe("local");
 });

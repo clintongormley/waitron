@@ -146,6 +146,7 @@ export {
   ACCOUNT_ACTION_CODE_ATTEMPTS,
   ACCOUNT_ACTION_CODE_TTL_MS,
   completePasswordResetByCode,
+  completeDashboardPasswordReset,
   completeInvitationByCode,
   completePinRecoveryByCode,
   checkPinRecoveryCode,

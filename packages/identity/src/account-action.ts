@@ -495,20 +495,20 @@ async function consumeRecoveryCode(
 async function completeCredentialActionByCode(
   tx: Transaction,
   input: ResetInput & CompletionInput,
+  preparedHash?: string,
 ): Promise<AccountActionCompletion | null> {
   const outside = dashboardAddress() !== null;
-  if (outside && input.purpose === "invitation") return null;
+  if (outside && (input.purpose === "invitation" || !preparedHash)) return null;
   if (!outside && (!isValidEmail(normalizeEmail(input.email)) || !/^[0-9]{6}$/.test(input.code)))
     return null;
   assertPasswordLength(input.password);
   if (input.purpose === "invitation") assertPinLength(input.pin ?? "");
-  const hash = outside ? await hashPasswordAsync(input.password) : undefined;
   const proof = outside
     ? await outsideTemporaryPassword(tx, input, true)
     : await findRecoveryCode(tx, input, input.purpose);
   if (proof === null) return null;
   await consumeRecoveryCode(tx, proof);
-  return finishClaimedAction(tx, input, proof.action.personId, proof.nowIso, hash);
+  return finishClaimedAction(tx, input, proof.action.personId, proof.nowIso, preparedHash);
 }
 
 type ResetInput = RecoveryCode & { totp?: string; recoveryCode?: string };
@@ -530,6 +530,20 @@ export function completeInvitationByCode(
   input: RecoveryCode & { password: string; pin: string },
 ): Promise<AccountActionCompletion | null> {
   return completeCredentialActionByCode(tx, { ...input, purpose: "invitation" });
+}
+
+export async function completeDashboardPasswordReset(
+  db: Database,
+  input: ResetInput & { password: string },
+) {
+  let hash: string | undefined;
+  if (dashboardAddress() !== null) {
+    assertPasswordLength(input.password);
+    hash = await hashPasswordAsync(input.password);
+  }
+  return withTransaction(db, (tx) =>
+    completeCredentialActionByCode(tx, { ...input, purpose: "password_reset" }, hash),
+  );
 }
 
 export function completePasswordResetByCode(
