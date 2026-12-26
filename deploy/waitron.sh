@@ -573,7 +573,6 @@ installed_app_ref() (
 )
 
 require_current_or_newer_release() {
-  local current
   current="$(installed_app_ref)" && [[ "$current" =~ ^[^[:space:]]+$ && "$current" != "<nil>" ]] \
     || die 'could not read the installed app version — keep the existing installation and check its app image'
   if is_release_tag "$current"; then
@@ -1198,7 +1197,7 @@ cmd_checked_install() (
   local mode="$1" ref="$2" release_file="${3:-}" signed_sha="${4:-}" metadata sha preferred="" source="resolved Git SHA" stage result
   shift 2
   if [ -n "$signed_sha" ]; then shift 2; fi
-  local trust_ready=0 progress_fd=1
+  local trust_ready=0 progress_fd=1 current="" target=""
   [ "$mode" = manual ] || progress_fd=2
   [ -d "$SYSTEMD_RUN_DIR" ] || die "safe $mode upgrades require a Linux host running systemd"
   metadata="$(resolve_source_metadata "${signed_sha:-$ref}")"
@@ -1249,13 +1248,19 @@ cmd_checked_install() (
       && checked="$("$HOST_NODE" "$RELEASE_TRUST/verify-release.mjs" "$ref" < "$release_file")" \
       && [ "$checked" = "$signed_sha $*" ] || die "release trust changed while preparing $ref — try again"
     if [ "$mode" = automatic ]; then
-      local current
       current="$(installed_app_ref)" && is_release_tag "$current" \
         || defer_upgrade_offer installed-version-unavailable
       [ "$current" != "$ref" ] || defer_upgrade_offer offer-changed
       "$HOST_NODE" "$RELEASE_TRUST/verify-release.mjs" --check-version "$ref" "$current"
     else
       require_current_or_newer_release "$ref"
+    fi
+    if [ "$current" != "$ref" ]; then
+      target="${ref#v}"
+      if [ "$(upgrade_cli release-held "$target" || true)" = true ]; then
+        [ "$mode" = manual ] || defer_upgrade_offer release-unavailable
+        die 'Waitron Cloud has paused this release.'
+      fi
     fi
   fi
   if [ "$trust_ready" -eq 1 ]; then refuse_legacy_release_trust; fi
@@ -1276,6 +1281,7 @@ cmd_checked_install() (
   echo "waitron.sh: retained upgrade driver $sha ($source)" >&2
   local status=0
   local apply=(apply)
+  if [ -n "$target" ]; then apply+=(--release "$target"); fi
   if [ "$mode" = automatic ]; then
     apply=(apply-offered-upgrade "${current#v}" "${ref#v}" "$RELEASE_TRUST")
   fi

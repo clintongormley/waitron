@@ -604,6 +604,17 @@ The check leaves the app running and installs nothing. It prints one JSON line a
 an offer or for `{"status":"none"}`. A deferred check includes a reason and exits nonzero.
 If a manual upgrade is held, resolve it before checking again.
 
+Once the installed image supports the Cloud check, a connected box asks Waitron Cloud about
+the exact version before offering a numbered upgrade and again before installing it. A paused
+release gives you `{"status":"none"}` when you check offers. An offered install defers with
+`release-unavailable`. A manual install reports “Waitron Cloud has paused this release.”
+The box checks each new offer, so a later fix can appear as usual.
+
+If Cloud is unavailable or you have no connection configured, the usual local checks still apply.
+The box allows up to three seconds for Cloud and 15 seconds overall. A pause leaves your
+running version alone. Reinstalling that same version, Keep and Restore skip the Cloud check.
+First installs and reset installs (`--reset install`) also skip it.
+
 The box remembers the newest verified offer, including a pause, in
 `/opt/waitron.upgrade-offer.json`. Keep this file on the host so the box can reject older offers.
 If the check reports `offer-state-unreadable`, it keeps deferring until it can read the file again.

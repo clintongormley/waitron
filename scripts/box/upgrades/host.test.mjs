@@ -650,6 +650,33 @@ async function imageFixture({
   return { f, root, directory, fs, join, config, candidate, calls, run, images };
 }
 
+it("refuses a manual release paused after the trial before stopping writers", async () => {
+  const deadline = vi.spyOn(globalThis.AbortSignal, "timeout");
+  onTestFinished(() => deadline.mockRestore());
+  const { runUpgradeCli } = await import("./cli.mjs");
+  const box = await imageFixture({ prepare: false, onlineTrial: "passed", writers: true });
+  box.config.services.app.restart = "unless-stopped";
+  await writeFile(join(box.root, "compose.yml"), JSON.stringify(box.config));
+  const sequence = [];
+  const run = async (file, args, ...rest) => {
+    if (file === "prepare")
+      return { stdout: JSON.stringify({ compose: JSON.stringify(box.candidate) }) };
+    if (args.includes("trial")) sequence.push("trial");
+    if (args.includes("release-held")) {
+      sequence.push(args.at(-1));
+      return { stdout: JSON.stringify([{ name: "release-held", ok: true, details: true }]) };
+    }
+    return box.run(file, args, ...rest);
+  };
+  await expect(
+    runUpgradeCli(["apply", box.root, "--release", "1.2.3", "prepare"], { run }),
+  ).rejects.toThrow("Waitron Cloud has paused this release.");
+  expect(sequence).toEqual(["trial", "1.2.3"]);
+  expect(deadline).toHaveBeenCalledWith(15_000);
+  expect(box.calls.some((call) => call.includes("--restart=no") || call.includes("stop"))).toBe(
+    false,
+  );
+});
 it("pins all old images before pulling any candidate, and resumes only recorded image IDs", async () => {
   const { f, root, directory, fs, join, calls, images } = await imageFixture();
   expect(calls.findIndex((args) => args[0] === "du")).toBeGreaterThan(

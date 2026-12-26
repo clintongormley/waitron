@@ -13,7 +13,7 @@ import { parseEnv, promisify } from "node:util";
 import { createServer, createConnection } from "node:net";
 import { once } from "node:events";
 import { clearTimeout, setTimeout } from "node:timers";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 const execute = promisify(execFile);
 const composeFor = (box) => ["compose", "--project-directory", box, "-f", join(box, "compose.yml")];
@@ -81,6 +81,46 @@ async function volumeMountpoint(name, run) {
 async function installedStateDirectory(boxDirectory, run) {
   const config = await composeConfig(boxDirectory, run);
   return volumeMountpoint(config.volumes.state.name, run);
+}
+
+export async function releaseHeld(box, version, run) {
+  const name = "waitron-release-" + randomUUID();
+  const signal = globalThis.AbortSignal.timeout(15_000);
+  const docker = (args) => run("docker", args, undefined, { signal });
+  try {
+    const config = await composeConfig(box, (_file, args) => docker(args));
+    const { environment = {}, image } = config.services.app;
+    const id = (await docker([...composeFor(box), "ps", "-a", "-q", "app"])).stdout.trim();
+    const installed = id
+      ? (await docker(["inspect", id, "--format", "{{.Image}}"])).stdout.trim()
+      : image;
+    const env = Object.entries(environment).flatMap(([key, value]) => ["--env", key + "=" + value]);
+    const { stdout, stderr } = await docker([
+      "run",
+      "--rm",
+      "--pull=never",
+      "--name",
+      name,
+      ...env,
+      "--mount",
+      "type=volume,src=" + config.volumes.state.name + ",dst=/var/lib/waitron/state,readonly",
+      "--entrypoint",
+      "node",
+      installed,
+      "/app/upgrade-checks.js",
+      "release-held",
+      version,
+    ]);
+    if (stderr?.includes("Cloud release check unavailable"))
+      process.stderr.write("Cloud release check unavailable\n");
+    const [report] = JSON.parse(stdout);
+    return report.name === "release-held" && report.ok === true && report.details === true;
+  } catch {
+    process.stderr.write("Installed release check unavailable\n");
+    if (signal.aborted)
+      await run("docker", ["rm", "--force", name], undefined, { timeout: 1000 }).catch(() => {});
+    return false;
+  }
 }
 
 export async function installedBoxId(boxDirectory, run = command) {
@@ -170,6 +210,7 @@ export async function createUpgradeHost({
   checkCandidate,
   prepareCandidate,
   beforeAutomaticStop,
+  beforeManualStop,
   run = command,
 }) {
   const compose = composeFor(boxDirectory);
@@ -306,6 +347,7 @@ export async function createUpgradeHost({
             .split(/\s+/)
             .filter(Boolean);
           await beforeAutomaticStop?.();
+          await beforeManualStop?.();
           if (ids.length > 0) await run("docker", ["update", "--restart=no", ...ids]);
           return { old, candidate: next };
         } catch (error) {

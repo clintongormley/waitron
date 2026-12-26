@@ -10,6 +10,7 @@ import {
   checkInstalledUpgradeQuiet,
   createUpgradeHost,
   installedBoxId,
+  releaseHeld,
   installedVenueTimeZone,
   recoverInstalledUpgrade,
 } from "./host.mjs";
@@ -220,6 +221,8 @@ async function selectOffer(boxDirectory, installedVersion, trustDirectory, readO
       return deferred("offer-state-unwritable");
     }
   }
+  if (version && (await releaseHeld(boxDirectory, version, run)))
+    return deferred("release-unavailable");
   return version ? { status: "offered", version } : { status: "none" };
 }
 
@@ -245,13 +248,16 @@ async function checkUpgradeOffer(
       return deferred(error.message);
     }
   }
-  return selectOffer(
+  const selected = await selectOffer(
     boxDirectory,
     installedVersion,
     trustDirectory,
     () => fs.readFile(stagedOffer),
     run,
   );
+  return !offeredInstall && selected.reason === "release-unavailable"
+    ? { status: "none" }
+    : selected;
 }
 
 async function checkUpgradeWindow(boxDirectory, run, offeredInstall = false) {
@@ -334,6 +340,7 @@ export async function runUpgradeCli([verb, boxDirectory, ...prepare], { run = co
   if (
     ![
       "apply",
+      "release-held",
       "status",
       "restore",
       "keep",
@@ -357,6 +364,7 @@ export async function runUpgradeCli([verb, boxDirectory, ...prepare], { run = co
       return settingsRefusal("settings_invalid");
     return upgradeSettingsCommand(`${boxDirectory}.upgrade-settings.json`, prepare[0]);
   }
+  if (verb === "release-held") return releaseHeld(boxDirectory, prepare[0], run);
   if (verb === windowVerb) return checkUpgradeWindow(boxDirectory, run);
   if (verb === downloadOfferVerb) return downloadUpgradeOffer(run);
   if (verb === offerVerb || verb === offeredCheckVerb)
@@ -382,6 +390,7 @@ export async function runUpgradeCli([verb, boxDirectory, ...prepare], { run = co
         "resolve the upgrade attempt with restore or keep before installing (only restore if the producer changes)",
       );
     const [installedVersion, target, trustDirectory] = automatic ? prepare.splice(0, 3) : [];
+    const manual = !automatic && prepare[0] === "--release" ? prepare.splice(0, 2)[1] : undefined;
     if (prepare.length === 0) throw new Error("apply requires the candidate preparation command");
     await fs.mkdir(`${boxDirectory}.upgrades`, { recursive: true, mode: 0o700 });
     const directory = join(`${boxDirectory}.upgrades`, `${Date.now()}-${randomUUID()}`);
@@ -391,6 +400,12 @@ export async function runUpgradeCli([verb, boxDirectory, ...prepare], { run = co
       run,
       prepareCandidate: async () => JSON.parse((await run(prepare[0], prepare.slice(1))).stdout),
       checkCandidate: () => checkUpgradeCandidate({ boxDirectory, directory, run }),
+      beforeManualStop: manual
+        ? async () => {
+            if (await releaseHeld(boxDirectory, manual, run))
+              throw new Error("Waitron Cloud has paused this release.");
+          }
+        : undefined,
       beforeAutomaticStop: automatic
         ? () => recheckOfferedUpgrade(boxDirectory, installedVersion, target, trustDirectory, run)
         : undefined,

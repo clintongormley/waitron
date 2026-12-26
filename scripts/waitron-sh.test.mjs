@@ -498,11 +498,15 @@ case "$2" in
   read-upgrade-settings)
     [ "\${WT_LEGACY_SETTINGS_DRIVER:-0}" = 0 ] || exit 1
     printf '{"ok":true,"result":{"version":1,"revision":0,"automatic":true,"start":"03:00","end":"05:00"}}\n'; exit 0 ;;
+  release-held)
+    [ "$4" = 1.2.3 ] || exit 92
+    echo "\${WT_RELEASE_HELD:-false}"; exit 0 ;;
   apply-offered-upgrade)
     printf '{"status":"upgraded"}\n'; exit 0 ;;
   apply)
     if [ "\${WT_RUN_CANDIDATE:-0}" = 1 ]; then
       shift 3
+      if [ "$1" = --release ]; then shift 2; fi
       "$@" > "\${WT_LOG}.candidate" || exit $?
     fi ;;
   restore|keep)
@@ -1699,6 +1703,42 @@ function signedRelease(
 }
 
 describe("waitron.sh install of a release", () => {
+  it.each(["manual", "automatic", "repair", "clear"])(
+    "checks Cloud before replacing the driver (%s)",
+    (mode) => {
+      const sb = sandbox({ systemd: true });
+      installedBox(sb);
+      const result = run(
+        sb,
+        mode === "automatic" ? ["install-offered-upgrade"] : ["install", "v1.2.3"],
+        {
+          ...signedRelease(sb),
+          WT_INSTALLED_RELEASE_REF: mode === "repair" ? "v1.2.3" : "v1.2.2",
+          WT_RELEASE_HELD: mode === "clear" ? "false" : "true",
+        },
+      );
+      const calls = loggedCalls(sb);
+      expect(
+        calls.some((line) => line.includes("cli.mjs release-held " + sb.boxDir + " 1.2.3")),
+      ).toBe(mode !== "repair");
+      if (mode === "repair" || mode === "clear") {
+        expect(result.status, result.stderr).toBe(0);
+        expect(calls.some((line) => line.includes(" --release 1.2.3 "))).toBe(mode === "clear");
+      } else {
+        expect(result.status).not.toBe(0);
+        expect(mode === "automatic" ? result.stdout : result.stderr).toContain(
+          mode === "automatic" ? "release-unavailable" : "Waitron Cloud has paused this release.",
+        );
+        expect(
+          calls.some(
+            (line) =>
+              line.includes("cli.mjs apply") ||
+              (line.startsWith("install ") && line.includes("waitron.sh")),
+          ),
+        ).toBe(false);
+      }
+    },
+  );
   it.each(["offered", "older driver", "driver without settings", "newer installed release"])(
     "checks %s before Apply",
     (scenario) => {

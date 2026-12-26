@@ -175,15 +175,53 @@ it("holds an interrupted manual candidate on startup without choosing restore or
 const offerVerb = "check-upgrade-offer";
 const deferred = (reason) => ({ status: "deferred", reason });
 
-async function offerFixture() {
+it("hides held offers, remembers their serial and asks again before stopping", async () => {
+  const asked = [];
+  const f = await offerFixture((args) => {
+    asked.push(args.at(-1));
+    expect(args).toContain("type=volume,src=test_state,dst=/var/lib/waitron/state,readonly");
+    expect(args).toContain("WAITRON_CLOUD_ORIGIN=https://cloud.test");
+    expect(args.slice(-4, -1)).toEqual([
+      "installed-image",
+      "/app/upgrade-checks.js",
+      "release-held",
+    ]);
+    return {
+      stdout: JSON.stringify([
+        { name: "release-held", ok: true, details: args.at(-1) === "1.2.3" || asked.length === 3 },
+      ]),
+    };
+  });
+  expect(await f.check(f.offer(4, "1.2.3"))).toEqual({ status: "none" });
+  expect(await f.check(f.offer(3, "1.2.4"))).toEqual(deferred("invalid-offer"));
+  const next = f.offer(5, "1.2.4");
+  expect(await f.check(next)).toEqual({ status: "offered", version: "1.2.4" });
+  await expect(
+    recheckOfferedUpgrade(f.box, "1.2.3-rc.1", "1.2.4", f.link, (cmd, args) =>
+      cmd === "curl" ? { stdout: next } : f.run(cmd, args),
+    ),
+  ).rejects.toThrow("release-unavailable");
+  expect(asked).toEqual(["1.2.3", "1.2.4", "1.2.4"]);
+  expect(await runUpgradeCli(["release-held", f.box, "1.2.3"], { run: f.run })).toBe(true);
+});
+async function offerFixture(onCheck) {
   const { root, box } = await fixture();
   const state = join(root, "state");
   const { trust, link, offer } = await offerTrustFixture(root, "box-one");
   await fs.mkdir(state);
   await fs.writeFile(join(state, "trading.env"), 'WAITRON_NODE_ID="box-one"\n');
   const run = async (command, args) => {
+    if (args[0] === "run" && onCheck) return onCheck(args);
+    if (args.includes("ps")) return { stdout: "app-id" };
+    if (args[0] === "inspect") return { stdout: "installed-image" };
+    if (args[0] === "rm") return { stdout: "" };
     if (command === "docker" && args.includes("config"))
-      return { stdout: JSON.stringify({ volumes: { state: { name: "test_state" } } }) };
+      return {
+        stdout: JSON.stringify({
+          services: { app: { environment: { WAITRON_CLOUD_ORIGIN: "https://cloud.test" } } },
+          volumes: { state: { name: "test_state" } },
+        }),
+      };
     if (command === "docker" && args.join(" ") === "volume inspect test_state")
       return { stdout: JSON.stringify([{ Mountpoint: state }]) };
     throw new Error(`unexpected command ${command} ${args.join(" ")}`);
