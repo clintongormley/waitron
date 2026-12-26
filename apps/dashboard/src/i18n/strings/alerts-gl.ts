@@ -23,7 +23,7 @@ export const galicianAlerts = {
   "alerts.search_handled": "Busca avisos atendidos",
   "alerts.filter_area_all": "Calquera área",
   "alerts.handled_by": "{time} por {person}",
-  "alerts.someone": "alguén",
+  "alerts.handled_by_box": "{time} polo servidor",
   "alerts.loading": "Cargando os avisos…",
   "source.customer": "Cliente",
   "source.dashboard": DASHBOARD_NAMES.gl,

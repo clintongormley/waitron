@@ -23,7 +23,7 @@ export const catalanAlerts = {
   "alerts.search_handled": "Cerca avisos resolts",
   "alerts.filter_area_all": "Qualsevol àrea",
   "alerts.handled_by": "{time} per {person}",
-  "alerts.someone": "algú",
+  "alerts.handled_by_box": "{time} pel servidor",
   "alerts.loading": "S’estan carregant els avisos…",
   "alerts.no_handled": "No s’ha resolt cap avís en els últims 30 dies.",
   "alerts.no_access": "No tens accés a cap avís.",
