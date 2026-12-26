@@ -386,6 +386,7 @@ const UNREAD: Setup = {
 };
 const OVER_LIMIT: Setup = { bill: toPaper, balance: advance, limit: "119.99" };
 const GIVEN_BACK: Setup = { bill: { ...toPaper, total: "0.00" }, balance: givenBack };
+const sent = (setup: Setup): Setup => ({ ...setup, bill: { ...setup.bill, status: "placed" } });
 
 it.each<[string, Setup, string[] | null]>([
   ["at 0.00 with no payment", FREE, WITH_RECEIPT],
@@ -622,6 +623,9 @@ it.each<[string, Setup, boolean]>([
   ["at 0.00 whose payment was given back in full", GIVEN_BACK, false],
   ["ordinary money covers", ORDINARY, false],
   ["whose payments could not be read", UNREAD, false],
+  ["sent from a Counter, at 0.00 with no payment", sent(FREE), true],
+  ["sent from a Counter, ordinary money covers", sent(ORDINARY), false],
+  ["sent from a Counter, at 0.00 whose payment was given back in full", sent(GIVEN_BACK), false],
 ])("offers a receipt on the customer page of a bill %s only where the box does", async (...row) => {
   const [, setup, offered] = row;
   for (const from of ["box", "menu"] as const) {

@@ -1,4 +1,5 @@
 import { compareDecimal, decimal } from "@waitron/shared";
+import { awaitsReceipt } from "../state/bill-state.js";
 import {
   PaidBillClose,
   saveInvoiceDelivery,
@@ -62,7 +63,8 @@ export function tablePaidBill(app: TillApp["viewOptions"]): PaidBillButtons {
     receiptAllowed: (billId) => {
       const bill = row(billId);
       const owes = bill && compareDecimal(decimal(bill.outstanding), decimal("0")) > 0;
-      if (owes || bill?.status !== "open" || bill.reopened) return true;
+      if (owes || !bill || !awaitsReceipt(bill.status, bill.invoiceNumber) || bill.reopened)
+        return true;
       return receiptAllowed(paidSoFar(billId), till.receiptLimit());
     },
   };
