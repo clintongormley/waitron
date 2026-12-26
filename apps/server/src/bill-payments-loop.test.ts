@@ -3730,8 +3730,9 @@ it.each([true, false])(
       "GET",
       `/api/transactions/${order.saleId}/give-back`,
     );
-    expect(json.ways[0]).not.toHaveProperty("cashInstead");
-    expect(json.refundDestinations.goodwill).toMatchObject([{ way: order.way }]);
+    expect(json).toHaveProperty("ways.0");
+    expect(json).not.toHaveProperty("ways.0.cashInstead");
+    expect(json).toMatchObject({ refundDestinations: { goodwill: [{ way: order.way }] } });
     await order.giveBack("25.00", { extra: "3.00" });
     expect(order.sent()).toEqual(already ? ["28.00"] : ["28.00", "3.00", "25.00"]);
     const alerts = await inTx(venue, (tx) =>
