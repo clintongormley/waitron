@@ -1,4 +1,5 @@
 import type { ReactiveControllerHost } from "lit";
+import { TickingClock } from "@waitron/ui";
 import { FOOT_PRESS_GUARD_MS, holdPressesWhileBusy } from "@waitron/ui/src/busy-press.js";
 
 export class OrderBar<T> {
@@ -7,13 +8,14 @@ export class OrderBar<T> {
   #waiting = false;
   #frame = 0;
   #alerts: string[] = [];
-  #repeat?: number;
+  readonly #repeat: TickingClock;
   rows: readonly T[] = [];
 
   constructor(
     private host: HTMLElement & ReactiveControllerHost,
     private key: (row: T) => string,
   ) {
+    this.#repeat = new TickingClock(host, 20_000, undefined, { startOnConnect: false });
     host.addController(this);
     holdPressesWhileBusy(
       host,
@@ -68,16 +70,16 @@ export class OrderBar<T> {
       keys.length > this.#alerts.length || keys.some((key) => !this.#alerts.includes(key));
     this.#alerts = keys;
     if (keys.length && !arrived) return;
-    window.clearInterval(this.#repeat);
+    this.#repeat.stop();
     if (arrived) {
       const beep = new Audio(new URL("./guest-order-alert.mp3", import.meta.url).href);
       const remind = () => {
+        this.#repeat.schedule(remind);
         navigator.vibrate?.(200);
         // The browser may block playback until the first tap.
         void beep.play().catch(() => undefined);
       };
       remind();
-      this.#repeat = window.setInterval(remind, 20_000);
     }
   }
 
