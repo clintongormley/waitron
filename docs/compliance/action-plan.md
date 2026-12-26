@@ -61,6 +61,10 @@ Written **2026-07-26**. Plain action list; the reasoning and sources are in
 >   does not check where their providers keep data, but Cloud is Waitron's own service, and the
 >   owner decided on 16 November that it uses EU data centres (D8 in the
 >   [15 November answers](2026-11-15-adviser-answers.md)).
+> - What must the Waitron Cloud terms say about emails to guests? The owner decided on 26 December
+>   2026 that there is no separate agreement: a restaurant connected to Cloud that has no mail
+>   server of its own will send its email through Cloud. So the terms it accepts when it connects
+>   must cover those emails. This is not on for any restaurant yet.
 
 ---
 
