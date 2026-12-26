@@ -574,7 +574,6 @@ export class TillGiveBackDialog extends LitElement {
       return null;
     }
   }
-  /** Once money went back, keep a retry refusal beside the outcome. */
   #refused(refusal: Refusal, check = false): void {
     this.approvers = null;
     this.approval = undefined;
