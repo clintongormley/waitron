@@ -18,8 +18,10 @@ Searched `scripts/box`, `deploy/box`, `bench/box-installer` and the B3 plans for
 For each supplied drive, the installer can read its maker, model, byte size and contents
 ([B3 §§5.1–5.2, 6](../specs/2026-10-21-b3-usb-installer-design.md), K’s `receipts/b3-real/parallel.md` row 1 and `left.md`).
 Report blank, windows, bitlocker, other-system, waitron, damaged-waitron or unknown.
-The watcher cleared this scope at 00:21 on 27 December. Row 13 connects other-system
-to §5.2. Erase decisions stay unchanged here.
+The watcher cleared this scope at 00:21 on 27 December. At 00:35 the watcher clarified §5.2
+for row 13. Only blank and Windows (including BitLocker) qualify for unattended erase.
+Other-system is a display label. Test that losing the Waitron partition entry still leaves
+the installer asking for the erase word. Erase decisions stay unchanged here.
 
 ## Build and checks
 
@@ -41,7 +43,8 @@ Stub Linux queries and read regular files under `mktemp -d` only. Run
   table sector size. Cover GPT with EFI, Microsoft reserved and NTFS or BitLocker, and MBR
   with NTFS. Keep misleading labels, mixed layouts and foreign encryption unknown.
   **Another system** needs a [Linux GPT type](https://github.com/systemd/systemd/blob/main/src/systemd/sd-gpt.h)
-  (`SD_GPT_LINUX_GENERIC` or `SD_GPT_ROOT_X86_64`) and an ext filesystem. Unclear or failed probes leave the disk unknown.
+  (`SD_GPT_LINUX_GENERIC` or `SD_GPT_ROOT_X86_64`) and an ext filesystem. A failed partition probe stays unreadable.
+  A Waitron marker elsewhere then means damaged-waitron. Erase policy sees unknown either way.
 - **Either good Waitron header survives.** Follow [cryptsetup’s header](https://github.com/mbroz/cryptsetup/blob/master/lib/luks2/luks2.h)
   (LUKS/SKUL plus BA BE, UUID at 168, subsystem at 208). With a bad first header probe
   LUKS2_HDR2_OFFSETS (powers of two from 16 KiB through 4 MiB) within the partition.

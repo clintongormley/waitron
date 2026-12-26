@@ -134,14 +134,19 @@ function inspect(fd, path, row, run, compare, disk) {
         start + length <= size,
     );
     end = start + length;
-    const tags = probe(run, path, start, length);
-    requireKnown(!tags.PTTYPE);
     const typeGuid = disk.table === "gpt" ? part.type.toLowerCase() : null;
-    const sig = signature(fd, start, length, tags.TYPE);
-    if (sig.content === "other") {
-      if (linuxTypes.includes(typeGuid) && ["ext2", "ext3", "ext4"].includes(tags.TYPE))
-        linux = true;
-      else other = true;
+    let sig;
+    try {
+      const tags = probe(run, path, start, length);
+      requireKnown(!tags.PTTYPE);
+      sig = signature(fd, start, length, tags.TYPE);
+      if (sig.content === "other") {
+        if (linuxTypes.includes(typeGuid) && ["ext2", "ext3", "ext4"].includes(tags.TYPE))
+          linux = true;
+        else other = true;
+      }
+    } catch {
+      sig = { content: "unreadable", luks: null };
     }
     disk.partitions.push({ ...sig, typeGuid, name: part.name ?? "" });
   }

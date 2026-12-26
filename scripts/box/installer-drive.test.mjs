@@ -15,6 +15,7 @@ import { join } from "node:path";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { MICROSOFT_RESERVED_TYPE, WAITRON_LAYOUTS, classifyDisk } from "./disk-state.mjs";
 import { readInstallerDrive } from "./installer-drive.mjs";
+import { createInstallerState, nextInstallerStep } from "./installer-policy.mjs";
 
 const layout = WAITRON_LAYOUTS[0];
 const basic = "ebd0a0a2-b9e5-4433-87c0-68b6b72699c7";
@@ -225,4 +226,38 @@ it("opens read-only and closes even when probing fails", () => {
 
 it("retains a drive that disappears from lsblk as unknown", () => {
   expect(drive([], "gpt", true).read().contents).toBe("unknown");
+});
+
+it("keeps a Waitron marker after an unclear boot probe", () => {
+  const { read } = drive([
+    [linux, "error"],
+    [layout.typeGuid, "crypto_LUKS", layout.partitionName],
+  ]);
+  const result = read();
+  expect(result.contents).toBe("damaged-waitron");
+  expect(result.observation.partitions[0].content).toBe("unreadable");
+  expect(
+    classifyDisk({ tpm: "enabled", secureBoot: "user-mode", disks: [result.observation] }).kind,
+  ).toBe("unknown");
+});
+
+it("requires the erase word when the Waitron partition entry is lost", () => {
+  const { read, table, bytes } = drive([
+    [efi, "vfat"],
+    [linux, "ext4"],
+    [layout.typeGuid, "crypto_LUKS", layout.partitionName],
+  ]);
+  bytes.write("LUKS", 3 * span);
+  table.partitions.pop();
+  const result = read();
+  expect(result.contents).toBe("other-system");
+  const state = createInstallerState({
+    atMs: 0,
+    clockFloorMs: 1700000000000,
+    eraseWord: "ERASE-CONFIRM",
+  });
+  const observation = { tpm: "enabled", secureBoot: "user-mode", disks: [result.observation] };
+  expect(
+    nextInstallerStep(state, { kind: "observed", atMs: 1000, observation, venueTag: null }).action,
+  ).toBe("confirm-erase");
 });
