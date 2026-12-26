@@ -15,3 +15,6 @@ export const CARD_PROVIDERS: readonly CardProviderContribution[] = [
 ];
 
 export const ONLINE_PAYMENT_PROVIDER = SUMUP_CARD_PROVIDER.providerId;
+
+/** Its login and readers never go live from a practice venue. */
+export const STAYING_PAYMENT_PROVIDER = STRIPE_CARD_PROVIDER.providerId;

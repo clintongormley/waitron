@@ -8,6 +8,7 @@ describe("the public surface", () => {
     expect(Object.keys(api).sort()).toEqual(
       [
         "WORKFORCE_BACKUP_VERIFICATION",
+        "WORKFORCE_BOX_TRANSFER",
         "WORKFORCE_CHANGE_SOURCES",
         "WORKFORCE_CLASSIFICATION",
         "WORKFORCE_CONFIGURATION_TRANSFER",

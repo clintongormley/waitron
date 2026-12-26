@@ -10,3 +10,6 @@ import { shifts } from "./schema/shifts.js";
  * name the table `shifts` without an alias.
  */
 export const shiftLocalDate: SQL = sql`date(${shifts.startsAt}, ${shifts.startsOffsetMinutes} || ' minutes')`;
+
+/** {@link shiftLocalDate} as text, for a condition that is not built with drizzle. */
+export const SHIFT_LOCAL_DATE = "date(starts_at, starts_offset_minutes || ' minutes')";

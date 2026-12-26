@@ -1,4 +1,5 @@
-/** What a configuration file holds, field by field. `transferred-fields.test.ts` reads it. */
+/** What a configuration file holds, field by field, and what going live copies inside one box beyond
+ * it. `transferred-fields.test.ts` reads it. */
 
 const columns = (names: string): readonly string[] => names.trim().split(/\s+/);
 
@@ -144,6 +145,50 @@ export const TABLES_THAT_STAY: Readonly<Record<string, readonly string[]>> = {
     outgoing_mail print_jobs`),
   "written by setup from the file's own venue fields": columns(`day_cutover_changes taxpayer`),
   "its documents are listed one by one in SETTINGS": columns(`settings`),
+};
+
+/** The only tables a same-box copy may bring beyond the file's, with the columns that come. The
+ * others are in the table's `omit`. A table added here can reach a live restaurant: never a sale, a
+ * fiscal record, the box's identity or `settings` whole. */
+export const BOX_TABLES: Readonly<Record<string, readonly string[]>> = {
+  absences: columns(`
+    id person_id absence_kind starts_on ends_on status note decided_by_person_id decided_at
+    created_at`),
+  account_actions: columns(`
+    id person_id purpose code_hash code_expires_at code_attempts created_at expires_at used_at`),
+  card_readers: columns(`
+    id provider provider_ref name held_by_device_id prints_own_slip_automatically created_at
+    disabled_at unpaired_at deleted_at`),
+  dashboard_sessions: columns(`
+    id token_hash person_id created_at last_seen_at ended_at proved_at proof_method`),
+  device_approved_profiles: columns(`device_id device_profile_id starting_zone_id zone_ids`),
+  devices: columns(`
+    id device_profile_id receipt_printer_id payment_slip_printer_id cash_drawer_printer_id
+    invoice_printer_id card_reader_id label token_hash active deleted_at enrolled_at
+    made_here_station_ids invoice_revision`),
+  print_agents: columns(`id name host setup_url setup_port node_id token_hash active enrolled_at`),
+  recovery_codes: columns(`id person_id code_hash created_at used_at`),
+  roster_versions: columns(`
+    id period_start period_end published_at published_by_person_id status created_at`),
+  shift_swaps: columns(`
+    id requested_by_person_id from_shift_id to_person_id to_shift_id status decided_by_person_id
+    decided_at created_at`),
+  shifts: columns(`
+    id person_id starts_at starts_offset_minutes ends_at ends_offset_minutes roster_version_id
+    staff_role_id department_id station_id created_at`),
+  venue_credentials: columns(`purpose ciphertext iv auth_tag key_version updated_at`),
+  webauthn_credentials: columns(`
+    id person_id credential_id public_key counter transports aaguid created_at last_used_at`),
+};
+
+/** The columns a same-box copy brings of those the file leaves out of a table it carries. */
+export const BOX_COLUMNS: Readonly<Record<string, readonly string[]>> = {
+  device_profiles: columns(`card_readers`),
+  dining_tables: columns(`order_code_generation order_code_hash`),
+  floor_zones: columns(`order_device_id`),
+  persons: columns(`
+    pin_hash password_hash totp_secret email_verified_at google_subject passkey_offered_at`),
+  printers: columns(`poll_token_hash agent_id held_by_device_id held_at`),
 };
 
 /** `emptied` moves too, but a choice naming a row that stays behind arrives empty. */

@@ -235,6 +235,7 @@ export { returnedSaleBills } from "./schema/returned-sale-bills.js";
 export { CORE_ALERTS } from "./alerts.js";
 export { CORE_CLASSIFICATION } from "./classification.js";
 export { CORE_CONFIGURATION_TRANSFER } from "./configuration-transfer.js";
+export { CORE_BOX_TRANSFER } from "./go-live-transfer.js";
 export {
   drawerNeedsClose,
   readDrawerClose,

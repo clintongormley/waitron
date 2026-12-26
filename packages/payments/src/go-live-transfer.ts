@@ -1,0 +1,13 @@
+/** The card readers going live copies inside one box: none for another tax ID, and none of
+ * `stayingProvider`, whose login stays behind. */
+export const paymentsBoxTransfer = (stayingProvider: string) =>
+  ({
+    tables: [
+      {
+        name: "card_readers",
+        clears: { held_by_device_id: ["held_by_device_id"] },
+        onlyWhere: ({ sameTaxpayer }: { readonly sameTaxpayer: boolean }) =>
+          sameTaxpayer ? `provider <> '${stayingProvider}'` : "false",
+      },
+    ],
+  }) as const;

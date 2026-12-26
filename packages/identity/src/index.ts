@@ -197,6 +197,7 @@ export type { GoogleOidcClaim } from "./google-oidc.js";
 
 export { IDENTITY_TABLES } from "./classification.js";
 export { IDENTITY_CONFIGURATION_TRANSFER } from "./configuration-transfer.js";
+export { IDENTITY_BOX_TRANSFER } from "./go-live-transfer.js";
 export { IDENTITY_PERSONAL_DATA } from "./personal-data.js";
 
 // Side-effect only: keeps errors.ts's augmentation reachable from the public barrel

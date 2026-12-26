@@ -7,6 +7,7 @@ import { applyMigrations } from "../packages/migrations/src/apply.js";
 import { migrationOptionsFor } from "../packages/migrations/src/manifest.js";
 import type { ConfigurationTransferTable } from "../packages/module/src/module.js";
 import { orderedMigrationSets } from "../packages/module/src/module.js";
+import { boxScope } from "../packages/provisioning/src/go-live-scope.js";
 import { scratchParent } from "./scratch-dir.mjs";
 
 /**
@@ -16,7 +17,7 @@ import { scratchParent } from "./scratch-dir.mjs";
  * leaves out `omit` columns. In any other column a missing row would not be noticed. This guard
  * fails when a column of a transferred table looks like it holds an id and is none of `id`, a
  * foreign key, a `references`, `jsonReferences` or `omit` entry, or a column `NOT_REFERENCES` lists
- * below.
+ * below. It reads what a same-box copy brings beyond the file the same way.
  *
  * Weaker than its name. It knows an id column only by its NAME — ending `_id` or `_ids` — so a
  * reference spelt otherwise (`parent`, `layout`) is invisible to it. It reads the schema a real
@@ -29,6 +30,10 @@ import { scratchParent } from "./scratch-dir.mjs";
 const NOT_REFERENCES: Readonly<Record<string, string>> = {
   "printers.poll_id":
     "free text the operator types for a cloud-poll printer (`apps/server/src/print-printers-routes.ts`), no row's id",
+  "print_agents.node_id":
+    "the box's own id, in `nodes`, which stays behind; the same-box copy sets it itself",
+  "webauthn_credentials.credential_id":
+    "the id the passkey's authenticator chose (`packages/identity/src/passkey.ts`), no row's id",
 };
 
 const ID_SHAPED = /_ids?$/;
@@ -79,7 +84,11 @@ function uncheckedIdColumns(
   return found;
 }
 
-const declarations = ALL_MODULES.flatMap((module) =>
+const declarations = boxScope(ALL_MODULES, [], {
+  today: "2026-12-26",
+  sessionId: "0000000a-0000-4000-8000-000000000000",
+  sameTaxpayer: true,
+}).flatMap((module) =>
   module.configurationTransfer?.kind === "tables" ? module.configurationTransfer.tables : [],
 );
 
@@ -178,7 +187,11 @@ describe("every id-holding column of a transferred table is checked or left out 
 
   // The other direction: an id-shaped column that holds no row id passes once listed, and only then.
   it("passes a listed id-shaped column that is not a reference, and reports it unlisted", () => {
-    expect(uncheckedIdColumns(declarations, realSchema, {})).toEqual(["printers.poll_id"]);
+    expect(uncheckedIdColumns(declarations, realSchema, {}).sort()).toEqual([
+      "print_agents.node_id",
+      "printers.poll_id",
+      "webauthn_credentials.credential_id",
+    ]);
   });
 
   it("lists only columns that exist and that the import would otherwise leave alone", () => {

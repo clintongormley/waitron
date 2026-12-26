@@ -5,7 +5,8 @@ import {
   VENUE_PRINTERS,
   DEPARTMENT_PRINTERS,
 } from "@waitron/db";
-import { CARD_PROVIDERS } from "./card-providers.js";
+import { CARD_PROVIDERS, STAYING_PAYMENT_PROVIDER } from "./card-providers.js";
+import { CREDENTIALS_BOX_TRANSFER } from "@waitron/credentials";
 import { MEDIA_MODULE } from "@waitron/media";
 import { CREDENTIALS_BACKUP_VERIFICATION } from "./credentials-backup-verification.js";
 import { CORE_BACKUP_VERIFICATION } from "./core-backup-verification.js";
@@ -32,6 +33,7 @@ import {
 } from "@waitron/menu";
 import {
   CORE_ALERTS,
+  CORE_BOX_TRANSFER,
   CORE_CLASSIFICATION,
   CORE_CONFIGURATION_TRANSFER,
   CORE_CHANGE_SOURCES,
@@ -69,6 +71,7 @@ import {
 import { HANDOVER_BACKUP_VERIFICATION, HANDOVER_PERSONAL_DATA } from "@waitron/handover";
 import {
   IDENTITY_BACKUP_VERIFICATION,
+  IDENTITY_BOX_TRANSFER,
   IDENTITY_CONFIGURATION_TRANSFER,
   IDENTITY_CHANGE_SOURCES,
   IDENTITY_PERSONAL_DATA,
@@ -86,6 +89,7 @@ import {
   PAYMENTS_ALERTS,
   PAYMENTS_CLASSIFICATION,
   paymentsBackupVerification,
+  paymentsBoxTransfer,
   PAYMENTS_CHANGE_SOURCES,
   PAYMENTS_HANDOVER,
   PAYMENTS_PERSONAL_DATA,
@@ -102,6 +106,7 @@ import {
 } from "@waitron/staffing";
 import {
   WORKFORCE_BACKUP_VERIFICATION,
+  WORKFORCE_BOX_TRANSFER,
   WORKFORCE_CLASSIFICATION,
   WORKFORCE_CONFIGURATION_TRANSFER,
   WORKFORCE_CHANGE_SOURCES,
@@ -180,6 +185,7 @@ export const ALL_MODULES: readonly WaitronModule[] = [
     classification: CORE_CLASSIFICATION,
     changes: CORE_CHANGE_SOURCES,
     configurationTransfer: CORE_TRANSFER,
+    boxTransfer: CORE_BOX_TRANSFER,
     settings: [
       VENUE_SETTINGS,
       BUSINESS_DAY_SETTINGS,
@@ -256,6 +262,7 @@ export const ALL_MODULES: readonly WaitronModule[] = [
     backup: { verification: IDENTITY_BACKUP_VERIFICATION },
     changes: IDENTITY_CHANGE_SOURCES,
     configurationTransfer: IDENTITY_CONFIGURATION_TRANSFER,
+    boxTransfer: IDENTITY_BOX_TRANSFER,
     personalData: IDENTITY_PERSONAL_DATA,
   },
   {
@@ -274,6 +281,7 @@ export const ALL_MODULES: readonly WaitronModule[] = [
     permissions: WORKFORCE_PERMISSIONS,
     settings: [WORKFORCE_SETTINGS],
     configurationTransfer: WORKFORCE_CONFIGURATION_TRANSFER,
+    boxTransfer: WORKFORCE_BOX_TRANSFER,
     personalData: WORKFORCE_PERSONAL_DATA,
     handover: WORKFORCE_HANDOVER,
   },
@@ -313,6 +321,7 @@ export const ALL_MODULES: readonly WaitronModule[] = [
     },
     changes: PAYMENTS_CHANGE_SOURCES,
     configurationTransfer: { kind: "none" },
+    boxTransfer: paymentsBoxTransfer(STAYING_PAYMENT_PROVIDER),
     alerts: PAYMENTS_ALERTS,
     handover: PAYMENTS_HANDOVER,
     personalData: PAYMENTS_PERSONAL_DATA,
@@ -328,6 +337,7 @@ export const ALL_MODULES: readonly WaitronModule[] = [
     tablesIn: "core",
     backup: { verification: CREDENTIALS_BACKUP_VERIFICATION },
     configurationTransfer: { kind: "none" },
+    boxTransfer: CREDENTIALS_BOX_TRANSFER,
   },
   {
     name: "fiscal-verifactu",

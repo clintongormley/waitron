@@ -129,6 +129,7 @@ export type {
 
 export { WORKFORCE_CLASSIFICATION } from "./classification.js";
 export { WORKFORCE_CONFIGURATION_TRANSFER } from "./configuration-transfer.js";
+export { WORKFORCE_BOX_TRANSFER } from "./go-live-transfer.js";
 
 // Keeps errors.ts's registry augmentation reachable from the public barrel.
 import "./errors.js";
