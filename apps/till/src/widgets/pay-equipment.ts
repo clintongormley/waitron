@@ -12,7 +12,9 @@ import "@waitron/ui/src/components/wt-icon.js";
 import "./equipment-scanner.js";
 import type { TillBillPayDialog } from "./bill-pay-dialog.js";
 import { equipmentOption, savedChoiceOption } from "./equipment-labels.js";
-import { carriedText, t } from "../i18n/t.js";
+import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
+import { fieldLoading, firstReadNoticeStyles } from "./first-read-notice.js";
+import { carriedText, currentLocale, t } from "../i18n/t.js";
 import type { DeviceEquipment, EquipmentItem, EquipmentRole } from "../api/device-session-api.js";
 import type { EquipmentCode } from "../state/equipment-nfc.js";
 import {
@@ -189,6 +191,8 @@ export function payEquipmentRow(
 export class TillPayEquipment extends LitElement {
   static override styles = [
     baseStyles,
+    FirstListRead.styles,
+    firstReadNoticeStyles,
     css`
       :host {
         display: block;
@@ -318,11 +322,13 @@ export class TillPayEquipment extends LitElement {
     this.dispatchEvent(new CustomEvent<T>(type, { detail, bubbles: true, composed: true }));
   }
 
+  readonly #read = new FirstListRead(this, () => this.equipment === null, {
+    locale: currentLocale,
+  });
+
   #summary(): TemplateResult {
     if (this.equipment === null)
-      return this.fixedReader === null
-        ? html`${t("pay_equipment.reading")}`
-        : html`<b>${this.fixedReader.name}</b> · ${t("pay_equipment.reading")}`;
+      return html`${this.fixedReader === null ? nothing : html`<b>${this.fixedReader.name}</b>`}${fieldLoading(this.#read.view)}`;
     const reader = payReaderOf(this.equipment);
     const readerName = this.fixedReader?.name ?? (reader.kind === "ready" ? reader.name : null);
     const printer = payPrinterOf(this.equipment);
@@ -543,7 +549,7 @@ export class TillPayEquipment extends LitElement {
         <div class="line">
           <div class="text">
             ${heading}
-            <span data-pay-equipment-summary>${this.#summary()}</span>
+            <div data-pay-equipment-summary>${this.#summary()}</div>
           </div>
           ${this.#buttons()}
         </div>
@@ -555,7 +561,7 @@ export class TillPayEquipment extends LitElement {
       </div>
       ${
         equipment === null
-          ? html`<span data-pay-equipment-summary>${t("pay_equipment.reading")}</span>`
+          ? html`<div data-pay-equipment-summary>${fieldLoading(this.#read.view)}</div>`
           : html`${this.#readerField(equipment)} ${this.#printerField(equipment)}`
       }
       ${this.#question()}

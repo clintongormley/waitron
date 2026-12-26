@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LitElement } from "lit";
 import { page, userEvent } from "vitest/browser";
 import type { WtCombobox } from "@waitron/ui";
@@ -160,14 +160,32 @@ describe("till-pay-equipment", () => {
       expect(summary(el)).toBe("Reader 2 · sin impresora");
     });
 
-    it("reads Leyendo… before the equipment is read, and draws no drop-downs opened", async () => {
-      const el = await mount({ equipment: null });
-      expect(summary(el)).toBe("Leyendo…");
-      el.open = true;
-      await el.updateComplete;
-      expect(q(el, "[data-pay-equipment-summary]")!.textContent!.trim()).toBe("Leyendo…");
-      expect(box(el, "cardReaderId")).toBeNull();
-      expect(box(el, "receiptPrinterId")).toBeNull();
+    it("keeps the same wait when the equipment row opens, until the choices arrive", async () => {
+      const el = await mount();
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      try {
+        el.equipment = null;
+        await el.updateComplete;
+        expect(summary(el)).toBe("");
+        expect(q(el, "wt-placeholder")).toBeNull();
+        await vi.advanceTimersByTimeAsync(300);
+        expect(q(el, "wt-placeholder")).not.toBeNull();
+        el.open = true;
+        await el.updateComplete;
+        expect(q(el, "wt-placeholder")).not.toBeNull();
+        expect(box(el, "cardReaderId")).toBeNull();
+        expect(box(el, "receiptPrinterId")).toBeNull();
+        await vi.advanceTimersByTimeAsync(4700);
+        expect(q(el, '[data-stage="waiting"]')).not.toBeNull();
+        el.equipment = equipment();
+        await el.updateComplete;
+        expect(q(el, "wt-placeholder")).toBeNull();
+        expect(q(el, '[data-stage="waiting"]')).toBeNull();
+        expect(box(el, "cardReaderId")).not.toBeNull();
+        expect(box(el, "receiptPrinterId")).not.toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it("reads in English", async () => {
@@ -183,7 +201,7 @@ describe("till-pay-equipment", () => {
       const unset = await mount({ equipment: equipment({ choices: [TERRACE_PRINTER] }) });
       expect(summary(unset)).toBe("Reader 2 · no printer");
       const reading = await mount({ equipment: null });
-      expect(summary(reading)).toBe("Reading…");
+      expect(summary(reading)).toBe("");
     });
 
     it("shows a practice venue's fixed reader", async () => {
@@ -206,7 +224,7 @@ describe("till-pay-equipment", () => {
         equipment: null,
         fixedReader: { name: "Test reader" },
       });
-      expect(summary(el)).toBe("Test reader · Leyendo…");
+      expect(summary(el)).toBe("Test reader");
     });
   });
 
