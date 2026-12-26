@@ -321,7 +321,7 @@ it.each([
   },
 );
 
-it.each(["en-GB", "es-ES", "gl-ES"])(
+it.each(["en-GB", "es-ES", "gl-ES", "eu-ES"])(
   "draws each set menu on a phone as its name, its price and where it is offered (%s)",
   async (locale) => {
     setLocale(locale);
@@ -360,6 +360,8 @@ it.each(["en-GB", "es-ES", "gl-ES"])(
     expect(piece("weekend", "detail")).toBe(t("set_menus.no_holder"));
     if (locale === "gl-ES")
       expect(piece("weekend", "detail")).toBe("Non se ofrece en ningunha carta");
+    if (locale === "eu-ES")
+      expect(piece("weekend", "detail")).toBe("Ez da ezein kartatan eskaintzen");
     const scroll = table().shadowRoot!.querySelector(".scroll")!;
     expect(scroll.scrollWidth).toBeLessThanOrEqual(scroll.clientWidth);
     expectRowMenusOnScreen(table(), 2, "wt-row-actions", false);

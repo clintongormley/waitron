@@ -28,10 +28,17 @@ const ALLERGEN_STATE_NAMES: NameTable = {
     en: "Not reviewed",
     es: "Sin revisar",
     "ca-ES": "Pendent de revisar",
+    "eu-ES": "Berrikusi gabe",
     "gl-ES": "Sen revisar",
   },
-  none: { en: "None", es: "Ninguno", "ca-ES": "Cap", "gl-ES": "Ningún" },
-  declared: { en: "Declared", es: "Declarado", "ca-ES": "Declarat", "gl-ES": "Declarado" },
+  none: { en: "None", es: "Ninguno", "ca-ES": "Cap", "eu-ES": "Bat ere ez", "gl-ES": "Ningún" },
+  declared: {
+    en: "Declared",
+    es: "Declarado",
+    "ca-ES": "Declarat",
+    "eu-ES": "Adierazita",
+    "gl-ES": "Declarado",
+  },
 };
 
 // Keep the EN/ES names aligned with the shared catalogue (scripts/allergen-names-drift.test.ts).

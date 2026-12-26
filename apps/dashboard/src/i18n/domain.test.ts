@@ -135,6 +135,12 @@ it.each(["ca-ES", "ca-ES-valencia"])("shows the shared staff gluten label in %s"
   expect(allergenName("gluten", locale)).toBe("Cereals que continguin gluten");
 });
 
+it("distinguishes unreviewed allergens from none in Basque", () => {
+  expect(["pending", "none", "declared"].map((state) => allergenStateName(state, "eu-ES"))).toEqual(
+    ["Berrikusi gabe", "Bat ere ez", "Adierazita"],
+  );
+});
+
 it("names allergens and their kinds in the Galician editor and summary", () => {
   expect(allergenName("gluten", "gl-ES")).toBe("Cereais con glute");
   expect(allergenKindName("almonds", "gl-ES")).toBe("Améndoas");

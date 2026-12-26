@@ -51,6 +51,13 @@ import {
   valencianProfile,
   valencianSignInAndShell,
 } from "./strings/sign-in-shell.js";
+import { basqueMenuPublishing } from "./strings/menu-publishing-eu.js";
+import { basqueSetMenus } from "./strings/set-menus-eu.js";
+import { basqueMenuStructure } from "./strings/menu-structure-eu.js";
+import { basqueMenuEditor } from "./strings/menu-editor-eu.js";
+import { basqueProducts } from "./strings/products-eu.js";
+import { basqueProductDialogs } from "./strings/product-dialogs-eu.js";
+import { basqueCataloguePages } from "./strings/catalogue-pages-eu.js";
 import { basqueSignInAndShell } from "./strings/sign-in-shell-eu.js";
 import { galicianSignInAndShell } from "./strings/sign-in-shell-gl.js";
 import { galicianOrders } from "./strings/orders-gl.js";
@@ -11226,6 +11233,13 @@ export const regionalDashboardCatalogues = {
     ...basqueOrders,
     ...basqueSales,
     ...basqueHours,
+    ...basqueCataloguePages,
+    ...basqueProductDialogs,
+    ...basqueProducts,
+    ...basqueMenuEditor,
+    ...basqueMenuStructure,
+    ...basqueSetMenus,
+    ...basqueMenuPublishing,
   },
   "gl-ES": {
     ...galicianSignInAndShell,

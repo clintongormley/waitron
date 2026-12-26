@@ -347,7 +347,7 @@ it("uses the same Spanish term for fonts in the selectors, uploads and licence n
   );
 });
 
-it.each(["ca-ES-valencia", "gl-ES"] as const)(
+it.each(["ca-ES-valencia", "gl-ES", "eu-ES"] as const)(
   "uses the same save verb for a style and the menu in %s",
   async (locale) => {
     setLocale(locale);
