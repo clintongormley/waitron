@@ -7,6 +7,7 @@ import { t } from "../i18n/t.js";
 import { deliversAsFullInvoice } from "../screens/ticket-delivery.js";
 import type { PaidBillClose } from "../state/close-paid-bill.js";
 import type { TillSaleResult } from "../api/payments-api.js";
+import { closeWords } from "./order-foot.js";
 import { trackDialog } from "./track-dialog.js";
 
 export interface InvoiceEmailSendDetail {
@@ -67,7 +68,7 @@ export function renderInvoiceEmailDialog(
       address: t("invoice.email"),
       ...(note ? { note } : {}),
       invalid: t("invoice.email_invalid"),
-      send: t(closing ? "close_paid.email" : "action.send"),
+      send: closing ? closeWords("email", closing.sends) : t("action.send"),
       cancel: t("action.cancel"),
     }}
     .refusal=${guard([refusal], () =>

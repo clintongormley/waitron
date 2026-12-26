@@ -88,7 +88,6 @@ export function wholeTabErrorOf(
   return isPaymentsReceived(error) ? "bill.pay_with_bill_payments" : settlingErrorOf(error);
 }
 
-/** A refused seating of a Counter order, which can issue its invoice and so be refused as one. */
 export function seatingError(error: unknown): CounterError {
   if (isPermanentSaleRefusal(error)) return "place.refused";
   const said = seatingRefusalOf(error) ?? overLimitOf(error);

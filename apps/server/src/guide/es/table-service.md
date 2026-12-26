@@ -52,7 +52,7 @@ fija un porcentaje máximo por artículo, un importe máximo por cuenta o ambos.
 En un local nuevo, **Queja**, **Invitación** y **Descuento general** empiezan en **Siempre**.
 **Comida de personal** empieza con un límite del 50 % por artículo.
 
-Si un descuento deja la cuenta a cero, Waitron la cierra y emite la factura en el momento. Entrega esa factura al cliente.
+Si un descuento deja la cuenta sin nada por pagar, la cuenta sigue abierta hasta que la [cierres](table-service.md#close-paid-bill). Una cuenta reabierta se cierra sola.
 
 Si cambias los extras o la variante de un plato con un importe descontado, elige **Mantener**,
 **Cambiar importe** o **Quitar**. Con **Cambiar importe**, escribe el nuevo importe descontado en el
@@ -199,8 +199,7 @@ o enviar el documento por correo si está disponible.
 Para obtener una copia de un ticket impreso, ábrelo en
 **Buscar cuenta** y elige **Imprimir otra vez**. Si queda otra cuenta pendiente, pulsa **Pagar** con su
 nombre o vuelve a la mesa. Elige **Factura completa** antes de cobrar. Si te la piden después,
-abre el ticket desde **⋮** → **Factura completa** en la cuenta pagada o desde **Buscar cuenta**. Si un cambio deja la cuenta pagada, se abre **Documento
-para el cliente**. Arriba, elige **Ticket** o **Factura completa**.
+abre el ticket desde **⋮** → **Factura completa** en la cuenta pagada o desde **Buscar cuenta**.
 
 Si no hay impresora asignada, **Pagado** lo indica. Abre el enlace de entrega para enviar el ticket por correo si está disponible. Si no se imprime ni se envía, aparece en **Alertas** del panel.
 
@@ -666,7 +665,7 @@ respuestas lo quitan de la cuenta.
 no se cobra** pregunta **¿Por qué?** y necesita un motivo. **Empezado, se cobra** pregunta **¿Por
 qué? (opcional)**: toca un motivo, o **Sin motivo** al final de la lista. Un motivo que necesita una
 nota pasa a **Añade unas palabras**: escríbelas y envíalas con el botón. Cualquier otro motivo envía la
-cancelación con un toque. Si la hoja se detiene y muestra el total de la cuenta antes y después,
+cancelación con un toque. En una cuenta reabierta, si la hoja se detiene y muestra el total de la cuenta antes y después,
 pulsa el botón para enviar la cancelación. Quitar el cobro de un plato empezado puede requerir el
 PIN de alguien con **Aprobar descuentos**. La hoja pide entonces **Quién aprueba** y su PIN.
 **Cancelar** vuelve al paso anterior y no se cancela nada.
@@ -965,7 +964,7 @@ Si alguno no se puede mover, todos se quedan donde están.
 
 Para cancelar varios platos enviados, selecciónalos del mismo modo y toca **Cancelar** junto
 al número de platos. Elige una respuesta para todos. Si hace falta un motivo o el PIN de un
-encargado, introdúcelo una sola vez. Si la cancelación va a cerrar la cuenta, compara los dos
+encargado, introdúcelo una sola vez. Si la cancelación va a cerrar una cuenta reabierta, compara los dos
 totales antes de confirmar. Si algún plato no se puede cancelar, todos quedan como estaban.
 
 Si marcas un plato como servido por error en una cuenta abierta, toca su fila y
@@ -1401,6 +1400,7 @@ como pedido de mostrador y se cobra allí como cualquier otro.
 Una cuenta de mesa que sigue abierta al terminar el día de trabajo recibe entonces su ticket, que sale por la
 [impresora de tickets del departamento](printers.md#venue-printers). Si no se imprime, aparece en **Avisos** del panel: imprímelo allí desde
 **Pedidos**. Cóbrala con **Cobrar** o regístrala sin pagar con **Cerrar sin cobrar**. Al terminar el día de trabajo, un pedido de mostrador pagado por completo también recibe su ticket.
+También lo recibe un pedido enviado a cocina que suma 0,00 €.
 Si el cliente quiere un ticket al pagar y ya se ha impreso, ábrelo en **Buscar cuenta** y
 elige **Imprimir otra vez** para darle una copia marcada. Si hay platos en espera, la cuenta sigue abierta, salvo si está pagada justo por su importe. En ese caso recibe su ticket y esos platos aparecen en **Avisos**. Envía los platos que aún quieras servir antes de que termine el día.
 Al emitir el ticket o liquidar la cuenta al cierre del día, Waitron cancela los platos que quedan en la cesta de esa cuenta.
@@ -1571,8 +1571,8 @@ En **Mover a**, elige otra cuenta abierta de la mesa, **Cuenta nueva** u **Otra 
 otra mesa, los platos van a una cuenta nueva allí y sigues en esta mesa. El botón de abajo te dice
 cuántos platos vas a mover y adónde van. Púlsalo para confirmar. **Cuenta nueva** abre la nueva
 cuenta en esta mesa. Cada plato conserva su orden del plato y sigue enviado, marchado o servido
-como estaba. Cuando los pagos coinciden con lo que queda en la cuenta, queda pagada del todo
-y se emite su factura.
+como estaba. Cuando los pagos coinciden con lo que queda en la cuenta, [ciérrala](table-service.md#close-paid-bill).
+Una cuenta reabierta se cierra sola.
 
 Si una cuenta está a nombre de un cliente para factura completa y mueves todos sus platos a una
 cuenta que no nombra al mismo cliente, la caja pregunta antes: elige el cliente al que se facturan
@@ -2029,7 +2029,8 @@ panel.
 
 Si la mesa está en una zona con **Cobrar antes de enviar** activado, añade la ronda y elige **Cobrar y enviar**.
 Si vuelves atrás desde Cobrar, la ronda se queda en la cuenta. La cocina recibe los platos al cobrar
-la cuenta. Si un cliente paga solo algunos artículos, la cocina recibe solo esos platos.
+la cuenta. Si no queda nada por pagar, los recibe cuando [cierras la cuenta](table-service.md#close-paid-bill).
+Si un cliente paga solo algunos artículos, la cocina recibe solo esos platos.
 
 ## Cobra toda la cuenta o una parte {#pay-window}
 
@@ -2320,8 +2321,11 @@ Si este dispositivo no tiene ninguna impresora asignada para el documento, **Cer
 cuenta y después abre **Documento para el cliente**. Elige ahí otra impresora, o
 **Enviar por correo electrónico** cuando se ofrezca.
 
-Estos botones no aparecen mientras la cuenta tiene platos sin enviar, salvo en un mostrador que cobra
-antes de enviar. Tampoco aparecen mientras hay un pago con tarjeta o una devolución en curso, en una
+Estos botones no aparecen mientras la cuenta tiene platos sin enviar, salvo donde se cobra antes de
+enviar: en un mostrador que cobra antes, y en una mesa de una zona con **Cobrar antes de enviar**
+activado, una vez que has pulsado **Cobrar y enviar**. Ahí la cocina recibe los platos cuando
+cierras la cuenta, y los botones lo dicen: **Enviar, cerrar e imprimir** y **Enviar, cerrar y enviar
+por correo**. Tampoco aparecen mientras hay un pago con tarjeta o una devolución en curso, en una
 cuenta reabierta ni en una cuenta de 0,00 € que solo tiene una propina.
 
 ## Descontar el pago de una reserva {#booking-payment}

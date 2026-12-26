@@ -202,7 +202,7 @@ Line numbers are at `daa695a4fc`; read there, not run. Till paths are under `app
 8. **The box refuses a stale Counter order** with `working_order.out_of_date`. Today it checks only a table's order (`requireOrderBillEditor`,
    `apps/server/src/bill-editing.ts:209`). **The settled answer comes first**, so a stale screen on a closed bill gets its receipt, not a refusal.
 
-**Until 1c is on main, a bill showing the button can still close by itself:** a second change by staff, or the recovery job at a
+_26 December 2026: 1c ended this._ **Until 1c is on main, a bill showing the button can still close by itself:** a second change by staff, or the recovery job at a
 restart or when the clock is confirmed. Pressing then answers that same receipt and files nothing.
 
 ### Tasks
@@ -513,88 +513,23 @@ files:
 
 ## 1c: staff changes stop closing first bills (fiscal, after both parts of 1b)
 
-1. **Each row of the second table:** still open, no record, no `invoice`. One such case per edit. Hand-over of a paid open Counter
-   order is refused until the press, then served.
-2. **Reopened bills keep closing by themselves until PR 2** (watcher, 15:11): the staff call sites use one small helper that closes
-   only a reopened bill (new `close-reopened-after-change.ts`); PR 2 deletes it.
-3. **The recovery job goes,** or it would close an order staff left exactly paid: its block, `counterReceipts` and its use in `boot.ts`.
-4. **Free Counter orders at the day close: only if the owner says yes.** Once staff changes stop closing bills, nothing else closes
-   one that nobody presses; if no, it stays open on the waiting list. The watcher's question for him: "A dish is given away at the
-   counter and the order comes to 0.00. If nobody closes it, does the day close issue its 0.00 receipt, as for a table?" The code and
-   tests taken out of 1a are in `~/waitron-campaign-n/receipts/a2369/free-counter-orders.patch`; add those files to Land-check then.
-5. **Guides,** `guide/{en,es,ca,ca-ES-valencia,gl}/table-service.md`; in English, lines 38, 189, 896, 1292 and 1456, and Finish table.
-   Dated pointers at O19, §2.3 and frame 2, and at the 9 December notes of the sent-dish spec.
-6. **Till code this leaves for reopened bills only,** until PR 2 deletes it: what each change does with the `invoice` in its answer. Under
-   `apps/till/src/`: `state/counter-round.ts`, `state/bill-discounts-controller.ts`, `screens/till-counter-placement.ts`,
-   `screens/till-adjustments.ts`, `screens/item-cancellation.ts`, `screens/table-bill-actions.ts`, `screens/table-draft-send.ts`. Read, not run.
+**Replaced on 26 December 2026: what follows is what was built.** A first bill has never had a receipt or invoice; a sent Counter order without one counts too.
 
-**Tests that change on purpose.** Old: closes, answers an invoice, one record. New: open, no record. With closing off for first bills
-only, **126 tests in 28 files** failed (at `572ef109d0`; count again after 1a):
+1. **No staff change closes a first bill,** at a table or the Counter: a cancel, discount, Free, edit, move, join, split, save or send, or
+   another waiter's dishes discarded. It writes no record and answers no invoice. The button, Finish table or the day close closes it.
+2. **What still closes by itself:** a payment, Refund, Keep as tip, Pay for items, a booking's payment taken off, and a guest's own
+   change on their phone. Asking for the receipt (Print the bill), Defer payment and leaving without paying are unchanged.
+3. **Reopened bills are unchanged until PR 2,** through one small helper it deletes (`close-reopened-after-change.ts`). The question
+   "The bill goes from X to Y" on a cancel now appears only for them.
+4. **The recovery job is gone.** It would have closed a sent Counter order staff left exactly paid.
+5. **The day close gives a sent Counter order at 0.00 its receipt,** free or with its money all given back (owner, 25 December: "Yes, same as
+   a table"), and a free bill of dishes no station makes. It leaves a free order never sent.
+6. **Two moved bills got the button:** a table's bill moved to a Counter that sends first, and a sent Counter order moved to a table,
+   which Finish table now closes too.
+7. **At a table that pays first,** the kitchen gets the dishes when the bill closes, so after a change that leaves nothing to pay it
+   waits for the button.
 
-- *The rule itself:* `till-bill-move-paid` 3, `bill-discounts-api` 3, `bill-discounts-give.free` 1, `line-cancel-api` 6,
-  `cancel-items-api` 2, `till-api.counter-round` 2, `.drafts` 2, `.move-dishes` 2, `.sale-flow` 2, `.bill-actions` 1,
-  `split-table.fiscal` 5, `draft-split` 2, `bill-payments-api` 15, `bill-unsent` 3, `bill-overpaid` 1, `advance-final` 2,
-  `adjustments-api` 13, `adjustments-bill-payments` 4, `adjustments-report` 1, `bill-discounts-crystallise.refusals` 1.
-- *An edit was only the way to a receipt; press the button, keep every other check:* `receipt-undelivered` 23,
-  `receipt-language` 4, `made-here.routes` 3, `reopened-bill-money` 1, `zone-economic-boundaries` 1.
-- *Refusals while an edit files; the edit no longer files, so these go:* `fingerprint-refusal.implicit` 13, `clock-unconfirmed-gate` 7,
-  `clock-behind-stop.records` 3. 1a holds the button's two. Keep any case where a payment files.
-- *The job itself:* `bill-unsent.test.ts:505-562` becomes a Send during a clock wait, then the button and, in a second case, the day
-  close. `boot.start-clock-gate.test.ts:108-116` and `:367-382` go, and the job's comparison in `close-paid-bill.test.ts`.
-
-No golden hash, `inmutabilidad` or `scripts/` guard changes. `unpaid-departure.test.ts` should not change either.
-
-Land-check:
-product: 120-250
-tests: 350-650
-files:
-- apps/server/src/line-cancel-api.ts
-- apps/server/src/cancel-items-api.ts
-- apps/server/src/adjustments-api.ts
-- apps/server/src/bill-discounts-api.ts
-- apps/server/src/till-draft-routes.ts
-- apps/server/src/till-order-line-routes.ts
-- apps/server/src/till-bill-move-routes.ts
-- apps/server/src/till-table-routes.ts
-- apps/server/src/working-order-held-write.ts
-- apps/server/src/working-order-counter.ts
-- apps/server/src/close-reopened-after-change.ts
-- apps/server/src/bill-payments-loop.ts
-- apps/server/src/boot.ts
-- apps/server/src/close-paid-bill.test.ts
-- apps/server/src/till-bill-move-paid.test.ts
-- apps/server/src/bill-discounts-api.test.ts
-- apps/server/src/bill-discounts-give.free.test.ts
-- apps/server/src/bill-discounts-crystallise.refusals.test.ts
-- apps/server/src/line-cancel-api.test.ts
-- apps/server/src/cancel-items-api.test.ts
-- apps/server/src/till-api.counter-round.test.ts
-- apps/server/src/till-api.drafts.test.ts
-- apps/server/src/till-api.move-dishes.test.ts
-- apps/server/src/till-api.sale-flow.test.ts
-- apps/server/src/till-api.bill-actions.test.ts
-- apps/server/src/split-table.fiscal.test.ts
-- apps/server/src/draft-split.test.ts
-- apps/server/src/bill-payments-api.test.ts
-- apps/server/src/bill-unsent.test.ts
-- apps/server/src/bill-overpaid.test.ts
-- apps/server/src/advance-final.test.ts
-- apps/server/src/adjustments-api.test.ts
-- apps/server/src/adjustments-bill-payments.test.ts
-- apps/server/src/adjustments-report.test.ts
-- apps/server/src/receipt-undelivered.test.ts
-- apps/server/src/receipt-language.test.ts
-- apps/server/src/made-here.routes.test.ts
-- apps/server/src/reopened-bill-money.test.ts
-- apps/server/src/zone-economic-boundaries.test.ts
-- apps/server/src/fingerprint-refusal.implicit.test.ts
-- apps/server/src/clock-unconfirmed-gate.test.ts
-- apps/server/src/clock-behind-stop.records.test.ts
-- apps/server/src/boot.start-clock-gate.test.ts
-- apps/server/src/guide/*/table-service.md
-- docs/superpowers/specs/2026-12-08-one-refund-window-design.md
-- docs/superpowers/specs/2026-12-01-till-sent-dish-sheets-design.md
-- docs/superpowers/plans/2026-12-24-n-a2369-close-button.md
+The till's code for an invoice in a change's answer is now unused; PR 2 deletes it.
 
 ## 1a-ii: the day close issues a paid bill with a dish never made (fiscal, being built)
 

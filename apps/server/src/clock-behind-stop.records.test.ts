@@ -4,6 +4,7 @@ import {
   closeWithoutPayingPath,
 } from "./testing/cancel-bill.js";
 import { cancelItemHttp, cancelItemRequest } from "./testing/cancel-line.js";
+import { expectClosedByButton, pressClose } from "./testing/exactly-paid-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
@@ -185,7 +186,7 @@ function settlingSnapshot() {
 }
 
 describe("a kitchen send", () => {
-  it("rolls back a settling Cancel item when its saved-answer write refuses", async () => {
+  it("rolls back a settling Cancel item, and then the button, when a late write refuses", async () => {
     const now = nowMs();
     const party = await seatedWith(venueAt(now), "Small beer", "Small beer");
     const paid = await send(
@@ -202,7 +203,7 @@ describe("a kitchen send", () => {
     const before = settlingSnapshot();
     await venue.db
       .execute(sql`create trigger refuse_completed_submit before insert on service_commands
-      when new.kind = 'line.cancel-item' and exists (select 1 from sales where working_order_id = ${sql.raw(quoteLiteral(party.tabId))})
+      when new.kind = 'line.cancel-item'
       begin select raise(abort, 'completed submit probe'); end`);
     try {
       const answer = await send(at(now), venue.cookie, "POST", ask.path, ask.body);
@@ -213,6 +214,21 @@ describe("a kitchen send", () => {
       await venue.db.execute(sql`drop trigger refuse_completed_submit`);
     }
     expect((await send(at(now), venue.cookie, "POST", ask.path, ask.body)).status).toBe(200);
+    expect(allRecords()).toBe(before.records);
+
+    const cancelled = settlingSnapshot();
+    await venue.db
+      .execute(sql`create trigger refuse_completed_close before update of status on working_orders
+      when new.status = 'settled' and exists (select 1 from sales where working_order_id = ${sql.raw(quoteLiteral(party.tabId))})
+      begin select raise(abort, 'completed close probe'); end`);
+    try {
+      const refused = await pressClose(venueAt(now), venue.cookie, party.tabId);
+      expect(refused).toMatchObject({ status: 500, json: { code: "server.internal" } });
+      expect(settlingSnapshot()).toEqual(cancelled);
+    } finally {
+      await venue.db.execute(sql`drop trigger refuse_completed_close`);
+    }
+    expect((await pressClose(venueAt(now), venue.cookie, party.tabId)).status).toBe(200);
     expect(allRecords()).toBe(before.records + 1);
   });
 
@@ -231,8 +247,7 @@ describe("a kitchen send", () => {
 
 describe("a partial Cancel item", () => {
   async function setQuantity(app: Hono, billId: string, quantity: string) {
-    if (quantity === "1")
-      return cancelItemHttp(venue.db, app, venue.cookie, billId, 1, "1", { closeConfirmed: true });
+    if (quantity === "1") return cancelItemHttp(venue.db, app, venue.cookie, billId, 1, "1");
     const [row] = venue.db.all<{ revision: number }>(
       sql`select revision from working_orders where id = ${billId}`,
     );
@@ -245,7 +260,7 @@ describe("a partial Cancel item", () => {
   }
 
   /**
-   * A bill of two beers with one of them paid, so cutting the line to one completes it. Grouped, as
+   * A bill of two beers with one of them paid, so cutting the line to one leaves it exactly paid. Grouped, as
    * a bill written before portions holds it: the case cuts part of a line in place.
    */
   async function halfPaidBeers(now: number): Promise<string> {
@@ -268,8 +283,7 @@ describe("a partial Cancel item", () => {
 
     const answer = await setQuantity(at(now - INSIDE), billId, "1");
 
-    expect(answer.status).toBe(200);
-    expect(fiscalRecordCount(venue, billId)).toBe(1);
+    await expectClosedByButton(venueAt(now - INSIDE), venue.cookie, billId, answer);
   });
 });
 
@@ -314,7 +328,7 @@ describe("a held-order save", () => {
     return billId;
   }
 
-  /** Save the bill keeping one of its two beers, which completes it. */
+  /** Save the bill keeping one of its two beers, which leaves it exactly paid. */
   async function keepOneBeer(app: Hono, billId: string) {
     return send(app, venue.cookie, "PUT", `/api/working-orders/${billId}`, {
       dining: "eat_in",
@@ -334,9 +348,8 @@ describe("a held-order save", () => {
 
     const answer = await keepOneBeer(at(now - INSIDE), billId);
 
-    expect(answer.status).toBe(200);
     expect(dishLines(billId).map((line) => line.quantity)).toEqual([1000]);
-    expect(fiscalRecordCount(venue, billId)).toBe(1);
+    await expectClosedByButton(venueAt(now - INSIDE), venue.cookie, billId, answer);
   });
 });
 

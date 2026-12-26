@@ -39,8 +39,7 @@ riba deses límites. Se tocas **Cancela** cando se pide o PIN, volves ao paso an
 desconto. Por defecto, todo o persoal pode aplicar descontos dentro dos límites e os supervisores,
 responsables e administradores poden aprobalos.
 
-Cando un desconto deixa a conta en cero, Waitron pecha a conta e emite a factura inmediatamente.
-Entrega esa factura ao cliente.
+Se un desconto deixa a conta sen nada por pagar, a conta segue aberta ata que a [peches](table-service.md#close-paid-bill). Unha conta reaberta péchase soa.
 
 Se cambias os extras ou a variante dun prato cun importe descontado, escolle **Mantén**, **Cambia o
 importe** ou **Retira**. Con **Cambia o importe**, escribe o novo importe descontado no teclado e
@@ -216,8 +215,6 @@ Se non hai impresora asignada, **Pagado** indícao. Abre a ligazón da entrega p
 
 Antes de cobrar, podes escoller **Usa unha factura completa**. Despois de cobrar, abre o tícket
 desde **⋮** → **Factura completa** na conta pagada ou desde **Busca unha conta**.
-Se ao modificar a conta queda todo pagado, ábrese **Documento para o cliente**. Escolle
-**Tícket** ou **Factura completa** na parte superior da xanela.
 
 Se tes dúbidas de que se imprimise unha factura en A4, comproba a impresora que indica a xanela.
 Se aínda a precisas, preme **Volve imprimir**. Para enviala a outro sitio, escolle **Impresora de
@@ -715,7 +712,7 @@ respostas retírano da conta. **Retírao da conta** e **Aínda non se comezaron*
 no momento. Con **Xa iniciado, non se cobra** aparece **Por que?** e tes que indicar un motivo.
 Con **Xa iniciado, cóbrase** aparece **Por que? (opcional)**. Toca un motivo ou **Sen motivo**
 ao final da lista. Se o motivo precisa unha nota, verás **Engade unhas palabras**. Escríbeas e
-envíaas co botón. Con calquera outro motivo abonda cun toque para enviar a cancelación. Se a
+envíaas co botón. Con calquera outro motivo abonda cun toque para enviar a cancelación. Nunha conta reaberta, se a
 ficha se detén e amosa o total da conta antes e despois, toca o botón para enviar a cancelación.
 
 Para retirar o cobramento dun prato xa iniciado pode facer falta o PIN de alguén co permiso
@@ -1033,7 +1030,7 @@ pode mover, todos quedan onde estaban.
 
 Para cancelar varios pratos enviados, selecciónaos do mesmo xeito e toca **Cancela** co número de
 pratos. Escolle unha resposta para todos. Se precisas indicar un motivo ou o PIN dunha persoa
-responsable, introdúceo unha soa vez. Se ao cancelar se vai pechar a conta, compara os dous totais
+responsable, introdúceo unha soa vez. Se ao cancelar se vai pechar unha conta reaberta, compara os dous totais
 antes de confirmar. Se algún prato non se pode cancelar, todos quedan como estaban.
 
 Se marcas por erro un prato como servido nunha conta aberta, toca a súa fila e escolle
@@ -1461,6 +1458,7 @@ e cóbrase coma calquera outro.
 Se ao rematar o día de actividade queda aberta unha conta de mesa, emítese o tícket e sae pola
 [impresora de tíckets do departamento](printers.md#venue-printers). Se non se imprime, veralo en **Avisos** do panel de control. Imprímeo desde **Pedidos**.
 Cobra con **Cobra** ou rexistra a conta como impagada con **Pecha sen cobrar**. Ao rematar o día de actividade, un pedido de Mostrador pagado por completo tamén recibe o seu tícket.
+Tamén o recibe un pedido enviado á cociña que suma 0,00 €.
 Se o cliente quere un tícket ao pagar e xa se imprimiu, ábreo en **Busca unha conta** e
 escolle **Imprime de novo** para darlle unha copia marcada. Se hai pratos en espera, a conta segue aberta, agás se está pagada xusto polo seu importe. Nese caso recibe o tícket e eses pratos aparecen en **Avisos**. Envía os pratos que aínda queiras servir antes de que remate a xornada.
 Ao emitir o tícket ou liquidar a conta ao peche da xornada, Waitron cancela os pratos que quedan na cesta desa conta.
@@ -1634,7 +1632,7 @@ Se escolles outra mesa, os pratos pasan a unha conta nova alí e ti quedas nesta
 O botón da parte inferior indica cantos pratos vas mover e a onde. Prémeo para confirmar.
 Con **Conta nova** ábrese a conta nova nesta mesa. Cada prato conserva a súa quenda e o seu
 estado, tanto se xa o enviaches como se xa pediches que o preparen ou o serviches. Se os
-pagamentos coinciden co importe que queda na conta, a conta queda pagada e emítese a factura.
+pagamentos coinciden co importe que queda na conta, [péchaa](table-service.md#close-paid-bill). Unha conta reaberta péchase soa.
 
 Se escolliches unha factura completa e moves todos os pratos a unha conta que non está a nome
 do mesmo cliente, o punto de venda pregúntache a quen facturalos. Escolle o cliente ou **Non movas**.
@@ -2082,7 +2080,8 @@ Un responsable pode comprobar o cargo en **Comproba os pagamentos con tarxeta**,
 
 Nunha mesa dunha zona con **Cobra antes de enviar** activado, engade a rolda e escolle
 **Cobra e envía**. Se volves atrás desde Cobra, a rolda queda na conta. A cociña recibe os
-pratos cando se paga a conta. Se un comensal paga pratos concretos, a cociña só recibe eses pratos.
+pratos cando se paga a conta. Se non queda nada por pagar, recíbeos cando [pechas a conta](table-service.md#close-paid-bill).
+Se un comensal paga pratos concretos, a cociña só recibe eses pratos.
 
 ## Cobrar a conta enteira ou unha parte {#pay-window}
 
@@ -2403,9 +2402,12 @@ Se este dispositivo non ten ningunha impresora asignada para o documento, **Pech
 despois abre **Documento para o cliente**. Escolle aí outra impresora, ou
 **Envía por correo electrónico** cando se ofreza.
 
-Estes botóns non aparecen mentres a conta ten pratos sen enviar, agás nun mostrador que cobra antes de
-enviar. Tampouco aparecen mentres hai un pagamento con tarxeta ou unha devolución en curso, nunha conta
-reaberta nin nunha conta de 0,00 € que só ten unha propina.
+Estes botóns non aparecen mentres a conta ten pratos sen enviar, agás onde se cobra antes de enviar:
+nun mostrador que cobra antes, e nunha mesa dunha zona con **Cobra antes de enviar** activado, unha
+vez que premes **Cobra e envía**. Aí a cociña recibe os pratos cando pechas a conta, e os botóns
+dino: **Envía, pecha e imprime** e **Envía, pecha e envía por correo**. Tampouco aparecen mentres
+hai un pagamento con tarxeta ou unha devolución en curso, nunha conta reaberta nin nunha conta de
+0,00 € que só ten unha propina.
 
 ## Descontar o pagamento dunha reserva {#booking-payment}
 

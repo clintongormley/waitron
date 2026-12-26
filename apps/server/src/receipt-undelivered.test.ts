@@ -53,6 +53,7 @@ import {
 import { cancelItemHttp, seedGivenAwayLine } from "./testing/cancel-line.js";
 import { decodeTicket } from "./testing/decode-ticket.js";
 import { clockAt, deferredCloseKit } from "./testing/deferred-close-fixture.js";
+import { closeRequest, expectClosedByButton } from "./testing/exactly-paid-fixture.js";
 import {
   adminTillCookie,
   chooseFullInvoice,
@@ -173,6 +174,10 @@ async function comp(billId: string, lineNo: number) {
   return { body, answer };
 }
 
+/** The button's press after `change` left the bill with nothing to pay. */
+const pressed = (billId: string, change: Answer) =>
+  expectClosedByButton(venue, venue.cookie, billId, change);
+
 async function saleOf(billId: string) {
   const [sale] = await venue.db.select().from(sales).where(eq(sales.workingOrderId, billId));
   return sale;
@@ -259,18 +264,18 @@ const closings: Record<string, Closing> = {
   "cancelling a dish": {
     first: { cash: "12.00" },
     act: async ({ tabId }) =>
-      ok(
-        await cancelItemHttp(venue.db, venue.app, venue.cookie, tabId, 2, undefined, {
-          closeConfirmed: true,
-        }),
-      ),
+      pressed(tabId, await cancelItemHttp(venue.db, venue.app, venue.cookie, tabId, 2)),
   },
-  "a discount": { first: { cash: "12.00" }, act: ({ tabId }) => comp(tabId, 2) },
+  "a discount": {
+    first: { cash: "12.00" },
+    act: async ({ tabId }) => pressed(tabId, (await comp(tabId, 2)).answer),
+  },
   "saving the order with a dish fewer": {
     counter: true,
     first: { cash: "12.00" },
     act: async ({ tabId }) =>
-      ok(
+      pressed(
+        tabId,
         await send(venue.app, venue.cookie, "PUT", `/api/working-orders/${tabId}`, {
           dining: "eat_in",
           lines: [
@@ -294,7 +299,7 @@ const closings: Record<string, Closing> = {
         toBillId: null,
         expectedPartyRevision: await partyRevisionOf(venue, tabId),
       });
-      ok(await post(path, body));
+      await pressed(tabId, await post(path, body));
     },
   },
   "paying for the other dish on its own bill": {
@@ -541,10 +546,14 @@ describe("a bill that closes", () => {
     const { tabId } = await seatedWith(venue, "House salad", "Tarta");
     await payPart(venue, tabId, { cash: "12.00" });
     const { body, answer } = await comp(tabId, 2);
+    const press = closeRequest({ expectedEdit: await editOf(tabId) });
+    const closed = ok(await post(`/api/working-orders/${tabId}/payments`, press));
 
     const again = ok(await post(`/api/working-orders/${tabId}/adjustments`, body));
+    const pressedAgain = ok(await post(`/api/working-orders/${tabId}/payments`, press));
 
     expect(again.json).toEqual(answer.json);
+    expect(pressedAgain.json.invoice).toEqual(closed.json.invoice);
     const sale = await saleOf(tabId);
     expect(await deliveriesOf(sale!.id)).toEqual([notDelivered()]);
     expect(await receiptsOf(sale!.id)).toEqual([]);

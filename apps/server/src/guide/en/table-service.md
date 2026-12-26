@@ -35,7 +35,7 @@ them to enter it. They can also apply their own discounts past those limits. **C
 step returns to the step before, and no discount is applied. By default, all staff can apply discounts within the limits, and
 supervisors, managers and administrators can approve them.
 
-When a discount brings the bill to zero, Waitron closes the bill and issues the invoice straight away. Give the guest that invoice.
+When a discount leaves nothing to pay, the bill stays open until you [close it](table-service.md#close-paid-bill). A reopened bill closes by itself.
 
 If you change the extras or variant of a dish with an amount off, choose **Keep**, **Change amount**
 or **Remove**. With **Change amount**, type the new amount off on the keypad and tap **Confirm**.
@@ -190,8 +190,7 @@ If the delivery status is a link, tap it to check delivery, try again, choose an
 For a copy of a printed receipt, open it in **Find a bill** and choose **Print again**.
 If another bill still needs payment, press **Pay** with that bill’s name, or go back to the table.
 Choose **Full invoice instead** before paying. After payment, open the receipt from the paid bill’s **⋮** → **Full invoice**
-or from **Find a bill**. If an edit settles a bill, its **Customer document** window opens. Choose **Receipt**
-or **Full invoice** at the top of the window.
+or from **Find a bill**.
 
 If no printer is assigned, **Paid** says so. Open the delivery link to email the receipt if available. If the receipt goes neither way, the dashboard lists it under **Alerts**.
 
@@ -640,7 +639,7 @@ take it off the bill. **Take it off the
 bill** and **Not started yet** send the cancel straight away. **Started, don't charge** asks **Why?**
 and needs a reason. **Started, still charge** asks **Why? (optional)**: tap a reason, or **No
 reason** at the end of the list. A reason that needs a note asks you to **Add a few words** and send
-them with the button. Any other reason sends the cancel with one tap. If the sheet stops instead
+them with the button. Any other reason sends the cancel with one tap. On a reopened bill, if the sheet stops instead
 and shows the bill's total before and after, tap the button to send the cancel. Removing a started
 dish's charge may need the PIN of someone with **Approve discounts**. The sheet then asks **Who
 approves** and their PIN. **Cancel** there returns to the step before, and nothing is cancelled.
@@ -930,7 +929,7 @@ should make the dishes. If any dish can’t move, they all stay where they are.
 
 To cancel several sent dishes, select them the same way and tap **Cancel** with the number
 of dishes. Choose one answer for all of them. If a reason or a manager’s PIN is needed,
-enter it once. If cancelling would close the bill, compare the two totals before you confirm.
+enter it once. If cancelling would close a reopened bill, compare the two totals before you confirm.
 If any dish can’t be cancelled, all the dishes stay as they were.
 
 If you mark a dish served by mistake on an open bill, tap its row and choose
@@ -1340,6 +1339,7 @@ and is paid there like any other.
 At day end, Waitron normally issues a receipt for each open table bill and prints it on the
 [department's receipt printer](printers.md#venue-printers). If it does not print, **Alerts** on the dashboard lists it: print it from **Orders** there. Take its
 payment with **Pay**, or record it unpaid with **Close without paying**. At day end, a Counter order that is paid in full also gets its receipt.
+So does one you sent to the kitchen that comes to €0.00.
 If the guest wants a receipt when they pay and it has already printed, open it in **Find a bill** and
 choose **Print again** for a marked copy. A bill with held dishes stays open unless it is paid exactly. Then it gets its receipt, and **Alerts** lists those dishes. Send any dishes you still want before day end.
 When Waitron issues or settles the bill at day end, it cancels any dishes left in its basket.
@@ -1507,7 +1507,7 @@ If you choose another table, the dishes go onto a new bill there and you stay at
 button at the bottom tells you how many dishes will move and where they will go. Press it to confirm.
 **New bill** opens the new bill at this table.
 Each dish keeps its course and stays sent, fired or served as it was. When the payments match what
-is left, the bill is paid in full and its invoice is issued.
+is left, [close the bill](table-service.md#close-paid-bill). A reopened bill closes by itself.
 
 If a bill is set for a full invoice and you move every dish to a bill that does not name the same
 customer, the till asks first: choose the customer the dishes are invoiced to, or **Do not move**.
@@ -1929,7 +1929,8 @@ can check the charge in **Check card payments** under **Sales and tax** in the d
 
 For a table in a zone with **Pay before sending** on, add the round and choose **Pay and send**.
 The round stays on the bill if you go back from Pay. The kitchen gets the dishes when the bill is
-paid. If a guest pays for specific items, the kitchen gets just those dishes.
+paid. If nothing is left to pay, the kitchen gets them when you [close the bill](table-service.md#close-paid-bill).
+If a guest pays for specific items, the kitchen gets just those dishes.
 
 ## Take a whole or part payment {#pay-window}
 
@@ -2204,9 +2205,11 @@ dashboard.
 If this device has no printer assigned for the document, **Close and print** closes the bill and then opens
 **Customer document**. Choose another printer there, or **Send by email** when it is offered.
 
-You do not see these buttons while the bill has unsent dishes, except at a Counter that takes payment
-before sending. Nor do you see them while a card payment or refund is under way, on a reopened bill, or
-on a €0.00 bill that holds only a tip.
+You do not see these buttons while the bill has unsent dishes, except where payment comes before
+sending: at such a Counter, and at a table in a zone with **Pay before sending** on, once you have
+pressed **Pay and send**. There the kitchen gets the dishes when you close the bill, and the buttons
+say so: **Send, close and print** and **Send, close and email**. Nor do you see them while a card
+payment or refund is under way, on a reopened bill, or on a €0.00 bill that holds only a tip.
 
 ## Take off a booking's payment {#booking-payment}
 

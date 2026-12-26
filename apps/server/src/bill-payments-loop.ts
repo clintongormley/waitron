@@ -1,8 +1,7 @@
-import { clockUnusableAt } from "./clock-unusable.js";
 import { IssuanceRefusal, withIssuanceTransaction } from "@waitron/core";
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { requireEconomicWrite } from "./trading-admission.js";
-import { billPayments, sales, withTransaction, workingOrders } from "@waitron/db";
+import { billPayments, withTransaction, workingOrders } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { recordIncidentOnce } from "@waitron/core";
 import { codeOf } from "@waitron/server-kit";
@@ -17,14 +16,7 @@ import { payments, type PolledPaymentProvider, findPaymentByBillPayment } from "
 import { AppError, jobOrigin } from "@waitron/shared";
 import { billPaymentIsLive } from "./bill-reader-payment.js";
 import { clockUnconfirmedRefusal } from "./bill-payment-failures.js";
-import { paymentStaffId, storedDeviceOrigin } from "./request-config.js";
-import { sentCounterOrderWithoutReceipt } from "./sent-order-open.js";
-import {
-  completeBillPayment,
-  failBillPayment,
-  issueHeldBill,
-  issueWhenFullyPaid,
-} from "./bill-payment-settlement.js";
+import { completeBillPayment, failBillPayment } from "./bill-payment-settlement.js";
 import type { BillPaymentDeps } from "./bill-payment-types.js";
 import type { TradingContext } from "./trading-context.js";
 import type { TillSaleResult } from "./till-sale.js";
@@ -35,7 +27,6 @@ export interface BillPaymentsLoopDeps extends BillPaymentDeps {
   /** The box's till configuration; an invoice is recorded on the bill payment's node. */
   cfg: TradingContext;
   onlineProvider?: () => Promise<PolledPaymentProvider>;
-  counterReceipts?: { due: boolean };
   /** True while the start clock gate holds. */
   clockUnconfirmed?: () => boolean;
 }
@@ -218,94 +209,6 @@ export async function settlePendingBillPayments(
           pass.errors.push({ billPaymentId: id, error: String(alertError) });
         });
       }
-    }
-  }
-  const stopped = () => deps.clockUnconfirmed?.() === true || stopSignal?.aborted === true;
-  const recovery = passKind === "online" ? undefined : deps.counterReceipts;
-  if (recovery?.due && !stopped() && !clockUnusableAt(deps.backend, deps.clock.now())) {
-    // Consume this wake before awaiting so a new clock release during the scan stays due.
-    recovery.due = false;
-    try {
-      // A round can finish during a clock hold, after the last payment has already been received.
-      const candidates = await withTransaction(deps.db, (tx) =>
-        tx
-          .select({
-            id: billPayments.id,
-            billId: workingOrders.id,
-            requestedBy: billPayments.requestedBy,
-            source: billPayments.source,
-            deviceId: billPayments.deviceId,
-          })
-          .from(workingOrders)
-          .innerJoin(billPayments, eq(billPayments.workingOrderId, workingOrders.id))
-          .leftJoin(sales, eq(sales.workingOrderId, workingOrders.id))
-          .where(
-            and(
-              isNull(sales.id),
-              eq(workingOrders.status, "placed"),
-              isNull(workingOrders.partyId),
-              eq(billPayments.state, "received"),
-            ),
-          )
-          .orderBy(desc(billPayments.receivedAt), sql`${billPayments}.rowid desc`),
-      );
-      const checked = new Set<string>();
-      for (const payment of candidates) {
-        if (stopped()) {
-          recovery.due = true;
-          break;
-        }
-        const { billId } = payment;
-        if (checked.has(billId)) continue;
-        checked.add(billId);
-        try {
-          await withIssuanceTransaction(
-            deps.db,
-            async (tx) => {
-              if (stopped()) {
-                recovery.due = true;
-                return;
-              }
-              const [order] = await tx
-                .select({ status: workingOrders.status, partyId: workingOrders.partyId })
-                .from(workingOrders)
-                .where(eq(workingOrders.id, billId));
-              if (order && (await sentCounterOrderWithoutReceipt(tx, billId, order))) {
-                if (payment.source === "customer") {
-                  await issueWhenFullyPaid(
-                    tx,
-                    deps,
-                    {
-                      ...deps.cfg,
-                      origin: { source: "customer", deviceId: null },
-                      customerPayment: null,
-                    },
-                    billId,
-                    undefined,
-                    { datedByLatestAcceptance: true, unattended: true },
-                  );
-                  return;
-                }
-                await issueHeldBill(
-                  tx,
-                  deps,
-                  { ...deps.cfg, origin: storedDeviceOrigin(payment) },
-                  billId,
-                  paymentStaffId(payment),
-                );
-              }
-            },
-            deps.log,
-          );
-        } catch (error) {
-          recovery.due = true;
-          if (clockUnconfirmedRefusal(error)) break;
-          pass.errors.push({ billPaymentId: payment.id, error: String(error) });
-        }
-      }
-    } catch (error) {
-      recovery.due = true;
-      throw error;
     }
   }
   return pass;

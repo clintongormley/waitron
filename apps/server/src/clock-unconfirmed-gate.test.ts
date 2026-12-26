@@ -68,6 +68,11 @@ import {
   refundableCancel,
   seedGivenAwayLine,
 } from "./testing/cancel-line.js";
+import {
+  expectClosedByButton,
+  expectStillOpen,
+  pressClose,
+} from "./testing/exactly-paid-fixture.js";
 import { heldRow } from "./testing/held-row.js";
 import { issueOrderInvoice, printOrderForTest } from "./testing/issue-order.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
@@ -316,6 +321,11 @@ interface MoneyRoute {
   grows: Counted[];
 }
 
+/** A change that leaves `billId` with nothing to pay. */
+interface SettlingEdit extends MoneyRoute {
+  billId: string;
+}
+
 const as = (app: Hono, method: string, path: string, body?: unknown) =>
   send(app, venue.cookie, method, path, body);
 
@@ -480,14 +490,13 @@ async function halfPaidBeers(billId: string) {
   return billId;
 }
 
-async function settlingCancelItem(billId: string, approver = false): Promise<MoneyRoute> {
+async function settlingCancelItem(billId: string, approver = false): Promise<SettlingEdit> {
   const reasonId = await inTx(venue, cancelReasonId);
   const { path, body } = await cancelItemRequest(venue.db, billId, 1, "1", {
     reasonId,
-    closeConfirmed: true,
     ...(approver ? { approver: OVERRIDE() } : {}),
   });
-  return { send: (app) => as(app, "POST", path, body), grows: ["sales", "records"] };
+  return { billId, send: (app) => as(app, "POST", path, body), grows: ["sales", "records"] };
 }
 
 // Each row builds its own order, bill or sale, so rows never share one.
@@ -805,6 +814,9 @@ const moneyRoutes: Record<string, () => Promise<MoneyRoute>> = {
       grows: ["records"],
     };
   },
+};
+
+const settlingEdits: Record<string, () => Promise<SettlingEdit>> = {
   "an adjustment that settles a part-paid bill": async () => {
     const billId = await halfPaidParty(false);
     const reasonId = await inTx(
@@ -819,6 +831,7 @@ const moneyRoutes: Record<string, () => Promise<MoneyRoute>> = {
       amount: "3.00",
     };
     return {
+      billId,
       send: (app) => as(app, "POST", `/api/working-orders/${billId}/adjustments`, body),
       grows: ["adjustments", "sales", "records"],
     };
@@ -845,13 +858,14 @@ const moneyRoutes: Record<string, () => Promise<MoneyRoute>> = {
       ),
     };
     return {
+      billId,
       send: (app) => as(app, "PUT", `/api/working-orders/${billId}`, body),
       grows: ["sales", "records"],
     };
   },
 };
 
-it("an automatic save can add dishes but only a deliberate save can settle a bill", async () => {
+it("an automatic save and a deliberate one both leave a bill they settle to the button", async () => {
   const id = await halfPaidBeers(await tabWith(venue, threeEuroDish()));
   const save = async (quantity: string, automatic = false) => {
     const dishes = venue.db.all<{ id: string }>(sql`
@@ -874,18 +888,17 @@ it("an automatic save can add dishes but only a deliberate save can settle a bil
   expect(revisionOf(id)).toBeGreaterThan(initial);
   const savedRevision = revisionOf(id);
   const before = moneyState();
-  expect(await save("1", true)).toMatchObject({
-    status: 409,
-    json: { code: "working_order.automatic_settlement" },
-  });
-  expect(revisionOf(id)).toBe(savedRevision);
-  expect(moneyState()).toEqual(before);
-  expect((await save("1")).status).toBe(200);
-  expect(moneyState()).toMatchObject({ sales: before.sales + 1, records: before.records + 1 });
+  await expectStillOpen(venue, id, await save("1", true));
+  expect(revisionOf(id)).toBeGreaterThan(savedRevision);
+  const { sales, records, tenders, billPayments } = before;
+  expect(moneyState()).toMatchObject({ sales, records, tenders, billPayments });
+  expect((await save("3")).status).toBe(200);
+  await expectClosedByButton(venue, venue.cookie, id, await save("1"));
+  expect(moneyState()).toMatchObject({ sales: sales + 1, records: records + 1 });
 });
 
 describe("the till's money routes behind the start clock gate", () => {
-  it("refuses only the comp that closes a bill until time is confirmed, then files it once", async () => {
+  it("takes a comp but refuses the button that closes the bill until time is confirmed, then files it once", async () => {
     const closes = await tabWith(venue, threeEuroDish());
     const staysOpen = await tabWith(venue, threeEuroDish(), "Tarta");
     const reasonId = await inTx(venue, (tx) => reasonIdOf(tx, GIVE_AWAY_REASON));
@@ -903,8 +916,11 @@ describe("the till's money routes behind the start clock gate", () => {
       const body = { ...(await cancelBody(venue.db, id, 1)), reasonId, action: "comp" };
       return () => as(app, "POST", `/api/working-orders/${id}/adjustments`, body);
     };
-    const close = await comp(closes);
+    const free = await comp(closes);
     const reduce = await comp(staysOpen);
+    await expectStillOpen(venue, closes, await free());
+    const submissionId = randomUUID();
+    const close = () => pressClose({ db: venue.db, app }, venue.cookie, closes, { submissionId });
     const before = moneyState();
 
     expect(await close()).toMatchObject({ status: 409, json: { code: "clock.unconfirmed" } });
@@ -959,6 +975,45 @@ describe("the till's money routes behind the start clock gate", () => {
       const after = moneyState();
       for (const counted of route.grows)
         expect(after[counted], counted).toBeGreaterThan(before[counted]);
+    },
+  );
+
+  it.each(Object.keys(settlingEdits))(
+    "%s: goes through while the start waits, filing nothing, and the button is refused until the time is confirmed",
+    async (name) => {
+      const edit = await settlingEdits[name]!();
+      const state = startClockState();
+      const holds = startClockGateHolds(
+        state,
+        () => true,
+        () => false,
+      );
+      const app = venue.appWith({
+        backend: gateSeatOnStartClock(venue.backend, holds),
+        clockUnconfirmed: holds,
+      });
+      const press = () => pressClose({ db: venue.db, app }, venue.cookie, edit.billId);
+      const { records, sales, tenders, billPayments, drawerJobs } = moneyState();
+
+      await expectStillOpen(venue, edit.billId, await edit.send(app));
+
+      const before = moneyState();
+      expect(before).toMatchObject({ records, sales, tenders, billPayments, drawerJobs });
+
+      const refused = await press();
+
+      expect(refused.status).toBe(409);
+      expect(refused.json).toEqual({ code: "clock.unconfirmed", params: {} });
+      expect(moneyState()).toEqual(before);
+
+      state.confirm("by_person", {});
+      const closed = await press();
+
+      expect(closed.status, JSON.stringify(closed.json)).toBe(200);
+      const after = moneyState();
+      for (const counted of edit.grows)
+        expect(after[counted], counted).toBeGreaterThan(before[counted]);
+      expect(fiscalRecordCount(venue, edit.billId)).toBe(1);
     },
   );
 });

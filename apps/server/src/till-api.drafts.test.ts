@@ -40,6 +40,7 @@ import {
   withTablePayFirst,
 } from "./testing/bill-venue.js";
 import { SESSION_COOKIE } from "./till-session.js";
+import { expectClosedByButton } from "./testing/exactly-paid-fixture.js";
 import "./errors.js";
 import { splitBill } from "./testing/bill-action-fixture.js";
 import { withoutRefundNeeds } from "./testing/refund-advice.js";
@@ -1606,7 +1607,7 @@ describe("a line's answers of the wrong shape", () => {
 
 describe("source-backed draft HTTP boundary", () => {
   it.each(["save", "submit"] as const)(
-    "returns the invoice when a draft %s settles the bill",
+    "leaves the bill a draft %s pays off open, for the button to close once",
     async (operation) => {
       const party = await seated();
       if (operation === "save") {
@@ -1640,8 +1641,8 @@ describe("source-backed draft HTTP boundary", () => {
           ? { billId: party.tabId, draftId: draft.id, revision: draft.revision, lines: [] }
           : await submitBody(party.partyId, draft);
       const answer = await anna(method, path, body);
-      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-      expect(answer.json).toMatchObject({ invoice: { total: "3.00", invoiceType: "F2" } });
+      const closed = await expectClosedByButton(venue, venue.cookie, party.tabId, answer);
+      expect(closed.json).toMatchObject({ invoice: { total: "3.00", invoiceType: "F2" } });
       if (operation === "submit") {
         const before = await snapshot();
         const records = fiscalRecordCount(venue);

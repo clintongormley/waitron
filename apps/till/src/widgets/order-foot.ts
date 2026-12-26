@@ -4,7 +4,8 @@ import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import { decimal, formatMoney } from "@waitron/shared";
 import type { BillBalance } from "../api/payments-api.js";
 import { eventElement } from "../event-element.js";
-import { currentLocale, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
+import { billLabelInText } from "../state/bill-state.js";
 import type { CloseWay, PaidBillClose } from "../state/close-paid-bill.js";
 import { renderPayInvoiceLine, type PayInvoice } from "./pay-invoice-line.js";
 import { refusalPartStyles } from "./refusal-box.js";
@@ -45,16 +46,23 @@ export interface OrderFoot {
 
 type ClosingFoot = ReturnType<PaidBillClose["buttons"]> & {
   readonly invoice?: ClosingInvoice | null;
+  readonly sends?: boolean | undefined;
   /** True while the screen's own checks run: the invoice's choices then ignore a press. */
   checking?(): boolean;
   onPress(way: CloseWay): void;
 };
 
-export const CLOSE_WORDS = {
+const CLOSE_WORDS = {
   print: "close_paid.print",
   email: "close_paid.email",
   close: "deferred_close.close",
 } as const;
+
+export function closeWords(way: CloseWay, alsoSends = false): string {
+  if (alsoSends && way === "close") return t("close_paid.sends_only");
+  const words = t(CLOSE_WORDS[way]);
+  return alsoSends ? fill(t("close_paid.sends"), { close: billLabelInText(words) }) : words;
+}
 
 /** The full invoice an order closes as, and what its line's choices do. */
 interface ClosingInvoice extends PayInvoice {
@@ -263,7 +271,7 @@ function closingButtons(closes: ClosingFoot, busy: boolean): TemplateResult {
         variant=${n === 0 ? "primary" : "secondary"}
         .disabled=${off}
         @click=${() => !off && closes.onPress(way)}
-        >${t(CLOSE_WORDS[way])}</wt-button
+        >${closeWords(way, closes.sends)}</wt-button
       >`,
   )}`;
 }

@@ -21,6 +21,7 @@ import {
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { readOrderRevision } from "./working-order-context.js";
 import { updateHeldOrder } from "./working-order-held-write.js";
+import { expectClosedByButton } from "./testing/exactly-paid-fixture.js";
 import "./errors.js";
 
 // The comp window's Free on a dish, held on the bill under the dish as a row of its own until the
@@ -244,13 +245,12 @@ describe("Free on a dish, held on the bill (spec 6.2, 7.3)", () => {
     expect(await shown(billId)).toBe("11.99");
   });
 
-  it("issues the invoice at once when Free brings the bill to zero, the Burger written at 0.00 and nothing left held (D14)", async () => {
+  it("leaves the bill open when Free brings it to zero, then the button issues the invoice, the Burger written at 0.00 and nothing left held (D14)", async () => {
     const { billId, dishId } = await billOf([{ name: "Burger" }]);
 
     const given = await give(billId, { ...free, lineId: dishId });
 
-    expect(given.status, JSON.stringify(given.json)).toBe(200);
-    expect(given.json).toMatchObject({ invoice: expect.anything() });
+    await expectClosedByButton(venue, venue.cookie.staff, billId, given);
     expect(await salesOf(venue, billId)).toEqual([{ total: 0 }]);
     expect(await held(billId)).toEqual([]);
     expect(await prices(billId)).toEqual([["Burger", "1.000", "0.00", "0.00"]]);

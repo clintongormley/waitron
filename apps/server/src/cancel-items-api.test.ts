@@ -1,3 +1,4 @@
+import { expectClosedByButton, expectStillOpen } from "./testing/exactly-paid-fixture.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
@@ -423,35 +424,27 @@ describe("cancelling several sent dishes of one bill", () => {
   });
 });
 
-describe("a request that would close the bill", () => {
-  it("asks with the totals before and after every dish, then issues one invoice and replays", async () => {
+describe("a request that leaves the bill paid in full", () => {
+  it("leaves the bill open without asking, then the button issues one invoice, and replays", async () => {
     const bill = await sent(["Pizza", "Burger", "Water"]);
     await contribute(bill.billId, "2.00");
     const request = await ask(bill.billId, bill.ids.slice(0, 2));
     const before = await everything();
-    const asked = await post(request);
-    expect(asked).toEqual({
-      status: 409,
-      json: {
-        code: "bill.cancel_would_close",
-        params: { workingOrderId: bill.billId, billTotal: { before: "23.00", after: "2.00" } },
-      },
-    });
-    expect(await everything()).toEqual(before);
+    const cancelled = await post(request);
+    await expectStillOpen(venue, bill.billId, cancelled);
+    expect(cancelled.json).toMatchObject((await stateOf(bill)).revisions);
 
-    const confirmed = { ...request, body: { ...request.body, closeConfirmed: true } };
-    const closed = await post(confirmed);
-    expect(closed.status, JSON.stringify(closed.json)).toBe(200);
+    const closed = await expectClosedByButton(venue, venue.cookie.staff, bill.billId, cancelled);
     expect(closed.json).toHaveProperty("invoice.total", "2.00");
     const after = await stateOf(bill);
     expect(after.status).toBe("settled");
     expect(after.sales).toMatchObject([{ total: 200 }]);
-    expect(closed.json).toMatchObject(after.revisions);
     const now = await everything();
     expect(now.records).toBe(before.records + 1);
 
-    expect(await post(confirmed)).toEqual(closed);
-    expect(await post(request)).toEqual(closed);
+    const confirmed = { ...request, body: { ...request.body, closeConfirmed: true } };
+    expect(await post(confirmed)).toEqual(cancelled);
+    expect(await post(request)).toEqual(cancelled);
     expect(await everything()).toEqual(now);
   });
 
@@ -507,14 +500,13 @@ describe("a request that would close the bill", () => {
       await inTx(venue, (tx) => storePrepayMadeHere(tx, bill.billId, [water!]));
       await contribute(bill.billId, "2.00");
       const request = await ask(bill.billId, [pizza!, burger!], {
-        closeConfirmed: true,
         reasonId: venue.reasonId.houseVoid,
         approver: manager(),
       });
       const first = await post(request);
-      expect(first.status, JSON.stringify(first.json)).toBe(200);
+      const closed = await expectClosedByButton(venue, venue.cookie.staff, bill.billId, first);
+      expect(closed.json).toMatchObject({ invoice: { total: "2.00" } });
       expect(first.json).toMatchObject({
-        invoice: { total: "2.00" },
         madeHere: [{ lineId: water, quantity: "1.000", name: "Water" }],
       });
       const before = await everything();

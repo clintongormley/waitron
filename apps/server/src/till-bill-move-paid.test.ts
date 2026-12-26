@@ -15,6 +15,7 @@ import {
   type BillVenue,
 } from "./testing/bill-venue.js";
 import { useDepartmentPrinters } from "./testing/venue-printing.js";
+import { expectClosedByButton, expectStillOpen } from "./testing/exactly-paid-fixture.js";
 import "./errors.js";
 
 let venue: BillVenue;
@@ -28,7 +29,7 @@ useVenueDb({
 });
 
 it.each(["merge", "move-dishes", "both"])(
-  "issues once when %s exactly covers the receiving bill",
+  "leaves the bills open when %s exactly covers the receiving bill, for the button to close once",
   async (action) => {
     const both = action === "both";
     await useDepartmentPrinters(venue);
@@ -78,11 +79,13 @@ it.each(["merge", "move-dishes", "both"])(
     for (let attempt = 0; attempt < 2; attempt++) {
       const answer = await act();
       if (attempt === 0) {
-        expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-        if (both) expect(answer.json.invoice).toMatchObject({ total: "20.00" });
-        expect(answer.json[action === "merge" ? "invoice" : "destinationInvoice"]).toMatchObject({
-          total: "30.00",
-        });
+        await expectStillOpen(venue, tabId, answer);
+        if (both) {
+          const closed = await expectClosedByButton(venue, cookie, other, answer);
+          expect(closed.json.invoice).toMatchObject({ total: "20.00" });
+        }
+        const closed = await expectClosedByButton(venue, cookie, tabId, answer);
+        expect(closed.json.invoice).toMatchObject({ total: "30.00" });
       } else expect(answer.json.code).toBe("party.out_of_date");
       expect(await statusOf(venue, tabId)).toBe("settled");
       expect(fiscalRecordCount(venue, tabId)).toBe(1);

@@ -43,6 +43,7 @@ export class CounterPaidBill {
   readonly #paid: PaidBillClose;
   readonly #balance: CounterBillBalanceRead;
   #row?: { id: string; visit: number; revision: number };
+  mayBeFull = false;
 
   constructor(private readonly app: TillApp["viewOptions"]) {
     const { bill, placement } = app;
@@ -147,7 +148,7 @@ export class CounterPaidBill {
     const sent = stage === "collect";
     if (
       store.lineCount === 0 ||
-      (sent ? unsent || !screen.paymentWindow : screen.orderFlow !== "prepay") ||
+      (sent ? unsent || !screen.paymentWindow : unsent && screen.orderFlow !== "prepay") ||
       !(bill.permissions.includes("payment.take") || bill.capabilities.includes("take-orders")) ||
       screen.payHeld ||
       screen.paymentUnconfirmed ||
@@ -160,16 +161,15 @@ export class CounterPaidBill {
     if (!isZero(known || !sent || !balance ? due : balance.outstanding)) return undefined;
     if (balance && (!mayClose(balance, total) || (!store.dirty && overpaidOf(balance) !== null)))
       return undefined;
-    // Free dishes not sent, outside a set menu, close with a receipt: the box takes no full invoice.
     const { hasSetMenus } = counterSetMenuPrices(screen.setMenuBill, store);
-    const mayBeFull = sent || !isZero(total) || hasSetMenus;
-    const held = mayBeFull ? counterHeldInvoice(store.id, app.payInvoiceFacts()) : null;
+    this.mayBeFull = !unsent || !isZero(total) || hasSetMenus;
+    const held = this.mayBeFull ? counterHeldInvoice(store.id, app.payInvoiceFacts()) : null;
     const paid = balance === undefined ? null : { payments: balance?.payments ?? [], total };
     const choices = {
       onChange: (line?: HTMLElement) => app.invoiceRecipient().chooseCounter(line),
       onReceipt: () => void this.#receiptInstead(store.id),
     };
-    const closes = this.#paid.closes(store.id, paid, choices, held);
+    const closes = this.#paid.closes(store.id, paid, unsent, choices, held);
     const choice = app.placement.invoiceChoice();
     return {
       ...closes,

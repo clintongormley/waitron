@@ -1,3 +1,4 @@
+import { expectClosedByButton } from "./testing/exactly-paid-fixture.js";
 import { recordOrderCancelled } from "./working-order-counter.js";
 import { partyAllergyGuests, allergyLineTicks } from "@waitron/db/schema/venue-service.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
@@ -752,58 +753,57 @@ describe("splitting a saved outbox to a new bill", () => {
     expect(await frozen()).toEqual(before);
   });
 
-  it.each([false, true])("issues once for a paid source (away %s)", async (anotherTable) => {
-    const p = await setup();
-    // Grouped, as an order stored before portions.
-    const { snapshot } = await withSentFood(p, true, [], "grouped");
-    await venue.db.insert(billPayments).values({
-      workingOrderId: p.billId,
-      submissionId: randomUUID(),
-      fingerprint: "fixture",
-      kind: "contribution",
-      method: "cash",
-      applied: 300,
-      tendered: 300,
-      state: "received",
-      requestedBy: venue.operatorId,
-      source: "device",
-      deviceId: venue.deviceId,
-      receivedAt: new Date().toISOString(),
-    });
-    const before = await venue.db.select().from(sales);
-    const body = {
-      ...p.body,
-      ...(anotherTable
-        ? {
-            toTableId: (
-              await inTx(venue, (tx) =>
-                createTable(tx, { label: randomUUID(), zoneId: venue.zoneId }),
-              )
-            ).id,
-            otherPartyId: null,
-            expectedEdits: [],
-          }
-        : {}),
-      expectedPartyRevision: snapshot.revision,
-      expectedEdit: snapshot.edit,
-      lineIds: snapshot.draft!.lines.map((line) => line.id),
-    };
-    const result = await send(venue.app, venue.cookie, "POST", p.path, body);
-    expect(result.status).toBe(200);
-    const [original] = await venue.db
-      .select()
-      .from(workingOrders)
-      .where(eq(workingOrders.id, p.billId));
-    expect(original!.status).toBe("settled");
-    const after = await venue.db.select().from(sales);
-    expect(after).toHaveLength(before.length + 1);
-    expect(result.json).toMatchObject({
-      source: { invoice: { invoiceNumber: expect.any(String), total: "3.00" } },
-    });
-    const frozenAfter = await frozen();
-    expect(await send(venue.app, venue.cookie, "POST", p.path, body)).toEqual(result);
-    expect(await frozen()).toEqual(frozenAfter);
-  });
+  it.each([false, true])(
+    "leaves a paid source open, for the button to close once (away %s)",
+    async (anotherTable) => {
+      const p = await setup();
+      // Grouped, as an order stored before portions.
+      const { snapshot } = await withSentFood(p, true, [], "grouped");
+      await venue.db.insert(billPayments).values({
+        workingOrderId: p.billId,
+        submissionId: randomUUID(),
+        fingerprint: "fixture",
+        kind: "contribution",
+        method: "cash",
+        applied: 300,
+        tendered: 300,
+        state: "received",
+        requestedBy: venue.operatorId,
+        source: "device",
+        deviceId: venue.deviceId,
+        receivedAt: new Date().toISOString(),
+      });
+      const before = await venue.db.select().from(sales);
+      const body = {
+        ...p.body,
+        ...(anotherTable
+          ? {
+              toTableId: (
+                await inTx(venue, (tx) =>
+                  createTable(tx, { label: randomUUID(), zoneId: venue.zoneId }),
+                )
+              ).id,
+              otherPartyId: null,
+              expectedEdits: [],
+            }
+          : {}),
+        expectedPartyRevision: snapshot.revision,
+        expectedEdit: snapshot.edit,
+        lineIds: snapshot.draft!.lines.map((line) => line.id),
+      };
+      const result = await send(venue.app, venue.cookie, "POST", p.path, body);
+      expect(await venue.db.select().from(sales)).toEqual(before);
+      const closed = await expectClosedByButton(venue, venue.cookie, p.billId, result);
+      const after = await venue.db.select().from(sales);
+      expect(after).toHaveLength(before.length + 1);
+      expect(closed.json).toMatchObject({
+        invoice: { invoiceNumber: expect.any(String), total: "3.00" },
+      });
+      const frozenAfter = await frozen();
+      expect(await send(venue.app, venue.cookie, "POST", p.path, body)).toEqual(result);
+      expect(await frozen()).toEqual(frozenAfter);
+    },
+  );
 
   it("leaves an unrelated bill's different editor and unsent rows unchanged", async () => {
     const p = await setup();

@@ -1,3 +1,8 @@
+import {
+  expectClosedByButton,
+  expectStillOpen,
+  pressClose,
+} from "./testing/exactly-paid-fixture.js";
 import { setMadeHere } from "./testing/made-here-fixture.js";
 import { ensureFixtureJobRole, seedDeviceProfiles } from "@waitron/db/testing/seed.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -1158,7 +1163,7 @@ describe("the public cancellation read and command", () => {
   });
 
   it.each([false, true])(
-    "files and replays a settling cancellation (started=%s)",
+    "leaves a bill open that a cancellation pays off, for the button to file, and replays (started=%s)",
     async (started) => {
       const p = started ? await startedFixture() : await fixture();
       const paid = await send(
@@ -1178,13 +1183,12 @@ describe("the public cancellation read and command", () => {
       );
       expect(paid.status, JSON.stringify(paid.json)).toBe(200);
       const body = await bodyFor(p, {
-        closeConfirmed: true,
         ...(started ? { approver: { personId: venue.managerId, pin: PINS.manager } } : {}),
       });
       const before = await frozen();
       const answer = await post(p, body);
-      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-      expect(answer.json).toHaveProperty("invoice.total", "2.00");
+      const closed = await expectClosedByButton(venue, venue.cookie.staff, p.billId, answer);
+      expect(closed.json).toHaveProperty("invoice.total", "2.00");
       const after = await frozen();
       const issued = after.sales.filter((s) => s.workingOrderId === p.billId);
       expect(issued).toHaveLength(1);
@@ -1246,7 +1250,7 @@ describe("the public cancellation read and command", () => {
     }
   });
 
-  it("rolls back cancellation, kitchen corrections and commands when filing refuses", async () => {
+  it("keeps a cancellation, and changes nothing more, when the button that closes the bill is refused", async () => {
     const p = await fixture();
     const paid = await send(
       venue.app,
@@ -1264,16 +1268,16 @@ describe("the public cancellation read and command", () => {
       },
     );
     expect(paid.status).toBe(200);
-    const body = await bodyFor(p, { closeConfirmed: true });
+    await expectStillOpen(venue, p.billId, await post(p, await bodyFor(p)));
     const before = await frozen();
     vi.spyOn(venue.backend, "recordSale").mockRejectedValueOnce(
       new AppError("series.not_found", { seriesId: venue.seriesId }),
     );
-    const answer = await post(p, body);
+    const answer = await pressClose(venue, venue.cookie.staff, p.billId);
     expect(answer.status).toBe(400);
     expect(answer.json).toEqual({ code: "series.not_found", params: { seriesId: venue.seriesId } });
     expect(await frozen()).toEqual(before);
-    expect((await post(p, body)).status).toBe(200);
+    expect((await pressClose(venue, venue.cookie.staff, p.billId)).status).toBe(200);
   });
 
   it("with no request language, records the reason in the venue's display language, not the trading configuration's", async () => {
@@ -1717,7 +1721,7 @@ describe("the public cancellation read and command", () => {
   );
 });
 
-describe("a cancel that would close the bill", () => {
+describe("a cancel that leaves the bill paid in full", () => {
   async function contribute(billId: string, amount: string) {
     const paid = await send(
       venue.app,
@@ -1744,37 +1748,28 @@ describe("a cancel that would close the bill", () => {
     };
   }
 
-  it("refuses a not-started dish's closing cancel without the flag, then closes and replays with it", async () => {
+  it("takes a not-started dish off without asking, leaves the bill open for the button, and replays", async () => {
     const p = await fixture("fire");
     await contribute(p.billId, "2.00");
     const body = await bodyFor(p);
     const before = await everything();
-    const refused = await post(p, body);
-    expect(refused.status, JSON.stringify(refused.json)).toBe(409);
-    expect(refused.json).toEqual({
-      code: "bill.cancel_would_close",
-      params: { workingOrderId: p.billId, billTotal: { before: "26.00", after: "2.00" } },
-    });
-    expect(await everything()).toEqual(before);
-
-    const confirmed = { ...body, closeConfirmed: true };
-    const closed = await post(p, confirmed);
-    expect(closed.status, JSON.stringify(closed.json)).toBe(200);
+    const cancelled = await post(p, body);
+    await expectStillOpen(venue, p.billId, cancelled);
+    const closed = await expectClosedByButton(venue, venue.cookie.staff, p.billId, cancelled);
     expect(closed.json).toHaveProperty("invoice.total", "2.00");
     const after = await everything();
-    // What the refusal's unchanged snapshot would have shown: a kitchen slip and the sale.
     expect(after.jobs.length).toBeGreaterThan(before.jobs.length);
     expect(after.sales.filter((s) => s.workingOrderId === p.billId)).toHaveLength(1);
     expect(after.bills.find((b) => b.id === p.billId)?.status).toBe("settled");
-    expect((await post(p, confirmed)).json).toEqual(closed.json);
+    expect((await post(p, { ...body, closeConfirmed: true })).json).toEqual(cancelled.json);
     expect(await everything()).toEqual(after);
     const unflagged = await post(p, body);
     expect(unflagged.status, JSON.stringify(unflagged.json)).toBe(200);
-    expect(unflagged.json).toEqual(closed.json);
+    expect(unflagged.json).toEqual(cancelled.json);
     expect(await everything()).toEqual(after);
   });
 
-  it("refuses a Counter order's closing cancel without the flag and closes it with the flag", async () => {
+  it("takes a dish off a Counter order without asking and leaves it open for the button", async () => {
     const offers = await inTx(venue, (tx) => offerProducts(tx));
     const table = await fixture("fire");
     const id = randomUUID();
@@ -1811,25 +1806,14 @@ describe("a cancel that would close the bill", () => {
       expectedContext: observation.context,
       submissionId: randomUUID(),
     };
-    const before = await everything();
-    const refused = await send(
+    const cancelled = await send(
       venue.app,
       venue.cookie.staff,
       "POST",
       `${base}/cancel-item`,
       command,
     );
-    expect(refused.status, JSON.stringify(refused.json)).toBe(409);
-    expect(refused.json).toMatchObject({
-      code: "bill.cancel_would_close",
-      params: { workingOrderId: id, billTotal: { after: "2.00" } },
-    });
-    expect(await everything()).toEqual(before);
-    const closed = await send(venue.app, venue.cookie.staff, "POST", `${base}/cancel-item`, {
-      ...command,
-      closeConfirmed: true,
-    });
-    expect(closed.status, JSON.stringify(closed.json)).toBe(200);
+    const closed = await expectClosedByButton(venue, venue.cookie.staff, id, cancelled);
     expect(closed.json).toHaveProperty("invoice.total", "2.00");
   });
 
@@ -1849,20 +1833,16 @@ describe("a cancel that would close the bill", () => {
     expect(answer.json).not.toHaveProperty("invoice");
   });
 
-  it("refuses a started don't-charge closing cancel without the flag and applies it with the same approver", async () => {
+  it("takes a started dish's charge off with an approver without asking and leaves the bill open for the button", async () => {
     const p = await startedFixture();
     await contribute(p.billId, "2.00");
     const body = await bodyFor(p, { approver: { personId: venue.managerId, pin: PINS.manager } });
-    const before = await everything();
-    const refused = await post(p, body);
-    expect(refused.status, JSON.stringify(refused.json)).toBe(409);
-    expect(refused.json).toMatchObject({
-      code: "bill.cancel_would_close",
-      params: { billTotal: { before: "26.00", after: "2.00" } },
-    });
-    expect(await everything()).toEqual(before);
-    const closed = await post(p, { ...body, closeConfirmed: true });
-    expect(closed.status, JSON.stringify(closed.json)).toBe(200);
+    const closed = await expectClosedByButton(
+      venue,
+      venue.cookie.staff,
+      p.billId,
+      await post(p, body),
+    );
     expect(closed.json).toHaveProperty("invoice.total", "2.00");
     expect((await frozen()).adjustments.filter((a) => a.workingOrderId === p.billId)).toMatchObject(
       [{ approvedBy: venue.managerId }],

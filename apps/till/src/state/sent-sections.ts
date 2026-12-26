@@ -52,6 +52,8 @@ export function rowAwaitsPayment(row: SentRow): boolean {
   );
 }
 
+/** Whether paying or closing the bill sends one of its dishes; a held course waits to be fired. */
+export const sectionAwaitsPayment = (s: SentSection) => !s.group && s.rows.some(rowAwaitsPayment);
 const sum = (values: readonly string[]) => sumDecimals(values.map((value) => decimal(value)));
 export const sentPortionId = (slice: SentSlice): string =>
   `${slice.kind === "cancelled_charged"}:${slice.row.lineId}`;

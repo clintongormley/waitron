@@ -1,6 +1,5 @@
 import { canHandOverCounterOrder } from "@waitron/shared";
 import { carryMergeInvoice, type MergeInvoices } from "./merge-invoice.js";
-import { clockUnusableAt } from "./clock-unusable.js";
 import { isUnansweredCopy } from "./copied-bill-mark.js";
 import "./errors.js";
 import { refuseReopenedBills } from "./reopened-party-guard.js";
@@ -10,7 +9,6 @@ import {
   printers,
   isReceiptPrinter,
   products,
-  withRecoverableWrite,
   withTransaction,
   workingOrders,
   workingOrderLines,
@@ -41,13 +39,11 @@ import { type OrderStateCounts, readOrderProgress } from "./order-state-counts.j
 import { runServiceCommand, readDeferredBillIds } from "./parties.js";
 import { enqueueCollectionTicket } from "./receipt-print.js";
 import { readIssuedSales } from "./sale-due.js";
-import { clockUnconfirmedRefusal } from "./bill-payment-failures.js";
-import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { hasInvoice, sentUnpaidCounterOrder, withSentOrderOpen } from "./sent-order-open.js";
 import { stillMovable } from "./station-move.js";
 import { parentJoin, parentProducts, staffPresentationName } from "@waitron/menu";
 import { productSellable, readInvoiceNumbers } from "./stored-order-lines.js";
-import { refuseBillPaymentInFlight, type TillSaleResult } from "./till-sale.js";
+import { refuseBillPaymentInFlight } from "./till-sale.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import type { DeviceRequestConfig, OriginConfig, TradingContext } from "./trading-context.js";
 import {
@@ -55,7 +51,6 @@ import {
   type WorkingOrderDeps,
   type OrderAttendance,
   captureOrderEdit,
-  readOrderRevision,
 } from "./working-order-context.js";
 import {
   readEditableOrder,
@@ -172,18 +167,13 @@ interface CounterRoundRequest extends OrderEditAuthority {
 
 export function sendCounterRound(
   tx: Transaction,
-  deps: TillSaleDeps,
+  deps: Pick<TillSaleDeps, "admission">,
   cfg: DeviceRequestConfig,
   id: string,
   request: CounterRoundRequest,
   wire: { lines: unknown; lateSend: unknown; customItemApprover: string | undefined },
   attendance?: OrderAttendance,
-): Promise<{
-  id: string;
-  status: "placed" | "settled";
-  revision: number;
-  invoice?: TillSaleResult;
-}> {
+): Promise<PlaceOrderResult & { revision: number }> {
   const { operatorId, submissionId, revision, expectedEdit } = request;
   return runServiceCommand(
     tx,
@@ -295,28 +285,7 @@ export function sendCounterRound(
         },
         true,
       );
-      let invoice: TillSaleResult | null = null;
-      if (
-        (!request.saveOnly || request.lines.length === 0) &&
-        cfg.clockUnconfirmed?.() !== true &&
-        !clockUnusableAt(deps.backend, deps.clock.now())
-      ) {
-        // A clock hold rolls back only issuance. Recovery can issue from the received payments.
-        invoice = await withRecoverableWrite(
-          tx,
-          () => issueIfFullyPaid(tx, deps, cfg, id, operatorId),
-          (error) => {
-            if (!clockUnconfirmedRefusal(error)) throw error;
-            return null;
-          },
-        );
-      }
-      return {
-        id,
-        status: invoice ? ("settled" as const) : ("placed" as const),
-        revision: invoice ? await readOrderRevision(tx, id) : savedRevision,
-        ...(invoice === null ? {} : { invoice }),
-      };
+      return { id, status: "placed" as const, revision: savedRevision };
     },
     cfg.madeHereSink,
   );

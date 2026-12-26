@@ -35,7 +35,7 @@ que l’introduïsca. També pot aplicar els seus propis descomptes per damunt d
 del PIN torna al pas anterior, i no s’aplica cap descompte. De manera predeterminada, tot el personal pot aplicar descomptes dins dels límits, i
 els supervisors, encarregats i administradors poden aprovar-los.
 
-Quan un descompte deixa el compte a zero, Waitron tanca el compte i emet la factura immediatament. Dona eixa factura al client.
+Si un descompte deixa el compte sense res per pagar, el compte continua obert fins que el [tanques](table-service.md#close-paid-bill). Un compte reobert es tanca sol.
 
 Si canvies els extres o la variant d’un plat amb un import descomptat, tria **Conserva**, **Canvia l’import**
 o **Trau**. Amb **Canvia l’import**, escriu el nou import de descompte en el teclat numèric i toca **Confirma**.
@@ -191,8 +191,7 @@ triar una altra impressora o enviar el document per correu quan siga possible.
 Per a obtindre una còpia d’un tiquet imprés, obri’l en **Busca un compte** i tria **Torna a imprimir**.
 Si un altre compte encara s’ha de cobrar, prem **Cobra** amb el nom d’eixe compte, o torna a la taula.
 Tria **Fes una factura completa** abans de cobrar. Per a una factura completa després del cobrament, obri el tiquet des de
-**⋮** → **Factura completa** en el compte pagat o des de **Busca un compte**. Si una modificació deixa un compte pagat, s’obri la finestra **Document per al client**. Tria **Tiquet**
-o **Factura completa** a la part de dalt de la finestra.
+**⋮** → **Factura completa** en el compte pagat o des de **Busca un compte**.
 
 Si no hi ha cap impressora assignada, **Cobrat** ho indica. Obri l’enllaç d’entrega per a enviar el tiquet per correu si pots. Si no s’imprimeix ni s’envia, apareix en **Avisos** del tauler.
 
@@ -647,7 +646,7 @@ compte** i **Encara no s’ha començat** envien la cancel·lació immediatament
 pregunta **Per què?** i necessita un motiu. **Ja començat, es cobra** pregunta **Per què?
 (opcional)**: toca un motiu, o **Sense motiu** al final de la llista. Un motiu que necessita una nota
 et demana **Afig unes paraules**: escriu-les i envia-les amb el botó. Qualsevol altre motiu envia la
-cancel·lació amb un toc. Si el full s’atura i mostra el total del compte abans i després, toca el
+cancel·lació amb un toc. En un compte reobert, si el full s’atura i mostra el total del compte abans i després, toca el
 botó per a enviar la cancel·lació. Llevar el cobrament d’un plat començat pot necessitar el PIN
 d’algú amb **Aprova descomptes**. Aleshores el full demana **Qui ho aprova** i el seu PIN.
 **Cancel·la** en eixe pas torna al pas anterior, i no es cancel·la res.
@@ -964,7 +963,7 @@ tots es queden on estan.
 
 Per a cancel·lar diversos plats enviats, selecciona’ls de la mateixa manera i toca **Cancel·la** amb
 el nombre de plats. Tria una resposta per a tots. Si cal un motiu o el PIN d’un encarregat,
-introduïx-lo una sola vegada. Si la cancel·lació tancara el compte, compara els dos totals abans de
+introduïx-lo una sola vegada. Si la cancel·lació tancara un compte reobert, compara els dos totals abans de
 confirmar. Si algun plat no es pot cancel·lar, tots els plats es queden com estaven.
 
 Si marques un plat com a servit per error en un compte obert, toca la seua fila i tria
@@ -1131,7 +1130,7 @@ Mantín premut un plat nou per a triar-lo i després toca’n d’altres per a a
 prem Tab per a arribar a la casella del plat i Espai per a marcar-la. Toca la casella a l’esquerra
 del nom d’un torn per a triar-ne tots els plats. Toca la casella d’un torn amb tots els plats marcats
 per a desmarcar eixe torn. **Envia’n 2 ara**, amb el nombre que has triat, envia només eixos;
-**Mou** els mou i la paperera els lleva. **Cancel·la** deixa de triar. En una zona amb **Cobra
+**Mou** els mou i la paperera els lleva. **Cancel·la** deixa de triar. En una zona amb **Paga
 abans d’enviar** activat, en marcar un plat només es veu la paperera al peu; desmarca’l per a tornar
 a vore **Cobra i envia**.
 
@@ -1411,6 +1410,7 @@ En el taulell s’obri com a comanda del Taulell i es cobra allí com qualsevol 
 Un compte d’una taula que continua obert quan acaba el dia de treball rep el tiquet en eixe moment, que ix per la
 [impressora de tiquets del departament](printers.md#venue-printers). Si no s’imprimix, apareix en **Avisos** del tauler: imprimix-lo des de
 **Comandes** allí. Cobra’l amb **Cobra**, o registra’l com a no pagat amb **Tanca sense cobrar**. Quan acaba el dia de treball, una comanda del Taulell pagada del tot també rep el tiquet.
+També el rep una comanda enviada a cuina que suma 0,00 €.
 Si el client vol un tiquet quan paga i ja s’ha imprés, obri’l en **Busca un compte** i
 tria **Torna a imprimir** per a donar-li una còpia marcada. Si hi ha plats en espera, el compte continua obert, llevat que estiga pagat just pel seu import. En eixe cas rep el tiquet i eixos plats apareixen en **Avisos**. Envia els plats que encara vulgues servir abans que acabe la jornada.
 Quan emet el tiquet o liquida el compte al tancament de la jornada, Waitron cancel·la els plats que queden a la cistella d’este compte.
@@ -1592,7 +1592,7 @@ tries una altra taula, els plats van a un compte nou allí i tu et quedes en est
 baix et diu quants plats es mouran i on aniran. Prem-lo per a confirmar.
 **Compte nou** obri el compte nou en esta taula.
 Cada plat conserva el seu torn i continua enviat, alliberat de l’espera o servit, com estava. Quan
-els pagaments coincidixen amb el que queda, el compte queda pagat del tot i se n’emet la factura.
+els pagaments coincidixen amb el que queda, [tanca el compte](table-service.md#close-paid-bill). Un compte reobert es tanca sol.
 
 Si un compte està configurat per a una factura completa i mous tots els plats a un compte que no
 nomena el mateix client, la caixa pregunta primer: tria el client a qui es facturen els plats, o
@@ -2071,9 +2071,10 @@ Un responsable pot comprovar el cobrament en **Comprova els pagaments amb target
 
 ## Cobra i envia en una taula {#pay-and-send}
 
-Per a una taula d’una zona amb **Cobra abans d’enviar** activat, afig la ronda i tria **Cobra i
+Per a una taula d’una zona amb **Paga abans d’enviar** activat, afig la ronda i tria **Cobra i
 envia**. La ronda es queda en el compte si tornes arrere des de **Cobra**. La cuina rep els plats quan
-el compte està cobrat. Si un client paga uns plats concrets, la cuina rep només eixos plats.
+el compte està cobrat. Si no queda res per pagar, els rep quan [tanques el compte](table-service.md#close-paid-bill).
+Si un client paga uns plats concrets, la cuina rep només eixos plats.
 
 ## Cobra tot un compte o una part {#pay-window}
 
@@ -2374,9 +2375,12 @@ Si este dispositiu no té cap impressora assignada per al document, **Tanca i im
 després obri **Document per al client**. Tria allí una altra impressora, o
 **Envia per correu electrònic** quan s’oferisca.
 
-Estos botons no apareixen mentre el compte té plats sense enviar, excepte en un Taulell que cobra abans
-d’enviar. Tampoc apareixen mentre hi ha un pagament amb targeta o una devolució en curs, en un compte
-reobert ni en un compte de 0,00 € que només té una propina.
+Estos botons no apareixen mentre el compte té plats sense enviar, excepte on es cobra abans
+d’enviar: en un Taulell que cobra abans, i en una taula d’una zona amb **Paga abans d’enviar**
+activat, una vegada has premut **Cobra i envia**. Allí la cuina rep els plats quan tanques el
+compte, i els botons ho diuen: **Envia, tanca i imprimix** i **Envia, tanca i envia per correu**.
+Tampoc apareixen mentre hi ha un pagament amb targeta o una devolució en curs, en un compte reobert
+ni en un compte de 0,00 € que només té una propina.
 
 ## Descompta el pagament d’una reserva {#booking-payment}
 

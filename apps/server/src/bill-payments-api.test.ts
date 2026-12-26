@@ -113,6 +113,11 @@ import { mountTillApi } from "./till-api.js";
 import { resolveOtherCardMachine } from "./outside-card.js";
 import { SESSION_COOKIE } from "./till-session.js";
 import { BASIC_ACTIONS, revokedDeviceSessionCookie } from "./testing/session-device.js";
+import {
+  expectClosedByButton,
+  expectStillOpen,
+  pressClose,
+} from "./testing/exactly-paid-fixture.js";
 import "./errors.js";
 import { fireAll, openPartyTab, serveLine } from "./testing/serve-line.js";
 import { writeGroupedLines } from "./testing/grouped-counter-order.js";
@@ -727,6 +732,12 @@ async function paymentRows(billId: string) {
     tx.select().from(billPayments).where(eq(billPayments.workingOrderId, billId)),
   );
 }
+
+/** The change left the bill open, and the button closes it once. */
+const closedByButton = (
+  billId: string,
+  change: { status: number; json: Record<string, unknown> },
+) => expectClosedByButton({ db: suite.db, app: venue.app }, venue.cookie, billId, change);
 
 async function statusOf(billId: string): Promise<string> {
   const [row] = await inTx((tx) =>
@@ -4102,22 +4113,19 @@ describe("the invoice at full payment (design §8 test 8)", () => {
     expect(cardRow!.saleId).toBe(sale!.id);
   });
 
-  it("issues the invoice in the transaction of a void that leaves the bill fully paid", async () => {
+  it("leaves the bill open after a void that leaves it fully paid, and issues its invoice when it is closed", async () => {
     const billId = await tabWith("Steak", "Cake");
     expect((await contribute(billId, "25.00")).status).toBe(200);
 
-    const voided = await cancelItemHttp(suite.db, venue.app, venue.cookie, billId, 2, undefined, {
-      closeConfirmed: true,
-    });
+    const voided = await cancelItemHttp(suite.db, venue.app, venue.cookie, billId, 2);
 
-    expect(voided.status).toBe(200);
-    expect(await statusOf(billId)).toBe("settled");
+    await closedByButton(billId, voided);
     const [sale] = await saleOf(billId);
     expect(sale!.total).toBe(2500);
     expect(fiscalRecordCount(billId)).toBe(1);
   });
 
-  it("refuses product.unavailable, changing nothing, for a void that would issue the invoice while an unsent line's product is archived", async () => {
+  it("saves a void that leaves the bill paid, and refuses the button product.unavailable, changing nothing, while an unsent line's product is archived", async () => {
     const billId = await tabWith("Steak", "Cake");
     expect((await contribute(billId, "25.00")).status).toBe(200);
     const steakId = venue.productIds.get("Steak")!;
@@ -4129,18 +4137,19 @@ describe("the invoice at full payment (design §8 test 8)", () => {
       payments: suite.db.all(sql`select * from bill_payments where working_order_id = ${billId}`),
       adjustments: suite.db.all(sql`select * from adjustments where working_order_id = ${billId}`),
     });
-    const { path, body } = await cancelItemRequest(suite.db, billId, 2, undefined, {
-      closeConfirmed: true,
-    });
-    const before = snapshot();
-    expect(before.lines.map((line) => (line as { sent_at: unknown }).sent_at)).toEqual([
+    const { path, body } = await cancelItemRequest(suite.db, billId, 2);
+    expect(snapshot().lines.map((line) => (line as { sent_at: unknown }).sent_at)).toEqual([
       null,
       null,
     ]);
 
     suite.db.run(sql`update products set active = 0 where id = ${steakId}`);
     try {
-      const refused = await request("POST", path, body);
+      await expectStillOpen({ db: suite.db }, billId, await request("POST", path, body));
+      const before = snapshot();
+      expect(before.lines).toHaveLength(1);
+
+      const refused = await pressClose({ db: suite.db, app: venue.app }, venue.cookie, billId);
 
       expect(refused.status).toBe(409);
       expect(refused.json).toMatchObject({
@@ -4158,7 +4167,7 @@ describe("the invoice at full payment (design §8 test 8)", () => {
 });
 
 describe("a line write that leaves the bill exactly paid (design §7)", () => {
-  /** Issued in the write's own transaction, once, and filed under the device that wrote. */
+  /** Issued once, and filed under the device that closed the bill. */
   async function expectInvoicedOnDevice(billId: string, totalCents: number): Promise<void> {
     expect(await statusOf(billId)).toBe("settled");
     expect(fiscalRecordCount(billId)).toBe(1);
@@ -4185,42 +4194,38 @@ describe("a line write that leaves the bill exactly paid (design §7)", () => {
     expect(venue.deviceId).not.toBe(venue.cfg.origin.deviceId);
   });
 
-  it("issues the invoice when a void leaves the bill exactly paid", async () => {
+  it("leaves the bill open when a void leaves it exactly paid", async () => {
     const billId = await tabWith("Steak", "Cake");
     expect((await contribute(billId, "25.00")).status).toBe(200);
 
-    const voided = await cancelItemHttp(suite.db, venue.app, venue.cookie, billId, 2, undefined, {
-      closeConfirmed: true,
-    });
+    const voided = await cancelItemHttp(suite.db, venue.app, venue.cookie, billId, 2);
 
-    expect(voided.status).toBe(200);
+    await closedByButton(billId, voided);
     await expectInvoicedOnDevice(billId, 2500);
   });
 
-  it("issues the invoice when a split leaves the bill exactly paid", async () => {
+  it("leaves the bill open when a split leaves it exactly paid", async () => {
     const billId = await tabWith("Steak", "Cake");
     expect((await contribute(billId, "25.00")).status).toBe(200);
 
     const split = await splitOff(billId, [2]);
 
-    expect(split.status).toBe(200);
+    await closedByButton(billId, split);
     await expectInvoicedOnDevice(billId, 2500);
   });
 
-  it("issues the invoice when a partial Cancel item leaves the bill exactly paid", async () => {
+  it("leaves the bill open when a partial Cancel item leaves it exactly paid", async () => {
     const billId = await groupedTabWith("Steak", "Beer");
     await raiseLine(billId, 2, "2");
     expect((await contribute(billId, "28.00")).status).toBe(200);
 
-    const edited = await cancelItemHttp(suite.db, venue.app, venue.cookie, billId, 2, "1", {
-      closeConfirmed: true,
-    });
+    const edited = await cancelItemHttp(suite.db, venue.app, venue.cookie, billId, 2, "1");
 
-    expect(edited.status).toBe(200);
+    await closedByButton(billId, edited);
     await expectInvoicedOnDevice(billId, 2800);
   });
 
-  it("issues the invoice when saving the whole order leaves the bill exactly paid", async () => {
+  it("leaves the bill open when saving the whole order leaves it exactly paid", async () => {
     const billId = await tabWith("Steak", "Cake");
     expect((await contribute(billId, "25.00")).status).toBe(200);
     const [steak] = await inTx((tx) =>
@@ -4236,7 +4241,7 @@ describe("a line write that leaves the bill exactly paid (design §7)", () => {
       revision: await revisionOf(billId),
     });
 
-    expect(saved.status).toBe(200);
+    await closedByButton(billId, saved);
     await expectInvoicedOnDevice(billId, 2500);
   });
 
@@ -4269,15 +4274,11 @@ describe("a line write that leaves the bill exactly paid (design §7)", () => {
     route: "void" | "split" | "partial cancel" | "held edit",
   ) {
     if (route === "void") {
-      return cancelItemHttp(suite.db, venue.app, venue.cookie, billId, 2, undefined, {
-        closeConfirmed: true,
-      });
+      return cancelItemHttp(suite.db, venue.app, venue.cookie, billId, 2);
     }
     if (route === "split") return splitOff(billId, [2]);
     if (route === "partial cancel") {
-      return cancelItemHttp(suite.db, venue.app, venue.cookie, billId, 2, "1", {
-        closeConfirmed: true,
-      });
+      return cancelItemHttp(suite.db, venue.app, venue.cookie, billId, 2, "1");
     }
     const [steak] = await inTx((tx) =>
       tx
@@ -4293,7 +4294,7 @@ describe("a line write that leaves the bill exactly paid (design §7)", () => {
   }
 
   it.each(["void", "split", "partial cancel", "held edit"] as const)(
-    "files saved F1 received money once when a %s leaves the bill exactly paid",
+    "files saved F1 received money once when the bill a %s left exactly paid is closed",
     async (route) => {
       const { billId, paymentId, amount } = await savedF1WithReceivedMoney(route);
       const before = await paymentRows(billId);
@@ -4302,6 +4303,7 @@ describe("a line write that leaves the bill exactly paid (design §7)", () => {
       const edited = await reduceToReceivedMoney(billId, route);
 
       expect(edited, JSON.stringify(edited)).toMatchObject({ status: 200 });
+      await closedByButton(billId, edited);
       await expectInvoicedOnDevice(billId, amount);
       const [sale] = await saleOf(billId);
       expect(
@@ -4351,7 +4353,7 @@ describe("a line write that leaves the bill exactly paid (design §7)", () => {
   );
 
   it.each(["void", "split", "partial cancel", "held edit"] as const)(
-    "rolls back a %s completing received F1 money when the saved recipient is invalid",
+    "files nothing for received F1 money a %s completes when the saved recipient is invalid",
     async (route) => {
       const { billId } = await savedF1WithReceivedMoney(route);
       await inTx((tx) =>
@@ -4372,9 +4374,10 @@ describe("a line write that leaves the bill exactly paid (design §7)", () => {
           series: await tx.select(seriesWithNextNumber).from(invoiceSeries),
           jobs: await tx.select().from(printJobs),
         }));
+      await expectStillOpen({ db: suite.db }, billId, await reduceToReceivedMoney(billId, route));
       const before = await snapshot();
 
-      const refused = await reduceToReceivedMoney(billId, route);
+      const refused = await pressClose({ db: suite.db, app: venue.app }, venue.cookie, billId);
 
       expect(refused).toEqual({
         status: 400,
@@ -5799,13 +5802,10 @@ describe("the ticket after a refund", () => {
     );
     const jobsBefore = new Set((await documentJobs()).map((job) => job.id));
 
-    expect(
-      (
-        await cancelItemHttp(suite.db, venue.app, venue.cookie, billId, 2, undefined, {
-          closeConfirmed: true,
-        })
-      ).status,
-    ).toBe(200);
+    await closedByButton(
+      billId,
+      await cancelItemHttp(suite.db, venue.app, venue.cookie, billId, 2),
+    );
 
     await printSaleReceipt(
       { db: suite.db, backend },

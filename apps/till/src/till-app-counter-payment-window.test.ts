@@ -155,7 +155,14 @@ async function openFreeSetMenu({
     })),
     getTabLines: vi.fn(async () => ({
       revision: box.revision,
-      lines: [line({ id: "dish-1", name: dish.name, unitPriceGross: box.price })],
+      lines: [
+        line({
+          id: "dish-1",
+          name: dish.name,
+          unitPriceGross: box.price,
+          ...(reopened ? {} : { sentAt: null, firedAt: null }),
+        }),
+      ],
     })),
     getBillBalance: vi.fn(async () =>
       balanceOf({
@@ -310,7 +317,7 @@ it.each(["cash", "manual", "reader"] as const)(
   "closes a free Counter set menu from its button on a %s till",
   async (method) => {
     const { api, el, close, id, closeZeroBill } = await openFreeSetMenu({ method });
-    expect(text(close())).toBe("Close and print");
+    expect(text(close())).toBe("Send, close and print");
     const button = close()!;
     button.click();
     button.click();

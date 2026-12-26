@@ -20,6 +20,7 @@ import { parkOrder } from "./working-order-open.js";
 import { readBillEditState } from "./bill-editing.js";
 import { workingOrderLines, workingOrders } from "@waitron/db";
 import { SESSION_COOKIE } from "./till-session.js";
+import { expectClosedByButton } from "./testing/exactly-paid-fixture.js";
 import "./errors.js";
 import {
   cfg,
@@ -203,7 +204,7 @@ describe("settling edit answers", () => {
   });
 
   it.each(["held", "line"] as const)(
-    "returns the invoice from a settling %s change",
+    "bills once for a %s change that leaves an order paid",
     async (kind) => {
       const venue = await provisionBillVenue(edits.db);
       const id = randomUUID();
@@ -257,9 +258,7 @@ describe("settling edit answers", () => {
       const [order] = await edits.db.select().from(workingOrders).where(eq(workingOrders.id, id));
       const answer =
         kind === "line"
-          ? await cancelItemHttp(edits.db, venue.app, venue.cookie, id, line!.lineNo, "1", {
-              closeConfirmed: true,
-            })
+          ? await cancelItemHttp(edits.db, venue.app, venue.cookie, id, line!.lineNo, "1")
           : await sendBillRequest(venue.app, venue.cookie, "PUT", `/api/working-orders/${id}`, {
               dining: "eat_in",
               revision: order!.revision,
@@ -267,10 +266,9 @@ describe("settling edit answers", () => {
               lines: [{ workingOrderLineId: line!.id, menuItemId, quantity: "1" }],
             });
       expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-      expect(answer.json).toMatchObject({
-        revision: order!.revision + 1,
-        invoice: { total: "30.00" },
-      });
+      expect(answer.json).toMatchObject({ revision: order!.revision + 1 });
+      const { json } = await expectClosedByButton(venue, venue.cookie, id, answer);
+      expect(json).toMatchObject({ invoice: { total: "30.00" } });
     },
   );
 });

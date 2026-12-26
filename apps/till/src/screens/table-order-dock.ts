@@ -3,6 +3,7 @@ import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import type { TableOrderPaySummary } from "./till-table-order-pay-summary.js";
 import type { TableOrderDraftDishes } from "./till-table-order-draft-dishes.js";
+import { sectionAwaitsPayment, sentSections } from "../state/sent-sections.js";
 import { renderCloseEmailDialog } from "../widgets/invoice-email-dialog.js";
 import { paidTableFoot, tableOrderFoot } from "./table-order-foot-options.js";
 
@@ -113,7 +114,6 @@ export class TableOrderDock {
       docked,
       foot: html`
         <slot name="served-undo"></slot>
-        ${renderCloseEmailDialog(this.screen, (orderId && paidBill?.emailStep(orderId)) || null)}
         ${this.options.dishes().undoBar("order")} ${finishRefusal}
         ${!sent && balanceAtFoot ? this.options.pay().stillToPay(draft) : nothing}
         ${
@@ -127,6 +127,7 @@ export class TableOrderDock {
                   ? this.options.dishes().selectionFoot(draft, this.screen.footRefusals)
                   : this.#foot(draft, sendHelp, paid, closes)
         }
+        ${renderCloseEmailDialog(this.screen, (orderId && paidBill?.emailStep(orderId)) || null)}
       `,
     };
   }
@@ -141,12 +142,13 @@ export class TableOrderDock {
   }
 
   #foot(store: WorkingOrderStore | null, sendHelp: boolean, paid: PaidFoot, closes: boolean) {
-    const { paidBill, orderId } = this.screen;
+    const { paidBill, orderId, currentOrders } = this.screen;
+    const waits = currentOrders && sentSections(currentOrders, orderId!).some(sectionAwaitsPayment);
     return tableOrderFoot(this.screen, store, {
       finish: paid !== undefined,
       closes: closes
         ? {
-            ...paidBill!.closes(orderId!),
+            ...paidBill!.closes(orderId!, this.screen.tablePayFirst && waits === true),
             onPress: (way) => void paidBill!.press(orderId!, way),
           }
         : undefined,

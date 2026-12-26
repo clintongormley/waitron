@@ -6,7 +6,6 @@ import { invalid } from "./bill-allocation.js";
 import { acquireBillEditor, requireBillEditors } from "./bill-editing.js";
 import type { OtherPartyRead } from "./move-bill.js";
 import type { PartyCommandArgs } from "./order-group-records.js";
-import type { TillSaleResult } from "./till-sale.js";
 import type { BillDraftSnapshot, BillEditExpected, DraftLine } from "./order-drafts.js";
 import { requireBillOfParty } from "./parties.js";
 import { readSplitOrderLabel } from "./receipt-order.js";
@@ -33,7 +32,7 @@ export type SplitDraftInput = PartyCommandArgs & {
 export type CompleteSplit = (
   billId: string,
   newBillId: string,
-) => Promise<{ invoice: TillSaleResult | null; destinationPartyId: string }>;
+) => Promise<{ destinationPartyId: string }>;
 
 export async function splitTarget(
   tx: Transaction,

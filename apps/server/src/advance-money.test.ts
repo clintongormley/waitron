@@ -42,7 +42,9 @@ import {
   send,
   type Answer,
   type BillVenue,
+  fiscalRecordCount,
 } from "./testing/bill-venue.js";
+import { expectStillOpen, pressClose } from "./testing/exactly-paid-fixture.js";
 import "./errors.js";
 
 // The money a bill holds once an advance was taken on it, and the cards that paid advances,
@@ -588,7 +590,7 @@ describe("a card for the rest while the advance has a correction open", () => {
     expect(await restOf(bill.billId)).toBeUndefined();
   });
 
-  it("a dish taken off that would leave the bill paid is refused, and the dish stays", async () => {
+  it("a dish taken off leaves the bill paid and open, and the button is refused", async () => {
     const bill = await seated("Tasting menu", "Side dish");
     const advanceId = await advanceOf(
       bill.billId,
@@ -597,7 +599,10 @@ describe("a card for the rest while the advance has a correction open", () => {
     expect((await cash(bill.billId, "90.00")).status).toBe(200);
     await openWhole(advanceId);
 
-    const refused = await removeDish(bill, "Side dish");
+    const records = fiscalRecordCount(venue);
+
+    await expectStillOpen(venue, bill.billId, await removeDish(bill, "Side dish"));
+    const refused = await pressClose(venue, venue.cookie, bill.billId);
 
     expect(refused.status, JSON.stringify(refused.json)).toBe(409);
     expect(refused.json).toMatchObject({
@@ -605,13 +610,14 @@ describe("a card for the rest while the advance has a correction open", () => {
       params: { workingOrderId: bill.billId, saleId: advanceId },
     });
     expect(await restOf(bill.billId)).toBeUndefined();
+    expect(fiscalRecordCount(venue)).toBe(records);
     const lines = await inTx(venue, (tx) =>
       tx
         .select({ name: workingOrderLines.name })
         .from(workingOrderLines)
         .where(eq(workingOrderLines.workingOrderId, bill.billId)),
     );
-    expect(lines.map((line) => line.name).sort()).toEqual(["Side dish", "Tasting menu"]);
+    expect(lines.map((line) => line.name)).toEqual(["Tasting menu"]);
   });
 
   /** Sends `path` on the correction `correctionId` with a supervisor's PIN; the route's answer. */

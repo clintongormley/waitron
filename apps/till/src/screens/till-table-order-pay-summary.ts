@@ -123,7 +123,7 @@ export class TableOrderPaySummary {
   footControls(store: WorkingOrderStore | null) {
     return {
       pays: this.footPays(),
-      payOffered: () => this.payOffered(),
+      payOffered: () => this.payAndSendOffered(),
       payAmount: () => this.#draftBillDue(store) ?? this.#payEstimate(store),
       payAmountPending: () => this.payQuoteOut(store) || this.#cardsTakeAll(store),
       payPrimary: () => !this.billHasUnsent(),
@@ -168,7 +168,7 @@ export class TableOrderPaySummary {
     return id !== undefined && this.#closing === id;
   }
 
-  /** An open bill with dishes, all sent, and nothing left to pay or give back: the foot closes it. */
+  /** An open bill with dishes, none in the basket, and nothing left to pay or give back: the foot closes it. */
   #nothingLeft(draft: WorkingOrderStore | null): boolean {
     const { screen } = this;
     const bill = this.options.shownBill;
@@ -326,6 +326,14 @@ export class TableOrderPaySummary {
     return draftDue === undefined
       ? this.#overpaidHere() === null
       : compareDecimal(draftDue, decimal("0")) > 0;
+  }
+
+  /** Also when new dishes leave a paid bill paid, unless reopened: that closes without sending them. */
+  payAndSendOffered(): boolean {
+    if (this.payOffered()) return true;
+    const due = this.#draftBillDue(this.options.draftStore);
+    const paid = due !== undefined && compareDecimal(due, decimal("0")) === 0;
+    return paid && this.screen.canSettle && this.chargeable() && !this.options.shownBill?.reopened;
   }
 
   #overpaidHere(): string | null {

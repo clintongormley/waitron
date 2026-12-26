@@ -34,6 +34,7 @@ import { seedBillSetMenu, setMenuOnFullMenu } from "./testing/set-menu-bill-fixt
 import { routeProductTo } from "./testing/zone-offers.js";
 import { kitchenTicketWords } from "./i18n/kitchen-ticket.js";
 import { readPartyKitchenNote } from "./order-kitchen-note.js";
+import { expectClosedByButton } from "./testing/exactly-paid-fixture.js";
 import "./errors.js";
 
 // The HTTP surface of Move dishes: the session guard, the body screens, the answer, the status of
@@ -717,7 +718,7 @@ describe("A803 move dishes route:", () => {
     expect(lineIdsOf(tabId)).toHaveLength(2);
   });
 
-  it("moving the last unpaid dishes off a bill whose contribution covers what stays files one invoice for it, and the moved dishes' new bill none", async () => {
+  it("moving the last unpaid dishes off a bill whose contribution covers what stays leaves it open, the button then filing its one invoice, and the moved dishes' new bill none", async () => {
     const { partyId, tabId } = await seated("Seafood rice", "Small beer");
     await contribute(tabId, "35.00");
     const [, beerLineId] = lineIdsOf(tabId);
@@ -725,9 +726,7 @@ describe("A803 move dishes route:", () => {
 
     const answer = await post(tabId, await wellFormed(partyId, tabId, [beerLineId!], null));
 
-    expect(answer.status).toBe(200);
-    expect(await statusOf(venue, tabId)).toBe("settled");
-    expect(fiscalRecordCount(venue, tabId)).toBe(1);
+    await expectClosedByButton(venue, venue.cookie, tabId, answer);
     const sales = salesOf(tabId);
     expect(sales).toHaveLength(1);
     expect(sales[0]!.invoiceNumber).toBeGreaterThanOrEqual(1);
@@ -802,7 +801,7 @@ describe("A803 move dishes route:", () => {
     },
   );
 
-  it("a move that leaves the source paid in full files its invoice alone, and the part-paid destination stays open", async () => {
+  it("a move that leaves the source paid in full leaves it open, the button files its invoice alone, and the part-paid destination stays open", async () => {
     const { partyId, tabId } = await seated("Seafood rice", "Small beer", "Steak");
     const { billId: destination } = await inTx(venue, (tx) =>
       splitBill(tx, venue.cfg, tabId, [{ lineNo: 3 }], {
@@ -816,9 +815,7 @@ describe("A803 move dishes route:", () => {
 
     const moved = await post(tabId, await wellFormed(partyId, tabId, [beerLineId!], destination));
 
-    expect(moved.status, JSON.stringify(moved.json)).toBe(200);
-    expect(await statusOf(venue, tabId)).toBe("settled");
-    expect(fiscalRecordCount(venue, tabId)).toBe(1);
+    await expectClosedByButton(venue, venue.cookie, tabId, moved);
     expect(salesOf(tabId).map((sale) => sale.total)).toEqual(["3500"]);
     expect(await statusOf(venue, destination)).toBe("open");
     expect(fiscalRecordCount(venue, destination)).toBe(0);

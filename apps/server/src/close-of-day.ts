@@ -116,8 +116,8 @@ export function closeOfDayConfig(base: TradingContext): SaleOriginConfig {
 /**
  * Issue one bill's ticket at the end of the business day, for its whole total, paid or not,
  * as Print the bill does, but sending nothing to the kitchen, its receipt going by
- * {@link deliverDayCloseReceipt}. A Counter order that still owes, or that has neither a payment
- * still holding money nor an advance to take off, is left alone.
+ * {@link deliverDayCloseReceipt}. A Counter order that still owes is left alone, as is one never
+ * sent that has neither a payment still holding money nor an advance to take off.
  */
 export async function issueBillAtClose(
   tx: Transaction,
@@ -148,11 +148,14 @@ export async function issueBillAtClose(
     // The close commits after this refusal, so it comes before `priceForIssuance` writes anything.
     if (advances.credits.has(billId)) await refuseWhileAdvanceCorrectionOpen(tx, billId);
     const counterOwes = bill.partyId === null && compareDecimal(owed, ZERO) !== 0;
-    const counterHoldsNothing =
+    const unsentHoldsNothing =
       bill.partyId === null &&
+      bill.status !== "placed" &&
+      !bill.kitchenTicketed &&
+      bill.sentLines === 0 &&
       settlingPayments(paid).length === 0 &&
       compareDecimal(advancesTakenOff(advances, billId), ZERO) === 0;
-    if ((counterOwes || counterHoldsNothing || bill.lines === 0) && standing !== "overpaid")
+    if ((counterOwes || unsentHoldsNothing || bill.lines === 0) && standing !== "overpaid")
       return { kind: "not_due" };
     if (standing === "overpaid") {
       if (bill.partyId === null && (await billHasUnsent(tx, billId)))
@@ -302,6 +305,25 @@ function closeCandidate(tx: Transaction) {
             ),
           ),
       ),
+      // A Counter order sent from the Counter, or sent at a table and then moved there.
+      and(
+        isNull(workingOrders.partyId),
+        or(
+          eq(workingOrders.status, "placed"),
+          eq(workingOrders.kitchenTicketed, true),
+          exists(
+            tx
+              .select({ id: workingOrderLines.id })
+              .from(workingOrderLines)
+              .where(
+                and(
+                  eq(workingOrderLines.workingOrderId, workingOrders.id),
+                  isNotNull(workingOrderLines.sentAt),
+                ),
+              ),
+          ),
+        ),
+      ),
     ),
   );
 }
@@ -320,6 +342,7 @@ async function readCloseableBill(tx: Transaction, billId: string) {
         and ${billPayments.requestedBy} is not null
         order by ${billPayments.receivedAt} desc, rowid desc limit 1))`,
       lines: count(workingOrderLines.id),
+      sentLines: count(workingOrderLines.sentAt),
     })
     .from(workingOrders)
     .leftJoin(parties, eq(parties.id, workingOrders.partyId))
@@ -331,6 +354,7 @@ async function readCloseableBill(tx: Transaction, billId: string) {
     status: bill.status,
     partyId: bill.partyId,
     lines: bill.lines,
+    sentLines: bill.sentLines,
     kitchenTicketed: bill.kitchenTicketed,
     openedBy: bill.openedBy,
     openedAt: bill.openedAt,

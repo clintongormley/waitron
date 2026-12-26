@@ -21,6 +21,7 @@ import {
   type SentRow,
   type SentSection,
   rowAwaitsPayment,
+  sectionAwaitsPayment,
   sentPortionId,
 } from "../state/sent-sections.js";
 import { sentMenuDishes } from "../state/set-menus.js";
@@ -116,6 +117,7 @@ export class TillSentOrders extends LitElement {
   @property({ attribute: false }) toggleSent?: (ids: string[]) => void;
   @property({ type: Boolean }) busy = false;
   @property({ type: Boolean }) tablePayFirst = false;
+  @property({ type: Boolean }) closesBill = false;
   @property({ type: Boolean }) hasDraft = false;
   @property({ attribute: false }) now?: number;
   @property({ attribute: false }) sheetFor?: (
@@ -752,11 +754,12 @@ export class TillSentOrders extends LitElement {
       section,
       this.#current()?.courseLateness,
       this.#heldNow(),
-      this.#waitingForPayment(section),
+      this.#waitingForPayment(section) &&
+        t(this.closesBill ? "floor.job_not_sent" : "table.awaiting_payment"),
     );
   }
   #waitingForPayment(section: SentSection): boolean {
-    return this.tablePayFirst && section.group === null && section.rows.some(rowAwaitsPayment);
+    return this.tablePayFirst && sectionAwaitsPayment(section);
   }
   #section(
     section: SentSection,
@@ -963,9 +966,7 @@ export class TillSentOrders extends LitElement {
     const expected = this.#heldOrder()!;
     const now = this.#displayNow();
     const courses = this.courseCompletion;
-    const saved =
-      this.tablePayFirst &&
-      model.sections.some(({ group, rows }) => group === null && rows.some(rowAwaitsPayment));
+    const saved = this.tablePayFirst && model.sections.some(sectionAwaitsPayment);
     return html`<section
       ?data-selecting=${Boolean(this.sentPicks?.size)}
       data-sent-panel

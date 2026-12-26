@@ -232,6 +232,7 @@ interface PaidBillView {
   /** Another change to the bill is being saved, or read back. */
   changing?: boolean;
   emailing: boolean;
+  sends?: boolean;
   refusal?: InvoiceEmailRefusal | undefined;
 }
 
@@ -285,10 +286,12 @@ export class PaidBillClose {
   closes(
     billId: string,
     paid: PaidSoFar | null,
+    sends: boolean,
     choices: { onChange(line?: HTMLElement): void; onReceipt(): void },
     held = this.till.invoice(billId),
   ) {
     const buttons = this.buttons(billId);
+    this.#open(billId).sends = sends;
     const takesOrders = this.till.takesOrders();
     // The box saves another way for a full invoice only from a till that takes orders.
     const only = held && !takesOrders && (held.delivery?.medium === "email" ? "email" : "print");
@@ -299,6 +302,7 @@ export class PaidBillClose {
       print: buttons.print && only !== "email",
       email: buttons.email && only !== "print",
       waiting: buttons.waiting,
+      sends,
       invoice: shown && {
         ...shown,
         ...choices,
@@ -371,6 +375,7 @@ export class PaidBillClose {
     if (!view?.emailing) return null;
     return {
       busy: view.busy,
+      sends: view.sends,
       refusal: view.refusal,
       send: (recipient: string) => this.#close(view, "email", recipient),
       cancel: () => this.#update(view, { emailing: false }),
@@ -427,7 +432,7 @@ export interface PaidBillButtons extends Pick<
   PaidBillClose,
   "press" | "emailStep" | "leave" | "changing"
 > {
-  closes(billId: string): ReturnType<PaidBillClose["closes"]>;
+  closes(billId: string, sends: boolean): ReturnType<PaidBillClose["closes"]>;
   /** Whether the customer page may offer a receipt: with nothing left to pay, only where the invoice
    * line above the closing buttons does. */
   receiptAllowed(billId: string): boolean;

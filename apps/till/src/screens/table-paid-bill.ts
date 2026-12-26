@@ -1,4 +1,5 @@
 import { compareDecimal, decimal } from "@waitron/shared";
+import { awaitsReceipt } from "../state/bill-state.js";
 import {
   PaidBillClose,
   saveInvoiceDelivery,
@@ -44,8 +45,8 @@ export function tablePaidBill(app: TillApp["viewOptions"]): PaidBillButtons {
     if (screen) await focusIn(screen, "[data-table-menu]", { preventScroll: true });
   };
   return {
-    closes: (billId) =>
-      close.closes(billId, paidSoFar(billId), {
+    closes: (billId, sends) =>
+      close.closes(billId, paidSoFar(billId), sends, {
         // The invoice line pressed is drawn from the bill's row, on the order screen.
         onChange: (line) =>
           app.invoiceRecipient().chooseBillInvoice(billId, row(billId)!.revision, order()!, line),
@@ -62,7 +63,8 @@ export function tablePaidBill(app: TillApp["viewOptions"]): PaidBillButtons {
     receiptAllowed: (billId) => {
       const bill = row(billId);
       const owes = bill && compareDecimal(decimal(bill.outstanding), decimal("0")) > 0;
-      if (owes || bill?.status !== "open" || bill.reopened) return true;
+      if (owes || !bill || !awaitsReceipt(bill.status, bill.invoiceNumber) || bill.reopened)
+        return true;
       return receiptAllowed(paidSoFar(billId), till.receiptLimit());
     },
   };
@@ -96,6 +98,9 @@ export function tablePaidBillTill(app: TillApp["viewOptions"]): PaidBillCloseTil
     },
     request: (billId) => ({
       ...counterZeroTender(app.takesCash(), bill.capabilities),
+      ...(bill.partyBills.find((row) => row.workingOrderId === billId)?.status === "placed"
+        ? { sent: true }
+        : {}),
       expectedEdit: editOf(billId),
       dining: app.dining().tableBillDining(billId),
       shownInvoice: shownInvoiceFor(app.payInvoiceFacts(), billId),
