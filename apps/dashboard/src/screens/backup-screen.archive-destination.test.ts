@@ -697,7 +697,7 @@ describe("choosing where backups go", () => {
     expect(banner(el)).toBeNull();
   });
 
-  it("a passive status read with a new revision during an edit leaves the staged choice alone", async () => {
+  it("a passive status read with a new revision during an edit leaves the staged choice alone, and the untouched folder follows the box", async () => {
     const { el, api } = await openOn(LOCAL_ONLY);
     await choose(el, "custom-s3");
     const reads = vi.mocked(api.getBackupStatus).mock.calls.length;
@@ -713,8 +713,7 @@ describe("choosing where backups go", () => {
     await el.updateComplete;
     expect(choice(el)!.value).toBe("custom-s3");
     expect(await buttonState(el, "save-settings")).toEqual(["primary", false]);
-    await choose(el, "none");
-    expect((q(el, "[data-test=destination]") as Field).value).toBe("/mnt/usb/waitron");
+    expect(q(el, "[data-test=destination]")).toBeNull();
   });
 });
 

@@ -496,13 +496,13 @@ describe("the always-open form", () => {
     expect(value(el, "destination")).toBe(SUGGESTED);
   });
 
-  it("a live read fills in an untouched form, and leaves a change being typed until Cancel", async () => {
+  it("a live read fills in what nobody has changed, and leaves a limit being typed until Cancel", async () => {
     const { el, api } = await mount(ENABLED);
     await read(el, api, { ...ENABLED, retention: { count: 6, days: 15 } });
     expect(limits(el)).toEqual(["6", "15"]);
     await typeInto("retain-days", "90")(el);
     await read(el, api, { ...ENABLED, retention: { count: 8, days: 20 } });
-    expect(limits(el)).toEqual(["6", "90"]);
+    expect(limits(el)).toEqual(["8", "90"]);
     await press(el, "cancel-edit");
     expect(limits(el)).toEqual(["8", "20"]);
     expect(await state(el, "save-settings")).toEqual(quiet);

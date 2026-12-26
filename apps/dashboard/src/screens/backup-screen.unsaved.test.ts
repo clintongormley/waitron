@@ -305,7 +305,7 @@ it("accepted settings commit only the submitted values and retain newer input", 
   expect(field(screen, "destination").value).toBe("/mnt/submitted");
   expect(unload()).toBe(false);
 });
-it("a live backup read cannot reset an edited opening baseline", async () => {
+it("a live backup read that brings the typed folder leaves nothing unsaved", async () => {
   let status = on;
   const { app, screen, api } = await mount(on, { getBackupStatus: async () => status });
   await change(screen, "destination", "/mnt/changed");
@@ -316,12 +316,9 @@ it("a live backup read cannot reset an edited opening baseline", async () => {
   };
   api.liveData.invalidate([{ type: "backup_status" }]);
   await expect.poll(() => field(screen, "place-primary")).not.toBeNull();
-  expect(unload()).toBe(true);
-  const pending = leave(app);
-  await choose(app, "discard");
-  expect(await pending).toBe("proceeded");
-  await screen.updateComplete;
-  expect(field(screen, "destination").value).toBe("/mnt/usb/waitron");
+  expect(field(screen, "destination").value).toBe("/mnt/changed");
+  expect(unload()).toBe(false);
+  expect(await leave(app)).toBe("proceeded");
 });
 it("archive setup commits an accepted write while a refused write still warns", async () => {
   let refused = true;
@@ -471,7 +468,7 @@ it("a detached update cannot consume the next opening's archive registration", a
   await choose(app, "keep");
   expect(await pending).toBe("kept");
 });
-it("another caller enabling archives cannot hide or rebaseline this page's setup draft", async () => {
+it("another caller enabling archives cannot hide this page's setup draft, and Discard shows what the box holds", async () => {
   let status = off;
   const { app, screen, api } = await mount(off, { getBackupStatus: async () => status });
   await change(screen, "destination", "/mnt/draft");
@@ -484,7 +481,7 @@ it("another caller enabling archives cannot hide or rebaseline this page's setup
   await choose(app, "discard");
   expect(await pending).toBe("proceeded");
   await screen.updateComplete;
-  expect(field(screen, "destination").value).toBe("/var/lib/waitron/backups");
+  expect(field(screen, "destination").value).toBe("/mnt/usb/waitron");
   expect(unload()).toBe(false);
 });
 
@@ -649,7 +646,7 @@ it("another device turning backups off fills Turn on backups from the stored set
   expect(unload()).toBe(false);
 });
 
-it("a stored-settings read keeps a Turn on backups draft the person changed", async () => {
+it("a stored-settings read keeps what the person changed in a Turn on backups draft, and fills in the rest", async () => {
   const getBackupStatus = vi.fn().mockResolvedValue(bucketOnlyOff);
   const { screen, api } = await mount(bucketOnlyOff, { getBackupStatus });
   await expect.poll(() => field(screen, "archive-bucket-name")?.value).toBe("copies");
@@ -666,5 +663,5 @@ it("a stored-settings read keeps a Turn on backups draft the person changed", as
   await expect.poll(() => field(screen, "place-bucket")).not.toBeNull();
   await screen.updateComplete;
   expect(field(screen, "archive-bucket-name").value).toBe("typed");
-  expect(field(screen, "retain-count").value).toBe("7");
+  expect(field(screen, "retain-count").value).toBe("9");
 });
