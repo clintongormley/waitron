@@ -10684,6 +10684,7 @@ describe("dashboard-app: remaining faces and shell controls", () => {
     >("dashboard-payments-screen")!;
     expect(payments.request).toBe(stubRequest);
     expect(payments.simulatedCardPayments).toBe(true);
+    expect(payments).toHaveProperty("onboardingIntent", "prepare");
   });
 
   it("follows a Go to from the Alerts face, keeping the event inside the shell", async () => {

@@ -116,6 +116,8 @@ export const basqueCardReaders = {
   "payments.remove_refused":
     "{provider} hornitzaileak ez du ezabaketa baieztatu, eta {name} desaktibatuta dago.",
   "payments.serial": "Serie-zenbakia",
+  "payments.reader_test_banner":
+    "Eskaeren ordainketak simulatuak dira. Txartel-irakurgailua probatzean, benetako txartel batean egiten da kobrantza.",
   "payments.simulator_banner":
     "Txartel bidezko ordainketak simulatuak dira. Ez da benetako txarteletan ezer kobratzen.",
   "payments.software": "Softwarea",

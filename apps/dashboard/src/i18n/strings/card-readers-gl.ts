@@ -7,6 +7,8 @@ export const galicianCardReaders = {
   "payments.readers_search_hint": "Busca lectores",
   "payments.filter_provider_all": "Calquera provedor",
   "payments.filter_status_all": "Calquera estado",
+  "payments.reader_test_banner":
+    "Os pagamentos dos pedidos son simulados. Ao probar un lector, faise un cargo nunha tarxeta real.",
   "payments.simulator_banner":
     "Os pagamentos con tarxeta son simulados. Non se cobra en ningunha tarxeta real.",
   "payments.add_reader": "Engade un lector de tarxetas",

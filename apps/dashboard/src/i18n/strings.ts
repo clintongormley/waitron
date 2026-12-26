@@ -4150,6 +4150,8 @@ export const en = {
   "payments.readers_search_hint": "Search card readers",
   "payments.filter_provider_all": "Any provider",
   "payments.filter_status_all": "Any status",
+  "payments.reader_test_banner":
+    "Order payments are simulated. Testing a card reader charges a real card.",
   "payments.simulator_banner": "Card payments are simulated. No real card is charged.",
   "payments.disconnect": "Disconnect",
   "payments.disconnect_confirm": "Disconnect this provider?",
@@ -9826,6 +9828,8 @@ export const es: Record<StringKey, string> = {
   "payments.readers_search_hint": "Buscar lectores",
   "payments.filter_provider_all": "Cualquier proveedor",
   "payments.filter_status_all": "Cualquier estado",
+  "payments.reader_test_banner":
+    "Los pagos de los pedidos son simulados. Al probar un lector, se hace un cargo en una tarjeta real.",
   "payments.simulator_banner":
     "Los pagos con tarjeta se simulan. No se cobra ninguna tarjeta real.",
   "payments.disconnect": "Desconectar",

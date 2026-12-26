@@ -195,6 +195,7 @@ export class PaymentsScreen extends LitElement {
   /** A provider panel builds its own typed client on this. */
   @property({ attribute: false }) request!: DashboardRequest;
 
+  @property({ attribute: false }) onboardingIntent?: "demo" | "prepare" | "live";
   @property({ attribute: false }) simulatedCardPayments?: boolean;
 
   @property({ attribute: false }) surface: "readers" | "checks" = "readers";
@@ -2103,6 +2104,15 @@ export class PaymentsScreen extends LitElement {
     </div>`;
   }
 
+  readonly #canTestReader = (reader: ReaderRow) =>
+    this.onboardingIntent === "prepare" &&
+    reader.provider === "sumup" &&
+    reader.active &&
+    reader.canEnable &&
+    this.providers?.some(
+      ({ providerId, state }) => providerId === reader.provider && state === "connected",
+    ) === true;
+
   #statusKey(reader: ReaderRow): ReaderStatusKey {
     if (!reader.active) return reader.canEnable ? "unavailable" : "unpaired";
     const status = this.statuses.get(reader.id);
@@ -2462,7 +2472,7 @@ export class PaymentsScreen extends LitElement {
       ${
         this.simulatedCardPayments === true
           ? html`<p class="banner" data-test="simulator-banner" role="status">
-              ${t("payments.simulator_banner")}
+              ${t(this.readers?.some(this.#canTestReader) ? "payments.reader_test_banner" : "payments.simulator_banner")}
             </p>`
           : nothing
       }

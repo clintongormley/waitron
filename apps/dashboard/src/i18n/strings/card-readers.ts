@@ -7,6 +7,8 @@ export const catalanCardReaders = {
   "payments.readers_search_hint": "Cerca lectors",
   "payments.filter_provider_all": "Qualsevol proveïdor",
   "payments.filter_status_all": "Qualsevol estat",
+  "payments.reader_test_banner":
+    "Els pagaments de les comandes són simulats. Quan proves un lector, es fa un càrrec en una targeta real.",
   "payments.simulator_banner":
     "Els pagaments amb targeta són simulats. No es cobra cap targeta real.",
   "payments.add_reader": "Afegeix un lector de targetes",

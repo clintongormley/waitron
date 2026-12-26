@@ -610,6 +610,36 @@ describe("payments-screen", () => {
     expect(await sentence(none.el)).toBe(t("payments.readers_empty"));
   });
 
+  it.each([
+    ["prepare", "sumup", true, true, "connected", true],
+    ["demo", "sumup", true, true, "connected", false],
+    ["live", "sumup", true, true, "connected", false],
+    ["prepare", "stripe", true, true, "connected", false],
+    ["prepare", "sumup", false, true, "connected", false],
+    ["prepare", "sumup", true, false, "connected", false],
+    ["prepare", "sumup", true, true, "not_connected", false],
+  ] as const)(
+    "warns about real reader tests in %s with %s active=%s paired=%s %s",
+    async (onboardingIntent, provider, active, canEnable, state, eligible) => {
+      const { el } = await mount(
+        stubApi({
+          listReaders: vi.fn().mockResolvedValue([{ ...READERS[0], provider, active, canEnable }]),
+          listPaymentProviders: vi.fn().mockResolvedValue([{ providerId: provider, state }]),
+        }),
+        {
+          onboardingIntent,
+          simulatedCardPayments: true,
+          panels: [fakePanel(provider, "test.acme.name")],
+        },
+      );
+      expect(q(el, "[data-test=simulator-banner]")?.textContent?.trim()).toBe(
+        eligible
+          ? "Order payments are simulated. Testing a card reader charges a real card."
+          : t("payments.simulator_banner"),
+      );
+    },
+  );
+
   it("shows the banner when card payments use the simulator", async () => {
     const { el } = await mount(stubApi(), { simulatedCardPayments: true });
 
