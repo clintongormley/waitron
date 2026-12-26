@@ -1,3 +1,4 @@
+import { saveDraftForTest } from "./testing/draft-command-fixture.js";
 import { answer } from "./collection-send.js";
 import { FakeFiscalBackend } from "@waitron/fiscal/src/testing/fake-backend.js";
 import { clockAt } from "./testing/deferred-close-fixture.js";
@@ -1754,6 +1755,43 @@ it("withdraws an approved order only when the sender changes it from the current
   expect(
     await db.select().from(workingOrders).where(eq(workingOrders.partyId, other.partyId!)),
   ).toMatchObject([{ status: "abandoned" }]);
+});
+
+it("keeps a waiter draft separate and refuses a new one during phone checkout", async () => {
+  const { deps, id, visit, table, v } = await waitingFirstOrder(true);
+  await accept(deps, table.id, id);
+  const { pending, phoneId } = (await db.select().from(guestTableOrders).get())!;
+  const partyId = pending!.partyId!;
+  const seat = (await db
+    .select()
+    .from(workingOrders)
+    .where(eq(workingOrders.partyId, partyId))
+    .get())!;
+  const draft = (billId: string) =>
+    inTx((tx) =>
+      saveDraftForTest(tx, partyId, ALEX, {
+        billId,
+        draftId: null,
+        revision: 0,
+        lines: [line(v, "beer")],
+      }),
+    );
+  await draft(seat.id);
+  const reserved = await inTx((tx) => reserveApprovedOrder(tx, deps, visit.pass, id));
+  expect(reserved).not.toBe(seat.id);
+  await db.insert(billPayments).values({
+    workingOrderId: reserved,
+    submissionId: randomUUID(),
+    fingerprint: "phone checkout",
+    phoneId,
+    kind: "contribution",
+    method: "card",
+    applied: 2200,
+    source: "customer",
+    state: "pending",
+    receiptEmail: "guest@example.org",
+  });
+  await expect(draft(reserved)).rejects.toMatchObject({ code: "order.payment_in_flight" });
 });
 
 it("reserves the approved dishes once on the seating bill for the sending phone only", async () => {

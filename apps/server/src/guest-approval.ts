@@ -5,6 +5,7 @@ import { endedGuestVisit } from "./guest-visit.js";
 import {
   workingOrders,
   workingOrderLines,
+  orderDrafts,
   billPayments,
   diningTables,
   floorZones,
@@ -216,6 +217,12 @@ export function unusedSeat(tx: Transaction, partyId: string) {
     eq(bill.status, "open"),
     notExists(
       tx.select().from(workingOrderLines).where(eq(workingOrderLines.workingOrderId, bill.id)),
+    ),
+    notExists(
+      tx
+        .select()
+        .from(orderDrafts)
+        .where(and(eq(orderDrafts.billId, bill.id), eq(orderDrafts.state, "open"))),
     ),
     notExists(tx.select().from(billPayments).where(eq(billPayments.workingOrderId, bill.id))),
   );

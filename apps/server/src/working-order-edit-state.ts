@@ -6,6 +6,7 @@ import {
   type Transaction,
   workingOrders,
   billPayments,
+  guestTableOrders,
   sales,
   refunds,
   tenders,
@@ -26,7 +27,18 @@ import {
   thousandthsToDecimal,
   centsToDecimal,
 } from "@waitron/shared";
-import { isNull, eq, ne, and, type SQLWrapper, exists, inArray, or, sql } from "drizzle-orm";
+import {
+  isNull,
+  eq,
+  ne,
+  isNotNull,
+  and,
+  type SQLWrapper,
+  exists,
+  inArray,
+  or,
+  sql,
+} from "drizzle-orm";
 import type { OrderEditAuthority } from "./bill-editing.js";
 import type {
   CustomItemConfirmation,
@@ -320,7 +332,22 @@ export async function refusePendingPartPayment(
       and(
         inArray(billPayments.workingOrderId, [...orderIds]),
         eq(billPayments.state, "pending"),
-        mode && or(isNull(billPayments.phoneId), ne(billPayments.kind, "contribution")),
+        mode &&
+          or(
+            isNull(billPayments.phoneId),
+            ne(billPayments.kind, "contribution"),
+            exists(
+              tx
+                .select()
+                .from(guestTableOrders)
+                .where(
+                  and(
+                    eq(guestTableOrders.acceptedBillId, billPayments.workingOrderId),
+                    isNotNull(guestTableOrders.pending),
+                  ),
+                ),
+            ),
+          ),
         orders === "open" ? eq(workingOrders.status, "open") : undefined,
       ),
     )
