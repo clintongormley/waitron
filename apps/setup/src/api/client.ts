@@ -1,3 +1,4 @@
+import { readDownload, type StorageBackup } from "./restore-storage.js";
 import { currentLocale } from "../i18n/t.js";
 import type { StarterStaffLanguage } from "@waitron/shared";
 import type { RecoveryOperationBinding } from "@waitron/module/src/setup-contract.js";
@@ -216,8 +217,7 @@ export interface DriveFileChoice {
   path: string;
 }
 
-/** A backup file to restore: one on a drive, or the uploaded one by the id the box gave it. */
-export type BackupFileChoice = DriveFileChoice | { uploaded: string };
+export type BackupFileChoice = DriveFileChoice | { uploaded: string } | { downloaded: string };
 
 export const uploadedId = (file: BackupFileChoice | undefined): string | undefined =>
   file !== undefined && "uploaded" in file ? file.uploaded : undefined;
@@ -228,6 +228,8 @@ export function sameBackupFile(
 ): boolean {
   if (a === undefined || b === undefined) return a === b;
   if ("uploaded" in a || "uploaded" in b) return uploadedId(a) === uploadedId(b);
+  if ("downloaded" in a || "downloaded" in b)
+    return "downloaded" in a && "downloaded" in b && a.downloaded === b.downloaded;
   return a.drive === b.drive && a.path === b.path;
 }
 
@@ -408,7 +410,10 @@ const UPLOAD_PATH = "/setup-api/recovery/upload";
 async function sendDriveRequest(
   fetchImpl: typeof fetch,
   url: string,
-  body: { file: BackupFileChoice } & Record<string, unknown>,
+  body:
+    | ({ file: BackupFileChoice } & Record<string, unknown>)
+    | { bucket: RecoveryBucket; prefix: string; key: string },
+  signal?: AbortSignal,
 ): Promise<Response> {
   let response: Response;
   try {
@@ -417,6 +422,7 @@ async function sendDriveRequest(
       credentials: "include",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
+      ...(signal && { signal }),
     });
   } catch {
     throw { code: "restore.connection_interrupted" } satisfies ApiError;
@@ -840,6 +846,29 @@ export class SetupApi {
     source: Exclude<RecoveryPreparationSource, { kind: "bucket" }>,
   ): Promise<{ status: "clear" }> {
     return this.#request("/setup-api/recovery/source-check", "POST", { source });
+  }
+
+  findStorageBackups(
+    bucket: RecoveryBucket,
+    signal: AbortSignal,
+  ): Promise<{ backups: StorageBackup[]; incomplete: boolean }> {
+    return this.#request("/setup-api/recovery/storage", "POST", { bucket }, {}, signal);
+  }
+
+  async downloadStorageBackup(
+    bucket: RecoveryBucket,
+    { prefix, key }: { prefix: string; key: string },
+    signal: AbortSignal,
+    progress: (bytes: number, total: number) => void,
+  ) {
+    const response = await sendDriveRequest(
+      this.#fetchImpl,
+      this.#baseUrl + "/setup-api/recovery/storage/download",
+      { bucket, prefix, key },
+      signal,
+    );
+    if (!response.ok) throw await apiError(response);
+    return readDownload(response, progress);
   }
 
   listRestoreDrives(): Promise<DriveBackupList> {
