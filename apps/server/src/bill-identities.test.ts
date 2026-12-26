@@ -1086,7 +1086,7 @@ describe("A803 rename", () => {
     const answer = await rename(anna.tabId, "Ann", lewis.partyId);
 
     expect(answer).toEqual({ revision: revision + 1, billNumber: 2, billName: "Ann" });
-    await refusedRename(() => rename(anna.tabId, "Otra", anna.partyId), "party.out_of_date", {
+    await refusedRename(() => rename(anna.tabId, "Other", anna.partyId), "party.out_of_date", {
       partyId: anna.partyId,
     });
   });

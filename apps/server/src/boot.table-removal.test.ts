@@ -95,7 +95,7 @@ for (const [mode, status] of [
                 bookingDate: "2099-01-01",
                 bookingTime: "20:00",
                 partySize: 2,
-                contactName: "Ana",
+                contactName: "Ann",
                 createdBy: venue.personId,
                 status,
               })
@@ -197,7 +197,7 @@ for (const [mode, status] of [
                 tableId: retained ? fixture.tableId : null,
                 tableLabel: retained ? null : "Old terrace table",
                 status,
-                contactName: "Ana",
+                contactName: "Ann",
               },
             ]);
           } else {

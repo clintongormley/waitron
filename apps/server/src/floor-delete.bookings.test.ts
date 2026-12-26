@@ -99,7 +99,7 @@ for (const enabled of [true, false]) {
               bookingDate: "2026-10-11",
               bookingTime: "20:00",
               partySize: 2,
-              contactName: "Ana",
+              contactName: "Ann",
               createdBy: await seedPerson(tx, { displayName: randomUUID() }),
             }),
           );
@@ -149,7 +149,7 @@ for (const enabled of [true, false]) {
               bookingDate: "2026-01-01",
               bookingTime: "20:00:00",
               partySize: 2,
-              contactName: "Ana",
+              contactName: "Ann",
               createdBy: await seedPerson(suite.db, { displayName: randomUUID() }),
               status: "seated",
             })
@@ -169,7 +169,7 @@ for (const enabled of [true, false]) {
                 {
                   code: "table.booked",
                   params: { tableId: table!.id, date: "2026-01-01", time: "20:00" },
-                  targets: [{ id: bookingId, name: "Ana · 2026-01-01 20:00" }],
+                  targets: [{ id: bookingId, name: "Ann · 2026-01-01 20:00" }],
                 },
               ]
             : [],

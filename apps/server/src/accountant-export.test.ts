@@ -2135,7 +2135,7 @@ describe("refunds without a corrective", () => {
       tip: decimal("1.00"),
       method: "cash" as const,
       reason: "Cold food",
-      requestedBy: "Ana",
+      requestedBy: "Ann",
       authorizedBy: "Bea",
       saleId: "sale-1",
       invoiceNumber: "A/1",
@@ -2170,7 +2170,7 @@ describe("refunds without a corrective", () => {
       new RegExp(`<Relationship Id="${relationshipId}"[^>]*Target="([^"]+)"`),
     )?.[1];
     const xml = strFromU8(files[`xl/${target}`]!);
-    const common = ["Cold food", "Ana", "Bea", "sale-1", "A/1", "", "", ""];
+    const common = ["Cold food", "Ann", "Bea", "sale-1", "A/1", "", "", ""];
     expect(row(xml, 3)).toEqual([
       "refund-1",
       refund.refundedAt,
@@ -2371,8 +2371,8 @@ describe("refunds without a corrective", () => {
                 tip: decimal("0.50"),
                 method: "card",
                 reason: "Goodwill",
-                requestedBy: "Ana",
-                authorizedBy: "Luis",
+                requestedBy: "Ann",
+                authorizedBy: "Luke",
                 saleId: "sale-1",
                 invoiceNumber: "A/1",
                 customerName: "Acme SL",
@@ -2412,8 +2412,8 @@ describe("refunds without a corrective", () => {
       const tail = [
         card,
         "Goodwill",
-        "Ana",
-        "Luis",
+        "Ann",
+        "Luke",
         "sale-1",
         "A/1",
         "Acme SL",

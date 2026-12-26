@@ -26,7 +26,7 @@ let otherId: string;
 beforeEach(async () => {
   await seedVenue(suite.db, { name: "Corner Bistro" });
   const [editor, other] = await seedPersons(suite.db, [
-    { displayName: "Ana Editor", role: "manager", email: "ana@example.test", locale: "es-ES" },
+    { displayName: "Ann Editor", role: "manager", email: "ana@example.test", locale: "es-ES" },
     { displayName: "Other admin", role: "admin", email: "other@example.test", locale: "en-GB" },
     { displayName: "No email admin", role: "admin", email: null },
   ]);
@@ -130,7 +130,7 @@ it("sends each administrator the change in their own language, never the full ac
     const words = BANK_ACCOUNT_CHANGED_EMAIL_WORDS[language];
     const message = sent.get(to)!;
     expect(message.subject).toBe(fillTemplate(words.subject, { venue: "Corner Bistro" }));
-    expect(message.text).toContain("Ana Editor");
+    expect(message.text).toContain("Ann Editor");
     expect(message.text).toContain("09/11/2026 12:58");
     expect(message.text).toContain(fillTemplate(words.previous, { previousAccount: words.none }));
     expect(message.text).toContain(

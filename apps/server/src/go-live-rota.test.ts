@@ -31,7 +31,7 @@ const inPractice = <T>(work: Parameters<typeof withTransaction<T>>[1]) =>
 /** A practice venue with a department to work in, and what adds a shift there as the rota does. */
 async function practiceRota() {
   const { administrator: ana } = await practiceVenue(source);
-  const [luis] = await seedPersons(source.db, { displayName: "Luis" });
+  const [luis] = await seedPersons(source.db, { displayName: "Luke" });
   const area = await inPractice(async (tx) => {
     const { id } = await createDepartment(tx, { name: "Terrace" });
     return { kind: "department" as const, id };

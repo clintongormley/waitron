@@ -513,7 +513,7 @@ describe("what a removed table's delete waits on", () => {
             bookingDate,
             bookingTime: "20:00",
             partySize: 2,
-            contactName: "Ana",
+            contactName: "Ann",
             createdBy: await seedPerson(tx, {
               id: "table-removal-creator",
               displayName: "Booking creator",
@@ -648,7 +648,7 @@ describe("a catch-up that changes nothing", () => {
         bookingDate: "2026-10-10",
         bookingTime: "20:00",
         partySize: 2,
-        contactName: "Ana",
+        contactName: "Ann",
         createdBy: await seedPerson(tx, {
           id: "table-removal-creator",
           displayName: "Booking creator",

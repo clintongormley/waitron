@@ -354,13 +354,13 @@ describe("what it leaves out, and tells the page", () => {
     await guest("20:00:00", MARTA.name, MARTA.phone);
     await guest("21:00:00", BOB.name, "612345678");
     await guest("22:00:00", MARTA.name, "622 222 222");
-    for (const time of ["23:00:00", "23:30:00"]) await guest(time, "Ana", "-");
+    for (const time of ["23:00:00", "23:30:00"]) await guest(time, "Ann", "-");
     for (const [text, name, phone, details] of [
-      ["marta", MARTA.name, MARTA.phone, [BOB.name, "622 222 222", "Ana"]],
-      ["4321", MARTA.name, MARTA.phone, [BOB.name, "622 222 222", "Ana"]],
-      ["bob", BOB.name, "612345678", [MARTA.name, "622 222 222", "Ana"]],
-      ["4321 622222222", MARTA.name, "622 222 222", [MARTA.name, BOB.name, "Ana"]],
-      ["ana", "Ana", "-", [MARTA.name, BOB.name, "622 222 222"]],
+      ["marta", MARTA.name, MARTA.phone, [BOB.name, "622 222 222", "Ann"]],
+      ["4321", MARTA.name, MARTA.phone, [BOB.name, "622 222 222", "Ann"]],
+      ["bob", BOB.name, "612345678", [MARTA.name, "622 222 222", "Ann"]],
+      ["4321 622222222", MARTA.name, "622 222 222", [MARTA.name, BOB.name, "Ann"]],
+      ["ann", "Ann", "-", [MARTA.name, BOB.name, "622 222 222"]],
     ] as const) {
       const { customer, leftOut } = await copied(text);
       expect(customer.bookings, text).toMatchObject([{ name, phone }]);
@@ -382,31 +382,31 @@ describe("what it leaves out, and tells the page", () => {
 
   it("goes by the name when the row shows a number, and by the name staff gave a table", async () => {
     const party = await seatedWith(venue, TORTE);
-    await named(party, "Ana");
+    await named(party, "Ann");
     await numbered(party.tabId);
     await paidOnline(party.tabId, BOB.email);
-    expect(await rowsFor(venue, "4321")).toMatchObject([{ name: "Ana", detail: null }]);
-    for (const text of ["4321", "ana"]) {
+    expect(await rowsFor(venue, "4321")).toMatchObject([{ name: "Ann", detail: null }]);
+    for (const text of ["4321", "ann"]) {
       const { readme, customer, leftOut } = await copied(text);
-      expect(readme).toContain("Prepared for Ana");
+      expect(readme).toContain("Prepared for Ann");
       expect(customer.onlinePayments).toEqual([]);
       expect(leftOut).toEqual({ details: [BOB.email], count: 1 });
     }
-    expect((await copied(BOB.email)).leftOut).toEqual({ details: ["Ana"], count: 1 });
+    expect((await copied(BOB.email)).leftOut).toEqual({ details: ["Ann"], count: 1 });
 
-    const diana = "diana@example.org";
-    await paidOnline(party.tabId, diana);
+    const joann = "joann@example.org";
+    await paidOnline(party.tabId, joann);
     await suite.db.run(sql`update payments set card_last4 = '0091'
       where working_order_id = ${party.tabId}`);
     const [table] = suite.db.all<{ label: string }>(
       sql`select label from dining_tables where id = ${party.tableId}`,
     );
-    for (const text of ["ana", table!.label, "0091"]) {
+    for (const text of ["ann", table!.label, "0091"]) {
       expect(await rowsFor(venue, text), text).toEqual([
-        { id: party.tabId, name: "Ana", detail: null },
+        { id: party.tabId, name: "Ann", detail: null },
       ]);
       const { everything } = await copied(text);
-      for (const other of [diana, BOB.email]) expect(everything, text).not.toContain(other);
+      for (const other of [joann, BOB.email]) expect(everything, text).not.toContain(other);
     }
   });
 
@@ -418,10 +418,10 @@ describe("what it leaves out, and tells the page", () => {
     await suite.db.run(
       sql`update working_orders set reopened_from = ${tabId} where id = ${reopened}`,
     );
-    await book({ status: "seated", tabId, contactName: "Ana", contactPhone: "-" });
+    await book({ status: "seated", tabId, contactName: "Ann", contactPhone: "-" });
     expect(await rowsFor(venue, MARTA.phone)).toHaveLength(2);
     const { customer, leftOut } = await copied(MARTA.phone);
     expect(customer.bookings).toMatchObject([{ name: MARTA.name, payments: [{ total: "5.00" }] }]);
-    expect(leftOut).toEqual({ details: ["Ana", MARTA.email], count: 2 });
+    expect(leftOut).toEqual({ details: ["Ann", MARTA.email], count: 2 });
   });
 });

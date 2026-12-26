@@ -212,7 +212,7 @@ describe("floor hierarchy deletion", () => {
     const other = await v.table("Earlier B");
     const { partyId } = await seat(v, first);
     await inTx(v, (tx) =>
-      tx.update(parties).set({ name: "Ana's party" }).where(eq(parties.id, partyId)),
+      tx.update(parties).set({ name: "Ann's party" }).where(eq(parties.id, partyId)),
     );
     await join(v, partyId, other);
     await inTx(v, (tx) => leaveTables(tx, [first]));
@@ -223,7 +223,7 @@ describe("floor hierarchy deletion", () => {
       [first, other].map((tableId, i) => ({
         code: "zone.table_in_use",
         params: { zoneId: v.tables.zoneId, tableId, tableName: ["Earlier A", "Earlier B"][i] },
-        targets: [{ id: partyId, name: "Ana's party" }],
+        targets: [{ id: partyId, name: "Ann's party" }],
       })),
     );
     expect(await inTx(v, snapshot)).toEqual(before);
