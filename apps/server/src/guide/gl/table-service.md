@@ -868,6 +868,13 @@ Escolle **Devolve** co importe. Se aparece **Precísase a autorización dunha pe
 teléfono a unha persoa supervisora ou responsable para que escolla o seu nome en **Quen o aproba**,
 introduza o seu PIN e prema **Autoriza**.
 
+Ás veces os cartos non se devolven desde un punto de venda: unha empresa pagou a súa reserva por
+transferencia bancaria e devólveslle os cartos do mesmo xeito. Para o pagamento dunha reserva podes
+escoller **Fóra de Waitron**, mesmo nun punto de venda que non admite efectivo. Envía ti os cartos,
+porque Waitron só rexistra a devolución e rectifica o tícket ou a factura. O botón di entón, por
+exemplo, **Rexistra 8,00 € devoltos**. Precisas **Fai devolucións en efectivo**, igual que para devolver
+en efectivo.
+
 Unha vez feita a
 devolución, escolle **Volve ao tícket** ou **Busca unha conta**.
 
@@ -2472,12 +2479,17 @@ Se a conta se pagou enteira sen descontalo, conserva a factura pola comida compl
 podes descontar ese pagamento nela.
 
 **Devolve parte do pagamento.** Se a empresa pagou máis do que chegou á mesa, podes devolver a
-diferenza en efectivo. O seu tícket ou a súa factura rectifícase automaticamente. Mentres a conta
+diferenza en efectivo, ou escoller **Fóra de Waitron** se a envías ti, por exemplo por transferencia
+bancaria. O seu tícket ou a súa factura rectifícase automaticamente. Mentres a conta
 non estea pagada, escolle **Devolve** a carón do pagamento en **Cobra**: ábrese o tícket ou a
 factura do pagamento ([Devolver diñeiro desde un tícket](table-service.md#give-money-back)). Se a
 conta xa está pagada, usa **Pecha a mesa** para quitar os pratos que non chegaron ([Rematar unha
 mesa pagada con pratos por servir](table-service.md#finish-paid-table)) e devolve o que se pagou de
-máis. Os cartos que pagaron os propios comensais devólvense primeiro.
+máis. En efectivo, os cartos que pagaron os propios comensais devólvense primeiro. **Fóra de Waitron** só
+devolve o que se pagou pola reserva.
+
+Se na conta hai pagamentos de varias empresas, Waitron escolle cal devolver. Para escollelo ti, abre
+**Ver os pagamentos** e escolle **Devolve** a carón do pagamento desa empresa.
 
 **Conserva a diferenza.** Se o pagamento da reserva supera o que queda por pagar, pode que o
 local acordase coa empresa quedar co pagamento enteiro. Escolle **Conserva a diferenza**.

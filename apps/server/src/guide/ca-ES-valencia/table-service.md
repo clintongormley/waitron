@@ -799,6 +799,12 @@ Tria **Retorna** amb l’import. Si apareix **Cal l’aprovació d’un responsa
 a un responsable o encarregat. Esta persona tria el seu nom en **Qui ho aprova**, introduïx el seu
 PIN i tria **Autoritza**.
 
+De vegades els diners no es retornen des d’una caixa: una empresa va pagar la reserva per transferència
+bancària i li retornes els diners de la mateixa manera. Per al pagament d’una reserva pots triar **Fora
+de Waitron**, fins i tot en una caixa que no accepta efectiu. Envia tu els diners, perquè Waitron només
+registra la devolució i rectifica el tiquet o la factura. Aleshores el botó diu, per exemple, **Registra
+8,00 € retornats**. Et cal **Fes devolucions en efectiu**, igual que per a retornar en efectiu.
+
 Després d’una
 devolució correcta, tria **Torna al tiquet** o **Busca un compte**.
 
@@ -2440,13 +2446,18 @@ amb el que el compte ja ha rebut, supera l’import del compte. Un compte pagat 
 pagament conserva la seua factura per tot l’àpat, i el pagament ja no es pot descomptar d’eixe compte.
 
 **Retorna una part del pagament.** Quan l’empresa ha pagat més del que ha arribat a la taula, pots
-retornar la diferència en efectiu. El seu tiquet o la seua factura es rectifica automàticament.
+retornar la diferència en efectiu, o triar **Fora de Waitron** si l’envies tu, per exemple per
+transferència bancària. El seu tiquet o la seua factura es rectifica automàticament.
 Mentre el compte no estiga pagat, tria **Fes una devolució** al costat del pagament en **Cobra**:
 s’obri el tiquet o la factura propis del pagament ([Retorna diners des d’un
 tiquet](table-service.md#give-money-back)). Si el compte ja està pagat, fes servir **Tanca la
 taula** per a llevar els plats que no han arribat ([Tanca una taula pagada amb plats
-pendents](table-service.md#finish-paid-table)) i retorna l’import de més. Els diners que han pagat
-els mateixos comensals es retornen primer.
+pendents](table-service.md#finish-paid-table)) i retorna l’import de més. En efectiu, els diners que
+han pagat els mateixos comensals es retornen primer. **Fora de Waitron** només retorna el que es va
+pagar per la reserva.
+
+Si en el compte hi ha pagaments de diverses empreses, Waitron tria quin es retorna. Per a triar-lo tu,
+obri **Mostra els pagaments** i tria **Fes una devolució** al costat del pagament d’eixa empresa.
 
 **Conserva la diferència.** Quan el pagament de la reserva és més del que encara es deu del compte, pot
 ser que el local haja acordat amb l’empresa quedar-se tot el pagament. Tria **Conserva la diferència**.

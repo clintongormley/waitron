@@ -787,6 +787,12 @@ Choose **Refund** with the amount. If **Supervisor approval required** appears, 
 to a supervisor or manager. They choose their name under **Who approves**, enter their PIN and
 choose **Authorise**.
 
+Sometimes the money goes back without a till: a company paid for its booking by bank transfer, and you
+send its money back the same way. For a booking's payment you can choose **Outside Waitron**, even on a
+till that takes no cash. Send the money yourself, because Waitron only records the refund and corrects
+the receipt or invoice. The button then reads, for example, **Record €8.00 refunded**. You need **Give
+cash refunds**, as for a cash refund.
+
 After a successful refund,
 choose **Back to the receipt** or **Find a bill**.
 
@@ -2268,12 +2274,16 @@ than the bill. A bill paid in full without it keeps its invoice for the whole me
 payment can no longer be taken off that bill.
 
 **Refund part of the payment.** When the company paid for more than came to the table, you can
-refund the difference in cash. Its receipt or invoice is corrected automatically. Until the bill is
+refund the difference in cash, or choose **Outside Waitron** when you send it back yourself, for example
+by bank transfer. Its receipt or invoice is corrected automatically. Until the bill is
 paid, choose **Refund** beside the payment in **Pay**: it opens the payment's own receipt or invoice
 ([Refund from a receipt](table-service.md#give-money-back)). Once the bill is paid, use **Finish
 table** to take off the dishes that never came ([Finish a paid table with food still to
-come](table-service.md#finish-paid-table)), and refund the extra. Money the guests paid themselves
-goes back first.
+come](table-service.md#finish-paid-table)), and refund the extra. In cash, money the guests paid
+themselves goes back first. **Outside Waitron** refunds only what was paid for the booking.
+
+When several companies' payments are on the bill, Waitron chooses which to refund. To choose yourself,
+open **View payments** and choose **Refund** beside that company's payment.
 
 **Keep the difference.** When the booking's payment is more than the bill still owes, the venue may
 have agreed with the company to keep the whole payment. Choose **Keep the difference**. You need
